@@ -743,21 +743,21 @@ shaders. So a package cannot hold half of an old function; what can differ is th
 | The operator removed or renamed | refused | **refused**, names the operator | nothing can run it |
 | The pack is not in the game's interpreter | refused | **refused**, names the pack | as now |
 
-**The record.** One entry for each pack in `operatorPacks`, with one new field:
+**The record.** One entry for each pack in `operatorPacks`, with two new fields for project packs, `version` and `source` (see *How an author notices* below):
 
 ```json
 "operatorPacks": [
   { "id": "libera.nodes.gpu", "table": "9f03c2aa" },
-  { "id": "studio.nodes.fx", "version": "1.2.0", "table": "5be1d07c" }
+  { "id": "studio.nodes.fx", "version": "1.2.0", "table": "5be1d07c", "source": "c40a7e19" }
 ]
 ```
 
 - `version`: the pack's own version at the export. **It is only told, never compared** (U4: no comparison of versions). It makes the
-  message useful. The built-in pack has none, so packages without project operators stay byte-identical. A project pack without it is refused as broken.
+  message useful. The built-in pack has none, so packages without project operators stay byte-identical. A project pack without `version` or `source` is refused as broken.
 - `table`: for a project pack, FNV-1a (32 bits, as the packet header) over one line for each operator **this packet uses**, by operator id in ordinal order:
   `<id> <typePolicy> <input id>:<type> ...`. The built-in pack keeps its generated hash.
 - The 64-byte packet header does not change: its hash runs over `id=table` as before. No header flag, no new format version.
-- `libera-interpreter.json` gets each pack's `version`, and for each operator `typePolicy` and the inputs with id and type instead of their number. Core
+- `libera-interpreter.json` gets each pack's `version` and `source`, and for each operator `typePolicy` and the inputs with id and type instead of their number. Core
   works out the same line from it, so the engine needs no hash from the converter and the two cannot disagree on the rule without a test noticing.
 
 **Where it is checked.** In Core, once, while a package loads (`resolveOperators`), for the three engines alike. Nothing per frame.
@@ -772,6 +772,17 @@ shaders. So a package cannot hold half of an old function; what can differ is th
 
 When both versions are the same text, the last message says so ("both 1.2.0, but the pack was changed without a new version"). With several operators the
 message names all that the packet uses from the pack, because a hash cannot say which one differs.
+
+**How an author notices changed maths.** The effect plays, so this is never an error or a warning:
+
+- **One log line for each pack**, at the normal level, once per run of the game or editor, when the first package with other maths loads:
+  `GPU node pack 'studio.nodes.fx': this game's shaders have 1.3.0, 'Sparks' was exported with 1.2.0. It plays with the functions of 1.3.0.`
+- **The statistics** of an effect name its packs with both versions and mark the ones that differ. This finds every such effect, not only the first.
+- The version alone is not enough: an author may change a function and keep the number (U4 has no rule). The record therefore gets a third field, `source`,
+  the first 32 bits of the SHA-256 of the pack's shader files (line ends do not count). It is told, never a reason to refuse. When the
+  versions are the same and `source` differs, both places say `1.2.0, changed since the export`.
+- An edit that only touches a comment is reported too. That is accepted: it costs one line.
+- To make the line go away, export the effects again. Nothing has to be done when the new look is wanted.
 
 **What it costs an author.** A new formula in a function: write the shaders again, no effect is exported again. Changed inputs: export the effects
 that use this operator; a batch export does it.
