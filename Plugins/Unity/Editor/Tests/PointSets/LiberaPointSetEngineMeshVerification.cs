@@ -134,11 +134,11 @@ namespace LiberaFx.Unity.Editor
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             typeof(LiberaFxUnityBindingAsset).GetField("renderAssets", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
                 .SetValue(bindings, new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = "/Engine/BasicShapes/Cube.Cube", mesh = cube } });
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, "engine-mesh-row.lfxp")));
             var owner = new GameObject("Row of cubes");
             owner.SetActive(false);
-            var row = owner.AddComponent<LiberaFxSpawnableComponent>();
+            var row = owner.AddComponent<LiberaFxEffect>();
             Require(row.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, "Configure the row effect: " + row.LastError);
             owner.SetActive(true);
             Require(row.Play() == NativeResult.Ok, "Play the row effect: " + row.LastError);
@@ -164,7 +164,7 @@ namespace LiberaFx.Unity.Editor
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             typeof(LiberaFxUnityBindingAsset).GetField("renderAssets", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
                 .SetValue(bindings, new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = "/Engine/BasicShapes/Cube.Cube", mesh = cube } });
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, "engine-mesh-full.lfxp")));
             var told = new System.Collections.Generic.List<string>();
             void OnLog(string text, string stack, LogType type)
@@ -178,7 +178,7 @@ namespace LiberaFx.Unity.Editor
                 {
                     var owner = new GameObject("Too many cubes");
                     owner.SetActive(false);
-                    var full = owner.AddComponent<LiberaFxSpawnableComponent>();
+                    var full = owner.AddComponent<LiberaFxEffect>();
                     Require(full.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, "Configure the effect with too many copies: " + full.LastError);
                     owner.SetActive(true);
                     Require(full.Play() == NativeResult.Ok, "Play the effect with too many copies: " + full.LastError);

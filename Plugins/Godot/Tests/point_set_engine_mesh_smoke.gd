@@ -118,7 +118,7 @@ func run() -> void:
 	var row: Variant = spawn("res://engine-mesh-row.lfxp", false)
 	if row == null:
 		return
-	if not check(row.advance(0.0) == 0, "Advance the row effect"):
+	if not check(row._advance(0.0) == 0, "Advance the row effect"):
 		return
 	var row_values: PackedFloat64Array = row.call("_test_read_cpu_particles", FileAccess.get_file_as_string("res://engine-mesh-row.system.txt").strip_edges())
 	var row_count := row_values.size() / 10
@@ -143,7 +143,7 @@ func run() -> void:
 		if full == null:
 			return
 		for _step in 3:
-			if not check(full.advance(1.0 / 60) == 0, "Advance the effect with too many copies"):
+			if not check(full._advance(1.0 / 60) == 0, "Advance the effect with too many copies"):
 				return
 		full.stop()
 	OS.remove_logger(log)
