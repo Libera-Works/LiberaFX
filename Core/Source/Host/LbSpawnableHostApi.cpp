@@ -268,7 +268,7 @@ auto SpawnableHost::stopImpl() -> Result {
   if (host.operationActive) {
     return Result::Busy;
   }
-  auto operation = OwnerOperation(host.operationActive);
+  const auto operation = GraphOperation{host};
   if (host.rootScope.stopped) {
     return Result::Ok; // #290: nothing to do
   }
@@ -281,11 +281,7 @@ auto SpawnableHost::stopImpl() -> Result {
   // From here on nothing can keep the effect: no graph runs, so nothing starts and no end Signal fires.
   (void)host.runCpuGroup();
   host.dropInstances(host.started ? host.rootScope.age : 0);
-  if (host.gameIo) {
-    auto waiting = NamedIoEvent{};
-    while (host.gameIo->popEvent(waiting)) {
-    }
-  }
+  if (host.gameIo) host.gameIo->discardEvents();
   host.pendingPump = false;
   host.scheduledRoutes.clear();
   host.discardChildGameEvents({});
@@ -315,7 +311,7 @@ auto SpawnableHost::notifyEndRequestImpl(const SpawnableScope &scope,
   if (scope.kind == SpawnableScopeKind::Effect) {
     return dispatchSignalImpl(nodeId);
   }
-  auto operation = OwnerOperation(host.operationActive);
+  const auto operation = GraphOperation{host};
   if (!host.started || host.rootScope.ended()) {
     return Result::NotReady;
   }
@@ -373,7 +369,7 @@ auto SpawnableHost::forceTerminateImpl(const SpawnableScope &scope) -> Result {
   if (host.operationActive) {
     return Result::Busy;
   }
-  auto operation = OwnerOperation(host.operationActive);
+  const auto operation = GraphOperation{host};
   try {
     return host.forceTerminate(scope);
   } catch (const std::bad_alloc &) {
@@ -532,18 +528,19 @@ auto SpawnableHost::popEvent(SpawnableHostEvent &out) noexcept -> bool {
 }
 
 auto SpawnableHost::popGameIoEvent(NamedIoEvent &out) noexcept -> bool {
+  if (const auto *properties = impl_->signalProperties(); properties && properties->isOpen() && !impl_->operationActive) {
+    (void)impl_->closeSignalStep(); // a global Signal was heard, and no step came after it
+  }
   if (impl_->gameIo && impl_->gameIo->popEvent(out)) {
     impl_->readSinceAsked = true;
     return true;
   }
-  if (!impl_->childGameCount) {
+  if (impl_->childGameEvents.empty()) {
     return false;
   }
   impl_->readSinceAsked = true;
-  out = impl_->childGameEvents[impl_->childGameHead];
-  impl_->childGameHead =
-      (impl_->childGameHead + 1) % impl_->childGameEvents.size();
-  --impl_->childGameCount;
+  impl_->childGameEvents.front(out);
+  impl_->childGameEvents.pop();
   return true;
 }
 
@@ -583,6 +580,7 @@ SpawnableHost::~SpawnableHost()
 {
   // #289: a destroyed host leaves the effect world that kept it for game-tag operations.
   if (impl_ && impl_->effectWorld) impl_->effectWorld->forgetInstance(this);
+  if (impl_ && !impl_->packageData.globals.empty()) (void)setGlobalGameIo(nullptr); // #290: while the ports live
 }
 
 auto SpawnableHost::create(SpawnablePackage package,

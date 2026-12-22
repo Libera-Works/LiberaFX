@@ -2673,7 +2673,7 @@ This reference covers 473 built-in authoring definitions. Some typed variants ar
 
 `OutputSignal` — An event sent to the game each time a Signal arrives. With a Value Type, the event carries its Value pin's value.
 
-- **Inputs:** Signal `signal`: `Signal`
+- **Inputs:** Signal `signal`: `Signal`, Position `position`: `FloatX3`
 - **Outputs:** None
 - **Usable in:** Effect Graph, Spawnable Group
 - **Settings and defaults:**

@@ -220,7 +220,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
     for (auto portIndex = std::size_t{};
          portIndex < state.program.gameIoPortCount(); ++portIndex) {
       auto port = ProgramGameIoPort{};
-      if (!state.program.gameIoPort(portIndex, port) || port.kind > 3) {
+      if (!state.program.gameIoPort(portIndex, port) || port.kind > 3 || port.signalPosition) {
         return Result::InvalidBinary;
       }
       if (port.kind == static_cast<std::uint8_t>(NamedIoKind::OutputSignal)) {
@@ -321,15 +321,16 @@ auto SpawnableHost::Impl::initialize() -> Result {
         return !state->data->parentContainerId.has_value();
       });
   // #153: the child game event ring exists only when a template can raise an output signal.
+  auto childSignals = false, childMatrices = false;
   for (const auto &state : templates) {
-    for (auto index = std::size_t{}; index < state->program.gameIoPortCount() && childGameEvents.empty(); ++index) {
+    for (auto index = std::size_t{}; index < state->program.gameIoPortCount(); ++index) {
       auto port = ProgramGameIoPort{};
-      if (state->program.gameIoPort(index, port) &&
-          port.kind == static_cast<std::uint8_t>(NamedIoKind::OutputSignal)) {
-        childGameEvents.resize(std::min(options.eventCapacity, kLbQueueStart));
-      }
+      if (!state->program.gameIoPort(index, port)) continue;
+      childSignals |= port.kind == static_cast<std::uint8_t>(NamedIoKind::OutputSignal);
+      childMatrices |= port.kind == static_cast<std::uint8_t>(NamedIoKind::OutputProperty) && port.signalValue && port.width == 16;
     }
   }
+  if (childSignals) childGameEvents.resize(std::min(options.eventCapacity, kLbQueueStart), childMatrices);
   spawnContexts.resize(templates.size());
   signalInputs.resize(signalInputCount);
   parentDescriptors.resize(1 + rootSpawnCount + signalInputs.size());
@@ -482,6 +483,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
     port.isColor = compiled.isColor != 0;
     port.isWorld = compiled.isWorld != 0;
     port.signalValue = compiled.signalValue != 0;
+    port.signalPosition = compiled.signalPosition;
     port.nodeCount = compiled.nodeCount;
     // Matrix ports keep a logical authoring ID distinct from their runtime
     // rows.
@@ -538,15 +540,21 @@ auto SpawnableHost::Impl::initialize() -> Result {
     // #376: a place for every output, for one step can change all of them.
     const auto outputs = static_cast<std::size_t>(std::count_if(gameIoPorts.begin(), gameIoPorts.end(),
         [](const auto &port) { return port.kind == NamedIoKind::OutputProperty; }));
-    result = NamedIo::create(*rootInstance, gameIoPorts.data(), gameIoPorts.size(), std::max(kLbQueueStart, outputs), gameIo);
+    const auto queue = std::max(kLbQueueStart, outputs);
+    result = packageData.globals.empty()
+        ? NamedIo::create(*rootInstance, gameIoPorts.data(), gameIoPorts.size(), queue, gameIo)
+        : NamedIo::createWithGlobals(*rootInstance, gameIoPorts.data(), gameIoPorts.size(), queue, gameIo,
+                                     packageData.globals); // #290
     if (result != Result::Ok) {
       return result;
     }
+    gameIo->setOwnerPlace(ownerMatrix.data());
     gameIo->growEvents(); // #376
     lifecycle.emplace(*rootInstance, gameIo.get(), lifecycleStorage);
   } else {
     lifecycle.emplace(*rootInstance, nullptr, lifecycleStorage);
   }
+  prepareSignalProperties();
   return packageData.valueRoutes.empty() ? Result::Ok : prepareValueRoutes();
 }
 

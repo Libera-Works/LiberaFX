@@ -325,6 +325,7 @@ internal static class InnerGameIoPlayed
         public uint Port;
         public byte Kind, Width, IsColor, Reserved;
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public double[] Values;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 3)] public double[] Position;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]

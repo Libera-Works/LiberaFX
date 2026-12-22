@@ -47,11 +47,6 @@ public static partial class SpawnableGroupPackageBinary
     // #369: the id of the effect's own Life Time node, after the templates' life.
     private const uint HeaderRootLife = 4096;
     public const uint HeaderValueRoutes = 8192;
-    /// <summary>
-    /// Whether Core reads the global ports. Until it does, an export with globals is refused (RequireGlobalsReadable), and a
-    /// preview or a bake gets a package without them, which plays with the initial values.
-    /// </summary>
-    public const bool CoreReadsGlobals = false;
     // #376: per template its name (u8 length, UTF-8), last before the identity (8192, the value routes, comes before it).
     private const uint HeaderGroupNames = 16384;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
@@ -65,13 +60,7 @@ public static partial class SpawnableGroupPackageBinary
     public static byte[] GpuContainerBytes(IReadOnlyList<GraphNodeSnapshot> containers) =>
         JsonSerializer.SerializeToUtf8Bytes(containers, JsonOptions);
 
-    /// <summary>For the entrances that make a package for a game: refuses one whose globals the runtime cannot read yet.</summary>
-    public static SpawnableGroupPackage RequireGlobalsReadable(SpawnableGroupPackage package) =>
-        CoreReadsGlobals || package.GlobalGameIo.Count == 0 ? package : throw new InvalidDataException(
-            $"The effect uses Global Game I/O ({string.Join(", ", package.GlobalGameIo.Select(item => item.Name).Distinct())}), and this version's runtime cannot play it in a game yet. The preview shows the initial values. Give the cards the scope Effect to export the effect.");
-
-    /// <param name="globals">Whether the global ports are written; tests write them before Core reads them.</param>
-    public static byte[] Serialize(SpawnableGroupPackage package, bool globals = CoreReadsGlobals)
+    public static byte[] Serialize(SpawnableGroupPackage package)
     {
         ArgumentNullException.ThrowIfNull(package);
         ValidateHierarchy(package.Templates);
@@ -94,10 +83,10 @@ public static partial class SpawnableGroupPackageBinary
             (libraries.Count == 0 ? 0u : HeaderLibraries) | (package.CostWeight == 0 ? 0u : HeaderCostWeight) |
             (package.Templates.Any(template => template.InstanceMatrixInput is not null) ? HeaderInstanceMatrix : 0u) |
             (package.RootGpuLifetime is null ? 0u : HeaderRootGpuLifetime) |
-            (globals && package.GlobalGameIo.Count > 0 ? HeaderGlobalGameIo : 0u) |
+            (package.GlobalGameIo.Count == 0 ? 0u : HeaderGlobalGameIo) |
             (package.Templates.Any(template => TemplateLife(template) != 0) ? HeaderTemplateLife : 0u) |
-            (package.ValueRoutes.Count == 0 ? 0u : HeaderValueRoutes) |
             (package.RootLifeNodeId is null ? 0u : HeaderRootLife) |
+            (package.ValueRoutes.Count == 0 ? 0u : HeaderValueRoutes) |
             (package.Templates.Any(template => template.Name.Length != 0) ? HeaderGroupNames : 0u));
         if (package.TargetEngine.Length > 64 || package.TargetEngine.Any(char.IsControl))
             throw new InvalidDataException("Invalid package target engine.");
@@ -167,7 +156,7 @@ public static partial class SpawnableGroupPackageBinary
             foreach (var template in package.Templates)
                 writer.Write(template.InstanceMatrixInput is { } row ? checked((ushort)row) : NoInstanceMatrix);
         if (package.RootGpuLifetime is { } gpuLifetime) WriteGpuLifetime(writer, gpuLifetime);
-        if (globals && package.GlobalGameIo.Count > 0) WriteGlobals(writer, package.GlobalGameIo, package.GameIoPorts);
+        if (package.GlobalGameIo.Count > 0) WriteGlobals(writer, package.GlobalGameIo, package.GameIoPorts);
         if (package.Templates.Any(template => TemplateLife(template) != 0))
             foreach (var template in package.Templates)
             {

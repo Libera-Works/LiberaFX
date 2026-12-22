@@ -145,7 +145,7 @@ public static class ResourceIdentityExport
         // Spawnables and CPU particles (Direct Draws lower to them) need the package path.
         if (ContainsSpawnable(graph) || CpuParticleCompilation.Contains(DirectDrawSchema.Lower(graph)))
         {
-            var package = SpawnableGroupPackageBinary.RequireGlobalsReadable(SpawnableGroupPackage.Compile(graph, resourceContext: context));
+            var package = SpawnableGroupPackage.Compile(graph, resourceContext: context);
             bytecode = package.ParentBytecode;
             renderBytes = package.RootRenderConfiguration;
             spawnablePackage = SpawnableGroupPackageBinary.Serialize(package);

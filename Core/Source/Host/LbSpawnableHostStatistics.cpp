@@ -10,6 +10,7 @@ void SpawnableHost::Impl::resetStatistics() noexcept
     engineStatistics = {};
     engineCounts = {};
     valuedSignalRejects = 0;
+    if (auto* properties = signalProperties()) properties->drops = 0;
     advanceCount = advanceLastNs = advanceMaxNs = advanceTotalNs = 0;
 }
 
@@ -49,6 +50,8 @@ auto SpawnableHost::counters(
         counters[static_cast<std::size_t>(StatisticsCounter::GroupMemoryRejects)] += state->pool->leftOut(true);
     }
     counters[static_cast<std::size_t>(StatisticsCounter::SignalValueRejects)] = host.valuedSignalRejects; // #257
+    if (const auto* properties = host.signalProperties())
+        counters[static_cast<std::size_t>(StatisticsCounter::SignalPropertyDrops)] = properties->drops;
     for (std::size_t index = 0; index < counters.size(); ++index)
         if (limits::kLbCounters[index].engine) counters[index] = host.engineCounts[index];
     return Result::Ok;
@@ -168,7 +171,8 @@ std::uint64_t SpawnableHost::reservedBytes() const noexcept
     auto bytes = std::uint64_t{sizeof(SpawnableHost) + sizeof(Impl)};
     bytes += host.events.capacity() * sizeof(SpawnableHostEvent) +
              host.pendingForceEvents.capacity() * sizeof(SpawnableHostEvent) +
-             host.childGameEvents.capacity() * sizeof(NamedIoEvent);
+             host.childGameEvents.bytes();
+    if (const auto* properties = host.signalProperties()) bytes += properties->bytes();
     bytes += host.parentProgram.workBytes() + host.parentProgram.parameterValueCount() * sizeof(double);
     if (host.cpuParticles) bytes += host.cpuParticles->reservedBytes();
     for (const auto& state : host.templates)

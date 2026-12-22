@@ -1114,7 +1114,7 @@
       ],
       "dependsOn": ["runtime-host"],
       "tests": {
-        "dotnet": ["--game-io", "--inner-game-io", "--inner-game-io-played", "--source-batch-contracts", "--editor-checks"],
+        "dotnet": ["--game-io", "--inner-game-io", "--inner-game-io-played", "--signal-positions", "--signal-properties", "--source-batch-contracts", "--editor-checks"],
         "ctest": ["liberafx_instance_game_io_tests", "liberafx_inner_signal_tests", "liberafx_late_signal_tests", "liberafx_scene_binding_tests"],
         "unreal": ["Libera.Runtime.Spawnable.GameIoRendering", "Libera.Runtime.Spawnable.InstanceGameIoFacade", "Libera.Runtime.Spawnable.SignalValues", "Libera.Runtime.Spawnable.InstanceLimit", "Libera.Runtime.Spawnable.FullEventQueue", "Libera.Runtime.SkeletalPose.AnimatedPackage"],
         "godot": ["signal_value_smoke", "instance_limit_smoke"],
@@ -4343,7 +4343,7 @@
       "id": "global-game-io",
       "title": "Global Game I/O",
       "group": "core",
-      "summary": "#290: the project's list of inputs and outputs all effects share, Game I/O cards with scope Global (picker, provisional names, Register in project), one port per id, the package block (header flag 1024) and the converter's globals command.",
+      "summary": "#290: the project's list of inputs and outputs all effects share, Game I/O cards with scope Global (picker, provisional names, Register in project), one port per id, the package block (header flag 1024), the converter's globals command and Core's store that hands every effect of a game the values and Signals.",
       "paths": [
         "docs/design/global-game-io.md",
         "Editor/Models/Graph/GlobalGameIo*.cs",
@@ -4356,14 +4356,23 @@
         "Editor/Views/Windows/SettingsWindow.GlobalGameIo.cs",
         "Converter/Cli/GlobalsCommand.cs",
         "Converter/Cpu/SpawnableGroupPackageBinary.Globals.cs",
-        "Tests/GlobalGameIo*.cs"
+        "Tests/GlobalGameIo*.cs",
+        "Core/include/liberafx/GlobalGameIo.h",
+        "Core/include/liberafx/engine/Host/LbGlobalGameIo.h",
+        "Core/Source/Host/LbGlobalGameIo*",
+        "Core/Source/Host/LbSignalProperties.h",
+        "Core/Source/Interop/LbInteropGlobalGameIo.cpp",
+        "Core/tests/Host/GlobalGameIoTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealGlobalGameIo*.cpp"
       ],
       "dependsOn": ["game-io", "project-settings"],
       "tests": {
-        "dotnet": ["--global-game-io", "--global-game-io-ui", "--material-parameters", "--project-settings"]
+        "dotnet": ["--global-game-io", "--global-game-io-ui", "--material-parameters", "--project-settings"],
+        "ctest": ["liberafx_global_game_io_tests"]
       },
       "smoke": {
-        "dotnet": ["--global-game-io"]
+        "dotnet": ["--global-game-io"],
+        "ctest": ["liberafx_global_game_io_tests"]
       }
     },
     {

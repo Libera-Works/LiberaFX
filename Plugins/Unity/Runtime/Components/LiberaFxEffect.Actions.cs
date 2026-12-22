@@ -75,7 +75,8 @@ namespace LiberaFx.Unity
             try
             {
                 var request = new LiberaFxGameIoEvent((byte[])item.ContainerId.Clone(), item.InstanceId, item.PortIndex,
-                    item.Kind, item.Width, item.IsColor, (double[])item.Values.Clone(), item.Name);
+                    item.Kind, item.Width, item.IsColor, (double[])item.Values.Clone(), item.Name,
+                    (double[])item.Position.Clone());
                 var values = action.Handler(request);
                 if (host != current || effectForced || string.IsNullOrEmpty(action.ResultProperty))
                 {

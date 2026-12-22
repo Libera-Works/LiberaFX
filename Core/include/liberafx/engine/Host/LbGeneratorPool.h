@@ -225,8 +225,10 @@ public:
     bool popEvent(GeneratorEvent& out) noexcept;
     // values: room for the lanes given to setSignalValues, written when the pool has such values; or null.
     bool popSignalEvent(GeneratorSignalEvent& out, double* values = nullptr) noexcept;
-    // Before the first spawn. lanes: the size of one event's values.
-    Result setSignalValues(const GeneratorSignalValue* values, std::size_t count, std::size_t lanes) noexcept;
+    // Before the first spawn. lanes: the size of one event's values. origins: each event has one lane more, with the number
+    // that setSignalOrigin gave last when the Signal was sent.
+    Result setSignalValues(const GeneratorSignalValue* values, std::size_t count, std::size_t lanes, bool origins = false) noexcept;
+    void setSignalOrigin(std::uint32_t origin) noexcept;
     // Unwired inputs of a running instance and their nodes' values, for the readers of this very call.
     Result writeNow(GeneratorInstanceId id, const GeneratorCapture* values, std::size_t count) noexcept;
     std::size_t pendingEventCount() const noexcept;

@@ -99,7 +99,7 @@ auto NamedIo::Impl::publishProperties() noexcept -> Result
     auto pending = std::size_t{};
     for (const auto& port : ports)
     {
-        if (port.kind != NamedIoKind::OutputProperty || port.signalValue)
+        if (port.kind != NamedIoKind::OutputProperty || port.signalValue || port.signalPosition)
         {
             continue;
         }
@@ -121,7 +121,7 @@ auto NamedIo::Impl::publishProperties() noexcept -> Result
     for (auto index = std::size_t{}; index < ports.size(); ++index)
     {
         auto& port = ports[index];
-        if (port.kind != NamedIoKind::OutputProperty || port.signalValue)
+        if (port.kind != NamedIoKind::OutputProperty || port.signalValue || port.signalPosition)
         {
             continue;
         }
@@ -406,6 +406,11 @@ auto NamedIo::setOwnerMatrix(const double* values, std::size_t width) noexcept -
     // #144 stage 5: the owner is a 3x4 world transform; the origin leaves its translation in double.
     auto relative = std::array<double, 16>{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
     std::copy_n(values, width, relative.data());
+    if (!impl_->ownerPlace)
+    {
+        port->previous = relative;
+        port->published = true;
+    }
     named_io_detail::shiftWorld(relative.data(), 16, impl_->origin.data(), -1.0);
     return impl_->setParameters(port->parameters.data(), relative.data(), 16);
 }

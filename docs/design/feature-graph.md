@@ -590,7 +590,7 @@ Named game inputs/outputs, instance properties and signals, scene bindings and s
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--game-io` (smoke), `--inner-game-io` (smoke), `--inner-game-io-played`, `--source-batch-contracts`, `--editor-checks` |
+| Logic | .NET | `--game-io` (smoke), `--inner-game-io` (smoke), `--inner-game-io-played`, `--signal-positions`, `--signal-properties`, `--source-batch-contracts`, `--editor-checks` |
 | Native | ctest | `liberafx_instance_game_io_tests` (smoke), `liberafx_inner_signal_tests`, `liberafx_late_signal_tests`, `liberafx_scene_binding_tests` |
 | Engine | Unreal | `Libera.Runtime.Spawnable.GameIoRendering`, `Libera.Runtime.Spawnable.InstanceGameIoFacade` (smoke), `Libera.Runtime.Spawnable.SignalValues` (smoke), `Libera.Runtime.Spawnable.InstanceLimit` (smoke), `Libera.Runtime.Spawnable.FullEventQueue` (smoke), `Libera.Runtime.SkeletalPose.AnimatedPackage` |
 | Engine | Godot | `signal_value_smoke` (smoke), `instance_limit_smoke` (smoke) |
@@ -673,16 +673,17 @@ Finish and Finish(seconds) in Core, the C ABI and the engines, the longest lifet
 
 #### Global Game I/O (`global-game-io`)
 
-#290: the project's list of inputs and outputs all effects share, Game I/O cards with scope Global (picker, provisional names, Register in project), one port per id, the package block (header flag 1024) and the converter's globals command.
+#290: the project's list of inputs and outputs all effects share, Game I/O cards with scope Global (picker, provisional names, Register in project), one port per id, the package block (header flag 1024), the converter's globals command and Core's store that hands every effect of a game the values and Signals.
 
 - Depends on: `game-io`, `project-settings`
 - Used by: nothing
-- Files: `docs/design/global-game-io.md`, `Editor/Models/Graph/GlobalGameIo*.cs`, `Editor/Services/Globals/**`, `Editor/Services/GeneratedFiles.cs`, `Editor/Services/Mcp/GlobalGameIoMcpTools.cs`, `Editor/ViewModels/Graph/*.GlobalGameIo.cs`, `Editor/ViewModels/Main/MainViewModel.GlobalGameIo.cs`, `Editor/Views/Controls/GlobalGameIoCardView.cs`, `Editor/Views/Windows/SettingsWindow.GlobalGameIo.cs`, `Converter/Cli/GlobalsCommand.cs`, `Converter/Cpu/SpawnableGroupPackageBinary.Globals.cs`, `Tests/GlobalGameIo*.cs`
+- Files: `docs/design/global-game-io.md`, `Editor/Models/Graph/GlobalGameIo*.cs`, `Editor/Services/Globals/**`, `Editor/Services/GeneratedFiles.cs`, `Editor/Services/Mcp/GlobalGameIoMcpTools.cs`, `Editor/ViewModels/Graph/*.GlobalGameIo.cs`, `Editor/ViewModels/Main/MainViewModel.GlobalGameIo.cs`, `Editor/Views/Controls/GlobalGameIoCardView.cs`, `Editor/Views/Windows/SettingsWindow.GlobalGameIo.cs`, `Converter/Cli/GlobalsCommand.cs`, `Converter/Cpu/SpawnableGroupPackageBinary.Globals.cs`, `Tests/GlobalGameIo*.cs`, `Core/include/liberafx/GlobalGameIo.h`, `Core/include/liberafx/engine/Host/LbGlobalGameIo.h`, `Core/Source/Host/LbGlobalGameIo*`, `Core/Source/Host/LbSignalProperties.h`, `Core/Source/Interop/LbInteropGlobalGameIo.cpp`, `Core/tests/Host/GlobalGameIoTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealGlobalGameIo*.cpp`
 - Translations: `GlobalGameIo.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--global-game-io` (smoke), `--global-game-io-ui`, `--material-parameters`, `--project-settings` |
+| Native | ctest | `liberafx_global_game_io_tests` (smoke) |
 
 ### Editor and authoring
 

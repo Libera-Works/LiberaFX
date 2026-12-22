@@ -34,6 +34,11 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGameIoEvent {
     uint32_t portIndex;
     uint8_t kind, width, isColor, reserved;
     double values[16];
+    /* #290: where an Output Signal was sent, absolute effect coordinates: its Position pin, else the place of the
+       Spawnable Group instance it came from (its Instance Matrix), else the effect's place. 0 for a property. */
+    double position[3];
+    uint32_t properties; /* for libera_spawnable_host_game_io_event_property */
+    uint32_t reserved2;  /* 0 */
 } LiberaGameIoEvent;
 /* Configure Game I/O once after instance creation; port descriptors are read
    from the validated bytecode and copied into the owner-thread facade. */
@@ -113,6 +118,16 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_ga
     LiberaSpawnableHostHandle host, const char* name, uint32_t kind, const double* values, uint32_t width);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_next_game_io_event(
     LiberaSpawnableHostHandle host, LiberaGameIoEvent* outEvent, uint32_t* hasEvent);
+/* An Output Property as it was at the end of the step in which the event's Output Signal was sent: get_game_property
+   answers for the last step of an advance, which may be a later one. For an Instance Output Signal: an Instance Output
+   Property of that instance. For a Signal that came out of a Spawnable Group: what the group gives is of the instance that
+   sent it. Effect coordinates, a World value absolute. Valid until the host's first advance after next_game_io_event gave
+   the event, also after a Stop; an event that waits in the queue keeps its values.
+   NODE_NOT_FOUND: no such Output Property. NOT_READY: the host has advanced since. QUEUE_REJECTED: too many Signals with
+   properties were unread (65536 numbers, LIBERA_STATISTICS_SIGNAL_PROPERTY_DROPS). INVALID_ARGUMENT: not the event of an
+   Output Signal. Pass the event as it was given, to the same host. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_game_io_event_property(
+    LiberaSpawnableHostHandle host, const LiberaGameIoEvent* event, const char* name, double values[16], uint32_t* outWidth);
 /* Copies a root Game I/O port name as strict UTF-8 without a trailing NUL.
    Query with destination=NULL/capacity=0; short buffers are left unchanged and
    return INSUFFICIENT_WORK with the required byte count. Invalid indices return
@@ -295,7 +310,7 @@ LIBERA_INTEROP_ASSERT(offsetof(LiberaSpawnableSignalInputBinding, signalTypeId) 
     offsetof(LiberaSpawnableSignalInputBinding, signalNodeId) == 56);
 LIBERA_INTEROP_ASSERT(sizeof(LiberaInstanceOptions) == 48 && offsetof(LiberaInstanceOptions, flags) == 24 &&
     offsetof(LiberaInstanceOptions, timeScale) == 32);
-LIBERA_INTEROP_ASSERT(sizeof(LiberaGameIoEvent) == 160 &&
+LIBERA_INTEROP_ASSERT(sizeof(LiberaGameIoEvent) == 192 && offsetof(LiberaGameIoEvent, properties) == 184 &&
     LIBERA_INTEROP_ALIGNOF(LiberaGameIoEvent) == 8);
 #endif
 

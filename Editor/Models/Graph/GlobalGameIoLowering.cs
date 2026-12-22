@@ -144,7 +144,7 @@ public static class GlobalGameIoLowering
 
     /// <summary>
     /// The cards of one id become one card. Input Signals that lead to several places go through a Sequence, in the order of
-    /// the cards in the effect. Output Signals with a value stay apart: each has a value of its own (ports /2, /3, … of one id).
+    /// the cards in the effect. Output Signals with a value or a position stay apart: each has its own (ports /2, /3, … of one id).
     /// </summary>
     public static GraphSnapshot Fold(GraphSnapshot graph)
     {
@@ -163,7 +163,7 @@ public static class GlobalGameIoLowering
             foreach (var (_, other) in group.Skip(1))
                 if (other.Kind != card.Kind || other.Type != card.Type)
                     throw new InvalidDataException($"Global '{card.Name}' is used as {Describe(card)} and as {Describe(other)} in one effect. One name has one type; choose another name for one of them.");
-            if (group.Count() > 1 && (card.Kind != GlobalGameIo.OutputSignal || card.Type is null)) groups.Add(group.Select(item => item.Node).ToArray());
+            if (group.Count() > 1 && (card.Kind != GlobalGameIo.OutputSignal || card.Type is null && !group.Any(item => InnerGameIoLowering.IsPlaced(graph, item.Node)))) groups.Add(group.Select(item => item.Node).ToArray());
         }
         return groups.Count == 0 ? graph : Join(graph, groups);
     }

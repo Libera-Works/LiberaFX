@@ -204,7 +204,8 @@ Result SpawnableHost::resetForPoolReuse() noexcept
     if (status!=Result::Ok) { host.failure=status; return status; }
     host.lifecycle.emplace(*host.rootInstance,host.gameIo.get(),host.lifecycleStorage);
     host.eventHead=host.eventCount=host.pendingForceEventHead=0; host.askedToRead=host.readSinceAsked=false;
-    host.childGameHead=host.childGameCount=0;
+    host.childGameEvents.clear();
+    if (auto *properties = host.signalProperties()) { properties->clear(); host.clearOrigins(); }
     host.pendingForceEvents.clear();
     host.retiredCpuEvents.clear(); host.scheduledRoutes.clear();
     host.time=-1; host.rootScope={}; host.frameDelta=0;

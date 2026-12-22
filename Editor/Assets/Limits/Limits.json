@@ -91,6 +91,15 @@
       "fix": "Raise signalValuesPerFrame in the platform profile, fire fewer valued signals per frame, or for hundreds of game-owned objects (bullets) send their positions as points (External Points) to one effect."
     },
     {
+      "id": "signal-properties-per-effect",
+      "class": "constraint",
+      "title": "Output Properties with unread Output Signals",
+      "value": "65536 numbers (512 KiB) per effect, 1048576 (8 MiB) per Global Game I/O store",
+      "behavior": "drop",
+      "description": "An Output Signal brings the Output Properties as they were when it was sent, one copy for each step and sender. The copies of Signals that the game has not taken stay. Beyond the limit a Signal still arrives, but reading a property from it returns QueueRejected, and it is counted (signalPropertyDrops; for the store droppedProperties).",
+      "fix": "Take all Signals of an effect each frame, or give the effect fewer Output Properties."
+    },
+    {
       "id": "group-instances",
       "class": "constraint",
       "title": "Running instances per Spawnable Group",
@@ -340,6 +349,7 @@
     },
     { "id": "signalValueRejects", "kind": "drop", "limit": "game-signal-values-per-frame", "source": "runtime", "title": "Signal firings with a value rejected (per-frame limit)" },
     { "id": "groupInstanceRejects", "kind": "drop", "limit": "group-instances", "source": "runtime", "title": "Spawns left out (instances of a Spawnable Group)" },
-    { "id": "groupMemoryRejects", "kind": "drop", "limit": "group-memory", "source": "runtime", "title": "Spawns left out (memory of a Spawnable Group)" }
+    { "id": "groupMemoryRejects", "kind": "drop", "limit": "group-memory", "source": "runtime", "title": "Spawns left out (memory of a Spawnable Group)" },
+    { "id": "signalPropertyDrops", "kind": "drop", "limit": "signal-properties-per-effect", "source": "runtime", "title": "Output Signals without their Output Properties (too many unread)" }
   ]
 }

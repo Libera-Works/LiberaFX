@@ -153,6 +153,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_pool_acquire(LiberaSpawna
         }
         auto& node=owner.nodes[lease.slot];
         const auto handle=nextHandle++;
+        host->setGlobalSender(handle); // #290
         node.key()=handle;
         auto& wrapper=node.mapped();
         wrapper.ownerThread=owner.owner; wrapper.pooledHost=host; wrapper.poolOwner=found->second;

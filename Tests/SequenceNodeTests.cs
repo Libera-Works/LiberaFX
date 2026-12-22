@@ -266,7 +266,7 @@ internal static class SequenceNodeTests
         }
     }
 
-    [StructLayout(LayoutKind.Explicit, Size = 160)]
+    [StructLayout(LayoutKind.Explicit, Size = 192)]
     private struct GameEvent { [FieldOffset(24)] public uint PortIndex; }
     [StructLayout(LayoutKind.Explicit, Size = 64)]
     private struct HostEvent { [FieldOffset(0)] public uint Kind; [FieldOffset(48)] public Guid Signal; }

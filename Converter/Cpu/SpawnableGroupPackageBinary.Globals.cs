@@ -8,7 +8,7 @@ namespace LiberaFx.Converter.Cpu;
 //     u8[16] id      as every GUID of the package
 //     string name    the last known name (as every string of the package)
 //     u8   type      Property Value Type 0..7 (Float, Vector2, Vector3, Vector4, Color, Matrix, Bool, WorldPosition); 255: a Signal without a value
-//     u8   flags     0. Kept for the Position record of an Output Signal (§7): a reader refuses a bit it does not know
+//     u8   flags     0: a reader refuses a bit it does not know
 //     f64 × width    the initial value of an Input Property; a Signal has none
 public static partial class SpawnableGroupPackageBinary
 {

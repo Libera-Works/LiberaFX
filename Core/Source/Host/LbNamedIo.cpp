@@ -1,4 +1,4 @@
-#include "LbNamedIoInternal.h"
+#include "LbGlobalGameIoInternal.h"
 
 #include <algorithm>
 #include <new>
@@ -6,7 +6,13 @@
 
 namespace liberafx {
 
-NamedIo::NamedIo(std::unique_ptr<Impl> impl) noexcept : impl_(std::move(impl)) {}
+void NamedIo::ImplDelete::operator()(Impl* value) const noexcept
+{
+    static_assert(sizeof(ImplPtr) == sizeof(Impl*)); // no byte for an effect without globals
+    if (value && value->global) delete static_cast<GlobalImpl*>(value);
+    else delete value;
+}
+NamedIo::NamedIo(ImplPtr impl) noexcept : impl_(std::move(impl)) {}
 NamedIo::~NamedIo()
 {
     if (impl_->observerAttached)
@@ -32,11 +38,20 @@ auto NamedIo::Impl::addPort(const NamedIoPort& source) -> Result
     {
         return Result::InvalidArgument;
     }
+    // #290: a position follows its Output Signal, or that Signal's value.
+    if (source.signalPosition &&
+        (source.signalPosition > 2 || source.signalValue || source.kind != NamedIoKind::OutputProperty || source.width != 3 ||
+         !source.isWorld || ports.empty() || ports.back().name != name || ports.back().signalPosition ||
+         (ports.back().kind != NamedIoKind::OutputSignal &&
+          !(ports.back().kind == NamedIoKind::OutputProperty && ports.back().signalValue))))
+    {
+        return Result::InvalidArgument;
+    }
     for (const auto& existing : ports)
     {
         if (existing.name == name && existing.kind != NamedIoKind::OwnerMatrix &&
             source.kind != NamedIoKind::OwnerMatrix && source.kind != NamedIoKind::PostProcess &&
-            !(source.signalValue && &existing == &ports.back()))
+            !(source.signalValue && &existing == &ports.back()) && !source.signalPosition)
         {
             return Result::InvalidArgument;
         }
@@ -77,6 +92,7 @@ auto NamedIo::Impl::addPort(const NamedIoPort& source) -> Result
     port.isColor = source.isColor;
     port.isWorld = source.isWorld;
     port.signalValue = source.signalValue;
+    port.signalPosition = source.signalPosition;
     port.nodeCount = static_cast<std::uint8_t>(nodeCount);
 
     auto status = Result::Ok;
@@ -150,14 +166,36 @@ auto NamedIo::create(Instance& instance, const NamedIoPort* ports, std::size_t c
                      const NamedIoIdentity& identity) noexcept -> Result
 {
     out.reset();
+    try
+    {
+        auto impl = ImplPtr(new Impl(instance));
+        impl->identity = identity;
+        return createInto(std::move(impl), ports, count, eventCapacity, out);
+    }
+    catch (const std::bad_alloc&)
+    {
+        return Result::InsufficientWork;
+    }
+    catch (...)
+    {
+        return Result::InvalidArgument;
+    }
+}
+
+auto NamedIo::attachObserver(Impl& impl) noexcept -> Result
+{
+    return impl.instance.setSignalObserver(impl.global ? &NamedIo::observeGlobalSignal : &NamedIo::observeSignal, &impl);
+}
+
+auto NamedIo::createInto(ImplPtr impl, const NamedIoPort* ports, std::size_t count, std::size_t eventCapacity,
+                         std::unique_ptr<NamedIo>& out) -> Result
+{
     if ((count && !ports) || count > 256 || !eventCapacity || eventCapacity > 8192)
     {
         return Result::InvalidArgument;
     }
-    try
     {
-        auto impl = std::make_unique<Impl>(instance);
-        impl->identity = identity;
+        auto& instance = impl->instance;
         impl->ports.reserve(count);
         for (auto i = std::size_t{}; i < count; ++i)
         {
@@ -171,7 +209,7 @@ auto NamedIo::create(Instance& instance, const NamedIoPort* ports, std::size_t c
         auto ownerMatrixCount = std::size_t{};
         for (const auto& port : impl->ports)
         {
-            if (port.kind == NamedIoKind::OutputProperty && !port.signalValue)
+            if (port.kind == NamedIoKind::OutputProperty && !port.signalValue && !port.signalPosition)
             {
                 ++outputCount;
             }
@@ -189,9 +227,11 @@ auto NamedIo::create(Instance& instance, const NamedIoPort* ports, std::size_t c
         const auto outputs = std::any_of(impl->ports.begin(), impl->ports.end(), [](const auto& port) {
             return port.kind == NamedIoKind::OutputProperty || port.kind == NamedIoKind::OutputSignal;
         });
-        impl->events.resize(outputs ? eventCapacity : 0);
+        impl->events.resize(outputs ? eventCapacity : 0, std::any_of(impl->ports.begin(), impl->ports.end(), [](const auto& port) {
+            return port.kind == NamedIoKind::OutputProperty && port.signalValue && port.width == 16;
+        }));
         out.reset(new NamedIo(std::move(impl)));
-        auto result = instance.setSignalObserver(&NamedIo::observeSignal, out->impl_.get());
+        auto result = attachObserver(*out->impl_);
         if (result != Result::Ok)
         {
             out.reset();
@@ -199,14 +239,6 @@ auto NamedIo::create(Instance& instance, const NamedIoPort* ports, std::size_t c
         }
         out->impl_->observerAttached = true;
         return Result::Ok;
-    }
-    catch (const std::bad_alloc&)
-    {
-        return Result::InsufficientWork;
-    }
-    catch (...)
-    {
-        return Result::InvalidArgument;
     }
 }
 auto NamedIo::resetBindings() noexcept -> Result
@@ -229,9 +261,10 @@ auto NamedIo::resetBindings() noexcept -> Result
         } else status=value.instance.bindSignal(port.nodeId.data(),port.signal);
         if (status!=Result::Ok) return status;
     }
-    value.head=value.count=0;
+    value.events.clear();
     value.started=false; value.instructionBudget=10000;
-    const auto status=value.instance.setSignalObserver(&NamedIo::observeSignal,impl_.get());
+    if (value.global) static_cast<GlobalImpl&>(value).reset();
+    const auto status=attachObserver(value);
     if (status==Result::Ok) value.observerAttached=true;
     return status;
 }

@@ -100,6 +100,7 @@ WRITERS = [
 FOLDER_VARIABLES = {
     '--cpu-particles': ('LIBERAFX_PARTICLE_MATERIAL_FIXTURES', 'pm'),
     '--game-io': ('LIBERAFX_INSTANCE_GAMEIO_FIXTURES', 'gameio'),
+    '--global-game-io': ('LIBERAFX_GLOBAL_GAMEIO_FIXTURES', 'globals'),
     '--source-batch-contracts': ('LIBERAFX_SKELETAL_FIXTURES', 'skeletal'),
     '--int32': ('LIBERAFX_INT32_FIXTURE_DIR', 'int32'),
 }

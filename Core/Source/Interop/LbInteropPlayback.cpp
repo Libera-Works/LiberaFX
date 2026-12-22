@@ -54,6 +54,7 @@ auto adopt(host::PlaybackHost playback, const uint8_t* bytes, uint64_t byteCount
     auto owner = NativeSpawnableHost{};
     owner.ownerThread = std::this_thread::get_id();
     owner.prepared = std::move(playback);
+    owner.get()->setGlobalSender(nextHandle); // #290
 #if defined(_WIN32)
     owner.packageIdentity =
         host::ExecutionDebugProtocol::programIdentity(bytes, static_cast<std::size_t>(byteCount));

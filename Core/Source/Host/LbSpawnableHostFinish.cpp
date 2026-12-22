@@ -23,7 +23,7 @@ auto SpawnableHost::finishImpl(double seconds) -> Result {
   if (host.operationActive) {
     return Result::Busy;
   }
-  auto operation = OwnerOperation(host.operationActive);
+  const auto operation = GraphOperation{host};
   if (host.rootScope.stopped) {
     return Result::Ok; // #290: already over, nothing to do
   }

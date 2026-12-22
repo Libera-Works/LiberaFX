@@ -197,9 +197,12 @@ namespace LiberaFx.Unity
         public byte Width { get; }
         public bool IsColor { get; }
         public double[] Values { get; }
+        /// <summary>#290: where an Output Signal was sent, in Unity world coordinates: its Position pin, else the instance of
+        /// the Spawnable Group it came from, else the effect's place. Zero for a property.</summary>
+        public double[] Position { get; }
 
         internal LiberaFxGameIoEvent(byte[] containerId, ulong instanceId, uint portIndex,
-            byte kind, byte width, bool isColor, double[] values, string portName = null)
+            byte kind, byte width, bool isColor, double[] values, string portName, double[] position)
         {
             ContainerId = containerId;
             InstanceId = instanceId;
@@ -209,6 +212,7 @@ namespace LiberaFx.Unity
             Width = width;
             IsColor = isColor;
             Values = values;
+            Position = position;
         }
     }
 
@@ -225,7 +229,7 @@ namespace LiberaFx.Unity
         [FieldOffset(64)] public ulong ParentInstanceId;
     }
 
-    [StructLayout(LayoutKind.Explicit, Pack = 8, Size = 160)]
+    [StructLayout(LayoutKind.Explicit, Pack = 8, Size = 192)]
     internal unsafe struct NativeGameIoEvent
     {
         [FieldOffset(0)] public fixed byte ContainerId[16];
@@ -236,6 +240,8 @@ namespace LiberaFx.Unity
         [FieldOffset(30)] public byte IsColor;
         [FieldOffset(31)] public byte Reserved;
         [FieldOffset(32)] public fixed double Values[16];
+        [FieldOffset(160)] public fixed double Position[3];
+        [FieldOffset(184)] public uint Properties;
     }
 
     public static class NativeAbi
@@ -292,8 +298,10 @@ namespace LiberaFx.Unity
                 Marshal.OffsetOf<NativeSpawnableHostEvent>(nameof(NativeSpawnableHostEvent.Time)).ToInt32() != 32 ||
                 Marshal.OffsetOf<NativeSpawnableHostEvent>(nameof(NativeSpawnableHostEvent.Seed)).ToInt32() != 40 ||
                 Marshal.OffsetOf<NativeSpawnableHostEvent>(nameof(NativeSpawnableHostEvent.SignalNodeId)).ToInt32() != 48 ||
-                Marshal.SizeOf<NativeGameIoEvent>() != 160 ||
-                Marshal.OffsetOf<NativeGameIoEvent>(nameof(NativeGameIoEvent.Values)).ToInt32() != 32)
+                Marshal.SizeOf<NativeGameIoEvent>() != 192 ||
+                Marshal.OffsetOf<NativeGameIoEvent>(nameof(NativeGameIoEvent.Values)).ToInt32() != 32 ||
+                Marshal.OffsetOf<NativeGameIoEvent>(nameof(NativeGameIoEvent.Position)).ToInt32() != 160 ||
+                Marshal.OffsetOf<NativeGameIoEvent>(nameof(NativeGameIoEvent.Properties)).ToInt32() != 184)
                 throw new TypeLoadException("LiberaFx POD layout does not match the native C ABI.");
         }
     }

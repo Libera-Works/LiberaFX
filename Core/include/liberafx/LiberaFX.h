@@ -9,6 +9,7 @@
 #include "liberafx/Package.h"
 #include "liberafx/Playback.h"
 #include "liberafx/GameIo.h"
+#include "liberafx/GlobalGameIo.h"
 #include "liberafx/Particles.h"
 #include "liberafx/PointSets.h"
 #include "liberafx/Fields.h"

@@ -413,7 +413,7 @@ auto SpawnableHost::dispatchSignalImpl(const std::uint8_t nodeId[16]) -> Result 
   if (host.operationActive) {
     return Result::Busy;
   }
-  auto operation = OwnerOperation(host.operationActive);
+  const auto operation = GraphOperation{host};
   if (!nodeId || !isNonzero(nodeId)) {
     return Result::InvalidArgument;
   }
@@ -474,12 +474,12 @@ auto SpawnableHost::fireGameSpatialSignal(const char *name, SpatialValueKind kin
 }
 
 auto SpawnableHost::fireGameSignalImpl(const char *name, const double *values,
-                                       std::size_t width) -> Result {
+                                       std::size_t width, std::size_t port) -> Result {
   auto &host = *impl_;
   if (host.operationActive) {
     return Result::Busy;
   }
-  auto operation = OwnerOperation(host.operationActive);
+  const auto operation = GraphOperation{host};
   if (!host.gameIo) {
     return Result::NotReady;
   }
@@ -490,9 +490,11 @@ auto SpawnableHost::fireGameSignalImpl(const char *name, const double *values,
     return host.failure;
   }
   // #196: a wrong name or value is the caller's mistake: rejected without running anything or failing the effect.
-  if (const auto checked = host.gameIo->checkSignal(name, values, width); checked != Result::Ok) {
-    return checked;
+  if (name) {
+    if (const auto checked = host.gameIo->checkSignal(name, values, width); checked != Result::Ok) return checked;
   }
+  // The last Signal waits for room in the event queue: this one would take its value away.
+  if (host.pendingPump && host.gameIo->signalsPending()) return Result::QueueRejected;
   if (values && host.valuedSignalFirings >= host.options.valuedSignalFiringsPerFrame) {
     ++host.valuedSignalRejects;
     return Result::QueueRejected;
@@ -503,8 +505,8 @@ auto SpawnableHost::fireGameSignalImpl(const char *name, const double *values,
     result = host.lifecycle->validateSignalTime(host.rootScope.age);
   }
   if (result == Result::Ok) {
-    result = host.gameIo->fireSignal(name, values, width, host.rootScope.age,
-                                     host.options.instructionBudget);
+    result = name ? host.gameIo->fireSignal(name, values, width, host.rootScope.age, host.options.instructionBudget)
+                  : host.gameIo->firePort(port, values, width, host.rootScope.age, host.options.instructionBudget);
     if (result == Result::Ok && values) ++host.valuedSignalFirings;
   }
   if (result == Result::Ok) {

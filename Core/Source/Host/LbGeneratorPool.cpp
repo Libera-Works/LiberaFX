@@ -623,10 +623,19 @@ auto GeneratorPool::popSignalEvent(GeneratorSignalEvent &out, double *values) no
     return true;
 }
 
-auto GeneratorPool::setSignalValues(const GeneratorSignalValue *values, std::size_t count, std::size_t lanes) noexcept
-    -> Result
+auto GeneratorPool::setSignalOrigin(std::uint32_t origin) noexcept -> void
 {
-    if (!count || !values || !lanes ||
+    auto lock = std::lock_guard<std::mutex>(impl_->mutex);
+    if (impl_->signalValues)
+    {
+        impl_->signalValues->origin = origin;
+    }
+}
+
+auto GeneratorPool::setSignalValues(const GeneratorSignalValue *values, std::size_t count, std::size_t lanes,
+                                    bool origins) noexcept -> Result
+{
+    if ((!origins && (!count || !lanes)) || (count && !values) ||
         std::any_of(values, values + count, [&](const auto &item) {
             return item.width < 1 || item.width > 4 || item.lane > lanes || lanes - item.lane < item.width;
         }))
@@ -642,8 +651,9 @@ auto GeneratorPool::setSignalValues(const GeneratorSignalValue *values, std::siz
     {
         auto store = std::make_unique<Impl::SignalValues>();
         store->list.assign(values, values + count);
-        store->stride = lanes;
-        store->lanes.resize(impl_->signalEvents.size() * lanes);
+        store->origins = origins;
+        store->stride = lanes + (origins ? 1 : 0);
+        store->lanes.resize(impl_->signalEvents.size() * store->stride);
         impl_->signalValues = std::move(store);
         return Result::Ok;
     }

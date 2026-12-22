@@ -14,7 +14,7 @@ template e9f5c82c
   draw 1 model node=e551c90a target=0 group=0 order=1 bounds=0
   gpu containers=0 programs=0 fluid2d=0 fluid3d=0 generated=0
 A frame 0 t=0.0000 scopes=1 active=0 af3e8d40=0
-B t=0.0000 game-io port=2 width=1
+B t=0.0000 game-io port=2 width=1 at=0.000 0.000 0.000
 B frame 0 t=0.0000 scopes=1 active=1 487f260d=1
 A frame 10 t=0.1667 scopes=1 active=50 af3e8d40=50
 B frame 10 t=0.1667 scopes=1 active=1 487f260d=1

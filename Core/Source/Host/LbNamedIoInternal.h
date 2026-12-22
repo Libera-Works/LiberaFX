@@ -1,8 +1,9 @@
 #pragma once
 
-#include "LbGrowingRing.h"
+#include "LbNamedIoEventRing.h"
 #include "liberafx/engine/Host/LbNamedIo.h"
 
+#include <algorithm>
 #include <array>
 #include <cstring>
 #include <string>
@@ -20,12 +21,14 @@ struct Port final {
     bool isColor = false;
     bool isWorld = false;
     bool signalValue = false;
+    std::uint8_t signalPosition = 0;
     std::uint8_t nodeCount = 1;
     std::array<ParameterHandle, 16> parameters{};
     std::array<ValueHandle, 4> values{};
     SignalHandle signal{};
     // An Output Property: what was published last. An Input Property that is a World value: what the game set, absolute
-    // (published: it did), so the value follows an origin that becomes known later (#290).
+    // (published: it did), so the value follows an origin that becomes known later (#290). The Owner Matrix: the same
+    // while there is no ownerPlace.
     std::array<double, 16> previous{};
     bool published = false;
 };
@@ -79,29 +82,29 @@ struct ExecutionScope final {
 
 }
 
-struct NamedIo::Impl final {
+struct NamedIo::Impl {
     Instance& instance;
     std::vector<named_io_detail::Port> ports;
-    std::vector<NamedIoEvent> events;
-    std::size_t head = 0;
-    std::size_t count = 0;
+    named_io_detail::NamedIoEventRing events;
     std::size_t instructionBudget = 10000;
-    bool growing = false; // #376: growEvents
     bool started = false;
     bool executing = false;
     bool dispatching = false;
     bool observerAttached = false;
+    std::uint32_t travellingCount : 30;
+    std::uint32_t growing : 1; // #376: growEvents
+    std::uint32_t global : 1; // #290: this is a NamedIo::GlobalImpl (LbGlobalGameIoInternal.h)
     NamedIoIdentity identity{};
     std::array<double, 3> origin{};
     const NamedIoTravel* travelling = nullptr;
-    std::size_t travellingCount = 0;
+    const double* ownerPlace = nullptr;
 
-    explicit Impl(Instance& value) : instance(value) {}
+    explicit Impl(Instance& value) : instance(value), travellingCount(0), growing(0), global(0) {}
 
     // Room for `more` events; a host's queue grows, any other is full at its capacity.
     auto room(std::size_t more = 1) noexcept -> bool
     {
-        return more <= events.size() - count || (growing && growing_ring::makeRoom(events, head, count, more));
+        return more <= events.room() || (growing && events.makeRoom(more));
     }
 
     auto find(const char* name, NamedIoKind kind) noexcept -> named_io_detail::Port*
@@ -113,7 +116,7 @@ struct NamedIo::Impl final {
         }
         for (auto& port : ports)
         {
-            if (port.kind == kind && !port.signalValue && port.name.size() == length &&
+            if (port.kind == kind && !port.signalValue && !port.signalPosition && port.name.size() == length &&
                 std::memcmp(port.name.data(), name, length) == 0)
             {
                 return &port;
@@ -128,20 +131,32 @@ struct NamedIo::Impl final {
         return index + 1 < ports.size() && ports[index + 1].signalValue ? &ports[index + 1] : nullptr;
     }
 
+    // #290: where the Output Signal at index is sent from now, absolute.
+    auto placeOf(std::size_t index, double out[3]) noexcept -> Result;
+
+    // The snapshot of the effect's Output Properties for a Signal that is sent now (game-api.md §8).
+    auto openProperties() noexcept -> std::uint32_t
+    {
+        auto* store = events.properties();
+        auto fresh = false; // the host writes the values at the end of the step
+        return store ? store->open({0, 0, store->origin}, fresh) : signal_properties::kLbNone;
+    }
+
     // values: the event's values in the layout of valuePort (the port itself when null). A signal event with a
     // value port carries that port's width, colour flag and values (#196).
     void append(std::size_t index, const double* values,
-                const named_io_detail::Port* valuePort = nullptr) noexcept
+                const named_io_detail::Port* valuePort = nullptr, const double* place = nullptr) noexcept
     {
         const auto& port = ports[index];
         const auto& layout = valuePort ? *valuePort : port;
-        auto& event = events[(head + count) % events.size()];
-        event = {};
+        auto event = NamedIoEvent{};
         event.identity = identity;
         event.portIndex = static_cast<std::uint32_t>(index);
         event.kind = port.kind;
         event.width = layout.width;
         event.isColor = layout.isColor;
+        if (place) std::copy_n(place, 3, event.position);
+        if (port.kind == NamedIoKind::OutputSignal) event.properties = openProperties();
         if (values)
         {
             for (auto lane = 0u; lane < layout.width; ++lane)
@@ -150,7 +165,7 @@ struct NamedIo::Impl final {
             }
             if (layout.isWorld) named_io_detail::shiftWorld(event.values, layout.width, origin.data(), 1.0);
         }
-        ++count;
+        events.push(event);
     }
     auto writeSignalValue(named_io_detail::Port& valuePort, const double* values,
                           std::size_t width) noexcept -> Result;

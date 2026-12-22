@@ -639,8 +639,8 @@ on its own, with its tests green in Core and the engines it touches, and its pag
 | --- | --- | --- | --- | --- |
 | **R0–R1** | Behaviour locked by a fixture; one scope record (`root-as-spawnable.md` §6) | `Core/Source/Host`, `Core/tests/Host` | – | – |
 | **R2** | One advance path, measured | the same | R1 | – |
-| **G1** | The project's list, card scope, register, folding, package block, `globals` command and generated files | `Editor/Models/Graph/GameIoSchema.cs`, `Editor/Services/Settings`, the Game I/O card, `Converter/Cpu`, `Converter/Cli` | – | **format** (flag 1024) |
-| **G2** | The Core store and its C ABI; the package reader; Position in every Output Signal | new `LbGlobalGameIo.cpp` and Unreal wrapper, `LbEffectWorld.cpp`, `LbNamedIo*.cpp`, `LbSpawnablePackage.cpp`, `GameIo.h` | R1, G1's format | **format, ABI** |
+| **G1** (built) | The project's list, card scope, register, folding, package block, `globals` command and generated files | `Editor/Models/Graph/GameIoSchema.cs`, `Editor/Services/Settings`, the Game I/O card, `Converter/Cpu`, `Converter/Cli` | – | **format** (flag 1024) |
+| **G2** (built, `global-game-io.md` §4 and §7) | The Core store and its C ABI; the package reader; Position in every Output Signal | new `LbGlobalGameIo.cpp` and Unreal wrapper, `LbEffectWorld.cpp`, `LbNamedIo*.cpp`, `LbSpawnablePackage.cpp`, `GameIo.h` | R1, G1's format | **format, ABI** |
 | **A1** (built, §7) | Core and C ABI: longer options, state bits, get and clear a property, values before the first step, time that does not depend on the split, all-steps and hold frames, `advance_by`, world delta | `Core/Source/Host`, `Playback.h`, `GameIo.h` | R1 | **ABI** |
 | **A2** | One object per engine, states (Loading for a library not bound yet included), play / finish / stop, names (§3), Output Signals with the next completed advance | each engine's `Components` or `Player`, its tests and samples | A1 | public names |
 | **A3** | Values before Play, initial values in the editors, Finished and Error events, when finished, spawn helpers, one-effect hide / freeze / quality / priority | the same | A2 | – |
@@ -903,3 +903,35 @@ Without a fixed step the clock is equal and the particles are not (the negative 
 **Cost** (instructions per effect in a shared world, against the commit before A1): 29 to 70 more for a frame, which is
 1.7 % for an effect that has ended (1,950) and at most 0.2 % for one that plays. A hold frame is about 500, against 20,000 to
 48,000 for a step of the fixtures measured. The measurement with 1,000 effects in an engine is stage A4.
+
+## 8. A Signal with the effect's Output Properties
+
+A game that receives a Signal reads the Output Properties **from the event**:
+
+```c
+libera_spawnable_host_game_io_event_property(host, &event, "Strength", values, &width)
+libera_global_io_signal_property(globals, &signal, "Strength", values, &width)      /* a global Output Signal */
+```
+
+`get_game_property` cannot answer this: Signals are handed over after the advance, so with several steps in one advance,
+or an instance that is over by then, the value it reads no longer belongs to the Signal.
+
+- **Which values.** Those at the end of the step in which the Signal was sent. A Signal that the game fires between two
+  advances is a step of its own: what it sends has the values at the end of that call. A global Signal belongs to the first
+  step of the advance that delivers it, so its effects have the globals set with it. Where a step is cut (a scheduled
+  spawn, the end of an instance), each part counts as a step.
+- **Whose values.** An Instance Output Signal has the Instance Output Properties of its instance. An Output Signal has the
+  effect's Output Properties; when it came out of a Spawnable Group, those that the group gives are of the instance that
+  sent it, not of the youngest (`root-as-spawnable.md` §8.1). An instance that ends in the step has its last values. A
+  Signal that waited in a Delay outside the group is the effect's own.
+- **How long.** Until the first advance after the game took the event. An event that still waits in the queue keeps its
+  values, over any number of advances. Several events may be taken first and read later, also after a Stop in between.
+- **Results.** `NODE_NOT_FOUND`: no such Output Property. `NOT_READY`: the effect has advanced since. `QUEUE_REJECTED`: over
+  the limit. `INVALID_ARGUMENT`: not an event of an Output Signal.
+- **Limit.** An effect keeps 65,536 numbers (512 KiB) of unread values, a global store 1,048,576 (8 MiB). A Signal beyond
+  that arrives as always, only without properties; the statistics count it (`signalPropertyDrops`, `droppedProperties`).
+- **Cost.** Nothing for a package without an Output Property or without an Output Signal. Otherwise one copy for each step
+  and sender with a Signal; the Signals of one sender in one step share it. The buffer grows and is kept.
+
+Values are in effect coordinates, World ones absolute, as `get_game_property` gives them. In Core: `SpawnableHost::eventProperty`,
+`GlobalGameIo::signalProperty`, `LbSignalProperties.h`. The event structures only got the number of the copy (`properties`).

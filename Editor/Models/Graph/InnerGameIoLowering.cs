@@ -24,6 +24,9 @@ public static class InnerGameIoLowering
     private const string PairParameter = "gameIoPair";
     // On a card or Group Output whose Matrix comes from a Spawnable Group: its rows are written, not computed.
     private const string WrittenParameter = "gameIoWritten";
+    // #290: on an Output Signal whose position comes from Spawnable Groups (its wires are routes by then).
+    private const string PositionParameter = "gameIoPosition";
+    public const string PositionPort = "position";
     private const string BindingEnum = "enum:c06d13eb-4717-411e-ae92-92ea8ee57b65";
 
     public static bool IsCard(GraphNodeKind kind) => GameIoSchema.IsNode(kind) && !GameIoSchema.IsInstanceNode(kind) && !OwnerMatrixLowering.IsNode(kind);
@@ -78,6 +81,7 @@ public static class InnerGameIoLowering
         List<GraphNodeSnapshot> arrived, List<GraphConnectionSnapshot> outer)
     {
         var spawnable = group.Kind == GraphNodeKind.SpawnableGroup;
+        if (spawnable) child = Place(group, child, takes, outer);
         var cards = child.Nodes.Where(takes).ToDictionary(node => node.Id);
         var nodes = child.Nodes.Where(node => !cards.ContainsKey(node.Id)).ToList();
         var boundaries = new Dictionary<(Guid Card, string Port, bool Out), (Guid Id, string? Port)>();
@@ -90,7 +94,7 @@ public static class InnerGameIoLowering
             var parameters = new List<NodeParameterSnapshot>();
             if (spawnable && !output && type != "Signal") parameters.Add(new("bindingMode", BindingEnum, JsonSerializer.SerializeToElement(1)));
             if (spawnable && !output && type == "Matrix") parameters.Add(SpawnInputMatrixLowering.FullMark);
-            if (spawnable && output && GameIoSchema.SignalValueType(GraphNodeDefinition.Find(card.Kind)!, card.Parameters) is not null)
+            if (spawnable && output && card.Kind.Value == "OutputSignal" && (IsPlaced(child, card) || GameIoSchema.SignalValueType(GraphNodeDefinition.Find(card.Kind)!, card.Parameters) is not null))
                 parameters.Add(PairMark(card.Id));
             var signalValue = port == "value" && (card.Kind.Value is "InputSignal" or "OutputSignal");
             var label = Name(card) + (port is "then" or "signal" || port == "value" && !signalValue ? "" : ": " + port);
@@ -119,6 +123,35 @@ public static class InnerGameIoLowering
         return child with { Nodes = nodes, Connections = edges };
     }
 
+    // An Output Signal in a Spawnable Group that has an Instance Matrix is sent from there, unless it has a position of its own.
+    private static GraphSnapshot Place(GraphNodeSnapshot group, GraphSnapshot child, Func<GraphNodeSnapshot, bool> takes, IReadOnlyList<GraphConnectionSnapshot> outer)
+    {
+        var cards = child.Nodes.Where(node => takes(node) && node.Kind.Value == "OutputSignal" && !IsPlaced(child, node)).ToArray();
+        var matrix = EffectNodeSchema.MatrixInput(child); // of an Effect node; without a wire it is the owner's, as outside
+        var pin = matrix is null ? InstanceMatrixLowering.PortId : SpawnableGroupSchema.PortId(matrix.Id);
+        if (cards.Length == 0 || !outer.Any(edge => edge.TargetNodeId == group.Id && edge.TargetPortId == pin)) return child;
+        var nodes = child.Nodes.ToList();
+        var edges = child.Connections.ToList();
+        if (matrix is null) nodes.Add(matrix = Create(InstanceMatrixLowering.KindName, Derived(group.Id, group.Id, "matrix"), "Instance Matrix", cards[0], []));
+        var position = PositionOf(matrix, nodes, edges);
+        edges.AddRange(cards.Select(card => position with { TargetNodeId = card.Id, TargetPortId = PositionPort }));
+        return child with { Nodes = nodes, Connections = edges };
+    }
+
+    /// <summary>Adds what gives the position of a node's Matrix; the wire from it has no end yet.</summary>
+    public static GraphConnectionSnapshot PositionOf(GraphNodeSnapshot matrix, List<GraphNodeSnapshot> nodes, List<GraphConnectionSnapshot> edges)
+    {
+        // The point (0, 0, 0): unlike Decompose Transform, also right for a matrix with a scale of 0.
+        var point = Create("TransformPoint", Derived(matrix.Id, matrix.Id, PositionPort), matrix.Name, matrix, []);
+        nodes.Add(point);
+        var definition = GraphNodeDefinition.Find(point.Kind)!;
+        edges.Add(new(matrix.Id, point.Id, definition.InputPorts!.First(port => port.PortType == "Matrix").Id, GraphNodeDefinition.Find(matrix.Kind)!.OutputPorts?.FirstOrDefault()?.Id));
+        return new(point.Id, Guid.Empty, null, definition.OutputPorts?.FirstOrDefault()?.Id);
+    }
+
+    /// <summary>Whether something is wired into the position of an Output Signal.</summary>
+    public static bool IsPlaced(GraphSnapshot graph, GraphNodeSnapshot card) => graph.Connections.Any(edge => edge.TargetNodeId == card.Id && edge.TargetPortId == PositionPort);
+
     // One name is one entry (§8.3). authored: the root's own cards, of which two with one name stay two, so that the ports
     // refuse them as before; null inside a group.
     private static GraphSnapshot Merge(GraphSnapshot graph, Func<GraphNodeSnapshot, bool> takes, IReadOnlySet<Guid>? authored)
@@ -132,8 +165,9 @@ public static class InnerGameIoLowering
             var global = GlobalGameIoCard.IsGlobal(first);
             // Global cards at the root are joined by GlobalGameIoLowering.Fold; two of the root's own cards stay an error.
             if (authored is not null && (global || cards.Count(card => authored.Contains(card.Id)) > 1)) continue;
-            // An Output Signal with a value: each card has its own, so they stay apart until the root.
-            if (first.Kind.Value == "OutputSignal" && authored is null && GameIoSchema.SignalValueType(GraphNodeDefinition.Find(first.Kind)!, first.Parameters) is not null) continue;
+            // An Output Signal with a value or a position: each card has its own, so they stay apart until the root.
+            var placed = first.Kind.Value == "OutputSignal" ? cards.Count(card => IsPlaced(graph, card)) : 0;
+            if (first.Kind.Value == "OutputSignal" && authored is null && (placed > 0 || GameIoSchema.SignalValueType(GraphNodeDefinition.Find(first.Kind)!, first.Parameters) is not null)) continue;
             var ids = cards.Select(card => card.Id).ToHashSet();
             var values = graph.Connections.Where(edge => ids.Contains(edge.TargetNodeId) && (edge.TargetPortId ?? "value") == "value").ToArray();
             // An Output Signal's value travels with its Signal, so one wire outside of Spawnable Groups may join theirs.
@@ -142,6 +176,10 @@ public static class InnerGameIoLowering
                 throw new InvalidDataException($"Game I/O '{Name(first)}' gets its value in several places ({string.Join(", ", cards.Select(card => $"'{card.Name}'"))}). " + (first.Kind.Value == "OutputSignal"
                     ? "Outside of Spawnable Groups only one card can give it a value; choose another name for one of them."
                     : "Only cards inside Spawnable Groups can share an Output Property; choose another name for one of them."));
+            // The same for the position, and a card without one would send that of the other.
+            var places = placed == 0 ? 0 : graph.Connections.Count(edge => ids.Contains(edge.TargetNodeId) && edge.TargetPortId == PositionPort && !ComesFromSpawnable(graph, edge));
+            if (places > 1 || places == 1 && placed < cards.Length)
+                throw new InvalidDataException($"Game I/O '{Name(first)}' is sent from several places ({string.Join(", ", cards.Select(card => $"'{card.Name}'"))}), and one of the cards has a position of its own. Outside of Spawnable Groups the cards of one name share one position; choose another name for one of them.");
             groups.Add(cards);
         }
         return groups.Count == 0 ? graph : GlobalGameIoLowering.Join(graph, groups);
@@ -206,21 +244,26 @@ public static class InnerGameIoLowering
     {
         foreach (var child in scope.Children.Values) Split(child);
         if (scope.Owner?.Kind != GraphNodeKind.SpawnableGroup) return;
-        foreach (var value in scope.Nodes.Where(node => SpawnableGroupSchema.IsOutput(node.Kind) && Pair(node) is not null).ToArray())
+        foreach (var signal in scope.Nodes.Where(node => SpawnableGroupSchema.IsSignalOutput(node.Kind) && Pair(node) is not null).ToArray())
         {
-            if (scope.Nodes.SingleOrDefault(node => SpawnableGroupSchema.IsSignalOutput(node.Kind) && Pair(node) == Pair(value)) is not { } signal) continue;
-            var wires = scope.Edges.Where(edge => edge.TargetNodeId == value.Id).ToArray();
-            var theirs = wires.Where(edge => Origin(scope, edge) is not null).ToArray();
-            if (theirs.Length == 0 || theirs.Length == wires.Length) continue;
-            var from = theirs.Select(edge => Origin(scope, edge)!.Value).ToArray();
+            // The value, the position (#290), or both.
+            var values = scope.Nodes.Where(node => SpawnableGroupSchema.IsOutput(node.Kind) && Pair(node) == Pair(signal)).Select(node =>
+            {
+                var wires = scope.Edges.Where(edge => edge.TargetNodeId == node.Id).ToArray();
+                return (Node: node, Wires: wires, Theirs: wires.Where(edge => Origin(scope, edge) is not null).ToArray());
+            }).ToArray();
+            if (values.All(value => value.Theirs.Length == 0) || values.All(value => value.Theirs.Length == value.Wires.Length)) continue;
+            var from = values.SelectMany(value => value.Theirs).Select(edge => Origin(scope, edge)!.Value).ToArray();
             var signals = scope.Edges.Where(edge => edge.TargetNodeId == signal.Id && Origin(scope, edge) is { } origin &&
                 from.Any(item => item.Group == origin.Group && Pair(item.Output) == Pair(origin.Output))).ToArray();
-            var mark = PairMark(Derived(value.Id, signal.Id, "groups"));
-            foreach (var (output, moved) in new[] { (value, theirs), (signal, signals) })
+            var mark = PairMark(Derived(signal.Id, signal.Id, "groups"));
+            foreach (var (output, moved) in values.Select(value => (value.Node, value.Theirs)).Append((signal, signals)))
             {
                 var copy = output with { Id = Derived(output.Id, signal.Id, "groups"), Parameters = [.. output.Parameters!.Where(item => item.Id != PairParameter), mark] };
                 scope.Nodes.Add(copy);
                 foreach (var edge in moved) scope.Edges[scope.Edges.IndexOf(edge)] = edge with { TargetNodeId = copy.Id };
+                // Theirs too when the groups bring none of this one.
+                if (moved.Length == 0) scope.Edges.AddRange(scope.Edges.Where(edge => edge.TargetNodeId == output.Id).Select(edge => edge with { TargetNodeId = copy.Id }).ToArray());
                 var outer = scope.Parent!.Edges;
                 outer.AddRange(outer.Where(edge => edge.SourceNodeId == scope.Owner.Id && edge.SourcePortId == SpawnableGroupSchema.OutputPortId(output.Id))
                     .Select(edge => edge with { SourcePortId = SpawnableGroupSchema.OutputPortId(copy.Id) }).ToArray());
@@ -246,15 +289,16 @@ public static class InnerGameIoLowering
             foreach (var output in group.Nodes.Where(node => SpawnableGroupSchema.IsOutput(node.Kind)).ToArray())
                 foreach (var edge in scope.Edges.Where(edge => edge.SourceNodeId == group.Owner!.Id && edge.SourcePortId == SpawnableGroupSchema.OutputPortId(output.Id)).ToArray())
                 {
-                    var ends = new List<(Scope Scope, GraphNodeSnapshot Node)>();
+                    var ends = new List<(Scope Scope, GraphNodeSnapshot Node, bool IsPosition)>();
                     if (!Follow(scope, edge, ends)) continue;
-                    foreach (var (at, target) in ends)
+                    foreach (var (at, target, isPosition) in ends)
                     {
                         var signal = Signal(scope, group, output, at, target);
                         if (signal is null && Pair(output) is not null) continue; // the group never fires it, so nobody gets the value
-                        AddRoutes(routes, group.Owner!.Id, output, target, signal);
+                        AddRoutes(routes, group.Owner!.Id, output, target, isPosition, signal);
+                        if (isPosition) at.Replace(target.Id, node => WithPosition(node, signal is null ? SignalPosition.Always : SignalPosition.Travelling));
                         // An Output Signal sends the value that came with the Signal, and that of its own wire for the other Signals.
-                        var own = at.Edges.Any(other => other.TargetNodeId == target.Id && (other.TargetPortId is "value" or "a") &&
+                        var own = at.Edges.Any(other => other.TargetNodeId == target.Id && (isPosition ? other.TargetPortId == PositionPort : other.TargetPortId is "value" or "a") &&
                             !ComesFromSpawnable(at.Current(), other) && Origin(at, other) is null); // Origin: the outputs that Split made
                         if (own && (signal is null || target.Kind.Value != "OutputSignal"))
                             throw new InvalidDataException($"'{target.Name}' gets its value from the Spawnable Group '{group.Owner.Name}' and from its own graph. Choose one of them.");
@@ -276,12 +320,13 @@ public static class InnerGameIoLowering
     }
 
     // Takes the wire away if everything at its end can be written; a Graph Group on the way passes it on.
-    private static bool Follow(Scope scope, GraphConnectionSnapshot edge, List<(Scope, GraphNodeSnapshot)> ends)
+    private static bool Follow(Scope scope, GraphConnectionSnapshot edge, List<(Scope, GraphNodeSnapshot, bool)> ends)
     {
         var target = scope.Nodes.Single(node => node.Id == edge.TargetNodeId);
-        if (IsCard(target.Kind) && target.Kind.Value is "OutputProperty" or "OutputSignal" && edge.TargetPortId == "value" || SpawnableGroupSchema.IsOutput(target.Kind))
+        var isPosition = target.Kind.Value == "OutputSignal" && edge.TargetPortId == PositionPort;
+        if (IsCard(target.Kind) && target.Kind.Value is "OutputProperty" or "OutputSignal" && edge.TargetPortId == "value" || isPosition || SpawnableGroupSchema.IsOutput(target.Kind))
         {
-            ends.Add((scope, target));
+            ends.Add((scope, target, isPosition));
             scope.Edges.Remove(edge);
             return true;
         }
@@ -308,9 +353,9 @@ public static class InnerGameIoLowering
             : throw new InvalidDataException($"Several Signals of the Spawnable Group '{group.Owner!.Name}' lead to '{target.Name}', which takes one value from it. Give each Signal its own card.");
     }
 
-    private static void AddRoutes(List<SpawnableValueRoute> routes, Guid container, GraphNodeSnapshot output, GraphNodeSnapshot target, Guid? signal)
+    private static void AddRoutes(List<SpawnableValueRoute> routes, Guid container, GraphNodeSnapshot output, GraphNodeSnapshot target, bool isPosition, Guid? signal)
     {
-        var card = target.Kind.Value == "OutputSignal" ? GameIoSchema.SignalValueNodeId(target.Id) : target.Id;
+        var card = isPosition ? GameIoSchema.SignalPositionNodeId(target.Id) : target.Kind.Value == "OutputSignal" ? GameIoSchema.SignalValueNodeId(target.Id) : target.Id;
         if (output.PortType != "Matrix")
         {
             routes.Add(new(container, output.Id, card, SpawnableGroupSchema.InputWidth(output.PortType), signal));
@@ -320,6 +365,15 @@ public static class InnerGameIoLowering
             routes.Add(new(container, SpawnInputMatrixLowering.OutputRowId(output.Id, row), SpawnableGroupSchema.IsOutput(target.Kind)
                 ? SpawnInputMatrixLowering.OutputRowId(target.Id, row) : GraphTypedMatrixLowering.OutputRowId(card, row), 4, signal));
     }
+
+    /// <summary>What a card's position from Spawnable Groups gives, when it has no wire of its own.</summary>
+    public static SignalPosition PositionOf(GraphNodeSnapshot card) =>
+        card.Parameters?.FirstOrDefault(item => item.Id == PositionParameter)?.Value is { } value ? (SignalPosition)value.GetInt32() : SignalPosition.None;
+
+    private static GraphNodeSnapshot WithPosition(GraphNodeSnapshot card, SignalPosition kind) => PositionOf(card) == SignalPosition.Always ? card : card with
+    {
+        Parameters = [.. (card.Parameters ?? []).Where(item => item.Id != PositionParameter), new(PositionParameter, "int", JsonSerializer.SerializeToElement((int)kind))]
+    };
 
     private static string? Pair(GraphNodeSnapshot node) =>
         node.Parameters?.FirstOrDefault(item => item.Id == PairParameter)?.Value is { ValueKind: JsonValueKind.String } value ? value.GetString() : null;
@@ -334,7 +388,8 @@ public static class InnerGameIoLowering
     public static bool ComesFromSpawnable(GraphSnapshot graph, GraphConnectionSnapshot edge)
     {
         if (graph.Nodes.FirstOrDefault(node => node.Id == edge.SourceNodeId) is not { ChildGraph: { } child } source) return false;
-        if (source.Kind == GraphNodeKind.SpawnableGroup) return IsValueOutput(source, edge);
+        if (source.Kind == GraphNodeKind.SpawnableGroup)
+            return child.Nodes.Any(node => SpawnableGroupSchema.IsOutput(node.Kind) && SpawnableGroupSchema.OutputPortId(node.Id) == edge.SourcePortId);
         if (source.Kind != GraphNodeKind.GraphGroup) return false;
         var inside = child.Nodes.Where(node => GroupBoundarySchema.IsOutput(node.Kind) && GroupBoundarySchema.OutputPortId(node.Id) == edge.SourcePortId)
             .SelectMany(node => child.Connections.Where(inner => inner.TargetNodeId == node.Id)).ToArray();

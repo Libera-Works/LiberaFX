@@ -34,6 +34,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_game_io_configure(LiberaInstance instanc
       item.isColor = port.isColor != 0;
       item.isWorld = port.isWorld != 0;
       item.signalValue = port.signalValue != 0;
+      item.signalPosition = port.signalPosition;
       item.nodeCount = port.nodeCount;
       converted.push_back(item);
     }
@@ -191,6 +192,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_game_io_next_event(LiberaInstance instan
     outEvent->width = event.width;
     outEvent->isColor = event.isColor ? 1 : 0;
     std::copy(std::begin(event.values), std::end(event.values), outEvent->values);
+    std::copy(std::begin(event.position), std::end(event.position), outEvent->position);
     *hasEvent = 1;
     return LIBERA_OK;
   });

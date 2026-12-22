@@ -154,8 +154,15 @@ auto NamedIo::fireSignal(const char* name, const double* values, std::size_t wid
     {
         return Result::NodeNotFound;
     }
+    return firePort(static_cast<std::size_t>(port - impl_->ports.data()), values, width, time, instructionBudget);
+}
+
+// The port is an Input Signal of a facade that has started and is not executing.
+auto NamedIo::firePort(std::size_t index, const double* values, std::size_t width, double time,
+                       std::size_t instructionBudget) noexcept -> Result
+{
     // #196: a valued signal needs exactly its value; a signal without one takes none.
-    auto value = impl_->signalValueOf(static_cast<std::size_t>(port - impl_->ports.data()));
+    auto value = impl_->signalValueOf(index);
     if (value)
     {
         auto status = impl_->writeSignalValue(*value, values, width);
@@ -170,7 +177,28 @@ auto NamedIo::fireSignal(const char* name, const double* values, std::size_t wid
     }
     auto scope = named_io_detail::ExecutionScope{impl_->executing};
     auto dispatch = named_io_detail::ExecutionScope{impl_->dispatching};
-    auto status = impl_->instance.dispatchSignal(port->signal, time, instructionBudget);
+    auto status = impl_->instance.dispatchSignal(impl_->ports[index].signal, time, instructionBudget);
+    return status == Result::Ok ? impl_->publishProperties() : status;
+}
+
+auto NamedIo::signalsPending() const noexcept -> bool
+{
+    return impl_->started && impl_->instance.signalsPending();
+}
+
+auto NamedIo::continueSignals(std::size_t instructionBudget) noexcept -> Result
+{
+    if (impl_->executing)
+    {
+        return Result::Busy;
+    }
+    if (!signalsPending())
+    {
+        return Result::Ok;
+    }
+    auto scope = named_io_detail::ExecutionScope{impl_->executing};
+    auto dispatch = named_io_detail::ExecutionScope{impl_->dispatching};
+    auto status = impl_->instance.dispatchGeneratedSignals(instructionBudget);
     return status == Result::Ok ? impl_->publishProperties() : status;
 }
 

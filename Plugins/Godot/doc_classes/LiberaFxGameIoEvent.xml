@@ -27,6 +27,9 @@
 		<member name="name" type="String" setter="" getter="get_name">
 			The name of the Signal or property.
 		</member>
+		<member name="position" type="Vector3" setter="" getter="get_position">
+			Where an Output Signal was sent, in world coordinates; for a property (0, 0, 0).
+		</member>
 		<member name="values" type="PackedFloat64Array" setter="" getter="get_values">
 			The value in effect space; empty for a Signal without one.
 		</member>

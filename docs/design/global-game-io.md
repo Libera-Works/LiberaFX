@@ -1,11 +1,10 @@
 # Global Game I/O (#290)
 
-Status: 2026-12-22. Stage G1 is built: the list, the cards, the package block and the `globals` command (§2, 3, 5, the C# part
-of 8). The Core store, its C ABI and the package reader (G2) and the engines (G3) are not. Until G2, Core refuses header flag
-1024, so an export of an effect with globals fails with a message (`RequireGlobalsReadable`) and previews get the package
-without the block: they play the initial values. G2 turns on `SpawnableGroupPackageBinary.CoreReadsGlobals`.
+Status: 2026-12-22. Stages G1 and G2 are built: the list, the cards, the package block and the `globals` command (§2, 3, 5),
+the Core store with its C ABI, the package reader (§4) and the position of every Output Signal (§7). The engines (G3) are
+not: a game reaches the store through the C ABI only.
 
-Settled on 2026-12-22: values live while the game runs; the optional Position pin comes with G2 (§7); no door for an engine's
+Settled on 2026-12-22: values live while the game runs; an optional Position pin (§7); no door for an engine's
 own global values (§6); a global Signal does not reach paused or frozen effects (§1). What the user decided is in `liberafx-design-decisions`
 (`references/runtime.md`); this note says how. Read at 96509bdef.
 
@@ -80,8 +79,8 @@ leaves the card as it was, with a line in the log; a compile is refused.
 - Header flag `1024` (`kLbPackageHeaderGlobalGameIo`), after the root GPU lifetime: count, then per entry the port index,
   the 16-byte id, the last known name, the type and the initial value. A package without globals is byte-identical to
   before; the format version stays 1. Per entry, in ascending port order: `i32` port, 16 bytes id, string name, `u8` type
-  (0 to 7 as Property Value Type; 255 for a Signal without a value), `u8` flags (0; kept for the Position record of §7, and
-  a reader refuses a bit it does not know), `f64` × width initial value (Input Property only; a Matrix row by row, a World
+  (0 to 7 as Property Value Type; 255 for a Signal without a value), `u8` flags (0; a reader refuses a bit it does not know;
+  the position of §7 is in the port table, not here), `f64` × width initial value (Input Property only; a Matrix row by row, a World
   Position absolute). The value of a valued Signal is the port after it. The layout is in
   `Converter/Cpu/SpawnableGroupPackageBinary.Globals.cs`.
 - The initial value is also the program's own default, so a host without a store plays it.
@@ -112,12 +111,38 @@ compares one 64-bit revision per advance, a host without globals nothing. On a c
 revision moved. A graph that only reads unchanged inputs already skips its constant nodes (#297). Limit to hold: 1,000
 effects with 4 globals each, no change, against the same effects with effect-scoped inputs: no measurable difference.
 
-**Threads.** Calls come on the game thread. Writes go into the store's next state, which an advance takes when it starts.
-So a write never waits for an advance in flight (Unreal's asynchronous one).
+**Measured** (2026-12, one core, shared machine, so times vary by 10 % and more). An effect without a global has no byte
+more than before, and runs about 40 instructions more in a frame: 1.05 % of the smallest effect's 3,800, 0.1 to 0.4 % of the
+others measured. In time that does not show: 185 ns against 189 ns before for the smallest one, each the mean of four builds
+whose code lies 16 bytes apart, which alone moves the time by 7 to 20 %. Unchanged globals cost what inputs of the effect's own do.
+A changed value costs about 170 to 330 ns for each effect that reads it, the call that sets it about 30 ns, however many
+read it:
+
+| Effects that read it | Own input set in each, every frame | Global set once, every frame |
+| --- | --- | --- |
+| 1 | 0.7 to 0.9 us | 0.9 to 1.0 us |
+| 100 | 65 to 133 us | 62 to 75 us |
+| 1,000 | 793 to 1,493 us | 833 to 1,434 us |
+
+**Threads.** The game may set, fire, read and receive from any thread. Writes go into the store's next state, which an
+advance takes when it starts, so a write never waits for an advance in flight (Unreal's asynchronous one). An effect that is
+being advanced keeps the values of its advance to the end; what is set meanwhile belongs to the next one.
+
+**What an advance does.** Values first, then Signals in the order of the calls, then the hosts advance. A host that is born
+in the advance gets the values before its first step and the Signals right after it. A frame that is held
+(`LIBERA_FRAME_HOLD`) or refused takes neither. An effect that had its number of valued
+firings for the frame keeps the Signal and hears it in a later advance, in order (at most 1024 wait, `kLbMaxHeldSignals`).
+An advance that only asks the game to read its events first (`QueueRejected`, `limits-and-costs.md`) has taken both: the
+Signals were heard as if the game had fired them just before it, and the repeated advance does not hear them again.
 
 **Outputs.** Each host's events are moved into the store's queue after the advance is joined. The queue grows and has no
 limit of its own (#352); its high-water mark is in the statistics. An effect that is stopped takes back what it has not
 delivered to the store, not what has already gone there.
+
+**Output Properties with a Signal** (`game-api.md` §8). A global Output Signal carries the Output Properties of the effect
+that sent it, read by name with `libera_global_io_signal_property`. The copies move to the store with the events, one for
+each step and sender, and are readable from any thread until the first advance of that world after
+`libera_global_io_next_signal` gave the event, also when the effect is gone by then.
 
 **Errors.** Unknown id, wrong width, NaN: the result says so, one log line per id, nothing changes. A package whose type
 differs from the list's keeps its initial value, and says once that it must be exported again.
@@ -132,12 +157,17 @@ libera_global_io_set_property(globals, id, kind, values, width)   /* kind: a spa
 libera_global_io_get_property / _clear_property                   /* clear = back to the initial value */
 libera_global_io_fire_signal(globals, id, kind, values, width)
 libera_global_io_next_signal(globals, LiberaGlobalSignal* out, uint32_t* has)
+libera_global_io_signal_property(globals, signal, name, values, outWidth)   /* an Output Property of its sender */
 libera_effect_world_set_global_io(world, globals)                 /* NULL: initial values only */
 libera_spawnable_host_set_global_io(host, globals)                /* a host that advances on its own */
+libera_spawnable_host_global_io_mismatches(host, out)             /* ports whose type differs from the list */
+libera_global_io_set_coordinate_basis(globals, ...)               /* as for a host */
+libera_global_io_statistics(globals, out)
 ```
 
-`LiberaGlobalSignal`: `size`, id, host handle, container and instance id, effect time, position, width, values. Tags are
-asked through the host handle, which is valid while the event is handled.
+`LiberaGlobalSignal` (200 bytes): `size`, id, host handle, effect time, position, width, values, number of its properties. It has no container and
+instance id: a global Output Signal always leaves from the root (`root-as-spawnable.md` §8). Tags are asked through the host
+handle; it is 0 when the host was released before the event was received.
 
 ### The engines
 
@@ -189,10 +219,18 @@ Material.** The documents say so on the page about global values.
 A sound needs name, position and strength at once. The Signal's name is the sound's name and its value the strength.
 What is missing is the position:
 
-- **Output Signal**, with either scope, gets an optional **Position** pin (World Position).
-- Unconnected, the event carries the place of its scope: the owner's place, or the Instance Matrix inside a group.
-- `LiberaGameIoEvent` and `LiberaGlobalSignal` get `double position[3]`; the engines give it in their own coordinates.
-- In the package it is a third record of the port, after the value (`signal-values.md`), with its own flag bit.
+- **Output Signal**, with either scope, has an optional **Position** pin (a vector relative to the instance origin, like every
+  position in a graph).
+- Unconnected, the event carries the place of its scope: the Instance Matrix of the Spawnable Group it is in when that pin is
+  wired (an Effect node: the Matrix of the copy), else the owner's place. An Instance Output Signal has the owner's place.
+- `LiberaGameIoEvent` (192 bytes) and `LiberaGlobalSignal` have `double position[3]`, absolute, in effect coordinates; the
+  engines give it in their own.
+- In the package it is one more record of the port, after the value (`signal-values.md`): Output Property, width 3, World, flag
+  bit 3 (8). With bit 4 (16) too, only a Signal that brings a position out of a group has one, and every other uses the
+  owner's place. **A root Output Signal without a wire has no record**, so such packages are as before.
+- A position leaves a group with its Signal, by the value routes of `root-as-spawnable.md` §8.5.
+- Several cards of one name at the root are one port, so a wired position on one of them is refused; global cards with a
+  position get a port each.
 - A Particle Output Signal reaches the game through the graph of its group, so its position is wired like any value.
 
 ## 8. Tests

@@ -20,6 +20,7 @@
 
 namespace liberafx {
 class EffectWorld;
+class GlobalGameIo;
 namespace cost_timing { struct Totals; }
 
 // #271: where this host's CPU time went since setCostTiming(true), cumulative over advances (nanoseconds).
@@ -415,6 +416,11 @@ public:
     Result scopeEmissionEnd(const SpawnableScope& scope, double& endTime) const;
     bool popEvent(SpawnableHostEvent& out) noexcept;
     bool popGameIoEvent(NamedIoEvent& out) noexcept;
+    // An Output Property as it was when the event's Signal was sent (docs/design/game-api.md §8): the effect's, or for an
+    // Instance Output Signal its instance's. As NamedIo::property gives values. Until the first advance after the event was
+    // taken. NodeNotFound: no such Output Property. NotReady: the effect has advanced since. QueueRejected: too many were
+    // unread (StatisticsCounter::SignalPropertyDrops). InvalidArgument: not the event of an Output Signal.
+    Result eventProperty(const NamedIoEvent& event, const char* name, double values[16], std::uint8_t& width) const noexcept;
     std::size_t activeCount() const noexcept;
     // Nothing new is emitted and what is alive finishes (#290); false once it has ended.
     bool rootEnding() const noexcept;
@@ -548,9 +554,20 @@ public:
     bool popCpuParticleEvent(const SpawnableScope& scope,
                              CpuParticleEvent& out) noexcept;
 
+    // #290 Global Game I/O for a host that advances on its own; null: none. A shared EffectWorld gives its hosts its
+    // own (Busy then). Between advances.
+    Result setGlobalGameIo(std::shared_ptr<GlobalGameIo> globals) noexcept;
+    // What GlobalSignalEvent::sender says for this host, until it returns to its pool.
+    void setGlobalSender(std::uint64_t sender) noexcept;
+    // Its global ports whose type is not the store's: the effect must be exported again.
+    std::uint32_t globalTypeMismatches() const noexcept;
+
 private:
     friend class SpawnableHostPool;
     friend class EffectWorld;
+    friend struct GlobalGameIoReader;
+    NamedIo::GlobalImpl* globalPorts() const noexcept;
+    Result advanceWithGlobals(double at, double delta);
     // #289: the world that advanced this host (it keeps the hosts for game-tag operations); the host leaves it when it is
     // released to a pool or destroyed.
     void linkEffectWorld(EffectWorld* world) noexcept;
@@ -577,7 +594,8 @@ private:
     Result dispatchSignalImpl(const std::uint8_t nodeId[16]);
     Result notifyEndRequestImpl(const SpawnableScope& scope, const std::uint8_t nodeId[16]);
     Result setGamePropertyImpl(const char* name, const double* values, std::size_t width);
-    Result fireGameSignalImpl(const char* name, const double* values, std::size_t width);
+    // name null: the Input Signal at index port, whose value was checked (#290, a global one).
+    Result fireGameSignalImpl(const char* name, const double* values, std::size_t width, std::size_t port = 0);
     Result setHostQualityImpl(const HostQualitySnapshot& snapshot);
     Result prepareForPoolReuse() noexcept;
     Result resetForPoolReuse() noexcept;

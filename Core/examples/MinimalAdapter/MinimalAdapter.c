@@ -312,7 +312,8 @@ static int32_t LIBERA_INTEROP_CALL drain(void* user)
             return 0;
         }
         if (has && adapter->name) printf("%s ", adapter->name);
-        if (has) printf("t=%.4f game-io port=%u width=%u\n", adapter->time, io.portIndex, io.width);
+        if (has) printf("t=%.4f game-io port=%u width=%u at=%.3f %.3f %.3f\n", adapter->time, io.portIndex, io.width,
+            io.position[0], io.position[1], io.position[2]);
     }
     return 1;
 }

@@ -1931,6 +1931,18 @@ internal static class Program
             LiberaFx.Tests.InnerGameIoPlayed.Run(args.Length == 2 ? args[1] : "");
             return;
         }
+        // #290: where an Output Signal was sent (docs/design/global-game-io.md section 7).
+        // The Output Properties that go with an Output Signal (docs/design/game-api.md section 8).
+        if (args is ["--signal-properties"])
+        {
+            LiberaFx.Tests.SignalPropertyTests.Run();
+            return;
+        }
+        if (args is ["--signal-positions"])
+        {
+            LiberaFx.Tests.SignalPositionTests.Run();
+            return;
+        }
         if (args is ["--inner-game-io-signal-values"])
         {
             LiberaFx.Tests.InnerGameIoTests.SignalValues();

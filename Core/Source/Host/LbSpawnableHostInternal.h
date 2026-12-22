@@ -2,6 +2,7 @@
 
 #include "LbGrowingRing.h"
 #include "LbCostTiming.h"
+#include "LbNamedIoEventRing.h"
 #include "LbSpawnableHostCursors.h"
 #include "../Fields/LbWorldField.h"
 #include "liberafx/engine/Host/LbBuiltinSignals.h"
@@ -63,6 +64,19 @@ struct OwnerOperation final {
   bool &busy;
   explicit OwnerOperation(bool &value) noexcept : busy(value) { busy = true; }
   ~OwnerOperation() { busy = false; }
+};
+// An OwnerOperation that may run graphs: what it sent has the Output Properties of its end (docs/design/game-api.md §8).
+template <typename Host> struct GraphOperation final {
+  Host &host;
+  OwnerOperation operation;
+  explicit GraphOperation(Host &value) noexcept : host(value), operation(value.operationActive) {}
+  GraphOperation(const GraphOperation &) = delete;
+  GraphOperation &operator=(const GraphOperation &) = delete;
+  ~GraphOperation() {
+    const auto *properties = host.signalProperties();
+    if (!properties || !properties->isOpen() || properties->joins) return;
+    if (const auto result = host.closeSignalStep(); result != Result::Ok && host.failure == Result::Ok) host.failure = result;
+  }
 };
 
 struct CpuStep; // LbSpawnableHostCpuStep.h
@@ -440,7 +454,14 @@ struct SpawnableHost::Impl final {
   mutable std::vector<double> captureScopeTimes;
   CpuParticleWorld::FieldTruncations retiredTruncations{};
   EngineStatistics engineStatistics{};
-  std::array<std::uint64_t, static_cast<std::size_t>(StatisticsCounter::Count)> engineCounts{};
+  // Up to the last counter that an engine adds to: a counter of Core's own costs a host nothing here.
+  static constexpr std::size_t kLbEngineCounts = [] {
+    auto count = std::size_t{};
+    for (auto index = std::size_t{}; index < limits::kLbCounterCount; ++index)
+      if (limits::kLbCounters[index].engine) count = index + 1;
+    return count;
+  }();
+  std::array<std::uint64_t, kLbEngineCounts> engineCounts{};
   std::uint64_t advanceCount = 0, advanceLastNs = 0, advanceMaxNs = 0, advanceTotalNs = 0;
   void resetStatistics() noexcept;
   // #145: drops what the last user handed the host (LbSpawnableHostPool.cpp).
@@ -466,9 +487,7 @@ struct SpawnableHost::Impl final {
   std::size_t eventCount = 0;
   std::vector<SpawnableHostEvent> pendingForceEvents;
   std::size_t pendingForceEventHead = 0;
-  std::vector<NamedIoEvent> childGameEvents;
-  std::size_t childGameHead = 0;
-  std::size_t childGameCount = 0;
+  named_io_detail::NamedIoEventRing childGameEvents;
   // #153: per-frame scratch of evaluateFrame and notifyOwnerDestroy (ScratchLease).
   spawnable_host_detail::ScratchVector<OwnerNotice> scratchPending;
   bool endsIdleInstances = false; // #180: a template is an Effect node's with End when idle
@@ -813,22 +832,25 @@ struct SpawnableHost::Impl final {
   // #196: the value of a child output signal (absolute for a World value); left empty when the instance is gone.
   void readChildSignalValue(TemplateState &state, GeneratorInstanceId instanceId, const ProgramGameIoPort &value,
                             NamedIoEvent &event) noexcept;
+  // The value of an instance's port, absolute for a World value. False: the instance is gone.
+  auto readChildPort(TemplateState &state, GeneratorInstanceId instanceId, const ProgramGameIoPort &port,
+                     std::array<double, 16> &out) noexcept -> bool;
+
+  // LbSpawnableHostSignalProperties.cpp (docs/design/game-api.md §8): null for a package without an Output Property or
+  // without an Output Signal. The ring keeps it, so that no other host pays for it.
+  auto signalProperties() const noexcept -> signal_properties::Store * { return childGameEvents.properties(); }
+  void prepareSignalProperties();
+  auto openInstanceProperties(TemplateState &state, GeneratorInstanceId instanceId) -> std::uint32_t;
+  auto readSnapshot(std::uint32_t number) -> Result;
+  auto closeSignalStep() -> Result;           // the end of a step: the values of its snapshots
+  void releaseSignalProperties() noexcept;    // an advance begins: those of events that the game took
 
   void discardChildGameEvents(const SpawnableScope &scope) noexcept {
-    auto retained = std::size_t{};
-    for (auto index = std::size_t{}; index < childGameCount; ++index) {
-      const auto event =
-          childGameEvents[(childGameHead + index) % childGameEvents.size()];
-      if (scope.kind == SpawnableScopeKind::Effect ||
-          (event.identity.instanceId == scope.instanceId &&
-           spawnable_host_detail::sameId(event.identity.containerId,
-                                         scope.containerId))) {
-        continue;
-      }
-      childGameEvents[(childGameHead + retained++) % childGameEvents.size()] =
-          event;
-    }
-    childGameCount = retained;
+    childGameEvents.retain([&](const NamedIoEvent &event) {
+      return scope.kind != SpawnableScopeKind::Effect &&
+             !(event.identity.instanceId == scope.instanceId &&
+               spawnable_host_detail::sameId(event.identity.containerId, scope.containerId));
+    });
   }
 
   auto activeCount() const noexcept -> std::size_t {
@@ -877,7 +899,7 @@ struct SpawnableHost::Impl final {
   // #376: the game has not read eventCapacity events or more: it reads them before the next advance does anything. It is
   // asked once: a game that read, and whose answers caused as many again, goes on (else its effect would stand still).
   auto gameMustRead() noexcept -> bool {
-    const auto many = eventCount >= options.eventCapacity || childGameCount >= options.eventCapacity ||
+    const auto many = eventCount >= options.eventCapacity || childGameEvents.count() >= options.eventCapacity ||
                       (gameIo && gameIo->queuedEvents() >= options.eventCapacity);
     const auto ask = many && !(askedToRead && readSinceAsked);
     askedToRead = ask;
@@ -1034,6 +1056,22 @@ struct SpawnableHost::Impl final {
   auto passSignalValues(TemplateState &state, const GeneratorSignalEvent &signal, std::uint64_t ownerTag) -> Result;
   auto endSignalValues() noexcept -> void;
   auto passYoungestValues() -> Result;
+  // For signalProperties(): which instance's Signal made another one, and what it gives its owner (ValueRoutes::Origin).
+  void prepareOrigins(ValueRoutes &routes);
+  auto hearsOrigin(const ValueRoutes &routes, const TemplateState &state) const noexcept -> bool;
+  auto indexOf(const TemplateState &state) const noexcept -> std::size_t {
+    auto index = std::size_t{};
+    while (templates[index].get() != &state) ++index;
+    return index;
+  }
+  auto readOrigin(std::uint32_t number) -> Result;
+  auto incomingOrigin(const TemplateState &state) const noexcept -> std::uint32_t; // of the Signal the pump handles
+  auto passOrigin(TemplateState &state, const GeneratorSignalEvent &signal, std::uint64_t ownerTag) -> Result;
+  auto refreshOrigins() -> Result;
+  void clearOrigins() noexcept;
+  // Runs read while owner's graph (null: the root's) has what this instance gives, instead of the youngest one's values.
+  using OriginRead = Result (*)(void *context);
+  auto withOrigin(std::uint32_t origin, TemplateState *owner, GeneratorInstanceId id, OriginRead read, void *context) -> Result;
   auto writeScope(TemplateState *owner, InstanceInfo *instance, const std::uint8_t node[16], const double *value,
                   std::uint32_t width) -> Result;
   auto processPoolEvent(TemplateState &state, const GeneratorEvent &event,

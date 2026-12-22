@@ -456,6 +456,8 @@ internal static class PastAssetTests
             public uint Port;
             public byte Kind, Width, Color, Reserved;
             [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public double[] Values;
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 3)] public double[] Position;
+            public uint Properties, Reserved2;
         }
         // LiberaCpuParticleSnapshot: id, float position[3], color[4], size[2], reserved (48 bytes).
         [StructLayout(LayoutKind.Sequential, Pack = 8)]

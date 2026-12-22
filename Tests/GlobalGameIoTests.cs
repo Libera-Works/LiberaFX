@@ -37,6 +37,7 @@ internal static class GlobalGameIoTests
             EffectNodes(root);
             Command(root);
             Compiles(Path.Combine(root, "code"));
+            WriteNativeFixtures();
         }
         finally
         {
@@ -209,20 +210,19 @@ internal static class GlobalGameIoTests
     {
         GlobalGameIo.Current = List();
         var package = SpawnableGroupPackage.Compile(Both());
-        Refuses("an export the runtime cannot play", "WindDirection", () => SpawnableGroupPackageBinary.RequireGlobalsReadable(package));
-        var plain = SpawnableGroupPackageBinary.Serialize(package, globals: false);
-        var bytes = SpawnableGroupPackageBinary.Serialize(package, globals: true);
-        Require((BitConverter.ToUInt32(bytes, 20) & 1024) != 0 && (BitConverter.ToUInt32(plain, 20) & 1024) == 0, "globals set header flag 1024");
+        var bytes = SpawnableGroupPackageBinary.Serialize(package);
+        Require((BitConverter.ToUInt32(bytes, 20) & 1024) != 0, "globals set header flag 1024");
         var read = SpawnableGroupPackageBinary.Deserialize(bytes);
         Require(read.GlobalGameIo.Count == package.GlobalGameIo.Count && read.GlobalGameIo.Zip(package.GlobalGameIo).All(pair =>
                 pair.First with { Initial = [] } == pair.Second with { Initial = [] } && pair.First.Initial.SequenceEqual(pair.Second.Initial)) &&
-            SpawnableGroupPackageBinary.Serialize(read, globals: true).AsSpan().SequenceEqual(bytes), "the block round-trips");
+            SpawnableGroupPackageBinary.Serialize(read).AsSpan().SequenceEqual(bytes), "the block round-trips");
         Require(read.GlobalGameIo.Single(item => item.Id == Wind).Initial.SequenceEqual([1, 2, 3]), "with the initial value");
         // An effect without globals gives the same bytes whatever the project's list holds.
         var sample = EffectNodeAssets.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "ReferenceHitImpact.lfxproj")).Root;
-        var with = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(sample), globals: true);
+        var with = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(sample));
+        Require((BitConverter.ToUInt32(with, 20) & 1024) == 0, "no globals, no block");
         GlobalGameIo.ResetCurrent();
-        Require(with.AsSpan().SequenceEqual(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(sample), globals: false)), "a package without globals does not change by a byte");
+        Require(with.AsSpan().SequenceEqual(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(sample))), "a package without globals does not change by a byte");
         foreach (var length in new[] { bytes.Length - 1, bytes.Length / 2 })
             try { SpawnableGroupPackageBinary.Deserialize(bytes[..length]); throw new InvalidOperationException("A cut package must be refused."); }
             catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException) { }
@@ -293,6 +293,64 @@ internal static class GlobalGameIoTests
         return (process.ExitCode, text + error.Result);
     }
 
+    // For Core/tests/Host/GlobalGameIoTests.cpp, which knows these ids and names.
+    private static void WriteNativeFixtures()
+    {
+        if (Environment.GetEnvironmentVariable("LIBERAFX_GLOBAL_GAMEIO_FIXTURES") is not { Length: > 0 } folder) return;
+        Directory.CreateDirectory(folder);
+        GlobalGameIoEntry[] list =
+        [
+            .. List(),
+            new(Guid.Parse("d1b2c3d4-e5f6-4789-8abc-def012345678"), "Hit", GlobalGameIo.InputSignal, "Float"),
+            new(Guid.Parse("e1b2c3d4-e5f6-4789-8abc-def012345678"), "Target", GlobalGameIo.InputProperty, "WorldPosition")
+        ];
+        GlobalGameIo.Current = list;
+        ProjectSettingsFile.Save(Path.Combine(folder, "list.lfxsettings"), ProjectSettings.Empty with { GlobalGameIo = list });
+        static NodeParameterSnapshot Carried(int type) => new("valueType", "enum:1e309707-1fa0-4d38-aed9-42d000000002", JsonSerializer.SerializeToElement(type));
+        void Write(string name, params GraphNodeSnapshot[] inputs)
+        {
+            var (wind, target, strike, hit) = (inputs[0], inputs[1], inputs[2], inputs[3]);
+            var (windOut, targetOut) = (Node("OutputProperty", Text("name", "WindNow"), Type(2)), Node("OutputProperty", Text("name", "TargetNow"), Type(7)));
+            var (start, both) = (Node("OnStart"), Node("Sequence"));
+            var (born, struck, echo) = (Node("OutputSignal", Text("name", "Born"), Carried(3)), Node("OutputSignal", Text("name", "Struck")), Node("OutputSignal", Text("name", "HitEcho"), Carried(1)));
+            var sound = Global("OutputSignal", list[2]);
+            var graph = new GraphSnapshot([wind, target, strike, hit, windOut, targetOut, start, both, born, struck, echo, sound],
+            [
+                new(wind.Id, windOut.Id, "value", "value"), new(target.Id, targetOut.Id, "value", "value"),
+                new(start.Id, born.Id, "signal", "then"), new(wind.Id, born.Id, "value", "value"),
+                new(strike.Id, struck.Id, "signal", "then"), new(hit.Id, both.Id, "signal", "then"),
+                new(both.Id, echo.Id, "signal", SequenceSchema.OutputId(0)), new(hit.Id, echo.Id, "value", "value"),
+                new(both.Id, sound.Id, "signal", SequenceSchema.OutputId(1)), new(hit.Id, sound.Id, "value", "value")
+            ]) { AutoDestroyWhenIdle = false };
+            File.WriteAllBytes(Path.Combine(folder, name), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+        }
+        Write("Globals.lfxp", Global("InputProperty", list[0]), Global("InputProperty", list[4]), Global("InputSignal", list[1]), Global("InputSignal", list[3]));
+        // Where Signals are sent: from the effect, from a place in its graph, and a global one from a place.
+        {
+            GraphNodeSnapshot At(double x, double y, double z) => Node("FloatX3", new NodeParameterSnapshot("value", "vector3", JsonSerializer.SerializeToElement(new[] { x, y, z })));
+            var (fire, all, volume) = (Global("InputSignal", list[1]), Node("Sequence", new NodeParameterSnapshot("outputs", "int", JsonSerializer.SerializeToElement(3))), Node("Float", new NodeParameterSnapshot("value", "float", JsonSerializer.SerializeToElement(5.0))));
+            var (here, there, sound) = (Node("OutputSignal", Text("name", "Here")), Node("OutputSignal", Text("name", "There")), Global("OutputSignal", list[2]));
+            var (near, far) = (At(1, 2, 3), At(4, 5, 6));
+            var (owner, at, shown) = (Node("OwnerMatrix"), Node("TransformPoint"), Node("OutputProperty", Text("name", "Owner"), Type(2))); // the graph's origin is where the effect starts
+            File.WriteAllBytes(Path.Combine(folder, "Positions.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
+                new GraphSnapshot([fire, all, volume, here, there, sound, near, far, owner, at, shown],
+                [
+                    new(fire.Id, all.Id, "signal", "then"), new(all.Id, here.Id, "signal", SequenceSchema.OutputId(0)),
+                    new(all.Id, there.Id, "signal", SequenceSchema.OutputId(1)), new(all.Id, sound.Id, "signal", SequenceSchema.OutputId(2)),
+                    new(near.Id, there.Id, "position"), new(far.Id, sound.Id, "position"), new(volume.Id, sound.Id, "value"), new(owner.Id, at.Id, "matrix", "value"), new(at.Id, shown.Id, "value", "value")
+                ]) { AutoDestroyWhenIdle = false })));
+        }
+        // For the benchmark: one value in an Output Property, of the effect or global.
+        void Small(string name, GraphNodeSnapshot wind)
+        {
+            var shown = Node("OutputProperty", Text("name", "WindNow"), Type(2));
+            File.WriteAllBytes(Path.Combine(folder, name), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
+                new GraphSnapshot([wind, shown], [new(wind.Id, shown.Id, "value", "value")]) { AutoDestroyWhenIdle = false })));
+        }
+        Small("SmallGlobal.lfxp", Global("InputProperty", list[0]));
+        Small("SmallOwn.lfxp", Node("InputProperty", Text("name", "Wind"), Type(2)));
+    }
+
     private static void Command(string root)
     {
         var converter = TestEnvironment.ConverterExecutable();
@@ -330,14 +388,16 @@ internal static class GlobalGameIoTests
         Exits(1, "a missing project", "--project", settings + "x", "--plugin", "c", "--outdir", output);
         File.WriteAllText(settings, """{ "globalGameIo": [ { "name": "Wind", "kind": "inputProperty", "type": "Float" } ] }""");
         Exits(1, "an entry without an id", Arguments("c"));
-        // Until Core reads the block: an effect with globals is not converted, and the message says which.
+        // An effect with globals converts for every engine, and its packages name them.
         ProjectSettingsFile.Save(settings, ProjectSettings.Empty with { GlobalGameIo = List() });
         var effect = Path.Combine(root, "storm.lfxproj");
         var package = Path.Combine(root, "storm.lfxp");
         GlobalGameIo.Current = List();
         WriteProject(effect, Both() with { AssetId = Guid.NewGuid() });
         var (stopped, told) = Start(converter, root, "convert", effect, package, "--project", settings);
-        Require(stopped != 0 && told.Contains("WindDirection") && Directory.GetFiles(root, "storm*.lfxp").Length == 0, $"convert refuses an effect with globals ({stopped}): {told}");
+        var converted = Directory.GetFiles(root, "storm*.lfxp");
+        Require(stopped == 0 && converted.Length == 3 && converted.All(path => SpawnableGroupPackageBinary.Deserialize(File.ReadAllBytes(path)).GlobalGameIo.Any(global => global.Name == "WindDirection")), $"convert writes the globals of an effect ({stopped}): {told}");
+        foreach (var path in converted) File.Delete(path);
         WriteProject(effect, new GraphSnapshot([Node("InputSignal", Text("name", "Go"))], []) { AssetId = Guid.NewGuid() });
         (stopped, told) = Start(converter, root, "convert", effect, package, "--project", settings);
         Require(stopped == 0 && Directory.GetFiles(root, "storm*.lfxp").Length > 0, $"and still converts one without ({stopped}): {told}");

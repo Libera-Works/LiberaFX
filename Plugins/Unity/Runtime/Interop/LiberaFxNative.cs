@@ -892,7 +892,8 @@ namespace LiberaFx.Unity
                     fixed (double* destination = lanes)
                         Buffer.MemoryCopy(valuesSource, destination, 16 * sizeof(double), 16 * sizeof(double));
                     value = new LiberaFxGameIoEvent(container, item.InstanceId, item.PortIndex,
-                        item.Kind, item.Width, item.IsColor != 0, lanes, portName);
+                        item.Kind, item.Width, item.IsColor != 0, lanes, portName,
+                        CoordinateBasis.Convert(SpatialValueKind.Position, true, new[] { item.Position[0], item.Position[1], item.Position[2] }));
                     return NativeResult.Ok;
                 }
 

@@ -457,9 +457,16 @@ bool LiberaFxEffect::deliverGameIoEvents()
         for (auto index = 0u; index < event.width; ++index) {
             values.set(index, event.values[index]);
         }
+        // #290: where an Output Signal was sent, in world coordinates.
+        double place[3]{};
+        auto position = godot::Vector3{};
+        if (convertCoordinates(host.coordinateBasis(), SpatialValueKind::Position, true, event.position, 3, place) == Result::Ok) {
+            position = godot::Vector3(static_cast<godot::real_t>(place[0]), static_cast<godot::real_t>(place[1]),
+                static_cast<godot::real_t>(place[2]));
+        }
         auto item = Ref<LiberaFxGameIoEvent>(memnew(LiberaFxGameIoEvent));
         item->assign({portName, ioKindName(static_cast<std::uint8_t>(event.kind)), uuidString(event.identity.containerId),
-            String::num_uint64(event.identity.instanceId), static_cast<std::int64_t>(event.kind), values, event.isColor});
+            String::num_uint64(event.identity.instanceId), static_cast<std::int64_t>(event.kind), values, event.isColor, position});
         if (!scoped && event.kind == NamedIoKind::OutputSignal && isScriptAction(portName) &&
             !invokeScriptAction(portName, item, generation)) return false;
         emit_signal(event.kind == NamedIoKind::OutputSignal ? "signal_received" : "property_changed", item);

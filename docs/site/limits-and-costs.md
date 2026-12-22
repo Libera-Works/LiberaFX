@@ -38,6 +38,7 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 | `gpu-point-set-points` | real constraint | 65536 points and 65536 segments per GPU Particle Points / Topology Points |
 | `event-points-per-frame` | real constraint | 4096 events per CPU particle system or constrained Point Set each frame (Event Points); later ones are dropped and counted |
 | `game-signal-values-per-frame` | real constraint | 256 firings of [signals with a value](game-io.md#signal-values) per effect each frame unless the platform profile's `signalValuesPerFrame` sets another number (1 to 65536); the next returns *QueueRejected*, runs nothing and is counted (`signalValueRejects`) |
+| `signal-properties-per-effect` | real constraint | 65,536 numbers (512 KiB) per effect and 1,048,576 (8 MiB) per Global Game I/O store of [Output Properties whose Signals](game-io.md#signal-properties) the game has not taken; a Signal beyond it arrives without them and is counted (`signalPropertyDrops`, for the store `droppedProperties`) |
 | `group-instances` | real constraint | 4096 running instances per Spawnable Group, all of them in one effect together (**Max Active Per Template** sets a lower limit). A spawn past it is left out and counted; the effect goes on. |
 | `group-memory` | real constraint | 4 MiB for the instances of a Spawnable Group by default, their particles not counted. A spawn that finds no memory left is left out and counted; the effect goes on. |
 | `field-grid-cells` | real constraint | 64 cells along an axis, 32768 in all |
@@ -143,6 +144,7 @@ it is.
 | `signalValueRejects` | signal firings with a value rejected over the per-frame limit | `game-signal-values-per-frame` |
 | `groupInstanceRejects` | spawns left out because the Spawnable Group already ran as many instances as it may | `group-instances` |
 | `groupMemoryRejects` | spawns left out because the memory for the group's instances was used up | `group-memory` |
+| `signalPropertyDrops` | Output Signals that came without their Output Properties, because too many were unread | `signal-properties-per-effect` |
 
 The first time an effect drops or truncates work, the engine logs one warning per counter with the limit, and the effect keeps running.
 

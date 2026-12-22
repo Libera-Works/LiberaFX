@@ -34,6 +34,7 @@ static auto createSpawnableHostWith(const uint8_t *bytes, uint64_t byteCount,
     const auto handle = nextHandle++;
     auto owner =
         NativeSpawnableHost{std::this_thread::get_id(), std::move(host)};
+    owner.host->setGlobalSender(handle); // #290
 #if defined(_WIN32)
     owner.packageIdentity =
         liberafx::host::ExecutionDebugProtocol::programIdentity(
@@ -788,8 +789,30 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_next_game_io_event(
     outEvent->isColor = event.isColor ? 1 : 0;
     std::copy(std::begin(event.values), std::end(event.values),
               outEvent->values);
+    std::copy(std::begin(event.position), std::end(event.position), outEvent->position);
+    outEvent->properties = event.properties;
     *hasEvent = 1;
     return LIBERA_OK;
+  });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_game_io_event_property(
+    LiberaSpawnableHostHandle host, const LiberaGameIoEvent *event, const char *name, double values[16],
+    uint32_t *outWidth) {
+  if (!event || !name || !values || !outWidth)
+    return LIBERA_INVALID_ARGUMENT;
+  *outWidth = 0;
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    auto native = findSpawnableHost(host);
+    if (!native)
+      return LIBERA_INVALID_HANDLE;
+    auto sent = liberafx::NamedIoEvent{};
+    sent.kind = static_cast<liberafx::NamedIoKind>(event->kind);
+    sent.properties = event->properties;
+    auto width = std::uint8_t{};
+    const auto result = native->eventProperty(sent, name, values, width);
+    *outWidth = width;
+    return toLiberaResult(result);
   });
 }
 

@@ -628,21 +628,22 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
               !sameId(port.nodeId, signal.nodeId)) {
             continue;
           }
-          if (!growing_ring::makeRoom(childGameEvents, childGameHead, childGameCount)) {
+          if (!childGameEvents.makeRoom(1)) {
             return fail(Result::InsufficientWork);
           }
-          auto &event = childGameEvents[(childGameHead + childGameCount++) %
-                                        childGameEvents.size()];
-          event = {};
+          auto event = NamedIoEvent{};
           std::memcpy(event.identity.containerId, signal.containerId, 16);
           event.identity.instanceId = signal.instanceId;
           event.portIndex = static_cast<std::uint32_t>(index);
           event.kind = NamedIoKind::OutputSignal;
+          for (auto axis = 0u; axis < 3; ++axis) event.position[axis] = ownerMatrix[axis * 4 + 3];
           // #196: an Instance Output Signal with a value carries what its Value pin had in the latest evaluation.
           auto value = ProgramGameIoPort{};
           if (state.program.gameIoPort(index + 1, value) && value.signalValue) {
             readChildSignalValue(state, signal.instanceId, value, event);
           }
+          if (signalProperties()) event.properties = openInstanceProperties(state, signal.instanceId);
+          childGameEvents.push(event);
           break;
         }
         result = appendEvent(SpawnableHostEventKind::Signal, signal.containerId,
@@ -657,7 +658,8 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
           ~Values() { if (host) host->endSignalValues(); }
         } carried{valueRoutes ? this : nullptr};
         if (valueRoutes) {
-          result = passSignalValues(state, signal, ownerTag);
+          if (signalProperties()) result = passOrigin(state, signal, ownerTag);
+          if (result == Result::Ok) result = passSignalValues(state, signal, ownerTag);
           if (result != Result::Ok) {
             return fail(result);
           }
@@ -686,18 +688,24 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
 void SpawnableHost::Impl::readChildSignalValue(TemplateState &state, GeneratorInstanceId instanceId,
                                                const ProgramGameIoPort &value, NamedIoEvent &event) noexcept {
   auto lanes = std::array<double, 16>{};
-  const auto rows = value.width == 16 ? 4u : 1u;
-  for (auto row = 0u; row < rows; ++row) {
-    auto rowWidth = std::uint8_t{};
-    const auto *id = row ? value.additionalNodeIds[row - 1] : value.nodeId;
-    if (state.pool->value(instanceId, id, lanes.data() + row * 4, rowWidth) != Result::Ok ||
-        rowWidth != (value.width == 16 ? 4 : value.width)) {
-      return;
-    }
-  }
-  if (value.isWorld) named_io_detail::shiftWorld(lanes.data(), value.width, origin.data(), 1.0);
+  if (!readChildPort(state, instanceId, value, lanes)) return;
   std::copy_n(lanes.data(), value.width, event.values);
   event.width = value.width;
   event.isColor = value.isColor != 0;
+}
+
+auto SpawnableHost::Impl::readChildPort(TemplateState &state, GeneratorInstanceId instanceId, const ProgramGameIoPort &port,
+                                        std::array<double, 16> &out) noexcept -> bool {
+  const auto rows = port.width == 16 ? 4u : 1u;
+  for (auto row = 0u; row < rows; ++row) {
+    auto rowWidth = std::uint8_t{};
+    const auto *id = row ? port.additionalNodeIds[row - 1] : port.nodeId;
+    if (state.pool->value(instanceId, id, out.data() + row * 4, rowWidth) != Result::Ok ||
+        rowWidth != (port.width == 16 ? 4 : port.width)) {
+      return false;
+    }
+  }
+  if (port.isWorld) named_io_detail::shiftWorld(out.data(), port.width, origin.data(), 1.0);
+  return true;
 }
 } // namespace liberafx

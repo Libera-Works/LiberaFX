@@ -22,7 +22,7 @@ struct CounterEntry final {
     bool engine;        // reported by the engine glue (SpawnableHost::addEngineCount)
 };
 
-inline constexpr std::uint32_t kLbLimitCount = 33;
+inline constexpr std::uint32_t kLbLimitCount = 34;
 inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"cpu-particle-capacity", LimitClass::Constraint, "CPU particle capacity", "Capacity of each CPU Particle system (set on the node)"},
     {"cpu-particle-event-queue", LimitClass::Constraint, "CPU particle event queue", "The system's event queue capacity"},
@@ -32,6 +32,7 @@ inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"gpu-point-set-points", LimitClass::Constraint, "GPU Point Set source size", "65536 points and 65536 segments per GPU Particle Points or Topology Points"},
     {"event-points-per-frame", LimitClass::Constraint, "Event Points per frame", "4096 events per CPU particle system or constrained Point Set each frame"},
     {"game-signal-values-per-frame", LimitClass::Constraint, "Signal firings with a value per frame", "256 firings of signals with a value per effect each frame by default (root and instance signals together); the platform profile's signalValuesPerFrame sets 1 to 65536"},
+    {"signal-properties-per-effect", LimitClass::Constraint, "Output Properties with unread Output Signals", "65536 numbers (512 KiB) per effect, 1048576 (8 MiB) per Global Game I/O store"},
     {"group-instances", LimitClass::Constraint, "Running instances per Spawnable Group", "4096, all instances of the group in one effect together; Max Active Per Template of the component or maxActivePerTemplate of the platform profile sets a lower one"},
     {"group-memory", LimitClass::Constraint, "Memory for the instances of a Spawnable Group", "4 MiB per group by default (usually 1 to 3 KiB per instance, its particles not counted); the component or memoryPerTemplateKiB of the platform profile sets it"},
     {"field-grid-cells", LimitClass::Constraint, "Field grid size", "64 cells along an axis, 32768 cells in all"},
@@ -59,7 +60,7 @@ inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"godot-camera-view-layers", LimitClass::Constraint, "Godot cameras per camera-dependent draw", "8 cameras by default: the reserved LOD view layers (libera_fx/lod/first_view_layer 13, libera_fx/lod/view_layer_count 8; at most 20)"},
 };
 
-inline constexpr std::uint32_t kLbCounterCount = 11;
+inline constexpr std::uint32_t kLbCounterCount = 12;
 inline constexpr CounterEntry kLbCounters[kLbCounterCount] = {
     {"cpuSpawns", "drop", "cpu-particle-capacity", "CPU spawns dropped (capacity)", false},
     {"cpuEvents", "drop", "cpu-particle-event-queue", "CPU particle events dropped (queue)", false},
@@ -72,6 +73,7 @@ inline constexpr CounterEntry kLbCounters[kLbCounterCount] = {
     {"signalValueRejects", "drop", "game-signal-values-per-frame", "Signal firings with a value rejected (per-frame limit)", false},
     {"groupInstanceRejects", "drop", "group-instances", "Spawns left out (instances of a Spawnable Group)", false},
     {"groupMemoryRejects", "drop", "group-memory", "Spawns left out (memory of a Spawnable Group)", false},
+    {"signalPropertyDrops", "drop", "signal-properties-per-effect", "Output Signals without their Output Properties (too many unread)", false},
 };
 
 } // namespace liberafx::limits

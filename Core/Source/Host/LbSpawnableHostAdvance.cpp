@@ -63,7 +63,10 @@ auto SpawnableHost::Impl::endBoundary(double at) -> Result {
   if (result == Result::Ok) {
     result = notifyOwnerDestroy(at);
   }
-  return result == Result::Ok ? finishIfQuiescent() : result;
+  if (result == Result::Ok) {
+    result = finishIfQuiescent();
+  }
+  return result == Result::Ok && signalProperties() ? closeSignalStep() : result;
 }
 
 // Runs only the post-start frame loop. The enclosing advance still owns the
@@ -114,7 +117,7 @@ auto SpawnableHost::advance(double at, double delta) -> Result {
   // #151 part 3 / #251: this host's CPU Particle systems may split their Update over the game's threads.
   const auto &options = impl_->options;
   const auto lanes = cpu_particle_parallel::LaneScope{{options.threads, options.cpuParticlesPerLane}};
-  return advanceImpl(at, delta, false);
+  return impl_->packageData.globals.empty() ? advanceImpl(at, delta, false) : advanceWithGlobals(at, delta);
 }
 
 auto SpawnableHost::advanceBy(double seconds) -> Result {
@@ -278,7 +281,7 @@ auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -
   if (host.operationActive) {
     return Result::Busy;
   }
-  auto operation = OwnerOperation(host.operationActive);
+  const auto operation = GraphOperation{host};
   // #128: the CPU time of every advance (statistics: last, max, total).
   struct AdvanceTimer final {
     Impl &host;
@@ -352,6 +355,7 @@ auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -
   }
   // #231: Stop rows follow this boundary's quality tier.
   if (const auto stops = host.applyQualityStops(); stops != Result::Ok) return stops;
+  if (host.signalProperties()) host.releaseSignalProperties();
   try {
     host.realElapsed = realAt;
     host.effectElapsed = scaledAt;
@@ -363,7 +367,10 @@ auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -
     host.frameDelta = delta;
     auto result = Result::Ok;
     if (host.pendingPump) {
-      result = host.pump(host.rootScope.age);
+      if (host.gameIo && !host.rootScope.forced) result = host.gameIo->continueSignals(host.options.instructionBudget);
+      if (result == Result::Ok) {
+        result = host.pump(host.rootScope.age);
+      }
       if (result == Result::Ok) {
         result = host.dispatchScheduled(host.rootScope.age);
       }
@@ -378,6 +385,9 @@ auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -
       }
       if (result == Result::Ok) {
         result = host.finishIfQuiescent();
+      }
+      if (result == Result::Ok && host.signalProperties()) {
+        result = host.closeSignalStep();
       }
       if (result != Result::Ok) {
         if (result != Result::QueueRejected) {

@@ -310,22 +310,33 @@ internal static class InnerGameIoTests
         Console.WriteLine("PASS a Signal's value reaches a running instance in the same call");
     }
 
-    private sealed record Heard(bool InGroup, uint Port, double Value)
+    internal sealed record Heard(bool InGroup, uint Port, double Value)
     {
+        public double[] Position { get; init; } = [];
         public double[] Values { get; init; } = [];
+        public uint Properties { get; init; }
+        public bool IsSignal { get; init; }
     }
 
-    private sealed class Host : IDisposable
+    internal sealed class Host : IDisposable
     {
         private readonly IntPtr _library = NativeLibrary.Load(Environment.GetEnvironmentVariable("LIBERAFX_NATIVE_TEST_LIBRARY") is { Length: > 0 } path ? path : PreviewNativeLibrary.ResolveLibraryPath());
         private readonly ulong _host;
 
-        public Host(SpawnableGroupPackage package)
+        // What the start sent.
+        public IReadOnlyList<Heard> Started { get; }
+
+        public Host(SpawnableGroupPackage package, double[]? owner = null)
         {
             var bytes = SpawnableGroupPackageBinary.Serialize(package with { AutoDestroyWhenIdle = false });
             Check(Export<Create>("create")(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out _host), "create");
+            if (owner is not null)
+            {
+                var placed = Export<OwnerMatrix>("set_owner_matrix")(_host, [1, 0, 0, owner[0], 0, 1, 0, owner[1], 0, 0, 1, owner[2]]);
+                Check(placed is 7 or 8 ? 0 : placed, "the owner"); // no node reads it, or the root has no ports
+            }
             Advance(0);
-            Events();
+            Started = Events();
         }
 
         private T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(_library, "libera_spawnable_host_" + name));
@@ -364,8 +375,25 @@ internal static class InnerGameIoTests
             {
                 Check(Export<NextEvent>("next_game_io_event")(_host, out var item, out var has), "next event");
                 if (has == 0) return result;
-                result.Add(new(item.Instance != 0, item.Port, item.Values[0]) { Values = item.Values[..item.Width] });
+                result.Add(new(item.Instance != 0, item.Port, item.Values[0]) { Values = item.Values[..item.Width], Position = item.Position, Properties = item.Properties, IsSignal = item.Kind == 3 });
             }
+        }
+
+        // An Output Property that came with an Output Signal (docs/design/game-api.md §8): the C result and the values.
+        public (int Result, double[] Values) Property(Heard signal, string name)
+        {
+            var item = new GameEvent { Container = new byte[16], Kind = 3, Values = new double[16], Position = new double[3], Properties = signal.Properties };
+            var values = new double[16];
+            var result = Export<EventProperty>("game_io_event_property")(_host, item, name, values, out var width);
+            return (result, values[..(int)width]);
+        }
+        public void Stop() => Check(Export<Release>("stop")(_host), "stop");
+        public ulong Counter(int index)
+        {
+            var buffer = new byte[320]; // LiberaEffectStatistics; its counters begin at 128
+            BitConverter.TryWriteBytes(buffer, (uint)buffer.Length);
+            Check(Export<Statistics>("statistics")(_host, buffer), "statistics");
+            return BitConverter.ToUInt64(buffer, 128 + index * 8);
         }
 
         public void Dispose()
@@ -384,11 +412,16 @@ internal static class InnerGameIoTests
             public uint Port;
             public byte Kind, Width, IsColor, Reserved;
             [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public double[] Values;
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 3)] public double[] Position;
+            public uint Properties, Reserved2;
         }
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Step(ulong host, double age, double delta);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int EventProperty(ulong host, in GameEvent item, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, [Out] double[] values, out uint width);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Statistics(ulong host, [In, Out] byte[] value);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int OwnerMatrix(ulong host, double[] values);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetProperty(ulong host, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, double[] values, uint width);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int FireSignal(ulong host, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int FireValue(ulong host, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, uint kind, double[] values, uint width);

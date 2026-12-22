@@ -782,6 +782,8 @@ auto Program::gameIoPort(std::size_t index, ProgramGameIoPort& out) const noexce
     out.isColor = record[66] & 1u;
     out.isWorld = (record[66] >> 1) & 1u;
     out.signalValue = (record[66] >> 2) & 1u;
+    out.signalPosition = record[66] >> 3;
+    if (out.signalPosition == 3) out.signalPosition = 2;
     out.nodeCount = record[67];
     for (auto row = 1u; row < out.nodeCount; ++row) std::memcpy(out.additionalNodeIds[row - 1], record + row * 16, 16);
     return nameLength != 0;

@@ -154,9 +154,34 @@ A Game I/O node, or **Current Camera**, inside a Spawnable Group speaks for all 
 * **One name is one entry.** Nodes with the same name, kind and Value Type share it, wherever they are. The same name with another kind or type is an error that names both nodes. Two nodes with one name directly in the root are refused.
 * An **Output Signal** may fire in Spawnable Groups and in the rest of the effect under one name. Each event has the value of the place it was fired in. Outside of Spawnable Groups only one node can give the value.
 * If such a Signal goes through a **Delay** outside the group, the event has the last value an instance sent, or the value of the wire outside the group if there is one.
+* The [position](#signal-position) of an event is that of the instance that fired.
 * An **Output Property** gets its value from Spawnable Groups **or** from the rest of the effect. Both under one name is an error when the effect is compiled; choose another name for one of them.
 * A **Group Output** value wired to an Output Property or to an Output Signal's Value in the parent works in the same way.
 * In an effect that an **Effect node** plays, these nodes become pins of the Effect node, also those inside its groups. A Signal with a value has a second pin, *name: value*. Placing the effect twice gives two sets of pins, so names never collide.
+
+<a id="signal-position"></a>
+## Where an Output Signal was sent
+
+Every event of an **Output Signal** has a position, so one Signal is enough to play a sound: its name says which sound, its value how loud, its position where.
+
+* Wire the **Position** pin to send the event from a place of your own, such as the point of a collision.
+* Without a wire, the event is sent from the **Instance Matrix** of the Spawnable Group the card is in, when that pin is wired; else from the place of the effect.
+* The game gets the position in its own world coordinates: `Position` in Unreal and Unity, `position` in Godot.
+* An **Instance Output Signal** has no pin; its event has the place of the effect.
+* When an **Effect node** plays the effect, a wired position is a pin of that node too, *name: position*. Wire it to the Position of the parent's Output Signal. Without a wire there, the event has the place of the parent.
+* Outside of Spawnable Groups, cards that share one name share one event. A Position wire on one of them is an error then; give them different names.
+
+<a id="signal-properties"></a>
+## Output Properties that come with a Signal
+
+A game that hears a Signal can read the effect's **Output Properties** from its event. They are as they were when the Signal was sent, even when the effect has gone on by the time the game handles it.
+
+* The values are those at the end of the step in which the Signal was sent. The latest value of a property may be from a later step, when a frame has several.
+* A Signal from a Spawnable Group brings the values of the **instance that sent it**, not of the youngest one, and also when that instance has just ended.
+* An **Instance Output Signal** brings the **Instance Output Properties** of its instance.
+* Read them before the effect plays its next frame. After that the event has only its own value and position.
+
+> **In games only through C for now**, with the [C interface](custom-engine.md#signal-properties). The Unreal, Unity and Godot plugins do not have this function yet.
 
 <span id="talk-to-one-spawned-instance"></span>
 ## Talk to one spawned instance (Instance Game I/O)
@@ -241,11 +266,10 @@ values and events are the same for every effect. Set the **Scope** of an
 **Input Property**, **Input Signal** or **Output Signal** to **Global**, and
 the card uses an entry of the project's list instead of a name of its own.
 
-> **Not in games yet.** In this version the editor and the preview play global
-> inputs with their initial values, and the files for the game's code can be
-> written. An effect that uses a global cannot be exported: **Export VFX** and
-> the converter stop with a message that names it. Use the scope **Effect** for
-> what you ship today.
+> **In games only through C for now.** An effect that uses a global can be
+> exported and plays the initial values everywhere. A game sets, fires and
+> receives globals with the [C interface](custom-engine.md#global-game-io); the
+> Unreal, Unity and Godot plugins do not have these functions yet.
 
 1. Open **Settings ▸ Project ▸ Global Game I/O** and add an entry: a name, a
    kind, a type and, for an Input Property, its initial value. A name is a
@@ -269,7 +293,10 @@ Good to know:
   like every Game I/O node. In an effect that another effect plays, it stays
   global and makes no pin on the **Effect** node.
 * Any number of cards of one global count as one port. Only Output Signals with
-  a value need one each.
+  a value or a position of their own need one each.
+* Every effect sees a new value from the next frame on, and an effect that is
+  born later has it in its first step. A global Signal reaches the effects that
+  play at that moment; one that is paused or frozen does not hear it.
 * The list shows how many effects use an entry. The game's code may use an
   entry that no effect does, so nothing is removed by itself.
 * Material Parameter Collections and global shader values of an engine are not

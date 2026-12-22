@@ -124,6 +124,15 @@ struct SpawnablePackageValueRoute final {
     std::optional<std::array<std::uint8_t, 16>> signalNodeId;
 };
 
+// #290: a Game I/O port that is global (docs/design/global-game-io.md §3). The value of a Signal is the port after it.
+struct SpawnablePackageGlobal final {
+    std::uint32_t port = 0; // index into gameIoPorts
+    std::array<std::uint8_t, 16> id{};
+    std::string name; // the last known one, for messages
+    std::uint8_t type = 255; // the Property Value Types (Float 0 .. World Position 7); 255: a Signal without a value
+    std::vector<double> initial; // of an Input Property
+};
+
 // #141: header flag (the u32 after packageVersion): the package ends with the 16-byte identity of the saved asset it
 // was exported from. Every other header flag bit is invalid.
 inline constexpr std::uint32_t kLbPackageHeaderAssetId = 1u;
@@ -158,6 +167,9 @@ inline constexpr std::uint32_t kLbPackageHeaderInstanceMatrix = 256u;
 // long the root's GPU particles can outlive emission, children of their events included, and whether that is known for
 // every root GPU program; then the same after Finish, when no child is born (docs/design/game-api.md §6).
 inline constexpr std::uint32_t kLbPackageHeaderRootGpuLifetime = 512u;
+// #290: header flag: the global ports (1 or more, in ascending port order; global-game-io.md §3), after the root's GPU
+// lifetime.
+inline constexpr std::uint32_t kLbPackageHeaderGlobalGameIo = 1024u;
 // #369: header flag: per template one byte of kLbTemplateLife bits (not all zero), each followed by what its bits name,
 // after the root's GPU lifetime. GpuLifetime: f64, boolean, f64, boolean as for the root. OnDestroy: the node's id.
 inline constexpr std::uint32_t kLbPackageHeaderTemplateLife = 2048u;
@@ -174,8 +186,8 @@ inline constexpr std::uint32_t kLbPackageHeaderGroupNames = 16384u;
 inline constexpr std::uint32_t kLbPackageHeaderKnown = kLbPackageHeaderAssetId | kLbPackageHeaderFixedStep |
     kLbPackageHeaderTemplateEndWhenIdle | kLbPackageHeaderTemplateBodies | kLbPackageHeaderDependencies |
     kLbPackageHeaderFixedSeed | kLbPackageHeaderLibraries | kLbPackageHeaderCostWeight | kLbPackageHeaderInstanceMatrix |
-    kLbPackageHeaderRootGpuLifetime | kLbPackageHeaderTemplateLife | kLbPackageHeaderRootLife |
-    kLbPackageHeaderValueRoutes | kLbPackageHeaderGroupNames;
+    kLbPackageHeaderRootGpuLifetime | kLbPackageHeaderGlobalGameIo | kLbPackageHeaderTemplateLife |
+    kLbPackageHeaderRootLife | kLbPackageHeaderValueRoutes | kLbPackageHeaderGroupNames;
 inline constexpr std::uint8_t kLbPackageLibrarySpriteAnimation = 1u;
 // #215: a Point Set table source (table kind 13 + key); flag kLbPackageLibrarySoft: no payload, the engine registers
 // the library's .lfxpts file (libera_library_register).
@@ -261,6 +273,7 @@ struct SpawnablePackage final {
     std::optional<std::array<std::uint8_t, 16>> onDestroyNodeId;
     std::optional<std::array<std::uint8_t, 16>> rootLifeNodeId; // #369: the effect's own Life Time, in seconds
     std::vector<SpawnablePackageGameIoPort> gameIoPorts;
+    std::vector<SpawnablePackageGlobal> globals; // #290: in ascending port order
     std::vector<std::uint8_t> groupNames; // #376: the block as stored, empty without one; read only for messages
     std::vector<std::uint8_t> parentBytecode;
     std::vector<std::uint8_t> rootRenderConfiguration;

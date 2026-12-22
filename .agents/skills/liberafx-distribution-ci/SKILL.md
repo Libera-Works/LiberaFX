@@ -94,6 +94,12 @@ Changes to the C interface for games in the next release (#290 A1; remove this l
 - Stop, Stop with a Signal and Finish on an effect that is already over return `LIBERA_OK` (they returned an error).
 - **At a time scale other than 0 and 1, effect time no longer depends on the frame rate.** Each frame was rounded by itself; results can differ from before by a rounding.
 
+Global Game I/O and the position of Output Signals in the next release (#290 G2; remove this list once released):
+- New header `GlobalGameIo.h`: one store per running game (`libera_global_io_*`, `libera_effect_world_set_global_io`, `libera_spawnable_host_set_global_io`). The engine plugins do not have it yet.
+- `LiberaGameIoEvent` is 192 bytes: `position[3]` says where an Output Signal was sent, and `properties` leads to the Output Properties of that moment (`libera_spawnable_host_game_io_event_property`, for a global Signal `libera_global_io_signal_property`). Rebuild every program that receives Game I/O events. Unreal `FLiberaGameIoEvent.Position`, Unity `LiberaFxGameIoEvent.Position`, Godot `position`, all in the engine's world coordinates.
+- **Export again** effects with an Output Signal in a Spawnable Group whose Instance Matrix is wired: only then the event has the place of the instance (before: the place of the effect).
+- An effect whose own event queue filled in the middle of a Signal stayed Busy for good; it now goes on when the queue is read.
+
 New names for controlling an effect in the next release (#290 A2; remove this list once released). The full table, before and after for each engine, is `docs/design/game-api.md` §3; the release's page carries it:
 - **`Play()` on an effect that is playing does nothing now. It used to start it again; `Restart()` does that.**
 - **Projects made with a preview version are not carried over. Effects placed with it have to be placed again, and scripts and Blueprints that control them have to use the new names.** No old name works any more.

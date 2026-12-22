@@ -200,6 +200,9 @@ struct ProgramGameIoPort final {
     std::uint8_t isWorld = 0;
     // #196: the value of the signal port right before this one (same name).
     std::uint8_t signalValue = 0;
+    // #290: the World Position of the Output Signal before it (after its value). 1: of every Signal; 2: only of those
+    // that bring one out of a group, the others are sent from the effect's place.
+    std::uint8_t signalPosition = 0;
 };
 
 // Immutable process-lifetime descriptors. IDs use Guid.TryWriteBytes(bigEndian: true).
@@ -402,6 +405,7 @@ public:
     Result setTimeContext(double effectTime, double frameDelta, double realEffectTime,
                           double realInstanceAge, double realFrameDelta) noexcept;
     Result refreshTimeContext() noexcept;
+    double effectTime() const noexcept { return pendingEffectTime_; } // as last set
     double realEffectTime() const noexcept { return realEffectTime_; }
     double realFrameDelta() const noexcept { return realFrameDelta_; }
     Result clearTimeContext() noexcept;
@@ -460,6 +464,8 @@ public:
     // Drain compiler-generated logical Signal events FIFO, then refresh only dirty pure numeric dependents.
     // Call on the owner thread after a successful update and before producing render data.
     Result dispatchGeneratedSignals(std::size_t maxInstructions) noexcept;
+    // A dispatch that an observer refused stopped before that node; dispatchGeneratedSignals goes on from there.
+    bool signalsPending() const noexcept { return logicalQueueCount_ != 0 || generatedSignalsPending_; }
     // Caller-owned bounded storage; configure only while no work is pending.
     // `pending`, when given, counts the instances sharing it that hold deferred signals (#257: a pool skips its
     // per-instance scan at 0).

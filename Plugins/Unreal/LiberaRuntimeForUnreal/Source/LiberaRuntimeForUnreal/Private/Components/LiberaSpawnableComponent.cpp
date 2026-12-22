@@ -840,6 +840,10 @@ void ULiberaSpawnableComponent::DrainEvents(bool withGameIo)
         gameIoEvent.Kind = LiberaIoEventKind(ioEvent.kind);
         gameIoEvent.bIsColor = ioEvent.isColor;
         gameIoEvent.Values.Append(ioEvent.values, ioEvent.width);
+        double position[3]{};
+        if (liberafx::convertCoordinates(NativeHost->coordinateBasis(), liberafx::SpatialValueKind::Position, true,
+                ioEvent.position, 3, position) == liberafx::Result::Ok)
+            gameIoEvent.Position = FVector(position[0], position[1], position[2]);
         const auto& ports = NativeHost->package().gameIoPorts;
         if (ioEvent.identity.instanceId != 0) {
             auto name = static_cast<const char*>(nullptr);

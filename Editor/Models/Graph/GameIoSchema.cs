@@ -19,8 +19,14 @@ public enum GameIoPortKind : byte
 /// discontinuity matrices). The runtime subtracts the instance origin on input and adds it back on output.</param>
 /// <param name="IsSignalValue">#196: the value of the signal port with the same name, written right after it (an
 /// Input Property for an Input Signal, an Output Property for an Output Signal).</param>
+/// <param name="SignalPosition">#290: the World Position an Output Signal is sent with, after its value.</param>
 public sealed record GameIoPort(Guid NodeId, string Name, GameIoPortKind Kind, int Width, bool IsColor,
-    IReadOnlyList<Guid>? RuntimeNodeIds = null, bool IsWorld = false, bool IsSignalValue = false);
+    IReadOnlyList<Guid>? RuntimeNodeIds = null, bool IsWorld = false, bool IsSignalValue = false,
+    SignalPosition SignalPosition = SignalPosition.None);
+
+/// <summary>None: the port is no position. Always: every Signal has it. Travelling: only Signals out of a Spawnable Group
+/// that bring one; the others are sent from the effect's place.</summary>
+public enum SignalPosition : byte { None, Always, Travelling }
 
 public static class GameIoSchema
 {
@@ -96,8 +102,10 @@ public static class GameIoSchema
                 }
                 : definition with
                 {
-                    InputPorts = [.. definition.InputPorts!.Where(port => port.Id != "value"),
-                        new GraphInputPortDefinition("value", "Value", signalType, GraphPortCategory.Parameter)]
+                    // After the Signal; the position of an Output Signal is last.
+                    InputPorts = [.. definition.InputPorts!.Where(port => port.Id == "signal"),
+                        new GraphInputPortDefinition("value", "Value", signalType, GraphPortCategory.Parameter),
+                        .. definition.InputPorts!.Where(port => port.Id is not ("signal" or "value"))]
                 };
         }
         if (kind != GraphNodeKind.InputProperty && kind != GraphNodeKind.OutputProperty)
@@ -192,6 +200,40 @@ public static class GameIoSchema
     public static Guid SignalValueNodeId(Guid signalNodeId) => new(
         SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.SignalValue.v1:{signalNodeId:D}")).AsSpan(0, 16), bigEndian: true);
 
+    /// <summary>#290: the hidden Output Property that holds an Output Signal's wired position.</summary>
+    public static Guid SignalPositionNodeId(Guid signalNodeId) => new(
+        SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.SignalPosition.v1:{signalNodeId:D}")).AsSpan(0, 16), bigEndian: true);
+
+    // #290: an Output Signal with a wired position gets a World Position property node for it. Without one the runtime sends
+    // the effect's place, and the package has no record for it.
+    private static GraphSnapshot ExpandSignalPositions(GraphSnapshot graph, Dictionary<Guid, (Guid Node, SignalPosition Kind)> positions)
+    {
+        var wired = graph.Connections.Where(edge => edge.TargetPortId == InnerGameIoLowering.PositionPort).Select(edge => edge.TargetNodeId).ToHashSet();
+        var nodes = graph.Nodes.ToList();
+        foreach (var node in graph.Nodes.Where(node => node.Kind == GraphNodeKind.OutputSignal))
+        {
+            var kind = wired.Contains(node.Id) ? SignalPosition.Always : InnerGameIoLowering.PositionOf(node);
+            if (kind == SignalPosition.None) continue;
+            var property = GraphNodeDefinition.Find(GraphNodeKind.OutputProperty)!;
+            var name = node.Parameters?.FirstOrDefault(item => item.Id == NameParameterId)?.Value ?? JsonSerializer.SerializeToElement("");
+            var position = new GraphNodeSnapshot(SignalPositionNodeId(node.Id), property.Kind, node.Name + ": position", node.X, node.Y,
+                property.PortType, property.PortCategory, Parameters:
+                [
+                    new(NameParameterId, "string", name.Clone()),
+                    new(TypeParameterId, PropertyTypeEnum, JsonSerializer.SerializeToElement(GlobalGameIo.WorldPositionType))
+                ]);
+            if (nodes.Any(item => item.Id == position.Id)) throw new InvalidDataException("A Signal position ID collides with a graph node.");
+            nodes.Add(position);
+            positions[node.Id] = (position.Id, kind);
+        }
+        return positions.Count == 0 ? graph : graph with
+        {
+            Nodes = nodes,
+            Connections = graph.Connections.Select(edge => edge.TargetPortId == InnerGameIoLowering.PositionPort && positions.TryGetValue(edge.TargetNodeId, out var position)
+                ? edge with { TargetNodeId = position.Node, TargetPortId = "value" } : edge).ToArray()
+        };
+    }
+
     // #196: every signal with a Value type gets a property node of the same name beside it (Input Property for an
     // input signal, Output Property for an output signal) that holds the firing's value. The Value pin's edges move to
     // it, so the rest of the lowering treats it as an ordinary property. With previewValues, an input signal's value
@@ -254,7 +296,9 @@ public static class GameIoSchema
         ValidateLocations(graph, true);
         var signalValues = new Dictionary<Guid, GraphNodeSnapshot>();
         graph = ExpandSignalValues(graph, previewSignalValues, signalValues);
-        var ports = CreatePorts(graph, signalValues);
+        var signalPositions = new Dictionary<Guid, (Guid Node, SignalPosition Kind)>();
+        graph = ExpandSignalPositions(graph, signalPositions);
+        var ports = CreatePorts(graph, signalValues, signalPositions);
         if (ports.Count == 0) return (graph, ports);
 
         var definitions = GraphNodeDefinition.All.ToDictionary(item => item.Kind);
@@ -391,9 +435,9 @@ public static class GameIoSchema
     }
 
     private static IReadOnlyList<GameIoPort> CreatePorts(GraphSnapshot graph,
-        IReadOnlyDictionary<Guid, GraphNodeSnapshot> signalValues)
+        IReadOnlyDictionary<Guid, GraphNodeSnapshot> signalValues, IReadOnlyDictionary<Guid, (Guid Node, SignalPosition Kind)> signalPositions)
     {
-        var valueNodes = signalValues.Values.Select(node => node.Id).ToHashSet();
+        var valueNodes = signalValues.Values.Select(node => node.Id).Concat(signalPositions.Values.Select(item => item.Node)).ToHashSet();
         var ports = new List<GameIoPort>();
         var names = new HashSet<string>(StringComparer.Ordinal);
         var ownerMatrices = graph.Nodes.Count(node => node.Kind.Value == "OwnerMatrix");
@@ -477,6 +521,8 @@ public static class GameIoSchema
                     valueWidth, valueType == "Color", IsWorld: IsWorldPosition(valueDefinition, valueNode.Parameters),
                     IsSignalValue: true));
             }
+            if (signalPositions.TryGetValue(node.Id, out var position))
+                ports.Add(new(position.Node, text, GameIoPortKind.OutputProperty, 3, false, IsWorld: true, SignalPosition: position.Kind));
         }
         if (ports.Count > 256)
             throw new InvalidDataException("An effect supports at most 256 Game I/O ports.");

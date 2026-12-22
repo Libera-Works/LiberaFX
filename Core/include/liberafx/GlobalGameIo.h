@@ -1,0 +1,113 @@
+#ifndef LIBERAFX_GLOBAL_GAME_IO_H
+#define LIBERAFX_GLOBAL_GAME_IO_H
+
+/* LIBERA FX C interface: Global Game I/O: values and Signals the game gives to every effect at once, and Signals every
+   effect sends to one place. */
+
+#include "liberafx/Base.h"
+#include "liberafx/GameIo.h"
+#include "liberafx/Math.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Host ABI records keep this packing whatever the includer uses (see Base.h). */
+#pragma pack(push, 8)
+
+/* One store per running game. An effect world takes from it what the game did, once at the start of each advance.
+   Threads: every libera_global_io_* function may be called from any thread at any time and never waits for an advance.
+   All effects of one advance see the same values: those that held when it began. What is set or fired while effects are
+   advancing belongs to the next advance.
+   ids: 16 bytes in big-endian order, as every id here; the generated files of the project name them. */
+typedef uint64_t LiberaGlobalIoHandle;
+
+enum { LIBERA_GLOBAL_INPUT_PROPERTY = 0, LIBERA_GLOBAL_INPUT_SIGNAL = 1, LIBERA_GLOBAL_OUTPUT_SIGNAL = 2 };
+
+/* A Signal an effect sent. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGlobalSignal {
+    uint32_t structSize;
+    uint32_t width;                 /* values used: 0 (a Signal without a value), 1, 2, 3, 4 or 16 */
+    uint8_t id[16];
+    LiberaSpawnableHostHandle host; /* 0: released since */
+    double effectTime;
+    double values[16];              /* effect coordinates, as LiberaGameIoEvent; a World Position is absolute */
+    double position[3];             /* where it was sent, as LiberaGameIoEvent::position */
+    uint32_t properties;            /* for libera_global_io_signal_property */
+    uint32_t reserved;              /* 0 */
+} LiberaGlobalSignal;
+
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGlobalIoStatistics {
+    uint32_t structSize;
+    uint32_t entries;            /* of the list, and what effects brought that is not in it */
+    uint64_t waitingSignals;     /* sent by effects, not yet taken with libera_global_io_next_signal */
+    uint64_t mostWaitingSignals; /* the most there ever were: the queue has no limit */
+    uint64_t typeMismatches;     /* see libera_spawnable_host_global_io_mismatches; counts every effect that joined */
+    uint64_t droppedProperties;  /* Signals that came without Output Properties: more than 1048576 numbers were unread */
+} LiberaGlobalIoStatistics;
+
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_create(LiberaGlobalIoHandle* outGlobals);
+/* Worlds and hosts that use it keep their values until they get another store or are released. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_release(LiberaGlobalIoHandle globals);
+/* The project's list: the UTF-8 text of project.lfxsettings. Values the game has set stay, unless their type is another
+   now. INVALID_ARGUMENT changes nothing. Without a list an effect's globals still work, with the initial values of its
+   package. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_load_list(
+    LiberaGlobalIoHandle globals, const uint8_t* json, uint64_t byteCount);
+/* The axes and unit of the calls below with a spatial kind. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_set_coordinate_basis(
+    LiberaGlobalIoHandle globals, const LiberaCoordinateBasis* basis);
+/* For tools: the id of a name of the list (LIBERA_GLOBAL_*; without regard to case). A game uses ids. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_find(
+    LiberaGlobalIoHandle globals, const char* name, uint32_t kind, uint8_t outId[16]);
+/* spatialKind: as libera_spawnable_host_fire_game_signal_value: 0 position .. 5 transform in host coordinates, or
+   LIBERA_SIGNAL_VALUE_NUMERIC. NODE_NOT_FOUND: no such global; INVALID_VALUE_TYPE: another width; NON_FINITE. Then nothing
+   changes. A value holds for every effect, also those born later (in their first step), until it is set again. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_set_property(
+    LiberaGlobalIoHandle globals, const uint8_t id[16], uint32_t spatialKind, const double* values, uint32_t width);
+/* The value that holds: the last one set, or the initial one. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_get_property(
+    LiberaGlobalIoHandle globals, const uint8_t id[16], uint32_t spatialKind, double values[16], uint32_t* outWidth);
+/* Back to the initial value. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_clear_property(
+    LiberaGlobalIoHandle globals, const uint8_t id[16]);
+/* Once, to every listening effect of the next advance of each world, in call order and after the values. An effect that
+   is frozen or not in that advance does not hear it. values NULL and width 0 for a Signal without a value. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_fire_signal(
+    LiberaGlobalIoHandle globals, const uint8_t id[16], uint32_t spatialKind, const double* values, uint32_t width);
+/* The next Signal the effects sent: in the order of the advances, of the frames in each, and of each effect's Signals.
+   Set structSize. Take all of them each frame. A stopped effect takes back what it sent in no finished advance. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_next_signal(
+    LiberaGlobalIoHandle globals, LiberaGlobalSignal* outSignal, uint32_t* hasSignal);
+/* An Output Property of the effect that sent the Signal, as libera_spawnable_host_game_io_event_property gives it (values,
+   results). Valid until the first advance of that effect's world after next_signal gave the Signal, also when the effect is
+   gone by then. Pass the Signal as it was given. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_signal_property(
+    LiberaGlobalIoHandle globals, const LiberaGlobalSignal* signal, const char* name, double values[16], uint32_t* outWidth);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_statistics(
+    LiberaGlobalIoHandle globals, LiberaGlobalIoStatistics* out);
+
+/* The store of every effect the world advances; 0: none, and they go back to their packages' values. Owner thread,
+   between advances. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_set_global_io(
+    LiberaEffectWorldHandle world, LiberaGlobalIoHandle globals);
+/* For a host that is advanced without a world. BUSY when its world has a store. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_global_io(
+    LiberaSpawnableHostHandle host, LiberaGlobalIoHandle globals);
+/* How many globals of this effect have another type in the store: they keep the package's value and hear and send nothing
+   until the effect is exported again. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_global_io_mismatches(
+    LiberaSpawnableHostHandle host, uint32_t* outCount);
+
+#pragma pack(pop)
+
+#ifdef LIBERA_INTEROP_ASSERT
+LIBERA_INTEROP_ASSERT(sizeof(LiberaGlobalSignal) == 200 && offsetof(LiberaGlobalSignal, values) == 40);
+LIBERA_INTEROP_ASSERT(sizeof(LiberaGlobalIoStatistics) == 40);
+#endif
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* LIBERAFX_GLOBAL_GAME_IO_H */

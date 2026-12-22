@@ -2673,7 +2673,7 @@ title: 標準ノード図鑑
 
 `OutputSignal` — Signal が届くたびにゲームへ送るイベント。値の型を選ぶと、Value ピンの値がイベントに載ります。
 
-- **入力:** Signal `signal`: `Signal`
+- **入力:** Signal `signal`: `Signal`, 位置 `position`: `FloatX3`
 - **出力:** なし
 - **使える場所:** Effect Graph、Spawnable Group
 - **設定と既定値:**

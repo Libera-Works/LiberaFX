@@ -56,7 +56,8 @@ enum {
     LIBERA_STATISTICS_SIGNAL_VALUE_REJECTS = 8,       /* signal firings with a value rejected over the per-frame limit (#257) */
     LIBERA_STATISTICS_GROUP_INSTANCE_REJECTS = 9,     /* spawns left out: a Spawnable Group ran as many instances as it may (#376) */
     LIBERA_STATISTICS_GROUP_MEMORY_REJECTS = 10,      /* spawns left out: a Spawnable Group's instances use all the memory they may (#376) */
-    LIBERA_STATISTICS_COUNTER_COUNT = 11,
+    LIBERA_STATISTICS_SIGNAL_PROPERTY_DROPS = 11,     /* Output Signals that came without Output Properties: too many were unread (#290) */
+    LIBERA_STATISTICS_COUNTER_COUNT = 12,
     LIBERA_STATISTICS_COUNTER_SLOTS = 16              /* room in LiberaEffectStatistics.counters */
 };
 

@@ -61,6 +61,7 @@ inline auto validGameIoMetadata(const ProgramLayout &layout, std::size_t size,
   }
   auto cursor = offset + headerSize;
   auto signalRecord = static_cast<const std::uint8_t *>(nullptr);
+  auto placedRecord = static_cast<const std::uint8_t *>(nullptr);
   for (auto port = std::uint16_t{}; port < portCount; ++port) {
     if (cursor > size || size - cursor < currentRecordSize) {
       return false;
@@ -69,15 +70,18 @@ inline auto validGameIoMetadata(const ProgramLayout &layout, std::size_t size,
     auto kind = record[64];
     auto width = record[65];
     // Flags: bit 0 Color, bit 1 world (#144 stage 5: a World Position Float3 or a world transform Matrix property),
-    // bit 2 signal value (#196: the value of the Input / Output Signal record right before it, with the same name).
+    // bit 2 signal value (#196: the value of the Input / Output Signal record right before it, with the same name),
+    // bit 3 signal position (#290: of the Output Signal, after its value; same name, a World Position), bit 4 with
+    // bit 3: only for Signals that bring one.
     auto flags = record[66];
     auto isColor = flags & 1u;
     auto isWorld = (flags >> 1) & 1u;
     auto signalValue = (flags >> 2) & 1u;
+    auto signalPosition = flags >> 3;
     auto bindingCount = record[67];
     auto nameLength = read16(record + 68);
     auto matrix = width == 16;
-    if (kind > 5 || flags > 7 || nameLength == 0 ||
+    if (kind > 5 || flags > 31 || signalPosition == 2 || nameLength == 0 ||
         (isWorld && ((kind != 0 && kind != 2) || (width != 3 && width != 16))) ||
         nameLength > 128 || read16(record + 70) != 0 ||
         bindingCount != (matrix ? 4 : 1) ||
@@ -103,6 +107,14 @@ inline auto validGameIoMetadata(const ProgramLayout &layout, std::size_t size,
          std::memcmp(signalRecord + currentRecordSize, data + nameOffset, nameLength) != 0)) {
       return false;
     }
+    if (signalPosition &&
+        (!placedRecord || kind != 2 || width != 3 || !isWorld || signalValue || isColor ||
+         read16(placedRecord + 68) != nameLength ||
+         std::memcmp(placedRecord + currentRecordSize, data + nameOffset, nameLength) != 0)) {
+      return false;
+    }
+    // The Output Signal that a position may follow: right after it, or after its value.
+    placedRecord = kind == 3 ? record : signalValue && kind == 2 ? signalRecord : nullptr;
     for (auto row = 0u; row < bindingCount; ++row) {
       auto nodeId = record + row * 16;
       auto emptyId = true;
@@ -140,7 +152,8 @@ inline auto validGameIoMetadata(const ProgramLayout &layout, std::size_t size,
       auto duplicateName = previousNameLength == nameLength &&
                            std::memcmp(data + previous + currentRecordSize,
                                        data + nameOffset, nameLength) == 0;
-      const auto signalPair = signalValue && previous + currentRecordSize + previousNameLength + 1 == cursor;
+      // A position was compared with its Signal above, and the Signal's name with every earlier one.
+      const auto signalPair = signalPosition || (signalValue && previous + currentRecordSize + previousNameLength + 1 == cursor);
       if (duplicateName && kind != 4 && previousKind != 4 && !signalPair) {
         return false;
       }

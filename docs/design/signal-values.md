@@ -38,7 +38,8 @@ Game I/O is the domain; this widens its entrance and exit. No other domain chang
 
 The program's Game I/O table (`LFIO`) keeps one record per port. A valued signal adds a second record with the same
 name right after its signal record: kind Input Property (for an Input Signal) or Output Property (for an Output
-Signal), flag bit 2 (**signal value**). The validator allows a duplicate name only for that pair. Format versions stay 1.
+Signal), flag bit 2 (**signal value**). The validator allows a duplicate name only for that pair and for the position of an
+Output Signal, which comes after both (flag bits 3 and 4, `global-game-io.md` §7). Format versions stay 1.
 
 ## Core
 

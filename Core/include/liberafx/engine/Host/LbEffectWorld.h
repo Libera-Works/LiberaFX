@@ -123,6 +123,10 @@ class LIBERA_RUNTIME_CORE_API EffectWorld final
     // One budget group of the last decision (index < budgetUsage().groups; else InvalidArgument).
     Result budgetGroupUsage(std::size_t index, BudgetGroupUsage &out) const noexcept;
     EffectWorldStats stats() const noexcept;
+    // #290: the Global Game I/O every effect of this world reads and sends to; null: none, and the effects go back to
+    // their packages' values. Several worlds may share one. Owner thread, between advances.
+    Result setGlobalGameIo(std::shared_ptr<GlobalGameIo> globals) noexcept;
+    const GlobalGameIo* globalGameIo() const noexcept;
     // #289 (docs/design/instance-tags-and-time.md): game-tag operations on the instances this world keeps: every host it
     // advanced, until the host is released to a pool or destroyed. Owner thread, between advances. findByGameTags
     // writes up to capacity hosts and sets count to every match. applyGameTagOperation acts on the hosts that match

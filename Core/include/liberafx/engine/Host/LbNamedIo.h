@@ -4,8 +4,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <vector>
 
 namespace liberafx {
+
+struct SpawnablePackageGlobal;
 
 enum class NamedIoKind : std::uint8_t {
     InputProperty, InputSignal, OutputProperty, OutputSignal, OwnerMatrix,
@@ -27,6 +30,9 @@ struct NamedIoPort final {
     // Input Signal, an Output Property after an Output Signal). Not a property for the game: setProperty and the
     // property events skip it; fireSignal with values writes it, and output signal events carry it.
     bool signalValue = false;
+    // #290: the World Position of the Output Signal before it (after its value), with the same name. Not a property for
+    // the game either. 1: of every Signal; 2: only of those that bring one (setTravelling).
+    std::uint8_t signalPosition = 0;
 };
 
 // #369: a value for the node an Output Signal's value port reads, that came from a group with the Signal.
@@ -47,6 +53,11 @@ struct NamedIoEvent final {
     std::uint8_t width = 0;
     bool isColor = false;
     double values[16]{};
+    // #290: an Output Signal's place, absolute effect coordinates: its Position pin, else what came with the Signal out of
+    // a group, else the effect's place.
+    double position[3]{};
+    // The effect's Output Properties of that moment, for SpawnableHost::eventProperty (docs/design/game-api.md §8).
+    std::uint32_t properties = 0;
 };
 
 // Explicit game-facing ports only, not group-local boundary ports. An
@@ -59,6 +70,11 @@ public:
                          std::size_t count, std::size_t eventCapacity,
                          std::unique_ptr<NamedIo>& out,
                          const NamedIoIdentity& identity = {}) noexcept;
+    // #290: the same for a package with global ports (one per global, in its order; type: SpawnablePackageGlobal). Names
+    // do not reach these ports, and their Output Signals go to the effect's GlobalGameIo instead of the events here.
+    static Result createWithGlobals(Instance& instance, const NamedIoPort* ports, std::size_t count,
+                                    std::size_t eventCapacity, std::unique_ptr<NamedIo>& out,
+                                    const std::vector<SpawnablePackageGlobal>& globals) noexcept;
     ~NamedIo();
     NamedIo(const NamedIo&) = delete;
     NamedIo& operator=(const NamedIo&) = delete;
@@ -81,6 +97,9 @@ public:
     // Position Float3, or the reserved camera and discontinuity matrices) are given in absolute coordinates: O is
     // subtracted in double on input and added back to published World outputs. Default (0, 0, 0).
     Result setOrigin(const double origin[3]) noexcept;
+    // #290: the owner's matrix (row-major, absolute, 16 values), where an Output Signal without a position is sent from.
+    // The caller keeps it alive. Without one: what setOwnerMatrix got, else the origin.
+    void setOwnerPlace(const double* ownerMatrix) noexcept;
     // #112: the Post Process Screens' current rows, 32 doubles each (16 values, then 16 control lanes), in
     // compile order. count = how many Screens; out may be null to ask only for the count.
     Result postProcessScreens(double* out, std::size_t capacity, std::size_t& count) const noexcept;
@@ -118,17 +137,33 @@ public:
     void growEvents() noexcept;
     std::size_t queuedEvents() const noexcept;
     bool popEvent(NamedIoEvent& out) noexcept;
+    void discardEvents() noexcept; // also what a GlobalGameIo has not taken yet
     bool peekEvent(NamedIoEvent& out) const noexcept;
     const char* portName(std::size_t index) const noexcept;
 
 private:
+    friend class SpawnableHost;
+    friend struct GlobalGameIoReader;
     struct Impl;
+    struct GlobalImpl; // LbGlobalGameIoInternal.h
+    // Not final: an empty base takes no room in the pointer.
+    struct ImplDelete { void operator()(Impl* value) const noexcept; };
+    using ImplPtr = std::unique_ptr<Impl, ImplDelete>;
     static Result observeSignal(void* context, const std::uint8_t nodeId[16]) noexcept;
+    static Result observeGlobalSignal(void* context, const std::uint8_t nodeId[16]) noexcept;
+    static Result createInto(ImplPtr impl, const NamedIoPort* ports, std::size_t count, std::size_t eventCapacity,
+                             std::unique_ptr<NamedIo>& out);
+    // Finishes a dispatch that a full event queue stopped.
+    Result continueSignals(std::size_t instructionBudget) noexcept;
+    bool signalsPending() const noexcept;
+    Result firePort(std::size_t index, const double* values, std::size_t width, double time,
+                    std::size_t instructionBudget) noexcept;
     Result startInternal(double time, const std::uint8_t* onStartNodeId,
                          std::size_t instructionBudget, const std::uint8_t* lifeNodeId,
                          Lifetime* lifetime) noexcept;
-    explicit NamedIo(std::unique_ptr<Impl> impl) noexcept;
-    std::unique_ptr<Impl> impl_;
+    static Result attachObserver(Impl& impl) noexcept;
+    explicit NamedIo(ImplPtr impl) noexcept;
+    ImplPtr impl_;
 };
 
 }

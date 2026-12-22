@@ -1,5 +1,6 @@
 #include "liberafx/engine/Host/LbEffectWorld.h"
 #include "LbCostTiming.h"
+#include "LbGlobalGameIoInternal.h"
 #include "../Fields/LbWorldField.h"
 #include "../PointSets/LbSharedPointSetsInternal.h"
 #include "LbEffectWorldBudget.h"
@@ -64,6 +65,7 @@ struct EffectWorld::Impl final
     effect_world_budget::State budget; // #233
     // #289: every host this world advanced and that is still alive (game-tag operations); reserved to maximumEffects.
     std::vector<SpawnableHost *> instances;
+    std::unique_ptr<GlobalGameIoReader> globals; // #290
     void consume() noexcept
     {
         for (;;)
@@ -94,6 +96,7 @@ EffectWorld::EffectWorld(std::unique_ptr<Impl> impl) noexcept : impl_(std::move(
 }
 EffectWorld::~EffectWorld()
 {
+    if (impl_) impl_->globals.reset(); // while its hosts are there
     if (impl_)
         for (auto *host : impl_->instances) host->linkEffectWorld(nullptr);
 }
@@ -195,17 +198,11 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count, double world
         {
             impl.instances.push_back(host);
             host->linkEffectWorld(this);
+            if (impl.globals && GlobalGameIoReader::hasGlobals(*host)) impl.globals->join(*host);
         }
         catch (...)
         {
         }
-    }
-    impl.lastEffects = count;
-    impl.lastExecutingLanes = 0;
-    if (!count)
-    {
-        impl.fieldFrame.clear(); // nothing published, nothing to query
-        return Result::Ok;
     }
     // #290: effects that do not simulate in this advance, held or refused, still publish their Fields. Decided before
     // anything runs, so that a refused frame changes nothing in its effect.
@@ -223,6 +220,29 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count, double world
         }
         impl.resting[i] = rests ? 1 : 0;
         anyResting |= rests;
+    }
+    // #290: the game's global values and Signals, as if it had given them to each effect just before this advance.
+    // Effects that rest take none.
+    if (impl.globals)
+    {
+        impl.active = true;
+        try
+        {
+            impl.globals->begin(impl.unique.data(), count, impl.options.threads, anyResting ? frames : nullptr, impl.resting.data());
+        }
+        catch (...)
+        {
+            impl.active = false;
+            return Result::InsufficientWork;
+        }
+        impl.active = false;
+    }
+    impl.lastEffects = count;
+    impl.lastExecutingLanes = 0;
+    if (!count)
+    {
+        impl.fieldFrame.clear(); // nothing published, nothing to query
+        return Result::Ok;
     }
     // Capture every instance before any of them runs, then bind consumers.
     // Hosts only read the frame while they execute, so worker order is irrelevant.
@@ -456,6 +476,16 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count, double world
         catch (...)
         {
             frame.result = Result::NotReady;
+        }
+    }
+    if (impl.globals)
+    {
+        try
+        {
+            impl.globals->end(frames, count);
+        }
+        catch (...)
+        {
         }
     }
     impl.lastSeconds[2] = seconds(ownerStart, Clock::now());
@@ -816,6 +846,32 @@ Result EffectWorld::setBudget(const BudgetTable *tiers, std::size_t count) noexc
     return effect_world_budget::setTiers(impl_->budget, tiers, count);
 }
 
+Result EffectWorld::setGlobalGameIo(std::shared_ptr<GlobalGameIo> globals) noexcept
+{
+    auto &impl = *impl_;
+    if (impl.owner != std::this_thread::get_id() || impl.active) return Result::Busy;
+    if (globals.get() == globalGameIo()) return Result::Ok;
+    try
+    {
+        impl.globals.reset();
+        if (!globals) return Result::Ok;
+        auto next = std::make_unique<GlobalGameIoReader>();
+        next->attach(std::move(globals));
+        for (auto *host : impl.instances) next->join(*host);
+        impl.globals = std::move(next);
+        return Result::Ok;
+    }
+    catch (...)
+    {
+        return Result::InsufficientWork;
+    }
+}
+
+const GlobalGameIo *EffectWorld::globalGameIo() const noexcept
+{
+    return impl_->globals ? impl_->globals->store.get() : nullptr;
+}
+
 BudgetUsage EffectWorld::budgetUsage() const noexcept { return impl_->budget.usage; }
 
 Result EffectWorld::budgetGroupUsage(std::size_t index, BudgetGroupUsage &out) const noexcept
@@ -833,6 +889,7 @@ void EffectWorld::forgetInstance(SpawnableHost *host) noexcept
     if (found == instances.end()) return;
     *found = instances.back();
     instances.pop_back();
+    if (impl_->globals) impl_->globals->leave(*host);
     host->linkEffectWorld(nullptr);
 }
 

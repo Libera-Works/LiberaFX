@@ -239,6 +239,8 @@ struct GeneratorPool::Impl final
         std::vector<GeneratorSignalValue> list;
         std::vector<double> lanes;
         std::size_t stride = 0;
+        bool origins = false; // the last lane is `origin` as it was
+        std::uint32_t origin = 0;
     };
     std::unique_ptr<SignalValues> signalValues;
     std::vector<SpawnCommand> commands;
@@ -384,6 +386,10 @@ struct GeneratorPool::Impl final
                 return result != Result::Ok ? result : Result::InvalidValueType;
             }
             std::copy_n(value, item.width, signalValues->lanes.data() + place * signalValues->stride + item.lane);
+        }
+        if (signalValues->origins)
+        {
+            signalValues->lanes[(place + 1) * signalValues->stride - 1] = signalValues->origin;
         }
         return Result::Ok;
     }

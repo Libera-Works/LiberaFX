@@ -157,6 +157,11 @@ struct FLiberaGameIoEvent
 
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
     TArray<double> Values;
+
+    /** #290: where an Output Signal was sent, in world coordinates: its Position pin, else the instance of the Spawnable
+        Group it came from, else the effect's place. Zero for a property. */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
+    FVector Position = FVector::ZeroVector;
 };
 
 /** #290 one Game I/O port of an effect's package. */

@@ -746,11 +746,7 @@ auto SpawnableHost::Impl::forceTerminate(const SpawnableScope &scope)
     }
     host.scheduledRoutes.clear();
     host.retiredCpuEvents.clear();
-    if (host.gameIo) {
-      auto ignored = NamedIoEvent{};
-      while (host.gameIo->popEvent(ignored)) {
-      }
-    }
+    if (host.gameIo) host.gameIo->discardEvents();
     // Release facades before the instance and its caller-owned storage.
     // Even a failed first start can have initialized custom/deferred state.
     host.lifecycle.reset();

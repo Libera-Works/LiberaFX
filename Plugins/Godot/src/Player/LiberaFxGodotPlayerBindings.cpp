@@ -153,6 +153,7 @@ void LiberaFxGameIoEvent::_bind_methods()
     ClassDB::bind_method(godot::D_METHOD("get_kind_name"), &LiberaFxGameIoEvent::get_kind_name);
     ClassDB::bind_method(godot::D_METHOD("get_values"), &LiberaFxGameIoEvent::get_values);
     ClassDB::bind_method(godot::D_METHOD("get_is_color"), &LiberaFxGameIoEvent::get_is_color);
+    ClassDB::bind_method(godot::D_METHOD("get_position"), &LiberaFxGameIoEvent::get_position);
     ClassDB::bind_method(godot::D_METHOD("get_container_id"), &LiberaFxGameIoEvent::get_container_id);
     // Object has a get_instance_id of its own: the getter has another name, the property the one of the event.
     ClassDB::bind_method(godot::D_METHOD("get_instance_id_text"), &LiberaFxGameIoEvent::get_instance_id_text);
@@ -161,6 +162,7 @@ void LiberaFxGameIoEvent::_bind_methods()
     ADD_PROPERTY(PropertyInfo(Variant::STRING, "kind_name"), "", "get_kind_name");
     ADD_PROPERTY(PropertyInfo(Variant::PACKED_FLOAT64_ARRAY, "values"), "", "get_values");
     ADD_PROPERTY(PropertyInfo(Variant::BOOL, "is_color"), "", "get_is_color");
+    ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "position"), "", "get_position");
     ADD_PROPERTY(PropertyInfo(Variant::STRING, "container_id"), "", "get_container_id");
     ADD_PROPERTY(PropertyInfo(Variant::STRING, "instance_id"), "", "get_instance_id_text");
 }

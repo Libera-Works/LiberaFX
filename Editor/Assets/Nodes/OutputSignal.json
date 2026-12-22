@@ -19,7 +19,8 @@
       "name": "Signal",
       "portType": "Signal",
       "category": "Signal"
-    }
+    },
+    { "id": "position", "name": "Position", "displayNameKey": "Matrix.Parameter.Position", "portType": "FloatX3", "category": "Parameter" }
   ],
   "outputPorts": [],
   "parameters": [

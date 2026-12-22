@@ -246,6 +246,34 @@ auto readDependencies(Reader& reader, std::vector<SpawnablePackageDependency>& o
     return true;
 }
 
+// #290: one global port. next: the first port it may be (the ports ascend, and the value of a Signal belongs to it).
+auto readGlobal(Reader& reader, const std::vector<SpawnablePackageGameIoPort>& ports, std::uint32_t& next,
+                SpawnablePackageGlobal& out) -> bool
+{
+    static constexpr std::uint32_t widths[]{1, 2, 3, 4, 4, 16, 1, 3}; // of the Property Value Types
+    auto flags = std::uint8_t{};
+    if (!reader.readU32(out.port) || out.port < next || out.port >= ports.size() || !reader.readGuid(out.id) ||
+        out.id == std::array<std::uint8_t, 16>{} || !reader.readString(out.name) || out.name.empty() ||
+        !reader.readU8(out.type) || (out.type != 255 && out.type >= std::size(widths)) || !reader.readU8(flags) || flags != 0)
+        return false;
+    const auto& port = ports[out.port];
+    const auto width = out.type == 255 ? 0u : widths[out.type];
+    next = out.port + 1;
+    if (port.kind == 0) // Input Property
+    {
+        if (!width || port.width != width) return false;
+        out.initial.resize(width);
+        for (auto& lane : out.initial)
+            if (!reader.readF64(lane) || !std::isfinite(lane)) return false;
+        return true;
+    }
+    if (port.kind != 1 && port.kind != 3) return false; // Input Signal, Output Signal
+    if (!width) return true;
+    if (next >= ports.size() || ports[next].name != port.name || ports[next].width != width) return false;
+    ++next;
+    return true;
+}
+
 auto readTemplate(Reader& reader, SpawnablePackageTemplate& out) -> bool
 {
     if (!reader.readGuid(out.containerId) || !reader.readGuid(out.signalTypeId) ||
@@ -536,6 +564,15 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
                 !readLifetime(package.rootGpuFinishLifetime, package.rootGpuFinishLifetimeKnown))
                 return Result::InvalidBinary;
             package.rootGpu = true;
+        }
+        // #290: the global ports, present only with their header flag (never empty).
+        if (headerFlags & kLbPackageHeaderGlobalGameIo)
+        {
+            auto next = std::uint32_t{};
+            if (!readList(reader, package.globals, [&](SpawnablePackageGlobal& global) {
+                    return readGlobal(reader, package.gameIoPorts, next, global);
+                }) || package.globals.empty())
+                return Result::InvalidBinary;
         }
         // #369: what the life of a template's instances needs, present only with its header flag.
         if (headerFlags & kLbPackageHeaderTemplateLife)

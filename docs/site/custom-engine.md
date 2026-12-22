@@ -149,6 +149,42 @@ All of these are in `GameIo.h` and `Playback.h`.
 
 With a **fixed step**, the same total time gives the same particles however you split it, as long as the inputs change at the same times. Without one, one long advance is one long step, and the result differs.
 
+### Values and Signals for all effects {#global-game-io}
+
+`GlobalGameIo.h` has the store behind [Global Game I/O](game-io.md#global-game-io). Create one for each running game, and another for each preview.
+
+```c
+LiberaGlobalIoHandle globals;
+libera_global_io_create(&globals);
+libera_global_io_load_list(globals, settingsJson, settingsByteCount); /* project.lfxsettings, for names and initial values */
+libera_effect_world_set_global_io(world, globals);                    /* one store may serve several worlds */
+```
+
+- **Which effects hear it.** Those advanced by a world that has the store. A host you advance alone gets it with `libera_spawnable_host_set_global_io`. An effect without a store plays the values in its package.
+- **Set and fire.** `libera_global_io_set_property`, `_get_property`, `_clear_property` and `_fire_signal` take the 16-byte id. The converter's [`globals` command](batch-conversion.md#globals) writes the ids and typed functions into a C header.
+- **When it arrives.** An advance takes the values and Signals when it starts: values first, then the Signals in the order of the calls. Everything set during an advance belongs to the next one, and all effects of one advance see the same. A frame with `LIBERA_FRAME_HOLD` takes neither.
+- **Threads.** You may set, fire and receive from any thread at any time; a call never waits for an advance.
+- **Receive.** Call `libera_global_io_next_signal` until `has` is 0, once after each advance. The events come in the order of the effects in the frame, then in the order each effect sent them. `LiberaGlobalSignal` has the id, the host (0 when it is already released), the effect time, the value and the position.
+- **Fix mistakes early.** `libera_global_io_statistics` counts ports whose type differs from the list; `libera_spawnable_host_global_io_mismatches` names the number for one host. Such an effect keeps its package's value until it is exported again.
+
+Every `LiberaGameIoEvent` and `LiberaGlobalSignal` has `position[3]`, in effect coordinates and absolute (the instance origin is included): [where the Signal was sent](game-io.md#signal-position). Convert it to your engine's coordinates as you do for a World Position.
+
+### Output Properties with a Signal {#signal-properties}
+
+Read the [Output Properties that came with an Output Signal](game-io.md#signal-properties) from its event, by name:
+
+```c
+double values[16];
+uint32_t width;
+libera_spawnable_host_game_io_event_property(host, &event, "Strength", values, &width);
+libera_global_io_signal_property(globals, &signal, "Strength", values, &width); /* a global Output Signal */
+```
+
+- `libera_spawnable_host_get_game_property` gives the value of the last step of the advance. The event gives that of the step in which its Signal was sent, and of the instance that sent it.
+- The values stay until the first advance after you took the event, for a global Signal the first advance of its effect's world. You may take all events first and read afterwards, also after a stop. Then the result is `LIBERA_NOT_READY`.
+- `LIBERA_NODE_NOT_FOUND`: the effect has no such Output Property. `LIBERA_QUEUE_REJECTED`: too many Signals with properties were unread ([limit](limits-and-costs.md)); take all events each frame.
+- An effect without Output Properties, or without Output Signals, copies nothing. Others copy their Output Properties once for each step and sender with a Signal.
+
 ### What a package needs {#dependencies}
 
 A package lists what it depends on. `libera_package_read_info` fills `dependencyCount` (0 for most packages), and `libera_package_read_dependency(bytes, size, index, &entry)` reads one entry (`LiberaPackageDependency`; set `structSize` first, like every struct of the C ABI):

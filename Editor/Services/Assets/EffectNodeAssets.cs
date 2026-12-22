@@ -92,6 +92,7 @@ public static partial class EffectNodeAssets
         var renamed = new Dictionary<Guid, GraphNodeSnapshot>();
         var names = new HashSet<string>(StringComparer.Ordinal);
         var values = new Dictionary<Guid, GraphNodeSnapshot>(); // the pin with a Signal's value
+        var positions = new Dictionary<Guid, GraphNodeSnapshot>(); // the pin with an Output Signal's position, when it has one (#290)
         foreach (var node in root.Nodes)
         {
             if (removed.Contains(node.Id) || !GameIoSchema.IsNode(node.Kind) || GameIoSchema.IsInstanceNode(node.Kind) ||
@@ -123,6 +124,13 @@ public static partial class EffectNodeAssets
                 values[node.Id] = new(GameIoSchema.SignalValueNodeId(node.Id), pin.Kind, name + ": value", node.X, node.Y + 80, pin.PortType, pin.PortCategory,
                     Parameters: input ? [new("bindingMode", "enum:c06d13eb-4717-411e-ae92-92ea8ee57b65", JsonSerializer.SerializeToElement(1))] : parameters);
             }
+            if (node.Kind == GraphNodeKind.OutputSignal && InnerGameIoLowering.IsPlaced(root, node))
+            {
+                var pin = definitions.Values.Single(item => item.Namespace == "LiberaFx" && item.TypeName == SpawnKind("SpawnOutput", "FloatX3", effectName, name));
+                parameters = [InnerGameIoLowering.PairMark(node.Id)];
+                positions[node.Id] = new(GameIoSchema.SignalPositionNodeId(node.Id), pin.Kind, name + ": position", node.X, node.Y + 160,
+                    pin.PortType, pin.PortCategory, Parameters: parameters);
+            }
             renamed[node.Id] = node with
             {
                 Kind = target.Kind, Name = name, PortType = target.PortType, PortCategory = target.PortCategory,
@@ -140,12 +148,15 @@ public static partial class EffectNodeAssets
         nodes.AddRange(root.Nodes.Where(node => !removed.Contains(node.Id))
             .Select(node => renamed.GetValueOrDefault(node.Id) ?? node));
         nodes.AddRange(values.Values);
+        nodes.AddRange(positions.Values);
         var valueIds = values.Values.Select(node => node.Id).ToHashSet();
         var edges = root.Connections.Where(edge => !removed.Contains(edge.SourceNodeId) && !removed.Contains(edge.TargetNodeId))
             .Select(edge => edge.SourcePortId == "value" && values.TryGetValue(edge.SourceNodeId, out var value)
                 ? edge with { SourceNodeId = value.Id } : edge)
             .Select(edge => edge.TargetPortId == "value" && values.TryGetValue(edge.TargetNodeId, out var value)
                 ? edge with { TargetNodeId = value.Id, TargetPortId = "a" } : edge)
+            .Select(edge => edge.TargetPortId == InnerGameIoLowering.PositionPort && positions.TryGetValue(edge.TargetNodeId, out var position)
+                ? edge with { TargetNodeId = position.Id, TargetPortId = "a" } : edge)
             .Select(edge => edge with
             {
                 // A Spawn Input has one unnamed output; a Group Output's value pin is "a".
@@ -153,7 +164,19 @@ public static partial class EffectNodeAssets
                     SpawnableGroupSchema.IsInput(source.Kind) || valueIds.Contains(edge.SourceNodeId) ? null : edge.SourcePortId,
                 TargetPortId = renamed.TryGetValue(edge.TargetNodeId, out var target) &&
                     SpawnableGroupSchema.IsOutput(target.Kind) ? "a" : edge.TargetPortId
-            }).ToArray();
+            }).ToList();
+        // Signals of groups bring their positions; the others of the same card are sent from the effect's own place.
+        var alone = positions.Where(item =>
+        {
+            var places = root.Connections.Where(edge => edge.TargetNodeId == item.Key && edge.TargetPortId == InnerGameIoLowering.PositionPort).ToArray();
+            return places.All(edge => InnerGameIoLowering.ComesFromSpawnable(root, edge)) &&
+                root.Connections.Count(edge => edge.TargetNodeId == item.Key && edge.TargetPortId == "signal") > places.Length;
+        }).Select(item => item.Value.Id).ToArray();
+        if (alone.Length > 0)
+        {
+            var place = InnerGameIoLowering.PositionOf(owner, nodes, edges);
+            edges.AddRange(alone.Select(id => place with { TargetNodeId = id, TargetPortId = "a" }));
+        }
         var template = new GraphSnapshot(nodes.AsReadOnly(), edges)
         {
             AutoDestroyWhenIdle = true,

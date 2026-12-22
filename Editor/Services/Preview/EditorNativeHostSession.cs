@@ -4,7 +4,7 @@ using LiberaFx.Converter.Cpu;
 namespace LiberaFx.Services.Preview;
 
 public sealed record EditorNativeGameIoEvent(Guid ContainerId, ulong InstanceId, string PortName,
-    byte Kind, double[] Values);
+    byte Kind, double[] Values, double[] Position);
 
 public sealed class NativeHostException(int result) : InvalidOperationException("Native preview host failed with result " + result + ".")
 {
@@ -185,7 +185,7 @@ public sealed partial class EditorNativeHostSession : IDisposable
                 throw new InvalidDataException("Native preview Game I/O history exceeded its bounded limit; resync preview.");
             _gameEvents.Add(new(new Guid(item.Container, bigEndian: true), item.Instance,
                 // #290: a global port is named by its id; people read the name.
-                _package.GlobalGameIo.FirstOrDefault(global => global.Port == (int)item.Port)?.Name ?? _package.GameIoPorts[(int)item.Port].Name, item.Kind, item.Values[..item.Width]));
+                _package.GlobalGameIo.FirstOrDefault(global => global.Port == (int)item.Port)?.Name ?? _package.GameIoPorts[(int)item.Port].Name, item.Kind, item.Values[..item.Width], item.Position));
         }
     }
 
@@ -269,6 +269,8 @@ public sealed partial class EditorNativeHostSession : IDisposable
         public uint Port;
         public byte Kind, Width, Color, Reserved;
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public double[] Values;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 3)] public double[] Position;
+        public uint Properties, Reserved2;
     }
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int Create(byte[] data, ulong bytes, uint active, ulong memory, uint events, uint budget, out ulong handle);
