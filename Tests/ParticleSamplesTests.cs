@@ -182,6 +182,18 @@ internal static class ParticleSamplesTests
             GraphValidator.ValidateDocument(graph);
             _ = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
             if (name is "Rain" or "Snow") WeatherSpawnFollowsEmitter(name, graph);
+            // Two of them in one document: each keeps shapes of its own, and each is one undo step.
+            var history = new LiberaFx.Models.Commands.UndoRedoManager();
+            var workspace = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(history);
+            workspace.PasteDocument(graph, 40, 40);
+            var once = workspace.CreateSnapshot();
+            workspace.PasteDocument(graph, 40, 900);
+            var shapes = workspace.PointSetNames();
+            if (shapes.Distinct().Count() != shapes.Count || shapes.Count != 2 * PointSetTable.Names(graph).Count() ||
+                shapes.Any(shape => workspace.PointSetUses(shape) != 1))
+                throw new InvalidOperationException(name + ": a second copy needs shapes of its own, each with one reader: " + string.Join(", ", shapes));
+            if (!history.Undo() || !GraphSnapshot.ContentEquals(workspace.CreateSnapshot(), once))
+                throw new InvalidOperationException(name + ": pasting a template must be one undo step.");
         }
         ReferenceEffects();
     }

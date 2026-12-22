@@ -116,7 +116,7 @@ internal static class EmissionGraphTests
         stream.Position = 0;
         var reloaded = files.LoadAsync(stream).GetAwaiter().GetResult();
         Require(GraphSnapshot.ContentEquals(workspace.CreateSnapshot(), reloaded.Graph), "Emission must survive project save/load.");
-        workspace.PasteSnapshot(reloaded.Graph, 400, 0);
+        workspace.PasteDocument(reloaded.Graph, 400, 0);
         GraphValidator.ValidateDocument(workspace.CreateSnapshot());
     }
 

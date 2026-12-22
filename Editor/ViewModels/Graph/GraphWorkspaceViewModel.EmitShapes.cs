@@ -36,6 +36,42 @@ public sealed partial class GraphWorkspaceViewModel
         return name.Length == 0 ? 0 : Count(_document.CreateSnapshot());
     }
 
+    /// <summary>A document for a place that has the Point Sets <paramref name="taken"/>: its shape cards get free names, and its nodes and
+    /// GPU particles that read them follow.</summary>
+    private static GraphSnapshot WithFreeShapes(GraphSnapshot document, IEnumerable<string> taken)
+    {
+        if (GraphLayers.Find(document, GraphLayer.Attribute) is not { ChildGraph: { } shapes } layer) return document;
+        var cards = shapes.Nodes.Select(ShapeCards.Name).ToHashSet(StringComparer.Ordinal);
+        var free = ShapeCards.WithFreeNames(shapes, [.. taken, .. PointSetTable.Names(document).Where(name => !cards.Contains(name))]);
+        var names = shapes.Nodes.Zip(free.Nodes, (before, after) => (Before: ShapeCards.Name(before), After: ShapeCards.Name(after)))
+            .Where(pair => pair.Before != pair.After).ToDictionary(pair => pair.Before, pair => pair.After, StringComparer.Ordinal);
+        if (names.Count == 0) return document;
+        string? New(string? name) => name is not null && names.TryGetValue(name.Trim(), out var renamed) ? renamed : null;
+        GraphNodeSnapshot Read(GraphNodeSnapshot node)
+        {
+            node = node with
+            {
+                ChildGraph = node.ChildGraph is { } child ? Follow(child) : null,
+                Parameters = node.Parameters?.Select(value => value.Id is "pointSet" or "fitTo" && value.Value.ValueKind == System.Text.Json.JsonValueKind.String &&
+                    New(value.Value.GetString()) is { } name ? value with { Value = System.Text.Json.JsonSerializer.SerializeToElement(name) } : value).ToArray()
+            };
+            if (node.KindDomain != "GpuParticle") return node;
+            var state = GpuParticleEditorService.ReadState(node);
+            return !GpuPointSets.Used(state.Program).Any(names.ContainsKey) ? node : GpuParticleEditorService.WithState(node, state with
+            {
+                Program = state.Program with
+                {
+                    Flow = [.. state.Program.Flow.Select(step => New(step.SpawnShape?.PointSet) is { } name ? step with { SpawnShape = step.SpawnShape! with { PointSet = name } } : step)],
+                    Kernels = [.. state.Program.Kernels.Select(kernel => kernel with { Nodes = [.. kernel.Nodes.Select(item =>
+                        item.Op is GpuOp.PointSetSample or GpuOp.PointSetCount && New(item.Resource) is { } name ? item with { Resource = name } : item)] })]
+                }
+            });
+        }
+        GraphSnapshot Follow(GraphSnapshot graph) => graph with { Nodes = [.. graph.Nodes.Select(Read)] };
+        document = document with { Nodes = [.. document.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = free } : node)] };
+        return Follow(document);
+    }
+
     /// <summary>A new shape card, which <paramref name="use"/> gives to its reader. One undo step.</summary>
     public string AddShapeFor(string shape, Func<GraphSnapshot, string, GraphSnapshot> use) =>
         AddCardFor((name, x) => ShapeCards.Create(shape, name, x, 0), shape == "Disk" ? "Circle" : shape, use);

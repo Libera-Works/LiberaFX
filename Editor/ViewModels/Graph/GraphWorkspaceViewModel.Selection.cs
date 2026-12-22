@@ -115,10 +115,15 @@ public sealed partial class GraphWorkspaceViewModel
     }
 
     /// <summary>
-    /// Pastes a whole document (a sample) into the root graph: its effect nodes as one paste, then the
-    /// contents of its World Field / World Topology graphs merged into this document's (one more edit).
+    /// Pastes a whole document (a sample) into the root graph as one edit: its effect nodes, and the contents of its World
+    /// Field / World Topology / Attribute graphs merged into this document's. A shape whose name is taken gets a free one,
+    /// so that the pasted emitters keep the shape they came with.
     /// </summary>
-    public void PasteDocument(GraphSnapshot snapshot, double x, double y)
+    public void PasteDocument(GraphSnapshot snapshot, double x, double y) =>
+        _history.RunCompound(LocalizationService.Shared.Get("Messages.History.PasteNodes"), () =>
+            PasteDocumentParts(WithFreeShapes(snapshot, _document.PointSetNames()), x, y));
+
+    private void PasteDocumentParts(GraphSnapshot snapshot, double x, double y)
     {
         // The root's Local Field graph (#120) merges like the World layers: a document holds one per scope.
         static bool Merged(GraphNodeSnapshot node) => GraphLayers.IsLayer(node.Kind) || GraphLayers.IsScopeContainer(node.Kind);

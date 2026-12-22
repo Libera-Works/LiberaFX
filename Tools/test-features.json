@@ -2989,6 +2989,7 @@
         "Editor/Services/PointSets/ShapeMeasure.cs",
         "Editor/Assets/Nodes/EmitFromShape.json",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.EmitShapes.cs",
+        "Editor/Services/Samples/SampleShapes.cs",
         "Editor/Views/Graph/EmitShapeEditor.cs",
         "Editor/Models/Graph/ShapeCards.cs",
         "Editor/Services/PointSets/PointSetPreviewTable.cs",
