@@ -10,6 +10,7 @@ using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Models.Commands;
 using LiberaFx.Services.Project;
+using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Panels;
@@ -172,7 +173,7 @@ internal static class PictureNodeTests
     private static void Flames(string? folder)
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        foreach (var (name, recipe) in new[] { ("Dark flame, soft", DarkFlameGraph.Soft()), ("Dark flame, toon", DarkFlameGraph.Toon()) })
+        foreach (var (name, recipe) in new[] { ("Dark flame, soft", FlamePicture.Soft()), ("Dark flame, toon", FlamePicture.Toon()) })
         {
             var made = graph.CreateNode(new("ProceduralTexture"), 0, graph.Nodes.Count * 300);
             graph.RenameNode(made, name);
@@ -182,7 +183,7 @@ internal static class PictureNodeTests
             Require(ProceduralResourceSchema.Encode(Read(Saved(node))) == ProceduralResourceSchema.Encode(recipe), name + " survives a file.");
             Require(node.ChildGraph!.Nodes.All(item => NodeAvailability.IsUsable(GraphNodeDefinition.Find(item.Kind)!, NodePlace.ProceduralTexture)), name + " has only nodes that a user can add.");
             var program = PixelProgramCompiler.Compile("ProceduralTexture", recipe, node, NoWires);
-            Require(program.Cost is { Noises: 4, CanBecomeTexture: true } && program.Registers <= 8, $"{name}: {program.Cost.Noises} noises, {program.Registers} registers.");
+            Require(program.Cost is { Noises: 5, CanBecomeTexture: true } && program.Registers <= 8, $"{name}: {program.Cost.Noises} noises, {program.Registers} registers.");
             if (folder is null) continue;
             Directory.CreateDirectory(folder);
             File.WriteAllBytes(Path.Combine(folder, name.EndsWith("soft", StringComparison.Ordinal) ? "soft.pfx" : "toon.pfx"), program.Encode("ProceduralTexture", recipe));
@@ -197,7 +198,7 @@ internal static class PictureNodeTests
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var id = graph.CreateNode(new("ProceduralTexture"), 0, 0).Id;
-        graph.ApplyProceduralRecipe(graph.GetNode(id), DarkFlameGraph.Soft());
+        graph.ApplyProceduralRecipe(graph.GetNode(id), FlamePicture.Soft());
         ProceduralPixelOperation Now(uint kind) => ProceduralResourceSchema.ReadEffective(graph.CreateSnapshot().Nodes.Single()).Operations.First(op => op.Kind == kind);
         var workspace = new ProceduralWorkspaceView();
         Show(workspace, window =>
@@ -249,7 +250,7 @@ internal static class PictureNodeTests
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var id = graph.CreateNode(new("ProceduralTexture"), 0, 0).Id;
-        graph.ApplyProceduralRecipe(graph.GetNode(id), DarkFlameGraph.Toon());
+        graph.ApplyProceduralRecipe(graph.GetNode(id), FlamePicture.Toon());
         graph.OpenCardDisplay(graph.GetNode(id), true);
         var node = graph.Nodes.Single(item => item.Definition.Kind.Value == "ImageColorRamp");
         graph.SelectNode(node);

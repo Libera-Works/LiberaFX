@@ -259,6 +259,12 @@ internal static class Program
             LiberaFx.Tests.PictureTextureTests.Run();
             return;
         }
+        if (args is ["--flame-samples"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.FlameSampleTests.Run();
+            return;
+        }
         if (args is ["--picture-nodes"] or ["--picture-nodes", _])
         {
             InitializeIsolatedUi();

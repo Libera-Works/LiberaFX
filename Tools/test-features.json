@@ -4233,7 +4233,7 @@
         "Core/Shared/Shaders/Procedural/**",
         "Editor/Views/Procedural/**",
         "Editor/ViewModels/Procedural/**",
-        "Tests/DarkFlameGraph.cs", "Tests/PictureNodeControlTests.cs", "Tests/PictureNodeTests.cs", "Tests/PictureTextureTests.cs", "Tests/NoiseCardTests.cs", "Tests/TileCardTests.cs", "Tests/TileCellFixture.cs",
+        "Tests/PictureNodeControlTests.cs", "Tests/PictureNodeTests.cs", "Tests/PictureTextureTests.cs", "Tests/NoiseCardTests.cs", "Tests/TileCardTests.cs", "Tests/TileCellFixture.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Procedural.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Procedural/LiberaProcedural*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaProceduralGpu.cpp",
@@ -5546,6 +5546,33 @@
       },
       "smoke": {
         "godot": ["hit_marks_smoke"]
+      }
+    },
+    {
+      "id": "flame-samples",
+      "title": "Flame Samples",
+      "group": "authoring",
+      "summary": "Two flames drawn by image nodes on sprites (#357), one soft and one in flat colours: filled at the foot over their whole loop, checked in pixels and in pictures.",
+      "paths": [
+        "Editor/Services/Samples/ParticleSamples.Flames.cs",
+        "Editor/Services/Samples/FlamePicture.cs",
+        "Editor/Services/Samples/PictureSteps.cs",
+        "Editor/Assets/Samples/DarkFlame.lfxproj",
+        "Editor/Assets/Samples/ToonFlame.lfxproj",
+        "Tests/FlameSampleTests.cs",
+        "Plugins/Godot/Tests/flame_samples_smoke.gd",
+        "docs/site/flame-picture.md",
+        "docs/site/ja/flame-picture.md",
+        "docs/site/images/flame-picture-*"
+      ],
+      "dependsOn": ["procedural-resources", "cpu-particles", "live-preview"],
+      "tests": {
+        "dotnet": ["--flame-samples", "--particle-samples"],
+        "godot": ["flame_samples_smoke"]
+      },
+      "smoke": {
+        "dotnet": ["--flame-samples"],
+        "godot": ["flame_samples_smoke"]
       }
     },
     {

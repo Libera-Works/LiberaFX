@@ -210,6 +210,8 @@ Procedural Model には、2 つ以上のジオメトリを読むノードが 2 �
   赤と緑のベクトルとして読むかを選びます。**マスク** の暗い場所では、ずれが弱くなります。
   画像をつながないと、ずらした UV を返すので、ほかの処理で使えます。
 
+[ノードで炎を描く](flame-picture.md)で、サンプル `DarkFlame.lfxproj` と `ToonFlame.lfxproj` を使って 3 つの使い方を説明しています。
+
 ## Procedural Material でスプライトのフリップブックを再生する
 
 Sprite レンダラーの Procedural Material は、レンダラーのフリップブックを読むまでテクスチャ全体を表示します。読むための処理は 3 つです。

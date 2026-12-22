@@ -753,6 +753,9 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   and light at 0 s, largest at 0.05 s, empty middle at 0.1 s, body gone at 0.2 s,
   one afterglow until 0.5 s. Change the colours in Color over Life; the fire's are
   in the Color Ramp of its material. Look at them with `libera_preview_pictures`.
+- A flame that burns in one place (#357): start from `DarkFlame` (soft) or
+  `ToonFlame` (flat colours). One Procedural Texture draws the flame, a second,
+  simpler one the small flames. Change the Color Ramp first: the shape stays.
 - To emit along a curve: use a **Procedural Spline** as the Point Set's source
   (`knots` is a JSON list of `{"position":[x,y,z]}`, Catmull-Rom by default;
   `closed` loops it). Surface sampling spreads particles evenly by length;

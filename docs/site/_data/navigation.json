@@ -111,6 +111,11 @@
           "path": "procedural-resources.html",
           "en": "Procedural resources",
           "ja": "プロシージャル素材"
+        },
+        {
+          "path": "flame-picture.html",
+          "en": "Draw a flame with nodes",
+          "ja": "ノードで炎を描く"
         }
       ]
     },

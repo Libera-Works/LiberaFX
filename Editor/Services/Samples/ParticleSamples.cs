@@ -22,7 +22,7 @@ public static partial class ParticleSamples
             "CpuEventFireworks", "CpuEventRainSplash", PointSetFireworksName, "GpuFireworks",
             CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, GpuCameraDustAhead,
             .. GlowTrailNames, .. ReferenceNames, .. CollideNames, CpuDriftHome, GpuDriftHome, GpuDecalSplats, GpuStandardModules,
-            ElementHitsName, BulletHellName, PetalsName, TornadoName, VineName, SplineBeamName, RibbonDustName, PointSetBandName, DroneShowName, DroneShowBreakName, HitMarkName, HitMarkFireName, HitMarkCriticalName];
+            ElementHitsName, BulletHellName, PetalsName, TornadoName, VineName, SplineBeamName, RibbonDustName, PointSetBandName, DroneShowName, DroneShowBreakName, HitMarkName, HitMarkFireName, HitMarkCriticalName, DarkFlameName, ToonFlameName];
 
     public static GraphSnapshot Create(string name) => Services.Project.SnapshotLayout.ArrangeAll(SampleOwnerWiring.Wire(CreateAuthored(name), name));
 
@@ -82,6 +82,7 @@ public static partial class ParticleSamples
         if (name == PetalsName) return Petals();
         if (name == TornadoName) return Tornado();
         if (name == VineName) return Vine();
+        if (name is DarkFlameName or ToonFlameName) return Flame(name == ToonFlameName);
         if (name == SplineBeamName) return SplineBeam();
         if (name == RibbonDustName) return RibbonDust();
         if (name == PointSetBandName) return PointSetBand();

@@ -51,7 +51,8 @@ internal static class CardSize
         var outputPins = new Dictionary<string, double>();
         for (var i = 0; i < outputs.Length; i++) outputPins[outputs[i].Id] = top + i * Row;
         var (minWidth, extra) = Special(node.Kind.Value);
-        if (node.Kind.Value.StartsWith("Image", StringComparison.Ordinal) && node.Name != definition.Name) extra += 18; // a renamed image node also shows what it is
+        // An image node with a name of its own shows its kind below it (20), and may have the mark that says how often it runs (16).
+        if (node.Kind.Value.StartsWith("Image", StringComparison.Ordinal) && !ProceduralPixelGraph.IsResult(node.Kind) && node.Name != definition.Name) extra += 36;
         var height = Math.Max(y, top + Math.Max(1, outputs.Length) * Row) + Header - 58 + (constant ? 50 : 0) + extra;
 
         static double Names(IEnumerable<string> names) => names.Select(name => name.Length * 7.5 + 32).DefaultIfEmpty(0).Max();

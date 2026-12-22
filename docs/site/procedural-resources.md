@@ -245,6 +245,8 @@ Three steps of a Procedural Texture or Material turn a plain noise into fire, sm
   the map gives an amount along that direction, or a vector in red and green. A **Mask** weakens
   the move where it is dark. Without a picture, the step gives the moved UV for another step.
 
+[Draw a flame with nodes](flame-picture.md) shows all three in the samples `DarkFlame.lfxproj` and `ToonFlame.lfxproj`.
+
 ## Play a sprite's flipbook in a Procedural Material
 
 A Procedural Material on a Sprite renderer shows its whole texture until it reads

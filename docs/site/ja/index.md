@@ -186,6 +186,15 @@ Constraint Solver でつながった点を保ちます。固定したり、伸�
 </div>
 <div class="doc-card" markdown="1">
 
+[ノードで炎を描く](flame-picture.md)
+{: .doc-card-title}
+
+手描きのテクスチャなしで炎を作り、ディスプレイスの働きを順に確かめます。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [MCP クライアントを接続](mcp-guide.md)
 {: .doc-card-title}
 

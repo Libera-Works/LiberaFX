@@ -186,6 +186,15 @@ Generate procedural meshes, textures, and materials directly inside the node gra
 </div>
 <div class="doc-card" markdown="1">
 
+[Draw a flame with nodes](flame-picture.md)
+{: .doc-card-title}
+
+Make a flame without a painted texture, and see step by step what Displace does.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [MCP Client Guide](mcp-guide.md)
 {: .doc-card-title}
 

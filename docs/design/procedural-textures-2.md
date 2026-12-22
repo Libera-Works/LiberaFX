@@ -474,15 +474,24 @@ material. It is not offered if the picture reads the particle, the scene or a te
 noise; that picture is the map that displaces Worley cells; a Linear gradient → Curve is the mask; a Color Ramp with
 more than three keys gives the dark core and the bright rim.
 
-**The base of the sample** (`Tests/DarkFlameGraph.cs`): two graphs with the same shapes out of nodes that a user has. *Soft* has fBm
-layers that fray the edges, a rim that fades out and a dark core; *Toon* has a Step ramp of four flat colours. Two layers rise at
-different speeds, and the picture repeats after 3 seconds. The user likes both looks, so stage H keeps them. Stage H still improves:
+**As built, stage H** (samples `DarkFlame` and `ToonFlame`, `FlamePicture.cs`, page `docs/site/flame-picture.md`): two graphs with the same
+shapes out of nodes that a user has. *Soft* has fBm layers that fray the edges, a rim that fades out and a dark core; *Toon* has a Step ramp of
+flat colours. Two layers rise at different speeds, and the picture repeats after 3 seconds. The user liked both looks. Then two things were refined:
 
-1. **The lower half stays filled.** No gap or hole inside the flame shows the background there, and no bright rim runs inside: the
-   dark core fills it. Today *Toon* has a gap at 0.4 s, from the bottom edge up to almost half the height with the rim around it, and
-   a closed hole in the lower middle at 2.0 s. Ideas: a weaker displacement towards the base, and a filled base shape added before
-   the ramp. Check both graphs over the whole 3 seconds in steps of 0.05 s, not only at the times of a sheet.
-2. ***Soft* has fewer thin bright lines and more dark area.** Many thin lines read a little like lightning.
+1. **The lower half stays filled.** The flame split because its Displace read below the bottom edge, where the thin top of the next tile is. The
+   mask of the displacements is now 0 at the base, and a smaller body, the heart, is a lower limit for the brightness (Max). Before, *Toon*
+   had a gap between dark parts in 36 of 60 pictures of the loop, now in none; *Toon* has no bright rim inside, *Soft* at most 8 of 128 × 128 pixels (116 before).
+2. ***Soft* has fewer thin bright lines and more dark area:** the bright share went from 28 to 22 %, the dark share from 34 to 45 %.
+3. **Small flames have their own picture.** The large one shrunk to veins and specks on them. A texture is drawn once for each effect, so a
+   particle cannot hand it a coarser scale; the second picture has one noise, 256 pixels, and its drawing is estimated at a tenth (*Toon*) to a twentieth (*Soft*) of the large one. They stand on a ring around the foot.
+4. ***Toon* ends in short tongues** instead of a round bottom: a Displace bends the line at which the foot is cut, within the lowest 6 % that the test leaves out.
+
+To try when an engine shows them, not before: (a) *Toon*: the foot is a wavy cut without the bright rim. Let the flame start a little below
+the ground, so the floor cuts it and both rims run into the floor; without a floor the tongues need their rim. (b) *Soft*: the small flames are
+flat and pale beside the large one. A hint of the dark core and the bright rim would make them the same fire.
+
+`--flame-samples` checks the pixels of both every 0.05 s: no gap, no rim inside, the right way up, nothing cut off at the top edge, and the
+end equal to the start. V is 0 at the top of a picture, so the graph turns the UV over once at its start.
 
 ## 8. Questions for the user
 
