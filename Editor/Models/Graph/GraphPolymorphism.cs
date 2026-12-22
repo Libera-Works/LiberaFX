@@ -261,6 +261,13 @@ public static class GraphPolymorphism
                     OutputPorts = variant.OutputPorts
                 };
             }
+            if (SelectSchema.IsNode(node.Kind))
+            {
+                string? Wired(Func<string?, bool> port) => incoming[node.Id].Where(edge => port(edge.TargetPortId))
+                    .Select(edge => result[edge.SourceNodeId].GetOutputPortType(edge.SourcePortId)).FirstOrDefault(type => type is not null);
+                result[node.Id] = SelectSchema.Resolve(result[node.Id], Wired(port => port == SelectSchema.ChooserPort),
+                    Wired(SelectSchema.IsValuePort) ?? RerouteEndpoint(node.Id, false)?.Type);
+            }
             foreach (var edge in outgoing[node.Id])
                 if (--degree[edge.TargetNodeId] == 0) queue.Enqueue(nodes[edge.TargetNodeId]);
             if (usagesByDeclarationId.TryGetValue(node.Id, out var linkedUsages))
@@ -278,6 +285,7 @@ public static class GraphPolymorphism
 
     public static MatrixLoweringResult LowerWithOutputs(GraphSnapshot graph, bool typedMatrices = false)
     {
+        graph = LiberaFx.Converter.Cpu.SelectLowering.Lower(graph); // #359, first: it reads the types of the authored wires
         // #205 / #206: Compose Vector2/3 and Transform Between Points become ordinary vector and matrix nodes first.
         graph = LiberaFx.Converter.Cpu.TwoPointTransformLowering.Lower(graph);
         graph = LiberaFx.Converter.Cpu.ValueLogicLowering.Lower(graph); // #359: And, Or, Xor, Not

@@ -131,6 +131,9 @@ internal sealed class GpuKernelBuilder
         return _matrixRows[id] = rows;
     }
 
+    /// <summary>The type of a value of the kernel as it was, or of a node made since.</summary>
+    public GpuType Type(string id) => (_kernel.Nodes.FirstOrDefault(node => node.Id == id) ?? Nodes.First(node => node.Id == id)).Type;
+
     public string Float(GpuOp op, params string[] inputs) => Add(op, GpuType.Float, inputs);
     public string Vector(GpuOp op, params string[] inputs) => Add(op, GpuType.Float3, inputs);
     public string Less(string a, string b) => Add(GpuOp.LessThan, GpuType.Bool, [a, b]);

@@ -500,6 +500,9 @@ private:
     std::int32_t selectorValue(std::uint32_t nodeIndex) const noexcept;
     const float* operandPointer(std::uint32_t operand) const noexcept;
     Result findValue(const std::uint8_t nodeId[16], std::uint8_t port, ValueSource& out) const noexcept;
+    // #359: `kind` is a NodeKind.
+    auto readsFinite(std::uint32_t index, std::uint16_t op, std::uint8_t kind, const std::uint32_t* operands) const noexcept -> bool;
+    void leaveForSelect(std::uint32_t index, std::uint16_t op, std::uint8_t kind, const std::uint32_t* operands) noexcept;
     std::uint32_t sourceNodeOf(std::uint32_t operand) const noexcept;
     Result findParameter(std::uint32_t nodeIndex, std::uint8_t slot, std::uint32_t& record) const noexcept;
     Result callLogical(std::uint32_t index, const std::uint32_t* operands, std::uint8_t signalSlot,

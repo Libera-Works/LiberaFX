@@ -34,7 +34,7 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
     }
     // Scene Depth reads are World Field nodes on a Scene Depth Field; the op itself is produced at compile.
     public IReadOnlyList<GpuOperationDescriptor> Palette =>
-        [.. GpuOperationRegistry.Operations.Values.Where(d => d.Op != GpuOp.SceneDepth), .. ProjectNodePacks.Usable.Select(item => item.Descriptor)];
+        [.. GpuOperationRegistry.Operations.Values.Where(d => d.Op != GpuOp.SceneDepth && GpuNodeCards.IsListed(d.Op)), .. ProjectNodePacks.Usable.Select(item => item.Descriptor)];
     private IReadOnlyList<GpuDiagnostic>? _diagnostics;
     private string? _text;
     private JsonElement? _stateValue;
@@ -175,14 +175,16 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
                 foreach (var input in ancestor.Inputs) pending.Push(input);
         foreach (var target in kernel.Nodes.Where(node => !ancestors.Contains(node.Id)))
         {
-            var defaults = GpuOperationRegistry.GetDefaultInputs(target.Op, target.Type);
             var count = Math.Max(target.Inputs.Count, GpuOperationRegistry.Describe(target.Op).MinInputs);
             for (var input = 0; input < count; input++)
             {
+                var type = target.Op == GpuOp.Choose ? GpuNodeCards.SelectType(kernel, target, input, source.Type) : target.Type;
+                if (type == GpuType.Matrix) continue;
+                var defaults = GpuOperationRegistry.GetDefaultInputs(target.Op, type);
                 var types = Enumerable.Range(0, count).Select(index => index == input ? source.Type :
                     index < target.Inputs.Count && nodes.TryGetValue(target.Inputs[index], out var connected) ? connected.Type :
                     index < defaults.Count ? defaults[index].DefaultType : GpuType.Float).ToArray();
-                var result = target.Op == GpuOp.SampleFlowMap ? source.Type : target.Type;
+                var result = target.Op == GpuOp.SampleFlowMap ? source.Type : type;
                 if (GpuOperatorNames.IsMissing(target.Op) || GpuOperationRegistry.TypesMatch(target.Op, result, types)) valid.Add((target.Id, input));
             }
         }

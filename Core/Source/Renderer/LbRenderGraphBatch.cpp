@@ -42,6 +42,7 @@ auto decodeNodes(const ProgramView& view, ColumnMap& map, ParticleBatchPlan& pla
         const auto op = cpu_particle_batch_detail::operands(view, node, operandWords, count);
         auto step = BatchStep{};
         step.node = index;
+        step.forSelect = cpu_particle_batch_detail::readForSelect(view, node);
         step.firstInput = static_cast<std::uint32_t>(plan.inputs.size());
         const auto addInput = [&](std::uint32_t operand, std::uint8_t type) {
             auto column = std::uint32_t{};
@@ -263,6 +264,8 @@ auto run(RenderGraphBatch& batch, const Instance& instance, std::size_t size) no
     {
         auto* out = work.column(step.output);
         auto status = Result::Ok;
+        if (step.forSelect && step.kind != BatchStepKind::Table && !cpu_particle_batch_kernels_detail::readsFinite(work, step, size))
+            return Result::NonFinite; // #359: the interpreter keeps the NaN of such a node
         switch (step.kind)
         {
         case BatchStepKind::Table: status = cpu_particle_batch_kernels_detail::table(work, step, size); break;

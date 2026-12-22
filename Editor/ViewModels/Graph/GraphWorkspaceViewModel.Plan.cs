@@ -127,6 +127,7 @@ public sealed partial class GraphWorkspaceViewModel
 
             if (source.Definition.GetOutputPortCategory(sourcePortId) != target.Definition.GetInputPortCategory(targetPortId) ||
                 (!source.IsPolymorphic && !target.IsPolymorphic && !source.IsAnyReroute && !target.IsAnyReroute &&
+                 !SelectSchema.IsNode(source.BaseDefinition.Kind) && !SelectSchema.IsNode(target.BaseDefinition.Kind) &&
                  source.Definition.GetOutputPortType(sourcePortId) != target.Definition.GetInputPortType(targetPortId)))
             {
                 throw new ArgumentException(

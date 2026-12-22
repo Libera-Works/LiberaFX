@@ -1837,6 +1837,11 @@ internal static class Program
             ValueLogicTests.Run();
             return;
         }
+        if (args.Length is 1 or 2 && args[0] == "--select-node")
+        {
+            if (args.Length == 2) SelectNodeTests.Capture(args[1]); else SelectNodeTests.Run();
+            return;
+        }
         if (args.Length is 1 or 2 && args[0] == "--two-point-transform")
         {
             TwoPointTransformTests.Run(args.Length == 2 ? args[1] : null);

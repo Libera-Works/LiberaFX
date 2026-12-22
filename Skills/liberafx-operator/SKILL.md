@@ -1337,6 +1337,13 @@ reducing runtime work; a Spawnable Group changes runtime identity/lifetime.
   to Float (`BoolToFloat`, input `a`). GPU kernels have the same four as
   operators (`and(a, b, …)`, `or`, `xor`, `not` in kernel text). Signals are not
   Bools: join those with Signal AND / Signal OR.
+- Choose a value with **Select** (`Select`; the "if" and the "switch"): `index`
+  takes a number (rounded down) or a Bool (False = `in0`, True = `in1`),
+  inputs `in0`, `in1`, … (`inputCount`, 2 to 16), `outOfRange` 0 stops at the
+  end and 1 wraps, output `value`. The first wire on an input sets the type:
+  Float, Vector 2 to 4, Color, Bool, Matrix. Unwired inputs are the numbers of
+  the parameters `in0`, …. In kernel text: `choose(["wrap",] index, a, b, …)`,
+  no Matrix.
 - When a value may drop on weaker hardware, prefer **Scalability**
   (`Scalability`, group Logic; parameters `low` `medium` `high` `ultra`
   `cinematic`) over lowering it for everyone: the value follows the quality

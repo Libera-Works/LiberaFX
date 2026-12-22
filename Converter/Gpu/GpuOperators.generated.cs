@@ -109,6 +109,8 @@ public enum GpuOp
     Xor = 80,
     /// <summary>#359: the CPU node Not.</summary>
     Not = 81,
+    /// <summary>#359: the CPU node Select. ComponentIndex 1 wraps a number out of range. The converter replaces it with the instruction Select (GpuLogicLowering).</summary>
+    Choose = 82,
 }
 
 public static partial class GpuOperationRegistry
@@ -276,6 +278,8 @@ public static partial class GpuOperationRegistry
             [In("in0", GpuType.Bool, 0), In("in1", GpuType.Bool, 0), In("in2", GpuType.Bool, 0), In("in3", GpuType.Bool, 0), In("in4", GpuType.Bool, 0), In("in5", GpuType.Bool, 0), In("in6", GpuType.Bool, 0), In("in7", GpuType.Bool, 0), In("in8", GpuType.Bool, 0), In("in9", GpuType.Bool, 0), In("in10", GpuType.Bool, 0), In("in11", GpuType.Bool, 0), In("in12", GpuType.Bool, 0), In("in13", GpuType.Bool, 0), In("in14", GpuType.Bool, 0), In("in15", GpuType.Bool, 0)], [new("result", GpuType.Bool)], grows: true),
         Op(GpuOp.Not, "libera.nodes.gpu/Not", "Not", "not", 1, 1, TypePolicy.Logic,
             [In("in0", GpuType.Bool, 0)], [new("result", GpuType.Bool)]),
+        Op(GpuOp.Choose, "libera.nodes.gpu/Choose", "Select", "choose", 3, 17, TypePolicy.Choose,
+            [In("index", GpuType.Float, 0), In("in0", GpuType.Float, 0), In("in1", GpuType.Float, 0), In("in2", GpuType.Float, 0), In("in3", GpuType.Float, 0), In("in4", GpuType.Float, 0), In("in5", GpuType.Float, 0), In("in6", GpuType.Float, 0), In("in7", GpuType.Float, 0), In("in8", GpuType.Float, 0), In("in9", GpuType.Float, 0), In("in10", GpuType.Float, 0), In("in11", GpuType.Float, 0), In("in12", GpuType.Float, 0), In("in13", GpuType.Float, 0), In("in14", GpuType.Float, 0), In("in15", GpuType.Float, 0)], [], grows: true),
     ];
     private static GpuOutputDescriptor[] DecomposeTransformOutputs() => [new("position", GpuType.Float3), new("rotation", GpuType.Float3), new("scale", GpuType.Float3), new("valid", GpuType.Float), new("quaternion", GpuType.Float4)];
 

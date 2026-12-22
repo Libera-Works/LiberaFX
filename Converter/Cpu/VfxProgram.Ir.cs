@@ -87,13 +87,14 @@ public sealed partial class VfxProgram
                             : new() { Type = output.Type, Field = output.Field, AliasOperand = output.AliasInput });
                     continue;
                 }
-                Table(table.Op, table.Inputs.Select(input => Slot(input.Slot, input.Type, 0, input.SourceIndex, input.SourcePort,
-                    input.Defaults)).ToArray());
+                Table(table.Op, table.Inputs.Select(input => Slot(input.Slot, input.Type,
+                    table.Color && input.Type == VmType.Float4 ? ParameterFlags(GraphValueType.Color) : (byte)0, input.SourceIndex,
+                    input.SourcePort, input.Defaults)).ToArray());
                 plan.Outputs.Clear();
                 foreach (var output in table.Outputs)
                     plan.Outputs.Add(output.Constant is { } constant
                         ? new() { Type = output.Type, AliasConstant = Const(0, output.Type, 0, constant, pmap: false).Constant }
-                        : new() { Type = output.Type, Field = output.Field });
+                        : new() { Type = output.Type, Field = output.Field, Flags = table.Color ? ValueFlags(GraphValueType.Color) : (byte)0 });
                 continue;
             }
             if (customById.TryGetValue(node.NodeId, out var custom))

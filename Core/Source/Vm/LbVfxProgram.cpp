@@ -48,7 +48,8 @@ inline auto decodeNodes(const std::uint8_t* data, std::size_t nodeMapOffset, std
         auto record = table.get() + std::size_t{index} * kLbDecodedNodeWords;
         record[0] = node.code;
         record[1] = node.guard;
-        record[2] = static_cast<std::uint32_t>(node.kind) | (std::uint32_t{header.operandCount} << 8) |
+        record[2] = static_cast<std::uint32_t>(node.kind) | ((header.flags & kLbInstructionForSelect) != 0 ? 0x80u : 0u) |
+                    (std::uint32_t{header.operandCount} << 8) |
                     (std::uint32_t{header.op} << 16);
         record[3] = static_cast<std::uint32_t>(cursor);
         // Little-endian hosts only (every supported target); operands are 4-byte words.
@@ -483,7 +484,8 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
         if (node.code != codeCursor || code.bytes - codeCursor < 4) return Result::InvalidBinary;
         auto instructionBytes = data + code.offset + codeCursor;
         auto header = readInstruction(instructionBytes);
-        if (header.flags != 0 || std::size_t{header.operandCount} * 4 > code.bytes - codeCursor - 4)
+        const auto mayWait = node.kind == NodeKind::Operation || node.kind == NodeKind::CustomParameter || node.kind == NodeKind::Curve;
+        if ((header.flags & ~(mayWait ? kLbInstructionForSelect : std::uint8_t{0})) != 0 || std::size_t{header.operandCount} * 4 > code.bytes - codeCursor - 4)
             return Result::InvalidBinary;
         auto operands = instructionBytes + 4;
         auto operand = [&](std::uint32_t at) noexcept { return read32(operands + std::size_t{at} * 4); };

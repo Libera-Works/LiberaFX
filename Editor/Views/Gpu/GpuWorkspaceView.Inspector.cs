@@ -128,8 +128,8 @@ public partial class GpuWorkspaceView : UserControl
         };
         if (n.Op == GpuOp.SampleFlowMap)
             NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Gpu.FlowMapTypeFromInput") });
-        // #109 Scalability is always Float; a uniform's type and Decompose Transform's output decide theirs (#182).
-        else if (n.Op is not (GpuOp.Scalability or GpuOp.ReadUniform or GpuOp.DecomposeTransform))
+        // #109 Scalability is always Float; a uniform's type and Decompose Transform's output decide theirs (#182), a Select's first wire its own (#359).
+        else if (n.Op is not (GpuOp.Scalability or GpuOp.ReadUniform or GpuOp.DecomposeTransform or GpuOp.Choose))
         {
             NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Gpu.ResultType") });
             NodeInspector.Children.Add(type);
@@ -286,6 +286,17 @@ public partial class GpuWorkspaceView : UserControl
             NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.WorldOutput") });
             NodeInspector.Children.Add(decomposeOutputBox);
         }
+        // #359 Select: what a number out of range chooses, as on the node of the other graphs.
+        var chooseRangeBox = new ComboBox
+        {
+            Name = "GpuSelectRange", ItemsSource = new[] { "Stop", "Wrap" }.Select(item => LocalizationService.Shared.Get("ValueLogic.OutOfRange." + item)).ToArray(),
+            SelectedIndex = n.ComponentIndex == 1 ? 1 : 0, IsEnabled = !vm.Graph.IsReadOnly
+        };
+        if (n.Op == GpuOp.Choose)
+        {
+            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("ValueLogic.Parameter.OutOfRange") });
+            NodeInspector.Children.Add(chooseRangeBox);
+        }
         // W6-1: World Field reads a Field of the effect's World Field graph; the output decides the type.
         var worldOutputs = GpuWorldFields.Outputs.OrderBy(pair => pair.Value).Select(pair => pair.Key).ToArray();
         var worldFieldBox = new ComboBox { ItemsSource = vm.Graph.ReadableFieldNames(vm.ContainerId), SelectedItem = n.Resource, IsEnabled = !vm.Graph.IsReadOnly };
@@ -422,6 +433,7 @@ public partial class GpuWorkspaceView : UserControl
                 : n.Op is GpuOp.PointSetSample or GpuOp.PointSetCount ? Math.Clamp(pointSetPickBox.SelectedIndex, 0, pickCount)
                 : n.Op == GpuOp.PointSetRead ? SelectedUserAttribute() is null ? Math.Clamp(pointSetAttributeBox.SelectedIndex, 0, GpuPointSets.Attributes.Count - 1) : null
                 : n.Op == GpuOp.DecomposeTransform ? Math.Clamp(decomposeOutputBox.SelectedIndex, 0, GpuOperationRegistry.DecomposeOutputs.Count - 1)
+                : n.Op == GpuOp.Choose ? chooseRangeBox.SelectedIndex == 1 ? 1 : null
                 : n.ComponentIndex;
             var nextType = n.Op == GpuOp.SampleFlowMap
                 ? n.Type

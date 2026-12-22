@@ -999,9 +999,11 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Vm/LiberaDelayNodeNative.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Vm/LiberaLogicalNodesNative.cpp",
         "Editor/Services/Samples/FireworksSample.cs",
-        "Tests/LogicalSignalTests.cs", "Tests/ValueLogicTests.cs",
+        "Tests/LogicalSignalTests.cs", "Tests/ValueLogicTests.cs", "Tests/SelectNodeTests.cs",
         "Converter/Cpu/ValueLogicLowering.cs", "Converter/Gpu/GpuLogicLowering.cs", "Editor/Services/Gpu/GpuNodeCards.cs", "docs/design/value-logic.md",
         "Editor/Assets/Nodes/And.json", "Editor/Assets/Nodes/Or.json", "Editor/Assets/Nodes/Xor.json", "Editor/Assets/Nodes/Not.json", "Editor/Assets/Nodes/LogicRuntimeBool.json",
+        "Editor/Assets/Nodes/Select.json", "Editor/Assets/Nodes/LogicRuntimeSelect*.json", "Editor/Assets/Enums/SelectRange.json",
+        "Editor/Models/Graph/SelectSchema.cs", "Converter/Cpu/SelectLowering.cs",
         "Tests/RuntimeEnumBranchTests.cs",
         "Tests/AuthoredLifecycleTests.cs",
         "Tests/LifecycleAuthoringInterfaceTests.cs",
@@ -1041,7 +1043,7 @@
       "dependsOn": ["runtime-host", "vfx-program"],
       "ui": ["--lifecycle-authoring-ui"],
       "tests": {
-        "dotnet": ["--logical-signals", "--value-logic", "--runtime-enum-branches", "--authored-lifecycle", "--lifecycle-authoring-ui", "--fireworks-lifecycle", "--fixed-step"],
+        "dotnet": ["--logical-signals", "--value-logic", "--select-node", "--runtime-enum-branches", "--authored-lifecycle", "--lifecycle-authoring-ui", "--fireworks-lifecycle", "--fixed-step"],
         "ctest": [
           "liberafx_enum_branch_tests",
           "liberafx_logical_node_tests",

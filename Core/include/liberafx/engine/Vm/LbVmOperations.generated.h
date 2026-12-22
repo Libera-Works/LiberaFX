@@ -130,21 +130,28 @@ enum class LbVmOp : std::uint16_t {
     FLog = 106,
     FAtan2 = 107,
     FPow = 108,
-    Time = 109,
-    PhaseTime = 110,
-    CurrentPhase = 111,
-    BranchTime = 112,
-    Curve = 113,
-    EnumSelect = 114,
-    CallParameter = 115,
-    CallSignal = 116,
-    Logical = 117,
+    SelectF1 = 109,
+    SelectF2 = 110,
+    SelectF3 = 111,
+    SelectF4 = 112,
+    SelectM33 = 113,
+    SelectM34 = 114,
+    SelectM44 = 115,
+    Time = 116,
+    PhaseTime = 117,
+    CurrentPhase = 118,
+    BranchTime = 119,
+    Curve = 120,
+    EnumSelect = 121,
+    CallParameter = 122,
+    CallSignal = 123,
+    Logical = 124,
 };
 
 // Table operations are 1 .. kLbVmOpCount - 1; the system instructions (docs/design/bytecode.md) follow them.
-inline constexpr std::uint16_t kLbVmOpCount = 109;
-inline constexpr std::uint16_t kLbVmFirstSystemOp = 109;
-inline constexpr std::uint16_t kLbVmOpLimit = 118;
+inline constexpr std::uint16_t kLbVmOpCount = 116;
+inline constexpr std::uint16_t kLbVmFirstSystemOp = 116;
+inline constexpr std::uint16_t kLbVmOpLimit = 125;
 inline constexpr std::uint8_t kLbVmMaxInputs = 4;
 inline constexpr std::uint8_t kLbVmMaxOutputs = 4;
 
@@ -273,6 +280,13 @@ inline constexpr LbVmOperationInfo kLbVmOperations[kLbVmOpCount] = {
     {"FLog", "FastFunction", 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, {0, 0, 0, 0}, {"value", nullptr, nullptr, nullptr}, 1, 1, true},
     {"FAtan2", "FastFunction", 2, {LbVmType::Float, LbVmType::Float, LbVmType::None, LbVmType::None}, 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, {0, 0, 0, 0}, {"value", nullptr, nullptr, nullptr}, 2, 1, true},
     {"FPow", "FastFunction", 2, {LbVmType::Float, LbVmType::Float, LbVmType::None, LbVmType::None}, 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, {0, 0, 0, 0}, {"value", nullptr, nullptr, nullptr}, 2, 1, true},
+    {"SelectF1", "Select", 4, {LbVmType::Float, LbVmType::Float, LbVmType::Float, LbVmType::Float}, 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, {0, 0, 0, 0}, {"value", nullptr, nullptr, nullptr}, 4, 1, true},
+    {"SelectF2", "Select", 4, {LbVmType::Float, LbVmType::Float, LbVmType::Float2, LbVmType::Float2}, 1, {LbVmType::Float2, LbVmType::None, LbVmType::None, LbVmType::None}, {0, 0, 0, 0}, {"value", nullptr, nullptr, nullptr}, 6, 2, true},
+    {"SelectF3", "Select", 4, {LbVmType::Float, LbVmType::Float, LbVmType::Float3, LbVmType::Float3}, 1, {LbVmType::Float3, LbVmType::None, LbVmType::None, LbVmType::None}, {0, 0, 0, 0}, {"value", nullptr, nullptr, nullptr}, 8, 3, true},
+    {"SelectF4", "Select", 4, {LbVmType::Float, LbVmType::Float, LbVmType::Float4, LbVmType::Float4}, 1, {LbVmType::Float4, LbVmType::None, LbVmType::None, LbVmType::None}, {0, 0, 0, 0}, {"value", nullptr, nullptr, nullptr}, 10, 4, true},
+    {"SelectM33", "Select", 4, {LbVmType::Float, LbVmType::Float, LbVmType::Matrix3x3, LbVmType::Matrix3x3}, 1, {LbVmType::Matrix3x3, LbVmType::None, LbVmType::None, LbVmType::None}, {0, 0, 0, 0}, {"value", nullptr, nullptr, nullptr}, 20, 9, true},
+    {"SelectM34", "Select", 4, {LbVmType::Float, LbVmType::Float, LbVmType::Matrix3x4, LbVmType::Matrix3x4}, 1, {LbVmType::Matrix3x4, LbVmType::None, LbVmType::None, LbVmType::None}, {0, 0, 0, 0}, {"value", nullptr, nullptr, nullptr}, 26, 12, true},
+    {"SelectM44", "Select", 4, {LbVmType::Float, LbVmType::Float, LbVmType::Matrix4x4, LbVmType::Matrix4x4}, 1, {LbVmType::Matrix4x4, LbVmType::None, LbVmType::None, LbVmType::None}, {0, 0, 0, 0}, {"value", nullptr, nullptr, nullptr}, 34, 16, true},
 };
 
 } // namespace liberafx::vm

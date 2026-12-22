@@ -265,6 +265,18 @@
         "FAtan2: F1,F1 -> F1",
         "FPow: F1,F1 -> F1"
       ]
+    },
+    {
+      "operation": "Select",
+      "signatures": [
+        "SelectF1: F1,F1,F1,F1 -> F1",
+        "SelectF2: F1,F1,F2,F2 -> F2",
+        "SelectF3: F1,F1,F3,F3 -> F3",
+        "SelectF4: F1,F1,F4,F4 -> F4",
+        "SelectM33: F1,F1,M33,M33 -> M33",
+        "SelectM34: F1,F1,M34,M34 -> M34",
+        "SelectM44: F1,F1,M44,M44 -> M44"
+      ]
     }
   ],
   "system": [
@@ -667,6 +679,10 @@
       {
         "op": 81,
         "id": "Not"
+      },
+      {
+        "op": 82,
+        "id": "Choose"
       }
     ]
   }

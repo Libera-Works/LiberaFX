@@ -240,8 +240,10 @@ def ports(node, field, strings, japanese):
 
 def parameters(node, strings, enums, japanese):
     items = []
+    # The number of a pin that "+" adds (#359) stands with the pin.
+    pins = {f"{group['idPrefix']}{index}" for group in node.get("dynamicPins", []) for index in range(group.get("maxCount") or 0)}
     for parameter in node.get("parameters", []):
-        if parameter.get("hidden", False):
+        if parameter.get("hidden", False) or parameter["id"] in pins:
             continue
         kind = parameter["type"]
         default = parameter["defaultValue"]

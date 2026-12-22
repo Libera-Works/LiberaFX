@@ -41,7 +41,7 @@ public partial class GpuWorkspaceView : UserControl
                 list.Add([0d]);
             }
         }
-        return node with { InputDefaults = list };
+        return node with { InputDefaults = GpuOperationRegistry.Find(node.Op) is { Grows: true } grows ? list.Take(grows.PinCount(node.Inputs.Count)).ToList() : list };
     }
 
     private int _visualPackRevision;
@@ -130,7 +130,8 @@ public partial class GpuWorkspaceView : UserControl
                     if (n.Op != GpuOp.Reroute && n.Op != GpuOp.Constant &&
                         string.IsNullOrEmpty(n.Inputs.ElementAtOrDefault(i)) &&
                         i != GpuGoalLowering.EaseInput(n.Op) &&
-                        GpuOperationRegistry.GetDefaultInputs(n.Op, n.Type).ElementAtOrDefault(i) is { DefaultType: GpuType.Float } inputDef)
+                        GpuOperationRegistry.GetDefaultInputs(n.Op, n.Type).ElementAtOrDefault(i) is { } inputDef &&
+                        (inputDef.DefaultType == GpuType.Float || n.Op == GpuOp.Choose && inputDef.DefaultType != GpuType.Bool))
                     {
                         var initialVal = n.InputDefaults is not null && i < n.InputDefaults.Count && n.InputDefaults[i].Count > 0
                             ? n.InputDefaults[i][0]
@@ -149,7 +150,8 @@ public partial class GpuWorkspaceView : UserControl
                         {
                             if (!double.TryParse(box.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) ||
                                 !double.IsFinite(parsed)) return;
-                            Run(() => vm.Edit(new() { Action = "update", KernelId = k.Id, Node = WithInputDefault(n, input, [parsed]) }));
+                            Run(() => vm.Edit(new() { Action = "update", KernelId = k.Id, Node = WithInputDefault(n, input,
+                                Enumerable.Repeat(parsed, GpuOperationRegistry.Width(inputDef.DefaultType)).ToArray()) }));
                         }
                         box.LostFocus += (_, _) => CommitDefault();
                         box.KeyDown += (_, e) => { if (e.Key == Key.Enter) { CommitDefault(); e.Handled = true; } };
@@ -332,7 +334,7 @@ public partial class GpuWorkspaceView : UserControl
             {
                 var target = modelsById[wire.Target.Model.Id];
                 var input = GpuOperationRegistry.GetDefaultInputs(target.Op, target.Type).ElementAtOrDefault(wire.Input);
-                return $"{NodeDisplayName(target)} / {GpuNodeCards.InputName(target.Op, wire.Input) ?? InputDisplayName(input?.Id ?? "input")}";
+                return $"{NodeDisplayName(target)} / {GpuNodeCards.InputName(target.Op, wire.Input, ChoosesByBool(k, target)) ?? InputDisplayName(input?.Id ?? "input")}";
             }).Concat(writes[n.Id].Select(write =>
                 LocalizationService.Shared.Get("Gpu.OutputAttributeTarget", AttributeDisplayName(write.Attribute)))).ToArray();
             var outputText = OutputDisplayName(n);
@@ -355,7 +357,7 @@ public partial class GpuWorkspaceView : UserControl
                 var source = k.Nodes.FirstOrDefault(x => x.Id == n.Inputs.ElementAtOrDefault(i));
                 var defaults = GpuOperationRegistry.GetDefaultInputs(n.Op, n.Type);
                 var descriptor = defaults.ElementAtOrDefault(i);
-                visual.InputLabels[i].Text = (GpuNodeCards.InputName(n.Op, i) ?? InputDisplayName(descriptor?.Id ?? "input")) + (GpuOperatorNames.IsMissing(n.Op) ? $" {i + 1}" : "");
+                visual.InputLabels[i].Text = (GpuNodeCards.InputName(n.Op, i, ChoosesByBool(k, n)) ?? InputDisplayName(descriptor?.Id ?? "input")) + (GpuOperatorNames.IsMissing(n.Op) ? $" {i + 1}" : "");
                 visual.Inputs[i].Foreground = TypeBrush(source?.Type ?? descriptor?.DefaultType ?? n.Type);
             }
         }
@@ -366,6 +368,10 @@ public partial class GpuWorkspaceView : UserControl
         Dispatcher.UIThread.Post(_viewport.Initialize);
         ScheduleFrame();
     }
+    /// <summary>#359: a Select whose chooser is a Bool names its first inputs False and True.</summary>
+    private static bool ChoosesByBool(KernelGraph kernel, GpuNode node) => node.Op == GpuOp.Choose &&
+        kernel.Nodes.FirstOrDefault(source => source.Id == node.Inputs.FirstOrDefault())?.Type == GpuType.Bool;
+
     /// <summary>#359: "+" and "−" of an operator whose inputs the author adds, as on the cards of the other graphs.</summary>
     private StackPanel InputCountButtons(LiberaFx.ViewModels.Panels.GpuWorkspaceViewModel vm, KernelGraph kernel, GpuNode node, GpuOperationDescriptor operation)
     {

@@ -355,6 +355,16 @@ LIBERAFX_VM_REFERENCE_INLINE auto evaluate(LbVmOp op, const float* const* in, fl
         store(out, typed::transform(load<9>(in[0]), load<3>(in[1])));
         out[3] = op == LbVmOp::TransformPointM33 ? 1.0f : 0.0f;
         return true;
+    // #359 Select: number, limit, value below the limit, value from the limit on.
+    case LbVmOp::SelectF1:
+    case LbVmOp::SelectF2:
+    case LbVmOp::SelectF3:
+    case LbVmOp::SelectF4:
+    case LbVmOp::SelectM33:
+    case LbVmOp::SelectM34:
+    case LbVmOp::SelectM44:
+        copyWords(in[0][0] < in[1][0] ? in[2] : in[3], out, kLbVmOperations[static_cast<std::uint16_t>(op)].resultWords);
+        return true;
     case LbVmOp::None: break;
     default: break;
     }

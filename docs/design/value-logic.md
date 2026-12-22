@@ -1,4 +1,4 @@
-# Value logic: And, Or, Xor, Not (#359)
+# Value logic: And, Or, Xor, Not, Select (#359)
 
 A Bool is a value that stays, like a number; a Signal is an event of one update. The two stay separate types. Signals have
 **Signal AND** and **Signal OR** ([logical-signals.md](../logical-signals.md)); Bools have the four nodes of this page.
@@ -39,3 +39,39 @@ There is no new VM operation, GPU instruction, shader or package field.
   Not = select(a, false, true), Xor = select(a, not b, b).
 - The test runs every combination of unwired, False and True for two to four inputs through Core and through the lowered
   kernel, and compares both with the truth table.
+
+# Select
+
+One node for "if" and "switch": **Select** gives one of its inputs. The search finds it by select, if and switch.
+
+## Contract
+
+- **Choose** takes a number or a Bool. A number is rounded down and names the pin: 0 is the first input, 1.9 is input 1.
+  With a Bool the first two inputs are named False and True (False = 0, True = 1). Without a wire, the number on the card.
+- 2 to 16 inputs ("+"). An input without a wire is the number on its pin (Bool: False, Matrix: the identity).
+- Types: Float, Vector 2 to 4, Color, Bool, Matrix. The first wire on an input decides the type of all inputs and of the
+  output; without one, what the output is wired to; without both, Float. When the last wire goes, the type goes back. The
+  editor refuses another type while the wire is dragged. GPU kernels have no Matrix type, so no Matrix there.
+- **Out of range**: Stop at the last input (below 0: at the first), or Wrap.
+- An input that is not chosen cannot stop the effect. A division by zero behind it is ignored; behind the chosen input it
+  is the same error as without a Select.
+
+The result is the one of computing the chosen input only. The time is not: the CPU also computes the other inputs, since
+particles run in blocks whose members may choose differently, and nodes with a state behind an input keep running.
+
+## Implementation
+
+- `Editor/Models/Graph/SelectSchema.cs` holds the type rule, for the editor's wires and `GraphPolymorphism`.
+- **CPU and both Render Graphs**: `Converter/Cpu/SelectLowering.cs`. N inputs become N − 1 internal nodes
+  `LogicRuntimeSelect<type>`: number < limit ? below : reached. The table operations `SelectF1` to `SelectF4` and
+  `SelectM33` to `SelectM44` do that; a Render Graph on the GPU uses its LessThan and Select. Wrap is number − floor of
+  number / N times N, before the first one.
+- **GPU kernels**: the operator `Choose` (card title Select, `choose(["wrap",] number, a, b, …)` in kernel text) becomes
+  the same chain in `Converter/Gpu/GpuLogicLowering.cs`.
+- **Inputs that are not chosen**: the converter marks the instructions only a Select reads (`VfxProgram.ForSelect`), with
+  bit 0 of the instruction's flags ([bytecode.md](bytecode.md)). When such an instruction fails with NonFinite or
+  DivideByZero, or reads a value that did, the runtime writes NaN and goes on (`Instance::leaveForSelect`; the batch
+  kernel `table` does it per particle). Select reads all, but checks only the value it chooses. An instruction that
+  something else reads too, an output, a node a debugger watches and a node with a state are never marked.
+- `Tests/SelectNodeTests.cs` compares numbers in and out of range, both settings and every type on the CPU, and the same
+  numbers in a lowered kernel, with the rule above.

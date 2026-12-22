@@ -131,6 +131,8 @@ public sealed partial class VfxProgram
             if (plan.Kind != 0) pinned[index] = true;
         }
 
+        var forSelect = ForSelect(plans, options, indexById);
+
         // Value words: aligned result blocks, reused only for unpinned table temporaries when sharing is on.
         var valueWords = 0;
         var free = new List<(int Start, int Length)>();
@@ -226,7 +228,7 @@ public sealed partial class VfxProgram
                         operands.AddRange(plan.Sources.Select(Operand));
                         break;
                 }
-                code.Add((uint)plan.Op | (uint)operands.Count << 24);
+                code.Add((uint)plan.Op | (forSelect[index] ? 1u << 16 : 0) | (uint)operands.Count << 24);
                 code.AddRange(operands);
             }
             // Free after the destination: an instruction never writes over its own sources.
@@ -321,6 +323,39 @@ public sealed partial class VfxProgram
         stream.Write(CreateLogicalEventMetadata());
         return stream.ToArray();
     }
+
+    /// <summary>
+    /// #359: the instructions whose result nothing but a Select reads as one of its two values, directly or through others of
+    /// the kind. Such a result may be no finite number: it does not stop the evaluation unless a Select chooses it, as if
+    /// only the chosen input were computed (docs/design/value-logic.md).
+    /// </summary>
+    private bool[] ForSelect(Plan[] plans, VfxEncodeOptions options, Dictionary<Guid, int> indexById)
+    {
+        var result = new bool[plans.Length];
+        if (!plans.Any(plan => IsSelect(plan.Op))) return result;
+        var read = new bool[plans.Length];
+        var needed = new bool[plans.Length];
+        foreach (var id in _readByHost.Concat(options.PinnedNodes ?? new HashSet<Guid>()))
+            if (indexById.TryGetValue(id, out var index)) needed[index] = true;
+        foreach (var index in MetadataNodes(indexById)) needed[index] = true;
+        for (var index = plans.Length - 1; index >= 0; index--)
+        {
+            var plan = plans[index];
+            var waits = read[index] && !needed[index];
+            result[index] = waits && plan.HasCode && plan.Kind is 0 or 2 or 5 && plan.Outputs.All(output => output.Type != VmType.Int32) &&
+                (plan.Kind != 0 || VmOperations.Table[(int)plan.Op].Outputs.All(type => type != VmType.Int32));
+            var passes = result[index] || waits && plan.Kind == 1;
+            for (var source = 0; source < plan.Sources.Count; source++)
+            {
+                if (plan.Sources[source].Constant >= 0 || plan.Sources[source].Node < 0) continue;
+                read[plan.Sources[source].Node] = true;
+                if (!passes && !(plan.Kind == 0 && IsSelect(plan.Op) && source >= 2)) needed[plan.Sources[source].Node] = true;
+            }
+        }
+        return result;
+    }
+
+    private static bool IsSelect(VmOp op) => op is >= VmOp.SelectF1 and <= VmOp.SelectM44;
 
     // Nodes the metadata tails (LFEB, LFIO, LFLE) name: their values keep their own words.
     private IEnumerable<int> MetadataNodes(Dictionary<Guid, int> indexById)

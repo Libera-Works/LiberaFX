@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "typeId": "e9778c40-209b-4ce8-918d-35c000000106",
+  "namespace": "LiberaFx",
+  "kind": "LogicRuntimeSelectFloat",
+  "name": "Internal Select of two (Float)",
+  "group": "Logic Runtime",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "places": {
+    "default": "usable",
+    "gpuRender": "usable"
+  },
+  "inputPorts": [
+    {
+      "id": "number",
+      "name": "Number",
+      "portType": "Float"
+    },
+    {
+      "id": "limit",
+      "name": "Limit",
+      "portType": "Float"
+    },
+    {
+      "id": "below",
+      "name": "Below",
+      "portType": "Float"
+    },
+    {
+      "id": "reached",
+      "name": "Reached",
+      "portType": "Float"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "value",
+      "name": "Value",
+      "portType": "Float"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "limit",
+      "name": "Limit",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "below",
+      "name": "Below",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "reached",
+      "name": "Reached",
+      "type": "float",
+      "defaultValue": 0
+    }
+  ]
+}

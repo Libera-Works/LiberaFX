@@ -262,6 +262,7 @@ public sealed partial class GraphWorkspaceViewModel
         }
 
         if (sourceEffective is { } srcEff && targetEffective is { } dstEff &&
+            !SelectTakes(source, srcEff.PortType, srcEff.Category, target, dstEff.PortType, targetPortId) &&
             (srcEff.Category != dstEff.Category ||
              (!source.IsPolymorphic && !target.IsPolymorphic && !source.IsAnyReroute && !target.IsAnyReroute &&
               !GraphMatrixTypes.Compatible(srcEff.PortType, dstEff.PortType)) ||
@@ -315,6 +316,22 @@ public sealed partial class GraphWorkspaceViewModel
         }
     }
 
+    /// <summary>#359: a Select without a wire takes the type of its first one (<see cref="SelectSchema"/>); its chooser takes a number or a Bool.</summary>
+    private bool SelectTakes(GraphNodeViewModel source, string sourceType, GraphPortCategory category, GraphNodeViewModel target,
+        string targetType, string? targetPortId)
+    {
+        if (category != GraphPortCategory.Parameter) return false;
+        bool Untyped(GraphNodeViewModel select, string? replaced) => !Connections.Any(connection =>
+            connection.Target == select && connection.TargetPortId != replaced && SelectSchema.IsValuePort(connection.TargetPortId));
+        if (SelectSchema.IsNode(target.BaseDefinition.Kind) && SelectSchema.Accepts(target.Definition, targetPortId, sourceType,
+                Untyped(target, targetPortId) && Connections.Where(connection => connection.Source == target).All(connection =>
+                    connection.Target.IsPolymorphic || connection.Target.IsAnyReroute || GraphMatrixTypes.Compatible(sourceType,
+                        connection.Target.Definition.GetInputPortType(connection.TargetPortId) ?? connection.Target.PortType)))) return true;
+        return SelectSchema.IsNode(source.BaseDefinition.Kind) && !target.IsAnyReroute && SelectSchema.Carries(targetType) &&
+            Untyped(source, null) && !Connections.Any(connection => connection.Source == source) &&
+            target.Definition.GetInputPortCategory(targetPortId) == GraphPortCategory.Parameter;
+    }
+
     private bool TryResolveAutoConversion(
         GraphNodeViewModel source,
         GraphNodeViewModel target,
@@ -333,7 +350,8 @@ public sealed partial class GraphWorkspaceViewModel
                PortType: target.Definition.GetInputPortType(targetPortId) ?? target.PortType);
         if (sourceEffective is not { Category: GraphPortCategory.Parameter } srcEff ||
             targetEffective is not { Category: GraphPortCategory.Parameter } dstEff ||
-            GraphMatrixTypes.Compatible(srcEff.PortType, dstEff.PortType))
+            GraphMatrixTypes.Compatible(srcEff.PortType, dstEff.PortType) ||
+            SelectTakes(source, srcEff.PortType, srcEff.Category, target, dstEff.PortType, targetPortId))
         {
             return false;
         }

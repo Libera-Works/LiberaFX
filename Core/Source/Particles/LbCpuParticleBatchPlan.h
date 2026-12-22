@@ -59,6 +59,7 @@ struct BatchStep final {
     std::uint32_t firstInput = 0;  // into ParticleBatchPlan::inputs / inputTypes
     std::uint8_t inputCount = 0;
     bool inputsFinite = false;     // #270: every input word is finite whenever the step runs (see decodeBatch)
+    bool forSelect = false;        // #359: kLbInstructionForSelect, a particle's bad value stays as NaN
     std::uint32_t aux = 0, auxCount = 0;
     std::uint32_t table = 0xffffffffu; // #270: a Curve's CLUT table, or none (its keys)
 };

@@ -284,7 +284,7 @@ public sealed partial class VfxProgram
         {
             var node = order[index];
             var definition = effective[node.Id];
-            if (GraphTypedMatrixLowering.TypedKinds.Contains(node.Kind.Value))
+            if (GraphTypedMatrixLowering.TypedKinds.Contains(node.Kind.Value) || SelectSchema.IsRuntime(node.Kind))
             {
                 var domain = matrixTypes.TryGetValue(node.Id, out var resolved) ? resolved : GraphMatrixTypes.Matrix3x4;
                 var table = CompileMatrixNode(node, definition, domain, (port, words) =>
@@ -807,6 +807,14 @@ public sealed partial class VfxProgram
             plainCustomKernel, gameIoPorts, enumValueCode.ToArray(), enumSelectCode.ToArray(), branchGuards.ToArray(),
             logicalCode.ToArray(), logicalSignalRoutes.ToArray(), valueTypes,
             order.Select((_, index) => tableCode.TryGetValue(index, out var table) ? table : default)
-                .Where(table => table.NodeId != Guid.Empty).ToArray());
+                .Where(table => table.NodeId != Guid.Empty).ToArray())
+        {
+            _readByHost = tableCode.Values.Any(table => IsSelect(table.Op)) ? ReadByHost(graph, byId.Keys.ToHashSet()) : []
+        };
     }
+
+    // The nodes that feed a renderer or another node outside the program: the host reads their values (#359).
+    private static HashSet<Guid> ReadByHost(GraphSnapshot graph, IReadOnlySet<Guid> program) =>
+        [.. graph.Connections.Where(edge => !program.Contains(edge.TargetNodeId)).Select(edge => edge.SourceNodeId),
+            .. graph.Nodes.Where(node => node.ChildGraph is not null).SelectMany(node => ReadByHost(node.ChildGraph!, program))];
 }

@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "typeId": "e9778c40-209b-4ce8-918d-35c000000120",
+  "namespace": "LiberaFx",
+  "name": "SelectRange",
+  "values": [
+    {
+      "value": 0,
+      "name": "Stop",
+      "displayNameKey": "ValueLogic.OutOfRange.Stop"
+    },
+    {
+      "value": 1,
+      "name": "Wrap",
+      "displayNameKey": "ValueLogic.OutOfRange.Wrap"
+    }
+  ]
+}

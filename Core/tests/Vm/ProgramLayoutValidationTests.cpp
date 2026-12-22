@@ -196,6 +196,43 @@ void mutationsNeverEscapeTheirBuffers(const CustomNodeDescriptor& real)
     // Constants and ids may change freely; most other changes are refused.
     LIBERAFX_CHECK(loaded > 0);
 }
+
+// #359: with flag bit 0 (only a Select reads the result) a result that is no finite number is kept as NaN; without it,
+// it stops the evaluation. Every other flag is refused.
+void aResultForASelectMayFail()
+{
+    auto descriptor = CustomNodeDescriptor{};
+    descriptor.typeId[0] = 0x59;
+    descriptor.abiVersion = 1;
+    descriptor.inputCount = 1;
+    descriptor.inputTypes[0] = 1;
+    descriptor.outputCount = 1;
+    descriptor.outputTypes[0] = 1;
+    descriptor.function = [](CustomNodeInvocation& call) noexcept -> Result {
+        call.outputs[0] = 1.0f / call.inputs[0];
+        return call.inputs[0] == 0.0f ? Result::DivideByZero : Result::Ok;
+    };
+    for (const auto divisor : {0.0, 2.0})
+        for (const auto flags : {0u, 1u, 2u, 3u, 128u})
+        {
+            auto patch = ProgramLayoutPatch{};
+            auto bytes = runtime_test_fixture::customNodeProgram(descriptor, [&](unsigned, unsigned) { return divisor; }, &patch);
+            bytes[patch.instruction + 2] = static_cast<std::uint8_t>(flags);
+            auto binding = CustomNodeBinding{};
+            auto program = Program{};
+            const auto loaded = Program::load(bytes.data(), bytes.size(), &descriptor, 1, &binding, 1, program);
+            LIBERAFX_CHECK((loaded == Result::Ok) == (flags <= 1));
+            if (loaded != Result::Ok) continue;
+            alignas(64) double work[256]{};
+            LIBERAFX_CHECK(program.workBytes() <= sizeof(work));
+            auto instance = Instance{};
+            LIBERAFX_CHECK(instance.initialize(program, work, 256) == Result::Ok);
+            const auto started = instance.updateAsync(0.0, enqueue, nullptr);
+            const auto status = started == Result::Ok ? instance.result() : started;
+            LIBERAFX_CHECK(status == (divisor == 0.0 && flags == 0 ? Result::DivideByZero : Result::Ok));
+            (void)instance.deinitialize();
+        }
+}
 } // namespace liberafx::program_layout_validation_tests
 
 int main()
@@ -208,6 +245,7 @@ int main()
     using namespace liberafx;
     using namespace liberafx::program_layout_validation_tests;
     everyParameterBuiltinRunsInItsShape();
+    aResultForASelectMayFail();
     const auto* box = builtin(0, 8, 3);
     const auto* sphere = builtin(0, 7, 3);
     LIBERAFX_CHECK(box != nullptr && sphere != nullptr);

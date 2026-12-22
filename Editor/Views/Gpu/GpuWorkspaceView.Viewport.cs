@@ -342,7 +342,9 @@ public partial class GpuWorkspaceView : UserControl
                                 KernelId = kernel.Id,
                                 NodeId = created.Id,
                                 SourceId = pendingSourceId,
-                                Input = 0
+                                // A Select (#359) takes a vector on its first value, not on what chooses.
+                                Input = descriptor.Op != GpuOp.Choose ? 0 : vm.CompatibleInputs(pendingSourceId)
+                                    .Where(pin => pin.Node == created.Id).Select(pin => pin.Input).DefaultIfEmpty(0).Min()
                             });
                         }
                         SelectVisualNode(created.Id);

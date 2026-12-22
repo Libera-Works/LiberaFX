@@ -19,9 +19,9 @@ internal static class ValueLogicTests
 {
     private static readonly string[] Names = ["And", "Or", "Xor", "Not"];
 
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphCreate(byte[] bytes, ulong size, out IntPtr graph);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphDestroy(IntPtr graph);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphEvaluate(IntPtr graph, byte[] particles, ulong count, IntPtr custom, ulong customStride, double[] output);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate int GraphCreate(byte[] bytes, ulong size, out IntPtr graph);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate int GraphDestroy(IntPtr graph);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate int GraphEvaluate(IntPtr graph, byte[] particles, ulong count, IntPtr custom, ulong customStride, double[] output);
 
     public static void Run()
     {
@@ -230,16 +230,16 @@ internal static class ValueLogicTests
         Require(GpuDsl.Emit(GpuDsl.Compile(text, "k", KernelStage.Update)).Text == text, "The text of a kernel with And reads back.");
     }
 
-    private static GraphNodeSnapshot Node(string kind, params (string Id, string Type, object Value)[] parameters)
+    internal static GraphNodeSnapshot Node(string kind, params (string Id, string Type, object Value)[] parameters)
     {
         var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == kind);
         return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
             Parameters: parameters.Select(item => new NodeParameterSnapshot(item.Id, item.Type, JsonSerializer.SerializeToElement(item.Value))).ToArray());
     }
 
-    private static GraphNodeKind Kind(string name) => GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == name).Kind;
+    internal static GraphNodeKind Kind(string name) => GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == name).Kind;
 
-    private static void Require(bool condition, string message)
+    internal static void Require(bool condition, string message)
     { if (!condition) throw new InvalidOperationException(message); }
 
     /// <summary>

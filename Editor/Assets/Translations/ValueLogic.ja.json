@@ -6,5 +6,14 @@
   "ValueLogic.Description.And": "つないだ入力がすべて True のとき True。入力は＋で増やせます。つないでいない入力は数えません。",
   "ValueLogic.Description.Or": "つないだ入力のどれか 1 つでも True なら True。入力は＋で増やせます。つないでいない入力は数えません。",
   "ValueLogic.Description.Xor": "True の入力が奇数個のとき True。2 入力なら、値がちがうとき True。入力は＋で増やせます。つないでいない入力は数えません。",
-  "ValueLogic.Description.Not": "入力が False なら True、True なら False。つながなければ入力は False です。"
+  "ValueLogic.Description.Not": "入力が False なら True、True なら False。つながなければ入力は False です。",
+  "ValueLogic.Node.Select": "選ぶ（Select）",
+  "ValueLogic.Description.Select": "入力のうち 1 つを出します。数で選ぶときはピンの番号（1.9 は 1）、Bool で選ぶときは「偽」か「真」です。入力は＋で増やせます。最初につないだ線で型が決まります。選ばれていない入力は、0 で割るなどの誤りがあってもエフェクトを止めません。",
+  "ValueLogic.Port.Choose": "選ぶ値",
+  "ValueLogic.Port.False": "偽",
+  "ValueLogic.Port.True": "真",
+  "ValueLogic.Parameter.OutOfRange": "範囲の外",
+  "ValueLogic.Help.OutOfRange": "0 より小さい数や、最後の入力をこえる数のときに何を選ぶか。",
+  "ValueLogic.OutOfRange.Stop": "端で止まる",
+  "ValueLogic.OutOfRange.Wrap": "くり返す"
 }

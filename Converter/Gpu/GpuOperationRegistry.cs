@@ -13,7 +13,9 @@ public enum TypePolicy
     // #175 Emit Event (one Float condition).
     EmitEvent,
     // #359 And, Or, Xor, Not: Bool in, Bool out.
-    Logic
+    Logic,
+    // #359 Select with any number of inputs: a Float or a Bool chooses, the others have the result's type.
+    Choose
 }
 public sealed record GpuInputDescriptor(string Id, GpuType DefaultType, IReadOnlyList<double> DefaultValue,
     bool OptionalInDsl = false, double? Minimum = null, double? Maximum = null);
@@ -111,7 +113,7 @@ public static partial class GpuOperationRegistry
         result = d.ResultType ?? d.Policy switch
         {
             TypePolicy.Compose => inputs.Count switch { 2 => GpuType.Float2, 3 => GpuType.Float3, 4 => GpuType.Float4, _ => GpuType.Float },
-            TypePolicy.Select => inputs[1],
+            TypePolicy.Select or TypePolicy.Choose => inputs[1],
             TypePolicy.ArithmeticBroadcast or TypePolicy.FloatBroadcast => inputs.OrderByDescending(Components).First(),
             _ => inputs[0]
         };
@@ -156,6 +158,7 @@ public static partial class GpuOperationRegistry
             TypePolicy.PointSetSample => inputs[0] == GpuType.Float,
             TypePolicy.PointSetRead => inputs[0] == GpuType.Float4 && result is GpuType.Float or GpuType.Float2 or GpuType.Float3 or GpuType.Float4,
             TypePolicy.PointSetCount or TypePolicy.Scalability => inputs.Count == 0,
+            TypePolicy.Choose => inputs[0] is GpuType.Float or GpuType.Bool && (Float(result) || result == GpuType.Bool) && inputs.Skip(1).All(type => type == result),
             TypePolicy.Logic => inputs.All(type => type == GpuType.Bool),
             TypePolicy.EmitEvent => inputs.Count == 1 && inputs[0] == GpuType.Float,
             TypePolicy.Spring => inputs.Count == 5 && inputs.Take(3).All(type => type == GpuType.Float3) &&
@@ -178,7 +181,7 @@ public static partial class GpuOperationRegistry
     {
         if (d.Policy == TypePolicy.FlowMapSample)
             return preferredResult == GpuType.Float3 ? [In(d.Inputs[0].Id, GpuType.Float3, 0)] : d.Inputs;
-        if (d.Policy is not (TypePolicy.ArithmeticBroadcast or TypePolicy.FloatBroadcast or TypePolicy.FloatUnary or TypePolicy.NumericUnary or TypePolicy.Select or TypePolicy.VectorUnary or TypePolicy.Remap))
+        if (d.Policy is not (TypePolicy.ArithmeticBroadcast or TypePolicy.FloatBroadcast or TypePolicy.FloatUnary or TypePolicy.NumericUnary or TypePolicy.Select or TypePolicy.Choose or TypePolicy.VectorUnary or TypePolicy.Remap))
             return d.Inputs;
         // A Matrix (#182) or Quaternion result is never valid here; validation reports it.
         if (preferredResult is GpuType.Matrix or GpuType.Quaternion) return d.Inputs;
@@ -186,7 +189,7 @@ public static partial class GpuOperationRegistry
             throw new ArgumentOutOfRangeException(nameof(preferredResult));
         var defaults = Array.AsReadOnly(d.Inputs.Select((input, i) =>
         {
-            if (d.Policy == TypePolicy.Remap && i > 0) return input;
+            if (d.Policy == TypePolicy.Remap && i > 0 || d.Policy == TypePolicy.Choose && i == 0) return input;
             var t = d.Policy == TypePolicy.Select && i == 0 ? GpuType.Bool : preferredResult;
             if (t == input.DefaultType) return input;
             return input with { DefaultType = t, DefaultValue = Array.AsReadOnly(Enumerable.Repeat(input.DefaultValue[0], Components(t)).ToArray()) };
@@ -200,6 +203,8 @@ public static partial class GpuOperationRegistry
             { op = d.Op; return true; }
         op = default; return false;
     }
+    /// <summary>The numbers of a value.</summary>
+    public static int Width(GpuType t) => Components(t);
     internal static int Components(GpuType t) => t switch { GpuType.Float2 => 2, GpuType.Float3 => 3, GpuType.Float4 => 4, GpuType.Matrix => 16, _ => 1 };
     internal static bool Float(GpuType t) => t is GpuType.Float or GpuType.Float2 or GpuType.Float3 or GpuType.Float4;
     internal static bool Broadcast(GpuType a, GpuType result) => a == result || a == GpuType.Float && Float(result);

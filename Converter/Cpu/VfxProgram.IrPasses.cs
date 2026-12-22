@@ -255,6 +255,7 @@ public sealed partial class VfxProgram
             name.StartsWith("Extend", StringComparison.Ordinal) || name.StartsWith("Truncate", StringComparison.Ordinal) ||
             name.StartsWith("Mask", StringComparison.Ordinal) || name.StartsWith("MatrixRows", StringComparison.Ordinal) ||
             name.StartsWith("MatrixAxes", StringComparison.Ordinal) || name.StartsWith("ToMatrix", StringComparison.Ordinal) ||
+            name.StartsWith("Select", StringComparison.Ordinal) ||
             op == VmOp.Int32ToFloat;
     }
 

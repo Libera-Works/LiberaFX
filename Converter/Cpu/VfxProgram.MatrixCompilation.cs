@@ -159,6 +159,12 @@ public sealed partial class VfxProgram
                 }, "matrix");
                 if (outputs.Count == 1) outputs.Add(new(VmType.Float, 0, Constant: [1]));
                 break;
+            case var kind when SelectSchema.IsRuntime(node.Kind):
+                op = Table(Op("Select" + definition.PortType switch
+                {
+                    "Float" => "F1", "FloatX2" => "F2", "FloatX3" => "F3", "FloatX4" or "Color" => "F4", _ => suffix
+                }), "number", "limit", "below", "reached");
+                return new(node.Id, op, inputs.ToArray(), outputs.ToArray(), Color: definition.PortType == "Color");
             case "MatrixRuntimeBoundary":
                 op = Table(Op("Move" + suffix), "matrix");
                 break;

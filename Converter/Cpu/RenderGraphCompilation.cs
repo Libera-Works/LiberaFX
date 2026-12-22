@@ -285,7 +285,7 @@ public static class RenderGraphCompilation
     private static Result Write(GraphNodeSnapshot renderer, VfxProgram program, IReadOnlyList<RenderGraphInputBinding> inputs,
         IReadOnlyList<RenderGraphOutputBinding> outputs, int offset)
     {
-        var bytes = program.ToPackageBinary();
+        var bytes = program.ToPackageBinary(new(PinnedNodes: outputs.Select(output => output.NodeId).ToHashSet()));
         using var stream = new MemoryStream();
         using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
         {

@@ -313,6 +313,10 @@ inline auto readInstruction(const std::uint8_t *code) noexcept -> InstructionHea
           static_cast<std::uint8_t>(word >> 24)};
 }
 
+// #359: only a Select reads this instruction's result, directly or through others with this bit. A result that is no finite
+// number (or a division by zero) then does not stop the evaluation: it stays as NaN, and stops it if a Select chooses it.
+constexpr auto kLbInstructionForSelect = std::uint8_t{1};
+
 // #276: a node of Program::decoded_ (built by decodeNodes at load): the node map's code and guard, the kind, the
 // instruction's op and operand count, and where its operands start in the same buffer.
 constexpr auto kLbDecodedNodeWords = std::size_t{4};
@@ -322,6 +326,7 @@ struct DecodedNode final {
   NodeKind kind = NodeKind::Operation;
   std::uint8_t operandCount = 0;
   std::uint16_t op = 0;
+  bool forSelect = false; // kLbInstructionForSelect
   const std::uint32_t *operands = nullptr;
 };
 
@@ -330,7 +335,8 @@ inline auto decodedNode(const std::uint32_t *table, std::uint32_t index) noexcep
   auto node = DecodedNode{};
   node.code = record[0];
   node.guard = record[1];
-  node.kind = static_cast<NodeKind>(record[2] & 0xffu);
+  node.kind = static_cast<NodeKind>(record[2] & 0x7fu);
+  node.forSelect = (record[2] & 0x80u) != 0;
   node.operandCount = static_cast<std::uint8_t>((record[2] >> 8) & 0xffu);
   node.op = static_cast<std::uint16_t>(record[2] >> 16);
   node.operands = table + record[3];

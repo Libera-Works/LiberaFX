@@ -127,15 +127,22 @@ public enum VmOp : ushort
     FLog = 106,
     FAtan2 = 107,
     FPow = 108,
-    Time = 109,
-    PhaseTime = 110,
-    CurrentPhase = 111,
-    BranchTime = 112,
-    Curve = 113,
-    EnumSelect = 114,
-    CallParameter = 115,
-    CallSignal = 116,
-    Logical = 117,
+    SelectF1 = 109,
+    SelectF2 = 110,
+    SelectF3 = 111,
+    SelectF4 = 112,
+    SelectM33 = 113,
+    SelectM34 = 114,
+    SelectM44 = 115,
+    Time = 116,
+    PhaseTime = 117,
+    CurrentPhase = 118,
+    BranchTime = 119,
+    Curve = 120,
+    EnumSelect = 121,
+    CallParameter = 122,
+    CallSignal = 123,
+    Logical = 124,
 }
 
 public readonly record struct VmOperationInfo(string Id, string Operation, VmType[] Inputs, VmType[] Outputs,
@@ -143,7 +150,7 @@ public readonly record struct VmOperationInfo(string Id, string Operation, VmTyp
 
 public static class VmOperations
 {
-    public const ushort FirstSystemOp = 109;
+    public const ushort FirstSystemOp = 116;
     public static readonly int[] TypeWords = [0, 1, 2, 3, 4, 1, 9, 12, 16];
 
     /// <summary>Indexed by <see cref="VmOp"/>; only the table operations (1 .. FirstSystemOp - 1).</summary>
@@ -258,5 +265,12 @@ public static class VmOperations
         new("FLog", "FastFunction", [VmType.Float], [VmType.Float], [0], ["value"], 1, true),
         new("FAtan2", "FastFunction", [VmType.Float, VmType.Float], [VmType.Float], [0], ["value"], 1, true),
         new("FPow", "FastFunction", [VmType.Float, VmType.Float], [VmType.Float], [0], ["value"], 1, true),
+        new("SelectF1", "Select", [VmType.Float, VmType.Float, VmType.Float, VmType.Float], [VmType.Float], [0], ["value"], 1, true),
+        new("SelectF2", "Select", [VmType.Float, VmType.Float, VmType.Float2, VmType.Float2], [VmType.Float2], [0], ["value"], 2, true),
+        new("SelectF3", "Select", [VmType.Float, VmType.Float, VmType.Float3, VmType.Float3], [VmType.Float3], [0], ["value"], 3, true),
+        new("SelectF4", "Select", [VmType.Float, VmType.Float, VmType.Float4, VmType.Float4], [VmType.Float4], [0], ["value"], 4, true),
+        new("SelectM33", "Select", [VmType.Float, VmType.Float, VmType.Matrix3x3, VmType.Matrix3x3], [VmType.Matrix3x3], [0], ["value"], 9, true),
+        new("SelectM34", "Select", [VmType.Float, VmType.Float, VmType.Matrix3x4, VmType.Matrix3x4], [VmType.Matrix3x4], [0], ["value"], 12, true),
+        new("SelectM44", "Select", [VmType.Float, VmType.Float, VmType.Matrix4x4, VmType.Matrix4x4], [VmType.Matrix4x4], [0], ["value"], 16, true),
     ];
 }

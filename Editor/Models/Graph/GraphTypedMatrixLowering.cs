@@ -26,7 +26,7 @@ public static class GraphTypedMatrixLowering
     {
         "MatrixCompose", "MatrixBreak", "MatrixMultiply", "MatrixInverse", "TransformPoint", "TransformDirection",
         "DecomposeTransform", "MatrixAxes", "Transform", "ToMatrix4x4", "ToMatrix3x4", "ToMatrix3x3", "MatrixRuntimeBoundary",
-        "QuaternionToMatrix"
+        "QuaternionToMatrix", SelectSchema.RuntimeMatrixKind
     };
 
     private static readonly string[] MatrixInputs = ["matrix", "parent", "local"];
@@ -113,6 +113,7 @@ public static class GraphTypedMatrixLowering
                     "QuaternionToMatrix" => GraphMatrixTypes.Matrix3x3,
                     "ToMatrix3x4" => InputType(node, "matrix") ?? GraphMatrixTypes.Matrix4x4,
                     "MatrixMultiply" => InputType(node, "parent") ?? InputType(node, "local") ?? GraphMatrixTypes.Matrix3x4,
+                    SelectSchema.RuntimeMatrixKind => InputType(node, "below") ?? InputType(node, "reached") ?? GraphMatrixTypes.Matrix3x4,
                     "MatrixBreak" => InputType(node, "matrix") ?? GraphMatrixTypes.FromTypeValue(TypeParameter(node)),
                     _ => InputType(node, "matrix") ?? GraphMatrixTypes.Matrix3x4
                 };
@@ -290,6 +291,10 @@ public static class GraphTypedMatrixLowering
                             case "MatrixMultiply":
                                 Expect(node, "parent", domain);
                                 Expect(node, "local", domain);
+                                break;
+                            case SelectSchema.RuntimeMatrixKind:
+                                Expect(node, "below", domain);
+                                Expect(node, "reached", domain);
                                 break;
                             case "ToMatrix4x4" or "ToMatrix3x3":
                                 Expect(node, "matrix", GraphMatrixTypes.Matrix3x4);

@@ -343,6 +343,11 @@
       "inputs": [{ "id": "in0", "type": "Bool", "default": 0 }],
       "outputs": [{ "id": "result", "type": "Bool" }],
       "comment": "#359: the CPU node Not."
+    },
+    {
+      "id": "Choose", "displayName": "Select", "typePolicy": "Choose", "growsTo": 17,
+      "inputs": [{ "id": "index", "type": "Float" }, { "id": "in0", "type": "Float" }, { "id": "in1", "type": "Float" }],
+      "comment": "#359: the CPU node Select. ComponentIndex 1 wraps a number out of range. The converter replaces it with the instruction Select (GpuLogicLowering)."
     }
   ]
 }

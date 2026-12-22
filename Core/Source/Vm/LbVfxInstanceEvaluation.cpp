@@ -98,6 +98,14 @@ inline auto reference(LbVmOp op, const float* const* inputs, float* out) noexcep
     return Result::Ok;
 }
 
+// #359 Select: the chosen value alone has to be a finite number.
+template <unsigned width>
+inline auto select(float* out, const float* number, const float* limit, const float* below, const float* reached) noexcept -> Result
+{
+    move<width>(out, number[0] < limit[0] ? below : reached);
+    return finite(out, width) ? Result::Ok : Result::NonFinite;
+}
+
 // Executes one table operation; operands[0] is the destination, the sources follow.
 inline auto execute(std::uint16_t opcode, const std::uint32_t* operands, float* values,
                     const float* constants) noexcept -> Result
@@ -174,6 +182,13 @@ inline auto execute(std::uint16_t opcode, const std::uint32_t* operands, float* 
         move<4>(out + 8, source(2));
         move<4>(out + 12, source(3));
         return finite(out, 16) ? Result::Ok : Result::NonFinite;
+    case LbVmOp::SelectF1: return select<1>(out, source(0), source(1), source(2), source(3));
+    case LbVmOp::SelectF2: return select<2>(out, source(0), source(1), source(2), source(3));
+    case LbVmOp::SelectF3: return select<3>(out, source(0), source(1), source(2), source(3));
+    case LbVmOp::SelectF4: return select<4>(out, source(0), source(1), source(2), source(3));
+    case LbVmOp::SelectM33: return select<9>(out, source(0), source(1), source(2), source(3));
+    case LbVmOp::SelectM34: return select<12>(out, source(0), source(1), source(2), source(3));
+    case LbVmOp::SelectM44: return select<16>(out, source(0), source(1), source(2), source(3));
     default:
     {
         if (opcode == 0 || opcode >= vm::kLbVmOpCount) return Result::UnsupportedBinary;
@@ -284,6 +299,42 @@ auto Instance::selectorValue(std::uint32_t nodeIndex) const noexcept -> std::int
     return wordToInt(*operandPointer(value.offset));
 }
 
+// #359: whether everything an instruction reads is a finite number; an instruction for a Select passes NaN on.
+auto Instance::readsFinite(std::uint32_t index, std::uint16_t op, std::uint8_t nodeKind, const std::uint32_t* operands) const noexcept -> bool
+{
+    const auto kind = static_cast<NodeKind>(nodeKind);
+    if (kind == NodeKind::Curve) return operands[1] == kLbNoInput || std::isfinite(*operandPointer(operands[1]));
+    const auto* descriptor = kind == NodeKind::CustomParameter ? program_->bindings_[index].descriptor : nullptr;
+    if (kind == NodeKind::CustomParameter && descriptor == nullptr) return true;
+    const auto count = descriptor != nullptr ? descriptor->inputCount : vm::kLbVmOperations[op].inputCount;
+    for (auto input = 0u; input < count; ++input)
+    {
+        const auto type = descriptor != nullptr ? descriptor->inputTypes[input] : static_cast<std::uint8_t>(vm::kLbVmOperations[op].inputs[input]);
+        if (type != kLbTypeInt32 && !finite(operandPointer(operands[(descriptor != nullptr ? 3u : 1u) + input]), vmTypeWords(type))) return false;
+    }
+    return true;
+}
+
+void Instance::leaveForSelect(std::uint32_t index, std::uint16_t op, std::uint8_t nodeKind, const std::uint32_t* operands) noexcept
+{
+    const auto kind = static_cast<NodeKind>(nodeKind);
+    constexpr auto nothing = std::numeric_limits<float>::quiet_NaN();
+    if (kind != NodeKind::CustomParameter)
+    {
+        const auto words = kind == NodeKind::Curve ? 1u : std::uint32_t{vm::kLbVmOperations[op].resultWords};
+        std::fill_n(values() + operands[0], words, nothing);
+        return;
+    }
+    const auto& descriptor = *program_->bindings_[index].descriptor;
+    auto* out = values() + operands[2];
+    for (auto output = 0u; output < descriptor.outputCount; ++output)
+    {
+        const auto words = vmTypeWords(descriptor.outputTypes[output]);
+        std::fill_n(out, words, nothing);
+        out += packedWords(words);
+    }
+}
+
 auto Instance::operandPointer(std::uint32_t operand) const noexcept -> const float*
 {
     return (operand & kLbConstantBit) != 0 ? constantBase() + (operand & ~kLbConstantBit) : values() + operand;
@@ -362,6 +413,7 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
             const auto instruction = code + node.code;
             const auto header = readInstruction(instruction);
             node.op = header.op;
+            node.forSelect = (header.flags & kLbInstructionForSelect) != 0;
             node.operandCount = header.operandCount;
             // Little-endian hosts only (every supported target); operands are 4-byte words.
             std::memcpy(operandCopy, instruction + 4, std::size_t{header.operandCount} * 4);
@@ -376,6 +428,11 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
         }
         auto nodeScope = ProfileScope(profiling_, ProfileEvent::Node, index, profiling_.nodes);
         auto status = Result::Ok;
+        if (node.forSelect && !readsFinite(index, node.op, static_cast<std::uint8_t>(node.kind), operands))
+        {
+            leaveForSelect(index, node.op, static_cast<std::uint8_t>(node.kind), operands);
+            continue;
+        }
         switch (node.kind)
         {
         case NodeKind::Operation:
@@ -406,7 +463,11 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
         {
             const auto sampleTime =
                 operands[1] == kLbNoInput ? time_ : static_cast<double>(*operandPointer(operands[1]));
-            if (!std::isfinite(sampleTime)) return Result::NonFinite;
+            if (!std::isfinite(sampleTime))
+            {
+                status = Result::NonFinite;
+                break;
+            }
             // #270: a baked table reads in float (operand 5); otherwise the keys evaluate in double.
             auto value = operands[5] != kLbNoCurveLut
                 ? static_cast<double>(curveLutLookup(readCurveLut(bytes + program_->curveLutsOffset_, operands[5]),
@@ -423,7 +484,7 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
                 }
             }
             const auto result = static_cast<float>(value);
-            if (!std::isfinite(result)) return Result::NonFinite;
+            if (!std::isfinite(result)) status = Result::NonFinite;
             vals[operands[0]] = result;
             break;
         }
@@ -448,7 +509,9 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
         default:
             return Result::UnsupportedBinary;
         }
-        if (status != Result::Ok) return status;
+        if (node.forSelect && (status == Result::NonFinite || status == Result::DivideByZero))
+            leaveForSelect(index, node.op, static_cast<std::uint8_t>(node.kind), operands);
+        else if (status != Result::Ok) return status;
     }
     if (!pureRefresh) constantsChanged_ = false;
     return Result::Ok;

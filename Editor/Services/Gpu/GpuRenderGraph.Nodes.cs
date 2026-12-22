@@ -102,6 +102,11 @@ public static partial class GpuRenderGraph
             foreach (var (name, op, ports) in GpuOperationRegistry.RenderNodes()) Add(Operator(op, ports), name);
             Add(Constants, "Float", "FloatX2", "FloatX3", "FloatX4", "Color", "Bool"); // #359: a Bool is the number 0 or 1 here
             Add(t => t.Output(t.Input("a", GpuType.Float)), "BoolToFloat", "LogicRuntimeBool");
+            Add(t =>
+            {
+                var below = t.Emit(GpuType.Bool, GpuOp.LessThan, t.Input("number", GpuType.Float), t.Input("limit", GpuType.Float));
+                t.Output(t.Emit(GpuOp.Select, below, t.Input("below"), t.Input("reached")));
+            }, "LogicRuntimeSelectFloat", "LogicRuntimeSelectVector2", "LogicRuntimeSelectVector3", "LogicRuntimeSelectVector4", "LogicRuntimeSelectColor");
             Add(Constant(Math.PI), "PI");
             Add(Constant(2 * Math.PI), "TwoPI");
             Add(Scale(Math.PI / 180), "DegToRad");

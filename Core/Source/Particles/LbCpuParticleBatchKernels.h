@@ -39,6 +39,7 @@ inline void copyWords(float* out, const float* in, unsigned words, std::size_t s
 
 // A table step (step.kind == Table) over `size` lanes: the interpreter's operation, lane by lane.
 auto table(BatchWork& work, const BatchStep& step, std::size_t size) noexcept -> Result;
+auto readsFinite(const BatchWork& work, const BatchStep& step, std::size_t size) noexcept -> bool;
 
 // #151: what the gates keep after the step, once the block's values hold.
 void storeGates(const BatchWork& work, cpu_particle_detail::ParticleStorage& data, const std::uint32_t* particles,

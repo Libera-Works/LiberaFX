@@ -83,6 +83,12 @@ inline auto operands(const ProgramView& view, const NodeRecord& node, std::uint3
     return header.op;
 }
 
+// #359: the bit kLbInstructionForSelect of the node's instruction.
+inline auto readForSelect(const ProgramView& view, const NodeRecord& node) noexcept -> bool
+{
+    return node.code != kLbNoInput && (readInstruction(view.bytes + view.code + node.code).flags & kLbInstructionForSelect) != 0;
+}
+
 // The packed defaults of a custom call, as Instance::gatherInputs builds them.
 inline void callConstants(const ProgramView& view, std::uint32_t node, const CustomNodeDescriptor& descriptor,
     const std::uint32_t* sources, std::vector<float>& out)

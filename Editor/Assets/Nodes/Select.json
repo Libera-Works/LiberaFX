@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 1,
+  "typeId": "e9778c40-209b-4ce8-918d-35c000000110",
+  "namespace": "LiberaFx",
+  "kind": "Select",
+  "name": "Select",
+  "displayNameKey": "ValueLogic.Node.Select",
+  "descriptionKey": "ValueLogic.Description.Select",
+  "groupNameKey": "Editor.NodeGroup.Logic",
+  "group": "Logic",
+  "keywords": [
+    "select",
+    "if",
+    "switch",
+    "choose",
+    "branch",
+    "ternary",
+    "選ぶ",
+    "選択",
+    "条件",
+    "分岐",
+    "切り替え",
+    "もし"
+  ],
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "places": {
+    "default": "usable",
+    "gpuRender": "usable"
+  },
+  "inputPorts": [
+    {
+      "id": "index",
+      "name": "Choose",
+      "displayNameKey": "ValueLogic.Port.Choose",
+      "portType": "Float"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "value",
+      "name": "Value"
+    }
+  ],
+  "dynamicPins": [
+    {
+      "parameterId": "inputCount",
+      "direction": "input",
+      "idPrefix": "in",
+      "nameTemplate": "{0}",
+      "portType": "Float",
+      "portCategory": "Parameter",
+      "defaultCount": 2,
+      "minCount": 2,
+      "maxCount": 16
+    }
+  ],
+  "parameters": [
+    {
+      "id": "index",
+      "name": "Choose",
+      "displayNameKey": "ValueLogic.Port.Choose",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "outOfRange",
+      "name": "Out of range",
+      "displayNameKey": "ValueLogic.Parameter.OutOfRange",
+      "descriptionKey": "ValueLogic.Help.OutOfRange",
+      "type": "enum:e9778c40-209b-4ce8-918d-35c000000120",
+      "defaultValue": 0
+    },
+    {
+      "id": "in0",
+      "name": "0",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "in1",
+      "name": "1",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "in2",
+      "name": "2",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "in3",
+      "name": "3",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "in4",
+      "name": "4",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "in5",
+      "name": "5",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "in6",
+      "name": "6",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "in7",
+      "name": "7",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "in8",
+      "name": "8",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "in9",
+      "name": "9",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "in10",
+      "name": "10",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "in11",
+      "name": "11",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "in12",
+      "name": "12",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "in13",
+      "name": "13",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "in14",
+      "name": "14",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "in15",
+      "name": "15",
+      "type": "float",
+      "defaultValue": 0
+    }
+  ]
+}

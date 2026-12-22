@@ -452,6 +452,7 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
         const auto op = operands(view, node, operandWords, count);
         auto step = BatchStep{};
         step.node = index;
+        step.forSelect = readForSelect(view, node);
         step.firstInput = static_cast<std::uint32_t>(plan.inputs.size());
         const auto addInput = [&](std::uint32_t operand, std::uint8_t type) {
             auto column = std::uint32_t{};
@@ -691,6 +692,7 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
         }
         if (columnFinite.size() < plan.columns) columnFinite.resize(plan.columns, 0);
         const auto markFinite = [&](std::uint32_t offset, std::uint32_t words) {
+            if (step.forSelect) return;
             for (auto word = 0u; word < words && step.output + offset + word < columnFinite.size(); ++word)
                 columnFinite[step.output + offset + word] = 1;
         };

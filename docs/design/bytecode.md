@@ -105,7 +105,11 @@ descriptor (types, widths, colour flags, branch count) once.
 
 ### Instructions
 
-Each instruction starts with a u32: `op` (bits 0-15, `LbVmOp`), flags (bits 16-23, zero), operand count (bits 24-31).
+Each instruction starts with a u32: `op` (bits 0-15, `LbVmOp`), flags (bits 16-23), operand count (bits 24-31).
+Flag bit 0 (#359) is allowed on a table operation, `Curve` and `CallParameter`: only a Select reads the result as one of
+its two values, directly or through other instructions with the bit. A result that is no finite number is then kept as
+NaN and does not stop the evaluation; the Select that chooses it does ([value-logic.md](value-logic.md)). All other
+flags are zero; the loader refuses them.
 Operands follow as u32. A **destination** is a work word offset. A **source** is a work word offset, or a constant pool
 offset with bit 31 set. A binary operation is 16 bytes.
 

@@ -257,6 +257,7 @@ public partial class GraphEditorView : UserControl
         {
             return target.InputPorts is { Count: > 0 } || hasLegacyInput;
         }
+        if (SelectSchema.IsNode(target.Kind)) return srcCategory == GraphPortCategory.Parameter && SelectSchema.Carries(srcType);
         if (target.InputPorts is { Count: > 0 } inputs)
         {
             return inputs.Any(port =>

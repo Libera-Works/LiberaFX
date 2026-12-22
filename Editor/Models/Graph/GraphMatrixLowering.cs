@@ -18,7 +18,8 @@ public static class GraphMatrixLowering
         ["MatrixCompose", "MatrixBreak", "Transform", "MatrixMultiply", "TransformPoint",
             "TransformDirection", "MatrixInverse", "DecomposeTransform", "MatrixRuntimeBoundary",
             "RotatePoint", "TranslatePoint", "OwnerMatrix", "ExtractTRMatrix", "MatrixAxes",
-            "RenderView", "RenderContext", "ToMatrix4x4", "ToMatrix3x4", "ToMatrix3x3", "QuaternionToMatrix"];
+            "RenderView", "RenderContext", "ToMatrix4x4", "ToMatrix3x4", "ToMatrix3x3", "QuaternionToMatrix",
+            SelectSchema.RuntimeMatrixKind];
 
     public static bool IsMatrixNode(GraphNodeKind kind) => Kinds.Contains(kind.Value);
 
@@ -280,6 +281,15 @@ public static class GraphMatrixLowering
                                 Output("value", Enumerable.Range(0, 3).Select(row => Compose(
                                     columns.Select(column => column with { PortId = new[] { "x", "y", "z" }[row] }).Append(zero).ToArray(),
                                     $"quaternion-row{row}")).Append(AffineRow("affine-row3")).ToArray());
+                                break;
+                            }
+                        case SelectSchema.RuntimeMatrixKind:
+                            {
+                                var (below, reached) = (Matrix("below"), Matrix("reached"));
+                                var number = Connected("number", "Float")!.Single();
+                                Output("value", Enumerable.Range(0, 4).Select(row => Emit(SelectSchema.RuntimePrefix + "Vector4", $"select-row{row}",
+                                    [("limit", "float", SelectSchema.Number(node, "limit"))],
+                                    [("number", number), ("below", below[row]), ("reached", reached[row])])).ToArray());
                                 break;
                             }
                         case "MatrixBreak":

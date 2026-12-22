@@ -6,5 +6,14 @@
   "ValueLogic.Description.And": "True when every connected input is True. Add inputs with +. An input without a wire does not count.",
   "ValueLogic.Description.Or": "True when at least one connected input is True. Add inputs with +. An input without a wire does not count.",
   "ValueLogic.Description.Xor": "True when an odd number of connected inputs are True; with two inputs, when they differ. Add inputs with +. An input without a wire does not count.",
-  "ValueLogic.Description.Not": "True when the input is False, and False when it is True. Without a wire the input is False."
+  "ValueLogic.Description.Not": "True when the input is False, and False when it is True. Without a wire the input is False.",
+  "ValueLogic.Node.Select": "Select",
+  "ValueLogic.Description.Select": "Passes on one of its inputs. A number chooses by the number on the pin (1.9 is 1); a Bool chooses between False and True. Add inputs with +. The first wire on an input decides the type. An input that is not chosen cannot stop the effect with a wrong number, such as a division by 0.",
+  "ValueLogic.Port.Choose": "Choose",
+  "ValueLogic.Port.False": "False",
+  "ValueLogic.Port.True": "True",
+  "ValueLogic.Parameter.OutOfRange": "Out of range",
+  "ValueLogic.Help.OutOfRange": "What a number below 0 or past the last input chooses.",
+  "ValueLogic.OutOfRange.Stop": "Stop at the End",
+  "ValueLogic.OutOfRange.Wrap": "Wrap Around"
 }

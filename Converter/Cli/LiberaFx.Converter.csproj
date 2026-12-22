@@ -165,6 +165,8 @@
     <Compile Include="..\Cpu\PackNodeLowering.cs" Link="Services\PackNodeLowering.cs" />
     <Compile Include="..\Cpu\TwoPointTransformLowering.cs" Link="Services\TwoPointTransformLowering.cs" />
     <Compile Include="..\Cpu\ValueLogicLowering.cs" Link="Services\ValueLogicLowering.cs" />
+    <Compile Include="..\Cpu\SelectLowering.cs" Link="Services\SelectLowering.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\SelectSchema.cs" Link="Models\SelectSchema.cs" />
     <Compile Include="..\Cpu\CameraFollowLowering.cs" Link="Services\CameraFollowLowering.cs" />
     <Compile Include="..\Cpu\OwnerDiscontinuityLowering.cs" Link="Services\OwnerDiscontinuityLowering.cs" />
     <Compile Include="..\Cpu\GpuDiscontinuityLowering.cs" Link="Services\GpuDiscontinuityLowering.cs" />

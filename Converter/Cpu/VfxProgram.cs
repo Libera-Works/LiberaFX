@@ -71,7 +71,8 @@ public readonly record struct VfxTableInput(int Slot, VmType Type, int SourceInd
 public readonly record struct VfxTableOutput(VmType Type, int Field, int AliasInput = -1, double[]? Constant = null);
 
 /// <summary>#144: a node compiled to one VM table operation (<see cref="VmOp.None"/>: outputs are aliases only).</summary>
-public readonly record struct VfxTableInstruction(Guid NodeId, VmOp Op, VfxTableInput[] Inputs, VfxTableOutput[] Outputs);
+public readonly record struct VfxTableInstruction(Guid NodeId, VmOp Op, VfxTableInput[] Inputs, VfxTableOutput[] Outputs,
+    bool Color = false);
 
 // #270: a curve evaluates its Keys exactly, or, when Lut is set, reads that table (and Keys is empty).
 public readonly record struct VfxCurveInstruction(Guid NodeId, FCurveKey[] Keys, LiberaFx.Converter.Gpu.GpuCurveTable? Lut = null);
@@ -109,6 +110,7 @@ public sealed partial class VfxProgram
     // Only plain custom kernels (no curves, routes fanout, Game I/O, enum branches, logical events,
     // Int32 or phase nodes) take the CPU kernel peephole optimizer.
     private readonly bool _plainCustomKernel;
+    private HashSet<Guid> _readByHost = [];
 
     public IReadOnlyList<VfxInstruction> Instructions { get; }
     public IReadOnlyList<VfxTypedInstruction> TypedInstructions { get; }

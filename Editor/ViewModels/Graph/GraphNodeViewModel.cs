@@ -914,10 +914,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         var effective = EffectiveDefinition(_baseDefinition, _parameters, ChildGraph);
         if (ReferenceEquals(effective, _definition)) return;
         if (!SetProperty(ref _definition, effective, nameof(Definition))) return;
-        foreach (var parameter in InlineParameters) parameter.Dispose();
-        InlineParameters = VisibleParameters(effective)
-            .Select(parameter => new NodeParameterEditorViewModel(_workspace, this, parameter)).ToArray();
-        OnPropertyChanged(nameof(InlineParameters));
+        RefreshInlineParameters(effective);
         OnPropertyChanged(nameof(InputPorts));
         OnPropertyChanged(nameof(VisibleInputPortItems));
         OnPropertyChanged(nameof(HasCustomInputs));
@@ -943,6 +940,16 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         RefreshAdvancedPresentation();
     }
 
+    private void RefreshInlineParameters(GraphNodeDefinition effective)
+    {
+        var visible = VisibleParameters(effective);
+        if (visible.Select(parameter => parameter.Id).SequenceEqual(InlineParameters.Select(editor => editor.Id)) &&
+            SelectSchema.IsNode(effective.Kind)) return;
+        foreach (var parameter in InlineParameters) parameter.Dispose();
+        InlineParameters = visible.Select(parameter => new NodeParameterEditorViewModel(_workspace, this, parameter)).ToArray();
+        OnPropertyChanged(nameof(InlineParameters));
+    }
+
     internal void ApplyResolvedDefinition(GraphNodeDefinition definition)
     {
         if (definition == _definition) return;
@@ -952,6 +959,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
             (definition.OutputPorts is null && _definition.OutputPorts is null ||
              definition.OutputPorts is not null && _definition.OutputPorts is not null && definition.OutputPorts.SequenceEqual(_definition.OutputPorts))) return;
         _definition = definition;
+        if (SelectSchema.IsNode(definition.Kind)) RefreshInlineParameters(definition); // #359: a Bool or a Matrix has no number on its pin
         OnPropertyChanged(nameof(Definition));
         OnPropertyChanged(nameof(PortBrush));
         OnPropertyChanged(nameof(PortType));
@@ -985,6 +993,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
             (!IsSequence || parameter.Id != SequenceSchema.OutputCountParameter) &&
             (!IsComment || parameter.Id is not ("image" or "width" or "height")) &&
             !IsOtherParticleKind(parameter) &&
+            (!SelectSchema.IsNode(definition.Kind) || SelectSchema.ShowsNumber(definition, parameter.Id)) &&
             (!RenderNodeSchema.IsRenderNode(definition) ||
                  parameter.Id is not ("materialSchema" or "spriteData" or "compositionData") &&
                  !parameter.Id.StartsWith("material_", StringComparison.Ordinal))).ToArray();

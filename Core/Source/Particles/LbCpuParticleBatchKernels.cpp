@@ -72,7 +72,22 @@ auto integer(LbVmOp op, float* out, const float* a, const float* b, std::size_t 
     return Result::Ok;
 }
 
-auto table(BatchWork& work, const BatchStep& step, std::size_t size) noexcept -> Result
+// #359 Select: number, limit, below, reached.
+auto select(float* out, const float* const* in, unsigned words, std::size_t size, std::size_t stride) noexcept -> Result
+{
+    const auto* number = in[0];
+    const auto* limit = in[1];
+    for (auto word = 0u; word < words; ++word)
+    {
+        float* __restrict o = out + word * stride;
+        const float* below = in[2] + word * stride;
+        const float* reached = in[3] + word * stride;
+        for (auto p = std::size_t{}; p < size; ++p) o[p] = number[p] < limit[p] ? below[p] : reached[p];
+    }
+    return finiteWords(out, words, size, stride) ? Result::Ok : Result::NonFinite;
+}
+
+auto tableColumns(BatchWork& work, const BatchStep& step, std::size_t size) noexcept -> Result
 {
     const auto& plan = *work.plan;
     const auto op = static_cast<LbVmOp>(step.op);
@@ -155,6 +170,13 @@ auto table(BatchWork& work, const BatchStep& step, std::size_t size) noexcept ->
     case LbVmOp::ComposeMatrixM44:
         for (auto row = 0u; row < 4; ++row) copyWords(out + row * 4 * stride, in[row], 4, size, stride);
         return finiteWords(out, 16, size, stride) ? Result::Ok : Result::NonFinite;
+    case LbVmOp::SelectF1:
+    case LbVmOp::SelectF2:
+    case LbVmOp::SelectF3:
+    case LbVmOp::SelectF4:
+    case LbVmOp::SelectM33:
+    case LbVmOp::SelectM34:
+    case LbVmOp::SelectM44: return select(out, in, vm::kLbVmOperations[step.op].resultWords, size, stride);
     default:
     {
         // #270: every other op through its compile-time column kernel (the same results as reference(), lane by lane).
@@ -166,6 +188,49 @@ auto table(BatchWork& work, const BatchStep& step, std::size_t size) noexcept ->
         }
     }
     }
+}
+
+// #359: Instance::readsFinite for a block.
+auto readsFinite(const BatchWork& work, const BatchStep& step, std::size_t size) noexcept -> bool
+{
+    const auto& plan = *work.plan;
+    if (step.inputsFinite) return true;
+    for (auto input = 0u; input < step.inputCount; ++input)
+    {
+        const auto type = plan.inputTypes[step.firstInput + input];
+        if (type != kLbTypeInt32 && !finiteWords(work.column(plan.inputs[step.firstInput + input]), vmTypeWords(type), size, work.width)) return false;
+    }
+    return true;
+}
+
+auto table(BatchWork& work, const BatchStep& step, std::size_t size) noexcept -> Result
+{
+    if (!step.forSelect) return tableColumns(work, step, size);
+    if (readsFinite(work, step, size))
+        if (const auto status = tableColumns(work, step, size); status != Result::NonFinite && status != Result::DivideByZero) return status;
+    const auto& plan = *work.plan;
+    // #359: particle by particle, NaN where the interpreter leaves one (Instance::leaveForSelect).
+    const auto& info = vm::kLbVmOperations[step.op];
+    float gathered[vm::kLbVmMaxInputs][16];
+    const float* in[vm::kLbVmMaxInputs]{};
+    float result[32];
+    for (auto p = std::size_t{}; p < size; ++p)
+    {
+        auto good = true;
+        for (auto input = 0u; input < info.inputCount; ++input)
+        {
+            const auto words = vmTypeWords(static_cast<std::uint8_t>(info.inputs[input]));
+            for (auto word = 0u; word < words; ++word) gathered[input][word] = work.column(plan.inputs[step.firstInput + input] + word)[p];
+            in[input] = gathered[input];
+            good = good && (info.inputs[input] == vm::LbVmType::Int32 || finiteWords(in[input], words, 1, 1));
+        }
+        good = good && vm::evaluateReference(static_cast<LbVmOp>(step.op), in, result);
+        for (auto output = 0u; good && output < info.outputCount; ++output)
+            good = finiteWords(result + info.outputOffsets[output], vmTypeWords(static_cast<std::uint8_t>(info.outputs[output])), 1, 1);
+        for (auto word = 0u; word < info.resultWords; ++word)
+            work.column(step.output + word)[p] = good ? result[word] : std::numeric_limits<float>::quiet_NaN();
+    }
+    return Result::Ok;
 }
 
 // #151 a Compare node: the condition as 1 or 0 and, when its Signal goes somewhere, the particles that send it (a rising
@@ -553,6 +618,8 @@ auto System::runBatchSteps(BatchWork& work, std::size_t firstStep, std::size_t l
         const auto& step = plan.values[index];
         auto* out = work.column(step.output);
         auto status = Result::Ok;
+        // #359: only table steps keep NaN by themselves; the interpreter runs a block with one in another step.
+        if (step.forSelect && step.kind != BatchStepKind::Table && !readsFinite(work, step, size)) return Result::NonFinite;
 #if defined(LIBERAFX_PHASE_TIMERS)
         const auto stepStart = phase_timers::cycleCounter();
 #endif

@@ -59,7 +59,7 @@ In Afterimage Gate, **Ignite** (On Start) → **Split the cue** (Sequence) → o
 | **Capture Signal Value (Vector4)** | Remembers four numbers at the moment a Signal passes, so the work started by that Signal uses the value of that moment. |
 | **Quality Branch** | When a Signal arrives, sends it to **True** or **False** by comparing the game's quality level (Low … Cinematic) with **Quality tier**. See [Limits](#limits). |
 
-To pick a *value* instead of a path, use the **Enum Select** nodes or ordinary math (for example Lerp, with Condition through **Bool to Float**).
+To pick a *value* instead of a path, use [**Select**](#select).
 
 ### Combine True and False
 
@@ -73,6 +73,16 @@ To pick a *value* instead of a path, use the **Enum Select** nodes or ordinary m
 | **Not** | the input is False. |
 
 The same four nodes are in the kernels of a GPU Particle.
+
+### Choose one of several values {#select}
+
+**Select** gives one of its inputs. Search for *select*, *if* or *switch*.
+
+- Wire a number to **Choose** to pick by the number on the pin: 0 is the first input, and 1.9 still picks input 1. Wire a **Bool**, such as Compare's **Condition**, and the first two inputs are named **False** and **True**.
+- **+** adds inputs, up to 16. An input without a wire is the number typed on its pin.
+- The first wire decides the type: Float, Vector, Color, Bool or Matrix. Remove the last wire and it can take another type. (GPU Particle kernels have no Matrix.)
+- **Out of range** says what a number below 0 or past the last input picks: stop at the end, or wrap around.
+- An input that is not chosen cannot stop the effect, for example with a division by zero. The CPU still spends the time to compute it.
 
 ## Time
 
