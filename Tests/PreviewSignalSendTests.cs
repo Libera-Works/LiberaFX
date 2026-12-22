@@ -141,6 +141,10 @@ internal static class PreviewSignalSendTests
                 {
                     Pump(window);
                     var button = view.Part<Button>("PreviewSignalSendButton")!;
+                    // The new node starts a measurement of the effect's length, which ends in the background whenever it likes. Its result
+                    // is a new playback range, published like any other: not what this test is about.
+                    var measurement = typeof(MainViewModel).GetField("_lengthMeasurement", PrivateInstance)!;
+                    ((CancellationTokenSource)measurement.GetValue(model)!).Cancel();
                     var initial = Latest(host);
                     Invoke(button);
                     Require(ReferenceEquals(initial, Latest(host)) &&
