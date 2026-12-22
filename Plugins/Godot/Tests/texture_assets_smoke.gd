@@ -34,6 +34,7 @@ func run() -> void:
 	older_project_and_names()
 	equal_names()
 	two_effects()
+	open_editor()
 	settings()
 	await drawn()
 	if failures == 0:
@@ -167,6 +168,26 @@ func two_effects() -> void:
 	second = "effects/fire2_Slash_Procedural_Texture.exr"
 	expect("one of them changed", project, [FIRST, second], EFFECT, FIRST, true)
 	expect("one of them changed", project, [FIRST, second], "effects/fire2.lfxp", second, true)
+
+
+# The editor stays open: when one effect writes another picture into its file, the effect that links it is imported again.
+func open_editor() -> void:
+	var project := make("open")
+	put(project, EFFECT, original) # alone, so that it makes the file
+	import_project(project)
+	put(project, "effects/fire2.lfxp", original)
+	import_project(project)
+	expect("before the editor opens", project, [FIRST], EFFECT, FIRST, true)
+	expect("before the editor opens", project, [FIRST], "effects/fire2.lfxp", FIRST, true)
+	put(project, EFFECT, changed)
+	var output := []
+	var code := OS.execute(OS.get_executable_path(), ["--path", project, "--editor", "--windowed", "--quit-after", "600"], output, true)
+	var said := "\n".join(output)
+	print("--- the editor was open (%d)\n%s" % [code, said])
+	check(not said.contains("liberafx_editor_plugin.gd"), "No error of the plugin in the open editor")
+	var second := "effects/fire2_Slash_Procedural_Texture.exr"
+	expect("in the open editor the other effect follows", project, [FIRST, second], EFFECT, FIRST, true)
+	expect("in the open editor the other effect follows", project, [FIRST, second], "effects/fire2.lfxp", second, true)
 
 
 func settings() -> void:

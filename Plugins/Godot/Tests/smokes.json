@@ -4115,7 +4115,7 @@
       "args": [
         "{artifacts}"
       ],
-      "timeoutSeconds": 600,
+      "timeoutSeconds": 900,
       "$comment": "#357 the textures of an imported effect as .exr files beside it, imported by real editor passes in projects of their own: first import, reimport, clone, move, change, edit, deletion, two effects, settings, replacement; and an asset is what the player draws."
     },
     "library_bundle_smoke": {

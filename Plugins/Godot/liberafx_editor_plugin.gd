@@ -40,7 +40,9 @@ var _preview_player: Node
 var _preview_client: Node
 var _follow: Node3D
 var _test: RefCounted
-var _pictures := {} # #357: {path: removed}, looked at once at the end of the frame
+var _pictures := {} # #357: {path: removed}, looked at together once no import runs (_process)
+var _importing := false
+var _quiet_frames := 0
 
 
 func _enter_tree() -> void:
@@ -54,6 +56,7 @@ func _enter_tree() -> void:
 	TextureAssets.register_setting() # #357
 	_bundle_import_plugin = BundleImportPluginScript.new()
 	add_import_plugin(_bundle_import_plugin)
+	EditorInterface.get_resource_filesystem().resources_reimporting.connect(_on_import_started)
 	EditorInterface.get_resource_filesystem().resources_reimported.connect(_on_pictures_changed)
 	EditorInterface.get_file_system_dock().file_removed.connect(_on_picture_removed)
 	_export_plugin = ExportPluginScript.new() # #326
@@ -73,6 +76,7 @@ func _exit_tree() -> void:
 	var files := EditorInterface.get_resource_filesystem()
 	if files != null and files.resources_reimported.is_connected(_on_pictures_changed):
 		files.resources_reimported.disconnect(_on_pictures_changed)
+		files.resources_reimporting.disconnect(_on_import_started)
 	var file_dock := EditorInterface.get_file_system_dock()
 	if file_dock != null and file_dock.file_removed.is_connected(_on_picture_removed):
 		file_dock.file_removed.disconnect(_on_picture_removed)
@@ -97,23 +101,24 @@ func _exit_tree() -> void:
 # #357: the user edited or deleted a picture that an effect uses, or the effect that made it wrote another one: the effects
 # that use it are imported again, so that they show it, or their own when it is gone.
 func _on_pictures_changed(paths: PackedStringArray) -> void:
+	_importing = false
 	for path in paths:
 		if path.get_extension() == "exr":
-			_note_picture(path, false)
+			_pictures[path] = false
 
 
 func _on_picture_removed(path: String) -> void:
 	if path.get_extension() == "exr":
-		_note_picture(path, true)
+		_pictures[path] = true
 
 
-# Many pictures at once (a fresh clone, a deleted folder) are one walk through the project.
-func _note_picture(path: String, removed: bool) -> void:
-	if _pictures.is_empty():
-		_import_effects_of_pictures.call_deferred()
-	_pictures[path] = removed
+func _on_import_started(_paths: PackedStringArray) -> void:
+	_importing = true
 
 
+# Many pictures at once (a fresh clone, a deleted folder) are one walk through the project. Called by _process: Godot refuses
+# an import inside another one, and its progress window does not work in a deferred call. It waits some frames, because Godot
+# with --import quits in the first one after its imports, and would free this plugin in the middle of another import.
 func _import_effects_of_pictures() -> void:
 	var pictures := _pictures
 	_pictures = {}
@@ -253,6 +258,11 @@ func _join_discovery() -> void:
 
 
 func _process(_delta: float) -> void:
+	if not _pictures.is_empty():
+		_quiet_frames = 0 if _importing or EditorInterface.get_resource_filesystem().is_scanning() else _quiet_frames + 1
+		if _quiet_frames > 10:
+			_quiet_frames = 0
+			_import_effects_of_pictures()
 	if _discovery_thread != null and not _discovery_thread.is_alive():
 		var outcome: Dictionary = _discovery_thread.wait_to_finish()
 		_discovery_thread = null
