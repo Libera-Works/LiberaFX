@@ -128,11 +128,15 @@ public static class GpuModelRendererTests
         Require((string)coloured["material"]! == "builtin:procedural-material" && (Guid)coloured["proceduralMaterial"]! == pixels.Id &&
             (Guid)coloured["proceduralModel"]! == procedural.Id, "A Procedural Material colours the GPU Procedural Model: " + coloured.ToJsonString());
         var engineMaterial = TopologyLayerTests.RibbonEngineMaterial("/Game/LiberaTests/M_Model");
-        Refused(proceduralGraph with
+        // #380: an Engine Material on its one slot.
+        var skinned = Binding(proceduralGraph with
         {
             Nodes = [gpuWithMaterial, procedural, engineMaterial],
             Connections = [new(procedural.Id, gpuWithMaterial.Id, pin, "value"), new(engineMaterial.Id, gpuWithMaterial.Id, materialPin, "value")]
-        }, "A GPU Procedural Model with an Engine Material was packaged.");
+        });
+        Require((string)skinned["model"]!["assetPath"]! == "" && (Guid)skinned["proceduralModel"]! == procedural.Id && skinned["proceduralMaterial"] is null &&
+            (string)skinned["model"]!["materials"]!.AsArray().Single()!["path"]! == "/Game/LiberaTests/M_Model",
+            "An Engine Material draws the GPU Procedural Model: " + skinned.ToJsonString());
         Refused(graph with
         {
             Nodes = [gpuWithMaterial, graph.Nodes[1], pixels, texture],

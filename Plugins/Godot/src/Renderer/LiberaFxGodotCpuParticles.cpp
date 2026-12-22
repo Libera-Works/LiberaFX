@@ -445,11 +445,10 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
     if (draw.model && !draw.proceduralModel.empty() && renderable.modelMesh.is_null())
     {
         auto mesh = godot::Ref<godot::Mesh>{};
-        auto pivot = godot::Vector3{};
         auto blend = procedural_adapter::Blend::Alpha;
         auto doubleSided = true;
         auto lodFade = false;
-        if (!procedural_ || !procedural_->resolveModelMesh(containerPtr, scope.instanceId, draw.proceduralModel, mesh, pivot) ||
+        if (!procedural_ || !procedural_->resolveModelMesh(containerPtr, scope.instanceId, draw.proceduralModel, mesh) ||
             (!draw.proceduralMaterial.empty() &&
                 !procedural_->resolveMaterialFormat(containerPtr, scope.instanceId, draw.proceduralMaterial, blend, doubleSided, &lodFade)))
         {
@@ -466,9 +465,8 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         }
         if (!engine) renderable.drawMaterial = renderable.spriteMaterial;
         renderable.modelMesh = mesh;
-        renderable.modelPivot = pivot;
         renderable.modelRadius = static_cast<double>(mesh->get_aabb().get_size().length() * 0.5f +
-            (mesh->get_aabb().get_center() - pivot).length());
+            mesh->get_aabb().get_center().length());
         auto* server = godot::RenderingServer::get_singleton();
         server->multimesh_set_mesh(renderable.multiMesh.get(), mesh->get_rid());
         server->instance_geometry_set_material_override(renderable.instance.get(), renderable.drawMaterial->get_rid());
@@ -771,9 +769,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
                     return effectAxes[0] * modelBasis[host][0] + effectAxes[1] * modelBasis[host][1] + effectAxes[2] * modelBasis[host][2];
                 };
                 const auto axisX = column(0), axisY = column(1), axisZ = column(2);
-                // A procedural mesh is placed around its pivot, as the procedural model draw places it.
-                const auto& pivot = renderable.modelPivot;
-                const auto origin = point(slots[0]) + placement.shift - (axisX * pivot.x + axisY * pivot.y + axisZ * pivot.z);
+                const auto origin = point(slots[0]) + placement.shift;
                 // A mirrored placement goes to the mirrored MultiMesh as kMirror * placement (x row negated).
                 const auto mirrored = axisX.dot(axisY.cross(axisZ)) < 0;
                 const auto flip = mirrored ? -1.0 : 1.0;

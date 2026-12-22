@@ -179,7 +179,14 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
             auto* node = memnew(godot::MultiMeshInstance3D);
             node->set_as_top_level(true); // host world under the basis: never the owner's transform
             node->set_multimesh(resourceOwner.multiMesh);
-            if (!emitter.proceduralModel.empty())
+            if (emitter.modelMaterial.is_valid())
+            {
+                // #380: the scope's Procedural Model with an Engine Material (Global Order: draw_order::prioritized).
+                emitter.modelMaterial = prioritizedModelMaterial(emitter);
+                node->set_material_override(emitter.modelMaterial);
+                resourceOwner.parameters = attachParameters(emitter, material_parameters::reads(emitter.modelMaterial), node->get_instance());
+            }
+            else if (!emitter.proceduralModel.empty())
             {
                 // #181: the scope's Procedural Model (its mesh set by bindProceduralMaterials), coloured by its
                 // Procedural Material or white, times the Render Graph colour (INSTANCE_CUSTOM).
@@ -473,14 +480,13 @@ auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& proc
     }
     for (auto& emitter : impl_->emitters)
     {
-        // #181: a GPU Model Renderer's Procedural Model: this scope's mesh, its pivot moved to the instance origin.
-        if (emitter.model && !emitter.proceduralModel.empty() && emitter.material.is_valid())
+        // #181: a GPU Model Renderer's Procedural Model: this scope's mesh.
+        if (emitter.model && !emitter.proceduralModel.empty() && (emitter.material.is_valid() || emitter.modelMaterial.is_valid()))
         {
             auto& resourceOwner = emitter.particleResources();
             auto mesh = godot::Ref<godot::Mesh>{};
-            auto pivot = godot::Vector3{};
             if (!procedural.resolveModelMesh(emitter.instanceId == 0 ? nullptr : emitter.containerId.data(),
-                    emitter.instanceId, emitter.proceduralModel, mesh, pivot) || mesh.is_null())
+                    emitter.instanceId, emitter.proceduralModel, mesh) || mesh.is_null())
             {
                 godot::UtilityFunctions::push_error(godot::String("GPU Procedural Model is unavailable in this scope: ") + emitter.proceduralModel.c_str());
                 return Result::InvalidBinary;
@@ -493,7 +499,6 @@ auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& proc
                 for (auto& variant : resourceOwner.viewVariants)
                     if (variant.multiMesh.is_valid()) variant.multiMesh->set_mesh(mesh);
             }
-            emitter.material->set_shader_parameter("libera_pivot", pivot);
             if (emitter.proceduralMaterial.empty()) continue;
         }
         if (emitter.proceduralMaterial.empty() || emitter.material.is_null())

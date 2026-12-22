@@ -29,7 +29,6 @@ namespace LiberaFx.Unity
         private readonly Mesh mesh;
         private readonly Material[] materials;
         private readonly Texture[] generatedTextures;
-        private Matrix4x4 pivot = Matrix4x4.identity;
         private LiberaFxProceduralResource waitingModel; // #192: the Procedural Model while its Point Set has no points
         private readonly LiberaFxProceduralResource pixelMaterial;
         private Material ownedMaterial;
@@ -56,7 +55,6 @@ namespace LiberaFx.Unity
                 if (proceduralResources == null || !proceduralResources.TryGetValue(definition.proceduralModel, out var producer) || !producer.mesh)
                     throw new InvalidOperationException("CPU model Procedural Model is outside this resource scope.");
                 mesh = producer.mesh;
-                pivot = Matrix4x4.Translate(-producer.pivot);
                 if (producer.Empty) waitingModel = producer;
                 if (materials == null || materials.Length == 0 || !materials[0])
                 {
@@ -139,11 +137,7 @@ namespace LiberaFx.Unity
             if (count > 1000000)
                 throw new InvalidOperationException("CPU particle count exceeds the native system capacity limit.");
             var total = (int)count;
-            if (waitingModel != null && !waitingModel.Empty)
-            {
-                pivot = Matrix4x4.Translate(-waitingModel.pivot);
-                waitingModel = null;
-            }
+            if (waitingModel != null && !waitingModel.Empty) waitingModel = null;
             if (waitingModel != null) total = 0; // nothing to draw yet
             // Effect world is the host world under the coordinate basis, relative to O (#144 stage 5); an unconnected Draw Matrix is identity
             // (the owner's transform is applied only when the graph wires Owner Matrix).
@@ -153,7 +147,7 @@ namespace LiberaFx.Unity
             // model and Unreal. Identity under the default Unity basis.
             var hostLinear = effectToWorld;
             hostLinear.SetColumn(3, new Vector4(0, 0, 0, 1));
-            var meshToEffect = hostLinear.inverse * pivot;
+            var meshToEffect = hostLinear.inverse;
             var drawMatrix = definition.drawRows != null
                 ? LiberaFxRenderScope.ReadDrawTransform(host, containerId == null, containerId, instanceId, definition.drawRows)
                 : Matrix4x4.identity;

@@ -45,10 +45,11 @@ namespace LiberaFx.Unity
             LiberaFxPreparedRenderNode model = null;
             LiberaFxPreparedMetaballMaterial metaballMaterial = null, decalMaterial = null;
             ParticleSpriteAnimation spriteAnimation = null;
-            // #181: a Procedural Model on the Model pin: the scope's mesh, drawn with its Procedural Material or white.
+            // #181: a Procedural Model on the Model pin: the scope's mesh, drawn with its Procedural Material or white, or with an
+            // Engine Material (#380): then model has the material and no mesh.
             var proceduralModel = isModel && (renderer.flags & NativeDescriptions.RendererHasProceduralModel) != 0
                 ? NativeDescriptions.Guid(renderer.proceduralModel) : null;
-            if (isModel && proceduralModel == null)
+            if (isModel && (proceduralModel == null || renderer.modelMaterialCount != 0))
             {
                 // A GPU Model Renderer draws its model (after Core's Material pin merge) with the model's materials.
                 model = ResolveRenderNode(new LiberaFxRenderNodePayload
@@ -59,8 +60,8 @@ namespace LiberaFx.Unity
                     materials = RendererMaterials(payload, index, NativeDescriptions.ListModelMaterials, renderer.modelMaterialCount),
                     textures = RendererTextures(payload, index, NativeDescriptions.ListModelTextures, renderer.modelTextureCount),
                     inputs = RendererInputs(payload, index, NativeDescriptions.ListModelInputs, renderer.modelInputCount)
-                }, false);
-                if (model.mesh == null)
+                }, false, proceduralModel != null);
+                if (model.mesh == null && proceduralModel == null)
                     throw new InvalidOperationException("Unity GPU model renderer " + nodeId + " requires a bound Unity Mesh.");
             }
             else if (isMetaball)
@@ -180,7 +181,7 @@ namespace LiberaFx.Unity
                 metaballVoxelSize = (float)renderer.metaballVoxelSize,
                 metaballMaxGridResolution = (int)renderer.metaballMaxGridResolution,
                 generatedResources = generated,
-                model = model, // null for a Procedural Model (configured from the scope's resources)
+                model = model, // null for a Procedural Model without an Engine Material
                 proceduralModel = proceduralModel,
                 proceduralModelMaterial = proceduralModel != null ? proceduralMaterial : null,
                 // The render configuration's bindings of this program, matched to it by Core.

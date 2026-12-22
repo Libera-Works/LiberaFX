@@ -18,6 +18,10 @@ public static class ParticleModelPayload
         inputs = Placement(), textures = Array.Empty<object>(), billboard = false
     };
 
+    /// <summary>#380: whether an Engine Material names a slot other than 0, the only one of a Procedural Model.</summary>
+    public static bool NamesOtherSlots(GraphNodeSnapshot material) => GraphNodeDefinition.Find(material.Kind) is { TypeName: "EngineMaterial" } definition &&
+        RenderNodeSchema.ReadMaterials(RenderNodeSchema.Effective(definition, material.Parameters), material.Parameters).Any(slot => slot.Slot != 0);
+
     // The fixed placement inputs every engine's model draw reads; each particle replaces them with its Render Graph.
     private static List<object> Placement() => new[] { ("position", new double[] { 0, 0, 0 }), ("rotation", new double[] { 0, 0, 0 }),
         ("scale", new double[] { 1, 1, 1 }), ("tint", new double[] { 1, 1, 1, 1 }) }

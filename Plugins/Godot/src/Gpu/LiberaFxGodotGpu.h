@@ -50,9 +50,10 @@ struct GpuModelInput final {
 class PackageGpuRenderer final {
 public:
     // resolveModel turns a GPU Model Renderer's model (as Core describes it) into its mesh with material overrides.
-    // inputs receives the model's graph-driven Material pin inputs.
+    // inputs receives the model's graph-driven Material pin inputs. A Procedural Model (#380) has no mesh here: material
+    // receives the Engine Material of its one surface, if it has one.
     using ModelResolver = std::function<Result(const draw::Model& model, godot::Ref<godot::Mesh>& mesh,
-        std::vector<GpuModelInput>& inputs)>;
+        godot::Ref<godot::Material>& material, std::vector<GpuModelInput>& inputs)>;
     // resolveSpriteMaterial reads a GPU Sprite Renderer's material against the player's bindings
     // (without it only built-in and procedural sprite materials resolve).
     using SpriteMaterialResolver = std::function<Result(const sprites::MaterialSource& renderer, sprites::MaterialChoice& choice)>;

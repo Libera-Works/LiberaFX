@@ -22,8 +22,7 @@ namespace liberafx::godot_adapter {
 
 auto PackageRenderRenderer::cpuSpriteOnGpu(const CpuParticleDraw& draw, const CpuParticleRenderInstance& renderable) -> bool
 {
-    // #285 stage 2: a model with its mesh (a Procedural Model's mesh is placed around its pivot, which the
-    // model-instances kernel does not take: it stays on the CPU path).
+    // #285 stage 2: a model with its mesh. A Procedural Model stays on the CPU path: it gets no GPU program.
     const auto drawable = draw.model ? draw.proceduralModel.empty() && renderable.modelMesh.is_valid()
                                      : renderable.drawMaterial.is_valid();
     if (!renderable.gpuSprites || !draw.gpuProgram || draw.metaball || draw.decal || !drawable || !gpu_detail::cpuSpritesOnGpu())

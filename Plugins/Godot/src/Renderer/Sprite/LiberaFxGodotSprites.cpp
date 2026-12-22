@@ -262,10 +262,8 @@ const vec4 libera_custom0 = vec4(0.0);
 const vec4 libera_custom1 = vec4(0.0);
 const vec4 libera_custom2 = vec4(0.0);
 #endif
-uniform vec3 libera_pivot; // #181 GPU models: the Procedural Model's pivot (CPU models move it in their transforms)
 void vertex() {
     libera_color = INSTANCE_CUSTOM;
-    VERTEX -= libera_pivot;
 #ifdef LIBERA_MODEL_VALUES
     libera_time = LIBERA_PARAMETER(libera_ParticleTime);
     // The custom lanes are in the parameters a model has no other use for; zero where none is passed.

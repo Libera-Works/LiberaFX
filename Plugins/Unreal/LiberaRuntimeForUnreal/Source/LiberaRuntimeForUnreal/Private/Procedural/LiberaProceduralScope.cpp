@@ -50,6 +50,7 @@ struct FLiberaProceduralScope::FImpl
         // #181: the static mesh a GPU Model Renderer instances, and the revisions it was built from.
         TStrongObjectPtr<UStaticMesh> GpuMesh;
         uint64 GpuMeshVertexRevision = 0, GpuMeshIndexRevision = 0;
+        FVector3f GpuMeshPivot = FVector3f::ZeroVector; // the vertices are relative to it, and it can move alone
         FVector Pivot = FVector::ZeroVector;
         FBoxSphereBounds Bounds;
         // #162: the host basis the model's vertices were converted with (part of the cache key).
@@ -481,13 +482,13 @@ UStaticMesh* FLiberaProceduralScope::GetModelMesh(const FString& resourceId, FSt
         error = TEXT("A Model Renderer's Procedural Model has no triangles.");
         return nullptr;
     }
+    const auto& basis = resource.Basis;
+    const auto pivot = FVector3f(FImpl::Convert(basis, view.pivot));
     if (resource.GpuMesh.IsValid() && resource.GpuMeshVertexRevision == view.vertexRevision &&
-        resource.GpuMeshIndexRevision == view.indexRevision)
+        resource.GpuMeshIndexRevision == view.indexRevision && resource.GpuMeshPivot == pivot)
         return resource.GpuMesh.Get();
     // The same conversion as Upload (host basis, winding), with the pivot moved to the instance origin: an
     // instance's transform then places the model by its pivot.
-    const auto& basis = resource.Basis;
-    const auto pivot = FVector3f(FImpl::Convert(basis, view.pivot));
     const auto mirrors = FImpl::Mirrors(basis);
     auto description = FMeshDescription{};
     auto attributes = FStaticMeshAttributes(description);
@@ -531,5 +532,6 @@ UStaticMesh* FLiberaProceduralScope::GetModelMesh(const FString& resourceId, FSt
     resource.GpuMesh.Reset(mesh);
     resource.GpuMeshVertexRevision = view.vertexRevision;
     resource.GpuMeshIndexRevision = view.indexRevision;
+    resource.GpuMeshPivot = pivot;
     return mesh;
 }

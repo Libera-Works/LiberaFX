@@ -121,8 +121,9 @@ struct EmitterConfig {
     GpuConstraintConfig constraints;
     draw::Model modelSource;
     // #181: a Procedural Model on the Model pin (its scope's mesh, bound by bindProceduralMaterials), drawn with
-    // proceduralMaterial or white.
+    // proceduralMaterial or white, or with modelMaterial (#380, an Engine Material: the node's override).
     std::string proceduralModel;
+    godot::Ref<godot::Material> modelMaterial;
     godot::Ref<godot::Mesh> modelMesh;
     std::vector<GpuModelInput> modelInputs;
     MatrixRows matrixRows{};
@@ -580,6 +581,8 @@ auto topologyRenderFrame(const Emitter& emitter) -> GpuTopologyRenderFrame;
 
 // Copy the model mesh and the materials its driven inputs set, for this scope (LiberaFxGodotGpuModelInputs.cpp).
 auto prepareGpuModelInputMaterials(Emitter& emitter) -> Result;
+// #380: modelMaterial with the draw's Global Order: this scope's copy changes in place, a shared one is copied.
+auto prioritizedModelMaterial(const Emitter& emitter) -> godot::Ref<godot::Material>;
 // Read this scope's driven Material pin input values and set them on its materials.
 auto updateGpuModelInputs(Emitter& emitter, SpawnableHost& host) -> Result;
 

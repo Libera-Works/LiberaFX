@@ -726,9 +726,9 @@ to the renderer. Each particle gives its model one colour from the Render Graph
 A material that ignores these values draws without that colour. The vertex
 colour is never written: it often carries packed data of your own. Statistics
 and the renderer's inspection show the route each draw took.
-A Procedural Model (CPU, GPU or Direct Model Renderer) draws with the Procedural
-Material on the Material pin, or white; the GPU Model Renderer refuses an Engine
-Material on a Procedural Model and a Procedural Material on an Engine Model.
+A Procedural Model (CPU, GPU or Direct Model Renderer) draws with the Engine
+Material or the Procedural Material on the Material pin, or white. A Procedural
+Material on an Engine Model stops the build.
 
 **Ribbons** draw with the material on the card's Material pin over a white
 texture (a Fluid 2D output can replace that texture). Bind an Engine Material

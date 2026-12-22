@@ -494,28 +494,34 @@ auto PackageRenderRenderer::applyMaterials(godot::Ref<godot::Mesh>& mesh, const 
 namespace liberafx::godot_adapter {
 auto PackageRenderRenderer::prepareModelMesh(const draw::Model& model, const MeshBindings& meshBindings,
     const TextureBindings& textureBindings, const MaterialBindings& materialBindings,
-    godot::Ref<godot::Mesh>& mesh, std::vector<GpuModelInput>& inputs) -> Result
+    godot::Ref<godot::Mesh>& mesh, godot::Ref<godot::Material>& material, std::vector<GpuModelInput>& inputs) -> Result
 {
     inputs.clear();
     // Read exactly like a CPU model renderer's model.
     auto draw = Draw{};
-    auto result = readModel(model, {}, meshBindings, textureBindings, materialBindings, nullptr, draw);
+    const auto procedural = model.assetPath.empty();
+    auto result = procedural ? readModelMaterials(model, 1, {}, textureBindings, materialBindings, nullptr, draw)
+        : readModel(model, {}, meshBindings, textureBindings, materialBindings, nullptr, draw);
     if (result != Result::Ok) return result;
-    auto found = meshBindings.find(draw.assetIdentity);
-    if (found == meshBindings.end() || !found->second.is_valid()) return Result::InvalidArgument;
-    auto prepared = found->second;
+    auto prepared = godot::Ref<godot::Mesh>{};
+    if (!procedural)
+    {
+        const auto found = meshBindings.find(draw.assetIdentity);
+        if (found == meshBindings.end() || !found->second.is_valid()) return Result::InvalidArgument;
+        prepared = found->second;
+    }
+    else if (draw.materials.empty()) return Result::InvalidBinary;
     const auto constant = hasConstantMaterials(draw); // #300
     const auto key = constant ? modelKey(prepared, draw, 0) : godot::Array{};
     if (constant)
     {
-        if (const auto shared = godot::Ref<godot::Mesh>(shared_materials::find(key)); shared.is_valid())
-        {
-            mesh = shared;
-            return Result::Ok;
-        }
+        if (procedural) material = godot::Ref<godot::Material>(shared_materials::find(key));
+        else mesh = godot::Ref<godot::Mesh>(shared_materials::find(key));
+        if (mesh.is_valid() || material.is_valid()) return Result::Ok;
     }
     auto materials = RenderInstance{};
-    result = applyMaterials(prepared, draw, materials);
+    auto surface = std::map<std::int32_t, godot::Ref<godot::Material>>{};
+    result = procedural ? prepareMaterials(draw, materials, surface) : applyMaterials(prepared, draw, materials);
     if (result != Result::Ok) return result;
     for (const auto& parameter : draw.parameters)
     {
@@ -535,7 +541,10 @@ auto PackageRenderRenderer::prepareModelMesh(const draw::Model& model, const Mes
         }
     }
     mesh = prepared;
-    if (constant) shared_materials::store(key, mesh);
+    if (procedural) material = surface.at(0);
+    // A material nobody copied is the user's own: it needs no entry.
+    if (constant && !procedural) shared_materials::store(key, mesh);
+    else if (constant && !materials.shaderMaterials.empty()) shared_materials::store(key, material);
     return Result::Ok;
 }
 }

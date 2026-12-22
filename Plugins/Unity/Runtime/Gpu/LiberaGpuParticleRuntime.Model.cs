@@ -30,17 +30,29 @@ namespace LiberaFx.Unity
         // #181: a Procedural Model's draw (its scope's mesh, whose triangles may change) and its Procedural Material.
         bool proceduralModelDraw;
         uint proceduralModelIndexCount;
-        LiberaFxProceduralResource proceduralModelPixels, proceduralModelProducer;
+        LiberaFxProceduralResource proceduralModelPixels;
         // #192: its Point Set has no points yet, so its mesh is empty.
         bool ModelIsEmpty => proceduralModelDraw && proceduralModelIndexCount == 0;
 
         // A GPU Model Renderer with a Procedural Model on its Model pin: the scope's mesh, drawn by procedural instancing
-        // with the Procedural GPU Model shader (its Procedural Material's pixels, or white, times the Render Graph colour).
-        internal void ConfigureProceduralModel(string modelId, string materialId,
+        // with the Procedural GPU Model shader (its Procedural Material's pixels, or white, times the Render Graph colour), or
+        // with engine's Engine Material (#380: its slot 0, textures and inputs, without a mesh).
+        internal void ConfigureProceduralModel(string modelId, string materialId, LiberaFxPreparedRenderNode engine,
             System.Collections.Generic.IReadOnlyDictionary<string, LiberaFxProceduralResource> procedural)
         {
             if (procedural == null || !procedural.TryGetValue(modelId, out var producer) || !producer.mesh)
                 throw new InvalidOperationException("GPU model Procedural Model is outside this resource scope.");
+            if (engine != null)
+            {
+                ConfigureModel(new LiberaFxPreparedRenderNode
+                {
+                    nodeId = engine.nodeId, mesh = producer.mesh, materials = engine.materials, textures = engine.textures,
+                    inputs = engine.inputs, materialParameterPropertyNames = engine.materialParameterPropertyNames
+                });
+                proceduralModelDraw = true;
+                proceduralModelIndexCount = producer.mesh.GetIndexCount(0);
+                return;
+            }
             LiberaFxProceduralResource pixels = null;
             if (materialId != null && (!procedural.TryGetValue(materialId, out pixels) || pixels.definition.kind != "ProceduralMaterial"))
                 throw new InvalidOperationException("GPU model Procedural Material is outside this resource scope.");
@@ -63,12 +75,10 @@ namespace LiberaFx.Unity
                 throw;
             }
             ownedModelMaterials[0] = material;
-            modelProperties[0].SetVector("_LiberaPivot", producer.pivot);
             pixels?.BindFragment(modelProperties[0]);
             proceduralModelDraw = true;
             proceduralModelIndexCount = producer.mesh.GetIndexCount(0);
             proceduralModelPixels = pixels;
-            proceduralModelProducer = producer;
         }
 
         // Each frame before a Procedural Model draws: its material's pixel program, and the draw arguments when the mesh
@@ -80,7 +90,6 @@ namespace LiberaFx.Unity
             var indices = modelMesh.GetIndexCount(0);
             if (indices == proceduralModelIndexCount) return;
             proceduralModelIndexCount = indices;
-            modelProperties[0].SetVector("_LiberaPivot", proceduralModelProducer.pivot);
             modelArgs.SetData(new[] { indices, (uint)program.capacity, modelMesh.GetIndexStart(0), modelMesh.GetBaseVertex(0), 0u });
         }
 
@@ -289,7 +298,7 @@ namespace LiberaFx.Unity
             modelMesh = null;
             ModelDrawCount = 0;
             proceduralModelDraw = false;
-            proceduralModelPixels = proceduralModelProducer = null;
+            proceduralModelPixels = null;
         }
     }
 }

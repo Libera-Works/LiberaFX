@@ -229,10 +229,18 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuRenderer(const liberafx::gpu_pay
         }
         break;
     case lbgpu::RendererKind::Model:
-        // #181: a Procedural Model of the scope, drawn with its Procedural Material or white (Core checked the pair).
+        // #181: a Procedural Model of the scope, drawn with its Procedural Material or white, or an Engine Material (#380).
         if (renderer.proceduralModel)
         {
             entry.ProceduralModel = IdText(*renderer.proceduralModel);
+            if (renderer.model && !renderer.model->materials.empty())
+            {
+                if (definition.GpuNodeIds.IsValidIndex(gpuIndex)) entry.Draw.Id = definition.GpuNodeIds[gpuIndex];
+                entry.Draw.Materials.Emplace(); // its one slot, without a material of its own
+                if (!ReadModelMaterials(*renderer.model, entry.Draw)) return false;
+                CheckInstancedUsage(entry.Draw, TEXT("model"));
+                break;
+            }
             entry.Sprite.ProceduralMaterial = procedural;
             if (!ReadProceduralModelMaster(definition, entry.Sprite)) return false;
             break;

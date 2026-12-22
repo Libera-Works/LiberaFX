@@ -78,12 +78,21 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
                 continue;
             }
             // #181: a Procedural Model's mesh exists once its scope does (bindProceduralMaterials).
+            if (!config.proceduralModel.empty() && !config.modelSource.materials.empty())
+            {
+                if (!resolveModel || resolveModel(config.modelSource, config.modelMesh, config.modelMaterial, config.modelInputs) != Result::Ok ||
+                    config.modelMaterial.is_null())
+                    return fail(error, "The GPU model renderer's material or its textures are unbound", Result::InvalidArgument);
+                material_parameters::noteUnread(config.materialParameters, material_parameters::reads(config.modelMaterial),
+                    "builtin:procedural-model", config.modelSource.materials, unreadParameters);
+                continue;
+            }
             if (!config.proceduralModel.empty())
             {
                 material_parameters::noteUnread(material_parameters::withoutOwn(config.materialParameters), false, "builtin:procedural-model", {}, unreadParameters);
                 continue;
             }
-            if (!resolveModel || resolveModel(config.modelSource, config.modelMesh, config.modelInputs) != Result::Ok || config.modelMesh.is_null())
+            if (!resolveModel || resolveModel(config.modelSource, config.modelMesh, config.modelMaterial, config.modelInputs) != Result::Ok || config.modelMesh.is_null())
                 return fail(error, "The GPU model renderer's model or materials are unbound", Result::InvalidArgument);
             material_parameters::noteUnread(config.materialParameters, material_parameters::reads(config.modelMesh),
                 config.modelSource.assetPath, config.modelSource.materials, unreadParameters);

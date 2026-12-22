@@ -1,7 +1,6 @@
 // #181: a GPU Model Renderer drawing a Procedural Model: the model's mesh by procedural instancing
 // (LiberaGpuModel.hlsl), coloured by its Procedural Material's pixel program (or its texture, or white) times the
-// mesh's vertex color and the particle's Render Graph color. _LiberaPivot moves the model's pivot to the instance
-// origin (a CPU model moves it in its per-particle matrix instead).
+// mesh's vertex color and the particle's Render Graph color. The mesh has the model's pivot at its origin.
 Shader "Libera/Procedural GPU Model"
 {
     Properties
@@ -12,7 +11,6 @@ Shader "Libera/Procedural GPU Model"
         [HideInInspector] _ResultInput ("Pixel program result", Integer) = 0
         _MainTex ("Generated texture", 2D) = "white" {}
         _Emission ("Emission", Float) = 1
-        _LiberaPivot ("Pivot", Vector) = (0,0,0,0)
         [HideInInspector] _SrcBlend ("Source blend", Float) = 5
         [Enum(UnityEngine.Rendering.BlendMode)] _DstBlend ("Destination blend", Float) = 10
         [HideInInspector] _ZWrite ("Depth write", Float) = 0
@@ -30,7 +28,6 @@ Shader "Libera/Procedural GPU Model"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
             CBUFFER_START(UnityPerMaterial)
             float _Emission;
-            float4 _LiberaPivot;
             CBUFFER_END
             #include "LiberaPixelProgram.hlsl"
             #include "LiberaModelParticle.hlsl"
@@ -45,7 +42,7 @@ Shader "Libera/Procedural GPU Model"
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 Pixel output;
-                float3 local = input.position.xyz - _LiberaPivot.xyz;
+                float3 local = input.position.xyz;
                 output.position = TransformObjectToHClip(local);
                 output.view = TransformWorldToView(TransformObjectToWorld(local));
                 output.uv = input.uv; output.color = input.color * LiberaGpuModelCustomData();
@@ -120,7 +117,6 @@ Shader "Libera/Procedural GPU Model"
             #include "../LiberaGpuModel.hlsl"
             sampler2D _MainTex;
             float _Emission;
-            float4 _LiberaPivot;
             #include "LiberaPixelProgram.hlsl"
             #include "LiberaModelParticle.hlsl"
             #include "LiberaSceneView.hlsl"
@@ -134,7 +130,7 @@ Shader "Libera/Procedural GPU Model"
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 Pixel output;
-                float4 local = float4(input.position.xyz - _LiberaPivot.xyz, 1);
+                float4 local = float4(input.position.xyz, 1);
                 output.position=UnityObjectToClipPos(local);
                 output.view=UnityObjectToViewPos(local);
                 output.uv=input.uv; output.color=input.color*LiberaGpuModelCustomData();

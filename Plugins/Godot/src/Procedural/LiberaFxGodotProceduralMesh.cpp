@@ -42,6 +42,7 @@ auto ProceduralMesh::initialize(const LiberaProceduralModelView& view, const Coo
     vertexCount_ = view.vertexCount; indexCount_ = view.indexCount;
     if (mesh_.is_null()) mesh_.instantiate();
     if (vertexCount_ == 0) return true;
+    pivot_ = position(view.pivot);
     auto vertices = PackedVector3Array{}, normals = PackedVector3Array{};
     auto tangents = PackedFloat32Array{};
     auto uv = PackedVector2Array{}, uv2 = PackedVector2Array{};
@@ -51,7 +52,7 @@ auto ProceduralMesh::initialize(const LiberaProceduralModelView& view, const Coo
     for (auto i = 0u; i < vertexCount_; ++i)
     {
         const auto& v = view.vertices[i];
-        vertices.set(i, position(v.position));
+        vertices.set(i, position(v.position) - pivot_);
         normals.set(i, direction(v.normal));
         const auto tangent = direction(v.tangent);
         for (auto c = 0u; c < 3; ++c)
@@ -108,8 +109,10 @@ auto ProceduralMesh::update(const LiberaProceduralModelView& view) -> bool
     {
         return false;
     }
-    if (vertexRevision_ != view.vertexRevision)
+    const auto pivot = position(view.pivot);
+    if (vertexRevision_ != view.vertexRevision || pivot_ != pivot)
     {
+        pivot_ = pivot;
         auto* vertices = vertices_.ptrw(); auto* attributes = attributes_.ptrw();
         const auto packOct = [](std::uint8_t* output, const Vector2& oct)
         {
@@ -120,7 +123,7 @@ auto ProceduralMesh::update(const LiberaProceduralModelView& view) -> bool
         for (auto i = 0u; i < vertexCount_; ++i)
         {
             const auto& v = view.vertices[i];
-            const auto at = position(v.position);
+            const auto at = position(v.position) - pivot;
             const float lanes[3] = {static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.z)};
             std::memcpy(vertices + i * vertexStride_ + positionOffset_, lanes, 12);
             packOct(vertices + normalOffset_ + i * normalStride_, direction(v.normal).octahedron_encode());
@@ -160,10 +163,9 @@ auto ProceduralMesh::update(const LiberaProceduralModelView& view) -> bool
         indexRevision_ = view.indexRevision;
     }
     // The bounds corners turn with the axes (a negated axis swaps its minimum and maximum).
-    auto box = AABB(position(view.boundsMin), Vector3{});
-    box.expand_to(position(view.boundsMax));
+    auto box = AABB(position(view.boundsMin) - pivot, Vector3{});
+    box.expand_to(position(view.boundsMax) - pivot);
     mesh_->set_custom_aabb(box);
-    pivot_ = position(view.pivot);
     return true;
 }
 }

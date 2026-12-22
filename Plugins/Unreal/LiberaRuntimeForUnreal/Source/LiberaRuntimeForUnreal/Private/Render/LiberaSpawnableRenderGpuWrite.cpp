@@ -81,11 +81,20 @@ bool FLiberaSpawnableRenderState::FImpl::CreateGpuProceduralModel(FInstance& ins
 {
     const auto& model = instance.Definition->GpuModels[index];
     auto* runtime = GpuModelRuntime(instance, model.GpuIndex);
-    auto* material = instance.GpuSpriteMaterials[index].IsValid() ? instance.GpuSpriteMaterials[index].Get()
-        : MakeSpriteMaterial(model.Sprite);
-    if (!runtime || !material) return Fail(TEXT("Could not create a GPU Procedural Model material."));
-    material->SetScalarParameterValue(TEXT("ParticleValuesEnabled"), LiberaInstanceParameters::ModelValues(model.Sprite.Parameters));
-    auto overrides = TArray<TObjectPtr<UMaterialInterface>>{material};
+    // A mesh made again keeps its material: its own Engine Material (#380), or the master of the Procedural Materials.
+    auto& materials = instance.GpuModelMaterials[index];
+    if (!model.Draw.Materials.IsEmpty())
+    {
+        if (materials.IsEmpty() && !MakeModelMaterials(model.Draw, materials)) return false;
+    }
+    else if (auto* material = instance.GpuSpriteMaterials[index].IsValid() ? instance.GpuSpriteMaterials[index].Get() : MakeSpriteMaterial(model.Sprite))
+    {
+        material->SetScalarParameterValue(TEXT("ParticleValuesEnabled"), LiberaInstanceParameters::ModelValues(model.Sprite.Parameters));
+        materials = {TStrongObjectPtr<UMaterialInterface>(material)};
+        instance.GpuSpriteMaterials[index].Reset(material);
+    }
+    if (!runtime || materials.IsEmpty()) return Fail(TEXT("Could not create a GPU Procedural Model material."));
+    auto overrides = TArray<TObjectPtr<UMaterialInterface>>{materials[0].Get()};
     auto primitive = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
     primitive->Placement = InstancePlacement(model.Placement, instance);
     primitive->bVertexOffset = LiberaInstanceParameters::MovesVertices(model.Sprite.Parameters);
@@ -93,8 +102,6 @@ bool FLiberaSpawnableRenderState::FImpl::CreateGpuProceduralModel(FInstance& ins
             LiberaInstanceParameters::ExtraFloats(model.Sprite.Parameters, 0)))
         return Fail(TEXT("Could not register a GPU Procedural Model primitive."));
     instance.GpuModels[index] = MoveTemp(primitive);
-    instance.GpuModelMaterials[index] = {TStrongObjectPtr<UMaterialInterface>(material)};
-    instance.GpuSpriteMaterials[index].Reset(material);
     if (instance.GpuProceduralMeshes.Num() <= index) instance.GpuProceduralMeshes.SetNum(index + 1);
     instance.GpuProceduralMeshes[index] = mesh;
     return true;
@@ -291,7 +298,7 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                 }
                 continue;
             }
-            if (!model.bSprite && model.ProceduralModel.IsEmpty() && instance->GpuModelMaterials.IsValidIndex(index) &&
+            if (!model.bSprite && !model.Draw.Materials.IsEmpty() && instance->GpuModelMaterials.IsValidIndex(index) &&
                 !UpdateModelMaterialInputs(*instance, model.Draw, instance->GpuModelMaterials[index]))
             {
                 continue;

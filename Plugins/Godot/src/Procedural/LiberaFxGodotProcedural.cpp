@@ -507,7 +507,7 @@ auto ProceduralPackageRenderer::resolveResourceTexture(const std::uint8_t* conta
 }
 
 auto ProceduralPackageRenderer::resolveModelMesh(const std::uint8_t* container, std::uint64_t instance,
-    const std::string& resourceId, godot::Ref<godot::Mesh>& mesh, godot::Vector3& pivot) const -> bool
+    const std::string& resourceId, godot::Ref<godot::Mesh>& mesh) const -> bool
 {
     if (!impl_) return false;
     auto target = procedural_godot::Id{};
@@ -517,7 +517,6 @@ auto ProceduralPackageRenderer::resolveModelMesh(const std::uint8_t* container, 
         const auto found = scope->resources.find(resourceId);
         if (found == scope->resources.end() || !found->second || !found->second->mesh) return false;
         mesh = found->second->mesh->mesh();
-        pivot = found->second->mesh->pivot();
         return mesh.is_valid();
     }
     return false;

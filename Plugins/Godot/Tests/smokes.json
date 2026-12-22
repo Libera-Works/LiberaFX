@@ -2847,6 +2847,10 @@
           "to": "world-direct-shape.lfxp"
         },
         {
+          "from": "material-parameters/world-gpu-shape.lfxp",
+          "to": "world-gpu-shape.lfxp"
+        },
+        {
           "from": "material-parameters/surface-cpu-sprite.lfxp",
           "to": "surface-cpu-sprite.lfxp"
         },

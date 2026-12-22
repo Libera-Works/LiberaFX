@@ -54,7 +54,7 @@ namespace LiberaFx.Unity
         }
         internal Mesh mesh;
         internal Texture texture; // its own RenderTexture, or the asset of definition.file
-        internal Vector3 pivot;
+        private Vector3 pivot; // what the vertices were moved by (#380): the pivot is the mesh's origin, as in Unreal and Godot
         internal ulong revision;
         private readonly List<LiberaFxProceduralResource> dependencies = new List<LiberaFxProceduralResource>();
         private readonly Texture[] fragmentTextures = new Texture[4];
@@ -340,14 +340,16 @@ namespace LiberaFx.Unity
             if (view.vertexCount != uploadVertices.Length || view.indexCount != indices.Length)
                 throw new InvalidOperationException("Procedural topology changed during playback.");
             var flags = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices;
-            if (vertexRevision != view.vertexRevision)
+            var origin = hostLinear.MultiplyPoint3x4(view.pivot);
+            if (vertexRevision != view.vertexRevision || pivot != origin)
             {
+                pivot = origin;
                 var vertices = (LiberaProceduralVertex*)view.vertices;
                 for (var i = 0; i < uploadVertices.Length; ++i)
                 {
                     var v = vertices[i];
                     var tangent = hostLinear.MultiplyVector(new Vector3(v.tangent.x, v.tangent.y, v.tangent.z)).normalized;
-                    uploadVertices[i] = new UploadVertex { position = hostLinear.MultiplyPoint3x4(v.position),
+                    uploadVertices[i] = new UploadVertex { position = hostLinear.MultiplyPoint3x4(v.position) - origin,
                         normal = hostLinear.MultiplyVector(v.normal).normalized,
                         tangent = new Vector4(tangent.x, tangent.y, tangent.z, mirrors ? -v.tangent.w : v.tangent.w),
                         color = v.color, uv = v.uv, uv2 = v.uv2 };
@@ -363,10 +365,10 @@ namespace LiberaFx.Unity
                 mesh.subMeshCount = 1;
                 mesh.SetSubMesh(0, new SubMeshDescriptor(0, indices.Length, MeshTopology.Triangles), flags);
             }
-            var bounds = new Bounds(hostLinear.MultiplyPoint3x4(view.boundsMin), Vector3.zero);
-            bounds.Encapsulate(hostLinear.MultiplyPoint3x4(view.boundsMax));
+            var bounds = new Bounds(hostLinear.MultiplyPoint3x4(view.boundsMin) - origin, Vector3.zero);
+            bounds.Encapsulate(hostLinear.MultiplyPoint3x4(view.boundsMax) - origin);
             mesh.bounds = bounds;
-            pivot = hostLinear.MultiplyPoint3x4(view.pivot); ++revision;
+            ++revision;
         }
         public void Dispose()
         {

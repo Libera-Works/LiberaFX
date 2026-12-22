@@ -148,8 +148,7 @@ public static partial class CpuParticleCompilation
                 if (proceduralModel is null && material.Procedural is not null)
                     throw new InvalidDataException($"Model renderer '{draw.Name}': a Procedural Material colours a Procedural Model; an Engine Model takes an Engine Material.");
                 // #380: an Engine Material on a Procedural Model draws it; the generated mesh has one slot.
-                if (proceduralModel is not null && material.Engine is { } engine && RenderNodeSchema.ReadMaterials(
-                        RenderNodeSchema.Effective(GraphNodeDefinition.Find(engine.Kind)!, engine.Parameters), engine.Parameters).Any(slot => slot.Slot != 0))
+                if (proceduralModel is not null && material.Engine is { } engine && ParticleModelPayload.NamesOtherSlots(engine))
                     throw new InvalidDataException($"Model renderer '{draw.Name}': a Procedural Model has one material slot (0), and its Engine Material names another one.");
                 object payload = proceduralModel is not null ? ParticleModelPayload.Procedural(draw.Id)
                     : modelSource is not null && GraphNodeDefinition.Find(modelSource.Kind)?.TypeName == "EngineModel"

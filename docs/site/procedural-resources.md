@@ -39,8 +39,7 @@ This editor capture shows how to select a step and edit its settings. It shows t
    **+ Add Renderer**, and connect the model output to the **Model** pin that
    appears on the Direct Draw node (the same pin also takes an **Engine Model**).
    CPU and GPU particles have Model renderers with the same pin (on the particle
-   node, named *card name: Model*). On a GPU Model Renderer a Procedural Model
-   takes a Procedural Material or none, not an Engine Material.
+   node, named *card name: Model*).
 4. Connect texture outputs to a material's **Texture 0**–**Texture 3** inputs and use
    **TextureSample** operations in the material. Connect the material output
    to a renderer's **Material** pin: every Sprite, Model, Metaball and Ribbon

@@ -21,8 +21,8 @@ namespace LiberaFx.Tests;
 //                                              one of LIBERA FX's own parameters must show its default
 //   world-{cpu,gpu}-{sprite,model}.lfxp        the two world ports (#375, docs/design/material-axes.md): World Offset and World Direction
 //                                              are both the way from the particle to WorldMarker, in effect axes and metres
-//   world-{cpu,direct}-shape.lfxp              the same Engine Material on LIBERA FX's own box of one metre (#380), of a particle and of a Direct Draw:
-//                                              the CPU one must look like world-cpu-model
+//   world-{cpu,direct,gpu}-shape.lfxp          the same Engine Material on LIBERA FX's own box of one metre (#380), of a particle and of a Direct Draw:
+//                                              the particles' must look like world-{cpu,gpu}-model
 //   color-{cpu,gpu}-{sprite,model}.lfxp        a Procedural Material whose colour is its Particle Color, on red particles that
 //                                              the Render Graph draws white: white where the node gives the draw's colour after
 //                                              the Render Graph (the rule), red where it gives the particle's own
@@ -131,9 +131,9 @@ internal static partial class MaterialParameterFixtures
         return RibbonTestGraphs.Direct(new GraphSnapshot(nodes, edges) { AutoDestroyWhenIdle = false });
     }
 
-    private static readonly string[] Shapes = ["cpu-shape", "direct-shape"];
+    private static readonly string[] Shapes = ["cpu-shape", "direct-shape", "gpu-shape"];
 
-    /// <summary>#380 an Engine Material on a Procedural Model (its default: a box of one metre): a particle's, as Graph("cpu-model") has it,
+    /// <summary>#380 an Engine Material on a Procedural Model (its default: a box of one metre): a particle's, as Graph("{cpu,gpu}-model") has it,
     /// or one Direct Draw. slot: the material slot of the Engine Material.</summary>
     private static GraphSnapshot ShapeGraph(string renderer, string names, int slot = 0)
     {
@@ -146,7 +146,7 @@ internal static partial class MaterialParameterFixtures
             modelPin = model;
             system = Changed(Node("DirectDraw") with { ChildGraph = child }, CpuParticleSchema.IsRenderer, node => Parameterized(node, names));
         }
-        else (system, materialPin, modelPin) = Cpu(true, names);
+        else (system, materialPin, modelPin) = renderer.StartsWith("gpu", StringComparison.Ordinal) ? Gpu(true, names) : Cpu(true, names);
         var owner = Node("OwnerMatrix");
         var material = Node("EngineMaterial", Parameter("materialSchema", "string",
             RenderNodeSchema.EncodeMaterials([new EngineMaterial(slot, MaterialPath, "M_Parameters", [])])));
@@ -520,10 +520,13 @@ internal static partial class MaterialParameterFixtures
         // #380: an Engine Material on a Procedural Model draws, with its parameters; the model has one slot.
         foreach (var renderer in Shapes)
         {
-            var entry = JsonDocument.Parse(Encoding.UTF8.GetString(SpawnableGroupPackage.Compile(ShapeGraph(renderer, WorldPorts)).RootRenderConfiguration))
-                .RootElement.GetProperty("cpuParticles")[0];
+            var package = SpawnableGroupPackage.Compile(ShapeGraph(renderer, WorldPorts));
+            var gpu = renderer.StartsWith("gpu", StringComparison.Ordinal);
+            var entry = gpu
+                ? JsonDocument.Parse(package.RootGpuPrograms).RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0]
+                : JsonDocument.Parse(Encoding.UTF8.GetString(package.RootRenderConfiguration)).RootElement.GetProperty("cpuParticles")[0];
             Require(entry.TryGetProperty("proceduralModel", out var shape) && shape.ValueKind == JsonValueKind.String &&
-                entry.GetProperty("materials")[0].GetProperty("path").GetString() == MaterialPath, renderer + ": the shape and its Engine Material");
+                (gpu ? entry.GetProperty("model") : entry).GetProperty("materials")[0].GetProperty("path").GetString() == MaterialPath, renderer + ": the shape and its Engine Material");
             Require(entry.GetProperty("materialParameters").GetArrayLength() > 0, renderer + ": the material's parameters are passed");
             Refused(MaterialParameterList.Current, ShapeGraph(renderer, "", slot: 1), "has one material slot");
         }

@@ -129,7 +129,7 @@ namespace LiberaFx.Unity.Editor
                 LiberaVerification.End(exit);
             }
         }
-        // The mesh that is drawn has the vertices that Core gives in the editor, in the same order.
+        // The mesh that is drawn has the vertices that Core gives in the editor, in the same order, all moved by the model's pivot.
         private static float[][] Numbers(string path) => File.ReadAllLines(path)
             .Select(line => line.Split(' ').Select(part => float.Parse(part, System.Globalization.CultureInfo.InvariantCulture)).ToArray()).ToArray();
         private static async Task HasCoreVertices(GameObject owner, string name, string fixture, Camera camera, RenderTexture target, Texture2D image, string output)
@@ -168,7 +168,7 @@ namespace LiberaFx.Unity.Editor
             Require(drawn.Count(c => c.r > 2 || c.g > 2 || c.b > 2) > 20, name + " produced no visible pixels.");
             var made = Resources.FindObjectsOfTypeAll<Mesh>().Where(mesh => mesh.vertexCount == wanted.Length && mesh.isReadable).Select(mesh => mesh.vertices).ToArray();
             Require(made.Length > 0, "No mesh of " + wanted.Length + " vertices.");
-            var apart = made.Min(vertices => vertices.Zip(wanted, (a, b) => (a - b).magnitude).Max());
+            var apart = made.Min(vertices => vertices.Zip(wanted, (a, b) => (a - vertices[0] - (b - wanted[0])).magnitude).Max());
             Require(apart < 1e-5f, name + ": a vertex is " + apart + " m from the place that Core gives.");
             Debug.Log("LIBERAFX SWEEP VERTICES " + name + " " + wanted.Length + " apart " + apart);
             Require(player.Stop() == NativeResult.Ok, "Stop failed.");

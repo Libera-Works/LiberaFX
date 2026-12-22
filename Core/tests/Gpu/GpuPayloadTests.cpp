@@ -664,6 +664,36 @@ void rendererRules()
         require(read(twice, payload, &error) == Result::Ok);
         require(payload.programs[0].renderers.size() == 2 && payload.programs[0].renderers[1].flowId == "render2");
     }
+    {
+        // #181, #380: a Procedural Model draws with one engine material on slot 0, or a procedural material, or white.
+        const auto model = [](const std::string& assetPath, const std::string& materials, const std::string& ids) {
+            auto out = withPrograms(spriteOutputs, R"([{"id":"position","offset":0,"width":3},{"id":"xAxis","offset":3,"width":3},)"
+                R"({"id":"yAxis","offset":6,"width":3},{"id":"zAxis","offset":9,"width":3},{"id":"scale","offset":12,"width":3},)"
+                R"({"id":"color","offset":15,"width":4}])");
+            out.programs = replace(out.programs, R"("stride":16)", R"("stride":20)");
+            out.programs = replace(out.programs, R"("renderer":"builtin:sprite")", R"("renderer":"builtin:model","model":{"assetPath":")" +
+                assetPath + R"(","materials":[)" + materials + R"(]})" + ids);
+            return out;
+        };
+        const auto shape = R"(,"proceduralModel":")" + row1 + R"(")";
+        const auto pixels = R"(,"proceduralMaterial":")" + row1 + R"(")";
+        const auto first = std::string(R"({"slot":0,"path":"res://a.tres"})"), second = std::string(R"({"slot":1,"path":"res://b.tres"})");
+        auto payload = ScopePayload{};
+        auto error = draw::DescribeError{};
+        const auto result = read(model("", first, shape), payload, &error);
+        if (result != Result::Ok) std::fprintf(stderr, "%s\n", error.message.c_str());
+        require(result == Result::Ok);
+        const auto& drawn = payload.programs[0].renderers[0];
+        require(drawn.proceduralModel && !drawn.proceduralMaterial && drawn.model->materials.size() == 1 &&
+            drawn.model->materials[0].path == "res://a.tres");
+        require(read(model("", "", shape), payload) == Result::Ok && read(model("", "", shape + pixels), payload) == Result::Ok);
+        require(read(model("res://a.tres", first + "," + second, ""), payload) == Result::Ok);
+        rejects(model("", second, shape), "one material, on slot 0");
+        rejects(model("", first + "," + second, shape), "one material, on slot 0");
+        rejects(model("", first, shape + pixels), "one material, on slot 0");
+        rejects(model("res://a.tres", "", shape), "no model asset");
+        rejects(model("res://a.tres", "", pixels), "an Engine Model");
+    }
     // Render-stage uniforms: 13..23 for particle renderers; 24 only for ribbons.
     rejects(withPrograms(base64(renderPacket()), base64(renderPacket(24))), "unsupported instruction");
 

@@ -815,7 +815,11 @@ public static class GpuProgramDeliveryService
     /// slots, textures and inputs) and, for a Model renderer, its Model pin (an Engine Model beside the GPU Particle).
     /// </summary>
     private sealed record GpuRendererPinData(Guid? ProceduralMaterial, GpuDrawMaterialData? Engine, GraphNodeSnapshot? EngineModel,
-        Guid? ProceduralModel, IRenderResourceBindingContext? Resources, ILookup<Guid, GraphConnectionSnapshot> Incoming, ProceduralRecipe? Recipe);
+        Guid? ProceduralModel, IRenderResourceBindingContext? Resources, ILookup<Guid, GraphConnectionSnapshot> Incoming, ProceduralRecipe? Recipe)
+    {
+        /// <summary>The Engine Material names a slot other than 0.</summary>
+        public bool OtherSlots { get; init; }
+    }
 
     private static GpuRendererPinData RendererPins(GraphNodeSnapshot gpu, GraphSnapshot child, GraphNodeSnapshot renderer,
         IReadOnlyDictionary<Guid, GraphNodeSnapshot> flatNodes, ILookup<Guid, GraphConnectionSnapshot> flatIncoming,
@@ -836,7 +840,10 @@ public static class GpuProgramDeliveryService
             model is not null && GraphNodeDefinition.Find(model.Kind)?.TypeName == "EngineModel" ? model : null,
             modelPin is null ? null : ProceduralProgramBindings.Source(gpu, modelPin, "ProceduralModel", flatNodes, flatIncoming, scopes),
             resources, flatIncoming, procedural is { } source && flatNodes.TryGetValue(source, out var recipe)
-                ? ProceduralResourceSchema.ReadEffective(recipe) : null);
+                ? ProceduralResourceSchema.ReadEffective(recipe) : null)
+        {
+            OtherSlots = material is not null && ParticleModelPayload.NamesOtherSlots(material)
+        };
     }
 
     private static GpuProgramDelivery CreateDelivery(Guid nodeId, GraphSnapshot? child, GpuEditorState state,
@@ -876,7 +883,7 @@ public static class GpuProgramDeliveryService
             var renderGraph = GpuRenderGraph.Compile(renderer, state);
             // #285 why this renderer depends on the camera (its Render Graph's view inputs, a View Depth / Distance sort).
             var materialParameters = MaterialParameterPins.Payload(renderer, renderGraph.Outputs.Select(output => (output.Id, output.Offset)),
-                engineMaterial: proceduralMaterial is null && pin?.ProceduralModel is null && (drawMaterials is not null || pin?.EngineModel is not null)); // #300
+                engineMaterial: proceduralMaterial is null && (drawMaterials is not null || pin?.EngineModel is not null)); // #300
             var viewBits = (uint)ViewDependenceRules.Of(RenderGraphCompilation.Lower(renderer).Inputs, ParticleSort.Resolve(renderer));
             var target = RenderTargets.Resolve(renderer);
             var bounds = RendererBounds.Resolve(renderer, gpu: true);
@@ -885,16 +892,16 @@ public static class GpuProgramDeliveryService
             if (settings.Renderer == GpuSpriteRenderer.Model)
             {
                 // A model at each live particle, placed by the Render Graph. #181: a Procedural Model on its Model pin draws
-                // with a Procedural Material (or white); an Engine Model with its own slots, or an Engine Material's.
+                // with a Procedural Material, an Engine Material (#380) or white; an Engine Model with its own slots, or an Engine Material's.
                 if (pin?.ProceduralModel is { } proceduralModel)
                 {
-                    if (drawMaterials is not null)
-                        throw new InvalidDataException($"GPU Model Renderer '{renderer.Name}': a Procedural Model draws with a Procedural Material (or none); an Engine Material needs an Engine Model.");
+                    if (drawMaterials is not null && pin.OtherSlots)
+                        throw new InvalidDataException($"GPU Model Renderer '{renderer.Name}': a Procedural Model has one material slot (0), and its Engine Material names another one.");
                     return new GpuRendererBinding(f.Id, "builtin:model", proceduralMaterial is not null ? SpriteMaterial.Procedural : settings.Material,
                         settings.SizeScale, ProceduralMaterial: linkedMaterial, RenderGraph: renderGraph)
                     {
                         MaterialParameters = materialParameters,
-                        Model = ParticleModelPayload.Procedural(renderer.Id),
+                        Model = WithMaterialPin(ParticleModelPayload.Procedural(renderer.Id), drawMaterials),
                         ProceduralModel = proceduralModel,
                         Target = target,
                         ViewDependent = viewBits, // #285

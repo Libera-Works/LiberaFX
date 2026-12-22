@@ -86,7 +86,7 @@ func has_core_vertices(viewport: SubViewport, output: String, sample: String) ->
 			continue
 		var most := 0.0
 		for i in range(made.size()):
-			most = maxf(most, made[i].distance_to(wanted[i]))
+			most = maxf(most, (made[i] - made[0]).distance_to(wanted[i] - wanted[0])) # all moved by the model's pivot
 		apart = minf(apart, most)
 	print("LIBERAFX SWEEP VERTICES ", sample, " ", wanted.size(), " apart ", apart)
 	if not require(wanted.size() > 0 and apart < 1e-5, sample + ": a vertex is not where Core puts it: " + str(apart)):

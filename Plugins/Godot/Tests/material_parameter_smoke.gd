@@ -174,6 +174,7 @@ func run() -> void:
 	if not compatibility:
 		await world_pair("cpu-shape") # #380: LIBERA FX's own box with the Engine Material
 		await world_pair("direct-shape")
+		await world_pair("gpu-shape")
 	await uv_rows("cpu-sprite")
 	await uv_rows("direct-ribbon")
 	for engine in ["cpu", "gpu"]:

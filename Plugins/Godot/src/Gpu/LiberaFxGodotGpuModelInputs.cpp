@@ -12,10 +12,19 @@ auto prepareGpuModelInputMaterials(Emitter& emitter) -> Result
 {
     emitter.modelInputMesh.unref();
     emitter.modelInputMaterials.clear();
-    if (!emitter.model || emitter.modelInputs.empty() || emitter.modelMesh.is_null())
+    if (!emitter.model || emitter.modelInputs.empty())
     {
         return Result::Ok;
     }
+    if (emitter.modelMaterial.is_valid()) // #380: a Procedural Model's one material, not on the mesh
+    {
+        const auto copy = godot::Ref<godot::ShaderMaterial>(emitter.modelMaterial->duplicate());
+        if (copy.is_null()) return Result::InvalidArgument;
+        emitter.modelMaterial = copy;
+        emitter.modelInputMaterials.assign(emitter.modelInputs.size(), copy);
+        return Result::Ok;
+    }
+    if (emitter.modelMesh.is_null()) return Result::Ok;
     auto mesh = godot::Ref<godot::Mesh>(emitter.modelMesh->duplicate());
     if (mesh.is_null())
     {

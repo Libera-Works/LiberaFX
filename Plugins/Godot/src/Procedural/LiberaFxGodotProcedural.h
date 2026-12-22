@@ -32,9 +32,9 @@ public:
     auto resolveResourceTexture(const std::uint8_t* container, std::uint64_t instance,
                                 const std::string& resourceId, godot::Ref<godot::Texture2D>& outTexture) const
         -> const procedural_adapter::Definition*;
-    // A Procedural Model's mesh in a scope, and its pivot (CPU model renderers draw it at each particle).
+    // A Procedural Model's mesh in a scope, with its pivot at the origin (CPU model renderers draw it at each particle).
     auto resolveModelMesh(const std::uint8_t* container, std::uint64_t instance, const std::string& resourceId,
-        godot::Ref<godot::Mesh>& mesh, godot::Vector3& pivot) const -> bool;
+        godot::Ref<godot::Mesh>& mesh) const -> bool;
     // A Procedural Material's blend and sidedness in a scope.
     auto resolveMaterialFormat(const std::uint8_t* container, std::uint64_t instance, const std::string& resourceId,
         procedural_adapter::Blend& blend, bool& doubleSided, bool* readsLodFade = nullptr) const -> bool;

@@ -161,9 +161,9 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
     auto views = std::optional<draw_order::ScopedViews>{};
     views.emplace(placeView_); // #125
     result = PackageGpuRenderer::create(package, textureBindings_, candidate->gpu, gpuError_,
-        [this](const draw::Model& model, godot::Ref<godot::Mesh>& mesh, std::vector<GpuModelInput>& inputs) {
+        [this](const draw::Model& model, godot::Ref<godot::Mesh>& mesh, godot::Ref<godot::Material>& material, std::vector<GpuModelInput>& inputs) {
             return PackageRenderRenderer::prepareModelMesh(model, meshBindings_, textureBindings_, materialBindings_, mesh,
-                inputs);
+                material, inputs);
         },
         [this](const sprites::MaterialSource& renderer, sprites::MaterialChoice& choice) {
             return PackageRenderRenderer::prepareSpriteMaterial(renderer, textureBindings_, materialBindings_, choice);

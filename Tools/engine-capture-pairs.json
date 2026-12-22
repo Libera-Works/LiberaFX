@@ -38,7 +38,8 @@
         "world-ports-gpu-sprite": "The same as the CPU sprite",
         "world-ports-gpu-model": "The same as the CPU model",
         "world-ports-cpu-shape": "#380: the Engine Material on LIBERA FX's own box of one metre, the same picture as the CPU model",
-        "world-ports-direct-shape": "#380: the same material on the box of a Direct Draw, which stands at the effect"
+        "world-ports-direct-shape": "#380: the same material on the box of a Direct Draw, which stands at the effect",
+        "world-ports-gpu-shape": "#380: the same material on the box of a GPU Model Renderer, the same picture as the GPU model"
       }
     }
   ]

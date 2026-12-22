@@ -239,7 +239,6 @@ private:
         // The model's per-renderer material instances by slot, for Material pin inputs driven by the graph.
         std::unordered_map<std::int32_t, godot::Ref<godot::ShaderMaterial>> modelMaterials;
         double modelRadius = 0;
-        godot::Vector3 modelPivot;
         OwnedRenderingRid multiMesh;
         OwnedRenderingRid instance;
         // Model particles placed with a mirrored (negative-determinant) axis set. Godot reverses
@@ -359,10 +358,11 @@ private:
         const std::array<std::uint8_t, 16>& container, std::uint64_t instance, const CpuParticleRenderInstance* first) const -> Result;
 public:
     // A particle model renderer's model (a GPU Model Renderer's, as Core describes it): its bound mesh,
-    // duplicated with its material overrides, authored material parameters and textures.
+    // duplicated with its material overrides, authored material parameters and textures. A model without an asset is a
+    // Procedural Model's (#380): only material is set.
     static auto prepareModelMesh(const draw::Model& model, const MeshBindings& meshBindings,
         const TextureBindings& textureBindings, const MaterialBindings& materialBindings,
-        godot::Ref<godot::Mesh>& mesh, std::vector<GpuModelInput>& inputs) -> Result;
+        godot::Ref<godot::Mesh>& mesh, godot::Ref<godot::Material>& material, std::vector<GpuModelInput>& inputs) -> Result;
 private:
     static auto readCpuCommon(const draw::Draw& described, CpuParticleDraw& draw) -> Result;
     static auto readCpuModel(const draw::Draw& described, const MeshBindings& meshBindings,

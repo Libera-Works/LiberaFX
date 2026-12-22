@@ -700,7 +700,7 @@ bool FLiberaWorldPortPixelTest::RunTest(const FString&)
     const auto pair = TStrongObjectPtr<UMaterial>(WorldPairMaterial());
     if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
     for (const auto* renderer : {TEXT("cpu-sprite"), TEXT("cpu-model"), TEXT("gpu-sprite"), TEXT("gpu-model"), TEXT("cpu-shape"),
-        TEXT("direct-shape")}) // #380: LIBERA FX's own box with the Engine Material
+        TEXT("direct-shape"), TEXT("gpu-shape")}) // #380: LIBERA FX's own box with the Engine Material
     {
         auto pose = FPose{};
         pose.bPair = true;

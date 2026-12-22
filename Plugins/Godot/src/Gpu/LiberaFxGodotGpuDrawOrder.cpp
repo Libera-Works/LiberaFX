@@ -62,6 +62,13 @@ void prioritizeModel(Emitter& emitter)
 
 } // namespace
 
+auto prioritizedModelMaterial(const Emitter& emitter) -> godot::Ref<godot::Material>
+{
+    if (emitter.modelInputMaterials.empty()) return draw_order::prioritized(emitter.modelMaterial, emitter.sort);
+    draw_order::prioritize(emitter.modelMaterial, emitter.sort);
+    return emitter.modelMaterial;
+}
+
 void placeSortedDraws(std::vector<Emitter>& emitters, godot::Node3D* root, const SpawnableHost& host, int tier)
 {
     const auto rootAnchor = draw_order::anchorOf(root ? root->get_parent() : nullptr);
