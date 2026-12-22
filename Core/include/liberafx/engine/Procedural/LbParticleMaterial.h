@@ -36,6 +36,9 @@ inline constexpr auto programTextureHeight(std::size_t rows) -> std::size_t
 {
     return rows == 0 ? 1 : (rows + kLbProgramTextureWidth - 1) / kLbProgramTextureWidth;
 }
+// What a draw gives its shader as the program's count: one more than the steps, as 0 means no program and a program that is one
+// constant has no step.
+inline auto programCount(const LiberaProceduralPixelProgram& program) -> std::uint32_t { return program.stepCount + 1; }
 // texels has kLbProgramTextureWidth * programTextureHeight(rowFloats / 4) * 4 floats.
 inline void programTexels(const float* rows, std::size_t rowFloats, float* texels)
 {

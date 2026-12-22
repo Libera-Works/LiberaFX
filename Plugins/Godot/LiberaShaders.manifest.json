@@ -2328,8 +2328,8 @@
       ],
       "bindings": [
         {
-          "name": "Operations",
-          "engineName": "_Operations",
+          "name": "Rows",
+          "engineName": "_Rows",
           "slot": 0
         },
         {
@@ -2358,13 +2358,13 @@
           "slot": 5
         },
         {
-          "name": "OperationCount",
-          "engineName": "pc.OperationCount",
+          "name": "StepCount",
+          "engineName": "pc.StepCount",
           "slot": -1
         },
         {
-          "name": "OutputRegister",
-          "engineName": "pc.OutputRegister",
+          "name": "ResultInput",
+          "engineName": "pc.ResultInput",
           "slot": -1
         },
         {
@@ -2375,6 +2375,11 @@
         {
           "name": "LocalTime",
           "engineName": "pc.LocalTime",
+          "slot": -1
+        },
+        {
+          "name": "FirstLine",
+          "engineName": "pc.FirstLine",
           "slot": -1
         }
       ]

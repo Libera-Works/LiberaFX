@@ -3,6 +3,7 @@
 // (PixelShaderCpp.cmake), so the editor's preview, Point Textures and tests see what the GPU computes.
 #include "../Math/LbFloatPolicy.h"
 #include "../Gpu/LbLslCpp.h"
+#include "LbPixelInterpreter.h"
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Procedural/LbPixelProgram.h"
 
@@ -323,6 +324,59 @@ auto anyStep(const Program& program, Visit visit) -> bool
     }
     return false;
 }
+
+// About how long a step takes, in plain steps (reading its rows and inputs is most of one). From the instruction counts of
+// docs/design/procedural-textures-2.md section 3; a wired number of octaves counts as the largest.
+auto stepWork(const Program& program, const Step& step) -> std::uint64_t
+{
+    const auto old = step.operation >= 2000;
+    if (!old && step.operation != number(Op::Noise) && step.operation != number(Op::Curl)) return 1;
+    const auto shape = step.inputs[2];
+    const auto most = old ? 8.0f : 16.0f;
+    const auto octaves = static_cast<std::uint64_t>(shape < 0 && program.has(static_cast<std::uint32_t>(-1 - shape), 1)
+        ? std::clamp(program.constant(static_cast<std::uint32_t>(-1 - shape))[0], 1.0f, most) : most);
+    if (step.operation == number(Op::Curl)) return 8 * octaves;
+    if (old)
+    {
+        const auto kind = static_cast<procedural::OldPixelNoise>(step.operation);
+        const auto cells = kind == procedural::OldPixelNoise::Cellular || kind == procedural::OldPixelNoise::CellEdges;
+        const auto many = kind == procedural::OldPixelNoise::Fractal || kind == procedural::OldPixelNoise::Ridged;
+        return kind == procedural::OldPixelNoise::Curl ? 8 : cells ? 5 : many ? 2 * octaves : 2;
+    }
+    // The kinds of PixelNoise.lsl: 4 to 7 search cells, 8 is Gabor, from 9 on octaves are added.
+    return step.variant >= 9 ? 2 * octaves : step.variant == 8 ? 22 : step.variant >= 4 ? 8 : 2;
+}
+// The work of one dispatch, pixels times plain steps: some tens of milliseconds on a slow GPU, far below the two seconds
+// after which Windows resets the driver.
+constexpr auto kLbBakeWork = std::uint64_t{1} << 27;
+
+auto interpret(const LiberaProceduralPixelProgram& program, const float* rows, std::uint32_t rowCount, float u, float v, float time,
+    LiberaProceduralPixelSampleTexture sampler, void* user, const LiberaParticleMaterialValues* particle, const float* extraCustom,
+    std::uint32_t extraCount, float rgba[4]) -> LiberaResult
+{
+    namespace shader = liberafx::pixel_shader;
+    auto values = shader::ParticleMaterialValues{};
+    if (particle)
+    {
+        const auto four = [](const float* from) { return shader::float4{from[0], from[1], from[2], from[3]}; };
+        values.standard = four(particle->standard);
+        values.color = four(particle->color);
+        values.custom0 = four(particle->custom);
+        values.custom1 = four(particle->custom + 4);
+        values.custom2 = four(particle->custom + 8);
+        values.custom3 = four(particle->custom + 12);
+    }
+    // No scene here: its depth and the camera count as far, so nothing fades (soft-particles.md).
+    values.view = {65504.0f, 65504.0f, 0.0f, 0.0f};
+    auto context = shader::PixelContext{program, rows, rowCount, time, sampler, user, extraCustom, extraCount};
+    const auto result = shader::EvaluatePixel({u, v}, values, context);
+    if (context.status != LIBERA_OK) return context.status;
+    rgba[0] = result.x;
+    rgba[1] = result.y;
+    rgba[2] = result.z;
+    rgba[3] = result.w;
+    return LIBERA_OK;
+}
 } // namespace liberafx::procedural_pixel_detail
 
 extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_validate(
@@ -393,6 +447,31 @@ extern "C" LIBERA_PROCEDURAL_API uint32_t LIBERA_INTEROP_CALL libera_procedural_
     return needed;
 }
 
+extern "C" LIBERA_PROCEDURAL_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_has_operation(
+    const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, uint32_t operation, uint32_t variant)
+{
+    using namespace liberafx::procedural_pixel_detail;
+    if (!sizeIsRight(program, rows, rowCount)) return 0;
+    return anyStep(Program{*program, rows}, [&](const Step& step) {
+        return step.operation == operation && (variant == 0xffffffffu || step.variant == variant);
+    }) ? 1u : 0u;
+}
+
+extern "C" LIBERA_PROCEDURAL_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_bake_lines(
+    const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount)
+{
+    using namespace liberafx::procedural_pixel_detail;
+    if (!sizeIsRight(program, rows, rowCount) || program->resolution == 0) return 0;
+    const auto all = Program{*program, rows};
+    auto work = std::uint64_t{1};
+    anyStep(all, [&](const Step& step) {
+        work += stepWork(all, step);
+        return false;
+    });
+    const auto lines = kLbBakeWork / (work * program->resolution) / 8 * 8;
+    return static_cast<std::uint32_t>(std::clamp<std::uint64_t>(lines, 8, (program->resolution + 7) / 8 * 8));
+}
+
 extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_sample(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, float u, float v, double time,
     LiberaProceduralPixelSampleTexture sampler, void* context, float rgba[4])
@@ -412,30 +491,10 @@ extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedu
     LiberaProceduralPixelSampleTexture sampler, void* user, const LiberaParticleMaterialValues* particle, const float* extraCustom,
     uint32_t extraCount, float rgba[4])
 {
-    namespace shader = liberafx::pixel_shader;
     const auto validation = libera_procedural_pixel_validate(program, rows, rowCount, nullptr);
     if (validation != LIBERA_OK) return validation;
     if (!rgba || (extraCount && !extraCustom) || !std::isfinite(u) || !std::isfinite(v) || !std::isfinite(time) || std::abs(time) > 1e9)
         return LIBERA_INVALID_ARGUMENT;
-    auto values = shader::ParticleMaterialValues{};
-    if (particle)
-    {
-        const auto four = [](const float* from) { return shader::float4{from[0], from[1], from[2], from[3]}; };
-        values.standard = four(particle->standard);
-        values.color = four(particle->color);
-        values.custom0 = four(particle->custom);
-        values.custom1 = four(particle->custom + 4);
-        values.custom2 = four(particle->custom + 8);
-        values.custom3 = four(particle->custom + 12);
-    }
-    // No scene here: its depth and the camera count as far, so nothing fades (soft-particles.md).
-    values.view = {65504.0f, 65504.0f, 0.0f, 0.0f};
-    auto context = shader::PixelContext{*program, rows, rowCount, static_cast<float>(time), sampler, user, extraCustom, extraCount};
-    const auto result = shader::EvaluatePixel({u, v}, values, context);
-    if (context.status != LIBERA_OK) return context.status;
-    rgba[0] = result.x;
-    rgba[1] = result.y;
-    rgba[2] = result.z;
-    rgba[3] = result.w;
-    return LIBERA_OK;
+    return liberafx::procedural_pixel_detail::interpret(*program, rows, rowCount, u, v, static_cast<float>(time), sampler, user, particle,
+        extraCustom, extraCount, rgba);
 }

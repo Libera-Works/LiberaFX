@@ -8,8 +8,6 @@ namespace LiberaFx.Unity
     // draw without a window leaves there, is fully shown.
     internal static class LiberaFxLodFade
     {
-        /// <summary>The pixel operation LOD Fade of a Procedural Material (Core LIBERA_PIXEL_LOD_FADE).</summary>
-        internal const uint OperationKind = 50;
         // An engine material reads it when its shader has this property; LIBERA's shaders say it per material (the second).
         internal static readonly int Id = Shader.PropertyToID("_LiberaLodFade");
         private static readonly int ReadsId = Shader.PropertyToID("_LiberaReadsLodFade");

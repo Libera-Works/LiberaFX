@@ -1150,6 +1150,9 @@ float4 EvaluatePixel(float2 uv, ParticleMaterialValues particle LIBERA_CONTEXT_P
     float4 regs[LIBERA_PIXEL_REGISTERS];
     regs[0] = float4(uv, 0.0f, 1.0f);
     uint steps = LIBERA_CONST(StepCount);
+    // More steps than any program may have (kPixelMaximumSteps): a constant that nobody set, or one less than none. Without this
+    // the loop would run for seconds and the system would take the graphics device away.
+    if (steps > 32768u) return float4(0.0f, 0.0f, 0.0f, 0.0f);
     uint firstConstant = steps * 2u;
     // One call site for each large body (#195): inlined copies made every shader that includes this take minutes to compile.
     LIBERA_LOOP for (uint i = 0u; i < steps; ++i)

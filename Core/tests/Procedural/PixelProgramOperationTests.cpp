@@ -1,6 +1,7 @@
 // #356: every operation of a pixel program (LbPixelProgram.h) on the CPU, which runs the text of the engines' shaders
 // (LbPixelShader.generated.inl), with the results written here by hand.
 #include "PixelProgramBuilder.h"
+#include "../../Source/Procedural/LbPixelInterpreter.h"
 #include "../TestCheck.h"
 
 #include <cmath>
@@ -320,6 +321,69 @@ void testResults()
     expect("500 steps", run(sum), {500, 1000, 1500, 2000});
 }
 
+// The interpreter bounds its own loop: a shader has no check before it, and a constant that nobody set must not cost the device.
+void testStepBound()
+{
+    auto program = ProgramBuilder{};
+    for (auto n = 0u; n < kPixelMaximumSteps; ++n) program.step(3, 1, 0, 0);
+    const auto rows = program.rows();
+    const auto count = static_cast<std::uint32_t>(rows.size() / 4);
+    const auto unchecked = [&](std::uint32_t steps, std::int32_t output) {
+        auto header = program.header;
+        header.stepCount = steps;
+        header.output = output;
+        auto rgba = Row{9, 9, 9, 9};
+        LIBERAFX_CHECK(liberafx::procedural_pixel_detail::interpret(header, rows.data(), count, 0.25f, 0.75f, 0, nullptr, nullptr, nullptr, nullptr, 0,
+            rgba.data()) == LIBERA_OK);
+        return rgba;
+    };
+    expect("no step", unchecked(0, 0), {0.25f, 0.75f, 0, 1});
+    expect("the most steps", unchecked(kPixelMaximumSteps, 1), {0.5f, 1.5f, 0, 2});
+    for (const auto steps : {kPixelMaximumSteps + 1, 0x7fffffffu, 0xffffffffu}) // the last one: an unset count less one
+    {
+        expect("too many steps", unchecked(steps, 1), all(0));
+        auto header = program.header;
+        header.stepCount = steps;
+        LIBERAFX_CHECK(libera_procedural_pixel_validate(&header, rows.data(), count, nullptr) != LIBERA_OK);
+    }
+}
+
+// What an engine asks once about a program: its operations, and how many lines of a texture it draws at once.
+void testQuestions()
+{
+    auto program = ProgramBuilder{};
+    program.step(PixelOperation::Particle, 0, kLbNone, kLbNone, kLbNone, kLbNone, 0, 2);
+    auto rows = program.rows();
+    const auto has = [&](PixelOperation operation, std::uint32_t variant) {
+        return libera_procedural_pixel_has_operation(&program.header, rows.data(), static_cast<std::uint32_t>(rows.size() / 4),
+            static_cast<std::uint32_t>(operation), variant) != 0;
+    };
+    LIBERAFX_CHECK(has(PixelOperation::Particle, 2) && has(PixelOperation::Particle, 0xffffffffu));
+    LIBERAFX_CHECK(!has(PixelOperation::Particle, 0) && !has(PixelOperation::DepthFade, 0xffffffffu));
+
+    const auto lines = [](ProgramBuilder& bake, std::uint32_t resolution) {
+        bake.header.resolution = resolution;
+        const auto all = bake.rows();
+        return libera_procedural_pixel_bake_lines(&bake.header, all.data(), static_cast<std::uint32_t>(all.size() / 4));
+    };
+    auto small = ProgramBuilder{};
+    small.step(3, 0, 0, 0);
+    LIBERAFX_CHECK(lines(small, 16) == 16 && lines(small, 1024) == 1024);
+    auto large = ProgramBuilder{};
+    const auto one = large.value(1);
+    for (auto n = 0; n < 999; ++n) large.step(3, 0, 0, one);
+    LIBERAFX_CHECK(lines(large, 1024) == 128 && lines(large, 8192) == 16);
+    // Octaves cost, and a number of octaves that is computed counts as the largest.
+    const auto noise = [&](bool wired) {
+        auto fbm = ProgramBuilder{};
+        const auto scale = fbm.value(8, 8), shape = fbm.value(1, 0.5f);
+        for (auto n = 0; n < 100; ++n) fbm.step(PixelOperation::Noise, 1, 0, scale, wired ? 0 : shape, kLbNone, 0, 9);
+        return lines(fbm, 8192);
+    };
+    LIBERAFX_CHECK(noise(false) == 80 && noise(true) == 8);
+    LIBERAFX_CHECK(libera_procedural_pixel_bake_lines(&large.header, nullptr, 0) == 0);
+}
+
 // The rows a wire may write: values, but not what gives a table its form.
 void testWiredRows()
 {
@@ -345,6 +409,8 @@ int main()
     testParticle();
     testPictures();
     testResults();
+    testStepBound();
+    testQuestions();
     testWiredRows();
     std::puts("Pixel program operation tests passed.");
     return 0;

@@ -22,14 +22,16 @@ namespace LiberaFx.Unity
         public ulong definitionId, vertexRevision, indexRevision;
         public Vector3 boundsMin, boundsMax, pivot;
     }
+    // LiberaProceduralPixelProgram: the header of a pixel program. Its rows are four floats each.
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal struct LiberaPixelOperation
+    internal struct LiberaPixelProgram
     {
-        public uint kind, inputA, inputB, seed;
-        public Vector4 a, b, c;
+        public uint magic, version, kind, resolution, blend, doubleSided;
+        public float emission, cutoff;
+        public uint stepCount, constantRows;
+        public int output;
+        public uint registerCount;
     }
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal struct LiberaPixelProgram { public uint version, operationCount, outputRegister, domain; }
 
     // LiberaProceduralResource.
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -76,11 +78,22 @@ namespace LiberaFx.Unity
         internal static extern int libera_procedural_adapter_message(IntPtr adapter, byte* destination, ulong capacity, out ulong count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_procedural_adapter_pixel(IntPtr adapter, out LiberaPixelProgram* program,
-            out LiberaPixelOperation* operations, out uint operationCount);
+            out Vector4* rows, out uint rowCount);
 
         /// <summary>#341: the value rows a GPU ribbon's points need for this pixel program: 0 none, 1 standard, 2 Custom too.</summary>
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern uint libera_procedural_pixel_particle_rows(LiberaPixelOperation* operations, uint operationCount);
+        internal static extern uint libera_procedural_pixel_particle_rows(LiberaPixelProgram* program, Vector4* rows, uint rowCount);
+
+        // PixelOperation of LbPixelProgram.h; the LOD Fade is a variant of Particle.
+        internal const uint OperationParticle = 1046, ParticleLodFade = 2, OperationDepthFade = 1051, AnyVariant = uint.MaxValue;
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern uint libera_procedural_pixel_has_operation(LiberaPixelProgram* program, Vector4* rows, uint rowCount,
+            uint operation, uint variant);
+
+        /// <summary>The lines of a texture that one dispatch draws, so that a long bake does not hold the GPU too long.</summary>
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern uint libera_procedural_pixel_bake_lines(LiberaPixelProgram* program, Vector4* rows, uint rowCount);
 
         internal static void Check(int result, string call)
         {
@@ -90,7 +103,7 @@ namespace LiberaFx.Unity
         internal static void ValidateLayout()
         {
             if (sizeof(NativeProceduralResource) != 128 || sizeof(NativeAdapterScope) != 32 ||
-                sizeof(LiberaPixelOperation) != 64 || sizeof(LiberaProceduralVertex) != 72)
+                sizeof(LiberaPixelProgram) != 48 || sizeof(LiberaProceduralVertex) != 72)
                 throw new InvalidOperationException("Procedural C ABI layout mismatch.");
         }
     }

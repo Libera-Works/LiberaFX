@@ -1,6 +1,6 @@
 uniform sampler2D pixel_program : filter_nearest, repeat_disable;
-uniform int pixel_count=0;
-uniform int pixel_output=0;
+uniform int pixel_count=0; // one more than the steps; 0 is no program
+uniform int pixel_output=0; // a register, or -1 - n for constant row n
 uniform float pixel_time=0.0;
 // #300: a draw of several effects defines it before this text, to read each particle's own time.
 #ifndef LIBERA_PIXEL_TIME
@@ -22,12 +22,8 @@ uniform sampler2D _Texture0 : filter_linear, repeat_enable;
 uniform sampler2D _Texture1 : filter_linear, repeat_enable;
 uniform sampler2D _Texture2 : filter_linear, repeat_enable;
 uniform sampler2D _Texture3 : filter_linear, repeat_enable;
-PixelOperation ReadPixelOperation(int i)
-{
-    vec4 header=texelFetch(pixel_program,ivec2(0,i),0);
-    uint packed=uint(header.x);
-    return PixelOperation(packed&63u,uint(header.y),uint(header.z),(packed>>6u)|(uint(header.w)<<16u),texelFetch(pixel_program,ivec2(1,i),0),texelFetch(pixel_program,ivec2(2,i),0),texelFetch(pixel_program,ivec2(3,i),0));
-}
+// The rows of the program lie in a texture 256 wide.
+vec4 ReadPixelRow(uint row) { return texelFetch(pixel_program,ivec2(int(row&255u),int(row>>8u)),0); }
 // Soft particles (soft-particles.md): how far the scene's depth lies behind a fragment along the view axis, and the
 // fragment's camera distance, in metres. Call from fragment() with SCREEN_UV, VERTEX and INV_PROJECTION_MATRIX.
 // Forward+ and Mobile use reversed-Z NDC depth 0..1; Compatibility uses -1..1. libera_metres_per_unit is

@@ -5,22 +5,26 @@ const char* const kLbSource =
 R"LFX(
 #version 450
 layout(local_size_x=8,local_size_y=8,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_PIXELNOISE_TYPES
+#define LIBERA_IMPORT_PIXELNOISE_TYPES
+// The noises of the image nodes (docs/design/procedural-textures-2.md, section 3), by their usual definitions. Every
+// kind tiles: the hash wraps its cell at the scale, for each axis. All numbers that move a cell are whole or a short
+// binary fraction, so both edges of a picture give the same bits. Hash values are divided by powers of two only: compilers
+// turn a division by a constant into a multiplication, which is exact for those. No hardware sine or integer remainder.
+// Needs GpuShared/LiberaMath.lsl. Compiled as C++ by liberafx_pixel_noise_tests.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
 #ifndef LIBERA_IMPORT_PIXELINTERPRETER_TYPES
 #define LIBERA_IMPORT_PIXELINTERPRETER_TYPES
-// Trusted, bounded pixel interpreter. This file contains no graph-supplied shader code.
+// Trusted interpreter of a pixel program (docs/design/procedural-textures-2.md section 4). The rows of the program are data:
+// this file contains no graph-supplied shader code. The form of the rows, and what every operation reads, is written down in
+// Core/include/liberafx/engine/Procedural/LbPixelProgram.h; Core checks a program before any engine sees it.
+// Core runs this same text as C++ (Core/Source/Procedural/LbPixelShader.generated.inl, written by PixelShaderCpp.cmake), so
+// float literals have a digit on both sides of the point here.
+// Needs GpuShared/LiberaMath.lsl, Distortion/Distortion.lsl and PixelNoise.lsl.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
-struct PixelOperation
-{
-    uint kind;
-    uint inputA;
-    uint inputB;
-    uint seed;
-    vec4 p;
-    vec4 q;
-    vec4 r;
-};
 #endif
-layout(set=0,binding=0,std430) readonly buffer OperationsBlock { PixelOperation _Operations[]; };
+layout(set=0,binding=0,std430) readonly buffer RowsBlock { vec4 _Rows[]; };
 layout(set=0,binding=1,rgba16f) uniform writeonly image2D _Output;
 layout(set=0,binding=2) uniform sampler2D _Texture0;
 layout(set=0,binding=3) uniform sampler2D _Texture1;
@@ -28,10 +32,11 @@ layout(set=0,binding=4) uniform sampler2D _Texture2;
 layout(set=0,binding=5) uniform sampler2D _Texture3;
 layout(push_constant,std430) uniform Parameters
 {
-    uint OperationCount;
-    uint OutputRegister;
+    uint StepCount;
+    int ResultInput;
     uint Resolution;
     float LocalTime;
+    uint FirstLine;
 } pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
@@ -280,7 +285,8 @@ float LiberaMathTan(float x)
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
-    float c = LiberaMathKernelCos(reduced.x);
+)LFX"
+R"LFX(    float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
@@ -303,8 +309,7 @@ float LiberaMathExp(float x)
     return LiberaMathExpKernel(x);
 }
 float LiberaMathExp2(float x) { return LiberaMathExp(x * 0.693147181); }
-)LFX"
-R"LFX(// y * log(x) for a finite x > 0, with the exponent term kept apart so large y keep their accuracy.
+// y * log(x) for a finite x > 0, with the exponent term kept apart so large y keep their accuracy.
 float LiberaMathLogPrecise(float x, float y)
 {
     vec2 split = LiberaMathSplit(x);
@@ -462,78 +467,267 @@ vec2 LiberaDistortionOffset(vec2 quadUv, vec2 screenRight, vec2 screenUp, vec2 n
 }
 #endif
 
-#ifndef LIBERA_IMPORT_PIXELINTERPRETER
-#define LIBERA_IMPORT_PIXELINTERPRETER
+#ifndef LIBERA_IMPORT_PIXELNOISE
+#define LIBERA_IMPORT_PIXELNOISE
 
-uint phash(ivec2 p, uint seed)
+// Kinds: 0 White, 1 Value, 2 Perlin, 3 Simplex, 4 Worley F1 (its cell value is Voronoi cells), 5 Worley F2, 6 Worley
+// F2 - F1, 7 Voronoi borders, 8 Gabor, 9 fBm, 10 Turbulence, 11 Ridged multifractal.
+// Distances of the Worley kinds: 0 Euclidean, 1 Manhattan, 2 Chebyshev. Voronoi borders are always Euclidean.
+
+// A cell is given as whole floats. The half keeps the floor right on GPUs whose division is not exact.
+uint LiberaNoiseHash(vec2 cell, vec2 period, uint seed)
 {
-    uint h = (uint(p.x) & 4095u) * 0x8da6b343u ^ (uint(p.y) & 4095u) * 0xd8163841u ^ seed * 0x9e3779b9u;
-    h ^= h >> 16u; h *= 0x7feb352du; h ^= h >> 15u; h *= 0x846ca68bu;
+    vec2 wrapped = cell - floor((cell + 0.5) / period) * period;
+    uint h = (uint(wrapped.x) * 0x8da6b343u) ^ (uint(wrapped.y) * 0xd8163841u) ^ (seed * 0x9e3779b9u);
+    h = h ^ (h >> 16u);
+    h = h * 0x7feb352du;
+    h = h ^ (h >> 15u);
+    h = h * 0x846ca68bu;
     return h ^ (h >> 16u);
 }
-bool pfinite(vec4 value)
+float LiberaNoiseUnit(uint h) { return float(h >> 8u) / 16777216.0; }
+vec2 LiberaNoisePair(uint h) { return vec2(float(h & 65535u), float(h >> 16u)) / 65536.0; }
+vec2 LiberaNoiseFade(vec2 t) { return t * t * t * (t * (t * 6.0 - 15.0) + 10.0); }
+// offset along a direction of any angle: half a turn from the upper bits, the other half by the sign.
+float LiberaNoiseGradient(uint h, vec2 offset)
 {
-    uvec4 bits=asuint(value);
-    return (bits.x & 0x7f800000u)!=0x7f800000u && (bits.y & 0x7f800000u)!=0x7f800000u &&
-        (bits.z & 0x7f800000u)!=0x7f800000u && (bits.w & 0x7f800000u)!=0x7f800000u;
+    float angle = (float(h >> 8u) / 16777216.0 - 0.5) * 3.14159265;
+    float along = LiberaMathFKernelCos(angle) * offset.x + LiberaMathFKernelSin(angle) * offset.y;
+    return (h & 1u) != 0u ? -along : along;
 }
-float punit(uint h) { return float(h >> 8u) / 16777215.0; }
-vec2 pfade(vec2 t) { return t*t*t*(t*(t*6.0-15.0)+10.0); }
-float pvalue(vec2 p, uint seed)
+
+float LiberaNoiseWhite(vec2 p, vec2 period, uint seed) { return LiberaNoiseUnit(LiberaNoiseHash(floor(p), period, seed)); }
+
+float LiberaNoiseValue(vec2 p, vec2 period, uint seed)
 {
-    p = p - floor(p / 4096.0) * 4096.0;
-    ivec2 i = ivec2(floor(p)); vec2 f = pfade(fract(p));
-    return mix(mix(punit(phash(i,seed)),punit(phash(i+ivec2(1,0),seed)),f.x),
-        mix(punit(phash(i+ivec2(0,1),seed)),punit(phash(i+ivec2(1,1),seed)),f.x),f.y);
+    vec2 cell = floor(p);
+    vec2 t = LiberaNoiseFade(p - cell);
+    float a = LiberaNoiseUnit(LiberaNoiseHash(cell, period, seed));
+    float b = LiberaNoiseUnit(LiberaNoiseHash(cell + vec2(1.0, 0.0), period, seed));
+    float c = LiberaNoiseUnit(LiberaNoiseHash(cell + vec2(0.0, 1.0), period, seed));
+    float d = LiberaNoiseUnit(LiberaNoiseHash(cell + vec2(1.0, 1.0), period, seed));
+    return mix(mix(a, b, t.x), mix(c, d, t.x), t.y);
 }
-vec2 pgradient(uint h)
+
+// -1 to 1.
+float LiberaNoisePerlin(vec2 p, vec2 period, uint seed)
 {
-    switch(h & 7u)
+    vec2 cell = floor(p);
+    vec2 f = p - cell;
+    vec2 t = LiberaNoiseFade(f);
+    float a = LiberaNoiseGradient(LiberaNoiseHash(cell, period, seed), f);
+    float b = LiberaNoiseGradient(LiberaNoiseHash(cell + vec2(1.0, 0.0), period, seed), f - vec2(1.0, 0.0));
+    float c = LiberaNoiseGradient(LiberaNoiseHash(cell + vec2(0.0, 1.0), period, seed), f - vec2(0.0, 1.0));
+    float d = LiberaNoiseGradient(LiberaNoiseHash(cell + vec2(1.0, 1.0), period, seed), f - vec2(1.0, 1.0));
+    return mix(mix(a, b, t.x), mix(c, d, t.x), t.y) * 1.41421356;
+}
+
+// One corner of Simplex. Rows of corners are one apart, and each row is half a corner further than the one below.
+float LiberaNoiseSimplexCorner(vec2 corner, vec2 p, vec2 period, uint seed)
+{
+    vec2 offset = p - vec2(corner.x + corner.y * 0.5, corner.y);
+    float weight = max(0.75 - dot(offset, offset), 0.0);
+    weight = weight * weight;
+)LFX"
+R"LFX(    uint h = LiberaNoiseHash(vec2(corner.x * 2.0 + corner.y, corner.y), vec2(period.x * 2.0, period.y), seed);
+    return weight * weight * LiberaNoiseGradient(h, offset);
+}
+// About -1 to 1. Tiles when period.y is even.
+float LiberaNoiseSimplex(vec2 p, vec2 period, uint seed)
+{
+    vec2 skewed = vec2(p.x - p.y * 0.5, p.y);
+    vec2 cell = floor(skewed);
+    vec2 f = skewed - cell;
+    float upper = f.x + f.y > 1.0 ? 1.0 : 0.0;
+    return (LiberaNoiseSimplexCorner(cell + vec2(1.0, 0.0), p, period, seed) +
+        LiberaNoiseSimplexCorner(cell + vec2(0.0, 1.0), p, period, seed) +
+        LiberaNoiseSimplexCorner(cell + vec2(upper, upper), p, period, seed)) * 15.0;
+}
+
+float LiberaNoiseDistance(vec2 offset, uint metric)
+{
+    float x = abs(offset.x);
+    float y = abs(offset.y);
+    if (metric == 1u) return x + y;
+    if (metric == 2u) return max(x, y);
+    return sqrt(x * x + y * y);
+}
+// One point in each cell. Returns the distance in cells (result 0: nearest, 1: second, 2: their difference, 3: the
+// border between the two nearest cells), the nearest cell's random value, and its point, in cells and not wrapped.
+// The rings around the 3 x 3 cells are searched only where they can hold a nearer point.
+vec4 LiberaNoiseCells(vec2 p, vec2 period, uint seed, uint metric, uint result)
+{
+    vec2 cell = floor(p);
+    vec2 f = p - cell;
+    float side = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
+    float first = 1000.0;
+    float second = 1000.0;
+    vec2 nearest = vec2(0.0, 0.0);
+    vec2 nearestCell = vec2(0.0, 0.0);
+    for (int ring = 1; ring <= 3; ring++)
     {
-    case 0u: return vec2(1,0); case 1u: return vec2(-1,0); case 2u: return vec2(0,1); case 3u: return vec2(0,-1);
-    case 4u: return vec2(.70710678118,.70710678118); case 5u: return vec2(-.70710678118,.70710678118);
-    case 6u: return vec2(.70710678118,-.70710678118); default: return vec2(-.70710678118,-.70710678118);
-    }
-}
-float pgrad(vec2 p, uint seed)
-{
-    p = p - floor(p / 4096.0) * 4096.0;
-    ivec2 i = ivec2(floor(p)); vec2 f=fract(p); vec2 t=pfade(f);
-    return saturate(.5+.70710678118*mix(
-        mix(dot(pgradient(phash(i,seed)),f),dot(pgradient(phash(i+ivec2(1,0),seed)),f-vec2(1,0)),t.x),
-        mix(dot(pgradient(phash(i+ivec2(0,1),seed)),f-vec2(0,1)),dot(pgradient(phash(i+ivec2(1,1),seed)),f-1.0),t.x),t.y));
-}
-float pcell(vec2 p, uint seed, bool edge)
-{
-    p = p - floor(p / 4096.0) * 4096.0;
-    ivec2 i=ivec2(floor(p)); float nearest=16.0; float second=16.0;
-    for(int y=-1;y<=1;++y)
-    {
-        for(int x=-1;x<=1;++x)
+        if (ring == 1 || second > float(ring - 1) + side)
         {
-            ivec2 cell=i+ivec2(x,y);
-            vec2 delta=vec2(cell)+vec2(punit(phash(cell,seed)),punit(phash(cell,seed^0x68bc21ebu)))-p;
-            float d=dot(delta,delta);
-            if(d<nearest) { second=nearest; nearest=d; } else if(d<second) { second=d; }
+            for (int y = -ring; y <= ring; y++)
+            {
+                for (int x = -ring; x <= ring; x++)
+                {
+                    if (ring == 1 || max(abs(x), abs(y)) == ring)
+                    {
+                        vec2 place = vec2(float(x), float(y));
+                        vec2 offset = place + LiberaNoisePair(LiberaNoiseHash(cell + place, period, seed)) - f;
+                        float d = LiberaNoiseDistance(offset, metric);
+                        if (d < first)
+                        {
+                            second = first;
+                            first = d;
+                            nearest = offset;
+                            nearestCell = place;
+                        }
+                        else second = min(second, d);
+                    }
+                }
+            }
         }
     }
-    return saturate(edge?sqrt(second)-sqrt(nearest):sqrt(nearest));
-}
-float psmooth(float lo,float hi,float value)
-{
-    float t=hi==lo?(value>=hi?1.0:0.0):saturate((value-lo)/(hi-lo)); return t*t*(3.0-2.0*t);
-}
-float pfractal(vec2 uv,PixelOperation op,bool ridged)
-{
-    float result=0.0; float weight=1.0; float total=0.0;
-    for(uint i=0u;i<min(uint(op.q.x),8u);++i)
+    float away = result == 0u ? first : result == 1u ? second : second - first;
+    if (result == 3u)
     {
-        float v=pvalue(uv,op.seed+i*0x9e3779b9u);
-        if(ridged) v=1.0-abs(2.0*v-1.0);
-        result+=weight*v; total+=weight; weight*=op.q.y; uv*=2.0;
+        away = 1000.0;
+        for (int borderRing = 1; borderRing <= 3; borderRing++)
+        {
+            if (borderRing == 1 || away * 2.0 > float(borderRing - 1) + side - first)
+            {
+                for (int v = -borderRing; v <= borderRing; v++)
+                {
+                    for (int u = -borderRing; u <= borderRing; u++)
+                    {
+                        if (borderRing == 1 || max(abs(u), abs(v)) == borderRing)
+                        {
+                            vec2 other = vec2(float(u), float(v));
+                            other = other + LiberaNoisePair(LiberaNoiseHash(cell + other, period, seed)) - f;
+                            vec2 between = other - nearest;
+                            float apart = dot(between, between);
+                            if (apart > 0.0) away = min(away, dot(other + nearest, between) * 0.5 / sqrt(apart));
+                        }
+                    }
+                }
+            }
+        }
     }
-    return result/max(total,1e-6);
+    return vec4(away, LiberaNoiseUnit(LiberaNoiseHash(cell + nearestCell, period, seed ^ 0x68bc21ebu)), cell.x + (f.x + nearest.x), cell.y + (f.y + nearest.y));
 }
+
+// Four waves in each cell, each within one cell's width of its point. shape = (angle in radians, waves in a cell,
+// how much the angle varies in radians). About -1 to 1.
+float LiberaNoiseGabor(vec2 p, vec2 period, uint seed, vec3 shape)
+{
+    vec2 cell = floor(p);
+    vec2 f = p - cell;
+    float sum = 0.0;
+    for (uint i = 0u; i < 36u; i++)
+    {
+        uint column = i / 4u;
+        vec2 place = vec2(float(column - (column / 3u) * 3u) - 1.0, float(column / 3u) - 1.0);
+        uint salt = seed + (i - column * 4u) * 0x3c6ef372u;
+        vec2 offset = f - place - LiberaNoisePair(LiberaNoiseHash(cell + place, period, salt));
+        float inside = max(1.0 - dot(offset, offset), 0.0);
+        if (inside > 0.0)
+        {
+            uint h = LiberaNoiseHash(cell + place, period, salt ^ 0x68bc21ebu);
+            float angle = shape.x + (float(h & 1023u) / 1024.0 - 0.5) * shape.z;
+            float along = LiberaMathFCos(angle) * offset.x + LiberaMathFSin(angle) * offset.y;
+            float wave = LiberaMathFCos((along * shape.y + float((h >> 10u) & 2047u) / 2048.0) * 6.28318531);
+            inside = inside * inside;
+            sum = sum + (float(h >> 21u) / 1024.0 - 1.0) * inside * inside * wave;
+        }
+    }
+    return sum;
+}
+
+// Layers of Perlin noise. mode 0 fBm, 1 Turbulence, 2 Ridged multifractal; the contrast stays about the same with any
+// number of octaves. Turned layers follow the whole-number matrix (2, -1; 1, 2), which tiles only when both periods are
+// equal; the others are doubled.
+float LiberaNoiseOctaves(vec2 p, vec2 period, uint seed, uint octaves, float gain, uint mode)
+{
+    bool turned = period.x == period.y;
+    vec2 at = p;
+    vec2 size = period;
+    float sum = 0.0;
+    float weight = 1.0;
+    float squares = 0.0;
+    float carried = 1.0;
+    for (uint i = 0u; i < octaves; i++)
+    {
+        float n = LiberaNoisePerlin(at, size, seed + i * 7u);
+        if (mode == 1u) n = abs(n);
+        if (mode == 2u)
+        {
+            n = max(1.0 - abs(n) * 1.3, 0.0);
+            n = n * n * carried;
+            carried = min(n * 2.0, 1.0);
+        }
+        sum = sum + n * weight;
+        squares = squares + weight * weight;
+        weight = weight * gain;
+        if (turned) at = vec2(at.x * 2.0 - at.y, at.x + at.y * 2.0);
+        else
+        {
+            at = at * 2.0;
+            size = size * 2.0;
+        }
+        at = at + vec2(17.375, 9.125);
+    }
+    return sum / sqrt(squares);
+}
+
+// A noise at uv, 0 to 1 in x. The Worley kinds and borders also give the cell's value in y and its point in UV in zw;
+// the others repeat x, with 1 in w. scale is whole and 1 or more; Simplex raises an odd scale to the next even one.
+vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint octaves, float gain, vec3 shape)
+{
+    vec2 period = scale;
+    if (kind == 3u && floor(period.y * 0.5) * 2.0 != period.y)
+    {
+        if (period.x == period.y) period.x = period.x + 1.0;
+        period.y = period.y + 1.0;
+    }
+    vec2 p = uv * period;
+    vec4 result = vec4(0.0, 0.0, 0.0, 1.0);
+    if (kind >= 4u && kind <= 7u)
+    {
+        result = LiberaNoiseCells(p, period, seed, kind == 7u ? 0u : metric, kind - 4u);
+        float size = kind == 7u ? 2.0 : kind == 5u ? 0.75 : 1.0;
+        if (metric == 1u && kind != 7u) size = size * 0.75;
+        result = vec4(saturate(result.x * size), result.y, result.z / period.x, result.w / period.y);
+    }
+    else
+    {
+        float value = 0.0;
+        if (kind == 0u) value = LiberaNoiseWhite(p, period, seed);
+        else if (kind == 1u) value = LiberaNoiseValue(p, period, seed);
+        else if (kind == 3u) value = 0.5 + 0.5 * LiberaNoiseSimplex(p, period, seed);
+        else if (kind == 8u) value = 0.5 + 0.35 * LiberaNoiseGabor(p, period, seed, shape);
+        else
+        {
+            uint mode = kind < 10u ? 0u : kind - 9u;
+            value = LiberaNoiseOctaves(p, period, seed, kind == 2u ? 1u : octaves, gain, mode);
+            if (kind == 2u) value = 0.5 + 0.5 * value;
+            else if (kind == 9u) value = 0.5 + 0.7 * value;
+            else if (kind == 11u) value = value * 0.68;
+        }
+        value = saturate(value);
+        result = vec4(value, value, value, 1.0);
+    }
+    return result;
+}
+#endif
+
+#ifndef LIBERA_IMPORT_PIXELINTERPRETER
+#define LIBERA_IMPORT_PIXELINTERPRETER
+// A bake has one kernel in each engine, so it holds the large set of registers (LbPixelProgram.h).
+#define LIBERA_PIXEL_REGISTERS 128
+#define LIBERA_PIXEL_SIZE(uv) (vec2(1.0,1.0)/float(pc.Resolution))
+
 struct ParticleMaterialValues
 {
     vec4 standard;
@@ -565,8 +759,7 @@ float ParticleCustomDecodeBits(uint bits, uint kind)
 {
     if(kind==1u) return float(asint(bits));
     if(kind==2u) return float(bits);
-)LFX"
-R"LFX(    if(kind==3u) return bits!=0u?1.0:0.0;
+    if(kind==3u) return bits!=0u?1.0:0.0;
     return asfloat(bits);
 }
 float ParticleCustomDecode(float raw, uint kind) { return ParticleCustomDecodeBits(asuint(raw),kind); }
@@ -604,174 +797,482 @@ vec4 ParticleMaterialStandard(float age, float life, float seed)
 {
     return vec4(life>0.0?saturate(age/life):0.0,age,life,seed);
 }
-vec4 EvalBasicPixelOp(PixelOperation op, vec4 reg0, vec4 a, vec4 b, ParticleMaterialValues particle)
+
+// ---- Lanes and values
+bool PixelFinite(vec4 value)
 {
-    vec4 v=a;
-    vec2 uv=a.xy*op.p.xy+pc.LocalTime*op.p.zw;
-    switch(op.kind)
+    uvec4 bits = asuint(value);
+    return (bits.x & 0x7f800000u) != 0x7f800000u && (bits.y & 0x7f800000u) != 0x7f800000u &&
+        (bits.z & 0x7f800000u) != 0x7f800000u && (bits.w & 0x7f800000u) != 0x7f800000u;
+}
+// Lanes are read and written with selects: D3D11 cannot write a dynamic vector component inside a loop.
+float PixelLane(vec4 v, uint lane) { return lane == 0u ? v.x : lane == 1u ? v.y : lane == 2u ? v.z : v.w; }
+vec4 PixelWithLane(vec4 v, uint lane, float value)
+{
+    return vec4(lane == 0u ? value : v.x, lane == 1u ? value : v.y, lane == 2u ? value : v.z, lane == 3u ? value : v.w);
+}
+)LFX"
+R"LFX(float PixelSmooth(float lo, float hi, float value)
+{
+    float t = hi == lo ? (value >= hi ? 1.0 : 0.0) : saturate((value - lo) / (hi - lo));
+    return t * t * (3.0 - 2.0 * t);
+}
+vec2 PixelDirection(float degrees)
+{
+    float angle = degrees * 0.0174532925199433;
+    return vec2(LiberaMathCos(angle), LiberaMathSin(angle));
+}
+
+// The one-number forms of the shared operation table (GpuShared/GpuSupport.lsl has the same rules): a value that has no
+// answer is 0. One call site runs them lane by lane.
+float PixelScalar(uint op, float a, float b, float c)
+{
+    if (op == 6u) return b == 0.0 ? 0.0 : a / b;
+    if (op == 7u) return LiberaMathSin(a);
+    if (op == 8u) return LiberaMathCos(a);
+    if (op == 22u)
     {
-    case 0u: v=reg0; break;
-    case 1u: v=op.p; break;
-    case 2u: v=vec4(pc.LocalTime); break;
-    case 3u:
-    {
-        float angle=op.q.x*.0174532925199433;
-        vec2 p=(a.xy-op.q.yz)*op.p.xy;
-        v.xy=vec2(LiberaMathCos(angle)*p.x-LiberaMathSin(angle)*p.y,LiberaMathSin(angle)*p.x+LiberaMathCos(angle)*p.y)+op.q.yz+op.p.zw;
-        break;
+        float whole = floor(abs(a));
+        float rest = abs(a) - whole;
+        if (rest > 0.5 || (rest == 0.5 && fmod(whole, 2.0) != 0.0)) whole = whole + 1.0;
+        return a < 0.0 ? -whole : whole;
     }
-    case 4u: v=vec4(dot(a.xy,op.p.xy)+op.p.z); break;
-    case 5u: v=vec4(length(a.xy-op.p.xy)*op.p.z); break;
-    case 6u: v=vec4(1.0-psmooth(op.p.w,op.p.w+max(op.q.x,1e-6),abs(length(a.xy-op.p.xy)-op.p.z))); break;
-    case 7u: v=vec4(.5+.5*LiberaMathSin((dot(a.xy,op.p.xy)+op.p.z)*6.28318530718)); break;
-    case 8u: v=vec4(fmod(abs(floor(a.x*op.p.x)+floor(a.y*op.p.y)),2.0)); break;
-    case 9u: v=vec4(pvalue(uv,op.seed)); break;
-    case 10u: v=vec4(pgrad(uv,op.seed)); break;
-    case 11u: v=vec4(pcell(uv,op.seed,false)); break;
-    case 12u: v=vec4(pcell(uv,op.seed,true)); break;
-    case 13u: v=vec4(pfractal(uv,op,false)); break;
-    case 14u: v=vec4(pfractal(uv,op,true)); break;
-    case 15u: v=vec4((pvalue(uv+vec2(0,.01),op.seed)-pvalue(uv-vec2(0,.01),op.seed))/.02,
-        -(pvalue(uv+vec2(.01,0),op.seed)-pvalue(uv-vec2(.01,0),op.seed))/.02,0,1); break;
-    case 16u: v.xy=a.xy+(b.xy-op.p.yy)*op.p.x; break;
-    case 17u: v=a+b; break;
-    case 18u: v=a*b; break;
-    case 19u: v=a-b; break;
-    case 20u: v=min(a,b); break;
-    case 21u: v=max(a,b); break;
-    case 22u: v=mix(a,b,op.p.x); break;
-    case 23u: v=LiberaMathPow4(max(a,vec4(1e-6)),vec4(clamp(op.p.x,-32.0,32.0))); break;
-    case 24u: v=saturate(a); break;
-    case 25u: v=1.0-a; break;
-    case 26u: v=vec4(psmooth(op.p.x,op.p.y,a.x),psmooth(op.p.x,op.p.y,a.y),psmooth(op.p.x,op.p.y,a.z),psmooth(op.p.x,op.p.y,a.w)); break;
-    case 27u: v=mix(op.p,op.q,psmooth(op.r.x,op.r.y,a.x)); break;
-    case 28u: v=vec4(a[min(uint(op.p.x),3u)]); break;
-    case 29u: v.w=a.w*b.x; break;
-    case 33u: v=particle.standard.xxxx; break;
-    case 34u: v=particle.standard.yyyy; break;
-    case 35u: v=particle.standard.zzzz; break;
-    case 36u: v=particle.standard.wwww; break;
-    case 37u: v=particle.color; break;
-    case 38u:
+    if (op == 24u) return b == 0.0 ? 0.0 : fmod(a, b);
+    if (op == 25u) return a > 0.0 ? 1.0 : a < 0.0 ? -1.0 : 0.0;
+    if (op == 26u)
     {
-        vec4 block=op.p.x<.5?particle.custom0:op.p.x<1.5?particle.custom1:op.p.x<2.5?particle.custom2:particle.custom3;
-        uint lane=min(uint(op.p.y),3u); uint width=min(uint(op.p.z),4u);
-        v=vec4(0,0,0,0);
-        for(uint c=0u;c<4u;++c)
+        if (a == 0.0) return b == 0.0 ? 1.0 : 0.0;
+        if (a < 0.0 && b != floor(b)) return 0.0;
+        float v = LiberaMathPow(abs(a), b);
+        return a < 0.0 && fmod(abs(b), 2.0) == 1.0 ? -v : v;
+    }
+    if (op == 27u) return a > 0.0 ? sqrt(a) : 0.0;
+    if (op == 28u) return LiberaMathExp(a);
+    if (op == 29u) return a > 0.0 ? LiberaMathLog(a) : 0.0;
+    if (op == 31u)
+    {
+        if (a == b) return 0.0;
+        float t = saturate((c - a) / (b - a));
+        return t * t * (3.0 - 2.0 * t);
+    }
+    if (op == 42u) return a > b ? 1.0 : 0.0;
+    return a < b ? 1.0 : 0.0; // 43
+}
+vec4 PixelMaths(uint op, vec4 a, vec4 b, vec4 c)
+{
+    if (op == 3u) return a + b;
+    if (op == 4u) return a - b;
+    if (op == 5u) return a * b;
+    if (op == 9u) return min(max(a, b), c);
+    if (op == 10u) return min(a, b);
+    if (op == 11u) return max(a, b);
+    if (op == 19u) return abs(a);
+    if (op == 20u) return floor(a);
+    if (op == 21u) return ceil(a);
+    if (op == 23u) return a - floor(a);
+    if (op == 30u) return a + (b - a) * c;
+    if (op == 36u) return saturate(a);
+    vec4 r = vec4(0.0, 0.0, 0.0, 0.0);
+    for (uint lane = 0u; lane < 4u; ++lane)
+    {
+        float value = PixelScalar(op, PixelLane(a, lane), PixelLane(b, lane), PixelLane(c, lane));
+        // A lane without an answer leaves the others.
+        r = PixelWithLane(r, lane, LiberaMathFinite(value) ? value : 0.0);
+    }
+    return r;
+}
+
+// ---- Rows and tables
+vec4 PixelRow(uint row) { return _Rows[row]; }
+// The constant row that an input names; an input that is not there is 0.
+vec4 PixelConstant(int source, uint firstConstant)
+{
+    if (source >= 0) return vec4(0.0, 0.0, 0.0, 0.0);
+    return PixelRow(firstConstant + uint(-1 - source));
+}
+
+// Any number of keys in order of their positions. mode 0 linear, 1 smooth, 2 step. Of keys at one place the last counts.
+vec4 PixelColorRamp(float position, uint table, uint mode)
+{
+    uint keys = uint(PixelRow(table).x);
+    uint positions = (keys + 3u) / 4u;
+    uint passed = 0u;
+    float before = 0.0;
+    float after = 0.0;
+    bool ended = false;
+    for (uint i = 0u; i < positions; ++i)
+    {
+        if (!ended)
         {
-            if(op.p.w!=2.0 && (width==1u || c<width))
+            vec4 four = PixelRow(table + 1u + i);
+            for (uint lane = 0u; lane < 4u; ++lane)
             {
-                uint component=width==1u?0u:c;
-                v[c]=op.p.w==1.0?ParticleMaterialLane(particle,uint(op.q[component]),uint(op.r[component])):block[min(lane+component,3u)];
+                if (!ended && i * 4u + lane < keys)
+                {
+                    float key = PixelLane(four, lane);
+                    if (key <= position)
+                    {
+                        before = key;
+                        passed = passed + 1u;
+                    }
+                    else
+                    {
+                        after = key;
+                        ended = true;
+                    }
+                }
             }
         }
-        break;
     }
-    case 40u: v=vec4(a.x,b.x,0,0); break;
-    case 39u:
+    uint colours = table + 1u + positions;
+    vec4 low = PixelRow(colours + (passed == 0u ? 0u : passed - 1u));
+    if (passed == 0u || !ended || mode == 2u) return low;
+    float t = (position - before) / (after - before);
+    if (mode == 1u) t = t * t * (3.0 - 2.0 * t);
+    return mix(low, PixelRow(colours + passed), t);
+}
+
+// One number through a curve table of #270 (docs/design/vm-speed.md): whole-number interpolation of 16-bit levels.
+float PixelCurveAt(float position, vec4 range, vec4 levels, uint firstConstant)
+{
+    float last = (levels.x - 1.0) * 256.0;
+    float q = (position - range.x) * range.y;
+    if (levels.z >= 0.5) q = q - floor(q / last) * last;
+    q = q >= 0.0 ? q : 0.0;
+    q = q < last ? q : last;
+    uint steps = uint(q);
+    uint index = min(steps / 256u, uint(levels.x) - 2u);
+    float fraction = float(steps - index * 256u);
+    uint first = firstConstant + uint(levels.y);
+    vec4 row = PixelRow(first + index / 4u);
+    float low = PixelLane(row, index % 4u);
+    if (index % 4u == 3u) row = PixelRow(first + (index + 1u) / 4u);
+    float high = PixelLane(row, (index + 1u) % 4u);
+    if (low >= 65536.0) // holds its value up to the next one
     {
-        vec2 grid=max(floor(op.p.xy),vec2(1,1));
-        float cells=grid.x*grid.y; float frame=floor(b.x)+op.p.w;
-        float cell=op.p.z>=.5?frame-floor(frame/cells)*cells:clamp(frame,0.0,cells-1.0);
-        float row=floor(cell/grid.x);
-        v.xy=(a.xy+vec2(cell-row*grid.x,row))/grid;
-        break;
+        low = low - 65536.0;
+        if (fraction < 256.0) fraction = 0.0;
     }
-    case 30u: v=PixelTexture(uint(op.p.x),a.xy); break;
-    case 43u:
+    if (high >= 65536.0) high = high - 65536.0;
+    return range.w + (low * (256.0 - fraction) + high * fraction) * range.z;
+}
+vec4 PixelCurve(vec4 a, uint table, uint firstConstant)
+{
+    vec4 range = PixelRow(table);
+    vec4 levels = PixelRow(table + 1u);
+    vec4 result = vec4(0.0, 0.0, 0.0, 0.0);
+    float value = 0.0;
+    float previous = 0.0;
+    for (uint lane = 0u; lane < 4u; ++lane)
     {
-        float blend=saturate(particle.spriteTime.x);
-        v=PixelTexture(uint(op.p.x),ParticleSpriteCellUv(a.xy,particle.spriteCurrent));
-        if(blend>0.0) v=mix(v,PixelTexture(uint(op.p.x),ParticleSpriteCellUv(a.xy,particle.spriteNext)),blend);
-        break;
+        float position = PixelLane(a, lane);
+        // A pattern has one number in all lanes: read its levels once.
+        if (lane == 0u || position != previous) value = PixelCurveAt(position, range, levels, firstConstant);
+        previous = position;
+        result = PixelWithLane(result, lane, value);
     }
-    case 44u: v.xy=ParticleSpriteCellUv(a.xy,op.p.x>=.5?particle.spriteNext:particle.spriteCurrent); break;
-    case 45u:
+    return result;
+}
+
+// t (block, first lane, width, how it is read: 0 a Custom block, 1 linked channels, 2 nothing), sources, kinds.
+vec4 PixelParticleParam(ParticleMaterialValues particle, uint table)
+{
+    vec4 how = PixelRow(table);
+    vec4 sources = PixelRow(table + 1u);
+    vec4 kinds = PixelRow(table + 2u);
+    vec4 block = how.x < 0.5 ? particle.custom0 : how.x < 1.5 ? particle.custom1 : how.x < 2.5 ? particle.custom2 : particle.custom3;
+    uint width = min(uint(how.z), 4u);
+    vec4 v = vec4(0.0, 0.0, 0.0, 0.0);
+    for (uint c = 0u; c < 4u; ++c)
     {
-        // Values: 0 phase, 1 frame position, 2 frame count, 3 blend (spriteTime is blend, position, count, phase).
-        uint s=min(uint(op.p.x),3u);
-        v=vec4(particle.spriteTime[s==0u?3u:s==3u?0u:s]);
-        break;
-    }
-    case 47u:
-    {
-        // builtin:distortion-ring: the ring offset in the quad's UV directions (v grows against Up) times strength.
-        vec2 ring=LiberaDistortionRing(a.xy,op.p.x,op.p.y);
-        v=vec4(ring.x*op.p.z,-ring.y*op.p.z,0,0);
-        break;
-    }
-    // Soft particles (soft-particles.md): Depth Fade over values[0] metres of scene depth behind the pixel,
-    // Camera Fade from values[0] metres over values[1] metres.
-    case 48u: v=vec4(saturate(particle.view.x/max(op.p.x,1e-4))); break;
-    case 49u: v=vec4(saturate((particle.view.y-op.p.x)/max(op.p.y,1e-4))); break;
-    case 50u: v=vec4(1.0-particle.lodFade.x,1.0-particle.lodFade.y,particle.lodFade.z,0); break;
-    default: break;
+        if (how.w != 2.0 && (width == 1u || c < width))
+        {
+            uint component = width == 1u ? 0u : c;
+            float value = 0.0;
+            if (how.w == 1.0) value = ParticleMaterialLane(particle, uint(PixelLane(sources, component)), uint(PixelLane(kinds, component)));
+            else value = PixelLane(block, min(uint(how.y) + component, 3u));
+            v = PixelWithLane(v, c, value);
+        }
     }
     return v;
 }
-float EvalHeightAt(vec2 suv, uint limit, ParticleMaterialValues particle)
+
+// ---- The noises of PixelNoise.lsl, as the Noise and Curl operations read them
+uint PixelNoiseSeed(vec4 scale, vec4 shape)
 {
-    if(limit==0u) return suv.x;
-    vec4 sub[33]; sub[0]=vec4(suv,0,1);
-    for(uint j=0u;j<min(limit,32u);++j)
+    uint seed = uint(clamp(scale.z, 0.0, 65535.0)) | (uint(clamp(scale.w, 0.0, 65535.0)) << 16u);
+    // The extra seed, 0 to 1, is a particle's or an effect's own number; 0 leaves the seed.
+    return seed ^ (uint(saturate(shape.w) * 65535.0 + 0.5) * 0x9e3779b9u);
+}
+// A wired scale is rounded, so that every noise tiles (question 2 of the design).
+vec2 PixelNoiseScale(vec4 scale) { return clamp(floor(scale.xy + 0.5), vec2(1.0, 1.0), vec2(4096.0, 4096.0)); }
+vec4 PixelNoise(vec2 uv, uint kind, vec4 scale, vec4 shape, vec4 waves)
+{
+    return LiberaNoise(uv, kind, PixelNoiseScale(scale), PixelNoiseSeed(scale, shape), uint(clamp(shape.z, 0.0, 2.0)),
+        uint(clamp(shape.x, 1.0, 16.0)), clamp(shape.y, 0.0, 1.0),
+        vec3(waves.x * 0.0174532925199433, waves.y, waves.z * 0.0174532925199433));
+}
+// The flow around the hills of fBm: at right angles to its slope, per cell.
+vec4 PixelCurl(vec2 uv, vec4 scale, vec4 shape)
+{
+    vec2 period = PixelNoiseScale(scale);
+    uint seed = PixelNoiseSeed(scale, shape);
+    vec4 around = vec4(0.0, 0.0, 0.0, 0.0);
+    for (uint i = 0u; i < 4u; ++i)
     {
-        PixelOperation sop=_Operations[j];
-        vec4 sv;
-        if(sop.kind==41u || sop.kind==42u)
-            sv=vec4(sub[min(sop.inputA,j)].x,sub[min(sop.inputB,j)].x,sub[min(uint(sop.p.x),j)].x,sop.kind==42u?sub[min(uint(sop.p.y),j)].x:0.0);
-        else if(sop.kind==46u)
-        {
-            // Output Channels: per channel a register's component, or a constant (p < 0).
-            sv=sop.r;
-            for(uint c=0u;c<4u;++c) if(sop.p[c]>=0.0) sv[c]=sub[min(uint(sop.p[c]),j)][min(uint(sop.q[c]),3u)];
-        }
-        else if(sop.kind==32u) sv=sub[min(sop.inputA,j)];
-        else sv=EvalBasicPixelOp(sop,sub[0],sub[min(sop.inputA,j)],sub[min(sop.inputB,j)],particle);
-        sub[j+1u]=pfinite(sv)?clamp(sv,vec4(-65504.0),vec4(65504.0)):vec4(0,0,0,0);
+        vec2 offset = vec2(i == 2u ? 0.015625 : i == 3u ? -0.015625 : 0.0, i == 0u ? 0.015625 : i == 1u ? -0.015625 : 0.0);
+        around = PixelWithLane(around, i, LiberaNoiseOctaves(uv * period + offset, period, seed, uint(clamp(shape.x, 1.0, 16.0)),
+            clamp(shape.y, 0.0, 1.0), 0u));
     }
-    return sub[min(limit,32u)].x;
+    return vec4((around.x - around.y) * 32.0, (around.w - around.z) * 32.0, 0.0, 1.0);
+}
+
+// ---- The noises from before the Noise card (operations 2009 to 2015). Stage D of the design removes this part.
+uint OldNoiseHash(ivec2 p, uint seed)
+{
+    uint h = (uint(p.x) & 4095u) * 0x8da6b343u ^ (uint(p.y) & 4095u) * 0xd8163841u ^ seed * 0x9e3779b9u;
+    h ^= h >> 16u; h *= 0x7feb352du; h ^= h >> 15u; h *= 0x846ca68bu;
+    return h ^ (h >> 16u);
+}
+float OldNoiseUnit(uint h) { return float(h >> 8u) / 16777215.0; }
+vec2 OldNoiseFade(vec2 t) { return t * t * t * (t * (t * 6.0 - 15.0) + 10.0); }
+float OldNoiseValue(vec2 at, uint seed)
+{
+    vec2 p = at - floor(at / 4096.0) * 4096.0;
+    vec2 cell = floor(p);
+    ivec2 i = ivec2(cell);
+    vec2 f = OldNoiseFade(p - cell);
+    return mix(mix(OldNoiseUnit(OldNoiseHash(i, seed)), OldNoiseUnit(OldNoiseHash(i + ivec2(1, 0), seed)), f.x),
+        mix(OldNoiseUnit(OldNoiseHash(i + ivec2(0, 1), seed)), OldNoiseUnit(OldNoiseHash(i + ivec2(1, 1), seed)), f.x), f.y);
+}
+// One of eight directions, times the offset.
+float OldNoiseDirection(uint h, vec2 offset)
+{
+    uint k = h & 7u;
+    if (k == 0u) return offset.x;
+    if (k == 1u) return -offset.x;
+    if (k == 2u) return offset.y;
+    if (k == 3u) return -offset.y;
+    float x = (k & 1u) == 0u ? offset.x : -offset.x;
+    float y = k < 6u ? offset.y : -offset.y;
+    return (x + y) * 0.70710678118;
+}
+float OldNoiseGradient(vec2 at, uint seed)
+{
+    vec2 p = at - floor(at / 4096.0) * 4096.0;
+    vec2 cell = floor(p);
+    ivec2 i = ivec2(cell);
+    vec2 f = p - cell;
+    vec2 t = OldNoiseFade(f);
+    return saturate(0.5 + 0.70710678118 * mix(
+        mix(OldNoiseDirection(OldNoiseHash(i, seed), f), OldNoiseDirection(OldNoiseHash(i + ivec2(1, 0), seed), f - vec2(1.0, 0.0)), t.x),
+        mix(OldNoiseDirection(OldNoiseHash(i + ivec2(0, 1), seed), f - vec2(0.0, 1.0)),
+            OldNoiseDirection(OldNoiseHash(i + ivec2(1, 1), seed), f - vec2(1.0, 1.0)), t.x), t.y));
+}
+float OldNoiseCells(vec2 at, uint seed, bool edge)
+{
+    vec2 p = at - floor(at / 4096.0) * 4096.0;
+    ivec2 i = ivec2(floor(p));
+    float nearest = 16.0;
+    float second = 16.0;
+    for (int y = -1; y <= 1; ++y)
+    {
+        for (int x = -1; x <= 1; ++x)
+        {
+            ivec2 cell = i + ivec2(x, y);
+            vec2 delta = vec2(cell) + vec2(OldNoiseUnit(OldNoiseHash(cell, seed)), OldNoiseUnit(OldNoiseHash(cell, seed ^ 0x68bc21ebu))) - p;
+            float d = dot(delta, delta);
+            if (d < nearest)
+            {
+                second = nearest;
+                nearest = d;
+            }
+            else if (d < second) second = d;
+        }
+    }
+    return saturate(edge ? sqrt(second) - sqrt(nearest) : sqrt(nearest));
+}
+// kind: the operation minus 2000. Value noise, its octaves and its curl are samples of one call, one after the other.
+vec4 OldNoise(uint kind, vec2 at, vec4 shape)
+{
+    uint seed = uint(clamp(shape.z, 0.0, 65535.0)) | (uint(clamp(shape.w, 0.0, 65535.0)) << 16u);
+    if (kind == 10u) return vec4(OldNoiseGradient(at, seed));
+    if (kind == 11u || kind == 12u) return vec4(OldNoiseCells(at, seed, kind == 12u));
+    uint count = kind == 15u ? 4u : kind == 9u ? 1u : uint(clamp(shape.x, 1.0, 8.0));
+    vec2 uv = at;
+    float result = 0.0;
+    float weight = 1.0;
+    float total = 0.0;
+    vec4 around = vec4(0.0, 0.0, 0.0, 0.0);
+    for (uint i = 0u; i < count; ++i)
+    {
+        if (kind == 15u) uv = at + vec2(i == 2u ? 0.01 : i == 3u ? -0.01 : 0.0, i == 0u ? 0.01 : i == 1u ? -0.01 : 0.0);
+)LFX"
+R"LFX(        float v = OldNoiseValue(uv, kind == 15u ? seed : seed + i * 0x9e3779b9u);
+        around = PixelWithLane(around, i, v);
+        if (kind == 14u) v = 1.0 - abs(2.0 * v - 1.0);
+        result += weight * v;
+        total += weight;
+        weight *= shape.y;
+        uv = uv * 2.0;
+    }
+    if (kind == 15u) return vec4((around.x - around.y) / 0.02, -(around.z - around.w) / 0.02, 0.0, 1.0);
+    return vec4(kind == 9u ? result : result / max(total, 0.000001));
+}
+
+// ---- The program
+// Every operation with a number of its own; firstConstant + table is the first row of its table.
+vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, vec4 b, vec4 c, vec4 d,
+    vec2 pixelSize, ParticleMaterialValues particle)
+{
+    vec4 v = a;
+    // The operations that sample an image share one sampling: where, and how much of the second place.
+    vec2 place = a.xy;
+    vec2 nextPlace = a.xy;
+    float blend = 0.0;
+    switch (op)
+    {
+    case 1024u: v = vec4(pixelSize, 0.0, 0.0); break;
+    case 1025u: v = vec4(pc.LocalTime); break;
+    case 1026u:
+    {
+        vec2 turn = PixelDirection(c.x);
+        vec2 p = (a.xy - c.yz) * b.xy;
+        v = vec4(turn.x * p.x - turn.y * p.y + c.y + b.z, turn.y * p.x + turn.x * p.y + c.z + b.w, a.z, a.w);
+        break;
+    }
+    case 1027u:
+    {
+        vec2 move = (b.xy - c.z) * (c.x * d.x);
+        if (variant == 0u) move = PixelDirection(c.y) * move.x;
+        v = vec4(a.xy + move, a.z, a.w);
+        break;
+    }
+    case 1028u:
+    {
+        float turns = b.z > 0.0 ? pc.LocalTime / b.z : 0.0;
+        v = vec4(a.xy + b.xy * (turns - floor(turns)), a.z, a.w);
+        break;
+    }
+    case 1029u:
+    {
+        vec2 grid = max(floor(c.xy), vec2(1.0, 1.0));
+        float cells = grid.x * grid.y;
+        float frame = floor(b.x) + c.w;
+        float cell = c.z >= 0.5 ? frame - floor(frame / cells) * cells : clamp(frame, 0.0, cells - 1.0);
+        float row = floor(cell / grid.x);
+        v = vec4((a.x + cell - row * grid.x) / grid.x, (a.y + row) / grid.y, a.z, a.w);
+        break;
+    }
+    case 1030u: v = vec4(dot(a.xy, b.xy) + b.z); break;
+    case 1031u: v = vec4(length(a.xy - b.xy) * b.z); break;
+    case 1032u: v = vec4(1.0 - PixelSmooth(b.w, b.w + max(c.x, 0.000001), abs(length(a.xy - b.xy) - b.z))); break;
+    case 1033u: v = vec4(0.5 + 0.5 * LiberaMathSin((dot(a.xy, b.xy) + b.z) * 6.28318530718)); break;
+    case 1034u: v = vec4(fmod(abs(floor(a.x * b.x) + floor(a.y * b.y)), 2.0)); break;
+    case 1035u: v = PixelNoise(a.xy, variant, b, c, d); break;
+    case 1036u: v = PixelCurl(a.xy, b, c); break;
+    case 1037u:
+    {
+        // The ring's offset in the quad's UV directions (v grows against Up) times strength.
+        vec2 ring = LiberaDistortionRing(a.xy, b.x, b.y);
+        v = vec4(ring.x * b.z, -ring.y * b.z, 0.0, 0.0);
+        break;
+    }
+    case 1039u: v = PixelColorRamp(a.x, firstConstant + table, variant); break;
+    case 1040u: v = PixelCurve(a, firstConstant + table, firstConstant); break;
+    case 1041u:
+    {
+        vec4 lanes = max(b, vec4(0.0, 0.0, 0.0, 0.0));
+        v = vec4(PixelLane(a, uint(lanes.x)), PixelLane(a, uint(lanes.y)), PixelLane(a, uint(lanes.z)), PixelLane(a, uint(lanes.w)));
+        break;
+    }
+    case 1042u: v = vec4(a.x, b.x, c.x, d.x); break;
+    case 1043u: v = vec4(a.x, a.y, a.z, a.w * b.x); break;
+    case 1044u:
+    {
+        vec4 how = PixelRow(firstConstant + table);
+        float up = how.y >= 0.5 ? how.x : -how.x;
+        v = vec4(normalize(vec3(-(b.x - a.x) * how.x, (d.x - c.x) * up, 1.0)) * 0.5 + 0.5, 1.0);
+        break;
+    }
+    case 1045u:
+    {
+        vec4 lanes = PixelRow(firstConstant + table);
+        v = PixelRow(firstConstant + table + 1u);
+        v = vec4(lanes.x < 0.0 ? v.x : PixelLane(a, uint(max(lanes.x, 0.0))), lanes.y < 0.0 ? v.y : PixelLane(b, uint(max(lanes.y, 0.0))),
+            lanes.z < 0.0 ? v.z : PixelLane(c, uint(max(lanes.z, 0.0))), lanes.w < 0.0 ? v.w : PixelLane(d, uint(max(lanes.w, 0.0))));
+        break;
+    }
+    case 1046u:
+    {
+        if (variant == 0u) v = particle.standard;
+        else if (variant == 1u) v = particle.color;
+        else v = vec4(1.0 - particle.lodFade.x, 1.0 - particle.lodFade.y, particle.lodFade.z, 0.0);
+        break;
+    }
+    case 1047u: v = PixelParticleParam(particle, firstConstant + table); break;
+    case 1048u:
+    {
+        place = ParticleSpriteCellUv(a.xy, particle.spriteCurrent);
+        nextPlace = ParticleSpriteCellUv(a.xy, particle.spriteNext);
+        blend = saturate(particle.spriteTime.x);
+        break;
+    }
+    case 1049u:
+    {
+        vec2 cellUv = ParticleSpriteCellUv(a.xy, variant == 1u ? particle.spriteNext : particle.spriteCurrent);
+        v = vec4(cellUv, a.z, a.w);
+        break;
+    }
+    case 1050u: v = vec4(particle.spriteTime.w, particle.spriteTime.y, particle.spriteTime.z, particle.spriteTime.x); break;
+    // Soft particles (soft-particles.md): metres of scene depth behind the pixel, and metres from the camera.
+    case 1051u: v = vec4(saturate(particle.view.x / max(b.x, 0.0001))); break;
+    case 1052u: v = vec4(saturate((particle.view.y - b.x) / max(b.y, 0.0001))); break;
+    default: break;
+    }
+    if (op == 1038u || op == 1048u)
+    {
+        uint slot = uint(clamp(b.x, 0.0, 3.0));
+        v = PixelTexture(slot, place);
+        if (blend > 0.0) v = mix(v, PixelTexture(slot, nextPlace), blend);
+    }
+    if (op >= 2009u) v = OldNoise(op - 2000u, a.xy * b.xy + b.zw * pc.LocalTime, c);
+    return v;
 }
 vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
 {
-    vec4 regs[33]; regs[0]=vec4(uv,0,1);
-    for(uint i=0u;i<min(pc.OperationCount,32u);++i)
+    // Taken once, outside the loop: a pixel shader may only ask for it here.
+    vec2 pixelSize = LIBERA_PIXEL_SIZE(uv);
+    vec4 regs[LIBERA_PIXEL_REGISTERS];
+    regs[0] = vec4(uv, 0.0, 1.0);
+    uint steps = pc.StepCount;
+    // More steps than any program may have (kPixelMaximumSteps): a constant that nobody set, or one less than none. Without this
+    // the loop would run for seconds and the system would take the graphics device away.
+    if (steps > 32768u) return vec4(0.0, 0.0, 0.0, 0.0);
+    uint firstConstant = steps * 2u;
+    // One call site for each large body (#195): inlined copies made every shader that includes this take minutes to compile.
+    for (uint i = 0u; i < steps; ++i)
     {
-        PixelOperation op=_Operations[i];
-        vec4 v;
-        if(op.kind==41u || op.kind==42u)
-            v=vec4(regs[min(op.inputA,i)].x,regs[min(op.inputB,i)].x,regs[min(uint(op.p.x),i)].x,op.kind==42u?regs[min(uint(op.p.y),i)].x:0.0);
-        else if(op.kind==46u)
+        vec4 first = PixelRow(i * 2u);
+        vec4 second = PixelRow(i * 2u + 1u);
+        vec4 inputs[4];
+        for (uint n = 0u; n < 4u; ++n)
         {
-            // Output Channels (post-process.md §1.4): per channel a register's component, or a constant (p < 0).
-            v=op.r;
-            for(uint c=0u;c<4u;++c) if(op.p[c]>=0.0) v[c]=regs[min(uint(op.p[c]),i)][min(uint(op.q[c]),3u)];
+            int source = int(n == 0u ? first.z : n == 1u ? first.w : n == 2u ? second.x : second.y);
+            if (source >= 0 && source < LIBERA_PIXEL_REGISTERS) inputs[n] = regs[source];
+            else inputs[n] = PixelConstant(source, firstConstant);
         }
-        else if(op.kind==32u)
-        {
-            float strength=op.p.x;
-            float eps=clamp(op.p.y>0.0?op.p.y:.005,1e-4,.25);
-            float flipY=op.p.z>=.5?1.0:-1.0;
-            // The four heights come from one call site in a loop (#195): four inlined copies of the interpreter made
-            // every shader that includes this file take minutes to compile. Components are written with selects
-            // (D3D11 cannot write a dynamic vector component inside a loop).
-            vec4 h=vec4(0,0,0,0);
-            for(uint s=0u;s<4u;++s)
-            {
-                vec2 offset=s==0u?vec2(-eps,0):s==1u?vec2(eps,0):s==2u?vec2(0,-eps):vec2(0,eps);
-                float height=EvalHeightAt(regs[0].xy+offset,op.inputA,particle);
-                h=vec4(s==0u?height:h.x,s==1u?height:h.y,s==2u?height:h.z,s==3u?height:h.w);
-            }
-            vec3 n=normalize(vec3(-(h.y-h.x)*strength,(h.w-h.z)*strength*flipY,1.0));
-            v=vec4(n*.5+.5,1.0);
-        }
-        else
-        {
-            v=EvalBasicPixelOp(op,regs[0],regs[min(op.inputA,i)],regs[min(op.inputB,i)],particle);
-        }
+        uint op = uint(first.x);
+        vec4 v = vec4(0.0, 0.0, 0.0, 0.0);
+        if (op < 1024u) v = PixelMaths(op, inputs[0], inputs[1], inputs[2]);
+        else v = PixelImage(op, uint(second.w), uint(second.z), firstConstant, inputs[0], inputs[1], inputs[2], inputs[3], pixelSize, particle);
         // Half-float storage has a finite range, even when intermediate arithmetic overflows.
-        regs[i+1u]=pfinite(v)?clamp(v,vec4(-65504.0),vec4(65504.0)):vec4(0,0,0,0);
+        regs[min(uint(first.y), uint(LIBERA_PIXEL_REGISTERS - 1))] =
+            PixelFinite(v) ? clamp(v, vec4(-65504.0), vec4(65504.0)) : vec4(0.0, 0.0, 0.0, 0.0);
     }
-    return regs[min(min(pc.OutputRegister,pc.OperationCount),32u)];
+    int result = pc.ResultInput;
+    if (result >= 0) return regs[min(result, LIBERA_PIXEL_REGISTERS - 1)];
+    return PixelConstant(result, firstConstant);
 }
 #endif
 
@@ -803,17 +1304,17 @@ float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - f
 // The procedural texture kernel: the pixel interpreter (PixelInterpreter.lsl, imported) evaluated once per texel.
 void GenerateMain(uvec3 id)
 {
-    if(id.x>=pc.Resolution || id.y>=pc.Resolution) return;
+    uvec2 texel=uvec2(id.x,id.y+pc.FirstLine);
+    if(texel.x>=pc.Resolution || texel.y>=pc.Resolution) return;
     ParticleMaterialValues particle;
     particle.index=0.0;
     particle.standard=vec4(0,0,0,0); particle.color=particle.standard; particle.custom0=particle.standard;
     particle.custom1=particle.standard; particle.custom2=particle.standard; particle.custom3=particle.standard;
     particle.spriteCurrent=particle.standard; particle.spriteNext=particle.standard; particle.spriteTime=particle.standard;
-)LFX"
-R"LFX(    // A texture bake sees no scene: depth and camera are far, so Depth Fade and Camera Fade are 1.
+    // A texture bake sees no scene: depth and camera are far, so Depth Fade and Camera Fade are 1.
     particle.view=vec4(65504.0,65504.0,0,0);
     particle.lodFade=vec4(0,0,0,0);
-    imageStore(_Output,ivec2(id.xy),EvaluatePixel((vec2(id.xy)+.5)/float(pc.Resolution),particle));
+    imageStore(_Output,ivec2(texel),EvaluatePixel((vec2(texel)+.5)/float(pc.Resolution),particle));
 }
 void main()
 {

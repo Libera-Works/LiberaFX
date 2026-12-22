@@ -413,7 +413,7 @@ auto RenderTargetPass::render(RenderingDevice& rd, RenderSceneBuffersRD& buffers
             putFloats(data + 64, float(sprites->origin[0]), float(sprites->origin[1]), float(sprites->origin[2]), 0.0f);
             putWords(data + 80, count, sprites->customStride, sprites->particlesPerPart,
                 (depthTest ? 1u : 0u) | (values.is_valid() ? 2u : 0u));
-            putWords(data + 96, program, material.outputRegister, extra.is_valid() ? material.extraCount : 0u,
+            putWords(data + 96, program, static_cast<std::uint32_t>(material.result), extra.is_valid() ? material.extraCount : 0u,
                 extra.is_valid() ? material.extraWidth : 0u);
             // Godot's device depth is reversed as Unreal's: a fragment is visible when z >= the scene's z.
             putFloats(data + 112, material.time, material.emission, 1.0f, program ? material.surface : -2.0f);

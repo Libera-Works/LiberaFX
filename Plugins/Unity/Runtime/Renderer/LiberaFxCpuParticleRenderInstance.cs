@@ -15,7 +15,7 @@ namespace LiberaFx.Unity
     internal sealed partial class LiberaFxCpuParticleRenderInstance : IDisposable
     {
         internal static readonly int MaterialValuesId = Shader.PropertyToID("_LiberaSpriteMaterial");
-        private static readonly int OperationsId = Shader.PropertyToID("_Operations");
+        private static readonly int RowsId = Shader.PropertyToID("_Rows");
         private readonly LiberaFxPreparedCpuParticleRenderer definition;
         private readonly NativeCpuParticleMaterialValues[] materialBatch = new NativeCpuParticleMaterialValues[256];
         private uint[] extraSlots;
@@ -31,7 +31,7 @@ namespace LiberaFx.Unity
         // own shader (the submission's sort carries the slot, LiberaFxRenderTargetMeshDraw).
         private LiberaFxRenderTargetSprites slotDraw;
         private Mesh quad;
-        private ComputeBuffer instanceBuffer, customBuffer, materialBuffer, operationsStandIn;
+        private ComputeBuffer instanceBuffer, customBuffer, materialBuffer, rowsStandIn;
         private Vector4[] instances = Array.Empty<Vector4>(), custom = Array.Empty<Vector4>(), materialData = Array.Empty<Vector4>();
         private readonly float[] flipbook = new float[12];
         private bool disposed;
@@ -414,10 +414,10 @@ namespace LiberaFx.Unity
             block.SetInt(SpriteSortedId, drawnSlots != null ? 1 : 0);
             if (!procedural)
             {
-                // The default sprite's fragment declares the pixel program's _Operations; a Procedural Material's are in
+                // The default sprite's fragment declares the pixel program's _Rows; a Procedural Material's are in
                 // the block already (Refresh).
-                operationsStandIn ??= new ComputeBuffer(1, 64);
-                block.SetBuffer(OperationsId, operationsStandIn);
+                rowsStandIn ??= new ComputeBuffer(1, 16);
+                block.SetBuffer(RowsId, rowsStandIn);
                 return;
             }
             materialBuffer.SetData(materialData, 0, 0, materialCount);
@@ -526,8 +526,8 @@ namespace LiberaFx.Unity
             instanceBuffer?.Release();
             customBuffer?.Release();
             materialBuffer?.Release();
-            operationsStandIn?.Release();
-            instanceBuffer = customBuffer = materialBuffer = operationsStandIn = null;
+            rowsStandIn?.Release();
+            instanceBuffer = customBuffer = materialBuffer = rowsStandIn = null;
             spriteMaterial?.Dispose();
             spriteMaterial = null;
             if (quad) DestroyOwned(quad);

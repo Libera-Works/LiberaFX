@@ -75,7 +75,7 @@ namespace LiberaFx.Unity
             internal LiberaFxDrawPropertyState state;
             internal LiberaFxRenderStatisticsCounter statistics;
             internal LiberaFxPreparedSpriteMaterial prepared;
-            internal ComputeBuffer materialBuffer, slotsStandIn, operationsStandIn;
+            internal ComputeBuffer materialBuffer, slotsStandIn, rowsStandIn;
             internal Vector4[] materialData = Array.Empty<Vector4>();
             internal ulong signature, slot;
             internal int members;
@@ -88,8 +88,8 @@ namespace LiberaFx.Unity
                 sprites = null;
                 materialBuffer?.Release();
                 slotsStandIn?.Release();
-                operationsStandIn?.Release();
-                materialBuffer = slotsStandIn = operationsStandIn = null;
+                rowsStandIn?.Release();
+                materialBuffer = slotsStandIn = rowsStandIn = null;
             }
         }
 
@@ -423,8 +423,8 @@ namespace LiberaFx.Unity
             if (first.procedural) first.fragment.BindFragment(block);
             else
             {
-                batch.operationsStandIn ??= new ComputeBuffer(1, 64);
-                block.SetBuffer(Shader.PropertyToID("_Operations"), batch.operationsStandIn);
+                batch.rowsStandIn ??= new ComputeBuffer(1, 16);
+                block.SetBuffer(Shader.PropertyToID("_Rows"), batch.rowsStandIn);
             }
             // Bounds: every member's box (its position box grown by the reach the batch measured); the scene-wide box
             // while one is unknown.

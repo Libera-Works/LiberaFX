@@ -38,7 +38,7 @@ Texture2D PixelTexture1;
 Texture2D PixelTexture2;
 Texture2D PixelTexture3;
 uint PixelCount;
-uint PixelOutput;
+int PixelOutput;
 float PixelTime;
 float PixelEmission;
 
@@ -118,7 +118,7 @@ float4 MainPS(VertexOutput input) : SV_Target0
         particle.view = float4(65504.0, 65504.0, 0, 0);
         particle.lodFade = float4(0, 0, 0, 0); // one pass for every view: fully shown
         PixelProgramContext context;
-        context.count=PixelCount;context.outputRegister=PixelOutput;context.time=PixelTime;
+        context.count=PixelCount;context.result=PixelOutput;context.time=PixelTime;
         context.extraCount=0u;context.extraWidth=0u;
         texel = EvaluatePixel(uv, particle, context, PixelProgram, PixelTexture0, PixelTexture1, PixelTexture2, PixelTexture3, PixelTexture0, BillboardSampler); texel.rgb *= PixelEmission;
     }

@@ -32,6 +32,8 @@ inline constexpr std::uint32_t kPixelRegisters = 32;
 inline constexpr std::uint32_t kPixelBakeRegisters = 128;
 // A guard against broken files only, far above real use: 1 MiB of rows.
 inline constexpr std::uint32_t kPixelMaximumRows = 65536;
+// PixelInterpreter.lsl has the same number: with more, a shader returns 0 and runs no step.
+inline constexpr std::uint32_t kPixelMaximumSteps = kPixelMaximumRows / kPixelStepRows;
 inline constexpr std::uint32_t kPixelMaximumPacketBytes = sizeof(PixelProgramHeader) + kPixelMaximumRows * 16;
 inline constexpr std::uint32_t kPixelMaximumResolution = 8192;
 // In a material the rows lie in a float texture of this width: row n is at (n % width, n / width).

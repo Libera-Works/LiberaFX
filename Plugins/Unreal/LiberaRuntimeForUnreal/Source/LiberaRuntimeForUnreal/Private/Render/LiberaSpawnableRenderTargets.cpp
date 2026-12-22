@@ -26,7 +26,7 @@ void BindMaterial(const FLiberaProceduralMaterialBinding& binding, FLiberaRender
     material.Program = Reference(binding.Program);
     for (auto index = 0; index < 4; ++index) material.Textures[index] = Reference(binding.Textures[index]);
     material.Count = binding.Program ? binding.Count : 0;
-    material.OutputRegister = binding.OutputRegister;
+    material.Result = binding.Result;
     material.Time = binding.Time;
     material.Emission = binding.Emission;
     material.Surface = binding.Surface;

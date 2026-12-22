@@ -84,9 +84,10 @@ namespace LiberaFx.Unity
             ++ComputeShaderLoads;
             return sharedCompute;
         }
-        private ComputeBuffer operationBuffer;
-        private LiberaPixelOperation[] operations;
-        private uint outputRegister;
+        private ComputeBuffer rowBuffer;
+        private Vector4[] rows; // the pixel program: two rows a step, then the constant rows
+        private int stepCount, resultInput, bandLines;
+        private bool readsDepthFade;
         private double previousTime = double.NaN;
         private readonly bool model;
         /// <summary>#192: a model whose Point Set has no points yet: its mesh is empty, and its first Upload sizes it.</summary>
@@ -121,14 +122,12 @@ namespace LiberaFx.Unity
                 }
                 else
                 {
-                    ReadOperations();
+                    ReadProgram(true);
                     if (!SystemInfo.supportsComputeShaders || !SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf))
                         throw new NotSupportedException("Procedural textures require compute shaders and RGBA16F output.");
                     SharedCompute();
-                    operationBuffer = new ComputeBuffer(operations.Length, 64, ComputeBufferType.Structured);
-                    operationBuffer.SetData(operations);
-                    fixed (LiberaPixelOperation* program = operations)
-                        ParticleRows = LiberaProceduralNative.libera_procedural_pixel_particle_rows(program, (uint)operations.Length);
+                    rowBuffer = new ComputeBuffer(Math.Max(1, rows.Length), 16, ComputeBufferType.Structured);
+                    rowBuffer.SetData(rows);
                     if (definition.kind != "ProceduralTexture") return; // every draw runs a material's program in its pixels (#341)
                     texture = new RenderTexture(definition.resolution, definition.resolution, 0, RenderTextureFormat.ARGBHalf,
                         RenderTextureReadWrite.Linear) { name = "Libera FX " + definition.kind, enableRandomWrite = true,
@@ -138,14 +137,22 @@ namespace LiberaFx.Unity
             }
             catch { Dispose(); throw; }
         }
-        // The pixel program and its operations with the values of the last update.
-        private void ReadOperations()
+        // The pixel program with the values of the last update. What its steps are never changes: first reads that too.
+        private void ReadProgram(bool first)
         {
             LiberaProceduralNative.Check(LiberaProceduralNative.libera_procedural_adapter_pixel(adapter, out var program,
                 out var source, out var count), "pixel");
-            if (operations == null || operations.Length != count) operations = new LiberaPixelOperation[count];
-            for (var i = 0; i < count; ++i) operations[i] = source[i];
-            outputRegister = program->outputRegister;
+            if (rows == null || rows.Length != count) rows = new Vector4[count];
+            for (var i = 0; i < count; ++i) rows[i] = source[i];
+            if (!first) return;
+            stepCount = (int)program->stepCount;
+            resultInput = program->output;
+            bandLines = (int)LiberaProceduralNative.libera_procedural_pixel_bake_lines(program, source, count);
+            ParticleRows = LiberaProceduralNative.libera_procedural_pixel_particle_rows(program, source, count);
+            ReadsLodFade = LiberaProceduralNative.libera_procedural_pixel_has_operation(program, source, count,
+                LiberaProceduralNative.OperationParticle, LiberaProceduralNative.ParticleLodFade) != 0;
+            readsDepthFade = LiberaProceduralNative.libera_procedural_pixel_has_operation(program, source, count,
+                LiberaProceduralNative.OperationDepthFade, LiberaProceduralNative.AnyVariant) != 0;
         }
         // A material's texture slots read the scope's Procedural Texture outputs (Core checked the producers).
         internal void Connect(Dictionary<string, LiberaFxProceduralResource> resources)
@@ -192,27 +199,34 @@ namespace LiberaFx.Unity
             }
             if (changed)
             {
-                ReadOperations();
-                operationBuffer.SetData(operations);
+                ReadProgram(false);
+                rowBuffer.SetData(rows);
                 ++revision;
             }
             previousTime = time;
             if (changed && texture)
             {
                 var compute = SharedCompute();
-                compute.SetBuffer(sharedKernel, OperationsId, operationBuffer); compute.SetTexture(sharedKernel, OutputId, texture);
-                compute.SetInt(OperationCountId, operations.Length); compute.SetInt(OutputRegisterId, (int)outputRegister);
+                compute.SetBuffer(sharedKernel, RowsId, rowBuffer); compute.SetTexture(sharedKernel, OutputId, texture);
+                compute.SetInt(StepCountId, stepCount); compute.SetInt(ResultInputId, resultInput);
                 compute.SetInt(ResolutionId, definition.resolution);
                 for (var slot = 0; slot < 4; ++slot)
                     compute.SetTexture(sharedKernel, TextureIds[slot], fragmentTextures[slot] ? fragmentTextures[slot] : Texture2D.whiteTexture);
                 compute.SetFloat(LocalTimeId, (float)time);
-                compute.Dispatch(sharedKernel, (texture.width + 7) / 8, (texture.height + 7) / 8, 1);
+                // A long bake is several submissions, each a band of lines, so that none holds the GPU too long.
+                for (var line = 0; line < texture.height; line += bandLines)
+                {
+                    if (line != 0) GL.Flush();
+                    compute.SetInt(FirstLineId, line);
+                    compute.Dispatch(sharedKernel, (texture.width + 7) / 8, (Math.Min(bandLines, texture.height - line) + 7) / 8, 1);
+                }
             }
         }
         private static readonly int MetresPerUnitId = Shader.PropertyToID("_LiberaMetresPerUnit"),
             UsePixelProgramId = Shader.PropertyToID("_UsePixelProgram"), EmissionId = Shader.PropertyToID("_Emission");
-        private static readonly int OperationsId = Shader.PropertyToID("_Operations"), OutputId = Shader.PropertyToID("_Output"),
-            OperationCountId = Shader.PropertyToID("_OperationCount"), OutputRegisterId = Shader.PropertyToID("_OutputRegister"),
+        private static readonly int RowsId = Shader.PropertyToID("_Rows"), OutputId = Shader.PropertyToID("_Output"),
+            StepCountId = Shader.PropertyToID("_StepCount"), ResultInputId = Shader.PropertyToID("_ResultInput"),
+            FirstLineId = Shader.PropertyToID("_FirstLine"),
             ResolutionId = Shader.PropertyToID("_Resolution"), LocalTimeId = Shader.PropertyToID("_LocalTime");
         private static readonly int[] TextureIds = { Shader.PropertyToID("_Texture0"), Shader.PropertyToID("_Texture1"),
             Shader.PropertyToID("_Texture2"), Shader.PropertyToID("_Texture3") };
@@ -223,14 +237,15 @@ namespace LiberaFx.Unity
         {
             var hash = 1469598103934665603UL;
             void Mix(ulong value) { hash = (hash ^ value) * 1099511628211UL; }
-            if (operations != null)
-                fixed (LiberaPixelOperation* data = operations)
+            if (rows != null)
+                fixed (Vector4* data = rows)
                 {
                     var words = (ulong*)data;
-                    var count = operations.Length * sizeof(LiberaPixelOperation) / 8;
+                    var count = rows.Length * sizeof(Vector4) / 8;
                     for (var i = 0; i < count; ++i) Mix(words[i]);
                 }
-            Mix(outputRegister);
+            Mix((ulong)stepCount);
+            Mix((ulong)resultInput);
             Mix((ulong)BitConverter.DoubleToInt64Bits(definition.emission));
             Mix((ulong)BitConverter.SingleToInt32Bits(metresPerUnit));
             for (var slot = 0; slot < 4; ++slot) Mix((ulong)(fragmentTextures[slot] ? fragmentTextures[slot].GetHashCode() : 0));
@@ -241,25 +256,16 @@ namespace LiberaFx.Unity
         internal string FragmentDescription()
         {
             var textures = string.Join(",", Array.ConvertAll(fragmentTextures, t => t ? t.GetHashCode().ToString() : "0"));
-            return "ops=" + (operations?.Length ?? 0) + " out=" + outputRegister + " time=" + previousTime + " tex=" + textures +
+            return "steps=" + stepCount + " out=" + resultInput + " time=" + previousTime + " tex=" + textures +
                 " shared=" + (sharedKey != null);
         }
 
         internal float FragmentTime => double.IsNaN(previousTime) ? 0 : (float)previousTime;
-        internal int OperationCount => operations.Length;
         /// <summary>#341: the particle values the pixel program reads, as libera_procedural_pixel_particle_rows counts them.</summary>
         internal uint ParticleRows { get; private set; }
 
         /// <summary>#285: the pixel program has an LOD Fade; a constant of the program, so of the shared material (#300).</summary>
-        internal bool ReadsLodFade
-        {
-            get
-            {
-                foreach (var operation in operations)
-                    if (operation.kind == LiberaFxLodFade.OperationKind) return true;
-                return false;
-            }
-        }
+        internal bool ReadsLodFade { get; private set; }
 
         // The pixel program into a draw's property block: the material is shared by every effect (#300).
         internal void BindFragment(MaterialPropertyBlock block)
@@ -267,11 +273,10 @@ namespace LiberaFx.Unity
             if (model || definition.kind != "ProceduralMaterial")
                 throw new InvalidOperationException("Only ProceduralMaterial can bind a fragment program.");
             block.SetInteger(UsePixelProgramId, 1);
-            foreach (var operation in operations)
-                if (operation.kind == LiberaFxSoftParticles.DepthFadeKind) { LiberaFxSoftParticles.Request(); break; }
-            block.SetBuffer(OperationsId, operationBuffer);
-            block.SetInteger(OperationCountId, operations.Length);
-            block.SetInteger(OutputRegisterId, (int)outputRegister);
+            if (readsDepthFade) LiberaFxSoftParticles.Request();
+            block.SetBuffer(RowsId, rowBuffer);
+            block.SetInteger(StepCountId, stepCount);
+            block.SetInteger(ResultInputId, resultInput);
             block.SetFloat(LocalTimeId, FragmentTime);
             block.SetFloat(EmissionId, definition.emission);
             block.SetFloat(MetresPerUnitId, metresPerUnit);
@@ -342,7 +347,7 @@ namespace LiberaFx.Unity
             disposed = true;
             if (reservedBytes != 0) { statistics?.ReleaseProcedural(reservedBytes); reservedBytes = 0; }
             if (adapter != IntPtr.Zero) { LiberaProceduralNative.libera_procedural_adapter_destroy(adapter); adapter = IntPtr.Zero; }
-            operationBuffer?.Dispose(); operationBuffer = null;
+            rowBuffer?.Dispose(); rowBuffer = null;
             if (texture) { texture.Release(); Destroy(texture); texture = null; }
             if (mesh) { Destroy(mesh); mesh = null; }
             foreach (var dependency in dependencies) dependency.Dispose();

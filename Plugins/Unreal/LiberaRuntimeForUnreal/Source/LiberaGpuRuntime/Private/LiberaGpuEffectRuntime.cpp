@@ -66,7 +66,7 @@ bool ULiberaGpuEffectRuntime::SetProceduralMaterial(const FLiberaProceduralMater
         auto& material = flowId.IsEmpty() ? static_cast<FLiberaGpuPixelMaterial&>(*state) : state->RendererMaterials.FindOrAdd(flowId);
         material.PixelProgram=retained[0]->TextureReference.TextureReferenceRHI;
         for (auto i = 0; i < 4; ++i) material.PixelTextures[i]=retained[i+1]->TextureReference.TextureReferenceRHI;
-        material.PixelCount=binding.Count;material.PixelOutput=binding.OutputRegister;material.PixelTime=binding.Time;material.PixelEmission=binding.Emission;
+        material.PixelCount=binding.Count;material.PixelOutput=binding.Result;material.PixelTime=binding.Time;material.PixelEmission=binding.Emission;
     });
     return true;
 }

@@ -14,11 +14,12 @@ class FLiberaProceduralCS final : public FGlobalShader
     DECLARE_GLOBAL_SHADER(FLiberaProceduralCS);
     SHADER_USE_PARAMETER_STRUCT(FLiberaProceduralCS, FGlobalShader);
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        SHADER_PARAMETER(uint32, LiberaProceduralOperationCount)
-        SHADER_PARAMETER(uint32, LiberaProceduralOutputRegister)
+        SHADER_PARAMETER(uint32, LiberaProceduralStepCount)
+        SHADER_PARAMETER(int32, LiberaProceduralResultInput)
         SHADER_PARAMETER(uint32, LiberaProceduralResolution)
         SHADER_PARAMETER(float, LiberaProceduralLocalTime)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<PixelOperation>, LiberaProceduralOperations)
+        SHADER_PARAMETER(uint32, LiberaProceduralFirstLine)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaProceduralRows)
         SHADER_PARAMETER_RDG_TEXTURE_UAV(RWTexture2D<float4>, LiberaProceduralOutput)
         SHADER_PARAMETER_RDG_TEXTURE(Texture2D, LiberaProceduralTexture0)
         SHADER_PARAMETER_RDG_TEXTURE(Texture2D, LiberaProceduralTexture1)
@@ -35,13 +36,15 @@ IMPLEMENT_GLOBAL_SHADER(FLiberaProceduralCS, "/LiberaGpu/Private/LiberaProcedura
 
 struct FLiberaProceduralGpu::FState
 {
-    TRefCountPtr<FRDGPooledBuffer> Operations;
+    TRefCountPtr<FRDGPooledBuffer> Rows;
     FTextureRHIRef Output;
     FTextureRHIRef Textures[4];
-    uint32 Resolution = 0, Count = 0, OutputRegister = 0;
+    uint32 Resolution = 0, Steps = 0, BandLines = 0;
+    int32 Result = 0;
+    int32 RowFloats = 0;
     struct FUpload
     {
-        TArray<LiberaProceduralPixelOperation> Values;
+        TArray<float> Values;
         FRenderCommandFence Fence;
     };
     FUpload Uploads[3];
@@ -57,18 +60,19 @@ FLiberaProceduralGpu::~FLiberaProceduralGpu()
     const auto state = State;
     ENQUEUE_RENDER_COMMAND(LiberaProceduralRelease)([state](FRHICommandListImmediate&)
     {
-        state->Operations.SafeRelease(); state->Output.SafeRelease();
+        state->Rows.SafeRelease(); state->Output.SafeRelease();
         for (auto& texture : state->Textures)
         {
             texture.SafeRelease();
         }
     });
 }
-bool FLiberaProceduralGpu::Initialize(uint32 resolution, uint32 count, uint32 outputRegister,
+bool FLiberaProceduralGpu::Initialize(const LiberaProceduralPixelProgram& program, TConstArrayView<float> rows,
     TConstArrayView<UTexture*> textures, FString& error)
 {
-    if (resolution < 16 || resolution > 1024 || (resolution & (resolution - 1)) != 0 || count == 0 || count > 32 ||
-        outputRegister == 0 || outputRegister > count || textures.Num() != 4)
+    const auto resolution = program.resolution;
+    const auto rowCount = static_cast<uint32>(rows.Num() / 4);
+    if (libera_procedural_pixel_validate(&program, rows.GetData(), rowCount, nullptr) != LIBERA_OK || textures.Num() != 4)
     {
         error = TEXT("Invalid procedural GPU resource limits.");
         return false;
@@ -84,10 +88,12 @@ bool FLiberaProceduralGpu::Initialize(uint32 resolution, uint32 count, uint32 ou
         error = TEXT("Cannot create procedural render target.");
         return false;
     }
-    State->Resolution = resolution; State->Count = count; State->OutputRegister = outputRegister;
+    State->Resolution = resolution; State->Steps = program.stepCount; State->Result = program.output;
+    State->BandLines = libera_procedural_pixel_bake_lines(&program, rows.GetData(), rowCount);
+    State->RowFloats = rows.Num();
     for (auto& upload : State->Uploads)
     {
-        upload.Values.SetNumUninitialized(count);
+        upload.Values.SetNumZeroed(FMath::Max(rows.Num(), 4));
     }
     auto inputs = TArray<FTextureResource*>{}; inputs.Reserve(4);
     for (auto* texture : textures)
@@ -105,9 +111,9 @@ bool FLiberaProceduralGpu::Initialize(uint32 resolution, uint32 count, uint32 ou
     });
     return true;
 }
-bool FLiberaProceduralGpu::Update(const LiberaProceduralPixelOperation* operations, uint32 count, double time)
+bool FLiberaProceduralGpu::Update(TConstArrayView<float> rows, double time)
 {
-    if (!operations || count != State->Count || !FMath::IsFinite(time) || FMath::Abs(time) > 1e9)
+    if (rows.Num() != State->RowFloats || !FMath::IsFinite(time) || FMath::Abs(time) > 1e9)
     {
         return false;
     }
@@ -116,7 +122,7 @@ bool FLiberaProceduralGpu::Update(const LiberaProceduralPixelOperation* operatio
     {
         return false;
     }
-    FMemory::Memcpy(upload.Values.GetData(), operations, count * sizeof(LiberaProceduralPixelOperation));
+    FMemory::Memcpy(upload.Values.GetData(), rows.GetData(), rows.Num() * sizeof(float));
     const auto state = State; const auto slot = State->NextUpload;
     ENQUEUE_RENDER_COMMAND(LiberaProceduralDispatch)([state, slot, time](FRHICommandListImmediate& commandList)
     {
@@ -124,25 +130,32 @@ bool FLiberaProceduralGpu::Update(const LiberaProceduralPixelOperation* operatio
         {
             return;
         }
-        auto graph = FRDGBuilder(commandList);
-        auto* buffer = state->Operations.IsValid() ? graph.RegisterExternalBuffer(state->Operations) :
-            graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(LiberaProceduralPixelOperation), state->Count), TEXT("LiberaProcedural.Operations"));
-        graph.QueueBufferUpload(buffer, state->Uploads[slot].Values.GetData(), state->Count * sizeof(LiberaProceduralPixelOperation), ERDGInitialDataFlags::NoCopy);
-        auto* output = graph.RegisterExternalTexture(CreateRenderTarget(state->Output, TEXT("LiberaProcedural.Output")));
-        auto* parameters = graph.AllocParameters<FLiberaProceduralCS::FParameters>();
-        parameters->LiberaProceduralOperationCount = state->Count; parameters->LiberaProceduralOutputRegister = state->OutputRegister;
-        parameters->LiberaProceduralResolution = state->Resolution; parameters->LiberaProceduralLocalTime = static_cast<float>(time);
-        parameters->LiberaProceduralOperations = graph.CreateSRV(buffer); parameters->LiberaProceduralOutput = graph.CreateUAV(output);
-        parameters->LiberaProceduralTexture0 = graph.RegisterExternalTexture(CreateRenderTarget(state->Textures[0], TEXT("LiberaProcedural.Texture0")));
-        parameters->LiberaProceduralTexture1 = graph.RegisterExternalTexture(CreateRenderTarget(state->Textures[1], TEXT("LiberaProcedural.Texture1")));
-        parameters->LiberaProceduralTexture2 = graph.RegisterExternalTexture(CreateRenderTarget(state->Textures[2], TEXT("LiberaProcedural.Texture2")));
-        parameters->LiberaProceduralTexture3 = graph.RegisterExternalTexture(CreateRenderTarget(state->Textures[3], TEXT("LiberaProcedural.Texture3")));
-        parameters->sampler_linear_repeat = TStaticSamplerState<SF_Bilinear, AM_Wrap, AM_Wrap, AM_Wrap>::GetRHI();
-        TShaderMapRef<FLiberaProceduralCS> shader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
-        FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaProcedural.Generate"), shader, parameters,
-            FIntVector((state->Resolution + 7) / 8, (state->Resolution + 7) / 8, 1));
-        graph.QueueBufferExtraction(buffer, &state->Operations);
-        graph.Execute();
+        const auto& values = state->Uploads[slot].Values;
+        // A long bake is several submissions, each a band of lines, so that none holds the GPU too long.
+        for (auto line = 0u; line < state->Resolution; line += state->BandLines)
+        {
+            auto graph = FRDGBuilder(commandList);
+            auto* buffer = state->Rows.IsValid() ? graph.RegisterExternalBuffer(state->Rows) :
+                graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, values.Num() / 4), TEXT("LiberaProcedural.Rows"));
+            if (line == 0) graph.QueueBufferUpload(buffer, values.GetData(), values.Num() * sizeof(float), ERDGInitialDataFlags::NoCopy);
+            auto* output = graph.RegisterExternalTexture(CreateRenderTarget(state->Output, TEXT("LiberaProcedural.Output")));
+            auto* parameters = graph.AllocParameters<FLiberaProceduralCS::FParameters>();
+            parameters->LiberaProceduralStepCount = state->Steps; parameters->LiberaProceduralResultInput = state->Result;
+            parameters->LiberaProceduralResolution = state->Resolution; parameters->LiberaProceduralLocalTime = static_cast<float>(time);
+            parameters->LiberaProceduralFirstLine = line;
+            parameters->LiberaProceduralRows = graph.CreateSRV(buffer); parameters->LiberaProceduralOutput = graph.CreateUAV(output);
+            parameters->LiberaProceduralTexture0 = graph.RegisterExternalTexture(CreateRenderTarget(state->Textures[0], TEXT("LiberaProcedural.Texture0")));
+            parameters->LiberaProceduralTexture1 = graph.RegisterExternalTexture(CreateRenderTarget(state->Textures[1], TEXT("LiberaProcedural.Texture1")));
+            parameters->LiberaProceduralTexture2 = graph.RegisterExternalTexture(CreateRenderTarget(state->Textures[2], TEXT("LiberaProcedural.Texture2")));
+            parameters->LiberaProceduralTexture3 = graph.RegisterExternalTexture(CreateRenderTarget(state->Textures[3], TEXT("LiberaProcedural.Texture3")));
+            parameters->sampler_linear_repeat = TStaticSamplerState<SF_Bilinear, AM_Wrap, AM_Wrap, AM_Wrap>::GetRHI();
+            TShaderMapRef<FLiberaProceduralCS> shader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
+            FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaProcedural.Generate"), shader, parameters,
+                FIntVector((state->Resolution + 7) / 8, (FMath::Min(state->BandLines, state->Resolution - line) + 7) / 8, 1));
+            graph.QueueBufferExtraction(buffer, &state->Rows);
+            graph.Execute();
+            if (line + state->BandLines < state->Resolution) commandList.ImmediateFlush(EImmediateFlushType::DispatchToRHIThread);
+        }
     });
     upload.Fence.BeginFence(); State->NextUpload = (State->NextUpload + 1) % 3;
     return true;

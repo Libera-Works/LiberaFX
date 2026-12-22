@@ -465,7 +465,7 @@ per (scope, view).
 which read "fully shown, not switching". Helpers return fade, progress and direction.
 
 **Who takes part.** A draw with a quality / LOD row whose material reads the value:
-- a **Procedural Material** that has the *LOD Fade* operation (pixel operation 50). The compiled program holds only the
+- a **Procedural Material** that has the *LOD Fade* operation (`Particle`, variant 2, in `LbPixelProgram.h`). The compiled program holds only the
   operations the output needs, so the engines look for it there; the package needs no flag;
 - an **engine material**: the draw takes part when the material reads the helper. Unity: the shader has the
   `_LiberaLodFade` property. Godot: the shader's code declares the `libera_lod_fade`

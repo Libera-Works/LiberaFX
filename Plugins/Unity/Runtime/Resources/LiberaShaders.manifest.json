@@ -2098,8 +2098,8 @@
       "path": "Runtime/Resources/LiberaProcedural.compute",
       "bindings": [
         {
-          "name": "Operations",
-          "engineName": "_Operations",
+          "name": "Rows",
+          "engineName": "_Rows",
           "slot": -1
         },
         {
@@ -2133,13 +2133,13 @@
           "slot": -1
         },
         {
-          "name": "OperationCount",
-          "engineName": "_OperationCount",
+          "name": "StepCount",
+          "engineName": "_StepCount",
           "slot": -1
         },
         {
-          "name": "OutputRegister",
-          "engineName": "_OutputRegister",
+          "name": "ResultInput",
+          "engineName": "_ResultInput",
           "slot": -1
         },
         {
@@ -2151,6 +2151,11 @@
           "name": "LocalTime",
           "engineName": "_LocalTime",
           "slot": -1
+        },
+        {
+          "name": "FirstLine",
+          "engineName": "_FirstLine",
+          "slot": -1
         }
       ]
     },
@@ -2161,8 +2166,8 @@
       "path": "Runtime/Resources/LiberaPixelProgram.hlsl",
       "bindings": [
         {
-          "name": "Operations",
-          "engineName": "_Operations",
+          "name": "Rows",
+          "engineName": "_Rows",
           "slot": -1
         },
         {
@@ -2191,13 +2196,13 @@
           "slot": -1
         },
         {
-          "name": "OperationCount",
-          "engineName": "_OperationCount",
+          "name": "StepCount",
+          "engineName": "_StepCount",
           "slot": -1
         },
         {
-          "name": "OutputRegister",
-          "engineName": "_OutputRegister",
+          "name": "ResultInput",
+          "engineName": "_ResultInput",
           "slot": -1
         },
         {
@@ -2208,6 +2213,11 @@
         {
           "name": "LocalTime",
           "engineName": "_LocalTime",
+          "slot": -1
+        },
+        {
+          "name": "FirstLine",
+          "engineName": "_FirstLine",
           "slot": -1
         }
       ]

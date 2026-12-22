@@ -247,7 +247,7 @@ UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool dou
             value->bUseCustomPrimitiveData = true; value->PrimitiveDataIndex = static_cast<uint8>(LiberaMaterialLodFade::kLbFirstLane + lane);
             expressions.AddExpression(value); addInput(fadeNames[lane], value);
         }
-        evaluator->Code = TEXT("PixelProgramContext context;context.count=(uint)Count;context.outputRegister=(uint)Output;context.time=LocalTime;context.extraCount=(uint)ExtraCount;context.extraWidth=(uint)ExtraWidth; ParticleMaterialValues particle;");
+        evaluator->Code = TEXT("PixelProgramContext context;context.count=(uint)Count;context.result=(int)round(Output);context.time=LocalTime;context.extraCount=(uint)ExtraCount;context.extraWidth=(uint)ExtraWidth; ParticleMaterialValues particle;");
         evaluator->Code += sprite ? TEXT("particle.index=(uint)(InstanceMisc.w+0.5);") : TEXT("particle.index=0.0;");
         if (sprite)
         {

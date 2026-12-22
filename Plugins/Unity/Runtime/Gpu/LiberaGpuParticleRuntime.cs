@@ -89,9 +89,9 @@ namespace LiberaFx.Unity
         // World Fields this program reads (W6-1/W8): the host's packed bindings, grown on demand.
         ComputeBuffer worldFieldData;
         int worldFieldWordCount; // words of this frame's World Field data (0: the stand-in is bound)
-        // The sprite's procedural pixel program reads _Operations; a plain material binds this one
-        // operation so D3D12 (which skips draws with unbound SRVs) draws like D3D11.
-        ComputeBuffer operationsStandIn;
+        // The sprite's procedural pixel program reads _Rows; a plain material binds this one
+        // row so D3D12 (which skips draws with unbound SRVs) draws like D3D11.
+        ComputeBuffer rowsStandIn;
         uint cursor, frame;
         // #213: particles born so far (mod 2^32); the shader makes each newborn's id and Seed from it.
         uint spawnTotal;
@@ -195,7 +195,7 @@ namespace LiberaFx.Unity
             LiberaGpuParticleResources nextResources;
             ComputeBuffer[] nextInstructions;
             ComputeBuffer nextRegisters, nextRenderInstructions = null, nextRenderRegisters = null, nextOutputs;
-            ComputeBuffer nextVolume, nextWorld, nextMappings, nextTrace, nextEvents, nextOperations;
+            ComputeBuffer nextVolume, nextWorld, nextMappings, nextTrace, nextEvents, nextRows;
             LiberaGpuConstraintPasses nextConstraints = null;
             LiberaGpuPool.Slot poolSlot = null;
             try
@@ -248,8 +248,8 @@ namespace LiberaFx.Unity
                 nextWorld.SetData(new uint[1]);
                 nextMappings.SetData(NewFieldMappings());
                 nextTrace.SetData(new uint[1]);
-                nextOperations = Buffer(1, 64);
-                nextOperations.SetData(new uint[16]);
+                nextRows = Buffer(1, 16);
+                nextRows.SetData(new uint[4]);
                 nextConstraints = CreateConstraintPasses(metadata);
                 created.Remove(particles); created.Remove(custom); created.Remove(args);
                 nextResources = new LiberaGpuParticleResources(particles, custom, null, args, nextQuad, poolSlot: poolSlot);
@@ -276,7 +276,7 @@ namespace LiberaFx.Unity
             AdoptConstraintPasses(nextConstraints);
             instructions = nextInstructions; registers = nextRegisters;
             renderInstructions = nextRenderInstructions; renderRegisters = nextRenderRegisters; renderOutputs = nextOutputs;
-            volumeStandIn = nextVolume; worldFieldStandIn = nextWorld; mappingStandIn = nextMappings; traceStandIn = nextTrace; eventsStandIn = nextEvents; operationsStandIn = nextOperations;
+            volumeStandIn = nextVolume; worldFieldStandIn = nextWorld; mappingStandIn = nextMappings; traceStandIn = nextTrace; eventsStandIn = nextEvents; rowsStandIn = nextRows;
             ResetEffectValues();
             fieldSources = metadata.resources.Select(r => r.kind == "Field2D"
                 ? bindings.FirstOrDefault(b => b != null && b.resourceId == r.id)?.generatedSource : null).ToArray();
@@ -973,7 +973,7 @@ namespace LiberaFx.Unity
             worldFieldData?.Release(); worldFieldData = null; worldFieldWordCount = 0;
             ReleasePointSetPublishes();
             ReleaseEventSpawn(); // #212
-            operationsStandIn?.Release(); operationsStandIn = null;
+            rowsStandIn?.Release(); rowsStandIn = null;
             instructions = null; registers = renderInstructions = renderRegisters = renderOutputs = null;
             volumeStandIn = worldFieldStandIn = mappingStandIn = traceStandIn = eventsStandIn = null;
             fieldSources = null; volumeSources = null; fieldMappings = null; sceneDepthSlots = null;

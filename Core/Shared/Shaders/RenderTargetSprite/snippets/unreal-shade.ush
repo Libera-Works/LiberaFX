@@ -27,7 +27,7 @@ float4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
     }
     PixelProgramContext context;
     context.count = program.x;
-    context.outputRegister = program.y;
+    context.result = asint(program.y);
     context.time = LiberaRenderTargetSpriteOptions.x;
     context.extraCount = program.z;
     context.extraWidth = program.w;

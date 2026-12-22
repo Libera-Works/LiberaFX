@@ -3,7 +3,8 @@ LIBERA_KERNELS
 // The procedural texture kernel: the pixel interpreter (PixelInterpreter.lsl, imported) evaluated once per texel.
 void GenerateMain(uint3 id)
 {
-    if(id.x>=LIBERA_CONST(Resolution) || id.y>=LIBERA_CONST(Resolution)) return;
+    uint2 texel=uint2(id.x,id.y+LIBERA_CONST(FirstLine));
+    if(texel.x>=LIBERA_CONST(Resolution) || texel.y>=LIBERA_CONST(Resolution)) return;
     ParticleMaterialValues particle;
     particle.index=0.0;
     particle.standard=float4(0,0,0,0); particle.color=particle.standard; particle.custom0=particle.standard;
@@ -12,5 +13,5 @@ void GenerateMain(uint3 id)
     // A texture bake sees no scene: depth and camera are far, so Depth Fade and Camera Fade are 1.
     particle.view=float4(65504.0,65504.0,0,0);
     particle.lodFade=float4(0,0,0,0);
-    LIBERA_STORE(Output,id.xy,EvaluatePixel((float2(id.xy)+.5)/float(LIBERA_CONST(Resolution)),particle LIBERA_CONTEXT_ARGS));
+    LIBERA_STORE(Output,texel,EvaluatePixel((float2(texel)+.5)/float(LIBERA_CONST(Resolution)),particle LIBERA_CONTEXT_ARGS));
 }

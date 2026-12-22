@@ -8,8 +8,8 @@ Shader "Libera/Procedural GPU Model"
     {
         [HideInInspector] _UsePixelProgram ("Use pixel program", Integer) = 0
         [HideInInspector] _LiberaReadsLodFade ("The pixel program reads LOD Fade", Integer) = 0
-        [HideInInspector] _OperationCount ("Pixel operation count", Integer) = 0
-        [HideInInspector] _OutputRegister ("Pixel output register", Integer) = 0
+        [HideInInspector] _StepCount ("Pixel program steps", Integer) = 0
+        [HideInInspector] _ResultInput ("Pixel program result", Integer) = 0
         _MainTex ("Generated texture", 2D) = "white" {}
         _Emission ("Emission", Float) = 1
         _LiberaPivot ("Pivot", Vector) = (0,0,0,0)

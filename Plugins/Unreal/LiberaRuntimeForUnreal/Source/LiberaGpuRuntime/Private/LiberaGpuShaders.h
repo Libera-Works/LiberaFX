@@ -312,7 +312,7 @@ class FLiberaGpuBillboardPS : public FGlobalShader
         SHADER_PARAMETER(uint32, PixelCount)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, PixelCustomData)
         SHADER_PARAMETER(uint32, PixelCustomStride)
-        SHADER_PARAMETER(uint32, PixelOutput)
+        SHADER_PARAMETER(int32, PixelOutput)
         SHADER_PARAMETER(float, PixelTime)
         SHADER_PARAMETER(float, PixelEmission)
         SHADER_PARAMETER_SAMPLER(SamplerState, BillboardSampler)

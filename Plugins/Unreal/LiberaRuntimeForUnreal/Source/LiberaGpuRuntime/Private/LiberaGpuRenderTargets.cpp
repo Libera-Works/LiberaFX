@@ -226,7 +226,7 @@ FRDGTextureRef AddLiberaRenderTargetSlotPasses(FRDGBuilder& Graph, const FSceneV
         const auto program = material.Program ? material.Count : 0u;
         parameters->LiberaRenderTargetSpriteInfo = FUintVector4(draw.Count, draw.CustomStride, draw.Capacity,
             (Slot.bDepthTest ? 1u : 0u) | (values && program ? 2u : 0u));
-        parameters->LiberaRenderTargetSpriteProgramInfo = FUintVector4(program, material.OutputRegister,
+        parameters->LiberaRenderTargetSpriteProgramInfo = FUintVector4(program, static_cast<uint32>(material.Result),
             material.Extra ? material.ExtraCount : 0u, material.Extra ? material.ExtraWidth : 0u);
         // Unreal's device z is reversed: a larger value is nearer, so a fragment is visible when z >= scene z.
         parameters->LiberaRenderTargetSpriteOptions = FVector4f(material.Time, material.Emission, 1.0f, material.Surface);

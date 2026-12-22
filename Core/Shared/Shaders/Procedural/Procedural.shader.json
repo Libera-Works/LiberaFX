@@ -6,10 +6,13 @@
   "prefix": "LiberaProcedural",
   "source": "Procedural.lsl",
   // The interpreter is PixelInterpreter.lsl (also imported by RenderTargetSprite for Godot); builtin:distortion-ring's
-  // ring (pixel operation 47) is the Distortion module's LiberaDistortionRing. RibbonMaterialValues.lsl: on a ribbon (#341).
-  "imports": [ "../GpuShared/LiberaMath.lsl", "../Distortion/Distortion.lsl", "PixelInterpreter.lsl", "Surface.lsl", "../GpuShared/RibbonMaterialValues.lsl" ],
+  // ring (operation 1037) is the Distortion module's LiberaDistortionRing. RibbonMaterialValues.lsl: on a ribbon (#341).
+  "imports": [
+    "../GpuShared/LiberaMath.lsl", "../Distortion/Distortion.lsl", "PixelNoise.lsl", "PixelInterpreter.lsl", "Surface.lsl", "../GpuShared/RibbonMaterialValues.lsl"
+  ],
   "resources": [
-    { "name": "Operations", "kind": "buffer", "type": "PixelOperation" },
+    // The rows of the program (LbPixelProgram.h): two for each step, then the constant rows.
+    { "name": "Rows", "kind": "buffer", "type": "float4" },
     { "name": "Output", "kind": "rwTexture2D", "format": "rgba16f" },
     { "name": "Texture0", "kind": "texture2D", "sampler": "LinearRepeat" },
     { "name": "Texture1", "kind": "texture2D", "sampler": "LinearRepeat" },
@@ -19,15 +22,18 @@
   ],
   // Order is the Godot push-constant layout.
   "constants": [
-    { "name": "OperationCount", "type": "uint" },
-    { "name": "OutputRegister", "type": "uint" },
+    { "name": "StepCount", "type": "uint" },
+    // A register, or -1 - n for constant row n.
+    { "name": "ResultInput", "type": "int" },
     { "name": "Resolution", "type": "uint" },
-    { "name": "LocalTime", "type": "float" }
+    { "name": "LocalTime", "type": "float" },
+    // A long bake is drawn in bands: the first line of this one.
+    { "name": "FirstLine", "type": "uint" }
   ],
   "kernels": [ { "name": "Generate", "threads": [8, 8, 1] } ],
   "profiles": {
     "compute": {
-      "inserts": { "customRead": "snippets/custom-read.lsl", "spriteCell": "snippets/sprite-cell.lsl" },
+      "inserts": { "registers": "snippets/registers-bake.lsl", "customRead": "snippets/custom-read.lsl", "spriteCell": "snippets/sprite-cell.lsl" },
       "outputs": {
         "unreal": { "path": "Shaders/Private/LiberaProcedural.usf" },
         "unity": { "path": "Runtime/Resources/LiberaProcedural.compute" },
@@ -36,7 +42,7 @@
     },
     // The interpreter as a function library for engine particle/sprite materials.
     "material": {
-      "inserts": { "customRead": "snippets/custom-read.lsl", "spriteCell": "snippets/sprite-cell.lsl" },
+      "inserts": { "registers": "snippets/registers-material.lsl", "customRead": "snippets/custom-read.lsl", "spriteCell": "snippets/sprite-cell.lsl" },
       "backends": {
         "unreal": {
           "declareResources": false,
@@ -44,22 +50,22 @@
           "contextArgs": ",context,program,texture0,texture1,texture2,texture3,extraTexture,linearSampler",
           "before": "snippets/unreal-material-before.ush",
           "after": "snippets/unreal-material-after.ush",
-          "inserts": { "customRead": "snippets/unreal-material-custom.ush" },
-          "loads": { "Operations": "ReadPixelOperation(program,{0})" },
+          "inserts": { "registers": "snippets/unreal-material-registers.ush", "customRead": "snippets/unreal-material-custom.ush" },
+          "loads": { "Rows": "ReadPixelRow(program,{0})" },
           "samples": {
             "Texture0": "texture0.SampleLevel(linearSampler,{0},{1})",
             "Texture1": "texture1.SampleLevel(linearSampler,{0},{1})",
             "Texture2": "texture2.SampleLevel(linearSampler,{0},{1})",
             "Texture3": "texture3.SampleLevel(linearSampler,{0},{1})"
           },
-          "constants": { "OperationCount": "context.count", "OutputRegister": "context.outputRegister", "LocalTime": "context.time" }
+          "constants": { "StepCount": "(context.count-1u)", "ResultInput": "context.result", "LocalTime": "context.time" }
         },
         "godot": {
           "declareResources": false,
           "before": "snippets/godot-material-before.gdshader",
           "inserts": { "customRead": "snippets/godot-material-custom.gdshader" },
-          "loads": { "Operations": "ReadPixelOperation(int({0}))" },
-          "constants": { "OperationCount": "uint(pixel_count)", "OutputRegister": "uint(pixel_output)", "LocalTime": "LIBERA_PIXEL_TIME" }
+          "loads": { "Rows": "ReadPixelRow({0})" },
+          "constants": { "StepCount": "uint(pixel_count-1)", "ResultInput": "pixel_output", "LocalTime": "LIBERA_PIXEL_TIME" }
         },
         "unity": {
           "before": "snippets/unity-material-before.hlsl",

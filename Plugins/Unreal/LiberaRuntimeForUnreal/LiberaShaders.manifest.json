@@ -2181,8 +2181,8 @@
       "path": "Shaders/Private/LiberaProcedural.usf",
       "bindings": [
         {
-          "name": "Operations",
-          "engineName": "LiberaProceduralOperations",
+          "name": "Rows",
+          "engineName": "LiberaProceduralRows",
           "slot": -1
         },
         {
@@ -2216,13 +2216,13 @@
           "slot": -1
         },
         {
-          "name": "OperationCount",
-          "engineName": "LiberaProceduralOperationCount",
+          "name": "StepCount",
+          "engineName": "LiberaProceduralStepCount",
           "slot": -1
         },
         {
-          "name": "OutputRegister",
-          "engineName": "LiberaProceduralOutputRegister",
+          "name": "ResultInput",
+          "engineName": "LiberaProceduralResultInput",
           "slot": -1
         },
         {
@@ -2233,6 +2233,11 @@
         {
           "name": "LocalTime",
           "engineName": "LiberaProceduralLocalTime",
+          "slot": -1
+        },
+        {
+          "name": "FirstLine",
+          "engineName": "LiberaProceduralFirstLine",
           "slot": -1
         }
       ]

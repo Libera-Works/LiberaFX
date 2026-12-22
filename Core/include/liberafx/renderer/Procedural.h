@@ -184,6 +184,15 @@ LIBERA_PROCEDURAL_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_row_c
 LIBERA_PROCEDURAL_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_particle_rows(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount);
 
+/* 1 when a step of the program is this operation (LbPixelProgram.h), of this variant or, with 0xffffffff, of any. */
+LIBERA_PROCEDURAL_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_has_operation(
+    const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, uint32_t operation, uint32_t variant);
+
+/* A texture's bake: how many lines an engine draws in one dispatch, a multiple of 8. Less than the resolution when the whole
+   texture could hold the GPU so long that the system resets the graphics driver. 0 for a broken program. */
+LIBERA_PROCEDURAL_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_bake_lines(
+    const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount);
+
 LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_sample(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount,
     float u, float v, double time, LiberaProceduralPixelSampleTexture sampleTexture,

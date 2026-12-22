@@ -49,7 +49,8 @@ struct MaterialBinding final {
     godot::RID program;
     std::array<godot::RID, 4> textures;
     godot::RID extra, values;
-    std::uint32_t count = 0, outputRegister = 0, extraCount = 0, extraWidth = 0;
+    std::int32_t result = 0;
+    std::uint32_t count = 0, extraCount = 0, extraWidth = 0;
     float time = 0, emission = 1;
     float surface = -2; // procedural_adapter::surfaceValue: blended
 };

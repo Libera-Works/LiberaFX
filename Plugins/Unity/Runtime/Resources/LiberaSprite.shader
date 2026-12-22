@@ -9,8 +9,8 @@ Shader "Libera/Sprite"
         _MainTex ("Texture", 2D) = "white" {}
         [HideInInspector] _UsePixelProgram ("Use pixel program", Integer) = 0
         [HideInInspector] _LiberaReadsLodFade ("The pixel program reads LOD Fade", Integer) = 0
-        [HideInInspector] _OperationCount ("Pixel operation count", Integer) = 0
-        [HideInInspector] _OutputRegister ("Pixel output register", Integer) = 0
+        [HideInInspector] _StepCount ("Pixel program steps", Integer) = 0
+        [HideInInspector] _ResultInput ("Pixel program result", Integer) = 0
         [HideInInspector] _Emission ("Emission", Float) = 1
         [HideInInspector] _LiberaSoftDistance ("Soft distance (m)", Float) = 0
         [HideInInspector] _LiberaCameraFade ("Camera fade start, length (m)", Vector) = (0, 0, 0, 0)

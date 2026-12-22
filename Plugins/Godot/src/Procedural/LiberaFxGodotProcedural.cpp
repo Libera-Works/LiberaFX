@@ -76,19 +76,19 @@ struct Resource
     std::uint64_t revision = 0;
     std::array<std::uint64_t, 4> dependencies{};
 };
-static auto programImage(const std::vector<LiberaProceduralPixelOperation>& operations) -> Ref<Image>
+static auto programImage(const std::vector<float>& rows) -> Ref<Image>
 {
-    const auto texels = procedural::materialProgramTexels(operations.data(), operations.size());
-    auto bytes = PackedByteArray{}; bytes.resize(sizeof(texels));
-    std::memcpy(bytes.ptrw(), texels.data(), sizeof(texels));
-    return Image::create_from_data(4, 32, false, Image::FORMAT_RGBAF, bytes);
+    const auto height = procedural::programTextureHeight(rows.size() / 4);
+    auto bytes = PackedByteArray{}; bytes.resize(static_cast<std::int64_t>(procedural::kLbProgramTextureWidth * height * 16));
+    procedural::programTexels(rows.data(), rows.size(), reinterpret_cast<float*>(bytes.ptrw()));
+    return Image::create_from_data(static_cast<int>(procedural::kLbProgramTextureWidth), static_cast<int>(height), false, Image::FORMAT_RGBAF, bytes);
 }
 static void makeProgram(Resource& resource)
 {
     const auto constant = procedural_adapter::constantProgram(resource.native->definition());
     if (constant.empty())
     {
-        resource.programTexture = std::make_shared<Ref<ImageTexture>>(ImageTexture::create_from_image(programImage(resource.native->operations())));
+        resource.programTexture = std::make_shared<Ref<ImageTexture>>(ImageTexture::create_from_image(programImage(resource.native->rows())));
         return;
     }
     static auto programs = procedural_adapter::StaticResourceCache<Ref<ImageTexture>>{};
@@ -119,7 +119,7 @@ static auto ensureTexture(Resource& resource) -> bool
         return false;
     }
     // Evaluated already this frame (or constant): the texture catches up; from here on update keeps it.
-    if (resource.revision != 0 && !gpu->update(resource.native->operations(), resource.localTime)) return false;
+    if (resource.revision != 0 && !gpu->update(resource.native->rows(), resource.localTime)) return false;
     resource.gpu = std::move(gpu);
     return true;
 }
@@ -353,12 +353,12 @@ auto ProceduralPackageRenderer::update(SpawnableHost& host, double time) -> Resu
                         return Result::InvalidBinary;
                     }
                 }
-                else if (resource.gpu && !resource.gpu->update(resource.native->operations(), localTime))
+                else if (resource.gpu && !resource.gpu->update(resource.native->rows(), localTime))
                 {
                     return Result::NotReady;
                 }
                 if (resource.programTexture && !resource.sharedProgram)
-                    (*resource.programTexture)->update(programImage(resource.native->operations()));
+                    (*resource.programTexture)->update(programImage(resource.native->rows()));
                 ++resource.revision;
             }
         }
@@ -396,8 +396,8 @@ auto ProceduralPackageRenderer::bindMaterial(const std::uint8_t* container, std:
         const auto& resource = *found->second;
         const auto& definition = resource.native->definition();
         material->set_shader_parameter("pixel_program", *resource.programTexture);
-        material->set_shader_parameter("pixel_count", static_cast<int>(definition.pixel.operationCount));
-        material->set_shader_parameter("pixel_output", static_cast<int>(definition.pixel.outputRegister));
+        material->set_shader_parameter("pixel_count", static_cast<int>(procedural::programCount(definition.pixel)));
+        material->set_shader_parameter("pixel_output", definition.pixel.output);
         // Zero when the program does not read it, so the time keeps no two materials apart.
         const auto time = resource.native->usesTime() ? resource.localTime : 0.0;
         if (particleTime) *particleTime = static_cast<float>(time);
@@ -493,8 +493,7 @@ auto ProceduralPackageRenderer::resolveMaterialFormat(const std::uint8_t* contai
         if (scope->container != target || scope->instance != instance) continue;
         const auto found = scope->resources.find(resourceId);
         if (found == scope->resources.end() || !found->second || !found->second->native) return false;
-        if (readsLodFade) // #285
-            for (const auto& operation : found->second->native->operations()) *readsLodFade |= operation.kind == LIBERA_PIXEL_LOD_FADE;
+        if (readsLodFade) *readsLodFade |= procedural_adapter::readsLodFade(found->second->native->definition()); // #285
         blend = found->second->native->definition().blend;
         doubleSided = found->second->native->definition().doubleSided;
         return true;

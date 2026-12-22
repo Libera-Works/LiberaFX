@@ -15,8 +15,6 @@ namespace LiberaFx.Unity
         static readonly int DepthId = Shader.PropertyToID("_CameraDepthTexture");
         static bool hooked;
 
-        internal const uint DepthFadeKind = 48;
-
         internal static void Request()
         {
             if (hooked) return;

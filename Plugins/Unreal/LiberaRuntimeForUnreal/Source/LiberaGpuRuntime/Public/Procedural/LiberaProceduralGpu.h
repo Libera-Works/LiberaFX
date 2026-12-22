@@ -9,7 +9,8 @@ struct FLiberaProceduralMaterialBinding
 {
     UTexture* Program = nullptr;
     UTexture* Textures[4]{};
-    uint32 Count = 0, OutputRegister = 0;
+    uint32 Count = 0; // procedural::programCount; 0 is no program
+    int32 Result = 0; // a register, or -1 - n for constant row n
     float Time = 0, Emission = 1;
     float Surface = -2; // procedural_adapter::surfaceValue (#343)
 };
@@ -18,9 +19,9 @@ class LIBERAGPURUNTIME_API FLiberaProceduralGpu final
 public:
     FLiberaProceduralGpu();
     ~FLiberaProceduralGpu();
-    bool Initialize(uint32 resolution, uint32 operationCount, uint32 outputRegister,
+    bool Initialize(const LiberaProceduralPixelProgram& program, TConstArrayView<float> rows,
         TConstArrayView<UTexture*> textures, FString& error);
-    bool Update(const LiberaProceduralPixelOperation* operations, uint32 count, double time);
+    bool Update(TConstArrayView<float> rows, double time);
     UTexture* GetTexture() const;
 private:
     struct FState;

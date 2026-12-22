@@ -68,7 +68,7 @@ internal static partial class ShaderSdkTests
             "Godot Fluid 2D binds its constants as a uniform buffer and RenderFields writes rgba32f.");
         var godotCompute = shaders.Single(item => item.Backend.Id == "godot" && item.Profile == ShaderProfiles.Compute && item.Module.Id == "procedural");
         Require(godotCompute.Output.Bindings.Where(item => item.Slot >= 0).Select(item => (item.Name, item.Slot)).SequenceEqual(
-            [("Operations", 0), ("Output", 1), ("Texture0", 2), ("Texture1", 3), ("Texture2", 4), ("Texture3", 5)]),
+            [("Rows", 0), ("Output", 1), ("Texture0", 2), ("Texture1", 3), ("Texture2", 4), ("Texture3", 5)]),
             "Godot binds the procedural resources by number in declaration order.");
         Require(godotCompute.AllText().Contains("writeonly image2D _Output", StringComparison.Ordinal), "A store-only image is writeonly.");
         // 3D textures (texture3D / rwTexture3D) are a general resource kind: the Fluid 3D volume copy writes two, the ray march samples them.
@@ -98,7 +98,7 @@ internal static partial class ShaderSdkTests
         Require(Generated("gpu-particle", "godot").Contains("readonly buffer FieldMappingsBlock", StringComparison.Ordinal),
             "Godot declares the read-only GPU particle buffers readonly.");
         var unreal = shaders.Single(item => item.Backend.Id == "unreal" && item.Profile == ShaderProfiles.Compute && item.Module.Id == "procedural");
-        Require(unreal.Output.Bindings.Any(item => item.EngineName == "LiberaProceduralOperationCount"), "Unreal names take the module prefix.");
+        Require(unreal.Output.Bindings.Any(item => item.EngineName == "LiberaProceduralStepCount"), "Unreal names take the module prefix.");
         var manifests = ShaderGenerator.Manifests(shaders);
         Require(manifests.Count == 3 && manifests.Values.All(text => text.Contains($"\"shaderAbi\": {ShaderSdk.ShaderAbi}", StringComparison.Ordinal)),
             "Each backend gets a manifest with the shader ABI.");

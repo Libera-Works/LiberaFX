@@ -55,7 +55,8 @@ struct FLiberaRenderTargetMaterial
     // CPU particles with material links: the custom attribute texture and the particle values texture.
     FTextureReferenceRHIRef Extra;
     FTextureReferenceRHIRef Values;
-    uint32 Count = 0, OutputRegister = 0, ExtraCount = 0, ExtraWidth = 0;
+    int32 Result = 0;
+    uint32 Count = 0, ExtraCount = 0, ExtraWidth = 0;
     float Time = 0, Emission = 1;
     float Surface = -2; // procedural_adapter::surfaceValue (#343)
 };

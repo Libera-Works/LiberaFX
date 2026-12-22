@@ -21,7 +21,7 @@
     { "name": "Custom", "kind": "buffer", "type": "float4" },
     // The view's scene depth (device z) for the slot's depth test.
     { "name": "SceneDepth", "kind": "texture2D", "sampler": "Point" },
-    // Procedural Material program (4 texels per operation), its textures, custom attribute and particle values.
+    // Procedural Material program (rows, 256 a line), its textures, custom attribute and particle values.
     { "name": "Program", "kind": "texture2D", "sampler": "Linear" },
     { "name": "Texture0", "kind": "texture2D", "sampler": "Linear" },
     { "name": "Texture1", "kind": "texture2D", "sampler": "Linear" },
@@ -40,7 +40,7 @@
     // x instance count, y CustomStride, z particles per part (the particle index of instance i is i % z when
     // CustomStride is 4), w flags: 1 depth test, 2 particle values texture bound.
     { "name": "Info", "type": "uint4" },
-    // Procedural program: x operation count (0 = no program: the instance colour), y output register,
+    // Procedural program: x one more than the steps (0 = no program: the instance colour), y the result (the bits of a signed number),
     // z custom attribute count, w custom attribute texture width.
     { "name": "ProgramInfo", "type": "uint4" },
     // x material time, y emission, z depth sign (+1: larger device z is nearer, as Unreal's and Godot's reversed z),
@@ -72,12 +72,13 @@
       "backends": {
         "unreal": { "before": "snippets/unreal-shade.ush" },
         // Godot's RenderingDevice GLSL has no include: the Procedural module's pixel interpreter is imported here,
-        // reading its program from the Program texture (4 texels per operation) and its counts from ProgramInfo.
+        // reading its program from the Program texture and its counts from ProgramInfo.
         "godot": {
-          "imports": [ "../GpuShared/LiberaMath.lsl", "../Distortion/Distortion.lsl", "../Procedural/PixelInterpreter.lsl" ],
-          "inserts": { "customRead": "snippets/godot-custom-read.lsl", "spriteCell": "snippets/sprite-cell.lsl" },
-          "loads": { "Operations": "LiberaRenderTargetSpriteReadOperation({0})" },
-          "constants": { "OperationCount": "pc.ProgramInfo.x", "OutputRegister": "pc.ProgramInfo.y", "LocalTime": "pc.Options.x" },
+          "imports": [ "../GpuShared/LiberaMath.lsl", "../Distortion/Distortion.lsl", "../Procedural/PixelNoise.lsl",
+            "../Procedural/PixelInterpreter.lsl" ],
+          "inserts": { "registers": "snippets/registers-material.lsl", "customRead": "snippets/godot-custom-read.lsl", "spriteCell": "snippets/sprite-cell.lsl" },
+          "loads": { "Rows": "LiberaRenderTargetSpriteReadRow({0})" },
+          "constants": { "StepCount": "(pc.ProgramInfo.x-1u)", "ResultInput": "int(pc.ProgramInfo.y)", "LocalTime": "pc.Options.x" },
           "before": "snippets/godot-before.glsl",
           "after": "snippets/godot-shade.glsl"
         },

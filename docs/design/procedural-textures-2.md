@@ -209,6 +209,34 @@ With 16 registers it would run 11,240, so 32 is the right size. The alternative 
 A bake that would hold the GPU too long is split into bands over several submissions. This is needed: a very large program in one
 dispatch can make the system reset the graphics driver. Bands cannot help a material, so its red mark says it plainly.
 
+### As built (stage A)
+
+- **One source.** `PixelInterpreter.lsl` reads rows only. `PixelShaderCpp.cmake` writes it, with the noises, as the C++ that
+  Core's check, preview and Point Texture run.
+- **What an engine passes.** A bake gets the rows as a buffer, the number of steps, and the result as a signed number (a
+  register, or −1 − n for constant row n). Unity's materials get the same buffer. Unreal and Godot get a texture 256 wide,
+  and there the count is **one more than the steps**: 0 means no program, and a program that is one constant has no step.
+- **Registers.** The snippets `registers-bake.lsl` (128) and `registers-material.lsl` (32) set the number. It changes neither
+  the instruction count nor the compile time in a way that could be measured.
+- **Bound.** The interpreter itself refuses more than 32,768 steps (`kPixelMaximumSteps`) and returns 0. A count that nobody
+  set must cost a wrong picture, not the graphics device: 0 less 1 is four billion steps. Checks in the callers stay.
+- **Bands.** `libera_procedural_pixel_bake_lines` says how many lines one dispatch draws: 2^27 pixels × plain steps, where a
+  noise counts as several steps. The number is an estimate, not yet measured on a slow GPU. A 1,024 texture stays whole up
+  to 127 plain steps. Unreal and Unity submit after each band. Godot's shared rendering device has no submit, so
+  its bands are only separate dispatches.
+- **Pixel Size** in a material is `fwidth` of the UV.
+
+Compiled outside the engines, today's shader and the new one, which also has all noises of section 3:
+
+| Shader | Instructions, FXC | Instructions, DXC |
+| --- | --- | --- |
+| Unity material | 4,178 → 2,862 | 6,999 → 4,450 |
+| Unreal material | 4,410 → 2,944 | 7,374 → 4,539 |
+| Bake | 3,788 → 2,698 | 6,494 → 4,249 |
+
+Compile time did not grow with FXC and DXC. In Godot the bake's pipeline takes the same time; the material's times were too
+noisy to compare and are measured again with the other timings. GPU time is not measured yet.
+
 ## 5. Places for tiles and shapes (#348)
 
 Every cell operation returns one row in the same order. This holds for the Noise card's Cells and for #348's hexagons, bricks,

@@ -97,7 +97,7 @@ namespace LiberaFx.Unity
             internal ComputeBuffer buffer;
         }
 
-        private static readonly int FragmentId = Shader.PropertyToID("_Operations");
+        private static readonly int FragmentId = Shader.PropertyToID("_Rows");
 
         private readonly Entry[] entries;
         private int count;

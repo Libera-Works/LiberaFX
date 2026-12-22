@@ -18,7 +18,7 @@ inline void readMaterialBinding(const godot::Ref<godot::ShaderMaterial>& materia
     if (program.is_null()) return;
     out.program = program->get_rid();
     out.count = static_cast<std::uint32_t>(static_cast<std::int64_t>(material->get_shader_parameter("pixel_count")));
-    out.outputRegister = static_cast<std::uint32_t>(static_cast<std::int64_t>(material->get_shader_parameter("pixel_output")));
+    out.result = static_cast<std::int32_t>(static_cast<std::int64_t>(material->get_shader_parameter("pixel_output")));
     out.time = static_cast<float>(static_cast<double>(material->get_shader_parameter("pixel_time")));
     const auto emission = material->get_shader_parameter("pixel_emission");
     out.emission = emission.get_type() == godot::Variant::NIL ? 1.0f : static_cast<float>(static_cast<double>(emission));

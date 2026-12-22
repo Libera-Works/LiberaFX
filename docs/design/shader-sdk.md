@@ -46,12 +46,12 @@
   "prefix": "LiberaProcedural",
   "source": "Procedural.lsl",
   "resources": [
-    { "name": "Operations", "kind": "buffer", "type": "PixelOperation" },
+    { "name": "Rows", "kind": "buffer", "type": "float4" },
     { "name": "Output", "kind": "rwTexture2D", "format": "rgba16f" },
     { "name": "Texture0", "kind": "texture2D", "sampler": "LinearRepeat" },
     { "name": "LinearRepeat", "kind": "sampler", "bindingName": "sampler_linear_repeat" }
   ],
-  "constants": [ { "name": "OperationCount", "type": "uint" }, { "name": "LocalTime", "type": "float" } ],
+  "constants": [ { "name": "StepCount", "type": "uint" }, { "name": "LocalTime", "type": "float" } ],
   "kernels": [ { "name": "Generate", "threads": [8, 8, 1] } ],
   "profiles": {
     "compute": {
@@ -65,7 +65,7 @@
           "contextParams": ", PixelProgramContext context, Texture2D program, ...",
           "contextArgs": ",context,program,...",
           "before": "snippets/unreal-material-before.ush",
-          "loads": { "Operations": "ReadPixelOperation(program,{0})" },
+          "loads": { "Rows": "ReadPixelRow(program,{0})" },
           "constants": { "LocalTime": "context.time" }
         }
       },

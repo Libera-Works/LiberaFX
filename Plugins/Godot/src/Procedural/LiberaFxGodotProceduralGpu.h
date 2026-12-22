@@ -15,7 +15,7 @@ public:
     ~ProceduralGpu();
     auto initialize(const procedural_adapter::Definition& definition,
         const std::array<godot::Ref<godot::Texture2DRD>, 4>& textures, godot::String& error) -> bool;
-    auto update(const std::vector<LiberaProceduralPixelOperation>& operations, double time) -> bool;
+    auto update(const std::vector<float>& rows, double time) -> bool;
     auto texture() const -> godot::Ref<godot::Texture2DRD>;
 private:
     struct State;

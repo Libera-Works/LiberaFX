@@ -11,6 +11,7 @@
 #include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
+#include <algorithm>
 #include <atomic>
 #include <cstring>
 #include <memory>
@@ -94,11 +95,14 @@ struct ProceduralGpu::State
     std::shared_ptr<procedural_gpu_detail::Shared> shared;
     RID buffer, image, uniformSet;
     std::array<Ref<Texture2DRD>, 4> dependencies;
-    std::uint32_t count = 0, outputRegister = 0, resolution = 0;
+    std::uint32_t steps = 0, resolution = 0, bandLines = 0;
+    std::int32_t result = 0;
+    std::size_t rowFloats = 0;
     struct Upload
     {
         std::atomic<bool> busy{false};
-        PackedByteArray operations, push;
+        PackedByteArray rows;
+        float time = 0;
     };
     std::array<Upload, 3> uploads;
     std::atomic<bool> failed{false};
@@ -140,14 +144,17 @@ auto ProceduralGpu::initialize(const procedural_adapter::Definition& definition,
     const std::array<Ref<Texture2DRD>, 4>& textures, String& error) -> bool
 {
     auto state = state_;
-    state->count = definition.pixel.operationCount;
-    state->outputRegister = definition.pixel.outputRegister;
+    state->steps = definition.pixel.stepCount;
+    state->result = definition.pixel.output;
     state->resolution = definition.resolution;
+    state->rowFloats = definition.rows.size();
+    state->bandLines = libera_procedural_pixel_bake_lines(&definition.pixel, definition.rows.data(), procedural_adapter::rowCount(definition));
+    const auto bytes = static_cast<std::uint32_t>(std::max<std::size_t>(state->rowFloats, 4) * sizeof(float));
     state->dependencies = textures;
     for (auto& upload : state->uploads)
     {
-        upload.operations.resize(state->count * sizeof(LiberaProceduralPixelOperation));
-        upload.push.resize(16);
+        upload.rows.resize(bytes);
+        upload.rows.fill(0);
     }
     auto* server = RenderingServer::get_singleton();
     if (!server)
@@ -156,7 +163,7 @@ auto ProceduralGpu::initialize(const procedural_adapter::Definition& definition,
         return false;
     }
     auto detail = std::make_shared<String>();
-    state->queue->enqueue([state, detail]()
+    state->queue->enqueue([state, detail, bytes]()
     {
         auto* server = RenderingServer::get_singleton();
         state->device = server ? server->get_rendering_device() : nullptr;
@@ -171,7 +178,7 @@ auto ProceduralGpu::initialize(const procedural_adapter::Definition& definition,
         {
             return;
         }
-        state->buffer = device->storage_buffer_create(state->count * sizeof(LiberaProceduralPixelOperation));
+        state->buffer = device->storage_buffer_create(bytes);
         auto format = Ref<RDTextureFormat>{}; format.instantiate();
         format->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
         format->set_width(state->resolution); format->set_height(state->resolution);
@@ -206,10 +213,10 @@ auto ProceduralGpu::initialize(const procedural_adapter::Definition& definition,
     state->output.instantiate(); state->output->set_texture_rd_rid(state->image);
     return true;
 }
-auto ProceduralGpu::update(const std::vector<LiberaProceduralPixelOperation>& operations, double time) -> bool
+auto ProceduralGpu::update(const std::vector<float>& rows, double time) -> bool
 {
     auto state = state_;
-    if (state->failed || operations.size() != state->count)
+    if (state->failed || rows.size() != state->rowFloats)
     {
         return false;
     }
@@ -221,26 +228,33 @@ auto ProceduralGpu::update(const std::vector<LiberaProceduralPixelOperation>& op
         {
             continue;
         }
-        std::memcpy(upload.operations.ptrw(), operations.data(), operations.size() * sizeof(LiberaProceduralPixelOperation));
-        const auto seconds = static_cast<float>(time);
-        auto* push = upload.push.ptrw();
-        std::memcpy(push, &state->count, 4); std::memcpy(push + 4, &state->outputRegister, 4);
-        std::memcpy(push + 8, &state->resolution, 4); std::memcpy(push + 12, &seconds, 4);
+        std::memcpy(upload.rows.ptrw(), rows.data(), rows.size() * sizeof(float));
+        upload.time = static_cast<float>(time);
         const auto queued = state->queue->enqueue([state, i]()
         {
             auto& upload = state->uploads[i];
-            if (!state->device || !state->shared || state->device->buffer_update(state->buffer, 0, upload.operations.size(), upload.operations) != OK)
+            if (!state->device || !state->shared || state->device->buffer_update(state->buffer, 0, upload.rows.size(), upload.rows) != OK)
             {
                 state->failed = true;
                 upload.busy = false;
                 return;
             }
-            const auto list = state->device->compute_list_begin();
-            state->device->compute_list_bind_compute_pipeline(list, state->shared->pipeline);
-            state->device->compute_list_bind_uniform_set(list, state->uniformSet, 0);
-            state->device->compute_list_set_push_constant(list, upload.push, 16);
-            state->device->compute_list_dispatch(list, (state->resolution + 7) / 8, (state->resolution + 7) / 8, 1);
-            state->device->compute_list_end();
+            // A long bake is several dispatches, each a band of lines, so that none holds the GPU too long.
+            for (auto line = 0u; line < state->resolution; line += state->bandLines)
+            {
+                auto push = PackedByteArray{}; push.resize(20); // exactly Procedural.shader.json's constants
+                auto* bytes = push.ptrw();
+                std::memcpy(bytes, &state->steps, 4); std::memcpy(bytes + 4, &state->result, 4);
+                std::memcpy(bytes + 8, &state->resolution, 4); std::memcpy(bytes + 12, &upload.time, 4);
+                std::memcpy(bytes + 16, &line, 4);
+                const auto list = state->device->compute_list_begin();
+                state->device->compute_list_bind_compute_pipeline(list, state->shared->pipeline);
+                state->device->compute_list_bind_uniform_set(list, state->uniformSet, 0);
+                state->device->compute_list_set_push_constant(list, push, push.size());
+                state->device->compute_list_dispatch(list, (state->resolution + 7) / 8,
+                    (std::min(state->bandLines, state->resolution - line) + 7) / 8, 1);
+                state->device->compute_list_end();
+            }
             upload.busy = false;
         });
         if (!queued)

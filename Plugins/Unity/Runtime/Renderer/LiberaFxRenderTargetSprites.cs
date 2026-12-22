@@ -22,10 +22,10 @@ namespace LiberaFx.Unity
             ViewProjectionId = Shader.PropertyToID("_ViewProjection"), OriginId = Shader.PropertyToID("_Origin"),
             InfoId = Shader.PropertyToID("_Info"), ProgramInfoId = Shader.PropertyToID("_ProgramInfo"),
             OptionsId = Shader.PropertyToID("_Options"), DepthMapId = Shader.PropertyToID("_DepthMap"),
-            OperationsId = Shader.PropertyToID("_Operations"), OperationCountId = Shader.PropertyToID("_OperationCount"),
+            RowsId = Shader.PropertyToID("_Rows"), StepCountId = Shader.PropertyToID("_StepCount"),
             LocalTimeId = Shader.PropertyToID("_LocalTime"), EmissionId = Shader.PropertyToID("_Emission");
 
-        static ComputeBuffer operationsStandIn;
+        static ComputeBuffer rowsStandIn;
         static Shader shader;
 
         readonly Transform owner;
@@ -55,8 +55,8 @@ namespace LiberaFx.Unity
             if (gpu) material.EnableKeyword("LIBERA_GPU_SPRITE");
             if (procedural == null)
             {
-                operationsStandIn ??= new ComputeBuffer(1, 64);
-                properties.SetBuffer(OperationsId, operationsStandIn);
+                rowsStandIn ??= new ComputeBuffer(1, 16);
+                properties.SetBuffer(RowsId, rowsStandIn);
             }
         }
 
@@ -89,12 +89,12 @@ namespace LiberaFx.Unity
         void Apply(LiberaFxRenderTargetSlotDefinition definition, Matrix4x4 viewProjection, bool depthTest, Vector2 slotSize)
         {
             LiberaFxRenderTargetBlending.SetLiberaBlend(material, Mode(definition));
-            var operations = 0;
+            var program = 0;
             float time = 0, emission = 1, surface = -2;
             if (procedural != null)
             {
                 procedural.BindFragment(properties);
-                operations = Math.Max(1, procedural.OperationCount);
+                program = 1;
                 time = procedural.FragmentTime;
                 emission = (float)procedural.definition.emission;
                 surface = procedural.definition.Surface;
@@ -102,7 +102,7 @@ namespace LiberaFx.Unity
             properties.SetMatrix(ViewProjectionId, viewProjection);
             properties.SetVector(OriginId, Vector4.zero);
             properties.SetVector(InfoId, new Vector4(instanceCount, 4, particlesPerPart, (depthTest ? 1 : 0) | (particleValues && procedural != null ? 2 : 0)));
-            properties.SetVector(ProgramInfoId, new Vector4(operations, 0, 0, 0));
+            properties.SetVector(ProgramInfoId, new Vector4(program, 0, 0, 0));
             // Depth sign +1: a larger device z is nearer (reversed z).
             properties.SetVector(OptionsId, new Vector4(time, emission, SystemInfo.usesReversedZBuffer ? 1 : -1, surface));
             properties.SetVector(DepthMapId, new Vector4(1f / slotSize.x, 1f / slotSize.y, 0, 0));

@@ -171,7 +171,7 @@ namespace LiberaFx.Unity
             parameterRows?.Bind(properties); // #300
             if (spritePrepared != null) LiberaFxSpriteMaterialInstance.Apply(spritePrepared, properties);
             if (proceduralMaterial != null) spriteMaterial.Refresh(properties);
-            else if (operationsStandIn != null) properties.SetBuffer("_Operations", operationsStandIn);
+            else if (rowsStandIn != null) properties.SetBuffer("_Rows", rowsStandIn);
         }
 
         void DrawSprites(LiberaGpuParticleResources state, LiberaGpuParticleResources.Presentation presentation, Camera camera,

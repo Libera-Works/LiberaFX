@@ -74,6 +74,28 @@ inline auto particleRows(const Definition& definition) -> std::uint32_t
 {
     return libera_procedural_pixel_particle_rows(&definition.pixel, definition.rows.data(), rowCount(definition));
 }
+// #285: the material reads the LOD transition of its draw.
+inline auto readsLodFade(const Definition& definition) -> bool
+{
+    return libera_procedural_pixel_has_operation(&definition.pixel, definition.rows.data(), rowCount(definition),
+        static_cast<std::uint32_t>(procedural::PixelOperation::Particle), 2) != 0;
+}
+// The last particle channel (LbParticleMaterial.h: 0-3 standard, 4-7 colour, 8 on the attributes) that a Particle Param of
+// the material reads, plus 1. 0: none.
+inline auto linkedChannels(const Definition& definition) -> std::uint32_t
+{
+    auto channels = 0u;
+    for (auto n = std::size_t{}; n < definition.pixel.stepCount; ++n)
+    {
+        const auto* step = definition.rows.data() + n * 8;
+        if (step[0] != static_cast<float>(procedural::PixelOperation::ParticleParam)) continue;
+        const auto* how = definition.rows.data() + (std::size_t{definition.pixel.stepCount} * 2 + static_cast<std::size_t>(step[6])) * 4;
+        if (how[3] != 1) continue; // not linked
+        for (auto lane = 0; lane < std::clamp(static_cast<int>(how[2]), 1, 4); ++lane)
+            channels = std::max(channels, static_cast<std::uint32_t>(how[4 + lane]) + 1);
+    }
+    return channels;
+}
 
 // A material's blend as one number for its pixel shader (Core/Shared/Shaders/Procedural/Surface.lsl): -2 Alpha or
 // Additive, -1 Opaque, else a masked material's cutoff.
