@@ -55,7 +55,7 @@ internal static partial class WorldFieldTests
                 for (var step = 0; step < 3; step++)
                 {
                     for (var index = 0; index < 2; index++) (frames[index].Time, frames[index].Delta) = (step * .1, step == 0 ? 0 : .1);
-                    Check(Export<AdvanceWorld>("libera_effect_world_advance")(world, frames, 2));
+                    Check(Export<AdvanceWorld>("libera_effect_world_advance")(world, frames, 2, step == 0 ? 0 : .1));
                     Check(frames[0].Result);
                     Check(frames[1].Result);
                 }
