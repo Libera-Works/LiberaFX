@@ -26,6 +26,7 @@ internal static partial class EmitShapeTests
             VerifyFixtures(native);
             VerifyInside(native);
         }
+        VerifyPlaced(PreviewNativeLibrary.ResolveLibraryPath());
         VerifyGpu();
         VerifyEditor();
         if (pictures is not null) Capture(pictures);

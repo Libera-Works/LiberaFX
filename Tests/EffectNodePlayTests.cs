@@ -13,14 +13,14 @@ internal static class EffectNodePlayTests
 {
     private static readonly int[] Steps = [30, 60, 90, 120];
     // A quarter turn around Y, away from the origin.
-    private static readonly double[] Away = [0, 0, 1, 30, 0, 1, 0, 2, -1, 0, 0, -20];
-    private static readonly double[][] Places = [[10, 0, 5], [-7, 3, 0]];
+    internal static readonly double[] Away = [0, 0, 1, 30, 0, 1, 0, 2, -1, 0, 0, -20];
+    internal static readonly double[][] Places = [[10, 0, 5], [-7, 3, 0]];
 
     // effect-node.md, Limits: the names of Local Fields are still those of the whole effect.
     private static readonly string[] LocalFields = ["FieldParentExplosion"];
 
     /// <summary>How many particles there are, their middle and how far they spread on each axis.</summary>
-    private sealed record Cloud(int Count, double[] Middle, double[] Spread)
+    internal sealed record Cloud(int Count, double[] Middle, double[] Spread)
     {
         public static Cloud Of(IReadOnlyCollection<double[]> points)
         {
@@ -91,7 +91,7 @@ internal static class EffectNodePlayTests
         }
     }
 
-    private static double[] Translation(double[] at) => [1, 0, 0, at[0], 0, 1, 0, at[1], 0, 0, 1, at[2]];
+    internal static double[] Translation(double[] at) => [1, 0, 0, at[0], 0, 1, 0, at[1], 0, 0, 1, at[2]];
 
     /// <summary>An effect that plays <paramref name="effect"/> from its start: once at its own owner, or once at each place.</summary>
     internal static GraphSnapshot Parent(EffectNodeAssets.LoadedEffect effect, double[][]? places = null)
@@ -116,7 +116,7 @@ internal static class EffectNodePlayTests
     private static Cloud[] Play(GraphSnapshot graph, double[] owner, string library) => [.. Points(graph, owner, library).Select(Cloud.Of)];
 
     /// <summary>The particles of every scope at each of <see cref="Steps"/>.</summary>
-    private static List<double[]>[] Points(GraphSnapshot graph, double[] owner, string library)
+    internal static List<double[]>[] Points(GraphSnapshot graph, double[] owner, string library)
     {
         var package = SpawnableGroupPackage.Compile(graph);
         using var session = new EditorNativeHostSession(package, library);

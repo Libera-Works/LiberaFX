@@ -54,6 +54,7 @@ A placed effect keeps its own Topology and Attribute graphs. The compiler takes 
 name belongs to its effect: the parent, two copies of one file and an effect inside a placed effect can all have a Point
 Set `Glow`. A Constraint Solver works for the same reason; in an ordinary Spawnable Group it is still refused.
 
+- Emit from Shape (#192) finds the shapes of its own effect, also when the parent has another shape of that name.
 - Tagged Point Sets, and the ones that a Derived Field follows, stand where the node's Matrix puts them.
 - What the engine or the game hands over by name (Engine Mesh, Engine Spline, External Points, shared points) is one
   thing for the whole effect: every placed effect that asks for the name gets it.
