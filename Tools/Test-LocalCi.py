@@ -1059,6 +1059,15 @@ def build_nodes_of_its_own(world: World) -> None:
     check('MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0' in logs, f'the variables reach the suites: {logs}')
 
 
+def its_compiles_come_first(world: World) -> None:
+    world.change('one', {'features/a.txt': 'SLOTS'})
+    name = world.try_run('one', 'godot:a')
+    world.run_once()
+    world.is_state(passed=name)
+    logs = ''.join(file.read_text(encoding='utf-8') for file in (world.root / 'runs').rglob('*.log'))
+    check('LIBERAFX_COMPILES_FIRST=1 LIBERAFX_ENGINE_SLOTS=compile=3' in logs, f'the suites have one compile slot more than an agent: {logs}')
+
+
 def out_of_memory(world: World) -> None:
     """An editor that was stopped for want of memory says nothing about the requests: they run again, and nobody is searched for."""
     world.config(collectMinutes=60)
@@ -1210,11 +1219,12 @@ SCENARIOS = {function.__name__.replace('_', ' '): function for function in (
     batch_moved_meanwhile, taken_back_after_green, handed_in_again_after_green, stacked_work, collecting_and_try_runs, no_runner_held_timing, withdrawn_while_it_waits_for_a_lock, a_timing_waits_for_landings,
     generated_page, generated_page_beside_a_conflict, generator_that_fails,
     two_pages_of_one_script, real_generators, the_queue_is_free_during_a_replay,
-    a_busy_queue, stale_build, a_commit_from_before_an_ignore_rule, the_worktree_is_not_clean, build_nodes_of_its_own, out_of_memory, a_folder_in_use, links_into_other_checkouts, start_lets_the_caller_go, the_scripts_change)}
+    a_busy_queue, stale_build, a_commit_from_before_an_ignore_rule, the_worktree_is_not_clean, build_nodes_of_its_own, its_compiles_come_first, out_of_memory, a_folder_in_use, links_into_other_checkouts, start_lets_the_caller_go, the_scripts_change)}
 
 # file, text, what it becomes, the scenario that must notice, what is broken
 MUTATIONS = [
     ('runner', "    ci.patient = True\n", "", a_busy_queue, 'the runner gives up on a busy queue'),
+    ('tests', "engine_lock.compiles_first(), ", "", its_compiles_come_first, 'the compiles of the CI wait behind those of agents'),
     ('tests', "'MSBUILDDISABLENODEREUSE': '1', ", "", build_nodes_of_its_own, 'the CI shares build nodes'),
     ('tests', "if stop := _memory_stop(step, suite):", "if False:", out_of_memory, 'a request is blamed for the memory of the machine'),
     ('tests', "later=memory_watch.OWN_FAULT not in stop)", "later=True)", out_of_memory, 'an editor that eats the memory runs for ever'),

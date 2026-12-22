@@ -10,7 +10,8 @@ Compiling is no engine run: a compile (an engine's plugin with CMake or Build.ba
 of 'compile' (2 by default, 'compile=2' in the same variable) and never one of an engine, so that no test waits for a compiler.
 Use compiling(); Unreal builds queue there in 'unreal-build' (one at a time) before they take their compile slot. The build tool of an
 engine works for one at a time anyway: Build.bat -WaitMutex waits for the other, with a slot in its hand, and the one that RunUAT
-starts fails.
+starts fails. The local CI does not wait behind agents (compiles_first()): one compile slot more is for it alone, and it is the next
+in 'unreal-build'.
 
 Timings need a quiet machine: 'measure' is a separate lock. enter('measure', ...) takes it, then waits until no other process
 holds an engine slot or a build-<hash> lock; while it is held, no other process can take an engine slot or a build lock (the
@@ -53,6 +54,7 @@ from . import paths, processes, quiet
 ENGINES = ('unreal', 'unity', 'godot')
 COMPILE, UNREAL_BUILD = 'compile', 'unreal-build'
 NAMES = (*ENGINES, COMPILE, UNREAL_BUILD, 'measure')   # and build-<hash>
+FIRST, MOST_SLOTS = 'LIBERAFX_COMPILES_FIRST', 8
 DEFAULT_SLOTS = {'unity': 2, 'unreal': 1, 'godot': 1, COMPILE: 2}
 MEASURE_OWNER = 'LIBERAFX_ENGINE_LOCK_OWNER_MEASURE'
 
@@ -81,9 +83,16 @@ def slot_count(name: str) -> int:
     count = DEFAULT_SLOTS[name]
     for pair in re.split('[,;]', os.environ.get('LIBERAFX_ENGINE_SLOTS', '')):
         engine, _, value = pair.partition('=')
-        if engine.strip().lower() == name and value.strip().isdecimal() and 1 <= int(value) <= 8:
+        if engine.strip().lower() == name and value.strip().isdecimal() and 1 <= int(value) <= MOST_SLOTS:
             count = int(value)
     return count
+
+
+def compiles_first() -> dict[str, str]:
+    """The variables for a process whose compiles must not wait behind those of everybody else: a slot that only it knows of, tried
+    after the common ones, and the first place in the queue of the Unreal builds."""
+    slots = os.environ.get('LIBERAFX_ENGINE_SLOTS', '')
+    return {FIRST: '1', 'LIBERAFX_ENGINE_SLOTS': f'{slots},{COMPILE}={min(slot_count(COMPILE) + 1, MOST_SLOTS)}'.lstrip(',')}
 
 
 def lock_folder() -> Path:
@@ -168,7 +177,7 @@ def holders(engine: str = '') -> list[dict]:
     names = [resolve_name(engine)] if engine else NAMES
     found = []
     for name in names:
-        for slot in range(1, slot_count(name) + 1):
+        for slot in range(1, MOST_SLOTS + 1):   # another process may count more slots than this one
             holder = read_lock(slot_path(name, slot))
             if holder_alive(holder):
                 found.append({**holder, 'engine': name, 'slot': slot})
@@ -546,7 +555,8 @@ class EngineLocks:
     @contextlib.contextmanager
     def compiling(self, purpose: str, *, unreal: bool = False, **options):
         """For everything that only compiles. unreal: it starts Unreal's build tool."""
-        with self.held(UNREAL_BUILD, purpose, **options) if unreal else contextlib.nullcontext(), self.held(COMPILE, purpose, **options):
+        first = {'exclusive': True} if os.environ.get(FIRST) == '1' else {}   # of the one slot: the others leave it to the one that queues so
+        with self.held(UNREAL_BUILD, purpose, **{**options, **first}) if unreal else contextlib.nullcontext(), self.held(COMPILE, purpose, **options):
             yield self
 
 

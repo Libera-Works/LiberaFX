@@ -94,7 +94,7 @@ def run_program(ci: Ci, command: list[str], log: Path, variables: dict[str, str]
         changes['LIBERAFX_LOCK_GIVE_UP'] = str(ci.give_up)
     with open(log, 'wb') as output, open(f'{log}.err', 'wb') as errors:
         process = subprocess.Popen(command, cwd=ci.worktree, stdin=subprocess.DEVNULL, stdout=output, stderr=errors,
-                                   env=engine_run.environment(changes, variables or {}), **processes.hidden_window())
+                                   env=engine_run.environment(engine_lock.compiles_first(), changes, variables or {}), **processes.hidden_window())
     ci.activity(child=process.pid)
     poll, started = ci.config.pollSeconds, time.monotonic()
     landed = started

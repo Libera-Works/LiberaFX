@@ -45,6 +45,10 @@ def module(folder: Path, other: subprocess.Popen) -> None:
     with locks.compiling('Unreal plugin', unreal=True):
         check(names(folder) == ['compile.lock', 'unreal-build.lock'], f'nor does an Unreal build, which has a queue of its own: {names(folder)}')
     check(names(folder) == [], 'both are given back')
+    for given, wanted in (('', 'compile=3'), ('unity=1,compile=4', 'unity=1,compile=4,compile=5'), ('compile=8', 'compile=8,compile=8')):
+        os.environ['LIBERAFX_ENGINE_SLOTS'] = given
+        check(engine_lock.compiles_first()['LIBERAFX_ENGINE_SLOTS'] == wanted, f'one compile slot more than {given!r}: {engine_lock.compiles_first()}')
+    del os.environ['LIBERAFX_ENGINE_SLOTS']
 
     # The record is what older checkouts read.
     check(locks.enter('unity', 'a "purpose" 炎') == os.getpid(), 'enter names the holder')

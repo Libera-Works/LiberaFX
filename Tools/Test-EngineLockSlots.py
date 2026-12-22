@@ -18,6 +18,7 @@ A case starts small processes (holders) that take a lock, write a marker file on
 - compiling: A waiting engine run gets its slot while every compile slot is held; a third compile waits; a second Unreal build waits
   without a compile slot; the measuring lock waits for compiles and keeps new ones out, but an Unreal build that is already in its
   queue still gets its compile slot, as the measurement waits for that build.
+- first: The local CI has a compile slot that agents cannot take, and its Unreal build is the next one.
 - step: A step of a job that already holds a build lock takes its engine slot while a measurement waits for that job.
 
 Old checkouts still take the same locks with the PowerShell module this code replaced (#315). So every case runs
@@ -97,8 +98,10 @@ class Holder:
         if self.spec['race']:
             os.environ['LIBERAFX_ENGINE_LOCK_TEST_RACE_SECONDS'] = '777'
         locks = engine_lock.EngineLocks()
-        if self.spec['lock'] in ('compiling', 'compiling-unreal'):
-            self.compiling = locks.compiling(self.spec['purpose'], unreal=self.spec['lock'] == 'compiling-unreal')
+        if self.spec['lock'].startswith('compiling'):
+            if self.spec['lock'].endswith('-first'):
+                os.environ |= engine_lock.compiles_first()
+            self.compiling = locks.compiling(self.spec['purpose'], unreal='-unreal' in self.spec['lock'])
             self.compiling.__enter__()   # until this process ends
         else:
             locks.enter(self.spec['lock'], self.spec['purpose'], **self.spec['options'])
@@ -510,7 +513,32 @@ def compiling(case: Case) -> None:
     case.wait_holds('compileNew', 'the waiting compile after the measurement')
 
 
-CASES = {case.__name__: case for case in (compiling, slots, keep, measure, step, drain, race, stale, release)}
+def first(case: Case) -> None:
+    # The local CI compiles while agents hold every slot, and is the next in the queue of the Unreal builds.
+    case.start('agentUnreal', 'compiling-unreal', kind='new')
+    case.wait_holds('agentUnreal', 'an Unreal build of an agent')
+    case.start('agentGodot', 'compiling', kind='new')
+    case.wait_holds('agentGodot', 'a compile of an agent')
+    case.start('agentNext', 'compiling-unreal', kind='new')
+    case.stays('agentNext', 'Two Unreal builds ran at once.')
+    case.start('agentLast', 'compiling', kind='new')
+    case.stays('agentLast', 'A third compile of an agent ran.')
+    case.start('ci', 'compiling-first', kind='new')
+    case.wait_holds('ci', 'a compile of the CI while agents hold both slots')
+    case.stays('agentLast', 'An agent took the slot of the CI.')
+    case.stop('ci')
+    case.stays('agentLast', 'An agent took the slot of the CI.')
+    case.start('ciUnreal', 'compiling-unreal-first', kind='new')
+    case.wait_lock('unreal-build.wait', 'ciUnreal', 'the Unreal build of the CI to queue')
+    case.stop('agentUnreal')
+    case.wait_holds('ciUnreal', 'the Unreal build of the CI, before the agent that waited longer')
+    case.stays('agentNext', 'An agent built beside the CI.')
+    case.stop('ciUnreal')
+    case.stop('agentGodot')
+    case.wait_holds('agentNext', 'the waiting Unreal build after that of the CI')
+
+
+CASES = {case.__name__: case for case in (compiling, first, slots, keep, measure, step, drain, race, stale, release)}
 
 
 def main() -> int:

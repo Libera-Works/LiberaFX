@@ -97,6 +97,8 @@ class Suites:
         for test in tests:
             name = test.partition(':')[2].lstrip('-')
             text = text_of(REPOSITORY / f'features/{name}.txt')
+            if 'SLOTS' in text:
+                print(f"LIBERAFX_COMPILES_FIRST={os.environ.get('LIBERAFX_COMPILES_FIRST')} LIBERAFX_ENGINE_SLOTS={os.environ.get('LIBERAFX_ENGINE_SLOTS')}", flush=True)
             if 'NODES' in text:
                 print(*(f'{name}={os.environ.get(name)}' for name in ('MSBUILDDISABLENODEREUSE', 'DOTNET_CLI_USE_MSBUILD_SERVER')))
             if nap := re.search(r'SLEEP (\d+)', text):
