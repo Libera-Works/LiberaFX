@@ -632,6 +632,37 @@ groups one world after another) for one launcher, ms per frame. New phases: `ins
 - The world advance itself grows faster than the sparks: 101 ns per spark at 64 hits (8.1 ms for 79,872 sparks in
   about 2,240 worlds, one thread), against 37.5 for one big fountain.
 
+### What a small world costs apart from its particles (#281)
+
+`Core/benchmarks/SmallWorldBenchmarks.cpp` starts 1 to 2240 instances of one template. `count` counts instructions
+(Windows x64), `time` takes the fastest step. ElementHits, 100 worlds, instructions a world and step:
+
+| Part | before | after |
+| --- | --- | --- |
+| live inputs: finding the source nodes, copying the values | 2,481 | 732 |
+| the instance's graph | 2,302 | 2,302 |
+| the pool's calls | 1,224 | 930 |
+| C runtime and system (locks, `memcpy`), by difference | 1,060 | 1,020 |
+| the host's loop | 806 | 806 |
+| clock conversions | 757 | 757 |
+| the rest | 298 | 270 |
+| **host, sum** | **8,929** | **6,818** |
+| `CpuParticleWorld::advance`, no particles | 1,673 | 1,655 |
+| `CpuParticleWorld::advance`, 36 particles | 24,620 | 24,602 |
+
+- **Live inputs once per template** (`prepareLiveInputs`, `readLiveInputs`): the template keeps the targets of all lanes
+  and, for each input, where its source lies in the owner's program (`ValueSource`). Before, every instance compared
+  node ids for every input in every frame.
+- **When the place is looked up again:** only when the generation of the program is another one. A program is immutable
+  and a generation is never used twice, so there is nothing to clear. A written parameter or an override changes a value,
+  not a place. Live edit with a changed graph makes a new host, with its own table. A pooled host keeps its programs.
+- **The pool looks at the last instance first** (`GeneratorPool::Impl::find`), then at the next one, then searches. The id
+  decides, so a wrong place only costs the search.
+- In `advance`, a particle of a world with 36 costs 684 instructions and one of a world with 3,600 costs 430. A plan step
+  starts once for each block, however few particles are in it. This is not changed here.
+- **The 101 ns against 37.5 above are the time of `advance` alone.** The table saves almost nothing there (18 instructions a
+  world), so it does not answer that gap.
+
 ### Step 3: the instance's Effect Graph and the pump (#276)
 
 **Measured first** (phase-timer build, one launcher, 64 hits a frame, 2,296 instance evaluations a frame, one thread,
