@@ -93,8 +93,9 @@ Format version stays 1 (prerelease, no old-format readers). Result-code rules as
 typedef struct LiberaTagContainer { const char* const* tags; uint32_t count; } LiberaTagContainer;
 
 typedef struct LiberaInstanceOptions {
-    uint32_t size;                 /* sizeof, for later fields (#290) */
+    uint32_t size;                 /* sizeof */
     LiberaTagContainer gameTags;   /* required; count may be 0 */
+    /* #290 added flags, seed, timeScale and budgetPriority: game-api.md §7.1 */
 } LiberaInstanceOptions;
 
 typedef struct LiberaTagQuery {

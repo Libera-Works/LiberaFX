@@ -74,6 +74,14 @@ Interfaces that are gone in the next release (#371, #372; remove this list once 
 - `LiberaSpawnableHostOptions` is 64 bytes: its five `cpuTopology*` fields are gone, and `structSize` must be `sizeof` of the struct. `libera_spawnable_host_pool_create_ex` no longer takes the `journal` argument. Rebuild every program that links `liberafx_native`.
 - C++: the builders and queries of `liberafx/engine/Topology/LbTopology.h` (`findNode`, `buildSequential`, `buildExplicit`, `rebindSurvivors`, `buildSpatial`, `neighbors`, `groupMembers`, `euclidean`, `distances`, `influence`, `blend`, `aggregateNeighbors`, `propagateNeighbors`). Use the layers of an effect's Topology graph (Chain, Spatial, Shortest Path, Propagation). `validate`, `validateNodes`, `compare`, `buildPaths`, `buildRibbon` and `updateSequential` stay.
 
+Changes to the C interface for games in the next release (#290 A1; remove this list once released):
+- `libera_effect_world_advance` takes a fourth argument, the world's own delta in seconds (C++ `EffectWorld::advance` too). Lingering World Fields age by it. Pass your frame delta.
+- `LiberaEffectFrame.reserved` is now `flags` and must be 0 for an ordinary frame. `LIBERA_FRAME_ALL_STEPS` runs all the time given, `LIBERA_FRAME_HOLD` runs none and keeps the effect's Fields in the world. New: `libera_spawnable_host_advance_by`.
+- `LiberaInstanceOptions` is 48 bytes, with seed, time scale, budget priority, start hidden and start frozen. The first size (24) still works.
+- New: `libera_spawnable_host_get_game_property`, `libera_spawnable_host_clear_game_property`, and the bits stopped, ending and finished of `libera_spawnable_host_game_state`. A World Position set before the first advance is right whatever the order with the origin.
+- Stop, Stop with a Signal and Finish on an effect that is already over return `LIBERA_OK` (they returned an error).
+- **At a time scale other than 0 and 1, effect time no longer depends on the frame rate.** Each frame was rounded by itself; results can differ from before by a rounding.
+
 ### GitHub prerelease body template
 
 Replace every placeholder with evidence for **this** release; omit inapplicable bullets and never present the template itself as verification. Keep both languages aligned. Link each claimed engine observation to its actual environment and distinguish a build, package inspection and real rendering. Do not carry past observations forward as if they were rerun.

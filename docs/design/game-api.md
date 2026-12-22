@@ -1,7 +1,8 @@
 # The game API: controlling an effect from a component or node (#290)
 
-Status, 2026-12-22: **Finish** (§6) and the six defect fixes (§1.6) are built. Everything else under "Proposal" is not:
-the public names in the three engines are still those of §1. The table in §0.1 says it row by row.
+Status, 2026-12-22: **Finish** (§6), the six defect fixes (§1.6) and **stage A1**, the Core and C ABI part (§7), are
+built. Everything else under "Proposal" is not: the public names in the three engines are still those of §1, and no
+engine calls what A1 added. The table in §0.1 says it row by row.
 
 Parts of #290 with a note of their own: [global-game-io.md](global-game-io.md) (the global scope),
 [clips.md](clips.md) (#370) and [root-as-spawnable.md](root-as-spawnable.md) (#369).
@@ -48,24 +49,24 @@ Short paths used below:
 | Stop at once | now | = `Stop`, and ≠ `ForceTerminate` beside it | the same two | the same two | = |
 | Stop with a Signal, one effect | now | – (by tag only) | – (by tag only) | – (by tag only) | = `stop_with_signal` |
 | Finish, with or without a time | now | = `Finish` | = `Finish` | = `finish` | = `finish` |
-| Start late (*t* seconds ago) | now | – | – | – | – `advance_by` |
+| Start late (*t* seconds ago) | now | – | – | – | = `advance_by` |
 | Spawn from code | now | ≠ attached only, no scale, never released | – | by hand | = acquire |
 | Prepare without playing | now | – | – | – | = |
 | When finished: nothing, hide, destroy | after Finished | – | – | – | caller |
 | Send a Signal, plain or valued | now | = five typed functions | = three typed | = `…_at`, no colour or transform form | = |
 | Set a property | next step | = all forms | ≠ position and transform only as raw numbers | ≠ the same | = |
-| Read / clear a property | now / next step | – (reads by node id) | – (the same) | – (the same) | – for the root |
-| Values before Play | first step | – `NotReady` | – `NotReady` | – `NotReady` | – `NotReady` |
+| Read / clear a property | now / next step | – (reads by node id) | – (the same) | – (the same) | = `get_game_property`, `clear_game_property` |
+| Values before Play | first step | – `NotReady` | – `NotReady` | – `NotReady` | = |
 | One child instance: property, Signal | next step / now | = | = | ≠ no generation, no getter | = |
 | **Global** property, Signal, output | next advance | – | – | – | – |
 | Position in an Output Signal | with the event | – | – | – | – |
-| State as one enum | now | ≠ `bIsPlaying`, false in a pause | ≠ three bools | ≠ `is_playing`, true in a pause | = bits; no ending or finished bit |
+| State as one enum | now | ≠ `bIsPlaying`, false in a pause | ≠ three bools | ≠ `is_playing`, true in a pause | = bits |
 | Effect time | now | = | = | = | = |
 | Finished event with a reason | after the last Signal | – | – | – | poll |
 | Output Signals | after the advance | = `OnGameIoEvent` | = `GameIoEventReceived` | = `game_io_event` | = |
 | Error event | when it happens | = | = | ≠ return code and log only | result |
 | Time scale | next step | ≠ `PlayRate` and `SetTimeScale` | = | = | = |
-| Advance by hand | this frame's advance | – | – (previews only) | ≠ `advance`, outside the shared advance | ≠ drops time over the step limit |
+| Advance by hand | this frame's advance | – | – (previews only) | ≠ `advance`, outside the shared advance | = `advance_by`, frame flags |
 | Seed, interpolation | next Play / draw | = seed; ≠ interpolation in C++ only | = | = | = |
 | Quality: all, one effect | next step | = all; – one | = all; – one | = both | = |
 | Budget priority | next step | – | – | – | = |
@@ -369,7 +370,7 @@ Compared: the simulated state, bit for bit, after the same total of given time.
 | The effect has a **fixed step** | Without one, each advance is one step of that length, and one long step is not many short ones. No promise is made. |
 | No time is dropped | All-steps frames guarantee it for manual advances. An engine-driven frame can still drop time in a hitch. |
 | The total is the same **in ticks** (1/705,600,000 s) | Core turns time into ticks. Amounts summed as 32-bit floats may differ by some ticks, so a step can fall into the next advance. The steps are the same; one may simply not have happened yet. Compare at the same step count. |
-| Time scale 1, or a fix in Core | Today each advance rounds `ticks × scale`, so the sum depends on the split. The fix keeps the total since the last change of scale and takes differences. |
+| The time scale changes at the same given times | Effect time is the rounded total since the last change of scale, and an advance takes the difference, so the sum does not depend on the split (§7.3). |
 | Inputs change at the same effect times | An input is held for the whole bulk advance. A moving owner, a camera, a property or a Signal between the skipped frames is seen later and all at once. An effect that reads none of these is exact. |
 | Nothing from outside is read | World Fields of other effects, scene depth, physics and the budget are sampled once per engine frame. |
 | Same quality tier, same machine and build | As in the existing contract. |
@@ -494,7 +495,7 @@ on its own, with its tests green in Core and the engines it touches, and its pag
 | **R2** | One advance path, measured | the same | R1 | – |
 | **G1** | The project's list, card scope, register, folding, package block, `globals` command and generated files | `Editor/Models/Graph/GameIoSchema.cs`, `Editor/Services/Settings`, the Game I/O card, `Converter/Cpu`, `Converter/Cli` | – | **format** (flag 1024) |
 | **G2** | The Core store and its C ABI; the package reader; Position in every Output Signal | new `LbGlobalGameIo.cpp` and Unreal wrapper, `LbEffectWorld.cpp`, `LbNamedIo*.cpp`, `LbSpawnablePackage.cpp`, `GameIo.h` | R1, G1's format | **format, ABI** |
-| **A1** | Core and C ABI: longer options, state bits, get and clear a property, values before the first step, time that does not depend on the split, all-steps and hold frames, `advance_by`, world delta | `Core/Source/Host`, `Playback.h`, `GameIo.h` | R1 | **ABI** |
+| **A1** (built, §7) | Core and C ABI: longer options, state bits, get and clear a property, values before the first step, time that does not depend on the split, all-steps and hold frames, `advance_by`, world delta | `Core/Source/Host`, `Playback.h`, `GameIo.h` | R1 | **ABI** |
 | **A2** | One object per engine, states, play / finish / stop, names (§3) | each engine's `Components` or `Player`, its tests and samples | A1 | public names |
 | **A3** | Values before Play, initial values in the editors, Finished and Error events, when finished, spawn helpers, one-effect hide / freeze / quality / priority | the same | A2 | – |
 | **G3** | The engines' side of the global scope, pickers | new files per engine | G2, A2 | – |
@@ -704,3 +705,50 @@ and MCP say the same as the package.
 
 Tests: `automaticEndWaitsForWhatComesNext` in `liberafx_finish_tests`; `EventChildrenEnd` and `Launched` in `--finish`; the
 packages `finish-gpu-rockets-auto` and `finish-launch` in `Libera.Runtime.Finish`, `finish_smoke` and `LiberaFinishVerification`.
+
+## 7. Stage A1: Core and C ABI (landed)
+
+Tests: `liberafx_interop_game_api_tests` (all of this section through the C ABI), `liberafx_effect_world_tests`,
+`liberafx_game_tag_tests`. Headers: `GameIo.h`, `Playback.h`.
+
+### 7.1 Options and states
+
+- `LiberaInstanceOptions` is 48 bytes: `flags` says which of `seed`, `timeScale` and `budgetPriority` are set, and holds
+  start hidden and start frozen. `size` is either the first size (24, everything after the tags keeps its default) or at
+  least 48. A field without its flag is not read. An unknown flag, a non-zero `reserved` or a time scale that
+  `set_time_scale` refuses is `InvalidArgument`, and the instance goes back to the pool.
+- `game_state` has three more bits, of which at most one is set: stopped, ending, finished. None of them: it plays, or has
+  not started.
+- Stop, Stop with a Signal and Finish on a stopped or finished effect do nothing and return `Ok`.
+
+### 7.2 Properties
+
+- `get_game_property` answers for both kinds of port. An **Input Property** gives the value that holds now, the game's or
+  the package's, also before the start step. An **Output Property** gives that of the last completed step, and is
+  `NotReady` before the start. A name belongs to one port of a package, so the two cannot meet under one name.
+- `clear_game_property` puts the package's value back: from the next step the effect is as if the game had never set it.
+- Both kinds of input may be set before the start step, and a burst at time 0 sees them. A World Position is kept in the
+  world, so it does not matter whether the origin is set before it or after it. A Signal there is `NotReady`.
+
+### 7.3 Time that does not depend on the split
+
+Core keeps the real ticks since the last change of the time scale. Effect time is `round(total × scale)`, and an advance
+moves the effect by the difference to what it already had. At scale 1 and 0 there is nothing to round and no total is
+kept. Tested on the `fixed-step` fixture for 2 s in frames of 1/30, 1/60, 1/144 s and mixed, and by hand in bulk, at six
+combinations of scale: the particles are equal byte for byte, and so are the time of every step and the effect time.
+Without a fixed step the clock is equal and the particles are not (the negative control).
+
+### 7.4 Frames given by hand
+
+| | `LIBERA_FRAME_ALL_STEPS` | `LIBERA_FRAME_HOLD` | `advance_by` |
+| --- | --- | --- | --- |
+| Time | `delta` seconds on from the effect's own clock, every step, nothing dropped | none; `time` and `delta` are not read | as all steps, without a world |
+| World Fields | published | published | – |
+| Before the start step, or stopped | `NotReady` | `NotReady` | `NotReady` |
+
+- More than 10 s in one call, as given or after the time scale, is `InvalidArgument` for that effect alone; it stays
+  exactly as it was, and the others advance. "As if started 25 s ago" is three calls.
+- Both flags at once, an unknown flag, or a time that is negative or not finite refuses the whole call, and nobody
+  advances.
+- `libera_effect_world_advance` takes the world's own delta. Only that ages lingering Fields. The engines pass the largest
+  delta of their frames, which is what the world took by itself before.

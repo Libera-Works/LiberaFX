@@ -573,7 +573,7 @@ Every clock that accumulates is a `uint64_t` tick count: effect time, real time,
 **Where conversion happens**
 
 1. **Host seconds → ticks.** The host still passes double seconds to `advance(time, delta)`. Core converts the **absolute** host time once (`round(time × 705,600,000)`) and takes deltas as differences of converted times, so conversion error never accumulates.
-2. **Time scale.** At scale 1 the scaled clock moves by exactly the real tick delta. Otherwise each frame adds `round(realDelta × scale)` ticks, which is deterministic. The scaled clock is then the exact sum of those rounded steps.
+2. **Time scale.** At scale 1 the scaled clock moves by exactly the real tick delta. Otherwise the scaled clock is `round(realTotal × scale)`, with the real ticks since the last change of scale, and a frame moves it by the difference (#290). So it does not depend on how the time is split into frames.
 3. **Ticks → float, only when a node reads.** The VM reads:
    - **Time:** `float(ticks / 705,600,000.0)`. The division is in double, then one rounding to float.
    - **Phase Time:** `float((now − phaseStart) / rate)`.

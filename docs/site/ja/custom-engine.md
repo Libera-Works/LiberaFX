@@ -143,6 +143,18 @@ C ABI では `libera_spawnable_host_create(bytes, size, maxActivePerTemplate, me
 
 スレッド：ふつうの呼び出しは所有スレッドからだけで、並行には呼びません。入力と出力の区切りのあいだはホストをワーカーに渡せます（共有シミュレーション）。アダプターはこれで多くのエフェクトを複数コアに分けています。最初はシングルスレッドで始めてください。
 
+### ゲームからエフェクトを操作する {#game-api}
+
+どれも `GameIo.h` と `Playback.h` にあります。
+
+- **作成時のオプション。** `LiberaInstanceOptions` に `size = sizeof`、ゲームタグ、そしてシード、タイムスケール、予算の優先度、非表示で開始、凍結して開始のうち指定するものの `flags` を入れ、`libera_spawnable_host_pool_acquire_with_options` を呼びます。
+- **プロパティ。** `libera_spawnable_host_set_game_property` は最初の advance の前でも使えるので、時刻 0 のバーストからその値が見えます。`libera_spawnable_host_get_game_property` は、Input Property なら今の値、Output Property なら最後に終わったステップの値を返します。`libera_spawnable_host_clear_game_property` はパッケージの値に戻します。最初の advance の前の Signal は `LIBERA_NOT_READY` です。
+- **状態。** `libera_spawnable_host_game_state` はビットを返します。非表示、凍結と、停止・終了中・終了済みのどれか 1 つです。すでに終わったエフェクトへの Stop と Finish は `LIBERA_OK` を返します。
+- **手動で進める。** 遠いエフェクトを間引くには、`libera_effect_world_advance` のほとんどのフレームで `LIBERA_FRAME_HOLD` を渡します。シミュレーションは動かず、Field はワールドに残ります。N フレームごとに `LIBERA_FRAME_ALL_STEPS` を渡し、たまった時間を `delta` に入れます。すべてのステップが動き、時間は捨てられません。ワールドなしなら `libera_spawnable_host_advance_by(host, seconds)` が同じことをします。1 回に渡せるのは 10 秒まで（`LIBERA_ADVANCE_BY_MAXIMUM_SECONDS`）です。25 秒前に始まったように再生するには、最初の advance の後に 3 回に分けて呼びます。
+- **ワールドの経過時間。** `libera_effect_world_advance` の最後の引数は、ワールドで過ぎた時間です。ふつうはフレームの経過時間を渡します。空間に残る World Field はこの時間で古くなり、1 つのエフェクトがまとめて進んだ時間には影響されません。
+
+**固定ステップ** のエフェクトは、入力が同じ時刻に変わるなら、合計時間が同じであればどう分けて進めても同じパーティクルになります。固定ステップがなければ、長い advance は 1 つの長いステップになり、結果は変わります。
+
 ### パッケージが必要とするもの {#dependencies}
 
 パッケージは、自分が頼っているものを一覧で持っています。`libera_package_read_info` が `dependencyCount` を埋め（ほとんどのパッケージは 0）、`libera_package_read_dependency(bytes, size, index, &entry)` が 1 件を読みます（`LiberaPackageDependency`。C ABI のほかの構造体と同じく、先に `structSize` を入れます）。

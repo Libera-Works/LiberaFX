@@ -137,6 +137,18 @@ All three adapters run the same order every frame. Keep it:
 
 Ownership: ordinary calls are owner-thread only and never concurrent. A host may be handed to a worker between input and publication boundaries (shared simulation), which is how the adapters spread many effects over cores; start single-threaded.
 
+### Control one effect from the game {#game-api}
+
+All of these are in `GameIo.h` and `Playback.h`.
+
+- **Options at creation.** Fill `LiberaInstanceOptions` (`size = sizeof`, the game tags, and `flags` for each of seed, time scale, budget priority, start hidden and start frozen that you set) and call `libera_spawnable_host_pool_acquire_with_options`.
+- **Properties.** `libera_spawnable_host_set_game_property` also works before the first advance, so a burst at time 0 sees the value. `libera_spawnable_host_get_game_property` reads an Input Property (the value that holds now) or an Output Property (the last completed step). `libera_spawnable_host_clear_game_property` puts the package's value back. A Signal before the first advance returns `LIBERA_NOT_READY`.
+- **State.** `libera_spawnable_host_game_state` returns bits: hidden, frozen, and one of stopped, ending or finished. Stop and Finish on an effect that is already over return `LIBERA_OK`.
+- **Advance by hand.** To thin out far effects, give an effect `LIBERA_FRAME_HOLD` in most frames of `libera_effect_world_advance`: nothing is simulated, and its Fields stay in the world. In every Nth frame give it `LIBERA_FRAME_ALL_STEPS` with the time that piled up as `delta`: every step runs and no time is dropped. `libera_spawnable_host_advance_by(host, seconds)` does the same without a world. One call takes at most 10 seconds (`LIBERA_ADVANCE_BY_MAXIMUM_SECONDS`); to play as if the effect had started 25 seconds ago, call it three times after the first advance.
+- **World delta.** The last argument of `libera_effect_world_advance` is the time that passed in the world, normally your frame delta. Lingering World Fields age by it, whatever time a single effect catches up.
+
+With a **fixed step**, the same total time gives the same particles however you split it, as long as the inputs change at the same times. Without one, one long advance is one long step, and the result differs.
+
 ### What a package needs {#dependencies}
 
 A package lists what it depends on. `libera_package_read_info` fills `dependencyCount` (0 for most packages), and `libera_package_read_dependency(bytes, size, index, &entry)` reads one entry (`LiberaPackageDependency`; set `structSize` first, like every struct of the C ABI):
