@@ -22,7 +22,7 @@ from liberatools.packaging import PLUGIN, UNREAL_INSTALLER, PackagingFailed
 MANIFEST = '.libera-install-manifest.json'
 CORE_IN_PLUGIN = 'Source/ThirdParty/LiberaRuntimeCore'
 WRAPPERS = 'Source/LiberaRuntimeCore/Private'
-NATIVE = f'{WRAPPERS}/LiberaRuntimeCoreNative.cpp'
+NATIVE = f'{WRAPPERS}/Vm/LiberaRuntimeCoreNative.cpp'
 MODULES = {'LiberaGpuEditor', 'LiberaGpuRuntime', 'LiberaRuntimeCore', 'LiberaRuntimeForUnreal', 'LiberaRuntimeForUnrealEditor'}
 
 
@@ -57,7 +57,7 @@ def check_contents(plugin: Path) -> None:
     modules = {name.rsplit('/', 1)[1].removesuffix('.Build.cs') for name in sources(plugin / 'Source', '*.Build.cs')}
     check(modules == MODULES, f'The plugin has the modules {sorted(modules)}.')
     packaged, core = plugin / CORE_IN_PLUGIN / 'Source', sources(paths.REPOSITORY / 'Core/Source', '*.cpp')
-    check('LbVfxProgram.cpp' in core and sources(packaged, '*.cpp') == core, 'The Core sources in the plugin are not those of the repository.')
+    check('Vm/LbVfxProgram.cpp' in core and sources(packaged, '*.cpp') == core, 'The Core sources in the plugin are not those of the repository.')
     included = Counter()
     for wrapper in (plugin / WRAPPERS).rglob('*.cpp'):
         included.update(name.removeprefix('Source/') for name in re.findall(r'^#include "([^"]+\.cpp)"', wrapper.read_text(encoding='utf-8-sig'), re.MULTILINE))
