@@ -142,6 +142,7 @@ auto measure(const std::vector<std::uint8_t>& bytes, const char* signal, bool co
     options.maxActivePerTemplate = 4096;
     options.memoryBudgetBytesPerTemplate = std::uint64_t{64} << 20;
     options.eventCapacity = 4096;
+    options.valuedSignalFiringsPerFrame = 4096; // all worlds start in one frame
     auto workers = test_threads::TestWorkerThreads(threads - 1);
     workers.waitReady();
     if (threads > 1) options.threads = workers.threads();
@@ -164,6 +165,7 @@ auto measure(const std::vector<std::uint8_t>& bytes, const char* signal, bool co
     for (auto step = 0; step < first; ++step) advance();
     auto out = Measured{};
     out.worlds = host->activeCount();
+    host->setCostTiming(!count); // allocates its totals, so before the allocations are counted
     const auto before = allocations;
 #if defined(LIBERAFX_COUNT_INSTRUCTIONS)
     if (count)
@@ -178,7 +180,6 @@ auto measure(const std::vector<std::uint8_t>& bytes, const char* signal, bool co
     else
 #endif
     {
-        host->setCostTiming(true);
         auto last = host->costTiming();
         for (auto step = 0; step < steps; ++step)
         {
