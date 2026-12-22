@@ -7,6 +7,7 @@ const GpuParticles := preload("res://gpu_particles.generated.gd")
 # inside comes from a Point Set with weights by volume). emit-shape-*.lfxp: the node in the Spawn of
 # CPU particles, followed by the emitter; gpu-emit-shape-*.lfxp: the shape at the Spawn step of GPU particles.
 # emit-shape-*.node.txt: the particle system of that effect.
+# The same fixtures and limits: Unreal Libera.Runtime.EmitFromShape, Unity LiberaEmitFromShapeVerification.
 # Fixtures: CommentImageSmokeTests --point-set-fixtures <dir>. Needs a real RenderingDevice (not headless).
 
 

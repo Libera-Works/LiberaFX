@@ -12,7 +12,8 @@ internal static partial class EmitShapeTests
     /// Engine fixtures (#192): particles that stand where Emit from Shape puts them on a sphere of radius 1, from its surface
     /// (a Point Set) and from its inside (the formula, and, for a sphere with a twist, the Point Set with weights by volume). emit-shape-*.lfxp: CPU particles, their system
     /// (each effect has its own) in emit-shape-*.node.txt;
-    /// gpu-emit-shape-*.lfxp: 64 GPU particles of a Spawn step with that shape. Read by emit_from_shape_smoke.gd.
+    /// gpu-emit-shape-*.lfxp: 64 GPU particles of a Spawn step with that shape. Unity binds their node
+    /// by the id in gpu-emit-shape-*.node.txt. Read by emit_from_shape_smoke.gd, Unreal's Libera.Runtime.EmitFromShape and Unity's LiberaEmitFromShapeVerification.
     /// </summary>
     public static void WriteFixtures(string directory)
     {
@@ -45,6 +46,7 @@ internal static partial class EmitShapeTests
                 })]
             };
             File.WriteAllBytes(Path.Combine(directory, $"gpu-emit-shape-{name}.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(gpu)));
+            File.WriteAllText(Path.Combine(directory, $"gpu-emit-shape-{name}.node.txt"), gpu.Nodes.Single(node => node.KindDomain == "GpuParticle").Id.ToString("D"));
         }
     }
 

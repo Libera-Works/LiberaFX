@@ -3085,6 +3085,7 @@
         "Core/tests/PointSets/PointSetTests.cpp",
         "Core/tests/PointSets/PointSetBasisTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPointSetGpuTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEmitFromShapeTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPointSetEngineMeshTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPointSetSkeletalMeshTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEngineMeshPreviewTests.cpp",
@@ -3094,6 +3095,7 @@
         "Plugins/Godot/Tests/point_set_skeletal_mesh_smoke.gd",
         "Plugins/Godot/Tests/engine_mesh_preview_smoke.gd",
         "Plugins/Unity/Editor/Tests/PointSets/LiberaPointSetGpuVerification.cs",
+        "Plugins/Unity/Editor/Tests/PointSets/LiberaEmitFromShapeVerification.cs",
         "Plugins/Unity/Editor/Tests/PointSets/LiberaGpuPointSetSourceVerification.cs",
         "Editor/Services/Gpu/GpuPointSetSources.cs",
         "Editor/Services/Samples/ParticleSamples.GpuPointSets.cs",
@@ -3148,10 +3150,11 @@
       "tests": {
         "dotnet": ["--point-set-gpu", "--point-set-viewer", "--shape-cards", "--emit-shapes", "--point-set-morph", "--gpu-point-set-sources"],
         "ctest": ["liberafx_point_set_tests", "liberafx_point_set_basis_tests", "liberafx_gpu_point_set_tests", "liberafx_point_set_reuse_tests"],
-        "unreal": ["Libera.Runtime.PointSetGpu", "Libera.Runtime.GpuPointSetSource", "Libera.Runtime.PointSetEngineMesh", "Libera.Runtime.PointSetSkeletalMesh", "Libera.Editor.EngineMeshPreview"],
+        "unreal": ["Libera.Runtime.PointSetGpu", "Libera.Runtime.EmitFromShape", "Libera.Runtime.GpuPointSetSource", "Libera.Runtime.PointSetEngineMesh", "Libera.Runtime.PointSetSkeletalMesh", "Libera.Editor.EngineMeshPreview"],
         "godot": ["point_set_gpu_smoke", "emit_from_shape_smoke", "gpu_point_set_source_smoke", "point_set_engine_mesh_smoke", "point_set_skeletal_mesh_smoke", "engine_mesh_preview_smoke"],
         "unity": [
           "LiberaFx.Unity.Editor.LiberaPointSetGpuVerification.Run",
+          "LiberaFx.Unity.Editor.LiberaEmitFromShapeVerification.Run",
           "LiberaFx.Unity.Editor.LiberaGpuPointSetSourceVerification.Run",
           "LiberaFx.Unity.Editor.LiberaPointSetEngineMeshVerification.Run",
           "LiberaFx.Unity.Editor.LiberaPointSetSkeletalMeshVerification.Run",
