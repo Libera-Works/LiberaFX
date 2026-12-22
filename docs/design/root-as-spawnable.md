@@ -225,3 +225,32 @@ without such cards is not touched, so its package stays the same byte for byte.
      keeps what was written last, which is why the last value stays when no instance runs.
    - The root's graph is evaluated before its instances, so a root node that read such a value would be one step late. No
      node does: only output cards can be wired to it.
+3. **A Signal that enters an instance goes on into the groups inside it.** Found by the played tests on 2026-12-22, and
+   not new: a Signal the game fires reaches the outer instances, but the groups inside them get nothing, and an instance
+   *spawned* that way belongs to the effect instead of the outer instance. Read from the code, not tried:
+   `GeneratorPool::dispatchSignalOwned` runs the outer instances while `currentOwnerTag` is still the root's. It needs no
+   package field. An Effect node whose own groups listen to a Signal is such a case, so §8.2 needs it.
+
+**Tests:** `Tests/InnerGameIoFixtures.cs` (packages with a script each) and `Tests/InnerGameIoPlayed.cs` (plays eight copies in
+an effect world with 1, 2 and 8 lanes). `--inner-game-io-played [A | B | N | <case>]`; the letters are the three parts above.
+`--inner-game-io-fixtures <folder>` writes the packages and scripts for native tests; the script's lines are explained at the
+top of the fixtures file. `--inner-game-io-played reference` checks the scripts of part 2 on a Core without it.
+
+### 8.6 An output with a value from a group and from the rest of the effect
+
+One name gets its value from Spawnable Groups **or** from the rest of the effect, not both.
+
+- **What the author sees:** each card can be placed and wired. The compile (Live Preview, export, converter) stops with
+  *Game I/O 'Heat' gets its value in several places ('…', '…'). Only cards inside Spawnable Groups can share an output with a
+  value; choose another name for one of them.* On one card it cannot happen by hand: a second wire into **Value** replaces the
+  first. Output Signals **without** a value are not concerned, and global Output Signals with a value are not either (each has
+  its own port).
+- **The way around it:** another name, or the root's part in a Spawnable Group that On Start spawns.
+- **Output Signal with a value: Core could lift it at little cost, recommended after R4.** With part 2 the value travels with
+  its Signal. If the output takes the travelling value when there is one, and reads its wire when there is none, both
+  sources work, each firing with its own value. The package needs no new field; the converter only drops the refusal. Today's
+  plan writes into the target node, which an own wire would overwrite, so this is a small change to part 2, not nothing.
+  Two ports of one name are no way out: Core and the converter require unique names.
+- **Output Property: stay with the refusal.** It is a question of meaning, not of cost: while an instance runs, two values
+  want to be the current one. "The root's value when no instance runs" is a possible rule, but it contradicts "the last value
+  stays" (8.1), so it belongs to the user's answer to question 1.

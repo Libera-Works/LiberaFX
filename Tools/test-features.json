@@ -1074,7 +1074,7 @@
         "Plugins/Godot/src/Player/LiberaFxGodotPlayerGameIo.cpp",
         "Plugins/Unity/Runtime/PointSets/LiberaFxSkeletalPoseTarget.cs",
         "Tests/GameIoCompilationTests.cs",
-        "Tests/InnerGameIoTests.cs",
+        "Tests/InnerGameIo*.cs",
         "Tests/SkeletalPoseSourceTests.cs",
         "Core/tests/Host/InstanceGameIoTests.cpp",
         "Core/tests/Host/SceneBindingTests.cpp",

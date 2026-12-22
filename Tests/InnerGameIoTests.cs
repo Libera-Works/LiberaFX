@@ -295,7 +295,7 @@ internal static class InnerGameIoTests
     private static string Names(SpawnableGroupPackage package) => string.Join(",", package.GameIoPorts.Select(port => port.Name).Order(StringComparer.Ordinal));
     private static SpawnableGroupPackage Compile(GraphSnapshot graph) => SpawnableGroupPackage.Compile(graph);
 
-    private static GraphNodeSnapshot Group(GraphNodeSnapshot[] nodes, params GraphConnectionSnapshot[] edges) => Node("SpawnableGroup") with { ChildGraph = new GraphSnapshot(nodes, edges) };
+    internal static GraphNodeSnapshot Group(GraphNodeSnapshot[] nodes, params GraphConnectionSnapshot[] edges) => Node("SpawnableGroup") with { ChildGraph = new GraphSnapshot(nodes, edges) };
 
     // On Start spawns the first node.
     private static GraphSnapshot Started(GraphNodeSnapshot group, params GraphNodeSnapshot[] others)
@@ -304,7 +304,7 @@ internal static class InnerGameIoTests
         return new([start, group, .. others], [new(start.Id, group.Id, "spawn", "then")]);
     }
 
-    private static GraphNodeSnapshot Node(string kind, params (string Id, object Value)[] values)
+    internal static GraphNodeSnapshot Node(string kind, params (string Id, object Value)[] values)
     {
         var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && (item.TypeName == kind || item.Kind.Value == kind));
         var parameters = values.Select(item =>
@@ -315,7 +315,7 @@ internal static class InnerGameIoTests
         return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory, Parameters: parameters.Length == 0 ? null : parameters);
     }
 
-    private static void Require(bool condition, string message)
+    internal static void Require(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException("Game I/O inside groups: " + message);
     }

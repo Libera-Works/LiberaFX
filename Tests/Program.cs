@@ -1836,6 +1836,17 @@ internal static class Program
             LiberaFx.Tests.InnerGameIoTests.Run();
             return;
         }
+        // #369 R4 (root-as-spawnable.md section 8.5): the packages and scripts, and playing them. "reference" plays them on a Core without value routes.
+        if (args is ["--inner-game-io-fixtures", var innerGameIoFolder])
+        {
+            LiberaFx.Tests.InnerGameIoFixtures.Write(innerGameIoFolder);
+            return;
+        }
+        if (args is ["--inner-game-io-played", ..] && args.Length <= 2)
+        {
+            LiberaFx.Tests.InnerGameIoPlayed.Run(args.Length == 2 ? args[1] : "");
+            return;
+        }
         if (args is ["--inner-game-io-signal-values"])
         {
             LiberaFx.Tests.InnerGameIoTests.SignalValues();
