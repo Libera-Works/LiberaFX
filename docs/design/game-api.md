@@ -238,6 +238,8 @@ the point in 1.2. C ABI names start with `libera_spawnable_host_` unless the fun
 
 - Play on something already playing does nothing, where today it restarts. Restart has its own name, so the bool
   argument goes, and a repeated Play from a state machine cannot cut an effect short.
+- Stop on a Finished effect makes it Idle and lets go of its last values and statistics. Stop with a Signal leaves it Finished,
+  because nobody is there to take the Signal. Finish while Loading cancels the wait, as Stop does: nothing has started.
 - `ForceTerminate` goes from the engine components: for the game it is Stop. Core keeps it for the graph's Force nodes
   and the C ABI.
 - Godot's `duration` goes: use Life Time in the effect, or call Finish.
@@ -586,7 +588,8 @@ Each returns the engine's result type; doing what is already done returns Ok.
 
 Everything else a component has (cameras, coordinates, origin, discontinuity, splines and points, bindings, performance)
 keeps its name; in Unreal the effect component gets what only the inner one had. The limits of a Spawnable Group belong to
-#376: A2 does not touch those lines. In Unreal `EventCapacity` had two defaults, 256 on the effect and 128 inside; 128 stays, as in
+#376: A2 does not touch those lines. In Godot the getter behind the event's `instance_id` is `get_instance_id_text`, because every Godot object already has a
+`get_instance_id`. In Unreal `EventCapacity` had two defaults, 256 on the effect and 128 inside; 128 stays, as in
 Unity and Godot, because the queue grows (§3.4).
 
 ### 3.6 Off the public surface
