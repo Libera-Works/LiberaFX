@@ -19,7 +19,8 @@ namespace LiberaFx.Unity.Editor
     /// per-view-gpu-model.lfxp (GPU models) and per-view-metaball.lfxp (a CPU surface) scale what they draw by the camera: the camera at X of at least 0 sees it, the
     /// other one sees nothing. per-view-wrap.lfxp (a CPU sprite) and per-view-wrap-gpu.lfxp (GPU sprites): the same with Camera
     /// Wrap, which brings the sprite to the owner for the one camera only. per-view-decal.lfxp (a CPU decal) and per-view-gpu-decal.lfxp (GPU decals) size their boxes by the
-    /// camera: a decal is one object for every camera, so it follows the main camera, and one warning says so. LIBERAFX_PER_VIEW_ARTIFACTS keeps the captures. Exits the
+    /// camera: a decal is one object for every camera, so it follows the main camera (the warning about it needs real
+    /// frames: LiberaDecalCameraVerification). LIBERAFX_PER_VIEW_ARTIFACTS keeps the captures. Exits the
     /// Editor (0 = pass).
     /// </summary>
     public static class LiberaPerViewVerification
@@ -57,8 +58,7 @@ namespace LiberaFx.Unity.Editor
             CheckDecals(directory, left, right);
         }
 
-        // The projectors placed while the main camera is on one side, on the other, and back; one warning for both packages,
-        // and none while one camera draws.
+        // The projectors placed while the main camera is on one side, on the other, and back.
         static void CheckDecals(string directory, Camera left, Camera right)
         {
             if (!LiberaFxDecalProjectors.Available)
@@ -66,37 +66,22 @@ namespace LiberaFx.Unity.Editor
                 Debug.Log("OBS: per view decals: not checked, this project has no URP DecalProjector.");
                 return;
             }
-            var warnings = 0;
-            void Count(string message, string stack, LogType type)
-            {
-                if (type == LogType.Warning && message.Contains("a Decal Renderer of")) ++warnings;
-            }
             var tag = left.tag;
             var place = left.transform.position;
             left.tag = "MainCamera";
-            Application.logMessageReceived += Count;
             try
             {
-                // A camera rendered by hand counts for two more frames, and the whole verification is one editor frame: forget
-                // that the checks before rendered the right one. The warning's "once per run" stays.
-                right.enabled = false;
-                LiberaFxLodViews.Reset();
                 foreach (var file in new[] { "per-view-decal.lfxp", "per-view-gpu-decal.lfxp" })
                 {
                     var bytes = File.ReadAllBytes(Path.Combine(directory, file));
                     right.enabled = false;
-                    var before = warnings;
                     var component = Play(file, bytes, GpuBindings(bytes));
                     var time = 3 / 60d;
                     var shown = new int[4];
                     for (var turn = 0; turn < shown.Length; ++turn)
                     {
                         // One camera, then two; then the main camera on the other side, and back.
-                        if (turn == 1)
-                        {
-                            Check(warnings == before, $"{file}: one camera draws the decals, and yet the warning came.");
-                            right.enabled = true;
-                        }
+                        if (turn == 1) right.enabled = true;
                         left.transform.position = turn == 2 ? new Vector3(-place.x, place.y, place.z) : place;
                         for (var frame = 0; frame < 6; ++frame)
                         {
@@ -108,17 +93,15 @@ namespace LiberaFx.Unity.Editor
                         foreach (var item in component.GetComponentsInChildren<Transform>())
                             if (item.name.StartsWith("Libera FX decal", StringComparison.Ordinal)) ++shown[turn];
                     }
-                    Debug.Log($"OBS: per view {file}: decals {string.Join(", ", shown)}; warnings {warnings}");
+                    Debug.Log($"OBS: per view {file}: decals {string.Join(", ", shown)}");
                     Check(shown[0] > 0 != shown[2] > 0 && shown[1] == shown[0] && shown[3] == shown[0],
                         $"{file}: the decals follow the main camera: {string.Join(", ", shown)}.");
                     component.Stop();
                     Object.DestroyImmediate(component.gameObject);
                 }
-                Check(warnings == 1, $"Two cameras and two decals that read the camera: one warning, not {warnings}.");
             }
             finally
             {
-                Application.logMessageReceived -= Count;
                 left.tag = tag;
                 left.transform.position = place;
                 right.enabled = true;

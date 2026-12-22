@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace LiberaFx.Unity
 {
@@ -63,24 +64,70 @@ namespace LiberaFx.Unity
             return Mathf.Max(1, grouping.cameras.Count);
         }
 
-        static bool decalCamerasWarned;
+        static bool decalCamerasWarned, decalCamerasNoted;
+        // The last two frames in which each camera of the game rendered, while a decal that reads the camera plays.
+        static readonly Dictionary<Camera, (int last, int before)> decalCameras = new Dictionary<Camera, (int, int)>();
+        static readonly List<Camera> goneDecalCameras = new List<Camera>();
 
         /// <summary>
         /// #285: a decal is one scene object for every camera (docs/site/decal-renderer.md): one whose Render Graph reads the
         /// camera (viewDependent) follows one of them. Warns once per run, naming the effect, when more than one camera of
-        /// the game draws such a decal (the editor's Scene view is not counted).
+        /// the game drew such a decal in one frame, the newest that is over: when one camera takes over from another, no frame
+        /// has both. The editor's Scene view is not counted.
         /// </summary>
         internal static void WarnDecalCameras(uint viewDependent, LiberaFxDrawSort sort, Transform owner)
         {
-            if (decalCamerasWarned || (viewDependent & NativeDescriptions.ViewDependentPerCamera) == 0) return;
-            if (CameraGroups(sort, owner) < 2) return;
+            if (decalCamerasWarned || sort == null || !owner || (viewDependent & NativeDescriptions.ViewDependentPerCamera) == 0) return;
+            NoteDecalCameras(true);
+            var now = Time.frameCount;
+            var newest = -1;
+            goneDecalCameras.Clear();
+            foreach (var pair in decalCameras)
+            {
+                if (!pair.Key || pair.Value.last > now) goneDecalCameras.Add(pair.Key); // frames count from 0 again in a new run
+                else newest = Mathf.Max(newest, pair.Value.last < now ? pair.Value.last : pair.Value.before);
+            }
+            foreach (var camera in goneDecalCameras) decalCameras.Remove(camera);
+            if (newest < 0) return;
             var cameras = 0;
-            foreach (var camera in CameraGroupingOf(sort, owner).cameras)
-                if (camera.cameraType != CameraType.SceneView) ++cameras;
+            foreach (var pair in decalCameras)
+                if ((pair.Value.last == newest || pair.Value.before == newest) &&
+                    (pair.Key.cullingMask & (1 << owner.gameObject.layer)) != 0 &&
+                    LiberaFxRenderViewFilter.Draws(pair.Key, sort.renderView) && Draws(pair.Key, sort, owner))
+                    ++cameras;
             if (cameras < 2) return;
             decalCamerasWarned = true;
+            NoteDecalCameras(false);
             Debug.LogWarning("LiberaFX: a Decal Renderer of '" + owner.name + "' reads the camera, and " + cameras +
                 " cameras draw it. A decal follows one camera: every camera shows it as placed for that one.", owner);
+        }
+
+        // Decals are the pipeline's own objects: no submission notes their cameras (NoteRendering), so they listen themselves.
+        static void NoteDecalCameras(bool on)
+        {
+            if (decalCamerasNoted == on) return;
+            decalCamerasNoted = on;
+            if (on)
+            {
+                RenderPipelineManager.beginCameraRendering += NoteDecalCamera; // a scriptable pipeline
+                Camera.onPreCull += NoteDecalCamera;                           // the built-in one
+                return;
+            }
+            RenderPipelineManager.beginCameraRendering -= NoteDecalCamera;
+            Camera.onPreCull -= NoteDecalCamera;
+            decalCameras.Clear();
+        }
+
+        static void NoteDecalCamera(ScriptableRenderContext context, Camera camera) => NoteDecalCamera(camera);
+
+        static void NoteDecalCamera(Camera camera)
+        {
+            if (!camera || camera.cameraType == CameraType.Preview || camera.cameraType == CameraType.Reflection ||
+                camera.cameraType == CameraType.SceneView)
+                return;
+            var frame = Time.frameCount;
+            if (!decalCameras.TryGetValue(camera, out var frames)) decalCameras[camera] = (frame, -1);
+            else if (frames.last != frame) decalCameras[camera] = (frame, frames.last);
         }
 
         static CameraGrouping CameraGroupingOf(LiberaFxDrawSort sort, Transform owner) =>

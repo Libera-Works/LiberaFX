@@ -18,7 +18,7 @@ extends SceneTree
 #     per-view-metaball.lfxp (a CPU surface) scales its ball the same way, in every renderer.
 #   - per-view-decal.lfxp (a CPU decal) and per-view-gpu-decal.lfxp (GPU decals) size their boxes by the camera. A decal is
 #     one object for every camera, so it follows the effect's camera (the left view's): both views see the same, and a
-#     warning says so once, not before a second camera draws one.
+#     warning says so once, not before a second camera draws one in the same frame (one that takes over from the first does not).
 #   - per-view-wrap.lfxp (a CPU sprite) and per-view-wrap-gpu.lfxp (GPU sprites): Camera Wrap brings the sprite to the owner
 #     for the camera at X >= 0 and leaves it 20 m away for the other, and the other way around after they changed places.
 #   - #303: two effects of per-view.lfxp in one shared world draw in one batch per camera (two with two cameras, one with
@@ -148,6 +148,16 @@ func check_decals(left: SubViewport, right: SubViewport, world: World3D) -> void
 			continue
 		player.set_process(false)
 		var before := log.decals
+		# One camera takes over from the other from one frame to the next, and back: never two in one frame.
+		for turn in 3:
+			left.render_target_update_mode = SubViewport.UPDATE_DISABLED if turn == 1 else SubViewport.UPDATE_ALWAYS
+			right.render_target_update_mode = SubViewport.UPDATE_ALWAYS if turn == 1 else SubViewport.UPDATE_DISABLED
+			for i in range(5):
+				player.advance(1.0 / 60.0)
+				await process_frame
+				await RenderingServer.frame_post_draw
+		if log.decals != before:
+			fail("%s: one camera took over from the other, and yet the warning for two came" % file)
 		var seen := []
 		for step in ["one", "both", "swapped"]:
 			right.render_target_update_mode = SubViewport.UPDATE_DISABLED if step == "one" else SubViewport.UPDATE_ALWAYS

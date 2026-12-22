@@ -42,6 +42,7 @@ TMap<TWeakObjectPtr<const UWorld>, TArray<FNoted>>& Worlds()
 // Round counts up at the first view after a build.
 uint64 Round = 1;
 bool bBuilt = false;
+int32 DecalWarnings = 0;
 const FView* Current = nullptr;
 FLiberaViewFilter Filter;
 
@@ -180,14 +181,22 @@ TArray<FView> Of(const ULiberaSpawnableComponent& owner, FPrimitiveComponentId r
 void WarnDecal(const ULiberaSpawnableComponent& owner, FPrimitiveComponentId renderView,
     const TSharedPtr<LiberaLodViews::FScope>& lod, int32 lodEntry)
 {
-    static auto logged = false;
-    if (logged) return;
-    const auto views = Of(owner, renderView, lod, lodEntry).Num();
+    if (Registry::DecalWarnings > 0) return;
+    const auto* noted = Registry::Worlds().Find(owner.GetWorld());
+    if (!noted) return;
+    // Only the views of the last round: Of remembers the ones before it too, so a capture that takes over from another would
+    // count beside it.
+    auto views = 0;
+    for (const auto& item : *noted)
+        if (item.Round == Registry::Round && !item.Hidden.Contains(renderView) && LiberaLodViews::DrawnIn(lod, lodEntry, item.View.LodKey))
+            ++views;
     if (views < 2) return;
-    logged = true;
+    ++Registry::DecalWarnings;
     UE_LOG(LogLiberaDrawViews, Warning, TEXT("A Decal Renderer of '%s' reads the camera, and %d views draw it. A decal follows ")
         TEXT("one camera: every view shows it as placed for that one."), *GetNameSafe(owner.GetOwner()), views);
 }
+
+int32 DecalWarnings() { return Registry::DecalWarnings; }
 
 FScopedView::FScopedView(const TArray<FView>& views, int32 index) : PreviousView(Registry::Current), PreviousFilter(Registry::Filter)
 {

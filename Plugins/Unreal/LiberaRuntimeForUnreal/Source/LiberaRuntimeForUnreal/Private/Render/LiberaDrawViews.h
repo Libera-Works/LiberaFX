@@ -47,9 +47,12 @@ TArray<FView> Of(const ULiberaSpawnableComponent& owner, FPrimitiveComponentId r
     const TSharedPtr<LiberaLodViews::FScope>& lod, int32 lodEntry);
 
 /// A decal is one component for every view (docs/site/decal-renderer.md): one whose Render Graph reads the camera follows
-/// one of them. Warns once per run, naming the effect's actor, when more than one view draws such a decal.
+/// one of them. Warns once per run, naming the effect's actor, when more than one view drew such a decal in the last round.
 void WarnDecal(const ULiberaSpawnableComponent& owner, FPrimitiveComponentId renderView,
     const TSharedPtr<LiberaLodViews::FScope>& lod, int32 lodEntry);
+
+/// How often WarnDecal has warned in this process: 0 or 1 (tests).
+int32 DecalWarnings();
 
 /// Builds one view's render data while it lives (game thread): the scope camera (LiberaReadRenderCamera) and the LOD Fade
 /// are the view's, and new primitives take its filter. An empty set changes nothing.

@@ -368,8 +368,12 @@ evaluated once, for the scope's camera (the CPU one was a compile error before).
   `CpuParticleCompilation.DecalCamera` decides it.
 - **Runtime.** A warning, once per run, when more than one camera draws such a decal: Unreal `LiberaDrawViews::WarnDecal`,
   Unity `LiberaFxLodViews.WarnDecalCameras` (the editor's Scene view does not count), Godot `lod_views::warnDecalCameras`.
+  Only cameras that drew in the same, most recent frame count (Unreal: round of views). The render data per camera remembers
+  a camera for longer, so a camera that takes over from another would give a wrong warning, and the only one of the run.
+  Unity's decals note the cameras themselves: they are the pipeline's objects, without a LIBERA FX submission.
 - **Tests.** `per-view-decal.lfxp` and `per-view-gpu-decal.lfxp` in `Libera.Runtime.PerView`, `LiberaPerViewVerification`
-  and `per_view_smoke`; `DecalRendererTests` for the compiler and the note.
+  and `per_view_smoke`; the warning and a switch of cameras in the first and the last, and in Unity in
+  `LiberaDecalCameraVerification` (play mode: it needs real frames); `DecalRendererTests` for the compiler and the note.
 
 ### Status (2026-12-17)
 

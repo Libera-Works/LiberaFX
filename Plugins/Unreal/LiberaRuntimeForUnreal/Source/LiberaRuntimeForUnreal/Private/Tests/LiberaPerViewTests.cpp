@@ -23,6 +23,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
+#include "Render/LiberaDrawViews.h"
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
 #include "TextureResource.h"
@@ -37,7 +38,8 @@
 //  - per-view-wrap.lfxp and per-view-wrap-gpu.lfxp: Camera Wrap brings the sprite to the owner for the view on the one side
 //    and leaves it 20 m away for the other, then vice versa.
 //  - per-view-decal.lfxp and per-view-gpu-decal.lfxp size decals by the camera's side: a decal is one component for every
-//    view, so it follows one camera (here the effect's camera override), and the log says so once.
+//    view, so it follows one camera (here the effect's camera override), and the log says so once: not when one view takes
+//    over from the other between two frames, but when both draw in one.
 // CPU draws run on the GPU chain and on the CPU path (Libera.CpuSprites.Gpu 1 / 0). With one view left the draw goes back to
 // one set of render data. Needs -LiberaDrawOrderPixels on a real RHI.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPerViewTest, "Libera.Runtime.PerView",
@@ -137,14 +139,14 @@ bool FLiberaPerViewTest::RunTest(const FString&)
     actor->SetActorLocation(origin);
 
     // One engine frame: the effect updates, then the given views render in it.
-    const auto frame = [&](int32 count)
+    const auto frame = [&](int32 count, int32 from = 0)
     {
         ++GFrameCounter;
         effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
         effect->UpdateOwnerPresentation();
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
         world->SendAllEndOfFrameUpdates();
-        for (auto index = 0; index < count; ++index) views[index]->CaptureScene();
+        for (auto index = from; index < from + count; ++index) views[index]->CaptureScene();
         LiberaTestFrame::End();
         if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling())
         {
@@ -273,8 +275,19 @@ bool FLiberaPerViewTest::RunTest(const FString&)
         effect->EffectCameraOverride = scopeCamera;
         actor->AddInstanceComponent(effect);
         effect->RegisterComponent();
+        const auto warnings = LiberaDrawViews::DecalWarnings();
+        LiberaDrawViews::BeginBuild(); // both views drew the case before: a round of view 0 alone
+        views[0]->CaptureScene();
         if (!TestEqual(*FString::Printf(TEXT("Play %s: %s"), fixture, *effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok))
             return false;
+        // View 0 alone, then view 1 in its place from one frame to the next, and back.
+        for (const auto one : {0, 1, 0})
+            for (auto step = 0; step < 20; ++step) frame(1, one);
+        TestEqual(*FString::Printf(TEXT("%s: a view that takes over from another is no second view"), fixture),
+            LiberaDrawViews::DecalWarnings(), warnings);
+        frame(2);
+        frame(2);
+        TestEqual(*FString::Printf(TEXT("%s: two views in one frame, one warning"), fixture), LiberaDrawViews::DecalWarnings(), 1);
         int32 shown[3];
         for (auto turn = 0; turn < 3; ++turn)
         {
