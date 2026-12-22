@@ -163,6 +163,10 @@ libera_global_io_next_signal(globals, LiberaGlobalSignal* out, uint32_t* has)
 libera_global_io_signal_property(globals, signal, name, values, outWidth)   /* an Output Property of its sender */
 libera_effect_world_set_global_io(world, globals)                 /* NULL: initial values only */
 libera_spawnable_host_set_global_io(host, globals)                /* a host that advances on its own */
+libera_effect_world_skip_global_signals(world)                    /* a frame in which none of its effects advances */
+libera_spawnable_host_uses_global_io(host, out)                   /* no store for a game without globals */
+libera_spawnable_host_hand_over_global_signals(host)              /* sent by a call of the game after the last advance */
+libera_global_io_describe(globals, id, ...)                       /* kind, type and name */
 libera_spawnable_host_global_io_mismatches(host, out)             /* ports whose type differs from the list */
 libera_global_io_set_coordinate_basis(globals, ...)               /* as for a host */
 libera_global_io_statistics(globals, out)
@@ -174,14 +178,17 @@ handle; it is 0 when the host was released before the event was received.
 
 ### The engines
 
-| | Set, fire | Receive | Names |
-| --- | --- | --- | --- |
-| Unreal | `ULiberaGlobals` (the subsystem): `SetProperty`, `FireSignal`; Blueprint nodes with a picker | `OnSignal(Event)` | `FLiberaGlobalId` (an `FGuid`) with a picker in Details and Blueprint |
-| Unity | `LiberaFxGlobals.SetProperty`, `.FireSignal` | `LiberaFxGlobals.SignalReceived` | `LiberaFxGlobalId`, serializable, with a drawer |
-| Godot | the singleton `LiberaFxGlobals` | its signal `signal_received` | `StringName` constants of the id |
+The calls are in `game-api.md` §9.2: `ULiberaGlobals` (a game instance subsystem), `LiberaFxGlobals` in Unity and Godot. The
+pickers for ids are its step 3.
 
-The engine reads the list from a file the project points to: `project.lfxsettings` as it is (the render target slots
-already read it so), packed with the game.
+- **The store** is made by the first use or by the first effect with a global (`uses_global_io`). In the editor and its
+  previews there is none, and the effects play their packages' initial values.
+- **An effect** gets the store before its start step, which it makes alone; the shared world has it from then on and takes the
+  effect over.
+- **Delivery** is at the end of the engine's frame, after every effect's own events, also for effects that advance alone.
+  A frame in which no effect advances calls `skip_global_signals`.
+- **The list** is `project.lfxsettings` as it is, packed with the game: a project setting in Unreal and Godot, a Resources
+  folder in Unity.
 
 ## 5. The generated files
 

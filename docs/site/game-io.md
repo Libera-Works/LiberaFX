@@ -297,11 +297,6 @@ values and events are the same for every effect. Set the **Scope** of an
 **Input Property**, **Input Signal** or **Output Signal** to **Global**, and
 the card uses an entry of the project's list instead of a name of its own.
 
-> **In games only through C for now.** An effect that uses a global can be
-> exported and plays the initial values everywhere. A game sets, fires and
-> receives globals with the [C interface](custom-engine.md#global-game-io); the
-> Unreal, Unity and Godot plugins do not have these functions yet.
-
 1. Open **Settings ▸ Project ▸ Global Game I/O** and add an entry: a name, a
    kind, a type and, for an Input Property, its initial value. A name is a
    letter, then letters, digits or `_`, because it becomes a name in code.
@@ -327,7 +322,8 @@ Good to know:
   a value or a position of their own need one each.
 * Every effect sees a new value from the next frame on, and an effect that is
   born later has it in its first step. A global Signal reaches the effects that
-  play at that moment; one that is paused or frozen does not hear it.
+  play at that moment; one that is paused or frozen, or that starts in a later
+  frame, does not hear it.
 * The list shows how many effects use an entry. The game's code may use an
   entry that no effect does, so nothing is removed by itself.
 * Material Parameter Collections and global shader values of an engine are not
@@ -337,6 +333,48 @@ The names become code: the converter's
 [`globals` command](batch-conversion.md#globals), or the editor itself when the
 page names a folder for your plugin, writes one id for each global and one typed
 function for each input.
+
+### Use globals in the game {#globals-in-the-game}
+
+Add the generated file to the game's code, and tell the plugin where the list is:
+
+| Engine | The list `project.lfxsettings` |
+| --- | --- |
+| Unreal | **Project Settings ▸ Plugins ▸ Libera Global Game I/O ▸ List File**. For a packaged game, keep the file in a folder below *Content* that is in **Additional Non-Asset Directories to Package**. |
+| Unity | Put it into a folder named *Resources*, with its name unchanged. |
+| Godot | **Project Settings ▸ Libera Fx ▸ Runtime ▸ Globals List**. The export takes the file along while the LIBERA FX plugin is enabled. |
+
+Without the list each effect brings its own globals with it: a global has a value and can be set once an effect that uses it has started.
+
+```csharp
+// Unity
+LiberaGlobals.SetWindDirection(Vector3.right);
+LiberaGlobals.SendLightning();
+LiberaFxGlobals.BindSignal(LiberaGlobals.Outputs.Boom, e => Shake(e.Effect));
+```
+
+```cpp
+// Unreal. In Blueprint: Set Global Property …, Send Global Signal and Bind Global Signal of Libera Globals
+LiberaGlobals::SetWindDirection(this, FVector(1, 0, 0));
+LiberaGlobals::SendLightning(this);
+ULiberaGlobals::Get(this)->BindSignal(LiberaGlobals::Outputs::Boom, Handler);
+```
+
+```gdscript
+# Godot
+LiberaGlobals.set_wind_direction(Vector3(1, 0, 0))
+LiberaGlobals.send_lightning()
+LiberaFxGlobals.bind_signal(LiberaGlobals.Outputs.ID_Boom, func(event): shake(event.effect))
+```
+
+* A running game has **one set of globals**. It stays when a level or scene changes and begins anew with the next run. In Unreal each Play In Editor client has its own. The editor and its previews show the initial values.
+* You may set, read, clear and send from **any thread**. Bind and unbind on the main thread.
+* A global Output Signal comes once a frame, after all effects have had their own events: first the handlers of its id, then the general event (**On Signal**, `SignalReceived`, `signal_received`). It does not come to the effect's own handlers.
+* It is the same event as an effect's own, with two more members: **Effect**, who sent it (empty when it is gone), and **Global Id**. The [Output Properties](#signal-properties) are those of the sender, and you can read them in the handler even when the sender is gone.
+* An id that the project does not have gives *NodeNotFound*, a value of another type *InvalidValueType*; the log says it once for each id. Generate the files again.
+* An effect that was exported before a global changed its type keeps its initial value, and a warning names it. Export it again.
+
+In your own engine, use the [C interface](custom-engine.md#global-game-io).
 
 ## Limits
 

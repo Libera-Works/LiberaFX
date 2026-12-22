@@ -689,17 +689,20 @@ Finish and Finish(seconds) in Core, the C ABI and the engines, the longest lifet
 
 #### Global Game I/O (`global-game-io`)
 
-#290: the project's list of inputs and outputs all effects share, Game I/O cards with scope Global (picker, provisional names, Register in project), one port per id, the package block (header flag 1024), the converter's globals command and Core's store that hands every effect of a game the values and Signals.
+#290: the project's list of inputs and outputs all effects share, Game I/O cards with scope Global (picker, provisional names, Register in project), one port per id, the package block (header flag 1024), the converter's globals command, Core's store that hands every effect of a game the values and Signals, and the object of each engine that the game uses it with.
 
 - Depends on: `game-io`, `project-settings`
 - Used by: nothing
-- Files: `docs/design/global-game-io.md`, `Editor/Models/Graph/GlobalGameIo*.cs`, `Editor/Services/Globals/**`, `Editor/Services/GeneratedFiles.cs`, `Editor/Services/Mcp/GlobalGameIoMcpTools.cs`, `Editor/ViewModels/Graph/*.GlobalGameIo.cs`, `Editor/ViewModels/Main/MainViewModel.GlobalGameIo.cs`, `Editor/Views/Controls/GlobalGameIoCardView.cs`, `Editor/Views/Windows/SettingsWindow.GlobalGameIo.cs`, `Converter/Cli/GlobalsCommand.cs`, `Converter/Cpu/SpawnableGroupPackageBinary.Globals.cs`, `Tests/GlobalGameIo*.cs`, `Core/include/liberafx/GlobalGameIo.h`, `Core/include/liberafx/engine/Host/LbGlobalGameIo.h`, `Core/Source/Host/LbGlobalGameIo*`, `Core/Source/Host/LbSignalProperties.h`, `Core/Source/Interop/LbInteropGlobalGameIo.cpp`, `Core/tests/Host/GlobalGameIoTests.cpp`, `Core/tests/Host/GlobalGameIoEndTests.cpp`, `Core/tests/Host/GlobalGameIoReentryTests.cpp`, `Core/tests/Host/GlobalGameIoTestSupport.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealGlobalGameIo*.cpp`
+- Files: `docs/design/global-game-io.md`, `Editor/Models/Graph/GlobalGameIo*.cs`, `Editor/Services/Globals/**`, `Editor/Services/GeneratedFiles.cs`, `Editor/Services/Mcp/GlobalGameIoMcpTools.cs`, `Editor/ViewModels/Graph/*.GlobalGameIo.cs`, `Editor/ViewModels/Main/MainViewModel.GlobalGameIo.cs`, `Editor/Views/Controls/GlobalGameIoCardView.cs`, `Editor/Views/Windows/SettingsWindow.GlobalGameIo.cs`, `Converter/Cli/GlobalsCommand.cs`, `Converter/Cpu/SpawnableGroupPackageBinary.Globals.cs`, `Tests/GlobalGameIo*.cs`, `Core/include/liberafx/GlobalGameIo.h`, `Core/include/liberafx/engine/Host/LbGlobalGameIo.h`, `Core/Source/Host/LbGlobalGameIo*`, `Core/Source/Host/LbSignalProperties.h`, `Core/Source/Interop/LbInteropGlobalGameIo.cpp`, `Core/tests/Host/GlobalGameIoTests.cpp`, `Core/tests/Host/GlobalGameIoEndTests.cpp`, `Core/tests/Host/GlobalGameIoReentryTests.cpp`, `Core/tests/Host/GlobalGameIoTestSupport.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealGlobalGameIo*.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/LiberaGlobalGameIo.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaGlobalGameIo.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGlobalsTests.cpp`, `Plugins/Unity/Runtime/Host/LiberaFxGlobals*.cs`, `Plugins/Unity/Runtime/Interop/LiberaFxNativeGlobals.cs`, `Plugins/Unity/Runtime/Assets/LiberaFxGlobalsList.cs`, `Plugins/Unity/Editor/Importers/LiberaFxGlobalsListImporter.cs`, `Plugins/Unity/Editor/Tests/Host/LiberaGlobalsVerification.cs`, `Plugins/Godot/src/Player/LiberaFxGodotGlobals*`, `Plugins/Godot/src/Player/LiberaFxGodotGameValue.h`, `Plugins/Godot/doc_classes/LiberaFxGlobals.xml`, `Plugins/Godot/Tests/globals_smoke.gd`
 - Translations: `GlobalGameIo.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--global-game-io` (smoke), `--global-game-io-ui`, `--material-parameters`, `--project-settings` |
 | Native | ctest | `liberafx_global_game_io_tests` (smoke) |
+| Engine | Unreal | `Libera.Runtime.Globals` (smoke) |
+| Engine | Godot | `globals_smoke` (smoke) |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaGlobalsVerification.Run` (smoke) |
 
 ### Editor and authoring
 

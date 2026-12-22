@@ -936,7 +936,7 @@ or an instance that is over by then, the value it reads no longer belongs to the
 Values are in effect coordinates, World ones absolute, as `get_game_property` gives them. In Core: `SpawnableHost::eventProperty`,
 `GlobalGameIo::signalProperty`, `LbSignalProperties.h`. The event structures only got the number of the copy (`properties`).
 
-## 9. A3 and G3: the game hears a Signal (approved 2026-12-23, not built yet)
+## 9. A3 and G3: the game hears a Signal (approved 2026-12-23)
 
 Three things in every engine: hear one Signal, read the Output Properties that came with it, and the same for the whole game
 (`global-game-io.md`). Core and the C ABI have all of it (§8, G2). Names marked **new** are not in §3 yet; they move there
@@ -986,30 +986,31 @@ the name; it comes from the generated file or from a picker.
 
 | Meaning | Unreal: `ULiberaGlobals` (game instance subsystem) | Unity: `LiberaFxGlobals` (static) | Godot: `LiberaFxGlobals` (singleton) |
 | --- | --- | --- | --- |
-| Set | `SetPropertyFloat`, `…Bool`, `…Color`, `…Location`, `…Transform`, `…Spatial`, `…Values(Id, …)` **new** | `SetProperty(id, …)`, the overloads of §3.3 **new**; `SetPropertySpatial` **new** | `set_property(id, value)` **new** |
-| Read, back to the initial value | `GetProperty…(Id, …)`, `ClearProperty(Id)` **new** | `TryGetProperty(id, out …)`, `ClearProperty(id)` **new** | `get_property(id)`, `clear_property(id)` **new** |
-| Send | `SendSignal(Id)`, `SendSignalFloat`, `…Color`, `…Location`, `…Transform`, `…Spatial`, `…Values` **new** | `SendSignal(id)`, `SendSignal(id, …)` **new** | `send_signal(id, value)` **new** |
+| Set | `SetPropertyFloat`, `…Bool`, `…Color`, `…Location`, `…Transform`, `…Spatial`, `…Values(Id, …)` | `SetProperty(id, …)`, the overloads of §3.3; `SetPropertySpatial` | `set_property(id, value)` |
+| Read, back to the initial value | `GetProperty…(Id, …)`, `ClearProperty(Id)` | `TryGetProperty(id, out …)`, `ClearProperty(id)` | `get_property(id)`, `clear_property(id)` |
+| Send | `SendSignal(Id)`, `SendSignalFloat`, `…Color`, `…Location`, `…Transform`, `…Spatial`, `…Values` | `SendSignal(id)`, `SendSignal(id, …)` | `send_signal(id, value)` |
 | Hear all | `OnSignal` | `SignalReceived` | `signal_received` |
-| Hear one | `BindSignal(Id, Event)`, `UnbindSignal(Id, Event)` **new** | `BindSignal(id, handler)`, `UnbindSignal(id, handler)` **new** | `bind_signal(id, callable)`, `unbind_signal(id, callable)` **new** |
+| Hear one | `BindSignal(Id, Event)`, `UnbindSignal(Id, Event)` | `BindSignal(id, handler)`, `UnbindSignal(id, handler)` | `bind_signal(id, callable)`, `unbind_signal(id, callable)` |
 | Id | `FLiberaGlobalId` | `LiberaFxGlobalId` | `StringName` |
-| Generated | `SetWindDirection(World, Value)`, `SendLightning(World)` (was `FireLightning`) **new** | `SetWindDirection(value)`, `SendLightning()` **new** | `set_wind_direction(value)`, `send_lightning()` **new** |
+| Generated | `SetWindDirection(World, Value)`, `SendLightning(World)` (was `FireLightning`) | `SetWindDirection(value)`, `SendLightning()` | `set_wind_direction(value)`, `send_lightning()` |
 
 - **One event type.** A global Signal arrives as the same `FLiberaGameIoEvent` / `LiberaFxGameIoEvent` with the same getters,
-  plus two members: `Effect` **new**, the component or node that sent it (empty when it is gone), and `GlobalId` **new**, empty
+  plus two members: `Effect`, the component or node that sent it (empty when it is gone), and `GlobalId`, empty
   for a Signal of 9.1. One handler can serve both, and there is one thing to learn.
 - **When.** Once per advance of the shared world, on the main thread, after every effect of that advance has handed over its own
   events. A global Signal is not also in the `OnSignal` of its effect.
 - **An effect that a handler destroyed before:** `Effect` is empty, and the properties can still be read.
 - **Threads.** Set, clear, send and read work from any thread, because Core's store does; the `Busy` rule of §2.6 stays for
   the effect objects. Blueprint calls come from the game thread anyway.
-- **Life.** As decided (A, §5): one store per running game, kept over a level change; each preview and each Play In Editor client has its own.
+- **Life.** As decided (A, §5): one store per running game, kept over a level change; each Play In Editor client has
+  its own. A preview has none and shows the initial values.
 
 ### 9.3 Building it
 
 | Step | What | Needs |
 | --- | --- | --- |
 | 1 (built) | Event getters and `BindSignal` on the effect; one worker per engine | A2 and G2 in the batch |
-| 2 | The global object, the list's file in the packed game, delivery, generated files | step 1 (event type, getters) |
+| 2 (built) | The global object, the list's file in the packed game, delivery, generated files | step 1 (event type, getters) |
 | 3 | Pickers for names and ids | step 2 |
 
 No change of format. Step 1 added one call to the C ABI, `libera_spawnable_host_copy_output_signal_names`: only Core knows the

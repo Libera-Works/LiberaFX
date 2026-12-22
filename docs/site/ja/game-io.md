@@ -298,10 +298,6 @@ GPU のプログラムも、CPU と同じく前のステップからの Emitter 
 **入力プロパティ**、**入力 Signal**、**出力 Signal** の **スコープ** を **グローバル** にすると、
 カードは自分だけの名前ではなく、プロジェクトの一覧の項目を使います。
 
-> **ゲームから使えるのは、今は C インターフェイスだけです。** グローバルを使うエフェクトは書き出せて、どこでも初期値で再生されます。
-> 値を決める、Signal を送る、受け取る操作は [C インターフェイス](custom-engine.md#global-game-io)にあります。
-> Unreal、Unity、Godot のプラグインには、まだこの関数がありません。
-
 1. **設定 ▸ プロジェクト ▸ グローバルゲーム I/O** を開き、項目を追加します。名前、種類、型と、入力プロパティなら初期値を決めます。
    名前はコードの名前になるので、最初は英字、続けて英数字か `_` を使います。
 2. カードの **スコープ** をグローバルにし、インスペクターで項目を選びます。型は項目のものになります。
@@ -319,13 +315,56 @@ GPU のプログラムも、CPU と同じく前のステップからの Emitter 
   再生されるエフェクトの中でもグローバルのままで、**Effect** ノードにピンは出ません。
 * 同じグローバルのカードは、いくつ置いてもポート 1 つ分です。値か自分の位置を持つ出力 Signal だけは、カードごとに 1 つ使います。
 * 新しい値は、次のフレームからすべてのエフェクトに届きます。後から生まれたエフェクトは、最初のステップからその値を持ちます。
-  グローバルの Signal は、そのとき再生中のエフェクトに届きます。一時停止中や凍結中のエフェクトには届きません。
+  グローバルの Signal は、そのとき再生中のエフェクトに届きます。一時停止中や凍結中のエフェクト、
+  後のフレームで始まるエフェクトには届きません。
 * 一覧には、項目ごとに使っているエフェクトの数が出ます。エフェクトが使っていなくてもゲームのコードが使っていることがあるので、
   自動では消しません。
 * エンジンの Material Parameter Collection やグローバルシェーダー値は読みません。マテリアルには[エンジンのマテリアル](engine-integration.md#engine-materials)を使ってください。
 
 名前はコードになります。コンバーターの [`globals` コマンド](batch-conversion.md#globals)か、設定ページでプラグインのフォルダーを決めたときは
 エディターが、グローバルごとの ID と、入力ごとの型付きの関数を書き出します。
+
+### ゲームでグローバルを使う {#globals-in-the-game}
+
+書き出したファイルをゲームのコードに加え、一覧の場所をプラグインに教えます。
+
+| エンジン | 一覧 `project.lfxsettings` の置き場所 |
+| --- | --- |
+| Unreal | **Project Settings ▸ Plugins ▸ Libera Global Game I/O ▸ List File** で指定します。パッケージしたゲームで使うには、*Content* の下で、**Additional Non-Asset Directories to Package** に入っているフォルダーに置きます。 |
+| Unity | *Resources* という名前のフォルダーに、ファイル名を変えずに置きます。 |
+| Godot | **Project Settings ▸ Libera Fx ▸ Runtime ▸ Globals List** で指定します。LIBERA FX プラグインが有効なら、書き出しにも含まれます。 |
+
+一覧がなくても、エフェクトが自分のグローバルを持ってきます。その場合、グローバルの値を読んだり決めたりできるのは、それを使うエフェクトが一度始まってからです。
+
+```csharp
+// Unity
+LiberaGlobals.SetWindDirection(Vector3.right);
+LiberaGlobals.SendLightning();
+LiberaFxGlobals.BindSignal(LiberaGlobals.Outputs.Boom, e => Shake(e.Effect));
+```
+
+```cpp
+// Unreal。Blueprint では Libera Globals の Set Global Property …、Send Global Signal、Bind Global Signal
+LiberaGlobals::SetWindDirection(this, FVector(1, 0, 0));
+LiberaGlobals::SendLightning(this);
+ULiberaGlobals::Get(this)->BindSignal(LiberaGlobals::Outputs::Boom, Handler);
+```
+
+```gdscript
+# Godot
+LiberaGlobals.set_wind_direction(Vector3(1, 0, 0))
+LiberaGlobals.send_lightning()
+LiberaFxGlobals.bind_signal(LiberaGlobals.Outputs.ID_Boom, func(event): shake(event.effect))
+```
+
+* 動いているゲームには **グローバルが 1 組** あります。レベルやシーンが変わっても残り、次に実行すると初めからになります。Unreal の Play In Editor では、クライアントごとに別です。エディターとプレビューでは初期値で再生されます。
+* 値を決める、読む、初期値に戻す、Signal を送る操作は **どのスレッドからでも** できます。ハンドラーの登録と解除はメインスレッドで行います。
+* グローバルの出力 Signal は 1 フレームに 1 回、全エフェクトが自分のイベントを渡し終えてから届きます。その ID のハンドラーが先で、全体のイベント（**On Signal**・`SignalReceived`・`signal_received`）が後です。エフェクト自身のハンドラーには届きません。
+* イベントはエフェクト自身のものと同じ型で、送り主の **Effect**（なくなっていれば空）と **Global Id** も入っています。[出力プロパティ](#signal-properties)は送り主のものです。送り主がなくなっていても、ハンドラーの中で読めます。
+* プロジェクトにない ID は *NodeNotFound*、型の違う値は *InvalidValueType* になり、ログには ID ごとに 1 回出ます。ファイルを書き出し直してください。
+* グローバルの型を変える前に書き出したエフェクトは初期値のままになり、警告に名前が出ます。書き出し直してください。
+
+自作のエンジンでは [C インターフェイス](custom-engine.md#global-game-io)を使います。
 
 ## 制限
 

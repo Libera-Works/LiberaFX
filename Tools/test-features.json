@@ -4368,7 +4368,7 @@
       "id": "global-game-io",
       "title": "Global Game I/O",
       "group": "core",
-      "summary": "#290: the project's list of inputs and outputs all effects share, Game I/O cards with scope Global (picker, provisional names, Register in project), one port per id, the package block (header flag 1024), the converter's globals command and Core's store that hands every effect of a game the values and Signals.",
+      "summary": "#290: the project's list of inputs and outputs all effects share, Game I/O cards with scope Global (picker, provisional names, Register in project), one port per id, the package block (header flag 1024), the converter's globals command, Core's store that hands every effect of a game the values and Signals, and the object of each engine that the game uses it with.",
       "paths": [
         "docs/design/global-game-io.md",
         "Editor/Models/Graph/GlobalGameIo*.cs",
@@ -4391,16 +4391,34 @@
         "Core/tests/Host/GlobalGameIoEndTests.cpp",
         "Core/tests/Host/GlobalGameIoReentryTests.cpp",
         "Core/tests/Host/GlobalGameIoTestSupport.h",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealGlobalGameIo*.cpp"
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealGlobalGameIo*.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/LiberaGlobalGameIo.h",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaGlobalGameIo.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGlobalsTests.cpp",
+        "Plugins/Unity/Runtime/Host/LiberaFxGlobals*.cs",
+        "Plugins/Unity/Runtime/Interop/LiberaFxNativeGlobals.cs",
+        "Plugins/Unity/Runtime/Assets/LiberaFxGlobalsList.cs",
+        "Plugins/Unity/Editor/Importers/LiberaFxGlobalsListImporter.cs",
+        "Plugins/Unity/Editor/Tests/Host/LiberaGlobalsVerification.cs",
+        "Plugins/Godot/src/Player/LiberaFxGodotGlobals*",
+        "Plugins/Godot/src/Player/LiberaFxGodotGameValue.h",
+        "Plugins/Godot/doc_classes/LiberaFxGlobals.xml",
+        "Plugins/Godot/Tests/globals_smoke.gd"
       ],
       "dependsOn": ["game-io", "project-settings"],
       "tests": {
         "dotnet": ["--global-game-io", "--global-game-io-ui", "--material-parameters", "--project-settings"],
-        "ctest": ["liberafx_global_game_io_tests"]
+        "ctest": ["liberafx_global_game_io_tests"],
+        "unreal": ["Libera.Runtime.Globals"],
+        "godot": ["globals_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaGlobalsVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--global-game-io"],
-        "ctest": ["liberafx_global_game_io_tests"]
+        "ctest": ["liberafx_global_game_io_tests"],
+        "unreal": ["Libera.Runtime.Globals"],
+        "godot": ["globals_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaGlobalsVerification.Run"]
       }
     },
     {

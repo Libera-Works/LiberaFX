@@ -203,17 +203,13 @@ An input `WindDirection` gives `SetWindDirection`, a signal `Lightning` gives
 `set_wind_direction` and `send_lightning`, and the ids start with `ID_`. After a rename the old name is gone, so C++ and C# code that still uses
 it does not compile.
 
-> The plugins of this version do not have the functions that these files call
-> yet. Use the command to agree on names; do not add the files to a game build.
+[Use globals in the game](game-io.md#globals-in-the-game) shows the calls and where each engine finds the list.
 
 Exit codes are **0** when the file was written or is up to date, **1** when
 `--verify` finds an old file or the command fails, and **2** for wrong options.
 An entry without an `id`, for example one written by hand, is refused: save the
 list once in the editor, which gives it one. A file that is up to date is not
 written again.
-
-`convert` and `batch` stop at an effect that uses a global, because the runtime
-of this version cannot read it.
 
 ## Resource Identity manifest: not a playable asset
 
