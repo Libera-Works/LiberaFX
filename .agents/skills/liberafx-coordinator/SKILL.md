@@ -71,7 +71,8 @@ Decided; the tool is `Tools/LocalCi.py` (#313, design: `docs/design/local-ci.md`
 replaces the engine runs of §1 step 3 and the hand landing of §1 step 4 and §4 steps 2-6. Why: agents
 fought over the engines, and a one-minute test waited up to an hour for a lock.
 
-- **Agents** build and run the tests that need no engine, then hand in their commit with the list of engine tests they want. They
+- **Agents** build and run only the tests of what they changed (user, 2026-12-22: the queue was full of single try runs), then hand in their commit
+  with the list of engine tests they want. The CI runs the whole selection, with several requests in one run; a try is only for a crash hunt or a picture. They
   do not run engines themselves.
 - **The runner is a script**, not an agent: queue, collecting, running and results are fixed steps. An agent is used only when a
   failure cannot be traced to one change.
@@ -117,7 +118,7 @@ python Tools/LocalCi.py stop                      # after the current run; stop 
 
 ```
 Engine tests go through the local CI; do not start engines or take engine locks yourself.
-1. Commit; the tests without engines pass (python Tools/Select-Tests.py --base batch/<N> --run --engines None).
+1. Commit; it builds, the tests of what you changed pass, and python Tools/Select-Tests.py --check --base batch/<N> says OK.
 2. Hand in: python Tools/LocalCi.py submit --commit HEAD --batch batch/<N> --by wt<n> --note '<what>' --tests godot:<smoke>,unreal:<test path>,unity:<Class.Method>
    The tests your change selects run anyway; --tests adds to them. Exit 1 = nothing was queued (conflict, misspelt test): fix and repeat.
 3. Wait in the background: python Tools/LocalCi.py wait --id <id>
@@ -157,7 +158,7 @@ Rules: format versions stay 1 (prerelease, no old-format readers); a new Core .c
 the Converter csproj lists files one by one; kLb prefix; no anonymous namespaces in Core; files < ~1000 lines;
 docs EN+JA, node reference, MCP descriptions, operator skill, Tools/test-features.json.
 <the hand-in block of §1.6>
-Tests without engines: python Tools/Select-Tests.py --check --base batch/<N>, then Select-Tests --base batch/<N> --run --engines None.
+Before a hand-in: build, the tests of what you changed, and python Tools/Select-Tests.py --check --base batch/<N>. The CI runs the rest.
 Own engine copies (G:\libera_agent_test_work_space\b<N>\t<n>, under the engine locks) only for what the CI cannot do, such as hunting a crash by hand;
 never stage into another agent's project.
 New scripts are Python (liberafx-local-test-suites, "Scripts are Python").
