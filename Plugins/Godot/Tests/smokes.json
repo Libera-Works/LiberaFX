@@ -662,6 +662,10 @@
           "to": "RootGameIo.lfxp"
         },
         {
+          "from": "gameio/Places.lfxp",
+          "to": "Places.lfxp"
+        },
+        {
           "from": "gameio/NestedReports.lfxp",
           "to": "NestedReports.lfxp"
         },

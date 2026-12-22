@@ -36,6 +36,7 @@ func run() -> void:
 		check(ClassDB.class_has_integer_constant("LiberaFxEffect", name), "the constant " + name)
 	play_and_pause()
 	names()
+	places()
 	many_events()
 	forces_a_group()
 	stops()
@@ -112,6 +113,46 @@ func names() -> void:
 	step(effect, 1)
 	check(signals.size() == 2, "but with the next one: %d" % signals.size())
 	effect.free()
+
+
+# A place comes back as it was set, whatever the effect's origin is: the owner's place, or that of set_effect_origin.
+# Places.lfxp: "where" (World Position), "point" (Vector3, numbers) and "frame" (Matrix), each given back as "...Out";
+# "relative" (where) and "owner" (the Owner Matrix) are relative to the origin.
+func places() -> void:
+	const KIND_POSITION := 0
+	var owner_place := Transform3D(Basis.from_euler(Vector3(0.2, 2.2, 0.3)), Vector3(5, 2, -3))
+	var place := Vector3(1.2, -3.4, 5.6)
+	var frame := Transform3D(Basis.from_euler(Vector3(0.4, -0.7, 1.2)) * Basis.from_scale(Vector3(1, 2, 3)), Vector3(-0.7, 0.8, 0.9))
+	for chosen: bool in [false, true]:
+		var effect: Variant = effect_of("Places")
+		effect.global_transform = owner_place
+		var origin := Vector3(-10, 20, 4) if chosen else owner_place.origin
+		if chosen:
+			effect.set_effect_origin(origin)
+		if not play(effect):
+			return
+		var when := ", origin %s: " % ("chosen" if chosen else "at the owner")
+		check(effect.set_property("where", place) == 0 and effect.set_property("point", place) == 0 and effect.set_property("frame", frame) == 0,
+			"set the places" + when)
+		step(effect, 2)
+		var values: PackedFloat64Array = effect.get_effect_origin()
+		check(Vector3(values[0], values[1], values[2]).is_equal_approx(origin), "the effect's origin%s%s" % [when, values])
+		for name: String in ["where", "whereOut", "point", "pointOut"]:
+			check(near(effect.get_property(name), place), "%s%s%s" % [name, when, effect.get_property(name)])
+		for name: String in ["frame", "frameOut"]:
+			var read: Transform3D = effect.get_property(name)
+			check(near(read.origin, frame.origin) and near(read.basis.x, frame.basis.x) and near(read.basis.y, frame.basis.y)
+				and near(read.basis.z, frame.basis.z), "%s%s%s" % [name, when, read])
+		var relative: Vector3 = effect.get_property("relative")
+		values = effect.convert_coordinates(PackedFloat64Array([relative.x, relative.y, relative.z]), KIND_POSITION, true)
+		check(near(Vector3(values[0], values[1], values[2]) + origin, place), "numbers relative to the origin, converted%s%s" % [when, values])
+		var own: Transform3D = effect.get_property("owner")
+		check(near(own.origin + origin, owner_place.origin), "the Owner Matrix%s%s" % [when, own])
+		effect.free()
+
+
+func near(a: Vector3, b: Vector3) -> bool:
+	return a.distance_to(b) < 1e-4
 
 
 # #376: a host with 128 waiting events asks the game to read them before it advances.

@@ -84,6 +84,7 @@ public static class GameIoCompilationTests
             "Named Game I/O inside a Spawnable Group is a port of the effect.");
         VerifyMatrixPorts();
         VerifyWorldPosition();
+        WritePlacesFixture(Environment.GetEnvironmentVariable("LIBERAFX_INSTANCE_GAMEIO_FIXTURES"));
         VerifyOwnerMatrixAnywhere();
         VerifySpawnInputMatrixNested();
         VerifyInstancePorts();
@@ -251,6 +252,33 @@ public static class GameIoCompilationTests
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
                     graph with { AutoDestroyWhenIdle = false })));
         }
+    }
+
+    // #290: places that the game sets and reads back, in an effect whose origin is its owner's place. "where" is a World
+    // Position, "point" a plain Vector3 and "frame" a Matrix, each also given back as "...Out"; "relative" is "where" as the
+    // effect sees it and "owner" its Owner Matrix, both relative to the origin.
+    private static void WritePlacesFixture(string? folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder)) return;
+        GraphNodeSnapshot Port(GraphNodeKind kind, string name, int type) => Node(kind, ("name", name), ("valueType", type));
+        var where = Port(GraphNodeKind.InputProperty, "where", 7);
+        var whereOut = Port(GraphNodeKind.OutputProperty, "whereOut", 7);
+        var relative = Port(GraphNodeKind.OutputProperty, "relative", 2);
+        var point = Port(GraphNodeKind.InputProperty, "point", 2);
+        var pointOut = Port(GraphNodeKind.OutputProperty, "pointOut", 2);
+        var frame = Port(GraphNodeKind.InputProperty, "frame", 5);
+        var frameOut = Port(GraphNodeKind.OutputProperty, "frameOut", 5);
+        var owner = Node(new GraphNodeKind("OwnerMatrix"));
+        var ownerOut = Port(GraphNodeKind.OutputProperty, "owner", 5);
+        var graph = new GraphSnapshot([where, whereOut, relative, point, pointOut, frame, frameOut, owner, ownerOut],
+        [
+            new(where.Id, whereOut.Id, "value", "value"), new(where.Id, relative.Id, "value", "value"),
+            new(point.Id, pointOut.Id, "value", "value"), new(frame.Id, frameOut.Id, "value", "value"),
+            new(owner.Id, ownerOut.Id, "value", "value")
+        ]) { AutoDestroyWhenIdle = false };
+        GraphValidator.Validate(graph);
+        Directory.CreateDirectory(folder);
+        File.WriteAllBytes(Path.Combine(folder, "Places.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
     }
 
     // #144 stage 5: a World Position property is a Float3 the runtime keeps relative to the instance origin. The fixture

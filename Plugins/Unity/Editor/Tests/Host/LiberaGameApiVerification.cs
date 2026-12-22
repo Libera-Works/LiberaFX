@@ -87,7 +87,7 @@ namespace LiberaFx.Unity.Editor
         static IEnumerator<object> Script()
         {
             for (var frame = 0; frame < 2; ++frame) yield return null; // until frames have the length set above
-            foreach (var part in new[] { PlayAndPause(), Names(), StartStep(), OverAtOnce(), PausesQueued(), ForcesAGroup(), Stops(), Threads(), Finishes(), Fails(), FailsWhilePlaying(), WaitsForPoses(), CountsLeftOut(), WaitsForLibrary() })
+            foreach (var part in new[] { PlayAndPause(), Names(), Places(), StartStep(), OverAtOnce(), PausesQueued(), ForcesAGroup(), Stops(), Threads(), Finishes(), Fails(), FailsWhilePlaying(), WaitsForPoses(), CountsLeftOut(), WaitsForLibrary() })
                 while (part.MoveNext()) yield return null;
         }
 
@@ -146,6 +146,43 @@ namespace LiberaFx.Unity.Editor
             Require(Ok(effect.SendSignal("trigger")) && signals.Count == 0, "The answer to a Signal does not come inside the call.");
             yield return null;
             Require(signals.Count == 1 && signals[0].Name == "finished" && signals[0].InstanceId == 0, "It comes with the next frame.");
+        }
+
+        // A place comes back as it was set, whatever the effect's origin is: the owner's place, or that of SetEffectOrigin.
+        // Places.lfxp: "where" (World Position), "point" (Vector3) and "frame" (Matrix), each given back as "...Out"; "relative"
+        // (where) and "owner" (the Owner Matrix) are numbers relative to the origin, which ConvertEffectToWorld takes.
+        static IEnumerator<object> Places()
+        {
+            var package = File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(Fixture("LIBERAFX_UNITY_GAME_API_FIXTURE")), "Places.lfxp"));
+            var ownerPlace = new Vector3(5, 2, -3);
+            var place = new Vector3(1.2f, -3.4f, 5.6f);
+            var frame = Matrix4x4.TRS(new Vector3(-.7f, .8f, .9f), Quaternion.Euler(25, -40, 70), new Vector3(1, 2, 3));
+            foreach (var chosen in new[] { false, true })
+            {
+                Place(package);
+                effect.transform.SetPositionAndRotation(ownerPlace, Quaternion.Euler(10, 130, 20));
+                var origin = chosen ? new Vector3(-10, 20, 4) : ownerPlace;
+                if (chosen) effect.SetEffectOrigin(origin);
+                Play();
+                Require(Ok(effect.SetProperty("where", place)) && Ok(effect.SetProperty("point", place)) && Ok(effect.SetProperty("frame", frame)),
+                    "Set the places: " + effect.LastError);
+                for (var step = 0; step < 2; ++step) yield return null;
+                var when = chosen ? ", origin chosen: " : ", origin at the owner: ";
+                Require(Vector3.Distance(effect.EffectPositionToWorld(Vector3.zero), origin) < 1e-4f, "The effect's origin" + when + effect.EffectPositionToWorld(Vector3.zero));
+                foreach (var name in new[] { "where", "whereOut", "point", "pointOut" })
+                    Require(effect.TryGetProperty(name, out Vector3 read) && Vector3.Distance(read, place) < 1e-4f, name + when + read);
+                foreach (var name in new[] { "frame", "frameOut" })
+                {
+                    Require(effect.TryGetProperty(name, out Matrix4x4 read), name + when + "not read");
+                    for (var index = 0; index < 16; ++index) Require(Math.Abs(read[index] - frame[index]) < 1e-4f, name + when + read);
+                }
+                Require(effect.TryGetProperty("relative", out double[] relative) &&
+                    Ok(effect.ConvertEffectToWorld(SpatialValueKind.Position, relative, out var there)) &&
+                    Vector3.Distance(new Vector3((float)there[0], (float)there[1], (float)there[2]), place) < 1e-4f, "Numbers relative to the origin, converted" + when);
+                Require(effect.TryGetProperty("owner", out double[] owner) &&
+                    Ok(effect.ConvertEffectToWorld(SpatialValueKind.Transform, owner, out var own)) &&
+                    Vector3.Distance(new Vector3((float)own[3], (float)own[7], (float)own[11]), ownerPlace) < 1e-4f, "The Owner Matrix, converted" + when);
+            }
         }
 
         // The start step publishes the Output Property "tint": it comes with the first frame, never inside Play or Restart.

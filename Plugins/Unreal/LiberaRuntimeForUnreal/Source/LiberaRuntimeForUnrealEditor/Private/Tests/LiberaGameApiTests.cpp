@@ -263,6 +263,50 @@ static void Names(FGameScene& scene, ULiberaSpawnableAsset* asset)
     scene.Check(scene.Listener->Heard == TArray<FString>{TEXT("finished")}, TEXT("It comes with the next step"));
 }
 
+// A place comes back as it was set, whatever the effect's origin is: the owner's place, or that of SetEffectOrigin.
+// Places.lfxp: "where" (World Position), "point" (Vector3) and "frame" (Matrix), each given back as "...Out"; "relative"
+// (where) and "owner" (the Owner Matrix) are numbers relative to the origin, which ConvertEffectToWorld takes.
+static void Places(FGameScene& scene, ULiberaSpawnableAsset* asset)
+{
+    const auto ownerPlace = FTransform(FRotator(10, 130, 20), FVector(500, 200, -300));
+    const auto place = FVector(120, -340, 560);
+    const auto frame = FTransform(FRotator(25, -40, 70), FVector(-70, 80, 90), FVector(1, 2, 3));
+    for (const auto chosen : {false, true})
+    {
+        scene.Place(asset);
+        auto* effect = scene.Effect;
+        effect->SetWorldTransform(ownerPlace);
+        const auto origin = chosen ? FVector(-1000, 2000, 400) : ownerPlace.GetLocation();
+        if (chosen) effect->SetEffectOrigin(origin);
+        if (!scene.Play()) return;
+        const auto say = [&](const TCHAR* what) { return FString::Printf(TEXT("%s, origin %s"), what, chosen ? TEXT("chosen") : TEXT("at the owner")); };
+        scene.Check(effect->SetPropertyLocation(TEXT("where"), place) == kLbOk && effect->SetPropertyLocation(TEXT("point"), place) == kLbOk &&
+                effect->SetPropertyTransform(TEXT("frame"), frame) == kLbOk, *say(TEXT("Set the places")));
+        scene.Step(2);
+        scene.Check(effect->EffectLocationToWorld(FVector::ZeroVector).Equals(origin, 1e-2), *say(TEXT("The effect's origin")));
+        for (const auto* name : {TEXT("where"), TEXT("whereOut"), TEXT("point"), TEXT("pointOut")})
+        {
+            auto location = FVector::ZeroVector;
+            scene.Check(effect->GetPropertyLocation(name, location) == kLbOk && location.Equals(place, 1e-2),
+                *(say(name) + TEXT(": ") + location.ToString()));
+        }
+        for (const auto* name : {TEXT("frame"), TEXT("frameOut")})
+        {
+            auto transform = FTransform::Identity;
+            scene.Check(effect->GetPropertyTransform(name, transform) == kLbOk && transform.Equals(frame, 1e-2),
+                *(say(name) + TEXT(": ") + transform.ToString()));
+        }
+        TArray<double> values, world;
+        scene.Check(effect->GetPropertyValues(TEXT("relative"), values) == kLbOk && values.Num() == 3 &&
+                effect->EffectLocationToWorld(FVector(values[0], values[1], values[2])).Equals(place, 1e-2),
+            *say(TEXT("Numbers relative to the origin, converted")));
+        scene.Check(effect->GetPropertyValues(TEXT("owner"), values) == kLbOk &&
+                effect->ConvertEffectToWorld(ELiberaSpatialValueKind::Transform, values, world) == kLbOk && world.Num() == 16 &&
+                FVector(world[3], world[7], world[11]).Equals(ownerPlace.GetLocation(), 1e-2),
+            *say(TEXT("The Owner Matrix, converted")));
+    }
+}
+
 static void Stops(FGameScene& scene, ULiberaSpawnableAsset* asset)
 {
     scene.Place(asset);
@@ -461,6 +505,7 @@ bool FLiberaGameApiTest::RunTest(const FString&)
     PausesInFlight(scene, asset);
     Threads(scene, asset);
     Names(scene, asset);
+    if (auto* places = scene.Read(FPaths::Combine(FPaths::GetPath(gameIo), TEXT("Places.lfxp")))) Places(scene, places);
     Stops(scene, asset);
     Finishes(scene, rockets, launch);
     ForcesAGroup(scene, FPaths::GetPath(gameIo));
