@@ -15,8 +15,8 @@ namespace LiberaFx.Unity.Editor
     /// play / play again / pause / resume / restart / finish / stop, Signals and properties by name, calls from another
     /// thread, a package that cannot play and one that waits for a library. The same table as Unreal's Libera.Runtime.GameApi
     /// and Godot's game_api_smoke. Fixtures: RootGameIo.lfxp (Input Property "position", Input Signal "trigger" -> Output
-    /// Signal "finished", Output Property "tint"), finish-cpu-rockets.lfxp and finish-launch.lfxp (Tests/FinishFixtures.cs),
-    /// and gpu-point-set-library-soft.lfxp (one soft library slot, GPU particles). Set LIBERAFX_UNITY_GAME_API_FIXTURE (the
+    /// Signal "finished", Output Property "tint"), NestedReports.lfxp and .container beside it,
+    /// finish-cpu-rockets.lfxp and finish-launch.lfxp (Tests/FinishFixtures.cs), and gpu-point-set-library-soft.lfxp (one soft library slot, GPU particles). Set LIBERAFX_UNITY_GAME_API_FIXTURE (the
     /// file), LIBERAFX_UNITY_FINISH_FIXTURES and LIBERAFX_UNITY_POINT_SET_FIXTURES (directories).
     /// Run LiberaFx.Unity.Editor.LiberaGameApiVerification.Run in a dedicated project (no -quit); it exits the Editor.
     /// </summary>
@@ -86,7 +86,7 @@ namespace LiberaFx.Unity.Editor
         static IEnumerator<object> Script()
         {
             for (var frame = 0; frame < 2; ++frame) yield return null; // until frames have the length set above
-            foreach (var part in new[] { PlayAndPause(), Names(), Stops(), Threads(), Finishes(), Fails(), WaitsForLibrary() })
+            foreach (var part in new[] { PlayAndPause(), Names(), ForcesAGroup(), Stops(), Threads(), Finishes(), Fails(), WaitsForLibrary() })
                 while (part.MoveNext()) yield return null;
         }
 
@@ -145,6 +145,35 @@ namespace LiberaFx.Unity.Editor
             Require(Ok(effect.SendSignal("trigger")) && signals.Count == 0, "The answer to a Signal does not come inside the call.");
             yield return null;
             Require(signals.Count == 1 && signals[0].Name == "finished" && signals[0].InstanceId == 0, "It comes with the next frame.");
+        }
+
+        // Two outer instances, each with one inside it, report on Ping. The handler of the first report forces the other outer
+        // instance: its report and that of the instance inside it are taken back, whatever their order.
+        static IEnumerator<object> ForcesAGroup()
+        {
+            var directory = Path.GetDirectoryName(Fixture("LIBERAFX_UNITY_GAME_API_FIXTURE"));
+            var outer = File.ReadAllBytes(Path.Combine(directory, "NestedReports.container"));
+            Place(File.ReadAllBytes(Path.Combine(directory, "NestedReports.lfxp")));
+            effect.SignalReceived += item =>
+            {
+                if (signals.Count == 1)
+                    Require(Ok(effect.ForceTerminateChild(outer, (ulong)(3 - item.Values[0]))), "A handler forces the other outer instance: " + effect.LastError);
+            };
+            Play();
+            Require(Ok(effect.SetProperty("Life", 10f)), "How long the instances live: " + effect.LastError);
+            yield return null;
+            Require(Ok(effect.SendSignal("Go", 1f)) && Ok(effect.SendSignal("Go", 2f)), "Two outer instances: " + effect.LastError);
+            for (var frame = 0; frame < 2; ++frame) yield return null;
+            Require(signals.Count == 0 && Ok(effect.SendSignal("Ping")), "All four report: " + effect.LastError);
+            for (var frame = 0; frame < 2; ++frame)
+            {
+                yield return null;
+                // An exception of a handler is only logged, so the forced call is checked here too.
+                Require(signals.Count == 2 && signals[0].Values[0] == signals[1].Values[0] && errors.Count == 0,
+                    "Only the reports of the first outer instance and its inner one arrive: " +
+                    string.Join(", ", signals.Select(item => item.Values[0])) + " " + string.Join(" ", errors));
+            }
+            Require(effect.IsPlaying, "The effect goes on.");
         }
 
         static IEnumerator<object> Stops()
