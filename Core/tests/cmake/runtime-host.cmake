@@ -56,7 +56,8 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
 endif()
 # #255: the same program with the compiler packages its other checks need (native-fixture-ctest).
 if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
-    # Not in Debug: there the first frames of a pooled host allocate (seen with MSVC), and the check counts every allocation.
+    # Not in Debug: there MSVC's containers allocate a 16-byte proxy each, also when empty or moved, and every frame makes
+    # some (SpawnableHost::sharedPointReads returns vectors). The check counts every allocation.
     add_test(NAME liberafx_spawnable_host_pool_fixture_tests
         COMMAND liberafx_spawnable_host_pool_tests --hierarchy "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/hier/nested-cpu-retention.lfxp"
             --hierarchy "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/hier-extra/nested-cpu-only-retention.lfxp"

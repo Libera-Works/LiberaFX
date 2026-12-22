@@ -2,7 +2,6 @@
 #include "CustomInvocationFixture.h"
 #include "CustomNodeProgramFixture.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
-#include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "../../Source/Math/LbMatrixMath.h"
 #include <array>
 #include "../TestCheck.h"
@@ -10,8 +9,6 @@
 #include <cstdint>
 #include <cstring>
 #include <cstdlib>
-#include <fstream>
-#include <iterator>
 #include <limits>
 #include <vector>
 #if defined(_MSC_VER) && defined(_DEBUG)
@@ -70,9 +67,52 @@ auto evaluate(const CustomNodeDescriptor& descriptor, const std::array<double, 1
 {
     return runtime_test_fixture::invokeCustom(descriptor, inputs, output);
 }
+
+// Time -> Sin -> Compose Vector4 (R): one built-in node feeds another, and the unconnected channels keep their defaults.
+void verifyConnectedNodes(const CustomNodeDescriptor* registry, std::size_t count)
+{
+    const auto& sine = registry[8];
+    const auto& compose = registry[46];
+    LIBERAFX_CHECK(sine.typeId[15] == 9 && compose.typeId[15] == 47);
+    auto raw = std::vector<std::uint8_t>(16 + 3 * 256);
+    std::memcpy(raw.data(), "LFXB", 4);
+    raw[4] = 3; raw[6] = 1; raw[8] = 3; raw[13] = 1;
+    auto record = [](unsigned index) { return std::size_t{16} + index * 256; };
+    auto unconnected = [&raw](std::size_t at) { for (auto byte = 0u; byte < 4; ++byte) raw[at + byte] = 0xff; };
+    raw[record(0) + 15] = 1; raw[record(0) + 16] = 2; raw[record(0) + 17] = 1; // Time
+    unconnected(record(0) + 24);
+    unconnected(record(0) + 28);
+    auto custom = [&](unsigned index, const CustomNodeDescriptor& descriptor) {
+        const auto at = record(index);
+        raw[at + 15] = static_cast<std::uint8_t>(index + 1);
+        raw[at + 16] = 40; raw[at + 17] = descriptor.outputTypes[0]; raw[at + 18] = descriptor.inputCount;
+        std::memcpy(raw.data() + at + 24, descriptor.typeId, 16);
+        raw[at + 40] = static_cast<std::uint8_t>(descriptor.abiVersion);
+        for (auto offset : {48u, 56u, 64u, 72u, 208u, 212u, 216u, 220u}) unconnected(at + offset);
+        // Input 0 reads the node before this one.
+        for (auto byte = 0u; byte < 4; ++byte) raw[at + 48 + byte] = byte == 0 ? static_cast<std::uint8_t>(index - 1) : 0;
+        raw[at + 52] = 1;
+    };
+    custom(1, sine);
+    custom(2, compose);
+    writeDouble(raw, record(2) + 80 + 32, 0.25);
+    writeDouble(raw, record(2) + 80 + 3 * 32, 1);
+    const auto bytes = runtime_test_fixture::promoteSimpleProgram(raw, registry, count);
+    auto bindings = std::array<CustomNodeBinding, 3>{};
+    auto program = Program{};
+    LIBERAFX_CHECK(Program::load(bytes.data(), bytes.size(), nullptr, 0, bindings.data(), bindings.size(), program) == Result::Ok);
+    alignas(16) auto work = std::array<double, 128>{};
+    auto instance = Instance{};
+    LIBERAFX_CHECK(instance.initialize(program, work.data(), work.size()) == Result::Ok);
+    LIBERAFX_CHECK(instance.updateAsync(1.5707963267948966, enqueue, nullptr) == Result::Ok && instance.result() == Result::Ok);
+    auto values = std::array<double, 4>{};
+    auto width = std::uint8_t{};
+    LIBERAFX_CHECK(instance.valueComponents(runtime_test_fixture::nodeIdAt(bytes, 2), values.data(), width) == Result::Ok);
+    LIBERAFX_CHECK(width == 4 && std::abs(values[0] - 1) < 1e-6 && values[1] == 0.25 && values[2] == 0 && values[3] == 1);
+}
 }
 
-int main(int argc, char** argv)
+int main()
 {
 #if defined(_WIN32)
     _set_error_mode(_OUT_TO_STDERR);
@@ -87,39 +127,7 @@ int main(int argc, char** argv)
     LIBERAFX_CHECK(registry != nullptr && count == 111); // Includes the three real-time clock primitives, the two quality nodes (#109), the three Finish State nodes (#290), Point Set Count (#101), the four noise nodes (#166), the three Collide nodes (#167) and the seven Fast math nodes (#144).
     const std::uint8_t expectedPrefix[] = {0x74, 0x30, 0x5a, 0xc1, 0x91, 0xb2, 0x4c, 0x33, 0x8d, 0x44};
     LIBERAFX_CHECK(std::memcmp(registry[0].typeId, expectedPrefix, sizeof(expectedPrefix)) == 0);
-    if (argc >= 2)
-    {
-        auto file = std::ifstream(argv[1], std::ios::binary);
-        auto packageBytes = std::vector<std::uint8_t>(std::istreambuf_iterator<char>(file), {});
-        auto package = SpawnablePackage{};
-        LIBERAFX_CHECK(loadSpawnablePackage(packageBytes.data(), packageBytes.size(), package) == Result::Ok);
-        auto& compiled = package.parentBytecode;
-        auto compiledBinding = CustomNodeBinding{};
-        auto compiledProgram = Program{};
-        LIBERAFX_CHECK(Program::load(compiled.data(), compiled.size(), nullptr, 0, &compiledBinding, 1, compiledProgram) == Result::Ok);
-        alignas(16) auto compiledWork = std::array<double, 128>{};
-        auto compiledInstance = Instance{};
-        LIBERAFX_CHECK(compiledInstance.initialize(compiledProgram, compiledWork.data(), compiledWork.size()) == Result::Ok);
-        LIBERAFX_CHECK(compiledInstance.updateAsync(0, enqueue, nullptr) == Result::Ok);
-        LIBERAFX_CHECK(compiledInstance.result() == Result::Ok && runtime_test_fixture::workFloat(compiledWork, 0) == 1);
-    }
-    if (argc >= 3)
-    {
-        auto file = std::ifstream(argv[2], std::ios::binary);
-        auto packageBytes = std::vector<std::uint8_t>(std::istreambuf_iterator<char>(file), {});
-        auto package = SpawnablePackage{};
-        LIBERAFX_CHECK(loadSpawnablePackage(packageBytes.data(), packageBytes.size(), package) == Result::Ok);
-        auto& compiled = package.parentBytecode;
-        auto bindings = std::array<CustomNodeBinding, 3>{};
-        auto program = Program{};
-        LIBERAFX_CHECK(Program::load(compiled.data(), compiled.size(), nullptr, 0, bindings.data(), bindings.size(), program) == Result::Ok);
-        alignas(16) auto work = std::array<double, 128>{};
-        auto instance = Instance{};
-        LIBERAFX_CHECK(instance.initialize(program, work.data(), work.size()) == Result::Ok);
-        LIBERAFX_CHECK(instance.updateAsync(1.5707963267948966, enqueue, nullptr) == Result::Ok);
-        LIBERAFX_CHECK(instance.result() == Result::Ok && std::abs(runtime_test_fixture::workFloat(work, 8) - 1) < 1e-6f &&
-               runtime_test_fixture::workFloat(work, 9) == 0.25 && runtime_test_fixture::workFloat(work, 10) == 0 && runtime_test_fixture::workFloat(work, 11) == 1);
-    }
+    verifyConnectedNodes(registry, count);
     for (auto i = std::size_t{}; i < count; ++i)
     {
         if (registry[i].execution != CustomExecution::Parameter) continue;

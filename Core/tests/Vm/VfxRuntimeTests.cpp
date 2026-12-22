@@ -1,4 +1,3 @@
-#include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "liberafx/engine/Package/LbFormatVersions.h"
 #include "ProgramFixture.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
@@ -9,8 +8,6 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
-#include <fstream>
-#include <iterator>
 #include <limits>
 #include <thread>
 #include <vector>
@@ -1058,51 +1055,33 @@ void verifyTyped(const std::vector<std::uint8_t>& bytes)
 
 }
 
-auto loadPackageProgram(const char* path) -> std::vector<std::uint8_t>
-{
-    auto input = std::ifstream(path, std::ios::binary);
-    LIBERAFX_CHECK(input);
-    auto bytes = std::vector<std::uint8_t>(std::istreambuf_iterator<char>(input), {});
-    auto package = liberafx::SpawnablePackage{};
-    LIBERAFX_CHECK(liberafx::loadSpawnablePackage(bytes.data(), bytes.size(), package) == liberafx::Result::Ok);
-    return std::move(package.parentBytecode);
-}
-
-void verifyGeneratedBreak(const std::vector<std::uint8_t>& bytes)
+// Two instances of one program: a component set on one instance reaches the Break port that reads it, not the other.
+void verifyBreakPerInstance(const std::vector<std::uint8_t>& bytes)
 {
     auto program = liberafx::Program{};
     LIBERAFX_CHECK(liberafx::Program::load(bytes.data(), bytes.size(), program) == liberafx::Result::Ok);
-    LIBERAFX_CHECK(program.version() == liberafx::formatVersions::kLbVfxProgram && program.nodeCount() == 3);
-    auto count = (program.workBytes() + sizeof(std::max_align_t) - 1) / sizeof(std::max_align_t);
-    auto work = std::vector<std::max_align_t>(count);
-    auto otherWork = std::vector<std::max_align_t>(count);
+    alignas(16) auto work = std::array<double, 128>{};
+    alignas(16) auto otherWork = std::array<double, 128>{};
     auto defaults = std::vector<double>(program.parameterValueCount());
     auto instance = liberafx::Instance{};
     auto other = liberafx::Instance{};
-    LIBERAFX_CHECK(instance.initialize(program, reinterpret_cast<double*>(work.data()),
-        work.size() * sizeof(std::max_align_t) / sizeof(double), defaults.data(), defaults.size()) == liberafx::Result::Ok);
-    LIBERAFX_CHECK(other.initialize(program, reinterpret_cast<double*>(otherWork.data()),
-        otherWork.size() * sizeof(std::max_align_t) / sizeof(double)) == liberafx::Result::Ok);
+    LIBERAFX_CHECK(instance.initialize(program, work.data(), work.size(), defaults.data(), defaults.size()) ==
+           liberafx::Result::Ok);
+    LIBERAFX_CHECK(other.initialize(program, otherWork.data(), otherWork.size()) == liberafx::Result::Ok);
+    const auto vectorId = runtime_test_fixture::nodeIdAt(bytes, 0);
+    LIBERAFX_CHECK(instance.setParameter(vectorId, 0, 3, 9) == liberafx::Result::Ok);
     auto queue = Queue{};
     LIBERAFX_CHECK(instance.updateAsync(0, enqueue, &queue) == liberafx::Result::Ok);
     run(queue);
-    auto id = std::array<std::uint8_t, 16>{};
-    id.back() = 3;
-    auto values = std::array<double, 4>{};
-    auto width = std::uint8_t{};
-    LIBERAFX_CHECK(instance.valueComponents(id.data(), values.data(), width) == liberafx::Result::Ok);
-    LIBERAFX_CHECK(width == 2 && values[0] == 4 && values[1] == 4);
-    auto sourceId = std::array<std::uint8_t, 16>{};
-    sourceId.back() = 1;
-    LIBERAFX_CHECK(instance.setParameter(sourceId.data(), 0, 3, 9) == liberafx::Result::Ok);
-    LIBERAFX_CHECK(instance.updateAsync(0, enqueue, &queue) == liberafx::Result::Ok);
-    run(queue);
-    LIBERAFX_CHECK(instance.valueComponents(id.data(), values.data(), width) == liberafx::Result::Ok);
-    LIBERAFX_CHECK(width == 2 && values[0] == 9 && values[1] == 9);
     LIBERAFX_CHECK(other.updateAsync(0, enqueue, &queue) == liberafx::Result::Ok);
     run(queue);
-    LIBERAFX_CHECK(other.valueComponents(id.data(), values.data(), width) == liberafx::Result::Ok);
-    LIBERAFX_CHECK(width == 2 && values[0] == 4 && values[1] == 4);
+    const auto splatOfW = runtime_test_fixture::nodeIdAt(bytes, 10);
+    auto values = std::array<double, 4>{};
+    auto count = std::uint8_t{};
+    LIBERAFX_CHECK(instance.valueComponents(splatOfW, values.data(), count) == liberafx::Result::Ok);
+    LIBERAFX_CHECK(count == 2 && values[0] == 9 && values[1] == 9);
+    LIBERAFX_CHECK(other.valueComponents(splatOfW, values.data(), count) == liberafx::Result::Ok);
+    LIBERAFX_CHECK(count == 2 && values[0] == 2.5 && values[1] == 2.5);
 }
 
 // #281: a reader keeps where a value lies. The place holds for every instance of the program, follows a parameter written
@@ -1158,43 +1137,18 @@ void verifyValueSource(const std::vector<std::uint8_t>& bytes)
     LIBERAFX_CHECK(missing.programGeneration == 0);
 }
 
-void verifyGeneratedCurve(const std::vector<std::uint8_t>& bytes)
-{
-    auto program = liberafx::Program{};
-    LIBERAFX_CHECK(liberafx::Program::load(bytes.data(), bytes.size(), program) == liberafx::Result::Ok);
-    LIBERAFX_CHECK(program.version() == liberafx::formatVersions::kLbVfxProgram && program.nodeCount() == 1);
-    auto count = (program.workBytes() + sizeof(std::max_align_t) - 1) / sizeof(std::max_align_t);
-    auto work = std::vector<std::max_align_t>(count);
-    auto defaults = std::vector<double>(program.parameterValueCount());
-    auto instance = liberafx::Instance{};
-    auto queue = Queue{};
-    LIBERAFX_CHECK(instance.initialize(program, reinterpret_cast<double*>(work.data()),
-        work.size() * sizeof(std::max_align_t) / sizeof(double), defaults.data(), defaults.size()) ==
-           liberafx::Result::Ok);
-    LIBERAFX_CHECK(instance.updateAsync(0.5, enqueue, &queue) == liberafx::Result::Ok);
-    run(queue);
-    auto value = double{};
-    LIBERAFX_CHECK(instance.value(runtime_test_fixture::nodeIdAt(bytes, 0), value) == liberafx::Result::Ok);
-    LIBERAFX_CHECK(std::abs(value - 0.50125) < 1e-12);
-}
-
-auto main(int argc, char** argv) -> int
+auto main() -> int
 {
 #ifdef _MSC_VER
     _CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_FILE);
     _CrtSetReportFile(_CRT_ASSERT, _CRTDBG_FILE_STDERR);
 #endif
-    if (argc == 3 && std::strcmp(argv[1], "--curve") == 0)
-    {
-        auto generated = loadPackageProgram(argv[2]);
-        verifyGeneratedCurve(generated);
-        return 0;
-    }
     auto bytes = fixture();
     verify(bytes);
     verifyCurveBytecode();
     verifyTyped(typedFixture());
     verifyValueSource(typedFixture());
+    verifyBreakPerInstance(typedFixture());
     verifyCustom();
     verifyCustomSignal();
     verifySignalFanout();
@@ -1224,20 +1178,5 @@ auto main(int argc, char** argv) -> int
     LIBERAFX_CHECK(instance.updateAsync(0, enqueue, &queue) == liberafx::Result::Ok);
     run(queue);
     LIBERAFX_CHECK(instance.result() == liberafx::Result::DivideByZero);
-    if (argc > 1)
-    {
-        auto generated = loadPackageProgram(argv[1]);
-        verify(generated);
-    }
-    if (argc > 2)
-    {
-        auto generated = loadPackageProgram(argv[2]);
-        verifyGeneratedBreak(generated);
-    }
-    if (argc > 3)
-    {
-        auto generated = loadPackageProgram(argv[3]);
-        verifyGeneratedCurve(generated);
-    }
     return 0;
 }
