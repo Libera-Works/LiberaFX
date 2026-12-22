@@ -38,6 +38,7 @@ def play(method, variables):
     if 'Broken' in method: return 1, ''
     if 'Skips' in method: print('LIBERA-SKIP {gpu:rt} none', file=log, flush=True)
     if 'Crashes' in method: log.close(); os._exit(5)
+    if 'Cuts' in method and 'RunGroup' in ' '.join(words): raise EOFError
     if 'Hangs' in method: time.sleep(60)
     if 'NoEnd' in method and 'RunGroup' in ' '.join(words): return 1, 'returned without LiberaVerification.End'
     if 'Slows' in method and 'RunGroup' in ' '.join(words): return 1, 'left Time.captureDeltaTime at 0.0167 (it was 0)'
@@ -51,7 +52,13 @@ if method.endswith('RunGroup'):
             with open(group['report'], 'a', encoding='utf-8') as file: file.write(json.dumps({'method': member['method'], **row}) + '\n')
         print('LIBERA-VERIFICATION begin', member['method'], file=log, flush=True)
         tell(code=0, why='begin', seconds=0, reports=[])
-        code, why = play(member['method'], {one['name']: one['value'] for one in member['variables']})
+        try:
+            code, why = play(member['method'], {one['name']: one['value'] for one in member['variables']})
+        except EOFError:   # the editor ends while it writes the line, or the line is broken and the editor goes on
+            whole = json.dumps({'method': member['method'], 'code': 0, 'why': '\u3042'}, ensure_ascii=False).encode()
+            with open(group['report'], 'ab') as file: file.write(whole[:-3] + (b'\n' if 'Goes' in member['method'] else b''))
+            if 'Goes' in member['method']: continue
+            log.close(); os._exit(0 if 'Quiet' in member['method'] else 5)
         copy = Path(member['logs'] + 'result.txt'); copy.write_text((project / 'result.txt').read_text())
         tell(code=code, why=why, seconds=1.2, reports=[str(copy)])
     log.close(); os._exit(0)
@@ -171,6 +178,17 @@ def other_failures(folder: Path) -> None:
             check(code == 1 and [name for name, row in rows.items() if row['Result'] == 'FAIL'] == [bad] and len(rows) == 3, f'{bad}: the others have results of their own: {rows}\n{text}')
 
 
+def cut_off_report(folder: Path) -> None:
+    """The editor was stopped in the middle of a line of its report, and of a character: that member is red with a reason, the others have results."""
+    for bad, why in (('Cuts', 'the editor ended: exit 5'), ('CutsQuiet', 'no whole result in the report'), ('CutsGoes', 'no whole result in the report')):
+        bench = Bench(folder / bad, 'A', bad, 'B')
+        code, rows, text = bench.run('--methods', f'N.A.Run>N.{bad}.Run')
+        check(code == 1 and rows[bad]['Result'] == 'FAIL' and why in rows[bad]['Detail'], f'{bad}: {rows}\n{text}')
+        for seed in range(3):
+            code, rows, text = bench.run('--group-seed', str(seed))
+            check(code == 1 and {name: row['Result'] for name, row in rows.items()} == {'A': 'PASS', 'B': 'PASS', bad: 'FAIL'}, f'{bad}: {rows}\n{text}')
+
+
 def grouping(folder: Path) -> None:
     entries = {f'N{number}': {'group': True, 'draws': number % 3 != 0} for number in range(40)} | {
         'no': {}, 'fresh': {'group': True, 'freshProject': True}, 'next': {'group': True, 'after': 'N1'}, 'timed': {'group': True, 'timed': True}}
@@ -200,7 +218,7 @@ def sources(folder: Path) -> None:
 def main() -> int:
     root = Path(tempfile.mkdtemp(prefix='liberafx-groups-', dir=paths.scratch_root()))
     try:
-        for case in (green_group, leaked_state, other_failures, grouping, sources):
+        for case in (green_group, leaked_state, other_failures, cut_off_report, grouping, sources):
             case(root / case.__name__)
     finally:
         files.remove_tree(root, ignore_errors=True)

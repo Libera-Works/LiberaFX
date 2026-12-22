@@ -60,11 +60,15 @@ def write_order(file: Path, report: Path, members: list[dict]) -> None:
 
 
 def read_outcomes(report: Path, methods: list[str]) -> dict[str, Outcome]:
-    """Also while the editor writes: a line that is not whole yet does not count."""
+    """Also while the editor writes, and after it was stopped in the middle of a line: a line that is not whole does not count, so
+    its member has begun and not ended, which is red."""
     outcomes = {method: Outcome(method) for method in methods}
-    lines = report.read_text(encoding='utf-8-sig').splitlines(keepends=True) if report.is_file() else []
-    for row in (json.loads(line) for line in lines if line.endswith('\n')):
-        outcomes[row['method']] = Outcome(row['method'], 'begun') if row['why'] == 'begin' else \
+    for line in report.read_bytes().split(b'\n') if report.is_file() else []:
+        try:
+            row = json.loads(line.decode('utf-8-sig'))
+        except ValueError:   # cut off, also inside a character, or the empty end
+            continue
+        outcomes[row['method']] = Outcome(row['method'], 'begun', why='no whole result in the report') if row['why'] == 'begin' else \
             Outcome(row['method'], 'ended', row['code'], row['why'], row['seconds'], [Path(path) for path in row['reports']])
     return outcomes
 

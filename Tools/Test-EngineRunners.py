@@ -28,8 +28,10 @@ FAKE = r'''
 import json, os, re, sys, time
 from pathlib import Path
 folder, words = Path(sys.argv[1]), sys.argv[2:]
-with open(folder / f'call-{time.time_ns()}-{os.getpid()}.json', 'w', encoding='utf-8') as file:
+call = folder / f'call-{time.time_ns()}-{os.getpid()}.json'
+with open(call.with_suffix('.part'), 'w', encoding='utf-8') as file:
     json.dump({'words': words, 'env': {k: v for k, v in os.environ.items() if k.startswith('LIBERAFX_')}}, file)
+call.with_suffix('.part').rename(call)   # whole or not there: a time limit may stop this program at any moment
 case = next((case for case in json.loads((folder / 'cases.json').read_text()) if re.search(case['when'], ' '.join(words))), {})
 log = next((words[i + 1] for i, word in enumerate(words) if word == '-logFile'), None)
 log = log or next((word[8:] for word in words if word.startswith('-abslog=')), None)
@@ -210,7 +212,7 @@ UNITY_VERIFICATIONS = {
     'N.Good.Run': {'draws': True, 'quit': True, 'env': {'LIBERAFX_ID': '{json:a.json:list.1.id}', 'LIBERAFX_P': '{project}'}},
     'N.Second.Run': {'after': 'N.Good.Run'}, 'N.Bad.Run': {}, 'N.AfterBad.Run': {'after': 'N.Bad.Run'},
     'N.Fresh.Run': {'freshProject': True, 'projectFiles': [{'from': 'a.json', 'to': 'Assets/a.json'}]}, 'N.Skip.Run': {},
-    'N.Slow.Run': {'timeoutSeconds': 1}, 'N.Compile.Run': {'timeoutSeconds': 1}, 'N.Driver.Run': {'driver': '--drive'}, 'N.Manual.Run': {'manual': True}}
+    'N.Slow.Run': {'timeoutSeconds': 5}, 'N.Compile.Run': {'timeoutSeconds': 5}, 'N.Driver.Run': {'driver': '--drive'}, 'N.Manual.Run': {'manual': True}}
 
 
 def unity_files(root: Path) -> Path:
@@ -246,7 +248,7 @@ def unity(root: Path) -> None:
     expect('Unity', results(output, 'Method'), {
         '(shader warm-up)': ('PASS', '12 kernels'), 'N.Good.Run': ('PASS', '^$'), 'N.Second.Run': ('PASS', '^$'), 'N.Bad.Run': ('FAIL', '^exit 2; '),
         'N.AfterBad.Run': ('FAIL', 'needs N.Bad.Run to pass first'), 'N.Fresh.Run': ('PASS', '^$'), 'N.Skip.Run': ('SKIP', '^{gpu:rt} none$'),
-        'N.Slow.Run': ('FAIL', '^timeout after 1s'), 'N.Compile.Run': ('FAIL', '^timeout while compiling shaders after 1s'), 'N.Driver.Run': ('PASS', '^$')})
+        'N.Slow.Run': ('FAIL', '^timeout after 5s'), 'N.Compile.Run': ('FAIL', '^timeout while compiling shaders after 5s'), 'N.Driver.Run': ('PASS', '^$')})
     check('     N.Bad.Run: An Exception here' in text, 'Unity: the output shows why a verification failed')
     check('     N.Bad.Run: FAIL: the sum is 3\n       at Somewhere\n     error 0.5\n' in text and 'of an earlier run' not in text and 'PASS 0.25' not in text,
           f'Unity: the output has the text of the failed verification\'s result file only: {text}')
