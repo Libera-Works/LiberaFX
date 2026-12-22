@@ -1,4 +1,4 @@
-// LiberaEffectPlayer Post Process Screens (#112, docs/design/post-process.md §2): after each advance the root
+// LiberaFxEffect Post Process Screens (#112, docs/design/post-process.md §2): after each advance the root
 // Screens as seen by the drawing camera go to the shared views (LiberaFxGodotPostProcess), which the camera's
 // LiberaPostProcessEffect merges and applies.
 #include "LiberaFxGodotPlayer.h"
@@ -10,7 +10,7 @@
 
 namespace liberafx::godot_adapter {
 
-Result LiberaEffectPlayer::publishPostProcess(SpawnableHost& host) const
+Result LiberaFxEffect::publishPostProcess(SpawnableHost& host) const
 {
     const auto player = static_cast<std::uint64_t>(get_instance_id());
     auto* camera = static_cast<Camera3D*>(nullptr);

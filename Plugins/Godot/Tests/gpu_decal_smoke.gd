@@ -31,9 +31,9 @@ func run() -> void:
 	camera.position = Vector3(0, 5, 10)
 	camera.look_at(Vector3.ZERO)
 	camera.make_current()
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	holder.add_child(player)
-	if not check(player.play_package(bytes) == 0, "Play: " + player.get_gpu_error()):
+	if not check(player._play_package(bytes) == 0, "Play: " + player.get_gpu_error()):
 		return
 	var first_z := NAN
 	var first_time := 0.0

@@ -489,7 +489,7 @@
       "testHooks": true
     },
     "gpu_start_programs_smoke": {
-      "$comment": "#304: compute shaders and pipelines are made once and shared: later players of a package make none, they outlive the last player, and prewarm_package makes them ahead of the first play, for CPU sprites and models too (test hook _test_shader_cache).",
+      "$comment": "#304: compute shaders and pipelines are made once and shared: later players of a package make none, they outlive the last player, and prewarm makes them ahead of the first play, for CPU sprites and models too (test hook _test_shader_cache).",
       "files": [
         {
           "from": "gpu-procedural-model.lfxp",
@@ -611,6 +611,32 @@
       "args": [],
       "timeoutSeconds": 180,
       "testHooks": true
+    },
+    "game_api_smoke": {
+      "$comment": "#290 the game API: states, play / pause / restart / finish / stop, Signals and properties by name, the event object, a failed package and one that waits for its library.",
+      "files": [
+        {
+          "from": "gameio/RootGameIo.lfxp",
+          "to": "RootGameIo.lfxp"
+        },
+        {
+          "from": "finish/finish-cpu-rockets.lfxp",
+          "to": "finish-cpu-rockets.lfxp"
+        },
+        {
+          "from": "point-set/gpu-point-set-library-soft.lfxbundle",
+          "to": "gpu-point-set-library-soft.lfxbundle"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 120,
+      "testHooks": false
     },
     "finish_smoke": {
       "$comment": "#290 Finish: waits for GPU particles at the root, its time, Finish State on CPU and GPU, the fade, automatic end, Finish(0) against Stop.",
@@ -888,7 +914,7 @@
       "env": {},
       "args": [],
       "timeoutSeconds": 120,
-      "$comment": "#289 game tags: hide / hide_and_freeze / show / find / stop with a Signal name on LiberaEffectPlayer, and the time source (ignore_time_scale, process_mode while paused)."
+      "$comment": "#289 game tags: hide / hide_and_freeze / show / find / stop with a Signal name on LiberaFxEffect, and the time source (ignore_time_scale, process_mode while paused)."
     },
     "lod_view_smoke": {
       "files": [
@@ -3698,7 +3724,7 @@
       "env": {},
       "args": [],
       "timeoutSeconds": 120,
-      "$comment": "#144 cross-platform determinism: Core's math and VM operation bits in the GDExtension build match the golden values (LiberaEffectPlayer.math_determinism_check)."
+      "$comment": "#144 cross-platform determinism: Core's math and VM operation bits in the GDExtension build match the golden values (LiberaFxEffect.math_determinism_check)."
     },
     "library_bundle_smoke": {
       "files": [

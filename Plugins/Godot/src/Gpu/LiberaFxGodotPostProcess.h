@@ -1,4 +1,4 @@
-// Post Process Screens and render targets in Godot (docs/design/post-process.md #112, #131). Every LiberaEffectPlayer publishes its root
+// Post Process Screens and render targets in Godot (docs/design/post-process.md #112, #131). Every LiberaFxEffect publishes its root
 // Screens as seen by the camera it draws with (main thread, after each advance); LiberaPostProcessEffect (a
 // CompositorEffect, after transparent and before tone mapping) merges every player's entries for its camera and
 // applies the whole block with the shared composite shader (Shader SDK post-process, Options.x = 1: Godot has no

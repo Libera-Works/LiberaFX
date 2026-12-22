@@ -72,16 +72,16 @@ func run() -> void:
 
 	var owner := Node3D.new()
 	near_view.add_child(owner)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	owner.add_child(player)
-	if player.play_package(package) != 0 or not player.is_playing():
+	if player._play_package(package) != 0 or not player.is_playing():
 		fail("quality-lod.lfxp does not play")
 	player.set_process(false)
 
 	for tier in [2, 0]:
 		set_tier(tier)
 		for i in range(4):
-			player.advance(1.0 / 60.0)
+			player._advance(1.0 / 60.0)
 			await process_frame
 		await RenderingServer.frame_post_draw
 		var near_bits: int = near_camera.cull_mask & LOD_RANGE
@@ -108,7 +108,7 @@ func run() -> void:
 			# #236: the cards off at Low build nothing.
 			var before := off_draws(player)
 			for i in range(4):
-				player.advance(1.0 / 60.0)
+				player._advance(1.0 / 60.0)
 				await process_frame
 			var after := off_draws(player)
 			print("OBS: Low off cards ", after)
@@ -126,7 +126,7 @@ func run() -> void:
 	for distance in [30.0, -1.0]:
 		ClassDB.class_call_static("LiberaFxQuality", "set_lod_distance", distance)
 		for i in range(4):
-			player.advance(1.0 / 60.0)
+			player._advance(1.0 / 60.0)
 			await process_frame
 		await RenderingServer.frame_post_draw
 		var image := near_view.get_texture().get_image()
@@ -190,16 +190,16 @@ func fade_per_view(near_view: SubViewport, far_view: SubViewport, far_camera: Ca
 		return
 	var holder := Node3D.new()
 	near_view.add_child(holder)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	holder.add_child(player)
 	set_tier(2)
 	place(far_camera, 6.0)
-	if player.play_package(package) != 0 or not player.is_playing():
+	if player._play_package(package) != 0 or not player.is_playing():
 		fail("%s does not play" % file)
 		return
 	player.set_process(false)
 	for i in range(grow_frames):
-		player.advance(1.0 / 60.0)
+		player._advance(1.0 / 60.0)
 		await process_frame
 	for step in ["near", "fading"]:
 		if step == "fading":
@@ -207,7 +207,7 @@ func fade_per_view(near_view: SubViewport, far_view: SubViewport, far_camera: Ca
 		# Every frame: a group's copy shown to the other group's camera (a copy that ignores culling also skips the
 		# cameras' layer test) shows up as a few pixels of the other colour.
 		for i in range(4):
-			player.advance(1.0 / 60.0)
+			player._advance(1.0 / 60.0)
 			await process_frame
 			await RenderingServer.frame_post_draw
 			var near_frame := count(near_view.get_texture().get_image())
@@ -295,27 +295,27 @@ func skip_while_unseen(near_view: SubViewport, near_camera: Camera3D, far_camera
 		return
 	var holder := Node3D.new()
 	near_view.add_child(holder)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	holder.add_child(player)
 	set_tier(2)
 	place(near_camera, 5.0)
 	place(far_camera, 30.0)
-	if player.play_package(package) != 0 or not player.is_playing():
+	if player._play_package(package) != 0 or not player.is_playing():
 		fail("%s does not play" % file)
 		return
 	player.set_process(false)
 	for i in range(40):
-		player.advance(1.0 / 60.0)
+		player._advance(1.0 / 60.0)
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var reference: int = count(load("res://liberafx_test_capture.gd").save(near_view.get_texture().get_image(), "near_view")).red
 	place(near_camera, 30.0)
 	for i in range(4):
-		player.advance(1.0 / 60.0)
+		player._advance(1.0 / 60.0)
 		await process_frame
 	var before := ribbon_entry(player, kind)
 	for i in range(20):
-		player.advance(1.0 / 60.0)
+		player._advance(1.0 / 60.0)
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var after := ribbon_entry(player, kind)
@@ -324,7 +324,7 @@ func skip_while_unseen(near_view: SubViewport, near_camera: Camera3D, far_camera
 	var back := 0
 	var frames := 0
 	while frames < 8 and back <= MIN_PIXELS:
-		player.advance(1.0 / 60.0)
+		player._advance(1.0 / 60.0)
 		await process_frame
 		await RenderingServer.frame_post_draw
 		back = count(load("res://liberafx_test_capture.gd").save(near_view.get_texture().get_image(), "near_view")).red
@@ -370,10 +370,10 @@ func gpu_stop(parent: Node) -> void:
 		return
 	var holder := Node3D.new()
 	parent.add_child(holder)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	holder.add_child(player)
 	set_tier(2)
-	if player.play_package(package) != 0 or not player.is_playing():
+	if player._play_package(package) != 0 or not player.is_playing():
 		fail("quality-stop-gpu.lfxp does not play: " + player.get_gpu_error())
 		return
 	player.set_process(false)
@@ -382,7 +382,7 @@ func gpu_stop(parent: Node) -> void:
 		set_tier(tier)
 		var frames := 60 if counts.is_empty() else (5 if tier == 0 else 1)
 		for i in range(frames):
-			player.advance(1.0 / 60.0)
+			player._advance(1.0 / 60.0)
 			await process_frame
 		counts.append(alive(player))
 	print("OBS: GPU Stop alive High %d, Low %d, first frame back %d" % counts)

@@ -72,19 +72,19 @@ func run() -> void:
 
 	# Game code: an effect from the asset (unchanged by #141).
 	var spawn := func(name: String) -> Object:
-		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 		player.name = name
 		root.add_child(player)
 		player.set_process(false)
 		player.set_mesh_binding(CUBE, BoxMesh.new())
-		if player.play_package(own) != 0 or player.advance(0.1) != 0:
+		if player._play_package(own) != 0 or player._advance(0.1) != 0:
 			return null
 		return player
 	var x := func(player: Object) -> float:
-		var value: PackedFloat64Array = player.read_value(position_node)
+		var value: PackedFloat64Array = player._read_value(position_node)
 		return value[3] if value.size() == 4 else NAN # row 0 of the Draw Matrix: its translation is component 3
 	var drawn := func(player: Object) -> bool:
-		player.advance(0.1)
+		player._advance(0.1)
 		return int(player.get_render_stats().get("cpu_multimesh_batches", 0)) == 1
 
 	var describe := func(player: Object) -> String:

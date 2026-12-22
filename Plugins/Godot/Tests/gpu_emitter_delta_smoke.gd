@@ -38,9 +38,9 @@ func run() -> void:
 	var start := Transform3D(Basis(), Vector3(1, 2, 3))
 	holder.transform = start
 	root.add_child(holder)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	holder.add_child(player)
-	if not check(player.play_package(bytes) == 0, "Play emitter-delta: " + player.get_gpu_error()):
+	if not check(player._play_package(bytes) == 0, "Play emitter-delta: " + player.get_gpu_error()):
 		return
 	var camera := Camera3D.new()
 	root.add_child(camera)

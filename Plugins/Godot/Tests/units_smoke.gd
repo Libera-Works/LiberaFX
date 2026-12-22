@@ -56,10 +56,10 @@ func run() -> void:
 	owner.position = Vector3(start, 0, 0)
 	owner.scale = Vector3.ONE * scale_factor
 	root.add_child(owner)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	owner.add_child(player)
 	var bytes := FileAccess.get_file_as_bytes("res://units.lfxp")
-	if bytes.is_empty() or player.play_package(bytes) != 0 or not player.is_playing():
+	if bytes.is_empty() or player._play_package(bytes) != 0 or not player.is_playing():
 		push_error("FAIL: units.lfxp does not play")
 		quit(1)
 		return
@@ -67,7 +67,7 @@ func run() -> void:
 	await process_frame
 	for frame in range(1, frames + 1):
 		owner.position = Vector3(start + speed * frame / 60.0, 0, 0)
-		player.advance(1.0 / 60.0)
+		player._advance(1.0 / 60.0)
 		await process_frame
 	await process_frame
 	# Field readings (the particle colour) as Core gives them in both bases.

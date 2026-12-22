@@ -29,9 +29,9 @@ func run() -> void:
 	root.add_child(camera)
 	camera.position = Vector3(0, 0, 10)
 	camera.make_current()
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	holder.add_child(player)
-	if not check(player.play_package(bytes) == 0, "Play the fluids: " + str(player.get_gpu_error())):
+	if not check(player._play_package(bytes) == 0, "Play the fluids: " + str(player.get_gpu_error())):
 		return
 	# Rendered frames deliver the asynchronous grid downloads (2-3 frames late).
 	for frame in 40:

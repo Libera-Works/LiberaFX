@@ -83,7 +83,7 @@ var last_groups := 0
 
 
 func player_call_batching(enabled: bool) -> void:
-	var probe: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var probe: Variant = ClassDB.instantiate("LiberaFxEffect")
 	probe.call("_test_set_gpu_batching", enabled)
 	probe.free()
 
@@ -92,21 +92,21 @@ func make_player(file: String) -> Variant:
 	var bytes := FileAccess.get_file_as_bytes(file if file.is_absolute_path() else "res://" + file)
 	if not check(not bytes.is_empty(), file + " is staged"):
 		return null
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
 	# 64 children of one template (the defaults hold 32 and 4 MiB a template).
 	var profile := FileAccess.open("user://gpu_children_smoke.lfxprofile", FileAccess.WRITE)
 	profile.store_string("[limits]\nmaxActivePerTemplate = 64\nmemoryPerTemplateKiB = 262144\n")
 	profile.close()
 	player.runtime_profile = "user://gpu_children_smoke.lfxprofile"
-	var result: int = player.play_package(bytes)
+	var result: int = player._play_package(bytes)
 	if not check(result == 0, "%s plays (result %d %s)" % [file, result, player.get_gpu_error()]):
 		return null
 	return player
 
 
 func set_live_only(enabled: bool) -> void:
-	var probe: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var probe: Variant = ClassDB.instantiate("LiberaFxEffect")
 	probe.call("_test_set_gpu_live_only", enabled)
 	probe.free()
 
@@ -120,12 +120,12 @@ func stepped_state(batching: bool, file := "gpu-children.lfxp", frames := 90, li
 	if player == null:
 		return states
 	player.set_process(false)
-	check(player.advance(1.0 / 60.0) == 0, "first frame")
+	check(player._advance(1.0 / 60.0) == 0, "first frame")
 	for child in 16:
-		check(player.fire_game_signal_at("Child", Vector3(child % 8 * 2.0, 0, -(child / 8) * 2.0)) == 0, "Child %d fires" % child)
+		check(player.send_signal("Child", Vector3(child % 8 * 2.0, 0, -(child / 8) * 2.0)) == 0, "Child %d fires" % child)
 	player.call("_test_gpu_dispatch_counts")
 	for frame in frames:
-		if not check(player.advance(1.0 / 60.0) == 0, "frame %d: %s" % [frame, player.get_gpu_error()]):
+		if not check(player._advance(1.0 / 60.0) == 0, "frame %d: %s" % [frame, player.get_gpu_error()]):
 			break
 	var counts: Dictionary = player.call("_test_gpu_dispatch_counts")
 	last_dispatches = int(counts.dispatches)
@@ -159,7 +159,7 @@ func live_timings(cases: String) -> void:
 		var children := 0
 		while children < count:
 			for burst in mini(8, count - children):
-				check(player.fire_game_signal_at("Child", Vector3(children % 8 * 2.0, 0, -(children / 8) * 2.0)) == 0, "Child %d fires" % children)
+				check(player.send_signal("Child", Vector3(children % 8 * 2.0, 0, -(children / 8) * 2.0)) == 0, "Child %d fires" % children)
 				children += 1
 			await process_frame
 		var settled := Time.get_ticks_msec() + warmup * 1000 / 60 # real time: the frames are as short as they can be
@@ -207,7 +207,7 @@ func timings(batching: bool) -> void:
 			while children < count:
 				# At most 8 new instances a frame (the game's hits arrive over frames, too).
 				for burst in mini(8, count - children):
-					var fired: int = player.fire_game_signal_at("Child", Vector3(children % 8 * 2.0, 0, -(children / 8) * 2.0))
+					var fired: int = player.send_signal("Child", Vector3(children % 8 * 2.0, 0, -(children / 8) * 2.0))
 					check(fired == 0, "Child %d fires (result %d)" % [children, fired])
 					children += 1
 				await process_frame

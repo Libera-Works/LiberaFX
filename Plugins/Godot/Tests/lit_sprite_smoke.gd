@@ -70,19 +70,19 @@ func run() -> void:
 			names.append("%s sprite, %s" % [renderer, ["one-sided", "two-sided"][sides]])
 			if compatibility and renderer == "gpu":
 				continue
-			var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+			var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 			var holder := Node3D.new()
 			holder.position = place(names.size() - 1)
 			root.add_child(holder)
 			holder.add_child(player)
 			player.set_material_binding(MATERIAL, materials[sides])
 			var bytes := FileAccess.get_file_as_bytes("res://plain-%s-sprite.lfxp" % renderer)
-			if check(player.play_package(bytes) == 0, "%s plays: %s" % [renderer, player.get_gpu_error()]):
+			if check(player._play_package(bytes) == 0, "%s plays: %s" % [renderer, player.get_gpu_error()]):
 				player.set_process(false)
 				players.append(player)
 	for frame in 150: # two particles in each column
 		for player in players:
-			player.advance_together([], 1.0 / 60.0)
+			player._advance_together([], 1.0 / 60.0)
 		await process_frame
 	for in_front in [true, false]:
 		light.rotation_degrees = Vector3(-20, 30 if in_front else 150, 0)

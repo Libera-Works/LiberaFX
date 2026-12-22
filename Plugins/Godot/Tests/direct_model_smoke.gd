@@ -17,15 +17,15 @@ func run() -> void:
 	var package := FileAccess.get_file_as_bytes("res://direct-model.lfxp")
 	if not check(not package.is_empty(), "Direct Draw model fixture is available"):
 		return
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
 	if not check(player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", BoxMesh.new()) == 0, "Cube binds"):
 		return
-	if not check(player.play_package(package) == 0, "Direct Draw model package loads"):
+	if not check(player._play_package(package) == 0, "Direct Draw model package loads"):
 		return
 	player.set_process(false)
 	for seconds in [0.0, 0.5, 10.0, 60.0]:
-		if not check(player.advance(seconds) == 0, "Direct Draw model advances"):
+		if not check(player._advance(seconds) == 0, "Direct Draw model advances"):
 			return
 		var stats: Dictionary = player.get_render_stats()
 		if not check(stats.get("cpu_multimesh_batches", 0) == 1 and stats.get("cpu_multimesh_buffer_uploads", 0) > 0 and

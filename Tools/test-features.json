@@ -92,7 +92,6 @@
       "Plugins/Godot/liberafx.gdextension",
       "Plugins/Godot/plugin.cfg",
       "Plugins/Godot/liberafx_editor_plugin.gd",
-      "Plugins/Godot/liberafx_effect_playback.gd",
       "Plugins/Godot/liberafx_import_plugin.gd",
       "Plugins/Godot/liberafx_package.gd",
       "Plugins/Godot/liberafx_resource_adapter.gd",
@@ -2305,16 +2304,22 @@
         "Core/tests/cmake/game-api.cmake",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEffectComponentGameIo.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaSpawnableComponentPlayback.cpp",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGameApiTests.cpp"
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGameApiTests.cpp",
+        "Plugins/Godot/src/Player/LiberaFxGodotPlayerState.cpp",
+        "Plugins/Godot/src/Player/LiberaFxGodotGameIoEvent.h",
+        "Plugins/Godot/doc_classes/**",
+        "Plugins/Godot/Tests/game_api_smoke.gd"
       ],
       "dependsOn": ["runtime-host", "game-io", "fixed-step-engines"],
       "tests": {
         "ctest": ["liberafx_interop_game_api_tests"],
-        "unreal": ["Libera.Runtime.GameApi"]
+        "unreal": ["Libera.Runtime.GameApi"],
+        "godot": ["game_api_smoke"]
       },
       "smoke": {
         "ctest": ["liberafx_interop_game_api_tests"],
-        "unreal": ["Libera.Runtime.GameApi"]
+        "unreal": ["Libera.Runtime.GameApi"],
+        "godot": ["game_api_smoke"]
       }
     },
     {

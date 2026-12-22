@@ -455,7 +455,7 @@ auto PackageRenderRenderer::currentRibbonCamera() const -> godot::Camera3D*
 {
     auto* owner = root_ ? root_->get_parent() : nullptr;
     auto* camera = static_cast<godot::Camera3D*>(nullptr);
-    // LiberaEffectPlayer exposes camera_path; the debug player uses the viewport.
+    // LiberaFxEffect exposes camera_path; the debug player uses the viewport.
     if (owner && owner->has_method("get_camera_path"))
     {
         auto value = owner->call("get_camera_path");

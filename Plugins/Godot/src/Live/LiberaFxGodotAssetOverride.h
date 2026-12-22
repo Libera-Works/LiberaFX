@@ -19,7 +19,7 @@
 
 namespace liberafx::godot_adapter {
 
-class LiberaEffectPlayer;
+class LiberaFxEffect;
 
 struct PlayedPackage final {
     const std::uint8_t* bytes = nullptr;
@@ -31,14 +31,14 @@ struct PlayedPackage final {
 auto playedPackage(const godot::PackedByteArray& own) -> PlayedPackage;
 
 // Whether the game can resolve an engine asset a transferred package names, in the renderer's order: the endpoint's
-// resource bindings, the bindings of any LiberaEffectPlayer in the scene, then a res:// resource of the kind.
+// resource bindings, the bindings of any LiberaFxEffect in the scene, then a res:// resource of the kind.
 // Main thread.
 auto gameHasAsset(host::EngineAssetKind kind, std::string_view identity, const godot::Dictionary& endpointBindings,
     godot::Node* sceneNode) -> bool;
 
 // Binds the res:// resources a transferred package names that the player does not bind yet (the importer's
 // auto-resolution for the asset's own package). Main thread, before the player creates its renderers.
-void bindTransferredResources(LiberaEffectPlayer& player, const PlayedPackage& played);
+void bindTransferredResources(LiberaFxEffect& player, const PlayedPackage& played);
 
 // The "override active" marker: one node under the scene root (created on first use, debug builds only).
 class LiberaAssetOverrideMarker final : public godot::Node {

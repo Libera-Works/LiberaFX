@@ -5,7 +5,7 @@ const GpuParticles := preload("res://gpu_particles.generated.gd")
 # #224 Spawn timing (docs/design/time-determinism.md, "Start step"), the same checks as Unreal's
 # Libera.Runtime.SpawnTiming and Unity's LiberaSpawnTimingVerification. Fixtures: LiberaFx.Tests --spawn-timing-fixtures
 # <dir>; copy spawn-timing.lfxp and spawn-timing.txt next to this script. One CPU and one GPU system burst 8 particles
-# at (0, 1, 0) moving +X at 1 m/s. play_package runs the start step: both systems hold 8 particles at x = 0 before any
+# at (0, 1, 0) moving +X at 1 m/s. _play_package runs the start step: both systems hold 8 particles at x = 0 before any
 # frame, and each manual step of 1/60 s moves them by 1/60 m, matching the CPU reference (liberafx_spawn_timing_tests).
 # Needs LIBERAFX_GODOT_TEST_HOOKS and a real RenderingDevice (not headless).
 
@@ -43,13 +43,13 @@ func run() -> void:
 	root.add_child(camera)
 	camera.position = Vector3(0, 0, 5)
 	camera.make_current()
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	holder.add_child(player)
-	if not check(player.play_package(bytes) == 0, "Play spawn-timing: " + player.get_gpu_error()):
+	if not check(player._play_package(bytes) == 0, "Play spawn-timing: " + player.get_gpu_error()):
 		return
 	player.set_process(false)
 	for frame in FRAMES + 1:
-		if frame > 0 and not check(player.advance(STEP) == 0, "Frame %d: %s" % [frame, player.get_gpu_error()]):
+		if frame > 0 and not check(player._advance(STEP) == 0, "Frame %d: %s" % [frame, player.get_gpu_error()]):
 			return
 		if not check_frame(player, ids["cpu"], frame):
 			return

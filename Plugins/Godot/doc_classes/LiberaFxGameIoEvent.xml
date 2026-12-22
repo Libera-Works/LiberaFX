@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="LiberaFxGameIoEvent" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		A Signal or a changed property of an effect.
+	</brief_description>
+	<description>
+		What [signal LiberaFxEffect.signal_received] and [signal LiberaFxEffect.property_changed] carry. It is a copy, so you may keep it.
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="container_id" type="String" setter="" getter="get_container_id">
+			The Spawnable Group of the instance that sent it.
+		</member>
+		<member name="instance_id" type="String" setter="" getter="get_instance_id_text">
+			The number of that instance, or [code]"0"[/code] for the effect itself.
+		</member>
+		<member name="is_color" type="bool" setter="" getter="get_is_color">
+			The four numbers are a colour.
+		</member>
+		<member name="kind" type="int" setter="" getter="get_kind">
+			The kind as a number.
+		</member>
+		<member name="kind_name" type="String" setter="" getter="get_kind_name">
+			[code]"output_signal"[/code] or [code]"output_property"[/code].
+		</member>
+		<member name="name" type="String" setter="" getter="get_name">
+			The name of the Signal or property.
+		</member>
+		<member name="values" type="PackedFloat64Array" setter="" getter="get_values">
+			The value in effect space; empty for a Signal without one.
+		</member>
+	</members>
+</class>

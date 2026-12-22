@@ -40,9 +40,9 @@ func run() -> void:
 	bytes[28] = 0
 	var holder := Node3D.new()
 	root.add_child(holder)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	holder.add_child(player)
-	if not check(player.play_package(bytes) == 0, "Play gpu-modules: " + player.get_gpu_error()):
+	if not check(player._play_package(bytes) == 0, "Play gpu-modules: " + player.get_gpu_error()):
 		return
 	if not check(refuses_another_table(bytes), "Another instruction table is refused and names the node pack"):
 		return
@@ -118,9 +118,9 @@ func refuses_another_table(bytes: PackedByteArray) -> bool:
 		at = other.find(key[0], at + 1)
 	var holder := Node3D.new()
 	root.add_child(holder)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	holder.add_child(player)
-	var result: int = player.play_package(other)
+	var result: int = player._play_package(other)
 	var error: String = player.get_gpu_error()
 	print("OBS: %d table hashes changed; result %d: %s" % [changed, result, error])
 	holder.queue_free()

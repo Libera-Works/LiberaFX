@@ -178,7 +178,7 @@ protected:
                      "get_skeleton");
         ADD_PROPERTY(PropertyInfo(Variant::ARRAY, "ignored_effects", godot::PROPERTY_HINT_TYPE_STRING,
                                   godot::String::num_int64(Variant::NODE_PATH) + "/" + godot::String::num_int64(godot::PROPERTY_HINT_NODE_PATH_VALID_TYPES) +
-                                      ":LiberaEffectPlayer"),
+                                      ":LiberaFxEffect"),
                      "set_ignored_effects", "get_ignored_effects");
     }
     void _notification(int what)
@@ -222,7 +222,7 @@ public:
         // Effects this source ignores, resolved to their current native instance every frame (a replayed effect is new).
         std::vector<const SpawnableHost*> ignored;
         for (auto i = int64_t{}; i < ignored_.size() && ignored.size() < kLbMaxIgnoredEffects; ++i) {
-            auto* player = godot::Object::cast_to<LiberaEffectPlayer>(get_node_or_null(ignored_[i]));
+            auto* player = godot::Object::cast_to<LiberaFxEffect>(get_node_or_null(ignored_[i]));
             const auto* host = player ? player->field_host() : nullptr;
             if (host && std::find(ignored.begin(), ignored.end(), host) == ignored.end()) ignored.push_back(host);
         }

@@ -11,15 +11,15 @@ func run() -> void:
 		if not check(GDExtensionManager.load_extension(EXTENSION) == GDExtensionManager.LOAD_STATUS_OK,
 				"Extension library loaded"):
 			return
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	if not check(player != null, "Extension class loaded"):
 		return
 	root.add_child(player)
 	var package := FileAccess.get_file_as_bytes("res://spawnable.godot-gpu-matrix.lfxp")
-	if not check(player.play_package(package, 5.0) == 0, "GPU package admitted: " + player.get_gpu_error()):
+	if not check(player._play_package(package) == 0, "GPU package admitted: " + player.get_gpu_error()):
 		return
 	player.set_process(false)
-	if not check(player.advance(0.0) == 0 and player.advance(0.1) == 0,
+	if not check(player._advance(0.0) == 0 and player._advance(0.1) == 0,
 			"Child GPU advance: " + player.get_gpu_error()):
 		return
 	var gpu_root := player.get_node_or_null("LiberaFxGpuRoot") as Node3D
@@ -305,7 +305,7 @@ func run() -> void:
 			player._test_selected_gpu_spatial(7).get("result", -1) == 0,
 			"Stop invalidates an actual progressing Spawn cursor independently of reset"):
 		return
-	if not check(player.advance(2.0) == 0 and not draw.visible, "Child retirement hides its GPU draw immediately"):
+	if not check(player._advance(2.0) == 0 and not draw.visible, "Child retirement hides its GPU draw immediately"):
 		return
 	# Godot 4.7.2's Texture2DRD keeps a cleared RID value, so check the device texture itself.
 	await process_frame
@@ -324,10 +324,10 @@ func run() -> void:
 	# Reuse the same authored template after teardown; no live owner is copied.
 	# Hold the old wrapper so pointer recycling cannot masquerade as isolation.
 	for replay in 3:
-		if not check(player.play_package(package, 5.0) == 0, "Replay package admitted"):
+		if not check(player._play_package(package) == 0, "Replay package admitted"):
 			return
 		player.set_process(false)
-		if not check(player.advance(0.0) == 0 and player.advance(0.1) == 0, "Replay child setup/dispatch"):
+		if not check(player._advance(0.0) == 0 and player._advance(0.1) == 0, "Replay child setup/dispatch"):
 			return
 		gpu_root = player.get_node_or_null("LiberaFxGpuRoot") as Node3D
 		if not check(gpu_root != null and gpu_root.get_child_count() == 1, "Replay child attached"):
@@ -363,7 +363,7 @@ func run() -> void:
 		if not check(not is_instance_valid(draw), "Replay teardown frees draw node"):
 			return
 	var flow_package := FileAccess.get_file_as_bytes("res://spawnable.godot-flow-map.lfxp")
-	if not check(player.play_package(flow_package) != 0, "FlowMap requires an explicit Godot texture binding"):
+	if not check(player._play_package(flow_package) != 0, "FlowMap requires an explicit Godot texture binding"):
 		return
 	var image := Image.create_empty(2, 2, false, Image.FORMAT_RGBAF)
 	image.set_pixel(0, 0, Color(0.25, 0.25, 0, 1))
@@ -372,10 +372,10 @@ func run() -> void:
 	image.set_pixel(1, 1, Color(0.75, 0.75, 0, 1))
 	player.set_texture_binding("/Game/FX/T_GodotFlow.T_GodotFlow", ImageTexture.create_from_image(image))
 	await process_frame
-	if not check(player.play_package(flow_package) == 0, "FlowMap package admitted: " + player.get_gpu_error()):
+	if not check(player._play_package(flow_package) == 0, "FlowMap package admitted: " + player.get_gpu_error()):
 		return
 	player.set_process(false)
-	if not check(player.advance(0.1) == 0, "FlowMap dispatch: " + player.get_gpu_error()):
+	if not check(player._advance(0.1) == 0, "FlowMap dispatch: " + player.get_gpu_error()):
 		return
 	gpu_root = player.get_node_or_null("LiberaFxGpuRoot") as Node3D
 	if not check(gpu_root != null and gpu_root.get_child_count() == 1, "FlowMap root emitter attached"):

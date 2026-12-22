@@ -41,6 +41,7 @@ add_library(liberafx_godot SHARED
     src/Host/LiberaFxGodotThreads.cpp
     src/Package/LiberaFxGodotLibrary.cpp
     src/Player/LiberaFxGodotPlayer.cpp
+    src/Player/LiberaFxGodotPlayerState.cpp
     src/Player/LiberaFxGodotPlayerGameIo.cpp
     src/Player/LiberaFxGodotPlayerDiscontinuity.cpp
     src/Player/LiberaFxGodotPlayerStatistics.cpp
@@ -244,6 +245,11 @@ target_compile_features(liberafx_godot PRIVATE cxx_std_17)
 if(NOT MSVC)
     # The same float rule as Core (Core/CMakeLists.txt): arm64 compilers fuse multiply and add unless told not to.
     target_compile_options(liberafx_godot PRIVATE -ffp-contract=off)
+endif()
+# The class documentation in the editor's help (F1). A release template has no use for it.
+if(NOT GODOTCPP_TARGET STREQUAL "template_release")
+    find_package(Python3 3.4 REQUIRED) # godot-cpp finds it for its own folder only
+    target_doc_sources(liberafx_godot "${CMAKE_CURRENT_SOURCE_DIR}/doc_classes/LiberaFxEffect.xml;${CMAKE_CURRENT_SOURCE_DIR}/doc_classes/LiberaFxGameIoEvent.xml")
 endif()
 option(LIBERAFX_GODOT_TEST_HOOKS "Compile isolated GPU verification hooks" OFF)
 if(LIBERAFX_GODOT_TEST_HOOKS)

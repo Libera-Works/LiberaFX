@@ -35,7 +35,7 @@ func run() -> void:
 
 func capture(path: String, engine: bool) -> bool:
 	var label := path.get_file().get_basename()
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
 	if engine:
 		var shader := Shader.new()
@@ -48,7 +48,7 @@ func capture(path: String, engine: bool) -> bool:
 	var bytes := FileAccess.get_file_as_bytes(path)
 	if not check(not bytes.is_empty(), label + ": fixture exists"):
 		return false
-	if not check(player.play_package(bytes) == 0, label + ": play " + player.get_gpu_error()):
+	if not check(player._play_package(bytes) == 0, label + ": play " + player.get_gpu_error()):
 		return false
 	for frame in 60:
 		await process_frame

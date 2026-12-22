@@ -1,6 +1,6 @@
 extends SceneTree
 
-# #289 (docs/design/instance-tags-and-time.md): game tags and the time source of LiberaEffectPlayer.
+# #289 (docs/design/instance-tags-and-time.md): game tags and the time source of LiberaFxEffect.
 # Three players in the shared world: "Battle.Enemy" and "Field" (quality-lod.lfxp, which draws) and "Battle" (a package
 # with a Game I/O input Signal: RootGameIo.lfxp, which plays headless). LiberaGameTags.hide(["Battle"]) hides the enemy (its render roots invisible)
 # while its effect time goes on; hide_and_freeze also stands its time still; show brings both back. find returns the
@@ -28,16 +28,16 @@ func hidden(player: Node) -> bool:
 
 
 func time_of(player: Node) -> float:
-	return float(player.get_effect_time().get("effect_time", -1.0))
+	return float(player.get_effect_time())
 
 
 func spawn(file: String, tags: PackedStringArray) -> Node:
 	var owner := Node3D.new()
 	root.add_child(owner)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	player.game_tags = tags
 	owner.add_child(player)
-	if player.play_package(FileAccess.get_file_as_bytes(file)) != 0:
+	if player._play_package(FileAccess.get_file_as_bytes(file)) != 0:
 		fail("%s does not play" % file)
 	return player
 
@@ -142,10 +142,10 @@ func run() -> void:
 	# #290: an individually paused player matches too, and what an operation does to it shows at once.
 	var still := spawn("res://quality-lod.lfxp", PackedStringArray(["Cutscene"]))
 	await frames(5)
-	still.pause()
+	still.paused = true
 	if LiberaGameTags.hide(PackedStringArray(["Cutscene"])) != 1 or not hidden(still):
 		fail("hide misses a paused player")
-	if LiberaGameTags.show(PackedStringArray(["Cutscene"])) != 1 or hidden(still) or not still.is_paused():
+	if LiberaGameTags.show(PackedStringArray(["Cutscene"])) != 1 or hidden(still) or not still.paused:
 		fail("show misses a paused player, or resumes it")
 	if not LiberaGameTags.find(PackedStringArray(["Cutscene"])).has(still):
 		fail("find misses a paused player")

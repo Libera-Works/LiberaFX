@@ -11,7 +11,7 @@ func run() -> void:
 		if not check(GDExtensionManager.load_extension(EXTENSION) == GDExtensionManager.LOAD_STATUS_OK,
 				"Extension loaded"):
 			return
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	if not check(player != null, "Effect player registered"):
 		return
 	root.add_child(player)
@@ -32,14 +32,14 @@ func run() -> void:
 		return
 	LiberaFxQuality.set_tier(-1)
 	# #145: the editor's tier arrives before the program, so the first spawns already run at it.
-	var own_tier: int = player.get("quality_tier")
+	var own_tier: int = player.get("quality_tier_override")
 	var quality := JSON.stringify({"type": "preview_quality", "tier": 0}).to_utf8_buffer()
 	if not check(preview.consume(control_frame(quality))["result"] == 0, "Quality before the program is kept"):
 		return
 	if not check(preview.consume(frame(1, 1, 0, 0.1, package))["result"] == 0 and preview.tick() == 0,
 			"Compiled preview package plays at the editor time"):
 		return
-	if not check(int(player.get("quality_tier")) == 0, "The program starts at the tier sent before it"):
+	if not check(int(player.get("quality_tier_override")) == 0, "The program starts at the tier sent before it"):
 		return
 	# #146/#185 the editor's LOD distance: set while previewing, Auto with -1, the game's value back on close.
 	LiberaFxQuality.set_lod_distance(7.0)
@@ -108,14 +108,14 @@ func run() -> void:
 		return
 	# #250: two preview states that arrive in one engine frame (Game FPS 120) play as two frames of 1/120 s each,
 	# not one merged advance of 1/60 s.
+	var advances := int(player.get_statistics()["advance_count"])
 	if not check(preview.consume(frame(2, 6, 5, 0.3 + 1.0 / 120.0))["result"] == 0
 			and preview.consume(frame(2, 7, 6, 0.3 + 2.0 / 120.0))["result"] == 0 and preview.tick() == 0,
 			"Two preview states in one engine frame"):
 		return
-	var played: Dictionary = player.get_effect_time()
-	if not check(is_equal_approx(float(played.get("real_time", 0.0)), 0.3 + 2.0 / 120.0)
-			and is_equal_approx(float(played.get("real_delta", 0.0)), 1.0 / 120.0),
-			"Each preview state is its own advance: %s" % played):
+	advances = int(player.get_statistics()["advance_count"]) - advances
+	if not check(is_equal_approx(player.get_effect_time(), 0.3 + 2.0 / 120.0) and advances == 2,
+			"Each preview state is its own advance: %d to %f s" % [advances, player.get_effect_time()]):
 		return
 	lanes = moved.duplicate()
 	if not check(preview.consume(control_frame(JSON.stringify({"type": "preview_motion", "matrices": lanes}).to_utf8_buffer()))["result"] == 0
@@ -124,7 +124,7 @@ func run() -> void:
 	preview.close()
 	if not check(not player.is_playing(), "Preview detaches its package"):
 		return
-	if not check(int(player.get("quality_tier")) == own_tier, "Closing the preview gives the player its own tier back"):
+	if not check(int(player.get("quality_tier_override")) == own_tier, "Closing the preview gives the player its own tier back"):
 		return
 	if not check(is_equal_approx(LiberaFxQuality.get_lod_distance(), 7.0), "Closing the preview gives the game's LOD distance back"):
 		return
@@ -146,7 +146,7 @@ func run() -> void:
 			for offset in cube.size():
 				mapped[index + offset] = replacement[offset]
 			swapped += 1
-	var bare: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var bare: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(bare)
 	var mapped_preview: Variant = load("res://liberafx_package_preview.gd").new()
 	mapped_preview.initialize(bare)
@@ -170,7 +170,7 @@ func preview_copies_share_world_fields() -> String:
 		return "preview-wind fixture missing"
 	var holder := Node3D.new()
 	root.add_child(holder)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	holder.add_child(player)
 	var wind_preview: Variant = load("res://liberafx_package_preview.gd").new()
 	wind_preview.initialize(player)
@@ -233,8 +233,8 @@ func control_frame(payload: PackedByteArray) -> PackedByteArray:
 
 func same_time(copies: Array, player: Node) -> bool:
 	for copy in copies:
-		var time: float = copy.get_effect_time().get("effect_time", -1.0)
-		if not copy.is_playing() or time <= 0.0 or not is_equal_approx(time, player.get_effect_time().get("effect_time", -2.0)):
+		var time: float = copy.get_effect_time()
+		if not copy.is_playing() or time <= 0.0 or not is_equal_approx(time, player.get_effect_time()):
 			return false
 	return true
 

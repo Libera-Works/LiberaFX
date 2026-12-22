@@ -463,7 +463,7 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
               return static_cast<LiberaResult>(ribbon_adapter::readRibbonParticleValues(host, readScope, definition_, first, output, capacity, written));
           })
         : ribbon_adapter::ReadParticleValues{};
-    // #109: Scalability in the ribbon's Render Graph follows the player's quality_tier (High when not set).
+    // #109: Scalability in the ribbon's Render Graph follows the player's quality_tier_override (High when not set).
     geometry_.setQuality(host.hostQuality());
     if (!topologyConfigured_) configureTopology(host);
     const auto result = geometry_.update(definition_, history, read, time, ribbonView, readParticles, readValues, readBrokenLinks);

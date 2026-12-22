@@ -11,7 +11,7 @@ extends SceneTree
 #     message (liberafx_package_preview.gd statistics_message) carries the count and the limit. The platform
 #     profile sets the limit to 100, under the 128 output events a frame that "ping" -> "pong" fills first.
 var failures := 0
-var events: Array[Dictionary] = []
+var events: Array[RefCounted] = []
 
 
 func _initialize() -> void:
@@ -25,30 +25,30 @@ func run() -> void:
 			push_error("FAIL: extension library not loaded")
 			quit(1)
 			return
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
-	player.game_io_event.connect(func(event: Dictionary) -> void: events.append(event))
+	player.signal_received.connect(func(event: RefCounted) -> void: events.append(event))
 	var profile := FileAccess.open("user://signal_value_smoke.lfxprofile", FileAccess.WRITE)
 	profile.store_string("[limits]\nsignalValuesPerFrame = 100\n")
 	profile.close()
 	player.runtime_profile = "user://signal_value_smoke.lfxprofile"
 	var bytes := FileAccess.get_file_as_bytes("res://SignalValueGameIo.lfxp")
-	if bytes.is_empty() or player.play_package(bytes) != 0 or not player.is_playing():
+	if bytes.is_empty() or player._play_package(bytes) != 0 or not player.is_playing():
 		push_error("FAIL: SignalValueGameIo.lfxp does not play")
 		quit(1)
 		return
 	player.set_process(false)
 	var container := uuid(FileAccess.get_file_as_bytes("res://SignalValueGameIo.container"))
-	check(player.advance(1.0 / 60.0) == 0, "first advance")
+	check(player._advance(1.0 / 60.0) == 0, "first advance")
 
-	check(player.fire_game_signal_at("hit", Vector3(1, 2, 3)) == 0, "first hit at a Godot position")
-	check(player.fire_game_signal_at("hit", Vector3(4, 5, 6)) == 0, "second hit in the same frame")
-	check(player.fire_game_signal("hit") == 11, "a valued signal needs its value")
-	check(player.fire_game_signal_value("plain", PackedFloat64Array([1.0])) == 11, "a plain signal takes no value")
-	check(player.fire_game_signal_value("hit", PackedFloat64Array([1.0, 2.0])) == 11, "the value needs its width")
-	check(player.fire_game_signal_value("ping", PackedFloat64Array([1.5])) == 0, "first ping")
-	check(player.fire_game_signal_value("ping", PackedFloat64Array([2.5])) == 0, "second ping")
-	check(player.advance(1.0 / 60.0) == 0, "advance after the firings")
+	check(player.send_signal_spatial("hit", 0, PackedFloat64Array([1, 2, 3])) == 0, "first hit at a Godot position")
+	check(player.send_signal_spatial("hit", 0, PackedFloat64Array([4, 5, 6])) == 0, "second hit in the same frame")
+	check(player.send_signal("hit") == 11, "a valued signal needs its value")
+	check(player.send_signal("plain", PackedFloat64Array([1.0])) == 11, "a plain signal takes no value")
+	check(player.send_signal("hit", PackedFloat64Array([1.0, 2.0])) == 11, "the value needs its width")
+	check(player.send_signal("ping", PackedFloat64Array([1.5])) == 0, "first ping")
+	check(player.send_signal("ping", PackedFloat64Array([2.5])) == 0, "second ping")
+	check(player._advance(1.0 / 60.0) == 0, "advance after the firings")
 	var pongs := named("pong")
 	check(pongs.size() == 2 and values_of(pongs[0]) == PackedFloat64Array([1.5])
 		and values_of(pongs[1]) == PackedFloat64Array([2.5]), "pong carries each firing's value in order")
@@ -59,7 +59,7 @@ func run() -> void:
 	for instance_id in range(1, 65):
 		if player.fire_instance_signal(container, instance_id, "report") == 0:
 			instances.append(instance_id)
-	check(player.advance(1.0 / 60.0) == 0, "advance after the reports")
+	check(player._advance(1.0 / 60.0) == 0, "advance after the reports")
 	var where := named("where")
 	check(instances.size() == 2 and where.size() == 2, "both instances report (%d, %d)" % [instances.size(), where.size()])
 	if where.size() == 2:
@@ -73,21 +73,21 @@ func run() -> void:
 			and player.fire_instance_signal_value(container, instances[1], "kick", PackedFloat64Array([8.0])) == 0,
 			"instance signals with a value")
 		check(player.fire_instance_signal(container, instances[0], "kick") == 11, "a valued instance signal needs its value")
-		check(player.advance(1.0 / 60.0) == 0, "advance after the kicks")
+		check(player._advance(1.0 / 60.0) == 0, "advance after the kicks")
 		var kicked := named("kicked")
 		check(kicked.size() == 2 and values_of(kicked[0]) == PackedFloat64Array([7.0])
 			and values_of(kicked[1]) == PackedFloat64Array([8.0])
-			and kicked[0]["instance_id"] == str(instances[0]) and kicked[1]["instance_id"] == str(instances[1]),
+			and kicked[0].instance_id == str(instances[0]) and kicked[1].instance_id == str(instances[1]),
 			"each instance answers with its own value")
 	var preview: Variant = load("res://liberafx_package_preview.gd").new()
 	preview.initialize(player)
 	var before := str(preview.statistics_message(7))
 	check(before.begins_with('{"type":"statistics","programSequence":7,"counters":{') and not before.contains("signalValueRejects")
 		and before.ends_with(',"limits":{"signalValuesPerFrame":100}}'), "statistics before any drop: " + before)
-	check(player.advance(1.0 / 60.0) == 0, "advance before the burst")
+	check(player._advance(1.0 / 60.0) == 0, "advance before the burst")
 	var rejected := 0
 	for index in range(1000):
-		if player.fire_game_signal_value("ping", PackedFloat64Array([1.0])) != 0:
+		if player.send_signal("ping", PackedFloat64Array([1.0])) != 0:
 			rejected += 1
 	var statistics := str(preview.statistics_message(7))
 	check(rejected == 1000 - 100 and (statistics.contains('"signalValueRejects":%d,' % rejected)
@@ -98,16 +98,16 @@ func run() -> void:
 	quit(0 if failures == 0 else 1)
 
 
-func named(port: String) -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
+func named(port: String) -> Array[RefCounted]:
+	var result: Array[RefCounted] = []
 	for event in events:
-		if event["name"] == port and event["kind_name"] == "output_signal":
+		if event.name == port and event.kind_name == "output_signal":
 			result.append(event)
 	return result
 
 
-func values_of(event: Dictionary) -> PackedFloat64Array:
-	return event["values"]
+func values_of(event: RefCounted) -> PackedFloat64Array:
+	return event.values
 
 
 func uuid(bytes: PackedByteArray) -> String:

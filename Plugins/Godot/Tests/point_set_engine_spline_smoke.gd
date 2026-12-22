@@ -32,11 +32,11 @@ func run() -> void:
 	var bytes := FileAccess.get_file_as_bytes("res://engine-spline.lfxp")
 	if not check(not bytes.is_empty(), "Fixture exists"):
 		return
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
-	if not check(player.play_package(bytes) == 0, "Play the Engine Spline effect"):
+	if not check(player._play_package(bytes) == 0, "Play the Engine Spline effect"):
 		return
-	if not check(player.advance(0.0) == 0, "Advance"):
+	if not check(player._advance(0.0) == 0, "Advance"):
 		return
 	var system := FileAccess.get_file_as_string("res://engine-spline.system.txt").strip_edges()
 	var values: PackedFloat64Array = player.call("_test_read_cpu_particles", system)

@@ -37,18 +37,17 @@ func run() -> void:
 	if not check(resolved.has(MESH_PATH) and resolved[MESH_PATH] is Mesh,
 			"The import found the picked mesh: %s" % [resolved.keys()]):
 		return
-	var effect: Node3D = load("res://liberafx_effect_playback.gd").new()
+	var effect: Variant = ClassDB.instantiate("LiberaFxEffect")
 	effect.autoplay = false
 	effect.package = package
 	root.add_child(effect)
 	if not check(effect.play() == 0, "The effect plays the picked package"):
 		return
-	var player: Node = effect.get("_player")
-	player.set_process(false)
+	effect.set_process(false)
 	for seconds in [0.0, 0.5]:
-		if not check(player.advance(seconds) == 0, "The effect advances"):
+		if not check(effect._advance(seconds) == 0, "The effect advances"):
 			return
-		var stats: Dictionary = player.get_render_stats()
+		var stats: Dictionary = effect.get_render_stats()
 		if not check(stats.get("cpu_multimesh_batches", 0) == 1 and stats.get("cpu_multimesh_buffer_uploads", 0) > 0,
 				"The picked mesh is drawn after %.1f s: %s" % [seconds, stats]):
 			return

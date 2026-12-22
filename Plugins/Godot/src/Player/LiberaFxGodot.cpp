@@ -7,6 +7,7 @@
 #include "../Gpu/LiberaFxGodotProjectShader.h"
 #include "../Gpu/LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotPlayer.h"
+#include "LiberaFxGodotGameIoEvent.h"
 #include "LiberaFxGodotLibrary.h"
 #include <godot_cpp/classes/project_settings.hpp>
 #include "LiberaFxGodotLiveGame.h"
@@ -35,7 +36,7 @@ EffectWorldOptions LiberaSharedEffectWorld::worldOptions()
     return options;
 }
 
-bool LiberaSharedEffectWorld::queue(LiberaEffectPlayer& player, uint64_t generation, double time, double delta)
+bool LiberaSharedEffectWorld::queue(LiberaFxEffect& player, uint64_t generation, double time, double delta)
 {
     if (pending_.size() == 1024) { return false; }
     if (!world_) {
@@ -70,7 +71,7 @@ void LiberaSharedEffectWorld::_process(double)
     for (auto entry = std::size_t{}; entry < ready_.size(); ++entry) {
         const auto& next = ready_[entry];
         frameIndices_[entry] = SIZE_MAX;
-        auto* player = godot::Object::cast_to<LiberaEffectPlayer>(godot::ObjectDB::get_instance(next.player));
+        auto* player = godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(next.player));
         auto* host = player && player->is_inside_tree() ? player->shared_host(next.generation, next.revision) : nullptr;
         if (host) {
             if (count == 0) basis_ = player->coordinate_basis();
@@ -83,7 +84,7 @@ void LiberaSharedEffectWorld::_process(double)
             frameIndices_[entry] = count; frames_[count++] = {host, next.time, next.delta};
         }
     }
-    auto* firstPlayer = ready_.empty() ? nullptr : godot::Object::cast_to<LiberaEffectPlayer>(godot::ObjectDB::get_instance(ready_[0].player));
+    auto* firstPlayer = ready_.empty() ? nullptr : godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(ready_[0].player));
     updateSceneDepth(frames_.data(), count, firstPlayer && firstPlayer->is_inside_tree() ? firstPlayer->get_viewport() : nullptr);
     beforeBudget(firstPlayer); // #233
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
@@ -113,7 +114,7 @@ void LiberaSharedEffectWorld::_process(double)
     for (auto entry = std::size_t{}; entry < ready_.size(); ++entry) {
         const auto& next = ready_[entry];
         const auto index = frameIndices_[entry];
-        auto* player = godot::Object::cast_to<LiberaEffectPlayer>(godot::ObjectDB::get_instance(next.player));
+        auto* player = godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(next.player));
         auto* host = player && player->is_inside_tree() ? player->shared_host(next.generation, next.revision) : nullptr;
         // Event handlers may stop/free/restart another player after the join.
         if (host && index < count && frames_[index].host == host) {
@@ -128,7 +129,7 @@ void LiberaSharedEffectWorld::_process(double)
     ready_.clear();
 }
 
-int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaEffectPlayer*>& players, double delta)
+int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaFxEffect*>& players, double delta)
 {
     if (!world_ && EffectWorld::create(worldOptions(), world_) != Result::Ok) { return static_cast<int>(Result::NotReady); }
     struct Entry { uint64_t player = 0, generation = 0, revision = 0; double time = 0; std::size_t frame = SIZE_MAX; };
@@ -166,7 +167,7 @@ int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaEffectPlayer*>&
     gpu_runtime_detail::beginGpuWorldBatch(); // #278, as in _process
     for (const auto& entry : entries) {
         // Event handlers may stop/free/restart another player after the join.
-        auto* player = godot::Object::cast_to<LiberaEffectPlayer>(godot::ObjectDB::get_instance(entry.player));
+        auto* player = godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(entry.player));
         auto* host = player ? player->shared_host(entry.generation, entry.revision) : nullptr;
         if (!host || frames[entry.frame].host != host) { continue; }
         player->record_shared_frame(frames.size(), world_->stats());
@@ -178,7 +179,7 @@ int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaEffectPlayer*>&
     if (const auto batch = static_cast<int>(gpu_runtime_detail::endGpuWorldBatch()); first == 0) first = batch;
     collect.reset();
     for (const auto id : alone) {
-        auto* player = godot::Object::cast_to<LiberaEffectPlayer>(godot::ObjectDB::get_instance(id));
+        auto* player = godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(id));
         const auto result = player ? player->advance(delta) : 0;
         if (first == 0) first = result;
     }
@@ -223,7 +224,8 @@ void initialize(godot::ModuleInitializationLevel level)
         registerFluid3DClasses();
         fluid_pool::registerClasses();
         godot::ClassDB::register_internal_class<LiberaSharedEffectWorld>();
-        godot::ClassDB::register_class<LiberaEffectPlayer>();
+        godot::ClassDB::register_class<LiberaFxGameIoEvent>(); // before the signals that carry it
+        godot::ClassDB::register_class<LiberaFxEffect>();
         registerGameTagClasses(); // #289
         registerQualityClass();
         registerFieldNodes();

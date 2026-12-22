@@ -35,16 +35,16 @@ func lit_pixels(image: Image) -> int:
 func picture(player: Variant) -> Image:
 	player.set_process(false)
 	for frame in 60:
-		check(player.advance(1.0 / 60.0) == 0, "advance: " + player.get_gpu_error())
+		check(player._advance(1.0 / 60.0) == 0, "advance: " + player.get_gpu_error())
 		await process_frame
 	await RenderingServer.frame_post_draw
 	return load("res://liberafx_test_capture.gd").save(root.get_texture().get_image(), "root")
 
 
 func play(bytes: PackedByteArray, label: String) -> Variant:
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
-	check(player.play_package(bytes) == 0, "%s plays: %s" % [label, player.get_gpu_error()])
+	check(player._play_package(bytes) == 0, "%s plays: %s" % [label, player.get_gpu_error()])
 	return player
 
 
@@ -94,7 +94,7 @@ func run() -> void:
 	var launchers := []
 	launchers.append(play(hits, "launcher 0"))
 	# The first hit creates the shared CPU-sprite pipelines (once per process, not per player): count from after it.
-	check(launchers[0].fire_game_signal_at("HitFire", Vector3(1, 0, 0)) == 0, "launcher 0 takes a hit")
+	check(launchers[0].send_signal("HitFire", Vector3(1, 0, 0)) == 0, "launcher 0 takes a hit")
 	for frame in 10:
 		await process_frame
 	var alone: Dictionary = launchers[0].call("_test_shader_cache")
@@ -102,8 +102,8 @@ func run() -> void:
 	# compiled (once per process, shared by every batch; one player alone never batches). A second launcher's hit
 	# builds them, so the count below starts after every shader a batch of hits needs exists.
 	launchers.append(play(hits, "launcher 1"))
-	check(launchers[1].fire_game_signal_at("HitFire", Vector3(-1, 0, 0)) == 0, "launcher 1 takes a hit")
-	check(launchers[0].fire_game_signal_at("HitFire", Vector3(1, 0, 0)) == 0, "launcher 0 takes a second hit")
+	check(launchers[1].send_signal("HitFire", Vector3(-1, 0, 0)) == 0, "launcher 1 takes a hit")
+	check(launchers[0].send_signal("HitFire", Vector3(1, 0, 0)) == 0, "launcher 0 takes a second hit")
 	for frame in 10:
 		await process_frame
 	var one: Dictionary = launchers[0].call("_test_shader_cache")
@@ -119,7 +119,7 @@ func run() -> void:
 	for frame in 10:
 		await process_frame
 	for launcher in launchers:
-		launcher.fire_game_signal_at("HitFire", Vector3(randf() * 4.0 - 2.0, randf(), 0.0))
+		launcher.send_signal("HitFire", Vector3(randf() * 4.0 - 2.0, randf(), 0.0))
 	start = Time.get_ticks_usec()
 	await process_frame
 	var hit_ms := (Time.get_ticks_usec() - start) / 1000.0

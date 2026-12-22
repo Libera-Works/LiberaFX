@@ -36,9 +36,9 @@ func run() -> void:
 	bytes[28] = 0
 	var holder := Node3D.new()
 	root.add_child(holder)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	holder.add_child(player)
-	if not check(player.play_package(bytes) == 0, "Play moving-home: " + player.get_gpu_error()):
+	if not check(player._play_package(bytes) == 0, "Play moving-home: " + player.get_gpu_error()):
 		return
 	var camera := Camera3D.new()
 	root.add_child(camera)

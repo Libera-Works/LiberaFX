@@ -45,9 +45,9 @@ func run() -> void:
 	var players := []
 	for count in [100, 1000]:
 		while players.size() < count:
-			var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+			var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 			root.add_child(player)
-			if not check(player.play_package(bytes) == 0, "launcher %d plays" % players.size()):
+			if not check(player._play_package(bytes) == 0, "launcher %d plays" % players.size()):
 				quit(1)
 				return
 			players.append(player)
@@ -65,7 +65,7 @@ func run() -> void:
 		if player.is_playing():
 			playing += 1
 	check(playing == players.size(), "every launcher still waits (%d of %d playing)" % [playing, players.size()])
-	check(players[0].fire_game_signal_at("HitFire", Vector3(1, 0, 0)) == 0, "a waiting launcher takes a hit")
+	check(players[0].send_signal("HitFire", Vector3(1, 0, 0)) == 0, "a waiting launcher takes a hit")
 	for frame in 3:
 		await process_frame
 	var stats: Dictionary = players[0].get_render_stats()

@@ -9,7 +9,7 @@
 
 namespace liberafx::godot_adapter {
 
-void LiberaSharedEffectWorld::beforeBudget(LiberaEffectPlayer* first)
+void LiberaSharedEffectWorld::beforeBudget(LiberaFxEffect* first)
 {
     if (!world_) return;
     if (first) {
@@ -36,7 +36,7 @@ void LiberaSharedEffectWorld::beforeBudget(LiberaEffectPlayer* first)
     (void)world_->setViews(view, 1);
 }
 
-void LiberaEffectPlayer::apply_budget_visibility(bool hidden)
+void LiberaFxEffect::apply_budget_visibility(bool hidden)
 {
     // Every frame while hidden: render roots a restart made since are hidden too. Only the player's own roots.
     if (!hidden && !budgetHidden_) return;

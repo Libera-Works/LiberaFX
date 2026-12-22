@@ -45,11 +45,11 @@ func run() -> void:
 	white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var cube := BoxMesh.new()
 	cube.material = white
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	view.add_child(player)
 	if not check(player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", cube) == 0, "Cube binds"):
 		return
-	if not check(player.play_package(package) == 0, "The effect loads"):
+	if not check(player._play_package(package) == 0, "The effect loads"):
 		return
 	player.set_process(false)
 	var at := func(x: float, y: float) -> Vector2i: return Vector2i(camera.unproject_position(Vector3(x, y, 0)))
@@ -59,7 +59,7 @@ func run() -> void:
 	var names := ["sprite", "0.35 m beside its middle", "flat sprite", "model", "metaball", "flat model", "flat metaball"]
 	var points: Array[Vector2i] = [at.call(-4, 0), at.call(-3.65, 0), at.call(-4, 2), at.call(-2, 0), at.call(0, 0), at.call(-2, 2), at.call(0, 2)]
 	for frame in 76:
-		var result: int = player.advance(0.0 if frame == 0 else 1.0 / 30.0)
+		var result: int = player._advance(0.0 if frame == 0 else 1.0 / 30.0)
 		if not check(result == 0, "The effect goes on at %.2f s (result %d)" % [frame / 30.0, result]):
 			return
 		await process_frame

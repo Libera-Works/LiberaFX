@@ -11,7 +11,7 @@ func run() -> void:
 		if not check(GDExtensionManager.load_extension(EXTENSION) == GDExtensionManager.LOAD_STATUS_OK,
 				"Extension library loaded"):
 			return
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	if not check(player != null, "Player class loaded"):
 		return
 	root.add_child(player)
@@ -36,11 +36,11 @@ void fragment() {
 	image.fill(Color.WHITE)
 	var texture := ImageTexture.create_from_image(image)
 	if not check(player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", mesh) == 0 and
-			player.play_package(package) != 0 and not player.is_playing(),
+			player._play_package(package) != 0 and not player.is_playing(),
 			"Missing explicitly bound material is rejected"):
 		return
 	if not check(player.set_material_binding("/Game/FX/ModelMaterial", material) == 0 and
-			player.play_package(package) != 0 and not player.is_playing(),
+			player._play_package(package) != 0 and not player.is_playing(),
 			"Missing explicitly bound texture is rejected"):
 		return
 	var wrong_material := ShaderMaterial.new()
@@ -48,16 +48,16 @@ void fragment() {
 	wrong_material.shader.code = "shader_type spatial; uniform vec4 wrong_name;"
 	if not check(player.set_texture_binding("/Game/FX/MaterialTexture", texture) == 0 and
 			player.set_material_binding("/Game/FX/ModelMaterial", wrong_material) == 0 and
-			player.play_package(package) != 0 and not player.is_playing(),
+			player._play_package(package) != 0 and not player.is_playing(),
 			"Missing shader uniform is rejected"):
 		return
 	if not check(player.set_material_binding("/Game/FX/ModelMaterial", material) == 0 and
-			player.play_package(package) == 0, "Complete material bindings play"):
+			player._play_package(package) == 0, "Complete material bindings play"):
 		return
 	player.set_process(false)
-	if not check(player.advance(0.0) == 0 and
-			player.dispatch_signal(str(ids["rootSignalNodeId"])) == 0 and
-			player.advance(0.125) == 0, "Root and child advance"):
+	if not check(player._advance(0.0) == 0 and
+			player._dispatch_signal(str(ids["rootSignalNodeId"])) == 0 and
+			player._advance(0.125) == 0, "Root and child advance"):
 		return
 
 	if not check(not has_scene_tree_render_nodes(player),
@@ -69,7 +69,7 @@ void fragment() {
 			material.get_shader_parameter("strength") == 0.125,
 			"Root and child material draws stay isolated without per-draw Nodes or changing the bound material"):
 		return
-	if not check(player.advance(0.125) == 0,
+	if not check(player._advance(0.125) == 0,
 			"Connected child material parameters continue updating with the child scope"):
 		return
 	print("PASS: Godot admitted isolated root/child ShaderMaterial draws as direct RenderingServer instances")

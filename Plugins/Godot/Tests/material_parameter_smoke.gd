@@ -151,7 +151,7 @@ func run() -> void:
 
 # A global switch of the extension.
 func hook(method: String, on: bool) -> void:
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	player.call(method, on)
 	player.free()
 
@@ -167,11 +167,11 @@ func start(package: String, material: Material, count := 4) -> Array:
 		var holder := Node3D.new()
 		holder.position = Vector3(PLACES[index], 0, 0)
 		root.add_child(holder)
-		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 		holder.add_child(player)
 		player.set_mesh_binding(CUBE, cube)
 		player.set_material_binding(MATERIAL, material)
-		if not check(player.play_package(bytes) == 0, "%s plays: %s" % [package, player.get_gpu_error()]):
+		if not check(player._play_package(bytes) == 0, "%s plays: %s" % [package, player.get_gpu_error()]):
 			return []
 		player.set_process(false)
 		players.append(player)
@@ -180,7 +180,7 @@ func start(package: String, material: Material, count := 4) -> Array:
 
 func step(players: Array, frames: int) -> void:
 	for frame in frames:
-		if players[0].advance_together(players.slice(1), 1.0 / 60.0) != 0:
+		if players[0]._advance_together(players.slice(1), 1.0 / 60.0) != 0:
 			check(false, "advances together")
 			return
 		await process_frame
@@ -231,7 +231,7 @@ func shows(renderer: String, material: Material, stripes: bool, how: String) -> 
 		var cameras := 2 if stripes else 1 # behind() looked with a second camera: one batch each (#303)
 		check(int(batching.get("batches", 0)) == cameras and int(batching.get("members", 0)) == 4 * cameras,
 				"%s: one batch per camera (%s)" % [what, batching])
-	for line: String in players[0].get_effect_statistics().get("unmerged", []):
+	for line: String in players[0].get_statistics().get("unmerged", []):
 		check(not line.contains("material parameters"), "%s: its material shows its parameters (%s)" % [what, line])
 	await finish(players)
 	await released(what)
@@ -529,11 +529,11 @@ func sheet_defaults(renderer: String, how: String) -> void:
 
 # Every draw's texels came back.
 func released(what: String) -> void:
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
 	var bytes := FileAccess.get_file_as_bytes("res://plain-cpu-sprite.lfxp")
 	player.set_material_binding(MATERIAL, StandardMaterial3D.new())
-	player.play_package(bytes)
+	player._play_package(bytes)
 	var stats: Dictionary = player.get_render_stats()
 	check(int(stats.get("material_parameter_draws", -1)) == 0 and int(stats.get("material_parameter_texels", -1)) == 0,
 		"%s: nothing is left in the texture (%s draws, %s texels)" % [what, stats.get("material_parameter_draws"),
@@ -590,7 +590,7 @@ func uses_nothing(renderer: String) -> void:
 	var stats: Dictionary = players[0].get_render_stats()
 	check(int(stats.get("material_parameter_draws", -1)) == 0, "plain-%s has no values (%s)" % [renderer, stats.get("material_parameter_draws")])
 	check(int(stats.get("material_parameter_dispatches", -2)) == before, "plain-%s dispatches nothing more" % renderer)
-	for line: String in players[0].get_effect_statistics().get("unmerged", []):
+	for line: String in players[0].get_statistics().get("unmerged", []):
 		check(not line.contains("material parameters"), "plain-%s: nothing to say (%s)" % [renderer, line])
 	await finish(players)
 
@@ -607,7 +607,7 @@ func unread(renderer: String) -> void:
 		return
 	await step(players, 30)
 	var lines := []
-	for line: String in players[0].get_effect_statistics().get("unmerged", []):
+	for line: String in players[0].get_statistics().get("unmerged", []):
 		if line.contains("material parameters"):
 			lines.append(line)
 	check(lines.size() == 1 and lines[0].begins_with(MATERIAL + ":") and lines[0].contains("studio.params/Glow"),
@@ -616,11 +616,12 @@ func unread(renderer: String) -> void:
 	await finish(players)
 
 
-# prewarm_package makes the two programs of the parameters too (#304): the first effect makes none.
+# prewarm makes the two programs of the parameters too (#304): the first effect makes none.
 func prewarmed(renderer: String, material: Material) -> void:
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
-	check(player.prewarm_package(FileAccess.get_file_as_bytes("res://parameters-%s.lfxp" % renderer)) == 0, renderer + " prewarms")
+	player.package = package_of(FileAccess.get_file_as_bytes("res://parameters-%s.lfxp" % renderer))
+	check(player.prewarm() == 0, renderer + " prewarms")
 	var prepared := int(player._test_shader_cache().programs)
 	var players: Array = await start("parameters-" + renderer, material)
 	if not players.is_empty():
@@ -699,11 +700,11 @@ func refused(material: Material) -> void:
 		for change in [["lacks it", text.replace("_studio_Glow ", "_studio_Shine ")],
 				["other channel", text.replace("LIBERA_CHANNEL_studio_Glow 36", "LIBERA_CHANNEL_studio_Glow 44")], ["no file", ""]]:
 			write(change[1])
-			var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+			var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 			root.add_child(player)
 			player.set_mesh_binding(CUBE, BoxMesh.new())
 			player.set_material_binding(MATERIAL, material)
-			var result: int = player.play_package(bytes)
+			var result: int = player._play_package(bytes)
 			var error: String = player.get_gpu_error()
 			print("OBS %s, %s: %s" % [renderer, change[0], error])
 			check(result != 0 and error.contains("studio.params/Glow"), "%s, %s: refused by name (%d, %s)" % [renderer, change[0], result, error])
@@ -723,3 +724,9 @@ func write(text: String) -> void:
 	var file := FileAccess.open(PROJECT_FILE, FileAccess.WRITE)
 	file.store_string(text)
 	file.close()
+
+
+func package_of(bytes: PackedByteArray) -> Resource:
+	var package: Resource = load("res://liberafx_package.gd").new()
+	package.package_bytes = bytes
+	return package

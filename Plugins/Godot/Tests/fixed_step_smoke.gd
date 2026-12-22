@@ -80,17 +80,17 @@ func run() -> void:
 func play(bytes: PackedByteArray, cpu_id: String, fps: int, interpolate: bool) -> Variant:
 	var holder := Node3D.new()
 	root.add_child(holder)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	holder.add_child(player)
 	if not check(player.set_render_interpolation(interpolate) == 0, "%d fps: render interpolation %s" % [fps, interpolate]):
 		return null
-	if not check(player.play_package(bytes) == 0, "%d fps: play fixed-step: %s" % [fps, player.get_gpu_error()]):
+	if not check(player._play_package(bytes) == 0, "%d fps: play fixed-step: %s" % [fps, player.get_gpu_error()]):
 		return null
 	player.set_process(false)
 	for frame in fps:
-		if not check(player.advance(1.0 / fps) == 0, "%d fps frame %d: %s" % [fps, frame, player.get_gpu_error()]):
+		if not check(player._advance(1.0 / fps) == 0, "%d fps frame %d: %s" % [fps, frame, player.get_gpu_error()]):
 			return null
-	if not check(player.advance(1.0 / 240.0) == 0, "%d fps last frame: %s" % [fps, player.get_gpu_error()]):
+	if not check(player._advance(1.0 / 240.0) == 0, "%d fps last frame: %s" % [fps, player.get_gpu_error()]):
 		return null
 	var blend: float = player.get_render_blend()
 	var gpu: Dictionary = player.call("_test_read_gpu_particles", 0)

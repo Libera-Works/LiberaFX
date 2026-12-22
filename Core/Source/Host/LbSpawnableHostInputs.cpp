@@ -543,6 +543,14 @@ auto SpawnableHost::gameProperty(const char *name, double values[16], std::uint8
   return impl_->gameIo->property(name, values, width);
 }
 
+auto SpawnableHost::gameValuePort(const char *name) const noexcept -> const NamedIoPort * {
+  if (!name) return nullptr;
+  for (const auto &port : impl_->gameIoPorts)
+    if ((port.kind == NamedIoKind::InputProperty || port.kind == NamedIoKind::OutputProperty) && port.name &&
+        std::strcmp(port.name, name) == 0) return &port;
+  return nullptr;
+}
+
 auto SpawnableHost::clearGameProperty(const char *name) -> Result {
   if (impl_->rootScope.forced || !impl_->gameIo) return Result::NotReady;
   return impl_->gameIo->clearProperty(name, impl_->parentProgram);

@@ -37,9 +37,9 @@ func run() -> void:
 			return
 		# Root GPU particles need a manually ended root, as on Unreal.
 		bytes[28] = 0
-		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 		root.add_child(player)
-		if not check(player.play_package(bytes) == 0, "Play " + name + ": " + player.get_gpu_error()):
+		if not check(player._play_package(bytes) == 0, "Play " + name + ": " + player.get_gpu_error()):
 			return
 		names.append(name)
 		players.append(player)

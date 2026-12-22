@@ -29,17 +29,17 @@ func run() -> void:
 				if not check(consumer.set_mesh_binding("/Game/LiberaTests/GeneratedMesh.GeneratedMesh", mesh) == 0 and consumer.set_material_binding("/Game/LiberaTests/GeneratedMaterial.GeneratedMaterial", material) == 0, "Explicit project material and mesh bindings"):
 					return
 		var package := FileAccess.get_file_as_bytes("res://" + mode + ".lfxp")
-		if not check(first.play_package(package) == 0, mode + " compiled package loads: " + first.get_gpu_error()):
+		if not check(first._play_package(package) == 0, mode + " compiled package loads: " + first.get_gpu_error()):
 			return
 		first.set_process(false)
 		for frame in range(30):
-			if not check(first.advance(1.0 / 60.0) == 0, mode + " advances"):
+			if not check(first._advance(1.0 / 60.0) == 0, mode + " advances"):
 				return
 		var rendered: Dictionary = await capture(viewport, true)
 		if not check(rendered.colored > 10 and rendered.translucent > 0, mode + " ordinary draw samples generated color: " + str(rendered)):
 			return
 		save_capture(viewport, "fluid-" + mode + ".png")
-		if not check(second.play_package(package) == 0, "Independent draw consumer scope loads"):
+		if not check(second._play_package(package) == 0, "Independent draw consumer scope loads"):
 			return
 		second.set_process(false)
 		first.stop()
@@ -47,7 +47,7 @@ func run() -> void:
 		if not check(blank.colored == 0, "Producer retirement invalidates the ordinary consumer; new sibling is still clear"):
 			return
 		for frame in range(30):
-			if not check(second.advance(1.0 / 60.0) == 0, "Independent scope survives other producer retirement"):
+			if not check(second._advance(1.0 / 60.0) == 0, "Independent scope survives other producer retirement"):
 				return
 		var replay: Dictionary = await capture(viewport, true)
 		if not check(replay.colored == rendered.colored, "Independent ordinary draw replays the same GPU state"):

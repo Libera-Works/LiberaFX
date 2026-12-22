@@ -24,13 +24,13 @@ func spawn(path: String, gpu: bool) -> Variant:
 		return null
 	if gpu:
 		bytes[28] = 0 # Root GPU particles need a manually ended root, as on Unreal.
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
 	var box := BoxMesh.new()
 	box.size = Vector3.ONE
 	if not check(player.set_mesh_binding(IDENTITY, box) == 0, "Bind the cube"):
 		return null
-	if not check(player.play_package(bytes) == 0, "Play " + path + ": " + player.get_gpu_error()):
+	if not check(player._play_package(bytes) == 0, "Play " + path + ": " + player.get_gpu_error()):
 		return null
 	return player
 
@@ -47,16 +47,16 @@ func run() -> void:
 	camera.make_current()
 
 	# Unbound: play refuses.
-	var unbound: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var unbound: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(unbound)
-	if not check(unbound.play_package(FileAccess.get_file_as_bytes("res://engine-mesh.lfxp")) != 0, "Play without the binding fails"):
+	if not check(unbound._play_package(FileAccess.get_file_as_bytes("res://engine-mesh.lfxp")) != 0, "Play without the binding fails"):
 		return
 	unbound.queue_free()
 
 	var cpu: Variant = spawn("res://engine-mesh.lfxp", false)
 	if cpu == null:
 		return
-	if not check(cpu.advance(0.0) == 0, "Advance"):
+	if not check(cpu._advance(0.0) == 0, "Advance"):
 		return
 	var system := FileAccess.get_file_as_string("res://engine-mesh.system.txt").strip_edges()
 	var values: PackedFloat64Array = cpu.call("_test_read_cpu_particles", system)
@@ -79,7 +79,7 @@ func run() -> void:
 	cpu.stop()
 
 	# #161: the cone's tip only, on the effect's up axis (0, 0.5, 0).
-	var tip: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var tip: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(tip)
 	var cone := CylinderMesh.new()
 	cone.top_radius = 0.0
@@ -87,9 +87,9 @@ func run() -> void:
 	cone.height = 1.0
 	if not check(tip.set_mesh_binding(CONE, cone) == 0, "Bind the cone"):
 		return
-	if not check(tip.play_package(FileAccess.get_file_as_bytes("res://engine-mesh-tip.lfxp")) == 0, "Play the tip effect"):
+	if not check(tip._play_package(FileAccess.get_file_as_bytes("res://engine-mesh-tip.lfxp")) == 0, "Play the tip effect"):
 		return
-	if not check(tip.advance(0.0) == 0, "Advance the tip effect"):
+	if not check(tip._advance(0.0) == 0, "Advance the tip effect"):
 		return
 	var tip_system := FileAccess.get_file_as_string("res://engine-mesh-tip.system.txt").strip_edges()
 	var tip_values: PackedFloat64Array = tip.call("_test_read_cpu_particles", tip_system)

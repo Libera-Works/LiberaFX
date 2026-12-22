@@ -44,18 +44,18 @@ func run() -> void:
 	curve.closed = true
 	path.curve = curve
 	root.add_child(path)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
 	var bytes := FileAccess.get_file_as_bytes("res://spline-follow.lfxp")
-	if bytes.is_empty() or player.play_package(bytes) != 0:
+	if bytes.is_empty() or player._play_package(bytes) != 0:
 		push_error("FAIL: spline-follow.lfxp does not play")
 		quit(1)
 		return
 	player.set_process(false)
-	player.advance(1.0 / 60.0)
+	player._advance(1.0 / 60.0)
 	var born := offsets(player, system, particles, radius)
 	for frame in range(frames):
-		player.advance(1.0 / 60.0)
+		player._advance(1.0 / 60.0)
 	var rode := offsets(player, system, particles, radius)
 	print("OBS grid offsets at birth ", born, ", after ", frames, " frames ", rode, " (expected ", shift, ")")
 	check(born.size() == particles and rode.size() == particles, "every particle is alive and on the circle")

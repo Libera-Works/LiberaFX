@@ -90,13 +90,13 @@ func coverage(bytes: PackedByteArray, base: Vector3, label: String) -> Dictionar
 	var owner := Node3D.new()
 	owner.position = base
 	viewport.add_child(owner)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	owner.add_child(player)
-	if player.play_package(bytes) != 0 or not player.is_playing():
+	if player._play_package(bytes) != 0 or not player.is_playing():
 		check(false, label + ": draw-order.lfxp plays")
 	player.set_process(false)
 	for i in range(4):
-		player.advance(1.0 / 60.0)
+		player._advance(1.0 / 60.0)
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var image: Image = load("res://liberafx_test_capture.gd").save(viewport.get_texture().get_image(), "viewport")
@@ -140,8 +140,8 @@ func particles() -> void:
 	if near.is_empty() or far.is_empty():
 		return
 	for i in range(30):
-		near.player.advance(1.0 / 60.0)
-		far.player.advance(1.0 / 60.0)
+		near.player._advance(1.0 / 60.0)
+		far.player._advance(1.0 / 60.0)
 		await process_frame
 	var a: PackedFloat64Array = near.player.call("_test_read_cpu_particles", system)
 	var b: PackedFloat64Array = far.player.call("_test_read_cpu_particles", system)
@@ -172,9 +172,9 @@ func play(bytes: PackedByteArray, position: Vector3) -> Dictionary:
 	var owner := Node3D.new()
 	owner.position = position
 	root.add_child(owner)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	owner.add_child(player)
-	if player.play_package(bytes) != 0 or not player.is_playing():
+	if player._play_package(bytes) != 0 or not player.is_playing():
 		check(false, "bounds-cpu-owner.lfxp plays at " + str(position))
 		return {}
 	player.set_process(false)

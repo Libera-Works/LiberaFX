@@ -209,9 +209,9 @@ func check(left: SubViewport, right: SubViewport, file: String) -> void:
 		return
 	var holder := Node3D.new()
 	left.add_child(holder)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	holder.add_child(player)
-	if player.play_package(package) != 0 or not player.is_playing():
+	if player._play_package(package) != 0 or not player.is_playing():
 		fail("%s does not play" % file)
 		holder.queue_free()
 		return
@@ -220,7 +220,7 @@ func check(left: SubViewport, right: SubViewport, file: String) -> void:
 		right.render_target_update_mode = SubViewport.UPDATE_ALWAYS if step == "both" else SubViewport.UPDATE_DISABLED
 		# Every frame is checked: a copy shown to the wrong camera shows up as a few pixels at the growing edge.
 		for i in range(8):
-			player.advance(1.0 / 60.0)
+			player._advance(1.0 / 60.0)
 			await process_frame
 			await RenderingServer.frame_post_draw
 			if step == "both" and i < 7:
@@ -264,9 +264,9 @@ func check_batched(left: SubViewport, right: SubViewport, file: String) -> void:
 		var holder := Node3D.new()
 		holder.position = Vector3(0, y, 0)
 		left.add_child(holder)
-		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 		holder.add_child(player)
-		if player.play_package(package) != 0 or not player.is_playing():
+		if player._play_package(package) != 0 or not player.is_playing():
 			fail("%s does not play in a batch" % file)
 		player.set_process(false)
 		holders.append(holder)
@@ -280,7 +280,7 @@ func check_batched(left: SubViewport, right: SubViewport, file: String) -> void:
 			holders[1].visible = false
 		var what := "%s, two effects, %s" % [file, step]
 		for i in range(8):
-			players[0].advance_together([players[1]], 1.0 / 60.0)
+			players[0]._advance_together([players[1]], 1.0 / 60.0)
 			await process_frame
 			await RenderingServer.frame_post_draw
 			if i < 2: # a new camera is found and the new copies only enrol in the first frames
@@ -324,14 +324,14 @@ func check_model(left: SubViewport, right: SubViewport, file: String) -> void:
 	cube.material = material
 	var holder := Node3D.new()
 	left.add_child(holder)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	holder.add_child(player)
 	var shader := Shader.new()
 	shader.code = "shader_type spatial; render_mode unshaded; uniform vec4 Color = vec4(1.0); void fragment() { ALBEDO = vec3(1.0, 0.0, 1.0) * max(Color.r, 0.5); }"
 	var bound := ShaderMaterial.new()
 	bound.shader = shader
 	player.set_material_binding("builtin:unlit-color", bound)
-	if player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", cube) != 0 or player.play_package(package) != 0 or not player.is_playing():
+	if player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", cube) != 0 or player._play_package(package) != 0 or not player.is_playing():
 		fail("%s does not play" % file)
 		holder.queue_free()
 		return
@@ -344,7 +344,7 @@ func check_model(left: SubViewport, right: SubViewport, file: String) -> void:
 		holder.add_child(DirectionalLight3D.new())
 	for step in 2:
 		for i in range(8):
-			player.advance(1.0 / 60.0)
+			player._advance(1.0 / 60.0)
 			await process_frame
 			await RenderingServer.frame_post_draw
 		seen.append([cubes(left.get_texture().get_image(), surface), cubes(right.get_texture().get_image(), surface)])

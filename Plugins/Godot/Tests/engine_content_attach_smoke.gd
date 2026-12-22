@@ -49,7 +49,7 @@ func run() -> void:
 	var attachment := BoneAttachment3D.new()
 	skeleton.add_child(attachment)
 	attachment.bone_name = "Hand"
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	attachment.add_child(player)
 	var pose := func(frame: int) -> void:
 		var t := frame / 60.0
@@ -59,7 +59,7 @@ func run() -> void:
 	pose.call(0)
 	await process_frame
 	var bytes := FileAccess.get_file_as_bytes("res://attach.lfxp")
-	if bytes.is_empty() or player.play_package(bytes) != 0 or not player.is_playing():
+	if bytes.is_empty() or player._play_package(bytes) != 0 or not player.is_playing():
 		push_error("FAIL: attach.lfxp does not play")
 		quit(1)
 		return
@@ -67,7 +67,7 @@ func run() -> void:
 	for frame in range(1, frames + 1):
 		pose.call(frame)
 		await process_frame # the skeleton and the attachment take the new pose
-		player.advance(1.0 / 60.0)
+		player._advance(1.0 / 60.0)
 		await process_frame
 	await process_frame
 	var placed: Transform3D = attachment.global_transform # the Owner Matrix: the nearest Node3D ancestor

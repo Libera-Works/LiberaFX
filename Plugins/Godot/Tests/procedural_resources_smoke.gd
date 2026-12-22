@@ -48,9 +48,9 @@ func has_core_vertices(viewport: SubViewport, output: String, sample: String) ->
 		wanted.append(Vector3(at[0], at[1], -at[2]))
 	var owner := Node3D.new()
 	viewport.add_child(owner)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	owner.add_child(player)
-	if not require(player.play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0, "Cannot play " + sample + ": " + player.get_gpu_error()):
+	if not require(player._play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0, "Cannot play " + sample + ": " + player.get_gpu_error()):
 		return false
 	player.set_process(false)
 	var knots := numbers("res://" + sample + ".knots.txt") if sample == "SplineBeam" else []
@@ -63,7 +63,7 @@ func has_core_vertices(viewport: SubViewport, output: String, sample: String) ->
 		if i == 5:
 			for k in range(knots.size()):
 				path.curve.set_point_position(k, Vector3(knots[k][0], knots[k][1], -knots[k][2]))
-		if not require(player.advance(0.02) == 0, "Cannot advance " + sample):
+		if not require(player._advance(0.02) == 0, "Cannot advance " + sample):
 			return false
 	var drawn: Image = await capture(viewport, sample)
 	drawn.save_png(output + "/" + sample + ".png")
@@ -122,18 +122,18 @@ func run() -> void:
 	for sample in ["Slash", "Shockwave", "Beam", "FixedModel", "ConnectedModel", "PointModels", "Petals", "PointSetPetals", "Tornado", "Vine"]:
 		var owner := Node3D.new()
 		viewport.add_child(owner)
-		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 		owner.add_child(player)
-		if not require(player.play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0, "Cannot play " + sample + ": " + player.get_gpu_error()):
+		if not require(player._play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0, "Cannot play " + sample + ": " + player.get_gpu_error()):
 			return
 		player.set_process(false)
-		if not require(player.advance(0.1) == 0, "Cannot advance " + sample):
+		if not require(player._advance(0.1) == 0, "Cannot advance " + sample):
 			return
 		var first: Image = await capture(viewport, sample)
 		if not require(colored(first) > 20, sample + " produced no visible pixels"):
 			return
 		first.save_png(output + "/" + sample + "-first.png")
-		if not require(player.advance(0.5) == 0, "Cannot animate " + sample):
+		if not require(player._advance(0.5) == 0, "Cannot animate " + sample):
 			return
 		var second: Image = await capture(viewport, sample)
 		if not require(first.get_data() != second.get_data(), sample + " did not animate"):
@@ -153,13 +153,13 @@ func run() -> void:
 	for sample in ["SplinePetals", "GpuSplinePetals"]:
 		var owner := Node3D.new()
 		viewport.add_child(owner)
-		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 		owner.add_child(player)
-		if not require(player.play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0, "Cannot play " + sample + ": " + player.get_gpu_error()):
+		if not require(player._play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0, "Cannot play " + sample + ": " + player.get_gpu_error()):
 			return
 		player.set_process(false)
 		for i in range(5):
-			if not require(player.advance(0.02) == 0, "Cannot advance " + sample + " without its spline"):
+			if not require(player._advance(0.02) == 0, "Cannot advance " + sample + " without its spline"):
 				return
 		var waiting: Image = await capture(viewport)
 		if not require(colored(waiting) == 0, sample + " drew something without points"):
@@ -173,7 +173,7 @@ func run() -> void:
 			path.curve.add_point(point)
 		owner.add_child(path)
 		for i in range(5):
-			if not require(player.advance(0.02) == 0, "Cannot advance " + sample + " with its spline"):
+			if not require(player._advance(0.02) == 0, "Cannot advance " + sample + " with its spline"):
 				return
 		var drawn: Image = await capture(viewport, sample)
 		drawn.save_png(output + "/" + sample + ".png")

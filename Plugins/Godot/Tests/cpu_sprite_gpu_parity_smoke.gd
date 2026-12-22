@@ -54,7 +54,7 @@ func exercise(name: String, frames: int, model := false) -> Dictionary:
 	var bytes := FileAccess.get_file_as_bytes("res://%s.lfxp" % name)
 	if not check(not bytes.is_empty(), "%s: fixture is missing" % name):
 		return {}
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
 	# The composition's default material plays its atlas (sprite_smoke binds it the same way).
 	var atlas := Image.load_from_file(ProjectSettings.globalize_path("res://atlas.png"))
@@ -63,13 +63,13 @@ func exercise(name: String, frames: int, model := false) -> Dictionary:
 	if model:
 		player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", BoxMesh.new())
 		player.set_mesh_binding("/Game/Tests/Transparent", BoxMesh.new())
-	if not check(player.play_package(bytes) == 0, "%s: plays" % name):
+	if not check(player._play_package(bytes) == 0, "%s: plays" % name):
 		player.queue_free()
 		return {}
 	player.set_process(false)
 	# Fill the effect for a while, one 1/60 s step per frame.
 	for step in range(frames):
-		if player.advance(1.0 / 60.0) != 0:
+		if player._advance(1.0 / 60.0) != 0:
 			check(false, "%s: advances" % name)
 			player.queue_free()
 			return {}

@@ -14,36 +14,37 @@ func run() -> void:
 		if not check(GDExtensionManager.load_extension(EXTENSION) == GDExtensionManager.LOAD_STATUS_OK,
 				"Extension library loaded"):
 			return
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	if not check(player != null, "Extension class loaded"):
 		return
 	root.add_child(player)
 	var program := FileAccess.get_file_as_bytes("res://clock.lfxp")
-	if not check(player.play(program, 1.0) == 0, "Converter output starts"):
+	if not check(player._play_package(program) == 0, "Converter output starts"):
 		return
 	player.set_process(false)
-	if not check(player.advance(0.25) == 0, "Playback steps"):
+	if not check(player._advance(0.25) == 0, "Playback steps"):
 		return
-	if not check(player.read_value(CLOCK) == PackedFloat64Array([0.25]), "Scalar time output"):
+	if not check(player._read_value(CLOCK) == PackedFloat64Array([0.25]), "Scalar time output"):
 		return
-	if not check(player.read_value(POSITION) == PackedFloat64Array([1, 2, 3]), "Typed vector output"):
+	if not check(player._read_value(POSITION) == PackedFloat64Array([1, 2, 3]), "Typed vector output"):
 		return
-	if not check(player.read_value("bad-uuid").is_empty(), "Invalid node identity"):
+	if not check(player._read_value("bad-uuid").is_empty(), "Invalid node identity"):
 		return
-	if not check(player.play(PackedByteArray([0, 0])) != 0
-			and player.read_value(CLOCK) == PackedFloat64Array([0.25]),
+	if not check(player._play_package(PackedByteArray([0, 0])) != 0
+			and player._read_value(CLOCK) == PackedFloat64Array([0.25]),
 			"Invalid replacement keeps the previous playback"):
 		return
-	if not check(player.advance(0.75) == 0 and not player.is_playing(), "Finite lifetime ends"):
+	if not check(player.finish(0.0) == 0 and player._advance(0.75) == 0 and not player.is_playing()
+			and player.get_state() == 4, "Finish ends the effect"):
 		return
-	if not check(player.play_package(program) == 0, "Restart after completion"):
+	if not check(player._play_package(program) == 0, "Restart after completion"):
 		return
 	await process_frame
 	await process_frame
-	var frame_clock: PackedFloat64Array = player.read_value(CLOCK)
+	var frame_clock: PackedFloat64Array = player._read_value(CLOCK)
 	if not check(frame_clock.size() == 1 and frame_clock[0] > 0, "Godot advances playback automatically"):
 		return
-	if not check(player.play_package(program) == 0, "Package playback still works after preview"):
+	if not check(player._play_package(program) == 0, "Package playback still works after preview"):
 		return
 	root.remove_child(player)
 	if not check(not player.is_playing(), "Exiting the scene releases playback"):

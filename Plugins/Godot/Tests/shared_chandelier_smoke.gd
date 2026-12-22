@@ -63,9 +63,9 @@ func run() -> void:
 	root.add_child(camera)
 	camera.position = Vector3(0, 2, 10)
 	camera.make_current()
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
-	if not check(player.play_package(bytes) == 0, "Play shared-chandelier"):
+	if not check(player._play_package(bytes) == 0, "Play shared-chandelier"):
 		return
 	# A probe source (no name) to ask the shared world about dangling reads before anything publishes.
 	var probe: Variant = ClassDB.instantiate("LiberaPointSource")
@@ -206,7 +206,7 @@ func check_dependencies() -> bool:
 	var package := FileAccess.get_file_as_bytes("res://dependency-check.godot.lfxp")
 	if not check(not package.is_empty(), "dependency-check.godot.lfxp exists"):
 		return false
-	var problems: PackedStringArray = ClassDB.class_call_static("LiberaEffectPlayer", "check_package_dependencies", package)
+	var problems: PackedStringArray = ClassDB.class_call_static("LiberaFxEffect", "check_package_dependencies", package)
 	var text := "\n".join(problems)
 	return check(problems.size() == 2 and text.contains("res://liberafx_missing/gone.tres") and text.contains("Lantern Glass") and
 			not text.contains("res://liberafx.gdextension") and not text.contains("builtin:") and not text.contains("Candle Flame"),

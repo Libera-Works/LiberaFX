@@ -77,9 +77,9 @@ func run() -> void:
 		source.position = to_godot(lamps[lamp_name]["hook"])
 		root.add_child(source)
 		lamps[lamp_name]["node"] = source
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
-	if not check(player.play_package(bytes) == 0, "Play shared-chains"):
+	if not check(player._play_package(bytes) == 0, "Play shared-chains"):
 		return
 	if not await frames(player, 60, true):
 		return

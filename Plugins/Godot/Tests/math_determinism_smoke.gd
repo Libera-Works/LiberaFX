@@ -16,7 +16,7 @@ func run() -> void:
 			push_error("FAIL: extension library not loaded")
 			quit(1)
 			return
-	var report: Dictionary = ClassDB.class_call_static("LiberaEffectPlayer", "math_determinism_check")
+	var report: Dictionary = ClassDB.class_call_static("LiberaFxEffect", "math_determinism_check")
 	print("OBS math determinism ", report)
 	if report.get("matches", false) and report.get("contraction_off", false):
 		print("PASS: Godot's Core build reproduces the golden math and VM operation bits")

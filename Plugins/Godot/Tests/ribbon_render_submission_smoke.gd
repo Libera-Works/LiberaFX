@@ -16,7 +16,7 @@ func run() -> void:
 	var package := FileAccess.get_file_as_bytes("res://ribbon.lfxp")
 	if not check(not package.is_empty(), "Synthetic Ribbon package is available"):
 		return
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	if not check(player != null, "Extension class loaded"):
 		return
 	root.add_child(player)
@@ -29,10 +29,10 @@ func run() -> void:
 			ImageTexture.create_from_image(image)) == 0,
 			"Ribbon texture binding is accepted"):
 		return
-	if not check(player.play_package(package) == 0, "Ribbon package loads"):
+	if not check(player._play_package(package) == 0, "Ribbon package loads"):
 		return
 	player.set_process(false)
-	if not check(player.advance(0.0) == 0 and player.advance(0.1) == 0,
+	if not check(player._advance(0.0) == 0 and player._advance(0.1) == 0,
 			"Ribbon creates and then updates its dynamic mesh surface"):
 		return
 	var stats: Dictionary = player.get_render_stats()

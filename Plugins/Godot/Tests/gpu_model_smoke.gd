@@ -27,11 +27,11 @@ func run() -> void:
 	root.add_child(camera)
 	camera.position = Vector3(0, 1, 10)
 	camera.make_current()
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
 	if not check(player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", BoxMesh.new()) == 0, "Cube binds"):
 		return
-	if not check(player.play_package(bytes) == 0, "Play the GPU model package: " + player.get_gpu_error()):
+	if not check(player._play_package(bytes) == 0, "Play the GPU model package: " + player.get_gpu_error()):
 		return
 	for frame in 30:
 		await process_frame

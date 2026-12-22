@@ -1,7 +1,7 @@
 ## LIBERA FX statistics overlay (#128, docs/site/limits-and-costs.md).
-## Add this script to a CanvasLayer. It lists every LiberaEffectPlayer under `root_path` (the whole scene when empty)
+## Add this script to a CanvasLayer. It lists every LiberaFxEffect under `root_path` (the whole scene when empty)
 ## with its CPU time, particles, memory and the counters that are not zero (drops, truncations, skips), each with the
-## limit that caused it. It reads get_effect_statistics() twice a second; remove the layer for shipping builds.
+## limit that caused it. It reads get_statistics() twice a second; remove the layer for shipping builds.
 extends CanvasLayer
 
 @export var root_path: NodePath
@@ -32,7 +32,7 @@ func _process(delta: float) -> void:
 		return
 	var lines: PackedStringArray = []
 	for player in _players(root):
-		var stats: Dictionary = player.get_effect_statistics()
+		var stats: Dictionary = player.get_statistics()
 		if stats.is_empty():
 			continue
 		lines.append("%s  CPU %.3f ms (max %.3f)  particles %d/%d  %.1f KiB  GPU %d slots %.1f KiB" % [
@@ -56,7 +56,7 @@ func _process(delta: float) -> void:
 
 func _players(node: Node) -> Array:
 	var found := []
-	if node.has_method("get_effect_statistics") and node.is_class("LiberaEffectPlayer"):
+	if node.has_method("get_statistics") and node.is_class("LiberaFxEffect"):
 		found.append(node)
 	for child in node.get_children():
 		found.append_array(_players(child))

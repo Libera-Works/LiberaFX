@@ -84,7 +84,7 @@ public:
     // #257: the three numbers the player reports every frame (renderStats' ribbon_vertices,
     // cpu_particle_active_records, draw_skips), without building the dictionary.
     void engineCounts(std::uint64_t& ribbonVertices, std::uint64_t& cpuActiveRecords, std::uint64_t& drawSkips) const;
-    // #88: the particle-topology Ribbon renderers (LiberaEffectPlayer::get_topology_ribbons).
+    // #88: the particle-topology Ribbon renderers (LiberaFxEffect::get_topology_ribbons).
     auto topologyRibbons() const -> godot::Dictionary;
     // #135: skip render data of draws outside the camera's frustum (false = always build, debugging); per-draw state.
     void setSkipUnseenDraws(bool skip) noexcept { skipUnseen_ = skip; }

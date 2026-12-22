@@ -42,9 +42,9 @@ func run() -> void:
 	root.add_child(camera)
 	camera.position = Vector3(0, 1, 10)
 	camera.make_current()
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	holder.add_child(player)
-	if not check(player.play_package(bytes) == 0, "Play: " + player.get_gpu_error()):
+	if not check(player._play_package(bytes) == 0, "Play: " + player.get_gpu_error()):
 		return
 	# Swarm has 64 slots, Copy 16.
 	var swarm := -1

@@ -126,9 +126,9 @@ func build(copies: Array, view: Dictionary) -> Dictionary:
 		var owner := Node3D.new()
 		owner.position = item.base
 		viewport.add_child(owner)
-		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 		owner.add_child(player)
-		if player.play_package(packages_cache[item.package]) != 0 or not player.is_playing():
+		if player._play_package(packages_cache[item.package]) != 0 or not player.is_playing():
 			push_error("FAIL %s: package %s does not play" % [item.name, item.package])
 			failures += 1
 		player.set_process(false)
@@ -140,7 +140,7 @@ func build(copies: Array, view: Dictionary) -> Dictionary:
 func capture(scene: Dictionary) -> Image:
 	for i in range(4):
 		for player in scene.players:
-			player.advance(1.0 / 60.0)
+			player._advance(1.0 / 60.0)
 		await process_frame
 	await RenderingServer.frame_post_draw
 	return load("res://liberafx_test_capture.gd").save(scene.viewport.get_texture().get_image(), "scene-viewport")

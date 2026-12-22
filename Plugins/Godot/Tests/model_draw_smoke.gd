@@ -18,28 +18,28 @@ func run() -> void:
 			"Spawnable ModelDraw fixture and IDs are available"):
 		return
 
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	if not check(player != null, "Extension class loaded"):
 		return
 	root.add_child(player)
 
 	var asset_identity := "/Engine/BasicShapes/Cube.Cube"
-	if not check(player.play_package(package) != 0 and not player.is_playing(),
+	if not check(player._play_package(package) != 0 and not player.is_playing(),
 			"Missing Mesh binding is rejected explicitly"):
 		return
 	var mesh := BoxMesh.new()
 	if not check(player.set_mesh_binding(asset_identity, mesh) == 0,
 			"Explicit in-memory Mesh binding is accepted"):
 		return
-	if not check(player.play_package(package) == 0, "Spawnable ModelDraw package loads"):
+	if not check(player._play_package(package) == 0, "Spawnable ModelDraw package loads"):
 		return
 	player.set_process(false)
-	if not check(player.advance(0.01) == 0, "Root package starts"):
+	if not check(player._advance(0.01) == 0, "Root package starts"):
 		return
-	if not check(player.dispatch_signal(str(identities["rootSignalNodeId"])) == 0,
+	if not check(player._dispatch_signal(str(identities["rootSignalNodeId"])) == 0,
 			"Fixture signal spawns the child scope"):
 		return
-	if not check(player.advance(0.25) == 0, "Root and spawned scopes advance"):
+	if not check(player._advance(0.25) == 0, "Root and spawned scopes advance"):
 		return
 
 	var root_scope: Node3D

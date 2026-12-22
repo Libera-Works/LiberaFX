@@ -93,7 +93,7 @@ void reportPackageDependencies(const SpawnablePackage& package, const std::uint8
     for (const auto& problem : checkPackageDependencies(package)) godot::UtilityFunctions::push_warning(String("LIBERA FX: ") + problem);
 }
 
-PackedStringArray LiberaEffectPlayer::check_package_dependencies(const godot::PackedByteArray& bytes)
+PackedStringArray LiberaFxEffect::check_package_dependencies(const godot::PackedByteArray& bytes)
 {
     auto package = SpawnablePackage{};
     if (bytes.is_empty() || liberafx::loadSpawnablePackage(bytes.ptr(), static_cast<std::size_t>(bytes.size()), package) != Result::Ok)

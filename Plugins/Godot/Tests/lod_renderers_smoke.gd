@@ -78,14 +78,14 @@ func views() -> void:
 	near_view.add_child(light)
 	var owner := Node3D.new()
 	near_view.add_child(owner)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	owner.add_child(player)
-	if player.play_package(package) != 0 or not player.is_playing():
+	if player._play_package(package) != 0 or not player.is_playing():
 		fail("quality-lod-views.lfxp does not play")
 		return
 	player.set_process(false)
 	for i in range(6):
-		player.advance(1.0 / 60.0)
+		player._advance(1.0 / 60.0)
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var near_image := near_view.get_texture().get_image()
@@ -163,10 +163,10 @@ func slot(name: String) -> void:
 	if not ClassDB.class_call_static("LiberaRenderTargets", "register_render_target", SLOT, texture):
 		fail(name + ": the game texture is not registered for the slot")
 		return
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	viewport.add_child(player)
 	bind(player)
-	if player.play_package(package) != 0 or not player.is_playing():
+	if player._play_package(package) != 0 or not player.is_playing():
 		fail(name + ": does not play")
 		return
 	player.set_process(false)
@@ -174,7 +174,7 @@ func slot(name: String) -> void:
 	for distance in [5.0, 40.0]:
 		camera.position = Vector3(0, 0, distance)
 		for i in range(60):
-			player.advance(1.0 / 30.0)
+			player._advance(1.0 / 30.0)
 			await process_frame
 		await process_frame
 		await RenderingServer.frame_post_draw

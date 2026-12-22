@@ -35,18 +35,18 @@ func run() -> void:
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 4.0
 	camera.current = true
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	viewport.add_child(player)
-	if not check(player.play_package(FileAccess.get_file_as_bytes("res://SpriteFlipbook.lfxp")) == 0, "Sprite flipbook package failed: " + player.get_gpu_error()):
+	if not check(player._play_package(FileAccess.get_file_as_bytes("res://SpriteFlipbook.lfxp")) == 0, "Sprite flipbook package failed: " + player.get_gpu_error()):
 		return
 	player.set_process(false)
-	if not check(player.advance(0.5) == 0, "Advance failed: " + player.get_gpu_error()):
+	if not check(player._advance(0.5) == 0, "Advance failed: " + player.get_gpu_error()):
 		return
 	await process_frame
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var first := centre(viewport)
-	if not check(player.advance(1.0) == 0, "Advance failed: " + player.get_gpu_error()):
+	if not check(player._advance(1.0) == 0, "Advance failed: " + player.get_gpu_error()):
 		return
 	await process_frame
 	await process_frame

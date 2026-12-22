@@ -61,7 +61,7 @@ func run() -> void:
 	var target: String = created["target"]
 	var listed: Array = endpoint.list_instances()
 	if not check(listed.size() == 1 and listed[0]["target"] == target and listed[0]["player"] != null and
-			listed[0]["player"].is_playing(), "The live playback is a real playing LiberaEffectPlayer"):
+			listed[0]["player"].is_playing(), "The live playback is a real playing LiberaFxEffect"):
 		return
 	var original: Object = listed[0]["player"]
 

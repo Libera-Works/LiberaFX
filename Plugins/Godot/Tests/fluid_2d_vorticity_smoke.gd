@@ -13,20 +13,20 @@ func run() -> void:
 		return
 	var owner := Node3D.new()
 	root.add_child(owner)
-	var baseline: Variant = ClassDB.instantiate("LiberaEffectPlayer")
-	var confined: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var baseline: Variant = ClassDB.instantiate("LiberaFxEffect")
+	var confined: Variant = ClassDB.instantiate("LiberaFxEffect")
 	owner.add_child(baseline)
 	owner.add_child(confined)
 	baseline.set_process(false)
 	confined.set_process(false)
 	var base_package := FileAccess.get_file_as_bytes("res://fluid-only.lfxp")
 	var confined_package := FileAccess.get_file_as_bytes("res://vorticity.lfxp")
-	if not check(baseline.play_package(base_package) == 0, "Legacy fluid package loads: " + baseline.get_gpu_error()):
+	if not check(baseline._play_package(base_package) == 0, "Legacy fluid package loads: " + baseline.get_gpu_error()):
 		return
-	if not check(confined.play_package(confined_package) == 0, "Compiler vorticity package loads: " + confined.get_gpu_error()):
+	if not check(confined._play_package(confined_package) == 0, "Compiler vorticity package loads: " + confined.get_gpu_error()):
 		return
 	for step in range(30):
-		if not check(baseline.advance(1.0 / 60.0) == 0 and confined.advance(1.0 / 60.0) == 0, "Both fields advance"):
+		if not check(baseline._advance(1.0 / 60.0) == 0 and confined._advance(1.0 / 60.0) == 0, "Both fields advance"):
 			return
 	await RenderingServer.frame_post_draw
 	var original: Dictionary = baseline._test_read_fluid_fields()
@@ -54,13 +54,13 @@ func run() -> void:
 	if not check(maximum_difference > 0.000001, "Confinement changes velocity relative to zero-strength control"):
 		return
 	baseline.stop()
-	if not check(confined.advance(0.0) == 0, "Stopping a different owner leaves confined storage valid"):
+	if not check(confined._advance(0.0) == 0, "Stopping a different owner leaves confined storage valid"):
 		return
 	var held: Dictionary = confined._test_read_fluid_fields()
 	if not check(held.velocity == after, "Paused confined field survives other owner retirement"):
 		return
 	confined.stop()
-	if not check(confined.play_package(confined_package) == 0 and confined.advance(0.0) == 0, "Confined effect restarts"):
+	if not check(confined._play_package(confined_package) == 0 and confined._advance(0.0) == 0, "Confined effect restarts"):
 		return
 	var restarted: Dictionary = confined._test_read_fluid_fields()
 	for value in restarted.velocity:

@@ -43,7 +43,7 @@ func load_fixture(player: Variant, name: String) -> bool:
 			atlas_texture = ImageTexture.create_from_image(atlas)
 	if atlas_texture != null:
 		player.set_texture_binding(ATLAS, atlas_texture)
-	return check(player.play_package(bytes) == 0, "%s: plays" % name)
+	return check(player._play_package(bytes) == 0, "%s: plays" % name)
 
 
 # The GPU sprite draws the players' renderers made alone, plus the batches they hold now (cpu_sprite_gpu_draws).
@@ -91,7 +91,7 @@ func dead_particles() -> void:
 		var holder := Node3D.new()
 		holder.position = Vector3(x, 0, 0)
 		root.add_child(holder)
-		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 		holder.add_child(player)
 		if not load_fixture(player, "DistortionShockwave"):
 			return
@@ -99,7 +99,7 @@ func dead_particles() -> void:
 		players.append(player)
 	players[0]._test_set_draw_batching(true)
 	for step in range(120):
-		players[0].advance_together([players[1]], 1.0 / 60.0)
+		players[0]._advance_together([players[1]], 1.0 / 60.0)
 		await process_frame
 		if step != 30 and step != 119:
 			continue
@@ -148,7 +148,7 @@ func run() -> void:
 		holder.position = entry[1]
 		holder.rotation = Vector3(0, entry[2], 0)
 		root.add_child(holder)
-		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 		holder.add_child(player)
 		if not load_fixture(player, entry[0]):
 			quit(1)
@@ -166,7 +166,7 @@ func run() -> void:
 			var holder := Node3D.new()
 			holder.position = entry[1]
 			root.add_child(holder)
-			var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+			var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 			holder.add_child(player)
 			if not load_fixture(player, "engine-fountain-time-1k"):
 				quit(1)
@@ -178,7 +178,7 @@ func run() -> void:
 			others.append(player)
 		if step == 70:
 			alone_before = gpu_draws(players)
-		if players[0].advance_together(others, 1.0 / 60.0) != 0:
+		if players[0]._advance_together(others, 1.0 / 60.0) != 0:
 			check(false, "advances together")
 			break
 		await process_frame
@@ -205,7 +205,7 @@ func run() -> void:
 		check(draws == alone_before, "batched members draw nothing alone (%d GPU draws, %d ten steps before)" % [draws, alone_before])
 		# The same particles drawn alone: a zero step re-renders without simulating.
 		players[0]._test_set_draw_batching(false)
-		players[0].advance_together(others, 0.0)
+		players[0]._advance_together(others, 0.0)
 		await process_frame
 		var off := await picture()
 		off.save_png(ProjectSettings.globalize_path("res://batching_off.png"))
@@ -219,7 +219,7 @@ func run() -> void:
 		# Back on: the batches return (the first frame only enrols the members, which draw themselves; the next one batches).
 		players[0]._test_set_draw_batching(true)
 		for step in 2:
-			players[0].advance_together(others, 0.0)
+			players[0]._advance_together(others, 0.0)
 			await process_frame
 		var again := await picture()
 		check(int(players[0]._test_draw_batching().get("batches", 0)) == 3, "batches return")
@@ -228,7 +228,7 @@ func run() -> void:
 		# The time as a material parameter: each age its own material, the same picture.
 		players[0]._test_set_time_per_particle(false)
 		for step in 2:
-			players[0].advance_together(others, 0.0)
+			players[0]._advance_together(others, 0.0)
 			await process_frame
 		var reference := await picture()
 		reference.save_png(ProjectSettings.globalize_path("res://batching_time_parameter.png"))

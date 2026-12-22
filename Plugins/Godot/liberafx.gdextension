@@ -9,4 +9,4 @@ linux.x86_64 = "./bin/libliberafx_godot.so"
 macos.arm64 = "./bin/libliberafx_godot.dylib"
 
 [icons]
-LiberaEffectPlayer = "./icon.png"
+LiberaFxEffect = "./icon.png"

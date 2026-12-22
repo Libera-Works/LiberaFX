@@ -677,7 +677,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         }
         return Result::Ok;
     }
-    // #109: Scalability in the Render Graph follows the player's quality_tier (High when not set).
+    // #109: Scalability in the Render Graph follows the player's quality_tier_override (High when not set).
     if (result == Result::Ok) result = renderable.renderEvaluator->setQuality(host.hostQuality());
     if (result == Result::Ok) result = renderable.renderEvaluator->evaluate(renderable.renderParticles.data(), sourceCount,
         customStride ? renderable.renderCustom.data() : nullptr, customStride, renderable.renderOutputs.data());

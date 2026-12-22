@@ -312,19 +312,19 @@ func play(scene: Dictionary, name: String) -> Variant:
 	var package := FileAccess.get_file_as_bytes("res://" + name + ".lfxp")
 	if not check(not package.is_empty(), name + ": compiler fixture exists"):
 		return null
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	if not check(player != null, name + ": extension class loaded"):
 		return null
 	scene.viewport.add_child(player)
 	if name.begins_with("slot-") and not check(bind(player), name + ": assets bind"):
 		return null
-	if not check(player.play_package(package) == 0 and player.is_playing(), name + ": package loads and plays"):
+	if not check(player._play_package(package) == 0 and player.is_playing(), name + ": package loads and plays"):
 		return null
 	player.set_process(false)
 	# GPU particles emit one per second: advance past the first births.
 	var steps := 120
 	for i in range(steps):
-		if not check(player.advance(2.0 / steps) == 0, name + ": package advances"):
+		if not check(player._advance(2.0 / steps) == 0, name + ": package advances"):
 			return null
 		await process_frame
 	await process_frame

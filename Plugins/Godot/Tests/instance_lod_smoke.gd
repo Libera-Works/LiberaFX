@@ -53,13 +53,13 @@ func run() -> void:
 
 	var owner := Node3D.new()
 	here_view.add_child(owner)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	owner.add_child(player)
-	if player.play_package(package) != 0 or not player.is_playing():
+	if player._play_package(package) != 0 or not player.is_playing():
 		fail("instance-lod.lfxp does not play")
 	player.set_process(false)
 	for i in range(6):
-		player.advance(1.0 / 60.0)
+		player._advance(1.0 / 60.0)
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var here_image := here_view.get_texture().get_image()

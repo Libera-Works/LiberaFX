@@ -43,9 +43,9 @@ func run() -> void:
 	camera.make_current()
 	var owner := Node3D.new()
 	viewport.add_child(owner)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	owner.add_child(player)
-	if player.play_package(bytes) != 0 or not player.is_playing():
+	if player._play_package(bytes) != 0 or not player.is_playing():
 		push_error("FAIL: draw-order.lfxp does not play")
 		quit(1)
 		return
@@ -69,7 +69,7 @@ func run() -> void:
 	check(int(away.draws_skipping) == 2, "out of view: both cards skipping")
 	check(states(player).has("skipped (not visible)"), "out of view: state skipped (not visible)")
 	# #128: the skips reach the effect statistics, with no limit (a skip is not a loss).
-	var effect: Dictionary = player.get_effect_statistics()
+	var effect: Dictionary = player.get_statistics()
 	var skips: Dictionary = effect.counters.visibilitySkips
 	check(int(skips.value) >= 8 and String(skips.limit).is_empty(), "statistics count the skips (%s)" % skips)
 	check(int(effect.advance_count) > 0 and float(effect.cpu_ms_max) >= 0.0, "statistics time the advances (%s)" % effect)
@@ -120,9 +120,9 @@ func metaball_views() -> void:
 		cameras.append(camera)
 	var owner := Node3D.new()
 	cameras[0].get_viewport().add_child(owner)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	owner.add_child(player)
-	if player.play_package(FileAccess.get_file_as_bytes("res://per-view-metaball.lfxp")) != 0 or not player.is_playing():
+	if player._play_package(FileAccess.get_file_as_bytes("res://per-view-metaball.lfxp")) != 0 or not player.is_playing():
 		check(false, "per-view-metaball.lfxp plays")
 		return
 	player.set_process(false)
@@ -143,7 +143,7 @@ func metaball_views() -> void:
 
 func frames(player: Variant, count: int) -> void:
 	for index in count:
-		player.advance(1.0 / 60.0)
+		player._advance(1.0 / 60.0)
 		await process_frame
 
 

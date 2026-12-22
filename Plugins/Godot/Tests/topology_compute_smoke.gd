@@ -35,11 +35,11 @@ func run() -> void:
 			return
 		var pair: Array = []
 		for backend in [0, 1]:
-			var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+			var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 			root.add_child(player)
 			player.topology_backend = backend
 			player.set_texture_binding("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture", white)
-			if not check(player.play_package(bytes) == 0, "Play " + name + ": " + player.get_gpu_error()):
+			if not check(player._play_package(bytes) == 0, "Play " + name + ": " + player.get_gpu_error()):
 				return
 			player.set_process(false)
 			pair.append(player)
@@ -50,7 +50,7 @@ func run() -> void:
 	for step in 60:
 		for pair in pairs:
 			for player in pair:
-				if not check(player.advance(1.0 / 60.0) == 0, "Advance"):
+				if not check(player._advance(1.0 / 60.0) == 0, "Advance"):
 					return
 		for i in names.size():
 			var cpu: Dictionary = pairs[i][0].get_topology_ribbons()

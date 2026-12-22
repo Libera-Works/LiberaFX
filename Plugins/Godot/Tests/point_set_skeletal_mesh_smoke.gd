@@ -67,11 +67,11 @@ func run() -> void:
 	instance.skeleton = instance.get_path_to(skeleton)
 	skeleton.set_bone_pose_position(0, Vector3(0, 2, 0))
 	instance.set_blend_shape_value(0, 1.0)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	holder.add_child(player)
 	if not check(player.set_mesh_binding(IDENTITY, mesh) == 0, "Bind the skeletal mesh"):
 		return
-	if not check(player.play_package(bytes) == 0, "Play: " + player.get_gpu_error()):
+	if not check(player._play_package(bytes) == 0, "Play: " + player.get_gpu_error()):
 		return
 	# 500 ms of 1/60 s frames (the runner's --fixed-fps 60).
 	for _frame in 30:
@@ -133,11 +133,11 @@ func bone_groups() -> bool:
 	instance.skin = skin
 	skeleton.add_child(instance)
 	instance.skeleton = instance.get_path_to(skeleton)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	holder.add_child(player)
 	if not check(player.set_mesh_binding(IDENTITY, mesh) == 0, "Bind the two-bone mesh"):
 		return false
-	if not check(player.play_package(bytes) == 0, "Play bone groups: " + player.get_gpu_error()):
+	if not check(player._play_package(bytes) == 0, "Play bone groups: " + player.get_gpu_error()):
 		return false
 	# 500 ms of 1/60 s frames (the runner's --fixed-fps 60).
 	for _frame in 30:

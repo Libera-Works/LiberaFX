@@ -79,7 +79,7 @@ auto gameHasAsset(host::EngineAssetKind kind, std::string_view identity, const g
         while (!pending.empty()) {
             auto* node = pending.back();
             pending.pop_back();
-            if (auto* player = godot::Object::cast_to<LiberaEffectPlayer>(node);
+            if (auto* player = godot::Object::cast_to<LiberaFxEffect>(node);
                 player && player->hasResourceBinding(kind, key))
                 return true;
             for (auto index = node->get_child_count(true) - 1; index >= 0; --index)
@@ -89,7 +89,7 @@ auto gameHasAsset(host::EngineAssetKind kind, std::string_view identity, const g
     return projectResource(kind, identity).is_valid();
 }
 
-void bindTransferredResources(LiberaEffectPlayer& player, const PlayedPackage& played)
+void bindTransferredResources(LiberaFxEffect& player, const PlayedPackage& played)
 {
     if (!played.assetOverride) return;
     auto references = std::vector<host::EngineAssetReference>{};

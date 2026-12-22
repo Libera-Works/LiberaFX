@@ -64,9 +64,9 @@ func run() -> void:
 	var bytes := FileAccess.get_file_as_bytes("res://visual-check.lfxp")
 	if not check(not bytes.is_empty(), "visual-check.lfxp exists"):
 		return
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
-	var played: int = player.play_package(bytes)
+	var played: int = player._play_package(bytes)
 	if not check(played == 0, "Play visual-check: %d %s" % [played, player.get_gpu_error()]):
 		return
 

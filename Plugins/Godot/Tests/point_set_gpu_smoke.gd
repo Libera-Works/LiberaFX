@@ -53,9 +53,9 @@ func run_fixture(file: String, mode: Mode, soft := "", scale := 1.0) -> bool:
 	bytes[28] = 0 # Root GPU particles need a manually ended root, as on Unreal.
 	var library: Resource = null
 	if not soft.is_empty():
-		var waiting: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		var waiting: Variant = ClassDB.instantiate("LiberaFxEffect")
 		root.add_child(waiting)
-		var refused: int = waiting.play_package(bytes)
+		var refused: int = waiting._play_package(bytes)
 		var why: String = waiting.get_gpu_error()
 		waiting.queue_free()
 		# (The swap run comes after the first soft run, whose library stays registered in the resource cache.)
@@ -83,9 +83,9 @@ func run_fixture(file: String, mode: Mode, soft := "", scale := 1.0) -> bool:
 	root.add_child(camera)
 	camera.position = Vector3(0, 1, 10)
 	camera.make_current()
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	holder.add_child(player)
-	if not check(player.play_package(bytes) == 0, "Play: " + player.get_gpu_error()):
+	if not check(player._play_package(bytes) == 0, "Play: " + player.get_gpu_error()):
 		return false
 	# 500 ms of 1/60 s frames (the runner's --fixed-fps 60).
 	for _frame in 30:

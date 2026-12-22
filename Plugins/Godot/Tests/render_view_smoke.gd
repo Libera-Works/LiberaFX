@@ -65,9 +65,9 @@ func run() -> void:
 	game_view.add_child(owner)
 	var players := []
 	for name in ["render-view-game", "render-view-minimap"]:
-		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 		owner.add_child(player)
-		if player.play_package(packages[name]) != 0 or not player.is_playing():
+		if player._play_package(packages[name]) != 0 or not player.is_playing():
 			fail("package %s does not play" % name)
 		player.set_process(false)
 		players.append(player)
@@ -75,7 +75,7 @@ func run() -> void:
 
 	for i in range(4):
 		for player in players:
-			player.advance(1.0 / 60.0)
+			player._advance(1.0 / 60.0)
 		await process_frame
 	await RenderingServer.frame_post_draw
 

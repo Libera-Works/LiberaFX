@@ -29,16 +29,16 @@ func run() -> void:
 	viewport.add_child(camera)
 	var owner := Node3D.new()
 	viewport.add_child(owner)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	owner.add_child(player)
 	for restart in range(2):
-		if not check(player.play_package(bytes) == 0, "Nested CPU package starts"):
+		if not check(player._play_package(bytes) == 0, "Nested CPU package starts"):
 			return
 		player.set_process(false)
-		if not check(player.advance(0.0) == 0, "Nested start advances"):
+		if not check(player._advance(0.0) == 0, "Nested start advances"):
 			return
 		for tick in range(30):
-			if not check(player.advance(0.1) == 0, "Scoped CPU advances"):
+			if not check(player._advance(0.1) == 0, "Scoped CPU advances"):
 				return
 		var stats: Dictionary = player.get_render_stats()
 		if not check(player.is_playing() and stats.get("cpu_multimesh_batches", 0) == 1 and
@@ -59,7 +59,7 @@ func run() -> void:
 		for tick in range(15):
 			if not player.is_playing():
 				break
-			if not check(player.advance(0.1) == 0, "CPU particles finish naturally"):
+			if not check(player._advance(0.1) == 0, "CPU particles finish naturally"):
 				return
 		if not check(not player.is_playing() and render_state_retired(player.get_render_stats()),
 				"Natural particle death retires both nested scopes and their render state"):

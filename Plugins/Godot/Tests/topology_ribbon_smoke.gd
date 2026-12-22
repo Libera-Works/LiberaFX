@@ -36,16 +36,16 @@ func run() -> void:
 		var bytes := FileAccess.get_file_as_bytes("res://" + name + ".lfxp")
 		if not check(not bytes.is_empty(), "Fixture " + name + " exists"):
 			return
-		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 		root.add_child(player)
 		player.set_texture_binding("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture", white)
-		if not check(player.play_package(bytes) == 0, "Play " + name + ": " + player.get_gpu_error()):
+		if not check(player._play_package(bytes) == 0, "Play " + name + ": " + player.get_gpu_error()):
 			return
 		player.set_process(false)
 		players.append(player)
 	for step in 120:
 		for player in players:
-			if not check(player.advance(1.0 / 60.0) == 0, "Advance " + names[players.find(player)]):
+			if not check(player._advance(1.0 / 60.0) == 0, "Advance " + names[players.find(player)]):
 				return
 	var vertices: Array = []
 	for i in names.size():

@@ -10,19 +10,19 @@ const GAME := """extends Node
 const GpuParticles := preload("res://gpu_particles.generated.gd")
 
 func particles(file: String) -> PackedByteArray:
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	add_child(player)
 	var bytes := FileAccess.get_file_as_bytes("res://effects/" + file)
 	if bytes.is_empty():
 		print("GAME_FAILED: no ", file)
 		return bytes
 	bytes[28] = 0
-	if player.play_package(bytes) != 0:
+	if player._play_package(bytes) != 0:
 		print("GAME_REFUSED: ", player.get_gpu_error())
 		return PackedByteArray()
 	player.set_process(false) # playing turns it on: the steps are made by hand
 	for frame in 40:
-		if player.advance(1.0 / 60.0) != 0:
+		if player._advance(1.0 / 60.0) != 0:
 			print("GAME_FAILED: ", player.get_gpu_error())
 			return PackedByteArray()
 		await get_tree().process_frame

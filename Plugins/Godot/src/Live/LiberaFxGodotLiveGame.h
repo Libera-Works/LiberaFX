@@ -15,7 +15,7 @@ class LiveGameEndpoint;
 
 namespace liberafx::godot_adapter {
 
-class LiberaEffectPlayer;
+class LiberaFxEffect;
 
 class LiberaLiveGameEndpoint final : public godot::Node3D {
     GDCLASS(LiberaLiveGameEndpoint, godot::Node3D)
@@ -46,7 +46,7 @@ protected:
 
 private:
     class Engine;
-    void applyBindings(LiberaEffectPlayer& player) const;
+    void applyBindings(LiberaFxEffect& player) const;
     bool developmentOptIn_ = false;
     godot::String isolatedSessionRoot_;
     godot::Dictionary resourceBindings_;

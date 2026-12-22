@@ -11,12 +11,12 @@ func run() -> void:
 	var player: Variant = load_player(owner)
 	player.set_process(false)
 	for mode: String in ["generated-fields", "generated-mask"]:
-		if not check(player.play_package(FileAccess.get_file_as_bytes("res://" + mode + ".lfxp")) == 0, mode + " package loads: " + player.get_gpu_error()):
+		if not check(player._play_package(FileAccess.get_file_as_bytes("res://" + mode + ".lfxp")) == 0, mode + " package loads: " + player.get_gpu_error()):
 			return
 		# The producer plane spans 100 units (fixture sizeScale): the consumer's position (0, -30, 0)
 		# samples uv (0.5, 0.2) and velocity is scaled by the plane size.
 		for frame in range(120):
-			if not check(player.advance(1.0 / 60.0) == 0, mode + " field consumer advances: " + player.get_gpu_error()):
+			if not check(player._advance(1.0 / 60.0) == 0, mode + " field consumer advances: " + player.get_gpu_error()):
 				return
 		var fields: Dictionary = player._test_read_fluid_fields()
 		var particles: Dictionary = player._test_read_gpu_particles(0)
@@ -38,7 +38,7 @@ func run() -> void:
 			if not check((state[17] != 0) == (density > .01), "Particle Alive matches the raw density threshold mask: " + str(density)):
 				return
 		player.stop()
-		if not check(player.play_package(FileAccess.get_file_as_bytes("res://" + mode + ".lfxp")) == 0 and player.advance(0.0) == 0, "Field consumer restarts cleanly"):
+		if not check(player._play_package(FileAccess.get_file_as_bytes("res://" + mode + ".lfxp")) == 0 and player._advance(0.0) == 0, "Field consumer restarts cleanly"):
 			return
 		var restarted: Dictionary = player._test_read_gpu_particles(0)
 		if not check(restarted.state[17] == 0, "Restart clears particle storage"):
@@ -47,10 +47,10 @@ func run() -> void:
 		print("PASS same-scope generated field consumer: ", mode)
 	# Local Field: B (spawned by A, spawned by the root) samples the root fluid and A's fluid,
 	# found by walking the parent instance ids. A missing producer fails B's spawn.
-	if not check(player.play_package(FileAccess.get_file_as_bytes("res://local-field-nested.lfxp")) == 0, "Nested Local Field package loads: " + player.get_gpu_error()):
+	if not check(player._play_package(FileAccess.get_file_as_bytes("res://local-field-nested.lfxp")) == 0, "Nested Local Field package loads: " + player.get_gpu_error()):
 		return
 	for frame in range(30):
-		if not check(player.advance(1.0 / 60.0) == 0, "Nested Local Field advances: " + player.get_gpu_error()):
+		if not check(player._advance(1.0 / 60.0) == 0, "Nested Local Field advances: " + player.get_gpu_error()):
 			return
 	var nested: Dictionary = player._test_read_gpu_particles(0)
 	if not check(nested.get("result", -1) == 0, "B's GPU particle runs with both ancestor fields: " + str(nested.get("result", -1))):

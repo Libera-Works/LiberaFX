@@ -63,15 +63,15 @@ void fragment() {
 
 	var local_stats := {}
 	for fixture in ["adapter", "opaque-mirrored-local", "model-mirrored-render"]:
-		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 		viewport.add_child(player)
 		if not check(player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", cube) == 0 and
 				player.set_mesh_binding("/Game/Tests/Transparent", far_away) == 0 and
-				player.play_package(FileAccess.get_file_as_bytes("res://%s.lfxp" % fixture)) == 0,
+				player._play_package(FileAccess.get_file_as_bytes("res://%s.lfxp" % fixture)) == 0,
 				"%s loads with a bound one-sided-culled cube" % fixture):
 			return
 		player.set_process(false)
-		if not check(player.advance(0.01) == 0, "%s advances" % fixture):
+		if not check(player._advance(0.01) == 0, "%s advances" % fixture):
 			return
 		var stats: Dictionary = player.get_render_stats()
 		print("OBS ", fixture, " stats: cpu batches ", stats.get("cpu_multimesh_batches"), ", mirrored batches ",

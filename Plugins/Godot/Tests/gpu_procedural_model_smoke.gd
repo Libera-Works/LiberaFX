@@ -25,9 +25,9 @@ func run() -> void:
 	root.add_child(camera)
 	camera.position = Vector3(0, 1, 10)
 	camera.make_current()
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
-	if not check(player.play_package(bytes) == 0, "Play the GPU procedural model package: " + player.get_gpu_error()):
+	if not check(player._play_package(bytes) == 0, "Play the GPU procedural model package: " + player.get_gpu_error()):
 		return
 	for frame in 60:
 		await process_frame

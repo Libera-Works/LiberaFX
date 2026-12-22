@@ -11,11 +11,11 @@ func run() -> void:
 	(viewport.get_child(0) as Camera3D).size = 4.0
 	var player: Variant = load_player(viewport)
 	var package := FileAccess.get_file_as_bytes("res://generated-output.lfxp")
-	if not check(player.play_package(package) == 0, "Generated resource package loads: " + player.get_gpu_error()):
+	if not check(player._play_package(package) == 0, "Generated resource package loads: " + player.get_gpu_error()):
 		return
 	player.set_process(false)
 	for step in range(30):
-		if not check(player.advance(1.0 / 60.0) == 0, "Generated resource frame advances: " + player.get_gpu_error()):
+		if not check(player._advance(1.0 / 60.0) == 0, "Generated resource frame advances: " + player.get_gpu_error()):
 			return
 	var generated: Dictionary = await capture(viewport, true)
 	# The program declares the generated DyeOutput slot (bound, as in Unreal); the sprite itself draws its
@@ -26,7 +26,7 @@ func run() -> void:
 	if not check(particles.get("result", -1) == 0, "Generated consumer has GPU particle storage"):
 		return
 	var peer: Variant = load_player(viewport)
-	if not check(peer.play_package(package) == 0, "Independent generated resource scope loads"):
+	if not check(peer._play_package(package) == 0, "Independent generated resource scope loads"):
 		return
 	peer.set_process(false)
 	player.stop()
@@ -34,24 +34,24 @@ func run() -> void:
 	if not check(blank.colored == 0, "Retirement clears the consumer; sibling source remains initially blank"):
 		return
 	for step in range(30):
-		if not check(peer.advance(1.0 / 60.0) == 0, "Sibling consumer survives producer retirement"):
+		if not check(peer._advance(1.0 / 60.0) == 0, "Sibling consumer survives producer retirement"):
 			return
 	var surviving: Dictionary = await capture(viewport, true)
 	if not check(surviving.colored == generated.colored, "Independent scope has the same deterministic output"):
 		return
 	peer.stop()
-	if not check(player.play_package(package) == 0 and player.advance(0.0) == 0, "Generated resource scope restarts"):
+	if not check(player._play_package(package) == 0 and player._advance(0.0) == 0, "Generated resource scope restarts"):
 		return
 	player.set_process(false)
 	var restarted: Dictionary = await capture(viewport, true)
 	if not check(restarted.colored == 0, "Restart clears generated storage"):
 		return
 	player.stop()
-	if not check(player.play_package(FileAccess.get_file_as_bytes("res://fluid-only.lfxp")) == 0, "Automatic plane control loads"):
+	if not check(player._play_package(FileAccess.get_file_as_bytes("res://fluid-only.lfxp")) == 0, "Automatic plane control loads"):
 		return
 	player.set_process(false)
 	for step in range(30):
-		if not check(player.advance(1.0 / 60.0) == 0, "Control advances"):
+		if not check(player._advance(1.0 / 60.0) == 0, "Control advances"):
 			return
 	# The fixture plane is 100 m (sizeScale 100): frame it 100x wider so it lands where a 1 m plane would.
 	(viewport.get_child(0) as Camera3D).size = 400.0

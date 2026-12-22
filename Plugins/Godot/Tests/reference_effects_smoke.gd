@@ -32,9 +32,9 @@ func run() -> void:
 		if not check(not bytes.is_empty(), name + ".lfxp exists"):
 			return
 		var looping: bool = bytes[28] == 0
-		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 		root.add_child(player)
-		if not check(player.play_package(bytes) == 0, "Play " + name + ": " + player.get_gpu_error()):
+		if not check(player._play_package(bytes) == 0, "Play " + name + ": " + player.get_gpu_error()):
 			return
 		player.set_process(false)
 		var peak := 0
@@ -42,9 +42,9 @@ func run() -> void:
 			# A short one-shot (Hit Impact, 0.3 s) ends inside the second; it is not advanced after that.
 			if not player.is_playing():
 				break
-			if not check(player.advance(1.0 / 60.0) == 0, name + " advances (frame " + str(frame) + ")"):
+			if not check(player._advance(1.0 / 60.0) == 0, name + " advances (frame " + str(frame) + ")"):
 				return
-			peak = max(peak, int(player.get_effect_statistics().get("cpu_particles", 0)))
+			peak = max(peak, int(player.get_statistics().get("cpu_particles", 0)))
 		print("OBS: ", name, " peak CPU particles ", peak, " looping ", looping, " playing ", player.is_playing())
 		if not check(peak > 0, name + " makes CPU particles in its first second"):
 			return

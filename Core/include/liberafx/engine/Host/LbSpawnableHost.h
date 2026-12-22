@@ -218,6 +218,9 @@ public:
     // #290: a root property in effect coordinates. An Input Property: the value that holds now, the game's or else the
     // package's. An Output Property: the last completed step's (NotReady before the start). NotReady once stopped.
     Result gameProperty(const char* name, double values[16], std::uint8_t& width) const;
+    // #290: what the package declares for the value of that name, a property's or a valued Signal's (isWorld: it is a place
+    // in the world), or null. Valid as long as the host.
+    const NamedIoPort* gameValuePort(const char* name) const noexcept;
     // Back to the package's value, read by the next step.
     Result clearGameProperty(const char* name);
     Result setInstanceProperty(const SpawnableDebugTarget& target, const char* name,

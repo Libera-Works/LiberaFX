@@ -450,7 +450,7 @@ static func resolve_package_resources(bytes: PackedByteArray) -> Dictionary:
 	return resolved
 
 
-## Binds resolve_package_resources entries on an idle LiberaEffectPlayer.
+## Binds resolve_package_resources entries on an idle LiberaFxEffect.
 static func bind_resources(player: Node, entries: Dictionary) -> void:
 	for key in entries:
 		var res: Variant = entries[key]

@@ -18,15 +18,15 @@ func run() -> void:
 			return
 	var viewport := make_viewport()
 	var player: Variant = load_player(viewport)
-	if not check(player.play_package(FileAccess.get_file_as_bytes("res://fluid-world-large.lfxp")) == 0,
+	if not check(player._play_package(FileAccess.get_file_as_bytes("res://fluid-world-large.lfxp")) == 0,
 			"fluid-world-large loads: " + player.get_gpu_error()):
 		return
 	# Stepped by hand like Unreal's ticks (#188).
 	player.set_process(false)
-	if not check(player.advance(0.0) == 0, "Starts: " + player.get_gpu_error()):
+	if not check(player._advance(0.0) == 0, "Starts: " + player.get_gpu_error()):
 		return
 	for frame in range(66):
-		if not check(player.advance(1.0 / 30.0) == 0, "Advances: " + player.get_gpu_error()):
+		if not check(player._advance(1.0 / 30.0) == 0, "Advances: " + player.get_gpu_error()):
 			return
 	var fields: Dictionary = player._test_read_fluid_3d()
 	if not check(int(fields.get("result", -1)) == 0, "Published readback: " + str(fields.get("error", ""))):

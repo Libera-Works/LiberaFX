@@ -1,5 +1,6 @@
-// LiberaEffectPlayer (the Godot node that plays a package) and the shared effect world that advances
-// all players' native hosts in one frame. Methods: LiberaFxGodotPlayer.cpp (playback),
+// LiberaFxEffect (the node a user places: it plays a package) and the shared effect world that advances
+// all effects' native hosts in one frame. Methods: LiberaFxGodotPlayer.cpp (playback), LiberaFxGodotPlayerState.cpp
+// (#290: the package, play / finish / stop and the states),
 // LiberaFxGodotPlayerGameIo.cpp, LiberaFxGodotPlayerBindings.cpp, LiberaFxGodotPlayerTestHooks.cpp.
 #pragma once
 #include <chrono>
@@ -45,6 +46,7 @@
 #include <cmath>
 #include <cstring>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -80,10 +82,11 @@ using liberafx::SpawnableHost;
 using liberafx::SpawnableHostOptions;
 using liberafx::SpawnablePackage;
 
-// #88: the project setting LiberaEffectPlayer.topology_backend = -1 follows (0 Parent, 1 ComputeOnly).
+// #88: the project setting LiberaFxEffect.topology_backend = -1 follows (0 Parent, 1 ComputeOnly).
 inline constexpr auto kLbTopologyBackendSetting = "libera_fx/runtime/topology_backend";
 
-class LiberaEffectPlayer;
+class LiberaFxEffect;
+class LiberaFxGameIoEvent; // LiberaFxGodotGameIoEvent.h
 // LiberaFieldSource / LiberaFieldReceiver (LiberaFxGodotFieldNodes.cpp).
 void registerFieldNodes();
 void registerGameTagClasses(); // #289 LiberaGameTags (LiberaFxGodotPlayerGameTags.cpp)
@@ -109,7 +112,7 @@ class LiberaSharedEffectWorld final : public Node {
     bool mixedBasisWarned_ = false; // #162: one world = one basis
     // #233 (LiberaFxGodotPlayerBudget.cpp): the profile the budget came from (player id, its revision) and the views.
     uint64_t budgetPlayer_ = 0, budgetRevision_ = UINT64_MAX;
-    void beforeBudget(LiberaEffectPlayer* first);
+    void beforeBudget(LiberaFxEffect* first);
     std::vector<FieldPhysicsEvent> physics_;
     void applyPhysicsEvents();
     // #175: hands the newest scene depth to the effect world while one of the frames' effects collides with it.
@@ -152,26 +155,57 @@ public:
     }
     // #251: the effect world on Godot's WorkerThreadPool (LiberaFxGodotThreads.h).
     static EffectWorldOptions worldOptions();
-    bool queue(LiberaEffectPlayer& player, uint64_t generation, double time, double delta);
+    bool queue(LiberaFxEffect& player, uint64_t generation, double time, double delta);
     // #179: steps these players now, together, in one frame of this world (the editor preview's copies), so they
     // write and read World Fields together as game players do. Players queued by _process are left for _process.
-    int advance_now(const std::vector<LiberaEffectPlayer*>& players, double delta);
+    int advance_now(const std::vector<LiberaFxEffect*>& players, double delta);
     void _process(double delta) override;
 };
 
-class LiberaEffectPlayer final : public Node {
-    GDCLASS(LiberaEffectPlayer, Node)
+// #290 (docs/design/game-api.md): the one object of an effect. It is a Node3D: its transform is the Owner Matrix, and
+// hiding it or a parent hides the effect (the simulation goes on).
+class LiberaFxEffect final : public godot::Node3D {
+    GDCLASS(LiberaFxEffect, godot::Node3D)
 
     struct Playback final {
         host::PlaybackHost packageHost;
         std::unique_ptr<PackageRenderRenderer> renderer;
         std::unique_ptr<PackageGpuRenderer> gpu;
         double elapsed = 0;
-        double duration = -1;
         std::shared_ptr<const host::AssetOverride> assetOverride; // #141: the transferred package it plays
     };
 
 public:
+    // The same six in every engine, in this order. Paused is not a state: a paused effect is Playing or Ending.
+    enum State { STATE_IDLE = 0, STATE_LOADING, STATE_PLAYING, STATE_ENDING, STATE_FINISHED, STATE_FAILED };
+
+    // LiberaFxGodotPlayerState.cpp. The imported LiberaFxPackage; another one plays from the next play() on.
+    void set_package(const Ref<godot::Resource>& package);
+    Ref<godot::Resource> get_package() const { return package_; }
+    void set_autoplay(bool on) { autoplay_ = on; }
+    bool get_autoplay() const { return autoplay_; }
+    // Engine resources by the package's identity, applied at play(). They win over the package's own; a set_*_binding
+    // call wins over both.
+    void set_mesh_bindings(const Dictionary& bindings) { bindingMaps_[0] = bindings; }
+    Dictionary get_mesh_bindings() const { return bindingMaps_[0]; }
+    void set_texture_bindings(const Dictionary& bindings) { bindingMaps_[1] = bindings; }
+    Dictionary get_texture_bindings() const { return bindingMaps_[1]; }
+    void set_material_bindings(const Dictionary& bindings) { bindingMaps_[2] = bindings; }
+    Dictionary get_material_bindings() const { return bindingMaps_[2]; }
+    // From 0; goes on when paused; nothing when playing. Loading while a soft library of the package is not bound yet.
+    int play();
+    int restart();
+    // At once, everything goes; with a Signal an effect that listens to it gets it and ends by itself (#289).
+    int stop(const String& signal = String());
+    // The soft end: emission stops, Owner Destroy reaches the live instances, and once everything has ended On Destroy
+    // fires and the effect is finished. seconds (effect time): the latest end from now, 0 = now; negative = no limit.
+    int finish(double seconds = -1.0);
+    void set_paused(bool on);
+    bool get_paused() const { return Thread::is_main_thread() && paused_; }
+    State get_state() const;
+    // #153: capacity = hosts prepared now; the pool grows in chunks of that size up to the profile's preparedHostPool.
+    int prewarm(int capacity = 16, int workers = 4);
+
     int set_time_scale(double ratio);
     double get_time_scale() const { return timeScale_; }
     // #250: a fixed-step effect draws between its last two steps (one step behind, no stutter); off draws the last step.
@@ -185,27 +219,22 @@ public:
     int set_seed(std::int64_t seed);
     std::int64_t get_seed() const { return seed_; }
     std::int64_t get_instance_seed() const;
-    Dictionary get_effect_time() const;
+    double get_effect_time() const; // seconds; the last one once finished
     int set_coordinate_basis(int axisX, int axisY, int axisZ, double unitsPerMetre);
     PackedFloat64Array convert_coordinates(const PackedFloat64Array& values, int kind, bool toHost) const;
-    int set_game_spatial_property(const String& name, int kind, const PackedFloat64Array& values);
-    int play(const PackedByteArray& packageBytes, double duration)
-    {
-        return play_package(packageBytes, duration);
-    }
-
-    int play_package(const PackedByteArray& packageBytes, double duration);
+    int set_property_spatial(const String& name, int kind, const PackedFloat64Array& values);
+    // Previews and tests (_play_package, _advance, _advance_together): package bytes without a LiberaFxPackage. Replaces
+    // what plays; bytes that cannot play leave it playing.
+    int play_package(const PackedByteArray& packageBytes);
 
     int advance(double delta);
-    // #179: advances this player and `others` (LiberaEffectPlayers of the same tree) by delta in one frame of the
+    // #179: advances this player and `others` (LiberaFxEffects of the same tree) by delta in one frame of the
     // tree's shared world, so they meet in World Fields like game players; one the world cannot take advances alone.
     int advance_together(const godot::Array& others, double delta);
     // The frame this player adds to a shared world step: its host (null: advance on its own), clock and identity.
     SpawnableHost* begin_shared_step(double delta, uint64_t& generation, uint64_t& revision, double& time, Result& input);
 
     LiberaSharedEffectWorld* shared_world();
-    // #153: capacity = hosts prepared now; the pool grows in chunks of that size up to the profile's preparedHostPool.
-    int prewarm_package(const PackedByteArray& bytes, int capacity = 16, int workers = 4);
     SpawnableHost* shared_host(uint64_t generation, uint64_t revision);
     // #100: the native effect instance a LiberaFieldSource names in ignored_effects (null when not playing).
     const SpawnableHost* field_host() const { return playback_ && playback_->packageHost ? playback_->packageHost.get() : nullptr; }
@@ -213,14 +242,7 @@ public:
     // #290: complete_shared for a frame nobody asked for: a failure is an error in the log and ends the processing.
     void complete_shared_frame(uint64_t generation, double elapsed, Result result);
 
-    void stop();
-
-    int pause();
-
-    int resume();
-
-    bool is_paused() const { return Thread::is_main_thread() && paused_ && playback_ != nullptr; }
-
+    // Playing or Ending, paused or not.
     bool is_playing() const { return Thread::is_main_thread() && playback_ != nullptr; }
 
     // #141: true while this playback plays a package the editor transferred for its asset (debug builds).
@@ -343,42 +365,27 @@ public:
 
     Array get_game_io_ports() const;
 
-    int set_game_property(const String& name, const PackedFloat64Array& values);
-
-    int set_game_bool_property(const String& name, bool value)
-    {
-        auto lanes = PackedFloat64Array{};
-        lanes.push_back(value ? 1.0 : 0.0);
-        return set_game_property(name, lanes);
-    }
-
-    int fire_game_signal(const String& name);
-    // #196: signals that carry a value (docs/design/signal-values.md). values as they are (effect space, colours,
-    // scalars); _at and _spatial convert Godot coordinates once with the coordinate basis.
-    int fire_game_signal_value(const String& name, const PackedFloat64Array& values);
-    int fire_game_signal_at(const String& name, const godot::Vector3& position);
-    int fire_game_spatial_signal(const String& name, int kind, const PackedFloat64Array& values);
-    int fireGameSignalValue(const String& name, const PackedFloat64Array& values, int kind);
-
-    // The soft end: emission stops, Owner Destroy reaches the live instances, and once everything has ended On Destroy
-    // fires and the effect is finished. seconds (effect time): the latest end from now, 0 = now; negative = no limit.
-    // stop() is another operation: at once, without Owner Destroy or On Destroy.
-    int finish(double seconds = -1.0)
-    {
-        if (!Thread::is_main_thread() || !playback_ || !playback_->packageHost) return code(Result::NotReady);
-        return code(playback_->packageHost->finish(seconds));
-    }
-
-    int force_terminate()
-    {
-        if (!Thread::is_main_thread() || !playback_ || !playback_->packageHost) return code(Result::NotReady);
-        return code(playback_->packageHost->forceTerminate({}));
-    }
+    // #290: value is a bool, a number, a Vector2/3/4, a Color, a Transform3D or an array of numbers. What the port
+    // declares decides: a Vector3 for a World Position is a Godot position and a Transform3D for a Matrix a Godot
+    // transform, converted once; everything else, and every array of numbers, is in effect space.
+    int set_property(const String& name, const godot::Variant& value);
+    // An Input Property's value that holds now, or an Output Property's of the last step (null when there is none).
+    godot::Variant get_property(const String& name) const;
+    int clear_property(const String& name);
+    // A Signal, with its value when it carries one (#196, docs/design/signal-values.md).
+    int send_signal(const String& name, const godot::Variant& value = godot::Variant());
+    // values in Godot coordinates of the given kind (0 position .. 5 transform).
+    int send_signal_spatial(const String& name, int kind, const PackedFloat64Array& values);
 
     int force_terminate_child(const String& containerId, std::int64_t instanceId);
 
     int set_instance_property(const String& containerId, std::int64_t instanceId,
         const String& name, const PackedFloat64Array& values);
+
+    // The generation of a live child instance (it changes with every play), 0 when it does not live.
+    std::int64_t get_instance_target(const String& containerId, std::int64_t instanceId) const;
+    // In effect space, as set_instance_property takes them; empty when there is none.
+    PackedFloat64Array get_instance_property(const String& containerId, std::int64_t instanceId, const String& name) const;
 
     int fire_instance_signal(const String& containerId, std::int64_t instanceId, const String& name);
     // #196: kind -1 keeps the values as they are; 0-5 converts Godot coordinates (position .. transform).
@@ -444,8 +451,8 @@ public:
 
     NodePath get_camera_path() const { return cameraPath_; }
     // #109: Godot has no engine-wide effects quality, so the game sets the tier (0 Low … 4 Cinematic; -1 = not provided).
-    void set_quality_tier(int64_t tier) { qualityTier_ = tier < -1 ? -1 : tier > 4 ? 4 : static_cast<int>(tier); }
-    int64_t get_quality_tier() const { return qualityTier_; }
+    void set_quality_tier_override(int64_t tier) { qualityTier_ = tier < -1 ? -1 : tier > 4 ? 4 : static_cast<int>(tier); }
+    int64_t get_quality_tier_override() const { return qualityTier_; }
     // #146: this player's own tier, else the game's (LiberaFxQuality), else the profile default; -1 = not provided.
     int effectiveQualityTier() const noexcept;
     // #88: where CPU particle topologies are built (-1 = the project's libera_fx/runtime/topology_backend, 0 Parent,
@@ -509,13 +516,14 @@ public:
     godot::Dictionary get_render_stats() const;
     // #128 limits and costs: CPU time, particles, bytes, GPU capacity and bytes, vertices, instances, per system and
     // every counter with the limit that caused it (docs/site/limits-and-costs.md).
-    godot::Dictionary get_effect_statistics() const;
+    godot::Dictionary get_statistics() const;
     // #153: the shared world's prepared pools (hosts, active, idle, growths, exhausted, reserved/budget bytes).
     godot::Dictionary get_prepared_pool_statistics();
     // #153: frees idle prepared hosts of the shared world's pools down to `keep` each (0 = each pool's starting
     // capacity). Playing effects stay; the pools grow again when needed. For a loading screen or a scene change.
     bool trim_prepared_pools(int64_t keep = 0);
 
+    void _ready() override;
     void _process(double delta) override;
     void _exit_tree() override
     {
@@ -549,7 +557,22 @@ public:
     void set_point_set_splines(const String& slot, const godot::Array& paths);
     void set_point_set_points(const String& slot, const godot::PackedVector3Array& positions, const godot::PackedColorArray& colors);
 private:
-    // The owner's host transform: the nearest Node3D ancestor's global transform, moved by the preview offset.
+    // LiberaFxGodotPlayerState.cpp
+    int startPlayback(const PackedByteArray& packageBytes);
+    int startPackage();
+    // The package's bytes with its libraries bound. NotReady: a library is not bound yet; InvalidArgument: it can never
+    // play. gpuError_ says why.
+    Result packageBytes(PackedByteArray& out);
+    void bindPackageResources();
+    void waitForLibraries();
+    void pollLibraries();
+    int prewarmBytes(const PackedByteArray& bytes, int capacity, int workers);
+    void release(State state);
+    int failPlay(Result result);
+    // The host whose values can be read: the playing one, or the finished one until the next play or stop.
+    bool instanceTarget(const String& containerId, std::int64_t instanceId, SpawnableDebugTarget& out) const;
+    SpawnableHost* valueHost() const { return playback_ ? playback_->packageHost.get() : finishedHost_.get(); }
+    // The owner's host transform: the node's global transform, moved by the preview offset.
     godot::Transform3D ownerHostTransform() const;
     // What the owner hangs from, for reattach detection (#128): the parent node's instance id.
     std::uint64_t ownerParentIdentity() const;
@@ -590,7 +613,7 @@ private:
 
     static bool isScriptPortName(const String& name);
 
-    void invokeScriptAction(const String& name, const Dictionary& item, std::uint64_t generation);
+    void invokeScriptAction(const String& name, const Ref<LiberaFxGameIoEvent>& event, std::uint64_t generation);
 
     void drainGameIoEvents();
 
@@ -603,7 +626,15 @@ private:
     bool renderInterpolation_ = liberafx::kLbRenderInterpolationDefault; // #250
     std::uint32_t seed_ = 0;
     bool paused_ = false;
-    host::PlaybackHost completedCpuEventHost_;
+    State state_ = STATE_IDLE; // without a playback: Idle, Loading, Finished or Failed
+    host::PlaybackHost finishedHost_; // Finished: the last values, statistics and particle events stay readable
+    Ref<godot::Resource> package_;
+    bool autoplay_ = true;
+    Dictionary bindingMaps_[3]; // by host::EngineAssetKind
+    // The bindings the last play() took from the package and the maps: replaced by the next one.
+    std::set<std::pair<host::EngineAssetKind, std::string>> packageBindings_;
+    Array waitedLibraries_; // Loading: the soft_libraries of the last try
+    bool packageChanged_ = false;
     Dictionary scriptActions_;
     bool dispatchingScriptAction_ = false;
     // #224: play_package inside a script action cannot advance (Busy); the next advance runs the start step first.
@@ -667,3 +698,5 @@ private:
 };
 
 } // namespace liberafx::godot_adapter
+
+VARIANT_ENUM_CAST(liberafx::godot_adapter::LiberaFxEffect::State);

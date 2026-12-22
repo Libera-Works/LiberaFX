@@ -56,7 +56,7 @@ func values_and_fade() -> bool:
 	if player == null:
 		return false
 	for frame in 30:
-		if not check(player.advance(STEP) == 0, "Play: " + player.get_gpu_error()):
+		if not check(player._advance(STEP) == 0, "Play: " + player.get_gpu_error()):
 			return false
 	if not check_particles(player, false, 0.0, 0.0, "before Finish"):
 		return false
@@ -66,27 +66,27 @@ func values_and_fade() -> bool:
 	if not check(player.finish() == 0, "Finish"):
 		return false
 	for frame in 30:
-		if not check(player.advance(STEP) == 0 and player.is_playing(), "Finish waits for the GPU particles"):
+		if not check(player._advance(STEP) == 0 and player.is_playing(), "Finish waits for the GPU particles"):
 			return false
 	if not check_particles(player, true, 0.5, 0.25, "0.5 s after Finish"):
 		return false
 	if not check(player.finish(1.0) == 0, "A second Finish with a time"):
 		return false
 	for frame in 12:
-		player.advance(STEP)
+		player._advance(STEP)
 	# 0.7 s of 1.5 s: the wait is now 0.5 + 1.
 	if not check_particles(player, true, 0.7, 0.7 / 1.5, "after a second, shorter Finish"):
 		return false
 	var middle := await brightness()
 	for frame in 46:
-		player.advance(STEP)
+		player._advance(STEP)
 	var late := await brightness()
 	print("OBS: CPU / GPU sprite brightness before %s, at progress 0.47 %s, at 0.98 %s" % [bright, middle, late])
 	if not check(player.is_playing() and middle.x < bright.x * 0.95 and middle.y < bright.y * 0.95 and late.x < 0.35 and late.y < 0.35
 			and absf(middle.x - middle.y) < 0.05 and absf(late.x - late.y) < 0.05, "CPU and GPU sprites fade alike by Progress"):
 		return false
 	for frame in 3:
-		player.advance(STEP)
+		player._advance(STEP)
 	if not check(not player.is_playing() and heard == ["ownerEnded", "finished"],
 			"The effect ends when the time runs out, naturally: " + str(heard)):
 		return false
@@ -100,14 +100,14 @@ func forever() -> bool:
 		if player == null:
 			return false
 		for frame in 5:
-			player.advance(STEP)
+			player._advance(STEP)
 		if not check(player.finish(seconds) == 0, "Finish(%s)" % seconds):
 			return false
 		var frames := 0
 		while player.is_playing() and frames < 120:
 			if seconds > 0.0 and frames > 0 and not check_particles(player, true, frames * STEP, frames * STEP / seconds, "forever, frame %d" % frames):
 				return false
-			player.advance(STEP)
+			player._advance(STEP)
 			frames += 1
 		var wanted := 0 if seconds < 0.0 else 30
 		if not check(absi(frames - wanted) <= 1 and heard == ["finished"],
@@ -128,7 +128,7 @@ func automatic() -> bool:
 		if frames == 20:
 			var particles := gpu_particles(player)
 			read = particles.size() == 16 and particles[0].x > SIDE + 0.5 and particles[0].y > 0.2 and particles[0].z > 0.4
-		player.advance(STEP)
+		player._advance(STEP)
 		frames += 1
 	if not check(read, "The GPU particles live and read Finish State while the effect ends by itself"):
 		return false
@@ -145,11 +145,11 @@ func rockets() -> bool:
 		if player == null:
 			return false
 		for frame in at:
-			player.advance(STEP)
+			player._advance(STEP)
 		var before := spark_births(player)
 		player.finish()
 		for frame in 40:
-			player.advance(STEP)
+			player._advance(STEP)
 		var after := spark_births(player)
 		print("OBS: GPU sparks born up to Finish after step %d: %d, 40 steps later %d" % [at, before, after])
 		if not check(before == after and (before == 0) == (at == 10) and before < 192 and player.is_playing(),
@@ -162,7 +162,7 @@ func rockets() -> bool:
 	var births := 0
 	var frames := 0
 	while ending.is_playing() and frames < 400:
-		ending.advance(STEP)
+		ending._advance(STEP)
 		frames += 1
 		if frames == 60:
 			births = spark_births(ending)
@@ -175,12 +175,12 @@ func rockets() -> bool:
 		if player == null:
 			return false
 		for frame in 20:
-			player.advance(STEP)
+			player._advance(STEP)
 		if finishing:
 			player.finish()
 		var sparks := 0
 		for frame in 20:
-			player.advance(STEP)
+			player._advance(STEP)
 			if player.is_playing():
 				sparks = maxi(sparks, (player.call("_test_read_cpu_particles", ids["finish-cpu-rockets.sparks"]) as PackedFloat64Array).size() / 10)
 		print("OBS: CPU sparks, Finish called %s: %d" % [finishing, sparks])
@@ -197,14 +197,14 @@ func launch() -> bool:
 	if player == null:
 		return false
 	for frame in 90:
-		player.advance(STEP)
+		player._advance(STEP)
 	if not check(player.is_playing() and heard.is_empty(), "The flight goes on until the Signal"):
 		return false
-	if not check(player.fire_game_signal("hit") == 0, "The effect takes the game's Signal"):
+	if not check(player.send_signal("hit") == 0, "The effect takes the game's Signal"):
 		return false
 	var frames := 0
 	while player.is_playing() and frames < 120:
-		player.advance(STEP)
+		player._advance(STEP)
 		frames += 1
 	print("OBS: the effect ends %d frames after the Signal" % frames)
 	if not check(frames >= 29 and frames <= 32 and heard == ["finished"],
@@ -228,14 +228,14 @@ func finish_and_stop() -> bool:
 		if player == null:
 			return false
 		for frame in 5:
-			player.advance(STEP)
+			player._advance(STEP)
 		if way == "finish":
 			player.finish(0.0)
-			player.advance(STEP)
+			player._advance(STEP)
 		elif way == "both":
 			player.finish(1.0)
 			for frame in 5:
-				player.advance(STEP)
+				player._advance(STEP)
 		if way != "finish":
 			player.stop()
 		await process_frame
@@ -249,12 +249,12 @@ func finish_and_stop() -> bool:
 func play(package_name: String) -> Variant:
 	heard = []
 	var bytes := FileAccess.get_file_as_bytes("res://%s.lfxp" % package_name)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	holder.add_child(player)
-	player.game_io_event.connect(func(event: Dictionary) -> void:
-		if str(event.get("instance_id", "0")) == "0":
-			heard.append(str(event.get("name", event))))
-	if not check(player.play_package(bytes) == 0, "Play %s: %s" % [package_name, player.get_gpu_error()]):
+	player.signal_received.connect(func(event: RefCounted) -> void:
+		if event.instance_id == "0":
+			heard.append(event.name))
+	if not check(player._play_package(bytes) == 0, "Play %s: %s" % [package_name, player.get_gpu_error()]):
 		return null
 	player.set_process(false)
 	return player

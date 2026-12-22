@@ -89,9 +89,9 @@ func play(kinds: Array, lanes: int, frames: int, digest: bool, warmup: int = 0) 
 		old.free()
 	var players := []
 	for i in kinds.size():
-		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 		root.add_child(player)
-		if not check(player.play_package(packages[kinds[i]]) == 0, "Play effect %d" % i):
+		if not check(player._play_package(packages[kinds[i]]) == 0, "Play effect %d" % i):
 			return {}
 		# Stepped by this script with exact 1/60 s steps (the frame's own delta varies at the start of a run).
 		player.set_process(false)
@@ -102,7 +102,7 @@ func play(kinds: Array, lanes: int, frames: int, digest: bool, warmup: int = 0) 
 	var others := players.slice(1)
 	for frame in warmup + frames:
 		var start := Time.get_ticks_usec()
-		if not check(players[0].advance_together(others, 1.0 / 60.0) == 0, "Advance together"):
+		if not check(players[0]._advance_together(others, 1.0 / 60.0) == 0, "Advance together"):
 			return {}
 		if frame >= warmup:
 			process += (Time.get_ticks_usec() - start) / 1000.0
@@ -131,9 +131,9 @@ func play_queued(kinds: Array, warmup: int, frames: int) -> Dictionary:
 		old.free()
 	var players := []
 	for i in kinds.size():
-		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 		root.add_child(player)
-		if not check(player.play_package(packages[kinds[i]]) == 0, "Play queued effect %d" % i):
+		if not check(player._play_package(packages[kinds[i]]) == 0, "Play queued effect %d" % i):
 			return {}
 		players.append(player)
 	for frame in warmup:

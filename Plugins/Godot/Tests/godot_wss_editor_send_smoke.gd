@@ -32,15 +32,15 @@ func _run() -> void:
 		if not check(GDExtensionManager.load_extension(EXTENSION) == GDExtensionManager.LOAD_STATUS_OK,
 				"LIBERA FX extension loaded"):
 			return
-	var instance: Variant = ClassDB.instantiate("LiberaEffectPlayer")
-	if not check(instance != null, "Dedicated LiberaEffectPlayer instantiated"):
+	var instance: Variant = ClassDB.instantiate("LiberaFxEffect")
+	if not check(instance != null, "Dedicated LiberaFxEffect instantiated"):
 		return
 	_player = instance
 	root.add_child(_player)
-	if not check(_player.has_signal("game_io_event"),
-			"LiberaEffectPlayer does not expose game_io_event; child output-signal routing cannot be verified"):
+	if not check(_player.has_signal("signal_received"),
+			"LiberaFxEffect does not expose signal_received; child output-signal routing cannot be verified"):
 		return
-	_player.connect("game_io_event", _on_game_io_event)
+	_player.connect("signal_received", _on_signal_received)
 	_transport = Node.new()
 	_transport.set_script(load("res://liberafx_live_preview.gd"))
 	root.add_child(_transport)
@@ -104,8 +104,8 @@ func _on_connection_closed() -> void:
 		_fail("Godot WebSocketPeer closed before Editor Send was dispatched.")
 
 
-func _on_game_io_event(event: Dictionary) -> void:
-	if event.get("kind_name") == "output_signal" and event.get("name") == "godot-send-routed":
+func _on_signal_received(event: RefCounted) -> void:
+	if event.name == "godot-send-routed":
 		_game_io_routed = true
 
 

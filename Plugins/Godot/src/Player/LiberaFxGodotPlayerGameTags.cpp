@@ -1,4 +1,4 @@
-// #289 (docs/design/instance-tags-and-time.md): game tags and the time source of LiberaEffectPlayer, and the
+// #289 (docs/design/instance-tags-and-time.md): game tags and the time source of LiberaFxEffect, and the
 // LiberaGameTags operations. Game tags are the team's game rules (never the effect tags of World Fields): the effect's
 // own plus game_tags, added when a playback starts. LiberaGameTags acts on every playing player a query matches:
 // hide (the simulation goes on), hide_and_freeze, show, stop (with an optional Signal name: a player whose effect
@@ -43,12 +43,12 @@ struct Query final {
     }
 };
 // Every playing player the query matches (players freed or stopped since are forgotten).
-inline std::vector<LiberaEffectPlayer*> matching(const GameTagQuery& query)
+inline std::vector<LiberaFxEffect*> matching(const GameTagQuery& query)
 {
-    auto out = std::vector<LiberaEffectPlayer*>{};
+    auto out = std::vector<LiberaFxEffect*>{};
     auto& ids = players();
     for (auto it = ids.begin(); it != ids.end();) {
-        auto* player = godot::Object::cast_to<LiberaEffectPlayer>(godot::ObjectDB::get_instance(*it));
+        auto* player = godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(*it));
         auto* host = player ? player->game_tag_host() : nullptr;
         if (!player) { it = ids.erase(it); continue; }
         if (host && host->matchesGameTags(query)) out.push_back(player);
@@ -58,15 +58,15 @@ inline std::vector<LiberaEffectPlayer*> matching(const GameTagQuery& query)
 }
 } // namespace game_tags
 
-void LiberaEffectPlayer::registerGameTagPlayer(uint64_t id) { game_tags::players().insert(id); }
+void LiberaFxEffect::registerGameTagPlayer(uint64_t id) { game_tags::players().insert(id); }
 
-Result LiberaEffectPlayer::applyGameTags(SpawnableHost& host) const
+Result LiberaFxEffect::applyGameTags(SpawnableHost& host) const
 {
     const auto tags = game_tags::Strings(gameTags_);
     return host.setGameTags(tags.pointers.data(), tags.pointers.size());
 }
 
-double LiberaEffectPlayer::timeSourceDelta(double processDelta)
+double LiberaFxEffect::timeSourceDelta(double processDelta)
 {
     // The node's process_mode already decided that this player runs now (a paused tree skips pausable nodes).
     const auto ticks = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(

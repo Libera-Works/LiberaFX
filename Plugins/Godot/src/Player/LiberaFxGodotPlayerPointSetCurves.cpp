@@ -1,7 +1,7 @@
 // #105 Engine Spline Point Sets and External Points (docs/design/spline-point-sets.md). Before every advance each
 // Engine Spline slot the package names gets its Path3D curves: the slot's set_point_set_splines paths, else the
-// Path3D children of the player's parent (and the parent itself when it is one), in order. Knots go in the owner's
-// space (the nearest Node3D ancestor, like the Owner Matrix), 16 floats each: position, in and out handles (Curve3D
+// Path3D nodes among its own children and its siblings, and the parent when it is one, in order. Knots go in the owner's
+// space (the effect node, like the Owner Matrix), 16 floats each: position, in and out handles (Curve3D
 // keeps them as Bezier offsets already), up 0 (free), tilt as roll, scale 1. A spline is resent only when it
 // changes; Core converts the Godot axes.
 #include "LiberaFxGodotPlayer.h"
@@ -14,14 +14,9 @@ namespace {
 constexpr int kFloatsPerKnot = 16;
 constexpr int kFloatsPerVertex = 18;
 
-godot::Transform3D ownerTransform(const godot::Node& player)
+godot::Transform3D ownerTransform(const godot::Node3D& effect)
 {
-    auto* ancestor = player.get_parent();
-    while (ancestor && !godot::Object::cast_to<godot::Node3D>(ancestor) && !godot::Object::cast_to<godot::Viewport>(ancestor))
-        ancestor = ancestor->get_parent();
-    if (const auto* spatial = godot::Object::cast_to<godot::Node3D>(ancestor); spatial && spatial->is_inside_tree())
-        return spatial->get_global_transform();
-    return {};
+    return effect.is_inside_tree() ? effect.get_global_transform() : godot::Transform3D{};
 }
 
 void put(std::vector<float>& out, const godot::Vector3& value)
@@ -52,7 +47,7 @@ std::vector<float> pathKnots(const godot::Path3D& path, const godot::Transform3D
 }
 }
 
-void LiberaEffectPlayer::set_point_set_splines(const String& slot, const godot::Array& paths)
+void LiberaFxEffect::set_point_set_splines(const String& slot, const godot::Array& paths)
 {
     auto& bound = splineBindings_[std::string(slot.utf8().get_data())];
     bound.clear();
@@ -60,7 +55,7 @@ void LiberaEffectPlayer::set_point_set_splines(const String& slot, const godot::
         if (auto* path = godot::Object::cast_to<godot::Path3D>(paths[index].operator godot::Object*())) bound.push_back(godot::ObjectID(path->get_instance_id()));
 }
 
-void LiberaEffectPlayer::set_point_set_points(const String& slot, const godot::PackedVector3Array& positions, const godot::PackedColorArray& colors)
+void LiberaFxEffect::set_point_set_points(const String& slot, const godot::PackedVector3Array& positions, const godot::PackedColorArray& colors)
 {
     // World positions to owner space; normal +Y, tangent +X, color per point (white without).
     const auto toOwner = ownerTransform(*this).affine_inverse();
@@ -84,7 +79,7 @@ void LiberaEffectPlayer::set_point_set_points(const String& slot, const godot::P
     entry.dirty = true;
 }
 
-Result LiberaEffectPlayer::publishPointSetCurves(SpawnableHost& host) const
+Result LiberaFxEffect::publishPointSetCurves(SpawnableHost& host) const
 {
     const auto slots = host.pointSetCurveSlots();
     if (!slots.empty()) {
@@ -92,6 +87,8 @@ Result LiberaEffectPlayer::publishPointSetCurves(SpawnableHost& host) const
         auto defaults = std::vector<const godot::Path3D*>{};
         if (auto* parent = get_parent()) {
             if (const auto* own = godot::Object::cast_to<godot::Path3D>(parent)) defaults.push_back(own);
+            for (auto child = 0; child < get_child_count(); ++child)
+                if (const auto* path = godot::Object::cast_to<godot::Path3D>(get_child(child))) defaults.push_back(path);
             for (auto child = 0; child < parent->get_child_count(); ++child)
                 if (const auto* path = godot::Object::cast_to<godot::Path3D>(parent->get_child(child))) defaults.push_back(path);
         }

@@ -1,4 +1,4 @@
-// LiberaEffectPlayer limits and costs (#128, docs/design/limits-and-costs.md). After each frame the player reports
+// LiberaFxEffect limits and costs (#128, docs/design/limits-and-costs.md). After each frame the player reports
 // what only Godot knows to the host (GPU particle slots and bytes, fluid bytes, ribbon vertices, CPU instances) and
 // adds the counts it makes itself (fluids dropped by the memory cap, render data builds skipped as not visible).
 // get_effect_statistics() returns the host's statistics with every counter and the limit behind it. Godot reports
@@ -17,7 +17,7 @@
 
 namespace liberafx::godot_adapter {
 
-void LiberaEffectPlayer::report_statistics(liberafx::SpawnableHost& host)
+void LiberaFxEffect::report_statistics(liberafx::SpawnableHost& host)
 {
     auto engine = EngineStatistics{};
     auto visibilitySkips = std::uint64_t{}, fluidDrops = std::uint64_t{};
@@ -64,7 +64,7 @@ void LiberaEffectPlayer::report_statistics(liberafx::SpawnableHost& host)
 }
 
 // #376: names the Spawnable Group that left instances out, its limit and the setting; false for another counter.
-bool LiberaEffectPlayer::warnGroupLimit(const liberafx::SpawnableHost& host, StatisticsCounter counter) const
+bool LiberaFxEffect::warnGroupLimit(const liberafx::SpawnableHost& host, StatisticsCounter counter) const
 {
     const auto memory = counter == StatisticsCounter::GroupMemoryRejects;
     auto report = InstanceLimitReport{};
@@ -76,21 +76,21 @@ bool LiberaEffectPlayer::warnGroupLimit(const liberafx::SpawnableHost& host, Sta
         "' left out ", static_cast<int64_t>(report.rejected), memory ? " new instance(s), over its memory limit of " : " new instance(s), over its limit of ",
         static_cast<int64_t>(memory ? report.limit / 1024 : report.limit), memory ? " KiB. " : " live instances. ",
         "Check its Life Time against how often it is spawned, and groups inside groups. ",
-        memory ? "If you need that much, raise memory_budget_bytes_per_template on the player, or memoryPerTemplateKiB in the platform profile, whose value goes first."
-        : report.limit < kLbMaxInstancesPerGroup ? "The limit is lowered by max_active_per_template on the player, or by maxActivePerTemplate in the platform profile, whose value goes first."
+        memory ? "If you need that much, raise memory_budget_bytes_per_template on the effect, or memoryPerTemplateKiB in the platform profile, whose value goes first."
+        : report.limit < kLbMaxInstancesPerGroup ? "The limit is lowered by max_active_per_template on the effect, or by maxActivePerTemplate in the platform profile, whose value goes first."
         : "A group can not run more.");
     return true;
 }
 
 // With its owners, "Rocket / Burst"; the id when the package has no name for it.
-godot::String LiberaEffectPlayer::groupName(const liberafx::SpawnableHost& host, const liberafx::InstanceLimitReport& report)
+godot::String LiberaFxEffect::groupName(const liberafx::SpawnableHost& host, const liberafx::InstanceLimitReport& report)
 {
     auto name = std::string{};
     if (host.groupName(report.containerId.data(), name) != Result::Ok) return uuidString(report.containerId.data());
     return godot::String::utf8(name.c_str(), static_cast<int64_t>(name.size()));
 }
 
-godot::Dictionary LiberaEffectPlayer::get_prepared_pool_statistics()
+godot::Dictionary LiberaFxEffect::get_prepared_pool_statistics()
 {
     auto result = godot::Dictionary{};
     if (!is_inside_tree()) return result;
@@ -111,7 +111,7 @@ godot::Dictionary LiberaEffectPlayer::get_prepared_pool_statistics()
     return result;
 }
 
-bool LiberaEffectPlayer::trim_prepared_pools(int64_t keep)
+bool LiberaFxEffect::trim_prepared_pools(int64_t keep)
 {
     if (!is_inside_tree()) return false;
     auto* world = shared_world();
@@ -119,13 +119,14 @@ bool LiberaEffectPlayer::trim_prepared_pools(int64_t keep)
     return world->prepared.trim(static_cast<std::size_t>(std::max<int64_t>(keep, 0))) == Result::Ok;
 }
 
-godot::Dictionary LiberaEffectPlayer::get_effect_statistics() const
+godot::Dictionary LiberaFxEffect::get_statistics() const
 {
     auto result = godot::Dictionary{};
-    if (!playback_ || !playback_->packageHost) return result;
+    const auto* host = valueHost();
+    if (!host) return result;
     auto statistics = EffectStatistics{};
     auto systems = std::vector<SystemStatistics>{};
-    if (playback_->packageHost->statistics(statistics, &systems) != Result::Ok) return result;
+    if (host->statistics(statistics, &systems) != Result::Ok) return result;
     const auto milliseconds = [](std::uint64_t ns) { return static_cast<double>(ns) / 1e6; };
     result["advance_count"] = static_cast<int64_t>(statistics.advanceCount);
     result["cpu_ms_last"] = milliseconds(statistics.advanceLastNs);
@@ -144,14 +145,14 @@ godot::Dictionary LiberaEffectPlayer::get_effect_statistics() const
     result["instances"] = static_cast<int64_t>(statistics.engine.instances);
     // #285: rendering cameras past the reserved LOD view layers (they draw no camera-dependent or LOD limited draw).
     result["cameras_without_view_layer"] = static_cast<int64_t>(lod_views::camerasWithoutLayer());
-    auto unmerged = playback_->renderer ? playback_->renderer->unmerged() : godot::PackedStringArray{}; // #300
-    if (playback_->gpu)
+    auto unmerged = playback_ && playback_->renderer ? playback_->renderer->unmerged() : godot::PackedStringArray{}; // #300
+    if (playback_ && playback_->gpu)
         for (const auto& line : playback_->gpu->unreadParameters())
             if (!unmerged.has(line)) unmerged.append(line);
     result["unmerged"] = unmerged;
     // #326: the project's node packs whose shader functions run, and whether these changed since the export.
     auto packs = godot::Array{};
-    if (playback_->gpu)
+    if (playback_ && playback_->gpu)
         for (const auto& pack : playback_->gpu->nodePacks())
         {
             auto item = godot::Dictionary{};
@@ -165,16 +166,16 @@ godot::Dictionary LiberaEffectPlayer::get_effect_statistics() const
     // #300: material and prepared model copies LIBERA FX holds over every effect: one per template, not per effect.
     result["shared_materials"] = static_cast<int64_t>(shared_materials::count());
     // #263: the per-frame limit of valued signal firings (the counter signalValueRejects counts those past it).
-    result["signal_values_per_frame"] = static_cast<int64_t>(playback_->packageHost->valuedSignalFiringsPerFrame());
+    result["signal_values_per_frame"] = static_cast<int64_t>(host->valuedSignalFiringsPerFrame());
     // #376: the Spawnable Group that left most instances out, at each kind of limit (none while everything fits).
     auto groups = godot::Array{};
     for (const auto memory : {false, true})
     {
         auto report = InstanceLimitReport{};
-        if (playback_->packageHost->instanceLimitReport(memory, report) != Result::Ok) continue;
+        if (host->instanceLimitReport(memory, report) != Result::Ok) continue;
         auto item = godot::Dictionary{};
         item["id"] = uuidString(report.containerId.data());
-        item["name"] = groupName(*playback_->packageHost, report);
+        item["name"] = groupName(*host, report);
         item["rejected"] = static_cast<int64_t>(report.rejected);
         item["limit"] = static_cast<int64_t>(std::min<std::uint64_t>(report.limit, INT64_MAX));
         item["memory"] = memory;

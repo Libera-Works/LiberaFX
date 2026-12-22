@@ -11,7 +11,7 @@ func run() -> void:
 	player.set_process(false)
 	var results := {}
 	for mode: String in ["free-surface", "free-surface-source", "shallow-water", "shallow-water-source", "combustion", "cold-fuel", "force-acceleration", "force-noise", "force-curl", "force-masked", "force-masked-empty"]:
-		if not check(player.play_package(FileAccess.get_file_as_bytes("res://" + mode + ".lfxp")) == 0, mode + " loads: " + player.get_gpu_error()):
+		if not check(player._play_package(FileAccess.get_file_as_bytes("res://" + mode + ".lfxp")) == 0, mode + " loads: " + player.get_gpu_error()):
 			return
 		var initial: Dictionary = player._test_read_fluid_fields()
 		if not check(initial.get("result", -1) == 0, mode + " initial fields available"):
@@ -20,7 +20,7 @@ func run() -> void:
 		var lane := 0 if mode.begins_with("shallow-water") else 3
 		var initial_mass := lane_sum(initial.dye, lane)
 		for frame in range(120):
-			if not check(player.advance(1.0 / 60.0) == 0, mode + " advances: " + player.get_gpu_error()):
+			if not check(player._advance(1.0 / 60.0) == 0, mode + " advances: " + player.get_gpu_error()):
 				return
 		var fields: Dictionary = player._test_read_fluid_fields()
 		if not finite_fields(fields, mode):
@@ -77,15 +77,15 @@ func run() -> void:
 
 
 func verify_reaction(player: Variant) -> bool:
-	if not check(player.play_package(FileAccess.get_file_as_bytes("res://combustion-oracle.lfxp")) == 0, "Reaction oracle loads"):
+	if not check(player._play_package(FileAccess.get_file_as_bytes("res://combustion-oracle.lfxp")) == 0, "Reaction oracle loads"):
 		return false
 	for frame in range(60):
-		if not check(player.advance(1.0 / 60.0) == 0, "Reaction warms"):
+		if not check(player._advance(1.0 / 60.0) == 0, "Reaction warms"):
 			return false
 	if not check(player._test_disable_fluid_source_and_zero_forces() == 0, "Reaction source switches off"):
 		return false
 	var before: Dictionary = player._test_read_fluid_fields()
-	if not check(player.advance(1.0 / 60.0) == 0, "Reaction oracle single step"):
+	if not check(player._advance(1.0 / 60.0) == 0, "Reaction oracle single step"):
 		return false
 	var after: Dictionary = player._test_read_fluid_fields()
 	var reacted := 0

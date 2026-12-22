@@ -1,4 +1,4 @@
-// LiberaEffectPlayer verification hooks (LIBERAFX_GODOT_TEST_HOOKS).
+// LiberaFxEffect verification hooks (LIBERAFX_GODOT_TEST_HOOKS).
 #include "LiberaFxGodotSceneDepth.h"
 #include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
@@ -13,7 +13,7 @@
 namespace liberafx::godot_adapter {
 
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
-Dictionary LiberaEffectPlayer::_test_span_times()
+Dictionary LiberaFxEffect::_test_span_times()
 {
     auto& times = spanTimes();
     auto out = Dictionary{};
@@ -27,7 +27,7 @@ Dictionary LiberaEffectPlayer::_test_span_times()
     return out;
 }
 
-godot::Array LiberaEffectPlayer::_test_read_model_vertices()
+godot::Array LiberaFxEffect::_test_read_model_vertices()
 {
     auto out = godot::Array{};
     const auto* procedural = playback_ && playback_->renderer ? playback_->renderer->testProcedural() : nullptr;
@@ -39,13 +39,13 @@ godot::Array LiberaEffectPlayer::_test_read_model_vertices()
     return out;
 }
 
-int LiberaEffectPlayer::_test_break_clock()
+int LiberaFxEffect::_test_break_clock()
 {
     if (!playback_ || !playback_->packageHost) return code(Result::NotReady);
     return code(playback_->packageHost->advance(playback_->elapsed + 1000, 0));
 }
 
-Dictionary LiberaEffectPlayer::_test_gpu_dispatch_counts()
+Dictionary LiberaFxEffect::_test_gpu_dispatch_counts()
 {
     const auto counts = gpu_runtime_detail::takeGpuDispatchCounts();
     auto out = Dictionary{};
@@ -56,34 +56,34 @@ Dictionary LiberaEffectPlayer::_test_gpu_dispatch_counts()
     return out;
 }
 
-void LiberaEffectPlayer::_test_set_gpu_live_draw(bool enabled)
+void LiberaFxEffect::_test_set_gpu_live_draw(bool enabled)
 {
     gpu_detail::setGpuLiveDraw(enabled);
 }
 
-void LiberaEffectPlayer::_test_set_gpu_live_only(bool enabled)
+void LiberaFxEffect::_test_set_gpu_live_only(bool enabled)
 {
     gpu_runtime_detail::setGpuLiveOnly(enabled);
 }
 
-void LiberaEffectPlayer::_test_set_gpu_batching(bool enabled)
+void LiberaFxEffect::_test_set_gpu_batching(bool enabled)
 {
     gpu_runtime_detail::setGpuBatching(enabled);
 }
 
-void LiberaEffectPlayer::_test_set_cpu_sprites_on_gpu(bool enabled)
+void LiberaFxEffect::_test_set_cpu_sprites_on_gpu(bool enabled)
 {
     gpu_detail::setCpuSpritesOnGpu(enabled);
 }
 
-void LiberaEffectPlayer::_test_set_time_per_particle(bool enabled) { ProceduralPackageRenderer::timePerParticle = enabled; }
+void LiberaFxEffect::_test_set_time_per_particle(bool enabled) { ProceduralPackageRenderer::timePerParticle = enabled; }
 
-void LiberaEffectPlayer::_test_set_draw_batching(bool enabled)
+void LiberaFxEffect::_test_set_draw_batching(bool enabled)
 {
     cpu_sprite_batches::setEnabled(enabled);
 }
 
-Dictionary LiberaEffectPlayer::_test_draw_batching()
+Dictionary LiberaFxEffect::_test_draw_batching()
 {
     auto batches = std::int64_t{};
     auto members = std::int64_t{};
@@ -96,28 +96,28 @@ Dictionary LiberaEffectPlayer::_test_draw_batching()
     return out;
 }
 
-void LiberaEffectPlayer::_test_trim_gpu_pools()
+void LiberaFxEffect::_test_trim_gpu_pools()
 {
     gpu_runtime_detail::requestGpuPoolTrim();
 }
 
-void LiberaEffectPlayer::_test_begin_gpu_world_batch()
+void LiberaFxEffect::_test_begin_gpu_world_batch()
 {
     gpu_runtime_detail::beginGpuWorldBatch();
 }
 
-std::int64_t LiberaEffectPlayer::_test_end_gpu_world_batch()
+std::int64_t LiberaFxEffect::_test_end_gpu_world_batch()
 {
     return code(gpu_runtime_detail::endGpuWorldBatch());
 }
 
-void LiberaEffectPlayer::_test_release_gpu_world_batch()
+void LiberaFxEffect::_test_release_gpu_world_batch()
 {
     gpu_runtime_detail::releaseGpuWorldBatch();
 }
 
 // #278: the shared GPU pools now (every player's): pools, chunks, allocated and used slots, their bytes.
-Dictionary LiberaEffectPlayer::_test_gpu_batch_memory()
+Dictionary LiberaFxEffect::_test_gpu_batch_memory()
 {
     const auto totals = gpu_runtime_detail::gpuPoolTotals();
     auto out = Dictionary{};
@@ -131,7 +131,7 @@ Dictionary LiberaEffectPlayer::_test_gpu_batch_memory()
     return out;
 }
 
-Dictionary LiberaEffectPlayer::_test_shader_cache()
+Dictionary LiberaFxEffect::_test_shader_cache()
 {
     auto out = Dictionary{};
     out["compiles"] = static_cast<std::int64_t>(shaderCacheCompiles());
@@ -141,7 +141,7 @@ Dictionary LiberaEffectPlayer::_test_shader_cache()
     return out;
 }
 
-Dictionary LiberaEffectPlayer::_test_selected_gpu_spatial(std::int64_t operation)
+Dictionary LiberaFxEffect::_test_selected_gpu_spatial(std::int64_t operation)
 {
     auto fields = Dictionary{};
     if (!Thread::is_main_thread() || !playback_ || !playback_->gpu || operation < 0 || operation > 22)
@@ -156,7 +156,7 @@ Dictionary LiberaEffectPlayer::_test_selected_gpu_spatial(std::int64_t operation
     return fields;
 }
 
-Dictionary LiberaEffectPlayer::_test_read_gpu_particles(std::int64_t emitter)
+Dictionary LiberaFxEffect::_test_read_gpu_particles(std::int64_t emitter)
 {
     auto fields = Dictionary{};
     if (!Thread::is_main_thread() || !playback_ || !playback_->gpu || emitter < 0)
@@ -171,7 +171,7 @@ Dictionary LiberaEffectPlayer::_test_read_gpu_particles(std::int64_t emitter)
     return fields;
 }
 
-Dictionary LiberaEffectPlayer::_test_read_gpu_topology(std::int64_t emitter, std::int64_t topology)
+Dictionary LiberaFxEffect::_test_read_gpu_topology(std::int64_t emitter, std::int64_t topology)
 {
     auto fields = Dictionary{};
     if (!Thread::is_main_thread() || !playback_ || !playback_->gpu || emitter < 0 || topology < 0)
@@ -187,7 +187,7 @@ Dictionary LiberaEffectPlayer::_test_read_gpu_topology(std::int64_t emitter, std
     return fields;
 }
 
-Dictionary LiberaEffectPlayer::_test_read_gpu_metaball(std::int64_t emitter)
+Dictionary LiberaFxEffect::_test_read_gpu_metaball(std::int64_t emitter)
 {
     auto fields = Dictionary{};
     if (!Thread::is_main_thread() || !playback_ || !playback_->gpu || emitter < 0)
@@ -202,7 +202,7 @@ Dictionary LiberaEffectPlayer::_test_read_gpu_metaball(std::int64_t emitter)
     return fields;
 }
 
-Dictionary LiberaEffectPlayer::_test_read_gpu_point_sets(std::int64_t emitter)
+Dictionary LiberaFxEffect::_test_read_gpu_point_sets(std::int64_t emitter)
 {
     auto fields = Dictionary{};
     if (!Thread::is_main_thread() || !playback_ || !playback_->gpu || emitter < 0)
@@ -217,7 +217,7 @@ Dictionary LiberaEffectPlayer::_test_read_gpu_point_sets(std::int64_t emitter)
     return fields;
 }
 
-Dictionary LiberaEffectPlayer::_test_read_gpu_decals(std::int64_t emitter)
+Dictionary LiberaFxEffect::_test_read_gpu_decals(std::int64_t emitter)
 {
     auto fields = Dictionary{};
     if (!Thread::is_main_thread() || !playback_ || !playback_->gpu || emitter < 0)
@@ -232,7 +232,7 @@ Dictionary LiberaEffectPlayer::_test_read_gpu_decals(std::int64_t emitter)
     return fields;
 }
 
-bool LiberaEffectPlayer::_test_set_cpu_scene_depth(const godot::PackedFloat32Array& depth, std::int64_t width,
+bool LiberaFxEffect::_test_set_cpu_scene_depth(const godot::PackedFloat32Array& depth, std::int64_t width,
     std::int64_t height, const godot::PackedFloat64Array& camera, double p00, double p11)
 {
     auto* shared = LiberaSharedEffectWorld::of(*this);
@@ -250,7 +250,7 @@ bool LiberaEffectPlayer::_test_set_cpu_scene_depth(const godot::PackedFloat32Arr
 
 // #168/#175: one case of gpu-particle-sort.json through the GPU sort passes. info: capacity, stride, position offset, mode
 // (#226 then the plan of a Cells / Buckets case).
-Dictionary LiberaEffectPlayer::_test_gpu_particle_sort(const godot::PackedByteArray& particles,
+Dictionary LiberaFxEffect::_test_gpu_particle_sort(const godot::PackedByteArray& particles,
     const godot::PackedFloat32Array& outputs, const godot::PackedFloat32Array& camera, const godot::PackedInt64Array& info)
 {
     auto fields = Dictionary{};
@@ -269,7 +269,7 @@ Dictionary LiberaEffectPlayer::_test_gpu_particle_sort(const godot::PackedByteAr
     return fields;
 }
 
-bool LiberaEffectPlayer::_test_set_scene_depth(const godot::PackedFloat32Array& depth, int64_t width, int64_t height,
+bool LiberaFxEffect::_test_set_scene_depth(const godot::PackedFloat32Array& depth, int64_t width, int64_t height,
                                                const PackedFloat64Array& rows, double p00, double p11)
 {
     if (rows.size() != 12) return false;
@@ -282,7 +282,7 @@ bool LiberaEffectPlayer::_test_set_scene_depth(const godot::PackedFloat32Array& 
     return setSceneDepthForTest(depth, int(width), int(height), godot::Transform3D(basis, origin), float(p00), float(p11));
 }
 
-Dictionary LiberaEffectPlayer::_test_scene_depth_info()
+Dictionary LiberaFxEffect::_test_scene_depth_info()
 {
     const auto& state = kLbSceneDepth();
     auto info = Dictionary{};
@@ -306,7 +306,7 @@ Dictionary LiberaEffectPlayer::_test_scene_depth_info()
     return info;
 }
 
-PackedFloat64Array LiberaEffectPlayer::_test_read_cpu_particles(const String& systemId)
+PackedFloat64Array LiberaFxEffect::_test_read_cpu_particles(const String& systemId)
 {
     auto values = PackedFloat64Array{};
     auto id = std::array<std::uint8_t, 16>{};
@@ -329,7 +329,7 @@ PackedFloat64Array LiberaEffectPlayer::_test_read_cpu_particles(const String& sy
     return values;
 }
 
-Dictionary LiberaEffectPlayer::_test_cpu_sprite_parity()
+Dictionary LiberaFxEffect::_test_cpu_sprite_parity()
 {
     auto out = Dictionary{};
     if (!Thread::is_main_thread() || !playback_ || !playback_->renderer || !playback_->packageHost)
@@ -342,7 +342,7 @@ Dictionary LiberaEffectPlayer::_test_cpu_sprite_parity()
 }
 
 // #285 stage 2: a CPU model draw on the GPU route against the CPU path (testCpuSpriteParity with model).
-Dictionary LiberaEffectPlayer::_test_cpu_model_parity()
+Dictionary LiberaFxEffect::_test_cpu_model_parity()
 {
     auto out = Dictionary{};
     if (!Thread::is_main_thread() || !playback_ || !playback_->renderer || !playback_->packageHost)
@@ -354,7 +354,7 @@ Dictionary LiberaEffectPlayer::_test_cpu_model_parity()
     return out;
 }
 
-Dictionary LiberaEffectPlayer::_test_read_fluid_fields()
+Dictionary LiberaFxEffect::_test_read_fluid_fields()
 {
     auto fields = Dictionary{};
     if (!Thread::is_main_thread() || !playback_ || !playback_->gpu) {
@@ -370,7 +370,7 @@ Dictionary LiberaEffectPlayer::_test_read_fluid_fields()
 }
 
 // Fluid 3D: the first root volume's Published grid (two vectors per cell), size and time.
-Dictionary LiberaEffectPlayer::_test_read_fluid_3d()
+Dictionary LiberaFxEffect::_test_read_fluid_3d()
 {
     auto fields = Dictionary{};
     if (!Thread::is_main_thread() || !playback_ || !playback_->gpu) {
@@ -386,14 +386,14 @@ Dictionary LiberaEffectPlayer::_test_read_fluid_3d()
 }
 
 // Fluid Field sources (field-kinds.md §7.1): one {kind, tag, deliveries, max_speed} per tagged fluid.
-Array LiberaEffectPlayer::_test_fluid_fields()
+Array LiberaFxEffect::_test_fluid_fields()
 {
     auto out = Array{};
     if (Thread::is_main_thread() && playback_ && playback_->gpu) playback_->gpu->testFluidFields(out);
     return out;
 }
 
-int LiberaEffectPlayer::_test_disable_fluid_source_and_zero_forces()
+int LiberaFxEffect::_test_disable_fluid_source_and_zero_forces()
 {
     if (!Thread::is_main_thread() || !playback_ || !playback_->gpu) {
         gpuError_ = "No active Fluid2D package on the main thread";
@@ -402,7 +402,7 @@ int LiberaEffectPlayer::_test_disable_fluid_source_and_zero_forces()
     return code(playback_->gpu->testDisableFluidSourceAndZeroForces(gpuError_));
 }
 
-int LiberaEffectPlayer::_test_set_fluid_pressure_iterations(std::int64_t iterations)
+int LiberaFxEffect::_test_set_fluid_pressure_iterations(std::int64_t iterations)
 {
     if (!Thread::is_main_thread() || !playback_ || !playback_->gpu ||
         iterations < 1 || iterations > 128) {
@@ -413,7 +413,7 @@ int LiberaEffectPlayer::_test_set_fluid_pressure_iterations(std::int64_t iterati
         static_cast<std::uint32_t>(iterations), gpuError_));
 }
 
-int LiberaEffectPlayer::_test_set_fluid_draw_matrix(const PackedFloat64Array& values)
+int LiberaFxEffect::_test_set_fluid_draw_matrix(const PackedFloat64Array& values)
 {
     if (!Thread::is_main_thread() || !playback_ || !playback_->gpu) {
         gpuError_ = "No active Fluid2D package on the main thread";

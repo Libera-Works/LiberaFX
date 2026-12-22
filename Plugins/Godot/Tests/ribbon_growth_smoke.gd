@@ -37,19 +37,19 @@ func run() -> void:
 	camera.make_current()
 	var image := Image.create_empty(2, 2, false, Image.FORMAT_RGBA8)
 	image.fill(Color.WHITE)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	view.add_child(player)
 	player.set_texture_binding("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture", ImageTexture.create_from_image(image))
-	if not check(player.play_package(package) == 0, "The effect loads"):
+	if not check(player._play_package(package) == 0, "The effect loads"):
 		return
 	player.set_process(false)
 	var vertices := 0
 	for frame in 60:
-		if not check(player.advance(1.0 / 60.0) == 0, "Advance %d" % frame):
+		if not check(player._advance(1.0 / 60.0) == 0, "Advance %d" % frame):
 			return
 		var first := await lit_pixels(view)
 		# The same moment once more: the mesh exists by now.
-		if not check(player.advance(0.0) == 0, "Advance %d again" % frame):
+		if not check(player._advance(0.0) == 0, "Advance %d again" % frame):
 			return
 		var again := await lit_pixels(view)
 		vertices = player.get_render_stats().get("ribbon_vertices", 0)

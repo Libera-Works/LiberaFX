@@ -38,13 +38,13 @@ func shared(package: String, cube: Mesh) -> bool:
 	var one := 0
 	var engine_material := StandardMaterial3D.new()
 	for index in 4:
-		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 		root.add_child(player)
 		players.append(player)
 		if not check(player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", cube) == 0, "Cube binds"):
 			return false
 		player.set_material_binding("/Game/LiberaTests/M_Parameters", engine_material)
-		if not check(player.play_package(bytes) == 0, package + " plays: " + player.get_gpu_error()):
+		if not check(player._play_package(bytes) == 0, package + " plays: " + player.get_gpu_error()):
 			return false
 		for frame in 10:
 			await process_frame

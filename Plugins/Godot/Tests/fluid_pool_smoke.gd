@@ -15,10 +15,10 @@ func pool(method: String, arguments: Array = []) -> Variant:
 
 func play_cycle(player: Variant, bytes: PackedByteArray, label: String) -> bool:
 	var before := stats()
-	if not check(player.play_package(bytes) == 0, label + " plays: " + player.get_gpu_error()):
+	if not check(player._play_package(bytes) == 0, label + " plays: " + player.get_gpu_error()):
 		return false
 	for frame in range(4):
-		if not check(player.advance(1.0 / 30.0) == 0, label + " advances: " + player.get_gpu_error()):
+		if not check(player._advance(1.0 / 30.0) == 0, label + " advances: " + player.get_gpu_error()):
 			return false
 	await process_frame
 	var playing := stats()
@@ -78,7 +78,7 @@ func run() -> void:
 	pool("set_capacity_mib", [1])
 	if not check(pool("prewarm", [volume, 1]) == 0, "prewarm stops at the cap"):
 		return
-	if not check(player.play_package(volume) == 0 and player.advance(1.0 / 30.0) == 0,
+	if not check(player._play_package(volume) == 0 and player._advance(1.0 / 30.0) == 0,
 			"a dropped volume does not stop the effect: " + player.get_gpu_error()):
 		return
 	var capped := stats()

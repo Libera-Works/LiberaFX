@@ -24,7 +24,7 @@ func run() -> void:
 	var fixture = JSON.parse_string(FileAccess.get_file_as_string("res://gpu-particle-sort.json"))
 	if not check(fixture is Dictionary and fixture.has("cases"), "Fixture exists"):
 		return
-	var player = ClassDB.instantiate("LiberaEffectPlayer")
+	var player = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
 	for item in fixture["cases"]:
 		var capacity: int = item["capacity"]

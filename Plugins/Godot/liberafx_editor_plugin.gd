@@ -234,7 +234,7 @@ func _connect_candidate(index: int) -> void:
 ## Builds the preview in the editor viewport and connects.
 func _connect(invitation: String, certificate: String) -> Error:
 	_disconnect_preview()
-	if not ClassDB.class_exists(&"LiberaEffectPlayer"):
+	if not ClassDB.class_exists(&"LiberaFxEffect"):
 		_status_label.text = "The LIBERA FX extension is not loaded."
 		return ERR_UNAVAILABLE
 	var viewport := EditorInterface.get_editor_viewport_3d(0)
@@ -246,7 +246,7 @@ func _connect(invitation: String, certificate: String) -> Error:
 	# Internal and ownerless: never saved, never in the Scene dock, kept across scene tabs.
 	viewport.add_child(_preview_root, false, Node.INTERNAL_MODE_BACK)
 	_apply_placement()
-	_preview_player = ClassDB.instantiate(&"LiberaEffectPlayer")
+	_preview_player = ClassDB.instantiate(&"LiberaFxEffect")
 	_preview_root.add_child(_preview_player)
 	_preview_client = LivePreviewScript.new()
 	_preview_root.add_child(_preview_client)

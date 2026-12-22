@@ -41,7 +41,7 @@ func frames(count: int) -> void:
 
 
 func time_of(player: Node) -> float:
-	return float(player.get_effect_time().get("effect_time", -1.0))
+	return float(player.get_effect_time())
 
 
 func run() -> void:
@@ -62,9 +62,9 @@ func run() -> void:
 	for i in range(2):
 		var owner := Node3D.new()
 		root.add_child(owner)
-		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 		owner.add_child(player)
-		if player.play_package(bytes) != 0:
+		if player._play_package(bytes) != 0:
 			fail("quality-lod.lfxp does not play")
 		players.append(player)
 	await frames(5)

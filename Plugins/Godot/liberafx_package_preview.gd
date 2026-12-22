@@ -24,7 +24,7 @@ var _frame_targets: Array[float] = []
 const MAX_FRAME_TARGETS := 64
 var _finished := false
 var _seeking := false
-# #109 editor tier preview: the editor's tier (-1: none) and the player's own quality_tier before the preview set it.
+# #109 editor tier preview: the editor's tier (-1: none) and the player's own quality_tier_override before the preview set it.
 var _quality_tier := -1
 var _saved_quality: Variant = null
 # #146/#185 editor LOD preview: the distance it set (-1: none) and the game's LiberaFxQuality LOD distance before it.
@@ -51,9 +51,9 @@ func close() -> void:
 	_matrices = [IDENTITY]
 	if _owns_player() and _player.call("is_playing"):
 		_player.call("stop")
-	# The preview's tier leaves with it: the player gets its own quality_tier back.
+	# The preview's tier leaves with it: the player gets its own quality_tier_override back.
 	if _saved_quality != null and is_instance_valid(_player):
-		_player.set("quality_tier", int(_saved_quality))
+		_player.set("quality_tier_override", int(_saved_quality))
 	_saved_quality = null
 	_quality_tier = -1
 	# The preview's LOD distance leaves with it too.
@@ -130,7 +130,7 @@ func statistics_message(program_sequence: int) -> String:
 	for player in players:
 		if not is_instance_valid(player):
 			continue
-		var statistics: Dictionary = player.call("get_effect_statistics")
+		var statistics: Dictionary = player.call("get_statistics")
 		if statistics.is_empty():
 			continue
 		read = true
@@ -181,7 +181,7 @@ func _free_copies() -> void:
 func _build_copies(resources: Dictionary) -> int:
 	_free_copies()
 	if _time > 0.000000001:
-		var restarted: int = _player.call("play_package", _package, -1.0)
+		var restarted: int = _player.call("_play_package", _package)
 		if restarted != 0:
 			return restarted
 		_generation = int(_player.call("get_playback_generation"))
@@ -202,8 +202,8 @@ func _build_copies(resources: Dictionary) -> int:
 		if not resources.is_empty():
 			ResourceAdapter.bind_resources(copy, resources)
 		if _quality_tier >= 0:
-			copy.set("quality_tier", _quality_tier)
-		var result: int = copy.call("play_package", _package, -1.0)
+			copy.set("quality_tier_override", _quality_tier)
+		var result: int = copy.call("_play_package", _package)
 		if result != 0:
 			return result
 		_copies.append(copy)
@@ -226,19 +226,19 @@ func _place_instances() -> int:
 	return 0
 
 
-# Applies the editor's tier to the reserved player (-1 gives the player its own quality_tier back).
+# Applies the editor's tier to the reserved player (-1 gives the player its own quality_tier_override back).
 func _apply_quality() -> void:
 	for copy in _copies:
 		if is_instance_valid(copy) and _quality_tier >= 0:
-			copy.set("quality_tier", _quality_tier)
+			copy.set("quality_tier_override", _quality_tier)
 	if not is_instance_valid(_player):
 		return
 	if _quality_tier >= 0:
 		if _saved_quality == null:
-			_saved_quality = int(_player.get("quality_tier"))
-		_player.set("quality_tier", _quality_tier)
+			_saved_quality = int(_player.get("quality_tier_override"))
+		_player.set("quality_tier_override", _quality_tier)
 	elif _saved_quality != null:
-		_player.set("quality_tier", int(_saved_quality))
+		_player.set("quality_tier_override", int(_saved_quality))
 		_saved_quality = null
 
 
@@ -294,7 +294,7 @@ func consume(bytes: PackedByteArray) -> Dictionary:
 					return _fail("Cannot move the preview effect.", result)
 			return {"result": 0, "resync": false}
 		if control is Dictionary and control.get("type") == "preview_quality" and control.size() == 2:
-			# #109 editor tier preview: -1 returns to the game's quality_tier.
+			# #109 editor tier preview: -1 returns to the game's quality_tier_override.
 			var tier: Variant = control.get("tier")
 			if not (tier is float or tier is int) or float(tier) != floor(float(tier)) or int(tier) < -1 or int(tier) > 4:
 				return _fail("Invalid preview quality tier.")
@@ -339,10 +339,10 @@ func consume(bytes: PackedByteArray) -> Dictionary:
 		if not delta is Dictionary or delta.get("type") != "parameter_delta" \
 				or typeof(delta.get("sequence")) != TYPE_INT or int(delta["sequence"]) != sequence:
 			return _fail("Parameter delta sequence does not match its preview frame.")
-		if int(_player.call("apply_parameter_delta", bytes.slice(HEADER_BYTES))) != 0:
+		if int(_player.call("_apply_parameter_delta", bytes.slice(HEADER_BYTES))) != 0:
 			return {"result": 0, "resync": true}
 		for copy in _copies:
-			if int(copy.call("apply_parameter_delta", bytes.slice(HEADER_BYTES))) != 0:
+			if int(copy.call("_apply_parameter_delta", bytes.slice(HEADER_BYTES))) != 0:
 				return {"result": 0, "resync": true}
 		# The dedicated preview player is paused between explicit editor ticks.
 		# Re-evaluate the current time and refresh render adapters without advancing.
@@ -373,7 +373,7 @@ func consume(bytes: PackedByteArray) -> Dictionary:
 				_player.call("stop")
 			ResourceAdapter.bind_resources(_player, resources)
 		_apply_quality()
-		var result: int = _player.call("play_package", package, -1.0)
+		var result: int = _player.call("_play_package", package)
 		if result != 0:
 			return _fail("Godot rejected the preview package (result %d): %s" % [
 					result, str(_player.call("get_gpu_error"))], result)
@@ -428,12 +428,12 @@ func _consume_signals(payload: PackedByteArray) -> Dictionary:
 		if _parse_nonnegative_i64(request["sequence"]) != expected:
 			return _fail("Editor Send request sequence is not contiguous.")
 	for request in requests:
-		var result: int = _player.call("dispatch_signal", request["nodeId"])
+		var result: int = _player.call("_dispatch_signal", request["nodeId"])
 		if result != 0:
 			return _fail("Godot rejected Editor Send signal %s (result %d)." % [
 					request["nodeId"], result], result)
 		for copy in _copies:
-			copy.call("dispatch_signal", request["nodeId"])
+			copy.call("_dispatch_signal", request["nodeId"])
 	var advance_result: int = _advance(0.0)
 	if advance_result != 0:
 		return _fail("Godot failed to evaluate an Editor Send signal (result %d)." % advance_result,
@@ -452,7 +452,7 @@ func tick() -> int:
 		error = "Preview player was replaced externally."
 		return ERR_BUSY
 	if _target + 0.000000001 < _time:
-		var result: int = _player.call("play_package", _package, -1.0)
+		var result: int = _player.call("_play_package", _package)
 		if result != 0:
 			error = "Could not restart preview package (result %d)." % result
 			return result
@@ -504,7 +504,7 @@ func _advance(delta: float) -> int:
 	for copy in _copies:
 		if is_instance_valid(copy) and copy.call("is_playing"):
 			playing.append(copy)
-	var result: int = _player.call("advance_together", playing, delta)
+	var result: int = _player.call("_advance_together", playing, delta)
 	if result == 0 and _player.call("is_playing") and not _owns_player():
 		error = "Preview player was replaced during evaluation."
 		return ERR_BUSY

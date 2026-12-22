@@ -85,15 +85,15 @@ func exercise(name: String) -> bool:
 	camera.position = Vector3(0, 0, 10)
 	viewport.add_child(camera)
 	camera.make_current()
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	if not check(player != null, name + ": extension class loaded"):
 		return false
 	viewport.add_child(player)
-	if not check(player.play_package(package) != 0 and not player.is_playing(),
+	if not check(player._play_package(package) != 0 and not player.is_playing(),
 			name + ": the material's Texture must be bound"):
 		return false
 	if not check(player.set_texture_binding(ATLAS, ImageTexture.create_from_image(atlas)) == 0 and
-			player.play_package(package) == 0, name + ": package plays with its atlas bound"):
+			player._play_package(package) == 0, name + ": package plays with its atlas bound"):
 		return false
 	player.set_process(false)
 	# GPU fixtures emit one particle per second: the first one appears after 1 s (as the Unity test).
@@ -140,7 +140,7 @@ func parts_stand(seen: Dictionary, expected: Dictionary, label: String) -> bool:
 func advance_and_capture(player: Variant, viewport: SubViewport, seconds: float, label: String) -> Dictionary:
 	var steps := maxi(1, int(round(seconds * 60.0)))
 	for i in range(steps):
-		player.advance(seconds / steps)
+		player._advance(seconds / steps)
 		await process_frame
 	await process_frame
 	await RenderingServer.frame_post_draw

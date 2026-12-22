@@ -39,7 +39,7 @@ func run() -> void:
 	camera.make_current()
 	var holder := Node3D.new()
 	root.add_child(holder)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	holder.add_child(player)
 	if not capture:
 		# Libera view axes in Godot coordinates: Right +x, Up -z, Forward -y, at (0, 10, 0).
@@ -54,7 +54,7 @@ func run() -> void:
 		# Let the capture effect run and the first copy come back before the burst.
 		for i in range(10):
 			await process_frame
-	if not check(player.play_package(bytes) == 0, "Play"):
+	if not check(player._play_package(bytes) == 0, "Play"):
 		return
 	var lowest := 1e9
 	var most := 0

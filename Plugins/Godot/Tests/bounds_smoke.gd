@@ -65,10 +65,10 @@ func play(name: String) -> Dictionary:
 	owner.position = OWNER_POSITION
 	owner.rotation = Vector3(0, OWNER_TURN, 0)
 	root.add_child(owner)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	owner.add_child(player)
 	var bytes := FileAccess.get_file_as_bytes("res://" + name + ".lfxp")
-	if bytes.is_empty() or player.play_package(bytes) != 0 or not player.is_playing():
+	if bytes.is_empty() or player._play_package(bytes) != 0 or not player.is_playing():
 		check(false, name + " plays")
 		return {}
 	player.set_process(false)
@@ -77,7 +77,7 @@ func play(name: String) -> Dictionary:
 
 func advance(scene: Dictionary, frames: int) -> void:
 	for i in range(frames):
-		scene.player.advance(1.0 / 60.0)
+		scene.player._advance(1.0 / 60.0)
 		await process_frame
 
 

@@ -53,11 +53,11 @@ func make_players(package: String, count: int) -> Array:
 		var holder := Node3D.new()
 		holder.position = Vector3((index % side - side / 2.0) * 1.5, 0, -(index / side) * 1.5)
 		root.add_child(holder)
-		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 		holder.add_child(player)
 		player.set_mesh_binding(CUBE, cube)
 		player.set_material_binding(MATERIAL, material)
-		if not check(player.play_package(bytes) == 0, "%s plays: %s" % [package, player.get_gpu_error()]):
+		if not check(player._play_package(bytes) == 0, "%s plays: %s" % [package, player.get_gpu_error()]):
 			return []
 		player.set_process(false) # only advance_together steps
 		players.append(player)
@@ -71,7 +71,7 @@ func measure(players: Array, frames: int) -> Vector2:
 	var start := Time.get_ticks_usec()
 	for frame in frames:
 		var before := Time.get_ticks_usec()
-		players[0].advance_together(others, 1.0 / 60.0)
+		players[0]._advance_together(others, 1.0 / 60.0)
 		advance += Time.get_ticks_usec() - before
 		await process_frame
 	return Vector2(Time.get_ticks_usec() - start, advance) / 1000.0 / frames

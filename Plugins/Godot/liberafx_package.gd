@@ -18,6 +18,17 @@ extends Resource
 var bind_error := ""
 
 
+## #290: the soft library slot nobody has bound yet, by name, or "". An effect waits for it (LiberaFxEffect.STATE_LOADING).
+func unbound_library() -> String:
+	if not ClassDB.class_exists("LiberaLibraryResource"):
+		return ""
+	var slots: Array = ClassDB.class_call_static("LiberaLibraryResource", "package_slots", package_bytes)
+	for index in slots.size():
+		if index >= soft_libraries.size() or soft_libraries[index] == null:
+			return "The effect reads the soft Point Set library %s, which is not bound (soft_libraries[%d])." % [slots[index]["label"], index]
+	return ""
+
+
 ## #244: the package bytes with each soft library slot reading its soft_libraries entry, or empty (bind_error says why)
 ## when a slot is unbound or its library does not fit. A package without soft libraries is returned as it is.
 func bound_package_bytes() -> PackedByteArray:
@@ -25,12 +36,12 @@ func bound_package_bytes() -> PackedByteArray:
 	if not ClassDB.class_exists("LiberaLibraryResource"):
 		return package_bytes
 	var slots: Array = ClassDB.class_call_static("LiberaLibraryResource", "package_slots", package_bytes)
+	bind_error = unbound_library()
+	if not bind_error.is_empty():
+		return PackedByteArray()
 	var bytes := package_bytes
 	for index in slots.size():
-		var library: Resource = soft_libraries[index] if index < soft_libraries.size() else null
-		if library == null:
-			bind_error = "The effect reads the soft Point Set library %s, which is not bound (soft_libraries[%d])." % [slots[index]["label"], index]
-			return PackedByteArray()
+		var library: Resource = soft_libraries[index]
 		var next: PackedByteArray = library.bind_to(bytes, index)
 		if next.is_empty():
 			bind_error = library.fit_error(bytes, index)

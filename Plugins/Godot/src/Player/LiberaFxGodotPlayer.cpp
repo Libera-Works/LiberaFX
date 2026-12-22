@@ -1,4 +1,4 @@
-// LiberaEffectPlayer playback: package play/advance/stop, the shared frame, time, camera and statistics.
+// LiberaFxEffect playback: package play/advance/stop, the shared frame, time, camera and statistics.
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotQuality.h"
 #include "LiberaFxGodotThreads.h"
@@ -21,7 +21,7 @@
 
 namespace liberafx::godot_adapter {
 
-int LiberaEffectPlayer::set_time_scale(double ratio)
+int LiberaFxEffect::set_time_scale(double ratio)
 {
     if (!Thread::is_main_thread() || !std::isfinite(ratio) || ratio < 0 || ratio > 1000000) return code(Result::InvalidArgument);
     if (playback_ && playback_->packageHost) {
@@ -32,7 +32,7 @@ int LiberaEffectPlayer::set_time_scale(double ratio)
     return code(Result::Ok);
 }
 
-int LiberaEffectPlayer::set_render_interpolation(bool on)
+int LiberaFxEffect::set_render_interpolation(bool on)
 {
     if (!Thread::is_main_thread()) return code(Result::InvalidArgument);
     if (playback_ && playback_->packageHost) {
@@ -43,12 +43,12 @@ int LiberaEffectPlayer::set_render_interpolation(bool on)
     return code(Result::Ok);
 }
 
-double LiberaEffectPlayer::get_render_blend() const
+double LiberaFxEffect::get_render_blend() const
 {
     return Thread::is_main_thread() && playback_ && playback_->packageHost ? playback_->packageHost->renderBlend() : 1.0;
 }
 
-int LiberaEffectPlayer::set_seed(std::int64_t seed)
+int LiberaFxEffect::set_seed(std::int64_t seed)
 {
     if (!Thread::is_main_thread() || seed < 0 || seed > 0xffffffffll) return code(Result::InvalidArgument);
     if (playback_ && playback_->packageHost) {
@@ -60,24 +60,18 @@ int LiberaEffectPlayer::set_seed(std::int64_t seed)
     return code(Result::Ok);
 }
 
-std::int64_t LiberaEffectPlayer::get_instance_seed() const
+std::int64_t LiberaFxEffect::get_instance_seed() const
 {
     return playback_ && playback_->packageHost ? playback_->packageHost->instanceSeed() : seed_;
 }
 
-Dictionary LiberaEffectPlayer::get_effect_time() const
+double LiberaFxEffect::get_effect_time() const
 {
-    auto result = Dictionary{};
-    if (playback_ && playback_->packageHost) {
-        const auto time = playback_->packageHost->timeSnapshot();
-        result["real_time"] = time.realTime; result["effect_time"] = time.effectTime;
-        result["real_delta"] = time.realDelta; result["effect_delta"] = time.effectDelta;
-    }
-    result["time_scale"] = timeScale_;
-    return result;
+    const auto* host = valueHost();
+    return host ? host->timeSnapshot().effectTime : 0.0;
 }
 
-int LiberaEffectPlayer::set_coordinate_basis(int axisX, int axisY, int axisZ, double unitsPerMetre)
+int LiberaFxEffect::set_coordinate_basis(int axisX, int axisY, int axisZ, double unitsPerMetre)
 {
     if (!Thread::is_main_thread()) return code(Result::InvalidArgument);
     if (playback_) return code(Result::Busy);
@@ -87,7 +81,7 @@ int LiberaEffectPlayer::set_coordinate_basis(int axisX, int axisY, int axisZ, do
     return code(Result::Ok);
 }
 
-PackedFloat64Array LiberaEffectPlayer::convert_coordinates(const PackedFloat64Array& values, int kind, bool toHost) const
+PackedFloat64Array LiberaFxEffect::convert_coordinates(const PackedFloat64Array& values, int kind, bool toHost) const
 {
     if (values.size() != 3 && values.size() != 16) return {};
     auto source = std::array<double, 16>{}, destination = std::array<double, 16>{};
@@ -99,20 +93,13 @@ PackedFloat64Array LiberaEffectPlayer::convert_coordinates(const PackedFloat64Ar
     return result;
 }
 
-int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double duration)
+int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
 {
     if (!Thread::is_main_thread() || !is_inside_tree()) {
         return code(Result::InvalidArgument);
     }
 
     gpuError_ = String{};
-    auto lifetime = Lifetime::infinite();
-    if (duration != -1) {
-        auto result = Lifetime::finite(duration, lifetime);
-        if (result != Result::Ok) {
-            return code(result);
-        }
-    }
 
     // #141: a new host plays the asset's transferred package if the editor sent one (debug builds). Running
     // playbacks keep theirs; this one holds the override while it plays.
@@ -123,7 +110,7 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
         return code(result);
     }
     // #215/#244: an effect with soft Point Set libraries starts once the libraries its slots name are loaded
-    // (LiberaFxEffect binds the package's soft_libraries; play_package bytes are played as given).
+    // (play() binds the package's soft_libraries; _play_package bytes are played as given).
     if (liberafx::missingLibraries(package) != 0) {
         gpuError_ = "The effect reads soft Point Set libraries that are not loaded:";
         for (const auto& slot : package.softLibraries)
@@ -179,7 +166,7 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
     // Starting another valid package discards the previous terminal queue.
     // Return its lease before acquiring, including when every pool slot was
     // retained by completed event-producing playbacks.
-    completedCpuEventHost_.reset();
+    finishedHost_.reset();
     result = shared_world()->prepared.acquireCompatible(
         played.bytes, played.count, options, candidate->packageHost,
         projectNodes.descriptors, projectNodes.count);
@@ -213,10 +200,10 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
         result = candidate->gpu->attach(*this, gpuError_);
     }
     if (result == Result::Ok) {
-        candidate->duration = duration;
         ++playbackGeneration_;
-        completedCpuEventHost_.reset();
         playback_ = std::move(candidate);
+        state_ = STATE_PLAYING;
+        paused_ = false;
         registerGameTagPlayer(static_cast<uint64_t>(get_instance_id())); // #289
         set_process(true);
         // #224 (docs/design/time-determinism.md, "Start step"): Play runs Core's start step, a zero-delta advance at
@@ -230,7 +217,7 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
     return code(result);
 }
 
-int LiberaEffectPlayer::advance(double delta)
+int LiberaFxEffect::advance(double delta)
 {
     if (!Thread::is_main_thread() || !std::isfinite(delta) || delta < 0) {
         return code(Result::InvalidArgument);
@@ -264,13 +251,13 @@ int LiberaEffectPlayer::advance(double delta)
     return code(Result::NotReady);
 }
 
-int LiberaEffectPlayer::advance_together(const godot::Array& others, double delta)
+int LiberaFxEffect::advance_together(const godot::Array& others, double delta)
 {
     if (!Thread::is_main_thread() || !std::isfinite(delta) || delta < 0) { return code(Result::InvalidArgument); }
     if (dispatchingScriptAction_) { return code(Result::Busy); }
-    auto players = std::vector<LiberaEffectPlayer*>{this};
+    auto players = std::vector<LiberaFxEffect*>{this};
     for (auto index = int64_t{}; index < others.size(); ++index) {
-        auto* other = Object::cast_to<LiberaEffectPlayer>(others[index]);
+        auto* other = Object::cast_to<LiberaFxEffect>(others[index]);
         if (!other || std::find(players.begin(), players.end(), other) != players.end()) {
             return code(Result::InvalidArgument);
         }
@@ -288,7 +275,7 @@ int LiberaEffectPlayer::advance_together(const godot::Array& others, double delt
     return world->advance_now(players, delta);
 }
 
-SpawnableHost* LiberaEffectPlayer::begin_shared_step(double delta, uint64_t& generation, uint64_t& revision,
+SpawnableHost* LiberaFxEffect::begin_shared_step(double delta, uint64_t& generation, uint64_t& revision,
     double& time, Result& input)
 {
     input = Result::Ok;
@@ -304,7 +291,7 @@ SpawnableHost* LiberaEffectPlayer::begin_shared_step(double delta, uint64_t& gen
     return playback_->packageHost.get();
 }
 
-LiberaSharedEffectWorld* LiberaEffectPlayer::shared_world() { return LiberaSharedEffectWorld::of(*this); }
+LiberaSharedEffectWorld* LiberaFxEffect::shared_world() { return LiberaSharedEffectWorld::of(*this); }
 
 LiberaSharedEffectWorld* LiberaSharedEffectWorld::of(Node& node)
 {
@@ -318,7 +305,7 @@ LiberaSharedEffectWorld* LiberaSharedEffectWorld::of(Node& node)
     return found;
 }
 
-liberafx::TopologyBackend LiberaEffectPlayer::hostTopologyBackend() const
+liberafx::TopologyBackend LiberaFxEffect::hostTopologyBackend() const
 {
     auto backend = static_cast<std::int64_t>(topologyBackend_);
     if (backend < 0)
@@ -329,7 +316,7 @@ liberafx::TopologyBackend LiberaEffectPlayer::hostTopologyBackend() const
     return backend == 1 ? liberafx::TopologyBackend::ComputeOnly : liberafx::TopologyBackend::Parent;
 }
 
-void LiberaEffectPlayer::applyLimits(SpawnableHostOptions& options) const
+void LiberaFxEffect::applyLimits(SpawnableHostOptions& options) const
 {
     if (maxActivePerTemplate_) options.maxActivePerTemplate = static_cast<std::size_t>(maxActivePerTemplate_);
     if (memoryBudgetBytesPerTemplate_) options.memoryBudgetBytesPerTemplate = static_cast<std::size_t>(memoryBudgetBytesPerTemplate_);
@@ -338,49 +325,7 @@ void LiberaEffectPlayer::applyLimits(SpawnableHostOptions& options) const
         : runtimeProfile_->defaultTier.value_or(liberafx::HostQualityTier::High), options);
 }
 
-int LiberaEffectPlayer::prewarm_package(const PackedByteArray& bytes, int capacity, int workers)
-{
-    if (!Thread::is_main_thread() || !is_inside_tree()) { return code(Result::InvalidArgument); }
-    if (capacity < 1 || capacity > 1024 || workers < 1 || workers > 16) { return code(Result::InvalidArgument); }
-    auto options = SpawnableHostPoolOptions{};
-    const auto registry = host::projectNodes();
-    if (registry.policyCount && !registry.policies)
-    {
-        return code(Result::InvalidArgument);
-    }
-    options.registry = registry.descriptors;
-    options.registryCount = registry.count;
-    if (registry.policyCount)
-    {
-        options.host.customNodePolicies.assign(registry.policies, registry.policies + registry.policyCount);
-    }
-    options.capacity = static_cast<std::size_t>(capacity); options.preparationWorkers = static_cast<std::size_t>(workers);
-    options.host.topologyBackend = hostTopologyBackend();
-    applyLimits(options.host);
-    const auto played = playedPackage(bytes); // #141: warm what the next play will create
-    auto& prepared = shared_world()->prepared;
-    if (runtimeProfile_) {
-        // #153: the profile caps how far pools grow (preparedHostPool) and what they hold (preparedPoolMemoryMiB).
-        prepared.applyProfile(*runtimeProfile_, effectiveQualityTier() >= 0 ? static_cast<liberafx::HostQualityTier>(effectiveQualityTier())
-            : runtimeProfile_->defaultTier.value_or(liberafx::HostQualityTier::High));
-    }
-    prepared.setThreads(godotThreads()); // #259: preparation, growth and freeing on the WorkerThreadPool
-    const auto result = prepared.prepare(played.bytes, played.count, options);
-    if (result == Result::Ok)
-    {
-        // #304: the first play also makes the compute programs of the effect's GPU particles, and of its CPU sprites and
-        // models (drawn through the GPU chain) and Procedural Textures; make them here, while the game loads.
-        auto package = SpawnablePackage{};
-        if (liberafx::loadSpawnablePackage(played.bytes, played.count, package) == Result::Ok)
-        {
-            PackageGpuRenderer::prewarmPrograms(package, textureBindings_);
-            gpu_detail::prewarmCpuDrawPrograms(package, cpu_sprite_batches::enabled());
-        }
-    }
-    return code(result);
-}
-
-SpawnableHost* LiberaEffectPlayer::shared_host(uint64_t generation, uint64_t revision)
+SpawnableHost* LiberaFxEffect::shared_host(uint64_t generation, uint64_t revision)
 {
     return playback_ && generation == playbackGeneration_ && revision == sharedRevision_ &&
                    playback_->packageHost && !dispatchingScriptAction_ &&
@@ -389,7 +334,7 @@ SpawnableHost* LiberaEffectPlayer::shared_host(uint64_t generation, uint64_t rev
                : nullptr;
 }
 
-int LiberaEffectPlayer::complete_shared(uint64_t generation, double elapsed, Result result)
+int LiberaFxEffect::complete_shared(uint64_t generation, double elapsed, Result result)
 {
     if (!playback_ || generation != playbackGeneration_) { return code(Result::NotReady); }
     if (result == Result::QueueRejected && playback_->packageHost) {
@@ -415,7 +360,7 @@ int LiberaEffectPlayer::complete_shared(uint64_t generation, double elapsed, Res
                 }
                 if (result != Result::Ok) {
                     if (!gpuError_.is_empty()) {
-                        stop();
+                        release(STATE_FAILED);
                     }
                     return code(result);
                 }
@@ -430,7 +375,7 @@ int LiberaEffectPlayer::complete_shared(uint64_t generation, double elapsed, Res
                     result = playback_->gpu->advanceFrame(*playback_->packageHost, clock.effectTime, clock.effectDelta, gpuError_,
                         gpuSpawnPerSecond_);
                     if (result != Result::Ok) {
-                        stop();
+                        release(STATE_FAILED);
                         return code(result);
                     }
                     playback_->gpu->submitRenderTargets(); // #131: GPU sprites under Render Texture targets
@@ -449,27 +394,17 @@ int LiberaEffectPlayer::complete_shared(uint64_t generation, double elapsed, Res
                     return code(Result::Ok);
                 }
             }
-            if (playback_ && ((playback_->duration >= 0 && clock.effectTime >= playback_->duration) ||
-                playback_->packageHost->rootFinished())) {
-                if (playback_->duration >= 0 && clock.effectTime >= playback_->duration &&
-                    !playback_->packageHost->rootFinished()) {
-                    result = playback_->packageHost->stop();
-                }
-                if (playback_->packageHost->hasCpuParticleEvents()) {
-                    // Keep the terminal queue available to polling callers
-                    // without retaining the render nodes or GPU adapter.
-                    completedCpuEventHost_ = std::move(playback_->packageHost);
-                }
-                ++playbackGeneration_;
-                playback_.reset();
-                withdrawPostProcessEntries(static_cast<std::uint64_t>(get_instance_id()));
-                set_process(false);
+            if (playback_ && playback_->packageHost->rootFinished()) {
+                // The last values, statistics and particle events stay readable without the render nodes and the GPU part.
+                auto finished = std::move(playback_->packageHost);
+                release(STATE_FINISHED);
+                finishedHost_ = std::move(finished);
             }
         }
     return code(result);
 }
 
-void LiberaEffectPlayer::complete_shared_frame(uint64_t generation, double elapsed, Result result)
+void LiberaFxEffect::complete_shared_frame(uint64_t generation, double elapsed, Result result)
 {
     const auto completed = complete_shared(generation, elapsed, result);
     if (completed == code(Result::Ok)) return;
@@ -478,45 +413,14 @@ void LiberaEffectPlayer::complete_shared_frame(uint64_t generation, double elaps
     if (!current && completed == code(Result::NotReady) && gpuError_.is_empty()) return;
     godot::UtilityFunctions::push_error(String("Libera FX package advance failed: ") + String::num_int64(completed) +
         (gpuError_.is_empty() ? String() : String(": ") + gpuError_));
-    if (current) set_process(false);
+    if (current) release(STATE_FAILED);
 }
 
-void LiberaEffectPlayer::stop()
-{
-    if (Thread::is_main_thread()) {
-        paused_ = false;
-        if (playback_) {
-            ++playbackGeneration_;
-        }
-        playback_.reset();
-        withdrawPostProcessEntries(static_cast<std::uint64_t>(get_instance_id()));
-        set_process(false);
-        sharedFrameEffects_ = sharedFrameWorkers_ = 0;
-    }
-}
-
-int LiberaEffectPlayer::pause()
-{
-    if (!Thread::is_main_thread()) return code(Result::InvalidArgument);
-    if (!playback_) return code(Result::NotReady);
-    paused_ = true;
-    set_process(false);
-    return code(Result::Ok);
-}
-
-int LiberaEffectPlayer::resume()
-{
-    if (!Thread::is_main_thread()) return code(Result::InvalidArgument);
-    if (!playback_) return code(Result::NotReady);
-    paused_ = false;
-    if (playback_) set_process(true);
-    return code(Result::Ok);
-}
-
-PackedFloat64Array LiberaEffectPlayer::read_value(const String& nodeId)
+PackedFloat64Array LiberaFxEffect::read_value(const String& nodeId)
 {
     auto values = PackedFloat64Array{};
-    if (!is_playing()) {
+    auto* host = Thread::is_main_thread() ? valueHost() : nullptr;
+    if (!host) {
         return values;
     }
 
@@ -526,7 +430,7 @@ PackedFloat64Array LiberaEffectPlayer::read_value(const String& nodeId)
     }
     auto components = std::array<double, 4>{};
     auto width = std::uint8_t{};
-    auto result = playback_->packageHost->rootValue(id.data(), components.data(), width);
+    auto result = host->rootValue(id.data(), components.data(), width);
     if (result == Result::Ok) {
         values.resize(width);
         for (auto index = 0u; index < width; ++index) {
@@ -536,7 +440,7 @@ PackedFloat64Array LiberaEffectPlayer::read_value(const String& nodeId)
     return values;
 }
 
-int LiberaEffectPlayer::set_instance_property(const String& containerId, std::int64_t instanceId,
+int LiberaFxEffect::set_instance_property(const String& containerId, std::int64_t instanceId,
     const String& name, const PackedFloat64Array& values)
 {
     if (!Thread::is_main_thread() || !playback_ || !playback_->packageHost) return code(Result::NotReady);
@@ -556,7 +460,7 @@ int LiberaEffectPlayer::set_instance_property(const String& containerId, std::in
     return code(playback_->packageHost->setInstanceProperty(target, utf8Name.get_data(), lanes.data(), lanes.size()));
 }
 
-int LiberaEffectPlayer::set_node_parameter(const String& containerId, const String& nodeId,
+int LiberaFxEffect::set_node_parameter(const String& containerId, const String& nodeId,
     int inputSlot, int component, bool isInt32, int intValue, double floatValue)
 {
     if (!Thread::is_main_thread() || !playback_ || !playback_->packageHost) {
@@ -578,7 +482,7 @@ int LiberaEffectPlayer::set_node_parameter(const String& containerId, const Stri
         static_cast<std::uint32_t>(component), isInt32, intValue, floatValue));
 }
 
-int LiberaEffectPlayer::set_owner_matrix(const PackedFloat64Array& values)
+int LiberaFxEffect::set_owner_matrix(const PackedFloat64Array& values)
 {
     if (!Thread::is_main_thread() || !playback_ || !playback_->packageHost) {
         return code(Result::NotReady);
@@ -591,7 +495,7 @@ int LiberaEffectPlayer::set_owner_matrix(const PackedFloat64Array& values)
     return code(playback_->packageHost->setOwnerMatrix(lanes.data(), lanes.size()));
 }
 
-Dictionary LiberaEffectPlayer::math_determinism_check()
+Dictionary LiberaFxEffect::math_determinism_check()
 {
     const auto report = liberafx::math::checkMathDeterminism();
     const auto hex = [](std::uint64_t value) { return godot::String::num_uint64(value, 16); };
@@ -605,7 +509,7 @@ Dictionary LiberaEffectPlayer::math_determinism_check()
     return out;
 }
 
-PackedFloat64Array LiberaEffectPlayer::get_effect_origin() const
+PackedFloat64Array LiberaFxEffect::get_effect_origin() const
 {
     auto out = PackedFloat64Array{};
     if (!playback_ || !playback_->packageHost) return out;
@@ -617,7 +521,7 @@ PackedFloat64Array LiberaEffectPlayer::get_effect_origin() const
     return out;
 }
 
-void LiberaEffectPlayer::set_effect_origin(const godot::Vector3& world_position)
+void LiberaFxEffect::set_effect_origin(const godot::Vector3& world_position)
 {
     hasEffectOrigin_ = true;
     effectOrigin_[0] = world_position.x;
@@ -625,13 +529,13 @@ void LiberaEffectPlayer::set_effect_origin(const godot::Vector3& world_position)
     effectOrigin_[2] = world_position.z;
 }
 
-void LiberaEffectPlayer::clear_effect_origin() { hasEffectOrigin_ = false; }
+void LiberaFxEffect::clear_effect_origin() { hasEffectOrigin_ = false; }
 
 // Editor preview motion (#179) places the owner: one effect-space matrix (row-major, column vectors, metres) applied
 // in the owner's frame, as Unity and Unreal place the preview actor. It reaches the effect only through its Owner
 // Matrix: the owner's transform never places a draw implicitly (#92), so an effect without an Owner Matrix node does
 // not move. Random scatter gives every copy of the preview player its own matrix.
-int LiberaEffectPlayer::set_preview_transform(const PackedFloat64Array& values)
+int LiberaFxEffect::set_preview_transform(const PackedFloat64Array& values)
 {
     if (!Thread::is_main_thread() || !playback_ || !playback_->packageHost) return code(Result::NotReady);
     if (values.size() != 16) return code(Result::InvalidArgument);
@@ -650,14 +554,14 @@ int LiberaEffectPlayer::set_preview_transform(const PackedFloat64Array& values)
     return code(frameInputs_.publish(*playback_->packageHost));
 }
 
-int LiberaEffectPlayer::effectiveQualityTier() const noexcept
+int LiberaFxEffect::effectiveQualityTier() const noexcept
 {
     if (qualityTier_ >= 0) return qualityTier_;
     if (const auto game = qualityTier(); game >= 0) return game;
     return profileDefaultTier_;
 }
 
-Result LiberaEffectPlayer::publishHostQuality(SpawnableHost& host) const
+Result LiberaFxEffect::publishHostQuality(SpawnableHost& host) const
 {
     const auto tier = effectiveQualityTier();
     return host.setHostQuality(liberafx::HostQualitySnapshot{
@@ -669,12 +573,12 @@ Result LiberaEffectPlayer::publishHostQuality(SpawnableHost& host) const
     });
 }
 
-godot::Dictionary LiberaEffectPlayer::get_topology_ribbons() const
+godot::Dictionary LiberaFxEffect::get_topology_ribbons() const
 {
     return playback_ && playback_->renderer ? playback_->renderer->topologyRibbons() : godot::Dictionary{};
 }
 
-godot::Dictionary LiberaEffectPlayer::get_render_stats() const
+godot::Dictionary LiberaFxEffect::get_render_stats() const
 {
     auto result = playback_ && playback_->renderer
         ? playback_->renderer->renderStats() : godot::Dictionary{};
@@ -700,15 +604,19 @@ godot::Dictionary LiberaEffectPlayer::get_render_stats() const
     return result;
 }
 
-godot::Array LiberaEffectPlayer::get_draw_visibility() const
+godot::Array LiberaFxEffect::get_draw_visibility() const
 {
     auto out = playback_ && playback_->renderer ? playback_->renderer->drawVisibility() : godot::Array{};
     if (playback_ && playback_->gpu) out.append_array(playback_->gpu->drawVisibility());
     return out;
 }
 
-void LiberaEffectPlayer::_process(double delta)
+void LiberaFxEffect::_process(double delta)
 {
+    if (state_ == STATE_LOADING) {
+        pollLibraries();
+        return;
+    }
     delta = timeSourceDelta(delta); // #289
     const auto cpuPlayback = playback_ && playback_->packageHost &&
         hasCpuPrograms(playback_->packageHost->package());
@@ -732,14 +640,14 @@ void LiberaEffectPlayer::_process(double delta)
     if (cpuPlayback && result != code(Result::Ok)) {
         godot::UtilityFunctions::push_error(
             String("Libera FX CPU package advance failed: ") + String::num_int64(result));
-        set_process(false);
+        if (playback_) release(STATE_FAILED);
+        else set_process(false);
     }
 }
 
-// Owner Matrix (#92): the nearest Node3D ancestor's global transform (the world origin without one), moved by the
-// preview offset in its own frame; Core writes it only when the package reads it. Written before every advance;
+// Owner Matrix (#92): the node's global transform, moved by the preview offset in its own frame; Core writes it only when the package reads it. Written before every advance;
 // set_owner_matrix is overwritten.
-Result LiberaEffectPlayer::updateCurrentCamera(SpawnableHost& host) const
+Result LiberaFxEffect::updateCurrentCamera(SpawnableHost& host) const
 {
     if (!repeatFrame_) frameInputs_.beginFrame();
     frameInputs_.settings.cameraCutDistance = cameraCutDistance_;
@@ -777,7 +685,7 @@ Result LiberaEffectPlayer::updateCurrentCamera(SpawnableHost& host) const
     return result == Result::Ok ? publishPointSetPoses(host) : result;
 }
 
-String LiberaEffectPlayer::uuidString(const std::uint8_t* bytes)
+String LiberaFxEffect::uuidString(const std::uint8_t* bytes)
 {
     static constexpr char digits[] = "0123456789abcdef";
     auto text = std::array<char, 37>{};
@@ -792,7 +700,7 @@ String LiberaEffectPlayer::uuidString(const std::uint8_t* bytes)
     return String::utf8(text.data());
 }
 
-bool LiberaEffectPlayer::parse_node_id(const String& text, std::array<std::uint8_t, 16>& id)
+bool LiberaFxEffect::parse_node_id(const String& text, std::array<std::uint8_t, 16>& id)
 {
     if (text.length() != 36) {
         return false;
@@ -818,7 +726,7 @@ bool LiberaEffectPlayer::parse_node_id(const String& text, std::array<std::uint8
     return true;
 }
 
-void LiberaEffectPlayer::set_runtime_profile(const String& path)
+void LiberaFxEffect::set_runtime_profile(const String& path)
 {
     runtimeProfilePath_ = path;
     runtimeProfile_.reset();
@@ -840,7 +748,7 @@ void LiberaEffectPlayer::set_runtime_profile(const String& path)
     runtimeProfile_ = std::move(parsed);
 }
 
-void LiberaEffectPlayer::set_camera_view(const String& view, const NodePath& camera)
+void LiberaFxEffect::set_camera_view(const String& view, const NodePath& camera)
 {
     const auto name = std::string(view.utf8().get_data());
     if (name.empty()) return;

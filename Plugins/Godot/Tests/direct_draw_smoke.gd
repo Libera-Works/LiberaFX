@@ -17,13 +17,13 @@ func run() -> void:
 	var package := FileAccess.get_file_as_bytes("res://direct-draw.lfxp")
 	if not check(not package.is_empty(), "Direct Draw fixture is available"):
 		return
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
-	if not check(player.play_package(package) == 0, "Direct Draw package loads"):
+	if not check(player._play_package(package) == 0, "Direct Draw package loads"):
 		return
 	player.set_process(false)
 	for seconds in [0.0, 0.5, 10.0, 60.0]:
-		if not check(player.advance(seconds) == 0, "Direct Draw advances"):
+		if not check(player._advance(seconds) == 0, "Direct Draw advances"):
 			return
 		var stats: Dictionary = player.get_render_stats()
 		# The counters add up over uploads: one live record per upload.

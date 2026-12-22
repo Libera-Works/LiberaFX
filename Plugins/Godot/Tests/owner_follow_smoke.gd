@@ -69,14 +69,14 @@ func play(bytes: PackedByteArray, groups: Array, world_id: String, interpolate: 
 	var holder := Node3D.new()
 	root.add_child(holder)
 	holder.transform = owner_at(0)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	holder.add_child(player)
 	# Effect space = Godot space (axes x y z, one unit a metre), so the rows compare with the parent directly.
 	if not check(player.set_coordinate_basis(1, 2, 3, 1.0) == 0, "identity coordinate basis"):
 		return null
 	if not check(player.set_render_interpolation(interpolate) == 0, "render interpolation %s" % interpolate):
 		return null
-	if not check(player.play_package(bytes) == 0, "play owner-follow: %s" % player.get_gpu_error()):
+	if not check(player._play_package(bytes) == 0, "play owner-follow: %s" % player.get_gpu_error()):
 		return null
 	player.set_process(false)
 	var local := [Vector3(0, 2, 0), Vector3.ZERO]
@@ -86,7 +86,7 @@ func play(bytes: PackedByteArray, groups: Array, world_id: String, interpolate: 
 	for frame in FPS / 2:
 		elapsed += 1.0 / FPS
 		holder.transform = owner_at(elapsed)
-		if not check(player.advance(1.0 / FPS) == 0, "frame %d: %s" % [frame, player.get_gpu_error()]):
+		if not check(player._advance(1.0 / FPS) == 0, "frame %d: %s" % [frame, player.get_gpu_error()]):
 			return null
 		var origin: PackedFloat64Array = player.get_effect_origin()
 		var at := Vector3(origin[0], origin[1], origin[2])
@@ -95,7 +95,7 @@ func play(bytes: PackedByteArray, groups: Array, world_id: String, interpolate: 
 		for group in groups.size():
 			var m := PackedFloat64Array()
 			for row in 4:
-				var value: PackedFloat64Array = player.read_value(groups[group][row])
+				var value: PackedFloat64Array = player._read_value(groups[group][row])
 				if not check(value.size() >= 4, "read Draw Matrix row %d of group %d" % [row, group]):
 					return null
 				m.append_array(value.slice(0, 4))

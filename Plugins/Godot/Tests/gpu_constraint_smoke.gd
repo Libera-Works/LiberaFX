@@ -66,13 +66,13 @@ func play(file: String, steps: int, count: int) -> PackedFloat32Array:
 	root.add_child(camera)
 	camera.position = Vector3(0, 0, 5)
 	camera.make_current()
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	holder.add_child(player)
-	if not check(player.play_package(bytes) == 0, "Play " + file + ": " + player.get_gpu_error()):
+	if not check(player._play_package(bytes) == 0, "Play " + file + ": " + player.get_gpu_error()):
 		return PackedFloat32Array()
 	player.set_process(false)
 	for step in steps:
-		if not check(player.advance(STEP) == 0, "Step %d of %s: %s" % [step, file, player.get_gpu_error()]):
+		if not check(player._advance(STEP) == 0, "Step %d of %s: %s" % [step, file, player.get_gpu_error()]):
 			return PackedFloat32Array()
 	var gpu: Dictionary = player.call("_test_read_gpu_particles", 0)
 	if not check(gpu.get("result", -1) == 0, "GPU particle readback: " + str(gpu.get("error", ""))):

@@ -28,7 +28,7 @@ func run() -> void:
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 4.0
 	camera.current = true
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	viewport.add_child(player)
 	# The CPU batch, GPU Custom2, twenty GPU named values, and GPU named values of four types. GpuTyped also adds an attribute that nothing writes
 	# (#225): the particle has no word for it, so the values are right only when it reads 0.
@@ -39,10 +39,10 @@ func run() -> void:
 	quit(0)
 
 func verify(player: Variant, viewport: SubViewport, package: String) -> bool:
-	if not check(player.play_package(FileAccess.get_file_as_bytes("res://%s.lfxp" % package)) == 0, "%s failed: " % package + player.get_gpu_error()):
+	if not check(player._play_package(FileAccess.get_file_as_bytes("res://%s.lfxp" % package)) == 0, "%s failed: " % package + player.get_gpu_error()):
 		return false
 	player.set_process(false)
-	var advanced: int = player.advance(0.1)
+	var advanced: int = player._advance(0.1)
 	if not check(advanced == 0, "%s: advance failed (%d): " % [package, advanced] + player.get_gpu_error()):
 		return false
 	await process_frame

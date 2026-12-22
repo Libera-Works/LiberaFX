@@ -68,10 +68,10 @@ func play(text: String, frames: int, then := "", more := 0) -> Array:
 		var owner := Node3D.new()
 		owner.position = Vector3(x, 0, 0)
 		root.add_child(owner)
-		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 		player.set_runtime_profile(profile(text))
 		owner.add_child(player)
-		if player.play_package(package) != 0:
+		if player._play_package(package) != 0:
 			fail("quality-lod.lfxp does not play")
 		players.append(player)
 	var states := []

@@ -215,7 +215,7 @@ public:
                 return code(result);
             }
             auto& package = candidate->package->runtime().package();
-            // #162: the debug playback uses Godot's axes and units like LiberaEffectPlayer (Core's default is Unity's).
+            // #162: the debug playback uses Godot's axes and units like LiberaFxEffect (Core's default is Unity's).
             result = candidate->package->runtime().setCoordinateBasis(CoordinateBasis::godot());
             if (result != Result::Ok) {
                 return code(result);
@@ -270,7 +270,7 @@ public:
         return godot::Thread::is_main_thread() ? gpuError_ : String{};
     }
 
-    // The published scene's renderer statistics (LiberaEffectPlayer::get_render_stats), empty without one.
+    // The published scene's renderer statistics (LiberaFxEffect::get_render_stats), empty without one.
     godot::Dictionary get_render_stats() const
     {
         return godot::Thread::is_main_thread() && playback_ && playback_->renderer

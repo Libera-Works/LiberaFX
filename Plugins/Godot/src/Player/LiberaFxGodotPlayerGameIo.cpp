@@ -1,9 +1,12 @@
-// LiberaEffectPlayer game IO: properties, signals, script actions, events and termination.
+// LiberaFxEffect game IO: properties, signals, script actions, events and termination.
 #include "LiberaFxGodotPlayer.h"
+#include "LiberaFxGodotGameIoEvent.h"
+#include <initializer_list>
+#include <optional>
 
 namespace liberafx::godot_adapter {
 
-int LiberaEffectPlayer::set_game_spatial_property(const String& name, int kind, const PackedFloat64Array& values)
+int LiberaFxEffect::set_property_spatial(const String& name, int kind, const PackedFloat64Array& values)
 {
     if (!Thread::is_main_thread() || !playback_ || !playback_->packageHost) return code(Result::NotReady);
     if (values.size() != 3 && values.size() != 16) return code(Result::InvalidArgument);
@@ -13,7 +16,7 @@ int LiberaEffectPlayer::set_game_spatial_property(const String& name, int kind, 
         static_cast<SpatialValueKind>(kind), source.data(), static_cast<std::size_t>(values.size())));
 }
 
-Dictionary LiberaEffectPlayer::pop_scoped_cpu_particle_event(const String& containerId, std::int64_t instanceId)
+Dictionary LiberaFxEffect::pop_scoped_cpu_particle_event(const String& containerId, std::int64_t instanceId)
 {
     auto id = std::array<std::uint8_t, 16>{};
     if (instanceId <= 0 || !parse_node_id(containerId, id))
@@ -27,23 +30,18 @@ Dictionary LiberaEffectPlayer::pop_scoped_cpu_particle_event(const String& conta
     return popCpuParticleEvent(scope);
 }
 
-Dictionary LiberaEffectPlayer::popCpuParticleEvent(const SpawnableScope& scope)
+Dictionary LiberaFxEffect::popCpuParticleEvent(const SpawnableScope& scope)
 {
     auto out = Dictionary{};
     if (!Thread::is_main_thread()) {
         return out;
     }
-    auto* host = playback_ ? playback_->packageHost.get() : completedCpuEventHost_.get();
+    auto* host = valueHost();
     if (!host) {
         return out;
     }
     auto event = CpuParticleEvent{};
-    const auto available = host->popCpuParticleEvent(scope, event);
-    if (!playback_ && !host->hasCpuParticleEvents())
-    {
-        completedCpuEventHost_.reset();
-    }
-    if (!available) {
+    if (!host->popCpuParticleEvent(scope, event)) {
         return out;
     }
     auto values = PackedFloat64Array{};
@@ -60,13 +58,14 @@ Dictionary LiberaEffectPlayer::popCpuParticleEvent(const SpawnableScope& scope)
     return out;
 }
 
-Array LiberaEffectPlayer::get_game_io_ports() const
+Array LiberaFxEffect::get_game_io_ports() const
 {
     auto ports = Array{};
-    if (!is_playing() || !playback_->packageHost) {
+    const auto* host = Thread::is_main_thread() ? valueHost() : nullptr;
+    if (!host) {
         return ports;
     }
-    for (const auto& port : playback_->packageHost->package().gameIoPorts) {
+    for (const auto& port : host->package().gameIoPorts) {
         auto item = Dictionary{};
         item["name"] = String::utf8(port.name.c_str());
         item["kind"] = static_cast<std::int64_t>(port.kind);
@@ -78,70 +77,163 @@ Array LiberaEffectPlayer::get_game_io_ports() const
     return ports;
 }
 
-int LiberaEffectPlayer::set_game_property(const String& name, const PackedFloat64Array& values)
+// What a value of the game is: its numbers, and whether Godot gives it as a place or a transform in the world.
+struct GameValue final {
+    std::array<double, 16> lanes{};
+    std::size_t width = 0;
+    bool spatial = false;
+};
+
+static auto readGameValue(const godot::Variant& value, GameValue& out) -> bool
 {
-    if (!Thread::is_main_thread() || !playback_ || !playback_->packageHost) {
-        return code(Result::NotReady);
+    const auto put = [&out](std::initializer_list<double> lanes) {
+        std::copy(lanes.begin(), lanes.end(), out.lanes.begin());
+        out.width = lanes.size();
+        return true;
+    };
+    switch (value.get_type()) {
+    case godot::Variant::BOOL: return put({static_cast<bool>(value) ? 1.0 : 0.0});
+    case godot::Variant::INT:
+    case godot::Variant::FLOAT: return put({static_cast<double>(value)});
+    case godot::Variant::VECTOR2: { const auto v = static_cast<godot::Vector2>(value); return put({v.x, v.y}); }
+    case godot::Variant::VECTOR3: {
+        const auto v = static_cast<godot::Vector3>(value);
+        out.spatial = true;
+        return put({v.x, v.y, v.z});
     }
-    auto utf8Name = name.utf8();
-    auto lanes = std::vector<double>{};
-    lanes.reserve(static_cast<std::size_t>(values.size()));
-    for (auto index = 0; index < values.size(); ++index) {
-        lanes.push_back(values[index]);
+    case godot::Variant::VECTOR4: { const auto v = static_cast<godot::Vector4>(value); return put({v.x, v.y, v.z, v.w}); }
+    case godot::Variant::COLOR: { const auto v = static_cast<godot::Color>(value); return put({v.r, v.g, v.b, v.a}); }
+    case godot::Variant::TRANSFORM3D: {
+        const auto rows = hostTransform(static_cast<godot::Transform3D>(value));
+        std::copy(rows.begin(), rows.end(), out.lanes.begin());
+        out.width = rows.size();
+        out.spatial = true;
+        return true;
     }
-    return code(playback_->packageHost->setGameProperty(utf8Name.get_data(),
-        lanes.data(), lanes.size()));
-}
-
-int LiberaEffectPlayer::fire_game_signal(const String& name)
-{
-    if (!Thread::is_main_thread() || !playback_ || !playback_->packageHost) {
-        return code(Result::NotReady);
+    case godot::Variant::ARRAY:
+    case godot::Variant::PACKED_FLOAT32_ARRAY:
+    case godot::Variant::PACKED_FLOAT64_ARRAY: {
+        const auto numbers = static_cast<PackedFloat64Array>(value);
+        if (numbers.is_empty() || numbers.size() > 16) return false;
+        for (auto index = 0; index < numbers.size(); ++index) out.lanes[index] = numbers[index];
+        out.width = static_cast<std::size_t>(numbers.size());
+        return true;
     }
-    if (dispatchingScriptAction_)
-    {
-        return code(Result::Busy);
+    default: return false;
     }
-    auto utf8Name = name.utf8();
-    return code(playback_->packageHost->fireGameSignal(utf8Name.get_data()));
 }
 
-int LiberaEffectPlayer::fire_game_signal_value(const String& name, const PackedFloat64Array& values)
+// The declared kind of a port's value: a World Position, a Matrix, or numbers without coordinates.
+static auto spatialKindOf(const NamedIoPort* port) -> std::optional<SpatialValueKind>
 {
-    return fireGameSignalValue(name, values, -1);
+    if (port && port->width == 16) return SpatialValueKind::Transform;
+    if (port && port->width == 3 && port->isWorld) return SpatialValueKind::Position;
+    return std::nullopt;
 }
 
-int LiberaEffectPlayer::fire_game_signal_at(const String& name, const godot::Vector3& position)
+int LiberaFxEffect::set_property(const String& name, const godot::Variant& value)
 {
-    auto values = PackedFloat64Array{};
-    values.push_back(position.x);
-    values.push_back(position.y);
-    values.push_back(position.z);
-    return fireGameSignalValue(name, values, static_cast<int>(SpatialValueKind::Position));
+    if (!Thread::is_main_thread() || !playback_ || !playback_->packageHost) return code(Result::NotReady);
+    auto given = GameValue{};
+    if (!readGameValue(value, given)) return code(Result::InvalidValueType);
+    auto& host = *playback_->packageHost;
+    const auto utf8Name = name.utf8();
+    const auto kind = spatialKindOf(host.gameValuePort(utf8Name.get_data()));
+    return code(given.spatial && kind
+        ? host.setGameSpatialProperty(utf8Name.get_data(), *kind, given.lanes.data(), given.width)
+        : host.setGameProperty(utf8Name.get_data(), given.lanes.data(), given.width));
 }
 
-int LiberaEffectPlayer::fire_game_spatial_signal(const String& name, int kind, const PackedFloat64Array& values)
+godot::Variant LiberaFxEffect::get_property(const String& name) const
 {
-    if (kind < 0 || kind > static_cast<int>(SpatialValueKind::Transform)) return code(Result::InvalidArgument);
-    return fireGameSignalValue(name, values, kind);
+    const auto* host = Thread::is_main_thread() ? valueHost() : nullptr;
+    if (!host) return {};
+    const auto utf8Name = name.utf8();
+    auto values = std::array<double, 16>{};
+    auto width = std::uint8_t{};
+    if (host->gameProperty(utf8Name.get_data(), values.data(), width) != Result::Ok) return {};
+    const auto* port = host->gameValuePort(utf8Name.get_data());
+    if (const auto kind = spatialKindOf(port);
+        kind && convertCoordinates(coordinateBasis_, *kind, true, values.data(), width, values.data()) != Result::Ok) return {};
+    switch (width) {
+    case 1: return values[0];
+    case 2: return godot::Vector2(values[0], values[1]);
+    case 3: return godot::Vector3(values[0], values[1], values[2]);
+    case 4:
+        if (port && port->isColor) return godot::Color(values[0], values[1], values[2], values[3]);
+        return godot::Vector4(values[0], values[1], values[2], values[3]);
+    case 16:
+        return godot::Transform3D(godot::Basis(values[0], values[1], values[2], values[4], values[5], values[6], values[8],
+            values[9], values[10]), godot::Vector3(values[3], values[7], values[11]));
+    default: return {};
+    }
 }
 
-int LiberaEffectPlayer::fireGameSignalValue(const String& name, const PackedFloat64Array& values, int kind)
+int LiberaFxEffect::clear_property(const String& name)
+{
+    if (!Thread::is_main_thread() || !playback_ || !playback_->packageHost) return code(Result::NotReady);
+    return code(playback_->packageHost->clearGameProperty(name.utf8().get_data()));
+}
+
+int LiberaFxEffect::send_signal(const String& name, const godot::Variant& value)
 {
     if (!Thread::is_main_thread() || !playback_ || !playback_->packageHost) return code(Result::NotReady);
     if (dispatchingScriptAction_) return code(Result::Busy);
-    if (values.size() < 1 || values.size() > 16) return code(Result::InvalidValueType);
-    auto lanes = std::array<double, 16>{};
-    for (auto i = 0; i < values.size(); i++) lanes[i] = values[i];
-    auto utf8Name = name.utf8();
-    const auto width = static_cast<std::size_t>(values.size());
-    return code(kind < 0
-        ? playback_->packageHost->fireGameSignal(utf8Name.get_data(), lanes.data(), width)
-        : playback_->packageHost->fireGameSpatialSignal(utf8Name.get_data(), static_cast<SpatialValueKind>(kind),
-              lanes.data(), width));
+    auto& host = *playback_->packageHost;
+    const auto utf8Name = name.utf8();
+    if (value.get_type() == godot::Variant::NIL) return code(host.fireGameSignal(utf8Name.get_data()));
+    auto given = GameValue{};
+    if (!readGameValue(value, given)) return code(Result::InvalidValueType);
+    const auto kind = spatialKindOf(host.gameValuePort(utf8Name.get_data()));
+    return code(given.spatial && kind
+        ? host.fireGameSpatialSignal(utf8Name.get_data(), *kind, given.lanes.data(), given.width)
+        : host.fireGameSignal(utf8Name.get_data(), given.lanes.data(), given.width));
 }
 
-int LiberaEffectPlayer::force_terminate_child(const String& containerId, std::int64_t instanceId)
+int LiberaFxEffect::send_signal_spatial(const String& name, int kind, const PackedFloat64Array& values)
+{
+    if (!Thread::is_main_thread() || !playback_ || !playback_->packageHost) return code(Result::NotReady);
+    if (dispatchingScriptAction_) return code(Result::Busy);
+    if (kind < 0 || kind > static_cast<int>(SpatialValueKind::Transform)) return code(Result::InvalidArgument);
+    auto given = GameValue{};
+    if (!readGameValue(values, given)) return code(Result::InvalidValueType);
+    return code(playback_->packageHost->fireGameSpatialSignal(name.utf8().get_data(), static_cast<SpatialValueKind>(kind),
+        given.lanes.data(), given.width));
+}
+
+std::int64_t LiberaFxEffect::get_instance_target(const String& containerId, std::int64_t instanceId) const
+{
+    auto target = SpawnableDebugTarget{};
+    return instanceTarget(containerId, instanceId, target) ? static_cast<std::int64_t>(target.hostGeneration) : 0;
+}
+
+PackedFloat64Array LiberaFxEffect::get_instance_property(const String& containerId, std::int64_t instanceId,
+    const String& name) const
+{
+    auto out = PackedFloat64Array{};
+    auto target = SpawnableDebugTarget{};
+    auto values = std::array<double, 16>{};
+    auto width = std::uint8_t{};
+    if (!instanceTarget(containerId, instanceId, target) ||
+        playback_->packageHost->instanceProperty(target, name.utf8().get_data(), values.data(), width) != Result::Ok) return out;
+    out.resize(width);
+    for (auto lane = 0u; lane < width; ++lane) out.set(lane, values[lane]);
+    return out;
+}
+
+bool LiberaFxEffect::instanceTarget(const String& containerId, std::int64_t instanceId, SpawnableDebugTarget& out) const
+{
+    if (!Thread::is_main_thread() || !playback_ || !playback_->packageHost) return false;
+    auto id = std::array<std::uint8_t, 16>{};
+    if (instanceId <= 0 || !parse_node_id(containerId, id)) return false;
+    auto scope = SpawnableScope{};
+    scope.kind = SpawnableScopeKind::Instance;
+    std::memcpy(scope.containerId, id.data(), id.size());
+    scope.instanceId = static_cast<GeneratorInstanceId>(instanceId);
+    return playback_->packageHost->debugTarget(scope, out) == Result::Ok;
+}
+
+int LiberaFxEffect::force_terminate_child(const String& containerId, std::int64_t instanceId)
 {
     if (!Thread::is_main_thread() || !playback_ || !playback_->packageHost) return code(Result::NotReady);
     auto id = std::array<std::uint8_t, 16>{};
@@ -153,7 +245,7 @@ int LiberaEffectPlayer::force_terminate_child(const String& containerId, std::in
     return code(playback_->packageHost->forceTerminate(scope));
 }
 
-int LiberaEffectPlayer::fire_instance_signal(const String& containerId, std::int64_t instanceId, const String& name)
+int LiberaFxEffect::fire_instance_signal(const String& containerId, std::int64_t instanceId, const String& name)
 {
     if (!Thread::is_main_thread() || !playback_ || !playback_->packageHost) return code(Result::NotReady);
     if (dispatchingScriptAction_) return code(Result::Busy);
@@ -170,7 +262,7 @@ int LiberaEffectPlayer::fire_instance_signal(const String& containerId, std::int
     return code(playback_->packageHost->fireInstanceSignal(target, utf8Name.get_data()));
 }
 
-int LiberaEffectPlayer::fire_instance_signal_value(const String& containerId, std::int64_t instanceId,
+int LiberaFxEffect::fire_instance_signal_value(const String& containerId, std::int64_t instanceId,
     const String& name, const PackedFloat64Array& values, int kind)
 {
     if (!Thread::is_main_thread() || !playback_ || !playback_->packageHost) return code(Result::NotReady);
@@ -193,7 +285,7 @@ int LiberaEffectPlayer::fire_instance_signal_value(const String& containerId, st
         static_cast<std::size_t>(values.size()), kind));
 }
 
-bool LiberaEffectPlayer::bind_script_action(const String& signalName, const godot::Callable& handler, const String& resultProperty)
+bool LiberaFxEffect::bind_script_action(const String& signalName, const godot::Callable& handler, const String& resultProperty)
 {
     if (!Thread::is_main_thread() || !isScriptAction(signalName) ||
         !isScriptPortName(signalName) || !handler.is_valid() || handler.get_argument_count() != 1 ||
@@ -208,7 +300,7 @@ bool LiberaEffectPlayer::bind_script_action(const String& signalName, const godo
     return true;
 }
 
-int LiberaEffectPlayer::dispatch_signal(const String& nodeId)
+int LiberaFxEffect::dispatch_signal(const String& nodeId)
 {
     if (!Thread::is_main_thread() || !playback_ || !playback_->packageHost) {
         return code(Result::NotReady);
@@ -220,7 +312,7 @@ int LiberaEffectPlayer::dispatch_signal(const String& nodeId)
     return code(playback_->packageHost->dispatchSignal(id.data()));
 }
 
-int LiberaEffectPlayer::apply_parameter_delta(const PackedByteArray& jsonUtf8)
+int LiberaFxEffect::apply_parameter_delta(const PackedByteArray& jsonUtf8)
 {
     if (!Thread::is_main_thread() || !playback_ || !playback_->packageHost) {
         return code(Result::NotReady);
@@ -233,7 +325,7 @@ int LiberaEffectPlayer::apply_parameter_delta(const PackedByteArray& jsonUtf8)
         static_cast<std::size_t>(jsonUtf8.size())));
 }
 
-String LiberaEffectPlayer::ioKindName(std::uint8_t kind)
+String LiberaFxEffect::ioKindName(std::uint8_t kind)
 {
     switch (static_cast<NamedIoKind>(kind)) {
     case NamedIoKind::InputProperty: return "input_property";
@@ -246,7 +338,7 @@ String LiberaEffectPlayer::ioKindName(std::uint8_t kind)
     return "unknown";
 }
 
-bool LiberaEffectPlayer::isScriptPortName(const String& name)
+bool LiberaFxEffect::isScriptPortName(const String& name)
 {
     if (name.is_empty() || name[0] == U' ' || name[name.length() - 1] == U' ' ||
         name.utf8().length() > 128)
@@ -264,7 +356,7 @@ bool LiberaEffectPlayer::isScriptPortName(const String& name)
     return !name.strip_edges().is_empty();
 }
 
-void LiberaEffectPlayer::invokeScriptAction(const String& name, const Dictionary& item, std::uint64_t generation)
+void LiberaFxEffect::invokeScriptAction(const String& name, const Ref<LiberaFxGameIoEvent>& event, std::uint64_t generation)
 {
     if (!scriptActions_.has(name))
     {
@@ -280,20 +372,20 @@ void LiberaEffectPlayer::invokeScriptAction(const String& name, const Dictionary
         return;
     }
     dispatchingScriptAction_ = true;
-    const auto result = handler.call(item.duplicate(true));
+    const auto result = handler.call(event);
     dispatchingScriptAction_ = false;
     if (generation != playbackGeneration_ || resultProperty.is_empty())
     {
         return;
     }
     if (result.get_type() != godot::Variant::PACKED_FLOAT64_ARRAY ||
-        set_game_property(resultProperty, static_cast<PackedFloat64Array>(result)) != code(Result::Ok))
+        set_property(resultProperty, result) != code(Result::Ok))
     {
         godot::UtilityFunctions::push_warning(String("Invalid LIBERA FX script action result: ") + name);
     }
 }
 
-void LiberaEffectPlayer::drainGameIoEvents()
+void LiberaFxEffect::drainGameIoEvents()
 {
     if (!playback_ || !playback_->packageHost) {
         return;
@@ -322,19 +414,14 @@ void LiberaEffectPlayer::drainGameIoEvents()
             }
             portName = String::utf8(ports[event.portIndex].name.c_str());
         }
-        auto item = Dictionary{};
-        item["name"] = portName;
-        item["kind"] = static_cast<std::int64_t>(event.kind);
-        item["kind_name"] = ioKindName(static_cast<std::uint8_t>(event.kind));
-        item["container_id"] = uuidString(event.identity.containerId);
-        item["instance_id"] = String::num_uint64(event.identity.instanceId);
-        item["is_color"] = event.isColor;
         auto values = PackedFloat64Array{};
         values.resize(event.width);
         for (auto index = 0u; index < event.width; ++index) {
             values.set(index, event.values[index]);
         }
-        item["values"] = values;
+        auto item = Ref<LiberaFxGameIoEvent>(memnew(LiberaFxGameIoEvent));
+        item->assign({portName, ioKindName(static_cast<std::uint8_t>(event.kind)), uuidString(event.identity.containerId),
+            String::num_uint64(event.identity.instanceId), static_cast<std::int64_t>(event.kind), values, event.isColor});
         if (!scoped && event.kind == NamedIoKind::OutputSignal && isScriptAction(portName))
         {
             invokeScriptAction(portName, item, generation);
@@ -343,7 +430,7 @@ void LiberaEffectPlayer::drainGameIoEvents()
                 return;
             }
         }
-        emit_signal("game_io_event", item);
+        emit_signal(event.kind == NamedIoKind::OutputSignal ? "signal_received" : "property_changed", item);
         if (generation != playbackGeneration_ || !playback_ ||
             playback_->packageHost.get() != activeHost) {
             return;

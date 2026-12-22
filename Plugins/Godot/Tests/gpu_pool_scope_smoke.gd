@@ -39,7 +39,7 @@ func run() -> void:
 	var camera := Camera3D.new()
 	root.add_child(camera)
 	camera.position = Vector3(7, 4, 20)
-	probe = ClassDB.instantiate("LiberaEffectPlayer")
+	probe = ClassDB.instantiate("LiberaFxEffect")
 	var profile := FileAccess.open("user://gpu_pool_scope_smoke.lfxprofile", FileAccess.WRITE)
 	profile.store_string("[limits]\nmaxActivePerTemplate = 64\nmemoryPerTemplateKiB = 262144\n")
 	profile.close()
@@ -71,10 +71,10 @@ func make_players(file: String, count: int) -> Array:
 		var holder := Node3D.new() # the player is a Node; its owner sits at the holder
 		holder.position = Vector3(index % 25 * 20.0, 0, -(index / 25) * 20.0)
 		root.add_child(holder)
-		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 		holder.add_child(player)
 		player.runtime_profile = "user://gpu_pool_scope_smoke.lfxprofile"
-		if not check(player.play_package(bytes) == 0, "%s plays (player %d)" % [file, index]):
+		if not check(player._play_package(bytes) == 0, "%s plays (player %d)" % [file, index]):
 			break
 		player.set_process(false)
 		players.append(player)
@@ -86,7 +86,7 @@ func frame(players: Array, mode: int) -> bool:
 		probe.call("_test_begin_gpu_world_batch")
 	var ok := true
 	for player in players:
-		if player.advance(1.0 / 60.0) != 0:
+		if player._advance(1.0 / 60.0) != 0:
 			ok = check(false, "advance: %s" % player.get_gpu_error()) and ok
 	if mode == 1:
 		ok = check(int(probe.call("_test_end_gpu_world_batch")) == 0, "world batch") and ok
@@ -99,7 +99,7 @@ func fire(players: Array, from: int, to: int, mode: int) -> void:
 		for burst in mini(8, to - child):
 			for player in players:
 				var at: Vector3 = player.get_parent().position + Vector3(child % 8 * 2.0, 0, -(child / 8) * 2.0)
-				check(player.fire_game_signal_at("Child", at) == 0, "Child %d fires" % child)
+				check(player.send_signal("Child", at) == 0, "Child %d fires" % child)
 			child += 1
 		frame(players, mode)
 		await process_frame
@@ -205,7 +205,7 @@ func hold() -> void:
 		var players := make_players("gpu-children-small.lfxp", 1)
 		if players.is_empty():
 			return
-		check(players[0].fire_game_signal_at("Child", Vector3.ZERO) == 0, "Child fires")
+		check(players[0].send_signal("Child", Vector3.ZERO) == 0, "Child fires")
 		frame(players, 1)
 		await free_players(players, 1)
 		if frames == 0:

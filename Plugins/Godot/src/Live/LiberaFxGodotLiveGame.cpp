@@ -1,6 +1,6 @@
 // Live Game on Godot (#139): the isolated local spool endpoint as a node. Core's host::LiveGameSession and
 // host::LiveGameEndpoint keep slots, requests, completions and the protocol; this file only makes, ends and counts
-// playbacks (a Node3D holder with a LiberaEffectPlayer child each) and answers the asset check of #141 transfers.
+// playbacks (a Node3D holder with a LiberaFxEffect child each) and answers the asset check of #141 transfers.
 #include "LiberaFxGodotLiveGame.h"
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotAssetOverride.h"
@@ -33,8 +33,8 @@ public:
     std::uint64_t holderId = 0, playerId = 0;
     auto holder() const -> godot::Node3D*
     { return godot::Object::cast_to<godot::Node3D>(godot::ObjectDB::get_instance(holderId)); }
-    auto player() const -> LiberaEffectPlayer*
-    { return godot::Object::cast_to<LiberaEffectPlayer>(godot::ObjectDB::get_instance(playerId)); }
+    auto player() const -> LiberaFxEffect*
+    { return godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(playerId)); }
     ~GodotPlayback() override
     {
         if (auto* live = player()) live->stop();
@@ -80,7 +80,7 @@ public:
         holder->set_name("LiberaFxLive");
         holder->set_visible(false); // shown at commit
         owner_.add_child(holder);
-        auto* player = memnew(LiberaEffectPlayer);
+        auto* player = memnew(LiberaFxEffect);
         holder->add_child(player);
         playback->holderId = holder->get_instance_id();
         playback->playerId = player->get_instance_id();
@@ -88,7 +88,7 @@ public:
         auto package = PackedByteArray{};
         package.resize(static_cast<std::int64_t>(count));
         std::copy(bytes, bytes + count, package.ptrw());
-        const auto result = static_cast<Result>(player->play(package, -1.0));
+        const auto result = static_cast<Result>(player->play_package(package));
         if (result != Result::Ok) {
             error = utf8(player->get_gpu_error());
             return result;
@@ -210,7 +210,7 @@ godot::Array LiberaLiveGameEndpoint::list_instances() const
     return result;
 }
 
-void LiberaLiveGameEndpoint::applyBindings(LiberaEffectPlayer& player) const
+void LiberaLiveGameEndpoint::applyBindings(LiberaFxEffect& player) const
 {
     const auto keys = resourceBindings_.keys();
     for (auto index = std::int64_t{}; index < keys.size(); ++index) {

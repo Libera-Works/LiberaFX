@@ -33,15 +33,15 @@ func run() -> void:
 	viewport.add_child(camera)
 	var owner := Node3D.new()
 	viewport.add_child(owner)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	owner.add_child(player)
-	if not check(player.play_package(bytes) == 0, "Effect node package starts"):
+	if not check(player._play_package(bytes) == 0, "Effect node package starts"):
 		return
 	player.set_process(false)
 	for tick in range(6):
-		if not check(player.advance(1.0 / 60.0 if tick > 0 else 0.0) == 0, "Effect node package advances"):
+		if not check(player._advance(1.0 / 60.0 if tick > 0 else 0.0) == 0, "Effect node package advances"):
 			return
-	var statistics: Dictionary = player.get_effect_statistics()
+	var statistics: Dictionary = player.get_statistics()
 	var shared_scopes := 0
 	for system in statistics.get("systems", []):
 		shared_scopes = maxi(shared_scopes, int(system.scopes))
@@ -60,7 +60,7 @@ func run() -> void:
 	for tick in range(600):
 		if not player.is_playing():
 			break
-		if not check(player.advance(1.0 / 60.0) == 0, "The played effects finish naturally"):
+		if not check(player._advance(1.0 / 60.0) == 0, "The played effects finish naturally"):
 			return
 	if not check(not player.is_playing() and render_state_retired(player.get_render_stats()),
 			"Both instances end by themselves, then the effect ends and releases its render state"):

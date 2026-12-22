@@ -19,17 +19,17 @@ func run() -> void:
 	var package := FileAccess.get_file_as_bytes("res://direct-ribbon.lfxp")
 	if not check(not package.is_empty(), "Direct Draw ribbon fixture is available"):
 		return
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
 	var image := Image.create_empty(2, 2, false, Image.FORMAT_RGBA8)
 	image.fill(Color.WHITE)
 	if not check(player.set_texture_binding(TEXTURE, ImageTexture.create_from_image(image)) == 0, "Texture binds"):
 		return
-	if not check(player.play_package(package) == 0, "Direct Draw ribbon package loads"):
+	if not check(player._play_package(package) == 0, "Direct Draw ribbon package loads"):
 		return
 	player.set_process(false)
 	for seconds in [0.0, 0.5, 10.0]:
-		if not check(player.advance(seconds) == 0, "Direct Draw ribbon advances"):
+		if not check(player._advance(seconds) == 0, "Direct Draw ribbon advances"):
 			return
 		var stats: Dictionary = player.get_render_stats()
 		var bounds: AABB = stats.get("ribbon_bounds", AABB())

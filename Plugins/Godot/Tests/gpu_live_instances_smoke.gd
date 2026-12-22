@@ -52,22 +52,22 @@ func run() -> void:
 
 
 func live_draw(enabled: bool) -> void:
-	var probe: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var probe: Variant = ClassDB.instantiate("LiberaFxEffect")
 	probe.call("_test_set_gpu_live_draw", enabled)
 	probe.free()
 
 
 func make_player(file: String, mesh: Mesh) -> Variant:
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
 	if mesh != null:
 		check(player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", mesh) == 0, "the mesh binds")
-	check(player.play_package(FileAccess.get_file_as_bytes("res://" + file)) == 0, file + " plays: " + player.get_gpu_error())
+	check(player._play_package(FileAccess.get_file_as_bytes("res://" + file)) == 0, file + " plays: " + player.get_gpu_error())
 	player.set_process(false)
-	check(player.advance(1.0 / 60.0) == 0, "first frame")
+	check(player._advance(1.0 / 60.0) == 0, "first frame")
 	if mesh == null:
 		for child in 3:
-			check(player.fire_game_signal_at("Child", Vector3(child * 1.5, 0, 0)) == 0, "Child %d fires" % child)
+			check(player.send_signal("Child", Vector3(child * 1.5, 0, 0)) == 0, "Child %d fires" % child)
 	return player
 
 
@@ -83,7 +83,7 @@ func compare(file: String, make_mesh: Callable) -> void:
 		var player: Variant = make_player(file, mesh)
 		var shots := []
 		for step in range(1, STEPS.back() + 1):
-			if not check(player.advance(1.0 / 60.0) == 0, "%s step %d: %s" % [file, step, player.get_gpu_error()]):
+			if not check(player._advance(1.0 / 60.0) == 0, "%s step %d: %s" % [file, step, player.get_gpu_error()]):
 				return
 			if step == 250 and mesh is BoxMesh:
 				mesh.subdivide_width = 3 # in place: more indices per instance from here on
@@ -168,7 +168,7 @@ func two_cameras(front: Camera3D) -> void:
 		var player: Variant = make_player(FILE, null)
 		var shots := []
 		for step in range(1, 201):
-			if not check(player.advance(1.0 / 60.0) == 0, "%s step %d: %s" % [FILE, step, player.get_gpu_error()]):
+			if not check(player._advance(1.0 / 60.0) == 0, "%s step %d: %s" % [FILE, step, player.get_gpu_error()]):
 				return
 			if not step in [3, 40, 200]:
 				continue
@@ -238,7 +238,7 @@ func mesh_with_lods() -> void:
 		return
 	var player: Variant = make_player("gpu-model.lfxp", importer.get_mesh())
 	for step in 20:
-		check(player.advance(1.0 / 60.0) == 0, "LOD mesh step %d" % step)
+		check(player._advance(1.0 / 60.0) == 0, "LOD mesh step %d" % step)
 	await process_frame
 	var nodes := []
 	find(player, nodes)

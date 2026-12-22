@@ -36,9 +36,9 @@ func make_players(file: String, count: int) -> Array:
 		# A grid in front of the camera, 1.5 units apart.
 		holder.position = Vector3((index % side - side / 2.0) * 1.5, 0, -(index / side) * 1.5)
 		root.add_child(holder)
-		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 		holder.add_child(player)
-		if not check(player.play_package(bytes) == 0, "%s: plays" % file):
+		if not check(player._play_package(bytes) == 0, "%s: plays" % file):
 			return []
 		player.set_process(false) # after play_package: only advance_together steps
 		if file.contains("scroll"):
@@ -61,13 +61,13 @@ func measure(players: Array, batching: bool, scroll: bool) -> Dictionary:
 	players[0]._test_set_time_per_particle(batching or not scroll)
 	var others: Array = players.slice(1)
 	for frame in WARMUP:
-		players[0].advance_together(others, 1.0 / 60.0)
+		players[0]._advance_together(others, 1.0 / 60.0)
 		await process_frame
 	var advance := 0
 	var start := Time.get_ticks_usec()
 	for frame in FRAMES:
 		var before := Time.get_ticks_usec()
-		players[0].advance_together(others, 1.0 / 60.0)
+		players[0]._advance_together(others, 1.0 / 60.0)
 		advance += Time.get_ticks_usec() - before
 		await process_frame
 	var frame_ms := (Time.get_ticks_usec() - start) / 1000.0 / FRAMES
@@ -140,7 +140,7 @@ func run() -> void:
 
 
 func players_reset() -> void:
-	var probe: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var probe: Variant = ClassDB.instantiate("LiberaFxEffect")
 	probe._test_set_draw_batching(true)
 	probe._test_set_time_per_particle(true)
 	probe.free()

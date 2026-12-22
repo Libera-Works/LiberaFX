@@ -3,7 +3,7 @@ extends SceneTree
 # #146 Quality Branch in Godot (docs/design/quality-lod.md §4.3): AuthoredQuality*.lfxp of CommentImageSmokeTests
 # --authored-quality (AuthoredQualityTests). OnStart sends a Signal through a Quality Branch (High and up); its value
 # (read_value) is 1 when it took whenTrue, 0 for whenFalse.
-#   - the tier the game provides (LiberaEffectPlayer.quality_tier) decides: Low -> 0, Ultra -> 1;
+#   - the tier the game provides (LiberaFxEffect.quality_tier_override) decides: Low -> 0, Ultra -> 1;
 #   - no tier provided -> the project's default tier baked into the package, else High: the plain package reads High
 #     (1), the one compiled with Low as the project's default reads Low (0) until the game provides a tier.
 var failures := 0
@@ -40,17 +40,17 @@ func run() -> void:
 
 # The Quality Branch value after the first advance, or -1 when the package does not play.
 func selected(path: String, tier: int, node: String) -> float:
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
-	player.quality_tier = tier
+	player.quality_tier_override = tier
 	var bytes := FileAccess.get_file_as_bytes(path)
 	var value := -1.0
-	if bytes.is_empty() or player.play_package(bytes) != 0 or not player.is_playing():
+	if bytes.is_empty() or player._play_package(bytes) != 0 or not player.is_playing():
 		push_error("FAIL: %s does not play" % path)
 	else:
 		player.set_process(false)
-		check(player.advance(1.0 / 60.0) == 0, "advance " + path)
-		var values: PackedFloat64Array = player.read_value(node)
+		check(player._advance(1.0 / 60.0) == 0, "advance " + path)
+		var values: PackedFloat64Array = player._read_value(node)
 		if values.size() == 1:
 			value = values[0]
 		else:

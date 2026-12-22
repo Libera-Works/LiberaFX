@@ -60,7 +60,7 @@ bool skinMatrices(godot::MeshInstance3D& instance, std::uint32_t boneCount, std:
 }
 }
 
-Result LiberaEffectPlayer::publishPointSetPoses(SpawnableHost& host) const
+Result LiberaFxEffect::publishPointSetPoses(SpawnableHost& host) const
 {
     auto matrices = std::vector<float>{};
     auto morphWeights = std::vector<float>{};
@@ -81,7 +81,7 @@ Result LiberaEffectPlayer::publishPointSetPoses(SpawnableHost& host) const
     return publishPointSetCurves(host);
 }
 
-Result LiberaEffectPlayer::supplyPointSetMeshes(SpawnableHost& host) const
+Result LiberaFxEffect::supplyPointSetMeshes(SpawnableHost& host) const
 {
     pointSetSkins_.clear();
     // A new host has no splines or points: send them all at the first advance.
@@ -235,7 +235,7 @@ Result LiberaEffectPlayer::supplyPointSetMeshes(SpawnableHost& host) const
 // #102 Point Texture (docs/design/morph-colors.md): each Engine Texture the Point Attributes read resolves through the
 // player's texture bindings and is sent once as RGBA8 (decompressed, at most 2048 a side), rows top first as Godot's
 // UVs, and always sRGB (Godot colour textures are sRGB).
-Result LiberaEffectPlayer::supplyPointSetTextures(SpawnableHost& host) const
+Result LiberaFxEffect::supplyPointSetTextures(SpawnableHost& host) const
 {
     for (const auto& identity : host.pointSetTextureIdentities()) {
         const auto found = textureBindings_.find(identity);

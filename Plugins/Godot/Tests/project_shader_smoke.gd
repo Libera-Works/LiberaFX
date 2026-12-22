@@ -48,11 +48,11 @@ func check(condition: bool, message: String) -> bool:
 
 
 func start(file: String) -> Variant:
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
 	var bytes := FileAccess.get_file_as_bytes("res://" + file)
 	bytes[28] = 0 # a root with GPU particles only is ended by hand, as in the other package smokes
-	player.set_meta("result", player.play_package(bytes))
+	player.set_meta("result", player._play_package(bytes))
 	player.set_process(false) # playing turns it on: the steps are made by hand
 	return player
 
@@ -63,14 +63,14 @@ func particles(file: String) -> PackedByteArray:
 	if not check(player.get_meta("result") == 0, "%s plays: %s" % [file, player.get_gpu_error()]):
 		return PackedByteArray()
 	for frame in 40:
-		if not check(player.advance(STEP) == 0, "%s advances: %s" % [file, player.get_gpu_error()]):
+		if not check(player._advance(STEP) == 0, "%s advances: %s" % [file, player.get_gpu_error()]):
 			return PackedByteArray()
 		await process_frame
 	var read: Dictionary = player.call("_test_read_gpu_particles", 0)
 	if not check(read.get("result", -1) == 0, "readback: " + str(read.get("error", ""))):
 		return PackedByteArray()
 	var state: PackedFloat32Array = read["state"]
-	node_packs = player.get_effect_statistics()["node_packs"]
+	node_packs = player.get_statistics()["node_packs"]
 	player.queue_free()
 	return state.to_byte_array()
 

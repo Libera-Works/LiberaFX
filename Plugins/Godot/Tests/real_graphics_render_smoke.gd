@@ -75,7 +75,7 @@ func exercise(label: String, path: String, plane: bool) -> bool:
 		return false
 	var owner := Node3D.new()
 	viewport.add_child(owner)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	owner.add_child(player)
 	if plane:
 		var image := Image.create_empty(2, 2, false, Image.FORMAT_RGBA8)
@@ -85,11 +85,11 @@ func exercise(label: String, path: String, plane: bool) -> bool:
 				label + ": bindings"):
 			return false
 	var package := FileAccess.get_file_as_bytes(path)
-	if not check(player.play_package(package) == 0, label + ": package loads"):
+	if not check(player._play_package(package) == 0, label + ": package loads"):
 		return false
 	player.set_process(false)
 	# play_package ran the start step (#224); one frame then moves the effect.
-	if not check(player.advance(0.1 if plane else 1.0) == 0,
+	if not check(player._advance(0.1 if plane else 1.0) == 0,
 			label + ": effect advances"):
 		return false
 	var initial_stats: Dictionary = player.get_render_stats()
@@ -194,7 +194,7 @@ func exercise_models() -> bool:
 	camera.make_current()
 	var owner := Node3D.new()
 	viewport.add_child(owner)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	owner.add_child(player)
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -209,13 +209,13 @@ func exercise_models() -> bool:
 	var ids: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://adapter.ids.json"))
 	if not check(player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", mesh) == 0 and
 			player.set_mesh_binding("/Game/Tests/Transparent", other_mesh) == 0 and
-			player.play_package(FileAccess.get_file_as_bytes("res://opaque-batch.lfxp")) == 0,
+			player._play_package(FileAccess.get_file_as_bytes("res://opaque-batch.lfxp")) == 0,
 			"model: Direct Draw model fixture loads"):
 		return false
 	player.set_process(false)
-	if not check(player.advance(0.01) == 0 and
-			player.dispatch_signal(str(ids["rootSignalNodeId"])) == 0 and
-			player.advance(0.25) == 0, "model: root and child advance"):
+	if not check(player._advance(0.01) == 0 and
+			player._dispatch_signal(str(ids["rootSignalNodeId"])) == 0 and
+			player._advance(0.25) == 0, "model: root and child advance"):
 		return false
 	var scope: Node3D = player.get_child(0)
 	if not check(scope.get_child_count() == 1, "model: child scope exists"):
@@ -274,7 +274,7 @@ func exercise_failure() -> bool:
 	camera.make_current()
 	var owner := Node3D.new()
 	viewport.add_child(owner)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	owner.add_child(player)
 	var texture_image := Image.create_empty(2, 2, false, Image.FORMAT_RGBA8)
 	texture_image.fill(Color.WHITE)
@@ -286,12 +286,12 @@ func exercise_failure() -> bool:
 	mesh.material = material
 	if not check(player.set_texture_binding(TEXTURE_IDENTITY, ImageTexture.create_from_image(texture_image)) == 0 and
 			player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", mesh) == 0 and
-			player.play_package(FileAccess.get_file_as_bytes("res://camera-failure-plane.lfxp")) == 0,
+			player._play_package(FileAccess.get_file_as_bytes("res://camera-failure-plane.lfxp")) == 0,
 			"failure: Direct Draw models and a camera-facing plane load"):
 		return false
 	player.set_process(false)
 	var ids: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://adapter.ids.json"))
-	var advanced: bool = player.advance(0.0) == 0 and 			player.dispatch_signal(str(ids["rootSignalNodeId"])) == 0 and player.advance(0.1) == 0
+	var advanced: bool = player._advance(0.0) == 0 and 			player._dispatch_signal(str(ids["rootSignalNodeId"])) == 0 and player._advance(0.1) == 0
 	print("OBS failure stats: ", player.get_render_stats())
 	if not check(advanced and player.get_render_stats().get("render_server_instances") == 3,
 			"failure: root plane, root Direct Draw and child Direct Draw were submitted"):
@@ -309,13 +309,13 @@ func exercise_failure() -> bool:
 	await process_frame
 	await process_frame
 	print("OBS failure: the following missing-camera error is intentionally induced")
-	if not check(player.advance(0.1) != 0, "failure: a camera-facing plane without a camera is rejected"):
+	if not check(player._advance(0.1) != 0, "failure: a camera-facing plane without a camera is rejected"):
 		return false
 	camera.make_current()
 	var failed := await capture(viewport, "failure-hidden")
 	if not check(failed.count == 0, "failure: all submitted scope RIDs stay hidden"):
 		return false
-	if not check(player.advance(0.1) == 0, "failure: scope can recover on a valid update"):
+	if not check(player._advance(0.1) == 0, "failure: scope can recover on a valid update"):
 		return false
 	var recovered := await capture(viewport, "failure-recovered")
 	if not check(recovered.count > 10, "failure: valid update restores scope pixels"):

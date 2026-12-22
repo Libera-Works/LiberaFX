@@ -19,7 +19,7 @@ func run() -> void:
 		var unsupported: Variant = load_player()
 		if unsupported == null:
 			return
-		var rejected: int = unsupported.play_package(
+		var rejected: int = unsupported._play_package(
 			FileAccess.get_file_as_bytes("res://fluid-only.lfxp"))
 		if not check(rejected != 0 and
 				unsupported.get_gpu_error().contains("RenderingDevice"),
@@ -36,7 +36,7 @@ func run() -> void:
 	var player: Variant = load_player(owner)
 	if player == null:
 		return
-	if not check(player.play_package(FileAccess.get_file_as_bytes("res://fluid-only.lfxp")) == 0,
+	if not check(player._play_package(FileAccess.get_file_as_bytes("res://fluid-only.lfxp")) == 0,
 			"Fluid-only package admitted: " + player.get_gpu_error()):
 		return
 	var fluid_root := player.get_node_or_null("LiberaFxFluid2DRoot") as Node3D
@@ -44,19 +44,19 @@ func run() -> void:
 			"Fluid output uses a 3D scope and RenderingServer RIDs, not per-fluid scene nodes"):
 		return
 	player.set_process(false)
-	if not check(player.advance(0.0) == 0, "Zero delta does not inject or advance"):
+	if not check(player._advance(0.0) == 0, "Zero delta does not inject or advance"):
 		return
 	var blank: Dictionary = await capture(viewport)
 	if not check(blank.colored == 0, "Zero delta leaves the initially cleared fluid output blank"):
 		return
-	if not check(player.advance(1.0 / 60.0) == 0,
+	if not check(player._advance(1.0 / 60.0) == 0,
 			"Fluid-only Vulkan compute advances: " + player.get_gpu_error()):
 		return
 	var firstSmoke: Dictionary = await capture(viewport)
 	print("Fluid-only Vulkan pixels: ", firstSmoke.colored,
 			" translucent: ", firstSmoke.translucent,
 			" capture: ", save_capture(viewport, "fluid-first-smoke.png"))
-	if not check(player.advance(0.0) == 0,
+	if not check(player._advance(0.0) == 0,
 			"Render-thread compute reports no asynchronous error: " + player.get_gpu_error()):
 		return
 	if not check(firstSmoke.colored > 0 and firstSmoke.translucent > 0,
@@ -143,21 +143,21 @@ func run() -> void:
 	var even: Variant = load_player(viewport)
 	if even == null:
 		return
-	if not check(even.play_package(FileAccess.get_file_as_bytes("res://fluid-only.lfxp")) == 0,
+	if not check(even._play_package(FileAccess.get_file_as_bytes("res://fluid-only.lfxp")) == 0,
 			"Even-iteration comparison package admitted: " + even.get_gpu_error()):
 		return
 	even.set_process(false)
 	if not check(even._test_set_fluid_pressure_iterations(40) == 0,
 			"Even-40 uniform plan rebuilt: " + even.get_gpu_error()):
 		return
-	if not check(even.advance(0.0) == 0,
+	if not check(even._advance(0.0) == 0,
 			"Even-40 zero delta dispatches no work"):
 		return
 	var evenBlankFields := read_fluid_fields(even, "even-40 initial field readback")
 	if not check(all_fields_zero(evenBlankFields),
 			"Even-40 field buffers start blank before positive delta"):
 		return
-	if not check(even.advance(1.0 / 60.0) == 0,
+	if not check(even._advance(1.0 / 60.0) == 0,
 			"Even-40 Vulkan pressure dispatch advances: " + even.get_gpu_error()):
 		return
 	await RenderingServer.frame_post_draw
@@ -188,7 +188,7 @@ func run() -> void:
 	await capture(viewport)
 
 	for _step in 4:
-		if not check(player.advance(0.1) == 0,
+		if not check(player._advance(0.1) == 0,
 				"Positive logical-Y smoke advances: " + player.get_gpu_error()):
 			return
 	var rising: Dictionary = await capture(viewport)
@@ -203,7 +203,7 @@ func run() -> void:
 			"Source disabled with zero velocity and buoyancy: " + player.get_gpu_error()):
 		return
 	for _step in 10:
-		if not check(player.advance(0.05) == 0,
+		if not check(player._advance(0.05) == 0,
 				"Source-disabled decay advances: " + player.get_gpu_error()):
 			return
 		await process_frame
@@ -227,7 +227,7 @@ func run() -> void:
 			" / max speed ", noSourceMetrics.max_speed,
 			" / boundary normal max ", noSourceMetrics.normal_boundary_max)
 
-	if not check(player.advance(0.0) == 0, "Paused zero-delta update succeeds"):
+	if not check(player._advance(0.0) == 0, "Paused zero-delta update succeeds"):
 		return
 	var held: Dictionary = await capture(viewport)
 	if not check(held.colored > 0, "Pausing preserves the last GPU output"):
@@ -236,16 +236,16 @@ func run() -> void:
 	var cleared := await capture(viewport)
 	if not check(cleared.colored == 0, "Stop removes the fluid 3D instance RID and clears its pixels"):
 		return
-	if not check(player.play_package(FileAccess.get_file_as_bytes("res://fluid-only.lfxp")) == 0,
+	if not check(player._play_package(FileAccess.get_file_as_bytes("res://fluid-only.lfxp")) == 0,
 			"Root playback restarts after Stop: " + player.get_gpu_error()):
 		return
 	player.set_process(false)
-	if not check(player.advance(0.0) == 0, "Restart begins with a zero-delta blank"):
+	if not check(player._advance(0.0) == 0, "Restart begins with a zero-delta blank"):
 		return
 	var restartBlank: Dictionary = await capture(viewport)
 	if not check(restartBlank.colored == 0, "Stop/restart does not retain prior GPU dye"):
 		return
-	if not check(player.advance(1.0 / 60.0) == 0, "Restarted root injects after positive delta"):
+	if not check(player._advance(1.0 / 60.0) == 0, "Restarted root injects after positive delta"):
 		return
 	var restarted: Dictionary = await capture(viewport)
 	if not check(restarted.colored > 0, "Restarted root produces fresh GPU output"):
@@ -262,13 +262,13 @@ func run() -> void:
 	var second: Variant = load_player(viewport)
 	if first == null or second == null:
 		return
-	if not check(first.play_package(FileAccess.get_file_as_bytes("res://fluid-only.lfxp")) == 0 and
-			second.play_package(FileAccess.get_file_as_bytes("res://fluid-only.lfxp")) == 0,
+	if not check(first._play_package(FileAccess.get_file_as_bytes("res://fluid-only.lfxp")) == 0 and
+			second._play_package(FileAccess.get_file_as_bytes("res://fluid-only.lfxp")) == 0,
 			"Two independent fluid effects are admitted"):
 		return
 	first.set_process(false)
 	second.set_process(false)
-	if not check(first.advance(0.1) == 0 and second.advance(0.1) == 0,
+	if not check(first._advance(0.1) == 0 and second._advance(0.1) == 0,
 			"Independent fluid effects dispatch"):
 		return
 	var both: Dictionary = await capture(viewport)
@@ -285,11 +285,11 @@ func run() -> void:
 	var mixed: Variant = load_player(viewport)
 	if mixed == null:
 		return
-	if not check(mixed.play_package(FileAccess.get_file_as_bytes("res://mixed.lfxp")) == 0,
+	if not check(mixed._play_package(FileAccess.get_file_as_bytes("res://mixed.lfxp")) == 0,
 			"Version 2 mixed particle and fluid package admitted: " + mixed.get_gpu_error()):
 		return
 	mixed.set_process(false)
-	if not check(mixed.advance(0.0) == 0 and mixed.advance(0.1) == 0,
+	if not check(mixed._advance(0.0) == 0 and mixed._advance(0.1) == 0,
 			"Mixed legacy particle and Fluid2D work advance"):
 		return
 	var mixedPixels: Dictionary = await capture(viewport)
@@ -303,12 +303,12 @@ func run() -> void:
 	var nested: Variant = load_player(viewport)
 	if nested == null:
 		return
-	if not check(nested.play_package(FileAccess.get_file_as_bytes("res://nested.lfxp")) == 0,
+	if not check(nested._play_package(FileAccess.get_file_as_bytes("res://nested.lfxp")) == 0,
 			"Nested Fluid2D package admitted: " + nested.get_gpu_error()):
 		return
 	nested.set_process(false)
 	for _frame in 8:
-		if not check(nested.advance(0.05) == 0, "Nested Fluid2D Spawnable instance advances"):
+		if not check(nested._advance(0.05) == 0, "Nested Fluid2D Spawnable instance advances"):
 			return
 		await process_frame
 	var nestedPixels: Dictionary = await capture(viewport)
@@ -316,7 +316,7 @@ func run() -> void:
 			"Spawnable Fluid2D output is visible without a per-fluid scene node"):
 		return
 	for _frame in 24:
-		if not check(nested.advance(0.1) == 0,
+		if not check(nested._advance(0.1) == 0,
 				"Nested Fluid2D explicit lifetime advances: " + nested.get_gpu_error()):
 			return
 		await process_frame
@@ -337,11 +337,11 @@ func run() -> void:
 	var oddGrid: Variant = load_player(viewport)
 	if oddGrid == null:
 		return
-	if not check(oddGrid.play_package(FileAccess.get_file_as_bytes("res://odd-grid.lfxp")) == 0,
+	if not check(oddGrid._play_package(FileAccess.get_file_as_bytes("res://odd-grid.lfxp")) == 0,
 			"Odd-grid Fluid2D package admitted: " + oddGrid.get_gpu_error()):
 		return
 	oddGrid.set_process(false)
-	if not check(oddGrid.advance(0.1) == 0,
+	if not check(oddGrid._advance(0.1) == 0,
 			"Odd-grid ceil dispatch stays in bounds: " + oddGrid.get_gpu_error()):
 		return
 	var oddGridPixels: Dictionary = await capture(viewport)
@@ -377,13 +377,13 @@ func verify_compiled_matrix_fixtures(viewport: SubViewport) -> bool:
 	var drawPlayer: Variant = load_player(drawOwner)
 	if drawPlayer == null:
 		return false
-	if not check(drawPlayer.play_package(FileAccess.get_file_as_bytes(
+	if not check(drawPlayer._play_package(FileAccess.get_file_as_bytes(
 			"res://draw-matrix.lfxp")) == 0,
 			"Compiler-authored Draw Matrix fixture admitted: " + drawPlayer.get_gpu_error()):
 		return false
 	drawPlayer.set_process(false)
 	drawOwner.position = Vector3.ZERO
-	if not check(drawPlayer.advance(0.0) == 0 and drawPlayer.advance(1.0 / 60.0) == 0,
+	if not check(drawPlayer._advance(0.0) == 0 and drawPlayer._advance(1.0 / 60.0) == 0,
 			"Authored Transform.position Draw Matrix resolves and advances: " +
 				drawPlayer.get_gpu_error()):
 		return false
@@ -412,7 +412,7 @@ func verify_compiled_matrix_fixtures(viewport: SubViewport) -> bool:
 	var ownerMatrixPlayer: Variant = load_player(matrixOwner)
 	if ownerMatrixPlayer == null:
 		return false
-	if not check(ownerMatrixPlayer.play_package(FileAccess.get_file_as_bytes(
+	if not check(ownerMatrixPlayer._play_package(FileAccess.get_file_as_bytes(
 			"res://owner-matrix.lfxp")) == 0,
 			"Compiler OwnerMatrix fixture admitted: " + ownerMatrixPlayer.get_gpu_error()):
 		return false
@@ -426,8 +426,8 @@ func verify_compiled_matrix_fixtures(viewport: SubViewport) -> bool:
 	if not check(hasOwnerMatrix,
 			"OwnerMatrix compiler fixture exposes its 16-lane named Game I/O port: " + str(ports)):
 		return false
-	if not check(ownerMatrixPlayer.advance(0.0) == 0 and
-			ownerMatrixPlayer.advance(1.0 / 60.0) == 0,
+	if not check(ownerMatrixPlayer._advance(0.0) == 0 and
+			ownerMatrixPlayer._advance(1.0 / 60.0) == 0,
 			"OwnerMatrix fluid advances: " + ownerMatrixPlayer.get_gpu_error()):
 		return false
 	var ownerIdentity: Dictionary = await capture(viewport)
@@ -436,7 +436,7 @@ func verify_compiled_matrix_fixtures(viewport: SubViewport) -> bool:
 			"An owner at the origin places the fluid at the world origin: " + str(ownerIdentity)):
 		return false
 	matrixOwner.position = Vector3(20, 0, 0)
-	if not check(ownerMatrixPlayer.advance(1.0 / 60.0) == 0,
+	if not check(ownerMatrixPlayer._advance(1.0 / 60.0) == 0,
 			"OwnerMatrix translation update resolves on the next runtime frame"):
 		return false
 	var ownerTranslated: Dictionary = await capture(viewport)
@@ -453,7 +453,7 @@ func verify_compiled_matrix_fixtures(viewport: SubViewport) -> bool:
 		0.0, 0.0, 0.0, 1.0
 	])
 	if not check(ownerMatrixPlayer.set_owner_matrix(identity) == 0 and
-			ownerMatrixPlayer.advance(1.0 / 60.0) == 0,
+			ownerMatrixPlayer._advance(1.0 / 60.0) == 0,
 			"A host OwnerMatrix write is accepted"):
 		return false
 	var ownerOverwritten: Dictionary = await capture(viewport)
@@ -462,7 +462,7 @@ func verify_compiled_matrix_fixtures(viewport: SubViewport) -> bool:
 				str(ownerTranslated) + " -> " + str(ownerOverwritten)):
 		return false
 	matrixOwner.rotation.z = PI / 2.0
-	if not check(ownerMatrixPlayer.advance(1.0 / 60.0) == 0,
+	if not check(ownerMatrixPlayer._advance(1.0 / 60.0) == 0,
 			"OwnerMatrix rotation update resolves on the next runtime frame"):
 		return false
 	var ownerRotated: Dictionary = await capture(viewport)
@@ -503,8 +503,8 @@ func make_viewport() -> SubViewport:
 func load_player(parent: Node = null) -> Variant:
 	if parent == null:
 		parent = root
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
-	if not check(player != null, "LiberaEffectPlayer class is registered"):
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
+	if not check(player != null, "LiberaFxEffect class is registered"):
 		return null
 	parent.add_child(player)
 	return player

@@ -1,0 +1,548 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="LiberaFxEffect" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		Plays a LIBERA FX effect.
+	</brief_description>
+	<description>
+		Add the node, assign an imported effect to [member package], and it plays. Its transform is the owner of the effect. Hiding the node or one of its parents hides the effect, and the simulation goes on.
+		[codeblock]
+		$Torch.set_property("Colour", Color.GREEN)
+		$Torch.send_signal("Impact", hit_position)
+		$Torch.finish()
+		[/codeblock]
+		Call it from the main thread. Methods that return an [int] return [code]0[/code] when they worked, otherwise a result code.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="bind_script_action">
+			<return type="bool" />
+			<param index="0" name="signal_name" type="String" />
+			<param index="1" name="handler" type="Callable" />
+			<param index="2" name="result_property" type="String" default="&quot;&quot;" />
+			<description>
+				Calls [param handler] with a [LiberaFxGameIoEvent] when the effect sends the Output Signal [param signal_name], whose name starts with [code]action.[/code]. What it returns is written to the Input Property [param result_property].
+			</description>
+		</method>
+		<method name="check_package_dependencies" qualifiers="static">
+			<return type="PackedStringArray" />
+			<param index="0" name="package_bytes" type="PackedByteArray" />
+			<description>
+				The resources a package needs that this project does not have.
+			</description>
+		</method>
+		<method name="clear_effect_origin">
+			<return type="void" />
+			<description>
+				Removes the origin of [method set_effect_origin].
+			</description>
+		</method>
+		<method name="clear_material_binding">
+			<return type="int" />
+			<param index="0" name="asset_identity" type="String" />
+			<description>
+				Removes a binding of [method set_material_binding].
+			</description>
+		</method>
+		<method name="clear_mesh_binding">
+			<return type="int" />
+			<param index="0" name="asset_identity" type="String" />
+			<description>
+				Removes a binding of [method set_mesh_binding].
+			</description>
+		</method>
+		<method name="clear_property">
+			<return type="int" />
+			<param index="0" name="name" type="String" />
+			<description>
+				Gives an Input Property the value of the package again.
+			</description>
+		</method>
+		<method name="clear_texture_binding">
+			<return type="int" />
+			<param index="0" name="asset_identity" type="String" />
+			<description>
+				Removes a binding of [method set_texture_binding].
+			</description>
+		</method>
+		<method name="convert_coordinates" qualifiers="const">
+			<return type="PackedFloat64Array" />
+			<param index="0" name="values" type="PackedFloat64Array" />
+			<param index="1" name="kind" type="int" />
+			<param index="2" name="to_host" type="bool" />
+			<description>
+				Converts 3 or 16 numbers between effect space and Godot; [param kind] as in [method send_signal_spatial].
+			</description>
+		</method>
+		<method name="copy_bindings_from">
+			<return type="int" />
+			<param index="0" name="source" type="Node" />
+			<description>
+				Takes the mesh, texture and material bindings of another effect.
+			</description>
+		</method>
+		<method name="finish">
+			<return type="int" />
+			<param index="0" name="seconds" type="float" default="-1.0" />
+			<description>
+				The soft end: the effect stops emitting, and what is alive ends by itself. [param seconds] is the longest time to wait for it, in effect time; negative means no limit. The state is [constant STATE_ENDING] until then.
+			</description>
+		</method>
+		<method name="fire_instance_signal">
+			<return type="int" />
+			<param index="0" name="container_id" type="String" />
+			<param index="1" name="instance_id" type="int" />
+			<param index="2" name="name" type="String" />
+			<description>
+				Sends a Signal to one instance of a Spawnable Group.
+			</description>
+		</method>
+		<method name="fire_instance_signal_value">
+			<return type="int" />
+			<param index="0" name="container_id" type="String" />
+			<param index="1" name="instance_id" type="int" />
+			<param index="2" name="name" type="String" />
+			<param index="3" name="values" type="PackedFloat64Array" />
+			<param index="4" name="kind" type="int" default="-1" />
+			<description>
+				Sends a Signal with a value to one instance. [param kind] -1 keeps the numbers as they are; the others are those of [method send_signal_spatial].
+			</description>
+		</method>
+		<method name="force_terminate_child">
+			<return type="int" />
+			<param index="0" name="container_id" type="String" />
+			<param index="1" name="instance_id" type="int" />
+			<description>
+				Ends one instance of a Spawnable Group at once.
+			</description>
+		</method>
+		<method name="get_draw_visibility" qualifiers="const">
+			<return type="Array" />
+			<description>
+				One dictionary for each renderer: whether its draws are visible, built or skipped.
+			</description>
+		</method>
+		<method name="get_effect_origin" qualifiers="const">
+			<return type="PackedFloat64Array" />
+			<description>
+				The origin of the instance in a large world: x, y, z, and 1 once it is fixed.
+			</description>
+		</method>
+		<method name="get_effect_time" qualifiers="const">
+			<return type="float" />
+			<description>
+				The time of the effect in seconds; the last one when it is finished, [code]0.0[/code] when it is idle.
+			</description>
+		</method>
+		<method name="get_game_io_ports" qualifiers="const">
+			<return type="Array" />
+			<description>
+				The Signals and properties of the playing effect: dictionaries with [code]name[/code], [code]kind[/code], [code]kind_name[/code], [code]width[/code] and [code]is_color[/code].
+			</description>
+		</method>
+		<method name="get_gpu_error" qualifiers="const">
+			<return type="String" />
+			<description>
+				Why the effect does not play, or what it waits for; empty when there is nothing to say.
+			</description>
+		</method>
+		<method name="get_instance_property" qualifiers="const">
+			<return type="PackedFloat64Array" />
+			<param index="0" name="container_id" type="String" />
+			<param index="1" name="instance_id" type="int" />
+			<param index="2" name="name" type="String" />
+			<description>
+				A property of one instance of a Spawnable Group, in effect space. Empty when there is none.
+			</description>
+		</method>
+		<method name="get_instance_seed" qualifiers="const">
+			<return type="int" />
+			<description>
+				The seed that this play uses: the Fixed Seed of the effect when it has one, otherwise [member seed].
+			</description>
+		</method>
+		<method name="get_instance_target" qualifiers="const">
+			<return type="int" />
+			<param index="0" name="container_id" type="String" />
+			<param index="1" name="instance_id" type="int" />
+			<description>
+				A number that is not 0 while this instance of a Spawnable Group lives. It changes with every play.
+			</description>
+		</method>
+		<method name="get_playback_generation" qualifiers="const">
+			<return type="int" />
+			<description>
+				A number that changes whenever the effect starts or ends.
+			</description>
+		</method>
+		<method name="get_prepared_pool_statistics">
+			<return type="Dictionary" />
+			<description>
+				The prepared instances of every package: hosts, active, idle, growths and memory.
+			</description>
+		</method>
+		<method name="get_preview_transform" qualifiers="const">
+			<return type="Transform3D" />
+			<description>
+				The transform of [method set_preview_transform].
+			</description>
+		</method>
+		<method name="get_property" qualifiers="const">
+			<return type="Variant" />
+			<param index="0" name="name" type="String" />
+			<description>
+				The value of an Input Property, or of an Output Property after the last step, in the types and coordinates of [method set_property]. [code]null[/code] when the effect has no such property or has not played.
+			</description>
+		</method>
+		<method name="get_render_blend" qualifiers="const">
+			<return type="float" />
+			<description>
+				Where between the last two steps this frame draws; [code]1.0[/code] without interpolation.
+			</description>
+		</method>
+		<method name="get_render_stats" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				What the effect submits to the renderer; for diagnostics.
+			</description>
+		</method>
+		<method name="get_state" qualifiers="const">
+			<return type="int" enum="LiberaFxEffect.State" />
+			<description>
+				The state of the effect. [member paused] is not a state.
+			</description>
+		</method>
+		<method name="get_statistics" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				CPU time, particles, memory, vertices and the counters of dropped work, each with its limit. Empty when the effect has not played.
+			</description>
+		</method>
+		<method name="get_topology_ribbons" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				How each ribbon renderer builds its vertices; for diagnostics.
+			</description>
+		</method>
+		<method name="is_playing" qualifiers="const">
+			<return type="bool" />
+			<description>
+				[code]true[/code] in [constant STATE_PLAYING] and [constant STATE_ENDING], paused or not.
+			</description>
+		</method>
+		<method name="is_playing_asset_override" qualifiers="const">
+			<return type="bool" />
+			<description>
+				[code]true[/code] while the effect plays a package that the editor sent to the running game.
+			</description>
+		</method>
+		<method name="math_determinism_check" qualifiers="static">
+			<return type="Dictionary" />
+			<description>
+				Whether this build calculates the same bits as every other platform.
+			</description>
+		</method>
+		<method name="play">
+			<return type="int" />
+			<description>
+				Plays [member package] from the start. Goes on when the effect is [member paused], and does nothing when it is playing already; see [method restart]. While a soft library of the package is not bound yet, the state is [constant STATE_LOADING] and the effect starts once it is bound. Returns [code]0[/code] when it worked, otherwise a result code. [method get_gpu_error] says why it does not play.
+			</description>
+		</method>
+		<method name="pop_cpu_particle_event">
+			<return type="Dictionary" />
+			<description>
+				The next event of the CPU particles at the root of the effect, or an empty dictionary.
+			</description>
+		</method>
+		<method name="pop_scoped_cpu_particle_event">
+			<return type="Dictionary" />
+			<param index="0" name="container_id" type="String" />
+			<param index="1" name="instance_id" type="int" />
+			<description>
+				The next event of the CPU particles of one instance.
+			</description>
+		</method>
+		<method name="prewarm">
+			<return type="int" />
+			<param index="0" name="capacity" type="int" default="16" />
+			<param index="1" name="workers" type="int" default="4" />
+			<description>
+				Prepares [param capacity] instances of [member package] and the shaders that its first play needs. Call it while the game loads.
+			</description>
+		</method>
+		<method name="report_owner_discontinuity">
+			<return type="void" />
+			<param index="0" name="previous" type="Transform3D" />
+			<param index="1" name="next" type="Transform3D" />
+			<param index="2" name="kind" type="int" />
+			<description>
+				Tells the effect that its owner jumped, so that trails do not connect both places.
+			</description>
+		</method>
+		<method name="report_owner_jump">
+			<return type="void" />
+			<param index="0" name="kind" type="int" default="0" />
+			<description>
+				The same, from the last transform to the one of the next step.
+			</description>
+		</method>
+		<method name="restart">
+			<return type="int" />
+			<description>
+				Stops the effect and plays it from the start.
+			</description>
+		</method>
+		<method name="send_signal">
+			<return type="int" />
+			<param index="0" name="name" type="String" />
+			<param index="1" name="value" type="Variant" default="null" />
+			<description>
+				Sends the Input Signal [param name], with [param value] when it carries one (see [method set_property] for the types). What the effect answers arrives through [signal signal_received] with the next step. Not to be confused with [method Object.emit_signal].
+			</description>
+		</method>
+		<method name="send_signal_spatial">
+			<return type="int" />
+			<param index="0" name="name" type="String" />
+			<param index="1" name="kind" type="int" />
+			<param index="2" name="values" type="PackedFloat64Array" />
+			<description>
+				Sends a Signal whose [param values] are in Godot coordinates of the given [param kind]: 0 position, 1 vector, 2 direction, 3 normal, 4 angular vector, 5 transform (16 numbers, row by row).
+			</description>
+		</method>
+		<method name="set_camera_view">
+			<return type="void" />
+			<param index="0" name="view" type="String" />
+			<param index="1" name="camera" type="NodePath" />
+			<description>
+				The camera of a named view that the effect reads.
+			</description>
+		</method>
+		<method name="set_coordinate_basis">
+			<return type="int" />
+			<param index="0" name="axis_x" type="int" />
+			<param index="1" name="axis_y" type="int" />
+			<param index="2" name="axis_z" type="int" />
+			<param index="3" name="units_per_metre" type="float" />
+			<description>
+				How the coordinates of the effect become those of the game. Only while it is not playing.
+			</description>
+		</method>
+		<method name="set_effect_origin">
+			<return type="void" />
+			<param index="0" name="world_position" type="Vector3" />
+			<description>
+				The origin for the next play, in place of the position of the node.
+			</description>
+		</method>
+		<method name="set_instance_property">
+			<return type="int" />
+			<param index="0" name="container_id" type="String" />
+			<param index="1" name="instance_id" type="int" />
+			<param index="2" name="name" type="String" />
+			<param index="3" name="values" type="PackedFloat64Array" />
+			<description>
+				Sets a property of one instance of a Spawnable Group, in effect space.
+			</description>
+		</method>
+		<method name="set_material_binding">
+			<return type="int" />
+			<param index="0" name="asset_identity" type="String" />
+			<param index="1" name="material" type="Material" />
+			<description>
+				Gives the effect a material. See [method set_mesh_binding].
+			</description>
+		</method>
+		<method name="set_mesh_binding">
+			<return type="int" />
+			<param index="0" name="asset_identity" type="String" />
+			<param index="1" name="mesh" type="Mesh" />
+			<description>
+				Gives the effect a mesh for the identity that its package names. Only while it is not playing. It goes before [member mesh_bindings].
+			</description>
+		</method>
+		<method name="set_owner_matrix">
+			<return type="int" />
+			<param index="0" name="values" type="PackedFloat64Array" />
+			<description>
+				Sets the Owner Matrix by hand. The transform of the node replaces it with the next step.
+			</description>
+		</method>
+		<method name="set_point_set_points">
+			<return type="void" />
+			<param index="0" name="slot" type="String" />
+			<param index="1" name="positions" type="PackedVector3Array" />
+			<param index="2" name="colors" type="PackedColorArray" default="PackedColorArray()" />
+			<description>
+				The points, in world positions, that an External Points set of the effect reads.
+			</description>
+		</method>
+		<method name="set_point_set_splines">
+			<return type="void" />
+			<param index="0" name="slot" type="String" />
+			<param index="1" name="paths" type="Array" />
+			<description>
+				The [Path3D] nodes that an Engine Spline of the effect reads. Without it, these are the paths among its children, its siblings and its parent.
+			</description>
+		</method>
+		<method name="set_preview_transform">
+			<return type="int" />
+			<param index="0" name="values" type="PackedFloat64Array" />
+			<description>
+				Moves the owner for a preview: 16 numbers in effect space.
+			</description>
+		</method>
+		<method name="set_property">
+			<return type="int" />
+			<param index="0" name="name" type="String" />
+			<param index="1" name="value" type="Variant" />
+			<description>
+				Sets the Input Property [param name] from the next step on. [param value] is a bool, a number, a [Vector2], [Vector3], [Vector4], [Color] or [Transform3D], or an array of numbers. A [Vector3] for a World Position and a [Transform3D] for a Matrix are places in the Godot world; everything else, and every array of numbers, is in effect space.
+			</description>
+		</method>
+		<method name="set_property_spatial">
+			<return type="int" />
+			<param index="0" name="name" type="String" />
+			<param index="1" name="kind" type="int" />
+			<param index="2" name="values" type="PackedFloat64Array" />
+			<description>
+				Sets a property whose [param values] are in Godot coordinates of the given [param kind], as in [method send_signal_spatial].
+			</description>
+		</method>
+		<method name="set_texture_binding">
+			<return type="int" />
+			<param index="0" name="asset_identity" type="String" />
+			<param index="1" name="texture" type="Texture2D" />
+			<description>
+				Gives the effect a texture. See [method set_mesh_binding].
+			</description>
+		</method>
+		<method name="stop">
+			<return type="int" />
+			<param index="0" name="signal" type="String" default="&quot;&quot;" />
+			<description>
+				Stops at once: nothing of the effect is left, and its On Destroy does not fire. With [param signal], an effect that has an Input Signal of that name gets it instead and ends by itself; any other effect is stopped. Stopping a stopped effect is fine.
+			</description>
+		</method>
+		<method name="trim_prepared_pools">
+			<return type="bool" />
+			<param index="0" name="keep" type="int" default="0" />
+			<description>
+				Frees prepared instances that are not in use, down to [param keep] for each package.
+			</description>
+		</method>
+		<method name="unbind_script_action">
+			<return type="bool" />
+			<param index="0" name="signal_name" type="String" />
+			<description>
+				Removes the handler of [method bind_script_action].
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="autoplay" type="bool" setter="set_autoplay" getter="get_autoplay" default="true">
+			Plays when the node is ready. Not in the editor.
+		</member>
+		<member name="camera_cut_distance" type="float" setter="set_camera_cut_distance" getter="get_camera_cut_distance" default="10.0">
+			A camera that moves farther than this in one frame, in metres, counts as a cut.
+		</member>
+		<member name="camera_path" type="NodePath" setter="set_camera_path" getter="get_camera_path" default="NodePath(&quot;&quot;)">
+			The camera that the effect reads; empty for the one of the viewport.
+		</member>
+		<member name="detect_camera_cut" type="bool" setter="set_detect_camera_cut" getter="get_detect_camera_cut" default="true">
+			A camera cut counts as a jump of the owner.
+		</member>
+		<member name="detect_reattach" type="bool" setter="set_detect_reattach" getter="get_detect_reattach" default="true">
+			A new parent counts as a jump of the owner.
+		</member>
+		<member name="game_tags" type="PackedStringArray" setter="set_game_tags" getter="get_game_tags" default="PackedStringArray()">
+			The tags that LiberaGameTags finds the effect by, added to those in the package.
+		</member>
+		<member name="gpu_spawn_per_second" type="float" setter="set_gpu_spawn_per_second" getter="get_gpu_spawn_per_second" default="100.0">
+			The spawn rate of GPU particles whose package gives none.
+		</member>
+		<member name="ignore_time_scale" type="bool" setter="set_ignore_time_scale" getter="get_ignore_time_scale" default="false">
+			Advances in real time, whatever [member Engine.time_scale] is.
+		</member>
+		<member name="material_bindings" type="Dictionary" setter="set_material_bindings" getter="get_material_bindings" default="{}">
+			The materials for the identities that the package names, applied when the effect starts. They go before those of the package itself.
+		</member>
+		<member name="menu_camera_path" type="NodePath" setter="set_menu_camera_path" getter="get_menu_camera_path" default="NodePath(&quot;&quot;)">
+			The camera of the view named Menu.
+		</member>
+		<member name="mesh_bindings" type="Dictionary" setter="set_mesh_bindings" getter="get_mesh_bindings" default="{}">
+			The meshes for the identities that the package names, applied when the effect starts. They go before those of the package itself.
+		</member>
+		<member name="package" type="Resource" setter="set_package" getter="get_package">
+			The imported effect, a LiberaFxPackage. Another one plays from the next [method play] on.
+		</member>
+		<member name="paused" type="bool" setter="set_paused" getter="get_paused">
+			Holds the effect: its time stands still and it stays visible. Only a playing effect can be paused.
+		</member>
+		<member name="quality_tier_override" type="int" setter="set_quality_tier_override" getter="get_quality_tier_override" default="-1">
+			The quality of this effect, 0 (Low) to 4 (Cinematic); -1 follows LiberaFxQuality.
+		</member>
+		<member name="render_interpolation" type="bool" setter="set_render_interpolation" getter="get_render_interpolation">
+			An effect with a fixed step draws between its last two steps.
+		</member>
+		<member name="runtime_profile" type="String" setter="set_runtime_profile" getter="get_runtime_profile" default="&quot;&quot;">
+			A platform profile (.lfxprofile) with the limits of the effect.
+		</member>
+		<member name="seed" type="int" setter="set_seed" getter="get_seed" default="0">
+			The same seed plays the same random values. From the next play on.
+		</member>
+		<member name="skip_unseen_draws" type="bool" setter="set_skip_unseen_draws" getter="get_skip_unseen_draws" default="true">
+			Builds no render data for draws that no camera sees.
+		</member>
+		<member name="teleport_distance" type="float" setter="set_teleport_distance" getter="get_teleport_distance" default="0.0">
+			A move farther than this in one frame counts as a jump of the owner; 0 turns it off.
+		</member>
+		<member name="texture_bindings" type="Dictionary" setter="set_texture_bindings" getter="get_texture_bindings" default="{}">
+			The textures for the identities that the package names, applied when the effect starts. They go before those of the package itself.
+		</member>
+		<member name="time_scale" type="float" setter="set_time_scale" getter="get_time_scale" default="1.0">
+			How fast the time of the effect goes.
+		</member>
+		<member name="topology_backend" type="int" setter="set_topology_backend" getter="get_topology_backend" default="-1">
+			Where ribbons and meshes of CPU particles are built: 0 on the CPU, 1 on the GPU, -1 as in the project settings.
+		</member>
+	</members>
+	<signals>
+		<signal name="cpu_particle_events_ready">
+			<description>
+				There are events for [method pop_cpu_particle_event].
+			</description>
+		</signal>
+		<signal name="property_changed">
+			<param index="0" name="event" type="LiberaFxGameIoEvent" />
+			<description>
+				An Output Property of the effect has another value.
+			</description>
+		</signal>
+		<signal name="signal_received">
+			<param index="0" name="event" type="LiberaFxGameIoEvent" />
+			<description>
+				The effect, or one of its instances, sent an Output Signal.
+			</description>
+		</signal>
+	</signals>
+	<constants>
+		<constant name="STATE_IDLE" value="0" enum="State">
+			It has not played, or it was stopped.
+		</constant>
+		<constant name="STATE_LOADING" value="1" enum="State">
+			It waits for something it needs and then starts.
+		</constant>
+		<constant name="STATE_PLAYING" value="2" enum="State">
+			It plays.
+		</constant>
+		<constant name="STATE_ENDING" value="3" enum="State">
+			It emits nothing more; what is alive ends.
+		</constant>
+		<constant name="STATE_FINISHED" value="4" enum="State">
+			It ended by itself. Its last properties and statistics can still be read.
+		</constant>
+		<constant name="STATE_FAILED" value="5" enum="State">
+			It ended with an error, or could not start; see [method get_gpu_error].
+		</constant>
+	</constants>
+</class>

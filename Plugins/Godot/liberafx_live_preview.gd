@@ -1,6 +1,6 @@
 @tool
 extends Node
-## Connects a local editor to a dedicated LiberaEffectPlayer.
+## Connects a local editor to a dedicated LiberaFxEffect.
 
 signal connection_closed
 signal frame_rejected(result: int)
@@ -30,7 +30,7 @@ var _next_statistics_msec := 0
 func connect_package_local(player: Node, invitation: String, public_pem: String) -> Error:
 	if not is_inside_tree() or not is_instance_valid(player) or not player.is_inside_tree():
 		return ERR_INVALID_PARAMETER
-	if not player.has_method("play_package") or not player.has_method("advance") \
+	if not player.has_method("_play_package") or not player.has_method("_advance") \
 				or not player.has_method("get_playback_generation") or not player.has_method("is_playing") \
 				or not player.has_method("get_gpu_error") or not player.has_method("stop"):
 		return ERR_UNAVAILABLE

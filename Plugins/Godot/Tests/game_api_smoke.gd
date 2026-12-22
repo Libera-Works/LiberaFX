@@ -1,0 +1,220 @@
+extends SceneTree
+
+# #290 (docs/design/game-api.md §3 and the scenario of §4, the rows of stage A2): one LiberaFxEffect node, its states,
+# play / play again / pause / resume / restart / finish / stop, Signals and properties by name, the event object, a hidden
+# node, a package that cannot play and one that waits for a library. The same table as Unreal's Libera.Runtime.GameApi and
+# Unity's LiberaGameApiVerification. Fixtures: RootGameIo.lfxp (Input Property "position", Input Signal "trigger" ->
+# Output Signal "finished", Output Property "tint"), finish-cpu-rockets.lfxp (CPU rockets and sparks) and
+# gpu-point-set-library-soft.lfxbundle (one soft library slot). The library case plays GPU particles: not headless.
+
+const Libraries := preload("res://liberafx_library_import.gd")
+const PackageScript := preload("res://liberafx_package.gd")
+const STEP := 1.0 / 60.0
+const IDLE := 0
+const LOADING := 1
+const PLAYING := 2
+const ENDING := 3
+const FINISHED := 4
+const FAILED := 5
+
+var failures := 0
+var signals: Array[RefCounted] = []
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func run() -> void:
+	const EXTENSION = "res://liberafx.gdextension"
+	if not GDExtensionManager.is_extension_loaded(EXTENSION):
+		if GDExtensionManager.load_extension(EXTENSION) != GDExtensionManager.LOAD_STATUS_OK:
+			push_error("FAIL: extension library not loaded")
+			quit(1)
+			return
+	for name in ["STATE_IDLE", "STATE_LOADING", "STATE_PLAYING", "STATE_ENDING", "STATE_FINISHED", "STATE_FAILED"]:
+		check(ClassDB.class_has_integer_constant("LiberaFxEffect", name), "the constant " + name)
+	play_and_pause()
+	names()
+	stops()
+	finishes()
+	fails()
+	await autoplays()
+	await waits_for_a_library()
+	if failures == 0:
+		print("PASS: Godot game API: states, play, pause, restart, finish, stop, names and events")
+	quit(1 if failures > 0 else 0)
+
+
+func play_and_pause() -> void:
+	var effect: Variant = effect_of("RootGameIo")
+	check(effect.get_state() == IDLE and not effect.is_playing() and effect.get_effect_time() == 0.0, "Idle before play")
+	check(effect.stop() == 0 and effect.finish() == 0 and effect.get_state() == IDLE, "stop and finish of an idle effect do nothing")
+	effect.paused = true
+	check(not effect.paused, "an idle effect cannot be paused")
+	check(effect.send_signal("trigger") != 0 and effect.get_property("position") == null, "an idle effect takes no Signal and has no values")
+	check(play(effect) and effect.get_state() == PLAYING, "Playing")
+	var generation: int = effect.get_playback_generation()
+	step(effect, 3)
+	var time: float = effect.get_effect_time()
+	check(is_equal_approx(time, 3 * STEP), "the effect time in seconds: %f" % time)
+	check(effect.play() == 0 and effect.get_playback_generation() == generation and effect.get_effect_time() == time,
+		"play on a playing effect does nothing")
+	effect.paused = true
+	check(effect.paused and effect.is_playing() and effect.get_state() == PLAYING and not effect.is_processing(), "paused is not a state")
+	check(effect.play() == 0 and not effect.paused and effect.is_processing() and effect.get_playback_generation() == generation
+		and effect.get_effect_time() == time, "play goes on when paused")
+	effect.set_process(false)
+	effect.visible = false
+	step(effect, 1)
+	check(effect.get_effect_time() > time and effect.is_playing(), "the simulation of a hidden node goes on")
+	effect.visible = true
+	check(effect.restart() == 0 and effect.get_state() == PLAYING and effect.get_effect_time() == 0.0
+		and effect.get_playback_generation() != generation, "restart plays from 0")
+	effect.free()
+
+
+func names() -> void:
+	var effect: Variant = effect_of("RootGameIo")
+	effect.signal_received.connect(func(event: RefCounted) -> void: signals.append(event))
+	if not play(effect):
+		return
+	step(effect, 1)
+	var before: Variant = effect.get_property("position")
+	check(before is Vector3 and effect.get_property("tint") is Color, "a property has its type: %s" % [before])
+	check(effect.set_property("position", Vector3(1, 2, 3)) == 0, "set a property")
+	step(effect, 1)
+	check(effect.get_property("position") == Vector3(1, 2, 3), "read it back: %s" % [effect.get_property("position")])
+	check(effect.set_property("position", PackedFloat64Array([4, 5, 6])) == 0, "set it with numbers")
+	check(effect.clear_property("position") == 0, "clear it")
+	step(effect, 1)
+	check(effect.get_property("position") == before, "cleared: the package's value again")
+	check(effect.set_property("no such", 1.0) != 0 and effect.set_property("position", 1.0) != 0 and effect.get_property("no such") == null
+		and effect.clear_property("no such") != 0 and effect.send_signal("no such") != 0 and effect.is_playing(),
+		"an unknown name or a wrong value is refused, and the effect goes on")
+	signals.clear()
+	check(effect.send_signal("trigger") == 0 and signals.is_empty(), "the answer to a Signal does not come inside the call")
+	step(effect, 1)
+	if check(signals.size() == 1, "it comes with the next step: %d" % signals.size()):
+		var event: Variant = signals[0]
+		check(event.get_class() == "LiberaFxGameIoEvent" and event.name == "finished" and event.kind_name == "output_signal"
+			and event.values.is_empty() and event.instance_id == "0" and not event.is_color, "the event object")
+	effect.free()
+
+
+func stops() -> void:
+	var effect: Variant = effect_of("RootGameIo")
+	signals.clear()
+	effect.signal_received.connect(func(event: RefCounted) -> void: signals.append(event))
+	check(play(effect) and effect.stop() == 0 and effect.get_state() == IDLE and not effect.is_playing(), "stop: Idle at once")
+	check(effect.stop() == 0, "stop again")
+	check(play(effect) and effect.stop("no such") == 0 and effect.get_state() == IDLE, "stop with a Signal nobody listens to is a stop")
+	if play(effect):
+		check(effect.stop("trigger") == 0 and effect.is_playing(), "stop with a Signal leaves the end to the effect")
+		step(effect, 1)
+		check(signals.size() == 1, "the effect heard it")
+	effect.free()
+
+
+func finishes() -> void:
+	var effect: Variant = effect_of("finish-cpu-rockets")
+	if not play(effect):
+		return
+	step(effect, 6)
+	check(int(effect.get_statistics().get("cpu_particles", 0)) > 0, "particles are alive")
+	check(effect.finish() == 0 and effect.get_state() == ENDING and effect.is_playing(), "finish: Ending while particles live")
+	var frames := 0
+	while effect.is_playing() and frames < 600:
+		step(effect, 1)
+		frames += 1
+	check(frames > 1 and effect.get_state() == FINISHED and not effect.is_processing(), "Finished after %d frames" % frames)
+	check(effect.get_effect_time() > 6 * STEP and not effect.get_statistics().is_empty(), "the last time and statistics can be read")
+	check(effect.finish() == 0 and effect.get_state() == FINISHED, "finish again does nothing")
+	check(play(effect) and effect.get_effect_time() == 0.0, "a finished effect plays from 0")
+	step(effect, 6)
+	check(effect.finish(0.0) == 0, "finish now")
+	step(effect, 1)
+	check(effect.get_state() == FINISHED, "Finished with the next step")
+	effect.free()
+
+
+func fails() -> void:
+	var effect: Variant = ClassDB.instantiate("LiberaFxEffect")
+	effect.autoplay = false
+	root.add_child(effect)
+	check(effect.play() != 0 and effect.get_state() == FAILED and not str(effect.get_gpu_error()).is_empty(), "without a package: Failed")
+	effect.package = package_of(PackedByteArray([0, 0]))
+	check(effect.play() != 0 and effect.get_state() == FAILED, "a broken package: Failed")
+	effect.package = package_of(FileAccess.get_file_as_bytes("res://RootGameIo.lfxp"))
+	check(play(effect) and effect.get_state() == PLAYING, "another package plays")
+	effect.free()
+
+
+func autoplays() -> void:
+	var effect: Variant = ClassDB.instantiate("LiberaFxEffect")
+	effect.package = package_of(FileAccess.get_file_as_bytes("res://RootGameIo.lfxp"))
+	root.add_child(effect)
+	check(effect.is_playing(), "autoplay starts when the node is ready")
+	await process_frame
+	await process_frame
+	check(effect.get_effect_time() > 0.0, "the engine advances it")
+	effect.free()
+
+
+func waits_for_a_library() -> void:
+	var extracted := Libraries.extract_bundle("res://effects/api.lfxbundle", FileAccess.get_file_as_bytes(
+		"res://gpu-point-set-library-soft.lfxbundle"), "res://libera_api_" + str(Time.get_ticks_usec()))
+	if not check(not extracted.is_empty(), "the bundle holds a library"):
+		return
+	var bytes: PackedByteArray = extracted["package"]
+	var package := package_of(bytes)
+	var effect: Variant = ClassDB.instantiate("LiberaFxEffect")
+	effect.autoplay = false
+	effect.package = package
+	root.add_child(effect)
+	check(effect.play() == 0 and effect.get_state() == LOADING and not effect.is_playing(), "Loading while the library is not bound")
+	check(str(effect.get_gpu_error()).contains("Shapes"), "it says which one: " + effect.get_gpu_error())
+	check(effect.send_signal("any") != 0, "a Signal while loading is not kept")
+	check(effect.stop() == 0 and effect.get_state() == IDLE, "stop cancels the wait")
+	check(effect.play() == 0, "wait again")
+	await process_frame
+	await process_frame
+	check(effect.get_state() == LOADING, "still Loading")
+	package.soft_libraries = Libraries.bind("api.lfxbundle", bytes, {}, extracted["libraries"])
+	await process_frame
+	await process_frame
+	check(effect.get_state() == PLAYING, "it starts once the library is bound: state %d, %s" % [effect.get_state(), effect.get_gpu_error()])
+	effect.free()
+
+
+func effect_of(name: String) -> Variant:
+	var effect: Variant = ClassDB.instantiate("LiberaFxEffect")
+	effect.autoplay = false
+	effect.package = package_of(FileAccess.get_file_as_bytes("res://%s.lfxp" % name))
+	root.add_child(effect)
+	return effect
+
+
+func package_of(bytes: PackedByteArray) -> Resource:
+	var package: Resource = PackageScript.new()
+	package.package_bytes = bytes
+	return package
+
+
+# The test gives the time.
+func play(effect: Variant) -> bool:
+	var result: int = effect.play()
+	effect.set_process(false)
+	return check(result == 0 and effect.is_playing(), "play: %d %s" % [result, effect.get_gpu_error()])
+
+
+func step(effect: Variant, count: int) -> void:
+	for index in count:
+		check(effect._advance(STEP) == 0, "a step: " + effect.get_gpu_error())
+
+
+func check(condition: bool, message: String) -> bool:
+	if not condition:
+		failures += 1
+		push_error("FAIL: " + message)
+	return condition

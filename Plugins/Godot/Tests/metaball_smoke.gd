@@ -47,16 +47,16 @@ func run() -> void:
 	var gpu_bytes := FileAccess.get_file_as_bytes("res://gpu-metaball.lfxp")
 	if not check(not cpu_bytes.is_empty() and not gpu_bytes.is_empty(), "Metaball fixtures exist"):
 		return
-	var cpu: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var cpu: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(cpu)
 	# Effect Z maps to host -Z: a mirrored basis.
 	if not check(cpu.set_coordinate_basis(1, 2, -3, 1.0) == 0, "Mirrored coordinate basis accepted"):
 		return
-	if not check(cpu.play_package(cpu_bytes) == 0, "Play cpu-metaball"):
+	if not check(cpu._play_package(cpu_bytes) == 0, "Play cpu-metaball"):
 		return
-	var gpu: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var gpu: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(gpu)
-	if not check(gpu.play_package(gpu_bytes) == 0, "Play gpu-metaball: " + gpu.get_gpu_error()):
+	if not check(gpu._play_package(gpu_bytes) == 0, "Play gpu-metaball: " + gpu.get_gpu_error()):
 		return
 	for frame in 60:
 		await process_frame
@@ -124,13 +124,13 @@ func run() -> void:
 	gpu.stop()
 	if not await capture_surface("cpu", "res://cpu-metaball.lfxp", cpu):
 		return
-	if not check(gpu.play_package(gpu_bytes) == 0, "Restart GPU surface"):
+	if not check(gpu._play_package(gpu_bytes) == 0, "Restart GPU surface"):
 		return
 	if not await capture_surface("gpu", "res://gpu-metaball.lfxp", gpu):
 		return
-	var direct: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var direct: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(direct)
-	if not check(direct.play_package(FileAccess.get_file_as_bytes("res://direct-metaball.lfxp")) == 0, "Play Direct surface"):
+	if not check(direct._play_package(FileAccess.get_file_as_bytes("res://direct-metaball.lfxp")) == 0, "Play Direct surface"):
 		return
 	if not await capture_surface("direct", "res://direct-metaball.lfxp", direct):
 		return
@@ -172,11 +172,11 @@ func capture_engine_material(with_include: bool) -> bool:
 			+ "void fragment() { ALBEDO = vec3(1.0, 0.0, 0.0); }\n"
 	var material := ShaderMaterial.new()
 	material.shader = shader
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
 	if not check(player.set_material_binding(ENGINE_MATERIAL, material) == 0, label + ": bind the Engine Material"):
 		return false
-	if not check(player.play_package(FileAccess.get_file_as_bytes("res://gpu-metaball-engine.lfxp")) == 0,
+	if not check(player._play_package(FileAccess.get_file_as_bytes("res://gpu-metaball-engine.lfxp")) == 0,
 			label + ": play " + player.get_gpu_error()):
 		return false
 	for frame in 60:

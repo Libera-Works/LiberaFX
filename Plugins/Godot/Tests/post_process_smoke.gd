@@ -49,9 +49,9 @@ func run() -> void:
 
 	var before := await sample(viewport)
 	print("OBS: before centre ", before.centre, " corner ", before.corner)
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	holder.add_child(player)
-	if not check(player.play_package(bytes) == 0, "Play"):
+	if not check(player._play_package(bytes) == 0, "Play"):
 		return
 	# 800 ms of 1/60 s frames (the runner's --fixed-fps 60).
 	for _frame in 48:

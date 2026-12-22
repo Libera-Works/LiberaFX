@@ -25,13 +25,13 @@ func run() -> void:
 	var drawPlayer: Variant = load_player(drawOwner)
 	if drawPlayer == null:
 		return
-	if not check(drawPlayer.play_package(FileAccess.get_file_as_bytes(
+	if not check(drawPlayer._play_package(FileAccess.get_file_as_bytes(
 			"res://draw-matrix.lfxp")) == 0,
 			"Compiler Draw Matrix package admitted: " + drawPlayer.get_gpu_error()):
 		return
 	drawPlayer.set_process(false)
-	if not check(drawPlayer.advance(0.0) == 0 and
-			drawPlayer.advance(1.0 / 60.0) == 0,
+	if not check(drawPlayer._advance(0.0) == 0 and
+			drawPlayer._advance(1.0 / 60.0) == 0,
 			"Compiler Draw Matrix rows resolve in production playback: " +
 				drawPlayer.get_gpu_error()):
 		return
@@ -61,7 +61,7 @@ func run() -> void:
 	var ownerMatrixPlayer: Variant = load_player(matrixOwner)
 	if ownerMatrixPlayer == null:
 		return
-	if not check(ownerMatrixPlayer.play_package(FileAccess.get_file_as_bytes(
+	if not check(ownerMatrixPlayer._play_package(FileAccess.get_file_as_bytes(
 			"res://owner-matrix.lfxp")) == 0,
 			"Compiler OwnerMatrix package admitted: " + ownerMatrixPlayer.get_gpu_error()):
 		return
@@ -74,8 +74,8 @@ func run() -> void:
 	if not check(hasOwnerMatrix, "Production package exposes its 16-lane OwnerMatrix port"):
 		return
 
-	if not check(ownerMatrixPlayer.advance(0.0) == 0 and
-			ownerMatrixPlayer.advance(1.0 / 60.0) == 0,
+	if not check(ownerMatrixPlayer._advance(0.0) == 0 and
+			ownerMatrixPlayer._advance(1.0 / 60.0) == 0,
 			"Production OwnerMatrix fluid advances: " + ownerMatrixPlayer.get_gpu_error()):
 		return
 	var identityPixels: Dictionary = await capture(viewport)
@@ -86,7 +86,7 @@ func run() -> void:
 		return
 
 	matrixOwner.position = Vector3(20, 0, 0)
-	if not check(ownerMatrixPlayer.advance(1.0 / 60.0) == 0,
+	if not check(ownerMatrixPlayer._advance(1.0 / 60.0) == 0,
 			"Production OwnerMatrix translation update resolves: " +
 				ownerMatrixPlayer.get_gpu_error()):
 		return
@@ -104,7 +104,7 @@ func run() -> void:
 		0.0, 0.0, 0.0, 1.0
 	])
 	if not check(ownerMatrixPlayer.set_owner_matrix(identity) == 0 and
-			ownerMatrixPlayer.advance(1.0 / 60.0) == 0,
+			ownerMatrixPlayer._advance(1.0 / 60.0) == 0,
 			"Production host OwnerMatrix write is accepted"):
 		return
 	var overwrittenPixels: Dictionary = await capture(viewport)
@@ -114,7 +114,7 @@ func run() -> void:
 		return
 
 	matrixOwner.rotation.z = PI / 2.0
-	if not check(ownerMatrixPlayer.advance(1.0 / 60.0) == 0,
+	if not check(ownerMatrixPlayer._advance(1.0 / 60.0) == 0,
 			"Production OwnerMatrix rotation update resolves: " +
 				ownerMatrixPlayer.get_gpu_error()):
 		return
@@ -157,8 +157,8 @@ func make_viewport() -> SubViewport:
 
 
 func load_player(parent: Node) -> Variant:
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
-	if not check(player != null, "LiberaEffectPlayer class is registered"):
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
+	if not check(player != null, "LiberaFxEffect class is registered"):
 		return null
 	parent.add_child(player)
 	return player

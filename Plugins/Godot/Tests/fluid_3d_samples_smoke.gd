@@ -57,20 +57,20 @@ func run() -> void:
 	var player: Variant = load_player(viewport)
 	var report := []
 	for sample: String in UNREAL.keys():
-		if not check(player.play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0,
+		if not check(player._play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0,
 				sample + " loads: " + player.get_gpu_error()):
 			return
 		# Play turns the player's own processing on; this test steps it by hand (like Unreal's ticks), so the
 		# rendered frames awaited below must not also advance it by their real, load-dependent frame time (#188).
 		player.set_process(false)
-		if not check(player.advance(0.0) == 0, sample + " starts: " + player.get_gpu_error()):
+		if not check(player._advance(0.0) == 0, sample + " starts: " + player.get_gpu_error()):
 			return
 		var first: Dictionary = player._test_read_fluid_3d()
 		if not check(int(first.get("result", -1)) == 0, sample + " initial Published readback: " + str(first.get("error", ""))):
 			return
 		var before := totals(first)
 		for frame in range(66):
-			if not check(player.advance(1.0 / 30.0) == 0, sample + " advances: " + player.get_gpu_error()):
+			if not check(player._advance(1.0 / 30.0) == 0, sample + " advances: " + player.get_gpu_error()):
 				return
 			# Rendered frames deliver the asynchronous Collect downloads (World Field points arrive a few frames late).
 			if sample == "Fluid3DWorldField":

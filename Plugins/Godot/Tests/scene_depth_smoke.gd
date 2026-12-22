@@ -43,7 +43,7 @@ func run() -> void:
 		quad.mesh = mesh
 		root.add_child(quad)
 	camera.make_current()
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	holder.add_child(player)
 	# #224: Play runs the start step, which already reads the scene depth, so the test depth goes in first.
 	# Godot world -> view: x = x, y = y, z = 5 + z (the plane z = 0 is 5 in front of the view).
@@ -53,7 +53,7 @@ func run() -> void:
 	if not capture and not check(player.call("_test_set_scene_depth", depth, 64, 64,
 			PackedFloat64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 5]), 1.0, 1.0), "Inject the scene depth"):
 		return
-	if not check(player.play_package(bytes) == 0, "Play: " + player.get_gpu_error()):
+	if not check(player._play_package(bytes) == 0, "Play: " + player.get_gpu_error()):
 		return
 	# 1500 ms of 1/60 s frames (the runner's --fixed-fps 60).
 	for _frame in 90:

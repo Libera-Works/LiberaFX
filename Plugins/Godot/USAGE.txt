@@ -107,7 +107,7 @@ holds a godot-cpp checkout.
 
 Copy liberafx.gdextension and bin\liberafx_godot.dll into your Godot project
 with that relative layout; open the project in Godot to discover the
-extension. Add a LiberaEffectPlayer node. Keep `.lfxp` files under `res://` and include `*.lfxp` in the Godot export preset's non-resource file filter. A packaged game does not need the .lfxproj, the Converter, or
+extension. Add a LiberaFxEffect node. Keep `.lfxp` files under `res://` and include `*.lfxp` in the Godot export preset's non-resource file filter. A packaged game does not need the .lfxproj, the Converter, or
 a copy of godot-cpp.
 
 Editor plugin: copy the folder to `res://addons/liberafx` and enable "LIBERA FX" in
@@ -131,7 +131,7 @@ Convert graphs offline using the authoring repository:
 
 Play the exported `.lfxp` package from GDScript on the main thread after the player has entered the tree. Use the package-only entry point; the file suffix does not bypass package validation:
 
-  var result: int = $LiberaEffectPlayer.play(FileAccess.get_file_as_bytes("res://effect.lfxp"))
+  var result: int = $LiberaFxEffect.play(FileAccess.get_file_as_bytes("res://effect.lfxp"))
   if result != 0:
       push_error("LIBERA FX could not play the effect: %d" % result)
 
@@ -148,7 +148,7 @@ values to drive Godot properties from your scene script.
 The explicit package entry point accepts the compiled `.lfxp` package bytes:
 
   var package := FileAccess.get_file_as_bytes("res://effect.lfxp")
-  var result: int = $LiberaEffectPlayer.play_package(package)
+  var result: int = $LiberaFxEffect.play_package(package)
   if result != 0:
       push_error("LIBERA FX package could not play: %d" % result)
 
@@ -180,7 +180,7 @@ Named Game I/O is available for packages:
   before play chooses O instead of the owner's position (effects that read
   Owner Matrix only); clear_effect_origin() removes it. An unconnected Draw
   or Emitter Matrix is always the world origin.
-* LiberaEffectPlayer.math_determinism_check() (static) reports whether this
+* LiberaFxEffect.math_determinism_check() (static) reports whether this
   build reproduces Core's golden math bits (matches, contraction_off).
 * dispatch_signal(node_uuid) dispatches an authored root Signal node by UUID;
   it is separate from the named Game I/O signal input.
@@ -226,9 +226,9 @@ identity with set_texture_binding; its image is sent once (RGBA8, sRGB, at most
 Direct Draw models and ribbons are supported by the CPU package renderer using
 explicit in-memory Godot resource bindings:
 
-  $LiberaEffectPlayer.set_mesh_binding(
+  $LiberaFxEffect.set_mesh_binding(
       "/Engine/BasicShapes/Cube.Cube", BoxMesh.new())
-  $LiberaEffectPlayer.set_texture_binding(
+  $LiberaFxEffect.set_texture_binding(
       "/Game/FX/T_Atlas.T_Atlas", preload("res://atlas.png"))
 
 Each identity must exactly match the compiled mesh, material or material
@@ -484,7 +484,7 @@ Smoke: Tests\render_target_smoke.gd
 Local package preview and execution debugging
 ----------------------------------------------
 
-Use an idle, dedicated `LiberaEffectPlayer` in the running Godot scene. Configure mesh, texture and material bindings before connecting. Add a Node with `liberafx_live_preview.gd`, keep `liberafx_package_preview.gd` beside it, and call `connect_package_local(player, invitation_json, public_certificate_pem)`. The invitation and certificate come from the editor's Preview Connections window; keep the invitation private. The player must expose `get_playback_generation()`, and it must not already be in use. Do not separately play, stop or advance the dedicated player while it is attached.
+Use an idle, dedicated `LiberaFxEffect` in the running Godot scene. Configure mesh, texture and material bindings before connecting. Add a Node with `liberafx_live_preview.gd`, keep `liberafx_package_preview.gd` beside it, and call `connect_package_local(player, invitation_json, public_certificate_pem)`. The invitation and certificate come from the editor's Preview Connections window; keep the invitation private. The player must expose `get_playback_generation()`, and it must not already be in use. Do not separately play, stop or advance the dedicated player while it is attached.
 
 The connection sends compiled `.lfxp` packages to compatible package-preview peers over the authenticated local WSS connection. Program edits replace the package; timeline updates advance it at up to 60 steps per frame. Backward seeks rebuild it and replay at steps of at most 1/60 second, with a 120-second limit. Catch-up may lag the editor and does not promise frame-exact or deterministic GPU playback. Missing resources and unsupported features are reported, not substituted. Connect `preview_error` and `frame_rejected` to surface failures.
 
@@ -827,7 +827,7 @@ frame; effects collect it with Collect External Shapes by its tags:
   nearest shape; GPU worldField("Name:channels", p)), bones (PackedStringArray of
   bone names: one shape per bone, posed every frame) with skeleton (NodePath to a
   Skeleton3D; empty = the nearest parent Skeleton3D), and ignored_effects
-  (Array[NodePath] of LiberaEffectPlayer nodes that do not see this source).
+  (Array[NodePath] of LiberaFxEffect nodes that do not see this source).
   A missing bone registers nothing. The third axis of every shape is local Y
   (Push Around turns around it).
 

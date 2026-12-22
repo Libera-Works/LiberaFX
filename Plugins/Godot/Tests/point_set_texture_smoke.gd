@@ -44,13 +44,13 @@ func spawn(path: String, gpu: bool, bind: bool) -> Variant:
 		return null
 	if gpu:
 		bytes[28] = 0 # Root GPU particles need a manually ended root, as on Unreal.
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
 	if bind:
 		var image := Image.create_from_data(2, 2, false, Image.FORMAT_RGBA8, PackedByteArray(TEXELS))
 		if not check(player.set_texture_binding(IDENTITY, ImageTexture.create_from_image(image)) == 0, "Bind the texture"):
 			return null
-	if not check(player.play_package(bytes) == 0, "Play " + path + ": " + player.get_gpu_error()):
+	if not check(player._play_package(bytes) == 0, "Play " + path + ": " + player.get_gpu_error()):
 		return null
 	return player
 
@@ -89,9 +89,9 @@ func run() -> void:
 	camera.make_current()
 
 	# Unbound: play refuses.
-	var unbound: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var unbound: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(unbound)
-	if not check(unbound.play_package(FileAccess.get_file_as_bytes("res://point-set-texture.lfxp")) != 0, "Play without the binding fails"):
+	if not check(unbound._play_package(FileAccess.get_file_as_bytes("res://point-set-texture.lfxp")) != 0, "Play without the binding fails"):
 		return
 	unbound.queue_free()
 
@@ -99,7 +99,7 @@ func run() -> void:
 	var cpu: Variant = spawn("res://point-set-texture.lfxp", false, true)
 	if cpu == null:
 		return
-	if not check(cpu.advance(0.0) == 0, "Advance"):
+	if not check(cpu._advance(0.0) == 0, "Advance"):
 		return
 	var values: PackedFloat64Array = cpu.call("_test_read_cpu_particles", FileAccess.get_file_as_string("res://point-set-texture.node.txt").strip_edges())
 	var count := values.size() / 10
@@ -123,7 +123,7 @@ func run() -> void:
 	if logo == null:
 		return
 	for step in 181:
-		if not check(logo.advance(1.0 / 60.0) == 0, "Advance the logo"):
+		if not check(logo._advance(1.0 / 60.0) == 0, "Advance the logo"):
 			return
 	values = logo.call("_test_read_cpu_particles", FileAccess.get_file_as_string("res://logo-morph.node.txt").strip_edges())
 	count = values.size() / 10

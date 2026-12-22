@@ -243,7 +243,7 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
         }
         result = renderable.renderEvaluator->setView(view.data(), projection.data());
         if (result == Result::Ok) result = renderable.renderEvaluator->setContext(context, draw.drawScale);
-        // #109: Scalability in the Render Graph follows the player's quality_tier (High when not set).
+        // #109: Scalability in the Render Graph follows the player's quality_tier_override (High when not set).
         if (result == Result::Ok) result = renderable.renderEvaluator->setQuality(host.hostQuality());
         if (result == Result::Ok) result = renderable.renderEvaluator->evaluate(renderable.renderParticles.data(), count,
             customStride ? renderable.renderCustom.data() : nullptr, customStride, renderable.renderOutputs.data());

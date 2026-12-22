@@ -50,17 +50,17 @@ func gpu_case() -> bool:
 	if not check(not bytes.is_empty(), "GPU driven material fixture exists"):
 		return false
 	var material := unlit_material()
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
 	if not check(player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", BoxMesh.new()) == 0 and
 			player.set_material_binding("builtin:unlit-color", material) == 0, "Cube and unlit-color bind"):
 		return false
-	if not check(player.play_package(bytes) == 0, "Play the GPU model package: " + player.get_gpu_error()):
+	if not check(player._play_package(bytes) == 0, "Play the GPU model package: " + player.get_gpu_error()):
 		return false
 	player.set_process(false)
 	var samples: Array = []
 	for step in [0.3, 0.45]:
-		if not check(player.advance(step) == 0, "GPU advance: " + player.get_gpu_error()):
+		if not check(player._advance(step) == 0, "GPU advance: " + player.get_gpu_error()):
 			return false
 		await process_frame
 		var instances: Array = []
@@ -72,7 +72,7 @@ func gpu_case() -> bool:
 				"The GPU model draws a per-scope copy of the bound material"):
 			return false
 		var color := as_color(surface.get_shader_parameter("Color"))
-		var time: float = player.get_effect_time().get("effect_time", -1.0)
+		var time: float = player.get_effect_time()
 		print("OBS: GPU effect time %.4f Color %s" % [time, color])
 		if not check(color != DEFAULT_COLOR and absf(color.g - 0.25) < 1e-4 and absf(color.b - 0.5) < 1e-4 and
 				absf(color.a - 1) < 1e-4, "GPU Color is driven, G/B = 0.25/0.5: %s" % color):
@@ -107,12 +107,12 @@ func cpu_case() -> bool:
 	viewport.add_child(view_camera)
 	root.add_child(viewport)
 	view_camera.make_current()
-	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	viewport.add_child(player)
 	if not check(player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", BoxMesh.new()) == 0 and
 			player.set_material_binding("builtin:unlit-color", unlit_material()) == 0, "CPU Cube and unlit-color bind"):
 		return false
-	if not check(player.play_package(bytes) == 0, "Play the CPU phase render package"):
+	if not check(player._play_package(bytes) == 0, "Play the CPU phase render package"):
 		return false
 	player.set_process(false)
 	# Phase 0 (red) until 1 s, phase 1 (green) from 1.5 s, phase 2 (blue) from 4.5 s.
@@ -120,7 +120,7 @@ func cpu_case() -> bool:
 	for sample in [[0.5, 0], [2.0, 1], [5.0, 2]]:
 		while elapsed < sample[0] - 1e-6:
 			var step := minf(0.1, sample[0] - elapsed)
-			if not check(player.advance(step) == 0, "CPU advance"):
+			if not check(player._advance(step) == 0, "CPU advance"):
 				return false
 			elapsed += step
 		await RenderingServer.frame_post_draw
