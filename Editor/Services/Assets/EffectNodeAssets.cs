@@ -79,15 +79,15 @@ public static partial class EffectNodeAssets
     /// same file always gives the same copy for the same node).</summary>
     public static GraphSnapshot ToTemplate(GraphSnapshot root, Guid nodeId, string effectName)
     {
-        foreach (var layer in root.Nodes.Where(node => GraphLayers.IsLayer(node.Kind)))
-            if (layer.ChildGraph is { Nodes.Count: > 0 })
-                throw new InvalidDataException(
-                    $"Effect '{effectName}' has a {layer.Kind.Value.Replace("Layer", "")} graph; an Effect node cannot play an effect with Field, Topology or Attribute graphs yet.");
+        if (GraphLayers.Find(root, GraphLayer.Field)?.ChildGraph is { Nodes.Count: > 0 })
+            throw new InvalidDataException($"Effect '{effectName}' has a Field graph; an Effect node cannot play an effect with a Field graph yet.");
         // #369: cards inside groups become pins like those of the root. Global cards (#290) and Current Camera stay in the
         // copy: the effect that is played in the end brings them to its root (InnerGameIoLowering).
         root = InnerGameIoLowering.LiftPins(GlobalGameIoLowering.Refresh(root, out _));
         var definitions = GraphNodeDefinition.All.ToDictionary(item => item.Kind);
-        var removed = root.Nodes.Where(node => GraphLayers.IsLayer(node.Kind)).Select(node => node.Id).ToHashSet();
+        // #377: an Attribute or Topology graph stays in the copy; its names are the copy's own (EffectNodeSchema.EachEffect).
+        var removed = root.Nodes.Where(node => GraphLayers.IsLayer(node.Kind) && (node.Kind == GraphLayers.FieldKind || node.ChildGraph is not { Nodes.Count: > 0 }))
+            .Select(node => node.Id).ToHashSet();
         var renamed = new Dictionary<Guid, GraphNodeSnapshot>();
         var names = new HashSet<string>(StringComparer.Ordinal);
         var values = new Dictionary<Guid, GraphNodeSnapshot>(); // the pin with a Signal's value

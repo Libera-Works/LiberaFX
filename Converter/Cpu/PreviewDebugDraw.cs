@@ -17,6 +17,8 @@ public sealed record VfxCompileOptions
     public WorldFieldTable? WorldFields { get; init; }
     // The Attribute Graph's Point Sets, which CPU particles read by name.
     public PointSetTable? PointSets { get; init; }
+    // #377: the Matrix input of the placed effect being compiled, which stands for its Owner Matrix.
+    public Guid? OwnerMatrixInput { get; init; }
     // Local Fields (#120): the scope being compiled and its ancestors, nearest first (Guid.Empty = the root).
     public IReadOnlyList<Guid>? FieldScopes { get; init; }
     public static VfxCompileOptions Distribution { get; } = new();

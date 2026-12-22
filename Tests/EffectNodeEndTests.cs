@@ -14,9 +14,8 @@ internal static class EffectNodeEndTests
     // effect-node.md, Limits: the only reasons for which a bundled effect may be refused. Any other one is a fault.
     private static readonly string[] Limits =
     [
-        "; an Effect node cannot play an effect with Field, Topology or Attribute graphs yet.",
+        "; an Effect node cannot play an effect with a Field graph yet.",
         "'Owner Discontinuity' (Owner Discontinuity) is not usable in a Spawnable Group.",
-        "That is not supported inside a Spawnable Group or an Effect node yet; place the particle directly in the effect.",
         "Post Process Screen must be at the top of the Effect Graph, not inside a group, particle system or spawned group."
     ];
 

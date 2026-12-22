@@ -136,7 +136,9 @@ public sealed partial class GraphWorkspaceViewModel
             ? throw new InvalidOperationException(LocalizationService.Shared.Get("Effect.NotEffect"))
             : !link.IsExpanded
                 ? throw new InvalidOperationException(LocalizationService.Shared.Get("Effect.MakeUniqueMissing", node.Name))
-                : EffectNodeSchema.WithLink(node, null), "Make Effect node unique");
+                : node.ChildGraph!.Nodes.Any(item => GraphLayers.IsLayer(item.Kind))
+                    ? throw new InvalidOperationException(LocalizationService.Shared.Get("Effect.MakeUniqueGraphs", node.Name)) // #377: a group has none of its own
+                    : EffectNodeSchema.WithLink(node, null), "Make Effect node unique");
 
     /// <summary>Opens the Effect node's file in its own tab.</summary>
     public bool OpenEffectFile(GraphNodeViewModel node)

@@ -97,10 +97,13 @@ public static partial class TopologyLayer
             ? value.GetString()?.Trim() ?? "" : "";
 
     /// <summary>Topology names of this document (World Topology and every particle's Topology Graph), in order.</summary>
-    public static IReadOnlyList<string> Names(GraphSnapshot root) =>
-        (GraphLayers.Find(root, GraphLayer.Topology)?.ChildGraph?.Nodes ?? []).Concat(ParticleTopologyNodes(root)).Concat(LocalTopologyNodes(root))
+    public static IReadOnlyList<string> Names(GraphSnapshot root)
+    {
+        root = EffectNodeSchema.WithoutCopies(root); // the names of a placed effect are its own
+        return (GraphLayers.Find(root, GraphLayer.Topology)?.ChildGraph?.Nodes ?? []).Concat(ParticleTopologyNodes(root)).Concat(LocalTopologyNodes(root))
             .Where(node => node.Kind == OutputKind).Select(node => Text(node, OutputParameter))
             .Where(name => name.Length > 0).Distinct(StringComparer.Ordinal).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+    }
 
     /// <summary>#183 root overview: the World Topology Source names that name one of <paramref name="pointSets"/>.</summary>
     public static IReadOnlyList<string> PointSetSources(GraphSnapshot root, IEnumerable<string> pointSets)

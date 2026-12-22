@@ -90,7 +90,7 @@ public static partial class CpuParticleCompilation
         Guid[] pointSetOwnerRows = [];
         if (pointSetTable.PublishesToWorldField || pointSets && pointSetTable.ReadsField)
         {
-            var owner = CpuEmitterMatrixLowering.BindOwner(graph, PointSetOwnerKey);
+            var owner = CpuEmitterMatrixLowering.BindOwner(graph, PointSetOwnerKey, options?.OwnerMatrixInput);
             graph = owner.Graph;
             pointSetOwnerRows = owner.Rows;
         }

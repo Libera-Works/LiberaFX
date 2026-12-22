@@ -348,14 +348,16 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
     private static int SplineCount(GraphNodeSnapshot node) =>
         Math.Clamp((int)Math.Round(Effective(node, "count").GetDouble()), 1, MaxSplinesPerSlot);
 
-    public static PointSetTable Extract(GraphSnapshot root)
+    /// <param name="derivedNumbers">WorldFieldTable.DerivedNumbers of the whole effect, when <paramref name="root"/> is an
+    /// effect placed in it.</param>
+    public static PointSetTable Extract(GraphSnapshot root, IReadOnlyDictionary<Guid, int>? derivedNumbers = null)
     {
-        var derived = WorldFieldTable.DerivedTopologies(root);
+        var derived = WorldFieldTable.DerivedTopologies(root, derivedNumbers);
         // #193: the ◆ topologies Constraint Solvers link with are built by hidden Topology Points sets too.
         var constraints = CpuParticleCompilation.ConstraintTopologies(root);
         if (GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is not { } graph)
         {
-            if (derived.Count == 0 && constraints.Count == 0 && WorldFieldTable.DerivedCurves(root).Count == 0) return Empty;
+            if (derived.Count == 0 && constraints.Count == 0 && WorldFieldTable.DerivedCurves(root, derivedNumbers).Count == 0) return Empty;
             graph = new GraphSnapshot([], []);
         }
         graph = ShapeCards.Expand(graph); // #192: a shape card is a source and its output in one
@@ -542,7 +544,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                 if (libraryUses.TryGetValue(sets[index].Name, out var use))
                     sets[index] = sets[index] with { Library = use };
         // Curve Fields (#105) read a curve Point Set (an Engine Spline's extra splines too) through their internal tag.
-        foreach (var (curveName, tag) in WorldFieldTable.DerivedCurves(root))
+        foreach (var (curveName, tag) in WorldFieldTable.DerivedCurves(root, derivedNumbers))
         {
             var found = false;
             for (var index = 0; index < sets.Count; index++)
@@ -662,6 +664,14 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
     // #193: Event Points of broken links (Core kLbEventBroken) and the Float attributes its points carry.
     public const byte BrokenEvents = 4;
     public const string BrokenEventsValue = "broken", PointAColumn = "PointA", PointBColumn = "PointB";
+
+    /// <summary>Whether the runtime needs to know where this effect's Point Sets stand: a tagged one is a source of Fields,
+    /// a Derived Field follows one, and a Constrain Points card reads a Field there (<see cref="PublishesToWorldField"/>,
+    /// <see cref="ReadsField"/>, before the table exists).</summary>
+    internal static bool StandsInWorld(GraphSnapshot root) =>
+        GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is { } graph &&
+            (graph.Nodes.Any(node => GraphLayers.ReadTags(node).Count > 0) || PointSetConstraintCompilation.FieldReads(graph).Any()) ||
+        WorldFieldTable.DerivedNumbers(root).Count > 0;
 
     /// <summary>The Point Sets of a scope that have Constrain Points: Event Points can hold their broken links.</summary>
     public static IReadOnlyList<string> ConstrainedNames(GraphSnapshot root) =>

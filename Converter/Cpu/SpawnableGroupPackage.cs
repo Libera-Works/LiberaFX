@@ -242,9 +242,26 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             options = (options ?? VfxCompileOptions.Distribution) with { WorldFields = WorldFieldTable.Extract(graph) };
         options?.WorldFields?.ValidateLocalReads(graph);
         // #193: a Constraint Solver's link topologies are hidden Topology Points sets too.
-        if (options?.PointSets is null && (GraphLayers.Find(graph, GraphLayer.Attribute) is not null || WorldFieldTable.DerivedTopologies(graph).Count > 0 ||
-                CpuParticleCompilation.ConstraintTopologies(graph).Count > 0))
-            options = (options ?? VfxCompileOptions.Distribution) with { PointSets = PointSetTable.Extract(graph) };
+        // #377: a placed effect has a table of its own, by its Effect node; the groups in it read that one.
+        var pointSets = new Dictionary<Guid, PointSetTable>();
+        PointSetTable PointSets(Guid? effect) => pointSets.GetValueOrDefault(effect ?? Guid.Empty) ?? PointSetTable.Empty;
+        var derivedNumbers = WorldFieldTable.DerivedNumbers(graph);
+        if (options?.PointSets is { } givenPointSets) pointSets[Guid.Empty] = givenPointSets;
+        EffectNodeSchema.EachEffect(graph, (own, effect) =>
+        {
+            if (!pointSets.ContainsKey(effect ?? Guid.Empty) && (GraphLayers.Find(own, GraphLayer.Attribute) is not null || WorldFieldTable.DerivedTopologies(own).Count > 0 ||
+                    CpuParticleCompilation.ConstraintTopologies(own).Count > 0))
+                pointSets[effect ?? Guid.Empty] = PointSetTable.Extract(own, derivedNumbers);
+            return own;
+        });
+        if (pointSets.Count != 0)
+        {
+            // The package lists the libraries of all of them.
+            var payloads = (pointSets.GetValueOrDefault(Guid.Empty) ?? pointSets.Values.First()).LibraryPayloads;
+            foreach (var (effect, table) in pointSets.ToArray())
+                if (!ReferenceEquals(table.LibraryPayloads, payloads)) pointSets[effect] = table with { LibraryPayloads = payloads };
+            options = (options ?? VfxCompileOptions.Distribution) with { PointSets = pointSets.GetValueOrDefault(Guid.Empty) };
+        }
         if (localFields) graph = GraphLayers.StripLocalFields(graph);
         // GPU particles reading Fields (W6-1); a read with no World Field graph fails here with the Field's name.
         var (gpuBound, gpuTable) = GpuWorldFieldBinding.Bind(graph, options?.WorldFields ?? WorldFieldTable.Empty);
@@ -253,26 +270,30 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             graph = gpuBound;
             options = (options ?? VfxCompileOptions.Distribution) with { WorldFields = gpuTable };
         }
-        // GPU particles reading Point Sets index the scope's table; a name not in the Attribute Graph fails here.
-        graph = GpuPointSetBinding.Bind(graph, options?.PointSets ?? PointSetTable.Empty);
-        // #212: Events so far × K of GPU Event Points in a GPU system's Emission becomes its event spawn (on the GPU).
-        graph = GpuEventSpawnLowering.Bind(graph, options?.PointSets ?? PointSetTable.Empty);
-        // Point Set Count nodes (#101) read the same table by index.
-        graph = PointSetCountBinding.Bind(graph, options?.PointSets ?? PointSetTable.Empty);
-        // #192 Procedural Models that read a Point Set.
-        graph = GeometryPointSetBinding.Bind(graph, options?.PointSets ?? PointSetTable.Empty);
-        // #140 GPU particle systems and GPU topologies that are Point Set sources publish them on the GPU.
-        graph = GpuPointSetSources.Bind(graph, options?.PointSets ?? PointSetTable.Empty);
-        // #193 GPU Constraint Solvers build their link topologies (publish-only draws next to the system's draws).
-        graph = GpuConstraintLinks.Bind(graph, options?.PointSets ?? PointSetTable.Empty);
+        graph = EffectNodeSchema.EachEffect(graph, (own, effect) =>
+        {
+            var table = PointSets(effect);
+            // GPU particles reading Point Sets index the scope's table; a name not in the Attribute Graph fails here.
+            own = GpuPointSetBinding.Bind(own, table);
+            // #212: Events so far × K of GPU Event Points in a GPU system's Emission becomes its event spawn (on the GPU).
+            own = GpuEventSpawnLowering.Bind(own, table);
+            // Point Set Count nodes (#101) read the same table by index.
+            own = PointSetCountBinding.Bind(own, table);
+            // #192 Procedural Models that read a Point Set.
+            own = GeometryPointSetBinding.Bind(own, table);
+            // #140 GPU particle systems and GPU topologies that are Point Set sources publish them on the GPU.
+            own = GpuPointSetSources.Bind(own, table);
+            // #193 GPU Constraint Solvers build their link topologies (publish-only draws next to the system's draws).
+            return GpuConstraintLinks.Bind(own, table);
+        });
         // Tagged GPU particle systems become World Field sources through GPU readback (W6-3).
         graph = GpuFieldReadback.Bind(graph, options?.WorldFields ?? WorldFieldTable.Empty);
         // GPU particle systems that feed Particle Fields gather on the GPU and read the grid back (#120 §10.6).
         graph = GpuParticleFieldBinding.Bind(graph, options?.WorldFields ?? WorldFieldTable.Empty);
         // Ribbon renderer Matrices are bound after the topology lowering, so every Merge branch's copy of a
         // Ribbon renderer gets its own rows (#92).
-        graph = RibbonRendererCompiler.BindDrawMatrices(GraphLayers.StripLayers(
-            TopologyLayer.Lower(graph, localFields ? options?.WorldFields : null, localFields ? options?.PointSets : null)));
+        graph = RibbonRendererCompiler.BindDrawMatrices(EffectNodeSchema.EachEffect(graph, (own, effect) => GraphLayers.StripLayers(
+            TopologyLayer.Lower(own, localFields ? options?.WorldFields : null, localFields || effect is not null ? PointSets(effect) : null))));
         VfxProgram.ValidateForCompilation(graph);
         graph = RerouteLowering.Lower(graph);
         CpuParticleSchema.ValidateContext(graph);
@@ -299,9 +320,11 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         // each such template's own node ids to the shared copy's.
         var effectBodies = new Dictionary<string, GraphSnapshot>(StringComparer.Ordinal);
         var sharedIds = new Dictionary<Guid, IReadOnlyDictionary<Guid, Guid>>();
+        // #377: the Effect node each of those bodies was taken from; its Point Sets and Matrix input go with it.
+        var bodyNodes = new Dictionary<GraphSnapshot, GraphNodeSnapshot>(ReferenceEqualityComparer.Instance);
 
         ScopeBuild BuildScope(GraphSnapshot source, Guid? ownerContainerId, IRenderResourceBindingContext? scopeResources,
-            GpuAncestorContext ancestors)
+            GpuAncestorContext ancestors, Guid? effect = null, Guid? ownerMatrixInput = null)
         {
             // Local Field: nested scopes see this scope's fluids and every ancestor's; this scope is their nearest parent.
             var visibleToChildren = new GpuAncestorContext(
@@ -329,6 +352,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             // Local Fields (#120): the package records how many scopes up each Local Field's owner is.
             var scopeOptions = options is null ? null : options with
             {
+                PointSets = PointSets(effect),
+                OwnerMatrixInput = ownerMatrixInput,
                 FieldScopes = [ownerContainerId ?? Guid.Empty, .. ancestors.ParentScopes.Select(scope => scope ?? Guid.Empty)]
             };
             var cpu = CpuParticleCompilation.Lower(source, scopeResources, scopeOptions);
@@ -390,7 +415,11 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                 IReadOnlyDictionary<Guid, Guid>? bodyIds = null;
                 var body = ownBodies.Contains(node.Id) ? child : EffectNodeAssets.BodyFor(node, effectBodies, out bodyIds);
                 if (bodyIds is not null) sharedIds[node.Id] = bodyIds;
-                var childBuild = BuildScope(body, node.Id, childResources, visibleToChildren);
+                var isEffect = EffectNodeSchema.IsEffect(node);
+                if (isEffect) bodyNodes.TryAdd(body, node);
+                var childBuild = isEffect
+                    ? BuildScope(body, node.Id, childResources, visibleToChildren, bodyNodes[body].Id, InstanceMatrixLowering.InputOf(bodyNodes[body]))
+                    : BuildScope(body, node.Id, childResources, visibleToChildren, effect);
                 var gpuChild = HostReadOutputLowering.Lower(FlowMapFieldLowering.Lower(body, visibleToChildren.FlowMaps));
                 var life = childBuild.Graph.Nodes.Where(item => item.Kind.Value == "LifeTime").ToArray();
                 var onStart = childBuild.Graph.Nodes.Where(item => item.Kind.Value == "OnStart").ToArray();

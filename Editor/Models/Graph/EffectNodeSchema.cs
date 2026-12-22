@@ -73,6 +73,48 @@ public static class EffectNodeSchema
     public static bool IsOwnerInput(GraphNodeSnapshot node) =>
         node.Parameters?.FirstOrDefault(item => item.Id == OwnerParameterId)?.Value is { ValueKind: JsonValueKind.True };
 
+    /// <summary>#377: runs a step that resolves names (Point Sets, topologies) on the effect and on every effect placed in
+    /// it, at any depth: each alone, as if it were the one that plays, with the placed ones taken out. So a name belongs to
+    /// one effect: two copies never meet, and neither sees the parent's. <paramref name="step"/> gets the graph and the
+    /// Effect node it stands in (null: the effect itself).</summary>
+    public static GraphSnapshot EachEffect(GraphSnapshot graph, Func<GraphSnapshot, Guid?, GraphSnapshot> step, Guid? container = null)
+    {
+        var copies = new Dictionary<Guid, GraphSnapshot>();
+        var result = step(WithoutCopies(graph, copies), container);
+        if (copies.Count == 0) return result;
+        foreach (var (id, copy) in copies.ToArray()) copies[id] = EachEffect(copy, step, id);
+        return PutBack(result, copies);
+    }
+
+    /// <summary>The graph with every placed effect emptied (<paramref name="copies"/>: what was in them).</summary>
+    public static GraphSnapshot WithoutCopies(GraphSnapshot graph, Dictionary<Guid, GraphSnapshot>? copies = null) =>
+        Replace(graph, node =>
+        {
+            if (!IsEffect(node)) return null;
+            copies?.Add(node.Id, node.ChildGraph!);
+            return Emptied;
+        });
+
+    private static readonly GraphSnapshot Emptied = new([], []);
+
+    private static GraphSnapshot PutBack(GraphSnapshot graph, Dictionary<Guid, GraphSnapshot> copies) =>
+        Replace(graph, node => copies.GetValueOrDefault(node.Id));
+
+    private static GraphSnapshot Replace(GraphSnapshot graph, Func<GraphNodeSnapshot, GraphSnapshot?> child)
+    {
+        List<GraphNodeSnapshot>? nodes = null;
+        for (var index = 0; index < graph.Nodes.Count; index++)
+        {
+            var node = graph.Nodes[index];
+            if (node.ChildGraph is not { } inner) continue;
+            var replaced = child(node) ?? Replace(inner, child);
+            if (ReferenceEquals(replaced, inner)) continue;
+            nodes ??= [.. graph.Nodes];
+            nodes[index] = node with { ChildGraph = replaced };
+        }
+        return nodes is null ? graph : graph with { Nodes = nodes.ToArray() };
+    }
+
     /// <summary>A boundary's identity across copies of the same effect: what it is and its Game I/O name.</summary>
     public static string BoundaryKey(GraphNodeSnapshot node) =>
         IsOwnerInput(node) ? "owner" : (SpawnableGroupSchema.IsInput(node.Kind) || SpawnableGroupSchema.IsSignalInput(node.Kind) ? "in:" : "out:") + node.Name;

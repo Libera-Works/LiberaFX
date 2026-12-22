@@ -40,8 +40,18 @@ internal static class CpuEmitterMatrixLowering
     }
     // The root Owner Matrix as four FloatX4 rows (added when the root has none: the host feeds it).
     // Tagged Point Sets publish their points through it, so a mesh Field follows its owner.
-    internal static Binding BindOwner(GraphSnapshot graph, Guid key)
+    // In a placed effect (#377) they are the rows of its Matrix input.
+    internal static Binding BindOwner(GraphSnapshot graph, Guid key, Guid? matrixInput)
     {
+        if (matrixInput is { } input)
+        {
+            var passed = RowIds(key, "owner").Select((_, i) => Id(input, "point-set-owner-row" + i)).ToArray();
+            return new(graph with
+            {
+                Nodes = [.. graph.Nodes, .. passed.Select(id => Node("FloatX4", id))],
+                Connections = [.. graph.Connections, .. passed.Select((id, i) => new GraphConnectionSnapshot(SpawnInputMatrixLowering.RowId(input, i), id))]
+            }, passed);
+        }
         var owner = graph.Nodes.FirstOrDefault(node => OwnerMatrixLowering.IsNode(node.Kind));
         var nodes = graph.Nodes.ToList();
         if (owner is null)

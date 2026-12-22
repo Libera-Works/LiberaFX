@@ -1382,6 +1382,12 @@ internal static class Program
             InnerOnDestroyTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
             return;
         }
+        if (args is ["--effect-node-plays"])
+        {
+            InitializeIsolatedUi();
+            EffectNodePlayTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
+            return;
+        }
         if (args is ["--effect-node-ends"])
         {
             InitializeIsolatedUi();

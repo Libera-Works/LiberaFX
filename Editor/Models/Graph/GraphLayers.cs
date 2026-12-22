@@ -381,6 +381,12 @@ public static class GraphLayers
                     continue;
                 }
                 CheckNode(node, layer);
+                if (IsLayer(node.Kind) && owner is not null && EffectNodeSchema.IsEffect(owner))
+                {
+                    // #377: the Attribute or Topology graph of a placed effect.
+                    if (node.ChildGraph is { } own) CheckScope(own, node.Kind == TopologyKind ? GraphLayer.Topology : GraphLayer.Attribute, node);
+                    continue;
+                }
                 if (node.ChildGraph is { } child) CheckScope(child, HasCanvas(node.Kind) ? GraphLayer.Effect : layer, node);
             }
         }

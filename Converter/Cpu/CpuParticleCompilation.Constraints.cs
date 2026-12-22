@@ -103,7 +103,7 @@ public static partial class CpuParticleCompilation
         {
             if (node.ChildGraph is not { } child) continue;
             if (spawned && CpuParticleSchema.IsContainer(node.Kind) && SolverTopology(child) is { } topology && TopologyLayer.BranchCount(root, topology) > 0)
-                throw new InvalidDataException($"CPU particle '{node.Name}' has a Constraint Solver (links ◆ {topology}). That is not supported inside a Spawnable Group or an Effect node yet; place the particle directly in the effect.");
+                throw new InvalidDataException($"CPU particle '{node.Name}' has a Constraint Solver (links ◆ {topology}). That is not supported inside a Spawnable Group yet; place the particle directly in the effect.");
             RejectSpawnedConstraints(root, child, spawned || node.Kind == GraphNodeKind.SpawnableGroup);
         }
     }

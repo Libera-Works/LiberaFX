@@ -37,7 +37,8 @@ public sealed partial record WorldFieldTable
 
     // Derived Field nodes in the order Extract numbers their internal tags: the World Field graph, then each scope's
     // Local Field graph (root first, depth first).
-    private static IEnumerable<(GraphNodeSnapshot Node, int Index)> DerivedNodes(GraphSnapshot root)
+    // numbers: the ones of the whole effect, when root is only the part of it that a placed effect is (#377).
+    private static IEnumerable<(GraphNodeSnapshot Node, int Index)> DerivedNodes(GraphSnapshot root, IReadOnlyDictionary<Guid, int>? numbers = null)
     {
         var graphs = new List<GraphSnapshot>();
         if (GraphLayers.Find(root, GraphLayer.Field)?.ChildGraph is { } world) graphs.Add(world);
@@ -46,8 +47,12 @@ public sealed partial record WorldFieldTable
         var k = 0;
         foreach (var graph in graphs)
             foreach (var node in graph.Nodes.Where(node => node.Kind.Value == DerivedKind))
-                yield return (node, k++);
+                yield return (node, numbers?.GetValueOrDefault(node.Id, k) ?? k++);
     }
+
+    /// <summary>The number of every Derived Field's internal tag, by node.</summary>
+    internal static IReadOnlyDictionary<Guid, int> DerivedNumbers(GraphSnapshot root) =>
+        DerivedNodes(root).ToDictionary(item => item.Node.Id, item => item.Index);
 
     /// <summary>
     /// Checks every Field read of the effect against the scope rule: a Local Field is read only in its own scope and

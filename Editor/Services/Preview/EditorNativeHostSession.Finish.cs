@@ -27,6 +27,33 @@ public sealed partial class EditorNativeHostSession
         return result;
     }
 
+    /// <summary>The live CPU particles' positions (effect axes, metres, from the effect's origin), of one system in one scope
+    /// (<see cref="Guid.Empty"/> and 0: the root); empty when that scope has no such system.</summary>
+    internal List<double[]> CpuParticlePositions(Guid container, ulong instance, Guid system)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        const int page = 256, stride = 12; // floats of a LiberaCpuParticleSnapshot; the position is at 2
+        var values = new float[page * stride];
+        var result = new List<double[]>();
+        for (var read = (uint)page; read == page;)
+        {
+            if (Fn<ScopedRead>("libera_spawnable_host_scoped_cpu_particle_read")(_handle, Id(container), instance, Id(system), (uint)result.Count,
+                    values, 0, page, out read) != 0) return result;
+            for (var index = 0; index < read; index++)
+                result.Add([values[index * stride + 2], values[index * stride + 3], values[index * stride + 4]]);
+        }
+        return result;
+    }
+
+    /// <summary>Where the owner stands before the first step: a 3x4, row by row (the translation at 3, 7 and 11). The effect's
+    /// origin is the world's, so a particle's position is where it is in the world.</summary>
+    internal void StartAt(double[] rows)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        Check(Fn<SetOrigin>("libera_spawnable_host_set_origin")(_handle, new double[3]));
+        Check(Fn<SetOwner>("libera_spawnable_host_set_owner_matrix")(_handle, rows));
+    }
+
     // LiberaCpuParticleSnapshot: id, float position[3], color[4], size[2], reserved (48 bytes).
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     private struct ParticleSnapshot
@@ -39,5 +66,8 @@ public sealed partial class EditorNativeHostSession
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int FinishHost(ulong handle, double seconds);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int FinishState(ulong handle, double[] values);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ScopedCount(ulong host, byte[] container, ulong instance, byte[] system, out uint count);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ScopedRead(ulong host, byte[] container, ulong instance, byte[] system, uint first, [Out] float[] particles, nint timings, uint capacity, out uint written);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetOrigin(ulong host, double[] position);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetOwner(ulong host, double[] rows);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ScopedAt(ulong host, byte[] container, ulong instance, byte[] system, uint index, out ParticleSnapshot particle);
 }

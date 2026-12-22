@@ -30,10 +30,7 @@ public static class WorldOriginLowering
     private const string BindingEnum = "enum:c06d13eb-4717-411e-ae92-92ea8ee57b65";
 
     public static GraphSnapshot Lower(GraphSnapshot graph) =>
-        ReadsOwner(graph) && Needs(graph) ? Scope(graph, null) : graph;
-
-    private static bool ReadsOwner(GraphSnapshot graph) =>
-        graph.Nodes.Any(node => OwnerMatrixLowering.IsNode(node.Kind) || node.ChildGraph is { } child && ReadsOwner(child));
+        OwnerMatrixLowering.Needs(graph) && Needs(graph) ? Scope(graph, null) : graph;
 
     private static bool IsScope(GraphNodeKind kind) => kind == GraphNodeKind.GraphGroup || kind == GraphNodeKind.SpawnableGroup;
 

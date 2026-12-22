@@ -34,9 +34,12 @@ public static class InstanceMatrixLowering
         EffectNodeSchema.MatrixInput(template)?.Id ?? InputId(group);
 
     /// <summary>The template node id of row 0 of a lowered Spawnable Group's instance matrix (null before this pass).</summary>
-    public static Guid? RowZero(GraphNodeSnapshot group) =>
+    public static Guid? RowZero(GraphNodeSnapshot group) => InputOf(group) is { } input ? SpawnInputMatrixLowering.RowId(input, 0) : null;
+
+    /// <summary>The template node id of a lowered Spawnable Group's matrix input, whose rows are SpawnInputMatrixLowering.RowId.</summary>
+    internal static Guid? InputOf(GraphNodeSnapshot group) =>
         group.Parameters?.FirstOrDefault(item => item.Id == InputParameterId)?.Value is { ValueKind: JsonValueKind.String } value
-        && Guid.TryParse(value.GetString(), out var input) ? SpawnInputMatrixLowering.RowId(input, 0) : null;
+        && Guid.TryParse(value.GetString(), out var input) ? input : null;
 
     public static GraphSnapshot Lower(GraphSnapshot graph) => Scope(graph, inSpawnable: false);
 

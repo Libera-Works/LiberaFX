@@ -176,7 +176,9 @@ public static class NodeAvailability
                 var why = PackProblem(definition, place);
                 if (why is not null || definition.Places.Use(place) == PlaceUse.Unusable)
                 {
-                    yield return new NodeAvailabilityProblem(node, path, place, null, why);
+                    // #377: a placed effect keeps its own Attribute and Topology graphs.
+                    if (why is not null || !GraphLayers.IsLayer(node.Kind) || EffectNodeSchema.MatrixInput(scope) is null)
+                        yield return new NodeAvailabilityProblem(node, path, place, null, why);
                 }
                 else
                 {

@@ -44,10 +44,11 @@ public sealed partial record WorldFieldTable
     public static string DerivedPointSetName(string field) => $"{LiberaTag.InternalRoot}.derived.{field}";
 
     // The hidden Topology Points sets Derived Fields from a topology need, in the order Extract numbers them.
-    public static IReadOnlyList<(string Name, string Topology, string Tag)> DerivedTopologies(GraphSnapshot root)
+    public static IReadOnlyList<(string Name, string Topology, string Tag)> DerivedTopologies(GraphSnapshot root,
+        IReadOnlyDictionary<Guid, int>? numbers = null)
     {
         var sets = new List<(string, string, string)>();
-        foreach (var (node, index) in DerivedNodes(root))
+        foreach (var (node, index) in DerivedNodes(root, numbers))
         {
             if (Number(node, "source", 0) != 1) continue;
             var topology = Text(node, "topology").Trim();
@@ -58,10 +59,11 @@ public sealed partial record WorldFieldTable
     }
 
     // Curve Fields (#105): the curve Point Set each one reads and the internal tag Extract gives it.
-    public static IReadOnlyList<(string PointSet, string Tag)> DerivedCurves(GraphSnapshot root)
+    public static IReadOnlyList<(string PointSet, string Tag)> DerivedCurves(GraphSnapshot root,
+        IReadOnlyDictionary<Guid, int>? numbers = null)
     {
         var curves = new List<(string, string)>();
-        foreach (var (node, index) in DerivedNodes(root))
+        foreach (var (node, index) in DerivedNodes(root, numbers))
         {
             if (Number(node, "source", 0) != 2) continue;
             var pointSet = Text(node, "pointSet").Trim();
