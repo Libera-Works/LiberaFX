@@ -1,5 +1,9 @@
 # Math backend measurement and boundary
 
+The numbers below were recorded in November 2026, before the typed VM (#144);
+they describe the math backend and the interpreter of that time. The reproduce
+steps still build the same benchmark target from `Core/`.
+
 This note records repeatable, host-local measurements for the portable math
 backend. The benchmark is diagnostic, not a regression test: it has no
 machine-specific pass/fail thresholds, performs its own correctness checks,
@@ -18,14 +22,14 @@ On Windows, start from a Visual Studio Developer PowerShell (or call
 
 ```powershell
 $clang = 'C:\Program Files\Microsoft Visual Studio\2022\Professional\VC\Tools\Llvm\x64\bin\clang++.exe'
-cmake -S Runtime -B <native-build> -G Ninja `
+cmake -S Core -B <native-build> -G Ninja `
   -DCMAKE_CXX_COMPILER="$clang" -DCMAKE_BUILD_TYPE=Release `
   -DLIBERAFX_BUILD_INTEROP=OFF -DLIBERAFX_BUILD_BENCHMARKS=ON
 cmake --build <native-build> --target liberafx_math_backend_benchmarks
 <native-build>/liberafx_math_backend_benchmarks.exe `
   --samples 9 --vector-ops 131072 --matrix-ops 16384 --vm-instructions 1048576
 
-cmake -S Runtime -B <scalar-build> -G Ninja `
+cmake -S Core -B <scalar-build> -G Ninja `
   -DCMAKE_CXX_COMPILER="$clang" -DCMAKE_BUILD_TYPE=Release `
   -DLIBERAFX_BUILD_INTEROP=OFF -DLIBERAFX_BUILD_BENCHMARKS=ON `
   -DLIBERAFX_MATH_FORCE_SCALAR=ON

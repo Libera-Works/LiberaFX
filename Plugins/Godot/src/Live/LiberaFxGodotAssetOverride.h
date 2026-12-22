@@ -1,5 +1,5 @@
 #pragma once
-// #141 Tune while playing on Godot (Core/LIVE-GAME-SESSIONS.txt, "Asset overrides"). Debug builds only (the editor
+// #141 Tune while playing on Godot (docs/design/live-game-sessions.md, "Asset overrides"). Debug builds only (the editor
 // and debug export templates; OS::is_debug_build): release export templates always play the asset's own package.
 //   - playedPackage: the package a NEW host plays for an asset's bytes. That is the asset's own package or the one
 //     the editor transferred for the asset (Core's process-wide registry, keyed by the identity inside the package).

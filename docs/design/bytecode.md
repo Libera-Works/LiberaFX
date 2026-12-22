@@ -7,15 +7,15 @@ versioned `LFXP` envelope. The embedded instruction stream documented below
 retains its internal `LFXB` signature; it is not an external file, importer or
 preview format. Engine integrations load the package through the package host,
 not as a standalone program file. The 24-byte package header and existing field
-endianness remain unchanged; see [SPAWNABLE-GROUP.txt](SPAWNABLE-GROUP.txt).
+endianness remain unchanged; see [Spawnable Group](spawnable-group.md).
 Use matching editor, converter and engine SDK revisions.
 
 ## Version 1 (typed values, #144)
 
 The instruction stream has a single layout, version `1`; the loader accepts no other version and has no reader for the
-earlier 256-byte record layout (prerelease policy, [format versions](../docs/design/format-versions.md)). Every value
+earlier 256-byte record layout (prerelease policy, [format versions](format-versions.md)). Every value
 takes exactly its type's width in 4-byte words; the design is
-[docs/design/vm-typed-values.md](../docs/design/vm-typed-values.md). All numbers are little endian. Node GUIDs are RFC 4122
+[docs/design/vm-typed-values.md](vm-typed-values.md). All numbers are little endian. Node GUIDs are RFC 4122
 bytes (`Guid.TryWriteBytes(bigEndian: true)`).
 
 ### Types

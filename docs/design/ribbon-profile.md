@@ -5,10 +5,9 @@ This is a standalone, caller-buffer CPU path preparation API in
 source `tests/Renderer/Ribbon/RibbonProfileTests.cpp` are registered in CMake, and an Unreal
 Core source forwarding unit is provided. The explicit `buildRibbon` profile
 overload uses this preparation with separate per-path scratch; existing
-overloads remain profile-free. The CPU Ribbon owner has explicit profile support with owned keys and bounded
-preparation scratch; see CPU-RIBBON-OWNER.txt. Experimental authoring, GPU and
-engine paths are documented separately and are not evidence of verified
-end-to-end behavior.
+overloads remain profile-free. The former CPU Ribbon owner that used it was
+removed in #82 W3-2; ribbons are now drawn by the Topology graph's Ribbon renderer
+(renderer/Ribbon.h).
 
 ## Existing curve investigation
 

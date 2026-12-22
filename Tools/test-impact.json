@@ -590,7 +590,7 @@
     {
       "name": "Notes, agent procedures and other tools (no automated check)",
       "globs": ["Tools/Stress-UnrealReadbacks.py", "Tools/Benchmarks/measure-gpu-live.py", "Tools/Benchmarks/Unity/**",
-        ".agents/**", "AGENTS.md", "CLAUDE.md", ".gitignore", ".gitattributes", "LICENSE", "GPU-EDITOR-USAGE.txt",
+        ".agents/**", "AGENTS.md", "CLAUDE.md", ".gitignore", ".gitattributes", "LICENSE", "docs/design/gpu-editor.md",
         "Core/*.md", "Core/*.txt", "Core/Source/**/*.md", "Core/include/**/*.md", "Plugins/**/*.txt", "Plugins/**/*.md", "Converter/**/*.txt", "Converter/**/*.md", "Editor/Assets/**/*.txt", "Editor/Assets/**/*.md",
         "Tools/Generate-ProjectIcon.py"
       ],

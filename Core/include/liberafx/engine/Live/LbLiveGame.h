@@ -1,6 +1,6 @@
 #pragma once
 
-// #139 Live Game in Core (Core/LIVE-GAME-SESSIONS.txt): a development-only session of effects a running game
+// #139 Live Game in Core (docs/design/live-game-sessions.md): a development-only session of effects a running game
 // exposes to the editor, and the isolated local spool the editor drives it through. Every engine used to carry its
 // own copy of both; now the engine implements LiveGameEngine (make a playback from package bytes, end it, count what
 // it draws) and Core does the rest: slots and generations, the bounded request queue and byte budget, completions,

@@ -15,7 +15,7 @@
 
 namespace liberafx::vfx_runtime_detail {
 
-// #144 program format, Core/BYTECODE.md.
+// #144 program format, docs/design/bytecode.md.
 constexpr auto kLbHeaderSize = std::size_t{32};
 constexpr auto kLbNodeRecordSize = std::size_t{16};
 constexpr auto kLbValueRecordSize = std::size_t{12};

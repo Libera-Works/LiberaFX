@@ -1,4 +1,4 @@
-// Program loading and validation for the typed program format (#144, Core/BYTECODE.md).
+// Program loading and validation for the typed program format (#144, docs/design/bytecode.md).
 #include "LbVfxRuntimeInternal.h"
 #include "../Math/LbCurveLut.h"
 

@@ -1,4 +1,4 @@
-"""Sends one command to a running development game through its isolated spool folder (Core/LIVE-GAME-SESSIONS.txt).
+"""Sends one command to a running development game through its isolated spool folder (docs/design/live-game-sessions.md).
 
   python Invoke-LiveGameSession.py --endpoint-directory <the folder with endpoint.json> --operation list
   python Invoke-LiveGameSession.py ... --operation create --compiled-package <converter output .lfxp> --label "My effect"

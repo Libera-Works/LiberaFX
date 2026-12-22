@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Text;
 using LiberaFx.Converter.Cpu;
 
-/// <summary>#144: reads the typed LFXB layout (Core/BYTECODE.md) for compiler tests.</summary>
+/// <summary>#144: reads the typed LFXB layout (docs/design/bytecode.md) for compiler tests.</summary>
 internal static class LfxbReader
 {
     public const int HeaderSize = 32;

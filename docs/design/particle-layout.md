@@ -102,7 +102,7 @@ for each value), with numbered custom channels. They do not use the GPU record. 
   `GpuGlowTrails` uses one (Custom0 = the particle id).
 - **Docs:** `gpu-backends.md`, `gpu-resource-plan.md`, `particle-material.md`, `ENGINE_PARITY_MATRIX.md`,
   `design/gpu-children.md`, `design/topology-backend.md`, `site/custom-engine.md`, `site/render-graph.md` (and Japanese),
-  `Plugins/*/USAGE.txt`, `GPU-USAGE.txt`, `PREPARED-PLAYBACK-CONTRACT.txt`.
+  `Plugins/*/USAGE.txt`, `GPU-USAGE.txt`.
 
 ## 3. The new record
 

@@ -245,21 +245,19 @@ consume lifecycle and render/GPU payloads separately. Diagnostics should
 identify the container GUID, template node GUID and pool-scoped instance ID
 together.
 
-Work in progress: explicit named game IO and live updates
+Named game I/O and live updates
 
-`NamedIo` is an owner-thread C++ primitive for explicitly game-facing ports,
-not group-local boundaries. It copies bounded descriptors, validates unique
-names and supported scalar/vector widths, evaluates before OnStart, and queues
+`NamedIo` is the owner-thread C++ primitive behind root Game I/O: explicitly
+game-facing ports, not group-local boundaries. It copies bounded descriptors,
+validates unique names and supported widths, evaluates before OnStart, and queues
 initial/change-only property records and explicit output signals. The caller
 drains records and invokes game delegates outside evaluation. Records carry a
-caller-supplied container/instance identity. A group output, including Destroy,
-must never be published to game IO without an explicit graph connection.
+container/instance identity. A group output, including Destroy, is never
+published to game I/O without an explicit graph connection. The package carries
+the root's Game I/O ports (LFIO) and SpawnableHost drives them; template data
+uses Spawn Input/Output instead (instance-game-io.md for instance ports).
 `GeneratorPool::setLive` / `libera_generator_set_live` apply host-selected lanes
-to one instance before evaluation; CaptureAtSpawn values remain unchanged unless
-the host incorrectly includes them. The package/editor do not yet expose Live
-policy or drive these primitives automatically. Named IO node compilation, C ABI
-game IO, general group routing and automatic engine OnStart integration are not
-implemented by these primitives and must not be advertised as complete.
+to one instance before evaluation; CaptureAtSpawn values remain unchanged.
 Live preview sends the compiled LFXP package to the engine adapter. The engine
 hosts execution and reports unsupported features or runtime errors explicitly.
 
@@ -306,9 +304,7 @@ value. Ordinary group outputs map to their compiled boundary-node identities.
 Life Time and a dispatched Delay capture their duration once, even when driven
 by a Live pin. Live never keeps extending an existing lifetime or timer.
 Live cannot read a naturally completed sibling's final output: choose
-CaptureAtSpawn for that Destroy-routed input. The existing four-numeric-pin
-bytecode limit remains; arbitrary Signal/Matrix pins
-are separate unfinished authoring/compiler/runtime work.
+CaptureAtSpawn for that Destroy-routed input.
 The opt-in libera_effect_start/advance/stop C ABI exposes this primitive for a
 fresh instance, optionally with game IO configured before start. Managed game
 signals use the last evaluated age; raw evaluation and independent game IO
@@ -447,9 +443,7 @@ Distribution convention (unified effect binary)
 ----------------------------------------------
 The runtime package format is LFXP container version 1, package version 1. It
 contains internal LFXB version 1 programs for the root, templates and CPU stages.
-The intended package filename extension is .lfxp. Editor export naming and
-engine integration migration are coordinated separately; existing plugin
-paths may still expose legacy functionality until those milestones land.
+The package filename extension is .lfxp.
 
 Live parameter deltas
 

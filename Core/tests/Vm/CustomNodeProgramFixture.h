@@ -1,6 +1,6 @@
 #pragma once
 
-// Tests only: builds a typed-layout program (Core/BYTECODE.md) holding one Parameter custom node of any shape
+// Tests only: builds a typed-layout program (docs/design/bytecode.md) holding one Parameter custom node of any shape
 // (up to kLbCustomMaxInputs inputs and kLbCustomMaxOutputs outputs, any value type), every input unconnected and fed
 // from its default constant. Unlike the 256-byte legacy record fixture (four inputs, one output), it covers every
 // built-in node, the Collide nodes included. ProgramLayoutPatch names the bytes tests corrupt on purpose.

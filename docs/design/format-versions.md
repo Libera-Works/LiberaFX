@@ -56,7 +56,7 @@ All of these follow the same rule.
   - a 32-byte header, then the framed blocks NODE, SMAP, CODE, CNST, VALS, PMAP, TYPE, CURV and CLUT (#144 typed values, #270 F-Curve tables)
   - then the enum branch, optional Game I/O and logical event tables (LFEB, LFIO, LFLE); LFLE carries every Signal route
 
-  [Core/BYTECODE.md](../../Core/BYTECODE.md) is the layout. There is no reader for the earlier 256-byte records.
+  [docs/design/bytecode.md](bytecode.md) is the layout. There is no reader for the earlier 256-byte records.
 - **LFXP** always carries the root and per-template dynamic-emission keep-alive flags.
 - **The CPU particle package** always has every section:
   - per system: rate source, emission byte, stages, tags, Draw Matrix rows, then the Rotation and Orientation channels (u32 each, `0xffffffff` = not stored; #127)

@@ -191,7 +191,7 @@ GPU particles do not compile a shader per effect. Every GPU program runs in **on
 - dispatches of 64 threads: spawn (stage 0), then update (stage 1), then the Render Graph and instance kernels, then draws;
 - optional readback for Fields that GPU particles write.
 
-Do not parse the GPU program JSON yourself: `readGpuPayload` / `libera_gpu_payload_read` hand you each program's kernel packets, resources (flow maps, Field and scene depth slots), renderers (with their Render Graph packets, targets and bounds), topology draws and fluids, already checked. Packages name GPU operators in full (`libera.nodes.gpu/Add`); Core turns the names into the numbers your interpreter shader uses once, at load, and refuses a package made for another instruction table, with the node pack in the message. Build the shaders and Core from the same release. The phases (Admit, Advance, Submit, Retire), resource lifetimes and the canonical fixtures are in `docs/gpu-backends.md` and `Plugins/GPU-PARTICLE-RESOURCES.txt`. The Godot adapter (`PackageGpuRenderer::advance`) is the shortest complete example. Ship CPU particles first; an effect with only CPU particles needs none of this.
+Do not parse the GPU program JSON yourself: `readGpuPayload` / `libera_gpu_payload_read` hand you each program's kernel packets, resources (flow maps, Field and scene depth slots), renderers (with their Render Graph packets, targets and bounds), topology draws and fluids, already checked. Packages name GPU operators in full (`libera.nodes.gpu/Add`); Core turns the names into the numbers your interpreter shader uses once, at load, and refuses a package made for another instruction table, with the node pack in the message. Build the shaders and Core from the same release. The phases (Admit, Advance, Submit, Retire), resource lifetimes and the canonical fixtures are in `docs/gpu-backends.md`. The Godot adapter (`PackageGpuRenderer::advance`) is the shortest complete example. Ship CPU particles first; an effect with only CPU particles needs none of this.
 
 ### CPU particle topologies on compute (optional) {#topology-backend}
 
@@ -234,7 +234,7 @@ Core owns the whole protocol: the session (slots, generations, a bounded request
 - C++: implement `host::LiveGameEngine` (`create` a playback from package bytes, hidden; `commit` shows it) and `host::LiveGamePlayback` (`naturalEnd`, `finished`, `renderCount`, `clearDebugDraw`), then call `LiveGameEndpoint::open(root, "<engine>", session, processId)` once and `pump(engine)` every frame (`liberafx/engine/Live/LbLiveGame.h`).
 - C ABI: fill a `LiberaLiveGameEngine` callback table and use `libera_live_game_create`, `libera_live_game_endpoint_open` and `libera_live_game_endpoint_pump` (`liberafx/Live.h`). Core calls your callbacks only from `process`, `pump` and shutdown, on the owner thread, never under a lock.
 
-Run it only in development builds, after an explicit opt-in, with an existing private absolute folder. `Core/LIVE-GAME-SESSIONS.txt` has the trust boundary and the rules; the Godot node `LiberaLiveGameEndpoint` (`src/Live/LiberaFxGodotLiveGame.cpp`) is the shortest engine side to read.
+Run it only in development builds, after an explicit opt-in, with an existing private absolute folder. `docs/design/live-game-sessions.md` has the trust boundary and the rules; the Godot node `LiberaLiveGameEndpoint` (`src/Live/LiberaFxGodotLiveGame.cpp`) is the shortest engine side to read.
 
 ### Asset overrides (tune while playing) {#asset-overrides}
 

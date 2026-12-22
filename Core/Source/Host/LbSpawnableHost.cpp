@@ -50,7 +50,7 @@ auto findSignalNodes(const std::vector<std::uint8_t> &bytes, const std::uint8_t 
   if (result != Result::Ok) {
     return result;
   }
-  // The typed blocks (Core/BYTECODE.md): NODE, SMAP, CODE, CNST, VALS, PMAP, TYPE, CURV, CLUT.
+  // The typed blocks (docs/design/bytecode.md): NODE, SMAP, CODE, CNST, VALS, PMAP, TYPE, CURV, CLUT.
   const char *tags[] = {"NODE", "SMAP", "CODE", "CNST", "VALS", "PMAP", "TYPE", "CURV", "CLUT"};
   std::size_t offsets[9]{}, sizes[9]{};
   auto cursor = kLbBytecodeHeaderBytes;

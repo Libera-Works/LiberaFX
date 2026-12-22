@@ -4,7 +4,7 @@ using LiberaFx.Converter.Gpu;
 namespace LiberaFx.Converter.Cpu;
 
 /// <summary>
-/// #270: the F-Curve tables of one program, written as its CLUT block (Core/BYTECODE.md). Equal tables are stored
+/// #270: the F-Curve tables of one program, written as its CLUT block (docs/design/bytecode.md). Equal tables are stored
 /// once. Payload: empty, or u32 table count, u32 pool words, 32-byte records (f32 time min, f32 steps per second,
 /// f32 unit, f32 bias, u32 samples, u32 bits, u32 first pool word, u32 flags (1: step markers follow the levels)), then
 /// the pool of packed samples.

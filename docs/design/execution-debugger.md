@@ -28,23 +28,25 @@ No hook/context lifetime is transferred. Evaluation profiling includes pause tim
 disable profiling when it is not meaningful for a debug session.
 
 Verification:
-  managed selector --debugger-fixtures <absolute isolated directory>
-  managed selector --int32 with LIBERAFX_INT32_FIXTURE_DIR set
   native liberafx_execution_debugger_tests
-  native liberafx_execution_debugger_runtime_tests
-Set LIBERAFX_DEBUG_FIXTURE_DIR and LIBERAFX_INT32_FIXTURE_DIR for the last target.
-The runtime test executes real compiler output, checks pre-execution inputs and
-overrides, steps into a dependent node, resumes and aborts a live job. CTest marks
-the fixture-dependent cases skipped (77), not passed, if their fixture roots are absent.
+  native liberafx_execution_debugger_runtime_tests (ctest label fixture)
+The runtime test reads compiler fixtures: configure Core with
+LIBERAFX_RUNTIME_FIXTURE_ROOT (the regen-fixtures.py output); its registration
+(Core/tests/cmake/execution-debugger.cmake) points the int32, debugger,
+enum-branch, quality and lifecycle fixture folders at that root. It executes real
+compiler output, checks pre-execution inputs and overrides, steps into a dependent
+node, resumes and aborts a live job. A skipped fixture test fails the suite.
 
 Windows authoring workflow (standalone CPU bytecode)
 --------------------------------------------------
 Load the matching compiled .lfxp package revision from the active graph. In LIBERA
-FX, open Engine Connection > Runtime debugger, select any node and toggle its
+FX, open the Runtime debugger area of the Debug panel (Window → Debug), select any node and toggle its
 breakpoint, then start a local debugger. Copy the temporary invitation:
 
-* Unity: enter Play mode and select the LiberaFxSpawnableComponent instance. Paste the
-  invitation in the Inspector's LIBERA FX Runtime Debugger and click Attach.
+* Unity: there is no Inspector control. In Play mode, call
+  LiberaFxSpawnableComponent.GetDebuggerGeneration, then AttachExecutionDebugger
+  (generation, container, instance, invitation) on the main thread; a null
+  container and instance 0 attach to the root.
 * Unreal: in the PIE instance select its LiberaEffectComponent, paste the
   invitation in Local Debugger Invitation, then click Attach Local Debugger.
   Before Play or when between evaluations, AttachExecutionDebugger is also
@@ -69,10 +71,9 @@ Select “Match a compiled Spawnable package” before starting the editor sessi
 Use the unchanged package compiled from the active graph, and attach to a
 playing Unity LiberaFxSpawnableComponent or Unreal LiberaSpawnableComponent.
 Choose the root by leaving the child fields unset, or copy the container UUID
-and instance ID from this playback's Spawn event. Unity's Inspector captures
-the playback generation with “Select current playback”; Blueprint/C++ users
-pass GetDebuggerGeneration()/GetPackageDebuggerGeneration() to AttachPackageDebugger
-or AttachExecutionDebugger as appropriate. Unreal LiberaEffectComponent forwards
+and instance ID from this playback's Spawn event. Unity callers pass
+GetDebuggerGeneration() to AttachExecutionDebugger; Blueprint/C++ users
+pass GetPackageDebuggerGeneration() to AttachPackageDebugger. Unreal LiberaEffectComponent forwards
 both root and child selection to its package playback component.
 
 For engine acceptance use the compiler-produced GameIo.lfxp fixture: spawn two
@@ -84,10 +85,7 @@ work and no extra Spawn or Signal event is emitted. Repeat for root, try the
 old generation after restart, and destroy the owning component while paused.
 GPU execution and timeline debugging are not part of this path.
 
-Native focused verification: in addition to scalar/Int32/Enum fixtures, set
-LIBERAFX_DEBUG_PACKAGE_FIXTURE_DIR to `--spawnable-adapter-fixtures` output
-(GameIo.lfxp), LIBERAFX_DEBUG_QUALITY_FIXTURE_DIR to `--authored-quality`, and
-LIBERAFX_DEBUG_PHASE_FIXTURE_DIR to `--authored-lifecycle`. Run
+Native focused verification: with Core configured as above, run
 `ctest -C Debug --output-on-failure -R "execution_debugger|^liberafx_interop_tests$"`.
 
 Automated actual-engine acceptance:

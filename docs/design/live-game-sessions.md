@@ -60,12 +60,12 @@ python Core/tools/Invoke-LiveGameSession.py --endpoint-directory <selected-absol
 The client always requests explicit restart for replacement, waits at most
 15 seconds by default, and reports non-Ok as failure. A timeout does NOT prove
 the operation failed; list before retrying create. It never automatically
-retries mutations. The helper is optional. The editor now has a dedicated LiveGameWindow with
-explicit folder selection, development-editing consent, process/session display,
-live list and target selection, refresh, explicit "Apply active graph — Restart",
-disconnect and cancellation. It is separate from preview/resource dispatch.
-MainViewModel.LiveGame.cs exposes ShowLiveGameWindow(owner) and
-CloseLiveGameWindow(); the View menu opens it and main-window shutdown closes it.
+retries mutations. The helper is optional. The editor has a Live Game Instances panel
+(a dockable panel, View → Live Game Instances; MainViewModel.LiveGame.cs
+creates it) with explicit folder selection, development-editing consent,
+process/session display, live list and target selection, refresh, explicit
+"Apply active graph — Restart", disconnect and cancellation. It is separate from
+preview/resource dispatch.
 The existing converter command is:
   LiberaFxConverter convert <explicit-source.lfxproj> <isolated-output.lfxp>
     --groups <explicit-library-directory>
@@ -101,12 +101,7 @@ Disconnect/closing this window never sends destroy or stops game playback.
 
 Focused actual UI/isolated-loopback check (does not launch either engine): the
 .NET suite switch --live-game-editor-ui <artifacts directory> (run-dotnet-suites.py
-runs it), or standalone:
-  $env:LIBERAFX_DATA_ROOT = "$files\app-data"
-  dotnet run --project Samples\LiveGameEditorChecks\LiveGameEditorChecks.csproj `
-    --artifacts-path "$files\live-editor-build" -- `
-    "$files\live-editor-build\spool-tests"
-This invokes real Avalonia button automation/commands, an injected explicit
+runs it). This invokes real Avalonia button automation/commands, an injected explicit
 folder picker, live list/selection, edits/re-wires an active graph, and verifies
 the compiled package reaches ONLY the selected spool target. It checks local
 unsupported graph rejection, game-side rejection retaining old bytes, published
@@ -265,7 +260,7 @@ Verification
     LiberaFxSourceBatchAcceptanceVerification.RunDebugDrawPayloadBatch.
   - Godot: Tests/live_game_smoke.gd (create, malformed and unsupported
     replacements keep the playback, replays refused, second transfer, destroy).
-  - Editor: .NET --live-game-editor-ui (also Samples/LiveGameEditorChecks) drives
+  - Editor: .NET --live-game-editor-ui drives
     the Live Game window against an isolated loopback spool (no engine).
 The skill .agents/skills/liberafx-local-test-suites has the engine commands.
 

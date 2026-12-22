@@ -119,7 +119,7 @@ def render() -> str:
     for index, op_id in enumerate(system, start=len(operations) + 1):
         lines.append(f"    {op_id} = {index},")
     lines += ["};", "",
-              "// Table operations are 1 .. kLbVmOpCount - 1; the system instructions (Core/BYTECODE.md) follow them.",
+              "// Table operations are 1 .. kLbVmOpCount - 1; the system instructions (docs/design/bytecode.md) follow them.",
               f"inline constexpr std::uint16_t kLbVmOpCount = {len(operations) + 1};",
               f"inline constexpr std::uint16_t kLbVmFirstSystemOp = {len(operations) + 1};",
               f"inline constexpr std::uint16_t kLbVmOpLimit = {len(operations) + len(system) + 1};",
@@ -177,7 +177,7 @@ def render_csharp() -> str:
     ]
     for index, entry in enumerate(types, start=1):
         lines.append(f"    {entry['name']} = {index},")
-    lines += ["}", "", "/// <summary>VM opcodes: the table operations, then the system instructions (Core/BYTECODE.md).</summary>",
+    lines += ["}", "", "/// <summary>VM opcodes: the table operations, then the system instructions (docs/design/bytecode.md).</summary>",
               "public enum VmOp : ushort", "{", "    None = 0,"]
     for index, operation in enumerate(operations, start=1):
         lines.append(f"    {operation['id']} = {index},")

@@ -355,7 +355,6 @@ Single-payload resource owner refactor (unrun):
   while draws are pending and requires a distinct owner on reconfigure.
   Existing rendering and retirement assertions remain. These changes do not
   by themselves add a generation selector or a new GPU completion fence.
-  See Plugins/GPU-PARTICLE-RESOURCES.txt for backend limitations.
 
 Private inactive adapter recording (unrun):
   LiberaGpuPlayModeVerification now also calls the adapter-private recording

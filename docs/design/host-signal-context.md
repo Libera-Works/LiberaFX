@@ -61,10 +61,8 @@ is not implemented. Delay with a captured context returns UnsupportedBinary
 instead of silently dropping it. Explicit numeric Spawn inputs retain their
 existing separate capture contract. Signals without values retain their behavior.
 
-These authored nodes use LFXB version 1 (256-byte instructions plus typed metadata).
-Custom/logical branch guards use byte 44, leaving all four numeric default
-slots intact; ordinary instructions keep byte 112. The SignalPayload C++ class
-itself is not serialized as an ABI/wire layout.
+These authored nodes use the typed program layout (bytecode.md). The
+SignalPayload C++ class itself is not serialized as an ABI/wire layout.
 
 Verification:
   managed --authored-quality <absolute isolated fixture directory>

@@ -4,7 +4,7 @@ This is a renderer-independent, caller-buffer C++ API, not an automatically
 executed particle feature. It does not own particles, schedule jobs, serialize
 definitions, or connect to a renderer, GPU, editor, or material system.
 For paths, ribbon geometry, and CPU particle style alignment, see
-`Core/TOPOLOGY-PATHS.txt`.
+`docs/design/topology-paths.md`.
 
 ## Snapshot and identity
 
@@ -56,8 +56,8 @@ Callers must also exclude direct concurrent native host access. Scratch still
 requires capacity-sized storage. See the C header and managed method for full contracts.
 The Unity binding needs a matching native plugin with the new entry point;
 an older plugin is not silently substituted with legacy particle reads.
-Interop compilation, ABI execution and Unity runtime behavior are unverified;
-this snapshot alone does not connect a renderer, GPU backend or authoring UI.
+Unity's LiberaFxTopologyInteropVerification exercises it through the native
+plugin. This snapshot alone does not connect a renderer, GPU backend or authoring UI.
 
 With host journal capture enabled, pool reset invalidates the old host
 generation before resetting simulation state, including on failure. Without
@@ -127,10 +127,9 @@ Unclaimed/released/retired tokens return InvalidHandle unless a host failure
 has already been latched. Stop/force clear pending capture identity and prune
 retired coordinator identities. An unannounced lost bearer is not
 detectable: its owner must abandon before dropping it. The strict registry
-is used by the internal C++ Ribbon owner factories, but is not connected to
-the C ABI or engine adapters; legacy journal mode still depends on callers to
+is not connected to the C ABI or engine adapters; legacy journal mode still depends on callers to
 enforce lifetime uniqueness.
-For memory and transaction details see `Core/TOPOLOGY-PATHS.txt` and
+For memory and transaction details see `docs/design/topology-paths.md` and
 `LbSpawnableHost.h`. This is not a renderer or authoring feature.
 
 Each consumer must call `validateCpuTopologyJournal` for the capture's epoch
@@ -138,8 +137,7 @@ at a serialized owner/job boundary immediately before submission; Busy and
 all other non-Ok results prohibit old-geometry submission. Epoch invalidation
 is conservative, including operations on sibling scopes. In legacy journal
 mode natural retirement may discard unread history; strict coordinator mode
-holds natural retirement until committed events are drained, with unresolved
-Destroy timing and ordering limitations documented in `Runtime/CPU-RIBBON-OWNER.txt`.
+holds natural retirement until committed events are drained.
 Stop, force and reset may discard unread history in either mode. Invalidate
 geometry rather than trying to drain an already retired scope.
 The C ABI uses versioned options and 8-byte-aligned caller-owned output and
@@ -149,7 +147,7 @@ canonical UUID conversion via `NativeSignal.ToCanonicalBytes()`. A matching
 new native plugin is required; an older plugin is not silently substituted.
 No C ABI or managed sequential builder is provided, so a coordinator must
 implement or bridge that update before committing a capture. See
-`Core/TOPOLOGY-PATHS.txt`, `LiberaFX.h` and `LbSpawnableHost.h` for full
+`docs/design/topology-paths.md`, `liberafx/Topology.h` and `LbSpawnableHost.h` for full
 transaction, scope, failure and ownership rules. None of these APIs submit rendering.
 
 The standalone journal reserves world-owned bounded storage when enabled; it

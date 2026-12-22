@@ -25,11 +25,11 @@ rejects the retired identity. Duplicate/retired issued IDs succeed without
 replay; never-issued IDs are InvalidHandle. Malformed/zero scopes at the Host
 boundary are InvalidArgument.
 
-Current packages are flat: the compiler rejects nested Spawnable Groups.
-Destroy-route destinations and work already routed into the parent are siblings
-or parent-owned work, not owned descendants. There is no invented parent-child
-relationship. Whole-effect scope includes all generated children. A future
-nested format must carry explicit ownership before adding descendant traversal.
+Nested Spawnable Groups are supported (spawnable-group.md): each instance
+belongs to its immediate parent instance, and forcing a scope clears only its
+subtree. Destroy-route destinations and work already routed into the parent are
+siblings or parent-owned work, not owned descendants. Whole-effect scope includes
+all generated children.
 
 Scheduling and precedence
 -------------------------
@@ -126,9 +126,8 @@ boundary command, suppress subsequent Signal work in that scope and never
 reentrantly free running work. A separate unguarded Enter End is required when an
 external immediate End request must also work outside a guarded Loop branch.
 
-These nodes use LFXB version 1. Instructions are 256 bytes; custom/logical guards
-sit at byte 44 to avoid overlapping input-default lanes. Ordinary guards are at
-byte 112. No LFXP field exists for phase state. Runtime state starts in Start on fresh initialization.
+These nodes use the typed program layout (bytecode.md). No LFXP field exists
+for phase state. Runtime state starts in Start on fresh initialization.
 
 Verification
 ------------
@@ -142,8 +141,8 @@ Undo/Redo and exposed parameter editing. Lower-level primitive/host/backpressure
 cases remain in liberafx_phase_primitives_tests and scoped termination tests.
 The separate liberafx_interop_scoped_termination_tests target takes the existing
 isolated Fireworks fixture folder (Fireworks.lfxp + Fireworks.native-fixture).
-CTest runs it when LIBERAFX_FORCE_FIXTURE_DIR names that folder; without the
-fixture it reports skipped. It verifies that Force, EndRequest and advance from
+CTest runs it with LIBERAFX_FORCE_FIXTURE_DIR naming that folder under
+LIBERAFX_RUNTIME_FIXTURE_ROOT (label fixture); a skipped fixture test fails the suite. It verifies that Force, EndRequest and advance from
 a foreign thread return Busy even when no debugger is attached.
 --lifecycle-authoring-ui checks actual EN/JA Billboard/phase Group textboxes,
 quality comparison controls and Force inspector presentation. Group exposed

@@ -1,9 +1,10 @@
-# Portable instance sessions (#49 / #50 source subset)
+# Portable instance sessions (#49 / #50)
 
 Authoring goal: a development host selects an actual running effect by opaque ID,
 queues an edit while evaluation is in progress, and either installs a supported
 replacement at the next owner/job boundary or reports failure without damaging
-the current effect. This is native infrastructure, **not completed game live editing**.
+the current effect. This is native infrastructure, not game live editing (see
+live-game-sessions.md for that).
 
 ## Public API and existing runtime integration
 
@@ -62,11 +63,8 @@ receipts**, never instance identifiers and never transport fields.
   reentry. It serializes calls; it does not identify or dispatch to a game thread.
   Evaluation and custom cleanup must finish synchronously before leaving the
   boundary. Independent raw `Instance::updateAsync` jobs on these resources are
-  prohibited. The raw InstanceSession kernel does not allocate or call an SDK
-  from worker submission/completion polling. The optional host convenience
-  layer described below DOES allocate/copy/validate ordinary host memory on
-  submission; it never initializes/evaluates a native Instance or calls an SDK
-  there. Host memory reclamation after owner-side cleanup may happen on a consumer.
+  prohibited. The InstanceSession kernel does not allocate or call an SDK
+  from worker submission/completion polling.
 * No SDK, OS, network, graphics, or editor dependency is introduced into Core.
 
 ## Requests, ordering, queue limits, and ownership
@@ -144,172 +142,17 @@ must leave `restartable()` false unless start/release have no externally visible
 side effects and staging memory is accurately reported. They must report errors
 instead of substituting placeholder resources.
 
-## Additive public C ABI and engine owner facades
+## Status (2026-12-22)
 
-`include/liberafx/Live.h` and `Core/Source/Interop/LbInteropSession.cpp` provide additive
-ABI v1 exports named `libera_session_*`. No old function, structure, handle
-registry or `libera_abi_version` changes. New session/request/instance records
-contain only integer nonces, incarnation, sequence, generation and slot. The C
-header defines packing, sizes and offsets; it remains a host ABI, not a wire
-format. Never encode the caller's bytecode pointer as an ID.
-
-The shared host service `include/liberafx/host/LbProgramSession.h` owns arrays,
-immutable bytecode copies and aligned work/defaults as a CALLER of the existing
-InstanceSession kernel. This optional allocating host convenience does not change
-the raw Core caller-memory API. Pure numerical bytecode only; packages, custom callbacks,
-logical events, assets, scripts, GPU and state migration are explicitly unsupported
-by this convenience API. They are never replaced with placeholders.
-
-Creation requires nonzero host nonce and DEVELOPMENT_OPT_IN; the C registry caps
-open sessions at 128. Capacities bound instances (1..4096), outstanding requests
-(1..8192) and resource count (instance capacity + request capacity).
-maxProgramBytes is 12..16 MiB, node count <=10000, exact record length is
-validated before storage allocation. maxOwnedBytes (<=1 GiB) charges bytecode,
-work/defaults and resource object sizes, including live, candidate and retired
-resources until completion consumption. Allocator overhead and the separately
-bounded slot/request/map metadata are not an exact RSS budget. A rejected
-submission may transiently allocate one bounded validation copy under the
-resource mutex. Allocation is per effect/request, never per node evaluation.
-Allocation failure is reported through the C ABI, not turned into success.
-
-`libera_session_create` captures the native calling thread. Only that thread may
-process/advance/read/close/release; wrong-thread owner operations return
-INVALID_ARGUMENT. submit/take are worker-safe. A mutex-protected registry retains
-the service while any API call is using it, including calls racing release.
-No registry mutex is held during evaluation. No public raw pointer resource
-receipt crosses this ABI; completion consumption reclaims the corresponding host
-memory only after Core's owner cleanup. There is no automatic shutdown stop,
-finalizer, executable script or network listener.
-
-Typical order:
-1. Owner creates opted-in session.
-2. Worker submits Create with stable bytecode for the duration of that call.
-   The native layer copies it before returning; queued work never pins that input.
-3. Owner Process; worker or owner TakeCompletion gets the usable instance ID.
-4. Owner Advance/ReadValue by opaque ID. Queue explicit Replace(Restart), then
-   owner Process and consume/forward the result before resuming the target clock.
-5. Finish acknowledges an end request; Advance continues until finished.
-   Finished still retains its ID/native resources.
-6. Explicit Destroy, owner Process, consume result. Release rejects active slots,
-   pending requests or unconsumed results. Close disables new work except Destroy.
-   Join/quiesce producers and successfully release; never abandon an active session.
-
-Unity: `Runtime/LiberaFxInstanceSession.cs` provides `NativeInstanceSession` P/Invoke
-and `UnityInstanceSession`. The former also supports a standalone managed contract
-runner and enforces creator-thread owner methods. UnityInstanceSession additionally
-requires Unity's initialized main thread for construction; initialization is
-recorded by RuntimeInitializeOnLoadMethod / Editor InitializeOnLoadMethod.
-Both require explicit development opt-in and use fresh GUID nonces. Submit* and
-TakeCompletion can run on workers; Process/Advance/Read/Close/Dispose cannot.
-Dispose refuses active work instead of auto-stopping. There is no finalizer.
-Unity construction/polling is not permission to create GameObjects or touch
-render/material resources on workers.
-
-Unreal: `Public/LiberaInstanceSession.h` and `Private/LiberaInstanceSession.cpp`
-provide FLiberaInstanceSession, using the SAME C++ host service, not a second
-interpreter or the C DLL. Create/Process/Advance/Read/CloseAndRelease explicitly
-check IsInGameThread; worker Submit*/TakeCompletion use retained, thread-safe
-state snapshots. It uses FGuid::NewGuid on the game thread, not UObject pointers
-as IDs. CloseAndRelease refuses live work. Destructor requires game-thread
-quiescence, never calls Stop, and asserts misuse. No UObject/render asset is
-created or destroyed by this facade. Host allocation follows the toolchain's
-normal exception/OOM policy; exception-disabled engine builds can terminate on
-allocator OOM, not return a fabricated successful request.
-
-## Engine / transport limitations — issues remain open
-
-* Legacy global LiberaInstance / LiberaSpawnableHostHandle registries are unchanged.
-  Do not advertise them as process/session-scoped IDs or serialize them over
-  connections. Use only the new integer session records for this contract.
-* New Unity/Unreal facades create/evaluate actual native pure graph instances and
-  can replace those graphs. Existing main engine components/editor-preview
-  sessions are intentionally unchanged and do not yet attach their running
-  rendered package effects to these facades. No actual-game rendered package
-  update or child/render-state migration is claimed.
-* Integration into Unity Update / Unreal game-thread tick must explicitly pump
-  requests and apply outputs to the correct game object/render adapter. The
-  facades reject wrong-thread owner calls; they do not automatically schedule
-  SDK operations or select game instances. Packages still use the raw C++
-  SpawnableSessionEffect integration, not the new pure-program host convenience.
-* Existing preview `SequenceCursor` identifies transport revisions, not running
-  instance identity. Explicit local development opt-in is implemented; transport
-  authentication/authorization, remote permission confirmation, target
-  discovery/selection, acknowledgements, program transfer/validation, and an
-  editor-to-actual-game path still need integration. The editor extension host
-  and math/LookAt/billboard nodes are outside this source change.
-* No Unity/Unreal actual-game end-to-end observation has been performed. #49 and
-  #50 are **not complete**.
-
-## Source tests / deferred verification
-
-`tests/Host/InstanceSessionTests.cpp` adds native work-buffer creation, failed and
-successful restart, alias rejection, unsupported preserve-state, natural expiry,
-stale generation and foreign incarnation/nonce, duplicate resource claim,
-completion backpressure, shutdown refusal, evaluation/destroy overlap, and
-four-producer bounded create/destroy churn. It also covers generation exhaustion,
-ordered duplicate destruction, retained claims until completion consumption,
-failed candidate evaluation preserving age/defaults, and adoption/IO access/
-natural completion of a synthetic existing `SpawnableHost`. Concurrent waits
-have finite deadlines. Synthetic source fixtures do not establish the
-converter-to-game or actual-child-render paths.
-
-`tests/InteropSessionTests.cpp` exercises actual exported C calls, worker
-submission/completion, owner-thread rejection, copied bytecode, completion
-credits, foreign/stale/session-release rejection, native graph values and
-transactional restart/failure, natural lifetime retention, and four-producer
-churn. Unity `Tests/InstanceSessionContractTests.cs` exercises the actual managed
-wrapper/native requests, not a registration-only assertion: copied input,
-worker submission and completion, owner pumping/read, unsupported migration,
-failed/successful graph restart, stale IDs, natural finish and concurrent churn.
-It can run as a Unity Editor menu contract test (uses UnityInstanceSession), or
-via its dedicated LiberaFx.InstanceSessionTests.csproj (NativeInstanceSession).
-The Unreal automation source registers AND implements
-Libera.Runtime.Session.WorkerRequestsAndRestart, using Async worker submission/
-consumption and game-thread processing/graph replacement/read/destruction.
-None of these tests asserts observed rendering or remote live transport.
-
-This agent performed **source/static inspection only** and ran no configure,
-build, test, application, provider or engine. Parent reported that the earlier
-InstanceSession foundation compiled; this is not evidence that these NEW ABI
-and adapter additions compile, execute, race correctly, or work in either engine.
-Functional verification is owned/serialized by the parent.
-
-Minimal parent CMake integration (not applied by this agent):
-
-```cmake
-# Within LIBERAFX_BUILD_INTEROP, after liberafx_native is declared:
-target_sources(liberafx_native PRIVATE Core/Source/Interop/LbInteropSession.cpp)
-# Within LIBERAFX_BUILD_TESTS AND LIBERAFX_BUILD_INTEROP:
-add_executable(liberafx_interop_session_tests tests/InteropSessionTests.cpp)
-target_link_libraries(liberafx_interop_session_tests PRIVATE liberafx_native Threads::Threads)
-add_test(NAME liberafx_interop_session_tests COMMAND liberafx_interop_session_tests)
-```
-
-No custom commands or fixture generation are needed. Build targets:
-liberafx_runtime, liberafx_native, liberafx_instance_session_tests,
-liberafx_interop_session_tests. New test execution is never a build dependency.
-With Ninja, select CMAKE_BUILD_TYPE at configure; use an isolated absolute -B
-outside the repository and keep vcvars64 setup/configure/build in one cmd process.
-Do not invoke tests as part of a compile-only authorization.
-
-The new LbInteropSession.cpp is guarded by LIBERA_INTEROP_BUILD (already defined by
-the native shared target). Unreal's source installer automatically discovers Core
-cpp sources; its generated wrapper is intentionally empty without that macro.
-No ABI import/export redefinition or extra Unreal DLL is required. Refresh the
-installed plugin Core/include and the new runtime facade/test files after source
-settles; existing module dependencies already include LiberaRuntimeCore.
-
-Unity native plugin must be refreshed with the parent-built DLL exposing the new
-session symbols before invoking the managed wrapper. No existing LiberaFxNative.cs
-edit or old test Main hook is necessary. Dedicated managed compile project:
-Plugins/Unity/Tests/LiberaFx.InstanceSessionTests.csproj.
-Keep output/intermediate paths outside the source tree. No project build target
-starts the managed contract runner or generates fixtures. Unity asmdefs discover
-the new runtime/test source files; the Editor menu is
-"LiberaFx/Verify instance session requests". The menu/UE automation source are
-available for parent verification but have NOT been launched by this agent.
-
-Existing focused regression targets remain liberafx_effect_lifecycle_tests,
-liberafx_spawnable_host_tests, liberafx_generator_pool_tests and liberafx_interop_tests.
-Source tests and successful compilation cannot close actual-game, UI usability,
-transport, child/render migration, engine verification or observed-pixels criteria.
+Only the C++ kernel above remains (`LbInstanceSession.h`, `LbInstanceSession.cpp`;
+Unreal compiles it through `LbUnrealInstanceSession.cpp`). The earlier additive C
+session ABI (`libera_session_*` create/submit/process), the allocating host service
+(`LbProgramSession`) and the Unity and Unreal session facades were removed. Live Game
+uses its own Core session instead (live-game-sessions.md); the only session call left
+in the C interface is `libera_session_validate_live_restart` (`liberafx/Live.h`), a
+package check. No engine drives `InstanceSession` today. Its tests are
+`Core/tests/Host/InstanceSessionTests.cpp` (ctest `liberafx_instance_session_tests`):
+work-buffer creation, failed and successful restart, alias rejection, unsupported
+preserve-state, natural expiry, stale generations and foreign nonces, duplicate
+resource claims, completion backpressure, shutdown refusal, evaluation/destroy
+overlap, bounded multi-producer churn and a synthetic `SpawnableHost` adoption.

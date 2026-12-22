@@ -101,7 +101,7 @@ A single quiet run just before the full sweep gave CpuFountain-10000 / 1 host 0.
 
 Math backend (`liberafx_math_backend_benchmarks`, defaults, median ns/op), from the same run:
 
-Not measured in this run (the session was stopped before it). The last recorded numbers are in `Core/MATH-BACKEND-MEASUREMENTS.md`: VM about 6.5-7.5 ns per instruction against 2.65-4.4 ns direct, `invertMatrix` about 41-45 ns, `decomposeTransform` about 58-79 ns, and no consistent SIMD win. The script runs it with its defaults on the next run.
+Not measured in this run (the session was stopped before it). The last recorded numbers are in `docs/design/math-backend-measurements.md`: VM about 6.5-7.5 ns per instruction against 2.65-4.4 ns direct, `invertMatrix` about 41-45 ns, `decomposeTransform` about 58-79 ns, and no consistent SIMD win. The script runs it with its defaults on the next run.
 
 ### After #144 (rerun 2026-12-15)
 
@@ -988,7 +988,7 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
   - `LbMathDeterminism` (golden digests: 4096 inputs per function, 256 per operation, from splitmix64) and the C ABI `libera_math_determinism_check` (`Math.h`).
   - Tests: `liberafx_deterministic_math_tests`, `liberafx_typed_math_tests`, `liberafx_vm_operations_generated`; feature `vm-typed-math` in `Tools/test-features.json`. Golden bits are equal for MSVC x64 and clang-cl 22 with AVX2+FMA, and in the Unreal module: `Libera.Runtime.MathDeterminism` (in `LiberaRuntimeCore`, so it runs the code built with that module's `FPSemantics = Precise`) passes on UE 5.9 with MSVC x64 (2026-12-12; `FPSemantics` exists in UE 5.8 and 5.9). Not yet run: ARM64, gcc.
 - 2026-12-12: stages 2 and 3 done together (compiler and interpreter land as one format change).
-  - Format: `Core/BYTECODE.md` (32-byte header, `NODE`/`SMAP`/`CODE`/`CNST`/`VALS`/`PMAP`/`TYPE`/`CURV`/`CLUT`, then `LFEB`,
+  - Format: `docs/design/bytecode.md` (32-byte header, `NODE`/`SMAP`/`CODE`/`CNST`/`VALS`/`PMAP`/`TYPE`/`CURV`/`CLUT`, then `LFEB`,
     optional `LFIO`, `LFLE`). An instruction is a 4-byte header plus 4 bytes per operand: a binary Float op is 16 bytes,
     a Move 12 (old records: 256 bytes). `LFTY` is gone; parameter types come from `PMAP`. Version stays 1; no old reader.
   - Interpreter: `Program::load` validates every block and builds into a local (a failed load leaves the caller's

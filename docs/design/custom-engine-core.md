@@ -166,4 +166,4 @@ name is malformed JSON.
    a transfer to the next spawned instance of a game's own effect (not only session-owned playbacks) is #141:
    phase A (Core registry `host/LbAssetOverrides.h`, C ABI `Package.h`, the endpoint's
    `asset-override` / `asset-revoke` / `asset-revoke-all`, package asset identity, editor Transfer, Unreal glue) is
-   done; Unity (C ABI) and Godot (C++) glue are phase B. See `Core/LIVE-GAME-SESSIONS.txt`, "Asset overrides".
+   done; Unity (C ABI) and Godot (C++) glue are phase B. See `docs/design/live-game-sessions.md`, "Asset overrides".

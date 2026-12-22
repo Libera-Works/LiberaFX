@@ -1,4 +1,4 @@
-// #139 Live Game session and isolated spool endpoint (liberafx/engine/Live/LbLiveGame.h, Core/LIVE-GAME-SESSIONS.txt).
+// #139 Live Game session and isolated spool endpoint (liberafx/engine/Live/LbLiveGame.h, docs/design/live-game-sessions.md).
 #include "liberafx/engine/Live/LbLiveGame.h"
 #include "liberafx/engine/Package/LbJson.h"
 #include "LbLivePackage.h"

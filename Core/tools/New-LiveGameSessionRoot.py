@@ -1,4 +1,4 @@
-"""Makes the private folder that a live game session needs (Core/LIVE-GAME-SESSIONS.txt): only the user who runs this can open it.
+"""Makes the private folder that a live game session needs (docs/design/live-game-sessions.md): only the user who runs this can open it.
 
   python New-LiveGameSessionRoot.py <new folder, absolute, inside a folder for throw-away files>
 

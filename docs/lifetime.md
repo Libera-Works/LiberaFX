@@ -18,5 +18,5 @@ ForceはEnd完了を待たず対象スコープを中断し、自然Destroyを�
 TimelineでのエディタープレビューLoopと、保存・コンパイルしてエンジンで実行する
 エフェクト内部のLoopも別です。グラフの確認と実エンジンでの結果を分けて確認します。
 
-詳しい実行規約は[Spawnable Group](../Core/SPAWNABLE-GROUP.txt)、
-[スコープ別終了](../Core/SCOPED-LIFECYCLE.txt)を参照してください。
+詳しい実行規約は[Spawnable Group](design/spawnable-group.md)、
+[スコープ別終了](design/scoped-lifecycle.md)を参照してください。

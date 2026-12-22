@@ -47,7 +47,7 @@ The explicit `RibbonProfileWork` overload prepares each topology path
 independently before constructing Single or Cross geometry. It interpolates
 per-particle width and color on linear centerline edges, multiplies width by
 the nonnegative static FCurve multiplier at normalized per-path arc length,
-and optionally adds linear subdivisions. See `RIBBON-PROFILE-PREPARATION.txt`
+and optionally adds linear subdivisions. See `ribbon-profile.md`
 for curve semantics, bounds, resolution and precision limitations. A
 single-key value 1 profile gives subdivision without width modulation.
 Junctions restart distance at zero per path, including after merges. UV stretch
@@ -59,7 +59,7 @@ Subdivision adds samples along straight segments, not a smoothed centerline.
 No automatic width-error bound or exact step representation is provided.
 The static-profile overload does not use effect time. A separate explicit
 wave overload modulates width using normalized path distance and effect time;
-see `RIBBON-PROFILE-PREPARATION.txt`.
+see `ribbon-profile.md`.
 
 Each `RibbonPath` is one range for a whole topology path, not one range per
 plane. For N points, Single has 2*N vertices and 6*(N-1) indices; Cross has
@@ -114,14 +114,9 @@ scope or simulation lifetime changes. A full chain rebuilt purely from live
 particle ID order can reconnect across deaths; use a deliberate lifecycle
 policy rather than treating that as a break.
 
-The internal CPU owner and its synchronous queue now pass Single or Cross
-geometry as a shared indexed packet, but are not an engine renderer. No engine
-integration, GPU
-implementation, branch join mesh, closed-loop geometry, distance attributes,
-or authoring UI is provided here. No CPU/GPU parity is claimed.
-The focused source checks for Cross are present but have not been built or
-executed for this change; rendered pixels and authoring workflows are likewise
-unverified.
+Particle ribbons are drawn by the Topology graph's Ribbon renderer
+(renderer/Ribbon.h). `buildPaths` and the sequential consumer below are used only
+by their native tests today; no engine calls them.
 
 ## Incremental sequential topology
 
@@ -231,14 +226,10 @@ latched host failure takes precedence. Stop and force clear pending capture
 identity and remove retired coordinators; child force with a pending capture
 still invalidates the whole host as described above. A bearer token alone
 cannot detect silent caller destruction; callers must abandon explicitly
-before dropping a live coordinator. The C++ Ribbon owner now owns a strict
-coordinator via host/pool factories and releases it on teardown; its unmanaged
-source factory is for test doubles only. See `CPU-RIBBON-OWNER.txt` for
-thread, lifetime, reset and packet rules. Reset/stop/retirement still invalidate
+before dropping a live coordinator. Reset/stop/retirement invalidate
 old work independently. This C++ registry is opt-in; legacy journal mode
-still requires caller-enforced lifetime uniqueness. C ABI, Unity and other
-engine adapters are not connected to the strict owner, so enabling it does not
-by itself implement Ribbon drawing.
+still requires caller-enforced lifetime uniqueness. C ABI and engine adapters
+are not connected to the strict registry.
 Each Draw validates the captured epoch via
 `validateCpuTopologyJournal` immediately before submission; Busy or any other
 non-Ok result must not submit old geometry. Epochs invalidate conservatively
@@ -248,8 +239,7 @@ concurrently with an owner operation.
 
 In legacy journal mode, natural child retirement may discard unread history.
 Strict coordinator mode instead holds natural retirement while committed
-events remain undrained; see `CPU-RIBBON-OWNER.txt` for capacity and the
-unresolved Destroy timing and ordering limitations. Stop, force, or reset may
+events remain undrained. Stop, force, or reset may
 discard unread journals in either mode. Once retired, the scope is terminal
 InvalidHandle and its old geometry must be destroyed (a previously latched
 host failure takes precedence).
@@ -262,9 +252,8 @@ waiting for its journal to drain remains live and consumes bounded capacity.
 Per-system capacity applies separately to the root
 and to every concurrently allocated child world; memory budgeting must account
 for all systems and prepared pool slots as well as the per-host stream table.
-The host, C ABI, managed bindings and their focused tests have only been
-inspected statically, not compiled or executed. The managed binding requires
-a matching plugin with the new entry points; it never falls back to snapshots.
+The managed binding requires a matching plugin with the new entry points;
+it never falls back to snapshots.
 Host tests cover batch and scalar paths and child first-step journal overflow,
 but do not inject a separate non-overflow child simulation failure, pool-reset
 failure, or a host failure while a capture token is outstanding.
@@ -275,66 +264,10 @@ width/color and material inputs matched by stable NodeRef to the same epoch.
 The C ABI and Unity binding preserve the host transaction, epoch and failure
 contract; their caller owns separate 8-byte-aligned buffers, and Unity's
 `ulong[]` scratch is pinned only during each call. Callers must still build
-and share sequential state, validate it at submission and clean it up. Actual
-Unity, Unreal and Godot renderer integration remains unimplemented.
+and share sequential state, validate it at submission and clean it up. No
+engine renderer consumes this journal.
 The C capture implementation constructs and destroys temporary objects for
 the full caller-provided event/node capacities, O(eventCapacity + nodeCapacity).
 There is no non-draining host journal count API to pre-size them without
 changing the transaction semantics. Unity can construct version-1 options
 with `CpuTopologyJournalOptions.Create`.
-
-The current CPU render descriptors have no renderer-kind discriminator:
-metadata versions 1–6 describe Sprite rendering, and editor compilation
-rejects other CPU renderer nodes. Before adding a new renderer descriptor,
-define and validate an explicit versioned discriminator in the compiler and
-all three engine parsers, including Unreal's editor resource extraction. Old
-adapters must reject a newer descriptor instead of interpreting it as Sprite.
-Do not enable a node, metadata, or MCP operation until journal ownership,
-scope identity, material/style synchronization, renderer submission, cleanup
-and equivalent Unity/Unreal/Godot behavior are implemented and verified.
-After topology, the first GPU Particle release still requires a substantial
-CPU-aligned UI/UX revision, multiple renderer authoring, progressive
-disclosure, and MCP authoring. GPU UI is not considered complete; Field
-integration is a later, separate concern.
-
-Existing integration points (source inspection only): Unity creates CPU
-render instances per Draw in `LiberaFxRenderScope`, updates them on the
-owning scope and disposes them there; `LiberaFxRenderSubmission` registers
-camera callbacks and submits meshes. Godot keeps root and child CPU
-renderables separately and synchronizes their RenderingServer RIDs and bounds.
-Unreal keeps per-instance CPU batches and updates its native primitives;
-its Ribbon has a separate native primitive. None currently consumes
-this topology. A ribbon adapter needs genuine indexed strip geometry and
-correct per-scope resource ownership; Sprite instance batches are not a
-substitute. Unreal editor resource extraction and the runtime parser both
-accept only CPU render metadata version 1 (`cpuParticleVersion: 1`).
-
-## MCP and authoring completion gate
-
-The incremental API and portable ribbon geometry are internal C++ building
-blocks, not MCP tools or usable authoring features. There is no supported
-MCP operation to create, edit, compile, preview, or inspect a CPU Ribbon
-effect using them. Do not advertise catalog entries, tool descriptions,
-skills, or engine support as available solely because these APIs exist.
-The existing CPU compiler's unsupported-renderer rejection must remain until
-the complete authoring-to-rendering path is implemented.
-
-Before claiming the authoring feature complete, update the relevant MCP
-tools, node metadata and AI skills together: discovery must accurately report
-the implemented types, inputs, defaults, limits, lifecycle, diagnostics and
-engine support. Preserve authenticated access and undoable graph edits.
-In an isolated project, verify representative MCP discovery, creation,
-connection, editing, compilation, preview delivery and result inspection;
-also verify unsupported or invalid requests fail visibly. MCP responses alone
-are not evidence of usable UI or rendered pixels. Actual engine execution,
-authoring usability and all three adapters require separate verification.
-None of these MCP or engine checks has been performed for this API.
-
-## MCP・オーサリングの引継ぎ
-
-増分 API と帯メッシュは内部部品であり、MCP から CPU Ribbon を作成・
-編集・コンパイル・プレビューできる機能ではない。完成時には MCP ツール、
-ノードの型・入出力・既定値・制約・対応状況、AI スキルを更新し、隔離
-プロジェクトで発見から結果確認までの代表操作と失敗時の診断を検証する。
-認証と Undo を維持し、MCP 応答を UI 操作性や描画結果の確認と同一視しない。
-現時点では MCP 操作および各エンジンでの確認は未実施。
