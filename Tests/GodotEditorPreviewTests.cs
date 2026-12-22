@@ -95,6 +95,7 @@ internal static class GodotEditorPreviewTests
                 ["LIBERAFX_PREVIEW_DISCOVERY_PIPE"] = pipeName
             }, "--editor", "--path", projectRoot, "--resolution", "1280x800");
             var deadline = DateTime.UtcNow + TimeSpan.FromMinutes(4);
+            var pictures = PicturesAsync(model, godot, projectRoot);
             while (!godot.HasExited && DateTime.UtcNow < deadline) await Task.Delay(200);
             Require(godot.HasExited, "The Godot editor did not finish the preview check within 4 minutes.");
             Require(File.Exists(resultPath),
@@ -104,6 +105,7 @@ internal static class GodotEditorPreviewTests
             Require(root.GetProperty("ok").GetBoolean(),
                 "Godot editor preview failed: " + root.GetProperty("error").GetString() +
                 " (status: " + root.GetProperty("status").GetString() + ")\n" + log);
+            await pictures;
             Console.WriteLine("Godot editor preview PASS: one-button discovery, pinned certificate, internal preview " +
                 "root in the editor viewport, editor camera, " +
                 root.GetProperty("checks").GetProperty("changed_pixels").GetInt32() + " changed pixels.");
@@ -119,6 +121,33 @@ internal static class GodotEditorPreviewTests
             await host.StopAsync();
             model.DisposeStorageFiles();
         }
+    }
+
+    // #354: requests the editor sends over the real connection: an asset page and the preview pictures.
+    private static async Task PicturesAsync(MainViewModel model, Process godot, string projectRoot)
+    {
+        var engine = model.PreviewAssets;
+        while (!engine.AnyDrawsPictures)
+        {
+            if (godot.HasExited) return; // the caller tells why
+            await Task.Delay(200);
+        }
+        try
+        {
+            var page = await engine.CatalogAsync(assetClass: "texture");
+            Require(page.Assets.Any(asset => asset.Path.EndsWith("icon.png", StringComparison.Ordinal)), "Godot lists its textures over the connection.");
+            var settings = new PreviewPictureSettings([0, 30, 60], 256, 1, [0.35, 0.35, 0.35], [0, 1, -8], [0, 1, 0]);
+            var first = await engine.PicturesAsync(settings);
+            var second = await engine.PicturesAsync(settings);
+            Require(first.Images.Length == 3 && first.Images.Zip(second.Images).All(pair => pair.First.AsSpan().SequenceEqual(pair.Second)),
+                "The same request gives the same pictures.");
+            Require(!first.Images[0].AsSpan().SequenceEqual(first.Images[2]), "The fountain is seen after a second.");
+            var sheet = PreviewPictureSheet.Create(first, second);
+            File.WriteAllBytes(Path.Combine(projectRoot, "preview-pictures.png"), sheet);
+            if (Environment.GetEnvironmentVariable("LIBERAFX_TEST_CAPTURE_DIR") is { Length: > 0 } captures)
+                File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(captures).FullName, "preview-pictures.png"), sheet);
+        }
+        finally { File.WriteAllText(Path.Combine(projectRoot, "pictures.done"), ""); }
     }
 
     private static Process StartGodot(string executable, string workingDirectory, string appData,

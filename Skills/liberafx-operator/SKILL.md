@@ -951,6 +951,14 @@ and refreshes the graph context before the next shared message.
   once and field interaction between copies (overlapping wind adds up). Saved in the
   .lfxproj (undoable), never in a package; the result has `offset` and the
   `instances` owner matrices (row-major, column vectors, effect space).
+- **Preview pictures** (#354): `libera_preview_pictures` lets you see a short
+  effect. A connected engine plays the previewed effect in a world of its own
+  (grey background, `seed`, `camera` and `target` in metres, FOV 45°) and returns
+  one sheet of pictures at `times` (seconds, whole steps of 1/60 s, up to 16, up
+  to 30 s; `size` 64-512). Look at it after every change of a hit, a flash or an
+  explosion; `compare: true` puts the pictures of the call before above the new
+  ones. `ended` tells which pictures are after the end. Grey shows black smoke,
+  which a dark background hides. Not every engine can do it: the call says so.
 - **Fixed Step** (#147, effect root only, off by default): `libera_fixed_step`
   reads it, or sets `rate` 0 / 30 / 60 / 120 Hz and `maxSteps` 1-16 (default 4),
   undoable. On: the whole simulation (CPU particles, topologies, constraints, World

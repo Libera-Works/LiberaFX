@@ -4608,6 +4608,12 @@
         "Core/tests/Interop/InteropPreviewTests.cpp",
         "Plugins/Godot/LIVE_PREVIEW.txt",
         "Plugins/Godot/liberafx_live_preview.gd",
+        "Plugins/Godot/liberafx_preview_pictures.gd",
+        "Editor/Services/Preview/PreviewAssetStore.Pictures.cs",
+        "Editor/Services/Preview/PreviewPictureSheet.cs",
+        "Editor/Services/Mcp/PreviewPicturesMcpTools.cs",
+        "Tests/PreviewPicturesTests.cs",
+        "Plugins/Godot/Tests/preview_pictures_smoke.gd",
         "Editor/Services/Preview/CompiledPreviewProtocol.cs",
         "Editor/Services/Preview/EditorNativeHostSession.cs",
         "Editor/Services/Preview/PackagePreviewSender.cs",
@@ -4680,7 +4686,7 @@
       "dependsOn": ["runtime-host", "spawnable-package", "world-field"],
       "ui": ["--runtime-integration"],
       "tests": {
-        "dotnet": ["--preview-protocol", "--compiled-preview-protocol", "--runtime-integration", "--editor-checks"],
+        "dotnet": ["--preview-pictures", "--preview-protocol", "--compiled-preview-protocol", "--runtime-integration", "--editor-checks"],
         "ctest": ["liberafx_live_preview_tests", "liberafx_live_package_tests", "liberafx_preview_invitation_tests", "liberafx_prepared_execution_tests", "liberafx_live_preview_fixture_tests"],
         "unreal": [
           "Libera.Editor.Preview.ConnectionInvitation",
@@ -4695,7 +4701,7 @@
           "Libera.Runtime.EditorTransport.ReceiveQueueBurst",
           "Libera.Runtime.EditorTransport.Validation"
         ],
-        "godot": ["package_preview_smoke", "godot_wss_editor_send_smoke", "godot_editor_preview"],
+        "godot": ["preview_pictures_smoke", "package_preview_smoke", "godot_wss_editor_send_smoke", "godot_editor_preview"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxWssPreviewVerification.Run", "LiberaFx.Unity.Editor.LiberaFxPreviewDiscoveryVerification.Run", "LiberaFx.Unity.Editor.LiberaFxScenePreviewVerification.Run"]
       },
       "smoke": {

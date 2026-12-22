@@ -1,0 +1,72 @@
+# Preview pictures (#354)
+
+An AI that builds an effect through MCP has to see it. `libera_preview_pictures` asks a connected engine for pictures of
+the open effect at given times and returns them as one contact sheet. Before this, MCP could read counters and states, and
+photograph the graph, but not the effect.
+
+## What was there
+
+| Part | Why it is not enough |
+|---|---|
+| `libera_preview_playback` | Moves the shared timeline; nothing comes back but the frame number |
+| `libera_render_status`, `gpu_runtime_status` | States and counts, no picture |
+| `libera_asset_thumbnail` | A picture of an asset, up to 256 px; its request and reply travel over the preview connection |
+| Captures of the engine tests (#279) | Only in a test run |
+| Live Game | Sends an effect to a running game; the game's camera and scene decide what is seen |
+
+The request and reply of the asset browser fit: a `Scene` frame with a request id to the engine, a JSON text back. So this is
+**one new request type on the existing path**, no new frame kind, no C entry and no change of the package format.
+
+## The contract
+
+An engine that can do it says `previewPictures` in the capabilities of its hello.
+
+Request:
+
+```json
+{"type": "preview_pictures", "requestId": "<guid>", "times": [0, 0.05, 0.1], "size": 256, "seed": 1,
+ "background": [0.35, 0.35, 0.35], "camera": [0, 0, -10], "target": [0, 0, 0]}
+```
+
+- `times`: 1 to 16 seconds after the start, rising, each a whole number of steps of 1/60 s, at most 30. The editor rounds what the
+  caller asks to that step, so that the same effect takes the same steps whatever times are asked for.
+- `size`: the edge of each square picture, 64 to 512 pixels. The field of view is 45 degrees.
+- `seed`: the instance seed. The effect's own Fixed Seed wins, as in a game.
+- `background`: sRGB, 0 to 1.
+- `camera`, `target`: effect space (metres, X right, Y up, Z forward). Up is Y, or Z for a view straight along Y.
+
+Reply:
+
+```json
+{"type": "preview_pictures_result", "requestId": "<guid>", "operation": "pictures", "programSequence": 12,
+ "mime": "image/jpeg", "size": 256, "images": ["<base64>"], "ended": [false], "error": null}
+```
+
+- `programSequence` is the package that was drawn. The editor refuses pictures of an older one, so an edit is never judged by
+  the picture of what was there before it.
+- `ended[i]`: the effect had finished at that time. An empty picture then has a reason.
+- `error` is a text for the caller: nothing received yet, the effect does not compile, another request is still running, the
+  pictures do not fit into one message (1 MiB).
+
+What the engine does, the same in each:
+
+1. A player of its own, in a world of its own that holds only the background, one directional light and a little ambient light.
+   The preview the user is looking at, its timeline and the open scene are not touched. No tone curve, no bloom: the picture
+   shows what the effect gives.
+2. The package, bindings and quality tier of the live preview. Not its motion, and no signals sent by hand.
+3. It plays once up to the last time without keeping anything, so that shaders are compiled, and once more for the pictures.
+4. Steps of exactly 1/60 s.
+
+The editor puts the time above each picture and makes the sheet. `compare` puts the pictures of the previous call above the
+new ones when size, times, seed, background and camera are the same, so one sheet shows before and after.
+
+## Engines
+
+Godot first (`liberafx_preview_pictures.gd`). Unreal and Unity follow with the same contract; until then the tool says that the
+connected engine cannot do it.
+
+## Limits
+
+- Lit materials are seen in the light of step 1, not in the light of the user's scene.
+- An effect that needs something from the game (a target, a spline, a World Field of another effect) is drawn without it.
+- Two runs are the same picture on the same machine and engine; between GPUs the last bit of a colour may differ.

@@ -35,6 +35,7 @@ title: エンジンごとの違い
 | [デカールのレンダラー](decal-renderer.md)：最大の角度・色・マテリアル | △ | △ | △ |
 | [ソフトパーティクル](procedural-resources.md#soft-particles)：深度フェードがカメラの深度テクスチャを読む | ? | △ | ? |
 | [ライブプレビュー](production-workflow.md#platform-scope)：ボタン1つの接続、編集している場所でのプレビュー | ✓ | ✓ | ✓ |
+| AI アシスタント用の[プレビューの絵](mcp-guide.md)（`libera_preview_pictures`） | ✗ | ✗ | ✓ |
 | [品質とLOD](quality-lod.md)：カメラごとに自分のLOD帯で描画 | △ | △ | △ |
 
 ✓ 対応 · ✗ 未対応 · ? 実装済み・未検証 · △ 制限付きで動作

@@ -36,7 +36,7 @@ Always lay out node graphs **left-to-right** (`smaller X` for upstream producers
 
 Inspect `libera_graph_list_node_types`, `libera_graph_describe_node_ports`, `libera_graph_describe_group` or `gpu_describe` before constructing unfamiliar connections. Reuse discoverable groups rather than rebuilding common motion/fade/orientation logic. Do not hand-edit version fields to enable capabilities: export through the current compiler. CPU lifecycle graphs compile with `libera_graph_compile_spawnable`; GPU source compilation alone is not proof of rendering.
 
-Preview at normal speed, then use `libera_preview_playback` with `timeScale` for timing inspection. Check `libera_render_status` / `gpu_runtime_status` and actual frames. Distinguish capacity from live count and exported shader source from GPU execution. Match the preview to the brief, adjust the graph, and report what was created plus any unverified appearance. Save to the user-authorized destination with the available project tools.
+Look at a short effect with `libera_preview_pictures`: one sheet of pictures at the times you give, with a fixed seed; `compare: true` puts the last ones above. Preview at normal speed, then use `libera_preview_playback` with `timeScale` for timing inspection. Check `libera_render_status` / `gpu_runtime_status` and actual frames. Distinguish capacity from live count and exported shader source from GPU execution. Match the preview to the brief, adjust the graph, and report what was created plus any unverified appearance. Save to the user-authorized destination with the available project tools.
 
 ## Optimize an existing effect
 

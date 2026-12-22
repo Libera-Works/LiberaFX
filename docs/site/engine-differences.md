@@ -36,6 +36,7 @@ checked in all three engines.
 | [Decal renderer](decal-renderer.md): Max angle, color tint and material | △ | △ | △ |
 | [Soft particles](procedural-resources.md#soft-particles): Depth Fade reads the camera depth texture | ? | △ | ? |
 | [Live preview](production-workflow.md#platform-scope): one-button connect, preview where you edit | ✓ | ✓ | ✓ |
+| [Preview pictures](mcp-guide.md) for an AI assistant (`libera_preview_pictures`) | ✗ | ✗ | ✓ |
 | [Quality and LOD](quality-lod.md): each camera draws its own LOD band | △ | △ | △ |
 
 ✓ supported · ✗ not supported · ? implemented, not verified · △ works with a limit

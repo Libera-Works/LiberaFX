@@ -24,7 +24,8 @@ public static class CompiledPreviewProtocol
             using var json = JsonDocument.Parse(utf8Json.ToArray(), new JsonDocumentOptions { MaxDepth = 32 });
             if (json.RootElement.ValueKind != JsonValueKind.Object ||
                 !json.RootElement.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String ||
-                type.GetString() is not ("asset_catalog" or "asset_details" or "asset_thumbnail" or
+                type.GetString() is not ("asset_catalog" or "asset_details" or "asset_thumbnail" or "asset_mesh" or
+                    "preview_pictures" or
                     "resource_identity_project" or "resource_identity_probe" or "resource_identity_schema" or
                     "resource_identity_deliver" or
                     "reconnect" or "parameter_delta"))

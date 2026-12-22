@@ -13,7 +13,7 @@ check) as [{pipe, invitation, certificate}].
 
 Use an idle, dedicated `LiberaEffectPlayer` in the running Godot scene. Configure
 its mesh, texture and material bindings before connecting. Add a Node with
-`liberafx_live_preview.gd`, and keep `liberafx_package_preview.gd` beside it.
+`liberafx_live_preview.gd`, and keep `liberafx_package_preview.gd`, `liberafx_preview_pictures.gd` and `liberafx_resource_adapter.gd` beside it.
 Call `connect_package_local(player, invitation_json, public_certificate_pem)`.
 The invitation and certificate come from the editor's Preview Connections
 window. Treat the invitation as a secret.

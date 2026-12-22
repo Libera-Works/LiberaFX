@@ -5,7 +5,8 @@ extends RefCounted
 ## photographs the empty 3D viewport, presses Connect (discovery through LIBERAFX_PREVIEW_DISCOVERY_PIPE), waits for
 ## the package, then checks: the preview root is internal and ownerless under the editor viewport, outside the
 ## edited scene; the player sees the editor camera; the viewport shows the effect (pixels changed). Writes the
-## result as JSON and quits the editor.
+## result as JSON and quits the editor. Before it quits, the driver asks for preview pictures over the same connection
+## (#354) and writes pictures.done beside the result file.
 
 const SETTLE_FRAMES := 45
 const DRAW_FRAMES := 90
@@ -48,6 +49,9 @@ func tick() -> void:
 		"connect":
 			if _ready_frame >= 0 and _frame >= _ready_frame + DRAW_FRAMES:
 				_verify()
+		"pictures":
+			if FileAccess.file_exists(_result_path.get_base_dir().path_join("pictures.done")):
+				_finish(true, "")
 
 
 func _capture() -> Image:
@@ -84,7 +88,10 @@ func _verify() -> void:
 			and _checks["editor_camera"] and drawn
 	if image != null:
 		image.save_png(_result_path.get_base_dir().path_join("editor-preview.png"))
-	_finish(ok, "" if ok else "Checks failed: %s" % JSON.stringify(_checks))
+	if ok:
+		_state = "pictures"
+	else:
+		_finish(false, "Checks failed: %s" % JSON.stringify(_checks))
 
 
 func _finish(ok: bool, error: String) -> void:

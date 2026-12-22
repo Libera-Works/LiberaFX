@@ -166,6 +166,12 @@ internal static class Program
             LiberaFx.Tests.SampleSpawnSourceTests.Run();
             return;
         }
+        if (args is ["--preview-pictures"])
+        {
+            InitializeIsolatedUi();
+            PreviewPicturesTests.Run();
+            return;
+        }
         if (args is ["--event-points"])
         {
             PointSetCompilationTests.RunEventPoints();

@@ -5,7 +5,7 @@ using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Services.Preview;
 
-public sealed class PreviewAssetStore(PreviewTelemetryStore telemetry)
+public sealed partial class PreviewAssetStore(PreviewTelemetryStore telemetry)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
         { PropertyNameCaseInsensitive = true };
@@ -295,7 +295,7 @@ public sealed class PreviewAssetStore(PreviewTelemetryStore telemetry)
         await RequestAsync(operation, clientId, "assets", "asset_result", command, cancellation);
 
     private async Task<JsonElement> RequestAsync(string operation, Guid? clientId, string capability,
-        string resultType, Func<Guid, object> command, CancellationToken cancellation = default)
+        string resultType, Func<Guid, object> command, CancellationToken cancellation = default, int timeoutSeconds = 20)
     {
         cancellation.ThrowIfCancellationRequested();
         var peer = SelectPeer(clientId, capability);
@@ -312,7 +312,7 @@ public sealed class PreviewAssetStore(PreviewTelemetryStore telemetry)
             if (bytes.Length > CompiledPreviewProtocol.MaxSceneBytes - CompiledPreviewProtocol.HeaderSize)
                 throw new InvalidDataException("Resource identity request exceeds the preview message limit.");
             await telemetry.SceneControlAsync(bytes, peer, capability);
-            var reply = await completion.Task.WaitAsync(TimeSpan.FromSeconds(20), cancellation);
+            var reply = await completion.Task.WaitAsync(TimeSpan.FromSeconds(timeoutSeconds), cancellation);
             // Unity's JsonUtility writes a null string as "".
             if (reply.TryGetProperty("error", out var error) && error.ValueKind != JsonValueKind.Null &&
                 !(error.ValueKind == JsonValueKind.String && error.GetString() == ""))
@@ -325,7 +325,8 @@ public sealed class PreviewAssetStore(PreviewTelemetryStore telemetry)
     public bool Receive(Guid peer, ReadOnlyMemory<byte> json)
     {
         if (json.Length is 0 or > CompiledPreviewProtocol.MaxSceneBytes ||
-            !Supports(peer) && !Supports(peer, "gpuParticles") && !Supports(peer, "resourceIdentity")) return false;
+            !Supports(peer) && !Supports(peer, "gpuParticles") && !Supports(peer, "resourceIdentity") &&
+            !Supports(peer, PicturesCapability)) return false;
         try
         {
             _ = new System.Text.UTF8Encoding(false, true).GetString(json.Span);
@@ -365,6 +366,10 @@ public sealed class PreviewAssetStore(PreviewTelemetryStore telemetry)
             {
                 if (!Supports(peer, "resourceIdentity")) return false;
             }
+            else if (type == PicturesResult)
+            {
+                if (!Supports(peer, PicturesCapability)) return false;
+            }
             else if (!Supports(peer)) return false;
             if (type == "render_status")
             {
@@ -381,7 +386,7 @@ public sealed class PreviewAssetStore(PreviewTelemetryStore telemetry)
                 telemetry.AcknowledgeProgram(peer, root.GetProperty("programSequence").GetInt64());
                 return true;
             }
-            if (type is not ("asset_result" or "resource_identity_result") ||
+            if (type is not ("asset_result" or "resource_identity_result" or PicturesResult) ||
                 !Guid.TryParseExact(root.GetProperty("requestId").GetString(), "D", out var id))
                 return false;
             PendingRequest? pending;

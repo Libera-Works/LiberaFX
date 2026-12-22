@@ -74,6 +74,18 @@ func close() -> void:
 	_seeking = false
 
 
+## The package on show (empty before the first one).
+func get_package() -> PackedByteArray:
+	return _package
+
+
+## #354: gives another player what the previewed one plays with, except its place and motion.
+func prepare_player(player: Node) -> void:
+	player.call("copy_bindings_from", _player)
+	if _quality_tier >= 0:
+		player.set("quality_tier", _quality_tier)
+
+
 func _owns_player() -> bool:
 	return is_instance_valid(_player) and _generation >= 0 \
 			and int(_player.call("get_playback_generation")) == _generation

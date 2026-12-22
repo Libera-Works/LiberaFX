@@ -10,6 +10,7 @@ signal preview_signal_dispatched(node_id: String, sequence: int)
 
 const MAX_PACKET_BYTES := 16 * 1024 * 1024
 const CONNECT_TIMEOUT_MS := 8000
+const SCENE_FRAME := 5
 
 var _peer: WebSocketPeer
 var _player: Node
@@ -17,6 +18,7 @@ var _deadline: int
 var _resync_pending := false
 var _package_preview: RefCounted
 var _resource_adapter: Script
+var _pictures: Node
 var _hello_sent := false
 # #263: the last program the preview acknowledged and the last "statistics" message sent (once a second at most).
 var _program_sequence := -1
@@ -76,6 +78,7 @@ func connect_package_local(player: Node, invitation: String, public_pem: String)
 	var socket := WebSocketPeer.new()
 	socket.inbound_buffer_size = MAX_PACKET_BYTES
 	socket.max_queued_packets = 8
+	socket.outbound_buffer_size = 2 * 1024 * 1024 # a reply with pictures or a mesh is up to 1 MiB
 	socket.handshake_headers = PackedStringArray(["X-LiberaFx-Preview-Token: " + token])
 	# The editor listener is IPv4; localhost may resolve to ::1 first.
 	var url := "wss://127.0.0.1:%d/preview?protocol=3" % port
@@ -91,6 +94,10 @@ func connect_package_local(player: Node, invitation: String, public_pem: String)
 	var adapter_path: String = (get_script() as Script).resource_path.get_base_dir().path_join("liberafx_resource_adapter.gd")
 	if ResourceLoader.exists(adapter_path):
 		_resource_adapter = load(adapter_path) as Script
+	var pictures_path := adapter_path.get_base_dir().path_join("liberafx_preview_pictures.gd")
+	if ResourceLoader.exists(pictures_path):
+		_pictures = (load(pictures_path) as Script).new()
+		add_child(_pictures)
 	_peer = socket
 	_deadline = Time.get_ticks_msec() + CONNECT_TIMEOUT_MS
 	_hello_sent = false
@@ -105,6 +112,9 @@ func disconnect_preview() -> void:
 	if _package_preview != null:
 		_package_preview.call("close")
 		_package_preview = null
+	if _pictures != null:
+		_pictures.queue_free()
+		_pictures = null
 	_player = null
 	_resync_pending = false
 	_hello_sent = false
@@ -130,6 +140,8 @@ func _process(_delta: float) -> void:
 		if _resource_adapter != null:
 			caps.append("assets")
 			caps.append("resourceIdentity")
+		if _pictures != null:
+			caps.append("previewPictures")
 		var hello := JSON.stringify({"type": "hello", "engine": "Godot", "role": "editor",
 				"version": 1, "capabilities": caps})
 		if _peer.send_text(hello) != OK:
@@ -141,14 +153,14 @@ func _process(_delta: float) -> void:
 		if _peer.get_available_packet_count() == 0:
 			break
 		var bytes := _peer.get_packet()
+		var request := _request_text(bytes, _peer.was_string_packet())
+		if not request.is_empty():
+			if not _answer(request):
+				disconnect_preview()
+				connection_closed.emit()
+				return
+			continue
 		if _peer.was_string_packet():
-			if _resource_adapter != null and bytes.size() <= MAX_PACKET_BYTES:
-				var reply := str(_resource_adapter.call("process_request", bytes.get_string_from_utf8()))
-				if not reply.is_empty() and _peer.send_text(reply) != OK:
-					disconnect_preview()
-					connection_closed.emit()
-					return
-				continue
 			disconnect_preview()
 			frame_rejected.emit(ERR_INVALID_DATA)
 			return
@@ -193,6 +205,38 @@ func _process(_delta: float) -> void:
 			frame_rejected.emit(tick_result)
 			return
 		_send_statistics()
+
+
+# A request of the editor (assets, resource identity, pictures) comes in a Scene frame with sequence 0, as to every
+# engine; a parameter delta is a Scene frame too, but has the sequence of its program. "" when it is not a request.
+func _request_text(bytes: PackedByteArray, is_text: bool) -> String:
+	if is_text:
+		return bytes.get_string_from_utf8()
+	const HEADER := 48
+	if bytes.size() <= HEADER or bytes.size() > MAX_PACKET_BYTES or bytes.slice(0, 4).get_string_from_ascii() != "LFXP" \
+			or bytes.decode_u16(4) != 1 or bytes.decode_u16(6) != SCENE_FRAME or bytes.decode_u64(8) != 0:
+		return ""
+	return bytes.slice(HEADER).get_string_from_utf8()
+
+
+# False when the connection is broken.
+func _answer(text: String) -> bool:
+	var request: Variant = JSON.parse_string(text)
+	if request is Dictionary and request.get("type") == "preview_pictures" and _pictures != null and _package_preview != null:
+		_send_pictures(request)
+		return true
+	if _resource_adapter == null:
+		return false
+	var reply := str(_resource_adapter.call("process_request", text))
+	return reply.is_empty() or _peer.send_text(reply) == OK
+
+
+# Takes several frames; the preview goes on meanwhile. A reply for a connection that has gone is dropped.
+func _send_pictures(request: Dictionary) -> void:
+	var peer := _peer
+	var reply: String = await _pictures.call("reply", request, _package_preview, _program_sequence)
+	if peer == _peer and peer != null and peer.send_text(reply) != OK:
+		preview_error.emit("The preview pictures could not be sent.")
 
 
 # #263: the previewed effect's counters, when they changed (once a second at most). Nothing is sent until a counter

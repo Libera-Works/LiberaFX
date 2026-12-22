@@ -46,6 +46,7 @@ public sealed class McpHost
         builder.Services.AddSingleton(previewAssets ?? new PreviewAssetStore(telemetry));
         builder.Services.AddSingleton(assetMetadata ?? new AssetMetadataStore());
         builder.Services.AddSingleton(playback ?? new EditorPlayback());
+        builder.Services.AddSingleton<PreviewPictureHistory>();
         var mcp = builder.Services.AddMcpServer()
             .WithHttpTransport(options => options.Stateless = true)
             .WithTools<LiberaFxMcpTools>()
@@ -59,6 +60,7 @@ public sealed class McpHost
             .WithTools<GameTagsMcpTools>()
             .WithTools<PreviewRangeMcpTools>()
             .WithTools<PreviewMotionMcpTools>()
+            .WithTools<PreviewPicturesMcpTools>()
             .WithTools<EffectNodeMcpTools>()
             .WithTools<RenderGraphPresetMcpTools>()
             .WithTools<AssetMcpTools>()
