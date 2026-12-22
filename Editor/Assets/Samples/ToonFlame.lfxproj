@@ -193,7 +193,7 @@
                   "Id": "f2a1087f-8f1c-40f0-b80a-d1b606f82c77",
                   "Kind": "CpuParticleStageEvent",
                   "Name": "Spawn",
-                  "X": 979,
+                  "X": 964,
                   "Y": 0,
                   "PortType": "Signal",
                   "PortCategory": "Signal",
@@ -210,8 +210,8 @@
                   "Id": "4e8e1c79-abf8-4728-bf38-de9d8d7b6eda",
                   "Kind": "CpuParticleAttributesOutput",
                   "Name": "Spawn output",
-                  "X": 1449,
-                  "Y": 171,
+                  "X": 1446,
+                  "Y": 183,
                   "PortType": "Signal",
                   "PortCategory": "Signal",
                   "Curve": null,
@@ -228,7 +228,7 @@
                   "Kind": "CpuParticleEmitterInput",
                   "Name": "Emitter input",
                   "X": 497,
-                  "Y": 224,
+                  "Y": 207,
                   "PortType": "Matrix",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -241,18 +241,28 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "0873c375-8807-4791-99af-cd5040200689",
-                  "Kind": "CpuParticleEmitterSphere",
-                  "Name": "Point shape",
-                  "X": 497,
-                  "Y": 0,
+                  "Id": "38e984dd-a3ac-4009-ab10-aeacf13f8771",
+                  "Kind": "EmitFromShape",
+                  "Name": "Emit from the sphere",
+                  "X": 964,
+                  "Y": 138,
                   "PortType": "FloatX3",
                   "PortCategory": "Parameter",
                   "Curve": null,
                   "ChildGraph": null,
                   "Parameters": [
                     {
-                      "Id": "center",
+                      "Id": "pointSet",
+                      "Type": "string",
+                      "Value": "Glow sphere"
+                    },
+                    {
+                      "Id": "pick",
+                      "Type": "string",
+                      "Value": "inside"
+                    },
+                    {
+                      "Id": "offset",
                       "Type": "vector3",
                       "Value": [
                         0,
@@ -261,28 +271,11 @@
                       ]
                     },
                     {
-                      "Id": "radius",
-                      "Type": "float",
-                      "Value": 0.02
+                      "Id": "followEmitter",
+                      "Type": "bool",
+                      "Value": true
                     }
                   ],
-                  "GroupAsset": null,
-                  "IsPolymorphic": false,
-                  "GroupOverrides": null,
-                  "SignalKeys": null,
-                  "KindDomain": "Cpu"
-                },
-                {
-                  "Id": "610a0eed-45f4-4575-ad6f-59ecd99b7e0d",
-                  "Kind": "TransformPoint",
-                  "Name": "Move with the emitter",
-                  "X": 979,
-                  "Y": 138,
-                  "PortType": "FloatX3",
-                  "PortCategory": "Parameter",
-                  "Curve": null,
-                  "ChildGraph": null,
-                  "Parameters": [],
                   "GroupAsset": null,
                   "IsPolymorphic": false,
                   "GroupOverrides": null,
@@ -294,7 +287,7 @@
                   "Kind": "RandomVector3",
                   "Name": "Velocity spread",
                   "X": 0,
-                  "Y": 482,
+                  "Y": 465,
                   "PortType": "FloatX3",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -335,7 +328,7 @@
                   "Kind": "AddVector3",
                   "Name": "Start velocity",
                   "X": 497,
-                  "Y": 482,
+                  "Y": 465,
                   "PortType": "FloatX3",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -361,8 +354,8 @@
                   "Id": "4558ace8-672d-479c-a0a9-ad920cdcb69e",
                   "Kind": "TransformDirection",
                   "Name": "Turn with the emitter",
-                  "X": 979,
-                  "Y": 300,
+                  "X": 964,
+                  "Y": 324,
                   "PortType": "FloatX3",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -378,8 +371,8 @@
                   "Id": "f685380e-6316-4a6d-91c4-cf4ede13cd77",
                   "Kind": "GraphGroup",
                   "Name": "Initialize Particle",
-                  "X": 979,
-                  "Y": 462,
+                  "X": 964,
+                  "Y": 486,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -1270,22 +1263,10 @@
                   "SourcePortId": "then"
                 },
                 {
-                  "SourceNodeId": "c6fd0e8d-ab3f-4406-8018-015e41a8e230",
-                  "TargetNodeId": "610a0eed-45f4-4575-ad6f-59ecd99b7e0d",
-                  "TargetPortId": "matrix",
-                  "SourcePortId": "matrix"
-                },
-                {
-                  "SourceNodeId": "0873c375-8807-4791-99af-cd5040200689",
-                  "TargetNodeId": "610a0eed-45f4-4575-ad6f-59ecd99b7e0d",
-                  "TargetPortId": "point",
-                  "SourcePortId": "value"
-                },
-                {
-                  "SourceNodeId": "610a0eed-45f4-4575-ad6f-59ecd99b7e0d",
+                  "SourceNodeId": "38e984dd-a3ac-4009-ab10-aeacf13f8771",
                   "TargetNodeId": "4e8e1c79-abf8-4728-bf38-de9d8d7b6eda",
                   "TargetPortId": "position",
-                  "SourcePortId": "value"
+                  "SourcePortId": "position"
                 },
                 {
                   "SourceNodeId": "d27c5451-eec0-4d7e-9ef3-cb99cbbf95b0",
@@ -3731,7 +3712,7 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "ac1d9524-24cf-17bb-d753-557c0a32d8bb",
+                                "Id": "92ad6057-1047-2a8d-2904-56c091931f45",
                                 "TimeSeconds": 0,
                                 "Value": 0,
                                 "InSlope": 0,
@@ -3739,7 +3720,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "5724e17c-e75d-d51b-569b-bf4f9e807bbf",
+                                "Id": "5fe5b125-16e8-9b3d-ab39-3d1a44b1ffb6",
                                 "TimeSeconds": 0.4,
                                 "Value": 0.1,
                                 "InSlope": 0,
@@ -3747,7 +3728,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "7361b04f-f574-8347-f85b-0371ca2313c4",
+                                "Id": "315c9ec1-7eee-f050-2e38-4113b389ad48",
                                 "TimeSeconds": 1,
                                 "Value": 0,
                                 "InSlope": 0,
@@ -4093,7 +4074,7 @@
       "Name": "Glow texture",
       "Kind": "ProceduralTexture",
       "X": 0,
-      "Y": 35,
+      "Y": 2,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -4321,7 +4302,7 @@
       "Name": "Small flame picture",
       "Kind": "ProceduralTexture",
       "X": 0,
-      "Y": 173,
+      "Y": 140,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -5151,7 +5132,7 @@
       "Name": "Small flame material",
       "Kind": "ProceduralMaterial",
       "X": 380,
-      "Y": 208,
+      "Y": 201,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -5494,7 +5475,7 @@
                   "Id": "440dab9c-e56d-479e-b582-34df4e06458c",
                   "Kind": "CpuParticleStageEvent",
                   "Name": "Spawn",
-                  "X": 1104,
+                  "X": 964,
                   "Y": 0,
                   "PortType": "Signal",
                   "PortCategory": "Signal",
@@ -5511,8 +5492,8 @@
                   "Id": "004553b6-f1d9-4129-8ea6-844b404761a5",
                   "Kind": "CpuParticleAttributesOutput",
                   "Name": "Spawn output",
-                  "X": 1574,
-                  "Y": 171,
+                  "X": 1446,
+                  "Y": 183,
                   "PortType": "Signal",
                   "PortCategory": "Signal",
                   "Curve": null,
@@ -5529,7 +5510,7 @@
                   "Kind": "CpuParticleEmitterInput",
                   "Name": "Emitter input",
                   "X": 497,
-                  "Y": 213,
+                  "Y": 207,
                   "PortType": "Matrix",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -5542,76 +5523,41 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "8dd24a8d-dca2-400b-8520-da90465a8e19",
-                  "Kind": "CpuParticleEmitterCircle",
-                  "Name": "Circle shape",
-                  "X": 0,
-                  "Y": 75,
-                  "PortType": "FloatX3",
-                  "PortCategory": "Parameter",
-                  "Curve": null,
-                  "ChildGraph": null,
-                  "Parameters": [
-                    {
-                      "Id": "center",
-                      "Type": "vector3",
-                      "Value": [
-                        0,
-                        0,
-                        -0.42
-                      ]
-                    },
-                    {
-                      "Id": "radius",
-                      "Type": "float",
-                      "Value": 0.85
-                    }
-                  ],
-                  "GroupAsset": null,
-                  "IsPolymorphic": false,
-                  "GroupOverrides": null,
-                  "SignalKeys": null,
-                  "KindDomain": "Cpu"
-                },
-                {
-                  "Id": "f0ceca7c-adb2-46be-bbc9-2d5bb4dca9f2",
-                  "Kind": "QuaternionRotateVector",
-                  "Name": "Laid on the ground",
-                  "X": 497,
-                  "Y": 20,
-                  "PortType": "FloatX3",
-                  "PortCategory": "Parameter",
-                  "Curve": null,
-                  "ChildGraph": null,
-                  "Parameters": [
-                    {
-                      "Id": "q",
-                      "Type": "vector4",
-                      "Value": [
-                        0.7071067811865476,
-                        0,
-                        0,
-                        0.7071067811865476
-                      ]
-                    }
-                  ],
-                  "GroupAsset": null,
-                  "IsPolymorphic": false,
-                  "GroupOverrides": null,
-                  "SignalKeys": null,
-                  "KindDomain": "Cpu"
-                },
-                {
-                  "Id": "70f6f4a2-a559-43f9-8b0d-f54d7c1001e5",
-                  "Kind": "TransformPoint",
-                  "Name": "Move with the emitter",
-                  "X": 1104,
+                  "Id": "b4170467-1a12-4852-a53c-622d4ed66260",
+                  "Kind": "EmitFromShape",
+                  "Name": "Emit from the circle",
+                  "X": 964,
                   "Y": 138,
                   "PortType": "FloatX3",
                   "PortCategory": "Parameter",
                   "Curve": null,
                   "ChildGraph": null,
-                  "Parameters": [],
+                  "Parameters": [
+                    {
+                      "Id": "pointSet",
+                      "Type": "string",
+                      "Value": "Small flames circle"
+                    },
+                    {
+                      "Id": "pick",
+                      "Type": "string",
+                      "Value": "edge"
+                    },
+                    {
+                      "Id": "offset",
+                      "Type": "vector3",
+                      "Value": [
+                        0,
+                        0.42,
+                        0
+                      ]
+                    },
+                    {
+                      "Id": "followEmitter",
+                      "Type": "bool",
+                      "Value": true
+                    }
+                  ],
                   "GroupAsset": null,
                   "IsPolymorphic": false,
                   "GroupOverrides": null,
@@ -5623,7 +5569,7 @@
                   "Kind": "RandomVector3",
                   "Name": "Velocity spread",
                   "X": 0,
-                  "Y": 471,
+                  "Y": 465,
                   "PortType": "FloatX3",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -5664,7 +5610,7 @@
                   "Kind": "AddVector3",
                   "Name": "Start velocity",
                   "X": 497,
-                  "Y": 471,
+                  "Y": 465,
                   "PortType": "FloatX3",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -5690,8 +5636,8 @@
                   "Id": "24d62d6a-4207-4b20-b6e9-2e8368418079",
                   "Kind": "TransformDirection",
                   "Name": "Turn with the emitter",
-                  "X": 1104,
-                  "Y": 300,
+                  "X": 964,
+                  "Y": 324,
                   "PortType": "FloatX3",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -5707,8 +5653,8 @@
                   "Id": "4eac0b1c-c56b-455d-916d-9594114accdd",
                   "Kind": "GraphGroup",
                   "Name": "Initialize Particle",
-                  "X": 1104,
-                  "Y": 462,
+                  "X": 964,
+                  "Y": 486,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -6599,28 +6545,10 @@
                   "SourcePortId": "then"
                 },
                 {
-                  "SourceNodeId": "8dd24a8d-dca2-400b-8520-da90465a8e19",
-                  "TargetNodeId": "f0ceca7c-adb2-46be-bbc9-2d5bb4dca9f2",
-                  "TargetPortId": "vector",
-                  "SourcePortId": "value"
-                },
-                {
-                  "SourceNodeId": "54d64e69-1885-474b-9604-bd68eb70c486",
-                  "TargetNodeId": "70f6f4a2-a559-43f9-8b0d-f54d7c1001e5",
-                  "TargetPortId": "matrix",
-                  "SourcePortId": "matrix"
-                },
-                {
-                  "SourceNodeId": "f0ceca7c-adb2-46be-bbc9-2d5bb4dca9f2",
-                  "TargetNodeId": "70f6f4a2-a559-43f9-8b0d-f54d7c1001e5",
-                  "TargetPortId": "point",
-                  "SourcePortId": "value"
-                },
-                {
-                  "SourceNodeId": "70f6f4a2-a559-43f9-8b0d-f54d7c1001e5",
+                  "SourceNodeId": "b4170467-1a12-4852-a53c-622d4ed66260",
                   "TargetNodeId": "004553b6-f1d9-4129-8ea6-844b404761a5",
                   "TargetPortId": "position",
-                  "SourcePortId": "value"
+                  "SourcePortId": "position"
                 },
                 {
                   "SourceNodeId": "c6a4df42-7089-40b8-b4a0-8033eeccd3d9",
@@ -9066,7 +8994,7 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "52bcecf6-46be-366a-3b45-6a3c564d0510",
+                                "Id": "3b735b3f-ebee-5014-a039-e731ae284a8c",
                                 "TimeSeconds": 0,
                                 "Value": 1,
                                 "InSlope": 0,
@@ -9074,7 +9002,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "fd5812d6-3e7b-5c01-9865-27c1af3e2c11",
+                                "Id": "7dfe7d23-08eb-3710-0815-95a135ca9935",
                                 "TimeSeconds": 1,
                                 "Value": 1,
                                 "InSlope": 0,
@@ -9420,7 +9348,7 @@
       "Name": "Flame picture",
       "Kind": "ProceduralTexture",
       "X": 0,
-      "Y": 608,
+      "Y": 706,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -11139,7 +11067,7 @@
       "Name": "Flame material",
       "Kind": "ProceduralMaterial",
       "X": 380,
-      "Y": 608,
+      "Y": 601,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -11482,7 +11410,7 @@
                   "Id": "ed457661-9010-4b88-9278-60fe51183c03",
                   "Kind": "CpuParticleStageEvent",
                   "Name": "Spawn",
-                  "X": 979,
+                  "X": 964,
                   "Y": 0,
                   "PortType": "Signal",
                   "PortCategory": "Signal",
@@ -11499,8 +11427,8 @@
                   "Id": "6aaf9671-7903-4c6d-920a-a0bdc2820ed6",
                   "Kind": "CpuParticleAttributesOutput",
                   "Name": "Spawn output",
-                  "X": 1449,
-                  "Y": 171,
+                  "X": 1446,
+                  "Y": 183,
                   "PortType": "Signal",
                   "PortCategory": "Signal",
                   "Curve": null,
@@ -11517,7 +11445,7 @@
                   "Kind": "CpuParticleEmitterInput",
                   "Name": "Emitter input",
                   "X": 497,
-                  "Y": 224,
+                  "Y": 207,
                   "PortType": "Matrix",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -11530,18 +11458,28 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "82a47669-9731-4767-ae41-5845c491b53e",
-                  "Kind": "CpuParticleEmitterSphere",
-                  "Name": "Point shape",
-                  "X": 497,
-                  "Y": 0,
+                  "Id": "a930aee7-f7d8-4b13-9b5e-21341f57a6d3",
+                  "Kind": "EmitFromShape",
+                  "Name": "Emit from the sphere",
+                  "X": 964,
+                  "Y": 138,
                   "PortType": "FloatX3",
                   "PortCategory": "Parameter",
                   "Curve": null,
                   "ChildGraph": null,
                   "Parameters": [
                     {
-                      "Id": "center",
+                      "Id": "pointSet",
+                      "Type": "string",
+                      "Value": "Flame sphere"
+                    },
+                    {
+                      "Id": "pick",
+                      "Type": "string",
+                      "Value": "inside"
+                    },
+                    {
+                      "Id": "offset",
                       "Type": "vector3",
                       "Value": [
                         0,
@@ -11550,28 +11488,11 @@
                       ]
                     },
                     {
-                      "Id": "radius",
-                      "Type": "float",
-                      "Value": 0.02
+                      "Id": "followEmitter",
+                      "Type": "bool",
+                      "Value": true
                     }
                   ],
-                  "GroupAsset": null,
-                  "IsPolymorphic": false,
-                  "GroupOverrides": null,
-                  "SignalKeys": null,
-                  "KindDomain": "Cpu"
-                },
-                {
-                  "Id": "a43589b6-5c30-4724-9bc2-2b140f742de9",
-                  "Kind": "TransformPoint",
-                  "Name": "Move with the emitter",
-                  "X": 979,
-                  "Y": 138,
-                  "PortType": "FloatX3",
-                  "PortCategory": "Parameter",
-                  "Curve": null,
-                  "ChildGraph": null,
-                  "Parameters": [],
                   "GroupAsset": null,
                   "IsPolymorphic": false,
                   "GroupOverrides": null,
@@ -11583,7 +11504,7 @@
                   "Kind": "RandomVector3",
                   "Name": "Velocity spread",
                   "X": 0,
-                  "Y": 482,
+                  "Y": 465,
                   "PortType": "FloatX3",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -11624,7 +11545,7 @@
                   "Kind": "AddVector3",
                   "Name": "Start velocity",
                   "X": 497,
-                  "Y": 482,
+                  "Y": 465,
                   "PortType": "FloatX3",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -11650,8 +11571,8 @@
                   "Id": "a91646e6-90b3-4fec-a0bc-50874a8e9bcd",
                   "Kind": "TransformDirection",
                   "Name": "Turn with the emitter",
-                  "X": 979,
-                  "Y": 300,
+                  "X": 964,
+                  "Y": 324,
                   "PortType": "FloatX3",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -11667,8 +11588,8 @@
                   "Id": "faaf9c88-0c55-413f-8895-b9110328fac4",
                   "Kind": "GraphGroup",
                   "Name": "Initialize Particle",
-                  "X": 979,
-                  "Y": 462,
+                  "X": 964,
+                  "Y": 486,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -12559,22 +12480,10 @@
                   "SourcePortId": "then"
                 },
                 {
-                  "SourceNodeId": "a5884220-9222-4e68-a516-a5d2a9657809",
-                  "TargetNodeId": "a43589b6-5c30-4724-9bc2-2b140f742de9",
-                  "TargetPortId": "matrix",
-                  "SourcePortId": "matrix"
-                },
-                {
-                  "SourceNodeId": "82a47669-9731-4767-ae41-5845c491b53e",
-                  "TargetNodeId": "a43589b6-5c30-4724-9bc2-2b140f742de9",
-                  "TargetPortId": "point",
-                  "SourcePortId": "value"
-                },
-                {
-                  "SourceNodeId": "a43589b6-5c30-4724-9bc2-2b140f742de9",
+                  "SourceNodeId": "a930aee7-f7d8-4b13-9b5e-21341f57a6d3",
                   "TargetNodeId": "6aaf9671-7903-4c6d-920a-a0bdc2820ed6",
                   "TargetPortId": "position",
-                  "SourcePortId": "value"
+                  "SourcePortId": "position"
                 },
                 {
                   "SourceNodeId": "9eea25e4-25f3-41e0-909b-934f4ffc3bdc",
@@ -15020,7 +14929,7 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "f10e450c-6a36-0b8d-342d-9335124357d5",
+                                "Id": "4bfd0d76-7ee0-5663-0fdd-2871a511a912",
                                 "TimeSeconds": 0,
                                 "Value": 1,
                                 "InSlope": 0,
@@ -15028,7 +14937,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "b16af8ba-8d81-dd82-1b08-0d8005b97cd5",
+                                "Id": "8a10c0dc-fa33-c496-b0c0-f820d78d46f2",
                                 "TimeSeconds": 1,
                                 "Value": 1,
                                 "InSlope": 0,
@@ -15374,7 +15283,7 @@
       "Name": "Embers",
       "Kind": "CpuParticle",
       "X": 380,
-      "Y": 360,
+      "Y": 353,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -15554,7 +15463,7 @@
                   "Id": "841fb0d0-e2a9-4e20-9cbf-eeec5a3914c8",
                   "Kind": "CpuParticleStageEvent",
                   "Name": "Spawn",
-                  "X": 979,
+                  "X": 964,
                   "Y": 0,
                   "PortType": "Signal",
                   "PortCategory": "Signal",
@@ -15571,8 +15480,8 @@
                   "Id": "f76ca1c8-6bb1-4d21-ad75-670edf9ec58a",
                   "Kind": "CpuParticleAttributesOutput",
                   "Name": "Spawn output",
-                  "X": 1449,
-                  "Y": 171,
+                  "X": 1446,
+                  "Y": 183,
                   "PortType": "Signal",
                   "PortCategory": "Signal",
                   "Curve": null,
@@ -15589,7 +15498,7 @@
                   "Kind": "CpuParticleEmitterInput",
                   "Name": "Emitter input",
                   "X": 497,
-                  "Y": 224,
+                  "Y": 207,
                   "PortType": "Matrix",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -15602,18 +15511,28 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "53bae9db-0941-4ad0-957b-9ee18fa0b5f3",
-                  "Kind": "CpuParticleEmitterBox",
-                  "Name": "Box shape",
-                  "X": 497,
-                  "Y": 0,
+                  "Id": "c6bb2b60-c2f7-449c-a35c-eea927081d3e",
+                  "Kind": "EmitFromShape",
+                  "Name": "Emit from the box",
+                  "X": 964,
+                  "Y": 138,
                   "PortType": "FloatX3",
                   "PortCategory": "Parameter",
                   "Curve": null,
                   "ChildGraph": null,
                   "Parameters": [
                     {
-                      "Id": "center",
+                      "Id": "pointSet",
+                      "Type": "string",
+                      "Value": "Embers box"
+                    },
+                    {
+                      "Id": "pick",
+                      "Type": "string",
+                      "Value": "inside"
+                    },
+                    {
+                      "Id": "offset",
                       "Type": "vector3",
                       "Value": [
                         0,
@@ -15622,32 +15541,11 @@
                       ]
                     },
                     {
-                      "Id": "extent",
-                      "Type": "vector3",
-                      "Value": [
-                        0.85,
-                        0.3,
-                        0.2
-                      ]
+                      "Id": "followEmitter",
+                      "Type": "bool",
+                      "Value": true
                     }
                   ],
-                  "GroupAsset": null,
-                  "IsPolymorphic": false,
-                  "GroupOverrides": null,
-                  "SignalKeys": null,
-                  "KindDomain": "Cpu"
-                },
-                {
-                  "Id": "4bf8bb45-f11c-4103-91a6-feae6b080e7d",
-                  "Kind": "TransformPoint",
-                  "Name": "Move with the emitter",
-                  "X": 979,
-                  "Y": 138,
-                  "PortType": "FloatX3",
-                  "PortCategory": "Parameter",
-                  "Curve": null,
-                  "ChildGraph": null,
-                  "Parameters": [],
                   "GroupAsset": null,
                   "IsPolymorphic": false,
                   "GroupOverrides": null,
@@ -15659,7 +15557,7 @@
                   "Kind": "RandomVector3",
                   "Name": "Velocity spread",
                   "X": 0,
-                  "Y": 482,
+                  "Y": 465,
                   "PortType": "FloatX3",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -15700,7 +15598,7 @@
                   "Kind": "AddVector3",
                   "Name": "Start velocity",
                   "X": 497,
-                  "Y": 482,
+                  "Y": 465,
                   "PortType": "FloatX3",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -15726,8 +15624,8 @@
                   "Id": "202d715e-b246-4fc4-80c1-11ecbde93d55",
                   "Kind": "TransformDirection",
                   "Name": "Turn with the emitter",
-                  "X": 979,
-                  "Y": 300,
+                  "X": 964,
+                  "Y": 324,
                   "PortType": "FloatX3",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -15743,8 +15641,8 @@
                   "Id": "6e4606fc-cf1c-4749-92e0-e70abb00a104",
                   "Kind": "GraphGroup",
                   "Name": "Initialize Particle",
-                  "X": 979,
-                  "Y": 462,
+                  "X": 964,
+                  "Y": 486,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -16635,22 +16533,10 @@
                   "SourcePortId": "then"
                 },
                 {
-                  "SourceNodeId": "583946e2-d851-4085-995a-bff5f6b7751a",
-                  "TargetNodeId": "4bf8bb45-f11c-4103-91a6-feae6b080e7d",
-                  "TargetPortId": "matrix",
-                  "SourcePortId": "matrix"
-                },
-                {
-                  "SourceNodeId": "53bae9db-0941-4ad0-957b-9ee18fa0b5f3",
-                  "TargetNodeId": "4bf8bb45-f11c-4103-91a6-feae6b080e7d",
-                  "TargetPortId": "point",
-                  "SourcePortId": "value"
-                },
-                {
-                  "SourceNodeId": "4bf8bb45-f11c-4103-91a6-feae6b080e7d",
+                  "SourceNodeId": "c6bb2b60-c2f7-449c-a35c-eea927081d3e",
                   "TargetNodeId": "f76ca1c8-6bb1-4d21-ad75-670edf9ec58a",
                   "TargetPortId": "position",
-                  "SourcePortId": "value"
+                  "SourcePortId": "position"
                 },
                 {
                   "SourceNodeId": "a0ac4a8c-49f0-43a3-9fb4-71a6ea636e22",
@@ -19775,7 +19661,7 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "f777434c-c0c5-d2e7-eaff-064d7031fe94",
+                                "Id": "a3b567c0-ba4e-b66b-0e2e-ff43fc8d23d4",
                                 "TimeSeconds": 0,
                                 "Value": 1,
                                 "InSlope": 0,
@@ -19783,7 +19669,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "de086109-a60b-a848-93f9-1cfdf7c5339e",
+                                "Id": "f83dc750-1bbb-b63f-ad30-8acaac34c643",
                                 "TimeSeconds": 1,
                                 "Value": 1,
                                 "InSlope": 0,
@@ -20147,7 +20033,7 @@
       "Name": "Embers material",
       "Kind": "ProceduralMaterial",
       "X": 0,
-      "Y": 449,
+      "Y": 416,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -20415,9 +20301,665 @@
       "Name": "Owner Matrix",
       "Kind": "OwnerMatrix",
       "X": 0,
-      "Y": 311,
+      "Y": 278,
       "Curve": null,
       "ChildGraph": null,
+      "Parameters": null,
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "9ad4d780-0a86-4161-9580-8458feabdb6c",
+      "Name": "Attribute Graph",
+      "Kind": "AttributeLayer",
+      "X": 0,
+      "Y": 568,
+      "Curve": null,
+      "ChildGraph": {
+        "Nodes": [
+          {
+            "Id": "0fa980ac-2f90-4a5b-8cc9-e042b30075de",
+            "Kind": "ProceduralModel",
+            "Name": "Procedural Model",
+            "X": 0,
+            "Y": 0,
+            "PortType": "Model",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": {
+              "Nodes": [
+                {
+                  "Id": "8463e2bf-6d55-30dd-2b78-d13b2f224139",
+                  "Kind": "GeometryShape",
+                  "Name": "Geometry Shape",
+                  "X": 0,
+                  "Y": 0,
+                  "PortType": "Geometry",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [
+                    {
+                      "Id": "shape",
+                      "Type": "string",
+                      "Value": "Sphere"
+                    },
+                    {
+                      "Id": "segmentsU",
+                      "Type": "int",
+                      "Value": 32
+                    },
+                    {
+                      "Id": "segmentsV",
+                      "Type": "int",
+                      "Value": 16
+                    },
+                    {
+                      "Id": "size",
+                      "Type": "vector3",
+                      "Value": [
+                        0.04,
+                        0.04,
+                        0.04
+                      ]
+                    },
+                    {
+                      "Id": "innerRadius",
+                      "Type": "float",
+                      "Value": 0.6
+                    },
+                    {
+                      "Id": "sweepDegrees",
+                      "Type": "float",
+                      "Value": 360
+                    },
+                    {
+                      "Id": "turns",
+                      "Type": "float",
+                      "Value": 2
+                    },
+                    {
+                      "Id": "tubeRadius",
+                      "Type": "float",
+                      "Value": 0.1
+                    },
+                    {
+                      "Id": "capped",
+                      "Type": "bool",
+                      "Value": true
+                    },
+                    {
+                      "Id": "pivotMode",
+                      "Type": "string",
+                      "Value": "Center"
+                    },
+                    {
+                      "Id": "pivot",
+                      "Type": "vector3",
+                      "Value": [
+                        0,
+                        0,
+                        0
+                      ]
+                    },
+                    {
+                      "Id": "pivotVertex",
+                      "Type": "int",
+                      "Value": 0
+                    }
+                  ],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "a355bde6-051a-01ab-c970-96c318c31677",
+                  "Kind": "GeometryResult",
+                  "Name": "Geometry Result",
+                  "X": 462,
+                  "Y": 0,
+                  "PortType": "Geometry",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                }
+              ],
+              "Connections": [
+                {
+                  "SourceNodeId": "8463e2bf-6d55-30dd-2b78-d13b2f224139",
+                  "TargetNodeId": "a355bde6-051a-01ab-c970-96c318c31677",
+                  "TargetPortId": "geometry",
+                  "SourcePortId": "value"
+                }
+              ],
+              "ExposedItems": null,
+              "AutoDestroyWhenIdle": true,
+              "WarmupTime": 0,
+              "WarmupFps": 60,
+              "FixedStepRate": 0,
+              "FixedStepMaxSteps": 4,
+              "FixedSeed": null,
+              "GameTags": null,
+              "CurveLut": null,
+              "PreviewRange": null,
+              "PreviewMotion": null,
+              "ResourceIdentities": null,
+              "TargetEngines": null,
+              "SortGroups": null,
+              "LodLevels": null,
+              "RenderView": null,
+              "AssetId": null,
+              "EndWhenIdle": false
+            },
+            "Parameters": [
+              {
+                "Id": "pointSetName",
+                "Type": "string",
+                "Value": "Glow sphere"
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "4c9eda93-030f-48bb-a03a-596cc5fbc7af",
+            "Kind": "ProceduralModel",
+            "Name": "Procedural Model",
+            "X": 0,
+            "Y": 140,
+            "PortType": "Model",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": {
+              "Nodes": [
+                {
+                  "Id": "8e2b5d2b-5719-5f0e-5d48-f733ce5bf622",
+                  "Kind": "GeometryShape",
+                  "Name": "Geometry Shape",
+                  "X": 0,
+                  "Y": 0,
+                  "PortType": "Geometry",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [
+                    {
+                      "Id": "shape",
+                      "Type": "string",
+                      "Value": "Disk"
+                    },
+                    {
+                      "Id": "segmentsU",
+                      "Type": "int",
+                      "Value": 32
+                    },
+                    {
+                      "Id": "segmentsV",
+                      "Type": "int",
+                      "Value": 4
+                    },
+                    {
+                      "Id": "size",
+                      "Type": "vector3",
+                      "Value": [
+                        1.7,
+                        1,
+                        1.7
+                      ]
+                    },
+                    {
+                      "Id": "innerRadius",
+                      "Type": "float",
+                      "Value": 0.6
+                    },
+                    {
+                      "Id": "sweepDegrees",
+                      "Type": "float",
+                      "Value": 360
+                    },
+                    {
+                      "Id": "turns",
+                      "Type": "float",
+                      "Value": 2
+                    },
+                    {
+                      "Id": "tubeRadius",
+                      "Type": "float",
+                      "Value": 0.1
+                    },
+                    {
+                      "Id": "capped",
+                      "Type": "bool",
+                      "Value": true
+                    },
+                    {
+                      "Id": "pivotMode",
+                      "Type": "string",
+                      "Value": "Center"
+                    },
+                    {
+                      "Id": "pivot",
+                      "Type": "vector3",
+                      "Value": [
+                        0,
+                        0,
+                        0
+                      ]
+                    },
+                    {
+                      "Id": "pivotVertex",
+                      "Type": "int",
+                      "Value": 0
+                    }
+                  ],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "b57c5389-21e0-cf26-d490-ce5f1c77520f",
+                  "Kind": "GeometryResult",
+                  "Name": "Geometry Result",
+                  "X": 462,
+                  "Y": 0,
+                  "PortType": "Geometry",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                }
+              ],
+              "Connections": [
+                {
+                  "SourceNodeId": "8e2b5d2b-5719-5f0e-5d48-f733ce5bf622",
+                  "TargetNodeId": "b57c5389-21e0-cf26-d490-ce5f1c77520f",
+                  "TargetPortId": "geometry",
+                  "SourcePortId": "value"
+                }
+              ],
+              "ExposedItems": null,
+              "AutoDestroyWhenIdle": true,
+              "WarmupTime": 0,
+              "WarmupFps": 60,
+              "FixedStepRate": 0,
+              "FixedStepMaxSteps": 4,
+              "FixedSeed": null,
+              "GameTags": null,
+              "CurveLut": null,
+              "PreviewRange": null,
+              "PreviewMotion": null,
+              "ResourceIdentities": null,
+              "TargetEngines": null,
+              "SortGroups": null,
+              "LodLevels": null,
+              "RenderView": null,
+              "AssetId": null,
+              "EndWhenIdle": false
+            },
+            "Parameters": [
+              {
+                "Id": "pointSetName",
+                "Type": "string",
+                "Value": "Small flames circle"
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "dac24fd3-186f-4661-8dc7-976c62adaffc",
+            "Kind": "ProceduralModel",
+            "Name": "Procedural Model",
+            "X": 0,
+            "Y": 280,
+            "PortType": "Model",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": {
+              "Nodes": [
+                {
+                  "Id": "63a5eaa9-0156-5843-7c9a-6cb301a40e21",
+                  "Kind": "GeometryShape",
+                  "Name": "Geometry Shape",
+                  "X": 0,
+                  "Y": 0,
+                  "PortType": "Geometry",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [
+                    {
+                      "Id": "shape",
+                      "Type": "string",
+                      "Value": "Sphere"
+                    },
+                    {
+                      "Id": "segmentsU",
+                      "Type": "int",
+                      "Value": 32
+                    },
+                    {
+                      "Id": "segmentsV",
+                      "Type": "int",
+                      "Value": 16
+                    },
+                    {
+                      "Id": "size",
+                      "Type": "vector3",
+                      "Value": [
+                        0.04,
+                        0.04,
+                        0.04
+                      ]
+                    },
+                    {
+                      "Id": "innerRadius",
+                      "Type": "float",
+                      "Value": 0.6
+                    },
+                    {
+                      "Id": "sweepDegrees",
+                      "Type": "float",
+                      "Value": 360
+                    },
+                    {
+                      "Id": "turns",
+                      "Type": "float",
+                      "Value": 2
+                    },
+                    {
+                      "Id": "tubeRadius",
+                      "Type": "float",
+                      "Value": 0.1
+                    },
+                    {
+                      "Id": "capped",
+                      "Type": "bool",
+                      "Value": true
+                    },
+                    {
+                      "Id": "pivotMode",
+                      "Type": "string",
+                      "Value": "Center"
+                    },
+                    {
+                      "Id": "pivot",
+                      "Type": "vector3",
+                      "Value": [
+                        0,
+                        0,
+                        0
+                      ]
+                    },
+                    {
+                      "Id": "pivotVertex",
+                      "Type": "int",
+                      "Value": 0
+                    }
+                  ],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "088dff4e-e230-f23d-7564-3e7ae136e99e",
+                  "Kind": "GeometryResult",
+                  "Name": "Geometry Result",
+                  "X": 462,
+                  "Y": 0,
+                  "PortType": "Geometry",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                }
+              ],
+              "Connections": [
+                {
+                  "SourceNodeId": "63a5eaa9-0156-5843-7c9a-6cb301a40e21",
+                  "TargetNodeId": "088dff4e-e230-f23d-7564-3e7ae136e99e",
+                  "TargetPortId": "geometry",
+                  "SourcePortId": "value"
+                }
+              ],
+              "ExposedItems": null,
+              "AutoDestroyWhenIdle": true,
+              "WarmupTime": 0,
+              "WarmupFps": 60,
+              "FixedStepRate": 0,
+              "FixedStepMaxSteps": 4,
+              "FixedSeed": null,
+              "GameTags": null,
+              "CurveLut": null,
+              "PreviewRange": null,
+              "PreviewMotion": null,
+              "ResourceIdentities": null,
+              "TargetEngines": null,
+              "SortGroups": null,
+              "LodLevels": null,
+              "RenderView": null,
+              "AssetId": null,
+              "EndWhenIdle": false
+            },
+            "Parameters": [
+              {
+                "Id": "pointSetName",
+                "Type": "string",
+                "Value": "Flame sphere"
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "b82a52b2-3663-4414-8f20-0e51dd6be581",
+            "Kind": "ProceduralModel",
+            "Name": "Procedural Model",
+            "X": 0,
+            "Y": 420,
+            "PortType": "Model",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": {
+              "Nodes": [
+                {
+                  "Id": "a5367dc5-ac6d-060e-a256-ede6a4f325eb",
+                  "Kind": "GeometryShape",
+                  "Name": "Geometry Shape",
+                  "X": 0,
+                  "Y": 0,
+                  "PortType": "Geometry",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [
+                    {
+                      "Id": "shape",
+                      "Type": "string",
+                      "Value": "Box"
+                    },
+                    {
+                      "Id": "segmentsU",
+                      "Type": "int",
+                      "Value": 1
+                    },
+                    {
+                      "Id": "segmentsV",
+                      "Type": "int",
+                      "Value": 1
+                    },
+                    {
+                      "Id": "size",
+                      "Type": "vector3",
+                      "Value": [
+                        1.7,
+                        0.6,
+                        0.4
+                      ]
+                    },
+                    {
+                      "Id": "innerRadius",
+                      "Type": "float",
+                      "Value": 0.6
+                    },
+                    {
+                      "Id": "sweepDegrees",
+                      "Type": "float",
+                      "Value": 360
+                    },
+                    {
+                      "Id": "turns",
+                      "Type": "float",
+                      "Value": 2
+                    },
+                    {
+                      "Id": "tubeRadius",
+                      "Type": "float",
+                      "Value": 0.1
+                    },
+                    {
+                      "Id": "capped",
+                      "Type": "bool",
+                      "Value": true
+                    },
+                    {
+                      "Id": "pivotMode",
+                      "Type": "string",
+                      "Value": "Center"
+                    },
+                    {
+                      "Id": "pivot",
+                      "Type": "vector3",
+                      "Value": [
+                        0,
+                        0,
+                        0
+                      ]
+                    },
+                    {
+                      "Id": "pivotVertex",
+                      "Type": "int",
+                      "Value": 0
+                    }
+                  ],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "8ed9e299-d9c0-f2bd-686c-88c4e618f73d",
+                  "Kind": "GeometryResult",
+                  "Name": "Geometry Result",
+                  "X": 462,
+                  "Y": 0,
+                  "PortType": "Geometry",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                }
+              ],
+              "Connections": [
+                {
+                  "SourceNodeId": "a5367dc5-ac6d-060e-a256-ede6a4f325eb",
+                  "TargetNodeId": "8ed9e299-d9c0-f2bd-686c-88c4e618f73d",
+                  "TargetPortId": "geometry",
+                  "SourcePortId": "value"
+                }
+              ],
+              "ExposedItems": null,
+              "AutoDestroyWhenIdle": true,
+              "WarmupTime": 0,
+              "WarmupFps": 60,
+              "FixedStepRate": 0,
+              "FixedStepMaxSteps": 4,
+              "FixedSeed": null,
+              "GameTags": null,
+              "CurveLut": null,
+              "PreviewRange": null,
+              "PreviewMotion": null,
+              "ResourceIdentities": null,
+              "TargetEngines": null,
+              "SortGroups": null,
+              "LodLevels": null,
+              "RenderView": null,
+              "AssetId": null,
+              "EndWhenIdle": false
+            },
+            "Parameters": [
+              {
+                "Id": "pointSetName",
+                "Type": "string",
+                "Value": "Embers box"
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          }
+        ],
+        "Connections": [],
+        "ExposedItems": null,
+        "AutoDestroyWhenIdle": true,
+        "WarmupTime": 0,
+        "WarmupFps": 60,
+        "FixedStepRate": 0,
+        "FixedStepMaxSteps": 4,
+        "FixedSeed": null,
+        "GameTags": null,
+        "CurveLut": null,
+        "PreviewRange": null,
+        "PreviewMotion": null,
+        "ResourceIdentities": null,
+        "TargetEngines": null,
+        "SortGroups": null,
+        "LodLevels": null,
+        "RenderView": null,
+        "AssetId": null,
+        "EndWhenIdle": false
+      },
       "Parameters": null,
       "GroupAsset": null,
       "IsPolymorphic": false,
@@ -20494,13 +21036,13 @@
     }
   ],
   "History": {
-    "RootId": "6a1d96ea-3a78-4952-95a8-e9b253a3282c",
-    "CurrentNodeId": "6a1d96ea-3a78-4952-95a8-e9b253a3282c",
-    "TimelineRevisionId": "6aea9621-cf5e-453f-a015-184f996d8acd",
+    "RootId": "13e4da26-1de8-4f0c-89b5-b3705e7f9faa",
+    "CurrentNodeId": "13e4da26-1de8-4f0c-89b5-b3705e7f9faa",
+    "TimelineRevisionId": "db96f93f-bd00-4281-b534-ddde8f4ac328",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "6a1d96ea-3a78-4952-95a8-e9b253a3282c",
+        "Id": "13e4da26-1de8-4f0c-89b5-b3705e7f9faa",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "Start",
@@ -20695,7 +21237,7 @@
                           "Id": "f2a1087f-8f1c-40f0-b80a-d1b606f82c77",
                           "Kind": "CpuParticleStageEvent",
                           "Name": "Spawn",
-                          "X": 979,
+                          "X": 964,
                           "Y": 0,
                           "PortType": "Signal",
                           "PortCategory": "Signal",
@@ -20712,8 +21254,8 @@
                           "Id": "4e8e1c79-abf8-4728-bf38-de9d8d7b6eda",
                           "Kind": "CpuParticleAttributesOutput",
                           "Name": "Spawn output",
-                          "X": 1449,
-                          "Y": 171,
+                          "X": 1446,
+                          "Y": 183,
                           "PortType": "Signal",
                           "PortCategory": "Signal",
                           "Curve": null,
@@ -20730,7 +21272,7 @@
                           "Kind": "CpuParticleEmitterInput",
                           "Name": "Emitter input",
                           "X": 497,
-                          "Y": 224,
+                          "Y": 207,
                           "PortType": "Matrix",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -20743,18 +21285,28 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "0873c375-8807-4791-99af-cd5040200689",
-                          "Kind": "CpuParticleEmitterSphere",
-                          "Name": "Point shape",
-                          "X": 497,
-                          "Y": 0,
+                          "Id": "38e984dd-a3ac-4009-ab10-aeacf13f8771",
+                          "Kind": "EmitFromShape",
+                          "Name": "Emit from the sphere",
+                          "X": 964,
+                          "Y": 138,
                           "PortType": "FloatX3",
                           "PortCategory": "Parameter",
                           "Curve": null,
                           "ChildGraph": null,
                           "Parameters": [
                             {
-                              "Id": "center",
+                              "Id": "pointSet",
+                              "Type": "string",
+                              "Value": "Glow sphere"
+                            },
+                            {
+                              "Id": "pick",
+                              "Type": "string",
+                              "Value": "inside"
+                            },
+                            {
+                              "Id": "offset",
                               "Type": "vector3",
                               "Value": [
                                 0,
@@ -20763,28 +21315,11 @@
                               ]
                             },
                             {
-                              "Id": "radius",
-                              "Type": "float",
-                              "Value": 0.02
+                              "Id": "followEmitter",
+                              "Type": "bool",
+                              "Value": true
                             }
                           ],
-                          "GroupAsset": null,
-                          "IsPolymorphic": false,
-                          "GroupOverrides": null,
-                          "SignalKeys": null,
-                          "KindDomain": "Cpu"
-                        },
-                        {
-                          "Id": "610a0eed-45f4-4575-ad6f-59ecd99b7e0d",
-                          "Kind": "TransformPoint",
-                          "Name": "Move with the emitter",
-                          "X": 979,
-                          "Y": 138,
-                          "PortType": "FloatX3",
-                          "PortCategory": "Parameter",
-                          "Curve": null,
-                          "ChildGraph": null,
-                          "Parameters": [],
                           "GroupAsset": null,
                           "IsPolymorphic": false,
                           "GroupOverrides": null,
@@ -20796,7 +21331,7 @@
                           "Kind": "RandomVector3",
                           "Name": "Velocity spread",
                           "X": 0,
-                          "Y": 482,
+                          "Y": 465,
                           "PortType": "FloatX3",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -20837,7 +21372,7 @@
                           "Kind": "AddVector3",
                           "Name": "Start velocity",
                           "X": 497,
-                          "Y": 482,
+                          "Y": 465,
                           "PortType": "FloatX3",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -20863,8 +21398,8 @@
                           "Id": "4558ace8-672d-479c-a0a9-ad920cdcb69e",
                           "Kind": "TransformDirection",
                           "Name": "Turn with the emitter",
-                          "X": 979,
-                          "Y": 300,
+                          "X": 964,
+                          "Y": 324,
                           "PortType": "FloatX3",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -20880,8 +21415,8 @@
                           "Id": "f685380e-6316-4a6d-91c4-cf4ede13cd77",
                           "Kind": "GraphGroup",
                           "Name": "Initialize Particle",
-                          "X": 979,
-                          "Y": 462,
+                          "X": 964,
+                          "Y": 486,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -21772,22 +22307,10 @@
                           "SourcePortId": "then"
                         },
                         {
-                          "SourceNodeId": "c6fd0e8d-ab3f-4406-8018-015e41a8e230",
-                          "TargetNodeId": "610a0eed-45f4-4575-ad6f-59ecd99b7e0d",
-                          "TargetPortId": "matrix",
-                          "SourcePortId": "matrix"
-                        },
-                        {
-                          "SourceNodeId": "0873c375-8807-4791-99af-cd5040200689",
-                          "TargetNodeId": "610a0eed-45f4-4575-ad6f-59ecd99b7e0d",
-                          "TargetPortId": "point",
-                          "SourcePortId": "value"
-                        },
-                        {
-                          "SourceNodeId": "610a0eed-45f4-4575-ad6f-59ecd99b7e0d",
+                          "SourceNodeId": "38e984dd-a3ac-4009-ab10-aeacf13f8771",
                           "TargetNodeId": "4e8e1c79-abf8-4728-bf38-de9d8d7b6eda",
                           "TargetPortId": "position",
-                          "SourcePortId": "value"
+                          "SourcePortId": "position"
                         },
                         {
                           "SourceNodeId": "d27c5451-eec0-4d7e-9ef3-cb99cbbf95b0",
@@ -24233,7 +24756,7 @@
                                   "Curve": {
                                     "Keys": [
                                       {
-                                        "Id": "ac1d9524-24cf-17bb-d753-557c0a32d8bb",
+                                        "Id": "92ad6057-1047-2a8d-2904-56c091931f45",
                                         "TimeSeconds": 0,
                                         "Value": 0,
                                         "InSlope": 0,
@@ -24241,7 +24764,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "5724e17c-e75d-d51b-569b-bf4f9e807bbf",
+                                        "Id": "5fe5b125-16e8-9b3d-ab39-3d1a44b1ffb6",
                                         "TimeSeconds": 0.4,
                                         "Value": 0.1,
                                         "InSlope": 0,
@@ -24249,7 +24772,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "7361b04f-f574-8347-f85b-0371ca2313c4",
+                                        "Id": "315c9ec1-7eee-f050-2e38-4113b389ad48",
                                         "TimeSeconds": 1,
                                         "Value": 0,
                                         "InSlope": 0,
@@ -24596,7 +25119,7 @@
               "Kind": "ProceduralTexture",
               "Name": "Glow texture",
               "X": 0,
-              "Y": 35,
+              "Y": 2,
               "PortType": "ProceduralTexture",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -24830,7 +25353,7 @@
               "Kind": "ProceduralTexture",
               "Name": "Small flame picture",
               "X": 0,
-              "Y": 173,
+              "Y": 140,
               "PortType": "ProceduralTexture",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -25663,7 +26186,7 @@
               "Kind": "ProceduralMaterial",
               "Name": "Small flame material",
               "X": 380,
-              "Y": 208,
+              "Y": 201,
               "PortType": "Material",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -26011,7 +26534,7 @@
                           "Id": "440dab9c-e56d-479e-b582-34df4e06458c",
                           "Kind": "CpuParticleStageEvent",
                           "Name": "Spawn",
-                          "X": 1104,
+                          "X": 964,
                           "Y": 0,
                           "PortType": "Signal",
                           "PortCategory": "Signal",
@@ -26028,8 +26551,8 @@
                           "Id": "004553b6-f1d9-4129-8ea6-844b404761a5",
                           "Kind": "CpuParticleAttributesOutput",
                           "Name": "Spawn output",
-                          "X": 1574,
-                          "Y": 171,
+                          "X": 1446,
+                          "Y": 183,
                           "PortType": "Signal",
                           "PortCategory": "Signal",
                           "Curve": null,
@@ -26046,7 +26569,7 @@
                           "Kind": "CpuParticleEmitterInput",
                           "Name": "Emitter input",
                           "X": 497,
-                          "Y": 213,
+                          "Y": 207,
                           "PortType": "Matrix",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -26059,76 +26582,41 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "8dd24a8d-dca2-400b-8520-da90465a8e19",
-                          "Kind": "CpuParticleEmitterCircle",
-                          "Name": "Circle shape",
-                          "X": 0,
-                          "Y": 75,
-                          "PortType": "FloatX3",
-                          "PortCategory": "Parameter",
-                          "Curve": null,
-                          "ChildGraph": null,
-                          "Parameters": [
-                            {
-                              "Id": "center",
-                              "Type": "vector3",
-                              "Value": [
-                                0,
-                                0,
-                                -0.42
-                              ]
-                            },
-                            {
-                              "Id": "radius",
-                              "Type": "float",
-                              "Value": 0.85
-                            }
-                          ],
-                          "GroupAsset": null,
-                          "IsPolymorphic": false,
-                          "GroupOverrides": null,
-                          "SignalKeys": null,
-                          "KindDomain": "Cpu"
-                        },
-                        {
-                          "Id": "f0ceca7c-adb2-46be-bbc9-2d5bb4dca9f2",
-                          "Kind": "QuaternionRotateVector",
-                          "Name": "Laid on the ground",
-                          "X": 497,
-                          "Y": 20,
-                          "PortType": "FloatX3",
-                          "PortCategory": "Parameter",
-                          "Curve": null,
-                          "ChildGraph": null,
-                          "Parameters": [
-                            {
-                              "Id": "q",
-                              "Type": "vector4",
-                              "Value": [
-                                0.7071067811865476,
-                                0,
-                                0,
-                                0.7071067811865476
-                              ]
-                            }
-                          ],
-                          "GroupAsset": null,
-                          "IsPolymorphic": false,
-                          "GroupOverrides": null,
-                          "SignalKeys": null,
-                          "KindDomain": "Cpu"
-                        },
-                        {
-                          "Id": "70f6f4a2-a559-43f9-8b0d-f54d7c1001e5",
-                          "Kind": "TransformPoint",
-                          "Name": "Move with the emitter",
-                          "X": 1104,
+                          "Id": "b4170467-1a12-4852-a53c-622d4ed66260",
+                          "Kind": "EmitFromShape",
+                          "Name": "Emit from the circle",
+                          "X": 964,
                           "Y": 138,
                           "PortType": "FloatX3",
                           "PortCategory": "Parameter",
                           "Curve": null,
                           "ChildGraph": null,
-                          "Parameters": [],
+                          "Parameters": [
+                            {
+                              "Id": "pointSet",
+                              "Type": "string",
+                              "Value": "Small flames circle"
+                            },
+                            {
+                              "Id": "pick",
+                              "Type": "string",
+                              "Value": "edge"
+                            },
+                            {
+                              "Id": "offset",
+                              "Type": "vector3",
+                              "Value": [
+                                0,
+                                0.42,
+                                0
+                              ]
+                            },
+                            {
+                              "Id": "followEmitter",
+                              "Type": "bool",
+                              "Value": true
+                            }
+                          ],
                           "GroupAsset": null,
                           "IsPolymorphic": false,
                           "GroupOverrides": null,
@@ -26140,7 +26628,7 @@
                           "Kind": "RandomVector3",
                           "Name": "Velocity spread",
                           "X": 0,
-                          "Y": 471,
+                          "Y": 465,
                           "PortType": "FloatX3",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -26181,7 +26669,7 @@
                           "Kind": "AddVector3",
                           "Name": "Start velocity",
                           "X": 497,
-                          "Y": 471,
+                          "Y": 465,
                           "PortType": "FloatX3",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -26207,8 +26695,8 @@
                           "Id": "24d62d6a-4207-4b20-b6e9-2e8368418079",
                           "Kind": "TransformDirection",
                           "Name": "Turn with the emitter",
-                          "X": 1104,
-                          "Y": 300,
+                          "X": 964,
+                          "Y": 324,
                           "PortType": "FloatX3",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -26224,8 +26712,8 @@
                           "Id": "4eac0b1c-c56b-455d-916d-9594114accdd",
                           "Kind": "GraphGroup",
                           "Name": "Initialize Particle",
-                          "X": 1104,
-                          "Y": 462,
+                          "X": 964,
+                          "Y": 486,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -27116,28 +27604,10 @@
                           "SourcePortId": "then"
                         },
                         {
-                          "SourceNodeId": "8dd24a8d-dca2-400b-8520-da90465a8e19",
-                          "TargetNodeId": "f0ceca7c-adb2-46be-bbc9-2d5bb4dca9f2",
-                          "TargetPortId": "vector",
-                          "SourcePortId": "value"
-                        },
-                        {
-                          "SourceNodeId": "54d64e69-1885-474b-9604-bd68eb70c486",
-                          "TargetNodeId": "70f6f4a2-a559-43f9-8b0d-f54d7c1001e5",
-                          "TargetPortId": "matrix",
-                          "SourcePortId": "matrix"
-                        },
-                        {
-                          "SourceNodeId": "f0ceca7c-adb2-46be-bbc9-2d5bb4dca9f2",
-                          "TargetNodeId": "70f6f4a2-a559-43f9-8b0d-f54d7c1001e5",
-                          "TargetPortId": "point",
-                          "SourcePortId": "value"
-                        },
-                        {
-                          "SourceNodeId": "70f6f4a2-a559-43f9-8b0d-f54d7c1001e5",
+                          "SourceNodeId": "b4170467-1a12-4852-a53c-622d4ed66260",
                           "TargetNodeId": "004553b6-f1d9-4129-8ea6-844b404761a5",
                           "TargetPortId": "position",
-                          "SourcePortId": "value"
+                          "SourcePortId": "position"
                         },
                         {
                           "SourceNodeId": "c6a4df42-7089-40b8-b4a0-8033eeccd3d9",
@@ -29583,7 +30053,7 @@
                                   "Curve": {
                                     "Keys": [
                                       {
-                                        "Id": "52bcecf6-46be-366a-3b45-6a3c564d0510",
+                                        "Id": "3b735b3f-ebee-5014-a039-e731ae284a8c",
                                         "TimeSeconds": 0,
                                         "Value": 1,
                                         "InSlope": 0,
@@ -29591,7 +30061,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "fd5812d6-3e7b-5c01-9865-27c1af3e2c11",
+                                        "Id": "7dfe7d23-08eb-3710-0815-95a135ca9935",
                                         "TimeSeconds": 1,
                                         "Value": 1,
                                         "InSlope": 0,
@@ -29938,7 +30408,7 @@
               "Kind": "ProceduralTexture",
               "Name": "Flame picture",
               "X": 0,
-              "Y": 608,
+              "Y": 706,
               "PortType": "ProceduralTexture",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -31660,7 +32130,7 @@
               "Kind": "ProceduralMaterial",
               "Name": "Flame material",
               "X": 380,
-              "Y": 608,
+              "Y": 601,
               "PortType": "Material",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -32008,7 +32478,7 @@
                           "Id": "ed457661-9010-4b88-9278-60fe51183c03",
                           "Kind": "CpuParticleStageEvent",
                           "Name": "Spawn",
-                          "X": 979,
+                          "X": 964,
                           "Y": 0,
                           "PortType": "Signal",
                           "PortCategory": "Signal",
@@ -32025,8 +32495,8 @@
                           "Id": "6aaf9671-7903-4c6d-920a-a0bdc2820ed6",
                           "Kind": "CpuParticleAttributesOutput",
                           "Name": "Spawn output",
-                          "X": 1449,
-                          "Y": 171,
+                          "X": 1446,
+                          "Y": 183,
                           "PortType": "Signal",
                           "PortCategory": "Signal",
                           "Curve": null,
@@ -32043,7 +32513,7 @@
                           "Kind": "CpuParticleEmitterInput",
                           "Name": "Emitter input",
                           "X": 497,
-                          "Y": 224,
+                          "Y": 207,
                           "PortType": "Matrix",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -32056,18 +32526,28 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "82a47669-9731-4767-ae41-5845c491b53e",
-                          "Kind": "CpuParticleEmitterSphere",
-                          "Name": "Point shape",
-                          "X": 497,
-                          "Y": 0,
+                          "Id": "a930aee7-f7d8-4b13-9b5e-21341f57a6d3",
+                          "Kind": "EmitFromShape",
+                          "Name": "Emit from the sphere",
+                          "X": 964,
+                          "Y": 138,
                           "PortType": "FloatX3",
                           "PortCategory": "Parameter",
                           "Curve": null,
                           "ChildGraph": null,
                           "Parameters": [
                             {
-                              "Id": "center",
+                              "Id": "pointSet",
+                              "Type": "string",
+                              "Value": "Flame sphere"
+                            },
+                            {
+                              "Id": "pick",
+                              "Type": "string",
+                              "Value": "inside"
+                            },
+                            {
+                              "Id": "offset",
                               "Type": "vector3",
                               "Value": [
                                 0,
@@ -32076,28 +32556,11 @@
                               ]
                             },
                             {
-                              "Id": "radius",
-                              "Type": "float",
-                              "Value": 0.02
+                              "Id": "followEmitter",
+                              "Type": "bool",
+                              "Value": true
                             }
                           ],
-                          "GroupAsset": null,
-                          "IsPolymorphic": false,
-                          "GroupOverrides": null,
-                          "SignalKeys": null,
-                          "KindDomain": "Cpu"
-                        },
-                        {
-                          "Id": "a43589b6-5c30-4724-9bc2-2b140f742de9",
-                          "Kind": "TransformPoint",
-                          "Name": "Move with the emitter",
-                          "X": 979,
-                          "Y": 138,
-                          "PortType": "FloatX3",
-                          "PortCategory": "Parameter",
-                          "Curve": null,
-                          "ChildGraph": null,
-                          "Parameters": [],
                           "GroupAsset": null,
                           "IsPolymorphic": false,
                           "GroupOverrides": null,
@@ -32109,7 +32572,7 @@
                           "Kind": "RandomVector3",
                           "Name": "Velocity spread",
                           "X": 0,
-                          "Y": 482,
+                          "Y": 465,
                           "PortType": "FloatX3",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -32150,7 +32613,7 @@
                           "Kind": "AddVector3",
                           "Name": "Start velocity",
                           "X": 497,
-                          "Y": 482,
+                          "Y": 465,
                           "PortType": "FloatX3",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -32176,8 +32639,8 @@
                           "Id": "a91646e6-90b3-4fec-a0bc-50874a8e9bcd",
                           "Kind": "TransformDirection",
                           "Name": "Turn with the emitter",
-                          "X": 979,
-                          "Y": 300,
+                          "X": 964,
+                          "Y": 324,
                           "PortType": "FloatX3",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -32193,8 +32656,8 @@
                           "Id": "faaf9c88-0c55-413f-8895-b9110328fac4",
                           "Kind": "GraphGroup",
                           "Name": "Initialize Particle",
-                          "X": 979,
-                          "Y": 462,
+                          "X": 964,
+                          "Y": 486,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -33085,22 +33548,10 @@
                           "SourcePortId": "then"
                         },
                         {
-                          "SourceNodeId": "a5884220-9222-4e68-a516-a5d2a9657809",
-                          "TargetNodeId": "a43589b6-5c30-4724-9bc2-2b140f742de9",
-                          "TargetPortId": "matrix",
-                          "SourcePortId": "matrix"
-                        },
-                        {
-                          "SourceNodeId": "82a47669-9731-4767-ae41-5845c491b53e",
-                          "TargetNodeId": "a43589b6-5c30-4724-9bc2-2b140f742de9",
-                          "TargetPortId": "point",
-                          "SourcePortId": "value"
-                        },
-                        {
-                          "SourceNodeId": "a43589b6-5c30-4724-9bc2-2b140f742de9",
+                          "SourceNodeId": "a930aee7-f7d8-4b13-9b5e-21341f57a6d3",
                           "TargetNodeId": "6aaf9671-7903-4c6d-920a-a0bdc2820ed6",
                           "TargetPortId": "position",
-                          "SourcePortId": "value"
+                          "SourcePortId": "position"
                         },
                         {
                           "SourceNodeId": "9eea25e4-25f3-41e0-909b-934f4ffc3bdc",
@@ -35546,7 +35997,7 @@
                                   "Curve": {
                                     "Keys": [
                                       {
-                                        "Id": "f10e450c-6a36-0b8d-342d-9335124357d5",
+                                        "Id": "4bfd0d76-7ee0-5663-0fdd-2871a511a912",
                                         "TimeSeconds": 0,
                                         "Value": 1,
                                         "InSlope": 0,
@@ -35554,7 +36005,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "b16af8ba-8d81-dd82-1b08-0d8005b97cd5",
+                                        "Id": "8a10c0dc-fa33-c496-b0c0-f820d78d46f2",
                                         "TimeSeconds": 1,
                                         "Value": 1,
                                         "InSlope": 0,
@@ -35901,7 +36352,7 @@
               "Kind": "CpuParticle",
               "Name": "Embers",
               "X": 380,
-              "Y": 360,
+              "Y": 353,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -36083,7 +36534,7 @@
                           "Id": "841fb0d0-e2a9-4e20-9cbf-eeec5a3914c8",
                           "Kind": "CpuParticleStageEvent",
                           "Name": "Spawn",
-                          "X": 979,
+                          "X": 964,
                           "Y": 0,
                           "PortType": "Signal",
                           "PortCategory": "Signal",
@@ -36100,8 +36551,8 @@
                           "Id": "f76ca1c8-6bb1-4d21-ad75-670edf9ec58a",
                           "Kind": "CpuParticleAttributesOutput",
                           "Name": "Spawn output",
-                          "X": 1449,
-                          "Y": 171,
+                          "X": 1446,
+                          "Y": 183,
                           "PortType": "Signal",
                           "PortCategory": "Signal",
                           "Curve": null,
@@ -36118,7 +36569,7 @@
                           "Kind": "CpuParticleEmitterInput",
                           "Name": "Emitter input",
                           "X": 497,
-                          "Y": 224,
+                          "Y": 207,
                           "PortType": "Matrix",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -36131,18 +36582,28 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "53bae9db-0941-4ad0-957b-9ee18fa0b5f3",
-                          "Kind": "CpuParticleEmitterBox",
-                          "Name": "Box shape",
-                          "X": 497,
-                          "Y": 0,
+                          "Id": "c6bb2b60-c2f7-449c-a35c-eea927081d3e",
+                          "Kind": "EmitFromShape",
+                          "Name": "Emit from the box",
+                          "X": 964,
+                          "Y": 138,
                           "PortType": "FloatX3",
                           "PortCategory": "Parameter",
                           "Curve": null,
                           "ChildGraph": null,
                           "Parameters": [
                             {
-                              "Id": "center",
+                              "Id": "pointSet",
+                              "Type": "string",
+                              "Value": "Embers box"
+                            },
+                            {
+                              "Id": "pick",
+                              "Type": "string",
+                              "Value": "inside"
+                            },
+                            {
+                              "Id": "offset",
                               "Type": "vector3",
                               "Value": [
                                 0,
@@ -36151,32 +36612,11 @@
                               ]
                             },
                             {
-                              "Id": "extent",
-                              "Type": "vector3",
-                              "Value": [
-                                0.85,
-                                0.3,
-                                0.2
-                              ]
+                              "Id": "followEmitter",
+                              "Type": "bool",
+                              "Value": true
                             }
                           ],
-                          "GroupAsset": null,
-                          "IsPolymorphic": false,
-                          "GroupOverrides": null,
-                          "SignalKeys": null,
-                          "KindDomain": "Cpu"
-                        },
-                        {
-                          "Id": "4bf8bb45-f11c-4103-91a6-feae6b080e7d",
-                          "Kind": "TransformPoint",
-                          "Name": "Move with the emitter",
-                          "X": 979,
-                          "Y": 138,
-                          "PortType": "FloatX3",
-                          "PortCategory": "Parameter",
-                          "Curve": null,
-                          "ChildGraph": null,
-                          "Parameters": [],
                           "GroupAsset": null,
                           "IsPolymorphic": false,
                           "GroupOverrides": null,
@@ -36188,7 +36628,7 @@
                           "Kind": "RandomVector3",
                           "Name": "Velocity spread",
                           "X": 0,
-                          "Y": 482,
+                          "Y": 465,
                           "PortType": "FloatX3",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -36229,7 +36669,7 @@
                           "Kind": "AddVector3",
                           "Name": "Start velocity",
                           "X": 497,
-                          "Y": 482,
+                          "Y": 465,
                           "PortType": "FloatX3",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -36255,8 +36695,8 @@
                           "Id": "202d715e-b246-4fc4-80c1-11ecbde93d55",
                           "Kind": "TransformDirection",
                           "Name": "Turn with the emitter",
-                          "X": 979,
-                          "Y": 300,
+                          "X": 964,
+                          "Y": 324,
                           "PortType": "FloatX3",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -36272,8 +36712,8 @@
                           "Id": "6e4606fc-cf1c-4749-92e0-e70abb00a104",
                           "Kind": "GraphGroup",
                           "Name": "Initialize Particle",
-                          "X": 979,
-                          "Y": 462,
+                          "X": 964,
+                          "Y": 486,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -37164,22 +37604,10 @@
                           "SourcePortId": "then"
                         },
                         {
-                          "SourceNodeId": "583946e2-d851-4085-995a-bff5f6b7751a",
-                          "TargetNodeId": "4bf8bb45-f11c-4103-91a6-feae6b080e7d",
-                          "TargetPortId": "matrix",
-                          "SourcePortId": "matrix"
-                        },
-                        {
-                          "SourceNodeId": "53bae9db-0941-4ad0-957b-9ee18fa0b5f3",
-                          "TargetNodeId": "4bf8bb45-f11c-4103-91a6-feae6b080e7d",
-                          "TargetPortId": "point",
-                          "SourcePortId": "value"
-                        },
-                        {
-                          "SourceNodeId": "4bf8bb45-f11c-4103-91a6-feae6b080e7d",
+                          "SourceNodeId": "c6bb2b60-c2f7-449c-a35c-eea927081d3e",
                           "TargetNodeId": "f76ca1c8-6bb1-4d21-ad75-670edf9ec58a",
                           "TargetPortId": "position",
-                          "SourcePortId": "value"
+                          "SourcePortId": "position"
                         },
                         {
                           "SourceNodeId": "a0ac4a8c-49f0-43a3-9fb4-71a6ea636e22",
@@ -40304,7 +40732,7 @@
                                   "Curve": {
                                     "Keys": [
                                       {
-                                        "Id": "f777434c-c0c5-d2e7-eaff-064d7031fe94",
+                                        "Id": "a3b567c0-ba4e-b66b-0e2e-ff43fc8d23d4",
                                         "TimeSeconds": 0,
                                         "Value": 1,
                                         "InSlope": 0,
@@ -40312,7 +40740,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "de086109-a60b-a848-93f9-1cfdf7c5339e",
+                                        "Id": "f83dc750-1bbb-b63f-ad30-8acaac34c643",
                                         "TimeSeconds": 1,
                                         "Value": 1,
                                         "InSlope": 0,
@@ -40677,7 +41105,7 @@
               "Kind": "ProceduralMaterial",
               "Name": "Embers material",
               "X": 0,
-              "Y": 449,
+              "Y": 416,
               "PortType": "Material",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -40951,11 +41379,670 @@
               "Kind": "OwnerMatrix",
               "Name": "Owner Matrix",
               "X": 0,
-              "Y": 311,
+              "Y": 278,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
               "ChildGraph": null,
+              "Parameters": null,
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "9ad4d780-0a86-4161-9580-8458feabdb6c",
+              "Kind": "AttributeLayer",
+              "Name": "Attribute Graph",
+              "X": 0,
+              "Y": 568,
+              "PortType": "Float",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": {
+                "Nodes": [
+                  {
+                    "Id": "0fa980ac-2f90-4a5b-8cc9-e042b30075de",
+                    "Kind": "ProceduralModel",
+                    "Name": "Procedural Model",
+                    "X": 0,
+                    "Y": 0,
+                    "PortType": "Model",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": {
+                      "Nodes": [
+                        {
+                          "Id": "8463e2bf-6d55-30dd-2b78-d13b2f224139",
+                          "Kind": "GeometryShape",
+                          "Name": "Geometry Shape",
+                          "X": 0,
+                          "Y": 0,
+                          "PortType": "Geometry",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [
+                            {
+                              "Id": "shape",
+                              "Type": "string",
+                              "Value": "Sphere"
+                            },
+                            {
+                              "Id": "segmentsU",
+                              "Type": "int",
+                              "Value": 32
+                            },
+                            {
+                              "Id": "segmentsV",
+                              "Type": "int",
+                              "Value": 16
+                            },
+                            {
+                              "Id": "size",
+                              "Type": "vector3",
+                              "Value": [
+                                0.04,
+                                0.04,
+                                0.04
+                              ]
+                            },
+                            {
+                              "Id": "innerRadius",
+                              "Type": "float",
+                              "Value": 0.6
+                            },
+                            {
+                              "Id": "sweepDegrees",
+                              "Type": "float",
+                              "Value": 360
+                            },
+                            {
+                              "Id": "turns",
+                              "Type": "float",
+                              "Value": 2
+                            },
+                            {
+                              "Id": "tubeRadius",
+                              "Type": "float",
+                              "Value": 0.1
+                            },
+                            {
+                              "Id": "capped",
+                              "Type": "bool",
+                              "Value": true
+                            },
+                            {
+                              "Id": "pivotMode",
+                              "Type": "string",
+                              "Value": "Center"
+                            },
+                            {
+                              "Id": "pivot",
+                              "Type": "vector3",
+                              "Value": [
+                                0,
+                                0,
+                                0
+                              ]
+                            },
+                            {
+                              "Id": "pivotVertex",
+                              "Type": "int",
+                              "Value": 0
+                            }
+                          ],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "a355bde6-051a-01ab-c970-96c318c31677",
+                          "Kind": "GeometryResult",
+                          "Name": "Geometry Result",
+                          "X": 462,
+                          "Y": 0,
+                          "PortType": "Geometry",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        }
+                      ],
+                      "Connections": [
+                        {
+                          "SourceNodeId": "8463e2bf-6d55-30dd-2b78-d13b2f224139",
+                          "TargetNodeId": "a355bde6-051a-01ab-c970-96c318c31677",
+                          "TargetPortId": "geometry",
+                          "SourcePortId": "value"
+                        }
+                      ],
+                      "ExposedItems": null,
+                      "AutoDestroyWhenIdle": true,
+                      "WarmupTime": 0,
+                      "WarmupFps": 60,
+                      "FixedStepRate": 0,
+                      "FixedStepMaxSteps": 4,
+                      "FixedSeed": null,
+                      "GameTags": null,
+                      "CurveLut": null,
+                      "PreviewRange": null,
+                      "PreviewMotion": null,
+                      "ResourceIdentities": null,
+                      "TargetEngines": null,
+                      "SortGroups": null,
+                      "LodLevels": null,
+                      "RenderView": null,
+                      "AssetId": null,
+                      "EndWhenIdle": false
+                    },
+                    "Parameters": [
+                      {
+                        "Id": "pointSetName",
+                        "Type": "string",
+                        "Value": "Glow sphere"
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "4c9eda93-030f-48bb-a03a-596cc5fbc7af",
+                    "Kind": "ProceduralModel",
+                    "Name": "Procedural Model",
+                    "X": 0,
+                    "Y": 140,
+                    "PortType": "Model",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": {
+                      "Nodes": [
+                        {
+                          "Id": "8e2b5d2b-5719-5f0e-5d48-f733ce5bf622",
+                          "Kind": "GeometryShape",
+                          "Name": "Geometry Shape",
+                          "X": 0,
+                          "Y": 0,
+                          "PortType": "Geometry",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [
+                            {
+                              "Id": "shape",
+                              "Type": "string",
+                              "Value": "Disk"
+                            },
+                            {
+                              "Id": "segmentsU",
+                              "Type": "int",
+                              "Value": 32
+                            },
+                            {
+                              "Id": "segmentsV",
+                              "Type": "int",
+                              "Value": 4
+                            },
+                            {
+                              "Id": "size",
+                              "Type": "vector3",
+                              "Value": [
+                                1.7,
+                                1,
+                                1.7
+                              ]
+                            },
+                            {
+                              "Id": "innerRadius",
+                              "Type": "float",
+                              "Value": 0.6
+                            },
+                            {
+                              "Id": "sweepDegrees",
+                              "Type": "float",
+                              "Value": 360
+                            },
+                            {
+                              "Id": "turns",
+                              "Type": "float",
+                              "Value": 2
+                            },
+                            {
+                              "Id": "tubeRadius",
+                              "Type": "float",
+                              "Value": 0.1
+                            },
+                            {
+                              "Id": "capped",
+                              "Type": "bool",
+                              "Value": true
+                            },
+                            {
+                              "Id": "pivotMode",
+                              "Type": "string",
+                              "Value": "Center"
+                            },
+                            {
+                              "Id": "pivot",
+                              "Type": "vector3",
+                              "Value": [
+                                0,
+                                0,
+                                0
+                              ]
+                            },
+                            {
+                              "Id": "pivotVertex",
+                              "Type": "int",
+                              "Value": 0
+                            }
+                          ],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "b57c5389-21e0-cf26-d490-ce5f1c77520f",
+                          "Kind": "GeometryResult",
+                          "Name": "Geometry Result",
+                          "X": 462,
+                          "Y": 0,
+                          "PortType": "Geometry",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        }
+                      ],
+                      "Connections": [
+                        {
+                          "SourceNodeId": "8e2b5d2b-5719-5f0e-5d48-f733ce5bf622",
+                          "TargetNodeId": "b57c5389-21e0-cf26-d490-ce5f1c77520f",
+                          "TargetPortId": "geometry",
+                          "SourcePortId": "value"
+                        }
+                      ],
+                      "ExposedItems": null,
+                      "AutoDestroyWhenIdle": true,
+                      "WarmupTime": 0,
+                      "WarmupFps": 60,
+                      "FixedStepRate": 0,
+                      "FixedStepMaxSteps": 4,
+                      "FixedSeed": null,
+                      "GameTags": null,
+                      "CurveLut": null,
+                      "PreviewRange": null,
+                      "PreviewMotion": null,
+                      "ResourceIdentities": null,
+                      "TargetEngines": null,
+                      "SortGroups": null,
+                      "LodLevels": null,
+                      "RenderView": null,
+                      "AssetId": null,
+                      "EndWhenIdle": false
+                    },
+                    "Parameters": [
+                      {
+                        "Id": "pointSetName",
+                        "Type": "string",
+                        "Value": "Small flames circle"
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "dac24fd3-186f-4661-8dc7-976c62adaffc",
+                    "Kind": "ProceduralModel",
+                    "Name": "Procedural Model",
+                    "X": 0,
+                    "Y": 280,
+                    "PortType": "Model",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": {
+                      "Nodes": [
+                        {
+                          "Id": "63a5eaa9-0156-5843-7c9a-6cb301a40e21",
+                          "Kind": "GeometryShape",
+                          "Name": "Geometry Shape",
+                          "X": 0,
+                          "Y": 0,
+                          "PortType": "Geometry",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [
+                            {
+                              "Id": "shape",
+                              "Type": "string",
+                              "Value": "Sphere"
+                            },
+                            {
+                              "Id": "segmentsU",
+                              "Type": "int",
+                              "Value": 32
+                            },
+                            {
+                              "Id": "segmentsV",
+                              "Type": "int",
+                              "Value": 16
+                            },
+                            {
+                              "Id": "size",
+                              "Type": "vector3",
+                              "Value": [
+                                0.04,
+                                0.04,
+                                0.04
+                              ]
+                            },
+                            {
+                              "Id": "innerRadius",
+                              "Type": "float",
+                              "Value": 0.6
+                            },
+                            {
+                              "Id": "sweepDegrees",
+                              "Type": "float",
+                              "Value": 360
+                            },
+                            {
+                              "Id": "turns",
+                              "Type": "float",
+                              "Value": 2
+                            },
+                            {
+                              "Id": "tubeRadius",
+                              "Type": "float",
+                              "Value": 0.1
+                            },
+                            {
+                              "Id": "capped",
+                              "Type": "bool",
+                              "Value": true
+                            },
+                            {
+                              "Id": "pivotMode",
+                              "Type": "string",
+                              "Value": "Center"
+                            },
+                            {
+                              "Id": "pivot",
+                              "Type": "vector3",
+                              "Value": [
+                                0,
+                                0,
+                                0
+                              ]
+                            },
+                            {
+                              "Id": "pivotVertex",
+                              "Type": "int",
+                              "Value": 0
+                            }
+                          ],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "088dff4e-e230-f23d-7564-3e7ae136e99e",
+                          "Kind": "GeometryResult",
+                          "Name": "Geometry Result",
+                          "X": 462,
+                          "Y": 0,
+                          "PortType": "Geometry",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        }
+                      ],
+                      "Connections": [
+                        {
+                          "SourceNodeId": "63a5eaa9-0156-5843-7c9a-6cb301a40e21",
+                          "TargetNodeId": "088dff4e-e230-f23d-7564-3e7ae136e99e",
+                          "TargetPortId": "geometry",
+                          "SourcePortId": "value"
+                        }
+                      ],
+                      "ExposedItems": null,
+                      "AutoDestroyWhenIdle": true,
+                      "WarmupTime": 0,
+                      "WarmupFps": 60,
+                      "FixedStepRate": 0,
+                      "FixedStepMaxSteps": 4,
+                      "FixedSeed": null,
+                      "GameTags": null,
+                      "CurveLut": null,
+                      "PreviewRange": null,
+                      "PreviewMotion": null,
+                      "ResourceIdentities": null,
+                      "TargetEngines": null,
+                      "SortGroups": null,
+                      "LodLevels": null,
+                      "RenderView": null,
+                      "AssetId": null,
+                      "EndWhenIdle": false
+                    },
+                    "Parameters": [
+                      {
+                        "Id": "pointSetName",
+                        "Type": "string",
+                        "Value": "Flame sphere"
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "b82a52b2-3663-4414-8f20-0e51dd6be581",
+                    "Kind": "ProceduralModel",
+                    "Name": "Procedural Model",
+                    "X": 0,
+                    "Y": 420,
+                    "PortType": "Model",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": {
+                      "Nodes": [
+                        {
+                          "Id": "a5367dc5-ac6d-060e-a256-ede6a4f325eb",
+                          "Kind": "GeometryShape",
+                          "Name": "Geometry Shape",
+                          "X": 0,
+                          "Y": 0,
+                          "PortType": "Geometry",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [
+                            {
+                              "Id": "shape",
+                              "Type": "string",
+                              "Value": "Box"
+                            },
+                            {
+                              "Id": "segmentsU",
+                              "Type": "int",
+                              "Value": 1
+                            },
+                            {
+                              "Id": "segmentsV",
+                              "Type": "int",
+                              "Value": 1
+                            },
+                            {
+                              "Id": "size",
+                              "Type": "vector3",
+                              "Value": [
+                                1.7,
+                                0.6,
+                                0.4
+                              ]
+                            },
+                            {
+                              "Id": "innerRadius",
+                              "Type": "float",
+                              "Value": 0.6
+                            },
+                            {
+                              "Id": "sweepDegrees",
+                              "Type": "float",
+                              "Value": 360
+                            },
+                            {
+                              "Id": "turns",
+                              "Type": "float",
+                              "Value": 2
+                            },
+                            {
+                              "Id": "tubeRadius",
+                              "Type": "float",
+                              "Value": 0.1
+                            },
+                            {
+                              "Id": "capped",
+                              "Type": "bool",
+                              "Value": true
+                            },
+                            {
+                              "Id": "pivotMode",
+                              "Type": "string",
+                              "Value": "Center"
+                            },
+                            {
+                              "Id": "pivot",
+                              "Type": "vector3",
+                              "Value": [
+                                0,
+                                0,
+                                0
+                              ]
+                            },
+                            {
+                              "Id": "pivotVertex",
+                              "Type": "int",
+                              "Value": 0
+                            }
+                          ],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "8ed9e299-d9c0-f2bd-686c-88c4e618f73d",
+                          "Kind": "GeometryResult",
+                          "Name": "Geometry Result",
+                          "X": 462,
+                          "Y": 0,
+                          "PortType": "Geometry",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        }
+                      ],
+                      "Connections": [
+                        {
+                          "SourceNodeId": "a5367dc5-ac6d-060e-a256-ede6a4f325eb",
+                          "TargetNodeId": "8ed9e299-d9c0-f2bd-686c-88c4e618f73d",
+                          "TargetPortId": "geometry",
+                          "SourcePortId": "value"
+                        }
+                      ],
+                      "ExposedItems": null,
+                      "AutoDestroyWhenIdle": true,
+                      "WarmupTime": 0,
+                      "WarmupFps": 60,
+                      "FixedStepRate": 0,
+                      "FixedStepMaxSteps": 4,
+                      "FixedSeed": null,
+                      "GameTags": null,
+                      "CurveLut": null,
+                      "PreviewRange": null,
+                      "PreviewMotion": null,
+                      "ResourceIdentities": null,
+                      "TargetEngines": null,
+                      "SortGroups": null,
+                      "LodLevels": null,
+                      "RenderView": null,
+                      "AssetId": null,
+                      "EndWhenIdle": false
+                    },
+                    "Parameters": [
+                      {
+                        "Id": "pointSetName",
+                        "Type": "string",
+                        "Value": "Embers box"
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  }
+                ],
+                "Connections": [],
+                "ExposedItems": null,
+                "AutoDestroyWhenIdle": true,
+                "WarmupTime": 0,
+                "WarmupFps": 60,
+                "FixedStepRate": 0,
+                "FixedStepMaxSteps": 4,
+                "FixedSeed": null,
+                "GameTags": null,
+                "CurveLut": null,
+                "PreviewRange": null,
+                "PreviewMotion": null,
+                "ResourceIdentities": null,
+                "TargetEngines": null,
+                "SortGroups": null,
+                "LodLevels": null,
+                "RenderView": null,
+                "AssetId": null,
+                "EndWhenIdle": false
+              },
               "Parameters": null,
               "GroupAsset": null,
               "IsPolymorphic": false,
