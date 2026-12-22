@@ -25,6 +25,16 @@ namespace
 {
 constexpr int32 FloatsPerVertex = 18;
 
+// The bake as a Point Set mesh. Faces in Core point along (b - a) x (c - a); Unreal's, in a space of the same hand, the other
+// way. So each triangle is turned here (#192); the bake keeps the engine's order. Unity and Godot give theirs as they are.
+liberafx::Result PublishPointSetMesh(liberafx::SpawnableHost& host, const std::string& name, const FLiberaPointSetMeshBake& bake)
+{
+    auto indices = bake.Indices;
+    for (auto i = 0; i + 2 < indices.Num(); i += 3) Swap(indices[i + 1], indices[i + 2]);
+    return host.setPointSetMesh(name.c_str(), reinterpret_cast<const LiberaProceduralModelVertex*>(bake.Vertices.GetData()),
+        static_cast<uint32>(bake.Vertices.Num() / FloatsPerVertex), indices.GetData(), static_cast<uint32>(indices.Num()));
+}
+
 // Sections (#101): each section's first triangle and its slot name, each name ending in a zero byte.
 liberafx::Result PublishPointSetSections(liberafx::SpawnableHost& host, const std::string& name, const FLiberaPointSetMeshBake& bake)
 {
@@ -278,8 +288,7 @@ bool ULiberaSpawnableComponent::SupplySkeletalPointSet(const FString& identity, 
         return false;
     }
     const auto vertices = static_cast<uint32>(use->Vertices.Num() / FloatsPerVertex);
-    auto result = NativeHost->setPointSetMesh(name.c_str(), reinterpret_cast<const LiberaProceduralModelVertex*>(use->Vertices.GetData()),
-        vertices, use->Indices.GetData(), static_cast<uint32>(use->Indices.Num()));
+    auto result = PublishPointSetMesh(*NativeHost, name, *use);
     if (result == liberafx::Result::Ok) result = PublishPointSetSections(*NativeHost, name, *use);
     // Bone names, each ending in a zero byte (bone groups in Point Set Weight).
     auto names = std::string{};
@@ -397,8 +406,7 @@ bool ULiberaSpawnableComponent::SupplyPointSetMeshes()
                                         TEXT("In a cooked build, play the effect once in the editor (or Bake Point Set Meshes) first."), *identity);
             return false;
         }
-        auto result = NativeHost->setPointSetMesh(name.c_str(), reinterpret_cast<const LiberaProceduralModelVertex*>(use->Vertices.GetData()),
-            static_cast<uint32>(use->Vertices.Num() / FloatsPerVertex), use->Indices.GetData(), static_cast<uint32>(use->Indices.Num()));
+        auto result = PublishPointSetMesh(*NativeHost, name, *use);
         if (result == liberafx::Result::Ok) result = PublishPointSetSections(*NativeHost, name, *use);
         if (result != liberafx::Result::Ok)
         {
