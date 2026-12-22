@@ -84,6 +84,8 @@ public:
     auto emitterCount() const noexcept -> std::size_t;
     // #300: materials that show none of the parameters their draws pass.
     auto unreadParameters() const -> const godot::PackedStringArray&;
+    // #386: GPU Model draws that run every slot's vertices because their mesh has LODs.
+    auto lodModelsDrawingCapacity() const -> std::int64_t;
     // #326: the project's node packs whose shader functions the effect runs.
     auto nodePacks() const -> const std::vector<gpu_payload::NodePackUse>&;
     // #109: the live quality tier (0 Low .. 4 Cinematic, -1 = not provided, read as High) that

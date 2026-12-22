@@ -4,6 +4,7 @@
 #include "Shaders/LiberaGpuLiveInstances.h"
 
 #include <godot_cpp/variant/callable_custom.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
 
 #include <unordered_map>
 
@@ -18,6 +19,7 @@ namespace {
 struct WatchedMesh {
     std::uint32_t revision = 1;
     bool lods = false;
+    bool warned = false; // #386
     Callable changed;
 };
 std::unordered_map<std::uint64_t, WatchedMesh> watchedMeshes;
@@ -52,7 +54,7 @@ auto hasLods(const Ref<Mesh>& mesh) -> bool
     return false;
 }
 
-auto watch(const Ref<Mesh>& mesh) -> const WatchedMesh&
+auto watch(const Ref<Mesh>& mesh) -> WatchedMesh&
 {
     const auto id = static_cast<std::uint64_t>(mesh->get_instance_id());
     if (const auto found = watchedMeshes.find(id); found != watchedMeshes.end()) return found->second;
@@ -64,6 +66,22 @@ auto watch(const Ref<Mesh>& mesh) -> const WatchedMesh&
     entry.changed = Callable(memnew(MeshChanged(id)));
     mesh->connect("changed", entry.changed);
     return entry;
+}
+
+void warnLods(const Emitter& emitter, const Ref<Mesh>& mesh, WatchedMesh& entry)
+{
+    const auto* array = Object::cast_to<ArrayMesh>(mesh.ptr());
+    if (entry.warned || !array) return;
+    auto vertices = std::uint64_t{};
+    for (auto surface = 0; surface < array->get_surface_count(); ++surface)
+        vertices += static_cast<std::uint64_t>(array->surface_get_array_len(surface));
+    if (vertices * emitter.capacity < kLbLodWarningVertices) return;
+    entry.warned = true;
+    auto name = mesh->get_path();
+    if (name.is_empty()) name = mesh->get_name();
+    UtilityFunctions::push_warning("LiberaFX: the mesh '", name.is_empty() ? String("(unnamed)") : name, "' of a GPU Model Renderer has LODs, so "
+        "Godot draws all ", static_cast<std::int64_t>(emitter.capacity), " particle slots (", static_cast<std::int64_t>(vertices),
+        " vertices each) instead of only the live ones. For a small particle mesh, turn \"Generate LODs\" off in its Import dock.");
 }
 
 } // namespace
@@ -110,14 +128,22 @@ void allocateInstances(const GpuLiveResources& live, MultiMesh& multiMesh)
     multiMesh.set_buffer(zero);
 }
 
-auto drawsLive(const Emitter& emitter, const Ref<Mesh>& mesh) -> bool
+void decideLive(const Emitter& emitter, const Ref<Mesh>& mesh, GpuLiveResources& live)
 {
+    live.enabled = live.lodsDrawCapacity = false;
     // A Render Texture slot reads the instance rows itself and a decal has no instances.
     if (!liveDraw || emitter.target.renderTexture || emitter.decal || emitter.metaball ||
-        emitter.capacity * spriteParts(emitter) < kLbLiveMinimumInstances) return false;
+        emitter.capacity * spriteParts(emitter) < kLbLiveMinimumInstances) return;
     // Godot picks a mesh LOD per draw but an indirect command holds the full mesh's index count. No mesh yet: a Procedural
     // Model, which has no LODs.
-    return mesh.is_null() || !emitter.model || !watch(mesh).lods;
+    if (mesh.is_valid() && emitter.model)
+        if (auto& entry = watch(mesh); entry.lods)
+        {
+            live.lodsDrawCapacity = true;
+            warnLods(emitter, mesh, entry);
+            return;
+        }
+    live.enabled = true;
 }
 
 auto readsParticleState(const Emitter& emitter, const Ref<ShaderMaterial>& material) -> bool

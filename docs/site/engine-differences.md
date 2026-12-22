@@ -122,7 +122,9 @@ checked in all three engines.
   the live particles, because Godot cannot combine mesh LODs with a draw count
   from the GPU. Godot makes LODs when it imports a model: for a small particle
   mesh, turn **Generate LODs** off in the Import dock, or keep the capacity
-  close to the number of live particles.
+  close to the number of live particles. LIBERA FX warns once per mesh when
+  this comes to a million vertices or more in a draw, and
+  `lod_models_drawing_capacity` in `get_statistics()` counts these draws.
 * **Metaball built-in surface** (no material connected): Unreal draws unlit
   vertex colour, and its metaball surfaces never cast shadows. Unity's
   `Libera/Metaball` is lit (the main directional light and an ambient term in

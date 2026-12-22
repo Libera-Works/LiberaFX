@@ -145,6 +145,8 @@ godot::Dictionary LiberaFxEffect::get_statistics() const
     result["instances"] = static_cast<int64_t>(statistics.engine.instances);
     // #285: rendering cameras past the reserved LOD view layers (they draw no camera-dependent or LOD limited draw).
     result["cameras_without_view_layer"] = static_cast<int64_t>(lod_views::camerasWithoutLayer());
+    // #386: GPU Model draws that run every slot's vertices, not only the live ones, because their mesh has LODs.
+    result["lod_models_drawing_capacity"] = static_cast<int64_t>(playback_ && playback_->gpu ? playback_->gpu->lodModelsDrawingCapacity() : 0);
     auto unmerged = playback_ && playback_->renderer ? playback_->renderer->unmerged() : godot::PackedStringArray{}; // #300
     if (playback_ && playback_->gpu)
         for (const auto& line : playback_->gpu->unreadParameters())

@@ -9,9 +9,18 @@ const GpuParticles := preload("res://gpu_particles.generated.gd")
 # - the command's count = the particles alive in the same frame, its rows all drawn and every row past them zero;
 # - two cameras on opposite sides of a draw sorted by View Depth (#285): each sees the same pixels as without the live
 #   draw, and its copy draws the live instances only, far to near for that camera (two different orders);
-# - a model mesh changed in place gets new commands; a mesh with LODs keeps one instance per slot.
+# - a model mesh changed in place gets new commands; a mesh with LODs keeps one instance per slot, is counted
+#   in the statistics and, from a million vertices per draw, warned about once per mesh (#386).
 const STEPS := [1, 2, 3, 40, 130, 200, 290]
 var failures := 0
+
+
+class Warnings extends Logger:
+	var lines := PackedStringArray()
+
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String, _editor: bool, _type: int, _backtraces: Array[ScriptBacktrace]) -> void:
+		if (code + rationale).contains("Generate LODs"):
+			lines.append(code + rationale)
 
 
 func _initialize() -> void:
@@ -228,15 +237,22 @@ func camera_orders(player: Variant, cameras: Array, step: int) -> void:
 
 func mesh_with_lods() -> void:
 	live_draw(true)
-	var sphere := SphereMesh.new()
-	sphere.radial_segments = 64
-	sphere.rings = 32
-	var importer := ImporterMesh.new()
-	importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, sphere.get_mesh_arrays())
-	importer.generate_lods(60.0, 25.0, [])
-	if not check(importer.get_surface_lod_count(0) > 0, "the sphere has LODs"):
+	var warnings := Warnings.new()
+	OS.add_logger(warnings)
+	var small := lod_sphere(12, 6)
+	var large := lod_sphere(64, 32)
+	if small == null or large == null:
 		return
-	var player: Variant = make_player("gpu-model.lfxp", importer.get_mesh())
+	for step in [[BoxMesh.new(), 0, 0], [small, 1, 0], [large, 1, 1], [large, 1, 1]]:
+		var other: Variant = make_player("gpu-model.lfxp", step[0])
+		check(int(other.get_statistics().lod_models_drawing_capacity) == step[1], "%s: %d draw counted" % [step[0].resource_name, step[1]])
+		check(warnings.lines.size() == step[2], "%s: %d warnings: %s" % [step[0].resource_name, step[2], warnings.lines])
+		other.queue_free()
+		await process_frame
+	OS.remove_logger(warnings)
+	check(warnings.lines.size() == 1 and warnings.lines[0].contains("sphere 64"), "the warning names the mesh: %s" % warnings.lines)
+	print("gpu_live_instances_smoke: ", warnings.lines)
+	var player: Variant = make_player("gpu-model.lfxp", large)
 	for step in 20:
 		check(player._advance(1.0 / 60.0) == 0, "LOD mesh step %d" % step)
 	await process_frame
@@ -247,6 +263,20 @@ func mesh_with_lods() -> void:
 		check(not RenderingServer.multimesh_get_command_buffer_rd_rid(node.multimesh.get_rid()).is_valid(), "a mesh with LODs draws directly")
 	player.queue_free()
 	await process_frame
+
+
+func lod_sphere(segments: int, rings: int) -> ArrayMesh:
+	var sphere := SphereMesh.new()
+	sphere.radial_segments = segments
+	sphere.rings = rings
+	var importer := ImporterMesh.new()
+	importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, sphere.get_mesh_arrays())
+	importer.generate_lods(60.0, 25.0, [])
+	if not check(importer.get_surface_lod_count(0) > 0, "the sphere with %d segments has LODs" % segments):
+		return null
+	var mesh := importer.get_mesh()
+	mesh.resource_name = "sphere %d" % segments
+	return mesh
 
 
 func find(node: Node, out: Array) -> void:

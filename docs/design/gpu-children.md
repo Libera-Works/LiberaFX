@@ -262,7 +262,9 @@ particles, so the order and the counts are made once and copied into each group'
 
 - **A mesh with LODs.** Godot picks a LOD's index buffer per draw, but the indirect command holds the full mesh's index
   count (`mesh_storage.cpp` / `render_forward_*.cpp` of 4.8), so the draw would read past the LOD's indices. Checked
-  when the draw is attached. Models imported with Godot's default settings have LODs.
+  when the draw is attached. Models imported with Godot's default settings have LODs. The draw is counted
+  (`lod_models_drawing_capacity` of `get_statistics()`, overlay) and warned about once per mesh from a million vertices
+  per draw, slots × mesh vertices (`kLbLodWarningVertices`, #386).
 - **Fewer than 1,024 instances** (`kLbLiveMinimumInstances`): 64 children of 256 slots took 0.78 ms with the counting
   passes against 0.76 without.
 - **Sprites under a Render Texture target:** the slot pass reads the instance rows itself, with a CPU count.

@@ -41,6 +41,9 @@ func _process(delta: float) -> void:
 		if int(stats.get("cameras_without_view_layer", 0)) > 0:
 			lines.append("    %d camera(s) past libera_fx/lod/view_layer_count draw no camera-dependent cards" %
 				int(stats.cameras_without_view_layer))
+		if int(stats.get("lod_models_drawing_capacity", 0)) > 0:
+			lines.append("    %d GPU model draw(s) run every particle slot: the mesh has LODs (Import dock: Generate LODs)" %
+				int(stats.lod_models_drawing_capacity))
 		for pack in stats.get("node_packs", []):
 			if pack.changed:
 				lines.append("    node pack %s: exported with %s, the shaders have %s (changed since the export)" % [pack.id, pack.exported_version, pack.version])

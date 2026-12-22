@@ -6,6 +6,7 @@
 #include "liberafx/engine/Fields/LbWorldFieldPack.h"
 #include "LiberaFxGodotCameraProjection.h"
 #include "LiberaFxGodotGpuWorldBatch.h"
+#include <algorithm>
 #include <array>
 
 namespace liberafx::godot_adapter {
@@ -41,6 +42,12 @@ PackageGpuRenderer::~PackageGpuRenderer()
 auto PackageGpuRenderer::unreadParameters() const -> const godot::PackedStringArray&
 {
     return impl_->unreadParameters;
+}
+
+auto PackageGpuRenderer::lodModelsDrawingCapacity() const -> std::int64_t
+{
+    return std::count_if(impl_->emitters.begin(), impl_->emitters.end(),
+        [](const auto& emitter) { return emitter.particleResources().live.lodsDrawCapacity; });
 }
 
 auto PackageGpuRenderer::nodePacks() const -> const std::vector<gpu_payload::NodePackUse>&
@@ -154,7 +161,7 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
             }
             if (emitter.proceduralModel.empty())
                 resourceOwner.multiMesh->set_mesh(emitter.modelInputMesh.is_valid() ? emitter.modelInputMesh : emitter.modelMesh);
-            resourceOwner.live.enabled = drawsLive(emitter, resourceOwner.multiMesh->get_mesh());
+            decideLive(emitter, resourceOwner.multiMesh->get_mesh(), resourceOwner.live);
             allocateInstances(resourceOwner.live, **resourceOwner.multiMesh);
             resourceOwner.multiMesh->set_visible_instance_count(emitter.capacity);
             resourceOwner.multiMesh->set_custom_aabb(gpuDrawBounds(unitsPerMetreOf(emitter)));
@@ -186,7 +193,7 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
         // A GPU Sprite Renderer (sprite-materials.md): a MultiMesh of the built-in unit quad drawn with the
         // sprite's material; capacity x parts instances whose GPU buffer the sprite instance kernel writes
         // (Transform3D + INSTANCE_CUSTOM = color), channels 4-19 in the material's data texture.
-        resourceOwner.live.enabled = drawsLive(emitter, {}); // #295
+        decideLive(emitter, {}, resourceOwner.live); // #295
         auto material = material_parameters::sharedSpriteMaterial(emitter.spriteMaterial, emitter.sort.priority); // #300
         resourceOwner.materialShared = material.is_valid();
         if (material.is_null()) material = godot::Ref<godot::ShaderMaterial>(makeSpriteMaterial(emitter));
