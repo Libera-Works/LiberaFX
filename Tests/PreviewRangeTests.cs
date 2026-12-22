@@ -184,6 +184,19 @@ internal static class PreviewRangeTests
         Require(continuous.Kind == EffectLengthKind.NeverEnds && continuous.Reason!.Contains("3 s"),
             $"A continuous emitter does not end within the limit ({continuous}).");
 
+        // A new document holds nothing with a length: its range is not the one step after which Core ends it (#369), or a
+        // seek made before the first node is measured would be held at the first frame. A Life Time is a length.
+        var blank = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var empty = EffectLengthMeasurement.Measure(blank.CreateSnapshot(), library, 60);
+        var playback = new EditorPlayback();
+        playback.SetAutoLength(empty);
+        playback.TimeSeconds = .25;
+        Require(empty.Kind == EffectLengthKind.NeverEnds && Math.Abs(playback.TimeSeconds - .25) < 1e-9,
+            $"An empty effect does not hold the timeline at its first frame ({empty}, {playback.TimeSeconds}).");
+        blank.CreateNode(new LiberaFx.Models.Graph.GraphNodeKind("LifeTime"));
+        var life = EffectLengthMeasurement.Measure(blank.CreateSnapshot(), library, 60);
+        Require(life.Kind == EffectLengthKind.Ends && life.Seconds > 0.1, $"A Life Time alone is a length ({life}).");
+
         // GPU particles: last spawn + longest lifetime; a rate forever or a fluid has no end.
         var debris = EffectLengthMeasurement.Measure(ParticleSamples.Create("GpuCollideDebris"), library, 60);
         Require(debris == new EffectLength(EffectLengthKind.Ends, 3), $"A GPU burst with Lifetime 3 ends at 3 s ({debris}).");

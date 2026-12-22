@@ -21,7 +21,8 @@ namespace LiberaFx.Services.Preview;
 /// with GPU particles and nothing on the CPU (no CPU programs, no Spawnable Groups) is never ended by Core, so its CPU
 /// part counts as 0 s.</para>
 /// An effect that never ends on its own (a continuous emitter, a root Draw with no lifetime, waiting on a game Signal:
-/// no end within <see cref="MaximumSeconds"/>) is NeverEnds.
+/// no end within <see cref="MaximumSeconds"/>) is NeverEnds. So is one that holds nothing with a length (an empty graph,
+/// only Signals and values): Core ends it after its first step (#369), and a range of one frame would hold the timeline there.
 /// </summary>
 public static class EffectLengthMeasurement
 {
@@ -44,7 +45,10 @@ public static class EffectLengthMeasurement
         if (cpu is null)
             return new(EffectLengthKind.NeverEnds,
                 Reason: $"no end within {maximumSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)} s");
-        if (gpu.Lifetime is not { } own) return new(EffectLengthKind.Ends, cpu.Value);
+        if (gpu.Lifetime is not { } own)
+            return package.CpuPrograms.Length == 0 && package.Templates.Count == 0 && cpu.Value * framesPerSecond < 1.5
+                ? new(EffectLengthKind.NeverEnds, Reason: "nothing in the effect has a length")
+                : new(EffectLengthKind.Ends, cpu.Value);
         // Children of GPU events are born as late as their parents die.
         var lifetime = Math.Max(own, package.RootGpuLifetime?.Seconds ?? 0);
         var spawnEnd = gpu.SpawnsAfterStart ? cpu.Value : 0;
