@@ -95,6 +95,8 @@ public static class EmitShapes
         catch (InvalidDataException) { source = null; } // an unfinished chain; the export says what is missing
         if (source is null) return new(name, null, null, false, null, false);
         if (!ShapeCards.IsModel(source)) return new(name, source, AbilityOf(source, null), PointSetTable.IsEngineMeshKind(source.Kind.Value), null, false);
+        // A model made from another Point Set takes its faces from an engine's mesh: only the effect has them.
+        if (GeometryPointSetBinding.ReadsPointSets(source)) return new(name, source, ShapeAbility.Surface, true, null, false);
         // Cards between the shape and its name (weights, colours, a constraint) belong to the points.
         var direct = graph.Connections.Any(edge => edge.SourceNodeId == source.Id && edge.TargetNodeId == output.Id) &&
             graph.Connections.All(edge => edge.TargetNodeId != source.Id) && !Frozen(output);
@@ -107,7 +109,8 @@ public static class EmitShapes
     }
 
     /// <summary>The mark of a source node of the Attribute Graph; <paramref name="measure"/> says it of a Procedural Model.</summary>
-    public static ShapeAbility? AbilityOf(GraphNodeSnapshot source, Func<GraphNodeSnapshot, ShapeAbility?>? measure) => ShapeCards.IsModel(source) ? measure?.Invoke(source)
+    public static ShapeAbility? AbilityOf(GraphNodeSnapshot source, Func<GraphNodeSnapshot, ShapeAbility?>? measure) => ShapeCards.IsModel(source)
+        ? GeometryPointSetBinding.ReadsPointSets(source) ? ShapeAbility.Surface : measure?.Invoke(source)
         : PointSetTable.IsEngineMeshKind(source.Kind.Value) ? ShapeAbility.Surface
         : source.Kind.Value is PointSetTable.ProceduralSplineKind or PointSetTable.EngineSplineKind or PointSetTable.TopologyKind ? ShapeAbility.Lines : ShapeAbility.Points;
 

@@ -23,6 +23,7 @@ internal static partial class EmitShapeTests
         {
             VerifyFormulas(native);
             VerifyTables(native);
+            VerifyFixtures(native);
         }
         VerifyGpu();
         VerifyEditor();
@@ -261,7 +262,7 @@ internal static partial class EmitShapeTests
         private readonly nint _library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
 
         /// <summary>Position and velocity of all particles, at the end of the step they are born in, exactly as Core has them.</summary>
-        public Lanes[] Particles(GraphSnapshot graph)
+        public Lanes[] Particles(GraphSnapshot graph, double step = .5)
         {
             var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
             Check(Export<Create>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
@@ -271,7 +272,7 @@ internal static partial class EmitShapeTests
                 var advance = Export<Advance>("libera_spawnable_host_advance");
                 Check(advance(host, 0, 0));
                 // One long step: the new particles are read where they were born.
-                Check(advance(host, .5, .5));
+                Check(advance(host, step, step));
                 var id = graph.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id.ToByteArray(true);
                 Check(Export<Count>("libera_spawnable_host_cpu_particle_count")(host, id, out var alive));
                 var result = new Lanes[alive];

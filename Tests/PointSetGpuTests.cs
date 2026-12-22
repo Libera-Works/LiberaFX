@@ -380,6 +380,7 @@ internal static class PointSetGpuTests
             File.WriteAllBytes(Path.Combine(directory, $"gpu-skeletal-bones-{engine}.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
                 PointSetCompilationTests.Weighted(EngineMesh(graph, SkeletalIdentities.Single(item => item.Engine == engine).Identity, true),
                     "Bones", "x", .5, .5, "Hand_L"))));
+        EmitShapeTests.WriteFixtures(directory); // #192
         Console.WriteLine("Point Set GPU fixture written to " + directory);
     }
 
@@ -514,7 +515,7 @@ internal static class PointSetGpuTests
     }
 
     // The CpuMeshSurface Attribute Graph (Sphere) and one GPU particle that spawns on it.
-    private static GraphSnapshot Graph(string? spawnSource = null, Guid? nodeId = null)
+    internal static GraphSnapshot Graph(string? spawnSource = null, Guid? nodeId = null)
     {
         var sampleGraph = ParticleSamples.Create("CpuMeshSurface");
         var layer = sampleGraph.Nodes.Single(node => node.Kind == GraphLayers.AttributeKind);
