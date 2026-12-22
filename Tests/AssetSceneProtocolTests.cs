@@ -56,7 +56,8 @@ internal static class AssetSceneProtocolTests
                 """{"type":"hello","engine":"Unity","role":"editor","version":1,"capabilities":["resourceIdentity"],"viewerName":"Unity loopback"}"""),
                 WebSocketMessageType.Text, true, stop.Token);
             editor = FakeUnityEditorLoopAsync(socket, projectId, stop.Token);
-            for (var attempt = 0; attempt < 200 && main.PreviewTelemetry.Clients().Count == 0; attempt++)
+            // A client is listed when its socket opens; what it can do comes with its hello, later when the computer is busy.
+            while (!main.PreviewTelemetry.Clients().Any(client => main.PreviewAssets.Supports(client.ClientId, "resourceIdentity")))
                 await Task.Delay(10, stop.Token);
             peer = main.PreviewTelemetry.Clients().Single().ClientId;
 
