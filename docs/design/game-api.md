@@ -417,7 +417,10 @@ foreach (var effect in LiberaFxGameTags.Find(new[] { "Crowd" })) {
   An `action.*` script handler still refuses Signals (`Busy`), as today.
 - **Before loading has finished.** Play returns `Ok` and the state becomes Loading; it plays when everything has
   arrived. Properties, tags, time scale and flags are kept; a Signal is `NotReady`; Stop cancels. All three engines
-  behave alike. Something that can never load (an unbound library, a missing package) is Failed at once.
+  behave alike. A soft library that the package declares and nobody has bound yet is Loading too, because the game may
+  still bind it; the effect starts once it is bound. So that nobody waits without knowing why, `LastError` names the
+  library at once and one warning goes to the log. What can never load is Failed at once: a missing or broken package, or
+  a bound library that lacks what the effect needs.
 - **A stopped or finished effect.** Stop, Finish and Pause do nothing and return `Ok`, so they are safe to repeat.
   Signals return `NotReady`. Properties are kept for the next Play.
 - **A destroyed object.** The engine's own rule: a null or invalid object in Unreal, Unity's destroyed object, a freed
@@ -538,7 +541,9 @@ Each returns the engine's result type; doing what is already done returns Ok.
 - Both keep the payload of today, one object (`FLiberaGameIoEvent`, `GameIoEvent`, a Dictionary) with name, kind, values, colour
   flag, container and instance, so nothing is lost and Signals of child instances arrive in the same event. The place where a
   Signal was sent (`global-game-io.md` §7) is added there and changes no signature.
-- A2 changes names only. When events arrive, and which results count as errors (§2.6), changes in A3.
+- One change of timing belongs to A2, because A2 gives the call its new name: Output Signals caused by `SendSignal` arrive
+  with the next completed advance (§2.6), never inside the call. The rest of the timing, and which results count as errors,
+  is A3.
 
 ### 3.5 Time, quality, tags
 
@@ -597,7 +602,7 @@ on its own, with its tests green in Core and the engines it touches, and its pag
 | **G1** | The project's list, card scope, register, folding, package block, `globals` command and generated files | `Editor/Models/Graph/GameIoSchema.cs`, `Editor/Services/Settings`, the Game I/O card, `Converter/Cpu`, `Converter/Cli` | – | **format** (flag 1024) |
 | **G2** | The Core store and its C ABI; the package reader; Position in every Output Signal | new `LbGlobalGameIo.cpp` and Unreal wrapper, `LbEffectWorld.cpp`, `LbNamedIo*.cpp`, `LbSpawnablePackage.cpp`, `GameIo.h` | R1, G1's format | **format, ABI** |
 | **A1** (built, §7) | Core and C ABI: longer options, state bits, get and clear a property, values before the first step, time that does not depend on the split, all-steps and hold frames, `advance_by`, world delta | `Core/Source/Host`, `Playback.h`, `GameIo.h` | R1 | **ABI** |
-| **A2** | One object per engine, states, play / finish / stop, names (§3) | each engine's `Components` or `Player`, its tests and samples | A1 | public names |
+| **A2** | One object per engine, states (Loading for a library not bound yet included), play / finish / stop, names (§3), Output Signals with the next completed advance | each engine's `Components` or `Player`, its tests and samples | A1 | public names |
 | **A3** | Values before Play, initial values in the editors, Finished and Error events, when finished, spawn helpers, one-effect hide / freeze / quality / priority | the same | A2 | – |
 | **G3** | The engines' side of the global scope, pickers | new files per engine | G2, A2 | – |
 | **C1** | Unreal Notify and Notify State | `clips.md` §7 | A3 (Unreal) | – |

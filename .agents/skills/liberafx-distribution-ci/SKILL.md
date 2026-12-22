@@ -91,10 +91,13 @@ Changes to the C interface for games in the next release (#290 A1; remove this l
 - **At a time scale other than 0 and 1, effect time no longer depends on the frame rate.** Each frame was rounded by itself; results can differ from before by a rounding.
 
 New names for controlling an effect in the next release (#290 A2; remove this list once released). The full table, before and after for each engine, is `docs/design/game-api.md` §3; the release's page carries it:
+- **`Play()` on an effect that is playing does nothing now. It used to start it again; `Restart()` does that.**
 - **Projects made with a preview version are not carried over. Effects placed with it have to be placed again, and scripts and Blueprints that control them have to use the new names.** No old name works any more.
 - One object per engine with everything on it: Unreal `ULiberaEffectComponent` (`ULiberaSpawnableComponent` is not in Blueprint any more), Unity `LiberaFxEffect` with `LiberaFxEffectAsset` (were `LiberaFxSpawnableComponent`, `LiberaFxSpawnableAsset`), Godot the node `LiberaFxEffect` (was `LiberaEffectPlayer` and a script of that name).
 - One state, the same six in all engines: Idle, Loading, Playing, Ending, Finished, Failed. *Is playing* is true while paused.
-- `Play()` no longer restarts an effect that is playing; `Restart()` does. `ForceTerminate` is `Stop`, and Stop can name a Signal for one effect.
+- `ForceTerminate` is `Stop`, and Stop can name a Signal for one effect.
+- A Signal that the effect sends in answer to `SendSignal` arrives with the next completed advance, not inside the call: up to one frame later in Unreal and Unity, as in Godot before.
+- An effect whose Point Set library is not bound yet waits (Loading) and starts once it is bound; `LastError` and one warning name the library.
 - `FireGameSignal…` is `SendSignal…` and `SetGame…Property` is `SetProperty…` (Godot `send_signal`, `set_property`). New: reading and clearing a property by name.
 - The Game I/O event is two: a Signal from the effect (`OnSignal`, `SignalReceived`, `signal_received`) and a changed Output Property (`OnPropertyChanged`, `PropertyChanged`, `property_changed`).
 - Unreal `PlayRate` and Unity `playRate` are the time scale (`TimeScale`, `timeScale`). Unreal `EvaluateAtTime` and the getters by node id are gone. Godot's `duration` is gone: use Life Time in the effect, or `finish(seconds)`.
