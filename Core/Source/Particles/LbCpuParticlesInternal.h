@@ -600,6 +600,12 @@ struct PointSetSource final {
     // so the content outlives an unregister while the world runs.
     std::shared_ptr<const std::vector<std::uint8_t>> library;
     geometry_plan::Instance model;
+    // #192 table kind 15: a Procedural Model that reads other sets of the table. `reader` is made again when one of them
+    // is another set (an engine mesh that arrives or changes); `readSets` are those that it was made with.
+    std::unique_ptr<procedural_adapter::Definition> reading;
+    std::unique_ptr<procedural_adapter::Resource> reader;
+    std::vector<std::shared_ptr<const point_set::PointSet>> readSets;
+    std::uint32_t followedSlots = 0; // a bit for each slot that only a Sweep reads, along a spline that the game moves
     std::uint64_t vertexRevision = 0, indexRevision = 0;
     std::array<float, 3> pivot{};
     // Replaced only after a complete geometry revision has been validated.
@@ -622,6 +628,10 @@ struct PointSetLibrary final {
     Result load(const std::vector<std::uint8_t>& table);
     // Evaluates every procedural source at `time` (once per time) and rebuilds the sets that changed.
     Result refresh(double time);
+    // #192: the sources of kind 15, each after the ones that it reads.
+    std::vector<std::uint32_t> readers;
+    auto orderReaders() -> bool; // false: they read each other in a circle
+    auto refreshReader(PointSetSource& source, double time) -> Result;
     bool hasParticles = false;
     bool hasTopologies = false;
     bool hasConstrained = false; // #193: a source has Constrain Points

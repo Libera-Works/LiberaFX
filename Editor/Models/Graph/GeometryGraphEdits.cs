@@ -19,7 +19,7 @@ public static class GeometryGraphEdits
         });
     }
 
-    /// <summary>A Shape as a Sweep, or a Sweep as a Shape, with the values of a new node. Its place, name and wires stay.</summary>
+    /// <summary>A Shape, a Sweep or a Point Set as another of them, with the values of a new node. Its place, name and wires stay.</summary>
     public static GraphSnapshot SetSource(GraphSnapshot graph, Guid id, GraphNodeKind kind)
     {
         var made = Create(kind);

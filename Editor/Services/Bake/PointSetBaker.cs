@@ -24,7 +24,7 @@ public static class PointSetBaker
         var set = table.Sets[index];
         if (set.Curve is not null || set.CurveSlot is not null)
             throw new InvalidDataException($"Point Set '{name}' is a curve: curves stay live (they are already cheap).");
-        if (set.EngineMesh is not null || set.PointSlot is not null || set.Shared is not null)
+        if (FromEngine(table, index))
             throw new InvalidDataException($"Point Set '{name}' comes from the engine, which the editor cannot read while baking. Freeze a Procedural Model, Particle Points or Topology Points.");
         // #140: GPU particles run in the engine; the editor's native host has no GPU to read them from.
         if (set.TopologyRoute is { Gpu: true } || set.ParticleSystem is { } system &&
@@ -52,6 +52,10 @@ public static class PointSetBaker
         }
         finally { native.Release(host); }
     }
+
+    // The engine gives its points, or those that its Procedural Model reads (#192; the table has no circles).
+    private static bool FromEngine(PointSetTable table, int index) => table.Sets[index] is var set &&
+        (set.EngineMesh is not null || set.PointSlot is not null || set.CurveSlot is not null || set.Shared is not null || set.ModelReads.Any(read => FromEngine(table, read)));
 
     /// <summary>What a freeze depends on: the Attribute graph without any output's frozen data, and the output's name.</summary>
     public static string SourceDescription(GraphSnapshot root, GraphNodeSnapshot output)

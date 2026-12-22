@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 481 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 482 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -67,7 +67,7 @@ title: 標準ノード図鑑
   - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Set (14)](#family-group-point-sets)
   - [ポストプロセス (1)](#family-group-post-process)
-  - [プロシージャル (73)](#family-group-procedural)
+  - [プロシージャル (74)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (13)](#family-group-topology)
 - [標準 Group モジュール (44)](#standard-modules)
@@ -4904,6 +4904,17 @@ title: 標準ノード図鑑
   - 中心 X `centerX` (`float`): `0`
   - 中心 Y `centerY` (`float`): `0`
   - 中心 Z `centerZ` (`float`): `0`
+
+<span id="node-geometrypointset"></span>
+#### Point Set
+
+`GeometryPointSet` — Point Set の三角形から始めます。たとえば、アトリビュートグラフにある読み込んだモデルです。
+
+- **入力:** なし
+- **出力:** ジオメトリ `value`: `Geometry`
+- **使える場所:** Procedural Model
+- **設定と既定値:**
+  - Point Set `pointSet` (`string`): `""`
 
 <span id="node-geometryresult"></span>
 #### 結果

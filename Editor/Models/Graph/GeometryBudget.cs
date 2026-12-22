@@ -34,7 +34,9 @@ public static class GeometryBudget
             {
                 counts[index] = Sweep(sweep, sweep.Animated(wired(row.Id)));
             }
-            else if (row.Copies is { } copies) // how many points a Point Set has is known when the model is built
+            else if (row.Mesh is not null) // how much a Point Set has is known when the model is built; the runtime checks it
+                counts[index] = default;
+            else if (row.Copies is { } copies)
                 counts[index] = counts[row.Inputs[0]] * (copies.PointSet is null ? counts[row.Inputs[1]].Places : 1);
             else
                 counts[index] = row.Inputs.Select(input => counts[input]).Aggregate((a, b) => a + b);

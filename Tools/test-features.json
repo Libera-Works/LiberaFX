@@ -4350,7 +4350,7 @@
         "Plugins/Unity/Runtime/Resources/LiberaPixelProgram.hlsl",
         "Plugins/Unity/Runtime/Resources/LiberaSurface.hlsl",
         "Plugins/Unity/Runtime/Resources/LiberaModelParticle.hlsl",
-        "Tests/ProceduralResourceTests.cs",
+        "Tests/ModelInPlanTests.cs", "Tests/ProceduralResourceTests.cs",
         "Tests/ProceduralTexturePreviewTests.cs",
         "Tests/ProceduralProgramBytesTests.cs", "Tests/PixelProgramCompilerTests.cs", "Tests/PixelProgramOptimiserTests.cs",
         "Converter/Cpu/PixelProgram*.cs",

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89200000023",
+  "namespace": "LiberaFx",
+  "kind": "GeometryPointSet",
+  "name": "Geometry Point Set",
+  "displayNameKey": "Procedural.GeometryPointSet",
+  "descriptionKey": "Procedural.GeometryPointSetDesc",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "Geometry",
+  "portCategory": "Parameter",
+  "places": {"proceduralModel": "usable"},
+  "geometryOperator": "libera.nodes.geometry/PointSet",
+  "inputPorts": [],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Geometry", "portType": "Geometry"}
+  ],
+  "parameters": [
+    {"id": "pointSet", "name": "Point Set", "displayNameKey": "PointSet.PointSet", "type": "string", "defaultValue": "",
+      "editor": {"kind": "choices", "choices": [{"value": "", "name": "(none)", "displayNameKey": "PointSet.None"}]}},
+    {"id": "set", "name": "Set index", "type": "float", "defaultValue": -1, "hidden": true}
+  ]
+}

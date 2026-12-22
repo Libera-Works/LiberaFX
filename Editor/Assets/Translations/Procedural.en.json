@@ -53,6 +53,8 @@
   "Procedural.GeometryMergeDesc": "Joins up to eight geometries into one model. The pivot is the first one's.",
   "Procedural.CopyToPoints": "Copy to Points",
   "Procedural.CopyToPointsDesc": "Puts one copy of the geometry on each point of another geometry.",
+  "Procedural.GeometryPointSet": "Point Set",
+  "Procedural.GeometryPointSetDesc": "Starts from the triangles of a Point Set, for example an imported model from the Attribute Graph.",
   "Procedural.GeometrySource": "Starts from",
   "Procedural.Modifier.Sweep": "Sweep",
   "Procedural.ModifierDesc.Sweep": "Moves a cross-section along a path and makes one skin from it: a tornado, a tentacle, a tube or a flat trail.",

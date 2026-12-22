@@ -487,7 +487,7 @@ internal static class ProceduralResourceTests
             Nodes = [.. n.ChildGraph!.Nodes.Select(c => c.Kind.Value != ProceduralGeometryGraph.SweepKind ? c : c with { Parameters = [.. c.Parameters!.Where(value => value.Id is not ("segments" or "sides")),
                 new("segments", "int", JsonSerializer.SerializeToElement(256)), new("sides", "int", JsonSerializer.SerializeToElement(64))] })] } })] };
         Require(Error(Fine(ParticleSamples.Create(ParticleSamples.SplineBeamName))).Contains("a model that changes while playing can have 16,384", StringComparison.Ordinal), "The limit of a moving spline.");
-        // The source of a Point Set cannot be a model that changes, or one that reads a Point Set itself.
+        // The points of a model that changes cannot be read by a model.
         GraphSnapshot Source(Func<GraphSnapshot, GraphSnapshot> edit) => good with { Nodes = [.. good.Nodes.Select(n => n.Kind != GraphLayers.AttributeKind ? n :
             n with { ChildGraph = n.ChildGraph! with { Nodes = [.. n.ChildGraph!.Nodes.Select(m => ProceduralGraph.IsModel(m.Kind) ? m with { ChildGraph = edit(m.ChildGraph!) } : m)] } })] };
         var waving = Source(g => { g = GeometryGraphEdits.Insert(g, g.Nodes[0].Id, new("GeometryWave"), out var id);
@@ -514,7 +514,7 @@ internal static class ProceduralResourceTests
         var ports = LiberaFx.ViewModels.Graph.GraphNodeViewModel.EffectiveDefinition(GraphNodeDefinition.Find(new("ProceduralModel"))!, null, twisting).InputPorts!;
         Require(ports.Any(port => port.Id == ProceduralResourceSchema.ScalarPort(twist.Id, 1)), "The Speed of a Twist can be a pin: " + string.Join(" ", ports.Select(port => port.Id)));
         var circle = Source(g => { g = GeometryGraphEdits.Insert(g, g.Nodes[0].Id, new(ProceduralGeometryGraph.CopyKind), out var id); return GeometryGraphEdits.SetPoints(g, id, "Places"); });
-        Require(Error(circle).StartsWith("Point Set 'Places': its Procedural Model reads a Point Set.", StringComparison.Ordinal), Error(circle));
+        Require(Error(circle) == "Point Set 'Places': its Procedural Model reads 'Places' itself.", Error(circle));
     }
 
     public static void WriteFixtures(string directory)

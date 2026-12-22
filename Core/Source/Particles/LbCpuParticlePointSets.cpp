@@ -476,6 +476,16 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         sources.push_back(std::move(source));
             return Result::Ok;
         }
+        // 0 a Procedural Model, 15 (#192) one that reads other sets: u8 how many, then the u32 index of each slot.
+        auto read = std::vector<procedural_adapter::PointSetInput>{};
+        if (kind == 15) {
+            if (rest < 1 || *at == 0 || *at > geometry_plan::kLbMaxGeometryPointSets) return Result::InvalidBinary;
+            read.resize(*at);
+            ++at;
+            --rest;
+            for (auto& input : read)
+                if (!readU32(at, rest, input.index) || input.index >= count) return Result::InvalidBinary;
+        }
         auto length = std::uint32_t{};
         if (!readU32(at, rest, length) || length == 0 || length > geometry_plan::kLbMaxGeometryPacketBytes || length > rest)
             return Result::InvalidBinary;
@@ -488,6 +498,27 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         if (status != Result::Ok || definition.kind != 0) return Result::InvalidBinary;
         at += length;
         rest -= length;
+        if (kind == 15) {
+            definition.pointSets = std::move(read);
+            if (procedural_adapter::pointSetProblem(definition) != nullptr) return Result::InvalidBinary;
+            auto once = 0u;
+            for (const auto& step : definition.steps) {
+                using geometry_plan::Operation;
+                if (step.operation == Operation::Sweep && step.sweep.path == geometry_plan::SweepPath::Given)
+                    (step.sweep.moving != 0 ? source->followedSlots : once) |= 1u << step.sweep.slot;
+                if (step.operation == Operation::PointSet) once |= 1u << step.mesh.slot;
+                if (step.operation == Operation::CopyToPoints && step.copies.source == geometry_plan::PointSource::Given)
+                    once |= 1u << step.copies.slot;
+            }
+            source->followedSlots &= ~once;
+            source->reading = std::make_unique<procedural_adapter::Definition>(std::move(definition));
+            auto empty = std::make_shared<point_set::PointSet>();
+            if (const auto made = empty->configure(LiberaProceduralModelView{}); made != Result::Ok) return made;
+            source->set = std::move(empty);
+            if (!readSuffix(suffix, suffixLeft, *source)) return Result::InvalidBinary;
+            sources.push_back(std::move(source));
+            return Result::Ok;
+        }
         auto plan = geometry_plan::Plan{};
         if (const auto built = geometry_plan::Plan::create(definition.steps.data(),
                 static_cast<std::uint32_t>(definition.steps.size()), {}, plan); built != Result::Ok) return built;
@@ -504,7 +535,7 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         return Result::Ok;
         };
     for (auto index = 0u; index < count; ++index) {
-        if (left < 1 || *cursor > 14) return Result::InvalidBinary;
+        if (left < 1 || *cursor > 15) return Result::InvalidBinary;
         const auto kind = *cursor;
         ++cursor;
         --left;
@@ -539,7 +570,60 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         }
         if (source->particles || source->topology || source->gpuSource || source->events != 0) source->unfilled = source->set;
     }
-    return left == 0 ? refresh(0) : Result::InvalidBinary;
+    return left == 0 && orderReaders() ? refresh(0) : Result::InvalidBinary;
+}
+
+auto PointSetLibrary::orderReaders() -> bool {
+    auto left = std::vector<std::uint32_t>{};
+    for (auto index = 0u; index < sources.size(); ++index)
+        if (sources[index]->reading) left.push_back(index);
+    const auto waits = [&](std::uint32_t index) {
+        const auto& inputs = sources[index]->reading->pointSets;
+        return std::any_of(inputs.begin(), inputs.end(), [&](const auto& input) {
+            return std::find(left.begin(), left.end(), input.index) != left.end();
+        });
+    };
+    while (!left.empty()) {
+        const auto next = std::find_if(left.begin(), left.end(), [&](std::uint32_t index) { return !waits(index); });
+        if (next == left.end()) return false;
+        readers.push_back(*next);
+        left.erase(next);
+    }
+    return true;
+}
+
+// The model is built when its sets have points, and again when one of them is replaced. Without them, and when it cannot be
+// built with them, its set is empty, as an engine mesh that is not there yet.
+auto PointSetLibrary::refreshReader(PointSetSource& source, double time) -> Result {
+    const auto& inputs = source.reading->pointSets;
+    auto replaced = !source.reader;
+    auto moved = false;
+    source.readSets.resize(inputs.size());
+    for (auto slot = std::size_t{}; slot < inputs.size(); ++slot) {
+        const auto& set = sources[inputs[slot].index]->set;
+        if (source.readSets[slot] == set) continue;
+        ((source.followedSlots >> slot & 1u) != 0 ? moved : replaced) = true;
+        source.readSets[slot] = set;
+    }
+    if (!replaced && !moved && time == lastTime) return Result::Ok;
+    if (replaced) {
+        source.reader = std::make_unique<procedural_adapter::Resource>(*source.reading);
+        if (const auto status = source.reader->initialize(); status != LIBERA_OK) return static_cast<Result>(status);
+    }
+    const auto read = [&](std::uint32_t index, point_set::PointSet& set) {
+        set = *sources[index]->set;
+        return set.count(point_set::Domain::Point) != 0;
+    };
+    auto dirty = false;
+    if (const auto status = source.reader->update({}, time, dirty, read); status != LIBERA_OK) return static_cast<Result>(status);
+    if (!dirty && !replaced) return Result::Ok;
+    auto view = LiberaProceduralModelView{};
+    if (const auto status = source.reader->view(view); status != LIBERA_OK) return static_cast<Result>(status);
+    auto snapshot = std::make_shared<point_set::PointSet>();
+    auto status = snapshot->configure(view);
+    if (status == Result::Ok) status = source.adopt(std::move(snapshot), textures());
+    if (status == Result::Ok) ++revision;
+    return status;
 }
 
 auto PointSetLibrary::restart() -> Result {
@@ -630,9 +714,9 @@ auto PointSetLibrary::refresh(double time) -> Result {
             source->set = std::move(found);
             ++(poseOnly ? poseRevision : revision);
         }
-    if (time == lastTime) return Result::Ok;
     for (auto& source : sources) {
-        if (source->particles || source->topology || source->engineMesh || source->curve || source->frozen || source->gpuSource ||
+        if (time == lastTime) break;
+        if (source->reading || source->particles || source->topology || source->engineMesh || source->curve || source->frozen || source->gpuSource ||
             source->brokenOf != UINT32_MAX) continue;
         auto changed = std::uint32_t{};
         if (const auto status = source->model.evaluate(nullptr, 0, time, changed); status != Result::Ok) return status;
@@ -655,6 +739,8 @@ auto PointSetLibrary::refresh(double time) -> Result {
         std::copy_n(view.pivot, 3, source->pivot.begin());
         ++revision;
     }
+    for (const auto index : readers)
+        if (const auto status = refreshReader(*sources[index], time); status != Result::Ok) return status;
     lastTime = time;
     return Result::Ok;
 }

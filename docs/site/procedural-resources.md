@@ -82,7 +82,7 @@ In the stack:
 * A step marked **unused** does not reach the result. It stands below **Result**.
 * Below a name, `#3` means that the step reads step 3.
 
-A model starts with a **Shape** or a [Sweep](#sweep), followed by its modifiers and the **Result**. It can
+A model starts with a **Shape**, a [Sweep](#sweep) or a [Point Set](#start-from-an-imported-model), followed by its modifiers and the **Result**. It can
 also [have branches](#merge-and-copy-to-points). A node without a wire to the result
 stays in the graph, and you see it in Nodes only.
 
@@ -153,8 +153,7 @@ Attribute Graph. So one model can stand on an engine mesh or along a spline of t
   appears as soon as the points are there.
 * The limits are checked with the real number of points. If the model is too large, it is
   not drawn, and one message says so.
-* Such a model cannot itself be the source of a Point Set. The local preview cannot show
-  it: play the effect in an engine.
+* The local preview cannot show such a model: play the effect in an engine.
 
 The sample `DirectPetals.lfxproj` is one model: a bent Leaf repeated around a middle,
 merged with a Sphere, and copied to the points of a larger Sphere. The angle of its
@@ -220,8 +219,7 @@ that the game gives.
   spline later, play the effect again.
 * With **Texture along the path** set to **Tile**, one repeat keeps its length when the spline
   gets longer.
-* Such a model cannot itself be the source of a Point Set. The local preview cannot show
-  it: play the effect in an engine.
+* The local preview cannot show such a model: play the effect in an engine.
 
 The sample `DirectVine.lfxproj` has a **Procedural Spline** with the name Path. A Sweep makes
 the stem along it, and **Copy to Points** puts a leaf on each knot of the same Point Set.
@@ -229,6 +227,31 @@ the stem along it, and **Copy to Points** puts a leaf on each knot of the same P
 
 The sample `DirectSplineBeam.lfxproj` has an **Engine Spline** with the slot Path. Put a
 spline on the object that plays the effect: the beam appears on it and follows it.
+
+## Bend, twist or repeat an imported model {#start-from-an-imported-model}
+
+A model of your game engine can be the start of a Procedural Model:
+
+1. In the **Attribute Graph**, add an **Engine Mesh**, wire it to a **Point Set Output** and give the
+   Point Set a name, for example `Rock`. [Use engine meshes](point-sets.md#use-engine-meshes) shows how to
+   bind the asset.
+2. In the Effect Graph, open a Procedural Model, select its first card and set **Starts from** to
+   **Point Set**. Choose `Rock`.
+3. Add the steps below it, as after a Shape: **Bend**, **Twist**, **Array**, **Merge**...
+
+* The model keeps its UVs and its vertex colours. Its normals stay as they were imported until a
+  step moves its points. Then they are calculated again, and hard edges stay hard.
+* All of it is drawn with the one material of the renderer, also when the asset has several material slots.
+* The limits are those of every Procedural Model: 65,536 vertices and 131,072 triangles, or
+  16,384 and 32,768 when it changes while playing. When the asset has more, nothing is drawn, and the
+  engine's log says so.
+* A **Skeletal Mesh** cannot be the start, because a skeleton moves it. An emitter can still follow it.
+* The local preview cannot show the model: play the effect in an engine.
+
+**Emit from the changed model, too:** put the Procedural Model into the Attribute Graph and wire it to a second
+Point Set Output, for example `BentRock`. Now particles start on the bent model, and a
+Procedural Model that starts from `BentRock` draws the same shape. Point Sets can read each other in a row, but not in
+a circle: the error names both.
 
 ## Colours, curves and displacement in a picture {#shape-a-picture}
 

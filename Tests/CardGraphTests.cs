@@ -360,6 +360,12 @@ internal static class CardGraphTests
             Choice("Modifier.Sweep").SelectedIndex = 0;
             Pump(window, () => true);
             Require(Read() is null && ProceduralGeometryGraph.Read(Model().ChildGraph!) is [{ Shape: not null }, _], "The card starts from a Shape.");
+            Choice("Modifier.Sweep").SelectedIndex = 2;
+            Pump(window, () => true);
+            Require(ProceduralGeometryGraph.Read(Model().ChildGraph!) is [{ Mesh.PointSet: "" }, _] && Texts().Any(text => text.Contains(T("GeometryPointSetDesc"), StringComparison.Ordinal)),
+                "The card starts from a Point Set, and none is chosen yet.");
+            Proof(view, "point-set-start-stack.png");
+            Require(graph.History.Undo(), "Back to the Shape.");
             Require(graph.History.Undo() && Read()!.Path == 2 && graph.History.Undo() && Read()!.Path == 0, "Both choices can be undone.");
             Require(graph.Connections.Any(edge => edge.Target == Model()), "The wire of End is there again.");
             graph.OpenCardDisplay(Model(), true);

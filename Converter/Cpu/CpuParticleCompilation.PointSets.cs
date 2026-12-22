@@ -396,7 +396,13 @@ public static partial class CpuParticleCompilation
                     }
                     else
                     {
-                        source_.Write((byte)0);
+                        // 0 a Procedural Model; 15 (#192) one that reads other sets: u8 how many, then the u32 index of each slot.
+                        source_.Write((byte)(set.ModelReads.Count > 0 ? 15 : 0));
+                        if (set.ModelReads.Count > 0)
+                        {
+                            source_.Write((byte)set.ModelReads.Count);
+                            foreach (var read in set.ModelReads) source_.Write((uint)read);
+                        }
                         source_.Write(set.ProceduralModel.Length);
                         source_.Write(set.ProceduralModel);
                     }
@@ -404,6 +410,8 @@ public static partial class CpuParticleCompilation
                 if (set.Library is { } library)
                 {
                     var payload = sourceStream.ToArray();
+                    if (set.ModelReads.Count > 0)
+                        throw new InvalidDataException($"Point Set '{set.Name}': its Procedural Model reads the Point Set '{table.Sets[set.ModelReads[0]].Name}'. A Point Set library holds sets that need no other one.");
                     if (payload[0] is not (0 or 3 or 5 or 8))
                         throw new InvalidDataException($"Point Set '{set.Name}': a Point Set library holds Procedural Models, Procedural Splines and Engine Meshes.");
                     var key = SpawnableGroupPackageBinary.LibraryKey(SpawnableGroupPackageBinary.LibraryPointSet, payload);

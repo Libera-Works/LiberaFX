@@ -115,6 +115,7 @@ internal static class GeometryPlanWriter
                     RadiusCurve = [.. Samples(sweep.RadiusCurve).Select(value => MathF.Max(value, 0))], TwistCurve = Samples(sweep.TwistCurve)
                 }
             };
+            if (row.Mesh is not null) return new GeometryStep(GeometryOperation.PointSet) { MeshSlot = Slot(row) };
             if (row.Copies is not { } copies) return new GeometryStep(GeometryOperation.Merge, inputs);
             return new GeometryStep(GeometryOperation.CopyToPoints, inputs)
             {

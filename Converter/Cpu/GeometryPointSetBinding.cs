@@ -4,7 +4,7 @@ using LiberaFx.Models.Graph;
 namespace LiberaFx.Converter.Cpu;
 
 /// <summary>
-/// #192 Copy to Points on a Point Set, and Sweep along one: resolves the name to the index in the table of the scope (the hidden "set"
+/// #192 Copy to Points on a Point Set, Sweep along one, and a model that starts from one: resolves the name to the index in the table of the scope (the hidden "set"
 /// parameter) and refuses a set whose points move or change in number, because a model reads them once. Only a Sweep follows
 /// the spline of the game, whose sections stay as many (the hidden "follows").
 /// </summary>
@@ -19,9 +19,13 @@ internal static class GeometryPointSetBinding
     public static GraphSnapshot Bind(GraphSnapshot graph, PointSetTable table) =>
         graph.Nodes.Any(Contains) ? graph with { Nodes = [.. graph.Nodes.Select(node => Bind(node, table))] } : graph;
 
-    // A model in the Attribute graph is the source of a Point Set: PointSetTable refuses one that reads another.
+    // A model in the Attribute graph is the source of a Point Set: PointSetTable binds it with BindSource.
     private static bool Contains(GraphNodeSnapshot node) => !GraphLayers.IsLayer(node.Kind) &&
         (ProceduralGraph.IsModel(node.Kind) ? ReadsPointSets(node) : node.ChildGraph is { } child && child.Nodes.Any(Contains));
+
+    /// <summary>The model of a Point Set: the index of each set that it reads, in the order of the slots of its plan.</summary>
+    public static int[] ReadBySource(GraphNodeSnapshot model, PointSetTable table) =>
+        [.. ProceduralGeometryGraph.PointSetRows(ProceduralGeometryGraph.Rows(ProceduralResourceSchema.ReadEffective(Bind(model, table)))).Select(row => row.PointSetIndex)];
 
     private static GraphNodeSnapshot Bind(GraphNodeSnapshot node, PointSetTable table)
     {
@@ -42,6 +46,8 @@ internal static class GeometryPointSetBinding
         var sweep = reader.Kind.Value == ProceduralGeometryGraph.SweepKind;
         if (sweep && table.Sets[index] is { Curve: null, CurveSlot: null })
             throw new InvalidDataException($"'{reader.Name}' cannot use the Point Set '{name}' as its path: it is not a spline.");
+        if (reader.Kind.Value == ProceduralGeometryGraph.MeshKind && WithoutTriangles(table.Sets[index]) is { } points)
+            throw new InvalidDataException($"'{reader.Name}' cannot start from the Point Set '{name}': {points}.");
         if (Moves(table.Sets[index]) is { } reason)
             throw new InvalidDataException($"'{reader.Name}' cannot read the Point Set '{name}': {reason}.");
         return reader with
@@ -52,6 +58,12 @@ internal static class GeometryPointSetBinding
                     ? new[] { new NodeParameterSnapshot(ProceduralGeometryGraph.Follows, "bool", JsonSerializer.SerializeToElement(true)) } : []]
         };
     }
+
+    // Null for a set that can have triangles; a skinned one gets its own reason below.
+    private static string? WithoutTriangles(PointSetDefinition set) =>
+        set.Skinned ? "a skeleton moves it. Draw the engine's model instead; an emitter can follow it"
+        : set.Curve is not null || set.CurveSlot is not null ? "it is a spline and has no triangles. Use a Sweep"
+        : null;
 
     // Null for points that stand still and keep their number: a model, an engine mesh, a spline, baked points.
     private static string? Moves(PointSetDefinition set) =>

@@ -19,7 +19,7 @@ public sealed partial class ProceduralWorkspaceView
     private static string KindKey(GeometryRow row) => KindKey(row.Kind.Value["Geometry".Length..]);
     private static string KindKey(string name) => name switch
     {
-        "Shape" => "Shape", "Merge" => "GeometryMerge", "CopyToPoints" => "CopyToPoints", _ => "Modifier." + name
+        "Shape" => "Shape", "Merge" => "GeometryMerge", "CopyToPoints" => "CopyToPoints", "PointSet" => "GeometryPointSet", _ => "Modifier." + name
     };
     private static string DescriptionKey(string kindKey) => kindKey.Split('.') is [var domain, var name] ? $"{domain}Desc.{name}" : kindKey + "Desc";
 
@@ -36,6 +36,7 @@ public sealed partial class ProceduralWorkspaceView
         var row = _rows[index];
         if (row.Shape is { } shape) return ShapeSummary(shape);
         if (row.Sweep is { } sweep) return SweepSummary(sweep);
+        if (row.Mesh is { } mesh) return $"{PointSetName(mesh.PointSet)}\n{StageDescription("GeometryPointSetDesc")}";
         var description = StageDescription(DescriptionKey(KindKey(row)));
         var reads = row.Inputs.Select(StepName).ToList();
         if (row.Copies?.PointSet is { } set) reads.Add(PointSetName(set));
@@ -90,9 +91,13 @@ public sealed partial class ProceduralWorkspaceView
     private void RowInspector(Panel parent, int index)
     {
         var current = _rows[index];
-        if (current.Shape is not null || current.Sweep is not null)
-            Choice(parent, "GeometrySource", [T("Shape"), T("Modifier.Sweep")], current.Shape is null ? 1 : 0, kind =>
-                Save(GeometryGraphEdits.SetSource(_node.ChildGraph!, current.Id, new(kind == 0 ? ProceduralGeometryGraph.ShapeKind : ProceduralGeometryGraph.SweepKind))));
+        if (current.Inputs.Count == 0)
+        {
+            string[] sources = [ProceduralGeometryGraph.ShapeKind, ProceduralGeometryGraph.SweepKind, ProceduralGeometryGraph.MeshKind];
+            Choice(parent, "GeometrySource", [T("Shape"), T("Modifier.Sweep"), LocalizationService.Shared.Get("PointSet.PointSet")], Array.IndexOf(sources, current.Kind.Value),
+                kind => Save(GeometryGraphEdits.SetSource(_node.ChildGraph!, current.Id, new(sources[kind]))));
+        }
+        if (current.Mesh is { } mesh) PointSetChoice(parent, mesh.PointSet, set => EditRow(index, row => row with { Mesh = new(set) }));
         if (current.Shape is not null) ShapeInspector(index);
         if (current.Sweep is { } sweep) SweepInspector(parent, index, sweep);
         if (current.Modifier is { } modifier) ModifierInspector(parent, index - 1, modifier);

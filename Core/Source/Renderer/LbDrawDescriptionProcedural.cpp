@@ -142,7 +142,7 @@ auto inputs(Reader& reader, const json::Value& list, const std::string& where, p
     return true;
 }
 
-// The Point Sets of a model by the slot that its Copy to Points and Sweep steps name; each leaves open what only the set knows.
+// The Point Sets of a model by the slot that its steps name; each leaves open what only the set knows.
 auto pointSets(Reader& reader, const json::Value& item, const std::string& where, procedural_adapter::Definition& definition) -> bool
 {
     const auto& list = item["pointSets"];
@@ -168,21 +168,8 @@ auto pointSets(Reader& reader, const json::Value& item, const std::string& where
         set.name = std::string(entry["name"].string());
         definition.pointSets.push_back(std::move(set));
     }
-    auto used = 0u;
-    for (const auto& step : definition.steps)
-    {
-        if (step.operation == geometry_plan::Operation::Sweep && step.sweep.path == geometry_plan::SweepPath::Given)
-        {
-            if (step.sweep.slot >= definition.pointSets.size() || step.sweep.closed != 0)
-                return reader.fail(where + ".pointSets", "a Sweep reads a Point Set that the model does not list");
-            used |= 1u << step.sweep.slot;
-        }
-        if (step.operation != geometry_plan::Operation::CopyToPoints || step.copies.source != geometry_plan::PointSource::Given) continue;
-        if (step.copies.slot >= definition.pointSets.size() || step.copies.count != 0 || step.copies.moving != 0)
-            return reader.fail(where + ".pointSets", "a step copies to points that the model does not list");
-        used |= 1u << step.copies.slot;
-    }
-    return used + 1 == 1u << definition.pointSets.size() || reader.fail(where + ".pointSets", "no step reads one of them");
+    const auto* problem = procedural_adapter::pointSetProblem(definition);
+    return problem == nullptr || reader.fail(where + ".pointSets", problem);
 }
 
 auto kindName(ProceduralKind kind) -> const char*

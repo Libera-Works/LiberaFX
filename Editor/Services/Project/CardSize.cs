@@ -74,7 +74,7 @@ internal static class CardSize
         "CpuParticle" => (443, 62), "GpuParticle" => (300, 48), "DirectDraw" => (296, 34), "SpawnableGroup" => (0, 46), "GraphGroup" => (0, 30),
         "CpuParticleAttributesOutput" => (0, 32), "RenderOutput" => (272, 22), "Sequence" => (0, 36), "Delay" => (0, 42), "LifeTime" => (0, 38),
         "CurrentCamera" => (406, 0), "e9778c40-209b-4ce8-918d-35c000000001" => (0, 6), "PointSetCurveFollow" => (0, 10), "ProceduralModel" => (320, 2), "ProceduralMaterial" => (0, 14), "Fluid3D" => (284, 2), "Fluid2D" => (306, 2), "CurlNoise" => (380, 0),
-        "ImageResult" => (0, 100), "GeometryShape" or "GeometryCopyToPoints" => (372, 108),
+        "ImageResult" => (0, 100), "GeometryShape" or "GeometryCopyToPoints" or "GeometryPointSet" => (372, 108),
         _ when kind.StartsWith("Image", StringComparison.Ordinal) => (0, 84),
         "GeometrySweep" => (0, 134),
         _ when kind.StartsWith("Geometry", StringComparison.Ordinal) => (0, 108),

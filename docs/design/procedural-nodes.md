@@ -432,7 +432,9 @@ that must be wired first. The editor hides the port until then. The converter re
 | No Point Set chosen | 'Copy to Points' needs a Point Set: choose one from the Attribute Graph. |
 | Unknown Point Set | 'Copy to Points' reads the Point Set 'Ring', which this effect does not have. |
 | Point Set that moves or changes | 'Copy to Points' cannot read the Point Set 'Sparks': its points are particles, and their number changes. The end says why: also for events, topology, a skeleton, a Constraint, points from the game or from another effect, and a model that changes while playing |
-| Point Set made from a model that reads one (so no circle is possible) | Point Set 'Petals': its Procedural Model reads a Point Set. Such a model cannot be the source of a Point Set. |
+| A Point Set node on points without triangles | 'Point Set' cannot start from the Point Set 'Path': it is a spline and has no triangles. Use a Sweep. For a Skeletal Mesh: a skeleton moves it. Draw the engine's model instead; an emitter can follow it |
+| Point Sets whose models read each other | The Point Sets 'Petals' and 'Leaves' are in a circle: each needs the other one first. |
+| A Point Set whose model reads itself | Point Set 'Petals': its Procedural Model reads 'Petals' itself. |
 
 Two messages come while playing, in the log of the engine, once each:
 

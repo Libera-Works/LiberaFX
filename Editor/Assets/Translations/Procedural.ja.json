@@ -53,6 +53,8 @@
   "Procedural.GeometryMergeDesc": "最大8つのジオメトリを1つのモデルにまとめます。ピボットは最初のものを使います。",
   "Procedural.CopyToPoints": "点にコピー",
   "Procedural.CopyToPointsDesc": "別のジオメトリの各点に、ジオメトリのコピーを1つずつ置きます。",
+  "Procedural.GeometryPointSet": "Point Set",
+  "Procedural.GeometryPointSetDesc": "Point Set の三角形から始めます。たとえば、アトリビュートグラフにある読み込んだモデルです。",
   "Procedural.GeometrySource": "元の形",
   "Procedural.Modifier.Sweep": "スイープ",
   "Procedural.ModifierDesc.Sweep": "断面を道すじに沿って動かし、1枚の面を作ります。竜巻・触手・管・平たい帯などに使います。",

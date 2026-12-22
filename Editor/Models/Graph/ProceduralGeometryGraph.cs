@@ -12,20 +12,28 @@ public sealed record GeometryCopies(bool Align, uint Seed, float ScaleFrom, floa
     public int PointSetIndex { get; init; } = -1;
 }
 
+/// <summary>The Point Set whose triangles a Point Set node starts from ("" while none is chosen).</summary>
+public sealed record GeometryMesh(string PointSet)
+{
+    /// <summary>Its index in the table of the scope, once the compiler has bound it (GeometryPointSetBinding).</summary>
+    public int PointSetIndex { get; init; } = -1;
+}
+
 /// <summary>
 /// One geometry node that reaches the result. <paramref name="Inputs"/> are indices of earlier rows. One of
-/// <paramref name="Shape"/>, <paramref name="Modifier"/>, <paramref name="Copies"/> and <paramref name="Sweep"/> is set; a
-/// Merge has none.
+/// <paramref name="Shape"/>, <paramref name="Modifier"/>, <paramref name="Copies"/>, <paramref name="Sweep"/> and
+/// <paramref name="Mesh"/> is set; a Merge has none.
 /// </summary>
 public sealed record GeometryRow(Guid Id, GraphNodeKind Kind, string Name, IReadOnlyList<int> Inputs, ProceduralRecipe? Shape = null,
-    ProceduralModifier? Modifier = null, GeometryCopies? Copies = null, GeometrySweep? Sweep = null)
+    ProceduralModifier? Modifier = null, GeometryCopies? Copies = null, GeometrySweep? Sweep = null,
+    GeometryMesh? Mesh = null)
 {
     /// <summary>The values that can be pins of the Model, or null.</summary>
     public ProceduralModifier? Pins => Modifier ?? Sweep?.Pins(Id, CustomName);
     /// <summary>The Point Set that the node reads, or null.</summary>
-    public string? PointSet => Sweep is { Path: GeometrySweep.PointSetPath } sweep ? sweep.PointSet : Copies?.PointSet;
+    public string? PointSet => Sweep is { Path: GeometrySweep.PointSetPath } sweep ? sweep.PointSet : Mesh?.PointSet ?? Copies?.PointSet;
     /// <summary>Its index in the table of the scope, or -1.</summary>
-    public int PointSetIndex => Sweep?.PointSetIndex ?? Copies?.PointSetIndex ?? -1;
+    public int PointSetIndex => Sweep?.PointSetIndex ?? Mesh?.PointSetIndex ?? Copies?.PointSetIndex ?? -1;
     /// <summary>The name that was given to the node, or null.</summary>
     public string? CustomName => Name == GraphNodeDefinition.Find(Kind)?.Name || string.IsNullOrWhiteSpace(Name) ? null : Name;
 }
@@ -40,11 +48,11 @@ public static class ProceduralGeometryGraph
     public const string ResultKind = "GeometryResult";
     /// <summary>The steps of a plan: kLbMaxGeometrySteps in LbGeometryPlan.h.</summary>
     public const int MaximumNodes = 64;
-    public const string ShapeKind = "GeometryShape", MergeKind = "GeometryMerge", CopyKind = "GeometryCopyToPoints", SweepKind = "GeometrySweep";
+    public const string ShapeKind = "GeometryShape", MergeKind = "GeometryMerge", CopyKind = "GeometryCopyToPoints", SweepKind = "GeometrySweep", MeshKind = "GeometryPointSet";
     internal const string PointsPort = "points", PointsFrom = "pointsFrom", PointSet = "pointSet", PointSetIndex = "set", FromPointSet = "pointSet", Path = "path", Follows = "follows";
     /// <summary>The Point Sets one model can read: kLbMaxGeometryPointSets in LbGeometryPlan.h.</summary>
     public const int MaximumPointSets = 8;
-    private const string ShapeOperator = "Shape", MergeOperator = "Merge", CopyOperator = "CopyToPoints", SweepOperator = "Sweep";
+    private const string ShapeOperator = "Shape", MergeOperator = "Merge", CopyOperator = "CopyToPoints", SweepOperator = "Sweep", MeshOperator = "PointSet";
     internal const double ColumnWidth = 300, ShapeWidth = 400, RowHeight = 280;
     private static readonly Guid ShapeStage = new("89e9b18d-9ea2-48c0-bb26-a890000000fe"), ResultStage = new("89e9b18d-9ea2-48c0-bb26-a890000000ff");
     private static readonly string[] Pivots = ["Center", "Base", "Tip", "Origin", "Custom", "Start", "End", "Vertex"];
@@ -176,6 +184,7 @@ public static class ProceduralGeometryGraph
     {
         CopyKind => Says(node, PointsFrom),
         SweepKind => Says(node, Path),
+        MeshKind => true,
         _ => false
     };
 
@@ -248,6 +257,7 @@ public static class ProceduralGeometryGraph
             .. copies.PointSet is { } set ? new[] { Value(PointsFrom, "string", FromPointSet), Value(PointSet, "string", set) } : []
         ]
         : row.Sweep is { } sweep ? Values(sweep, row.Kind)
+        : row.Mesh is { } mesh ? [Value(PointSet, "string", mesh.PointSet)]
         : [];
 
     private static NodeParameterSnapshot[] Values(GeometrySweep sweep, GraphNodeKind kind) =>
@@ -332,6 +342,7 @@ public static class ProceduralGeometryGraph
             case ShapeOperator: return row with { Shape = Shape(values) };
             case MergeOperator: return row;
             case CopyOperator: return row with { Copies = Copies(values) };
+            case MeshOperator: return row with { Mesh = new(values.Text(PointSet).Trim()) { PointSetIndex = (int)values.Number(PointSetIndex) } };
             case SweepOperator:
                 var sweep = Sweep(values);
                 sweep.Validate(node.Name);

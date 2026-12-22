@@ -27,6 +27,7 @@ A plan is a list of up to 64 steps. An input of a step is the number of an earli
 | Group | 1 | Writes one group by a rule |
 | Keep | 1 | Keeps the triangles of a group and the points they use. `invertGroup` keeps the other triangles |
 | Sweep | 0 | A section moved along a line, circle or helix, or along a curve handed over from outside |
+| Point Set | 0 | The triangles of a Point Set handed over from outside, for example an imported model, with all that they carry |
 | Copy to Points | 2, or 1 | One copy of the first input at each point of the second input, or at each point handed over from outside |
 
 A chain of one shape and its modifiers gives the same bits as the procedural model that the plan replaced
@@ -118,6 +119,33 @@ A step without an input: it makes a mesh from a path and a section ([the design]
 - **`tile`**: V runs from 0 to 1 in the steps, and every vertex keeps the step of its Sweep. The last step multiplies V by the length
   that is drawn, divided by `tileLength`. So V follows a length that changes, and a group by UV sees 0 to 1.
 
+## Point Set
+
+A step without an input (#192): it takes a whole Point Set with its triangles (`Points::mesh`, by `slot`), as an engine gives an
+imported model. `describeMesh` fills in how much it has, so that a plan is predicted before
+anything is built.
+
+- **What it carries:** positions, triangles, normals, UV0, UV1, colour, the named columns, and for each triangle the number of its
+  material slot. UV1 and colour are in the vertices of the view; `Instance::userColumn` and `Instance::sections` give the others. A
+  copy and a new point in the middle of an edge get them too. A Shape beside it is white, with UV1 like UV0, in slot 0.
+- **Normals:** those of the import stay while no step moves a point (Merge, Group, Keep and Subdivide do not). After a
+  step that does, they are made from the triangles, and an edge that was hard in the import stays hard: vertices at the same place
+  share a normal only when their imported normals were the same. Tangents are always made from UV0.
+- **Seams:** vertices at the same place move together, so no step opens a seam.
+- **The pivot** is the origin of the set's coordinates.
+- **Refused:** a set that a skeleton or morphs move, a spline, lines, and points without triangles (`Problem::Points`). The limits
+  are those of every plan.
+- **Drawn** with one material. The slot numbers are kept for later.
+
+**A Point Set from such a plan.** A Procedural Model of the Attribute Graph can read other sets of its scope. The table has it as
+kind 15: how many sets, the index of each slot, then the packet. The runtime orders these sets, refuses a circle, and builds
+one again when a set that it reads is replaced: a mesh that arrives after the start, or is imported again. A model that is drawn
+reads its sets once.
+
+**Which side is outside.** The faces of a set point along (b - a) x (c - a), in the coordinates of the effect, as those of every
+plan. Unity's and Godot's meshes have that order when they arrive. Unreal's are the other way round, so its
+component turns each triangle when it hands the mesh over (`PublishPointSetMesh`).
+
 ## The packet
 
 A package carries the steps as an LFGP packet: 32-bit little-endian words, at most 12 KB. A chain with 16 modifiers takes
@@ -131,6 +159,7 @@ A package carries the steps as an LFGP packet: 32-bit little-endian words, at mo
 | + Modifier | the 24 words of `LiberaProceduralModelModifier` |
 | + Group | the 18 words of `GroupRule` |
 | + Sweep | the 150 words of `SweepRule`. A curve from outside is not in the packet, and `closed` is 0 there |
+| + Point Set | the 7 words of `MeshRule`: the slot, then six zeros, because its counts are known when the set is there |
 | + Copy to Points | the 15 words of `CopyRule`. Given points are not in the packet |
 
 The order of the fields is in two places: `GeometryPlanWriter.cs` writes it and `GeometryPlanPacket.cpp` reads it. The

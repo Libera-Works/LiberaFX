@@ -33,6 +33,7 @@ public static class GeometryNodeCatalog
         ("00000020", "GeometryMerge"),
         ("00000021", "GeometryCopyToPoints"),
         ("00000022", "GeometrySweep"),
+        ("00000023", "GeometryPointSet"),
         ("000000ff", "GeometryResult"),
     ];
 }

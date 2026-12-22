@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 481 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 482 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -67,7 +67,7 @@ This reference covers 481 built-in authoring definitions. Some typed variants ar
   - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Sets (14)](#family-group-point-sets)
   - [Post Process (1)](#family-group-post-process)
-  - [Procedural (73)](#family-group-procedural)
+  - [Procedural (74)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (13)](#family-group-topology)
 - [Standard Group Modules (44)](#standard-modules)
@@ -4904,6 +4904,17 @@ This reference covers 481 built-in authoring definitions. Some typed variants ar
   - Center X `centerX` (`float`): `0`
   - Center Y `centerY` (`float`): `0`
   - Center Z `centerZ` (`float`): `0`
+
+<span id="node-geometrypointset"></span>
+#### Point Set
+
+`GeometryPointSet` — Starts from the triangles of a Point Set, for example an imported model from the Attribute Graph.
+
+- **Inputs:** None
+- **Outputs:** Geometry `value`: `Geometry`
+- **Usable in:** Procedural Model
+- **Settings and defaults:**
+  - Point Set `pointSet` (`string`): `""`
 
 <span id="node-geometryresult"></span>
 #### Result

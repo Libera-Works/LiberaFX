@@ -229,6 +229,7 @@ internal static class Program
         {
             InitializeIsolatedUi();
             LiberaFx.Tests.ProceduralResourceTests.Run();
+            LiberaFx.Tests.ModelInPlanTests.Run();
             return;
         }
         if (args is ["--procedural-program-bytes"] or ["--procedural-program-fixture" or "--geometry-plan-fixture", _])

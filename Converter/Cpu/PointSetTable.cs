@@ -14,6 +14,8 @@ public sealed record PointSetDefinition(string Name, byte[] ProceduralModel, str
     // #193: the merged branch a Constraint link set builds (-1: Topology Points, one branch only).
     public int TopologyBranch { get; init; } = -1;
     public TopologyLayer.ParticleRoute? TopologyRoute { get; init; }
+    // #192: the sets that its Procedural Model reads, by index, one for each slot of its plan (table kind 15).
+    public IReadOnlyList<int> ModelReads { get; init; } = [];
     // A Procedural Model that changes while playing.
     public bool Changes { get; init; }
     // Engine Mesh: the engine asset identity the host supplies the mesh for.
@@ -367,6 +369,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         var libraryUses = new Dictionary<string, Services.PointSets.PointSetLibraryUse>(StringComparer.Ordinal);
         var incoming = graph.Connections.ToLookup(edge => edge.TargetNodeId);
         var sets = new List<PointSetDefinition>();
+        var reading = new List<(int Set, GraphNodeSnapshot Model)>();
         // Derived Fields from a topology read its lines through a hidden Topology Points set with their internal tag.
         foreach (var (hiddenName, hiddenTopology, tag) in derived)
             sets.Add(new PointSetDefinition(hiddenName, []) { Tags = [tag], Topology = hiddenTopology });
@@ -514,8 +517,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                 throw new InvalidDataException($"Point Set '{name}' needs a Procedural Model, Engine Mesh, Particle Points or Topology Points as its Source.");
             if (incoming[model.Id].Any())
                 throw new InvalidDataException($"Point Set '{name}': connected Procedural Model parameters are not supported yet; set them in its Flow.");
-            if (GeometryPointSetBinding.ReadsPointSets(model))
-                throw new InvalidDataException($"Point Set '{name}': its Procedural Model reads a Point Set. Such a model cannot be the source of a Point Set.");
+            if (GeometryPointSetBinding.ReadsPointSets(model)) reading.Add((sets.Count, model));
             var recipe = ProceduralResourceSchema.ReadEffective(model);
             sets.Add(new PointSetDefinition(name, ProceduralDefinitionWriter.EncodeModel(recipe, model, incoming))
             {
@@ -603,10 +605,33 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         // #193 Broken links: the Constraint they come from (a set's card is known only now).
         for (var index = 0; index < sets.Count; index++)
             if (sets[index].Events == BrokenEvents) sets[index] = BrokenLinks(root, sets, index);
+        ReadModels(sets, reading);
         // #140: GPU sources are read back only when something on the CPU reads them.
         for (var index = 0; index < sets.Count; index++)
             sets[index] = sets[index] with { CpuRead = LiberaFx.Services.Gpu.GpuPointSetSources.CpuReads(root, sets, index) };
         return new PointSetTable(sets) { Columns = columns };
+    }
+
+    // #192: the sets that the Procedural Model of a set reads: known when all of them are. A circle has no first one.
+    private static void ReadModels(List<PointSetDefinition> sets, List<(int Set, GraphNodeSnapshot Model)> reading)
+    {
+        if (reading.Count == 0) return;
+        var table = new PointSetTable(sets);
+        foreach (var (index, model) in reading)
+            sets[index] = sets[index] with { ModelReads = GeometryPointSetBinding.ReadBySource(model, table) };
+        var open = reading.Select(item => item.Set).ToList();
+        while (open.Count > 0)
+        {
+            var ready = open.Where(index => !sets[index].ModelReads.Any(open.Contains)).ToArray();
+            if (ready.Length > 0) { open.RemoveAll(ready.Contains); continue; }
+            // Every one that is left reads another one that is left: follow them until one comes again.
+            var path = new List<int>();
+            for (var at = open[0]; !path.Contains(at); at = sets[at].ModelReads.First(open.Contains)) path.Add(at);
+            var (first, other) = (sets[path[^1]].ModelReads.First(open.Contains), path[^1]);
+            throw new InvalidDataException(first == other
+                ? $"Point Set '{sets[first].Name}': its Procedural Model reads '{sets[first].Name}' itself."
+                : $"The Point Sets '{sets[first].Name}' and '{sets[other].Name}' are in a circle: each needs the other one first.");
+        }
     }
 
     // #201: External Points set to read a shared name.

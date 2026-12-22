@@ -124,6 +124,42 @@ inline auto surfaceValue(const Definition& definition) -> float
     return definition.blend == Blend::Masked ? definition.cutoff : definition.blend == Blend::Opaque ? -1.0f : -2.0f;
 }
 
+// What is wrong with the Point Sets of a model that was read, or null: each step names a listed one and leaves open what only
+// the set knows, and each listed one has a step.
+inline auto pointSetProblem(const Definition& definition) -> const char*
+{
+    auto used = 0u;
+    const auto listed = definition.pointSets.size();
+    for (const auto& step : definition.steps)
+    {
+        if (step.operation == geometry_plan::Operation::Sweep && step.sweep.path == geometry_plan::SweepPath::Given)
+        {
+            if (step.sweep.slot >= listed || step.sweep.closed != 0)
+            {
+                return "a Sweep reads a Point Set that the model does not list";
+            }
+            used |= 1u << step.sweep.slot;
+        }
+        else if (step.operation == geometry_plan::Operation::PointSet)
+        {
+            if (step.mesh.slot >= listed || step.mesh.points != 0)
+            {
+                return "a step starts from a Point Set that the model does not list";
+            }
+            used |= 1u << step.mesh.slot;
+        }
+        else if (step.operation == geometry_plan::Operation::CopyToPoints && step.copies.source == geometry_plan::PointSource::Given)
+        {
+            if (step.copies.slot >= listed || step.copies.count != 0 || step.copies.moving != 0)
+            {
+                return "a step copies to points that the model does not list";
+            }
+            used |= 1u << step.copies.slot;
+        }
+    }
+    return used + 1 == 1u << listed ? nullptr : "no step reads one of them";
+}
+
 // A model is an LFGP packet (LbGeometryPlan.h), a texture or material a PFX1 block. Both are bounded and endian-explicit,
 // not memory dumps of engine objects.
 // LIBERA_UNSUPPORTED_BINARY: a model as PFX1, which older converters wrote. Its effect has to be exported again.
@@ -369,9 +405,10 @@ private:
         for (auto slot = std::size_t{}; slot < sets; ++slot)
         {
             const auto& set = definition_.pointSets[slot];
-            const auto mesh = readsMesh(slot);
+            const auto mesh = reads(slot, geometry_plan::Operation::PointSet);
+            const auto places = !mesh || reads(slot, geometry_plan::Operation::CopyToPoints) || reads(slot, geometry_plan::Operation::Sweep);
             if (!read || !read(set.index, given[slot]) || given[slot].count(point_set::Domain::Point) == 0 ||
-                (!mesh && (point_set::places(given[slot], positions[slot], normals[slot]) != Result::Ok || positions[slot].empty())))
+                (places && (point_set::places(given[slot], positions[slot], normals[slot]) != Result::Ok || positions[slot].empty())))
             {
                 // Not at the first update: the sets of the scope may be made in the same frame.
                 if (waitingSince_ && time > *waitingSince_ && !told_)
@@ -400,7 +437,6 @@ private:
             else if (step.operation == geometry_plan::Operation::PointSet)
             {
                 const auto slot = step.mesh.slot;
-                points[slot].count = given[slot].count(point_set::Domain::Point);
                 if (geometry_plan::describeMesh(given[slot], step.mesh) == Result::InvalidArgument)
                 {
                     message_ = about("is not drawn: the Point Set '" + definition_.pointSets[slot].name + (given[slot].animated() ?
@@ -437,7 +473,7 @@ private:
             auto names = std::string{};
             for (auto slot = std::size_t{}; slot < sets; ++slot)
             {
-                names += (slot == 0 ? "" : ", ") + std::to_string(points[slot].count) + " points of the Point Set '" +
+                names += (slot == 0 ? "" : ", ") + std::to_string(given[slot].count(point_set::Domain::Point)) + " points of the Point Set '" +
                     definition_.pointSets[slot].name + "'";
             }
             message_ = about("is not drawn: with " + names + (result == Result::InsufficientWork ?
@@ -445,11 +481,12 @@ private:
         }
         return state_ == State::Built;
     }
-    auto readsMesh(std::size_t slot) const -> bool
+    auto reads(std::size_t slot, geometry_plan::Operation operation) const -> bool
     {
         return std::any_of(definition_.steps.begin(), definition_.steps.end(), [=](const geometry_plan::Step& step)
         {
-            return step.operation == geometry_plan::Operation::PointSet && step.mesh.slot == slot;
+            return step.operation == operation && slot == (operation == geometry_plan::Operation::PointSet ? step.mesh.slot :
+                operation == geometry_plan::Operation::Sweep ? step.sweep.slot : step.copies.slot);
         });
     }
     // The curves of now. The data is shared, so this takes no memory.
