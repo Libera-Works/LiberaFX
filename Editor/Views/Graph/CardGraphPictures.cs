@@ -1,8 +1,6 @@
 using System.Collections.Specialized;
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using Avalonia.Threading;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Preview;
@@ -134,12 +132,5 @@ internal sealed class CardGraphPictures
         return bitmap;
     }
 
-    internal static Bitmap Bitmap(ProceduralTexturePreviewFrame frame)
-    {
-        var bitmap = new WriteableBitmap(new PixelSize(frame.Width, frame.Height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
-        using var buffer = bitmap.Lock();
-        for (var row = 0; row < frame.Height; row++)
-            Marshal.Copy(frame.Pixels, row * frame.Width * 4, buffer.Address + row * buffer.RowBytes, frame.Width * 4);
-        return bitmap;
-    }
+    internal static Bitmap Bitmap(ProceduralTexturePreviewFrame frame) => ProceduralPictureFile.ToBitmap(frame);
 }

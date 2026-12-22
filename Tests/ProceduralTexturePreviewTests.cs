@@ -27,6 +27,11 @@ internal static class ProceduralTexturePreviewTests
         if (frame.UsesTime || frame.Pixels[center + 3] < 245 || frame.Pixels[3] != 0 ||
             frame.Pixels[center] > frame.Pixels[center + 3])
             throw new InvalidOperationException($"Local preview must use the runtime radial mask and premultiplied transparency: animated={frame.UsesTime}, center={string.Join(',', frame.Pixels.Skip(center).Take(4))}, corner={string.Join(',', frame.Pixels.Take(4))}.");
+        // The size of a saved PNG: the same picture with more pixels.
+        var large = ProceduralTexturePreview.Render(snapshot, 0, CancellationToken.None, 1024);
+        var middle = (512 * 1024 + 512) * 4;
+        if (large is not { Width: 1024, Height: 1024 } || large.Pixels[middle + 3] < 245 || large.Pixels[3] != 0)
+            throw new InvalidOperationException("The picture for a file must be the preview at the asked size.");
         var animatedNode = ProceduralPixelGraph.WithRecipe(new GraphNodeSnapshot(Guid.NewGuid(), new("ProceduralTexture"), "Animated", 0, 0,
             node.PortType, node.Definition.PortCategory), new ProceduralRecipe
                 { Operations = [ProceduralResourceSchema.CreatePixel(2, 0)], OutputRegister = 1 });

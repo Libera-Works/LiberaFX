@@ -19,7 +19,7 @@ internal static class ProceduralTexturePreview
         CancellationToken cancellation, int size = 128, IReadOnlyList<ProceduralTexturePreviewFrame?>? textures = null, bool asInput = false)
     {
         // asInput: the pixels are sampled by a material, so they stay colours.
-        if (size is < 16 or > 256 || !double.IsFinite(time) || time < 0) throw new ArgumentOutOfRangeException(nameof(size));
+        if (size is < 16 or > ProceduralPictureFile.MaximumSize || !double.IsFinite(time) || time < 0) throw new ArgumentOutOfRangeException(nameof(size));
         var kind = ProceduralResourceSchema.Name(node.Kind);
         if (kind is not ("ProceduralTexture" or "ProceduralMaterial")) throw new ArgumentException("Select a procedural texture or material.");
         var (encoded, recipe) = Program(node);

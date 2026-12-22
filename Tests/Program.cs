@@ -230,6 +230,12 @@ internal static class Program
             CardGraphTests.Run();
             return;
         }
+        if (args is ["--picture-node-controls"] or ["--picture-node-controls", _])
+        {
+            InitializeIsolatedUi();
+            PictureNodeControlTests.Run(args.Length > 1 ? args[1] : null);
+            return;
+        }
         if (args is ["--procedural-local-preview"])
         {
             InitializeIsolatedUi();

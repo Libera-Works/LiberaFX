@@ -204,7 +204,7 @@ public sealed partial class ProceduralWorkspaceView
                 return ProceduralTexturePreview.Render(mainSnapshot, time, token, textures: renderedInputs);
             });
             if (token.IsCancellationRequested || generation != _texturePreviewGeneration || !IsVisible) return;
-            var bitmap = ToBitmap(frame);
+            var bitmap = ProceduralPictureFile.ToBitmap(frame);
             var previous = _textureBitmap;
             _textureBitmap = bitmap; _textureImage.Source = bitmap; previous?.Dispose();
             _texturePreviewStatus.Text = _workspace.Connections.Any(edge => edge.Target.Id == node.Id &&
@@ -224,16 +224,6 @@ public sealed partial class ProceduralWorkspaceView
         }
         finally { if (generation == _texturePreviewGeneration) _texturePreviewBusy = false; }
     }
-    private static WriteableBitmap ToBitmap(ProceduralTexturePreviewFrame frame)
-    {
-        var bitmap = new WriteableBitmap(new PixelSize(frame.Width, frame.Height), new Vector(96, 96),
-            PixelFormat.Bgra8888, AlphaFormat.Premul);
-        using var buffer = bitmap.Lock();
-        for (var row = 0; row < frame.Height; row++)
-            Marshal.Copy(frame.Pixels, row * frame.Width * 4, buffer.Address + row * buffer.RowBytes, frame.Width * 4);
-        return bitmap;
-    }
-
     private GraphNodeSnapshot BuildSlicedSnapshot(GraphNodeSnapshot snapshot, int stageIndex)
     {
         if (Model) return ProceduralGraph.Showing(snapshot, _rows[stageIndex + 1].Id);
@@ -267,7 +257,7 @@ public sealed partial class ProceduralWorkspaceView
                 {
                     var stageFrame = await Task.Run(() => ProceduralTexturePreview.Render(stageSnapshot, time, token, size: 96, textures: renderedInputs));
                     if (token.IsCancellationRequested || generation != _texturePreviewGeneration || !IsVisible) return;
-                    var bmp = ToBitmap(stageFrame);
+                    var bmp = ProceduralPictureFile.ToBitmap(stageFrame);
                     _stageBitmaps.Add(bmp);
                     img.Source = bmp;
                     slot.Status.Text = stageFrame.ValueRange is { } values ? string.Format(T("PictureValues"), $"{values:0.###}") : "";

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
@@ -18,11 +19,14 @@ public sealed class CurveKeysEditor : StackPanel
     /// <summary>An edit by the user.</summary>
     public event Action<GpuCurveData>? Committed;
 
-    public CurveKeysEditor(GpuCurveData curve)
+    /// <summary>The labels name the two axes, for a curve that is not over time.</summary>
+    public CurveKeysEditor(GpuCurveData curve, string timeLabel = "T", string valueLabel = "V")
     {
         Spacing = 4;
         _canvas = new GpuCurveCanvas { Curve = curve };
         Children.Add(_canvas);
+        AutomationProperties.SetName(_time, timeLabel);
+        AutomationProperties.SetName(_value, valueLabel);
         ShowKey();
         _canvas.SelectionChanged += ShowKey;
         _canvas.CurveCommitted += edited => Committed?.Invoke(edited);
@@ -33,7 +37,7 @@ public sealed class CurveKeysEditor : StackPanel
         }
         _interpolation.SelectionChanged += (_, _) => ApplyKey();
         TextBlock Label(string text) => new() { Text = text, VerticalAlignment = VerticalAlignment.Center };
-        Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { Label("T"), _time, Label("V"), _value, _interpolation } });
+        Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { Label(timeLabel), _time, Label(valueLabel), _value, _interpolation } });
         var ready = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         void Ready(string label, params GpuCurveKey[] keys)
         {
