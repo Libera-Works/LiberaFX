@@ -1224,6 +1224,22 @@
         {
           "from": "draw-order/place-size.lfxp",
           "to": "place-size.lfxp"
+        },
+        {
+          "from": "draw-order/quality-lod.lfxp",
+          "to": "quality-lod.lfxp"
+        },
+        {
+          "from": "pp/post-process.lfxp",
+          "to": "post-process.lfxp"
+        },
+        {
+          "from": "samples/Fluid3DSmoke.lfxp",
+          "to": "Fluid3DSmoke.lfxp"
+        },
+        {
+          "from": "samples/DistortionShockwave.lfxp",
+          "to": "DistortionShockwave.lfxp"
         }
       ],
       "repoFiles": [],

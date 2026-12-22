@@ -404,6 +404,7 @@ int LiberaFxEffect::complete_shared(uint64_t generation, double elapsed, Result 
     }
         if (result == Result::Ok) {
             const auto clock = playback_->packageHost->timeSnapshot();
+            auto placed = std::optional<render_views::ScopedPlaceCamera>{std::in_place, LiberaFxViewPlace::cameraWith(*this)}; // #125
             playback_->elapsed = elapsed;
             if (playback_->renderer) {
                 playback_->renderer->setSkipUnseenDraws(skipUnseenDraws_);
@@ -439,6 +440,7 @@ int LiberaFxEffect::complete_shared(uint64_t generation, double elapsed, Result 
             report_statistics(*playback_->packageHost); // #128: engine costs and counted drops
             // A Screen never stops playback: a failed query only leaves this effect out of the post process.
             static_cast<void>(publishPostProcess(*playback_->packageHost));
+            placed.reset(); // the game's handlers may play other effects
             // The start step runs inside the game's call: its events, and the end of an effect that is over already, come
             // with the next advance.
             if (inStartStep_) return code(Result::Ok);

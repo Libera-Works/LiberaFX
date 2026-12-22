@@ -7,8 +7,26 @@ extends SceneTree
 #  3. Places that overlap, with a button between them and one in a CanvasLayer: none erases what was drawn before it.
 #  4. A place without a playing effect draws no picture and copies no screen; of ten places only the one that plays does.
 #  5. The names, the refusals, sizes and margin, PlaceSize, removal, and effects of the game that stand on a stage.
-#  6. follow_canvas: a point of the level is on the same pixel in the level and in the place, whatever the Camera2D does.
+#  6. follow_canvas: a point of the level is on the same pixel in the level and in the place, whatever the Camera2D does, also
+#     while it is smoothed.
+#  7. In a paused game a place goes on drawing, and an effect moves only if its Process Mode says so.
+#  8. Twelve places play at once, each its own effect in full, also when cameras of the game have every camera layer.
+#  9. Post Process and Distortion change nothing behind a place and say so; a 3D fluid looks as from far away.
 # The effects of 1 and 2 with procedural textures need Forward+ or Mobile; Compatibility has the hit mark and a soft quad.
+class Told extends Logger:
+	var warnings := PackedStringArray()
+
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String, _notify: bool, _type: int, _traces: Array[ScriptBacktrace]) -> void:
+		warnings.append(rationale if rationale != "" else code)
+
+	func with(part: String) -> PackedStringArray:
+		var found := PackedStringArray()
+		for warning in warnings:
+			if part in warning:
+				found.append(warning)
+		return found
+
+
 const PackageScript := preload("res://liberafx_package.gd")
 const CELL := Vector2i(300, 240)
 const DT := 1.0 / 60.0
@@ -22,6 +40,7 @@ var compatibility := false
 var pattern: ImageTexture
 var bytes := {}
 var hdr_told := false
+var told := Told.new()
 
 
 func _initialize() -> void:
@@ -47,8 +66,9 @@ func run() -> void:
 			return
 	capture = load("res://liberafx_test_capture.gd")
 	compatibility = RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	OS.add_logger(told)
 	pattern = ImageTexture.create_from_image(background())
-	for name in ["HitMarkCritical", "ReferenceSmoke", "ReferenceFire", "render-view-game", "render-view-minimap", "place-size"]:
+	for name in ["HitMarkCritical", "ReferenceSmoke", "ReferenceFire", "render-view-game", "render-view-minimap", "place-size", "post-process", "Fluid3DSmoke", "DistortionShockwave", "quality-lod"]:
 		bytes[name] = FileAccess.get_file_as_bytes("res://%s.lfxp" % name)
 		if bytes[name].is_empty():
 			fail("res://%s.lfxp is missing" % name)
@@ -61,6 +81,11 @@ func run() -> void:
 		await sizes()
 		await effects_of_the_game()
 		await follows()
+		await follows_smoothly()
+		await paused_game()
+		await many_places()
+		await cards_without_effect()
+		await fluid()
 	if failures == 0:
 		print("PASS: the View Place shows effects as the 3D scene does, and only while they play")
 	quit(0 if failures == 0 else 1)
@@ -313,29 +338,22 @@ func looks_like_the_3d_scene() -> void:
 			await settle()
 			var centre: Vector3 = place.place_to_world(Vector2(CELL) / 2.0)
 			var viewport := reference(screen.size, entry[2], Transform3D(Basis(), centre + Vector3(0, 0, 10)), camera_of(place).cull_mask)
-			var plain: SubViewport = null
-			if scale == 1.0 and not hdr:
-				plain = screen_of(CELL)
-				pattern_rect(plain)
-				var picture := Sprite2D.new()
-				picture.centered = false
-				picture.texture = place.get_child(0, true).get_texture()
-				picture.material = CanvasItemMaterial.new()
-				picture.material.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
-				plain.add_child(picture)
 			await settle()
 			var wanted := shot(viewport)
 			var shown := shot(screen)
 			var off := difference(wanted, shown)
 			print("OBS: in a place | ", title, " | UI scale ", scale, " | HDR 2D ", hdr, " | ", text(off), " | without the effect ", text(difference(wanted, pattern_image(screen.size))))
-			if not compatibility: # reported only: Compatibility adds sRGB values in its 3D scene too
-				check(off.x < 0.002, "%s at UI scale %s, HDR 2D %s, does not look as in the 3D scene: %s" % [title, scale, hdr, text(off)])
-			if plain:
-				var simple := shot(plain)
-				print("OBS: in a place | ", title, " | added as sRGB values (premultiplied, no copy of the screen) | ", text(difference(wanted, simple)))
+			check(off.x < 0.003 and off.y <= 4.01 / 255.0,
+				"%s at UI scale %s, HDR 2D %s, does not look as in the 3D scene of this renderer: %s" % [title, scale, hdr, text(off)])
+			check(place._test_state().copy.has_area() == not (hdr or compatibility), "%s, HDR 2D %s: copies the screen only where it must" % [title, hdr])
+			if scale == 1.0 and not hdr:
+				var eight := Image.create(CELL.x, CELL.y, false, Image.FORMAT_RGB8)
+				for y in CELL.y:
+					for x in CELL.x:
+						var d := wanted.get_pixel(x, y) - shown.get_pixel(x, y)
+						eight.set_pixel(x, y, Color(absf(d.r), absf(d.g), absf(d.b)) * 8.0)
 				for column in 3:
-					sheet.blit_rect([wanted, shown, simple][column], Rect2i(Vector2i.ZERO, CELL), Vector2i(column * (CELL.x + 8), index * (CELL.y + 8)))
-				plain.free()
+					sheet.blit_rect([wanted, shown, eight][column], Rect2i(Vector2i.ZERO, CELL), Vector2i(column * (CELL.x + 8), index * (CELL.y + 8)))
 			viewport.free()
 			screen.free()
 			await process_frame
@@ -388,7 +406,7 @@ func neighbours() -> void:
 		await settle()
 		var after := shot(screen)
 		capture.save(places[index].get_child(0, true).get_texture().get_image(), "place_%d" % index)
-		var area: Rect2i = places[index]._test_state().copy
+		var area: Rect2i = places[index]._test_state().on_screen
 		var darker := 0
 		var lighter := 0
 		var outside := 0
@@ -402,14 +420,16 @@ func neighbours() -> void:
 					lighter += 1
 				if c != d and not area.has_point(Vector2i(x, y)):
 					outside += 1
-		print("OBS: place ", index + 1, " of three over each other | copies ", area, " | pixels lighter ", lighter, ", darker ", darker, ", changed outside it ", outside)
+		print("OBS: place ", index + 1, " of three over each other | covers ", area, " | copies ", places[index]._test_state().copy, " | pixels lighter ", lighter, ", darker ", darker, ", changed outside it ", outside)
 		check(lighter > 100, "place %d shows its light" % (index + 1))
 		check(darker == 0, "place %d erases what was drawn before it (%d pixels)" % [index + 1, darker])
 		check(outside == 0, "place %d changes pixels outside itself" % (index + 1))
 		before = after
 	capture.save(before, "neighbours")
-	check(second._test_state().copy == Rect2i(140, 70, 440, 220), "the second place copies its rectangle with the margin: %s" % second._test_state().copy)
-	check(third._test_state().copy == Rect2i(415, 160, 200, 120), "the place in a CanvasLayer copies where the layer is: %s" % third._test_state().copy)
+	check(second._test_state().on_screen == Rect2i(140, 70, 440, 220), "the second place covers its rectangle with the margin: %s" % second._test_state().on_screen)
+	check(third._test_state().on_screen == Rect2i(415, 160, 200, 120), "the place in a CanvasLayer covers where the layer is: %s" % third._test_state().on_screen)
+	for place in places:
+		check(place._test_state().copy == (Rect2i() if compatibility else place._test_state().on_screen), "a place copies its own rectangle, in Compatibility nothing")
 	first.modulate.a = 0.0
 	await settle()
 	var gone := shot(screen)
@@ -636,3 +656,236 @@ func centre_of_light(image: Image) -> Vector2:
 				sum += Vector2(x + 0.5, y + 0.5) * light
 				weight += light
 	return sum / weight if weight > 0.0 else Vector2(-1000, -1000)
+
+
+# The square of follows(), while the smoothed camera is on its way: every frame.
+func follows_smoothly() -> void:
+	for physics in [false, true]:
+		var screen := screen_of(Vector2i(640, 360))
+		var level := Node2D.new()
+		screen.add_child(level)
+		var camera := Camera2D.new()
+		camera.position = Vector2(1000, 500)
+		camera.position_smoothing_enabled = true
+		camera.position_smoothing_speed = 6.0
+		camera.process_callback = Camera2D.CAMERA2D_PROCESS_PHYSICS if physics else Camera2D.CAMERA2D_PROCESS_IDLE
+		screen.add_child(camera)
+		camera.make_current()
+		camera.reset_smoothing()
+		var place: Variant = add_place(level, "Battle")
+		place.follow_canvas = true
+		camera.position.x -= 4000.0 # the effect starts there: it keeps the place awake, out of sight
+		camera.reset_smoothing()
+		await settle()
+		var effect: Variant = add_effect(place, "HitMarkCritical", 9)
+		camera.position.x += 4000.0
+		camera.reset_smoothing()
+		var square := square_on(camera_of(place).cull_mask)
+		effect.add_child(square)
+		square.global_position = place.place_to_world(MARK)
+		await settle()
+		camera.position = Vector2(1180, 440)
+		var worst := 0.0
+		var steps := 0
+		var last := screen.canvas_transform.origin
+		for frame in 24:
+			await RenderingServer.frame_post_draw
+			var image := shot(screen)
+			worst = maxf(worst, centre_of_light(image).distance_to(screen.canvas_transform * MARK))
+			if screen.canvas_transform.origin.distance_to(last) > 0.5:
+				steps += 1
+			last = screen.canvas_transform.origin
+		print("OBS: follow_canvas, Camera2D smoothed in the ", "physics" if physics else "idle", " step | moved in ", steps, " frames | as drawn off by at most ", snappedf(worst, 0.01))
+		check(steps >= 5, "the smoothed camera moves in several frames: %d" % steps)
+		check(worst < 0.75, # the square has hard edges, so its centre is off by up to half a pixel each way; a late frame is off by up to 16
+			"while the camera is smoothed, a square of the level is off by %f pixels" % worst)
+		screen.free()
+
+
+func square_on(layers: int) -> MeshInstance3D:
+	var square := MeshInstance3D.new()
+	square.mesh = QuadMesh.new()
+	square.mesh.size = Vector2(0.2, 0.2)
+	square.material_override = StandardMaterial3D.new()
+	square.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	square.layers = layers
+	return square
+
+
+func paused_game() -> void:
+	var screen := screen_of(Vector2i(640, 240))
+	var ui := ui_of(screen)
+	var places := []
+	for index in 2:
+		var place: Variant = add_place(ui, "Hud", Vector2(320 * index, 0), Vector2(300, 240))
+		place.height_in_metres = 3.0
+		var effect: Variant = add_effect(place, "HitMarkCritical", 3)
+		effect.process_mode = Node.PROCESS_MODE_ALWAYS if index == 0 else Node.PROCESS_MODE_PAUSABLE
+		effect.set_process(true)
+		places.append(place)
+	await settle()
+	paused = true
+	await process_frame
+	var before := shot(screen)
+	for frame in 5:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var after := shot(screen)
+	var halves := []
+	for index in 2:
+		var half := Rect2i(320 * index, 0, 300, 240)
+		halves.append(difference(before.get_region(half), after.get_region(half)))
+	print("OBS: paused for 5 frames | Process Mode Always changes by ", text(halves[0]), " | Pausable by ", text(halves[1]))
+	check(awake(places) == 2, "both places go on drawing in a paused game")
+	check(halves[0].x > 0.002, "an effect with Process Mode Always plays in a paused game")
+	check(halves[1].y == 0.0, "a pausable effect stands still")
+	check(before.get_region(Rect2i(320, 0, 300, 240)).get_pixel(150, 120).get_luminance() > 0.6, "the still effect is shown")
+	places[1].position.y = 60.0 # a menu may move while the game is paused
+	await process_frame
+	await RenderingServer.frame_post_draw
+	check(difference(shot(screen).get_region(Rect2i(320, 60, 300, 180)), after.get_region(Rect2i(320, 0, 300, 180))).y <= 1.01 / 255.0, "a still effect moves with its place")
+	paused = false
+	screen.free()
+
+
+func many_places() -> void:
+	var before := told.with("visual layer").size()
+	var screen := screen_of(Vector2i(640, 480))
+	var ui := ui_of(screen)
+	var places := []
+	for index in 12:
+		var place: Variant = add_place(ui, "Hud", Vector2(160 * (index % 4), 160 * (index / 4)), Vector2(150, 150))
+		place.name = "Button%d" % index
+		place.height_in_metres = 3.0
+		var effect: Variant = place.add_effect(package("HitMarkCritical"))
+		effect.seed = 7
+		check(effect._play_package(bytes["HitMarkCritical"]) == 0, "plays")
+		effect.set_process(false)
+		for frame in 9:
+			effect._advance(DT)
+		places.append(place)
+	await settle()
+	var image := shot(screen)
+	capture.save(image, "twelve")
+	var first := image.get_region(Rect2i(0, 0, 150, 150))
+	var worst := Vector3.ZERO
+	for index in range(1, 12):
+		var off := difference(first, image.get_region(Rect2i(160 * (index % 4), 160 * (index / 4), 150, 150)))
+		worst = worst.max(off) if off is Vector3 else worst
+		check(off.x < 0.001, "place %d of twelve does not look like the first: %s" % [index + 1, text(off)])
+	print("OBS: twelve places play the same effect | the largest difference to the first ", text(worst))
+	check(told.with("visual layer").size() == before, "places need no camera layer")
+	# Eight cameras of the game take every layer.
+	for place in places:
+		place.visible = false
+	await settle()
+	var cameras := []
+	for index in 9:
+		var viewport := screen_of(Vector2i(16, 16))
+		var camera := Camera3D.new()
+		viewport.add_child(camera)
+		camera.make_current()
+		cameras.append(viewport)
+	await settle()
+	var ordinary: Variant = ClassDB.instantiate("LiberaFxEffect") # it asks for the cameras while no place plays
+	root.add_child(ordinary)
+	check(ordinary._play_package(bytes["HitMarkCritical"]) == 0, "plays")
+	await settle()
+	places[5].visible = true
+	places[5].get_child(0, true).get_child(1).get_child(0)._advance(0.0)
+	await settle()
+	var said := told.with("visual layer")
+	print("OBS: ten cameras of the game and a place | ", said)
+	if not said.is_empty(): # cards that ask for a camera's layer; a place needs none
+		check("Camera3D" in said[0] and not "View Place" in said[0], "the warning names the camera: %s" % said[0])
+	var alone := difference(first, shot(screen).get_region(Rect2i(160, 160, 150, 150)))
+	print("OBS: a place while cameras of the game have every layer | ", text(alone))
+	places[5].get_child(0, true).get_child(1).get_child(0).free()
+	add_effect(places[5], "quality-lod", 2) # three cards of 1 m: for all, from Medium up, nearer than 20 m
+	await settle()
+	image = shot(screen).get_region(Rect2i(160, 160, 150, 150))
+	capture.save(image, "limited")
+	var cards := Vector3i.ZERO
+	for y in 150:
+		for x in 150:
+			var c := image.get_pixel(x, y)
+			cards += Vector3i(int(c.r > 0.8 and c.g < 0.5 and c.b < 0.5), int(c.g > 0.8 and c.r < 0.5 and c.b < 0.5), int(c.b > 0.8 and c.r < 0.5 and c.g < 0.5))
+	print("OBS: cards with limits in that place, pixels of each | ", cards)
+	check(mini(cards.x, mini(cards.y, cards.z)) > 100, "a card with a limit is missing in the place: %s" % cards)
+	check(alone.x < 0.001, "a place misses something when cameras of the game have every layer: %s" % text(alone))
+	ordinary.free()
+	for viewport in cameras:
+		viewport.free()
+	screen.free()
+	await settle()
+
+
+func cards_without_effect() -> void:
+	if compatibility:
+		return # no Post Process and no Distortion in that renderer
+	var screen := screen_of(CELL)
+	var ui := ui_of(screen)
+	pattern_rect(ui)
+	var place: Variant = add_place(ui, "Hud", Vector2.ZERO, Vector2(CELL))
+	place.name = "Result"
+	place.height_in_metres = 3.0
+	add_effect(place, "HitMarkCritical", 9)
+	await settle()
+	var before := shot(screen)
+	add_effect(place, "post-process", 40)
+	await settle()
+	var after := shot(screen)
+	print("OBS: with a Post Process card in the place | ", text(difference(before, after)))
+	check(difference(before, after).y == 0.0, "a Post Process card changes a place: %s" % text(difference(before, after)))
+	add_effect(place, "DistortionShockwave", 12)
+	await settle()
+	for card in ["a Post Process card", "a Distortion draw"]:
+		var said := told.with(card)
+		check(said.size() == 1 and "Result" in said[0], "%s: one warning that names the place, not %d" % [card, said.size()])
+		if said.size() > 0:
+			print("OBS: the warning | ", said[0])
+	screen.free()
+
+
+# A 3D fluid is marched along the camera's rays: in a place they are parallel, as those of a camera far away.
+func fluid() -> void:
+	if compatibility:
+		return # GPU fluids need Forward+ or Mobile
+	const HEIGHT := 1.6
+	const FAR := 150.0
+	var screen := screen_of(CELL)
+	var ui := ui_of(screen)
+	pattern_rect(ui)
+	var place: Variant = add_place(ui, "Hud", Vector2.ZERO, Vector2(CELL))
+	place.height_in_metres = HEIGHT
+	var effect: Variant = place.add_effect(package("Fluid3DSmoke"))
+	effect.position = Vector3(-0.5, -0.5, -0.5)
+	effect.set_process(false)
+	for frame in 66:
+		effect._advance(1.0 / 30.0)
+	await settle()
+	var centre: Vector3 = place.place_to_world(Vector2(CELL) / 2.0)
+	var viewport := reference(CELL, HEIGHT, Transform3D(Basis(), centre + Vector3(0, 0, 10)), camera_of(place).cull_mask)
+	var camera := viewport.get_child(0) as Camera3D
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	camera.fov = rad_to_deg(2.0 * atan(HEIGHT / 2.0 / FAR))
+	camera.far = 400.0
+	camera.near = 1.0
+	camera.global_position = centre + Vector3(0, 0, FAR)
+	var back := viewport.get_child(1) as MeshInstance3D
+	back.scale = Vector3.ONE * (camera.global_position.z - back.global_position.z) / FAR
+	await settle()
+	var empty := shot(viewport)
+	camera.compositor = camera_of(place).compositor
+	await settle()
+	var wanted := shot(viewport)
+	var shown := shot(screen)
+	var sheet := Image.create(CELL.x * 2 + 8, CELL.y, false, Image.FORMAT_RGB8)
+	sheet.blit_rect(wanted, Rect2i(Vector2i.ZERO, CELL), Vector2i.ZERO)
+	sheet.blit_rect(shown, Rect2i(Vector2i.ZERO, CELL), Vector2i(CELL.x + 8, 0))
+	capture.save(sheet, "fluid")
+	print("OBS: a 3D fluid in a place, against a camera ", FAR, " m away | ", text(difference(wanted, shown)), " | without the fluid ", text(difference(wanted, empty)))
+	check(difference(wanted, empty).x > 0.01, "the fluid is seen")
+	check(difference(wanted, shown).x < 0.003, "a 3D fluid in a place looks different: %s" % text(difference(wanted, shown)))
+	viewport.free()
+	screen.free()

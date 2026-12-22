@@ -20,7 +20,8 @@ namespace liberafx::godot_adapter::lod_views {
 // it (a draw of a non-Game Render View: only cameras that draw that view); every other draw keeps its layers. The range
 // must lie in layers 1..20: LIBERA's render-target layers (21..28) and Render View layers (29..32) use the rest of
 // Godot's 32 layer bits, so one camera per reserved layer is a real limit. More cameras than layers: the later ones see
-// no limited draw (logged once).
+// no limited draw (logged once for each camera). The camera of a View Place (#125) needs no layer: a place's effect is drawn
+// for that camera alone, on the layer of its view.
 inline constexpr int kLbMaxLodViewLayers = 20;
 inline constexpr int kLbDefaultLodViewLayerCount = 8;
 inline constexpr int kLbDefaultFirstLodViewLayer = 13; // 1-based, as in the editor
@@ -41,9 +42,9 @@ auto layerMask(const Levels& levels, std::uint64_t instanceKey, const godot::Vec
     int tier, std::uint32_t base, std::uint32_t viewLayer) -> std::uint32_t;
 
 // Whether any camera's band draws the draw this frame (true when it is not limited at tier): Render Texture draws and
-// decals, which are not per camera, follow this.
+// decals, which are not per camera, follow this. viewLayer: the draw's Render View layer, for an effect in a View Place.
 auto drawnAnywhere(const Levels& levels, std::uint64_t instanceKey, const godot::Vector3& anchor, double unitsPerMetre,
-    int tier) -> bool;
+    int tier, std::uint32_t viewLayer) -> bool;
 
 // The tier LOD uses for a host quality snapshot (Known: its tier, else High).
 auto tierOf(bool known, int tier) -> int;
@@ -76,7 +77,7 @@ struct ScopedVariant final {
 // with a LOD view layer whose cull mask shows the draw's Render View layer (viewLayer, 0 = Game) and, for a draw
 // limited by quality / LOD (its layerMask ran this frame), whose band draws it, each with its layer bit and the LOD
 // Fade it sees. One camera: no split. A camera past the reserved layers gets no layer and so draws no per-camera
-// draw: counted (camerasWithoutLayer, statistics) and logged once.
+// draw: counted (camerasWithoutLayer, statistics) and logged once for each camera.
 struct CameraGroup final {
     std::uint64_t camera = 0; // ObjectID of the Camera3D
     std::uint32_t mask = 0;   // its LOD view layer bit

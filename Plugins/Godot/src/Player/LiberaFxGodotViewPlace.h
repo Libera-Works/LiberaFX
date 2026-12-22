@@ -45,6 +45,8 @@ public:
     // Every place once a frame: before the effects are drawn (a place that wakes counts as a camera then), and again
     // right before the picture is drawn, when everything has moved (frame_pre_draw).
     static void updateAll();
+    // The camera of the place that effect stands in: its own viewport's, or that of the stage a game's effect stands on. 0: none.
+    static std::uint64_t cameraWith(const godot::Node3D& effect);
     // The camera of a view for an effect that maps none (set_camera_view): its own place's, else the first place's.
     static godot::Camera3D* cameraOf(const godot::String& view, const godot::Node& effect);
     // The viewport of the game around viewport: itself, or the one that shows the View Place it belongs to.
@@ -109,6 +111,7 @@ private:
     godot::Rect2i shownCopy_;
     godot::Rect2 shownArea_;
     double shownTexels_ = 0;
+    godot::Rect2i onScreen_; // the pixels of the screen it covers
     int shownWay_ = -1; // of the layout file's Way
 };
 

@@ -120,6 +120,12 @@ auto pipeline(RenderingDevice& rd, const RID& shader, std::int64_t format, float
 }
 } // namespace
 
+auto drawsVolumes() -> bool
+{
+    std::lock_guard<std::mutex> lock(registryMutex);
+    return !registry().empty();
+}
+
 void registerVolume(const std::shared_ptr<VolumeDraw>& volume)
 {
     std::lock_guard<std::mutex> lock(registryMutex);

@@ -1,6 +1,7 @@
 // Render target layer views in Godot (#132): the layer handles and the per-camera layer viewports. See
 // LiberaFxGodotRenderTargetLayers.h.
 #include "LiberaFxGodotRenderTargetLayers.h"
+#include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotRenderTargetLayerPass.h"
 #include "LiberaFxGodotRenderTargetSlots.h"
 #include "LiberaFxGodotPostProcess.h"
@@ -320,6 +321,7 @@ void sync()
             {
                 const auto exiting = callable_mp_static(&releaseCamera).bind(id);
                 if (!camera->is_connected("tree_exiting", exiting)) camera->connect("tree_exiting", exiting);
+                if (handle.second == "Distortion") (void)render_views::warnInPlace(viewport, *node, "a Distortion draw"); // #125
                 value.views.push_back(create(*server, *viewport, id, handle.second));
                 found = std::prev(value.views.end());
             }

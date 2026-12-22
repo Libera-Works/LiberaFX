@@ -2,6 +2,7 @@
 
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/node.hpp>
+#include <godot_cpp/classes/resource.hpp>
 #include <godot_cpp/classes/scene_tree.hpp>
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/core/object.hpp>
@@ -13,6 +14,7 @@
 #include <atomic>
 #include <chrono>
 #include <mutex>
+#include <set>
 #include <string>
 
 namespace liberafx::godot_adapter::render_views {
@@ -45,6 +47,7 @@ std::vector<Place> places;
 std::atomic<int> placeCount{0}; // without a place the questions below cost no lock
 std::vector<Playing> playing;
 std::array<View, kLbViewLayerCount> views;
+std::atomic<std::uint64_t> effectPlace{kLbNoEffect};
 bool reportedFull = false;
 
 auto now() -> std::uint64_t
@@ -130,11 +133,34 @@ auto placeCamera(const godot::String& view, const godot::Node* context) -> godot
     const auto guard = std::lock_guard(lock);
     const auto* viewport = context->get_viewport();
     const auto id = viewport ? static_cast<std::uint64_t>(viewport->get_instance_id()) : 0;
+    const auto own = effectPlace.load();
     for (const auto& place : places)
-        if (place.viewport == id && view == godot::String::utf8(place.view.c_str()))
+        if ((place.viewport == id || place.camera == own) && view == godot::String::utf8(place.view.c_str()))
             return godot::Object::cast_to<godot::Camera3D>(godot::ObjectDB::get_instance(place.camera));
     return nullptr;
 }
+
+auto warnInPlace(const godot::Viewport* viewport, const godot::Node& node, const char* card) -> bool
+{
+    if (!isPlace(viewport)) return false;
+    const auto* effect = &node; // or a node of its drawing below it
+    while (effect->get("package").get_type() != godot::Variant::OBJECT && effect->get_parent() && effect->get_parent() != viewport)
+        effect = effect->get_parent();
+    const auto package = godot::Ref<godot::Resource>(effect->get("package"));
+    const auto file = package.is_valid() ? package->get_path() : godot::String();
+    const auto name = file.is_empty() ? godot::String(effect->get_name()) : file;
+    static auto told = std::set<std::string>{};
+    if (!told.insert((name + godot::String(card)).utf8().get_data()).second) return true;
+    const auto* place = viewport->get_parent();
+    godot::UtilityFunctions::push_warning("LIBERA FX: ", card, " of the effect '", name, "' does nothing in the View Place '",
+        place ? godot::String(place->get_path()) : godot::String(),
+        "'. A place shows the effect itself; it cannot change the UI or the level behind it.");
+    return true;
+}
+
+ScopedPlaceCamera::ScopedPlaceCamera(std::uint64_t camera) : previous_(effectPlace.exchange(camera)) {}
+ScopedPlaceCamera::~ScopedPlaceCamera() { effectPlace = previous_; }
+auto currentPlaceCamera() -> std::uint64_t { return effectPlace; }
 
 void setPlaying(std::uint64_t effect, std::uint32_t layers)
 {

@@ -57,6 +57,8 @@ void registerVolume(const std::shared_ptr<VolumeDraw>& volume);
 void unregisterVolume(const std::shared_ptr<VolumeDraw>& volume);
 // Adds a LiberaFluid3DVolumeEffect to the viewport's current camera once.
 void ensureVolumeDrawing(godot::Viewport* viewport);
+// Whether any volume is registered.
+auto drawsVolumes() -> bool;
 void registerVolumeClasses();
 
 class LiberaFluid3DVolumeEffect final : public godot::CompositorEffect {

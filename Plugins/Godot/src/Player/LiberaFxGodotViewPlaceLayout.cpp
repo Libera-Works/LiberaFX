@@ -1,6 +1,7 @@
 // LiberaFxViewPlace (#125): the picture. How large it is, what its camera sees, and how the canvas shows it so that light
 // and smoke look as they do in the 3D scene (docs/design/ui-effects.md §5.2, §5.5).
 #include "LiberaFxGodotViewPlace.h"
+#include "../Fields/LiberaFxGodotFluid3DVolume.h"
 #include "../Renderer/LiberaFxGodotLodViews.h"
 #include "../Renderer/LiberaFxGodotRenderViews.h"
 
@@ -31,37 +32,39 @@ using godot::Vector3;
 constexpr auto kLbLargestPicture = 8192;
 constexpr auto kLbDepth = 90.0; // metres on each side of the stage that the camera sees
 
-// The canvas adds sRGB values, the 3D scene adds light. So the picture is added to what lies behind it here, in linear
-// light. The picture holds light x opacity (premultiplied) and opacity; additive light has no opacity. PICTURE: its colours in
-// linear light, whichever way it stores them.
-constexpr auto kLbReadsScreen = R"(
+// A place looks like the same effect in the 3D scene of the renderer it runs in. The picture holds light x opacity
+// (premultiplied) and opacity; additive light has no opacity.
+// Where the canvas adds colours as the 3D scene does, blending is enough: with HDR 2D both add linear light, in Compatibility
+// both add sRGB values. An ordinary canvas in Forward+ and Mobile adds sRGB values, and the 3D scene light: with
+// LIBERA_READS_SCREEN the shader adds the light itself to what lies behind it. PICTURE: the picture's colours in linear light.
+constexpr auto kLbCanvasShader = R"(
+#ifdef LIBERA_READS_SCREEN
 render_mode blend_disabled, unshaded;
 uniform sampler2D behind : hint_screen_texture, repeat_disable, filter_nearest;
+#else
+render_mode blend_premul_alpha, unshaded;
+#endif
 varying flat vec4 tint;
 vec3 to_linear(vec3 c) { return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, lessThan(c, vec3(0.04045))); }
 vec3 to_srgb(vec3 c) { return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92, lessThan(c, vec3(0.0031308))); }
 void vertex() { tint = COLOR; }
 void fragment() {
     vec4 effect = texture(TEXTURE, UV);
+#ifdef LIBERA_READS_SCREEN
     if (effect == vec4(0.0) || tint.a <= 0.0) discard;
     vec3 light = PICTURE(effect.rgb) * to_linear(tint.rgb) * tint.a;
     vec3 back = to_linear(textureLod(behind, SCREEN_UV, 0.0).rgb);
     COLOR = vec4(to_srgb(clamp(light + back * (1.0 - effect.a * tint.a), 0.0, 1.0)), 1.0);
-}
-)";
-// A viewport with HDR 2D adds in linear light by itself: no copy of the screen.
-constexpr auto kLbLinearCanvas = R"(shader_type canvas_item;
-render_mode blend_premul_alpha, unshaded;
-varying flat vec4 tint;
-void vertex() { tint = COLOR; }
-void fragment() {
-    vec4 effect = texture(TEXTURE, UV);
+#else
     COLOR = vec4(effect.rgb * tint.rgb * tint.a, effect.a * tint.a);
+#endif
 }
 )";
 
 // How the picture is stored and shown. Mobile keeps 2 bits of opacity in an ordinary picture, so its picture has HDR 2D.
-enum class Way { ReadsScreen, ReadsScreenLinearPicture, LinearCanvas, Count };
+enum class Way { Blends, BlendsLinearPicture, ReadsScreen, ReadsScreenLinearPicture, Count };
+auto readsScreen(Way way) -> bool { return way == Way::ReadsScreen || way == Way::ReadsScreenLinearPicture; }
+auto linearPicture(Way way) -> bool { return way == Way::BlendsLinearPicture || way == Way::ReadsScreenLinearPicture; }
 using Materials = std::array<godot::Ref<godot::ShaderMaterial>, static_cast<std::size_t>(Way::Count)>;
 auto materials() -> Materials&
 {
@@ -74,11 +77,8 @@ auto material(Way way) -> godot::RID
     if (found.is_null()) {
         auto shader = godot::Ref<godot::Shader>{};
         shader.instantiate();
-        const auto readsScreen = [&](const char* picture) {
-            return godot::String("shader_type canvas_item;\n#define PICTURE(c) ") + picture + "\n" + kLbReadsScreen;
-        };
-        shader->set_code(way == Way::LinearCanvas ? godot::String(kLbLinearCanvas)
-            : readsScreen(way == Way::ReadsScreen ? "to_linear(c)" : "(c)"));
+        shader->set_code(godot::String("shader_type canvas_item;\n") + (readsScreen(way) ? "#define LIBERA_READS_SCREEN\n" : "") +
+            "#define PICTURE(c) " + (linearPicture(way) ? "(c)\n" : "to_linear(c)\n") + kLbCanvasShader);
         found.instantiate();
         found->set_shader(shader);
     }
@@ -97,8 +97,8 @@ auto stepped(double texels) -> int
 auto wayFor(const godot::Viewport& screen) -> Way
 {
     const auto method = RenderingServer::get_singleton()->get_current_rendering_method();
-    if (method == "gl_compatibility") return Way::ReadsScreen;
-    if (screen.is_using_hdr_2d()) return Way::LinearCanvas;
+    if (method == "gl_compatibility") return Way::Blends;
+    if (screen.is_using_hdr_2d()) return Way::BlendsLinearPicture;
     return method == "mobile" ? Way::ReadsScreenLinearPicture : Way::ReadsScreen;
 }
 } // namespace
@@ -207,7 +207,7 @@ void LiberaFxViewPlace::show(const Layout& layout)
 {
     auto& server = *RenderingServer::get_singleton();
     const auto way = wayFor(*get_viewport());
-    const auto linear = way != Way::ReadsScreen;
+    const auto linear = linearPicture(way);
     if (picture_->get_size() != layout.picture) picture_->set_size(layout.picture);
     if (picture_->is_using_hdr_2d() != linear) picture_->set_use_hdr_2d(linear);
     if (camera_->get_size() != layout.height) camera_->set_size(static_cast<float>(layout.height));
@@ -237,9 +237,11 @@ void LiberaFxViewPlace::show(const Layout& layout)
         shownTexels_ = layout.texels;
         shownWay_ = static_cast<int>(way);
     }
+    // A volume draws in every camera that has its effect: also one of the game's effects that stands on this stage.
+    if (fluid3d::drawsVolumes()) fluid3d::ensureVolumeDrawing(picture_);
     // Each place copies its own rectangle: Godot makes one copy by itself for all items that read the screen, at the first of
     // them, so a later place would show an old picture of what was drawn since (the button it lies on, for example).
-    const auto copy = way == Way::LinearCanvas ? Rect2i{} : layout.copy;
+    const auto copy = readsScreen(way) ? layout.copy : Rect2i{};
     if (shownCopy_ != copy) {
         server.canvas_item_set_copy_to_backbuffer(item_, copy.has_area(), Rect2(copy));
         shownCopy_ = copy;
@@ -254,6 +256,7 @@ void LiberaFxViewPlace::update()
         return;
     }
     show(layout);
+    onScreen_ = layout.copy;
     tellSize();
     if (awake_) return;
     awake_ = true;
@@ -277,6 +280,7 @@ godot::Dictionary LiberaFxViewPlace::_test_state() const
     state["awake"] = awake_;
     state["picture"] = picture_ ? picture_->get_size() : Vector2i{};
     state["copy"] = awake_ ? shownCopy_ : Rect2i{};
+    state["on_screen"] = awake_ ? onScreen_ : Rect2i{};
     state["camera"] = camera_ ? camera_->get_transform() : godot::Transform3D{};
     state["camera_height"] = camera_ ? camera_->get_size() : 0.0f;
     state["stage"] = origin_;

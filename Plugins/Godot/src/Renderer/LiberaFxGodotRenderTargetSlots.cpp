@@ -1,4 +1,5 @@
 // Render target slots, bindings and the draw registry in Godot (docs/design/post-process.md §1.3, §2.1, #131).
+#include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotRenderTargetSlots.h"
 #include "LiberaFxGodotRenderTarget.h"
 #include "LiberaRenderTargetDefaults.h"
@@ -317,6 +318,7 @@ void Handle::ensureView(godot::Node& node)
     auto* camera = viewport ? viewport->get_camera_3d() : nullptr;
     if (!camera || camera->get_instance_id() == camera_) return;
     camera_ = camera->get_instance_id();
+    if (slot_ == "Distortion") (void)render_views::warnInPlace(viewport, node, "a Distortion draw"); // #125: it bends the effect alone
     ensurePostProcessEffect(camera);
 }
 

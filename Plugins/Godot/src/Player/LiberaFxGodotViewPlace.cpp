@@ -303,6 +303,18 @@ void LiberaFxViewPlace::updateAll()
     for (auto* place : manager().places) place->update();
 }
 
+std::uint64_t LiberaFxViewPlace::cameraWith(const godot::Node3D& effect)
+{
+    const auto& places = manager().places;
+    if (places.empty() || !effect.is_inside_tree()) return 0;
+    const auto* viewport = effect.get_viewport();
+    const auto inside = render_views::isPlace(viewport);
+    const auto position = effect.get_global_position();
+    for (const auto* place : places)
+        if (inside ? place->picture_ == viewport : place->holds(position)) return place->camera_->get_instance_id();
+    return 0;
+}
+
 godot::Viewport* LiberaFxViewPlace::gameViewport(godot::Viewport* viewport)
 {
     while (render_views::isPlace(viewport)) {

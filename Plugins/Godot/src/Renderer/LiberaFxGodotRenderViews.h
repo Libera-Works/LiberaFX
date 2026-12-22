@@ -42,6 +42,24 @@ auto isPlace(const godot::Viewport* viewport) -> bool;
 // The camera of the place that context is in, when that place shows view; else null.
 auto placeCamera(const godot::String& view, const godot::Node* context) -> godot::Camera3D*;
 
+// Says once for each effect that a card does nothing in a place, when viewport is one. True when it is one.
+auto warnInPlace(const godot::Viewport* viewport, const godot::Node& node, const char* card) -> bool;
+
+// While one effect is drawn: the camera of the place it stands in (0: in none). Of all places it draws for that one alone, so
+// ten places with one tag do not make ten copies of each of its cards.
+constexpr std::uint64_t kLbNoEffect = ~0ull;
+class ScopedPlaceCamera final {
+public:
+    explicit ScopedPlaceCamera(std::uint64_t camera);
+    ~ScopedPlaceCamera();
+    ScopedPlaceCamera(const ScopedPlaceCamera&) = delete;
+    ScopedPlaceCamera& operator=(const ScopedPlaceCamera&) = delete;
+
+private:
+    std::uint64_t previous_;
+};
+auto currentPlaceCamera() -> std::uint64_t; // kLbNoEffect outside a scope
+
 // The layers (of the views besides Game) a playing effect draws on; 0: it stopped. Effects of Game alone never call it.
 void setPlaying(std::uint64_t effect, std::uint32_t layers);
 void playingOn(std::uint32_t layer, std::vector<std::uint64_t>& effects);

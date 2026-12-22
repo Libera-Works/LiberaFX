@@ -100,7 +100,7 @@ auto placeRelative(const godot::Transform3D& relative, const godot::Vector3& anc
 // #128 the Render View layer, #146/#185 the LOD view layers of a limited draw; 0 = leave the mask as it is.
 auto drawnAnywhere(const Key& key, std::uint64_t instanceKey, double unitsPerMetre, const godot::Vector3& anchor, int tier) -> bool
 {
-    return lod_views::drawnAnywhere(key.levels, instanceKey, anchor, unitsPerMetre, tier);
+    return lod_views::drawnAnywhere(key.levels, instanceKey, anchor, unitsPerMetre, tier, key.viewLayer);
 }
 
 // Whether applyInstance / applyNode own the layer mask: a Framebuffer draw with a levels table and an anchor, or a
@@ -115,7 +115,7 @@ static auto layerMaskOf(const Key& key, std::uint64_t instanceKey, double unitsP
     -> std::uint32_t
 {
     if (!key.framebuffer) // the slot's layer while any camera's band draws it (#132 layered slot draws)
-        return managesMask(key, anchor) && lod_views::drawnAnywhere(key.levels, instanceKey, *anchor, unitsPerMetre, tier)
+        return managesMask(key, anchor) && lod_views::drawnAnywhere(key.levels, instanceKey, *anchor, unitsPerMetre, tier, key.viewLayer)
             ? render_targets::layerMask(key.targetSlot) : 0u;
     if (!anchor || !key.levels.table) return key.viewLayer;
     return lod_views::layerMask(key.levels, instanceKey, *anchor, unitsPerMetre, tier, key.viewLayer != 0 ? key.viewLayer : 1u,

@@ -52,6 +52,11 @@ Result LiberaFxEffect::publishPostProcess(SpawnableHost& host) const
         withdrawPostProcessEntries(player);
         return result == Result::NotReady ? Result::Ok : result;
     }
+    // #125: a picture over the UI would get a flash or a vignette as a rectangle, and what lies behind it nothing.
+    if (render_views::warnInPlace(camera->get_viewport(), *this, "a Post Process card")) {
+        withdrawPostProcessEntries(player);
+        return Result::Ok;
+    }
     publishPostProcessEntries(player, static_cast<std::uint64_t>(camera->get_instance_id()), transform, entries.data(), count);
     ensurePostProcessEffect(camera);
     return Result::Ok;

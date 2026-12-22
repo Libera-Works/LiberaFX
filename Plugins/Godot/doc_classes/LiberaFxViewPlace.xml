@@ -6,6 +6,8 @@
 	<description>
 		Put an effect into it with [method add_effect], or stand effects of the game that have the tag [member view] at a position from [method place_to_world].
 		The place is an ordinary [Control]: move it, anchor it and free it like any other. It takes no clicks. While nothing plays in it, it draws nothing.
+		A place shows the effect itself. It cannot change the UI or the level behind it: a Post Process card and a Distortion draw do nothing there, and a warning says so.
+		In a paused game the place goes on drawing. Whether its effect moves is up to the [member Node.process_mode] of the effect.
 	</description>
 	<tutorials>
 	</tutorials>
@@ -45,7 +47,8 @@
 			The height of the rectangle in metres, whatever its size in pixels. 0 is off; otherwise it counts instead of [member pixels_per_metre].
 		</member>
 		<member name="margin" type="float" setter="set_margin" getter="get_margin" default="0.0">
-			Pixels around the rectangle in which effects are drawn too, for a glow that is larger than a button.
+			Pixels around the rectangle in which effects are drawn too. The rectangle itself stays as it is.
+			Raise it when a glow, a spark or smoke ends in a straight line at the edge of the place. A good first value is how far the effect reaches out of the rectangle: an effect 3 metres wide on a button of 200 pixels, at 100 pixels per metre, reaches 50 pixels out on each side. Every pixel of margin is drawn, so do not make it larger than needed.
 		</member>
 		<member name="mouse_filter" type="int" setter="set_mouse_filter" getter="get_mouse_filter" overrides="Control" enum="Control.MouseFilter" default="2" />
 		<member name="pixels_per_metre" type="float" setter="set_pixels_per_metre" getter="get_pixels_per_metre" default="100.0">

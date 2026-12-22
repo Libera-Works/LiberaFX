@@ -36,7 +36,15 @@ std::array<Slot, kLbMaxLodViewLayers> slots;
 std::uint64_t collectedFrame = ~0ull;
 int firstBit = kLbDefaultFirstLodViewLayer - 1;
 int layerCount = kLbDefaultLodViewLayerCount;
-bool reportedFull = false;
+std::unordered_set<std::uint64_t> reportedCameras;
+// #125: the cameras of the awake View Places. They need no layer of their own: a place's effect is drawn for that camera alone
+// (placeOf), so the layer of its view shows it.
+std::vector<Slot> placeCameras;
+constexpr int kLbPlaceIndex = kLbMaxLodViewLayers; // in FadeValue, after the cameras with a layer
+struct OwnPlace final {
+    std::uint64_t camera = 0, frame = 0;
+};
+std::unordered_map<std::uint64_t, OwnPlace> ownPlaces; // per draw key, for a call outside its effect's drawing
 levels::ViewBandTracker tracker;
 // #249: the draws (instance keys) whose material reads LOD Fade, and per draw this frame the cameras that draw it
 // grouped by the LOD Fade they see (§8.2.8) with each group's layer bits.
@@ -48,7 +56,7 @@ struct FadeValue final {
     // the LOD Fade each sees (1, 1, 0, 0 outside a transition window).
     bool limited = false;
     std::uint32_t drawn = 0;
-    std::array<std::array<double, 4>, kLbMaxLodViewLayers> cameraFade{};
+    std::array<std::array<double, 4>, kLbMaxLodViewLayers + 1> cameraFade{};
 };
 int withoutLayer = 0;
 int countingWithoutLayer = 0;
@@ -91,39 +99,89 @@ void readRange()
     layerCount = count;
 }
 
-void addCamera(godot::Camera3D* camera, std::array<bool, kLbMaxLodViewLayers>& seen)
+// The slot id has, else a free one; -1: none is left.
+auto slotFor(std::uint64_t id) -> int
 {
-    if (!camera || !camera->is_inside_tree()) return;
-    const auto id = static_cast<std::uint64_t>(camera->get_instance_id());
     auto free = -1;
     for (auto index = 0; index < layerCount; ++index)
     {
-        auto& slot = slots[static_cast<std::size_t>(index)];
-        if (slot.camera == id) { free = index; break; }
-        if (free < 0 && slot.camera == 0) free = index;
+        const auto camera = slots[static_cast<std::size_t>(index)].camera;
+        if (camera == id) return index;
+        if (free < 0 && camera == 0) free = index;
     }
-    if (free < 0)
+    return free;
+}
+
+// Once for each camera.
+void reportNoLayer(const godot::Camera3D& camera)
+{
+    if (!reportedCameras.insert(static_cast<std::uint64_t>(camera.get_instance_id())).second) return;
+    godot::UtilityFunctions::push_warning("LIBERA FX: the camera '", godot::String(camera.get_path()),
+        "' does not show every card of an effect: cards with a distance or quality limit and cards that read the camera are "
+        "missing. ", layerCount, " other cameras draw at the same time, and there is one visual layer for each. "
+        "Let fewer cameras draw at once, or reserve more layers in the project settings: a smaller libera_fx/lod/first_view_layer (now ",
+        firstBit + 1, ") and a larger libera_fx/lod/view_layer_count (now ", layerCount, "), up to layer 20.");
+}
+
+void addCamera(godot::Camera3D* camera, bool place, std::array<bool, kLbMaxLodViewLayers>& seen)
+{
+    if (!camera || !camera->is_inside_tree()) return;
+    const auto id = static_cast<std::uint64_t>(camera->get_instance_id());
+    if (place)
     {
-        ++countingWithoutLayer;
-        if (!reportedFull)
-        {
-            reportedFull = true;
-            godot::UtilityFunctions::push_warning("LiberaFX: more than ", layerCount,
-                " cameras render; later ones draw no quality / LOD limited cards and no camera-dependent draws (#285; raise "
-                "libera_fx/lod/view_layer_count).");
-        }
+        placeCameras.push_back(Slot{id, camera->get_global_transform().origin, camera->get_cull_mask()});
         return;
     }
-    auto& slot = slots[static_cast<std::size_t>(free)];
+    const auto index = slotFor(id);
+    if (index < 0)
+    {
+        ++countingWithoutLayer;
+        reportNoLayer(*camera);
+        return;
+    }
+    auto& slot = slots[static_cast<std::size_t>(index)];
     slot.camera = id;
     // The reserved range belongs to LIBERA: the camera keeps only its own bit of it (a new camera's default cull mask
     // has all twenty layers).
     const auto range = ((1u << layerCount) - 1u) << firstBit;
-    const auto wanted = (camera->get_cull_mask() & ~range) | (1u << (firstBit + free));
+    const auto wanted = (camera->get_cull_mask() & ~range) | (1u << (firstBit + index));
     if (camera->get_cull_mask() != wanted) camera->set_cull_mask(wanted);
     slot.position = camera->get_global_transform().origin;
     slot.cullMask = camera->get_cull_mask();
-    seen[static_cast<std::size_t>(free)] = true;
+    seen[static_cast<std::size_t>(index)] = true;
+}
+
+// The place's camera that the draw instanceKey is made for, if any: of the place its effect stands in. For an effect that stands
+// in none, the first place that shows its view, when no camera of the game does.
+auto placeOf(std::uint64_t instanceKey, std::uint32_t viewLayer) -> Slot
+{
+    auto own = render_views::currentPlaceCamera();
+    if (own == render_views::kLbNoEffect)
+    {
+        const auto known = ownPlaces.find(instanceKey);
+        own = known == ownPlaces.end() ? 0 : known->second.camera;
+    }
+    else if (own != 0) ownPlaces[instanceKey] = {own, collectedFrame};
+    else ownPlaces.erase(instanceKey);
+    if (viewLayer == 0 || placeCameras.empty()) return {};
+    if (own == 0)
+        for (auto index = 0; index < layerCount; ++index)
+            if (const auto& slot = slots[static_cast<std::size_t>(index)]; slot.camera != 0 && (slot.cullMask & viewLayer) != 0) return {};
+    for (const auto& camera : placeCameras)
+        if ((camera.cullMask & viewLayer) != 0 && (own == 0 || camera.camera == own)) return camera;
+    return {};
+}
+
+// The cameras that show viewLayer and have a layer, or the one place's: see(camera, its index in FadeValue, its layer bit).
+template <typename See>
+void forCameras(std::uint64_t instanceKey, std::uint32_t viewLayer, const See& see)
+{
+    if (const auto place = placeOf(instanceKey, viewLayer); place.camera != 0) return see(place, kLbPlaceIndex, viewLayer);
+    for (auto index = 0; index < layerCount; ++index)
+    {
+        const auto& slot = slots[static_cast<std::size_t>(index)];
+        if (slot.camera != 0 && (viewLayer == 0 || (slot.cullMask & viewLayer) != 0)) see(slot, index, 1u << (firstBit + index));
+    }
 }
 
 // Once per process frame: the current camera of every viewport that draws.
@@ -148,14 +206,15 @@ void collect()
     for (auto it = cameraSplits.begin(); it != cameraSplits.end();)
         if (frame > it->second.frame && frame - it->second.frame > levels::kLbForgetViewFrames) it = cameraSplits.erase(it);
         else ++it;
+    for (auto it = ownPlaces.begin(); it != ownPlaces.end();)
+        if (frame > it->second.frame && frame - it->second.frame > levels::kLbForgetViewFrames) it = ownPlaces.erase(it);
+        else ++it;
+    placeCameras.clear();
     auto seen = std::array<bool, kLbMaxLodViewLayers>{};
     countingWithoutLayer = 0;
-    // #125: the game's own cameras take their layers before the View Places' do.
-    for (const auto places : {false, true})
-        for (const auto id : viewports::drawing())
-            if (auto* viewport = godot::Object::cast_to<godot::Viewport>(godot::ObjectDB::get_instance(id));
-                viewport && render_views::isPlace(viewport) == places)
-                addCamera(viewport->get_camera_3d(), seen);
+    for (const auto id : viewports::drawing())
+        if (auto* viewport = godot::Object::cast_to<godot::Viewport>(godot::ObjectDB::get_instance(id)))
+            addCamera(viewport->get_camera_3d(), render_views::isPlace(viewport), seen);
     for (auto index = 0; index < kLbMaxLodViewLayers; ++index)
         if (!seen[static_cast<std::size_t>(index)]) slots[static_cast<std::size_t>(index)] = Slot{};
     withoutLayer = countingWithoutLayer;
@@ -198,39 +257,42 @@ auto layerMask(const Levels& levels, std::uint64_t instanceKey, const godot::Vec
     fade.drawn = 0;
     const auto windowed = window > 0;
     auto mask = 0u;
-    for (auto index = 0; index < layerCount; ++index)
-    {
-        const auto& slot = slots[static_cast<std::size_t>(index)];
-        if (slot.camera == 0) continue;
-        if (viewLayer != 0 && (slot.cullMask & viewLayer) == 0) continue; // that camera does not draw the draw's view
+    forCameras(instanceKey, viewLayer, [&](const Slot& slot, int index, std::uint32_t bit) {
         const auto preview = lodDistanceOverride(); // #146/#185 editor LOD preview, else the camera's own distance
         const auto distance = preview >= 0 ? preview : static_cast<double>(slot.position.distance_to(anchor)) / metres;
         tracker.band(instanceKey, slot.camera, bands, distance, levels.table->hysteresis, frame, seconds,
             levels.table->transition);
         const auto transition = levels::transition(*levels.table, levels.entry, chosen,
             tracker.state(instanceKey, slot.camera), window);
-        if (!transition.drawn) continue;
-        mask |= 1u << (firstBit + index);
+        if (!transition.drawn) return;
+        mask |= bit;
         fade.drawn |= 1u << index;
         fade.cameraFade[static_cast<std::size_t>(index)] = windowed
             ? std::array<double, 4>{transition.fade, transition.progress, transition.direction, 0.0}
             : std::array<double, 4>{1.0, 1.0, 0.0, 0.0};
-        if (!windowed) continue;
+        if (!windowed) return;
         const double value[3]{transition.fade, transition.progress, transition.direction};
-        fade.masks[fade.variants.add(slot.camera, value)] |= 1u << (firstBit + index);
-    }
+        fade.masks[fade.variants.add(slot.camera, value)] |= bit;
+    });
     // §8.2.8: while cameras see different LOD Fades this draw shows only to group 0's; the others get render data of
     // their own (variantMask).
     return fade.variants.count() > 1 && splitting.count(instanceKey) != 0 ? fade.masks[0] : mask;
 }
 
 auto drawnAnywhere(const Levels& levels, std::uint64_t instanceKey, const godot::Vector3& anchor, double unitsPerMetre,
-    int tier) -> bool
+    int tier, std::uint32_t viewLayer) -> bool
 {
     if (!levels.table || levels.entry < 0) return true;
     const auto chosen = static_cast<std::uint32_t>(tier < 0 ? 2 : tier);
     if (!levels::limited(*levels.table, levels.entry, chosen)) return true;
-    return layerMask(levels, instanceKey, anchor, unitsPerMetre, tier, 0u, 0u) != 0;
+    auto inPlace = false; // #125: a View Place's camera counts only for the view it shows
+    if (viewLayer != 0)
+    {
+        const auto guard = std::lock_guard(lock);
+        collect();
+        inPlace = placeOf(instanceKey, viewLayer).camera != 0;
+    }
+    return layerMask(levels, instanceKey, anchor, unitsPerMetre, tier, 0u, inPlace ? viewLayer : 0u) != 0;
 }
 
 void markFades(std::uint64_t instanceKey)
@@ -313,6 +375,7 @@ void forget(std::uint64_t instanceKey)
     splitting.erase(instanceKey);
     fades.erase(instanceKey);
     cameraSplits.erase(instanceKey);
+    ownPlaces.erase(instanceKey);
     tracker.forgetInstance(instanceKey);
 }
 
@@ -325,17 +388,13 @@ void cameraGroups(std::uint64_t instanceKey, std::uint32_t viewLayer, std::vecto
     const auto found = fades.find(instanceKey);
     // The draw's bands as of this frame, or the last one when it is split before its layer mask is set this frame.
     const auto* limited = found != fades.end() && found->second.frame + 1 >= frame && found->second.limited ? &found->second : nullptr;
-    for (auto index = 0; index < layerCount; ++index)
-    {
-        const auto& slot = slots[static_cast<std::size_t>(index)];
-        if (slot.camera == 0) continue;
-        if (viewLayer != 0 && (slot.cullMask & viewLayer) == 0) continue;
-        if (limited && (limited->drawn & (1u << index)) == 0) continue;
-        auto group = CameraGroup{slot.camera, 1u << (firstBit + index)};
+    forCameras(instanceKey, viewLayer, [&](const Slot& slot, int index, std::uint32_t bit) {
+        if (limited && (limited->drawn & (1u << index)) == 0) return;
+        auto group = CameraGroup{slot.camera, bit};
         if (limited) std::copy(limited->cameraFade[static_cast<std::size_t>(index)].begin(),
             limited->cameraFade[static_cast<std::size_t>(index)].end(), group.fade);
         out.push_back(group);
-    }
+    });
 }
 
 void warnDecalCameras(const godot::Node& effect, std::uint32_t viewDependent, std::uint64_t instanceKey, std::uint32_t viewLayer)
