@@ -597,9 +597,8 @@ internal static class GpuParticleEditorTests
             using var strings = AssetLoader.Open(new Uri($"avares://LiberaFx/Assets/Translations/Gpu.{language}.json"));
             var labels = JsonSerializer.Deserialize<Dictionary<string, string>>(strings)!;
             Check(labels["Gpu.Visual"] == expected, "Kernel Graph mode name: " + language);
-            Check(labels.ContainsKey("Gpu.EmitterShape") && labels.ContainsKey("Gpu.EmitterShape.Box") &&
-                labels.ContainsKey("Gpu.EmitterShape.Sphere") && labels.ContainsKey("Gpu.EmitterShape.Circle") &&
-                labels.ContainsKey("Gpu.EmitterShapeHelp") && labels.ContainsKey("Gpu.EmitterRadius"),
+            Check(labels.ContainsKey("Gpu.EmitterShape") && labels.ContainsKey("Gpu.EmitterShape.Point") &&
+                labels.ContainsKey("Gpu.EmitterShapeHelp") && labels.ContainsKey("Gpu.EmitterShapeOld"),
                 "GPU Spawn shape controls have complete " + language + " translations");
         }
         view.CloseWorkspace();
@@ -607,7 +606,7 @@ internal static class GpuParticleEditorTests
         var shapeUiGraph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var shapeUiContainer = GpuParticleEditorService.Create(shapeUiGraph);
         var shapeUiView = new GpuWorkspaceView();
-        // A program from before #192 has a shape of its own; its size can be changed until another shape is chosen.
+        // A program from before #192 has a shape of its own; it can only be replaced.
         var oldShapeStep = GpuParticleEditorService.ReadProgram(shapeUiGraph.GetNode(shapeUiContainer.Id)).Flow.Single(flow => flow.Kind == FlowKind.Spawn);
         GpuParticleEditorService.Apply(shapeUiGraph, shapeUiContainer.Id, [new() { Action = "flow-update",
             Flow = oldShapeStep with { SpawnShape = new() { Kind = GpuSpawnShapeKind.Box } } }]);
@@ -621,24 +620,13 @@ internal static class GpuParticleEditorTests
             .GetLogicalDescendants().OfType<ComboBox>().Single(combo =>
                 Avalonia.Automation.AutomationProperties.GetName(combo) ==
                 LocalizationService.Shared.Get("PointSet.EmitShape"));
-        Check(ShapePicker().SelectedItem as string == LocalizationService.Shared.Get("Gpu.EmitterShape.Box"), "The old shape is shown");
-        var boxInputs = shapeUiView.FindControl<StackPanel>("NodeInspector")!
-            .GetLogicalDescendants().OfType<TextBox>().Where(input => new[] {
-                "Gpu.EmitterHalfExtentX", "Gpu.EmitterHalfExtentY", "Gpu.EmitterHalfExtentZ" }.Any(key =>
-                Avalonia.Automation.AutomationProperties.GetName(input) == LocalizationService.Shared.Get(key))).ToArray();
-        Check(boxInputs.Length == 3, "An old Box shows all three half-extents: " + string.Join(", ",
-            boxInputs.Select(input => Avalonia.Automation.AutomationProperties.GetName(input) + "=" + input.Text)));
-        boxInputs[0].Text = "2";
-        boxInputs[1].Text = "3";
-        boxInputs[2].Text = "4";
-        var applyShape = shapeUiView.FindControl<StackPanel>("NodeInspector")!
-            .GetLogicalDescendants().OfType<Button>().Single(button =>
-                button.Content as string == LocalizationService.Shared.Get("Gpu.ApplyEmitterShape"));
-        applyShape.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        bool SaysOld() => shapeUiView.FindControl<StackPanel>("NodeInspector")!.GetLogicalDescendants().OfType<TextBlock>()
+            .Any(block => block.Text == LocalizationService.Shared.Get("Gpu.EmitterShapeOld"));
+        Check(SaysOld() && ShapePicker().SelectedItem as string != LocalizationService.Shared.Get("Gpu.EmitterShape.Point"), "The Spawn card says that the old shape no longer works");
+        ShapePicker().SelectedItem = LocalizationService.Shared.Get("Gpu.EmitterShape.Point");
         Check(GpuParticleEditorService.ReadProgram(shapeUiGraph.GetNode(shapeUiContainer.Id)).Flow
-                .Single(flow => flow.Kind == FlowKind.Spawn).SpawnShape is
-                { Kind: GpuSpawnShapeKind.Box, HalfExtents: [2, 3, 4] },
-            "The Spawn card shape selector and apply control persist Box dimensions");
+                .Single(flow => flow.Kind == FlowKind.Spawn).SpawnShape is { Kind: GpuSpawnShapeKind.Point, PointSet: null },
+            "Point replaces it");
         shapeUiView.CloseWorkspace();
         VerifyCollideRadius();
         WorkspaceNavigationTests.Run();

@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 482 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 479 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -52,7 +52,7 @@ title: 標準ノード図鑑
 - [描画とパーティクル](#category-visuals)
   - [描画 (10)](#family-14)
   - [リボン (2)](#family-group-ribbon)
-  - [Emitter (13)](#family-group-emitters)
+  - [Emitter (10)](#family-group-emitters)
   - [CPU パーティクル (63)](#family-group-cpu-particles)
   - [GPU (8)](#family-2)
 - [オーサリングとプレビュー](#category-tools)
@@ -3024,42 +3024,6 @@ title: 標準ノード図鑑
 
 <span id="family-group-emitters"></span>
 ### Emitter
-
-<span id="node-cpuparticleemitterbox"></span>
-#### Box 放出位置
-
-`CpuParticleEmitterBox` — システム Seed と現在のパーティクル ID から放出位置を決定的に求めます。Spawn の Set Particle Position へ接続します。Box は半径幅、Sphere は体積内、Circle は XY 円周です。
-
-- **入力:** Center `center`: `FloatX3`, Half extent `extent`: `FloatX3`
-- **出力:** Position `value`: `FloatX3`, Normal `normal`: `FloatX3`
-- **使える場所:** CPU ステージ
-- **設定と既定値:**
-  - Center `center` (`vector3`): `[0, 0, 0]`
-  - Half extent `extent` (`vector3`): `[1, 1, 1]`
-
-<span id="node-cpuparticleemittercircle"></span>
-#### Circle 放出位置
-
-`CpuParticleEmitterCircle` — システム Seed と現在のパーティクル ID から放出位置を決定的に求めます。Spawn の Set Particle Position へ接続します。Box は半径幅、Sphere は体積内、Circle は XY 円周です。
-
-- **入力:** Center `center`: `FloatX3`, Radius (XY) `radius`: `Float`
-- **出力:** Position `value`: `FloatX3`, Normal `normal`: `FloatX3`
-- **使える場所:** CPU ステージ
-- **設定と既定値:**
-  - Center `center` (`vector3`): `[0, 0, 0]`
-  - Radius `radius` (`float`): `1`
-
-<span id="node-cpuparticleemittersphere"></span>
-#### Sphere 放出位置
-
-`CpuParticleEmitterSphere` — システム Seed と現在のパーティクル ID から放出位置を決定的に求めます。Spawn の Set Particle Position へ接続します。Box は半径幅、Sphere は体積内、Circle は XY 円周です。
-
-- **入力:** Center `center`: `FloatX3`, Radius `radius`: `Float`
-- **出力:** Position `value`: `FloatX3`, Normal `normal`: `FloatX3`
-- **使える場所:** CPU ステージ
-- **設定と既定値:**
-  - Center `center` (`vector3`): `[0, 0, 0]`
-  - Radius `radius` (`float`): `1`
 
 <span id="node-emitfromshape"></span>
 #### 形状から放出

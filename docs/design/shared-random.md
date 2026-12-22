@@ -82,7 +82,7 @@ per-node "ignore the instance seed": the effect's Fixed Seed covers that.
 | Random Float / Vector3 / Int / Unit Sphere / In Sphere (CPU nodes) | the node's Seed (unconnected in a particle stage: the particle's Seed) | the node's | Node Seed × 65536 + (0, lane, rejection count, 0–2) |
 | GPU `random(seed, sample, stream)` | operand | operand (0 if left out) | operand (0 if left out) |
 | GPU module snippets (`random(@Seed, n)`) | particle | the CPU module's (1000 up) | 0 |
-| Emitter shapes (Box, Sphere, Circle) | particle | `0xffffff01` | Box: axis; Sphere: 0 z, 1 angle, 2 radius; Circle: 0 angle |
+| Emitter shapes (the formulas of Emit from Shape: Box, Sphere, Circle) | particle | `0xffffff01` | Box: axis; Sphere: 0 z, 1 angle, 2 radius; Circle: 0 angle |
 | Point Set Sample | particle | `0xffffff02` | 3 × Stream setting + 0..2 |
 | The particle's random value: CPU material value standard[3], Render Particle Seed, Particle Points UV0.y, GPU sprite channel 19 | particle | `0xffffff03` | 0 |
 

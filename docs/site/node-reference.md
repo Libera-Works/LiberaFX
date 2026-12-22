@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 482 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 479 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -52,7 +52,7 @@ This reference covers 482 built-in authoring definitions. Some typed variants ar
 - [Rendering and particles](#category-visuals)
   - [Rendering (10)](#family-14)
   - [Ribbon (2)](#family-group-ribbon)
-  - [Emitters (13)](#family-group-emitters)
+  - [Emitters (10)](#family-group-emitters)
   - [CPU Particles (63)](#family-group-cpu-particles)
   - [GPU (8)](#family-2)
 - [Authoring and preview](#category-tools)
@@ -3024,42 +3024,6 @@ This reference covers 482 built-in authoring definitions. Some typed variants ar
 
 <span id="family-group-emitters"></span>
 ### Emitters
-
-<span id="node-cpuparticleemitterbox"></span>
-#### Emitter Box Position
-
-`CpuParticleEmitterBox` — Samples an emitter position deterministically from the system Seed and the current particle ID. Connect to Set Particle Position in Spawn. Box uses half extents, Sphere samples volume, Circle samples its XY circumference.
-
-- **Inputs:** Center `center`: `FloatX3`, Half extent `extent`: `FloatX3`
-- **Outputs:** Position `value`: `FloatX3`, Normal `normal`: `FloatX3`
-- **Usable in:** CPU stage
-- **Settings and defaults:**
-  - Center `center` (`vector3`): `[0, 0, 0]`
-  - Half extent `extent` (`vector3`): `[1, 1, 1]`
-
-<span id="node-cpuparticleemittercircle"></span>
-#### Emitter Circle Position
-
-`CpuParticleEmitterCircle` — Samples an emitter position deterministically from the system Seed and the current particle ID. Connect to Set Particle Position in Spawn. Box uses half extents, Sphere samples volume, Circle samples its XY circumference.
-
-- **Inputs:** Center `center`: `FloatX3`, Radius (XY) `radius`: `Float`
-- **Outputs:** Position `value`: `FloatX3`, Normal `normal`: `FloatX3`
-- **Usable in:** CPU stage
-- **Settings and defaults:**
-  - Center `center` (`vector3`): `[0, 0, 0]`
-  - Radius `radius` (`float`): `1`
-
-<span id="node-cpuparticleemittersphere"></span>
-#### Emitter Sphere Position
-
-`CpuParticleEmitterSphere` — Samples an emitter position deterministically from the system Seed and the current particle ID. Connect to Set Particle Position in Spawn. Box uses half extents, Sphere samples volume, Circle samples its XY circumference.
-
-- **Inputs:** Center `center`: `FloatX3`, Radius `radius`: `Float`
-- **Outputs:** Position `value`: `FloatX3`, Normal `normal`: `FloatX3`
-- **Usable in:** CPU stage
-- **Settings and defaults:**
-  - Center `center` (`vector3`): `[0, 0, 0]`
-  - Radius `radius` (`float`): `1`
 
 <span id="node-emitfromshape"></span>
 #### Emit from Shape

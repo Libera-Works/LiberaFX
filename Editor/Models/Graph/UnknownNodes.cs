@@ -17,6 +17,15 @@ public static class UnknownNodes
     public static bool IsUnknown(GraphNodeKind kind) => GraphNodeDefinition.Find(kind)?.Namespace == Namespace;
     public static bool IsUnknown(GraphNodeDefinition definition) => definition.Namespace == Namespace;
 
+    private const string EmitterShapes = "Emitter Sphere, Emitter Box and Emitter Circle are gone. Make the shape in the Attribute Graph and emit from it " +
+        "with Emit from Shape. For a random direction use Random In Sphere.";
+
+    /// <summary>What to use in place of a node that LIBERA FX once had.</summary>
+    private static readonly Dictionary<string, string> Removed = new(StringComparer.Ordinal)
+    {
+        ["CpuParticleEmitterSphere"] = EmitterShapes, ["CpuParticleEmitterBox"] = EmitterShapes, ["CpuParticleEmitterCircle"] = EmitterShapes // #192
+    };
+
     /// <summary>The unknown nodes anywhere in a graph (depth first), for diagnostics and the replace dialog.</summary>
     public static IEnumerable<GraphNodeSnapshot> Find(GraphSnapshot graph)
     {
@@ -44,7 +53,8 @@ public static class UnknownNodes
         throw new InvalidDataException(
             $"The effect contains {unknown.Length} unknown node(s) whose definition is missing: {names}" +
             (unknown.Length > 8 ? ", ..." : "") +
-            ". Install the custom node definition, or replace these nodes, before exporting.");
+            ". Install the custom node definition, or replace these nodes, before exporting." +
+            string.Concat(unknown.Select(node => Removed.GetValueOrDefault(node.Kind.Value)).Where(advice => advice is not null).Distinct().Select(advice => "\n" + advice)));
     }
 
     /// <summary>

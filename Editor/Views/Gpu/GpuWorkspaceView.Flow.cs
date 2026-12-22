@@ -731,11 +731,9 @@ public partial class GpuWorkspaceView : UserControl
             FontWeight = FontWeight.SemiBold
         });
         void Set(GpuSpawnShapeSettings shape) => vm.Edit(new() { Action = "flow-update", Flow = flow with { SpawnShape = shape } });
-        // #192: one point, or a shape of the Attribute Graph. A program that still has a shape of its own shows it until it is changed.
-        IReadOnlyList<(string Name, bool Current, Action Choose)> Others() => [.. Enum.GetValues<GpuSpawnShapeKind>()
-            .Where(kind => kind == GpuSpawnShapeKind.Point || kind == current.Kind)
-            .Select(kind => (LocalizationService.Shared.Get("Gpu.EmitterShape." + kind), kind == current.Kind && current.PointSet is null,
-                (Action)(() => Set(kind == current.Kind ? current with { PointSet = null, Picked = null } : new() { Kind = kind }))))];
+        // #192: one point, or a shape of the Attribute Graph.
+        IReadOnlyList<(string Name, bool Current, Action Choose)> Others() =>
+            [(LocalizationService.Shared.Get("Gpu.EmitterShape.Point"), current.PointSet is null && current.Kind == GpuSpawnShapeKind.Point, () => Set(new()))];
         var target = new LiberaFx.Views.Graph.EmitShapeTarget(() => (current.PointSet ?? "", current.Pick),
             name => Set(new() { PointSet = name, Picked = current.Pick }), pick => Set(new() { PointSet = current.PointSet, Picked = pick }),
             (root, name, pick) => vm.WithSpawnShape(root, flow.Id, new() { PointSet = name, Picked = pick ?? current.Pick }), () => !vm.Graph.IsReadOnly, Others);
@@ -745,48 +743,8 @@ public partial class GpuWorkspaceView : UserControl
             Text = LocalizationService.Shared.Get("Gpu.EmitterShapeHelp"),
             TextWrapping = TextWrapping.Wrap
         });
-        if (current.PointSet is not null) return;
-        if (current.Kind == GpuSpawnShapeKind.Box)
-        {
-            var halfExtents = current.HalfExtents;
-            var x = AddEmitterShapeNumber(panel, "Gpu.EmitterHalfExtentX", halfExtents[0]);
-            var y = AddEmitterShapeNumber(panel, "Gpu.EmitterHalfExtentY", halfExtents[1]);
-            var z = AddEmitterShapeNumber(panel, "Gpu.EmitterHalfExtentZ", halfExtents[2]);
-            panel.Children.Add(Button(LocalizationService.Shared.Get("Gpu.ApplyEmitterShape"), () => Run(() =>
-            {
-                var values = new[] { ParseEmitterShapeNumber(x), ParseEmitterShapeNumber(y), ParseEmitterShapeNumber(z) };
-                vm.Edit(new()
-                {
-                    Action = "flow-update",
-                    Flow = flow with { SpawnShape = current with { HalfExtents = values.ToList() } }
-                });
-            })));
-        }
-        else if (current.Kind is GpuSpawnShapeKind.Sphere or GpuSpawnShapeKind.Circle)
-        {
-            var radius = AddEmitterShapeNumber(panel, "Gpu.EmitterRadius", current.Radius);
-            panel.Children.Add(Button(LocalizationService.Shared.Get("Gpu.ApplyEmitterShape"), () => Run(() =>
-                vm.Edit(new()
-                {
-                    Action = "flow-update",
-                    Flow = flow with { SpawnShape = current with { Radius = ParseEmitterShapeNumber(radius) } }
-                }))));
-        }
-    }
-    private static TextBox AddEmitterShapeNumber(StackPanel panel, string labelKey, double value)
-    {
-        panel.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get(labelKey) });
-        var input = new TextBox { Text = value.ToString("R", CultureInfo.InvariantCulture) };
-        Avalonia.Automation.AutomationProperties.SetName(input, LocalizationService.Shared.Get(labelKey));
-        panel.Children.Add(input);
-        return input;
-    }
-    private static double ParseEmitterShapeNumber(TextBox input)
-    {
-        if (!double.TryParse(input.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ||
-            !double.IsFinite(value) || value < 0)
-            throw new ArgumentException(LocalizationService.Shared.Get("Gpu.EmitterShapeInvalid"));
-        return value;
+        if (current.PointSet is null && current.Kind != GpuSpawnShapeKind.Point)
+            panel.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Gpu.EmitterShapeOld"), TextWrapping = TextWrapping.Wrap });
     }
     private static void AddFlowPorts(StackPanel panel, string heading, IReadOnlyList<GpuFlowPort> ports)
     {

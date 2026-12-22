@@ -484,6 +484,7 @@ public sealed record GraphNodeDefinition(
          TypeName is GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.AttributeLayerKind or GraphLayers.ParticleTopologyLayerKind or GraphLayers.ParticleConstraintLayerKind or GraphLayers.LocalFieldLayerKind ||
          TypeName.StartsWith("CpuParticlePointSetRuntime", StringComparison.Ordinal) ||
          TypeName.StartsWith("CpuParticleLocationRuntime", StringComparison.Ordinal) ||
+         TypeName.StartsWith("CpuParticleEmitterRuntime", StringComparison.Ordinal) ||
          TypeName is "CpuParticleConstraintRuntime" or "CpuParticleConstraintRuntimeScaled" ||
          TypeName.StartsWith("GameIoRuntime", StringComparison.Ordinal));
     public string? DisplayNameKey { get; init; }
@@ -878,7 +879,7 @@ public sealed record GraphNodeDefinition(
                 throw new InvalidDataException("Invalid custom runtime declaration.");
             var dataInputCount = inputs?.Count(port => port.Category == GraphPortCategory.Parameter) ?? 0;
             var signalInputCount = inputs?.Count(port => port.Category == GraphPortCategory.Signal) ?? 0;
-            var effectiveRuntimeOutputs = node.Kind is "CpuParticleEmitterSphere" or "CpuParticleEmitterBox" or "CpuParticleEmitterCircle"
+            var effectiveRuntimeOutputs = node.Kind is "CpuParticleEmitterRuntimeSphere" or "CpuParticleEmitterRuntimeBox" or "CpuParticleEmitterRuntimeCircle"
                 ? outputs?.Where(port => port.Id != "normal").ToList()
                 : outputs;
             var dataOutputCount = effectiveRuntimeOutputs?.Count(port => port.Category == GraphPortCategory.Parameter) ?? 0;

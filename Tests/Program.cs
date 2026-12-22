@@ -1498,18 +1498,6 @@ internal static class Program
             PastAssetTests.Run(args.Length == 2 ? args[1] : null, update: args[0] == "--past-assets-update");
             return;
         }
-        if (args is ["--compare-samples", var samplesBefore, var samplesAfter]) // #192 step 5, one-off
-        {
-            InitializeIsolatedUi();
-            LiberaFx.Tests.EmitterNodeConversion.Compare(samplesBefore, samplesAfter);
-            return;
-        }
-        if (args is ["--convert-emitter-nodes", var emitterMode, var emitterFolder]) // #192 step 5, one-off
-        {
-            InitializeIsolatedUi();
-            LiberaFx.Tests.EmitterNodeConversion.Run(emitterMode, emitterFolder);
-            return;
-        }
         if (args is ["--past-assets-freeze", var pastAssetFolder, var pastAssetSamples, var pastAssetCommit])
         {
             InitializeIsolatedUi();

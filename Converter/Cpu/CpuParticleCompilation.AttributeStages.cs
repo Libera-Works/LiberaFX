@@ -37,7 +37,7 @@ public static partial class CpuParticleCompilation
         var normalEdges = graph.Connections
             .Where(edge => edge.SourcePortId == "normal" &&
                            graph.Nodes.Any(n => n.Id == edge.SourceNodeId &&
-                                                CpuParticleSchema.Name(n.Kind) is "CpuParticleEmitterSphere" or "CpuParticleEmitterBox" or "CpuParticleEmitterCircle"))
+                                                CpuParticleSchema.Name(n.Kind) is "CpuParticleEmitterRuntimeSphere" or "CpuParticleEmitterRuntimeBox" or "CpuParticleEmitterRuntimeCircle"))
             .ToArray();
         if (inputStageNodes.Count == 0 && outputStageNodes.Count == 0 && readByIdNodes.Count == 0 &&
             integrateNodes.Count == 0 && neighborNodes.Count == 0 && pathNodes.Count == 0 && normalEdges.Length == 0)
@@ -120,7 +120,7 @@ public static partial class CpuParticleCompilation
         }
 
         foreach (var shape in nodes.Where(n => CpuParticleSchema.Name(n.Kind) is
-                     "CpuParticleEmitterSphere" or "CpuParticleEmitterBox" or "CpuParticleEmitterCircle").ToArray())
+                     "CpuParticleEmitterRuntimeSphere" or "CpuParticleEmitterRuntimeBox" or "CpuParticleEmitterRuntimeCircle").ToArray())
         {
             var shapeNormalEdges = connections.Where(e => e.SourceNodeId == shape.Id && e.SourcePortId == "normal").ToArray();
             if (shapeNormalEdges.Length == 0) continue;

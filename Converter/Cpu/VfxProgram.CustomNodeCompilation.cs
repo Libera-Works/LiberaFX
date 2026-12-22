@@ -512,7 +512,7 @@ public sealed partial class VfxProgram
                 var signalInputs = (definition.InputPorts ?? []).Where(port =>
                     definition.GetInputPortCategory(port.Id) == GraphPortCategory.Signal).ToArray();
                 var excludeLoweredNormal = definition.Kind.Value is
-                    "CpuParticleEmitterSphere" or "CpuParticleEmitterBox" or "CpuParticleEmitterCircle";
+                    "CpuParticleEmitterRuntimeSphere" or "CpuParticleEmitterRuntimeBox" or "CpuParticleEmitterRuntimeCircle";
                 var parameterOutputs = (definition.OutputPorts ?? []).Where(port =>
                     definition.GetOutputPortCategory(port.Id) == GraphPortCategory.Parameter &&
                     (!excludeLoweredNormal || port.Id != "normal")).ToArray();

@@ -1,13 +1,13 @@
 # Shapes in the Attribute Graph (#192)
 
-Status: **decided by the user, 2026-12-23**, with all recommendations (section 8). Steps 1 to 4 of section 7 are built. It belongs to [#192](https://github.com/Libera-Works/LiberaFX/issues/192).
+Status: **decided by the user, 2026-12-23**, with all recommendations (section 8). Steps 1 to 5 of section 7 are built. It belongs to [#192](https://github.com/Libera-Works/LiberaFX/issues/192).
 
 Builds on [Point Sets](point-sets-attributes.md), the [geometry plan](geometry-plan.md), [procedural nodes](procedural-nodes.md) and [splines](spline-point-sets.md). Section 9 says what was measured, read and only supposed.
 
 ## In short
 
 - **An emitter has no list of shapes.** Shapes are made in the Attribute Graph. The emitter takes one by name and only chooses how to pick: Points, Surface, Edge or Inside. This is how node graphs for effects have worked for a long time: particles come from geometry. Emitting at one point stays as simple as it is.
-- **Emitter Sphere, Box and Circle go away as nodes, but only together with everything that replaces them** (section 7, steps 1 to 5).
+- **Emitter Sphere, Box and Circle are gone as nodes, together with the shape list of a GPU Spawn step** (section 7, step 5). The converter keeps their formulas as the nodes `CpuParticleEmitterRuntime*`, which no menu offers. An older project opens with them as unknown nodes, and the export says what to use. The GPU operators of the same names stay for kernels.
 - **A Sphere, Box or Circle without modifiers keeps today's formula** inside the converter: no table, no upload, exact inside, same places. The author sees one way only.
 - **A shape made in the Attribute Graph is already there in the first frame.** It is built when the effect is loaded, before the first particle. A burst at time 0 works, on CPU and GPU.
 - **The author sees what a shape can do** (solid, surface, lines, points), never how it is stored.

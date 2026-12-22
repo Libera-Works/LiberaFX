@@ -19,6 +19,7 @@ internal static class EmitShapeLowering
 {
     public static GraphSnapshot Lower(GraphSnapshot root)
     {
+        RefuseOwnShapes(root);
         if (!Uses(root)) return root;
         var sources = new Dictionary<string, EmitSource>(StringComparer.Ordinal);
         var replaced = new HashSet<string>(StringComparer.Ordinal);
@@ -42,6 +43,18 @@ internal static class EmitShapeLowering
         var lowered = Graph(root, Source);
         if (filled.Count != 0) lowered = Fill(lowered, filled);
         return replaced.Count == 0 ? lowered : DropUnread(lowered, replaced);
+    }
+
+    // The converter still has the shape setting of a Spawn step, for the formulas. A document names a shape instead.
+    private static void RefuseOwnShapes(GraphSnapshot graph)
+    {
+        foreach (var node in graph.Nodes)
+        {
+            if (node.KindDomain == "GpuParticle" && GpuParticleEditorService.ReadState(node).Program.Flow
+                    .FirstOrDefault(step => step.SpawnShape is { PointSet: null or "", Kind: not GpuSpawnShapeKind.Point })?.SpawnShape is { } shape)
+                throw new InvalidDataException($"The Spawn step of '{node.Name}' has a {shape.Kind} of its own, from an earlier version. Choose a shape of the Attribute Graph there.");
+            if (node.ChildGraph is { } child) RefuseOwnShapes(child);
+        }
     }
 
     private const string FilledParameter = "filled";
@@ -230,7 +243,7 @@ internal static class EmitShapeLowering
         // larger, get more; it is drawn from the emitter shapes' random numbers, which the sample does not use.
         private Value Within(Value skin, float[] middle)
         {
-            var draw = new Value(Add("CpuParticleEmitterBox", "depth", ("center", "vector3", new[] { .5f, 0, 0 }), ("extent", "vector3", new[] { .5f, 0, 0 })), "value");
+            var draw = new Value(Add("CpuParticleEmitterRuntimeBox", "depth", ("center", "vector3", new[] { .5f, 0, 0 }), ("extent", "vector3", new[] { .5f, 0, 0 })), "value");
             var way = Op("Pow", "way", [("b", "float", 1.0 / 3)], ("a", Op("BreakVector3", "depth lane", [], ("a", draw)) with { Port = "x" })) with { Port = "value" };
             var ways = Op("ComposeVector3", "ways", [], ("x", way), ("y", way), ("z", way));
             var arm = Op("SubtractVector3", "arm", [("b", "vector3", middle)], ("a", skin));
@@ -246,9 +259,9 @@ internal static class EmitShapeLowering
             var middle = plain ? offset : [0, 0, 0];
             var shape = bare.Shape switch
             {
-                "Box" => Add("CpuParticleEmitterBox", "box", ("center", "vector3", middle), ("extent", "vector3", size.Select(side => side / 2).ToArray())),
-                "Sphere" => Add("CpuParticleEmitterSphere", "sphere", ("center", "vector3", middle), ("radius", "float", plain ? radius : 1f)),
-                _ => Add("CpuParticleEmitterCircle", "circle", ("center", "vector3", middle), ("radius", "float", plain ? radius : 1f))
+                "Box" => Add("CpuParticleEmitterRuntimeBox", "box", ("center", "vector3", middle), ("extent", "vector3", size.Select(side => side / 2).ToArray())),
+                "Sphere" => Add("CpuParticleEmitterRuntimeSphere", "sphere", ("center", "vector3", middle), ("radius", "float", plain ? radius : 1f)),
+                _ => Add("CpuParticleEmitterRuntimeCircle", "circle", ("center", "vector3", middle), ("radius", "float", plain ? radius : 1f))
             };
             var place = new Value(shape, "value");
             if (plain)

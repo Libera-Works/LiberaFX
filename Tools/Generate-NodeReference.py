@@ -28,7 +28,7 @@ PLACE_NAMES = {
 }
 INTERNAL_PREFIXES = ("MatrixRuntime", "LifecycleRuntime", "LogicRuntime", "GameIoRuntime", "TemporalPrevious",
                      # What Point Set nodes lower to.
-                     "CpuParticlePointSetRuntime", "CpuParticleLocationRuntime",
+                     "CpuParticlePointSetRuntime", "CpuParticleLocationRuntime", "CpuParticleEmitterRuntime",
                      # What the Constraint Solver lowers to.
                      "CpuParticleConstraintRuntime")
 INTERNAL_KINDS = {"FinishStateActive", "FinishStateTime", "FinishStateProgress", "RuntimeEffectAge", "RealEffectAge", "RealInstanceAge", "RealDeltaTime",

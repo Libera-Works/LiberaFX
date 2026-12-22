@@ -28,6 +28,7 @@ internal static partial class EmitShapeTests
         }
         VerifyPlaced(PreviewNativeLibrary.ResolveLibraryPath());
         VerifyGpu();
+        VerifyRemoved();
         VerifyEditor();
         if (pictures is not null) Capture(pictures);
         Console.WriteLine("Emit from Shape: formulas equal the emitter shape nodes to the last bit without points in the package, " +
@@ -164,18 +165,18 @@ internal static partial class EmitShapeTests
         // The radii and middles of the samples.
         foreach (var radius in new[] { 1, .02, .05, .2, .3, .4, .6, 1.4, 1.5, 1.6, 3.5 })
             Same($"Sphere {radius}", Shape("Sphere", "Ball", Sized("Sphere", radius * 2, radius * 2, radius * 2)), "inside", [0, 0, 0],
-                Node("CpuParticleEmitterSphere", ("center", "vector3", new double[] { 0, 0, 0 }), ("radius", "float", radius)));
+                Node("CpuParticleEmitterRuntimeSphere", ("center", "vector3", new double[] { 0, 0, 0 }), ("radius", "float", radius)));
         Same("Sphere with a middle", Shape("Sphere", "Ball", Sized("Sphere", .04, .04, .04)), "inside", [0, 0, 10],
-            Node("CpuParticleEmitterSphere", ("center", "vector3", new double[] { 0, 0, 10 }), ("radius", "float", .02)));
+            Node("CpuParticleEmitterRuntimeSphere", ("center", "vector3", new double[] { 0, 0, 10 }), ("radius", "float", .02)));
         foreach (var (middle, half) in new (double[], double[])[] { ([0, 8, 0], [8, .1, 8]), ([0, 6, 0], [3, .5, 3]), ([0, 0, 0], [12, 7, 12]), ([0, 5, 0], [2, .2, 2]), ([0, 0, 0], [6, 1.5, 6]) })
             Same($"Box {string.Join("x", half)}", Shape("Box", "Room", Sized("Box", half[0] * 2, half[1] * 2, half[2] * 2)), "inside", middle,
-                Node("CpuParticleEmitterBox", ("center", "vector3", middle), ("extent", "vector3", half)));
+                Node("CpuParticleEmitterRuntimeBox", ("center", "vector3", middle), ("extent", "vector3", half)));
         foreach (var (middle, radius) in new (double[], double)[] { ([0, .1, 0], .2), ([0, 0, -.3], .55), ([0, 0, -.35], .22), ([0, 1.6, 0], 1.8), ([0, 0, -.05], 1.5) })
             Same($"Circle {radius}", Shape("Disk", "Ring", Standing(radius)), "edge", middle,
-                Node("CpuParticleEmitterCircle", ("center", "vector3", middle), ("radius", "float", radius)));
+                Node("CpuParticleEmitterRuntimeCircle", ("center", "vector3", middle), ("radius", "float", radius)));
 
         // A circle on the ground is the same circle with Y and Z changed over; a wired offset is a wired middle.
-        var circle = Node("CpuParticleEmitterCircle", ("center", "vector3", new double[] { 0, 0, 0 }), ("radius", "float", .5));
+        var circle = Node("CpuParticleEmitterRuntimeCircle", ("center", "vector3", new double[] { 0, 0, 0 }), ("radius", "float", .5));
         var stands = native.Particles(Scene([], circle, "value"));
         var lies = native.Particles(Scene([Shape("Disk", "Ring", ShapeCards.Recipe("Disk"))], FromShape("Ring", "edge")));
         Require(stands.Length == lies.Length && stands.Zip(lies).All(pair => Math.Abs(pair.First[0] - pair.Second[0]) < 1e-6 && pair.Second[1] == 0 && Math.Abs(pair.First[1] - pair.Second[2]) < 1e-6),
@@ -185,7 +186,7 @@ internal static partial class EmitShapeTests
         Require(egg.All(p => p[0] * p[0] + p[1] * p[1] / 4 + p[2] * p[2] / 9 <= 1.0001) && egg.Max(p => Math.Abs(p[2])) > 2, "An egg is filled to its size.");
         var seed = Node("ComposeVector3", ("x", "float", 1.25), ("y", "float", 2.5), ("z", "float", -3));
         var from = FromShape("Ball", "inside");
-        var oldSphere = Node("CpuParticleEmitterSphere", ("center", "vector3", new double[] { 9, 9, 9 }), ("radius", "float", .5));
+        var oldSphere = Node("CpuParticleEmitterRuntimeSphere", ("center", "vector3", new double[] { 9, 9, 9 }), ("radius", "float", .5));
         var ball = Shape("Sphere", "Ball", ShapeCards.Recipe("Sphere"));
         Require(native.Particles(Scene([], oldSphere, "value", more: [seed], wires: [new(seed.Id, oldSphere.Id, "center", "value")])).SequenceEqual(
             native.Particles(Scene([ball], from, more: [seed], wires: [new(seed.Id, from.Id, "offset", "value")]))), "A wired offset is a wired middle.");
@@ -220,6 +221,41 @@ internal static partial class EmitShapeTests
         var reader = Node("PointSetRead");
         Require(Failure(Scene([ball], location, more: [reader], wires: [new(location.Id, reader.Id, "location", "location")]))?
             .Contains(EmitShapes.Text("Location", "Ball"), StringComparison.Ordinal) == true, "A place inside has no Location.");
+    }
+
+    // ---- what the shapes replaced
+
+    // A project of an earlier version opens with its old nodes as unknown nodes; its export says what to use.
+    private static void VerifyRemoved()
+    {
+        foreach (var kind in new[] { "CpuParticleEmitterSphere", "CpuParticleEmitterBox", "CpuParticleEmitterCircle" })
+        {
+            var from = FromShape("Ball", "inside");
+            var scene = Scene([Shape("Sphere", "Ball", ShapeCards.Recipe("Sphere"))], from);
+            GraphSnapshot Old(GraphSnapshot graph) => graph with
+            {
+                Nodes = [.. graph.Nodes.Select(node => node.Id == from.Id ? node with { Kind = new(kind) } : node.ChildGraph is { } child ? node with { ChildGraph = Old(child) } : node)]
+            };
+            var old = Old(scene);
+            UnknownNodes.Register([], [], [old]);
+            Require(UnknownNodes.Find(old).Single().Id == from.Id, $"{kind} is an unknown node.");
+            Require(Failure(old) is { } message && message.Contains("Emit from Shape", StringComparison.Ordinal) && message.Contains("Random In Sphere", StringComparison.Ordinal),
+                $"{kind}: the export says what to use: {Failure(old)}");
+        }
+        var gpu = PointSetGpuTests.Graph("@Lifetime = 100;");
+        gpu = gpu with
+        {
+            Nodes = [.. gpu.Nodes.Select(node =>
+            {
+                if (node.KindDomain != "GpuParticle") return node;
+                var state = GpuParticleEditorService.ReadState(node);
+                return GpuParticleEditorService.WithState(node, state with { Program = state.Program with
+                {
+                    Flow = [.. state.Program.Flow.Select(step => step.Kind == FlowKind.Spawn ? step with { SpawnShape = new() { Kind = GpuSpawnShapeKind.Sphere } } : step)]
+                } });
+            })]
+        };
+        Require(Failure(gpu)?.Contains("has a Sphere of its own", StringComparison.Ordinal) == true, "A Spawn step with a shape of its own is refused: " + Failure(gpu));
     }
 
     // ---- GPU

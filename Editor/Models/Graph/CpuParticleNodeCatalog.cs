@@ -26,8 +26,10 @@ public static class CpuParticleNodeCatalog
             ("034", "CpuParticleInputVector4"), ("035", "CpuParticleOutputVector4"),
             ("036", "CpuParticleInputSignal"), ("037", "CpuParticleOutputSignal"),
             ("038", "CpuParticleInputBool"), ("039", "CpuParticleOutputBool"),
-            ("040", "EmitterRate"), ("041", "EmitterBurst"), ("042", "CpuParticleEmitterBox"),
-            ("043", "CpuParticleEmitterSphere"), ("044", "CpuParticleEmitterCircle"),
+            ("040", "EmitterRate"), ("041", "EmitterBurst"),
+            // The formulas that Emit from Shape lowers to for a bare Box, Sphere and Circle (#192).
+            ("042", "CpuParticleEmitterRuntimeBox"),
+            ("043", "CpuParticleEmitterRuntimeSphere"), ("044", "CpuParticleEmitterRuntimeCircle"),
             ("050", "CpuParticleAttributesInput"), ("051", "CpuParticleAttributesOutput"),
             ("052", "CpuParticleReadById"), ("053", "CpuParticleIntegrateMotion"),
             ("054", "CpuParticleEmitterInput"),
