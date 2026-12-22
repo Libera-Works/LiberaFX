@@ -202,8 +202,8 @@ Operations of `Editor/Assets/Vm/Operations.json`, with the nodes built from them
 ### 11.2 How well it does: numbers
 
 **Values that really go to a material: none.** The bundled samples, the modules and the past assets hold no Engine Material
-node and no renderer that passes a material parameter. 9 Particle Output nodes exist, none with a position or a direction
-asked for by a game. So there is nothing to check the rules on directly.
+node, no renderer that passes a material parameter and no Particle Output node. So there is nothing to check the rules on
+directly.
 
 Instead a prototype ran the rules over every wire of the 102 samples and 13 modules (and the two test projects), and compared
 the result at each pin whose kind is fixed by what the pin is (position, velocity, axes, size, color, life). These pins
@@ -222,7 +222,9 @@ stand for a material that wants such a value. The past assets are older copies o
 - Most directions are the drawing axes of the default Render Graph, so 433 of 433 says little about directions an author computes.
 - Not covered: the 40 kernels of the 20 GPU particles. Their operations are the same, their Custom attributes carry no kind.
 
-The wrong ones were grouped by their last node, and one of each group was read back through its graph:
+Every different wrong case of position and vector was read back through its graph (two or three nodes deep); the sizes were
+read by node only. One, a contradiction in `GpuStandardModules` (*Velocity over Life*), may be the prototype's own fault with
+card pins. The others are real, for example:
 
 | Example | Rules say | It is |
 |---|---|---|
