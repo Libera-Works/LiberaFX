@@ -37,7 +37,7 @@ public sealed record RootFlow(
 {
     private static readonly HashSet<string> PointSetReaders = new(StringComparer.Ordinal)
     {
-        "PointSetSample", "PointSetRead", "PointSetReadAttribute", "PointSetInfo", "PointSetCurveSample", "PointSetCurveFollow", "PointSetCount", "EmitFromShape"
+        "PointSet", "PointSetSample", "PointSetRead", "PointSetReadAttribute", "PointSetInfo", "PointSetCurveSample", "PointSetCurveFollow", "PointSetCount", "EmitFromShape"
     };
 
     private static readonly HashSet<string> FieldReaders = new(StringComparer.Ordinal)

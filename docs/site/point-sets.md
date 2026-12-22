@@ -345,6 +345,20 @@ CPU and GPU particles read a curve the same way. On other Point Sets, **Binormal
 
 GPU particles have the same picks and values in the GPU graph. Follow Curve works there with those values and the particle's age.
 
+### Choose the shape while playing
+
+The **Point Set** input of **Point Set Sample**, **Point Set Info**, **Sample Curve** and **Follow Curve** takes a shape from a wire. In the stages of a CPU particle:
+
+1. Add one **Point Set** card for each shape and choose its name.
+2. Wire the cards to the inputs of one **Select**. Wire a number or a Bool to **Choose**.
+3. Wire the Select to the **Point Set** input. Without a wire there, the name on the card is used, as before.
+
+All shapes on the Select are in the package. A particle that keeps its **Location** stays on the old shape until it samples again.
+
+To blend two shapes instead of switching, sample both, read a **Position** from each and mix them with **Lerp**.
+
+In a GPU particle's graph, sample each shape and wire the Locations to a **Select**, then read the chosen one.
+
 ### Edit the knots
 
 Double-click the **Point Set Output** to open the viewer. For a Procedural Spline, **Show** switches between **Knots** and **Segments**, and the knots can be edited:

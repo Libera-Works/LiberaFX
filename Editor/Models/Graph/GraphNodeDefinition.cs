@@ -240,6 +240,7 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("e9778c40-209b-4ce8-918d-35c000000110")] = "Select",
         [Guid.Parse("e9778c40-209b-4ce8-918d-35c000000130")] = "Variable",
         [Guid.Parse("e9778c40-209b-4ce8-918d-35c000000131")] = "ReadVariable",
+        [Guid.Parse("e9778c40-209b-4ce8-918d-35c000000140")] = "PointSet",
         [Guid.Parse("e9778c40-209b-4ce8-918d-35c000000132")] = "SetVariable",
         [Guid.Parse("6de117f0-f386-4cc6-a43d-920000000001")] = "ParticleEmission",
         [Guid.Parse("6de117f0-f386-4cc6-a43d-920000000003")] = "EmitterContext",

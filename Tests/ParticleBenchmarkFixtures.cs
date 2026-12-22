@@ -125,6 +125,9 @@ internal static class ParticleBenchmarkFixtures
                     File.WriteAllBytes(Path.Combine(directory, "CpuCompare-" + mode + ".lfxp"),
                         SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
                             CompareVariant(mode is "late-error" or "select-error" ? graph : shortLived, mode), options: referenceOptions)));
+                // #359: a Select between Point Sets, a mesh and a curve, read every step.
+                File.WriteAllBytes(Path.Combine(directory, "CpuCompare-point-sets.lfxp"),
+                    SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(PointSetCompilationTests.ChosenShapes(), options: referenceOptions)));
                 // #151: And, Or, Signal to Number and Quality Branch. The first two also from the default compile.
                 foreach (var mode in new[] { "gates", "numbers", "late-error" })
                 {

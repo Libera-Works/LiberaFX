@@ -1,6 +1,8 @@
 {
   "PointSet.Group": "Point Set",
   "PointSet.Node.Output": "Point Set Output",
+  "PointSet.Node.PointSet": "Point Set",
+  "PointSet.Help.PointSet": "アトリビュートグラフの Point Set を 1 つ指定し、値として渡します。Point Set Sample、Point Set Info、Sample Curve、Follow Curve の Point Set 入力につなぎます。つながないときは、そのカードで選んだものを読みます。いくつかを選ぶ（Select）につなぐと、再生中に形を選べます。番号か Bool で選び、候補の形はすべてパッケージに入ります。",
   "PointSet.Node.Sample": "Point Set Sample",
   "PointSet.Node.Read": "Read Point Attributes",
   "PointSet.Node.Info": "Point Set Info",

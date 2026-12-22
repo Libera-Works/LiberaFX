@@ -184,6 +184,7 @@
     <Compile Include="..\Cpu\ShapeAbilities.cs" Link="Services\ShapeAbilities.cs" />
     <Compile Include="..\Cpu\ProceduralSplineKnots.cs" Link="Services\ProceduralSplineKnots.cs" />
     <Compile Include="..\Cpu\CurveNodeLowering.cs" Link="Services\CurveNodeLowering.cs" />
+    <Compile Include="..\Cpu\PointSetChoices.cs" Link="Services\PointSetChoices.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GroupBoundarySchema.cs" Link="Models\GroupBoundarySchema.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GroupBoundaryLowering.cs" Link="Models\GroupBoundaryLowering.cs" />
     <Compile Include="..\..\Editor\Models\Graph\RenderNodeSchema.cs" Link="Models\RenderNodeSchema.cs" />

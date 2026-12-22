@@ -1,6 +1,8 @@
 {
   "PointSet.Group": "Point Sets",
   "PointSet.Node.Output": "Point Set Output",
+  "PointSet.Node.PointSet": "Point Set",
+  "PointSet.Help.PointSet": "Names a Point Set of the Attribute Graph and gives it as a value. Wire it to the Point Set input of Point Set Sample, Point Set Info, Sample Curve or Follow Curve; without a wire those read the one named on their card. Put several into a Select to choose the shape while playing: a number or a Bool chooses, and every shape is in the package.",
   "PointSet.Node.Sample": "Point Set Sample",
   "PointSet.Node.Read": "Read Point Attributes",
   "PointSet.Node.Info": "Point Set Info",

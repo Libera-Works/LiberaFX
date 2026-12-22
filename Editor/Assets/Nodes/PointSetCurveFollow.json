@@ -75,6 +75,13 @@
       "category": "Parameter",
       "displayNameKey": "PointSet.Curve.Space",
       "advanced": true
+    },
+    {
+      "id": "pointSet",
+      "name": "Point Set",
+      "portType": "PointSet",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.PointSet"
     }
   ],
   "outputPorts": [

@@ -49,6 +49,24 @@ internal static partial class PointSetCompilationTests
             $"Follow Curve with Clamp holds the particles at the end: {clamped.FirstOrDefault()}.");
         Reject(Spawn(curveGraph, stage => Pick(stage, "sweep", 0)), "Sweep seconds must be above 0");
 
+        // #359: the particle's ID chooses the ring (radius 2) or the small ring (radius 1) on the wire of Point Set.
+        var two = WithSmallRing(curveGraph);
+        foreach (var reader in new[] { "PointSetSample", "PointSetCurveSample" })
+        {
+            var chosen = Run(Spawn(two, stage => Choose(stage, reader, 2, "Small")), (0, 0));
+            Require(chosen.Length == 256 && chosen.All(spark => Math.Abs(Math.Sqrt(spark.X * spark.X + spark.Z * spark.Z) - (spark.Id % 2 == 0 ? 2 : 1)) < .05),
+                $"{reader} reads the shape that each particle chose: {string.Join("; ", chosen.Take(4))}.");
+        }
+        // A mesh beside the ring: a surface pick reads both, a curve pick names the one that is not a curve.
+        var mixed = WithSmallRing(curveGraph, mesh: true);
+        var both = Run(Spawn(mixed, stage => Choose(stage, "PointSetSample", 2, "Small", "surface")), (0, 0));
+        Require(both.Where(spark => spark.Id % 2 == 0).All(spark => Math.Abs(Math.Sqrt(spark.X * spark.X + spark.Z * spark.Z) - 2) < .05) &&
+            both.Where(spark => spark.Id % 2 == 1).Any(spark => Math.Abs(spark.Y) > .05), "A surface pick chooses between a curve and a mesh.");
+        Reject(Spawn(mixed, stage => Choose(stage, "PointSetCurveSample", 2, "Small")), "'Small', which is not one");
+        Reject(Spawn(two, stage => Choose(stage, "PointSetSample", 3, "Small")), "its input 2 has no wire");
+        Reject(Spawn(two, stage => Choose(stage, "PointSetSample", 2, "Nowhere")), "'Nowhere' is not in the Attribute Graph");
+        Reject(Spawn(two, stage => Choose(stage, "PointSetSample", 2, "")), "needs a Point Set");
+
         Spark[] Run(GraphSnapshot graph, params (double Time, double Delta)[] steps)
         {
             var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
@@ -72,6 +90,78 @@ internal static partial class PointSetCompilationTests
             }
             finally { Marshal.FreeHGlobal(memory); Check(release(host)); }
         }
+    }
+
+    // A second closed spline, radius 1, as the Point Set "Small"; or the mesh of a sample.
+    private static GraphSnapshot WithSmallRing(GraphSnapshot graph, bool mesh = false)
+    {
+        var layer = graph.Nodes.Single(node => node.Kind == GraphLayers.AttributeKind);
+        var child = layer.ChildGraph!;
+        var ring = child.Nodes.Single(node => node.Kind.Value == PointSetTable.ProceduralSplineKind);
+        var edge = child.Connections.First(item => item.SourceNodeId == ring.Id);
+        var output = child.Nodes.Single(node => node.Id == edge.TargetNodeId);
+        var knots = "[" + string.Join(",", Enumerable.Range(0, 8).Select(i =>
+            FormattableString.Invariant($"{{\"position\":[{Math.Cos(i * Math.PI / 4):R},0,{Math.Sin(i * Math.PI / 4):R}]}}"))) + "]";
+        var small = With(ring with { Id = Guid.NewGuid(), Name = "Small ring" }, ("knots", "string", knots));
+        if (mesh) small = ParticleSamples.Create("CpuMeshSurface").Nodes.Single(node => node.Kind == GraphLayers.AttributeKind).ChildGraph!.Nodes
+            .Single(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralModel");
+        var second = With(output with { Id = Guid.NewGuid(), Name = "Small" }, ("name", "string", "Small"));
+        child = child with { Nodes = [.. child.Nodes, small, second], Connections = [.. child.Connections, edge with { SourceNodeId = small.Id, TargetNodeId = second.Id, SourcePortId = mesh ? GraphNodeDefinition.Find(small.Kind)!.OutputPorts?.FirstOrDefault()?.Id : edge.SourcePortId }] };
+        return graph with { Nodes = graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = child } : node).ToArray() };
+    }
+
+    // The Point Set of the stage's sample (or of a Sample Curve in its place) comes from a Select over ID mod 2, through a reroute.
+    private static GraphSnapshot Choose(GraphSnapshot stage, string reader, int inputs, string other, string pick = "uniform")
+    {
+        var read = stage.Nodes.Single(node => node.Kind.Value == "PointSetRead");
+        var sample = stage.Nodes.Single(node => node.Kind.Value == "PointSetSample");
+        var target = reader == "PointSetSample" ? With(sample, ("domain", "string", pick)) : New(reader, ("u", "float", .25));
+        var id = New("CpuParticleId"); var modulo = New("Modulo", ("b", "float", 2d)); var reroute = New("Reroute");
+        var ring = New("PointSet", ("pointSet", "string", ParticleSamples.MeshSurfacePointSet)); var small = New("PointSet", ("pointSet", "string", other));
+        var select = New("Select", ("inputCount", "int", inputs));
+        return stage with
+        {
+            Nodes = [.. stage.Nodes.Where(node => node.Id != sample.Id), target, .. target.Id == sample.Id ? [] : new[] { sample }, id, modulo, reroute, ring, small, select],
+            Connections = [.. stage.Connections.Select(edge => target.Id != sample.Id && edge.SourceNodeId == read.Id && edge.SourcePortId == "Position"
+                    ? edge with { SourceNodeId = target.Id, SourcePortId = "position" } : edge),
+                new(id.Id, modulo.Id, "a", "value"), new(modulo.Id, select.Id, "index", GraphNodeDefinition.Find(modulo.Kind)!.OutputPorts?.FirstOrDefault()?.Id), new(ring.Id, select.Id, "in0", "value"),
+                new(small.Id, reroute.Id, "in", "value"), new(reroute.Id, select.Id, "in1", "out"), new(select.Id, target.Id, "pointSet", "value")]
+        };
+    }
+
+    /// <summary>The mesh sample with a second shape: every step, a particle's ID chooses the shape it goes to and its element there.</summary>
+    public static GraphSnapshot ChosenShapes()
+    {
+        var graph = ParticleSamples.Create("CpuMeshSurface");
+        var layer = graph.Nodes.Single(node => node.Kind == GraphLayers.AttributeKind);
+        var child = layer.ChildGraph!;
+        var output = child.Nodes.Single(node => node.Kind.Value == "PointSetOutput");
+        var edge = child.Connections.Single(item => item.TargetNodeId == output.Id);
+        var knots = "[{\"position\":[-2,0,0]},{\"position\":[0,1,1]},{\"position\":[2,0,0]}]";
+        var spline = New(PointSetTable.ProceduralSplineKind, ("knots", "string", knots));
+        var second = With(output with { Id = Guid.NewGuid(), Name = "Small" }, ("name", "string", "Small"));
+        child = child with { Nodes = [.. child.Nodes, spline, second], Connections = [.. child.Connections, edge with { SourceNodeId = spline.Id, SourcePortId = "points", TargetNodeId = second.Id }] };
+        graph = graph with { Nodes = graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = child } : node).ToArray() };
+        return Update(graph, stage =>
+        {
+            var end = stage.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
+            var signal = stage.Connections.Single(item => item.TargetNodeId == end.Id && item.TargetPortId == "signal");
+            var (id, half, whole, sample, read, set) = (New("CpuParticleId"), New("Multiply", ("b", "float", .125)), New("Fraction"),
+                New("PointSetSample", ("domain", "string", "vertex")), New("PointSetRead"), New("CpuParticleSetPosition"));
+            var twice = New("Multiply", ("b", "float", 2d));
+            var ring = New("PointSet", ("pointSet", "string", ParticleSamples.MeshSurfacePointSet)); var small = New("PointSet", ("pointSet", "string", "Small"));
+            var select = New("Select");
+            GraphConnectionSnapshot Wire(GraphNodeSnapshot from, GraphNodeSnapshot to, string port) =>
+                new(from.Id, to.Id, port, GraphNodeDefinition.Find(from.Kind)!.OutputPorts?.FirstOrDefault()?.Id);
+            return stage with
+            {
+                Nodes = [.. stage.Nodes, id, half, whole, twice, sample, read, set, ring, small, select],
+                Connections = [.. stage.Connections.Where(item => item != signal && !(item.TargetNodeId == end.Id && item.TargetPortId == "position")),
+                    Wire(id, half, "a"), Wire(half, whole, "a"), Wire(whole, twice, "a"), Wire(twice, select, "index"), Wire(ring, select, "in0"), Wire(small, select, "in1"),
+                    Wire(select, sample, "pointSet"), Wire(id, sample, "index"), Wire(sample, read, "location"),
+                    new(read.Id, set.Id, "value", "Position"), signal with { TargetNodeId = set.Id }, new(set.Id, end.Id, "signal", "then")]
+            };
+        });
     }
 
     private static bool Near(Spark spark, double x, double y, double z, double tolerance) =>

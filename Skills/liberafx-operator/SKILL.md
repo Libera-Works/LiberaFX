@@ -1372,6 +1372,11 @@ reducing runtime work; a Spawnable Group changes runtime identity/lifetime.
   **Read Variable** (`ReadVariable`: output `value`). Read and Set need the
   variable's `name` and the same `type`. A group or another stage cannot read it:
   use an attribute for that.
+- To choose a shape while playing in a CPU particle stage, wire **Point Set** cards
+  (`PointSet`: parameter `pointSet`, output `value`) into one **Select** and that into
+  the `pointSet` input of Point Set Sample, Point Set Info, Sample Curve or Follow
+  Curve. Wire every input of that Select. In a GPU kernel, `choose` between the
+  Locations of one `pointSetSample` per shape.
 - When a value may drop on weaker hardware, prefer **Scalability**
   (`Scalability`, group Logic; parameters `low` `medium` `high` `ultra`
   `cinematic`) over lowering it for everyone: the value follows the quality

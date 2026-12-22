@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "typeId": "e9778c40-209b-4ce8-918d-35c000000140",
+  "namespace": "LiberaFx",
+  "kind": "PointSet",
+  "name": "Point Set",
+  "displayNameKey": "PointSet.Node.PointSet",
+  "descriptionKey": "PointSet.Help.PointSet",
+  "group": "Emitters",
+  "groupNameKey": "Editor.NodeGroup.Emitters",
+  "keywords": [
+    "shape",
+    "choose shape",
+    "switch shape",
+    "形",
+    "形を選ぶ",
+    "形状"
+  ],
+  "portType": "PointSet",
+  "portCategory": "Parameter",
+  "places": {
+    "cpuStage": "usable"
+  },
+  "inputPorts": [],
+  "outputPorts": [
+    {
+      "id": "value",
+      "name": "Point Set",
+      "displayNameKey": "PointSet.PointSet"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "pointSet",
+      "name": "Point Set",
+      "displayNameKey": "PointSet.PointSet",
+      "type": "string",
+      "defaultValue": "",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "",
+            "name": "(none)",
+            "displayNameKey": "PointSet.None"
+          }
+        ]
+      }
+    }
+  ]
+}

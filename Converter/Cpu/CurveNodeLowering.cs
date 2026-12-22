@@ -91,6 +91,7 @@ internal static class CurveNodes
         private (Guid Sample, Guid Read) Curve(Value u)
         {
             var sample = Add("PointSetSample", "sample", ("pointSet", "string", PointSet), ("domain", "string", "curve"));
+            if (Input("pointSet") is { } chosen) Wire(chosen, sample, "pointSet"); // #359: the shape comes by a wire
             Wire(u, sample, "index");
             var read = Add("PointSetRead", "read");
             edges.Add(new(sample, read, "location", "location"));

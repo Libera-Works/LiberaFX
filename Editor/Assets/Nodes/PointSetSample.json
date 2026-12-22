@@ -17,6 +17,13 @@
       "portType": "Float",
       "category": "Parameter",
       "displayNameKey": "PointSet.Index"
+    },
+    {
+      "id": "pointSet",
+      "name": "Point Set",
+      "portType": "PointSet",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.PointSet"
     }
   ],
   "outputPorts": [

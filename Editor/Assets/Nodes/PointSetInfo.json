@@ -10,6 +10,15 @@
   "groupNameKey": "Editor.NodeGroup.Emitters",
   "portType": "Float",
   "portCategory": "Parameter",
+  "inputPorts": [
+    {
+      "id": "pointSet",
+      "name": "Point Set",
+      "portType": "PointSet",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.PointSet"
+    }
+  ],
   "outputPorts": [
     {
       "id": "pointCount",

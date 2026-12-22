@@ -3455,7 +3455,7 @@
       "summary": "Bezier/Catmull-Rom spline Point Sets (engine and procedural splines) with fixed-LUT sampling and curve follow.",
       "paths": [
         "Core/tests/cmake/splines-curves.cmake",
-        "Converter/Cpu/CurveNodeLowering.cs",
+        "Converter/Cpu/CurveNodeLowering.cs", "Converter/Cpu/PointSetChoices.cs", "Editor/Assets/Nodes/PointSet.json",
         "Converter/Cpu/ProceduralSplineKnots.cs",
         "Editor/Services/PointSets/CurvePreviewTable.cs",
         "Editor/Views/PointSets/CurvePreviewView.cs",

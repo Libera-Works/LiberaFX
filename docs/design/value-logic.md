@@ -49,7 +49,7 @@ One node for "if" and "switch": **Select** gives one of its inputs. The search f
 - **Choose** takes a number or a Bool. A number is rounded down and names the pin: 0 is the first input, 1.9 is input 1.
   With a Bool the first two inputs are named False and True (False = 0, True = 1). Without a wire, the number on the card.
 - 2 to 16 inputs ("+"). An input without a wire is the number on its pin (Bool: False, Matrix: the identity).
-- Types: Float, Vector 2 to 4, Color, Bool, Matrix. The first wire on an input decides the type of all inputs and of the
+- Types: Float, Vector 2 to 4, Color, Bool, Matrix, and in the stages of CPU particles Point Set (below). The first wire on an input decides the type of all inputs and of the
   output; without one, what the output is wired to; without both, Float. When the last wire goes, the type goes back. The
   editor refuses another type while the wire is dragged. GPU kernels have no Matrix type, so no Matrix there.
 - **Out of range**: Stop at the last input (below 0: at the first), or Wrap.
@@ -74,5 +74,13 @@ particles run in blocks whose members may choose differently, and nodes with a s
   kernel `table` does it per particle). A Select, marked or not, checks only its number, its limit and the value it
   chooses (`checkedInputs`): the first operations of a chain, and a Select in a Select, are marked themselves. An instruction that
   something else reads too, an output, a node a debugger watches and a node with a state are never marked.
+- **Point Sets**: the card **Point Set** (`PointSet`) names a set and gives it as a value of the type PointSet, to a
+  Select or to the Point Set input of Point Set Sample, Point Set Info, Sample Curve and Follow Curve. Without a wire those
+  read the name on their card. `Converter/Cpu/PointSetChoices.cs` turns a card into the set's index in the scope's table,
+  so the Select chooses between numbers and the runtime nodes take the number as an input: no new operation. Every set a
+  wire can bring is packed. The rules of a single set stay: an index wraps by the chosen set's own count, a missing
+  attribute reads zeros, and a stored Location stays on the set it was picked from. The converter refuses, with the name
+  of the card or of the set, a Select of Point Sets with an unwired input, and a curve pick that can get a set that is not a curve.
+  A GPU kernel has no such wire: pick a Location on each set and choose between the Locations with a Select.
 - `Tests/SelectNodeTests.cs` compares numbers in and out of range, both settings and every type on the CPU, and the same
   numbers in a lowered kernel, with the rule above.

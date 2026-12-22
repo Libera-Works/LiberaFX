@@ -50,7 +50,7 @@ public static partial class CpuParticleCompilation
     // #101 Index mode of a Point Set Sample: Wrap (as given), Clamp (stop at the last element) or Fit (spread an index
     // over another set's count: floor(i * count / max(count of Fit to, 1)), so particle i of set A finds its partner in B).
     // Lowers to Point Set Info counts and plain math feeding the Index input; random picks (no index) are left alone.
-    private static void LowerIndexMode(GraphNodeSnapshot node, int set, int domain, double indexParameter, PointSetTable table,
+    private static void LowerIndexMode(GraphNodeSnapshot node, int set, GraphConnectionSnapshot? wired, int domain, double indexParameter, PointSetTable table,
         HashSet<string> names, List<GraphNodeSnapshot> nodes, List<GraphConnectionSnapshot> edges)
     {
         var mode = ParameterText(node, "indexMode", "wrap");
@@ -70,6 +70,7 @@ public static partial class CpuParticleCompilation
             : new GraphConnectionSnapshot(Add("Multiply", "constant", ("a", indexParameter), ("b", 1)).Id, target.Id, port);
         if (incoming is not null) edges.Remove(incoming);
         var count = Add("CpuParticlePointSetRuntimeCount", "count", ("set", set), ("domain", domain));
+        if (wired is not null) edges.Add(wired with { TargetNodeId = count.Id, TargetPortId = "set" });
         GraphNodeSnapshot result;
         if (mode == "clamp")
         {
@@ -103,8 +104,9 @@ public static partial class CpuParticleCompilation
 
     private static GraphSnapshot LowerPointSets(GraphSnapshot graph, PointSetTable table, HashSet<string> names)
     {
-        graph = CurveNodes.Expand(graph);
-        if (!graph.Nodes.Any(node => node.Kind.Value is "PointSetSample" or "PointSetRead" or "PointSetReadAttribute" or "PointSetInfo")) return graph;
+        var choices = new PointSetChoices(graph, table, names);
+        graph = CurveNodes.Expand(choices.Graph);
+        if (!graph.Nodes.Any(node => node.Kind.Value is "PointSetSample" or "PointSetRead" or "PointSetReadAttribute" or "PointSetInfo")) return choices.WithNumbers(graph);
         var nodes = graph.Nodes.ToList();
         var edges = graph.Connections.ToList();
         foreach (var node in graph.Nodes)
@@ -114,6 +116,7 @@ public static partial class CpuParticleCompilation
                 case "PointSetSample":
                 {
                     var pick = ParameterText(node, "domain", "surface");
+                    var wired = choices.Take(node, edges, pick is "curve" or "sweep" or "uniform");
                     var curveMode = pick switch { "curve" => 0, "sweep" => 1, "uniform" => 2, _ => -1 };
                     if (curveMode >= 0)
                     {
@@ -123,13 +126,14 @@ public static partial class CpuParticleCompilation
                         if (curveMode == 1 && !(double.IsFinite(duration) && duration > 0))
                             throw new InvalidDataException($"'{node.Name}' Sweep seconds must be above 0.");
                         nodes[nodes.IndexOf(node)] = RuntimeNode("CpuParticlePointSetRuntimeCurveLocation", node.Id, node,
-                            ("set", PointSetIndex(node, table, names)), ("value", Math.Max(0, ParameterNumber(node, "index", -1))), ("mode", curveMode), ("duration", duration));
+                            ("set", wired is null ? PointSetIndex(node, table, names) : 0), ("value", Math.Max(0, ParameterNumber(node, "index", -1))), ("mode", curveMode), ("duration", duration));
                         for (var index = 0; index < edges.Count; index++)
                         {
                             if (edges[index].SourceNodeId == node.Id) edges[index] = edges[index] with { SourcePortId = "value" };
                             else if (edges[index].TargetNodeId == node.Id && edges[index].TargetPortId == "index")
                                 edges[index] = edges[index] with { TargetPortId = "value" };
                         }
+                        if (wired is not null) edges.Add(wired with { TargetPortId = "set" });
                         break;
                     }
                     var domain = pick switch
@@ -140,26 +144,29 @@ public static partial class CpuParticleCompilation
                     var stream = ParameterNumber(node, "stream", 0);
                     if (stream is < 0 or > 1000 || Math.Truncate(stream) != stream)
                         throw new InvalidDataException($"'{node.Name}' Random stream must be a whole number from 0 to 1000.");
-                    var set = PointSetIndex(node, table, names);
+                    var set = wired is null ? PointSetIndex(node, table, names) : 0;
                     var indexParameter = ParameterNumber(node, "index", -1);
-                    LowerIndexMode(node, set, domain, indexParameter, table, names, nodes, edges);
+                    LowerIndexMode(node, set, wired, domain, indexParameter, table, names, nodes, edges);
                     // Same ID: the Index input edge stays; the Location output becomes the runtime value.
                     nodes[nodes.IndexOf(node)] = RuntimeNode("CpuParticlePointSetRuntimeSample", node.Id, node,
                         ("set", set), ("domain", domain), ("index", indexParameter), ("stream", stream));
                     for (var index = 0; index < edges.Count; index++)
                         if (edges[index].SourceNodeId == node.Id) edges[index] = edges[index] with { SourcePortId = "value" };
+                    if (wired is not null) edges.Add(wired with { TargetPortId = "set" });
                     break;
                 }
                 case "PointSetInfo":
                 {
                     nodes.Remove(node);
-                    var set = PointSetIndex(node, table, names);
+                    var wired = choices.Take(node, edges, curve: false);
+                    var set = wired is null ? PointSetIndex(node, table, names) : 0;
                     foreach (var (port, domain) in new[] { ("pointCount", 0), ("primitiveCount", 1) })
                     {
                         var outgoing = edges.Where(edge => edge.SourceNodeId == node.Id && edge.SourcePortId == port).ToArray();
                         if (outgoing.Length == 0) continue;
                         var id = PointSetId(node.Id, port);
                         nodes.Add(RuntimeNode("CpuParticlePointSetRuntimeCount", id, node, ("set", set), ("domain", domain)));
+                        if (wired is not null) edges.Add(wired with { TargetNodeId = id, TargetPortId = "set" });
                         foreach (var edge in outgoing) edges[edges.IndexOf(edge)] = edge with { SourceNodeId = id, SourcePortId = "value" };
                     }
                     break;
@@ -215,7 +222,7 @@ public static partial class CpuParticleCompilation
                 }
             }
         }
-        return graph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() };
+        return choices.WithNumbers(graph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() });
     }
 
     private static bool IsLocationNode(GraphNodeSnapshot node) =>

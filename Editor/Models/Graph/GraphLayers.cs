@@ -55,7 +55,7 @@ public static class GraphLayers
 
 
     public static bool ContainsPointSets(GraphSnapshot graph) => graph.Nodes.Any(node => node.Kind == AttributeKind ||
-        node.Kind.Value is "PointSetSample" or "EmitFromShape" or "PointSetRead" or "CpuParticleConstraintSolver" or "PointSetReadAttribute" or "PointSetInfo" or "PointSetCurveSample" or "PointSetCurveFollow" or "PointSetCount" || node.ChildGraph is { } child && ContainsPointSets(child));
+        node.Kind.Value is "PointSet" or "PointSetSample" or "EmitFromShape" or "PointSetRead" or "CpuParticleConstraintSolver" or "PointSetReadAttribute" or "PointSetInfo" or "PointSetCurveSample" or "PointSetCurveFollow" or "PointSetCount" || node.ChildGraph is { } child && ContainsPointSets(child));
 
     public static bool IsLayer(GraphNodeKind kind) => kind == FieldKind || kind == TopologyKind || kind == AttributeKind;
     // Containers no canvas shows: the root layers, and a particle's Topology and Constraint graphs.

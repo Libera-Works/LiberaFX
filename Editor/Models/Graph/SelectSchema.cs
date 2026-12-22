@@ -11,6 +11,8 @@ public static class SelectSchema
 {
     public const string Kind = "Select";
     public const string ChooserPort = "index";
+    /// <summary>The wire of a Point Set card: which shape, its number in the Attribute Graph once compiled.</summary>
+    public const string PointSetType = "PointSet";
     public const string RangeParameter = "outOfRange";
     public const string RuntimePrefix = "LogicRuntimeSelect";
     public const string RuntimeMatrixKind = RuntimePrefix + "Matrix";
@@ -21,7 +23,7 @@ public static class SelectSchema
 
     /// <summary>A value a Select can pass on.</summary>
     public static bool Carries(string? type) =>
-        type is "Float" or "FloatX2" or "FloatX3" or "FloatX4" or "Color" or "Bool" || GraphMatrixTypes.IsMatrix(type);
+        type is "Float" or "FloatX2" or "FloatX3" or "FloatX4" or "Color" or "Bool" or PointSetType || GraphMatrixTypes.IsMatrix(type);
 
     public static bool Chooses(string? type) => type is "Float" or "Bool";
 
@@ -32,12 +34,12 @@ public static class SelectSchema
         port == ChooserPort ? Chooses(type) :
         IsValuePort(port) && Carries(type) && (open || GraphMatrixTypes.Compatible(type, effective.GetInputPortType(port)));
 
-    /// <summary>An input without a wire has a number on its pin; a Bool (False) and a Matrix (identity) do not.</summary>
+    /// <summary>An input without a wire has a number on its pin; a Bool (False), a Matrix (identity) and a Point Set (it needs its wire) do not.</summary>
     public static bool ShowsNumber(GraphNodeDefinition effective, string parameter)
     {
         if (!IsValuePort(parameter)) return parameter != ChooserPort || effective.GetInputPortType(ChooserPort) == "Float";
         return effective.InputPorts!.Any(port => port.Id == parameter) &&
-            effective.PortType is not "Bool" && !GraphMatrixTypes.IsMatrix(effective.PortType);
+            effective.PortType is not ("Bool" or PointSetType) && !GraphMatrixTypes.IsMatrix(effective.PortType);
     }
 
     /// <summary>The wires' types; a type that a Select does not take leaves the node as it is, so that the wire is the error.</summary>

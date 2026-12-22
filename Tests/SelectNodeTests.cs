@@ -57,6 +57,7 @@ internal static class SelectNodeTests
         var matrix = Add("Transform");
         Require(workspace.TryConnectNodes(matrix, select, out error, "in0", "value") && workspace.TryConnectNodes(select, transform, out error, "matrix", "value"), "A Matrix passes through: " + error);
         Require(!select.InlineParameters.Any(item => item.Id == "in1"), "A Matrix has no number on its pin.");
+        VerifyPointSetWires();
         var after = Add("AddVector3");
         var second = Add("Select");
         Require(workspace.TryConnectNodes(second, after, out error, "a", "value") && second.Definition.PortType == "FloatX3", "Without inputs the output's wire decides: " + error);
@@ -72,6 +73,29 @@ internal static class SelectNodeTests
             Require(definition.Keywords.Contains(word) && GpuNodeCards.SearchTerms(GpuOp.Choose).Contains(word), $"The search finds Select by '{word}'.");
         Require(GpuNodeCards.Name(GpuOp.Choose) == "Select" && GpuNodeCards.InputName(GpuOp.Choose, 0) == "Choose" && GpuNodeCards.InputName(GpuOp.Choose, 1) == "0" &&
             GpuNodeCards.InputName(GpuOp.Choose, 2, true) == "True" && GpuOperationRegistry.Operations[GpuOp.Choose].MaxInputs == 17, "A kernel has the same card.");
+    }
+
+    private static GraphWorkspaceViewModel UpdateStage()
+    {
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var system = workspace.CreateNode(Kind("CpuParticle"));
+        Require(workspace.EnterGraph(system) && workspace.EnterGraph(workspace.Nodes.Single(node => node.Definition.TypeName == "CpuParticleUpdate")), "The Update stage opens.");
+        return workspace;
+    }
+
+    private static void VerifyPointSetWires()
+    {
+        var workspace = UpdateStage();
+        GraphNodeViewModel Add(string kind) => workspace.CreateNode(Kind(kind));
+        string Pins(GraphNodeViewModel node) => string.Join(" ", node.InputPorts.Select(port => $"{port.Name}:{node.Definition.GetInputPortType(port.Id)}"));
+        var (vector, number) = (Add("FloatX3"), Add("Float"));
+        var (shape, chooser, sample, info) = (Add("PointSet"), Add("Select"), Add("PointSetCurveSample"), Add("PointSetInfo"));
+        Require(workspace.TryConnectNodes(shape, chooser, out var error, "in0", "value") && Pins(chooser) == "Choose:Float 0:PointSet 1:PointSet" &&
+            !chooser.InlineParameters.Any(item => item.Id == "in1"), "A Point Set makes a Select of Point Sets, without numbers: " + error);
+        Require(workspace.TryConnectNodes(chooser, sample, out error, "pointSet", "value") && workspace.TryConnectNodes(shape, info, out error, "pointSet", "value"),
+            "A reader takes a Point Set from a Select or from a card: " + error);
+        Require(!workspace.CanConnectNodes(vector, chooser, out _, "in1") && !workspace.CanConnectNodes(number, info, out _, "pointSet", replaceExisting: true),
+            "A number or a Vector is not a Point Set.");
     }
 
     private static void VerifyKernelAuthoring()
@@ -340,7 +364,9 @@ internal static class SelectNodeTests
 
     private static void VerifyKernelText()
     {
-        foreach (var source in new[] { "@Rotation = choose(\"wrap\", @Age, 1.0, 2.0, 3.0);", "@Rotation = choose(greaterthan(@Age, 1.0), 1.0, 2.0);", "@Velocity = choose(@Age, @Velocity, float3(1.0, 2.0, 3.0));" })
+        foreach (var source in new[] { "@Rotation = choose(\"wrap\", @Age, 1.0, 2.0, 3.0);", "@Rotation = choose(greaterthan(@Age, 1.0), 1.0, 2.0);", "@Velocity = choose(@Age, @Velocity, float3(1.0, 2.0, 3.0));",
+            // A kernel chooses a shape by choosing between the places it picks on each.
+            "@Position = pointSetRead(\"Position\", choose(@Age, pointSetSample(\"A:curve\", 0.5), pointSetSample(\"B:curve\", 0.5)));" })
         {
             var text = GpuDsl.Emit(GpuDsl.Compile(source, "k", KernelStage.Update)).Text;
             Require(text.Contains("choose(") && text.Contains("\"wrap\"") == source.Contains("\"wrap\"") && GpuDsl.Emit(GpuDsl.Compile(text, "k", KernelStage.Update)).Text == text, "The text of a Select reads back: " + text);
@@ -364,6 +390,27 @@ internal static class SelectNodeTests
         var waiting = 0;
         for (var at = code + 8; at < code + 8 + length; at += 4 + bytes[at + 3] * 4) waiting += bytes[at + 2] & 1;
         Require(waiting == 1, $"One division feeds only the Select, {waiting} instructions wait.");
+    }
+
+    private static void CapturePointSets(string path)
+    {
+        var graph = UpdateStage();
+        foreach (var node in graph.Nodes.ToArray()) graph.DeleteNode(node);
+        GraphNodeViewModel Add(string kind, double x, double y) { var node = graph.CreateNode(Kind(kind), x, y); node.IsDetailsExpanded = true; return node; }
+        var (one, two, select, sample) = (Add("PointSet", 30, 60), Add("PointSet", 30, 280), Add("Select", 420, 60), Add("PointSetCurveSample", 820, 60));
+        Require(graph.TryConnectNodes(one, select, out var error, "in0", "value") && graph.TryConnectNodes(two, select, out error, "in1", "value") &&
+            graph.TryConnectNodes(select, sample, out error, "pointSet", "value"), error ?? "");
+        var view = new GraphEditorView { DataContext = graph };
+        var window = new Window { Content = view, Width = 1300, Height = 560, ShowActivated = false };
+        window.Show();
+        try
+        {
+            for (var turn = 0; turn < 20; turn++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(20); }
+            using var bitmap = new RenderTargetBitmap(new PixelSize(1300, 560));
+            bitmap.Render(view);
+            bitmap.Save(path, PngBitmapEncoderOptions.Default);
+        }
+        finally { window.Close(); }
     }
 
     /// <summary>--select-node &lt;directory&gt;: a picture of the card, chosen by a number and by a Bool, in English and Japanese.</summary>
@@ -399,6 +446,7 @@ internal static class SelectNodeTests
                     bitmap.Save(Path.Combine(directory, $"select-{id}.png"), PngBitmapEncoderOptions.Default);
                 }
                 finally { window.Close(); }
+                CapturePointSets(Path.Combine(directory, $"select-point-sets-{id}.png"));
             }
         }
         finally { (text.SelectedNodeLanguage, text.SelectedLanguage) = (nodes, language); }
