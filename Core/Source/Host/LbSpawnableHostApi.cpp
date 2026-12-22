@@ -288,7 +288,6 @@ auto SpawnableHost::stopImpl() -> Result {
   }
   host.pendingPump = false;
   host.scheduledRoutes.clear();
-  host.ownerNotices.clear();
   host.discardChildGameEvents({});
   if (host.cpuParticles)
   {

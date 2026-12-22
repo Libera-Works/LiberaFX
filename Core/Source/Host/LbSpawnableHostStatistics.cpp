@@ -172,7 +172,7 @@ std::uint64_t SpawnableHost::reservedBytes() const noexcept
     for (const auto& state : host.templates)
     {
         if (!state) continue;
-        bytes += sizeof(*state) + state->instances.capacity() * sizeof(state->instances.front()) +
+        bytes += sizeof(*state) + state->instances.capacity() * sizeof(Impl::InstanceInfo) +
                  state->idleCpuWorlds.capacity() * sizeof(state->idleCpuWorlds.front());
         if (state->pool) bytes += state->pool->reservedBytes();
         for (const auto& world : state->idleCpuWorlds)

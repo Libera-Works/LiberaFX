@@ -359,6 +359,13 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
     if (result != Result::Ok) {
       return result;
     }
+    if (parentTag) {
+      auto parentState = static_cast<TemplateState *>(nullptr);
+      auto parent = static_cast<InstanceInfo *>(nullptr);
+      if (findScope(parentTag, parentState, parent)) {
+        ++parent->children; // removeInstance takes it back
+      }
+    }
     result = state.pool->setInstanceSeed(event.instanceId, spawnInstanceSeed(event.seed)); // #213
     if (result != Result::Ok) {
       return result;
@@ -388,10 +395,7 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
         {
             return recycled;
         }
-      state.instances.erase(
-          std::remove_if(state.instances.begin(), state.instances.end(),
-                         [&](const auto &item) { return item.id == event.instanceId; }),
-          state.instances.end());
+      removeInstance(state, event.instanceId);
       return result;
     }
     auto life = std::numeric_limits<double>::infinity();
@@ -481,17 +485,7 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
             return recycled;
         }
     }
-    state.instances.erase(
-        std::remove_if(state.instances.begin(), state.instances.end(),
-                       [&](const auto &item) { return item.id == instanceId; }),
-        state.instances.end());
-    ownerNotices.erase(std::remove_if(ownerNotices.begin(), ownerNotices.end(),
-                                      [&](const auto &item) {
-                                        return item.instanceId == instanceId &&
-                                               sameId(item.containerId.data(),
-                                                      event.containerId);
-                                      }),
-                       ownerNotices.end());
+    removeInstance(state, instanceId);
     return appendEvent(SpawnableHostEventKind::Stop, event.containerId,
                        instanceId, at, event.seed);
   }

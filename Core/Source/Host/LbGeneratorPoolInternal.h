@@ -1,6 +1,7 @@
 #pragma once
 
 #include "LbGrowingRing.h"
+#include "LbRunningList.h"
 #include "liberafx/engine/Host/LbGeneratorPool.h"
 
 #include <algorithm>
@@ -291,10 +292,10 @@ struct GeneratorPool::Impl final
     }
     // #257: live slots sorted by id (ids only grow, so a new one goes last), for a find in O(log n): a launcher with
     // hundreds of live instances looks each one up several times a step. It has a place for every slot (grow).
-    std::vector<std::pair<GeneratorInstanceId, Slot *>> live;
+    spawnable_host_detail::RunningList<std::pair<GeneratorInstanceId, Slot *>> live;
     std::atomic<std::uint32_t> forcePending{0};
     std::atomic<std::uint32_t> deferredPending{0}; // instances of this pool holding deferred signals // instances of this pool holding a force request (Instance::setForceScope)
-    void track(Slot &slot) noexcept { live.emplace_back(slot.id, &slot); }
+    void track(Slot &slot) noexcept { live.push_back({slot.id, &slot}); }
     void untrack(Slot &slot) noexcept
     {
         const auto at = std::lower_bound(live.begin(), live.end(), slot.id,

@@ -7,6 +7,7 @@
 #include "liberafx/engine/Host/LbBuiltinSignals.h"
 #include "liberafx/engine/Host/LbEffectLifecycle.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "LbRunningList.h"
 #include "LbScopeRecord.h"
 #include "LbTicks.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
@@ -292,6 +293,8 @@ struct SpawnableHost::Impl final {
     bool frozen = false;
     bool runsOn = false; // #369: over, but a late Signal started its graph again (runInstanceSignal)
     bool onDestroySent = false;
+    bool ownerNoticed = false;  // its Owner Destroy has run
+    std::uint32_t children = 0; // #376: running instances this one owns
   };
   struct TemplateState final {
     const SpawnablePackageTemplate *data = nullptr;
@@ -307,7 +310,7 @@ struct SpawnableHost::Impl final {
     std::vector<spawnable_host_detail::CpuSignalCallbackContext> cpuCallbacks;
     std::unique_ptr<CpuParticleWorld> cpuDescriptorWorld;
     std::unique_ptr<GeneratorPool> pool;
-    std::vector<InstanceInfo> instances;
+    spawnable_host_detail::RunningList<InstanceInfo> instances;
     std::vector<std::unique_ptr<CpuParticleWorld>> idleCpuWorlds;
     // #153: CPU worlds this prepared host made for the template (idle or in use). Preparation makes a few; a spawn
     // that finds none idle makes kLbIdleWorldGrowth more, up to maxActivePerTemplate.
@@ -460,7 +463,6 @@ struct SpawnableHost::Impl final {
   std::vector<NamedIoEvent> childGameEvents;
   std::size_t childGameHead = 0;
   std::size_t childGameCount = 0;
-  std::vector<OwnerNotice> ownerNotices;
   // #153: per-frame scratch of evaluateFrame and notifyOwnerDestroy (ScratchLease).
   spawnable_host_detail::ScratchVector<OwnerNotice> scratchPending;
   bool endsIdleInstances = false; // #180: a template is an Effect node's with End when idle
@@ -722,7 +724,7 @@ struct SpawnableHost::Impl final {
     // as the fallback for an id the search does not find.
     const auto at = std::lower_bound(state.instances.begin(), state.instances.end(), id,
         [](const InstanceInfo &item, GeneratorInstanceId key) { return item.id < key; });
-    if (at != state.instances.end() && at->id == id) return &*at;
+    if (at != state.instances.end() && at->id == id) return at;
     for (auto &instance : state.instances) {
       if (instance.id == id) {
         return &instance;
@@ -738,16 +740,37 @@ struct SpawnableHost::Impl final {
       instance = nullptr;
       return true;
     }
+    // #376: tags only grow, as ids do, so each list is sorted by them too.
     for (auto &candidate : templates) {
-      for (auto &item : candidate->instances) {
-        if (item.scopeTag == tag) {
-          state = candidate.get();
-          instance = &item;
-          return true;
-        }
+      auto *at = candidate->instances.begin();
+      auto *const end = candidate->instances.end();
+      if (end - at > 8) {
+        at = std::lower_bound(at, end, tag, [](const InstanceInfo &item, std::uint64_t key) { return item.scopeTag < key; });
+      }
+      while (at != end && at->scopeTag < tag) {
+        ++at;
+      }
+      if (at != end && at->scopeTag == tag) {
+        state = candidate.get();
+        instance = at;
+        return true;
       }
     }
     return false;
+  }
+
+  // An instance leaves the list of its group.
+  void removeInstance(TemplateState &state, GeneratorInstanceId id) noexcept {
+    auto *const leaving = findInstance(state, id);
+    if (!leaving) {
+      return;
+    }
+    auto ownerState = static_cast<TemplateState *>(nullptr);
+    auto owner = static_cast<InstanceInfo *>(nullptr);
+    if (leaving->ownerTag && findScope(leaving->ownerTag, ownerState, owner)) {
+      --owner->children;
+    }
+    state.instances.erase(leaving);
   }
 
   // A game-facing port (signal values excluded). With value, a signal's value port, if any (#196).
@@ -1023,6 +1046,7 @@ struct SpawnableHost::Impl final {
   auto endBoundary(double at) -> Result;
   auto advanceFrames(double at) -> Result;
   auto notifyOwnerDestroy(double at) -> Result;
+  void pendingOfManyOwners(const std::vector<std::uint64_t> &owners, std::vector<OwnerNotice> &pending) const;
   // #290 (LbSpawnableHostFinish.cpp)
   auto beginFinish(double at, double seconds, bool requested) -> Result;
   void updateFinishState(double at) noexcept;

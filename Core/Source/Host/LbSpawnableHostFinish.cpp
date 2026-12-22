@@ -208,7 +208,6 @@ auto SpawnableHost::Impl::dropRemainingWork() -> Result {
   }
   dropInstances(rootScope.age);
   scheduledRoutes.clear();
-  ownerNotices.clear();
   if (cpuParticles) {
     cpuParticles->clear();
   }

@@ -206,7 +206,7 @@ Result SpawnableHost::resetForPoolReuse() noexcept
     else host.lifecycle.emplace(*host.rootInstance);
     host.eventHead=host.eventCount=host.pendingForceEventHead=0; host.askedToRead=host.readSinceAsked=false;
     host.childGameHead=host.childGameCount=0;
-    host.pendingForceEvents.clear(); host.ownerNotices.clear();
+    host.pendingForceEvents.clear();
     host.retiredCpuEvents.clear(); host.scheduledRoutes.clear();
     host.time=-1; host.rootScope={}; host.frameDelta=0;
     host.realElapsed=host.effectElapsed=host.realFrameDelta=0; host.realTicks=host.effectTicks=0; host.timeScale=host.tickScale=1; host.scaledRealTicks=host.scaledEffectTicks=0; host.fixedInputTicks=host.fixedPendingTicks=host.fixedDroppedTicks=0; host.fixedInputDelta=0; host.fixedStepsLast=0; host.fixedStarted=false; host.fixedStepValues.clear(); host.fixedStepTimes.clear();

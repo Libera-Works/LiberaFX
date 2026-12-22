@@ -172,6 +172,33 @@ auto SpawnableHost::Impl::dispatchScheduled(double at) -> Result {
   return next == at ? Result::InstructionBudgetExceeded : Result::Ok;
 }
 
+// The children to tell when many owners end at once, in the same order: owner by owner, then as the lists have them. One
+// walk over the instances instead of one for each owner (#376).
+void SpawnableHost::Impl::pendingOfManyOwners(const std::vector<std::uint64_t> &owners, std::vector<OwnerNotice> &pending) const {
+  auto places = std::vector<std::pair<std::uint64_t, std::size_t>>{};
+  places.reserve(owners.size());
+  for (const auto tag : owners) {
+    places.emplace_back(tag, places.size());
+  }
+  std::sort(places.begin(), places.end());
+  auto found = std::vector<std::pair<std::size_t, OwnerNotice>>{};
+  for (const auto &state : templates) {
+    for (const auto &instance : state->instances) {
+      if (instance.ending || instance.ownerNoticed) {
+        continue;
+      }
+      const auto at = std::lower_bound(places.begin(), places.end(), std::pair{instance.ownerTag, std::size_t{}});
+      if (at != places.end() && at->first == instance.ownerTag) {
+        found.push_back({at->second, {state->data->containerId, instance.id}});
+      }
+    }
+  }
+  std::stable_sort(found.begin(), found.end(), [](const auto &left, const auto &right) { return left.first < right.first; });
+  for (const auto &item : found) {
+    pending.push_back(item.second);
+  }
+}
+
 auto SpawnableHost::Impl::notifyOwnerDestroy(double at) -> Result {
   if ((!rootScope.ending && std::none_of(
                           templates.begin(), templates.end(),
@@ -198,29 +225,23 @@ auto SpawnableHost::Impl::notifyOwnerDestroy(double at) -> Result {
     for (const auto &statePointer : templates) {
       const auto &state = *statePointer;
       for (const auto &instance : state.instances) {
-        if (instance.ending) {
+        if (instance.ending && instance.children != 0) {
           ownerTags.push_back(instance.scopeTag);
         }
       }
     }
-    for (const auto ownerTag : ownerTags) {
-      for (const auto &statePointer : templates) {
-        const auto &state = *statePointer;
-        for (const auto &instance : state.instances) {
-          if (instance.ownerTag != ownerTag || instance.ending) {
-            continue;
-          }
-          const auto notified = std::any_of(
-              ownerNotices.begin(), ownerNotices.end(), [&](const auto &item) {
-                return item.instanceId == instance.id &&
-                       sameId(item.containerId.data(),
-                              state.data->containerId.data());
-              });
-          if (!notified) {
-            pending.push_back({state.data->containerId, instance.id});
+    if (ownerTags.size() <= 4) {
+      for (const auto ownerTag : ownerTags) {
+        for (const auto &statePointer : templates) {
+          for (const auto &instance : statePointer->instances) {
+            if (instance.ownerTag == ownerTag && !instance.ending && !instance.ownerNoticed) {
+              pending.push_back({statePointer->data->containerId, instance.id});
+            }
           }
         }
       }
+    } else {
+      pendingOfManyOwners(ownerTags, pending);
     }
     if (pending.empty()) {
       return Result::Ok;
@@ -249,7 +270,9 @@ auto SpawnableHost::Impl::notifyOwnerDestroy(double at) -> Result {
           return result;
         }
       }
-      ownerNotices.push_back(item);
+      if (auto *const told = findInstance(*state, item.instanceId)) {
+        told->ownerNoticed = true;
+      }
     }
     auto result = pump(at);
     if (result == Result::Ok) {
@@ -442,18 +465,10 @@ auto SpawnableHost::Impl::finishRetiredInstance(
     return Result::Ok;
   }
   const auto costScope = cost_timing::Scope{cost_timing::Section::Children}; // #271
-  auto hasDescendants = false;
-  for (const auto &candidate : templates) {
-    hasDescendants = hasDescendants ||
-        std::any_of(candidate->instances.begin(), candidate->instances.end(),
-                    [&](const auto &child) {
-                      return child.ownerTag == instance.scopeTag;
-                    });
-  }
   const auto hasContinuations = std::any_of(
       scheduledRoutes.begin(), scheduledRoutes.end(),
       [&](const auto &route) { return route.ownerTag == instance.scopeTag; });
-  if (hasDescendants || hasContinuations ||
+  if (instance.children != 0 || hasContinuations ||
       waitsForGpu(state.data->gpuLifetime, std::min(instance.idleSince, instance.lifeEnd())) ||
       (instance.cpuParticles &&
        (instance.cpuParticles->drainCount() != 0 ||
@@ -546,6 +561,17 @@ auto SpawnableHost::Impl::finishRetiredInstances(RetirementCursor &cursor) -> Re
       if (cursor.instanceIndex >= cursor.instanceCount ||
           cursor.instanceIndex >= state.instances.size()) {
         return Result::InvalidHandle;
+      }
+      if (!cursor.instanceId) { // #376: only what is over has work here; every Signal comes by
+        const auto *const first = state.instances.begin();
+        const auto *at = first + cursor.instanceIndex;
+        while (at != first + cursor.instanceCount && !at->ending) {
+          ++at;
+        }
+        cursor.instanceIndex = static_cast<std::size_t>(at - first);
+        if (cursor.instanceIndex == cursor.instanceCount) {
+          break;
+        }
       }
       auto &instance = state.instances[cursor.instanceIndex];
       if (!cursor.instanceId) {
@@ -719,7 +745,6 @@ auto SpawnableHost::Impl::forceTerminate(const SpawnableScope &scope)
       state->instances.clear();
     }
     host.scheduledRoutes.clear();
-    host.ownerNotices.clear();
     host.retiredCpuEvents.clear();
     if (host.gameIo) {
       auto ignored = NamedIoEvent{};
@@ -873,20 +898,7 @@ auto SpawnableHost::Impl::forceTerminate(const SpawnableScope &scope)
             return recycled;
         }
     }
-    owned.state->instances.erase(
-        std::remove_if(owned.state->instances.begin(),
-                       owned.state->instances.end(), [&](const auto &item) {
-                         return item.id == owned.id;
-                       }),
-        owned.state->instances.end());
-    host.ownerNotices.erase(
-        std::remove_if(host.ownerNotices.begin(), host.ownerNotices.end(),
-                       [&](const auto &item) {
-                         return item.instanceId == owned.id &&
-                                sameId(item.containerId.data(),
-                                       owned.state->data->containerId.data());
-                       }),
-        host.ownerNotices.end());
+    host.removeInstance(*owned.state, owned.id);
   }
   host.retiredCpuEvents.erase(
       std::remove_if(host.retiredCpuEvents.begin(), host.retiredCpuEvents.end(),
