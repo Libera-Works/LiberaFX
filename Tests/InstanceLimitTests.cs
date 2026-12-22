@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using LiberaFx.Services.Assets;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Preview;
@@ -35,6 +36,10 @@ internal static class InstanceLimitTests
         Require(host.Name(inner.Id) == "outer / middle / 火花 inner" && host.Name(outer.Id) == "outer", $"The names are {host.Name(inner.Id)}, {host.Name(outer.Id)}.");
         Require(host.Report(memory: true) is null, "Nothing was left out for memory.");
         Require(host.Finished, "The effect must end by itself: nothing waits for what was left out.");
+        using var all = new Host(SpawnableGroupPackage.Compile(new(root.Nodes, root.Edges) { AutoDestroyWhenIdle = true }), library, 0);
+        for (var step = 0; step <= 150; step++) all.Advance(step);
+        Require(all.Spawned[inner.Id] == 1000 && all.Counter(9) == 0 && all.Counter(10) == 0 && all.Finished,
+            $"10 x 10 x 10 with the default limits: {all.Spawned[inner.Id]} instances, {all.Counter(9)} and {all.Counter(10)} left out.");
     }
 
     // A Signal at every step whose Delay lasts 4 s: 240 wait at once, in the effect and in a group.
@@ -86,6 +91,14 @@ internal static class InstanceLimitTests
             Require(host.Name(group.Id) == name[..85], "Core read another name.");
             Require(host.Name(other.Id) == other.Id.ToString(), $"A group without a name must give its id, not '{host.Name(other.Id)}'.");
             Require(host.Name(Guid.NewGuid()) is null, "An unknown group has no name.");
+        }
+        // The chain goes through an Effect node, whose own groups get ids of their own.
+        var effect = EffectNodeAssets.CreateNode(new EffectNodeAssets.LoadedEffect("Rocket.lfxproj", new([Group("Burst", FinishFixtures.Node("LifeTime"))], []), "1", []), null, null, 0, 0) with { Name = "Rocket" };
+        var placed = SpawnableGroupPackage.Compile(new([effect], []));
+        using (var host = new Host(placed, library, Limit))
+        {
+            var names = placed.Templates.Select(template => host.Name(template.ContainerId)).Order(StringComparer.Ordinal).ToArray();
+            Require(names is ["Rocket", "Rocket / Burst"], $"The names with an Effect node are {string.Join(", ", names)}.");
         }
         var none = SpawnableGroupPackageBinary.Serialize(package with { Templates = [.. package.Templates.Select(template => template with { Name = "" })] });
         Require(bytes.Length - none.Length == 1 + 255 + 1, $"The names take {bytes.Length - none.Length} bytes.");
