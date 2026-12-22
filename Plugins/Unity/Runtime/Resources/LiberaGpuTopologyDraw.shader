@@ -43,6 +43,7 @@ uint _Planes;
 uint _Subdivisions;
 uint _SegmentCapacity;
 float _WidthToHost;
+float _TargetLight;
 struct TopologyVaryings
 {
     float4 position : SV_POSITION;
@@ -325,7 +326,7 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     if (!(isfinite(projected.x) && isfinite(projected.y) && isfinite(projected.z) && isfinite(projected.w)) ||
         !(isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w))) return o;
     o.position = projected;
-    o.color = color;
+    o.color = float4(color.rgb * _TargetLight, color.a);
     o.uv = float2(u, float(right));
     o.valid = 1u;
     return o;

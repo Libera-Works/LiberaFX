@@ -30,7 +30,9 @@
     { "name": "Subdivisions", "type": "uint" },
     { "name": "SegmentCapacity", "type": "uint" },
     // Point widths (simulation units) to host units.
-    { "name": "WidthToHost", "type": "float" }
+    { "name": "WidthToHost", "type": "float" },
+    // What the target stores for 1.0 of light (docs/design/fluid-3d.md §5.2): 1, or Unreal's pre-exposure.
+    { "name": "TargetLight", "type": "float" }
   ],
   "passes": [
     {

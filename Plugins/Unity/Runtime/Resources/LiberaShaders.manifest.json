@@ -1725,6 +1725,11 @@
           "name": "WidthToHost",
           "engineName": "_WidthToHost",
           "slot": -1
+        },
+        {
+          "name": "TargetLight",
+          "engineName": "_TargetLight",
+          "slot": -1
         }
       ]
     },

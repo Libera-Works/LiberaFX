@@ -532,6 +532,8 @@ struct FLiberaFluidSurfaceParameters
     // The camera position in translated world (w 1, perspective) or the direction toward the viewer (w 0, orthographic).
     FVector4f Camera = FVector4f(0, 0, 200, 1);
     FRDGTextureRef Fields = nullptr;
+    // What the target stores for 1.0 of light (LiberaGpuSceneColour.h).
+    float Light = 1;
 };
 
 void AddLiberaFluidPlaneRasterPass(FRDGBuilder& graph,

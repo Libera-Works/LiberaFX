@@ -202,7 +202,7 @@ void FLiberaFluid3DVolumeSource::Resolve(FRDGBuilder& graph, FRDGTextureRef& fie
 
 void FLiberaGpuFluid3D::AddVolumePass(FRDGBuilder& graph, const FMatrix44f& translatedViewProjection, const FVector& preViewTranslation,
     const FVector4d& camera, ERHIFeatureLevel::Type featureLevel, FRDGTextureRef target, FIntRect rect,
-    const TCHAR* profileName) const
+    const TCHAR* profileName, float light) const
 {
     if (!bVisible || !VolumeSource.IsReady()) return;
     auto* parameters = graph.AllocParameters<FLiberaFluid3DVolumeParameters>();
@@ -233,11 +233,11 @@ void FLiberaGpuFluid3D::AddVolumePass(FRDGBuilder& graph, const FMatrix44f& tran
     TShaderMapRef<FLiberaFluid3DVolumeVS> vertexShader(shaderMap);
     TShaderMapRef<FLiberaFluid3DVolumePS> pixelShader(shaderMap);
     graph.AddPass(RDG_EVENT_NAME("%s.Fluid3DVolume", profileName), parameters, ERDGPassFlags::Raster,
-        [parameters, vertexShader, pixelShader, rect](FRHICommandList& commandList)
+        [parameters, vertexShader, pixelShader, rect, light](FRHICommandList& commandList)
         {
             FGraphicsPipelineStateInitializer pipeline;
             commandList.ApplyCachedRenderTargets(pipeline);
-            pipeline.BlendState = TStaticBlendState<CW_RGBA, BO_Add, BF_One, BF_InverseSourceAlpha,
+            pipeline.BlendState = TStaticBlendState<CW_RGBA, BO_Add, BF_ConstantBlendFactor, BF_InverseSourceAlpha,
                 BO_Add, BF_One, BF_InverseSourceAlpha>::GetRHI();
             pipeline.RasterizerState = TStaticRasterizerState<FM_Solid, CM_None>::GetRHI();
             pipeline.DepthStencilState = TStaticDepthStencilState<false, CF_Always>::GetRHI();
@@ -246,6 +246,7 @@ void FLiberaGpuFluid3D::AddVolumePass(FRDGBuilder& graph, const FMatrix44f& tran
             pipeline.BoundShaderState.PixelShaderRHI = pixelShader.GetPixelShader();
             pipeline.PrimitiveType = PT_TriangleList;
             SetGraphicsPipelineState(commandList, pipeline, 0);
+            commandList.SetBlendFactor(FLinearColor(light, light, light, 1));
             commandList.SetViewport(rect.Min.X, rect.Min.Y, 0, rect.Max.X, rect.Max.Y, 1);
             SetShaderParameters(commandList, vertexShader, vertexShader.GetVertexShader(), *parameters);
             SetShaderParameters(commandList, pixelShader, pixelShader.GetPixelShader(), *parameters);

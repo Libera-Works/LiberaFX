@@ -1,9 +1,12 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "Components/DirectionalLightComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/SceneCapture2D.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -22,8 +25,12 @@
 #include "ShaderCompiler.h"
 #include "TextureResource.h"
 
-// The passes of ours that draw straight into Unreal's scene colour (docs/design/fluid-3d.md §5), through real scene captures:
-// an orthographic capture of the Fluid 3D volume and of the Fluid 2D water shows what a perspective one very far away shows.
+// The passes of ours that draw straight into Unreal's scene colour (docs/design/fluid-3d.md §5.2): the Fluid 3D volume, the
+// Fluid 2D surface and the GPU ribbon with the built-in look, through real scene captures.
+//  - Exposure: two stops less exposure make them a quarter as bright, as everything an engine material draws. The CPU ribbon
+//    (the same package, drawn by the engine's material) is the measure.
+//  - Orthographic: an orthographic capture shows what a perspective one very far away shows.
+// With -LiberaSceneColourPictures it also saves each effect in front of a dim, a normal and a bright wall under auto exposure.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaSceneColourTest, "Libera.Runtime.SceneColour",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -39,7 +46,15 @@ struct FEffect
     FVector Centre; // in Unreal units from the effect's origin
     double Width;
     FVector Direction; // the camera looks along it
+    bool bOrthographic;
 };
+
+double Light(const TArray<FFloat16Color>& pixels)
+{
+    auto sum = 0.0;
+    for (const auto& pixel : pixels) sum += pixel.R.GetFloat() + pixel.G.GetFloat() + pixel.B.GetFloat();
+    return sum / (3.0 * pixels.Num());
+}
 }
 
 bool FLiberaSceneColourTest::RunTest(const FString&)
@@ -96,8 +111,11 @@ bool FLiberaSceneColourTest::RunTest(const FString&)
     post.bOverride_AutoExposureBias = true;
     post.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
     post.AutoExposureApplyPhysicalCameraExposure = false;
-    post.AutoExposureMethod = AEM_Manual;
-    post.AutoExposureBias = 0;
+    const auto expose = [&](EAutoExposureMethod method, float bias)
+    {
+        post.AutoExposureMethod = method;
+        post.AutoExposureBias = bias;
+    };
 
     const auto shoot = [&](const FString& name, int32 passes)
     {
@@ -123,6 +141,31 @@ bool FLiberaSceneColourTest::RunTest(const FString&)
     auto* camera = NewObject<UCameraComponent>(cameraActor);
     cameraActor->SetRootComponent(camera);
     camera->RegisterComponent();
+    // The picture a player sees: Unreal's own tone curve, bloom and display colours.
+    const auto display = [&](const FString& name, int32 passes)
+    {
+        auto* shown = NewObject<UTextureRenderTarget2D>(captureActor);
+        shown->RenderTargetFormat = RTF_RGBA8;
+        shown->InitAutoFormat(Size, Size);
+        shown->UpdateResourceImmediate();
+        const auto settings = view->PostProcessSettings;
+        view->TextureTarget = shown;
+        view->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
+        view->ShowFlags.SetBloom(true);
+        post.bOverride_ToneCurveAmount = post.bOverride_ExpandGamut = post.bOverride_BlueCorrection = false;
+        for (auto pass = 0; pass < passes; ++pass)
+        {
+            view->CaptureScene();
+            FlushRenderingCommands();
+        }
+        TArray<FColor> pixels;
+        shown->GameThread_GetRenderTargetResource()->ReadPixels(pixels);
+        LiberaTestCapture::Write(name, Size, MoveTemp(pixels));
+        view->PostProcessSettings = settings;
+        view->ShowFlags.SetBloom(false);
+        view->CaptureSource = ESceneCaptureSource::SCS_FinalColorHDR;
+        view->TextureTarget = target;
+    };
     const auto look = [&](const FEffect& effect, bool orthographic, double distance)
     {
         const auto direction = effect.Direction.GetSafeNormal();
@@ -133,8 +176,11 @@ bool FLiberaSceneColourTest::RunTest(const FString&)
     };
 
     const FEffect effects[]{
-        {TEXT("LiberaFluid3DSamples="), TEXT("Fluid3DSmoke"), 66, FVector(50, 50, 50), 160, FVector(.75, .5, -.4)},
-        {TEXT("LiberaFluidFixtures="), TEXT("shallow-water-source"), 60, FVector(0, 0, 0), 600, FVector(.8, .3, -.3)},
+        {TEXT("LiberaTopologyFixtures="), TEXT("trail"), 40, FVector(0, 0, 0), 600, FVector(1, 0, 0), false},
+        {TEXT("LiberaTopologyFixtures="), TEXT("gpu-trail"), 40, FVector(0, 0, 0), 600, FVector(1, 0, 0), false},
+        {TEXT("LiberaFluid3DSamples="), TEXT("Fluid3DSmoke"), 66, FVector(50, 50, 50), 160, FVector(.75, .5, -.4), true},
+        {TEXT("LiberaFluidFixtures="), TEXT("fluid-only"), 60, FVector(0, 0, 0), 140, FVector(0, 1, 0), false},
+        {TEXT("LiberaFluidFixtures="), TEXT("shallow-water-source"), 60, FVector(0, 0, 0), 600, FVector(.8, .3, -.3), true},
     };
     for (const auto& effect : effects)
     {
@@ -166,23 +212,60 @@ bool FLiberaSceneColourTest::RunTest(const FString&)
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 30);
             LiberaTestFrame::EndAndWaitForGpu();
         }
-        look(effect, false, effect.Width * 1000);
-        const auto wanted = shoot(FString(effect.File) + TEXT("-perspective-far"), 4);
-        look(effect, true, distance);
-        const auto shown = shoot(FString(effect.File) + TEXT("-orthographic"), 4);
-        auto sum = 0.0;
-        auto either = 0;
-        for (auto index = 0; index < wanted.Num(); ++index)
+        expose(AEM_Manual, -2);
+        // Dark enough that nothing is cut at white.
+        const auto normal = shoot(FString(effect.File) + TEXT("-exposure-minus-2"), 4);
+        expose(AEM_Manual, -4);
+        const auto dark = shoot(FString(effect.File) + TEXT("-exposure-minus-4"), 4);
+        const auto ratio = Light(normal) / FMath::Max(Light(dark), 1.e-9);
+        AddInfo(FString::Printf(TEXT("%s: light %.5f, two stops less exposure %.5f, ratio %.2f"), effect.File, Light(normal), Light(dark), ratio));
+        TestTrue(*FString::Printf(TEXT("%s is in the picture"), effect.File), Light(normal) > 1.e-3);
+        TestTrue(*FString::Printf(TEXT("%s follows the exposure: two stops are 4 times the light, not %.2f"), effect.File, ratio),
+            FMath::IsNearlyEqual(ratio, 4.0, 0.2));
+        if (effect.bOrthographic)
         {
-            const auto a = wanted[index].GetFloats(), b = shown[index].GetFloats();
-            if (FMath::Max(a.GetMax(), b.GetMax()) < 0.01f && FMath::Max3(a.R, a.G, a.B) < 0.01f) continue;
-            ++either;
-            sum += FMath::Max3(FMath::Abs(a.R - b.R), FMath::Abs(a.G - b.G), FMath::Abs(a.B - b.B));
+            expose(AEM_Manual, 0);
+            look(effect, false, effect.Width * 1000);
+            const auto wanted = shoot(FString(effect.File) + TEXT("-perspective-far"), 4);
+            look(effect, true, distance);
+            const auto shown = shoot(FString(effect.File) + TEXT("-orthographic"), 4);
+            auto sum = 0.0;
+            auto either = 0;
+            for (auto index = 0; index < wanted.Num(); ++index)
+            {
+                const auto a = wanted[index].GetFloats(), b = shown[index].GetFloats();
+                if (FMath::Max(a.GetMax(), b.GetMax()) < 0.01f && FMath::Max3(a.R, a.G, a.B) < 0.01f) continue;
+                ++either;
+                sum += FMath::Max3(FMath::Abs(a.R - b.R), FMath::Abs(a.G - b.G), FMath::Abs(a.B - b.B));
+            }
+            const auto difference = either ? sum / either : 1.0;
+            AddInfo(FString::Printf(TEXT("%s: orthographic against far perspective, mean difference %.5f over %d pixels"), effect.File, difference, either));
+            TestTrue(*FString::Printf(TEXT("%s looks the same in an orthographic view as from far away (%.5f)"), effect.File, difference), difference < 0.003);
         }
-        TestTrue(*FString::Printf(TEXT("%s is in the picture"), effect.File), either > 1000);
-        const auto difference = either ? sum / either : 1.0;
-        AddInfo(FString::Printf(TEXT("%s: orthographic against far perspective, mean difference %.5f over %d pixels"), effect.File, difference, either));
-        TestTrue(*FString::Printf(TEXT("%s looks the same in an orthographic view as from far away (%.5f)"), effect.File, difference), difference < 0.003);
+        if (FParse::Param(FCommandLine::Get(), TEXT("LiberaSceneColourPictures")))
+        {
+            // A grey wall behind the effect, lit from the camera.
+            auto* wallActor = world->SpawnActor<AActor>();
+            auto* wall = NewObject<UStaticMeshComponent>(wallActor);
+            wallActor->SetRootComponent(wall);
+            wall->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+            wall->RegisterComponent();
+            const auto direction = effect.Direction.GetSafeNormal();
+            wall->SetWorldLocationAndRotation(effect.Centre + direction * effect.Width * 1.5, direction.Rotation());
+            wall->SetWorldScale3D(FVector(.1, effect.Width / 20, effect.Width / 20));
+            auto* sun = NewObject<UDirectionalLightComponent>(wallActor);
+            sun->SetMobility(EComponentMobility::Movable);
+            sun->SetWorldRotation(direction.Rotation());
+            sun->RegisterComponent();
+            look(effect, false, distance);
+            for (const auto& [name, intensity] : {TPair<const TCHAR*, float>(TEXT("dim"), .3f), {TEXT("normal"), 3.f}, {TEXT("bright"), 30.f}})
+            {
+                sun->SetIntensity(intensity);
+                expose(AEM_Histogram, 0);
+                display(FString(effect.File) + TEXT("-wall-") + name, 200);
+            }
+            wallActor->Destroy();
+        }
         component->Stop();
         actor->Destroy();
     }

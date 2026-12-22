@@ -344,12 +344,12 @@ void AddLiberaFluidPlaneRasterPass(FRDGBuilder& graph,
     TShaderMapRef<FLiberaFluidPlaneVS> vertexShader(shaderMap);
     TShaderMapRef<FLiberaFluidPlanePS> pixelShader(shaderMap);
     graph.AddPass(RDG_EVENT_NAME("%s.FluidPlane", profileName), parameters, ERDGPassFlags::Raster,
-        [parameters, vertexShader, pixelShader, rect, triangles](FRHICommandList& commandList)
+        [parameters, vertexShader, pixelShader, rect, triangles, light = settings.Light](FRHICommandList& commandList)
         {
             FGraphicsPipelineStateInitializer pipeline;
             commandList.ApplyCachedRenderTargets(pipeline);
             // RenderDye is premultiplied; preserve its already-multiplied RGB.
-            pipeline.BlendState = TStaticBlendState<CW_RGBA, BO_Add, BF_One, BF_InverseSourceAlpha,
+            pipeline.BlendState = TStaticBlendState<CW_RGBA, BO_Add, BF_ConstantBlendFactor, BF_InverseSourceAlpha,
                 BO_Add, BF_One, BF_InverseSourceAlpha>::GetRHI();
             pipeline.RasterizerState = TStaticRasterizerState<FM_Solid, CM_None>::GetRHI();
             pipeline.DepthStencilState = TStaticDepthStencilState<false, CF_Always>::GetRHI();
@@ -358,6 +358,7 @@ void AddLiberaFluidPlaneRasterPass(FRDGBuilder& graph,
             pipeline.BoundShaderState.PixelShaderRHI = pixelShader.GetPixelShader();
             pipeline.PrimitiveType = PT_TriangleList;
             SetGraphicsPipelineState(commandList, pipeline, 0);
+            commandList.SetBlendFactor(FLinearColor(light, light, light, 1));
             commandList.SetViewport(rect.Min.X, rect.Min.Y, 0, rect.Max.X, rect.Max.Y, 1);
             SetShaderParameters(commandList, vertexShader, vertexShader.GetVertexShader(), parameters->Shader);
             SetShaderParameters(commandList, pixelShader, pixelShader.GetPixelShader(), parameters->Shader);

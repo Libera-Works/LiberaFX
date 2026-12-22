@@ -16,7 +16,7 @@ checked in all three engines.
 | [Instance Game I/O](game-io.md#talk-to-one-spawned-instance) | ✓ | ✓ | ? |
 | [A different orientation for each camera](render-graph.md#engine-support) (sprites, models, ribbons and metaballs, several cameras drawing at once) | ✓ | ✓ | ✓ |
 | [Scene Depth](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✓ |
-| [Fluid](fluid.md) 2D surface and 3D volume: tone mapping and sorting | △ | ✓ | ✓ |
+| [Fluid](fluid.md) 2D surface and 3D volume: sorting | △ | ✓ | ✓ |
 | GPU particles, fluids, Scene Depth and the ComputeOnly topology backend on Godot's Compatibility renderer | — | — | ✗ |
 | Metaball Renderer built-in surface: lighting and shadows | △ | △ | ✓ |
 | GPU Metaball Renderer with an Engine Material | ? | ? | △ |
@@ -102,7 +102,11 @@ checked in all three engines.
 * **Scene Depth, Unity:** verified with the built-in render pipeline; URP is
   not verified yet.
 * **Fluids, Unreal:** the Fluid 2D surface and the Fluid 3D volume are drawn
-  after tone mapping. The 2D surface is not hidden behind scene objects and is
+  after the scene and its motion blur, before bloom, exposure and tone mapping.
+  In views without post processing, and where Unreal's mobile renderer runs with
+  Shader Model 5 (not tested), they are laid on the finished picture instead:
+  no exposure, bloom or tone curve. Below Shader Model 5 GPU effects do not
+  start. GPU ribbons without a material follow the same rules. The 2D surface is not hidden behind scene objects and is
   not sorted with other transparent objects; Unity and Godot draw it as a
   scene mesh. The 3D volume is not hidden behind objects in any engine.
 * **Compatibility renderer, Godot:** use Forward+ or Mobile. Compatibility and

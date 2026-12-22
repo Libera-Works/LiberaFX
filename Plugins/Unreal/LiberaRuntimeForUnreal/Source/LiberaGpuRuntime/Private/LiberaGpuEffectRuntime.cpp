@@ -2,6 +2,7 @@
 #include "Hash/CityHash.h"
 #include "GameFramework/Actor.h"
 #include "LiberaGpuState.h"
+#include "LiberaGpuSceneColour.h"
 #include "LiberaGpuSceneDepth.h"
 #include "Render/LiberaRenderViewTokens.h"
 #include "SceneTexturesConfig.h"
@@ -94,11 +95,30 @@ public:
     void SubscribeToPostProcessingPass(EPostProcessingPass pass, const FSceneView& view,
         FPostProcessingPassDelegateArray& callbacks, bool enabled) override
     {
-        if (pass == EPostProcessingPass::Tonemap && view.Family && view.Family->Scene == Scene)
-            callbacks.Add(FPostProcessingPassDelegate::CreateRaw(this, &FLiberaGpuViewExtension::Render));
+        if (!view.Family || view.Family->Scene != Scene) return;
+        // Into the scene's light, before bloom, exposure and tone mapping, as the engine's own translucency
+        // (docs/design/fluid-3d.md §5.2). Unreal calls this pass whether or not motion blur is on.
+        if (pass == EPostProcessingPass::MotionBlur)
+            callbacks.Add(FPostProcessingPassDelegate::CreateRaw(this, &FLiberaGpuViewExtension::RenderLight));
+        // A view without post processing and the mobile renderer have no such pass: there we draw into the finished picture.
+        if (pass == EPostProcessingPass::Tonemap)
+            callbacks.Add(FPostProcessingPassDelegate::CreateRaw(this, &FLiberaGpuViewExtension::RenderDisplay));
     }
 
-    FScreenPassTexture Render(FRDGBuilder& graph, const FSceneView& view, const FPostProcessMaterialInputs& inputs)
+    FScreenPassTexture RenderLight(FRDGBuilder& graph, const FSceneView& view, const FPostProcessMaterialInputs& inputs)
+    {
+        DrawnView = &view;
+        return Render(graph, view, inputs, LiberaSceneColourLight(view));
+    }
+
+    FScreenPassTexture RenderDisplay(FRDGBuilder& graph, const FSceneView& view, const FPostProcessMaterialInputs& inputs)
+    {
+        if (std::exchange(DrawnView, nullptr) == &view) return inputs.ReturnUntouchedSceneColorForPostProcessing(graph);
+        return Render(graph, view, inputs, 1.0f);
+    }
+
+    // light: what the scene colour stores for 1.0 of light at this point.
+    FScreenPassTexture Render(FRDGBuilder& graph, const FSceneView& view, const FPostProcessMaterialInputs& inputs, float light)
     {
         auto sceneColor = FScreenPassTexture::CopyFromSlice(graph, inputs.GetInput(EPostProcessMaterialInput::SceneColor));
         auto output = inputs.OverrideOutput;
@@ -112,7 +132,7 @@ public:
         if (!LiberaRenderViews::Draws(view, token)) return output;
         if (State->Volume)
         {
-            State->Volume->AddVolumePass(graph, view, State->HostOrigin, output.Texture, output.ViewRect, *State->ProfileName);
+            State->Volume->AddVolumePass(graph, view, State->HostOrigin, output.Texture, output.ViewRect, *State->ProfileName, light);
             return output;
         }
         auto consumer = TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>{};
@@ -150,7 +170,7 @@ public:
                 // #140: built only for Topology Points, never drawn; #181: a surface draws with its material elsewhere.
                 if (topology.Draw.bPublishOnly || topology.Draw.bSurface || !lodDraws(topology.Draw.LodEntry)) continue;
                 const auto render = State->RenderView(view, topologyStep);
-                AddLiberaGpuTopologyDrawPass(graph, view, topology, render, output.Texture, output.ViewRect, *State->ProfileName);
+                AddLiberaGpuTopologyDrawPass(graph, view, topology, render, output.Texture, output.ViewRect, *State->ProfileName, light);
             }
         }
         if (State->bFluid2D && State->bFluidVisible && State->FluidOutput)
@@ -175,6 +195,7 @@ public:
             surface.Camera = view.IsPerspectiveProjection()
                 ? FVector4f(FVector3f(view.ViewMatrices.GetViewOrigin() + view.ViewMatrices.GetPreViewTranslation()), 1)
                 : FVector4f(-FVector3f(view.ViewMatrices.GetViewToWorld().GetUnitAxis(EAxis::Z)), 0);
+            surface.Light = light;
             surface.Fields = State->FluidFieldOutput ? graph.RegisterExternalTexture(State->FluidFieldOutput.GetReference()) : nullptr;
             AddLiberaFluidPlaneRasterPass(graph, parameters, output.ViewRect,
                 view.GetFeatureLevel(), *State->ProfileName, &surface);
@@ -185,6 +206,8 @@ public:
 private:
     TSharedRef<FLiberaGpuState, ESPMode::ThreadSafe> State;
     FSceneInterface* Scene;
+    // Render thread: the view RenderLight has drawn into, until its RenderDisplay.
+    const FSceneView* DrawnView = nullptr;
 };
 
 ULiberaGpuEffectRuntime::ULiberaGpuEffectRuntime() = default;

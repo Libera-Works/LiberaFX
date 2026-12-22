@@ -15,7 +15,7 @@ title: エンジンごとの違い
 | [インスタンス別ゲーム I/O](game-io.md#talk-to-one-spawned-instance) | ✓ | ✓ | ? |
 | [カメラごとの向き](render-graph.md#engine-support)（スプライト、モデル、リボン、メタボール。複数カメラの同時描画） | ✓ | ✓ | ✓ |
 | [Scene Depth](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✓ |
-| [Fluid](fluid.md) の 2D の面と 3D のボリューム：トーンマッピングと並べ替え | △ | ✓ | ✓ |
+| [Fluid](fluid.md) の 2D の面と 3D のボリューム：並べ替え | △ | ✓ | ✓ |
 | Godot の Compatibility レンダラーでの GPU パーティクル・流体・Scene Depth・ComputeOnly のトポロジーバックエンド | — | — | ✗ |
 | Metaball Renderer の組み込みの面：ライティングと影 | △ | △ | ✓ |
 | Engine Material を付けた GPU Metaball Renderer | ? | ? | △ |
@@ -59,7 +59,7 @@ title: エンジンごとの違い
   Game 以外のビューは 4 つまでです。5 つ目は警告を出して Game に描きます。
 * **広いワールド（Unity・Godot）：** エフェクトはどこでも同じ結果を計算し、原点も倍精度で足しますが、その後エンジンは単精度のワールド座標で描画します（Unity は常に、Godot は標準ビルドで）。1,000 km 先では約 6 cm 刻みで、そこに置いたエンジン自身の物体と同じ精度です。Unreal は倍精度でカメラ相対に描画します。Unity の Fluid 3D のボリュームと Scene Depth、Godot の Fluid 3D のレイマーチは、変換を float で組み立てます。
 * **Scene Depth（Unity）：** ビルトインのレンダーパイプラインで確認済みです。URP はまだ確認していません。
-* **流体（Unreal）：** Fluid 2D の面と Fluid 3D のボリュームはトーンマッピングの後に描きます。2D の面はシーンの物体の後ろに隠れず、ほかの半透明物とも並べ替えられません。Unity と Godot は 2D の面をシーンのメッシュとして描きます。3D のボリュームは、どのエンジンでも物体の後ろに隠れません。
+* **流体（Unreal）：** Fluid 2D の面と Fluid 3D のボリュームは、シーンとそのモーションブラーの後、ブルーム・露出・トーンマッピングの前に描きます。ポストプロセスを切ったビューと、Unreal のモバイルレンダラーが Shader Model 5 で動く場合（未確認）は、できあがった絵の上に描くので、露出・ブルーム・トーンカーブはかかりません。Shader Model 5 未満では GPU のエフェクトは始まりません。マテリアルのない GPU リボンも同じ決まりです。2D の面はシーンの物体の後ろに隠れず、ほかの半透明物とも並べ替えられません。Unity と Godot は 2D の面をシーンのメッシュとして描きます。3D のボリュームは、どのエンジンでも物体の後ろに隠れません。
 * **Compatibility レンダラー（Godot）：** Forward+ か Mobile を使ってください。Compatibility やヘッドレス実行では GPU パーティクルと流体が拒否され、Scene Depth も取り込めません。ComputeOnly の [トポロジーバックエンド](engine-integration.md#topology-backend) でも、そこでは CPU パーティクルのトポロジーを CPU で作ります（線は同じです）。
 * **LOD を持つメッシュの GPU Model Renderer（Godot）：** 見た目は同じですが、生きているパーティクルだけでなくパーティクル容量の全部が頂点シェーダーを通ります。Godot では、メッシュの LOD と GPU が決める描画数を組み合わせられないためです。Godot はモデルのインポート時に LOD を作ります。小さなパーティクル用のメッシュでは、インポートドックの **Generate LODs** をオフにするか、容量を生きている数に近づけてください。
 * **Metaball の組み込みの面**（マテリアルをつないでいないとき）：Unreal はライティングなしの頂点カラーで描き、メタボールの面は影を落としません。Unity の `Libera/Metaball` はライティングあり（URP とビルトインのパイプラインではメインのディレクショナルライトと環境光、HDRP ではカメラからのライト）ですが、影を落とすパスと深度だけのパスがありません。Godot はライティングありの頂点カラーです。独自のライティングには Engine Material をつないでください。

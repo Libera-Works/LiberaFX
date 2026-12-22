@@ -1808,6 +1808,11 @@
           "name": "WidthToHost",
           "engineName": "LiberaGpuTopologyDrawWidthToHost",
           "slot": -1
+        },
+        {
+          "name": "TargetLight",
+          "engineName": "LiberaGpuTopologyDrawTargetLight",
+          "slot": -1
         }
       ]
     },

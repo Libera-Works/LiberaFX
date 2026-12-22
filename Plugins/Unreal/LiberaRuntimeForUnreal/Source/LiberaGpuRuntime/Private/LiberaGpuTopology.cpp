@@ -216,7 +216,7 @@ FRDGBufferRef AddLiberaGpuTopologyRenderPasses(FRDGBuilder& graph, const FLibera
 }
 
 void AddLiberaGpuTopologyDrawPass(FRDGBuilder& graph, const FSceneView& view, const FLiberaGpuTopology& topology,
-    const FLiberaGpuRenderView& render, FRDGTextureRef target, FIntRect rect, const TCHAR* profileName)
+    const FLiberaGpuRenderView& render, FRDGTextureRef target, FIntRect rect, const TCHAR* profileName, float light)
 {
     if (!topology.bBuilt || !topology.Points || !topology.Segments || !topology.Counters || !topology.Args) return;
     const auto& draw = topology.Draw;
@@ -245,6 +245,7 @@ void AddLiberaGpuTopologyDrawPass(FRDGBuilder& graph, const FSceneView& view, co
     // Point widths are Size.x × Width (the Draw Matrix does not scale them), the whole width (#378): × SizeScale ×
     // UnitsPerMetre the ribbon is as wide as a sprite of the same particle and as a CPU ribbon.
     parameters->VS.LiberaGpuTopologyDrawWidthToHost = draw.SizeScale * render.UnitsPerMetre;
+    parameters->VS.LiberaGpuTopologyDrawTargetLight = light;
     parameters->PS.LiberaGpuTopologyDrawTexture = GWhiteTexture->TextureRHI; // with a material it draws as a surface
     parameters->PS.LiberaGpuTopologyDrawLinear = TStaticSamplerState<SF_Bilinear, AM_Wrap, AM_Clamp, AM_Clamp>::GetRHI();
     parameters->PS.RenderTargets[0] = FRenderTargetBinding(target, ERenderTargetLoadAction::ELoad);

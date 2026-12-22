@@ -2797,6 +2797,7 @@
         "Core/include/liberafx/engine/Fields/LbFluid3D.h",
         "Editor/Views/Gpu/GpuWorkspaceView.Fluid3D.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuFluid3D.*",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuSceneColour.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSceneColourTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaFluid3D*",
         "Plugins/Godot/src/Fields/LiberaFluid3D*", "Plugins/Godot/src/Fields/LiberaFxGodotFluid3D*",

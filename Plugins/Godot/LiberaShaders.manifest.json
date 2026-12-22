@@ -1881,6 +1881,11 @@
           "name": "WidthToHost",
           "engineName": "pc.WidthToHost",
           "slot": -1
+        },
+        {
+          "name": "TargetLight",
+          "engineName": "pc.TargetLight",
+          "slot": -1
         }
       ]
     },

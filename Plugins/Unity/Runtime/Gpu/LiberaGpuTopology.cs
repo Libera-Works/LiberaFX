@@ -96,7 +96,7 @@ namespace LiberaFx.Unity
             TextureId = Shader.PropertyToID("_Texture"), SimToHostId = Shader.PropertyToID("_SimToHost"),
             ViewProjectionId = Shader.PropertyToID("_ViewProjection"), PreViewTranslationId = Shader.PropertyToID("_PreViewTranslation"),
             NeighborsId = Shader.PropertyToID("_Neighbors"), CameraId = Shader.PropertyToID("_Camera"), UpId = Shader.PropertyToID("_Up"), FacingId = Shader.PropertyToID("_Facing"),
-            WidthToHostId = Shader.PropertyToID("_WidthToHost"), DstBlendId = Shader.PropertyToID("_LiberaDstBlend"),
+            WidthToHostId = Shader.PropertyToID("_WidthToHost"), TargetLightId = Shader.PropertyToID("_TargetLight"), DstBlendId = Shader.PropertyToID("_LiberaDstBlend"),
             BlendOpId = Shader.PropertyToID("_LiberaBlendOp"), SrcBlendId = Shader.PropertyToID("_LiberaSrcBlend"),
             SrcBlendAlphaId = Shader.PropertyToID("_LiberaSrcBlendAlpha"), DstBlendAlphaId = Shader.PropertyToID("_LiberaDstBlendAlpha"),
             InstructionsId = Shader.PropertyToID("_Instructions"), RegistersId = Shader.PropertyToID("_Registers"),
@@ -393,6 +393,7 @@ namespace LiberaFx.Unity
             // #162: the shader adds the width after _SimToHost, in host units: times the basis' units per metre
             // (the length of its first column), as Unreal's strip does.
             properties.SetFloat(WidthToHostId, (float)draw.sizeScale * ((Vector3)effectToWorld.GetColumn(0)).magnitude);
+            properties.SetFloat(TargetLightId, 1f);
         }
 
         /// <summary>Tests only: the counters and the first points the last step built.</summary>

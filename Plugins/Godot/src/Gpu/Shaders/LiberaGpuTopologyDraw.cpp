@@ -28,6 +28,7 @@ layout(set=0,binding=4,std140) uniform Parameters
     uint Subdivisions;
     uint SegmentCapacity;
     float WidthToHost;
+    float TargetLight;
 } pc;
 struct TopologyVaryings
 {
@@ -363,7 +364,7 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     if (!(isfinite(projected.x) && isfinite(projected.y) && isfinite(projected.z) && isfinite(projected.w)) ||
         !(isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w))) return o;
     o.position = projected;
-    o.color = color;
+    o.color = vec4(color.rgb * pc.TargetLight, color.a);
     o.uv = vec2(u, float(right));
     o.valid = 1u;
     return o;
@@ -414,6 +415,7 @@ layout(set=0,binding=4,std140) uniform Parameters
     uint Subdivisions;
     uint SegmentCapacity;
     float WidthToHost;
+    float TargetLight;
 } pc;
 struct TopologyVaryings
 {
@@ -749,7 +751,7 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     if (!(isfinite(projected.x) && isfinite(projected.y) && isfinite(projected.z) && isfinite(projected.w)) ||
         !(isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w))) return o;
     o.position = projected;
-    o.color = color;
+    o.color = vec4(color.rgb * pc.TargetLight, color.a);
     o.uv = vec2(u, float(right));
     o.valid = 1u;
     return o;

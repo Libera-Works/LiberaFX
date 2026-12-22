@@ -160,6 +160,7 @@ public:
         SHADER_PARAMETER(uint32, LiberaGpuTopologyDrawSubdivisions)
         SHADER_PARAMETER(uint32, LiberaGpuTopologyDrawSegmentCapacity)
         SHADER_PARAMETER(float, LiberaGpuTopologyDrawWidthToHost)
+        SHADER_PARAMETER(float, LiberaGpuTopologyDrawTargetLight)
     END_SHADER_PARAMETER_STRUCT()
     static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
     {
@@ -226,4 +227,4 @@ FRDGBufferRef AddLiberaGpuTopologyRenderPasses(FRDGBuilder& graph, const FLibera
 
 // Draws the built points; a Ribbon renderer with a Render Graph draws them through AddLiberaGpuTopologyRenderPasses first.
 void AddLiberaGpuTopologyDrawPass(FRDGBuilder& graph, const FSceneView& view, const FLiberaGpuTopology& topology,
-    const FLiberaGpuRenderView& render, FRDGTextureRef target, FIntRect rect, const TCHAR* profileName);
+    const FLiberaGpuRenderView& render, FRDGTextureRef target, FIntRect rect, const TCHAR* profileName, float light);
