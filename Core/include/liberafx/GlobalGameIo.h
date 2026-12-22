@@ -61,6 +61,13 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_set_coordin
 /* For tools: the id of a name of the list (LIBERA_GLOBAL_*; without regard to case). A game uses ids. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_find(
     LiberaGlobalIoHandle globals, const char* name, uint32_t kind, uint8_t outId[16]);
+/* What the store knows of an id: its LIBERA_GLOBAL_* kind; its type (0 Float, 1 Vector2, 2 Vector3, 3 Vector4, 4 Color,
+   5 Matrix, 6 Bool, 7 World Position, 255 a Signal without a value); whether the list has it, or only an effect; its name
+   (UTF-8 and a final 0; outLength without it). With a capacity that does not hold both, INSUFFICIENT_WORK:
+   everything but the name is there. A name of a list has at most 64. NODE_NOT_FOUND: neither the list nor an effect that joined has the id. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_describe(
+    LiberaGlobalIoHandle globals, const uint8_t id[16], uint32_t* outKind, uint32_t* outType, uint32_t* outListed,
+    char* name, uint64_t capacity, uint64_t* outLength);
 /* spatialKind: as libera_spawnable_host_fire_game_signal_value: 0 position .. 5 transform in host coordinates, or
    LIBERA_SIGNAL_VALUE_NUMERIC. NODE_NOT_FOUND: no such global; INVALID_VALUE_TYPE: another width; NON_FINITE. Then nothing
    changes. A value holds for every effect, also those born later (in their first step), until it is set again. */
@@ -95,6 +102,12 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_set_glob
 /* For a host that is advanced without a world. BUSY when its world has a store. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_global_io(
     LiberaSpawnableHostHandle host, LiberaGlobalIoHandle globals);
+/* Global Output Signals reach the store with an advance. Those that a call of the game made (finish, a Signal) after the
+   last advance of an effect go there with this. Between advances. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_hand_over_global_signals(LiberaSpawnableHostHandle host);
+/* *outUses = 1 when the effect has a global port. An engine makes its store for the first such effect. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_uses_global_io(
+    LiberaSpawnableHostHandle host, uint32_t* outUses);
 /* How many globals of this effect have another type in the store: they keep the package's value and hear and send nothing
    until the effect is exported again. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_global_io_mismatches(

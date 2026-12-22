@@ -149,7 +149,9 @@ struct GlobalGameIoReader final {
     static auto hasGlobals(const SpawnableHost& host) noexcept -> bool;
     void attach(std::shared_ptr<GlobalGameIo> value);
     void join(SpawnableHost& host); // a host without globals is ignored
-    void leave(SpawnableHost& host) noexcept; // back to its package's values
+    // Back to its package's values. movesOn: another reader of this store takes it, so it stays the sender of its Signals.
+    void leave(SpawnableHost& host, bool movesOn = false) noexcept;
+    void flush(SpawnableHost& host); // what it sent since the last advance goes to the store now
     // Before an advance: sorted, the hosts that take part, by address. Values first, then the Signals in call order.
     // frames and resting: null, or by frame whether its host rests in this advance and takes nothing.
     void begin(SpawnableHost* const* sorted, std::size_t count, const Threads& threads, const EffectFrame* frames = nullptr,
@@ -178,6 +180,7 @@ private:
     static void restore(Link& link) noexcept;
     void fire(Link& link, bool fresh) noexcept; // held Signals, then those of this advance
     void collect(SpawnableHost& host);
+    void hand(); // what was collected, to the store
     void collectProperties(SpawnableHost& host, std::vector<GlobalSignalEvent>& events);
     void consume(std::size_t index) noexcept;
 };
@@ -192,6 +195,7 @@ struct NamedIo::GlobalImpl final : NamedIo::Impl {
     std::vector<Output> outputs;
     std::vector<GlobalSignalEvent> waiting;     // sent since the reader last collected
     std::atomic<std::uint32_t>* sent = nullptr; // the reader's count; null: nobody listens
+    GlobalGameIoReader* reader = nullptr;       // that has it: its own, or the world's
     std::uint64_t sender = 0;
     std::uint32_t mismatches = 0;            // ports whose type is not the store's
     std::unique_ptr<GlobalGameIoReader> own; // of a host that advances on its own

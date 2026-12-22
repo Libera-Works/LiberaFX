@@ -47,7 +47,7 @@ auto id(std::uint8_t first) -> Id
 const auto kLbWind = id(0xa1), kLbStrike = id(0xb1), kLbSound = id(0xc1), kLbHit = id(0xd1), kLbTarget = id(0xe1);
 
 } // namespace
-struct Fixtures final { Bytes effect, small, list, positions, forced; };
+struct Fixtures final { Bytes effect, small, list, positions, forced, engine; };
 enum class EndedBy { OwnSignal, GlobalAlone, GlobalAtBirth, GlobalInWorld };
 void endsItself(const Fixtures& data, EndedBy by);
 void forcedAfterRefusal(const Fixtures& data);

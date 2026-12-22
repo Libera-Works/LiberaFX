@@ -563,6 +563,11 @@ public:
     Result setGlobalGameIo(std::shared_ptr<GlobalGameIo> globals) noexcept;
     // What GlobalSignalEvent::sender says for this host, until it returns to its pool.
     void setGlobalSender(std::uint64_t sender) noexcept;
+    // Global Output Signals reach the store with an advance. Those that a call of the game made (Finish, a Signal) after the
+    // last advance of an effect go there with this. Between advances.
+    Result handOverGlobalSignals() noexcept;
+    // Whether its package has a global port. An engine makes its store for the first such effect.
+    bool usesGlobalGameIo() const noexcept;
     // Its global ports whose type is not the store's: the effect must be exported again.
     std::uint32_t globalTypeMismatches() const noexcept;
 

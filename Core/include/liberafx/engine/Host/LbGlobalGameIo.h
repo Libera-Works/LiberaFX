@@ -15,10 +15,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string>
 
 namespace liberafx {
 
 class SpawnableHost;
+struct EventPropertyPort; // LbNamedIo.h
 struct GlobalGameIoReader; // LbGlobalGameIoInternal.h
 
 using GlobalId = std::array<std::uint8_t, 16>; // GUID bytes, big-endian, as in a package
@@ -42,6 +44,14 @@ struct GlobalSignalEvent final {
     double values[16]{};
     double position[3]{}; // where it was sent, as NamedIoEvent::position
     std::uint32_t properties = 0; // for GlobalGameIo::signalProperty
+};
+
+// What the store knows of an id.
+struct GlobalEntry final {
+    GlobalKind kind{};
+    std::uint8_t type = kLbGlobalNoType;
+    bool listed = false; // false: only an effect has it, not the project's list
+    std::string name;    // the list's, else the package's
 };
 
 struct GlobalGameIoStatistics final {
@@ -70,6 +80,8 @@ public:
     Result setCoordinateBasis(const CoordinateBasis& basis) noexcept;
     // For tools: the entry of a name (without regard to case), as the list has it.
     Result find(const char* name, GlobalKind kind, GlobalId& out) const noexcept;
+    // NodeNotFound: neither the list nor a joined effect has this id.
+    Result describe(const GlobalId& id, GlobalEntry& out) const noexcept;
 
     // NodeNotFound: neither the list nor a joined effect has this id with this kind. The same value again costs nothing.
     Result setProperty(const GlobalId& id, const double* values, std::size_t width) noexcept;
@@ -86,7 +98,8 @@ public:
     // An Output Property of the effect that sent it, as it was then (docs/design/game-api.md §8); effect coordinates, a World
     // value absolute. Until the first advance of its world after nextSignal gave the event. NodeNotFound: no such Output
     // Property. NotReady: that advance has begun. QueueRejected: too many were unread.
-    Result signalProperty(const GlobalSignalEvent& signal, const char* name, double values[16], std::uint8_t& width) const noexcept;
+    Result signalProperty(const GlobalSignalEvent& signal, const char* name, double values[16], std::uint8_t& width,
+                          EventPropertyPort* port = nullptr) const noexcept;
     GlobalGameIoStatistics statistics() const noexcept;
 
     struct Impl;

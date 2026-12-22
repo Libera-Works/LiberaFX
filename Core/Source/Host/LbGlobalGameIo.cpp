@@ -306,6 +306,26 @@ auto GlobalGameIo::find(const char* name, GlobalKind kind, GlobalId& out) const 
     return Result::NodeNotFound;
 }
 
+auto GlobalGameIo::describe(const GlobalId& id, GlobalEntry& out) const noexcept -> Result
+{
+    const auto lock = std::lock_guard<std::mutex>(impl_->mutex);
+    const auto found = impl_->index(id);
+    if (found < 0) return Result::NodeNotFound;
+    const auto& slot = impl_->slots[static_cast<std::size_t>(found)];
+    try
+    {
+        out.name = slot.name;
+    }
+    catch (...)
+    {
+        return Result::InsufficientWork;
+    }
+    out.kind = slot.kind;
+    out.type = slot.type;
+    out.listed = slot.listed;
+    return Result::Ok;
+}
+
 auto GlobalGameIo::setProperty(const GlobalId& id, const double* values, std::size_t width) noexcept -> Result
 {
     return impl_->set(id, nullptr, values, width);
@@ -357,7 +377,7 @@ auto GlobalGameIo::nextSignal(GlobalSignalEvent& out) noexcept -> bool
 }
 
 auto GlobalGameIo::signalProperty(const GlobalSignalEvent& signal, const char* name, double values[16],
-                                  std::uint8_t& width) const noexcept -> Result
+                                  std::uint8_t& width, EventPropertyPort* port) const noexcept -> Result
 {
     width = 0;
     if (!name || !values) return Result::InvalidArgument;
@@ -367,7 +387,7 @@ auto GlobalGameIo::signalProperty(const GlobalSignalEvent& signal, const char* n
     const auto* block = impl_->propertiesOf(signal.properties);
     if (!block) return Result::NotReady;
     const auto& snapshot = block->snapshots[signal.properties - block->first];
-    return snapshot.layout->read(name, block->lanes.data() + snapshot.offset, values, width);
+    return snapshot.layout->read(name, block->lanes.data() + snapshot.offset, values, width, port);
 }
 
 auto GlobalGameIo::Impl::propertiesOf(std::uint32_t number) noexcept -> PropertyBlock*

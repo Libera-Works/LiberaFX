@@ -125,6 +125,24 @@ LiberaResult LIBERA_INTEROP_CALL libera_global_io_find(LiberaGlobalIoHandle glob
     });
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_global_io_describe(LiberaGlobalIoHandle globals, const uint8_t id[16],
+    uint32_t* outKind, uint32_t* outType, uint32_t* outListed, char* name, uint64_t capacity, uint64_t* outLength)
+{
+    if (!id || !outKind || !outType || !outListed || !outLength || (!name && capacity)) return LIBERA_INVALID_ARGUMENT;
+    *outLength = 0;
+    return withStore(globals, [&](liberafx::GlobalGameIo& store) -> LiberaResult {
+        auto entry = liberafx::GlobalEntry{};
+        if (const auto result = store.describe(idOf(id), entry); result != liberafx::Result::Ok) return toLiberaResult(result);
+        *outKind = static_cast<std::uint32_t>(entry.kind);
+        *outType = entry.type;
+        *outListed = entry.listed ? 1u : 0u;
+        *outLength = entry.name.size();
+        if (entry.name.size() >= capacity) return LIBERA_INSUFFICIENT_WORK;
+        std::memcpy(name, entry.name.c_str(), entry.name.size() + 1);
+        return LIBERA_OK;
+    });
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_global_io_set_property(LiberaGlobalIoHandle globals, const uint8_t id[16],
                                                                uint32_t spatialKind, const double* values, uint32_t width)
 {
@@ -238,6 +256,21 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_global_io(LiberaSpawn
         auto store = find(globals);
         if (globals && !store) return LIBERA_INVALID_HANDLE;
         return toLiberaResult(findSpawnableHost(host)->setGlobalGameIo(std::move(store)));
+    });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_hand_over_global_signals(LiberaSpawnableHostHandle host)
+{
+    return guardedSpawnable(host, [&]() -> LiberaResult { return toLiberaResult(findSpawnableHost(host)->handOverGlobalSignals()); });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_uses_global_io(LiberaSpawnableHostHandle host, uint32_t* outUses)
+{
+    if (!outUses) return LIBERA_INVALID_ARGUMENT;
+    *outUses = 0;
+    return guardedSpawnable(host, [&]() -> LiberaResult {
+        *outUses = findSpawnableHost(host)->usesGlobalGameIo() ? 1u : 0u;
+        return LIBERA_OK;
     });
 }
 

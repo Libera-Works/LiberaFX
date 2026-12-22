@@ -52,15 +52,34 @@ void listAndPackage(const Fixtures& data)
     auto world = World(0, globals.value);
     auto host = Host(data.effect);
     require(globals.set(kLbWind, {4, 5, 6}) == LIBERA_NODE_NOT_FOUND, "nobody knows the id yet");
+    const auto known = [&](const Id& id, std::uint32_t kind, std::uint32_t type, std::uint32_t listed, const std::string& name) {
+        auto is = std::array<std::uint32_t, 3>{99, 99, 99};
+        char text[80]{};
+        auto length = std::uint64_t{};
+        return libera_global_io_describe(globals.value, id.data(), &is[0], &is[1], &is[2], text, sizeof(text), &length) == LIBERA_OK &&
+            is == std::array<std::uint32_t, 3>{kind, type, listed} && text == name && length == name.size();
+    };
+    auto uses = std::uint32_t{};
+    require(!known(kLbWind, 0, 2, 0, "WindDirection") && libera_spawnable_host_uses_global_io(host.value, &uses) == LIBERA_OK && uses == 1,
+            "but the effect says that it needs a store");
     world.step({host.value});
     require(last(host.events(), "WindNow") == vec(1, 2, 3), "the package's value");
     require(globals.set(kLbWind, {4, 5, 6}) == LIBERA_OK, "the effect brought the entry");
+    require(known(kLbWind, LIBERA_GLOBAL_INPUT_PROPERTY, 2, 0, "WindDirection"), "with its name, not listed");
     world.step({host.value});
     require(last(host.events(), "WindNow") == vec(4, 5, 6), "set without a list");
     auto found = Id{};
     require(libera_global_io_find(globals.value, "WindDirection", LIBERA_GLOBAL_INPUT_PROPERTY, found.data()) == LIBERA_NODE_NOT_FOUND, "no list, no names");
     globals.load(data.list);
     require(libera_global_io_find(globals.value, "winddirection", LIBERA_GLOBAL_INPUT_PROPERTY, found.data()) == LIBERA_OK && found == kLbWind, "a name of the list");
+    require(known(kLbWind, LIBERA_GLOBAL_INPUT_PROPERTY, 2, 1, "WindDirection") && known(kLbStrike, LIBERA_GLOBAL_INPUT_SIGNAL, 255, 1, "Lightning"), "listed");
+    {
+        char text[13]{};
+        std::uint32_t kind = 0, type = 0, listed = 0;
+        auto length = std::uint64_t{};
+        require(libera_global_io_describe(globals.value, kLbWind.data(), &kind, &type, &listed, text, sizeof(text), &length) ==
+                LIBERA_INSUFFICIENT_WORK && length == 13 && type == 2 && text[0] == 0, "no room for the name and its end");
+    }
     world.step({host.value});
     require(last(host.events(), "WindNow").empty(), "the game's value survives the list");
     // Another type now: the effect keeps its package's value, hears nothing, and can be asked.
@@ -255,6 +274,25 @@ void alone(const Fixtures& data)
     world.step({shared.value});
     require(libera_spawnable_host_set_global_io(shared.value, globals.value) == LIBERA_BUSY, "its world has one");
     require(libera_spawnable_host_release(std::exchange(host.value, 0)) == LIBERA_OK, "release");
+    // An engine's effect makes its first step alone and then joins its world: it stays the sender of what it sent in that step.
+    auto joins = Host(data.engine);
+    require(libera_spawnable_host_set_global_io(joins.value, globals.value) == LIBERA_OK && libera_spawnable_host_advance(joins.value, 0, 0) == LIBERA_OK, "its first step");
+    require(libera_spawnable_host_fire_game_signal(joins.value, "Go") == LIBERA_OK, "a call of the game");
+    require(libera_spawnable_host_hand_over_global_signals(joins.value) == LIBERA_OK && globals.statistics().waitingSignals == 1, "handed over without an advance");
+    require(libera_spawnable_host_fire_game_signal(joins.value, "Go") == LIBERA_OK, "and one that waits in the effect");
+    world.step({joins.value});
+    const auto kept = globals.take();
+    require(kept.size() >= 2 && kept[0].id[0] == 0x33 && kept[1].id[0] == 0x33 && std::all_of(kept.begin(), kept.end(), [&](const auto& signal) { return signal.host == joins.value; }),
+            "both are the effect's");
+    require(propertyOf(globals, kept[0], "WindNow") == vec(1, 2, 3), "with its Output Properties");
+    // The end of an effect that nothing advances any more.
+    auto last = Host(data.engine);
+    require(libera_spawnable_host_set_global_io(last.value, globals.value) == LIBERA_OK && last.advance(0, 0) == LIBERA_OK, "start");
+    static_cast<void>(globals.take());
+    require(libera_spawnable_host_finish(last.value, 0) == LIBERA_OK && globals.take().empty() &&
+            libera_spawnable_host_hand_over_global_signals(last.value) == LIBERA_OK, "finish");
+    const auto done = globals.take();
+    require(done.size() == 1 && done[0].id[0] == 0x33 && done[0].host == last.value, "its last Signal");
 }
 
 // World Position: absolute for the game and in the effect's answer, wherever the effect's origin is.
@@ -579,7 +617,7 @@ int main(int count, char** arguments)
     {
         const auto path = std::filesystem::path(folder);
         const auto data = Fixtures{read(path / "Globals.lfxp"), read(path / "SmallGlobal.lfxp"), read(path / "list.lfxsettings"),
-                                   read(path / "Positions.lfxp"), read(path / "Forced.lfxp")};
+                                   read(path / "Positions.lfxp"), read(path / "Forced.lfxp"), read(path / "GlobalSignals.lfxp")};
         const std::pair<const char*, void (*)(const Fixtures&)> tests[] = {
             {"valueBeforeBirth", valueBeforeBirth}, {"listAndPackage", listAndPackage}, {"refusals", refusals},
             {"signals", signals}, {"manySignals", manySignals}, {"pausedAndFrozen", pausedAndFrozen}, {"held", held}, {"worldsAndStores", worldsAndStores},

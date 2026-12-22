@@ -98,6 +98,7 @@ void NamedIo::GlobalImpl::reset() noexcept
     discard();
     own.reset();
     sent = nullptr;
+    reader = nullptr;
     sender = 0;
     mismatches = 0;
 }
@@ -119,6 +120,24 @@ void SpawnableHost::setGlobalSender(std::uint64_t sender) noexcept
 {
     if (auto* ports = globalPorts()) ports->sender = sender;
 }
+
+auto SpawnableHost::handOverGlobalSignals() noexcept -> Result
+{
+    if (impl_->operationActive) return Result::Busy;
+    auto* ports = globalPorts();
+    if (!ports || !ports->reader || ports->waiting.empty()) return Result::Ok;
+    try
+    {
+        ports->reader->flush(*this);
+        return Result::Ok;
+    }
+    catch (...)
+    {
+        return Result::InsufficientWork;
+    }
+}
+
+auto SpawnableHost::usesGlobalGameIo() const noexcept -> bool { return GlobalGameIoReader::hasGlobals(*this); }
 
 auto SpawnableHost::globalTypeMismatches() const noexcept -> std::uint32_t
 {
@@ -210,6 +229,11 @@ void GlobalGameIoReader::join(SpawnableHost& host)
 {
     auto* ports = host.globalPorts();
     if (!ports) return;
+    if (ports->own && ports->own->store == store)
+    {
+        ports->own->flush(host);
+        ports->own->leave(host, true);
+    }
     ports->own.reset(); // the world's from now on
     links_.reserve(links_.size() + 1);
     auto link = Link{};
@@ -219,6 +243,7 @@ void GlobalGameIoReader::join(SpawnableHost& host)
         link.bindings[index].global = static_cast<std::uint16_t>(index);
     bind(link, false);
     ports->sent = &sent_;
+    ports->reader = this;
     links_.push_back(std::move(link));
     ++behind_;
 }
@@ -267,7 +292,7 @@ void GlobalGameIoReader::bind(Link& link, bool restore)
     }
 }
 
-void GlobalGameIoReader::leave(SpawnableHost& host) noexcept
+void GlobalGameIoReader::leave(SpawnableHost& host, bool movesOn) noexcept
 {
     const auto found = std::find_if(links_.begin(), links_.end(), [&](const Link& link) { return link.host == &host; });
     if (found == links_.end()) return;
@@ -280,7 +305,9 @@ void GlobalGameIoReader::leave(SpawnableHost& host) noexcept
     {
         ports->discard();
         ports->sent = nullptr;
+        ports->reader = nullptr;
     }
+    if (movesOn) return;
     const auto lock = std::lock_guard<std::mutex>(store->impl_->mutex);
     for (auto& event : store->impl_->sent)
     {
@@ -534,6 +561,18 @@ void GlobalGameIoReader::end(const EffectFrame* frames, std::size_t count)
     // Sent by a call of the game to an effect that was not advanced this time.
     if (sent_.load(std::memory_order_relaxed))
         for (const auto& link : links_) collect(*link.host);
+    hand();
+}
+
+void GlobalGameIoReader::flush(SpawnableHost& host)
+{
+    collected_.clear();
+    collect(host);
+    if (!collected_.empty()) hand();
+}
+
+void GlobalGameIoReader::hand()
+{
     auto& impl = *store->impl_;
     const auto lock = std::lock_guard<std::mutex>(impl.mutex);
     collectedProperties_.reader = this;
