@@ -112,7 +112,7 @@ python Tools/LocalCi.py stop                      # after the current run; stop 
 - The batch branch moves by itself when the last review is there. Do not commit to it by hand while a candidate is green: that sends the
   requests back to be tested again. Keep the batch worktree free of local changes; they stop the landing.
 - `--accept-notes` is a decision of the coordinator alone, per run; file an issue for each accepted failure.
-- After a request was taken out, the whole selection of the rest runs again (`retest: all`, user, 2026-12-19). Settings: `config.json` in the CI's folder.
+- Inside a batch, a repair or a removed request repeats only the tests it touches, the failed ones and those that had not run (user, 2026-12-22; before, `retest: all`). *Why:* the batch has a line of its own, and the full run before `main` never keeps an earlier pass. Settings: `config.json` in the CI's folder.
 
 **How to hand in** (block for agent briefs; §2 names it):
 
