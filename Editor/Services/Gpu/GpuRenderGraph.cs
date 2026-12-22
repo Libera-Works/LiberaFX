@@ -598,8 +598,9 @@ public static partial class GpuRenderGraph
                 }
                 // Which nodes reach this point is decided by the definitions (places.gpuRender, #121) before
                 // lowering; NodeAvailabilityTests check that every such node has a translation.
-                if (!Translations.TryGetValue(translation.Name, out var translate)) throw translation.Missing();
-                translate(translation);
+                if (Translations.TryGetValue(translation.Name, out var translate)) translate(translation);
+                else if (PackNodes.Link(definition) is { } link) PackOperator(translation, definition, link);
+                else throw translation.Missing();
             }
             return new KernelGraph { Id = renderer.Id.ToString("D"), Stage = KernelStage.Render, Nodes = _nodes, Writes = writes };
         }

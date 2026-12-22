@@ -3,9 +3,9 @@ using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Models.Graph;
 
-/// <summary>A node that is not usable in the place it sits in (#121).</summary>
+/// <summary>A node that is not usable in the place it sits in (#121). <paramref name="Why"/>: what a node pack says of it (#328).</summary>
 public sealed record NodeAvailabilityProblem(GraphNodeSnapshot Node, IReadOnlyList<Guid> Path, NodePlace Place,
-    string? PortType);
+    string? PortType, string? Why = null);
 
 /// <summary>
 /// Which nodes are usable where (#121, docs/design/node-availability.md). The menus, the placement check,
@@ -112,10 +112,13 @@ public static class NodeAvailability
 
     /// <summary>How <paramref name="definition"/> can be used in <paramref name="place"/>: its places, then the value types.</summary>
     public static PlaceUse Use(GraphNodeDefinition definition, NodePlace place) =>
-        definition.Places.Use(place) is var use && use != PlaceUse.Unusable && UncarriedType(definition, place) is null
+        definition.Places.Use(place) is var use && use != PlaceUse.Unusable && UncarriedType(definition, place) is null && PackProblem(definition, place) is null
             ? use : PlaceUse.Unusable;
 
     public static bool IsUsable(GraphNodeDefinition definition, NodePlace place) => Use(definition, place) != PlaceUse.Unusable;
+
+    /// <summary>#328: why an operator of a node pack cannot be computed in <paramref name="place"/>; null for every other node.</summary>
+    private static string? PackProblem(GraphNodeDefinition definition, NodePlace place) => PackNodes.IsGpu(place) ? null : PackNodes.CpuProblem(definition);
 
     /// <summary>The places <paramref name="definition"/> is usable in (data and value types), in declaration order.</summary>
     public static IEnumerable<NodePlace> UsablePlaces(GraphNodeDefinition definition) =>
@@ -149,11 +152,13 @@ public static class NodeAvailability
     public static string? Reason(GraphNodeDefinition definition, NodePlace place)
     {
         if (definition.Places.Use(place) == PlaceUse.Unusable)
-            return $"'{definition.Name}' is not usable in {PlaceName(place)}.";
+            return $"'{definition.Name}' is not usable in {PlaceName(place)}.{(PackProblem(definition, place) is { } gpu ? " " + Sentence(gpu) : "")}";
         return UncarriedType(definition, place) is { } type
             ? $"'{definition.Name}' uses {GraphNodeDefinition.DisplayPortType(type)} values, which {PlaceName(place)} cannot carry."
-            : null;
+            : PackProblem(definition, place) is { } why ? $"'{definition.Name}' is not usable in {PlaceName(place)}. {Sentence(why)}" : null;
     }
+
+    private static string Sentence(string text) => char.ToUpperInvariant(text[0]) + text[1..];
 
     /// <summary>
     /// The nodes of <paramref name="scope"/> (in <paramref name="place"/>, at <paramref name="path"/>) that are not
@@ -168,9 +173,10 @@ public static class NodeAvailability
         {
             if (GraphNodeDefinition.Find(node.Kind) is { } definition && !UnknownNodes.IsUnknown(definition))
             {
-                if (definition.Places.Use(place) == PlaceUse.Unusable)
+                var why = PackProblem(definition, place);
+                if (why is not null || definition.Places.Use(place) == PlaceUse.Unusable)
                 {
-                    yield return new NodeAvailabilityProblem(node, path, place, null);
+                    yield return new NodeAvailabilityProblem(node, path, place, null, why);
                 }
                 else
                 {
@@ -201,7 +207,7 @@ public static class NodeAvailability
         var name = definition?.Name ?? problem.Node.Kind.Value;
         return problem.PortType is { } type
             ? $"'{problem.Node.Name}' ({name}) carries {GraphNodeDefinition.DisplayPortType(type)} values, which {PlaceName(problem.Place)} cannot carry."
-            : $"'{problem.Node.Name}' ({name}) is not usable in {PlaceName(problem.Place)}." + Hint(problem);
+            : $"'{problem.Node.Name}' ({name}) is not usable in {PlaceName(problem.Place)}." + (problem.Why is { } why ? " " + Sentence(why) : Hint(problem));
     }
 
     // What to use instead, where the replacement is not obvious from the place.

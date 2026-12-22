@@ -205,6 +205,7 @@ internal static class ProjectShaderTests
         }
         ProjectNodePacks.Use([], null);
         File.WriteAllBytes(Path.Combine(directory, "plain.lfxp"), SpawnableGroupPackageBinary.Serialize(Compile(project: false)));
+        NodePackCpuTests.WriteFixtures(directory);
     }
 
     /// <summary>

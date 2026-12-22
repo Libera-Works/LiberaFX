@@ -100,6 +100,7 @@ public sealed partial class VfxProgram
             graph = graph with { Connections = graph.Connections.Concat(graph.Nodes
                 .Where(node => node.Kind.Value is "LifecycleRuntimeRemaining" or "LifecycleRuntimeNormalizedAge")
                 .Select(node => new GraphConnectionSnapshot(lifeId, node.Id, "duration"))).ToArray() };
+        graph = PackNodeLowering.Lower(graph); // #328
         var matrixLowering = GraphPolymorphism.LowerWithOutputs(graph, typedMatrices: true);
         var matrixTypes = matrixLowering.MatrixTypes;
         graph = matrixLowering.Graph;

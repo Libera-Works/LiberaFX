@@ -77,6 +77,19 @@ public static class ProjectNodePacks
     internal static UsableOperator? Operator(string name) =>
         name.Contains('/') && !name.StartsWith("libera.", StringComparison.Ordinal) ? Volatile.Read(ref _state).Usable.Value.Values.FirstOrDefault(item => item.Operator.Descriptor.FullName == name) : null;
 
+    /// <summary>#328: the operator that a node of the project is (<c>renderNodes</c>), by the node's full name; null when no pack in use names it.</summary>
+    public static PackNodeLink? Node(string fullName)
+    {
+        var state = Volatile.Read(ref _state);
+        var links = state.Usable.Value.Values.SelectMany(item => item.Operator.RenderNodes, (item, node) => (Operator: item, Node: node))
+            .Where(link => string.Equals(link.Node.Node, fullName, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (links.Length == 0) return null;
+        if (links.Length > 1)
+            throw new InvalidDataException($"The node '{fullName}' is in \"renderNodes\" of two packs: {string.Join(" and ", links.Select(link => link.Operator.Operator.Descriptor.FullName).Order(StringComparer.Ordinal))}.");
+        var name = links[0].Operator.Operator.Descriptor.FullName;
+        return new(links[0].Operator, links[0].Node, state.Found.Value.First(item => item.Pack?.Id == name[..name.IndexOf('/')]).File);
+    }
+
     /// <summary>#326: what the project's own interpreter needs. Empty: the shipped one runs everything.</summary>
     public static IReadOnlyList<ProjectShaderPack> Interpreter()
     {

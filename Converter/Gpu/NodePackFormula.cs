@@ -73,6 +73,7 @@ internal static class NodePackFormula
                 Kernels = [new() { Id = "__formula", Stage = KernelStage.Update, Nodes = [.. values, .. nodes] }]
             };
             if (GpuCompiler.Validate(program) is { Count: > 0 } problems) throw new GpuValidationException([problems[0]]);
+            if (item.Cpu == NodePackCpu.Graph && NodePackCpu.Carries(result) && inputs.All(NodePackCpu.Carries)) NodePackCpu.Require(values, nodes);
             return null;
         }
         catch (GpuValidationException error)
@@ -119,16 +120,21 @@ internal static class NodePackFormula
     }
 
     /// <summary>Replaces the nodes of the project's operators by their formulas, before every other step of the converter.</summary>
-    public static GpuProgram Expand(GpuProgram program)
+    public static GpuProgram Expand(GpuProgram program) =>
+        GpuOperatorNames.AnyFromPacks ? program with { Kernels = [.. Expand(program.Kernels)] } : program;
+
+    /// <summary>#328: the same for the kernel of a Render Graph.</summary>
+    public static KernelGraph Expand(KernelGraph kernel) => GpuOperatorNames.AnyFromPacks ? Expand([kernel])[0] : kernel;
+
+    private static IReadOnlyList<KernelGraph> Expand(IReadOnlyList<KernelGraph> kernels)
     {
-        if (!GpuOperatorNames.AnyFromPacks) return program;
-        foreach (var op in program.Kernels.SelectMany(kernel => kernel.Nodes).Select(node => node.Op).Distinct()
+        foreach (var op in kernels.SelectMany(kernel => kernel.Nodes).Select(node => node.Op).Distinct()
                      .Select(ProjectNodePacks.Operator).OfType<UsableOperator>().Where(op => op.Operator.Lsl is null).OrderBy(item => item.Operator.Descriptor.FullName, StringComparer.Ordinal).ToArray())
         {
             var registration = new GpuLoweringRegistration(GpuLoweringStage.Early, Prefix(op.Operator.Descriptor.FullName), new Handler(op), [op.Operator.Descriptor.Op]);
-            program = program with { Kernels = program.Kernels.Select(kernel => GpuLowering.Run(kernel, registration)).ToList() };
+            kernels = kernels.Select(kernel => GpuLowering.Run(kernel, registration)).ToList();
         }
-        return program;
+        return kernels;
     }
 
     // The order of the ids is the order of the instructions: the name alone decides it, so another pack changes no effect's bytes.

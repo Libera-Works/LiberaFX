@@ -109,6 +109,7 @@
     <Compile Include="..\..\Editor\Models\Graph\RendererCards.cs" Link="Models\RendererCards.cs" />
     <Compile Include="..\..\Editor\Models\Graph\RenderTargets.cs" Link="Models\RenderTargets.cs" />
     <Compile Include="..\..\Editor\Models\Graph\LimitRegistry.cs" Link="Models\LimitRegistry.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\PackNodes.cs" Link="Models\PackNodes.cs" />
     <Compile Include="..\..\Editor\Models\Graph\UnknownNodes.cs" Link="Models\UnknownNodes.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GraphLayers.cs" Link="Models\GraphLayers.cs" />
     <Compile Include="..\..\Editor\Models\Graph\NodePlaces.cs" Link="Models\NodePlaces.cs" />
@@ -158,6 +159,7 @@
     <Compile Include="..\Cpu\RenderGraphCameraWrapLowering.cs" Link="Services\RenderGraphCameraWrapLowering.cs" />
     <Compile Include="..\Cpu\CameraLoweringBuilder.cs" Link="Services\CameraLoweringBuilder.cs" />
     <Compile Include="..\Cpu\HostReadOutputLowering.cs" Link="Services\HostReadOutputLowering.cs" />
+    <Compile Include="..\Cpu\PackNodeLowering.cs" Link="Services\PackNodeLowering.cs" />
     <Compile Include="..\Cpu\TwoPointTransformLowering.cs" Link="Services\TwoPointTransformLowering.cs" />
     <Compile Include="..\Cpu\CameraFollowLowering.cs" Link="Services\CameraFollowLowering.cs" />
     <Compile Include="..\Cpu\OwnerDiscontinuityLowering.cs" Link="Services\OwnerDiscontinuityLowering.cs" />

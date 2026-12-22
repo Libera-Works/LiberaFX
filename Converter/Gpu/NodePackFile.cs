@@ -8,8 +8,16 @@ public sealed record NodePackOperator(string Id, GpuOperationDescriptor Descript
 {
     /// <summary>#326: the shader function that computes it, instead of <see cref="Graph"/>.</summary>
     public string? Lsl { get; init; }
+    /// <summary>#328: what plays it on the CPU: <see cref="NodePackCpu.Graph"/> (its formula), or the type id of a project's custom node in C++.
+    /// Null: only the GPU has it.</summary>
+    public string? Cpu { get; init; }
+    /// <summary>#328: the project's nodes that are this operator, by their full name (<c>Namespace.Kind</c>).</summary>
+    public IReadOnlyList<NodePackNode> RenderNodes { get; init; } = [];
     internal DslExpression Formula { get; init; } = new DslLiteral(0, GpuType.Float, new(0, 0));
 }
+
+/// <summary>A node definition that is one operator. <paramref name="Inputs"/>: its input ports in the operator's order; null when that is their own.</summary>
+public sealed record NodePackNode(string Node, IReadOnlyList<string>? Inputs);
 
 /// <summary>
 /// #323: the definition file of a project's node pack (docs/design/node-pack-contract.md, section 1). It is read whole or refused
@@ -26,7 +34,8 @@ public sealed partial record NodePackFile(string Id, string Version, string File
     public string ContentHash { get; init; } = "";
     private const int MaximumBytes = 4 * 1024 * 1024;
     private static readonly string[] PackKeys = ["schemaVersion", "id", "version", "comment", "operators"];
-    private static readonly string[] OperatorKeys = ["id", "displayName", "typePolicy", "inputs", "minInputs", "maxInputs", "comment", "graph", "lsl"];
+    private static readonly string[] OperatorKeys = ["id", "displayName", "typePolicy", "inputs", "minInputs", "maxInputs", "comment", "graph", "lsl", "cpu", "renderNodes"];
+    private static readonly string[] NodeKeys = ["node", "inputs"];
     private static readonly string[] InputKeys = ["id", "type", "default", "optional", "min", "max"];
 
     // The policies that look at the input types alone, with the inputs they need. The others belong to one built-in operator.
@@ -43,6 +52,8 @@ public sealed partial record NodePackFile(string Id, string Version, string File
     private static partial Regex IdPattern();
     [GeneratedRegex("^[0-9]+(\\.[0-9]+){0,3}([-+][0-9A-Za-z.+-]+)?$")]
     private static partial Regex VersionPattern();
+    [GeneratedRegex("^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)+$")]
+    private static partial Regex NodePattern();
     [GeneratedRegex("^[A-Za-z][A-Za-z0-9]*$")]
     private static partial Regex NamePattern();
 
@@ -99,6 +110,9 @@ public sealed partial record NodePackFile(string Id, string Version, string File
         var comment = Text(root, "comment", path, optional: true) ?? "";
         var operators = List(root, "operators", path).Select(item => Operator(item, path, id!)).ToArray();
         Unique(operators.Select(item => item.Id), "operators", path);
+        if (operators.SelectMany(item => item.RenderNodes.Select(node => (node.Node, item.Id))).GroupBy(link => link.Node, StringComparer.OrdinalIgnoreCase)
+                .FirstOrDefault(group => group.Count() > 1) is { } shared)
+            throw new InvalidDataException($"{path}: the node '{shared.Key}' is in \"renderNodes\" of {string.Join(" and ", shared.Select(link => $"'{link.Id}'"))}; a node is one operator.");
         var pack = operators.ToDictionary(item => item.Id, StringComparer.Ordinal);
         foreach (var item in operators.Where(item => item.Lsl is null)) NodePackFormula.Check(item, pack, $"{path}, operator '{item.Id}'");
         if (operators.All(item => item.Lsl is null)) return new(id!, version!, path, operators) { Comment = comment };
@@ -132,12 +146,29 @@ public sealed partial record NodePackFile(string Id, string Version, string File
         var formula = (DslExpression)new DslLiteral(0, GpuType.Float, new(0, 0));
         try { if (lsl is null) formula = GpuDsl.ParseFormula(graph); }
         catch (GpuValidationException error) { throw new InvalidDataException(NodePackFormula.Message(where, graph, error.Diagnostics[0]), error); }
+        var nodes = item.TryGetProperty("renderNodes", out _) ? List(item, "renderNodes", where).Select(node => Node(node, where)).ToArray() : [];
+        var cpu = Text(item, "cpu", where, optional: true);
+        NodePackCpu.Require(cpu, lsl is not null, nodes, where);
         var fullName = $"{pack}/{id}";
         return new(id, new(GpuOperatorNames.Number(fullName), least, most, policy)
         {
             FullName = fullName, DisplayName = Text(item, "displayName", where, optional: true) ?? id, Inputs = inputs,
             Outputs = NodePackFormula.ResultType(policy) is { } result ? [new("result", result)] : []
-        }, comment, graph) { Formula = formula, Lsl = lsl };
+        }, comment, graph) { Formula = formula, Lsl = lsl, Cpu = cpu, RenderNodes = nodes };
+    }
+
+    private static NodePackNode Node(JsonElement item, string where)
+    {
+        where = $"{where}, \"renderNodes\"";
+        var alone = item.ValueKind == JsonValueKind.String;
+        if (!alone) Keys(item, NodeKeys, where);
+        var name = alone ? item.GetString() : Text(item, "node", where);
+        if (name is not { Length: <= 256 } || !NodePattern().IsMatch(name) || name.StartsWith("LiberaFx.", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException($"{where}: '{name}' is not a node of the project (\"namespace\" and \"kind\" of its definition file, for example Studio.Pulse).");
+        if (alone || !item.TryGetProperty("inputs", out _)) return new(name, null);
+        var ports = List(item, "inputs", where).Select(port => port.ValueKind == JsonValueKind.String && port.GetString() is { Length: > 0 } id ? id
+            : throw new InvalidDataException($"{where}: \"inputs\" of '{name}' are the ids of its input ports.")).ToArray();
+        return new(name, ports);
     }
 
     private static GpuInputDescriptor Input(JsonElement item, string where)

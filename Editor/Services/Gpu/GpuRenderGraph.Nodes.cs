@@ -70,6 +70,12 @@ public static partial class GpuRenderGraph
             for (var index = 0; index < ports.Length; index++) inputs[index] = t.Input(ports[index], t.InputType(ports[index]));
             t.Output(t.Emit(op, inputs));
         };
+        /// <summary>#328: a node of the project that is an operator of a pack; its formula is put in place by GpuRenderKernel.Compile.</summary>
+        private static void PackOperator(Translation t, GraphNodeDefinition definition, PackNodeLink link)
+        {
+            var (inputs, output) = PackNodes.Ports(definition, link);
+            t.Output(t.Emit(output.Type, link.Operator.Descriptor.Op, [.. inputs.Select(input => t.Input(input.Port, input.Type))]));
+        }
         private static Action<Translation> Constant(double value) => t => t.Output(t.Scalar(value));
         /// <summary>Scales by a constant (Degrees to Radians and back).</summary>
         private static Action<Translation> Scale(double factor) => t => t.Output(t.Emit(GpuOp.Mul, t.Input("a"), t.Scalar(factor)));

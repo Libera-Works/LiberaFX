@@ -342,6 +342,12 @@ internal static class Program
             ProjectShaderTests.Run();
             return;
         }
+        if (args is ["--node-pack-cpu"])
+        {
+            InitializeIsolatedUi();
+            NodePackCpuTests.Run();
+            return;
+        }
         if (args is ["--project-shader-timing-fixtures", var projectShaderBenchmark])
         {
             InitializeIsolatedUi();
