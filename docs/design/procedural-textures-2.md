@@ -1,0 +1,277 @@
+# Procedural textures 2: Displace, Curve, one Noise card, no limits (#114, #357, #356)
+
+Status: design, 2026-12-22. Nothing here is built. Section 8 has the questions for the user.
+Builds on [Procedural nodes](procedural-nodes.md) (stages 1 and 2 are built). This design replaces its stages 3 and 4 and
+its limit numbers. The tile and shape nodes of #348 are not built here, but the format has their place.
+
+## In short
+
+- **Displace** takes a finished picture. The compiler asks the picture for its colour at a moved place. Two displacements
+  in a row cost the sum of their parts, not the product. No texture is baked behind the user's back.
+- **Curve** is one node with the F-Curve editor and the F-Curve tables. **Color Ramp** takes any number of keys.
+- **Noise** is one card with a picture list of kinds. Its scale is a whole number, so every kind always tiles.
+- The program gets **one new form**, made once before the first release: no packed bits, no 32 operations, no 4,096 bytes.
+- Registers are reused. A graph that needs more than 32 at one time computes a value again instead of being refused.
+- The CPU preview is compiled from the shader source. The hand-written copy goes away, so nothing is written twice.
+
+**What was measured, and how.** Counts come from small Python programs and from the HLSL compiler (`fxc /O3`, loops
+unrolled). They are instruction counts, **not times**. No GPU time was measured in this step; stage A measures.
+
+## 1. Displace
+
+| Pin or value | Meaning |
+| --- | --- |
+| **Picture** | What is moved: any image, also the result of many nodes |
+| **Map** | How far each place moves. 0.5 does not move |
+| **Strength** | The distance, as a part of the picture's width. Can be wired |
+| **Mask** | Optional. Multiplies Strength; without a wire it is 1 |
+| **Read map as** | *Amount* (red moves along **Direction**, an angle) or *Vector* (red and green move across and up) |
+
+Warp UV stays. It moves coordinates, for graphs that are built from the UV forward.
+
+### How it runs
+
+`Displace(uv) = Picture(uv + (Map(uv) - 0.5) * Strength * Mask(uv))`
+
+The compiler walks the graph backwards from the result and asks each node for its value **at a UV**. For Displace it
+asks Map and Mask at the present UV, adds one *move* step, and asks Picture at the UV that step made. One pair of node
+and UV is computed once. A node that does not depend on the UV (a constant, the particle's age) is shared by all UVs.
+Normal Map uses the same rule with four shifted UVs, so its special loop in the shader goes away.
+
+| Way | For | Against |
+| --- | --- | --- |
+| **Moved UV (chosen)** | Exact at every size. Works in materials with particle values and time. No memory | A picture that is asked at several UVs is computed for each |
+| Bake the picture to a texture | A heavy picture is computed once | Blurry when enlarged, needs memory and a pass, cannot hold particle values |
+| Bake automatically above a cost | Nothing to know | The look changes at a point nobody sees |
+
+Baking stays possible by hand: put the picture into a Procedural Texture and wire it to Texture Sample.
+A Displace of a Texture Sample is only one move and one read.
+
+### What it costs
+
+| Graph | Nodes | Steps that run | Noises |
+| --- | --- | --- | --- |
+| The dark flame: the result of one Displace is the map of the next | 9 | 9 | 2 |
+| One picture displaced twice in a row | 5 | 5 | 3 |
+| The same, with the once and the twice moved picture mixed | 6 | 9 | 5 |
+| The dark flame with a Normal Map | 10 | 41 | 8 |
+| Each picture moved by itself, 4 deep | 5 | 31 | 16 |
+| The same, 8 deep | 9 | 511 | 256 |
+
+So nesting as in the reference video costs **nothing extra**. The cost grows only when one picture is asked at different
+UVs. The last two rows are the bad case: it doubles with each level.
+
+### How the user sees it
+
+- The owner shows a total: *9 steps, 2 noises*. The total counts what runs, not the nodes on the screen.
+- A card that runs more than once says so: *runs 4 times*. Its tooltip names the Displace or Normal Map that asks.
+- The total is weighted (a Gabor is not an Add) with the table in section 3, later with measured times.
+- Yellow is heavy and red is very heavy. Neither stops anything. The tooltip offers *Make this a texture* if the picture
+  has no particle values. Stage A sets the two borders from measured times; a texture baked once gets higher ones.
+
+## 2. Curve and Color Ramp
+
+**Curve** has one input, one curve and one output. It works on each channel. The editor is the F-Curve editor, with the
+input from 0 to 1 on the horizontal axis. Outside the range the end values hold, or the curve repeats.
+
+The tables of #270 fit: 512 samples of 16 bits, the same bake (`GpuCurveTable.Bake`) and the same steps for a hard key.
+Only the storage differs. Materials carry the program in a float texture where packed words do not survive, so each
+level is one whole number in one float: 128 texels for a curve. The lookup keeps its arithmetic and gives the same bits.
+Equal curves in one program share one table. The number of keys has no limit, because the shader never sees keys.
+
+**Color Ramp** has any number of keys (two by default), each with a position, a colour and an alpha. Between keys it is
+*Linear*, *Smooth* (today's look) or *Step*. Keys go to the shader as they are, not as a table: a key's colour can then be wired
+from a parameter, and hard edges stay hard. The shader finds the key by halving, so 16 keys take four looks.
+
+## 3. Noise
+
+One card, **Noise**. The kind is chosen from a list of small pictures. Changing the kind keeps the shared values.
+
+| Value | For | Meaning |
+| --- | --- | --- |
+| **Scale** | All | Cells across the picture: a **whole number** of 1 or more. A wired value is rounded |
+| **Stretch** | All | Off: one Scale. On: one each for across and up |
+| **Seed** | All | A number, and a pin. Particle Seed wired here gives each particle its own noise |
+| **Scroll** | All | Whole turns across and up, and the seconds they take. The end meets the start |
+| **Octaves, Gain** | fBm, Turbulence, Ridged | How many layers, and how strong each next one is |
+| **Distance** | Worley | Euclidean, Manhattan or Chebyshev |
+| **Angle, Frequency, Spread** | Gabor | Direction of the waves, how many in a cell, how much the direction varies |
+
+All results are 0 to 1. The signed kinds have their middle at 0.5, which is where Displace does not move.
+Presets are starting values of this card and of small graphs: Clouds, Warped clouds, Billow, Wisps, Ridges, Stone, Cells.
+The card shows its picture as 2 × 2 tiles on request, and can save it as PNG.
+
+### Which kinds go into the shader
+
+The catalogue has 16 names. Fifteen are formulas and go in, as seven functions. **Blue** is not a formula but a ranked
+picture. It is bundled as an image, and choosing it makes a Texture Sample.
+
+| Names | Function | Hashes | Instructions | Compared with Perlin |
+| --- | --- | --- | --- | --- |
+| White | White | 1 | 28 | 0.3 |
+| Value | Value | 4 | 82 | 0.8 |
+| Perlin | Perlin (any direction, not 8) | 4 | 97 | 1 |
+| Simplex | Simplex | 3 | 98 | 1 |
+| Worley F1, F2, F2 − F1, Voronoi cells, other distances | Cells, 3 × 3 | 9 | 211 | 2.2 |
+| Voronoi borders (exact) | Cells with a second pass | 18 | 287 | 3 |
+| fBm, Turbulence, Ridged multifractal, 6 octaves | Octaves of Perlin | 24 | 567 | 6 |
+| Gabor, 4 waves in each of 9 cells | Gabor | 72 | 1,061 | 11 |
+
+- **Cells must search far enough.** With 3 × 3 cells, 0.003% of 60,000 places have a wrong F1, 0.013% a wrong F2 and 0.025% a
+  wrong border, by up to 0.1. In a large picture these are visible specks. Always searching 5 × 5 costs 505 and 726 instructions. So the outer
+  ring is searched only where the second nearest point is farther than the ring. That needs proof in stage N: equal to 7 × 7.
+- **One hash gives both coordinates of a cell's point** (16 bits each). Today it takes two.
+- **Sine and cosine** come from `LiberaMath.lsl`, so the picture does not depend on the GPU's own sine.
+- **Curl** stays a node of its own and uses the new Octaves.
+
+### Tiling
+
+The hash wraps its cell at Scale, for each axis. Octaves turn by the whole-number matrix (2, −1; 1, 2).
+A check of 4,000 places showed that this is **not enough for a stretched noise**: turned in cells, Scale 8 × 2 has a jump of
+0.54 at the upper edge. Turning the UV before the scale tiles, but each octave then stretches in another direction.
+So a stretched noise doubles its octaves without turning, each with its own shift and seed. It tiles for every pair of scales.
+Simplex needs an even Scale to tile; an odd one is raised by one and the card says so.
+
+## 4. No limit on operations: the new form
+
+One change for everything in this document, before the first release. The version number starts at 1 again and there is no
+reader for the old form, as decided for the formats before.
+
+### The program
+
+A list of rows of four numbers: a header, the steps, then the constants. All engines and Core read the same rows.
+
+| Row | x | y | z | w |
+| --- | --- | --- | --- | --- |
+| Step, first | Operation | Destination register | Input A | Input B |
+| Step, second | Input C | Input D | First own constant | Variant (kind of noise, way of mixing) |
+
+- **An input** of 0 or more is a register. A negative one is a constant row: −1 is row 0. So any value of any
+  node can be wired inside the graph, and an Add with a number needs no extra step.
+- **Every number in a step is whole and below 2^24.** It survives a float texture, so Unreal and Godot need no
+  packing: the 6 bits are gone. A seed of 32 bits is a constant of two halves.
+- **Maths operations use the numbers of the shared operation table.** Image operations start at 1,024.
+- **An operation may write two registers** next to each other. The operation number says so; none does at first.
+- **Constants** hold the nodes' values, ramp keys and curve tables. A wire from the effect graph writes its constant row.
+  Copies of a node made for a moved UV read the same row, so a wired value is written once.
+- **In a material** the rows lie in a float texture 256 wide. A step reads two texels and its constants, where today
+  every operation reads four. The plan's proposal B wanted the particle program's packet here. Its packed words do not survive
+  the float texture, and it loads a colour as four words. What is shared is the operations' code and numbers.
+
+### Registers
+
+| Measured | Result |
+| --- | --- |
+| 184 image graphs in the bundled samples (some samples hold one twice) | At most 22 operations and **4** registers at one time |
+| Random graph of 120 nodes, all used | 158 steps, 28 registers |
+| Random graph of 300 nodes, all used | 369 steps, 55 registers |
+
+The compiler gives a register back after its last use and computes the hungriest input first. Both shaders keep 32
+registers, about what they reserve today, so a light graph pays nothing new.
+
+Above 32 the compiler **drops a value and computes it again**. The 300-node graph then runs 457 steps instead of 369.
+With 16 registers it would run 11,240, so 32 is the right size. The alternative is a second shader with 128 registers. For Unreal that means
+24 more material assets. The texture bake is one kernel for each engine, so it gets the 128 variant as well.
+
+### Limits
+
+| Limit | Today | New |
+| --- | --- | --- |
+| Operations | 32 | None. A file is refused as broken above 65,536 rows |
+| Program size | 4,096 bytes | The same guard: 1 MiB |
+| Octaves | 8 | None in the editor. Above the point where a cell is smaller than a pixel the card says that more change nothing |
+| Texture size | 16 to 1,024 | 16 to 8,192, with its memory shown (8,192 is 512 MiB at 16 bits a channel) |
+| Images in one material | 4 | 16 as the target, in its own stage: each engine must be checked. More than the engine has stops the **export** |
+
+A bake that would hold the GPU too long is split into bands over several submissions. This is needed: a very large program in one
+dispatch can make the system reset the graphics driver. Bands cannot help a material, so its red mark says it plainly.
+
+## 5. Places for tiles and shapes (#348)
+
+Every cell operation returns one row in the same order. This holds for the Noise card's Cells and for #348's hexagons, bricks,
+triangles and rhombuses:
+
+| x | y | z, w |
+| --- | --- | --- |
+| Distance (for tiles: to the edge, in cells) | Random value of the cell, 0 to 1 | Centre of the cell, in UV |
+
+- The node shows them as outputs: **Distance**, **Cell value**, **Centre** and **Cell UV**. The compiler makes Cell UV from the
+  UV and the centre with one step, so it needs no room. An output without a wire costs nothing.
+- The centre is not wrapped. A cell on the seam has its centre at 1.02 on one side and 0.02 on the other. A tiling
+  picture has the same colour at both.
+- **Shapes** (polygon, star) return Distance the same way and leave the rest 0.
+- **Hexagons on a sphere** need a direction as input and a centre of three numbers. That operation writes two registers.
+- **Thin lines without flicker** need the size of a pixel in UV. Pixels cannot ask for it inside the loop, so
+  it is taken once before the loop. A new operation, **Pixel Size**, reads it. In a bake it is 1 / resolution. After a Displace it is an estimate.
+
+So #348 adds operation numbers and code, and no change of the form.
+
+## 6. One source for the shader and the CPU
+
+`Core/Source/Gpu/GpuReference.cmake` already compiles shader text as C++. The interpreter and the noises go the same way.
+`LbProceduralPixel.cpp` keeps the check of a program and the entry points; its copy of every operation goes. Editor preview,
+Point Texture and tests then run the shader's own text. An engine SDK has no `.lsl` files, so the generated C++ is shipped with it.
+
+## 7. Stages
+
+Each stage lands alone with green tests. A letter is one agent's work. Engine smokes and timings run through LocalCi.
+
+| Stage | What | Files | Waits for |
+| --- | --- | --- | --- |
+| **0** Contract | The row form in `Procedural.h`, this document's numbers, a fixture program as bytes. Small, reviewed first | `Core/include/liberafx/renderer/Procedural.h`, `Tests/Fixtures` | Batch 14 |
+| **A** Form, shader side | New interpreter, reader in Core, CPU from the source, three engine loaders, 128 variant, bands. Pictures stay equal to today | `PixelInterpreter.lsl`, snippets, `RenderTargetSprite`, `LbProceduralAdapter.h`, `LbParticleMaterial.h`, `LbProceduralPixel.cpp`, `LbPointRule.cpp`, the engines' `Procedural` folders | 0 |
+| **B** Form, compiler | Asking at a UV, constants, registers, computing again, Normal Map without its loop | `ProceduralPixelCompilation.cs`, `ProceduralDefinitionWriter.cs`, new `Converter/Cpu/Pixel*.cs` | 0 |
+| **N** Noise functions | The seven functions in a new file, with tests as C++ | New `Core/Shared/Shaders/Procedural/PixelNoise.lsl`, `Core/tests/Procedural` | Nothing |
+| **E** Editor parts | Picture list, ramp editor with many keys, curve on a card, 2 × 2 tiles, PNG, cost marks (first with made-up numbers) | `Editor/Views/Procedural`, new view files | Nothing |
+| **A + B** join | One merge; measured times set 32 registers and the two cost borders | | A, B |
+| **C** Displace and Curve | Two nodes, and the ramp with many keys | `ImageNodeCatalog.cs`, `ProceduralResourceSchema.cs`, node JSON, interpreter | A + B |
+| **D** Noise card | The node, presets, seed pin, scroll; the old six noise nodes convert once and go | The same catalogue files, `PixelNoise.lsl` import, `Tools/Convert-ProceduralGraphs.py`, samples | A + B, N |
+| **F** Limits | 8,192 textures, `Limits.json`, texts, the docs page | `Limits.json`, `ProceduralResourceSchema.cs`, engine texture creation | A + B |
+| **G** Images | 16 images in one material; Unreal materials are rebuilt once | Snippets, engine binding code, 24 `M_Procedural_*` assets | A + B |
+| **H** Dark flame | The sample, its film and page | Samples, docs | C, D |
+
+**In parallel:** 0 alone first, then **A, B, N and E** together. A can be split again after its shader part: one agent for each engine loader.
+After the join **C, D, F and G** run together. C, D and F all touch `ProceduralResourceSchema.cs` and the node
+catalogue, so C's first commit adds the empty entries for all three. H is last. Tiles and shapes (#348) can start after the join.
+Before stage A, rebase over the instance fields of #326 and #340 in the interpreter and the generated files.
+
+### Tests
+
+| Test | What must hold |
+| --- | --- |
+| Old look | Stage A + B: the pictures of all bundled samples before and after are equal, within the tolerance the smokes have today |
+| Equal pictures | One fixture with every operation, every noise kind, and Displace in Displace: Unreal, Unity, Godot and the CPU give one picture, as a texture and as a material |
+| Both edges | Each noise kind × Scale 1, 2, 3, 7, 16 × stretched or not × 1 and 6 octaves: the value at u and u + 1, and at v and v + 1, is equal at 4,000 places |
+| Scroll | The picture at the start and after the given seconds is equal |
+| Cells | Distances equal a 7 × 7 search |
+| Compiler | Step and noise counts of the table in section 1. A graph of 300 nodes gives one result with 8, 32 and 128 registers |
+| Broken files | A register, constant row or operation out of range, a loop, a program above the guard: refused with an error, in Core |
+| Speed | `LocalCi measure`: samples of today are not slower in any engine, and the shaders' compile time does not grow noticeably |
+
+**If compile time grows:** Gabor goes first out of the materials' shader and stays in the bake. A large body in this loop
+once cost minutes (#195), and Gabor is the largest.
+
+**The proof:** the dark flame from the reference video, built from nodes a user has: Stripes → Curve, displaced by Perlin
+noise; that picture is the map that displaces Worley cells; a Linear gradient → Curve is the mask; a Color Ramp with
+more than three keys gives the dark core and the bright rim.
+
+## 8. Questions for the user
+
+**Q1. How does Displace get its picture?** (a, recommended) At a moved UV, never baked automatically; (b) baked above a cost.
+Why: exact, works in materials, and nesting costs nothing extra.
+
+**Q2. What happens with a Scale that is not whole?** (a, recommended) The field takes whole numbers and a wired value is
+rounded, so every noise always tiles; (b) a switch *Tiles* that can be turned off. Why: one rule, no seams by accident. The cost: a wire cannot zoom
+smoothly. Transform UV still can.
+
+**Q3. What happens above 32 registers in a material?** (a, recommended) A value is computed again; (b) a second shader with
+128 registers. Why: no bundled graph needs more than 4, and (b) doubles Unreal's 24 materials.
+
+**Q4. Do all fifteen formulas go into materials too?** (a, recommended) Yes, with the cost shown, and Gabor only in textures if
+the shaders compile too slowly; (b) the heavy ones only in textures from the start.
+
+**Q5. May the script convert the old noise nodes in the frozen past assets once?** (a, recommended) Yes. Their recorded results
+change, because the noises look different; the tests record them anew; (b) no, take these files out of the test. The answer to P4
+covered one other change only.
+
+**Q6. The largest Procedural Texture?** (a, recommended) 8,192 with the memory shown; (b) 4,096.

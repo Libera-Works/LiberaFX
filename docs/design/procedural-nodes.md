@@ -1,7 +1,8 @@
 # Procedural nodes: one graph for textures, materials and, later, geometry (#114, #192)
 
 Status: plan, 2026-12-20. Stages 1 and 2 are built. Section 8 has the questions for the user and the answers; only P5 and
-P7 have no recorded answer.
+P7 have no recorded answer. Stages 3 and 4 and the limits are designed anew in
+[Procedural textures 2](procedural-textures-2.md).
 Builds on [procedural resources](../procedural-resources.md), [node availability](node-availability.md),
 [shared contracts](shared-contracts.md) (one operation table, node packs) and
 [Point Sets & Attributes](point-sets-attributes.md).
