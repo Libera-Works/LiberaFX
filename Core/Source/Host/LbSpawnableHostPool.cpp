@@ -229,16 +229,13 @@ Result SpawnableHost::resetForPoolReuse() noexcept
     host.childGameHead=host.childGameCount=0;
     host.pendingForceEvents.clear(); host.ownerNotices.clear();
     host.retiredCpuEvents.clear(); host.scheduledRoutes.clear();
-    host.time=-1; host.rootAge=host.frameDelta=0;
+    host.time=-1; host.rootScope={}; host.frameDelta=0;
     host.realElapsed=host.effectElapsed=host.realFrameDelta=0; host.realTicks=host.effectTicks=0; host.timeScale=1; host.fixedInputTicks=host.fixedPendingTicks=host.fixedDroppedTicks=0; host.fixedInputDelta=0; host.fixedStepsLast=0; host.fixedStarted=false; host.fixedStepValues.clear(); host.fixedStepTimes.clear();
     host.renderInterpolation=kLbRenderInterpolationDefault; // #250: the next user starts from the default
     host.coordinateBasis={}; host.quality={}; host.retiredDrops={}; host.resetStatistics();
     host.nextToken=host.nextScopeTag=1; host.currentOwnerTag=0;
     host.activeCpuParticles=nullptr;
-    host.started=host.rootEnding=host.rootFinished=host.rootStopped=false;
-    host.rootEmissionEnd=host.finishDeadline=host.rootIdleSince=std::numeric_limits<double>::infinity();
-    host.finishStart=host.finishRequestedAt=host.finishLength=0;
-    host.rootDestroySent=host.pendingPump=host.rootForced=false;
+    host.started=host.pendingPump=false;
     host.failure=Result::Ok; host.topologyOutputQuarantined=false;
     host.debugGeneration=generation; host.topologyEpoch=1;
     host.topologyCaptureSequence=host.topologyCaptureToken=0;

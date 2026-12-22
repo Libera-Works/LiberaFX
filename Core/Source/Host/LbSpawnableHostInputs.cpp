@@ -54,7 +54,7 @@ auto SpawnableHost::setNodeParameters(const host::ParameterDeltaUpdate *updates,
   {
     return Result::Busy;
   }
-  if (impl_->rootForced || !impl_->rootInstance)
+  if (impl_->rootScope.forced || !impl_->rootInstance)
   {
     return Result::NotReady;
   }
@@ -402,9 +402,9 @@ auto SpawnableHost::timeSnapshot() const noexcept -> EffectTimeSnapshot {
   // #147: a fixed-step effect reports the engine's time and delta as real time (what the next advance continues
   // from); effect time and delta are the simulation's.
   if (impl_->packageData.fixedStepRate != 0 && impl_->fixedStarted)
-    return {ticks::secondsFromTicks(impl_->fixedInputTicks), impl_->rootAge, impl_->fixedInputDelta, impl_->frameDelta,
+    return {ticks::secondsFromTicks(impl_->fixedInputTicks), impl_->rootScope.age, impl_->fixedInputDelta, impl_->frameDelta,
         impl_->timeScale};
-  return {impl_->realElapsed, impl_->rootAge, impl_->realFrameDelta, impl_->frameDelta, impl_->timeScale};
+  return {impl_->realElapsed, impl_->rootScope.age, impl_->realFrameDelta, impl_->frameDelta, impl_->timeScale};
 }
 auto SpawnableHost::fixedStepInfo() const noexcept -> FixedStepInfo {
   const auto rate = impl_->packageData.fixedStepRate;
@@ -436,8 +436,7 @@ auto SpawnableHost::dispatchSignalImpl(const std::uint8_t nodeId[16]) -> Result 
   if (!nodeId || !isNonzero(nodeId)) {
     return Result::InvalidArgument;
   }
-  if (!host.started || host.rootEnding || host.rootFinished ||
-      host.rootStopped) {
+  if (!host.started || !host.rootScope.takesSignals()) {
     return Result::NotReady;
   }
   if (host.failure != Result::Ok) {
@@ -449,26 +448,26 @@ auto SpawnableHost::dispatchSignalImpl(const std::uint8_t nodeId[16]) -> Result 
     return bound;
   }
   auto result =
-      host.rootInstance->setTimeContext(host.rootAge, host.frameDelta, host.realTimeAt(host.rootAge),
-          host.realTimeAt(host.rootAge), host.realFrameDelta);
+      host.rootInstance->setTimeContext(host.rootScope.age, host.frameDelta, host.realTimeAt(host.rootScope.age),
+          host.realTimeAt(host.rootScope.age), host.realFrameDelta);
   if (result == Result::Ok) {
-    result = host.lifecycle->validateSignalTime(host.rootAge);
+    result = host.lifecycle->validateSignalTime(host.rootScope.age);
   }
   if (result == Result::Ok) {
-    result = host.rootInstance->dispatchSignal(nodeId, host.rootAge,
+    result = host.rootInstance->dispatchSignal(nodeId, host.rootScope.age,
                                                host.options.instructionBudget);
   }
   if (result == Result::Ok) {
-    result = host.pump(host.rootAge);
+    result = host.pump(host.rootScope.age);
   }
   if (result == Result::Ok) {
-    result = host.dispatchScheduled(host.rootAge);
+    result = host.dispatchScheduled(host.rootScope.age);
   }
   if (result == Result::Ok) {
-    result = host.beginAutoEnd(host.rootAge);
+    result = host.beginAutoEnd(host.rootScope.age);
   }
   if (result == Result::Ok) {
-    result = host.notifyOwnerDestroy(host.rootAge);
+    result = host.notifyOwnerDestroy(host.rootScope.age);
   }
   if (result == Result::Ok) {
     result = host.finishIfQuiescent();
@@ -515,8 +514,7 @@ auto SpawnableHost::fireGameSignalImpl(const char *name, const double *values,
   if (!host.gameIo) {
     return Result::NotReady;
   }
-  if (!host.started || host.rootEnding || host.rootFinished ||
-      host.rootStopped) {
+  if (!host.started || !host.rootScope.takesSignals()) {
     return Result::NotReady;
   }
   if (host.failure != Result::Ok) {
@@ -531,26 +529,26 @@ auto SpawnableHost::fireGameSignalImpl(const char *name, const double *values,
     return Result::QueueRejected;
   }
   auto result =
-      host.rootInstance->setTimeContext(host.rootAge, host.frameDelta);
+      host.rootInstance->setTimeContext(host.rootScope.age, host.frameDelta);
   if (result == Result::Ok) {
-    result = host.lifecycle->validateSignalTime(host.rootAge);
+    result = host.lifecycle->validateSignalTime(host.rootScope.age);
   }
   if (result == Result::Ok) {
-    result = host.gameIo->fireSignal(name, values, width, host.rootAge,
+    result = host.gameIo->fireSignal(name, values, width, host.rootScope.age,
                                      host.options.instructionBudget);
     if (result == Result::Ok && values) ++host.valuedSignalFirings;
   }
   if (result == Result::Ok) {
-    result = host.pump(host.rootAge);
+    result = host.pump(host.rootScope.age);
   }
   if (result == Result::Ok) {
-    result = host.dispatchScheduled(host.rootAge);
+    result = host.dispatchScheduled(host.rootScope.age);
   }
   if (result == Result::Ok) {
-    result = host.beginAutoEnd(host.rootAge);
+    result = host.beginAutoEnd(host.rootScope.age);
   }
   if (result == Result::Ok) {
-    result = host.notifyOwnerDestroy(host.rootAge);
+    result = host.notifyOwnerDestroy(host.rootScope.age);
   }
   if (result == Result::Ok) {
     result = host.finishIfQuiescent();
@@ -572,7 +570,7 @@ auto SpawnableHost::setGamePropertyImpl(const char *name, const double *values,
   if (impl_->strictTopologyMutationBlocked()) {
     return Result::Busy;
   }
-  if (impl_->rootForced) return Result::NotReady;
+  if (impl_->rootScope.forced) return Result::NotReady;
   return impl_->gameIo ? impl_->gameIo->setProperty(name, values, width)
                        : Result::NotReady;
 }
@@ -794,7 +792,7 @@ auto SpawnableHost::setOwnerMatrix(const double *values, std::size_t width)
   auto converted = std::array<double, 16>{};
   const auto result = convertCoordinates(impl_->coordinateBasis, SpatialValueKind::Transform, false, lanes.data(), 16, converted.data());
   if (result != Result::Ok) return result;
-  if (impl_->rootForced) return Result::NotReady;
+  if (impl_->rootScope.forced) return Result::NotReady;
   // The Post Process falloffs use the owner even when no node reads the Owner Matrix (absolute, like the camera).
   impl_->ownerMatrix = converted;
   // The first owner before the start fixes the origin at its translation (decision 2: never rebased), for an

@@ -121,13 +121,13 @@ auto SpawnableHost::setFrozen(bool frozen) noexcept -> Result
 }
 auto SpawnableHost::frozen() const noexcept -> bool { return impl_->gameFrozen; }
 
-auto SpawnableHost::stopped() const noexcept -> bool { return impl_->rootStopped; }
+auto SpawnableHost::stopped() const noexcept -> bool { return impl_->rootScope.stopped; }
 
 auto SpawnableHost::stopWithSignal(const char *signal, StopOutcome &outcome) noexcept -> Result
 {
     auto &host = *impl_;
     outcome = StopOutcome::Killed;
-    if (host.rootStopped || host.rootFinished) return Result::NotReady;
+    if (host.rootScope.ended()) return Result::NotReady;
     const auto named = signal && *signal;
     // Only a Signal input without a value can be sent by name alone; any other answer means the effect has no way to
     // hear it, so it is killed.
@@ -138,7 +138,7 @@ auto SpawnableHost::stopWithSignal(const char *signal, StopOutcome &outcome) noe
         outcome = StopOutcome::AlreadySignalled;
         return Result::Ok;
     }
-    if (host.rootEnding)
+    if (host.rootScope.ending)
     {
         // Already ending on its own: nothing to send, it finishes as it is.
         outcome = StopOutcome::AlreadySignalled;

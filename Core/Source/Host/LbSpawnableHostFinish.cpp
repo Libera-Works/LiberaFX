@@ -29,22 +29,22 @@ auto SpawnableHost::finishImpl(double seconds) -> Result {
   }
   auto operation = OwnerOperation(host.operationActive);
   host.invalidateTopologyEpoch();
-  if (!host.started || host.rootStopped) {
+  if (!host.started || host.rootScope.stopped) {
     return Result::NotReady;
   }
   if (host.failure != Result::Ok) {
     return host.failure;
   }
-  if (host.rootFinished) {
+  if (host.rootScope.finished) {
     return Result::Ok;
   }
   const auto timed = seconds >= 0 && std::isfinite(seconds);
   if (host.quality.finish.requested && !timed) {
     return Result::Ok;
   }
-  auto result = host.beginFinish(host.rootAge, timed ? seconds : std::numeric_limits<double>::infinity(), true);
+  auto result = host.beginFinish(host.rootScope.age, timed ? seconds : std::numeric_limits<double>::infinity(), true);
   if (result == Result::Ok) {
-    result = host.notifyOwnerDestroy(host.rootAge);
+    result = host.notifyOwnerDestroy(host.rootScope.age);
   }
   if (result == Result::Ok) {
     result = host.finishIfQuiescent();
@@ -56,48 +56,48 @@ auto SpawnableHost::finishImpl(double seconds) -> Result {
 // clock; it can only bring the end nearer. requested: the game called Finish, also when the effect already ends by
 // itself: from here no child of a GPU event is born, so only what lives now is waited for.
 auto SpawnableHost::Impl::beginFinish(double at, double seconds, bool requested) -> Result {
-  const auto first = !rootEnding;
-  if (!rootEnding) {
+  const auto first = !rootScope.ending;
+  if (!rootScope.ending) {
     const auto result = lifecycle->requestNaturalEnd();
     if (result != Result::Ok) {
       return result;
     }
-    rootEnding = true;
-    markRootEmissionEnd(at);
-    finishStart = at;
+    rootScope.ending = true;
+    rootScope.closeEmission(at);
+    rootScope.finishStart = at;
   }
   const auto newlyRequested = requested && !quality.finish.requested;
   if (newlyRequested) {
     quality.finish.requested = true;
-    finishRequestedAt = at;
+    rootScope.finishRequestedAt = at;
   }
   if (first || newlyRequested) {
     // How long the root's own particles can still live: Progress runs over it when no time is given. Instances of
     // Spawnable Groups are not counted, and neither are GPU particles without a known longest lifetime.
-    const auto length = std::max(rootGpuEnd() - finishStart,
-        cpuParticles ? at - finishStart + cpuParticles->longestRemainingLife() : 0.0);
-    finishLength = first ? length : std::min(finishLength, length);
+    const auto length = std::max(rootGpuEnd() - rootScope.finishStart,
+        cpuParticles ? at - rootScope.finishStart + cpuParticles->longestRemainingLife() : 0.0);
+    rootScope.finishLength = first ? length : std::min(rootScope.finishLength, length);
   }
   if (std::isfinite(seconds)) {
     const auto deadline = ticks::add(at, ticks::snapDuration(seconds));
-    const auto firstTime = !std::isfinite(finishDeadline);
-    if (deadline < finishDeadline) {
-      finishDeadline = deadline;
-      const auto length = deadline - finishStart;
-      finishLength = firstTime ? length : std::min(finishLength, length);
+    const auto firstTime = !std::isfinite(rootScope.deadline);
+    if (deadline < rootScope.deadline) {
+      rootScope.deadline = deadline;
+      const auto length = deadline - rootScope.finishStart;
+      rootScope.finishLength = firstTime ? length : std::min(rootScope.finishLength, length);
     }
   }
   return publishFinishState(at);
 }
 
 void SpawnableHost::Impl::updateFinishState(double at) noexcept {
-  if (!rootEnding) {
+  if (!rootScope.ending) {
     return;
   }
   auto &state = quality.finish;
   state.active = true;
-  state.time = std::max(0.0, at - finishStart);
-  state.progress = at >= finishDeadline ? 1.0 : finishLength > 0 ? std::min(state.time / finishLength, 1.0) : 0.0;
+  state.time = std::max(0.0, at - rootScope.finishStart);
+  state.progress = at >= rootScope.deadline ? 1.0 : rootScope.finishLength > 0 ? std::min(state.time / rootScope.finishLength, 1.0) : 0.0;
 }
 
 // Between frames: what runs before the next one (Owner Destroy, On Destroy) already reads that the effect is finishing.
@@ -118,11 +118,11 @@ auto SpawnableHost::Impl::publishFinishState(double at) -> Result {
 // When the last GPU particle at the root is gone, as far as that is known. An effect that ends by itself still has the
 // children of GPU events to come; after Finish none is born, so only the particles that live at the call count.
 auto SpawnableHost::Impl::rootGpuEnd() const noexcept -> double {
-  const auto all = std::min(rootEmissionEnd, rootIdleSince) + packageData.rootGpuLifetime;
+  const auto all = std::min(rootScope.emissionEnd, rootScope.idleSince) + packageData.rootGpuLifetime;
   if (!quality.finish.requested) {
     return all;
   }
-  const auto living = finishRequestedAt + packageData.rootGpuFinishLifetime;
+  const auto living = rootScope.finishRequestedAt + packageData.rootGpuFinishLifetime;
   return packageData.rootGpuLifetimeKnown ? std::min(all, living) : living;
 }
 
@@ -139,10 +139,10 @@ auto SpawnableHost::Impl::instanceLeadsOn() const noexcept -> bool {
 // GPU particles at the root, which the CPU cannot count: they are waited for as long as they can live. Without a known
 // bound only the time given to Finish keeps them.
 auto SpawnableHost::Impl::waitsForRootGpu() const noexcept -> bool {
-  if (packageData.rootGpu && !packageData.rootGpuFinishLifetimeKnown && std::isfinite(finishDeadline)) {
-    return rootAge < finishDeadline;
+  if (packageData.rootGpu && !packageData.rootGpuFinishLifetimeKnown && std::isfinite(rootScope.deadline)) {
+    return rootScope.age < rootScope.deadline;
   }
-  return packageData.rootGpu && rootAge < rootGpuEnd();
+  return packageData.rootGpu && rootScope.age < rootGpuEnd();
 }
 
 // The time given to Finish is over: what is still left ends without a natural Destroy of its own. Instances leave as
@@ -150,7 +150,7 @@ auto SpawnableHost::Impl::waitsForRootGpu() const noexcept -> bool {
 auto SpawnableHost::Impl::dropRemainingWork() -> Result {
   auto result = runCpuGroup();
   if (result == Result::Ok) {
-    result = pump(rootAge);
+    result = pump(rootScope.age);
   }
   for (const auto &state : templates) {
     if (result == Result::Ok && (state->pool->activeCount() != 0 || !state->instances.empty())) {
@@ -158,9 +158,9 @@ auto SpawnableHost::Impl::dropRemainingWork() -> Result {
     }
   }
   if (result == Result::Ok) {
-    result = pump(rootAge);
+    result = pump(rootScope.age);
   }
-  if (result != Result::Ok || rootForced) {
+  if (result != Result::Ok || rootScope.forced) {
     return result;
   }
   scheduledRoutes.clear();

@@ -25,8 +25,8 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame) const {
   const auto instance = reinterpret_cast<std::uintptr_t>(this);
   // #144 stage 5: everything this effect adds crosses into the frame's Field space with O - F (double).
   const auto offset = host.fieldOffset(frame);
-  if (host.cpuParticles && !host.rootFinished && host.cpuParticles->usesWorldFields())
-    host.cpuParticles->captureWorldFields(frame, instance, host.rootAge, nullptr, offset.data());
+  if (host.cpuParticles && !host.rootScope.finished && host.cpuParticles->usesWorldFields())
+    host.cpuParticles->captureWorldFields(frame, instance, host.rootScope.age, nullptr, offset.data());
   // Local Fields (#120): a child's scope ages, nearest first up to the root, by the parent instance chain
   // (a child's ownerTag is its parent instance's scopeTag).
   // The scratch vectors are reserved at pool preparation, so this does not allocate per frame.
@@ -55,18 +55,18 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame) const {
     for (const auto &state : host.templates)
       for (const auto &child : state->instances)
         if (child.cpuParticles && child.cpuParticles->usesWorldFields()) {
-          scopeTimes.assign(1, ticks::elapsedSeconds(host.rootAge, child.start));
+          scopeTimes.assign(1, ticks::elapsedSeconds(host.rootScope.age, child.start));
           auto owner = findOwner(child.ownerTag);
           for (std::size_t depth = 0; owner && depth < Impl::kLbMaxScopeDepth; ++depth) {
-            scopeTimes.push_back(ticks::elapsedSeconds(host.rootAge, owner->start));
+            scopeTimes.push_back(ticks::elapsedSeconds(host.rootScope.age, owner->start));
             owner = findOwner(owner->ownerTag);
           }
-          scopeTimes.push_back(host.rootAge);
-          child.cpuParticles->captureWorldFields(frame, instance, ticks::elapsedSeconds(host.rootAge, child.start), &scopeTimes,
+          scopeTimes.push_back(host.rootScope.age);
+          child.cpuParticles->captureWorldFields(frame, instance, ticks::elapsedSeconds(host.rootScope.age, child.start), &scopeTimes,
                                                  offset.data());
         }
   }
-  if (host.rootFinished) return;
+  if (host.rootScope.finished) return;
   for (const auto &gpu : host.gpuFieldSources) {
     gpu->collected = false;
     // #153: transformed straight into the frame's recycled source buffers (no per-host staging copy).
@@ -239,11 +239,11 @@ void SpawnableHost::bindWorldFields(world_field::Frame *frame) {
   // with O - F.
   const auto offset = frame ? host.fieldOffset(*frame) : world_field::kLbIdentity;
   if (host.cpuParticles && host.cpuParticles->usesWorldFields())
-    host.cpuParticles->bindWorldFields(frame, instance, host.rootAge, offset.data());
+    host.cpuParticles->bindWorldFields(frame, instance, host.rootScope.age, offset.data());
   for (auto &state : host.templates)
     for (auto &child : state->instances)
       if (child.cpuParticles && child.cpuParticles->usesWorldFields())
-        child.cpuParticles->bindWorldFields(frame, instance, host.rootAge, offset.data());
+        child.cpuParticles->bindWorldFields(frame, instance, host.rootScope.age, offset.data());
 }
 
 auto SpawnableHost::setCoordinateBasis(const CoordinateBasis& basis) -> Result {
@@ -292,7 +292,7 @@ auto SpawnableHost::stopImpl() -> Result {
   host.invalidateTopologyEpoch();
   host.clearTopologyCapture();
   host.clearTopologyCoordinators();
-  if (host.rootStopped) {
+  if (host.rootScope.stopped) {
     return Result::NotReady;
   }
   for (const auto &state : host.templates) {
@@ -304,14 +304,14 @@ auto SpawnableHost::stopImpl() -> Result {
       return result;
     }
   }
-  auto result = host.pump(host.started ? host.rootAge : 0);
+  auto result = host.pump(host.started ? host.rootScope.age : 0);
   if (result != Result::Ok) {
     if (host.options.cpuTopologyJournal) {
       host.failure = result;
     }
     return result;
   }
-  if (host.started && !host.rootFinished) {
+  if (host.started && !host.rootScope.finished) {
     result = host.lifecycle->stop();
     if (result != Result::Ok) {
       if (host.options.cpuTopologyJournal) {
@@ -327,7 +327,7 @@ auto SpawnableHost::stopImpl() -> Result {
   {
     host.cpuParticles->clear();
   }
-  host.rootStopped = true;
+  host.rootScope.stopped = true;
   return Result::Ok;
 }
 
@@ -358,7 +358,7 @@ auto SpawnableHost::notifyEndRequestImpl(const SpawnableScope &scope,
   }
   auto operation = OwnerOperation(host.operationActive);
   host.invalidateTopologyEpoch();
-  if (!host.started || host.rootStopped || host.rootFinished) {
+  if (!host.started || host.rootScope.ended()) {
     return Result::NotReady;
   }
   if (host.failure != Result::Ok) {
@@ -369,21 +369,21 @@ auto SpawnableHost::notifyEndRequestImpl(const SpawnableScope &scope,
     return Result::InvalidHandle;
   }
   auto result = state->pool->dispatchSignal(
-      scope.instanceId, nodeId, host.rootAge, host.options.instructionBudget);
+      scope.instanceId, nodeId, host.rootScope.age, host.options.instructionBudget);
   if (result == Result::NodeNotFound) {
     return result; // #290: the instance has no such signal; nothing ran
   }
   if (result == Result::Ok) {
-    result = host.pump(host.rootAge);
+    result = host.pump(host.rootScope.age);
   }
   if (result == Result::Ok) {
-    result = host.dispatchScheduled(host.rootAge);
+    result = host.dispatchScheduled(host.rootScope.age);
   }
   if (result == Result::Ok) {
-    result = host.beginAutoEnd(host.rootAge);
+    result = host.beginAutoEnd(host.rootScope.age);
   }
   if (result == Result::Ok) {
-    result = host.notifyOwnerDestroy(host.rootAge);
+    result = host.notifyOwnerDestroy(host.rootScope.age);
   }
   if (result == Result::Ok) {
     result = host.finishIfQuiescent();
@@ -466,7 +466,7 @@ auto SpawnableHost::cpuTopologyStreams(SpawnableCpuTopologyStream *output,
   if (!host.options.cpuTopologyJournal || !host.options.cpuTopologyRequireCoordinator || host.pendingPump) {
     return Result::NotReady;
   }
-  if (host.rootStopped || host.rootForced) {
+  if (host.rootScope.stopped || host.rootScope.forced) {
     return Result::Ok;
   }
   auto countWorld = [&](const CpuParticleWorld *world) -> Result {
@@ -484,7 +484,7 @@ auto SpawnableHost::cpuTopologyStreams(SpawnableCpuTopologyStream *output,
     required += count;
     return Result::Ok;
   };
-  if (!host.rootFinished) {
+  if (!host.rootScope.finished) {
     const auto status = countWorld(host.cpuParticles.get());
     if (status != Result::Ok) {
       required = 0;
@@ -515,7 +515,7 @@ auto SpawnableHost::cpuTopologyStreams(SpawnableCpuTopologyStream *output,
       (void)world->systemIdAt(index, stream.systemId);
     }
   };
-  if (!host.rootFinished) {
+  if (!host.rootScope.finished) {
     copyWorld(host.cpuParticles.get(), {});
   }
   for (const auto &state : host.templates) {
@@ -538,7 +538,7 @@ auto SpawnableHost::debugTarget(const SpawnableScope &scope,
     return Result::InvalidArgument;
   }
   if (scope.kind == SpawnableScopeKind::Effect) {
-    if (!impl_->rootInstance || impl_->rootFinished || impl_->rootForced) {
+    if (!impl_->rootInstance || impl_->rootScope.finished || impl_->rootScope.forced) {
       return Result::NotReady;
     }
   } else {
@@ -570,7 +570,7 @@ auto SpawnableHost::setDebugHooks(const SpawnableDebugTarget &target,
   }
   if (target.scope.kind == SpawnableScopeKind::Effect) {
     if (!impl_->rootInstance ||
-        (hooks.beforeNode && (impl_->rootFinished || impl_->rootForced))) {
+        (hooks.beforeNode && (impl_->rootScope.finished || impl_->rootScope.forced))) {
       return Result::NotReady;
     }
     const auto result = impl_->rootInstance->setDebugHooks(hooks);
@@ -598,7 +598,7 @@ auto SpawnableHost::rootValue(const std::uint8_t nodeId[16], double out[4],
   if (outputStatus != Result::Ok) {
     return outputStatus;
   }
-  if (impl_->rootForced) {
+  if (impl_->rootScope.forced) {
     return Result::NotReady;
   }
   const auto result = impl_->readRoot(nodeId, out, width);
@@ -645,12 +645,8 @@ auto SpawnableHost::scopeEmissionEnd(const SpawnableScope &scope,
   if (host.failure != Result::Ok) {
     return host.failure;
   }
-  auto rootEnd = host.rootEmissionEnd;
-  if ((host.rootFinished || host.rootStopped) && !(rootEnd <= host.rootAge)) {
-    rootEnd = host.rootAge;
-  }
   if (scope.kind == SpawnableScopeKind::Effect) {
-    endTime = rootEnd;
+    endTime = host.rootScope.emitsUntilNow();
     return Result::Ok;
   }
   auto state = host.findTemplate(scope.containerId);
@@ -660,14 +656,11 @@ auto SpawnableHost::scopeEmissionEnd(const SpawnableScope &scope,
   }
   // Mirrors the CPU predicate: a child emits only while at < start + life.
   // A child is not stopped by its owner's Finish; that is authored.
-  auto childEnd = ticks::add(instance->start, instance->life);
-  if (instance->retiring && !(childEnd <= host.rootAge)) {
-    childEnd = host.rootAge;
-  }
+  auto childEnd = instance->emitsUntil(host.rootScope.age);
   // Only a stopped/finished root closes child windows (CPU children keep
   // emitting through a root Finish until their own Life Time).
-  if ((host.rootFinished || host.rootStopped) && !(childEnd <= host.rootAge)) {
-    childEnd = host.rootAge;
+  if (host.rootScope.ended()) {
+    childEnd = spawnable_host_detail::ScopeRecord::closedAt(childEnd, host.rootScope.age);
   }
   endTime = childEnd;
   return Result::Ok;
@@ -730,7 +723,7 @@ auto SpawnableHost::activeCount() const noexcept -> std::size_t {
 }
 
 auto SpawnableHost::rootFinished() const noexcept -> bool {
-  return impl_->rootFinished;
+  return impl_->rootScope.finished;
 }
 
 auto SpawnableHost::hasCpuParticleEvents() const noexcept -> bool {

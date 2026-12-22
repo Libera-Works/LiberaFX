@@ -6,6 +6,7 @@
 #include "liberafx/engine/Host/LbBuiltinSignals.h"
 #include "liberafx/engine/Host/LbEffectLifecycle.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "LbScopeRecord.h"
 #include "LbTicks.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include "../Math/LbRandomMath.h"
@@ -278,16 +279,10 @@ struct SpawnableHost::Impl final {
     std::unique_ptr<CpuParticleWorld> world_;
     bool pending_ = false;
   };
-  struct InstanceInfo final {
+  struct InstanceInfo final : spawnable_host_detail::ScopeRecord {
     GeneratorInstanceId id = 0;
-    double start = 0;
-    double life = std::numeric_limits<double>::infinity();
-    std::uint64_t ownerTag = 0;
-    std::uint64_t scopeTag = 0;
     GuardedCpuWorld cpuParticles;
-    bool retiring = false;
     std::uint64_t retirementSeed = 0;
-    bool destroyPublished = false;
     bool executionDebugAttached = false;
     double realStart = 0;
     // #264: the advance pass that last evaluated this instance (Impl::evaluationPass), so each pass evaluates an
@@ -494,7 +489,7 @@ struct SpawnableHost::Impl final {
   std::vector<RetiredCpuEvent> retiredCpuEvents;
   std::vector<ScheduledRoute> scheduledRoutes;
   double time = -1;
-  double rootAge = 0;
+  spawnable_host_detail::RootScopeRecord rootScope; // #369: the root's life; InstanceInfo is an instance's
   CoordinateBasis coordinateBasis{};
   // #112: the last Owner Matrix in effect space (identity until the host sets one); its translation is the
   // origin the Post Process falloffs measure from.
@@ -506,7 +501,6 @@ struct SpawnableHost::Impl final {
   std::vector<std::array<std::array<std::uint8_t, 16>, 4>> ownerDrawRows;
   std::array<double, 16> stepOwnerMatrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
   std::array<double, 16> ownerCorrection{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-  bool ownerCorrectionActive = false;
   auto loadOwnerDrawRows(const std::vector<std::uint8_t> &renderConfiguration) -> Result;
   void updateOwnerCorrection() noexcept;
   // Applies the correction to a value read of nodeId (width 4) when it is an owner-following Draw Matrix row; read
@@ -537,7 +531,6 @@ struct SpawnableHost::Impl final {
   // or the start, whichever comes first, and never rebased; child Spawnables share it. Every value inside the effect
   // is relative to O.
   std::array<double, 3> origin{};
-  bool originFixed = false;
   // O is rounded to binary32, so the world identity T(-O) an unconnected placement reads is exact in float and
   // an engine adding O back in double lands on the world origin bit for bit.
   auto fixOrigin() noexcept -> Result {
@@ -611,6 +604,7 @@ struct SpawnableHost::Impl final {
   double fixedInputDelta = 0;
   std::uint32_t fixedStepsLast = 0;
   bool fixedStarted = false;
+  bool renderInterpolation = kLbRenderInterpolationDefault; // #250, see renderBlend below
   // #147: values an engine reads for its GPU programs, recorded after every fixed step of the last advance, so the
   // engine can dispatch each step with that step's inputs (burst triggers, spawn rate, Emitter Matrix).
   struct FixedStepValue final {
@@ -626,13 +620,11 @@ struct SpawnableHost::Impl final {
   void recordFixedStepValues(std::uint32_t step);
   // #250 render interpolation (LbSpawnableHostFixedStep.cpp): on by kLbRenderInterpolationDefault; renderBlend is the
   // alpha the render readers mix by (1 = read the current step), captureRenderPrevious runs before the last step.
-  bool renderInterpolation = kLbRenderInterpolationDefault;
   double renderBlend() const noexcept;
   void captureRenderPrevious() noexcept;
   void dropRenderPrevious() noexcept;
   // #213 (docs/design/shared-random.md): the root instance's seed as the game set it (0 until then). The effect's
   // Fixed Seed replaces every instance's seed.
-  std::uint32_t rootSeed = 0;
   auto rootInstanceSeed() const noexcept -> std::uint32_t { return packageData.fixedSeed.value_or(rootSeed); }
   auto spawnInstanceSeed(std::uint64_t spawnSeed) const noexcept -> std::uint32_t
   {
@@ -651,6 +643,7 @@ struct SpawnableHost::Impl final {
   // #146: the project's default tier baked into the root render configuration ("defaultQualityTier"); used while the
   // game provides no tier (else High, compareHostQuality / Scalability).
   std::optional<HostQualityTier> packageDefaultTier;
+  std::uint32_t rootSeed = 0; // #213, see rootInstanceSeed
   std::uint64_t nextToken = 1;
   std::uint64_t nextScopeTag = 1;
   std::uint64_t currentOwnerTag = 0;
@@ -668,29 +661,14 @@ struct SpawnableHost::Impl final {
   // authorize suspension or retry after a phase with partial side effects.
   std::unique_ptr<topology::detail::CpuTopologyContinuation> topologyContinuation;
   std::size_t topologyStreamCount = 0;
+  // Flags stay together: one alone between 8-byte fields costs 8 bytes per host (#153).
+  bool ownerCorrectionActive = false; // #283, see ownerCorrection
+  bool originFixed = false;           // #144, see origin
   bool started = false;
-  bool rootEnding = false;
-  // Effect time at which the root stopped creating particles (Finish or the
-  // automatic end); +infinity while emitting. Read by GPU adapters.
-  double rootEmissionEnd = std::numeric_limits<double>::infinity();
-  void markRootEmissionEnd(double at) noexcept {
-    if (rootEnding && !(rootEmissionEnd <= at)) rootEmissionEnd = at;
-  }
-  // #290: when Finish was called, the latest end it was given, and what Progress runs over (0: not known).
-  double finishStart = 0;
-  double finishRequestedAt = 0; // when the game called it; finishStart is earlier if the effect already ended by itself
-  double finishDeadline = std::numeric_limits<double>::infinity();
-  double finishLength = 0;
-  // #290: from when on the root itself had nothing left to emit while it waited to end by itself; +infinity before.
-  double rootIdleSince = std::numeric_limits<double>::infinity();
-  bool rootFinished = false;
-  bool rootStopped = false;
-  bool rootDestroySent = false;
   bool pendingPump = false;
   bool operationActive = false;
   // A coordinator-required topology journal was reset: its output is no longer trusted.
   bool topologyOutputQuarantined = false;
-  bool rootForced = false;
   bool retainForPool = false;
   Result failure = Result::Ok;
   // #290: the end of a signal or a Finish between advances. A full event queue leaves the work pending, as during
@@ -840,9 +818,9 @@ struct SpawnableHost::Impl final {
         entry = {};
         continue;
       }
-      auto live = entry.target.hostGeneration == debugGeneration && !rootStopped && !rootForced;
+      auto live = entry.target.hostGeneration == debugGeneration && !rootScope.stopped && !rootScope.forced;
       if (live && entry.target.scope.kind == SpawnableScopeKind::Effect) {
-        live = !rootFinished && static_cast<bool>(cpuParticles);
+        live = !rootScope.finished && static_cast<bool>(cpuParticles);
       } else if (live) {
         auto state = findTemplate(entry.target.scope.containerId);
         auto instance = state ? findInstance(*state, entry.target.scope.instanceId) : nullptr;
@@ -1100,7 +1078,6 @@ struct SpawnableHost::Impl final {
   auto beginFinish(double at, double seconds, bool requested) -> Result;
   void updateFinishState(double at) noexcept;
   auto publishFinishState(double at) -> Result;
-  auto finishTimeOver() const noexcept -> bool { return rootEnding && rootAge >= finishDeadline; }
   auto rootGpuEnd() const noexcept -> double;
   auto waitsForRootGpu() const noexcept -> bool;
   auto dropRemainingWork() -> Result;

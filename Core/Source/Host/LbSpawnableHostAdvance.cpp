@@ -97,7 +97,7 @@ auto SpawnableHost::Impl::advanceFrames(double at) -> Result {
   auto &host = *this;
   if (!host.topologyContinuation) {
     auto result = Result::Ok;
-    for (auto round = 0u; !host.rootFinished && round < 128; ++round) {
+    for (auto round = 0u; !host.rootScope.finished && round < 128; ++round) {
       auto nextDue = std::numeric_limits<double>::infinity();
       result = host.nextScheduledTime(nextDue);
       if (result != Result::Ok) {
@@ -109,16 +109,16 @@ auto SpawnableHost::Impl::advanceFrames(double at) -> Result {
           if (!std::isfinite(instance.life)) {
             continue;
           }
-          const auto expiry = ticks::add(instance.start, instance.life);
-          if (expiry > host.rootAge && expiry <= at) {
+          const auto expiry = instance.lifeEnd();
+          if (expiry > host.rootScope.age && expiry <= at) {
             childExpiry = std::min(childExpiry, expiry);
           }
         }
       }
       // #290: the frame is cut where the time given to Finish is over.
-      if (host.finishDeadline > host.rootAge) nextDue = std::min(nextDue, host.finishDeadline);
+      if (host.rootScope.deadline > host.rootScope.age) nextDue = std::min(nextDue, host.rootScope.deadline);
       const auto next = std::min(at, std::min(nextDue, childExpiry));
-      if (next <= host.rootAge) {
+      if (next <= host.rootScope.age) {
         break;
       }
       auto phase = AdvanceBoundaryPhase::Evaluate;
@@ -140,7 +140,7 @@ auto SpawnableHost::Impl::advanceFrames(double at) -> Result {
   while (cursor.phase != Phase::Done) {
     switch (cursor.phase) {
     case Phase::FindNext: {
-      if (host.rootFinished) {
+      if (host.rootScope.finished) {
         cursor.phase = Phase::Done;
         break;
       }
@@ -155,15 +155,15 @@ auto SpawnableHost::Impl::advanceFrames(double at) -> Result {
           if (!std::isfinite(instance.life)) {
             continue;
           }
-          const auto expiry = ticks::add(instance.start, instance.life);
-          if (expiry > host.rootAge && expiry <= cursor.target) {
+          const auto expiry = instance.lifeEnd();
+          if (expiry > host.rootScope.age && expiry <= cursor.target) {
             childExpiry = std::min(childExpiry, expiry);
           }
         }
       }
-      if (host.finishDeadline > host.rootAge) nextDue = std::min(nextDue, host.finishDeadline);
+      if (host.rootScope.deadline > host.rootScope.age) nextDue = std::min(nextDue, host.rootScope.deadline);
       cursor.next = std::min(cursor.target, std::min(nextDue, childExpiry));
-      if (cursor.next <= host.rootAge) {
+      if (cursor.next <= host.rootScope.age) {
         cursor.phase = Phase::Done;
         break;
       }
@@ -208,20 +208,20 @@ auto SpawnableHost::Impl::advanceStrictDriver() -> Result {
     auto next = AdvanceParentPhase::Done;
     switch (state.parent) {
     case AdvanceParentPhase::PendingPump:
-      result = pump(rootAge);
+      result = pump(rootScope.age);
       next = AdvanceParentPhase::PendingDispatch;
       break;
     case AdvanceParentPhase::PendingDispatch:
-      result = dispatchScheduled(rootAge);
+      result = dispatchScheduled(rootScope.age);
       next = AdvanceParentPhase::PendingPumpAgain;
       break;
     case AdvanceParentPhase::PendingPumpAgain:
-      result = pump(rootAge);
+      result = pump(rootScope.age);
       next = AdvanceParentPhase::PendingAutoEnd;
       break;
     case AdvanceParentPhase::PendingAutoEnd: {
       auto began = false;
-      result = tryBeginAutoEnd(rootAge, began);
+      result = tryBeginAutoEnd(rootScope.age, began);
       next = began ? AdvanceParentPhase::PendingAutoEndFinish : AdvanceParentPhase::PendingNotify;
       break;
     }
@@ -230,7 +230,7 @@ auto SpawnableHost::Impl::advanceStrictDriver() -> Result {
       next = AdvanceParentPhase::PendingNotify;
       break;
     case AdvanceParentPhase::PendingNotify:
-      result = notifyOwnerDestroy(rootAge);
+      result = notifyOwnerDestroy(rootScope.age);
       next = AdvanceParentPhase::PendingFinish;
       break;
     case AdvanceParentPhase::PendingFinish:
@@ -242,7 +242,7 @@ auto SpawnableHost::Impl::advanceStrictDriver() -> Result {
       next = AdvanceParentPhase::RefreshTime;
       break;
     case AdvanceParentPhase::RefreshTime:
-      if (!rootFinished && at == rootAge && realElapsed != state.clock.previousRealElapsed) {
+      if (!rootScope.finished && at == rootScope.age && realElapsed != state.clock.previousRealElapsed) {
         result = rootInstance->setTimeContext(at, delta, realTimeAt(at), realTimeAt(at), realFrameDelta);
         if (result == Result::Ok) {
           result = rootInstance->refreshTimeContext();
@@ -253,7 +253,7 @@ auto SpawnableHost::Impl::advanceStrictDriver() -> Result {
         struct RealRefresh { double effect, delta, real, age, realDelta; };
         for (auto &templateState : templates) {
           for (auto &instance : templateState->instances) {
-            if (instance.retiring) {
+            if (instance.ending) {
               continue;
             }
             auto context = RealRefresh{at, delta, realElapsed,
@@ -478,7 +478,7 @@ auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -
   clock.requestedRealTime = at;
   clock.requestedRealDelta = delta;
   clock.timeScale = host.timeScale;
-  clock.initialRootAge = host.rootAge;
+  clock.initialRootAge = host.rootScope.age;
   // Earlier means an earlier tick: the stored clock is on the grid, so a summed host time may sit just below it.
   if (!std::isfinite(at) || at < 0 || ticks::ticksFromSeconds(at) < host.realTicks || !std::isfinite(delta) || delta < 0)
     return Result::InvalidArgument;
@@ -498,16 +498,16 @@ auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -
   clock.effectDelta = scaledDelta;
   at = scaledAt;
   if (!std::isfinite(at) || at < 0 || (host.time >= 0 && at < host.time) ||
-      at < host.rootAge || !std::isfinite(delta) || delta < 0) {
+      at < host.rootScope.age || !std::isfinite(delta) || delta < 0) {
     return Result::InvalidArgument;
   }
-  if (host.rootForced) {
+  if (host.rootScope.forced) {
     return Result::NotReady;
   }
   if (host.failure != Result::Ok) {
     return host.failure;
   }
-  if (host.rootStopped) {
+  if (host.rootScope.stopped) {
     return Result::NotReady;
   }
   // #231: Stop rows follow this boundary's quality tier.
@@ -528,18 +528,18 @@ auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -
     }
     auto result = Result::Ok;
     if (host.pendingPump) {
-      result = host.pump(host.rootAge);
+      result = host.pump(host.rootScope.age);
       if (result == Result::Ok) {
-        result = host.dispatchScheduled(host.rootAge);
+        result = host.dispatchScheduled(host.rootScope.age);
       }
       if (result == Result::Ok) {
-        result = host.pump(host.rootAge);
+        result = host.pump(host.rootScope.age);
       }
       if (result == Result::Ok) {
-        result = host.beginAutoEnd(host.rootAge);
+        result = host.beginAutoEnd(host.rootScope.age);
       }
       if (result == Result::Ok) {
-        result = host.notifyOwnerDestroy(host.rootAge);
+        result = host.notifyOwnerDestroy(host.rootScope.age);
       }
       if (result == Result::Ok) {
         result = host.finishIfQuiescent();
@@ -560,13 +560,13 @@ auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -
       }
       return result;
     }
-    if (!host.rootFinished && at == host.rootAge && host.realElapsed != clock.previousRealElapsed) {
+    if (!host.rootScope.finished && at == host.rootScope.age && host.realElapsed != clock.previousRealElapsed) {
       result = host.rootInstance->setTimeContext(at, delta, host.realTimeAt(at), host.realTimeAt(at), host.realFrameDelta);
       if (result == Result::Ok) result = host.rootInstance->refreshTimeContext();
       if (result != Result::Ok) return result;
       struct RealRefresh { double effect, delta, real, age, realDelta; };
       for (auto& state : host.templates) for (auto& instance : state->instances) {
-        if (instance.retiring) continue;
+        if (instance.ending) continue;
         auto context = RealRefresh{at, delta, host.realElapsed, std::max(0.0, ticks::elapsedSeconds(host.realElapsed, instance.realStart)), host.realFrameDelta};
         result = state->pool->withInstance(instance.id, [](void* pointer, Instance& value) noexcept -> Result {
           const auto& clock = *static_cast<RealRefresh*>(pointer);
@@ -613,7 +613,7 @@ auto SpawnableHost::setHostQualityImpl(const HostQualitySnapshot &snapshot)
   if (impl_->operationActive || impl_->strictTopologyMutationBlocked()) {
     return Result::Busy;
   }
-  if (impl_->rootForced || !impl_->rootInstance) {
+  if (impl_->rootScope.forced || !impl_->rootInstance) {
     return Result::NotReady;
   }
   if (static_cast<unsigned>(snapshot.availability) >

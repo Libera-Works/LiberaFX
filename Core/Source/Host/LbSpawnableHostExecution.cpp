@@ -173,12 +173,12 @@ auto SpawnableHost::Impl::startRoot(double initialFrameDelta) -> Result {
     return result;
   }
   started = true;
-  rootAge = 0;
+  rootScope.age = 0;
   time = 0;
-  rootEnding = sample.expired;
-  rootEmissionEnd = finishDeadline = rootIdleSince = std::numeric_limits<double>::infinity();
-  markRootEmissionEnd(0);
-  result = cpuParticles->advance(*rootInstance, 0, !rootEnding, quality, initialFrameDelta);
+  rootScope.ending = sample.expired;
+  rootScope.emissionEnd = rootScope.deadline = rootScope.idleSince = std::numeric_limits<double>::infinity();
+  rootScope.closeEmission(0);
+  result = cpuParticles->advance(*rootInstance, 0, !rootScope.ending, quality, initialFrameDelta);
   if (result != Result::Ok)
   {
     failure = result;
@@ -191,10 +191,10 @@ auto SpawnableHost::Impl::startRoot(double initialFrameDelta) -> Result {
 }
 
 auto SpawnableHost::Impl::evaluateParent(double at) -> Result {
-  if (!std::isfinite(at) || at < rootAge) {
+  if (!std::isfinite(at) || at < rootScope.age) {
     return Result::InvalidArgument;
   }
-  if (at == rootAge) {
+  if (at == rootScope.age) {
     return Result::Ok;
   }
   rootInstance->setInstanceSeed(rootInstanceSeed()); // #213
@@ -207,19 +207,19 @@ auto SpawnableHost::Impl::evaluateParent(double at) -> Result {
   if (result != Result::Ok) {
     return result;
   }
-  if (rootEnding) {
+  if (rootScope.ending) {
     result = lifecycle->drain(at);
     if (result == Result::Ok) {
-      rootAge = at;
+      rootScope.age = at;
     }
     return result;
   }
   auto sample = LifetimeSample{};
   result = lifecycle->advance(at, sample);
   if (result == Result::Ok) {
-    rootAge = sample.age;
-    rootEnding = sample.expired;
-    markRootEmissionEnd(rootAge);
+    rootScope.age = sample.age;
+    rootScope.ending = sample.expired;
+    rootScope.closeEmission(rootScope.age);
   }
   return result;
 }
@@ -236,13 +236,13 @@ auto SpawnableHost::Impl::evaluateFrame(double at) -> Result {
     return result;
   }
   result = applyAuthoredForce();
-  if (result != Result::Ok || rootForced) {
+  if (result != Result::Ok || rootScope.forced) {
     return result;
   }
   result = cpuParticles->deliverSignals(*rootInstance, at, options.instructionBudget);
   if (result == Result::Ok)
   {
-    result = cpuParticles->advance(*rootInstance, at, !rootEnding, quality, frameDelta);
+    result = cpuParticles->advance(*rootInstance, at, !rootScope.ending, quality, frameDelta);
   }
   if (result != Result::Ok)
   {
@@ -274,7 +274,7 @@ auto SpawnableHost::Impl::lifetimeless(const CpuParticleWorld *cpu, const std::a
 // instance ends naturally once it cannot emit, holds no waiting Signals and owns no running child instances: its
 // remaining particles finish their lives while it retires, and Destroy (natural) fires on the node afterwards.
 auto SpawnableHost::Impl::endInstanceIfIdle(TemplateState &state, InstanceInfo &instance, double at) -> Result {
-  if (instance.retiring || state.data->dynamicEmissionKeepAlive || std::isfinite(instance.life)) {
+  if (instance.ending || state.data->dynamicEmissionKeepAlive || std::isfinite(instance.life)) {
     return Result::Ok;
   }
   if (lifetimeless(instance.cpuParticles.get(), &state.data->containerId, state.data->gpuContainersJson)) {
@@ -286,7 +286,7 @@ auto SpawnableHost::Impl::endInstanceIfIdle(TemplateState &state, InstanceInfo &
   }
   for (const auto &child : templates) {
     for (const auto &item : child->instances) {
-      if (item.ownerTag == instance.scopeTag && !item.retiring) {
+      if (item.ownerTag == instance.scopeTag && !item.ending) {
         return Result::Ok;
       }
     }
@@ -379,8 +379,7 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
     }
     const auto scopeTag = nextScopeTag++;
     state.instances.push_back(
-        {event.instanceId, event.startTime,
-         std::numeric_limits<double>::infinity(), parentTag, scopeTag});
+        {{event.startTime, std::numeric_limits<double>::infinity(), parentTag, scopeTag}, event.instanceId});
     auto instance = findInstance(state, event.instanceId);
     if (!instance) {
       return Result::InvalidHandle;
@@ -573,14 +572,14 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
         });
     if (ownsTemplates || instance->cpuParticles ||
         state.pool->pendingSignalEventCount() != 0) {
-      instance->retiring = true;
+      instance->ending = true;
       instance->retirementSeed = event.seed;
       return evaluateParent(at);
     }
 
     // Legacy leaves can still publish Destroy and queue Stop immediately,
     // before the next pool starts any routed sibling.
-    auto expiry = ticks::add(instance->start, instance->life);
+    auto expiry = instance->lifeEnd();
     if (packageData.hasChildDeferredSignals) {
       auto elapsed = double{};
       auto result = state.pool->elapsed(event.instanceId, elapsed);
@@ -709,7 +708,7 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
   };
   for (auto round = 0u; round < 128; ++round) {
     auto controlResult = applyAuthoredForce();
-    if (controlResult != Result::Ok || rootForced) {
+    if (controlResult != Result::Ok || rootScope.forced) {
       return fail(controlResult);
     }
     auto progress = false;
@@ -737,7 +736,7 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
           return fail(result);
         }
         controlResult = applyAuthoredForce();
-        if (controlResult != Result::Ok || rootForced) {
+        if (controlResult != Result::Ok || rootScope.forced) {
           return fail(controlResult);
         }
       }

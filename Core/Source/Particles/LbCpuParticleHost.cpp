@@ -18,7 +18,7 @@ auto SpawnableHost::sampleWorldField(std::size_t field, const double* positions,
     try
     {
         return impl_->cpuParticles->sampleWorldField(*impl_->selfFieldFrame, reinterpret_cast<std::uintptr_t>(this),
-            impl_->rootAge, field, positions, count, out);
+            impl_->rootScope.age, field, positions, count, out);
     }
     catch (const std::bad_alloc&) { return Result::InsufficientWork; }
 }
@@ -288,13 +288,13 @@ auto SpawnableHost::Impl::topologyJournalWorld(const SpawnableDebugTarget& targe
     {
         return Result::NotReady;
     }
-    if (rootStopped || rootForced)
+    if (rootScope.stopped || rootScope.forced)
     {
         return Result::InvalidHandle;
     }
     if (target.scope.kind == SpawnableScopeKind::Effect)
     {
-        if (rootFinished)
+        if (rootScope.finished)
         {
             return Result::InvalidHandle;
         }

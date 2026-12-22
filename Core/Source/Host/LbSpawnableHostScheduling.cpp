@@ -75,7 +75,7 @@ auto SpawnableHost::Impl::nextScheduledTime(double &out) -> Result {
 
 auto SpawnableHost::Impl::dispatchScheduled(double at) -> Result {
   for (auto round = 0u; round < 128; ++round) {
-    if (rootForced) {
+    if (rootScope.forced) {
       return Result::Ok;
     }
     auto scheduled = ScheduledEvent{};
@@ -171,16 +171,16 @@ auto SpawnableHost::Impl::dispatchScheduled(double at) -> Result {
 }
 
 auto SpawnableHost::Impl::notifyOwnerDestroy(double at) -> Result {
-  if ((!rootEnding && std::none_of(
+  if ((!rootScope.ending && std::none_of(
                           templates.begin(), templates.end(),
                           [](const auto &state) {
                             return std::any_of(
                                 state->instances.begin(), state->instances.end(),
                                 [](const auto &instance) {
-                                  return instance.retiring;
+                                  return instance.ending;
                                 });
                           })) ||
-      rootForced) {
+      rootScope.forced) {
     return Result::Ok;
   }
   auto pendingLease = ScratchLease<OwnerNotice>(scratchPending);
@@ -190,13 +190,13 @@ auto SpawnableHost::Impl::notifyOwnerDestroy(double at) -> Result {
     auto &ownerTags = tagsLease.value;
     pending.clear();
     ownerTags.clear();
-    if (rootEnding) {
+    if (rootScope.ending) {
       ownerTags.push_back(0);
     }
     for (const auto &statePointer : templates) {
       const auto &state = *statePointer;
       for (const auto &instance : state.instances) {
-        if (instance.retiring) {
+        if (instance.ending) {
           ownerTags.push_back(instance.scopeTag);
         }
       }
@@ -205,7 +205,7 @@ auto SpawnableHost::Impl::notifyOwnerDestroy(double at) -> Result {
       for (const auto &statePointer : templates) {
         const auto &state = *statePointer;
         for (const auto &instance : state.instances) {
-          if (instance.ownerTag != ownerTag || instance.retiring) {
+          if (instance.ownerTag != ownerTag || instance.ending) {
             continue;
           }
           const auto notified = std::any_of(
@@ -270,7 +270,7 @@ auto SpawnableHost::Impl::beginAutoEnd(double at) -> Result {
 
 auto SpawnableHost::Impl::tryBeginAutoEnd(double at, bool &began) -> Result {
   began = false;
-  if (rootEnding || rootFinished || !packageData.autoDestroyWhenIdle ||
+  if (rootScope.ending || rootScope.finished || !packageData.autoDestroyWhenIdle ||
       (templates.empty() && packageData.cpuPrograms.empty() && !packageData.rootGpuLifetimeKnown)) {
     return Result::Ok;
   }
@@ -292,11 +292,11 @@ auto SpawnableHost::Impl::tryBeginAutoEnd(double at, bool &began) -> Result {
   if (packageData.dynamicEmissionKeepAlive) {
     return Result::Ok;
   }
-  rootIdleSince = std::min(rootIdleSince, at); // #290
+  rootScope.idleSince = std::min(rootScope.idleSince, at); // #290
   if (std::any_of(templates.begin(), templates.end(), [](const auto &state) {
         return state->data->dynamicEmissionKeepAlive &&
                std::any_of(state->instances.begin(), state->instances.end(),
-                           [](const auto &instance) { return !instance.retiring; });
+                           [](const auto &instance) { return !instance.ending; });
       })) {
     return Result::Ok;
   }
@@ -323,7 +323,7 @@ auto SpawnableHost::Impl::tryBeginAutoEnd(double at, bool &began) -> Result {
 }
 
 auto SpawnableHost::Impl::finishIfQuiescent() -> Result {
-  // AutoEnd can request one inner finish, after setting rootEnding. An inner
+  // AutoEnd can request one inner finish, after setting rootScope.ending. An inner
   // finish cannot start auto-end again. Keep both call frames as values.
   auto localFrames = std::array<FinishCursor, 2>{};
   auto localDepth = std::size_t{};
@@ -369,8 +369,8 @@ auto SpawnableHost::Impl::finishIfQuiescent(FinishCursor &cursor, bool &nestedFi
     }
     case Phase::AutoEnd: {
       auto began = false;
-      if (!rootEnding) {
-        const auto result = tryBeginAutoEnd(rootAge, began);
+      if (!rootScope.ending) {
+        const auto result = tryBeginAutoEnd(rootScope.age, began);
         if (result != Result::Ok) {
           return result;
         }
@@ -383,15 +383,15 @@ auto SpawnableHost::Impl::finishIfQuiescent(FinishCursor &cursor, bool &nestedFi
       break;
     }
     case Phase::CheckIdle:
-      if (finishTimeOver() && !rootFinished) {
+      if (rootScope.timeOver() && !rootScope.finished) {
         const auto result = dropRemainingWork();
         if (result != Result::Ok) {
           return result;
         }
-        cursor.phase = rootForced ? Phase::Done : Phase::ReadDue;
+        cursor.phase = rootScope.forced ? Phase::Done : Phase::ReadDue;
         break;
       }
-      cursor.phase = !rootEnding || rootFinished || drainCount() != 0 ||
+      cursor.phase = !rootScope.ending || rootScope.finished || drainCount() != 0 ||
                              !scheduledRoutes.empty() || waitsForRootGpu() ||
                              (cpuParticles && cpuParticles->hasPendingRoutes())
                          ? Phase::Done : Phase::ReadDue;
@@ -405,20 +405,20 @@ auto SpawnableHost::Impl::finishIfQuiescent(FinishCursor &cursor, bool &nestedFi
       break;
     }
     case Phase::Destroy:
-      if (!rootDestroySent && packageData.onDestroyNodeId) {
+      if (!rootScope.endSent && packageData.onDestroyNodeId) {
         const auto result = lifecycle->destroy(packageData.onDestroyNodeId->data(),
                                                options.instructionBudget);
         if (result != Result::Ok) {
           return result;
         }
-        rootDestroySent = true;
+        rootScope.endSent = true;
         cursor.phase = Phase::Pump;
       } else {
         cursor.phase = Phase::CheckJournal;
       }
       break;
     case Phase::Pump: {
-      const auto result = pump(rootAge);
+      const auto result = pump(rootScope.age);
       if (result != Result::Ok) {
         return result;
       }
@@ -426,7 +426,7 @@ auto SpawnableHost::Impl::finishIfQuiescent(FinishCursor &cursor, bool &nestedFi
       break;
     }
     case Phase::Dispatch: {
-      const auto result = dispatchScheduled(rootAge);
+      const auto result = dispatchScheduled(rootScope.age);
       if (result != Result::Ok) {
         return result;
       }
@@ -434,7 +434,7 @@ auto SpawnableHost::Impl::finishIfQuiescent(FinishCursor &cursor, bool &nestedFi
       break;
     }
     case Phase::Notify: {
-      const auto result = notifyOwnerDestroy(rootAge);
+      const auto result = notifyOwnerDestroy(rootScope.age);
       if (result != Result::Ok) {
         return result;
       }
@@ -442,12 +442,12 @@ auto SpawnableHost::Impl::finishIfQuiescent(FinishCursor &cursor, bool &nestedFi
       break;
     }
     case Phase::CheckAfterDestroy:
-      if (finishTimeOver()) { // what On Destroy started has no time left either
+      if (rootScope.timeOver()) { // what On Destroy started has no time left either
         const auto result = dropRemainingWork();
         if (result != Result::Ok) {
           return result;
         }
-        cursor.phase = rootForced ? Phase::Done : Phase::CheckJournal;
+        cursor.phase = rootScope.forced ? Phase::Done : Phase::CheckJournal;
         break;
       }
       cursor.phase = drainCount() != 0 || !scheduledRoutes.empty()
@@ -480,7 +480,7 @@ auto SpawnableHost::Impl::finishIfQuiescent(FinishCursor &cursor, bool &nestedFi
       if (result != Result::Ok) {
         return result;
       }
-      rootFinished = true;
+      rootScope.finished = true;
       cursor.phase = Phase::Done;
       break;
     }
@@ -495,7 +495,7 @@ auto SpawnableHost::Impl::finishIfQuiescent(FinishCursor &cursor, bool &nestedFi
 // dispatch can still precede a failure. The enclosing scan owns its order.
 auto SpawnableHost::Impl::finishRetiredInstance(
     TemplateState &state, const InstanceInfo &instance, bool &finalized) -> Result {
-  if (!instance.retiring) {
+  if (!instance.ending) {
     return Result::Ok;
   }
   const auto costScope = cost_timing::Scope{cost_timing::Section::Children}; // #271
@@ -534,13 +534,13 @@ auto SpawnableHost::Impl::finishRetiredInstance(
   if (result != Result::Ok) {
     return result;
   }
-  if (!mutableInstance->destroyPublished) {
-    result = publishNaturalDestroy(state, *mutableInstance, rootAge,
+  if (!mutableInstance->endSent) {
+    result = publishNaturalDestroy(state, *mutableInstance, rootScope.age,
                                    mutableInstance->retirementSeed);
     if (result != Result::Ok) {
       return result;
     }
-    mutableInstance->destroyPublished = true;
+    mutableInstance->endSent = true;
   }
   result = state.pool->finalize(instance.id);
   if (result == Result::QueueRejected) {
@@ -603,7 +603,7 @@ auto SpawnableHost::Impl::finishRetiredInstances(RetirementCursor &cursor) -> Re
       break;
     }
     case Phase::Pump: {
-      const auto result = pump(rootAge);
+      const auto result = pump(rootScope.age);
       if (result != Result::Ok) {
         return result;
       }
@@ -615,11 +615,11 @@ auto SpawnableHost::Impl::finishRetiredInstances(RetirementCursor &cursor) -> Re
       if (result != Result::Ok) {
         return result;
       }
-      cursor.phase = cursor.due == rootAge ? Phase::DispatchDue : Phase::NextRound;
+      cursor.phase = cursor.due == rootScope.age ? Phase::DispatchDue : Phase::NextRound;
       break;
     }
     case Phase::DispatchDue: {
-      const auto result = dispatchScheduled(rootAge);
+      const auto result = dispatchScheduled(rootScope.age);
       if (result != Result::Ok) {
         return result;
       }
@@ -671,7 +671,7 @@ auto SpawnableHost::Impl::preserveCpuEvents(TemplateState &state,
 }
 
 auto SpawnableHost::Impl::applyAuthoredForce() -> Result {
-  if (rootForced) {
+  if (rootScope.forced) {
     return Result::Ok;
   }
   auto forceScope = std::uint8_t{};
@@ -723,9 +723,9 @@ auto SpawnableHost::Impl::forceTerminate(const SpawnableScope &scope)
   if (const auto flushed = host.runCpuGroup(); flushed != Result::Ok) {
     return flushed;
   }
-  auto at = host.started ? host.rootAge : 0;
+  auto at = host.started ? host.rootScope.age : 0;
   if (scope.kind == SpawnableScopeKind::Effect) {
-    if (host.rootForced) {
+    if (host.rootScope.forced) {
       return Result::Ok;
     }
     if (host.topologyContinuation) {
@@ -733,7 +733,7 @@ auto SpawnableHost::Impl::forceTerminate(const SpawnableScope &scope)
     }
     // No asynchronous pool job can exist here: pools are private and all
     // evaluations complete inline inside guarded owner operations.
-    if (host.started && !host.rootFinished && !host.rootStopped) {
+    if (host.started && !host.rootScope.ended()) {
       auto result = host.lifecycle->stop();
       if (result != Result::Ok) {
         return result;
@@ -787,7 +787,7 @@ auto SpawnableHost::Impl::forceTerminate(const SpawnableScope &scope)
     {
       host.cpuParticles->clear();
     }
-    host.rootStopped = host.rootFinished = host.rootForced = true;
+    host.rootScope.stopped = host.rootScope.finished = host.rootScope.forced = true;
     return host.appendEvent(SpawnableHostEventKind::ForceTerminated, nullptr, 0,
                             at, 0);
   }

@@ -8,7 +8,7 @@ namespace liberafx {
 using spawnable_host_detail::sameId;
 
 void SpawnableHost::Impl::recordFixedStepValues(std::uint32_t step) {
-  fixedStepTimes.push_back(rootAge);
+  fixedStepTimes.push_back(rootScope.age);
   if (fixedStepWatches.empty()) return;
   auto record = FixedStepValue{};
   record.step = step;
@@ -16,7 +16,7 @@ void SpawnableHost::Impl::recordFixedStepValues(std::uint32_t step) {
     record.node = node;
     record.container = {};
     record.instance = 0;
-    if (rootInstance && !rootForced && readRoot(node.data(), record.values.data(), record.width) == Result::Ok) {
+    if (rootInstance && !rootScope.forced && readRoot(node.data(), record.values.data(), record.width) == Result::Ok) {
       fixedStepValues.push_back(record);
       continue;
     }
@@ -65,7 +65,7 @@ auto SpawnableHost::fixedStepValue(const SpawnableScope &scope, const std::uint8
   // Not recorded: the value as the last step left it (never the #283 owner correction, which is for drawing).
   const auto status = impl_->topologyOutputStatus();
   if (status != Result::Ok) return status;
-  if (root) return impl_->rootForced ? Result::NotReady : impl_->readRoot(nodeId, out, width);
+  if (root) return impl_->rootScope.forced ? Result::NotReady : impl_->readRoot(nodeId, out, width);
   auto state = impl_->findTemplate(scope.containerId);
   if (!state || !impl_->findInstance(*state, scope.instanceId)) return Result::InvalidHandle;
   return impl_->readChild(*state, scope.instanceId, nodeId, out, width);

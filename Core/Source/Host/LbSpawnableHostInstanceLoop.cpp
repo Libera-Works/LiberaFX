@@ -26,7 +26,7 @@ auto SpawnableHost::Impl::advanceInstances(double at) -> Result {
 // spawns, events, signal events or an instance's end request (or a pool executing, which pump reports as Busy), pump
 // finds nothing in its first round and only clears pendingPump, which is already clear; most instances queue nothing.
 auto SpawnableHost::Impl::pumpNeeded() -> bool {
-  if (rootForced) {
+  if (rootScope.forced) {
     return false; // pump returns at once
   }
   if (pendingPump) {
@@ -75,7 +75,7 @@ auto SpawnableHost::Impl::advanceInstanceLoop(double at) -> Result {
                                               instance->scopeTag);
         auto cpuContext =
             CpuWorldOperation(activeCpuParticles, instance->cpuParticles.get());
-        if (instance->retiring) {
+        if (instance->ending) {
           if (instance->cpuParticles) {
             auto step = CpuStep{instance->cpuParticles.get(), at, frameDelta,
                                 options.instructionBudget, false, true, true,
@@ -111,7 +111,7 @@ auto SpawnableHost::Impl::advanceInstanceLoop(double at) -> Result {
         }
         auto prepareStep = CpuStep{instance->cpuParticles.get(), at, frameDelta,
                             options.instructionBudget,
-                            at < ticks::add(instance->start, instance->life),
+                            at < instance->lifeEnd(),
                             true, false, false, quality, options.cpuTopologyJournal ? &failure : nullptr};
         if (instance->cpuParticles) {
           frame.access = runCpuStep;
@@ -130,12 +130,12 @@ auto SpawnableHost::Impl::advanceInstanceLoop(double at) -> Result {
         if (result == Result::Ok && instance->cpuParticles) {
           auto step = CpuStep{instance->cpuParticles.get(), at, frameDelta,
                               options.instructionBudget,
-                              at < ticks::add(instance->start, instance->life),
+                              at < instance->lifeEnd(),
                               false, true, false, quality, options.cpuTopologyJournal ? &failure : nullptr};
           phase_timers::Scope deliverPhase{phase_timers::Phase::InstanceCpuStep};
           result = state.pool->withInstance(id, runCpuStep, &step);
           if (result == Result::Ok) {
-            result = deferCpuStep(state, *instance, at, frameDelta, at < ticks::add(instance->start, instance->life),
+            result = deferCpuStep(state, *instance, at, frameDelta, at < instance->lifeEnd(),
                                   quality);
           }
         }
@@ -148,7 +148,7 @@ auto SpawnableHost::Impl::advanceInstanceLoop(double at) -> Result {
         if (result != Result::Ok) {
           return result;
         }
-        if (rootForced) {
+        if (rootScope.forced) {
           return Result::Ok;
         }
       }
