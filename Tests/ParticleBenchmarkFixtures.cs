@@ -121,7 +121,7 @@ internal static class ParticleBenchmarkFixtures
                 File.WriteAllBytes(Path.Combine(directory, "CpuBatch-late-error.lfxp"),
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(MathVariant(graph, lateError: true), options: referenceOptions)));
                 // #151: Compare nodes whose Signals run for some particles of a block. The late error keeps long-lived ones.
-                foreach (var mode in new[] { "signals", "move", "late-error", "select", "select-error", "variables" })
+                foreach (var mode in new[] { "signals", "move", "late-error", "select", "select-error", "variables", "variables-swap" })
                     File.WriteAllBytes(Path.Combine(directory, "CpuCompare-" + mode + ".lfxp"),
                         SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
                             CompareVariant(mode is "late-error" or "select-error" ? graph : shortLived, mode), options: referenceOptions)));
@@ -263,6 +263,8 @@ internal static class ParticleBenchmarkFixtures
     // of 16 inputs for a number, a vector and a matrix, one of Bools, and one inside another; nothing fails.
     // "select-error": the same, and particle 40 chooses a wrong input.
     // "variables" (#359): a Bool, a number and a vector that some particles set, at different ages, and all read.
+    // "variables-swap" (#359): every step, from an age that grows with the ID, a Vector 4 turns its lanes and a Vector 2 swaps
+    // them, each with one Set, and two numbers take each other's value with two Sets in one chain.
     private static GraphSnapshot CompareVariant(GraphSnapshot graph, string mode)
     {
         var system = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
@@ -343,6 +345,39 @@ internal static class ParticleBenchmarkFixtures
                 var kick = Add("CpuParticleSetVelocity"); Wire(Variable("ReadVariable", "push", "FloatX3"), kick, "value"); Then(last, kick);
                 var positive = Add("Abs"); Wire(Variable("ReadVariable", "since", "Float"), positive, "a"); // a size is never negative
                 var size = Add("ComposeVector2"); Wire(flag, size, "x"); Wire(positive, size, "y");
+                var setSize = Add("CpuParticleSetSize"); Wire(size, setSize, "value"); Then(kick, setSize);
+            }
+            else if (mode == "variables-swap")
+            {
+                GraphNodeSnapshot Variable(string kind, string name, string type, params (string, string, object)[] value) =>
+                    Add(kind, [("name", "string", name), ("type", "string", type), .. value]);
+                Variable("Variable", "turn", "FloatX4", ("initial", "vector4", new double[] { 1, 2, 3, 4 }));
+                Variable("Variable", "pair", "FloatX2", ("initial", "vector2", new double[] { 1, 2 }));
+                Variable("Variable", "a", "Float", ("initial", "float", 1d)); Variable("Variable", "b", "Float", ("initial", "float", 2d));
+                var delay = Add("Multiply", ("b", "float", .01)); Wire(id, delay, "a");
+                var left = Add("Subtract"); Wire(age, left, "a"); Wire(delay, left, "b");
+                var always = Compare(left, 5, 1, .1);
+                GraphNodeSnapshot Mixed(string name, string type, int width, GraphNodeSnapshot split)
+                {
+                    Wire(Variable("ReadVariable", name, type), split, "a");
+                    var mixed = Add("ComposeVector" + width);
+                    for (var lane = 0; lane < width; lane++) Wire(split, mixed, (width == 4 ? "rgba" : "xyzw")[lane].ToString(), "xyzw"[(lane + 1) % width].ToString());
+                    var set = Variable("SetVariable", name, type); Wire(mixed, set, "value"); return set;
+                }
+                var (turned, swapped) = (Add("BreakVector4"), Add("BreakVector2"));
+                var setTurn = Mixed("turn", "FloatX4", 4, turned); Send(always, setTurn);
+                var setPair = Mixed("pair", "FloatX2", 2, swapped); Then(setTurn, setPair);
+                var (readA, readB) = (Variable("ReadVariable", "a", "Float"), Variable("ReadVariable", "b", "Float"));
+                var setA = Variable("SetVariable", "a", "Float"); Wire(readB, setA, "value"); Then(setPair, setA);
+                var setB = Variable("SetVariable", "b", "Float"); Wire(readA, setB, "value"); Then(setA, setB);
+                GraphNodeSnapshot Both(GraphNodeSnapshot high, string? highPort, GraphNodeSnapshot low, string? lowPort)
+                {
+                    var tens = Add("Multiply", ("b", "float", 10d)); Wire(high, tens, "a", highPort);
+                    var sum = Add("Add"); Wire(tens, sum, "a"); Wire(low, sum, "b", lowPort); return sum;
+                }
+                var speed = Add("ComposeVector3"); Wire(Both(turned, "x", turned, "y"), speed, "x"); Wire(turned, speed, "y", "z"); Wire(turned, speed, "z", "w");
+                var kick = Add("CpuParticleSetVelocity"); Wire(speed, kick, "value"); Then(last, kick);
+                var size = Add("ComposeVector2"); Wire(Both(swapped, "x", readA, null), size, "x"); Wire(Both(swapped, "y", readB, null), size, "y");
                 var setSize = Add("CpuParticleSetSize"); Wire(size, setSize, "value"); Then(kick, setSize);
             }
             else if (mode is "select" or "select-error")

@@ -193,9 +193,39 @@ internal static class VariableTests
                     Check(library, One(type, initial, set, wired), first, then, $"{type}, {(wired ? "a wire" : "the number on the card")}");
                 Check(library, One(type, initial, set, false, isSet: false), first, first, $"{type} that nothing sets");
             }
+            VerifySwap(library);
             Check(library, WithGroup(), [1, 10], [2, 20], "A group's variable of the same name");
         }
         finally { NativeLibrary.Free(library); }
+    }
+
+    // One Set takes all its components together, also when they come from the variable itself: x and y change places in every step.
+    // Beside it a = b and b = a in one chain; which values they get follows from the moment of the Read, so it is not checked here.
+    private static void VerifySwap(IntPtr library)
+    {
+        var graph = Particle((compare, output) =>
+        {
+            var pair = Card("Variable", "pair", "FloatX2", new[] { 1d, 2 });
+            var (read, write) = (Card("ReadVariable", "pair", "FloatX2"), Card("SetVariable", "pair", "FloatX2"));
+            var (a, b, readA, readB) = (Card("Variable", "a", value: 1d), Card("Variable", "b", value: 2d), Card("ReadVariable", "a"), Card("ReadVariable", "b"));
+            var (setA, setB) = (Card("SetVariable", "a"), Card("SetVariable", "b"));
+            var (split, mixed, vector, color) = (Node("BreakVector2"), Node("ComposeVector2"), Node("ComposeVector4"), Node("Vector4ToColor"));
+            string? Port(GraphNodeSnapshot node) => GraphNodeDefinition.Find(node.Kind)!.OutputPorts?.FirstOrDefault()?.Id;
+            return ([pair, read, write, a, b, readA, readB, setA, setB, split, mixed, vector, color],
+                [new(read.Id, split.Id, "a", "value"), new(split.Id, mixed.Id, "x", "y"), new(split.Id, mixed.Id, "y", "x"), new(mixed.Id, write.Id, "value", Port(mixed)),
+                 new(output.Id, write.Id, "signal", "then"), new(write.Id, setA.Id, "signal", "then"), new(setA.Id, setB.Id, "signal", "then"),
+                 new(readB.Id, setA.Id, "value", "value"), new(readA.Id, setB.Id, "value", "value"),
+                 new(split.Id, vector.Id, "r", "x"), new(split.Id, vector.Id, "g", "y"), new(readA.Id, vector.Id, "b", "value"), new(readB.Id, vector.Id, "a", "value"),
+                 new(vector.Id, color.Id, "a", Port(vector)), new(color.Id, output.Id, "color", Port(color))]);
+        });
+        var before = (X: 0f, Y: 0f);
+        Steps(library, graph, "A swap", 20, (frame, lane) =>
+        {
+            var now = (X: lane(0), Y: lane(1));
+            Require(now is (1, 2) or (2, 1), $"A swap: step {frame} has {now}, so one component was written before the other was read.");
+            Require(frame == 1 || now == (before.Y, before.X), $"A swap: step {frame} has {now} after {before}.");
+            before = now;
+        });
     }
 
     // The stage and a group in it each have a variable "kept"; both are set by the same Compare, one after the other.
@@ -220,7 +250,16 @@ internal static class VariableTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ParticleAt(ulong host, byte[] system, uint index, byte[] particle);
 
     // The step of the Set itself is left out on purpose.
-    private static void Check(IntPtr library, GraphSnapshot graph, double[] first, double[] then, string label)
+    private static void Check(IntPtr library, GraphSnapshot graph, double[] first, double[] then, string label) => Steps(library, graph, label, 60, (frame, lane) =>
+    {
+        if (Math.Abs(frame * Frame - SetAt) < 3 * Frame) return;
+        var expected = frame * Frame < SetAt ? first : then;
+        for (var index = 0; index < expected.Length; index++)
+            Require(lane(index) == (float)expected[index], $"{label}: component {index} in step {frame} is {lane(index)}, not {expected[index]}.");
+    });
+
+    // Runs the steps and shows the color of the particle after each.
+    private static void Steps(IntPtr library, GraphSnapshot graph, string label, int count, Action<int, Func<int, float>> look)
     {
         T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
         var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
@@ -231,15 +270,11 @@ internal static class VariableTests
         {
             Require(advance(host, 0, 0) == 0, label + ": the effect starts.");
             var particle = new byte[48];
-            for (var frame = 1; frame <= 60; frame++)
+            for (var frame = 1; frame <= count; frame++)
             {
                 Require(advance(host, frame * Frame, Frame) == 0, $"{label}: step {frame} runs.");
-                if (Math.Abs(frame * Frame - SetAt) < 3 * Frame) continue;
                 Require(at(host, system, 0, particle) == 0, label + ": the particle lives.");
-                var expected = frame * Frame < SetAt ? first : then;
-                for (var lane = 0; lane < expected.Length; lane++)
-                    Require(BitConverter.ToSingle(particle, 20 + lane * 4) == (float)expected[lane],
-                        $"{label}: component {lane} in step {frame} is {BitConverter.ToSingle(particle, 20 + lane * 4)}, not {expected[lane]}.");
+                look(frame, lane => BitConverter.ToSingle(particle, 20 + lane * 4));
             }
         }
         finally { Export<HostRelease>("libera_spawnable_host_release")(host); }
