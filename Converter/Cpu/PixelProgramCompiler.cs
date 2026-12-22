@@ -80,30 +80,38 @@ internal sealed class PixelProgramCompiler
     }
 
     /// <summary>The program of a Procedural Texture or Material, with the wires its effect graph has (<see cref="ProceduralLowering"/> has run).</summary>
-    public static PixelProgram Compile(string kind, ProceduralRecipe recipe, GraphNodeSnapshot node, ILookup<Guid, GraphConnectionSnapshot> incoming)
+    public static PixelProgram Compile(string kind, ProceduralRecipe recipe, GraphNodeSnapshot node, ILookup<Guid, GraphConnectionSnapshot> incoming) =>
+        Compile(kind, recipe, node, Wired(node, incoming));
+
+    /// <summary>The same with the wired components of each value block, one bit for each.</summary>
+    public static PixelProgram Compile(string kind, ProceduralRecipe recipe, GraphNodeSnapshot node, Func<Guid, int, uint> wired)
     {
         var lowered = ProceduralResourceSchema.WithOutputChannels(recipe);
-        var nodes = Nodes(lowered, node, incoming);
+        var nodes = Nodes(lowered, node, wired);
         return Compile(nodes, (int)lowered.OutputRegister, kind == "ProceduralTexture" ? PixelProgram.BakeRegisters : PixelProgram.MaximumRegisters);
     }
 
-    internal static PictureNode[] Nodes(ProceduralRecipe recipe, GraphNodeSnapshot node, ILookup<Guid, GraphConnectionSnapshot> incoming)
+    private static Func<Guid, int, uint> Wired(GraphNodeSnapshot node, ILookup<Guid, GraphConnectionSnapshot> incoming)
     {
         var ports = incoming[node.Id].Any()
             ? (ProceduralResourceSchema.EffectiveBlocks(node).InputPorts ?? []).ToDictionary(port => port.Id, port => port.PortType, StringComparer.Ordinal) : [];
-        uint Wired(Guid stage, int block)
+        return (stage, block) =>
         {
             var port = ProceduralResourceSchema.Port(stage, block);
             var edge = incoming[node.Id].FirstOrDefault(edge => edge.TargetPortId == port);
             if (edge is null || !ports.TryGetValue(port, out var type)) return 0;
             var width = type switch { "Float" => 1u, "FloatX2" => 3u, "FloatX3" => 7u, _ => 15u };
             return width & ProceduralLowering.WiredComponents(node.Id, stage, block, edge.SourceNodeId, incoming);
-        }
+        };
+    }
+
+    private static PictureNode[] Nodes(ProceduralRecipe recipe, GraphNodeSnapshot node, Func<Guid, int, uint> wired)
+    {
         return [.. recipe.Operations.Select(op => new PictureNode(op.Id, (PictureKind)op.Kind, Inputs(op),
             ProceduralDefinitionWriter.Values(node, op.Id, op.Values))
         {
             Seed = op.Seed,
-            Wired = op.Kind == ProceduralResourceSchema.OutputChannelsKind ? [] : [Wired(op.Id, 0), Wired(op.Id, 1), Wired(op.Id, 2)]
+            Wired = op.Kind == ProceduralResourceSchema.OutputChannelsKind ? [] : [wired(op.Id, 0), wired(op.Id, 1), wired(op.Id, 2)]
         })];
     }
 
@@ -423,10 +431,21 @@ internal sealed class PixelProgramCompiler
             : throw new InvalidDataException($"The picture's program has {program.Rows} rows; a program can have {PixelProgram.MaximumRows}.");
     }
 
+    // A wired speed may move at any time.
+    private bool Moves(in PixelProgramValues.Value step)
+    {
+        if (step.Kind == PixelStepKind.Time) return true;
+        var old = step.Kind is >= PixelStepKind.OldValueNoise and <= PixelStepKind.OldCurl;
+        if (!old && step.Kind != PixelStepKind.ScrollUv) return false;
+        if (step.B >= 0) return true;
+        var speed = _values.Blocks[-1 - step.B];
+        return speed.Wires.Length > 0 || (old ? speed.Rows[0] is not { Z: 0, W: 0 } : speed.Rows[0] is { Z: > 0 } and not { X: 0, Y: 0 });
+    }
+
     private PixelProgramCost Cost(List<PixelProgramRegisters.Placed> steps)
     {
         var weights = new Dictionary<Guid, double>();
-        var (total, noises, texture) = (0.0, 0L, true);
+        var (total, noises, texture, time) = (0.0, 0L, true, false);
         foreach (var placed in steps)
         {
             var step = _values.Values[placed.Value];
@@ -436,8 +455,9 @@ internal sealed class PixelProgramCompiler
             weights[owner] = weights.GetValueOrDefault(owner) + weight;
             if (PixelStepWeights.IsNoise(step.Kind)) ++noises;
             texture &= step.Kind is < PixelStepKind.Particle or > PixelStepKind.CameraFade and not PixelStepKind.TextureSample;
+            time |= Moves(step);
         }
-        return new(steps.Count, noises, total, texture,
+        return new(steps.Count, noises, total, texture, time,
             _runs.Where(run => weights.ContainsKey(run.Key)).ToDictionary(run => run.Key, run => new PixelNodeCost(run.Value.Runs, weights[run.Key], run.Value.AskedBy)));
     }
 }

@@ -77,11 +77,35 @@ auto modelTarget(Reader& reader, const json::Value& item, const std::string& pat
     return true;
 }
 
+// A texture or material lists its connected inputs only: the constant row each writes, and which component goes to each lane.
+// One input may be listed for several rows.
+auto pixelTarget(Reader& reader, const json::Value& item, const std::string& path, procedural_adapter::Definition& definition) -> bool
+{
+    auto target = procedural_adapter::PixelTarget{};
+    if (!definition.inputs.back().connected) return reader.fail(path + ".sourceNodeId", "a pixel program lists connected inputs only");
+    if (!wholeIn(item["row"], 0, procedural::kPixelMaximumRows, target.row) ||
+        libera_procedural_pixel_row_can_change(&definition.pixel, definition.rows.data(), procedural_adapter::rowCount(definition), target.row) == 0)
+        return reader.fail(path + ".row", "needs a constant row of the program that is no table's form");
+    const auto& lanes = item["lanes"];
+    if (!lanes.isArray() || lanes.size() != 4) return reader.fail(path + ".lanes", "expected four numbers");
+    for (auto lane = std::size_t{}; lane < 4; ++lane)
+    {
+        auto component = 0.0;
+        if (!bounded(lanes.at(lane), component) || component != std::trunc(component) || component < -1 ||
+            component >= definition.inputs.back().width)
+            return reader.fail(path + ".lanes", "each is -1 or a component of the input");
+        target.lanes[lane] = static_cast<std::int32_t>(component);
+    }
+    definition.pixelTargets.push_back(target);
+    return true;
+}
+
 auto inputs(Reader& reader, const json::Value& list, const std::string& where, procedural_adapter::Definition& definition) -> bool
 {
     auto& out = definition.inputs;
-    if (!list.isArray() || list.size() > kLbMaxProceduralInputs)
-        return reader.fail(where, "expected at most 128 inputs");
+    const auto model = definition.kind == 0;
+    if (!list.isArray() || list.size() > (model ? kLbMaxProceduralInputs : kLbMaxPixelInputs))
+        return reader.fail(where, model ? "expected at most 128 inputs" : "expected at most 4096 inputs");
     for (auto index = std::size_t{}; index < list.size(); ++index)
     {
         const auto& item = list.at(index);
@@ -106,10 +130,11 @@ auto inputs(Reader& reader, const json::Value& list, const std::string& where, p
             if (!canonicalId(source, input.source)) return reader.fail(path + ".sourceNodeId", "bad node id");
             input.connected = true;
         }
-        for (const auto& previous : out)
-            if (previous.id == input.id) return reader.fail(path, "two inputs have the same id");
+        if (model)
+            for (const auto& previous : out)
+                if (previous.id == input.id) return reader.fail(path, "two inputs have the same id");
         out.push_back(std::move(input));
-        if (definition.kind == 0 && !modelTarget(reader, item, path, definition)) return false;
+        if (!(model ? modelTarget(reader, item, path, definition) : pixelTarget(reader, item, path, definition))) return false;
     }
     return true;
 }
@@ -165,7 +190,7 @@ auto resource(Reader& reader, const json::Value& item, const std::string& where,
     if (!canonicalId(item["nodeId"], out.nodeId)) return reader.fail(where + ".nodeId", "bad node id");
     const auto& encoded = item["definition"];
     if (!encoded.isString() || encoded.string().size() > kLbMaxProceduralDefinitionChars)
-        return reader.fail(where + ".definition", "expected base64 of at most 16384 characters");
+        return reader.fail(where + ".definition", "expected base64 of a program of at most 65536 rows");
     auto bytes = std::vector<std::uint8_t>{};
     const auto decoded = reader.decodeBase64(encoded.string(), bytes)
         ? procedural_adapter::decode(bytes.data(), bytes.size(), out.definition) : LIBERA_INVALID_BINARY;
@@ -178,8 +203,6 @@ auto resource(Reader& reader, const json::Value& item, const std::string& where,
     if (item["kind"].string() != kindName(out.kind)) return reader.fail(where + ".kind", "does not match the definition");
     if (!inputs(reader, item["inputs"], where + ".inputs", definition)) return false;
     if (!pointSets(reader, item, where, definition)) return false;
-    if (out.kind != ProceduralKind::Model && definition.inputs.size() != definition.operations.size() * 3)
-        return reader.fail(where + ".inputs", "three inputs per pixel operation");
     const auto& textures = item["textures"];
     if (!textures.isArray() || textures.size() > 4) return reader.fail(where + ".textures", "expected at most 4 slots");
     for (const auto& texture : textures.items())
@@ -194,7 +217,8 @@ auto resource(Reader& reader, const json::Value& item, const std::string& where,
     }
     // A texture's RGBA16F pixels; a material has only its program (#341: it runs in the pixels of what it is on).
     out.retainedBytes = out.kind == ProceduralKind::Model ? definition.counts.retainedBytes
-        : (out.kind == ProceduralKind::Texture ? static_cast<std::uint64_t>(definition.resolution) * definition.resolution * 8 : 0) + 16384;
+        : (out.kind == ProceduralKind::Texture ? static_cast<std::uint64_t>(definition.resolution) * definition.resolution * 8 : 0) +
+            definition.rows.size() * sizeof(float) + 16384;
     out.identity = procedural_adapter::staticIdentity(definition);
     return true;
 }

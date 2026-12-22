@@ -15,6 +15,7 @@ namespace liberafx::gpu_reference
 using uint = std::uint32_t;
 
 struct float3;
+struct int2;
 struct int3;
 
 struct float2
@@ -22,6 +23,7 @@ struct float2
     float x = 0, y = 0;
     float2() = default;
     float2(float a, float b) : x(a), y(b) {}
+    explicit float2(const int2& v);
 };
 
 struct float3
@@ -80,10 +82,23 @@ struct float4
     float4(const float2& v, float c, float d) : x(v.x), y(v.y), z(c), w(d) {}
     float2 xy() const { return {x, y}; }
     float2Ref xy() { return {x, y}; }
+    float2Ref yz() { return {y, z}; }
+    float2Ref zw() { return {z, w}; }
     float3Ref xyz() { return {x, y, z}; }
     float3Ref yzw() { return {y, z, w}; }
     float4 xxxx() const { return {x, x, x, x}; }
+    float& operator[](uint index) { return index == 0u ? x : index == 1u ? y : index == 2u ? z : w; }
 };
+
+struct int2
+{
+    int x = 0, y = 0;
+    int2() = default;
+    int2(int a, int b) : x(a), y(b) {}
+    explicit int2(const float2& v) : x(static_cast<int>(v.x)), y(static_cast<int>(v.y)) {}
+};
+inline float2::float2(const int2& v) : x(static_cast<float>(v.x)), y(static_cast<float>(v.y)) {}
+inline int2 operator+(const int2& a, const int2& b) { return {a.x + b.x, a.y + b.y}; }
 
 struct int3
 {
@@ -189,4 +204,18 @@ inline bool isfinite(float v) { return std::isfinite(v); }
 // #357: what the noises (Procedural/PixelNoise.lsl) use besides the above.
 inline float saturate(float v) { return clamp(v, 0.0f, 1.0f); }
 inline float2 floor(const float2& v) { return {floor(v.x), floor(v.y)}; }
+// #356: what the pixel interpreter (Procedural/PixelInterpreter.lsl) uses besides the above.
+inline float2 max(const float2& a, const float2& b) { return {max(a.x, b.x), max(a.y, b.y)}; }
+inline float2 clamp(const float2& v, const float2& lo, const float2& hi) { return {clamp(v.x, lo.x, hi.x), clamp(v.y, lo.y, hi.y)}; }
+inline float4 clamp(const float4& v, const float4& lo, const float4& hi) { return min(max(v, lo), hi); }
+inline float4 saturate(const float4& v) { return {saturate(v.x), saturate(v.y), saturate(v.z), saturate(v.w)}; }
+inline float4 abs(const float4& v) { return {abs(v.x), abs(v.y), abs(v.z), abs(v.w)}; }
+inline float4 floor(const float4& v) { return {floor(v.x), floor(v.y), floor(v.z), floor(v.w)}; }
+inline float4 ceil(const float4& v) { return {ceil(v.x), ceil(v.y), ceil(v.z), ceil(v.w)}; }
+inline float3 normalize(const float3& v) { return v / length(v); }
+inline float smoothstep(float lo, float hi, float v)
+{
+    const auto t = saturate((v - lo) / (hi - lo));
+    return t * t * (3.0f - 2.0f * t);
+}
 } // namespace liberafx::gpu_reference

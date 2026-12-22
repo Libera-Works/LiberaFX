@@ -280,8 +280,9 @@ struct RowBinding final {
 // Procedural resources (proceduralResources, proceduralVersion 1): at most 64 per render configuration, each input
 // id at most 128 bytes, retained output at most 64 MiB together.
 enum class ProceduralKind : std::uint32_t { Model = 0, Texture = 1, Material = 2 };
-inline constexpr std::size_t kLbMaxProceduralResources = 64, kLbMaxProceduralInputs = 128;
-inline constexpr std::size_t kLbMaxProceduralInputIdBytes = 128, kLbMaxProceduralDefinitionChars = 16384;
+inline constexpr std::size_t kLbMaxProceduralResources = 64, kLbMaxProceduralInputs = 128, kLbMaxPixelInputs = 4096;
+inline constexpr std::size_t kLbMaxProceduralInputIdBytes = 128,
+    kLbMaxProceduralDefinitionChars = (procedural::kPixelMaximumPacketBytes + 2) / 3 * 4;
 inline constexpr std::size_t kLbMaxProceduralNameBytes = 1024;
 inline constexpr std::uint64_t kLbMaxProceduralBytes = 64ull * 1024 * 1024;
 

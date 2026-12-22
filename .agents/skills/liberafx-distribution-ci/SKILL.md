@@ -37,6 +37,11 @@ description: Build, verify or publish LIBERA FX releases and prereleases, mainta
 
 Scripts of step 5 for the next release: none yet (2026.12.579 had `Convert-ProceduralGraphs.py` and `Convert-Constraints.py`, which needs the first beside it). Name them here when a conversion lands.
 
+Notes the next release must carry (#114, #356, pixel programs in the row form; remove this list once released):
+- Export every effect with a Procedural Texture or Material again: the plugins refuse the pixel programs of older converters.
+- The pictures are the same as before, with two exceptions, because every value of a picture is now limited to ±65,504. Power with a negative exponent stops there near 0 (before: up to about 10^20). A Particle Param that reads a particle's whole number above 65,504 gives 65,504.
+- A Normal Map that reads another Normal Map is now right. Before, the inner one was flat.
+
 Notes the next release must carry (#366, the repository by feature; remove this list once released):
 - The folders are `Editor/ Converter/ Core/ Plugins/{Unreal,Unity,Godot}/ SDK/ Tools/ Tests/ Samples/ docs/`. Run the editor from source with `dotnet run --project Editor/LiberaFx.csproj -c Release` (was `--project LiberaFx.csproj`).
 - In the SDK and source zips the runtime is `Core/Source` and `Core/include` (was `Runtime/...`).

@@ -137,13 +137,6 @@ internal static class ParticleMaterialRenderCompilation
                 if (modelSlots is null && gpuSources?.SingleOrDefault(s => s.Attribute == binding.Attribute) is { } gpuSource) // a model gets floats
                     for (var c = 0; c < channels.Length; ++c) values[8 + c] = gpuSource.ScalarKind;
                 ops[i] = ops[i] with { Values = values };
-                foreach (var input in clone["inputs"]!.AsArray())
-                    for (var block = 0; block < 3; ++block)
-                        if (input!["id"]!.GetValue<string>() == ProceduralResourceSchema.Port(ops[i].Id, block))
-                        {
-                            input["sourceNodeId"] = null;
-                            input["defaults"] = JsonSerializer.SerializeToNode(values.Skip(block * 4).Take(4), Json);
-                        }
             }
         }
         recipe = recipe with { Operations = ops };
@@ -154,8 +147,18 @@ internal static class ParticleMaterialRenderCompilation
         // The effective recipe already contains full default blocks. Retained
         // inputs may have scalar widths, so they cannot be treated as Vector4s.
         var node = new GraphNodeSnapshot(id, new("ProceduralMaterial"), "Material", 0, 0, "Material", GraphPortCategory.Parameter);
-        clone["definition"] = ProceduralDefinitionWriter.Encode("ProceduralMaterial", recipe, node,
-            Array.Empty<GraphConnectionSnapshot>().ToLookup(e => e.TargetNodeId));
+        // The rows of the wired values may move, because the program has other steps now.
+        var inputs = clone["inputs"]!.AsArray().Select(input => input!.AsObject()).ToLookup(input => (string)input["id"]!);
+        var program = PixelProgramCompiler.Compile("ProceduralMaterial", recipe, node, (stage, block) => inputs[ProceduralResourceSchema.Port(stage, block)]
+            .SelectMany(input => input["lanes"]!.AsArray()).Select(lane => (int)lane!).Where(lane => lane >= 0).Aggregate(0u, (bits, lane) => bits | 1u << lane));
+        clone["definition"] = Convert.ToBase64String(program.Encode("ProceduralMaterial", recipe));
+        clone["inputs"] = new JsonArray([.. program.Bindings.Select(binding =>
+        {
+            var input = inputs[binding.Port].First().DeepClone().AsObject();
+            input["row"] = binding.Row;
+            input["lanes"] = JsonSerializer.SerializeToNode(binding.Lanes, Json);
+            return input;
+        })]);
         if (resources.Count >= 64) throw new InvalidDataException("Renderer material links exceed the 64 procedural resources per scope limit.");
         resources.Add(clone);
         return id;

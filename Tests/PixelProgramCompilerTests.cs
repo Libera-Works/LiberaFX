@@ -5,6 +5,7 @@ using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Project;
+using LiberaFx.ViewModels.Procedural;
 
 namespace LiberaFx.Tests;
 
@@ -20,22 +21,29 @@ internal static class PixelProgramCompilerTests
         Numbers(repository);
         Fixture(repository);
         Costs();
+        EditorCosts();
         Registers();
         Shapes();
         Wires();
         // Every kind of today has a lowering.
         foreach (var asset in Kinds()) Rules(asset.Program);
+        foreach (var (name, played, saved) in Played())
+        {
+            Rules(played);
+            Rules(saved);
+            Require(played.Bindings.Length > 0, $"{name} writes no row.");
+        }
         var assets = Assets(repository);
         Console.WriteLine($"Pixel program compiler passed: contract numbers, fixture, costs, registers, wires; {assets.Count} pictures of the assets, " +
             $"at most {assets.Max(asset => asset.Program.Steps.Length)} steps and {assets.Max(asset => asset.Program.Registers)} registers.");
     }
 
-    /// <summary>Writes each picture of the assets, and of each kind of node with several values, as today's PFX1 block and as the row form, to compare their pixels outside.</summary>
+    /// <summary>Writes each picture of the assets, and of each kind of node with several values, to compare their pixels with other evaluators outside.</summary>
     public static void Write(string repository, string path) => File.WriteAllText(path, JsonSerializer.Serialize(Assets(repository).Concat(Kinds())
-        .Concat(Groups()).Select(asset => new { asset.File, asset.Node, asset.Old, New = Convert.ToBase64String(asset.Bytes),
+        .Concat(Groups()).Select(asset => new { asset.File, asset.Node, New = Convert.ToBase64String(asset.Bytes),
             Rows = asset.Program.Bindings.Select(binding => binding.Row) })));
 
-    // New kinds of nodes have no block of today: programs with one name must give one picture with any number of registers.
+    // Programs with one name must give one picture with any number of registers.
     private static IEnumerable<Asset> Groups()
     {
         PictureNode[] normal = [.. Flame(), Node(PictureKind.NormalMap, [9], 2, .005f)];
@@ -44,8 +52,11 @@ internal static class PixelProgramCompilerTests
             foreach (var registers in new[] { 16, 32, 128 })
             {
                 var program = PixelProgramCompiler.Compile(nodes, output, registers);
-                yield return new(name, Guid.Empty, "", program.Encode("ProceduralTexture", new ProceduralRecipe()), program);
+                yield return new(name, Guid.Empty, program.Encode("ProceduralTexture", new ProceduralRecipe()), program);
             }
+        foreach (var (name, played, saved) in Played())
+            foreach (var program in new[] { played, saved, saved })
+                yield return new(name, Guid.Empty, program.Encode("ProceduralMaterial", new ProceduralRecipe()), program);
     }
 
     // The numbers and limits of the C++ contract are those of PixelProgram.cs.
@@ -81,15 +92,30 @@ internal static class PixelProgramCompilerTests
 
     private static void Fixture(string repository)
     {
-        var text = File.ReadAllText(Path.Combine(repository, "Core", "tests", "Procedural", "PixelProgramPacketFixture.h"));
-        var fixture = Regex.Matches(text, "0x([0-9a-f]{8})u").SelectMany(match => BitConverter.GetBytes(Convert.ToUInt32(match.Groups[1].Value, 16))).ToArray();
         var program = PixelProgramCompiler.Compile(Flame(), 9);
-        var bytes = program.Encode("ProceduralMaterial", new ProceduralRecipe { Blend = "additive", Emission = 1.5f });
-        var (wanted, written) = (Read(fixture), Read(bytes));
-        Require(fixture.AsSpan(0, 32).SequenceEqual(bytes.AsSpan(0, 32)), "The header differs from the fixture's.");
-        Require(written.Steps.SequenceEqual(program.Steps) && written.Constants.SequenceEqual(program.Constants) && written.Output == program.Output, "The packet is not the program.");
-        Require(written.Steps.Length == wanted.Steps.Length && written.Registers == wanted.Registers, "The dark flame needs 9 steps and 3 registers.");
-        Require(Meaning(written) == Meaning(wanted), $"The dark flame differs from PixelProgramPacketFixture.h. Written:\n{Text(written)}\nFixture:\n{Text(wanted)}");
+        Require(program.Steps.Length == 9 && program.Registers == 3, "The dark flame needs 9 steps and 3 registers.");
+        Require(File.ReadAllText(Path.Combine(repository, "Core", "tests", "Procedural", "PixelProgramPacketFixture.h")).ReplaceLineEndings("\n") == FixtureText(),
+            "The dark flame's packet is not PixelProgramPacketFixture.h. If the change is meant, write it again: --pixel-program-fixture <path>.");
+    }
+
+    public static void WriteFixture(string path) => File.WriteAllText(path, FixtureText());
+
+    // The same words for Core's tests.
+    private static string FixtureText()
+    {
+        var bytes = PixelProgramCompiler.Compile(Flame(), 9).Encode("ProceduralMaterial", new ProceduralRecipe { Blend = "additive", Emission = 1.5f });
+        var words = Enumerable.Range(0, bytes.Length / 4).Select(index => $"0x{BitConverter.ToUInt32(bytes, index * 4):x8}u,");
+        return """
+            #pragma once
+            #include <cstdint>
+
+            // #356: one PFX1 packet of the row form (liberafx/engine/Procedural/LbPixelProgram.h), as little-endian words: the dark
+            // flame of docs/design/procedural-textures-2.md, 9 steps in 3 registers. Stripes -> Curve moved by Perlin noise is the
+            // map that moves Worley cells, with Linear -> Curve as the mask, then a Color Ramp of 5 keys. The converter writes this file
+            // (Tests/PixelProgramCompilerTests.cs, --pixel-program-fixture <path>), and Core reads exactly these words.
+            inline constexpr std::uint32_t kLbPixelProgramFixture[] = {
+
+            """.ReplaceLineEndings("\n") + string.Concat(words.Chunk(8).Select(line => "    " + string.Join(' ', line) + "\n")) + "};\n";
     }
 
     // The dark flame of section 7: stripes moved by Perlin noise are the map that moves Worley cells.
@@ -146,6 +172,36 @@ internal static class PixelProgramCompilerTests
         PictureNode[] age = [Node(PictureKind.ParticleAge, []), Noise(2, 4, 4, 1), Node(PictureKind.Multiply, [1, 2]), Node(PictureKind.NormalMap, [3], 2, .005f)];
         var aged = PixelProgramCompiler.Compile(age, 4).Cost;
         Require(aged.Steps == 4 + 2 + 4 * 2 + 1 && aged.Nodes[age[0].Id].Runs == 1 && !aged.CanBecomeTexture, "The age is shared by the heights.");
+    }
+
+    // What the editor shows of a picture: the names of who asks, and the borders of a texture that is baked once.
+    private static void EditorCosts()
+    {
+        ProceduralPixelOperation Operation(uint kind, uint input, string? name = null) => ProceduralResourceSchema.CreatePixel(kind, input) with { Name = name };
+        var noise = Operation(13, 0);
+        var normal = Operation(32, 1, "Bumps");
+        var still = noise with { Values = [8, 8, 0, 0, 4, .5f, 0, 0, 0, 0, 0, 0] };
+        PictureCost? Of(string kind, params ProceduralPixelOperation[] operations)
+        {
+            var definition = GraphNodeDefinition.All.Single(item => item.TypeName == kind);
+            var costs = new CompiledPictureCosts();
+            var told = 0;
+            costs.CostChanged += () => ++told;
+            costs.Show(ProceduralPixelGraph.WithRecipe(new(Guid.NewGuid(), definition.Kind, kind, 0, 0, definition.PortType, definition.PortCategory),
+                new() { Operations = operations, OutputRegister = (uint)operations.Length }));
+            Require(told == 1, "A new cost is told once.");
+            return costs.Cost;
+        }
+        var moving = Of("ProceduralTexture", noise, normal);
+        Require(moving is { Noises: 4, CanBecomeTexture: false } && moving.Borders == PictureCostBorders.EveryPixel, "A texture that moves is drawn in every frame.");
+        var marks = moving!.Cards.Values.Single(card => card.Runs == 4);
+        Require(marks.AskedBy.SequenceEqual(["Bumps"]), "The mark names the Normal Map.");
+        Require(Of("ProceduralTexture", still, normal)!.Borders == PictureCostBorders.BakedOnce && Of("ProceduralMaterial", still, normal) is { CanBecomeTexture: true } material &&
+            material.Borders == PictureCostBorders.EveryPixel, "A still texture is baked once; a material could be one.");
+        Require(Of("ProceduralMaterial", Operation(37, 0))!.CanBecomeTexture == false, "The particle's colour cannot be baked.");
+        var none = new CompiledPictureCosts();
+        none.Show(null);
+        Require(none.Cost is null, "No picture has no cost.");
     }
 
     private static void Check(string name, PictureNode[] nodes, int output, int steps, int noises)
@@ -256,7 +312,7 @@ internal static class PixelProgramCompilerTests
         foreach (var program in new[] { lerp, sum, normal }) Rules(program);
     }
 
-    private sealed record Asset(string File, Guid Node, string Old, byte[] Bytes, PixelProgram Program);
+    private sealed record Asset(string File, Guid Node, byte[] Bytes, PixelProgram Program);
 
     private static List<Asset> Assets(string repository)
     {
@@ -283,7 +339,7 @@ internal static class PixelProgramCompilerTests
                         foreach (var port in incoming[node.Id].Select(edge => edge.TargetPortId).OfType<string>().Where(port => Reached(recipe).Contains(port)))
                             Require(program.Bindings.Any(binding => binding.Port == port), $"{path}: the wire to {port} writes no row.");
                         assets.Add(new(Path.GetRelativePath(repository, path).Replace('\\', '/'), node.Id,
-                            ProceduralDefinitionWriter.Encode(kind, ProceduralPixelCompilation.Compile(recipe), node, incoming), program.Encode(kind, recipe), program));
+                            program.Encode(kind, recipe), program));
                     }
                     if (node.ChildGraph is { } child) Visit(child);
                 }
@@ -340,8 +396,43 @@ internal static class PixelProgramCompilerTests
                 var none = Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId);
                 var program = PixelProgramCompiler.Compile("ProceduralMaterial", recipe, node, none);
                 yield return new($"{ProceduralResourceSchema.PixelNames[(int)kind]} {round}", node.Id,
-                    ProceduralDefinitionWriter.Encode("ProceduralMaterial", ProceduralPixelCompilation.Compile(recipe), node, none), program.Encode("ProceduralMaterial", recipe), program);
+                    program.Encode("ProceduralMaterial", recipe), program);
             }
+    }
+
+    // Each kind of node whose values can have a wire: the program with wires after Core wrote other values into its rows, and the program of a
+    // picture that is saved with these values.
+    private static IEnumerable<(string Name, PixelProgram Played, PixelProgram Saved)> Played()
+    {
+        for (var kind = 0u; kind < (uint)ProceduralResourceSchema.PixelNames.Length; ++kind)
+        {
+            var exposed = Enumerable.Range(0, 12).Where(index => ProceduralResourceSchema.CanExpose(kind, index)).ToArray();
+            if (exposed.Length == 0) continue;
+            var before = ProceduralResourceSchema.CreatePixel(kind, 0);
+            var after = (float[])before.Values.Clone();
+            foreach (var index in exposed) after[index] = after[index] * 1.2f + .05f;
+            switch (kind)
+            {
+                case 13 or 14: after[4] = 3; break;
+                case 27: (after[8], after[9]) = (.8f, .3f); break; // the other way round, which wired positions must follow
+                case 28 or 44 or 45: after[0] = 1; break;
+                case 32: after[2] = 1; break;
+                case 39: (after[0], after[1], after[2], after[3]) = (5, 3, 1, 2); break;
+            }
+            ProceduralRecipe Recipe(float[] values) => new() { Operations = [ProceduralResourceSchema.CreatePixel(13, 0) with { Id = Guid.Empty },
+                before with { InputA = kind is 1 or 45 ? 0u : kind is >= 22 and <= 32 ? 1u : 0u, InputB = kind is 16 or 22 or 39 ? 1u : 0u, Values = values }], OutputRegister = 2 };
+            var node = new GraphNodeSnapshot(Guid.NewGuid(), new GraphNodeKind(ProceduralResourceSchema.MaterialId), "", 0, 0, "", default);
+            var bits = exposed.Aggregate(0u, (all, index) => all | 1u << index);
+            var played = PixelProgramCompiler.Compile("ProceduralMaterial", Recipe(before.Values), node, (id, block) => id == before.Id ? bits >> block * 4 & 15 : 0);
+            var rows = (PixelRow[])played.Constants.Clone();
+            foreach (var binding in played.Bindings)
+            {
+                float Lane(int lane) => binding.Lanes[lane] < 0 ? rows[binding.Row][lane] : after[binding.Block * 4 + binding.Lanes[lane]];
+                rows[binding.Row] = new(Lane(0), Lane(1), Lane(2), Lane(3));
+            }
+            yield return ("Wired " + ProceduralResourceSchema.PixelNames[kind], played with { Constants = rows },
+                PixelProgramCompiler.Compile("ProceduralMaterial", Recipe(after), node, (_, _) => 0));
+        }
     }
 
     private static HashSet<string> Reached(ProceduralRecipe recipe) => [.. ProceduralPixelCompilation.Compile(recipe).Operations
@@ -363,20 +454,6 @@ internal static class PixelProgramCompilerTests
         Readable(program.Output);
         Require(program.Output != PixelProgram.NoInput && program.Constants.All(row => Enumerable.Range(0, 4).All(lane => float.IsFinite(row[lane]))), "A row is not finite.");
         Require(program.Bindings.All(binding => binding.Row >= 0 && binding.Row < program.Constants.Length && binding.Lanes.All(lane => lane is >= -1 and <= 3)), "A wire writes outside.");
-    }
-
-    private static PixelProgram Read(byte[] bytes)
-    {
-        int Word(int index) => BitConverter.ToInt32(bytes, index * 4);
-        PixelRow Row(int index) => new(Number(index, 0), Number(index, 1), Number(index, 2), Number(index, 3));
-        float Number(int row, int lane) => BitConverter.ToSingle(bytes, 48 + row * 16 + lane * 4);
-        var (steps, constants) = (Word(8), Word(9));
-        Require(bytes.Length == 48 + (steps * 2 + constants) * 16, "The packet has another size than its header says.");
-        return new([.. Enumerable.Range(0, steps).Select(step =>
-        {
-            var (first, second) = (Row(step * 2), Row(step * 2 + 1));
-            return new PixelStep((PixelStepKind)(int)first.X, (int)first.Y, (int)first.Z, (int)first.W, (int)second.X, (int)second.Y, (int)second.Z, (int)second.W);
-        })], [.. Enumerable.Range(steps * 2, constants).Select(Row)], Word(10), Word(11), [], new(0, 0, 0, false, new Dictionary<Guid, PixelNodeCost>()));
     }
 
     /// <summary>What the result is made of: each register as a number for its operation, the meanings of its inputs, and its rows.</summary>
@@ -403,7 +480,15 @@ internal static class PixelProgramCompilerTests
         return Input(program.Output);
     }
 
-    private static string Text(PixelProgram program) => string.Join('\n', program.Steps.Select(step => step.ToString()).Concat(program.Constants.Select((row, index) => $"{index}: {row}")));
+    /// <summary>The twelve values of a compiled material's first Particle Param.</summary>
+    internal static float[] ParticleParam(byte[] definition)
+    {
+        float Number(int index) => BitConverter.ToSingle(definition, 48 + index * 4);
+        var steps = BitConverter.ToInt32(definition, 32);
+        var param = Enumerable.Range(0, steps).First(step => (int)Number(step * 8) == (int)PixelStepKind.ParticleParam);
+        var table = steps * 8 + (int)Number(param * 8 + 6) * 4;
+        return [.. Enumerable.Range(table, 12).Select(Number)];
+    }
 
     private static void Refused(Action compile, string part)
     {

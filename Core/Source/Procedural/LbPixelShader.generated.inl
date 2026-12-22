@@ -1,0 +1,1177 @@
+// Generated from Core/Shared/Shaders by Core/Source/Procedural/PixelShaderCpp.cmake. DO NOT EDIT.
+
+// ==== GpuShared/LiberaMath.lsl
+// #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
+// calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
+// transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
+// LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
+// Core/Source/Math/LbFastMath.cpp (liberafx_gpu_math_parity_tests compiles this file as C++ and compares the bits).
+// LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
+// double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
+// GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+bool LiberaMathFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }
+bool LiberaMathNegative(float x) { return (asuint(x) & 0x80000000u) != 0u; }
+float LiberaMathNaN() { return asfloat(0x7fc00000u); }
+float LiberaMathInfinity() { return asfloat(0x7f800000u); }
+
+// 2^n for n in [-252, 254] as two exact power-of-two factors.
+float LiberaMathScale(float value, int n)
+{
+    int first = n / 2;
+    int rest = n - first;
+    return (value * asfloat(uint(first + 127) << 23u)) * asfloat(uint(rest + 127) << 23u);
+}
+
+// Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
+// two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
+// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more. The loop hint saves FXC a lot.
+float LiberaMathWrapTwoPi(float x)
+{
+    float y = x;
+    LIBERA_LOOP for (int round = 0; round < 24; round++)
+    {
+        if (y > 65536.0f || y < -65536.0f)
+        {
+            float m = asfloat(asuint(floor(y * 0.159154943f)) & 0xffff0000u);
+            y = (y - m * 6.283203125f) - m * -1.7817598e-05f;
+        }
+    }
+    return y;
+}
+
+// ---- Fast (FSin family) -----------------------------------------------------------------------------------------
+
+// One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
+float2 LiberaMathFReduce(float x)
+{
+    float y = x;
+    y = LiberaMathWrapTwoPi(y);
+    float n = floor(y * 0.318309886f + 0.5f);
+    float r = (y - n * 3.140625f) - n * 9.67653589793e-4f;
+    float signValue = 1.0f - 2.0f * (n - 2.0f * floor(n * 0.5f));
+    return float2(r, signValue);
+}
+// Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
+float LiberaMathFKernelSin(float r)
+{
+    float z = r * r;
+    return r * (1.0f + z * (-1.666567820e-01f + z * (8.312325728e-03f + z * -1.849089354e-04f)));
+}
+float LiberaMathFKernelCos(float r)
+{
+    float z = r * r;
+    return (1.0f - 0.5f * z) + (z * z) * (4.166543642e-02f + z * (-1.386518512e-03f + z * 2.337801498e-05f));
+}
+float LiberaMathFSin(float x)
+{
+    if (!(x - x == 0.0f)) return LiberaMathNaN();
+    float2 reduced = LiberaMathFReduce(x);
+    return LiberaMathFKernelSin(reduced.x) * reduced.y;
+}
+float LiberaMathFCos(float x)
+{
+    if (!(x - x == 0.0f)) return LiberaMathNaN();
+    float2 reduced = LiberaMathFReduce(x);
+    return LiberaMathFKernelCos(reduced.x) * reduced.y;
+}
+float LiberaMathFTan(float x)
+{
+    if (!(x - x == 0.0f)) return LiberaMathNaN();
+    float2 reduced = LiberaMathFReduce(x);
+    return LiberaMathFKernelSin(reduced.x) / LiberaMathFKernelCos(reduced.x);
+}
+float LiberaMathFExpKernel(float x)
+{
+    float n = floor(x * 1.44269504f + 0.5f);
+    float r = (x - n * 0.693359375f) - n * -2.12194440e-4f;
+    float p = (1.0f + r) + (r * r) * (4.999920177e-01f + r * (1.666713329e-01f + r * (4.189449810e-02f + r * 8.312040658e-03f)));
+    return LiberaMathScale(p, int(n));
+}
+float LiberaMathFExp(float x)
+{
+    if (x != x) return LiberaMathNaN();
+    if (x > 88.7228394f) return LiberaMathInfinity();
+    if (x < -103.972084f) return 0.0f;
+    return LiberaMathFExpKernel(x);
+}
+// Exponent (integer, as float) and mantissa in [sqrt(0.5f), sqrt(2)) of a finite x > 0.
+float2 LiberaMathSplit(float x)
+{
+    float value = x;
+    int bias = 0;
+    if (value < 1.17549435e-38f)
+    {
+        value = value * 8388608.0f;
+        bias = -23;
+    }
+    uint word = asuint(value);
+    int exponent = int(word >> 23u) - 127 + bias;
+    float mantissa = asfloat((word & 0x007fffffu) | 0x3f800000u);
+    if (mantissa > 1.41421356f)
+    {
+        mantissa = mantissa * 0.5f;
+        exponent = exponent + 1;
+    }
+    return float2(float(exponent), mantissa);
+}
+float LiberaMathFLogKernel(float x)
+{
+    float2 split = LiberaMathSplit(x);
+    float f = split.y - 1.0f;
+    float s = f / (2.0f + f);
+    float z = s * s;
+    float twoS = 2.0f * s;
+    float fraction = twoS + (twoS * z) * (3.333339152e-01f + z * (1.998831355e-01f + z * 1.494919857e-01f));
+    return split.x * 0.693359375f + (split.x * -2.12194440e-4f + fraction);
+}
+float LiberaMathFLog(float x)
+{
+    if (x != x || x < 0.0f) return LiberaMathNaN();
+    if (x == 0.0f) return -LiberaMathInfinity();
+    if (!LiberaMathFinite(x)) return x;
+    return LiberaMathFLogKernel(x);
+}
+float LiberaMathFAtanUnit(float t)
+{
+    float u = t;
+    float base = 0.0f;
+    if (u > 0.267949194f)
+    {
+        u = (u * 1.73205081f - 1.0f) / (u + 1.73205081f);
+        base = 0.523598776f;
+    }
+    float z = u * u;
+    return base + (u + (u * z) * (-3.330297064e-01f + z * 1.863118385e-01f));
+}
+
+// ---- Accurate ----------------------------------------------------------------------------------------------------
+
+// pi/2 in three parts (Cody-Waite): n * part is exact for |n| < 2^16 (part 1 and 2 have 8 and 12 significant bits).
+float2 LiberaMathReduce(float x)
+{
+    float y = x;
+    y = LiberaMathWrapTwoPi(y);
+    float n = floor(y * 0.636619772f + 0.5f);
+    float r = ((y - n * 1.5703125f) - n * 4.83751296997e-4f) - n * 7.54978995489e-8f;
+    float q = n - 4.0f * floor(n * 0.25f);
+    return float2(r, q);
+}
+float LiberaMathKernelSin(float r)
+{
+    float z = r * r;
+    return r + (r * z) * (-1.666665454e-01f + z * (8.332156058e-03f + z * -1.951463236e-04f));
+}
+float LiberaMathKernelCos(float r)
+{
+    float z = r * r;
+    return (1.0f - 0.5f * z) + (z * z) * (4.166664555e-02f + z * (-1.388730984e-03f + z * 2.443241027e-05f));
+}
+float LiberaMathSin(float x)
+{
+    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    if (x == 0.0f) return x;
+    float2 reduced = LiberaMathReduce(x);
+    uint q = uint(reduced.y);
+    if (q == 0u) return LiberaMathKernelSin(reduced.x);
+    if (q == 1u) return LiberaMathKernelCos(reduced.x);
+    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
+    return -LiberaMathKernelCos(reduced.x);
+}
+float LiberaMathCos(float x)
+{
+    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    float2 reduced = LiberaMathReduce(x);
+    uint q = uint(reduced.y);
+    if (q == 0u) return LiberaMathKernelCos(reduced.x);
+    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
+    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+    return LiberaMathKernelSin(reduced.x);
+}
+float LiberaMathTan(float x)
+{
+    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    if (x == 0.0f) return x;
+    float2 reduced = LiberaMathReduce(x);
+    float s = LiberaMathKernelSin(reduced.x);
+    float c = LiberaMathKernelCos(reduced.x);
+    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+}
+float2 LiberaMathSin2(float2 x) { return float2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+float2 LiberaMathCos2(float2 x) { return float2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
+float3 LiberaMathSin3(float3 x) { return float3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
+float3 LiberaMathCos3(float3 x) { return float3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
+float LiberaMathExpKernel(float x)
+{
+    float n = floor(x * 1.44269504f + 0.5f);
+    float r = (x - n * 0.693359375f) - n * -2.12194440e-4f;
+    float p = (1.0f + r) + (r * r) * (4.999999305e-01f + r * (1.666651479e-01f + r * (4.166845693e-02f +
+        r * (8.369419230e-03f + r * 1.381313600e-03f))));
+    return LiberaMathScale(p, int(n));
+}
+float LiberaMathExp(float x)
+{
+    if (x != x) return LiberaMathNaN();
+    if (x > 88.7228394f) return LiberaMathInfinity();
+    if (x < -103.972084f) return 0.0f;
+    return LiberaMathExpKernel(x);
+}
+float LiberaMathExp2(float x) { return LiberaMathExp(x * 0.693147181f); }
+// y * log(x) for a finite x > 0, with the exponent term kept apart so large y keep their accuracy.
+float LiberaMathLogPrecise(float x, float y)
+{
+    float2 split = LiberaMathSplit(x);
+    float f = split.y - 1.0f;
+    float s = f / (2.0f + f);
+    float z = s * s;
+    float twoS = 2.0f * s;
+    float fraction = twoS + (twoS * z) * (3.333339152e-01f + z * (1.998831355e-01f + z * 1.494919857e-01f));
+    return (y * split.x) * 0.693359375f + y * (split.x * -2.12194440e-4f + fraction);
+}
+float LiberaMathLog(float x)
+{
+    if (x != x || x < 0.0f) return LiberaMathNaN();
+    if (x == 0.0f) return -LiberaMathInfinity();
+    if (!LiberaMathFinite(x)) return x;
+    return LiberaMathLogPrecise(x, 1.0f);
+}
+float LiberaMathLog2(float x) { return LiberaMathLog(x) * 1.44269504f; }
+float LiberaMathAtanUnit(float t)
+{
+    float u = t;
+    float base = 0.0f;
+    if (u > 0.267949194f)
+    {
+        u = (u * 1.73205081f - 1.0f) / (u + 1.73205081f);
+        base = 0.523598776f;
+    }
+    float z = u * u;
+    return base + (u + (u * z) * (-3.333262388e-01f + z * (1.994038206e-01f + z * -1.284247724e-01f)));
+}
+
+// ---- Shared by both ------------------------------------------------------------------------------------------
+
+float LiberaMathPowWith(float x, float y, bool fast)
+{
+    if (y == 0.0f || x == 1.0f) return 1.0f;
+    if (x != x || y != y) return LiberaMathNaN();
+    bool integral = floor(y) == y;
+    bool odd = integral && floor(y * 0.5f) * 2.0f != y;
+    float magnitude = x;
+    float signValue = 1.0f;
+    if (x < 0.0f || (x == 0.0f && LiberaMathNegative(x)))
+    {
+        if (!integral && x != 0.0f) return LiberaMathNaN();
+        magnitude = -x;
+        if (odd) signValue = -1.0f;
+    }
+    if (!LiberaMathFinite(y))
+    {
+        if (magnitude == 1.0f) return 1.0f;
+        return (magnitude < 1.0f) == (y > 0.0f) ? 0.0f : LiberaMathInfinity();
+    }
+    if (magnitude == 0.0f) return y > 0.0f ? signValue * 0.0f : signValue * LiberaMathInfinity();
+    if (!LiberaMathFinite(magnitude)) return y > 0.0f ? signValue * LiberaMathInfinity() : signValue * 0.0f;
+    float exponent = fast ? y * LiberaMathFLogKernel(magnitude) : LiberaMathLogPrecise(magnitude, y);
+    if (exponent > 88.7228394f) return signValue * LiberaMathInfinity();
+    if (exponent < -103.972084f) return signValue * 0.0f;
+    return signValue * (fast ? LiberaMathFExpKernel(exponent) : LiberaMathExpKernel(exponent));
+}
+float LiberaMathFPow(float x, float y) { return LiberaMathPowWith(x, y, true); }
+float LiberaMathAtan2With(float y, float x, bool fast)
+{
+    if (x != x || y != y) return LiberaMathNaN();
+    bool yNegative = LiberaMathNegative(y);
+    bool xNegative = LiberaMathNegative(x);
+    float ay = abs(y);
+    float ax = abs(x);
+    float angle = 0.0f;
+    if (ay == 0.0f) angle = xNegative ? 3.14159265f : 0.0f;
+    else if (!LiberaMathFinite(ax) && !LiberaMathFinite(ay)) angle = xNegative ? 2.35619449f : 0.785398163f;
+    else if (!LiberaMathFinite(ax)) angle = xNegative ? 3.14159265f : 0.0f;
+    else if (!LiberaMathFinite(ay) || ax == 0.0f) angle = 1.57079633f;
+    else
+    {
+        float t = ay > ax ? ax / ay : ay / ax;
+        float a = fast ? LiberaMathFAtanUnit(t) : LiberaMathAtanUnit(t);
+        angle = ay > ax ? 1.57079633f - a : a;
+        if (xNegative) angle = 3.14159265f - angle;
+    }
+    return yNegative ? -angle : angle;
+}
+float LiberaMathFAtan2(float y, float x) { return LiberaMathAtan2With(y, x, true); }
+float LiberaMathPow(float x, float y) { return LiberaMathPowWith(x, y, false); }
+float LiberaMathAtan2(float y, float x) { return LiberaMathAtan2With(y, x, false); }
+float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0f); }
+float LiberaMathAsin(float x) { return x < -1.0f || x > 1.0f ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0f - x) * (1.0f + x))); }
+float LiberaMathAcos(float x) { return x < -1.0f || x > 1.0f ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0f - x) * (1.0f + x)), x); }
+float3 LiberaMathPow3(float3 x, float3 y) { return float3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
+float4 LiberaMathPow4(float4 x, float4 y)
+{
+    return float4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
+}
+float4 LiberaMathSin4(float4 x) { return float4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
+float4 LiberaMathCos4(float4 x) { return float4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
+
+// ==== Distortion/Distortion.lsl
+// Distortion: the shock-wave ring of builtin:distortion-ring (a Procedural Material operation, imported by the
+// Procedural module) and the screen offset of one fragment of a distortion quad.
+// Portable Libera shader source: see docs/design/shader-sdk.md and docs/design/post-process.md section 1.4f.
+
+// A unit 2D direction, or the fallback when the projected axis has (almost) no length on screen
+// (a quad seen edge-on).
+float2 LiberaDistortionAxis(float2 axis, float2 fallback)
+{
+    float len = length(axis);
+    return len > 0.000001f ? axis / len : fallback;
+}
+
+// The shock-wave ring at one quad UV (0..1, top-left origin): the offset direction and amount in the quad's
+// Right / Up basis (x along Right, y along Up), pushing outwards from the quad centre with a smooth bump at
+// ringRadius (a fraction of the quad's half size) of half width ringWidth, faded out at the quad's edge.
+float2 LiberaDistortionRing(float2 quadUv, float ringRadius, float ringWidth)
+{
+    float2 p = float2(quadUv.x * 2.0f - 1.0f, 1.0f - quadUv.y * 2.0f);
+    float r = length(p);
+    float width = max(ringWidth, 0.0001f);
+    float bump = 1.0f - smoothstep(0.0f, width, abs(r - ringRadius));
+    float edge = 1.0f - smoothstep(1.0f - 0.5f * width, 1.0f, r);
+    return r > 0.000001f ? p * (bump * edge / r) : float2(0.0f, 0.0f);
+}
+
+// The UV offset (fraction of the view's width and height, signed) of one fragment of a distortion quad,
+// added into the distortion target (additive blending, cleared to 0 each view).
+//   quadUv       0..1 across the quad with a top-left origin, as sprite UVs: u along Right, v against Up.
+//   screenRight  the quad's Right axis projected to screen UV (any length; normalized here).
+//   screenUp     the quad's Up axis projected to screen UV (screen v grows downwards, so a world-up axis
+//                usually has a negative y here).
+//   normalRG     the RG of the material's Normal texture as stored (0..1; 0.5f, 0.5f is flat). Engines whose
+//                normal-map sampling already returns -1..1 pass rg * 0.5f + 0.5f.
+//   hasNormal    true when the card's Engine Material has a Normal texture; false draws the built-in
+//                shock-wave ring.
+//   strength     the card's Strength (UV units) and alpha the Render Graph colour's alpha.
+//   ringRadius   the ring's radius as a fraction of the quad's half size (0..1) and ringWidth its half
+//                width in the same units (> 0).
+// The ring pushes outwards from the quad centre with a smooth bump at ringRadius; the composite samples
+// the scene at uv - offset, so the scene behind the ring appears pushed outwards. A normal map's RG
+// (* 2 - 1) gives the offset direction in the quad's Right / Up basis; a flat texel gives no offset.
+float2 LiberaDistortionOffset(float2 quadUv, float2 screenRight, float2 screenUp, float2 normalRG, bool hasNormal,
+    float strength, float alpha, float ringRadius, float ringWidth)
+{
+    float2 right = LiberaDistortionAxis(screenRight, float2(1.0f, 0.0f));
+    float2 up = LiberaDistortionAxis(screenUp, float2(0.0f, -1.0f));
+    float2 local = float2(0.0f, 0.0f);
+    if (hasNormal)
+    {
+        local = normalRG * 2.0f - float2(1.0f, 1.0f);
+    }
+    else
+    {
+        local = LiberaDistortionRing(quadUv, ringRadius, ringWidth);
+    }
+    return (right * local.x + up * local.y) * (strength * saturate(alpha));
+}
+
+// ==== Procedural/PixelNoise.lsl
+// The noises of the image nodes (docs/design/procedural-textures-2.md, section 3), by their usual definitions. Every
+// kind tiles: the hash wraps its cell at the scale, for each axis. All numbers that move a cell are whole or a short
+// binary fraction, so both edges of a picture give the same bits. Hash values are divided by powers of two only: compilers
+// turn a division by a constant into a multiplication, which is exact for those. No hardware sine or integer remainder.
+// Needs GpuShared/LiberaMath.lsl. Compiled as C++ by liberafx_pixel_noise_tests.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+LIBERA_DECLARATIONS
+
+// Kinds: 0 White, 1 Value, 2 Perlin, 3 Simplex, 4 Worley F1 (its cell value is Voronoi cells), 5 Worley F2, 6 Worley
+// F2 - F1, 7 Voronoi borders, 8 Gabor, 9 fBm, 10 Turbulence, 11 Ridged multifractal.
+// Distances of the Worley kinds: 0 Euclidean, 1 Manhattan, 2 Chebyshev. Voronoi borders are always Euclidean.
+
+// A cell is given as whole floats. The half keeps the floor right on GPUs whose division is not exact.
+uint LiberaNoiseHash(float2 cell, float2 period, uint seed)
+{
+    float2 wrapped = cell - floor((cell + 0.5f) / period) * period;
+    uint h = (uint(wrapped.x) * 0x8da6b343u) ^ (uint(wrapped.y) * 0xd8163841u) ^ (seed * 0x9e3779b9u);
+    h = h ^ (h >> 16u);
+    h = h * 0x7feb352du;
+    h = h ^ (h >> 15u);
+    h = h * 0x846ca68bu;
+    return h ^ (h >> 16u);
+}
+float LiberaNoiseUnit(uint h) { return float(h >> 8u) / 16777216.0f; }
+float2 LiberaNoisePair(uint h) { return float2(float(h & 65535u), float(h >> 16u)) / 65536.0f; }
+float2 LiberaNoiseFade(float2 t) { return t * t * t * (t * (t * 6.0f - 15.0f) + 10.0f); }
+// offset along a direction of any angle: half a turn from the upper bits, the other half by the sign.
+float LiberaNoiseGradient(uint h, float2 offset)
+{
+    float angle = (float(h >> 8u) / 16777216.0f - 0.5f) * 3.14159265f;
+    float along = LiberaMathFKernelCos(angle) * offset.x + LiberaMathFKernelSin(angle) * offset.y;
+    return (h & 1u) != 0u ? -along : along;
+}
+
+float LiberaNoiseWhite(float2 p, float2 period, uint seed) { return LiberaNoiseUnit(LiberaNoiseHash(floor(p), period, seed)); }
+
+float LiberaNoiseValue(float2 p, float2 period, uint seed)
+{
+    float2 cell = floor(p);
+    float2 t = LiberaNoiseFade(p - cell);
+    float a = LiberaNoiseUnit(LiberaNoiseHash(cell, period, seed));
+    float b = LiberaNoiseUnit(LiberaNoiseHash(cell + float2(1.0f, 0.0f), period, seed));
+    float c = LiberaNoiseUnit(LiberaNoiseHash(cell + float2(0.0f, 1.0f), period, seed));
+    float d = LiberaNoiseUnit(LiberaNoiseHash(cell + float2(1.0f, 1.0f), period, seed));
+    return lerp(lerp(a, b, t.x), lerp(c, d, t.x), t.y);
+}
+
+// -1 to 1.
+float LiberaNoisePerlin(float2 p, float2 period, uint seed)
+{
+    float2 cell = floor(p);
+    float2 f = p - cell;
+    float2 t = LiberaNoiseFade(f);
+    float a = LiberaNoiseGradient(LiberaNoiseHash(cell, period, seed), f);
+    float b = LiberaNoiseGradient(LiberaNoiseHash(cell + float2(1.0f, 0.0f), period, seed), f - float2(1.0f, 0.0f));
+    float c = LiberaNoiseGradient(LiberaNoiseHash(cell + float2(0.0f, 1.0f), period, seed), f - float2(0.0f, 1.0f));
+    float d = LiberaNoiseGradient(LiberaNoiseHash(cell + float2(1.0f, 1.0f), period, seed), f - float2(1.0f, 1.0f));
+    return lerp(lerp(a, b, t.x), lerp(c, d, t.x), t.y) * 1.41421356f;
+}
+
+// One corner of Simplex. Rows of corners are one apart, and each row is half a corner further than the one below.
+float LiberaNoiseSimplexCorner(float2 corner, float2 p, float2 period, uint seed)
+{
+    float2 offset = p - float2(corner.x + corner.y * 0.5f, corner.y);
+    float weight = max(0.75f - dot(offset, offset), 0.0f);
+    weight = weight * weight;
+    uint h = LiberaNoiseHash(float2(corner.x * 2.0f + corner.y, corner.y), float2(period.x * 2.0f, period.y), seed);
+    return weight * weight * LiberaNoiseGradient(h, offset);
+}
+// About -1 to 1. Tiles when period.y is even.
+float LiberaNoiseSimplex(float2 p, float2 period, uint seed)
+{
+    float2 skewed = float2(p.x - p.y * 0.5f, p.y);
+    float2 cell = floor(skewed);
+    float2 f = skewed - cell;
+    float upper = f.x + f.y > 1.0f ? 1.0f : 0.0f;
+    return (LiberaNoiseSimplexCorner(cell + float2(1.0f, 0.0f), p, period, seed) +
+        LiberaNoiseSimplexCorner(cell + float2(0.0f, 1.0f), p, period, seed) +
+        LiberaNoiseSimplexCorner(cell + float2(upper, upper), p, period, seed)) * 15.0f;
+}
+
+float LiberaNoiseDistance(float2 offset, uint metric)
+{
+    float x = abs(offset.x);
+    float y = abs(offset.y);
+    if (metric == 1u) return x + y;
+    if (metric == 2u) return max(x, y);
+    return sqrt(x * x + y * y);
+}
+// One point in each cell. Returns the distance in cells (result 0: nearest, 1: second, 2: their difference, 3: the
+// border between the two nearest cells), the nearest cell's random value, and its point, in cells and not wrapped.
+// The rings around the 3 x 3 cells are searched only where they can hold a nearer point.
+float4 LiberaNoiseCells(float2 p, float2 period, uint seed, uint metric, uint result)
+{
+    float2 cell = floor(p);
+    float2 f = p - cell;
+    float side = min(min(f.x, 1.0f - f.x), min(f.y, 1.0f - f.y));
+    float first = 1000.0f;
+    float second = 1000.0f;
+    float2 nearest = float2(0.0f, 0.0f);
+    float2 nearestCell = float2(0.0f, 0.0f);
+    LIBERA_LOOP for (int ring = 1; ring <= 3; ring++)
+    {
+        if (ring == 1 || second > float(ring - 1) + side)
+        {
+            LIBERA_LOOP for (int y = -ring; y <= ring; y++)
+            {
+                LIBERA_LOOP for (int x = -ring; x <= ring; x++)
+                {
+                    if (ring == 1 || max(abs(x), abs(y)) == ring)
+                    {
+                        float2 place = float2(float(x), float(y));
+                        float2 offset = place + LiberaNoisePair(LiberaNoiseHash(cell + place, period, seed)) - f;
+                        float d = LiberaNoiseDistance(offset, metric);
+                        if (d < first)
+                        {
+                            second = first;
+                            first = d;
+                            nearest = offset;
+                            nearestCell = place;
+                        }
+                        else second = min(second, d);
+                    }
+                }
+            }
+        }
+    }
+    float away = result == 0u ? first : result == 1u ? second : second - first;
+    if (result == 3u)
+    {
+        away = 1000.0f;
+        LIBERA_LOOP for (int borderRing = 1; borderRing <= 3; borderRing++)
+        {
+            if (borderRing == 1 || away * 2.0f > float(borderRing - 1) + side - first)
+            {
+                LIBERA_LOOP for (int v = -borderRing; v <= borderRing; v++)
+                {
+                    LIBERA_LOOP for (int u = -borderRing; u <= borderRing; u++)
+                    {
+                        if (borderRing == 1 || max(abs(u), abs(v)) == borderRing)
+                        {
+                            float2 other = float2(float(u), float(v));
+                            other = other + LiberaNoisePair(LiberaNoiseHash(cell + other, period, seed)) - f;
+                            float2 between = other - nearest;
+                            float apart = dot(between, between);
+                            if (apart > 0.0f) away = min(away, dot(other + nearest, between) * 0.5f / sqrt(apart));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return float4(away, LiberaNoiseUnit(LiberaNoiseHash(cell + nearestCell, period, seed ^ 0x68bc21ebu)), cell.x + (f.x + nearest.x), cell.y + (f.y + nearest.y));
+}
+
+// Four waves in each cell, each within one cell's width of its point. shape = (angle in radians, waves in a cell,
+// how much the angle varies in radians). About -1 to 1.
+float LiberaNoiseGabor(float2 p, float2 period, uint seed, float3 shape)
+{
+    float2 cell = floor(p);
+    float2 f = p - cell;
+    float sum = 0.0f;
+    LIBERA_LOOP for (uint i = 0u; i < 36u; i++)
+    {
+        uint column = i / 4u;
+        float2 place = float2(float(column - (column / 3u) * 3u) - 1.0f, float(column / 3u) - 1.0f);
+        uint salt = seed + (i - column * 4u) * 0x3c6ef372u;
+        float2 offset = f - place - LiberaNoisePair(LiberaNoiseHash(cell + place, period, salt));
+        float inside = max(1.0f - dot(offset, offset), 0.0f);
+        if (inside > 0.0f)
+        {
+            uint h = LiberaNoiseHash(cell + place, period, salt ^ 0x68bc21ebu);
+            float angle = shape.x + (float(h & 1023u) / 1024.0f - 0.5f) * shape.z;
+            float along = LiberaMathFCos(angle) * offset.x + LiberaMathFSin(angle) * offset.y;
+            float wave = LiberaMathFCos((along * shape.y + float((h >> 10u) & 2047u) / 2048.0f) * 6.28318531f);
+            inside = inside * inside;
+            sum = sum + (float(h >> 21u) / 1024.0f - 1.0f) * inside * inside * wave;
+        }
+    }
+    return sum;
+}
+
+// Layers of Perlin noise. mode 0 fBm, 1 Turbulence, 2 Ridged multifractal; the contrast stays about the same with any
+// number of octaves. Turned layers follow the whole-number matrix (2, -1; 1, 2), which tiles only when both periods are
+// equal; the others are doubled.
+float LiberaNoiseOctaves(float2 p, float2 period, uint seed, uint octaves, float gain, uint mode)
+{
+    bool turned = period.x == period.y;
+    float2 at = p;
+    float2 size = period;
+    float sum = 0.0f;
+    float weight = 1.0f;
+    float squares = 0.0f;
+    float carried = 1.0f;
+    LIBERA_LOOP for (uint i = 0u; i < octaves; i++)
+    {
+        float n = LiberaNoisePerlin(at, size, seed + i * 7u);
+        if (mode == 1u) n = abs(n);
+        if (mode == 2u)
+        {
+            n = max(1.0f - abs(n) * 1.3f, 0.0f);
+            n = n * n * carried;
+            carried = min(n * 2.0f, 1.0f);
+        }
+        sum = sum + n * weight;
+        squares = squares + weight * weight;
+        weight = weight * gain;
+        if (turned) at = float2(at.x * 2.0f - at.y, at.x + at.y * 2.0f);
+        else
+        {
+            at = at * 2.0f;
+            size = size * 2.0f;
+        }
+        at = at + float2(17.375f, 9.125f);
+    }
+    return sum / sqrt(squares);
+}
+
+// A noise at uv, 0 to 1 in x. The Worley kinds and borders also give the cell's value in y and its point in UV in zw;
+// the others repeat x, with 1 in w. scale is whole and 1 or more; Simplex raises an odd scale to the next even one.
+float4 LiberaNoise(float2 uv, uint kind, float2 scale, uint seed, uint metric, uint octaves, float gain, float3 shape)
+{
+    float2 period = scale;
+    if (kind == 3u && floor(period.y * 0.5f) * 2.0f != period.y)
+    {
+        if (period.x == period.y) period.x = period.x + 1.0f;
+        period.y = period.y + 1.0f;
+    }
+    float2 p = uv * period;
+    float4 result = float4(0.0f, 0.0f, 0.0f, 1.0f);
+    if (kind >= 4u && kind <= 7u)
+    {
+        result = LiberaNoiseCells(p, period, seed, kind == 7u ? 0u : metric, kind - 4u);
+        float size = kind == 7u ? 2.0f : kind == 5u ? 0.75f : 1.0f;
+        if (metric == 1u && kind != 7u) size = size * 0.75f;
+        result = float4(saturate(result.x * size), result.y, result.z / period.x, result.w / period.y);
+    }
+    else
+    {
+        float value = 0.0f;
+        if (kind == 0u) value = LiberaNoiseWhite(p, period, seed);
+        else if (kind == 1u) value = LiberaNoiseValue(p, period, seed);
+        else if (kind == 3u) value = 0.5f + 0.5f * LiberaNoiseSimplex(p, period, seed);
+        else if (kind == 8u) value = 0.5f + 0.35f * LiberaNoiseGabor(p, period, seed, shape);
+        else
+        {
+            uint mode = kind < 10u ? 0u : kind - 9u;
+            value = LiberaNoiseOctaves(p, period, seed, kind == 2u ? 1u : octaves, gain, mode);
+            if (kind == 2u) value = 0.5f + 0.5f * value;
+            else if (kind == 9u) value = 0.5f + 0.7f * value;
+            else if (kind == 11u) value = value * 0.68f;
+        }
+        value = saturate(value);
+        result = float4(value, value, value, 1.0f);
+    }
+    return result;
+}
+
+// ==== Procedural/PixelInterpreter.lsl
+// Trusted interpreter of a pixel program (docs/design/procedural-textures-2.md section 4). The rows of the program are data:
+// this file contains no graph-supplied shader code. The form of the rows, and what every operation reads, is written down in
+// Core/include/liberafx/engine/Procedural/LbPixelProgram.h; Core checks a program before any engine sees it.
+// Core runs this same text as C++ (Core/Source/Procedural/LbPixelShader.generated.inl, written by PixelShaderCpp.cmake), so
+// float literals have a digit on both sides of the point here.
+// Needs GpuShared/LiberaMath.lsl, Distortion/Distortion.lsl and PixelNoise.lsl.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+LIBERA_DECLARATIONS
+LIBERA_INSERT(registers)
+
+struct ParticleMaterialValues
+{
+    float4 standard;
+    float4 color;
+    float4 custom0;
+    float4 custom1;
+    float4 custom2;
+    float4 custom3;
+    float index;
+    // The sprite renderer's flipbook (sprite-materials.md channels 4-15): the current and next cell rects and
+    // (blend, frame position, frame count, phase). Zero without sprite data: a cell is then the whole texture.
+    float4 spriteCurrent;
+    float4 spriteNext;
+    float4 spriteTime;
+    // The scene around the pixel (soft-particles.md), in metres: x how far the scene's depth lies behind the pixel
+    // along the view axis, y the pixel's distance from the camera. 65504 (far) where unknown: nothing fades.
+    float4 view;
+    // The draw's LOD transition in this view (quality-lod.md 8.2f.9), as engines store it: 1 - fade, 1 - progress,
+    // direction. Zero (nothing set) reads fully shown.
+    float4 lodFade;
+#ifdef LIBERA_INSTANCE_WORDS
+    // Unreal's GPU sprites (#340): where the instance's custom data holds its particle's attribute words, in groups of
+    // four floats, and how many words. No words: the attributes come from custom0 to custom3 and the extra texture.
+    uint wordOffset;
+    uint wordCount;
+#endif
+};
+float ParticleCustomDecodeBits(uint bits, uint kind)
+{
+    if(kind==1u) return float(asint(bits));
+    if(kind==2u) return float(bits);
+    if(kind==3u) return bits!=0u?1.0f:0.0f;
+    return asfloat(bits);
+}
+float ParticleCustomDecode(float raw, uint kind) { return ParticleCustomDecodeBits(asuint(raw),kind); }
+float ParticleMaterialBuiltinCustom(ParticleMaterialValues particle, uint channel)
+{
+    if(channel>=16u) return 0.0f;
+    float4 lanes=channel<4u?particle.custom0:channel<8u?particle.custom1:channel<12u?particle.custom2:particle.custom3;
+    return lanes[channel%4u];
+}
+LIBERA_INSERT(customRead)
+LIBERA_INSERT(spriteCell)
+float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint kind LIBERA_CONTEXT_PARAMS)
+{
+    if(channel<4u) return particle.standard[channel];
+    if(channel<8u) return particle.color[channel-4u];
+    return LIBERA_PARTICLE_CUSTOM_READ(particle,channel-8u,kind);
+}
+float4 PixelTexture(uint slot, float2 uv LIBERA_CONTEXT_PARAMS)
+{
+    if(slot==0u) return LIBERA_SAMPLE_LEVEL(Texture0,uv,0);
+    if(slot==1u) return LIBERA_SAMPLE_LEVEL(Texture1,uv,0);
+    if(slot==2u) return LIBERA_SAMPLE_LEVEL(Texture2,uv,0);
+    return LIBERA_SAMPLE_LEVEL(Texture3,uv,0);
+}
+float4 ParticleMaterialStandard(float age, float life, float seed)
+{
+    return float4(life>0.0f?saturate(age/life):0.0f,age,life,seed);
+}
+
+// ---- Lanes and values
+bool PixelFinite(float4 value)
+{
+    uint4 bits = asuint(value);
+    return (bits.x & 0x7f800000u) != 0x7f800000u && (bits.y & 0x7f800000u) != 0x7f800000u &&
+        (bits.z & 0x7f800000u) != 0x7f800000u && (bits.w & 0x7f800000u) != 0x7f800000u;
+}
+// Lanes are read and written with selects: D3D11 cannot write a dynamic vector component inside a loop.
+float PixelLane(float4 v, uint lane) { return lane == 0u ? v.x : lane == 1u ? v.y : lane == 2u ? v.z : v.w; }
+float4 PixelWithLane(float4 v, uint lane, float value)
+{
+    return float4(lane == 0u ? value : v.x, lane == 1u ? value : v.y, lane == 2u ? value : v.z, lane == 3u ? value : v.w);
+}
+float PixelSmooth(float lo, float hi, float value)
+{
+    float t = hi == lo ? (value >= hi ? 1.0f : 0.0f) : saturate((value - lo) / (hi - lo));
+    return t * t * (3.0f - 2.0f * t);
+}
+float2 PixelDirection(float degrees)
+{
+    float angle = degrees * 0.0174532925199433f;
+    return float2(LiberaMathCos(angle), LiberaMathSin(angle));
+}
+
+// The one-number forms of the shared operation table (GpuShared/GpuSupport.lsl has the same rules): a value that has no
+// answer is 0. One call site runs them lane by lane.
+float PixelScalar(uint op, float a, float b, float c)
+{
+    if (op == 6u) return b == 0.0f ? 0.0f : a / b;
+    if (op == 7u) return LiberaMathSin(a);
+    if (op == 8u) return LiberaMathCos(a);
+    if (op == 22u)
+    {
+        float whole = floor(abs(a));
+        float rest = abs(a) - whole;
+        if (rest > 0.5f || (rest == 0.5f && fmod(whole, 2.0f) != 0.0f)) whole = whole + 1.0f;
+        return a < 0.0f ? -whole : whole;
+    }
+    if (op == 24u) return b == 0.0f ? 0.0f : fmod(a, b);
+    if (op == 25u) return a > 0.0f ? 1.0f : a < 0.0f ? -1.0f : 0.0f;
+    if (op == 26u)
+    {
+        if (a == 0.0f) return b == 0.0f ? 1.0f : 0.0f;
+        if (a < 0.0f && b != floor(b)) return 0.0f;
+        float v = LiberaMathPow(abs(a), b);
+        return a < 0.0f && fmod(abs(b), 2.0f) == 1.0f ? -v : v;
+    }
+    if (op == 27u) return a > 0.0f ? sqrt(a) : 0.0f;
+    if (op == 28u) return LiberaMathExp(a);
+    if (op == 29u) return a > 0.0f ? LiberaMathLog(a) : 0.0f;
+    if (op == 31u)
+    {
+        if (a == b) return 0.0f;
+        float t = saturate((c - a) / (b - a));
+        return t * t * (3.0f - 2.0f * t);
+    }
+    if (op == 42u) return a > b ? 1.0f : 0.0f;
+    return a < b ? 1.0f : 0.0f; // 43
+}
+float4 PixelMaths(uint op, float4 a, float4 b, float4 c)
+{
+    if (op == 3u) return a + b;
+    if (op == 4u) return a - b;
+    if (op == 5u) return a * b;
+    if (op == 9u) return min(max(a, b), c);
+    if (op == 10u) return min(a, b);
+    if (op == 11u) return max(a, b);
+    if (op == 19u) return abs(a);
+    if (op == 20u) return floor(a);
+    if (op == 21u) return ceil(a);
+    if (op == 23u) return a - floor(a);
+    if (op == 30u) return a + (b - a) * c;
+    if (op == 36u) return saturate(a);
+    float4 r = float4(0.0f, 0.0f, 0.0f, 0.0f);
+    LIBERA_LOOP for (uint lane = 0u; lane < 4u; ++lane)
+    {
+        float value = PixelScalar(op, PixelLane(a, lane), PixelLane(b, lane), PixelLane(c, lane));
+        // A lane without an answer leaves the others.
+        r = PixelWithLane(r, lane, LiberaMathFinite(value) ? value : 0.0f);
+    }
+    return r;
+}
+
+// ---- Rows and tables
+float4 PixelRow(uint row LIBERA_CONTEXT_PARAMS) { return LIBERA_LOAD(Rows, row); }
+// The constant row that an input names; an input that is not there is 0.
+float4 PixelConstant(int source, uint firstConstant LIBERA_CONTEXT_PARAMS)
+{
+    if (source >= 0) return float4(0.0f, 0.0f, 0.0f, 0.0f);
+    return PixelRow(firstConstant + uint(-1 - source) LIBERA_CONTEXT_ARGS);
+}
+
+// Any number of keys in order of their positions. mode 0 linear, 1 smooth, 2 step. Of keys at one place the last counts.
+float4 PixelColorRamp(float position, uint table, uint mode LIBERA_CONTEXT_PARAMS)
+{
+    uint keys = uint(PixelRow(table LIBERA_CONTEXT_ARGS).x);
+    uint positions = (keys + 3u) / 4u;
+    uint passed = 0u;
+    float before = 0.0f;
+    float after = 0.0f;
+    bool ended = false;
+    LIBERA_LOOP for (uint i = 0u; i < positions; ++i)
+    {
+        if (!ended)
+        {
+            float4 four = PixelRow(table + 1u + i LIBERA_CONTEXT_ARGS);
+            LIBERA_LOOP for (uint lane = 0u; lane < 4u; ++lane)
+            {
+                if (!ended && i * 4u + lane < keys)
+                {
+                    float key = PixelLane(four, lane);
+                    if (key <= position)
+                    {
+                        before = key;
+                        passed = passed + 1u;
+                    }
+                    else
+                    {
+                        after = key;
+                        ended = true;
+                    }
+                }
+            }
+        }
+    }
+    uint colours = table + 1u + positions;
+    float4 low = PixelRow(colours + (passed == 0u ? 0u : passed - 1u) LIBERA_CONTEXT_ARGS);
+    if (passed == 0u || !ended || mode == 2u) return low;
+    float t = (position - before) / (after - before);
+    if (mode == 1u) t = t * t * (3.0f - 2.0f * t);
+    return lerp(low, PixelRow(colours + passed LIBERA_CONTEXT_ARGS), t);
+}
+
+// One number through a curve table of #270 (docs/design/vm-speed.md): whole-number interpolation of 16-bit levels.
+float PixelCurveAt(float position, float4 range, float4 levels, uint firstConstant LIBERA_CONTEXT_PARAMS)
+{
+    float last = (levels.x - 1.0f) * 256.0f;
+    float q = (position - range.x) * range.y;
+    if (levels.z >= 0.5f) q = q - floor(q / last) * last;
+    q = q >= 0.0f ? q : 0.0f;
+    q = q < last ? q : last;
+    uint steps = uint(q);
+    uint index = min(steps / 256u, uint(levels.x) - 2u);
+    float fraction = float(steps - index * 256u);
+    uint first = firstConstant + uint(levels.y);
+    float4 row = PixelRow(first + index / 4u LIBERA_CONTEXT_ARGS);
+    float low = PixelLane(row, index % 4u);
+    if (index % 4u == 3u) row = PixelRow(first + (index + 1u) / 4u LIBERA_CONTEXT_ARGS);
+    float high = PixelLane(row, (index + 1u) % 4u);
+    if (low >= 65536.0f) // holds its value up to the next one
+    {
+        low = low - 65536.0f;
+        if (fraction < 256.0f) fraction = 0.0f;
+    }
+    if (high >= 65536.0f) high = high - 65536.0f;
+    return range.w + (low * (256.0f - fraction) + high * fraction) * range.z;
+}
+float4 PixelCurve(float4 a, uint table, uint firstConstant LIBERA_CONTEXT_PARAMS)
+{
+    float4 range = PixelRow(table LIBERA_CONTEXT_ARGS);
+    float4 levels = PixelRow(table + 1u LIBERA_CONTEXT_ARGS);
+    float4 result = float4(0.0f, 0.0f, 0.0f, 0.0f);
+    float value = 0.0f;
+    float previous = 0.0f;
+    LIBERA_LOOP for (uint lane = 0u; lane < 4u; ++lane)
+    {
+        float position = PixelLane(a, lane);
+        // A pattern has one number in all lanes: read its levels once.
+        if (lane == 0u || position != previous) value = PixelCurveAt(position, range, levels, firstConstant LIBERA_CONTEXT_ARGS);
+        previous = position;
+        result = PixelWithLane(result, lane, value);
+    }
+    return result;
+}
+
+// t (block, first lane, width, how it is read: 0 a Custom block, 1 linked channels, 2 nothing), sources, kinds.
+float4 PixelParticleParam(ParticleMaterialValues particle, uint table LIBERA_CONTEXT_PARAMS)
+{
+    float4 how = PixelRow(table LIBERA_CONTEXT_ARGS);
+    float4 sources = PixelRow(table + 1u LIBERA_CONTEXT_ARGS);
+    float4 kinds = PixelRow(table + 2u LIBERA_CONTEXT_ARGS);
+    float4 block = how.x < 0.5f ? particle.custom0 : how.x < 1.5f ? particle.custom1 : how.x < 2.5f ? particle.custom2 : particle.custom3;
+    uint width = min(uint(how.z), 4u);
+    float4 v = float4(0.0f, 0.0f, 0.0f, 0.0f);
+    LIBERA_LOOP for (uint c = 0u; c < 4u; ++c)
+    {
+        if (how.w != 2.0f && (width == 1u || c < width))
+        {
+            uint component = width == 1u ? 0u : c;
+            float value = 0.0f;
+            if (how.w == 1.0f) value = ParticleMaterialLane(particle, uint(PixelLane(sources, component)), uint(PixelLane(kinds, component)) LIBERA_CONTEXT_ARGS);
+            else value = PixelLane(block, min(uint(how.y) + component, 3u));
+            v = PixelWithLane(v, c, value);
+        }
+    }
+    return v;
+}
+
+// ---- The noises of PixelNoise.lsl, as the Noise and Curl operations read them
+uint PixelNoiseSeed(float4 scale, float4 shape)
+{
+    uint seed = uint(clamp(scale.z, 0.0f, 65535.0f)) | (uint(clamp(scale.w, 0.0f, 65535.0f)) << 16u);
+    // The extra seed, 0 to 1, is a particle's or an effect's own number; 0 leaves the seed.
+    return seed ^ (uint(saturate(shape.w) * 65535.0f + 0.5f) * 0x9e3779b9u);
+}
+// A wired scale is rounded, so that every noise tiles (question 2 of the design).
+float2 PixelNoiseScale(float4 scale) { return clamp(floor(scale.xy() + 0.5f), float2(1.0f, 1.0f), float2(4096.0f, 4096.0f)); }
+float4 PixelNoise(float2 uv, uint kind, float4 scale, float4 shape, float4 waves)
+{
+    return LiberaNoise(uv, kind, PixelNoiseScale(scale), PixelNoiseSeed(scale, shape), uint(clamp(shape.z, 0.0f, 2.0f)),
+        uint(clamp(shape.x, 1.0f, 16.0f)), clamp(shape.y, 0.0f, 1.0f),
+        float3(waves.x * 0.0174532925199433f, waves.y, waves.z * 0.0174532925199433f));
+}
+// The flow around the hills of fBm: at right angles to its slope, per cell.
+float4 PixelCurl(float2 uv, float4 scale, float4 shape)
+{
+    float2 period = PixelNoiseScale(scale);
+    uint seed = PixelNoiseSeed(scale, shape);
+    float4 around = float4(0.0f, 0.0f, 0.0f, 0.0f);
+    LIBERA_LOOP for (uint i = 0u; i < 4u; ++i)
+    {
+        float2 offset = float2(i == 2u ? 0.015625f : i == 3u ? -0.015625f : 0.0f, i == 0u ? 0.015625f : i == 1u ? -0.015625f : 0.0f);
+        around = PixelWithLane(around, i, LiberaNoiseOctaves(uv * period + offset, period, seed, uint(clamp(shape.x, 1.0f, 16.0f)),
+            clamp(shape.y, 0.0f, 1.0f), 0u));
+    }
+    return float4((around.x - around.y) * 32.0f, (around.w - around.z) * 32.0f, 0.0f, 1.0f);
+}
+
+// ---- The noises from before the Noise card (operations 2009 to 2015). Stage D of the design removes this part.
+uint OldNoiseHash(int2 p, uint seed)
+{
+    uint h = (uint(p.x) & 4095u) * 0x8da6b343u ^ (uint(p.y) & 4095u) * 0xd8163841u ^ seed * 0x9e3779b9u;
+    h ^= h >> 16u; h *= 0x7feb352du; h ^= h >> 15u; h *= 0x846ca68bu;
+    return h ^ (h >> 16u);
+}
+float OldNoiseUnit(uint h) { return float(h >> 8u) / 16777215.0f; }
+float2 OldNoiseFade(float2 t) { return t * t * t * (t * (t * 6.0f - 15.0f) + 10.0f); }
+float OldNoiseValue(float2 at, uint seed)
+{
+    float2 p = at - floor(at / 4096.0f) * 4096.0f;
+    float2 cell = floor(p);
+    int2 i = int2(cell);
+    float2 f = OldNoiseFade(p - cell);
+    return lerp(lerp(OldNoiseUnit(OldNoiseHash(i, seed)), OldNoiseUnit(OldNoiseHash(i + int2(1, 0), seed)), f.x),
+        lerp(OldNoiseUnit(OldNoiseHash(i + int2(0, 1), seed)), OldNoiseUnit(OldNoiseHash(i + int2(1, 1), seed)), f.x), f.y);
+}
+// One of eight directions, times the offset.
+float OldNoiseDirection(uint h, float2 offset)
+{
+    uint k = h & 7u;
+    if (k == 0u) return offset.x;
+    if (k == 1u) return -offset.x;
+    if (k == 2u) return offset.y;
+    if (k == 3u) return -offset.y;
+    float x = (k & 1u) == 0u ? offset.x : -offset.x;
+    float y = k < 6u ? offset.y : -offset.y;
+    return (x + y) * 0.70710678118f;
+}
+float OldNoiseGradient(float2 at, uint seed)
+{
+    float2 p = at - floor(at / 4096.0f) * 4096.0f;
+    float2 cell = floor(p);
+    int2 i = int2(cell);
+    float2 f = p - cell;
+    float2 t = OldNoiseFade(f);
+    return saturate(0.5f + 0.70710678118f * lerp(
+        lerp(OldNoiseDirection(OldNoiseHash(i, seed), f), OldNoiseDirection(OldNoiseHash(i + int2(1, 0), seed), f - float2(1.0f, 0.0f)), t.x),
+        lerp(OldNoiseDirection(OldNoiseHash(i + int2(0, 1), seed), f - float2(0.0f, 1.0f)),
+            OldNoiseDirection(OldNoiseHash(i + int2(1, 1), seed), f - float2(1.0f, 1.0f)), t.x), t.y));
+}
+float OldNoiseCells(float2 at, uint seed, bool edge)
+{
+    float2 p = at - floor(at / 4096.0f) * 4096.0f;
+    int2 i = int2(floor(p));
+    float nearest = 16.0f;
+    float second = 16.0f;
+    LIBERA_UNROLL for (int y = -1; y <= 1; ++y)
+    {
+        LIBERA_UNROLL for (int x = -1; x <= 1; ++x)
+        {
+            int2 cell = i + int2(x, y);
+            float2 delta = float2(cell) + float2(OldNoiseUnit(OldNoiseHash(cell, seed)), OldNoiseUnit(OldNoiseHash(cell, seed ^ 0x68bc21ebu))) - p;
+            float d = dot(delta, delta);
+            if (d < nearest)
+            {
+                second = nearest;
+                nearest = d;
+            }
+            else if (d < second) second = d;
+        }
+    }
+    return saturate(edge ? sqrt(second) - sqrt(nearest) : sqrt(nearest));
+}
+// kind: the operation minus 2000. Value noise, its octaves and its curl are samples of one call, one after the other.
+float4 OldNoise(uint kind, float2 at, float4 shape)
+{
+    uint seed = uint(clamp(shape.z, 0.0f, 65535.0f)) | (uint(clamp(shape.w, 0.0f, 65535.0f)) << 16u);
+    if (kind == 10u) return LIBERA_SPLAT4(OldNoiseGradient(at, seed));
+    if (kind == 11u || kind == 12u) return LIBERA_SPLAT4(OldNoiseCells(at, seed, kind == 12u));
+    uint count = kind == 15u ? 4u : kind == 9u ? 1u : uint(clamp(shape.x, 1.0f, 8.0f));
+    float2 uv = at;
+    float result = 0.0f;
+    float weight = 1.0f;
+    float total = 0.0f;
+    float4 around = float4(0.0f, 0.0f, 0.0f, 0.0f);
+    LIBERA_LOOP for (uint i = 0u; i < count; ++i)
+    {
+        if (kind == 15u) uv = at + float2(i == 2u ? 0.01f : i == 3u ? -0.01f : 0.0f, i == 0u ? 0.01f : i == 1u ? -0.01f : 0.0f);
+        float v = OldNoiseValue(uv, kind == 15u ? seed : seed + i * 0x9e3779b9u);
+        around = PixelWithLane(around, i, v);
+        if (kind == 14u) v = 1.0f - abs(2.0f * v - 1.0f);
+        result += weight * v;
+        total += weight;
+        weight *= shape.y;
+        uv = uv * 2.0f;
+    }
+    if (kind == 15u) return float4((around.x - around.y) / 0.02f, -(around.z - around.w) / 0.02f, 0.0f, 1.0f);
+    return LIBERA_SPLAT4(kind == 9u ? result : result / max(total, 0.000001f));
+}
+
+// ---- The program
+// Every operation with a number of its own; firstConstant + table is the first row of its table.
+float4 PixelImage(uint op, uint variant, uint table, uint firstConstant, float4 a, float4 b, float4 c, float4 d,
+    float2 pixelSize, ParticleMaterialValues particle LIBERA_CONTEXT_PARAMS)
+{
+    float4 v = a;
+    // The operations that sample an image share one sampling: where, and how much of the second place.
+    float2 place = a.xy();
+    float2 nextPlace = a.xy();
+    float blend = 0.0f;
+    switch (op)
+    {
+    case 1024u: v = float4(pixelSize, 0.0f, 0.0f); break;
+    case 1025u: v = LIBERA_SPLAT4(LIBERA_CONST(LocalTime)); break;
+    case 1026u:
+    {
+        float2 turn = PixelDirection(c.x);
+        float2 p = (a.xy() - c.yz()) * b.xy();
+        v = float4(turn.x * p.x - turn.y * p.y + c.y + b.z, turn.y * p.x + turn.x * p.y + c.z + b.w, a.z, a.w);
+        break;
+    }
+    case 1027u:
+    {
+        float2 move = (b.xy() - c.z) * (c.x * d.x);
+        if (variant == 0u) move = PixelDirection(c.y) * move.x;
+        v = float4(a.xy() + move, a.z, a.w);
+        break;
+    }
+    case 1028u:
+    {
+        float turns = b.z > 0.0f ? LIBERA_CONST(LocalTime) / b.z : 0.0f;
+        v = float4(a.xy() + b.xy() * (turns - floor(turns)), a.z, a.w);
+        break;
+    }
+    case 1029u:
+    {
+        float2 grid = max(floor(c.xy()), float2(1.0f, 1.0f));
+        float cells = grid.x * grid.y;
+        float frame = floor(b.x) + c.w;
+        float cell = c.z >= 0.5f ? frame - floor(frame / cells) * cells : clamp(frame, 0.0f, cells - 1.0f);
+        float row = floor(cell / grid.x);
+        v = float4((a.x + cell - row * grid.x) / grid.x, (a.y + row) / grid.y, a.z, a.w);
+        break;
+    }
+    case 1030u: v = LIBERA_SPLAT4(dot(a.xy(), b.xy()) + b.z); break;
+    case 1031u: v = LIBERA_SPLAT4(length(a.xy() - b.xy()) * b.z); break;
+    case 1032u: v = LIBERA_SPLAT4(1.0f - PixelSmooth(b.w, b.w + max(c.x, 0.000001f), abs(length(a.xy() - b.xy()) - b.z))); break;
+    case 1033u: v = LIBERA_SPLAT4(0.5f + 0.5f * LiberaMathSin((dot(a.xy(), b.xy()) + b.z) * 6.28318530718f)); break;
+    case 1034u: v = LIBERA_SPLAT4(fmod(abs(floor(a.x * b.x) + floor(a.y * b.y)), 2.0f)); break;
+    case 1035u: v = PixelNoise(a.xy(), variant, b, c, d); break;
+    case 1036u: v = PixelCurl(a.xy(), b, c); break;
+    case 1037u:
+    {
+        // The ring's offset in the quad's UV directions (v grows against Up) times strength.
+        float2 ring = LiberaDistortionRing(a.xy(), b.x, b.y);
+        v = float4(ring.x * b.z, -ring.y * b.z, 0.0f, 0.0f);
+        break;
+    }
+    case 1039u: v = PixelColorRamp(a.x, firstConstant + table, variant LIBERA_CONTEXT_ARGS); break;
+    case 1040u: v = PixelCurve(a, firstConstant + table, firstConstant LIBERA_CONTEXT_ARGS); break;
+    case 1041u:
+    {
+        float4 lanes = max(b, float4(0.0f, 0.0f, 0.0f, 0.0f));
+        v = float4(PixelLane(a, uint(lanes.x)), PixelLane(a, uint(lanes.y)), PixelLane(a, uint(lanes.z)), PixelLane(a, uint(lanes.w)));
+        break;
+    }
+    case 1042u: v = float4(a.x, b.x, c.x, d.x); break;
+    case 1043u: v = float4(a.x, a.y, a.z, a.w * b.x); break;
+    case 1044u:
+    {
+        float4 how = PixelRow(firstConstant + table LIBERA_CONTEXT_ARGS);
+        float up = how.y >= 0.5f ? how.x : -how.x;
+        v = float4(normalize(float3(-(b.x - a.x) * how.x, (d.x - c.x) * up, 1.0f)) * 0.5f + 0.5f, 1.0f);
+        break;
+    }
+    case 1045u:
+    {
+        float4 lanes = PixelRow(firstConstant + table LIBERA_CONTEXT_ARGS);
+        v = PixelRow(firstConstant + table + 1u LIBERA_CONTEXT_ARGS);
+        v = float4(lanes.x < 0.0f ? v.x : PixelLane(a, uint(max(lanes.x, 0.0f))), lanes.y < 0.0f ? v.y : PixelLane(b, uint(max(lanes.y, 0.0f))),
+            lanes.z < 0.0f ? v.z : PixelLane(c, uint(max(lanes.z, 0.0f))), lanes.w < 0.0f ? v.w : PixelLane(d, uint(max(lanes.w, 0.0f))));
+        break;
+    }
+    case 1046u:
+    {
+        if (variant == 0u) v = particle.standard;
+        else if (variant == 1u) v = particle.color;
+        else v = float4(1.0f - particle.lodFade.x, 1.0f - particle.lodFade.y, particle.lodFade.z, 0.0f);
+        break;
+    }
+    case 1047u: v = PixelParticleParam(particle, firstConstant + table LIBERA_CONTEXT_ARGS); break;
+    case 1048u:
+    {
+        place = ParticleSpriteCellUv(a.xy(), particle.spriteCurrent);
+        nextPlace = ParticleSpriteCellUv(a.xy(), particle.spriteNext);
+        blend = saturate(particle.spriteTime.x);
+        break;
+    }
+    case 1049u:
+    {
+        float2 cellUv = ParticleSpriteCellUv(a.xy(), variant == 1u ? particle.spriteNext : particle.spriteCurrent);
+        v = float4(cellUv, a.z, a.w);
+        break;
+    }
+    case 1050u: v = float4(particle.spriteTime.w, particle.spriteTime.y, particle.spriteTime.z, particle.spriteTime.x); break;
+    // Soft particles (soft-particles.md): metres of scene depth behind the pixel, and metres from the camera.
+    case 1051u: v = LIBERA_SPLAT4(saturate(particle.view.x / max(b.x, 0.0001f))); break;
+    case 1052u: v = LIBERA_SPLAT4(saturate((particle.view.y - b.x) / max(b.y, 0.0001f))); break;
+    default: break;
+    }
+    if (op == 1038u || op == 1048u)
+    {
+        uint slot = uint(clamp(b.x, 0.0f, 3.0f));
+        v = PixelTexture(slot, place LIBERA_CONTEXT_ARGS);
+        if (blend > 0.0f) v = lerp(v, PixelTexture(slot, nextPlace LIBERA_CONTEXT_ARGS), blend);
+    }
+    if (op >= 2009u) v = OldNoise(op - 2000u, a.xy() * b.xy() + b.zw() * LIBERA_CONST(LocalTime), c);
+    return v;
+}
+float4 EvaluatePixel(float2 uv, ParticleMaterialValues particle LIBERA_CONTEXT_PARAMS)
+{
+    // Taken once, outside the loop: a pixel shader may only ask for it here.
+    float2 pixelSize = LIBERA_PIXEL_SIZE(uv);
+    float4 regs[LIBERA_PIXEL_REGISTERS];
+    regs[0] = float4(uv, 0.0f, 1.0f);
+    uint steps = LIBERA_CONST(StepCount);
+    uint firstConstant = steps * 2u;
+    // One call site for each large body (#195): inlined copies made every shader that includes this take minutes to compile.
+    LIBERA_LOOP for (uint i = 0u; i < steps; ++i)
+    {
+        float4 first = PixelRow(i * 2u LIBERA_CONTEXT_ARGS);
+        float4 second = PixelRow(i * 2u + 1u LIBERA_CONTEXT_ARGS);
+        float4 inputs[4];
+        LIBERA_LOOP for (uint n = 0u; n < 4u; ++n)
+        {
+            int source = int(n == 0u ? first.z : n == 1u ? first.w : n == 2u ? second.x : second.y);
+            if (source >= 0 && source < LIBERA_PIXEL_REGISTERS) inputs[n] = regs[source];
+            else inputs[n] = PixelConstant(source, firstConstant LIBERA_CONTEXT_ARGS);
+        }
+        uint op = uint(first.x);
+        float4 v = float4(0.0f, 0.0f, 0.0f, 0.0f);
+        if (op < 1024u) v = PixelMaths(op, inputs[0], inputs[1], inputs[2]);
+        else v = PixelImage(op, uint(second.w), uint(second.z), firstConstant, inputs[0], inputs[1], inputs[2], inputs[3], pixelSize, particle LIBERA_CONTEXT_ARGS);
+        // Half-float storage has a finite range, even when intermediate arithmetic overflows.
+        regs[min(uint(first.y), uint(LIBERA_PIXEL_REGISTERS - 1))] =
+            PixelFinite(v) ? clamp(v, LIBERA_SPLAT4(-65504.0f), LIBERA_SPLAT4(65504.0f)) : float4(0.0f, 0.0f, 0.0f, 0.0f);
+    }
+    int result = LIBERA_CONST(ResultInput);
+    if (result >= 0) return regs[min(result, LIBERA_PIXEL_REGISTERS - 1)];
+    return PixelConstant(result, firstConstant LIBERA_CONTEXT_ARGS);
+}

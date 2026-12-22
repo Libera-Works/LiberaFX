@@ -275,8 +275,8 @@ Before stage A, rebase over the instance fields of #326 and #340 in the interpre
 **If compile time grows:** Gabor goes first out of the materials' shader and stays in the bake. A large body in this loop
 once cost minutes (#195). Stage N found Gabor small as a loop, so this is not expected.
 
-**As built, stage B** (`Converter/Cpu/PixelProgram*.cs`, test `--pixel-programs`): the new compiler stands beside the old one;
-the join switches the callers to it.
+**As built, stage B** (`Converter/Cpu/PixelProgram*.cs`, test `--pixel-programs`): it took the place of the old
+writer at the join. `Tests/Fixtures/Procedural/PixelPrograms.json` holds its programs of all samples, past assets and modules.
 
 - All kinds of nodes of today have a lowering. The new ones (Displace, Curve, many-key ramp, Noise, Curl, Scroll) can be compiled, so
   stages C and D only add the nodes.
@@ -287,6 +287,10 @@ the join switches the callers to it.
 - A wired *From* and *To* of Smoothstep that are equal while playing give 0, not a hard step. Fixed values keep the hard step.
 - Results are limited to ±65504. So Power with a negative exponent near 0, or a particle's whole number above that, is
   smaller than before.
+
+**As built, join, on the CPU:** the 479 pictures before and after differ by at most 0.000011. They are 32 different programs, so 306
+more were compared: each kind of node of today with six sets of values. They differ by at most 0.00002, except the two cases beyond
+±65504. A value that a wire writes while playing gives the picture of the same value saved, for each of the 27 kinds that have pins.
 
 **The proof:** the dark flame from the reference video, built from nodes a user has: Stripes → Curve, displaced by Perlin
 noise; that picture is the map that displaces Worley cells; a Linear gradient → Curve is the mask; a Color Ramp with

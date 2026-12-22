@@ -215,11 +215,12 @@ internal static class Program
             else ProceduralProgramBytesTests.Run();
             return;
         }
-        if (args is ["--pixel-programs"] or ["--pixel-programs", _])
+        if (args is ["--pixel-programs"] or ["--pixel-programs" or "--pixel-program-fixture", _])
         {
             InitializeIsolatedUi();
             var repository = GodotPackagePreviewTests.FindRepositoryRoot();
-            if (args.Length == 2) LiberaFx.Tests.PixelProgramCompilerTests.Write(repository, args[1]);
+            if (args[0] == "--pixel-program-fixture") LiberaFx.Tests.PixelProgramCompilerTests.WriteFixture(args[1]);
+            else if (args.Length == 2) LiberaFx.Tests.PixelProgramCompilerTests.Write(repository, args[1]);
             else LiberaFx.Tests.PixelProgramCompilerTests.Run(repository);
             return;
         }

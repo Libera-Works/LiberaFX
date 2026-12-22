@@ -40,8 +40,7 @@ auto ribbonValueRows(Reader& reader, const json::Value& render, ScopePayload& sc
             if (!parsed && !draw::detail::procedural(reader, render, resources)) return false;
             parsed = true;
             if (const auto* resource = draw::findProcedural(resources, *draw.proceduralMaterial))
-                draw.valueRows = libera_procedural_pixel_particle_rows(resource->definition.operations.data(),
-                    static_cast<std::uint32_t>(resource->definition.operations.size()));
+                draw.valueRows = procedural_adapter::particleRows(resource->definition);
         }
     return true;
 }

@@ -646,9 +646,9 @@ auto proceduralReferences(Reader& reader, RenderDescription& description) -> boo
             return false;
         if (draw.ribbon && draw.proceduralMaterial)
         {
-            const auto& operations = findProcedural(description, *draw.proceduralMaterial)->definition.operations;
+            const auto& material = findProcedural(description, *draw.proceduralMaterial)->definition;
             draw.ribbon->particleValues = draw.ribbon->particles && !draw.ribbon->pointSet &&
-                libera_procedural_pixel_particle_rows(operations.data(), static_cast<std::uint32_t>(operations.size())) != 0;
+                procedural_adapter::particleRows(material) != 0;
             draw.ribbon->materialSlots = draw.materialCustomSlots;
         }
     }

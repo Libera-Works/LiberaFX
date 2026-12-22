@@ -1,9 +1,9 @@
 #pragma once
+#include "liberafx/renderer/Procedural.h"
 #include <cstdint>
 
 // The pixel program of a Procedural Texture or Material: the PFX1 packet of docs/design/procedural-textures-2.md section 4.
-// The converter writes it, Core checks it, and the shaders of every engine run it. Nothing reads this form yet: until the
-// switch (stages A and B) the operations of renderer/Procedural.h are what runs.
+// The converter writes it, Core checks it (LbProceduralPixel.cpp), and the shaders of every engine run it.
 //
 // A packet is PixelProgramHeader (little-endian), then 2 * stepCount rows of steps, then constantRows rows. A row is four
 // floats. Every number of a step is whole and below 2^24, so it survives a float texture.
@@ -20,21 +20,7 @@
 // each update Core writes the rows and does nothing else. One input may be listed more than once.
 namespace liberafx::procedural
 {
-struct PixelProgramHeader final
-{
-    std::uint32_t magic;            // kPixelProgramMagic
-    std::uint32_t version;          // kPixelProgramVersion
-    std::uint32_t kind;             // 1 texture, 2 material
-    std::uint32_t resolution;       // a power of two, 16 to kPixelMaximumResolution
-    std::uint32_t blend;            // LIBERA_PROCEDURAL_BLEND_*
-    std::uint32_t doubleSided;
-    float emission;
-    float cutoff;                   // masked materials only, otherwise 0
-    std::uint32_t stepCount;
-    std::uint32_t constantRows;
-    std::int32_t output;            // a register, or -1 - n for constant row n
-    std::uint32_t registerCount;    // registers the steps use, 1 to kPixelRegisters
-};
+using PixelProgramHeader = LiberaProceduralPixelProgram;
 static_assert(sizeof(PixelProgramHeader) == 48);
 
 inline constexpr std::uint32_t kPixelProgramMagic = 0x31584650u; // PFX1
@@ -46,6 +32,7 @@ inline constexpr std::uint32_t kPixelRegisters = 32;
 inline constexpr std::uint32_t kPixelBakeRegisters = 128;
 // A guard against broken files only, far above real use: 1 MiB of rows.
 inline constexpr std::uint32_t kPixelMaximumRows = 65536;
+inline constexpr std::uint32_t kPixelMaximumPacketBytes = sizeof(PixelProgramHeader) + kPixelMaximumRows * 16;
 inline constexpr std::uint32_t kPixelMaximumResolution = 8192;
 // In a material the rows lie in a float texture of this width: row n is at (n % width, n / width).
 inline constexpr std::uint32_t kPixelRowTextureWidth = 256;

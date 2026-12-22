@@ -1,5 +1,6 @@
 #pragma once
 #include "liberafx/LiberaFX.h"
+#include "liberafx/engine/Procedural/LbPixelProgram.h"
 #include <array>
 #include <algorithm>
 #include <cstddef>
@@ -28,25 +29,17 @@ inline constexpr auto particleMaterialRows(std::size_t count) -> std::size_t
 {
     return (count + kLbParticleMaterialColumns - 1) / kLbParticleMaterialColumns;
 }
-// Portable RGBA32F program texture: four texels per row. All metadata is
-// represented exactly as finite floats, including all 32 seed bits.
-inline auto materialProgramTexels(const LiberaProceduralPixelOperation* operations, std::size_t count)
-    -> std::array<float, LIBERA_PIXEL_MAX_OPERATIONS * 16>
+// A program's rows as an RGBA32F texture: row n is the texel (n % width, n / width). width is always the same, so that a
+// shader needs no size; the texels after the last row are 0.
+inline constexpr std::size_t kLbProgramTextureWidth = kPixelRowTextureWidth;
+inline constexpr auto programTextureHeight(std::size_t rows) -> std::size_t
 {
-    auto output = std::array<float, LIBERA_PIXEL_MAX_OPERATIONS * 16>{};
-    for (auto i = std::size_t{}; i < count && i < LIBERA_PIXEL_MAX_OPERATIONS; ++i)
-    {
-        const auto& op = operations[i];
-        auto* row = output.data() + i * 16;
-        row[0] = static_cast<float>(op.kind + (op.seed & 65535u) * 64u);
-        row[1] = static_cast<float>(op.inputA);
-        row[2] = static_cast<float>(op.inputB);
-        row[3] = static_cast<float>(op.seed >> 16);
-        for (auto c = 0u; c < 12; ++c)
-        {
-            row[c + 4] = op.values[c];
-        }
-    }
-    return output;
+    return rows == 0 ? 1 : (rows + kLbProgramTextureWidth - 1) / kLbProgramTextureWidth;
+}
+// texels has kLbProgramTextureWidth * programTextureHeight(rowFloats / 4) * 4 floats.
+inline void programTexels(const float* rows, std::size_t rowFloats, float* texels)
+{
+    std::copy(rows, rows + rowFloats, texels);
+    std::fill(texels + rowFloats, texels + kLbProgramTextureWidth * programTextureHeight(rowFloats / 4) * 4, 0.0f);
 }
 }

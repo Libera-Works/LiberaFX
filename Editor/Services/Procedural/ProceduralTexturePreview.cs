@@ -13,6 +13,8 @@ internal sealed record ProceduralTexturePreviewFrame(int Width, int Height, byte
 
 internal static class ProceduralTexturePreview
 {
+    private const int ProgramBytes = 48;
+
     // Use the portable runtime's pixel evaluator, rather than a second implementation
     // of noise, masks and gradients which could disagree with the exported effect.
     public static ProceduralTexturePreviewFrame Render(GraphNodeSnapshot node, double time,
@@ -22,8 +24,7 @@ internal static class ProceduralTexturePreview
         if (size is < 16 or > ProceduralPictureFile.MaximumSize || !double.IsFinite(time) || time < 0) throw new ArgumentOutOfRangeException(nameof(size));
         var kind = ProceduralResourceSchema.Name(node.Kind);
         if (kind is not ("ProceduralTexture" or "ProceduralMaterial")) throw new ArgumentException("Select a procedural texture or material.");
-        var (encoded, recipe) = Program(node);
-        var bytes = Convert.FromBase64String(encoded);
+        var bytes = Convert.FromBase64String(Key(node));
         var libraryPath = PreviewNativeLibrary.ResolveLibraryPath();
         var library = NativeLibrary.Load(libraryPath);
         var memory = Marshal.AllocHGlobal(bytes.Length);
@@ -35,10 +36,9 @@ internal static class ProceduralTexturePreview
             Marshal.Copy([0, 0, 0, 0, 1, 1, 1, 1, .. new float[16]], 0, particle, 24);
             var validate = Marshal.GetDelegateForFunctionPointer<Validate>(NativeLibrary.GetExport(library, "libera_procedural_pixel_validate"));
             var sample = Marshal.GetDelegateForFunctionPointer<SampleParticleValues>(NativeLibrary.GetExport(library, "libera_procedural_pixel_sample_particle"));
-            var program = memory + 32;
-            var operations = program + 16;
-            var count = (uint)recipe.Operations.Length;
-            var validation = validate(program, operations, count, out var usesTime);
+            // The packet is the program and its rows (LbPixelProgram.h).
+            var (rows, count) = (memory + ProgramBytes, (uint)(bytes.Length - ProgramBytes) / 16);
+            var validation = validate(memory, rows, count, out var usesTime);
             if (validation != 0)
                 throw new InvalidDataException($"The native preview runtime rejected this pixel program (result {validation}). " +
                     $"Rebuild the native runtime and restart the editor if its DLL is older than the editor. Loaded: {libraryPath}");
@@ -72,7 +72,7 @@ internal static class ProceduralTexturePreview
                 cancellation.ThrowIfCancellationRequested();
                 for (var x = 0; x < size; x++)
                 {
-                    var result = sample(program, operations, count, (x + .5f) / size, (y + .5f) / size,
+                    var result = sample(memory, rows, count, (x + .5f) / size, (y + .5f) / size,
                         time, samplerPtr, 0, particle, rgba);
                     if (result != 0) throw new InvalidDataException("The procedural preview could not evaluate the pixel program (" + result + ").");
                     var offset = (y * size + x) * 4;
@@ -101,14 +101,9 @@ internal static class ProceduralTexturePreview
         finally { Marshal.FreeHGlobal(particle); Marshal.FreeHGlobal(memory); NativeLibrary.Free(library); }
     }
     /// <summary>The program a picture is drawn from: two nodes with the same key have the same picture.</summary>
-    public static string Key(GraphNodeSnapshot node) => Program(node).Encoded;
-
-    private static (string Encoded, ProceduralRecipe Recipe) Program(GraphNodeSnapshot node)
-    {
-        var recipe = ProceduralPixelCompilation.Compile(ProceduralResourceSchema.ReadEffective(node));
-        return (ProceduralDefinitionWriter.Encode(ProceduralResourceSchema.Name(node.Kind)!, recipe, node,
-            Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId)), recipe);
-    }
+    public static string Key(GraphNodeSnapshot node) => ProceduralDefinitionWriter.Encode(ProceduralResourceSchema.Name(node.Kind)!,
+        ProceduralPixelCompilation.Compile(ProceduralResourceSchema.ReadEffective(node)), node,
+        Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId));
 
     /// <summary>
     /// The material's raw RGBA at one UV for one particle colour, through the native reference evaluator (signed
@@ -131,24 +126,23 @@ internal static class ProceduralTexturePreview
             Marshal.Copy(values, 0, particle, values.Length);
             var validate = Marshal.GetDelegateForFunctionPointer<Validate>(NativeLibrary.GetExport(library, "libera_procedural_pixel_validate"));
             var sample = Marshal.GetDelegateForFunctionPointer<SampleParticleValues>(NativeLibrary.GetExport(library, "libera_procedural_pixel_sample_particle"));
-            var program = memory + 32;
-            var operations = program + 16;
-            var count = (uint)recipe.Operations.Length;
-            var validation = validate(program, operations, count, out _);
+            // The packet is the program and its rows (LbPixelProgram.h).
+            var (rows, count) = (memory + ProgramBytes, (uint)(bytes.Length - ProgramBytes) / 16);
+            var validation = validate(memory, rows, count, out _);
             if (validation != 0) throw new InvalidDataException($"The native runtime rejected this pixel program (result {validation}).");
             var rgba = new float[4];
-            var result = sample(program, operations, count, u, v, time, 0, 0, particle, rgba);
+            var result = sample(memory, rows, count, u, v, time, 0, 0, particle, rgba);
             if (result != 0) throw new InvalidDataException("The native runtime could not evaluate the pixel program (" + result + ").");
             return rgba;
         }
         finally { Marshal.FreeHGlobal(particle); Marshal.FreeHGlobal(memory); NativeLibrary.Free(library); }
     }
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int SampleParticleValues(nint program, nint operations, uint count, float u, float v, double time,
+    private delegate int SampleParticleValues(nint program, nint rows, uint count, float u, float v, double time,
         nint sampler, nint context, nint particle, [Out] float[] rgba);
     private static byte Channel(float value) => (byte)Math.Clamp((int)MathF.Round(Math.Clamp(value, 0, 1) * 255), 0, 255);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int SampleTexture(nint context, uint slot, float u, float v, nint rgbaPtr);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int Validate(nint program, nint operations, uint count, out uint usesTime);
+    private delegate int Validate(nint program, nint rows, uint count, out uint usesTime);
 }

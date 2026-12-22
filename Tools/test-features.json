@@ -4142,6 +4142,8 @@
         "Tests/Fixtures/Procedural/GeometryPlans.json",
         "Tests/Fixtures/Procedural/PixelPrograms.json",
         "Core/tests/Procedural/ProceduralResourceTests.cpp", "Core/tests/Procedural/PixelNoiseTests.cpp",
+        "Core/tests/Procedural/PixelProgramBuilder.h", "Core/tests/Procedural/PixelProgramOperationTests.cpp",
+        "Core/Source/Procedural/LbPixelShader.generated.inl", "Core/Source/Procedural/PixelShaderCpp.cmake",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaNativeRenderRhiTests.cpp",
         "Plugins/Godot/Tests/procedural_resources_smoke.gd",
         "Plugins/Unity/Editor/Tests/Procedural/LiberaProceduralVerification.cs",
@@ -4152,7 +4154,7 @@
       "ui": ["--procedural-local-preview", "--procedural-resources", "--picture-node-controls"],
       "tests": {
         "dotnet": ["--procedural-resources", "--procedural-local-preview", "--picture-node-controls", "--procedural-program-bytes", "--pixel-programs", "--procedural-graphs"],
-        "ctest": ["liberafx_procedural_tests", "liberafx_pixel_noise_tests", "liberafx_pixel_program_packet_tests", "liberafx_draw_description_tests", "liberafx_interop_adapters_tests"],
+        "ctest": ["liberafx_procedural_tests", "liberafx_pixel_noise_tests", "liberafx_pixel_program_packet_tests", "liberafx_pixel_program_operation_tests", "liberafx_pixel_shader_current", "liberafx_draw_description_tests", "liberafx_interop_adapters_tests"],
         "unreal": ["Libera.Runtime.Procedural.RealRhi"],
         "godot": ["procedural_resources_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaProceduralVerification.Run"]
@@ -5624,6 +5626,7 @@
     {"kind": "dotnet", "name": "--post-process-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--procedural-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--procedural-program-fixture", "reason": "fixture writer"},
+    {"kind": "dotnet", "name": "--pixel-program-fixture", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--real-rhi-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--scene-depth-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--spawnable-adapter-fixtures", "reason": "fixture writer"},

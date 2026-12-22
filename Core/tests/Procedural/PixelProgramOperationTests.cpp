@@ -1,0 +1,351 @@
+// #356: every operation of a pixel program (LbPixelProgram.h) on the CPU, which runs the text of the engines' shaders
+// (LbPixelShader.generated.inl), with the results written here by hand.
+#include "PixelProgramBuilder.h"
+#include "../TestCheck.h"
+
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <functional>
+#include <limits>
+
+namespace
+{
+using namespace liberafx::procedural;
+using namespace liberafx::pixel_program_test;
+
+struct Place final
+{
+    float u = 0.25f, v = 0.75f;
+    double time = 0;
+    LiberaProceduralPixelSampleTexture sampler = nullptr;
+    void* context = nullptr;
+    const LiberaParticleMaterialValues* particle = nullptr;
+    std::vector<float> extra;
+};
+auto trySample(ProgramBuilder& program, const Place& at, Row& rgba) -> LiberaResult
+{
+    const auto rows = program.rows();
+    return libera_procedural_pixel_sample_particle_custom(&program.header, rows.data(), static_cast<std::uint32_t>(rows.size() / 4), at.u, at.v,
+        at.time, at.sampler, at.context, at.particle, at.extra.data(), static_cast<std::uint32_t>(at.extra.size()), rgba.data());
+}
+auto run(ProgramBuilder& program, const Place& at = {}) -> Row
+{
+    auto rgba = Row{};
+    LIBERAFX_CHECK(trySample(program, at, rgba) == LIBERA_OK);
+    return rgba;
+}
+auto usesTime(ProgramBuilder& program) -> bool
+{
+    const auto rows = program.rows();
+    auto time = 0u;
+    LIBERAFX_CHECK(libera_procedural_pixel_validate(&program.header, rows.data(), static_cast<std::uint32_t>(rows.size() / 4), &time) == LIBERA_OK);
+    return time != 0;
+}
+auto near(const Row& a, const Row& b, float tolerance = 1e-5f) -> bool
+{
+    for (auto lane = std::size_t{}; lane < 4; ++lane)
+        if (!(std::fabs(a[lane] - b[lane]) <= tolerance)) return false;
+    return true;
+}
+void expect(const char* what, const Row& got, const Row& wanted, float tolerance = 1e-5f)
+{
+    if (!near(got, wanted, tolerance))
+        std::printf("%s: %g %g %g %g, expected %g %g %g %g\n", what, got[0], got[1], got[2], got[3], wanted[0], wanted[1], wanted[2], wanted[3]);
+    LIBERAFX_CHECK(near(got, wanted, tolerance));
+}
+auto all(float value) -> Row { return {value, value, value, value}; }
+
+// The operations of the shared table: four lanes, one of them without an answer.
+void testMaths()
+{
+    struct Case final
+    {
+        const char* name;
+        std::uint32_t operation;
+        int inputs;
+        Row result;
+    };
+    const Row a{4, -2.5f, 0, 0.5f}, b{2, 2, 0, -1}, c{3, 0.5f, 1, 0.25f};
+    const Case cases[] = {
+        {"Add", 3, 2, {6, -0.5f, 0, -0.5f}}, {"Sub", 4, 2, {2, -4.5f, 0, 1.5f}}, {"Mul", 5, 2, {8, -5, 0, -0.5f}},
+        {"Div", 6, 2, {2, -1.25f, 0, -0.5f}}, {"Sin", 7, 1, {std::sin(4.0f), std::sin(-2.5f), 0, std::sin(0.5f)}},
+        {"Cos", 8, 1, {std::cos(4.0f), std::cos(2.5f), 1, std::cos(0.5f)}}, {"Clamp", 9, 3, {3, 0.5f, 0, 0.25f}},
+        {"Min", 10, 2, {2, -2.5f, 0, -1}}, {"Max", 11, 2, {4, 2, 0, 0.5f}}, {"Abs", 19, 1, {4, 2.5f, 0, 0.5f}},
+        {"Floor", 20, 1, {4, -3, 0, 0}}, {"Ceil", 21, 1, {4, -2, 0, 1}}, {"Round", 22, 1, {4, -2, 0, 0}},
+        {"Frac", 23, 1, {0, 0.5f, 0, 0.5f}}, {"Mod", 24, 2, {0, -0.5f, 0, 0.5f}}, {"Sign", 25, 1, {1, -1, 0, 1}},
+        {"Pow", 26, 2, {16, 6.25f, 1, 2}}, {"Sqrt", 27, 1, {2, 0, 0, std::sqrt(0.5f)}},
+        {"Exp", 28, 1, {std::exp(4.0f), std::exp(-2.5f), 1, std::exp(0.5f)}}, {"Log", 29, 1, {std::log(4.0f), 0, 0, std::log(0.5f)}},
+        {"Lerp", 30, 3, {-2, -0.25f, 0, 0.125f}}, {"Smoothstep", 31, 3, {0.5f, 0.740741f, 0, 0.074074f}},
+        {"Saturate", 36, 1, {1, 0, 0, 0.5f}}, {"Greater Than", 42, 2, {1, 0, 0, 1}}, {"Less Than", 43, 2, {0, 1, 0, 0}},
+    };
+    for (const auto& item : cases)
+    {
+        auto program = ProgramBuilder{};
+        const auto x = program.value(a[0], a[1], a[2], a[3]), y = program.value(b[0], b[1], b[2], b[3]), z = program.value(c[0], c[1], c[2], c[3]);
+        program.step(item.operation, 0, x, item.inputs > 1 ? y : kLbNone, item.inputs > 2 ? z : kLbNone);
+        expect(item.name, run(program), item.result, 1e-4f);
+    }
+}
+
+void testCoordinates()
+{
+    struct Case final
+    {
+        const char* name;
+        PixelOperation operation;
+        std::vector<Row> values; // the inputs b, c and d
+        Row result;
+        std::uint32_t variant = 0;
+        double time = 0;
+    };
+    const Case cases[] = {
+        {"Transform UV", PixelOperation::TransformUv, {{2, 1, 0.1f, 0}, {90, 0.5f, 0.5f, 0}}, {0.35f, 0, 0, 1}},
+        {"Move UV along an angle", PixelOperation::MoveUv, {{1, 9, 9, 9}, {0.4f, 90, 0.5f, 0}, {0.5f, 9, 9, 9}}, {0.25f, 0.85f, 0, 1}},
+        {"Move UV by two lanes", PixelOperation::MoveUv, {{1, 0, 9, 9}, {0.4f, 90, 0.5f, 0}, {1, 9, 9, 9}}, {0.45f, 0.55f, 0, 1}, 1},
+        {"Scroll UV", PixelOperation::ScrollUv, {{2, -1, 4, 0}}, {0.75f, 0.5f, 0, 1}, 0, 9},
+        {"Scroll UV without seconds", PixelOperation::ScrollUv, {{2, -1, 0, 0}}, {0.25f, 0.75f, 0, 1}, 0, 9},
+        {"Flipbook UV", PixelOperation::FlipbookUv, {{5.9f}, {2, 2, 1, 1}}, {0.125f, 0.875f, 0, 1}},
+        {"Flipbook UV, last cell", PixelOperation::FlipbookUv, {{50}, {4, 2, 0, 0}}, {0.8125f, 0.875f, 0, 1}},
+        {"Linear", PixelOperation::Linear, {{2, 1, 0.5f, 0}}, all(1.75f)},
+        {"Radial", PixelOperation::Radial, {{0.25f, 0.5f, 2, 0}}, all(0.5f)},
+        {"Ring", PixelOperation::Ring, {{0.25f, 0.25f, 0.5f, 0.1f}, {0.1f}}, all(1)},
+        {"Ring's soft edge", PixelOperation::Ring, {{0.25f, 0.25f, 0.3f, 0.1f}, {0.2f}}, all(0.5f)},
+        {"Stripes", PixelOperation::Stripes, {{1, 0, 0, 0}}, all(1)},
+        {"Checker", PixelOperation::Checker, {{8, 4, 0, 0}}, all(1)},
+        {"Distortion Ring", PixelOperation::DistortionRing, {{std::sqrt(0.5f), 0.2f, 1, 0}}, {-std::sqrt(0.5f), std::sqrt(0.5f), 0, 0}},
+    };
+    for (const auto& item : cases)
+    {
+        auto program = ProgramBuilder{};
+        std::int32_t inputs[3]{kLbNone, kLbNone, kLbNone};
+        for (auto n = std::size_t{}; n < item.values.size(); ++n)
+            inputs[n] = program.value(item.values[n][0], item.values[n][1], item.values[n][2], item.values[n][3]);
+        program.step(item.operation, 1, 0, inputs[0], inputs[1], inputs[2], 0, item.variant);
+        auto at = Place{};
+        at.time = item.time;
+        expect(item.name, run(program, at), item.result);
+        LIBERAFX_CHECK(usesTime(program) == (item.time != 0 && item.values[0][2] != 0));
+    }
+    auto program = ProgramBuilder{};
+    program.header.resolution = 64;
+    expect("Pixel Size", run(program.step(PixelOperation::PixelSize, 0)), {1.0f / 64, 1.0f / 64, 0, 0});
+    auto at = Place{};
+    at.time = 2.5;
+    expect("Time", run(program.step(PixelOperation::Time, 0), at), all(2.5f));
+    LIBERAFX_CHECK(usesTime(program));
+}
+
+// The noises have tests of their own (PixelNoiseTests.cpp): here only that every number arrives.
+void testNoises()
+{
+    const auto noise = [](std::uint32_t variant, Row scale, Row shape, float u = 0.3f) {
+        auto program = ProgramBuilder{};
+        const auto b = program.value(scale[0], scale[1], scale[2], scale[3]), c = program.value(shape[0], shape[1], shape[2], shape[3]);
+        program.step(PixelOperation::Noise, 1, 0, b, c, program.value(30, 4, 0), 0, variant);
+        auto result = Row{}; // four places
+        for (auto n = std::size_t{}; n < 4; ++n)
+        {
+            auto at = Place{};
+            at.u = u + 0.17f * static_cast<float>(n);
+            result[n] = run(program, at)[0];
+        }
+        return result;
+    };
+    const Row scale{4, 4, 7, 3}, shape{3, 0.5f, 0, 0};
+    for (auto variant = 0u; variant < 12; ++variant)
+    {
+        const auto value = noise(variant, scale, shape);
+        for (const auto one : value) LIBERAFX_CHECK(one >= 0 && one <= 1);
+        LIBERAFX_CHECK(noise(variant, {5, 4, 7, 3}, shape) != value && noise(variant, {4, 4, 8, 3}, shape) != value);
+        LIBERAFX_CHECK(noise(variant, {4, 4, 7, 4}, shape) != value && noise(variant, scale, {3, 0.5f, 0, 0.25f}) != value);
+        LIBERAFX_CHECK(noise(variant, {4.4f, 3.6f, 7, 3}, shape) == value); // a wired scale is rounded
+        if (variant >= 9) LIBERAFX_CHECK(noise(variant, scale, {4, 0.5f, 0, 0}) != value && noise(variant, scale, {3, 0.6f, 0, 0}) != value);
+        if (variant >= 4 && variant <= 6) LIBERAFX_CHECK(noise(variant, scale, {3, 0.5f, 1, 0}) != value);
+        LIBERAFX_CHECK(near(noise(variant, scale, shape, 1.3f), value, 1e-4f));
+    }
+    // Curl is at right angles to the slope of fBm.
+    auto program = ProgramBuilder{};
+    program.step(PixelOperation::Curl, 0, 0, program.value(4, 4, 7, 3), program.value(3, 0.5f, 0, 0));
+    const auto flow = run(program);
+    LIBERAFX_CHECK(flow[2] == 0 && flow[3] == 1 && std::fabs(flow[0]) + std::fabs(flow[1]) > 0.01f);
+}
+
+void testColours()
+{
+    auto ramp = [](float position, std::uint32_t variant) {
+        auto program = ProgramBuilder{};
+        const auto table = program.table({{5, 0, 0, 0}, {0.1f, 0.3f, 0.5f, 0.5f}, {0.9f, 0, 0, 0}, {1, 0, 0, 1}, {0, 1, 0, 1}, {0, 0, 1, 1}, {1, 1, 1, 1}, {0, 0, 0, 0}});
+        program.step(PixelOperation::ColorRamp, 0, program.value(position), kLbNone, kLbNone, kLbNone, table, variant);
+        return run(program);
+    };
+    expect("before the first key", ramp(-3, 0), {1, 0, 0, 1});
+    expect("between two keys", ramp(0.15f, 0), {0.75f, 0.25f, 0, 1});
+    expect("smooth", ramp(0.15f, 1), {0.84375f, 0.15625f, 0, 1});
+    expect("step", ramp(0.29f, 2), {1, 0, 0, 1});
+    expect("two keys at one place", ramp(0.5f, 0), {1, 1, 1, 1});
+    expect("in the next row", ramp(0.7f, 0), all(0.5f));
+    expect("after the last key", ramp(2, 1), all(0));
+
+    // Five samples from 1 to 3, the fourth holding its value: 0, 0.25, 0.5, 0.75 (held), 1.
+    auto curve = [](Row position, float repeat) {
+        auto program = ProgramBuilder{};
+        const auto table = program.table({{1, 512, 1.0f / (65535 * 256), 0.125f}, {5, 2, repeat, 0}, {0, 16384, 32768, 49152 + 65536}, {65535, 0, 0, 0}});
+        program.step(PixelOperation::Curve, 0, program.value(position[0], position[1], position[2], position[3]), kLbNone, kLbNone, kLbNone, table);
+        return run(program);
+    };
+    expect("a curve on four lanes", curve({1.25f, 2, 2.9f, 0}, 0), {0.25f, 0.625f, 0.875f, 0.125f}, 1e-4f);
+    expect("a curve's end", curve({3, 9, 1, 1}, 0), {1.125f, 1.125f, 0.125f, 0.125f});
+    expect("a repeating curve", curve({3, 3.25f, 0, 5.5f}, 1), {0.125f, 0.25f, 0.625f, 0.375f}, 1e-4f);
+
+    auto program = ProgramBuilder{};
+    const auto a = program.value(0.1f, 0.2f, 0.3f, 0.4f), b = program.value(0.5f, 0.6f, 0.7f, 0.8f);
+    expect("Swizzle", run(program.step(PixelOperation::Swizzle, 0, a, program.value(3, 2, 1, 1))), {0.4f, 0.3f, 0.2f, 0.2f});
+    expect("Compose", run(program.step(PixelOperation::Compose, 0, a, b)), {0.1f, 0.5f, 0, 0});
+    expect("Compose of four", run(program.step(PixelOperation::Compose, 0, a, b, b, a)), {0.1f, 0.5f, 0.5f, 0.1f});
+    expect("Alpha Mask", run(program.step(PixelOperation::AlphaMask, 0, a, b)), {0.1f, 0.2f, 0.3f, 0.2f});
+    expect("Output Channels", run(program.step(PixelOperation::OutputChannels, 0, a, kLbNone, b, a, program.table({{2, -1, 0, 3}, {9, 8, 7, 6}}))),
+        {0.3f, 8, 0.5f, 0.4f});
+    const auto one = program.value(1), none = program.value(0);
+    const auto s = 1 / std::sqrt(4 + 4 + 1.0f);
+    expect("Normal From Heights", run(program.step(PixelOperation::NormalFromHeights, 0, none, one, one, none, program.table({{2, 0, 0, 0}}))),
+        {-s + 0.5f, s + 0.5f, s * 0.5f + 0.5f, 1});
+    expect("Normal From Heights, flipped", run(program.step(PixelOperation::NormalFromHeights, 0, none, one, one, none, program.table({{2, 1, 0, 0}}))),
+        {-s + 0.5f, -s + 0.5f, s * 0.5f + 0.5f, 1});
+}
+
+void testParticle()
+{
+    auto particle = LiberaParticleMaterialValues{};
+    for (auto n = 0; n < 4; ++n)
+    {
+        particle.standard[n] = 1.0f + static_cast<float>(n);
+        particle.color[n] = 11.0f + static_cast<float>(n);
+    }
+    for (auto n = 0; n < 16; ++n) particle.custom[n] = 100.0f + static_cast<float>(n);
+    auto at = Place{};
+    at.particle = &particle;
+    auto program = ProgramBuilder{};
+    const auto read = [&](std::uint32_t variant) { return run(program.step(PixelOperation::Particle, 0, kLbNone, kLbNone, kLbNone, kLbNone, 0, variant), at); };
+    expect("Particle", read(0), {1, 2, 3, 4});
+    expect("Particle's colour", read(1), {11, 12, 13, 14});
+    expect("LOD fade", read(2), {1, 1, 0, 0});
+    LIBERAFX_CHECK(!usesTime(program));
+
+    const auto param = [&](Row how, Row sources, Row kinds, std::uint32_t rowsNeeded) {
+        auto own = ProgramBuilder{};
+        own.step(PixelOperation::ParticleParam, 0, kLbNone, kLbNone, kLbNone, kLbNone, own.table({how, sources, kinds}));
+        const auto rows = own.rows();
+        LIBERAFX_CHECK(libera_procedural_pixel_particle_rows(&own.header, rows.data(), static_cast<std::uint32_t>(rows.size() / 4)) == rowsNeeded);
+        return run(own, at);
+    };
+    expect("a Custom block", param({1, 1, 3, 0}, {}, {}, 2), {105, 106, 107, 0});
+    expect("one number of a block", param({2, 3, 1, 0}, {}, {}, 2), all(111));
+    expect("nothing", param({0, 0, 4, 2}, {}, {}, 0), all(0));
+    expect("linked standard values", param({0, 0, 2, 1}, {1, 3, 9, 9}, {}, 1), {2, 4, 0, 0});
+    expect("a linked colour", param({0, 0, 1, 1}, {5, 9, 9, 9}, {}, 0), all(12));
+    expect("linked Custom values", param({0, 0, 2, 1}, {15, 8, 0, 0}, {}, 2), {107, 100, 0, 0});
+    // Values past the sixteen: floats, and whole numbers as their bits.
+    const auto minusSeven = std::int32_t{-7};
+    at.extra = {0.75f, 0.0f};
+    std::memcpy(&at.extra[1], &minusSeven, sizeof(minusSeven));
+    expect("extra values", param({0, 0, 3, 1}, {24, 25, 26, 0}, {0, 1, 0, 0}, 2), {0.75f, -7, 0, 0});
+    at.extra.clear();
+    at.particle = nullptr;
+    expect("no particle", param({1, 1, 3, 0}, {}, {}, 2), all(0));
+
+    // Without an engine nothing fades.
+    program = ProgramBuilder{};
+    expect("Depth Fade", run(program.step(PixelOperation::DepthFade, 0, kLbNone, program.value(0.5f))), all(1));
+    expect("Camera Fade", run(program.step(PixelOperation::CameraFade, 0, kLbNone, program.value(0.2f, 0.5f))), all(1));
+    expect("Sprite Time", run(program.step(PixelOperation::SpriteTime, 0)), all(0));
+}
+
+struct Seen final
+{
+    unsigned slot = 99, calls = 0;
+    float u = -1, v = -1;
+    LiberaResult result = LIBERA_OK;
+};
+auto LIBERA_INTEROP_CALL picture(void* context, std::uint32_t slot, float u, float v, float rgba[4]) -> LiberaResult
+{
+    auto& seen = *static_cast<Seen*>(context);
+    seen = {slot, seen.calls + 1, u, v, seen.result};
+    for (auto lane = 0; lane < 4; ++lane) rgba[lane] = 0.5f + static_cast<float>(lane);
+    return seen.result;
+}
+void testPictures()
+{
+    auto seen = Seen{};
+    auto at = Place{1.25f, 0.5f};
+    at.sampler = picture;
+    at.context = &seen;
+    auto program = ProgramBuilder{};
+    const auto slot = program.value(3);
+    expect("Texture Sample", run(program.step(PixelOperation::TextureSample, 1, 0, slot), at), {0.5f, 1.5f, 2.5f, 3.5f});
+    LIBERAFX_CHECK(seen.slot == 3 && seen.u == 1.25f && seen.v == 0.5f && seen.calls == 1);
+    seen.result = LIBERA_NON_FINITE;
+    auto rgba = Row{};
+    LIBERAFX_CHECK(trySample(program, at, rgba) == LIBERA_NON_FINITE);
+    at.sampler = nullptr;
+    LIBERAFX_CHECK(trySample(program, at, rgba) == LIBERA_INVALID_ARGUMENT);
+    // Without sprite data a cell is the whole texture.
+    seen = {};
+    at.sampler = picture;
+    auto sprite = ProgramBuilder{};
+    run(sprite.step(PixelOperation::SpriteFlipbook, 1, 0, sprite.value(2)), at);
+    LIBERAFX_CHECK(seen.slot == 2 && seen.u == 1 && seen.v == 0.5f && seen.calls == 1);
+    expect("Sprite Flipbook UV", run(sprite.step(PixelOperation::SpriteFlipbookUv, 1, 0, kLbNone, kLbNone, kLbNone, 0, 1), at), {1, 0.5f, 0, 1});
+}
+
+// A result is finite and fits half floats; the program's result may be a constant row, or the UV of a program without steps.
+void testResults()
+{
+    auto program = ProgramBuilder{};
+    const auto large = program.value(1e30f, -1e30f, 1, 0);
+    expect("limited", run(program.step(3, 0, large, large)), {65504, -65504, 2, 0});
+    expect("not finite", run(program.step(5, 0, large, large)), all(0));
+    program.header.output = large;
+    LIBERAFX_CHECK(run(program)[0] == 1e30f);
+    auto empty = ProgramBuilder{};
+    expect("the UV", run(empty), {0.25f, 0.75f, 0, 1});
+    auto rgba = Row{};
+    for (const auto bad : {std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN()})
+        LIBERAFX_CHECK(trySample(empty, {bad, 0}, rgba) == LIBERA_INVALID_ARGUMENT);
+    // 500 steps in two registers.
+    auto sum = ProgramBuilder{};
+    const auto one = sum.value(1, 2, 3, 4);
+    sum.step(3, 1, one, one);
+    for (auto n = 0; n < 498; ++n) sum.step(3, 1, 1, one);
+    expect("500 steps", run(sum), {500, 1000, 1500, 2000});
+}
+
+// The rows a wire may write: values, but not what gives a table its form.
+void testWiredRows()
+{
+    auto program = ProgramBuilder{};
+    const auto position = program.value(0.5f);
+    program.step(PixelOperation::ColorRamp, 0, position, kLbNone, kLbNone, kLbNone, program.table({{2, 0, 0, 0}, {0, 1, 0, 0}, all(0), all(1)}));
+    program.step(PixelOperation::Curve, 0, 0, kLbNone, kLbNone, kLbNone, program.table({{0, 256, 1.0f / 16776960, 0}, {2, 7, 0, 0}, {0, 65535, 0, 0}}));
+    program.step(PixelOperation::OutputChannels, 0, kLbNone, kLbNone, kLbNone, kLbNone, program.table({all(-1), all(1)}));
+    program.step(PixelOperation::ParticleParam, 0, kLbNone, kLbNone, kLbNone, kLbNone, program.table({{0, 0, 4, 0}, {}, {}}));
+    const auto rows = program.rows();
+    const auto wanted = std::vector<std::uint32_t>{1, 0, 0, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0};
+    for (auto row = 0u; row < wanted.size(); ++row)
+        LIBERAFX_CHECK(libera_procedural_pixel_row_can_change(&program.header, rows.data(), static_cast<std::uint32_t>(rows.size() / 4), row) == wanted[row]);
+}
+} // namespace
+
+int main()
+{
+    testMaths();
+    testCoordinates();
+    testNoises();
+    testColours();
+    testParticle();
+    testPictures();
+    testResults();
+    testWiredRows();
+    std::puts("Pixel program operation tests passed.");
+    return 0;
+}

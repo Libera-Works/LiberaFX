@@ -12,7 +12,7 @@ constexpr std::uint32_t Magic = 0x4150464c; // "LFPA"
 constexpr std::uint16_t Version = 2;
 constexpr std::uint32_t MaximumSlots = 32;
 constexpr std::size_t SlotBytes = 16;
-constexpr std::uint32_t MaximumTextures = 4, MaximumIdentityBytes = 1024, MaximumDefinitionBytes = 4096;
+constexpr std::uint32_t MaximumTextures = 4, MaximumIdentityBytes = 1024, MaximumDefinitionBytes = static_cast<std::uint32_t>(procedural::kPixelMaximumPacketBytes);
 
 // Matches SlotKind in Converter/Cpu/PointAttributeCompilation.cs.
 enum class SlotKind : std::uint8_t { Index = 0, Count = 1, Fraction = 2, U = 3, V = 4, Noise = 5, Texture = 6 };
@@ -130,17 +130,9 @@ auto load(const void* bytes, std::size_t size) -> std::shared_ptr<Rule>
         else
         {
             auto& definition = texture.definition;
-            std::uint32_t usesTime = 0;
-            if (procedural_adapter::decode(cursor, length, definition) != LIBERA_OK || definition.kind != 1 ||
-                definition.pixel.domain != LIBERA_PIXEL_DOMAIN_TEXTURE ||
-                libera_procedural_pixel_validate(&definition.pixel, definition.operations.data(),
-                    static_cast<std::uint32_t>(definition.operations.size()), &usesTime) != LIBERA_OK)
-                return nullptr;
-            // A Point Texture reads no other texture: the program must stand alone.
-            for (const auto& operation : definition.operations)
-                if (operation.kind == LIBERA_PIXEL_TEXTURE_SAMPLE ||
-                    operation.kind == LIBERA_PIXEL_SPRITE_FLIPBOOK)
-                    return nullptr;
+            // A Point Texture reads no other texture: the program must stand alone. (Decode refuses material operations,
+            // the ones that sample an image, in a texture.)
+            if (procedural_adapter::decode(cursor, length, definition) != LIBERA_OK || definition.kind != 1) return nullptr;
         }
         cursor += length;
         rule->textures.push_back(std::move(texture));
@@ -189,9 +181,8 @@ double textureLane(const Rule& rule, const Slot& slot, const float* vertex)
         const auto fold = [clamp](double x) { return clamp ? std::clamp(x, 0.0, 1.0) : x - std::floor(x); };
         float value[4]{};
         const auto& definition = texture.definition;
-        if (libera_procedural_pixel_sample(&definition.pixel, definition.operations.data(),
-                static_cast<std::uint32_t>(definition.operations.size()), static_cast<float>(fold(u)), static_cast<float>(fold(v)),
-                0.0, nullptr, nullptr, value) == LIBERA_OK)
+        if (libera_procedural_pixel_sample(&definition.pixel, definition.rows.data(), procedural_adapter::rowCount(definition),
+                static_cast<float>(fold(u)), static_cast<float>(fold(v)), 0.0, nullptr, nullptr, value) == LIBERA_OK)
             for (auto i = 0; i < 4; ++i) rgba[i] = std::isfinite(value[i]) ? value[i] : 0.0;
     }
     return rgba[lane];

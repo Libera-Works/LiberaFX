@@ -2,6 +2,7 @@
 #include "liberafx/engine/Procedural/LbProceduralCache.h"
 #include "liberafx/engine/Procedural/LbParticleMaterial.h"
 #include "ModelPacket.h"
+#include "PixelProgramBuilder.h"
 #include "../TestCheck.h"
 #include <atomic>
 #include <cstdlib>
@@ -119,276 +120,66 @@ static void pivotsAndLimits()
     auto counts = liberafx::geometry_plan::Counts{};
     LIBERAFX_CHECK(liberafx::geometry_plan::predict(large.data(), 2, {}, counts) == liberafx::Result::InsufficientWork);
 }
-static void pixels()
+static void particleTextures()
 {
-    auto program = LiberaProceduralPixelProgram{1, 2, 2, 0};
-    auto ops = std::array<LiberaProceduralPixelOperation, 2>{};
-    ops[0].kind = LIBERA_PIXEL_CONSTANT; ops[0].values[0] = .25f; ops[0].values[1] = .5f; ops[0].values[2] = .75f; ops[0].values[3] = 1;
-    ops[1].kind = LIBERA_PIXEL_INVERT; ops[1].inputA = 1;
-    float rgba[4]{}; auto usesTime = std::uint32_t{};
-    LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, ops.data(), 2, &usesTime) == LIBERA_OK && usesTime == 0);
-    LIBERAFX_CHECK(libera_procedural_pixel_sample(&program, ops.data(), 2, .1f, .2f, 0, nullptr, nullptr, rgba) == LIBERA_OK);
-    LIBERAFX_CHECK(rgba[0] == .75f && rgba[1] == .5f && rgba[2] == .25f && rgba[3] == 0);
-    ops[0].kind = LIBERA_PIXEL_VALUE_NOISE; ops[0].values[0] = ops[0].values[1] = 1; ops[0].values[2] = ops[0].values[3] = 0;
-    float repeated[4]{};
-    LIBERAFX_CHECK(libera_procedural_pixel_sample(&program, ops.data(), 2, .25f, .5f, 0, nullptr, nullptr, rgba) == LIBERA_OK);
-    LIBERAFX_CHECK(libera_procedural_pixel_sample(&program, ops.data(), 2, 4096.25f, 4096.5f, 0, nullptr, nullptr, repeated) == LIBERA_OK);
-    LIBERAFX_CHECK(std::memcmp(rgba, repeated, sizeof(rgba)) == 0);
-    ops[1].inputA = 2;
-    LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, ops.data(), 2, &usesTime) == LIBERA_INVALID_ARGUMENT);
-}
-static void particlePixels()
-{
-    const auto layout = liberafx::procedural::particleCustomTextureLayout(3, 5, 2);
+    using namespace liberafx::procedural;
+    const auto layout = particleCustomTextureLayout(3, 5, 2);
     LIBERAFX_CHECK(layout && layout.width == 2 && layout.height == 2 && layout.floats == 15);
-    LIBERAFX_CHECK(!liberafx::procedural::particleCustomTextureLayout(4, 5, 2));
-    LIBERAFX_CHECK(!liberafx::procedural::particleCustomTextureLayout(SIZE_MAX, 2, 4096));
-    auto packedOp = LiberaProceduralPixelOperation{};
-    packedOp.kind = LIBERA_PIXEL_PARTICLE_PARAM; packedOp.seed = 0xffffffffu;
-    const auto texels = liberafx::procedural::materialProgramTexels(&packedOp, 1);
-    const auto packed = static_cast<uint32_t>(texels[0]);
-    LIBERAFX_CHECK((packed & 63u) == LIBERA_PIXEL_PARTICLE_PARAM);
-    LIBERAFX_CHECK(((packed >> 6) | (static_cast<uint32_t>(texels[3]) << 16)) == 0xffffffffu);
-    for (const auto value : texels) { LIBERAFX_CHECK(std::isfinite(value)); }
-    auto program = LiberaProceduralPixelProgram{1, 1, 1, LIBERA_PIXEL_DOMAIN_MATERIAL};
-    auto op = LiberaProceduralPixelOperation{};
-    auto particle = LiberaParticleMaterialValues{};
-    particle.standard[0] = .25f; particle.standard[1] = .5f; particle.standard[2] = 2; particle.standard[3] = .75f;
-    float rgba[4]{};
-    for (auto kind = static_cast<unsigned>(LIBERA_PIXEL_PARTICLE_NORMALIZED_AGE); kind <= LIBERA_PIXEL_PARTICLE_SEED; ++kind)
-    {
-        op.kind = kind;
-        LIBERAFX_CHECK(libera_procedural_pixel_sample_particle(&program, &op, 1, .2f, .3f, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
-        LIBERAFX_CHECK(rgba[0] == particle.standard[kind - LIBERA_PIXEL_PARTICLE_NORMALIZED_AGE]);
-        LIBERAFX_CHECK(libera_procedural_pixel_sample(&program, &op, 1, .2f, .3f, 0, nullptr, nullptr, rgba) == LIBERA_OK && rgba[0] == 0);
-    }
-    particle.custom[5] = .1f; particle.custom[6] = .2f; particle.custom[7] = .3f;
-    op.kind = LIBERA_PIXEL_PARTICLE_PARAM; op.values[0] = 1; op.values[1] = 1; op.values[2] = 3;
-    LIBERAFX_CHECK(libera_procedural_pixel_sample_particle(&program, &op, 1, 0, 0, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
-    LIBERAFX_CHECK(rgba[0] == .1f && rgba[1] == .2f && rgba[2] == .3f && rgba[3] == 0);
-    op.values[2] = 1;
-    LIBERAFX_CHECK(libera_procedural_pixel_sample_particle(&program, &op, 1, 0, 0, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
-    LIBERAFX_CHECK(rgba[0] == .1f && rgba[3] == .1f);
-    op.values[2] = 4;
-    auto usesTime = uint32_t{};
-    LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, &op, 1, &usesTime) == LIBERA_INVALID_ARGUMENT);
-    // #341 the rows a ribbon's pixel needs: 0 none, 1 the standard values, 2 Custom too.
-    const auto rows = [&op] { return libera_procedural_pixel_particle_rows(&op, 1); };
-    op = {};
-    LIBERAFX_CHECK(libera_procedural_pixel_particle_rows(nullptr, 0) == 0 && rows() == 0);
-    op.kind = LIBERA_PIXEL_PARTICLE_COLOR;
-    LIBERAFX_CHECK(rows() == 0);
-    for (auto kind = static_cast<unsigned>(LIBERA_PIXEL_PARTICLE_NORMALIZED_AGE); kind <= LIBERA_PIXEL_PARTICLE_SEED; ++kind)
-    {
-        op.kind = kind;
-        LIBERAFX_CHECK(rows() == 1);
-    }
-    op.kind = LIBERA_PIXEL_PARTICLE_PARAM; op.values[2] = 2;
-    LIBERAFX_CHECK(rows() == 2);
-    op.values[3] = 2;
-    LIBERAFX_CHECK(rows() == 0);
-    op.values[3] = 1; op.values[4] = 4; op.values[5] = 7; op.values[6] = 9; // the third lane is past its width
-    LIBERAFX_CHECK(rows() == 0);
-    op.values[5] = 3;
-    LIBERAFX_CHECK(rows() == 1);
-    op.values[5] = 8;
-    LIBERAFX_CHECK(rows() == 2);
-    auto ops = std::array<LiberaProceduralPixelOperation, 2>{};
-    program.operationCount = program.outputRegister = 2;
-    ops[0].kind = LIBERA_PIXEL_PARTICLE_AGE;
-    ops[1].kind = LIBERA_PIXEL_FLIPBOOK_UV; ops[1].inputB = 1;
-    ops[1].values[0] = ops[1].values[1] = 2; ops[1].values[2] = 1;
-    particle.standard[1] = 1;
-    LIBERAFX_CHECK(libera_procedural_pixel_sample_particle(&program, ops.data(), 2, .2f, .4f, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
-    LIBERAFX_CHECK(std::abs(rgba[0] - .6f) < 1e-6 && std::abs(rgba[1] - .2f) < 1e-6);
-    particle.standard[1] = 2;
-    LIBERAFX_CHECK(libera_procedural_pixel_sample_particle(&program, ops.data(), 2, .2f, .4f, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
-    LIBERAFX_CHECK(std::abs(rgba[0] - .1f) < 1e-6 && std::abs(rgba[1] - .7f) < 1e-6);
-    particle.standard[1] = -1;
-    LIBERAFX_CHECK(libera_procedural_pixel_sample_particle(&program, ops.data(), 2, .2f, .4f, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
-    LIBERAFX_CHECK(std::abs(rgba[0] - .6f) < 1e-6 && std::abs(rgba[1] - .7f) < 1e-6);
-    ops[1].values[2] = 0;
-    particle.standard[1] = 100;
-    LIBERAFX_CHECK(libera_procedural_pixel_sample_particle(&program, ops.data(), 2, .2f, .4f, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
-    LIBERAFX_CHECK(std::abs(rgba[0] - .6f) < 1e-6 && std::abs(rgba[1] - .7f) < 1e-6);
-    program.domain = LIBERA_PIXEL_DOMAIN_TEXTURE;
-    LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, ops.data(), 2, &usesTime) == LIBERA_INVALID_ARGUMENT);
-
-    program = {1, 1, 1, LIBERA_PIXEL_DOMAIN_MATERIAL};
-    op = {}; op.kind = LIBERA_PIXEL_PARTICLE_PARAM;
-    op.values[2] = 2; op.values[3] = 1; op.values[4] = 15; op.values[5] = 13;
-    // Arbitrary swizzles (Custom 4..7: W,Y) are renderer-local reads.
-    LIBERAFX_CHECK(libera_procedural_pixel_sample_particle(&program, &op, 1, 0, 0, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
-    LIBERAFX_CHECK(rgba[0] == particle.custom[7] && rgba[1] == particle.custom[5] && rgba[2] == 0);
-    op.values[2] = 1; op.values[4] = 1;
-    LIBERAFX_CHECK(libera_procedural_pixel_sample_particle(&program, &op, 1, 0, 0, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
-    LIBERAFX_CHECK(rgba[0] == particle.standard[1] && rgba[3] == particle.standard[1]);
-    op.values[4] = 1000000;
-    LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, &op, 1, &usesTime) == LIBERA_INVALID_ARGUMENT);
-    op.values[4] = 27;
-    const auto extra = std::array<float, 4>{.1f, .2f, .3f, .75f};
-    LIBERAFX_CHECK(libera_procedural_pixel_sample_particle_custom(&program, &op, 1, 0, 0, 0, nullptr, nullptr,
-        &particle, extra.data(), extra.size(), rgba) == LIBERA_OK && rgba[0] == .75f && rgba[3] == .75f);
-    LIBERAFX_CHECK(libera_procedural_pixel_sample_particle(&program, &op, 1, 0, 0, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK && rgba[0] == 0);
-    auto typed = std::array<float, 1>{};
-    const auto signedValue = std::int32_t{-7};
-    std::memcpy(typed.data(), &signedValue, sizeof(signedValue));
-    op.values[4] = 24; op.values[8] = 1;
-    LIBERAFX_CHECK(libera_procedural_pixel_sample_particle_custom(&program, &op, 1, 0, 0, 0, nullptr, nullptr,
-        &particle, typed.data(), typed.size(), rgba) == LIBERA_OK && rgba[0] == -7);
-    op.values[8] = 0;
-    op.values[4] = 0; op.values[3] = 2;
-    LIBERAFX_CHECK(libera_procedural_pixel_sample_particle(&program, &op, 1, 0, 0, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK && rgba[0] == 0);
-    auto compose = std::array<LiberaProceduralPixelOperation, 3>{};
-    compose[0].kind = LIBERA_PIXEL_PARTICLE_AGE; compose[1].kind = LIBERA_PIXEL_TIME;
-    compose[2].kind = LIBERA_PIXEL_COMPOSE_VECTOR2; compose[2].inputA = 1; compose[2].inputB = 2;
-    program.operationCount = program.outputRegister = 3;
-    LIBERAFX_CHECK(libera_procedural_pixel_sample_particle(&program, compose.data(), 3, 0, 0, 3.5, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
-    LIBERAFX_CHECK(rgba[0] == particle.standard[1] && rgba[1] == 3.5f && rgba[2] == 0);
-}
-// Soft particles (#169, soft-particles.md): material-only fades with bounded distances; the reference has no scene, so
-// both are 1 (nothing fades).
-static void sceneFades()
-{
-    auto usesTime = std::uint32_t{};
-    auto rgba = std::array<float, 4>{};
-    auto program = LiberaProceduralPixelProgram{1, 1, 1, LIBERA_PIXEL_DOMAIN_MATERIAL};
-    auto op = LiberaProceduralPixelOperation{};
-    op.kind = LIBERA_PIXEL_DEPTH_FADE; op.values[0] = .5f;
-    LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, &op, 1, &usesTime) == LIBERA_OK);
-    LIBERAFX_CHECK(libera_procedural_pixel_sample(&program, &op, 1, .2f, .3f, 0, nullptr, nullptr, rgba.data()) == LIBERA_OK);
-    LIBERAFX_CHECK(rgba[0] == 1 && rgba[1] == 1 && rgba[2] == 1 && rgba[3] == 1);
-    for (const auto bad : {0.0f, -1.0f, 101.0f})
-    {
-        op.values[0] = bad;
-        LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, &op, 1, &usesTime) == LIBERA_INVALID_ARGUMENT);
-    }
-    op = {}; op.kind = LIBERA_PIXEL_CAMERA_FADE; op.values[0] = .2f; op.values[1] = .5f;
-    LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, &op, 1, &usesTime) == LIBERA_OK);
-    LIBERAFX_CHECK(libera_procedural_pixel_sample(&program, &op, 1, .2f, .3f, 0, nullptr, nullptr, rgba.data()) == LIBERA_OK &&
-        rgba[0] == 1 && rgba[3] == 1);
-    op.values[1] = 0;
-    LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, &op, 1, &usesTime) == LIBERA_INVALID_ARGUMENT);
-    op.values[1] = .5f; op.values[0] = -1;
-    LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, &op, 1, &usesTime) == LIBERA_INVALID_ARGUMENT);
-    op.values[0] = .2f;
-    program.domain = LIBERA_PIXEL_DOMAIN_TEXTURE;
-    LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, &op, 1, &usesTime) == LIBERA_INVALID_ARGUMENT);
-    // #285 LOD Fade: a material only; fully shown and not switching without an engine.
-    op = {}; op.kind = LIBERA_PIXEL_LOD_FADE;
-    LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, &op, 1, &usesTime) == LIBERA_INVALID_ARGUMENT);
-    program.domain = LIBERA_PIXEL_DOMAIN_MATERIAL;
-    LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, &op, 1, &usesTime) == LIBERA_OK && usesTime == 0);
-    LIBERAFX_CHECK(libera_procedural_pixel_sample(&program, &op, 1, .2f, .3f, 0, nullptr, nullptr, rgba.data()) == LIBERA_OK);
-    LIBERAFX_CHECK(rgba[0] == 1 && rgba[1] == 1 && rgba[2] == 0 && rgba[3] == 0);
-}
-static void vectorComposition()
-{
-    auto ops = std::array<LiberaProceduralPixelOperation, 6>{};
-    for (auto i = 0u; i < 4; ++i)
-    {
-        ops[i].kind = LIBERA_PIXEL_CONSTANT;
-        ops[i].values[0] = (i + 1) * .125f;
-        ops[i].values[1] = 99; // Each source contributes its scalar/X lane.
-    }
-    auto& compose = ops[4]; compose.inputA = 1; compose.inputB = 2;
-    compose.values[0] = 3; compose.values[1] = 4;
-    auto program = LiberaProceduralPixelProgram{1, 5, 5, LIBERA_PIXEL_DOMAIN_TEXTURE};
-    float rgba[4]{}; uint32_t usesTime{};
-    for (const auto kind : {LIBERA_PIXEL_COMPOSE_VECTOR2, LIBERA_PIXEL_COMPOSE_VECTOR3, LIBERA_PIXEL_COMPOSE_VECTOR4})
-    {
-        compose.kind = kind;
-        LIBERAFX_CHECK(libera_procedural_pixel_sample(&program, ops.data(), 5, 0, 0, 0, nullptr, nullptr, rgba) == LIBERA_OK);
-        const auto width = kind - LIBERA_PIXEL_COMPOSE_VECTOR2 + 2;
-        for (auto c = 0; c < 4; ++c) LIBERAFX_CHECK(rgba[c] == (c < width ? (c + 1) * .125f : 0));
-    }
-    ops[5].kind = LIBERA_PIXEL_CHANNEL; ops[5].inputA = 5;
-    program.operationCount = program.outputRegister = 6;
-    for (auto channel = 0; channel < 4; ++channel)
-    {
-        ops[5].values[0] = static_cast<float>(channel);
-        LIBERAFX_CHECK(libera_procedural_pixel_sample(&program, ops.data(), 6, 0, 0, 0, nullptr, nullptr, rgba) == LIBERA_OK);
-        for (const auto value : rgba) LIBERAFX_CHECK(value == (channel + 1) * .125f);
-    }
-    for (auto component = 0; component < 2; ++component)
-    {
-        const auto original = compose.values[component];
-        for (const auto invalid : {-1.0f, .5f, 5.0f})
-        {
-            compose.values[component] = invalid;
-            LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, ops.data(), 6, &usesTime) == LIBERA_INVALID_ARGUMENT);
-        }
-        compose.values[component] = original;
-    }
-}
-// The sprite flipbook operations (sprite-materials.md): material only; the CPU reference has no sprite data,
-// so a cell is the whole texture and the flipbook values are zero.
-static void spriteFlipbook()
-{
-    auto ops = std::array<LiberaProceduralPixelOperation, 3>{};
-    ops[0].kind = LIBERA_PIXEL_SPRITE_FLIPBOOK_UV; ops[0].values[0] = 1;
-    ops[1].kind = LIBERA_PIXEL_SPRITE_TIME; ops[1].values[0] = 2;
-    ops[2].kind = LIBERA_PIXEL_SPRITE_FLIPBOOK; ops[2].inputA = 1; ops[2].values[0] = 3;
-    auto program = LiberaProceduralPixelProgram{1, 3, 3, LIBERA_PIXEL_DOMAIN_MATERIAL};
-    uint32_t usesTime{};
-    LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, ops.data(), 3, &usesTime) == LIBERA_OK && usesTime == 0);
-    program.domain = LIBERA_PIXEL_DOMAIN_TEXTURE;
-    for (auto count = 1u; count <= 3; ++count)
-    {
-        auto one = LiberaProceduralPixelProgram{1, 1, 1, LIBERA_PIXEL_DOMAIN_TEXTURE};
-        LIBERAFX_CHECK(libera_procedural_pixel_validate(&one, &ops[count - 1], 1, &usesTime) == LIBERA_INVALID_ARGUMENT);
-    }
-    program.domain = LIBERA_PIXEL_DOMAIN_MATERIAL;
-    for (const auto invalid : {2.0f, .5f}) { ops[0].values[0] = invalid; LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, ops.data(), 3, &usesTime) == LIBERA_INVALID_ARGUMENT); }
-    ops[0].values[0] = 1;
-    for (const auto invalid : {4.0f, -1.0f, 1.5f}) { ops[1].values[0] = invalid; LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, ops.data(), 3, &usesTime) == LIBERA_INVALID_ARGUMENT); }
-    ops[1].values[0] = 2;
-    ops[2].values[0] = 4; LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, ops.data(), 3, &usesTime) == LIBERA_INVALID_ARGUMENT);
-    ops[2].values[0] = 3;
-    float rgba[4]{};
-    // The UV of the next cell is the (clamped) quad uv; a time value is zero (no sampler: the first two only).
-    program.operationCount = 2; program.outputRegister = 1;
-    LIBERAFX_CHECK(libera_procedural_pixel_sample(&program, ops.data(), 2, 1.25f, .25f, 0, nullptr, nullptr, rgba) == LIBERA_OK);
-    LIBERAFX_CHECK(rgba[0] == 1 && rgba[1] == .25f);
-    program.outputRegister = 2;
-    LIBERAFX_CHECK(libera_procedural_pixel_sample(&program, ops.data(), 2, .5f, .5f, 0, nullptr, nullptr, rgba) == LIBERA_OK && rgba[0] == 0);
-    program.operationCount = 3;
-    // The flipbook samples its texture slot at the cell uv.
-    struct Seen { unsigned slot = 99; float u = -1, v = -1; } seen;
-    const auto sampler = [](void* context, uint32_t slot, float u, float v, float out[4]) -> LiberaResult
-    {
-        auto& s = *static_cast<Seen*>(context); s.slot = slot; s.u = u; s.v = v;
-        out[0] = out[1] = out[2] = out[3] = .5f;
-        return LIBERA_OK;
-    };
-    program.outputRegister = 3;
-    LIBERAFX_CHECK(libera_procedural_pixel_sample(&program, ops.data(), 3, .75f, .5f, 0, sampler, &seen, rgba) == LIBERA_OK);
-    LIBERAFX_CHECK(seen.slot == 3 && seen.u == .75f && seen.v == .5f && rgba[3] == .5f);
+    LIBERAFX_CHECK(!particleCustomTextureLayout(4, 5, 2));
+    LIBERAFX_CHECK(!particleCustomTextureLayout(SIZE_MAX, 2, 4096));
+    // A program as a texture: 256 rows in each line, and zeros after the last.
+    LIBERAFX_CHECK(programTextureHeight(0) == 1 && programTextureHeight(256) == 1 && programTextureHeight(257) == 2);
+    auto rows = std::vector<float>(257 * 4, 2.0f);
+    rows[256 * 4] = 7;
+    auto texels = std::vector<float>(512 * 4, -1.0f);
+    programTexels(rows.data(), rows.size(), texels.data());
+    LIBERAFX_CHECK(texels[0] == 2 && texels[256 * 4] == 7 && texels[257 * 4] == 0 && texels.back() == 0);
 }
 static void contentSharing()
 {
     using namespace liberafx::procedural_adapter;
-    auto definition = Definition{}; definition.kind = 1;
-    definition.pixel = {1, 1, 1, 0};
-    definition.operations.resize(1); definition.operations[0].kind = 1;
-    definition.inputs.resize(3);
-    for (auto& input : definition.inputs) input.width = 4;
-    definition.inputs[0].defaults = {1, .5, .25, 1};
-    const auto key = staticIdentity(definition); LIBERAFX_CHECK(!key.empty());
-    auto renamed = definition; renamed.inputs[0].id = "different-node-identity";
-    LIBERAFX_CHECK(staticIdentity(renamed) == key);
-    auto changed = definition; changed.inputs[0].defaults[0] = .75;
-    LIBERAFX_CHECK(staticIdentity(changed) != key);
-    changed = definition; changed.inputs[0].connected = true;
-    LIBERAFX_CHECK(staticIdentity(changed).empty());
-    changed = definition; changed.operations[0].kind = 2;
-    LIBERAFX_CHECK(staticIdentity(changed).empty());
-    // #265: a constant input narrower than its block (a centre of width 3) keeps the resource shared; its key is the
-    // values evaluation sees (the rest of the block 0), so it differs from the same width-3 input with other values.
-    auto narrow = definition; narrow.inputs[0].width = 3; narrow.inputs[0].defaults = {1, .5, .25, 9};
-    const auto narrowKey = staticIdentity(narrow); LIBERAFX_CHECK(!narrowKey.empty() && narrowKey != key);
-    auto narrowFour = definition; narrowFour.inputs[0].defaults = {1, .5, .25, 0};
-    LIBERAFX_CHECK(narrowKey == staticIdentity(narrowFour));
+    auto program = liberafx::pixel_program_test::ProgramBuilder{};
+    const auto colour = program.value(1, .5f, .25f, 1);
+    program.step(liberafx::procedural::PixelOperation::Swizzle, 0, colour, program.value(2, 1, 0, 3));
+    program.header.kind = 1;
+    const auto read = [](liberafx::pixel_program_test::ProgramBuilder from)
+    {
+        const auto bytes = from.packet();
+        auto result = Definition{};
+        LIBERAFX_CHECK(decode(bytes.data(), bytes.size(), result) == LIBERA_OK);
+        return result;
+    };
+    const auto definition = read(program);
+    const auto key = staticIdentity(definition); LIBERAFX_CHECK(!key.empty() && staticIdentity(read(program)) == key);
+    auto other = program; other.constants[0][0] = .75f;
+    LIBERAFX_CHECK(staticIdentity(read(other)) != key);
+    // A material without a wire is one program for all effects; a wire or the time ends that.
+    other = program; other.header.kind = 2;
+    LIBERAFX_CHECK(constantProgram(read(other)) == definition.rows && constantProgram(definition).empty());
+    auto wired = read(other);
+    auto input = Input{}; input.id = "colour"; input.width = 2; input.connected = true;
+    wired.inputs = {input, input};
+    wired.pixelTargets = {{0, {1, 0, -1, -1}}, {0, {-1, -1, -1, 0}}};
+    LIBERAFX_CHECK(staticIdentity(wired).empty() && constantProgram(wired).empty());
+    other.step(liberafx::procedural::PixelOperation::Time, 0);
+    LIBERAFX_CHECK(staticIdentity(read(other)).empty() && !constantProgram(read(other)).empty());
+    // Each update writes the lanes that a wire has, and says whether something changed.
+    auto given = std::array<double, 4>{3, 4, 0, 0};
+    const auto source = Read([&](const auto&, double* values, std::uint8_t& width)
+    {
+        std::copy(given.begin(), given.end(), values); width = 2;
+        return LIBERA_OK;
+    });
+    auto dirty = false;
+    auto resource = Resource(wired);
+    LIBERAFX_CHECK(resource.initialize() == LIBERA_OK && resource.update(source, 0, dirty) == LIBERA_OK && dirty);
+    const auto* row = resource.rows().data() + 8;
+    LIBERAFX_CHECK(row[0] == 4 && row[1] == 3 && row[2] == .25f && row[3] == 3);
+    LIBERAFX_CHECK(resource.update(source, 1, dirty) == LIBERA_OK && !dirty);
+    given[1] = 5;
+    LIBERAFX_CHECK(resource.update(source, 2, dirty) == LIBERA_OK && dirty && row[0] == 5);
+    wired.pixelTargets[1].row = 9;
+    LIBERAFX_CHECK(Resource(wired).initialize() == LIBERA_INVALID_ARGUMENT);
     auto cache = StaticResourceCache<int>{};
     auto first = std::make_shared<int>(7); cache.insert(key, first);
     auto second = cache.find(key); LIBERAFX_CHECK(second == first);
@@ -654,11 +445,7 @@ int main()
 #endif
     procedural_tests::shapesAndModifiers(); procedural_tests::modelResources(); procedural_tests::sweepAlongAPointSet();
     procedural_tests::shapesAndModifiers(); procedural_tests::modelResources(); procedural_tests::modelsOfPointSets(); procedural_tests::animationAndIsolation();
-    procedural_tests::pivotsAndLimits(); procedural_tests::pixels();
-    procedural_tests::particlePixels();
-    procedural_tests::sceneFades();
-    procedural_tests::vectorComposition();
-    procedural_tests::spriteFlipbook();
+    procedural_tests::pivotsAndLimits(); procedural_tests::particleTextures();
     procedural_tests::solidifyClosesSeams(); procedural_tests::contentSharing();
     std::cout << "Procedural resource contracts passed\n";
 }

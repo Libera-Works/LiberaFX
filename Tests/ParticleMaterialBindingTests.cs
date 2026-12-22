@@ -68,10 +68,9 @@ internal static class ParticleMaterialBindingTests
             Require(values[3].GetInt32() == 1 && values[4].GetInt32() == channels[0] && values[5].GetInt32() == channels[1],
                 "Renderer swizzles must be baked into shared pixel operations.");
             var definition = Convert.FromBase64String(resource.GetProperty("definition").GetString()!);
-            Require(BitConverter.ToSingle(definition, 64 + 3 * 4) == 1 && BitConverter.ToSingle(definition, 64 + 4 * 4) == channels[0],
-                "Native PFX1 definitions must contain the renderer mapping too.");
-            var block = resource.GetProperty("inputs").EnumerateArray().Single(i => i.GetProperty("id").GetString() == ProceduralResourceSchema.Port(read.Id, 1));
-            Require(block.GetProperty("defaults")[0].GetInt32() == channels[0], "Retained input defaults must not overwrite the mapping.");
+            var baked = PixelProgramCompilerTests.ParticleParam(definition);
+            Require(baked[3] == 1 && baked[4] == channels[0] && baked[5] == channels[1], "Native PFX1 definitions must contain the renderer mapping too.");
+            Require(resource.GetProperty("inputs").GetArrayLength() == 0, "Without a wire no input may overwrite the mapping.");
         }
         var roundtrip = JsonSerializer.Deserialize<GraphSnapshot>(JsonSerializer.Serialize(snapshot))!;
         Require(GraphSnapshot.ContentEquals(snapshot, roundtrip), "Renderer links must persist in project snapshots.");
@@ -134,7 +133,7 @@ internal static class ParticleMaterialBindingTests
                 var id = draw.GetProperty("proceduralMaterial").GetGuid();
                 var resource = root.GetProperty("proceduralResources").EnumerateArray().Single(item => item.GetProperty("nodeId").GetGuid() == id);
                 var definition = Convert.FromBase64String(resource.GetProperty("definition").GetString()!);
-                return (id, [.. Enumerable.Range(0, 12).Select(index => BitConverter.ToSingle(definition, 64 + index * 4))]);
+                return (id, PixelProgramCompilerTests.ParticleParam(definition));
             }
             Require(Material(plain).Draw == material, "A Ribbon card without links draws the Procedural Material itself.");
             var own = Material(linked);

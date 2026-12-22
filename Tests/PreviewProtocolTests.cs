@@ -111,8 +111,8 @@ internal static partial class PreviewProtocolTests
             {
                 var procKind = proc.GetProperty("kind").GetString();
                 if (procKind == "ProceduralModel") { VerifyModelInputs(beamSnapshot, proc, 0); continue; }
-                if (proc.GetProperty("inputs").GetArrayLength() != 3 * proc.GetProperty("recipe").GetProperty("operations").GetArrayLength())
-                    throw new InvalidOperationException($"Procedural resource {procKind} input block count mismatch.");
+                if (proc.GetProperty("inputs").EnumerateArray().Any(input => input.GetProperty("sourceNodeId").ValueKind != JsonValueKind.String || input.GetProperty("lanes").GetArrayLength() != 4))
+                    throw new InvalidOperationException($"Procedural resource {procKind} lists an input without a wire, or without lanes.");
             }
         }
         // The same with two values of one modifier exposed and wired: they are one block of its step.

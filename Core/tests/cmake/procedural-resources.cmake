@@ -3,11 +3,17 @@
 add_executable(liberafx_procedural_tests tests/Procedural/ProceduralResourceTests.cpp)
 target_link_libraries(liberafx_procedural_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_procedural_tests COMMAND liberafx_procedural_tests)
-# #356 the row form of a pixel program and its fixture packet.
-add_executable(liberafx_pixel_program_packet_tests tests/Procedural/PixelProgramPacketTests.cpp)
-target_include_directories(liberafx_pixel_program_packet_tests PRIVATE include)
-target_compile_features(liberafx_pixel_program_packet_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
-add_test(NAME liberafx_pixel_program_packet_tests COMMAND liberafx_pixel_program_packet_tests)
+# #356 the pixel program: its packet with the fixture, and every operation. The CPU runs the shader's text, so the checked-in
+# C++ of it must be the one of the present .lsl files.
+foreach(name packet operation)
+    string(REPLACE "packet" "Packet" file "${name}")
+    string(REPLACE "operation" "Operation" file "${file}")
+    add_executable(liberafx_pixel_program_${name}_tests tests/Procedural/PixelProgram${file}Tests.cpp)
+    target_link_libraries(liberafx_pixel_program_${name}_tests PRIVATE liberafx_runtime)
+    add_test(NAME liberafx_pixel_program_${name}_tests COMMAND liberafx_pixel_program_${name}_tests)
+endforeach()
+add_test(NAME liberafx_pixel_shader_current
+    COMMAND "${CMAKE_COMMAND}" -DCHECK=1 -P "${CMAKE_CURRENT_SOURCE_DIR}/Source/Procedural/PixelShaderCpp.cmake")
 # #357 the noises of the image nodes (Procedural/PixelNoise.lsl), compiled as C++ from the shader source.
 include("${CMAKE_CURRENT_SOURCE_DIR}/Source/Gpu/LslToCpp.cmake")
 foreach(shader GpuShared/LiberaMath Procedural/PixelNoise)

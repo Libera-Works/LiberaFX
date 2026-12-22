@@ -406,15 +406,14 @@ LiberaResult LIBERA_INTEROP_CALL libera_procedural_adapter_message(LiberaProcedu
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_procedural_adapter_pixel(LiberaProceduralAdapterHandle adapter,
-    const LiberaProceduralPixelProgram** outProgram, const LiberaProceduralPixelOperation** outOperations,
-    uint32_t* outOperationCount)
+    const LiberaProceduralPixelProgram** outProgram, const float** outRows, uint32_t* outRowCount)
 {
     if (!adapter) return LIBERA_INVALID_HANDLE;
-    if (!outProgram || !outOperations || !outOperationCount) return LIBERA_INVALID_ARGUMENT;
+    if (!outProgram || !outRows || !outRowCount) return LIBERA_INVALID_ARGUMENT;
     if (adapter->resource.definition().kind == LIBERA_PROCEDURAL_KIND_MODEL) return LIBERA_INVALID_ARGUMENT;
     *outProgram = &adapter->resource.definition().pixel;
-    *outOperations = adapter->resource.operations().data();
-    *outOperationCount = static_cast<uint32_t>(adapter->resource.operations().size());
+    *outRows = adapter->resource.rows().data();
+    *outRowCount = static_cast<uint32_t>(adapter->resource.rows().size() / 4);
     return LIBERA_OK;
 }
 

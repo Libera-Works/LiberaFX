@@ -6,34 +6,11 @@
 namespace liberafx::procedural_adapter {
 using Identity = std::vector<std::uint8_t>;
 
-// Writes the constant inputs of an unwired texture or material into its operations, as Resource::update does each frame.
-// False when an input is wired (its value is the effect's own) or the definition is not valid.
-inline auto foldConstants(const Definition& definition, std::vector<LiberaProceduralPixelOperation>& operations) -> bool
+// #300: the rows of a Procedural Material (kind 2) that has no wire: the same for every effect of the template and every
+// frame, also when the program reads the local time (the draw passes that). Empty otherwise.
+inline auto constantProgram(const Definition& definition) -> std::vector<float>
 {
-    if (definition.inputs.size() != operations.size() * 3)
-    {
-        return false;
-    }
-    for (auto i = std::size_t{}; i < definition.inputs.size(); ++i)
-    {
-        // An input of width 1-3 fills the first floats of its block, the rest are 0.
-        float read4[4]{};
-        if (definition.inputs[i].connected || read(definition.inputs[i], {}, read4) != LIBERA_OK)
-        {
-            return false;
-        }
-        std::memcpy(operations[i / 3].values + i % 3 * 4, read4, sizeof(read4));
-    }
-    return true;
-}
-
-// #300: the pixel operations of a Procedural Material (kind 2) whose inputs are all constant: the same for every effect
-// of the template and every frame, also when the program reads the local time (the draw passes that). Empty otherwise.
-inline auto constantProgram(const Definition& definition) -> std::vector<LiberaProceduralPixelOperation>
-{
-    auto operations = definition.operations;
-    if (definition.kind != 2 || !foldConstants(definition, operations)) return {};
-    return operations;
+    return definition.kind == 2 && definition.inputs.empty() ? definition.rows : std::vector<float>{};
 }
 
 // IDs, authoring labels and effect owners are deliberately absent. Equality is
@@ -57,25 +34,15 @@ inline auto staticIdentity(const Definition& definition) -> Identity
         append(definition.steps.data(), definition.steps.size() * sizeof(definition.steps[0]));
         return key;
     }
-    auto operations = definition.operations;
-    if (!foldConstants(definition, operations))
-    {
-        return {};
-    }
     auto time = std::uint32_t{};
-    if (libera_procedural_pixel_validate(&definition.pixel, operations.data(),
-            static_cast<std::uint32_t>(operations.size()), &time) != LIBERA_OK || time != 0)
+    if (!definition.inputs.empty() ||
+        libera_procedural_pixel_validate(&definition.pixel, definition.rows.data(), rowCount(definition), &time) != LIBERA_OK || time != 0)
     {
         return {};
     }
-    append(&definition.resolution, sizeof(definition.resolution));
-    append(&definition.blend, sizeof(definition.blend));
-    append(&definition.cutoff, sizeof(definition.cutoff));
-    append(&definition.doubleSided, sizeof(definition.doubleSided));
-    append(&definition.emission, sizeof(definition.emission));
     append(&definition.textureMask, sizeof(definition.textureMask));
     append(&definition.pixel, sizeof(definition.pixel));
-    append(operations.data(), operations.size() * sizeof(operations[0]));
+    append(definition.rows.data(), definition.rows.size() * sizeof(float));
     return key;
 }
 

@@ -1,6 +1,7 @@
 // #139 draw descriptions (liberafx/engine/Renderer/LbDrawDescription.h): the unified rules on crafted render configurations, and
 // (with a fixture directory) every render configuration of every compiled package there.
 #include "../Procedural/ModelPacket.h"
+#include "../Procedural/PixelProgramBuilder.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "../../Source/Renderer/LbDrawDescriptionDetail.h"
@@ -296,38 +297,26 @@ auto base64(const std::vector<std::uint8_t>& bytes) -> std::string
     return out;
 }
 
-// A one-operation pixel program (a constant colour): kind 1 a Procedural Texture, 2 a Procedural Material.
+// A pixel program without steps (a constant colour): kind 1 a Procedural Texture, 2 a Procedural Material.
 auto pixelDefinition(std::uint32_t kind, std::uint32_t resolution = 16, std::uint32_t blend = 0, float cutoff = 0) -> std::string
 {
-    auto bytes = std::vector<std::uint8_t>(48 + sizeof(LiberaProceduralPixelOperation));
-    const std::uint32_t header[8] = {0x31584650u, 1, kind, resolution, blend, 1, 0, 0};
-    std::memcpy(bytes.data(), header, sizeof(header));
-    const auto emission = 1.0f;
-    std::memcpy(bytes.data() + 24, &emission, sizeof(emission));
-    std::memcpy(bytes.data() + 28, &cutoff, sizeof(cutoff));
-    const auto program = LiberaProceduralPixelProgram{1, 1, 1,
-        kind == 2 ? static_cast<std::uint32_t>(LIBERA_PIXEL_DOMAIN_MATERIAL) : static_cast<std::uint32_t>(LIBERA_PIXEL_DOMAIN_TEXTURE)};
-    std::memcpy(bytes.data() + 32, &program, sizeof(program));
-    auto operation = LiberaProceduralPixelOperation{};
-    operation.kind = LIBERA_PIXEL_CONSTANT;
-    operation.values[0] = operation.values[3] = 1;
-    std::memcpy(bytes.data() + 48, &operation, sizeof(operation));
-    return base64(bytes);
+    auto program = pixel_program_test::ProgramBuilder{};
+    program.header.kind = kind;
+    program.header.resolution = resolution;
+    program.header.blend = blend;
+    program.header.cutoff = cutoff;
+    program.header.output = program.value(1, 0, 0, 1);
+    return base64(program.packet());
 }
 
-// A pixel resource with its three stage inputs (the first one connected to source when given).
+// A pixel resource; with a source, that node gives the colour's lanes x and w.
 auto pixelResource(const std::string& nodeId, std::uint32_t kind, const std::string& textures = "",
-    const std::string& source = "", std::uint32_t resolution = 16, int inputCount = 3) -> std::string
+    const std::string& source = "", std::uint32_t resolution = 16, const std::string& target = R"("row":0,"lanes":[0,-1,-1,1])") -> std::string
 {
-    auto inputs = std::string{};
-    for (auto block = 0; block < inputCount; ++block)
-    {
-        inputs += std::string(block ? "," : "") + "{\"id\":\"stage_" + std::to_string(block) + "\",\"width\":4," +
-            "\"sourceNodeId\":" + (block == 0 && !source.empty() ? "\"" + source + "\"" : std::string("null")) +
-            ",\"sourceComponent\":0,\"defaults\":[1,0,0,1]}";
-    }
+    const auto input = source.empty() ? std::string{} : "{\"id\":\"stage_0\",\"width\":2,\"sourceNodeId\":\"" + source +
+        "\",\"sourceComponent\":0,\"defaults\":[1,0]," + target + "}";
     return "{\"nodeId\":\"" + nodeId + "\",\"kind\":\"" + (kind == 1 ? "ProceduralTexture" : "ProceduralMaterial") +
-        "\",\"definition\":\"" + pixelDefinition(kind, resolution) + "\",\"inputs\":[" + inputs + "],\"textures\":[" +
+        "\",\"definition\":\"" + pixelDefinition(kind, resolution) + "\",\"inputs\":[" + input + "],\"textures\":[" +
         textures + "]}";
 }
 
@@ -414,7 +403,7 @@ void proceduralModels()
     std::puts("procedural models: ok");
 }
 
-void procedural()
+void proceduralResources()
 {
     const auto texture = std::string("22222222-2222-2222-2222-222222222222");
     const auto material = std::string("33333333-3333-3333-3333-333333333333");
@@ -426,12 +415,12 @@ void procedural()
         description.procedural[1].kind == ProceduralKind::Material);
     const auto& made = description.procedural[1];
     require(made.textures[0] && made.textures[0]->front() == 0x22 && !made.textures[1] && made.definition.textureMask == 1);
-    require(made.definition.inputs.size() == 3 && made.definition.inputs[0].id == "stage_0" && !made.definition.inputs[0].connected);
+    require(made.definition.inputs.empty() && made.definition.rows.size() == 4);
     // Constant resources have an identity; a material's identity carries its texture's.
     require(!description.procedural[0].identity.empty() &&
         made.identity.size() > description.procedural[0].identity.size() + 4);
-    require(description.procedural[0].retainedBytes == 16 * 16 * 8 + 16384 &&
-        made.retainedBytes == 16384 && description.proceduralBytes == 16 * 16 * 8 + 2 * 16384); // a material has no texture (#341)
+    require(description.procedural[0].retainedBytes == 16 * 16 * 8 + 16 + 16384 &&
+        made.retainedBytes == 16 + 16384 && description.proceduralBytes == 16 * 16 * 8 + 2 * (16 + 16384)); // a material has no texture (#341)
     require(findProcedural(description, made.nodeId) == &made && description.draws[0].proceduralMaterial == made.nodeId);
     // #341: a list ribbon joins no particles, so its material reads no particle values.
     require(!description.draws[0].ribbon->particleValues && description.draws[0].ribbon->valueFloats() == 0);
@@ -440,6 +429,8 @@ void procedural()
         description) == Result::Ok);
     require(description.procedural[0].identity.empty() && description.procedural[1].identity.empty() &&
         description.procedural[0].definition.inputs[0].connected);
+    const auto& target = description.procedural[0].definition.pixelTargets[0];
+    require(target.row == 0 && target.lanes[0] == 0 && target.lanes[1] == -1 && target.lanes[2] == -1 && target.lanes[3] == 1);
     // No proceduralResources: none, whatever the version says.
     require(describe(config(""), description) == Result::Ok && description.procedural.empty() &&
         description.proceduralBytes == 0);
@@ -471,7 +462,11 @@ void procedural()
         Result::UnsupportedBinary);
     rejects(proceduralConfig(both, "", ""));                                     // no version
     rejects(proceduralConfig(pixelResource(texture, 1) + "," + pixelResource(texture, 1))); // the same node twice
-    rejects(proceduralConfig(pixelResource(texture, 1, "", "", 16, 2)));         // one input per stage block
+    // A wire writes a constant row that is there, and only components it has.
+    for (const auto* target : {R"("lanes":[0,-1,-1,1])", R"("row":1,"lanes":[0,-1,-1,1])", R"("row":-1,"lanes":[0,-1,-1,1])",
+             R"("row":0)", R"("row":0,"lanes":[0,-1,-1])", R"("row":0,"lanes":[2,-1,-1,-1])", R"("row":0,"lanes":[-2,0,0,0])",
+             R"("row":0,"lanes":[0.5,0,0,0])"})
+        rejects(proceduralConfig(pixelResource(texture, 1, "", id1, 16, target)));
     rejects(proceduralConfig(pixelResource(texture, 1, slot0)));                 // textures only on materials
     rejects(proceduralConfig(pixelResource(material, 2, slot0)));                // the producer is missing
     rejects(proceduralConfig(pixelResource(texture, 2) + "," + pixelResource(material, 2, slot0))); // not a texture
@@ -483,7 +478,7 @@ void procedural()
     rejects(proceduralConfig(wrongKind));
     for (const auto* id : {"", "0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789"})
     {
-        auto named = pixelResource(texture, 1);
+        auto named = pixelResource(texture, 1, "", id1);
         named.replace(named.find("stage_0"), 7, id);
         rejects(proceduralConfig(named));
     }
@@ -646,7 +641,7 @@ int main(int argc, char** argv)
     unmerged();
     materialParameterBlocks();
     materialPin();
-    procedural();
+    proceduralResources();
     proceduralModels();
     decalRules();
     softParticleRules();

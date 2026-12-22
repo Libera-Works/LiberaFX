@@ -1,430 +1,441 @@
+// The pixel program of a Procedural Texture or Material (LbPixelProgram.h) on the CPU: the check of a program, and one pixel
+// of it. The operations are not written here: LbPixelShader.generated.inl is the text of the engines' shaders as C++
+// (PixelShaderCpp.cmake), so the editor's preview, Point Textures and tests see what the GPU computes.
+#include "../Math/LbFloatPolicy.h"
+#include "../Gpu/LbLslCpp.h"
 #include "liberafx/LiberaFX.h"
-#include "../Math/LbDeterministicMath.h"
-#include "LbProceduralNoise.h"
+#include "liberafx/engine/Procedural/LbPixelProgram.h"
+
 #include <algorithm>
-#include <array>
+#include <bitset>
 #include <cmath>
 #include <cstring>
 
-namespace liberafx::procedural_pixel {
-using Pixel = std::array<float, 4>;
-static auto saturate(float x) -> float { return std::clamp(x, 0.0f, 1.0f); }
-static auto smooth(float lo, float hi, float x) -> float
+namespace liberafx::pixel_shader
 {
-    const auto t = hi == lo ? (x >= hi ? 1.0f : 0.0f) : saturate((x - lo) / (hi - lo));
-    return t * t * (3 - 2 * t);
+using namespace liberafx::gpu_reference;
+
+// What a shader has as resources and constants.
+struct PixelContext final
+{
+    const LiberaProceduralPixelProgram& program;
+    const float* rows;
+    uint rowCount;
+    float time;
+    LiberaProceduralPixelSampleTexture sampler;
+    void* user;
+    const float* extraCustom;
+    uint extraCount;
+    LiberaResult status = LIBERA_OK;
+};
+inline auto loadRows(const PixelContext& context, uint row) -> float4
+{
+    if (row >= context.rowCount) return {};
+    const auto* values = context.rows + std::size_t{row} * 4;
+    return {values[0], values[1], values[2], values[3]};
 }
-static auto scalar(float x) -> Pixel { return {x, x, x, x}; }
-// The shock-wave ring of builtin:distortion-ring, as LiberaDistortionRing in the Shader SDK module Distortion
-// (Core/Shared/Shaders/Distortion/Distortion.lsl): the offset direction in the quad's Right / Up basis.
-static auto distortionRing(float u, float v, float radius, float width, float& x, float& y) -> void
+inline auto samplePicture(PixelContext& context, uint slot, float2 uv) -> float4
 {
-    const auto px = u * 2 - 1, py = 1 - v * 2;
-    const auto r = std::sqrt(px * px + py * py);
-    const auto w = std::max(width, 0.0001f);
-    const auto bump = 1 - smooth(0, w, std::abs(r - radius));
-    const auto edge = 1 - smooth(1 - 0.5f * w, 1, r);
-    x = r > 0.000001f ? px * (bump * edge / r) : 0;
-    y = r > 0.000001f ? py * (bump * edge / r) : 0;
+    float rgba[4]{};
+    const auto status = context.sampler ? context.sampler(context.user, slot, uv.x, uv.y, rgba) : LIBERA_INVALID_ARGUMENT;
+    if (status != LIBERA_OK) context.status = status;
+    return {rgba[0], rgba[1], rgba[2], rgba[3]};
 }
-static auto fractal(float x, float y, const LiberaProceduralPixelOperation& op, bool ridged) -> float
-{
-    auto result = 0.0f, weight = 1.0f, total = 0.0f;
-    const auto octaves = static_cast<unsigned>(op.values[4]);
-    for (auto i = 0u; i < octaves; ++i)
-    {
-        auto value = procedural_noise::value2(x, y, op.seed + i * 0x9e3779b9u);
-        if (ridged)
-        {
-            value = 1 - std::abs(2 * value - 1);
-        }
-        result += weight * value;
-        total += weight;
-        weight *= op.values[5];
-        x *= 2;
-        y *= 2;
+
+#define LIBERA_DECLARATIONS
+#define LIBERA_LOOP
+#define LIBERA_UNROLL
+#define LIBERA_SPLAT4(value) splatfloat4(value)
+#define LIBERA_CONTEXT_PARAMS , PixelContext& context
+#define LIBERA_CONTEXT_ARGS , context
+#define LIBERA_LOAD(buffer, index) load##buffer(context, index)
+#define LIBERA_SAMPLE_LEVEL(texture, uv, level) samplePicture(context, kSlot##texture, uv)
+#define LIBERA_CONST(name) kConst##name
+#define kConstLocalTime context.time
+#define kConstStepCount context.program.stepCount
+#define kConstResultInput context.program.output
+#define kSlotTexture0 0u
+#define kSlotTexture1 1u
+#define kSlotTexture2 2u
+#define kSlotTexture3 3u
+#define LIBERA_PIXEL_REGISTERS 128
+#define LIBERA_PIXEL_SIZE(uv) splatfloat2(1.0f / static_cast<float>(context.program.resolution))
+#define LIBERA_INSERT(name) LIBERA_INSERT_##name
+#define LIBERA_INSERT_registers
+#define LIBERA_INSERT_customRead                                                                                       \
+    inline float ParticleCustomRead(ParticleMaterialValues particle, uint channel, uint kind, const PixelContext& context) \
+    {                                                                                                                  \
+        if (channel < 16u) return ParticleCustomDecode(ParticleMaterialBuiltinCustom(particle, channel), kind);        \
+        return channel - 16u < context.extraCount ? ParticleCustomDecode(context.extraCustom[channel - 16u], kind) : 0.0f; \
     }
-    return result / total;
+// No sprite data here: a cell is the whole texture (sprite-materials.md).
+#define LIBERA_INSERT_spriteCell                                                                                       \
+    inline float2 ParticleSpriteCellUv(float2 uv, float4) { return {saturate(uv.x), saturate(uv.y)}; }
+#define LIBERA_PARTICLE_CUSTOM_READ(particle, channel, kind) ParticleCustomRead(particle, channel, kind, context)
+#include "LbPixelShader.generated.inl"
+#undef LIBERA_DECLARATIONS
+#undef LIBERA_LOOP
+#undef LIBERA_UNROLL
+#undef LIBERA_SPLAT4
+#undef LIBERA_CONTEXT_PARAMS
+#undef LIBERA_CONTEXT_ARGS
+#undef LIBERA_LOAD
+#undef LIBERA_SAMPLE_LEVEL
+#undef LIBERA_CONST
+#undef kConstLocalTime
+#undef kConstStepCount
+#undef kConstResultInput
+#undef kSlotTexture0
+#undef kSlotTexture1
+#undef kSlotTexture2
+#undef kSlotTexture3
+#undef LIBERA_PIXEL_REGISTERS
+#undef LIBERA_PIXEL_SIZE
+#undef LIBERA_INSERT
+#undef LIBERA_INSERT_registers
+#undef LIBERA_INSERT_customRead
+#undef LIBERA_INSERT_spriteCell
+#undef LIBERA_PARTICLE_CUSTOM_READ
+} // namespace liberafx::pixel_shader
+
+namespace liberafx::procedural_pixel_detail
+{
+using procedural::kPixelNoInput;
+using Op = procedural::PixelOperation;
+
+// The inputs an operation needs and may have (1 a, 2 b, 4 c, 8 d), its largest variant, and what else it is.
+struct Rule final
+{
+    std::uint32_t operation;
+    std::uint8_t needs, may, variants;
+    bool table, material;
+};
+constexpr std::uint8_t kLbA = 1, kLbB = 2, kLbC = 4, kLbD = 8, kLbAB = 3, kLbABC = 7, kLbABCD = 15;
+constexpr auto number(Op operation) -> std::uint32_t { return static_cast<std::uint32_t>(operation); }
+constexpr Rule kLbRules[] = {
+    // The shared operation table (Editor/Assets/Vm/Operations.json).
+    {3, kLbAB, 0, 0, false, false}, {4, kLbAB, 0, 0, false, false}, {5, kLbAB, 0, 0, false, false}, {6, kLbAB, 0, 0, false, false},
+    {7, kLbA, 0, 0, false, false}, {8, kLbA, 0, 0, false, false}, {9, kLbABC, 0, 0, false, false}, {10, kLbAB, 0, 0, false, false},
+    {11, kLbAB, 0, 0, false, false}, {19, kLbA, 0, 0, false, false}, {20, kLbA, 0, 0, false, false}, {21, kLbA, 0, 0, false, false},
+    {22, kLbA, 0, 0, false, false}, {23, kLbA, 0, 0, false, false}, {24, kLbAB, 0, 0, false, false}, {25, kLbA, 0, 0, false, false},
+    {26, kLbAB, 0, 0, false, false}, {27, kLbA, 0, 0, false, false}, {28, kLbA, 0, 0, false, false}, {29, kLbA, 0, 0, false, false},
+    {30, kLbABC, 0, 0, false, false}, {31, kLbABC, 0, 0, false, false}, {36, kLbA, 0, 0, false, false},
+    {42, kLbAB, 0, 0, false, false}, {43, kLbAB, 0, 0, false, false},
+    // The image operations.
+    {number(Op::PixelSize), 0, 0, 0, false, false}, {number(Op::Time), 0, 0, 0, false, false},
+    {number(Op::TransformUv), kLbABC, 0, 0, false, false}, {number(Op::MoveUv), kLbABCD, 0, 1, false, false},
+    {number(Op::ScrollUv), kLbAB, 0, 0, false, false}, {number(Op::FlipbookUv), kLbABC, 0, 0, false, false},
+    {number(Op::Linear), kLbAB, 0, 0, false, false}, {number(Op::Radial), kLbAB, 0, 0, false, false},
+    {number(Op::Ring), kLbABC, 0, 0, false, false}, {number(Op::Stripes), kLbAB, 0, 0, false, false},
+    {number(Op::Checker), kLbAB, 0, 0, false, false}, {number(Op::Noise), kLbABC, kLbD, 11, false, false},
+    {number(Op::Curl), kLbABC, 0, 0, false, false}, {number(Op::DistortionRing), kLbAB, 0, 0, false, false},
+    {number(Op::TextureSample), kLbAB, 0, 0, false, true}, {number(Op::ColorRamp), kLbA, 0, 2, true, false},
+    {number(Op::Curve), kLbA, 0, 0, true, false}, {number(Op::Swizzle), kLbAB, 0, 0, false, false},
+    {number(Op::Compose), 0, kLbABCD, 0, false, false}, {number(Op::AlphaMask), kLbAB, 0, 0, false, false},
+    {number(Op::NormalFromHeights), kLbABCD, 0, 0, true, false}, {number(Op::OutputChannels), 0, kLbABCD, 0, true, false},
+    {number(Op::Particle), 0, 0, 2, false, true}, {number(Op::ParticleParam), 0, 0, 0, true, true},
+    {number(Op::SpriteFlipbook), kLbAB, 0, 0, false, true}, {number(Op::SpriteFlipbookUv), kLbA, 0, 1, false, true},
+    {number(Op::SpriteTime), 0, 0, 0, false, true}, {number(Op::DepthFade), kLbB, 0, 0, false, true},
+    {number(Op::CameraFade), kLbB, 0, 0, false, true},
+    // The old noises, until stage D.
+    {2009, kLbABC, 0, 0, false, false}, {2010, kLbABC, 0, 0, false, false}, {2011, kLbABC, 0, 0, false, false},
+    {2012, kLbABC, 0, 0, false, false}, {2013, kLbABC, 0, 0, false, false}, {2014, kLbABC, 0, 0, false, false},
+    {2015, kLbABC, 0, 0, false, false},
+};
+
+auto whole(float value, float low, float high) -> bool { return value >= low && value <= high && value == std::floor(value); }
+auto within(float value, float low, float high) -> bool { return value >= low && value <= high; }
+
+// One step as whole numbers; only for rows that `readStep` accepted.
+struct Step final
+{
+    std::uint32_t operation = 0, destination = 0;
+    std::int32_t inputs[4]{};
+    std::uint32_t table = 0, variant = 0;
+};
+auto readStep(const float* row, Step& step) -> bool
+{
+    constexpr auto kLbLargest = 16777215.0f;
+    for (auto n = 0; n < 8; ++n)
+        if (!whole(row[n], n >= 2 && n < 6 ? -kLbLargest : 0.0f, kLbLargest)) return false;
+    step.operation = static_cast<std::uint32_t>(row[0]);
+    step.destination = static_cast<std::uint32_t>(row[1]);
+    for (auto n = 0; n < 4; ++n) step.inputs[n] = static_cast<std::int32_t>(row[2 + n]);
+    step.table = static_cast<std::uint32_t>(row[6]);
+    step.variant = static_cast<std::uint32_t>(row[7]);
+    return true;
 }
+
+struct Program final
+{
+    const LiberaProceduralPixelProgram& header;
+    const float* rows;
+    auto step(std::uint32_t index) const -> const float* { return rows + std::size_t{index} * 8; }
+    auto constant(std::uint32_t row) const -> const float* { return rows + (std::size_t{header.stepCount} * 2 + row) * 4; }
+    auto has(std::uint32_t first, std::uint32_t count) const -> bool
+    { return first <= header.constantRows && count <= header.constantRows - first; }
+};
+
+auto sizeIsRight(const LiberaProceduralPixelProgram* program, const float* rows, std::uint32_t rowCount) -> bool
+{
+    return program && rowCount <= procedural::kPixelMaximumRows && (rows || rowCount == 0) && program->stepCount <= rowCount / 2 &&
+        program->constantRows == rowCount - program->stepCount * 2;
+}
+
+auto headerIsRight(const LiberaProceduralPixelProgram& header) -> bool
+{
+    const auto masked = header.blend == LIBERA_PROCEDURAL_BLEND_MASKED;
+    const auto texture = header.kind == LIBERA_PROCEDURAL_KIND_TEXTURE;
+    return header.magic == procedural::kPixelProgramMagic && header.version == procedural::kPixelProgramVersion &&
+        (texture || header.kind == LIBERA_PROCEDURAL_KIND_MATERIAL) && header.resolution >= 16 &&
+        header.resolution <= procedural::kPixelMaximumResolution && (header.resolution & (header.resolution - 1)) == 0 &&
+        header.blend <= LIBERA_PROCEDURAL_BLEND_MASKED && header.doubleSided <= 1 && within(header.emission, 0, 64) &&
+        within(header.cutoff, 0, 1) && (masked || header.cutoff == 0) && header.registerCount >= 1 &&
+        header.registerCount <= (texture ? procedural::kPixelBakeRegisters : procedural::kPixelRegisters);
+}
+
+// The rows of a ramp, a curve and the other tables that say what the rest of the table is. No wire may write them.
+// visit(first row, rows) is called for each; false when the table does not fit into the constant rows or is broken.
+template <typename Visit>
+auto tableForm(const Program& program, const Step& step, Visit visit) -> bool
+{
+    const auto t = step.table;
+    if (!program.has(t, 1)) return false;
+    const auto* first = program.constant(t);
+    switch (static_cast<Op>(step.operation))
+    {
+    case Op::ColorRamp:
+    {
+        if (!whole(first[0], 1, static_cast<float>(program.header.constantRows))) return false;
+        const auto keys = static_cast<std::uint32_t>(first[0]), positions = (keys + 3) / 4;
+        if (!program.has(t, 1 + positions + keys)) return false;
+        for (auto key = 1u; key < keys; ++key)
+            if (first[4 + key] < first[3 + key]) return false;
+        visit(t, 1 + positions);
+        return true;
+    }
+    case Op::Curve:
+    {
+        if (!program.has(t, 2)) return false;
+        const auto* levels = first + 4;
+        const auto rows = static_cast<float>(program.header.constantRows);
+        if (!whole(levels[0], 2, 65535) || !whole(levels[1], 0, rows) || !whole(levels[2], 0, 1)) return false;
+        const auto samples = static_cast<std::uint32_t>(levels[0]), start = static_cast<std::uint32_t>(levels[1]);
+        if (!program.has(start, (samples + 3) / 4)) return false;
+        const auto* level = program.constant(start);
+        for (auto n = 0u; n < samples; ++n)
+            if (!whole(level[n], 0, static_cast<float>(procedural::kPixelCurveHolds * 2 - 1))) return false;
+        visit(t + 1, 1);
+        visit(start, (samples + 3) / 4);
+        return true;
+    }
+    case Op::OutputChannels:
+    {
+        if (!program.has(t, 2)) return false;
+        for (auto lane = 0; lane < 4; ++lane)
+            if (!whole(first[lane], -1, 3) || (first[lane] >= 0 && step.inputs[lane] == kPixelNoInput)) return false;
+        visit(t, 1);
+        return true;
+    }
+    case Op::ParticleParam:
+    {
+        if (!program.has(t, 3) || !whole(first[0], 0, 3) || !whole(first[1], 0, 3) || !whole(first[2], 1, 4) ||
+            !whole(first[3], 0, 2) || first[1] + first[2] > 4) return false;
+        for (auto lane = 0; first[3] == 1 && lane < static_cast<int>(first[2]); ++lane)
+            if (!whole(first[4 + lane], 0, 999999) || !whole(first[8 + lane], 0, 3)) return false;
+        visit(t, 3);
+        return true;
+    }
+    default: return true; // Normal From Heights: values only
+    }
+}
+
+// The values an operation can have in a constant row. The shader limits all of them; a file with others is broken.
+auto valuesAreRight(const Program& program, const Step& step) -> bool
+{
+    const auto constant = [&](int input) { return step.inputs[input] < 0 ? program.constant(static_cast<std::uint32_t>(-1 - step.inputs[input])) : nullptr; };
+    const auto *b = constant(1), *c = constant(2);
+    const auto seed = [](const float* low) { return whole(low[0], 0, 65535) && whole(low[1], 0, 65535); };
+    switch (static_cast<Op>(step.operation))
+    {
+    case Op::FlipbookUv:
+        return !c || (whole(c[0], 1, 64) && whole(c[1], 1, 64) && whole(c[2], 0, 1) && whole(c[3], 0, c[0] * c[1] - 1));
+    case Op::Noise:
+        return (!b || seed(b + 2)) && (step.variant != 8 || step.inputs[3] != kPixelNoInput);
+    case Op::Curl: return !b || seed(b + 2);
+    case Op::DistortionRing: return !b || (within(b[0], 0, 2) && b[1] > 0 && b[1] <= 2);
+    case Op::TextureSample:
+    case Op::SpriteFlipbook: return b && whole(b[0], 0, LIBERA_PIXEL_MAX_TEXTURES - 1);
+    case Op::Swizzle: return b && whole(b[0], 0, 3) && whole(b[1], 0, 3) && whole(b[2], 0, 3) && whole(b[3], 0, 3);
+    case Op::DepthFade: return b && b[0] > 0 && b[0] <= 100;
+    case Op::CameraFade: return b && within(b[0], 0, 10000) && b[1] > 0 && b[1] <= 10000;
+    default: return step.operation < 2000 || !c || (whole(c[0], 0, 65535) && seed(c + 2));
+    }
+}
+
+auto findRule(std::uint32_t operation) -> const Rule*
+{
+    const auto* found = std::lower_bound(std::begin(kLbRules), std::end(kLbRules), operation,
+        [](const Rule& rule, std::uint32_t value) { return rule.operation < value; });
+    return found != std::end(kLbRules) && found->operation == operation ? found : nullptr;
+}
+
+auto check(const Program& program) -> LiberaResult
+{
+    const auto& header = program.header;
+    if (!headerIsRight(header)) return LIBERA_INVALID_ARGUMENT;
+    for (auto n = std::size_t{}; n < std::size_t{header.constantRows} * 4; ++n)
+        if (!std::isfinite(program.constant(0)[n])) return LIBERA_NON_FINITE;
+    auto written = std::bitset<procedural::kPixelBakeRegisters>{1}; // the UV
+    const auto readable = [&](std::int32_t input) {
+        return input < 0 ? static_cast<std::uint32_t>(-1 - input) < header.constantRows
+                         : static_cast<std::uint32_t>(input) < header.registerCount && written[static_cast<std::size_t>(input)];
+    };
+    for (auto index = 0u; index < header.stepCount; ++index)
+    {
+        auto step = Step{};
+        if (!readStep(program.step(index), step)) return LIBERA_INVALID_ARGUMENT;
+        const auto* rule = findRule(step.operation);
+        if (!rule || step.destination >= header.registerCount || step.variant > rule->variants || (!rule->table && step.table != 0) ||
+            (rule->material && header.kind != LIBERA_PROCEDURAL_KIND_MATERIAL)) return LIBERA_INVALID_ARGUMENT;
+        for (auto n = 0; n < 4; ++n)
+        {
+            const auto bit = 1 << n;
+            const auto none = step.inputs[n] == kPixelNoInput;
+            if (none ? (rule->needs & bit) != 0 : ((rule->needs | rule->may) & bit) == 0 || !readable(step.inputs[n]))
+                return LIBERA_INVALID_ARGUMENT;
+        }
+        if ((rule->table && !tableForm(program, step, [](std::uint32_t, std::uint32_t) {})) || !valuesAreRight(program, step))
+            return LIBERA_INVALID_ARGUMENT;
+        written.set(step.destination);
+    }
+    return header.output != kPixelNoInput && readable(header.output) ? LIBERA_OK : LIBERA_INVALID_ARGUMENT;
+}
+
+// Calls visit(step) for the steps of a checked program until it returns true.
+template <typename Visit>
+auto anyStep(const Program& program, Visit visit) -> bool
+{
+    for (auto index = 0u; index < program.header.stepCount; ++index)
+    {
+        auto step = Step{};
+        if (readStep(program.step(index), step) && visit(step)) return true;
+    }
+    return false;
+}
+} // namespace liberafx::procedural_pixel_detail
+
+extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_validate(
+    const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, uint32_t* usesTime)
+{
+    using namespace liberafx::procedural_pixel_detail;
+    if (!sizeIsRight(program, rows, rowCount)) return LIBERA_INVALID_ARGUMENT;
+    const auto result = check(Program{*program, rows});
+    if (result == LIBERA_OK && usesTime) *usesTime = libera_procedural_pixel_uses_time(program, rows, rowCount);
+    return result;
+}
+
+extern "C" LIBERA_PROCEDURAL_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_uses_time(
+    const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount)
+{
+    using namespace liberafx::procedural_pixel_detail;
+    if (!sizeIsRight(program, rows, rowCount)) return 0;
+    const auto all = Program{*program, rows};
+    return anyStep(all, [&](const Step& step) {
+        if (step.operation == number(Op::Time)) return true;
+        const auto old = step.operation >= 2000;
+        if (step.operation != number(Op::ScrollUv) && !old) return false;
+        if (step.inputs[1] >= 0) return true; // computed in the program
+        const auto row = static_cast<std::uint32_t>(-1 - step.inputs[1]);
+        if (!all.has(row, 1)) return false;
+        const auto* b = all.constant(row);
+        return old ? b[2] != 0 || b[3] != 0 : b[2] > 0 && (b[0] != 0 || b[1] != 0);
+    }) ? 1u : 0u;
+}
+
+extern "C" LIBERA_PROCEDURAL_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_row_can_change(
+    const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, uint32_t constantRow)
+{
+    using namespace liberafx::procedural_pixel_detail;
+    if (!sizeIsRight(program, rows, rowCount) || constantRow >= program->constantRows) return 0;
+    const auto all = Program{*program, rows};
+    return anyStep(all, [&](const Step& step) {
+        const auto* rule = findRule(step.operation);
+        auto found = false;
+        const auto good = !rule || !rule->table || tableForm(all, step, [&](std::uint32_t first, std::uint32_t count) {
+            found = found || (constantRow >= first && constantRow - first < count);
+        });
+        return found || !good;
+    }) ? 0u : 1u;
 }
 
 extern "C" LIBERA_PROCEDURAL_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_particle_rows(
-    const LiberaProceduralPixelOperation* operations, uint32_t count)
+    const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount)
 {
-    auto rows = 0u;
-    for (auto index = 0u; operations && index < count; ++index)
-    {
-        const auto& op = operations[index];
-        if (op.kind >= LIBERA_PIXEL_PARTICLE_NORMALIZED_AGE && op.kind <= LIBERA_PIXEL_PARTICLE_SEED) rows = std::max(rows, 1u);
-        if (op.kind != LIBERA_PIXEL_PARTICLE_PARAM || op.values[3] == 2) continue; // 2: 0 everywhere
-        if (op.values[3] != 1) return 2; // a Custom slot of its own
-        const auto width = std::clamp(static_cast<int>(op.values[2]), 1, 4);
-        for (auto lane = 0; lane < width; ++lane) // linked: 0-3 standard, 4-7 colour, 8 and up Custom
+    using namespace liberafx::procedural_pixel_detail;
+    if (!sizeIsRight(program, rows, rowCount)) return 0;
+    const auto all = Program{*program, rows};
+    auto needed = 0u;
+    anyStep(all, [&](const Step& step) {
+        if (step.operation == number(Op::Particle) && step.variant == 0) needed = std::max(needed, 1u);
+        if (step.operation != number(Op::ParticleParam) || !all.has(step.table, 3)) return false;
+        const auto* how = all.constant(step.table);
+        if (how[3] == 2) return false; // 0 everywhere
+        if (how[3] != 1) needed = 2; // a Custom slot of its own
+        for (auto lane = 0; how[3] == 1 && lane < std::clamp(static_cast<int>(how[2]), 1, 4); ++lane)
         {
-            if (op.values[4 + lane] >= 8) return 2;
-            if (op.values[4 + lane] < 4) rows = 1;
+            const auto source = how[4 + lane]; // linked: 0-3 standard, 4-7 colour, 8 and up Custom
+            if (source >= 8) needed = 2;
+            else if (source < 4) needed = std::max(needed, 1u);
         }
-    }
-    return rows;
-}
-
-extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_validate(
-    const LiberaProceduralPixelProgram* program, const LiberaProceduralPixelOperation* operations,
-    uint32_t count, uint32_t* usesTime)
-{
-    if (!program || !operations || !usesTime || program->version != LIBERA_PIXEL_VERSION ||
-        count == 0 || count > LIBERA_PIXEL_MAX_OPERATIONS || program->operationCount != count ||
-        program->outputRegister == 0 || program->outputRegister > count || program->domain > 1)
-    {
-        return LIBERA_INVALID_ARGUMENT;
-    }
-    uint32_t time = 0;
-    for (auto i = 0u; i < count; ++i)
-    {
-        const auto& op = operations[i];
-        if ((op.kind >= LIBERA_PIXEL_PARTICLE_NORMALIZED_AGE && op.kind <= LIBERA_PIXEL_FLIPBOOK_UV ||
-             op.kind >= LIBERA_PIXEL_SPRITE_FLIPBOOK && op.kind <= LIBERA_PIXEL_SPRITE_TIME) &&
-            program->domain != LIBERA_PIXEL_DOMAIN_MATERIAL)
-        {
-            return LIBERA_INVALID_ARGUMENT;
-        }
-        if (op.kind >= LIBERA_PIXEL_KIND_COUNT || op.inputA > i || op.inputB > i)
-        {
-            return LIBERA_INVALID_ARGUMENT;
-        }
-        for (auto value : op.values)
-        {
-            if (!std::isfinite(value) || std::abs(value) > 1000000)
-            {
-                return LIBERA_NON_FINITE;
-            }
-        }
-        if (op.kind == LIBERA_PIXEL_COMPOSE_VECTOR3 || op.kind == LIBERA_PIXEL_COMPOSE_VECTOR4)
-        {
-            const auto extra = op.kind == LIBERA_PIXEL_COMPOSE_VECTOR3 ? 1u : 2u;
-            for (auto c = 0u; c < extra; ++c)
-                if (op.values[c] < 0 || op.values[c] > i || op.values[c] != std::floor(op.values[c]))
-                    return LIBERA_INVALID_ARGUMENT;
-        }
-        if ((op.kind == LIBERA_PIXEL_FRACTAL || op.kind == LIBERA_PIXEL_RIDGED) &&
-            (op.values[4] < 1 || op.values[4] > static_cast<float>(LIBERA_PIXEL_MAX_OCTAVES) ||
-             op.values[4] != std::floor(op.values[4]) || op.values[5] < 0 || op.values[5] > 1))
-        {
-            return LIBERA_INVALID_ARGUMENT;
-        }
-        if ((op.kind == LIBERA_PIXEL_CHANNEL && (op.values[0] < 0 || op.values[0] > 3 ||
-            op.values[0] != std::floor(op.values[0]))) ||
-            (op.kind == LIBERA_PIXEL_SPRITE_FLIPBOOK_UV && op.values[0] != 0 && op.values[0] != 1) ||
-            (op.kind == LIBERA_PIXEL_SPRITE_TIME && (op.values[0] < 0 || op.values[0] > 3 || op.values[0] != std::floor(op.values[0]))) ||
-            ((op.kind == LIBERA_PIXEL_TEXTURE_SAMPLE || op.kind == LIBERA_PIXEL_SPRITE_FLIPBOOK) && (program->domain != LIBERA_PIXEL_DOMAIN_MATERIAL ||
-            op.values[0] < 0 || op.values[0] >= static_cast<float>(LIBERA_PIXEL_MAX_TEXTURES) || op.values[0] != std::floor(op.values[0]))))
-        {
-            return LIBERA_INVALID_ARGUMENT;
-        }
-        if (op.kind == LIBERA_PIXEL_OUTPUT_CHANNELS)
-        {
-            if (op.inputA != 0 || op.inputB != 0) return LIBERA_INVALID_ARGUMENT;
-            for (auto c = 0u; c < 4; ++c)
-                if (op.values[c] != -1 && (op.values[c] < 0 || op.values[c] > i || op.values[c] != std::floor(op.values[c])) ||
-                    op.values[4 + c] < 0 || op.values[4 + c] > 3 || op.values[4 + c] != std::floor(op.values[4 + c]))
-                    return LIBERA_INVALID_ARGUMENT;
-        }
-        if (op.kind == LIBERA_PIXEL_DISTORTION_RING && (op.values[0] < 0 || op.values[0] > 2 || op.values[1] <= 0 || op.values[1] > 2))
-        {
-            return LIBERA_INVALID_ARGUMENT;
-        }
-        if (((op.kind == LIBERA_PIXEL_DEPTH_FADE || op.kind == LIBERA_PIXEL_CAMERA_FADE || op.kind == LIBERA_PIXEL_LOD_FADE) && program->domain != LIBERA_PIXEL_DOMAIN_MATERIAL) ||
-            (op.kind == LIBERA_PIXEL_DEPTH_FADE && !(op.values[0] > 0 && op.values[0] <= 100)) ||
-            (op.kind == LIBERA_PIXEL_CAMERA_FADE && !(op.values[0] >= 0 && op.values[0] <= 10000 && op.values[1] > 0 && op.values[1] <= 10000)))
-        {
-            return LIBERA_INVALID_ARGUMENT;
-        }
-        if (op.kind == LIBERA_PIXEL_PARTICLE_PARAM &&
-            (op.values[3] < 0 || op.values[3] > 2 || op.values[3] != std::floor(op.values[3]) ||
-             op.values[0] < 0 || op.values[0] > 3 || op.values[0] != std::floor(op.values[0]) ||
-             op.values[1] < 0 || op.values[1] > 3 || op.values[1] != std::floor(op.values[1]) ||
-             op.values[2] < 1 || op.values[2] > 4 || op.values[2] != std::floor(op.values[2]) ||
-             op.values[1] + op.values[2] > 4))
-        {
-            return LIBERA_INVALID_ARGUMENT;
-        }
-        if (op.kind == LIBERA_PIXEL_PARTICLE_PARAM && op.values[3] == 1)
-        {
-            for (auto c = 0u; c < static_cast<unsigned>(op.values[2]); ++c)
-                if (op.values[4 + c] < 0 || op.values[4 + c] >= 1000000 ||
-                    op.values[4 + c] != std::floor(op.values[4 + c]) || op.values[8 + c] < 0 || op.values[8 + c] > 3 ||
-                    op.values[8 + c] != std::floor(op.values[8 + c])) return LIBERA_INVALID_ARGUMENT;
-        }
-        if (op.kind == LIBERA_PIXEL_FLIPBOOK_UV &&
-            (op.values[0] < 1 || op.values[0] > 64 || op.values[0] != std::floor(op.values[0]) ||
-             op.values[1] < 1 || op.values[1] > 64 || op.values[1] != std::floor(op.values[1]) ||
-             op.values[0] * op.values[1] > 4096 || (op.values[2] != 0 && op.values[2] != 1) ||
-             op.values[3] < 0 || op.values[3] >= op.values[0] * op.values[1] || op.values[3] != std::floor(op.values[3])))
-        {
-            return LIBERA_INVALID_ARGUMENT;
-        }
-        if (op.kind == LIBERA_PIXEL_TIME ||
-            ((op.kind >= LIBERA_PIXEL_VALUE_NOISE && op.kind <= LIBERA_PIXEL_CURL) &&
-             (op.values[2] != 0 || op.values[3] != 0)))
-        {
-            time = 1;
-        }
-    }
-    *usesTime = time;
-    return LIBERA_OK;
-}
-
-static auto evaluateRange(
-    const LiberaProceduralPixelProgram* program, const LiberaProceduralPixelOperation* operations,
-    uint32_t limitCount, float u, float v, double time, LiberaProceduralPixelSampleTexture sampler,
-    void* context, const LiberaParticleMaterialValues* particle, const float* extraCustom, uint32_t extraCount, int depth,
-    std::array<liberafx::procedural_pixel::Pixel, LIBERA_PIXEL_MAX_OPERATIONS + 1>& registers) -> LiberaResult
-{
-    using namespace liberafx::procedural_pixel;
-    namespace noise = liberafx::procedural_noise;
-    registers[0] = {u, v, 0, 1};
-    for (auto i = 0u; i < limitCount; ++i)
-    {
-        const auto& op = operations[i];
-        const auto& a = registers[op.inputA];
-        const auto& b = registers[op.inputB];
-        const auto* p = op.values;
-        auto result = a;
-        const auto x = static_cast<float>(a[0] * p[0] + time * p[2]);
-        const auto y = static_cast<float>(a[1] * p[1] + time * p[3]);
-        switch (op.kind)
-        {
-        case LIBERA_PIXEL_UV: result = registers[0]; break;
-        case LIBERA_PIXEL_CONSTANT: result = {p[0], p[1], p[2], p[3]}; break;
-        case LIBERA_PIXEL_TIME: result = scalar(static_cast<float>(time)); break;
-        case LIBERA_PIXEL_COMPOSE_VECTOR2: result = {a[0], b[0], 0, 0}; break;
-        case LIBERA_PIXEL_COMPOSE_VECTOR3:
-        case LIBERA_PIXEL_COMPOSE_VECTOR4:
-            result = {a[0], b[0], registers[static_cast<uint32_t>(p[0])][0],
-                op.kind == LIBERA_PIXEL_COMPOSE_VECTOR4 ? registers[static_cast<uint32_t>(p[1])][0] : 0};
-            break;
-        case LIBERA_PIXEL_PARTICLE_NORMALIZED_AGE:
-        case LIBERA_PIXEL_PARTICLE_AGE:
-        case LIBERA_PIXEL_PARTICLE_LIFE:
-        case LIBERA_PIXEL_PARTICLE_SEED:
-            result = scalar(particle ? particle->standard[op.kind - LIBERA_PIXEL_PARTICLE_NORMALIZED_AGE] : 0);
-            break;
-        case LIBERA_PIXEL_PARTICLE_COLOR:
-            result = particle ? Pixel{particle->color[0], particle->color[1], particle->color[2], particle->color[3]} : Pixel{};
-            break;
-        case LIBERA_PIXEL_PARTICLE_PARAM:
-        {
-            result = {};
-            if (particle && p[3] != 2)
-            {
-                const auto offset = static_cast<unsigned>(p[0]) * 4 + static_cast<unsigned>(p[1]);
-                const auto width = static_cast<unsigned>(p[2]);
-                for (auto c = 0u; c < 4; ++c)
-                {
-                    if (width != 1 && c >= width) continue;
-                    const auto component = width == 1 ? 0 : c;
-                    if (p[3] == 1)
-                    {
-                        const auto channel = static_cast<unsigned>(p[4 + component]);
-                        result[c] = channel < 4 ? particle->standard[channel] : channel < 8
-                            ? particle->color[channel - 4] : channel < 24 ? particle->custom[channel - 8]
-                            : extraCustom && channel - 24 < extraCount ? extraCustom[channel - 24] : 0;
-                        if (channel >= 8 && p[8 + component] != 0)
-                        {
-                            std::uint32_t bits = 0; std::memcpy(&bits, &result[c], sizeof(bits));
-                            if (p[8 + component] == 1) { std::int32_t signedBits = 0; std::memcpy(&signedBits, &bits, sizeof(bits)); result[c] = static_cast<float>(signedBits); }
-                            else result[c] = p[8 + component] == 2 ? static_cast<float>(bits) : bits != 0 ? 1.0f : 0.0f;
-                        }
-                    }
-                    else result[c] = particle->custom[offset + component];
-                }
-            }
-            break;
-        }
-        case LIBERA_PIXEL_FLIPBOOK_UV:
-        {
-            // Phase is measured in frames: Time * FPS or NormalizedAge * frame count.
-            const auto cells = p[0] * p[1];
-            const auto frame = std::floor(b[0]) + p[3];
-            const auto cell = p[2] != 0 ? frame - std::floor(frame / cells) * cells : std::clamp(frame, 0.0f, cells - 1);
-            const auto row = std::floor(cell / p[0]);
-            result = {(a[0] + cell - row * p[0]) / p[0], (a[1] + row) / p[1], a[2], a[3]};
-            break;
-        }
-        // No sprite data here: a cell is the whole texture, the flipbook values are zero (sprite-materials.md).
-        case LIBERA_PIXEL_SPRITE_FLIPBOOK_UV:
-            result = {std::clamp(a[0], 0.0f, 1.0f), std::clamp(a[1], 0.0f, 1.0f), a[2], a[3]};
-            break;
-        case LIBERA_PIXEL_SPRITE_TIME: result = scalar(0); break;
-        // No scene here: the depth and the camera count as far (soft-particles.md), so nothing fades.
-        case LIBERA_PIXEL_DEPTH_FADE:
-        case LIBERA_PIXEL_CAMERA_FADE: result = scalar(1); break;
-        case LIBERA_PIXEL_LOD_FADE: result = {1, 1, 0, 0}; break; // fully shown, not switching
-        case LIBERA_PIXEL_OUTPUT_CHANNELS:
-            for (auto c = 0u; c < 4; ++c)
-                result[c] = p[c] < 0 ? p[8 + c] : registers[static_cast<uint32_t>(p[c])][static_cast<uint32_t>(p[4 + c])];
-            break;
-        case LIBERA_PIXEL_DISTORTION_RING:
-        {
-            // The quad's Right / Up basis in its UV directions (v grows against Up): (x, -y).
-            float ringX = 0, ringY = 0;
-            distortionRing(a[0], a[1], p[0], p[1], ringX, ringY);
-            result = {ringX * p[2], -ringY * p[2], 0, 0};
-            break;
-        }
-        case LIBERA_PIXEL_TRANSFORM_UV:
-        {
-            const auto angle = p[4] * 0.0174532925199433f;
-            const auto sx = (a[0] - p[5]) * p[0], sy = (a[1] - p[6]) * p[1];
-            result = {liberafx::math::deterministic::cos(angle) * sx - liberafx::math::deterministic::sin(angle) * sy + p[5] + p[2],
-                liberafx::math::deterministic::sin(angle) * sx + liberafx::math::deterministic::cos(angle) * sy + p[6] + p[3], a[2], a[3]};
-            break;
-        }
-        case LIBERA_PIXEL_LINEAR: result = scalar(a[0] * p[0] + a[1] * p[1] + p[2]); break;
-        case LIBERA_PIXEL_RADIAL: result = scalar(liberafx::math::deterministic::hypot(a[0] - p[0], a[1] - p[1]) * p[2]); break;
-        case LIBERA_PIXEL_RING: result = scalar(1 - smooth(p[3], p[3] + std::max(p[4], 1e-6f),
-            std::abs(liberafx::math::deterministic::hypot(a[0] - p[0], a[1] - p[1]) - p[2]))); break;
-        case LIBERA_PIXEL_STRIPES: result = scalar(.5f + .5f * liberafx::math::deterministic::sin((a[0] * p[0] + a[1] * p[1] + p[2]) * 6.28318530718f)); break;
-        case LIBERA_PIXEL_CHECKER: result = scalar(std::fmod(std::abs(std::floor(a[0] * p[0]) + std::floor(a[1] * p[1])), 2)); break;
-        case LIBERA_PIXEL_VALUE_NOISE: result = scalar(noise::value2(x, y, op.seed)); break;
-        case LIBERA_PIXEL_GRADIENT_NOISE: result = scalar(noise::gradient2(x, y, op.seed)); break;
-        case LIBERA_PIXEL_CELLULAR: result = scalar(noise::cellular2(x, y, op.seed, false)); break;
-        case LIBERA_PIXEL_CELL_EDGES: result = scalar(noise::cellular2(x, y, op.seed, true)); break;
-        case LIBERA_PIXEL_FRACTAL: result = scalar(fractal(x, y, op, false)); break;
-        case LIBERA_PIXEL_RIDGED: result = scalar(fractal(x, y, op, true)); break;
-        case LIBERA_PIXEL_CURL:
-        {
-            constexpr float e = .01f;
-            result = {(noise::value2(x, y + e, op.seed) - noise::value2(x, y - e, op.seed)) / (2 * e),
-                -(noise::value2(x + e, y, op.seed) - noise::value2(x - e, y, op.seed)) / (2 * e), 0, 1};
-            break;
-        }
-        case LIBERA_PIXEL_WARP_UV: result = {a[0] + (b[0] - p[1]) * p[0], a[1] + (b[1] - p[1]) * p[0], a[2], a[3]}; break;
-        case LIBERA_PIXEL_CHANNEL: result = scalar(a[static_cast<unsigned>(p[0])]); break;
-        case LIBERA_PIXEL_ALPHA_MASK: result[3] = a[3] * b[0]; break;
-        case LIBERA_PIXEL_TEXTURE_SAMPLE:
-        case LIBERA_PIXEL_SPRITE_FLIPBOOK:
-        {
-            if (!sampler)
-            {
-                return LIBERA_INVALID_ARGUMENT;
-            }
-            const auto spriteUv = op.kind == LIBERA_PIXEL_SPRITE_FLIPBOOK;
-            const auto status = sampler(context, static_cast<unsigned>(p[0]), spriteUv ? std::clamp(a[0], 0.0f, 1.0f) : a[0],
-                spriteUv ? std::clamp(a[1], 0.0f, 1.0f) : a[1], result.data());
-            if (status != LIBERA_OK)
-            {
-                return status;
-            }
-            break;
-        }
-        case LIBERA_PIXEL_NORMAL_MAP:
-        {
-            const auto strength = p[0];
-            const auto eps = std::clamp(p[1] > 0.0f ? p[1] : 0.005f, 1e-4f, 0.25f);
-            const auto flipY = p[2] >= 0.5f;
-            auto sampleHeight = [&](float su, float sv, float& outHeight) -> LiberaResult
-            {
-                if (op.inputA == 0 || depth >= 1)
-                {
-                    outHeight = op.inputA == 0 ? su : a[0];
-                    return LIBERA_OK;
-                }
-                std::array<Pixel, LIBERA_PIXEL_MAX_OPERATIONS + 1> subRegs{};
-                const auto st = evaluateRange(program, operations, op.inputA, su, sv, time, sampler, context, particle, extraCustom, extraCount, depth + 1, subRegs);
-                if (st != LIBERA_OK) return st;
-                outHeight = subRegs[op.inputA][0];
-                return LIBERA_OK;
-            };
-            float hL = 0, hR = 0, hD = 0, hU = 0;
-            LiberaResult st;
-            if ((st = sampleHeight(u - eps, v, hL)) != LIBERA_OK ||
-                (st = sampleHeight(u + eps, v, hR)) != LIBERA_OK ||
-                (st = sampleHeight(u, v - eps, hD)) != LIBERA_OK ||
-                (st = sampleHeight(u, v + eps, hU)) != LIBERA_OK)
-            {
-                return st;
-            }
-            const auto dx = (hR - hL) * strength;
-            const auto dy = (hU - hD) * strength;
-            const auto nx = -dx;
-            const auto ny = flipY ? dy : -dy;
-            const auto nz = 1.0f;
-            const auto invLen = 1.0f / std::sqrt(nx * nx + ny * ny + nz * nz);
-            result = {nx * invLen * 0.5f + 0.5f, ny * invLen * 0.5f + 0.5f, nz * invLen * 0.5f + 0.5f, 1.0f};
-            break;
-        }
-        default:
-            for (auto c = 0u; c < 4; ++c)
-            {
-                switch (op.kind)
-                {
-                case LIBERA_PIXEL_ADD: result[c] = a[c] + b[c]; break;
-                case LIBERA_PIXEL_MULTIPLY: result[c] = a[c] * b[c]; break;
-                case LIBERA_PIXEL_SUBTRACT: result[c] = a[c] - b[c]; break;
-                case LIBERA_PIXEL_MIN: result[c] = std::min(a[c], b[c]); break;
-                case LIBERA_PIXEL_MAX: result[c] = std::max(a[c], b[c]); break;
-                case LIBERA_PIXEL_LERP: result[c] = a[c] + (b[c] - a[c]) * p[0]; break;
-                case LIBERA_PIXEL_POWER: result[c] = liberafx::math::deterministic::pow(std::max(a[c], 1e-6f), std::clamp(p[0], -32.0f, 32.0f)); break;
-                case LIBERA_PIXEL_SATURATE: result[c] = saturate(a[c]); break;
-                case LIBERA_PIXEL_INVERT: result[c] = 1 - a[c]; break;
-                case LIBERA_PIXEL_SMOOTHSTEP: result[c] = smooth(p[0], p[1], a[c]); break;
-                case LIBERA_PIXEL_COLOR_RAMP: result[c] = p[c] + (p[c + 4] - p[c]) * smooth(p[8], p[9], a[0]); break;
-                default: break;
-                }
-            }
-            break;
-        }
-        for (const auto value : result)
-        {
-            if (!std::isfinite(value) || std::abs(value) > 1e20f)
-            {
-                return LIBERA_NON_FINITE;
-            }
-        }
-        registers[i + 1] = result;
-    }
-    return LIBERA_OK;
+        return needed == 2;
+    });
+    return needed;
 }
 
 extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_sample(
-    const LiberaProceduralPixelProgram* program, const LiberaProceduralPixelOperation* operations,
-    uint32_t count, float u, float v, double time, LiberaProceduralPixelSampleTexture sampler,
-    void* context, float rgba[4])
+    const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, float u, float v, double time,
+    LiberaProceduralPixelSampleTexture sampler, void* context, float rgba[4])
 {
-    return libera_procedural_pixel_sample_particle(program, operations, count, u, v, time, sampler, context, nullptr, rgba);
+    return libera_procedural_pixel_sample_particle(program, rows, rowCount, u, v, time, sampler, context, nullptr, rgba);
 }
 
 extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_sample_particle(
-    const LiberaProceduralPixelProgram* program, const LiberaProceduralPixelOperation* operations,
-    uint32_t count, float u, float v, double time, LiberaProceduralPixelSampleTexture sampler,
-    void* context, const LiberaParticleMaterialValues* particle, float rgba[4])
+    const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, float u, float v, double time,
+    LiberaProceduralPixelSampleTexture sampler, void* context, const LiberaParticleMaterialValues* particle, float rgba[4])
 {
-    return libera_procedural_pixel_sample_particle_custom(program, operations, count, u, v, time, sampler, context, particle, nullptr, 0, rgba);
+    return libera_procedural_pixel_sample_particle_custom(program, rows, rowCount, u, v, time, sampler, context, particle, nullptr, 0, rgba);
 }
 
 extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_sample_particle_custom(
-    const LiberaProceduralPixelProgram* program, const LiberaProceduralPixelOperation* operations,
-    uint32_t count, float u, float v, double time, LiberaProceduralPixelSampleTexture sampler,
-    void* context, const LiberaParticleMaterialValues* particle, const float* extraCustom, uint32_t extraCount, float rgba[4])
+    const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, float u, float v, double time,
+    LiberaProceduralPixelSampleTexture sampler, void* user, const LiberaParticleMaterialValues* particle, const float* extraCustom,
+    uint32_t extraCount, float rgba[4])
 {
-    using namespace liberafx::procedural_pixel;
-    uint32_t usesTime = 0;
-    const auto validation = libera_procedural_pixel_validate(program, operations, count, &usesTime);
-    if (validation != LIBERA_OK)
-    {
-        return validation;
-    }
+    namespace shader = liberafx::pixel_shader;
+    const auto validation = libera_procedural_pixel_validate(program, rows, rowCount, nullptr);
+    if (validation != LIBERA_OK) return validation;
     if (!rgba || (extraCount && !extraCustom) || !std::isfinite(u) || !std::isfinite(v) || !std::isfinite(time) || std::abs(time) > 1e9)
-    {
         return LIBERA_INVALID_ARGUMENT;
-    }
-    std::array<Pixel, LIBERA_PIXEL_MAX_OPERATIONS + 1> registers{};
-    const auto status = evaluateRange(program, operations, count, u, v, time, sampler, context, particle, extraCustom, extraCount, 0, registers);
-    if (status != LIBERA_OK)
+    auto values = shader::ParticleMaterialValues{};
+    if (particle)
     {
-        return status;
+        const auto four = [](const float* from) { return shader::float4{from[0], from[1], from[2], from[3]}; };
+        values.standard = four(particle->standard);
+        values.color = four(particle->color);
+        values.custom0 = four(particle->custom);
+        values.custom1 = four(particle->custom + 4);
+        values.custom2 = four(particle->custom + 8);
+        values.custom3 = four(particle->custom + 12);
     }
-    std::copy(registers[program->outputRegister].begin(), registers[program->outputRegister].end(), rgba);
+    // No scene here: its depth and the camera count as far, so nothing fades (soft-particles.md).
+    values.view = {65504.0f, 65504.0f, 0.0f, 0.0f};
+    auto context = shader::PixelContext{*program, rows, rowCount, static_cast<float>(time), sampler, user, extraCustom, extraCount};
+    const auto result = shader::EvaluatePixel({u, v}, values, context);
+    if (context.status != LIBERA_OK) return context.status;
+    rgba[0] = result.x;
+    rgba[1] = result.y;
+    rgba[2] = result.z;
+    rgba[3] = result.w;
     return LIBERA_OK;
 }

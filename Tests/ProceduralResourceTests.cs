@@ -123,11 +123,10 @@ internal static class ProceduralResourceTests
         using var render = JsonDocument.Parse(package.RootRenderConfiguration);
         var resource = render.RootElement.GetProperty("proceduralResources").EnumerateArray().Single(r => r.GetProperty("nodeId").GetGuid() == material.Id);
         var definition = Convert.FromBase64String(resource.GetProperty("definition").GetString()!);
-        Require(BinaryPrimitives.ReadSingleLittleEndian(definition.AsSpan(64 + 4 * 64)) == 3 &&
-            BinaryPrimitives.ReadSingleLittleEndian(definition.AsSpan(68 + 4 * 64)) == 4,
-            "Native PFX1 must use remapped Z/W registers.");
-        var defaults = resource.GetProperty("inputs").EnumerateArray().Single(input => input.GetProperty("id").GetString() == ProceduralResourceSchema.Port(compose.Id, 0)).GetProperty("defaults");
-        Require(defaults[0].GetSingle() == 3 && defaults[1].GetSingle() == 4, "Retained input defaults must match native composition references.");
+// The four sources are constants, so the picture is one step that reads each source's row.
+        Require(BinaryPrimitives.ReadInt32LittleEndian(definition.AsSpan(32)) == 1 && BinaryPrimitives.ReadSingleLittleEndian(definition.AsSpan(48)) == (float)PixelStepKind.Compose &&
+            Enumerable.Range(0, 4).All(lane => BinaryPrimitives.ReadSingleLittleEndian(definition.AsSpan(56 + lane * 4)) == -1), "Native PFX1 must read all four composition sources.");
+        Require(resource.GetProperty("inputs").GetArrayLength() == 0, "A material lists its connected inputs only.");
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         graph.InitializeFromSnapshot(new GraphSnapshot([material], []));
         var workspace = new ProceduralWorkspaceView();
@@ -279,8 +278,8 @@ internal static class ProceduralResourceTests
         using var render = JsonDocument.Parse(package.RootRenderConfiguration);
         var resource = render.RootElement.GetProperty("proceduralResources").EnumerateArray()
             .Single(r => r.GetProperty("kind").GetString() == "ProceduralTexture");
-        Require(resource.GetProperty("inputs").GetArrayLength() == 9,
-            "A default texture must compile all nine stable numeric input blocks without requiring an edit first.");
+        Require(resource.GetProperty("inputs").GetArrayLength() == 0 && resource.GetProperty("definition").GetString() is { Length: > 64 },
+            "A default texture must compile without an edit first; it lists its connected inputs only.");
         var waveId = Guid.NewGuid();
         graph.ApplyProceduralRecipe(model, new ProceduralRecipe
         {

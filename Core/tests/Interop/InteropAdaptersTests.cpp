@@ -123,10 +123,10 @@ void procedural(const char* path)
             require(view.vertexCount > 0 && view.indexCount > 0 && view.vertices && view.indices);
         } else {
             const LiberaProceduralPixelProgram* program = nullptr;
-            const LiberaProceduralPixelOperation* operations = nullptr;
-            auto operationCount = 0u;
-            require(libera_procedural_adapter_pixel(adapter, &program, &operations, &operationCount) == LIBERA_OK);
-            require(program && (operationCount == 0 || operations));
+            const float* rows = nullptr;
+            auto rowCount = 0u;
+            require(libera_procedural_adapter_pixel(adapter, &program, &rows, &rowCount) == LIBERA_OK);
+            require(program && rows && rowCount == program->stepCount * 2 + program->constantRows);
             require(libera_procedural_adapter_update(adapter, 0, nullptr, 0, &dirty) == LIBERA_OK);
             require(dirty == 0); // nothing changed at the same time
         }

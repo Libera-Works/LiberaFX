@@ -1,19 +1,23 @@
-// #356: the row form of a pixel program (LbPixelProgram.h) and its fixture. Until Core's reader exists this checks that the
-// packet keeps the form's own rules, and that the operation numbers other languages repeat do not move.
-#include "liberafx/engine/Procedural/LbPixelProgram.h"
+// #356: the fixture packet of the pixel program (LbPixelProgram.h) through Core's reader, the operation numbers that other
+// languages repeat, and broken packets. With "--picture file.ppm [size]" it writes the fixture's picture, the dark flame.
+#include "liberafx/engine/Procedural/LbProceduralAdapter.h"
+#include "PixelProgramBuilder.h"
 #include "PixelProgramPacketFixture.h"
 #include "../TestCheck.h"
 
-#include <array>
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <cstring>
+#include <cstdlib>
+#include <functional>
+#include <limits>
+#include <string_view>
 
 namespace
 {
 using namespace liberafx::procedural;
-
-using Row = std::array<float, 4>;
+using namespace liberafx::pixel_program_test;
+using liberafx::procedural_adapter::Definition;
 
 static_assert(static_cast<int>(PixelOperation::PixelSize) == 1024 && static_cast<int>(PixelOperation::MoveUv) == 1027 &&
     static_cast<int>(PixelOperation::Noise) == 1035 && static_cast<int>(PixelOperation::ColorRamp) == 1039 &&
@@ -21,67 +25,165 @@ static_assert(static_cast<int>(PixelOperation::PixelSize) == 1024 && static_cast
     static_cast<int>(PixelOperation::End) == 1053);
 static_assert(static_cast<int>(OldPixelNoise::Value) == 2009 && static_cast<int>(OldPixelNoise::Curl) == 2015);
 
-auto whole(float value) -> bool { return value == std::floor(value) && std::fabs(value) < 16777216.0f; }
+auto fixtureBytes() -> std::vector<std::uint8_t>
+{
+    auto bytes = std::vector<std::uint8_t>(sizeof(kLbPixelProgramFixture));
+    std::memcpy(bytes.data(), kLbPixelProgramFixture, bytes.size());
+    return bytes;
+}
+auto decode(const std::vector<std::uint8_t>& bytes, Definition& out) -> LiberaResult
+{ return liberafx::procedural_adapter::decode(bytes.data(), bytes.size(), out); }
+auto pixel(const Definition& program, float u, float v) -> Row
+{
+    auto result = Row{};
+    LIBERAFX_CHECK(libera_procedural_pixel_sample(&program.pixel, program.rows.data(), liberafx::procedural_adapter::rowCount(program),
+        u, v, 0, nullptr, nullptr, result.data()) == LIBERA_OK);
+    return result;
+}
 
 void testFixture()
 {
-    auto header = PixelProgramHeader{};
-    std::memcpy(&header, kLbPixelProgramFixture, sizeof(header));
-    LIBERAFX_CHECK(header.magic == kPixelProgramMagic && header.version == kPixelProgramVersion && header.kind == 2);
-    LIBERAFX_CHECK(header.stepCount == 9 && header.registerCount == 3 && header.registerCount <= kPixelRegisters);
-    const auto stepRows = header.stepCount * kPixelStepRows, rows = stepRows + header.constantRows;
-    LIBERAFX_CHECK(rows <= kPixelMaximumRows && sizeof(kLbPixelProgramFixture) == sizeof(header) + rows * sizeof(Row));
-    auto row = [&](std::uint32_t index)
-    {
-        auto result = Row{};
-        std::memcpy(result.data(), kLbPixelProgramFixture + 12 + index * 4, sizeof(result));
-        return result;
-    };
-    auto written = std::array<bool, kPixelRegisters>{true}; // the UV
-    auto readable = [&](float input)
-    {
-        LIBERAFX_CHECK(whole(input));
-        if (input == static_cast<float>(kPixelNoInput)) return true;
-        const auto index = static_cast<std::int32_t>(input);
-        return index < 0 ? static_cast<std::uint32_t>(-1 - index) < header.constantRows
-                         : static_cast<std::uint32_t>(index) < header.registerCount && written[static_cast<std::size_t>(index)];
-    };
-    for (auto step = 0u; step < header.stepCount; ++step)
-    {
-        const auto first = row(step * 2), second = row(step * 2 + 1);
-        for (const auto value : first) LIBERAFX_CHECK(whole(value));
-        for (const auto value : second) LIBERAFX_CHECK(whole(value));
-        LIBERAFX_CHECK(first[0] > 0 && first[0] < static_cast<float>(PixelOperation::End));
-        LIBERAFX_CHECK(readable(first[2]) && readable(first[3]) && readable(second[0]) && readable(second[1]));
-        LIBERAFX_CHECK(first[1] >= 0 && first[1] < static_cast<float>(header.registerCount));
-        LIBERAFX_CHECK(second[2] >= 0 && second[2] < static_cast<float>(header.constantRows));
-        written[static_cast<std::size_t>(first[1])] = true;
-        const auto table = stepRows + static_cast<std::uint32_t>(second[2]);
-        if (first[0] == static_cast<float>(PixelOperation::Curve))
+    auto program = Definition{};
+    LIBERAFX_CHECK(decode(fixtureBytes(), program) == LIBERA_OK);
+    LIBERAFX_CHECK(program.kind == 2 && program.resolution == 256 && program.emission == 1.5f && program.pixel.stepCount == 9 &&
+        program.pixel.registerCount == 3 && program.rows.size() == (9 * 2 + 23) * 4);
+    auto usesTime = 1u;
+    LIBERAFX_CHECK(libera_procedural_pixel_validate(&program.pixel, program.rows.data(), 41, &usesTime) == LIBERA_OK && usesTime == 0);
+    LIBERAFX_CHECK(liberafx::procedural_adapter::particleRows(program) == 0);
+    // The picture has all of the ramp: nothing, the dark core and the bright rim.
+    auto least = 2.0f, most = -1.0f, brightest = 0.0f;
+    for (auto y = 0; y < 32; ++y)
+        for (auto x = 0; x < 32; ++x)
         {
-            const auto range = row(table), levels = row(table + 1);
-            LIBERAFX_CHECK(levels[0] >= 2 && range[1] == (levels[0] - 1) * 256);
-            for (auto sample = 0u; sample < static_cast<std::uint32_t>(levels[0]); ++sample)
-            {
-                const auto level = row(stepRows + static_cast<std::uint32_t>(levels[1]) + sample / 4)[sample % 4];
-                LIBERAFX_CHECK(whole(level) && level >= 0 && level < static_cast<float>(kPixelCurveHolds * 2));
-            }
+            const auto rgba = pixel(program, (static_cast<float>(x) + 0.5f) / 32, (static_cast<float>(y) + 0.5f) / 32);
+            least = std::min(least, rgba[3]);
+            most = std::max(most, rgba[3]);
+            brightest = std::max(brightest, rgba[0]);
         }
-        if (first[0] == static_cast<float>(PixelOperation::ColorRamp))
-        {
-            const auto keys = static_cast<std::uint32_t>(row(table)[0]);
-            LIBERAFX_CHECK(keys == 5 && static_cast<std::uint32_t>(second[2]) + 1 + (keys + 3) / 4 + keys == header.constantRows);
-            for (auto key = 1u; key < keys; ++key)
-                LIBERAFX_CHECK(row(table + 1 + key / 4)[key % 4] >= row(table + 1 + (key - 1) / 4)[(key - 1) % 4]);
-        }
+    LIBERAFX_CHECK(least < 0.1f && most > 0.9f && brightest > 0.8f);
+}
+
+// Every change makes a file that no converter writes.
+void testBrokenPackets()
+{
+    struct Broken final
+    {
+        const char* what;
+        std::function<void(ProgramBuilder&)> change;
+    };
+    const auto start = [] {
+        auto program = ProgramBuilder{};
+        const auto direction = program.value(1, 0, 0);
+        program.step(PixelOperation::Linear, 1, 0, direction);
+        program.step(PixelOperation::ColorRamp, 2, 1, kLbNone, kLbNone, kLbNone, program.table({{2, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 0, 0}, {1, 1, 1, 1}}));
+        program.step(PixelOperation::Curve, 1, 2, kLbNone, kLbNone, kLbNone, program.table({{0, 256, 1.0f / 16776960, 0}, {2, 7, 0, 0}, {0, 65535, 0, 0}}));
+        return program;
+    };
+    auto out = Definition{};
+    LIBERAFX_CHECK(decode(start().packet(), out) == LIBERA_OK);
+    const auto nan = std::numeric_limits<float>::quiet_NaN();
+    const Broken cases[] = {
+        {"magic", [](auto& p) { p.header.magic ^= 1; }},
+        {"version", [](auto& p) { p.header.version = 2; }},
+        {"kind", [](auto& p) { p.header.kind = 3; }},
+        {"resolution", [](auto& p) { p.header.resolution = 100; }},
+        {"resolution too large", [](auto& p) { p.header.resolution = 16384; }},
+        {"emission", [nan](auto& p) { p.header.emission = nan; }},
+        {"cutoff without masked", [](auto& p) { p.header.cutoff = 0.5f; }},
+        {"no registers", [](auto& p) { p.header.registerCount = 0; }},
+        {"registers of a material", [](auto& p) { p.header.registerCount = 33; }},
+        {"output not written", [](auto& p) { p.header.output = 3; }},
+        {"output row", [](auto& p) { p.header.output = -100; }},
+        {"output nothing", [](auto& p) { p.header.output = kPixelNoInput; }},
+        {"unknown operation", [](auto& p) { p.steps[0][0] = 1053; }},
+        {"shared operation without a pixel form", [](auto& p) { p.steps[0][0] = 41; }},
+        {"half an operation", [](auto& p) { p.steps[0][0] = 1030.5f; }},
+        {"operation nan", [nan](auto& p) { p.steps[0][0] = nan; }},
+        {"destination", [](auto& p) { p.steps[0][1] = 4; }},
+        {"register not written yet", [](auto& p) { p.steps[0][2] = 2; }},
+        {"register out of range", [](auto& p) { p.steps[0][2] = 40; }},
+        {"constant row out of range", [](auto& p) { p.steps[0][3] = -100; }},
+        {"input missing", [](auto& p) { p.steps[0][3] = static_cast<float>(kPixelNoInput); }},
+        {"input too many", [](auto& p) { p.steps[1][0] = 0; }},
+        {"table of none", [](auto& p) { p.steps[1][2] = 1; }},
+        {"variant", [](auto& p) { p.steps[3][3] = 3; }},
+        {"constant nan", [nan](auto& p) { p.constants[0][0] = nan; }},
+        {"no keys", [](auto& p) { p.constants[1][0] = 0; }},
+        {"more keys than rows", [](auto& p) { p.constants[1][0] = 9; }},
+        {"keys out of order", [](auto& p) { p.constants[2] = {1, 0, 0, 0}; }},
+        {"one sample", [](auto& p) { p.constants[6][0] = 1; }},
+        {"more samples than rows", [](auto& p) { p.constants[6][0] = 5; }},
+        {"levels out of range", [](auto& p) { p.constants[6][1] = 99; }},
+        {"level", [](auto& p) { p.constants[7][1] = 131072; }},
+        {"table out of range", [](auto& p) { p.steps[3][2] = 8; }},
+    };
+    for (const auto& item : cases)
+    {
+        auto program = start();
+        program.rows();
+        item.change(program);
+        const auto good = decode(program.packet(), out) == LIBERA_OK;
+        if (good) std::printf("accepted: %s\n", item.what);
+        LIBERAFX_CHECK(!good);
     }
-    LIBERAFX_CHECK(readable(static_cast<float>(header.output)));
+    // Counts that do not fit the bytes, and every shorter packet.
+    const auto whole = start().packet();
+    for (auto size = std::size_t{}; size < whole.size(); ++size)
+        LIBERAFX_CHECK(liberafx::procedural_adapter::decode(whole.data(), size, out) != LIBERA_OK);
+    for (const auto at : {32u, 36u})
+        for (const auto count : {0u, 1u, 0x7fffffffu, 0xffffffffu})
+        {
+            auto bytes = whole;
+            std::memcpy(bytes.data() + at, &count, sizeof(count));
+            LIBERAFX_CHECK(decode(bytes, out) != LIBERA_OK);
+        }
+    // A texture has more registers and no particle; more rows than the guard are refused.
+    auto texture = ProgramBuilder{};
+    texture.header.kind = LIBERA_PROCEDURAL_KIND_TEXTURE;
+    texture.header.registerCount = 128;
+    texture.step(PixelOperation::Time, 127);
+    LIBERAFX_CHECK(decode(texture.packet(), out) == LIBERA_OK);
+    texture.header.registerCount = 129;
+    LIBERAFX_CHECK(decode(texture.packet(), out) != LIBERA_OK);
+    texture.header.registerCount = 128;
+    texture.step(PixelOperation::Particle, 0);
+    LIBERAFX_CHECK(decode(texture.packet(), out) != LIBERA_OK);
+    auto large = ProgramBuilder{};
+    large.step(PixelOperation::Time, 0);
+    large.constants.resize(kPixelMaximumRows - 2);
+    LIBERAFX_CHECK(decode(large.packet(), out) == LIBERA_OK);
+    large.constants.emplace_back();
+    LIBERAFX_CHECK(decode(large.packet(), out) != LIBERA_OK);
+}
+
+// As a material looks over a grey chequer: the alpha is over it, the emission is not applied.
+auto writePicture(const char* path, int size) -> int
+{
+    auto program = Definition{};
+    LIBERAFX_CHECK(decode(fixtureBytes(), program) == LIBERA_OK);
+    auto* file = std::fopen(path, "wb");
+    if (!file) return 1;
+    std::fprintf(file, "P6 %d %d 255\n", size, size);
+    for (auto y = 0; y < size; ++y)
+        for (auto x = 0; x < size; ++x)
+        {
+            const auto rgba = pixel(program, (static_cast<float>(x) + 0.5f) / static_cast<float>(size), (static_cast<float>(y) + 0.5f) / static_cast<float>(size));
+            const auto alpha = std::clamp(rgba[3], 0.0f, 1.0f);
+            const auto ground = ((x * 16 / size + y * 16 / size) & 1) != 0 ? 0.42f : 0.35f;
+            for (auto lane = 0; lane < 3; ++lane)
+                std::fputc(static_cast<int>(std::clamp(rgba[static_cast<std::size_t>(lane)] * alpha + ground * (1 - alpha), 0.0f, 1.0f) * 255 + 0.5f), file);
+        }
+    std::fclose(file);
+    return 0;
 }
 } // namespace
 
-int main()
+int main(int count, char** arguments)
 {
+    if (count > 2 && std::string_view{arguments[1]} == "--picture")
+        return writePicture(arguments[2], count > 3 ? std::max(16, std::atoi(arguments[3])) : 512);
     testFixture();
+    testBrokenPackets();
     std::puts("Pixel program packet tests passed.");
     return 0;
 }

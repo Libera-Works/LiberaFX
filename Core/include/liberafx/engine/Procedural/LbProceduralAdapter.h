@@ -1,8 +1,11 @@
 #pragma once
 #include "liberafx/engine/Procedural/LbGeometryPlan.h"
+#include "liberafx/engine/Procedural/LbPixelProgram.h"
 #include "liberafx/engine/PointSets/LbPointSet.h"
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Renderer/LbRibbonAdapter.h"
+#include <algorithm>
+#include <array>
 #include <cstring>
 #include <functional>
 #include <memory>
@@ -19,6 +22,13 @@ using Read = ribbon_adapter::Read;
 struct ModelTarget
 {
     std::uint32_t step = 0, block = 0;
+};
+// Where a connected input of a texture or material writes: a constant row of the program, and for each lane of the row the
+// component of the input that goes there, or -1 to leave the lane.
+struct PixelTarget
+{
+    std::uint32_t row = 0;
+    std::array<std::int32_t, 4> lanes{-1, -1, -1, -1};
 };
 // How a material goes onto what is behind it (header[4] of a PFX1 block). Only the material decides it (#342).
 // Opaque and Masked (#343) write depth and are drawn with the opaque scene. Opaque ignores opacity; Masked draws a pixel
@@ -51,11 +61,19 @@ struct Definition
     std::vector<PointSetInput> pointSets;
     std::string name;
     std::uint64_t maximumBytes = 0;
-    // A texture or material: three inputs for each operation.
+    // A texture or material: the program (LbPixelProgram.h), four floats a row, and only the inputs that are connected, each with
+    // its target.
     LiberaProceduralPixelProgram pixel{};
-    std::vector<LiberaProceduralPixelOperation> operations;
+    std::vector<float> rows;
+    std::vector<PixelTarget> pixelTargets;
     std::vector<Input> inputs;
 };
+inline auto rowCount(const Definition& definition) -> std::uint32_t { return static_cast<std::uint32_t>(definition.rows.size() / 4); }
+// #341: the particle values that a material reads, as libera_procedural_pixel_particle_rows counts them.
+inline auto particleRows(const Definition& definition) -> std::uint32_t
+{
+    return libera_procedural_pixel_particle_rows(&definition.pixel, definition.rows.data(), rowCount(definition));
+}
 
 // A material's blend as one number for its pixel shader (Core/Shared/Shaders/Procedural/Surface.lsl): -2 Alpha or
 // Additive, -1 Opaque, else a masked material's cutoff.
@@ -74,7 +92,7 @@ inline auto decode(const std::uint8_t* bytes, std::size_t count, Definition& out
     {
         return LIBERA_INVALID_ARGUMENT;
     }
-    std::uint32_t header[8]{};
+    std::uint32_t header[1]{};
     std::memcpy(header, bytes, sizeof(header));
     if (header[0] == geometry_plan::kLbGeometryPacketMagic)
     {
@@ -86,39 +104,30 @@ inline auto decode(const std::uint8_t* bytes, std::size_t count, Definition& out
         }
         return static_cast<LiberaResult>(result);
     }
-    auto emission = 0.0f;
-    std::memcpy(&emission, bytes + 24, sizeof(emission));
-    auto cutoff = 0.0f;
-    std::memcpy(&cutoff, bytes + 28, sizeof(cutoff));
-    const auto masked = header[4] == static_cast<std::uint32_t>(Blend::Masked);
-    if (count > 4096 || header[0] != 0x31584650u || header[1] != 1 || header[2] > 2 || header[3] < 16 ||
-        header[3] > 1024 || (header[3] & (header[3] - 1)) != 0 || header[4] > 3 || header[5] > 1 ||
-        !std::isfinite(emission) || emission < 0 || emission > 64 || !(cutoff >= 0 && cutoff <= 1) || (!masked && header[7] != 0))
-    {
-        return LIBERA_INVALID_ARGUMENT;
-    }
-    if (header[2] == 0)
+    auto candidate = Definition{};
+    auto& pixel = candidate.pixel;
+    std::memcpy(&pixel, bytes, sizeof(pixel));
+    if (pixel.magic == procedural::kPixelProgramMagic && pixel.version == procedural::kPixelProgramVersion && pixel.kind == 0)
     {
         return LIBERA_UNSUPPORTED_BINARY;
     }
-    auto candidate = Definition{};
-    candidate.kind = header[2]; candidate.resolution = header[3]; candidate.blend = static_cast<Blend>(header[4]); candidate.cutoff = cutoff;
-    candidate.doubleSided = header[5] != 0; candidate.emission = emission;
-    std::memcpy(&candidate.pixel, bytes + 32, sizeof(candidate.pixel));
-    const auto size = candidate.pixel.operationCount;
-    if (size == 0 || size > LIBERA_PIXEL_MAX_OPERATIONS || count != 48 + size * sizeof(LiberaProceduralPixelOperation) ||
-        candidate.pixel.domain != (candidate.kind == 2 ? LIBERA_PIXEL_DOMAIN_MATERIAL : LIBERA_PIXEL_DOMAIN_TEXTURE))
+    const auto size = count - sizeof(pixel);
+    if (count > procedural::kPixelMaximumPacketBytes || size % 16 != 0)
     {
         return LIBERA_INVALID_ARGUMENT;
     }
-    candidate.operations.resize(size);
-    std::memcpy(candidate.operations.data(), bytes + 48, size * sizeof(LiberaProceduralPixelOperation));
-    auto usesTime = std::uint32_t{};
-    const auto result = libera_procedural_pixel_validate(&candidate.pixel, candidate.operations.data(), size, &usesTime);
+    candidate.rows.resize(size / 4);
+    if (size != 0)
+    {
+        std::memcpy(candidate.rows.data(), bytes + sizeof(pixel), size);
+    }
+    const auto result = libera_procedural_pixel_validate(&pixel, candidate.rows.data(), rowCount(candidate), nullptr);
     if (result != LIBERA_OK)
     {
         return result;
     }
+    candidate.kind = pixel.kind; candidate.resolution = pixel.resolution; candidate.blend = static_cast<Blend>(pixel.blend);
+    candidate.cutoff = pixel.cutoff; candidate.doubleSided = pixel.doubleSided != 0; candidate.emission = pixel.emission;
     output = std::move(candidate);
     return LIBERA_OK;
 }
@@ -158,7 +167,7 @@ inline auto read(const Input& input, const Read& source, float* output) -> Liber
 class Resource final
 {
 public:
-    explicit Resource(const Definition& definition) : definition_(definition), operations_(definition.operations) {}
+    explicit Resource(const Definition& definition) : definition_(definition) {}
     Resource(const Resource&) = delete;
     auto operator=(const Resource&) -> Resource& = delete;
     auto initialize() -> LiberaResult
@@ -167,15 +176,21 @@ public:
         {
             return initializeModel();
         }
-        if (definition_.inputs.size() != operations_.size() * 3)
+        if (definition_.inputs.size() != definition_.pixelTargets.size())
         {
             return LIBERA_INVALID_ARGUMENT;
         }
-        const auto result = libera_procedural_pixel_validate(&definition_.pixel, operations_.data(),
-            static_cast<std::uint32_t>(operations_.size()), &usesTime_);
+        for (const auto& target : definition_.pixelTargets)
+        {
+            if (libera_procedural_pixel_row_can_change(&definition_.pixel, definition_.rows.data(), rowCount(definition_), target.row) == 0)
+            {
+                return LIBERA_INVALID_ARGUMENT;
+            }
+        }
+        const auto result = libera_procedural_pixel_validate(&definition_.pixel, definition_.rows.data(), rowCount(definition_), &usesTime_);
         return result == LIBERA_OK && !validTextureSlots() ? LIBERA_INVALID_ARGUMENT : result;
     }
-    // Pixel operation arrays remain borrowed until next update; engine GPU adapters
+    // The rows of a pixel program remain borrowed until next update; engine GPU adapters
     // copy changed contents into retained upload storage before submitting RT work.
     // A model that reads Point Sets is built at the first update where `points` has them all, and reads them only then, except
     // the curve of a Sweep that moves: that one is read at every update, and the last one stays while there is none.
@@ -194,6 +209,11 @@ public:
             if (result != LIBERA_OK)
             {
                 return result;
+            }
+            if (definition_.kind != 0)
+            {
+                valuesChanged = writeRow(definition_.pixelTargets[i], values) || valuesChanged;
+                continue;
             }
             auto* target = inputValues(i);
             if (std::memcmp(target, values.data(), sizeof(values)) != 0)
@@ -223,14 +243,13 @@ public:
         }
         if (valuesChanged || !pixelValid_)
         {
-            const auto result = libera_procedural_pixel_validate(&definition_.pixel, operations_.data(),
-                static_cast<std::uint32_t>(operations_.size()), &usesTime_);
-            if (result != LIBERA_OK || !validTextureSlots())
+            // The shader limits what a wire brings, so only a texture slot without a texture is an error.
+            usesTime_ = libera_procedural_pixel_uses_time(&definition_.pixel, definition_.rows.data(), rowCount(definition_));
+            pixelValid_ = validTextureSlots();
+            if (!pixelValid_)
             {
-                pixelValid_ = false;
-                return result == LIBERA_OK ? LIBERA_INVALID_ARGUMENT : result;
+                return LIBERA_INVALID_ARGUMENT;
             }
-            pixelValid_ = true;
         }
         dirty = first_ || valuesChanged || (usesTime_ != 0 && time != previousTime_);
         first_ = false; previousTime_ = time;
@@ -246,7 +265,8 @@ public:
         }
         return output.vertices != nullptr ? LIBERA_OK : LIBERA_INVALID_HANDLE;
     }
-    auto operations() const -> const std::vector<LiberaProceduralPixelOperation>& { return operations_; }
+    // The program's rows with the values of the last update, four floats each.
+    auto rows() const -> const std::vector<float>& { return definition_.rows; }
     // Without the steps of a model that has no inputs: its plan holds them.
     auto definition() const -> const Definition& { return definition_; }
     // Why a model is not drawn, for the log of the engine: once, and empty afterwards.
@@ -386,28 +406,38 @@ private:
     }
     auto inputValues(std::size_t index) -> float*
     {
-        if (definition_.kind != 0)
-        {
-            return operations_[index / 3].values + index % 3 * 4;
-        }
         const auto& target = definition_.targets[index];
         auto& step = definition_.steps[target.step];
         return step.operation == geometry_plan::Operation::Sweep ? step.sweep.values : step.modifier.values + target.block * 4;
     }
+    // The lanes of a constant row that an input gives. True when one of them has a new value.
+    auto writeRow(const PixelTarget& target, const std::array<float, 4>& values) -> bool
+    {
+        auto* row = definition_.rows.data() + (definition_.pixel.stepCount * procedural::kPixelStepRows + target.row) * std::size_t{4};
+        auto changed = false;
+        for (auto lane = std::size_t{}; lane < 4; ++lane)
+        {
+            if (target.lanes[lane] < 0) continue;
+            const auto value = values[static_cast<std::size_t>(target.lanes[lane])];
+            changed = changed || std::memcmp(row + lane, &value, sizeof(value)) != 0;
+            row[lane] = value;
+        }
+        return changed;
+    }
     auto validTextureSlots() const -> bool
     {
-        for (const auto& op : operations_)
+        const auto* rows = definition_.rows.data();
+        for (auto step = std::size_t{}; step < definition_.pixel.stepCount; ++step)
         {
-            if (op.kind == LIBERA_PIXEL_TEXTURE_SAMPLE &&
-                (definition_.textureMask & (1u << static_cast<std::uint32_t>(op.values[0]))) == 0)
-            {
-                return false;
-            }
+            const auto* first = rows + step * 8;
+            if (first[0] != static_cast<float>(procedural::PixelOperation::TextureSample)) continue;
+            const auto row = definition_.pixel.stepCount * procedural::kPixelStepRows + static_cast<std::size_t>(-1 - first[3]);
+            const auto slot = static_cast<std::uint32_t>(std::min(std::max(rows[row * 4], 0.0f), static_cast<float>(LIBERA_PIXEL_MAX_TEXTURES - 1)));
+            if ((definition_.textureMask & (1u << slot)) == 0) return false;
         }
         return true;
     }
     Definition definition_;
-    std::vector<LiberaProceduralPixelOperation> operations_;
     geometry_plan::Instance model_;
     State state_ = State::Built; // a model of Point Sets starts as Waiting
     // Point Sets with a curve that moves: a bit for each slot, the sets as last read, and what the plan takes of them.
