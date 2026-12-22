@@ -4224,7 +4224,7 @@
         "Core/Shared/Shaders/Procedural/**",
         "Editor/Views/Procedural/**",
         "Editor/ViewModels/Procedural/**",
-        "Tests/DarkFlameGraph.cs", "Tests/PictureNodeControlTests.cs", "Tests/PictureNodeTests.cs", "Tests/PictureTextureTests.cs",
+        "Tests/DarkFlameGraph.cs", "Tests/PictureNodeControlTests.cs", "Tests/PictureNodeTests.cs", "Tests/PictureTextureTests.cs", "Tests/NoiseCardTests.cs", "Tests/TileCardTests.cs", "Tests/TileCellFixture.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Procedural.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Procedural/LiberaProcedural*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaProceduralGpu.cpp",
