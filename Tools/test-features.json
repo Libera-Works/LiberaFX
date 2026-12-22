@@ -904,6 +904,7 @@
         "Plugins/Unity/Runtime/Interop/LiberaFx.Unity.Internals.cs",
         "Plugins/Unity/Runtime/Interop/LiberaFxNative.cs",
         "Plugins/Unity/Runtime/Interop/LiberaFxNativeTypes.cs",
+        "Plugins/Unity/Runtime/Interop/LiberaFxGameIoEvent.Unity.cs",
         "Plugins/Unity/Runtime/Interop/LiberaFxInstanceSession.cs",
         "Plugins/Unity/Runtime/LiberaFx.Unity.asmdef",
         "Plugins/Unity/Runtime/Assets/LiberaFxEffectAsset.cs",

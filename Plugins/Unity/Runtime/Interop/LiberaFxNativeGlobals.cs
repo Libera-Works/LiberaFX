@@ -77,18 +77,6 @@ namespace LiberaFx.Unity
         public static bool operator !=(LiberaFxGlobalId left, LiberaFxGlobalId right) => !left.Equals(right);
     }
 
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe struct NativeGlobalSignal
-    {
-        internal uint structSize, width;
-        internal fixed byte id[16];
-        internal ulong host;
-        internal double effectTime;
-        internal fixed double values[16];
-        internal fixed double position[3];
-        internal uint properties, reserved;
-    }
-
     // liberafx/GlobalGameIo.h
     internal static unsafe class NativeGlobals
     {
