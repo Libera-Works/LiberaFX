@@ -43,6 +43,12 @@ Notes the next release must carry (#366, the repository by feature; remove this 
 - The C interface is split by feature: `liberafx/LiberaFX.h` still includes everything; the parts are `liberafx/<Feature>.h` and `liberafx/renderer/<Renderer>.h`, and the C++ headers the engine plugins use are in `liberafx/engine/<Feature>/` (they may change between versions). Code that included `LbInterop*.h` includes `liberafx/LiberaFX.h` or the entry it needs.
 - Unreal users who linked the plugin from a source checkout run `python Plugins/Unreal/Install-LiberaRuntimeForUnreal.py --project-path <project>.uproject --link` again (was `Runtime/Integrations/Unreal/...`); the old link points at a folder that is gone. The plugin folders inside Unity and Godot projects are unchanged; the files inside them moved to feature folders, with the same `.meta` GUIDs.
 
+Fixes the next release must carry (Finish and Stop, #290 and #369; remove this list once released):
+- **Stop always ends the effect in the call.** While a group that was over still had particles, Stop answered Busy and the effect played on. Unreal: `Stop()` gave a runtime error and nothing stopped, and `Play(true)` kept the old play. Unity: `Stop()` logged a failure (the effect did disappear), and `Play(true)` then started nothing. Godot: only the end by `duration` reported an error. All three: Stop by game tag counted such an effect as stopped while it played on.
+- **`Finish(seconds)` keeps its time.** When the time ran out while a group was over but its particles still lived, the effect stayed in an error (Busy) for good. It now ends: such a group leaves without its Destroy (natural), then On Destroy of the effect fires.
+- **Stop with a Signal name also stops an effect that has not started or has failed.** It returned an error and stopped nothing. Stop now runs no graph any more: Signals and spawns that were still waiting are dropped.
+- C++ hosts only: `GeneratorPool::dropAll` is new. No function of the C interface changed.
+
 ### GitHub prerelease body template
 
 Replace every placeholder with evidence for **this** release; omit inapplicable bullets and never present the template itself as verification. Keep both languages aligned. Link each claimed engine observation to its actual environment and distinguish a build, package inspection and real rendering. Do not carry past observations forward as if they were rerun.

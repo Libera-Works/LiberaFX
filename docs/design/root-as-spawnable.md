@@ -1,7 +1,8 @@
 # One rule for life, end and signals: the root as a Spawnable inside (#369)
 
 Status, 2026-12-22: **R0, R1 and R2 are built** (`Core/tests/Host/ScopeRecordTests.cpp`, `Core/Source/Host/LbScopeRecord.h`,
-`LbSpawnableHostScope.cpp`); R2's times (§5) are not measured yet, and R4 is not built. §2 and §3 were read at 96509bdef, before R1, and name the fields as they were then; a statement without
+`LbSpawnableHostScope.cpp`); R2 executes fewer instructions than the build before R1
+(2 effects of 16 frames: nested groups 0.950, Finish 0.994, CPU particles 0.998, Fireworks 0.973); R4 is not built. §2 and §3 were read at 96509bdef, before R1, and name the fields as they were then; a statement without
 a mark was read in the code, [assumed] was not. The author and the game never see any of this: no graph, file or menu changes.
 
 ## 1. Why
