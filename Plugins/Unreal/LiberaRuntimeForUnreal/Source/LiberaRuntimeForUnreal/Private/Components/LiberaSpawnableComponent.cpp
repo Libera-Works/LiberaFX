@@ -367,13 +367,13 @@ auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
     }
     result = PublishLiberaFrameInputs(*current, *this);
     if (result == liberafx::Result::Ok) result = current->advance(0, 0);
-    DrainEvents();
+    DrainEvents(false); // #290: also the start step's Output Signals come with the next completed advance
     if (HostGeneration != generation) return LastResult;
     if (bForceTerminated) return Report(ELiberaRuntimeResult::Ok);
     for (auto attempt = 0; result == liberafx::Result::QueueRejected && attempt < 16; ++attempt)
     {
         result = current->advance(0, 0);
-        DrainEvents();
+        DrainEvents(false);
         if (HostGeneration != generation) return LastResult;
         if (bForceTerminated) return Report(ELiberaRuntimeResult::Ok);
     }
@@ -400,7 +400,7 @@ auto ULiberaSpawnableComponent::Finish(float seconds) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
-    if (bLoading) return Stop(); // nothing has started that could finish
+    if (bLoading || bSourceInitialAdvancePending) return Stop(); // nothing has started that could finish
     if (!NativeHost) return LastResult = ELiberaRuntimeResult::Ok;
 #if PLATFORM_WINDOWS
     if (DebugState) {
@@ -579,7 +579,7 @@ void ULiberaSpawnableComponent::TickComponent(float deltaTime, ELevelTick tickTy
     if (bLoading)
     {
         // #290: one of the libraries was not bound; the game may have bound it since.
-        if (!SoftLibraryLoad && Package && Package->SoftLibraries != UnboundLibraries) FinishLoading();
+        if (!SoftLibraryLoad && Package && Package->SoftLibraries != AwaitedLibraries) FinishLoading();
         return;
     }
     if (!bIsPlaying || !NativeHost)
@@ -652,7 +652,8 @@ void ULiberaSpawnableComponent::TickComponent(float deltaTime, ELevelTick tickTy
 
 bool ULiberaSpawnableComponent::SharedFrameIsCurrent(liberafx::SpawnableHost* host,uint64 generation) const
 {
-    return NativeHost.Get()==host && HostGeneration==generation && bIsPlaying && !bForceTerminated && !DebugState;
+    // A frame that was queued before SetPaused(true) still completes: Core's clock may have moved with it.
+    return NativeHost.Get()==host && HostGeneration==generation && (bIsPlaying || bPaused) && !bRootFinished && !bForceTerminated && !DebugState;
 }
 void ULiberaSpawnableComponent::PrepareSharedRender(liberafx::SpawnableHost* host, uint64 generation)
 {
@@ -764,38 +765,6 @@ ELiberaRuntimeResult ULiberaSpawnableComponent::Prewarm()
     return ToLiberaResult(LiberaSharedEffects::Prepare(GetWorld(),bytes.GetData(),bytes.Num(),options));
 }
 
-ELiberaRuntimeResult ULiberaSpawnableComponent::BindSoftLibraries(TConstArrayView<uint8> bytes, const liberafx::SpawnablePackage& package,
-    TArray<uint8>& bound)
-{
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    auto paths = TArray<FSoftObjectPath>{};
-    auto error = FString{};
-    const auto result = LiberaBindSoftLibraries(*Package, bytes, package, bound, paths, error);
-    if (result == ELiberaRuntimeResult::Ok) return result;
-    if (paths.IsEmpty())
-    {
-        // Not bound (NotReady: the game may still do it) or not fitting (InvalidArgument: it never will). The message names
-        // the library, its id and the output.
-        if (LastError != error) UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s"), *error);
-        LastError = error;
-        bLoading = result == ELiberaRuntimeResult::NotReady;
-        UnboundLibraries = Package->SoftLibraries;
-        return result;
-    }
-    bLoading = true;
-    LastError = TEXT("Loading the effect's soft Point Set libraries; it plays once they are loaded.");
-    SoftLibraryLoad = UAssetManager::GetStreamableManager().RequestAsyncLoad(paths, FStreamableDelegate::CreateWeakLambda(this, [this]()
-    {
-        if (!Package || !bLoading) return;
-        for (const auto& library : Package->SoftLibraries)
-        {
-            if (auto* loaded = library.Get()) LoadedLibraries.AddUnique(loaded);
-        }
-        FinishLoading();
-    }));
-    return ELiberaRuntimeResult::NotReady;
-}
-
 auto ULiberaSpawnableComponent::Report(ELiberaRuntimeResult result) -> ELiberaRuntimeResult
 {
     LastResult = result;
@@ -805,6 +774,11 @@ auto ULiberaSpawnableComponent::Report(ELiberaRuntimeResult result) -> ELiberaRu
         LastError = FString::Printf(TEXT("%s: %s."), Package ? *Package->GetName() : TEXT("Libera Effect"),
             *StaticEnum<ELiberaRuntimeResult>()->GetNameStringByValue(static_cast<int64>(result)));
     ReportedError = LastError;
+    if (bStarting && !NativeHost)
+    {
+        bFailed = true; // before the event: a handler reads it, and may stop or play again
+        bStarting = false;
+    }
     OnError.Broadcast(result, LastError);
     return result;
 }

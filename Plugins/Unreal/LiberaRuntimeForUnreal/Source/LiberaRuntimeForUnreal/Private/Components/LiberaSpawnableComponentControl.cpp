@@ -34,7 +34,7 @@ auto ULiberaSpawnableComponent::SendSignal(const FString& name) -> ELiberaRuntim
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
-    if (!NativeHost) return Report(ELiberaRuntimeResult::NotReady);
+    if (!NativeHost || bSourceInitialAdvancePending) return Report(ELiberaRuntimeResult::NotReady);
     if (name.IsEmpty()) return Report(ELiberaRuntimeResult::InvalidArgument);
     auto generation = HostGeneration;
     auto utf8Name = FTCHARToUTF8(*name);
@@ -266,7 +266,7 @@ auto ULiberaSpawnableComponent::SetNodeParameters(
         {
             if (attempt) DrainEvents();
             if (NativeHost.Get() != current || HostGeneration != generation) return LastResult;
-            result = current->advance(RealTimeSeconds, 0);
+            result = current->advance(current->timeSnapshot().realTime, 0); // a frame that completes later may have moved it
         }
         if (result != liberafx::Result::Ok) return Report(ToLiberaResult(result));
         auto snapshot = current->timeSnapshot();
@@ -564,7 +564,7 @@ auto ULiberaSpawnableComponent::SendValuedSignal(const FString& name, const TArr
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
-    if (!NativeHost) return Report(ELiberaRuntimeResult::NotReady);
+    if (!NativeHost || bSourceInitialAdvancePending) return Report(ELiberaRuntimeResult::NotReady);
     if (name.IsEmpty() || values.IsEmpty() || values.Num() > 16) return Report(ELiberaRuntimeResult::InvalidArgument);
     if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
 #if PLATFORM_WINDOWS

@@ -1,4 +1,5 @@
 #include "LiberaEffectComponent.h"
+#include "Components/LiberaGameThread.h"
 
 #include "LiberaGpuEffectRuntime.h"
 #include "GameFramework/Actor.h"
@@ -14,7 +15,7 @@ ULiberaEffectComponent::~ULiberaEffectComponent() = default;
 
 auto ULiberaEffectComponent::AttachExecutionDebugger(const FString& invitation) -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (!Package || !PackagePlayback)
     {
         return ELiberaRuntimeResult::NotReady;
@@ -24,7 +25,7 @@ auto ULiberaEffectComponent::AttachExecutionDebugger(const FString& invitation) 
 
 void ULiberaEffectComponent::DetachExecutionDebugger()
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR();
     if (Package && PackagePlayback)
     {
         PackagePlayback->DetachExecutionDebugger();
@@ -44,6 +45,7 @@ void ULiberaEffectComponent::AttachLocalDebugger()
 ULiberaEffectComponent* ULiberaEffectComponent::SpawnEffectAttached(ULiberaSpawnableAsset* EffectPackage,
     USceneComponent* AttachTo, FName SocketName, FVector Location, FRotator Rotation, bool bAutoPlayEffect)
 {
+    LIBERA_GAME_THREAD_OR(nullptr);
     auto* actor = AttachTo ? AttachTo->GetOwner() : nullptr;
     if (!actor) return nullptr;
     auto* effect = NewObject<ULiberaEffectComponent>(actor);
@@ -91,6 +93,7 @@ void ULiberaEffectComponent::OnComponentDestroyed(bool bDestroyingHierarchy)
 
 auto ULiberaEffectComponent::GetState() const -> ELiberaEffectState
 {
+    LIBERA_GAME_THREAD_OR(ELiberaEffectState::Idle);
     if (bStartFailed) return ELiberaEffectState::Failed;
     if (Package) return PackagePlayback ? PackagePlayback->GetState() : ELiberaEffectState::Idle;
     return bGpuStarted ? ELiberaEffectState::Playing : ELiberaEffectState::Idle;
@@ -116,7 +119,7 @@ double ULiberaEffectComponent::GetEffectTime() const
 
 auto ULiberaEffectComponent::Play() -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (bStopping) return LastResult = ELiberaRuntimeResult::Busy;
     if (!IsRegistered()) return LastResult = ELiberaRuntimeResult::NotReady;
     // C++ may have assigned another effect without SetPackage: that one starts.
@@ -128,7 +131,7 @@ auto ULiberaEffectComponent::Play() -> ELiberaRuntimeResult
 
 auto ULiberaEffectComponent::Restart() -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (bStopping) return LastResult = ELiberaRuntimeResult::Busy;
     if (!IsRegistered()) return LastResult = ELiberaRuntimeResult::NotReady;
     return Start();
@@ -187,7 +190,7 @@ auto ULiberaEffectComponent::StartGpuEffect() -> ELiberaRuntimeResult
 
 auto ULiberaEffectComponent::SetPaused(bool bPause) -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (Package && PackagePlayback)
     {
         const auto result = PackagePlayback->SetPaused(bPause);
@@ -206,7 +209,7 @@ auto ULiberaEffectComponent::SetPaused(bool bPause) -> ELiberaRuntimeResult
 
 auto ULiberaEffectComponent::Stop(const FString& SignalName) -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (bStopping) return LastResult = ELiberaRuntimeResult::Busy;
     TGuardValue<bool> stopping(bStopping, true);
     bStartFailed = false;

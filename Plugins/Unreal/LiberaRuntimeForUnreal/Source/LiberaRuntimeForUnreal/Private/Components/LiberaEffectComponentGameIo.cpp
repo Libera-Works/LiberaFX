@@ -1,6 +1,7 @@
 // #290 (docs/design/game-api.md §2.3): the game's properties and Signals by name, and the settings and queries that the
 // package playback has for this component.
 #include "LiberaEffectComponent.h"
+#include "Components/LiberaGameThread.h"
 
 #include "Assets/LiberaAssetOverride.h"
 #include "LiberaSpawnableAsset.h"
@@ -9,22 +10,25 @@
 
 auto ULiberaEffectComponent::SetPropertyFloat(const FString& name, double value) -> ELiberaRuntimeResult
 {
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     return SetPropertyValues(name, {value});
 }
 
 auto ULiberaEffectComponent::SetPropertyBool(const FString& name, bool value) -> ELiberaRuntimeResult
 {
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     return SetPropertyValues(name, {value ? 1.0 : 0.0});
 }
 
 auto ULiberaEffectComponent::SetPropertyColor(const FString& name, FLinearColor color) -> ELiberaRuntimeResult
 {
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     return SetPropertyValues(name, {color.R, color.G, color.B, color.A});
 }
 
 auto ULiberaEffectComponent::GetPropertyValues(const FString& name, TArray<double>& values) const -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     values.Reset();
     return Package && PackagePlayback ? PackagePlayback->GetPropertyValues(name, values) : ELiberaRuntimeResult::NotReady;
 }
@@ -32,6 +36,7 @@ auto ULiberaEffectComponent::GetPropertyValues(const FString& name, TArray<doubl
 auto ULiberaEffectComponent::GetPropertyFloat(const FString& name, double& value) const -> ELiberaRuntimeResult
 {
     value = 0;
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     auto values = TArray<double>{};
     const auto result = GetPropertyValues(name, values);
     if (result != ELiberaRuntimeResult::Ok) return result;
@@ -42,6 +47,8 @@ auto ULiberaEffectComponent::GetPropertyFloat(const FString& name, double& value
 
 auto ULiberaEffectComponent::GetPropertyBool(const FString& name, bool& value) const -> ELiberaRuntimeResult
 {
+    value = false;
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     auto number = 0.0;
     const auto result = GetPropertyFloat(name, number);
     value = number != 0;
@@ -51,6 +58,7 @@ auto ULiberaEffectComponent::GetPropertyBool(const FString& name, bool& value) c
 auto ULiberaEffectComponent::GetPropertyColor(const FString& name, FLinearColor& color) const -> ELiberaRuntimeResult
 {
     color = FLinearColor::Transparent;
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     auto values = TArray<double>{};
     const auto result = GetPropertyValues(name, values);
     if (result != ELiberaRuntimeResult::Ok) return result;
@@ -63,6 +71,7 @@ auto ULiberaEffectComponent::GetPropertyColor(const FString& name, FLinearColor&
 auto ULiberaEffectComponent::GetPropertyLocation(const FString& name, FVector& location) const -> ELiberaRuntimeResult
 {
     location = FVector::ZeroVector;
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     auto values = TArray<double>{}, world = TArray<double>{};
     auto result = GetPropertyValues(name, values);
     if (result != ELiberaRuntimeResult::Ok) return result;
@@ -75,6 +84,7 @@ auto ULiberaEffectComponent::GetPropertyLocation(const FString& name, FVector& l
 auto ULiberaEffectComponent::GetPropertyTransform(const FString& name, FTransform& transform) const -> ELiberaRuntimeResult
 {
     transform = FTransform::Identity;
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     auto values = TArray<double>{}, world = TArray<double>{};
     auto result = GetPropertyValues(name, values);
     if (result != ELiberaRuntimeResult::Ok) return result;
@@ -91,7 +101,7 @@ auto ULiberaEffectComponent::GetPropertyTransform(const FString& name, FTransfor
 
 auto ULiberaEffectComponent::ClearProperty(const FString& name) -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
     return LastResult = PackagePlayback->ClearProperty(name);
 }
@@ -130,7 +140,7 @@ auto ULiberaEffectComponent::GetGameIoPorts() const -> TArray<FLiberaGameIoPort>
 
 auto ULiberaEffectComponent::SetTimeScale(double ratio) -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (!FMath::IsFinite(ratio) || ratio < 0 || ratio > 1000000) return LastResult = ELiberaRuntimeResult::InvalidArgument;
     if (Package && PackagePlayback)
     {
@@ -143,7 +153,7 @@ auto ULiberaEffectComponent::SetTimeScale(double ratio) -> ELiberaRuntimeResult
 
 auto ULiberaEffectComponent::SetSeed(int64 NewSeed) -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (NewSeed < 0 || NewSeed > 0xffffffffll) return LastResult = ELiberaRuntimeResult::InvalidArgument;
     if (Package && PackagePlayback)
     {
@@ -156,7 +166,7 @@ auto ULiberaEffectComponent::SetSeed(int64 NewSeed) -> ELiberaRuntimeResult
 
 auto ULiberaEffectComponent::SetRenderInterpolation(bool bOn) -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     return LastResult = Package && PackagePlayback ? PackagePlayback->SetRenderInterpolation(bOn) : ELiberaRuntimeResult::NotReady;
 }
 
@@ -177,7 +187,7 @@ bool ULiberaEffectComponent::UsesPreparedStorage() const
 
 auto ULiberaEffectComponent::Prewarm() -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     auto* playback = Package ? EnsurePackagePlayback() : nullptr;
     if (!playback) return LastResult = ELiberaRuntimeResult::NotReady;
     // The package playback may play another package now; the pool is made from the settings of the next Play.
@@ -205,31 +215,31 @@ void ULiberaEffectComponent::BakePointSetMeshes()
 
 void ULiberaEffectComponent::SetPointSetPoints(const FString& Slot, const TArray<FVector>& Positions, const TArray<FLinearColor>& Colors)
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR();
     if (auto* playback = EnsurePackagePlayback()) playback->SetPointSetPoints(Slot, Positions, Colors);
 }
 
 void ULiberaEffectComponent::SetEffectOrigin(FVector WorldPosition)
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR();
     if (auto* playback = EnsurePackagePlayback()) playback->SetEffectOrigin(WorldPosition);
 }
 
 void ULiberaEffectComponent::ClearEffectOrigin()
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR();
     if (PackagePlayback) PackagePlayback->ClearEffectOrigin();
 }
 
 void ULiberaEffectComponent::SetCameraView(const FString& View, UCameraComponent* Camera)
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR();
     if (auto* playback = EnsurePackagePlayback()) playback->SetCameraView(View, Camera);
 }
 
 auto ULiberaEffectComponent::SetPropertyValues(const FString& name, const TArray<double>& values) -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
     return LastResult = PackagePlayback->SetPropertyValues(name, values);
 }
@@ -237,14 +247,14 @@ auto ULiberaEffectComponent::SetPropertyValues(const FString& name, const TArray
 auto ULiberaEffectComponent::SetPropertySpatial(const FString& name, ELiberaSpatialValueKind kind,
     const TArray<double>& values) -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
     return LastResult = PackagePlayback->SetPropertySpatial(name, kind, values);
 }
 
 auto ULiberaEffectComponent::SetPropertyLocation(const FString& name, FVector location) -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
     return LastResult = PackagePlayback->SetPropertyLocation(name, location);
 }
@@ -252,7 +262,7 @@ auto ULiberaEffectComponent::SetPropertyLocation(const FString& name, FVector lo
 auto ULiberaEffectComponent::SetPropertyTransform(const FString& name, const FTransform& transform)
     -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
     return LastResult = PackagePlayback->SetPropertyTransform(name, transform);
 }
@@ -285,14 +295,14 @@ FVector ULiberaEffectComponent::EffectLocationToWorld(FVector effectLocation) co
 
 auto ULiberaEffectComponent::SetOwnerMatrix(const TArray<double>& values) -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
     return LastResult = PackagePlayback->SetOwnerMatrix(values);
 }
 
 // #196: valued signals, forwarded to the package playback.
 #define LIBERA_FORWARD_SIGNAL(Call) \
-    check(IsInGameThread()); \
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy); \
     if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady; \
     auto playback = PackagePlayback; \
     auto result = playback->Call; \

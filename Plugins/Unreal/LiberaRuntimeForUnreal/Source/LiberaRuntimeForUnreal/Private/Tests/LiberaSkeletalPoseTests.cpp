@@ -121,6 +121,15 @@ bool FLiberaSkeletalPosePackageTest::RunTest(const FString&)
     {
         return false;
     }
+    // #290: Loading until the sources gave their first poses; Finish and Stop with a Signal cancel there, as Stop.
+    for (const auto finish : {true, false})
+    {
+        TestTrue(TEXT("Loading before the first poses"), effect->GetState() == ELiberaEffectState::Loading);
+        TestEqual(TEXT("A Signal while loading is not kept"), effect->SendSignal(TEXT("any")), ELiberaRuntimeResult::NotReady);
+        TestEqual(TEXT("Cancel"), finish ? effect->Finish() : effect->Stop(TEXT("any")), ELiberaRuntimeResult::Ok);
+        TestTrue(TEXT("Cancelled: Idle"), effect->GetState() == ELiberaEffectState::Idle && !effect->IsComponentTickEnabled());
+        if (!TestEqual(TEXT("Play again"), effect->Play(), ELiberaRuntimeResult::Ok)) return false;
+    }
     // One game frame (#256): the component tick, the post-actor tick that advances the shared simulation and presents
     // the draws, then the render thread.
     auto tick = [&]()

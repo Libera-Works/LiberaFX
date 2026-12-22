@@ -3,7 +3,10 @@
 #include "Transport/LiberaSharedEffectWorld.h"
 #include "LiberaSpawnableComponent.h"
 #include "LiberaSpawnableComponentPrivate.h"
+#include "Engine/AssetManager.h"
 #include "Engine/StreamableManager.h"
+#include "LiberaLibraryAsset.h"
+#include "LiberaLibraryBinding.h"
 
 auto ULiberaSpawnableComponent::GetState() const -> ELiberaEffectState
 {
@@ -11,9 +14,10 @@ auto ULiberaSpawnableComponent::GetState() const -> ELiberaEffectState
     if (bLoading) return ELiberaEffectState::Loading;
     if (!NativeHost) return ELiberaEffectState::Idle;
     if (bRootFinished || bForceTerminated) return ELiberaEffectState::Finished;
+    if (bSourceInitialAdvancePending) return ELiberaEffectState::Loading; // skeletal sources: it starts with their first poses
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    // The debugger's job owns the host while it runs.
-    return !DebugJobPending() && NativeHost->rootEnding() ? ELiberaEffectState::Ending : ELiberaEffectState::Playing;
+    // The debugger's job owns the host while it runs. A handler in the last frame runs before bRootFinished is set.
+    return !DebugJobPending() && (NativeHost->rootEnding() || NativeHost->rootFinished()) ? ELiberaEffectState::Ending : ELiberaEffectState::Playing;
 }
 
 auto ULiberaSpawnableComponent::Play() -> ELiberaRuntimeResult
@@ -53,11 +57,64 @@ auto ULiberaSpawnableComponent::StartHost() -> ELiberaRuntimeResult
     bLoading = bFailed = false;
     LastError.Reset();
     ReportedError.Reset();
+    bStarting = true; // Report sets bFailed; a handler inside CreateHost may stop the effect or play it again
     const auto result = CreateHost();
+    bStarting = false;
     if (bLoading) SetComponentTickEnabled(true);
-    // A handler inside CreateHost may have stopped the effect, which is no failure.
-    else bFailed = result != ELiberaRuntimeResult::Ok && !NativeHost;
     return result;
+}
+
+ELiberaRuntimeResult ULiberaSpawnableComponent::BindSoftLibraries(TConstArrayView<uint8> bytes, const liberafx::SpawnablePackage& package,
+    TArray<uint8>& bound)
+{
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
+    auto paths = TArray<FSoftObjectPath>{};
+    auto error = FString{};
+    const auto result = LiberaBindSoftLibraries(*Package, bytes, package, bound, paths, error);
+    if (result == ELiberaRuntimeResult::Ok) return result;
+    if (paths.IsEmpty())
+    {
+        // Not bound (NotReady: the game may still do it) or not fitting (InvalidArgument: it never will). The message names
+        // the library, its id and the output.
+        if (LastError != error) UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s"), *error);
+        LastError = error;
+        bLoading = result == ELiberaRuntimeResult::NotReady;
+        AwaitedLibraries = Package->SoftLibraries;
+        return result;
+    }
+    const auto cannotLoad = [this](int32 slot)
+    {
+        bLoading = false;
+        LastError = FString::Printf(TEXT("%s: the soft Point Set library %s cannot be loaded. Check Soft Libraries[%d] and that the build has it, then play again."),
+            *Package->GetName(), *Package->SoftLibraries[slot].ToString(), slot);
+    };
+    bLoading = true;
+    AwaitedLibraries = Package->SoftLibraries;
+    LastError = TEXT("Loading the effect's soft Point Set libraries; it plays once they are loaded.");
+    SoftLibraryLoad = UAssetManager::GetStreamableManager().RequestAsyncLoad(paths, FStreamableDelegate::CreateWeakLambda(this, [this, cannotLoad]()
+    {
+        if (!Package || !bLoading) return;
+        const auto missing = Package->SoftLibraries.IndexOfByPredicate([](const auto& library) { return !library.IsNull() && !library.Get(); });
+        if (missing != INDEX_NONE && Package->SoftLibraries == AwaitedLibraries) // else the game bound another one meanwhile
+        {
+            cannotLoad(missing);
+            SoftLibraryLoad.Reset();
+            Fail(ELiberaRuntimeResult::InvalidArgument);
+            OnSharedFrameCompleted.Broadcast();
+            return;
+        }
+        for (const auto& library : Package->SoftLibraries)
+        {
+            if (auto* loaded = library.Get()) LoadedLibraries.AddUnique(loaded);
+        }
+        FinishLoading();
+    }));
+    if (!SoftLibraryLoad) // the streamable manager took none of the paths
+    {
+        cannotLoad(Package->SoftLibraries.IndexOfByPredicate([](const auto& library) { return !library.IsNull() && !library.Get(); }));
+        return ELiberaRuntimeResult::InvalidArgument;
+    }
+    return ELiberaRuntimeResult::NotReady;
 }
 
 void ULiberaSpawnableComponent::FinishLoading()
@@ -82,7 +139,8 @@ auto ULiberaSpawnableComponent::Stop(const FString& SignalName) -> ELiberaRuntim
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (bStopping) return ELiberaRuntimeResult::Busy;
-    if (!SignalName.IsEmpty() && NativeHost)
+    bStarting = false;
+    if (!SignalName.IsEmpty() && NativeHost && !bSourceInitialAdvancePending) // while Loading it is a plain Stop
     {
         if (bRootFinished || bForceTerminated) return LastResult = ELiberaRuntimeResult::Ok;
         if (DebugState) return ELiberaRuntimeResult::Busy; // as every Signal that has a value

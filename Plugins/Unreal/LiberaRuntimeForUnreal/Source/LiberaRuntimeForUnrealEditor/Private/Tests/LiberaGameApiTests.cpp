@@ -4,6 +4,7 @@
 #include "LiberaLibraryAsset.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaTestSkip.h"
+#include "Async/Async.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "Misc/AutomationTest.h"
@@ -108,6 +109,87 @@ static void PlayAndPause(FGameScene& scene, ULiberaSpawnableAsset* asset)
         TEXT("Restart plays from 0"));
 }
 
+// The start step publishes the Output Property "tint": it comes with the first frame, never inside Play or Restart.
+static void StartStep(FGameScene& scene, ULiberaSpawnableAsset* asset)
+{
+    scene.Place(asset);
+    auto* effect = scene.Effect;
+    auto& changed = scene.Listener->Changed;
+    auto restarted = ELiberaRuntimeResult::NotReady;
+    auto inside = 0;
+    scene.Listener->OnAnyProperty = [&]
+    {
+        if (changed.Num() != 1) return;
+        restarted = effect->Restart();
+        inside = changed.Num() - 1;
+    };
+    ON_SCOPE_EXIT { scene.Listener->OnAnyProperty = nullptr; };
+    if (!scene.Play()) return;
+    scene.Check(changed.IsEmpty(), TEXT("What the start step publishes does not come inside Play"));
+    scene.Step();
+    scene.Check(changed.Num() == 1 && inside == 0 && restarted == kLbOk, TEXT("It comes with the first step, and not inside a handler's Restart"));
+    scene.Step();
+    scene.Check(changed.Num() == 2 && effect->IsPlaying(), TEXT("The new play tells its own, one step later"));
+}
+
+// The shared simulation advances on a task while the game goes on (#256). A frame in flight completes although the game
+// pauses meanwhile, so a shorter frame after the pause goes on from there.
+static void PausesInFlight(FGameScene& scene, ULiberaSpawnableAsset* asset)
+{
+    scene.Place(asset);
+    auto* effect = scene.Effect;
+    effect->bUseSharedSimulation = true;
+    const auto start = [&](double seconds)
+    {
+        scene.World->bInTick = true;
+        effect->TickComponent(static_cast<float>(seconds), LEVELTICK_All, &effect->PrimaryComponentTick);
+        FWorldDelegates::OnWorldPostActorTick.Broadcast(scene.World, LEVELTICK_All, static_cast<float>(seconds));
+        scene.World->bInTick = false;
+    };
+    const auto complete = [&]
+    {
+        FWorldDelegates::OnWorldPreSendAllEndOfFrameUpdates.Broadcast(scene.World);
+        FlushRenderingCommands();
+    };
+    if (!scene.Play()) return;
+    start(4 * kLbStep);
+    scene.Check(effect->GetEffectTime() == 0, TEXT("The frame is in flight"));
+    scene.Check(effect->SetPaused(true) == kLbOk && effect->IsPaused(), TEXT("Pause meanwhile"));
+    complete();
+    scene.Check(effect->IsPaused() && FMath::IsNearlyEqual(effect->GetEffectTime(), 4 * kLbStep, 1e-5), TEXT("The frame completes"));
+    scene.Step(2);
+    scene.Check(FMath::IsNearlyEqual(effect->GetEffectTime(), 4 * kLbStep, 1e-5), TEXT("Then the time stands still"));
+    scene.Check(effect->SetPaused(false) == kLbOk, TEXT("Resume"));
+    start(kLbStep);
+    complete();
+    scene.Check(effect->GetState() == ELiberaEffectState::Playing && scene.Listener->Errors.IsEmpty() &&
+            FMath::IsNearlyEqual(effect->GetEffectTime(), 5 * kLbStep, 1e-5),
+        *FString::Printf(TEXT("A shorter frame goes on (%s)"), *effect->LastError));
+    effect->Stop();
+}
+
+// From another thread a call does nothing, returns Busy and says so in the log.
+static void Threads(FGameScene& scene, ULiberaSpawnableAsset* asset)
+{
+    scene.Place(asset);
+    auto* effect = scene.Effect;
+    const auto elsewhere = [](TFunction<ELiberaRuntimeResult()> call) { return Async(EAsyncExecution::Thread, MoveTemp(call)).Get(); };
+    for (const auto* name : {TEXT("Play"), TEXT("SendSignal"), TEXT("SetPropertyFloat"), TEXT("SetPaused"), TEXT("Stop")})
+        scene.Test.AddExpectedMessage(FString::Printf(TEXT("%s was called from another thread"), name), ELogVerbosity::Warning,
+            EAutomationExpectedMessageFlags::Contains, 1);
+    scene.Check(elsewhere([effect] { return effect->Play(); }) == ELiberaRuntimeResult::Busy && effect->GetState() == ELiberaEffectState::Idle,
+        TEXT("Play from another thread"));
+    if (!scene.Play()) return;
+    scene.Check(elsewhere([effect] { return effect->SendSignal(TEXT("trigger")); }) == ELiberaRuntimeResult::Busy &&
+            elsewhere([effect] { return effect->SetPropertyFloat(TEXT("position"), 1); }) == ELiberaRuntimeResult::Busy &&
+            elsewhere([effect] { return effect->SetPaused(true); }) == ELiberaRuntimeResult::Busy &&
+            elsewhere([effect] { return effect->Stop(); }) == ELiberaRuntimeResult::Busy,
+        TEXT("Other calls from another thread"));
+    scene.Step();
+    scene.Check(effect->IsPlaying() && !effect->IsPaused() && scene.Listener->Heard.IsEmpty() && scene.Listener->Errors.IsEmpty(),
+        TEXT("They did nothing"));
+}
+
 static void Names(FGameScene& scene, ULiberaSpawnableAsset* asset)
 {
     scene.Place(asset);
@@ -195,9 +277,18 @@ static void Finishes(FGameScene& scene, ULiberaSpawnableAsset* rockets, ULiberaS
     if (!scene.Play()) return;
     scene.Step(60);
     scene.Check(effect->SendSignal(TEXT("hit")) == kLbOk && effect->IsPlaying(), TEXT("The effect takes the Signal"));
+    // Its handler runs in the last frame: Ending, not yet Finished. A pause there does not stay on the finished effect.
+    auto last = ELiberaEffectState::Idle;
+    scene.Listener->OnAnySignal = [&](const FLiberaGameIoEvent&)
+    {
+        last = effect->GetState();
+        effect->SetPaused(true);
+    };
     for (frames = 0; effect->GetState() != ELiberaEffectState::Finished && frames < 120; ++frames) scene.Step();
     scene.Check(effect->GetState() == ELiberaEffectState::Finished && scene.Listener->Heard == TArray<FString>{TEXT("finished")},
         TEXT("It ends, and its last Output Signal arrives"));
+    scene.Listener->OnAnySignal = nullptr;
+    scene.Check(last == ELiberaEffectState::Ending && !effect->IsPaused(), TEXT("Ending in the last frame's handler, not paused after it"));
 
     // What Finish causes does not come inside the call either.
     scene.Place(launch);
@@ -238,6 +329,31 @@ static void ForcesAGroup(FGameScene& scene, const FString& directory)
     scene.Check(values.Num() == 2 && values[0] == values[1], TEXT("Only the first outer instance and the one inside it are heard"));
     scene.Step();
     scene.Check(values.Num() == 2 && effect->IsPlaying(), TEXT("The effect goes on"));
+
+    // A handler forces instance 1 and restarts: the new play has an instance 1 of its own, whose reports arrive.
+    scene.Place(asset);
+    effect = scene.Effect;
+    auto restarted = ELiberaRuntimeResult::NotReady;
+    auto heard = 0;
+    scene.Listener->OnAnySignal = [&](const FLiberaGameIoEvent&)
+    {
+        ++heard;
+        if (restarted != ELiberaRuntimeResult::NotReady) return;
+        restarted = effect->ForceTerminateChild(outer, 1);
+        if (restarted == kLbOk) restarted = effect->Restart();
+    };
+    if (!scene.Play()) return;
+    for (auto play = 0; play < 2; ++play)
+    {
+        scene.Check(effect->SetPropertyFloat(TEXT("Life"), 10) == kLbOk, TEXT("How long the instances live"));
+        scene.Step();
+        scene.Check(effect->SendSignalFloat(TEXT("Go"), 1) == kLbOk, TEXT("One outer instance"));
+        scene.Step(2);
+        heard = 0;
+        scene.Check(effect->SendSignal(TEXT("Ping")) == kLbOk, TEXT("Both report"));
+        scene.Step();
+        scene.Check(restarted == kLbOk && heard == play + 1, *FString::Printf(TEXT("Play %d: %d report(s) heard"), play, heard));
+    }
 }
 
 static void Fails(FGameScene& scene, ULiberaSpawnableAsset* asset)
@@ -249,6 +365,15 @@ static void Fails(FGameScene& scene, ULiberaSpawnableAsset* asset)
     scene.Check(effect->GetGameIoPorts().IsEmpty(), TEXT("No Signals and Properties without a package"));
     effect->Package = NewObject<ULiberaSpawnableAsset>();
     scene.Check(effect->Play() != kLbOk && effect->GetState() == ELiberaEffectState::Failed && !effect->LastError.IsEmpty(), TEXT("An empty package: Failed"));
+    auto seen = ELiberaEffectState::Idle;
+    scene.Listener->OnAnyError = [&]
+    {
+        seen = effect->GetState();
+        effect->Stop();
+    };
+    scene.Check(effect->Play() != kLbOk && seen == ELiberaEffectState::Failed && effect->GetState() == ELiberaEffectState::Idle,
+        TEXT("An Error handler reads Failed, and its Stop holds"));
+    scene.Listener->OnAnyError = nullptr;
     effect->Package = asset;
     scene.Check(scene.Play() && effect->GetState() == ELiberaEffectState::Playing && effect->LastError.IsEmpty(), TEXT("Another package plays"));
 }
@@ -300,6 +425,9 @@ bool FLiberaGameApiTest::RunTest(const FString&)
     auto* launch = scene.Read(FPaths::Combine(finish, TEXT("finish-launch.lfxp")));
     if (!asset || !rockets || !launch) return false;
     PlayAndPause(scene, asset);
+    StartStep(scene, asset);
+    PausesInFlight(scene, asset);
+    Threads(scene, asset);
     Names(scene, asset);
     Stops(scene, asset);
     Finishes(scene, rockets, launch);

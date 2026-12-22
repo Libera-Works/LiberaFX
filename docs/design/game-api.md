@@ -239,7 +239,7 @@ the point in 1.2. C ABI names start with `libera_spawnable_host_` unless the fun
 - Play on something already playing does nothing, where today it restarts. Restart has its own name, so the bool
   argument goes, and a repeated Play from a state machine cannot cut an effect short.
 - Stop on a Finished effect makes it Idle and lets go of its last values and statistics. Stop with a Signal leaves it Finished,
-  because nobody is there to take the Signal. Finish while Loading cancels the wait, as Stop does: nothing has started.
+  because nobody is there to take the Signal. Finish while Loading cancels the wait, as Stop does, with a Signal name too: nothing has started.
 - `ForceTerminate` goes from the engine components: for the game it is Stop. Core keeps it for the graph's Force nodes
   and the C ABI.
 - Godot's `duration` goes: use Life Time in the effect, or call Finish.
@@ -413,7 +413,7 @@ foreach (var effect in LiberaFxGameTags.Find(new[] { "Crowd" })) {
   effects advance (1.2) is seen this frame, after it next frame. The safe place is the ordinary update: an actor tick
   in `TG_PrePhysics`, `Update`, `_process`.
 - **Events** come on the main thread. Output Signals and changed Output Properties arrive **with the next completed
-  advance** in all engines, whatever caused them: `SendSignal`, `Finish`, an End request, `DispatchSignal`. No exception. A handler is then never called from inside the game's own call, which removes
+  advance** in all engines, whatever caused them: `SendSignal`, `Finish`, an End request, `DispatchSignal`, and the start step of `Play` and `Restart`. No exception. A handler is then never called from inside the game's own call, which removes
   a class of re-entrancy. Cost: an answer is up to a frame later.
 - **Calls from inside a handler** are allowed: Stop, Play, Restart, destroying the object, properties and Signals.
   An `action.*` script handler still refuses Signals (`Busy`), as today.
@@ -421,8 +421,9 @@ foreach (var effect in LiberaFxGameTags.Find(new[] { "Crowd" })) {
   arrived. Properties, tags, time scale and flags are kept; a Signal is `NotReady`; Stop cancels. All three engines
   behave alike. A soft library that the package declares and nobody has bound yet is Loading too, because the game may
   still bind it; the effect starts once it is bound. So that nobody waits without knowing why, `LastError` names the
-  library at once and one warning goes to the log. What can never load is Failed at once: a missing or broken package, or
-  a bound library that lacks what the effect needs.
+  library at once and one warning goes to the log. An effect that reads a skeletal mesh is Loading until
+  its first advance, because the poses arrive with the frame. What can never load is Failed at once: a missing or broken
+  package, a bound library whose asset cannot be loaded, or one that lacks what the effect needs.
 - **A stopped or finished effect.** Finish and Pause do nothing, Stop only makes a finished one Idle (§2.3), and all return `Ok`: safe to repeat.
   Signals return `NotReady`. Properties are kept for the next Play.
 - **A destroyed object.** The engine's own rule: a null or invalid object in Unreal, Unity's destroyed object, a freed

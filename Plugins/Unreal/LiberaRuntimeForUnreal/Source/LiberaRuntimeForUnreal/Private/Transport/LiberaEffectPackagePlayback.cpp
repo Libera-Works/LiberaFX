@@ -1,4 +1,5 @@
 #include "LiberaEffectComponent.h"
+#include "Components/LiberaGameThread.h"
 
 #include "LiberaSpawnableAsset.h"
 #include "LiberaGpuEffectRuntime.h"
@@ -6,7 +7,7 @@
 
 auto ULiberaEffectComponent::SetPackage(ULiberaSpawnableAsset* newPackage) -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (bStopping)
     {
         return ELiberaRuntimeResult::Busy;
@@ -103,13 +104,13 @@ void ULiberaEffectComponent::SyncSettings()
 
 void ULiberaEffectComponent::ReportOwnerDiscontinuity(const FTransform& Previous, const FTransform& New, int32 Kind)
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR();
     if (Package && PackagePlayback) PackagePlayback->ReportOwnerDiscontinuity(Previous, New, Kind);
 }
 
 void ULiberaEffectComponent::ReportOwnerJump(int32 Kind)
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR();
     if (Package && PackagePlayback) PackagePlayback->ReportOwnerJump(Kind);
 }
 
@@ -126,14 +127,14 @@ void ULiberaEffectComponent::SyncPackageState()
 
 int64 ULiberaEffectComponent::GetPackageDebuggerGeneration() const
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(0);
     return PackagePlayback ? PackagePlayback->GetDebuggerGeneration() : 0;
 }
 
 auto ULiberaEffectComponent::AttachPackageDebugger(int64 generation, FGuid containerId,
     int64 instanceId, const FString& invitation) -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (!PackagePlayback) return ELiberaRuntimeResult::NotReady;
     auto result = PackagePlayback->AttachExecutionDebugger(generation, containerId, instanceId, invitation);
     SyncPackageState();
@@ -143,7 +144,7 @@ auto ULiberaEffectComponent::AttachPackageDebugger(int64 generation, FGuid conta
 auto ULiberaEffectComponent::SetNodeParameters(
     const liberafx::host::ParameterDeltaUpdate* updates, std::size_t updateCount) -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (!Package || !PackagePlayback)
     {
         return LastResult = ELiberaRuntimeResult::NotReady;
@@ -222,7 +223,7 @@ void ULiberaEffectComponent::ForwardError(ELiberaRuntimeResult result, const FSt
 
 auto ULiberaEffectComponent::Finish(float seconds) -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::Ok; // nothing plays that could finish
     auto playback = PackagePlayback;
     auto result = playback->Finish(seconds);
@@ -232,7 +233,7 @@ auto ULiberaEffectComponent::Finish(float seconds) -> ELiberaRuntimeResult
 
 auto ULiberaEffectComponent::ForceTerminateChild(FGuid containerId, int64 instanceId) -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
     auto playback = PackagePlayback;
     auto result = playback->ForceTerminateChild(containerId, instanceId);
@@ -242,7 +243,7 @@ auto ULiberaEffectComponent::ForceTerminateChild(FGuid containerId, int64 instan
 
 auto ULiberaEffectComponent::NotifyEndRequest(FGuid userSignalNodeId) -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
     auto playback = PackagePlayback;
     auto result = playback->NotifyEndRequest(userSignalNodeId);
@@ -253,7 +254,7 @@ auto ULiberaEffectComponent::NotifyEndRequest(FGuid userSignalNodeId) -> ELibera
 auto ULiberaEffectComponent::NotifyChildEndRequest(FGuid containerId, int64 instanceId,
     FGuid userSignalNodeId) -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
     auto playback = PackagePlayback;
     auto result = playback->NotifyChildEndRequest(containerId, instanceId, userSignalNodeId);
@@ -263,7 +264,7 @@ auto ULiberaEffectComponent::NotifyChildEndRequest(FGuid containerId, int64 inst
 
 auto ULiberaEffectComponent::DispatchNodeSignal(FGuid nodeId) -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
     auto playback = PackagePlayback;
     auto result = playback->DispatchSignal(nodeId);
@@ -273,7 +274,7 @@ auto ULiberaEffectComponent::DispatchNodeSignal(FGuid nodeId) -> ELiberaRuntimeR
 
 auto ULiberaEffectComponent::SendSignal(const FString& name) -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
     auto playback = PackagePlayback;
     auto result = playback->SendSignal(name);
@@ -283,7 +284,7 @@ auto ULiberaEffectComponent::SendSignal(const FString& name) -> ELiberaRuntimeRe
 
 auto ULiberaEffectComponent::GetInstanceTarget(FGuid containerId, int64 instanceId, int64& generation) -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     generation = 0;
     return Package && PackagePlayback ? PackagePlayback->GetInstanceTarget(containerId, instanceId, generation)
         : ELiberaRuntimeResult::NotReady;
@@ -292,7 +293,7 @@ auto ULiberaEffectComponent::GetInstanceTarget(FGuid containerId, int64 instance
 auto ULiberaEffectComponent::SetInstanceProperty(int64 generation, FGuid containerId, int64 instanceId,
     const FString& name, const TArray<double>& values) -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     return Package && PackagePlayback ? PackagePlayback->SetInstanceProperty(generation, containerId, instanceId, name, values)
         : ELiberaRuntimeResult::NotReady;
 }
@@ -300,7 +301,7 @@ auto ULiberaEffectComponent::SetInstanceProperty(int64 generation, FGuid contain
 auto ULiberaEffectComponent::GetInstanceProperty(int64 generation, FGuid containerId, int64 instanceId,
     const FString& name, TArray<double>& values) -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     values.Reset();
     return Package && PackagePlayback ? PackagePlayback->GetInstanceProperty(generation, containerId, instanceId, name, values)
         : ELiberaRuntimeResult::NotReady;
@@ -309,7 +310,7 @@ auto ULiberaEffectComponent::GetInstanceProperty(int64 generation, FGuid contain
 auto ULiberaEffectComponent::FireInstanceSignal(int64 generation, FGuid containerId, int64 instanceId,
     const FString& name) -> ELiberaRuntimeResult
 {
-    check(IsInGameThread());
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (!Package || !PackagePlayback) return ELiberaRuntimeResult::NotReady;
     auto playback = PackagePlayback;
     auto result = playback->FireInstanceSignal(generation, containerId, instanceId, name);

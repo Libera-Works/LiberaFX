@@ -492,7 +492,7 @@ public:
     FOnLiberaError OnError;
 
     ELiberaEffectState GetState() const;
-    bool IsPaused() const { return bPaused; }
+    bool IsPaused() const { return bPaused && !bRootFinished && !bForceTerminated; }
     // From 0; goes on when paused; nothing when it plays already. Loading (LiberaSpawnableComponentPlayback.cpp) is Ok.
     ELiberaRuntimeResult Play();
     ELiberaRuntimeResult Restart();
@@ -791,9 +791,10 @@ private:
     bool bLoading = false;
     bool bPaused = false;
     bool bFailed = false;
+    bool bStarting = false; // an error now means that the effect cannot start
     bool bGameIoWaiting = false;
-    // The asset's Soft Libraries when one of them was not bound: another set is tried at once.
-    TArray<TSoftObjectPtr<ULiberaLibraryAsset>> UnboundLibraries;
+    // The asset's Soft Libraries that a Loading effect waits for: another set is tried at once.
+    TArray<TSoftObjectPtr<ULiberaLibraryAsset>> AwaitedLibraries;
     FString ReportedError; // LastError as last broadcast
     ELiberaRuntimeResult NotifyEndRequestScope(FGuid containerId, int64 instanceId,
         FGuid userSignalNodeId, bool wholeEffect);

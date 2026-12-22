@@ -238,7 +238,7 @@ Input Signal sends that Signal and leaves the end to the effect. `GetState` tell
 | State | Meaning |
 | --- | --- |
 | Idle | Not started, or stopped. |
-| Loading | `Play` was called and a soft library is not bound or not loaded yet. The effect starts by itself; `LastError` says what it waits for. |
+| Loading | `Play` was called and a soft library is not bound or not loaded yet, or the effect reads a Skeletal Mesh and waits for its first frame. The effect starts by itself; `LastError` says which library it waits for. A library that is bound but cannot be loaded is Failed. |
 | Playing | It runs, paused or not (`IsPaused`). |
 | Ending | It has been told to finish and still has something alive. |
 | Finished | It ended by itself or after `Finish`. |

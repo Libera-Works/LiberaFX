@@ -163,8 +163,8 @@ struct FLiberaPendingPlayState
 {
     FString Mount, Folder;
     UWorld* World = nullptr;
-    TStrongObjectPtr<ULiberaSpawnableAsset> Effect;
-    TWeakObjectPtr<ULiberaSpawnableComponent> Waiting, Stopped;
+    TStrongObjectPtr<ULiberaSpawnableAsset> Effect, Broken; // Broken: bound to a library that does not exist
+    TWeakObjectPtr<ULiberaSpawnableComponent> Waiting, Stopped, Failing;
     double Deadline = 0;
     int32 FramesAfter = 0;
     ~FLiberaPendingPlayState()
@@ -185,17 +185,21 @@ bool FLiberaPendingPlayCheck::Update()
 {
     auto* waiting = State->Waiting.Get();
     auto* stopped = State->Stopped.Get();
-    if (!Test->TestTrue(TEXT("Both components live"), waiting && stopped)) return true;
-    if (!waiting->bIsPlaying && State->FramesAfter == 0)
+    auto* failing = State->Failing.Get();
+    if (!Test->TestTrue(TEXT("The components live"), waiting && stopped && failing)) return true;
+    if ((!waiting->bIsPlaying || failing->GetState() == ELiberaEffectState::Loading) && State->FramesAfter == 0)
     {
         if (FPlatformTime::Seconds() < State->Deadline) return false;
-        Test->AddError(FString::Printf(TEXT("The effect that was not stopped never played: %s"), *waiting->LastError));
+        Test->AddError(FString::Printf(TEXT("The effect that was not stopped never played (%s), or the missing library never failed (%s)"),
+            *waiting->LastError, *failing->LastError));
         return true;
     }
     if (++State->FramesAfter < 10) return false; // the stopped one's load would have completed in the same frames
     Test->TestFalse(TEXT("An effect stopped while loading does not play"), stopped->bIsPlaying);
     Test->TestTrue(TEXT("It is Idle"), stopped->GetState() == ELiberaEffectState::Idle);
     Test->TestNull(TEXT("It has no instance"), stopped->GetNativeHostForFields());
+    Test->TestTrue(FString::Printf(TEXT("A library that cannot be loaded: Failed, and it is named (%s)"), *failing->LastError),
+        failing->GetState() == ELiberaEffectState::Failed && failing->LastError.Contains(TEXT("/Game/LiberaMissing/Shapes")));
     waiting->Stop();
     stopped->Stop();
     return true;
@@ -253,20 +257,26 @@ bool FLiberaLibraryPendingStopTest::RunTest(const FString&)
     state->World = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
     if (!TestNotNull(TEXT("Isolated game world"), state->World)) return false;
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(state->World);
-    auto spawn = [&]
+    auto spawn = [&](ULiberaSpawnableAsset* asset)
     {
         auto* actor = state->World->SpawnActor<AActor>();
         auto* component = NewObject<ULiberaSpawnableComponent>(actor);
         component->bAutoPlay = false;
-        component->Package = effect;
+        component->Package = asset;
         actor->AddInstanceComponent(component);
         component->RegisterComponent();
         TestEqual(*FString::Printf(TEXT("Play waits for the library (%s)"), *component->LastError), component->Play(), ELiberaRuntimeResult::Ok);
         TestTrue(TEXT("It is Loading"), component->GetState() == ELiberaEffectState::Loading);
         return component;
     };
-    state->Stopped = spawn();
-    state->Waiting = spawn();
+    state->Stopped = spawn(effect);
+    state->Waiting = spawn(effect);
+    AddExpectedMessage(TEXT("/Game/LiberaMissing/Shapes"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, -1); // the engine's own
+    auto* broken = NewObject<ULiberaSpawnableAsset>();
+    state->Broken.Reset(broken);
+    if (!TestEqual(TEXT("Accept the effect again"), broken->SetPackageBytes(soft), ELiberaRuntimeResult::Ok)) return false;
+    broken->SoftLibraries = {TSoftObjectPtr<ULiberaLibraryAsset>(FSoftObjectPath(TEXT("/Game/LiberaMissing/Shapes.Shapes")))};
+    state->Failing = spawn(broken);
     TestEqual(TEXT("Stop while loading"), state->Stopped->Stop(), ELiberaRuntimeResult::Ok);
     state->Deadline = FPlatformTime::Seconds() + 60;
     ADD_LATENT_AUTOMATION_COMMAND(FLiberaPendingPlayCheck(this, state));
