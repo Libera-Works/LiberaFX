@@ -210,9 +210,8 @@ Procedural Materials of sprites and models in their links:
 - A parameter of a material without a link reads the attribute with its own name and number of values. When there is none,
   compiling refuses it and names the parameter. It never reads a word by its number, and never 0 without a message. A metaball's
   material can have no such parameter. (Ribbons still read 0; this comes with their part.)
-- There is no reader for the old slot numbers. Compiling refuses them and names `Tools/Convert-ProceduralGraphs.py`, which turns
-  0, 1 and 2 into Custom0, Custom1 and Custom2. A link that takes several numbers at once is refused by the script: it needs one
-  Float2 or Float3 attribute.
+- There is no reader for the old slot numbers. Compiling refuses them, and the attribute is chosen again by its name. A link that took
+  several numbers at once needs one Float2 or Float3 attribute.
 
 Still open: Render Particle Custom and material values by name on GPU ribbons (the rest of b, after #341). Then Custom0..2 leave the
 fixed list (c): the topology kernels copy them from the record for a ribbon's material, so ribbons must read names first. A CPU
@@ -432,8 +431,8 @@ Before the first release we keep every format at version 1 and have no readers f
 - **Projects (`.lfxproj`):** open without a change. The listed fixed attributes are ignored if the type is right;
   `Custom0..2` in the list become named attributes with the same name, and graphs already read them by name. This is the
   normal rule for named attributes, not a reader for an old form.
-- **The one thing to convert** is a slot number in a GPU renderer: in a Render Particle Custom node and in a material link. Run
-  `Tools/Convert-ProceduralGraphs.py` once (question 1). No bundled sample or past asset has one (searched by its type id).
+- **The one thing to choose again** is a slot number in a GPU renderer: in a Render Particle Custom node and in a material link
+  (question 1). No bundled sample or past asset has one (searched by its type id).
 - **Past assets:** the 18 frozen GPU projects are not edited. Their `expected.json` holds the package
   size and hash (in its `info` part), which change; recording them again follows the rules of [past-assets.md](past-assets.md).
 - **Custom engines** that read the buffer themselves must use the new header and the C ABI function. We write this in the

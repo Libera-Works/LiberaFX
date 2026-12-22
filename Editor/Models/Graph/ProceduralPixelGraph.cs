@@ -309,7 +309,7 @@ public static class ProceduralPixelGraph
             if (_registers.TryGetValue(node.Id, out var known)) return known;
             if (Operator(node.Kind) is null)
                 return strict ? throw new InvalidDataException(IsRetiredNoise(node.Kind)
-                    ? $"'{node.Name}' is a noise of an older preview. Convert the file once with Tools/Convert-ProceduralGraphs.py."
+                    ? $"'{node.Name}' is a noise of an older preview, which is gone. Put a Noise or Curl Noise in its place."
                     : UnknownNodes.IsUnknown(node.Kind)
                     ? $"'{node.Name}' is an unknown node: its definition ({node.Kind.Value}) is not installed."
                     : $"'{node.Name}' cannot be used in the graph of a Procedural Texture or Material yet.") : 0u;

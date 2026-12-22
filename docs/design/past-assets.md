@@ -93,7 +93,9 @@ date. Every recorded particle count and position stayed, and the compiled packag
 
 **One Noise card (2026-12-22, #357).** The user allowed this one conversion. The 14 frozen projects with a Fractal were converted with
 `python Tools/Convert-ProceduralGraphs.py Tests/PastAssets`, and got the Seed and Scale of the samples (procedural-textures-2.md, section 3). Their pictures change;
-what `--past-assets` compares did not, so only the package size and hash in `expected.json` are new.
+what `--past-assets` compares did not, so only the package size and hash in `expected.json` are new. The script is deleted now.
+HitMarkFire and HitMarkCritical, frozen the same day, were frozen again from the corrected samples: as converted, the ring of the
+critical mark was gone.
 
 ## What one run does
 

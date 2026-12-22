@@ -13,7 +13,7 @@ public static class RenderParticleCustomSchema
 {
     public const string Slot = "slot", Attribute = "attribute", Type = "type";
     /// <summary>What an older preview saved: a slot number instead of a name.</summary>
-    public const string Converter = "A project saved by an older preview has a number here: convert it once with Tools/Convert-ProceduralGraphs.py.";
+    public const string OldNumber = "A project saved by an older preview has a number here: choose the attribute by its name.";
 
     public static bool Is(GraphNodeKind kind) => kind.Value == RenderGraphSchema.ParticleCustomKind;
 

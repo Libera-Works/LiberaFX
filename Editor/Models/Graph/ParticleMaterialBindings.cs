@@ -129,7 +129,7 @@ public static class ParticleMaterialBindings
         if (indices.Any(c => c < 0 || c >= count)) throw new InvalidDataException("Particle material source component is out of range.");
         var result = indices.Select(c => start + c).ToArray();
         if (gpu && binding.Attribute == "Custom")
-            throw new InvalidDataException("A material link of a GPU renderer names an attribute of the GPU Particle: choose one. " + RenderParticleCustomSchema.Converter);
+            throw new InvalidDataException("A material link of a GPU renderer names an attribute of the GPU Particle: choose one. " + RenderParticleCustomSchema.OldNumber);
         return result;
     }
 }

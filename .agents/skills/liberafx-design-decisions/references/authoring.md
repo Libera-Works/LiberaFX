@@ -2,7 +2,7 @@
 
 ## Versions and formats
 
-- **Before the first official release the tool and the runtimes ship together at the same version** (2026-12-07): no version suffixes in names (`_V2`, `dispatchSignalV9`), no readers or tests for old package or JSON formats. Change the tool and every runtime together and regenerate samples and fixtures.
+- **Before the first official release the tool and the runtimes ship together at the same version** (2026-12-07): no version suffixes in names (`_V2`, `dispatchSignalV9`), no readers or tests for old package or JSON formats. Change the tool and every runtime together and regenerate samples and fixtures. Projects saved with a preview version are not carried over either, and there are no conversion scripts for users (user, 2026-12-22): the message says what to make again, and the release notes name it.
 - **Every format version number stays 1 until RC**, even for breaking changes (2026-12-10).
 - After the first release: authoring files plus the runtime ABI are the compatibility contract; binaries are re-cooked on upgrade, ideally by a bulk converter. Old effects must keep working.
 - **RC gate**: no RC until every change that could touch the package format or ABI is done or has an extension point (chunked format, unknown chunks skipped, capability declarations, extensible ABI structs). After RC only extensions — never a change that forces a new binary or package format. Long-term preservation (#117: unknown nodes kept, dependency manifest, version drift tests) is part of this. Issues labelled after-RC may still be done earlier if they do not break formats (2026-12-13).

@@ -164,7 +164,7 @@ public static class RenderGraphCompilation
                 var name = RenderParticleCustomSchema.Name(custom.Parameters);
                 if (name.Length == 0)
                     throw new InvalidDataException($"'{custom.Name}' in the Render Graph of '{renderer.Name}' has no attribute: choose one of the GPU Particle's. " +
-                        RenderParticleCustomSchema.Converter);
+                        RenderParticleCustomSchema.OldNumber);
                 var type = RenderParticleCustomSchema.TypeOf(custom.Parameters);
                 var portType = RenderParticleCustomSchema.PortType(type)!;
                 nodes.Add(Value(id, portType, custom.Name, custom.X, custom.Y));

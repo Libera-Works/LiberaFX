@@ -164,7 +164,7 @@ there. `NoiseCard.cs` has the rules the compiler shares with the card, `NoisePre
 - **Octaves** go to 16. The card says from which one on a texture of this resolution does not change.
 - A noise read by a Color Ramp costs no extra step for its grey, so the costs of section 1 stay.
 
-**The old noises** in 14 samples and the same 14 past assets were converted once with `Tools/Convert-ProceduralGraphs.py`. All were
+**The old noises** in 14 samples and the same 14 past assets were converted once with a script, which is deleted (2026-12-22, user: projects of a preview are not carried over). All were
 Fractals. Measured on 512 × 512 pictures, 9 cells of the new fBm have the grain of 16 of the old one. The old one got greyer with each octave, the new
 one keeps its contrast, so the script moves the ramp's positions or adds a ramp of greys. These settings were chosen by eye afterwards:
 
@@ -391,7 +391,7 @@ Each stage lands alone with green tests. A letter is one agent's work. Engine sm
 | **E** Editor parts | Picture list, ramp editor with many keys, curve on a card, 2 × 2 tiles, PNG, cost marks (first with made-up numbers) | `Editor/Views/Procedural`, new view files | Nothing |
 | **A + B** join | One merge; measured times set the registers and the two cost borders | | A, B |
 | **C** Displace and Curve | Two nodes, and the ramp with many keys | `ImageNodeCatalog.cs`, `ProceduralResourceSchema.cs`, node JSON, interpreter | A + B |
-| **D** Noise card | The node, presets, seed pin, scroll; the old six noise nodes convert once and go | The same catalogue files, `PixelNoise.lsl` import, `Tools/Convert-ProceduralGraphs.py`, samples | A + B, N |
+| **D** Noise card | The node, presets, seed pin, scroll; the old six noise nodes convert once and go | The same catalogue files, `PixelNoise.lsl` import, samples | A + B, N |
 | **F** Limits | 8,192 textures, `Limits.json`, texts, the docs page | `Limits.json`, `ProceduralResourceSchema.cs`, engine texture creation | A + B |
 | **G** Images | 16 images in one material; Unreal materials are rebuilt once | Snippets, engine binding code, 24 `M_Procedural_*` assets | A + B |
 | **H** Dark flame | The sample, its film and page | Samples, docs | C, D |

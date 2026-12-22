@@ -83,7 +83,6 @@ internal static class CardGraphTests
         OutputRegister = 7, Operations = [Op(Noise), Op(Warp, 0, 1), Op(Ring, 2), Op(Radial), Op(Multiply, 3, 4), Op(Power, 5), Op(Multiply, 6, 1), Op(Noise)]
     };
 
-    // Tools/Test-ConvertProceduralGraphs.py expects the same places for the same stages.
     private static void Layout()
     {
         var graph = ProceduralPixelGraph.FromRecipe(Branched(), Guid.NewGuid());

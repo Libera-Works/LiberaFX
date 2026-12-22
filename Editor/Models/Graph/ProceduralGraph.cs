@@ -67,7 +67,7 @@ public static class ProceduralGraph
         };
         if (old)
             throw new InvalidDataException($"'{node.Name}' was saved by an older preview, which kept Alpha or Additive on the renderer. " +
-                "Convert the file once with Tools/Convert-ProceduralGraphs.py.");
+                "It cannot be read any more: put a new renderer in its place, and choose the blending in its material.");
     }
 
     internal static void RejectRecipe(string name, IReadOnlyList<NodeParameterSnapshot>? parameters)
@@ -75,7 +75,7 @@ public static class ProceduralGraph
         if (parameters?.Any(parameter => parameter is not null && (parameter.Id == StateParameter ||
                 parameter.Id?.StartsWith("stage_", StringComparison.Ordinal) == true)) == true)
             throw new InvalidDataException($"'{name}' was saved by an older preview, which kept its stages as a list. " +
-                "Convert the file once with Tools/Convert-ProceduralGraphs.py.");
+                "It cannot be read any more: make it again as a new node.");
     }
 
     /// <summary>The producer with <paramref name="shown"/> as its result, and only the nodes that make it: its picture.</summary>

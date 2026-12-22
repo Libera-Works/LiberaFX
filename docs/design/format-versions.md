@@ -67,18 +67,18 @@ All of these follow the same rule.
   the package and names the node pack. Rules: [shared-contracts.md](shared-contracts.md) §8.6. A project with bare names
   is converted with `python Tools/Convert-GpuOperatorNames.py <project or folder>`.
 - **Custom attributes in GPU renderers (#225)** are stored by name: `attribute` and `type` in Render Particle Custom,
-  `GpuCustom:<key>` in material links. A slot number there is refused when compiling, and converted with
-  `python Tools/Convert-ProceduralGraphs.py <project or folder>`. CPU renderers store numbers.
+  `GpuCustom:<key>` in material links. A slot number there is refused when compiling: choose the
+  attribute again. CPU renderers store numbers.
 - **Procedural Textures and Materials (#114)** are stored as a child graph of image nodes plus `resolution` (a material
   also `blend`, `emission`, `doubleSided`). Never edited ones have no graph and get the default one when the project
   opens. An image node's `exposed` parameter names the values that are pins of the Texture or Material; a wire to another
-  value is an error. A project that still has the older stage list (`proceduralState`) is refused, and converted with
-  `python Tools/Convert-ProceduralGraphs.py <project or folder>`. The compiled package format did not change.
+  value is an error. A project that still has the older stage list (`proceduralState`) or one of the image
+  noises from before the Noise card (#357) is refused; there is no converter.
 - **Procedural Models (#192)** are stored in the same way: a child graph of geometry nodes (Shape, one node for each
-  modifier, Geometry Result) and no parameters of their own. The same script converts them.
+  modifier, Geometry Result) and no parameters of their own.
 - **Blending belongs to materials (#342).** The renderer cards lost `blendMode` (sprites) and `additive` (GPU ribbon), the
   GPU state's sprite steps `builtin:default-sprite-additive`; render configuration and GPU payload lost the same fields,
-  `LiberaDrawInfo` its `blend`. A project or package with them is refused: convert the project with the script above,
+  `LiberaDrawInfo` its `blend`. A project or package with them is refused: make the card again, and
   export the package again. A material stores `blend` as a name (`alpha`, `additive`, `opaque`, `masked`), and the
   material block (PFX1) as a number in header word 4 (0 to 3); larger numbers are refused. Word 7 is the cutoff of a masked
   material, 0 to 1, and 0 for every other blend (#343); the project saves it when it is masked or not the default 0.5.

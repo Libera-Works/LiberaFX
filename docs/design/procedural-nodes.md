@@ -307,6 +307,7 @@ How to measure (quiet machine, through the local CI's `measure`, always ms per f
   a texture program. Model data changes later, with #192.
 - A one-time script, `Tools/Convert-ProceduralGraphs.py`, rewrites `.lfxproj`, `.lfxgroup` and `.lfxmodule` files. It keeps
   names, values and wires to pins, and it also converts the graphs in the file's edit history. It is run on the bundled samples and deleted at the release.
+  (Deleted 2026-12-22: the user decided that nothing saved with a preview version is carried over.)
 - As built in stage 1: node ids are unique in a document, so the script and every copy give image nodes new ids (a hash
   of the owner's id and the old one). A Particle Param also has a hidden `link` value, the id that renderer links name it
   by. It stays the same in a copy of the material, so a particle wired to the copy keeps its links. From stage 2 on,

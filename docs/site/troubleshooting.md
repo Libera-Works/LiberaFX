@@ -145,42 +145,23 @@ and the pack.
 
 ## A model, material, texture or renderer "was saved by an older preview" {#procedural-graphs}
 
-Two things changed, and the message names the node:
+LIBERA FX is a preview, and projects of older previews are not carried over. The message names the node. Make that part again:
 
-- Procedural Models, Textures and Materials are now saved as a graph of nodes. A project from an older preview
-  version has their stages as a list.
-- Sprite and ribbon renderers no longer have a blend setting: only the material decides how it blends. The script makes the
-  Procedural Material of an additive renderer additive, and gives a renderer without a material a plain additive one. In
-  Unity and Godot, sprites that looked duller than in Unreal now glow as they do there.
+- **Its stages were a list.** Procedural Models, Textures and Materials are now graphs of nodes. Put a new node in place of the old one.
+- **It kept Alpha or Additive on the renderer.** Only the material decides how it blends. Put a new renderer in place of the old one,
+  and choose the blending in its Procedural Material.
+- **It is a noise of an older preview** (Value Noise, Gradient Noise, Cellular, Cell Edges, Fractal, Ridged or Curl). Use
+  [Noise or Curl Noise](procedural-resources.md#noise). Every noise now tiles, so a small Scale repeats: for a coarse
+  noise, use Scale 16 and a Transform UV of 0.1 to 0.2 in front of it.
 
-Convert the project with this script (Python 3). It is in the
-LIBERA FX repository, and the [release page](https://github.com/Libera-Works/LiberaFX/releases) has it as a download that
-runs by itself (leave out `Tools/` then).
-
-```
-python Tools/Convert-ProceduralGraphs.py --dry-run "C:\FX\Source"
-python Tools/Convert-ProceduralGraphs.py "C:\FX\Source"
-```
-
-A package that is refused with "export the effect again" needs only a new export from the converted project.
-
-It takes a file or a folder and converts the undo history too. `--dry-run` lists what would change and writes nothing.
-If it says that the edit history has compressed steps, add `--drop-history`: the effect stays, its undo steps do not.
-Keep a copy of your projects before you convert them. A project whose textures and materials are converted already can be
-converted again for its models.
-
-**Noises.** The script also turns the old image noises (Value Noise, Gradient Noise, Cellular, Cell Edges, Fractal, Ridged and Curl)
-into [Noise and Curl Noise](procedural-resources.md#noise). Their pictures change, because every noise now tiles. The script
-keeps grain, contrast and speed about the same; for a Fractal it moves the positions of the Color Ramp behind it, or adds a
-ramp of greys. Try another **Seed** where you do not like the new picture.
+A package that is refused with "export the effect again" needs only a new export.
 
 ## "A project saved by an older preview has a number here" {#custom-slots}
 
 Renderers of GPU particles now choose a custom attribute by its name, not by the number 0, 1 or 2. This concerns
-**Render Particle Custom** and the links under **Particle values → Material**. Run the script above once: 0, 1 and 2 become
-the attributes `Custom0`, `Custom1` and `Custom2`. CPU particles keep their numbers. If you opened or pasted a single node, choose
-the attribute in its list instead. A material link that took two or three numbers at once cannot be converted: the script
-says which renderer it is. Use one Float2 or Float3 attribute there.
+**Render Particle Custom** and the links under **Particle values → Material**. Choose the attribute in the
+list: 0, 1 and 2 were `Custom0`, `Custom1` and `Custom2`. CPU particles keep their numbers. A material link that took two or
+three numbers at once now needs one Float2 or Float3 attribute.
 
 ## "The material parameter … has no link" {#particle-param-link}
 

@@ -28,12 +28,12 @@ internal static class RenderParticleCustomTests
         Refused(Read("Gone", GpuType.Float), "does not have (it has: Custom0, Custom1, Custom2, Glow, Heat, Hot, Count, Spare)");
         Refused(Read("Count", GpuType.Int), "cannot read whole numbers");
         Refused(Read("Heat", GpuType.Float), "it is Float3");
-        Refused(Node() with { Parameters = [new("slot", "int", JsonSerializer.SerializeToElement(1))] }, "Tools/Convert-ProceduralGraphs.py");
+        Refused(Node() with { Parameters = [new("slot", "int", JsonSerializer.SerializeToElement(1))] }, "choose the attribute by its name");
         Require(RenderParticleCustomSchema.Choices(State().Program).Select(item => item.Id).SequenceEqual(["Custom0", "Custom1", "Custom2", "Glow", "Heat", "Hot", "Spare"]),
             "the list has the named attributes without whole numbers");
 
         Require(ParticleMaterialBindings.GpuAttribute(new("Custom0", GpuType.Float)) == "GpuCustom:15dbd6463a43efe33b8e449f7ac2fa63",
-            "Tools/Convert-ProceduralGraphs.py writes this key (Test-ConvertProceduralGraphs.py has the same number)");
+            "the key of an attribute stays the same: saved projects have it");
 
         // The editor: the list, the pin's type, the wire that no longer fits, a rename, and Undo.
         var gpu = Gpu();

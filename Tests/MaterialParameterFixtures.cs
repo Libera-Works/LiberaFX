@@ -432,7 +432,7 @@ internal static partial class MaterialParameterFixtures
         // #225: a GPU renderer's link names an attribute; an older preview's number is refused with the script that converts it.
         foreach (var renderer in new[] { "gpu-model", "gpu-sprite" })
         {
-            Refused(MaterialParameterList.Current, RendererGraph(renderer, link, Link(link, "Custom", 0)), "Convert-ProceduralGraphs.py");
+            Refused(MaterialParameterList.Current, RendererGraph(renderer, link, Link(link, "Custom", 0)), "choose the attribute by its name");
             Refused(MaterialParameterList.Current, RendererGraph(renderer, link, Link(link, GpuAttribute(new("Gone", GpuType.Float)), 0)), "was removed");
         }
         // Without a link it reads the attribute of its own name, exactly as with a link to it; a name or a number of values that no
