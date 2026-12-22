@@ -189,6 +189,8 @@ what lands. A conflict in any other file, `test-features.json` included, is refu
 ## When something stops in the middle
 
 - One runner: it holds `runner.lock` open, and the system frees it when the process ends, however it ends.
+- The runner waits for `queue.lock` as long as it takes and logs it once a minute; a command gives up after `lockMinutes` (2). On 2026-12-23 the
+  runner had that limit too, and the result of a try was lost.
 - A run counts only when its candidate file was written, at the very end. On start, requests in `testing` or `running` without one go back
   to `waiting` and everything is run again.
 - If the branch had moved but the state was not written yet, the branch contains the candidate, and the runner marks it landed.

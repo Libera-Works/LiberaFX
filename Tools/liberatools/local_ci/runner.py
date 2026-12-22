@@ -291,6 +291,7 @@ def run(ci: Ci, once: bool = False) -> None:
     """Works until `stop`. once: until the queue is empty, without waiting for more requests. When a landing or somebody else
     changes the runner's own scripts, a new runner takes over between two runs: this process has the old ones in memory, and a
     script it still has to load would come from the new ones."""
+    ci.patient = True
     (ci.root / 'stop').unlink(missing_ok=True)
     loaded = own_files()
     while _work(ci, once, loaded):

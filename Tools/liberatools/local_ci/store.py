@@ -37,6 +37,7 @@ def default_settings(root: Path) -> dict:
         'keepRuns': 20,                # runs whose logs and captures are kept
         'branchPattern': 'batch/*',    # the only branches the runner may move
         'stepTimeoutMinutes': 360,     # one Select-Tests call, lock waits included
+        'lockMinutes': 2,              # a command gives up after waiting this long for the queue; the runner logs it and goes on waiting
         'noRunnerMinutes': 10,         # `wait` gives up after this long without a live runner
         'pollSeconds': 2,
         'worktree': str(root / 'wt'), 'work': str(root / 'work'),
@@ -68,6 +69,7 @@ class Ci:
         self.git_dir = found.stdout.strip()
         self.runner: dict | None = None   # what runner.json says, in the runner's own process
         self.give_up: Path | None = None  # when this file appears, the running job stops waiting for a lock
+        self.patient = False              # the runner: a result that it has must not be lost because others keep the queue busy
         self._depth = 0
 
     @contextlib.contextmanager
@@ -75,14 +77,19 @@ class Ci:
         """The queue belongs to this process until the block ends; a block inside another one is fine."""
         with contextlib.ExitStack() as held:
             if not self._depth:
-                deadline = time.monotonic() + 120
+                started = told = time.monotonic()
+                limit = self.config.lockMinutes * 60
                 while True:
                     try:
                         held.enter_context(open_alone(self.root / 'queue.lock'))
                         break
                     except OSError:
-                        if time.monotonic() > deadline:
-                            raise TimeoutError(f"The queue stayed locked for two minutes: {self.root / 'queue.lock'}") from None
+                        now = time.monotonic()
+                        if now - started > limit and not self.patient:
+                            raise TimeoutError(f"The queue stayed locked for {self.config.lockMinutes:g} minutes: {self.root / 'queue.lock'}") from None
+                        if self.patient and now - told > min(60, limit):
+                            told = now
+                            self.log(f'Waiting for the queue, which somebody has held for {(now - started) / 60:.0f} min')
                         time.sleep(0.05)
             self._depth += 1
             try:

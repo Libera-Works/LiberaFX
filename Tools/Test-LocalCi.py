@@ -957,6 +957,34 @@ def a_timing_waits_for_landings(world: World) -> None:
     check([name for _, name in order] == [attempt, a, timing], f'the try, the landing, then the timing that was handed in first: {order}')
 
 
+def a_busy_queue(world: World) -> None:
+    """Somebody keeps the queue for longer than a command waits: the runner loses no result and does not end."""
+    world.config(lockMinutes=0.02)
+    world.change('one', {'features/a.txt': 'SLEEP 2'})
+    world.change('two', {'features/b.txt': BETTER})
+    waits, runner = world.submit('two'), None
+
+    def told() -> int:
+        return (world.root / 'runner.log').read_text(encoding='utf-8').count('Waiting for the queue')
+    for case in ('the end of a run', 'the loop'):
+        if case == 'the end of a run':
+            name = world.try_run('one', 'godot:a')
+            runner = world.start_runner()
+            wait_until(lambda: world.calls(), 'the try to be tested')
+        before = told()
+        with store.open_alone(world.root / 'queue.lock'):
+            if case == 'the loop':
+                (world.root / 'requests' / waits / 'cancel').touch()
+            wait_until(lambda: told() >= before + 2, f'the runner to wait in {case}')
+            check(runner.poll() is None, f'the runner is alive in {case}')
+            refused = world.ci('cancel', '--id', waits)
+            check(refused.code != 0 and 'The queue stayed locked' in refused.text, f'a command gives up: {refused.text}')
+        wanted = (name, 'passed') if case == 'the end of a run' else (waits, 'cancelled')
+        wait_until(lambda: world.state(wanted[0]) == wanted[1], f'{wanted[0]} to be {wanted[1]}')
+    check(runner.poll() is None, 'the runner goes on')
+    world.stop_runner(runner)
+
+
 def stale_build(world: World) -> None:
     library = world.root / 'godot' / processes.library_name('liberafx_godot')
     world.change('one', {'features/a.txt': BETTER})
@@ -1182,10 +1210,11 @@ SCENARIOS = {function.__name__.replace('_', ' '): function for function in (
     batch_moved_meanwhile, taken_back_after_green, handed_in_again_after_green, stacked_work, collecting_and_try_runs, no_runner_held_timing, withdrawn_while_it_waits_for_a_lock, a_timing_waits_for_landings,
     generated_page, generated_page_beside_a_conflict, generator_that_fails,
     two_pages_of_one_script, real_generators, the_queue_is_free_during_a_replay,
-    stale_build, a_commit_from_before_an_ignore_rule, the_worktree_is_not_clean, build_nodes_of_its_own, out_of_memory, a_folder_in_use, links_into_other_checkouts, start_lets_the_caller_go, the_scripts_change)}
+    a_busy_queue, stale_build, a_commit_from_before_an_ignore_rule, the_worktree_is_not_clean, build_nodes_of_its_own, out_of_memory, a_folder_in_use, links_into_other_checkouts, start_lets_the_caller_go, the_scripts_change)}
 
 # file, text, what it becomes, the scenario that must notice, what is broken
 MUTATIONS = [
+    ('runner', "    ci.patient = True\n", "", a_busy_queue, 'the runner gives up on a busy queue'),
     ('tests', "'MSBUILDDISABLENODEREUSE': '1', ", "", build_nodes_of_its_own, 'the CI shares build nodes'),
     ('tests', "if stop := _memory_stop(step, suite):", "if False:", out_of_memory, 'a request is blamed for the memory of the machine'),
     ('tests', "later=memory_watch.OWN_FAULT not in stop)", "later=True)", out_of_memory, 'an editor that eats the memory runs for ever'),
