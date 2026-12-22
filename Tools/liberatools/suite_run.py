@@ -245,12 +245,19 @@ class SuiteRun:
         return [step for name in self.setup_of(suite) for step in self.impact.setup[name]['steps']] + self.suites[suite]['steps']
 
     def remove_foreign_build(self) -> None:
-        """CMake refuses a build folder that was made for other sources (another checkout, or a Core that was moved)."""
+        """CMake refuses a build folder that was made for other sources. It is deleted when this run owns it: it lies in {work}, and it was
+        made for this checkout (its Core was moved) or {work} is the checkout's default work folder. Any other one may be a build that
+        another worktree still uses (--work-root names its folder), so the run stops."""
         folder = Path(self.values['nativeBuild'])
         cache = folder / 'CMakeCache.txt'
         source = re.search(r'(?m)^CMAKE_HOME_DIRECTORY:INTERNAL=(.+)$', cache.read_text(encoding='utf-8', errors='replace')) if cache.is_file() else None
         if source and files.full_path(source[1].strip()) != files.full_path(self.selection.repository / 'Core'):
-            say(f'    {slashes(folder)} was made for {source[1].strip()}: it is made again', 'yellow')
+            made_for, repository = files.full_path(source[1].strip()), files.full_path(self.selection.repository)
+            own = files.full_path(self.work) == files.full_path(default_work_root(repository, fresh=False)) or made_for.is_relative_to(repository)
+            if not own or not files.full_path(folder).is_relative_to(files.full_path(self.work)):
+                raise StepFailed(f'{slashes(folder)} is the native build of other sources ({slashes(made_for)}) and may still be in use, so it is not deleted. '
+                                 'Give this checkout a work folder of its own (--work-root), or delete that folder yourself.')
+            say(f'    {slashes(folder)} was made for {slashes(made_for)}: it is made again', 'yellow')
             files.remove_tree(folder)
 
     def setup(self, names: Iterable[str]) -> None:

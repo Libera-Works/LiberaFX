@@ -287,6 +287,26 @@ def one_of_three_is_bad(world: World) -> None:
     check(world.head() != head and world.in_batch('features/b.txt') == 'fine', 'the good ones land without the bad one')
 
 
+def rejected_during_the_search(world: World) -> None:
+    world.config(collectMinutes=0)
+    world.change('one', {'features/a.txt': BETTER})
+    world.change('two', {'features/b.txt': 'BROKEN SLEEP 4\n'})
+    world.change('three', {'features/c.txt': 'FLAKY\n'})
+    world.change('four', {'features/d.txt': BETTER})
+    world.change('above', {'features/e.txt': BETTER}, 'two')
+    a, b, c, d, e = map(world.submit, ('one', 'two', 'three', 'four', 'above'))
+    runner = world.start_runner()
+    wait_until(lambda: any((world.root / 'runs').glob('*/*-rerun')), 'the search for the cause starts')
+    world.good('reject', '--id', b, '--note', 'the reviewer saw it first')
+    wait_until(lambda: world.state(a) == 'green', 'the others are green without it')
+    world.stop_runner(runner)
+    world.is_state(rejected=b, blocked=e, green=(a, c, d))
+    steps = [path.name for path in sorted((world.root / 'runs').glob('*/*')) if not path.name.endswith('ownership')]
+    check([name.split('-', 1)[1] for name in steps] == ['candidate', 'rerun', 'candidate'], f'no step of the search follows the rejection: {steps}')
+    check(world.calls()[-1].endswith(' godot:a,godot:c,godot:d'), f'everything of the others ran again: {world.calls()[-1]}')
+    check([note['test'] for note in world.result(a)['notes']] == ['godot:c'], f"what the search had found is still told: {world.result(a)['notes']}")
+
+
 def a_file_in_no_feature(world: World) -> None:
     # x is in no feature until a later request lists it; y and z never are; the last one stands on y.
     world.change('one', {'features/a.txt': BETTER, 'files/x': 'x'})
@@ -891,7 +911,7 @@ def the_scripts_change(world: World) -> None:
 
 
 SCENARIOS = {function.__name__.replace('_', ' '): function for function in (
-    conflict_at_submit, conflict_of_stacked_work, green_lands_after_review, change_that_needs_no_test, one_of_three_is_bad, a_file_in_no_feature, the_check_breaks,
+    conflict_at_submit, conflict_of_stacked_work, green_lands_after_review, change_that_needs_no_test, one_of_three_is_bad, rejected_during_the_search, a_file_in_no_feature, the_check_breaks,
     a_gap_that_shows_late, retest_affected_only, two_bad_ones_two_suites, clash_and_new_test, older_failure, broken_before_every_test,
     an_engine_suite_without_tests, pre_release_suites_are_refused, logs_of_the_compile_suites, unreal_run_to_its_end, intermittent_failure, intermittent_beside_a_bad_one, crash_in_the_middle, half_done_run_starts_again,
     batch_moved_meanwhile, taken_back_after_green, handed_in_again_after_green, stacked_work, collecting_and_try_runs, no_runner_held_timing, withdrawn_while_it_waits_for_a_lock, a_timing_waits_for_landings,
@@ -916,6 +936,8 @@ MUTATIONS = [
     ('git', " or any(ci.taken_back(entry['id']) for entry in store.listed(candidate['requests'])):", ":", handed_in_again_after_green, 'a candidate that falls apart is built on'),
     ('isolate', "item.verdict = 'older' if item.key in before else 'request'", "item.verdict = 'request'", older_failure, 'the batch head is not compared'),
     ('isolate', "'request' if item.key in again else 'intermittent'", "'request'", intermittent_failure, 'the unchanged rerun is ignored'),
+    ('isolate', "if any(ci.taken_back(own.request['id']) for own in candidate.steps):", "if False:", rejected_during_the_search, 'the search goes on for a rejected request'),
+    ('runner', "return Outcome([], notes, passed, step)\n        if caused", "return Outcome([], [], passed, step)\n        if caused", rejected_during_the_search, 'what the ended search found is lost'),
     ('isolate', "if other.key in fails:", "if other.key not in fails:", clash_and_new_test, 'the search goes the wrong way'),
     ('isolate', "if git.test_exists(ci, commit, test) or", "if True or", clash_and_new_test, 'a test that is not there yet is run'),
     ('isolate', "if _BROKEN in last.gaps:", "if False:", the_check_breaks, 'a hiccup of the check blames a request'),

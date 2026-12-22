@@ -103,6 +103,9 @@ Only failed tests are run again. For each failed test:
 A failure that only two requests make together is found the same way and goes to the later one; the result names what it was tested on.
 A test that does not exist yet on a prefix counts as "does not fail there".
 
+A request that is rejected or cancelled during the search ends it before its next step: that request goes out and the rest starts again as a new
+candidate. Intermittent and older failures found until then stay in the notes.
+
 The cause and everything stacked on it are taken out, and the whole selection of the remaining requests runs again (`retest: all`, confirmed by the user 2026-12-19). A
 test is never skipped because an earlier run passed. `retest: affected` in `config.json` is narrower and off: it repeats only the tests the
 removed change selects, the failed ones and those that had not run. The result says which of the two was used.
@@ -179,8 +182,9 @@ outside a run, when the Godot build folder or the Unreal plugin link belongs to 
 one just built. The run then does not count: the build outputs are deleted, it is built from nothing and tested once more. If the
 check fails again, the requests are held. A build that an earlier, interrupted run made from the same sources is accepted.
 
-Before a build, `Select-Tests` deletes a native build folder whose `CMakeCache.txt` names other sources than the checkout's `Core` (the folder
-was moved, or belongs to another checkout), because CMake refuses it.
+CMake refuses a native build folder whose `CMakeCache.txt` names other sources than the checkout's `Core`. Before a build, `Select-Tests` deletes
+such a folder in its work folder when it was made for this checkout (`Core` was moved) or when the work folder is the checkout's default one. In
+a work folder that somebody passed in, a build of another checkout may still be in use: the run stops and says so.
 
 This looks from the outside. Building the source key into each binary would be stronger, but changes product code.
 
@@ -203,7 +207,7 @@ A stale fixture must be impossible, so the key works the other way round: everyt
 
 `Tools/Test-FixtureCache.py` (suite `docs-links`) changes a converter file, a Core file, a fixture source and others, one at a time, and checks that the
 result is new each time. `--prove <folder>` makes the real fixtures with and without all the files that are left out and compares them; run it
-after changing one of the lists. `LIBERAFX_FIXTURE_CACHE=off` always makes the fixtures.
+after changing one of the lists. `LIBERAFX_FIXTURE_CACHE=off` always makes the fixtures; the final run before `main` uses it.
 
 When they are made, up to 8 writers run at a time (`LIBERAFX_FIXTURE_JOBS`). Suites that only load `liberafx_native` build that library and not the native
 tests. The .NET test program is built for an engine suite only when a chosen test has a `driver`.

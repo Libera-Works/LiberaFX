@@ -15,6 +15,7 @@ import sys
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 from liberatools import engine_run, files, fixture_cache, paths, suite_run
 
@@ -184,14 +185,25 @@ def damaged_and_half_made(world: World) -> None:
 
 def a_native_folder_of_other_sources(world: World) -> None:
     selection = SimpleNamespace(repository=world.repo, impact=SimpleNamespace(suites={}, setup={}), selected=[], scope={})
-    run = suite_run.SuiteRun(selection, {'work': str(world.work), 'nativeBuild': str(world.work / 'native')}, suite_run.Options())
-    cache = world.work / 'native/CMakeCache.txt'
-    for source, stays in ((world.repo / 'Core', True), (world.repo / 'Runtime', False), (world.folder / 'other/Core', False)):
-        cache.parent.mkdir(parents=True, exist_ok=True)
-        cache.write_text(f'A:STRING=1\nCMAKE_HOME_DIRECTORY:INTERNAL={source.as_posix()}\n')
-        with contextlib.redirect_stdout(io.StringIO()):
-            run.remove_foreign_build()
-        check(cache.exists() == stays, f'a native folder made for {source} {"stays" if stays else "goes"}')
+    own, passed_in, core = world.folder / 'own', world.folder / 'passed-in', world.repo / 'Core'
+    moved, other = world.repo / 'Runtime', world.folder / 'other/Core'
+    # work folder, native folder, the sources it was made for -> what happens to it
+    cases = [(own, own / 'native', core, 'stays'), (own, own / 'native', moved, 'goes'), (own, own / 'native', other, 'goes'),
+             (passed_in, passed_in / 'native', core, 'stays'), (passed_in, passed_in / 'native', moved, 'goes'), (passed_in, passed_in / 'native', other, 'stops the run'),
+             (own, passed_in / 'native', moved, 'stops the run'), (own, passed_in / 'native', other, 'stops the run')]
+    with mock.patch.object(suite_run, 'default_work_root', lambda *_, **__: own):
+        for work, native, source, wanted in cases:
+            run = suite_run.SuiteRun(selection, {'work': str(work), 'nativeBuild': str(native)}, suite_run.Options())
+            cache = native / 'CMakeCache.txt'
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_text(f'A:STRING=1\nCMAKE_HOME_DIRECTORY:INTERNAL={source.as_posix()}\n')
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    run.remove_foreign_build()
+                happened = 'stays' if cache.exists() else 'goes'
+            except suite_run.StepFailed as error:
+                happened = 'stops the run' if cache.exists() and 'not deleted' in str(error) else f'stops without the folder: {error}'
+            check(happened == wanted, f'work {work.name}, native folder in {native.parent.name}, made for {source}: it {wanted}, not: {happened}')
 
 
 def this_repository(_: World) -> None:

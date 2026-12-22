@@ -61,12 +61,19 @@ def _test_candidate(ci: Ci, candidate: Candidate, wanted: list[str], folder: Run
                 raise CannotRun(f"{note['test']} keeps {len(todo)} test name(s) from running; {note['text']}; log {step}")
         for item in run.failed:
             item.evidence.append(tests.evidence('fails', 'the candidate', run.commit, run.log))
-        isolate.find_causes(ci, candidate, run.failed, folder, base_text)
+        taken_back = False
+        try:
+            isolate.find_causes(ci, candidate, run.failed, folder, base_text)
+        except isolate.TakenBack:
+            taken_back = True
         # Never hidden: what fails without a request being the cause goes into the result, with the runs it was compared with.
         older = f'not from any request: it also fails on {base_text}'
         flaky = f'intermittent: failed on candidate {git.short(candidate.commit)} and passed there in an unchanged rerun'
-        noted = [item for item in run.failed if item.verdict != 'request']
+        noted = [item for item in run.failed if item.verdict in ('older', 'intermittent')]
         notes += [_note(item.key, item.verdict, older if item.verdict == 'older' else flaky, item.evidence, item.excerpt) for item in noted]
+        if taken_back:   # the caller sees it too, and tests what is left as a new candidate
+            ci.log('  A request was taken back: the search ends, the others are tested without it')
+            return Outcome([], notes, passed, step)
         if caused := [item for item in run.failed if item.verdict == 'request']:
             return Outcome(caused, notes, passed, step)
         # Nobody's fault. The candidate still needs the tests that had no turn.

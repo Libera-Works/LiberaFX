@@ -22,22 +22,28 @@ class RunFolder:
         return self.path / f'{self._steps:02d}-{what}'
 
 
+class TakenBack(Exception):
+    """A request of the candidate was rejected or withdrawn during the search: what is left needs a new candidate anyway."""
+
+
 # --- Failed tests ----------------------------------------------------------------------------------------------------------
-def _probe(ci: Ci, commit: str, items: list[Item], step: Path, what: str, newest: str) -> set[str]:
+def _probe(ci: Ci, candidate: Candidate, commit: str, items: list[Item], step: Path, what: str) -> set[str]:
     """Runs the items' tests on a commit and returns the keys of those that fail there. Select-Tests stops after the first suite
-    that fails, so what did not get its turn runs again without the ones already known."""
+    that fails, so what did not get its turn runs again without the ones already known. TakenBack instead of a run whose answer nobody needs any more."""
     fails: set[str] = set()
     waiting, times = list(items), 0
     while True:
         wanted: dict[str, list[str]] = {}
         for item in waiting:
             # A test that a later request adds is not there yet and cannot fail here.
-            wanted[item.key] = [test for test in item.tests if git.test_exists(ci, commit, test) or not git.test_exists(ci, newest, test)]
+            wanted[item.key] = [test for test in item.tests if git.test_exists(ci, commit, test) or not git.test_exists(ci, candidate.commit, test)]
             if not wanted[item.key]:
                 item.evidence.append(evidence('absent', what, commit))
         waiting = [item for item in waiting if wanted[item.key]]
         if not waiting:
             return fails
+        if any(ci.taken_back(own.request['id']) for own in candidate.steps):
+            raise TakenBack
         times += 1
         folder = step if times == 1 else step.with_name(f'{step.name}-{times}')
         run = tests.run_tests(ci, commit, tests.joined([test for item in waiting for test in wanted[item.key]]), folder, what)
@@ -82,15 +88,15 @@ def _suspect(selections: list[dict], item: Item) -> tuple[int, str]:
 
 def find_causes(ci: Ci, candidate: Candidate, items: list[Item], folder: RunFolder, base_text: str) -> None:
     """Gives every failed item its verdict; one of verdict 'request' also high (the number of the request that brings the failure)
-    and the proof."""
+    and the proof. TakenBack ends the search early; the verdicts 'intermittent' and 'older' given until then hold."""
     steps = candidate.steps
-    again = _probe(ci, candidate.commit, items, folder.step('rerun'), 'the same candidate, unchanged rerun', candidate.commit)
+    again = _probe(ci, candidate, candidate.commit, items, folder.step('rerun'), 'the same candidate, unchanged rerun')
     for item in items:
         item.verdict = 'request' if item.key in again else 'intermittent'
     rest = [item for item in items if item.verdict == 'request']
     if rest:
         what = f'{base_text}, without any of these requests'
-        before = _probe(ci, candidate.base, rest, folder.step('without-requests'), what, candidate.commit)
+        before = _probe(ci, candidate, candidate.base, rest, folder.step('without-requests'), what)
         for item in rest:
             item.verdict = 'older' if item.key in before else 'request'
         rest = [item for item in rest if item.verdict == 'request']
@@ -111,7 +117,7 @@ def find_causes(ci: Ci, candidate: Candidate, items: list[Item], folder: RunFold
         # The pair around the suspect first; a wrong guess moves the bounds past it, and without one the rest is halved.
         at = index - 1 if index and index - 1 > item.low else index if index and index < item.high else (item.low + item.high) // 2
         inside = [other for other in open_items if other.low < at < other.high]
-        fails = _probe(ci, steps[at - 1].commit, inside, folder.step(f'first-{at}'), base_text + _with(candidate, at), candidate.commit)
+        fails = _probe(ci, candidate, steps[at - 1].commit, inside, folder.step(f'first-{at}'), base_text + _with(candidate, at))
         for other in inside:
             if other.key in fails:
                 other.high = at
