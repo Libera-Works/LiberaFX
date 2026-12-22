@@ -107,7 +107,7 @@ func _add_scene(view: SubViewport, request: Dictionary) -> void:
 
 func _play(view: SubViewport, preview: RefCounted, package: PackedByteArray, instance_seed: int, frames: Array[int],
 		answer: Dictionary) -> Variant:
-	var player: Node = ClassDB.instantiate(&"LiberaEffectPlayer")
+	var player: Node = ClassDB.instantiate(&"LiberaFxEffect")
 	view.add_child(player)
 	player.set_process(false)
 	preview.call("prepare_player", player)
@@ -116,15 +116,15 @@ func _play(view: SubViewport, preview: RefCounted, package: PackedByteArray, ins
 		ResourceAdapter.bind_resources(player, resources)
 	player.set("seed", instance_seed)
 	var error: Variant = null
-	var result := int(player.call("play_package", package, -1.0))
+	var result := int(player.call("_play_package", package))
 	player.set_process(false)
 	if result == 0:
-		result = int(player.call("advance", 0.0))
+		result = int(player.call("_advance", 0.0))
 	var frame := 0
 	var bytes := 0
 	for wanted in frames:
 		while result == 0 and frame < wanted and player.call("is_playing"):
-			result = int(player.call("advance", STEP))
+			result = int(player.call("_advance", STEP))
 			frame += 1
 			if frame % STEPS_PER_DRAW == 0:
 				await get_tree().process_frame

@@ -80,7 +80,7 @@ namespace LiberaFx.Unity.Editor
         {
             try
             {
-                var elapsed = effect.ElapsedTime;
+                var elapsed = effect.EffectTime;
                 Require(EditorApplication.timeSinceStartup < deadline, $"The effect stopped advancing at {elapsed:F2} s: {effect.LastError}");
                 if (!checkedPush && elapsed >= .9)
                 {

@@ -83,7 +83,7 @@ func get_package() -> PackedByteArray:
 func prepare_player(player: Node) -> void:
 	player.call("copy_bindings_from", _player)
 	if _quality_tier >= 0:
-		player.set("quality_tier", _quality_tier)
+		player.set("quality_tier_override", _quality_tier)
 
 
 func _owns_player() -> bool:

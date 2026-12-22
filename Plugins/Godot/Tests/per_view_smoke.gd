@@ -140,9 +140,9 @@ func check_decals(left: SubViewport, right: SubViewport, world: World3D) -> void
 		var package := FileAccess.get_file_as_bytes("res://" + file)
 		var holder := Node3D.new()
 		left.add_child(holder)
-		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 		holder.add_child(player)
-		if package.is_empty() or player.play_package(package) != 0:
+		if package.is_empty() or player._play_package(package) != 0:
 			fail("%s is missing or does not play" % file)
 			holder.queue_free()
 			continue
@@ -165,7 +165,7 @@ func check_decals(left: SubViewport, right: SubViewport, world: World3D) -> void
 			left.get_camera_3d().look_at_from_position(Vector3(side, 5, 6), Vector3.ZERO)
 			right.get_camera_3d().look_at_from_position(Vector3(-side, 5, 6), Vector3.ZERO)
 			for i in range(30):
-				player.advance(1.0 / 60.0)
+				player._advance(1.0 / 60.0)
 				await process_frame
 				await RenderingServer.frame_post_draw
 			# A viewport that is off keeps its last picture: nothing to read there.
