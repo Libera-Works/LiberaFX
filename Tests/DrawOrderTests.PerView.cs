@@ -216,6 +216,7 @@ public static partial class DrawOrderTests
             Nodes = gpu.Nodes.Select(node => node.Id == particle.Id ? Scaled(node, GpuRenderGraph.IsRenderer) : node).ToArray()
         }, "gpu");
         var shape = GpuModelRendererTests.ProceduralSample(out particle);
+        shape = shape with { Nodes = [.. shape.Nodes.Select(node => node.Id == particle.Id ? node : MaterialParameterFixtures.BoxModel() with { Id = node.Id })] };
         var (pinned, pin) = GpuRenderGraph.RendererPin(Scaled(particle, GpuRenderGraph.IsRenderer));
         WritePerViewFixture(directory, PerViewGpuShapeFixture, shape with
         {

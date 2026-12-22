@@ -384,6 +384,7 @@ ENDCG } } }
 
         private static void Begin(Case item)
         {
+            if (item.world == World.Shadow && GraphicsSettings.currentRenderPipeline != null) LiberaVisualScene.UsePipeline(null); // its wall and its ShadowCaster pass are for the built-in pipeline
             if ((item.pick != null || item.urp) && GraphicsSettings.currentRenderPipeline == null)
             {
                 var urp = LiberaVisualScene.SavedUrp();

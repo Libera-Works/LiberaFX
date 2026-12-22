@@ -31,7 +31,8 @@ namespace LiberaFx.Unity.Editor
         {
             foreach (var world in new[] { World.Ways, World.Bent })
             {
-                var what = world == World.Ways ? "World ports, " : "World Offset moves the vertices, ";
+                // Not "World ports": on Windows its pictures would have the file names of the pair's below.
+                var what = world == World.Ways ? "Both ports, " : "World Offset moves the vertices, ";
                 yield return new Case { name = what + "CPU sprite", package = "world-cpu-sprite", shader = "Sprite", world = world };
                 yield return new Case { name = what + "CPU sprite, CPU path", package = "world-cpu-sprite", shader = "Sprite", world = world, gpuChain = false };
                 yield return new Case { name = what + "CPU model", package = "world-cpu-model", shader = "Mesh", world = world, route = "expanded" };

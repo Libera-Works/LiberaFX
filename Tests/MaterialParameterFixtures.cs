@@ -135,7 +135,10 @@ internal static partial class MaterialParameterFixtures
 
     private static readonly string[] Shapes = ["cpu-shape", "direct-shape", "gpu-shape"];
 
-    /// <summary>#380 an Engine Material on a Procedural Model (its default: a box of one metre): a particle's, as Graph("{cpu,gpu}-model") has it,
+    /// <summary>A Procedural Model that is a box of one metre around its pivot, like the engines' cube. (A new node is a flat square on the ground.)</summary>
+    internal static GraphNodeSnapshot BoxModel() => ProceduralGraph.WithRecipe(Node("ProceduralModel"), new ProceduralRecipe { Shape = Box, SegmentsU = 1, SegmentsV = 1 });
+
+    /// <summary>#380 an Engine Material on a Procedural Model (a box when shape is null): a particle's, as Graph("{cpu,gpu}-model") has it,
     /// or one Direct Draw. slot: the material slot of the Engine Material.</summary>
     private static GraphSnapshot ShapeGraph(string renderer, string names, int slot = 0, GraphNodeSnapshot? material = null,
         GraphNodeSnapshot? shape = null, GraphSnapshot? wires = null)
@@ -153,7 +156,7 @@ internal static partial class MaterialParameterFixtures
         var owner = Node("OwnerMatrix");
         material ??= Node("EngineMaterial", Parameter("materialSchema", "string",
             RenderNodeSchema.EncodeMaterials([new EngineMaterial(slot, MaterialPath, "M_Parameters", [])])));
-        shape ??= Node("ProceduralModel");
+        shape ??= BoxModel();
         return RibbonTestGraphs.Direct(new GraphSnapshot([owner, material, shape, system, .. wires?.Nodes ?? []],
         [
             new(owner.Id, system.Id, "drawMatrix", "value"), new(material.Id, system.Id, materialPin, "value"), new(shape.Id, system.Id, modelPin!, "value"),
