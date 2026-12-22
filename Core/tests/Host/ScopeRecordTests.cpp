@@ -199,7 +199,8 @@ auto packages() -> std::vector<Named>
 {
     return {{"listening", [] { return listening(); }}, {"delayed", [] { return listening(true); }}, {"launch", launch},
         {"nested", nested}, {"gpu", [] { return gpu(false); }}, {"gpu-automatic", [] { return gpu(true); }},
-        {"effect-node", effectNode}, {"effect-node-gpu", effectNodeGpu}, {"effect-node-launch", effectNodeLaunch}};
+        {"effect-node", effectNode}, {"effect-node-gpu", effectNodeGpu}, {"effect-node-launch", effectNodeLaunch},
+        {"group-on-destroy", groupOnDestroy}, {"effect-node-on-destroy", effectNodeOnDestroy}};
 }
 auto scripts() -> std::vector<Script>
 {

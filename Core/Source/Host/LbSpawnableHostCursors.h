@@ -17,7 +17,8 @@ struct RetirementCursor final {
     std::size_t instanceCount = 0;
     std::uint64_t instanceId = 0;
     double due = 0;
-    bool finalized = false;
+    bool finalized = false; // an instance left or sent its On Destroy: look at all of them again
+    bool notify = false; // On Destroy may have started groups in a scope that is ending
 };
 struct FinishCursor final {
     enum class Phase : std::uint8_t {

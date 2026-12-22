@@ -406,7 +406,7 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
     }
     // The pool's Destroy is an internal deadline notification. Keep the
     // public render scope alive until its descendants and CPU world drain.
-    if (state.ownsTemplates || instance->cpuParticles || state.data->gpuLifetime ||
+    if (state.ownsTemplates || instance->cpuParticles || state.data->gpuLifetime || state.data->onDestroyNodeId ||
         state.pool->pendingSignalEventCount() != 0) {
       instance->ending = instance->frozen = true;
       instance->retirementSeed = event.seed;

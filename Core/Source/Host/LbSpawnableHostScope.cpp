@@ -55,18 +55,23 @@ auto SpawnableHost::Impl::stepWorld(const ScopeRef &scope, CpuStep &step) noexce
                      : runCpuStep(&step, *rootInstance);
 }
 
+auto SpawnableHost::Impl::timesOf(const InstanceInfo &instance, double at) const noexcept -> GeneratorPool::InstanceFrame {
+  auto frame = GeneratorPool::InstanceFrame{};
+  frame.effectTime = at;
+  frame.frameDelta = frameDelta;
+  frame.realEffectTime = realTimeAt(at);
+  frame.realInstanceAge = std::max(0.0, ticks::elapsedSeconds(frame.realEffectTime, instance.realStart));
+  frame.realFrameDelta = realFrameDelta;
+  return frame;
+}
+
 // Quality, time, live inputs and the particles' prepare. #276: one pool call, with the results and order of
 // setHostQuality, setTimeContext, setLive and withInstance. The owner is read first; a read error is reported where
 // setLive would have run.
 auto SpawnableHost::Impl::enterInstance(const ScopeRef &scope, double at, CpuStep &step) -> Result {
   phase_timers::Scope setupPhase{phase_timers::Phase::InstanceSetup};
-  auto frame = GeneratorPool::InstanceFrame{};
+  auto frame = timesOf(*scope.instance, at);
   frame.quality = quality;
-  frame.effectTime = at;
-  frame.frameDelta = frameDelta;
-  frame.realEffectTime = realTimeAt(at);
-  frame.realInstanceAge = std::max(0.0, ticks::elapsedSeconds(frame.realEffectTime, scope.instance->realStart));
-  frame.realFrameDelta = realFrameDelta;
   const auto &liveInputs = scope.state->data->liveInputs;
   if (liveInputs && !liveInputs->empty()) {
     phase_timers::Scope capturesPhase{phase_timers::Phase::InstanceCaptures};

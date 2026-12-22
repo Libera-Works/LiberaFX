@@ -434,7 +434,7 @@ auto SpawnableHost::Impl::finishIfQuiescent(FinishCursor &cursor, bool &nestedFi
 // does not make the item transactional or resumable: publication and route
 // dispatch can still precede a failure. The enclosing scan owns its order.
 auto SpawnableHost::Impl::finishRetiredInstance(
-    TemplateState &state, const InstanceInfo &instance, bool &finalized) -> Result {
+    TemplateState &state, const InstanceInfo &instance, RetirementCursor &cursor) -> Result {
   if (!instance.ending) {
     return Result::Ok;
   }
@@ -457,12 +457,31 @@ auto SpawnableHost::Impl::finishRetiredInstance(
         instance.cpuParticles->hasPendingRoutes()))) {
     return Result::Ok;
   }
+  if (state.pool->hasDeferredSignals()) { // a Delay of its own graph
+    auto due = double{};
+    auto waiting = false;
+    const auto status = state.pool->nextDeferredSignal(instance.id, due, waiting);
+    if (status != Result::Ok || waiting) {
+      return status;
+    }
+  }
   auto mutableInstance = findInstance(state, instance.id);
   if (!mutableInstance) {
     return Result::InvalidHandle;
   }
   auto result = preserveCpuEvents(state, *mutableInstance);
   if (result != Result::Ok) {
+    return result;
+  }
+  if (state.data->onDestroyNodeId && !mutableInstance->onDestroySent) {
+    // As at the root: nothing of the instance is left, now its own graph hears it. What that starts is waited for.
+    auto ownerContext = OwnerTagOperation(currentOwnerTag, mutableInstance->scopeTag);
+    auto cpuContext = CpuWorldOperation(activeCpuParticles, mutableInstance->cpuParticles.get());
+    result = state.pool->onDestroy(instance.id, state.data->onDestroyNodeId->data(),
+                                   timesOf(*mutableInstance, rootScope.age), options.instructionBudget);
+    mutableInstance->onDestroySent = true;
+    mutableInstance->frozen = false;
+    cursor.finalized = cursor.notify = true;
     return result;
   }
   if (!mutableInstance->frozen) {
@@ -487,7 +506,7 @@ auto SpawnableHost::Impl::finishRetiredInstance(
   if (result != Result::Ok) {
     return result;
   }
-  finalized = true;
+  cursor.finalized = true;
   return Result::Ok;
 }
 
@@ -532,7 +551,7 @@ auto SpawnableHost::Impl::finishRetiredInstances(RetirementCursor &cursor) -> Re
       if (!cursor.instanceId || cursor.instanceId != instance.id) {
         return Result::InvalidHandle;
       }
-      const auto result = finishRetiredInstance(state, instance, cursor.finalized);
+      const auto result = finishRetiredInstance(state, instance, cursor);
       if (result != Result::Ok) {
         return result;
       }
@@ -565,6 +584,13 @@ auto SpawnableHost::Impl::finishRetiredInstances(RetirementCursor &cursor) -> Re
       break;
     }
     case Phase::NextRound:
+      if (cursor.notify) {
+        cursor.notify = false;
+        const auto result = notifyOwnerDestroy(rootScope.age);
+        if (result != Result::Ok) {
+          return result;
+        }
+      }
       if (cursor.round == 127) {
         return Result::InstructionBudgetExceeded;
       }

@@ -77,6 +77,8 @@ struct SpawnablePackageTemplate final {
     // #369: an Effect node's GPU particles or fluids; its Destroy (natural) waits for them. Unset: none, or an ordinary
     // Spawnable Group, which does not wait.
     std::optional<SpawnablePackageGpuLifetime> gpuLifetime;
+    // #369: On Destroy of the template's own graph: once, when nothing of the instance is left, before its Destroy (natural).
+    std::optional<std::array<std::uint8_t, 16>> onDestroyNodeId;
     // #262: the index in inputs of the Instance Matrix's row 0, kLbNoInstanceMatrix without one.
     std::uint16_t instanceMatrixInput = kLbNoInstanceMatrix;
     std::vector<SpawnablePackageInput> inputs;
@@ -145,9 +147,10 @@ inline constexpr std::uint32_t kLbPackageHeaderInstanceMatrix = 256u;
 // every root GPU program; then the same after Finish, when no child is born (docs/design/game-api.md §6).
 inline constexpr std::uint32_t kLbPackageHeaderRootGpuLifetime = 512u;
 // #369: header flag: per template one byte of kLbTemplateLife bits (not all zero), each followed by what its bits name,
-// after the root's GPU lifetime. GpuLifetime: f64, boolean, f64, boolean as for the root.
+// after the root's GPU lifetime. GpuLifetime: f64, boolean, f64, boolean as for the root. OnDestroy: the node's id.
 inline constexpr std::uint32_t kLbPackageHeaderTemplateLife = 2048u;
 inline constexpr std::uint8_t kLbTemplateLifeGpuLifetime = 1u;
+inline constexpr std::uint8_t kLbTemplateLifeOnDestroy = 2u;
 // Every header flag this build reads; a package with another one is refused.
 inline constexpr std::uint32_t kLbPackageHeaderKnown = kLbPackageHeaderAssetId | kLbPackageHeaderFixedStep |
     kLbPackageHeaderTemplateEndWhenIdle | kLbPackageHeaderTemplateBodies | kLbPackageHeaderDependencies |

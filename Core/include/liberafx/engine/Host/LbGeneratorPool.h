@@ -177,6 +177,12 @@ public:
     // Each instance receives it at most once, even if a callback fails.
     Result ownerDestroy(GeneratorInstanceId id, const std::uint8_t nodeId[16],
                         double time, std::size_t instructionBudget) noexcept;
+    // #369: On Destroy of an instance whose Life Time is over or that ends when idle, once nothing of it is left. Its graph
+    // may be evaluated again from here on, so that a Delay behind On Destroy works; Signals of its owner's graph no
+    // longer reach it, and endNow ends it. now: only its times are read; what follows
+    // from the instance's age stays as at its last evaluation.
+    Result onDestroy(GeneratorInstanceId id, const std::uint8_t nodeId[16],
+                     const InstanceFrame& now, std::size_t instructionBudget) noexcept;
     // Last successful update, including the frozen expiry boundary.
     Result lifetime(GeneratorInstanceId id, LifetimeSample& out) noexcept;
     // port: the node's output port (Instance::valueComponents).

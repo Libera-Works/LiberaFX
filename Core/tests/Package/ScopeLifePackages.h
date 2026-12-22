@@ -132,6 +132,23 @@ inline auto effectNodeGpu() -> SpawnablePackage
     data.templates[0].gpuLifetime = SpawnablePackageGpuLifetime{2.5, true, 1.25, true};
     return data;
 }
+// A group of 2 s whose own On Destroy spawns an inner group of 1 s: its Destroy (natural) waits for that one.
+inline auto groupOnDestroy() -> SpawnablePackage
+{
+    auto data = nested();
+    data.templates[0].onDestroyNodeId = id(50);
+    data.templates[0].lifecycle->onStartNodeId.reset();
+    data.templates[1].bytecode = child(50, 79, 1).bytecode;
+    return data;
+}
+// The same in an Effect node: On Destroy comes when the rest of it is over.
+inline auto effectNodeOnDestroy() -> SpawnablePackage
+{
+    auto data = effectNodeGpu();
+    data.templates[0].onDestroyNodeId = id(50);
+    data.templates[0].lifecycle->onStartNodeId.reset();
+    return data;
+}
 // An Effect node that holds a launch whose Destroy starts a second stage: it lasts until the second stage is over.
 inline auto effectNodeLaunch() -> SpawnablePackage
 {

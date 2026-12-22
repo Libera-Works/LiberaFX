@@ -544,7 +544,7 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
             for (auto& item : package.templates)
             {
                 auto fields = std::uint8_t{};
-                if (!reader.readU8(fields) || (fields & ~kLbTemplateLifeGpuLifetime) != 0)
+                if (!reader.readU8(fields) || (fields & ~(kLbTemplateLifeGpuLifetime | kLbTemplateLifeOnDestroy)) != 0)
                     return Result::InvalidBinary;
                 any = any || fields != 0;
                 if (fields & kLbTemplateLifeGpuLifetime)
@@ -553,6 +553,13 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
                     if (!readLifetime(gpu.seconds, gpu.known) || !readLifetime(gpu.finishSeconds, gpu.finishKnown))
                         return Result::InvalidBinary;
                     item.gpuLifetime = gpu;
+                }
+                if (fields & kLbTemplateLifeOnDestroy)
+                {
+                    auto id = std::array<std::uint8_t, 16>{};
+                    if (!reader.readGuid(id) || id == std::array<std::uint8_t, 16>{})
+                        return Result::InvalidBinary;
+                    item.onDestroyNodeId = id;
                 }
             }
             if (!any)

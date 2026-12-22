@@ -729,7 +729,7 @@ auto GeneratorPool::evaluate(GeneratorInstanceId id, double time) noexcept
         return result;
     }
     if (result == Result::Ok && impl_->lifecycleConfigured &&
-        impl_->lifecycle.hasLife && sample.expired)
+        impl_->lifecycle.hasLife && sample.expired && !slot->afterDestroy)
     {
         slot->expired = true;
         if (!hasSignal)
@@ -822,7 +822,7 @@ auto GeneratorPool::dispatchDeferredSignal(
         return result;
     }
     result = slot->instance->nextDeferredSignal(due, hasSignal);
-    if (result == Result::Ok && slot->expired && !hasSignal)
+    if (result == Result::Ok && slot->expired && !hasSignal && !slot->afterDestroy)
     {
         slot->expiring = true;
         return impl_->publishDestroy(*slot);
@@ -902,6 +902,58 @@ auto GeneratorPool::ownerDestroy(GeneratorInstanceId id,
                                             instructionBudget);
     lock.lock();
     slot->ownerDestroyResult = result;
+    impl_->executing = false;
+    return result;
+}
+
+auto GeneratorPool::onDestroy(GeneratorInstanceId id, const std::uint8_t nodeId[16], const InstanceFrame &now,
+                              std::size_t instructionBudget) noexcept -> Result
+{
+    const auto time = now.effectTime;
+    if (!nodeId || !std::isfinite(time) || !instructionBudget || instructionBudget > 10000)
+    {
+        return Result::InvalidArgument;
+    }
+    auto lock = std::unique_lock<std::mutex>(impl_->mutex);
+    if (impl_->executing)
+    {
+        return Result::Busy;
+    }
+    auto slot = impl_->find(id);
+    if (!slot)
+    {
+        return Result::InvalidHandle;
+    }
+    if (!slot->started || !slot->sampleReady || slot->afterDestroy || time < ticks::add(slot->start, slot->sampledAge))
+    {
+        return Result::NotReady;
+    }
+    if (slot->startResult != Result::Ok)
+    {
+        return slot->startResult;
+    }
+    auto signal = SignalHandle{};
+    auto result = slot->instance->bindSignal(nodeId, signal);
+    if (result == Result::Ok)
+    {
+        result = slot->instance->setTimeContext(time, now.frameDelta, now.realEffectTime, now.realInstanceAge, now.realFrameDelta);
+    }
+    if (result == Result::Ok)
+    {
+        result = slot->instance->refreshTimeContext(); // its age stays that of its end
+    }
+    if (result != Result::Ok)
+    {
+        return result;
+    }
+    slot->afterDestroy = slot->closed = true;
+    slot->expiring = false;
+    impl_->executing = true;
+    slot->signalTime = ticks::elapsedSeconds(time, slot->start);
+    slot->signalEffectTime = time;
+    lock.unlock();
+    result = slot->instance->dispatchSignal(signal, slot->signalTime, instructionBudget);
+    lock.lock();
     impl_->executing = false;
     return result;
 }

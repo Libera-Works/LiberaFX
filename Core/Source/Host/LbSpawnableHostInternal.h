@@ -285,6 +285,7 @@ struct SpawnableHost::Impl final {
     bool executionDebugAttached = false;
     // Its Life Time is over: its graph no longer runs. An Effect node that ends when idle runs on until it is over.
     bool frozen = false;
+    bool onDestroySent = false;
   };
   struct TemplateState final {
     const SpawnablePackageTemplate *data = nullptr;
@@ -992,8 +993,9 @@ struct SpawnableHost::Impl final {
   auto finishIfQuiescent() -> Result;
   auto finishIfQuiescent(FinishCursor &cursor, bool &nestedFinish) -> Result;
   auto finishRetiredInstances(RetirementCursor &cursor) -> Result;
+  auto timesOf(const InstanceInfo &instance, double at) const noexcept -> GeneratorPool::InstanceFrame;
   auto finishRetiredInstance(TemplateState &state, const InstanceInfo &instance,
-                             bool &finalized) -> Result;
+                             RetirementCursor &cursor) -> Result;
   auto preserveCpuEvents(TemplateState &state,
                          InstanceInfo &instance) -> Result;
   auto applyCaptures(

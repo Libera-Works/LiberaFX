@@ -38,6 +38,7 @@ struct Slot final
     bool expiring = false;
     bool expired = false;
     bool closed = false; // closeSignals
+    bool afterDestroy = false; // onDestroy: only endNow ends it
     bool destroyPublished = false;
     bool destroyDelivered = false;
     bool sampleReady = false;
