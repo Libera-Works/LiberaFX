@@ -22,7 +22,7 @@ Marks in the tables: **âœ“ Same idea** (a feature that works the same way), **â†
 
 | You know | LIBERA FX |
 |---|---|
-| Particle System component | The effect (`.lfxproj`) played by the engine's Spawnable component |
+| Particle System component | The effect (`.lfxproj`) played by the engine's `LiberaFxEffect` component |
 | One Particle System | One **CPU Particle** (or **GPU Particle**) node |
 | Child Particle Systems | Several particle nodes in one Effect Graph |
 | Main module (start values) | **Spawn** stage |

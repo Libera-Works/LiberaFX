@@ -22,7 +22,7 @@ title: Unity の Particle System（Shuriken）から移る
 
 | あなたの知っているもの | LIBERA FX |
 |---|---|
-| Particle System component | エンジンの Spawnable コンポーネントが再生するエフェクト（`.lfxproj`） |
+| Particle System component | エンジンの `LiberaFxEffect` コンポーネントが再生するエフェクト（`.lfxproj`） |
 | 1 つの Particle System | 1 つの **CPU Particle**（または **GPU Particle**）ノード |
 | 子の Particle System | 1 つの Effect Graph に複数のパーティクルノード |
 | Main モジュール（開始時の値） | **Spawn** ステージ |

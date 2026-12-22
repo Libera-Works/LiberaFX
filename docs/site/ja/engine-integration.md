@@ -348,7 +348,7 @@ LIBERA FX が自分でスレッドを作ることはありません。
 
 | エンジン | ロード中の準備 | 準備前に設定する項目 |
 | --- | --- | --- |
-| Unity | シーンに設定済みのエフェクトは `Awake` で準備。動的に割り当てる場合は `Prewarm()` を呼びます。 | Spawnable コンポーネントの `usePreparedHosts`、`preparedHostCapacity`、`preparationWorkers`、`useSharedSimulation`。 |
+| Unity | シーンに設定済みのエフェクトは `Awake` で準備。動的に割り当てる場合は `Prewarm()` を呼びます。 | `LiberaFxEffect` コンポーネントの `usePreparedHosts`、`preparedHostCapacity`、`preparationWorkers`、`useSharedSimulation`。 |
 | Unreal | ゲームの読み込み中に、Libera Effect コンポーネントの `Prewarm` を呼びます。呼ばない場合、再生に使うメモリは再生するときに作ります。 | `Libera Runtime\|Performance` の **Use Prepared Hosts**、**Prepared Host Capacity**、**Preparation Workers**、**Use Shared Simulation**。 |
 | Godot | シーンツリー内の `LiberaFxEffect` に **Package** を割り当てて `prewarm(capacity, workers)` を呼びます。 | `play()` より前に同時再生数を予約します。通常の処理は共有実行します。GPU パーティクルと、CPU のスプライト・モデルが使う compute シェーダーもここで作り、すべてのエフェクトで共有します。呼ばないと最初の `play()` で作るため、その間ゲームが待ちます。 |
 
@@ -389,7 +389,7 @@ LIBERA FX が自分でスレッドを作ることはありません。
 
 | エンジン | プールの統計 | Trim |
 | --- | --- | --- |
-| Unreal | `GetPreparedPoolStatistics`(Blueprint。Libera Prepared Pool Library または Spawnable コンポーネント)。`stat LiberaFX` に準備済みホスト数、待機中のホスト数、KiB、拒否した取得の数を表示します。 | `TrimPreparedPools(Keep)`(Blueprint、Libera Prepared Pool Library) |
+| Unreal | `GetPreparedPoolStatistics`(Blueprint。Libera Prepared Pool Library または Libera Effect コンポーネント)。`stat LiberaFX` に準備済みホスト数、待機中のホスト数、KiB、拒否した取得の数を表示します。 | `TrimPreparedPools(Keep)`(Blueprint、Libera Prepared Pool Library) |
 | Unity | `LiberaFxPreparedPools.Statistics` | `LiberaFxPreparedPools.Trim(keep)` |
 | Godot | `LiberaFxEffect` の `get_prepared_pool_statistics()`(Dictionary) | `LiberaFxEffect` の `trim_prepared_pools(keep)` |
 | C ABI | `libera_prepared_cache_stats`、`libera_prepared_cache_set_limits`(`liberafx/Playback.h`)。単一のプールは `libera_spawnable_host_pool_stats`。 | `libera_prepared_cache_trim`。自動の縮小は `libera_prepared_cache_set_idle_trim` と、毎フレームの `libera_prepared_cache_update` |
@@ -406,7 +406,7 @@ LIBERA FX が自分でスレッドを作ることはありません。
 弾 1 発ごとに 1 つのエフェクトを出す方法に対応しており、最も簡単なパターンです。
 
 1. **弾ごとに 1 エフェクト。** 弾に小さなパッケージ(例: Direct Draw のスプライトカード 1 枚)を
-   持つ Spawnable コンポーネントを付けます。画面に出る想定数をロード時に準備します。
+   持つ Libera Effect コンポーネントを付けます。画面に出る想定数をロード時に準備します。
    Direct Draw スプライト 1 枚のエフェクトのランタイムでの実測値(Release、9950X、描画なし):
    再生 1 つあたり約 21 KB、1,000 個までは 1 フレームあたり 0.5〜1.3 µs、
    10,000 個では 2.7〜3.3 µs、取得と返却でのメモリ確保なし。
@@ -629,9 +629,9 @@ CPU パーティクルのトポロジーをどこで作るかは、エフェク�
 
 | エンジン | プロジェクトの設定 | エフェクトごと |
 | --- | --- | --- |
-| Unreal | **Project Settings > Plugins > Libera Topology > Topology Backend** | Libera Spawnable コンポーネントの **Topology Backend**（`Libera Runtime\|Performance`。Project Default、Parent、ComputeOnly）。`GetTopologyBackendInUse()` で再生中のホストの値がわかります。 |
+| Unreal | **Project Settings > Plugins > Libera Topology > Topology Backend** | Libera Effect コンポーネントの **Topology Backend**（`Libera Runtime\|Performance`。Project Default、Parent、ComputeOnly）。`GetTopologyBackendInUse()` で再生中のホストの値がわかります。 |
 | Godot | `libera_fx/runtime/topology_backend`（Parent、ComputeOnly） | `LiberaFxEffect` の `topology_backend`（-1 でプロジェクトの設定に従う）。`get_topology_ribbons()` で各 リボンレンダラー がどちらで作られたかがわかります。 |
-| Unity | `LiberaFxTopology.DefaultBackend`。エフェクトが再生される前に、起動時のコードで設定します | Spawnable コンポーネントの **Topology Backend**（スクリプトからは `TopologyBackend`）。`TopologyBackendInUse` で再生中のホストの値がわかります。 |
+| Unity | `LiberaFxTopology.DefaultBackend`。エフェクトが再生される前に、起動時のコードで設定します | `LiberaFxEffect` コンポーネントの **Topology Backend**（スクリプトからは `TopologyBackend`）。`TopologyBackendInUse` で再生中のホストの値がわかります。 |
 
 変更は、そのあとで始めたエフェクトから効きます。ComputeOnly では、CPU パーティクルの リボンレンダラー ごとにトポロジーのカーネルをディスパッチし、同じフレームのうちに結果を待ちます。リボンレンダラー と更新ごとに GPU との往復が 1 回かかります。GPU では同じ線にならないときは CPU で作り、エンジンが理由を一度だけログに出します（Godot の Compatibility レンダラーには compute がないので、常に CPU です）。独自ホストでは `LiberaSpawnableHostOptions` の `topologyBackend` を渡し、リボンのアダプターごとに実行役を渡します（[独自エンジン](custom-engine.md#topology-backend)）。
 

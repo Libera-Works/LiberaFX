@@ -30,7 +30,7 @@ Marks in the tables: **✓ Same idea** (a feature that works the same way), **�
 | Render (renderers) | Renderer cards, each with a **Render Graph** |
 | Module / Scratch Pad | Nodes, standard modules and Graph Groups |
 | User Parameters | Game I/O inputs, Spawn Input, Owner Matrix |
-| Niagara Component | The engine's Spawnable component (SDK) |
+| Niagara Component | The Libera Effect component of the engine (SDK) |
 
 One layer (one flame layer, say) sets its start values once in Spawn, moves each step in Update and draws through its renderer cards. The modules you know are [standard modules](cpu-particles.md#standard-modules) placed in Spawn or Update (Initialize Particle, Add Velocity, Size / Color over Life, Drag, Noise Force…), set in the Inspector; the rest are a few nodes. Save combinations you reuse as Graph Groups. GPU particles have the same modules as kernel texts ([GPU standard modules](gpu-particles.md#gpu-standard-modules)).
 

@@ -391,7 +391,7 @@ drawn far to near; particles with a Sort Mode are sorted together. Today this co
 
 | Engine | Prepare during loading | Configure before preparation |
 | --- | --- | --- |
-| Unity | Assigned scene effects prepare in `Awake`; call `Prewarm()` for dynamically assigned assets. | `usePreparedHosts`, `preparedHostCapacity`, `preparationWorkers`, `useSharedSimulation` on the Spawnable component. |
+| Unity | Assigned scene effects prepare in `Awake`; call `Prewarm()` for dynamically assigned assets. | `usePreparedHosts`, `preparedHostCapacity`, `preparationWorkers`, `useSharedSimulation` on the `LiberaFxEffect` component. |
 | Unreal | Call `Prewarm` on the Libera Effect component while the game loads. Without it, playback memory is created when an effect plays. | **Use Prepared Hosts**, **Prepared Host Capacity**, **Preparation Workers** and **Use Shared Simulation** under `Libera Runtime\|Performance`. |
 | Godot | Assign **Package** and call `prewarm(capacity, workers)` on a `LiberaFxEffect` in the scene tree. | Reserve the needed concurrent playback count before `play()`. Normal processing shares simulation. `prewarm` also makes the compute shaders of GPU particles and of CPU sprites and models, which every effect then shares; without it the first `play()` makes them and the game waits. |
 
@@ -434,7 +434,7 @@ Read and trim a world's pools:
 
 | Engine | Pool statistics | Trim |
 | --- | --- | --- |
-| Unreal | `GetPreparedPoolStatistics` (Blueprint, Libera Prepared Pool Library or a Spawnable component); `stat LiberaFX` shows prepared hosts, idle hosts, KiB and refused acquires. | `TrimPreparedPools(Keep)` (Blueprint, Libera Prepared Pool Library) |
+| Unreal | `GetPreparedPoolStatistics` (Blueprint, Libera Prepared Pool Library or the Libera Effect component); `stat LiberaFX` shows prepared hosts, idle hosts, KiB and refused acquires. | `TrimPreparedPools(Keep)` (Blueprint, Libera Prepared Pool Library) |
 | Unity | `LiberaFxPreparedPools.Statistics` | `LiberaFxPreparedPools.Trim(keep)` |
 | Godot | `get_prepared_pool_statistics()` on a `LiberaFxEffect` (Dictionary) | `trim_prepared_pools(keep)` on a `LiberaFxEffect` |
 | C ABI | `libera_prepared_cache_stats`, `libera_prepared_cache_set_limits` (`liberafx/Playback.h`); `libera_spawnable_host_pool_stats` for a single pool. | `libera_prepared_cache_trim`; `libera_prepared_cache_set_idle_trim` with `libera_prepared_cache_update` once a frame |
@@ -451,7 +451,7 @@ share are not counted.
 
 Spawning one effect per bullet is supported and is the simplest pattern:
 
-1. **One effect per bullet.** Give the bullet a Spawnable component with a
+1. **One effect per bullet.** Give the bullet a Libera Effect component with a
    small package (for example one Direct Draw sprite card). Prepare the count
    you expect on screen at loading time. Measured costs in the runtime
    (Release, 9950X, no drawing) for a one-sprite Direct Draw effect: about
@@ -712,9 +712,9 @@ Where CPU particle topologies are built is chosen when an effect starts playing 
 
 | Engine | Project setting | Per effect |
 | --- | --- | --- |
-| Unreal | **Project Settings > Plugins > Libera Topology > Topology Backend** | **Topology Backend** on the Libera Spawnable component (`Libera Runtime\|Performance`; Project Default, Parent, ComputeOnly). `GetTopologyBackendInUse()` reports the playing host's value. |
+| Unreal | **Project Settings > Plugins > Libera Topology > Topology Backend** | **Topology Backend** on the Libera Effect component (`Libera Runtime\|Performance`; Project Default, Parent, ComputeOnly). `GetTopologyBackendInUse()` reports the playing host's value. |
 | Godot | `libera_fx/runtime/topology_backend` (Parent, ComputeOnly) | `topology_backend` on `LiberaFxEffect` (-1 follows the project setting). `get_topology_ribbons()` reports what each Ribbon renderer used. |
-| Unity | `LiberaFxTopology.DefaultBackend`, set from start-up code before effects play | **Topology Backend** on the Spawnable component (`TopologyBackend` in scripts). `TopologyBackendInUse` reports the playing host's value. |
+| Unity | `LiberaFxTopology.DefaultBackend`, set from start-up code before effects play | **Topology Backend** on the `LiberaFxEffect` component (`TopologyBackend` in scripts). `TopologyBackendInUse` reports the playing host's value. |
 
 A change applies to effects started afterwards. With ComputeOnly each Ribbon renderer of CPU particles dispatches the
 topology kernels and waits for their result in the same frame: one GPU round trip per Ribbon renderer and update. When

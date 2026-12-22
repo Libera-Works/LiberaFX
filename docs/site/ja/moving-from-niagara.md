@@ -30,7 +30,7 @@ title: Niagara から移る
 | Render（レンダラー） | レンダラーのカード（それぞれ **Render Graph** つき） |
 | Module / Scratch Pad | ノード・標準モジュール・Graph Group |
 | User Parameters | ゲーム I/O の入力・Spawn Input・Owner Matrix |
-| Niagara Component | エンジン側の Spawnable コンポーネント（SDK） |
+| Niagara Component | エンジン側の Libera Effect コンポーネント（SDK） |
 
 1 つの層（炎の 1 層など）は、Spawn で初期値を 1 回だけ決め、Update で毎ステップ動かし、レンダラーのカードで描きます。よく知っているモジュールは、Spawn や Update に置く [標準モジュール](cpu-particles.md#standard-modules)（Initialize Particle、Add Velocity、Size / Color over Life、Drag、Noise Force など）で、設定はインスペクターで変えます。ほかは数個のノードの組み合わせです。よく使う組み合わせは Graph Group にして再利用できます。GPU パーティクルには、同じモジュールがカーネルの文としてあります（[GPU の標準モジュール](gpu-particles.md#gpu-standard-modules)）。
 
