@@ -110,6 +110,9 @@ title: エンジンごとの違い
 * **Compatibility レンダラー（Godot）：** Forward+ か Mobile を使ってください。Compatibility では GPU パーティクルと流体、流体のテクスチャを映す描画を出さず、Scene Depth も取り込めませんが、エフェクトのほかの部分は再生します。ヘッドレス実行については[グラフィックスなしの実行](engine-integration.md#no-graphics)を参照してください。プロジェクトが Compatibility のときは、そうした部分のあるエフェクトをインポートすると、その部分の名前を挙げて警告します。ゲーム中も、再生したときに警告します。ファイルのないプロシージャルテクスチャーを使うエフェクトは始まりません。一覧は [Compatibility レンダラーで再生できるもの](godot-compatibility.md) にあります。ComputeOnly の [トポロジーバックエンド](engine-integration.md#topology-backend) でも、そこでは CPU パーティクルのトポロジーを CPU で作ります（線は同じです）。
 * **拡張の再読み込み（Godot）：** 対応していません（`reloadable = false`）。エフェクトを再生したあとに、実行中のゲームで
   `GDExtensionManager` を使って拡張を外すと、Godot が落ちます。代わりに Godot を起動し直してください。
+* **`SkeletonModifier3D`（IK）が動かすボーン（Godot）：** ボーンの名前を書いた[ボーンスロット](engine-integration.md#bone-slots)には、
+  モディファイアの前のポーズが入ります。IK の結果を使うには、そのボーンに `BoneAttachment3D` を付け、ボーンとは違う名前にして、
+  その名前をリストに書きます。動いているポーズでどれだけ遅れるかは測っていません。
 * **LOD を持つメッシュの GPU Model Renderer（Godot）：** 見た目は同じですが、生きているパーティクルだけでなくパーティクル容量の全部が頂点シェーダーを通ります。Godot では、メッシュの LOD と GPU が決める描画数を組み合わせられないためです。Godot はモデルのインポート時に LOD を作ります。小さなパーティクル用のメッシュでは、インポートドックの **Generate LODs** をオフにするか、容量を生きている数に近づけてください。1 回の描画で頂点が 100 万以上になるときは、LIBERA FX がメッシュごとに 1 回警告します。`get_statistics()` の `lod_models_drawing_capacity` は、そうした描画の数です。
 * **Metaball の組み込みの面**（マテリアルをつないでいないとき）：Unreal はライティングなしの頂点カラーで描き、メタボールの面は影を落としません。Unity の `Libera/Metaball` はライティングあり（URP とビルトインのパイプラインではメインのディレクショナルライトと環境光、HDRP ではカメラからのライト）ですが、影を落とすパスと深度だけのパスがありません。Godot はライティングありの頂点カラーです。独自のライティングには Engine Material をつないでください。
 * **Metaball の面の座標空間：** Unreal と Unity は面をワールド空間で書き、オブジェクトの変換は単位行列です。そのため、オブジェクト空間の位置や法線を読む Engine Material にはワールド空間の値が渡ります。Godot はエフェクト空間のまま、描画の変換の下に置き、原点をエフェクトの持ち主の位置（描画順の基準点）へ移します。

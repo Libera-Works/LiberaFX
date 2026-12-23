@@ -173,6 +173,10 @@ An engine of your own states its renderers in the
   builds CPU particle topologies on the CPU there (the lines are the same).
 * **Reloading the extension, Godot:** not supported (`reloadable = false`): unloading it with `GDExtensionManager` in a
   running game after effects have played crashes Godot, so restart Godot instead.
+* **Bones moved by a `SkeletonModifier3D` (inverse kinematics), Godot:** a
+  [bone slot](engine-integration.md#bone-slots) that names the bone gets its pose without the modifier. To include it, put a
+  `BoneAttachment3D` on the bone, give the node a name of its own and use that name in the list. How late it is in a moving
+  pose is not measured.
 * **GPU Model Renderer with a mesh that has LODs, Godot:** the picture is right,
   but the whole Particle capacity goes through the vertex shader instead of only
   the live particles, because Godot cannot combine mesh LODs with a draw count

@@ -1,6 +1,6 @@
 # Bones and sockets as points (#165)
 
-Status: **design, 2026-12-23. Nothing here is built yet.** Section 9 has the questions for the user. Stage 1 is cut so that it does not depend on them.
+Status: **stage 1 is built and tested in the three engines (2026-12-23). Stages 2 to 5 are design.** Section 9 has the questions for the user. Stage 1 does not depend on them.
 
 Builds on [Point Sets](point-sets-attributes.md), [shared Point Sets](shared-point-sets.md), [splines by slot](spline-point-sets.md) and [units](units.md).
 
@@ -122,7 +122,7 @@ To let go, stop writing the position and keep Velocity: the particle then flies 
 | Sockets | Sockets of the mesh and the skeleton | Any child Transform | `BoneAttachment3D` and `Node3D` below the skeleton, by node name (a bone with the same name goes first) |
 | Transform | `GetSocketTransform` (bones and sockets) | `localToWorldMatrix` | `get_bone_global_pose`, or the node's global transform |
 | Read | After the mesh component's tick (a tick prerequisite) | In the shared step in `LateUpdate`, order 32000, after the Animator | In the effect's process, priority last |
-| Known limit | A mesh that is not drawn may not update its pose; this is the engine's setting | *Optimize Game Objects* removes the Transforms: only exposed ones are found, and the message says so | What a `SkeletonModifier3D` (IK) does after the process step may be missing. **To be measured** before the guide promises it |
+| Known limit | A mesh that is not drawn may not update its pose; this is the engine's setting | *Optimize Game Objects* removes the Transforms: only exposed ones are found, and the message says so | `get_bone_global_pose` does not have what a `SkeletonModifier3D` (IK) does; a `BoneAttachment3D` has it. Measured with a bone that a modifier lifts by 5: the bone reads 2.8, the attachment 7.8 (`bone_slot_smoke`). How late the attachment is in a moving pose is not measured |
 
 **Axes and units:** the engine gives a 3 x 4 matrix in the space of the owner, in its own axes and units. Core converts it once with the effect's basis as a `Transform`, as it does for skin poses and the Owner Matrix. No conversion in an engine or in the graph.
 
@@ -130,7 +130,7 @@ To let go, stop writing the position and keep Velocity: the particle then flies 
 
 ### Cost for 100 characters
 
-100 effects with 8 bones are 800 transforms a frame, and 100 small sets. The names are compared only when the list or the skeleton changes, not each frame. **Nothing is measured yet.** Stage 1 measures it in Core and in each engine; the aim is below 0.1 ms in Core.
+100 effects with 8 bones are 800 transforms a frame, and 100 small sets. The names are compared only when the list or the skeleton changes, not each frame. **First number, in Core only:** 0.35 ms a frame for all 100, with every bone moving, and 1.4 ms once to compare the names (`liberafx_bone_points_tests <fixtures> --timings`, on a machine that was building other things). The aim was 0.1 ms. Each new pose builds a small Point Set anew; writing only its positions is the next thing to try. A character that stands still makes no new set. The engines are not measured.
 
 One known risk: new points make Core pack the effect's whole GPU block again. For a few bones this is nothing. For an effect that also has a large mesh as a Point Set it is not. A skinned set avoids this, since only its pose words are written again (`patchGpuPoses`). A bone list can be stored in the same way, one point fully bound to one matrix. Do that only if the measurement asks for it, because Constrain Points refuses skinned sets.
 
@@ -149,7 +149,7 @@ A bone slot opens these at once: bones -> particles, bones -> Topology -> ribbon
 
 | | Stage | Contains | Tests |
 | --- | --- | --- | --- |
-| **1** | **The component fills a slot with bones** | Core: list rules without groups, missing points, points from matrices, lines leave missing points out. C interface. *Bone Slots* on the component and `Set Bone Slot` in three engines. The effect uses the External Points slot of today: **no change to the package or the editor** | Native: order, patterns, groups, a missing name, a basis with other axes and units. Each engine: a package with a two-point line, first hands, then feet, by the list alone; two characters with one effect; a missing name in the middle; the pose of the same frame. Cost for 100 |
+| **1** | **The component fills a slot with bones** | Core: list rules without groups, missing points, points from matrices, lines leave missing points out. C interface. *Bone Slots* on the component and `Set Bone Slot` in three engines. The effect uses the External Points slot of today: **no change to the package or the editor** | Native: order, patterns, a missing name, a line that leaves it out, the axes and units of the three engines, cost for 100. Each engine: particles that follow hands, then feet, by the list alone; two characters with one effect; a missing name in the middle; the pose of the same step |
 | 2 | The default list on the card | From = Bones and sockets, menu entry, search words, groups with `;`, Alive and Group, names and found or missing from a connected engine, MCP, page EN and JA. New table kind in the package: **before the release candidate** | .NET: compile, menu, warnings; the fixtures of stage 1 without a component list |
 | 3 | Rotation and Velocity | Needs #367 landed and the answer to question 2 | Turned and moving bone, three engines, the same numbers |
 | 4 | Samples | Two hands -> two feet -> both, by the list alone; sword trail; magic that stays on the hand. A preview pose in the editor, so that the picture is not empty without an engine | Pictures in three engines |
@@ -169,5 +169,6 @@ Not questions, because they follow from decisions: a missing bone keeps its plac
 ## 10. Read, supposed and open
 
 - **Read in the code:** sections 1 and 5 for Core, converter, editor and the engines' files, without a run.
-- **Supposed, to be proved in stage 1:** that `Chains` on a slot changes nothing for Constrain Points except leaving out missing points; the order of ticks in Unreal; Godot with IK.
+- **Checked in stage 1:** Unreal registers the wait for the mesh on the component that ticks; a full game frame with an animated mesh was not run.
+- **Supposed, no test yet:** that `Chains` on a slot changes nothing for Constrain Points except leaving out missing points; a drawn line in an engine (the points that a line reads are checked in Core).
 - **Open:** whether reading a point in the root Effect Graph needs more than the nodes of today (question 3).
