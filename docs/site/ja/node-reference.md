@@ -5494,10 +5494,11 @@ title: 標準ノード図鑑
 
 `ImagePolarUV` — 中心のまわりの角度（真上から時計回りに、1 周で 0 から 1）と、中心からの距離を UV として出します。後ろの模様が、放射状の筋、輪、渦になります。横のくり返しを整数にすると、つなぎ目が合います。
 
-- **入力:** UV `uv`: `FloatX4`
+- **入力:** UV `uv`: `FloatX4`, 中心 `center`: `FloatX4`
 - **出力:** 極座標 UV `value`: `FloatX4`, 角度 `angle`: `FloatX4`, 距離 `distance`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
+  - 面 `surface` (`string`): `"flat"`
   - 中心 U `centerU` (`float`): `0.5`
   - 中心 V `centerV` (`float`): `0.5`
   - 距離の倍率 `scale` (`float`): `2`
@@ -5690,7 +5691,7 @@ title: 標準ノード図鑑
 - **出力:** 線 `value`: `FloatX4`, 距離 `distance`: `FloatX4`, セルの値 `cellValue`: `FloatX4`, セルの中心 `center`: `FloatX4`, セルの UV `cellUv`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
-  - タイルの種類 `tiles` (`string`): `"hexagons"` — 選択肢: 六角形 `hexagons` / れんが `bricks` / 三角形 `triangles` / ひし形 `rhombuses`
+  - タイルの種類 `tiles` (`string`): `"hexagons"` — 選択肢: 六角形 `hexagons` / れんが `bricks` / 三角形 `triangles` / ひし形 `rhombuses` / 球に貼る六角形 `sphere`
   - 1 段のタイル数 `scaleU` (`int`): `8`
   - 段の数を自分で決める `stretch` (`bool`): `false`
   - 段の数 `scaleV` (`int`): `8`

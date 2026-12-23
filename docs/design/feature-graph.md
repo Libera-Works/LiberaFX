@@ -884,16 +884,16 @@ Every sample written in code compiles, can be pasted and keeps what it shows. Th
 
 #### Hit Marks (`hit-marks`)
 
-Hit marks as a game has them (#354): a plain hit, fire and a critical hit, all on one clock, checked in pictures.
+Hit marks as a game has them (#354): a plain hit, fire and a critical hit, all on one clock, and a shield that is hit (#348), checked in pictures.
 
 - Depends on: `cpu-particles`, `live-preview`
 - Used by: nothing
-- Files: `Editor/Services/Samples/ParticleSamples.HitMarks.cs`, `Editor/Assets/Samples/HitMark*.lfxproj`, `Plugins/Godot/Tests/hit_marks_smoke.gd`
+- Files: `Editor/Services/Samples/ParticleSamples.HitMarks.cs`, `Editor/Assets/Samples/HitMark*.lfxproj`, `Editor/Services/Samples/ParticleSamples.HitShield.cs`, `Editor/Assets/Samples/HitShield.lfxproj`, `Plugins/Godot/Tests/hit_marks_smoke.gd`, `Plugins/Godot/Tests/hit_shield_smoke.gd`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--particle-samples` |
-| Engine | Godot | `hit_marks_smoke` (smoke) |
+| Engine | Godot | `hit_marks_smoke` (smoke), `hit_shield_smoke` (smoke) |
 
 #### Flame Samples (`flame-samples`)
 

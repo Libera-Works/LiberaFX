@@ -5494,10 +5494,11 @@ This reference covers 481 built-in authoring definitions. Some typed variants ar
 
 `ImagePolarUV` — The angle around a center (0 to 1 for a whole turn, clockwise from above) and the distance from it, as a UV. Patterns after it become rays, rings and swirls. Whole numbers across meet at the seam.
 
-- **Inputs:** UV `uv`: `FloatX4`
+- **Inputs:** UV `uv`: `FloatX4`, Center `center`: `FloatX4`
 - **Outputs:** Polar UV `value`: `FloatX4`, Angle `angle`: `FloatX4`, Distance `distance`: `FloatX4`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
+  - Surface `surface` (`string`): `"flat"`
   - Center U `centerU` (`float`): `0.5`
   - Center V `centerV` (`float`): `0.5`
   - Distance scale `scale` (`float`): `2`
@@ -5690,7 +5691,7 @@ This reference covers 481 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Line `value`: `FloatX4`, Distance `distance`: `FloatX4`, Cell value `cellValue`: `FloatX4`, Center `center`: `FloatX4`, Cell UV `cellUv`: `FloatX4`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
-  - Tiles `tiles` (`string`): `"hexagons"` — Options: Hexagons `hexagons` / Bricks `bricks` / Triangles `triangles` / Rhombuses `rhombuses`
+  - Tiles `tiles` (`string`): `"hexagons"` — Options: Hexagons `hexagons` / Bricks `bricks` / Triangles `triangles` / Rhombuses `rhombuses` / Hexagons on a sphere `sphere`
   - Tiles in a row `scaleU` (`int`): `8`
   - Choose the rows `stretch` (`bool`): `false`
   - Rows `scaleV` (`int`): `8`
