@@ -559,6 +559,11 @@
       "suites": ["sample-programs"]
     },
     {
+      "name": "Unity's written-in struct sizes, compared with the C structs by a native test",
+      "globs": ["Plugins/Unity/Runtime/Interop/LiberaFxNativeDescriptions.cs", "Plugins/Unity/Runtime/Interop/LiberaFxNativeFluid.cs", "Plugins/Unity/Runtime/Interop/LiberaFxNativePreview.cs", "Plugins/Unity/Runtime/Interop/LiberaFxNativeTypes.cs", "Plugins/Unity/Runtime/Gpu/LiberaGpuVerificationHost.cs", "Plugins/Unity/Runtime/Procedural/LiberaFxProceduralNative.cs", "Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbon.cs", "Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxTopologyCompute.cs", "Plugins/Unity/Runtime/Renderer/Sprite/LiberaFxParticleSpriteAnimation.cs", "Plugins/Unity/Runtime/Components/LiberaFxEffect.Statistics.cs"],
+      "suites": ["native-ctest"]
+    },
+    {
       "name": "Unity interop without Unity (#305)",
       "globs": ["Plugins/Unity/Tests/**", "Plugins/Unity/Runtime/Interop/**", "Core/include/liberafx/**", "Core/Source/**/LbInterop*.cpp"],
       "suites": ["unity-interop"]
