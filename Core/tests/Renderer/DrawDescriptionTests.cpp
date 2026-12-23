@@ -615,6 +615,32 @@ void decalRules()
     std::puts("decal rules: ok");
 }
 
+// #302 what a project's renderer may not have, checked before its Render Graph (the rest: RendererFrameTests.cpp).
+void projectRules()
+{
+    const auto project = [](const std::string& extra) {
+        return std::string("{\"type\":\"render_config\",\"cpuParticleVersion\":1,\"cpuParticles\":[{\"kind\":\"project\",") +
+            "\"nodeId\":\"" + id1 + "\",\"renderer\":\"studio.renderers.fx/Shockwave\",\"typeId\":\"" + id1 + "\",\"renderGraph\":\"\"" + extra + "}]}";
+    };
+    const auto failsWith = [](const std::string& json, const char* text) {
+        auto description = RenderDescription{};
+        auto error = DescribeError{};
+        require(describe(json, description, &error) != Result::Ok);
+        if (error.message.find(text) == std::string::npos)
+        {
+            std::fprintf(stderr, "expected '%s', got '%s'\n", text, error.message.c_str());
+            std::abort();
+        }
+    };
+    failsWith(project(",\"target\":{\"kind\":\"renderTexture\",\"slot\":\"Distortion\"}"), "framebuffer only");
+    failsWith(project(",\"proceduralMaterial\":\"22222222-2222-2222-2222-222222222222\""), "Engine Material");
+    failsWith(project(",\"values\":{}"), "at most 64");
+    failsWith(project(""), "Render Graph"); // valid settings reach the Render Graph check
+    require(validRendererName("studio.renderers.fx/Shockwave") && !validRendererName("") && !validRendererName(".renderers.fx/A") &&
+        !validRendererName("studio.renderers.fx") && !validRendererName("studio/renderers/A"));
+    std::puts("project renderer rules: ok");
+}
+
 // #219 a sprite's softParticles: the built-in default material only, metres in range; checked before its Render Graph.
 void softParticleRules()
 {
@@ -662,7 +688,7 @@ auto readFile(const std::filesystem::path& path) -> std::vector<std::uint8_t>
 void corpus(const std::filesystem::path& directory)
 {
     auto packages = 0, configs = 0, draws = 0, synthetic = 0, procedural = 0;
-    auto kinds = std::array<int, 7>{};
+    auto kinds = std::array<int, 8>{};
     for (const auto& entry : std::filesystem::recursive_directory_iterator(directory))
     {
         if (!entry.is_regular_file() || entry.path().extension() != ".lfxp") continue;
@@ -690,8 +716,8 @@ void corpus(const std::filesystem::path& directory)
         for (const auto& item : package.templates) check(item.renderConfiguration, "template");
     }
     std::printf("%d packages, %d render configurations (%d placeholders skipped), %d draws "
-        "(sprite %d, model %d, metaball %d, ribbon %d, debug %d, decal %d), %d procedural resources\n", packages, configs,
-        synthetic, draws, kinds[0], kinds[1], kinds[2], kinds[3], kinds[4] + kinds[5], kinds[6], procedural);
+        "(sprite %d, model %d, metaball %d, ribbon %d, debug %d, decal %d, project %d), %d procedural resources\n", packages, configs,
+        synthetic, draws, kinds[0], kinds[1], kinds[2], kinds[3], kinds[4] + kinds[5], kinds[6], kinds[7], procedural);
     require(packages > 0 && draws > 0);
 }
 } // namespace
@@ -734,6 +760,7 @@ int main(int argc, char** argv)
     proceduralResources();
     proceduralModels();
     decalRules();
+    projectRules();
     softParticleRules();
     viewDependenceRules();
     if (argc >= 2) corpus(argv[1]);

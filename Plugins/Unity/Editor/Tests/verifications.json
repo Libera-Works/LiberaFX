@@ -1088,6 +1088,15 @@
       "draws": true,
       "timeoutSeconds": 900
     },
+    "LiberaFx.Unity.Editor.LiberaProjectRendererVerification.Run": {
+      "group": true,
+      "env": {
+        "LIBERAFX_UNITY_VISUAL_CHECK_FIXTURES": "{fixtures}/visual-check"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#302: a project's renderer that nobody registered: its draws are left out, counted and named, with one warning; the effect's decal is placed."
+    },
     "LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run": {
       "pipelines": ["urp"],
       "env": {

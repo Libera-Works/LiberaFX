@@ -376,6 +376,10 @@ struct FLiberaEffectStatistics
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
     TArray<FString> Unmerged;
 
+    /** #302: the project renderers this effect names and nobody registered. Their draws are left out. */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    TArray<FString> MissingRenderers;
+
     /** #300: material instances LIBERA FX shares, over every effect in the process: one per template, not per effect. */
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
     int32 SharedMaterials = 0;

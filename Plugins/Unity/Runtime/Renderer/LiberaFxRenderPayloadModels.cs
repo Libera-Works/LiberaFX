@@ -171,6 +171,8 @@ namespace LiberaFx.Unity
         public LiberaFxPreparedCpuParticleRenderer[] cpuParticles;
         // #300: Core's reasons why a renderer of this scope keeps a material per effect (statistics).
         public string[] unmerged = Array.Empty<string>();
+        // #302: the renderer of each draw that is left out because nobody registered it.
+        public string[] missingRenderers = Array.Empty<string>();
         public LiberaFxPreparedGpuProgram[] gpuPrograms;
         public LiberaFxPreparedFluidProgram[] fluidPrograms;
         internal LiberaFxPreparedFluid3DProgram[] fluid3DPrograms;

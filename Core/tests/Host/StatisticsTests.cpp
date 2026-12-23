@@ -39,6 +39,7 @@ void registry()
     LIBERAFX_CHECK(std::strcmp(counterEntry(StatisticsCounter::CpuSpawns).limit, "cpu-particle-capacity") == 0);
     LIBERAFX_CHECK(std::strcmp(counterEntry(StatisticsCounter::ParticleFieldTruncations).limit, "particle-field-points") == 0);
     LIBERAFX_CHECK(counterEntry(StatisticsCounter::FluidDrops).engine && counterEntry(StatisticsCounter::VisibilitySkips).engine);
+    LIBERAFX_CHECK(counterEntry(StatisticsCounter::RendererMissing).engine);
     LIBERAFX_CHECK(!counterEntry(StatisticsCounter::CpuSpawns).engine);
 }
 
@@ -85,12 +86,14 @@ void hostStatistics()
     LIBERAFX_CHECK(host->addEngineCount(StatisticsCounter::FluidDrops, 2) == Result::Ok);
     LIBERAFX_CHECK(host->addEngineCount(StatisticsCounter::VisibilitySkips, 5) == Result::Ok);
     LIBERAFX_CHECK(host->addEngineCount(StatisticsCounter::VisibilitySkips, 1) == Result::Ok);
+    LIBERAFX_CHECK(host->addEngineCount(StatisticsCounter::RendererMissing, 1) == Result::Ok);
     LIBERAFX_CHECK(host->addEngineCount(StatisticsCounter::CpuSpawns, 1) == Result::InvalidArgument);
     LIBERAFX_CHECK(host->addEngineCount(StatisticsCounter::Count, 1) == Result::InvalidArgument);
     LIBERAFX_CHECK(host->statistics(stats) == Result::Ok);
     LIBERAFX_CHECK(stats.engine.gpuCapacity == 4096 && stats.engine.vertices == 400 && stats.engine.instances == 9 && stats.engine.gpuTimeValid);
     LIBERAFX_CHECK(stats.counters[static_cast<std::size_t>(StatisticsCounter::FluidDrops)] == 2);
     LIBERAFX_CHECK(stats.counters[static_cast<std::size_t>(StatisticsCounter::VisibilitySkips)] == 6);
+    LIBERAFX_CHECK(stats.counters[static_cast<std::size_t>(StatisticsCounter::RendererMissing)] == 1);
     LIBERAFX_CHECK(stats.counters[static_cast<std::size_t>(StatisticsCounter::CpuSpawns)] == 0);
     report = {};
     report.vertices = 8;

@@ -59,6 +59,7 @@ C ABI は、スポーナブルホスト、Game I/O、イベント、CPU パー�
 | `renderer/Procedural.h` | プロシージャルのモデルとピクセル、変化しないリソースの識別子（`libera_render_description_procedural*`、`libera_procedural_adapter_*`）、ジオメトリの計画、パーティクルのマテリアルの値 |
 | `renderer/Metaball.h` | メタボールのメッシュ |
 | `renderer/Ribbon.h` | リボン（`libera_ribbon_*`。`libera_ribbon_adapter_*` は描画の記述とホストからリボンのジオメトリを作ります。描画の `viewDependent` が 0 でないときは、更新のあとに `libera_ribbon_adapter_build_view` で、2 台目からのカメラごとに帯を作り直します。15 台まで）と、トポロジーに沿ったリボン（`libera_ribbon_topology_*`、`LiberaTopologyComputeExecutor`） |
+| `renderer/Project.h` | プロジェクト独自のレンダラー。種類が `LIBERA_DRAW_PROJECT` の描画の 1 フレーム分を、エンジンの軸と単位の配列で受け取ります（`libera_renderer_frame_*`）。ゲームのコードが名前で登録するレンダラーも、ここで扱います（`libera_renderers_register`、`libera_renderers_find`） |
 | `Gpu.h` | GPU のペイロード、バッチ、GPU パーティクルのレイアウト、GPU の純粋な演算 |
 | `Vm.h` | スポーナブルホストより下のプログラム、インスタンス、ジェネレーター。ツール向けの Core 自身の値として、番号で選んだ VM の演算 1 つ（`libera_vm_operation_info`、`libera_vm_evaluate`）と、状態を持たない組み込みノード（`libera_builtin_node_evaluate`） |
 | `Math.h` | 座標の基底（`libera_coordinate_convert`）、作ったままの F-Curve の指定した時刻での値（`libera_curve_sample`）と、重み付きの区間をパッケージと同じ形に分けたキー（`libera_curve_expand_weighted`）、共通の乱数の規則（`libera_random_*`）、決定性の確認（`libera_math_determinism_check`）。ビルドのテストで一度呼んでください。Core の CPU の結果は、fast-math も融合積和（FMA）も使わないときだけ全プラットフォームでビット単位で一致します。一致しないときは、コンパイラのフラグが `Core/CMakeLists.txt` と違っています |

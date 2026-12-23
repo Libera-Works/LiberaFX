@@ -138,6 +138,7 @@ Godot のゲームでは、compute シェーダーの分がプレイヤーの PC
 | `groupInstanceRejects` | Spawnable Group のインスタンスが上限まで動いていたため、作られなかった Spawn | `group-instances` |
 | `groupMemoryRejects` | グループのインスタンス用のメモリが尽きたため、作られなかった Spawn | `group-memory` |
 | `signalPropertyDrops` | 受け取っていないものが多すぎて、出力プロパティなしで届いた出力Signal | `signal-properties-per-effect` |
+| `rendererMissing` | プロジェクト独自のレンダラーがエンジンに登録されていないため、省いた描画（始まったエフェクトやインスタンスごとに 1 回。どのレンダラーかはログに出ます） | — |
 
 エフェクトが初めて処理を落としたり切り詰めたりすると、エンジンはカウンターごとに 1 回だけ制限付きの警告を出し、エフェクトはそのまま動き続けます。
 

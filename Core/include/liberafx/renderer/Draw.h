@@ -60,7 +60,9 @@ enum {
     LIBERA_DRAW_STRING_GPU_RENDER_FALLBACK = 4,
     LIBERA_DRAW_STRING_BOUNDS_FALLBACK = 5,
     /* #300 sprite, model, decal: why each effect keeps its own material, so its draws do not merge (empty when shared). */
-    LIBERA_DRAW_STRING_UNMERGED = 6
+    LIBERA_DRAW_STRING_UNMERGED = 6,
+    /* #302 a project's renderer: its full name, "studio.renderers.fx/Shockwave" (empty for every other kind). */
+    LIBERA_DRAW_STRING_RENDERER = 7
 };
 /* Lists of a draw. The MODEL_* lists are the model's after the Material pin merge. */
 enum {
@@ -76,7 +78,10 @@ enum {
     LIBERA_DRAW_LIST_CPU_SPRITE_GPU_INPUTS = 11,
     /* #300 sprite, model: the material parameters of every instance (LiberaMaterialParameterBlock), contiguous in channels.
        draw_list_string part 0: a block's full name, empty when nothing names it. */
-    LIBERA_DRAW_LIST_MATERIAL_PARAMETERS = 12
+    LIBERA_DRAW_LIST_MATERIAL_PARAMETERS = 12,
+    /* #302 a project's renderer: its card's own parameters (LiberaRendererValue). draw_list_string part 0: the id,
+       part 1: the text of a string value. */
+    LIBERA_DRAW_LIST_RENDERER_VALUES = 13
 };
 
 /* #300 four channels of every instance from `channel` (docs/design/shared-materials.md): the Render Graph's output row at
@@ -88,6 +93,14 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaMaterialParameterBlock {
     int32_t offset;
     float value[4];
 } LiberaMaterialParameterBlock;
+
+/* #302 one parameter of a project's renderer, constant for the draw. */
+enum { LIBERA_RENDERER_VALUE_FLOAT = 0, LIBERA_RENDERER_VALUE_INT = 1, LIBERA_RENDERER_VALUE_BOOL = 2, LIBERA_RENDERER_VALUE_STRING = 3 };
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaRendererValue {
+    uint32_t type;  /* LIBERA_RENDERER_VALUE_* */
+    uint32_t width; /* 1..4 numbers; 0 for a string */
+    double value[4]; /* bool: 0 or 1 */
+} LiberaRendererValue;
 
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaRenderDescriptionInfo {
     uint32_t structSize;
@@ -128,6 +141,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaDrawInfo {
     /* #285 why the draw depends on the camera that draws it (LIBERA_VIEW_DEPENDENT_* bits); 0 = evaluate once per step
        and share between cameras, else evaluate once per camera that draws it (docs/design/camera-views.md). */
     uint32_t viewDependent, reserved1;
+    uint8_t rendererType[16]; /* #302 LIBERA_DRAW_PROJECT: the typeId its code registers with; else zeros */
 } LiberaDrawInfo;
 
 enum {
@@ -185,7 +199,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_dr
     uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
 /* Numeric lists: LIBERA_DRAW_LIST_SPRITE_ANIMATION (double), MATERIAL_CUSTOM_SLOTS (int32), RIBBON_POINTS
    (LiberaRibbonPoint), RIBBON_PROGRAM (uint8), CPU_SPRITE_GPU_PACKET (uint8), CPU_SPRITE_GPU_INPUTS
-   (LiberaCpuSpriteGpuInput), MATERIAL_PARAMETERS (LiberaMaterialParameterBlock). capacity counts elements; *outCount is the list length. */
+   (LiberaCpuSpriteGpuInput), MATERIAL_PARAMETERS (LiberaMaterialParameterBlock), RENDERER_VALUES (LiberaRendererValue). capacity counts elements; *outCount is the list length. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_values(
     LiberaRenderDescriptionHandle description, uint32_t draw, uint32_t list, void* destination, uint64_t capacity,
     uint64_t* outCount);

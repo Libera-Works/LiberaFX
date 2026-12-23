@@ -164,6 +164,8 @@ godot::Dictionary LiberaFxEffect::get_statistics() const
         for (const auto& line : playback_->gpu->unreadParameters())
             if (!unmerged.has(line)) unmerged.append(line);
     result["unmerged"] = unmerged;
+    // #302: the project renderers this effect names and nobody registered; their draws are left out.
+    result["missing_renderers"] = playback_ && playback_->renderer ? playback_->renderer->missingRenderers() : godot::PackedStringArray{};
     // #326: the project's node packs whose shader functions run, and whether these changed since the export.
     auto packs = godot::Array{};
     if (playback_ && playback_->gpu)

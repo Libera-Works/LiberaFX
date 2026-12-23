@@ -137,7 +137,7 @@ public sealed class StatisticsMcpTools
             logicalCores = cost.LogicalCores,
             caveat = EffectCpuCostReport.Caveat
         } : null,
-        notMeasuredHere = new[] { "gpuTime", "gpuParticles", "vertices", "fluidDrops", "visibilitySkips" }
+        notMeasuredHere = new[] { "gpuTime", "gpuParticles", "vertices", "fluidDrops", "visibilitySkips", "rendererMissing" }
     };
 
     // #271: one run of the CPU cost measurement.

@@ -88,6 +88,8 @@ namespace LiberaFx.Unity
         /// <summary>#300: renderers whose material is this effect's own, so their draws do not merge with the same effect's
         /// other instances, and why (an engine material parameter animated by the graph).</summary>
         public IReadOnlyList<string> Unmerged { get; internal set; } = Array.Empty<string>();
+        /// <summary>#302: the project renderers this effect names and nobody registered. Their draws are left out.</summary>
+        public IReadOnlyList<string> MissingRenderers { get; internal set; } = Array.Empty<string>();
         /// <summary>#300: materials LIBERA FX shares, over every effect in the process: one per template, not per effect.</summary>
         public int SharedMaterials { get; internal set; }
         /// <summary>#327: the project's node packs whose shader functions this effect runs (docs/design/shared-contracts.md 8.8).</summary>
@@ -193,6 +195,7 @@ namespace LiberaFx.Unity
         private const string Library = "liberafx_native";
 #endif
         public const uint VisibilitySkips = 6;
+        public const uint RendererMissing = 12; // #302
         public const uint FluidDrops = 5;
         public const uint MaxInstancesPerGroup = 4096; // Core's kLbMaxInstancesPerGroup
 

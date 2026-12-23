@@ -14,7 +14,7 @@ namespace interop_draw_description_detail {
 using namespace liberafx::draw;
 
 static_assert(LIBERA_DRAW_METABALL == static_cast<int>(Kind::Metaball) && LIBERA_DRAW_DEBUG_MODEL == static_cast<int>(Kind::DebugModel) &&
-    LIBERA_DRAW_DECAL == static_cast<int>(Kind::Decal), "C draw kinds follow Core's");
+    LIBERA_DRAW_DECAL == static_cast<int>(Kind::Decal) && LIBERA_DRAW_PROJECT == static_cast<int>(Kind::Project), "C draw kinds follow Core's");
 
 template <typename T>
 auto copyOut(const T& full, T* out) -> LiberaResult
@@ -47,6 +47,11 @@ auto find(LiberaRenderDescriptionHandle handle, std::uint32_t index) -> const Dr
 {
     return handle && index < handle->description.draws.size() ? &handle->description.draws[index] : nullptr;
 }
+
+static_assert(LIBERA_RENDERER_VALUE_FLOAT == static_cast<int>(RendererValueType::Float) &&
+    LIBERA_RENDERER_VALUE_INT == static_cast<int>(RendererValueType::Int) &&
+    LIBERA_RENDERER_VALUE_BOOL == static_cast<int>(RendererValueType::Bool) &&
+    LIBERA_RENDERER_VALUE_STRING == static_cast<int>(RendererValueType::String), "C renderer value types follow Core's");
 
 auto inputs(const Draw& draw, std::uint32_t list) -> const std::vector<Input>*
 {
@@ -174,6 +179,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw(
     if (draw->proceduralTexture) std::memcpy(full.proceduralTexture, draw->proceduralTexture->data(), 16);
     if (draw->proceduralMaterial) std::memcpy(full.proceduralMaterial, draw->proceduralMaterial->data(), 16);
     if (draw->proceduralModel) std::memcpy(full.proceduralModel, draw->proceduralModel->data(), 16);
+    if (draw->project) std::memcpy(full.rendererType, draw->project->typeId.data(), 16);
     return copyOut(full, info);
 }
 
@@ -189,8 +195,9 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_string(LiberaRen
         : which == LIBERA_DRAW_STRING_MODEL_ASSET && draw->model ? draw->model->assetPath
         : which == LIBERA_DRAW_STRING_GPU_RENDER_FALLBACK ? draw->gpuRenderFallback
         : which == LIBERA_DRAW_STRING_BOUNDS_FALLBACK && draw->gpuRenderGraph ? draw->gpuRenderGraph->boundsFallback
-        : which == LIBERA_DRAW_STRING_UNMERGED ? draw->unmerged : empty;
-    if (which > LIBERA_DRAW_STRING_UNMERGED) return LIBERA_INVALID_ARGUMENT;
+        : which == LIBERA_DRAW_STRING_UNMERGED ? draw->unmerged
+        : which == LIBERA_DRAW_STRING_RENDERER && draw->project ? draw->project->name : empty;
+    if (which > LIBERA_DRAW_STRING_RENDERER) return LIBERA_INVALID_ARGUMENT;
     return copyText(text, destination, capacity, outByteCount);
 }
 
@@ -219,7 +226,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_list_count(
         count = draw->gpuRenderGraph && draw->gpuRenderGraph->program ? draw->gpuRenderGraph->program->packet.size() : 0;
     else if (list == LIBERA_DRAW_LIST_CPU_SPRITE_GPU_INPUTS) count = draw->gpuRenderGraph ? draw->gpuRenderGraph->inputs.size() : 0;
     else if (list == LIBERA_DRAW_LIST_MATERIAL_PARAMETERS) count = draw->materialParameters.blocks.size();
-    else if (list > LIBERA_DRAW_LIST_MATERIAL_PARAMETERS) return LIBERA_INVALID_ARGUMENT;
+    else if (list == LIBERA_DRAW_LIST_RENDERER_VALUES) count = draw->project ? draw->project->values.size() : 0;
+    else if (list > LIBERA_DRAW_LIST_RENDERER_VALUES) return LIBERA_INVALID_ARGUMENT;
     *outCount = static_cast<std::uint32_t>(count);
     return LIBERA_OK;
 }
@@ -300,6 +308,9 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_list_string(Libe
     }
     if (list == LIBERA_DRAW_LIST_MATERIAL_PARAMETERS && item < draw->materialParameters.names.size() && part == 0)
         return copyText(draw->materialParameters.names[item], destination, capacity, outByteCount);
+    if (list == LIBERA_DRAW_LIST_RENDERER_VALUES && draw->project && item < draw->project->values.size() && part <= 1)
+        return copyText(part == 0 ? draw->project->values[item].id : draw->project->values[item].text, destination, capacity,
+            outByteCount);
     return LIBERA_INVALID_ARGUMENT;
 }
 
@@ -340,6 +351,15 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_values(LiberaRen
         return copyBytes(rows.data(), rows.size() / 4, 4 * sizeof(std::uint32_t), destination, capacity, outCount);
     }
     case LIBERA_DRAW_LIST_MATERIAL_PARAMETERS: return liberafx::draw::detail::copyMaterialParameterBlocks(draw->materialParameters, destination, capacity, outCount);
+    case LIBERA_DRAW_LIST_RENDERER_VALUES:
+    {
+        auto rows = std::vector<LiberaRendererValue>{};
+        if (draw->project)
+            for (const auto& value : draw->project->values)
+                rows.push_back({static_cast<std::uint32_t>(value.type), value.width,
+                    {value.value[0], value.value[1], value.value[2], value.value[3]}});
+        return copyBytes(rows.data(), rows.size(), sizeof(LiberaRendererValue), destination, capacity, outCount);
+    }
     default:
         return LIBERA_INVALID_ARGUMENT;
     }

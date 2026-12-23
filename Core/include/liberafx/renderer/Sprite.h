@@ -38,7 +38,8 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_make_sprite_quad(
 
 enum {
     LIBERA_DRAW_SPRITE = 0, LIBERA_DRAW_MODEL = 1, LIBERA_DRAW_METABALL = 2, LIBERA_DRAW_RIBBON = 3,
-    LIBERA_DRAW_DEBUG_TEXT = 4, LIBERA_DRAW_DEBUG_MODEL = 5, LIBERA_DRAW_DECAL = 6
+    LIBERA_DRAW_DEBUG_TEXT = 4, LIBERA_DRAW_DEBUG_MODEL = 5, LIBERA_DRAW_DECAL = 6,
+    LIBERA_DRAW_PROJECT = 7 /* #302 a renderer of the project (liberafx/renderer/Project.h) */
 };
 
 /* Words of one packed GPU particle (Core asserts that it is the record of gpu/LbGpuLayout.generated.h). */

@@ -153,7 +153,7 @@ internal static class ScopeDrawsFixture
     }
 
     /// <summary>A CPU system of <paramref name="count"/> still particles, <paramref name="gap"/> metres apart along x, in its column.</summary>
-    private static GraphNodeSnapshot Cpu(string name, string renderer, double z, int count, double gap = 0, double size = 1)
+    internal static GraphNodeSnapshot Cpu(string name, string renderer, double z, int count, double gap = 0, double size = 1)
     {
         var entry = FinishFixtures.Node("CpuParticleStageEvent");
         var born = FinishFixtures.Node("CpuParticleAttributesOutput");

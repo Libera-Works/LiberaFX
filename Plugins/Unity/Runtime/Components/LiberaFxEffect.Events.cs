@@ -189,6 +189,7 @@ namespace LiberaFx.Unity
                     scope.QualityTier = GpuQualityTier();
                     scope.Initialize(current, elapsed);
                     instanceScopes.Add(scopeKey, scope);
+                    CountMissingRenderers(current, definition); // #302
                 }
                 catch
                 {

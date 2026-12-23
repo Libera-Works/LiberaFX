@@ -63,7 +63,7 @@ inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"godot-camera-view-layers", LimitClass::Constraint, "Godot cameras per camera-dependent draw", "8 cameras by default: the reserved LOD view layers (libera_fx/lod/first_view_layer 13, libera_fx/lod/view_layer_count 8; at most 20)"},
 };
 
-inline constexpr std::uint32_t kLbCounterCount = 12;
+inline constexpr std::uint32_t kLbCounterCount = 13;
 inline constexpr CounterEntry kLbCounters[kLbCounterCount] = {
     {"cpuSpawns", "drop", "cpu-particle-capacity", "CPU spawns dropped (capacity)", false},
     {"cpuEvents", "drop", "cpu-particle-event-queue", "CPU particle events dropped (queue)", false},
@@ -77,6 +77,7 @@ inline constexpr CounterEntry kLbCounters[kLbCounterCount] = {
     {"groupInstanceRejects", "drop", "group-instances", "Spawns left out (instances of a Spawnable Group)", false},
     {"groupMemoryRejects", "drop", "group-memory", "Spawns left out (memory of a Spawnable Group)", false},
     {"signalPropertyDrops", "drop", "signal-properties-per-effect", "Output Signals without their Output Properties (too many unread)", false},
+    {"rendererMissing", "skip", "", "Draws without a registered renderer", true},
 };
 
 } // namespace liberafx::limits

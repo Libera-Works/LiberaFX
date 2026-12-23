@@ -1,7 +1,7 @@
 #pragma once
 
 // Internal to the draw description reader (LbDrawDescription.cpp, LbDrawDescriptionRibbon.cpp,
-// LbDrawDescriptionProcedural.cpp).
+// LbDrawDescriptionProcedural.cpp, LbDrawDescriptionProject.cpp).
 
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "liberafx/engine/Package/LbJson.h"
@@ -55,6 +55,8 @@ auto materialCustomSlots(Reader& reader, const json::Value& item, const std::str
 
 // A Ribbon renderer entry of cpuParticles[] (LbDrawDescriptionRibbon.cpp).
 auto ribbon(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool;
+// #302 what only a project's renderer entry has, after the common part (LbDrawDescriptionProject.cpp).
+auto projectFields(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool;
 // #285 "viewDependent" of a CPU or GPU draw (absent = 0). Null, or why it is refused: a bit that does not fit the draw
 // (Sort without a View Depth / Distance sort, RibbonFacing on anything but a ribbon) means the package was compiled
 // before the bits were renumbered, which would otherwise load and be evaluated for the wrong reason.

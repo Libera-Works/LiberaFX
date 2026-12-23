@@ -354,6 +354,7 @@ auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
         ReleaseHost();
         return Report(ELiberaRuntimeResult::UnsupportedBinary);
     }
+    RenderState->CountMissingRenderers(FGuid{}, *NativeHost); // #302
     TimeSeconds = 0;
     bRootFinished = false;
     RealTimeSeconds = 0;
@@ -900,6 +901,7 @@ void ULiberaSpawnableComponent::DrainEvents(bool withGameIo)
                 Fail(ELiberaRuntimeResult::UnsupportedBinary);
                 return;
             }
+            if (!alreadyStopped && NativeHost) RenderState->CountMissingRenderers(hostEvent.ContainerId, *NativeHost); // #302
         }
         if (RenderState && hostEvent.Kind == ELiberaSpawnableHostEventKind::Stop)
             RenderState->Stop(hostEvent.ContainerId, hostEvent.InstanceId);

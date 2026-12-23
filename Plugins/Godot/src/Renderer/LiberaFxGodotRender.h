@@ -91,6 +91,10 @@ public:
     auto renderStats() const -> godot::Dictionary;
     // #300: why renderers of this effect keep a material per effect (Core's draw::Draw::unmerged of every scope).
     auto unmerged() const -> const godot::PackedStringArray& { return unmerged_; }
+    // #302: the project renderers this effect names and nobody registered.
+    auto missingRenderers() const -> const godot::PackedStringArray& { return missingRenderers_; }
+    // Once when a play starts: counts the root's draws that were left out and warns once per renderer name and run.
+    void reportMissingRenderers(SpawnableHost& host, const godot::String& effect) const;
     // #257: the three numbers the player reports every frame (renderStats' ribbon_vertices,
     // cpu_particle_active_records, draw_skips), without building the dictionary.
     void engineCounts(std::uint64_t& ribbonVertices, std::uint64_t& cpuActiveRecords, std::uint64_t& drawSkips) const;
@@ -104,6 +108,11 @@ public:
     void resetRibbonHistories();
 
 private:
+    // #302: the project draws of one render configuration that are left out; names collects those of the whole effect.
+    struct MissingRenderers final {
+        godot::PackedStringArray& names;
+        std::uint32_t draws = 0;
+    };
     struct Input final {
         std::array<std::uint8_t, 16> sourceNodeId{};
         std::array<double, 4> defaults{};
@@ -293,6 +302,7 @@ private:
     static inline const godot::Transform3D kMirror{godot::Basis(-1, 0, 0, 0, 1, 0, 0, 0, 1), godot::Vector3{}};
     struct TemplateDraws final {
         std::array<std::uint8_t, 16> containerId{};
+        std::uint32_t missingRenderers = 0; // #302: its draws whose renderer is not registered
         std::vector<Draw> draws;
         std::vector<CpuParticleDraw> cpuParticles;
     };
@@ -332,7 +342,7 @@ private:
                           std::vector<Draw>& out,
                           std::vector<CpuParticleDraw>& cpuParticles,
                           const std::vector<GeneratedGpuDrawTexture>* generated,
-                          godot::String& renderView, godot::PackedStringArray& unmerged, godot::String& error) -> Result;
+                          godot::String& renderView, godot::PackedStringArray& unmerged, MissingRenderers& missing, godot::String& error) -> Result;
     static auto readRibbon(const draw::Draw& described, const godot::String& view,
         const TextureBindings& textureBindings, const MaterialBindings& materialBindings,
         const std::vector<GeneratedGpuDrawTexture>* generated, Draw& draw) -> Result;
@@ -512,6 +522,8 @@ private:
     MeshBindings meshBindings_;
     TextureBindings textureBindings_;
     godot::PackedStringArray unmerged_;
+    godot::PackedStringArray missingRenderers_; // #302
+    std::uint32_t rootMissingRenderers_ = 0;
     std::vector<Draw> rootDraws_;
     std::vector<CpuParticleDraw> rootCpuParticles_;
     std::vector<TemplateDraws> templates_;

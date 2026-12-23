@@ -85,7 +85,7 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
     const MeshBindings& meshBindings, const TextureBindings& textureBindings,
     const MaterialBindings& materialBindings, std::vector<Draw>& out, std::vector<CpuParticleDraw>& cpuParticles,
     const std::vector<GeneratedGpuDrawTexture>* generated, godot::String& renderView,
-    godot::PackedStringArray& unmerged, godot::String& problem) -> Result
+    godot::PackedStringArray& unmerged, MissingRenderers& missing, godot::String& problem) -> Result
 {
     out.clear();
     cpuParticles.clear();
@@ -151,6 +151,13 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
             if (result == Result::Ok && !place(described, view, layer, particle.target, particle.sort, particle.bounds))
                 result = Result::InvalidBinary;
             particle.sort.levels = {levels, described.target.levels};
+        }
+        // #302 a project's own renderer: nothing registers one in Godot yet, so its draw is left out, counted and named.
+        else if (described.kind == draw::Kind::Project && described.project)
+        {
+            const auto name = text(described.project->name);
+            if (!missing.names.has(name)) missing.names.append(name);
+            ++missing.draws;
         }
         // Debug draws are preview-only and described only on request: Godot playbacks keep none.
         else if (described.kind != draw::Kind::DebugText && described.kind != draw::Kind::DebugModel)

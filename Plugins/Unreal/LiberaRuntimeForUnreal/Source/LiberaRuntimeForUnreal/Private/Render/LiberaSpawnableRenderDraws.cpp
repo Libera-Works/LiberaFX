@@ -87,6 +87,13 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
             definition.DebugDraws.push_back(std::move(item));
             continue;
         }
+        // #302 a project's own renderer: nothing registers one in Unreal yet, so its draw is left out, counted and named.
+        if (item.kind == draw::Kind::Project && item.project)
+        {
+            MissingRenderers.AddUnique(Text(item.project->name));
+            ++definition.MissingRenderers;
+            continue;
+        }
         if (item.kind == draw::Kind::Ribbon)
         {
             // #112/#132: under a Render Texture target the ribbon's primitive draws into the slot (its placement).

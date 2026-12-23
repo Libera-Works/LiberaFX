@@ -32,6 +32,8 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <string>
+#include <unordered_set>
 
 namespace liberafx::godot_adapter {
 
@@ -79,27 +81,31 @@ auto PackageRenderRenderer::create(const SpawnablePackage& package,
     {
         return proceduralResult;
     }
+    auto rootMissing = MissingRenderers{candidate->missingRenderers_};
     auto result = readDraws(package.rootRenderConfiguration, meshBindings,
         textureBindings, materialBindings, candidate->rootDraws_,
-        candidate->rootCpuParticles_, gpu ? &gpu->drawBindings({}) : nullptr, candidate->rootRenderView_, candidate->unmerged_, error); // #128
+        candidate->rootCpuParticles_, gpu ? &gpu->drawBindings({}) : nullptr, candidate->rootRenderView_, candidate->unmerged_, rootMissing, error); // #128
     if (result != Result::Ok) {
         return result;
     }
     leaveOut(candidate->rootDraws_);
     leaveOut(candidate->rootCpuParticles_);
+    candidate->rootMissingRenderers_ = rootMissing.draws;
     candidate->templates_.reserve(package.templates.size());
     for (const auto& item : package.templates) {
         auto definition = TemplateDraws{};
         definition.containerId = item.containerId;
         auto view = godot::String{};
+        auto missing = MissingRenderers{candidate->missingRenderers_};
         result = readDraws(item.renderConfiguration, meshBindings, textureBindings,
             materialBindings, definition.draws, definition.cpuParticles,
-            gpu ? &gpu->drawBindings(item.containerId) : nullptr, view, candidate->unmerged_, error);
+            gpu ? &gpu->drawBindings(item.containerId) : nullptr, view, candidate->unmerged_, missing, error);
         if (result != Result::Ok) {
             return result;
         }
         leaveOut(definition.draws);
         leaveOut(definition.cpuParticles);
+        definition.missingRenderers = missing.draws;
         candidate->templates_.push_back(std::move(definition));
     }
     out = std::move(candidate);
@@ -109,6 +115,21 @@ auto PackageRenderRenderer::create(const SpawnablePackage& package,
 PackageRenderRenderer::~PackageRenderRenderer()
 {
     clear();
+}
+
+void PackageRenderRenderer::reportMissingRenderers(SpawnableHost& host, const godot::String& effect) const
+{
+    if (missingRenderers_.is_empty()) return;
+    if (rootMissingRenderers_ != 0)
+        static_cast<void>(host.addEngineCount(StatisticsCounter::RendererMissing, rootMissingRenderers_));
+    // Main thread, one run of the game. No Godot type: a static one would be freed after the engine has gone.
+    static auto warned = std::unordered_set<std::string>{};
+    for (const auto& name : missingRenderers_)
+    {
+        if (!warned.insert(name.utf8().get_data()).second) continue;
+        godot::UtilityFunctions::push_warning("LIBERA FX: Effect '", effect, "': no renderer '", name,
+            "' is registered, so its draw is left out.");
+    }
 }
 
 auto PackageRenderRenderer::attach(godot::Node& owner, const CoordinateBasis& coordinates) -> Result
@@ -563,6 +584,9 @@ auto PackageRenderRenderer::handleEvents(SpawnableHost& host, PackageGpuRenderer
         if (result != Result::Ok) {
             return result;
         }
+        if (!missingRenderers_.is_empty() && item.kind == SpawnableHostEventKind::Spawn) // #302
+            if (const auto* definition = findTemplate(item.containerId); definition && definition->missingRenderers != 0)
+                static_cast<void>(host.addEngineCount(StatisticsCounter::RendererMissing, definition->missingRenderers));
     }
     return Result::Ok;
 }

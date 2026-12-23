@@ -25,7 +25,8 @@ enum class StatisticsCounter : std::uint32_t {
     GroupInstanceRejects = 9,     // spawns left out: the Spawnable Group ran as many instances as it may (#376)
     GroupMemoryRejects = 10,      // spawns left out: the Spawnable Group's instances use all the memory they may (#376)
     SignalPropertyDrops = 11,     // Output Signals that came without Output Properties: too many were unread (#290)
-    Count = 12
+    RendererMissing = 12,         // engine: draws whose project renderer is not registered, once per scope instance (#302)
+    Count = 13
 };
 static_assert(static_cast<std::uint32_t>(StatisticsCounter::Count) == limits::kLbCounterCount,
     "StatisticsCounter must follow the counters of Editor/Assets/Limits/Limits.json");

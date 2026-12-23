@@ -429,6 +429,7 @@ struct FDefinition
     TArray<FAncestorProducer> AncestorProducers;
     // Preview-only debug draws of the render configuration (Core's descriptions, configured per instance).
     std::vector<liberafx::draw::Draw> DebugDraws;
+    int32 MissingRenderers = 0; // #302: its draws whose renderer is not registered
     TArray<FCpuParticleDraw> CpuParticles;
     TArray<FRibbonDraw> Ribbons;
     bool bGpuParts = false; // GPU particles or a fluid, also where they do not run (#390)
@@ -672,6 +673,7 @@ struct FLiberaSpawnableRenderState::FImpl
     bool CheckInstancedUsage(FDraw& draw, const TCHAR* what);
     TArray<FString> NotDrawn;
     TArray<FString> Unmerged; // #300: Core's draw::Draw::unmerged of every scope (statistics)
+    TArray<FString> MissingRenderers; // #302: the project renderers of every scope that nobody registered
 
     bool ValidateGpuScope(const FInstance& instance, bool registered = true);
 

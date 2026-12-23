@@ -149,6 +149,7 @@ it is.
 | `groupInstanceRejects` | spawns left out because the Spawnable Group already ran as many instances as it may | `group-instances` |
 | `groupMemoryRejects` | spawns left out because the memory for the group's instances was used up | `group-memory` |
 | `signalPropertyDrops` | Output Signals that came without their Output Properties, because too many were unread | `signal-properties-per-effect` |
+| `rendererMissing` | draws left out because the project's renderer they name is not registered in the engine, once per effect or instance that starts; the log names the renderer | — |
 
 The first time an effect drops or truncates work, the engine logs one warning per counter with the limit, and the effect keeps running.
 

@@ -1,6 +1,6 @@
 # Renderers of a project (#302)
 
-Status: **design, 2026-12-23. Nothing is built; the choices of §9 are made.** A project can already add a renderer *card* with a JSON file; the converter
+Status: **2026-12-23: R1 of §8 is built, R2 to R6 are not; the choices of §9 are made.** A project can already add a renderer *card* with a JSON file; the converter
 then refuses it. This note takes such a card through the converter and Core to the project's own drawing code.
 
 ## 1. Decided by the user (2026-12-23)
@@ -157,7 +157,7 @@ Each leaves all three engines working.
 | | Content | Tests |
 |---|---|---|
 | **R0** | Every row of §2 marked bold, and Godot's silent one, becomes an error that names the kind. No format change; can go at once | .NET: a project's GPU card is refused by name. Engines: see below |
-| **R1** (after the landing of #367, #375 and #380, which change the same readers) | Core reads `project`; `RendererFrame`; C ABI. All three engines know the kind, leave the draw out, warn and count | ctest: read, broken packages, frame against the decal's numbers; one engine test each with a written package |
+| **R1** (built) | Core reads `project`; `RendererFrame`; C ABI. All three engines know the kind, leave the draw out, warn and count | ctest: read, broken packages, frame against the decal's numbers; one engine test each with a written package |
 | **R2** | JSON field, converter for CPU and Direct Draw, errors of §3, editor note, MCP | .NET: package content, every error, unchanged bytes for all samples |
 | **R3** | Unreal registration, example module beside `LiberaProjectNodes` | automation: calls, columns, late registration, end, unregistering and destroying inside `draw` |
 | **R4** | Unity registration | the same, plus no garbage per frame |

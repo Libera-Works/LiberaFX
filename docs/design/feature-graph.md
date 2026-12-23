@@ -119,6 +119,7 @@ flowchart LR
     direct_draw["Direct Draw"]
     metaball["Metaball Renderer"]
     visual_checks["Visual Checks (decal, soft particles, HDR ribbons)"]
+    project_renderers["Project renderers"]
     decal["Decal Renderer"]
     geometry_plan["Geometry Plan"]
     procedural_resources["Procedural Resources"]
@@ -324,6 +325,8 @@ flowchart LR
   visual_checks --> ribbon
   gpu_standard_modules --> cpu_particles
   gpu_standard_modules --> gpu_particles
+  project_renderers --> spawnable_package
+  project_renderers --> limits_and_costs
   decal --> render_graph
   decal --> cpu_particles
   decal --> gpu_particles
@@ -565,7 +568,7 @@ Matrix nodes, coordinate bases, Owner Matrix / Spawn Input Matrix lowering and w
 Compiles a Spawnable Group (nested spawnables, sequences, scoped CPU programs) into the binary .lfxp package and reads it natively.
 
 - Depends on: `vfx-program`, `format-versions`
-- Used by: `bake`, `dependency-graph`, `effect-node`, `engine-resources`, `gpu-particles`, `import-assets`, `live-preview`, `past-assets`, `runtime-host`, `shared-libraries`
+- Used by: `bake`, `dependency-graph`, `effect-node`, `engine-resources`, `gpu-particles`, `import-assets`, `live-preview`, `past-assets`, `project-renderers`, `runtime-host`, `shared-libraries`
 - Files: `Converter/Cpu/SpawnableGroupPackage.cs`, `Converter/Cpu/SpawnableGroupPackageBinary.cs`, `Editor/Models/Graph/SpawnableGroupSchema.cs`, `Editor/Models/Graph/SequenceSchema.cs`, `Core/Source/Package/LbSpawnablePackage.cpp`, `Core/include/liberafx/engine/Package/LbSpawnablePackage.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Package/LbUnrealSpawnablePackage.cpp`, `Tests/SpawnableGroupTests.cs`, `Tests/SpawnableHierarchyTests.cs`, `Tests/SpawnablePackageBinaryTests.cs`, `Tests/SequenceNodeTests.cs`, `Tests/ContainingSpawnableInspectorTests.cs`, `Tests/RootLifecycleInspectorTests.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Lifecycle.cs`, `Tests/LifecycleNodePresentationTests.cs`, `Tests/SpawnableAdapterFixtureTests.cs`, `Core/tests/Package/SpawnablePackageTests.cpp`, `Core/tests/Host/NestedSpawnableTests.cpp`, `Plugins/Unity/Editor/Tests/Host/LiberaFxHierarchyVerification.cs`, `Plugins/Godot/Tests/nested_cpu_render_smoke.gd`, `Editor/Assets/Nodes/Spawn*.json`, `Editor/Assets/Nodes/Sequence.json`, `Editor/Assets/Nodes/Source.json`
 
 | Layer | Kind | Tests |
@@ -1727,6 +1730,21 @@ Metaball surface meshing of particles on CPU (native mesher) and GPU (compute ma
 | Engine | Godot | `visual_decal_soft_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run` |
 
+#### Project renderers (`project-renderers`)
+
+#302: draws of a project's own renderer: the package's draw kind project, Core's frame of living particles for the project's code (RendererFrame, C ABI renderer/Project.h), and what an engine does while nobody registered the renderer (left out, counted, named, one warning).
+
+- Depends on: `spawnable-package`, `limits-and-costs`
+- Used by: nothing
+- Files: `Core/include/liberafx/engine/Renderer/LbRendererFrame.h`, `Core/Source/Renderer/LbRendererFrame.cpp`, `Core/Source/Renderer/LbDrawDescriptionProject.cpp`, `Core/include/liberafx/renderer/Project.h`, `Core/Source/Interop/LbInteropRenderers.cpp`, `Core/tests/Renderer/RendererFrameTests.cpp`, `Core/tests/Interop/InteropRenderersTests.cpp`, `Core/tests/cmake/project-renderers.cmake`, `Tests/ProjectRendererFixture.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealRendererFrame.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealDrawDescriptionProject.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderProject.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaProjectRendererTests.cpp`, `Plugins/Unity/Editor/Tests/Renderer/LiberaProjectRendererVerification.cs`, `Plugins/Godot/Tests/project_renderer_smoke.gd`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| Native | ctest | `liberafx_renderer_frame_tests` (smoke), `liberafx_interop_renderers_tests` |
+| Engine | Unreal | `Libera.Runtime.ProjectRendererMissing` |
+| Engine | Godot | `project_renderer_smoke` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaProjectRendererVerification.Run` |
+
 #### Decal Renderer (`decal`)
 
 CPU / Direct / GPU Decal Renderer (#171, #175): a box per particle projected by the engine's decals (Unreal deferred decal, Unity URP Decal Projector, Godot Decal); GPU rows are read back.
@@ -2040,7 +2058,7 @@ An .lfxp import makes the effect's textures as assets beside it: the table, reim
 #128 / #94 section 6: one limit registry (Editor/Assets/Limits/Limits.json: temporary limit, feature not available yet, real constraint) cited by compile errors and runtime warnings; per-effect and per-system statistics (CPU time, particles, bytes, engine reports) and counters of every drop, truncation and skip through a C ABI; engine APIs, the editor's Preview card and MCP tools; #271 the effect's CPU cost on this machine on 1 and N threads with its sections (opt-in host cost timing).
 
 - Depends on: `runtime-host`, `cpu-particles`, `visibility-skip`
-- Used by: nothing
+- Used by: `project-renderers`
 - Files: `Core/tests/cmake/limits-and-costs.cmake`, `Editor/Assets/Limits/Limits.json`, `Tools/Write-LimitsHeader.py`, `Core/include/liberafx/engine/Host/LbLimits.generated.h`, `Core/include/liberafx/engine/Host/LbStatistics.h`, `Core/include/liberafx/Statistics.h`, `Core/Source/Interop/LbInteropStatistics.cpp`, `Core/Source/Host/LbSpawnableHostStatistics.cpp`, `Core/Source/Particles/LbCpuParticleStatistics.cpp`, `Core/tests/Host/StatisticsTests.cpp`, `Editor/Models/Graph/LimitRegistry.cs`, `Editor/Services/Preview/CpuBatchFallback.cs`, `Editor/Services/Preview/EffectStatisticsMeasurement.cs`, `Editor/Services/Preview/EditorNativeHostSession.Statistics.cs`, `Core/Source/Host/LbCostTiming.h`, `Editor/Services/Preview/EffectCpuCostMeasurement.cs`, `Editor/Services/Preview/EditorNativeHostSession.Cost.cs`, `Editor/Services/Preview/EditorPlayback.Hold.cs`, `Tests/CpuCostTests.cs`, `Editor/ViewModels/Main/MainViewModel.Statistics.cs`, `Editor/Services/Mcp/StatisticsMcpTools.cs`, `Tests/StatisticsTests.cs`, `Tests/InstanceLimitTests.cs`, `Core/tests/Host/InstanceLimitTests.cpp`, `Core/Source/Host/LbGrowingRing.h`, `Core/Source/Host/LbRunningList.h`, `Plugins/Godot/src/Player/LiberaFxGodotPlayerStatistics.cpp`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuStatistics.cpp`, `Plugins/Godot/liberafx_statistics_overlay.gd`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaSpawnableComponentStatistics.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostStatistics.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Particles/LbUnrealCpuParticleStatistics.cpp`, `Plugins/Unity/Runtime/Interop/LiberaFxNativeStatistics.cs`, `Plugins/Unity/Runtime/Components/LiberaFxEffect.Statistics.cs`, `Plugins/Unity/Editor/Preview/LiberaFxStatisticsWindow.cs`, `docs/design/limits-and-costs.md`
 
 | Layer | Kind | Tests |

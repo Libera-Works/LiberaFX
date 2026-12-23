@@ -242,8 +242,9 @@ auto Reader::renderGraph(const json::Value& value, std::string_view where, Kind 
     static const Slot model[] = {{"position", 3}, {"xAxis", 3}, {"yAxis", 3}, {"zAxis", 3}, {"scale", 3}, {"color", 4}};
     static const Slot metaball[] = {{"position", 3}, {"radius", 1}, {"weight", 1}, {"color", 4}};
     static const Slot decal[] = {{"position", 3}, {"xAxis", 3}, {"yAxis", 3}, {"zAxis", 3}, {"size", 3}, {"color", 4}};
-    const Slot* slots = kind == Kind::Model ? model : kind == Kind::Metaball ? metaball : kind == Kind::Decal ? decal : sprite;
-    const auto count = kind == Kind::Model || kind == Kind::Decal ? 6u : kind == Kind::Metaball ? 4u : 5u;
+    static const Slot project[] = {{"position", 3}};
+    const Slot* slots = kind == Kind::Project ? project : kind == Kind::Model ? model : kind == Kind::Metaball ? metaball : kind == Kind::Decal ? decal : sprite;
+    const auto count = kind == Kind::Project ? 1u : kind == Kind::Model || kind == Kind::Decal ? 6u : kind == Kind::Metaball ? 4u : 5u;
     for (auto slot = 0u; slot < count; ++slot)
     {
         const auto found = draw.renderGraph->find(slots[slot].id);
@@ -251,6 +252,9 @@ auto Reader::renderGraph(const json::Value& value, std::string_view where, Kind 
         if (!output || output->width != slots[slot].width)
             return fail(path, std::string("the Render Graph needs output ") + slots[slot].id + " (width " +
                 std::to_string(slots[slot].width) + ")");
+        // Sorting and Auto bounds take it for a place in the world.
+        if (kind == Kind::Project && output->space != RenderGraphSpace::Position)
+            return fail(path, "the output position of a project's renderer must have the space Position");
         draw.renderSlots[slot] = static_cast<std::int32_t>(output->offset);
     }
     return true;
@@ -568,6 +572,12 @@ auto decal(Reader& reader, const json::Value& item, const std::string& path, Dra
         reader.resources(item, path, draw.materials, draw.textures, draw.inputs);
 }
 
+auto project(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool
+{
+    draw.kind = Kind::Project;
+    return common(reader, item, path, draw) && detail::projectFields(reader, item, path, draw);
+}
+
 auto metaball(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool
 {
     draw.kind = Kind::Metaball;
@@ -760,6 +770,7 @@ auto describeRender(const std::uint8_t* json, std::size_t byteCount, RenderDescr
                 : kind == "model" ? model(reader, item, path, draw)
                 : kind == "metaball" ? metaball(reader, item, path, draw)
                 : kind == "decal" ? decal(reader, item, path, draw)
+                : kind == "project" ? project(reader, item, path, draw)
                 : reader.fail(path, "unknown renderer kind");
             if (!ok) return finish(false);
             draw.unmerged = detail::unmergedReason(draw);

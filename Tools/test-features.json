@@ -4397,6 +4397,33 @@
       }
     },
     {
+      "id": "project-renderers",
+      "title": "Project renderers",
+      "group": "render",
+      "summary": "#302: draws of a project's own renderer: the package's draw kind project, Core's frame of living particles for the project's code (RendererFrame, C ABI renderer/Project.h), and what an engine does while nobody registered the renderer (left out, counted, named, one warning).",
+      "paths": [
+        "Core/include/liberafx/engine/Renderer/LbRendererFrame.h", "Core/Source/Renderer/LbRendererFrame.cpp",
+        "Core/Source/Renderer/LbDrawDescriptionProject.cpp",
+        "Core/include/liberafx/renderer/Project.h", "Core/Source/Interop/LbInteropRenderers.cpp",
+        "Core/tests/Renderer/RendererFrameTests.cpp", "Core/tests/Interop/InteropRenderersTests.cpp", "Core/tests/cmake/project-renderers.cmake",
+        "Tests/ProjectRendererFixture.cs",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealRendererFrame.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealDrawDescriptionProject.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderProject.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaProjectRendererTests.cpp",
+        "Plugins/Unity/Editor/Tests/Renderer/LiberaProjectRendererVerification.cs",
+        "Plugins/Godot/Tests/project_renderer_smoke.gd"
+      ],
+      "dependsOn": ["spawnable-package", "limits-and-costs"],
+      "tests": {
+        "ctest": ["liberafx_renderer_frame_tests", "liberafx_interop_renderers_tests"],
+        "unreal": ["Libera.Runtime.ProjectRendererMissing"],
+        "godot": ["project_renderer_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaProjectRendererVerification.Run"]
+      },
+      "smoke": { "ctest": ["liberafx_renderer_frame_tests"] }
+    },
+    {
       "id": "decal",
       "title": "Decal Renderer",
       "group": "render",

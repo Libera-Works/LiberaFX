@@ -23,6 +23,7 @@ internal static class VisualCheckFixtures
         File.WriteAllLines(Path.Combine(directory, "visual-check.nodes.txt"),
             graph.Nodes.Where(node => node.Kind.Value == "GpuParticle").Select(node => $"Gpu {node.Id:D}"));
         File.WriteAllBytes(Path.Combine(directory, "decal-box.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(DecalBoxes())));
+        ProjectRendererFixture.Write(directory);
         // The twin sprites live (one particle each) on the native runtime.
         var library = System.Runtime.InteropServices.NativeLibrary.Load(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
         T Export<T>(string name) where T : Delegate => System.Runtime.InteropServices.Marshal.GetDelegateForFunctionPointer<T>(System.Runtime.InteropServices.NativeLibrary.GetExport(library, name));

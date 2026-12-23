@@ -221,6 +221,7 @@ bool ULiberaSpawnableComponent::GetStatistics(FLiberaEffectStatistics& Out) cons
     Out.RenderBytes = int64(statistics.engine.renderBytes);
     if (RenderState) RenderState->GetNotDrawn(Out.NotDrawn); // #285
     if (RenderState) RenderState->GetUnmerged(Out.Unmerged); // #300
+    if (RenderState) RenderState->GetMissingRenderers(Out.MissingRenderers); // #302
     Out.SharedMaterials = LiberaSharedMaterials::Count();
     ReadGroupLimits(Out.GroupLimits); // #376
     for (auto index = size_t{}; index < statistics.counters.size(); ++index)

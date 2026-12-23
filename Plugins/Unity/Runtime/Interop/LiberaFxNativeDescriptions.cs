@@ -228,6 +228,7 @@ namespace LiberaFx.Unity
         public double softDistance, cameraFadeStart, cameraFadeLength; // #219 built-in sprite fades, metres
         public uint sortMethod, sortResolution; // #226 0 exact, 1 cells, 2 buckets; cells per axis or buckets
         public uint viewDependent, reserved1; // #285 LIBERA_VIEW_DEPENDENT_* bits; 0 = evaluate once, share between cameras
+        public fixed byte rendererType[16]; // #302 DrawProject: the typeId its code registers with
 
         internal byte[] NodeIdBytes() { fixed (byte* id = nodeId) return NativeDescriptions.Bytes(id); }
     }
@@ -305,7 +306,8 @@ namespace LiberaFx.Unity
             ValuesTopologyRenderGraph = 7, ValuesRendererMaterialParameters = 8; // #300
 
         // LIBERA_DRAW_* (Renderer.h)
-        internal const uint DrawSprite = 0, DrawModel = 1, DrawMetaball = 2, DrawRibbon = 3, DrawDebugText = 4, DrawDebugModel = 5, DrawDecal = 6;
+        internal const uint DrawSprite = 0, DrawModel = 1, DrawMetaball = 2, DrawRibbon = 3, DrawDebugText = 4, DrawDebugModel = 5, DrawDecal = 6,
+            DrawProject = 7; // #302 a renderer of the project
         internal const uint TargetFramebuffer = 0, TargetRenderTexture = 1;
         // #285 LIBERA_VIEW_DEPENDENT_VIEW_ROWS | _PROJECTION | _SORT: what a CPU card evaluates again for another camera.
         internal const uint ViewDependentPerCamera = 1u | 2u | 4u;
@@ -313,7 +315,8 @@ namespace LiberaFx.Unity
         internal const uint DrawHasDrawMatrix = 1u << 0, DrawHasSpriteAnimation = 1u << 1, DrawHasProceduralTexture = 1u << 2,
             DrawHasProceduralMaterial = 1u << 3, DrawHasProceduralModel = 1u << 4, DrawFrameBlend = 1u << 5,
             DrawModelBillboard = 1u << 6, DrawHasRenderGraph = 1u << 7;
-        internal const uint DrawStringMaterial = 0, DrawStringTargetSlot = 1, DrawStringText = 2, DrawStringModelAsset = 3, DrawStringUnmerged = 6;
+        internal const uint DrawStringMaterial = 0, DrawStringTargetSlot = 1, DrawStringText = 2, DrawStringModelAsset = 3, DrawStringUnmerged = 6,
+            DrawStringRenderer = 7; // #302
         internal const uint ListMaterials = 0, ListTextures = 1, ListInputs = 2, ListModelMaterials = 3, ListModelTextures = 4,
             ListModelInputs = 5, ListSpriteAnimation = 6, ListMaterialCustomSlots = 7, ListRibbonPoints = 8, ListRibbonProgram = 9,
             ListMaterialParameters = 12; // #300
@@ -458,7 +461,7 @@ namespace LiberaFx.Unity
             Check<NativeGpuKernelInfo>(28); Check<NativeGpuResourceInfo>(144); Check<NativeGpuRendererInfo>(296);
             Check<NativeGpuTopologyInfo>(384); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(36); Check<NativeGpuFluid2DSettings>(576);
             Check<NativeGpuFluid3DSettings>(704); Check<NativeGpuFluidInfo>(184); Check<NativeGpuGeneratedDrawBinding>(56);
-            Check<NativeGpuAncestorProducer>(44); Check<NativeRenderDescriptionInfo>(76); Check<NativeDrawInfo>(336);
+            Check<NativeGpuAncestorProducer>(44); Check<NativeRenderDescriptionInfo>(76); Check<NativeDrawInfo>(352);
             Check<NativeDrawInput>(88); Check<NativeDrawResource>(16); Check<NativeDrawRibbon>(288);
             Check<NativeDrawCpuSpriteGpu>(80); Check<NativeCpuSpriteGpuInput>(16); Check<NativeCpuSpriteGpuBox>(56);
             Check<NativeMaterialParameterBlock>(24);

@@ -2707,6 +2707,28 @@
       ],
       "timeoutSeconds": 180
     },
+    "project_renderer_smoke": {
+      "$comment": "#302: a project's renderer that nobody registered: its draws are left out, counted and named, with one warning; the effect's decal is drawn; reads real pixels.",
+      "files": [
+        {
+          "from": "visual-check/project-renderer.lfxp",
+          "to": "project-renderer.lfxp"
+        },
+        {
+          "from": "visual-check/project-renderer.decal.lfxp",
+          "to": "project-renderer.decal.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
     "decal_box_smoke": {
       "$comment": "#282: a decal fills its whole box (large, turned, mirrored; with and without a material; CPU and GPU): no missing screen tiles on Forward+ and no fade towards the edge.",
       "files": [

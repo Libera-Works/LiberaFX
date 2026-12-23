@@ -34,10 +34,10 @@ the JSON. The `--limits` test checks that the native registry (C ABI) matches th
 | 4 | particleFieldTruncations | `bindWorldFields` for a Particle Field gather beyond 65536 points |
 | 5 | fluidDrops | engine glue: fluids the pool cap refused (`addEngineCount`) |
 | 6 | visibilitySkips | engine glue: render data builds skipped as not visible (#135) |
-
 | 7 | qualityStopSpawns | spawns of a Spawnable Group stopped at the quality tier (#254) |
 | 8 | signalValueRejects | Signal firings with a value past the limit per frame |
 | 9, 10 | groupInstanceRejects, groupMemoryRejects | spawns left out because the group ran as many instances as it may, or its memory was used up (#376); `instanceLimitReport` names the group that left out the most |
+| 12 | rendererMissing | engine glue: draws of a project's renderer that nothing registered, once per scope instance (#302) |
 
 The C struct has 16 counter slots; `counterCount` says how many are used. A new counter is appended to the JSON, the
 enum in `LbStatistics.h` (static_assert against the generated count) and the C enum.

@@ -76,6 +76,11 @@ public:
     // instanced-static-mesh usage), one message per material.
     void GetNotDrawn(TArray<FString>& reasons) const;
     void GetUnmerged(TArray<FString>& reasons) const; // #300
+    // #302 (LiberaSpawnableRenderProject.cpp): the project renderers this effect names and nobody registered.
+    void GetMissingRenderers(TArray<FString>& names) const;
+    // After a scope started (FGuid() = the effect root): counts its draws that were left out; the root also warns, once per
+    // renderer name and run.
+    void CountMissingRenderers(const FGuid& container, liberafx::SpawnableHost& host) const;
     // #128: the Render View a scope (FGuid() = the effect root) draws into; Game when the scope is unknown.
     FName GetRenderView(const FGuid& container) const;
     FPrimitiveComponentId GetRenderViewToken(const FGuid& container) const;

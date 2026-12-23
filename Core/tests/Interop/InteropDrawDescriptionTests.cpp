@@ -97,13 +97,13 @@ void readDraw(LiberaRenderDescriptionHandle handle, uint32_t index)
 {
     auto info = LiberaDrawInfo{};
     info.structSize = sizeof(info);
-    require(libera_render_description_draw(handle, index, &info) == LIBERA_OK && info.kind <= LIBERA_DRAW_DECAL);
-    for (auto which = 0u; which <= LIBERA_DRAW_STRING_UNMERGED; ++which) text(libera_render_description_draw_string, handle, index, which);
+    require(libera_render_description_draw(handle, index, &info) == LIBERA_OK && info.kind <= LIBERA_DRAW_PROJECT);
+    for (auto which = 0u; which <= LIBERA_DRAW_STRING_RENDERER; ++which) text(libera_render_description_draw_string, handle, index, which);
     auto graph = std::uint64_t{};
     const auto graphResult = libera_render_description_draw_render_graph(handle, index, nullptr, 0, &graph);
     require((graph != 0) == ((info.flags & LIBERA_DRAW_HAS_RENDER_GRAPH) != 0) &&
         graphResult == (graph ? LIBERA_INSUFFICIENT_WORK : LIBERA_OK));
-    for (auto list = 0u; list <= LIBERA_DRAW_LIST_CPU_SPRITE_GPU_INPUTS; ++list)
+    for (auto list = 0u; list <= LIBERA_DRAW_LIST_RENDERER_VALUES; ++list)
     {
         auto count = 0u;
         require(libera_render_description_draw_list_count(handle, index, list, &count) == LIBERA_OK);

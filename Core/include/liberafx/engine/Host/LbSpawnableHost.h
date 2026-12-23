@@ -475,7 +475,7 @@ public:
     /// #128 the engine's numbers of the last frame (GPU capacity and bytes, GPU time, vertices, render bytes).
     /// Replaces the previous report.
     void reportEngineStatistics(const EngineStatistics& values) noexcept;
-    /// #128 adds to a counter only the engine can count (FluidDrops, VisibilitySkips); InvalidArgument otherwise.
+    /// #128 adds to a counter only the engine can count (FluidDrops, VisibilitySkips, RendererMissing); InvalidArgument otherwise.
     Result addEngineCount(StatisticsCounter counter, std::uint64_t count) noexcept;
     // #110 Bake: the root effect's Simulation Field grid (see CpuParticleWorld::fieldGrid).
     // #110 Bake (Flow Map): samples the root effect's World Field `field` at effect-space positions after the last

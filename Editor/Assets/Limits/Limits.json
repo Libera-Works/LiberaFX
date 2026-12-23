@@ -376,6 +376,7 @@
     { "id": "signalValueRejects", "kind": "drop", "limit": "game-signal-values-per-frame", "source": "runtime", "title": "Signal firings with a value rejected (per-frame limit)" },
     { "id": "groupInstanceRejects", "kind": "drop", "limit": "group-instances", "source": "runtime", "title": "Spawns left out (instances of a Spawnable Group)" },
     { "id": "groupMemoryRejects", "kind": "drop", "limit": "group-memory", "source": "runtime", "title": "Spawns left out (memory of a Spawnable Group)" },
-    { "id": "signalPropertyDrops", "kind": "drop", "limit": "signal-properties-per-effect", "source": "runtime", "title": "Output Signals without their Output Properties (too many unread)" }
+    { "id": "signalPropertyDrops", "kind": "drop", "limit": "signal-properties-per-effect", "source": "runtime", "title": "Output Signals without their Output Properties (too many unread)" },
+    { "id": "rendererMissing", "kind": "skip", "limit": "", "source": "engine", "title": "Draws without a registered renderer" }
   ]
 }

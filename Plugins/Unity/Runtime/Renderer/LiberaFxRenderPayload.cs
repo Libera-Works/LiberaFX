@@ -148,7 +148,7 @@ namespace LiberaFx.Unity
             if (LiberaFxGraphics.Missing) return LiberaFxPreparedScope.WithoutDraws(templateId, (int)payload.Info.containerCount);
             cannotPass.Clear();
             var generatedDrawBindings = GeneratedDrawBindings(payload);
-            ReadRender(renderBytes, generatedDrawBindings, out var renderView, out var cpuParticles, out var unmerged, out var renderNodes);
+            ReadRender(renderBytes, generatedDrawBindings, out var renderView, out var cpuParticles, out var unmerged, out var missingRenderers, out var renderNodes);
             var procedural = LiberaFxProceduralDescription.Read(renderBytes);
             LiberaFxTextureBinding.Apply(textureFiles, procedural);
             var info = payload.Info;
@@ -171,6 +171,7 @@ namespace LiberaFx.Unity
                 renderNodes = nodes,
                 cpuParticles = cpuParticles,
                 unmerged = unmerged.Concat(cannotPass).ToArray(),
+                missingRenderers = missingRenderers,
                 gpuPrograms = programs,
                 fluidPrograms = Enumerable.Range(0, (int)info.fluid2DCount).Select(index => Fluid2D(payload, (uint)index)).ToArray(),
                 fluid3DPrograms = Enumerable.Range(0, (int)info.fluid3DCount).Select(index => Fluid3D(payload, (uint)index)).ToArray()

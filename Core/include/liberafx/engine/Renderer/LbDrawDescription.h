@@ -20,6 +20,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #ifndef LIBERA_RUNTIME_CORE_API
@@ -50,6 +51,7 @@ enum class Kind : std::uint32_t {
     DebugText = 4,  // preview-only text (scene node)
     DebugModel = 5, // preview-only model (scene node)
     Decal = 6,      // #171 Decal Renderer (CPU / Direct): engine decals placed by the Render Graph
+    Project = 7,    // #302 a renderer of the project (CPU / Direct): its own engine code draws it (LbRendererFrame.h)
 };
 
 enum class TargetKind : std::uint32_t { Framebuffer = 0, RenderTexture = 1 };
@@ -167,6 +169,26 @@ struct Decal final {
     double maxAngle = kLbDecalDefaultMaxAngle;
 };
 
+// #302 a project's own renderer (docs/design/project-renderers.md): the name and typeId its engine code registers with, and
+// the card's own parameters, constant for the draw. What changes per particle is an output of its Render Graph.
+inline constexpr std::size_t kLbMaxRendererNameBytes = 256, kLbMaxRendererValues = 64, kLbMaxRendererValueIdBytes = 64,
+    kLbMaxRendererValueTextBytes = 1024;
+enum class RendererValueType : std::uint32_t { Float = 0, Int = 1, Bool = 2, String = 3 };
+struct RendererValue final {
+    std::string id;
+    RendererValueType type = RendererValueType::Float;
+    std::uint32_t width = 0;       // 1..4 numbers; 0 for a String
+    std::array<double, 4> value{}; // Bool: 0 or 1
+    std::string text;              // String
+};
+struct ProjectRenderer final {
+    std::string name; // "studio.renderers.fx/Shockwave"
+    Id typeId{};
+    std::vector<RendererValue> values;
+};
+// <owner>.renderers.<area>/<name>, at most kLbMaxRendererNameBytes, no control characters.
+LIBERA_RUNTIME_CORE_API auto validRendererName(std::string_view name) noexcept -> bool;
+
 // #219 soft particles and camera fade of the built-in sprite material (docs/design/soft-particles.md), in metres. Only
 // sprites drawn with builtin:default-sprite-alpha carry them (JSON softParticles: distance, cameraFadeStart,
 // cameraFadeLength); a Procedural Material uses its Depth Fade and Camera Fade operations instead. The fade multiplies
@@ -251,6 +273,7 @@ struct Draw final {
     //   Metaball: position 3, radius 1, weight 1, color 4
     //   Decal:    position 3, xAxis 3, yAxis 3, zAxis 3, size 3, color 4 (the box projects along -yAxis; size in
     //             metres is width X, projection depth Y, length Z)
+    //   Project:  position 3; its other outputs are found by name
     // Ribbon graphs are checked by ribbon_adapter::loadRenderGraph (ribbon->renderGraph).
     std::array<std::int32_t, 6> renderSlots{-1, -1, -1, -1, -1, -1};
     // #151 2b, #285 stage 2, Sprite and Model: the same Render Graph as a GPU Render-stage packet for the GPU chain,
@@ -277,6 +300,7 @@ struct Draw final {
     SoftParticles soft;          // Sprite with a built-in default material (#219)
     std::optional<Model> model;  // Model
     std::optional<ribbon_adapter::Definition> ribbon; // Ribbon
+    std::optional<ProjectRenderer> project; // Project: materials / textures / inputs hold its Engine Material
     // DebugText / DebugModel: inputs are row0..row3 (width 4, the world Matrix rows) and visible (width 1).
     std::string text;            // DebugText
     double textSize = 0;         // DebugText / DebugModel

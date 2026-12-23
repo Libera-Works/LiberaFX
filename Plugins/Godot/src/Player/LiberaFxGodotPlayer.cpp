@@ -223,6 +223,7 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
     }
     if (result == Result::Ok) {
         result = candidate->renderer->attach(*this, coordinateBasis_);
+        if (result == Result::Ok) candidate->renderer->reportMissingRenderers(*candidate->packageHost, get_name()); // #302
     }
     if (result == Result::Ok && candidate->gpu) {
         result = candidate->gpu->attach(*this, gpuError_);

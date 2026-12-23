@@ -122,11 +122,12 @@ namespace LiberaFx.Unity
         private LiberaFxLodLevels scopeLevels;
 
         private unsafe void ReadRender(byte[] bytes, LiberaFxGeneratedRenderTexturePayload[] generated,
-            out string renderView, out LiberaFxPreparedCpuParticleRenderer[] cpuParticles, out string[] unmerged, out List<LiberaFxRenderNodePayload> nodes)
+            out string renderView, out LiberaFxPreparedCpuParticleRenderer[] cpuParticles, out string[] unmerged, out string[] missingRenderers, out List<LiberaFxRenderNodePayload> nodes)
         {
             renderView = LiberaFxRenderViewFilter.Game;
             cpuParticles = Array.Empty<LiberaFxPreparedCpuParticleRenderer>();
             unmerged = Array.Empty<string>();
+            missingRenderers = Array.Empty<string>();
             nodes = new List<LiberaFxRenderNodePayload>();
             scopeLevels = null;
             if (bytes == null || bytes.Length == 0) return;
@@ -137,6 +138,7 @@ namespace LiberaFx.Unity
             scopeLevels = description.Levels();
             var particles = new List<LiberaFxPreparedCpuParticleRenderer>();
             var reasons = new List<string>();
+            var missing = new List<string>();
             for (var index = 0u; index < description.Info.drawCount; ++index)
             {
                 var draw = Describe(description, index, renderView, scopeLevels);
@@ -160,11 +162,14 @@ namespace LiberaFx.Unity
                     case NativeDescriptions.DrawRibbon: nodes.Add(RibbonNode(description, draw, own, bytes)); break;
                     case NativeDescriptions.DrawDebugText:
                     case NativeDescriptions.DrawDebugModel: nodes.Add(DebugNode(description, draw)); break;
+                    // #302: nothing registers a project's renderer in Unity yet, so its draw is left out, counted and named.
+                    case NativeDescriptions.DrawProject: missing.Add(description.DrawString(index, NativeDescriptions.DrawStringRenderer)); break;
                     default: throw new NotSupportedException("Unknown renderer kind " + draw.info.kind + "."); // #302: never drawn as another kind
                 }
             }
             cpuParticles = particles.ToArray();
             unmerged = reasons.ToArray();
+            missingRenderers = missing.ToArray();
         }
 
         private unsafe LiberaFxPreparedCpuParticleRenderer ResolveCpuSprite(NativeRenderDescription description, DescribedDraw draw)

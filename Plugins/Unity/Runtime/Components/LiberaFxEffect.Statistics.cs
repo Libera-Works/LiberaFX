@@ -118,6 +118,34 @@ namespace LiberaFx.Unity
             unmerged = reasons.ToArray();
         }
 
+        private string[] missingRenderers = System.Array.Empty<string>(); // #302, of the played package
+        private static readonly HashSet<string> warnedRenderers = new HashSet<string>();
+
+        [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ForgetWarnedRenderers() => warnedRenderers.Clear();
+
+        // Which project renderers nobody registered; warned once per name and run.
+        private void SetMissingRenderers(PlaybackPlan plan)
+        {
+            var names = new List<string>();
+            void Add(LiberaFxPreparedScope scope)
+            {
+                foreach (var name in scope.missingRenderers) if (!names.Contains(name)) names.Add(name);
+            }
+            Add(plan.root);
+            foreach (var scope in plan.templates.Values) Add(scope);
+            missingRenderers = names.Count == 0 ? System.Array.Empty<string>() : names.ToArray();
+            foreach (var name in missingRenderers)
+                if (warnedRenderers.Add(name))
+                    Debug.LogWarning("LIBERA FX: Effect '" + this.name + "': no renderer '" + name + "' is registered, so its draw is left out.", this);
+        }
+
+        // When a scope starts: its draws that were left out.
+        private static void CountMissingRenderers(NativeSpawnableHost current, LiberaFxPreparedScope scope)
+        {
+            if (scope.missingRenderers.Length != 0) current.AddEngineCount(StatisticsInterop.RendererMissing, (ulong)scope.missingRenderers.Length);
+        }
+
         private LiberaFxNodePackUse[] nodePacks = System.Array.Empty<LiberaFxNodePackUse>(); // #327, of the played package, each once
 
         private void SetNodePacks(PlaybackPlan plan)
@@ -168,6 +196,7 @@ namespace LiberaFx.Unity
                     Instances = statistics.instances,
                     RenderBytes = statistics.renderBytes,
                     Unmerged = apart,
+                    MissingRenderers = missingRenderers,
                     NodePacks = nodePacks,
                     SharedMaterials = LiberaFxSharedMaterials.Count + LiberaFxDecalColors.Count,
                     Counters = counters,
