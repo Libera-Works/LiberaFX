@@ -1,6 +1,6 @@
 # Clips: effects in animations and cutscenes (#370)
 
-Status: design, 2026-12-22. Nothing here is built. Engine facts were read in the source: Unreal 5.9 (the parts marked
+Status: Godot, Unity and the Unreal notifies are built (2026-12-23); Sequencer (§5) is not. Engine facts were read in the source: Unreal 5.9 (the parts marked
 [5.8 too] also in 5.8), Unity's Timeline 1.8.13. [assumed] was not read, and [test] can only be settled by running it.
 
 ## 1. What a clip is
@@ -78,14 +78,22 @@ the facts behind the missing information:
 - **Replaying the same montage** merges the old and the new range into one, without an end, unless the notify has
   `NoMergeOnConcurrentPlay` [5.8 too]. The constructor sets it. Ends are sent before begins, so the old effect hears its end
   before the new one starts.
+- **The price of that flag:** a sequence that `PlayAnimation` plays has no player id, so nothing matches and the engine
+  ends and begins the range in every frame. Such an end is held too. The begin of the same frame takes the effect up
+  again; without one, the end is told in the subsystem's next tick.
 - **A looping section** whose range covers the whole section gives neither end nor begin at the seam: one effect runs
   through. A shorter range ends and begins in each round.
-- **Rate 0** (hit-stop) keeps the state alive: `Advance` collects the active states when the delta is 0.
+- **Rate 0** (hit-stop) and a pause end a queued range, and the engine begins it again when the montage goes on. Only a
+  delta time of 0 keeps it alive. So a range whose montage stands inside it is **held**: the effect plays on, and the next
+  begin goes on with it. A branching point keeps its range by itself.
 - **Teardown** (`UninitializeAnimation`) stops all montages as interrupted, deletes them, and only then calls `NotifyEnd`.
   So the owner is checked first, or every death would read as a cancel.
 - **The notify object is shared** by all characters that play the animation. What belongs to one play is kept outside it.
 - **Branching points** call `BranchingPointNotifyEnd` with the montage instance id and a correct end mark, but pass an
   empty reference on to `NotifyEnd`. The class overrides the branching functions and keeps the payload.
+- **A branching point can miss its end:** after a jump out of the range with a pause, and when the mesh or the actor goes.
+  The subsystem looks for such plays in its tick. Backwards, the engine begins the range twice; the second one is ignored.
+- **Two branching points at the same time:** the engine triggers only one of them and writes a warning.
 
 ### How the reason is found
 
@@ -102,26 +110,25 @@ listens to `OnMontageBlendingOut` of an animation instance while that has record
 | 6 | not from a montage, and the reference says the player is no longer active (`IsActiveContext`) | `BlendingOut` |
 | 7 | anything else | `Unknown` |
 
-### What only a test can settle [test]
+### What the tests showed, and what is open
 
-1. Row 4: does the end come at the weight threshold or with the end of the montage, for blend-out times 0, 0.25 s and
-   longer than the range's rest?
-2. A second interruption during a normal blend-out: is it always `Unknown`, or does "still has weight, not at the end"
-   prove it? Until shown, it stays `Unknown`.
-3. A range that ends exactly at the end of the montage: the engine holds the position a little before it. Which tolerance
-   makes row 2 hold at 30, 60 and 120 frames per second?
-4. Row 1: which of the flags is set at `NotifyEnd` for a destroyed actor, a destroyed mesh, a level unload, the end of
-   Play In Editor, and a change of the animation class (which must not be `OwnerGone`)?
-5. Row 6 for state machine transitions, blend spaces and sync groups.
-6. A jump out of a range and back into it in one update.
-7. Animation budgeting, skipped updates (URO) and a mesh that is not rendered: does the end come late, or not at all?
-8. Networked characters with root motion montages (`bIsAutonomousTickPose`), where notifies may run several times a frame.
+`Libera.Runtime.Clips` plays each row with a queued notify and with a branching point, at 60 frames per second: normal end,
+end with the montage, blend-out inside the range, stop by the game, another montage of the group, another group, jumps
+inside and out of the range, a looping section, the same montage again, rate 0 and a pause (on again, stopped, moved
+outside), rate -1, and a destroyed actor and mesh. Each row checks the reason, the progress, one begin and one end, and
+that no component is left. Sequences without a montage are looped and stopped.
 
-**The test table**, for a queued notify and for a branching point: normal end, blend-out inside the range, stop by the
-game, another montage of the group, another group, section jump inside and out of the range, loop with a short and a
-full range, replay of the same montage, rate 0 and back, rate −1, owner destroyed. Two states in one montage, one ending
-as the other is cut (the wrong mark above). Each row checks reason, progress, number of begins and ends, and that no
-component is left.
+- The end during a blend-out comes when the weight reaches the notify's threshold, so before the end of the montage.
+- When the mesh or the actor is destroyed, the event has no time any more. The progress is that of the last tick.
+- A stopped sequence without a montage gives `Unknown`.
+
+Still open [test]:
+
+1. A second interruption during a normal blend-out. It stays `Unknown`.
+2. State machine transitions, blend spaces and sync groups (row 6).
+3. A level unload, the end of Play In Editor, and a change of the animation class (which must not be `OwnerGone`).
+4. Skipped updates (URO), animation budgeting and a mesh that is not drawn: does the end come late?
+5. Networked characters with root motion montages, where notifies may run several times a frame.
 
 ### Preview in the animation editor
 
@@ -191,7 +198,7 @@ first; beyond that the four share no file and can run side by side.
 
 | Step | Files |
 | --- | --- |
-| Unreal notifies | `Public/Animation/LiberaAnimNotify*.h`, `Private/Animation/…`, `Private/Tests/LiberaClipTests.cpp` |
+| Unreal notifies | `Public/Animation/`, `Private/Animation/`, `Private/Tests/LiberaClipTests.cpp` |
 | Timeline | `Plugins/Unity/Runtime/Timeline/`, `Plugins/Unity/Editor/Tests/Host/LiberaClipVerification.cs` |
 | Sequencer | `Public/MovieScene/LiberaEffectTrack.h`, … and `LiberaRuntimeForUnrealEditor` for the track editor |
 | Godot | `Plugins/Godot/src/Player/`, `Plugins/Godot/Tests/clip_smoke.gd` |

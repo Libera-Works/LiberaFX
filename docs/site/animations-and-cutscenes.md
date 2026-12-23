@@ -120,6 +120,40 @@ public sealed class CancelledClip : LiberaFxEffectClip
 
 An Animation Event can call `Play` and `Finish` of a `LiberaFxEffect` on the animated object. An event at the end of the range does not come when the animation is cut off. Use a Timeline when that can happen, or call `Finish` from your own script.
 
+## Unreal Engine
+
+Add a notify to an Animation Sequence or a Montage:
+
+| Notify | Does |
+| --- | --- |
+| **Libera Effect** | Plays an effect at one moment. The effect ends by itself. |
+| **Libera Effect (Timed)** (a notify state) | Plays an effect on a range and finishes it at the end. |
+
+| Setting | Meaning |
+| --- | --- |
+| **Package** | The effect. |
+| **Socket** | The bone or socket where it plays. None: the mesh itself. A socket that the mesh does not have gives one warning, and nothing plays. |
+| **Attached** | The effect follows the socket. Off: it stays where it began. |
+| **Location**, **Rotation**, **Scale** | The place relative to the socket. |
+| **Remove at Once at the End** (Timed) | At the end of the range nothing of the effect is left. Off: it finishes. |
+
+Each play gets a component of its own, which is removed when the effect is over. An effect that never ends by itself stays with **Libera Effect**, so use the timed one for it.
+
+On a dedicated server the notify plays too. To leave it out there, turn off **Trigger on Dedicated Server** of the notify.
+
+### Your own end
+
+Make a Blueprint of **Libera Effect (Timed)** and override **On Effect Ending**. It gets the effect and the end: **Reason**, **Progress**, **Animation**, **Montage**, and whether another montage of the same group plays now (**Replaced**, **Replaced By**). For example, when **Reason** is *Interrupted*, call **Send Signal** with `Cancelled` on the effect and return true; in all other cases return false.
+
+**On Effect Spawned** is called right after the effect has started. What you set there counts from the next step of the effect on. All characters share one notify object, so keep nothing in it; keep it in the character.
+
+Good to know:
+
+- When the same montage is played again inside the range, the old effect hears Interrupted and a new one begins.
+- When a section loops and the range is shorter than the section, each round begins and ends. A range over the whole section goes on through all rounds.
+- A play rate of 0 keeps the effect running.
+- An animation that is not in a montage tells less, so Unknown comes more often there.
+
 ## Next steps
 
 - [Game I/O](game-io.md): Signals and values between the game and the effect
