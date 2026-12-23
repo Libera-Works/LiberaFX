@@ -53,14 +53,10 @@ public sealed partial class GraphWorkspaceViewModel
             commands.Add(new AddGraphNodeCommand(this, node, Nodes.Count + index));
         }
 
-        var connectionKeys = Connections
-            .Select(connection => (Source: connection.Source.Id, Target: connection.Target.Id,
-                TargetPort: connection.TargetPortId, SourcePort: connection.SourcePortId))
-            .ToHashSet();
-        var plannedConnections = new List<GraphConnectionSnapshot>(plan.Connections.Count);
-        for (var index = 0; index < plan.Connections.Count; index++)
+        // The ends first: the types of a plan follow from all its wires, in whatever order it lists them.
+        var wires = new List<(Wire Wire, LiberaGraphConnectionSpec Specification)>(plan.Connections.Count);
+        foreach (var specification in plan.Connections)
         {
-            var specification = plan.Connections[index];
             if (specification is null ||
                 string.IsNullOrWhiteSpace(specification.SourceKey) ||
                 string.IsNullOrWhiteSpace(specification.TargetKey))
@@ -68,90 +64,37 @@ public sealed partial class GraphWorkspaceViewModel
                 throw new ArgumentException("Connection node keys must not be empty.", nameof(plan));
             }
 
-            if (!nodesByKey.TryGetValue(specification.SourceKey, out var source) ||
-                !nodesByKey.TryGetValue(specification.TargetKey, out var target))
+            if (!nodesByKey.TryGetValue(specification.SourceKey, out var from) ||
+                !nodesByKey.TryGetValue(specification.TargetKey, out var to))
             {
                 throw new ArgumentException(
                     "Each connection must reference node keys in the same graph plan.",
                     nameof(plan));
             }
+            wires.Add((new(from, NamedOutput(from, specification.SourcePortId), to, NamedInput(to, specification.TargetPortId)), specification));
+        }
+        var plannedNodes = nodesByKey.Values.Select(PlannedSnapshot).ToArray();
+        var types = GraphPolymorphism.Resolve(new GraphSnapshot(plannedNodes, wires.Select(item =>
+            new GraphConnectionSnapshot(item.Wire.Source.Id, item.Wire.Target.Id, item.Wire.TargetPortId, item.Wire.SourcePortId)).ToArray()));
+        foreach (var node in nodesByKey.Values) node.ApplyResolvedDefinition(types[node.Id]);
 
-            if (source == target)
+        // Then wire by wire, by the rule of a single wire (WireProblem), against the graph and the wires before it.
+        var before = CurrentScene();
+        var earlier = before.Connections.ToList();
+        var scene = new WireScene([.. before.Nodes, .. nodesByKey.Values], earlier);
+        var plannedConnections = new List<GraphConnectionSnapshot>(wires.Count);
+        for (var index = 0; index < wires.Count; index++)
+        {
+            var (wire, specification) = wires[index];
+            var (source, sourcePortId, target, targetPortId) = wire;
+            if (WireProblem(scene, source, target, targetPortId, sourcePortId) is { } problem)
             {
-                throw new ArgumentException("A node cannot connect to itself.", nameof(plan));
+                var taken = problem == InputTaken ? nodesByKey.Where(item => earlier.Any(edge =>
+                    edge.Source == item.Value && edge.Target == target && edge.TargetPortId == targetPortId)).Select(item => $"'{item.Key}' in this plan").FirstOrDefault() : null;
+                throw new ArgumentException(GraphPortMessages.Explain(problem, source, sourcePortId, target, targetPortId,
+                    taken, specification.SourceKey, specification.TargetKey));
             }
-
-            if (source.IsComment || target.IsComment)
-            {
-                throw new ArgumentException("Comment nodes do not have ports.", nameof(plan));
-            }
-
-            var targetPortId = specification.TargetPortId;
-            var sourcePortId = specification.SourcePortId ?? GraphPortMessages.OnlyOutput(source.Definition);
-            ArgumentException Refused(string reason, string? wiredFrom = null) => new(GraphPortMessages.Explain(reason, source, sourcePortId, target, targetPortId,
-                wiredFrom, specification.SourceKey, specification.TargetKey));
-            if (target.Definition.InputPorts is { } ports)
-            {
-                targetPortId ??= ports.FirstOrDefault()?.Id;
-                if (targetPortId is null || !ports.Any(port => port.Id == targetPortId))
-                {
-                    throw Refused("The target input port does not exist.");
-                }
-
-                if (target.Definition.GetInputPortCategory(targetPortId) != GraphPortCategory.Signal &&
-                    connectionKeys.Any(key => key.Target == target.Id && key.TargetPort == targetPortId))
-                {
-                    throw Refused("The target input is already connected.", nodesByKey.Where(item => plannedConnections.Any(edge =>
-                        edge.SourceNodeId == item.Value.Id && edge.TargetNodeId == target.Id && edge.TargetPortId == targetPortId))
-                        .Select(item => $"'{item.Key}' in this plan").FirstOrDefault());
-                }
-            }
-            else if (targetPortId is not null)
-            {
-                throw Refused("The target input port does not exist.");
-            }
-
-            if (source.Definition.OutputPorts is { } outputPorts)
-            {
-                if (sourcePortId is null || !outputPorts.Any(port => port.Id == sourcePortId))
-                {
-                    throw Refused("The source output port does not exist.");
-                }
-            }
-            else if (sourcePortId is not null)
-            {
-                throw Refused("The source output port does not exist.");
-            }
-
-            if (source.Definition.GetOutputPortCategory(sourcePortId) == GraphPortCategory.Signal &&
-                connectionKeys.Any(key => key.Source == source.Id && key.SourcePort == sourcePortId))
-            {
-                throw Refused("A Signal output can have only one destination. Use a Sequence node to branch.");
-            }
-
-            if (source.Definition.GetOutputPortCategory(sourcePortId) != target.Definition.GetInputPortCategory(targetPortId) ||
-                (!source.IsPolymorphic && !target.IsPolymorphic && !source.IsAnyReroute && !target.IsAnyReroute &&
-                 !SelectSchema.IsNode(source.BaseDefinition.Kind) && !SelectSchema.IsNode(target.BaseDefinition.Kind) &&
-                 source.Definition.GetOutputPortType(sourcePortId) != target.Definition.GetInputPortType(targetPortId)))
-            {
-                throw Refused(
-                    "Port categories and data types must match. " +
-                    new GraphConversionRegistry(AvailableNodeDefinitions).Resolve(
-                        source.Definition.GetOutputPortType(sourcePortId)!,
-                        target.Definition.GetInputPortType(targetPortId)!).Describe());
-            }
-
-            if (!connectionKeys.Add((source.Id, target.Id, targetPortId, sourcePortId)))
-            {
-                throw Refused("The graph plan contains a duplicate connection.");
-            }
-
-            if (WouldCreateCycle(source.Id, target.Id,
-                    connectionKeys.Where(key => key != (source.Id, target.Id, targetPortId, sourcePortId))
-                        .Select(key => (key.Source, key.Target))))
-            {
-                throw Refused("Connections cannot create a cycle.");
-            }
+            earlier.Add(wire);
 
             commands.Add(new AddGraphConnectionCommand(
                 this,
@@ -177,27 +120,20 @@ public sealed partial class GraphWorkspaceViewModel
             }
         }
         var current = CreateCurrentSnapshot();
-        var plannedNodes = nodesByKey.Values.Select(node => new GraphNodeSnapshot(
-            node.Id,
-            node.BaseDefinition.Kind,
-            node.Name,
-            node.X,
-            node.Y,
-            node.BaseDefinition.PortType,
-            node.BaseDefinition.PortCategory,
-            node.Curve,
-            node.ChildGraph,
-            node.Parameters,
-            node.GroupAsset,
-            node.IsPolymorphic,
-            node.GroupOverrides));
-        GraphValidator.Validate(new GraphSnapshot(
-            current.Nodes.Concat(plannedNodes).ToArray(),
-            current.Connections.Concat(plannedConnections).ToArray()));
+        // In its place in the document: a Field, Topology or Attribute graph has nodes that the effect graph refuses.
+        ValidateSnapshot(ReplaceGraph(CreateSnapshot(), _graphPath, 0, current with
+        {
+            Nodes = [.. current.Nodes, .. nodesByKey.Values.Select(PlannedSnapshot)],
+            Connections = [.. current.Connections, .. plannedConnections]
+        }));
         ExecuteEdit(new CompositeUndoableCommand("Apply graph plan", commands));
         _nextNodeIndex += plan.Nodes.Count;
         return CreateCurrentSnapshot();
     }
+
+    private static GraphNodeSnapshot PlannedSnapshot(GraphNodeViewModel node) => new(
+        node.Id, node.BaseDefinition.Kind, node.Name, node.X, node.Y, node.BaseDefinition.PortType, node.BaseDefinition.PortCategory,
+        node.Curve, node.ChildGraph, node.Parameters, node.GroupAsset, node.IsPolymorphic, node.GroupOverrides);
 
     private GraphNodeViewModel CreatePlannedNode(LiberaGraphNodeSpec specification)
     {

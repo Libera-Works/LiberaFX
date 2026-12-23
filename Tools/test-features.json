@@ -5814,6 +5814,7 @@
         "Tests/GraphUxTests.cs",
         "Tests/GraphRerouteTests.cs",
         "Tests/GraphFlowLayoutTests.cs",
+        "Tests/ConnectionRuleTests.cs",
         "Tests/ConnectionSnapTests.cs",
         "Tests/WorkspaceNavigationTests.cs",
         "Tests/EditorInterfaceTests.cs",
@@ -5824,7 +5825,7 @@
       "dependsOn": ["graph-model"],
       "ui": ["--graph-ux", "--graph-reroute"],
       "tests": {
-        "dotnet": ["--graph-ux", "--graph-reroute", "--authoring-batch", "--mcp-authoring-transitions", "--asset-render", "--editor-checks"]
+        "dotnet": ["--graph-ux", "--graph-reroute", "--connection-rule", "--authoring-batch", "--mcp-authoring-transitions", "--asset-render", "--editor-checks"]
       },
       "smoke": {
         "dotnet": ["--graph-reroute"]

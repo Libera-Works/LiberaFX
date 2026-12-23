@@ -407,7 +407,7 @@ internal static class NodeAvailabilityTests
     }
 
     // A document with one graph of every place, entered through the editor's own navigation.
-    private sealed record World(GraphWorkspaceViewModel Workspace, Dictionary<NodePlace, Guid[]> Places)
+    internal sealed record World(GraphWorkspaceViewModel Workspace, Dictionary<NodePlace, Guid[]> Places)
     {
         public static World Create()
         {

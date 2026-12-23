@@ -434,7 +434,7 @@ public sealed partial class LiberaFxMcpTools
             var target = FindNode(graph, targetId);
             if (!graph.TryConnectNodes(source, target, out var error, targetPortId, sourcePortId))
             {
-                var taken = error == "The target input is already connected." ? graph.Connections.FirstOrDefault(edge => edge.Target == target &&
+                var taken = error == GraphWorkspaceViewModel.InputTaken ? graph.Connections.FirstOrDefault(edge => edge.Target == target &&
                     edge.TargetPortId == (targetPortId ?? target.Definition.InputPorts?.FirstOrDefault()?.Id)) : null;
                 throw new McpException(GraphPortMessages.Explain(error ?? "The connection could not be created.", source, sourcePortId, target, targetPortId,
                     taken is null ? null : $"'{taken.Source.Name}' ({taken.Source.Id}) {GraphPortMessages.Port(taken.SourcePortId)}; remove that wire first (libera_graph_disconnect_nodes)"));

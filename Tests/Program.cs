@@ -598,6 +598,12 @@ internal static class Program
             LiberaFx.Tests.ThirdPartyNoticesTests.Run();
             return;
         }
+        if (args is ["--connection-rule"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.ConnectionRuleTests.Run();
+            return;
+        }
         if (args is ["--node-availability"])
         {
             InitializeIsolatedUi();
