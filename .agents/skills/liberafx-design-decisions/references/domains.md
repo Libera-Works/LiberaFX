@@ -39,6 +39,7 @@ The general rules for domains (one job each, connected only through explicit dat
   - A shape that moves is one frame late for CPU particles, and its card says so; the order inside a frame does not change for it. An imported model has one material at first.
   - A random direction is Random In Sphere, not a shape.
 - **Attribute Graph** uses the same top-down card flow as World Field / World Topology; per-point attribute computation is a card holding a value graph (#106).
+- **Bones and sockets** (user, 2026-12-23, #165, `docs/design/bones.md`): no new node, a choice "Bones and sockets" inside External Points with its own add menu entry. The card has a check for the rotation: **relative** (default) = the turn since the rest pose, a socket turns with its bone; **absolute** = the bone's or socket's own axes as the engine has them, converted to LIBERA's axes and units. Stored per card, in the package, no cost when nobody reads the rotation. `;` in the list of names starts a new group. **Skeletal Pose Source goes once stage 3 (rotation, velocity) is complete**: no shim, with a release note.
 - **Shared Point Sets in engines**: `.lfxpts` assets linked by shape fit, never by search; auto-linking only when importing a `.lfxbundle` (#244, 2026-12-16).
 
 ## Constraint and later domains

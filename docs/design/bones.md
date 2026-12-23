@@ -1,6 +1,6 @@
 # Bones and sockets as points (#165)
 
-Status: **stage 1 is built and tested in the three engines (2026-12-23). Stages 2 to 5 are design.** Section 9 has the questions for the user. Stage 1 does not depend on them.
+Status: **stage 1 is built and tested in the three engines (2026-12-23). Stages 2 to 5 are design.** The user decided the four questions on 2026-12-23 (section 9).
 
 Builds on [Point Sets](point-sets-attributes.md), [shared Point Sets](shared-point-sets.md), [splines by slot](spline-point-sets.md) and [units](units.md).
 
@@ -30,7 +30,7 @@ Other branches: none has bones as points. The branch `feat/367-375-380-land` (#3
 
 Found on the way:
 
-- **Unreal, Skeletal Mesh Point Set and Source, on a placed `ULiberaEffectComponent`:** the component that ticks is the placed one, and its playback component has its own tick off. The later tick group (`LiberaSpawnableComponent.cpp:350`) and the wait for the mesh (`LiberaSkeletalPoseRuntime.cpp:220`) are set on the playback component. So they probably have no effect there, and the effect may see the pose of the previous frame. Read in the code, not measured. Bone slots make the component that ticks wait.
+- **Unreal, Skeletal Mesh Point Set and Source, on a placed `ULiberaEffectComponent`:** the component that ticks is the placed one, and its playback component has its own tick off. The later tick group (`LiberaSpawnableComponent.cpp:350`) and the wait for the mesh (`LiberaSkeletalPoseRuntime.cpp:220`) are set on the playback component. So they have no effect there. With default settings the mesh ticks before physics and the placed component during physics, so the pose should still be the one of the same frame. It can be late when the mesh ticks later or when physics moves its bones. Read in the code, not measured; a test that measures it is written (`Libera.Runtime.PoseOrder`) and has not run yet. Bone slots make the component that ticks wait.
 - **Topology over points with `Alive` 0:** `CpuParticleWorld::readField` leaves absent points out only when a Constraint owns the set. A plain line through a Point Source with a missing socket still goes to its place.
 
 ## 2. From the skeleton to points
@@ -50,7 +50,7 @@ The points belong to the native host of one placed effect (`pointSetMeshes`), li
 
 ### The list and the numbers
 
-A list is text: names with commas. `;` starts a new **group** (stage 2, question 4; stage 1 refuses it with a message).
+A list is text: names with commas. `;` starts a new **group** (stage 2; stage 1 refuses it with a message). An empty group keeps its number.
 
 ```
 hand_l, hand_r                      2 points, one group
@@ -73,13 +73,29 @@ These rules are one function in Core. An engine hands over its names and gets ba
 | Position | Float3 | 1 | Owner space, metres |
 | Alive | Float | 2 | 1, or 0 for a missing bone |
 | Group | Float | 2 | The group in the list, from 0 |
-| Rotation | Float4 | 3 | Quaternion, as in #367 (question 2) |
+| Rotation | Float4 | 3 | Quaternion, as in #367; relative or absolute, see below |
 | Velocity | Float3 | 3 | Metres a second |
 | Parent | Float | 5 | Number of the nearest bone above it that is in the list, else -1 |
 
 - **Number:** the index of the point; every reader has it already.
 - **Name:** text is not a value that particles can read. Names are shown in the editor's table of the Point Set and in messages. To choose by name, write the name in the list.
 - **Velocity is made in Core** from two positions in the world, so it needs no code and no unit in an engine. It contains the movement of the character, and is given in the space of the owner, like Position and Rotation. It is 0 in the first frame, after a restart, after a reported jump of the owner, and when a bone returns.
+
+### Rotation: relative or absolute
+
+Decided by the user: the card has a check **Absolute rotation**, off by default. It is stored per card, so two cards that read one slot may differ, and it travels in the package. It comes with stage 3, together with the Rotation itself.
+
+| | Relative (default) | Absolute |
+| --- | --- | --- |
+| A bone | How far it has turned since the rest pose. In the rest pose it is no turn (0, 0, 0, 1) | The bone's own axes as the engine has them now |
+| A socket or a node | How far **its bone** has turned since the rest pose: the socket is fixed to the bone, so both turn by the same amount. How the socket itself is turned on the bone is not in it | The socket's own axes: the turn of the bone and of the socket on it |
+| Good for | An offset that works on every skeleton: its axes are those of the character | A socket that somebody turned on purpose, for example along a blade |
+| Between engines | The same numbers for the same character | Differs when the importers give the bone other axes; the conversion of axes and units is the same |
+
+- **Space:** both are given in the space of the owner, in LIBERA's axes, like Position. With C the change of axes from the engine to LIBERA, *now* the rotation in the owner's space and *rest* the one in the rest pose: relative is `C * now * inverse(rest) * inverse(C)`, absolute is `C * now * inverse(C)`. Core does it in one place; an engine only hands over the two rotations.
+- **Rest pose:** Unreal the reference skeleton; Unity the bind poses of the renderer, and for a Transform that is no bone the nearest bone above it; Godot the bone's rest. A node that somebody moves relative to its bone while playing keeps the turn of the bone in the relative form. Without any bone above it, relative is the turn since the slot was filled.
+- **Cost:** the converter notes whether anything reads the Rotation. If nothing does, the package has no column for it and no engine asks for a rest pose or a rotation.
+- **To be checked in stage 3, in all three engines, before this counts as done:** a bone and a socket on it, turned by a known angle, give the same relative rotation in Unreal, Unity and Godot, and the absolute rotation of a socket is that of its own axes.
 
 ### A missing bone
 
@@ -137,7 +153,7 @@ One known risk: new points make Core pack the effect's whole GPU block again. Fo
 ## 6. Finding it
 
 - **Add menu, Attribute Graph:** *Bones and Sockets*. It makes an External Points card with **From = Bones and sockets**, as the Shape entries make a Procedural Model. One node type, two names in the menu.
-- **Search words** (`keywords` in the node JSON): bone, socket, skeleton, joint, attach, hand, ボーン, 骨, ソケット, スケルトン. The same words on **Source** as long as it exists.
+- **Search words** (`keywords` in the node JSON): bone, socket, skeleton, joint, attach, hand, ボーン, 骨, ソケット, スケルトン. The same words on **Source** as long as it exists (it goes when stage 3 is complete).
 - The card shows the slot, the default list and, with an engine connected, how many of the names were found.
 - The guide gets a page *Bones and sockets* (EN and JA) with the three tasks people search for: emit from a hand, stay on a bone, join two bones.
 
@@ -151,24 +167,24 @@ A bone slot opens these at once: bones -> particles, bones -> Topology -> ribbon
 | --- | --- | --- | --- |
 | **1** | **The component fills a slot with bones** | Core: list rules without groups, missing points, points from matrices, lines leave missing points out. C interface. *Bone Slots* on the component and `Set Bone Slot` in three engines. The effect uses the External Points slot of today: **no change to the package or the editor** | Native: order, patterns, a missing name, a line that leaves it out, the axes and units of the three engines, cost for 100. Each engine: particles that follow hands, then feet, by the list alone; two characters with one effect; a missing name in the middle; the pose of the same step |
 | 2 | The default list on the card | From = Bones and sockets, menu entry, search words, groups with `;`, Alive and Group, names and found or missing from a connected engine, MCP, page EN and JA. New table kind in the package: **before the release candidate** | .NET: compile, menu, warnings; the fixtures of stage 1 without a component list |
-| 3 | Rotation and Velocity | Needs #367 landed and the answer to question 2 | Turned and moving bone, three engines, the same numbers |
+| 3 | Rotation and Velocity | The check *Absolute rotation* on the card, stored in the package. When it is complete, the **Source** node is removed, without a replacement layer and with a release note | Turned and moving bone and a socket on it, relative and absolute, three engines, the same numbers |
 | 4 | Samples | Two hands -> two feet -> both, by the list alone; sword trail; magic that stays on the hand. A preview pose in the editor, so that the picture is not empty without an engine | Pictures in three engines |
 | 5 | Along the skeleton | Parent, and lines from each bone to its parent as primitives: particles spread along the limbs, lightning along the skeleton with the Mesh Edges rule planned in #192 | Native and one sample |
 
 Stage 1 is useful alone: an effect with an External Points slot works with bones without being exported again.
 
-## 9. Questions for the user
+## 9. Decided by the user (2026-12-23)
 
-1. **No new node: External Points gets "Bones and sockets", with its own entry in the add menu.** Recommended: yes. One node type less to learn and to maintain, and the name in the menu says what it does. The other way is a node of its own, with a clearer title but the same settings.
-2. **What is the Rotation of a bone?** Engines and importers give the same bone different axes, so an offset "10 cm along X" goes another way in each engine. Recommended: **for a bone, how far it has turned since the rest pose**, so that the axes are those of the character and the same offset works in all engines; **for a socket or a node, its own axes**, because somebody placed them on purpose. The other way is the engine's own axes everywhere: simpler to explain, but not portable.
-3. **What happens to the Source node?** It reads one bone with a fixed name, only in the root graph, and not in Godot. Recommended: remove it before the release candidate, once stage 3 is there and a point can be read in the Effect Graph too; do not build Godot support for it. The other way is to keep it, add Godot and sockets, and have two ways to one bone.
-4. **Groups with `;` in the list.** Recommended: yes. Then "hands", "feet" and "both" differ only in the list, and lines split without another card. The other way is a rule in the graph (every two points are a pair), which needs no new sign but cannot mix a pair and a chain of five.
+1. **No new node.** External Points gets "Bones and sockets", with its own entry in the add menu. One node type less to learn and to maintain.
+2. **Rotation is a check on the card: relative or absolute.** Relative, the turn since the rest pose, is the default; absolute is the bone's or the socket's own rotation in the engine, converted to LIBERA's axes and units. The definition is in section 2.
+3. **The Source node (Skeletal Pose Source) is removed once stage 3 is complete.** No shim that keeps old graphs working, but a release note. No Godot support is built for it.
+4. **`;` in the list starts a new group.** "Hands", "feet" and "both" then differ only in the list, and lines split without another card.
 
-Not questions, because they follow from decisions: a missing bone keeps its place (#374), the axes are converted in Core (#367, #375), and the names Rotation and Velocity (#367).
+These follow from earlier decisions: a missing bone keeps its place (#374), the axes are converted in Core (#367, #375), and the names Rotation and Velocity (#367).
 
 ## 10. Read, supposed and open
 
 - **Read in the code:** sections 1 and 5 for Core, converter, editor and the engines' files, without a run.
 - **Checked in stage 1:** Unreal registers the wait for the mesh on the component that ticks; a full game frame with an animated mesh was not run.
 - **Supposed, no test yet:** that `Chains` on a slot changes nothing for Constrain Points except leaving out missing points; a drawn line in an engine (the points that a line reads are checked in Core).
-- **Open:** whether reading a point in the root Effect Graph needs more than the nodes of today (question 3).
+- **Open:** whether reading a point in the root Effect Graph needs more than the nodes of today. It has to be answered in stage 3, before Source goes.
