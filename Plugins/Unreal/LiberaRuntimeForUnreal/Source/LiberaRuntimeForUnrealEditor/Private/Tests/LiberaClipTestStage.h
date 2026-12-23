@@ -19,6 +19,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "UObject/StrongObjectPtr.h"
+#include "UObject/UObjectGlobals.h"
 
 // What the clip tests share: a world, a mesh with an animation, and the ranges on it (LiberaClipTests.cpp, LiberaClipCaseTests.cpp).
 namespace LiberaClipTest
@@ -45,7 +46,8 @@ struct FStage
     USkeletalMeshComponent* Body = nullptr;
     ULevel* Level = nullptr; // where the actor is, when not in the world itself
     FString Row;
-    TArray<TStrongObjectPtr<UObject>> Kept; // a level that goes collects the garbage
+    TArray<TStrongObjectPtr<UObject>> Kept; // a tick of the world and a level that goes collect the garbage
+    bool bCollected = false;
 
     static FLiberaClipTestLog& Log() { return FLiberaClipTestLog::Get(); }
 
@@ -119,6 +121,7 @@ struct FStage
     UAnimMontage* MakeMontage(FName slot = TEXT("DefaultGroup.DefaultSlot"), float blendOut = 0.1f, float trigger = -1)
     {
         auto* montage = UAnimMontage::CreateSlotAnimationAsDynamicMontage(Sequence, slot, 0, blendOut, 1, 1, trigger);
+        Kept.Emplace(montage);
         montage->CompositeSections.Reset();
         montage->AddAnimCompositeSection(TEXT("A"), 0);
         montage->AddAnimCompositeSection(TEXT("B"), 1);
@@ -202,6 +205,12 @@ struct FStage
         Actor = nullptr;
         Body = nullptr;
         Step();
+        if (bCollected) return;
+        // The world collects the garbage about once a minute, in any row. Here it happens in each run.
+        bCollected = true;
+        const TWeakObjectPtr<UObject> used[]{Package, Mesh, Sequence};
+        CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
+        for (const auto& object : used) Check(object.IsValid(), TEXT("what the next rows use is still there"));
     }
 };
 }
