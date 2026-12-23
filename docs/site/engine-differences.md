@@ -15,6 +15,7 @@ project uses. What depends on the renderer is in
 | Feature | Unreal | Unity | Godot |
 | --- | :---: | :---: | :---: |
 | Metaball Renderer built-in surface: lighting and shadows | △ | △ | ✓ |
+| [The model's own space](material-parameters.md#model-space) in an Engine Material: CPU particles and Direct Draw | ✓\* | △ | ✓\* |
 | [GPU particle Constraints](gpu-particles.md#gpu-constraints) | ✓ | △ | △ |
 | [A node with a shader function](node-packs.md#own-shader-nodes) of the project | ✗\* | ✓ | ✓ |
 | [Particle Field](fields.md#field-kinds-combine-formulas-lines-moving-air-and-particles) from a GPU particle system (GPU gather and readback) | ? | ✓ | ✓ |

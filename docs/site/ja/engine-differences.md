@@ -13,6 +13,7 @@ title: エンジンごとの違い
 | 機能 | Unreal | Unity | Godot |
 | --- | :---: | :---: | :---: |
 | Metaball Renderer の組み込みの面：ライティングと影 | △ | △ | ✓ |
+| Engine Material で読む[モデルの中の位置](material-parameters.md#model-space)：CPU パーティクルと Direct Draw | ✓\* | △ | ✓\* |
 | [GPU パーティクルの Constraint](gpu-particles.md#gpu-constraints) | ✓ | △ | △ |
 | プロジェクトの[シェーダー関数を使うノード](node-packs.md#own-shader-nodes) | ✗\* | ✓ | ✓ |
 | GPU パーティクル システムから作る [Particle Field](fields.md#field-kinds-combine-formulas-lines-moving-air-and-particles)（GPU で集めて読み戻す） | ? | ✓ | ✓ |

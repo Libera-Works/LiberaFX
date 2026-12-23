@@ -9,6 +9,13 @@
       "Godot": {"is": "yes", "check": "godot:metaball_smoke"}
     },
     {
+      "en": "[The model's own space](material-parameters.md#model-space) in an Engine Material: CPU particles and Direct Draw",
+      "ja": "Engine Material で読む[モデルの中の位置](material-parameters.md#model-space)：CPU パーティクルと Direct Draw",
+      "Unreal": {"is": "yes", "from": "code"},
+      "Unity": {"is": "limited", "check": "unity:LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run"},
+      "Godot": {"is": "yes", "from": "code"}
+    },
+    {
       "en": "[GPU particle Constraints](gpu-particles.md#gpu-constraints)",
       "ja": "[GPU パーティクルの Constraint](gpu-particles.md#gpu-constraints)",
       "Unreal": {"is": "yes", "check": "unreal:Libera.Runtime.GpuConstraints"},
