@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "studio.nodes.code",
+  "version": "1.0.0",
+  "assembly": "StudioNodes.dll",
+  "operators": [
+    { "id": "Ripple", "typePolicy": "FloatUnary",
+      "inputs": [{ "id": "x", "type": "Float" }], "handler": true }
+  ]
+}

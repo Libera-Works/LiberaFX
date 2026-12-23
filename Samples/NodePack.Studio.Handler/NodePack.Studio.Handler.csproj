@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The DLL of a node pack (docs/site/node-packs.md, "A node made by C# code"). The build folder is the finished pack: the DLL and its
+       liberafx-node-pack.json, nothing else. Outside the repository, reference the LiberaFx.Nodes.Abstractions.dll beside the editor instead. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>StudioNodes</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <DebugType>embedded</DebugType>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\SDK\LiberaFx.Nodes.Abstractions\LiberaFx.Nodes.Abstractions.csproj" Private="false" />
+    <None Include="liberafx-node-pack.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

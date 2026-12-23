@@ -129,6 +129,21 @@ public sealed class StudioNodes : IGpuNodePack
 
 A node made by a DLL cannot be used in a formula, and it has inputs only, no settings of its own.
 
+### The sample with C# code {#code-sample}
+
+The folder `Samples/NodePack.Studio.Handler` in the repository is the project of the steps above, with an effect. Its node **Ripple** adds four waves. It is a pack of its own, `studio.nodes.code`, so the [sample project](#sample) also works without it. You need your copy of the sample project and the .NET 10 SDK.
+
+1. Build it: `dotnet build Samples/NodePack.Studio.Handler -c Release`. Its folder `bin/Release/net10.0` is now the finished pack: `StudioNodes.dll` and `liberafx-node-pack.json`.
+2. Copy these two files into a new folder `nodes/code` of your copy, and `effects/Ripple.lfxproj` into its `effects` folder.
+3. In **Settings > Project > Node Packs**, tick **Allow StudioNodes.dll to run on this computer** and confirm.
+4. Open `effects/Ripple.lfxproj` and preview it in a connected engine: a row of particles moves up and down in the shape of the four waves.
+
+On the command line the permission is part of the command. Run it without `--trust-pack` first: the message shows the text to add, with the SHA-256 of your DLL.
+
+```
+LiberaFxConverter batch effects out --nodes nodes --project project.lfxsettings --trust-pack studio.nodes.code=<sha256>
+```
+
 ## The same node on CPU particles {#own-nodes-cpu}
 
 A pack's node is for GPU kernels only until you say how the CPU computes it. In a CPU particle, an Effect Graph or a CPU Render Graph, a GPU-only node is an error that says what to add.

@@ -479,6 +479,8 @@ program's, is refused when the pack is read.
   alone decide their value (the ones that a formula may use, §1.1), with the formula and shader operators of its own pack. It replaces each of its nodes by one value.
 - The builder checks each call: types, inputs, names. `GpuNodeException` is a message for the artist on the node. Every other exception stops this conversion and names the operator; the editor goes on.
 - `NodePackCode.Expand` runs before the formulas, because a handler may use them. The ids start with the operator's full name, as in §1.1.
+- `Samples/NodePack.Studio.Handler` is a pack made this way, and the code on the page `docs/site/node-packs.md` is its code. Suite `--node-pack-handler-sample` builds it with the
+  page's command and goes through the page's steps, the permission included.
 - The contract has no maths. It cannot stop a handler from calculating a constant in C#; the difference to Core's result is then the pack's own.
 
 **Left out, because nothing needs it yet.** All of it can be added without breaking a pack:

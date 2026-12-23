@@ -129,6 +129,21 @@ public sealed class StudioNodes : IGpuNodePack
 
 DLL で作るノードは数式の中では使えません。持てるのは入力だけで、独自の設定項目は持てません。
 
+### C# のコードのサンプル {#code-sample}
+
+リポジトリのフォルダー `Samples/NodePack.Studio.Handler` は、上の手順のとおりに作ったプロジェクトで、エフェクトも付いています。ノード **Ripple** は 4 つの波を足し合わせます。独立したパック `studio.nodes.code` なので、[サンプルのプロジェクト](#sample)はこれがなくても動きます。サンプルのプロジェクトのコピーと、.NET 10 SDK を用意してください。
+
+1. ビルドします：`dotnet build Samples/NodePack.Studio.Handler -c Release`。その中の `bin/Release/net10.0` が、そのまま完成したパックになります。中身は `StudioNodes.dll` と `liberafx-node-pack.json` です。
+2. この 2 つのファイルを、コピーしたプロジェクトの新しいフォルダー `nodes/code` に入れます。`effects/Ripple.lfxproj` は、コピーの `effects` フォルダーに入れます。
+3. **設定 > プロジェクト > ノードパック** で **StudioNodes.dll をこのコンピューターで実行することを許可する** にチェックを付け、確認に答えます。
+4. `effects/Ripple.lfxproj` を開き、接続したエンジンでプレビューします。一列に並んだパーティクルが、4 つの波を足した形に上下します。
+
+コマンドラインでは、許可もコマンドに書きます。まず `--trust-pack` を付けずに実行してください。足す文字列が、ビルドした DLL の SHA-256 と一緒にメッセージに出ます。
+
+```
+LiberaFxConverter batch effects out --nodes nodes --project project.lfxsettings --trust-pack studio.nodes.code=<sha256>
+```
+
 ## 同じノードを CPU パーティクルで使う {#own-nodes-cpu}
 
 パックのノードは、CPU での計算のしかたを書くまでは GPU のカーネル専用です。CPU パーティクル、Effect Graph、CPU の Render Graph に GPU 専用のノードを置くと、何を足せばよいかを書いたエラーになります。

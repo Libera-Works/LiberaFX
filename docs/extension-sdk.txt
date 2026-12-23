@@ -53,6 +53,15 @@ in the project's node folder with a liberafx-node-pack.json. A node written as
 a formula or as a shader function (.lsl) is data: it needs no DLL, no manifest
 and no permission. docs\site\node-packs.md explains it, and
 Samples\NodePack.Studio is a project with such a pack to copy.
+A pack can also name one DLL that makes nodes in C# code. Its project
+references only LiberaFx.Nodes.Abstractions, and the DLL builds each node from
+the built-in ones when an effect is converted, in the editor or by the
+command-line converter, never in a game. It has no manifest of its own and no
+entry in the Extensions list. Its permission is a separate one, for exactly the
+content of the DLL: Settings > Project > Node Packs in the editor, --trust-pack
+with the pack's id and the SHA-256 on the command line. A project file cannot
+give it. Samples\NodePack.Studio.Handler in the repository is such a project;
+its build folder is the finished pack.
 Other new runtime operations need a separately supported target backend.
 Document-owned missing extension data is not rewritten by the host.
 Provider contracts are UI-independent. They do not give direct access to

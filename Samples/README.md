@@ -9,6 +9,15 @@ Extensions of the editor to start from. Effect samples are in [Editor/Assets/Sam
 
 Its effects are written by `Tests/NodePackSampleTests.cs`: `--node-pack-sample Samples/NodePack.Studio/effects` writes them again.
 
+`NodePack.Studio.Handler` is the C# project of a second pack for it, with one node that code makes. Its build folder is the finished pack:
+
+```powershell
+dotnet build Samples\NodePack.Studio.Handler -c Release
+```
+
+[The same page](../docs/site/node-packs.md#code-sample) says where the pack and its effect go, and how to allow the DLL. The effect is written by
+`Tests/NodePackHandlerSampleTests.cs`: `--node-pack-handler-sample Samples/NodePack.Studio.Handler` writes it again.
+
 ## Standalone inspector examples
 
 `Inspector.ColorRgb` and `Inspector.ColorHsv` reference only `LiberaFx.Inspector.Abstractions`

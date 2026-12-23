@@ -91,9 +91,9 @@ internal static class NodePackSampleTests
         }
     }
 
-    private static GraphSnapshot Load(byte[] file) => new ProjectFileService().LoadAsync(new MemoryStream(file)).GetAwaiter().GetResult().Graph;
+    internal static GraphSnapshot Load(byte[] file) => new ProjectFileService().LoadAsync(new MemoryStream(file)).GetAwaiter().GetResult().Graph;
 
-    private static HashSet<string> Operators(string folder, string effect)
+    internal static HashSet<string> Operators(string folder, string effect)
     {
         var package = SpawnableGroupPackageBinary.Deserialize(File.ReadAllBytes(Path.Combine(folder, effect + ".godot.lfxp")));
         using var programs = JsonDocument.Parse(package.RootGpuPrograms);
@@ -102,7 +102,7 @@ internal static class NodePackSampleTests
             .SelectMany(kernel => kernel.GetProperty("operators").EnumerateArray()).Select(item => item.GetProperty("name").GetString()!)];
     }
 
-    private static string Converter(int exitCode, params string[] arguments)
+    internal static string Converter(int exitCode, params string[] arguments)
     {
         using var process = Process.Start(new ProcessStartInfo(TestEnvironment.ConverterExecutable(), arguments) { RedirectStandardError = true, RedirectStandardOutput = true })!;
         var printed = process.StandardOutput.ReadToEndAsync();
@@ -112,7 +112,7 @@ internal static class NodePackSampleTests
         return printed.Result + error;
     }
 
-    private static string Copy(string from, string to)
+    internal static string Copy(string from, string to)
     {
         foreach (var file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
         {
@@ -140,7 +140,7 @@ internal static class NodePackSampleTests
 
     // A kernel's text cannot name a project's node, so the text has a built-in one with the same inputs in its place.
     // Nodes keep their place in the text, so it must not depend on the line ends of the checkout.
-    private static GraphNodeSnapshot Gpu(string name, double y, string update, params (GpuOp Place, string Operator)[] own)
+    internal static GraphNodeSnapshot Gpu(string name, double y, string update, params (GpuOp Place, string Operator)[] own)
     {
         var spawn = GpuDsl.Compile($"""
             @Position = float3(particleId * 0.5 - 3.75, {y}, 0);
@@ -152,7 +152,7 @@ internal static class NodePackSampleTests
         var kernel = GpuDsl.Compile(update.ReplaceLineEndings("\n"), "update", KernelStage.Update);
         foreach (var (place, id) in own)
         {
-            Require(GpuOperatorNames.TryParse(Pack + id, out var op, out var problem), problem ?? id);
+            Require(GpuOperatorNames.TryParse(id.Contains('/') ? id : Pack + id, out var op, out var problem), problem ?? id);
             Require(kernel.Nodes.Count(node => node.Op == place) == 1, $"{name}: one place for {id}");
             kernel = kernel with { Nodes = [.. kernel.Nodes.Select(node => node.Op == place ? node with { Op = op } : node)] };
         }

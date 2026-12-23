@@ -319,6 +319,8 @@
         "Tests/NodePackTests.cs",
         "Tests/NodePackCpuTests.cs",
         "Tests/NodePackSampleTests.cs",
+        "Tests/NodePackHandlerSampleTests.cs",
+        "Samples/NodePack.Studio.Handler/**",
         "Samples/NodePack.Studio/**",
         "Converter/Cpu/PackNodeLowering.cs",
         "Editor/Views/Windows/SettingsWindow.NodePacks.cs",
@@ -332,7 +334,7 @@
       ],
       "dependsOn": [],
       "tests": {
-        "dotnet": ["--graph-type-diagnostics", "--conversion-registry", "--unknown-nodes", "--node-packs", "--node-pack-cpu", "--node-pack-sample", "--project-shader", "--tags", "--history-archives", "--graph-layers", "--editor-checks"]
+        "dotnet": ["--graph-type-diagnostics", "--conversion-registry", "--unknown-nodes", "--node-packs", "--node-pack-cpu", "--node-pack-sample", "--node-pack-handler-sample", "--project-shader", "--tags", "--history-archives", "--graph-layers", "--editor-checks"]
       },
       "smoke": {
         "dotnet": ["--graph-type-diagnostics", "--unknown-nodes"]
