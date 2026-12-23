@@ -1,0 +1,139 @@
+{
+  "asset": "CpuTextReveal",
+  "load": {
+    "problems": [],
+    "nodes": 84,
+    "connections": 67,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 1,
+      "proceduralResources": 1,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 183776,
+    "packageSha256": "38aebf19513c2c47511803e7ece8e004da7ea77590e55bb52a32f35e830b0da5"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Letters",
+            "count": 2417,
+            "min": [
+              -2.8492,
+              -0.5455,
+              -0.5455
+            ],
+            "max": [
+              2.9076,
+              0.5455,
+              0.5455
+            ],
+            "mean": [
+              0.024,
+              -0.0138,
+              -0.0053
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Letters",
+            "count": 2417,
+            "min": [
+              -2.8492,
+              -0.5455,
+              0
+            ],
+            "max": [
+              2.9076,
+              0.5455,
+              0
+            ],
+            "mean": [
+              0.024,
+              -0.021,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Letters",
+            "count": 2417,
+            "min": [
+              -2.8492,
+              -0.5455,
+              0
+            ],
+            "max": [
+              2.9076,
+              0.5455,
+              0
+            ],
+            "mean": [
+              0.024,
+              -0.021,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Letters",
+            "count": 2417,
+            "min": [
+              -2.8492,
+              -0.5455,
+              0
+            ],
+            "max": [
+              2.9076,
+              0.5455,
+              0
+            ],
+            "mean": [
+              0.024,
+              -0.021,
+              0
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
