@@ -72,8 +72,8 @@
       "Godot": {"is": "yes", "check": "godot:view_place_smoke"}
     },
     {
-      "en": "[A fluid written as pictures](mcp-guide.md): **Write pictures…** on a fluid card, `libera_fluid_pictures`",
-      "ja": "[流体を絵に書き出す](mcp-guide.md)：流体カードの **絵に書き出す…**、`libera_fluid_pictures`",
+      "en": "[A fluid written as pictures](mcp-guide.md): **Write pictures…** on a fluid card, `libera_write_pictures`",
+      "ja": "[流体を絵に書き出す](mcp-guide.md)：流体カードの **絵に書き出す…**、`libera_write_pictures`",
       "Unreal": {"is": "no", "from": "code"},
       "Unity": {"is": "no", "from": "code"},
       "Godot": {"is": "yes", "check": "godot:fluid_pictures_smoke"}

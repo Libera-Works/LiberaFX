@@ -13,8 +13,6 @@ internal sealed record ProceduralTexturePreviewFrame(int Width, int Height, byte
 
 internal static class ProceduralTexturePreview
 {
-    private const int ProgramBytes = 48;
-
     // Use the portable runtime's pixel evaluator, rather than a second implementation
     // of noise, masks and gradients which could disagree with the exported effect.
     public static ProceduralTexturePreviewFrame Render(GraphNodeSnapshot node, double time,
@@ -25,25 +23,11 @@ internal static class ProceduralTexturePreview
         var kind = ProceduralResourceSchema.Name(node.Kind);
         if (kind is not ("ProceduralTexture" or "ProceduralMaterial")) throw new ArgumentException("Select a procedural texture or material.");
         var bytes = Convert.FromBase64String(partial ? PictureKey(node) : Key(node));
-        var libraryPath = PreviewNativeLibrary.ResolveLibraryPath();
-        var library = NativeLibrary.Load(libraryPath);
-        var memory = Marshal.AllocHGlobal(bytes.Length);
-        var particle = Marshal.AllocHGlobal(24 * sizeof(float));
-        try
+        // An example (Procedural.PictureExample): a white particle, so a material times its colour shows its own colour, at
+        // half of a life of one second, so what follows the age is neither at its start nor gone, with the middle seed (0 to 1), so an offset by "seed - 0.5" is none. Its custom values are 0.
+        using (var program = new ProceduralPixelEvaluator(bytes, [.5f, .5f, 1, .5f, 1, 1, 1, 1, .. new float[16]]))
         {
-            Marshal.Copy(bytes, 0, memory, bytes.Length);
-            // An example (Procedural.PictureExample): a white particle, so a material times its colour shows its own colour, at
-            // half of a life of one second, so what follows the age is neither at its start nor gone, with the middle seed (0 to 1), so an offset by "seed - 0.5" is none. Its custom values are 0.
-            Marshal.Copy([.5f, .5f, 1, .5f, 1, 1, 1, 1, .. new float[16]], 0, particle, 24);
-            var validate = Marshal.GetDelegateForFunctionPointer<Validate>(NativeLibrary.GetExport(library, "libera_procedural_pixel_validate"));
-            var draw = Marshal.GetDelegateForFunctionPointer<DrawLines>(NativeLibrary.GetExport(library, "libera_procedural_pixel_draw_sized_lines"));
-            // The packet is the program and its rows (LbPixelProgram.h).
-            var (rows, count) = (memory + ProgramBytes, (uint)(bytes.Length - ProgramBytes) / 16);
-            var validation = validate(memory, rows, count, out var usesTime);
-            if (validation != 0)
-                throw new InvalidDataException($"The native preview runtime rejected this pixel program (result {validation}). " +
-                    $"Rebuild the native runtime and restart the editor if its DLL is older than the editor. Loaded: {libraryPath}");
-            SampleTexture sampler = (_, slot, u, v, rgbaPtr) =>
+            ProceduralPixelEvaluator.SampleTexture sampler = (_, slot, u, v, rgbaPtr) =>
             {
                 var tex = textures is not null && slot < (uint)textures.Count ? textures[(int)slot] : null;
                 float r = 1, g = 1, b = 1, a = 1;
@@ -75,8 +59,7 @@ internal static class ProceduralTexturePreview
                 if (y % band == 0)
                 {
                     cancellation.ThrowIfCancellationRequested();
-                    var result = draw(memory, rows, count, time, (uint)size, (uint)y, (uint)Math.Min(band, size - y), samplerPtr, 0, particle, drawn);
-                    if (result != 0) throw new InvalidDataException("The procedural preview could not evaluate the pixel program (" + result + ").");
+                    program.Draw(size, y, Math.Min(band, size - y), time, drawn, samplerPtr);
                 }
                 for (var x = 0; x < size; x++)
                 {
@@ -102,9 +85,8 @@ internal static class ProceduralTexturePreview
                     for (var c = 0; c < 3; c++) pixels[i * 4 + 2 - c] = Channel(.5f + .5f * values[i * 3 + c] / range);
                     pixels[i * 4 + 3] = 255;
                 }
-            return new(size, size, pixels, usesTime != 0) { ValueRange = data ? range : null };
+            return new(size, size, pixels, program.UsesTime) { ValueRange = data ? range : null };
         }
-        finally { Marshal.FreeHGlobal(particle); Marshal.FreeHGlobal(memory); NativeLibrary.Free(library); }
     }
     /// <summary>The program a picture is drawn from: two nodes with the same key have the same picture.</summary>
     public static string Key(GraphNodeSnapshot node) => Key(node, Recipe(node), ProceduralResourceSchema.Name(node.Kind)!);
@@ -132,36 +114,12 @@ internal static class ProceduralTexturePreview
         var recipe = ProceduralPixelCompilation.Compile(ProceduralResourceSchema.ReadEffective(node));
         var bytes = Convert.FromBase64String(ProceduralDefinitionWriter.Encode(kind, recipe, node,
             Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId)));
-        var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
-        var memory = Marshal.AllocHGlobal(bytes.Length);
-        var particle = Marshal.AllocHGlobal(24 * sizeof(float));
-        try
-        {
-            Marshal.Copy(bytes, 0, memory, bytes.Length);
-            var values = new float[24];
-            Array.Copy(particleColor, 0, values, 4, 4);
-            Marshal.Copy(values, 0, particle, values.Length);
-            var validate = Marshal.GetDelegateForFunctionPointer<Validate>(NativeLibrary.GetExport(library, "libera_procedural_pixel_validate"));
-            var sample = Marshal.GetDelegateForFunctionPointer<SampleParticleValues>(NativeLibrary.GetExport(library, "libera_procedural_pixel_sample_particle"));
-            // The packet is the program and its rows (LbPixelProgram.h).
-            var (rows, count) = (memory + ProgramBytes, (uint)(bytes.Length - ProgramBytes) / 16);
-            var validation = validate(memory, rows, count, out _);
-            if (validation != 0) throw new InvalidDataException($"The native runtime rejected this pixel program (result {validation}).");
-            var rgba = new float[4];
-            var result = sample(memory, rows, count, u, v, time, 0, 0, particle, rgba);
-            if (result != 0) throw new InvalidDataException("The native runtime could not evaluate the pixel program (" + result + ").");
-            return rgba;
-        }
-        finally { Marshal.FreeHGlobal(particle); Marshal.FreeHGlobal(memory); NativeLibrary.Free(library); }
+        var values = new float[24];
+        Array.Copy(particleColor, 0, values, 4, 4);
+        using var program = new ProceduralPixelEvaluator(bytes, values);
+        var rgba = new float[4];
+        program.Sample(u, v, time, rgba);
+        return rgba;
     }
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int SampleParticleValues(nint program, nint rows, uint count, float u, float v, double time,
-        nint sampler, nint context, nint particle, [Out] float[] rgba);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int DrawLines(nint program, nint rows, uint count, double time, uint size, uint firstLine, uint lineCount, nint sampler, nint context, nint particle, [Out] float[] rgba);
     private static byte Channel(float value) => (byte)Math.Clamp((int)MathF.Round(Math.Clamp(value, 0, 1) * 255), 0, 255);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int SampleTexture(nint context, uint slot, float u, float v, nint rgbaPtr);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int Validate(nint program, nint rows, uint count, out uint usesTime);
 }

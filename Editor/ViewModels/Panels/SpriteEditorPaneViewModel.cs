@@ -10,6 +10,9 @@ public sealed class SpriteEditorPaneViewModel(MainViewModel main) : Tool, IDispo
 
     public SpriteEditorViewModel Editor => _editor ??= new SpriteEditorViewModel(main);
 
+    /// <summary>The editor if it was opened before.</summary>
+    public SpriteEditorViewModel? Opened => _editor;
+
     public bool TrySelectAsset(Guid peerId, EngineAsset asset)
     {
         if (_editor is not null) return false;

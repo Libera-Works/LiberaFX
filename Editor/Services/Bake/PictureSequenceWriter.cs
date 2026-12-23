@@ -70,7 +70,7 @@ public sealed class PictureSequenceWriter
         {
             Output = _settings.Output, Width = _settings.Width, Height = _settings.Height, Frames = _settings.Frames,
             Columns = columns, Rows = rows, FramesPerSecond = _settings.FramesPerSecond, Loop = _settings.Loop,
-            Alpha = _settings.Alpha, Brightness = brightness, Files = files,
+            Alpha = _settings.Alpha, Brightness = brightness, Files = files, Gutter = sheet ? _settings.Gutter : 0,
             WidthMetres = _settings.WidthMetres, HeightMetres = _settings.HeightMetres
         };
         using var output = new PictureSequenceFiles(folder, name, files, replace);
@@ -83,7 +83,7 @@ public sealed class PictureSequenceWriter
         {
             cancellation.ThrowIfCancellationRequested();
             Blend(frame, light);
-            cut |= ReachesBorder(light, brightness, clear: sheet);
+            if (_settings.Gutter == 0) cut |= ReachesBorder(light, brightness, clear: sheet);
             var pixels = Encode(light, brightness);
             if (sheet)
                 for (var row = 0; row < height; row++)
@@ -125,7 +125,7 @@ public sealed class PictureSequenceWriter
             light[index] = (float)after[index] + ((float)source[index] - (float)after[index]) * weight;
     }
 
-    private static bool Empty(ReadOnlySpan<float> pixel, float brightness) =>
+    internal static bool Empty(ReadOnlySpan<float> pixel, float brightness) =>
         pixel[3] < FaintCover && Math.Max(pixel[0], Math.Max(pixel[1], pixel[2])) / brightness < FaintLight;
 
     // On a sheet the border is made empty: filtering reads half a pixel of the neighbouring tile.

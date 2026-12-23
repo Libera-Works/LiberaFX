@@ -84,6 +84,7 @@ public partial class SpriteEditorView : UserControl
     private void OnDeleteCell(object? sender, RoutedEventArgs e) => _model?.RemoveCell();
     private void OnAddFrame(object? sender, RoutedEventArgs e) => _model?.AddFrame();
     private void OnInsertFrame(object? sender, RoutedEventArgs e) => _model?.InsertFrame();
+    private void OnDarkFrame(object? sender, RoutedEventArgs e) => _model?.AddDarkFrame();
     private void OnCellDoubleTapped(object? sender, Avalonia.Input.TappedEventArgs e) => _model?.AddFrame();
     private void OnDuplicateFrame(object? sender, RoutedEventArgs e) => _model?.DuplicateFrame();
     private void OnDeleteFrame(object? sender, RoutedEventArgs e) => _model?.RemoveFrame();
@@ -121,6 +122,33 @@ public partial class SpriteEditorView : UserControl
         if (PartTimelineControls is not null) PartTimelineControls.IsVisible = showParts;
     }
 
+    /// <summary>Asks before the frames on the track go away.</summary>
+    internal static Task<bool> ConfirmNewTrack(Window owner, int frames)
+    {
+        var text = LocalizationService.Shared;
+        var dialog = new Window
+        {
+            Title = text.Get("Sprite.AutoFlipbook"), Width = 480, SizeToContent = SizeToContent.Height,
+            CanResize = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.CenterOwner
+        };
+        var cancel = new Button { Content = text.Get("Sprite.Cancel") };
+        var confirm = new Button { Content = text.Get("Sprite.ReplaceTimeline") };
+        cancel.Click += (_, _) => dialog.Close(false);
+        confirm.Click += (_, _) => dialog.Close(true);
+        dialog.Content = new StackPanel
+        {
+            Margin = new Avalonia.Thickness(18), Spacing = 14,
+            Children =
+            {
+                new TextBlock { Text = text.Get("Sprite.ReplaceTimelineNotice", frames),
+                    TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8,
+                    HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right, Children = { cancel, confirm } }
+            }
+        };
+        return dialog.ShowDialog<bool>(owner);
+    }
+
     private async void OnAutoFlipbook(object? sender, RoutedEventArgs e)
     {
         if (_model is not { } model) return;
@@ -133,28 +161,7 @@ public partial class SpriteEditorView : UserControl
             }
             if (model.Frames.Count > 0)
             {
-                var text = LocalizationService.Shared;
-                var dialog = new Window
-                {
-                    Title = text.Get("Sprite.AutoFlipbook"), Width = 480, SizeToContent = SizeToContent.Height,
-                    CanResize = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.CenterOwner
-                };
-                var cancel = new Button { Content = text.Get("Sprite.Cancel") };
-                var confirm = new Button { Content = text.Get("Sprite.ReplaceTimeline") };
-                cancel.Click += (_, _) => dialog.Close(false);
-                confirm.Click += (_, _) => dialog.Close(true);
-                dialog.Content = new StackPanel
-                {
-                    Margin = new Avalonia.Thickness(18), Spacing = 14,
-                    Children =
-                    {
-                        new TextBlock { Text = text.Get("Sprite.ReplaceTimelineNotice", model.Frames.Count),
-                            TextWrapping = Avalonia.Media.TextWrapping.Wrap },
-                        new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8,
-                            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right, Children = { cancel, confirm } }
-                    }
-                };
-                if (TopLevel.GetTopLevel(this) is not Window owner || !await dialog.ShowDialog<bool>(owner)) return;
+                if (TopLevel.GetTopLevel(this) is not Window owner || !await ConfirmNewTrack(owner, model.Frames.Count)) return;
             }
             model.GenerateGridFlipbook();
         }

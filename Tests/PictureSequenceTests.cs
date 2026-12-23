@@ -188,7 +188,7 @@ internal static class PictureSequenceTests
     private static float[] Filled(PictureSequenceSettings settings, float r, float g, float b, float a) =>
         Enumerable.Range(0, settings.Width * settings.Height).SelectMany(_ => new[] { r, g, b, a }).ToArray();
 
-    private static double Linear(byte value)
+    internal static double Linear(byte value)
     {
         var encoded = value / 255.0;
         return encoded <= 0.04045 ? encoded / 12.92 : Math.Pow((encoded + 0.055) / 1.055, 2.4);

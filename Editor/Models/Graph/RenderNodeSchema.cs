@@ -282,16 +282,14 @@ public static class RenderNodeSchema
         return NodeParameter.IsValidValue(parameter.Type, parameter.Value);
     }
 
+    /// <summary>An asset path of one of the engines. Unreal's object paths hold no other characters than these.</summary>
     public static bool IsSafeAssetPath(string? path)
     {
-        if (string.IsNullOrWhiteSpace(path) || path.Length > 512 || path[0] != '/' ||
-            path.StartsWith("//", StringComparison.Ordinal) || path.Contains('\\') ||
-            !(path.StartsWith("/Game/", StringComparison.Ordinal) ||
-              path.StartsWith("/Engine/", StringComparison.Ordinal)) ||
-            path.Any(character => char.IsControl(character) || !(char.IsAsciiLetterOrDigit(character) ||
-                character is '/' or '_' or '-' or '.' or ' ')))
-            return false;
-        return path.Split('/').All(segment => segment is not ("." or ".."));
+        if (string.IsNullOrWhiteSpace(path) || path.Length > 512) return false;
+        try { Services.Assets.EngineAssetPath.Validate(path); }
+        catch (ArgumentException) { return false; }
+        return (path[0] != '/' || path.All(character => char.IsAsciiLetterOrDigit(character) || character is '/' or '_' or '-' or '.' or ' ')) &&
+            path.Split('/').All(segment => segment is not ("." or ".."));
     }
 
     private static void ValidateAssetPath(string? path)

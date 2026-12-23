@@ -46,8 +46,20 @@ public sealed partial class GraphWorkspaceViewModel
         return png;
     }
 
-    /// <summary>#400: where the pictures of a fluid go at first; null until the project is saved.</summary>
+    /// <summary>#400: where the pictures of a card go at first; null until the project is saved.</summary>
     public string? PictureFolder() => _document.ProjectAssetRootFolder();
+
+    /// <summary>#425: where the pictures of this card went the last time, or where they go at first.</summary>
+    public string? PictureFolder(GraphNodeSnapshot node) =>
+        PictureCardSettings.Read(node)?.FullFolder(_document.ProjectFolder()) is { } last && Path.IsPathFullyQualified(last) ? last : PictureFolder();
+
+    /// <summary>#425: the settings of a writing stay with the card, as one undo step; nothing happens when they are the same.</summary>
+    public void KeepPictureSettings(PictureWriteRequest request)
+    {
+        if (IsReadOnly) return;
+        var kept = new PictureCardSettings(request.Node, PictureCardSettings.StoredFolder(request.Folder, _document.ProjectFolder()), request.View, request.Settings).Parameter();
+        EditDocument(LocalizationService.Shared.Get("WritePictures.History"), before => WithParameters(before, request.Node, kept));
+    }
 
     private string? ProjectAssetRootFolder() =>
         Services.Project.ProjectAssetRoot.FromProjectFileKey(ProjectFileKey) is { } project ? Path.Combine(project, "Baked") : null;

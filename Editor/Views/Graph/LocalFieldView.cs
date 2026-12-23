@@ -229,7 +229,12 @@ public sealed class LocalFieldView : UserControl
                 else this.FindAncestorOfType<GraphEditorView>()?.OpenGpuFlow(entry.ParentPath, entry.Node.Id);
                 e.Handled = true;
             };
-            if (!flowMap) card.ContextFlyout = new MenuFlyout { Items = { Windows.FluidPicturesWindow.CreateMenuItem(this, graph, field.Node.Id) } };
+            if (!flowMap)
+            {
+                var menu = new MenuFlyout();
+                foreach (var item in Windows.WritePicturesWindow.MenuItems(this, graph, field.Node.Id)) menu.Items.Add(item);
+                card.ContextFlyout = menu;
+            }
             column.Children.Add(card);
         }
         if (scope.GraphPath.Count > 0 && graph.FadedNodes.Contains(scope.GraphPath[^1]))

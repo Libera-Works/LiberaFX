@@ -24,12 +24,15 @@ Use the engine-asset picker when the connected editor supplies a texture catalog
 
 A **local image is a preview source**. Applying the animation uses the selected engine texture. Import or bind the same atlas in the engine, with the same pixel dimensions; the local PNG is not automatically embedded in the effect package.
 
+Sheets that LIBERA FX wrote itself, from a [texture](procedural-resources.md#write-pictures) or a [fluid](fluid.md#pictures), open with their cells and frames already in place.
+
 ## 3. Cut cells and arrange the track
 
 1. In **Cut cells**, draw a rectangle around each image, then refine its pixel position and size on the right.
 2. For an evenly spaced atlas, enter the cell size in **Grid (px)**. Use **Snap to grid** if helpful, then **Fill track from grid**.
 3. Select a frame on the bottom **Timeline**. Insert, reorder or remove frames to set the playback order.
-4. Set FPS, the playback range and looping. A frame's duration is measured in frames: at 8 FPS, a duration of 2 holds it for 0.25 seconds.
+4. **Dark frame** adds a frame that shows nothing after the selected one. It uses an empty place of the sheet that is as large as the grid.
+5. Set FPS, the playback range and looping. A frame's duration is measured in frames: at 8 FPS, a duration of 2 holds it for 0.25 seconds.
 
 [![Released Sprite Animation editor with four glow cells, a frame preview and a four-frame timeline](images/sprite-animation-en.png)](images/sprite-animation-en.png)
 

@@ -194,6 +194,18 @@ internal static class Program
             FluidPicturesTests.Run();
             return;
         }
+        if (args is ["--write-pictures-documentation", var writtenPicturesDirectory])
+        {
+            InitializeIsolatedUi();
+            WritePicturesTests.Capture(writtenPicturesDirectory);
+            return;
+        }
+        if (args is ["--write-pictures"])
+        {
+            InitializeIsolatedUi();
+            WritePicturesTests.Run();
+            return;
+        }
         if (args is ["--preview-pictures"])
         {
             InitializeIsolatedUi();

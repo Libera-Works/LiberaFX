@@ -33,7 +33,7 @@ internal sealed class PictureSequenceFiles : IDisposable
     public static string SafeName(string name)
     {
         var safe = string.Concat(name.Trim().Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' ? c : '_'));
-        return safe.Length == 0 ? "Fluid" : safe.Length > 80 ? safe[..80] : safe;
+        return safe.Length == 0 ? "Pictures" : safe.Length > 80 ? safe[..80] : safe;
     }
 
     // Only names that this writer gives: a changed description must not make it touch other files.

@@ -32,6 +32,7 @@ public sealed partial class SpriteEditorViewModel
                 var composition = particleData.Composition;
                 _loadedComposition = composition;
                 _loadedData = null;
+                _draftTexture = particleData.Path;
                 _draftTextureWidth = composition.TextureWidth;
                 _draftTextureHeight = composition.TextureHeight;
                 Cells.Clear();
@@ -63,6 +64,7 @@ public sealed partial class SpriteEditorViewModel
         }
         if (!particle) return;
         _loadedComposition = null;
+        _draftTexture = particleData.Path;
         ClearParts();
         AddPart();
         string Read(string id) => id switch
@@ -134,6 +136,8 @@ public sealed partial class SpriteEditorViewModel
             Status = LocalizationService.Shared.Get("Sprite.NoDocument");
             return;
         }
+        // Written pictures belong to no node: a new sprite may be made of them after any edit of the same document.
+        if (!selected && _draftFromPictures && ReferenceEquals(document, _document)) CaptureContext();
         // Applying the retained draft to an explicitly selected particle target
         // is allowed within the same document/graph. Cross-document retargets
         // retain the existing context guard.

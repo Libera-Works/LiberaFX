@@ -199,6 +199,7 @@ A fluid can become a sheet of pictures that an ordinary sprite plays. The sprite
 1. Connect the **Godot** editor (Forward+ or Mobile). Unity and Unreal cannot draw the pictures yet.
 2. Right-click the fluid's card and choose **Write pictures…**
 3. Choose the folder and press **Write**. By itself you get 2 seconds as 64 pictures of 256 × 256 pixels, on one sheet of 2048 × 2048.
+4. Press **Open in the sprite editor** to play the sheet on a sprite and to change its timing. See [Write a texture as pictures](procedural-resources.md#write-pictures): the steps are the same.
 
 The engine draws this fluid alone, from the start of the effect. The files are PNG, and a small text file next to them (`.json`) holds the size, the speed and the brightness.
 

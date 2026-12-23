@@ -1,7 +1,8 @@
-# A fluid as pictures (#400)
+# A fluid or a texture as pictures (#400, #425)
 
 Status: design (2026-12-23). Section 9 was decided by recommendation and in part shown to the user on 2026-12-23, no objection. Built: the writer of the files (section 6), and
-the pictures from Godot with the window and MCP (section 3). Unity, Unreal and the way to the sprite (section 7) are open.
+the pictures from Godot with the window and MCP (section 3), the pictures of a Procedural Texture and the way into the sprite editor
+(section 10). Pictures of a fluid from Unity and Unreal, and sending the sheet to the engine (section 7), are open.
 
 A fluid that looks right can be written out as pictures that follow each other: one PNG for each frame, or one sheet with all
 frames as tiles. The sheet plays on an ordinary sprite, so a heavy fluid becomes a light effect.
@@ -11,7 +12,7 @@ frames as tiles. The sheet plays on an ordinary sprite, so a heavy fluid becomes
 1. Right-click the fluid's card (on the Local Field screen, in the Local Field graph) and choose **Write pictures...**
 2. Change what is needed, press **Write**. A bar shows the progress; **Cancel** leaves no file. (A small preview in the window is
    not built.)
-3. Press **Make a sprite of it**: a CPU Particle with one sprite, the sheet, its frames and Frame blending, ready to play.
+3. Press **Open in the sprite editor** (section 10). *Make a sprite of it*, which would make a CPU Particle at once, is not built.
 
 | Setting | At first | Range |
 |---|---|---|
@@ -145,7 +146,7 @@ Sprites take their texture from the engine's assets, never from a file of the ed
 
 1. **The writer** and its tests: built.
 2. **The engine's pictures**: the larger request, Godot first, then Unity and Unreal; the dialog, the progress, MCP
-   (`libera_fluid_pictures`). The command line has no engine, so it can not draw; it follows only if the CPU way is built.
+   (now `libera_write_pictures`). The command line has no engine, so it can not draw; it follows only if the CPU way is built.
 3. **To the sprite**: sending the sheet to the engine, *Make a sprite of it*.
 4. **Later, each an issue of its own**: a whole effect with particles (the request can do it, the box and the light need thought);
    movement between frames (motion vectors) for fewer frames; EXR.
@@ -163,3 +164,26 @@ Decided on 2026-12-23 by the recommendation, by the coordinator. The last column
 | 1 | Should the connected engine draw the pictures, or the editor by itself without an engine? | The engine: it can do both fluids and shows the same as the preview. An engine must then be connected | Shown to the user on 2026-12-23, no objection |
 | 2 | Fire is brighter than a PNG can hold. Is a PNG plus one brightness number enough, or is EXR needed from the start? | PNG plus the number. LIBERA's sprite sets it by itself. EXR later, if another program needs it | By recommendation |
 | 3 | Are 64 frames of 256 x 256 in 2 seconds, on one sheet of 2048 x 2048, a good start? | Yes. It takes 16 MiB in the engine, or 4 MiB compressed | Shown to the user on 2026-12-23, no objection |
+
+## 10. A Procedural Texture, and the sprite editor (#425, built)
+
+The same window (`WritePicturesWindow`), settings, writer and MCP tool. `PictureWriting` chooses who draws.
+
+- **The editor draws a texture itself** (`ProceduralPictures`), with Core's pixel evaluator, the reference of the shaders and the one its previews use. A texture can hold no
+  node that needs more: Core refuses particle values, Sprite Time, texture slots and depth fades there; those belong to materials.
+  Wired inputs (`stage_*`) have the values on the card, and the window says so.
+- **Time.** Frame k of n is drawn at start + k x length / n, not rounded: there are no steps. No time in the program: one frame.
+- **A picture that fills its tile.** A fluid's tile has an empty border of one pixel. That would draw a frame around a texture that
+  goes up to its edge. Such a picture is drawn one pixel smaller on each side, its outermost pixels are repeated in this
+  **gutter**, and the sprite's cell is cut inside it. So the sprite shows the whole picture in its right size, and filtering
+  never reads a neighbour. A picture that ends before the edge keeps the whole tile.
+- **A dark frame** needs a cell that shows nothing: Core and the engines refuse a frame without a cell, and that stays. The sheet has
+  an **empty tile** (on at first for a texture), which becomes the cell *Dark*. The sprite editor also finds an empty place in a sheet
+  of other origin, on its grid.
+- **The settings stay with the card** (`editor.pictures`, a value of the editor that no package reads), one undo step. The folder is
+  relative to the project where it can be. A copy of the card starts with its own name, so it does not replace the first one's files.
+- **The timing stays** when the same pictures are written again in the same number: known by the name of the sheet, in the open
+  sprite editor or in the sprite of the effect. The cells keep their ids and follow the new tiles.
+- **The texture.** Written into the project of a connected Godot or Unity, the PNG has a known asset path, and the sprite editor
+  chooses it. The editor does not know where a connected engine's project lies, so it can not propose that folder; for this
+  the engines would have to say it. Unreal needs an import (section 7).

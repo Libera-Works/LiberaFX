@@ -554,6 +554,27 @@ So keep a heavy texture still: no time and no wired pin inside it. Put what move
 Choose the **Resolution** by the finest detail. Soft clouds look good at 256 (512 KB); thin streaks need 512 (2 MB). Seen from very close, a
 texture gets softer, and a live noise does not.
 
+## Write a texture as pictures and set its timing by hand {#write-pictures}
+
+A texture that changes with its time can become a sheet of pictures for an ordinary sprite. Then you decide how long each picture stays: picture 2 for two frames, dark for one, picture 3 for two. That is how hand-drawn effects are timed.
+
+1. Right-click the **Procedural Texture** card and choose **Write pictures…** No engine is needed: the editor draws the texture itself.
+2. Set the size, the number of **Frames** and the **Length**, then press **Write**. By itself you get 15 pictures of 1 second and one empty tile, on a sheet of 4 × 4.
+3. Press **Open in the sprite editor**. The pictures lie on the track in order.
+4. Change the order and the durations there. **Dark frame** adds a frame that shows nothing; it uses the empty tile.
+5. Choose the imported PNG as the texture and create the sprite, or apply the animation to a selected particle. If you write into the project of a connected Godot or Unity, the texture is already chosen. The engine imports the file when you go to its window.
+
+[![The sprite editor with a written sheet: the second picture stays for two frames, and a dark frame follows it](images/written-pictures-en.png)](images/written-pictures-en.png)
+
+You changed the texture? Right-click the card and choose **Write pictures again**. It writes with the same settings, and the timing in the sprite editor stays as long as the number of pictures is the same. You can also paint over the PNG in between, but writing again replaces it.
+
+* Picture k of n shows the time **Start** + k × **Length** / n. The last picture is one step before the end, so an animation that repeats has no doubled picture.
+* A texture that does not change with time gives one picture.
+* **Loop** is for a picture that does not repeat by itself: it blends the end into the start.
+* If inputs of the texture are wired, the pictures use the values on the card instead.
+* A PNG holds no values below 0. Colours brighter than 1 are written darker, and the window gives the number to multiply the sprite's color by.
+* With **Frame blending** on, a dark frame fades out and in. Turn it off for a hard cut.
+
 ## Preview a resource without transferring it
 
 1. Double-click **Procedural Texture** or **Procedural Model** to open its Flow.

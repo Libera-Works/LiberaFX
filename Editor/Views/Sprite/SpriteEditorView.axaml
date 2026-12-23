@@ -303,6 +303,8 @@
                                               ToolTip.Tip="{DynamicResource Text.Sprite.AddToTimeline}"
                                               AutomationProperties.Name="{DynamicResource Text.Sprite.AddToTimeline}"/>
                             <Button x:Name="InsertFrameButton" Classes="editor-action" Content="{DynamicResource Text.Sprite.InsertFrame}" Click="OnInsertFrame"/>
+                            <Button x:Name="DarkFrameButton" Classes="editor-action" Content="{DynamicResource Text.Sprite.DarkFrame}" Click="OnDarkFrame"
+                                    ToolTip.Tip="{DynamicResource Text.Sprite.DarkFrame.Hint}"/>
                             <viewsControls:IconButton Classes="editor-tool" Icon="Copy" Click="OnDuplicateFrame"
                                               ToolTip.Tip="{DynamicResource Text.Sprite.DuplicateFrame}"
                                               AutomationProperties.Name="{DynamicResource Text.Sprite.DuplicateFrame}"/>

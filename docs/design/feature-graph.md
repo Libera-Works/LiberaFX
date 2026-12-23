@@ -91,7 +91,7 @@ flowchart LR
     particle_field["Particle Field"]
     fluid_2d["Fluid 2D"]
     fluid_3d["Fluid 3D"]
-    fluid_pictures["Fluid pictures"]
+    fluid_pictures["Written pictures"]
     fluid_spray["Spray of water"]
     fluid_grid_pool["Fluid grid pool and prewarm"]
     fluid_field["Fluid Field"]
@@ -1361,18 +1361,18 @@ Fields made from one CPU or GPU particle system (density, velocity, custom attri
 | Engine | Godot | `fluid_3d_camera_smoke`, `fluid_3d_light_smoke`, `fluid_3d_samples_smoke` (smoke), `fluid_3d_world_field_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFluid3DVerification.Run` (smoke) |
 
-#### Fluid pictures (`fluid-pictures`)
+#### Written pictures (`fluid-pictures`)
 
-Writes a Fluid 3D, drawn alone by the connected engine, as PNG files or one sheet of tiles (#400).
+Writes a fluid (drawn alone by the connected engine, #400) or a Procedural Texture (drawn by the editor, #425) as PNG files or one sheet of tiles, and opens the sheet in the sprite editor.
 
 - Depends on: `fluid-3d`, `live-preview`
 - Used by: nothing
-- Files: `Editor/Services/Preview/PreviewAssetStore.PictureSequence.cs`, `Editor/Services/Bake/FluidPictures.cs`, `Editor/Services/Bake/PictureSequence.cs`, `Editor/Services/Bake/PictureSequenceWriter.cs`, `Editor/Services/Mcp/FluidPicturesMcpTools.cs`, `Editor/Views/Windows/FluidPicturesWindow.cs`, `Plugins/Godot/liberafx_preview_pictures.gd`, `Plugins/Godot/Tests/fluid_pictures_smoke.gd`, `Tests/FluidPicturesTests.cs`, `Tests/PictureSequenceTests.cs`, `docs/design/fluid-images.md`
-- Translations: `FluidPictures.*`
+- Files: `Editor/Services/Preview/PreviewAssetStore.PictureSequence.cs`, `Editor/Services/Bake/FluidPictures.cs`, `Editor/Services/Bake/PictureSequence.cs`, `Editor/Services/Bake/PictureSequenceWriter.cs`, `Editor/Services/Bake/PictureWriting.cs`, `Editor/Services/Bake/ProceduralPictures.cs`, `Editor/Services/Assets/EngineProjectFile.cs`, `Editor/Services/Mcp/WritePicturesMcpTools.cs`, `Editor/ViewModels/Panels/SpriteEditorViewModel.Pictures.cs`, `Editor/Views/Windows/WritePicturesWindow.cs`, `Plugins/Godot/liberafx_preview_pictures.gd`, `Plugins/Godot/Tests/fluid_pictures_smoke.gd`, `Tests/FluidPicturesTests.cs`, `Tests/PictureSequenceTests.cs`, `Tests/WritePicturesTests.cs`, `docs/design/fluid-images.md`
+- Translations: `WritePictures.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--fluid-pictures` (smoke), `--picture-sequence` |
+| Logic | .NET | `--fluid-pictures` (smoke), `--picture-sequence`, `--write-pictures` |
 | Engine | Godot | `fluid_pictures_smoke` (smoke) |
 
 #### Spray of water (`fluid-spray`)
@@ -2275,6 +2275,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `Editor/Views/Windows/ChatWindow*` | `--chat-adapters` |  |
 | `Editor/Views/Windows/GraphFileComparisonWindow.cs` | `--graph-file-comparison` |  |
 | `Editor/Views/Windows/GroupExposedEditorWindow*`, `Editor/Views/Windows/GroupUpdatesWindow*` | `--group-exposed-schema`, `--inline-groups-ui` |  |
+| `Editor/Views/Windows/WritePicturesWindow.cs`, `Editor/Assets/Translations/WritePictures.*.json` | `--write-pictures` |  |
 | `Editor/Views/Windows/LogWindow*`, `Editor/Assets/Translations/Logs.*.json` | `--runtime-integration` |  |
 | `Editor/Views/Windows/LicensesWindow*` | `--third-party-notices` |  |
 | `Editor/Views/Windows/AboutWindow*`, `Editor/Views/Windows/ColorEditorWindow*`, `Editor/Views/Windows/HelpWindow*`, `Editor/Views/Windows/SplashArtwork*`, `Editor/Views/Windows/SplashWindow*`, `Editor/Views/Windows/StartupSetupWindow*`, `Editor/Views/Windows/UnsavedChanges*`, `Editor/Views/Windows/UpdateWindow*` | `--window-layout` |  |
@@ -2314,7 +2315,6 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `FixedStep` | `lifecycle-signals` |
 | `Fluid` | `fluid-2d` |
 | `Fluid3D` | `fluid-3d` |
-| `FluidPictures` | `fluid-pictures` |
 | `GameTags` | `game-tags` |
 | `GlobalGameIo` | `global-game-io` |
 | `Goal` | `particle-goal` |
@@ -2372,6 +2372,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `Vcs` | `project-files` |
 | `Vectors` | `builtin-nodes` |
 | `VertexAnimation` | `vertex-animation` |
+| `WritePictures` | `fluid-pictures` |
 
 ## Not tied to a feature
 

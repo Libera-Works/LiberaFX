@@ -173,6 +173,8 @@
                         <MenuItem x:Name="ConvertVariableMenu" IsVisible="False" Click="OnConvertVariableClick">
                             <MenuItem.Icon><viewsControls:EditorIconView Icon="Add" /></MenuItem.Icon>
                         </MenuItem>
+                        <MenuItem x:Name="WritePicturesMenu" Header="{DynamicResource Text.WritePictures.Menu}" IsVisible="False" Click="OnWritePicturesClick" />
+                        <MenuItem x:Name="WritePicturesAgainMenu" Header="{DynamicResource Text.WritePictures.Again}" IsVisible="False" Click="OnWritePicturesClick" />
                         <Separator x:Name="BreakpointSeparator" IsVisible="{Binding HasSelection}" />
                         <MenuItem x:Name="ToggleBreakpointMenu" Header="{DynamicResource Text.ExecutionDebug.Toggle}"
                                   InputGesture="F9" IsVisible="{Binding HasSelection}" Click="OnToggleBreakpointClick">

@@ -119,5 +119,14 @@
   "Sprite.Library.MadeLocal": "The renderer keeps its animation as a local copy.",
   "Sprite.Library.Choose": "Choose a library animation first.",
   "Sprite.Library.NoFolder": "Choose the Group library directory in Settings / Project / Projects and Folders first; Sprite Animation library assets are kept there too.",
-  "Sprite.Library.Revision": "Saved library animation \"{0}\" as revision {1}; open effects that use it were updated."
+  "Sprite.Library.Revision": "Saved library animation \"{0}\" as revision {1}; open effects that use it were updated.",
+  "Sprite.DarkFrame": "Dark frame",
+  "Sprite.DarkFrame.Hint": "Adds a frame that shows nothing after the selected one. It uses an empty place of the sheet.",
+  "Sprite.NoEmptyCell": "This sheet has no empty place of the grid's size. Write the pictures with \"Empty tile for dark frames\", or leave one place of the sheet transparent.",
+  "Sprite.Pictures.New": "{0} pictures are on the track, in order.",
+  "Sprite.Pictures.Kept": "The same {0} pictures, written again: the timing stayed.",
+  "Sprite.Pictures.Changed": "There were {0} pictures and now there are {1}: the track is new.",
+  "Sprite.Pictures.NoEmptyTile": "The sheet has no empty tile for the dark frames any more: the track is new.",
+  "Sprite.Pictures.Texture": "Texture: {0}. Now set the timing, then apply.",
+  "Sprite.Pictures.Import": "Import the PNG into the engine and choose it as the texture before you apply."
 }

@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Services.Bake;
 using LiberaFx.ViewModels.Graph;
 using System.Text.Json;
 using System.Collections.Specialized;
@@ -221,10 +222,20 @@ public partial class GraphEditorView : UserControl
         ConvertVariableMenu.IsVisible = conversion is not null;
         ConvertVariableMenu.Tag = convertible;
         ConvertVariableMenu.Header = conversion is null ? null : LiberaFx.Services.Settings.LocalizationService.Shared.Get(conversion);
+        var pictures = convertible is null ? null : Windows.WritePicturesWindow.Source(graph, convertible.Id); // #425
+        WritePicturesMenu.IsVisible = pictures is not null;
+        WritePicturesAgainMenu.IsVisible = pictures is not null && PictureWriting.CanRepeat(pictures);
+        WritePicturesMenu.Tag = WritePicturesAgainMenu.Tag = convertible;
         if (hitNode?.DataContext is GraphNodeViewModel node && !node.IsSelected && graph.SelectedNodes.Count < 2)
         {
             graph.SelectNode(node);
         }
+    }
+
+    private void OnWritePicturesClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: GraphNodeViewModel node } && DataContext is GraphWorkspaceViewModel graph)
+            Windows.WritePicturesWindow.Open(this, graph, node.Id, again: ReferenceEquals(sender, WritePicturesAgainMenu));
     }
 
     private GraphNodeView? FindHitNode(object? source) =>

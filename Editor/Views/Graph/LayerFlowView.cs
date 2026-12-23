@@ -642,11 +642,8 @@ public sealed partial class LayerFlowView : UserControl
             tags.Click += (_, _) => ShowTags(graph, selected, _canvas);
             menu.Items.Add(tags);
         }
-        if (graph.SelectedNodes.Count == 1 && GpuParticleEditorService.IsFluid(graph.SelectedNodes[0].BaseDefinition.Kind))
-        {
-            var fluid = graph.SelectedNodes[0].Id;
-            menu.Items.Add(Windows.FluidPicturesWindow.CreateMenuItem(this, graph, fluid));
-        }
+        if (graph.SelectedNodes.Count == 1)
+            foreach (var item in Windows.WritePicturesWindow.MenuItems(this, graph, graph.SelectedNodes[0].Id)) menu.Items.Add(item);
         menu.Items.Add(delete);
         menu.Items.Add(copy);
         menu.Items.Add(paste);
