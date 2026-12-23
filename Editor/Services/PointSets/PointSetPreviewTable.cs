@@ -64,6 +64,41 @@ public sealed class PointSetPreviewTable : IPointSetSheetSource
     internal static PointSetPreviewTable FromFrame(string name, ProceduralMeshPreviewFrame frame) =>
         new(name, frame.Vertices, frame.Indices, frame.Pivot);
 
+    /// <summary>The lines of a set without triangles; the sheet lists its points only.</summary>
+    public int LineCount { get; init; }
+
+    // The attributes that baked points bring by name (#116): the k-th one is column Offset -10 - k.
+    private const int FirstNamed = -10;
+    private IReadOnlyList<Bake.BakeFile.PointColumn> _named = [];
+    public IReadOnlyList<Bake.BakeFile.PointColumn> Named
+    {
+        get => _named;
+        init => _named = value.All(column => column.Values.Length == PointCount * column.Width) ? value
+            : throw new ArgumentException("A named attribute has its values for every point.", nameof(value));
+    }
+
+    /// <summary>The points that a card of BakedPointSources, or a frozen Point Set, keeps.</summary>
+    internal static (PointSetPreviewTable Table, ProceduralMeshPreviewFrame Frame) FromBaked(string name, byte[] bytes)
+    {
+        var data = Bake.BakeFile.Read(bytes);
+        const int channels = Bake.BakeFile.PointChannels;
+        var vertices = new float[data.Values.Length / channels * Stride];
+        for (var point = 0; point < vertices.Length / Stride; point++)
+        {
+            var from = data.Values.AsSpan(point * channels, channels);
+            var to = vertices.AsSpan(point * Stride, Stride);
+            from[..6].CopyTo(to); // position, normal
+            to[9] = 1; // no tangent, as in Core (LbPointSetFreeze.cpp)
+            from[10..12].CopyTo(to[10..]); // uv0
+            from[6..10].CopyTo(to[14..]); // colour
+        }
+        var triangles = data.PointPrimitive == Bake.BakeFile.Primitive.Triangles ? Array.ConvertAll(data.Indices, index => (int)index) : [];
+        return (new(name, vertices, triangles)
+        {
+            LineCount = data.PointPrimitive == Bake.BakeFile.Primitive.Lines ? data.Indices.Length / 2 : 0, Named = data.Columns
+        }, ProceduralMeshPreview.FromVertices(vertices, triangles));
+    }
+
     public string Name { get; }
     public int PointCount { get; }
     public int PrimitiveCount { get; }
@@ -131,7 +166,9 @@ public sealed class PointSetPreviewTable : IPointSetSheetSource
 
     // The columns shown for a domain: the attributes, then Weight when the set is weighted.
     public IReadOnlyList<PointSetColumn> ColumnsFor(PointSetDomain domain) =>
-        Weighted ? [.. Columns(domain), WeightColumn] : Columns(domain);
+        [.. Columns(domain), .. domain == PointSetDomain.Point ? NamedColumns() : [], .. Weighted ? [WeightColumn] : Array.Empty<PointSetColumn>()];
+    private IEnumerable<PointSetColumn> NamedColumns() =>
+        _named.Select((column, index) => new PointSetColumn(column.Name, column.Width, FirstNamed - index, column.Width == 1 ? "Float" : "Float" + column.Width));
     public static IReadOnlyList<PointSetColumn> Columns(PointSetDomain domain) =>
         domain == PointSetDomain.Point ? PointColumns : PrimitiveColumns;
 
@@ -151,6 +188,11 @@ public sealed class PointSetPreviewTable : IPointSetSheetSource
         if (domain == PointSetDomain.Point)
         {
             var values = new double[column.Width];
+            if (column.Offset <= FirstNamed)
+            {
+                for (var lane = 0; lane < column.Width; lane++) values[lane] = _named[FirstNamed - column.Offset].Values[row * column.Width + lane];
+                return values;
+            }
             for (var lane = 0; lane < column.Width; lane++) values[lane] = _vertices[row * Stride + column.Offset + lane];
             return values;
         }

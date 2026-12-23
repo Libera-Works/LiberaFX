@@ -99,7 +99,8 @@ public static class EmitShapes
         try { source = PointSetTable.Source(graph, output.Id)?.Source; }
         catch (InvalidDataException) { source = null; } // an unfinished chain; the export says what is missing
         if (source is null) return new(name, null, null, false, null, false);
-        if (!ShapeCards.IsModel(source)) return new(name, source, AbilityOf(source, null), PointSetTable.IsEngineMeshKind(source.Kind.Value), null, false);
+        if (!ShapeCards.IsModel(source)) return new(name, source, AbilityOf(source, null),
+            PointSetTable.IsEngineMeshKind(source.Kind.Value) || BakedPointSources.Find(source.Kind.Value) is not null, null, false);
         // A model made from another Point Set takes its faces from an engine's mesh: only the effect has them.
         if (GeometryPointSetBinding.ReadsPointSets(source)) return new(name, source, ShapeAbility.Surface, true, null, false);
         // Cards between the shape and its name (weights, colours, a constraint) belong to the points.

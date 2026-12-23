@@ -8,3 +8,5 @@ Plugins/Godot/shaders/params/parameters.gdshaderinc text eol=lf
 Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Public/LiberaParams/Parameters.ush text eol=lf
 # The ranks of the Noise card's Blue, two bytes for each pixel.
 Editor/Assets/Textures/*.pgm binary
+# The cloud of the sample CpuPointFile.
+Editor/Assets/Samples/*.ply binary

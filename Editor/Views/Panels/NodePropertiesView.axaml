@@ -457,6 +457,15 @@
                         ToolTip.Tip="{DynamicResource Text.Panels.ClearFieldBakeHelp}" />
                 <TextBlock Text="{Binding FieldBakeStatus}" IsVisible="{Binding HasFieldBake}" TextWrapping="Wrap"
                            VerticalAlignment="Center" Opacity="0.8" />
+                <!-- #115 Point File -->
+                <Button Name="ChoosePointFile" Classes="editor-action" Content="{DynamicResource Text.PointSet.File.ChooseButton}"
+                        IsVisible="{Binding IsPointFileCard}" Click="OnChoosePointFileClick"
+                        ToolTip.Tip="{DynamicResource Text.PointSet.File.ChooseHelp}" />
+                <Button Name="ReadPointFile" Classes="editor-action" Content="{DynamicResource Text.PointSet.File.ReadAgain}"
+                        IsVisible="{Binding IsPointFileCard}" Click="OnReadPointFileClick"
+                        ToolTip.Tip="{DynamicResource Text.PointSet.File.ReadAgainHelp}" />
+                <TextBlock Name="PointFileStatusText" Text="{Binding PointFileStatus}" IsVisible="{Binding IsPointFileCard}" TextWrapping="Wrap"
+                           VerticalAlignment="Center" Opacity="0.8" />
                 <!-- #215 Point Set libraries -->
                 <TextBox Text="{Binding PointSetLibraryName}" Width="160" IsVisible="{Binding CanSavePointSetLibrary}"
                          PlaceholderText="{DynamicResource Text.PointSet.Library.NameHint}" />

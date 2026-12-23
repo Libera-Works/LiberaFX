@@ -33,7 +33,7 @@
       "CpuLogoMorph": {}, "CpuPointSetFireworks": {}, "CpuMeshSurface": {}, "CpuParticlePoints": {}, "CpuPointAttributes": {},
       "CpuPointSetField": {}, "CpuPointSetFieldTopology": {}, "CpuPointSetTopology": {}, "CpuCurveSweep": {},
       "DirectPointSetRings": { "pitch": 35 }, "DirectRubberBand": { "pitch": 35 }, "CpuConstraintRope": {}, "CpuConstraintCloth": {},
-      "CpuConstraintClothOnBall": { "ground": true },
+      "CpuConstraintClothOnBall": { "ground": true }, "CpuPointFile": {},
       "CpuSharedChandelier": { "shared": "SM_Chandelier/Candles", "chandeliers": [[-1.5, 0, 0], [0, 0.6, 0], [1.5, 0, 0]], "note": "needs a scene: chandeliers with candles (points by the script)" },
       "DirectSharedChains": { "shared": "SM_Chandelier/Chain", "chandeliers": [[-1.5, 0, 0], [0, 0.6, 0], [1.5, 0, 0]], "note": "needs a scene: chandeliers with chains (points by the script)" } } },
     { "name": "Field", "samples": {

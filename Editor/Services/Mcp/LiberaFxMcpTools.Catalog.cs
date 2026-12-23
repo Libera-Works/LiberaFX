@@ -513,6 +513,10 @@ public sealed partial class LiberaFxMcpTools
     {
         node["typeName"] = GraphNodeDefinition.TryFind(snapshot.Kind.Value, out var definition)
             ? definition!.TypeName : snapshot.Kind.Value;
+        // Baked points and grids are megabytes that no client can read: only their size is told.
+        for (var index = 0; index < (snapshot.Parameters?.Count ?? 0); index++)
+            if (snapshot.Parameters![index] is { Type: NodeParameter.BakedDataType, Value.ValueKind: JsonValueKind.String } baked && baked.Value.GetRawText().Length > 256)
+                node["parameters"]![index]!["value"] = $"({baked.Value.GetRawText().Length} characters of baked data, not shown)";
         if (snapshot.ChildGraph is { } child)
         {
             AddTypes(child, node["childGraph"]!["nodes"]!.AsArray());

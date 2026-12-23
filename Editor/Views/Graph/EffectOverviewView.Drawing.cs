@@ -29,7 +29,7 @@ public partial class EffectOverviewView
     {
         var text = LocalizationService.Shared;
         var points = set.Source is null ? "—"
-            : Services.PointSets.PointSetCardStats.Get(set.Source) is { } stats ? text.Get("Layers.PointSetItemPoints", stats.Points) : "…";
+            : Services.PointSets.PointSetCardStats.Get(set.Source) is { } stats ? stats.Error is null ? text.Get("Layers.PointSetItemPoints", stats.Points) : "—" : "…";
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         row.Children.Add(new TextBlock { Text = set.Name, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center });
         var badge = new Border

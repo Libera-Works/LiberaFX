@@ -1,6 +1,6 @@
 # Points from files (#115)
 
-Status: design, 2026-12-23. Stages are in section 9; section 10 has the questions for the user.
+Status: stage 1 is built, 2026-12-23. Stages are in section 9; section 10 has the questions for the user.
 Builds on [Point Sets](point-sets-attributes.md), [baked data](bake.md), [units](units.md) and [shapes](shape-attribute.md).
 
 ## In short
@@ -109,7 +109,7 @@ border is the reading of the file. After it the file's axes are forgotten. No en
 
 **What the author corrects:** file, up, front, metres for one unit, mirror, origin, most points. All of them are plain settings of
 the card. Changing one reads the file again in the same step, so points and settings never disagree. When the file is
-not there, the change is refused with the reason.
+not there, the change is refused with the reason. Up and front cannot lie on one axis: choosing the other one's axis turns that one along.
 
 The decided **dialog** (2026-12-21: the same one for the menu and for dropping a file; a preview with arrows and a box of 1 m; one
 answer for several files) comes in stage 3. It fills in the same settings. MCP takes them as arguments: for a format that does
@@ -137,7 +137,8 @@ A reader never crashes, hangs or takes memory because a file says so.
 - **At most 256 MB** for a file, checked before it is opened as a whole.
 - **Every count in a file is checked against the bytes that are left** before anything is allocated: a PLY that announces a
   billion points in 200 bytes stops at its header. Lists of a face are checked in the same way.
-- Points, corners and faces have limits. Every index is checked. Every number must be finite and small enough for a float.
+- Points, corners and faces have limits: 8,000,000 points of a cloud, 1,000,000 points and 2,000,000 triangles of a model (what a Point Set
+  of the runtime holds), and 48 MB of points on one card. Every index is checked. Every number must be finite and small enough for a float.
 - A message names the file, the place (line, element or byte) and what is wrong. A file that is cut is an error, not half a model.
 - glTF: numbers are read only from the file itself, or from a file next to it. Web addresses and paths that leave the folder are refused.
 - **Tests:** good files made by a script, then the same files cut at every length and with changed bytes. Each run must end in a
@@ -156,7 +157,7 @@ A reader never crashes, hangs or takes memory because a file says so.
 ## 8. In the code
 
 - **Readers** in `Editor/Services/PointSets/Files`: bytes in, a plain table in the file's own axes out. No graph, no UI. The converter
-  compiles them too.
+  compiles them too. A face with more than three corners becomes a fan, so a hollow one is filled wrongly; tools can write triangles.
 - **One conversion** from that table to baked points: axes, unit, origin, thinning, normals. One place for every format.
 - **The table of Point Sets** gets no branch of its own: a card whose points the converter knows is behind one interface that #116 adds, with
   text as the first card and the point file as the second. #116 also adds the named columns to the baked form, the package and Core.

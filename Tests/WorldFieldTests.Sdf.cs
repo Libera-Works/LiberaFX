@@ -83,7 +83,7 @@ internal static partial class WorldFieldTests
         // A mesh bake: a unit cube from an OBJ (quads fan into triangles), signed inside.
         const string cube = "v -.5 -.5 -.5\nv .5 -.5 -.5\nv .5 .5 -.5\nv -.5 .5 -.5\nv -.5 -.5 .5\nv .5 -.5 .5\nv .5 .5 .5\nv -.5 .5 .5\n" +
             "f 1 4 3 2\nf 5 6 7 8\nf 1 2 6 5\nf 2 3 7 6\nf 3 4 8 7\nf 4 1 5 8\n";
-        var mesh = SdfBaker.ReadObj(cube);
+        var mesh = SdfBaker.ReadObj(global::System.Text.Encoding.UTF8.GetBytes(cube));
         Require(mesh.Triangles.Count == 12, "OBJ quads fan into triangles.");
         var cubeGrid = BakeFile.Read(SdfBaker.BakeMesh(mesh, 32, .5, new byte[32]));
         double Grid(double x, double y, double z)
@@ -96,7 +96,7 @@ internal static partial class WorldFieldTests
         var meshCell = cubeGrid.Header.BoxSize[0] / cubeGrid.Header.Dims[0];
         Require(Close(Grid(0, 0, 0), -.5, meshCell) && Close(Grid(.9, 0, 0), .4, meshCell) && Close(Grid(.8, .8, 0), Math.Sqrt(.18), meshCell),
             $"The mesh bake is the signed distance to the cube: centre {Grid(0, 0, 0)}, side {Grid(.9, 0, 0)}, edge {Grid(.8, .8, 0)}.");
-        Expect(() => SdfBaker.ReadObj("v 0 0 0\nf 1 2 3\n"), "not defined yet");
+        Expect(() => SdfBaker.ReadObj("v 0 0 0\nf 1 2 3\n"u8), "not defined yet");
     }
 
     private static GraphNodeSnapshot SdfShape(params (string Id, object Value)[] values)

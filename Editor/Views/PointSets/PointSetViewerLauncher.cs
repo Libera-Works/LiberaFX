@@ -53,15 +53,17 @@ public static class PointSetViewerLauncher
             }
         };
         var window = new PointSetViewerWindow(name, model, (owner.DataContext as ViewModels.Main.MainViewModel)?.PreviewAssets, weighting, setKnots, rule);
-        if (spline is not null)
+        // The table follows an edit of the card that holds the points.
+        var watched = spline ?? (BakedPointSources.Find(model.Kind.Value) is null ? null : node.Workspace.Nodes.FirstOrDefault(item => item.Id == model.Id));
+        if (watched is not null)
         {
             void Changed(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
             {
                 if (e.PropertyName == nameof(GraphNodeViewModel.Parameters))
                     window.SourceChanged(node.Workspace.CreateCurrentSnapshot().Nodes.FirstOrDefault(item => item.Id == model.Id) ?? model);
             }
-            spline.PropertyChanged += Changed;
-            window.Closed += (_, _) => spline.PropertyChanged -= Changed;
+            watched.PropertyChanged += Changed;
+            window.Closed += (_, _) => watched.PropertyChanged -= Changed;
         }
         window.Show(owner);
     }

@@ -84,7 +84,7 @@ public static class PointSetLibrary
     public static void ValidateGraph(GraphSnapshot graph)
     {
         if (graph.Nodes.FirstOrDefault(node => InstanceKinds.Contains(node.Kind.Value)) is { } bad)
-            throw new InvalidDataException($"'{bad.Name}': a Point Set library holds sets every effect builds the same way (Procedural Model, Procedural Spline, Engine Mesh). Particles, topologies, game slots, skinned meshes and constraints stay in the effect.");
+            throw new InvalidDataException($"'{bad.Name}': a Point Set library holds sets every effect builds the same way (Procedural Model, Procedural Spline, Point File, Engine Mesh). Particles, topologies, game slots, skinned meshes and constraints stay in the effect.");
         if (graph.Nodes.FirstOrDefault(node =>
                 node.ChildGraph is not null && !CardGraph.IsOwner(node.Kind) || GraphLayers.IsHidden(node.Kind)) is { } nested)
             throw new InvalidDataException($"'{nested.Name}': a Point Set library holds Attribute-graph cards only.");

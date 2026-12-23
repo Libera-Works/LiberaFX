@@ -252,6 +252,33 @@ public partial class NodePropertiesView : UserControl
         }
     }
 
+    // #115 Point File.
+    private async void OnChoosePointFileClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not NodePropertiesPaneViewModel pane || TopLevel.GetTopLevel(this) is not { StorageProvider: { } storage }) return;
+        try
+        {
+            var files = await storage.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+            {
+                Title = LocalizationService.Shared.Get("PointSet.File.ChooseButton"),
+                AllowMultiple = false,
+                FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("OBJ / PLY")
+                    { Patterns = [.. LiberaFx.Services.PointSets.Files.PointFiles.Extensions.Select(extension => "*" + extension)] }]
+            });
+            if (files.Count == 0) return;
+            using var file = files[0];
+            if (file.Path is { IsFile: true } path) await pane.ReadPointFileAsync(path.LocalPath);
+        }
+        catch (Exception exception) { pane.Graph.ReportStatus(HandlerFailure.Report(this, exception, "Point File")); }
+    }
+
+    private async void OnReadPointFileClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not NodePropertiesPaneViewModel pane) return;
+        try { await pane.ReadPointFileAsync(); }
+        catch (Exception exception) { pane.Graph.ReportStatus(HandlerFailure.Report(this, exception, "Point File")); }
+    }
+
     // #215 Point Set libraries.
     private void OnSavePointSetLibraryClick(object? sender, RoutedEventArgs e) =>
         (DataContext as NodePropertiesPaneViewModel)?.SavePointSetLibrary();

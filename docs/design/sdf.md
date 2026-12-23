@@ -92,6 +92,6 @@ are named shortcuts and the motion helpers:
 - [x] Analytic primitive and operation numbering (§2, §3) decided.
 - [x] Core CPU (LbWorldFieldSdf.cpp), package reader, GPU pack and WorldField.lsl.
 - [x] Nodes SDF Field / SDF Shape, compiler (WorldFieldTable.Sdf.cs).
-- [x] Bake from shapes or an OBJ mesh (SdfBaker, MeshDistance): editor Bake, MCP `libera_field_bake`, CLI `bake --sdf`.
+- [x] Bake from shapes or an OBJ mesh (SdfBaker, MeshDistance; the file is read by `ObjFile`, the reader of the Point File card, [point-files.md](point-files.md)): editor Bake, MCP `libera_field_bake`, CLI `bake --sdf`.
 - [x] GPU Collide on an SDF Field (GpuSdfCollide lowers to World Field reads).
 - [ ] CPU Collide helper, engine acceptance on GPU, samples, user docs.

@@ -1,0 +1,217 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using LiberaFx.Converter.Cpu;
+using LiberaFx.Services.Bake;
+
+namespace LiberaFx.Services.PointSets.Files;
+
+/// <summary>Where the zero of the points lies.</summary>
+public enum PointFileOrigin { File, Middle, Bottom }
+
+/// <summary>
+/// What an author says about a file (docs/design/point-files.md §4). <paramref name="Up"/> and <paramref name="Front"/> are axes of
+/// the file: 1, 2, 3 for X, Y, Z, and negative for the other way. <paramref name="Mirror"/>: a left-handed tool wrote it.
+/// </summary>
+public sealed record PointFileSettings(int Up, int Front, double MetresPerUnit = 1, bool Mirror = false,
+    PointFileOrigin Origin = PointFileOrigin.File, int MostPoints = PointFileSettings.DefaultMostPoints)
+{
+    public const int DefaultMostPoints = 100_000;
+    /// <summary>The axes as the card writes them.</summary>
+    public static readonly IReadOnlyList<string> AxisNames = ["+x", "-x", "+y", "-y", "+z", "-z"];
+
+    /// <summary>What tools usually write. Neither OBJ nor PLY says its axes, so the author has to check them.</summary>
+    public static PointFileSettings Usual(string path) =>
+        Path.GetExtension(path).Equals(".ply", StringComparison.OrdinalIgnoreCase) ? new(3, -2) : new(2, 3);
+
+    public static int Axis(string name) => AxisNames.Contains(name)
+        ? (name[1] - 'x' + 1) * (name[0] == '-' ? -1 : 1)
+        : throw new InvalidDataException($"'{name}' is no axis. Use {string.Join(", ", AxisNames)}.");
+
+    public static string AxisName(int axis) => (axis < 0 ? "-" : "+") + "xyz"[Math.Abs(axis) - 1];
+
+    /// <summary>For the right, up and front of an effect: the axis of the file, negative for the other way.</summary>
+    public int[] Axes()
+    {
+        if (Math.Abs(Up) is < 1 or > 3 || Math.Abs(Front) is < 1 or > 3 || Math.Abs(Up) == Math.Abs(Front))
+            throw new InvalidDataException("Up and Front must be two different axes.");
+        // Right-handed: right = front x up. Of two axes in the order X, Y, Z, X the product is the third, else its opposite.
+        var side = 6 - Math.Abs(Up) - Math.Abs(Front);
+        if (Math.Abs(Up) % 3 + 1 != Math.Abs(Front)) side = -side;
+        side *= -Math.Sign(Up) * Math.Sign(Front) * (Mirror ? -1 : 1);
+        return [side, Up, Front];
+    }
+
+    public void Check()
+    {
+        _ = Axes();
+        if (!double.IsFinite(MetresPerUnit) || MetresPerUnit is < 1e-9 or > 1e9)
+            throw new InvalidDataException("One unit in metres must be a number above 0.");
+        if (MostPoints is < 1 or > PointFiles.MaxPoints) throw new InvalidDataException($"Most points is a number from 1 to {PointFiles.MaxPoints}.");
+    }
+
+    public string Describe() => string.Create(CultureInfo.InvariantCulture,
+        $"{AxisName(Up)} {AxisName(Front)} {MetresPerUnit:R} {Mirror} {Origin} {MostPoints}");
+}
+
+/// <summary>The points of a file as a card keeps them.</summary>
+/// <param name="Bytes">A Point Set LFBK (docs/design/bake.md §2.1).</param>
+/// <param name="InFile">The points of the file, before a cloud was thinned.</param>
+/// <param name="Dropped">Points of a cloud whose place is no number; scanners write them for a beam that came back from nowhere.</param>
+public sealed record PointFileResult(byte[] Bytes, int Points, int InFile, int Dropped, int Triangles, int Lines, ShapeAbility Ability,
+    string FileHash, float[] Size, IReadOnlyList<string> Unread);
+
+/// <summary>
+/// The one place where the axes and the unit of a file become those of an effect: X right, Y up, Z front, metres, left-handed.
+/// After it nobody knows that the points came from a file.
+/// </summary>
+public static class PointFileImport
+{
+    // What a card can hold as text, with a little room for the project around it.
+    private const long MaxBakedBytes = 48L << 20;
+    private const double MaxDistance = 1e7;
+
+    public static string Hash(byte[] file) => Convert.ToHexString(SHA256.HashData(file));
+
+    /// <summary>What the points were made from: the file and the settings. It stands in the header of the baked points.</summary>
+    public static byte[] SourceHash(string fileHash, PointFileSettings settings) =>
+        SHA256.HashData(Encoding.UTF8.GetBytes(fileHash + " " + settings.Describe()));
+
+    public static PointFileResult Import(string name, byte[] file, PointFileSettings settings) =>
+        Points(PointFiles.Read(name, file), Hash(file), settings);
+
+    public static PointFileResult Points(PointFileData data, string fileHash, PointFileSettings settings)
+    {
+        settings.Check();
+        var axes = settings.Axes();
+        var cloud = data.Triangles.Length == 0 && data.Lines.Length == 0;
+        var kept = Keep(data, cloud, settings.MostPoints, out var dropped);
+        if (kept.Length == 0) throw new InvalidDataException("No point of the file has a place that is a number.");
+        if (kept.Length > PointFiles.MaxPoints)
+            throw new InvalidDataException($"The model has {kept.Length} points. A Point Set holds {PointFiles.MaxPoints}; make the model simpler in the tool that wrote it.");
+
+        double Place(int point, int lane) => data.Positions[point * 3 + Math.Abs(axes[lane]) - 1] * Math.Sign(axes[lane]) * settings.MetresPerUnit;
+        var low = new double[3];
+        var high = new double[3];
+        for (var lane = 0; lane < 3; lane++)
+        {
+            (low[lane], high[lane]) = (double.PositiveInfinity, double.NegativeInfinity);
+            foreach (var point in kept)
+            {
+                var value = Place(point, lane);
+                (low[lane], high[lane]) = (Math.Min(low[lane], value), Math.Max(high[lane], value));
+            }
+        }
+        // Taken off before anything is rounded: a scan can lie hundreds of kilometres from its zero.
+        var zero = settings.Origin == PointFileOrigin.File ? [0d, 0, 0]
+            : new[] { (low[0] + high[0]) / 2, settings.Origin == PointFileOrigin.Bottom ? low[1] : (low[1] + high[1]) / 2, (low[2] + high[2]) / 2 };
+        for (var lane = 0; lane < 3; lane++)
+        {
+            (low[lane], high[lane]) = (low[lane] - zero[lane], high[lane] - zero[lane]);
+            if (!(Math.Abs(low[lane]) <= MaxDistance && Math.Abs(high[lane]) <= MaxDistance && high[lane] - low[lane] <= MaxDistance))
+                throw new InvalidDataException("The points lie more than 10,000 km from the zero of the file. Set Origin to the middle, or check the unit.");
+        }
+
+        var normals = data.Triangles.Length > 0 ? FaceNormals(data) : null;
+        var values = new float[kept.Length * BakeFile.PointChannels];
+        for (var i = 0; i < kept.Length; i++)
+        {
+            var point = kept[i];
+            var row = values.AsSpan(i * BakeFile.PointChannels, BakeFile.PointChannels);
+            for (var lane = 0; lane < 3; lane++) row[lane] = (float)(Place(point, lane) - zero[lane]);
+            var normal = Unit(data.Normals, point) ?? Unit(normals, point);
+            for (var lane = 0; lane < 3; lane++)
+                row[3 + lane] = normal is null ? lane == 1 ? 1 : 0 : normal[Math.Abs(axes[lane]) - 1] * Math.Sign(axes[lane]);
+            for (var lane = 0; lane < 4; lane++) row[6 + lane] = Finite(data.Colors, point * 4 + lane, 1);
+            for (var lane = 0; lane < 2; lane++) row[10 + lane] = Finite(data.Uvs, point * 2 + lane, 0);
+        }
+
+        // A mirrored space turns every triangle inside out: its last two corners change places.
+        var indices = Array.ConvertAll(cloud ? [] : data.Triangles.Length > 0 ? data.Triangles : data.Lines, index => (uint)index);
+        if (data.Triangles.Length > 0 && !settings.Mirror)
+            for (var i = 0; i < indices.Length; i += 3) (indices[i + 1], indices[i + 2]) = (indices[i + 2], indices[i + 1]);
+
+        var size = low.Zip(high, (a, b) => b - a).ToArray();
+        if (BakeFile.HeaderBytes + values.Length * 4L + indices.Length * 4L + 12 > MaxBakedBytes)
+            throw new InvalidDataException($"The points take more than {MaxBakedBytes >> 20} MB in the effect. Make the model simpler in the tool that wrote it.");
+        var bytes = BakeFile.WritePoints(low, size, SourceHash(fileHash, settings), values,
+            cloud ? BakeFile.Primitive.Points : data.Triangles.Length > 0 ? BakeFile.Primitive.Triangles : BakeFile.Primitive.Lines, indices);
+        return new(bytes, kept.Length, data.Count, dropped, data.Triangles.Length / 3, data.Lines.Length / 2,
+            cloud ? ShapeAbility.Points : data.Lines.Length > 0 ? ShapeAbility.Lines : ShapeAbility.Surface,
+            fileHash, Array.ConvertAll(size, value => (float)value), data.Unread);
+    }
+
+    // The points that stay. A model keeps all of them. A cloud loses those without a place, and is thinned evenly: one point out of
+    // each run of its neighbours in the file, always the same one.
+    private static int[] Keep(PointFileData data, bool cloud, int most, out int dropped)
+    {
+        dropped = 0;
+        var good = new List<int>(data.Count);
+        for (var point = 0; point < data.Count; point++)
+        {
+            var at = point * 3;
+            if (double.IsFinite(data.Positions[at]) && double.IsFinite(data.Positions[at + 1]) && double.IsFinite(data.Positions[at + 2])) good.Add(point);
+            else if (cloud) dropped++;
+            else throw new InvalidDataException($"Point {point} of the model has a place that is not a number.");
+        }
+        if (!cloud || good.Count <= most) return [.. good];
+        var kept = new int[most];
+        for (var i = 0; i < most; i++)
+        {
+            var start = (int)((long)i * good.Count / most);
+            var end = (int)((long)(i + 1) * good.Count / most);
+            kept[i] = good[start + (int)(Mix((uint)i) % (uint)(end - start))];
+        }
+        return kept;
+    }
+
+    // A fixed mixing of a number, so that a scan written in rows does not show a pattern.
+    private static uint Mix(uint value)
+    {
+        value ^= value >> 16;
+        value *= 0x7feb352d;
+        value ^= value >> 15;
+        value *= 0x846ca68b;
+        return value ^ (value >> 16);
+    }
+
+    private static float Finite(float[]? values, int at, float missing) => values is not null && float.IsFinite(values[at]) ? values[at] : missing;
+
+    private static float[]? Unit(float[]? normals, int point)
+    {
+        if (normals is null) return null;
+        double x = normals[point * 3], y = normals[point * 3 + 1], z = normals[point * 3 + 2];
+        var length = Math.Sqrt(x * x + y * y + z * z);
+        return length > 1e-30 && double.IsFinite(length) ? [(float)(x / length), (float)(y / length), (float)(z / length)] : null;
+    }
+
+    // Smooth normals from the faces, each face by its area. Points made from one vertex of the file share theirs, so that the edge
+    // of a UV island does not show.
+    private static float[] FaceNormals(PointFileData data)
+    {
+        int Vertex(int point) => data.Vertices is { } vertices ? vertices[point] : point;
+        var sums = new Dictionary<int, (double X, double Y, double Z)>();
+        for (var i = 0; i < data.Triangles.Length; i += 3)
+        {
+            var (a, b, c) = (data.Triangles[i] * 3, data.Triangles[i + 1] * 3, data.Triangles[i + 2] * 3);
+            var p = data.Positions;
+            var (ux, uy, uz) = (p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]);
+            var (vx, vy, vz) = (p[c] - p[a], p[c + 1] - p[a + 1], p[c + 2] - p[a + 2]);
+            var (x, y, z) = (uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
+            foreach (var corner in (ReadOnlySpan<int>)[data.Triangles[i], data.Triangles[i + 1], data.Triangles[i + 2]])
+            {
+                var sum = sums.GetValueOrDefault(Vertex(corner));
+                sums[Vertex(corner)] = (sum.X + x, sum.Y + y, sum.Z + z);
+            }
+        }
+        var normals = new float[data.Count * 3];
+        for (var point = 0; point < data.Count; point++)
+        {
+            var (x, y, z) = sums.GetValueOrDefault(Vertex(point));
+            var length = Math.Sqrt(x * x + y * y + z * z);
+            if (!(length > 0) || !double.IsFinite(length)) continue;
+            (normals[point * 3], normals[point * 3 + 1], normals[point * 3 + 2]) = ((float)(x / length), (float)(y / length), (float)(z / length));
+        }
+        return normals;
+    }
+}

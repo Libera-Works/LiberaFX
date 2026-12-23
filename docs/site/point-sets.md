@@ -28,6 +28,7 @@ The points come from the node wired into the Point Set Output's **Source**:
 | --- | --- |
 | **Procedural Model** | A shape made in the editor (sphere, torus, knot…). |
 | **Procedural Spline** | A curve made in the editor; see [Use a curve](#use-a-curve). |
+| **Point File** | The points of an OBJ or PLY file: a model or a scanned cloud; see [Use the points of a file](#point-files). |
 | **Engine Mesh** / **Skeletal Mesh** | A static or skinned mesh of the game engine; see [Use engine meshes](#use-engine-meshes). |
 | **Engine Spline** | Splines of the game engine, by slot; see [Curves from the engine](#curves-from-the-engine). |
 | **External Points** | Any list of points the game sends, by slot (enemies, hits, waypoints), without triangles; see [Points from the game](#points-from-the-game). |
@@ -406,6 +407,37 @@ A **Derived Field** with **From** set to **Curve** reads a curve Point Set as a 
 * In Unreal, Unity, and Godot, assign spline components/containers (`Spline Slots` or `Path3D`) on the effect object or via game code (see [SDK and runtime reference](engine-integration.md)).
 * The engine sends a spline again whenever it changes, so splines that move or are edited while playing work. Until a spline arrives its Point Set is empty and nothing is emitted from it.
 
+## Use the points of a file {#point-files}
+
+A **Point File** card takes the points of a model or a scan into the effect. It reads two formats, as text or binary: **OBJ** and **PLY**.
+
+Try the sample `Assets/Samples/CpuPointFile.lfxproj` first: 2,400 particles rise from the ground and build a shell, each with the colour of its point.
+
+1. In the **Attribute Graph**, right-click empty space and add **Point File**. Connect it to a **Point Set Output**.
+2. Select the card and press **Choose File** in Node Properties.
+3. Check the size in the status line, and look at the points with a double-click on the output. If the figure lies down or looks away, change the settings below.
+
+| Setting | What it does |
+| --- | --- |
+| **File** | The file. A file in the folder of the saved project is kept by its place from there, so the project can move. |
+| **Up in the file**, **Front in the file** | The axes of the file that point up and to the front. The file does not say them. A new file starts with the usual ones: OBJ up +Y, front +Z; PLY up +Z, front −Y. Up and front cannot lie on one axis: when you choose the axis of the other one, that one turns along. |
+| **Metres for one unit** | 1 for a file in metres, 0.01 for centimetres, 0.001 for millimetres. |
+| **Mirror left and right** | For a file from a left-handed tool. Turn it on when writing on the model reads backwards. |
+| **Origin** | Where the zero lies: as in the file, in the middle, or in the middle of the underside. A scan with map coordinates lies far from its zero: choose one of the last two. |
+| **Most points (cloud)** | A cloud with more points is thinned evenly to this number (100,000 at first). A model keeps all its points. |
+
+What comes along:
+
+* **A model** (a file with faces) keeps its triangles, so **Surface** spreads particles evenly over it. Faces with more corners are split into triangles.
+* **A cloud** (no faces) has points only: use **Vertex**. Points without a place, as scanners write them for a beam that never came back, are left out.
+* **Lines** of an OBJ, and edges of a PLY, are kept when the file has no faces.
+* **Normals, colours and UV** are read when the file has them. Without normals, a model gets them from its faces, and the points of a cloud look up. Without colours the points are white.
+* Other values, materials and textures are not read. The status line names what was left out.
+
+**The points are stored in the project.** The exported effect, another PC and the game do not need the file. When the file changes, the status line says so and the effect stays as it is until you press **Read Again**. Changing a setting reads the file again, so the file must be there for that. Undo brings the setting and its points back together.
+
+At most 256 MB of file, 8,000,000 points of a cloud, 1,000,000 points and 2,000,000 triangles of a model are read. A Point File cannot be used with **Inside**, like every other model that was not made in the editor.
+
 ## Points from the game
 
 **External Points** takes any list of points the game sends to a **Slot** (such as enemy positions, hit points, or waypoints). Call the point-set update API from game code whenever the points change (see [SDK and runtime reference](engine-integration.md)).
@@ -487,7 +519,7 @@ A shape that many effects emit from (a sword's edge, a logo, a scanned rock) can
   * **Soft (the engine loads it)**: the package names the library only, with one *slot* for each library output it reads. Export the effect as an **effect bundle** (`.lfxbundle`, a file type in the export dialog): it holds the effect and its library files (`.lfxpts`, one per output). Drop the bundle into the engine. The effect lands where you dropped it, and each library goes to the project's **library folder**, where every effect shares it: Unreal **Project Settings → Plugins → LIBERA FX Libraries**, Unity **Project Settings → LIBERA FX Libraries**, Godot **Project Settings → Libera Fx → Import → Library Folder**. With no folder set, the libraries land next to the effect. A library file that is already there is reused, and it is updated when the bundle has a newer revision. Importing the bundle again updates the files it wrote, even after you moved them, and never makes a second copy. In Godot, the file `<bundle>.lfxbundle.assets.tres` beside the bundle remembers them: put it into version control with the bundle. If Godot cannot read it, it [asks what to do](engine-integration.md#texture-assets). The libraries are bound to the effect's slots for you. The effect does not start until its libraries are loaded, so no frame is drawn without its points. An unbound slot is reported at import and at play with the library's name, id and output.
   * **Swap a library in the engine**: bind another `.lfxpts` with the same output name and the same kind of points (points or a curve) to the slot. It must also store every built-in column the effect reads from it (frozen points, for example, store no Tangent and no UV1); extra columns are fine. In Unreal, that is the spawnable asset's **Soft Libraries**. In Unity, it is the `.lfxp` import settings' **Soft Libraries**. In Godot, it is the `.lfxp` import option `soft_libraries/slot_N`. A library that does not fit is refused, and the message says why, naming the missing column when that is the reason.
 * **Make local** puts the library's nodes into the effect in place of the card, to change them for this effect only.
-* A library holds sources only: Procedural, Procedural Spline and Engine Mesh points, with **Sort Points** and **Point Set Weight** between the source and the output. Point Attributes, Use Frozen, Constrain Points, particles, events, Skeletal Mesh, Engine Spline and points from the game cannot be in a library. Sort Points and Point Set Weight compile into each effect that reads the library, and user attribute columns come from the effect's own Point Attributes, so swapping a `.lfxpts` in the engine changes only the points and their built-in columns.
+* A library holds sources only: Procedural, Procedural Spline, Point File and Engine Mesh points, with **Sort Points** and **Point Set Weight** between the source and the output. Point Attributes, Use Frozen, Constrain Points, particles, events, Skeletal Mesh, Engine Spline and points from the game cannot be in a library. Sort Points and Point Set Weight compile into each effect that reads the library, and user attribute columns come from the effect's own Point Attributes, so swapping a `.lfxpts` in the engine changes only the points and their built-in columns.
 * A package stores each library's points once, however many cards read them, and the game builds them once while any effect uses them. A locked library cannot be changed. The **Dependencies** view shows which effects read a library.
 
 ## Freeze a Point Set

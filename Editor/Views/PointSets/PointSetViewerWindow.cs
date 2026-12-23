@@ -107,7 +107,7 @@ public sealed class PointSetViewerWindow : Window
         {
             return PointSetTable.Source(graph, outputId) is { } found &&
                 (ProceduralResourceSchema.Name(found.Source.Kind) == "ProceduralModel" || PointSetTable.IsEngineMeshKind(found.Source.Kind.Value) ||
-                 found.Source.Kind.Value == PointSetTable.ProceduralSplineKind)
+                 found.Source.Kind.Value == PointSetTable.ProceduralSplineKind || BakedPointSources.Find(found.Source.Kind.Value) is not null)
                 ? found.Source : null;
         }
         catch (InvalidDataException) { return null; }
@@ -155,11 +155,16 @@ public sealed class PointSetViewerWindow : Window
         }
         try
         {
-            var frame = IsEngineMesh(_model)
-                ? await EngineMeshFrameAsync(cancellation.Token)
-                : await Task.Run(() => ProceduralMeshPreview.Render(_model, time, cancellation.Token), cancellation.Token);
+            ProceduralMeshPreviewFrame frame;
+            PointSetPreviewTable? baked = null;
+            if (BakedPointSources.Find(_model.Kind.Value) is { } card)
+                (baked, frame) = await Task.Run(() => PointSetPreviewTable.FromBaked(_name, card.Points(_model, _name).Bytes), cancellation.Token);
+            else
+                frame = IsEngineMesh(_model)
+                    ? await EngineMeshFrameAsync(cancellation.Token)
+                    : await Task.Run(() => ProceduralMeshPreview.Render(_model, time, cancellation.Token), cancellation.Token);
             if (cancellation.IsCancellationRequested) return;
-            Table = PointSetPreviewTable.FromFrame(_name, frame);
+            Table = baked ?? PointSetPreviewTable.FromFrame(_name, frame);
             Table.Recolor(_attributeRule);
             if (Table.Recolored) Table.CopyColors(frame.Vertices);
             Table.Weigh(_weighting);
@@ -188,8 +193,9 @@ public sealed class PointSetViewerWindow : Window
         _viewport.ShowPoints = Domain == PointSetDomain.Point;
         Highlight();
         if (Table is { } table)
-            _summary.Text = string.Format(System.Globalization.CultureInfo.CurrentCulture, text.Get("PointSet.Viewer.Summary"),
-                table.PointCount, table.PrimitiveCount, table.TotalArea);
+            _summary.Text = table.LineCount > 0 ? text.Get("Layers.Card.PointsAndLines", table.PointCount, table.LineCount)
+                : string.Format(System.Globalization.CultureInfo.CurrentCulture, text.Get("PointSet.Viewer.Summary"),
+                    table.PointCount, table.PrimitiveCount, table.TotalArea);
     }
 
     private void Highlight()
@@ -293,7 +299,14 @@ public sealed class PointSetViewerWindow : Window
     // The node changed outside the viewer (undo, the inspector): show it again unless it is what the viewer wrote.
     public void SourceChanged(GraphNodeSnapshot node)
     {
-        if (!IsCurve || node.Id != _model.Id) return;
+        if (node.Id != _model.Id) return;
+        if (BakedPointSources.Find(node.Kind.Value) is not null)
+        {
+            _model = node;
+            _ = LoadAsync();
+            return;
+        }
+        if (!IsCurve) return;
         string Value(GraphNodeSnapshot item, string id) => PointSetTable.EffectiveValue(item, id).ToString();
         if (new[] { "knots", "curveType", "closed" }.All(id => Value(node, id) == Value(_model, id))) return;
         _model = node;

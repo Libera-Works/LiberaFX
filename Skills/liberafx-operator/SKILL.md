@@ -500,7 +500,7 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   one (flame flap, hit ring); a one-off stays local.
 - Point Set libraries (#215): `libera_library_assets` `kind=points`. A library
   (`<id>.lfxpoints`) holds the source nodes before one or more Point Set
-  Outputs (Procedural Model, Procedural Spline, Engine Mesh + Weight / Point
+  Outputs (Procedural Model, Procedural Spline, Point File, Engine Mesh + Weight / Point
   Attributes / Sort); its sets are named `<Library>/<Output>`. `save` (nodeId =
   a Point Set Output: its upstream becomes the library, the output reads it via
   an External Points card with `source=library`), `link` (nodeId = External
@@ -775,6 +775,13 @@ For groups and runtime mapping use `libera_graph_describe_group`,
 - A flame that burns in one place (#357): start from `DarkFlame` (soft) or
   `ToonFlame` (flat colours). One Procedural Texture draws the flame, a second,
   simpler one the small flames. Change the Color Ramp first: the shape stays.
+- To emit from a model or a scan in a file (#115): add a **Point File** node
+  (`PointSetFile`) to the Attribute Graph, wire it to a Point Set Output and
+  call `libera_point_file` (nodeId, file, up, front, metresPerUnit). OBJ and PLY
+  do not say their axes or unit: ask the user. Check `sizeInMetres` in the
+  answer (a person of 180 m means centimetres). The points stay in the project;
+  after the file changed call the tool with the nodeId only. Change its settings
+  with the tool too. Sample CpuPointFile: one particle for each point.
 - To emit along a curve: use a **Procedural Spline** as the Point Set's source
   (`knots` is a JSON list of `{"position":[x,y,z]}`, Catmull-Rom by default;
   `closed` loops it). Surface sampling spreads particles evenly by length;

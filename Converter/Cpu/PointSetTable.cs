@@ -255,7 +255,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             }
             else return (node, weighting, attributes, sort);
             edge = graph.Connections.FirstOrDefault(item => item.TargetNodeId == node.Id && item.TargetPortId == "value");
-            if (edge is null) throw new InvalidDataException($"'{node.Name}' has no source: connect a Procedural Model, Engine Mesh, Particle Points or Topology Points.");
+            if (edge is null) throw new InvalidDataException($"'{node.Name}' has no source: connect a Procedural Model, Point File, Engine Mesh, Particle Points or Topology Points.");
         }
         return null;
     }
@@ -409,7 +409,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                 continue;
             }
             var (model, weighting) = Source(graph, output.Id)
-                ?? throw new InvalidDataException($"Point Set '{name}' has no source: connect a Procedural Model, Procedural Spline, Engine Mesh, Skeletal Mesh, Engine Spline, External Points, Particle Points or Topology Points to its Source input.");
+                ?? throw new InvalidDataException($"Point Set '{name}' has no source: connect a Procedural Model, Procedural Spline, Point File, Engine Mesh, Skeletal Mesh, Engine Spline, External Points, Particle Points or Topology Points to its Source input.");
             if (EmitShapeLowering.IsFilled(output)) weighting = PointSetWeighting.Volume;
             if (Services.PointSets.PointSetLibrary.Use(model) is { } libraryUse) libraryUses[name] = libraryUse;
             if (weighting?.Attribute == PointSetWeighting.BonesAttribute && model.Kind.Value != SkeletalMeshKind)
@@ -534,7 +534,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                 continue;
             }
             if (ProceduralResourceSchema.Name(model.Kind) != "ProceduralModel")
-                throw new InvalidDataException($"Point Set '{name}' needs a Procedural Model, Engine Mesh, Particle Points or Topology Points as its Source.");
+                throw new InvalidDataException($"Point Set '{name}' needs a Procedural Model, Point File, Engine Mesh, Particle Points or Topology Points as its Source.");
             if (incoming[model.Id].Any())
                 throw new InvalidDataException($"Point Set '{name}': connected Procedural Model parameters are not supported yet; set them in its Flow.");
             if (GeometryPointSetBinding.ReadsPointSets(model)) reading.Add((sets.Count, model));

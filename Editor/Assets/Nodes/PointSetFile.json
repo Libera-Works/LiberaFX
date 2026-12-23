@@ -1,0 +1,170 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c71",
+  "namespace": "LiberaFx",
+  "kind": "PointSetFile",
+  "name": "Point File",
+  "displayNameKey": "PointSet.Node.File",
+  "descriptionKey": "PointSet.Help.File",
+  "group": "Point Sets",
+  "groupNameKey": "PointSet.Group",
+  "portType": "Model",
+  "portCategory": "Parameter",
+  "places": {
+    "attribute": "usable"
+  },
+  "outputPorts": [
+    {
+      "id": "points",
+      "name": "Points",
+      "portType": "Model",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Points"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "file",
+      "name": "File",
+      "displayNameKey": "PointSet.File",
+      "type": "string",
+      "defaultValue": ""
+    },
+    {
+      "id": "up",
+      "name": "Up in the file",
+      "displayNameKey": "PointSet.FileUp",
+      "type": "string",
+      "defaultValue": "+y",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "+x",
+            "name": "+X"
+          },
+          {
+            "value": "-x",
+            "name": "-X"
+          },
+          {
+            "value": "+y",
+            "name": "+Y"
+          },
+          {
+            "value": "-y",
+            "name": "-Y"
+          },
+          {
+            "value": "+z",
+            "name": "+Z"
+          },
+          {
+            "value": "-z",
+            "name": "-Z"
+          }
+        ]
+      }
+    },
+    {
+      "id": "front",
+      "name": "Front in the file",
+      "displayNameKey": "PointSet.FileFront",
+      "type": "string",
+      "defaultValue": "+z",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "+x",
+            "name": "+X"
+          },
+          {
+            "value": "-x",
+            "name": "-X"
+          },
+          {
+            "value": "+y",
+            "name": "+Y"
+          },
+          {
+            "value": "-y",
+            "name": "-Y"
+          },
+          {
+            "value": "+z",
+            "name": "+Z"
+          },
+          {
+            "value": "-z",
+            "name": "-Z"
+          }
+        ]
+      }
+    },
+    {
+      "id": "metresPerUnit",
+      "name": "Metres for one unit",
+      "displayNameKey": "PointSet.FileUnit",
+      "type": "float",
+      "defaultValue": 1.0
+    },
+    {
+      "id": "mirror",
+      "name": "Mirror left and right",
+      "displayNameKey": "PointSet.FileMirror",
+      "type": "bool",
+      "defaultValue": false
+    },
+    {
+      "id": "origin",
+      "name": "Origin",
+      "displayNameKey": "PointSet.FileOrigin",
+      "type": "string",
+      "defaultValue": "file",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "file",
+            "name": "As in the file",
+            "displayNameKey": "PointSet.FileOrigin.File"
+          },
+          {
+            "value": "middle",
+            "name": "The middle",
+            "displayNameKey": "PointSet.FileOrigin.Middle"
+          },
+          {
+            "value": "bottom",
+            "name": "The middle of the underside",
+            "displayNameKey": "PointSet.FileOrigin.Bottom"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mostPoints",
+      "name": "Most points",
+      "displayNameKey": "PointSet.FileMostPoints",
+      "type": "int",
+      "defaultValue": 100000
+    },
+    {
+      "id": "fileData",
+      "name": "Points of the file",
+      "displayNameKey": "PointSet.FileData",
+      "type": "bakedData",
+      "defaultValue": "",
+      "hidden": true
+    },
+    {
+      "id": "fileInfo",
+      "name": "About the file",
+      "displayNameKey": "PointSet.FileInfo",
+      "type": "string",
+      "defaultValue": "",
+      "hidden": true
+    }
+  ]
+}

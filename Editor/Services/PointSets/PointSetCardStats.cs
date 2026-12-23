@@ -8,10 +8,15 @@ namespace LiberaFx.Services.PointSets;
 
 // What an Attribute card shows about its points (#106): counts and a few positions for the Output card's thumbnail.
 // Sample holds up to MaxSample points (x, y, z each) spread over the set.
-public sealed record PointSetStats(int Points, int Primitives, bool Lines, float[] Sample, bool FromEngine = false, ShapeAbility Ability = ShapeAbility.Surface);
+public sealed record PointSetStats(int Points, int Primitives, bool Lines, float[] Sample, bool FromEngine = false, ShapeAbility Ability = ShapeAbility.Surface)
+{
+    /// <summary>Why a card has no points yet: a sentence for the author.</summary>
+    public string? Error { get; init; }
+}
 
 // The Attribute Graph's card flow asks for stats while it draws: a Procedural Model is evaluated (at time 0) and a
-// Procedural Spline is evaluated by Core in the background, an Engine Mesh comes from the connected engine's preview.
+// Procedural Spline is evaluated by Core in the background, an Engine Mesh comes from the connected engine's preview, and the
+// cards of BakedPointSources have their points themselves.
 // Results are cached by node and parameters; Changed fires when one arrives (on a worker thread).
 public static class PointSetCardStats
 {
@@ -36,14 +41,16 @@ public static class PointSetCardStats
         }
         var procedural = ProceduralResourceSchema.Name(source.Kind) == "ProceduralModel";
         var spline = source.Kind.Value == PointSetTable.ProceduralSplineKind;
-        if (!procedural && !spline) return null;
-        var key = source.Id.ToString("N") + JsonSerializer.Serialize(source.Parameters) + (procedural ? JsonSerializer.Serialize(source.ChildGraph) : "");
+        var baked = BakedPointSources.Find(source.Kind.Value);
+        if (!procedural && !spline && baked is null) return null;
+        // The points of a file are megabytes of text; the settings beside them name the file they came from.
+        var key = source.Id.ToString("N") + JsonSerializer.Serialize(source.Parameters?.Where(parameter => parameter.Type != NodeParameter.BakedDataType)) + (procedural ? JsonSerializer.Serialize(source.ChildGraph) : "");
         if (Cache.TryGetValue(key, out var known)) return known;
         if (Pending.TryAdd(key, 0))
             _ = Task.Run(() =>
             {
                 PointSetStats? stats = null;
-                try { stats = spline ? Curve(source) : Model(source); }
+                try { stats = baked is not null ? Baked(source, baked) : spline ? Curve(source) : Model(source); }
                 catch (Exception exception) when (exception is InvalidDataException or ArgumentException or InvalidOperationException or
                     DllNotFoundException or EntryPointNotFoundException or OperationCanceledException) { }
                 if (Cache.Count > 512) Cache.Clear();
@@ -59,6 +66,18 @@ public static class PointSetCardStats
         using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         var frame = ProceduralMeshPreview.Render(source, 0, cancellation.Token);
         return new PointSetStats(frame.Vertices.Length / 18, frame.Indices.Length / 3, false, Thin(frame.Vertices, 18), Ability: ShapeAbilities.Of(frame.Positions, frame.Indices));
+    }
+
+    private static PointSetStats Baked(GraphNodeSnapshot source, IBakedPointSource card)
+    {
+        try
+        {
+            var data = Bake.BakeFile.Read(card.Points(source, source.Name).Bytes);
+            var lines = data.PointPrimitive == Bake.BakeFile.Primitive.Lines;
+            return new PointSetStats(data.Values.Length / Bake.BakeFile.PointChannels, data.Indices.Length / (lines ? 2 : 3), lines,
+                Thin(data.Values, Bake.BakeFile.PointChannels), Ability: card.Ability(source));
+        }
+        catch (InvalidDataException exception) { return new PointSetStats(0, 0, false, []) { Error = exception.Message }; }
     }
 
     private static PointSetStats Curve(GraphNodeSnapshot source)

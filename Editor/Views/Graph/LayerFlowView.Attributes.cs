@@ -36,6 +36,14 @@ public sealed partial class LayerFlowView
             return;
         }
         var lines = new List<string>();
+        if (BakedPointSources.Find(model.Kind.Value) is not null)
+        {
+            var file = LiberaFx.Services.PointSets.Files.PointFileCard.Is(model.Kind) ? LiberaFx.Services.PointSets.Files.PointFileCard.File(model) : null;
+            if (file is { Length: > 0 }) lines.Add(System.IO.Path.GetFileName(file));
+            lines.Add(file is { Length: 0 } ? text.Get("PointSet.File.Choose") : PointSetCardStats.Get(model) is not { } stats ? text.Get("Layers.Card.Computing")
+                : stats.Error ?? (stats.Primitives == 0 ? text.Get("Layers.PointSetItemPoints", stats.Points)
+                    : text.Get(stats.Lines ? "Layers.Card.PointsAndLines" : "Layers.Card.PointsAndTriangles", stats.Points, stats.Primitives)));
+        }
         switch (model.Kind.Value)
         {
             case PointSetTable.AttributesKind:

@@ -34,7 +34,7 @@ public static class SdfBaker
         {
             var path = Path.IsPathFullyQualified(meshPath) ? meshPath
                 : Path.Combine(folder ?? throw new InvalidDataException($"SDF Field '{name}': save the project first, or give the mesh file as an absolute path."), meshPath);
-            return BakeMesh(ReadObj(File.ReadAllText(path)), resolution, radius, hash);
+            return BakeMesh(ReadObj(PointSets.Files.PointFiles.Load(path)), resolution, radius, hash);
         }
         var graph = GraphLayers.Find(root, GraphLayer.Field)?.ChildGraph ?? throw new InvalidDataException("The effect has no World Field graph.");
         var shapes = WorldFieldTable.SdfShapes(graph, sdfNode.Id, name);
@@ -226,42 +226,14 @@ public static class SdfBaker
         }
     }
 
-    /// <summary>Reads the vertices and faces of a Wavefront OBJ (polygons fan into triangles; other lines ignored).</summary>
-    public static Mesh ReadObj(string text)
+    /// <summary>The model of an OBJ file (#115: the reader of Point File), with its numbers taken as effect space.</summary>
+    public static Mesh ReadObj(ReadOnlySpan<byte> file)
     {
-        var vertices = new List<(double, double, double)>();
-        var triangles = new List<(int, int, int)>();
-        var line = 0;
-        foreach (var raw in text.Split('\n'))
-        {
-            line++;
-            var parts = raw.Trim().Split((char[])[' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 0) continue;
-            if (parts[0] == "v")
-            {
-                if (parts.Length < 4 || !double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var x) ||
-                    !double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var y) ||
-                    !double.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var z) ||
-                    !double.IsFinite(x) || !double.IsFinite(y) || !double.IsFinite(z))
-                    throw new InvalidDataException($"OBJ line {line}: a vertex needs three numbers.");
-                vertices.Add((x, y, z));
-            }
-            else if (parts[0] == "f")
-            {
-                var corners = new int[parts.Length - 1];
-                for (var i = 1; i < parts.Length; ++i)
-                {
-                    var head = parts[i].Split('/')[0];
-                    if (!int.TryParse(head, NumberStyles.Integer, CultureInfo.InvariantCulture, out var index) || index == 0)
-                        throw new InvalidDataException($"OBJ line {line}: a face corner is not a vertex number.");
-                    index = index < 0 ? vertices.Count + index : index - 1;
-                    if (index < 0 || index >= vertices.Count) throw new InvalidDataException($"OBJ line {line}: a face uses a vertex that is not defined yet.");
-                    corners[i - 1] = index;
-                }
-                for (var i = 2; i < corners.Length; ++i) triangles.Add((corners[0], corners[i - 1], corners[i]));
-                if (triangles.Count > MaxTriangles) throw new InvalidDataException($"The mesh has more than {MaxTriangles} triangles.");
-            }
-        }
+        var data = PointSets.Files.ObjFile.Read(file);
+        var vertices = new (double, double, double)[data.Count];
+        for (var i = 0; i < vertices.Length; i++) vertices[i] = (data.Positions[i * 3], data.Positions[i * 3 + 1], data.Positions[i * 3 + 2]);
+        var triangles = new (int, int, int)[data.Triangles.Length / 3];
+        for (var i = 0; i < triangles.Length; i++) triangles[i] = (data.Triangles[i * 3], data.Triangles[i * 3 + 1], data.Triangles[i * 3 + 2]);
         return new Mesh(vertices, triangles);
     }
 

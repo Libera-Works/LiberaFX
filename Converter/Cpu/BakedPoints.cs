@@ -63,7 +63,10 @@ public interface IBakedPointSource
 /// <summary>All cards of that kind. A new one is a line here and its node definition; the table and the package need nothing else.</summary>
 public static class BakedPointSources
 {
-    public static IReadOnlyList<IBakedPointSource> All { get; } = [];
+    public static IReadOnlyList<IBakedPointSource> All { get; } =
+    [
+        new Services.PointSets.Files.PointFileCard()
+    ];
 
     public static IBakedPointSource? Find(string kind) => All.FirstOrDefault(source => source.Kind == kind);
 }
