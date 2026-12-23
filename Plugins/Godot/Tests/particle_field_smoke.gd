@@ -2,8 +2,8 @@ extends SceneTree
 
 # #404 Particle Field (#120) from GPU particles in Godot, same expectations as Unity's LiberaParticleFieldVerification: a GPU and
 # a CPU system hold the same three particles. Godot gathers the GPU's in a compute pass and reads the grid back, Core gathers the
-# CPU's. CPU particles read both at the same places (Color = force, influence): density, velocity, and a custom attribute with the
-# velocity's values must agree. The owner is moved and turned, so its transform matters too.
+# CPU's. CPU particles read both at the same places (Color = force, influence): density, velocity and a custom attribute must agree.
+# The owner is moved and turned: the velocity turns with it, a custom attribute does not.
 # Fixtures: LiberaFx.Tests --world-field-fixtures <dir>; particle-field.lfxp and particle-field.txt next to this script.
 # Requires LIBERAFX_GODOT_TEST_HOOKS.
 

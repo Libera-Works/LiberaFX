@@ -10,8 +10,8 @@ namespace LiberaFx.Unity.Editor
     /// <summary>
     /// #404 Particle Field (#120) from GPU particles in Unity, same expectations as Godot's particle_field_smoke: a GPU and a CPU
     /// system hold the same three particles. Unity gathers the GPU's in a compute pass and reads the grid back, Core gathers the
-    /// CPU's. CPU particles read both at the same places (Color = force, influence): density, velocity, and a custom attribute
-    /// with the velocity's values must agree. The owner is moved and turned, so its transform matters too.
+    /// CPU's. CPU particles read both at the same places (Color = force, influence): density, velocity and a custom attribute
+    /// must agree. The owner is moved and turned: the velocity turns with it, a custom attribute does not.
     /// Fixtures: LiberaFx.Tests --world-field-fixtures DIR; set LIBERAFX_UNITY_WORLD_FIELD_FIXTURES=DIR.
     /// Run LiberaFx.Unity.Editor.LiberaParticleFieldVerification.Run in a dedicated project (no -quit); it exits the Editor.
     /// </summary>

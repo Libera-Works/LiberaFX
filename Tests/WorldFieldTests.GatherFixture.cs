@@ -12,7 +12,7 @@ namespace LiberaFx.Tests;
 internal static partial class WorldFieldTests
 {
     // Reader of the GPU's field, reader of the CPU's field that must say the same.
-    private static readonly (string Gpu, string Cpu)[] GatherPairs = [("GpuDensity", "CpuDensity"), ("GpuVelocity", "CpuVelocity"), ("GpuHeat", "CpuVelocity")];
+    private static readonly (string Gpu, string Cpu)[] GatherPairs = [("GpuDensity", "CpuDensity"), ("GpuVelocity", "CpuVelocity"), ("GpuHeat", "CpuHeat")];
 
     // Particle n (0, 1, 2) stays at First + n * Step with the velocity (n + 1) * Speed. No two lie in the same cell.
     private static readonly double[] First = [.65, .1, -.15], Step = [.6, .2, .25], Speed = [3, -1, .5];
@@ -44,13 +44,15 @@ internal static partial class WorldFieldTests
         GraphNodeSnapshot Field(string name, string system, double channel, params (string Id, object Value)[] more) => Kind(WorldFieldTable.GatherKind, name,
             [("system", system), ("channel", channel), ("extent", new[] { 4d, 4, 4 }), ("cell", 1d), ("fullDensity", 2d), .. more]);
         var graph = Fields([Field("GpuDensity", "Sparks", 0), Field("GpuVelocity", "Sparks", 1), Field("GpuHeat", "Sparks", 2, ("attribute", "Heat")),
-            Field("CpuDensity", "Twin", 0), Field("CpuVelocity", "Twin", 1)]);
+            Field("CpuDensity", "Twin", 0), Field("CpuVelocity", "Twin", 1),
+            Field("CpuHeat", "Twin", 2, ("attribute", "0"), ("attributeWidth", 3d))]);
         foreach (var name in GatherPairs.Select(pair => pair.Gpu).Concat(GatherPairs.Select(pair => pair.Cpu)).Distinct())
             graph = Reader("Read" + name, graph, name, ("force", "x"), ("force", "y"), ("force", "z"), ("influence", null));
         return Staying(graph with { Nodes = [.. graph.Nodes, Twin(), GatherSparks()] });
     }
 
-    // A CPU particle's id begins at 1.
+    // A CPU particle's id begins at 1. Its custom slots 0-2 hold the GPU's Heat: a custom attribute is gathered as it is, while the
+    // velocity turns with the owner, so the two fields differ as soon as an engine test turns the owner.
     private static GraphNodeSnapshot Twin() => System("Twin", (spawn, output, nodes, edges) =>
     {
         var id = Node("CpuParticleId");
@@ -58,9 +60,18 @@ internal static partial class WorldFieldTests
         var along = Node("MultiplyVector3", Parameter("b", "vector3", Step));
         var place = Node("AddVector3", Parameter("b", "vector3", First.Zip(Step, (first, step) => first - step).ToArray()));
         var speed = Node("MultiplyVector3", Parameter("b", "vector3", Speed));
-        nodes.AddRange([id, number, along, place, speed]);
+        var lanes = Node("BreakVector3");
+        nodes.AddRange([id, number, along, place, speed, lanes]);
         edges.AddRange([new(id.Id, number.Id, "a", "value"), new(number.Id, along.Id, "a"), new(along.Id, place.Id, "a"), new(place.Id, output.Id, "position"),
-            new(number.Id, speed.Id, "a"), new(speed.Id, output.Id, "velocity")]);
+            new(number.Id, speed.Id, "a"), new(speed.Id, output.Id, "velocity"), new(speed.Id, lanes.Id, "a")]);
+        var last = output;
+        foreach (var (lane, slot) in new[] { ("x", 0), ("y", 1), ("z", 2) })
+        {
+            var write = Node("CpuParticleCustomWrite", Parameter("slot", "int", slot));
+            nodes.Add(write);
+            edges.AddRange([new(last.Id, write.Id, "signal", "then"), new(lanes.Id, write.Id, "value", lane)]);
+            last = write;
+        }
     }, (_, _, _, _) => { }, burst: 3);
 
     private static GraphNodeSnapshot GatherSparks()

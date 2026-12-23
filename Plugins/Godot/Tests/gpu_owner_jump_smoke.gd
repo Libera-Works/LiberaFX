@@ -4,13 +4,15 @@ const GpuParticles := preload("res://gpu_particles.generated.gd")
 
 # #404 Owner Discontinuity (#128) in a GPU particle, same expectations as Unity's LiberaGpuOwnerJumpVerification: the particle
 # keeps Color = (jumps so far, Kind, Distance, 1), Velocity = Offset and Position = the point (1, 2, 3) moved by the Delta Matrix.
-# The expected values are worked out here from the two transforms; Godot (x, y, z) is effect (x, y, -z).
+# The expected values are worked out here from the two transforms; Godot (x, y, z) is effect (x, y, -z). Inside an effect every
+# position counts from where the owner stood when it began (docs/site/large-worlds.md), so the Delta Matrix moves such a point.
 # A jump comes from report_owner_discontinuity, from report_owner_jump and from a new parent; an ordinary move is none.
 # Fixtures: LiberaFx.Tests --emitter-delta-fixtures <dir>; owner-jump.lfxp next to this script. Requires LIBERAFX_GODOT_TEST_HOOKS.
 
 const REATTACH := -1
 var player: Variant
 var jumps := 0
+var begin := Vector3() # the owner's place when the effect began
 
 
 func _initialize() -> void:
@@ -34,6 +36,7 @@ func run() -> void:
 	var holder := Node3D.new()
 	holder.transform = Transform3D(Basis(Vector3.UP, 0.3), Vector3(1, 0.5, -1))
 	root.add_child(holder)
+	begin = holder.position
 	player = ClassDB.instantiate("LiberaFxEffect")
 	holder.add_child(player)
 	if not check(player._play_package(bytes) == 0, "Play owner-jump: " + player.get_gpu_error()):
@@ -89,13 +92,13 @@ func says(label: String, kind: int, from: Transform3D, to: Transform3D) -> bool:
 		var offset := GpuParticles.velocity(state, index)
 		var moved := GpuParticles.position(state, index)
 		var wanted_offset := effect_space(to.origin - from.origin)
-		var wanted_moved := effect_space(to * (from.affine_inverse() * effect_space(Vector3(1, 2, 3))))
+		var wanted_moved := effect_space(to * (from.affine_inverse() * (begin + effect_space(Vector3(1, 2, 3)))) - begin)
 		print("OBS: ", label, ": color ", color, " offset ", offset, " / ", wanted_offset, " moved ", moved, " / ", wanted_moved)
 		return (check(color.x == jumps, "%s: %d jumps, not %s" % [label, jumps, color.x])
 			and check(color.y == kind, "%s: kind %d, not %s" % [label, kind, color.y])
 			and check(absf(color.z - wanted_offset.length()) < 1e-3, "%s: distance %s, not %s" % [label, wanted_offset.length(), color.z])
 			and check((offset - wanted_offset).length() < 1e-3, "%s: offset %s, not %s" % [label, wanted_offset, offset])
-			and check((moved - wanted_moved).length() < 1e-3, "%s: the Delta Matrix moves the point to %s, not %s" % [label, wanted_moved, moved]))
+			and check((moved - wanted_moved).length() < 1e-3, "%s: the Delta Matrix should move the point to %s, not to %s" % [label, wanted_moved, moved]))
 	return check(false, label + ": a GPU particle is alive")
 
 

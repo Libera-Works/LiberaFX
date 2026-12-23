@@ -10,7 +10,8 @@ namespace LiberaFx.Unity.Editor
     /// <summary>
     /// #404 Owner Discontinuity (#128) in a GPU particle, same expectations as Godot's gpu_owner_jump_smoke: the particle keeps
     /// Color = (jumps so far, Kind, Distance, 1), Velocity = Offset and Position = the point (1, 2, 3) moved by the Delta Matrix.
-    /// The expected values are worked out here from the two transforms; Unity's axes are the effect's.
+    /// The expected values are worked out here from the two transforms; Unity's axes are the effect's. Inside an effect every position
+    /// counts from where the owner stood when it began (docs/site/large-worlds.md), so the Delta Matrix moves such a point.
     /// A jump comes from ReportOwnerDiscontinuity, from ReportOwnerJump and from a new parent; an ordinary move is none.
     /// Fixtures: LiberaFx.Tests --emitter-delta-fixtures DIR; set LIBERAFX_UNITY_EMITTER_DELTA_FIXTURES=DIR.
     /// Run LiberaFx.Unity.Editor.LiberaGpuOwnerJumpVerification.Run in a dedicated project (no -quit); it exits the Editor.
@@ -24,6 +25,7 @@ namespace LiberaFx.Unity.Editor
         static Transform holder;
         static int step, stepFrame, jumps, kind;
         static Matrix4x4 from, to;
+        static Vector3 begin; // the owner's place when the effect began
         static bool nextIsNow; // the new transform is the owner's own
         static string label, report = "";
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "gpu-owner-jump-verification.txt");
@@ -57,6 +59,7 @@ namespace LiberaFx.Unity.Editor
                 asset.SetPackageBytes(bytes);
                 holder = new GameObject("Owner jump holder").transform;
                 holder.SetPositionAndRotation(new Vector3(1, .5f, 1), Quaternion.Euler(0, 17, 0));
+                begin = holder.position;
                 var owner = new GameObject("Owner jump");
                 owner.transform.SetParent(holder, false);
                 owner.SetActive(false);
@@ -131,7 +134,7 @@ namespace LiberaFx.Unity.Editor
             Require(alive.Length > 0, "A GPU particle is alive.");
             Vector4 color = alive[0].Color;
             var offset = (Vector3)(to.GetColumn(3) - from.GetColumn(3));
-            var moved = (to * from.inverse).MultiplyPoint3x4(new Vector3(1, 2, 3));
+            var moved = (to * from.inverse).MultiplyPoint3x4(begin + new Vector3(1, 2, 3)) - begin;
             report += $"{label}: color {color:F5} offset {alive[0].Velocity:F5} / {offset:F5} moved {alive[0].Position:F5} / {moved:F5}\n";
             Require(color.x == jumps, $"{label}: {jumps} jumps, not {color.x}");
             Require(color.y == kind, $"{label}: kind {kind}, not {color.y}");
