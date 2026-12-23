@@ -776,6 +776,8 @@ public partial class GpuWorkspaceView : UserControl
             name => Set(new() { PointSet = name, Picked = current.Pick }), pick => Set(new() { PointSet = current.PointSet, Picked = pick }),
             (root, name, pick) => vm.WithSpawnShape(root, flow.Id, new() { PointSet = name, Picked = pick ?? current.Pick }), () => !vm.Graph.IsReadOnly, Others);
         panel.Children.Add(new LiberaFx.Views.Graph.EmitShapeEditor(vm.Graph, target));
+        if (current.PointSet is { } shape)
+            panel.Children.Add(new LiberaFx.Views.Graph.PointSetPicture(() => vm.Graph.ReferencedPointSet(shape)) { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left });
         panel.Children.Add(new TextBlock
         {
             Text = LocalizationService.Shared.Get("Gpu.EmitterShapeHelp"),

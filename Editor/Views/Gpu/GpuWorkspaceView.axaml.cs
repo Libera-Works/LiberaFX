@@ -80,6 +80,13 @@ public partial class GpuWorkspaceView : UserControl
         public bool IsHovered;
         public Point OutputAnchor;
         public TextBlock? Footer;
+        public PointSetPicture? PointSet;
+        public void ShowPointSet(bool open)
+        {
+            if (PointSet is not { Parent: Control row } picture) return;
+            row.IsVisible = open;
+            picture.Fold!.IsChecked = open;
+        }
         public readonly Point[] InputAnchors = new Point[inputs.Length];
         /// <summary>The card this is a pin of (#360, an output of a Graph Group): it has no place of its own.</summary>
         public NodeVisual? Card;

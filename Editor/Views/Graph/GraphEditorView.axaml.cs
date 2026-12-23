@@ -121,10 +121,14 @@ public partial class GraphEditorView : UserControl
     private GraphWorkspaceViewModel? _observedGraph;
     private readonly HashSet<GraphNodeViewModel> _observedNodes = [];
     private readonly CardGraphPictures _pictures = new();
+    private readonly CardReferencePictures _references;
+    internal CardReferencePictures ReferencePictures => _references;
     internal const string ClipboardPrefix = "LIBERA-FX-GRAPH-1\n";
     public GraphEditorView()
     {
         InitializeComponent();
+        // A view of its own may lie over the canvas, for a layer or a particle.
+        _references = new(() => GraphScrollViewer.IsEffectivelyVisible ? SceneLayer.VisibleArea.Translate(-_graphOrigin) : null);
         GraphCanvas.RenderTransform = _graphScale;
         SceneLayer.GraphOrigin = _graphOrigin;
         ConnectionLayer.GraphOrigin = _graphOrigin;
@@ -198,6 +202,7 @@ public partial class GraphEditorView : UserControl
     {
         ObserveSpecializedWorkspaces(subscribe);
         _pictures.Attach(subscribe ? DataContext as GraphWorkspaceViewModel : null);
+        _references.Attach(subscribe ? DataContext as GraphWorkspaceViewModel : null);
         if (_observedGraph is not null)
         {
             _observedGraph.FrameSelectionRequested -= OnFrameSelectionRequested;

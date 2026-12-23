@@ -45,13 +45,15 @@ public static class ReferencedResources
     /// The cards of <paramref name="level"/>, a graph of <paramref name="document"/>, with what each shows: a Procedural
     /// Texture, Material or Model its own result; other cards the results wired to them and the Point Sets they name.
     /// </summary>
-    public static IReadOnlyDictionary<Guid, IReadOnlyList<ReferencedResource>> Of(GraphSnapshot document, GraphSnapshot level)
+    public static IReadOnlyDictionary<Guid, IReadOnlyList<ReferencedResource>> Of(GraphSnapshot document, GraphSnapshot level) => OfLevel(level, new PointSets(document).Find);
+
+    /// <summary>The same with another way to find a Point Set by its name.</summary>
+    internal static IReadOnlyDictionary<Guid, IReadOnlyList<ReferencedResource>> OfLevel(GraphSnapshot level, Func<string, ReferencedResource> pointSet)
     {
         level = WithoutReroutes(level);
         var nodes = new Dictionary<Guid, GraphNodeSnapshot>();
         foreach (var node in level.Nodes) nodes.TryAdd(node.Id, node);
         var incoming = level.Connections.ToLookup(edge => edge.TargetNodeId);
-        var points = new PointSets(document);
         var found = new Dictionary<Guid, IReadOnlyList<ReferencedResource>>();
         foreach (var node in nodes.Values)
         {
@@ -61,7 +63,7 @@ public static class ReferencedResources
             {
                 shown.AddRange(incoming[node.Id].Select(edge => nodes.GetValueOrDefault(edge.SourceNodeId)).OfType<GraphNodeSnapshot>().DistinctBy(source => source.Id)
                     .Where(source => IsProcedural(source) || IsEngine(source)).Select(source => IsProcedural(source) ? Result(source, nodes, incoming) : Engine(source)));
-                shown.AddRange(PointSetNames(node).Select(points.Find));
+                shown.AddRange(PointSetNames(node).Select(pointSet));
             }
             if (shown.Count > 0) found[node.Id] = shown;
         }

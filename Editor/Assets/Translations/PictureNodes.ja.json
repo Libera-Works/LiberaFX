@@ -1,4 +1,5 @@
 {
+  "PictureNodes.Reference.Fold": "この種類のノードが使っているものの小さな絵を出す・隠す",
   "PictureNodes.Reference.NoPoints": "ここでは点を作れません。",
   "PictureNodes.Reference.NotFound": "見つかりません",
   "PictureNodes.Reference.Unfinished": "元がまだありません",

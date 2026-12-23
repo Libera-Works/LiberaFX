@@ -16,7 +16,8 @@ internal static class CardSize
         public double Output(string? id) => Outputs.GetValueOrDefault(id ?? "", 58);
     }
 
-    public static Card Of(GraphNodeSnapshot node, IReadOnlySet<string> wiredInputs, IReadOnlySet<string> wiredOutputs)
+    /// <param name="pictures">The height of the row with the pictures of what the card refers to (#363), 0 when it is folded; null without one.</param>
+    public static Card Of(GraphNodeSnapshot node, IReadOnlySet<string> wiredInputs, IReadOnlySet<string> wiredOutputs, double? pictures = null)
     {
         if (GraphNodeDefinition.Find(node.Kind) is not { } found) return new(300, 200, new Dictionary<string, double>(), new Dictionary<string, double>());
         var definition = GroupBoundarySchema.Effective(SpawnableGroupSchema.Effective(
@@ -55,14 +56,14 @@ internal static class CardSize
         extra += 8 * Math.Max(0, inputs.Count(port => port.Id.StartsWith("cpu:", StringComparison.Ordinal)) - 2);
         // An image node with a name of its own shows its kind below it (20), and may have the mark that says how often it runs (16).
         if (node.Kind.Value.StartsWith("Image", StringComparison.Ordinal) && !ProceduralPixelGraph.IsResult(node.Kind) && node.Name != definition.Name) extra += 36;
-        var height = Math.Max(y, top + Math.Max(1, outputs.Length) * Row) + Header - 58 + (constant ? 50 : 0) + extra;
+        var height = Math.Max(y, top + Math.Max(1, outputs.Length) * Row) + Header - 58 + (constant ? 50 : 0) + extra + (pictures ?? 0);
 
         static double Names(IEnumerable<string> names) => names.Select(name => name.Length * 7.5 + 32).DefaultIfEmpty(0).Max();
         var left = definition.InputPorts is null ? 77 : Names(inputs.Select(port => port.Name));
         var right = definition.OutputPorts is null ? 77 : Names(outputs.Select(port => port.Name));
         var needed = left > 0 && right > 0 ? Math.Max(left, right) * 2 + 28 : left + right + 28;
         if (field > 0 && right > 0) field += right + 20;
-        var header = 16 + Math.Clamp(node.Name.Length * 7.8 + 12, 64, 180) + 58 + 56 + (parameters.Length > 0 && !constant ? 30 : 0) + (advanced ? 76 : 0);
+        var header = 16 + Math.Clamp(node.Name.Length * 7.8 + 12, 64, 180) + 58 + 56 + (parameters.Length > 0 && !constant ? 30 : 0) + (advanced ? 76 : 0) + (pictures is null ? 0 : CardPictures.PictureRow.Button);
         if (node.ChildGraph is null) header -= 58 + 56;
         var width = Math.Clamp(Math.Ceiling(Math.Max(needed, field)), Math.Max(!constant && fields ? 280 : 240, Math.Max(minWidth, Math.Max(field, header))), 620);
         return new(width, height, inputPins, outputPins);

@@ -368,7 +368,7 @@ public sealed partial class LayerFlowView : UserControl
             BorderThickness = new Thickness(selected ? 2 : 1),
             BorderBrush = selected ? ThemeBrush("EffectSelectionBorderBrush") : ThemeBrush("EffectBorderBrush"),
             Background = ThemeBrush(node.IsNotDrawn ? "EffectNodeNotDrawnBrush" : "EffectSurfaceBrush"),
-            Child = body,
+            Child = graph.IsAttributeLayer ? body : WithPointSet(graph, node, body),
             Tag = node
         };
         LiberaFx.Views.Controls.NotDrawnSurface.SetIsGrey(card, node.IsNotDrawn);
@@ -549,6 +549,19 @@ public sealed partial class LayerFlowView : UserControl
     }
 
     // The node's name-like setting (Field name, Source name, Topology name) and its tags.
+    // #363: a Field derived from a Point Set shows it beside its texts; the card keeps its height.
+    private static Control WithPointSet(GraphWorkspaceViewModel graph, GraphNodeViewModel node, StackPanel body)
+    {
+        if (Services.CardPictures.ReferencedResources.PointSetNames(node.ValuesOnly) is not [var name, ..]) return body;
+        var picture = new Viewbox
+        {
+            Height = 44, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+            Child = new PointSetPicture(() => graph.ReferencedPointSet(name), named: false)
+        };
+        Grid.SetColumn(picture, 1);
+        return new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { body, picture } };
+    }
+
     private static string Summary(GraphWorkspaceViewModel graph, GraphNodeViewModel node)
     {
         if (graph.IsParticleTopologyGraph && node.Definition.Kind == TopologyLayer.SourceKind)

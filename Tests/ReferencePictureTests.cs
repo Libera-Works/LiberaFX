@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
@@ -28,6 +29,7 @@ internal static class ReferencePictureTests
         Logos();
         Work();
         Setting();
+        Cards(output);
         if (output is not null) Sheet(output);
         Console.WriteLine("Reference pictures passed: wires, reroutes and names, one drawing for each source, only after an edit, folding.");
     }
@@ -267,6 +269,79 @@ internal static class ReferencePictureTests
         settings.OpaqueSingleValues = false;
         var again = new NodePictureSettingsService(path);
         Require(!again.IsOpen("PointSetSample", true) && !again.OpaqueSingleValues && again.IsOpen("PointSetInfo", true), "Folding is kept for each kind, beside the other setting.");
+    }
+
+    // The real cards: which rows are open, folding by kind, pictures only in view, and grey and half transparent cards.
+    private static void Cards(string? output)
+    {
+        _ = new ThemeSettingsService();
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        graph.InitializeFromSnapshot(ParticleSamples.Create("CpuLogoMorph"));
+        var view = new GraphEditorView { DataContext = graph };
+        var window = new Window { Width = 1600, Height = 1000, Content = view };
+        window.Show();
+        void Pump(Func<bool> until)
+        {
+            var end = DateTime.UtcNow.AddSeconds(60);
+            do { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); if (until()) return; Thread.Sleep(5); } while (DateTime.UtcNow < end);
+        }
+        GraphNodeViewModel[] Kind(string name) => [.. graph.Nodes.Where(node => node.Definition.TypeName == name || node.Definition.Kind.Value == name)];
+        ReferencePictureView[] Shown(GraphNodeViewModel node) => [.. view.GetVisualDescendants().OfType<GraphNodeView>().Where(card => card.DataContext == node)
+            .SelectMany(card => card.GetVisualDescendants().OfType<ReferencePictureView>()).Where(item => item.IsEffectivelyVisible)];
+        void Save(string name)
+        {
+            if (output is null) return;
+            Directory.CreateDirectory(output);
+            using var bitmap = new RenderTargetBitmap(new PixelSize(1600, 1000));
+            bitmap.Render(view);
+            bitmap.Save(Path.Combine(output, name + ".png"), PngBitmapEncoderOptions.Default);
+        }
+        var settings = NodePictureSettingsService.Shared;
+        try
+        {
+            graph.EnterLayer(GraphLayer.Effect);
+            Pump(() => graph.Nodes.Count > 0 && Kind("ProceduralTexture").All(node => node.References is [{ Picture: not null }]));
+            view.FrameAll();
+            var (texture, material, particle) = (Kind("ProceduralTexture").Single(), Kind("ProceduralMaterial").Single(), Kind("CpuParticle").Single());
+            Pump(() => material.References is [{ Picture: not null }]);
+            Require(texture is { ShowsReferences: true, References: [{ Picture: not null, ShowsName: false }] } && Shown(texture).Length == 1, "The card that makes a texture shows it.");
+            Require(particle is { HasReferences: true, ShowsReferences: false, References: [{ Picture: null }] } && Shown(particle).Length == 0, "A card with only a wire is folded, and nothing is drawn for it.");
+            particle.ReferencesOpen = true;
+            Pump(() => particle.References[0].Picture is not null);
+            Require(Shown(particle).Length == 1 && particle.References[0].Name == material.Name, "Opened, it shows the material that is wired to it, with its name.");
+            Save("cards-effect");
+            texture.ReferencesOpen = false;
+            Pump(() => Shown(texture).Length == 0);
+            Require(!texture.ShowsReferences && material.ShowsReferences && Shown(texture).Length == 0, "Folding is for the cards of one kind.");
+            particle.ReferencesOpen = texture.ReferencesOpen = true;
+            material.IsFaded = true;
+            particle.NotDrawn = new(new RendererJudge([]), null, new(1, default, default));
+            Pump(() => Shown(material).Length == 1);
+            Require(Shown(material)[0].GetVisualAncestors().OfType<Control>().Any(item => item.Opacity < 1), "The picture on a half transparent card is half transparent.");
+            Require(Shown(particle)[0].GetVisualDescendants().OfType<Border>().First().Opacity < 1, "The picture on a grey card is weak.");
+            Save("cards-states");
+            material.IsFaded = false;
+            particle.NotDrawn = null;
+            graph.EnterGraph(particle);
+            graph.EnterGraph(graph.Nodes.Single(node => node.Definition.TypeName == "CpuParticleSpawn"));
+            Pump(() => Kind("PointSetSample") is { Length: 2 } both && both.All(node => node.References.Count == 1));
+            view.FrameAll();
+            Pump(() => Kind("PointSetSample").All(node => node.References[0].Picture is not null));
+            Require(Kind("PointSetSample").Select(node => node.References[0].Name).Order().SequenceEqual(["LogoA", "LogoB"]) && Kind("PointSetSample").All(node => Shown(node).Length == 1),
+                "A card that names a Point Set shows its points at once.");
+            Save("cards-points");
+            var sample = Kind("PointSetSample")[0];
+            graph.SetParameter(sample, "pointSet", JsonSerializer.SerializeToElement("Nobody"));
+            Pump(() => sample.References is [{ Text.Length: > 0 }]);
+            Require(sample.References is [{ Picture: null, Name: "Nobody" } missing] && missing.Text == LocalizationService.Shared.Get("PictureNodes.Reference.NotFound"), "A wrong name says so in the place of the picture.");
+            Save("cards-missing");
+        }
+        finally
+        {
+            foreach (var kind in new[] { "ProceduralTexture", "CpuParticle" }) settings.SetOpen(kind, kind == "ProceduralTexture");
+            window.Close();
+        }
+        Require(view.ReferencePictures.Pictures is null, "A closed view draws nothing.");
     }
 
     // The pictures of the samples side by side, to look at.

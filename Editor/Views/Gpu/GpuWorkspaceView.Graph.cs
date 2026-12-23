@@ -278,6 +278,7 @@ public partial class GpuWorkspaceView : UserControl
                     IsVisible = n.Op != GpuOp.Reroute
                 };
                 panel.Children.Add(footer);
+                var pointSet = GpuGraphLayout.ShowsPointSet(n) ? AddPointSetPicture(n, title, header, panel) : null;
 
                 var border = new Border
                 {
@@ -287,7 +288,7 @@ public partial class GpuWorkspaceView : UserControl
                     BorderThickness = new Thickness(2), Tag = n.Id, Cursor = new Cursor(StandardCursorType.SizeAll)
                 };
                 var visual = new NodeVisual(n, border, title, output, inputs, outputLabel, destinationLabel, inputLabels)
-                { CanvasOrigin = _viewport.Origin, Footer = footer };
+                { CanvasOrigin = _viewport.Origin, Footer = footer, PointSet = pointSet };
                 border.RenderTransform = visual.Translation;
                 _nodeVisuals.Add(n.Id, visual);
                 foreach (var (pin, _, dot, label) in groupOutputs)
@@ -334,6 +335,7 @@ public partial class GpuWorkspaceView : UserControl
             var visual = _nodeVisuals[n.Id];
             visual.Model = n;
             visual.Title.Text = NodeDisplayName(n);
+            visual.PointSet?.Refresh();
             if (n.Op == GpuOp.Group) { RefreshGroupCard(vm, visual); continue; }
             if (n.Op == GpuOp.Variable) visual.Footer!.Text = VariableSummary(k, n);
             var targets = destinations[n.Id].Select(wire =>

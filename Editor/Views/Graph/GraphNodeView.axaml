@@ -48,7 +48,7 @@
                 AutomationProperties.HelpText="{Binding DiagnosticToolTip}"
                 BorderThickness="2"
                 CornerRadius="4">
-            <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto"
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto"
                   Background="Transparent"
                   PointerPressed="OnHeaderPointerPressed"
                   PointerMoved="OnHeaderPointerMoved"
@@ -113,6 +113,16 @@
                                         <TextBlock Text="▾" IsVisible="{Binding IsDetailsExpanded}"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Grid>
+                                </ToggleButton>
+                            </viewsControls:LazyPart>
+                            <viewsControls:LazyPart DockPanel.Dock="Right" When="{Binding HasReferences}">
+                                <ToggleButton x:Name="ReferencesToggle"
+                                              MinWidth="24" MinHeight="24" Width="24" Height="24" Padding="0" Margin="6,0,0,0"
+                                              VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                              IsChecked="{Binding ReferencesOpen, Mode=TwoWay}"
+                                              ToolTip.Tip="{DynamicResource Text.PictureNodes.Reference.Fold}"
+                                              AutomationProperties.Name="{DynamicResource Text.PictureNodes.Reference.Fold}">
+                                    <viewsControls:EditorIconView Icon="Image" Width="14" Height="14" Stretch="Uniform" />
                                 </ToggleButton>
                             </viewsControls:LazyPart>
                             <viewsControls:LazyPart DockPanel.Dock="Right" When="{Binding HasAdvanced}">
@@ -473,6 +483,17 @@
                                    FontSize="{DynamicResource EditorSmallFontSize}"
                                    Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                     </StackPanel>
+                </viewsControls:LazyPart>
+                <!-- #363: what the card refers to. Its sizes are in PictureRow. -->
+                <viewsControls:LazyPart Grid.Row="6" When="{Binding ShowsReferences}">
+                    <ItemsControl ItemsSource="{Binding References}" HorizontalAlignment="Center" Margin="8,6,8,8">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="6" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vmGraph:CardReference"><viewsGraph:ReferencePictureView /></DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </viewsControls:LazyPart>
                 <viewsControls:LazyPart Grid.Row="5" When="{Binding IsInlineExpanded}">
                     <Grid RowDefinitions="*,Auto">

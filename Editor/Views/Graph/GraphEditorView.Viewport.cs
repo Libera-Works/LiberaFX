@@ -218,6 +218,7 @@ public partial class GraphEditorView : UserControl
             GraphScrollViewer.Offset.Y / _zoom,
             GraphScrollViewer.Viewport.Width / _zoom,
             GraphScrollViewer.Viewport.Height / _zoom);
+        _references.QueueShow();
     }
 
     private void OnResetZoomClick(object? sender, RoutedEventArgs e)

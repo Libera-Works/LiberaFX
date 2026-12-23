@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:viewsControls="using:LiberaFx.Views.Controls"
+             xmlns:viewsGraph="using:LiberaFx.Views.Graph"
+             xmlns:vmGraph="using:LiberaFx.ViewModels.Graph"
+             x:Class="LiberaFx.Views.Graph.ReferencePictureView"
+             x:DataType="vmGraph:CardReference">
+    <!-- #363: the sizes are those of PictureRow. -->
+    <StackPanel Width="96" ToolTip.Tip="{Binding Tip}">
+        <Border Height="{Binding Height}" CornerRadius="3" ClipToBounds="True" BorderThickness="1" BorderBrush="{DynamicResource EffectBorderBrush}"
+                Background="{x:Static viewsGraph:PointPicture.Background}">
+            <Panel>
+                <viewsControls:ColorSwatch Color="Transparent" IsVisible="{Binding IsOnSquares}" />
+                <Image Source="{Binding Picture}" Stretch="Uniform" AutomationProperties.Name="{Binding Name}" />
+                <viewsControls:EditorIconView Icon="Image" IsVisible="{Binding IsEngine}" Stroke="#C8CDD8" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Text}" Margin="4" TextWrapping="Wrap" TextAlignment="Center" TextTrimming="CharacterEllipsis"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#C8CDD8"
+                           FontSize="{DynamicResource EditorSmallFontSize}" />
+            </Panel>
+        </Border>
+        <TextBlock Text="{Binding Name}" IsVisible="{Binding ShowsName}" Height="18" TextTrimming="CharacterEllipsis" TextAlignment="Center"
+                   FontSize="{DynamicResource EditorSmallFontSize}" Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+    </StackPanel>
+</UserControl>

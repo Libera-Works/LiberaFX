@@ -37,7 +37,9 @@ internal static class SnapshotLayout
     {
         var inputs = edges.ToLookup(edge => edge.TargetNodeId, edge => edge.TargetPortId ?? "");
         var outputs = edges.ToLookup(edge => edge.SourceNodeId, edge => edge.SourcePortId ?? "");
-        return nodes.ToDictionary(node => node.Id, node => CardSize.Of(node, inputs[node.Id].ToHashSet(), outputs[node.Id].ToHashSet()));
+        var pictures = CardPictures.PictureRow.AtFirst(new(nodes, edges));
+        return nodes.ToDictionary(node => node.Id, node => CardSize.Of(node, inputs[node.Id].ToHashSet(), outputs[node.Id].ToHashSet(),
+            pictures.TryGetValue(node.Id, out var row) ? row : null));
     }
 
     /// <summary>The frames of a graph as it stands: each card that lies inside a comment, with that comment.</summary>

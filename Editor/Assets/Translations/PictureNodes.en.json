@@ -1,4 +1,5 @@
 {
+  "PictureNodes.Reference.Fold": "Show or hide the small pictures of what this kind of node uses",
   "PictureNodes.Reference.NoPoints": "The points cannot be made here.",
   "PictureNodes.Reference.NotFound": "Not found",
   "PictureNodes.Reference.Unfinished": "No source yet",
