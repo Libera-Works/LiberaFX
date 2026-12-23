@@ -15,7 +15,7 @@ should be enough. So whatever this memo adds is public API that a game's own pla
 show first that the ID alone is not enough.
 
 How sure each statement is: **[code]** read in this repository or in an engine's source or manual, **[tried]** run,
-**[assumed]** neither. Everything without a mark is a proposal. Stage 1 is built (#402), and "Pop CPU Particle Event" is gone; the rest is not built.
+**[assumed]** neither. Everything without a mark is a proposal. Stage 1 is built (#402), "Pop CPU Particle Event" is gone, and of stage 2 Core and the C interface are built; the rest is not.
 
 ## 1. Is one Signal enough?
 
@@ -79,7 +79,7 @@ better. The CPU Particle's "Event queue size" only limits the Signals into the p
 
 ## 2. The ID and the State Signal
 
-Decided by the user (2026-12-23), not built yet:
+Decided by the user (2026-12-23). Built in Core and the C interface (`StateSignals.h`), not yet in the engines:
 
 - Every Signal carries an ID of the Play.
 - The system itself always tells when an effect is **gone**, **hidden**, **shown**, **paused** or **resumed**, whether anything is wired or not, and
@@ -104,8 +104,10 @@ flame has the same effect ID, so each Signal also says which instance sent it: 0
 - Core has such a number already: each instance gets one when it starts, counted over all groups of the effect and not used
   again within the Play (`scopeTag`). [code] The event only has the group's ID and a number that counts within that group;
   a global Signal has neither. [code]
-- The Output Signal has to be **in the group**. A Signal that the group hands to the graph outside is sent by the effect: 0.
-  The number of a particle's Signal is that of the instance its CPU Particle is in.
+- Put the Output Signal **in the group**: then the number is always there. A Signal that leaves the group by a wire keeps the
+  number too, like the values that the group gives with it (game-api.md §8), as long as it goes to the card at once. When it
+  waits outside, for example in a Delay, it is the effect's own: 0. With one group in another, the inner instance sent it.
+  The number of a particle's Signal is that of the instance its CPU Particle is in. [tested]
 
 **The State Signal.** One event for the whole game: `StateSignal(effect ID, instance, type, reason)`.
 
@@ -135,7 +137,8 @@ flame has the same effect ID, so each Signal also says which instance sent it: 0
 
 **When, and in which order.** With the next frame, never inside the game's own call, so the rule in game-api.md 2.6 needs no
 exception. It also comes while the effect or the game is paused. The object that advances all effects delivers it. Each engine
-has one, and in Core every effect leaves its effect world in one place [code], so the list should be in Core.
+has one. The list is in Core: once per frame it looks at each effect that plays, so the result does not depend on threads, and what
+ends in a handler comes with the next frame.
 
 *While a level goes away* the receiver has to belong to the game, not to the level. The place for the whole game stays, and the
 next frame delivers. In Godot and Unity the object that delivers survives a change of the scene, and runs in a paused game. [code]
@@ -191,8 +194,8 @@ I/O* are enough.
 - **The game stops hard:** it tells its player to stop the sounds of this ID, or leaves it to Gone.
 - **The place while it plays:** the receiver finds the effect by its ID and follows it like any other object.
 - **One per group instance** (many flames in one playing effect): the same with one Signal at the start of the group.
-  **The Output Signal has to be inside the group.** Outside it, it is sent by the effect with the number 0, and the flames
-  cannot be told apart. The receiver remembers the sound under effect
+  **The Output Signal has to be inside the group.** Outside it, a Signal can lose its number (after a Delay, for example), and
+  the flames cannot be told apart. The receiver remembers the sound under effect
   ID and instance number, and Gone with both stops it.
 - **One per particle:** in the first version there is no sure end, because no message comes when a particle dies (decided by the
   user, 2026-12-23). Short sounds such as hits need none. When the end matters, use a group instance for each; the guide says so.

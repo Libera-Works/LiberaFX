@@ -210,7 +210,7 @@ namespace LiberaFx.Unity
         [FieldOffset(64)] public ulong ParentInstanceId;
     }
 
-    [StructLayout(LayoutKind.Explicit, Pack = 8, Size = 192)]
+    [StructLayout(LayoutKind.Explicit, Pack = 8, Size = 208)]
     internal unsafe struct NativeGameIoEvent
     {
         [FieldOffset(0)] public fixed byte ContainerId[16];
@@ -223,6 +223,8 @@ namespace LiberaFx.Unity
         [FieldOffset(32)] public fixed double Values[16];
         [FieldOffset(160)] public fixed double Position[3];
         [FieldOffset(184)] public uint Properties;
+        [FieldOffset(192)] public ulong EffectId;
+        [FieldOffset(200)] public ulong InstanceNumber;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -235,6 +237,7 @@ namespace LiberaFx.Unity
         internal fixed double values[16];
         internal fixed double position[3];
         internal uint properties, reserved;
+        internal ulong effectId, instanceNumber;
     }
 
     public static class NativeAbi
@@ -290,11 +293,11 @@ namespace LiberaFx.Unity
                 Marshal.OffsetOf<NativeSpawnableHostEvent>(nameof(NativeSpawnableHostEvent.Time)).ToInt32() != 32 ||
                 Marshal.OffsetOf<NativeSpawnableHostEvent>(nameof(NativeSpawnableHostEvent.Seed)).ToInt32() != 40 ||
                 Marshal.OffsetOf<NativeSpawnableHostEvent>(nameof(NativeSpawnableHostEvent.SignalNodeId)).ToInt32() != 48 ||
-                Marshal.SizeOf<NativeGameIoEvent>() != 192 ||
+                Marshal.SizeOf<NativeGameIoEvent>() != 208 ||
                 Marshal.OffsetOf<NativeGameIoEvent>(nameof(NativeGameIoEvent.Values)).ToInt32() != 32 ||
                 Marshal.OffsetOf<NativeGameIoEvent>(nameof(NativeGameIoEvent.Position)).ToInt32() != 160 ||
                 Marshal.OffsetOf<NativeGameIoEvent>(nameof(NativeGameIoEvent.Properties)).ToInt32() != 184 ||
-                Marshal.SizeOf<NativeGlobalSignal>() != 200 ||
+                Marshal.SizeOf<NativeGlobalSignal>() != 216 ||
                 Marshal.OffsetOf<NativeGlobalSignal>(nameof(NativeGlobalSignal.values)).ToInt32() != 40)
                 throw new TypeLoadException("LiberaFx POD layout does not match the native C ABI.");
         }

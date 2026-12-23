@@ -202,6 +202,40 @@ libera_effect_world_set_global_io(world, globals);                    /* 1 つ�
 
 `LiberaGameIoEvent` と `LiberaGlobalSignal` の `position[3]` は、[Signal が送られた位置](game-io.md#signal-position)です。エフェクトの座標での絶対位置で、インスタンスの原点も含みます。World Position と同じように、エンジンの座標に変換してください。
 
+### どのエフェクトのものか、もう無いのか {#state-signals}
+
+`LiberaGameIoEvent` と `LiberaGlobalSignal` には、送り主を示す番号が 2 つあります。
+
+- `effectId` は、エフェクトの 1 回の Play を表します。プログラムが動いている間、同じ番号は二度と使われません。準備済みのホストをもう一度再生したときも、新しい番号になります。ホストの番号は `libera_spawnable_host_effect_id` で分かります。
+- `instanceNumber` は、Signal を送った Spawnable Group のインスタンスを表します。エフェクトのすべてのグループを通した番号です。`0` はエフェクト自身です。グループの外に出た Signal がそのまま Output Signal に届くときは、番号も付いてきます。グループの外で待つと（Delay など）、`0` になります。
+
+`StateSignals.h` は、これらのエフェクトに何が起きたかをゲームに知らせます。グラフにノードは要りません。動いているゲームごとにストアを 1 つ作り、Play が始まるときに各ホストへ渡します。
+
+```c
+LiberaStateSignalsHandle states;
+libera_state_signals_create(&states);
+libera_state_signals_set_heard(states, 1); /* 聞く相手がいる間だけ。いなければ何も作られません */
+libera_spawnable_host_set_state_signals(host, states);
+
+/* 1 フレームに 1 回、advance の後に。ゲームの一時停止中も呼びます */
+libera_state_signals_collect(states);
+/* 1. libera_state_signals_next_state を、無くなるまで */
+/* 2. エフェクトの Signal（エフェクト自身のものとグローバルのもの） */
+/* 3. libera_state_signals_next_gone を、無くなるまで */
+```
+
+| 種類 | いつ |
+| --- | --- |
+| `LIBERA_STATE_GONE` | Play が終わったとき、またはその中のインスタンスが 1 つ終わったとき。1 回だけ届き、その後に同じ ID のものは届きません。 |
+| `LIBERA_STATE_HIDDEN`、`_SHOWN` | エフェクト全体が、ゲームか予算によって描かれなくなったとき、また描かれるようになったとき。 |
+| `LIBERA_STATE_PAUSED`、`_RESUMED` | エフェクト自身の時間が止まったとき、また進み始めたとき。 |
+
+- **知らないものは無視する。** 後のバージョンで、種類や理由が増えることがあります。
+- **理由。** Gone には理由が付きます。自然に終わった、止められた、置かれていたオブジェクトが無くなった、続けられなくなった、切られた（インスタンスだけ）のどれかです。まだ動いているホストを解放するときは、その前に `libera_spawnable_host_end_play` で理由を伝えます。呼ばなければ、オブジェクトが無くなったことになります。すでに止まった、終わった、または続けられなくなったホストの理由は変わりません。
+- **インスタンス。** Signal を送ったことのあるインスタンスだけが知らされます。エフェクト全体が無くなるときは、インスタンス番号 `0` の Gone が 1 つだけ届き、中のものすべてを表します。
+- **エンジンだけが知っていること。** エフェクトを置いたオブジェクトが隠れていること、ゲームが一時停止したので advance していないことは、`libera_spawnable_host_set_owner_state` で伝えます。
+- **ID からエフェクトへ。** `libera_state_signals_find` はホストを返します。Play が終わった後は 0 です。
+
 ### Signal と一緒に届く出力プロパティ {#signal-properties}
 
 [出力Signal と一緒に届いた出力プロパティ](game-io.md#signal-properties)は、イベントから名前で読みます。

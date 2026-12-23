@@ -99,6 +99,9 @@ struct NamedIo::Impl {
     std::array<double, 3> origin{};
     const NamedIoTravel* travelling = nullptr;
     const double* ownerPlace = nullptr;
+    // #352: the instance whose Signal runs in the effect's graph now (0: none), and whether an Output Signal left with it.
+    std::uint64_t sendingInstance = 0;
+    bool instanceSent = false;
 
     explicit Impl(Instance& value) : instance(value), travellingCount(0), growing(0), silent(0), global(0) {}
 
@@ -158,7 +161,12 @@ struct NamedIo::Impl {
         event.width = layout.width;
         event.isColor = layout.isColor;
         if (place) std::copy_n(place, 3, event.position);
-        if (port.kind == NamedIoKind::OutputSignal) event.properties = openProperties();
+        if (port.kind == NamedIoKind::OutputSignal)
+        {
+            event.properties = openProperties();
+            event.instance = sendingInstance;
+            instanceSent = true;
+        }
         if (values)
         {
             for (auto lane = 0u; lane < layout.width; ++lane)

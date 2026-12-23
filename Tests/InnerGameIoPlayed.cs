@@ -326,6 +326,8 @@ internal static class InnerGameIoPlayed
         public byte Kind, Width, IsColor, Reserved;
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public double[] Values;
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 3)] public double[] Position;
+        public uint Properties, Reserved2;
+        public ulong Effect, InstanceNumber;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]

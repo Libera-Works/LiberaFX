@@ -7,6 +7,7 @@
 #include "liberafx/engine/Host/LbGameTags.h"
 #include "liberafx/engine/Host/LbGeneratorPool.h"
 #include "liberafx/engine/Host/LbNamedIo.h"
+#include "liberafx/engine/Host/LbStateSignals.h"
 #include "liberafx/engine/Renderer/LbPostProcess.h"
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/PointSets/LbBonePoints.h"
@@ -618,6 +619,20 @@ public:
     // The end of a pause: the global Signals that came while nothing advanced this host pass by unheard. Only for a host with
     // a store of its own; a shared EffectWorld leaves out who does not advance. Between advances.
     void skipGlobalSignals() noexcept;
+    std::uint64_t sender() const noexcept;
+    // #352 (LbStateSignals.h, docs/design/sound.md §2): the ID of this Play, on every event that the game gets. It is never
+    // used again while the program runs: a prepared host has a new one for each Play.
+    std::uint64_t effectId() const noexcept;
+    // Where the game learns that this Play is gone, hidden or paused: given when it begins, until it is over. Null: nowhere,
+    // without a Gone. Owner thread, between advances, as the three below.
+    Result setStateSignals(std::shared_ptr<StateSignals> signals) noexcept;
+    // What only the engine knows: the object that the effect is on is hidden, and the engine does not advance the effect
+    // because the game paused it. Told besides displayHidden() and frozen(); they change nothing here.
+    void setOwnerHidden(bool hidden) noexcept;
+    void setPaused(bool paused) noexcept;
+    // The Play is over; for this reason, if the host still runs. One that has stopped, finished or failed keeps that reason.
+    // Without the call it is over when the host is destroyed or returns to its pool: then a running one is OwnerGone.
+    void endPlay(GoneReason reason) noexcept;
     // Whether its package has a global port. An engine makes its store for the first such effect.
     bool usesGlobalGameIo() const noexcept;
     // Its global ports whose type is not the store's: the effect must be exported again.
@@ -627,6 +642,7 @@ private:
     friend class SpawnableHostPool;
     friend class EffectWorld;
     friend struct GlobalGameIoReader;
+    friend class StateSignals;
     NamedIo::GlobalImpl* globalPorts() const noexcept;
     Result advanceWithGlobals(double at, double delta);
     // #289: the world that advanced this host (it keeps the hosts for game-tag operations); the host leaves it when it is

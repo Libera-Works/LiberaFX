@@ -44,6 +44,7 @@ struct GlobalSignalEvent final {
     double values[16]{};
     double position[3]{}; // where it was sent, as NamedIoEvent::position
     std::uint32_t properties = 0; // for GlobalGameIo::signalProperty
+    std::uint64_t effect = 0, instance = 0; // as NamedIoEvent has them; they stay when the effect is gone
 };
 
 // What the store knows of an id.

@@ -206,6 +206,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_global_io_next_signal(LiberaGlobalIoHand
         std::memcpy(outSignal->values, event.values, sizeof(event.values));
         std::memcpy(outSignal->position, event.position, sizeof(event.position));
         outSignal->properties = event.properties;
+        outSignal->effectId = event.effect;
+        outSignal->instanceNumber = event.instance;
         *hasSignal = 1;
         return LIBERA_OK;
     });

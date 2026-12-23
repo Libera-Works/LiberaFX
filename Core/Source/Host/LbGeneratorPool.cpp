@@ -623,6 +623,12 @@ auto GeneratorPool::popSignalEvent(GeneratorSignalEvent &out, double *values) no
     return true;
 }
 
+void GeneratorPool::setSignalSender(std::uint64_t scopeTag) noexcept
+{
+    auto lock = std::lock_guard<std::mutex>(impl_->mutex);
+    impl_->signalSender = scopeTag;
+}
+
 auto GeneratorPool::setSignalOrigin(std::uint32_t origin) noexcept -> void
 {
     auto lock = std::lock_guard<std::mutex>(impl_->mutex);

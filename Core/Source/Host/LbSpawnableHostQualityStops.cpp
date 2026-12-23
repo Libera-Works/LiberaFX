@@ -111,6 +111,7 @@ auto SpawnableHost::Impl::applyQualityStops() -> Result
   if (cpuParticles) cpuParticles->setBudgetStopped(budgetStopped);
   if (qualityStops.empty() && !budgetStopped && templates.empty()) return Result::Ok;
   const auto tier = qualityStopTier();
+  const auto ending = InstanceEnd{*this, GoneReason::SwitchedOff};
   for (auto &state : templates) {
     const auto stopped = budgetStopped || ((state->stoppedTiers >> tier) & 1u) != 0;
     const auto starting = stopped && !state->qualityStopped;

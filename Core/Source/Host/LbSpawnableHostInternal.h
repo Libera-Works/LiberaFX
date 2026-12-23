@@ -9,6 +9,7 @@
 #include "liberafx/engine/Host/LbEffectLifecycle.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "LbRunningList.h"
+#include "LbPlayState.h"
 #include "LbScopeRecord.h"
 #include "LbTicks.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
@@ -308,6 +309,7 @@ struct SpawnableHost::Impl final {
     bool runsOn = false; // #369: over, but a late Signal started its graph again (runInstanceSignal)
     bool onDestroySent = false;
     bool ownerNoticed = false;  // its Owner Destroy has run
+    bool sent = false;          // #352: the game got a Signal with its number, and is told when it is gone
     std::uint32_t children = 0; // #376: running instances this one owns
     // #377: whose Fields this instance reads: the scope tag of the placed effect it is in (its root has its own), or 0 for
     // the effect that the host plays. With it, from the start of that root: when it started (effect time) and where its
@@ -401,6 +403,21 @@ struct SpawnableHost::Impl final {
   // tags), hidden / frozen by the game, the Stop Signal already sent, and the effect world that advanced the host.
   std::vector<std::string> packageGameTags, gameTags;
   bool gameHidden = false, gameFrozen = false;
+  // LbStateSignals.cpp (#352).
+  spawnable_host_detail::PlayState play;
+  GoneReason instanceEnd = GoneReason::Ended; // of the instances that leave now
+  struct InstanceEnd final { // another reason for a while
+    Impl &host;
+    GoneReason before;
+    InstanceEnd(Impl &value, GoneReason reason) noexcept : host(value), before(value.instanceEnd) { host.instanceEnd = reason; }
+    ~InstanceEnd() { host.instanceEnd = before; }
+    InstanceEnd(const InstanceEnd &) = delete;
+    InstanceEnd &operator=(const InstanceEnd &) = delete;
+  };
+  auto endReason() const noexcept -> GoneReason;
+  void passSender(TemplateState *owner, std::uint64_t scopeTag) noexcept;
+  auto markSender(std::uint64_t scopeTag) noexcept -> Result;
+  void tellGone(const InstanceInfo &instance, GoneReason reason) noexcept;
   std::string stopSignalSent;
   EffectWorld *effectWorld = nullptr;
   auto loadGameTags(const json::Value &root) -> Result;
@@ -831,6 +848,7 @@ struct SpawnableHost::Impl final {
     if (leaving->ownerTag && findScope(leaving->ownerTag, ownerState, owner)) {
       --owner->children;
     }
+    tellGone(*leaving, instanceEnd);
     state.instances.erase(leaving);
   }
 

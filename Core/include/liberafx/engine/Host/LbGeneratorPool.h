@@ -38,6 +38,7 @@ struct GeneratorSignalEvent final {
     std::uint8_t nodeId[16]{};
     double time = 0;
     std::uint64_t seed = 0;
+    std::uint64_t sender = 0; // #352: what setSignalSender said when it was sent
 };
 
 // #369: what happens in an instance just before a Signal of its owner's graph runs in it; an error keeps the Signal out.
@@ -228,6 +229,8 @@ public:
     bool popEvent(GeneratorEvent& out) noexcept;
     // values: room for the lanes given to setSignalValues, written when the pool has such values; or null.
     bool popSignalEvent(GeneratorSignalEvent& out, double* values = nullptr) noexcept;
+    // #352: whose Signal runs in the graphs of this pool from now on: the scope tag of an instance of an inner group. 0: none.
+    void setSignalSender(std::uint64_t scopeTag) noexcept;
     // Before the first spawn. lanes: the size of one event's values. origins: each event has one lane more, with the number
     // that setSignalOrigin gave last when the Signal was sent.
     Result setSignalValues(const GeneratorSignalValue* values, std::size_t count, std::size_t lanes, bool origins = false) noexcept;

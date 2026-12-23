@@ -454,6 +454,7 @@ internal static class PastAssetTests
             [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public double[] Values;
             [MarshalAs(UnmanagedType.ByValArray, SizeConst = 3)] public double[] Position;
             public uint Properties, Reserved2;
+            public ulong Effect, InstanceNumber;
         }
         // LiberaCpuParticleSnapshot: id, float position[3], color[4], size[2], reserved (48 bytes).
         [StructLayout(LayoutKind.Sequential, Pack = 8)]

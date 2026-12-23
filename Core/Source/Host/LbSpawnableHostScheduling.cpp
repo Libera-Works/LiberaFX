@@ -790,6 +790,7 @@ auto SpawnableHost::Impl::forceTerminate(const SpawnableScope &scope)
   if (!state) {
     return Result::InvalidHandle;
   }
+  const auto ending = InstanceEnd{*this, instanceEnd == GoneReason::Ended ? GoneReason::Stopped : instanceEnd};
   struct SubtreeItem final {
     TemplateState *state = nullptr;
     GeneratorInstanceId id = 0;

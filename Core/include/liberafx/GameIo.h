@@ -39,6 +39,9 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGameIoEvent {
     double position[3];
     uint32_t properties; /* for libera_spawnable_host_game_io_event_property */
     uint32_t reserved2;  /* 0 */
+    /* libera_spawnable_host_effect_id of the sender, and the instance in it that sent an Output Signal: its number counts
+       over all groups of the effect, unlike instanceId, and stays with the Signal on its way out of the groups. 0: the effect. */
+    uint64_t effectId, instanceNumber;
 } LiberaGameIoEvent;
 /* Configure Game I/O once after instance creation; port descriptors are read
    from the validated bytecode and copied into the owner-thread facade. */
@@ -321,7 +324,8 @@ LIBERA_INTEROP_ASSERT(offsetof(LiberaSpawnableSignalInputBinding, signalTypeId) 
     offsetof(LiberaSpawnableSignalInputBinding, signalNodeId) == 56);
 LIBERA_INTEROP_ASSERT(sizeof(LiberaInstanceOptions) == 48 && offsetof(LiberaInstanceOptions, flags) == 24 &&
     offsetof(LiberaInstanceOptions, timeScale) == 32);
-LIBERA_INTEROP_ASSERT(sizeof(LiberaGameIoEvent) == 192 && offsetof(LiberaGameIoEvent, properties) == 184 &&
+LIBERA_INTEROP_ASSERT(sizeof(LiberaGameIoEvent) == 208 && offsetof(LiberaGameIoEvent, properties) == 184 &&
+    offsetof(LiberaGameIoEvent, effectId) == 192 &&
     LIBERA_INTEROP_ALIGNOF(LiberaGameIoEvent) == 8);
 #endif
 

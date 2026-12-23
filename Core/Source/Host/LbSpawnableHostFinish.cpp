@@ -190,6 +190,7 @@ void SpawnableHost::Impl::dropInstances(double at) noexcept {
     }, &drop);
     for (auto &instance : state->instances) {
       (void)recycleCpuWorld(*state, instance);
+      tellGone(instance, GoneReason::Stopped);
     }
     state->instances.clear();
   }

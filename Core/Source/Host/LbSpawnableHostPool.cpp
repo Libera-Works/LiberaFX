@@ -155,6 +155,9 @@ Result SpawnableHost::resetForPoolReuse() noexcept
     if (host.operationActive) return Result::Busy;
     if (!supportsPoolReuse()) return Result::UnsupportedBinary;
     auto operation=OwnerOperation(host.operationActive);
+    endPlay(host.endReason());
+    host.play.id=PlayState::nextId(); host.play.sender=0; host.play.senders=0;
+    host.play.ownerHidden=host.play.paused=false;
     // #289: a released instance forgets its creation tags, hidden / frozen and Stop Signal, and leaves the effect world.
     host.resetGameState();
     if (host.effectWorld) host.effectWorld->forgetInstance(this);

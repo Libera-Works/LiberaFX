@@ -651,6 +651,8 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
           return fail(result);
         }
         progress = true;
+        const auto *const from = findInstance(state, signal.instanceId);
+        const auto sender = signal.sender ? signal.sender : from ? from->scopeTag : 0; // #352: the innermost instance
         for (auto index = std::size_t{};
              !warmingUp && index < state.program.gameIoPortCount(); ++index) {
           auto port = ProgramGameIoPort{};
@@ -675,7 +677,12 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
             readChildSignalValue(state, signal.instanceId, value, event);
           }
           if (signalProperties()) event.properties = openInstanceProperties(state, signal.instanceId);
+          event.instance = sender;
           childGameEvents.push(event);
+          result = markSender(sender);
+          if (result != Result::Ok) {
+            return fail(result);
+          }
           break;
         }
         result = warmingUp ? Result::Ok
@@ -686,6 +693,17 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
           return fail(result);
         }
         auto ownerContext = OwnerTagOperation(currentOwnerTag, ownerTag);
+        struct Sender final { // #352: what the owner's graph sends to the game now comes from the instance
+          Impl *host;
+          TemplateState *owner = nullptr;
+          ~Sender() { if (host) host->passSender(owner, 0); }
+        } passed{this};
+        auto *ownerInstance = static_cast<InstanceInfo *>(nullptr);
+        if (findScope(ownerTag, passed.owner, ownerInstance)) {
+          passSender(passed.owner, sender);
+        } else {
+          passed.host = nullptr; // nobody hears the Signal
+        }
         struct Values final { // #369: what the Signal carries is there while the owner's graph runs it
           Impl *host;
           ~Values() { if (host) host->endSignalValues(); }
@@ -704,6 +722,12 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
           }
           result = dispatchOwnerSignal(ownerTag, route.targetNodeId.data(),
                                        signal.time);
+          if (result != Result::Ok) {
+            return fail(result);
+          }
+        }
+        if (gameIo && gameIo->impl_->instanceSent) {
+          result = markSender(sender);
           if (result != Result::Ok) {
             return fail(result);
           }

@@ -196,6 +196,40 @@ libera_effect_world_set_global_io(world, globals);                    /* one sto
 
 Every `LiberaGameIoEvent` and `LiberaGlobalSignal` has `position[3]`, in effect coordinates and absolute (the instance origin is included): [where the Signal was sent](game-io.md#signal-position). Convert it to your engine's coordinates as you do for a World Position.
 
+### Which effect it was, and that it is gone {#state-signals}
+
+Every `LiberaGameIoEvent` and `LiberaGlobalSignal` has two numbers that say who sent it:
+
+- `effectId` names one Play of an effect. It is never used again while the program runs, also when a prepared host plays again. `libera_spawnable_host_effect_id` gives it for a host.
+- `instanceNumber` names the instance of a Spawnable Group that sent the Signal, counted over all groups of the effect. `0` is the effect itself. The number stays with a Signal that leaves its group and goes to an Output Signal at once; after a wait outside the group, for example in a Delay, it is `0`.
+
+`StateSignals.h` tells your game what happens to these effects, without a node in the graph. Create one store for each running game, and give it to each host when its Play begins:
+
+```c
+LiberaStateSignalsHandle states;
+libera_state_signals_create(&states);
+libera_state_signals_set_heard(states, 1); /* while somebody listens: otherwise nothing is made */
+libera_spawnable_host_set_state_signals(host, states);
+
+/* once per frame, after the advances, also while the game is paused */
+libera_state_signals_collect(states);
+/* 1. libera_state_signals_next_state until there is none */
+/* 2. the Signals of your effects, their own and the global ones */
+/* 3. libera_state_signals_next_gone until there is none */
+```
+
+| Type | When |
+| --- | --- |
+| `LIBERA_STATE_GONE` | The Play is over, or one instance of it. It comes once, and nothing with this ID comes after it. |
+| `LIBERA_STATE_HIDDEN`, `_SHOWN` | The whole effect is not drawn any more, or again: by the game or by the budget. |
+| `LIBERA_STATE_PAUSED`, `_RESUMED` | The effect's own time stands still, or goes on. |
+
+- **Ignore what you do not know.** Later versions may have more types and reasons.
+- **Reasons.** A Gone has one: ended by itself, stopped, its object is gone, failed, or switched off (instances only). Call `libera_spawnable_host_end_play` before you release a host that still runs, to give the reason. Without it, its object is gone. A host that has stopped, finished or failed keeps its own reason.
+- **Instances.** You hear of an instance only when it had sent a Signal. When the whole effect goes, there is one Gone with the instance number `0` for everything in it.
+- **What only your engine knows.** Tell with `libera_spawnable_host_set_owner_state` that the object of the effect is hidden, or that you do not advance the effect because the game paused it.
+- **From ID to effect.** `libera_state_signals_find` gives the host, or 0 once the Play is over.
+
 ### Output Properties with a Signal {#signal-properties}
 
 Read the [Output Properties that came with an Output Signal](game-io.md#signal-properties) from its event, by name:

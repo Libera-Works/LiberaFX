@@ -257,6 +257,7 @@ public sealed partial class EditorNativeHostSession : IDisposable
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public double[] Values;
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 3)] public double[] Position;
         public uint Properties, Reserved2;
+        public ulong Effect, InstanceNumber;
     }
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int Create(byte[] data, ulong bytes, uint active, ulong memory, uint events, uint budget, out ulong handle);

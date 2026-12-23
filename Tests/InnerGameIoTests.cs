@@ -337,17 +337,20 @@ internal static class InnerGameIoTests
         public double[] Values { get; init; } = [];
         public uint Properties { get; init; }
         public bool IsSignal { get; init; }
+        public ulong Effect { get; init; }
+        public ulong InstanceNumber { get; init; } // #352: over all groups of the effect
     }
 
     internal sealed class Host : IDisposable
     {
         private readonly IntPtr _library = NativeLibrary.Load(Environment.GetEnvironmentVariable("LIBERAFX_NATIVE_TEST_LIBRARY") is { Length: > 0 } path ? path : PreviewNativeLibrary.ResolveLibraryPath());
         private readonly ulong _host;
+        public ulong Handle => _host;
 
         // What the start sent.
         public IReadOnlyList<Heard> Started { get; }
 
-        public Host(SpawnableGroupPackage package, double[]? owner = null, bool ends = false)
+        public Host(SpawnableGroupPackage package, double[]? owner = null, bool ends = false, Action<ulong>? before = null)
         {
             var bytes = SpawnableGroupPackageBinary.Serialize(package with { AutoDestroyWhenIdle = ends });
             Check(Export<Create>("create")(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out _host), "create");
@@ -356,6 +359,7 @@ internal static class InnerGameIoTests
                 var placed = Export<OwnerMatrix>("set_owner_matrix")(_host, [1, 0, 0, owner[0], 0, 1, 0, owner[1], 0, 0, 1, owner[2]]);
                 Check(placed is 7 or 8 ? 0 : placed, "the owner"); // no node reads it, or the root has no ports
             }
+            before?.Invoke(_host);
             Advance(0);
             Started = Events();
         }
@@ -396,7 +400,7 @@ internal static class InnerGameIoTests
             {
                 Check(Export<NextEvent>("next_game_io_event")(_host, out var item, out var has), "next event");
                 if (has == 0) return result;
-                result.Add(new(item.Instance != 0, item.Port, item.Values[0]) { Values = item.Values[..item.Width], Position = item.Position, Properties = item.Properties, IsSignal = item.Kind == 3 });
+                result.Add(new(item.Instance != 0, item.Port, item.Values[0]) { Values = item.Values[..item.Width], Position = item.Position, Properties = item.Properties, IsSignal = item.Kind == 3, Effect = item.Effect, InstanceNumber = item.InstanceNumber });
             }
         }
 
@@ -451,6 +455,7 @@ internal static class InnerGameIoTests
             [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public double[] Values;
             [MarshalAs(UnmanagedType.ByValArray, SizeConst = 3)] public double[] Position;
             public uint Properties, Reserved2;
+            public ulong Effect, InstanceNumber;
         }
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);

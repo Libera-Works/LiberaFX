@@ -2172,6 +2172,11 @@ internal static class Program
             LiberaFx.Tests.ParticleSignalTests.Run();
             return;
         }
+        if (args is ["--state-signals"]) // #352
+        {
+            LiberaFx.Tests.StateSignalTests.Run();
+            return;
+        }
         if (args is ["--signal-positions"])
         {
             LiberaFx.Tests.SignalPositionTests.Run();

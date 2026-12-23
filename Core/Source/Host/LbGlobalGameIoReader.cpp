@@ -73,6 +73,7 @@ auto NamedIo::observeGlobalSignal(void* context, const std::uint8_t nodeId[16]) 
             if (value->isWorld) named_io_detail::shiftWorld(event.values, value->width, impl.origin.data(), 1.0);
         }
         event.properties = impl.openProperties();
+        event.instance = impl.sendingInstance;
         try
         {
             impl.waiting.push_back(event);
@@ -81,6 +82,7 @@ auto NamedIo::observeGlobalSignal(void* context, const std::uint8_t nodeId[16]) 
         {
             return Result::InsufficientWork;
         }
+        impl.instanceSent = true;
         impl.sent->fetch_add(1, std::memory_order_relaxed);
         return Result::Ok;
     }
@@ -118,6 +120,7 @@ auto SpawnableHost::globalPorts() const noexcept -> NamedIo::GlobalImpl*
 
 void SpawnableHost::setGlobalSender(std::uint64_t sender) noexcept
 {
+    impl_->play.sender = sender;
     if (auto* ports = globalPorts()) ports->sender = sender;
 }
 
@@ -532,7 +535,11 @@ void GlobalGameIoReader::collect(SpawnableHost& host)
     auto* ports = host.globalPorts();
     if (!ports || ports->sent != &sent_ || ports->waiting.empty()) return;
     if (host.impl_->signalProperties()) collectProperties(host, ports->waiting);
-    for (auto& event : ports->waiting) event.host = &host;
+    for (auto& event : ports->waiting)
+    {
+        event.host = &host;
+        event.effect = host.impl_->play.id;
+    }
     collected_.insert(collected_.end(), ports->waiting.begin(), ports->waiting.end());
     ports->discard();
 }

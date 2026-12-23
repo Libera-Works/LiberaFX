@@ -804,6 +804,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_next_game_io_event(
               outEvent->values);
     std::copy(std::begin(event.position), std::end(event.position), outEvent->position);
     outEvent->properties = event.properties;
+    outEvent->effectId = event.effect;
+    outEvent->instanceNumber = event.instance;
     *hasEvent = 1;
     return LIBERA_OK;
   });

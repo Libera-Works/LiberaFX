@@ -14,7 +14,7 @@
 namespace liberafx::named_io_detail {
 
 // The events a game has not read yet, first in, first out; the owner makes room (#376). Every prepared effect with outputs has
-// one, so an event is kept in 160 bytes: a Signal's position (#290) is in the lanes that its value does not use, and only
+// one, so an event is kept in 160 bytes: a Signal's sender (#352) and position (#290) are in the lanes that its value does not use, and only
 // a ring whose Signals bring a Matrix has a place of its own for each. What only some rings need is in one allocation.
 class NamedIoEventRing final {
 public:
@@ -105,7 +105,8 @@ public:
     }
 
 private:
-    static constexpr std::size_t kLbSpare = 13; // the first of the three lanes for the position
+    static constexpr std::size_t kLbSpare = 12; // the first of the four lanes: the instance that sent it, and the position
+    using Place = std::array<double, 4>;
 
     struct Entry final {
         NamedIoIdentity identity{};
@@ -119,7 +120,7 @@ private:
     };
     static_assert(sizeof(Entry) == 160);
     struct Extra final {
-        std::vector<std::array<double, 3>> positions; // empty: every Signal's value leaves the last three lanes free
+        std::vector<Place> positions; // empty: every Signal's value leaves the last four lanes free
         std::shared_ptr<signal_properties::Store> properties;
     };
 
@@ -139,8 +140,10 @@ private:
         entry.isColor = event.isColor ? 1 : 0;
         std::copy_n(event.values, 16, entry.values);
         if (event.kind != NamedIoKind::OutputSignal) return;
-        if (event.width <= kLbSpare) std::copy_n(event.position, 3, entry.values + kLbSpare);
-        else if (extra_ && at < extra_->positions.size()) std::copy_n(event.position, 3, extra_->positions[at].data());
+        // The number counts instances of one Play: a double has it exactly.
+        const auto from = Place{static_cast<double>(event.instance), event.position[0], event.position[1], event.position[2]};
+        if (event.width <= kLbSpare) std::copy_n(from.data(), from.size(), entry.values + kLbSpare);
+        else if (extra_ && at < extra_->positions.size()) extra_->positions[at] = from;
     }
     void load(std::size_t at, NamedIoEvent& out) const noexcept
     {
@@ -153,13 +156,17 @@ private:
         out.isColor = entry.isColor != 0;
         std::copy_n(entry.values, 16, out.values);
         std::fill_n(out.position, 3, 0.0);
+        out.instance = 0;
         if (entry.kind != NamedIoKind::OutputSignal) return;
+        auto from = Place{};
         if (entry.width <= kLbSpare)
         {
-            std::copy_n(entry.values + kLbSpare, 3, out.position);
-            std::fill_n(out.values + kLbSpare, 3, 0.0);
+            std::copy_n(entry.values + kLbSpare, from.size(), from.data());
+            std::fill_n(out.values + kLbSpare, from.size(), 0.0);
         }
-        else if (extra_ && at < extra_->positions.size()) std::copy_n(extra_->positions[at].data(), 3, out.position);
+        else if (extra_ && at < extra_->positions.size()) from = extra_->positions[at];
+        out.instance = static_cast<std::uint64_t>(from[0]);
+        std::copy_n(from.data() + 1, 3, out.position);
     }
 };
 

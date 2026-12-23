@@ -35,6 +35,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGlobalSignal {
     double position[3];             /* where it was sent, as LiberaGameIoEvent::position */
     uint32_t properties;            /* for libera_global_io_signal_property */
     uint32_t reserved;              /* 0 */
+    uint64_t effectId;              /* as LiberaGameIoEvent has them; also when host is 0 */
+    uint64_t instanceNumber;
 } LiberaGlobalSignal;
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGlobalIoStatistics {
@@ -123,7 +125,8 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_global
 #pragma pack(pop)
 
 #ifdef LIBERA_INTEROP_ASSERT
-LIBERA_INTEROP_ASSERT(sizeof(LiberaGlobalSignal) == 200 && offsetof(LiberaGlobalSignal, values) == 40);
+LIBERA_INTEROP_ASSERT(sizeof(LiberaGlobalSignal) == 216 && offsetof(LiberaGlobalSignal, values) == 40 &&
+    offsetof(LiberaGlobalSignal, effectId) == 200);
 LIBERA_INTEROP_ASSERT(sizeof(LiberaGlobalIoStatistics) == 48);
 #endif
 

@@ -262,7 +262,7 @@ public static class ParticleRandomTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Advance(ulong host, double time, double delta);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetSeed(ulong host, uint seed);
-    [StructLayout(LayoutKind.Explicit, Size = 192)]
+    [StructLayout(LayoutKind.Explicit, Size = 208)]
     private struct GameEvent { [FieldOffset(32)] public double Value; }
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int PopGame(ulong host, out GameEvent item, out uint has);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Count(ulong host, byte[] id, out uint count);

@@ -582,6 +582,7 @@ auto SpawnableHost::popGameIoEvent(NamedIoEvent &out) noexcept -> bool {
     (void)impl_->closeSignalStep(); // a global Signal was heard, and no step came after it
   }
   if (impl_->gameIo && impl_->gameIo->popEvent(out)) {
+    out.effect = impl_->play.id;
     impl_->readSinceAsked = true;
     return true;
   }
@@ -591,6 +592,7 @@ auto SpawnableHost::popGameIoEvent(NamedIoEvent &out) noexcept -> bool {
   impl_->readSinceAsked = true;
   impl_->childGameEvents.front(out);
   impl_->childGameEvents.pop();
+  out.effect = impl_->play.id;
   return true;
 }
 
@@ -613,6 +615,7 @@ SpawnableHost::SpawnableHost(std::unique_ptr<Impl> impl) noexcept
     : impl_(std::move(impl)) {}
 SpawnableHost::~SpawnableHost()
 {
+  if (impl_) endPlay(impl_->endReason());
   // #289: a destroyed host leaves the effect world that kept it for game-tag operations.
   if (impl_ && impl_->effectWorld) impl_->effectWorld->forgetInstance(this);
   if (impl_ && !impl_->packageData.globals.empty()) (void)setGlobalGameIo(nullptr); // #290: while the ports live

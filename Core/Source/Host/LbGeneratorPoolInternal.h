@@ -243,6 +243,7 @@ struct GeneratorPool::Impl final
         std::uint32_t origin = 0;
     };
     std::unique_ptr<SignalValues> signalValues;
+    std::uint64_t signalSender = 0; // #352, see setSignalSender
     std::vector<SpawnCommand> commands;
     std::vector<GeneratorCapture> commandCaptures;
     std::size_t eventHead = 0, eventCount = 0, signalEventHead = 0,
@@ -452,6 +453,7 @@ struct GeneratorPool::Impl final
                 return Result::InvalidArgument;
             }
             event.seed = slot->seed;
+            event.sender = impl->signalSender;
             if (impl->signalValues)
             {
                 const auto place = static_cast<std::size_t>(&event - impl->signalEvents.data());

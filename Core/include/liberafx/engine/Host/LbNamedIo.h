@@ -64,6 +64,9 @@ struct NamedIoEvent final {
     double position[3]{};
     // The effect's Output Properties of that moment, for SpawnableHost::eventProperty (docs/design/game-api.md §8).
     std::uint32_t properties = 0;
+    // #352: SpawnableHost::effectId, and the instance that sent an Output Signal, counted over all groups of the effect: it
+    // stays with the Signal on its way out of the groups. 0: the effect itself.
+    std::uint64_t effect = 0, instance = 0;
 };
 
 // Explicit game-facing ports only, not group-local boundary ports. An
