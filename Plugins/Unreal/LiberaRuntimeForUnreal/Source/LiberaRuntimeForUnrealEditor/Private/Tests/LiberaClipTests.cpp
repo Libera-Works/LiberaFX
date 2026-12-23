@@ -18,6 +18,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "UObject/StrongObjectPtr.h"
 
 // #370 (docs/design/clips.md §3): an effect on a notify and on a notify state. For each way the range can end: how often it
 // began and ended, the reason and the progress that the project's function gets, and that nothing of the effect is left
@@ -44,10 +45,11 @@ struct FStage
 {
     FAutomationTestBase& Test;
     UWorld* World = nullptr;
-    USkeletalMesh* Mesh = nullptr;
+    // World->Tick collects the garbage once a minute, and between two rows nothing else refers to the mesh and the sequence.
+    TStrongObjectPtr<USkeletalMesh> Mesh;
     ULiberaSpawnableAsset* Package = nullptr;
-    UAnimSequence* Sequence = nullptr;
-    AActor* Actor = nullptr;
+    TStrongObjectPtr<UAnimSequence> Sequence;
+    TWeakObjectPtr<AActor> Actor;
     USkeletalMeshComponent* Body = nullptr;
     FString Row;
 
@@ -57,7 +59,7 @@ struct FStage
 
     void MakeSequence()
     {
-        Sequence = NewObject<UAnimSequence>();
+        Sequence.Reset(NewObject<UAnimSequence>());
         Sequence->SetSkeleton(Mesh->GetSkeleton());
         auto& controller = Sequence->GetController();
         controller.InitializeModel();
@@ -84,7 +86,7 @@ struct FStage
 
     UAnimMontage* MakeMontage(FName slot = TEXT("DefaultGroup.DefaultSlot"), float blendOut = 0.1f, float trigger = -1)
     {
-        auto* montage = UAnimMontage::CreateSlotAnimationAsDynamicMontage(Sequence, slot, 0, blendOut, 1, 1, trigger);
+        auto* montage = UAnimMontage::CreateSlotAnimationAsDynamicMontage(Sequence.Get(), slot, 0, blendOut, 1, 1, trigger);
         montage->CompositeSections.Reset();
         montage->AddAnimCompositeSection(TEXT("A"), 0);
         montage->AddAnimCompositeSection(TEXT("B"), 1);
@@ -98,11 +100,11 @@ struct FStage
     {
         Log() = {};
         Actor = World->SpawnActor<AActor>();
-        auto* root = NewObject<USceneComponent>(Actor);
+        auto* root = NewObject<USceneComponent>(Actor.Get());
         Actor->SetRootComponent(root);
         root->RegisterComponent();
-        Body = NewObject<USkeletalMeshComponent>(Actor);
-        Body->SetSkeletalMesh(Mesh);
+        Body = NewObject<USkeletalMeshComponent>(Actor.Get());
+        Body->SetSkeletalMesh(Mesh.Get());
         Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
         Body->SetupAttachment(root);
         Body->SetAnimInstanceClass(UAnimInstance::StaticClass());
@@ -162,7 +164,7 @@ struct FStage
     void Clear()
     {
         Check(StepUntil([&] { return Effects() == 0; }, 400), FString::Printf(TEXT("%d effects are left"), Effects()));
-        if (IsValid(Actor)) Actor->Destroy();
+        if (Actor.IsValid()) Actor->Destroy();
         Actor = nullptr;
         Body = nullptr;
         Step();
@@ -324,8 +326,8 @@ static void otherRows(FStage& scene)
     scene.Row = TEXT("a looped sequence");
     scene.Place();
     scene.MakeSequence();
-    scene.AddRange(scene.Sequence, {1.5f, 2.0f});
-    scene.Body->PlayAnimation(scene.Sequence, true);
+    scene.AddRange(scene.Sequence.Get(), {1.5f, 2.0f});
+    scene.Body->PlayAnimation(scene.Sequence.Get(), true);
     scene.StepUntil([&] { return log.Ends.Num() == 2; }, 300);
     scene.Check(log.Ends.Num() == 2 && log.Ends[0].Reason == EReason::ReachedEnd && log.Ends[1].Reason == EReason::ReachedEnd,
         TEXT("each round ends at the end of the range: ") + scene.Told());
@@ -335,8 +337,8 @@ static void otherRows(FStage& scene)
     scene.Row = TEXT("a sequence that is stopped");
     scene.Place();
     scene.MakeSequence();
-    scene.AddRange(scene.Sequence, {0.2f, 1.0f});
-    scene.Body->PlayAnimation(scene.Sequence, false);
+    scene.AddRange(scene.Sequence.Get(), {0.2f, 1.0f});
+    scene.Body->PlayAnimation(scene.Sequence.Get(), false);
     scene.Step(36);
     scene.Body->SetAnimation(nullptr);
     scene.StepUntil([&] { return log.Ends.Num() > 0; }, 60);
@@ -394,8 +396,8 @@ bool FLiberaClipTest::RunTest(const FString&)
     scene.Package = NewObject<ULiberaSpawnableAsset>();
     scene.Package->AddToRoot();
     if (!TestEqual(TEXT("Accept the package"), scene.Package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
-    scene.Mesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Engine/EngineMeshes/SkeletalCube.SkeletalCube"));
-    if (!TestNotNull(TEXT("SkeletalCube"), scene.Mesh)) return false;
+    scene.Mesh.Reset(LoadObject<USkeletalMesh>(nullptr, TEXT("/Engine/EngineMeshes/SkeletalCube.SkeletalCube")));
+    if (!TestNotNull(TEXT("SkeletalCube"), scene.Mesh.Get())) return false;
     auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
         .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
     scene.World = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
