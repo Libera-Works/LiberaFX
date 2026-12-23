@@ -24,7 +24,8 @@ A Game I/O card has a **scope**: *Effect* (default, as today) or *Global*.
 - **All effects of one advance see the same values.** Properties are applied first, then Signals. A Signal that must
   carry a value of its own moment carries it itself (`signal-values.md`).
 - **Paused and frozen effects** read the present value when they go on. A global Signal fired meanwhile does not reach
-  them: late, it would fire at a moment nobody chose. A stop by tag with a Signal is another operation and still does.
+  them: late, it would fire at a moment nobody chose. Core sees who is frozen and who is not in a world's advance; for a host
+  that advances on its own the engine says when the pause ends (`skipGlobalSignals`). A stop by tag with a Signal is another operation and still does.
 - **Domain:** Game I/O; the entrance and the exit get wider, no node is added.
 
 ## 2. The project's list
@@ -164,6 +165,7 @@ libera_global_io_signal_property(globals, signal, name, values, outWidth)   /* a
 libera_effect_world_set_global_io(world, globals)                 /* NULL: initial values only */
 libera_spawnable_host_set_global_io(host, globals)                /* a host that advances on its own */
 libera_effect_world_skip_global_signals(world)                    /* a frame in which none of its effects advances */
+libera_spawnable_host_skip_global_signals(host)                   /* the end of its pause, if it advances on its own */
 libera_spawnable_host_uses_global_io(host, out)                   /* no store for a game without globals */
 libera_spawnable_host_hand_over_global_signals(host)              /* sent by a call of the game after the last advance */
 libera_global_io_describe(globals, id, ...)                       /* kind, type and name */

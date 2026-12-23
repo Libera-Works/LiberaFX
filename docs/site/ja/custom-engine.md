@@ -189,7 +189,7 @@ libera_effect_world_set_global_io(world, globals);                    /* 1 つ�
 
 - **届く相手。** ストアを持つワールドが進めるエフェクトに届きます。単独で進めるホストには `libera_spawnable_host_set_global_io` で渡します。ストアのないエフェクトは、パッケージに入っている値で再生されます。
 - **決める、送る。** `libera_global_io_set_property`、`_get_property`、`_clear_property`、`_fire_signal` は 16 バイトの ID を受け取ります。ID と型付きの関数は、コンバーターの [`globals` コマンド](batch-conversion.md#globals)が C のヘッダーに書き出します。
-- **届く時点。** advance は、始まるときに値と Signal を受け取ります。先に値、次に呼び出した順の Signal です。advance の途中で決めたものは次の advance に入り、1 回の advance の中では全エフェクトが同じ値を見ます。`LIBERA_FRAME_HOLD` のフレームはどちらも受け取りません。どのエフェクトも進めないフレームでは `libera_effect_world_skip_global_signals` を呼びます。呼ばないと、その間の Signal が後から始まるエフェクトに届きます。進めないワールドには新しい Signal が 1024 個まで残り、古いものは捨てられます。その数は `libera_global_io_statistics` の `droppedSignals` で分かります。
+- **届く時点。** advance は、始まるときに値と Signal を受け取ります。先に値、次に呼び出した順の Signal です。advance の途中で決めたものは次の advance に入り、1 回の advance の中では全エフェクトが同じ値を見ます。`LIBERA_FRAME_HOLD` のフレームはどちらも受け取りません。どのエフェクトも進めないフレームでは `libera_effect_world_skip_global_signals` を呼びます。呼ばないと、その間の Signal が後から始まるエフェクトに届きます。単独で進めるホストの一時停止を解くときは `libera_spawnable_host_skip_global_signals` を呼びます。呼ばないと、停止中の Signal が再開後に届きます。進めないワールドには新しい Signal が 1024 個まで残り、古いものは捨てられます。その数は `libera_global_io_statistics` の `droppedSignals` で分かります。
 - **スレッド。** 決める、送る、受け取る操作は、いつでもどのスレッドからでも呼べます。advance の終わりを待つことはありません。
 - **受け取る。** advance のたびに、`has` が 0 になるまで `libera_global_io_next_signal` を呼びます。順番は、フレームに並べたエフェクトの順、その中ではエフェクトが送った順です。`LiberaGlobalSignal` には、ID、ホスト（すでに解放されていれば 0）、エフェクトの時刻、値、位置が入っています。
 - **最後の advance のあとの Signal。** Signal は advance のときにストアへ移ります。ゲームの呼び出しでエフェクトが終わり、もう進めないときは、`libera_spawnable_host_hand_over_global_signals` で送ったものを渡します。

@@ -318,6 +318,14 @@ static void FramesWithoutEffects(FAutomationTestBase& test, const FFixture& fixt
     auto level = 0.0;
     test.TestTrue(TEXT("Only what was sent since it plays, but the value that holds"),
         booms == TArray<double>{2} && effect->GetPropertyFloat(TEXT("LevelNow"), level) == kLbOk && level == 9);
+    // Nor for a paused one.
+    effect->SetPaused(true);
+    globals.SendSignalFloat(kLbHit, 3);
+    game.Step(2);
+    effect->SetPaused(false);
+    globals.SendSignalFloat(kLbHit, 4);
+    game.Step(2);
+    test.TestTrue(TEXT("What was sent in a pause is not heard after it"), booms == TArray<double>{2, 4});
 }
 
 static void LevelsAndGames(FAutomationTestBase& test, const FFixture& fixture, bool shared)

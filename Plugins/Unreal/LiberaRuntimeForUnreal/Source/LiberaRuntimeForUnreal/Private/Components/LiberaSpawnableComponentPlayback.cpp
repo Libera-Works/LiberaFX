@@ -49,6 +49,8 @@ auto ULiberaSpawnableComponent::SetPaused(bool bPause) -> ELiberaRuntimeResult
     check(IsInGameThread());
     if (bLoading) bPaused = bPause; // FinishLoading applies it
     if (!NativeHost || bRootFinished || bForceTerminated) return LastResult = ELiberaRuntimeResult::Ok;
+    // #290: the global Signals of the pause pass by unheard, also for an effect that advances on its own.
+    if (bPaused && !bPause) NativeHost->skipGlobalSignals();
     bPaused = bPause;
     bIsPlaying = !bPause;
     SetComponentTickEnabled(bIsPlaying || DebugJobPending());

@@ -106,6 +106,9 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_skip_glo
 /* For a host that is advanced without a world. BUSY when its world has a store. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_global_io(
     LiberaSpawnableHostHandle host, LiberaGlobalIoHandle globals);
+/* When the game resumes a paused host that is advanced without a world: the Signals of the pause pass by unheard. Without this
+   it hears the newest of them at its next advance. Nothing to do for a host in a world with a store. Between advances. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_skip_global_signals(LiberaSpawnableHostHandle host);
 /* Global Output Signals reach the store with an advance. Those that a call of the game made (finish, a Signal) after the
    last advance of an effect go there with this. Between advances. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_hand_over_global_signals(LiberaSpawnableHostHandle host);

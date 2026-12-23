@@ -276,6 +276,14 @@ namespace LiberaFx.Unity.Editor
             for (var frame = 0; frame < 2; ++frame) yield return null;
             Require(booms.SequenceEqual(new[] { 2d }), "Only what was sent since it plays: " + string.Join(", ", booms));
             Require(effect.TryGetProperty("LevelNow", out float level) && level == 9, "But the value that holds: " + level);
+            // Nor for a paused one.
+            effect.Pause();
+            LiberaFxGlobals.SendSignal(Hit, 3f);
+            for (var frame = 0; frame < 2; ++frame) yield return null;
+            effect.Resume();
+            LiberaFxGlobals.SendSignal(Hit, 4f);
+            for (var frame = 0; frame < 2; ++frame) yield return null;
+            Require(booms.SequenceEqual(new[] { 2d, 4d }), "What was sent in a pause is not heard after it: " + string.Join(", ", booms));
             LiberaFxGlobals.ClearProperty(Level);
         }
 

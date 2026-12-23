@@ -110,6 +110,13 @@ namespace LiberaFx.Unity
             if (players.ContainsKey(host.RuntimeHandle)) NativeGlobals.libera_spawnable_host_hand_over_global_signals(host.RuntimeHandle);
         }
 
+        // The end of a pause: an effect that advances on its own does not hear what was sent meanwhile.
+        internal static void Resumed(NativeInstance.NativeSpawnableHostBase host)
+        {
+            if (players.Count != 0 && host != null && host.HandleOrZero != 0 && players.ContainsKey(host.HandleOrZero))
+                NativeGlobals.libera_spawnable_host_skip_global_signals(host.HandleOrZero);
+        }
+
         // At the end of the effects' frame. One at a time: those that wait keep their Output Properties.
         internal static void Deliver()
         {

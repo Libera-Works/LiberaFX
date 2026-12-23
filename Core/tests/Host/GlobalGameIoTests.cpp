@@ -275,6 +275,19 @@ void alone(const Fixtures& data)
     require(globals.fire(kLbHit, 2) == LIBERA_OK && libera_spawnable_host_advance(host.value, 0.5, 0.5) == LIBERA_OK, "fire");
     const auto sent = globals.take();
     require(sent.size() == 1 && sent[0].host == host.value && sent[0].values[0] == 2, "and a Signal back");
+    // Paused: nothing advances it. What was fired meanwhile is not heard late; the value that holds now is.
+    (void)host.events();
+    require(globals.set(kLbWind, {7, 8, 9}) == LIBERA_OK && globals.fire(kLbStrike) == LIBERA_OK && globals.fire(kLbHit, 3) == LIBERA_OK, "in the pause");
+    require(libera_spawnable_host_skip_global_signals(host.value) == LIBERA_OK && globals.fire(kLbHit, 4) == LIBERA_OK, "it goes on");
+    require(libera_spawnable_host_advance(host.value, 1, 0.5) == LIBERA_OK, "the first advance after the pause");
+    const auto after = host.events();
+    const auto answer = globals.take();
+    require(last(after, "WindNow") == vec(7, 8, 9) && count(after, "Struck") == 0 && answer.size() == 1 && answer[0].values[0] == 4, "only what came after it");
+    // Frozen by a tag it is advanced and hears nothing, with no call.
+    require(libera_spawnable_host_apply_game_tag_operation(host.value, LIBERA_GAME_TAG_HIDE_AND_FREEZE, nullptr, nullptr) == LIBERA_OK &&
+            globals.fire(kLbHit, 5) == LIBERA_OK && libera_spawnable_host_advance(host.value, 1.5, 0.5) == LIBERA_OK, "frozen");
+    require(libera_spawnable_host_apply_game_tag_operation(host.value, LIBERA_GAME_TAG_SHOW, nullptr, nullptr) == LIBERA_OK &&
+            libera_spawnable_host_advance(host.value, 2, 0.5) == LIBERA_OK && globals.take().empty(), "nor later");
     // Stopped: what it sent since the last advance is taken back.
     auto world = World(0, globals.value);
     auto shared = Host(data.effect);

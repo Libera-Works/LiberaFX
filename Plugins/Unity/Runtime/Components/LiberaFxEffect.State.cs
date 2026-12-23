@@ -64,11 +64,7 @@ namespace LiberaFx.Unity
         public NativeResult Play()
         {
             if (WrongThread(nameof(Play))) return NativeResult.Busy;
-            if (host != null && !rootFinished && !effectForced)
-            {
-                paused = false;
-                return NativeResult.Ok;
-            }
+            if (host != null && !rootFinished && !effectForced) return Resume();
             return Restart();
         }
 
@@ -99,6 +95,7 @@ namespace LiberaFx.Unity
         public NativeResult Resume()
         {
             if (WrongThread(nameof(Resume))) return NativeResult.Busy;
+            if (IsPaused) LiberaFxGlobals.Resumed(host);
             paused = false;
             return NativeResult.Ok;
         }

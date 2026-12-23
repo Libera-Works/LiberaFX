@@ -234,6 +234,17 @@ func frames_without_effects() -> void:
 	step([effect])
 	check(booms == [2.0], "only what was sent since it plays: %s" % [booms])
 	check(effect.get_property("LevelNow") == 9.0, "but the value that holds")
+	# Nor for a paused one.
+	effect.paused = true
+	globals.send_signal(HIT, 3.0)
+	await process_frame
+	await process_frame
+	effect.paused = false
+	effect.set_process(false) # the test gives the time
+	globals.send_signal(HIT, 4.0)
+	step([effect])
+	step([effect])
+	check(booms == [2.0, 4.0], "what was sent in a pause is not heard after it: %s" % [booms])
 	globals.clear_property(LEVEL)
 	finish([effect])
 

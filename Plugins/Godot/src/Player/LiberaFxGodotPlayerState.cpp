@@ -151,6 +151,8 @@ void LiberaFxEffect::set_paused(bool on)
 {
     if (wrongThread("set_paused") || on == paused_ || (!playback_ && state_ != STATE_LOADING)) return;
     paused_ = on;
+    // #290: the global Signals of the pause pass by unheard, also for an effect that advances on its own.
+    if (!on && playback_ && playback_->packageHost) playback_->packageHost->skipGlobalSignals();
     if (playback_) set_process(!on); // Loading goes on; the effect then starts paused
 }
 

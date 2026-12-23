@@ -137,6 +137,11 @@ auto SpawnableHost::handOverGlobalSignals() noexcept -> Result
     }
 }
 
+void SpawnableHost::skipGlobalSignals() noexcept
+{
+    if (auto* ports = globalPorts(); ports && ports->own) ports->own->skip();
+}
+
 auto SpawnableHost::usesGlobalGameIo() const noexcept -> bool { return GlobalGameIoReader::hasGlobals(*this); }
 
 auto SpawnableHost::globalTypeMismatches() const noexcept -> std::uint32_t
