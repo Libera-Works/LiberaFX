@@ -21,6 +21,7 @@ internal static class ShapeCardTests
     public static void Run(string? pictures = null)
     {
         VerifyExpansion();
+        VerifyFirstShape();
         VerifyAbilities();
         VerifyCard();
         if (pictures is not null) Capture(pictures);
@@ -31,6 +32,48 @@ internal static class ShapeCardTests
     {
         var root = GraphLayers.Ensure(new GraphSnapshot([], []), GraphLayer.Attribute, out var layer);
         return root with { Nodes = [.. root.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = new([.. nodes], []) } : node)] };
+    }
+
+    // A new model is a box, seen from every side. What a file saved without a graph or without values means stays the square.
+    private static void VerifyFirstShape()
+    {
+        static string Name(ProceduralRecipe recipe) => $"{ProceduralResourceSchema.ShapeNames[recipe.Shape]} {recipe.SegmentsU}x{recipe.SegmentsV}";
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var model = workspace.CreateNode(new("ProceduralModel"), 0, 0);
+        GraphNodeSnapshot Saved() => workspace.CreateSnapshot().Nodes.Single(node => node.Id == model.Id);
+        var start = ProceduralResourceSchema.ReadEffective(Saved());
+        Require(Name(start) == "Box 1x1" && start.Size.SequenceEqual([1f, 1, 1]), $"A new Procedural Model is a box of one metre: {Name(start)}.");
+        Require(Saved().ChildGraph!.Nodes[0].Parameters!.Any(value => value.Id == "shape" && value.Value.GetString() == "Box"), "The shape is written out.");
+        var mesh = ProceduralMeshPreview.Render(Saved(), 0, CancellationToken.None);
+        Require(mesh.Positions.Length == 6 * 4 * 3 && mesh.Indices.Length == 12 * 3, $"Six faces of two triangles: {mesh.Positions.Length} {mesh.Indices.Length}.");
+
+        // Nodes: a Shape added there, and its segments when the shape changes.
+        workspace.OpenCardDisplay(model, nodes: true);
+        var added = workspace.CreateNode(new(ProceduralGeometryGraph.ShapeKind), 0, 300);
+        string Value(string id) => workspace.GetNode(added.Id).Parameters!.Single(value => value.Id == id).Value.ToString();
+        void Set(string id, object value) => workspace.SetParameter(workspace.GetNode(added.Id), id, System.Text.Json.JsonSerializer.SerializeToElement(value));
+        string All() => $"{Value("shape")} {Value("segmentsU")}x{Value("segmentsV")}";
+        Require(All() == "Box 1x1", $"A new Shape is a box too: {All()}.");
+        Set("shape", "Sphere");
+        Require(All() == "Sphere 32x16", $"A box as a sphere is round: {All()}.");
+        workspace.History.Undo();
+        Require(All() == "Box 1x1", $"One undo step: {All()}.");
+        Set("segmentsU", 3);
+        Set("shape", "Sphere");
+        Require(All() == "Sphere 3x1", $"Segments the author chose stay: {All()}.");
+
+        // The stack: a Sweep as a Shape again.
+        var graph = ShapeCards.Create("Sphere", "Ball").ChildGraph!;
+        var first = graph.Nodes[0].Id;
+        graph = GeometryGraphEdits.SetSource(GeometryGraphEdits.SetSource(graph, first, new(ProceduralGeometryGraph.SweepKind)), first, new(ProceduralGeometryGraph.ShapeKind));
+        Require(Name(ProceduralGeometryGraph.ToRecipe(graph)) == "Box 1x1", "A start that becomes a Shape is a box.");
+
+        // Files saved before: no graph, or a Shape that somebody added in Nodes and left alone.
+        var bare = Saved() with { ChildGraph = null };
+        Require(Name(ProceduralResourceSchema.ReadEffective(bare)) == "Plane 32x8" &&
+            Name(ProceduralResourceSchema.ReadEffective(ProceduralGraph.Complete(new([bare], [])).Nodes[0])) == "Plane 32x8", "A model saved without a graph stays a square.");
+        var untouched = graph with { Nodes = [.. graph.Nodes.Select(node => node.Id == first ? node with { Parameters = null } : node)] };
+        Require(Name(ProceduralGeometryGraph.ToRecipe(untouched)) == "Plane 32x8", "A Shape saved without values stays a square.");
     }
 
     private static void VerifyExpansion()

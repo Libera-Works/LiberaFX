@@ -25,7 +25,7 @@ public static class GeometryGraphEdits
         var made = Create(kind);
         return With(graph, id, node => node with
         {
-            Kind = kind, Parameters = [],
+            Kind = kind, Parameters = made.Parameters,
             Name = node.Name == GraphNodeDefinition.Find(node.Kind)?.Name ? made.Name : node.Name
         });
     }
@@ -125,7 +125,8 @@ public static class GeometryGraphEdits
     private static GraphNodeSnapshot Create(GraphNodeKind kind)
     {
         var definition = GraphNodeDefinition.Find(kind) ?? throw new InvalidDataException($"The geometry node '{kind.Value}' is missing.");
-        return new(Guid.NewGuid(), kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory, Parameters: []);
+        return new(Guid.NewGuid(), kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
+            Parameters: kind.Value == ProceduralGeometryGraph.ShapeKind ? ProceduralGeometryGraph.NewShapeValues() : []);
     }
 
     private static GraphNodeSnapshot Node(GraphSnapshot graph, Guid id) => graph.Nodes.First(node => node.Id == id);

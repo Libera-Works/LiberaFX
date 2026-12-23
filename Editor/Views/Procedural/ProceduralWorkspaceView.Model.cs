@@ -191,7 +191,7 @@ public sealed partial class ProceduralWorkspaceView
         var shapeIndices = Enumerable.Range(1, ProceduralResourceSchema.ShapeNames.Length - 1).ToArray();
         if (shape.Shape == 0) shapeIndices = [0, .. shapeIndices];
         Choice(parent, "Shape", shapeIndices.Select(idx => T("Shape." + ProceduralResourceSchema.ShapeNames[idx])),
-            Math.Max(0, Array.IndexOf(shapeIndices, shape.Shape)), i => Edit(shape => shape with { Shape = shapeIndices[i] }));
+            Math.Max(0, Array.IndexOf(shapeIndices, shape.Shape)), i => Edit(shape => ShapeCards.WithShape(shape, ProceduralResourceSchema.ShapeNames[shapeIndices[i]])));
         Number(parent, T("SegmentsU"), shape.SegmentsU, v => Edit(shape => shape with { SegmentsU = Whole(v, 256) }));
         Number(parent, T("SegmentsV"), shape.SegmentsV, v => Edit(shape => shape with { SegmentsV = Whole(v, 128) }));
         Vector(parent, "Size", shape.Size, v => Edit(shape => shape with { Size = v }));

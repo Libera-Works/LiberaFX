@@ -13,6 +13,9 @@ public static class ShapeCards
     public const string NameParameter = "pointSetName";
     public const int DefaultSegmentsU = 32, DefaultSegmentsV = 16;
 
+    /// <summary>What a new Procedural Model and a new Shape start as: a solid, because a square cannot be seen from behind.</summary>
+    public const string First = "Box";
+
     /// <summary>The shapes of the add menu; the card's list has all of them.</summary>
     public static readonly string[] Common = ["Sphere", "Box", "Disk", "Cylinder", "Cone", "Torus", "Plane"];
 
@@ -43,6 +46,20 @@ public static class ShapeCards
         var next = recipe with { Shape = Array.IndexOf(ProceduralResourceSchema.ShapeNames, shape) };
         return (recipe.SegmentsU, recipe.SegmentsV) == Segments(ProceduralResourceSchema.ShapeNames[recipe.Shape])
             ? next with { SegmentsU = u, SegmentsV = v } : next;
+    }
+
+    /// <summary>The values of a Shape node whose shape becomes <paramref name="shape"/>, with the segments of <see cref="WithShape"/>.</summary>
+    public static List<NodeParameterSnapshot> WithShape(GraphNodeDefinition definition, IReadOnlyList<NodeParameterSnapshot>? values, string shape)
+    {
+        JsonElement Read(string id) => values?.FirstOrDefault(value => value.Id == id)?.Value ?? definition.Parameters.Single(value => value.Id == id).DefaultValue;
+        var next = WithShape(new ProceduralRecipe
+        {
+            Shape = Math.Max(0, Array.IndexOf(ProceduralResourceSchema.ShapeNames, Read("shape").GetString())),
+            SegmentsU = (uint)Math.Max(1, Read("segmentsU").GetInt32()), SegmentsV = (uint)Math.Max(1, Read("segmentsV").GetInt32())
+        }, shape);
+        (string Id, string Type, object Value)[] own = [("shape", "string", shape), ("segmentsU", "int", (int)next.SegmentsU), ("segmentsV", "int", (int)next.SegmentsV)];
+        return [.. (values ?? []).Where(value => own.All(item => item.Id != value.Id)),
+            .. own.Select(item => new NodeParameterSnapshot(item.Id, item.Type, JsonSerializer.SerializeToElement(item.Value)))];
     }
 
     /// <summary>A Sphere and a Circle have a radius while they are round; everything else has a size on each axis.</summary>

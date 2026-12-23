@@ -395,6 +395,8 @@ public sealed partial class GraphWorkspaceViewModel
         {
             return;
         }
+        if (id == "shape" && node.BaseDefinition.Kind.Value == ProceduralGeometryGraph.ShapeKind)
+            parameters = ShapeCards.WithShape(node.BaseDefinition, node.Parameters, value.GetString()!);
         if (GlobalGameIoCard.KindOf(node.BaseDefinition.Kind) is not null) // #290
             parameters = [.. GlobalGameIoCard.Edited(node.BaseDefinition.Kind, parameters, id)];
         var commands = new List<IUndoableCommand>();
@@ -702,6 +704,8 @@ public sealed partial class GraphWorkspaceViewModel
 
         var index = _nextNodeIndex++;
         var nodeId = Guid.NewGuid();
+        if (ProceduralGraph.IsOwner(kind)) childGraph ??= ProceduralGraph.CreateNew(kind, nodeId);
+        if (kind.Value == ProceduralGeometryGraph.ShapeKind) parameters ??= ProceduralGeometryGraph.NewShapeValues();
         var defaultX = Nodes.Count == 0
             ? 80
             : Nodes.Select(existing => GraphFlowLayout.Bounds(existing).Right + 120).Max();

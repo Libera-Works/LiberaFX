@@ -277,6 +277,9 @@ public static class ProceduralGeometryGraph
 
     private static NodeParameterSnapshot Value(string id, string type, object value) => new(id, type, JsonSerializer.SerializeToElement(value));
 
+    /// <summary>The values of a Shape that somebody adds. A Shape saved without values is a square (its definition), so all are written.</summary>
+    internal static NodeParameterSnapshot[] NewShapeValues() => Values(ShapeCards.Recipe(ShapeCards.First));
+
     private static NodeParameterSnapshot[] Values(ProceduralRecipe shape) =>
     [
         Value("shape", "string", ProceduralResourceSchema.ShapeNames[shape.Shape]),

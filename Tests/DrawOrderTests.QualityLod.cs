@@ -141,19 +141,19 @@ public static partial class DrawOrderTests
                 MaterialParameterFixtures.RibbonGraph(engine, "TopologyChain", FadeRecipe(),
                     FadeValue(DrawLevels.RendererParameterId, "string", "[[0],[0],[0],[0],[0]]")));
 
-        var box = MakeFadeNode("ProceduralModel");
+        var square = MaterialParameterFixtures.SquareModel();
         var modelChild = DirectDrawSchema.CreateModelChild(out var modelPin, out var materialPin);
         var solid = Node(DirectDrawSchema.Kind, modelChild with
         {
             Nodes = modelChild.Nodes.Select(node => DrawOrder.IsRenderer(node.Kind)
                 ? LimitedRenderer(RenderGraphSchema.WithDefault(node), 1, 1, setSize: false) : node).ToArray()
         }) with { Name = "Fading model" };
-        WriteFadeFixture(directory, QualityLodFadeModelFixture, new GraphSnapshot([owner, pixels, box, solid],
-            [new(owner.Id, solid.Id, "drawMatrix", "value"), new(box.Id, solid.Id, modelPin, "value"),
+        WriteFadeFixture(directory, QualityLodFadeModelFixture, new GraphSnapshot([owner, pixels, square, solid],
+            [new(owner.Id, solid.Id, "drawMatrix", "value"), new(square.Id, solid.Id, modelPin, "value"),
                 new(pixels.Id, solid.Id, materialPin, "value")]));
         var bound = MakeFadeNode("EngineMaterial", FadeValue("materialSchema", "string",
             RenderNodeSchema.EncodeMaterials([new LiberaFx.Services.Assets.EngineMaterial(0, "builtin:unlit-color", "Unlit color", [])])));
-        // A new Procedural Model is a flat square: a one-sided material shows nothing of it from behind.
+        // Not the square: a one-sided material shows nothing of it from behind.
         var cube = MaterialParameterFixtures.BoxModel();
         WriteFadeFixture(directory, QualityLodFadeShapeFixture, new GraphSnapshot([owner, bound, cube, solid],
             [new(owner.Id, solid.Id, "drawMatrix", "value"), new(cube.Id, solid.Id, modelPin, "value"),

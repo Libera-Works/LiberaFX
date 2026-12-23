@@ -95,7 +95,7 @@ internal static class ScopeDrawsFixture
         public Scope(string name, bool gpu)
         {
             _name = name;
-            // A box: the default plane stands upright, a line of no width from above.
+            // A box: a Plane stands upright, a line of no width from above.
             var box = ProceduralGraph.WithRecipe(FinishFixtures.Node("ProceduralModel"), new() { Shape = 15 });
             Nodes.AddRange([Instance, box]);
             var side = gpu ? "gpu " : "cpu ";

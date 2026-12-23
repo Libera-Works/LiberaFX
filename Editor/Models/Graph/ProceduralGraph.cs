@@ -21,6 +21,14 @@ public static class ProceduralGraph
         : ProceduralPixelGraph.CreateDefault(kind, owner);
 
     /// <summary>
+    /// The graph of a producer that somebody adds: a model starts as <see cref="ShapeCards.First"/>, written out.
+    /// <see cref="CreateDefault"/> is what a file without a graph means, and stays the square that such files were saved with.
+    /// </summary>
+    public static GraphSnapshot CreateNew(GraphNodeKind kind, Guid owner) => IsModel(kind)
+        ? ProceduralGeometryGraph.FromRecipe(ShapeCards.Recipe(ShapeCards.First), owner, ownStages: false)
+        : CreateDefault(kind, owner);
+
+    /// <summary>
     /// The node with <paramref name="recipe"/> as its graph and parameters. Stages keep their ids; those of a texture or
     /// material also their positions. A model's stack edits the graph itself (<see cref="GeometryGraphEdits"/>).
     /// </summary>

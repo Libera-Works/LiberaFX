@@ -26,7 +26,8 @@ This editor capture shows how to select a step and edit its settings. It shows t
 
 1. In **Node List → Procedural**, add **Procedural Model**, **Procedural
    Texture** or **Procedural Material**. Double-click a producer to open its
-   Flow workspace in the main window.
+   Flow workspace in the main window. A new Procedural Model is a box of one metre;
+   its first card changes the **Shape**.
 2. In **Procedural Model** (as well as **Procedural Texture** and **Procedural Material**),
    right-click a card or the flow canvas to add stages (inserting directly below the
    selected card when one is selected). Stages run from top to bottom. Select a card
