@@ -81,7 +81,7 @@ GPU Particle（**GPU Sprite Renderer**）や Direct Draw（**Direct Sprite Rende
 
 ## サンプル {#samples}
 
-`Assets/Samples` の 2 つのサンプルが、既定の Distortion スロットに描きます。**File → Open** で開くか、
+`Assets/Samples` の 2 つのサンプルが、既定の Distortion スロットに描きます。**ファイル → 開く** で開くか、
 AI クライアントにスタイル名を指定して `libera_create_particle_sample` を頼んでください。
 
 | サンプル | 内容 |

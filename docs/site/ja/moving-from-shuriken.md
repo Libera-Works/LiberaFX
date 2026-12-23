@@ -43,7 +43,7 @@ title: Unity の Particle System（Shuriken）から移る
 | Duration, Looping | ↔ 別のやり方 | **寿命** つきの **Spawnable Group**、または Emitter Rate 0 と **アイドル時に自動終了**。 |
 | Prewarm | ✓ あり | ルートの [Effect Warmup](time-and-determinism.md#effect-warmup)。エフェクト全体に働きます。CPU パーティクルだけが対象です。 |
 | Start Delay | ✓ あり | パーティクルを始める Signal の前に **遅延**。 |
-| Start Lifetime / Speed / Size / Rotation / Color | ✓ あり | Spawn の **パーティクルの初期化**（Initialize Particle） 標準モジュール：Life の乱数、Size（± Size Random）、Color、Rotation の乱数、Inverse Mass を 1 つのノードで。[標準モジュール](cpu-particles.md#standard-modules) を参照。 |
+| Start Lifetime / Speed / Size / Rotation / Color | ✓ あり | Spawn の **パーティクルの初期化**（Initialize Particle）標準モジュール：Life の乱数、Size（± Size Random）、Color、Rotation の乱数、Inverse Mass を 1 つのノードで。[標準モジュール](cpu-particles.md#standard-modules) を参照。 |
 | Gravity Modifier | ✓ あり | 標準モジュール **重力 (Gravity Force)** を **移動積分** へ。 |
 | Simulation Space (Local / World) | ↔ 別のやり方 | パーティクルはエフェクトの空間で動く。**Emitter 行列**（Emitter Matrix）に変換をつなぎ、Update に **Emitter 追従 (Follow Emitter)** を足すとエミッターと一緒に動く。 |
 | Simulation Speed | ↔ 別のやり方 | ゲームが自分の時間でエフェクトを進める（一時停止・スローも従う）。グラフの中にエフェクトごとの速さの設定はない。 |
@@ -57,7 +57,7 @@ title: Unity の Particle System（Shuriken）から移る
 | 機能 | 状態 | LIBERA FX では |
 |---|---|---|
 | Rate over Time | ✓ あり | パーティクルの [Emission](cpu-particles.md#emission-host-graph) グラフの **連続放出 Emitter**。 |
-| Rate over Distance | ✓ あり | Emission グラフの **距離で発生**（Spawn per Unit Distance） 標準モジュール。Emitted Total を Spawn requests に足す。 |
+| Rate over Distance | ✓ あり | Emission グラフの **距離で発生**（Spawn per Unit Distance）標準モジュール。Emitted Total を Spawn requests に足す。 |
 | Bursts (cycles, interval, probability) | ↔ 別のやり方 | 繰り返す Signal（タイムラインのキー、**遅延**）を **Burst** に入れる。Burst 自体に回数・確率の設定はない。 |
 | Shape: Sphere, Cone, Donut, Box, Circle | ✓ あり | Spawn の **形状から放出**（新規: 球・箱・円）と、標準モジュール **Sphere / Box / Torus / Cone Location**。 |
 | Shape: Edge, Rectangle | ↔ 別のやり方 | 2 点の間を **浮動小数点乱数** か Particle ID で **線形補間**。 |
@@ -69,17 +69,17 @@ title: Unity の Particle System（Shuriken）から移る
 |---|---|---|
 | Velocity over Lifetime (linear, orbital, radial) | ✓ あり | **寿命で速度**（Velocity over Life）（追加の速度、Start → End）、**渦フォース (Vortex Force)**（軸の周り）か **放射初速 (Radial Velocity)**（外向き）。 |
 | Limit Velocity over Lifetime (Drag) | ✓ あり | 標準モジュール **ドラッグ (Drag)**。 |
-| Limit Velocity over Lifetime (speed limit) | ✓ あり | **速度の制限**（Limit Velocity） 標準モジュール（Max Speed、Dampen）。 |
-| Inherit Velocity | ✓ あり | Spawn の **速度の継承**（Inherit Velocity） 標準モジュール（Amount）。追いかけ続けるには Update の **Emitter 追従 (Follow Emitter)**。 |
+| Limit Velocity over Lifetime (speed limit) | ✓ あり | **速度の制限**（Limit Velocity）標準モジュール（Max Speed、Dampen）。 |
+| Inherit Velocity | ✓ あり | Spawn の **速度の継承**（Inherit Velocity）標準モジュール（Amount）。追いかけ続けるには Update の **Emitter 追従 (Follow Emitter)**。 |
 | Force over Lifetime | ✓ あり | 好きな加速度を **移動積分** の Acceleration に足す。 |
-| Color over Lifetime | ✓ あり | Update の **寿命で色**（Color over Life）（Start → End Color、Fade In / Out、Alpha Curve）または **寿命でアルファ**（Alpha over Life） 標準モジュール。 |
-| Color by Speed / Size by Speed | ✓ あり | Update の **速さでサイズ**（Size by Speed） / **速さで色**（Color by Speed） 標準モジュール。 |
-| Size over Lifetime | ✓ あり | **寿命でサイズ**（Size over Life） 標準モジュール（Start / End Scale と Scale Curve）。速さでは **速さでサイズ**。 |
-| Rotation over Lifetime / by Speed | ✓ あり | ロールは **回転の速さ**（Rotation Rate）（毎秒の度、± 乱数）か **寿命で回転**（Rotation over Life） 標準モジュール。メッシュは **Orientation**（クォータニオン）を書く。 |
+| Color over Lifetime | ✓ あり | Update の **寿命で色**（Color over Life）（Start → End Color、Fade In / Out、Alpha Curve）または **寿命でアルファ**（Alpha over Life）標準モジュール。 |
+| Color by Speed / Size by Speed | ✓ あり | Update の **速さでサイズ**（Size by Speed） / **速さで色**（Color by Speed）標準モジュール。 |
+| Size over Lifetime | ✓ あり | **寿命でサイズ**（Size over Life）標準モジュール（Start / End Scale と Scale Curve）。速さでは **速さでサイズ**。 |
+| Rotation over Lifetime / by Speed | ✓ あり | ロールは **回転の速さ**（Rotation Rate）（毎秒の度、± 乱数）か **寿命で回転**（Rotation over Life）標準モジュール。メッシュは **Orientation**（クォータニオン）を書く。 |
 | External Forces | ✗ なし | Effect Graph だけではできない。エフェクトをまたぐ風や力の範囲は [World Field](fields.md)（「その先」参照）。 |
 | Noise | ✓ あり | CPU パーティクル：標準モジュール **ノイズフォース (Noise Force)**（流れるカール ノイズ）、または Update の **カール ノイズ**・**タービュランス**・**FBM**・**グラディエント ノイズ** ノード。GPU パーティクル：プログラムの `curlnoise`・`turbulence`・`fbm`（同じ値）。 |
 | Collision (Planes, World) | ✓ あり | CPU の Update で **平面に衝突**・**球に衝突**・**箱に衝突**（Field なし）、GPU の Update で **Collide Shape**。跳ね返り、摩擦、球や箱の中に閉じ込める、当たったら消す・数える・そこから生むための **Hit** の出力（Emit Event → [Event Points](point-sets.md#event-points)）。[衝突](cpu-particles.md#平面球箱との衝突) を参照。レベルそのものとの衝突は、CPU の Update で **シーンの深度に衝突**（Field なし。画面に映っている物だけで、深度は 1〜2 フレーム前のもの。[カメラに映る物との衝突](cpu-particles.md#collide-with-the-scene-depth) を参照）。GPU パーティクルは Scene Depth の Field に **Collide**。 |
-| Triggers | ✓ あり | Update の **球の中で消す**（Kill in Sphere） / **箱の中で消す**（Kill in Box） 標準モジュール（Invert で外側を消す）。 |
+| Triggers | ✓ あり | Update の **球の中で消す**（Kill in Sphere） / **箱の中で消す**（Kill in Box）標準モジュール（Invert で外側を消す）。 |
 | Sub Emitters (Birth, Collision, Death) | ✓ あり | パーティクルごと：CPU・GPU パーティクルの Update の **イベントを発行**（Emit Event）でパーティクルに印を付け（死亡時・**Hit** 時・任意の条件）、[Event Points](point-sets.md#event-points) でその位置から生む。GPU パーティクルのイベントは、GPU パーティクルには 1 フレーム後、CPU パーティクルには 2〜3 フレーム後に届き、CPU では一部を取りこぼすことがある（[GPU のイベント](point-sets.md#gpu-event-points)）。エフェクトの部品ごと：**Destroy (natural)** で [Spawnable Group](groups.md) を生み、入力を受け渡す。 |
 | Texture Sheet Animation | ✓ あり | スプライトのレンダラーに [Sprite Animation](sprite-animation.md)（自由なセル配置・フレームごとの時間・**フレームブレンド**）。 |
 | Custom Data | ✓ あり | **パーティクルカスタム属性** / **パーティクルカスタム属性を設定**（CPU でも GPU でも名前で選ぶ）。Render Graph では **描画パーティクルのカスタム属性** で読む。 |
@@ -110,7 +110,7 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 
 ## 参考エフェクトを開く
 
-定番のエフェクトを Effect Graph と放出用の簡単な形状で作ったサンプルが同梱されています。**File → Open** で `Assets/Samples` から開き、Spawn・Update・レンダラーのカードを見比べてください。どのサンプルも Field・Topology のグラフを使わず、Attribute Graph にはその形状だけがあります。
+定番のエフェクトを Effect Graph と放出用の簡単な形状で作ったサンプルが同梱されています。**ファイル → 開く** で `Assets/Samples` から開き、Spawn・Update・レンダラーのカードを見比べてください。どのサンプルも Field・Topology のグラフを使わず、Attribute Graph にはその形状だけがあります。
 
 | サンプル | 内容 |
 |---|---|

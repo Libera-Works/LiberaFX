@@ -2,7 +2,7 @@
 title: Effects in animations and cutscenes
 ---
 
-[Home](index.md) · [Game I/O](game-io.md) · [Connect and deliver](engine-integration.md)
+[Home](index.md) · [Game I/O](game-io.md) · [SDK and runtime reference](engine-integration.md)
 
 # Effects in animations and cutscenes
 

@@ -234,7 +234,7 @@ fluids and Direct Draw).
 ![The Inspector showing the selected Fountain CPU Particle](images/editor/inspector-en.png)
 
 Use **Outliner** to select a node already in the active graph. Switch to
-**Properties** to inspect that node. With nothing selected, the inspector shows
+**Inspector** to inspect that node. With nothing selected, the inspector shows
 the graph-level options instead; a different selection can expose a different
 set of fields. Use the lock control if you want to keep an inspector on one
 selection while examining another with a separate inspector slot.
@@ -321,7 +321,7 @@ By default the preview range is **Auto**: the preview plays until the effect
 ends, then starts over, so you never have to look up how long an effect is. The
 editor measures the length by playing the effect on the same runtime the engines
 use, from 0 s until it has finished (its emitters are done, its particles have
-died and nothing is pending). **Auto Destroy When Idle** does not matter here: it
+died and nothing is pending). **End automatically when idle** does not matter here: it
 only decides whether the engine removes the finished instance. While the **Auto**
 check box beside **Range** is on, the range boxes are locked and show the
 result, for example `0`–`3.73`; the check box's tooltip shows `Auto 3.73 s`, or

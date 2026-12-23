@@ -52,13 +52,13 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 |---|---|---|
 | Spawn Rate | ✓ あり | パーティクルの [Emission](cpu-particles.md#emission-host-graph) グラフの **連続放出 Emitter**。 |
 | Spawn Burst Instantaneous | ✓ あり | Emission グラフの **Initial Burst**（開始時に 1 回）か、Signal を入れる **Burst**。 |
-| Spawn Per Unit | ✓ あり | Emission グラフの **距離で発生**（Spawn per Unit Distance） 標準モジュール。Emitted Total を Spawn requests に足す。 |
+| Spawn Per Unit | ✓ あり | Emission グラフの **距離で発生**（Spawn per Unit Distance）標準モジュール。Emitted Total を Spawn requests に足す。 |
 | Shape Location (box, sphere, torus, cone) | ✓ あり | Spawn の **形状から放出**（新規: 球・箱・円）と、標準モジュール **Sphere / Box / Torus / Cone Location**。 |
 | Shape Location (cylinder) | ↔ 別のやり方 | Attribute Graph の円柱（Cylinder）と **形状から放出**。 |
 | Static / Skeletal Mesh Location | ✓ あり | [Point Set](point-sets.md)：Procedural Model・Engine Mesh・Skeletal Mesh の上で **Point Set Sample**（ボーンのグループ・セクション・重み）。 |
-| Initialize Particle (lifetime, size, colour…) | ✓ あり | Spawn の **パーティクルの初期化**（Initialize Particle） 標準モジュール：Life の乱数、Size（± Size Random）、Color、Rotation の乱数、Inverse Mass を 1 つのノードで。[標準モジュール](cpu-particles.md#standard-modules) を参照。 |
-| Add Velocity / Add Velocity in Cone | ✓ あり | **速度を足す**（Add Velocity） 標準モジュール（Direction のまわりのコーン、ランダムな速さ）、外向きの速さは **点から速度を足す**（Add Velocity from Point）。エミッターの向きには **方向を変換** で合わせる。[標準モジュール](cpu-particles.md#standard-modules) を参照。 |
-| Inherit Velocity | ✓ あり | Spawn の **速度の継承**（Inherit Velocity） 標準モジュール（Amount）。追いかけ続けるには Update の **Emitter 追従 (Follow Emitter)**。 |
+| Initialize Particle (lifetime, size, colour…) | ✓ あり | Spawn の **パーティクルの初期化**（Initialize Particle）標準モジュール：Life の乱数、Size（± Size Random）、Color、Rotation の乱数、Inverse Mass を 1 つのノードで。[標準モジュール](cpu-particles.md#standard-modules) を参照。 |
+| Add Velocity / Add Velocity in Cone | ✓ あり | **速度を足す**（Add Velocity）標準モジュール（Direction のまわりのコーン、ランダムな速さ）、外向きの速さは **点から速度を足す**（Add Velocity from Point）。エミッターの向きには **方向を変換** で合わせる。[標準モジュール](cpu-particles.md#standard-modules) を参照。 |
+| Inherit Velocity | ✓ あり | Spawn の **速度の継承**（Inherit Velocity）標準モジュール（Amount）。追いかけ続けるには Update の **Emitter 追従 (Follow Emitter)**。 |
 | Local Space | ↔ 別のやり方 | パーティクルはエフェクトの空間で動く。**Emitter 行列**（Emitter Matrix）に変換をつなぎ、Update に **Emitter 追従 (Follow Emitter)** を足すとエミッターと一緒に動く。 |
 | Warmup Time | ✓ あり | ルートの [Effect Warmup](time-and-determinism.md#effect-warmup)。エフェクト全体に働きます。CPU パーティクルだけが対象です。 |
 | Max particles (fixed allocation) | ✓ あり | パーティクルの **パーティクル上限**（固定。超えた分は[生まれず、数えられる](limits-and-costs.md#what-is-counted)）。 |
@@ -73,13 +73,13 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Drag | ✓ あり | 標準モジュール **ドラッグ (Drag)**。 |
 | Vortex Velocity / Force | ✓ あり | 標準モジュール **渦フォース (Vortex Force)**。 |
 | Acceleration Force / Linear Force | ✓ あり | 好きな加速度を **移動積分** の Acceleration に足す。 |
-| Point Attraction Force | ✓ あり | CPU：**点への引力**（Point Attraction Force） 標準モジュール（Strength、Radius で減衰）。GPU：同じモジュールを [Update カーネルに](gpu-particles.md#gpu-standard-modules)置く、または **Spring / Arrive**（[Goal](particle-goals.md)）。 |
+| Point Attraction Force | ✓ あり | CPU：**点への引力**（Point Attraction Force）標準モジュール（Strength、Radius で減衰）。GPU：同じモジュールを [Update カーネルに](gpu-particles.md#gpu-standard-modules)置く、または **Spring / Arrive**（[Goal](particle-goals.md)）。 |
 | Curl Noise Force | ✓ あり | CPU パーティクル：標準モジュール **ノイズフォース (Noise Force)**（流れるカール ノイズ）、または Update の **カール ノイズ**・**タービュランス**・**FBM**・**グラディエント ノイズ** ノード。GPU パーティクル：プログラムの `curlnoise`・`turbulence`・`fbm`（同じ値）。 |
-| Scale Color / Color from curve | ✓ あり | Update の **寿命で色**（Color over Life）（Start → End Color、Fade In / Out、Alpha Curve）または **寿命でアルファ**（Alpha over Life） 標準モジュール。 |
-| Scale Sprite Size / Scale Mesh Size | ✓ あり | **寿命でサイズ**（Size over Life） 標準モジュール（Start / End Scale と Scale Curve）。速さでは **速さでサイズ**（Size by Speed）。 |
-| Sprite Rotation Rate / Mesh Rotation | ✓ あり | ロールは **回転の速さ**（Rotation Rate）（毎秒の度、± 乱数）か **寿命で回転**（Rotation over Life） 標準モジュール。メッシュは **Orientation**（クォータニオン）を書く。 |
-| Limit velocity | ✓ あり | **速度の制限**（Limit Velocity） 標準モジュール（Max Speed、Dampen）。 |
-| Kill Particles in Volume | ✓ あり | Update の **球の中で消す**（Kill in Sphere） / **箱の中で消す**（Kill in Box） 標準モジュール（Invert で外側を消す）。 |
+| Scale Color / Color from curve | ✓ あり | Update の **寿命で色**（Color over Life）（Start → End Color、Fade In / Out、Alpha Curve）または **寿命でアルファ**（Alpha over Life）標準モジュール。 |
+| Scale Sprite Size / Scale Mesh Size | ✓ あり | **寿命でサイズ**（Size over Life）標準モジュール（Start / End Scale と Scale Curve）。速さでは **速さでサイズ**（Size by Speed）。 |
+| Sprite Rotation Rate / Mesh Rotation | ✓ あり | ロールは **回転の速さ**（Rotation Rate）（毎秒の度、± 乱数）か **寿命で回転**（Rotation over Life）標準モジュール。メッシュは **Orientation**（クォータニオン）を書く。 |
+| Limit velocity | ✓ あり | **速度の制限**（Limit Velocity）標準モジュール（Max Speed、Dampen）。 |
+| Kill Particles in Volume | ✓ あり | Update の **球の中で消す**（Kill in Sphere） / **箱の中で消す**（Kill in Box）標準モジュール（Invert で外側を消す）。 |
 | Collision | ✓ あり | CPU の Update で **平面に衝突**・**球に衝突**・**箱に衝突**（Field なし）、GPU の Update で **Collide Shape**。跳ね返り、摩擦、球や箱の中に閉じ込める、当たったら消す・数える・そこから生むための **Hit** の出力（Emit Event → [Event Points](point-sets.md#event-points)）。[衝突](cpu-particles.md#平面球箱との衝突) を参照。レベルそのものとの衝突は、CPU の Update で **シーンの深度に衝突**（Field なし。画面に映っている物だけで、深度は 1〜2 フレーム前のもの。[カメラに映る物との衝突](cpu-particles.md#collide-with-the-scene-depth) を参照）。GPU パーティクルは Scene Depth の Field に **Collide**。 |
 | Sub UV Animation | ✓ あり | スプライトのレンダラーに [Sprite Animation](sprite-animation.md)（自由なセル配置・フレームごとの時間・**フレームブレンド**）。 |
 | Dynamic Material Parameters / custom attributes | ✓ あり | **パーティクルカスタム属性** / **パーティクルカスタム属性を設定**（CPU でも GPU でも名前で選ぶ）。Render Graph では **描画パーティクルのカスタム属性** で読む。 |
@@ -102,7 +102,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Decal Renderer | ✓ あり | **CPU Decal Renderer**（パーティクルごとに 1 枚）または Direct Draw の **Direct Decal Renderer**。[デカールのレンダラー](decal-renderer.md)を参照。GPU パーティクルには **GPU Decal Renderer** がある（デカールは数フレーム遅れてついていく）。 |
 | Component Renderer | ✗ なし | パーティクルごとのシーンオブジェクトはない。ゲームのコードは Game I/O のスクリプトアクションで呼ぶ。 |
 | Sort mode (view depth, distance) | ✓ あり | CPU・GPU の Sprite / Model Renderer の **パーティクルの並べ替え**：奥行き・距離・古い順・新しい順（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。正確か、速い近似の[並べ替えの方法](cpu-particles.md#sort-method)を選べる。レンダラー・エフェクトどうしの順番は [描画順](draw-order.md)。 |
-| Camera Offset | ✓ あり | Render Graph の **カメラ方向へずらす**（Camera Offset） 標準モジュール。 |
+| Camera Offset | ✓ あり | Render Graph の **カメラ方向へずらす**（Camera Offset）標準モジュール。 |
 | Materials, dynamic parameters | ✓ あり | レンダラーの Material ピンに **エンジンマテリアル (Engine Material)** か **プロシージャルマテリアル**。色はインスタンスごとのデータとして届く。 |
 | Distortion / custom render targets | ✓ あり | **Target** カードで **Distortion** などの Render Texture のスロットに描く（[Render Target](render-targets.md)）。 |
 | Soft particles / depth fade (material) | ✓ あり | [Procedural Material](procedural-resources.md#soft-particles) の **深度フェード**（ソフトパーティクル）と **カメラフェード** をアルファに掛ける。Engine Material でもできる。Material をつながないスプライトのレンダラーでは、**ソフト距離** と **カメラフェード** の設定で同じことができる。 |
@@ -130,7 +130,7 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 
 ## 参考エフェクトを開く
 
-定番のエフェクトを Effect Graph と放出用の簡単な形状で作ったサンプルが同梱されています。**File → Open** で `Assets/Samples` から開き、Spawn・Update・レンダラーのカードを見比べてください。どのサンプルも Field・Topology のグラフを使わず、Attribute Graph にはその形状だけがあります。
+定番のエフェクトを Effect Graph と放出用の簡単な形状で作ったサンプルが同梱されています。**ファイル → 開く** で `Assets/Samples` から開き、Spawn・Update・レンダラーのカードを見比べてください。どのサンプルも Field・Topology のグラフを使わず、Attribute Graph にはその形状だけがあります。
 
 | サンプル | 内容 |
 |---|---|

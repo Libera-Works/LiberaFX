@@ -26,7 +26,7 @@ translation_url: /fields/
 ![World Field の仕組み：タグ付きエフェクト・Primitive Field・ゲーム物理が World Field グラフに集まり、名前で読み出される](../images/diagrams/world-fields-flow.png)
 
 1. ほかのエフェクトに見つけてほしいものに **タグ** を付けます。パーティクル（またはエフェクト）を選び、**タグ** ボタンで `Libera.Trail` などを付けます。タグは `Ki.Blue` のように、親と子の名前をドットでつなぎます。パーティクル（CPU パーティクル・GPU パーティクル・Fluid 3D・Direct Draw）が集められるのは、その **World Field に書き込む** がオンのときだけです。既定はオフなので、エフェクトにタグを付けても、中のパーティクルが全部書き込まれることはありません。
-2. ファイルの上部にある **World Field** カードで **グラフを編集** を選びます。タグの付いたものを集めるノードを置き、**Field name** を付けます。
+2. ファイルの上部にある **World Field** カードで **グラフを編集** を選びます。タグの付いたものを集めるノードを置き、**Field 名** を付けます。
 3. Effect Graph のパーティクルの生成・更新ステージで、**World Field** ノードを使って名前で読みます。
 
 どのエフェクトも、フレーム開始時の世界を読みます。そのため、エフェクトの更新順で結果は変わりません。
@@ -41,7 +41,7 @@ translation_url: /fields/
 | **Collect External Shapes** | ゲーム側が **Libera Field Source** で登録した形（球、カプセル、箱。タグ、速度、強さ、4 つの Channels つき）を集めます。**Push** の **外へ** は一番近い形から外へ押し（Strength を負にすると引き寄せます）、**まわりを回る** は形の上向きの軸のまわりを回します。[ゲーム側からの Field](#fields-from-the-game)を参照してください。 |
 | **Collect Libera Fluids** | タグが合うすべてのエフェクトの Fluid 2D・Fluid 3D のシミュレーションを集めます。流れでほかのシステムのパーティクルを運べます。[流体を Field として読む](#fluids-as-fields)を参照してください。 |
 
-**Match** では、タグのどれかが合えばよいか、すべて合う必要があるか、どれも合わないものを集めるかを選びます。**自分を除く**は最初からオンです。プレビューのようにエフェクトを単体で再生すると自分しか見えないので、自分のパーティクルで試すときはオフにします。
+**タグの合わせ方** では、タグのどれかが合えばよいか、すべて合う必要があるか、どれも合わないものを集めるかを選びます。**自分を除く**は最初からオンです。プレビューのようにエフェクトを単体で再生すると自分しか見えないので、自分のパーティクルで試すときはオフにします。
 
 ### Field とオーナー {#fields-and-owner}
 
@@ -54,7 +54,7 @@ translation_url: /fields/
 お互いを見つける方法は、ほかのエフェクト同士と同じくタグだけです。そのため **自分を除く** で除かれるのは、その Field を持つエフェクトだけです。外側のエフェクトの Field は、中に置いたエフェクトのタグ付きの粒と Field を集めます。逆も同じです。除きたいときはタグを使います。
 
 * 集めたい粒に、置いたエフェクトが使っていないタグを付けて、そのタグを集める
-* または **Match** を、置いたエフェクトのタグが合わないものだけを集める設定にする
+* または **タグの合わせ方** を、置いたエフェクトのタグが合わないものだけを集める設定にする
 
 <a id="dependencies"></a>
 ### だれが何を読むか：依存関係
@@ -102,7 +102,7 @@ translation_url: /fields/
 
 ## 流体を Field として読む
 
-Fluid 2D・Fluid 3D は、**World Field に書き込む** をオンにすると World Field に加わります。タグは流体ノードの **Tags** ボタンで選びます。タグが合う **Collect Libera Fluids** の Field は、その流体の流れを読みます。
+Fluid 2D・Fluid 3D は、**World Field に書き込む** をオンにすると World Field に加わります。タグは流体ノードの **タグ** ボタンで選びます。タグが合う **Collect Libera Fluids** の Field は、その流体の流れを読みます。
 
 | 出力 | Collect Libera Fluids のとき |
 |---|---|
@@ -226,7 +226,7 @@ GPU Particle のカーネルでは、**Collide** も SDF Field に使えます�
 
 ## シーンに当てる（Scene Depth）
 
-**Scene Depth**（World Field グラフ）は、カメラに映っているものの深度から作るフィールドです。GPU パーティクルを、画面に映っている床や壁、キャラクターに当てられます。**Field name** を付けます。**Thickness** は、表面の裏側のどこまでを内側とみなすかです。それより奥は、物の中ではなく物の後ろにあるものとして扱います。
+**Scene Depth**（World Field グラフ）は、カメラに映っているものの深度から作るフィールドです。GPU パーティクルを、画面に映っている床や壁、キャラクターに当てられます。**Field 名** を付けます。**Thickness** は、表面の裏側のどこまでを内側とみなすかです。それより奥は、物の中ではなく物の後ろにあるものとして扱います。
 
 GPU Particle のカーネルで次のように使います。
 
@@ -245,7 +245,7 @@ GPU Particle のカーネルで次のように使います。
 
 ## ゲーム側からの Field
 
-ゲームは **Libera Field Source**（球・カプセル・箱を **Tags** 付きで登録し、**Collect External Shapes** で集める）と **Libera Field Receiver**（一致する **Tags** の Field を読み、必要に応じて剛体を **Force Scale** で押す。読むだけなら 0 にする）の 2 つのコンポーネント／ノードで World Field とやり取りします。**Also push engine physics** をオンにした Field は、Receiver なしで範囲内の剛体を押します。コンポーネントのクラス名やクエリ API などの詳細は [SDK・ランタイムの詳細](engine-integration.md) を参照してください。
+ゲームは **Libera Field Source**（球・カプセル・箱を **Tags** 付きで登録し、**Collect External Shapes** で集める）と **Libera Field Receiver**（一致する **Tags** の Field を読み、必要に応じて剛体を **Force Scale** で押す。読むだけなら 0 にする）の 2 つのコンポーネント／ノードで World Field とやり取りします。**エンジンの物理も押す** をオンにした Field は、Receiver なしで範囲内の剛体を押します。コンポーネントのクラス名やクエリ API などの詳細は [SDK・ランタイムの詳細](engine-integration.md) を参照してください。
 
 ### Actor Field：キャラクターがエフェクトを押す {#actor-field-characters-that-push-effects}
 

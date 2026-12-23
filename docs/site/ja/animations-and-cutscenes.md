@@ -2,7 +2,7 @@
 title: アニメーションとカットシーンのエフェクト
 ---
 
-[トップ](index.md) · [ゲーム I/O](game-io.md) · [接続からゲームでの再生まで](engine-integration.md)
+[トップ](index.md) · [ゲーム I/O](game-io.md) · [SDK・ランタイムの詳細](engine-integration.md)
 
 # アニメーションとカットシーンのエフェクト
 

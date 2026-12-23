@@ -115,7 +115,7 @@ Emission グラフが連続放出 Emitter と Initial Burst だけなら、パ�
 * **形状から放出**（Emit from Shape）：Attribute Graph の形状の内側・表面・縁のランダムな点。外向きの **Normal** も出るので、放射状の速度や向きにそのまま使えます。**新規: 球**・**新規: 箱**・**新規: 円** で形状も一度に作れます。新しい円は地面に寝ていて、**向き** で向きを変えられます。[形状から放出](point-sets.md#emit-from-shape) を参照してください。
 * **単位球内の乱数**（Random In Sphere）：形状を使わないランダムな向きと長さ。四方に広がる速度に使います。速さを掛けてください。
 * **Emitter 入力**（Emitter Input）：**Emitter 行列**・**Delta Matrix**・**エフェクト時間**（Effect Time）・**Seed**・**Rate**・**Capacity**。
-* **Point Set Sample** と **Read Point Attributes**：Attribute Graph で名前を付けた **プロシージャルモデル**（Procedural Model） 上の点。[プロシージャルメッシュから放出する](#emit-from-a-procedural-mesh-point-sets)を参照。
+* **Point Set Sample** と **Read Point Attributes**：Attribute Graph で名前を付けた **プロシージャルモデル**（Procedural Model）上の点。[プロシージャルメッシュから放出する](#emit-from-a-procedural-mesh-point-sets)を参照。
 * **標準モジュール**：**Normalize Age**・**Drag**・**Gravity Force**・**Vortex Force**・**Noise Force**・**Radial Velocity**・**Follow Emitter**。**移動積分** と組み合わせて使います。Spawn の開始位置には **Sphere / Box / Torus / Cone Location** と **Mesh Shell** を使います。よく使うモジュールの並び（Initialize Particle、Add Velocity、Size / Color over Life など）は [標準モジュール](#standard-modules) を参照してください。
 
 パーティクルはそれぞれ、CPU パーティクルの **シード** とパーティクル ID から作った自分の **シード** を持つので、同じグラフとシードなら再生のたびに同じ結果になります。Spawn や Update に置いた Random ノードはつなぐ必要がありません。つながっていない Seed はパーティクルのシードになり、Sample Index もノードごとに決まります（[シード付き乱数](quaternion-random.md#unconnected-seed)）。すべてのパーティクルで同じ値にしたいときは、Seed に定数をつなぎます。同じ Seed で同じ順番に生まれた GPU のパーティクルは、同じ乱数を引きます（[GPU の乱数](gpu-particles.md#random)）。エフェクトのインスタンスはそれぞれ自分のインスタンスシードもシードに混ぜるので、置いたものや生成されたものは見た目がばらつきます。インスタンスシードが同じなら、同じ結果になります（[同じ見た目をくり返す、毎回変える](time-and-determinism.md#seeds)）。Random ノードの **ノードシード** を変えると、そのノード専用の乱数列になります（[ノードシード](quaternion-random.md#node-seed) を見てください）。
@@ -270,7 +270,7 @@ CPU Particle、またはそのステージの中の Particle Stage Input / Outpu
 ## パーティクルをリボンで描く
 
 1. パーティクルの **Topology** カードで **グラフを編集** を選びます。パーティクルをトレイル・チェーン・放射でつなぎ、**Topology の出力**（Topology Output）で名前（たとえば `Wake`）を付けます。[Topology](particle-topology.md)を参照してください。
-2. Flow に戻り、**+ 描画 (Renderer) を追加 → CPU Ribbon Renderer**（GPU では **GPU Ribbon Renderer**） を選びます。新しいカードには、まだトポロジーが選ばれていないと表示されます。
+2. Flow に戻り、**+ 描画 (Renderer) を追加 → CPU Ribbon Renderer**（GPU では **GPU Ribbon Renderer**）を選びます。新しいカードには、まだトポロジーが選ばれていないと表示されます。
 3. Ribbon のカードを選び、インスペクターの **トポロジー** で **◆ Wake** を選びます。幅と乗算色もここで設定します。
 4. テクスチャを貼るには、CPU Particle の *CPU Ribbon Renderer: Material* ピンにマテリアルをつなぎます。中で Procedural Texture を使う Procedural Material か、Engine Material です。つながないと、パーティクルの色で塗った白いリボンになります（[リボンレンダラー](ribbon-renderer.md#material)）。
 

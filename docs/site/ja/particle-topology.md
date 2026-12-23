@@ -34,7 +34,7 @@ title: Topology
 5. Topology の出力に名前（**Topology 名**）を付けます（例：`Wake`）。ノードを選ぶと Inspector で設定を編集できます。
 6. パーティクルの Flow に戻ると、Topology カードに ◆ Wake が出ます。
 
-描くには、**+ 描画 (Renderer) を追加 → CPU Ribbon Renderer**（GPU では **GPU Ribbon Renderer**） を選び、新しいカードを選んでインスペクターの **トポロジー** で **◆ Wake** を選びます。Effect Graph に [Direct Ribbon Renderer](ribbon-renderer.md) を持つ Direct Draw を置いて（**ノード追加 ▸ Topology ▸ ◆ Wake** で置けます）描くこともできます。[パーティクルをリボンで描く](cpu-particles.md#draw-particles-as-a-ribbon)を参照してください。
+描くには、**+ 描画 (Renderer) を追加 → CPU Ribbon Renderer**（GPU では **GPU Ribbon Renderer**）を選び、新しいカードを選んでインスペクターの **トポロジー** で **◆ Wake** を選びます。Effect Graph に [Direct Ribbon Renderer](ribbon-renderer.md) を持つ Direct Draw を置いて（**ノード追加 ▸ Topology ▸ ◆ Wake** で置けます）描くこともできます。[パーティクルをリボンで描く](cpu-particles.md#draw-particles-as-a-ribbon)を参照してください。
 
 1 つのパーティクルに Topology の出力をいくつも置けます。1 つが 1 つの ◆ 名前です。◆ 名前はファイル全体（すべてのパーティクルの Topology Graph と World Topology グラフ）で共通なので、重複しない名前にします。
 
