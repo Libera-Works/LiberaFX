@@ -1,0 +1,265 @@
+# Vertex animation: models that move from a texture (#351)
+
+Status: design, 2026-12-23. The first stage of section 11 is being built. The questions for the user are in section 12.
+Everything about the engines here is **read in the code** of batch 15, not run, unless it says so.
+
+A vertex animation is a movement that was worked out beforehand and written into a texture: a flag, a breaking box. The vertex
+shader reads the place of each vertex for the present frame. Nothing is simulated in the game, and a thousand copies can each be at
+another time.
+
+**Decided by the user:** an engine material plays such a texture first, and a guide says how (2026-12-21). A model of our own, which
+plays alike in the three engines and takes a Procedural Material, may be built now (2026-12-23).
+
+## 1. In short
+
+- **An engine material can do it today** in Unreal and Godot, with an own time for each particle. In Unity it works on the GPU
+  particles; on CPU particles and Direct Draw one thing is missing (section 2).
+- **Our own form is a file that LIBERA FX writes itself** and that travels inside the package: the mesh, the movement and its box. The
+  engines make the texture from it when the effect loads. So no import setting can break it, and the author picks nothing per engine.
+- **Two kinds first**: *Vertices* (the same vertices all the time: cloth, a flag) and *Pieces* (rigid parts with a place, a rotation
+  and a size: a breaking box).
+- **The author sees three settings**, and the first value of each looks right: Play *Over Life*, Loop as the file says, Start *Together*.
+- **One value per particle** goes to the shader: the frame. The Render Graph works it out, as it does for a sprite's flipbook.
+- Existing packages and drawings do not change. No format version changes.
+
+## 2. Does an engine material play one today?
+
+What such a material needs, and what a Model Renderer gives it. *CPU* means CPU particles and Direct Draw.
+
+| Needs | Unreal | Unity, GPU | Unity, CPU | Godot |
+| --- | --- | --- | --- | --- |
+| The texture in the vertex stage | the material's own | the material's own | the material's own | the material's own |
+| The vertex's column | a UV channel of the mesh: kept | kept | kept (the copies keep all UVs) | kept |
+| The vertex's column from the vertex number | not in question: materials use a UV | works | **wrong**: the copies are one mesh, the number runs on | works |
+| An own time per particle | **Libera Parameter** `libera.params/ParticleTime`: age, age / lifetime, lifetime, random number. Ticked on the Render Output | the same, `LIBERA_PARAMETER` | the same | the same |
+| Another time than the age | a project parameter with a wire | same | same | same |
+| To move a vertex in the **model's** space | the instance's transform is there: turn the offset from instance to world, into World Position Offset | `unity_ObjectToWorld` is the particle's | **missing** | `VERTEX` is in the model's space |
+| To stay visible when it moves out of the mesh's box | **the box is the mesh's**: enlarge it in the mesh asset | the renderer's Fixed box | Auto measures the resting mesh: padding or Fixed | the mesh's box, or Fixed / padding |
+
+**Unity, CPU particles and Direct Draw.** With compute, `LiberaFxCpuModelExpansion` writes a copy of the model for each particle, already
+in the world, and draws them as one object at the identity. A material that adds "0.3 to the left, in the model's space" therefore adds it
+in the world, without the particle's turn and size. A texture that holds places instead of offsets even loses the particle's place. With
+one particle that is not turned or scaled the picture is right, so the fault is easily missed.
+
+- *Without a change*: a Render Graph without a GPU form, or a mesh without Read/Write, stays on the CPU path, where each particle has its own
+  transform. Nobody can be told to rely on that.
+- *Fix*: the material gets the particle's transform. It exists already: the four rows per instance in `gpu.Instances`, and every copy carries
+  its row (`liberaRow`, UV6). Binding that buffer and a function `LiberaModelToWorld(row)` in the parameter include are enough. Two
+  files change: `LiberaFxCpuModelRenderer.Gpu.cs` and the include's generator. (Stage 3.)
+
+**World Offset (#375) is not the tool for this.** It gives one vector per particle; here each vertex has its own. But its handling of the
+boxes in Unreal shows the limit: an instance is hidden by the mesh's own box.
+
+**What nobody checks today:** the import settings of the material's texture. Such a texture must not be compressed, must not be sRGB,
+must have no mips and must be sampled without a filter. We only read the user's assets, so for an engine material this is a
+page in the guide, not a warning: LIBERA FX cannot know what a texture of a user's material means.
+
+## 3. Our own form
+
+### 3.1 In the package, not in the engine
+
+The mesh and the movement are written into one file, in the container for everything calculated beforehand: LFBK, kind 5 *Vertex
+Animation* ([bake.md](bake.md)). It travels inside the package, as every baked result does (decision 3 there).
+
+| | Inside the package (chosen) | A mesh and textures picked in each engine |
+| --- | --- | --- |
+| Import settings | none: we make the texture | three engines, each with its own trap |
+| Another engine | nothing to do | import and pick again |
+| Procedural Material | works: the mesh is ours, like a Procedural Model's | needs the written materials of #380 first |
+| The mesh's box | known: section 7 | the user sets it by hand |
+| Size | in the package | in the engine, shared by effects |
+| The engine's own compression and streaming | no | yes |
+
+It is a **drawn model, not a source of shapes**. It goes into the Model input of a Model Renderer and nowhere else, so the rule that an
+imported model enters the graphs through Attributes (#380, #192) stands. Reading its points as an Attribute can come later.
+
+### 3.2 Which files are read
+
+| Order | File | Gives | Why |
+| --- | --- | --- | --- |
+| First | one animated `.glb`: moving parts (nodes) and morph targets | Pieces and Vertices | an open format; mesh, movement, rate and pivots are in one file, so there is no layout to get wrong. The frames are taken at a fixed rate |
+| Then | a mesh (`.glb`) and its textures (`.exr`), with the layout in a small form | both | textures that a team has already |
+
+The layout of finished textures differs between tools: rows or columns, first frame above or below, offsets or places, axes, units,
+range in a text file. That is a form with about eight answers, where a wrong one gives a torn mesh. Reading the animation itself has no
+such question. (Question 2.)
+
+### 3.3 Later kinds
+
+- *Changing mesh* (liquids): each frame has its own triangles. It needs another way of drawing: the index comes from the texture, too.
+- *Sprites that turn to the camera*: a CPU or GPU particle with a goal does that already.
+
+A reader refuses a kind it does not know, so they can be added.
+
+## 4. The layout
+
+For the file, and unchanged for the texture. Everything is in the effect's axes and metres.
+
+- **One texel is four 16 bit numbers**, 0 to 1. The texture is as wide as a frame has texels, 1,024 at most. A frame takes as many
+  rows as it needs; the frames follow one another.
+- **Vertices**: one texel per vertex. x, y, z are the place inside the box of the whole animation; w holds the normal in two times 8 bits
+  (octahedral).
+- **Pieces**: two texels per piece. The first is the place of the pivot and, in w, the size (1 whole, 0 gone). The second is the rotation.
+  After the last frame follows one more row block with the resting pivots.
+- **A vertex finds its texel by its second UV**: x = column, y = row inside the frame. Both are below 1,024 and therefore exact even in
+  the half precision that engines use for UVs. The number of the vertex is not used: engines join, split and sort vertices.
+
+| Precision | |
+| --- | --- |
+| Place | box / 65,535: 0.15 mm in a box of 10 m, 1.5 mm in 100 m |
+| Rotation | about 0.005 degrees |
+| Normal | below 1 degree |
+
+A half float would give 8 mm at 10 m from the middle, and a different step in each region: the surface would tremble. So the 16 bits are
+a fraction of the box.
+
+**Axes.** An engine's axes are a swap and a change of sign, and the numbers are fractions of a box. So Core writes the texture in the
+engine's axes without any loss (`1 - v` for a turned axis), and no shader knows about axes. Only the box is multiplied with the units.
+
+**Limits.** 8,192 rows (all three engines, and phones), so 8 million texels, 64 MiB; 4,096 frames; 262,144 vertices; 65,536 pieces. A file
+beyond that is refused, with the number that is too large.
+
+**Size.** A flag with 1,000 vertices and 60 frames: 0.5 MB. A box in 200 pieces with 60 frames: 0.2 MB, however many vertices the pieces have.
+
+## 5. One shader function
+
+`Core/Shared/Shaders/VertexAnimation/VertexAnimation.lsl`, a library as the sprite helpers are: it computes, the engine's glue reads the texels.
+The generator writes it for the three engines.
+
+| Function | Does |
+| --- | --- |
+| `LiberaVertexAnimationOverLife`, `...AtTime` | the frame, from the age (0 to 1) or from seconds; loop or stop at the last frame |
+| `...Frames` | the two frames around it, and how far between them |
+| `...Texel` | the texel of a vertex in a frame |
+| `...Vertex` | *Vertices*: place and normal from two texels |
+| `...Piece` | *Pieces*: turns the vertex about the resting pivot, scales it and puts it at its place. From five texels |
+| `...Turn` | turns a direction, for the tangent |
+
+- **Between two frames** a place is blended straight and a rotation on the shorter way. Always on: at 24 or 30 frames the steps are visible, and
+  it costs one more read. A loop blends the last frame into the first. A piece that vanishes shrinks over one frame.
+- **The seconds** are cut to the length of the animation before they are multiplied, so a long game does not make it tremble.
+- **Procedural Material**: its program runs per pixel, this per vertex. They do not meet, so every picture works: colour, dissolve by age,
+  Masked, additive. UV and vertex colour are those of the mesh. The colour of the Render Graph is multiplied as always.
+- **Normals**: today's Procedural Materials are not lit. The normal matters for engine materials, which #380 lets draw on a mesh of ours,
+  and for Unity's depth and normal passes. All passes of a shader must move the vertices, or the picture and its depth differ.
+- **World Offset** (#379), when it comes, is added after this.
+
+## 6. Where the frame comes from
+
+One number per particle, the frame. The **Render Graph** computes it, once for all views: it does not depend on the camera. The flipbook
+does the same with its cell. The Model Renderer gets an output **Animation** (0 = first frame, 1 = last), only while a vertex
+animation is connected:
+
+- Not wired: the converter fills it from the card's settings. Nobody wires an age by hand.
+- Wired: that value counts and the settings are grey. So the speed of a particle, a Signal or an Easing can drive it.
+
+| Setting | Values | First value |
+| --- | --- | --- |
+| **Play** | *Over Life*: from the first to the last frame while the particle lives. *Real Time*: at the file's own rate | Over Life for particles; Real Time for Direct Draw, whose one item has no lifetime |
+| **Loop** | on, off (stops at the last frame) | what the file says. Shown with Real Time only |
+| **Start** | *Together*, *Random* | Together. Random is shown with Loop only: elsewhere it would cut off the beginning |
+
+Not offered at first: a speed (wire the output), a start frame, no blending.
+
+The number travels beside the colour, in the instance data: one of LIBERA's own channels in Unreal (22 is free), the parameter rows in Unity and Godot. It
+uses the way of the material parameters and none of the ten a renderer may pass.
+
+## 7. The box of the moving shape
+
+The file holds the box around **every vertex in every frame**, the resting shape and all pivots. The mesh made from it has that box, not the
+box of its resting vertices. Everything else follows without new code, because all of it starts from the mesh's box: hiding an instance
+(Unreal), the measured reach of the Auto box (GPU chain), Godot's box, sorting.
+
+The straight blend between two frames stays in the box, because a box has no dents. A turning piece can leave it by a little between two
+frames; the writer adds that much: for a piece with radius r that turns by the angle a in one frame, at most r (1 - cos(a / 2)).
+
+The box is as large for a particle at its first frame as at its last. A debris animation that flies 20 m is thus drawn while its box is in view,
+even when the pieces are not. A box per frame would need the frame on the CPU; not now.
+
+## 8. What it costs
+
+Counted, not measured. The first engine stage measures it.
+
+| | Vertices | Pieces | A skeleton with as many moving parts |
+| --- | --- | --- | --- |
+| Reads per vertex | 2 | 5 | up to 4 bones, 3 vectors each: 12 |
+| Work per vertex | small | two rotations | four matrices |
+| Per copy on the CPU, each frame | nothing | nothing | the pose: every bone |
+| Data per copy, each frame | one number | one number | 48 bytes per bone: 9.6 KB for 200 pieces |
+| Copies in one draw | yes | yes | in general one draw each |
+| Can react to the game | no | no | yes |
+| Memory | grows with vertices x frames | grows with pieces x frames | small |
+
+So: many copies of a movement known beforehand. For one figure that reacts, a skeleton stays right.
+
+**Draws that are joined stay joined.** The texture belongs to the template, not to the effect: one material and one texture for all, and the
+frame is in the instance data (rule of #300). Models are not batched across effects yet ([draw-batching.md](draw-batching.md)); when they are,
+the frame is per particle and never splits a batch. One weak place exists already: on Unity a Procedural Model of CPU particles is drawn once per
+particle (#332). A vertex animation there would do the same. Unity's compute step that writes the copies could apply the movement in
+the same pass; then any material works there, and it is one draw. That is the recommended way for that stage.
+
+**Materials.** Unreal needs the movement in the instanced masters of the Procedural Material (`M_Procedural_Sprite_*`, 8 of the 24). Adding it to
+them would cost every sprite; 8 masters of their own cost compile time only where such an effect exists. Recommended: their own.
+Unity and Godot get a variant that is made only when used.
+
+## 9. What is saved
+
+This is also step 3 of the issue: **our own model can be added without a change of the format.**
+
+| Where | What | Changes something that exists? |
+| --- | --- | --- |
+| LFBK | kind 5, number format 2 (16 bit fractions) | no. An older reader refuses the kind |
+| Project | a node **Vertex Animation** with its file inside, as a baked Field keeps it | no: a new node |
+| Package | a resource of a new kind in the table of the Procedural resources; the Model Renderer names it where it names a Procedural Model | no |
+| Package, Render Graph | the output `animation`, only when used | no: outputs have names |
+
+Every format version stays 1. Two effects in one package that use the same file share it (the key is its SHA-256).
+
+Not touched in the first stage: the draw descriptions, because #302 R1 (`feat/302-r1`) and #394 change them.
+
+## 10. What each renderer can do
+
+For the table of #391 ([target-renderers.md](target-renderers.md)): a feature **`vertexAnimation`**, used by the node of that name. Reading a texture
+in the vertex stage is the new demand. It has to be possible on the *device*, not only in the renderer.
+
+| | Unreal Deferred | Unreal Forward | Unreal Mobile | Unity URP | Unity Built-in | Godot Forward+ | Godot Mobile | Godot Compatibility |
+| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| `vertexAnimation`, expected | ✓ | ✓ | ? (1) | ✓ | ✓ | ✓ | ✓ | ✓ (2) |
+
+Until a test has run, every cell in the definitions is `unknown`.
+
+1. World Position Offset exists there, and our instances need the GPU Scene. The draw itself is unknown today.
+2. For CPU particles: OpenGL ES 3 reads textures in the vertex stage, and no compute is needed. GPU particles do not run there at all.
+   The table needs no case of its own for that: the GPU Particle node is grey already.
+
+A 16 bit fraction texture is not available on every phone (OpenGL ES 3 has it as an extension only). There the engine's glue takes 32 bit floats
+with the same numbers: twice the memory, the same shader. Core writes either.
+
+## 11. Stages
+
+Each lands alone.
+
+| | What | Tests |
+| --- | --- | --- |
+| **1** | The file (LFBK kind 5) with reader, writer, limits and box; the texture in an engine's axes; the shader library for the three engines; the script that makes the flag and the box | Core: the shader's own text runs as C++ and puts every vertex where the formula of the script says, in the axes of the three engines; damaged files are refused. The compilers of the three engines take the library |
+| **2** | Editor: read `.glb`, the node, the picture in the Inspector, converter, package | .NET; the same flag and box as `.glb` |
+| **3** | Unity: the particle's transform for engine materials (section 2), and the guide for engine materials with a test in each engine, EN and JA | pictures of a turned and scaled particle, own time each. After #375 and #302 R1 have landed |
+| **4** | Godot, then Unity, then Unreal: CPU particles and Direct Draw, with a Procedural Material | the same places and pictures in the three engines, box, two views |
+| **5** | GPU particles in the three engines | the CPU against the GPU |
+| **6** | A bundled sample (a row of flags, a box that breaks at a Signal), the site's page, the cells of section 10 | |
+| **7** | Finished textures (`.exr`) as a source | |
+
+Stage 1 changes no drawing and no file that `feat/302-r1`, `feat/367-375-380-land` or the branches of #394 touch, except lists: the
+shader manifests and `Tools/test-features.json`.
+
+**Warnings.** Our own form has no import settings, so nothing to warn about. For stage 7, the editor reads the `.exr` itself; it refuses 8 bit
+pictures and lossy compression, and says why.
+
+## 12. Questions for the user
+
+1. **Is the model kept inside the package, or picked in each engine?** Recommended: inside. It is the only way in which the effect looks alike in
+   another engine without work, no import setting can break it, and Procedural Materials work at once. The price is a larger package (0.2 to a few MB each).
+2. **Which file do we read first: an animated `.glb`, or a mesh with finished textures?** Recommended: `.glb` first. There is no layout to
+   describe, so it works at the first try. Finished textures come after it (stage 7) and play until then through an engine material.
+3. **Is "over the particle's life, once" the first value?** Recommended: yes for particles, because a breaking box then ends when its particle ends,
+   whatever the lifetime. Direct Draw plays in real time.
