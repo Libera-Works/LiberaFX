@@ -95,6 +95,7 @@ internal static class EffectNodePlayTests
         }
         PointsOfTheGame(library, different);
         TaggedPointSet();
+        Unwired(different);
         if (different.Count != 0)
             throw new InvalidOperationException($"{different.Count} differences ({compared} effects compared, {unseen} without CPU particles, {refused} cannot be placed):\n" + string.Join("\n", different));
         Console.WriteLine($"Effect node plays passed ({compared} effects look the same alone, in an Effect node away from the origin, in a node of a placed effect and twice; {unseen} have no CPU particles, {refused} cannot be placed).");
@@ -134,6 +135,38 @@ internal static class EffectNodePlayTests
                     return;
                 }
         }
+    }
+
+    // Every bundled effect without the wires of its Draw and Emitter Matrices: what compiles alone also compiles in an Effect
+    // node, and in one of a placed effect. So this does not hang on how the samples happen to be wired today.
+    private static void Unwired(List<string> different)
+    {
+        static GraphSnapshot Cut(GraphSnapshot graph) => graph with
+        {
+            Connections = [.. graph.Connections.Where(edge => edge.TargetPortId is not ("drawMatrix" or "emitterMatrix"))],
+            Nodes = [.. graph.Nodes.Select(node => node.ChildGraph is { } child ? node with { ChildGraph = Cut(child) } : node)]
+        };
+        var compiled = 0;
+        foreach (var path in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples"), "*.lfxproj").Order(StringComparer.Ordinal))
+        {
+            var effect = EffectNodeAssets.Load(path);
+            effect = effect with { Root = Cut(effect.Root) };
+            try { SpawnableGroupPackage.Compile(effect.Root); }
+            catch (InvalidDataException) { continue; }
+            try
+            {
+                var placed = At(effect, Far);
+                SpawnableGroupPackage.Compile(placed);
+                SpawnableGroupPackage.Compile(At(new(Path.GetFullPath("nested.lfxproj"), placed, "5", []), Far));
+                compiled++;
+            }
+            catch (InvalidDataException exception) when (exception.Message.StartsWith("Post Process Screen must be at the top", StringComparison.Ordinal)) { }
+            catch (Exception exception) when (exception is InvalidDataException or InvalidOperationException or KeyNotFoundException or ArgumentException)
+            {
+                different.Add($"{Path.GetFileNameWithoutExtension(path)} without its matrix wires does not compile in an Effect node: {exception.GetType().Name} {exception.Message}");
+            }
+        }
+        if (compiled < 80) different.Add($"Only {compiled} effects without their matrix wires were compiled in an Effect node.");
     }
 
     // Points of the game are places in its world: BulletHell draws a bullet where the bullet is, wherever its node stands.

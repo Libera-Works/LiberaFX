@@ -80,10 +80,16 @@ public static class RibbonRendererSchema
     /// identity instead of the Draw Matrix the world-origin pass added (its points are already in effect world). A
     /// particle's card that names no topology yet draws nothing. Running it again changes nothing.
     /// </summary>
-    public static GraphSnapshot Lift(GraphSnapshot scope)
+    public static GraphSnapshot Lift(GraphSnapshot scope) => Lift(scope, null);
+
+    // group: the group this scope is in; null for the effect.
+    private static GraphSnapshot Lift(GraphSnapshot scope, Guid? group)
     {
         if (!Contains(scope)) return scope;
         var byId = scope.Nodes.ToDictionary(node => node.Id);
+        // In a Spawnable Group the matrix of the world-origin pass is already split into rows and put together again.
+        var composed = group is { } groupId ? SpawnInputMatrixLowering.ComposeId(WorldOriginLowering.InputId(groupId)) : (Guid?)null;
+        bool IsWorldIdentity(Guid source) => source == composed || byId.TryGetValue(source, out var provider) && WorldOriginLowering.IsProvider(provider);
         var nodes = new List<GraphNodeSnapshot>();
         var connections = scope.Connections.ToList();
         foreach (var original in scope.Nodes)
@@ -91,7 +97,7 @@ public static class RibbonRendererSchema
             var node = original;
             if (!GraphLayers.IsLayer(node.Kind) && node.ChildGraph is { } nested && !IsContainer(node.Kind))
             {
-                node = node with { ChildGraph = Lift(nested) };
+                node = node with { ChildGraph = Lift(nested, node.Id) };
             }
             if (IsContainer(node.Kind) && node.ChildGraph is { } child && child.Nodes.Any(item => Is(item.Kind)))
             {
@@ -140,7 +146,7 @@ public static class RibbonRendererSchema
                     // The one wire of the card: beside it the Direct Draw has the world identity only, which may be split into rows here.
                     if (topology is not null) connections.Add(topology with { TargetNodeId = card.Id, TargetPortId = "drawMatrix" });
                     else connections.AddRange(matrix
-                        .Where(edge => !named || !(byId.TryGetValue(edge.SourceNodeId, out var source) && WorldOriginLowering.IsProvider(source)))
+                        .Where(edge => !named || !IsWorldIdentity(edge.SourceNodeId))
                         .Select(edge => edge with { TargetNodeId = card.Id }));
                 }
                 var ports = inputs.Select(CpuParticleSchema.PortId).Concat(cards.Select(card => PointsPin(card.Id)))

@@ -144,9 +144,27 @@ internal static class TopologyDrawMatrixTests
             .ToArray();
         Require(OwnerOnDirect("CpuTopologyRibbons") is { Length: > 0 } particles && particles.All(wired => !wired),
             "CpuTopologyRibbons: Direct Draws of particle ◆ topologies keep their Draw Matrix unconnected.");
+        InGroup();
         Require(OwnerOnDirect(LiberaFx.Services.Samples.ParticleSamples.PointSetRingsName) is { Length: > 0 } rings && rings.All(wired => wired),
             "DirectPointSetRings: Direct Draws of a Point Set ◆ keep their Draw Matrix.");
         Console.WriteLine("Topology Draw Matrix: one Draw Matrix per point (the Direct Draw's), CPU and GPU, passed.");
+    }
+
+    // The same Direct Draws in a Spawnable Group: their unconnected Draw Matrix is the identity there too, not the world
+    // origin as seen from the effect's own (T(-O)), as their points are already in effect world.
+    private static void InGroup()
+    {
+        var sample = LiberaFx.Services.Samples.ParticleSamples.Create("CpuTopologyRibbons");
+        var inside = sample.Nodes.Where(node => !GraphLayers.IsLayer(node.Kind) && node.Kind.Value != "Comment").ToArray();
+        var ids = inside.Select(node => node.Id).ToHashSet();
+        var start = Node("OnStart");
+        var group = Node("SpawnableGroup") with { ChildGraph = new(inside, sample.Connections.Where(edge => ids.Contains(edge.SourceNodeId) && ids.Contains(edge.TargetNodeId)).ToArray()) };
+        var package = SpawnableGroupPackage.Compile(new([start, group, .. sample.Nodes.Where(node => GraphLayers.IsLayer(node.Kind))], [new(start.Id, group.Id, "spawn", "then")]));
+        using var scene = JsonDocument.Parse(package.Templates.Single().RenderConfiguration);
+        var ribbons = scene.RootElement.GetProperty("cpuParticles").EnumerateArray().Where(node => node.TryGetProperty("kind", out var kind) && kind.GetString() == "ribbon").ToArray();
+        Require(ribbons.Length >= 5, $"CpuTopologyRibbons in a Spawnable Group draws its ribbons ({ribbons.Length}).");
+        Require(ribbons.All(ribbon => ribbon.GetProperty("drawMatrixRowNodeIds").ValueKind == JsonValueKind.Null),
+            "In a Spawnable Group too, a Direct Draw of a particle ◆ topology without a Draw Matrix has none (identity).");
     }
 
     // Sparks (x + 100) and Embers (quarter turn about Z, then x - 100) chained and merged into one Ribbon renderer,

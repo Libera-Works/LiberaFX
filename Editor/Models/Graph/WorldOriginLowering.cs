@@ -129,13 +129,13 @@ public static class WorldOriginLowering
                     string port;
                     if (group.Kind == GraphNodeKind.GraphGroup)
                     {
-                        input = Create("GroupInputMatrix", Derived(group.Id, "input"), ProviderName);
+                        input = Create("GroupInputMatrix", InputId(group.Id), ProviderName);
                         port = GroupBoundarySchema.InputPortId(input.Id);
                     }
                     else
                     {
                         // Live: an instance reads the parent's value before each update, like Owner Matrix.
-                        input = Create(SpawnInputMatrixLowering.KindName, Derived(group.Id, "input"), ProviderName,
+                        input = Create(SpawnInputMatrixLowering.KindName, InputId(group.Id), ProviderName,
                             new NodeParameterSnapshot("bindingMode", BindingEnum, JsonSerializer.SerializeToElement(LiveBinding)));
                         port = SpawnableGroupSchema.PortId(input.Id);
                     }
@@ -157,6 +157,9 @@ public static class WorldOriginLowering
         return new(id, definition.Kind, name, 0, 0, definition.PortType, definition.PortCategory,
             Parameters: parameters.Length == 0 ? null : parameters);
     }
+
+    /// <summary>The input that brings the world identity into a group.</summary>
+    internal static Guid InputId(Guid group) => Derived(group, "input");
 
     private static Guid Derived(Guid scope, string role) =>
         new(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.world-origin:{scope:D}:{role}")).AsSpan(0, 16));

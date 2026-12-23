@@ -58,7 +58,7 @@ public static class SpawnInputMatrixLowering
                 if (!IsNode(input.Kind)) { inner.Add(input); continue; }
                 var binding = input.Parameters?.FirstOrDefault(item => item.Id == "bindingMode")?.Value
                     ?? JsonSerializer.SerializeToElement(0);
-                var compose = Create("MatrixCompose", Derived(input.Id, "compose"), input.Name, input.X, input.Y,
+                var compose = Create("MatrixCompose", ComposeId(input.Id), input.Name, input.X, input.Y,
                     input.Parameters?.Any(item => item.Id == FullMark.Id) == true
                         ? [new NodeParameterSnapshot("type", GraphMatrixTypes.TypeEnum, JsonSerializer.SerializeToElement(GraphMatrixTypes.TypeValue(GraphMatrixTypes.Matrix4x4)))] : []);
                 var outer = edges.SingleOrDefault(edge => edge.TargetNodeId == group.Id &&
@@ -146,6 +146,8 @@ public static class SpawnInputMatrixLowering
     }
 
     /// <summary>The id of row <paramref name="row"/>'s Spawn Input (Vector4) of a Spawn Input (Matrix).</summary>
+    /// <summary>The node that puts a split input together again inside its group.</summary>
+    internal static Guid ComposeId(Guid input) => Derived(input, "compose");
     public static Guid RowId(Guid input, int row) => Derived(input, $"row{row}");
 
     private static Guid Derived(Guid id, string role) => Derived(id, Guid.Empty, role);
