@@ -437,8 +437,10 @@ active document as undoable edits and leaves existing nodes alone.
   Rate**, **Size / Color by Speed**, **Limit Velocity**, **Point Attraction
   Force**, **Kill in Sphere / Box**; Emission **Spawn per Unit Distance** (add its
   Emitted Total into Spawn requests); Render Graph **Camera Offset**. Their
-  settings are Group instance values (Inspector), not pins to wire with
-  constants; particle values (Position, Velocity, Life, Delta) are pins. The
+  settings are Group instance values: `libera_graph_describe_group` lists them
+  in `settings` with ID and present value, `libera_graph_set_group_instance_value`
+  sets one. Do not wire constants to them. A setting that is a pin too takes a
+  wire when it must change; particle values (Position, Velocity, Life, Delta) are pins. The
   Reference* samples are built from them.
 
 Read the result afterwards and explain what was added in terms of the concepts

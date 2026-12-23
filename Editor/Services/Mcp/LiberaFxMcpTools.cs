@@ -375,7 +375,7 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_describe_group", ReadOnly = true, OpenWorld = false)]
-    [Description("Describe an ordinary Group's scoped Property and Signal pins. Port IDs are stable within this instance and are used by libera_graph_connect_nodes. Name is the boundary node's authored name; displayName is the label shown on the group pin.")]
+    [Description("Describe an ordinary Group's (or module's, also a locked one's) scoped Property and Signal pins, and in settings its exposed items: exposedItemId, editor type, limits and present value, for libera_graph_set_group_instance_value. Port IDs are stable within this instance and are used by libera_graph_connect_nodes. Name is the boundary node's authored name; displayName is the label shown on the group pin.")]
     public static async Task<string> DescribeGroup(ActiveGraphProvider activeGraph,
         [Description("Group node GUID in the current graph.")] string nodeId) =>
         await ChatMcpExecution.InvokeAsync(() =>
@@ -395,9 +395,29 @@ public sealed partial class LiberaFxMcpTools
                     .Select(node => new { portId = GroupBoundarySchema.OutputPortId(node.Id),
                         boundaryNodeId = node.Id, node.Name,
                         displayName = group.OutputPorts.Single(port => port.Id == GroupBoundarySchema.OutputPortId(node.Id)).Name,
-                        node.PortType, node.PortCategory })
+                        node.PortType, node.PortCategory }),
+                settings = GroupSettings(group)
             }, JsonOptions);
         });
+
+    // The exposed items of a group with the value that this instance uses: its own, or the one inside the shared group.
+    private static object[] GroupSettings(GraphNodeViewModel group)
+    {
+        var inside = group.ChildGraph!.Nodes.ToDictionary(node => node.Id);
+        var own = (group.GroupOverrides ?? []).ToDictionary(value => value.ItemId, value => value.Components);
+        return (group.ChildGraph.ExposedItems ?? []).OrderBy(item => item.Order).Select(item =>
+        {
+            var values = own.GetValueOrDefault(item.Id)?.Select(part => part.Curve is { } curve ? (object?)curve : part.Value).ToArray() ??
+                item.Targets.Select(target => inside.GetValueOrDefault(target.NodeId) is not { } node ? null
+                    : target.ParameterId is null ? node.Curve : node.Parameters?.FirstOrDefault(parameter => parameter.Id == target.ParameterId)?.Value ??
+                        (object?)GraphNodeDefinition.Find(node.Kind)?.Parameters.FirstOrDefault(parameter => parameter.Id == target.ParameterId)?.DefaultValue).ToArray();
+            return (object)new
+            {
+                exposedItemId = item.Id, item.Name, item.Description, item.Category, item.Editor, item.Minimum, item.Maximum,
+                value = values.Length == 1 ? values[0] : values, isOwnValue = own.ContainsKey(item.Id)
+            };
+        }).ToArray();
+    }
 
     [McpServerTool(Name = "libera_graph_connect_nodes", Destructive = false, OpenWorld = false)]
     [Description("Connect an output of the source node to an input of the target node. An input takes one wire (Signal inputs take several): remove the old wire first with libera_graph_disconnect_nodes. A refusal names the ports that exist.")]
@@ -601,11 +621,11 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_set_group_instance_value", Destructive = false, OpenWorld = false)]
-    [Description("Set an exposed group item on this instance without changing the shared group. Pass the item GUID and a JSON parameter value, one F-Curve object, or a component-ordered array of F-Curve objects.")]
+    [Description("Set an exposed group item (a setting of a module) on this instance without changing the shared group. libera_graph_describe_group lists the items with their IDs, editor types and present values. For editor 'parameter' pass the JSON value. For 'curve' pass one F-Curve object {\"keys\": [{\"timeSeconds\": 0, \"value\": 1, \"interpolation\": \"Linear\"}]}; for vector2Curve, vector3Curve, vector4Curve and colorCurve an array of 2, 3, 4 and 4 such objects. Per key inSlope and outSlope (0) and id are optional; interpolation is Constant, Linear or Cubic. This is not the format of an Image Curve, whose parameter 'curve' is [{time, value, interpolation, in, out}] (libera_graph_set_parameter).")]
     public static async Task<string> SetGroupInstanceValue(
         ActiveGraphProvider activeGraph,
         [Description("GUID of the group instance in the active graph.")] string nodeId,
-        [Description("Stable exposed-item GUID from the child graph's exposedItems.")] string exposedItemId,
+        [Description("Stable exposed-item GUID: exposedItemId in the settings of libera_graph_describe_group.")] string exposedItemId,
         [Description("JSON parameter value, an object with a keys array for a curve, or a matching array for vector and color curves.")] JsonElement value) =>
         await ChatMcpExecution.InvokeAsync(() =>
         {
@@ -616,14 +636,14 @@ public sealed partial class LiberaFxMcpTools
                 if (!Guid.TryParse(exposedItemId, out var itemId) || itemId == Guid.Empty)
                     throw new ArgumentException("Invalid exposed item GUID.");
                 var item = node.ChildGraph?.ExposedItems?.SingleOrDefault(candidate => candidate.Id == itemId)
-                    ?? throw new InvalidOperationException("The exposed item no longer exists.");
+                    ?? throw new InvalidOperationException($"'{node.Name}' has no exposed item {itemId}. libera_graph_describe_group lists its settings with their IDs.");
                 GroupInstanceComponent[] components = item.Editor switch
                 {
                     "parameter" => [new(value.Clone())],
-                    "curve" => [new(Curve: JsonSerializer.Deserialize<FCurveSnapshot>(value.GetRawText(), JsonOptions)
+                    "curve" => [new(Curve: JsonSerializer.Deserialize<FCurveSnapshot>(CompleteKeys(value), JsonOptions)
                         ?? throw new ArgumentException("An F-Curve is required."))],
                     "vector2Curve" or "vector3Curve" or "vector4Curve" or "colorCurve" =>
-                        (JsonSerializer.Deserialize<FCurveSnapshot[]>(value.GetRawText(), JsonOptions)
+                        (JsonSerializer.Deserialize<FCurveSnapshot[]>(CompleteKeys(value), JsonOptions)
                         ?? throw new ArgumentException("An array of F-Curves is required."))
                         .Select(curve => new GroupInstanceComponent(Curve: curve)).ToArray(),
                     _ => throw new InvalidOperationException("The exposed editor type is unsupported.")
@@ -634,6 +654,18 @@ public sealed partial class LiberaFxMcpTools
             catch (Exception ex) when (ex is JsonException or InvalidDataException or InvalidOperationException or ArgumentException)
             { throw new McpException(ex.Message); }
         });
+
+    // A curve key without an ID or slopes gets a new ID and flat slopes, as in libera_graph_set_curve.
+    private static JsonNode? CompleteKeys(JsonElement value)
+    {
+        var node = JsonNode.Parse(value.GetRawText());
+        foreach (var curve in node is JsonArray curves ? curves.AsEnumerable() : [node])
+            if (curve is JsonObject parts && parts.FirstOrDefault(part => part.Key.Equals("keys", StringComparison.OrdinalIgnoreCase)).Value is JsonArray keys)
+                foreach (var key in keys.OfType<JsonObject>())
+                    foreach (var (name, missing) in new (string, Func<JsonNode>)[] { ("Id", () => Guid.NewGuid()), ("InSlope", () => 0), ("OutSlope", () => 0) })
+                        if (!key.Any(part => part.Key.Equals(name, StringComparison.OrdinalIgnoreCase))) key[name] = missing();
+        return node;
+    }
 
     [McpServerTool(Name = "libera_graph_configure_group_item", Destructive = false, OpenWorld = false)]
     [Description("Configure an exposed item on an editable group. Supply the complete item from the graph snapshot; its ID, editor type and targets cannot be changed. Uses the same validation, asset lock and undo history as the inspector.")]
@@ -656,7 +688,7 @@ public sealed partial class LiberaFxMcpTools
     [Description("Remove one exposed-item instance override, restoring the shared group default. Uses the editor's undo history.")]
     public static async Task<string> ResetGroupInstanceValue(ActiveGraphProvider activeGraph,
         [Description("Group instance GUID in the current graph.")] string nodeId,
-        [Description("Stable exposed-item GUID from the child graph's exposedItems.")] string exposedItemId) =>
+        [Description("Stable exposed-item GUID: exposedItemId in the settings of libera_graph_describe_group.")] string exposedItemId) =>
         await ChatMcpExecution.InvokeAsync(() =>
         {
             var graph = activeGraph.Graph;

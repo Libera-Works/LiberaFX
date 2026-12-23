@@ -33,6 +33,7 @@ internal static class McpToolContractTests
             await RightArguments(client);
             await RefusedEdits(client);
             await WireLostOutside(client);
+            await GroupSettings(client);
         }
         finally
         {
@@ -109,6 +110,7 @@ internal static class McpToolContractTests
         await Refused(client, "libera_graph_connect_nodes", new { sourceId = first, targetId = draw, targetPortId = "nowhere" },
             "The target input port does not exist.", "-> 'Direct Draw' port 'nowhere'", "Input ports of 'Direct Draw': drawMatrix");
         var parts = await Create("BreakVector4");
+        draw = await Create("DirectDraw");
         await Refused(client, "libera_graph_connect_nodes", new { sourceId = parts, targetId = draw, targetPortId = "drawMatrix" },
             "The source output port does not exist.", "(no port given)", ": x, y, z, w.");
         await Refused(client, "libera_graph_apply_plan", new
@@ -116,7 +118,7 @@ internal static class McpToolContractTests
             nodes = new object[] { new { key = "parts", kind = "BreakVector4", name = "Parts" }, new { key = "sum", kind = "Add", name = "Sum" } },
             connections = new object[] { new { sourceKey = "parts", targetKey = "sum", targetPortId = "a", sourcePortId = "value" } }, layout = "flow"
         }, "The source output port does not exist.", "Wire: 'parts' port 'value' -> 'sum' port 'a'", "Output ports of 'parts': x, y, z, w.");
-        await Refused(client, "libera_graph_create_node", new { kind = "ImageNoise" }, "Image Noise");
+        await Refused(client, "libera_graph_create_node", new { kind = "ImageNoise" }, "Noise");
         await Refused(client, "libera_graph_enter", new { nodeId = first }, "'First' (OwnerMatrix) cannot be entered", "no graph inside");
         await Refused(client, "libera_graph_enter", new { nodeId = await Create("Comment") }, "it is a comment");
         var declaration = await Create("NamedRerouteDeclaration");
@@ -136,14 +138,14 @@ internal static class McpToolContractTests
         await client.CallAsync("libera_graph_apply_plan", new
         {
             nodes = new object[] { new { key = "t", kind = "ProceduralTexture", name = "Flame picture" }, new { key = "m", kind = "ProceduralMaterial", name = "Flame look" },
-                new { key = "o", kind = "OwnerMatrix", name = "Place" }, new { key = "d", kind = "DirectDraw", name = "Draw" } },
-            connections = new object[] { new { sourceKey = "o", targetKey = "d", targetPortId = "drawMatrix" } }, layout = "flow"
+                new { key = "d", kind = "DirectDraw", name = "Draw" } },
+            connections = Array.Empty<object>(), layout = "flow"
         });
         var nodes = (await Call("libera_graph_read", new { })).GetProperty("nodes").EnumerateArray().ToArray();
         string Id(string name) => nodes.Last(node => node.GetProperty("name").GetString() == name).GetProperty("id").GetString()!;
         var (texture, material, draw) = (Id("Flame picture"), Id("Flame look"), Id("Draw"));
-        await client.CallAsync("libera_graph_enter", new { nodeId = material });
-        var sample = await Create("ImageTextureSample");
+        var sample = (await Call("libera_graph_enter", new { nodeId = material })).GetProperty("nodes").EnumerateArray() // a new material brings one
+            .Single(node => node.GetProperty("kind").GetString() == "ImageTextureSample").GetProperty("id").GetString()!;
         await client.CallAsync("libera_graph_up", new { });
         await client.CallAsync("libera_graph_connect_nodes", new { sourceId = texture, targetId = material, targetPortId = "texture0" });
         var pin = (await Call("libera_graph_describe_node_ports", new { nodeId = draw })).GetProperty("inputPorts").EnumerateArray()
@@ -160,6 +162,34 @@ internal static class McpToolContractTests
         await client.CallAsync("libera_graph_up", new { });
         var problems = await Problems();
         Require(problems.Contains("Flame look samples texture 0", StringComparison.Ordinal), "The status names the material without a texture: " + problems);
+    }
+
+    // The settings of a locked module are read from describe_group and set without the internals of a curve key.
+    private static async Task GroupSettings(LocalPreviewMcpClient client)
+    {
+        async Task<JsonElement> Call(string tool, object arguments) { using var answer = JsonDocument.Parse(await client.CallAsync(tool, arguments)); return answer.RootElement.Clone(); }
+        async Task<(string Node, JsonElement[] Settings)> Insert(string moduleId)
+        {
+            var node = (await Call("libera_graph_insert_module", new { moduleId, x = 0, y = 0 })).GetProperty("id").GetString()!;
+            return (node, (await Call("libera_graph_describe_group", new { nodeId = node })).GetProperty("settings").EnumerateArray().ToArray());
+        }
+        var (timeline, settings) = await Insert("37000000-0000-4000-8000-000000000001");
+        var loops = settings.Single(item => item.GetProperty("name").GetString() == "Loop Count");
+        Require(settings.Length == 5 && loops.GetProperty("editor").GetString() == "parameter" && loops.GetProperty("value").ValueKind == JsonValueKind.Number &&
+            !loops.GetProperty("isOwnValue").GetBoolean(), "A module lists its settings with their values: " + loops.GetRawText());
+        await client.CallAsync("libera_graph_set_group_instance_value", new { nodeId = timeline, exposedItemId = loops.GetProperty("exposedItemId").GetString(), value = 7 });
+        loops = (await Call("libera_graph_describe_group", new { nodeId = timeline })).GetProperty("settings").EnumerateArray().Single(item => item.GetProperty("name").GetString() == "Loop Count");
+        Require(loops.GetProperty("value").GetDouble() == 7 && loops.GetProperty("isOwnValue").GetBoolean(), "The present value is the own one: " + loops.GetRawText());
+        await Refused(client, "libera_graph_enter", new { nodeId = timeline }, "locked", "libera_graph_describe_group");
+        await Refused(client, "libera_graph_set_group_instance_value", new { nodeId = timeline, exposedItemId = Guid.NewGuid(), value = 1 }, "'Start / Loop / End' has no exposed item", "libera_graph_describe_group");
+        var curve = new { keys = new object[] { new { timeSeconds = 0, value = 0, interpolation = "Linear" }, new { timeSeconds = 1, value = 2, interpolation = "Cubic", inSlope = 1 } } };
+        foreach (var (module, value) in new (string, object)[] { ("29000000-0000-4000-8000-000000000004", curve), ("29000000-0000-4000-8000-000000000005", new[] { curve, curve }) })
+        {
+            var (node, items) = await Insert(module);
+            await client.CallAsync("libera_graph_set_group_instance_value", new { nodeId = node, exposedItemId = items.Single().GetProperty("exposedItemId").GetString(), value });
+            Require((await Call("libera_graph_describe_group", new { nodeId = node })).GetProperty("settings")[0].GetRawText().Replace(" ", "", StringComparison.Ordinal).Contains("\"TimeSeconds\":1", StringComparison.OrdinalIgnoreCase),
+                "A curve without IDs is taken.");
+        }
     }
 
     private static async Task Refused(LocalPreviewMcpClient client, string tool, object arguments, params string[] reasons)
