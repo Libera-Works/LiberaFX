@@ -723,7 +723,7 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   counted). K particles per event: in the reader's Emission graph, Point Set
   Count `domain` = `events` (cumulative) × K added into the Requested total; in
   Spawn, Point Set Sample `domain` vertex with Index = Floor(**Spawn Index**
-  (`CpuParticleSpawnIndex`) ÷ K). Samples: `CpuEventFireworks`,
+  (`CpuParticleSpawnIndex`) ÷ K). Samples:
   `CpuPointSetFireworks` (a round burst whose sparks have Goals on a Point Set outline, so it turns into a star),
   `CpuEventRainSplash`. GPU sources (#175): `system` may name a GPU program;
   deaths record by themselves, Emit Event is the GPU op `emitEvent(condition)`

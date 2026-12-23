@@ -76,13 +76,10 @@ internal static partial class PointSetCompilationTests
         Require(again.SequenceEqual(sparks) && lastAgain.Zip(last).All(pair => pair.First.AsSpan().SequenceEqual(pair.Second)),
             "Two runs of the Event Points fireworks are identical.");
 
-        // The samples: the rocket dies at 0.9 s about 10 m up; each of its sparks has its own direction, evenly over a sphere.
-        foreach (var (sample, system, perRocket) in new[] { ("CpuEventFireworks", "Sparks", ParticleSamples.FireworkStarsPerRocket), (ParticleSamples.PointSetFireworksName, "Outline", 140) })
-        {
-            var (born, stars) = Run(ParticleSamples.Create(sample), system, 1.2);
-            Require(born.All(value => value % perRocket == 0) && born[^1] == perRocket, $"{sample}: {perRocket} sparks for the rocket that died: {string.Join(",", born)}.");
-            Require(stars.Average(snapshot => CpuParticleSnapshotLayout.Lane(snapshot, 0, 1)) is > 8 and < 13, $"{sample}: the sparks start where the rocket died.");
-        }
+        // The sample: the rocket dies at 0.9 s about 10 m up.
+        var (born, stars) = Run(ParticleSamples.Create(ParticleSamples.PointSetFireworksName), "Outline", 1.2);
+        Require(born.All(value => value % 140 == 0) && born[^1] == 140, $"140 sparks for the rocket that died: {string.Join(",", born)}.");
+        Require(stars.Average(snapshot => CpuParticleSnapshotLayout.Lane(snapshot, 0, 1)) is > 8 and < 13, "The sparks start where the rocket died.");
 
         // Rain splash: Compare → Emit Event in Update records each hit; the splash droplets start at the ground.
         var (splash, droplets) = Run(ParticleSamples.Create("CpuEventRainSplash"), "Splash", 2.0, source: "Rain");

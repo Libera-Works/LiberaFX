@@ -244,30 +244,6 @@
       "program": "ad5a292a60c950b7"
     },
     {
-      "file": "Editor/Assets/Samples/CpuEventFireworks.lfxproj",
-      "node": "9ee543cb-ca73-42cb-89d6-95eda4f276f8",
-      "kind": "ProceduralMaterial",
-      "program": "ad5a292a60c950b7"
-    },
-    {
-      "file": "Editor/Assets/Samples/CpuEventFireworks.lfxproj",
-      "node": "146c2f11-045e-4056-84fc-13ea4fe5d976",
-      "kind": "ProceduralMaterial",
-      "program": "445a559e6c9be14a"
-    },
-    {
-      "file": "Editor/Assets/Samples/CpuEventFireworks.lfxproj",
-      "node": "93a38a6e-c800-4bb1-8f1a-1495a407f9c4",
-      "kind": "ProceduralMaterial",
-      "program": "199c9fc1dba02829"
-    },
-    {
-      "file": "Editor/Assets/Samples/CpuEventFireworks.lfxproj",
-      "node": "023ef41b-dfe5-4180-a922-3ffd28d84d4c",
-      "kind": "ProceduralMaterial",
-      "program": "ad5a292a60c950b7"
-    },
-    {
       "file": "Editor/Assets/Samples/CpuEventRainSplash.lfxproj",
       "node": "2d1c643f-d035-4f38-8004-e12f05e02ff3",
       "kind": "ProceduralTexture",

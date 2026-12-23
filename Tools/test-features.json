@@ -3262,7 +3262,6 @@
         "Editor/Assets/Nodes/CpuParticleEmitEvent.json",
         "Editor/Assets/Nodes/CpuParticleSpawnIndex.json",
         "Editor/Services/Samples/ParticleSamples.EventPoints.cs",
-        "Editor/Assets/Samples/CpuEventFireworks.lfxproj",
         "Editor/Assets/Samples/CpuPointSetFireworks.lfxproj",
         "Editor/Services/Samples/ParticleSamples.Fireworks.cs",
         "Editor/Assets/Samples/CpuEventRainSplash.lfxproj",

@@ -19,7 +19,7 @@ public static partial class ParticleSamples
             "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField", "CpuCurveSweep", "CpuPointAttributes", "CpuLogoMorph",
             "CpuConstraintRope", "CpuConstraintCloth", ClothOnBallName, RubberBandName, "CpuMetaball", "GpuMetaball", "DirectMetaball", "HitFlash",
             "DistortionShockwave", "DistortionTrailFade", RibbonFacingName,
-            "CpuEventFireworks", "CpuEventRainSplash", PointSetFireworksName, "GpuFireworks",
+            "CpuEventRainSplash", PointSetFireworksName, "GpuFireworks",
             CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, GpuCameraDustAhead,
             .. GlowTrailNames, .. ReferenceNames, .. CollideNames, CpuDriftHome, GpuDecalSplats, GpuStandardModules,
             ElementHitsName, BulletHellName, PetalsName, TornadoName, VineName, SplineBeamName, RibbonDustName, PointSetBandName, DroneShowName, DroneShowBreakName, HitMarkName, HitMarkFireName, HitMarkCriticalName, HitShieldName, DarkFlameName, ToonFlameName];
@@ -89,7 +89,6 @@ public static partial class ParticleSamples
         if (name == PointSetBandName) return PointSetBand();
         if (name == SharedChandelierName) return SharedChandelier();
         if (name == SharedChainsName) return SharedChains();
-        if (name is "CpuEventFireworks") return EventFireworks();
         if (name == PointSetFireworksName) return PointSetFireworks();
         if (name == "CpuEventRainSplash") return EventPointsSample(fireworks: false);
         if (name == "GpuFireworks") return GpuWillow(); // #212

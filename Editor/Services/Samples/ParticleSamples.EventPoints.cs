@@ -5,7 +5,7 @@ namespace LiberaFx.Services.Samples;
 
 // #152 Event Points (docs/design/event-points.md). These samples spawn particles where other particles had an event
 // in the previous frame.
-// CpuEventRockets, for the checks (the sample CpuEventFireworks is in ParticleSamples.Fireworks.cs): each rocket's death
+// CpuEventRockets, for the checks (the sample CpuPointSetFireworks is in ParticleSamples.Fireworks.cs): each rocket's death
 // becomes a burst of 40 sparks at the point where it died.
 // CpuEventRainSplash: drops that reach the ground fire Emit Event and die, and each hit becomes 6 splash droplets.
 public static partial class ParticleSamples

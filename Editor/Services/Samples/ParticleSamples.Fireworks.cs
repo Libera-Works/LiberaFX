@@ -9,8 +9,8 @@ namespace LiberaFx.Services.Samples;
 
 // The fireworks, one kind of shell each: the rocket's death is the burst, the light is bigger than the thing that gives it,
 // and every star throws out evenly, brakes hard, falls, changes colour and leaves glitter.
-//   CpuEventFireworks: a round shell. Event Points twice: the rockets' deaths, and Emit Event of the stars and the rockets.
-//   CpuPointSetFireworks: a shell thrown out round, whose stars each have a Goal on the outline of a Point Set.
+//   CpuPointSetFireworks: a shell thrown out round, whose stars each have a Goal on the outline of a Point Set. Event Points
+//   twice: the rockets' deaths, and Emit Event of the stars and the rockets.
 //   GpuFireworks: a willow, all on the GPU (#212): stars that fall on long trails.
 //   Fireworks: the shell of two Spawnable Groups; Destroy of the first spawns the second.
 public static partial class ParticleSamples
@@ -18,28 +18,6 @@ public static partial class ParticleSamples
     public const string PointSetFireworksName = "CpuPointSetFireworks";
     public const int FireworkStarsPerRocket = 130, WillowStarsPerRocket = 96;
     private static readonly double[] RocketColour = [5, 3.2, 1.4, 1];
-
-    private static GraphSnapshot EventFireworks()
-    {
-        var root = new Builder();
-        var sets = new Builder();
-        FireRockets(root, sets, rate: .6);
-        FireFlash(root, [3.2, 1.1, .4, 1]);
-        // Full and round: amber at the burst, violet at the end.
-        FireStars(root, sets, FireworkStarsPerRocket, [7, 2, .3, 1], [2.6, .35, 8, 1]);
-        FireGlitter(root, [4.6, 3.6, 5.2, 1]);
-        root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", sets.Graph);
-        root.Comment("CpuEventFireworks · Event Points (Deaths, Emit Event) → Emission (Events so far × K) → Spawn (Point Set Sample by Spawn Index)\n" +
-            "1. Rockets rise and die after 0.9 s. Event Points \"Burst\" holds the rockets that died in the last frame.\n" +
-            $"2. The Emission of Sparks adds Point Set Count (Events so far) × {FireworkStarsPerRocket} to its Requested total, so each death spawns {FireworkStarsPerRocket} sparks one frame later. In Spawn, " +
-            $"Point Set Sample picks vertex Floor(Spawn Index ÷ {FireworkStarsPerRocket}) of Burst, so each group starts where its rocket died. The remainder, 0 to {FireworkStarsPerRocket - 1}, gives each spark its own direction, evenly over a sphere. Flash does the same with 1 per event.\n" +
-            "3. A rocket in each step, and a spark now and then, goes through Emit Event. \"Rising\" and \"Sparkle\" hold those events: the Tail and the Glitter start there.\n" +
-            "1. ロケットは上昇して 0.9 秒で消えます。イベントの点「Burst」には、直前のフレームで消えたロケットが入ります。\n" +
-            $"2. Sparks の Emission は、Point Set Count（これまでのイベント数）× {FireworkStarsPerRocket} を Requested total に足します。ロケットが 1 つ消えると、1 フレーム後に {FireworkStarsPerRocket} 個の火花が出ます。Spawn では Point Set Sample が Burst の頂点 " +
-            $"Floor(生成インデックス ÷ {FireworkStarsPerRocket}) を選ぶので、ロケットが消えた場所から始まります。割った余り（0〜{FireworkStarsPerRocket - 1}）で、火花ごとの向きを球の上に均等に決めます。Flash は 1 イベントに 1 個で、同じしくみです。\n" +
-            "3. ロケットは毎ステップ、火花はときどき、Emit Event を通ります。その点が「Rising」と「Sparkle」に入り、Tail と Glitter がそこから始まります。");
-        return root.Graph with { AutoDestroyWhenIdle = false };
-    }
 
     private static GraphSnapshot PointSetFireworks()
     {
@@ -76,11 +54,15 @@ public static partial class ParticleSamples
         var knots = sets.Add("PointSetProceduralSpline", "Star outline", ("closed", "bool", true), ("knots", "string", StarKnots()));
         sets.Wire(knots, sets.Add(PointSetTable.OutputKind, "Shape", ("name", "string", "Shape")), "model", "points");
         root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", sets.Graph);
-        root.Comment("CpuPointSetFireworks · a Point Set as the Goal of a burst\n" +
-            $"The Attribute Graph holds the Point Set \"Shape\": a closed Procedural Spline, here a star of radius 1. Each rocket that dies spawns {count} sparks (see CpuEventFireworks). In Spawn, spark number n of its group reads the outline at " +
-            $"n ÷ {count} (Sample Curve): that place, {reach} m around the burst, is its Target, and it leaves in that direction, all sparks equally fast. In Update a Spring pulls each spark to its Target. So the burst opens round from the centre and turns into the star. Glitter stays behind on the way. Change the knots for another shape.\n" +
-            $"アトリビュートグラフの Point Set「Shape」は、閉じた Procedural Spline（半径 1 の星）です。消えたロケット 1 つにつき {count} 個の火花が出ます（CpuEventFireworks を参照）。Spawn では、組の中の n 番目の火花が輪郭の n ÷ {count} の位置を読みます（Sample Curve）。" +
-            $"その場所（破裂した点のまわり {reach} m）が Target で、全員が同じ速さでその向きへ飛び出します。Update では Spring が火花を Target へ引きます。中央から丸く開き、飛びながら星の形になります。通った道には Glitter が残ります。点を動かせば別の形になります。");
+        root.Comment("CpuPointSetFireworks · Event Points (Deaths, Emit Event) → Emission (Events so far × K) → Spawn, and a Point Set as the Goal of the burst\n" +
+            "1. Rockets rise and die after 0.9 s. Event Points \"Burst\" holds the rockets that died in the last frame.\n" +
+            $"2. The Emission of Outline adds Point Set Count (Events so far) × {count} to its Requested total, so each death spawns {count} sparks one frame later. In Spawn, Point Set Sample picks vertex Floor(Spawn Index ÷ {count}) of Burst, so each group starts where its rocket died. The remainder n, 0 to {count - 1}, is the spark's number in its group. Flash does the same with 1 per event.\n" +
+            $"3. The Attribute Graph also holds the Point Set \"Shape\": a closed Procedural Spline, here a star of radius 1. Spark n reads the outline at n ÷ {count} (Sample Curve): that place, {reach} m around the burst, is its Target, and it leaves in that direction, all sparks equally fast. In Update a Spring pulls each spark to its Target. So the burst opens round from the centre and turns into the star. Change the knots for another shape.\n" +
+            "4. A rocket in each step, and a spark now and then, goes through Emit Event. \"Rising\" and \"Sparkle\" hold those events: the Tail and the Glitter start there.\n" +
+            "1. ロケットは上昇して 0.9 秒で消えます。イベントの点「Burst」には、直前のフレームで消えたロケットが入ります。\n" +
+            $"2. Outline の Emission は、Point Set Count（これまでのイベント数）× {count} を Requested total に足します。ロケットが 1 つ消えると、1 フレーム後に {count} 個の火花が出ます。Spawn では Point Set Sample が Burst の頂点 Floor(生成インデックス ÷ {count}) を選ぶので、ロケットが消えた場所から始まります。割った余り n（0〜{count - 1}）が、組の中での火花の番号です。Flash は 1 イベントに 1 個で、同じしくみです。\n" +
+            $"3. アトリビュートグラフには Point Set「Shape」もあります。閉じた Procedural Spline（半径 1 の星）です。n 番目の火花は輪郭の n ÷ {count} の位置を読みます（Sample Curve）。その場所（破裂した点のまわり {reach} m）が Target で、全員が同じ速さでその向きへ飛び出します。Update では Spring が火花を Target へ引きます。中央から丸く開き、飛びながら星の形になります。点を動かせば別の形になります。\n" +
+            "4. ロケットは毎ステップ、火花はときどき、Emit Event を通ります。その点が「Rising」と「Sparkle」に入り、Tail と Glitter がそこから始まります。");
         return root.Graph with { AutoDestroyWhenIdle = false };
     }
 
@@ -312,21 +294,6 @@ public static partial class ParticleSamples
         update.Size([13, 13], 0, .45, 1.15);
         update.Colour(colour, colour, FlashFade);
         FireSystem(root, "Flash", 8, Emission(0, "Burst", 1), spawn, update, FireMaterial(root, "Soft glow material", SoftMaterial));
-    }
-
-    private static void FireStars(Builder root, Builder sets, int count, double[] from, double[] to)
-    {
-        var spawn = new FireStage(false);
-        var (read, index) = spawn.AtEvent("Burst", count);
-        spawn.Set("position", read, "Position");
-        spawn.Set("velocity", spawn.Scale(spawn.EvenDirection(index, count), null, spawn.Random("Speed", 4, 35.5, 40.5), "Thrown out"), null);
-        spawn.Init((1.15, 1.5), [.66, .66], .25, from);
-        var update = new FireStage(true, sparkleChance: .06);
-        update.Move(6.8, -2.6);
-        update.Size([.66, .66], .25, 1, .55);
-        update.Colour(from, to, [(0, 1), (.45, .9), (.8, .35), (1, 0)]);
-        FireSystem(root, "Sparks", 1024, Emission(0, "Burst", count), spawn, update, FireMaterial(root, "Streak material", StreakFireMaterial), stretch: .24);
-        FireEvents(sets, "Sparkle", "Sparks", "emitted");
     }
 
     private static void FireGlitter(Builder root, double[] colour)
