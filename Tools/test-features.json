@@ -4878,6 +4878,51 @@
       }
     },
     {
+      "id": "unity-struct-sizes",
+      "title": "Unity Struct Sizes",
+      "group": "core",
+      "summary": "The sizes that Unity's C# copies of the C structs are checked with are written by hand; a native test compares every one of them with sizeof, without Unity. A file that runs every test (ownership.everything) and has no other feature is left out here, because an owner would narrow it.",
+      "paths": [
+        "Core/include/liberafx/Base.h",
+        "Core/include/liberafx/Collision.h",
+        "Core/include/liberafx/Constraints.h",
+        "Core/include/liberafx/Fields.h",
+        "Core/include/liberafx/GameIo.h",
+        "Core/include/liberafx/GlobalGameIo.h",
+        "Core/include/liberafx/Gpu.h",
+        "Core/include/liberafx/LiberaFX.h",
+        "Core/include/liberafx/Live.h",
+        "Core/include/liberafx/Math.h",
+        "Core/include/liberafx/Package.h",
+        "Core/include/liberafx/Particles.h",
+        "Core/include/liberafx/Playback.h",
+        "Core/include/liberafx/PointSets.h",
+        "Core/include/liberafx/Renderer.h",
+        "Core/include/liberafx/Statistics.h",
+        "Core/include/liberafx/Vm.h",
+        "Core/include/liberafx/renderer/*.h",
+        "Core/include/liberafx/engine/Gpu/LbGpuVerificationInterop.h",
+        "Core/tests/Interop/UnityStructSizesTests.cpp",
+        "Core/tests/cmake/unity-struct-sizes.cmake",
+        "Plugins/Unity/Runtime/Interop/LiberaFxNativeFluid.cs",
+        "Plugins/Unity/Runtime/Interop/LiberaFxNativePreview.cs",
+        "Plugins/Unity/Runtime/Interop/LiberaFxNativeTypes.cs",
+        "Plugins/Unity/Runtime/Gpu/LiberaGpuVerificationHost.cs",
+        "Plugins/Unity/Runtime/Procedural/LiberaFxProceduralNative.cs",
+        "Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbon.cs",
+        "Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxTopologyCompute.cs",
+        "Plugins/Unity/Runtime/Renderer/Sprite/LiberaFxParticleSpriteAnimation.cs",
+        "Plugins/Unity/Runtime/Components/LiberaFxEffect.Statistics.cs"
+      ],
+      "dependsOn": [],
+      "tests": {
+        "ctest": ["liberafx_unity_struct_sizes_tests"]
+      },
+      "smoke": {
+        "ctest": ["liberafx_unity_struct_sizes_tests"]
+      }
+    },
+    {
       "id": "visibility-skip",
       "title": "Visibility Skip",
       "group": "render",

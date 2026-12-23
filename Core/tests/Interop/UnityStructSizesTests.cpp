@@ -1,0 +1,134 @@
+// Unity's C# structs are copies of C structs, and the plugin compares the size of each copy with a number written by hand
+// (NativeDescriptions.ValidateLayout and others). When a C struct grows and the number stays, no effect starts in Unity.
+// This test reads those numbers from the C# files and compares them with sizeof, without Unity.
+// A size check that is new in C#: name its C struct in kStructs below.
+#include <liberafx/LiberaFX.h>
+#include <liberafx/engine/Gpu/LbGpuVerificationInterop.h>
+
+#include "../TestCheck.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <regex>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace unity_struct_sizes_tests_detail
+{
+struct Struct final
+{
+    const char* managed; // its name in C#
+    std::size_t size;    // of the C struct
+};
+
+#define SAME_NAME(name) {"Native" #name, sizeof(Libera##name)}
+const Struct kStructs[] = {
+    SAME_NAME(Value), SAME_NAME(LifetimeSample), SAME_NAME(CpuParticleSnapshot), SAME_NAME(CpuParticleMaterialValues),
+    SAME_NAME(SpawnableHostEvent), SAME_NAME(GameIoEvent), SAME_NAME(GlobalSignal),
+    SAME_NAME(GpuPayloadInfo), SAME_NAME(GpuProgramInfo), SAME_NAME(GpuConstraints), SAME_NAME(GpuKernelInfo),
+    SAME_NAME(GpuResourceInfo), SAME_NAME(GpuRendererInfo), SAME_NAME(GpuTopologyInfo), SAME_NAME(GpuParticleField),
+    SAME_NAME(GpuPointSetPublish), SAME_NAME(GpuFluid2DSettings), SAME_NAME(GpuFluid3DSettings), SAME_NAME(GpuFluidInfo),
+    SAME_NAME(GpuGeneratedDrawBinding), SAME_NAME(GpuAncestorProducer),
+    SAME_NAME(RenderDescriptionInfo), SAME_NAME(DrawInfo), SAME_NAME(DrawInput), SAME_NAME(DrawResource), SAME_NAME(DrawRibbon),
+    SAME_NAME(DrawCpuSpriteGpu), SAME_NAME(CpuSpriteGpuInput), SAME_NAME(CpuSpriteGpuBox), SAME_NAME(MaterialParameterBlock),
+    SAME_NAME(Fluid2DSettings), SAME_NAME(Fluid3DSettings), SAME_NAME(FluidDispatch), SAME_NAME(FluidFrame),
+    SAME_NAME(Fluid2DUniforms), SAME_NAME(Fluid3DConstants), SAME_NAME(Fluid3DNodes), SAME_NAME(FluidGridKey),
+    SAME_NAME(FluidGridPoolStatistics),
+    SAME_NAME(PreviewFrame), SAME_NAME(PreviewAdapter), SAME_NAME(PreviewClock), SAME_NAME(PreviewStep), SAME_NAME(PreviewInvitation),
+    SAME_NAME(ProceduralResource), SAME_NAME(AdapterScope), SAME_NAME(RibbonCamera),
+    SAME_NAME(TopologyComputeFrame), SAME_NAME(TopologyComputeReadback), SAME_NAME(TopologyComputeExecutor),
+    SAME_NAME(InstanceOptions), SAME_NAME(PreparedCacheStats), SAME_NAME(ParticleSpriteAnimationInfo),
+    {"AtlasFrame", sizeof(LiberaAtlasFrame)},
+    {"SpriteVertex", sizeof(LiberaSpriteVertex)},
+    {"CpuParticleEvent", sizeof(LiberaCpuParticleEvent)},
+    {"SpawnableHostOptions", sizeof(LiberaSpawnableHostOptions)},
+    {"NativeHostPoolOptions", sizeof(LiberaSpawnableHostPoolOptions)},
+    {"SharedEffectFrame", sizeof(LiberaEffectFrame)},
+    {"LiberaPixelProgram", sizeof(LiberaProceduralPixelProgram)},
+    {"LiberaProceduralVertex", sizeof(LiberaProceduralModelVertex)},
+    {"LiberaFxTopologyStatus", sizeof(LiberaTopologyStatus)},
+    {"MathDeterminismReport", sizeof(LiberaMathDeterminismReport)},
+    {"Snapshot", sizeof(LiberaGpuVerificationHostSnapshot)},   // LiberaGpuVerificationHost.cs
+    {"EventCursor", sizeof(LiberaGpuVerificationEventCursor)}, // the same file
+};
+#undef SAME_NAME
+
+// What is wrong with the sizes in one C# text; the structs it names go into `seen`.
+auto problems(const std::string& text, std::set<std::string>& seen) -> std::vector<std::string>
+{
+    static const auto kSize = std::regex(
+        R"((?:Check<(\w+)>\(|SizeOf<(\w+)>\(\)\s*[!=]=\s*|sizeof\((\w+)\)\s*[!=]=\s*|new (\w+)\s*\{\s*structSize = )(\d+))");
+    auto result = std::vector<std::string>{};
+    for (auto match = std::sregex_iterator(text.begin(), text.end(), kSize); match != std::sregex_iterator{}; ++match)
+    {
+        const auto name = (*match)[1].str() + (*match)[2].str() + (*match)[3].str() + (*match)[4].str(); // one of them matched
+        const auto written = std::stoull((*match)[5].str());
+        const auto found = std::find_if(std::begin(kStructs), std::end(kStructs), [&](const auto& item) { return name == item.managed; });
+        if (found == std::end(kStructs))
+        {
+            result.push_back(name + ": its C struct is not named in this test (kStructs)");
+            continue;
+        }
+        seen.insert(name);
+        if (written != found->size)
+            result.push_back(name + ": C# says " + std::to_string(written) + " bytes, the C struct has " + std::to_string(found->size));
+    }
+    return result;
+}
+
+// The reader itself: a right number, a wrong one in each of the four forms, and a struct it does not know.
+void reader()
+{
+    const auto count = [](const std::string& text) {
+        auto seen = std::set<std::string>{};
+        return problems(text, seen).size();
+    };
+    const auto right = std::to_string(sizeof(LiberaDrawInfo)), wrong = std::to_string(sizeof(LiberaDrawInfo) - 8);
+    LIBERAFX_CHECK(count("Check<NativeDrawInfo>(" + right + ");") == 0);
+    LIBERAFX_CHECK(count("Check<NativeDrawInfo>(" + wrong + ");") == 1);
+    LIBERAFX_CHECK(count("if (Marshal.SizeOf<NativeDrawInfo>() != " + wrong + " ||") == 1);
+    LIBERAFX_CHECK(count("Assert(Marshal.SizeOf<NativeDrawInfo>() == " + wrong + " &&") == 1);
+    LIBERAFX_CHECK(count("if (sizeof(NativeDrawInfo) != " + wrong + ")") == 1);
+    LIBERAFX_CHECK(count("new NativeDrawInfo { structSize = " + wrong + " };") == 1);
+    LIBERAFX_CHECK(count("Check<NativeNobodyKnows>(8);") == 1);
+}
+
+auto files(const std::filesystem::path& unity) -> int
+{
+    auto seen = std::set<std::string>{};
+    auto wrong = 0;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(unity))
+    {
+        if (!entry.is_regular_file() || entry.path().extension() != ".cs") continue;
+        auto stream = std::ifstream(entry.path(), std::ios::binary);
+        const auto text = std::string(std::istreambuf_iterator<char>(stream), {});
+        LIBERAFX_CHECK(!stream.bad() && !text.empty());
+        if (text.find("Check<") == text.npos && text.find("SizeOf<") == text.npos && text.find("sizeof(") == text.npos &&
+            text.find("structSize") == text.npos) continue; // most files
+        for (const auto& problem : problems(text, seen))
+        {
+            std::fprintf(stderr, "%s: %s\n", entry.path().filename().string().c_str(), problem.c_str());
+            ++wrong;
+        }
+    }
+    // A name nobody checks any more, or a check in a form that this test does not read.
+    for (const auto& item : kStructs)
+        if (seen.count(item.managed) == 0)
+        {
+            std::fprintf(stderr, "%s: no C# file has a size check for it\n", item.managed);
+            ++wrong;
+        }
+    if (wrong == 0) std::printf("Unity struct sizes: %zu structs agree with C\n", seen.size());
+    return wrong;
+}
+} // namespace unity_struct_sizes_tests_detail
+
+int main()
+{
+    unity_struct_sizes_tests_detail::reader();
+    return unity_struct_sizes_tests_detail::files(LIBERAFX_UNITY_PLUGIN) == 0 ? 0 : 1;
+}

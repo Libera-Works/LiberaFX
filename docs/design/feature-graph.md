@@ -46,6 +46,7 @@ flowchart LR
     no_graphics["Effects without graphics"]
     game_api_signals["Hear one Signal by name"]
     global_game_io["Global Game I/O"]
+    unity_struct_sizes["Unity Struct Sizes"]
   end
   subgraph authoring_group ["Editor and authoring"]
     effect_node["Effect node"]
@@ -750,6 +751,18 @@ Finish and Finish(seconds) in Core, the C ABI and the engines, the longest lifet
 | Engine | Unreal | `Libera.Runtime.Globals` (smoke), `Libera.Runtime.GlobalPicker` |
 | Engine | Godot | `globals_smoke` (smoke), `globals_picker_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaGlobalsVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaGlobalPickerVerification.Run` |
+
+#### Unity Struct Sizes (`unity-struct-sizes`)
+
+The sizes that Unity's C# copies of the C structs are checked with are written by hand; a native test compares every one of them with sizeof, without Unity. A file that runs every test (ownership.everything) and has no other feature is left out here, because an owner would narrow it.
+
+- Depends on: nothing
+- Used by: nothing
+- Files: `Core/include/liberafx/Base.h`, `Core/include/liberafx/Collision.h`, `Core/include/liberafx/Constraints.h`, `Core/include/liberafx/Fields.h`, `Core/include/liberafx/GameIo.h`, `Core/include/liberafx/GlobalGameIo.h`, `Core/include/liberafx/Gpu.h`, `Core/include/liberafx/LiberaFX.h`, `Core/include/liberafx/Live.h`, `Core/include/liberafx/Math.h`, `Core/include/liberafx/Package.h`, `Core/include/liberafx/Particles.h`, `Core/include/liberafx/Playback.h`, `Core/include/liberafx/PointSets.h`, `Core/include/liberafx/Renderer.h`, `Core/include/liberafx/Statistics.h`, `Core/include/liberafx/Vm.h`, `Core/include/liberafx/renderer/*.h`, `Core/include/liberafx/engine/Gpu/LbGpuVerificationInterop.h`, `Core/tests/Interop/UnityStructSizesTests.cpp`, `Core/tests/cmake/unity-struct-sizes.cmake`, `Plugins/Unity/Runtime/Interop/LiberaFxNativeFluid.cs`, `Plugins/Unity/Runtime/Interop/LiberaFxNativePreview.cs`, `Plugins/Unity/Runtime/Interop/LiberaFxNativeTypes.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuVerificationHost.cs`, `Plugins/Unity/Runtime/Procedural/LiberaFxProceduralNative.cs`, `Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbon.cs`, `Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxTopologyCompute.cs`, `Plugins/Unity/Runtime/Renderer/Sprite/LiberaFxParticleSpriteAnimation.cs`, `Plugins/Unity/Runtime/Components/LiberaFxEffect.Statistics.cs`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| Native | ctest | `liberafx_unity_struct_sizes_tests` (smoke) |
 
 ### Editor and authoring
 
