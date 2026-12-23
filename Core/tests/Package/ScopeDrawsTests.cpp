@@ -113,6 +113,21 @@ std::vector<Scope> drain(LiberaSpawnableHostHandle host)
     }
 }
 
+// Where a scope draws a particle: its position through the rows of the draw's Draw Matrix (a placed effect has its place there, #396).
+std::array<double, 3> drawn(LiberaSpawnableHostHandle host, const Scope& scope, const LiberaDrawInfo& draw, const float* position)
+{
+    auto result = std::array<double, 3>{position[0], position[1], position[2]};
+    if ((draw.flags & LIBERA_DRAW_HAS_DRAW_MATRIX) == 0) return result;
+    for (auto row = 0; row < 3; ++row)
+    {
+        auto value = LiberaValue{};
+        LIBERAFX_CHECK(libera_spawnable_host_child_value(host, scope.container.data(), scope.instance, draw.drawMatrixRows[row], &value) == LIBERA_OK);
+        LIBERAFX_CHECK(value.componentCount == 4);
+        result[row] = value.x * position[0] + value.y * position[1] + value.z * position[2] + value.w;
+    }
+    return result;
+}
+
 Picture play(LiberaSpawnableHostHandle host, const std::map<Id, Template>& templates, bool print)
 {
     auto scopes = std::vector<Scope>{};
@@ -144,7 +159,7 @@ Picture play(LiberaSpawnableHostHandle host, const std::map<Id, Template>& templ
                                                                           particles, nullptr, 8, &count) == LIBERA_OK);
             for (auto index = 0u; index < count; ++index)
             {
-                const auto& position = particles[index].position;
+                const auto position = drawn(host, scope, draw, particles[index].position);
                 if (print) std::printf("  kind %u at %.2f %.2f %.2f\n", draw.kind, position[0], position[1], position[2]);
                 ++picture[{draw.kind, static_cast<int>(std::lround(position[0] * 1000)), static_cast<int>(std::lround(position[2] * 1000))}];
             }
