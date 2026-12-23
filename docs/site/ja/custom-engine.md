@@ -58,6 +58,7 @@ C ABI は、スポーナブルホスト、Game I/O、イベント、CPU パー�
 | `renderer/Sprite.h` | スプライト、スプライトアニメーションのサンプル（`libera_particle_sprite_animation_*`。マテリアルのフリップブックのチャンネルも含む）、CPU スプライトをエンジンの GPU スプライトの経路で描く関数（#151：`libera_render_description_draw_cpu_sprite_gpu`、`libera_cpu_sprite_gpu_pack`、Auto バウンズのヘルパー） |
 | `renderer/Procedural.h` | プロシージャルのモデルとピクセル、変化しないリソースの識別子（`libera_render_description_procedural*`、`libera_procedural_adapter_*`）、ジオメトリの計画、パーティクルのマテリアルの値 |
 | `renderer/Metaball.h` | メタボールのメッシュ |
+| `renderer/VertexAnimation.h` | テクスチャで動くモデルのファイルとフレーム |
 | `renderer/Ribbon.h` | リボン（`libera_ribbon_*`。`libera_ribbon_adapter_*` は描画の記述とホストからリボンのジオメトリを作ります。描画の `viewDependent` が 0 でないときは、更新のあとに `libera_ribbon_adapter_build_view` で、2 台目からのカメラごとに帯を作り直します。15 台まで）と、トポロジーに沿ったリボン（`libera_ribbon_topology_*`、`LiberaTopologyComputeExecutor`） |
 | `renderer/Project.h` | プロジェクト独自のレンダラー。種類が `LIBERA_DRAW_PROJECT` の描画の 1 フレーム分を、エンジンの軸と単位の配列で受け取ります（`libera_renderer_frame_*`）。ゲームのコードが名前で登録するレンダラーも、ここで扱います（`libera_renderers_register`、`libera_renderers_find`） |
 | `Gpu.h` | GPU のペイロード、バッチ、GPU パーティクルのレイアウト、GPU の純粋な演算 |

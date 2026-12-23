@@ -1,6 +1,6 @@
 # Vertex animation: models that move from a texture (#351)
 
-Status: design, 2026-12-23. The first stage of section 11 is being built. The questions for the user are in section 12.
+Status: 2026-12-23. The first stage of section 11 is built, and of the second what makes the frames. The answers of the user are in section 12.
 Everything about the engines here is **read in the code** of batch 15, not run, unless it says so.
 
 A vertex animation is a movement that was worked out beforehand and written into a texture: a flag, a breaking box. The vertex
@@ -8,7 +8,8 @@ shader reads the place of each vertex for the present frame. Nothing is simulate
 another time.
 
 **Decided by the user:** an engine material plays such a texture first, and a guide says how (2026-12-21). A model of our own, which
-plays alike in the three engines and takes a Procedural Material, may be built now (2026-12-23).
+plays alike in the three engines and takes a Procedural Material, may be built now; the model and its movement are inside the package,
+and an animated `.glb` is read first (2026-12-23).
 
 ## 1. In short
 
@@ -18,8 +19,9 @@ plays alike in the three engines and takes a Procedural Material, may be built n
   engines make the texture from it when the effect loads. So no import setting can break it, and the author picks nothing per engine.
 - **Two kinds first**: *Vertices* (the same vertices all the time: cloth, a flag) and *Pieces* (rigid parts with a place, a rotation
   and a size: a breaking box).
-- **The author sees three settings**, and the first value of each looks right: Play *Over Life*, Loop as the file says, Start *Together*.
-- **One value per particle** goes to the shader: the frame. The Render Graph works it out, as it does for a sprite's flipbook.
+- **One value from 0 to 1 per item** says where in the animation it is. By itself it runs at the file's rate with the item's own time; a wire
+  replaces it. The Render Graph works it out, as it does for a sprite's flipbook.
+- **The author sees two settings**, and the first value of each looks right: Loop as the file says, Start *Together*.
 - Existing packages and drawings do not change. No format version changes.
 
 ## 2. Does an engine material play one today?
@@ -82,7 +84,18 @@ imported model enters the graphs through Attributes (#380, #192) stands. Reading
 
 The layout of finished textures differs between tools: rows or columns, first frame above or below, offsets or places, axes, units,
 range in a text file. That is a form with about eight answers, where a wrong one gives a torn mesh. Reading the animation itself has no
-such question. (Question 2.)
+such question.
+
+**How a `.glb` becomes frames** (`Editor/Services/Bake`): `GltfAnimatedModel` turns the scene of the one glTF reader (`Services/Files/Gltf`)
+into an animated model in effect axes, `VertexAnimationSampler` takes the frames, and Core packs them.
+
+- **Pieces or Vertices is chosen by itself.** When every part only moves, turns and changes its size as a whole, each part is a piece. When a
+  part stretches, slants, is pressed flat or turns inside out, or when a morph weight moves, every vertex is stored.
+- **A piece rests where it is largest**, so its size goes from 0 to 1, also when it appears only later. A part that is never seen is left out.
+- **30 frames a second** at first. The rate moves a little when the length is no whole number of frames, so the last frame is the end.
+- **Loop**: a clip that ends as it began loops, and that frame is stored once.
+- Without normals in the file, every triangle is flat. Vertex colours and the first UV are taken; materials and pictures are not.
+- **Bones (skins) are refused with a message**, not read: the most asked next step, and it fits into *Vertices* without a change of the file.
 
 ### 3.3 Later kinds
 
@@ -117,18 +130,22 @@ a fraction of the box.
 engine's axes without any loss (`1 - v` for a turned axis), and no shader knows about axes. Only the box is multiplied with the units.
 
 **Limits.** 8,192 rows (all three engines, and phones), so 8 million texels, 64 MiB; 4,096 frames; 262,144 vertices; 65,536 pieces. A file
-beyond that is refused, with the number that is too large.
+beyond that is refused, with the number that is too large and, where a lower frame rate helps, with the rate that fits
+(`vertex-animation-size` in the list of limits).
 
 **Size.** A flag with 1,000 vertices and 60 frames: 0.5 MB. A box in 200 pieces with 60 frames: 0.2 MB, however many vertices the pieces have.
 
 ## 5. One shader function
 
 `Core/Shared/Shaders/VertexAnimation/VertexAnimation.lsl`, a library as the sprite helpers are: it computes, the engine's glue reads the texels.
-The generator writes it for the three engines.
+The generator writes it for the three engines. Core compiles the same text as C++ (`LbVertexAnimationShader.generated.inl`) and shows
+a frame with it (`liberafx/renderer/VertexAnimation.h`), so the editor's picture is what the engines draw. The editor also packs through that
+interface: there is no second writer in C#.
 
 | Function | Does |
 | --- | --- |
-| `LiberaVertexAnimationOverLife`, `...AtTime` | the frame, from the age (0 to 1) or from seconds; loop or stop at the last frame |
+| `LiberaVertexAnimationOwnPlace` | the place, 0 to 1, that an item has by itself after some seconds; loop or stop at 1 |
+| `...Frame` | the frame at a place, whether it came from there or from a wire |
 | `...Frames` | the two frames around it, and how far between them |
 | `...Texel` | the texel of a vertex in a frame |
 | `...Vertex` | *Vertices*: place and normal from two texels |
@@ -146,20 +163,33 @@ The generator writes it for the three engines.
 
 ## 6. Where the frame comes from
 
-One number per particle, the frame. The **Render Graph** computes it, once for all views: it does not depend on the camera. The flipbook
-does the same with its cell. The Model Renderer gets an output **Animation** (0 = first frame, 1 = last), only while a vertex
-animation is connected:
+**One value, 0 to 1, for everybody**: the place in the animation, whatever draws it (user, 2026-12-23: not tied to a particle's life,
+because particles can live for ever, and a Direct Draw has no life at all). There is no choice between "over life" and "real time".
 
-- Not wired: the converter fills it from the card's settings. Nobody wires an age by hand.
-- Wired: that value counts and the settings are grey. So the speed of a particle, a Signal or an Easing can drive it.
+- **Not wired, it runs by itself** at the file's rate, with the item's own time: the *age* of a particle, however long it lives, and
+  the *effect's time* for a Direct Draw. With a loop: the fraction of time / length. Without one it stops at 1. Nobody wires an age by hand.
+- **Wired, that value counts**, and the time does not. Age / lifetime gives "once over the life"; a distance, an Input Property, a Signal or a
+  curve work the same way. A loop goes on beyond 1 and below 0; without a loop the ends stay.
+
+**Where the wire goes:** to a pin **Animation** on the **Render Output** of the Model Renderer (particles and Direct Draw), there only while a
+Vertex Animation is connected. Not to the Vertex Animation card: that card is outside the particle and is one model for all of them, so a
+wire there could not give each particle its own value. The Render Graph computes the value once for all views, as it does a flipbook's cell.
+
+**With an engine material** (section 2) the same 0 to 1 value goes into a parameter of the project's own list. `ParticleTime` stays as it
+is: its four numbers (age, age / lifetime, lifetime, random) have their meaning since #300, and it does not know how long a clip is.
 
 | Setting | Values | First value |
 | --- | --- | --- |
-| **Play** | *Over Life*: from the first to the last frame while the particle lives. *Real Time*: at the file's own rate | Over Life for particles; Real Time for Direct Draw, whose one item has no lifetime |
-| **Loop** | on, off (stops at the last frame) | what the file says. Shown with Real Time only |
-| **Start** | *Together*, *Random* | Together. Random is shown with Loop only: elsewhere it would cut off the beginning |
+| **Loop** | as in the file, on, off (stops at the last frame) | as in the file: a clip that ends as it began loops |
+| **Start** | *Together*, *Random*: another part of the loop for each particle | Together. With a loop and without a wire only |
 
-Not offered at first: a speed (wire the output), a start frame, no blending.
+Not offered at first: a speed (wire the pin), a start frame, no blending.
+
+The settings are on the **Vertex Animation** node, beside the file, so that a renderer without such a model has none of them.
+
+**What a test of each engine shows** (stage 4), with a loop of one second at the effect's time 2.5 s: a Direct Draw stands at 0.5; a particle that
+was born at 0.25 s and lives for ever at 0.25 (its age is 2.25 s); with 0.75 wired, both at 0.75. Without a loop the first two stand at 1. The
+numbers without a wire are checked in Core already, with the shader's own functions.
 
 The number travels beside the colour, in the instance data: one of LIBERA's own channels in Unreal (22 is free), the parameter rows in Unity and Godot. It
 uses the way of the material parameters and none of the ten a renderer may pass.
@@ -242,7 +272,8 @@ Each lands alone.
 | | What | Tests |
 | --- | --- | --- |
 | **1** | The file (LFBK kind 5) with reader, writer, limits and box; the texture in an engine's axes; the shader library for the three engines; the script that makes the flag and the box | Core: the shader's own text runs as C++ and puts every vertex where the formula of the script says, in the axes of the three engines; damaged files are refused. The compilers of the three engines take the library |
-| **2** | Editor: read `.glb`, the node, the picture in the Inspector, converter, package | .NET; the same flag and box as `.glb` |
+| **2a** | Editor: `.glb` to frames, the C interface of Core that packs them and shows one, limits and messages | .NET (`--vertex-animation`): every vertex of every frame against the model itself |
+| **2b** | The node with its settings and its picture, converter, package. It lands together with the first engine, because a node that no engine draws would mislead | .NET |
 | **3** | Unity: the particle's transform for engine materials (section 2), and the guide for engine materials with a test in each engine, EN and JA | pictures of a turned and scaled particle, own time each. After #375 and #302 R1 have landed |
 | **4** | Godot, then Unity, then Unreal: CPU particles and Direct Draw, with a Procedural Material | the same places and pictures in the three engines, box, two views |
 | **5** | GPU particles in the three engines | the CPU against the GPU |
@@ -256,6 +287,8 @@ shader manifests and `Tools/test-features.json`.
 pictures and lossy compression, and says why.
 
 ## 12. Questions for the user
+
+**Answered 2026-12-23:** 1 yes, inside the package; 2 yes, `.glb` first; 3 no: one value from 0 to 1 for everybody, not tied to the life (section 6).
 
 1. **Is the model kept inside the package, or picked in each engine?** Recommended: inside. It is the only way in which the effect looks alike in
    another engine without work, no import setting can break it, and Procedural Materials work at once. The price is a larger package (0.2 to a few MB each).

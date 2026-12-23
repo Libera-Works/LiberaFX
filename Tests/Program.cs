@@ -735,6 +735,11 @@ internal static class Program
             LiberaFx.Tests.PointSetGpuTests.Run();
             return;
         }
+        if (args is ["--vertex-animation"])
+        {
+            LiberaFx.Tests.VertexAnimationTests.Run(GodotPackagePreviewTests.FindRepositoryRoot());
+            return;
+        }
         if (args is ["--gltf-file"])
         {
             LiberaFx.Tests.GltfFileTests.Run();

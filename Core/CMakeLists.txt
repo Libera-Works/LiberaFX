@@ -176,7 +176,7 @@ option(LIBERAFX_BUILD_INTEROP "Build the native C ABI plugin" ON)
 set(LIBERAFX_EXPORTED_C_SOURCES
     Source/Renderer/Ribbon/LbRibbonDraw.cpp Source/Renderer/Ribbon/LbRibbonTopology.cpp Source/Renderer/Ribbon/LbRibbonTopologyCompute.cpp Source/Renderer/Ribbon/LbRibbonTopologyCustom.cpp
     Source/Procedural/LbProceduralPixel.cpp
-    Source/Procedural/GeometryPlanPreview.cpp)
+    Source/Procedural/GeometryPlanPreview.cpp Source/Procedural/VertexAnimationFile.cpp)
 if(LIBERAFX_BUILD_INTEROP)
     add_library(liberafx_exported_c OBJECT ${LIBERAFX_EXPORTED_C_SOURCES})
     # The runtime's own settings (generator expressions, so later additions such as LIBERAFX_MATH_FORCE_SCALAR count).

@@ -27,6 +27,27 @@ internal static class ProceduralMeshPreview
         return new(positions, uvs, indices) { Vertices = vertices };
     }
 
+    /// <summary>A copy of a LiberaProceduralModelView's mesh.</summary>
+    internal static ProceduralMeshPreviewFrame FromView(nint view)
+    {
+        var vertexCount = Marshal.ReadInt32(view, 16);
+        var indexCount = Marshal.ReadInt32(view, 20);
+        var vertices = new float[checked(vertexCount * 18)];
+        var indices = new int[indexCount];
+        Marshal.Copy(Marshal.ReadIntPtr(view, 0), vertices, 0, vertices.Length);
+        Marshal.Copy(Marshal.ReadIntPtr(view, 8), indices, 0, indices.Length);
+        var positions = new float[vertexCount * 3];
+        var uvs = new float[vertexCount * 2];
+        for (var index = 0; index < vertexCount; index++)
+        {
+            Array.Copy(vertices, index * 18, positions, index * 3, 3);
+            Array.Copy(vertices, index * 18 + 10, uvs, index * 2, 2);
+        }
+        var pivot = new float[3];
+        Marshal.Copy(view + 72, pivot, 0, 3);
+        return new(positions, uvs, indices) { Vertices = vertices, Pivot = pivot };
+    }
+
     public const int VertexFloats = 18;
 
     /// <summary>The same for two models that look the same.</summary>
@@ -62,23 +83,8 @@ internal static class ProceduralMeshPreview
             cancellation.ThrowIfCancellationRequested();
             Check(evaluate(instance, time, out _));
             Check(getView(instance, view));
-            var vertexCount = Marshal.ReadInt32(view, 16);
-            var indexCount = Marshal.ReadInt32(view, 20);
-            var vertices = new float[checked(vertexCount * 18)];
-            var indices = new int[indexCount];
-            Marshal.Copy(Marshal.ReadIntPtr(view, 0), vertices, 0, vertices.Length);
-            Marshal.Copy(Marshal.ReadIntPtr(view, 8), indices, 0, indices.Length);
-            var positions = new float[vertexCount * 3];
-            var uvs = new float[vertexCount * 2];
-            for (var index = 0; index < vertexCount; index++)
-            {
-                Array.Copy(vertices, index * 18, positions, index * 3, 3);
-                Array.Copy(vertices, index * 18 + 10, uvs, index * 2, 2);
-            }
-            var pivot = new float[3];
-            Marshal.Copy(view + 72, pivot, 0, 3);
             cancellation.ThrowIfCancellationRequested();
-            return new(positions, uvs, indices) { Vertices = vertices, Pivot = pivot };
+            return FromView(view);
         }
         finally
         {

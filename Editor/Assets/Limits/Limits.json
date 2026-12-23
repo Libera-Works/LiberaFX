@@ -127,6 +127,15 @@
       "fix": "As for the number of running instances, or raise the memory limit."
     },
     {
+      "id": "vertex-animation-size",
+      "class": "constraint",
+      "title": "Vertex Animation size",
+      "value": "8192 rows of 1024 texels, 4096 frames, 262144 vertices, 1048576 triangles, 65536 pieces",
+      "behavior": "compileError",
+      "description": "The frames of a model that moves from a texture lie in one texture. Every engine and phones take 8192 rows. A frame needs a texel for each vertex, or two for each piece.",
+      "fix": "Use a lower frame rate, a shorter clip or a simpler model."
+    },
+    {
       "id": "field-grid-cells",
       "class": "constraint",
       "title": "Field grid size",

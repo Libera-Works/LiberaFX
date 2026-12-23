@@ -6,6 +6,7 @@
 #include "../../Source/Package/LbBake.h"
 #include "../TestCheck.h"
 #include "liberafx/engine/Procedural/LbVertexAnimation.h"
+#include "liberafx/renderer/VertexAnimation.h"
 
 #include <algorithm>
 #include <cmath>
@@ -19,7 +20,7 @@
 
 namespace liberafx::gpu_reference
 {
-#include "VertexAnimation.lsl.inl"
+#include "../../Source/Procedural/LbVertexAnimationShader.generated.inl"
 } // namespace liberafx::gpu_reference
 
 namespace vertex_animation_tests
@@ -203,17 +204,25 @@ void testBetweenFrames(const Animation& flag, const Animation& box)
 
 void testFrames()
 {
-    LIBERAFX_CHECK(shader::LiberaVertexAnimationOverLife(0, 31) == 0 && shader::LiberaVertexAnimationOverLife(0.5f, 31) == 15);
-    LIBERAFX_CHECK(shader::LiberaVertexAnimationOverLife(1, 31) == 30 && shader::LiberaVertexAnimationOverLife(2, 31) == 30);
-    LIBERAFX_CHECK(shader::LiberaVertexAnimationOverLife(0.7f, 1) == 0);
-    LIBERAFX_CHECK(shader::LiberaVertexAnimationAtTime(0.5f, 0.9f, 30, 31, false) == 15); // no loop: the start says nothing
-    LIBERAFX_CHECK(shader::LiberaVertexAnimationAtTime(9, 0, 30, 31, false) == 30 && shader::LiberaVertexAnimationAtTime(-1, 0, 30, 31, false) == 0);
-    LIBERAFX_CHECK(shader::LiberaVertexAnimationAtTime(1.25f, 0, 24, 24, true) == 6 && shader::LiberaVertexAnimationAtTime(1.25f, 0.5f, 24, 24, true) == 18);
-    LIBERAFX_CHECK(shader::LiberaVertexAnimationAtTime(1, 1, 24, 24, true) == 0);
-    LIBERAFX_CHECK(shader::LiberaVertexAnimationAtTime(3, 0, 0, 24, true) == 0 && shader::LiberaVertexAnimationAtTime(3, 0, 24, 1, true) == 0);
+    // One place, 0 to 1, for everybody. Without a loop the ends stay; a loop goes on, and its 1 is its first frame.
+    const auto frame = [](float place, float frames, bool loops) { return shader::LiberaVertexAnimationFrame(place, frames, loops); };
+    LIBERAFX_CHECK(frame(0, 31, false) == 0 && frame(0.5f, 31, false) == 15 && frame(1, 31, false) == 30);
+    LIBERAFX_CHECK(frame(2, 31, false) == 30 && frame(-1, 31, false) == 0 && frame(0.7f, 1, false) == 0);
+    LIBERAFX_CHECK(frame(0.5f, 24, true) == 12 && frame(1, 24, true) == 0 && frame(2.25f, 24, true) == 6 && frame(-0.25f, 24, true) == 18);
+
+    const auto own = [](float seconds, float start, float rate, float frames, bool loops)
+    { return shader::LiberaVertexAnimationOwnPlace(seconds, start, rate, frames, loops); };
+    LIBERAFX_CHECK(own(0.5f, 0.9f, 30, 31, false) == 0.5f); // no loop: the start says nothing
+    LIBERAFX_CHECK(own(9, 0, 30, 31, false) == 1 && own(-1, 0, 30, 31, false) == 0);
+    LIBERAFX_CHECK(own(1.25f, 0, 24, 24, true) == 0.25f && own(1.25f, 0.5f, 24, 24, true) == 0.75f && own(1, 1, 24, 24, true) == 0);
+    LIBERAFX_CHECK(own(3, 0, 0, 24, true) == 0 && own(3, 0, 24, 1, true) == 0);
+    // An effect of 2.5 seconds, a clip of one second. A Direct Draw has the effect's time; a particle born at 0.25 s that lives for ever
+    // has its age. Nobody asks for a lifetime.
+    LIBERAFX_CHECK(frame(own(2.5f, 0, 24, 24, true), 24, true) == 12 && frame(own(2.25f, 0, 24, 24, true), 24, true) == 6);
+    LIBERAFX_CHECK(frame(own(2.5f, 0, 30, 31, false), 31, false) == 30 && frame(own(2.25f, 0, 30, 31, false), 31, false) == 30);
     // After nine hours the frames still have their parts: a step of 1/256 s is the smallest one that the seconds can hold.
     const auto late = 32768.0f + 1.0f / 256;
-    LIBERAFX_CHECK(shader::LiberaVertexAnimationAtTime(late, 0, 24, 24, true) == 24.0f / 256);
+    LIBERAFX_CHECK(frame(own(late, 0, 24, 24, true), 24, true) == 24.0f / 256);
 }
 
 auto within(std::uint16_t a, std::uint16_t b) -> bool { return std::abs(int{a} - int{b}) <= 1; }
@@ -356,6 +365,60 @@ void testFile(const std::vector<std::uint8_t>& bytes)
     }
 }
 
+// The C interface: the editor reads a file, sees its frames, and makes the same file from the movement.
+void testInterface(const std::vector<std::uint8_t>& bytes, const Animation& box)
+{
+    auto* read = static_cast<LiberaVertexAnimation*>(nullptr);
+    LIBERAFX_CHECK(libera_vertex_animation_read(bytes.data(), bytes.size() - 1, &read) == LIBERA_INVALID_BINARY && !read);
+    LIBERAFX_CHECK(libera_vertex_animation_read(bytes.data(), bytes.size(), &read) == LIBERA_OK);
+    auto info = LiberaVertexAnimationInfo{};
+    LIBERAFX_CHECK(libera_vertex_animation_info(read, &info) == LIBERA_OK && info.movement == LIBERA_VERTEX_ANIMATION_PIECES &&
+        info.vertexCount == 192 && info.pieceCount == 8 && info.frameCount == 31 && info.textureWidth == 16 && info.textureHeight == 32);
+    auto view = LiberaProceduralModelView{};
+    LIBERAFX_CHECK(libera_vertex_animation_pose(read, 12, &view) == LIBERA_OK && view.vertexCount == 192 && view.indexCount == box.indices.size());
+    for (auto vertex = 0u; vertex < view.vertexCount; ++vertex)
+    {
+        const auto* found = view.vertices[vertex].position;
+        LIBERAFX_CHECK(distance(boxPoint(box, vertex, 12).position, {found[0], found[1], found[2]}) < 2e-4);
+    }
+    const std::uint8_t* written = nullptr;
+    auto size = std::uint64_t{};
+    LIBERAFX_CHECK(libera_vertex_animation_bytes(read, &written, &size) == LIBERA_OK && std::vector<std::uint8_t>(written, written + size) == bytes);
+
+    auto poses = std::vector<float>{};
+    for (auto frame = 0u; frame < box.frames; ++frame)
+        for (auto piece = 0u; piece < 8; ++piece)
+        {
+            const auto pose = boxPose(piece, frame);
+            for (const auto lane : pose.place) poses.push_back(static_cast<float>(lane));
+            poses.push_back(static_cast<float>(pose.size));
+            for (const auto lane : pose.rotation) poses.push_back(static_cast<float>(lane));
+        }
+    auto source = LiberaVertexAnimationSource{};
+    source.vertices = box.vertices[0].position.data();
+    source.indices = box.indices.data();
+    source.pieceOf = box.pieceOf.data();
+    source.pivots = box.pivots[0].data();
+    source.poses = poses.data();
+    source.movement = LIBERA_VERTEX_ANIMATION_PIECES;
+    source.vertexCount = 192;
+    source.indexCount = static_cast<std::uint32_t>(box.indices.size());
+    source.pieceCount = 8;
+    source.frameCount = box.frames;
+    source.frameRate = 30;
+    auto* made = static_cast<LiberaVertexAnimation*>(nullptr);
+    LIBERAFX_CHECK(libera_vertex_animation_create(&source, &made) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_vertex_animation_pose(made, 12, &view) == LIBERA_OK);
+    LIBERAFX_CHECK(distance(boxPoint(box, 100, 12).position, {view.vertices[100].position[0], view.vertices[100].position[1], view.vertices[100].position[2]}) < 2e-4);
+    libera_vertex_animation_release(made);
+    source.frameCount = 8192; // one row too many with the pivots, and refused before the poses are read
+    LIBERAFX_CHECK(libera_vertex_animation_create(&source, &made) == LIBERA_INVALID_ARGUMENT && !made);
+    source.frameCount = box.frames;
+    source.pieceOf = nullptr;
+    LIBERAFX_CHECK(libera_vertex_animation_create(&source, &made) == LIBERA_INVALID_ARGUMENT && !made);
+    libera_vertex_animation_release(read);
+}
+
 auto load(const std::string& path) -> std::vector<std::uint8_t>
 {
     auto file = std::ifstream(path, std::ios::binary);
@@ -384,6 +447,7 @@ int main(int argc, char** argv)
     testRows();
     testFile(flagBytes);
     testFile(boxBytes);
+    testInterface(boxBytes, box);
     std::puts("Vertex animation tests passed.");
     return 0;
 }

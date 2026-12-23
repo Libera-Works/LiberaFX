@@ -1,0 +1,68 @@
+#ifndef LIBERAFX_RENDERER_VERTEX_ANIMATION_H
+#define LIBERAFX_RENDERER_VERTEX_ANIMATION_H
+
+/* LIBERA FX C interface: models that move from a texture (#351, docs/design/vertex-animation.md). C++ code uses
+   liberafx/engine/Procedural/LbVertexAnimation.h. Places are in effect axes and metres. */
+
+#include "liberafx/renderer/Procedural.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#pragma pack(push, 8)
+
+#define LIBERA_VERTEX_ANIMATION_VERTICES 0u
+#define LIBERA_VERTEX_ANIMATION_PIECES 1u
+
+/* A mesh and its movement, the values of every frame in one row after the other.
+   vertices: 12 floats each (position 3, normal 3, colour 4, uv 2), the resting mesh.
+   Vertices: positions and normals have frameCount * vertexCount * 3 floats; the piece arrays are NULL.
+   Pieces: pieceOf has a number for each vertex, pivots 3 floats a piece, poses frameCount * pieceCount * 8 floats
+   (place of the pivot 3, size 0 to 1, rotation x, y, z, w); positions and normals are NULL. */
+typedef struct LiberaVertexAnimationSource {
+    const float* vertices;
+    const uint32_t* indices;
+    const float* positions;
+    const float* normals;
+    const uint32_t* pieceOf;
+    const float* pivots;
+    const float* poses;
+    uint32_t movement, vertexCount, indexCount, pieceCount, frameCount;
+    float frameRate;
+    uint32_t loop, reserved; /* reserved is zero */
+    uint8_t sourceHash[32];
+} LiberaVertexAnimationSource;
+
+typedef struct LiberaVertexAnimationInfo {
+    uint32_t movement, vertexCount, indexCount, pieceCount, frameCount;
+    float frameRate;
+    uint32_t loop, textureWidth, textureHeight, reserved;
+    float boundsMin[3], boundsMax[3]; /* around every vertex in every frame */
+    uint8_t sourceHash[32];
+} LiberaVertexAnimationInfo;
+
+/* One thread at a time. create makes it from a movement, read from a file (LFBK); what it is given is not kept. */
+typedef struct LiberaVertexAnimation LiberaVertexAnimation;
+LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_vertex_animation_create(
+    const LiberaVertexAnimationSource* source, LiberaVertexAnimation** animation);
+LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_vertex_animation_read(
+    const uint8_t* bytes, uint64_t size, LiberaVertexAnimation** animation);
+LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_vertex_animation_info(
+    const LiberaVertexAnimation* animation, LiberaVertexAnimationInfo* info);
+/* The file. The bytes belong to the animation and stay until its release. */
+LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_vertex_animation_bytes(
+    LiberaVertexAnimation* animation, const uint8_t** bytes, uint64_t* size);
+/* The mesh at a frame (0 to frameCount - 1, parts of a frame too), as the engines' shaders draw it. The arrays belong to the
+   animation and stay until the next pose or its release. The pivot is zero. */
+LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_vertex_animation_pose(
+    LiberaVertexAnimation* animation, float frame, LiberaProceduralModelView* view);
+LIBERA_PROCEDURAL_API void LIBERA_INTEROP_CALL libera_vertex_animation_release(LiberaVertexAnimation* animation);
+
+#pragma pack(pop)
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* LIBERAFX_RENDERER_VERTEX_ANIMATION_H */

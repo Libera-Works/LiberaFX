@@ -22,7 +22,7 @@ struct CounterEntry final {
     bool engine;        // reported by the engine glue (SpawnableHost::addEngineCount)
 };
 
-inline constexpr std::uint32_t kLbLimitCount = 37;
+inline constexpr std::uint32_t kLbLimitCount = 38;
 inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"cpu-particle-capacity", LimitClass::Constraint, "CPU particle capacity", "Capacity of each CPU Particle system (set on the node)"},
     {"cpu-particle-event-queue", LimitClass::Constraint, "CPU particle event queue", "The system's event queue capacity"},
@@ -36,6 +36,7 @@ inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"global-signals-waiting", LimitClass::Constraint, "Global Game I/O Signals that wait for a world or an effect", "1024 for each world and each effect, the newest"},
     {"group-instances", LimitClass::Constraint, "Running instances per Spawnable Group", "4096, all instances of the group in one effect together; Max Active Per Template of the component or maxActivePerTemplate of the platform profile sets a lower one"},
     {"group-memory", LimitClass::Constraint, "Memory for the instances of a Spawnable Group", "4 MiB per group by default (usually 1 to 3 KiB per instance, its particles not counted); the component or memoryPerTemplateKiB of the platform profile sets it"},
+    {"vertex-animation-size", LimitClass::Constraint, "Vertex Animation size", "8192 rows of 1024 texels, 4096 frames, 262144 vertices, 1048576 triangles, 65536 pieces"},
     {"field-grid-cells", LimitClass::Constraint, "Field grid size", "64 cells along an axis, 32768 cells in all"},
     {"fields-per-effect", LimitClass::Constraint, "Fields per effect", "256 Fields (World and Local together)"},
     {"constraint-shapes", LimitClass::Constraint, "Constraint Shapes", "8 Constraint Shapes per Constraint"},

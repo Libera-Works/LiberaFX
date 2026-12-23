@@ -42,6 +42,7 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 | `global-signals-waiting` | real constraint | 1,024 Global Game I/O Signals from the game wait for a world that does not advance, or for an effect that cannot hear them all in one frame. The newest stay; older ones are dropped and counted (`droppedSignals` in the statistics of the store) |
 | `group-instances` | real constraint | 4096 running instances per Spawnable Group, all of them in one effect together (**Max Active Per Template** sets a lower limit). A spawn past it is left out and counted; the effect goes on. |
 | `group-memory` | real constraint | 4 MiB for the instances of a Spawnable Group by default, their particles not counted. A spawn that finds no memory left is left out and counted; the effect goes on. |
+| `vertex-animation-size` | real constraint | 8192 rows of 1024 texels, 4096 frames, 262144 vertices, 1048576 triangles and 65536 pieces per model that moves from a texture |
 | `field-grid-cells` | real constraint | 64 cells along an axis, 32768 in all |
 | `fields-per-effect` | real constraint | 256 Fields |
 | `constraint-shapes` | real constraint | 8 [Constraint Shapes](constraints.md#constraint-shapes) per Constraint |

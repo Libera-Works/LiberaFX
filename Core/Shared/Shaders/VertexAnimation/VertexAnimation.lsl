@@ -2,21 +2,25 @@
 // texture in the engine's own axes (LbVertexAnimation.h), so nothing here knows about axes; boxMin and boxSize are in its units.
 // Compiled as C++ by liberafx_vertex_animation_tests. Portable Libera shader source: see docs/design/shader-sdk.md.
 
-// The frame for a part of a particle's life (0 to 1): the first frame at birth, the last one at the end.
-float LiberaVertexAnimationOverLife(float normalizedAge, float frames)
-{
-    return saturate(normalizedAge) * (frames - 1.0);
-}
-
-// The frame after some seconds at the animation's own rate. A loop starts at the part `start` of itself (0 to 1); without a loop
-// the last frame stays and `start` has no meaning.
-float LiberaVertexAnimationAtTime(float seconds, float start, float frameRate, float frames, bool loops)
+// The place in the animation, 0 to 1, that an item has by itself after some seconds: the age of a particle, however long it lives, or
+// the time of the effect for a Direct Draw. A loop begins again after its last frame, at the part `start` of itself (0 to 1). Without
+// a loop it stops at 1, and `start` has no meaning.
+float LiberaVertexAnimationOwnPlace(float seconds, float start, float frameRate, float frames, bool loops)
 {
     if (frameRate <= 0.0 || frames <= 1.0) return 0.0;
     float time = max(seconds, 0.0);
-    if (!loops) return min(time * frameRate, frames - 1.0);
-    // The whole loops go first: a large number of seconds times the rate would lose the part between two frames.
-    return fmod(fmod(time, frames / frameRate) * frameRate + saturate(start) * frames, frames);
+    float length = (loops ? frames : frames - 1.0) / frameRate;
+    if (!loops) return min(time / length, 1.0);
+    // The whole loops go first: a large number of seconds would lose the part between two frames.
+    return fmod(fmod(time, length) / length + saturate(start), 1.0);
+}
+
+// The frame at a place in the animation, wherever the place comes from. A loop goes on beyond 1 and below 0, and its 1 is its first
+// frame again. Without a loop the first and the last frame stay.
+float LiberaVertexAnimationFrame(float place, float frames, bool loops)
+{
+    if (loops) return (place - floor(place)) * frames;
+    return saturate(place) * (frames - 1.0);
 }
 
 // The two frames around a frame number, and how far it is from the first to the second. A loop goes from the last to the first.

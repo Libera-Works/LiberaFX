@@ -42,6 +42,7 @@ LIBERA FX は、エフェクトにどれだけコストがかかっているか�
 | `global-signals-waiting` | 本当の制約 | ゲームが送ったグローバルゲーム I/O の Signal は、進めないワールドや、1 フレームで受け取りきれないエフェクトに 1,024 個まで待たせておける。残るのは新しいもので、古いものは捨てて数える（ストアの統計の `droppedSignals`） |
 | `group-instances` | 本当の制約 | 1 つの Spawnable Group が同時に動かせるインスタンスは、1 つのエフェクトの中で合計 4096 まで（**Max Active Per Template** でもっと低くできます）。超えた Spawn は作られず、数えられます。エフェクトは続きます。 |
 | `group-memory` | 本当の制約 | 1 つの Spawnable Group のインスタンスが使うメモリは 4 MiB まで（既定。パーティクルは含みません）。メモリが残っていない Spawn は作られず、数えられます。エフェクトは続きます。 |
+| `vertex-animation-size` | 本当の制約 | テクスチャで動くモデル 1 つにつき、1024 テクセルの行が 8192 行、4096 フレーム、262144 頂点、1048576 三角形、65536 部品 |
 | `field-grid-cells` | 本当の制約 | 1 軸 64 セル、全体で 32768 セル |
 | `fields-per-effect` | 本当の制約 | 256 Field |
 | `constraint-shapes` | 本当の制約 | Constraint 1 つにつき [Constraint Shape](constraints.md#constraint-shapes) 8 つ |

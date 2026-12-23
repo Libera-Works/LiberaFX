@@ -8,6 +8,7 @@
 #include "liberafx/renderer/Draw.h"
 #include "liberafx/renderer/Sprite.h"
 #include "liberafx/renderer/Procedural.h"
+#include "liberafx/renderer/VertexAnimation.h"
 #include "liberafx/renderer/Metaball.h"
 #include "liberafx/renderer/Ribbon.h"
 #include "liberafx/renderer/Project.h"

@@ -58,6 +58,7 @@ The C ABI covers the spawnable host, Game I/O, events, CPU particle readback, Po
 | `renderer/Sprite.h` | sprites, sprite animation sampling (`libera_particle_sprite_animation_*`, including the material flipbook channels) and CPU sprites on your GPU sprite path (#151: `libera_render_description_draw_cpu_sprite_gpu`, `libera_cpu_sprite_gpu_pack`, the Auto bounds helpers) |
 | `renderer/Procedural.h` | procedural models and pixels and their constant identity (`libera_render_description_procedural*`, `libera_procedural_adapter_*`), geometry plans, particle material values |
 | `renderer/Metaball.h` | metaball meshes |
+| `renderer/VertexAnimation.h` | models that move from a texture: the file and its frames |
 | `renderer/Ribbon.h` | ribbons (`libera_ribbon_*`; `libera_ribbon_adapter_*` builds ribbon geometry from a draw description and a host, and after an update `libera_ribbon_adapter_build_view` builds the strip again for each further camera, up to 15, when the draw's `viewDependent` is not 0) and ribbons along topology (`libera_ribbon_topology_*`, `LiberaTopologyComputeExecutor`) |
 | `renderer/Project.h` | a project's own renderer: one frame of a draw of kind `LIBERA_DRAW_PROJECT` as arrays in your axes and units (`libera_renderer_frame_*`), and the renderers that game code registers by name (`libera_renderers_register`, `libera_renderers_find`) |
 | `Gpu.h` | GPU payloads, batches, the GPU particle layout and pure GPU operations |
