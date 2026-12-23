@@ -59,6 +59,14 @@ def godot_scripts() -> None:
                 check(needed in items or needed.endswith('_test.gd'), f'The copy-ready Godot addon misses {needed}, which {item} loads.')
 
 
+def godot_version() -> None:
+    """The plugin list of the engine shows the text of plugin.cfg: it names the version that the extension asks for."""
+    godot = paths.REPOSITORY / 'Plugins/Godot'
+    needed = re.search(r'compatibility_minimum = "([\d.]+)"', (godot / 'liberafx.gdextension').read_text(encoding='utf-8'))[1]
+    said = re.search(r'^description="(.*)"', (godot / 'plugin.cfg').read_text(encoding='utf-8'), re.MULTILINE)[1]
+    check(re.findall(r'\d+\.\d+', said) == [needed], f'plugin.cfg says "{said}", but liberafx.gdextension needs {needed}.')
+
+
 def make_repository(root: Path) -> Path:
     unity, godot = packaging.COPY_READY['Unity'], packaging.COPY_READY['Godot']
     write(root, {
@@ -409,6 +417,7 @@ def main() -> int:
         (work / 'out').mkdir()
         with contextlib.redirect_stdout(io.StringIO()):
             godot_scripts()
+            godot_version()
             repository = make_repository(work / 'repository')
             export(repository, work / 'out')
             libraries(work)
