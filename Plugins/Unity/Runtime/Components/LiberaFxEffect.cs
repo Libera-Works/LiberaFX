@@ -190,6 +190,9 @@ namespace LiberaFx.Unity
         private bool paused;
         /// <summary>Seconds of effect time since the start (Time Scale applied).</summary>
         public double EffectTime => elapsed;
+        /// <summary>The seconds this play has been stepped by: without Time Scale and Effect Warmup, and not cut into the steps of a
+        /// Fixed Step effect. What moves an effect to a time (a preview, a Timeline) counts in these.</summary>
+        internal double SteppedSeconds => realElapsed;
         public double TimeScale
         {
             get => timeScale;
@@ -525,7 +528,7 @@ namespace LiberaFx.Unity
             {
                 return NativeResult.NotReady;
             }
-            if (double.IsNaN(time) || double.IsInfinity(time) || time < elapsed)
+            if (double.IsNaN(time) || double.IsInfinity(time) || time < realElapsed)
             {
                 return NativeResult.InvalidArgument;
             }
@@ -534,8 +537,8 @@ namespace LiberaFx.Unity
                 DeliverAfterFinish(host); // a handler may have started the effect again
                 return NativeResult.Ok;
             }
-            if (time == elapsed) return NativeResult.Ok;
-            return AdvanceFrame(host, time, time - elapsed);
+            if (time == realElapsed) return NativeResult.Ok;
+            return AdvanceFrame(host, time, time - realElapsed);
         }
 
         private NativeResult AdvanceFrame(NativeSpawnableHost current, double time, double frameDelta)

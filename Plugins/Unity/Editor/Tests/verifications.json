@@ -284,6 +284,7 @@
       "env": {
         "LIBERAFX_UNITY_FINISH_FIXTURES": "{fixtures}/finish",
         "LIBERAFX_UNITY_CLIP_SKELETAL_FIXTURE": "{fixtures}/skeletal/AnimatedSkeletalSpaces.lfxp",
+        "LIBERAFX_EFFECT_NODE_FIXTURES": "{fixtures}/effect-node",
         "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"
       },
       "timeoutSeconds": 600
@@ -614,7 +615,8 @@
       "group": true,
       "env": {
         "LIBERAFX_QUALITY_FIXTURE_DIR": "{fixtures}/quality",
-        "LIBERAFX_UNITY_WORLD_FIELD_FIXTURES": "{fixtures}/wf"
+        "LIBERAFX_UNITY_WORLD_FIELD_FIXTURES": "{fixtures}/wf",
+        "LIBERAFX_EFFECT_NODE_FIXTURES": "{fixtures}/effect-node"
       },
       "timeoutSeconds": 600,
       "quit": true

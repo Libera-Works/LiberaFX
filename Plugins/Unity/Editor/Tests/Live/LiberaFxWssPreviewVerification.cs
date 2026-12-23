@@ -77,8 +77,33 @@ namespace LiberaFx.Unity.Editor
             Require(NormalComponentQuality(package, ids) == 0,
                 "After the preview closed, a normal component still ran at the preview's tier.");
             PreviewCopiesShareWorldFields();
+            WarmupKeepsTheEditorTime();
             Debug.Log("PASS WssPreview: tier before program, Editor Send keeps the frame sequence, resync once, tier per preview, " +
-                "preview motion instances sharing World Fields.");
+                "preview motion instances sharing World Fields, Effect Warmup.");
+        }
+
+        // #419 an Effect Warmup (warmup.lfxp: 3.5 s) lies before the editor's time: the preview goes on from its first frame, forwards
+        // and after going back.
+        private static void WarmupKeepsTheEditorTime()
+        {
+            var package = File.ReadAllBytes(Path.Combine(Environment.GetEnvironmentVariable("LIBERAFX_EFFECT_NODE_FIXTURES"), "warmup.lfxp"));
+            var preview = new LiberaFxUnityWssPreview();
+            try
+            {
+                Require(preview.Apply(Program(1, package), out _, out var diagnostic), "The preview with a Warmup did not play: " + diagnostic);
+                ulong sequence = 1;
+                foreach (var time in new[] { 0.05, 0.1, 0.3, 0.2 })
+                {
+                    Require(preview.Apply(Playback(++sequence, sequence - 1, time), out _, out _), $"The preview with a Warmup did not follow to {time}.");
+                    CatchUp(preview);
+                    Require(Math.Abs(preview.Instance(0).EffectTime - 3.5 - time) < 1e-6,
+                        $"With a Warmup of 3.5 s the preview shows {preview.Instance(0).EffectTime} at {time}.");
+                }
+            }
+            finally
+            {
+                preview.Dispose();
+            }
         }
 
         // #179 the copies are real instances: they write and read World Fields together, like game instances.

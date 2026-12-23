@@ -30,7 +30,6 @@ namespace LiberaFx.Unity
         private readonly LiberaFxPreviewWorld world = new LiberaFxPreviewWorld();
         private readonly System.Collections.Generic.List<LiberaFxEffect> stepping =
             new System.Collections.Generic.List<LiberaFxEffect>();
-        private double time;
         private double targetTime;
         // #109/#145: the editor's tier preview, -1 = the project's mapping. Only this preview's effect uses it, and the
         // editor sends it before a program, so the first spawns already run at it.
@@ -44,7 +43,7 @@ namespace LiberaFx.Unity
         internal LiberaFxEffect Instance(int index) => index == 0 ? effect : copies[index - 1];
         /// <summary>#263: the "statistics" message for the effect and its copies, or null when nothing plays.</summary>
         internal string StatisticsMessage(ulong programSequence) => LiberaFxPreviewStatistics.Build(Instances(), programSequence);
-        internal bool IsSeeking => effect && effect.State != LiberaFxEffectState.Finished && effect.EffectTime + 1e-6 < targetTime;
+        internal bool IsSeeking => effect && effect.State != LiberaFxEffectState.Finished && effect.SteppedSeconds + 1e-6 < targetTime;
         internal double TargetTime => targetTime;
         internal int QualityTier => qualityTier;
 
@@ -130,7 +129,7 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("Unity preview requires a finite non-negative playback time.");
             }
             // The preview clock: the editor went back in time, so the host restarts before stepping toward it.
-            if (client.NeedsRestart(target, effect ? effect.EffectTime : 0, message.playing) &&
+            if (client.NeedsRestart(target, effect ? effect.SteppedSeconds : 0, message.playing) &&
                 message.kind != NativePreview.FrameProgram)
             {
                 Restart();
@@ -270,7 +269,6 @@ namespace LiberaFx.Unity
                     throw new InvalidOperationException("Could not advance Unity preview: " + (failed ? failed.LastError : result.ToString()));
                 }
             }
-            time = effect.EffectTime;
         }
 
         private void Restart()
@@ -280,7 +278,6 @@ namespace LiberaFx.Unity
             world.Dispose();
             effect = CreateInstance(0);
             for (var index = 1; index < instanceMatrices.Length; index++) copies.Add(CreateInstance(index));
-            time = 0;
         }
 
         private LiberaFxEffect CreateInstance(int index)
@@ -357,7 +354,6 @@ namespace LiberaFx.Unity
             }
             package = null;
             bindings = null;
-            time = 0;
             targetTime = 0;
         }
 

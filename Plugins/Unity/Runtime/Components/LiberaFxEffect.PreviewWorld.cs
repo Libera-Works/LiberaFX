@@ -21,13 +21,13 @@ namespace LiberaFx.Unity
                 result = NativeResult.NotReady;
                 return PreviewStep.Done;
             }
-            if (double.IsNaN(time) || double.IsInfinity(time) || time < elapsed)
+            if (double.IsNaN(time) || double.IsInfinity(time) || time < realElapsed)
             {
                 result = NativeResult.InvalidArgument;
                 return PreviewStep.Done;
             }
             if (rootFinished) DeliverAfterFinish(host); // a handler may have started the effect again
-            else if (time != elapsed) return ShareStep(time, out delta, out result);
+            else if (time != realElapsed) return ShareStep(time, out delta, out result);
             return PreviewStep.Done;
         }
 
@@ -46,7 +46,7 @@ namespace LiberaFx.Unity
                 FailPlayback(result, "Publishing host quality failed: " + result + ".", host);
                 return PreviewStep.Done;
             }
-            delta = time - elapsed;
+            delta = time - realElapsed;
             return PreviewStep.Shared;
         }
 
@@ -101,8 +101,8 @@ namespace LiberaFx.Unity
             aloneTimes.Clear();
             foreach (var instance in instances)
             {
-                if (!instance || instance.State == LiberaFxEffectState.Finished || instance.EffectTime >= target) continue;
-                var time = Math.Min(target, instance.EffectTime + step);
+                if (!instance || instance.State == LiberaFxEffectState.Finished || instance.SteppedSeconds >= target) continue;
+                var time = Math.Min(target, instance.SteppedSeconds + step);
                 switch (instance.BeginPreviewStep(time, out var delta, out var begun))
                 {
                     case LiberaFxEffect.PreviewStep.Shared when count < MaximumEffects:

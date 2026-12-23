@@ -104,8 +104,8 @@ namespace LiberaFx.Unity.Timeline
         private void Show(double time)
         {
             if (!Effect || !Effect.isActiveAndEnabled) return;
-            time *= Effect.TimeScale; // the preview's own rate is 1, so this is the time the effect has in the game
-            if (!previewed || time < Effect.EffectTime - Tolerance)
+            time *= Effect.TimeScale; // the preview's own rate is 1, so these are the seconds the effect has played in the game
+            if (!previewed || time < Effect.SteppedSeconds - Tolerance)
             {
                 Effect.EndClipPreview();
                 Effect.BeginClipPreview();
@@ -113,10 +113,10 @@ namespace LiberaFx.Unity.Timeline
                 Start();
             }
             Effect.StartClipPreview();
-            while (time - Effect.EffectTime > Tolerance)
+            while (time - Effect.SteppedSeconds > Tolerance)
             {
-                var from = Effect.EffectTime;
-                if (Effect.AdvancePreview(Math.Min(time, from + LongestPreviewStep)) != NativeResult.Ok || Effect.EffectTime <= from) break;
+                var from = Effect.SteppedSeconds;
+                if (Effect.AdvancePreview(Math.Min(time, from + LongestPreviewStep)) != NativeResult.Ok || Effect.SteppedSeconds <= from) break;
             }
         }
 
