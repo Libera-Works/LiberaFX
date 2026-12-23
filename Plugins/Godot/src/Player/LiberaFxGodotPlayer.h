@@ -740,6 +740,7 @@ private:
     void chooseSeed(const PackedByteArray& packageBytes, bool inGame);
     int startBytes(const PackedByteArray& packageBytes);
     std::optional<std::uint32_t> playSeed_;
+    std::optional<std::uint32_t> playTrulyRandom_; // the number of the truly random source, when the effect or a system asks for it
     bool paused_ = false;
     State state_ = STATE_IDLE; // without a playback: Idle, Loading, Finished or Failed
     host::PlaybackHost finishedHost_; // Finished: the last values, statistics and particle events stay readable

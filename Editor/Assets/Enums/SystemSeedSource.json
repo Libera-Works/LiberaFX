@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "typeId": "4160416a-5eed-4b3f-9a52-000000000416",
+  "namespace": "LiberaFx",
+  "name": "SystemSeedSource",
+  "values": [
+    { "value": 0, "name": "Effect", "displayNameKey": "Seed.System.Effect" },
+    { "value": 1, "name": "AlwaysTheSame", "displayNameKey": "Seed.System.Fixed" },
+    { "value": 2, "name": "TrulyRandom", "displayNameKey": "Seed.TrulyRandom" }
+  ]
+}

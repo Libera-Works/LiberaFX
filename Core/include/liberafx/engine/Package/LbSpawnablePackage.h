@@ -1,5 +1,6 @@
 #pragma once
 
+#include "liberafx/engine/Math/LbSeeds.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include <array>
 #include <cstddef>
@@ -204,30 +205,41 @@ inline constexpr std::uint32_t kLbPackageHeaderSeedTrulyRandom = 65536u;
 inline constexpr std::uint32_t kLbPackageHeaderTakesShared = 131072u;
 // #419: header flag: the effect's warm-up (f64 seconds, u16 steps per second) after the group names.
 inline constexpr std::uint32_t kLbPackageHeaderWarmup = 262144u;
+// #416: the particle systems that do not follow the effect's seed, after the warm-up: u32 count (1 or more), then in ascending
+// order of the ids each system's node id and its math::SystemSeedSource (u8, not Effect).
+inline constexpr std::uint32_t kLbPackageHeaderSystemSeeds = 524288u;
+// #416: no data: a system is set to Truly Random, so the play takes one number from the truly random source (as it does with
+// SeedTrulyRandom).
+inline constexpr std::uint32_t kLbPackageHeaderSystemTrulyRandom = 1048576u;
 // Every header flag this build reads; a package with another one is refused.
 inline constexpr std::uint32_t kLbPackageHeaderKnown = kLbPackageHeaderAssetId | kLbPackageHeaderFixedStep |
     kLbPackageHeaderTemplateEndWhenIdle | kLbPackageHeaderTemplateBodies | kLbPackageHeaderDependencies |
     kLbPackageHeaderSeeds | kLbPackageHeaderLibraries | kLbPackageHeaderCostWeight | kLbPackageHeaderInstanceMatrix |
     kLbPackageHeaderRootGpuLifetime | kLbPackageHeaderGlobalGameIo | kLbPackageHeaderTemplateLife |
     kLbPackageHeaderRootLife | kLbPackageHeaderValueRoutes | kLbPackageHeaderGroupNames | kLbPackageHeaderSeedShared |
-    kLbPackageHeaderSeedTrulyRandom | kLbPackageHeaderTakesShared | kLbPackageHeaderWarmup;
+    kLbPackageHeaderSeedTrulyRandom | kLbPackageHeaderTakesShared | kLbPackageHeaderWarmup |
+    kLbPackageHeaderSystemSeeds | kLbPackageHeaderSystemTrulyRandom;
 
 // #416: where an effect's seed comes from when its placement gives none.
 enum class SeedSource : std::uint8_t { Fixed = 0, Shared = 1, TrulyRandom = 2 };
 struct PackageSeedSource final {
     SeedSource source = SeedSource::Fixed;
     bool takesShared = false;
+    bool takesTrulyRandom = false;
 };
 constexpr auto seedFlagsValid(std::uint32_t flags) noexcept -> bool
 {
     const auto shared = (flags & kLbPackageHeaderSeedShared) != 0;
-    return !(shared && (flags & kLbPackageHeaderSeedTrulyRandom)) && (!shared || (flags & kLbPackageHeaderTakesShared));
+    const auto trulyRandom = (flags & kLbPackageHeaderSeedTrulyRandom) != 0;
+    return !(shared && trulyRandom) && (!shared || (flags & kLbPackageHeaderTakesShared)) &&
+        (!(flags & kLbPackageHeaderSystemTrulyRandom) || (flags & kLbPackageHeaderSystemSeeds));
 }
 constexpr auto seedSourceOf(std::uint32_t flags) noexcept -> PackageSeedSource
 {
     return {(flags & kLbPackageHeaderSeedShared) ? SeedSource::Shared
             : (flags & kLbPackageHeaderSeedTrulyRandom) ? SeedSource::TrulyRandom : SeedSource::Fixed,
-        (flags & kLbPackageHeaderTakesShared) != 0};
+        (flags & kLbPackageHeaderTakesShared) != 0,
+        (flags & (kLbPackageHeaderSeedTrulyRandom | kLbPackageHeaderSystemTrulyRandom)) != 0};
 }
 // From the first 24 bytes alone; false when they are no package header. The rest of the package is not checked.
 LIBERA_RUNTIME_CORE_API bool readPackageSeedSource(const std::uint8_t* bytes, std::size_t byteCount, PackageSeedSource& out) noexcept;
@@ -314,6 +326,7 @@ struct SpawnablePackage final {
     // where the engine is to take another one from at the start of a play.
     std::uint32_t seed = 0;
     PackageSeedSource seedSource;
+    std::vector<SystemSeed> systemSeeds; // CPU and GPU systems that do not follow it, sorted by id
     // #251: the compiler's static cost weight (0 = none): orders the first frames before measured time exists.
     std::uint64_t costWeight = 0;
     // #290: an effect that ends by itself keeps its root this long after emission ends, for GPU particles the CPU cannot

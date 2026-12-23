@@ -1076,7 +1076,12 @@ and refreshes the graph context before the next shared message.
   next seed of the running game; use it for gameplay effects that should vary (hits,
   explosions): a replay repeats them. `from=trulyRandom`: menus and decoration only,
   a replay does not repeat it. Spawned instances get seeds of their own made from the
-  play's. A placed effect's Override Seed wins. See time-and-determinism.md#seeds. A Random node's
+  play's. A placed effect's Override Seed wins. See time-and-determinism.md#seeds.
+  A CPU or GPU Particle has its own choice: node parameter `seedFrom`, 0 follows the
+  effect (default), 1 always the same (only its `seed` counts), 2 truly random at every
+  play. Its Emission follows it. Systems with the same `seed` and `seedFrom` draw the
+  same numbers; the editor gives a new system a free `seed`. With 2, whatever reads
+  the system's particles or Signals varies too. A Random node's
   **Node Seed** (0-65535, `nodeSeed`) gives that node its own sequence; there is
   no per-node "ignore instance seed". See gpu-particles.md#random.
 - Play runs a **start step** (time 0, delta 0) in every engine: a burst at time

@@ -284,7 +284,6 @@ func finish(effects: Array) -> void:
 		effect.free()
 
 
-# The test gives the time.
 # #416 (docs/design/game-seed.md §4): who takes a seed of the game, and which. The numbers are the same in every engine.
 func seeds() -> void:
 	const SHARED := 0x28000 # the header flags that say where the seed comes from (LbSpawnablePackage.h)
@@ -317,6 +316,13 @@ func seeds() -> void:
 	random.repeat_everything = true
 	random.set_game_seed(5)
 	check(play.call(TRULY_RANDOM).get_instance_seed() == 0x1912aa83 and play.call(SHARED).get_instance_seed() == 0xe6b4526e, "Truly Random repeats and still takes none")
+	# An effect with a seed of its own and a particle system set to Truly Random: one number for the play, none with a typed seed.
+	random.set_game_seed(5)
+	var mixed: Variant = effect_of("TrulyRandomSystem")
+	effects.append(mixed)
+	check(mixed.get_instance_seed() == 0 and random.get_state() == PackedInt64Array([5, 0, 1]), "a truly random system: %d, %s" % [mixed.get_instance_seed(), random.get_state()])
+	mixed.seed = 77
+	check(mixed.restart() == 0 and mixed.get_instance_seed() == 77 and random.get_state() == PackedInt64Array([5, 0, 1]), "override_seed stands in for it: %s" % [random.get_state()])
 	random.repeat_everything = false
 	finish(effects)
 
@@ -328,6 +334,7 @@ func saves_seed(effect: Object) -> bool:
 	return false
 
 
+# The test gives the time.
 func effect_of(package_name := "GlobalSignals", header_flags := 0) -> Variant:
 	var effect: Variant = ClassDB.instantiate("LiberaFxEffect")
 	var package: Resource = PackageScript.new()

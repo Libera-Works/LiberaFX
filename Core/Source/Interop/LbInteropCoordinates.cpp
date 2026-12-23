@@ -41,6 +41,22 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_instance_seed(LiberaSpawn
         return LIBERA_OK;
     });
 }
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_truly_random_seed(LiberaSpawnableHostHandle host, uint32_t seed) {
+    return guardedSpawnable(host, [&]() -> LiberaResult {
+        const auto native = findSpawnableHost(host);
+        return native ? toLiberaResult(native->setTrulyRandomSeed(seed)) : LIBERA_INVALID_HANDLE;
+    });
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_system_seed(
+    LiberaSpawnableHostHandle host, const uint8_t* systemId, uint32_t instanceSeed, uint32_t* seed) {
+    if (!systemId || !seed) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult {
+        const auto native = findSpawnableHost(host);
+        if (!native) return LIBERA_INVALID_HANDLE;
+        *seed = native->systemSeed(systemId, instanceSeed);
+        return LIBERA_OK;
+    });
+}
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_time_snapshot(LiberaSpawnableHostHandle host, LiberaEffectTimeSnapshot* snapshot) {
     if (!snapshot) return LIBERA_INVALID_ARGUMENT;
     return guardedSpawnable(host, [&]() -> LiberaResult {

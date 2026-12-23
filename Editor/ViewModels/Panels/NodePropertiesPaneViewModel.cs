@@ -454,6 +454,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
             foreach (var parameter in Parameters) parameter.Refresh();
             RaisePointFileChanged();
             RaiseVertexAnimationChanged();
+            RaiseSystemSeedChanged();
         }
         if (e.PropertyName == nameof(GraphNodeViewModel.IsLocked)) RefreshNodeLockState();
         if (e.PropertyName is nameof(GraphNodeViewModel.ChildGraph) or nameof(GraphNodeViewModel.Parameters) or
@@ -698,6 +699,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(CanEditRootWarmup));
         RaiseFixedStepChanged();
         RaiseSeedChanged();
+        RaiseSystemSeedChanged();
         RaiseGameTagsChanged();
         RaiseCurveLutChanged();
         RaiseRootLifecycleChanged();
@@ -740,7 +742,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
                 : graph.IsCurrentInspectorTarget(selectedNode));
         foreach (var definition in _node.Definition.Parameters.Where(parameter =>
                      !parameter.Hidden && !SharedPointCard.HasNoField(_node.Definition.Kind, parameter.Id) &&
-                     !_node.IsGpuParticle &&
+                     (!_node.IsGpuParticle || parameter.Id == SystemSeedSetting.ParameterId) && // its others are on the card
                      (!RenderNodeSchema.IsRenderNode(_node.Definition) ||
                          parameter.Id is not ("materialSchema" or "spriteData" or "compositionData"))))
         {

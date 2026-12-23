@@ -100,8 +100,9 @@ public:
     void setQualityTier(int tier) noexcept;
     // #290: what Finish State reads in GPU Render Graphs (Spawn and Update read it from their effect value rows).
     void setFinish(const EffectFinishState& finish) noexcept;
-    // #213: the root instance's seed (EmitterSeed of the root's programs): SpawnableHost::instanceSeed().
-    void setRootSeed(std::uint32_t seed) noexcept;
+    // #213, #416: every program's seed (EmitterSeed) comes from this host (SpawnableHost::systemSeed): the root's now, a spawned
+    // instance's with its event. The host outlives the renderer's events. Without one: 0, and the event's seed.
+    void useSeeds(const SpawnableHost& host) noexcept;
     // #135 (LiberaFxGodotGpuVisibility.cpp): skip the Render Graph and instance writes of emitters whose bounds are
     // outside the camera frustum (false = always build); per-draw state and totals for debuggers and tests.
     void setSkipUnseenDraws(bool skip) noexcept;

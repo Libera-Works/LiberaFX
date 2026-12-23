@@ -444,8 +444,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
   {
     return result;
   }
-  rootSeed = packageData.seed; // #416
-  cpuParticles->setInstanceSeed(rootSeed); // #213
+  setSeeds(packageData.seed, packageData.seed); // #213, #416
   cpuParticles->usePointSetMeshes(&pointSetMeshes, &pointSetMessages);
   gatherSharedPointReads();
   auto cpuSignalCount = std::size_t{};

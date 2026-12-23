@@ -255,6 +255,7 @@ public sealed partial class GraphWorkspaceViewModel
                 replacement.SetChildGraphValue(RewriteNested(oldChild, newChild));
             WithParticleAttributes(replacement);
         }
+        WithFreeSeeds(nodesByOldId.Values);
 
         var connectionIndex = Connections.Count;
         foreach (var connection in snapshot.Connections)

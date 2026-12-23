@@ -386,6 +386,7 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
                     return resolved;
                 }
                 emitter.seed = static_cast<std::uint32_t>(event.seed); // #213: the instance seed Core published
+                if (impl_->seeds) emitter.seed = impl_->seeds->systemSeed(emitter.nodeId.data(), emitter.seed);
                 auto result = impl_->runOnRenderThread([&]() {
                     const auto setup = setupEmitter(*impl_->device, impl_->shader, impl_->publishShader,
                         impl_->publishPipeline, impl_->fieldSampler, impl_->emptyField, impl_->renderShader, impl_->standIns, emitter, error);
@@ -964,10 +965,11 @@ auto PackageGpuRenderer::emitterCount() const noexcept -> std::size_t
     return impl_->emitters.size();
 }
 
-void PackageGpuRenderer::setRootSeed(std::uint32_t seed) noexcept
+void PackageGpuRenderer::useSeeds(const SpawnableHost& host) noexcept
 {
+    impl_->seeds = &host;
     for (auto& emitter : impl_->emitters)
-        if (emitter.instanceId == 0) emitter.seed = seed;
+        if (emitter.instanceId == 0) emitter.seed = host.systemSeed(emitter.nodeId.data(), host.instanceSeed());
 }
 
 void PackageGpuRenderer::setQualityTier(int tier) noexcept

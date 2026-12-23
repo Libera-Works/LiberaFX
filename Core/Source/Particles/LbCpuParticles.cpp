@@ -1131,9 +1131,11 @@ std::size_t CpuParticleWorld::reservedCapacity() const noexcept
     for (const auto& system : impl_->systems) { total += system->capacity; }
     return total;
 }
-void CpuParticleWorld::setInstanceSeed(std::uint32_t seed) noexcept
+void CpuParticleWorld::setInstanceSeed(std::uint32_t seed, const std::vector<SystemSeed>& systems, std::uint32_t trulyRandom) noexcept
 {
-    for (auto& system : impl_->systems) system->seed = math::instanceSystemSeed(system->authoredSeed, seed);
+    for (auto& system : impl_->systems)
+        system->seed = math::instanceSystemSeed(system->authoredSeed,
+            math::receivedSeed(seedSourceOf(systems, system->id), seed, trulyRandom));
 }
 
 Result CpuParticleWorld::resetForPoolReuse() noexcept

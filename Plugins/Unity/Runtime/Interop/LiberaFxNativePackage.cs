@@ -110,18 +110,19 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_package_read_info")]
         private static extern unsafe NativeResult ReadInfo(byte* bytes, ulong count, NativePackageInfo* info);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_package_seed_source")]
-        private static extern unsafe NativeResult ReadSeedSource(byte* bytes, ulong count, uint* source, byte* takesShared);
+        private static extern unsafe NativeResult ReadSeedSource(byte* bytes, ulong count, uint* source, byte* takesShared, byte* takesTrulyRandom);
         internal const uint SeedShared = 1, SeedTrulyRandom = 2; // LIBERA_SEED_*
 
         /// <summary>#416: where the seed of a play comes from when the placed effect sets none; false when it is no package.</summary>
-        internal static unsafe bool ReadSeedSource(byte[] bytes, out uint source, out bool takesShared)
+        internal static unsafe bool ReadSeedSource(byte[] bytes, out uint source, out bool takesShared, out bool takesTrulyRandom)
         {
             uint from = 0;
-            byte takes = 0;
+            byte takes = 0, takesRandom = 0;
             NativeResult result;
-            fixed (byte* data = bytes) result = ReadSeedSource(data, (ulong)bytes.Length, &from, &takes);
+            fixed (byte* data = bytes) result = ReadSeedSource(data, (ulong)bytes.Length, &from, &takes, &takesRandom);
             source = from;
             takesShared = takes != 0;
+            takesTrulyRandom = takesRandom != 0;
             return result == NativeResult.Ok;
         }
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_package_read_dependency")]

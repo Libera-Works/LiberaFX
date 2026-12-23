@@ -165,7 +165,7 @@ namespace LiberaFx.Unity
                     .WithLevels(scopeLevels, payload.LevelsEntry(index, 0, 0)), // #146/#185
                 topologyDraws = topologyDraws,
                 topologyMaterials = topologyMaterials,
-                nodeId = nodeId,
+                nodeId = nodeId, nodeIdBytes = NativeDescriptions.Bytes(info.nodeId),
                 binding = configured,
                 program = gpuProgram,
                 packageMetadata = metadata,

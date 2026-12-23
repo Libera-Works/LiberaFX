@@ -108,6 +108,7 @@ struct FFixture
     // #416: the same effect with another Use Seed
     ULiberaSpawnableAsset* Shared = nullptr;
     ULiberaSpawnableAsset* TrulyRandom = nullptr;
+    ULiberaSpawnableAsset* TrulyRandomSystem = nullptr; // a seed of its own, a particle system set to Truly Random
     FString List;
 };
 
@@ -397,6 +398,12 @@ static void Seeds(FAutomationTestBase& test, const FFixture& fixture, bool share
     start();
     test.TestEqual(TEXT("Truly Random repeats"), seedOf(fixture.TrulyRandom), int64(0x1912aa83));
     test.TestEqual(TEXT("and still takes none"), seedOf(fixture.Shared), int64(0xe6b4526e));
+    // One number for the play, none with a typed seed.
+    start();
+    auto* mixed = game.Place(fixture.TrulyRandomSystem, shared);
+    const auto once = [&] { const auto now = random->GetState(); return now.GameSeed == 5 && now.Counter == 0 && now.RepeatedCounter == 1; };
+    test.TestTrue(TEXT("A truly random system in an effect with a seed"), mixed->GetInstanceSeed() == 0 && once());
+    test.TestTrue(TEXT("Override Seed stands in for its number"), mixed->SetSeed(77) == kLbOk && mixed->Restart() == kLbOk && mixed->GetInstanceSeed() == 77 && once());
     auto* preview = UWorld::CreateWorld(EWorldType::EditorPreview, false);
     test.TestTrue(TEXT("A preview has no source of a game"), !ULiberaRandom::Get(preview) && ULiberaRandom::NextShared(preview) == 0);
     preview->DestroyWorld(false);
@@ -435,10 +442,12 @@ bool FLiberaGlobalsTest::RunTest(const FString&)
     auto fixture = FFixture{};
     const auto asset = TStrongObjectPtr<ULiberaSpawnableAsset>(reader.Read(FPaths::Combine(folder, TEXT("GlobalSignals.lfxp"))));
     const auto without = TStrongObjectPtr<ULiberaSpawnableAsset>(reader.Read(FPaths::Combine(folder, TEXT("SignalBindings.lfxp"))));
-    if (!asset || !without || !TestTrue(TEXT("Read the list"), FFileHelper::LoadFileToString(fixture.List, *FPaths::Combine(folder, TEXT("GlobalSignals.lfxsettings")))))
+    const auto system = TStrongObjectPtr<ULiberaSpawnableAsset>(reader.Read(FPaths::Combine(folder, TEXT("TrulyRandomSystem.lfxp"))));
+    if (!asset || !without || !system || !TestTrue(TEXT("Read the list"), FFileHelper::LoadFileToString(fixture.List, *FPaths::Combine(folder, TEXT("GlobalSignals.lfxsettings")))))
         return false;
     fixture.Asset = asset.Get();
     fixture.Without = without.Get();
+    fixture.TrulyRandomSystem = system.Get();
     const auto withFlags = [&](uint8 low, uint8 high)
     {
         auto bytes = TArray<uint8>{};

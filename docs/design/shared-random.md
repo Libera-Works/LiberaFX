@@ -58,6 +58,10 @@ vary, two instances with the same instance seed are identical, and CPU = GPU for
 - Engine API: Unity `LiberaFxEffect.Seed` (serialized) and `InstanceSeed`; Unreal
   `ULiberaEffectComponent::Seed` (property), `SetSeed`, `GetInstanceSeed`; Godot `LiberaFxEffect.seed`
   (`set_seed`, `get_seed`, `get_instance_seed`). Set it before play: particles already born keep their Seeds.
+- A particle system can receive another seed than its instance's (`receivedSeed` in `LbSeeds.h`, header flags 524288 and 1048576):
+  0, or one made from the play's truly random number and the instance seed. Core uses it for CPU systems and for the Random nodes of
+  the system's Emission (the converter adds the choice × 2^20 to their Node Seed input); engines ask `SpawnableHost::systemSeed`
+  for each GPU program.
 - Typed seeds are in the package (header flag 32, after the libraries): the effect's own, then per template an optional one.
 - Random nodes in an instance's own VM (Effect Graph, Spawnable Group, Emission) mix the instance seed into their Seed
   with the same rule: `seed' = word(seed, instanceSeed, "INST")`. Core gives the VM the seed

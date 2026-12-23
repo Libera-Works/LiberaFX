@@ -137,6 +137,8 @@ struct CustomNodeInvocation final {
     // #270: batch calls only. Every input column word is finite (the plan's producers checked them when they wrote
     // them), so a column path may skip its own input scan. False elsewhere.
     bool inputsFinite = false;
+    // #416: with instanceSeed: the play's truly random number, for the Emission of a system set to Truly Random.
+    std::uint32_t trulyRandomSeed = 0;
 };
 
 struct CustomNodeBinding final {
@@ -428,7 +430,13 @@ public:
     const HostQualitySnapshot& hostQuality() const noexcept { return quality_; }
     // #213: the effect instance's seed for this VM's Random nodes (docs/design/shared-random.md, "Instance seeds");
     // set by the spawnable host for the root and spawned instances. Kept across initialize.
-    void setInstanceSeed(std::uint32_t seed) noexcept { instanceSeed_ = seed; hasInstanceSeed_ = true; }
+    // trulyRandom: the play's truly random number (#416).
+    void setInstanceSeed(std::uint32_t seed, std::uint32_t trulyRandom = 0) noexcept
+    {
+        instanceSeed_ = seed;
+        trulyRandomSeed_ = trulyRandom;
+        hasInstanceSeed_ = true;
+    }
     // #101 Point Set Count (Emission): the scope's Point Set pick counts, two a set (points, primitives); at most
     // kMaxPointSetCounts values (the rest are dropped). The particle world publishes them before each evaluation.
     // #153: the instance keeps the pointers, not a copy (every per-particle VM carried two fixed 512-byte arrays it
@@ -575,6 +583,7 @@ private:
     const vfx_runtime_detail::OwnerPhase* ownerPhase_ = nullptr;
     HostQualitySnapshot quality_{};
     std::uint32_t instanceSeed_ = 0;
+    std::uint32_t trulyRandomSeed_ = 0;
     bool hasInstanceSeed_ = false;
     const std::uint32_t* pointSetCounts_ = nullptr;
     std::uint32_t pointSetCountSize_ = 0;

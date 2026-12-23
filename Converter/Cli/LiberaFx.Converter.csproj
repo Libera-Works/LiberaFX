@@ -51,6 +51,7 @@
     <Compile Include="..\..\Editor\Models\Graph\WorldOriginLowering.cs" Link="Models\WorldOriginLowering.cs" />
     <Compile Include="..\..\Editor\Models\Graph\SpawnInputMatrixLowering.cs" Link="Models\SpawnInputMatrixLowering.cs" />
     <Compile Include="..\Cpu\TimeOutputLowering.cs" Link="Services\TimeOutputLowering.cs" />
+    <Compile Include="..\Cpu\SystemSeedLowering.cs" Link="Services\SystemSeedLowering.cs" />
     <Compile Include="..\Cpu\PostProcessLowering.cs" Link="Services\PostProcessLowering.cs" />
     <Compile Include="..\Cpu\FlowMapFieldLowering.cs" Link="Services\FlowMapFieldLowering.cs" />
     <Compile Include="..\Cpu\LocalFieldLowering.cs" Link="Services\LocalFieldLowering.cs" />
@@ -208,6 +209,7 @@
     <Compile Include="..\..\Editor\Models\Graph\GraphSnapshot.cs" Link="Models\GraphSnapshot.cs" />
     <Compile Include="..\..\Editor\Models\Graph\FixedStepSettings.cs" Link="Models\FixedStepSettings.cs" />
     <Compile Include="..\..\Editor\Models\Graph\SeedSetting.cs" Link="Models\SeedSetting.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\SystemSeedSetting.cs" Link="Models\SystemSeedSetting.cs" />
     <Compile Include="..\..\Editor\Models\Graph\PreviewTimeRange.cs" Link="Models\PreviewTimeRange.cs" />
     <Compile Include="..\..\Editor\Models\Graph\PreviewMotion.cs" Link="Models\PreviewMotion.cs" />
     <Compile Include="..\..\Editor\Models\Graph\PreviewMotionGraph.cs" Link="Models\PreviewMotionGraph.cs" />

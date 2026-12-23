@@ -1045,6 +1045,10 @@
           "to": "GlobalSignals.lfxsettings"
         },
         {
+          "from": "gameio/TrulyRandomSystem.lfxp",
+          "to": "TrulyRandomSystem.lfxp"
+        },
+        {
           "from": "gameio/SignalBindings.lfxp",
           "to": "SignalBindings.lfxp"
         }

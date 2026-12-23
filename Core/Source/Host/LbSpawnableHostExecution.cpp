@@ -136,7 +136,7 @@ auto SpawnableHost::Impl::readLife(double seconds, std::uint8_t width, double st
 
 // What the root's graph reads of the host: seed, quality and time. An instance gets the same from its pool.
 auto SpawnableHost::Impl::enterRoot(double at, double delta) -> Result {
-  rootInstance->setInstanceSeed(rootSeed); // #213: Effect Graph and Emission Random nodes
+  rootInstance->setInstanceSeed(rootSeed, trulyRandomSeed); // #213: Effect Graph and Emission Random nodes
   const auto result = rootInstance->setHostQuality(quality);
   return result == Result::Ok
              ? rootInstance->setTimeContext(at, delta, realTimeAt(at), realTimeAt(at), realFrameDelta)
@@ -259,6 +259,12 @@ void SpawnableHost::Impl::seedInstance(const TemplateState &state, InstanceInfo 
   instance.seedBelow = state.data->seed.value_or(above);
 }
 
+void SpawnableHost::Impl::setSeeds(std::uint32_t seed, std::uint32_t trulyRandom) noexcept {
+  rootSeed = seed;
+  trulyRandomSeed = trulyRandom;
+  if (cpuParticles) seedParticles(*cpuParticles, seed);
+}
+
 auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
                                            const GeneratorEvent &event,
                                            double at) -> Result {
@@ -326,7 +332,7 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
         state.instances.pop_back();
         return result;
       }
-      instance->cpuParticles->setInstanceSeed(instance->seed);
+      seedParticles(*instance->cpuParticles, instance->seed);
     }
     if (!state.curveOverrides.views.empty()) {
       auto *views = &state.curveOverrides.views;
@@ -379,7 +385,7 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
         instance->fieldPlace = parent->fieldPlace;
       }
     }
-    result = state.pool->setInstanceSeed(event.instanceId, instance->seed); // #213
+    result = state.pool->setInstanceSeed(event.instanceId, instance->seed, trulyRandomSeed); // #213
     if (result != Result::Ok) {
       return result;
     }

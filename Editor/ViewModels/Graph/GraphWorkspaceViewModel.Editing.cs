@@ -736,6 +736,7 @@ public sealed partial class GraphWorkspaceViewModel
         if (VariableSchema.IsDeclaration(kind) && parameters is null)
             node.SetParametersValue(VariableSchema.With(null, VariableSchema.FreeName(VariableNames()), "Float"));
         WithParticleAttributes(node);
+        WithFreeSeeds([node]);
         // #130: new renderer cards go to the end of their Draw Stack section.
         AppendNewRenderers(node);
         ExecuteEdit(new AddGraphNodeCommand(this, node, Nodes.Count));

@@ -25,6 +25,7 @@ internal static class SeedTests
         Package();
         Children();
         Properties();
+        SystemSeedTests.Run();
         Console.WriteLine("Use Seed passed.");
     }
 
@@ -62,7 +63,7 @@ internal static class SeedTests
             var package = SpawnableGroupPackage.Compile(Child(graph with { Seed = root }, child));
             var bytes = SpawnableGroupPackageBinary.Serialize(package);
             Require((BitConverter.ToUInt32(bytes, 20) & (Seeds | Shared | TrulyRandom | TakesShared)) == flags, $"{root}, {child}: header flags.");
-            Require(read(bytes, 24, out var from, out var takesShared) == 0 && from == source && takesShared == takes, $"{root}, {child}: the first 24 bytes say {from}, {takesShared}.");
+            Require(read(bytes, 24, out var from, out var takesShared, out var takesTrulyRandom) == 0 && takesTrulyRandom == (source == 2 ? 1 : 0) && from == source && takesShared == takes, $"{root}, {child}: the first 24 bytes say {from}, {takesShared}.");
             var back = SpawnableGroupPackageBinary.Deserialize(bytes);
             Require(back.Seed == package.Seed && back.SeedSource == package.SeedSource && back.TakesSharedSeed == package.TakesSharedSeed &&
                 back.Templates.Select(template => template.Seed).SequenceEqual(package.Templates.Select(template => template.Seed)), $"{root}, {child}: read back.");
@@ -72,7 +73,7 @@ internal static class SeedTests
         {
             var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
             BitConverter.GetBytes(BitConverter.ToUInt32(bytes, 20) | wrong).CopyTo(bytes, 20);
-            Require(Refused(() => SpawnableGroupPackageBinary.Deserialize(bytes)) && read(bytes, (ulong)bytes.Length, out _, out _) != 0, $"Header flags {wrong} are refused.");
+            Require(Refused(() => SpawnableGroupPackageBinary.Deserialize(bytes)) && read(bytes, (ulong)bytes.Length, out _, out _, out _) != 0, $"Header flags {wrong} are refused.");
         }
         Require(Refused(() => SpawnableGroupPackage.Compile(Child(graph, new(SeedSource.Shared)))), "Inside an effect only a number can be typed for now.");
     }
@@ -119,6 +120,7 @@ internal static class SeedTests
             Require(graph.History.Undo() && graph.History.Undo() && graph.Seed.Number == 12, "Every choice is one undo step.");
             Dispatcher.UIThread.RunJobs();
             Require(use.IsChecked == true && number.Text == "12", "The properties follow undo.");
+            SystemProperties(graph, pane, view);
         }
         finally { window.Close(); }
         Require(Ask(null, null) == """{"from":"fixed","seed":12}""" && Ask("shared", null) == """{"from":"shared","seed":0}""" &&
@@ -136,6 +138,25 @@ internal static class SeedTests
             try { Ask(source, seed); return false; }
             catch (ModelContextProtocol.McpException) { return true; }
         }
+    }
+
+    // A GPU Particle: its Seed lives in its GPU state, Random from is a parameter; a card that reads it says what Truly Random does.
+    private static void SystemProperties(GraphWorkspaceViewModel graph, NodePropertiesPaneViewModel pane, NodePropertiesView view)
+    {
+        var before = graph.CreateSnapshot();
+        var node = graph.CreateNode(new GraphNodeKind("GpuParticle"));
+        graph.SelectNode(node);
+        Dispatcher.UIThread.RunJobs();
+        var box = view.FindControl<TextBox>("GpuSeedBox")!;
+        Require(box.IsEffectivelyVisible && box.IsEffectivelyEnabled && box.Text == "1" && pane.Parameters.Select(parameter => parameter.Id).SequenceEqual([SystemSeedSetting.ParameterId]),
+            "A GPU Particle shows its Seed and Random from.");
+        pane.GpuSeed = "8";
+        pane.GpuSeed = "16777216";
+        Dispatcher.UIThread.RunJobs();
+        Require(box.Text == "8" && SystemSeedNumbers.Read(node.Parameters, node.Id, node.Definition.Kind) == 8 && !view.FindControl<TextBlock>("SeedNoteText")!.IsEffectivelyVisible,
+            "The number is written; one that is too large is not.");
+        Require(graph.History.Undo() && pane.GpuSeed == "1", "It is one undo step.");
+        Require(graph.History.Undo() && graph.Nodes.Count == before.Nodes.Count, "The test leaves the effect as it was.");
     }
 
     /// <summary>The fountain in an Effect node; the node has no number of its own.</summary>
@@ -161,5 +182,5 @@ internal static class SeedTests
         if (!condition) throw new InvalidOperationException(message);
     }
 
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SeedSourceOf(byte[] package, ulong bytes, out uint source, out byte takesShared);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SeedSourceOf(byte[] package, ulong bytes, out uint source, out byte takesShared, out byte takesTrulyRandom);
 }

@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
 #include <utility>
 #include <vector>
 
@@ -68,6 +69,31 @@ int main()
     require(liberafx::loadSpawnablePackage(seeded.data(), seeded.size(), package) == liberafx::Result::InvalidBinary);
     seeded[seeded.size() - 4] = 9;
     require(liberafx::loadSpawnablePackage(seeded.data(), seeded.size(), package) == liberafx::Result::Ok && package.seed == 9);
+    // The systems with a setting of their own: sorted, known sources, and the flag for a truly random one says the truth.
+    const auto withSystems = [&](std::uint32_t flags, std::initializer_list<std::pair<std::uint8_t, std::uint8_t>> systems)
+    {
+        auto changed = withFlags(liberafx::kLbPackageHeaderSystemSeeds | flags);
+        const auto at = changed.size();
+        changed.resize(at + 4 + systems.size() * 17);
+        put(changed.data() + at, systems.size(), 4);
+        auto offset = at + 4;
+        for (const auto& [id, from] : systems)
+        {
+            changed[offset] = id;
+            changed[offset + 16] = from;
+            offset += 17;
+        }
+        put(changed.data() + 8, changed.size(), 8);
+        return changed;
+    };
+    const auto random = liberafx::kLbPackageHeaderSystemTrulyRandom;
+    const auto systems = withSystems(random, {{1, 1}, {2, 2}});
+    require(liberafx::loadSpawnablePackage(systems.data(), systems.size(), package) == liberafx::Result::Ok &&
+        package.systemSeeds.size() == 2 && package.systemSeeds[1].source == liberafx::math::SystemSeedSource::TrulyRandom &&
+        package.seedSource.takesTrulyRandom && package.seedSource.source == liberafx::SeedSource::Fixed);
+    for (const auto& wrong : {withSystems(0, {{1, 1}, {2, 2}}), withSystems(random, {{1, 1}}), withSystems(0, {{2, 1}, {1, 1}}),
+        withSystems(0, {{1, 0}}), withSystems(0, {{1, 3}}), withSystems(0, {}), withFlags(random)})
+        require(liberafx::loadSpawnablePackage(wrong.data(), wrong.size(), package) == liberafx::Result::InvalidBinary);
     auto otherPackage = bytes;
     put(otherPackage.data() + 16, 2, 4);
     require(liberafx::loadSpawnablePackage(otherPackage.data(), otherPackage.size(), package) ==

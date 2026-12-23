@@ -148,7 +148,19 @@ All random numbers of a play come from one number, its **seed**. The effect says
 
 Spawnable Groups and effects inside the effect get seeds of their own, made from the seed of the play. So ten sparks from one group differ, and all ten repeat with the play.
 
-A placed effect can decide for itself: turn on **Override Seed** and type a **Seed**. It wins over the setting of the effect. A cutscene can place one effect three times with the seeds 1, 2 and 3.
+**One particle system can differ from the rest.** Each CPU and GPU Particle has **Random from** beside its **Seed**:
+
+| **Random from** | The particles, and the Random nodes of their Emission |
+|---|---|
+| **Effect** (the default) | follow the seed of the play |
+| **Always the same (its Seed)** | look the same at every play and in every copy of the effect; only the system's own **Seed** counts |
+| **Truly Random** | change at every play, also in an effect with a fixed seed |
+
+Two systems with the same **Seed** and the same **Random from** draw the same numbers. A system you add or paste therefore gets a **Seed** that no other system of the effect has. Type the same one twice if two systems should match.
+
+A **Truly Random** system reaches further than its own particles. What reads them (Particle Points, Event Points, a Particle Field) or their Signals changes at every play too. The Inspector names those cards. A part of the effect that reads GPU particles does not repeat exactly even with fixed seeds, because the values arrive a few frames late.
+
+A placed effect can decide for itself: turn on **Override Seed** and type a **Seed**. It wins over the setting of the effect, and its **Truly Random** systems then repeat with that seed too. A cutscene can place one effect three times with the seeds 1, 2 and 3.
 
 | | Unreal | Unity | Godot |
 |---|---|---|---|
@@ -174,7 +186,7 @@ The running game has one shared source. Each **Shared** effect takes the next se
 * **To reproduce a bug**, also turn on Repeat Everything. **Truly Random** effects then come from the game seed too. They never move the shared source.
 * What counts is the order of the Play calls, not how long an effect loads. Play on an effect that already plays takes no seed; Restart takes the next one.
 * **Play On Start and Shared**: when a level starts, the engine decides which effect plays first. Godot goes through the scene tree in order. Unity and Unreal promise no order. For a repeatable start, play **Shared** effects from your own code, or give the placed ones an **Override Seed**.
-* Previews in the editor never take a seed from the game. A **Shared** effect uses 0 there, so you can compare your edits.
+* Previews in the editor never take a seed from the game. A **Shared** effect uses 0 there, and a **Truly Random** system repeats, so you can compare your edits.
 
 ## What is not promised
 

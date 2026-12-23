@@ -857,6 +857,8 @@ private:
     // #416: decided by the Play call that starts the effect and kept while it loads. Unset: the effect's own number.
     void ChooseSeed();
     TOptional<uint32> PlaySeed;
+    // The number of the truly random source, when the effect or one of its particle systems asks for it.
+    TOptional<uint32> PlayTrulyRandom;
     void FinishLoading();
     ELiberaRuntimeResult Fail(ELiberaRuntimeResult result); // releases the host; the state is Failed
     bool bLoading = false;

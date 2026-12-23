@@ -84,15 +84,20 @@ inline auto randomInputs(CustomNodeInvocation& call, unsigned nodeSeedInput, std
     auto a = call.inputs[0], b = call.inputs[4], c = call.inputs[nodeSeedInput * 4];
     if (a < 0 || a > 4294967295.0 || a != std::floor(a) ||
         b < 0 || b > 4294967295.0 || b != std::floor(b) ||
-        c < 0 || c > static_cast<double>(math::kLbNodeSeedMax) || c != std::floor(c))
+        c < 0 || c >= 3.0 * math::kLbNodeSeedSourceUnit || c != std::floor(c))
     {
         return false;
     }
+    const auto source = static_cast<std::uint32_t>(c) / math::kLbNodeSeedSourceUnit; // #416
+    const auto nodeSeed = static_cast<std::uint32_t>(c) % math::kLbNodeSeedSourceUnit;
+    if (nodeSeed > math::kLbNodeSeedMax || (source != 0 && call.instanceSeed == nullptr)) return false;
     seed = static_cast<std::uint32_t>(a);
     // #213: in an instance's Effect Graph or Emission the instance seed mixes in, as for a system Seed.
-    if (call.instanceSeed != nullptr) seed = math::instanceSystemSeed(seed, *call.instanceSeed);
+    if (call.instanceSeed != nullptr)
+        seed = math::instanceSystemSeed(seed,
+            math::receivedSeed(static_cast<math::SystemSeedSource>(source), *call.instanceSeed, call.trulyRandomSeed));
     sampleIndex = static_cast<std::uint32_t>(b);
-    streamBase = math::nodeSeedStream(static_cast<std::uint32_t>(c));
+    streamBase = math::nodeSeedStream(nodeSeed);
     return true;
 }
 

@@ -102,14 +102,16 @@ namespace LiberaFx.Unity
         {
             var package = StartPackage; // a Timeline clip's effect chooses by its own setting
             playSeed = overrideSeed ? seed : null;
+            playTrulyRandom = null;
             if (overrideSeed || !package || package.PackageBytes == null || package.PackageBytes.Length == 0) return;
-            if (!LiberaFxPackage.ReadSeedSource(LiberaFxAssetOverride.PlayedPackage(package.PackageBytes), out var source, out var takesShared)) return; // StartPlayback says why
+            if (!LiberaFxPackage.ReadSeedSource(LiberaFxAssetOverride.PlayedPackage(package.PackageBytes), out var source, out var takesShared, out var takesTrulyRandom)) return; // StartPlayback says why
             if (takesShared)
             {
                 var shared = Application.isPlaying && !manualPreviewTime ? LiberaFxRandom.NextShared() : 0;
                 if (source == LiberaFxPackage.SeedShared) playSeed = shared;
             }
-            if (source == LiberaFxPackage.SeedTrulyRandom) playSeed = LiberaFxRandom.NextTrulyRandom();
+            if (takesTrulyRandom) playTrulyRandom = LiberaFxRandom.NextTrulyRandom();
+            if (source == LiberaFxPackage.SeedTrulyRandom) playSeed = playTrulyRandom;
         }
 
         public NativeResult Pause()

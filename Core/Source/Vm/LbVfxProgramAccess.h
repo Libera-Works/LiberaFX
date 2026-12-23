@@ -137,6 +137,7 @@ struct InstanceAccess final {
         out.realFrameDelta = instance.pendingRealFrameDelta_;
         out.quality = &instance.quality_;
         out.instanceSeed = instance.hasInstanceSeed_ ? &instance.instanceSeed_ : nullptr;
+        out.trulyRandomSeed = instance.trulyRandomSeed_;
         out.pointSetCounts = instance.pointSetCounts_;
         out.pointSetCountSize = instance.pointSetCountSize_;
         out.pointSetEventTotals = instance.pointSetEventTotals_;

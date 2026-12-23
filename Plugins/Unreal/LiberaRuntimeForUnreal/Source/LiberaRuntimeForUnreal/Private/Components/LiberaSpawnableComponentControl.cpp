@@ -221,7 +221,11 @@ auto ULiberaSpawnableComponent::SetSeed(int64 NewSeed) -> ELiberaRuntimeResult
     }
     Seed = NewSeed;
     bOverrideSeed = true;
-    if (bLoading) PlaySeed = static_cast<uint32>(NewSeed);
+    if (bLoading)
+    {
+        PlaySeed = static_cast<uint32>(NewSeed);
+        PlayTrulyRandom.Reset();
+    }
     return Report(ELiberaRuntimeResult::Ok);
 }
 

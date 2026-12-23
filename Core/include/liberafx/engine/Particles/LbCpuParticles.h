@@ -1,6 +1,7 @@
 #pragma once
 #include "liberafx/engine/PointSets/LbBonePoints.h"
 #include "liberafx/engine/PointSets/LbSharedPointSets.h"
+#include "liberafx/engine/Math/LbSeeds.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Renderer/LbRenderGraph.h"
@@ -300,7 +301,8 @@ public:
     Result resetForPoolReuse() noexcept;
     // #213: this instance's seed (docs/design/shared-random.md): every system's Seed becomes
     // instanceSystemSeed(its Seed setting, seed). A new world has instance seed 0. Set it before particles are born.
-    void setInstanceSeed(std::uint32_t seed) noexcept;
+    // A system whose id is in `systems` receives another seed (math::receivedSeed, with the play's truly random number).
+    void setInstanceSeed(std::uint32_t seed, const std::vector<SystemSeed>& systems = {}, std::uint32_t trulyRandom = 0) noexcept;
 private:
     struct Impl;
     explicit CpuParticleWorld(std::unique_ptr<Impl> impl) noexcept;

@@ -1,6 +1,6 @@
 # Game seed: random numbers a game can control (#416)
 
-Status: design, 2026-12-23, every question answered by the user the same day. Request 1 is built (§10), the others are not. The rule that turns a seed into random numbers stays as it is
+Status: design, 2026-12-23, every question answered by the user the same day. Requests 1 and 2 are built (§10), the others are not. The rule that turns a seed into random numbers stays as it is
 ([shared-random.md](shared-random.md)); this note says **where the seed of a play comes from** and **who may choose another one**.
 What is promised about time and replays is in [time-determinism.md](time-determinism.md).
 
@@ -68,9 +68,12 @@ system draws. New beside it:
 
 | Label EN | Label JA | The system receives |
 | --- | --- | --- |
-| **Use Seed** off, **Random from: Effect** (first state) | 乱数の元：エフェクト | the instance seed, as today |
-| **Use Seed** on | シードを使う | 0: only its own number counts, always the same |
-| **Use Seed** off, **Random from: Truly Random** | 完全にランダム | a new number for each play |
+| **Random from: Effect** (first state) | 乱数の元：エフェクト | the instance seed, as today |
+| **Random from: Always the same (its Seed)** | いつも同じ（自分のシード） | 0: only its own number counts, always the same |
+| **Random from: Truly Random** | 完全にランダム | a new number for each play |
+
+One list instead of the check box Use Seed and a second list, because the number is used in all three states: a check box would seem to switch it off. It is an
+ordinary parameter of both cards (`seedFrom`), so the inspector, undo, copies and MCP need nothing of their own.
 
 The number field stays visible in all three states, because the number also tells two systems apart (§6).
 
@@ -81,7 +84,9 @@ a value for each program and instance. So there is no new shader, no new instruc
 Spawnable Group would suddenly look alike, and a seed set by the game would reach nothing.
 
 CPU and GPU systems with the same number and the same choice receive the same seed, so "CPU and GPU particles draw the same numbers" holds. For Truly
-Random the number of the play is drawn once and shared by all truly random systems of that instance, so it holds there too.
+Random the number of the play is drawn once and shared by all truly random systems of that instance, so it holds there too: each receives
+`word(number of the play, instance seed, "LiberaFX.Runtime/Domain.TrulyRandom")`, so copies differ. The package says with a header flag that a system asks, and the
+engine draws at the Play call, once and before a warm-up (#419) runs. **Override Seed also stands in for that number**, so one typed seed repeats the whole play.
 
 ### Placed effect
 
@@ -126,7 +131,8 @@ report needs no number from a log.
 | `LiberaFX.Runtime/Play` | the stream of the seeds of plays | 1 |
 | `LiberaFX.Runtime/TrulyRandom` | the stream of truly random plays (§7) | 1 |
 | `LiberaFX.Runtime/Domain.Spawn` | the seed of a play on its way into child instances | 1 |
-| `LiberaFX.Runtime/Domain.Emission`, `Domain.Topology`, `Domain.Node`, `Domain.Field`, `Domain.Fluid` | the same for these domains | when they receive one |
+| `LiberaFX.Runtime/Domain.TrulyRandom` | the truly random number of a play on its way into its systems | 2 |
+| `LiberaFX.Runtime/Domain.Topology`, `Domain.Node`, `Domain.Field`, `Domain.Fluid` | the same for these domains | when they receive one |
 
 A domain receives `domainSeed(seed, name)` = `word(seed, 0, name)`, and **0 for seed 0**. So with a fixed 0 each domain draws what it draws today, and with another seed the
 domains draw apart from each other. A name goes in with its first use, not before, because it cannot change afterwards.
@@ -225,7 +231,8 @@ With seed 0 every picture stays as it is, bit for bit. "Seed of the play" is han
 
 Two systems with the same system Seed draw the same numbers, today too: in the 98 samples no system has a Seed of its own (258 CPU and 34 GPU systems, all
 at the default 1), and 69 samples have two or more CPU systems. Mixing the system's place or id in would change nearly every picture. Instead
-**the editor gives a newly added or pasted system the smallest number no other system of this effect has**. The node's default stays 1, so saved effects
+**the editor gives a newly added or pasted system the smallest number no other system of this effect has**; a number that is free stays, and systems pasted together
+with the same number still match. The node's default stays 1, so saved effects
 do not change. A CPU and a GPU twin that should match get the same number typed in.
 
 ### The domains
@@ -303,11 +310,11 @@ It never touches the shared source. But these paths carry it into a part that sh
 | An effect that ends when its particles are gone | its length |
 | Random nodes in Effect Graph or Emission | nothing: they do not read the system |
 
-Answer: **a warning in the editor for a path inside one effect** (a truly random system is read by one that repeats, or sends a Signal), on the
-reading card, once for each pair; the converter does not refuse. Between effects (tags, World Field) and into the game only the guide can say it.
+Answer: **the inspector says it for a path inside one effect**, on both ends: on the system the cards that read its particles by name or carry its
+Signals, on such a card the system. The converter does not refuse. Topology Points and fluids that collect particles are not named yet. Between effects (tags, World Field) and into the game only the guide can say it.
 
 GPU to CPU readbacks arrive 2 to 3 frames late, depending on the machine. A CPU part that reads GPU particles does not repeat exactly **even with
-fixed seeds**. The warning says this too.
+fixed seeds**. The guide says this.
 
 ## 8. What is really the same
 
@@ -349,11 +356,11 @@ every machine".
 | | Content | Gives |
 | --- | --- | --- |
 | **1** | Core: numbers from names, play seeds, child seeds. Package (setting, number, "asks the shared source"), converter, editor: the Effect Graph's setting instead of Fixed Seed, MCP `libera_seed`. Engines: Override Seed, shared source with game seed and state, truly random source, Repeat Everything. Guide EN and JA | **the replay and the cutscene** |
-| 2 | Setting of CPU and GPU systems (MCP edit `seed` with `from`), Emission follows its system, number for a new system, warning of §7 | the wish for three places |
+| 2 | Setting of CPU and GPU systems (parameter `seedFrom`), Emission follows its system, number for a new system, warning of §7 | the wish for three places |
 | 2b | **Random from** of a Random node, the values Shared Seed and Effect Seed | one node that follows the game |
 | 3 | Setting of Spawnable Groups and Effect nodes | alike or different copies |
 | 4 | The game's own generator in three engines | the engine's or game's generator |
 | 5 | Fields, Fluids and Custom Topology follow | seeds for the other domains |
 
-Request 1 can go in as Core and editor first and the engines after it; only both together serve a replay. Until request 2, a truly random effect is truly random as a
-whole.
+Request 1 can go in as Core and editor first and the engines after it; only both together serve a replay. Before request 2, a truly random effect was truly random
+as a whole.

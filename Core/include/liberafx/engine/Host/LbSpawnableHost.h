@@ -186,6 +186,13 @@ public:
     // The root instance's seed in use. Spawned instances publish theirs in their
     // Spawn event's seed.
     std::uint32_t instanceSeed() const noexcept;
+    // #416: the one number the engine drew for this play from its truly random source, when the package asks
+    // (PackageSeedSource::takesTrulyRandom), for the systems set to Truly Random. Set it after setSeed, which sets this to the same
+    // seed: until an engine draws one, a play with the same seed repeats completely. Before the first advance.
+    Result setTrulyRandomSeed(std::uint32_t seed);
+    // The seed that a particle system receives in an instance with this seed: what an engine gives a GPU program (by its node's
+    // id) as EmitterSeed. The instance's own, unless the system has a setting of its own.
+    std::uint32_t systemSeed(const std::uint8_t systemId[16], std::uint32_t instanceSeed) const noexcept;
     EffectTimeSnapshot timeSnapshot() const noexcept;
     FixedStepInfo fixedStepInfo() const noexcept;
     // #250 (docs/design/time-determinism.md, "Fixed step"): render interpolation of a fixed-step effect. On, the CPU

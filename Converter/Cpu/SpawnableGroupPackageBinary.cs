@@ -34,6 +34,12 @@ public static partial class SpawnableGroupPackageBinary
     private const uint HeaderSeedShared = 32768;
     private const uint HeaderSeedTrulyRandom = 65536;
     private const uint HeaderTakesShared = 131072;
+    // #416: the systems that do not follow the effect's seed, after the warm-up: u32 count, then each system's id and source (u8) in
+    // ascending order of the ids; and, without data, that one of them is truly random.
+    private const uint HeaderSystemSeeds = 524288;
+    private const uint HeaderSystemTrulyRandom = 1048576;
+    private static uint SystemSeedFlags(IReadOnlyList<PackageSystemSeed> systems) => (systems.Count == 0 ? 0u : HeaderSystemSeeds) |
+        (systems.Any(system => system.Source == SystemSeedSource.TrulyRandom) ? HeaderSystemTrulyRandom : 0u);
     private static bool HasSeeds(SpawnableGroupPackage package) => package.Seed != 0 || package.Templates.Any(template => template.Seed is not null);
     // #251: the compiler's cost weight (u64, never 0; thread-provider.md §6b) follows the seeds, before the identity.
     private const uint HeaderCostWeight = 128;
@@ -93,6 +99,7 @@ public static partial class SpawnableGroupPackageBinary
             (bodies.Any(index => index != OwnBody) ? HeaderTemplateBodies : 0u) |
             (package.Dependencies.Count == 0 ? 0u : HeaderDependencies) | (HasSeeds(package) ? HeaderSeeds : 0u) |
             (package.SeedSource == SeedSource.Shared ? HeaderSeedShared : 0u) | (package.SeedSource == SeedSource.TrulyRandom ? HeaderSeedTrulyRandom : 0u) |
+            SystemSeedFlags(package.SystemSeeds) |
             (package.TakesSharedSeed || package.SeedSource == SeedSource.Shared ? HeaderTakesShared : 0u) |
             (libraries.Count == 0 ? 0u : HeaderLibraries) | (package.CostWeight == 0 ? 0u : HeaderCostWeight) |
             (package.Templates.Any(template => template.InstanceMatrixInput is not null) ? HeaderInstanceMatrix : 0u) |
@@ -202,6 +209,15 @@ public static partial class SpawnableGroupPackageBinary
             writer.Write(package.WarmupTime);
             writer.Write((ushort)package.WarmupFps);
         }
+        if (package.SystemSeeds.Count != 0)
+        {
+            writer.Write((uint)package.SystemSeeds.Count);
+            foreach (var system in package.SystemSeeds)
+            {
+                writer.Write(system.SystemId.ToByteArray(bigEndian: true));
+                writer.Write((byte)system.Source);
+            }
+        }
         if (package.AssetId != Guid.Empty) WriteGuid(writer, package.AssetId);
 
         writer.Flush();
@@ -284,7 +300,7 @@ public static partial class SpawnableGroupPackageBinary
             throw new InvalidDataException("Spawnable binary package length mismatch.");
         var packageVersion = reader.ReadInt32();
         var headerFlags = reader.ReadUInt32();
-        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep | HeaderTemplateEndWhenIdle | HeaderTemplateBodies | HeaderDependencies | HeaderSeeds | HeaderSeedShared | HeaderSeedTrulyRandom | HeaderTakesShared | HeaderLibraries | HeaderCostWeight | HeaderInstanceMatrix | HeaderRootGpuLifetime | HeaderGlobalGameIo | HeaderTemplateLife | HeaderRootLife | HeaderValueRoutes | HeaderGroupNames | HeaderWarmup)) != 0)
+        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep | HeaderTemplateEndWhenIdle | HeaderTemplateBodies | HeaderDependencies | HeaderSeeds | HeaderSeedShared | HeaderSeedTrulyRandom | HeaderTakesShared | HeaderLibraries | HeaderCostWeight | HeaderInstanceMatrix | HeaderRootGpuLifetime | HeaderGlobalGameIo | HeaderTemplateLife | HeaderRootLife | HeaderValueRoutes | HeaderGroupNames | HeaderWarmup | HeaderSystemSeeds | HeaderSystemTrulyRandom)) != 0)
             throw new InvalidDataException("Unsupported or malformed Spawnable package metadata.");
 
         var targetEngine = ReadString(reader);
@@ -431,6 +447,21 @@ public static partial class SpawnableGroupPackageBinary
             if (warmupTime == 0) throw new InvalidDataException("Invalid package warm-up.");
             WarmupSettings.RequireSteps(warmupTime, warmupFps, fixedStepRate);
         }
+        PackageSystemSeed[] systemSeeds = [];
+        if ((headerFlags & HeaderSystemSeeds) != 0)
+        {
+            var systemCount = reader.ReadUInt32();
+            if (systemCount == 0 || systemCount > (stream.Length - stream.Position) / 17) throw new InvalidDataException("Invalid package system seeds.");
+            systemSeeds = new PackageSystemSeed[systemCount];
+            for (var index = 0; index < systemSeeds.Length; index++)
+                systemSeeds[index] = new(new Guid(reader.ReadBytes(16), bigEndian: true), (SystemSeedSource)reader.ReadByte());
+            if (systemSeeds.Any(system => system.Source is not (SystemSeedSource.Fixed or SystemSeedSource.TrulyRandom)) ||
+                systemSeeds.Select(system => system.SystemId).Distinct().Count() != systemSeeds.Length ||
+                !SystemSeedLowering.Sorted(systemSeeds).SequenceEqual(systemSeeds))
+                throw new InvalidDataException("Invalid package system seeds.");
+        }
+        if ((headerFlags & (HeaderSystemSeeds | HeaderSystemTrulyRandom)) != SystemSeedFlags(systemSeeds))
+            throw new InvalidDataException("Invalid package system seeds.");
         var assetId = (headerFlags & HeaderAssetId) != 0 ? ReadGuid(reader) : Guid.Empty;
         if ((headerFlags & HeaderAssetId) != 0 && assetId == Guid.Empty)
             throw new InvalidDataException("Invalid package asset identity.");
@@ -445,6 +476,7 @@ public static partial class SpawnableGroupPackageBinary
             Dependencies = dependencies,
             Seed = seed,
             SeedSource = seedSource,
+            SystemSeeds = systemSeeds,
             TakesSharedSeed = (headerFlags & HeaderTakesShared) != 0,
             CostWeight = costWeight,
             RootGpuLifetime = rootGpuLifetime,

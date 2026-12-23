@@ -412,6 +412,14 @@
             </Border>
             <ContentControl x:Name="GlobalGameIoHost" IsVisible="False" />
             <ContentControl x:Name="ParticleMaterialLinksHost" IsVisible="False" />
+            <Grid ColumnDefinitions="*,120" ColumnSpacing="6" IsVisible="{Binding HasGpuSeed}">
+                <TextBlock Text="{DynamicResource Text.Seed.Number}" VerticalAlignment="Center" />
+                <TextBox x:Name="GpuSeedBox" Grid.Column="1" Text="{Binding GpuSeed, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                         IsEnabled="{Binding CanEditGpuSeed}" />
+            </Grid>
+            <TextBlock x:Name="SeedNoteText" Text="{Binding SeedNote}" TextWrapping="Wrap"
+                       IsVisible="{Binding SeedNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       Foreground="{DynamicResource EffectMutedForegroundBrush}" />
             <ContentControl x:Name="MaterialParametersHost" IsVisible="False" />
             <ContentControl x:Name="ParticleAttributesHost" IsVisible="False" />
             <ContentControl x:Name="ParticleTopologyHost" IsVisible="False" />

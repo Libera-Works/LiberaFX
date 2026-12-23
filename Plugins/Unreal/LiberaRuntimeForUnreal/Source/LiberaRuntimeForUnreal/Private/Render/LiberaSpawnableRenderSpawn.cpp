@@ -1,5 +1,6 @@
 // Instance spawn: renderers, GPU runtimes and their generated textures.
 #include "LiberaSpawnableRenderStateImpl.h"
+#include "Transport/LiberaNativeState.h"
 #include "LiberaSceneLight.h"
 #include "LiberaSharedMaterials.h"
 
@@ -208,8 +209,15 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         instance->GpuRuntimeNodeIds.Add(instance->Definition->GpuNodeIds[gpuIndex]);
         instance->GpuRuntimeIsFluid.Add(false);
         auto gpu = instance->Gpu.Last().Get();
+        auto systemSeed = static_cast<uint32>(seed);
+        if (const auto* host = Owner.GetNativeHostForFields())
+        {
+            uint8 systemId[16];
+            LiberaNodeIdBytes(instance->Definition->GpuNodeIds[gpuIndex], systemId);
+            systemSeed = host->systemSeed(systemId, systemSeed); // #416: unless the system has a setting of its own, the same
+        }
         if (!gpu->SetEffect(asset.Get()) ||
-            !gpu->ConfigureEmitter(Owner.GpuSpawnPerSecond, static_cast<int32>(seed), true))
+            !gpu->ConfigureEmitter(Owner.GpuSpawnPerSecond, static_cast<int32>(systemSeed), true))
             return Fail(TEXT("GPU instance creation failed: ") + gpu->LastError);
         for (const auto& texture : asset->GetTextures())
         {

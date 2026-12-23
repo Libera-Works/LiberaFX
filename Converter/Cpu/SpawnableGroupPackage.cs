@@ -122,6 +122,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     /// <summary>Something in the effect asks the game's shared source: a play takes one seed from it (header flag 131072).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool TakesSharedSeed { get; init; }
+    /// <summary>#416: the CPU and GPU systems that do not follow the effect's seed, in the package's order.</summary>
+    public IReadOnlyList<PackageSystemSeed> SystemSeeds { get; init; } = [];
     // #251: the static cost weight (header flag 128, thread-provider.md §6b): orders the effect on its first frames
     // in a parallel effect world, before measured time exists. 0 = none (not written).
     public ulong CostWeight { get; init; }
@@ -246,6 +248,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         graph = GlobalGameIoLowering.Lower(graph, out var valueRoutes);
         var globalCards = graph.Nodes.Select(node => (node.Id, Card: GlobalGameIoCard.Read(node))).Where(item => item.Card is not null)
             .ToDictionary(item => item.Id, item => item.Card!);
+        graph = SystemSeedLowering.Lower(graph, out var systemSeeds); // #416, while each system still has its Emission
         // #183: fluids and Flow Maps are stored in their scope's Local Field graph; they run as the scope's GPU work.
         graph = LocalFieldLowering.HoistProviders(graph);
         // #112: Post Process Screen nodes only at the top of the Effect Graph.
@@ -552,6 +555,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         {
             ShareTemplateIds(templates, destroyRoutes, signalRoutes, sharedIds);
             // A shared body holds no Spawnable Group, so only the sources of a value can be in one.
+            systemSeeds = SystemSeedLowering.Sorted(systemSeeds.SelectMany(system => sharedIds.Values
+                .Where(map => map.ContainsKey(system.SystemId)).Select(map => system with { SystemId = map[system.SystemId] })
+                .DefaultIfEmpty(system)));
             valueRoutes = valueRoutes.Select(route => !sharedIds.TryGetValue(route.SourceContainerId, out var map) ? route : route with
             {
                 SourceNodeId = map.GetValueOrDefault(route.SourceNodeId, route.SourceNodeId),
@@ -583,6 +589,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             Seed = seed.Source == SeedSource.Fixed ? seed.Number : 0,
             SeedSource = seed.Source,
             TakesSharedSeed = seed.Source == SeedSource.Shared,
+            SystemSeeds = systemSeeds,
             FixedStepRate = fixedStep.Rate,
             FixedStepMaxSteps = fixedStep.MaxSteps,
             OnStartNodeId = starts.SingleOrDefault()?.Id,

@@ -241,6 +241,10 @@ namespace LiberaFx.Unity
                     Native.libera_spawnable_host_signal_values_per_frame(Alive, out limit);
                 // #213: the root instance's seed (set before the first advance; until then the effect's own) and the seed in use.
                 public NativeResult SetSeed(uint seed) => Native.libera_spawnable_host_set_seed(Alive, seed);
+                // #416: the number drawn for the systems set to Truly Random, after SetSeed; and what the GPU program of a system gets.
+                public NativeResult SetTrulyRandomSeed(uint seed) => Native.libera_spawnable_host_set_truly_random_seed(Alive, seed);
+                public NativeResult SystemSeed(byte[] systemId, uint instanceSeed, out uint seed) =>
+                    Native.libera_spawnable_host_system_seed(Alive, systemId, instanceSeed, out seed);
                 public NativeResult InstanceSeed(out uint seed) => Native.libera_spawnable_host_instance_seed(Alive, out seed);
 
                 // #103 Engine Mesh Point Sets: the mesh identities the package's Point Sets need.

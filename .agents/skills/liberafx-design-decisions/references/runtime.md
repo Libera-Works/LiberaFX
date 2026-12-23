@@ -49,7 +49,7 @@
 - **Never a random number from the time.** A game that sets no seed starts from a fixed number made from a name (`LiberaFX.Core`), and domains get theirs from names too. *Why:* a number from the start time once hid a bug that nobody could repeat.
 - **Use Seed** is on with 0 at first, as before. Off, the choice is Shared (game) or Truly Random. It replaces **Fixed Seed**, which is removed with no old name kept.
 - **Only who asks takes a number from the shared source**: an effect set to Shared, or one in which a Random node chose it. *Why:* a menu effect opened during a replay must not change the effects after it.
-- **CPU Particle, GPU Particle and Effect Graph choose for themselves**, and each domain receives a seed from what stands above it.
+- **CPU Particle, GPU Particle and Effect Graph choose for themselves**, and each domain receives a seed from what stands above it. A particle system follows the effect unless it is set to Always the same or Truly Random; its Emission follows the system. Override Seed on the placed effect makes Truly Random systems repeat too: one typed number repeats the whole play.
 - **The game may hand over its own generator**; it then replaces the shared source for the whole game.
 
 ## Time steps (#250, #283)

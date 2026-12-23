@@ -245,7 +245,7 @@ void runRandomTests()
            math::instanceSeedOf(0x0000000100000002ull) == 3u);
     // #416 seeds from names, plays and domains. These numbers are published: they never change.
     LIBERAFX_CHECK(math::kLbInitialGameSeed == 0xe461574du && math::kLbPlaySeedStream == 0x69b015fbu &&
-           math::kLbSpawnDomain == 0x1cefa01au);
+           math::kLbSpawnDomain == 0x1cefa01au && math::kLbTrulyRandomDomain == 0x2ed6f3d6u);
     auto game = math::GameSeed{};
     LIBERAFX_CHECK(game.next() == 0x916461b9u && game.next() == 0x10fe73acu && game.counter == 2);
     game.start(5);
@@ -260,6 +260,12 @@ void runRandomTests()
     LIBERAFX_CHECK(math::domainSeed(0, math::kLbSpawnDomain) == 0 && math::domainSeed(5, math::kLbSpawnDomain) == 0xfe3df490u);
     LIBERAFX_CHECK(math::spawnedInstanceSeed(0x0000000100000002ull, 0) == 3u &&
            math::spawnedInstanceSeed(0x0000000100000002ull, 5) == 0xfe3df493u);
+    // What a particle system receives (#416): its instance's seed, 0, or one made from the play's truly random number.
+    using math::SystemSeedSource;
+    LIBERAFX_CHECK(math::receivedSeed(SystemSeedSource::Effect, 5, 9) == 5 && math::receivedSeed(SystemSeedSource::Fixed, 5, 9) == 0 &&
+           math::receivedSeed(SystemSeedSource::TrulyRandom, 5, 9) == 0xaa3f0102u &&
+           math::receivedSeed(SystemSeedSource::TrulyRandom, 6, 9) != math::receivedSeed(SystemSeedSource::TrulyRandom, 5, 9) &&
+           math::receivedSeed(SystemSeedSource::TrulyRandom, 5, 8) != math::receivedSeed(SystemSeedSource::TrulyRandom, 5, 9));
     inputs = {12345, 0, 0, 0, 17, 0, 0, 0, -2, 10, 0.25, 0, 3, -10, 0.25, 0};
     LIBERAFX_CHECK(evaluate(0x23, inputs, outputs) == Result::Ok && outputs[0] >= -2 && outputs[0] <= 3 &&
            outputs[1] >= -10 && outputs[1] <= 10 && outputs[2] == 0.25);

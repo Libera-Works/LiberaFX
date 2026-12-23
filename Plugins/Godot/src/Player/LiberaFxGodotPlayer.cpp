@@ -63,10 +63,13 @@ int LiberaFxEffect::set_seed(std::int64_t seed)
     if (playback_ && playback_->packageHost) {
         const auto result = playback_->packageHost->setSeed(static_cast<std::uint32_t>(seed));
         if (result != Result::Ok) return code(result);
-        if (playback_->gpu) playback_->gpu->setRootSeed(playback_->packageHost->instanceSeed());
+        if (playback_->gpu) playback_->gpu->useSeeds(*playback_->packageHost);
     }
     seed_ = static_cast<std::uint32_t>(seed);
-    if (state_ == STATE_LOADING) playSeed_ = seed_;
+    if (state_ == STATE_LOADING) {
+        playSeed_ = seed_;
+        playTrulyRandom_.reset();
+    }
     set_override_seed(true);
     return code(Result::Ok);
 }
@@ -223,8 +226,9 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
     // #257: a prepared host keeps its pool's options; the profile's signalValuesPerFrame applies to it too.
     if (result == Result::Ok) result = candidate->packageHost->setValuedSignalFiringsPerFrame(options.valuedSignalFiringsPerFrame);
     if (result == Result::Ok && playSeed_) result = candidate->packageHost->setSeed(*playSeed_); // #213: before the first advance
+    if (result == Result::Ok && playTrulyRandom_) result = candidate->packageHost->setTrulyRandomSeed(*playTrulyRandom_);
     if (result == Result::Ok) result = applyGameTags(*candidate->packageHost); // #289
-    if (result == Result::Ok && candidate->gpu) candidate->gpu->setRootSeed(candidate->packageHost->instanceSeed());
+    if (result == Result::Ok && candidate->gpu) candidate->gpu->useSeeds(*candidate->packageHost);
     if (result == Result::Ok && hasEffectOrigin_) {
         // NotReady: the effect reads no Owner Matrix and keeps O at the world origin.
         const auto placed = candidate->packageHost->setOrigin(effectOrigin_);

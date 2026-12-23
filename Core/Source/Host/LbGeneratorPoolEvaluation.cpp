@@ -526,7 +526,7 @@ auto GeneratorPool::dispatchSignalOwned(const std::uint8_t nodeId[16], double ti
     return result;
 }
 
-auto GeneratorPool::setInstanceSeed(GeneratorInstanceId id, std::uint32_t seed) noexcept -> Result
+auto GeneratorPool::setInstanceSeed(GeneratorInstanceId id, std::uint32_t seed, std::uint32_t trulyRandom) noexcept -> Result
 {
     auto lock = std::lock_guard<std::mutex>(impl_->mutex);
     if (impl_->executing)
@@ -538,7 +538,7 @@ auto GeneratorPool::setInstanceSeed(GeneratorInstanceId id, std::uint32_t seed) 
     {
         return Result::InvalidHandle;
     }
-    slot->instance->setInstanceSeed(seed);
+    slot->instance->setInstanceSeed(seed, trulyRandom);
     return Result::Ok;
 }
 

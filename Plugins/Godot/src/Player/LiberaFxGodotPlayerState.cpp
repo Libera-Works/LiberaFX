@@ -191,6 +191,7 @@ int LiberaFxEffect::play_package(const PackedByteArray& packageBytes)
 void LiberaFxEffect::chooseSeed(const PackedByteArray& packageBytes, bool inGame)
 {
     playSeed_.reset();
+    playTrulyRandom_.reset();
     if (overrideSeed_) {
         playSeed_ = seed_;
         return;
@@ -203,7 +204,8 @@ void LiberaFxEffect::chooseSeed(const PackedByteArray& packageBytes, bool inGame
         const auto shared = inGame && !godot::Engine::get_singleton()->is_editor_hint() ? random->nextShared() : 0u;
         if (setting.source == SeedSource::Shared) playSeed_ = shared;
     }
-    if (setting.source == SeedSource::TrulyRandom) playSeed_ = random->nextTrulyRandom();
+    if (setting.takesTrulyRandom) playTrulyRandom_ = random->nextTrulyRandom();
+    if (setting.source == SeedSource::TrulyRandom) playSeed_ = playTrulyRandom_;
 }
 
 int LiberaFxEffect::startBytes(const PackedByteArray& packageBytes)

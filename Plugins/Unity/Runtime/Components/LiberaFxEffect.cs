@@ -23,7 +23,7 @@ namespace LiberaFx.Unity
         private bool overrideSeed;
         [SerializeField, Tooltip("The seed with Override Seed.")] private uint seed;
         // Decided by the Play that starts the effect and kept while it loads; null: the effect's own number.
-        private uint? playSeed;
+        private uint? playSeed, playTrulyRandom;
         [SerializeField, Tooltip("#289: this effect's game tags (the team's rules, e.g. Battle.Enemy), added to the asset's Game Tags when it starts playing. LiberaFxGameTags acts on effects by these tags.")]
         private string[] gameTags = Array.Empty<string>();
         [SerializeField, Tooltip("#289: advance by Time.unscaledDeltaTime: the effect ignores Time.timeScale (for example it keeps playing while the game is paused with timeScale 0).")]
@@ -226,7 +226,7 @@ namespace LiberaFx.Unity
                     throw new InvalidOperationException("The effect seed could not be changed.");
                 seed = value;
                 overrideSeed = true;
-                if (waitingForLibraries) playSeed = value;
+                if (waitingForLibraries) (playSeed, playTrulyRandom) = (value, null);
             }
         }
         /// <summary>The instance seed of the play, also of a Shared or Truly Random one: with it in <see cref="Seed"/> that play
@@ -728,6 +728,7 @@ namespace LiberaFx.Unity
                     LiberaFxRuntimeProfile.SignalValuesPerFrame, profileTier, 256UL), 1UL, 65536UL)));
                 NativeInstance.Check(candidate.SetCoordinateBasis(coordinateBasis));
                 if (playSeed is { } chosen) NativeInstance.Check(candidate.SetSeed(chosen)); // #213: before the first advance
+                if (playTrulyRandom is { } drawn) NativeInstance.Check(candidate.SetTrulyRandomSeed(drawn));
                 NativeInstance.Check(LiberaFxGameTags.SetTags(candidate, gameTags)); // #289
                 ApplyRenderInterpolation(candidate); // #250
                 NativeInstance.Check(candidate.InstanceSeed(out var rootSeed));
@@ -771,7 +772,7 @@ namespace LiberaFx.Unity
                 rootDefinition = plan.root;
                 rootRenderScope = LiberaFxRenderScope.CreatePending(transform, plan.root,
                     true, null, 0, 0, rootSeed, suppressPreviewDebugDraw,
-                    renderStatistics, coordinateBasis);
+                    renderStatistics, coordinateBasis, seeds: candidate);
 
                 var current = host;
                 BindCurrentCamera(current);

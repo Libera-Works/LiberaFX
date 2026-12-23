@@ -62,6 +62,7 @@ auto ULiberaSpawnableComponent::Restart() -> ELiberaRuntimeResult
 void ULiberaSpawnableComponent::ChooseSeed()
 {
     PlaySeed.Reset();
+    PlayTrulyRandom.Reset();
     if (bOverrideSeed)
     {
         PlaySeed = static_cast<uint32>(FMath::Clamp<int64>(Seed, 0, 0xffffffffll));
@@ -76,7 +77,8 @@ void ULiberaSpawnableComponent::ChooseSeed()
         const auto shared = ULiberaRandom::NextShared(this);
         if (setting.source == liberafx::SeedSource::Shared) PlaySeed = shared;
     }
-    if (setting.source == liberafx::SeedSource::TrulyRandom) PlaySeed = ULiberaRandom::NextTrulyRandom(this);
+    if (setting.takesTrulyRandom) PlayTrulyRandom = ULiberaRandom::NextTrulyRandom(this);
+    if (setting.source == liberafx::SeedSource::TrulyRandom) PlaySeed = PlayTrulyRandom;
 }
 
 auto ULiberaSpawnableComponent::SetPaused(bool bPause) -> ELiberaRuntimeResult

@@ -109,6 +109,7 @@ namespace LiberaFx.Unity
         public ParticleSpriteAnimation spriteAnimation;
         public float spawnRate;
         public string nodeId;
+        public byte[] nodeIdBytes; // the same, as Core reads it
         public LiberaFxUnityGpuProgramBinding binding;
         public LiberaGpuProgram program;
         public LiberaGpuMetadata packageMetadata;

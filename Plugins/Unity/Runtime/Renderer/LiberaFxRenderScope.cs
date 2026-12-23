@@ -108,7 +108,7 @@ namespace LiberaFx.Unity
             LiberaFxPreparedScope prepared, bool isRoot, byte[] containerId,
             ulong instanceId, double startTime, ulong seed, bool suppressDebugDraw = false,
             LiberaFxRenderStatisticsCounter statistics = null, CoordinateBasis? coordinateBasis = null,
-            ulong parentInstanceId = 0, Func<string, ulong, LiberaFxRenderScope> findScope = null)
+            ulong parentInstanceId = 0, Func<string, ulong, LiberaFxRenderScope> findScope = null, NativeSpawnableHost seeds = null)
         {
             var scope = new LiberaFxRenderScope(owner, isRoot, containerId,
                 instanceId, startTime, statistics)
@@ -209,8 +209,10 @@ namespace LiberaFx.Unity
                     gpuObject.layer = scope.scopeObject.layer;
                     gpuObject.transform.SetParent(scope.scopeObject.transform, false);
                     var runtime = gpuObject.AddComponent<LiberaGpuParticleRuntime>();
+                    var systemSeed = unchecked((uint)seed);
+                    if (seeds != null) NativeInstance.Check(seeds.SystemSeed(gpu.nodeIdBytes, systemSeed, out systemSeed)); // #416
                     runtime.ConfigureForSpawnable(gpu.program, null, textures.ToArray(),
-                        unchecked((uint)seed), gpu.spawnRate, gpu.sizeScale);
+                        systemSeed, gpu.spawnRate, gpu.sizeScale);
                     if (gpu.proceduralModel != null)
                         runtime.ConfigureProceduralModel(gpu.proceduralModel, gpu.proceduralModelMaterial, gpu.model, scope.proceduralResources);
                     else if (gpu.model != null) runtime.ConfigureModel(gpu.model);

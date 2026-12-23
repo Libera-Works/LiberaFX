@@ -12,13 +12,14 @@
 #include <vector>
 
 LiberaResult LIBERA_INTEROP_CALL libera_package_seed_source(
-    const uint8_t* bytes, uint64_t byteCount, uint32_t* source, uint8_t* takesShared)
+    const uint8_t* bytes, uint64_t byteCount, uint32_t* source, uint8_t* takesShared, uint8_t* takesTrulyRandom)
 {
-    if (!bytes || !source || !takesShared || byteCount > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
+    if (!bytes || !source || !takesShared || !takesTrulyRandom || byteCount > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
     auto found = liberafx::PackageSeedSource{};
     if (!liberafx::readPackageSeedSource(bytes, static_cast<std::size_t>(byteCount), found)) return LIBERA_INVALID_BINARY;
     *source = static_cast<uint32_t>(found.source);
     *takesShared = found.takesShared ? 1 : 0;
+    *takesTrulyRandom = found.takesTrulyRandom ? 1 : 0;
     return LIBERA_OK;
 }
 

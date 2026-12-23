@@ -26,7 +26,7 @@ namespace LiberaFx.Unity.Editor
         static readonly List<LiberaFxEffect> effects = new List<LiberaFxEffect>();
         static readonly List<(LiberaFxGlobalId Id, Action<LiberaFxGameIoEvent> Handler)> bound = new List<(LiberaFxGlobalId, Action<LiberaFxGameIoEvent>)>();
         static readonly List<string> warnings = new List<string>();
-        static byte[] package, without;
+        static byte[] package, without, trulyRandomSystem;
         static string list;
         static bool shared, seeded;
         static IEnumerator<object> script;
@@ -59,6 +59,7 @@ namespace LiberaFx.Unity.Editor
                 var folder = Path.GetDirectoryName(path);
                 package = File.ReadAllBytes(Path.Combine(folder, "GlobalSignals.lfxp"));
                 without = File.ReadAllBytes(Path.Combine(folder, "SignalBindings.lfxp"));
+                trulyRandomSystem = File.ReadAllBytes(Path.Combine(folder, "TrulyRandomSystem.lfxp"));
                 list = File.ReadAllText(Path.Combine(folder, "GlobalSignals.lfxsettings"));
                 Application.logMessageReceived += (text, _, type) => { if (type != LogType.Log) warnings.Add(text); };
                 Time.captureFramerate = 60;
@@ -365,6 +366,13 @@ namespace LiberaFx.Unity.Editor
             LiberaFxRandom.RepeatEverything = true;
             LiberaFxRandom.SetGameSeed(5);
             Require(Place(trulyRandom).InstanceSeed == 0x1912aa83 && Place(asks).InstanceSeed == 0xe6b4526e, "Truly Random repeats and still takes none.");
+            // An effect with a seed of its own and a particle system set to Truly Random: one number for the play, none with a typed seed.
+            LiberaFxRandom.SetGameSeed(5);
+            var once = new LiberaFxRandomState { gameSeed = 5, repeatedCounter = 1 };
+            var mixed = Place(trulyRandomSystem);
+            Require(mixed.InstanceSeed == 0 && LiberaFxRandom.State.Equals(once), "A truly random system: " + mixed.InstanceSeed + ", " + LiberaFxRandom.State);
+            mixed.Seed = 77;
+            Require(Ok(mixed.Restart()) && mixed.InstanceSeed == 77 && LiberaFxRandom.State.Equals(once), "Override Seed stands in for it: " + LiberaFxRandom.State);
             LiberaFxRandom.RepeatEverything = false;
             yield return null;
             NoErrors();

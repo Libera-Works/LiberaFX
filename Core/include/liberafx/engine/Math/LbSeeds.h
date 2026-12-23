@@ -3,8 +3,11 @@
 // #416 (docs/design/game-seed.md): where seeds come from. Every number here is made from another number or from a name,
 // never from the time, the process or the operating system, so the same game can always play the same look again.
 // Integer arithmetic only (unsigned 32-bit, wrapping): the same on every platform.
+#include <algorithm>
+#include <array>
 #include <cstdint>
 #include <string_view>
+#include <vector>
 
 namespace liberafx::math
 {
@@ -40,12 +43,26 @@ inline constexpr auto kLbPlaySeedStream = seedOfName("LiberaFX.Runtime/Play");
 inline constexpr auto kLbTrulyRandomStream = seedOfName("LiberaFX.Runtime/TrulyRandom");
 // The stream in which a play's seed reaches the instances it spawns (Spawnable Groups, Effect nodes).
 inline constexpr auto kLbSpawnDomain = seedOfName("LiberaFX.Runtime/Domain.Spawn");
+// The stream in which a play's truly random number reaches the systems set to Truly Random.
+inline constexpr auto kLbTrulyRandomDomain = seedOfName("LiberaFX.Runtime/Domain.TrulyRandom");
 
 // What a domain receives of the seed above it. Seed 0 stays 0: with it every domain draws what it drew before it
 // received a seed.
 constexpr auto domainSeed(std::uint32_t seed, std::uint32_t domain) noexcept -> std::uint32_t
 {
     return seed == 0 ? 0 : randomWord(seed, 0, domain);
+}
+
+// Where a particle system's random numbers start from (docs/design/game-seed.md §3): the instance it is in, only its own number
+// (the same at every play and in every instance), or another number at every play.
+enum class SystemSeedSource : std::uint8_t { Effect = 0, Fixed = 1, TrulyRandom = 2 };
+
+// The seed such a system receives in the place of its instance's. trulyRandom: the play's one truly random number, so CPU and
+// GPU systems of one instance receive the same, and each instance another one.
+constexpr auto receivedSeed(SystemSeedSource source, std::uint32_t instanceSeed, std::uint32_t trulyRandom) noexcept -> std::uint32_t
+{
+    return source == SystemSeedSource::Effect ? instanceSeed
+        : source == SystemSeedSource::Fixed ? 0 : randomWord(trulyRandom, instanceSeed, kLbTrulyRandomDomain);
 }
 
 // The seed of the play number `counter` (from 0) of a game with this seed.
@@ -77,4 +94,19 @@ struct GameSeed final
                                 : randomWord(trulyRandomStart, trulyRandomCounter++, kLbTrulyRandomStream);
     }
 };
+}
+
+namespace liberafx
+{
+// A particle system that does not follow its effect's seed, by the id of its node.
+struct SystemSeed final {
+    std::array<std::uint8_t, 16> id{};
+    math::SystemSeedSource source = math::SystemSeedSource::Effect;
+};
+// systems: sorted by id, few or none.
+inline auto seedSourceOf(const std::vector<SystemSeed>& systems, const std::array<std::uint8_t, 16>& id) noexcept -> math::SystemSeedSource
+{
+    const auto found = std::find_if(systems.begin(), systems.end(), [&](const SystemSeed& system) { return system.id == id; });
+    return found == systems.end() ? math::SystemSeedSource::Effect : found->source;
+}
 }
