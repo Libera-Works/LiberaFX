@@ -6821,9 +6821,27 @@
                       "Id": "minDistance",
                       "Type": "float",
                       "Value": 0.54
-                    },
+                    }
+                  ],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "c40b9e52-3d17-4a86-9c2e-5f0a7d1be409",
+                  "Kind": "TopologyInterpolate",
+                  "Name": "Round between the points",
+                  "X": 400,
+                  "Y": 400,
+                  "PortType": "Topology",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [
                     {
-                      "Id": "smoothing",
+                      "Id": "pieces",
                       "Type": "int",
                       "Value": 2
                     }
@@ -6867,6 +6885,12 @@
                 },
                 {
                   "SourceNodeId": "75764247-6954-4485-b596-11415f52dbde",
+                  "TargetNodeId": "c40b9e52-3d17-4a86-9c2e-5f0a7d1be409",
+                  "TargetPortId": "points",
+                  "SourcePortId": null
+                },
+                {
+                  "SourceNodeId": "c40b9e52-3d17-4a86-9c2e-5f0a7d1be409",
                   "TargetNodeId": "f92f32b9-5b94-4e68-bc3d-a11583217a8c",
                   "TargetPortId": "points",
                   "SourcePortId": null
@@ -14412,9 +14436,27 @@
                               "Id": "minDistance",
                               "Type": "float",
                               "Value": 0.54
-                            },
+                            }
+                          ],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "c40b9e52-3d17-4a86-9c2e-5f0a7d1be409",
+                          "Kind": "TopologyInterpolate",
+                          "Name": "Round between the points",
+                          "X": 400,
+                          "Y": 400,
+                          "PortType": "Topology",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [
                             {
-                              "Id": "smoothing",
+                              "Id": "pieces",
                               "Type": "int",
                               "Value": 2
                             }
@@ -14458,6 +14500,12 @@
                         },
                         {
                           "SourceNodeId": "75764247-6954-4485-b596-11415f52dbde",
+                          "TargetNodeId": "c40b9e52-3d17-4a86-9c2e-5f0a7d1be409",
+                          "TargetPortId": "points",
+                          "SourcePortId": null
+                        },
+                        {
+                          "SourceNodeId": "c40b9e52-3d17-4a86-9c2e-5f0a7d1be409",
                           "TargetNodeId": "f92f32b9-5b94-4e68-bc3d-a11583217a8c",
                           "TargetPortId": "points",
                           "SourcePortId": null

@@ -114,6 +114,11 @@ CpuDroneShowBreak could not compile any more. It was frozen again from the sampl
 attribute. Every recorded particle count and position is the same as before. Only the counts of nodes and connections differ (the
 sample has frames and comments since #358), and the package size and hash.
 
+**Interpolate instead of Smoothing (2026-12-23, #409).** The user allowed this one conversion (passed on by the coordinator).
+GpuRibbonDust had Smoothing 2 on its Trail, and the setting is gone. It got an Interpolate node with 2 pieces a link below the
+Trail: the parameter went away, and one node and one more wire came. Everything else in the file stayed, and so did
+`asset.json`.
+
 ## What one run does
 
 For each folder, `--past-assets`:

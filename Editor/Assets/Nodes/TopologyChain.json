@@ -17,7 +17,6 @@
   "parameters": [
     { "id": "maxSegment", "name": "Break longer than (0 never)", "displayNameKey": "Topology.MaxSegment", "type": "float", "defaultValue": 0 },
     { "id": "tailWidth", "name": "Width at the tail", "displayNameKey": "Topology.TailWidth", "type": "float", "defaultValue": 1 },
-    { "id": "tailAlpha", "name": "Opacity at the tail", "displayNameKey": "Topology.TailAlpha", "type": "float", "defaultValue": 1 },
-    { "id": "smoothing", "name": "Smoothing (1 off)", "displayNameKey": "Topology.Smoothing", "type": "int", "defaultValue": 1, "advanced": true }
+    { "id": "tailAlpha", "name": "Opacity at the tail", "displayNameKey": "Topology.TailAlpha", "type": "float", "defaultValue": 1 }
   ]
 }

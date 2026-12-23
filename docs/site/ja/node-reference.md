@@ -6165,7 +6165,6 @@ title: 標準ノード図鑑
   - これより離れたら切る `maxSegment` (`float`): `0`
   - 尾の幅 `tailWidth` (`float`): `1`
   - 尾の不透明度 `tailAlpha` (`float`): `1`
-  - なめらかさ `smoothing` (`int`): `1`
 
 <span id="node-topologycustom"></span>
 #### カスタムトポロジー
@@ -6233,7 +6232,6 @@ title: 標準ノード図鑑
   - 閉じる `closed` (`bool`): `false`
   - 尾の幅 `tailWidth` (`float`): `1`
   - 尾の不透明度 `tailAlpha` (`float`): `1`
-  - なめらかさ `smoothing` (`int`): `1`
 
 <span id="node-topologypropagation"></span>
 #### 伝搬
@@ -6252,7 +6250,6 @@ title: 標準ノード図鑑
   - 自分自身も含める `includeSelf` (`bool`): `true`
   - 尾の幅 `tailWidth` (`float`): `1`
   - 尾の不透明度 `tailAlpha` (`float`): `1`
-  - なめらかさ `smoothing` (`int`): `1`
 
 <span id="node-topologyradial"></span>
 #### 放射
@@ -6266,7 +6263,6 @@ title: 標準ノード図鑑
   - 中心 `center` (`vector3`): `[0, 0, 0]`
   - 中心での幅 `tailWidth` (`float`): `1`
   - 中心での不透明度 `tailAlpha` (`float`): `1`
-  - なめらかさ `smoothing` (`int`): `1`
 
 <span id="node-topologysequential"></span>
 #### 生成順
@@ -6279,7 +6275,6 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - 尾の幅 `tailWidth` (`float`): `1`
   - 尾の不透明度 `tailAlpha` (`float`): `1`
-  - なめらかさ `smoothing` (`int`): `1`
 
 <span id="node-topologyshortestpath"></span>
 #### 最短経路
@@ -6297,7 +6292,6 @@ title: 標準ノード図鑑
   - 距離で薄くする `falloff` (`TopologyFalloff`): なし (0) — 選択肢: なし / 直線 / なめらか
   - 尾の幅 `tailWidth` (`float`): `1`
   - 尾の不透明度 `tailAlpha` (`float`): `1`
-  - なめらかさ `smoothing` (`int`): `1`
 
 <span id="node-topologysource"></span>
 #### ソース
@@ -6323,12 +6317,11 @@ title: 標準ノード図鑑
   - 1 粒あたりの近傍数（1〜64） `maxNeighbors` (`int`): `4`
   - 尾の幅 `tailWidth` (`float`): `1`
   - 尾の不透明度 `tailAlpha` (`float`): `1`
-  - なめらかさ `smoothing` (`int`): `1`
 
 <span id="node-topologytrail"></span>
 #### トレイル
 
-`TopologyTrail` — パーティクルごとに、最近通った位置で尾を作ります。尾に向かって細く、薄くなります（尾の幅 / 尾の不透明度。1 なら変わらない）。長さ（距離）で尾の長さにも上限を付けられます。時間と距離の上限のうち先に達した方が効き、末尾はなめらかに切れます。パーティクルが消えると、尾は縮んでから消えます。点の間隔だけ動いたら点を足し、なめらかさで曲線にします。ソースには CPU パーティクルシステムを使います。
+`TopologyTrail` — パーティクルごとに、最近通った位置で尾を作ります。尾に向かって細く、薄くなります（尾の幅 / 尾の不透明度。1 なら変わらない）。長さ（距離）で尾の長さにも上限を付けられます。時間と距離の上限のうち先に達した方が効き、末尾はなめらかに切れます。パーティクルが消えると、尾は縮んでから消えます。点の間隔だけ動いたら点を足します。下に補間を置くと曲線になります。ソースには CPU パーティクルシステムを使います。
 
 - **入力:** 点 `points`: `Topology`
 - **出力:** 定義上の既定ピン: `Topology`
@@ -6340,7 +6333,6 @@ title: 標準ノード図鑑
   - 尾の幅 `tailWidth` (`float`): `0`
   - 尾の不透明度 `tailAlpha` (`float`): `0`
   - 点の間隔 `minDistance` (`float`): `0`
-  - なめらかさ `smoothing` (`int`): `1`
 
 
 <span id="standard-modules"></span>

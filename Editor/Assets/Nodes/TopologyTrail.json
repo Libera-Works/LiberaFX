@@ -20,7 +20,6 @@
     { "id": "maxLength", "name": "Length (distance, 0 off)", "displayNameKey": "Topology.TrailMaxLength", "type": "float", "defaultValue": 0 },
     { "id": "tailWidth", "name": "Width at the tail", "displayNameKey": "Topology.TailWidth", "type": "float", "defaultValue": 0 },
     { "id": "tailAlpha", "name": "Opacity at the tail", "displayNameKey": "Topology.TailAlpha", "type": "float", "defaultValue": 0 },
-    { "id": "minDistance", "name": "Point spacing", "displayNameKey": "Topology.MinDistance", "type": "float", "defaultValue": 0, "advanced": true },
-    { "id": "smoothing", "name": "Smoothing (1 off)", "displayNameKey": "Topology.Smoothing", "type": "int", "defaultValue": 1, "advanced": true }
+    { "id": "minDistance", "name": "Point spacing", "displayNameKey": "Topology.MinDistance", "type": "float", "defaultValue": 0, "advanced": true }
   ]
 }

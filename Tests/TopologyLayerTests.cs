@@ -325,6 +325,10 @@ public static partial class TopologyLayerTests
         Reject(() => Topology(trail, Interpolate(4), Interpolate(2)), "two Interpolate nodes");
         Reject(() => Topology(trail, Interpolate(1)), "2 to 64 pieces");
         Reject(() => Topology(trail, Interpolate(65)), "2 to 64 pieces");
+        // Interpolate is the one way to make a line round: no rule has a Smoothing of its own.
+        foreach (var kind in new[] { TopologyLayer.TrailKind, TopologyLayer.ChainKind, TopologyLayer.RadialKind, TopologyLayer.SequentialKind, TopologyLayer.PointOrderKind,
+                     TopologyLayer.SpatialKind, TopologyLayer.ShortestPathKind, TopologyLayer.PropagationKind })
+            Require(GraphNodeDefinition.Find(kind)!.Parameters.All(item => item.Id != "smoothing"), $"{kind} has no Smoothing.");
         // Below a Merge it applies to both branches; above it, to one.
         var merged = Merged(radius: 3, maxLength: 5, out _);
         var layer = merged.Nodes.Single(node => node.Kind == GraphLayers.TopologyKind);

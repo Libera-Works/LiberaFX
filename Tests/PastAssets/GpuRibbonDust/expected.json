@@ -2,8 +2,8 @@
   "asset": "GpuRibbonDust",
   "load": {
     "problems": [],
-    "nodes": 71,
-    "connections": 60,
+    "nodes": 72,
+    "connections": 61,
     "historyEntries": 1
   },
   "compile": {
@@ -22,8 +22,8 @@
     }
   },
   "info": {
-    "packageBytes": 273540,
-    "packageSha256": "421501772c03fbd0b7b648df2919c1674198b4ba92a7ab30fdaf63b206e75e36"
+    "packageBytes": 262049,
+    "packageSha256": "f9d15a4586b590a74687c7d9e6725a39f862b9aa8c1bdafc46ea8f9cefaaf3c7"
   },
   "play": {
     "step": "1/60",

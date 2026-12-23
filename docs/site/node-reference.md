@@ -6165,7 +6165,6 @@ This reference covers 501 built-in authoring definitions. Some typed variants ar
   - Break longer than `maxSegment` (`float`): `0`
   - Width at the tail `tailWidth` (`float`): `1`
   - Opacity at the tail `tailAlpha` (`float`): `1`
-  - Smoothing `smoothing` (`int`): `1`
 
 <span id="node-topologycustom"></span>
 #### Custom Topology
@@ -6233,7 +6232,6 @@ This reference covers 501 built-in authoring definitions. Some typed variants ar
   - Closed `closed` (`bool`): `false`
   - Width at the tail `tailWidth` (`float`): `1`
   - Opacity at the tail `tailAlpha` (`float`): `1`
-  - Smoothing `smoothing` (`int`): `1`
 
 <span id="node-topologypropagation"></span>
 #### Neighbor Propagation
@@ -6252,7 +6250,6 @@ This reference covers 501 built-in authoring definitions. Some typed variants ar
   - Include the particle itself `includeSelf` (`bool`): `true`
   - Width at the tail `tailWidth` (`float`): `1`
   - Opacity at the tail `tailAlpha` (`float`): `1`
-  - Smoothing `smoothing` (`int`): `1`
 
 <span id="node-topologyradial"></span>
 #### Radial
@@ -6266,7 +6263,6 @@ This reference covers 501 built-in authoring definitions. Some typed variants ar
   - Center `center` (`vector3`): `[0, 0, 0]`
   - Width at the center `tailWidth` (`float`): `1`
   - Opacity at the center `tailAlpha` (`float`): `1`
-  - Smoothing `smoothing` (`int`): `1`
 
 <span id="node-topologysequential"></span>
 #### Sequential
@@ -6279,7 +6275,6 @@ This reference covers 501 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Width at the tail `tailWidth` (`float`): `1`
   - Opacity at the tail `tailAlpha` (`float`): `1`
-  - Smoothing `smoothing` (`int`): `1`
 
 <span id="node-topologyshortestpath"></span>
 #### Shortest Path
@@ -6297,7 +6292,6 @@ This reference covers 501 built-in authoring definitions. Some typed variants ar
   - Fade with distance `falloff` (`TopologyFalloff`): None (0) — Options: None / Linear / Smooth
   - Width at the tail `tailWidth` (`float`): `1`
   - Opacity at the tail `tailAlpha` (`float`): `1`
-  - Smoothing `smoothing` (`int`): `1`
 
 <span id="node-topologysource"></span>
 #### Source
@@ -6323,12 +6317,11 @@ This reference covers 501 built-in authoring definitions. Some typed variants ar
   - Neighbours per particle (1-64) `maxNeighbors` (`int`): `4`
   - Width at the tail `tailWidth` (`float`): `1`
   - Opacity at the tail `tailAlpha` (`float`): `1`
-  - Smoothing `smoothing` (`int`): `1`
 
 <span id="node-topologytrail"></span>
 #### Trail
 
-`TopologyTrail` — Each particle leaves a trail of its recent positions; it gets thinner and fainter toward the tail (Width / Opacity at the tail, 1 keeps it constant). Length (distance) caps how long the trail may be; whichever of the time and distance limits is reached first wins, and the tail is cut smoothly. When a particle dies its trail shrinks until it is gone. Point spacing adds a point only after the particle moved that far; Smoothing curves the trail. Use with a CPU particle system as the Source.
+`TopologyTrail` — Each particle leaves a trail of its recent positions; it gets thinner and fainter toward the tail (Width / Opacity at the tail, 1 keeps it constant). Length (distance) caps how long the trail may be; whichever of the time and distance limits is reached first wins, and the tail is cut smoothly. When a particle dies its trail shrinks until it is gone. Point spacing adds a point only after the particle moved that far. An Interpolate below it makes the trail round. Use with a CPU particle system as the Source.
 
 - **Inputs:** Points `points`: `Topology`
 - **Outputs:** Implicit definition port: `Topology`
@@ -6340,7 +6333,6 @@ This reference covers 501 built-in authoring definitions. Some typed variants ar
   - Width at the tail `tailWidth` (`float`): `0`
   - Opacity at the tail `tailAlpha` (`float`): `0`
   - Point spacing `minDistance` (`float`): `0`
-  - Smoothing `smoothing` (`int`): `1`
 
 
 <span id="standard-modules"></span>

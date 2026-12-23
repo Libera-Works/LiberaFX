@@ -1,18 +1,18 @@
 # Interpolating the points of a line (#409)
 
-Status, 2026-12-23: stages 1 (CPU and editor) and 2 (GPU) are written. Smoothing still stands beside the node until its
-own last commit.
+Status, 2026-12-23: stages 1 (CPU and editor) and 2 (GPU) are written. The setting Smoothing
+is gone from the eight rules.
 
-Decided by the coordinator on 2026-12-23, by the recommendations here, while the user was away. These are not the user's
-words, and the user can change them:
+Decided by the coordinator on 2026-12-23, by the recommendations here, while the user was away. By the coordinator's
+account the user has since seen the list and raised no objection:
 
 1. Interpolate is a node of the Topology Graph; the new points are moved in the ribbon's Render Graph.
 2. The setting is Pieces per link, 2 to 64, default 4.
 3. Particles and Fields that follow the *moved* line: later, as an issue of its own.
 4. Lines keep today's uniform Catmull-Rom.
 
-**Open, for the user only:** whether the frozen copy of GpuRibbonDust in `Tests/PastAssets` is converted (section 10). Until
-then that folder is not touched, and Smoothing leaves the rules in a last commit of its own.
+The user said yes, the same day and passed on by the coordinator, to converting the frozen copy of GpuRibbonDust in
+`Tests/PastAssets` (section 10).
 
 Sections 1 to 5 and 9 to 11 are the design as decided; 6 to 8 say what was built. Costs are counted from the code, not
 measured.
@@ -266,8 +266,7 @@ Only **GpuRibbonDust** uses Smoothing: 2, on the Trail of its CPU ribbon heads. 
 2 pieces) -> Output`. Formula, points and picture stay the same, and so does the Derived Field that the dust reads.
 
 Its frozen copy in `Tests/PastAssets` has the setting too. Frozen projects are not edited without the user's decision
-(`past-assets.md`). Proposed: convert that one file once. Otherwise it opens without its smoothing and its recorded summary
-no longer fits.
+(`past-assets.md`). The user allowed it for this one file, so it was converted once, in the commit that removes Smoothing.
 
 `ParticleRibbonCurveSettings` (part of the older Trail / Chain drafts, which cannot be compiled) also has subdivisions. It
 goes when the drafts go.

@@ -349,8 +349,6 @@ public static partial class TopologyLayer
         // The nodes below the rule: the Filter's length and Interpolate's pieces.
         ParticleRoute Styled(ParticleRoute particle)
         {
-            if (route.Pieces > 1 && particle.Subdivisions > 1)
-                throw new InvalidDataException($"Topology '{name}' has both an Interpolate node and Smoothing on its {route.Rule!.Name}: set Smoothing to 1.");
             if (route.Pieces > 1) particle = particle with { Subdivisions = route.Pieces, Curve = route.Curve };
             return particle with { FilterLength = route.FilterLength };
         }
@@ -517,10 +515,8 @@ public static partial class TopologyLayer
         var trailRule = rule.Kind == TrailKind;
         var tailWidth = Number(rule, "tailWidth", trailRule ? 0 : 1);
         var tailAlpha = Number(rule, "tailAlpha", trailRule ? 0 : 1);
-        var smoothing = Number(rule, "smoothing", 1);
-        if (!double.IsFinite(tailWidth) || tailWidth is < 0 or > 1e6 || !double.IsFinite(tailAlpha) || tailAlpha is < 0 or > 1 ||
-            smoothing is < 1 or > 16 || smoothing != Math.Floor(smoothing))
-            throw new InvalidDataException($"The {rule.Name} of topology '{name}' needs a tail width of 0 or more, a tail opacity of 0 to 1 and smoothing 1 to 16.");
+        if (!double.IsFinite(tailWidth) || tailWidth is < 0 or > 1e6 || !double.IsFinite(tailAlpha) || tailAlpha is < 0 or > 1)
+            throw new InvalidDataException($"The {rule.Name} of topology '{name}' needs a tail width of 0 or more and a tail opacity of 0 to 1.");
         if (trailRule)
         {
             var points = Number(rule, "points", 32);
@@ -530,7 +526,7 @@ public static partial class TopologyLayer
             if (points is < 2 or > 4096 || points != Math.Floor(points) || !double.IsFinite(age) || age <= 0 || age > 1e6 ||
                 !double.IsFinite(spacing) || spacing is < 0 or > 1e6 || !double.IsFinite(length) || length is < 0 or > 1e15)
                 throw new InvalidDataException($"The Trail of topology '{name}' needs 2 to 4096 points, a positive length in seconds, a length in distance and a point spacing of 0 or more.");
-            return new ParticleRoute(Guid.Empty, "trail", (int)points, age, 0, capacity, tailWidth, tailAlpha, spacing, (int)smoothing)
+            return new ParticleRoute(Guid.Empty, "trail", (int)points, age, 0, capacity, tailWidth, tailAlpha, spacing, 1)
                 { MaxLength = length };
         }
         if (rule.Kind == RadialKind)
@@ -538,7 +534,7 @@ public static partial class TopologyLayer
             var center = Vector(rule, "center");
             if (center.Any(value => !double.IsFinite(value) || Math.Abs(value) > float.MaxValue))
                 throw new InvalidDataException($"The Radial of topology '{name}' needs a finite center.");
-            return new ParticleRoute(Guid.Empty, "radial", 0, 0, 0, capacity, tailWidth, tailAlpha, 0, (int)smoothing,
+            return new ParticleRoute(Guid.Empty, "radial", 0, 0, 0, capacity, tailWidth, tailAlpha, 0, 1,
                 CenterX: center[0], CenterY: center[1], CenterZ: center[2]);
         }
         if (rule.Kind == CustomKind)
@@ -547,9 +543,9 @@ public static partial class TopologyLayer
                 Program = Convert.ToBase64String(LiberaFx.Converter.Cpu.CustomTopologyCompilation.Compile(rule))
             };
         if (rule.Kind == SequentialKind)
-            return new ParticleRoute(Guid.Empty, "sequential", 0, 0, 0, capacity, tailWidth, tailAlpha, 0, (int)smoothing);
+            return new ParticleRoute(Guid.Empty, "sequential", 0, 0, 0, capacity, tailWidth, tailAlpha, 0, 1);
         if (rule.Kind == PointOrderKind)
-            return new ParticleRoute(Guid.Empty, "pointOrder", 0, 0, 0, capacity, tailWidth, tailAlpha, 0, (int)smoothing)
+            return new ParticleRoute(Guid.Empty, "pointOrder", 0, 0, 0, capacity, tailWidth, tailAlpha, 0, 1)
                 { Closed = Flag(rule, "closed", false) };
         if (rule.Kind == SpatialKind || rule.Kind == ShortestPathKind || rule.Kind == PropagationKind)
         {
@@ -558,7 +554,7 @@ public static partial class TopologyLayer
             if (!double.IsFinite(radius) || radius <= 0 || radius > 1e15 || neighbours is < 1 or > 64 || neighbours != Math.Floor(neighbours))
                 throw new InvalidDataException($"The {rule.Name} of topology '{name}' needs a positive radius and 1 to 64 neighbours.");
             var neighbourRoute = new ParticleRoute(Guid.Empty, rule.Kind == SpatialKind ? "spatial" : rule.Kind == ShortestPathKind ? "shortestPath" : "propagation",
-                0, 0, 0, capacity, tailWidth, tailAlpha, 0, (int)smoothing) { Radius = radius, MaxNeighbors = (int)neighbours };
+                0, 0, 0, capacity, tailWidth, tailAlpha, 0, 1) { Radius = radius, MaxNeighbors = (int)neighbours };
             if (rule.Kind == ShortestPathKind)
             {
                 var reach = Number(rule, "maxDistance", 0);
@@ -583,7 +579,7 @@ public static partial class TopologyLayer
         var segment = Number(rule, "maxSegment", 0);
         if (!double.IsFinite(segment) || segment < 0 || segment > 1e15)
             throw new InvalidDataException($"The Chain of topology '{name}' needs a nonnegative break distance.");
-        return new ParticleRoute(Guid.Empty, "chain", 0, 0, segment, capacity, tailWidth, tailAlpha, 0, (int)smoothing);
+        return new ParticleRoute(Guid.Empty, "chain", 0, 0, segment, capacity, tailWidth, tailAlpha, 0, 1);
     }
 
     private static double[] Vector(GraphNodeSnapshot node, string id) =>

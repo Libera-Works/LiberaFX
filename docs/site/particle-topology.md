@@ -84,9 +84,9 @@ The new points are points like the others. Their width, color and particle value
 * Constraints still hold the particles, not the new points.
 * Select the node: Node Properties shows how many points it makes at most.
 
-Most rules also have **Width at the tail** and **Opacity at the tail** (1 keeps the line constant) and, under advanced settings, **Smoothing** (1 is off, up to 16).
+Most rules also have **Width at the tail** and **Opacity at the tail** (1 keeps the line constant). **Interpolate** makes a line round.
 
-A topology's lines are open strips: a Chain round a circle ends one link short of its first particle. **Point Order** has its own **Closed** setting, so every renderer that draws it gets rings. For the other rules, turn on **Loop** on the Ribbon renderer that draws the topology; each strip of three or more points then joins its last point to its first ([Close a ring](ribbon-renderer.md#loop)). Interpolate and Smoothing then also round the join. A strip that Filter or Break longer than cuts stays open.
+A topology's lines are open strips: a Chain round a circle ends one link short of its first particle. **Point Order** has its own **Closed** setting, so every renderer that draws it gets rings. For the other rules, turn on **Loop** on the Ribbon renderer that draws the topology; each strip of three or more points then joins its last point to its first ([Close a ring](ribbon-renderer.md#loop)). Interpolate then also rounds the join. A strip that Filter or Break longer than cuts stays open.
 
 Every rule except Point Order runs on CPU particles, on what a World Field remembers, on [Point Sets](point-sets.md) and on GPU particles; Point Order is for Point Sets (particles have Chain for their birth order). Limits:
 

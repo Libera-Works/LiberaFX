@@ -75,14 +75,6 @@
       "displayNameKey": "Topology.TailAlpha",
       "type": "float",
       "defaultValue": 1
-    },
-    {
-      "id": "smoothing",
-      "name": "Smoothing (1 off)",
-      "displayNameKey": "Topology.Smoothing",
-      "type": "int",
-      "defaultValue": 1,
-      "advanced": true
     }
   ]
 }
