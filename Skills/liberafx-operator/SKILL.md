@@ -936,7 +936,8 @@ and refreshes the graph context before the next shared message.
   Render Particle / View / Context values they read, the ribbon fallback) and its
   presets; `libera_render_graph_preset {nodeId, preset, target?}` rewires only those
   pins with ordinary nodes (one undo step). Presets: sprite `cameraBillboard`,
-  `particleFacing`, `stretchBySpeed` (also rewires Size: longer when fast),
+  `particleFacing`, `stretchBySpeed` (also rewires Size: longer when fast,
+  1 + speed x 0.05; raise that factor for slow sparks),
   `targetLookAt`; model `drawMatrixOrientation`, `targetLookAt`;
   CPU ribbon `faceCamera`, `faceTarget`, `alongGround`, `drawFacing`. **Ribbon
   Facing** (ribbon graphs only) keeps the strip Tangent (Render Particle
@@ -1067,7 +1068,7 @@ and refreshes the graph context before the next shared message.
   `worleyF1`, `voronoiCells`, `voronoiBorders`, `fbm`, `ridged`, `gabor`, `blue`, ...). It always tiles: `scaleU` is
   a whole number of cells, `scaleV` counts only with `stretch` true, and `turnsU` / `turnsV` are whole turns in
   `seconds`. `octaves` and `gain` count for fbm, turbulence and ridged, `noiseDistance` for the Worley kinds and
-  voronoiCells, `angle` / `frequency` / `spread` for gabor. Results are 0..1, in the colours and in alpha. Input `extraSeed` with Particle Seed gives each
+  voronoiCells, `angle` / `frequency` / `spread` for gabor. Results are 0..1, in the colours and in alpha. `voronoiBorders` and `worleyF1` are dark at the border or point: `ImageInvert` gives bright lines. Input `extraSeed` with Particle Seed gives each
   particle its own noise. `ImageCurlNoise` gives a direction in red and green with 0.5 as "no movement": the map for `ImageDisplace`.
 - **Tiles and shapes in a texture or material** (#348): `ImageTiles` (`tiles`: `hexagons`, `bricks`, `triangles`, `rhombuses`, `sphere`; `scaleU` whole
   tiles in a row; `scaleV` rows, only with `stretch` true; `rowShift` for bricks; `tileRows` 0 across, 1 up; `lineWidth`, `softness`, `seed`)
@@ -1086,7 +1087,7 @@ and refreshes the graph context before the next shared message.
   (flat colours, for a toon look). `ImageCurve`: `curve` is a list of keys
   `{"time":0..1,"value":n,"interpolation":"cubic|linear|constant","in":slope,"out":slope}`
   that every channel goes through; `outside` is `hold` or `repeat`. `ImageDisplace`
-  moves the picture on `a` by the map on `b`: a map of 0.5 moves nothing. `mask` weakens
+  moves the picture on `picture` by the map on `map`: a map of 0.5 moves nothing. `mask` weakens
   it by place, `strength` is in UV, `readMapAs` is `amount` (red, along `direction` in
   degrees) or `vector` (red and green). Without a picture it gives the moved UV.
 - **Size of a Procedural Texture**: its parameter `resolution` is a power of two from 16 to 8192 (default 256) and costs

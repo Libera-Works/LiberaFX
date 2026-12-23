@@ -22,7 +22,7 @@
   "PictureNodes.NoiseHelp.WorleyF2": "The distance to the second nearest point.",
   "PictureNodes.NoiseHelp.WorleyF2MinusF1": "The second distance minus the first: dark lines between bright cells.",
   "PictureNodes.NoiseHelp.VoronoiCells": "One random value for the whole of each cell.",
-  "PictureNodes.NoiseHelp.VoronoiBorders": "The exact distance to the border of the cell: lines of equal width, for cracks.",
+  "PictureNodes.NoiseHelp.VoronoiBorders": "The exact distance to the border of the cell, dark at the border: lines of equal width, for cracks.",
   "PictureNodes.NoiseHelp.Fbm": "Several layers of Perlin, each finer and weaker: clouds.",
   "PictureNodes.NoiseHelp.Turbulence": "Layers of Perlin folded at the middle: billows with dark creases.",
   "PictureNodes.NoiseHelp.Ridged": "Layers with sharp bright ridges: mountains and lightning.",

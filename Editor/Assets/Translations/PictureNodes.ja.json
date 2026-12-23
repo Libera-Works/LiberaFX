@@ -22,7 +22,7 @@
   "PictureNodes.NoiseHelp.WorleyF2": "2 番目に近い点までの距離です。",
   "PictureNodes.NoiseHelp.WorleyF2MinusF1": "2 番目と 1 番目の距離の差です。明るいセルの間に暗い線ができます。",
   "PictureNodes.NoiseHelp.VoronoiCells": "セル全体が 1 つのランダムな値になります。",
-  "PictureNodes.NoiseHelp.VoronoiBorders": "セルの境界までの正確な距離です。線の太さがそろうので、ひび割れに向きます。",
+  "PictureNodes.NoiseHelp.VoronoiBorders": "セルの境界までの正確な距離で、境界が暗くなります。線の太さがそろうので、ひび割れに向きます。",
   "PictureNodes.NoiseHelp.Fbm": "細かく弱くなるパーリンを何層も重ねます。雲に向きます。",
   "PictureNodes.NoiseHelp.Turbulence": "パーリンを中央で折り返して重ねます。暗い筋のある、もくもくした形です。",
   "PictureNodes.NoiseHelp.Ridged": "鋭く明るい尾根を重ねます。山や稲妻に向きます。",

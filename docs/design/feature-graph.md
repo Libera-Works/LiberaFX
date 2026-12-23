@@ -2092,13 +2092,13 @@ Model Context Protocol tools for graph editing, catalog, layout, docs, assets an
 
 - Depends on: `graph-editor`, `project-files`
 - Used by: `chat`
-- Files: `Editor/Services/Mcp/AssetMcpTools.cs`, `Editor/Services/Mcp/DocumentationMcpTools.cs`, `Editor/Services/Mcp/GpuParticleMcpTools.cs`, `Editor/Services/Mcp/GraphDocumentationMcpTools.cs`, `Editor/Services/Mcp/GraphLayoutMcpTools.cs`, `Editor/Services/Mcp/LiberaFxMcpTools.cs`, `Editor/Services/Mcp/LiberaFxMcpTools.Catalog.cs`, `Editor/Services/Mcp/LiberaFxMcpTools.Edits.cs`, `Editor/Services/Mcp/LiberaFxMcpTools.Optimization.cs`, `Editor/Services/Mcp/McpHost.cs`, `Editor/Services/Mcp/ProjectFileMcpTools.cs`, `Editor/Services/Extensions/OperatorSkillPackage.cs`, `Skills/**`, `Editor/Views/Windows/McpWindow*`, `Tests/McpAuthoringTransitionTests.cs`, `Tests/McpParameterTests.cs`, `Tests/ProjectFileMcpTests.cs`, `Tests/PreviewAssetMcpTests.cs`, `Tests/OperatorSkillTests.cs`, `Tests/UnrealPeerMcpTests.cs`
+- Files: `Editor/Services/Mcp/AssetMcpTools.cs`, `Editor/Services/Mcp/DocumentationMcpTools.cs`, `Editor/Services/Mcp/GpuParticleMcpTools.cs`, `Editor/Services/Mcp/GraphDocumentationMcpTools.cs`, `Editor/Services/Mcp/GraphLayoutMcpTools.cs`, `Editor/Services/Mcp/LiberaFxMcpTools.cs`, `Editor/Services/Mcp/LiberaFxMcpTools.Catalog.cs`, `Editor/Services/Mcp/LiberaFxMcpTools.Edits.cs`, `Editor/Services/Mcp/LiberaFxMcpTools.Optimization.cs`, `Editor/Services/Mcp/McpArguments.cs`, `Editor/ViewModels/Graph/GraphPortMessages.cs`, `Editor/Services/Mcp/McpHost.cs`, `Editor/Services/Mcp/ProjectFileMcpTools.cs`, `Editor/Services/Extensions/OperatorSkillPackage.cs`, `Skills/**`, `Editor/Views/Windows/McpWindow*`, `Tests/McpAuthoringTransitionTests.cs`, `Tests/McpParameterTests.cs`, `Tests/ProjectFileMcpTests.cs`, `Tests/PreviewAssetMcpTests.cs`, `Tests/McpToolContractTests.cs`, `Tests/OperatorSkillTests.cs`, `Tests/UnrealPeerMcpTests.cs`
 - Translations: `OperatorSkill.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--operator-skill` |
-| Logic | .NET | `--mcp-project-files` (smoke), `--mcp-authoring-transitions`, `--runtime-integration`, `--editor-checks` |
+| Logic | .NET | `--mcp-tool-contract`, `--mcp-project-files` (smoke), `--mcp-authoring-transitions`, `--runtime-integration`, `--editor-checks` |
 
 #### Extensions and Inspector Plugins (`extensions`)
 

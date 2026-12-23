@@ -4985,7 +4985,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 <span id="node-geometryshape"></span>
 #### Shape
 
-`GeometryShape` — Configure base mesh shape, segments, size, and pivot.
+`GeometryShape` — Configure base mesh shape, segments, size, and pivot. A Plane stands upright (X and Y); for a floor, turn it 90 degrees about X.
 
 - **Inputs:** None
 - **Outputs:** Geometry `value`: `Geometry`
@@ -5439,7 +5439,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 <span id="node-imagenoise"></span>
 #### Noise
 
-`ImageNoise` — A noise that always tiles, 0 to 1. Choose its kind from the list of pictures: Perlin, Simplex, Worley, Voronoi, fBm, Turbulence, Ridged, Gabor, blue noise and more. Scale is the number of cells across, a whole number.
+`ImageNoise` — A noise that always tiles, 0 to 1. Choose its kind from the list of pictures: Perlin, Simplex, Worley, Voronoi, fBm, Turbulence, Ridged, Gabor, blue noise and more. Voronoi borders and Worley F1 are dark at the border or the point and bright away from it; for bright lines, invert the picture. Scale is the number of cells across, a whole number.
 
 - **Inputs:** UV `uv`: `FloatX4`, Seed `extraSeed`: `FloatX4`
 - **Outputs:** Value `value`: `FloatX4`, Cell value `cellValue`: `FloatX4`, Center `center`: `FloatX4`, Cell UV `cellUv`: `FloatX4`
