@@ -1004,7 +1004,7 @@
         "Core/tests/cmake/lifecycle-signals.cmake",
         "docs/design/host-signal-context.md",
         "docs/design/scoped-lifecycle.md",
-        "Editor/Models/Graph/GraphLogicalSchema.cs", "Editor/Models/Graph/FixedStepSettings.cs", "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.FixedStep.cs", "Editor/Services/Mcp/FixedStepMcpTools.cs", "Tests/FixedStepTests.cs", "Editor/Services/Mcp/SeedMcpTools.cs", "Editor/Models/Graph/SeedSetting.cs", "Tests/SeedTests.cs", "Tests/SeedFixtures.cs", "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Seed.cs",
+        "Editor/Models/Graph/GraphLogicalSchema.cs", "Editor/Models/Graph/FixedStepSettings.cs", "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.FixedStep.cs", "Editor/Services/Mcp/FixedStepMcpTools.cs", "Tests/FixedStepTests.cs", "Editor/Models/Graph/WarmupHints.cs", "Tests/WarmupTests.cs", "Editor/Services/Mcp/SeedMcpTools.cs", "Editor/Models/Graph/SeedSetting.cs", "Tests/SeedTests.cs", "Tests/SeedFixtures.cs", "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Seed.cs",
         "Editor/Models/Graph/GraphEnumBranchSchema.cs",
         "Editor/Models/Graph/TemporalValueSchema.cs",
         "Core/Source/Vm/LbBuiltinSignalNodes.cpp",
@@ -1072,7 +1072,7 @@
       "dependsOn": ["runtime-host", "vfx-program"],
       "ui": ["--lifecycle-authoring-ui"],
       "tests": {
-        "dotnet": ["--logical-signals", "--value-logic", "--select-node", "--runtime-enum-branches", "--authored-lifecycle", "--lifecycle-authoring-ui", "--fireworks-lifecycle", "--fixed-step"],
+        "dotnet": ["--warmup", "--logical-signals", "--value-logic", "--select-node", "--runtime-enum-branches", "--authored-lifecycle", "--lifecycle-authoring-ui", "--fireworks-lifecycle", "--fixed-step"],
         "ctest": [
           "liberafx_enum_branch_tests",
           "liberafx_logical_node_tests",

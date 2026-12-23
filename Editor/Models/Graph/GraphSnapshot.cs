@@ -189,12 +189,17 @@ public sealed record GroupAssetReference(Guid Id, long Revision, bool Locked);
 public sealed record GraphConnectionSnapshot(
     Guid SourceNodeId, Guid TargetNodeId, string? TargetPortId = null, string? SourcePortId = null);
 
+/// <summary>
+/// #419: the Effect Warmup. The effect's first frame runs so many seconds in steps, in Core, so it shows at a time t what it
+/// shows at t + the warm-up without one. A step is 1/fps s, or the effect's fixed step when it has one.
+/// </summary>
 public static class WarmupSettings
 {
     public const int DefaultFps = 60;
     public const int MinFps = 1;
     public const int MaxFps = 240;
     public const double MaxTimeSeconds = 600.0;
+    /// <summary>All of them run in one frame. Matches kLbWarmupMaxSteps in LbSpawnablePackage.h.</summary>
     public const int MaxSteps = 1200;
 
     public static void Validate(double timeSeconds, int fps)
@@ -205,32 +210,19 @@ public static class WarmupSettings
             throw new InvalidDataException($"Warmup FPS must be between {MinFps} and {MaxFps}.");
     }
 
-    public static (int FullSteps, double StepDt, double RemainderDt, bool Capped) ComputeSchedule(double timeSeconds, int fps)
+    public static int Steps(double timeSeconds, int fps, int fixedStepRate) =>
+        (int)Math.Ceiling(timeSeconds * Rate(fps, fixedStepRate) - 1e-6);
+
+    private static int Rate(int fps, int fixedStepRate) => fixedStepRate == 0 ? fps : fixedStepRate;
+
+    public static void RequireSteps(double timeSeconds, int fps, int fixedStepRate)
     {
-        var safeFps = Math.Clamp(fps, MinFps, MaxFps);
-        if (!double.IsFinite(timeSeconds) || timeSeconds <= 0)
-            return (0, 1.0 / safeFps, 0, false);
-        var stepDt = 1.0 / safeFps;
-        var exactSteps = timeSeconds * safeFps;
-        var fullSteps = (int)Math.Floor(exactSteps + 1e-9);
-        var remainder = Math.Max(0.0, timeSeconds - fullSteps * stepDt);
-        if (remainder < 1e-9) remainder = 0.0;
-        var totalSteps = fullSteps + (remainder > 0 ? 1 : 0);
-        if (totalSteps > MaxSteps)
-        {
-            return (MaxSteps, stepDt, 0.0, true);
-        }
-        return (fullSteps, stepDt, remainder, false);
+        Validate(timeSeconds, fps);
+        if (Steps(timeSeconds, fps, fixedStepRate) is var steps && steps > MaxSteps)
+            throw new InvalidDataException(FormattableString.Invariant(
+                $"The Effect Warmup of {timeSeconds:0.###} s takes {steps} steps in the first frame. At most {MaxSteps} are allowed: {(double)MaxSteps / Rate(fps, fixedStepRate):0.##} s at {Rate(fps, fixedStepRate)} steps per second."));
     }
 
-    public static string FormatSummary(double timeSeconds, int fps)
-    {
-        var (fullSteps, stepDt, remainderDt, capped) = ComputeSchedule(timeSeconds, fps);
-        var totalSteps = fullSteps + (remainderDt > 0 ? 1 : 0);
-        var dtMs = stepDt * 1000.0;
-        if (totalSteps == 0) return $"0 steps · dt = {dtMs:0.##} ms";
-        return capped
-            ? $"{totalSteps} steps (max {MaxSteps}) · dt = {dtMs:0.##} ms"
-            : $"{totalSteps} steps · dt = {dtMs:0.##} ms";
-    }
+    public static string FormatSummary(double timeSeconds, int fps, int fixedStepRate) => FormattableString.Invariant(
+        $"{Steps(timeSeconds, fps, fixedStepRate)} steps · dt = {1000.0 / Rate(fps, fixedStepRate):0.##} ms");
 }

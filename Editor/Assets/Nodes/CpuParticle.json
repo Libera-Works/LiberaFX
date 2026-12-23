@@ -90,14 +90,6 @@
       "hidden": true
     },
     {
-      "id": "warmupTime",
-      "name": "Warmup time (s)",
-      "displayNameKey": "Cpu.Parameter.WarmupTime",
-      "type": "float",
-      "defaultValue": 0,
-      "hidden": true
-    },
-    {
       "id": "queueCapacity",
       "name": "Queue capacity",
       "displayNameKey": "Cpu.Parameter.Queue",

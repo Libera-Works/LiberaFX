@@ -191,7 +191,6 @@
   "Cpu.Parameter.Seed": "シード",
   "Cpu.Parameter.Rate": "既定の毎秒放出数",
   "Cpu.Parameter.Burst": "開始時の放出数",
-  "Cpu.Parameter.WarmupTime": "ウォームアップ時間 (秒)",
   "Cpu.Parameter.Queue": "イベントキューのサイズ",
   "Cpu.Help.Container": "有界プールで CPU パーティクルを実行します。Spawn・Update の子グラフを開いて編集し、通常の CPU 値と Signal をパーティクルごとのスコープで実行します。対応する更新版 SDK が必要です。",
   "Cpu.Help.Stage": "通常の CPU グラフとして編集します。Spawn は生成時に一度、Update はシミュレーションの各ステップで一度実行します。属性の読み取りはステージ開始時の値です。属性変更は Signal setter をつなぎます。",

@@ -269,7 +269,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
 
     public void SetRootWarmup(double warmupTime, int warmupFps)
     {
-        WarmupSettings.Validate(warmupTime, warmupFps);
+        WarmupSettings.RequireSteps(warmupTime, warmupFps, FixedStepRate);
         var before = CreateSnapshot();
         if (before.WarmupTime.Equals(warmupTime) && before.WarmupFps == warmupFps) return;
         ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before,
@@ -753,6 +753,9 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         if (_graphPath.Count == 0)
             foreach (var (nodeId, key) in IdleEndHints.Of(snapshot with { AutoDestroyWhenIdle = AutoDestroyWhenIdle }))
                 if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, LocalizationService.Shared.Get(key, target.Name)));
+        // #419: what the warm-up of the effect, or one typed on a group, does not do.
+        foreach (var (nodeId, key) in WarmupHints.Of(snapshot, WarmupTime))
+            if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, LocalizationService.Shared.Get(key, target.Name)));
         // #396: a connected Emitter Matrix that no stage reads leaves the particles at the effect's origin.
         foreach (var (nodeId, system) in EmitterMatrixHints.Of(snapshot, _document.CreateSnapshot))
             if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, LocalizationService.Shared.Get(EmitterMatrixHints.TextKey, system.Name)));

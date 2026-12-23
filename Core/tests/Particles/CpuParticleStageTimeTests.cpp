@@ -119,6 +119,50 @@ void play(const std::vector<std::uint8_t>& bytes, const Ids& ids, const Mode& mo
     require(batched == (mode.batching ? 2 : 0), std::string(mode.name) + ": " + std::to_string(batched) + " Update stages ran in blocks.");
     check(host->stop());
 }
+
+// #419: the engine's time does not know of a warm-up, the effect's is so much later, whatever the time scale at the start.
+void warmUp(const std::vector<std::uint8_t>& bytes, const Ids& ids, std::uint16_t fixedStepRate)
+{
+    auto package = SpawnablePackage{};
+    check(loadSpawnablePackage(bytes.data(), bytes.size(), package));
+    package.fixedStepRate = fixedStepRate;
+    package.fixedStepMaxSteps = fixedStepRate ? 4 : 0;
+    const auto make = [&](double warmupTime) {
+        auto own = package;
+        own.warmupTime = warmupTime;
+        own.warmupRate = 60;
+        auto host = std::unique_ptr<SpawnableHost>{};
+        check(SpawnableHost::create(own, SpawnableHostOptions{}, host));
+        return host;
+    };
+    const auto warmed = make(1.5), plain = make(0);
+    check(warmed->setTimeScale(0.5));
+    check(warmed->advance(0, 0));
+    for (auto frame = 0; frame <= 90; ++frame) check(plain->advance(frame / 60.0, frame == 0 ? 0 : 1.0 / 60));
+    const auto same = [&](double real, const char* when) {
+        const auto clock = warmed->timeSnapshot(), other = plain->timeSnapshot();
+        require(near(clock.realTime, real) && near(clock.effectTime, other.effectTime), std::string("Warm-up, ") + when + ": the engine's time is " +
+            std::to_string(clock.realTime) + ", the effect's " + std::to_string(clock.effectTime) + ", without one " + std::to_string(other.effectTime));
+        auto counts = std::array<std::size_t, 2>{};
+        check(warmed->cpuParticleCount({}, ids[0].data(), counts[0]));
+        check(plain->cpuParticleCount({}, ids[0].data(), counts[1]));
+        require(counts[0] == counts[1] && counts[0] > 0, std::string("Warm-up, ") + when + ": " + std::to_string(counts[0]) + " particles, without one " + std::to_string(counts[1]));
+    };
+    same(0, "the first frame");
+    for (auto frame = 1; frame <= 30; ++frame)
+    {
+        check(warmed->advance(frame / 30.0, 1.0 / 30));
+        check(plain->advance((90 + frame) / 60.0, 1.0 / 60));
+    }
+    same(1, "one second later at half speed");
+    check(warmed->setTimeScale(1));
+    check(warmed->advanceBy(0.25));
+    check(plain->advanceBy(0.25));
+    same(1.25, "after an Advance By");
+    check(warmed->advance(1.5, 0.25));
+    check(plain->advance(2.5, 0.25));
+    same(1.5, "after it");
+}
 } // namespace liberafx::cpu_particle_stage_time_tests
 
 int main(int argc, char** argv)
@@ -138,6 +182,7 @@ int main(int argc, char** argv)
         for (const auto& mode : {Mode{false, 1, 0, "interpreter"}, Mode{true, 1, 0, "batch"}, Mode{true, 2, 0, "2 lanes"},
                  Mode{true, 8, 0, "8 lanes"}, Mode{false, 1, 45, "interpreter, fixed step"}, Mode{true, 8, 45, "8 lanes, fixed step"}})
             play(bytes, ids, mode);
+        for (const auto rate : {0, 60}) warmUp(bytes, ids, static_cast<std::uint16_t>(rate));
     }
     catch (const std::exception& error)
     {

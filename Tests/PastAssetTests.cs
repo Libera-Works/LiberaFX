@@ -318,13 +318,9 @@ internal static class PastAssetTests
             try
             {
                 var status = Advance(host, 0, 0, instances);
-                var start = 0.0;
-                var (fullSteps, stepDt, remainderDt, _) = WarmupSettings.ComputeSchedule(package.WarmupTime, package.WarmupFps);
-                for (var index = 0; status == 0 && index < fullSteps; index++) status = Advance(host, start += stepDt, stepDt, instances);
-                if (status == 0 && remainderDt > 0) status = Advance(host, start += remainderDt, remainderDt, instances);
                 for (var frame = 1; status == 0 && frame <= CheckpointFrames[^1]; frame++)
                 {
-                    status = Advance(host, start + frame * Step, Step, instances);
+                    status = Advance(host, frame * Step, Step, instances);
                     if (status == 0 && CheckpointFrames.Contains(frame))
                         play["checkpoints"]!.AsArray().Add(Checkpoint(host, frame, systems, names, instances));
                 }

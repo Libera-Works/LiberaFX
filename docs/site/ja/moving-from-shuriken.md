@@ -41,7 +41,7 @@ title: Unity の Particle System（Shuriken）から移る
 | 機能 | 状態 | LIBERA FX では |
 |---|---|---|
 | Duration, Looping | ↔ 別のやり方 | **寿命** つきの **Spawnable Group**、または Emitter Rate 0 と **アイドル時に自動終了**。 |
-| Prewarm | ✓ あり | CPU Particle の **ウォームアップ時間 (秒)**、ルートの **Effect Warmup**。 |
+| Prewarm | ✓ あり | ルートの [Effect Warmup](time-and-determinism.md#effect-warmup)。エフェクト全体に働きます。CPU パーティクルだけが対象です。 |
 | Start Delay | ✓ あり | パーティクルを始める Signal の前に **遅延**。 |
 | Start Lifetime / Speed / Size / Rotation / Color | ✓ あり | Spawn の **Initialize Particle** 標準モジュール：Life の乱数、Size（± Size Random）、Color、Rotation の乱数、Inverse Mass を 1 つのノードで。[標準モジュール](cpu-particles.md#standard-modules) を参照。 |
 | Gravity Modifier | ✓ あり | 標準モジュール **重力 (Gravity Force)** を **移動積分** へ。 |

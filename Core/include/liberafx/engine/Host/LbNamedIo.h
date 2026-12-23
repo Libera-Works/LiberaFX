@@ -141,6 +141,9 @@ public:
     Result publishProperties() noexcept;
     // #376: an effect's host asks the game to read its events between advances, so in one the queue grows, not refuses.
     void growEvents() noexcept;
+    // #419: while silent (an effect's warm-up), Output Signals reach nobody outside and Output Properties are not
+    // published; publishProperties after it gives the game the values they have then.
+    void setSilent(bool silent) noexcept;
     std::size_t queuedEvents() const noexcept;
     bool popEvent(NamedIoEvent& out) noexcept;
     void discardEvents() noexcept; // also what a GlobalGameIo has not taken yet

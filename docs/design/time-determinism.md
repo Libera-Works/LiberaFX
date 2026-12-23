@@ -7,7 +7,7 @@ Status: decided 2026-12-10 (domain batch). Public page: `docs/site/time-and-dete
 - `SpawnableHost::advance(time, frameDelta)`: `time` is monotonic unscaled seconds; an earlier time or a negative
   or non-finite delta is `InvalidArgument` (LbSpawnableHostAdvance.cpp). Effect time = previous effect time +
   (time − previous time) × timeScale. No maximum-delta clamp.
-- CPU particles take one step per advance (`time − lastTime`), no subdivision. Warmup runs in 1/60 s chunks.
+- CPU particles take one step per advance (`time − lastTime`), no subdivision.
   Constraints divide the step by their authored substeps. Fluids split a frame into equal substeps up to
   `maxSubsteps` and drop the remainder.
 - Random is a stateless hash `randomWord(seed, sampleIndex, stream)`, the same rule on the CPU and the GPU (#213,
@@ -228,6 +228,27 @@ spawn place in the Play frame and frame N shows N engine deltas of motion.
   second zero-delta advance, x = n/60 after n frames), `--spawn-timing` (.NET fixture), and in the engines
   Unreal `Libera.Runtime.SpawnTiming`, Unity `LiberaSpawnTimingVerification`, Godot `spawn_timing_smoke`: CPU and
   GPU counts and positions right after Play and after each of the first three 1/60 s frames.
+
+## Warm-up (#419)
+
+**Rule: with an Effect Warmup of W seconds the effect shows at the engine's time t what it shows at t + W without one.**
+
+- **Package.** Header flag 262144: f64 seconds, u16 steps per second. A package without a warm-up has neither.
+- **Core.** The first advance starts the effect as always; `SpawnableHost::warmUp` then runs ordinary advances of one step each
+  until W is reached, in that same call. A step is the package's fixed step, else 1/rate; the last one may be shorter. From then on
+  the host adds W to the times the engine gives, and `timeSnapshot().realTime` takes it off again, so engines know nothing of it.
+- **During it** the owner, the game's values and the quality are those of the start, the time scale is 1, a freeze waits, Output
+  Signals and the host's Signal events are not queued, and Output Properties are published once at its end. The host is alone with
+  its own World Fields, in an effect world too: the world's time has not moved. The wind that its Fields leave
+  behind (Linger) goes into the world's grid once, at the next frame before that grid's step, to the nearest cell when the effect
+  does not stand at the Field origin.
+- **Not in it:** GPU particles and fluids, and the history of Trail ribbons, which the drawing side keeps per drawn frame.
+- **For GPU particles** an engine would have to dispatch each GPU program once per warm-up step before its first draw, with the
+  inputs of that step. The fixed step already does this for the steps of one frame: Core records the inputs per step
+  (`watchFixedStepValue`, `fixedStepTime`), but only for the last advance, and event readbacks come frames later.
+- **Groups** have none: an instance that runs ahead would need its own time in the host's queue of Delays, which has one clock.
+- **Tests:** `--warmup` (every bundled effect, alone and in an effect world), `liberafx_cpu_particle_stage_time_tests`,
+  `liberafx_spawnable_package_version_tests`, and the effect node test of each engine.
 
 ## Later
 

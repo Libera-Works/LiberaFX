@@ -19,7 +19,7 @@ Each frame the engine calls the effect with two numbers:
 Effect time is built from the change in **time**, multiplied by the effect's
 time scale. Nothing in the runtime caps a long frame: a one-second hitch is one
 one-second step. Fluids split a long frame into equal substeps up to their
-substep limit and drop the rest; warmup runs in 1/60 s chunks. An effect with a
+substep limit and drop the rest. An effect with a
 [fixed step](#fixed-step) instead runs whole steps of its own length.
 
 ### When the first particles appear {#start-step}
@@ -33,6 +33,26 @@ in every engine, at the same place, and move by the same amount each frame
 after it. In Unreal and Unity an effect that reads skinned-mesh sources runs its
 start step in the first frame instead, once the source has published its first
 pose.
+
+### Start as if it had already played: Effect Warmup {#effect-warmup}
+
+Smoke that already stands, rain that already falls: click empty space on the
+root and set **Effect Warmup** in the Inspector. With a warmup of 3 s the
+effect shows at any time what it shows 3 s later without one: the same
+particles, groups, Delays and Life Time.
+
+* **All of it runs in the first frame**, in steps of 1 / **Subdivisions (FPS)**,
+  or of the [fixed step](#fixed-step) when the effect has one. At most 1200
+  steps are allowed (20 s at 60). An effect with 900 CPU
+  particles needs about 3 ms for 3 s on a desktop PC.
+* **The game hears nothing of it.** Signals to the game that fall into the
+  warmup are not sent. The owner stands at its starting place, and the game's
+  values are those of the start. Fields of other effects are not felt yet.
+* **GPU particles and fluids are not warmed up.** They start at the beginning.
+  The Problems list names them. The same goes for the line of a **Trail** ribbon:
+  it remembers only the frames that were drawn, so it grows from the start.
+* A Spawnable Group has no warmup of its own, and an Effect node plays its
+  effect from the beginning.
 
 ## What is promised
 

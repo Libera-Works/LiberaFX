@@ -214,7 +214,6 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
     lastTime = time;
     if (queues) queues->stepStart = queues->pending.list.size();
     ownerPhase = vfx_runtime_detail::InstanceAccess::phase(root);
-    ownerPhase.time += warmupTimeNow; // the steps of a warm-up run before the owner's time does
     selectPhasePlans();
     // #92: the Draw Matrix World Fields map this system with (identity when unconnected or unreadable).
     if (drawRows)

@@ -646,7 +646,7 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
         }
         progress = true;
         for (auto index = std::size_t{};
-             index < state.program.gameIoPortCount(); ++index) {
+             !warmingUp && index < state.program.gameIoPortCount(); ++index) {
           auto port = ProgramGameIoPort{};
           if (!state.program.gameIoPort(index, port) ||
               port.kind !=
@@ -672,9 +672,10 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
           childGameEvents.push(event);
           break;
         }
-        result = appendEvent(SpawnableHostEventKind::Signal, signal.containerId,
-                             signal.instanceId, signal.time, signal.seed,
-                             signal.nodeId);
+        result = warmingUp ? Result::Ok
+                           : appendEvent(SpawnableHostEventKind::Signal, signal.containerId,
+                                         signal.instanceId, signal.time, signal.seed,
+                                         signal.nodeId);
         if (result != Result::Ok) {
           return fail(result);
         }

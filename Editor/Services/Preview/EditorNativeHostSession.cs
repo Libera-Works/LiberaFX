@@ -55,7 +55,6 @@ public sealed partial class EditorNativeHostSession : IDisposable
             _counted = true;
             Interlocked.Increment(ref _activeOwners);
             SupplyEngineMeshes();
-            RunRootWarmup();
         }
         catch { Dispose(); throw; }
     }
@@ -75,25 +74,6 @@ public sealed partial class EditorNativeHostSession : IDisposable
             var indices = Array.ConvertAll(preview.Indices, index => (uint)index);
             Check(Fn<SetMesh>("libera_spawnable_host_set_point_set_mesh")(_handle, identity, preview.Vertices,
                 (uint)preview.PointCount, indices, (uint)indices.Length));
-        }
-    }
-
-    private void RunRootWarmup()
-    {
-        var (fullSteps, stepDt, remainderDt, _) = Models.Graph.WarmupSettings.ComputeSchedule(
-            _package.WarmupTime, _package.WarmupFps);
-        if (fullSteps <= 0 && remainderDt <= 0) return;
-        var t = 0.0;
-        for (var i = 0; i < fullSteps; i++)
-        {
-            t += stepDt;
-            Advance(t, stepDt);
-            if (_finished) return;
-        }
-        if (remainderDt > 0)
-        {
-            t += remainderDt;
-            Advance(t, remainderDt);
         }
     }
 

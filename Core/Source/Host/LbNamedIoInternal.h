@@ -91,15 +91,16 @@ struct NamedIo::Impl {
     bool executing = false;
     bool dispatching = false;
     bool observerAttached = false;
-    std::uint32_t travellingCount : 30;
+    std::uint32_t travellingCount : 29;
     std::uint32_t growing : 1; // #376: growEvents
+    std::uint32_t silent : 1; // #419: setSilent
     std::uint32_t global : 1; // #290: this is a NamedIo::GlobalImpl (LbGlobalGameIoInternal.h)
     NamedIoIdentity identity{};
     std::array<double, 3> origin{};
     const NamedIoTravel* travelling = nullptr;
     const double* ownerPlace = nullptr;
 
-    explicit Impl(Instance& value) : instance(value), travellingCount(0), growing(0), global(0) {}
+    explicit Impl(Instance& value) : instance(value), travellingCount(0), growing(0), silent(0), global(0) {}
 
     // Room for `more` events; a host's queue grows, any other is full at its capacity.
     auto room(std::size_t more = 1) noexcept -> bool
@@ -148,6 +149,7 @@ struct NamedIo::Impl {
                 const named_io_detail::Port* valuePort = nullptr, const double* place = nullptr) noexcept
     {
         const auto& port = ports[index];
+        if (silent && port.kind == NamedIoKind::OutputSignal) return;
         const auto& layout = valuePort ? *valuePort : port;
         auto event = NamedIoEvent{};
         event.identity = identity;

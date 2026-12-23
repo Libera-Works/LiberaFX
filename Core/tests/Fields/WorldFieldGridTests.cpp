@@ -257,6 +257,67 @@ void windAroundTheReader()
         }
 }
 
+// #419: the wind of a warm-up goes into the world's grid. There it blows as it did, moved by whole cells, on top of what blows.
+void windOfAnotherGrid()
+{
+    constexpr auto dt = 1.0 / 60;
+    const auto blown = [&](const std::vector<std::string> &tags, double x) {
+        auto blast = wf::Definition{};
+        blast.kind = wf::Kind::PublishAttractor;
+        blast.publishTags = tags;
+        blast.radius = 5;
+        blast.strength = -6;
+        blast.linger = 1.5;
+        blast.offset = {x, 0.4, -1.2};
+        auto grid = wf::LingerGrid{1.0};
+        auto frame = wf::Frame{};
+        for (auto step = 0; step < 3; ++step)
+        {
+            frame.clear();
+            frame.addAttractor(1, blast, wf::kLbIdentity, step * dt);
+            frame.settle(&grid, dt);
+        }
+        return grid;
+    };
+    const auto sum = [](const wf::LingerGrid &world, const wf::LingerGrid &own, const wf::LingerGrid &other, const std::array<double, 3> &moved) {
+        auto blows = false;
+        for (const auto &tags : {kWind, kFire})
+            for (auto x = -30.5; x <= 30; x += 3)
+                for (auto y = -12.0; y <= 12; y += 3)
+                    for (auto z = -12.0; z <= 12; z += 3)
+                    {
+                        const double p[3] = {x, y, z}, q[3] = {x - moved[0], y - moved[1], z - moved[2]};
+                        double together[3]{}, a[3]{}, b[3]{};
+                        world.sample(wf::QueryMode::Any, tags, p, together);
+                        own.sample(wf::QueryMode::Any, tags, p, a);
+                        other.sample(wf::QueryMode::Any, tags, q, b);
+                        for (auto k = 0; k < 3; ++k)
+                        {
+                            LIBERAFX_CHECK(std::abs(together[k] - a[k] - b[k]) < 1e-3);
+                            blows = blows || (std::abs(a[k]) > 0.1 && std::abs(b[k]) > 0.1);
+                        }
+                    }
+        return blows;
+    };
+    const auto wind = blown(kWind, 1.5);
+    const std::array<double, 3> none = {0, 0, 0}, moved = {-7, 2, 3};
+    auto empty = wf::LingerGrid{1.0};
+    empty.add(wind, none);
+    LIBERAFX_CHECK(empty.size() == wind.size() && wind.size() > 0);
+    (void)sum(empty, wf::LingerGrid{1.0}, wind, none);
+    for (const auto &tags : {kFire, kWind}) // another tag set first, so the two grids number them differently
+    {
+        auto own = blown(tags, -3.0), world = own, other = wind;
+        world.add(other, {-7.3, 2.2, 2.9}); // to the nearest cell
+        const auto together = sum(world, own, other, moved);
+        LIBERAFX_CHECK(together == (tags == kWind));
+        world.step(dt);
+        own.step(dt);
+        other.step(dt);
+        (void)sum(world, own, other, moved);
+    }
+}
+
 // The Simulation Field's step with a bounds test at every read (docs/design/field-kinds.md).
 struct PlainSimulation final
 {
@@ -433,6 +494,7 @@ int main()
 {
     lingeringWind();
     windAroundTheReader();
+    windOfAnotherGrid();
     simulationFields();
     return 0;
 }

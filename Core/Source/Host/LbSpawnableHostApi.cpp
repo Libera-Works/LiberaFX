@@ -19,6 +19,15 @@
 namespace liberafx {
 using namespace spawnable_host_detail;
 
+void SpawnableHost::handOverWarmWind(world_field::LingerGrid &grid, const world_field::Frame &frame) {
+  auto &host = *impl_;
+  if (!host.warmWind) return;
+  host.warmWind = false;
+  const auto offset = host.fieldOffset(frame);
+  grid.add(*host.selfLinger, {offset[3], offset[7], offset[11]});
+  host.selfLinger->clear();
+}
+
 void SpawnableHost::captureWorldFields(world_field::Frame &frame, bool keepCollected) const {
   phase_timers::Scope capturePhase{phase_timers::Phase::FieldCapture};
   const auto &host = *impl_;

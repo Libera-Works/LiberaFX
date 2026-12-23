@@ -57,7 +57,7 @@ auto NamedIo::observeGlobalSignal(void* context, const std::uint8_t nodeId[16]) 
     for (const auto& output : impl.outputs)
     {
         if (std::memcmp(impl.ports[output.port].nodeId.data(), nodeId, 16) != 0) continue;
-        if (!impl.sent) return Result::Ok;
+        if (!impl.sent || impl.silent) return Result::Ok;
         auto event = GlobalSignalEvent{};
         event.id = output.id;
         event.sender = impl.sender;

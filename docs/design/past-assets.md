@@ -122,8 +122,8 @@ For each folder, `--past-assets`:
    unknown node. These fail the run even in update mode: a past asset is never recorded as broken.
 2. **Compile** with `SpawnableGroupPackage.Compile`. A compile error also fails in update mode.
 3. **Play** the package in the native preview runtime (`libera_spawnable_host_*`, the library the editor preview
-   uses): `advance(0, 0)`, the authored warmup in its own chunks, then frames of exactly 1/60 s
-   (time = warmup end + frame / 60, computed from the frame number, not accumulated).
+   uses): `advance(0, 0)` (which runs the Effect Warmup), then frames of exactly 1/60 s
+   (time = frame / 60, computed from the frame number, not accumulated).
 4. **Summarize** at 0.5, 1, 2 and 3 s: whether the root finished, live Spawnable instances per container, and for each
    CPU particle system in each scope (root, then every live instance as `<Spawnable>#<n>`) the particle count and
    position min / max / mean per axis, rounded to 4 decimals.

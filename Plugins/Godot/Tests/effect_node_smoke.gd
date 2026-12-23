@@ -5,6 +5,8 @@ extends SceneTree
 # own instance: both run the same CPU systems (two scopes each), both draw on their own side, and both end by themselves
 # (end when idle), after which the effect itself ends and its render state is released.
 # Then scope-life.lfxp (#369): the game hears the Signals of groups that begin and end in the steps that scope-life.txt says.
+# Then warmup.lfxp and warmup-none.lfxp (#419): an effect with an Effect Warmup of 210 steps has as many particles as
+# the same one without it has 210 steps later.
 
 
 func _initialize() -> void:
@@ -73,6 +75,11 @@ func run() -> void:
 	if not plays_scope_life(player):
 		return
 	player.stop()
+	var without := particle_counts(player, "warmup-none", 286)
+	var warmed := particle_counts(player, "warmup", 76)
+	if not check(without.size() == 286 and without.max() > 0 and warmed == without.slice(210),
+			"With a Warmup: %s, without it 210 steps later: %s" % [warmed, without.slice(210)]):
+		return
 	viewport.queue_free()
 	await process_frame
 	print("PASS: Godot Effect node: shared body, two instances, drawing and natural end")
@@ -110,6 +117,20 @@ func plays_scope_life(player: Variant) -> bool:
 		heard.clear()
 	player.signal_received.disconnect(listen)
 	return check(player.is_playing(), "With End automatically when idle off the effect waits")
+
+
+func particle_counts(player: Variant, package: String, steps: int) -> Array:
+	var folder := OS.get_environment("LIBERAFX_EFFECT_NODE_FIXTURE").get_base_dir()
+	if not check(player._play_package(FileAccess.get_file_as_bytes(folder.path_join(package + ".lfxp"))) == 0, package + ".lfxp plays"):
+		return []
+	player.set_process(false)
+	var counts := []
+	for step in range(steps):
+		if not check(player._advance(1.0 / 60.0 if step > 0 else 0.0) == 0, "Step %d of %s advances" % [step, package]):
+			return []
+		counts.append(int(player.get_statistics().cpu_particles))
+	player.stop()
+	return counts
 
 
 func capture(viewport: SubViewport) -> Image:

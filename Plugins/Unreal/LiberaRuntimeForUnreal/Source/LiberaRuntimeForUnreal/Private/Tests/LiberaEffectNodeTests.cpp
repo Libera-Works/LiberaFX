@@ -18,6 +18,8 @@
 // by --effect-node-fixtures) spawns two Effect nodes of one sample effect at x = -1.5 m and x = +1.5 m from On Start;
 // the package stores their template body once (header flag 8). Both must spawn as their own instances and draw (native
 // draws for two template instances), then end by themselves: the root finishes and every render object is released.
+// Then warmup.lfxp and warmup-none.lfxp (#419): an effect with an Effect Warmup of 210 steps has as many particles as the
+// same one without it has 210 steps later.
 // Where each instance draws is checked by the .NET --effect-node test and the Godot and Unity pixel checks.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaEffectNodeTest, "Libera.Runtime.EffectNode",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -93,6 +95,35 @@ bool FLiberaEffectNodeTest::RunTest(const FString&)
         effect->bRootFinished ? 1 : 0, effect->GetRenderObjectCount()));
     TestTrue(TEXT("Both instances end by themselves and then the effect ends"), effect->bRootFinished);
     TestEqual(TEXT("The ended effect releases every render object"), effect->GetRenderObjectCount(), 0);
+
+    const auto particleCounts = [&](const TCHAR* name, int32 steps)
+    {
+        auto counts = TArray<int64>{};
+        effect->Stop();
+        auto* played = NewObject<ULiberaSpawnableAsset>();
+        TArray<uint8> file;
+        if (!TestTrue(name, FFileHelper::LoadFileToArray(file, *FPaths::Combine(directory, FString(name) + TEXT(".lfxp"))) &&
+                played->SetPackageBytes(file) == ELiberaRuntimeResult::Ok)) return counts;
+        effect->Package = played;
+        if (!TestEqual(*FString::Printf(TEXT("Play %s: %s"), name, *effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok)) return counts;
+        for (auto frame = 0; frame < steps; ++frame)
+        {
+            if (frame != 0) step();
+            auto now = FLiberaEffectStatistics{};
+            effect->GetStatistics(now);
+            counts.Add(now.CpuParticles);
+        }
+        return counts;
+    };
+    const auto without = particleCounts(TEXT("warmup-none"), 286);
+    const auto warmed = particleCounts(TEXT("warmup"), 76);
+    auto same = without.Num() == 286 && warmed.Num() == 76 && FMath::Max(without) > 0;
+    for (auto frame = 0; same && frame < warmed.Num(); ++frame)
+    {
+        same = warmed[frame] == without[frame + 210];
+        if (!same) AddError(FString::Printf(TEXT("Step %d: %lld particles with a Warmup, %lld without it 210 steps later"), frame, warmed[frame], without[frame + 210]));
+    }
+    TestTrue(TEXT("A Warmup shows the particles of 210 steps later"), same);
     return true;
 }
 #endif

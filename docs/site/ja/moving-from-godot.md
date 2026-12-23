@@ -50,7 +50,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Amount | ↔ 別のやり方 | パーティクルの **Capacity**（固定。超えるとエラーで止まる）。 |
 | Lifetime | ✓ あり | Spawn の **Initialize Particle** 標準モジュール：Life の乱数、Size（± Size Random）、Color、Rotation の乱数、Inverse Mass を 1 つのノードで。[標準モジュール](cpu-particles.md#standard-modules) を参照。 |
 | One Shot / Explosiveness | ✓ あり | Emission グラフの **Initial Burst**（開始時に 1 回）か、Signal を入れる **Burst**。 |
-| Preprocess | ✓ あり | CPU Particle の **ウォームアップ時間 (秒)**、ルートの **Effect Warmup**。 |
+| Preprocess | ✓ あり | ルートの [Effect Warmup](time-and-determinism.md#effect-warmup)。エフェクト全体に働きます。CPU パーティクルだけが対象です。 |
 | Speed Scale | ↔ 別のやり方 | ゲームが自分の時間でエフェクトを進める（一時停止・スローも従う）。グラフの中にエフェクトごとの速さの設定はない。 |
 | Randomness / Seed | ✓ あり | パーティクルの **Seed**。同じグラフと Seed なら同じ結果（[時間と決定性](time-and-determinism.md)）。 |
 | Fixed FPS / Interpolate | ↔ 別のやり方 | エフェクトのルートの **固定ステップ**：30・60・120 Hz、既定はオフ（[固定ステップ](time-and-determinism.md#fixed-step)）。CPU・GPU パーティクルと流体が対象で、パーティクルは最後の 2 ステップの間を補間して描く（1 ステップ遅れ、ゲーム側で切れる）。流体は最後のステップを描く。 |

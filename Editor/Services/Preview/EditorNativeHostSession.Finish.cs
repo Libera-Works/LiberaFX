@@ -32,8 +32,17 @@ public sealed partial class EditorNativeHostSession
     internal List<double[]> CpuParticlePositions(Guid container, ulong instance, Guid system) =>
         [.. CpuParticles(container, instance, system).Select(values => values[..3])];
 
+    /// <summary>The same particles with all that identifies and draws them: id, position (3), colour (4), size (2).</summary>
+    internal List<double[]> CpuParticleRecords(Guid container, ulong instance, Guid system) => ReadCpuParticles(container, instance, system,
+        values => [BitConverter.ToUInt64(System.Runtime.InteropServices.MemoryMarshal.AsBytes(values)), .. values[2..11].ToArray().Select(value => (double)value)]);
+
     /// <summary>The same particles with their colour: position (3), colour (4).</summary>
-    internal List<double[]> CpuParticles(Guid container, ulong instance, Guid system)
+    internal List<double[]> CpuParticles(Guid container, ulong instance, Guid system) => ReadCpuParticles(container, instance, system,
+        values => [.. values[2..9].ToArray().Select(value => (double)value)]);
+
+    private delegate double[] Particle(ReadOnlySpan<float> snapshot);
+
+    private List<double[]> ReadCpuParticles(Guid container, ulong instance, Guid system, Particle one)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         const int page = 256, stride = 12; // floats of a LiberaCpuParticleSnapshot; the position is at 2
@@ -44,7 +53,7 @@ public sealed partial class EditorNativeHostSession
             if (Fn<ScopedRead>("libera_spawnable_host_scoped_cpu_particle_read")(_handle, Id(container), instance, Id(system), (uint)result.Count,
                     values, 0, page, out read) != 0) return result;
             for (var index = 0; index < read; index++)
-                result.Add([.. values.AsSpan(index * stride + 2, 7).ToArray().Select(value => (double)value)]);
+                result.Add(one(values.AsSpan(index * stride, stride)));
         }
         return result;
     }

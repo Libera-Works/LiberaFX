@@ -699,11 +699,10 @@ struct System final : ProgramTraits {
     // CPU Particle's Seed setting.
     std::uint32_t authoredSeed = 0;
     std::uint32_t capacity = 0, seed = 0, queueCapacity = 0, burst = 0, emissionComponent = 0, customCount = 0, rateComponent = 0;
-    double rate = 0, warmupTime = 0, warmupRemaining = 0, remainder = 0, lastTotal = 0, lastTime = -1, stepDelta = 0;
+    double rate = 0, remainder = 0, lastTotal = 0, lastTime = -1, stepDelta = 0;
     double frameDelta = 0;
     double realTime = 0, realDelta = 0;
     double ownerRealAge = 0;  // #389: Instance Age's real output, of the owner
-    double warmupTimeNow = 0; // how far a warm-up has run; 0 outside of it
     // #316: the phase of the effect or Spawnable instance this system belongs to and its time (#389), as of this step.
     vfx_runtime_detail::OwnerPhase ownerPhase{};
     std::uint32_t initialBurst = 0;

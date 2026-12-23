@@ -41,7 +41,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Feature | Status | In LIBERA FX |
 |---|---|---|
 | Duration, Looping | ↔ Different way | A **Spawnable Group** with **Life Time**, or Emitter Rate 0 and **End automatically when idle**. |
-| Prewarm | ✓ Same idea | **Warmup time (s)** on the CPU Particle, **Effect Warmup** on the root. |
+| Prewarm | ✓ Same idea | [Effect Warmup](time-and-determinism.md#effect-warmup) on the root, for the whole effect. CPU particles only. |
 | Start Delay | ✓ Same idea | **Delay** node before the particle's start Signal. |
 | Start Lifetime / Speed / Size / Rotation / Color | ✓ Same idea | **Initialize Particle** standard module in Spawn: random Life, Size (± Size Random), Color, random Rotation and Inverse Mass in one node. See [Standard modules](cpu-particles.md#standard-modules). |
 | Gravity Modifier | ✓ Same idea | **Gravity Force** standard module, into **Integrate Motion**. |

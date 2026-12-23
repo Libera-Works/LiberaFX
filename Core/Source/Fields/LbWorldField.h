@@ -601,6 +601,9 @@ class LingerGrid final
     double cell() const noexcept { return cell_; }
     std::size_t size() const noexcept { return cells_; } // cells that hold wind
     void clear() noexcept;
+    // #419: the wind of another grid on top of this one's. offset: where the other's origin is in this grid's space, to
+    // the nearest cell.
+    void add(const LingerGrid &other, const std::array<double, 3> &offset);
     // Fades and spreads every cell over dt seconds.
     void step(double dt);
     // Steers the cells within a published Field's reach toward its push within about

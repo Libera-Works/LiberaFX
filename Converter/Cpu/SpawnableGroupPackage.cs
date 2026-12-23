@@ -38,9 +38,6 @@ public sealed record SpawnableTemplate(Guid ContainerId, Guid SignalTypeId, byte
     public byte[] CpuPrograms { get; init; } = [];
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool DynamicEmissionKeepAlive { get; init; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public double WarmupTime { get; init; }
-    public int WarmupFps { get; init; } = WarmupSettings.DefaultFps;
     // #180: an Effect node's template ends naturally once idle, like an effect root with End automatically when idle.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool EndWhenIdle { get; init; }
@@ -180,6 +177,17 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         IRenderResourceBindingContext? resourceContext = null, VfxCompileOptions? options = null) =>
         CompileCore(graph, includePreviewSignalKeys, resourceContext, options);
 
+    private static void RefuseGroupWarmup(GraphSnapshot graph)
+    {
+        foreach (var node in graph.Nodes)
+        {
+            if (node.ChildGraph is not { } child) continue;
+            if (node.Kind == GraphNodeKind.SpawnableGroup && child.WarmupTime > 0 && EffectNodeSchema.Read(node) is null)
+                throw new InvalidDataException($"Spawnable '{node.Name}' has a Warmup of its own, which nothing runs. Set it to 0, or use the Effect Warmup.");
+            RefuseGroupWarmup(child);
+        }
+    }
+
     private static SpawnableGroupPackage CompileCore(GraphSnapshot graph, bool includePreviewSignalKeys,
         IRenderResourceBindingContext? resourceContext, VfxCompileOptions? options)
     {
@@ -191,6 +199,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         // #217: an engine export names each resource by the engine asset it is bound to.
         var dependencies = PackageDependency.From(graph,
             resourceContext is LiberaFx.Services.Assets.ResourceIdentityRenderContext context ? context.EngineIdentity : null);
+        // #419: the whole effect has a warm-up, a group has none. An Effect node plays its effect from the beginning.
+        WarmupSettings.RequireSteps(graph.WarmupTime, graph.WarmupFps, graph.FixedStepRate);
+        RefuseGroupWarmup(graph);
         graph = PreviewMotionGraph.Strip(graph); // #187: it moves the preview and is no part of the effect
         // #147: root-only; read before the lowering passes rebuild the root snapshot.
         var fixedStep = (Rate: graph.FixedStepRate, MaxSteps: graph.FixedStepMaxSteps);
@@ -527,8 +538,6 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                     GpuLifetime = gpuLifetime,
                     OnDestroyNodeId = onDestroy.SingleOrDefault()?.Id,
                     DynamicEmissionKeepAlive = KeepsAlive(childBuild, gpuLifetime) || HasDynamicEmission(childBuild.CpuPrograms, childBuild.RenderConfiguration, childBuild.Graph),
-                    WarmupTime = child.WarmupTime,
-                    WarmupFps = child.WarmupFps,
                     EndWhenIdle = endWhenIdle.Contains(node.Id),
                     Seed = groupSeeds.TryGetValue(node.Id, out var groupSeed) ? groupSeed : null,
                     OwnFields = OwnFields(node.Id),

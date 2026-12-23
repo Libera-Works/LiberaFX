@@ -97,7 +97,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
             OnPropertyChanged(nameof(RootWarmupSummary));
         }
     }
-    public string RootWarmupSummary => WarmupSettings.FormatSummary(_graph.WarmupTime, _graph.WarmupFps);
+    public string RootWarmupSummary => WarmupSettings.FormatSummary(_graph.WarmupTime, _graph.WarmupFps, _graph.FixedStepRate);
 
     // #97 target engines (docs/design/engine-resources.md): every resource slot holds one asset per target engine.
     // One check box per known engine (Editor/Assets/Engines plus the data root's Engines folder).
@@ -115,6 +115,8 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
 
     public bool ShowSpawnableWarmupSettings => _node is not null && _node.Definition.Kind == GraphNodeKind.SpawnableGroup;
     public bool CanEditSpawnableWarmup => ShowSpawnableWarmupSettings && !_graph.IsReadOnly && !_node!.IsLocked;
+    // #419: a group has no warm-up of its own; one that a file still has is shown until it is 0.
+    public bool HasSpawnableWarmup => ShowSpawnableWarmupSettings && !_node!.IsEffectNode && _node.ChildGraph?.WarmupTime > 0;
     public string SpawnableWarmupTime
     {
         get => (_node?.ChildGraph?.WarmupTime ?? 0).ToString("0.###", CultureInfo.InvariantCulture);
@@ -130,31 +132,9 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
             try { _graph.SetSpawnableWarmup(node, parsed, node.ChildGraph?.WarmupFps ?? WarmupSettings.DefaultFps); }
             catch (InvalidDataException ex) { _graph.ReportStatus(ex.Message); }
             OnPropertyChanged(nameof(SpawnableWarmupTime));
-            OnPropertyChanged(nameof(SpawnableWarmupSummary));
+            OnPropertyChanged(nameof(HasSpawnableWarmup));
         }
     }
-    public string SpawnableWarmupFps
-    {
-        get => (_node?.ChildGraph?.WarmupFps ?? WarmupSettings.DefaultFps).ToString(CultureInfo.InvariantCulture);
-        set
-        {
-            if (!CanEditSpawnableWarmup || _node is not { } node) return;
-            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
-            {
-                _graph.ReportStatus("Warmup FPS must be an integer (1..240).");
-                OnPropertyChanged(nameof(SpawnableWarmupFps));
-                return;
-            }
-            try { _graph.SetSpawnableWarmup(node, node.ChildGraph?.WarmupTime ?? 0, parsed); }
-            catch (InvalidDataException ex) { _graph.ReportStatus(ex.Message); }
-            OnPropertyChanged(nameof(SpawnableWarmupFps));
-            OnPropertyChanged(nameof(SpawnableWarmupSummary));
-        }
-    }
-    public string SpawnableWarmupSummary => WarmupSettings.FormatSummary(
-        _node?.ChildGraph?.WarmupTime ?? 0,
-        _node?.ChildGraph?.WarmupFps ?? WarmupSettings.DefaultFps);
-    public IRelayCommand<string> SetSpawnableWarmupFpsCommand { get; }
     public bool IsPinned => _pinnedNode is not null;
     public bool CanTogglePin => IsPinned || (_node is not null && _graph.Nodes.Contains(_node));
     public EditorIcon InspectorPinIcon => IsPinned ? EditorIcon.Lock : EditorIcon.Unlock;
@@ -312,10 +292,6 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         SetRootWarmupFpsCommand = new RelayCommand<string>(fps =>
         {
             if (fps is not null) RootWarmupFps = fps;
-        });
-        SetSpawnableWarmupFpsCommand = new RelayCommand<string>(fps =>
-        {
-            if (fps is not null) SpawnableWarmupFps = fps;
         });
         _activeGraph.PropertyChanged += OnActiveGraphChanged;
         InspectorPluginService.Shared.DefaultsChanged += OnInspectorDefaultsChanged;
@@ -730,8 +706,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(ShowSpawnableWarmupSettings));
         OnPropertyChanged(nameof(CanEditSpawnableWarmup));
         OnPropertyChanged(nameof(SpawnableWarmupTime));
-        OnPropertyChanged(nameof(SpawnableWarmupFps));
-        OnPropertyChanged(nameof(SpawnableWarmupSummary));
+        OnPropertyChanged(nameof(HasSpawnableWarmup));
         RaiseRenderViewChanged();
         RaiseRenderGraphOrientationChanged();
         OnPropertyChanged(nameof(IsPinned));

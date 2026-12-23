@@ -321,6 +321,7 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count, double world
             if (frames[i].host->costTimingSink()) ++timedHosts;
         }
         const auto settleStart = timedHosts ? cost_timing::now() : 0;
+        for (auto i = std::size_t{}; i < count; ++i) frames[i].host->handOverWarmWind(impl.linger, impl.fieldFrame);
         impl.fieldFrame.settle(&impl.linger, worldDelta);
         if (timedHosts)
         {

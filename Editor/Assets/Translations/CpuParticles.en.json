@@ -191,7 +191,6 @@
   "Cpu.Parameter.Seed": "Seed",
   "Cpu.Parameter.Rate": "Default particles / second",
   "Cpu.Parameter.Burst": "Initial burst",
-  "Cpu.Parameter.WarmupTime": "Warmup time (s)",
   "Cpu.Parameter.Queue": "Event queue size",
   "Cpu.Help.Container": "Simulates a bounded CPU particle pool. Open Spawn and Update child graphs; ordinary CPU values and Signals run separately for each particle. Requires the matching updated SDK.",
   "Cpu.Help.Stage": "Edit this CPU particle stage as an ordinary graph. Spawn runs once at birth; Update runs once per simulation step. Attribute readers sample the stage input state; chain Signal setters to change attributes.",

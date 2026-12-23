@@ -63,7 +63,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Set Velocity Random / from Direction & Speed | ✓ あり | **Add Velocity** 標準モジュール（Direction のまわりのコーン、ランダムな速さ）、外向きの速さは **Add Velocity from Point**。エミッターの向きには **方向を変換** で合わせる。[標準モジュール](cpu-particles.md#standard-modules) を参照。 |
 | Inherit source velocity | ✓ あり | Spawn の **Inherit Velocity** 標準モジュール（Amount）。追いかけ続けるには Update の **Emitter 追従 (Follow Emitter)**。 |
 | Local / World space | ↔ 別のやり方 | パーティクルはエフェクトの空間で動く。**Emitter Matrix** に変換をつなぎ、Update に **Emitter 追従 (Follow Emitter)** を足すとエミッターと一緒に動く。 |
-| Prewarm | ✓ あり | CPU Particle の **ウォームアップ時間 (秒)**、ルートの **Effect Warmup**。 |
+| Prewarm | ✓ あり | ルートの [Effect Warmup](time-and-determinism.md#effect-warmup)。エフェクト全体に働きます。CPU パーティクルだけが対象です。 |
 | Capacity | ✓ あり | パーティクルの **Capacity**（固定。超えるとエラーで止まる）。 |
 | Random seed | ✓ あり | パーティクルの **Seed**。同じグラフと Seed なら同じ結果（[時間と決定性](time-and-determinism.md)）。 |
 

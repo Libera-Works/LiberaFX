@@ -667,6 +667,16 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
             if (package.groupNames.size() == package.templates.size()) return Result::InvalidBinary; // no name at all
             package.groupNames.shrink_to_fit();
         }
+        // #419: the effect's warm-up, present only with its header flag (never 0 s).
+        if (headerFlags & kLbPackageHeaderWarmup)
+        {
+            if (!reader.readF64(package.warmupTime) || !reader.readU16(package.warmupRate) ||
+                !std::isfinite(package.warmupTime) || package.warmupTime <= 0 || package.warmupRate < 1 ||
+                package.warmupRate > kLbWarmupMaxRate ||
+                package.warmupTime * (package.fixedStepRate ? package.fixedStepRate : package.warmupRate) >
+                    kLbWarmupMaxSteps + 1e-6)
+                return Result::InvalidBinary;
+        }
         // #141: the saved asset's identity closes the package when the header flag says so (never all zero).
         if (headerFlags & kLbPackageHeaderAssetId)
         {

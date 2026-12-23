@@ -405,6 +405,7 @@ internal static class EffectNodeTests
         File.WriteAllBytes(Path.Combine(directory, LiberaFx.Tests.ScopeLifeFixture.File),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(LiberaFx.Tests.ScopeLifeFixture.Graph())));
         File.WriteAllText(Path.Combine(directory, LiberaFx.Tests.ScopeLifeFixture.Script), LiberaFx.Tests.ScopeLifeFixture.Text.ReplaceLineEndings("\n") + "\n");
+        LiberaFx.Tests.WarmupTests.WriteFixtures(directory);
     }
 
     private static (GraphSnapshot Graph, GraphNodeSnapshot Left, GraphNodeSnapshot Right) SharedGraph(string folder, double offset)

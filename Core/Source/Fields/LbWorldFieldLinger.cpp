@@ -50,6 +50,52 @@ void LingerGrid::clear() noexcept
     cells_ = 0;
 }
 
+void LingerGrid::add(const LingerGrid &other, const std::array<double, 3> &offset)
+{
+    std::int64_t shift[3];
+    for (auto k = 0; k < 3; ++k) shift[k] = static_cast<std::int64_t>(std::floor(offset[k] / cell_ + 0.5));
+    auto all = rows_;
+    for (const auto &from : other.rows_)
+    {
+        const auto tags = intern(other.tagSets_[from.key.tags()]);
+        for (auto cell = 0; cell < kRowCells; ++cell)
+        {
+            if (!(from.tau[cell] > 0)) continue;
+            const auto x = from.key.row() * kRowCells + cell + shift[0], along = floorDiv(x, kRowCells);
+            const auto key = Key::of(tags, from.key.z() + shift[2], from.key.y() + shift[1], along);
+            if (all.empty() || !(all.back().key == key))
+            {
+                all.push_back(Row{});
+                all.back().key = key;
+            }
+            const auto slot = static_cast<std::size_t>(x - along * kRowCells);
+            for (auto k = 0; k < 3; ++k) all.back().v[k][slot] += from.v[k][cell];
+            all.back().tau[slot] = std::max(all.back().tau[slot], from.tau[cell]);
+            if ((from.held >> cell) & 1u) all.back().held |= 1u << slot;
+        }
+    }
+    std::stable_sort(all.begin(), all.end(), [](const Row &a, const Row &b) { return a.key < b.key; });
+    next_.clear();
+    cells_ = 0;
+    for (const auto &row : all)
+    {
+        if (next_.empty() || !(next_.back().key == row.key))
+            next_.push_back(row);
+        else
+        {
+            auto &out = next_.back();
+            for (auto cell = 0; cell < kRowCells; ++cell)
+            {
+                for (auto k = 0; k < 3; ++k) out.v[k][cell] += row.v[k][cell];
+                out.tau[cell] = std::max(out.tau[cell], row.tau[cell]);
+            }
+            out.held |= row.held;
+        }
+    }
+    for (const auto &row : next_) cells_ += static_cast<std::size_t>(std::count_if(row.tau, row.tau + kRowCells, [](double tau) { return tau > 0; }));
+    rows_.swap(next_);
+}
+
 void LingerGrid::step(double dt)
 {
     if (!(dt > 0) || rows_.empty()) return;

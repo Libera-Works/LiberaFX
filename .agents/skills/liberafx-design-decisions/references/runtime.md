@@ -59,6 +59,15 @@
 - **GPU ribbons between two steps**: links and trail history from the last step, values from the drawn particles, one Build kernel, built once per drawn frame (#277, 2026-12-23). Published ribbons stay simulation data, built after each step. Differences from CPU ribbons that stay are listed in `docs/design/time-determinism.md`.
 - Camera cuts and owner switches (teleport, bone change) are a **generic owner-discontinuity signal** from Game I/O, handled by ordinary graph nodes (kill, offset by delta, prefill), not a per-effect policy enum (#128, 2026-12-11).
 
+## Effect Warmup (#419, decided 2026-12-24 while the user slept, on their list to confirm)
+
+- **An effect with an Effect Warmup of W seconds shows at t what it shows at t + W without one.** The whole effect runs ahead, in Core, in its first frame. *Why:* the user moved the warm-up from the particle to the effect on 2026-12-02, but the package never carried it, so only the editor's preview had it. One warm-up for everything is exact; one per particle system cannot be (sub-emitters, Point Sets).
+- **The old Warmup of a CPU Particle is gone**, with its code in Core. Its 8 bytes in the package are reserved and 0.
+- **Nothing reaches the game during it**: no Signals, and Output Properties once at its end. *Why:* it lies in the past; its sounds would all come at once. The owner and the game's values are those of the start.
+- **A Spawnable Group has no warm-up of its own**: a value above 0 is refused with a message. An Effect node plays its effect from the beginning. *Why:* an instance that runs ahead needs a clock of its own in the host's one queue of Delays.
+- **GPU particles and fluids start at the beginning** in this version; the Problems list names them. What an engine would have to do is in `docs/design/time-determinism.md`.
+- At most 1200 steps, refused above that and never cut short in silence.
+
 ## Instance game tags and time source (#289, user 2026-12-17)
 
 - **No layers, no named clocks, no clock table in Core.** Core advances an instance by the delta it is given. The time source is an engine-runtime setting per component, in each engine's words: Unity scaled vs unscaled time (`useUnscaledTime` style); Godot the node's `process_mode` + ignore `Engine.time_scale`; Unreal `bTickEvenWhenPaused` + game delta (Global / Custom Time Dilation) vs Use Real Time (real delta, and it ticks through the pause). Authoring and package do not change for time. Design: `docs/design/instance-tags-and-time.md`.

@@ -182,6 +182,67 @@ auto SpawnableHost::advanceImpl(double at, double delta, bool effectWorld, bool 
   if (impl_->failure == Result::Ok && !impl_->operationActive && impl_->gameMustRead()) { // #376
     return Result::QueueRejected;
   }
+  auto &host = *impl_;
+  if (host.warmedTicks != 0 && !allSteps && std::isfinite(at) && at >= 0)
+    at = ticks::secondsFromTicks(ticks::ticksFromSeconds(at) + host.warmedTicks);
+  if (!host.warmupLeft()) return advanceFrameImpl(at, delta, effectWorld, allSteps);
+  return warmUp(at, delta, effectWorld, allSteps);
+}
+
+auto SpawnableHost::Impl::warmupTicks() const noexcept -> std::uint64_t {
+  return ticks::ticksFromSeconds(packageData.warmupTime);
+}
+
+// #419 (docs/design/time-determinism.md, "Warm-up"): the first advance starts the effect as always, then runs the
+// warm-up in steps like those of play, so at the engine's time t the effect is where it is at t + warm-up without one.
+// The owner, the game's values and the quality are those of the start, the time scale is 1 and nothing is sent out.
+auto SpawnableHost::warmUp(double at, double delta, bool effectWorld, bool allSteps) -> Result {
+  auto &host = *impl_;
+  struct Quiet final {
+    Impl &host;
+    explicit Quiet(Impl &value) : host(value) { set(true); }
+    ~Quiet() { set(false); }
+    void set(bool value) noexcept {
+      host.warmingUp = value;
+      if (host.gameIo) host.gameIo->setSilent(value);
+    }
+  };
+  struct Plain final {
+    Impl &host;
+    double scale;
+    bool frozen;
+    explicit Plain(Impl &value) : host(value), scale(value.timeScale), frozen(value.gameFrozen) {
+      host.timeScale = 1;
+      host.gameFrozen = false;
+    }
+    ~Plain() { host.timeScale = scale; host.gameFrozen = frozen; }
+  };
+  auto result = Result::Ok;
+  {
+    const auto quiet = Quiet{host};
+    result = advanceFrameImpl(at, delta, effectWorld, allSteps);
+    const auto plain = Plain{host};
+    const auto rate = host.packageData.fixedStepRate ? host.packageData.fixedStepRate : host.packageData.warmupRate;
+    const auto step = ticks::kLbTicksPerSecond / rate;
+    // Work that waits (QueueRejected) goes on at the same time, as when an engine calls again.
+    constexpr auto kLbRetries = 64;
+    while (result == Result::Ok && host.warmupLeft() && !host.rootScope.finished && !host.rootScope.stopped &&
+           !host.rootScope.forced) {
+      const auto ticks = std::min<std::uint64_t>(step, host.warmupTicks() - host.warmedTicks);
+      const auto clock = host.packageData.fixedStepRate ? host.fixedInputTicks : host.realTicks;
+      const auto next = ticks::secondsFromTicks(clock + ticks), seconds = ticks::secondsFromTicks(ticks);
+      host.warmedTicks += ticks;
+      result = Result::QueueRejected;
+      for (auto attempt = 0; result == Result::QueueRejected && attempt < kLbRetries; ++attempt)
+        result = advanceFrameImpl(next, seconds, effectWorld, true);
+    }
+  }
+  host.warmWind = effectWorld && host.selfLinger && host.selfLinger->size() != 0;
+  if (result == Result::Ok && host.gameIo && !host.rootScope.finished && !host.rootScope.forced) result = host.gameIo->publishProperties();
+  return result;
+}
+
+auto SpawnableHost::advanceFrameImpl(double at, double delta, bool effectWorld, bool allSteps) -> Result {
   phase_timers::Scope advancePhase{phase_timers::Phase::HostAdvance};
   const auto costAdvance = cost_timing::Advance{impl_->costTiming.get()}; // #271
   impl_->valuedSignalFirings = 0; // #196: the per-frame cap counts from each advance.
@@ -312,7 +373,8 @@ auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -
     SpawnableHost *owner = nullptr;
     ~SelfFields() { if (owner) owner->bindWorldFields(nullptr); }
   } selfFields;
-  if (!effectWorld && usesWorldFields()) {
+  // A warm-up runs before the world's time does, so there too the effect is alone with its own Fields (#419).
+  if ((!effectWorld || host.warmingUp) && usesWorldFields()) {
     const auto costScope = cost_timing::Scope{cost_timing::Section::FieldTopology}; // #271
     const auto costPart = cost_timing::PartScope{cost_timing::Part::WorldFields}; // #298
     try {

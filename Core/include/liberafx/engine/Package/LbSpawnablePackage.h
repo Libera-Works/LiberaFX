@@ -202,13 +202,15 @@ inline constexpr std::uint32_t kLbPackageHeaderGroupNames = 16384u;
 inline constexpr std::uint32_t kLbPackageHeaderSeedShared = 32768u;
 inline constexpr std::uint32_t kLbPackageHeaderSeedTrulyRandom = 65536u;
 inline constexpr std::uint32_t kLbPackageHeaderTakesShared = 131072u;
+// #419: header flag: the effect's warm-up (f64 seconds, u16 steps per second) after the group names.
+inline constexpr std::uint32_t kLbPackageHeaderWarmup = 262144u;
 // Every header flag this build reads; a package with another one is refused.
 inline constexpr std::uint32_t kLbPackageHeaderKnown = kLbPackageHeaderAssetId | kLbPackageHeaderFixedStep |
     kLbPackageHeaderTemplateEndWhenIdle | kLbPackageHeaderTemplateBodies | kLbPackageHeaderDependencies |
     kLbPackageHeaderSeeds | kLbPackageHeaderLibraries | kLbPackageHeaderCostWeight | kLbPackageHeaderInstanceMatrix |
     kLbPackageHeaderRootGpuLifetime | kLbPackageHeaderGlobalGameIo | kLbPackageHeaderTemplateLife |
     kLbPackageHeaderRootLife | kLbPackageHeaderValueRoutes | kLbPackageHeaderGroupNames | kLbPackageHeaderSeedShared |
-    kLbPackageHeaderSeedTrulyRandom | kLbPackageHeaderTakesShared;
+    kLbPackageHeaderSeedTrulyRandom | kLbPackageHeaderTakesShared | kLbPackageHeaderWarmup;
 
 // #416: where an effect's seed comes from when its placement gives none.
 enum class SeedSource : std::uint8_t { Fixed = 0, Shared = 1, TrulyRandom = 2 };
@@ -271,6 +273,9 @@ struct SpawnablePackageDependency final {
 inline constexpr std::uint16_t kLbFixedStepRates[] = {30, 60, 120};
 inline constexpr std::uint8_t kLbFixedStepMaxStepsLimit = 16;
 inline constexpr std::uint8_t kLbFixedStepDefaultMaxSteps = 4;
+// #419: the most steps a warm-up may take, all in the effect's first frame (WarmupSettings.MaxSteps in the editor).
+inline constexpr std::uint32_t kLbWarmupMaxSteps = 1200;
+inline constexpr std::uint16_t kLbWarmupMaxRate = 240;
 
 // #215/#244 (docs/design/shared-libraries.md §5.3): one soft Point Set library slot. The package names the content key
 // of the library it was built with; the engine binds any .lfxpts file of the same shape (output name and point kind)
@@ -301,6 +306,10 @@ struct SpawnablePackage final {
     // time, at most fixedStepMaxSteps (1-16) per advance; time beyond that is dropped.
     std::uint16_t fixedStepRate = 0;
     std::uint8_t fixedStepMaxSteps = 0;
+    // #419: the seconds of effect time run in the first advance (0 = none), in steps of 1/warmupRate s, or of the fixed
+    // step when the effect has one.
+    std::uint16_t warmupRate = 0;
+    double warmupTime = 0;
     // #416: the effect's own seed, which its root starts with until the game gives another (0 unless one is typed), and
     // where the engine is to take another one from at the start of a play.
     std::uint32_t seed = 0;

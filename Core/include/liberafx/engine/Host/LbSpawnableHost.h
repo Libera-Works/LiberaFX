@@ -35,7 +35,7 @@ struct SpawnableCostTiming
     std::uint64_t totalNs = 0;         // the advances, whole (the rest: total minus the sections)
     std::uint64_t frames = 0;          // advances counted
 };
-namespace world_field { class Frame; }
+namespace world_field { class Frame; class LingerGrid; }
 
 namespace host { struct ParameterDeltaUpdate; }
 
@@ -275,6 +275,8 @@ public:
     // keepCollected (#290): a host that may read this one's GPU sources is held and does not bind this frame, so what
     // it took last time stays reported.
     void captureWorldFields(world_field::Frame& frame, bool keepCollected = false) const;
+    // #419: the wind that this effect's Fields left behind in its warm-up goes into the world's grid, once.
+    void handOverWarmWind(world_field::LingerGrid& grid, const world_field::Frame& frame);
     void bindWorldFields(world_field::Frame* frame);
     [[nodiscard]] auto usesWorldFields() const noexcept -> bool;
     // #175: a CPU particle system of this effect or its spawned instances reads the scene depth.
@@ -642,6 +644,8 @@ private:
     // kLbFrameHold: nothing is simulated and no step is reported; owner-attached draws follow the owner.
     Result holdForEffectWorld() noexcept;
     Result advanceImpl(double at, double delta, bool effectWorld, bool allSteps = false);
+    Result advanceFrameImpl(double at, double delta, bool effectWorld, bool allSteps);
+    Result warmUp(double at, double delta, bool effectWorld, bool allSteps);
     Result advanceStepImpl(double at, double delta, bool effectWorld);
     Result advanceFixedImpl(double at, double delta, bool effectWorld, bool allSteps);
     Result stopImpl();

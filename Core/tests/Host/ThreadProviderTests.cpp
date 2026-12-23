@@ -43,7 +43,7 @@ struct Effect final {
     std::uint64_t weight = 0; // §6b: the compiler's weight from <fixture>.weight (0 = built in, none)
 };
 // A CPU system with empty Spawn/Update programs (the layout CpuParticleTests' payload() writes).
-auto built(std::uint32_t capacity, std::uint32_t burst, double rate, double life) -> Effect
+auto built(std::uint32_t capacity, std::uint32_t burst, double rate) -> Effect
 {
     using Bytes = std::vector<std::uint8_t>;
     const auto u32 = [](Bytes& bytes, std::uint32_t value) {
@@ -65,7 +65,7 @@ auto built(std::uint32_t capacity, std::uint32_t burst, double rate, double life
     u32(bytes, 32);
     number(bytes, rate);
     u32(bytes, burst);
-    number(bytes, life);
+    number(bytes, 0); // reserved
     bytes.resize(bytes.size() + 16, 0);
     u32(bytes, 0);
     u32(bytes, 0);
@@ -313,10 +313,10 @@ int main(int argc, char** argv)
         else
         {
             // Sizes like the fixtures': a steady stream, bursts, and two big systems.
-            effects.push_back(built(100, 10, 60, 1.5));
-            effects.push_back(built(512, 50, 300, 1.7));
-            effects.push_back(built(1000, 100, 600, 1.6));
-            effects.push_back(built(10000, 1000, 6000, 1.6));
+            effects.push_back(built(100, 10, 60));
+            effects.push_back(built(512, 50, 300));
+            effects.push_back(built(1000, 100, 600));
+            effects.push_back(built(10000, 1000, 6000));
         }
         auto kinds = std::vector<std::size_t>(120, 0);
         for (auto index = std::size_t{}; index < kinds.size(); ++index)

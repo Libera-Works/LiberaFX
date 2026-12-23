@@ -128,6 +128,7 @@ Result SpawnableHost::Impl::resetUserInputsForPoolReuse() noexcept
     (void)host.publishOrigin();
     host.selfFieldFrame.reset();
     host.selfLinger.reset();
+    host.warmWind = false;
     host.boneSlots.clear(); // #165
     if (!host.pointSetMeshes->sets.empty())
     {
@@ -212,7 +213,7 @@ Result SpawnableHost::resetForPoolReuse() noexcept
     host.pendingForceEvents.clear();
     host.retiredCpuEvents.clear(); host.scheduledRoutes.clear();
     host.time=-1; host.rootScope={}; host.frameDelta=0;
-    host.realElapsed=host.effectElapsed=host.realFrameDelta=0; host.realTicks=host.effectTicks=0; host.timeScale=host.tickScale=1; host.scaledRealTicks=host.scaledEffectTicks=0; host.fixedInputTicks=host.fixedPendingTicks=host.fixedDroppedTicks=0; host.fixedInputDelta=0; host.fixedStepsLast=0; host.fixedStarted=false; host.fixedStepValues.clear(); host.fixedStepTimes.clear();
+    host.realElapsed=host.effectElapsed=host.realFrameDelta=0; host.realTicks=host.effectTicks=0; host.timeScale=host.tickScale=1; host.scaledRealTicks=host.scaledEffectTicks=0; host.fixedInputTicks=host.fixedPendingTicks=host.fixedDroppedTicks=0; host.fixedInputDelta=0; host.fixedStepsLast=0; host.fixedStarted=false; host.warmedTicks=0; host.fixedStepValues.clear(); host.fixedStepTimes.clear();
     host.renderInterpolation=kLbRenderInterpolationDefault; // #250: the next user starts from the default
     host.coordinateBasis={}; host.quality={}; host.retiredDrops={}; host.resetStatistics();
     host.nextToken=host.nextScopeTag=1; host.currentOwnerTag=0;

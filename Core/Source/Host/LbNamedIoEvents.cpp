@@ -176,6 +176,8 @@ auto NamedIo::popEvent(NamedIoEvent& out) noexcept -> bool
 
 void NamedIo::growEvents() noexcept { impl_->growing = true; }
 
+void NamedIo::setSilent(bool silent) noexcept { impl_->silent = silent; }
+
 auto NamedIo::queuedEvents() const noexcept -> std::size_t { return impl_->events.count(); }
 
 auto NamedIo::peekEvent(NamedIoEvent& out) const noexcept -> bool

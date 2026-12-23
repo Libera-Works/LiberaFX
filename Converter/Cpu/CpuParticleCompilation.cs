@@ -144,7 +144,7 @@ public static partial class CpuParticleCompilation
             }
             writer.Write(rate);
             writer.Write(Integer(system, "burst", 0, capacity));
-            writer.Write(0d);
+            writer.Write(0d); // reserved
             var emission = graph.Connections.SingleOrDefault(edge => edge.TargetNodeId == system.Id && edge.TargetPortId == "emitted");
             GuidId(writer, emission?.SourceNodeId ?? Guid.Empty);
             writer.Write(emission is null ? 0 : Component(graph, emission));

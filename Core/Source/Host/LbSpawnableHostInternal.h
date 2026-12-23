@@ -658,6 +658,12 @@ struct SpawnableHost::Impl final {
   // differences of the rounded total, not rounding each frame, makes the effect time independent of the frames.
   double tickScale = 1;
   std::uint64_t scaledRealTicks = 0, scaledEffectTicks = 0;
+  // #419: how much of the package's warm-up has run. The engine's times do not know of it: they are this much later here.
+  std::uint64_t warmedTicks = 0;
+  bool warmingUp = false; // the first advance of an effect with a warm-up: nothing goes to the game
+  bool warmWind = false;  // selfLinger holds the wind of a warm-up that the effect world has not taken yet
+  auto warmupLeft() const noexcept -> bool { return packageData.warmupTime > 0 && warmedTicks < warmupTicks(); }
+  auto warmupTicks() const noexcept -> std::uint64_t;
   // What `real` more ticks give. Counts nothing: an advance that is refused after this may be tried again.
   auto effectTicksFor(std::uint64_t real) const noexcept -> std::uint64_t {
     if (timeScale == 1) return real;

@@ -637,28 +637,6 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
             continue;
         }
         system->qualityStopped = false;
-        if (emitting && system->warmupRemaining > 0)
-        {
-            constexpr double kWarmupStep = 1.0 / 60.0;
-            double simTime = 0;
-            while (system->warmupRemaining > 0)
-            {
-                const double dt = std::min(kWarmupStep, system->warmupRemaining);
-                simTime += dt;
-                system->warmupRemaining -= dt;
-                system->frameDelta = dt;
-                system->realTime = system->ownerRealAge = system->warmupTimeNow = simTime;
-                system->realDelta = dt;
-                auto warmupResult = system->tick(root, simTime, true, quality);
-                if (warmupResult != Result::Ok)
-                {
-                    system->failure = warmupResult;
-                    return warmupResult;
-                }
-            }
-            system->lastTime = 0;
-            system->warmupTimeNow = 0;
-        }
         system->frameDelta = frameDelta;
         system->realTime = root.realEffectTime();
         system->ownerRealAge = root.realInstanceAge();
@@ -1069,7 +1047,6 @@ void CpuParticleWorld::clear() noexcept
             system->particleData.active[index] = false;
         }
         system->live = 0;
-        system->warmupRemaining = system->warmupTime;
         system->incomingCount = 0;
         if (system->queues) system->queues->clear();
         system->eventPoints.clear();
@@ -1109,7 +1086,6 @@ auto cpu_particle_detail::System::holdStopped(Instance& root, double time) noexc
         live = 0;
         remainder = 0;
         burst = 0;
-        warmupRemaining = 0;
         incomingCount = 0;
         if (queues) queues->clear();
         eventPoints.clear();
@@ -1188,7 +1164,7 @@ Result CpuParticleWorld::resetForPoolReuse() noexcept
         system.burst=system.initialBurst;
         if (system.emitterMotion) *system.emitterMotion={};
         system.remainder=system.lastTotal=0; system.lastTime=-1; system.qualityStopped=false;
-        system.stepDelta=system.frameDelta=system.realTime=system.realDelta=system.ownerRealAge=system.warmupTimeNow=0;
+        system.stepDelta=system.frameDelta=system.realTime=system.realDelta=system.ownerRealAge=0;
         system.nextId=1; system.setCurrent(UINT32_MAX); system.failure=Result::Ok;
         system.renderPrevious.reset(); // #250: ids restart, so a previous step could name a new particle
         system.droppedSpawns=system.droppedEvents=system.droppedSignals=0;

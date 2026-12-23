@@ -63,7 +63,7 @@ Three habits change when you come to LIBERA FX:
 | Set Velocity Random / from Direction & Speed | ✓ Same idea | **Add Velocity** standard module (a cone around Direction, random speed), **Add Velocity from Point** for outward speed; turn with the emitter through **Transform Direction**. See [Standard modules](cpu-particles.md#standard-modules). |
 | Inherit source velocity | ✓ Same idea | **Inherit Velocity** standard module in Spawn (Amount); **Follow Emitter** in Update to keep following. |
 | Local / World space | ↔ Different way | Particles live in effect space. Wire a transform to **Emitter Matrix** and add **Follow Emitter** in Update to move them with the emitter. |
-| Prewarm | ✓ Same idea | **Warmup time (s)** on the CPU Particle, **Effect Warmup** on the root. |
+| Prewarm | ✓ Same idea | [Effect Warmup](time-and-determinism.md#effect-warmup) on the root, for the whole effect. CPU particles only. |
 | Capacity | ✓ Same idea | **Capacity** on the particle (fixed; going over stops the effect with an error). |
 | Random seed | ✓ Same idea | **Seed** on the particle; same graph and seed give the same result ([Time and determinism](time-and-determinism.md)). |
 

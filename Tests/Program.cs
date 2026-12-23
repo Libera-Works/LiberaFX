@@ -1573,6 +1573,11 @@ internal static class Program
             LiberaFx.Tests.PackageCostWeightTests.Run();
             return;
         }
+        if (args is ["--warmup"])
+        {
+            LiberaFx.Tests.WarmupTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
+            return;
+        }
         if (args is ["--seed"])
         {
             InitializeIsolatedUi();

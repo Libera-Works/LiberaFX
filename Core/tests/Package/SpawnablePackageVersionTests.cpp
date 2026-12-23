@@ -112,6 +112,24 @@ int main()
     auto flagOnly = bytes;
     put(flagOnly.data() + 20, liberafx::kLbPackageHeaderFixedStep, 4);
     require(liberafx::loadSpawnablePackage(flagOnly.data(), flagOnly.size(), package) == liberafx::Result::InvalidBinary);
+    // #419: header flag 262144 adds the warm-up (f64 seconds, u16 steps per second), never 0 s and at most 1200 steps.
+    const auto withWarmup = [&](double seconds, std::uint16_t rate) {
+        auto value = bytes;
+        put(value.data() + 20, liberafx::kLbPackageHeaderWarmup, 4);
+        value.resize(value.size() + 10);
+        std::memcpy(value.data() + value.size() - 10, &seconds, 8);
+        put(value.data() + value.size() - 2, rate, 2);
+        put(value.data() + 8, value.size(), 8);
+        return value;
+    };
+    const auto warmed = withWarmup(20, 60);
+    require(liberafx::loadSpawnablePackage(warmed.data(), warmed.size(), package) == liberafx::Result::Ok);
+    require(package.warmupTime == 20 && package.warmupRate == 60);
+    for (const auto& [seconds, rate] : {std::pair<double, std::uint16_t>{0, 60}, {-1, 60}, {20.1, 60}, {1, 0}, {1, 241}})
+    {
+        const auto invalid = withWarmup(seconds, rate);
+        require(liberafx::loadSpawnablePackage(invalid.data(), invalid.size(), package) == liberafx::Result::InvalidBinary);
+    }
     // #369: header flag 8192: at least one value route, each from a template of the package.
     const auto withRoute = [&](std::int32_t count, std::uint8_t container, std::uint8_t source, std::uint8_t target,
                                std::int32_t width, int signal) {

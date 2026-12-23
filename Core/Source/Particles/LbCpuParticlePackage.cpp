@@ -348,6 +348,7 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
     {
         auto system = std::make_unique<System>();
         system->makeTables();
+        auto reserved = 0.0; // 8 bytes that were the system's own warm-up (#419)
         auto& tables = *system->tables;
         if (!reader.id(system->id) || !nonzero(system->id) ||
             !reader.u32(system->capacity) || !system->capacity || system->capacity > 1000000 ||
@@ -355,7 +356,7 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
             !system->queueCapacity || system->queueCapacity > 1000000 ||
             !reader.number(system->rate) || system->rate < 0 ||
             !reader.u32(system->burst) || system->burst > system->capacity ||
-            !reader.number(system->warmupTime) || system->warmupTime < 0 || system->warmupTime > 600 ||
+            !reader.number(reserved) || reserved != 0 ||
             !reader.id(system->emissionSource) || !reader.u32(system->emissionComponent) ||
             system->emissionComponent > 3 ||
             !reader.u32(system->customCount) || system->customCount > 1000000)
@@ -800,7 +801,6 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     std::shared_ptr<SystemTables> shared) -> Result
 {
     initialBurst=burst;
-    warmupRemaining=warmupTime;
     // The most this system may hold at full capacity: float columns (position, velocity, colour, size, life and the
     // custom channels), double age and start time, id, active flag and active index. The per-slot VMs are added once
     // the batches are decoded (#267): a stage the batch path runs keeps one shared VM, not one per slot.

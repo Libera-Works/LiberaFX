@@ -16,7 +16,8 @@ namespace LiberaFx.Unity.Editor
     /// package stores their template body once (header flag 8). Checks that both spawn as their own instances, draw on
     /// their own sides of the camera, and end by themselves (a Stop notice each), after which the effect ends and
     /// releases its draws. Then scope-life.lfxp (#369): the game hears the Signals of groups that begin and end in the steps
-    /// that scope-life.txt says. Exits the Editor (0 = pass).
+    /// that scope-life.txt says. Then warmup.lfxp and warmup-none.lfxp (#419): an effect with an Effect Warmup of 210
+    /// steps has as many particles as the same one without it has 210 steps later. Exits the Editor (0 = pass).
     /// </summary>
     public static class LiberaEffectNodeVerification
     {
@@ -27,6 +28,10 @@ namespace LiberaFx.Unity.Editor
             {
                 await Verify();
                 ScopeLife();
+                var without = ParticleCounts("warmup-none", 286);
+                var warmed = ParticleCounts("warmup", 76);
+                Require(without.Max() > 0 && warmed.SequenceEqual(without.Skip(210)),
+                    $"With a Warmup: {string.Join(", ", warmed)}, without it 210 steps later: {string.Join(", ", without.Skip(210))}.");
             }
             catch (Exception error) { failure = error; }
             if (failure != null) Debug.LogError("Effect node FAILED: " + failure);
@@ -150,6 +155,34 @@ namespace LiberaFx.Unity.Editor
                 }
                 Require(component.State != LiberaFxEffectState.Finished, "With End automatically when idle off the effect waits.");
                 Require(component.Stop() == NativeResult.Ok, "Stop failed.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+                Object.DestroyImmediate(asset);
+            }
+        }
+
+        static List<long> ParticleCounts(string package, int steps)
+        {
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
+            asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(Environment.GetEnvironmentVariable("LIBERAFX_EFFECT_NODE_FIXTURES"), package + ".lfxp")));
+            var owner = new GameObject(package);
+            owner.SetActive(false);
+            try
+            {
+                var component = owner.AddComponent<LiberaFxEffect>();
+                Require(component.ConfigureForSession(asset, null, true) == NativeResult.Ok, package + " configuration failed.");
+                owner.SetActive(true);
+                Require(component.Play() == NativeResult.Ok, $"{package}.lfxp does not play: {component.LastError}");
+                var counts = new List<long>();
+                for (var step = 0; step < steps; ++step)
+                {
+                    Require(component.AdvancePreview(step / 60d) == NativeResult.Ok, $"Step {step} of {package}: {component.LastError}");
+                    counts.Add((long)component.Statistics.CpuParticles);
+                }
+                Require(component.Stop() == NativeResult.Ok, "Stop failed.");
+                return counts;
             }
             finally
             {

@@ -390,10 +390,12 @@ auto SpawnableHost::instanceSeed() const noexcept -> std::uint32_t { return impl
 auto SpawnableHost::timeSnapshot() const noexcept -> EffectTimeSnapshot {
   // #147: a fixed-step effect reports the engine's time and delta as real time (what the next advance continues
   // from); effect time and delta are the simulation's.
+  // #419: the engine's time, without the warm-up that ran before it.
   if (impl_->packageData.fixedStepRate != 0 && impl_->fixedStarted)
-    return {ticks::secondsFromTicks(impl_->fixedInputTicks), impl_->rootScope.age, impl_->fixedInputDelta, impl_->frameDelta,
+    return {ticks::secondsFromTicks(impl_->fixedInputTicks - impl_->warmedTicks), impl_->rootScope.age, impl_->fixedInputDelta, impl_->frameDelta,
         impl_->timeScale};
-  return {impl_->realElapsed, impl_->rootScope.age, impl_->realFrameDelta, impl_->frameDelta, impl_->timeScale};
+  const auto real = impl_->warmedTicks ? ticks::secondsFromTicks(impl_->realTicks - impl_->warmedTicks) : impl_->realElapsed;
+  return {real, impl_->rootScope.age, impl_->realFrameDelta, impl_->frameDelta, impl_->timeScale};
 }
 auto SpawnableHost::fixedStepInfo() const noexcept -> FixedStepInfo {
   const auto rate = impl_->packageData.fixedStepRate;

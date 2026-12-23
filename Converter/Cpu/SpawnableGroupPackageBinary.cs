@@ -59,6 +59,8 @@ public static partial class SpawnableGroupPackageBinary
     public const uint HeaderValueRoutes = 8192;
     // #376: per template its name (u8 length, UTF-8), last before the identity (8192, the value routes, comes before it).
     private const uint HeaderGroupNames = 16384;
+    // #419: the effect's warm-up, f64 seconds and u16 steps per second (kLbPackageHeaderWarmup).
+    private const uint HeaderWarmup = 262144;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
     private static readonly byte[] EmptyGpuPrograms = "{\"version\":1,\"programs\":[]}"u8.ToArray();
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -99,7 +101,8 @@ public static partial class SpawnableGroupPackageBinary
             (package.Templates.Any(template => TemplateLife(template) != 0) ? HeaderTemplateLife : 0u) |
             (package.RootLifeNodeId is null ? 0u : HeaderRootLife) |
             (package.ValueRoutes.Count == 0 ? 0u : HeaderValueRoutes) |
-            (package.Templates.Any(template => template.Name.Length != 0) ? HeaderGroupNames : 0u));
+            (package.Templates.Any(template => template.Name.Length != 0) ? HeaderGroupNames : 0u) |
+            (package.WarmupTime == 0 ? 0u : HeaderWarmup));
         if (package.TargetEngine.Length > 64 || package.TargetEngine.Any(char.IsControl))
             throw new InvalidDataException("Invalid package target engine.");
         WriteString(writer, package.TargetEngine);
@@ -193,6 +196,12 @@ public static partial class SpawnableGroupPackageBinary
                 writer.Write((byte)name.Length);
                 writer.Write(name);
             }
+        if (package.WarmupTime != 0)
+        {
+            WarmupSettings.RequireSteps(package.WarmupTime, package.WarmupFps, package.FixedStepRate);
+            writer.Write(package.WarmupTime);
+            writer.Write((ushort)package.WarmupFps);
+        }
         if (package.AssetId != Guid.Empty) WriteGuid(writer, package.AssetId);
 
         writer.Flush();
@@ -275,7 +284,7 @@ public static partial class SpawnableGroupPackageBinary
             throw new InvalidDataException("Spawnable binary package length mismatch.");
         var packageVersion = reader.ReadInt32();
         var headerFlags = reader.ReadUInt32();
-        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep | HeaderTemplateEndWhenIdle | HeaderTemplateBodies | HeaderDependencies | HeaderSeeds | HeaderSeedShared | HeaderSeedTrulyRandom | HeaderTakesShared | HeaderLibraries | HeaderCostWeight | HeaderInstanceMatrix | HeaderRootGpuLifetime | HeaderGlobalGameIo | HeaderTemplateLife | HeaderRootLife | HeaderValueRoutes | HeaderGroupNames)) != 0)
+        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep | HeaderTemplateEndWhenIdle | HeaderTemplateBodies | HeaderDependencies | HeaderSeeds | HeaderSeedShared | HeaderSeedTrulyRandom | HeaderTakesShared | HeaderLibraries | HeaderCostWeight | HeaderInstanceMatrix | HeaderRootGpuLifetime | HeaderGlobalGameIo | HeaderTemplateLife | HeaderRootLife | HeaderValueRoutes | HeaderGroupNames | HeaderWarmup)) != 0)
             throw new InvalidDataException("Unsupported or malformed Spawnable package metadata.");
 
         var targetEngine = ReadString(reader);
@@ -415,6 +424,13 @@ public static partial class SpawnableGroupPackageBinary
             for (var index = 0; index < templates.Length; index++) templates[index] = templates[index] with { Name = ReadName(reader) };
             if (templates.All(template => template.Name.Length == 0)) throw new InvalidDataException("Invalid Spawnable Group names.");
         }
+        var (warmupTime, warmupFps) = (0d, WarmupSettings.DefaultFps);
+        if ((headerFlags & HeaderWarmup) != 0)
+        {
+            (warmupTime, warmupFps) = (reader.ReadDouble(), reader.ReadUInt16());
+            if (warmupTime == 0) throw new InvalidDataException("Invalid package warm-up.");
+            WarmupSettings.RequireSteps(warmupTime, warmupFps, fixedStepRate);
+        }
         var assetId = (headerFlags & HeaderAssetId) != 0 ? ReadGuid(reader) : Guid.Empty;
         if ((headerFlags & HeaderAssetId) != 0 && assetId == Guid.Empty)
             throw new InvalidDataException("Invalid package asset identity.");
@@ -449,6 +465,8 @@ public static partial class SpawnableGroupPackageBinary
             CpuPrograms = cpuPrograms,
             DynamicEmissionKeepAlive = dynamicEmissionKeepAlive,
             FixedStepRate = fixedStepRate,
+            WarmupTime = warmupTime,
+            WarmupFps = warmupFps,
             FixedStepMaxSteps = fixedStepMaxSteps
         };
         // #215/#227: references to the library block are expanded, so every reader sees the full JSON.

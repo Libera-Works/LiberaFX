@@ -115,6 +115,8 @@
                              IsEnabled="{Binding CanEditRootWarmup}" />
                 </Grid>
                 <TextBlock Text="{Binding RootWarmupSummary}" Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                <TextBlock Text="{DynamicResource Text.Warmup.EffectHelp}" TextWrapping="Wrap"
+                           Foreground="{DynamicResource EffectMutedForegroundBrush}" />
             </StackPanel>
         </Border>
         <Border Classes="editor-card" IsVisible="{Binding ShowRootEffectSettings}">
@@ -241,7 +243,7 @@
                                   ToolTip.Tip="{Binding NodeLockHint}"
                                   AutomationProperties.Name="{Binding NodeLockHint}" />
             </Grid>
-            <Border Classes="editor-card" IsVisible="{Binding ShowSpawnableWarmupSettings}">
+            <Border Classes="editor-card" IsVisible="{Binding HasSpawnableWarmup}">
                 <StackPanel Spacing="6">
                     <TextBlock Classes="editor-heading" Text="Spawnable Warmup" />
                     <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
@@ -249,12 +251,8 @@
                         <TextBox Grid.Column="1" Text="{Binding SpawnableWarmupTime, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                                  IsEnabled="{Binding CanEditSpawnableWarmup}" />
                     </Grid>
-                    <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
-                        <TextBlock Text="Subdivisions (FPS)" VerticalAlignment="Center" />
-                        <TextBox Grid.Column="1" Text="{Binding SpawnableWarmupFps, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
-                                 IsEnabled="{Binding CanEditSpawnableWarmup}" />
-                    </Grid>
-                    <TextBlock Text="{Binding SpawnableWarmupSummary}" Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                    <TextBlock Text="{DynamicResource Text.Warmup.GroupHelp}" TextWrapping="Wrap"
+                               Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                 </StackPanel>
             </Border>
             <Border Classes="editor-card" IsVisible="{Binding ShowSpawnableWarmupSettings}">

@@ -96,6 +96,7 @@ auto NamedIo::Impl::outputChanged(const named_io_detail::Port& port,
 
 auto NamedIo::Impl::publishProperties() noexcept -> Result
 {
+    if (silent) return Result::Ok;
     auto pending = std::size_t{};
     for (const auto& port : ports)
     {
