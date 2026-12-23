@@ -231,7 +231,7 @@ public static class CpuParticleSchema
             if (node.ChildGraph is { } child)
             {
                 ValidateContext(child, node.Kind, insideSpawnable || node.Kind == GraphNodeKind.SpawnableGroup,
-                    IsStage(node.Kind) ? node.Kind : stageContext);
+                    IsStage(node.Kind) || node.Kind == GraphNodeKind.GraphGroup && parent is { Value: "GpuParticle" } ? node.Kind : stageContext); // #360: a group of a kernel
             }
         }
     }

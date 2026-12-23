@@ -68,8 +68,14 @@ def usable(node, place):
     return places(node)[place] in ("usable", "lowered")
 
 
+# The Enum nodes have no JSON: GraphEnumBranchSchema.cs makes them, with NodePlaces.DefaultAndGpu.
+ENUM_NODES = [{"kind": name, "name": name, "displayNameKey": f"EnumBranches.{name}",
+               "places": {"default": "usable", "gpuRender": "usable", "gpuStage": "usable"}}
+              for name in ("Value", "SelectFloat", "SelectFloatX2", "SelectFloatX3", "SelectFloatX4", "SelectColor")]
+
+
 def nodes():
-    return [load(path) for path in sorted((ASSETS / "Nodes").glob("*.json"))]
+    return [load(path) for path in sorted((ASSETS / "Nodes").glob("*.json"))] + ENUM_NODES
 
 
 def translations(language):

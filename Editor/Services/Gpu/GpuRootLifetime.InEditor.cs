@@ -7,7 +7,7 @@ namespace LiberaFx.Services.Gpu;
 public sealed partial record GpuRootLifetime
 {
     private const int MostRemembered = 256;
-    private static readonly Dictionary<Guid, (string Program, object Packs, double Seconds)> Remembered = [];
+    private static readonly Dictionary<Guid, (string Program, GraphSnapshot? Groups, object Packs, double Seconds)> Remembered = [];
 
     /// <summary>How many programs <see cref="InEditor"/> has worked out (for tests).</summary>
     internal static int WorkedOut { get; private set; }
@@ -33,16 +33,20 @@ public sealed partial record GpuRootLifetime
         // The program alone: moving a node of its graph changes the state, but not this.
         var state = node.Parameters?.FirstOrDefault(item => item.Id == GpuParticleEditorService.ParameterId)?.Value;
         var text = state is { ValueKind: JsonValueKind.Object } value && value.TryGetProperty("program", out var program) ? program.GetRawText() : "";
+        // #360: with the groups whose cards are in its kernels.
+        var inside = node.ChildGraph?.Nodes.Where(item => item.Kind == GraphNodeKind.GraphGroup).ToArray() ?? [];
+        var groups = inside.Length == 0 ? null : GraphSnapshot.WithoutArrangement(new(inside, []));
         var packs = ProjectNodePacks.Current;
         lock (Remembered)
         {
-            if (Remembered.TryGetValue(node.Id, out var known) && ReferenceEquals(known.Packs, packs) && known.Program == text) return known.Seconds;
+            if (Remembered.TryGetValue(node.Id, out var known) && ReferenceEquals(known.Packs, packs) && known.Program == text &&
+                (known.Groups is null ? groups is null : groups is not null && GraphSnapshot.ContentEquals(known.Groups, groups))) return known.Seconds;
             double seconds;
-            try { seconds = GpuLifetimeBound.Of(GpuParticleEditorService.ReadProgram(node)); }
+            try { seconds = GpuLifetimeBound.Of(GpuKernelGroups.Expand(GpuParticleEditorService.ReadState(node), node.ChildGraph).Program); }
             catch (Exception error) when (error is not OutOfMemoryException) { seconds = GpuLifetimeBound.Unknown; }
             WorkedOut++;
             if (Remembered.Count >= MostRemembered) Remembered.Clear();
-            Remembered[node.Id] = (text, packs, seconds);
+            Remembered[node.Id] = (text, groups, packs, seconds);
             return seconds;
         }
     }

@@ -106,9 +106,8 @@ internal static class NodeAvailabilityTests
             }
         }
         Require(wrong.Count == 0, "Node places mark nodes usable where their value types cannot flow:\n" + string.Join("\n", wrong));
-        Require(!GraphNodeDefinition.AuthoringCore.Any(definition => (definition.Places.IsUsable(NodePlace.GpuSpawn) || definition.Places.IsUsable(NodePlace.GpuUpdate)) &&
-                    !Plumbing.Contains(definition.Kind.Value) && definition.Group != "Group boundary"),
-            "GPU kernels use the GPU operation palette; no node definition is usable there yet.");
+        // #360: Particle Stage Input is offered in a kernel although a kernel cannot carry its Location; reading that pin is the error.
+        Require(NodeAvailability.IsUsable(GraphNodeDefinition.Find(new("CpuParticleAttributesInput"))!, NodePlace.GpuUpdate), "Particle Stage Input is offered in a kernel's group.");
     }
 
     private static void VerifyMenus(World world)
@@ -331,6 +330,14 @@ internal static class NodeAvailabilityTests
                 GpuRenderGraph.IsRenderer(definition.Kind) || RenderGraphSchema.IsRenderer(definition.Kind)) continue;
             var node = Snapshot(definition);
             var test = renderer with { ChildGraph = renderer.ChildGraph! with { Nodes = [.. renderer.ChildGraph.Nodes, node] } };
+            if (GraphEnumBranchSchema.TryGetSelector(definition.Kind, out var enumeration, out _, out _)) // #360: it needs its Enum, as on the CPU
+            {
+                var value = Snapshot(GraphNodeDefinition.Find(new(GraphEnumBranchSchema.ValueKind(enumeration)))!);
+                test = renderer with { ChildGraph = renderer.ChildGraph! with
+                {
+                    Nodes = [.. renderer.ChildGraph.Nodes, value, node], Connections = [.. renderer.ChildGraph.Connections, new(value.Id, node.Id, "selector", null)]
+                } };
+            }
             bool compiles;
             try
             {

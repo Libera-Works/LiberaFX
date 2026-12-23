@@ -93,7 +93,8 @@ public static class NodeAvailability
     /// <summary>Whether values of <paramref name="portType"/> can flow in <paramref name="place"/>.</summary>
     public static bool Carries(NodePlace place, string portType) =>
         !(NodePlaces.IsPure(place) && portType == "Signal") &&
-        (place != NodePlace.GpuRender && !NodePlaces.IsGpuStage(place) || GpuRenderTypes.Contains(portType) || GraphEnumBranchSchema.IsEnumPort(portType));
+        (place != NodePlace.GpuRender && !NodePlaces.IsGpuStage(place) || GpuRenderTypes.Contains(portType) || GraphEnumBranchSchema.IsEnumPort(portType) ||
+            portType == "Comment"); // a block carries nothing
 
     /// <summary>The first port type of <paramref name="definition"/> that <paramref name="place"/> cannot carry, or null.</summary>
     public static string? UncarriedType(GraphNodeDefinition definition, NodePlace place)
@@ -107,7 +108,8 @@ public static class NodeAvailability
         foreach (var (type, category) in ports)
         {
             var effective = category == GraphPortCategory.Signal ? "Signal" : type ?? definition.PortType;
-            if (!Carries(place, effective)) return effective;
+            // A kernel that does not read a pin does not need its type (Location of Particle Stage Input); reading it is an error of its own.
+            if (!Carries(place, effective) && !(NodePlaces.IsGpuStage(place) && effective == "Location" && definition.PortType != "Location")) return effective;
         }
         return null;
     }

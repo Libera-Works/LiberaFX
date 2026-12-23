@@ -31,7 +31,8 @@ public sealed partial record GpuRootLifetime(double Seconds, IReadOnlyList<GpuRo
     public static GpuRootLifetime? Of(GraphSnapshot scope, GraphSnapshot? document = null) => Of(scope, document, node =>
     {
         var state = GpuParticleEditorService.ReadState(node);
-        return state.IsFluid ? GpuLifetimeBound.Unknown : GpuLifetimeBound.Of(state.Program);
+        // #360: an edited graph still has the cards of the groups in its kernels.
+        return state.IsFluid ? GpuLifetimeBound.Unknown : GpuLifetimeBound.Of(GpuKernelGroups.Expand(state, node.ChildGraph).Program);
     });
 
     private static GpuRootLifetime? Of(GraphSnapshot scope, GraphSnapshot? document, Func<GraphNodeSnapshot, double> ownLife)

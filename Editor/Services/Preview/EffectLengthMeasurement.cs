@@ -35,7 +35,7 @@ public static class EffectLengthMeasurement
             throw new ArgumentException("framesPerSecond must be 1..240.");
         if (!double.IsFinite(maximumSeconds) || maximumSeconds <= 0 || maximumSeconds > 600)
             throw new ArgumentException("maximumSeconds must be more than 0 and at most 600.");
-        var gpu = GpuPart(root);
+        var gpu = GpuPart(Gpu.GpuKernelGroups.Expand(root));
         if (gpu.Reason is { } gpuReason) return new(EffectLengthKind.NeverEnds, Reason: gpuReason);
         var package = SpawnableGroupPackage.Compile(root with { AutoDestroyWhenIdle = true }, includePreviewSignalKeys: true);
         cancellation.ThrowIfCancellationRequested();
