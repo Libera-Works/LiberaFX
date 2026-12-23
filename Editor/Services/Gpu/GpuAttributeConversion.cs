@@ -36,9 +36,9 @@ public static class GpuAttributeConversion
             List<double>? Typed(int input) => set.InputDefaults is { } saved && input < saved.Count && saved[input] is { Count: > 0 } numbers ? numbers : null;
             var width = GpuOperationRegistry.Width(set.Type);
             var value = set.Inputs.ElementAtOrDefault(1) is { Length: > 0 } wired ? wired
-                : Add(new() { Id = Id(), Op = GpuOp.Constant, Type = set.Type, Value = Typed(1) is { } numbers && numbers.Count == width ? [.. numbers] : [.. new double[width]] }, -260, 80);
+                : Add(new() { Id = Id(), Op = GpuOp.Constant, Type = set.Type, Value = Typed(1) is { } numbers && numbers.Count == width ? [.. numbers] : [.. new double[width]] }, -260, 90);
             var condition = set.Inputs.FirstOrDefault() ?? "";
-            if (condition.Length == 0 && Typed(0) is [0]) condition = Add(new() { Id = Id(), Op = GpuOp.Constant, Type = GpuType.Bool, Value = [0] }, -260, -80);
+            if (condition.Length == 0 && Typed(0) is [0]) condition = Add(new() { Id = Id(), Op = GpuOp.Constant, Type = GpuType.Bool, Value = [0] }, -260, -90);
             if (condition.Length > 0) // the value so far, unless the condition holds
             {
                 var old = read?.Id ?? Add(new() { Id = Id(), Op = GpuOp.ReadAttribute, Type = set.Type, Attribute = name }, -260, 0);
