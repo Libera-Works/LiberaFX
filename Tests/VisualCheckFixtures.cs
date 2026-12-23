@@ -2,6 +2,7 @@ using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Assets;
+using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Samples;
 
 namespace LiberaFx.Tests;
@@ -23,6 +24,9 @@ internal static class VisualCheckFixtures
         File.WriteAllLines(Path.Combine(directory, "visual-check.nodes.txt"),
             graph.Nodes.Where(node => node.Kind.Value == "GpuParticle").Select(node => $"Gpu {node.Id:D}"));
         File.WriteAllBytes(Path.Combine(directory, "decal-box.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(DecalBoxes())));
+        var gpuPicture = GpuDecalPicture(out var pictureDecal);
+        File.WriteAllBytes(Path.Combine(directory, "decal-picture-gpu.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(gpuPicture)));
+        File.WriteAllLines(Path.Combine(directory, "decal-picture-gpu.nodes.txt"), [$"Decals {pictureDecal:D}"]);
         ProjectRendererFixture.Write(directory);
         LightsFixture.Write(directory);
         // The twin sprites live (one particle each) on the native runtime.
@@ -89,6 +93,51 @@ internal static class VisualCheckFixtures
             wires.Add(new(material.Id, decal.Id, materialPin, "value"));
         }
         return new GraphSnapshot(nodes, wires);
+    }
+
+    // #438 decal-picture-gpu.lfxp: one GPU decal of 6 x 1 x 3 m at the origin, not turned, with the Engine Material of decal-box.lfxp.
+    private static GraphSnapshot GpuDecalPicture(out Guid particle)
+    {
+        static GraphNodeSnapshot Make(string typeName, string id, string type, object value)
+        {
+            var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == typeName);
+            return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
+                Parameters: [new(id, type, JsonSerializer.SerializeToElement(value))]);
+        }
+        var graph = ParticleSamples.Create(ParticleSamples.GpuDecalSplats);
+        var source = graph.Nodes.Single(node => node.Kind == GpuParticleEditorService.Kind);
+        var state = GpuParticleEditorService.ReadState(source)!;
+        state = state with { Program = state.Program with { InitialBurst = 1 } };
+        source = source with
+        {
+            Parameters = [.. source.Parameters!.Where(item => item.Id != GpuParticleEditorService.ParameterId),
+                new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))]
+        };
+        var child = GpuRenderGraph.Synchronize(source.ChildGraph, state, source.Id);
+        var card = RenderGraphSchema.WithDefault(child.Nodes.Single(node => GpuRenderGraph.IsRenderer(node.Kind)));
+        var render = card.ChildGraph!;
+        var output = render.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        (string Port, GraphNodeSnapshot Node)[] constants = [("position", Make("FloatX3", "value", "vector3", new[] { 0.0, 0, 0 })),
+            ("size", Make("FloatX3", "value", "vector3", new[] { 6.0, 1, 3 })), ("color", Make("Color", "value", "color", new[] { 1.0, 1, 1, 1 }))];
+        card = card with
+        {
+            ChildGraph = render with
+            {
+                Nodes = [.. render.Nodes, .. constants.Select(item => item.Node)],
+                Connections = [.. render.Connections.Where(edge => edge.TargetNodeId != output.Id || constants.All(item => item.Port != edge.TargetPortId)),
+                    .. constants.Select(item => new GraphConnectionSnapshot(item.Node.Id, output.Id, item.Port))]
+            }
+        };
+        child = child with { Nodes = [.. child.Nodes.Select(node => node.Id == card.Id ? card : node)] };
+        var gpu = source with { ChildGraph = child };
+        var material = Make("EngineMaterial", "materialSchema", "string",
+            RenderNodeSchema.EncodeMaterials([new EngineMaterial(0, "/Game/LiberaTests/DecalBox.DecalBox", "Decal box", [])]));
+        particle = gpu.Id;
+        return graph with
+        {
+            Nodes = [.. graph.Nodes.Select(node => node.Id == gpu.Id ? gpu : node), material],
+            Connections = [.. graph.Connections, new(material.Id, gpu.Id, RendererInputs.OuterPin(child, card.Id, RendererInputs.MaterialPort)!, "value")]
+        };
     }
 
     private static void Check(int result) { if (result != 0) throw new InvalidOperationException($"Native call failed: {result}."); }

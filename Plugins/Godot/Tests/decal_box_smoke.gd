@@ -6,7 +6,9 @@ extends SceneTree
 # - decal-box.lfxp, x = -4: a Direct Decal of 6 x 1 x 3 m without a material, turned 30 degrees, its middle 0.3 m under the
 #   ground: every sample up to the edge has the colour of the middle, which is the decal's colour.
 # - x = 4: the same box, as far under the ground, with an Engine Material whose picture has another colour at each corner: every sample shows the
-#   picture's colour there. (Effect +z is Godot's -Z, so the box's matrix is a mirrored one.)
+#   picture's colour there. #438: the picture's right side is the box's +X and its top the box's +Z, which is Godot's -Z.
+# - decal-picture-gpu.lfxp: one GPU decal of the same size at the origin, not turned. Its picture has a colour in each quarter,
+#   as in Unreal's Libera.Runtime.DecalPicture and Unity's LiberaDecalPictureVerification.
 # - gpu-decal.lfxp: 16 GPU decals of 1 x 0.5 x 1 m in a row: edge like middle.
 # #431: the colour of an effect is linear light, and Godot takes a decal's colour as sRGB values in every renderer: the screen shows the
 # light, in the albedo and in the emission, times the colour of the Engine Material.
@@ -57,6 +59,7 @@ func run() -> void:
 	await tinted(false)
 	await tinted(true)
 	if RenderingServer.get_rendering_device() != null:
+		await gpu_picture()
 		await gpu_row()
 	if failures == 0:
 		print("PASS: decals fill their boxes")
@@ -67,9 +70,9 @@ func play(file: String, bound: Material = null) -> Variant:
 	var effect: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(effect)
 	var bytes := FileAccess.get_file_as_bytes("res://" + file)
-	if file.begins_with("gpu"):
+	if file.contains("gpu"):
 		bytes[28] = 0 # Root GPU particles need a manually ended root
-	else:
+	if not file.begins_with("gpu"):
 		check(effect.set_material_binding(MATERIAL, bound if bound else material()) == 0, file + ": the material binds")
 	check(effect._play_package(bytes) == 0, "%s plays: %s" % [file, effect.get_gpu_error()])
 	return effect
@@ -80,11 +83,16 @@ func picture_color(u: float, v: float) -> Color:
 	return Color(u, v, 1.0 if u < 0.25 and v < 0.25 else 0.0)
 
 
-func material() -> StandardMaterial3D:
+# Red and green above, blue and white below.
+func quarter_color(u: float, v: float) -> Color:
+	return (Color.RED if u < 0.5 else Color.GREEN) if v < 0.5 else (Color.BLUE if u < 0.5 else Color.WHITE)
+
+
+func material(color := picture_color) -> StandardMaterial3D:
 	var image := Image.create_empty(256, 256, false, Image.FORMAT_RGBA8)
 	for y in 256:
 		for x in 256:
-			image.set_pixel(x, y, picture_color((x + 0.5) / 256.0, (y + 0.5) / 256.0))
+			image.set_pixel(x, y, color.call((x + 0.5) / 256.0, (y + 0.5) / 256.0))
 	var out := StandardMaterial3D.new()
 	out.albedo_texture = ImageTexture.create_from_image(image)
 	return out
@@ -109,26 +117,42 @@ func boxes() -> void:
 	var effect: Variant = play("decal-box.lfxp")
 	var image: Image = await shot("boxes")
 	var turn := Basis(Vector3.UP, deg_to_rad(30))
-	for skinned: bool in [false, true]:
-		var middle := Vector3(4 if skinned else -4, 0, 0)
-		var wrong := 0
-		var all := 0
-		var worst := 0.0
-		for row in 30:
-			for column in 60:
-				var u := (column + 0.5) / 60.0
-				var v := (row + 0.5) / 30.0
-				if skinned and (absf(u - 0.25) < 0.02 or absf(v - 0.25) < 0.02):
-					continue # the mark's own edge
-				var point := middle + turn * Vector3((u - 0.5) * 6 * 0.99, 0, (0.5 - v) * 3 * 0.98)
-				var error := off(at_pixel(image, point), picture_color(u, v) if skinned else RED.linear_to_srgb())
-				worst = maxf(worst, error)
-				all += 1
-				if error > 0.05:
-					wrong += 1
-		var label := "with a material" if skinned else "no material"
-		print("OBS: %s: %d of %d samples have another colour, worst by %.2f; the middle is %s" % [label, wrong, all, worst, at_pixel(image, middle)])
-		check(wrong == 0, "%s: the box is filled (%d of %d samples are not)" % [label, wrong, all])
+	box(image, "no material", Vector3(-4, 0, 0), turn)
+	box(image, "with a material", Vector3(4, 0, 0), turn, picture_color, 0.25)
+	effect.free()
+
+
+# Every sample of a 6 x 3 m box: its picture (right side to the box's +X, top to Godot's -Z before the turn) or one colour.
+# edge: where the picture changes its colour at once, in u and in v.
+func box(image: Image, label: String, middle: Vector3, turn: Basis, picture := Callable(), edge := -1.0) -> void:
+	var wrong := 0
+	var all := 0
+	var worst := 0.0
+	for row in 30:
+		for column in 60:
+			var u := (column + 0.5) / 60.0
+			var v := (row + 0.5) / 30.0
+			if absf(u - edge) < 0.02 or absf(v - edge) < 0.02:
+				continue
+			var point := middle + turn * Vector3((u - 0.5) * 6 * 0.99, 0, (v - 0.5) * 3 * 0.98)
+			var error := off(at_pixel(image, point), picture.call(u, v) if picture.is_valid() else RED.linear_to_srgb())
+			worst = maxf(worst, error)
+			all += 1
+			if error > 0.05:
+				wrong += 1
+	print("OBS: %s: %d of %d samples have another colour, worst by %.2f; the middle is %s" % [label, wrong, all, worst, at_pixel(image, middle)])
+	check(wrong == 0, "%s: the box shows its picture (%d of %d samples do not)" % [label, wrong, all])
+
+
+func gpu_picture() -> void:
+	var effect: Variant = play("decal-picture-gpu.lfxp", material(quarter_color))
+	var image: Image
+	for tries in 12: # the row is read back some frames late
+		image = await shot("gpu-picture")
+		if int(effect.call("_test_read_gpu_decals", 0).get("active", 0)) == 1:
+			break
+	image = await shot("gpu-picture")
+	box(image, "a GPU decal with a material", Vector3.ZERO, Basis.IDENTITY, quarter_color, 0.5)
 	effect.free()
 
 

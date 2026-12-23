@@ -1141,6 +1141,15 @@
       "timeoutSeconds": 600,
       "$comment": "#302: a project's renderer that nobody registered: its draws are left out, counted and named, with one warning; the effect's decal is placed."
     },
+    "LiberaFx.Unity.Editor.LiberaDecalPictureVerification.Run": {
+      "pipelines": ["urp"],
+      "env": {
+        "LIBERAFX_UNITY_VISUAL_CHECK_FIXTURES": "{fixtures}/visual-check"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "$comment": "#438: a decal's picture has its right side at the box's +X and its top at +Z (Direct Decal and GPU decal, a 6 x 3 m box). Needs URP."
+    },
     "LiberaFx.Unity.Editor.LiberaFluidDecalVerification.Run": {
       "pipelines": ["urp"],
       "env": {
