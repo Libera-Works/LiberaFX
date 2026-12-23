@@ -3059,6 +3059,24 @@
                           "Curve": null
                         }
                       ]
+                    },
+                    {
+                      "ItemId": "54f03380-d28e-5cf0-61b6-69beddc06671",
+                      "Components": [
+                        {
+                          "Value": 0,
+                          "Curve": null
+                        }
+                      ]
+                    },
+                    {
+                      "ItemId": "09895b43-b0d4-894b-66a0-411fcd6c2582",
+                      "Components": [
+                        {
+                          "Value": 0,
+                          "Curve": null
+                        }
+                      ]
                     }
                   ],
                   "SignalKeys": null,
@@ -5522,7 +5540,7 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "c4aa056c-27b3-c67b-51ce-2b93463c62ed",
+                                "Id": "d6ac050d-6079-6093-61ec-bbfd429c9e6d",
                                 "TimeSeconds": 0,
                                 "Value": 0.8,
                                 "InSlope": 0,
@@ -5530,7 +5548,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "34977c38-e277-e89a-7108-119b15b7fb19",
+                                "Id": "8462bd9b-6884-9b93-ffca-7c2125953412",
                                 "TimeSeconds": 1,
                                 "Value": 0,
                                 "InSlope": 0,
@@ -7337,6 +7355,24 @@
                             0.8,
                             1
                           ],
+                          "Curve": null
+                        }
+                      ]
+                    },
+                    {
+                      "ItemId": "54f03380-d28e-5cf0-61b6-69beddc06671",
+                      "Components": [
+                        {
+                          "Value": 0,
+                          "Curve": null
+                        }
+                      ]
+                    },
+                    {
+                      "ItemId": "09895b43-b0d4-894b-66a0-411fcd6c2582",
+                      "Components": [
+                        {
+                          "Value": 0,
                           "Curve": null
                         }
                       ]
@@ -9803,7 +9839,7 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "750972c1-fb82-233b-debb-19dbd96784a4",
+                                "Id": "60059a71-0c7a-bc0a-9214-47e54b5a1cb6",
                                 "TimeSeconds": 0,
                                 "Value": 1,
                                 "InSlope": 0,
@@ -9811,7 +9847,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "3a01819f-fc14-cdfd-a694-b34840c58884",
+                                "Id": "d900854d-3b67-29c6-c7c5-684093b73725",
                                 "TimeSeconds": 0.7,
                                 "Value": 1,
                                 "InSlope": 0,
@@ -9819,7 +9855,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "da8d707e-f10e-0cc7-82f5-f3db91bebca3",
+                                "Id": "7ada4835-7468-f447-fc54-7a91af8fd258",
                                 "TimeSeconds": 1,
                                 "Value": 0,
                                 "InSlope": 0,
@@ -11122,13 +11158,13 @@
     }
   ],
   "History": {
-    "RootId": "f36a9931-b54c-418f-a4f5-286f8097708f",
-    "CurrentNodeId": "f36a9931-b54c-418f-a4f5-286f8097708f",
-    "TimelineRevisionId": "2b0b9a90-1f0d-4ee3-8a62-4aa8d27784da",
+    "RootId": "8d6568d9-70ec-4843-a3e7-a35cb40cb77d",
+    "CurrentNodeId": "8d6568d9-70ec-4843-a3e7-a35cb40cb77d",
+    "TimelineRevisionId": "6bf8f236-908a-49f6-9817-1f38e0abb00b",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "f36a9931-b54c-418f-a4f5-286f8097708f",
+        "Id": "8d6568d9-70ec-4843-a3e7-a35cb40cb77d",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "Start",
@@ -14246,6 +14282,24 @@
                                   "Curve": null
                                 }
                               ]
+                            },
+                            {
+                              "ItemId": "54f03380-d28e-5cf0-61b6-69beddc06671",
+                              "Components": [
+                                {
+                                  "Value": 0,
+                                  "Curve": null
+                                }
+                              ]
+                            },
+                            {
+                              "ItemId": "09895b43-b0d4-894b-66a0-411fcd6c2582",
+                              "Components": [
+                                {
+                                  "Value": 0,
+                                  "Curve": null
+                                }
+                              ]
                             }
                           ],
                           "SignalKeys": null,
@@ -16709,7 +16763,7 @@
                                   "Curve": {
                                     "Keys": [
                                       {
-                                        "Id": "c4aa056c-27b3-c67b-51ce-2b93463c62ed",
+                                        "Id": "d6ac050d-6079-6093-61ec-bbfd429c9e6d",
                                         "TimeSeconds": 0,
                                         "Value": 0.8,
                                         "InSlope": 0,
@@ -16717,7 +16771,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "34977c38-e277-e89a-7108-119b15b7fb19",
+                                        "Id": "8462bd9b-6884-9b93-ffca-7c2125953412",
                                         "TimeSeconds": 1,
                                         "Value": 0,
                                         "InSlope": 0,
@@ -18533,6 +18587,24 @@
                                     0.8,
                                     1
                                   ],
+                                  "Curve": null
+                                }
+                              ]
+                            },
+                            {
+                              "ItemId": "54f03380-d28e-5cf0-61b6-69beddc06671",
+                              "Components": [
+                                {
+                                  "Value": 0,
+                                  "Curve": null
+                                }
+                              ]
+                            },
+                            {
+                              "ItemId": "09895b43-b0d4-894b-66a0-411fcd6c2582",
+                              "Components": [
+                                {
+                                  "Value": 0,
                                   "Curve": null
                                 }
                               ]
@@ -20999,7 +21071,7 @@
                                   "Curve": {
                                     "Keys": [
                                       {
-                                        "Id": "750972c1-fb82-233b-debb-19dbd96784a4",
+                                        "Id": "60059a71-0c7a-bc0a-9214-47e54b5a1cb6",
                                         "TimeSeconds": 0,
                                         "Value": 1,
                                         "InSlope": 0,
@@ -21007,7 +21079,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "3a01819f-fc14-cdfd-a694-b34840c58884",
+                                        "Id": "d900854d-3b67-29c6-c7c5-684093b73725",
                                         "TimeSeconds": 0.7,
                                         "Value": 1,
                                         "InSlope": 0,
@@ -21015,7 +21087,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "da8d707e-f10e-0cc7-82f5-f3db91bebca3",
+                                        "Id": "7ada4835-7468-f447-fc54-7a91af8fd258",
                                         "TimeSeconds": 1,
                                         "Value": 0,
                                         "InSlope": 0,
