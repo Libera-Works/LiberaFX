@@ -13,7 +13,7 @@ caused a failure*. Choosing tests, building and running them stays in `Tools/Sel
 
 | Command | Who | What |
 |---|---|---|
-| `submit --commit <ref> --batch batch/<N> [--tests a,b] [--note ..]` | agent | Hand in a change for landing. Tries the merge first: on a conflict nothing is queued and it exits 1. |
+| `submit --commit <ref> --batch batch/<N> [--tests a,b] [--repairs a,b] [--note ..]` | agent | Hand in a change for landing. Tries the merge first: on a conflict nothing is queued and it exits 1. `--repairs` names tests that are red now and pass with this change; see *After red*. |
 | `try --commit <ref> --tests godot:<smoke>` | agent | One short engine test on a commit. Never landed. |
 | `measure --commit <ref> [--prepare <build command>] --run <command>` | agent | A timing, alone, under the `measure` lock. `--prepare` runs before the lock. Both are argument lists, not a shell text, and come last: everything after them belongs to them. |
 | `wait --id <id> [--until green\|landed] [--timeout-minutes <n>]` | agent | Ends when the result is there: exit 0 good, 1 not good, 2 `--timeout-minutes` is over, 3 no runner was alive for `noRunnerMinutes` (10). |
@@ -113,6 +113,16 @@ A test that does not exist yet on a prefix counts as "does not fail there".
 
 A request that is rejected or cancelled during the search ends it before its next step: that request goes out and the rest starts again as a new
 candidate. Intermittent and older failures found until then stay in the notes.
+
+**A repair that waits already** (2026-12-23). A request can say which tests it repairs (`submit --repairs suite:unreal-ship`). Before each
+step of the search, also the first, the runner looks at the waiting requests. When every failure that is still open has such a request, the
+search ends, and the next candidate has these requests and those they are stacked on. The tests that passed are kept (next section). Reason:
+in a run with 32 requests one missing `#include` was red and its repair waited, but the runner began with the unchanged rerun.
+
+- One failure without a repair is enough for the search to go on, for all of them.
+- A repair is tried once: when the test is red again, the repair is part of the candidate and the search runs as described above.
+- The runner believes only what a request says. It does not guess from the changed files.
+- The tests that a request says it repairs are wanted, as with `--tests`. The result names them under *Failed earlier in this run*.
 
 The cause and everything stacked on it are taken out, and the rest is tested as a new candidate. What runs then says the next section.
 

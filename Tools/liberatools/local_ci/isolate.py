@@ -26,10 +26,42 @@ class TakenBack(Exception):
     """A request of the candidate was rejected or withdrawn during the search: what is left needs a new candidate anyway."""
 
 
+class Repaired(Exception):
+    """Every failure that is still open has a waiting request that says it repairs it: no cause is needed, but a candidate with these requests."""
+
+    def __init__(self, requests: list[dict], told: list[str]):
+        super().__init__(', '.join(told))
+        self.requests, self.told = requests, told
+
+
 # --- Failed tests ----------------------------------------------------------------------------------------------------------
-def _probe(ci: Ci, candidate: Candidate, commit: str, items: list[Item], step: Path, what: str) -> set[str]:
+def _still_needed(ci: Ci, candidate: Candidate, failed: list[Item]) -> None:
+    """TakenBack or Repaired when nobody needs the next answer of the search any more."""
+    if any(ci.taken_back(own.request['id']) for own in candidate.steps):
+        raise TakenBack
+    open_items = [item for item in failed if item.verdict in ('', 'request')]
+    # What is in the candidate had its try, and what does not fit on it cannot have one.
+    tried = {each.request['id'] for each in [*candidate.steps, *candidate.conflicts]}
+    waiting = {request['id']: request for request in ci.requests('waiting') if request['kind'] == 'land' and request['id'] not in tried
+               and request['branch'] == candidate.steps[0].request['branch'] and not ci.taken_back(request['id'])}
+    chosen, told = {}, []
+    for item in open_items:
+        for name, request in waiting.items():
+            names = store.listed(request.get('repairs'))
+            below = [other for other in store.listed(request['stackedOn']) if other not in tried and ci.request(other)['state'] not in ('green', 'landed')]
+            if (item.key in names or all(test in names or tests.every(test) in names for test in item.tests)) and all(other in waiting for other in below):
+                chosen.update({other: waiting[other] for other in [*below, name]})
+                told.append(f'{item.key} by request {name}')
+                break
+        else:
+            return
+    if chosen:
+        raise Repaired([chosen[name] for name in sorted(chosen)], told)
+
+
+def _probe(ci: Ci, candidate: Candidate, commit: str, items: list[Item], step: Path, what: str, failed: list[Item]) -> set[str]:
     """Runs the items' tests on a commit and returns the keys of those that fail there. Select-Tests stops after the first suite
-    that fails, so what did not get its turn runs again without the ones already known. TakenBack instead of a run whose answer nobody needs any more."""
+    that fails, so what did not get its turn runs again without the ones already known. failed: every item of the search; see _still_needed."""
     fails: set[str] = set()
     waiting, times = list(items), 0
     while True:
@@ -42,8 +74,7 @@ def _probe(ci: Ci, candidate: Candidate, commit: str, items: list[Item], step: P
         waiting = [item for item in waiting if wanted[item.key]]
         if not waiting:
             return fails
-        if any(ci.taken_back(own.request['id']) for own in candidate.steps):
-            raise TakenBack
+        _still_needed(ci, candidate, failed)
         times += 1
         folder = step if times == 1 else step.with_name(f'{step.name}-{times}')
         run = tests.run_tests(ci, commit, tests.joined([test for item in waiting for test in wanted[item.key]]), folder, what)
@@ -88,15 +119,15 @@ def _suspect(selections: list[dict], item: Item) -> tuple[int, str]:
 
 def find_causes(ci: Ci, candidate: Candidate, items: list[Item], folder: RunFolder, base_text: str) -> None:
     """Gives every failed item its verdict; one of verdict 'request' also high (the number of the request that brings the failure)
-    and the proof. TakenBack ends the search early; the verdicts 'intermittent' and 'older' given until then hold."""
+    and the proof. TakenBack and Repaired end the search early; the verdicts 'intermittent' and 'older' given until then hold."""
     steps = candidate.steps
-    again = _probe(ci, candidate, candidate.commit, items, folder.step('rerun'), 'the same candidate, unchanged rerun')
+    again = _probe(ci, candidate, candidate.commit, items, folder.step('rerun'), 'the same candidate, unchanged rerun', items)
     for item in items:
         item.verdict = 'request' if item.key in again else 'intermittent'
     rest = [item for item in items if item.verdict == 'request']
     if rest:
         what = f'{base_text}, without any of these requests'
-        before = _probe(ci, candidate, candidate.base, rest, folder.step('without-requests'), what)
+        before = _probe(ci, candidate, candidate.base, rest, folder.step('without-requests'), what, items)
         for item in rest:
             item.verdict = 'older' if item.key in before else 'request'
         rest = [item for item in rest if item.verdict == 'request']
@@ -117,7 +148,7 @@ def find_causes(ci: Ci, candidate: Candidate, items: list[Item], folder: RunFold
         # The pair around the suspect first; a wrong guess moves the bounds past it, and without one the rest is halved.
         at = index - 1 if index and index - 1 > item.low else index if index and index < item.high else (item.low + item.high) // 2
         inside = [other for other in open_items if other.low < at < other.high]
-        fails = _probe(ci, candidate, steps[at - 1].commit, inside, folder.step(f'first-{at}'), base_text + _with(candidate, at))
+        fails = _probe(ci, candidate, steps[at - 1].commit, inside, folder.step(f'first-{at}'), base_text + _with(candidate, at), items)
         for other in inside:
             if other.key in fails:
                 other.high = at

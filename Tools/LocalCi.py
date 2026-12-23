@@ -18,7 +18,8 @@ For the coordinator:
   python Tools/LocalCi.py now                       # do not wait for more requests
   python Tools/LocalCi.py stop [--now]              # after the current run; --now ends the current step
 
-The tests that a change selects run anyway; --tests adds more. Names: liberatools/test_names.py. The commands of a timing are
+The tests that a change selects run anyway; --tests adds more. submit --repairs <test>: that test is red in a run that is going on, and
+this change repairs it; the runner then takes the change into that run instead of searching for the cause. Names: liberatools/test_names.py. The commands of a timing are
 argument lists, not a shell text: --prepare (a build, not timed) and --run come last, and everything after them belongs to them.
 They find the CI's folders in LIBERAFX_CI_OUTPUT, _WORK, _GODOT_BUILD, _UNITY_PROJECT and _UNREAL_PROJECT.
 
@@ -67,22 +68,24 @@ def telling(ci: Ci):
 
 
 # --- Handing in ------------------------------------------------------------------------------------------------------------
-def read_hand_in(ci: Ci, options: argparse.Namespace) -> tuple[str, list[str]]:
-    """The commit and the wanted tests, checked before anything is queued."""
+def read_hand_in(ci: Ci, options: argparse.Namespace) -> tuple[str, list[str], list[str]]:
+    """The commit, the wanted tests and those that it repairs, checked before anything is queued."""
     commit = git.resolve(ci, options.commit, options.repo)
     if not commit:
         raise Refused(f"There is no commit '{options.commit}' in {options.repo}.")
     if dirty := git.run(ci, 'status', '--porcelain', at=options.repo, check=False).lines:
         print(f'Note: {len(dirty)} uncommitted file(s) in {options.repo} are not part of this.')
     whole_kinds = {f'suite:{suite}': f'{kind}:*' for kind, suite in KIND_SUITES.items()}
-    names = [name.strip() for text in options.tests for name in text.split(',') if name.strip()]
-    for name in names:
+    repairs, names = ([name.strip() for text in texts for name in text.split(',') if name.strip()] for texts in (options.repairs, options.tests))
+    for name in names + repairs:
         # One misspelt name would fail the whole collected run.
         if name.removeprefix('suite:') in ENGINE_VERSION_SUITES.values():
             raise Refused(f'{name} belongs to the pre-release run; the CI tests one version per engine.')
         if not git.test_exists(ci, commit, name):
             raise Refused(f"There is no test '{name}' in {git.short(commit)}. Names look like godot:signal_value_smoke, dotnet:--budget, suite:docs-links.")
-    return commit, [whole_kinds.get(name, name) for name in names]
+    repairs = [whole_kinds.get(name, name) for name in repairs]
+    # Whoever says that it repairs a test wants that test to run.
+    return commit, list(dict.fromkeys([*(whole_kinds.get(name, name) for name in names), *repairs])), repairs
 
 
 def add(ci: Ci, options: argparse.Namespace, kind: str, commit: str, **more) -> str:
@@ -95,7 +98,7 @@ def submit(ci: Ci, options: argparse.Namespace) -> None:
         raise Refused(f'The CI only lands on {ci.config.branchPattern}, not on {branch}.')
     if not git.resolve(ci, f'refs/heads/{branch}'):
         raise Refused(f'There is no branch {branch}.')
-    commit, tests = read_hand_in(ci, options)
+    commit, tests, repairs = read_hand_in(ci, options)
     # The replay takes a while, so the queue stays free meanwhile. The answer counts only for the queue it was found with: two hand-ins that
     # conflict with each other must not both see a free way.
     while True:
@@ -108,7 +111,7 @@ def submit(ci: Ci, options: argparse.Namespace) -> None:
             if git.queue_view(ci, branch) == seen:
                 if refusal:
                     raise refusal
-                name = add(ci, options, 'land', commit, branch=branch, tests=tests, stackedOn=[below['id'] for below in stacked if below['state'] != 'landed'])
+                name = add(ci, options, 'land', commit, branch=branch, tests=tests, repairs=repairs, stackedOn=[below['id'] for below in stacked if below['state'] != 'landed'])
                 break
         print('The queue changed meanwhile: looking again.', flush=True)
     print(f'Request {name}: {len(own)} commit(s) for {branch}' + (f", stacked on {', '.join(below['id'] for below in stacked)}" if stacked else '') + ':')
@@ -158,7 +161,7 @@ def refuse_conflicts(ci: Ci, new: dict, stacked: list[dict]) -> None:
 
 
 def try_run(ci: Ci, options: argparse.Namespace) -> None:
-    commit, tests = read_hand_in(ci, options)
+    commit, tests, _ = read_hand_in(ci, options)
     if not 1 <= len(tests) <= 3 or any(test.endswith(':*') for test in tests):
         raise Refused('A try run is one to three tests by name: --tests godot:<smoke>. Hand in the change to run more.')
     name = add(ci, options, 'try', commit, tests=tests)
@@ -169,7 +172,7 @@ def try_run(ci: Ci, options: argparse.Namespace) -> None:
 def measure(ci: Ci, options: argparse.Namespace) -> None:
     if not options.run:
         raise Refused('Give the command to time after --run; it runs in a checkout of the commit, with nothing else running.')
-    commit, _ = read_hand_in(ci, options)
+    commit, *_ = read_hand_in(ci, options)
     name = add(ci, options, 'measure', commit, command=options.run, prepare=options.prepare)
     print(f"Timing {name}: {' '.join(options.run)} on {git.short(commit)}")
     show_runner(ci)
@@ -227,6 +230,8 @@ def status(ci: Ci, options: argparse.Namespace) -> None:
         print(f"  commit {request['commit']} {request['branch']} by {request['by']}: {request['note']}")
         if tests := store.listed(request['tests']):
             print(f"  wanted: {', '.join(tests)}")
+        if repairs := store.listed(request.get('repairs')):
+            print(f"  repairs: {', '.join(repairs)}")
         if request['reviewed']:
             print('  reviewed')
         if ci.has(request['id'], 'result.txt'):
@@ -337,6 +342,7 @@ def read_options() -> argparse.Namespace:
     hand_in = argparse.ArgumentParser(add_help=False, parents=[signed])
     hand_in.add_argument('--commit', required=True, help='a branch or HEAD is fine')
     hand_in.add_argument('--tests', nargs='+', default=[], help='comma separated')
+    hand_in.set_defaults(repairs=[])
     commands = parser.add_subparsers(dest='command', required=True)
 
     def command(name: str, function, *parents: argparse.ArgumentParser, with_id: bool = False) -> argparse.ArgumentParser:
@@ -345,7 +351,9 @@ def read_options() -> argparse.Namespace:
         if with_id:
             added.add_argument('--id', required=True)
         return added
-    command('submit', submit, hand_in).add_argument('--batch', required=True, help='the branch to land on, for example batch/12')
+    submitting = command('submit', submit, hand_in)
+    submitting.add_argument('--batch', required=True, help='the branch to land on, for example batch/12')
+    submitting.add_argument('--repairs', nargs='+', default=[], help='tests that are red now and pass with this change; comma separated')
     command('try', try_run, hand_in)
     command('measure', measure, hand_in).set_defaults(**timed)
     waiting = command('wait', wait, with_id=True)

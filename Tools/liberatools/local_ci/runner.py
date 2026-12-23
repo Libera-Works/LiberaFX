@@ -39,6 +39,7 @@ class Outcome:
     causes: list[Item]
     notes: list[dict]
     log: Path
+    repaired: isolate.Repaired | None = None   # these requests belong into the candidate before anybody looks for causes
 
 
 def _note(test: str, verdict: str, text: str, evidence: list[dict], excerpt: list[str]) -> dict:
@@ -64,11 +65,13 @@ def _test_candidate(ci: Ci, candidate: Candidate, wanted: list[str], folder: Run
                 raise CannotRun(f"{note['test']} keeps {len(todo)} test name(s) from running; {note['text']}; log {step}")
         for item in run.failed:
             item.evidence.append(tests.evidence('fails', 'the candidate', run.commit, run.log))
-        taken_back = False
+        taken_back, repaired = False, None
         try:
             isolate.find_causes(ci, candidate, run.failed, folder, base_text)
         except isolate.TakenBack:
             taken_back = True
+        except isolate.Repaired as found:
+            repaired = found
         # Never hidden: what fails without a request being the cause goes into the result, with the runs it was compared with.
         older = f'not from any request: it also fails on {base_text}'
         flaky = f'intermittent: failed on candidate {git.short(candidate.commit)} and passed there in an unchanged rerun'
@@ -77,6 +80,8 @@ def _test_candidate(ci: Ci, candidate: Candidate, wanted: list[str], folder: Run
         if taken_back:   # the caller sees it too, and tests what is left as a new candidate
             ci.log('  A request was taken back: the search ends, the others are tested without it')
             return Outcome([], notes, step)
+        if repaired:
+            return Outcome([], notes, step, repaired)
         if caused := [item for item in run.failed if item.verdict == 'request']:
             return Outcome(caused, notes, step)
         # Nobody's fault. The candidate still needs the tests that had no turn.
@@ -114,6 +119,7 @@ class _LandRun:
         self.ci, self.branch, self.folder = ci, branch, folder
         self.removed = False                # a request was taken out after tests had run
         self.earlier: list[dict] = []       # notes of the runs before
+        self.repaired: list[str] = []       # what failed in this run until a waiting request repaired it
 
     def work(self, active: list[dict]) -> None:
         ci = self.ci
@@ -153,6 +159,10 @@ class _LandRun:
                     self._take_out(step.request['id'], [item for item in outcome.causes if candidate.steps[item.high - 1] is step], common)
                 self.removed, self.earlier = True, notes
                 active = self._still_testing(active)
+            elif outcome.repaired:
+                self.earlier = notes
+                self.repaired += outcome.repaired.told
+                active = self._still_testing(active) + self._take_in(outcome.repaired)
             elif any(ci.taken_back(request['id']) for request in active):
                 # Withdrawn while its candidate was tested: what is left was never tested without it.
                 self.removed, self.earlier = True, notes
@@ -162,6 +172,17 @@ class _LandRun:
 
     def _still_testing(self, active: list[dict]) -> list[dict]:
         return [request for request in active if self.ci.request(request['id'])['state'] == 'testing']
+
+    def _take_in(self, repaired: isolate.Repaired) -> list[dict]:
+        """The requests that are still waiting are tested from now on in this run."""
+        taken = []
+        with self.ci.locked():
+            for request in repaired.requests:
+                if self.ci.request(request['id'])['state'] == 'waiting':
+                    store.set_state(self.ci, request['id'], 'testing', run=self.folder.name)
+                    taken.append(request)
+        self.ci.log(f"  Said to be repaired: {repaired}. No search; the next candidate has request(s) {', '.join(request['id'] for request in taken)} too")
+        return taken
 
     def _sort_conflicts(self, tip: Tip, candidate: Candidate) -> None:
         for conflict in candidate.conflicts:
@@ -176,6 +197,8 @@ class _LandRun:
         common = {'run': self.folder.name, 'base': tip.text, 'logs': str(self.folder.path),
                   'tests': f"{len(wanted)} name(s)" + (f", see {outcome.log / 'tests.txt'}" if (outcome.log / 'tests.txt').is_file() else ', none of them new here')
                   if wanted else 'none: no suite covers these files'}
+        if self.repaired:
+            common['repaired'] = self.repaired
         if left:
             common['retest'] = 'affected - a pass on an earlier candidate counts where nothing between the two commits selects the test'
             common['kept'] = [dataclasses.asdict(entry) for entry in left]

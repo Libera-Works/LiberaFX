@@ -302,6 +302,93 @@ def a_repair_after_a_stop(world: World) -> None:
     check('2 test name(s) were kept' in world.result(a)['headline'], f"the landing counts them: {world.result(a)['headline']}")
 
 
+def steps_of(world: World) -> list[str]:
+    return [path.name.split('-', 1)[1] for path in sorted((world.root / 'runs').glob('*/*')) if path.name[:2].isdecimal() and not path.name.endswith('ownership')]
+
+
+def go(world: World, *runs: int) -> None:
+    world.write(world.root, {f'stub-state/go-{run}': '' for run in runs})
+
+
+def repairs(world: World, name: str, *tests: str) -> str:
+    return re.search(r'Request (\d+)', world.good('submit', '--commit', name, '--batch', BATCH, '--by', name, '--repairs', *tests))[1]
+
+
+def a_repair_during_the_run(world: World) -> None:
+    # b is red in everything that ran. Its repair says so and comes meanwhile: no search, a new candidate with it.
+    world.config(collectMinutes=0)
+    world.change('one', {'everything.txt': BETTER, 'features/net1.txt': BETTER, 'features/b.txt': 'BROKEN GATE\n'})
+    a, runner = world.submit('one'), world.start_runner()
+    wait_until(lambda: world.calls(), 'the candidate is tested')
+    misspelt = world.ci('submit', '--commit', 'one', '--batch', BATCH, '--repairs', 'godot:nothing')
+    check(misspelt.code == 1 and "no test 'godot:nothing'" in misspelt.text, f'a misspelt test is refused: {misspelt.text}')
+    # Another repair of b is held back, so nobody takes it.
+    world.change('no', {'features/b.txt': 'BROKEN\n'}, 'one')
+    n = repairs(world, 'no', 'godot:b')
+    world.good('hold', '--id', n, '--note', 'not yet')
+    # The repair stands on a request that nobody named; that one comes along.
+    world.change('below', {'features/c.txt': BETTER}, 'one')
+    world.change('two', {'features/b.txt': 'fine again\n'}, 'below')
+    b, c = world.submit('below'), repairs(world, 'two', 'godot:b')
+    go(world, 1)
+    wait_until(lambda: world.state(a) == 'green', 'the candidate with the repair is green')
+    world.stop_runner(runner)
+    world.is_state(green=(a, b, c), held=n)
+    check(steps_of(world) == ['candidate', 'candidate'], f'nothing is searched: {steps_of(world)}')
+    check([names_of(call) for call in world.calls()[1:]] == [{'godot:b', 'godot:c'}], f'the rest is kept: {world.calls()}')
+    check(world.result(a)['repaired'] == [f'godot:b by request {c}'], f"the result says it: {world.result(a)['repaired']}")
+    check(f'godot:b by request {c}' in (world.root / f'requests/{a}/result.txt').read_text(encoding='utf-8'), 'and the text')
+
+
+def a_repair_during_the_search(world: World) -> None:
+    # It comes while the search is on: the step that runs is the last one. What the search had found is kept.
+    world.config(collectMinutes=0)
+    world.change('one', {'features/a.txt': 'BROKEN GATE\n', 'features/b.txt': 'FLAKY\n'})
+    a, runner = world.submit('one'), world.start_runner()
+    go(world, 1)
+    wait_until(lambda: 'rerun' in steps_of(world), 'the search starts')
+    world.change('two', {'features/a.txt': 'fine again\n'}, 'one')
+    b = repairs(world, 'two', 'godot:a')
+    go(world, 2)
+    wait_until(lambda: world.state(a) == 'green', 'the candidate with the repair is green')
+    world.stop_runner(runner)
+    world.is_state(green=(a, b))
+    check(steps_of(world) == ['candidate', 'rerun', 'candidate'], f'the search ends: {steps_of(world)}')
+    check([note['test'] for note in world.result(a)['notes']] == ['godot:b'], f"what it had found is told: {world.result(a)['notes']}")
+
+
+def a_repair_that_is_none(world: World) -> None:
+    # The second one says it repairs a and does not: it is tried once, then the search finds who brought a's failure.
+    world.config(collectMinutes=0)
+    world.change('one', {'features/a.txt': 'BROKEN GATE\n'})
+    world.change('good', {'features/d.txt': BETTER})
+    a, d, runner = world.submit('one'), world.submit('good'), world.start_runner()
+    wait_until(lambda: world.calls(), 'the candidate is tested')
+    world.change('two', {'features/c.txt': BETTER})
+    b = repairs(world, 'two', 'godot:a')
+    go(world, *range(1, 9))
+    wait_until(lambda: world.state(b) == 'green', 'the rest is green')
+    world.stop_runner(runner)
+    world.is_state(failed=a, green=(b, d))
+    check(steps_of(world)[:4] == ['candidate', 'candidate', 'rerun', 'without-requests'], f'tried once, then searched: {steps_of(world)}')
+
+
+def a_repair_of_one_of_two(world: World) -> None:
+    # Only a has a repair. b still needs its culprit, so the search runs, for both.
+    world.config(collectMinutes=0)
+    world.change('one', {'features/a.txt': 'BROKEN GATE\n'})
+    world.change('other', {'features/b.txt': 'BROKEN\n'})
+    a, o, runner = world.submit('one'), world.submit('other'), world.start_runner()
+    wait_until(lambda: world.calls(), 'the candidate is tested')
+    world.change('two', {'features/a.txt': 'fine again\n'}, 'one')
+    b = repairs(world, 'two', 'godot:a')
+    go(world, *range(1, 9))
+    wait_until(lambda: world.state(o) == 'failed', 'the culprit of b is found')
+    world.stop_runner(runner)
+    check(steps_of(world)[:2] == ['candidate', 'rerun'], f'the search runs: {steps_of(world)}')
+    world.is_state(failed=(o, a), blocked=b)
+
+
 def a_suite_beside_a_single_test(world: World) -> None:
     # The selector of the commit leaves the suite out when single ctests stand beside it.
     world.change('one', {'Core/tests/cmake/some.cmake': 'plain_tests\n', 'features/a.txt': BETTER})
@@ -1309,7 +1396,7 @@ def the_scripts_change(world: World) -> None:
 
 SCENARIOS = {function.__name__.replace('_', ' '): function for function in (
     conflict_at_submit, conflict_of_stacked_work, green_lands_after_review, change_that_needs_no_test, one_of_three_is_bad, rejected_during_the_search, two_rejected_and_a_restart, a_failure_shows_while_the_run_goes_on, a_file_in_no_feature, the_check_breaks,
-    a_gap_that_shows_late, retest_affected_only, a_repair_after_a_stop, a_suite_beside_a_single_test, a_held_run, the_same_requests_again, a_chain_of_repairs, a_stopped_run, nothing_is_kept_in_doubt, another_batch_head, two_bad_ones_two_suites, clash_and_new_test, older_failure, broken_before_every_test,
+    a_gap_that_shows_late, retest_affected_only, a_repair_after_a_stop, a_repair_during_the_run, a_repair_during_the_search, a_repair_that_is_none, a_repair_of_one_of_two, a_suite_beside_a_single_test, a_held_run, the_same_requests_again, a_chain_of_repairs, a_stopped_run, nothing_is_kept_in_doubt, another_batch_head, two_bad_ones_two_suites, clash_and_new_test, older_failure, broken_before_every_test,
     a_fixture_step_that_fails_once,
     an_engine_suite_without_tests, pre_release_suites_are_refused, logs_of_the_compile_suites, a_skip_fails_alone_too, unreal_run_to_its_end, intermittent_failure, intermittent_beside_a_bad_one, crash_in_the_middle, half_done_run_starts_again,
     batch_moved_meanwhile, taken_back_after_green, handed_in_again_after_green, stacked_work, collecting_and_try_runs, no_runner_held_timing, withdrawn_while_it_waits_for_a_lock, a_timing_waits_for_landings,
@@ -1349,7 +1436,12 @@ MUTATIONS = [
     ('isolate', "item.verdict = 'older' if item.key in before else 'request'", "item.verdict = 'request'", older_failure, 'the batch head is not compared'),
     ('isolate', "'request' if item.key in again else 'intermittent'", "'request'", intermittent_failure, 'the unchanged rerun is ignored'),
     ('isolate', "if any(ci.taken_back(own.request['id']) for own in candidate.steps):", "if False:", rejected_during_the_search, 'the search goes on for a rejected request'),
-    ('runner', "return Outcome([], notes, step)\n        if caused", "return Outcome([], [], step)\n        if caused", rejected_during_the_search, 'what the ended search found is lost'),
+    ('runner', "return Outcome([], notes, step)\n        if repaired", "return Outcome([], [], step)\n        if repaired", rejected_during_the_search, 'what the ended search found is lost'),
+    ('isolate', "if chosen:\n", "if False:\n", a_repair_during_the_run, 'a repair waits until the search has ended'),
+    ('isolate', "chosen.update({other: waiting[other] for other in [*below, name]})", "chosen[name] = request", a_repair_during_the_run, 'a repair comes without what it stands on'),
+    ('isolate', "        else:\n            return\n", "", a_repair_of_one_of_two, 'a failure without a repair is passed over'),
+    ('isolate', "[*candidate.steps, *candidate.conflicts]}", "[]}", a_repair_during_the_run, 'a repair that stands on a request of the candidate is not taken'),
+    ('runner', "                self.earlier = notes\n                self.repaired", "                self.repaired", a_repair_during_the_search, 'what the search had found is lost'),
     ('isolate', "if other.key in fails:", "if other.key not in fails:", clash_and_new_test, 'the search goes the wrong way'),
     ('isolate', "if git.test_exists(ci, commit, test) or", "if True or", clash_and_new_test, 'a test that is not there yet is run'),
     ('isolate', "if _BROKEN in last.gaps:", "if False:", the_check_breaks, 'a hiccup of the check blames a request'),

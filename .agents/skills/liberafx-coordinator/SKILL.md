@@ -127,7 +127,8 @@ Engine tests go through the local CI; do not start engines or take engine locks 
 `python Tools/Invoke-WithEngineLock.py --engine compile -- <program> <arguments>`.
 1. Commit; it builds, the tests of what you changed pass, and python Tools/Select-Tests.py --check --base batch/<N> says OK.
 2. Hand in: python Tools/LocalCi.py submit --commit HEAD --batch batch/<N> --by wt<n> --note '<what>' --tests godot:<smoke>,unreal:<test path>,unity:<Class.Method>
-   The tests your change selects run anyway; --tests adds to them. Exit 1 = nothing was queued (conflict, misspelt test): fix and repeat.
+   The tests your change selects run anyway; --tests adds to them. Your change repairs a test that is red in the run going on: add --repairs <test>,
+   and the runner takes it into that run instead of searching for the cause. Exit 1 = nothing was queued (conflict, misspelt test): fix and repeat.
 3. Wait in the background: python Tools/LocalCi.py wait --id <id>
    0 = green, it lands after the coordinator's review. 1 = not green: the text names the failed tests, the proof and the logs.
    3 = no runner is alive: tell the coordinator; the request stays queued.

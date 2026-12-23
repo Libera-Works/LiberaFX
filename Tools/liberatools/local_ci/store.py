@@ -318,6 +318,8 @@ def format_result(result: dict) -> str:
         for note in notes:
             lines.append(f"  {note['test']}: {note['text']}")
             details(note)
+    if repaired := listed(result.get('repaired')):
+        lines += ['\nFailed earlier in this run, and was repaired:', *(f'  {text}' for text in repaired)]
     if kept := listed(result.get('kept')):
         lines.append(f'\nNot run again, {len(kept)} name(s) that passed on an earlier candidate:')
         lines.extend(f"  {entry['test']}{' without ' + ', '.join(entry['but']) if entry['but'] else ''}: passed on {entry['commit'][:9]}, run {entry['run']}" for entry in kept)
