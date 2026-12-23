@@ -625,16 +625,13 @@ public sealed partial class LayerFlowView : UserControl
         if (graph.SelectedNodes.Count == 1 && GpuParticleEditorService.IsFluid(graph.SelectedNodes[0].BaseDefinition.Kind))
         {
             var fluid = graph.SelectedNodes[0].Id;
-            menu.Items.Add(Windows.FluidPicturesWindow.CreateMenuItem(this, graph, fluid, InGroup(graph.Document.CreateSnapshot(), fluid)));
+            menu.Items.Add(Windows.FluidPicturesWindow.CreateMenuItem(this, graph, fluid));
         }
         menu.Items.Add(delete);
         menu.Items.Add(copy);
         menu.Items.Add(paste);
         menu.ShowAt(_canvas, true);
     }
-
-    private static bool InGroup(GraphSnapshot effect, Guid node) => LocalFieldScopes.Build(effect, "").DepthFirst()
-        .Any(scope => !scope.IsRoot && scope.Fields.Any(field => field.Node.Id == node));
 
     private async Task CopyAsync()
     {

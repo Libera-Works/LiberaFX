@@ -205,7 +205,7 @@ The engine draws this fluid alone, from the start of the effect. The files are P
 * **Brightness**: a fire can be brighter than a picture can hold. The dialog then gives a number to multiply the sprite's color by.
 * **Start** skips the time in which the fluid fills its box. **Loop** blends the end into the start, for a fluid that keeps going.
 * The direction of the [light](#light) is fixed in the pictures. With the scene's light, one sun from above is used.
-* A fluid inside a **Spawnable Group** cannot be written. Copy it into the Local Field graph first.
+* A **Spawnable Group** around the fluid plays once, from the start, whatever spawns it in the effect. So the explosion of the sample Fluid3DExplosion becomes one sheet.
 
 ## Memory and the first play
 

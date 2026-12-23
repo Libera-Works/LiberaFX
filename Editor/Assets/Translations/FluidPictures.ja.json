@@ -1,6 +1,5 @@
 {
   "FluidPictures.Menu": "絵に書き出す…",
-  "FluidPictures.MenuInGroup": "Spawnable Group の中の流体は書き出せません。同時にいくつも再生されることがあるためです。エフェクトの Local Field グラフにコピーしてください。",
   "FluidPictures.Title": "絵に書き出す：{0}",
   "FluidPictures.Hint": "接続中のエンジンが、この流体だけをエフェクトの最初から描きます。エフェクトは変わりません。",
   "FluidPictures.Hint.SceneLight": "接続中のエンジンが、この流体だけをエフェクトの最初から描きます。エフェクトは変わりません。シーンのライトの代わりに上からの光を 1 つ使い、光の向きは絵の中で固定されます。",

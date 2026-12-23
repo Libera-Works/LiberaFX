@@ -225,7 +225,7 @@ public sealed class LocalFieldView : UserControl
                 else this.FindAncestorOfType<GraphEditorView>()?.OpenGpuFlow(entry.ParentPath, entry.Node.Id);
                 e.Handled = true;
             };
-            if (!flowMap) card.ContextFlyout = new MenuFlyout { Items = { Windows.FluidPicturesWindow.CreateMenuItem(this, graph, field.Node.Id, !scope.IsRoot) } };
+            if (!flowMap) card.ContextFlyout = new MenuFlyout { Items = { Windows.FluidPicturesWindow.CreateMenuItem(this, graph, field.Node.Id) } };
             column.Children.Add(card);
         }
         return column;

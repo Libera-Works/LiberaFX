@@ -35,33 +35,38 @@ public static class FluidPictures
     /// <summary>The fluid's node, or why it can not be drawn.</summary>
     public static GraphNodeSnapshot Find(GraphSnapshot root, Guid fluid)
     {
-        GraphNodeSnapshot? Search(GraphSnapshot graph, bool inGroup)
+        GraphNodeSnapshot? Search(GraphSnapshot graph)
         {
             foreach (var node in graph.Nodes)
             {
                 if (node.Id == fluid)
                 {
                     if (!GpuParticleEditorService.IsFluid(node.Kind)) throw new ArgumentException("Pictures are written from a Fluid 2D or a Fluid 3D.");
-                    return !inGroup ? node : throw new ArgumentException(
-                        "This fluid is in a Spawnable Group, which can play many of it at once. Copy the fluid into the Local Field graph of the effect.");
+                    return node;
                 }
-                if (node.ChildGraph is { } child && Search(child, inGroup || node.Kind == GraphNodeKind.SpawnableGroup) is { } found) return found;
+                if (node.ChildGraph is { } child && Search(child) is { } found) return found;
             }
             return null;
         }
-        return Search(root, false) ?? throw new ArgumentException("The effect has no such fluid.");
+        return Search(root) ?? throw new ArgumentException("The effect has no such fluid.");
     }
 
     /// <summary>
     /// The effect with everything still running and only the fluid drawn, without its Draw Matrix: its box stands where
-    /// <see cref="Box"/> looks. Renderers of CPU particles are left to <see cref="HiddenDraws"/>.
+    /// <see cref="Box"/> looks. Renderers of CPU particles are left to <see cref="HiddenDraws"/>. A Spawnable Group around the
+    /// fluid plays once, from the start of the effect and at its origin, whatever spawns it in the effect.
     /// </summary>
     public static GraphSnapshot Isolate(GraphSnapshot root, Guid fluid)
     {
         GraphSnapshot Alone(GraphSnapshot graph)
         {
             var gone = graph.Nodes.Where(node => RibbonRendererSchema.Is(node.Kind)).Select(node => node.Id).ToHashSet();
-            gone.UnionWith(MatrixNodes(graph, fluid));
+            gone.UnionWith(MatrixNodes(graph, fluid, "drawMatrix"));
+            if (graph.Nodes.FirstOrDefault(node => node.Kind == GraphNodeKind.SpawnableGroup && Holds(node.ChildGraph, fluid)) is { } group)
+            {
+                gone.UnionWith(MatrixNodes(graph, group.Id, "instanceMatrix"));
+                graph = PlayedOnce(graph, group.Id);
+            }
             return graph with
             {
                 Nodes = graph.Nodes.Where(node => !gone.Contains(node.Id)).Select(node => Shown(node.ChildGraph is { } child
@@ -73,10 +78,24 @@ public static class FluidPictures
         return Alone(root);
     }
 
-    // What fed only the Draw Matrix goes with it: an Owner Matrix that is not wired would not compile there.
-    private static HashSet<Guid> MatrixNodes(GraphSnapshot graph, Guid fluid)
+    private static bool Holds(GraphSnapshot? graph, Guid node) =>
+        graph is not null && graph.Nodes.Any(item => item.Id == node || Holds(item.ChildGraph, node));
+
+    private static GraphSnapshot PlayedOnce(GraphSnapshot graph, Guid group)
     {
-        bool IsMatrix(GraphConnectionSnapshot edge) => edge.TargetNodeId == fluid && edge.TargetPortId == "drawMatrix";
+        var start = graph.Nodes.FirstOrDefault(node => node.Kind.Value == "OnStart") ?? GraphDefaults.CreateEffect().Nodes.Single(node => node.Kind.Value == "OnStart");
+        return graph with
+        {
+            Nodes = graph.Nodes.Any(node => node.Id == start.Id) ? graph.Nodes : [.. graph.Nodes, start],
+            Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != group || edge.TargetPortId is not (null or "spawn" or "instanceMatrix")),
+                new GraphConnectionSnapshot(start.Id, group, "spawn", "then")]
+        };
+    }
+
+    // What fed only a matrix that is left out goes with it: an Owner Matrix that is not wired would not compile there.
+    private static HashSet<Guid> MatrixNodes(GraphSnapshot graph, Guid target, string port)
+    {
+        bool IsMatrix(GraphConnectionSnapshot edge) => edge.TargetNodeId == target && edge.TargetPortId == port;
         var gone = new HashSet<Guid>();
         var nodes = graph.Nodes.ToDictionary(node => node.Id);
         var open = new Queue<Guid>(graph.Connections.Where(IsMatrix).Select(edge => edge.SourceNodeId));
@@ -189,7 +208,8 @@ public static class FluidPictures
 
     // The owner stands at the origin while the pictures are drawn, so an Owner Matrix alone moves nothing.
     private static bool HasMatrix(GraphSnapshot graph, Guid fluid) =>
-        graph.Connections.Any(edge => edge.TargetNodeId == fluid && edge.TargetPortId == "drawMatrix" &&
+        graph.Connections.Any(edge => (edge.TargetNodeId == fluid && edge.TargetPortId == "drawMatrix" ||
+                edge.TargetPortId == "instanceMatrix" && graph.Nodes.Any(node => node.Id == edge.TargetNodeId && Holds(node.ChildGraph, fluid))) &&
             graph.Nodes.Any(node => node.Id == edge.SourceNodeId && !OwnerMatrixLowering.IsNode(node.Kind))) ||
         graph.Nodes.Any(node => node.ChildGraph is { } child && HasMatrix(child, fluid));
 

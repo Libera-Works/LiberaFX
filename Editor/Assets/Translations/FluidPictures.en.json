@@ -1,6 +1,5 @@
 {
   "FluidPictures.Menu": "Write pictures…",
-  "FluidPictures.MenuInGroup": "A fluid inside a Spawnable Group cannot be written: many of it can play at once. Copy it into the Local Field graph of the effect.",
   "FluidPictures.Title": "Write pictures: {0}",
   "FluidPictures.Hint": "The connected engine draws this fluid alone, from the start of the effect. The effect does not change.",
   "FluidPictures.Hint.SceneLight": "The connected engine draws this fluid alone, from the start of the effect. The effect does not change. The light of the scene becomes one sun from above, and its direction stays fixed in the pictures.",

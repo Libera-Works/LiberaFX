@@ -73,11 +73,10 @@ still runs, so wind from other cards still pushes it. The user's effect is not c
 
 **The fluid's Draw Matrix is left out**, so the editor knows where the box stands. The simulation does not change by that, with one
 exception: World Field forces push where the box is. If the fluid has such forces and more in its Draw
-Matrix than the Owner Matrix, the result says that the wind at the effect's origin was used. A fluid inside a Spawnable Group is refused: many of it can play at once.
+Matrix than the Owner Matrix, the result says that the wind at the effect's origin was used. A Spawnable Group around the fluid plays once, from the start of the effect and at its origin (its Spawn input is wired to On Start in the copy that is drawn), whatever spawns it in the effect. Nested groups too.
 
 **Light.** With the light of #349 the direction of the light is fixed in the pictures. The pictures use the fluid's *own light* if
-the card has one, and otherwise the light of the preview pictures' world. The dialog says so in one line. The two lit samples stand in
-a Spawnable Group, so their fluid has to be copied into the Local Field graph first.
+the card has one, and otherwise the light of the preview pictures' world. The dialog says so in one line.
 
 The exposure of the camera is not in the pictures (no tone curve, exposure 1).
 

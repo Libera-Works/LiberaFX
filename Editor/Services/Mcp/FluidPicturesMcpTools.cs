@@ -15,7 +15,7 @@ public sealed class FluidPicturesMcpTools
     [McpServerTool(Name = "libera_fluid_pictures", Destructive = false, OpenWorld = false)]
     [Description("Write one Fluid 2D or Fluid 3D of the open effect as pictures that follow each other: one PNG sheet of tiles or one PNG for each frame, with transparency, plus <name>.pictures.json that describes them. A connected engine draws the fluid alone from its start; everything else of the effect still runs, so wind still pushes it. The effect does not change. The PNG holds light up to 1: multiply the sprite's colour by the returned brightness. Import the PNG into the engine as sRGB with straight alpha and play it with a sprite as wide and high as widthMetres x heightMetres.")]
     public static async Task<string> Write(ActiveGraphProvider activeGraph, PreviewAssetStore engine,
-        [Description("The Fluid 2D or Fluid 3D node's ID. It must not be inside a Spawnable Group.")] string nodeId,
+        [Description("The Fluid 2D or Fluid 3D node's ID. A Spawnable Group around it plays once, from the start.")] string nodeId,
         [Description("Name of the files. Default: the node's name.")] string? name = null,
         [Description("Folder, a full path. Default: the folder Baked beside the saved project.")] string? folder = null,
         [Description("sheet (one picture with tiles) or files (one PNG for each frame).")] string output = "sheet",

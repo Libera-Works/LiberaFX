@@ -35,15 +35,9 @@ public sealed class FluidPicturesWindow : Window
     private CancellationTokenSource? _running;
 
     /// <summary>The entry of a fluid card's context menu.</summary>
-    public static MenuItem CreateMenuItem(Control owner, GraphWorkspaceViewModel graph, Guid fluid, bool inGroup)
+    public static MenuItem CreateMenuItem(Control owner, GraphWorkspaceViewModel graph, Guid fluid)
     {
         var item = new MenuItem { Name = "WriteFluidPictures", Header = T("Menu") };
-        if (inGroup)
-        {
-            item.IsEnabled = false;
-            ToolTip.SetTip(item, T("MenuInGroup"));
-            ToolTip.SetShowOnDisabled(item, true);
-        }
         item.Click += (_, _) =>
         {
             if (TopLevel.GetTopLevel(owner) is not Window window) return;

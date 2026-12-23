@@ -68,10 +68,38 @@ internal static class FluidPicturesTests
         var hidden = GpuParticleEditorService.ReadState(All(alone).Single(node => node.Id == fluid.Id)).Fluid3D!;
         Require(hidden is { Absorption: 0, Emission: 0, ColorA: 0, Foam: 0 }, "The other fluid takes no light and gives none.");
 
-        var group = graph with { Nodes = [new GraphNodeSnapshot(Guid.NewGuid(), GraphNodeKind.SpawnableGroup, "Group", 0, 0, "", default, ChildGraph: graph)], Connections = [] };
-        Refused(() => FluidPictures.Find(group, fluid.Id), "Spawnable Group");
+        VerifyGroups();
         Refused(() => FluidPictures.Find(graph, particles.Id), "Fluid 2D or a Fluid 3D");
         Refused(() => FluidPictures.Find(graph, Guid.NewGuid()), "no such fluid");
+    }
+
+    // A Spawnable Group around the fluid plays once from the start: it loses what spawns it and where.
+    private static void VerifyGroups()
+    {
+        var graph = ParticleSamples.Create("Fluid3DExplosion");
+        var fluid = Fluid(graph).Id;
+        var group = graph.Nodes.Single(node => node.Kind == GraphNodeKind.SpawnableGroup);
+        void Once(GraphSnapshot effect, string what)
+        {
+            var alone = FluidPictures.Isolate(effect, fluid);
+            for (var scope = alone; scope.Nodes.FirstOrDefault(node => node.Kind == GraphNodeKind.SpawnableGroup) is { } outer; scope = outer.ChildGraph!)
+            {
+                var into = scope.Connections.Where(edge => edge.TargetNodeId == outer.Id).ToArray();
+                Require(into.Length == 1 && into[0].TargetPortId == "spawn" && scope.Nodes.Single(node => node.Id == into[0].SourceNodeId).Kind.Value == "OnStart",
+                    what + ": the group is spawned by On Start alone.");
+            }
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(alone));
+        }
+        Require(FluidPictures.Find(graph, fluid).Id == fluid, "A fluid in a group is found.");
+        Once(graph, "The sample");
+        // Nothing spawns it, and a place of its own.
+        Once(graph with { Connections = [] , Nodes = [group] }, "A group that nothing spawns");
+        var matrix = GraphNodeDefinition.Core.Single(definition => definition.Kind.Value == "OwnerMatrix");
+        var owner = new GraphNodeSnapshot(Guid.NewGuid(), matrix.Kind, matrix.Name, 0, 0, matrix.PortType, matrix.PortCategory);
+        Once(graph with { Nodes = [.. graph.Nodes, owner], Connections = [.. graph.Connections, new(owner.Id, group.Id, "instanceMatrix")] }, "A group with a place");
+        // A group in a group.
+        var outer = group with { Id = Guid.NewGuid(), Name = "Outer", ChildGraph = graph };
+        Once(graph with { Nodes = [outer], Connections = [] }, "Nested groups");
     }
 
     private static void VerifyBoxes()

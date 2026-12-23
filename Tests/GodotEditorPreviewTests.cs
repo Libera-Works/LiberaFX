@@ -159,7 +159,7 @@ internal static class GodotEditorPreviewTests
         var captures = Environment.GetEnvironmentVariable("LIBERAFX_TEST_CAPTURE_DIR");
         var smoke = 0d;
         // #349: a dense smoke without light and in the light of the pictures' sun, where it throws a shadow on itself.
-        foreach (var name in new[] { "Fluid3DSmoke", "DenseSmoke", "DenseSmokeLit", "Fluid3DFire", "Fluid3DWater" })
+        foreach (var name in new[] { "Fluid3DSmoke", "DenseSmoke", "DenseSmokeLit", "Fluid3DFire", "Fluid3DWater", LiberaFx.Services.Samples.ParticleSamples.LitExplosionName })
         {
             var (dense, lit) = (name.StartsWith("Dense", StringComparison.Ordinal), name == "DenseSmokeLit");
             var graph = LiberaFx.Services.Samples.ParticleSamples.Create(dense ? "Fluid3DSmoke" : name);
@@ -178,7 +178,7 @@ internal static class GodotEditorPreviewTests
             var (second, last) = (Covered(1, 0), Covered(3, 3));
             Console.WriteLine($"OBS: {name}: 16 pictures of 128 x 128 in {watch.Elapsed.TotalSeconds:0.0} s, brightness {result.Pictures.Description.Brightness:0.00}, " +
                 $"{new FileInfo(file).Length} bytes, cut at the edge: {result.Pictures.CutAtEdge}, covered: {second} to {last} of 16384 pixels");
-            // All three grow from their source; the water also has a pool from the start.
+            // They all grow from their source; the water also has a pool from the start. The explosion stands in a Spawnable Group.
             Require(second > 100 && last > second + 200, $"{name}: the fluid is in the pictures and grows.");
             // The darkest twentieth (0 to 255) of where the last tile is covered.
             var shades = Enumerable.Range(0, 128 * 128).Select(index => ((3 * 128 + index / 128) * width + 3 * 128 + index % 128) * 4)
