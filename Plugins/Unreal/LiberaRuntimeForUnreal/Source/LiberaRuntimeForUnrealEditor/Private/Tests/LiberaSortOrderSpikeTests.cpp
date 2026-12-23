@@ -12,6 +12,7 @@
 #include "ImageCore.h"
 #include "ImageUtils.h"
 #include "MaterialShared.h"
+#include "MaterialDomain.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionConstant3Vector.h"
 #include "Misc/AutomationTest.h"

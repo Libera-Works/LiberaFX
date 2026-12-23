@@ -3,6 +3,7 @@
 // batches into the slot texture with a mesh material shader (LiberaRenderTargetMeshes.usf), the slot's blend (or the
 // renderer's override) and the hardware depth test against the slot's depth (LiberaRenderTargetDepth.usf).
 #include "LiberaGpuRenderTargetMeshes.h"
+#include "MaterialDomain.h"
 
 #include "DataDrivenShaderPlatformInfo.h"
 #include "GlobalShader.h"

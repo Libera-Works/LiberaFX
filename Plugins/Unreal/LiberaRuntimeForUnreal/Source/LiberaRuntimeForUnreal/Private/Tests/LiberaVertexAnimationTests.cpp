@@ -6,6 +6,7 @@
 #include "Engine/Engine.h"
 #include "Engine/SceneCapture2D.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"

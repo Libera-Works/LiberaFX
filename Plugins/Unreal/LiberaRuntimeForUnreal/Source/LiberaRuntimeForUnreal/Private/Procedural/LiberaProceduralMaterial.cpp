@@ -2,6 +2,7 @@
 #include "Render/LiberaMaterialLodFade.h"
 #include "liberafx/engine/Procedural/LbProceduralAdapter.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
+#include "MaterialDomain.h"
 #include "Materials/Material.h"
 #include "TextureResource.h"
 #include "UObject/StrongObjectPtr.h"

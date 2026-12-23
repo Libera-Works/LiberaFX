@@ -7,6 +7,7 @@
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "LiberaSharedMaterials.h"
 #include "LiberaSpriteMaterials.h"
+#include "MaterialDomain.h"
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "Runtime/Launch/Resources/Version.h"
 

@@ -1,4 +1,5 @@
 #include "LiberaCpuSpriteAlphaCandidate.h"
+#include "MaterialDomain.h"
 
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionMultiply.h"
