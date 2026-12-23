@@ -63,9 +63,9 @@ title: 導入と最初の起動
 テクスチャ・メッシュ・マテリアルには、エンジン側での割り当ても必要です。
 
 エフェクトは、グラフで指定しない限り再生しているアクターに付いていきません。
-**Emitter Matrix** や **Draw Matrix** が未接続なら、ワールドの原点に出ます。
+**Emitter 行列**（Emitter Matrix）や **描画行列**（Draw Matrix）が未接続なら、ワールドの原点に出ます。
 同梱サンプルの多くは **親の行列（Owner Matrix）** ノードを配線済みです。自分のグラフでは、
-**親の行列** をパーティクルの **Emitter Matrix**（フルイドや Direct Draw なら **Draw Matrix**）へつないでください。
+**親の行列** をパーティクルの **Emitter 行列**（フルイドや Direct Draw なら **描画行列**）へつないでください。
 
 <span id="サンプルのグラフを読む"></span>
 <span id="unreal-で描画を確認する"></span>

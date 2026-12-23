@@ -27,7 +27,7 @@ vector3→vector4 変換で回転を作らないでください。
 
 角度はすべて **度（degrees）で、ラジアンではありません**。
 オイラー角は `(RollX, PitchY, YawZ)` で、
-**Transform** ノードの Rotation や **Decompose Transform** と同じ規約（列ベクトル）です。
+**Transform** ノードの Rotation や **Transform を分解**（Decompose Transform）と同じ規約（列ベクトル）です。
 
 `R = Rz(Yaw) * Ry(-Pitch) * Rx(-Roll)`
 
@@ -52,9 +52,9 @@ vector3→vector4 変換で回転を作らないでください。
 | クォータニオン球面補間（Quaternion Slerp） | 開始/終了 = 単位回転、T = 0.5 | 両端を正規化し T を `[0,1]` に制限。最短回転。内積 >= 0.9995 では正規化線形補間 |
 | クォータニオンでベクトル回転（Quaternion Rotate Vector） | Quaternion = 単位回転、Vector = `(1,0,0)` | 正規化した姿勢で Vector3 を回転。移動・拡縮なし |
 | クォータニオン（Quaternion） | 値 = `(0,0,0,1)` | XYZW で入力する固定の回転。エフェクトのコンパイル時に正規化します。ゼロはコンパイルエラー |
-| クォータニオンを行列に（Quaternion To Matrix） | Quaternion = 単位回転 | 3x3 の回転行列（先に正規化。ゼロのクォータニオンは単位行列）。移動を足すには **To Matrix 3x4**。**Orient Axes**、**Matrix Multiply**、**Transform Direction** につなげます |
+| クォータニオンを行列に（Quaternion To Matrix） | Quaternion = 単位回転 | 3x3 の回転行列（先に正規化。ゼロのクォータニオンは単位行列）。移動を足すには **3x4 行列に変換**（To Matrix 3x4）。**Orient Axes**、**Matrix Multiply**、**方向を変換**（Transform Direction）につなげます |
 
-クォータニオンではなく**行列**でベクトルを回すには、**Transform Direction**（行列のグループ）を使います。
+クォータニオンではなく**行列**でベクトルを回すには、**方向を変換**（行列のグループ）を使います。
 行列の回転とスケールを掛け、平行移動は無視します（w = 0）。スケールも掛かるので、回転だけにしたいときは
 純粋な回転の行列を使ってください。
 

@@ -33,12 +33,12 @@ title: Fluid
 
 1. スコープの [Local Field グラフ](local-field.md#open-the-local-field-graph) を開きます。フルイドはそれを再生するスコープ（エフェクトのルートか Spawnable Group）に属し、Effect Graph には置けません。
 2. 空いている所を右クリックし、**Add Node ▸ Fluid 2D** か **Add Node ▸ Fluid 3D** を選びます。
-3. フルイドを置く場所は、同じ Local Field グラフに **Owner Matrix** か **Transform** を置いてフルイドの **Draw Matrix** につないで決めます。**Owner Matrix → Draw Matrix** でエフェクトを再生するオブジェクトと一緒に動きます。つながないと、フルイドはワールド原点に置かれます。
+3. フルイドを置く場所は、同じ Local Field グラフに **親の行列**（Owner Matrix）か **Transform** を置いてフルイドの **描画行列**（Draw Matrix）につないで決めます。**Owner Matrix → Draw Matrix** でエフェクトを再生するオブジェクトと一緒に動きます。つながないと、フルイドはワールド原点に置かれます。
 4. フルイドをダブルクリックする（または [Local Field 画面](local-field.md#the-local-field-screen) のカードをクリックする）と **Fluid Flow** が開きます。Flow を開いている間は、どこをクリックしても Inspector にフルイドの設定が表示されたままです。
 5. **シミュレーション方式／プリセット** を選び、グリッド・領域・発生源・モデルの設定を調整します。
 6. エフェクト全体を `.lfxp` に書き出し、エンジンで再生します。コンパイルだけではシミュレーションは動きません。
 
-フルイドはアイドルになりません。ルートの Local Field グラフに置いて再生を続けるときは **アイドル時に自動終了** をオフにし、Finish（流体は待たないので時間を指定します）か Stop でエフェクトを終わらせてください。Spawnable テンプレートには Spawn Signal と適切な **Life Time** が必要です。
+フルイドはアイドルになりません。ルートの Local Field グラフに置いて再生を続けるときは **アイドル時に自動終了** をオフにし、Finish（流体は待たないので時間を指定します）か Stop でエフェクトを終わらせてください。Spawnable テンプレートには Spawn Signal と適切な **寿命**（Life Time）が必要です。
 
 <a id="fluid-2d"></a>
 
@@ -151,7 +151,7 @@ Fluid 3D は箱の中のセルを計算し、ボリュームとして描きま�
 * **Unreal**：周りからの光（スカイライト）は読めないので、煙が持つ「まわり全体からの光」の値を使います。メインのライトが明るいほど、この光も明るくなります。
 * **Unity**：ビルトインと URP で動きます。ほかのレンダーパイプラインでは「自分のライト」の値を使います。
 
-**ソースが止まるまでの時間** で、フルイドに終わりを作れます。その秒数がたつと新しい煙や燃料が入らなくなり、残った煙は薄れて消えます。フルイドを **Life Time** の付いた Spawnable Group に入れると、サンプルの Fluid3DThickSmoke と Fluid3DExplosion のように、エフェクトがひとりでに終わります。
+**ソースが止まるまでの時間** で、フルイドに終わりを作れます。その秒数がたつと新しい煙や燃料が入らなくなり、残った煙は薄れて消えます。フルイドを **寿命** の付いた Spawnable Group に入れると、サンプルの Fluid3DThickSmoke と Fluid3DExplosion のように、エフェクトがひとりでに終わります。
 
 ## 外力
 

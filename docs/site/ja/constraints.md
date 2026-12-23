@@ -37,17 +37,17 @@ Constraint が行うのは位置の補正だけです。どの点をつなぐか
 **Burst** を粒の数（Rate 0）にして一度に生むと、最初のステップから形全体がそろいます。**Particle Stage Input → ID** は最初の粒が 1 なので、1 を引くと生まれた順番 `k` になります。
 
 - **ロープ：** 粒 `k` を直線上の `k × 間隔` に置きます。
-- **布：** 1 行 `width` 粒なら、列は `k mod width`（**Modulo**）、行は `(k − 列) / width`。粒を `(列 × 間隔, −行 × 間隔, 0)` に置きます。
+- **布：** 1 行 `width` 粒なら、列は `k mod width`（**剰余**（Modulo））、行は `(k − 列) / width`。粒を `(列 × 間隔, −行 × 間隔, 0)` に置きます。
 
 ### 2. トポロジーでつなぐ
 
-パーティクルの **Topology Graph**（または World Topology）で粒の ◆ トポロジーを作ります。ロープなら **Chain**、格子なら **Custom Topology**（Link To）、近くの粒どうしなら **Spatial** などです。2 点をつなぐルールはすべてつながりになります：Chain、Point Order、Spatial、Propagation、Shortest Path、Sequential、Custom。**Trail** と **Radial** は粒の組を作らないので使えません。**Merge** は複数のルールのつながりをすべて合わせます。
+パーティクルの **Topology Graph**（または World Topology）で粒の ◆ トポロジーを作ります。ロープなら **Chain**、格子なら **カスタムトポロジー**（Custom Topology）（Link To）、近くの粒どうしなら **Spatial** などです。2 点をつなぐルールはすべてつながりになります：Chain、Point Order、Spatial、Propagation、Shortest Path、Sequential、Custom。**Trail** と **Radial** は粒の組を作らないので使えません。**Merge** は複数のルールのつながりをすべて合わせます。
 
 Constraint はトポロジーが前のステップの終わりに作ったつながりを読むので、新しいつながりは現れた 1 ステップ後に効きます。休止長は、そのつながりを初めて使うステップ（その Update の後）での 2 粒の距離です。並べた形がそのまま保たれる形になります。
 
 ### 3. InvMass で粒を固定する
 
-Spawn の **Particle Stage Output** の詳細ピンを開き、**InvMass**（質量の逆数）をつなぎます。1 が既定で自由に動き、0 で固定されてソルバーは動かしません。間の値は重い粒になります。負の値や有限でない値も固定です。
+Spawn の **パーティクルステージ出力**（Particle Stage Output）の詳細ピンを開き、**InvMass**（質量の逆数）をつなぎます。1 が既定で自由に動き、0 で固定されてソルバーは動かしません。間の値は重い粒になります。負の値や有限でない値も固定です。
 
 - ロープの先頭を固定：`InvMass = min(k, 1)`（**Min** の B = 1）。
 - 布の一番上の行を固定：`InvMass = min(行, 1)`。
@@ -85,7 +85,7 @@ Constraint は、全粒の Update が終わった後に、ステップごとに�
 
 Attribute Graph で、Point Set のソースと **Point Set Output** の間に **Constrain Points** を置きます。すると点の位置を Constraint が持ちます。毎フレーム **Gravity** と **Field** の Force で動かし、◆ トポロジーのつながりに沿って補正し、拘束後の点を Point Set の名前で公開します。Topology、Direct Draw、パーティクルなどすべての読み手は拘束後の点を見ます。
 
-- **Stretch links** / **Bend links** には **Source** がこの Point Set の ◆ トポロジーを選びます。例：Topology Source（その Point Set）→ **Point Order**（閉じる）→ Topology Output。
+- **Stretch links** / **Bend links** には **Source** がこの Point Set の ◆ トポロジーを選びます。例：Topology Source（その Point Set）→ **点の順**（閉じる）→ Topology Output。
 - Point Attributes カードで Float として宣言されていれば、次の列を読み書きします：**InvMass**（0 でソースが置く位置に固定、既定 1）、**RestScale**（その点のつながりの休止長の倍率、既定 1。負の値は 0 と同じ）、**Tension**（Constraint が書き込む）。
 - **Field** には、エフェクトの ◇ Field（風など）を選びます。フレームの始めに各点がある位置で Force を読み、**Field の強さ**（既定 1）を掛けて Gravity に足します。固定した点は動きません。
 - そのほかの設定は Constraint Solver と同じです。[Constraint Shape](#constraint-shapes) も同じチェーンに置きます。
@@ -100,7 +100,7 @@ Constrain Points は[共有ポイント](point-sets.md)でも使えます。1 �
 - 無効にした、または破棄した Point Source の鎖は、そのフレームで消えます。点は 120 フレームのあいだ最後に垂れていた場所に残り、**Alive** が 0 になるので、別のものをそこで消していくこともできます。
 - 点は、ある間ずっと位置と速度を保ちます。ほかの Point Source が増えても減っても変わりません。Point Source が点の順番を変えると、つながりは新しい順番になります。
 - エフェクトが動いても、鎖はワールドの同じ場所に残ります。
-- Point Source ごとに分かれるのは **Point Order** だけです。**Spatial** は別の Point Source の近い点どうしもつなぎます。Constraint がないとき、Point Order はすべての Point Source の共有ポイントを 1 本の線でつなぎます。
+- Point Source ごとに分かれるのは **点の順** だけです。**Spatial** は別の Point Source の近い点どうしもつなぎます。Constraint がないとき、Point Order はすべての Point Source の共有ポイントを 1 本の線でつなぎます。
 
 ## 解きながら衝突する：Constraint Shape {#constraint-shapes}
 
@@ -134,7 +134,7 @@ Update の床や球は、つながりを解く前に働きます。そのため�
 
 * 閉じた線（輪）は、最初に切れたつながりのところで開きます。切れた線は、レンダラーの **Loop** でも閉じません。
 * 両側のつながりが切れた点は何も描きません。帯には 2 点が要るためです。
-* **Tile (World)** の UV は切れ目の先へ続くので、残りの線のテクスチャは飛びません。
+* **タイル (ワールド)**（Tile (World)）の UV は切れ目の先へ続くので、残りの線のテクスチャは飛びません。
 * 同じパーティクルでも別の ◆ を描く Ribbon は、同じ 2 点を結んでいても切れません。
 * CPU パーティクルと **Constrain Points** で働きます。GPU パーティクルの Ribbon はまだ切れません。
 

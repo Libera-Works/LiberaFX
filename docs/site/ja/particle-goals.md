@@ -18,7 +18,7 @@ title: Goal
 
 ## パーティクルごとに目標を持たせる
 
-CPU パーティクルの **生成（Spawn）** グラフで、**Particle Stage Output** の詳細ピンを開き、**Target** に位置をつなぎます。固定の点、**Owner Matrix** の位置、**Game I/O** の値、ランダムな点、[Point Set](point-sets.md) から読んだ点など、どの値でもかまいません。あとで色を近づけるなら **Target Color** に色をつなぎます。
+CPU パーティクルの **生成（Spawn）** グラフで、**パーティクルステージ出力**（Particle Stage Output）の詳細ピンを開き、**Target** に位置をつなぎます。固定の点、**親の行列**（Owner Matrix）の位置、**Game I/O** の値、ランダムな点、[Point Set](point-sets.md) から読んだ点など、どの値でもかまいません。あとで色を近づけるなら **Target Color** に色をつなぎます。
 
 **Home** は配線不要です。Home を読むもの（Goal が Home の Spring、Start をつないでいない Arrive、**Particle Stage Input → Home**）があると、各パーティクルは生成時に与えられた Position を覚えます。別の点を覚えさせたいときは **Home** に自分でつなぎます。生成で Position を書いていないと Home を記録できず、コンパイル時にそう表示されます。
 
@@ -113,7 +113,7 @@ Goal は、粒が生きている間に変えられます。サンプル `CpuDron
 `CpuDroneShowBreak` は、同じショーの中を、明るい光（Visitor）が飛ぶサンプルです。
 
 - **避ける**：World Field の `Visitor` がその光を、`Player` がゲームの中の `Libera.Player` タグの [Field Source](fields.md) を集めます。Update では、その押す力を Spring に足すので、光はよけて、また戻ります。
-- **壊れる**：1.4 m より近づかれた光は壊れます。それからの秒数を カスタム属性 **Broken for** が覚えます。その瞬間から Spring は効かず、重力と地面の **Collide Plane** だけになり、白く点滅して、やがて消えます。
+- **壊れる**：1.4 m より近づかれた光は壊れます。それからの秒数を カスタム属性 **Broken for** が覚えます。その瞬間から Spring は効かず、重力と地面の **平面に衝突**（Collide Plane）だけになり、白く点滅して、やがて消えます。
 - **壊れたまま**：壊れた光の場所は、次の形でも空いたままです。ショーが最初に戻ると直ります。
 
 ゲームでは、Visitor を消して、プレイヤーや弾に Field Source を付けてください。

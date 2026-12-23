@@ -48,7 +48,7 @@ Draw Stack はドキュメント全体で 1 本のリストです。
 - **リストの上ほど先に描かれます**（奥になります）。
 - 項目を**ドラッグ**すると順番が変わります。Framebuffer では別の Sort Group に
   ドロップするとそのグループへ移り、対応する別の Target セクションへドラッグして
-  Target を切り替えることもできます。レンダラーの **Inspector** からも
+  Target を切り替えることもできます。レンダラーの **インスペクター**（Inspector）からも
   **Target**・**Sort Group**・**Sort Order** を直接確認・変更できます
   （[Render Target](render-targets.md) も参照）。
   ドラッグや Inspector での変更 1 回が元に戻す 1 回分です。

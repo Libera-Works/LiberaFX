@@ -42,7 +42,7 @@ title: 描画
 
 ### Sprite
 
-パーティクルごとに四角形を 1 枚（Direct Draw では 1 枚）、Material ピンのマテリアルで描きます。マテリアルがなければ、パーティクルの色の無地の四角をアルファ合成で描きます。光らせるには、合成方式を **加算（Additive）** にした Procedural Material をつなぎます。インスペクターで **Draw scale**、**フレームブレンド** を設定します。マテリアルをつないでいないときは、**ソフト距離** と **カメラフェード** で、シーンと交わる所やカメラに近づいた所をやわらかくできます（[ソフトパーティクル](procedural-resources.md#soft-particles)）。
+パーティクルごとに四角形を 1 枚（Direct Draw では 1 枚）、Material ピンのマテリアルで描きます。マテリアルがなければ、パーティクルの色の無地の四角をアルファ合成で描きます。光らせるには、合成方式を **加算（Additive）** にした Procedural Material をつなぎます。インスペクターで **描画倍率**（Draw scale）、**フレームブレンド** を設定します。マテリアルをつないでいないときは、**ソフト距離** と **カメラフェード** で、シーンと交わる所やカメラに近づいた所をやわらかくできます（[ソフトパーティクル](procedural-resources.md#soft-particles)）。
 
 パラパラアニメや Sprite エディターで作ったアニメーションは [Sprite Animation](sprite-animation.md) を参照してください。再生するのはマテリアルです。
 
@@ -50,7 +50,7 @@ title: 描画
 
 ### Model
 
-パーティクルごとに（Direct Draw では 1 つ）モデルを描きます。カードの Model ピンに **Engine Model** か **Procedural Model** をつなぎます。Material ピンのマテリアルは、モデル自身のマテリアルを置き換えます。Render Graph の色はインスタンスごとのカスタムデータとしてマテリアルに届くので、それを読むマテリアルならモデルごとに色を変えられます。
+パーティクルごとに（Direct Draw では 1 つ）モデルを描きます。カードの Model ピンに **Engine Model** か **プロシージャルモデル**（Procedural Model）をつなぎます。Material ピンのマテリアルは、モデル自身のマテリアルを置き換えます。Render Graph の色はインスタンスごとのカスタムデータとしてマテリアルに届くので、それを読むマテリアルならモデルごとに色を変えられます。
 
 <a id="metaball"></a>
 
@@ -73,7 +73,7 @@ title: 描画
 どのカードも、マテリアル（Model のカードはモデルも）を、カード名の付いたピン（*カード名: Material*、*カード名: Model*）で受け取ります。
 
 * Material ピンには **Engine Material** か **Procedural Material** をつなぎます。Decal のカードには、エンジンのデカール用に作った Engine Material だけをつなぎます。
-* Model ピンには **Engine Model** か **Procedural Model** をつなぎます。
+* Model ピンには **Engine Model** か **プロシージャルモデル** をつなぎます。
 * カードにはテクスチャのピンも設定もありません。テクスチャはマテリアルを通してだけ届きます。
 * パーティクルのカードに Procedural Material をつなぐと、カードのインスペクターに **パーティクルの値 → マテリアル** が出て、パーティクルの属性をマテリアルの **ParticleParam** 入力に渡せます（Metaball のカードにはありません）。Model カードには、カスタムの値を 12 個まで渡せます（Float3 は 3 個分）。GPU パーティクルの属性は名前で選びます。GPU の Model カードには、Int と UInt の属性は渡せません。GPU の Ribbon カードに渡せる自分の属性は、`Custom0`・`Custom1`・`Custom2` だけです。
 

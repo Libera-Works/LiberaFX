@@ -24,7 +24,7 @@ title: Godot のパーティクルから移る
 
 | あなたの知っているもの | LIBERA FX |
 |---|---|
-| GPUParticles3D / CPUParticles3D ノード | Effect Graph の **GPU Particle** / **CPU Particle** ノード |
+| GPUParticles3D / CPUParticles3D ノード | Effect Graph の **GPU パーティクル** / **CPU パーティクル** ノード |
 | 複数のパーティクルノードを置いたシーン | 複数のパーティクルノードを持つ 1 つのエフェクト（`.lfxproj`） |
 | ParticleProcessMaterial（開始時の値） | **Spawn** ステージ |
 | ParticleProcessMaterial（毎フレーム） | **Update** ステージ |
@@ -48,36 +48,36 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | 機能 | 状態 | LIBERA FX では |
 |---|---|---|
 | Amount | ↔ 別のやり方 | パーティクルの **Capacity**（固定。超えるとエラーで止まる）。 |
-| Lifetime | ✓ あり | Spawn の **Initialize Particle** 標準モジュール：Life の乱数、Size（± Size Random）、Color、Rotation の乱数、Inverse Mass を 1 つのノードで。[標準モジュール](cpu-particles.md#standard-modules) を参照。 |
+| Lifetime | ✓ あり | Spawn の **パーティクルの初期化**（Initialize Particle） 標準モジュール：Life の乱数、Size（± Size Random）、Color、Rotation の乱数、Inverse Mass を 1 つのノードで。[標準モジュール](cpu-particles.md#standard-modules) を参照。 |
 | One Shot / Explosiveness | ✓ あり | Emission グラフの **Initial Burst**（開始時に 1 回）か、Signal を入れる **Burst**。 |
 | Preprocess | ✓ あり | ルートの [Effect Warmup](time-and-determinism.md#effect-warmup)。エフェクト全体に働きます。CPU パーティクルだけが対象です。 |
 | Speed Scale | ↔ 別のやり方 | ゲームが自分の時間でエフェクトを進める（一時停止・スローも従う）。グラフの中にエフェクトごとの速さの設定はない。 |
 | Randomness / Seed | ✓ あり | パーティクルの **Seed**。同じグラフと Seed なら同じ結果（[時間と決定性](time-and-determinism.md)）。 |
 | Fixed FPS / Interpolate | ↔ 別のやり方 | エフェクトのルートの **固定ステップ**：30・60・120 Hz、既定はオフ（[固定ステップ](time-and-determinism.md#fixed-step)）。CPU・GPU パーティクルと流体が対象で、パーティクルは最後の 2 ステップの間を補間して描く（1 ステップ遅れ、ゲーム側で切れる）。流体は最後のステップを描く。 |
 | Visibility AABB | ✓ あり | [描画順](draw-order.md#bounds) のカードの Bounds。 |
-| Local Coords | ↔ 別のやり方 | パーティクルはエフェクトの空間で動く。**Emitter Matrix** に変換をつなぎ、Update に **Emitter 追従 (Follow Emitter)** を足すとエミッターと一緒に動く。 |
+| Local Coords | ↔ 別のやり方 | パーティクルはエフェクトの空間で動く。**Emitter 行列**（Emitter Matrix）に変換をつなぎ、Update に **Emitter 追従 (Follow Emitter)** を足すとエミッターと一緒に動く。 |
 | Emission Shape: Point, Sphere, Box, Ring | ✓ あり | Spawn の **形状から放出**（新規: 球・箱・円）と、標準モジュール **Sphere / Box / Torus / Cone Location**。 |
 | Emission Shape: Points / Directed Points (from mesh) | ✓ あり | [Point Set](point-sets.md)：Procedural Model・Engine Mesh・Skeletal Mesh の上で **Point Set Sample**（ボーンのグループ・セクション・重み）。 |
-| Sub Emitter (Constant, At End, At Collision) | ✓ あり | パーティクルごと：CPU・GPU パーティクルの Update の **Emit Event** でパーティクルに印を付け（死亡時・**Hit** 時・任意の条件）、[Event Points](point-sets.md#event-points) でその位置から生む。GPU パーティクルのイベントは、GPU パーティクルには 1 フレーム後、CPU パーティクルには 2〜3 フレーム後に届き、CPU では一部を取りこぼすことがある（[GPU のイベント](point-sets.md#gpu-event-points)）。エフェクトの部品ごと：**Destroy (natural)** で [Spawnable Group](groups.md) を生み、入力を受け渡す。 |
+| Sub Emitter (Constant, At End, At Collision) | ✓ あり | パーティクルごと：CPU・GPU パーティクルの Update の **イベントを発行**（Emit Event）でパーティクルに印を付け（死亡時・**Hit** 時・任意の条件）、[Event Points](point-sets.md#event-points) でその位置から生む。GPU パーティクルのイベントは、GPU パーティクルには 1 フレーム後、CPU パーティクルには 2〜3 フレーム後に届き、CPU では一部を取りこぼすことがある（[GPU のイベント](point-sets.md#gpu-event-points)）。エフェクトの部品ごと：**Destroy (natural)** で [Spawnable Group](groups.md) を生み、入力を受け渡す。 |
 
 ### ParticleProcessMaterial
 
 | 機能 | 状態 | LIBERA FX では |
 |---|---|---|
-| Direction, Spread, Initial Velocity | ✓ あり | **Add Velocity** 標準モジュール（Direction のまわりのコーン、ランダムな速さ）、外向きの速さは **Add Velocity from Point**。エミッターの向きには **方向を変換** で合わせる。[標準モジュール](cpu-particles.md#standard-modules) を参照。 |
-| Angle, Angular Velocity | ✓ あり | ロールは **Rotation Rate**（毎秒の度、± 乱数）か **Rotation over Life** 標準モジュール。メッシュは **Orientation**（クォータニオン）を書く。 |
+| Direction, Spread, Initial Velocity | ✓ あり | **速度を足す**（Add Velocity） 標準モジュール（Direction のまわりのコーン、ランダムな速さ）、外向きの速さは **点から速度を足す**（Add Velocity from Point）。エミッターの向きには **方向を変換** で合わせる。[標準モジュール](cpu-particles.md#standard-modules) を参照。 |
+| Angle, Angular Velocity | ✓ あり | ロールは **回転の速さ**（Rotation Rate）（毎秒の度、± 乱数）か **寿命で回転**（Rotation over Life） 標準モジュール。メッシュは **Orientation**（クォータニオン）を書く。 |
 | Orbit Velocity, Radial / Tangential Accel | ↔ 別のやり方 | **渦フォース (Vortex Force)**（軸の周り）か **放射初速 (Radial Velocity)**（外向き）。 |
 | Linear Accel | ✓ あり | 好きな加速度を **移動積分** の Acceleration に足す。 |
 | Gravity | ✓ あり | 標準モジュール **重力 (Gravity Force)** を **移動積分** へ。 |
 | Damping | ✓ あり | 標準モジュール **ドラッグ (Drag)**。 |
-| Velocity Limit | ✓ あり | **Limit Velocity** 標準モジュール（Max Speed、Dampen）。 |
-| Scale, Scale Curve, Scale over Velocity | ✓ あり | **Size over Life** 標準モジュール（Start / End Scale と Scale Curve）。速さでは **Size by Speed**。 |
-| Color, Color Ramp, Initial Ramp | ✓ あり | Update の **Color over Life**（Start → End Color、Fade In / Out、Alpha Curve）または **Alpha over Life** 標準モジュール。 |
+| Velocity Limit | ✓ あり | **速度の制限**（Limit Velocity） 標準モジュール（Max Speed、Dampen）。 |
+| Scale, Scale Curve, Scale over Velocity | ✓ あり | **寿命でサイズ**（Size over Life） 標準モジュール（Start / End Scale と Scale Curve）。速さでは **速さでサイズ**（Size by Speed）。 |
+| Color, Color Ramp, Initial Ramp | ✓ あり | Update の **寿命で色**（Color over Life）（Start → End Color、Fade In / Out、Alpha Curve）または **寿命でアルファ**（Alpha over Life） 標準モジュール。 |
 | Hue Variation | ↔ 別のやり方 | 色相のばらつき：Spawn で **浮動小数点乱数** を色の **LerpVector4** へ。 |
 | Animation (Anim Speed, Offset) | ✓ あり | スプライトのレンダラーに [Sprite Animation](sprite-animation.md)（自由なセル配置・フレームごとの時間・**フレームブレンド**）。 |
 | Turbulence | ✓ あり | CPU パーティクル：標準モジュール **ノイズフォース (Noise Force)**（流れるカール ノイズ）、または Update の **カール ノイズ**・**タービュランス**・**FBM**・**グラディエント ノイズ** ノード。GPU パーティクル：プログラムの `curlnoise`・`turbulence`・`fbm`（同じ値）。 |
 | Collision + GPUParticlesCollision nodes | ✓ あり | CPU の Update で **平面に衝突**・**球に衝突**・**箱に衝突**（Field なし）、GPU の Update で **Collide Shape**。跳ね返り、摩擦、球や箱の中に閉じ込める、当たったら消す・数える・そこから生むための **Hit** の出力（Emit Event → [Event Points](point-sets.md#event-points)）。[衝突](cpu-particles.md#平面球箱との衝突) を参照。レベルそのものとの衝突は、CPU の Update で **シーンの深度に衝突**（Field なし。画面に映っている物だけで、深度は 1〜2 フレーム前のもの。[カメラに映る物との衝突](cpu-particles.md#collide-with-the-scene-depth) を参照）。GPU パーティクルは Scene Depth の Field に **Collide**。 |
-| GPUParticlesAttractor (sphere, box) | ✓ あり | CPU：**Point Attraction Force** 標準モジュール（Strength、Radius で減衰）。GPU：同じモジュールを [Update カーネルに](gpu-particles.md#gpu-standard-modules)置く、または **Spring / Arrive**（[Goal](particle-goals.md)）。 |
+| GPUParticlesAttractor (sphere, box) | ✓ あり | CPU：**点への引力**（Point Attraction Force） 標準モジュール（Strength、Radius で減衰）。GPU：同じモジュールを [Update カーネルに](gpu-particles.md#gpu-standard-modules)置く、または **Spring / Arrive**（[Goal](particle-goals.md)）。 |
 | GPUParticlesAttractor (vector field) | ✗ なし | Effect Graph だけではできない。Flow Map などの [World Field](fields.md) でパーティクルを動かす（「その先」参照）。 |
 | Custom process shader / custom data | ✓ あり | **パーティクルカスタム属性** / **パーティクルカスタム属性を設定**（CPU でも GPU でも名前で選ぶ）。Render Graph では **描画パーティクルのカスタム属性** で読む。 |
 
@@ -90,7 +90,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Draw Pass meshes (quad, mesh) | ✓ あり | **CPU / GPU Model Renderer** のカード（Engine Model か Procedural Model）。 |
 | Particle billboard mode | ✓ あり | **CPU / GPU Sprite Renderer** のカードと、その [Render Graph](render-graph.md)。 |
 | Align Y to Velocity | ✓ あり | Render Graph の向きのプリセット：**Camera Billboard（カメラを向く）**・**Particle Facing（速度の向き）**・**Target LookAt（対象を向く）**。固定の軸は **Facing** ノード。 |
-| Trails (ribbon / tube) | ✓ あり | パーティクルのトレイルに沿う **CPU/GPU Ribbon Renderer**、またはリボン点履歴を描く **Direct Ribbon Renderer**。軌跡の長さを一定に保つ（**長さ（距離）** / **最大の長さ**）、テクスチャをワールドに固定する（UV モード **タイル (ワールド)**）、長さに沿って細く・薄くする（Render Graph の **Normalized Age**）ことができる。[リボンレンダラー](ribbon-renderer.md) を参照。リボンそのものの筒の形はまだない。決まった曲線に沿う筒は、[Sweep](procedural-resources.md#sweep-along-a-spline) から始まる **Procedural Model** で作る（#192）。 |
+| Trails (ribbon / tube) | ✓ あり | パーティクルのトレイルに沿う **CPU/GPU Ribbon Renderer**、またはリボン点履歴を描く **Direct Ribbon Renderer**。軌跡の長さを一定に保つ（**長さ（距離）** / **最大の長さ**）、テクスチャをワールドに固定する（UV モード **タイル (ワールド)**）、長さに沿って細く・薄くする（Render Graph の **Normalized Age**）ことができる。[リボンレンダラー](ribbon-renderer.md) を参照。リボンそのものの筒の形はまだない。決まった曲線に沿う筒は、[Sweep](procedural-resources.md#sweep-along-a-spline) から始まる **プロシージャルモデル**（Procedural Model）で作る（#192）。 |
 | Draw Order (View Depth, Lifetime) | ✓ あり | CPU・GPU の Sprite / Model Renderer の **パーティクルの並べ替え**：奥行き・距離・古い順・新しい順（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。正確か、速い近似の[並べ替えの方法](cpu-particles.md#sort-method)を選べる。レンダラー・エフェクトどうしの順番は [描画順](draw-order.md)。 |
 | Proximity Fade / Distance Fade | ✓ あり | [Procedural Material](procedural-resources.md#soft-particles) の **深度フェード**（ソフトパーティクル）と **カメラフェード** をアルファに掛ける。Engine Material でもできる。Material をつながないスプライトのレンダラーでは、**ソフト距離** と **カメラフェード** の設定で同じことができる。 |
 | Decal node | ✓ あり | Direct Draw の **Direct Decal Renderer**。パーティクルごとに 1 枚なら **CPU Decal Renderer**。[デカールのレンダラー](decal-renderer.md)を参照。 |

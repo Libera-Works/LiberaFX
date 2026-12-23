@@ -29,11 +29,11 @@ Render Graph は通常のノードエディタで開き、階層バーやコピ�
 
 * Sprite：カメラに向き、パーティクルの Rotation で回転するビルボード。
   `Facing（Camera）→ Roll Axes（Angle = Render Particle の Rotation）→ Render Output（Right, Up）`
-  に加え、Position・Size・Color を **Render Particle** からつないでいます。
-* Model（CPU・GPU）：モデルの軸は **Draw Matrix** とパーティクルの Orientation の積です
+  に加え、Position・Size・Color を **描画パーティクル** からつないでいます。
+* Model（CPU・GPU）：モデルの軸は **描画行列**（Draw Matrix）とパーティクルの Orientation の積です
   （`Render Context の Draw Matrix ＋ Render Particle の Orientation → Orient Axes → Render Output（X/Y/Z 軸）`）。
   Orientation を設定しないパーティクルは Draw Matrix の軸のままです。
-* Metaball：Position と Color を **Render Particle** からつなぎ、Radius（`0.25`）と
+* Metaball：Position と Color を **描画パーティクル** からつなぎ、Radius（`0.25`）と
   Weight（`1.0`）は既定の定数になっています。
 
 グラフはプロジェクトに保存され、パッケージにコンパイルされます。
@@ -52,16 +52,16 @@ Ribbon レンダラー）にも Render Graph があります。[Ribbon の契約
 | ノード | 出力 | 説明 |
 |---|---|---|
 | **Render View** | View Matrix, Projection | 描画先のカメラ（ワールドのエフェクト座標）。列は Right・Up・Forward・Position です。**Matrix Axes** で分解します。Projection は（0 透視／1 平行投影、縦の画角（ラジアン）または平行投影の高さ（メートル）、縦横比、ニア（メートル））です。 |
-| **Render Particle** | Position, Local Position, Velocity, Color, Size, Age, Life, Normalized Age, ID, Seed, Rotation, Orientation, Tangent | 読み取り専用。**Tangent**（詳細ピン、リボンの Render Graph だけ）はリボンの点での帯に沿った単位方向（ワールドのエフェクト座標）です。ほかのレンダラーのグラフで読むとコンパイルエラーになります。Position と Velocity はワールドのエフェクト座標、Size はレンダラーの描画スケール込みです。Seed はパーティクルごとに決まる安定した 0〜1 の値です。Rotation はパーティクルのロール（ラジアン）、Orientation はシミュレーション座標でのクォータニオン（x, y, z, w）です。設定しないパーティクルでは 0 と単位クォータニオンになります。 |
-| **Render Particle Custom** | Value | パーティクルのカスタム属性を 1 つ読みます。名前（**属性**）で選びます。ピンはその属性の型になり、Bool は 1 か 0 です。 |
-| **Render Context** | Draw Matrix | シミュレーション空間からワールドのエフェクト座標への描画変換です。 |
-| **Render Output** | — | レンダラーと一緒に作られ、グラフにちょうど 1 つあります。ピンはレンダラーの契約で決まり、未接続のピンは既定値を使います。スプライトレンダラーとモデルレンダラーでは、**マテリアルパラメーター** が、[エンジンのマテリアルが読む値](material-parameters.md)のピンを増やします。 |
+| **描画パーティクル** | Position, Local Position, Velocity, Color, Size, Age, Life, Normalized Age, ID, Seed, Rotation, Orientation, Tangent | 読み取り専用。**Tangent**（詳細ピン、リボンの Render Graph だけ）はリボンの点での帯に沿った単位方向（ワールドのエフェクト座標）です。ほかのレンダラーのグラフで読むとコンパイルエラーになります。Position と Velocity はワールドのエフェクト座標、Size はレンダラーの描画スケール込みです。Seed はパーティクルごとに決まる安定した 0〜1 の値です。Rotation はパーティクルのロール（ラジアン）、Orientation はシミュレーション座標でのクォータニオン（x, y, z, w）です。設定しないパーティクルでは 0 と単位クォータニオンになります。 |
+| **描画パーティクルのカスタム属性** | Value | パーティクルのカスタム属性を 1 つ読みます。名前（**属性**）で選びます。ピンはその属性の型になり、Bool は 1 か 0 です。 |
+| **描画コンテキスト** | Draw Matrix | シミュレーション空間からワールドのエフェクト座標への描画変換です。 |
+| **描画出力** | — | レンダラーと一緒に作られ、グラフにちょうど 1 つあります。ピンはレンダラーの契約で決まり、未接続のピンは既定値を使います。スプライトレンダラーとモデルレンダラーでは、**マテリアルパラメーター** が、[エンジンのマテリアルが読む値](material-parameters.md)のピンを増やします。 |
 
 CPU では、それ以外の値ノード（数学・ベクトル・行列・ノイズ・カーブ・Graph Group）を使えます。
 Signal を持つノード、Game I/O、ライフサイクルノード、パーティクルステージ、
 シミュレーションコンテナは使えません。描画がシミュレーションの状態を変えることはありません。
 
-標準モジュールの **Camera Offset** は、描く Position をカメラの方へ **Offset** m ずらします（メッシュの手前に出す光、壁にめり込まないスプライト）。Render Particle の Position を入れ、出力の Position を Render Output につなぎます。
+標準モジュールの **カメラ方向へずらす**（Camera Offset）は、描く Position をカメラの方へ **Offset** m ずらします（メッシュの手前に出す光、壁にめり込まないスプライト）。Render Particle の Position を入れ、出力の Position を Render Output につなぎます。
 
 ## Sprite の契約
 
@@ -295,10 +295,10 @@ GPU パーティクルの Sprite・Model・Metaball の描画ステップは、�
 
 CPU の Render Graph との違い:
 
-* **Render Particle** は Position、Local Position、Velocity、Color、Size、Age、Life、
+* **描画パーティクル** は Position、Local Position、Velocity、Color、Size、Age、Life、
   Normalized Age、Seed、Rotation、Orientation を出力します。**ID** は GPU では使えません。パーティクルごとの安定した値には Seed を使います。
   Orientation はパーティクルの Float4 属性 `Orientation` を読みます（ない場合は単位クォータニオン）。
-* **Render Particle Custom** は、GPU パーティクルの属性を **名前で** 読みます。**属性** の一覧から選んでください。
+* **描画パーティクルのカスタム属性** は、GPU パーティクルの属性を **名前で** 読みます。**属性** の一覧から選んでください。
   Value ピンは、選んだ属性の型（たとえば Float3）になります。Bool は 1 か 0 です。Int と UInt の属性は一覧に出ません。
   属性の名前を変えると、ノードもついていきます。どこからも書き込まれない属性は 0 になります。
   GPU パーティクルの Ribbon レンダラーでは、このノードはまだ使えません。
@@ -321,7 +321,7 @@ CPU の Render Graph との違い:
 グラフが GPU で動くノードだけでできている **CPU Sprite Renderer** は、エンジンの GPU スプライトの経路で描かれます。
 エディタは Render Graph を GPU プログラムにもコンパイルし、エンジンは毎フレーム生きている CPU パーティクルをアップロードして、
 そのプログラム・描画順・スプライトのインスタンス作成を GPU で実行します。規則は CPU のままです。
-**ID**・**Seed**・**Normalized Age**・**Orientation**・**Render Particle Custom** は CPU の値を読み、**Time** はどちらの経路でも
+**ID**・**Seed**・**Normalized Age**・**Orientation**・**描画パーティクルのカスタム属性** は CPU の値を読み、**Time** はどちらの経路でも
 エフェクト（システムが Spawnable の中にあるときは、その Spawnable インスタンス）が始まってからの秒数を読み、
 ワイヤーのない F カーブもそれに従います。カーブはキーから正確に評価され、コンポジションのパーツはパーツごとに描かれます。変わるのは精度だけです。
 CPU は倍精度、GPU は単精度で評価するので、位置や色が単精度の最後の桁で違うことがあります。
@@ -345,7 +345,7 @@ Unreal と Unity、および Decal・Metaball・Ribbon レンダラーでは、C
 <a id="camera-matrix-in-simulation-graphs"></a>
 ## シミュレーショングラフでのカメラ行列
 
-**Current Camera** は **Camera Matrix**・**Valid**・**投影**・**カット** を出力します。
+**現在のカメラ**（Current Camera）は **Camera Matrix**・**Valid**・**投影**・**カット** を出力します。
 位置や軸は **Matrix Axes**（または Decompose Transform）で Translation と各軸を取り出します。
 投影は x が 0 で透視・1 で平行投影、y が縦の画角（ラジアン）か平行投影の高さ（メートル）、
 z がアスペクト、w がニアです。カットはカメラが飛んだフレーム（カメラカットやテレポート）

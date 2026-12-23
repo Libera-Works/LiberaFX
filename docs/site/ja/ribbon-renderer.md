@@ -54,7 +54,7 @@ title: Ribbon
 
 ### 軌跡を長さに沿って細く、薄くする
 
-リボンカードの Render Graph では、**Render Particle** の Age、Life、Normalized Age が帯に沿って変わります。Age はいちばん新しい点からの距離、Life は帯の長さなので、Normalized Age は先頭で 0、末尾で 1 です。Size と Color に 1 − Normalized Age（1 から 0 への **Lerp**）を掛けると、末尾へ向かって細く薄くなる軌跡になります。CPU と GPU のリボンのどちらでも使えます。下の同梱サンプルがこの作り方です。
+リボンカードの Render Graph では、**描画パーティクル**（Render Particle）の Age、Life、Normalized Age が帯に沿って変わります。Age はいちばん新しい点からの距離、Life は帯の長さなので、Normalized Age は先頭で 0、末尾で 1 です。Size と Color に 1 − Normalized Age（1 から 0 への **Lerp**）を掛けると、末尾へ向かって細く薄くなる軌跡になります。CPU と GPU のリボンのどちらでも使えます。下の同梱サンプルがこの作り方です。
 
 ## ◆ トポロジーを描く
 
