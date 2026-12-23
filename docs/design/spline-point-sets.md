@@ -56,7 +56,7 @@ Built by Core whenever the knots change (`revision`), never per read:
 
 - Each segment is split into **32 equal-length steps**. For each of the 33 step ends the table stores the Bezier parameter `t` and the transported normal (3 floats): 4 floats a step end, 132 a segment.
 - The running segment lengths go in the existing area table (`areaEnd`), so "pick a segment by length" is the same binary search as picking a triangle by area, and a global u maps to (segment, local u) the same way.
-- **Frames:** parallel transport (rotation-minimising, double reflection) along the whole curve, starting from the effect's up (+Y) projected off the first tangent (+X when they are parallel). A closed curve spreads the leftover twist evenly so the frame meets itself. At each knot, the angle from the transported normal to the knot's `Up` (projected off the tangent) plus its `Roll` gives the knot's roll; rolls are interpolated linearly in u (the shorter way round) and applied about the tangent.
+- **Frames:** parallel transport (rotation-minimising, double reflection) along the whole curve; where the curve turns at once in a knot, the frame makes the smallest turn from the one tangent to the other (#429). It starts from the effect's up (+Y) projected off the first tangent (+X when they are parallel). A closed curve spreads the leftover twist evenly so the frame meets itself. At each knot, the angle from the transported normal to the knot's `Up` (projected off the tangent) plus its `Roll` gives the knot's roll; rolls are interpolated linearly in u (the shorter way round) and applied about the tangent.
 
 ### Location
 

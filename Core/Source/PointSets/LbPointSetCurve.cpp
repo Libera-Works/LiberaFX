@@ -81,11 +81,12 @@ auto tangent(const std::array<double, 12>& c, double t) noexcept -> V {
 auto transport(const V& n, const V& p0, const V& t0, const V& p1, const V& t1) noexcept -> V {
     const auto v1 = sub(p1, p0);
     const auto c1 = dot(v1, v1);
-    auto r = n, t = t0;
-    if (c1 > 1e-18) {
-        r = sub(n, mul(v1, 2 / c1 * dot(v1, n)));
-        t = sub(t0, mul(v1, 2 / c1 * dot(v1, t0)));
+    if (c1 <= 1e-18) { // the same place, where one reflection would mirror the frame: the smallest turn of t0 onto t1 (#429)
+        const auto facing = 1 + dot(t0, t1);
+        return perpendicular(facing > 1e-9 ? sub(n, mul(add(t0, t1), dot(n, t1) / facing)) : n, t1);
     }
+    auto r = sub(n, mul(v1, 2 / c1 * dot(v1, n)));
+    const auto t = sub(t0, mul(v1, 2 / c1 * dot(v1, t0)));
     const auto v2 = sub(t1, t);
     const auto c2 = dot(v2, v2);
     if (c2 > 1e-18) r = sub(r, mul(v2, 2 / c2 * dot(v2, r)));

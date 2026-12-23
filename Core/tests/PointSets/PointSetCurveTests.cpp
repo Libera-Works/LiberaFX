@@ -26,6 +26,25 @@ auto frameAt(const PointSet& set, double u) {
 }
 auto dot3(const double* a, const double* b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 
+// #429: at a knot where the curve turns at once the frame turns with it by the smallest turn. In the plane of the bend that
+// keeps the binormal, whatever the angle; a tangent that differs by rounding alone changes nothing.
+void frameTurnsAtACorner()
+{
+    for (const auto angle : {1e-6, .1, 1.5707963, 3.0})
+    {
+        const auto x = static_cast<float>(4 * std::cos(angle)), y = static_cast<float>(4 * std::sin(angle));
+        const CurveKnot knots[] = {knot(0, 0, 0), knot(4, 0, 0), knot(4 + x, y, 0)};
+        auto set = PointSet{};
+        LIBERAFX_CHECK(set.configureCurve(knots, 3, CurveType::Bezier, false) == Result::Ok);
+        const auto before = frameAt(set, .25), after = frameAt(set, .75);
+        LIBERAFX_CHECK(near(before.binormal[2], 1) && near(after.binormal[2], 1));
+        LIBERAFX_CHECK(near(after.normal[0], -std::sin(angle)) && near(after.normal[1], std::cos(angle)));
+    }
+    const CurveKnot back[] = {knot(0, 0, 0), knot(4, 0, 0), knot(1, 0, 0)}; // straight back every turn is as small: the normal stays
+    auto set = PointSet{};
+    LIBERAFX_CHECK(set.configureCurve(back, 3, CurveType::Bezier, false) == Result::Ok && near(frameAt(set, .9).normal[1], 1));
+}
+
 // #116: a ring, nothing, an open curve and a second ring in one set read as sets of one curve each.
 void strips()
 {
@@ -119,6 +138,7 @@ void strips()
 }
 
 int main() {
+    frameTurnsAtACorner();
     strips();
     // A straight Bezier with uneven handles: u is by length, not by the Bezier parameter.
     auto line = std::vector<CurveKnot>{knot(0, 0, 0), knot(10, 0, 0)};
