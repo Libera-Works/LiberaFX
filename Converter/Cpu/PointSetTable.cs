@@ -16,6 +16,8 @@ public sealed record PointSetDefinition(string Name, byte[] ProceduralModel, str
     public TopologyLayer.ParticleRoute? TopologyRoute { get; init; }
     // #192: the sets that its Procedural Model reads, by index, one for each slot of its plan (table kind 15).
     public IReadOnlyList<int> ModelReads { get; init; } = [];
+    // #350: a Line Velocity Field reads how fast the lines' points move.
+    public bool Velocities { get; init; }
     // A Procedural Model that changes while playing.
     public bool Changes { get; init; }
     // Engine Mesh: the engine asset identity the host supplies the mesh for.
@@ -392,9 +394,9 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         var incoming = graph.Connections.ToLookup(edge => edge.TargetNodeId);
         var sets = new List<PointSetDefinition>();
         var reading = new List<(int Set, GraphNodeSnapshot Model)>();
-        // Derived Fields from a topology read its lines through a hidden Topology Points set with their internal tag.
-        foreach (var (hiddenName, hiddenTopology, tag) in derived)
-            sets.Add(new PointSetDefinition(hiddenName, []) { Tags = [tag], Topology = hiddenTopology });
+        // Fields from a topology read its lines through a hidden Topology Points set with their internal tag.
+        foreach (var (hiddenName, hiddenTopology, tags, velocities) in derived)
+            sets.Add(new PointSetDefinition(hiddenName, []) { Tags = tags, Topology = hiddenTopology, Velocities = velocities });
         foreach (var (hiddenName, hiddenTopology, branch) in constraints)
             sets.Add(new PointSetDefinition(hiddenName, []) { Topology = hiddenTopology, TopologyBranch = branch });
         var ruleStarts = new List<(int Start, GraphNodeSnapshot? Rule, PointSetSortOrder? Sort)>();
@@ -612,6 +614,8 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                     var route = TopologyLayer.PointSetRoute(root, topology, sets[index].Name, table, sets[index].TopologyBranch);
                     if (route.PointSet >= 0 && sets[route.PointSet].Topology is not null)
                         throw new InvalidDataException($"Point Set '{sets[index].Name}': topology '{topology}' is built from Topology Points '{sets[route.PointSet].Name}'. Build it from particles, a Field or a mesh Point Set.");
+                    if (sets[index].Velocities && route.Gpu)
+                        throw new InvalidDataException($"Line Velocity Field: the lines of topology '{topology}' are made by GPU particles, whose velocity it cannot read. Use a CPU particle system for the heads of the lines; GPU particles can still read the Field.");
                     sets[index] = sets[index] with { TopologyRoute = route };
                 }
         }

@@ -488,8 +488,10 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         if (kind == 2) {
             auto source = std::make_unique<PointSetSource>();
             // #193: 0x80 = its ◆ links a Constraint that can break; only particles and Point Sets have one.
-            if (rest < 1 || (*at & 0x7f) > 2 || *at == 0x81) return Result::InvalidBinary;
-            source->topologyKind = *at & 0x7f;
+            // #350: 0x40 = a Line Velocity Field reads the velocities of its points.
+            if (rest < 1 || (*at & 0x3f) > 2 || (*at & 0xbf) == 0x81) return Result::InvalidBinary;
+            source->topologyKind = *at & 0x3f;
+            if ((*at & 0x40) != 0) source->lineVelocity = std::make_unique<topology::LineVelocity>();
             source->torn = (*at & 0x80) != 0;
             ++at;
             --rest;
@@ -728,6 +730,8 @@ auto PointSetLibrary::restart() -> Result {
         source->captured.clear();
         if (source->constrained) source->constrained->restart(*source);
         if (source->topology) libera_ribbon_topology_reset(source->topology);
+        if (source->lineVelocity) source->lineVelocity->reset();
+        source->lineVelocities.clear();
         if (!source->unfilled) continue;
         source->set = source->unfilled;
         source->raw.reset();
@@ -891,6 +895,31 @@ auto CpuParticleWorld::Impl::capturePointSetParticles() -> Result
     return Result::Ok;
 }
 
+// #350: the velocity of every point the rule joins, as the rule's values of this update (a Trail keeps those of the
+// moment it lays a point). A point without an earlier place takes its particle's Velocity.
+auto CpuParticleWorld::Impl::measureLineVelocities(cpu_particle_detail::PointSetSource& source, double time) -> Result
+{
+    auto& measure = *source.lineVelocity;
+    const auto& input = source.topologyInput;
+    measure.update(time, input.data(), input.size());
+    if (source.topologyKind == 0 && !measure.born().empty())
+        for (const auto& system : systems)
+        {
+            if (system->id != source.system) continue;
+            const auto& data = system->particleData;
+            // The input is the system's live particles in the order of activeIndices (CpuParticleWorld::read).
+            for (std::size_t place = 0; place < measure.born().size(); ++place)
+            {
+                const auto slot = system->activeIndices[measure.born()[place]];
+                const double velocity[3] = {data.velocity[0][slot], data.velocity[1][slot], data.velocity[2][slot]};
+                measure.setBorn(place, velocity);
+            }
+            break;
+        }
+    return libera_ribbon_topology_set_values(source.topology, measure.values().data(), static_cast<std::uint32_t>(input.size()),
+               topology::LineVelocity::kStride) == LIBERA_OK ? Result::Ok : Result::InvalidArgument;
+}
+
 // Topology Points (docs/design/point-sets-attributes.md): every strip point is a point
 // (Position; Color and UV1.x = width from the source; UV0 = (along the strip 0..1, strip index);
 // UV1.y = strip index; Tangent = the strip direction; Normal +Y) and every strip segment a
@@ -927,6 +956,8 @@ auto CpuParticleWorld::Impl::buildPointSetTopologies(const CpuParticleWorld& wor
             if (libera_ribbon_topology_set_broken_links(source->topology, source->tornPairs.data(),
                     static_cast<std::uint32_t>(source->tornPairs.size() / 2)) != LIBERA_OK) return Result::InsufficientWork;
         }
+        if (source->lineVelocity)
+            if (const auto measured = measureLineVelocities(*source, time); measured != Result::Ok) return measured;
         const auto status = libera_ribbon_topology_update(source->topology, time,
             reinterpret_cast<const LiberaCpuParticleSnapshot*>(input.data()), static_cast<std::uint32_t>(input.size()));
         if (status == LIBERA_INSUFFICIENT_WORK) return Result::InsufficientWork;
@@ -936,6 +967,15 @@ auto CpuParticleWorld::Impl::buildPointSetTopologies(const CpuParticleWorld& wor
         auto pointCount = std::uint32_t{}, stripCount = std::uint32_t{};
         if (libera_ribbon_topology_strips(source->topology, &points, &pointCount, &starts, &stripCount) != LIBERA_OK)
             return Result::InvalidArgument;
+        if (source->lineVelocity)
+        {
+            auto& values = source->lineVelocities;
+            values.resize(std::size_t{pointCount} * topology::LineVelocity::kStride);
+            auto floats = std::uint32_t{};
+            if (libera_ribbon_topology_point_values(source->topology, values.data(), static_cast<std::uint32_t>(values.size()), &floats) != LIBERA_OK)
+                return Result::InvalidArgument;
+            if (floats != values.size()) std::fill(values.begin(), values.end(), 0.0f); // a rule without per-point values
+        }
         auto& vertices = source->topologyVertices;
         auto& indices = source->topologyIndices;
         // #140: the same rule GPU Topology Points follow (gpu_point_set::topologyLines, GpuPointSetTopology.lsl).

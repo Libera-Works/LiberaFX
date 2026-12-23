@@ -78,7 +78,7 @@ Typical entries:
 | CPU stage nodes | `{ "cpuStage": "usable" }` |
 | Render Graph context nodes | `{ "cpuRender": "usable", "gpuRender": "usable" }` |
 | World Field nodes | `{ "field": "usable" }` |
-| Field kinds shared with Local Field graphs (Primitive, Procedural, Composite, SDF, SDF Shape, Derived) | `{ "field": "usable", "localField": "usable" }` |
+| Field kinds shared with Local Field graphs (Primitive, Procedural, Composite, SDF, SDF Shape, Derived, Line Velocity) | `{ "field": "usable", "localField": "usable" }` |
 | Comment, Graph Group | `{ "all": "usable" }` |
 | Reroutes, Named Reroutes, group boundaries | `{ "all": "usable", "field": "unusable", "topology": "unusable", "attribute": "unusable" }` |
 

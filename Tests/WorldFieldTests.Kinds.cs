@@ -12,7 +12,7 @@ internal static partial class WorldFieldTests
 {
     public static void Kinds()
     {
-        foreach (var kind in new[] { "WorldFieldComposite", "WorldFieldProcedural", "WorldFieldDerived", "WorldFieldSimulation" })
+        foreach (var kind in new[] { "WorldFieldComposite", "WorldFieldProcedural", "WorldFieldDerived", WorldFieldTable.LineVelocityKind, "WorldFieldSimulation" })
             Require(Definition(kind).Layers.SequenceEqual(kind == "WorldFieldSimulation" ? ["field"] : ["field", "localField"]) &&
                 Definition(kind).OutputPorts!.Single().PortType == "Field" &&
                 Definition(kind).Parameters.All(item => item.DisplayNameKey is not null), $"{kind} lives in the Field Graph with a Field output.");
@@ -59,7 +59,7 @@ internal static partial class WorldFieldTests
         Require(derived.SystemTags(Node("CpuParticle") with { Name = "Leaf" }).SequenceEqual([WorldFieldTable.DerivedTag(0)]),
             "The system a ribbon follows carries its Derived Field's tag.");
         var hidden = WorldFieldTable.DerivedTopologies(derivedGraph).Single();
-        Require(hidden.Name == WorldFieldTable.DerivedPointSetName("Lines") && hidden.Topology == "Web" && hidden.Tag == WorldFieldTable.DerivedTag(1),
+        Require(hidden.Name == WorldFieldTable.DerivedPointSetName("Lines") && hidden.Topology == "Web" && hidden.Tags.SequenceEqual([WorldFieldTable.DerivedTag(1)]) && !hidden.Velocities,
             "A Derived Field from a topology asks for a hidden Topology Points set.");
 
         static bool Close(double value, double expected, double tolerance = 1e-6) => Math.Abs(value - expected) <= tolerance;
@@ -90,7 +90,7 @@ internal static partial class WorldFieldTests
         Require(double.IsFinite(expected) && Math.Abs(expected - 1) > 1e-3, $"The fixture's Kinds reads noise plus the slope: {expected}");
         var fixture = WithGpuReader(WithKindFields(Crystal(), 0), kinds: true);
         var fixtureTable = WorldFieldTable.Extract(fixture);
-        Require(fixtureTable.Fields[fixtureTable.Find("Kinds")].Composite!.Steps.Count == 3 && fixtureTable.Find("Ball") >= 0 && SpawnableGroupPackage.Compile(fixture).CpuPrograms.Length > 0,
+        Require(fixtureTable.Fields[fixtureTable.Find("Kinds")].Composite!.Steps.Count == 4 && fixtureTable.Find("Ball") >= 0 && SpawnableGroupPackage.Compile(fixture).CpuPrograms.Length > 0,
             $"The engine fixture's Crystal carries Kinds (with the SDF Ball) for its GPU particle: {fixtureTable.Fields[fixtureTable.Find("Kinds")].Composite!.Steps.Count} steps.");
 
         // Derived Ribbon: the Leaf's own particles as a ribbon from x = 1 to 2 (Along 0 and 1).
@@ -155,7 +155,7 @@ internal static partial class WorldFieldTests
         }
     }
 
-    // Field kinds on the GPU (engine fixture): Kinds = ((Noise × Bounds) + Slope) + SDF Ball, around the effect origin shifted by
+    // Field kinds on the GPU (engine fixture): Kinds = (((Noise × Bounds) + Slope) + SDF Ball) + Line speed, around the effect origin shifted by
     // shift along x. The fixture Crystal's GPU particle (at the origin) reads Kinds' Force x into Size y; the expected
     // value comes from a CPU Leaf at x = 1 reading the same Fields shifted by 1 (KindsExpected). Noise does not flow.
     internal static GraphSnapshot WithKindFields(GraphSnapshot graph, double shift)
@@ -169,6 +169,10 @@ internal static partial class WorldFieldTests
         // #111: an SDF ball joins, so the engines' GPU-against-CPU check also covers the SDF shader.
         var ball = SdfShape(("primitive", 0d), ("size", new[] { 1d, 0, 0 }), ("center", new[] { shift + .5, 0, 0 }));
         var sdf = Kind(WorldFieldTable.SdfKind, "Ball", ("radius", 3d), ("strength", 1.5), ("forceMode", 0d));
+        var solid = Kind("WorldFieldComposite", "Solid", ("operation", 0d));
+        // #350: the Trail of a head that flies past at 40 m/s, 0.3 m beside the origin. The Trail stays there with that velocity.
+        var heads = TrailHeads("Flyer", "Flight", 1, [shift - 1, .3, 0], [0, 0, 0], [40, 0, 0], fasterById: false, [40, 0, 0]);
+        var speed = Kind(WorldFieldTable.LineVelocityKind, "Line speed", ("topology", "Flight"), ("strength", .05));
         var kinds = Kind("WorldFieldComposite", "Kinds", ("operation", 0d));
         graph = GraphLayers.Ensure(graph, GraphLayer.Field, out var container);
         var child = container.ChildGraph ?? new GraphSnapshot([], []);
@@ -176,12 +180,13 @@ internal static partial class WorldFieldTests
         {
             ChildGraph = child with
             {
-                Nodes = [.. child.Nodes, noise, bounds, slope, masked, mixed, ball, sdf, kinds],
+                Nodes = [.. child.Nodes, noise, bounds, slope, masked, mixed, ball, sdf, solid, speed, kinds],
                 Connections = [.. child.Connections, Wire(noise, masked, "a"), Wire(bounds, masked, "b"), Wire(masked, mixed, "a"), Wire(slope, mixed, "b"),
-                    new(ball.Id, sdf.Id, "shapes", "shape"), Wire(mixed, kinds, "a"), Wire(sdf, kinds, "b")]
+                    new(ball.Id, sdf.Id, "shapes", "shape"), Wire(mixed, solid, "a"), Wire(sdf, solid, "b"),
+                    Wire(solid, kinds, "a"), Wire(speed, kinds, "b")]
             }
         };
-        return graph with { Nodes = graph.Nodes.Select(node => node.Id == container.Id ? updated : node).ToArray() };
+        return graph with { Nodes = [.. graph.Nodes.Select(node => node.Id == container.Id ? updated : node), heads] };
     }
 
     internal static double KindsExpected() =>

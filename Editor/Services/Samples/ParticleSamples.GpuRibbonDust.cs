@@ -10,25 +10,27 @@ namespace LiberaFx.Services.Samples;
 // up, is stirred, and cools down again.
 //   Attribute Graph "Path" (a closed spline) → CPU "Ribbon heads" ride it → their Trails are the World Topology ◆ Ribbons
 //   → Derived Field "Near" (Topology) → the GPU dust samples Near in Update and keeps a heat of its own (@Heat).
+//   → Line Velocity Field "Ribbon speed" (#350) × Near = Composite Field "Carry" → the dust flies along with the ribbons.
 public static partial class ParticleSamples
 {
     public const string RibbonDustName = "GpuRibbonDust";
     public const int RibbonDustCount = 70000, RibbonDustRibbons = 18, RibbonDustTrailPoints = 40;
-    private const string RibbonDustPath = "Path", RibbonDustTopology = "Ribbons", RibbonDustField = "Near";
+    private const string RibbonDustPath = "Path", RibbonDustTopology = "Ribbons", RibbonDustField = "Near",
+        RibbonDustSpeed = "Ribbon speed", RibbonDustCarry = "Carry";
 
     private static GraphSnapshot RibbonDust()
     {
         var root = new Builder();
-        root.Add("Comment", "Sample guide", ("width", "float", 760d), ("height", "float", 330d), ("text", "string",
+        root.Add("Comment", "Sample guide", ("width", "float", 760d), ("height", "float", 390d), ("text", "string",
             "GpuRibbonDust · ribbons light and stir 70,000 GPU particles\n" +
             "1. Attribute Graph: the Point Set Path is a closed curve.\n" +
             "2. Ribbon heads (CPU) ride it. Their Topology graph keeps a Trail of each head: ◆ Ribbons.\n" +
-            "3. World Field: Near is a Derived Field, how close a point is to the nearest ribbon.\n" +
-            "4. Dust (GPU), Update: Near's Influence raises the particle's own attribute Heat, which then cools. Heat picks the colour.\n" +
+            "3. World Field: Near is a Derived Field, how close a point is to the nearest ribbon. Ribbon speed is the ribbons' velocity there. Carry = Ribbon speed × Near.\n" +
+            "4. Dust (GPU), Update: Near's Influence raises the particle's own attribute Heat, which then cools. Heat picks the colour. Carry takes the dust along, further where the ribbons are faster.\n" +
             "1. アトリビュートグラフ：Point Set「Path」は閉じた曲線です。\n" +
             "2. Ribbon heads（CPU）がその上を進み、トポロジーグラフの Trail が軌跡を ◆ Ribbons として残します。\n" +
-            "3. ワールドフィールド：Near は Derived Field で、いちばん近いリボンまでの近さです。\n" +
-            "4. Dust（GPU）の Update：Near の Influence が粒の属性 Heat を上げ、Heat はゆっくり冷めます。色は Heat で決まります。"));
+            "3. ワールドフィールド：Near は Derived Field で、いちばん近いリボンまでの近さです。Ribbon speed はその場所のリボンの速度で、Carry = Ribbon speed × Near です。\n" +
+            "4. Dust（GPU）の Update：Near の Influence が粒の属性 Heat を上げ、Heat はゆっくり冷めます。色は Heat で決まります。Carry が粒を運び、リボンが速いところほど遠くまで運びます。"));
         var dust = root.AddProcedural("ProceduralMaterial", "Dust material", RibbonDustDot);
         var ribbon = root.AddProcedural("ProceduralMaterial", "Ribbon material", RibbonDustRibbon);
         root.WireGpu(dust, RibbonDustCloud(root));
@@ -37,8 +39,14 @@ public static partial class ParticleSamples
 
         var graph = GraphLayers.Ensure(root.Graph with { AutoDestroyWhenIdle = false }, GraphLayer.Field, out var layer);
         var fields = new Builder();
-        fields.Add("WorldFieldDerived", RibbonDustField, ("fieldName", "string", RibbonDustField), ("source", DerivedEnum, 1),
+        var near = fields.Add("WorldFieldDerived", RibbonDustField, ("fieldName", "string", RibbonDustField), ("source", DerivedEnum, 1),
             ("topology", "string", RibbonDustTopology), ("radius", "float", 1.7), ("strength", "float", 1d));
+        var speed = fields.Add(WorldFieldTable.LineVelocityKind, RibbonDustSpeed, ("fieldName", "string", RibbonDustSpeed),
+            ("topology", "string", RibbonDustTopology), ("radius", "float", 1.7), ("strength", "float", 1d));
+        var carry = fields.Add(WorldFieldTable.CompositeKind, RibbonDustCarry, ("fieldName", "string", RibbonDustCarry),
+            ("operation", OperationEnum, 1));
+        fields.Wire(speed, carry, "a", "field");
+        fields.Wire(near, carry, "b", "field");
         return WithChild(graph, layer.Id, fields.Graph);
     }
 
@@ -77,8 +85,8 @@ public static partial class ParticleSamples
             let influence = worldField("Near:influence", @Position);
             let near = influence * influence;
             @Heat = max(@Heat * exp(dt * -0.9), smoothstep(0, 1, influence));
-            let push = worldField("Near:tangent", @Position) * 5 - worldField("Near:direction", @Position) * 2.2;
-            @Velocity = (@Velocity + push * near * dt) * exp(dt * -1.3);
+            let push = worldField("Carry:velocity", @Position) * influence * 0.55 - worldField("Near:direction", @Position) * 2.2 * near;
+            @Velocity = (@Velocity + push * dt) * exp(dt * -1.3);
             let drift = curlnoise(@Position * 0.25 + float3(0, time * 0.05, 0), 7u, 2i, 0.5) * 0.2;
             @Position += (@Velocity + drift) * dt;
             """ + look, "update", KernelStage.Update, options: options);

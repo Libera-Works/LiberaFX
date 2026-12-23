@@ -146,7 +146,7 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c14")] = "WorldFieldCollectExternal",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c50")] = "WorldFieldComposite",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c51")] = "WorldFieldProcedural",
-        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c52")] = "WorldFieldDerived",
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c52")] = "WorldFieldDerived", [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c57")] = "WorldFieldLineVelocity",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c53")] = "WorldFieldSimulation",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c54")] = "WorldFieldCollectFluids", [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c55")] = "WorldFieldGather",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c61")] = "WorldFieldSdf",

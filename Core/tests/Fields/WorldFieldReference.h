@@ -557,6 +557,17 @@ inline Sample sample(const View &view, std::size_t definition, const double effe
             std::copy_n(tangent, 3, lineTangent);
             transformVector(view.inverse, tangent, result.tangent);
             normalize(result.tangent);
+            if (!binding.lineVelocities.empty()) // #350
+            {
+                const auto *ends = &binding.lineVelocities[std::size_t{proximity.segment} * 8];
+                double velocity[3];
+                for (auto axis = 0; axis < 3; ++axis)
+                {
+                    velocity[axis] = ends[axis] + (static_cast<double>(ends[4 + axis]) - ends[axis]) * proximity.segmentT;
+                    worldForce[axis] = velocity[axis] * binding.strength;
+                }
+                transformVector(view.inverse, velocity, result.velocity);
+            }
         }
     }
     else if (binding.kind == Kind::CollectParticles && !binding.cellItems.empty())

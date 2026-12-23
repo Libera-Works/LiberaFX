@@ -27,7 +27,7 @@ internal static partial class WorldFieldTests
     private static void LocalPlaces()
     {
         foreach (var kind in new[] { "WorldFieldPublishAttractor", "WorldFieldProcedural", "WorldFieldComposite", WorldFieldTable.SdfKind,
-                     WorldFieldTable.SdfShapeKind, "WorldFieldDerived", "WorldFieldCollectParticles" })
+                     WorldFieldTable.SdfShapeKind, "WorldFieldDerived", WorldFieldTable.LineVelocityKind, "WorldFieldCollectParticles" })
             Require(Definition(kind).Places.IsUsable(NodePlace.LocalField) && Definition(kind).Places.IsUsable(NodePlace.Field),
                 $"{kind} is shared by the World Field and Local Field graphs.");
         // #202: Collect Libera Particles is Local too (this effect's own sources only); the other collects stay World.
@@ -197,7 +197,7 @@ internal static partial class WorldFieldTests
             return WithLocal(stripped, [], [.. world.ChildGraph!.Nodes], [.. world.ChildGraph.Connections]);
         }
         var fields = WithKindFields(new GraphSnapshot([], []), 1);
-        foreach (var name in new[] { "Kinds", "Bounds", "Masked", "Ball" })
+        foreach (var name in new[] { "Kinds", "Bounds", "Masked", "Ball", "Line speed" })
         {
             var asWorld = Leaves(Reader("Leaf", fields, name, ("force", "x"), ("force", "y"), ("influence", null), ("count", null)), 3);
             var asLocal = Leaves(Reader("Leaf", ToLocal(fields), name, ("force", "x"), ("force", "y"), ("influence", null), ("count", null)), 3);

@@ -143,7 +143,8 @@ static auto readTags(Reader& reader, std::vector<std::string>& tags) -> bool
 // v11 Field kinds (docs/design/field-kinds.md): u8 selfOnly, then by kind — Composite: u32 first, u32 step
 // count (1..8), steps (u8 op, u32 b, u32 weight or kLbNoField, f64 blend); Procedural: u8 pattern, f64 frequency,
 // u32 octaves, f64 speed, u32 seed, f64 end xyz, f64 falloff; Simulation: u8 solver, f64 cell, decay, diffusion,
-// u32 source or kLbNoField. A selfOnly (Derived) collect then has f64 flow, f64 swirl (Curve Field, #105).
+// u32 source or kLbNoField. A selfOnly (Derived) collect then has f64 flow, f64 swirl (Curve Field, #105);
+// selfOnly 2 is a Line Velocity Field (#350): the effect's own lines, a ribbon, and nothing more to read.
 // Particle Field (#120, docs/design/field-kinds.md §10.6): u8 source (0 CPU, 1 GPU), u8 channel (0 density, 1 velocity,
 // 2 attribute), u32 a CPU source's first custom channel, u8 its lanes (1-3, attribute only), f64 cell, f64 full density.
 // A CPU source is found by its one internal tag; the grid (extent / cell) keeps to 64 cells an axis and 32768 in all.
@@ -168,8 +169,10 @@ static auto readGather(Reader& reader, world_field::Definition& field) -> bool
 static auto readFieldKind(Reader& reader, world_field::Definition& field, std::uint32_t kLbFieldCount) -> bool
 {
     auto selfOnly = std::uint8_t{};
-    if (!reader.u8(selfOnly) || selfOnly > 1 || (selfOnly && field.kind != world_field::Kind::CollectParticles)) return false;
+    if (!reader.u8(selfOnly) || selfOnly > 2 || (selfOnly && field.kind != world_field::Kind::CollectParticles)) return false;
     field.selfOnly = selfOnly != 0;
+    field.lineVelocity = selfOnly == 2;
+    if (field.lineVelocity) return field.shape == world_field::Shape::Ribbon;
     auto finite = [&](double& value, double low, double high) { return reader.number(value) && std::isfinite(value) && value >= low && value <= high; };
     if (field.selfOnly && (!finite(field.flow, -1e6, 1e6) || !finite(field.swirl, -1e6, 1e6))) return false;
     if (field.kind == world_field::Kind::Composite)

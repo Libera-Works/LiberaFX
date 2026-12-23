@@ -57,6 +57,8 @@ public sealed record WorldFieldDefinition(string Name, WorldFieldKind Kind, Libe
     // (through a hidden Point Set, PointSetTable.Extract).
     public string? DerivedSystem { get; init; }
     public string? DerivedTopology { get; init; }
+    // Line Velocity Field (#350): the velocity of the nearest place on DerivedTopology's lines instead of the pull.
+    public bool LineVelocity { get; init; }
     // Curve Field (#105, Derived from a curve Point Set): the Point Set, and flow along / swirl around the line.
     public string? DerivedPointSet { get; init; }
     public double Flow { get; init; }
@@ -134,15 +136,15 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
         foreach (var node in graph.Nodes)
         {
             if (local is not null && IsFieldKind(node.Kind.Value) && !IsLocalKind(node.Kind.Value))
-                throw new InvalidDataException($"'{node.Name}' cannot be used in a Local Field graph ({local.Name}). Local Fields are Primitive, Procedural, Composite, SDF, Derived and Particle Fields.");
-            if (node.Kind.Value is CompositeKind or ProceduralKind or DerivedKind or SimulationKind or SdfKind or GatherKind)
+                throw new InvalidDataException($"'{node.Name}' cannot be used in a Local Field graph ({local.Name}). Local Fields are Primitive, Procedural, Composite, SDF, Derived, Line Velocity and Particle Fields.");
+            if (node.Kind.Value is CompositeKind or ProceduralKind or DerivedKind or LineVelocityKind or SimulationKind or SdfKind or GatherKind)
             {
                 var kindName = Text(node, "fieldName").Trim();
                 if (kindName.Length == 0) throw new InvalidDataException($"Field node '{node.Name}' needs a Field name.");
                 if (fields.Any(field => field.Name == kindName) || depths.Any(depth => depth.Name == kindName))
                     throw new InvalidDataException($"Two Field nodes are named '{kindName}'. Field names must be unique.");
                 rows[node.Id] = fields.Count;
-                fields.Add(Localize(ReadKind(node, kindName, node.Kind.Value == DerivedKind ? DerivedNumber(node, ref derived, numbers) : -1), node, local));
+                fields.Add(Localize(ReadKind(node, kindName, ReadsLines(node.Kind.Value) ? DerivedNumber(node, ref derived, numbers) : -1), node, local));
                 continue;
             }
             if (node.Kind.Value == "WorldFieldSceneDepth")

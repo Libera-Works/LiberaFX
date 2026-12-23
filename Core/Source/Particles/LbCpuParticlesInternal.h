@@ -3,6 +3,7 @@
 #include "../Collision/LbCollideNodes.h"
 #include "../PointSets/LbPointRule.h"
 #include "../Fields/LbWorldField.h"
+#include "../Topology/LbLineVelocity.h"
 #include "liberafx/engine/Particles/LbCpuParticles.h"
 #include "liberafx/engine/Vm/LbCustomNodePolicy.h"
 #include "liberafx/engine/Fields/LbField.h"
@@ -536,6 +537,10 @@ struct PointSetSource final {
     std::vector<CpuParticleSnapshot> topologyInput;
     std::vector<LiberaProceduralModelVertex> topologyVertices;
     std::vector<std::uint32_t> topologyIndices;
+    // #350: only when a Line Velocity Field reads the lines (table flag 0x40): what measures the points' velocities, and
+    // 4 floats a line point (velocity, 0).
+    std::unique_ptr<topology::LineVelocity> lineVelocity;
+    std::vector<float> lineVelocities;
     // #140 GPU sources (table kinds 9 particles, 10 topology): the GPU fills a reserved region of the block
     // (gpuPoints x gpuPrimitives); `set` is the CPU copy the engine reads back while gpuReadBack (CPU readers exist).
     std::uint8_t gpuSource = 0; // 0 none, 1 particles, 2 topology
@@ -988,6 +993,7 @@ struct CpuParticleWorld::Impl final {
     Result capturePointSetParticles();
     // Topology Points: runs each topology source's rule at `time` and rebuilds its line set.
     Result buildPointSetTopologies(const CpuParticleWorld& world, double time);
+    Result measureLineVelocities(cpu_particle_detail::PointSetSource& source, double time);
     std::vector<std::uint8_t> burstSent;          // §4.6: a Burst with physics sent its impulse
     double lastCaptureTime = 0;
     bool budgetStopped = false; // #233: every system stopped by the effect world's budget

@@ -81,6 +81,9 @@ struct ProximityResult final {
     double influence = 0;
     double parameter = 0; // 0..1 along the whole polyline length
     bool inside = false;
+    // Where on the line: the segment (strip after strip, in point order) and 0..1 between its two points.
+    std::uint32_t segment = 0;
+    double segmentT = 0;
 };
 
 // Uniform-grid acceleration over polyline segments so queries never scan every

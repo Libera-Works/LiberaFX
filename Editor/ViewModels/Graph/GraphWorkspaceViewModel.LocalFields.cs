@@ -77,8 +77,8 @@ public sealed partial class GraphWorkspaceViewModel
             ? value.GetString()?.Trim() ?? "" : "";
 
     /// <summary>
-    /// The lag note of a CPU World Field node that reads a Local Field (#120): a Derived Field of the reader's own
-    /// particles reads them as of the frame start (the previous frame, field-core PreviousFrame): one frame late.
+    /// The lag note of a CPU World Field node that reads a Local Field (#120): a Derived or Line Velocity Field of the reader's
+    /// own particles reads them as of the frame start (the previous frame, field-core PreviousFrame): one frame late.
     /// Empty when the read has no extra lag.
     /// </summary>
     public string LocalFieldLagSummary(GraphNodeViewModel reader)
@@ -95,7 +95,7 @@ public sealed partial class GraphWorkspaceViewModel
         var text = LiberaFx.Services.Settings.LocalizationService.Shared;
         if (field.Kind.Value == WorldFieldTable.GatherKind)
             return ParticleFieldLag(snapshot, field);
-        if (field.Kind.Value == WorldFieldTable.DerivedKind)
+        if (WorldFieldTable.ReadsLines(field.Kind.Value))
             return text.Get("LocalField.Lag.PreviousFrame");
         return text.Get("LocalField.Lag.SameFrame");
     }

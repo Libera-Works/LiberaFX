@@ -81,6 +81,7 @@ void Frame::clear() noexcept
         source.points.clear();
         source.ids.clear();
         source.colors.clear();
+        source.velocities.clear();
         source.gatherValues.clear();
     }
     sourceCount_ = 0;
@@ -148,6 +149,7 @@ SourceSet &Frame::beginSource(EffectId instance, std::uintptr_t system, const st
     source.points.clear();
     source.ids.clear();
     source.colors.clear();
+    source.velocities.clear();
     source.gatherValues.clear();
     return source;
 }
@@ -309,7 +311,8 @@ void buildGrid(Binding &binding)
 }
 // Ribbon shape: each source's points in id order; consecutive ids form one
 // strip, so separate trails (and separate systems) never join.
-void buildRibbon(Binding &binding, const std::vector<const SourceSet *> &sources, std::uint32_t maxPoints)
+void buildRibbon(Binding &binding, const std::vector<const SourceSet *> &sources, std::uint32_t maxPoints,
+                 bool velocities)
 {
     auto strips = std::vector<std::uint32_t>{};
     auto order = std::vector<std::uint32_t>{};
@@ -317,6 +320,8 @@ void buildRibbon(Binding &binding, const std::vector<const SourceSet *> &sources
     {
         const auto count = source->ids.size();
         order.resize(count);
+        if (velocities)
+            binding.lineVelocities.reserve(binding.lineVelocities.size() + std::min(count, std::size_t{maxPoints}) * 8);
         for (std::size_t i = 0; i < count; ++i) order[i] = static_cast<std::uint32_t>(i);
         std::sort(order.begin(), order.end(), [&](auto a, auto b) { return source->ids[a] < source->ids[b]; });
         for (std::size_t k = 0; k < count; ++k)
@@ -328,6 +333,13 @@ void buildRibbon(Binding &binding, const std::vector<const SourceSet *> &sources
             }
             const auto i = order[k];
             const auto joined = k > 0 && source->ids[i] == source->ids[order[k - 1]] + 1;
+            if (velocities && joined)
+                for (const auto end : {order[k - 1], i})
+                {
+                    const auto *v = source->velocities.size() == count * 3 ? &source->velocities[std::size_t{end} * 3] : nullptr;
+                    for (auto axis = 0; axis < 3; ++axis) binding.lineVelocities.push_back(v ? static_cast<float>(v[axis]) : 0.0f);
+                    binding.lineVelocities.push_back(0.0f);
+                }
             if (joined) ++strips.back();
             else strips.push_back(1);
             binding.points.insert(binding.points.end(), source->points.begin() + i * 3, source->points.begin() + i * 3 + 3);
@@ -336,7 +348,11 @@ void buildRibbon(Binding &binding, const std::vector<const SourceSet *> &sources
     }
     const auto built = binding.polyline.build(binding.points.data(), binding.points.size() / 3, strips.data(),
                                               strips.size(), binding.radius);
-    if (built != Result::Ok) binding.polyline = {};
+    if (built != Result::Ok)
+    {
+        binding.polyline = {};
+        binding.lineVelocities.clear();
+    }
 }
 
 struct Present final
@@ -437,7 +453,7 @@ const View *Frame::bind(const void *consumer, EffectId instance, const std::vect
         binding.time = time;
         binding.strength = definition.strength;
         binding.combine = definition.combine;
-        binding.pulls = definition.kind == Kind::CollectParticles && definition.selfOnly;
+        binding.pulls = definition.kind == Kind::CollectParticles && definition.selfOnly && !definition.lineVelocity;
         binding.flow = definition.flow;
         binding.swirl = definition.swirl;
         auto ranks = std::unordered_map<MemoryKey, std::pair<std::uint32_t, double>, MemoryKeyHash>{};
@@ -454,7 +470,7 @@ const View *Frame::bind(const void *consumer, EffectId instance, const std::vect
             auto matched = std::vector<const SourceSet *>{};
             for (std::size_t source = 0; source < sourceCount_; ++source)
                 if (collects(definition, sources_[source], instance)) matched.push_back(&sources_[source]);
-            buildRibbon(binding, matched, definition.maxSources);
+            buildRibbon(binding, matched, definition.maxSources, definition.lineVelocity);
         }
         else if (definition.kind == Kind::CollectParticles)
         {
@@ -582,7 +598,8 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
         const auto base = kLbPackHeaderWords + kLbPackFieldWords * index;
         out[base + 0] = static_cast<std::uint32_t>(binding.kind);
         out[base + 1] = static_cast<std::uint32_t>(binding.shape);
-        out[base + 2] = (binding.captureRank.empty() ? 0u : 1u) | (binding.truncated ? 2u : 0u) | (binding.pulls ? 4u : 0u);
+        out[base + 2] = (binding.captureRank.empty() ? 0u : 1u) | (binding.truncated ? 2u : 0u) | (binding.pulls ? 4u : 0u) |
+                        (binding.lineVelocities.empty() ? 0u : 8u);
         out[base + 3] = bits(binding.radius);
         out[base + 17] = bits(binding.time);
         out[base + 18] = static_cast<std::uint32_t>(binding.combine);
@@ -608,6 +625,7 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
             }
             out[base + 11] = bits(cellSize);
             out[base + 15] = bits(total);
+            if (!binding.lineVelocities.empty()) out[base + 23] = append(binding.lineVelocities);
         }
         else if (binding.kind == Kind::CollectParticles)
         {
@@ -878,6 +896,17 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
             {
                 transformVector(view.inverse, tangent, result.tangent);
                 normalize(result.tangent);
+            }
+            if (!binding.lineVelocities.empty() && (needs & (NeedVelocity | NeedForce)) != 0)
+            {
+                const auto *ends = &binding.lineVelocities[std::size_t{proximity.segment} * 8];
+                double velocity[3];
+                for (auto axis = 0; axis < 3; ++axis)
+                {
+                    velocity[axis] = ends[axis] + (static_cast<double>(ends[4 + axis]) - ends[axis]) * proximity.segmentT;
+                    worldForce[axis] = velocity[axis] * binding.strength;
+                }
+                transformVector(view.inverse, velocity, result.velocity);
             }
         }
     }

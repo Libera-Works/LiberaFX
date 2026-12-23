@@ -17,7 +17,7 @@ public sealed partial record WorldFieldTable
     public const byte LocalHidden = 0xff;
 
     /// <summary>The Field kinds a Local Field graph holds (node places "localField").</summary>
-    public static bool IsLocalKind(string kind) => kind is "WorldFieldPublishAttractor" or CompositeKind or ProceduralKind or DerivedKind or SdfKind or GatherKind or
+    public static bool IsLocalKind(string kind) => kind is "WorldFieldPublishAttractor" or CompositeKind or ProceduralKind or DerivedKind or LineVelocityKind or SdfKind or GatherKind or
         LocalCollectKind;
 
     /// <summary>#202: Collect Libera Particles in a Local Field graph collects only this effect's own tagged sources
@@ -35,7 +35,7 @@ public sealed partial record WorldFieldTable
             ExcludeSelf = row.Kind != WorldFieldKind.CollectParticles && row.ExcludeSelf
         };
 
-    // Derived Field nodes in the order Extract numbers their internal tags: the World Field graph, then each scope's
+    // Derived and Line Velocity Field nodes in the order Extract numbers their internal tags: the World Field graph, then each scope's
     // Local Field graph (root first, depth first).
     // numbers: the ones of the whole effect, when root is only the part of it that a placed effect is (#377).
     private static IEnumerable<(GraphNodeSnapshot Node, int Index)> DerivedNodes(GraphSnapshot root, IReadOnlyDictionary<Guid, int>? numbers = null)
@@ -46,7 +46,7 @@ public sealed partial record WorldFieldTable
             .Select(scope => scope.Container?.ChildGraph).OfType<GraphSnapshot>());
         var k = 0;
         foreach (var graph in graphs)
-            foreach (var node in graph.Nodes.Where(node => node.Kind.Value == DerivedKind))
+            foreach (var node in graph.Nodes.Where(node => ReadsLines(node.Kind.Value)))
                 yield return (node, DerivedNumber(node, ref k, numbers));
     }
 
@@ -95,7 +95,7 @@ public sealed partial record WorldFieldTable
     {
         var numbers = DerivedNodes(root).ToDictionary(item => item.Node.Id, item => item.Index);
         foreach (var graph in PlacedWorldGraphs(root))
-            foreach (var node in graph.Nodes.Where(node => node.Kind.Value == DerivedKind)) numbers.Add(node.Id, numbers.Count);
+            foreach (var node in graph.Nodes.Where(node => ReadsLines(node.Kind.Value))) numbers.Add(node.Id, numbers.Count);
         return numbers;
     }
 

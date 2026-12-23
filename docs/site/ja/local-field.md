@@ -10,7 +10,7 @@ title: Local Field
 
 **Local Field** は、ひとつのエフェクトが自分で作って自分で読む空間データです。たとえば、フルイドの速度でそのエフェクト自身の GPU パーティクルを動かすときや、渦で自分の粒を巻くときに使います。[World Field](fields.md) と違い、ほかのエフェクトとは共有せず、タグもありません。
 
-スコープが自分のために作るものは、すべてそのスコープの **Local Field グラフ** にあります。フルイド、Flow Map Field、Field のノード（Primitive・Procedural・Composite・SDF・Derived・Particle）です。
+スコープが自分のために作るものは、すべてそのスコープの **Local Field グラフ** にあります。フルイド、Flow Map Field、Field のノード（Primitive・Procedural・Composite・SDF・Derived・Line Velocity・Particle）です。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
@@ -81,6 +81,7 @@ Local Field グラフには、World Field のグラフと同じ Field のノー�
 | **Composite Field** | 2 つの Field をワイヤで合成（Add・Multiply・Blend・Max・Min）。 |
 | **SDF Field** | 形、または Bake 済みの SDF までの符号付き距離。 |
 | **Derived Field** | このスコープの線（CPU パーティクルのリボン、トポロジー、曲線の Point Set）。 |
+| **Line Velocity Field** | このスコープのトポロジーの線が動く速さ（[例](fields.md#carried-by-a-ribbon)）。 |
 | **Particle Field** | このスコープの CPU か GPU のパーティクル システム 1 つの密度・速度・カスタム属性を格子に集めたもの。子のスコープは親のものを読めます。親の爆発の火の粉で子のがれきを押せます（サンプル **FieldParentExplosion**）。 |
 
 World Field のグラフとの違い:
@@ -89,7 +90,7 @@ World Field のグラフとの違い:
 - **Field 名は、World と Local を合わせてエフェクトの中で一意**です。
 - **Collect Libera Particles** は、このエフェクト自身のタグ付きの Point Set とパーティクルだけを集めます（[このエフェクトの点を集める](#local-collect)）。ほかの収集ノード、Scene Depth、Simulation Field は World Field のグラフだけで使えます。
 
-**タイミング。** Primitive・Procedural・Composite・SDF は同じフレームで読みます。Derived はフレーム開始時（前のフレーム）の粒を読むので 1 フレーム遅れます。World Field ノードにそう表示されます。CPU のシステムの Particle Field も同じく 1 フレーム遅れ、GPU のシステムの Particle Field は GPU で集めて読み戻すので 2〜3 フレーム遅れます（ノードと読み手に 1 フレームのバイト数と一緒に表示）。Local の Primitive の時間（Delay・Growth・Burst・Fade）は、持ち主のスコープの開始から数えます。子が読んでも、親の爆発のタイミングは親のものです。
+**タイミング。** Primitive・Procedural・Composite・SDF は同じフレームで読みます。Derived と Line Velocity はフレーム開始時（前のフレーム）の粒を読むので 1 フレーム遅れます。World Field ノードにそう表示されます。CPU のシステムの Particle Field も同じく 1 フレーム遅れ、GPU のシステムの Particle Field は GPU で集めて読み戻すので 2〜3 フレーム遅れます（ノードと読み手に 1 フレームのバイト数と一緒に表示）。Local の Primitive の時間（Delay・Growth・Burst・Fade）は、持ち主のスコープの開始から数えます。子が読んでも、親の爆発のタイミングは親のものです。
 
 <a id="read-a-local-field"></a><a id="read-a-field-from-gpu-particles"></a>
 
@@ -135,7 +136,7 @@ Local Field グラフの **Collect Libera Particles** は、このエフェク�
 * Attribute Graph の **Topology Points** は、**ルート**の Local Topology の ◆ 名前を Point Set に戻せます。パーティクルをその線に沿って生めます（Attribute → Local Field → Local Topology → 放出）。
 * ◆ 名前は World と Local を合わせてエフェクト内で一意です。Local Topology のコストは同じ World Topology と同じで、なければゼロです。
 
-**フレーム内の順番。** フレームの最初に Field を作り、エフェクトが進み、そのあとトポロジーを作ります。トポロジーを読む Field（Derived Field）は前のフレームの線を見ます。
+**フレーム内の順番。** フレームの最初に Field を作り、エフェクトが進み、そのあとトポロジーを作ります。トポロジーを読む Field（Derived Field、Line Velocity Field）は前のフレームの線を見ます。
 
 ## Flow Map Field
 

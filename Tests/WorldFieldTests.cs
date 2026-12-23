@@ -208,6 +208,7 @@ internal static partial class WorldFieldTests
         Akira();
         Writes();
         Kinds();
+        LineVelocity();
         Bake();
         Sdf();
         FluidFields();
@@ -347,6 +348,11 @@ internal static partial class WorldFieldTests
         // Field kinds on the GPU (docs/design/field-kinds.md): the Crystal's GPU particle Size y should read this Force x.
         File.WriteAllText(Path.Combine(directory, "world-field-kinds.txt"),
             KindsExpected().ToString("R", global::System.Globalization.CultureInfo.InvariantCulture) + Environment.NewLine);
+        // #350 (liberafx_line_velocity_cost_tests): the same lines read by a Derived Field and by a Line Velocity Field.
+        foreach (var velocity in new[] { false, true })
+            File.WriteAllBytes(Path.Combine(directory, velocity ? "line-velocity.lfxp" : "line-derived.lfxp"),
+                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(LineReader(velocity))));
+        File.WriteAllBytes(Path.Combine(directory, "line-carry.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(LineCarry())));
         // W6-3 (Libera.Runtime.GpuFieldReadback): a plain Crystal and a GPU-only effect tagged Ki.Spark whose
         // particles stay at its origin; the Crystal collects them through GPU readback.
         var crystal = OwnerPlaced(Staying(Crystal()));

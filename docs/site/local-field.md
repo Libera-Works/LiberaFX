@@ -10,7 +10,7 @@ title: Local Field
 
 A **Local Field** is spatial data that one effect makes and reads itself, such as the velocity of a fluid that moves the effect's own GPU particles, or a vortex that swirls its own particles. Unlike a [World Field](fields.md), it is not shared with other effects and has no tags.
 
-Everything a scope makes for itself lives in that scope's **Local Field graph**: its fluids, its Flow Map Fields and its Field nodes (Primitive, Procedural, Composite, SDF, Derived, Particle).
+Everything a scope makes for itself lives in that scope's **Local Field graph**: its fluids, its Flow Map Fields and its Field nodes (Primitive, Procedural, Composite, SDF, Derived, Line Velocity, Particle).
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -79,6 +79,7 @@ A Local Field graph holds the same Field nodes as the World Field graph:
 | **Composite Field** | Two Fields wired together: Add, Multiply, Blend, Max, Min. |
 | **SDF Field** | A signed distance to shapes or a baked SDF. |
 | **Derived Field** | Lines of this scope: a CPU particle's ribbon, a topology, a curve Point Set. |
+| **Line Velocity Field** | How fast the lines of a topology of this scope move ([example](fields.md#carried-by-a-ribbon)). |
 | **Particle Field** | The density, velocity or a custom attribute of one CPU or GPU particle system of this scope, gathered into a grid. A child scope reads its parent's: a parent's explosion sparks can push the child's debris (sample **FieldParentExplosion**). |
 
 Differences from the World Field graph:
@@ -87,7 +88,7 @@ Differences from the World Field graph:
 - **Field names are unique in the effect**, World and Local together.
 - **Collect Libera Particles** collects only this effect's own tagged Point Sets and particle systems (see [Collect this effect's points](#local-collect)). The other Collect nodes, Scene Depth and Simulation Fields stay in the World Field graph.
 
-**Timing.** Primitive, Procedural, Composite and SDF Fields are read in the same frame. A Derived Field reads the particles as they were at the start of the frame (the previous frame), so it is one frame late; the World Field node shows this. A Particle Field of a CPU system is one frame late the same way; of a GPU system it is gathered on the GPU and read back, 2–3 frames late (the node and the reader show it with the bytes a frame). A Local Primitive's time (Delay, Growth, Burst, Fade) counts from the start of the scope that owns it, so a parent's explosion timing is the parent's even when a child reads it.
+**Timing.** Primitive, Procedural, Composite and SDF Fields are read in the same frame. A Derived or Line Velocity Field reads the particles as they were at the start of the frame (the previous frame), so it is one frame late; the World Field node shows this. A Particle Field of a CPU system is one frame late the same way; of a GPU system it is gathered on the GPU and read back, 2–3 frames late (the node and the reader show it with the bytes a frame). A Local Primitive's time (Delay, Growth, Burst, Fade) counts from the start of the scope that owns it, so a parent's explosion timing is the parent's even when a child reads it.
 
 <a id="read-a-field-from-gpu-particles"></a>
 
@@ -131,7 +132,7 @@ Each scope can also hold a **Local Topology graph**: the same cards as [World To
 * **Topology Points** in the Attribute Graph turn a ◆ name of the **root's** Local Topology back into a Point Set, so particles can be born along its lines: *Attribute → Local Field → Local Topology → Emission*.
 * ◆ names are unique in the effect, World and Local together. A Local Topology costs the same as the same World Topology, and nothing when there is none.
 
-**Order in a frame.** Fields are filled at the start of the frame, then the effect steps, then topologies are built. A Field that reads a topology (Derived Field) sees the previous frame's lines.
+**Order in a frame.** Fields are filled at the start of the frame, then the effect steps, then topologies are built. A Field that reads a topology (Derived Field, Line Velocity Field) sees the previous frame's lines.
 
 ## Flow Map Field
 

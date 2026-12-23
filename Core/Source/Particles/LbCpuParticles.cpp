@@ -111,6 +111,7 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, world_field
                 reserveGrowing(points, std::size_t{count} * 3);
                 reserveGrowing(ids, count);
                 reserveGrowing(colors, count);
+                if (source->lineVelocity) reserveGrowing(captured.velocities, std::size_t{count} * 3);
                 for (auto index = 0u; index < count; ++index)
                 {
                     double position[4];
@@ -125,6 +126,15 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, world_field
                     double color[4] = {1, 1, 1, 1};
                     source->set->read({0, point_set::Domain::Point, index, 0, 0}, 5, color);
                     colors.push_back(world_field::packColor(color));
+                    if (source->lineVelocity)
+                    {
+                        double velocity[3]{}, placed[3];
+                        const auto at = std::size_t{index} * topology::LineVelocity::kStride;
+                        if (at + 3 <= source->lineVelocities.size())
+                            for (auto axis = std::size_t{}; axis < 3; ++axis) velocity[axis] = source->lineVelocities[at + axis];
+                        world_field::transformVector(pointSetPlacement, velocity, placed);
+                        captured.velocities.insert(captured.velocities.end(), placed, placed + 3);
+                    }
                 }
             }
     }

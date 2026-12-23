@@ -99,7 +99,7 @@ public static partial class TopologyLayer
             {
                 if (RibbonRendererSchema.Is(node.Kind)) Check(node.Name, Text(node, DrawParameter), scope);
                 else if (node.Kind.Value == "PointSetTopology") Check(node.Name, Text(node, "topology"), tree);
-                else if (node.Kind.Value == "WorldFieldDerived" && Number(node, "source", 0) == 1) Check(node.Name, Text(node, "topology"), scope);
+                else if (Converter.Cpu.WorldFieldTable.ReadsLines(node.Kind.Value) && Converter.Cpu.WorldFieldTable.LineSource(node) == 1) Check(node.Name, Text(node, "topology"), scope);
                 else if (node.Kind.Value == "CpuParticleConstraintSolver")
                     foreach (var id in new[] { "stretchTopology", "bendTopology" }) Check(node.Name, Text(node, id), tree);
                 if (node.Kind == SourceKind && (container == GraphLayers.LocalTopologyKind || container == GraphLayers.TopologyKind) &&

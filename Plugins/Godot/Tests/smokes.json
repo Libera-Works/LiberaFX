@@ -3654,6 +3654,35 @@
       "args": [],
       "timeoutSeconds": 180
     },
+    "line_velocity_smoke": {
+      "files": [
+        {
+          "from": "wf/line-carry.lfxp",
+          "to": "line-carry.lfxp"
+        },
+        {
+          "from": "samples/GpuRibbonDust.lfxp",
+          "to": "GpuRibbonDust.lfxp"
+        }
+      ],
+      "repoFiles": [
+        {
+          "from": "Plugins/Godot/liberafx_preview_pictures.gd",
+          "to": "liberafx_preview_pictures.gd"
+        },
+        {
+          "from": "Plugins/Godot/liberafx_resource_adapter.gd",
+          "to": "liberafx_resource_adapter.gd"
+        }
+      ],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
     "flame_samples_smoke": {
       "files": [
         {

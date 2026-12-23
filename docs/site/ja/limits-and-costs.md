@@ -33,7 +33,7 @@ LIBERA FX は、エフェクトにどれだけコストがかかっているか�
 | `cpu-particle-capacity` | 本当の制約 | 各 CPU パーティクルシステムの容量：最大 1,000,000 粒、容量いっぱいで最大 512 MiB（粒の列、バッチで動かない Spawn / Update ステージの粒ごとの VM、使うときは近傍・パス・拘束のデータ）。超えるシステムは開始せず、再生の呼び出しが *InsufficientWork* を返します。 |
 | `cpu-particle-event-queue` | 本当の制約 | システムのイベントキューの容量（メモリを使うのはイベント出力があるシステムだけ） |
 | `cpu-particle-signal-queue` | 本当の制約 | システムのシグナルキューの容量（メモリを使うのはシグナル入力があるシステムだけ） |
-| `field-max-sources` | 本当の制約 | Field の Max Sources。[Derived Field](fields.md) は 4,096 点 |
+| `field-max-sources` | 本当の制約 | Field の Max Sources。[Derived Field と Line Velocity Field](fields.md) は 4,096 点 |
 | `particle-field-points` | 本当の制約 | Particle Field 1 つにつき 65536 パーティクル |
 | `gpu-point-set-points` | 本当の制約 | GPU のパーティクルの点 / Topology Points 1 つにつき 65536 点・65536 線分 |
 | `event-points-per-frame` | 本当の制約 | イベントの点で、CPU パーティクルシステム 1 つ、または Constrain Points のある Point Set 1 つにつき 1 フレーム 4096 件。それを超えた分は捨てて数える |

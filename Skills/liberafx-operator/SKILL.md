@@ -69,7 +69,7 @@ graph or assuming hidden behavior.
     live in the scope's Local Field graph (below).
   - **World Field**: collects tagged particles, Fields, fluids and game shapes
     from the world and publishes named Fields. Field kinds (Primitive, Composite,
-    Procedural, Derived, Simulation, Particle) are nodes here when the installed editor
+    Procedural, Derived, Line Velocity, Simulation, Particle) are nodes here when the installed editor
     has them; check `libera_graph_list_node_types`.
   - **World Topology**: builds points and lines (◆ names) from World Fields or
     Point Sets.
@@ -85,6 +85,11 @@ graph or assuming hidden behavior.
     `domain` "vertex".
   - A Derived Field with `source` 2 (Curve) reads a curve Point Set
     (`pointSet`): pull (`strength`), `flow` along the line, `swirl` around it.
+  - A Line Velocity Field (`WorldFieldLineVelocity`: `topology`, `radius`,
+    `strength`) gives the Velocity of the nearest place on moving lines, and
+    Force = Velocity × `strength`. It does not fade: wire it into A and a
+    Derived Field of the same topology into B of a Composite Field with
+    `operation` 1 (Multiply). The lines must be made by CPU particles.
   - A Particle Field (`WorldFieldGather`, World or Local Field graph) gathers one
     CPU or GPU particle system of its scope (`system` = its name) into a grid
     (`extent`, `cell`; at most 64 cells an axis, 32768 in all, 65536 particles):
@@ -137,7 +142,7 @@ graph or assuming hidden behavior.
     (hidden `LocalFieldLayer` container; enter it with `libera_graph_enter`
     and nodeId `"localField"` from the scope's graph, created when missing). It
     holds the World Field kinds Primitive, Procedural, Composite, SDF (with SDF
-    Shape), Derived and Particle, without tags (Physics and Linger are build
+    Shape), Derived, Line Velocity and Particle, without tags (Physics and Linger are build
     errors there), and the scope's **Fluid 2D, Fluid 3D and Flow Map Field**
     nodes: they can be added only in a Local Field graph, placed by an Owner
     Matrix / Transform / Matrix Compose / Matrix Multiply wired into their Draw

@@ -115,6 +115,7 @@ Besides collecting and publishing, the World Field graph can build Fields of its
 | **Composite Field** | Combines the two Fields wired to **A** and **B** (wire a Field node's output into them). **Add** sums the forces; **Multiply** masks A by B's Influence; **Blend** mixes A to B by **Blend**, or by the Influence of the Field wired to **Weight**; **Max** / **Min** keep the one with the stronger / weaker Influence. To combine more Fields, wire a Composite into the next Composite's A (up to 8 in a chain). |
 | **Procedural Field** | A formula of the position, with no edge. **Noise**: curl noise (it swirls without piling up), with **Frequency**, **Octaves**, **Flow speed** and **Seed**; its Influence is a 0–1 noise. **Gradient**: 0 at **Offset** to 1 at Offset + **End**, pushing along End. **Radial**: pushes out from Offset, fading to 0 at **Radius** by the **Falloff** power. |
 | **Derived Field** | A Field read from lines the effect already has: a CPU particle system's particles joined in birth order (**Ribbon**), a topology's lines (**Topology**), or a curve Point Set (**Curve**: a Procedural Spline or an Engine Spline). It gives Distance, Direction, Along and Tangent of the nearest line within **Radius**, and a **Force** that pulls toward it (Direction × Strength × Influence). From a curve, **Flow** pushes along the line (Tangent × Flow) and **Swirl** turns around it ((Tangent × Direction) × Swirl). It reads at most 4,096 points: for Trails, particles × points per trail × **Smoothing**. More are left out and counted (`fieldTruncations`). |
+| **Line Velocity Field** | How fast the lines of a topology move: the **Velocity** of the nearest place on them within **Radius**, and **Force** = Velocity × Strength. A Trail keeps the velocity its head had when it laid each point; the points of other lines give their velocity now. It does not pull and does not fade: [combine it](#carried-by-a-ribbon) with a Derived Field of the same topology. |
 | **Simulation Field** | Air that moves on its own: a grid of cells (**Half size** around **Offset**, **Cell size**) pushed every frame by the Field wired to **Source**. The air is carried along by itself, spreads by **Diffusion** and fades over **Decay** seconds. **Fluid** keeps it from piling up, so a push rolls up into swirls and vortex rings. Readers get **Velocity**, and **Force** = Velocity × Strength. |
 | **Particle Field** | A Field made from one particle system's particles. **Particle system** names a CPU or GPU particle system of the same scope (the root for the World Field graph). Every frame its particles are gathered into a grid (**Half size** around **Offset**, **Cell size**; at most 64 cells along an axis, 32768 in all, 65536 particles). **Gather Density**: Force pushes away from crowded cells. **Gather Velocity**: Velocity is the particles' mean velocity and Force = Velocity × Strength. **Gather Attribute**: the mean of a custom attribute (**Attribute** is its name; of a Vector 4 or Color the first three values). Influence = particles in the cell ÷ **Full density** (at most 1). A CPU system is read as of the frame start (1 frame late, also when a system reads its own Field); a GPU system is gathered on the GPU and read back (2–3 frames late, shown on the node with the bytes a frame). CPU and GPU gather the same grid bit for bit. |
 
@@ -127,9 +128,34 @@ Typical uses:
 - **Smoke that swirls into a hole and is blown away**: four simple Fields added together, one of them delayed. See [How it is made](#smoke-swirl).
 - **Things that cling to lines**: a Derived Field from a topology. Sample **FieldWebLines**.
 - **Particles that react to a ribbon**: a Derived Field from a ribbon's Trail, read by other particles. Sample **GpuRibbonDust**.
+- **Particles carried by a ribbon, further when it is faster**: a Line Velocity Field × a Derived Field of the same Trail. Sample **GpuRibbonDust**; see [How it is made](#carried-by-a-ribbon).
 - **A wind tunnel along a path**: a Derived Field from a curve, with Flow and Swirl; see [Use a curve](point-sets.md#use-a-curve).
 - **Particles that stir the air**: a Particle Field of one system's velocity, read by another system. Sample **FieldParticleVortex**.
 - **Keep a crowd apart**: a Particle Field of the system's own Density, read by the same system.
+
+### What Composite Field does with Velocity {#composite-velocity}
+
+| Operation | Velocity of the result |
+|---|---|
+| **Add** | A's Velocity + B's Velocity. |
+| **Multiply (mask)** | A's Velocity × B's **Influence**. B's own Velocity is not used. |
+| **Blend** | From A's Velocity to B's, by **Blend** or the Influence of the Field wired to **Weight**. |
+| **Max** / **Min** | The Velocity of whichever Field has the stronger / weaker Influence. |
+
+Force follows the same rules. Only some Fields have a Velocity: Line Velocity, Simulation, Particle (**Gather Velocity**), Collect Libera Fluids and Collect External Shapes. The Velocity of the others is 0, so in an **Add** they change only the Force.
+
+<a id="carried-by-a-ribbon"></a>
+### How it is made: dust carried along by a ribbon
+
+1. Give the particles that draw the ribbon a **Trail** in their Topology graph, and name its output, for example `Ribbons`. They must be CPU particles.
+2. In the World Field graph, add a **Derived Field** (From **Topology**, `Ribbons`) and name it `Near`. Its Influence is 1 on the line and 0 at the Radius.
+3. Add a **Line Velocity Field** with the same topology and the same Radius.
+4. Wire the Line Velocity Field into **A** and `Near` into **B** of a **Composite Field** set to **Multiply**. Name it `Carry`.
+5. In the Update of the dust, read the **Velocity** of `Carry` and add Velocity × Step Delta × a number to the particle's Velocity. Follow it with **Drag**, so the dust slows down again when the ribbon has passed.
+
+A fast ribbon now carries the dust further than a slow one. How long the effect lasts behind the head is set by the Trail's **Length (seconds)** and **Points per trail**.
+
+The movement of the whole effect does not count, only that of the line's points inside it. A jump of a head (a teleport) gives no velocity. Both Fields see the lines of the frame before. Lines made by GPU particles cannot be read; GPU particles can read the Field.
 
 <a id="smoke-swirl"></a>
 ### How it is made: smoke that swirls, then clears
@@ -168,7 +194,7 @@ In a CPU Particle, add **World Field** to Spawn or Update and choose the field. 
 | **Distance**, **Direction**, **Nearest Point** | Where the nearest source is. |
 | **Count** | How many sources are within Radius. |
 | **Force** | The combined push of the collected Fields (and the lingering wind). Add it to Velocity to push particles. |
-| **Velocity** | With Collect External Shapes: the velocity of the nearest shape, for example to let a hand drag particles along. With a Simulation Field: the air's velocity there. With Collect Libera Fluids: the fluid's velocity there. |
+| **Velocity** | With Collect External Shapes: the velocity of the nearest shape, for example to let a hand drag particles along. With a Simulation Field: the air's velocity there. With Collect Libera Fluids: the fluid's velocity there. With a Line Velocity Field, of the nearest place on the lines. |
 | **Channels** | With Collect External Shapes: the four values the game set on the nearest shape (a Vector4, for example a charge or a team colour). |
 | **Along**, **Tangent** | With a ribbon-shaped field: 0 to 1 along the ribbon, and its direction. |
 | **Captured**, **Time Since Captured**, **Capture Order** | With a field that remembers: whether the nearest particle was captured, how long ago, and its place in the order (0 first). |
@@ -241,7 +267,7 @@ The **World Topology** card builds points and lines from what a World Field coll
 - `FieldVortexPuff.lfxproj`: **Jet** × **Nozzle** (a sphere that lasts 0.4 s) pushes **Air**, a Fluid Simulation Field, so the smoke rolls up into a vortex ring that travels along +X.
 - `FieldSmokeSwirl.lfxproj`: **Flow** = **Pull** + **Swirl** + **Curl** + **Push**. Toon smoke turns into a hole, and at 2.5 s Push, a ring that grows from the middle, clears it away ([how it is made](#smoke-swirl)).
 - `FieldWebLines.lfxproj`: **Pull**, a Derived Field from the topology **Web** of CpuPointSetTopology, gathers the dust onto the web's lines.
-- `GpuRibbonDust.lfxproj`: a bundle of ribbons flies through 70,000 GPU particles. **Near**, a Derived Field from the ribbons' Trails, tells each particle how close a ribbon is: its **Influence** raises the particle's own attribute *Heat*, which turns it gold and cools down again, and its **Tangent** drags the dust along. Fewer trail points and a lower **Smoothing** make the Field cheaper.
+- `GpuRibbonDust.lfxproj`: a bundle of ribbons flies through 70,000 GPU particles. **Near**, a Derived Field from the ribbons' Trails, tells each particle how close a ribbon is: its **Influence** raises the particle's own attribute *Heat*, which turns it gold and cools down again, and **Carry** (a Line Velocity Field × Near) drags the dust along, further where the ribbons are faster. Fewer trail points and a lower **Smoothing** make the Field cheaper.
 
   ![Glowing ribbons fly through blue dust, and the dust near them glows gold](images/ribbon-dust.png)
 

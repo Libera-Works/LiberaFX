@@ -367,6 +367,8 @@ auto PolylineIndex::query(const double* position, const ProximitySettings& setti
         result.influence = liberafx::math::deterministic::pow(std::clamp(1 - best / settings.radius, 0.0, 1.0), settings.falloff);
         result.parameter = _totalLength > 0 ? (s.startLength + segmentLength * nearestT) / _totalLength : 0;
         result.inside = true;
+        result.segment = nearest;
+        result.segmentT = nearestT;
     }
     out = result;
     return Result::Ok;

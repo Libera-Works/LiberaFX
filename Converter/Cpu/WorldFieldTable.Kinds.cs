@@ -29,6 +29,9 @@ public sealed partial record WorldFieldTable
     public const string CompositeKind = "WorldFieldComposite";
     public const string ProceduralKind = "WorldFieldProcedural";
     public const string DerivedKind = "WorldFieldDerived";
+    /// <summary>#350 (docs/design/line-velocity-field.md): the velocity of the nearest place on a topology's lines. Lowers like a
+    /// Derived Field from a topology.</summary>
+    public const string LineVelocityKind = "WorldFieldLineVelocity";
     public const string SimulationKind = "WorldFieldSimulation";
     public const int MaxCompositeSteps = 8;
     public const int MaxSimulationCells = 32768;
@@ -36,26 +39,36 @@ public sealed partial record WorldFieldTable
 
     public static bool IsFieldKind(string kind) => kind is "WorldFieldCollectParticles" or "WorldFieldPublishAttractor" or
         "WorldFieldCollectFields" or "WorldFieldSceneDepth" or "WorldFieldCollectExternal" or "WorldFieldCollectFluids" or CompositeKind or ProceduralKind or
-        DerivedKind or SimulationKind or SdfKind or GatherKind;
+        DerivedKind or LineVelocityKind or SimulationKind or SdfKind or GatherKind;
+
+    /// <summary>The nodes that read this effect's own lines through an internal tag.</summary>
+    public static bool ReadsLines(string kind) => kind is DerivedKind or LineVelocityKind;
+
+    /// <summary>What such a node reads: 0 a particle system's ribbon, 1 a topology, 2 a curve Point Set.</summary>
+    public static int LineSource(GraphNodeSnapshot node) => node.Kind.Value == LineVelocityKind ? 1 : (int)Number(node, "source", 0);
 
     // A Derived Field's internal tag: the k-th Derived Field node of the Field graph. Under LiberaTag.InternalRoot,
     // which authors cannot type, so only the Field itself (self-only) collects it.
     public static string DerivedTag(int k) => $"{LiberaTag.InternalRoot}.derived.d{k}";
     public static string DerivedPointSetName(string field) => $"{LiberaTag.InternalRoot}.derived.{field}";
 
-    // The hidden Topology Points sets Derived Fields from a topology need, in the order Extract numbers them.
-    public static IReadOnlyList<(string Name, string Topology, string Tag)> DerivedTopologies(GraphSnapshot root,
+    // The hidden Topology Points sets that Fields from a topology need, in the order Extract numbers them. The lines of a
+    // topology whose velocity is read (#350) are built once, for every such Field of that topology.
+    public static IReadOnlyList<(string Name, string Topology, IReadOnlyList<string> Tags, bool Velocities)> DerivedTopologies(GraphSnapshot root,
         IReadOnlyDictionary<Guid, int>? numbers = null)
     {
-        var sets = new List<(string, string, string)>();
+        var fields = new List<(string Name, string Topology, string Tag, bool Velocity)>();
         foreach (var (node, index) in DerivedNodes(root, numbers))
         {
-            if (Number(node, "source", 0) != 1) continue;
+            if (LineSource(node) != 1) continue;
             var topology = Text(node, "topology").Trim();
             if (topology.Length == 0) continue; // Extract reports it
-            sets.Add((DerivedPointSetName(Text(node, "fieldName").Trim()), topology, DerivedTag(index)));
+            fields.Add((DerivedPointSetName(Text(node, "fieldName").Trim()), topology, DerivedTag(index), node.Kind.Value == LineVelocityKind));
         }
-        return sets;
+        var moving = fields.Where(field => field.Velocity).Select(field => field.Topology).ToHashSet(StringComparer.Ordinal);
+        return fields.GroupBy(field => moving.Contains(field.Topology) ? (field.Topology, "") : (field.Topology, field.Tag))
+            .Select(group => (group.First().Name, group.First().Topology,
+                (IReadOnlyList<string>)[.. group.Select(field => field.Tag)], moving.Contains(group.First().Topology))).ToArray();
     }
 
     // Curve Fields (#105): the curve Point Set each one reads and the internal tag Extract gives it.
@@ -65,7 +78,7 @@ public sealed partial record WorldFieldTable
         var curves = new List<(string, string)>();
         foreach (var (node, index) in DerivedNodes(root, numbers))
         {
-            if (Number(node, "source", 0) != 2) continue;
+            if (LineSource(node) != 2) continue;
             var pointSet = Text(node, "pointSet").Trim();
             if (pointSet.Length > 0) curves.Add((pointSet, DerivedTag(index)));
         }
@@ -136,6 +149,18 @@ public sealed partial record WorldFieldTable
                 {
                     SelfOnly = true, DerivedSystem = source == 0 ? target : null, DerivedTopology = source == 1 ? target : null,
                     DerivedPointSet = source == 2 ? target : null, Flow = flow, Swirl = swirl
+                };
+            }
+            case LineVelocityKind:
+            {
+                var radius = Number(node, "radius", 1);
+                if (!(radius > 0) || !double.IsFinite(radius)) throw new InvalidDataException($"Field '{name}' Radius must be positive.");
+                var topology = Text(node, "topology").Trim();
+                if (topology.Length == 0) throw new InvalidDataException($"Line Velocity Field '{name}': choose the topology whose lines it reads.");
+                return new WorldFieldDefinition(name, WorldFieldKind.CollectParticles, LiberaTagQueryMode.Any, [], [DerivedTag(derivedIndex)],
+                    radius, strength, false, 4096, (0, 0, 0), WorldFieldShape.Ribbon)
+                {
+                    SelfOnly = true, DerivedTopology = topology, LineVelocity = true
                 };
             }
             case SdfKind:
@@ -262,8 +287,8 @@ public sealed partial record WorldFieldTable
     // Per-Field tail (LbCpuParticlePackage.cpp readFieldKind).
     private static void WriteKind(BinaryWriter writer, WorldFieldDefinition field)
     {
-        writer.Write(field.SelfOnly ? (byte)1 : (byte)0);
-        if (field.SelfOnly)
+        writer.Write(field.LineVelocity ? (byte)2 : field.SelfOnly ? (byte)1 : (byte)0);
+        if (field.SelfOnly && !field.LineVelocity)
         {
             writer.Write(field.Flow);
             writer.Write(field.Swirl);

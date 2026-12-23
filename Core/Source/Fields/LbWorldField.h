@@ -242,6 +242,9 @@ struct Definition final
     bool selfOnly = false;
     // Curve Field (#105): flow along and swirl around the nearest line (selfOnly collects only).
     double flow = 0, swirl = 0;
+    // Line Velocity Field (#350, docs/design/line-velocity-field.md; a selfOnly ribbon): Velocity is that of the nearest
+    // place on the lines and Force = Velocity * strength, instead of the pull.
+    bool lineVelocity = false;
     // Composite: the first Field, then the folds.
     std::uint32_t first = 0;
     std::vector<CompositeStep> steps;
@@ -306,6 +309,8 @@ struct SourceSet final
     // W6-3: set when a Collect Libera Particles definition matched this source in a
     // bind (GPU sources reduce and read back only while something collects them).
     bool *collected = nullptr;
+    // #350: 3 a point (Field space, m/s) when a Line Velocity Field reads this source, else empty.
+    std::vector<double> velocities;
     // Particle Field (§10.6): per Field table row this source feeds, 3 values a point (effect-world velocity or a
     // custom attribute), captured with the points.
     std::vector<std::pair<std::uint32_t, std::vector<double>>> gatherValues;
@@ -408,6 +413,8 @@ struct Binding final
     // CollectParticles, Ribbon shape: polylines of consecutive ids.
     Shape shape = Shape::Points;
     field::PolylineIndex polyline;
+    // Line Velocity Field (#350): 8 floats a segment (velocity at a.xyz, 0, at b.xyz, 0); empty for every other Field.
+    std::vector<float> lineVelocities;
     // CollectFields.
     std::vector<Attractor> attractors;
     // CollectFields: the lingering wind of the matching tags as a dense block
@@ -514,7 +521,8 @@ struct Sample final
     bool overBudget = false;
     // Memory, Points shape: the nearest particle's capture state.
     double captured = 0, sinceCaptured = 0, captureOrder = 0;
-    // CollectExternal: the velocity and the channels (#100) of the nearest shape.
+    // CollectExternal: the velocity and the channels (#100) of the nearest shape. Line Velocity Field: of the nearest
+    // place on the lines. Simulation, Fluid and Particle Fields: of the grid.
     double velocity[3]{};
     double channels[4]{};
     // CollectParticles, Points shape: the nearest point's carried colour (8 bits a lane, as on the GPU).
@@ -532,11 +540,12 @@ void unpackColor(std::uint32_t packed, double rgba[4]) noexcept;
 //   14..25 world-to-effect rows 0..2, 26 Point Set block (point_set::kLbGpuBlockWord), 27 first GPU-written word
 //   (#140, 0 = none), 28..30 the effect's offset into the Field space (O - F, #144 stage 5), 31 reserved,
 //   32 + 24 * i: field i —
-//     0 kind, 1 shape, 2 flags (1 capture data, 2 truncated, 4 pulls: Derived Field), 3 radius,
+//     0 kind, 1 shape, 2 flags (1 capture data, 2 truncated, 4 pulls: Derived Field, 8 line velocity, #350), 3 radius,
 //     4 count (points / segments / attractors), 5 data offset,
 //     6 cell-start offset, 7 cell-item offset, 8..10 grid origin, 11 cell size,
 //     12..14 cell counts, 15 total ribbon length, 16 capture offset, 17 time,
-//     18 combine, 19 strength, 20 lingering wind block offset (0 none), 21 flow, 22 swirl (Derived):
+//     18 combine, 19 strength, 20 lingering wind block offset (0 none), 21 flow, 22 swirl (Derived),
+//     23 velocities of the segments (flag 8): 8 floats each (at a.xyz, 0, at b.xyz, 0). A lingering wind block:
 //     origin.xyz, cell, dims.xyz (words), 0, then 4 floats per cell (xyz, 0).
 //   Composite: 4 step count, 5 steps (4 words: op, b, weight or kLbNoField, blend), 6 first.
 //   Procedural: 1 pattern, 3 radius, 4..6 end, 8..10 origin, 11 frequency, 12 octaves, 13 seed,

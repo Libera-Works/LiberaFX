@@ -433,7 +433,7 @@ public static class GraphLayers
             GraphLayer.Topology => $"'{definition.Name}' belongs in the Effect Graph. The World Topology graph holds point sources and connection rules.",
             GraphLayer.Attribute => $"'{definition.Name}' belongs in the Effect Graph. The Attribute Graph holds Point Sets and their sources.",
             GraphLayer.Constraint => $"'{definition.Name}' cannot be placed in a particle's Constraint graph. It holds Constraint Shapes and the Constraint Solver; math belongs in Spawn and Update.",
-            GraphLayer.LocalField => $"'{definition.Name}' cannot be placed in a Local Field graph. It holds Primitive, Procedural, Composite, SDF, Derived and Particle Fields, fluids, Flow Map Fields and Owner Matrix.",
+            GraphLayer.LocalField => $"'{definition.Name}' cannot be placed in a Local Field graph. It holds Primitive, Procedural, Composite, SDF, Derived, Line Velocity and Particle Fields, fluids, Flow Map Fields and Owner Matrix.",
             _ => $"'{definition.Name}' belongs in the {(definition.Layers.Contains("field") ? "World Field" : definition.Layers.Contains("topology") ? "World Topology" : definition.Layers.Contains("localField") ? "Local Field" : definition.Layers.Contains("constraint") ? "particle's Constraint" : "Attribute")} graph."
         };
     }

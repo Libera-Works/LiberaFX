@@ -806,6 +806,13 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p)
             worldNearest = p + worldDirection * best;
             worldTangent = segmentLength > 0.0 ? ab / segmentLength : float3(0.0, 0.0, 0.0);
             hasTangent = true;
+            if ((flags & 8u) != 0u)
+            {
+                // Line Velocity Field (#350): the velocities at the segment's two ends (word 23), mixed at the nearest place.
+                uint ends = LiberaWorldFieldWord(d + 23u) + nearest * 8u;
+                worldVelocity = lerp(LiberaWorldFieldFloat3(ends), LiberaWorldFieldFloat3(ends + 4u), nearestT);
+                worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
+            }
         }
     }
     else if (kind == 1u && count > 0u)

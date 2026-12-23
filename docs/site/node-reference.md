@@ -61,7 +61,7 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 - [Other definitions](#category-other)
   - [Collision (4)](#family-group-collision)
   - [Custom Topology (3)](#family-group-custom-topology)
-  - [Field (13)](#family-group-field)
+  - [Field (14)](#family-group-field)
   - [Flow (3)](#family-group-flow)
   - [Noise (4)](#family-group-noise)
   - [Point Attributes (3)](#family-group-point-attributes)
@@ -4327,6 +4327,20 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
   - Half size `extent` (`vector3`): `[4, 4, 4]`
   - Cell size (m) `cell` (`float`): `0.5`
   - Full density (particles a cell) `fullDensity` (`float`): `4`
+  - Strength `strength` (`float`): `1`
+
+<span id="node-worldfieldlinevelocity"></span>
+#### Line Velocity Field
+
+`WorldFieldLineVelocity` — The velocity of the lines this effect already has: the Velocity of the nearest place on the lines of the chosen topology (◆), within Radius. A Trail keeps the velocity its head had when it laid each point; the points of every other line give their velocity now. Force is Velocity × Strength. It does not pull and does not fade: combine it with a Derived Field of the same topology through Composite Field, Multiply, and it is strong near the line and 0 at the Radius. Then fast ribbons carry smoke or dust further than slow ones. The lines must come from CPU particles or a Point Set; CPU and GPU particles can read the Field. Only this effect reads it.
+
+- **Inputs:** Implicit definition port: `Float`
+- **Outputs:** Field `field`: `Field`
+- **Usable in:** World Field, Local Field
+- **Settings and defaults:**
+  - Field name `fieldName` (`string`): `"LineVelocity"`
+  - Topology `topology` (`string`): `""`
+  - Radius `radius` (`float`): `1`
   - Strength `strength` (`float`): `1`
 
 <span id="node-worldfieldprocedural"></span>

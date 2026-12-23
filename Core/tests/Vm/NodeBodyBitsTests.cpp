@@ -177,6 +177,17 @@ void build(Scene &scene, Random &random, const wf::Matrix &world, bool single, b
                 d.memory = ribbon == 0 && self != 0;
                 scene.add(ribbon != 0 ? "ribbon" : "points", d);
             }
+    {
+        auto d = wf::Definition{};
+        d.kind = wf::Kind::CollectParticles;
+        d.shape = wf::Shape::Ribbon;
+        d.selfOnly = d.lineVelocity = true;
+        d.excludeSelf = false;
+        d.queryTags = {"a"};
+        d.radius = 0.75;
+        d.strength = 1.3;
+        scene.add("line velocity", d);
+    }
     for (auto combine = 0; combine < 3; ++combine)
     {
         auto d = wf::Definition{};
@@ -214,8 +225,11 @@ void build(Scene &scene, Random &random, const wf::Matrix &world, bool single, b
             ids.push_back(id++);
             colors.push_back(random.next());
         }
-        scene.frame.addSource(source < 2 ? 1 : 2, static_cast<std::uintptr_t>(source + 1), scene.tags, std::move(points), std::move(ids),
-                              nullptr, std::move(colors));
+        auto &filled = scene.frame.beginSource(source < 2 ? 1 : 2, static_cast<std::uintptr_t>(source + 1), scene.tags);
+        for (std::size_t i = 0; i < points.size(); ++i) filled.velocities.push_back(random.range(-9, 9));
+        filled.points = std::move(points);
+        filled.ids = std::move(ids);
+        filled.colors = std::move(colors);
     }
     for (auto i = 0; i < 6; ++i)
     {

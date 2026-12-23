@@ -99,8 +99,8 @@ public sealed record RootFlow(
             .Where(name => name.Length > 0).ToHashSet(StringComparer.Ordinal);
         var writesField = effect.Any(WorldFieldTable.WritesToWorldField);
 
-        var derivedFromTopology = (GraphSnapshot? graph) => graph?.Nodes.Any(node => node.Kind.Value == WorldFieldTable.DerivedKind &&
-            Number(node, "source") == 1) == true;
+        var derivedFromTopology = (GraphSnapshot? graph) => graph?.Nodes.Any(node => WorldFieldTable.ReadsLines(node.Kind.Value) &&
+            WorldFieldTable.LineSource(node) == 1) == true;
         var derivedFromPointSet = (GraphSnapshot? graph) => graph?.Nodes.Any(node => node.Kind.Value == WorldFieldTable.DerivedKind &&
             Number(node, "source") == 2) == true;
 

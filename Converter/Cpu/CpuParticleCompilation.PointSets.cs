@@ -346,19 +346,20 @@ public static partial class CpuParticleCompilation
                     else if (set.TopologyRoute is { } route)
                     {
                         // 2 Topology Points: u8 what it joins (0 a system, 1 a Field, 2 a Point Set; + 0x80 when its lines end
-                        // at the links a Constraint broke, #193), the id or index, then the rule.
+                        // at the links a Constraint broke, #193; + 0x40 when a Line Velocity Field reads them, #350), the id
+                        // or index, then the rule.
                         source_.Write((byte)2);
-                        var tears = route.Torn ? 0x80 : 0;
+                        var flags = (route.Torn ? 0x80 : 0) | (set.Velocities ? 0x40 : 0);
                         if (route.System != Guid.Empty)
                         {
                             if (!systems.Any(system => system.Id == route.System))
                                 throw new InvalidDataException($"Point Set '{set.Name}': topology '{set.Topology}' reads a particle system of another scope. Put Topology Points next to that system.");
-                            source_.Write((byte)tears);
+                            source_.Write((byte)flags);
                             GuidId(source_, route.System);
                         }
                         else
                         {
-                            source_.Write((byte)(route.Field >= 0 ? 1 : 2 | tears));
+                            source_.Write((byte)(route.Field >= 0 ? 1 | flags & 0x40 : 2 | flags));
                             source_.Write(route.Field >= 0 ? route.Field : route.PointSet);
                         }
                         WriteTopologyRule(source_, route);

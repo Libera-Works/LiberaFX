@@ -61,7 +61,7 @@ title: 標準ノード図鑑
 - [その他の定義](#category-other)
   - [衝突 (4)](#family-group-collision)
   - [カスタムトポロジー (3)](#family-group-custom-topology)
-  - [Field (13)](#family-group-field)
+  - [Field (14)](#family-group-field)
   - [Flow (3)](#family-group-flow)
   - [ノイズ (4)](#family-group-noise)
   - [Point Attributes (3)](#family-group-point-attributes)
@@ -4327,6 +4327,20 @@ title: 標準ノード図鑑
   - 半分の大きさ `extent` (`vector3`): `[4, 4, 4]`
   - セルの大きさ（m） `cell` (`float`): `0.5`
   - 満杯の密度（1 セルの粒の数） `fullDensity` (`float`): `4`
+  - 強さ `strength` (`float`): `1`
+
+<span id="node-worldfieldlinevelocity"></span>
+#### Line Velocity Field
+
+`WorldFieldLineVelocity` — このエフェクトがすでに持っている線の速度です。半径の中で、選んだトポロジー（◆）のいちばん近い線の、いちばん近い場所の Velocity を返します。Trail の点は、先頭がその点を置いたときの速度を覚えています。ほかの線の点は、いまの速度を返します。力は Velocity × 強さです。引き寄せる力はなく、離れても弱くなりません。同じトポロジーの Derived Field と Composite Field の Multiply で合成すると、線の近くで強く、半径の端で 0 になります。速いリボンほど、煙やダストを遠くまで運びます。線は CPU パーティクルか Point Set から作ります。読む側は CPU パーティクルでも GPU パーティクルでもかまいません。読めるのはこのエフェクトだけです。
+
+- **入力:** 定義上の既定ピン: `Float`
+- **出力:** Field `field`: `Field`
+- **使える場所:** World Field、Local Field
+- **設定と既定値:**
+  - Field 名 `fieldName` (`string`): `"LineVelocity"`
+  - トポロジー `topology` (`string`): `""`
+  - 半径 `radius` (`float`): `1`
   - 強さ `strength` (`float`): `1`
 
 <span id="node-worldfieldprocedural"></span>

@@ -39,6 +39,12 @@ internal static partial class WorldFieldTests
         double Near(double seconds) => LiberaFx.Services.Bake.FieldSampler.Sample(dust, "Near", seconds, [-1.5, 5.6, 1], PreviewNativeLibrary.ResolveLibraryPath())[3];
         var (early, passing, gone) = (Near(1), Near(3), Near(8));
         Require(early == 0 && passing > .8 && gone == 0, $"The ribbons light the dust they pass: influence {early} → {passing} → {gone}.");
+        // #350: Carry (Ribbon speed × Near) carries the dust along the path where a ribbon is.
+        double[] Carried(double seconds, double[] place) => LiberaFx.Services.Bake.FieldSampler.Sample(dust, "Carry", seconds, place, PreviewNativeLibrary.ResolveLibraryPath());
+        var carried = Carried(3, [-1.5, 5.6, 1]);
+        var pace = Math.Sqrt(carried[0] * carried[0] + carried[1] * carried[1] + carried[2] * carried[2]);
+        Require(pace is > 2 and < 20 && carried[0] > 0, $"The dust near a ribbon is carried along: {carried[0]:0.##}, {carried[1]:0.##}, {carried[2]:0.##} m/s.");
+        Require(Carried(1, [-1.5, 5.6, 1])[..3].All(value => value == 0), "No ribbon, nothing is carried.");
         Require(ParticleSamples.RibbonDustRibbons * ParticleSamples.RibbonDustTrailPoints * 2 <= 4096, "The Derived Field reads all of the ribbons.");
 
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
