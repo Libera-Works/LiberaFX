@@ -42,7 +42,7 @@ public static partial class DrawOrderTests
 
     /// <summary>The timing cases of Tools/Benchmarks/measure-gpu-live.py: gpu-live-&lt;slots&gt;-&lt;alive percent&gt;.lfxp; the same with
     /// "-curl": the Curl Turbulence sample's Update, the live ones spread over the whole ring (GpuLiveCurl), or with "-curlarc" side by
-    /// side; "-math": an Update of operations that run lane by lane (GpuLiveMath); and gpu-live-named.lfxp: the GPU logo morph
+    /// side; "-math": an Update of operations that run lane by lane (GpuLiveMath); gpu-program-&lt;small|middle|large&gt;-&lt;slots&gt; (#395); and gpu-live-named.lfxp: the GPU logo morph
     /// (many named attributes) with every slot alive for the whole run; "gpu-live-ribbon-...": FixedStepRibbonTimings (#277).</summary>
     public static void WriteGpuLiveTimingFixtures(string directory)
     {
@@ -57,6 +57,16 @@ public static partial class DrawOrderTests
         foreach (var slots in (uint[])[16384, 100_000])
             WriteGpuChildrenFixture(directory, $"gpu-live-{slots}-100-math.lfxp", slots, slots / 2.0, program: GpuLiveMath);
         WriteGpuChildrenFixture(directory, "gpu-live-16384-2-curlarc.lfxp", 16384, 16384 * 0.02 / 2, program: program => GpuLiveCurl(program, 100));
+        // #395: the same particles with a small, a middle and a large program; the large one draws with the Render Graph of a sample's layer.
+        static IEnumerable<GraphNodeSnapshot> Everything(GraphSnapshot graph) =>
+            graph.Nodes.SelectMany(node => node.ChildGraph is { } child ? Everything(child).Prepend(node) : [node]);
+        var layer = Everything(ParticleSamples.Create("ReferenceSplash")).First(node => MaterialParameterPins.IsSprite(node.Kind) && node.ChildGraph is not null).ChildGraph!;
+        foreach (var slots in (uint[])[256, 1000, 100_000])
+        {
+            WriteGpuChildrenFixture(directory, $"gpu-program-small-{slots}.lfxp", slots, slots / 2.0);
+            WriteGpuChildrenFixture(directory, $"gpu-program-middle-{slots}.lfxp", slots, slots / 2.0, program: GpuLiveMath);
+            WriteGpuChildrenFixture(directory, $"gpu-program-large-{slots}.lfxp", slots, slots / 2.0, program: program => GpuLiveCurl(program, 100), look: layer);
+        }
         File.WriteAllBytes(Path.Combine(directory, "gpu-live-named.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
             MorphFixtures.GpuLogoMorph(burst: 16384, capacity: 16384, lifetime: 1000))));
         TopologyLayerTests.WriteFixedStepRibbonTimings(directory);
@@ -100,9 +110,9 @@ public static partial class DrawOrderTests
     }
 
     private static void WriteGpuChildrenFixture(string directory, string file, uint? capacity, double? rate, string? sortMode = null,
-        Func<GpuProgram, GpuProgram>? program = null)
+        Func<GpuProgram, GpuProgram>? program = null, GraphSnapshot? look = null)
     {
-        var package = SpawnableGroupPackage.Compile(GpuChildrenDocument(capacity, rate, sortMode, program));
+        var package = SpawnableGroupPackage.Compile(GpuChildrenDocument(capacity, rate, sortMode, program, look));
         Require(package.Templates.Count == 1 && package.Templates[0].InstanceMatrixInput is not null,
             $"{file}: one template that carries its Instance Matrix rows.");
         File.WriteAllBytes(Path.Combine(directory, file), SpawnableGroupPackageBinary.Serialize(package));
@@ -110,7 +120,7 @@ public static partial class DrawOrderTests
 
     /// <summary>The effect of gpu-children.lfxp (null capacity and rate: the GPU Particle's defaults).</summary>
     internal static GraphSnapshot GpuChildrenDocument(uint? capacity = null, double? rate = null, string? sortMode = null,
-        Func<GpuProgram, GpuProgram>? change = null)
+        Func<GpuProgram, GpuProgram>? change = null, GraphSnapshot? look = null)
     {
         GraphNodeSnapshot Make(string typeName, params NodeParameterSnapshot[] parameters)
         {
@@ -131,6 +141,14 @@ public static partial class DrawOrderTests
                 new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))],
             ChildGraph = GpuRenderGraph.Synchronize(gpu.ChildGraph, state, gpu.Id)
         };
+        if (look is not null)
+            gpu = gpu with
+            {
+                ChildGraph = gpu.ChildGraph! with
+                {
+                    Nodes = [.. gpu.ChildGraph.Nodes.Select(node => GpuRenderGraph.IsRenderer(node.Kind) ? node with { ChildGraph = RenderGraphSchema.Retarget(look, node.Kind) } : node)]
+                }
+            };
         if (sortMode is not null)
             gpu = gpu with
             {
