@@ -43,6 +43,15 @@
 - Accumulated time is kept exact (integer ticks), converted to float only at use; differences are taken before conversion.
 - **Bit-identical within the same LOD**; LOD, tier and switch times are inputs (#146).
 
+## Random numbers a game controls (#416, user 2026-12-23, design: `docs/design/game-seed.md`)
+
+- **The same game can always play the same look again.** The game has one seed; effects that ask take their seeds from it in the order of their Play calls. *Why:* cutscenes, bugs that appear only in production, replays from recorded inputs.
+- **Never a random number from the time.** A game that sets no seed starts from a fixed number made from a name (`LiberaFX.Core`), and domains get theirs from names too. *Why:* a number from the start time once hid a bug that nobody could repeat.
+- **Use Seed** is on with 0 at first, as before. Off, the choice is Shared (game) or Truly Random. It replaces **Fixed Seed**, which is removed with no old name kept.
+- **Only who asks takes a number from the shared source**: an effect set to Shared, or one in which a Random node chose it. *Why:* a menu effect opened during a replay must not change the effects after it.
+- **CPU Particle, GPU Particle and Effect Graph choose for themselves**, and each domain receives a seed from what stands above it.
+- **The game may hand over its own generator**; it then replaces the shared source for the whole game.
+
 ## Time steps (#250, #283)
 
 - Fixed-step simulation with **render interpolation on by default** (2026-12-17).

@@ -1,6 +1,6 @@
 # Game seed: random numbers a game can control (#416)
 
-Status: design, 2026-12-23. Nothing is built. The rule that turns a seed into random numbers stays as it is
+Status: design, 2026-12-23, every question answered by the user the same day. Request 1 is being built (§10). The rule that turns a seed into random numbers stays as it is
 ([shared-random.md](shared-random.md)); this note says **where the seed of a play comes from** and **who may choose another one**.
 What is promised about time and replays is in [time-determinism.md](time-determinism.md).
 
@@ -13,11 +13,16 @@ Decided by the user on 2026-12-23:
 - A checkbox **Use Seed**. On: a fixed number. Off: a choice of the generator (the shared one, or truly random).
 - The first state is as today: fixed, 0.
 - The game may hand over its own generator; else LIBERA FX has one inside.
+- **A game that sets no seed starts from a fixed number made from a name** (`LiberaFX.Core`), the same on every machine and every start. Never from the time: long
+  ago a random number made from the start time hid a bug that could not be repeated. Fixed numbers for the domains are made from names in the same way.
+- **Only who asks takes a number from the shared source**: an effect whose random numbers are Shared, or one with a Random node that chose so for itself.
+- **Fixed Seed goes away**; Use Seed replaces it. No old name is kept.
 - The parts of an effect (CPU particles, GPU particles, Effect Graph) choose for themselves, and each domain gets a seed handed in.
 
 Readings, to be corrected by the user if wrong:
 
 - The setting is **in the effect** (the Effect Graph and each particle system), not three lines on the placed component.
+- A Random node has the same choice as a domain (§6).
 - "Each domain gets a seed" means: it receives the seed of what stands above it and may use its own setting instead.
 
 ## 2. The rule in one sentence
@@ -92,7 +97,7 @@ Override Seed, repeats that play.
 
 ## 4. The shared source
 
-`seed of a play = word(game seed, counter, "PLAY")`, then `counter += 1`. The game seed and the counter are 32-bit numbers, so the whole state is
+`seed of a play = word(game seed, counter, seedOfName("LiberaFX.Runtime/Play"))`, then `counter += 1`. The game seed and the counter are 32-bit numbers, so the whole state is
 two numbers. Integers only: the same on every platform.
 
 | | Unreal | Unity | Godot |
@@ -100,13 +105,36 @@ two numbers. Integers only: the same on every platform.
 | Object | `ULiberaRandom` (GameInstance subsystem, category **Libera Runtime / Random**) | static `LiberaFxRandom` | singleton `LiberaFxRandom` |
 | Start | `SetGameSeed(int64 Seed)` | `SetGameSeed(uint seed)` | `set_game_seed(seed)` |
 | State | `GetState()`, `SetState(FLiberaRandomState)` | `State` (`LiberaFxRandomState`) | `get_state()`, `set_state(state)` |
+| Repeat Truly Random too (§7) | `SetRepeatEverything(bool)` | `RepeatEverything` | `set_repeat_everything(on)` |
 | Own generator | `SetSource(FLiberaSeedSource)`, `ClearSource()` | `Source` (`Func<uint>`, null = none) | `set_source(callable)`, `clear_source()` |
 
-`SetGameSeed` sets the counter back to 0. The state goes into a save game, and into a replay that starts in the middle. C ABI, for other engines: a
+`SetGameSeed` sets both counters back to 0. The state goes into a save game, and into a replay that starts in the middle. C ABI, for other engines: a
 play seed from game seed and counter (`libera_random_play_seed`) and the effect's own setting (`libera_package_seed_setting`); the counter is the
 engine's.
 
-**No seed from the game (open, §10):** one is made when the first play asks for it, and written to the log once.
+**No seed from the game:** the game seed is `seedOfName("LiberaFX.Core")` = `0xe461574d`. Every start of the game then gives the same looks in the same order, and a bug
+report needs no number from a log.
+
+### Numbers from names
+
+`seedOfName(name)` = FNV-1a over the bytes, then the mixer. One place holds the names, `Core/include/liberafx/engine/Math/LbSeeds.h`, with known answers in
+`QuaternionRandomTests.cpp`. **A published name is frozen**: another spelling is another look.
+
+| Name | For | Request |
+| --- | --- | --- |
+| `LiberaFX.Core` | the game seed of a game that sets none | 1 |
+| `LiberaFX.Runtime/Play` | the stream of the seeds of plays | 1 |
+| `LiberaFX.Runtime/TrulyRandom` | the stream of truly random plays (§7) | 1 |
+| `LiberaFX.Runtime/Domain.Spawn` | the seed of a play on its way into child instances | 1 |
+| `LiberaFX.Runtime/Domain.Emission`, `Domain.Topology`, `Domain.Node`, `Domain.Field`, `Domain.Fluid` | the same for these domains | when they receive one |
+
+A domain receives `domainSeed(seed, name)` = `word(seed, 0, name)`, and **0 for seed 0**. So with a fixed 0 each domain draws what it draws today, and with another seed the
+domains draw apart from each other. A name goes in with its first use, not before, because it cannot change afterwards.
+
+- **No name for the particle systems and the Effect Graph.** They receive the seed itself, through the stream `INST`, as today. A name would change every picture whose seed is not 0
+  (all child instances) and separate nothing: a particle's Seed already has its own stream. So CPU and GPU systems stay equal.
+- **A name cannot separate siblings.** Two particle systems are the same domain. That needs their own numbers (§6).
+- **The shaders need no table.** They receive finished seeds. C# asks Core through the C ABI. So nothing is generated and there is one source.
 
 ### The game's own generator replaces ours; it is not a third entry
 
@@ -125,12 +153,18 @@ What a callback can break:
 
 ## 5. Who draws, and when
 
-**One number is taken at the Play or Restart call that really starts the play, on the main thread, and only if the effect's top setting is Shared
-and the placement does not override it.** Systems inside never ask the source.
+**At the Play or Restart call that really starts the play, on the main thread, an effect takes one number if anything in it is set to Shared, else none.** Never more than one: every
+Shared part makes its value from that number and its own identity (system Seed, Node Seed, slot of the child, name of the domain). So a second Shared part moves neither another part nor
+another effect.
+
+- **The package says whether it asks** (one bit, written by the converter from the whole content, also from parts that a quality tier switches off). The engine reads it at the call, before anything is loaded or
+  made. A soft library that the converter cannot read counts as asking.
+- **A play has two numbers**: the *effect seed*, which everything follows, and the *shared number*, which only the parts set to Shared use. With the effect itself on Shared they are the same.
+- **Override Seed sets both** and takes nothing from the source. So one typed number repeats the whole play.
 
 ### Two proposals that were tried and rejected
 
-- *Every play draws, whatever its settings.* Then a menu effect that is opened during a replay moves every later effect, and **Use Seed could
+- *Every play draws, whatever its settings.* (Decided against by the user.) Then a menu effect that is opened during a replay moves every later effect, and **Use Seed could
   not prevent it**: the effect would be fixed itself and still push the others. With "only who asks", Use Seed or Truly Random is the way out for UI
   and client-only effects, and **no second named source is needed**. The price: changing an effect's setting moves the plays after it. That is a
   change of content, and a replay across changed content is not promised anyway. Changing a *system* moves nothing.
@@ -170,7 +204,7 @@ those placements, or start them from the game's code in a chosen order.
 ### One source for what
 
 One for each running game, with the scope of the Global Game I/O store ([global-game-io.md](global-game-io.md) §4): Unreal the GameInstance (server and
-each client in the editor have their own; it survives a level change), Unity the running game, Godot the scene tree (two viewports share it).
+each client in the editor have their own; it survives a level change), Unity the running game, Godot the process (one game; every viewport shares it), as `LiberaFxGlobals`.
 Split screen shares it.
 
 Server and client do **not** stay in step by themselves: they start different effects. A look that must be equal on both sends the number and
@@ -183,10 +217,9 @@ uses `SetSeed`.
 A spawned instance's seed comes only from its slot id and container id (`LbGeneratorPool.cpp`), **not from the root's seed**. Two plays with
 different seeds have different root particles but the same children. For a random look that would be wrong. New rule:
 
-`child seed = instanceSeedOf(spawn seed) xor mix(seed of the parent's play)`
+`child seed = instanceSeedOf(spawn seed) xor domainSeed(seed of the play, "LiberaFX.Runtime/Domain.Spawn")`
 
-`mix(0) = 0`, so with seed 0 every picture stays as it is, bit for bit and without a branch. "Seed of the play" is handed down unchanged through
-nested groups; a group with its own setting replaces it for all that is below it.
+With seed 0 every picture stays as it is, bit for bit. "Seed of the play" is handed down unchanged through nested groups; a group with its own setting replaces it for all that is below it.
 
 ### Siblings
 
@@ -220,6 +253,24 @@ The list is from the `places` of the node definitions.
 each play connects a Random node or the new value **Effect Seed** (エフェクトのシード): the instance seed as a whole number below 2^24, a value like Time
 and Age, usable where Time is. So a domain needs no hidden mixing to *receive* a seed.
 
+### Random nodes
+
+A Random node has **Seed** (which draw; unconnected in a particle stage it is the particle's Seed), **Sample Index** and **Node Seed** (the node's own sequence). None of them says *where the randomness comes
+from*, so one line is added, not a fourth number:
+
+| **Random from** (乱数の元) | The node's Seed becomes |
+| --- | --- |
+| **As Its Graph** グラフと同じ (first state) | what it is today |
+| **Fixed** 固定 | mixed with 0 instead of the graph's seed: the typed numbers alone decide |
+| **Shared (game)** 共通（ゲーム） | mixed with `domainSeed(shared number, "LiberaFX.Runtime/Domain.Node")` |
+| **Truly Random** 完全にランダム | mixed with the truly random number of the play |
+
+- The line is under Details while it is in its first state, and on the card when it is not.
+- In a particle stage the particle's Seed stays in the mix, so every particle still has its own value. Fixed there needs the birth order instead of the particle's Seed, which carries the
+  system's: `particleSeed(instanceSystemSeed(typed Seed, 0), ID)`.
+- **No cost in the first state**: the converter adds the mixing only to nodes that chose something else, and the VM reads the number as a value.
+- **GPU kernel text:** the value **Shared Seed** of the Effect Graph goes into a kernel input, and the kernel writes `random(seed ^ uint(shared), n)`. No new uniform and no new function.
+
 ### Results that are made once
 
 A Procedural Texture, a Procedural Model that does not move and a frozen Point Set are made once and shared by all instances. A seed for each play
@@ -233,7 +284,14 @@ texture), or a few variants from which a Random node picks.
 
 ## 7. Truly random beside repeating
 
-Truly Random is taken from the operating system once for each play and instance, before the first step. After that the run is as repeatable as any other.
+Truly Random is the one place whose look a developer could never get back. So it is a **second source of the same kind**: one number from the operating system when the first truly random play
+starts, then `word(that number, its own counter, "LiberaFX.Runtime/TrulyRandom")` for each play. The number is written to the log once, because this one cannot be known otherwise. Three ways lead back to a look:
+
+1. `GetInstanceSeed()` and the effect's debug view show the seed of a play. Typed into Override Seed it repeats that play.
+2. `SetRepeatEverything(true)` starts this source from the game seed instead. Then a recorded session repeats completely. For recordings, tests and hunting a bug; it does not move the shared source.
+3. The number from the log, set as the game seed together with `SetRepeatEverything(true)`, repeats the truly random plays of that session.
+
+After its start a truly random play is as repeatable as any other.
 It never touches the shared source. But these paths carry it into a part that should repeat:
 
 | Path | Carried |
@@ -250,9 +308,6 @@ reading card, once for each pair; the converter does not refuse. Between effects
 
 GPU to CPU readbacks arrive 2 to 3 frames late, depending on the machine. A CPU part that reads GPU particles does not repeat exactly **even with
 fixed seeds**. The warning says this too.
-
-**For tests and replays** the game can turn Truly Random into Shared as a whole: `SetRepeatEverything(true)` (request 6). Then a recorded session
-repeats such effects too, and a bug in them can be found.
 
 ## 8. What is really the same
 
@@ -293,18 +348,12 @@ every machine".
 
 | | Content | Gives |
 | --- | --- | --- |
-| **1** | Core: child seeds, `libera_random_play_seed`. Package and editor: the Effect Graph's setting instead of Fixed Seed, MCP `libera_seed`. Engines: Override Seed, shared source with game seed and state. Guide page EN and JA | **the replay and the cutscene** |
+| **1** | Core: numbers from names, play seeds, child seeds. Package (setting, number, "asks the shared source"), converter, editor: the Effect Graph's setting instead of Fixed Seed, MCP `libera_seed`. Engines: Override Seed, shared source with game seed and state, truly random source, Repeat Everything. Guide EN and JA | **the replay and the cutscene** |
 | 2 | Setting of CPU and GPU systems (MCP edit `seed` with `from`), Emission follows its system, number for a new system, warning of §7 | the wish for three places |
+| 2b | **Random from** of a Random node, the values Shared Seed and Effect Seed | one node that follows the game |
 | 3 | Setting of Spawnable Groups and Effect nodes | alike or different copies |
 | 4 | The game's own generator in three engines | the engine's or game's generator |
-| 5 | The value **Effect Seed**; Fields, Fluids and Custom Topology follow | seeds for the other domains |
-| 6 | `SetRepeatEverything` | recordings with truly random parts |
+| 5 | Fields, Fluids and Custom Topology follow | seeds for the other domains |
 
 Request 1 can go in as Core and editor first and the engines after it; only both together serve a replay. Until request 2, a truly random effect is truly random as a
 whole.
-
-Open for the user:
-
-1. A game that sets no seed: make one and write it to the log once (recommended), or start from 0 each time?
-2. Only plays that ask for the shared source take a number from it (recommended, §5), instead of every play?
-3. Fixed Seed goes away (recommended, §3)?
