@@ -648,6 +648,11 @@ def gpu_canonical(root: Path) -> None:
     code, text = bench.run('--artifact-directory', root / 'mine', '--godot-executable', godot)
     check(code == 1 and 'not from this script' in text and (root / 'mine/file').is_file(), f'GPU canonical: a foreign folder stays: {text}')
     check(bench.run('--artifact-directory', root / 'new', '--godot-executable', root / 'none')[0] == 1 and not (root / 'new').exists(), 'GPU canonical: no Godot')
+    alone = Bench(root / 'alone', GODOT_TESTS / 'RunGpuCanonical.py', [])
+    code, text = alone.run('--artifact-directory', root / 'export', '--export-only')
+    check(code == 0 and [call['words'][0] for call in alone.calls()] == ['dotnet'] and 'engine lock' not in text.lower(), f'GPU canonical: the export alone starts no Godot and takes no lock: {code} {text} {alone.calls()}')
+    alone.play([{'when': '--export', 'exit': 7}])
+    check(alone.run('--artifact-directory', root / 'export', '--export-only')[0] == 1, 'GPU canonical: the export alone tells its failure')
 
 
 def memory_numbers(root: Path) -> None:

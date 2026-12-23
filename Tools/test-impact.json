@@ -74,6 +74,7 @@
       "title": "LiberaFx.Converter.Gpu and Unreal export contract tests",
       "steps": [
         { "run": ["dotnet", "run", "--project", "Converter/Gpu.Tests/LiberaFx.Converter.Gpu.Tests.csproj"] },
+        { "run": ["{python}", "Plugins/Godot/Tests/RunGpuCanonical.py", "--artifact-directory", "{work}/godot-export", "--export-only"] },
         { "run": ["dotnet", "run", "--project", "Converter/UnrealExport.Tests/LiberaGpu.UnrealExport.Tests.csproj"] }
       ]
     },

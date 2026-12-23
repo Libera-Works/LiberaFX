@@ -1,6 +1,7 @@
 """Compares Godot's own shader run of the canonical GPU programs with the reference values of Core.
 
   python RunGpuCanonical.py --artifact-directory C:/LiberaBuild/GodotCanonical --godot-executable C:/Godot/godot_console.exe
+  python RunGpuCanonical.py --artifact-directory C:/LiberaBuild/GodotExport --export-only   # no Godot and no engine lock: the suite gpu-core
 
 The artifact directory is made new; one that this script made before is replaced. Everything that .NET and Godot write goes
 there, nothing into the checkout but the native library of its build rule. Takes the Godot engine lock."""
@@ -76,8 +77,9 @@ def run(what: str, command: list[str], variables: dict[str, str]) -> None:
         raise engine_run.RunError(f'{what} failed ({ended.text()}).')
 
 
-def compare(artifact: Path, godot: Path) -> None:
-    if not godot.is_file():
+def compare(artifact: Path, godot: Path | None) -> None:
+    """godot None: only the copy, its build and the export, which fail minutes before an engine would start."""
+    if godot and not godot.is_file():
         raise engine_run.RunError(f'There is no Godot executable {godot}.')
     project = artifact / 'godot-project'
     if artifact.exists() and not project.is_dir() and (not artifact.is_dir() or any(artifact.iterdir())):
@@ -90,6 +92,8 @@ def compare(artifact: Path, godot: Path) -> None:
         shutil.copy2(file, project)
     (project / 'project.godot').write_text(PROJECT, encoding='utf-8', newline='\n')
     run("The export of Core's reference values", ['dotnet', 'run', '--project', str(tests), '--', '--export', str(project)], variables)
+    if not godot:
+        return
     with engine_lock.EngineLocks().held('godot', 'Godot GPU canonical comparison'):
         memory_watch.wait_for_memory('godot')
         run('The Godot GPU canonical comparison', [str(godot), *(['--console'] if processes.WINDOWS else []), '--path', str(project), '--rendering-method', 'mobile',
@@ -99,7 +103,9 @@ def compare(artifact: Path, godot: Path) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--artifact-directory', type=files.full_path, required=True)
-    parser.add_argument('--godot-executable', type=files.full_path, required=True)
+    engine = parser.add_mutually_exclusive_group(required=True)
+    engine.add_argument('--godot-executable', type=files.full_path)
+    engine.add_argument('--export-only', action='store_true', help='without the comparison in Godot')
     options = parser.parse_args()
     engine_run.open_output()
     try:
