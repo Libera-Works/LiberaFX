@@ -46,7 +46,8 @@ REVIEWED = {
     'SDK/LiberaFx.Shaders.Backends/BuiltInBackends.cs': 3, 'Tests/ConstraintTests.cs': 1, 'Tests/EngineCoordinateTests.cs': 5, 'Tests/EngineRendererTests.cs': 4,
     'Tests/GodotEditorPreviewTests.cs': 1, 'Tests/GodotPackagePreviewTests.cs': 2, 'Tests/GpuProgramExportTests.cs': 1,
     'Tests/MaterialParameterFixtures.cs': 1, 'Tests/NodeAvailabilityTests.cs': 1, 'Tests/RenderParticleCustomTests.cs': 2,
-    'Tests/ProjectShaderTests.cs': 3, 'Tests/RenderTargetTests.cs': 3, 'Tests/ShaderSdkTests.cs': 3, 'Tests/ThirdPartyNoticesTests.cs': 3}
+    'Tests/ProjectShaderTests.cs': 3, 'Tests/RenderTargetTests.cs': 3, 'Tests/ShaderSdkTests.cs': 3, 'Tests/ThirdPartyNoticesTests.cs': 3,
+    'Tests/EditorDocumentationCapture.cs': 1}
 
 # Ignored files are inputs too (a .csproj.user changes a build), except what the builds and tools write themselves.
 _OUTPUT_FOLDERS = {'bin', 'obj', '__pycache__', 'binaries', 'intermediate', '.vs', '.idea', '.claude', 'testresults'}
