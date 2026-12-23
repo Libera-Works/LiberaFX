@@ -21,6 +21,7 @@ internal static partial class PreviewProtocolTests
         VerifyOtherComputersSetting();
         RunWithDispatcher(VerifyPreviewAccessChangeAsync());
         VerifyPackageParameterDelta();
+        VerifyDeltaReachesProgram();
         RunWithDispatcher(VerifyUnrealPackagePreviewDoesNotResendProgramAsync());
         RunWithDispatcher(VerifyQualityBeforeProgramAsync());
         VerifyAutoPlayOnFirstEngine();

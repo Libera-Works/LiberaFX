@@ -54,6 +54,7 @@ internal static class PackageParameterDelta
             }
             // #369: a card inside a group is lifted to the root, and joined with others of its name: only a compile knows where.
             if (change.GraphPath.Count > 0 && InnerGameIoLowering.IsCard(node.Kind)) return false;
+            if (IsReplaced(node)) return false;
             var definition = GraphNodeDefinition.Find(node.Kind);
             if (definition is null)
             {
@@ -150,6 +151,15 @@ internal static class PackageParameterDelta
         if (json.Length > CompiledPreviewProtocol.MaxSceneBytes) return false;
         payload = CompiledPreviewProtocol.CreateScene(json, checked((ulong)sequence));
         return true;
+    }
+
+    /// <summary>Cards that a compile puts other nodes in place of: their numbers are in another slot, in a node of another id, or changed.</summary>
+    private static bool IsReplaced(GraphNodeSnapshot node)
+    {
+        if (SelectSchema.IsNode(node.Kind) || VariableSchema.Is(node.Kind) || // #359
+            node.Kind.Value == QuaternionConstantLowering.Kind) return true; // #156: a compile normalizes it
+        try { return PackNodes.Link(node.Kind) is { IsFormulaOnCpu: true }; } // #328
+        catch (InvalidDataException) { return true; }
     }
 
     private static GraphNodeDefinition EffectiveDefinition(GraphNodeDefinition definition,
