@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 489 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 490 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -68,7 +68,7 @@ title: 標準ノード図鑑
   - [Point Set (16)](#family-group-point-sets)
   - [ポストプロセス (1)](#family-group-post-process)
   - [プレビュー (1)](#family-group-preview)
-  - [プロシージャル (74)](#family-group-procedural)
+  - [プロシージャル (75)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (13)](#family-group-topology)
 - [標準 Group モジュール (46)](#standard-modules)
