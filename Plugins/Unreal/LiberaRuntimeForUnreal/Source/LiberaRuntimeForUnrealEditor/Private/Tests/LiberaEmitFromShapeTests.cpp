@@ -21,7 +21,7 @@
 // Emit from Shape (#192, docs/design/shape-attribute.md), same fixtures and limits as Godot's emit_from_shape_smoke and
 // Unity's LiberaEmitFromShapeVerification: particles on a sphere of radius 1 of the Attribute Graph, from its surface (its
 // Point Set), from its inside (the formula) and, for a twisted sphere ("solid"), from the inside by a Point Set with weights
-// by volume; "text" is the points of a text (#116). emit-shape-*.lfxp: CPU particles, 100 in the first step; gpu-emit-shape-*.lfxp: 64 GPU particles.
+// by volume; "text" is the points of a text (#116). emit-shape-*.lfxp: CPU particles, 100 in the first step; gpu-emit-shape-*.lfxp: 64 GPU particles (text: 256).
 // Fixtures: `CommentImageSmokeTests --point-set-fixtures <new dir>`.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaEmitFromShapeTest, "Libera.Runtime.EmitFromShape",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -54,12 +54,12 @@ bool EmitShapeReadGpu(FAutomationTestBase& test, ULiberaSpawnableComponent& effe
         if (auto* candidate = Cast<ULiberaGpuEffectRuntime>(object); candidate && candidate->HasRuntimeState()) runtime = candidate;
     TArray<uint8> particles;
     FString report;
-    if (!test.TestNotNull(TEXT("GPU runtime"), runtime) || !test.TestTrue(TEXT("GPU particle readback"), runtime->ReadParticlesForTest(64, particles, report)))
+    if (!test.TestNotNull(TEXT("GPU runtime"), runtime) || !test.TestTrue(TEXT("GPU particle readback"), runtime->ReadParticlesForTest(runtime->GetParticleCapacity(), particles, report)))
     {
         test.AddInfo(report);
         return false;
     }
-    for (auto index = 0; index < 64; ++index)
+    for (auto index = 0; index < runtime->GetParticleCapacity(); ++index)
     {
         const auto particle = liberafx::gpu::readGpuParticle(particles.GetData(), index);
         if (particle.alive) places.Add(FVector(particle.position[0], particle.position[1], particle.position[2]));
@@ -90,8 +90,8 @@ void EmitShapeCheck(FAutomationTestBase& test, const FString& name, const TArray
     if (text) // #116: the points of a text are flat, upright and as wide as the word
     {
         FBox box(places);
-        test.TestTrue(TEXT("The particles stand on the word: ") + line,
-                      box.Min.X < -0.7 && box.Max.X > 0.7 && box.GetExtent().Y < 0.2 && FMath::Max(FMath::Abs(box.Min.Z), FMath::Abs(box.Max.Z)) < 0.002);
+        test.TestTrue(FString::Printf(TEXT("The particles stand on the word (%s .. %s): %s"), *box.Min.ToString(), *box.Max.ToString(), *line),
+                      box.Min.X < -0.7 && box.Max.X > 0.7 && box.Min.Y > -0.2 && box.Max.Y < 0.2 && box.Min.Z > -0.002 && box.Max.Z < 0.002);
     }
     else if (surface) test.TestTrue(TEXT("Every particle is on the surface: ") + line, smallest > 0.94);
     else test.TestTrue(TEXT("The inside is filled: ") + line, inner > places.Num() / 8 && inner < places.Num() * 5 / 8);

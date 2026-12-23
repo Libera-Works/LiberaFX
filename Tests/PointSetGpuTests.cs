@@ -517,7 +517,7 @@ internal static class PointSetGpuTests
     }
 
     // The CpuMeshSurface Attribute Graph (Sphere) and one GPU particle that spawns on it.
-    internal static GraphSnapshot Graph(string? spawnSource = null, Guid? nodeId = null)
+    internal static GraphSnapshot Graph(string? spawnSource = null, Guid? nodeId = null, uint particles = 64)
     {
         var sampleGraph = ParticleSamples.Create("CpuMeshSurface");
         var layer = sampleGraph.Nodes.Single(node => node.Kind == GraphLayers.AttributeKind);
@@ -535,13 +535,13 @@ internal static class PointSetGpuTests
         state = state with
         {
             ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white"),
-            Program = state.Program with { Capacity = 64, InitialBurst = 64, SpawnRate = 0, Kernels = [spawn, update] }
+            Program = state.Program with { Capacity = particles, InitialBurst = particles, SpawnRate = 0, Kernels = [spawn, update] }
         };
         var definition = GraphNodeDefinition.Find(new GraphNodeKind("GpuParticle"))!;
         var id = nodeId ?? Guid.NewGuid();
         var gpu = RenderGraphSchema.WithDefault(new GraphNodeSnapshot(id, definition.Kind, "GpuSurface", 0, 0, definition.PortType, definition.PortCategory,
             Parameters: [new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))],
-            ChildGraph: new GraphSnapshot([ParticleEmission.Create(id, 0, 64)], [])));
+            ChildGraph: new GraphSnapshot([ParticleEmission.Create(id, 0, particles)], [])));
         return new GraphSnapshot([gpu, layer], []);
     }
 

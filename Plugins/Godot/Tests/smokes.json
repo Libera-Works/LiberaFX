@@ -4057,6 +4057,18 @@
         {
           "from": "point-set/gpu-emit-shape-solid.lfxp",
           "to": "gpu-emit-shape-solid.lfxp"
+        },
+        {
+          "from": "point-set/emit-shape-text.lfxp",
+          "to": "emit-shape-text.lfxp"
+        },
+        {
+          "from": "point-set/emit-shape-text.node.txt",
+          "to": "emit-shape-text.node.txt"
+        },
+        {
+          "from": "point-set/gpu-emit-shape-text.lfxp",
+          "to": "gpu-emit-shape-text.lfxp"
         }
       ],
       "repoFiles": [],

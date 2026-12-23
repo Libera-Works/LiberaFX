@@ -42,7 +42,8 @@ func play(path: String, gpu: bool) -> Variant:
 		bytes[28] = 0 # Root GPU particles need a manually ended root, as on Unreal.
 	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
-	if not check(player._play_package(bytes) == 0, "Play " + path + ": " + player.get_gpu_error()):
+	var played: int = player._play_package(bytes)
+	if not check(played == 0, "Play %s: result %d, %s" % [path, played, player.get_gpu_error()]):
 		return null
 	return player
 
@@ -107,18 +108,18 @@ func check_places(label: String, places: Array[Vector3], surface: bool) -> bool:
 
 # The points of a text (#116): flat, upright, as wide as the word.
 func check_word(label: String, places: Array[Vector3]) -> bool:
-	var left := 0.0
-	var right := 0.0
-	var off := 0.0
+	var low := places[0]
+	var high := places[0]
 	for place in places:
-		left = minf(left, place.x)
-		right = maxf(right, place.x)
-		off = maxf(off, maxf(absf(place.z) * 100.0, absf(place.y)))
-	return check(left < -0.7 and right > 0.7 and off < 0.2, "%s: the particles stand on the word (%s .. %s, %s)" % [label, left, right, off])
+		low = low.min(place)
+		high = high.max(place)
+	return check(low.x < -0.7 and high.x > 0.7 and low.y > -0.2 and high.y < 0.2 and low.z > -0.002 and high.z < 0.002,
+		"%s: the particles stand on the word (x %s .. %s, y %s .. %s, z %s .. %s)" % [label, low.x, high.x, low.y, high.y, low.z, high.z])
 
 
 func check(condition: bool, label: String) -> bool:
 	if not condition:
+		print("FAIL: ", label) # push_error goes to the error file only
 		push_error(label)
 		quit(1)
 	return condition
