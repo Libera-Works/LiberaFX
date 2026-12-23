@@ -1257,6 +1257,7 @@
         "Tests/ParticleDynamicRateTests.cs",
         "Tests/StandardModuleTests.cs",
         "Tests/StandardModuleInterfaceTests.cs",
+        "Tests/ElementHitsFixture.cs",
         "Tests/ParticleBenchmarkFixtures.cs",
         "Tests/ParticleStageFixtures.cs",
         "Tests/PhaseFixtures.cs",
@@ -1908,6 +1909,7 @@
       "group": "core",
       "summary": "#257: place an effect once and emit through valued Input Signals (each firing spawns a Spawnable Group instance at the signal's value) or through External Points (one particle per game object). Idle launchers cost near nothing; the per-frame valued-signal limit comes from the platform profile (signalValuesPerFrame) and rejected firings are counted (signalValueRejects).",
       "paths": [
+        "Editor/Services/Samples/ParticleSamples.ElementHits.cs",
         "Editor/Services/Samples/ParticleSamples.EmitPatterns.cs",
         "Core/tests/Particles/EmitPatternTests.cpp",
         "Core/tests/cmake/emit-patterns.cmake",

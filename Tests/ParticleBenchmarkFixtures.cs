@@ -191,13 +191,13 @@ internal static class ParticleBenchmarkFixtures
         LiberaFx.Tests.StageTimeFixtures.Write(directory);
     }
 
-    // #257 (docs/site/emit-without-new-effects.md): the two launcher samples for liberafx_emit_patterns_fixture_tests and
+    // #257 (docs/site/emit-without-new-effects.md): the two launchers for liberafx_emit_patterns_fixture_tests and
     // the engines' emit-pattern timings. ElementHits.ids = the Fire hit group, then its sparks system (16 bytes each,
     // big-endian GUIDs); BulletHell.id = its Bullets system.
     private static void WriteEmitPatterns(string directory)
     {
         static byte[] Id(Guid id) { var bytes = new byte[16]; id.TryWriteBytes(bytes, true, out _); return bytes; }
-        var hits = ParticleSamples.Create(ParticleSamples.ElementHitsName);
+        var hits = LiberaFx.Tests.ElementHitsFixture.Create();
         File.WriteAllBytes(Path.Combine(directory, "ElementHits.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(hits)));
         var fire = hits.Nodes.Single(node => node.Kind == GraphNodeKind.SpawnableGroup && node.Name == "Fire hit");

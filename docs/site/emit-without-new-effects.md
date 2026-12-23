@@ -34,7 +34,7 @@ The effect never ends by itself; remove it with **Stop** when its owner goes awa
 
 ### Hits with every element in one effect
 
-Open the **ElementHits** sample. It has three signals, `HitFire`, `HitIce` and `HitThunder`, each with a World Position value, and one Spawnable Group per element with its own sparks. One effect holds every element: the game fires the signal of the element that hit. The sample shows the steps above, End automatically when idle off included.
+Open the **ElementHits** sample. It has three signals, `HitFire`, `HitIce` and `HitThunder`, each with a World Position value, and one Spawnable Group per element with its own look: a burst of fire, a star of ice, a cross of light. One effect holds every element: the game fires the signal of the element that hit. The sample shows the steps above, End automatically when idle off included.
 
 ### Flamethrower
 
@@ -62,7 +62,7 @@ Timings are CPU time per frame in a steady state, from the native test `liberafx
 | --- | --- |
 | 100 waiting launchers, nothing alive | 0.08 |
 | 1000 waiting launchers, nothing alive | 0.86 |
-| 4 hits a frame, one launcher (≈140 live instances, 48 sparks each) | 0.43 |
+| 4 hits a frame, one launcher (≈140 live instances, a small hit of 48 sparks each) | 0.43 |
 | 4 hits a frame, one prepared effect per hit (≈140 live effects) | 0.57 |
 | 16 hits a frame, one launcher (≈560 live instances, ≈20,000 sparks) | 2.1 |
 | 16 hits a frame, one prepared effect per hit (≈560 live effects) | 3.1 |

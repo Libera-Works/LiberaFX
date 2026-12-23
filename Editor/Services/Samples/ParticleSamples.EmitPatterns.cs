@@ -20,34 +20,6 @@ public static partial class ParticleSamples
     private const string SignalValueTypeEnum = "enum:1e309707-1fa0-4d38-aed9-42d000000002";
     private const int SignalValueWorldPosition = 7;
 
-    private static GraphSnapshot ElementHits()
-    {
-        var root = new Builder();
-        (string Name, double[] Color)[] elements =
-            [("Fire", [2.2, .7, .15, 1]), ("Ice", [.45, .85, 2.2, 1]), ("Thunder", [1.8, 1.8, .5, 1])];
-        foreach (var (element, color) in elements)
-        {
-            var signal = root.Add("InputSignal", "Hit" + element, ("name", "string", "Hit" + element),
-                ("valueType", SignalValueTypeEnum, SignalValueWorldPosition));
-            var hit = new Builder();
-            var position = hit.Add("SpawnInputVector3", "Hit position (captured)");
-            var system = hit.System(false, 48, 0, .45, color, externalPosition: true, name: element + " sparks", size: .1);
-            hit.Wire(position, system.Node, CpuParticleSchema.PortId(system.PositionInput!.Value));
-            hit.Add("LifeTime", "Hit life", ("seconds", "float", .6));
-            var group = root.AddChild("SpawnableGroup", element + " hit", hit.Graph);
-            root.Wire(signal, group, "spawn", "then");
-            root.Wire(signal, group, SpawnableGroupSchema.PortId(position), "value");
-            // #262: each hit is anchored (LOD, sort, bounds) at its own position.
-            var anchor = root.Add("Transform", element + " hit anchor");
-            root.Wire(signal, anchor, "position", "value");
-            root.Wire(anchor, group, InstanceMatrixLowering.PortId, "value");
-        }
-        root.Comment("ElementHits · one effect for every hit of every element\n" +
-            "Place this effect once (with the level or the character). Fire HitFire, HitIce or HitThunder with the hit's world position; each firing starts that element's group at that place, its sparks live 0.45 s and the instance ends after 0.6 s. Many hits in one frame each keep their own position. End automatically when idle is off (click empty space in the root graph: Effect lifetime), so the effect stays and waits for the next hit with nothing alive; stop it with Stop when the level ends.\n" +
-            "このエフェクトは一度だけ置きます（レベルやキャラクターと一緒に）。HitFire・HitIce・HitThunder を当たった位置（ワールド座標）付きで送ると、その属性のグループがその場所で始まります。火花は 0.45 秒、インスタンスは 0.6 秒で終わります。同じフレームの複数のヒットも、それぞれ自分の位置を持ちます。「アイドル時に自動終了」はオフです（ルートのグラフの何もないところをクリック → エフェクトの寿命）。粒がなくても残って次のヒットを待ちます。レベルが終わるときに Stop で止めます。");
-        return root.Graph with { AutoDestroyWhenIdle = false };
-    }
-
     private static GraphSnapshot BulletHell()
     {
         var root = new Builder();
