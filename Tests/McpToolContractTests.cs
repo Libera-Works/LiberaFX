@@ -7,8 +7,8 @@ using LiberaFx.Services.Mcp;
 using LiberaFx.ViewModels.Main;
 using ModelContextProtocol.Server;
 
-/// <summary>What every MCP tool owes its caller, asked over the real server: every tool that the
-/// editor has or the guides name is in tools/list.</summary>
+/// <summary>What every MCP tool owes its caller, asked over the real server: a wrong argument is answered with the reason, and every
+/// tool that the editor has or the guides name is in tools/list.</summary>
 internal static class McpToolContractTests
 {
     public static void Run() => GodotPackagePreviewTests.RunWithDispatcher(VerifyAsync(), TimeSpan.FromMinutes(2));
@@ -29,13 +29,15 @@ internal static class McpToolContractTests
             var tools = listed.RootElement.GetProperty("result").GetProperty("tools").EnumerateArray()
                 .ToDictionary(tool => tool.GetProperty("name").GetString()!, tool => tool.Clone());
             EveryToolIsListed(tools.Keys);
+            await WrongArguments(client);
+            await RightArguments(client);
         }
         finally
         {
             await host.StopAsync();
             model.DisposeStorageFiles();
         }
-        Console.WriteLine("MCP tool contract PASS: every tool is listed.");
+        Console.WriteLine("MCP tool contract PASS: every tool is listed, wrong arguments are answered with the reason.");
     }
 
     private static void EveryToolIsListed(IReadOnlyCollection<string> listed)
@@ -54,6 +56,50 @@ internal static class McpToolContractTests
             var missing = named.Where(name => !listed.Contains(name)).ToArray();
             Require(missing.Length == 0, $"{page} names tools that are not in tools/list: {string.Join(", ", missing)}");
         }
+    }
+
+    private static async Task WrongArguments(LocalPreviewMcpClient client)
+    {
+        // The name: a synonym, a part of it, a slip of the pen, another case, nothing like it.
+        await Refused(client, "libera_graph_list_node_types", new { search = "CPU Particle" }, "Unknown argument 'search'", "Did you mean 'query'?", "limit (a whole number)");
+        await Refused(client, "libera_graph_set_parameter", new { nodeId = "x", parameter = "rate", value = 1 },
+            "Unknown argument 'parameter'", "Did you mean 'parameterId'?", "Missing argument 'parameterId': expected text");
+        await Refused(client, "libera_docs_search", new { query = "a", langauge = "ja" }, "Did you mean 'language'?");
+        await Refused(client, "libera_docs_search", new { Query = "a" }, "Did you mean 'query'?");
+        await Refused(client, "libera_docs_search", new { query = "a", zzz = 1 }, "Unknown argument 'zzz'. Arguments of this tool: query (text, required), language (text)");
+        await Refused(client, "libera_graph_status", new { path = "a" }, "This tool takes no arguments.");
+        // Left out, or of another type.
+        await Refused(client, "libera_docs_read", new { }, "Missing argument 'page': expected text");
+        await Refused(client, "libera_docs_read", new { page = 5 }, "Argument 'page' must be text, but is 5");
+        await Refused(client, "libera_docs_read", new { page = (string?)null }, "Argument 'page' must be text, but is null");
+        await Refused(client, "libera_graph_list_node_types", new { limit = 1.5 }, "Argument 'limit' must be a whole number, but is 1.5");
+        await Refused(client, "libera_graph_list_node_types", new { summaryOnly = "maybe" }, "'summaryOnly' must be true or false, but is the text \"maybe\"");
+        await Refused(client, "libera_preview_pictures", new { times = 0.5 }, "'times' must be a list, each item a number, but is 0.5");
+        await Refused(client, "libera_preview_pictures", new { times = new object[] { 0.5, true } }, "'times[1]' must be a number");
+        await Refused(client, "libera_preview_pictures", new { seed = 99999999999L }, "A JSON value could not be read");
+        // Inside a list of objects, and all faults at once.
+        await Refused(client, "libera_graph_apply_plan", new { nodes = new object[] { new { key = "a", type = "Float", name = "A" } }, connections = Array.Empty<object>() },
+            "Unknown argument 'nodes[0].type'", "Did you mean 'kind'?", "Missing argument 'nodes[0].kind'");
+    }
+
+    // What worked before goes on working: a number as text, null for an optional argument, names in another case inside an object.
+    private static async Task RightArguments(LocalPreviewMcpClient client)
+    {
+        using var page = JsonDocument.Parse(await client.CallAsync("libera_graph_list_node_types", new { query = "Particle", limit = "2", summaryOnly = (bool?)null }));
+        Require(page.RootElement.GetArrayLength() == 2, "limit \"2\" gives two rows.");
+        await client.CallAsync("libera_docs_read", new { page = "index", section = (string?)null, language = (string?)null });
+        await client.CallAsync("libera_graph_status", new { });
+        await client.CallAsync("libera_graph_apply_plan", new { nodes = new object[] { new { Key = "a", Kind = "Float", Name = "A" } }, connections = Array.Empty<object>(), layout = "flow" });
+        await client.CallAsync("libera_global_game_io", new { });
+    }
+
+    private static async Task Refused(LocalPreviewMcpClient client, string tool, object arguments, params string[] reasons)
+    {
+        string answer;
+        try { answer = "It was accepted: " + (await client.CallAsync(tool, arguments))[..20]; }
+        catch (InvalidOperationException ex) { answer = ex.Message; }
+        foreach (var reason in reasons)
+            Require(answer.Contains(reason, StringComparison.Ordinal), $"{tool} {JsonSerializer.Serialize(arguments)} should say \"{reason}\". It says: {answer}");
     }
 
     private static void Require(bool condition, string message)

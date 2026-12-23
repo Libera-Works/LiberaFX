@@ -43,7 +43,7 @@ Ask, for example, "What is a Point Set? Read the guide first." The operator skil
 
 ![MCP AI assistant workflow: natural language prompt -> local MCP server -> editable .lfxproj graph -> engine Live Preview](images/diagrams/mcp-ai-workflow.png)
 
-The tool list comes from the editor; a client discovers it with `tools/list`, and each tool's description explains its arguments. The tools fall into these groups:
+The tool list comes from the editor; a client discovers it with `tools/list`, and each tool's description explains its arguments. A call with an unknown, missing or wrongly typed argument changes nothing; the answer names the argument, what was expected and the nearest known name. The tools fall into these groups:
 
 | Group | Tools | Notes |
 | --- | --- | --- |
