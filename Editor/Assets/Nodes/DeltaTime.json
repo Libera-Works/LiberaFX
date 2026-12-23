@@ -9,6 +9,7 @@
   "groupNameKey": "Editor.NodeGroup.Lifecycle",
   "portType": "Float",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuStage": "usable" },
   "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },
   "inputPorts": [],
   "outputPorts": [{ "id": "value", "name": "Value", "portType": "Float", "category": "Parameter" }]

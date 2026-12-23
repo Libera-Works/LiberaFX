@@ -35,7 +35,7 @@ title: Unity VFX Graph から移る
 | Exposed properties / Property Binders | ゲーム I/O の入力・Owner Matrix |
 | イベント（OnPlay・OnStop・独自） | Signal、ゲーム I/O の **入力 Signal** |
 
-1 つの層（炎の 1 層など）は、Spawn で初期値を 1 回だけ決め、Update で毎ステップ動かし、レンダラーのカードで描きます。よく知っているモジュールは、Spawn や Update に置く [標準モジュール](cpu-particles.md#standard-modules)（Initialize Particle、Add Velocity、Size / Color over Life、Drag、Noise Force など）で、設定はインスペクターで変えます。ほかは数個のノードの組み合わせです。よく使う組み合わせは Graph Group にして再利用できます。GPU パーティクルには、同じモジュールがカーネルの文としてあります（[GPU の標準モジュール](gpu-particles.md#gpu-standard-modules)）。
+1 つの層（炎の 1 層など）は、Spawn で初期値を 1 回だけ決め、Update で毎ステップ動かし、レンダラーのカードで描きます。よく知っているモジュールは、Spawn や Update に置く [標準モジュール](cpu-particles.md#standard-modules)（Initialize Particle、Add Velocity、Size / Color over Life、Drag、Noise Force など）で、設定はインスペクターで変えます。ほかは数個のノードの組み合わせです。よく使う組み合わせは Graph Group にして再利用できます。同じモジュールを、GPU パーティクルのカーネルにも置けます（[GPU の標準モジュール](gpu-particles.md#gpu-standard-modules)）。
 
 ## 考え方の違い {#mindset}
 
@@ -77,7 +77,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Force (constant) | ✓ あり | 好きな加速度を **移動積分** の Acceleration に足す。 |
 | Turbulence | ✓ あり | CPU パーティクル：標準モジュール **ノイズフォース (Noise Force)**（流れるカール ノイズ）、または Update の **カール ノイズ**・**タービュランス**・**FBM**・**グラディエント ノイズ** ノード。GPU パーティクル：プログラムの `curlnoise`・`turbulence`・`fbm`（同じ値）。 |
 | Vector Field Force | ✗ なし | Effect Graph だけではできない。Flow Map などの [World Field](fields.md) でパーティクルを動かす（「その先」参照）。 |
-| Conform to Sphere / Attractor | ✓ あり | CPU：**Point Attraction Force** 標準モジュール（Strength、Radius で減衰）。GPU：同じモジュールの[カーネルの文](gpu-particles.md#gpu-standard-modules)、または **Spring / Arrive**（[Goal](particle-goals.md)）。 |
+| Conform to Sphere / Attractor | ✓ あり | CPU：**Point Attraction Force** 標準モジュール（Strength、Radius で減衰）。GPU：同じモジュールを [Update カーネルに](gpu-particles.md#gpu-standard-modules)置く、または **Spring / Arrive**（[Goal](particle-goals.md)）。 |
 | Set Color over Life (gradient) | ✓ あり | Update の **Color over Life**（Start → End Color、Fade In / Out、Alpha Curve）または **Alpha over Life** 標準モジュール。 |
 | Set Size over Life | ✓ あり | **Size over Life** 標準モジュール（Start / End Scale と Scale Curve）。速さでは **Size by Speed**。 |
 | Set Size / Color by Speed | ✓ あり | Update の **Size by Speed** / **Color by Speed** 標準モジュール。 |

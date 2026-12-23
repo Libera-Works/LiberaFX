@@ -4299,12 +4299,12 @@
       "id": "gpu-standard-modules",
       "title": "GPU Standard Modules",
       "group": "particles",
-      "summary": "The CPU standard modules (#170) as GPU kernel-text snippets with the same math and setting names (#175); gpu_modules MCP tool; the GpuStandardModules sample compares a CPU row and a GPU row in every engine.",
+      "summary": "The standard modules (#170) as Graph Groups in the kernels of GPU particles, with the CPU's values (#175, #360); the GpuStandardModules sample compares a CPU row and a GPU row in every engine.",
       "paths": [
-        "Converter/Gpu/GpuModuleLibrary.cs",
         "Editor/Services/Samples/ParticleSamples.GpuModules.cs",
         "Editor/Assets/Samples/GpuStandardModules.lfxproj",
         "Tests/GpuModuleTests.cs",
+        "Tests/StandardModuleKernelTests.cs",
         "docs/design/gpu-standard-modules.md",
         "docs/design/shared-random.md",
         "docs/design/game-seed.md",
@@ -5659,6 +5659,10 @@
         "Tests/GroupInputDefaultTests.cs",
         "Tests/GroupPlacesTests.cs",
         "Tests/GpuKernelGroupTests.cs",
+        "Tests/WaveGroupTests.cs",
+        "docs/design/wave.md",
+        "Editor/Assets/Enums/WaveShape.json",
+        "Editor/Services/Assets/CpuParticleModuleLibrary.Wave.cs",
         "Editor/Services/Gpu/GpuKernelGroups*",
         "Editor/Services/Gpu/GpuRenderGraph.Kernels.cs",
         "Editor/ViewModels/Panels/GpuWorkspaceViewModel.Groups.cs",
@@ -5682,7 +5686,7 @@
       "dependsOn": ["graph-model", "vfx-program", "graph-editor"],
       "ui": ["--inline-groups-ui", "--group-exposed-schema", "--standard-modules-ui"],
       "tests": {
-        "dotnet": ["--group-inputs", "--group-places", "--kernel-groups", "--inline-groups", "--inline-groups-ui", "--group-exposed-schema", "--standard-modules", "--standard-modules-ui", "--billboard-groups", "--common-modules", "--linked-standard-modules", "--editor-checks"]
+        "dotnet": ["--group-inputs", "--group-places", "--kernel-groups", "--wave", "--inline-groups", "--inline-groups-ui", "--group-exposed-schema", "--standard-modules", "--standard-modules-ui", "--billboard-groups", "--common-modules", "--linked-standard-modules", "--editor-checks"]
       },
       "smoke": {
         "dotnet": ["--inline-groups", "--group-exposed-schema"]

@@ -1,17 +1,17 @@
 # Graph Groups usable everywhere (#360)
 
 One Graph Group should do in every place where an author can put nodes, with defaults that make it useful without a wire,
-so that a function such as a wave is a group and not one more node. Parts C and F are built. The others are built as
-recommended below; what is not confirmed yet is marked.
+so that a function such as a wave is a group and not one more node. All parts are built; what the user
+has not confirmed yet is marked.
 
 | Part | What | State |
 | --- | --- | --- |
 | C | A pin of a group has a default: a number or a card inside | built |
 | F | A choice that the numbers in the graph decide costs nothing | built |
 | B | A group knows the places it can be used in | built; places: recommendation, not confirmed (1) |
-| A | A Graph Group card in a GPU kernel | after B; text: recommendation, not confirmed (5) |
-| Wave | The bundled, locked group Wave | after A; Shape: recommendation, not confirmed (4) |
-| E | The standard modules written as kernel text become groups | last, one by one; decided (6) |
+| A | A Graph Group card in a GPU kernel | built; text: recommendation, not confirmed (5) |
+| Wave | The bundled, locked group Wave | built; Shape: recommendation, not confirmed (4) |
+| E | The standard modules written as kernel text become groups | built; decided (6) |
 
 ## C: the default of a pin
 
@@ -82,12 +82,21 @@ one definition (`GpuKernelGroups`, `GpuRenderGraph.Kernels.cs`).
 
 ## Wave
 
-A bundled, locked Graph Group that an author can open and copy. Its input Time has the default Time; for a wave over a
+A bundled, locked Graph Group that an author can open and copy: [wave.md](wave.md). Its input Time has the default Time, the time of the effect; for a wave over a
 particle's life the author wires Particle Age. Shape is a setting on the card, not a pin (**recommendation, not confirmed**), so F leaves only the chosen formula.
 
 ## E: standard modules
 
-The modules written as kernel text are replaced by groups last, one by one, each with the same values and no more instructions. The user's rule is never to maintain both. Kernel text itself stays; only the doubled built-in modules go.
+The standard modules are groups, so a kernel uses the same ones as a CPU particle; the second library, which held them as kernel text, is gone
+([gpu-standard-modules.md](gpu-standard-modules.md)). The user's rule is never to maintain both (2026-12-23). Kernel text itself stays.
+
+- Before the old library went, every module was compared with its group in a kernel: 200 random particles each, with the module's numbers and with others.
+  Fifteen of the 16 give the same values (at most 6e-8 apart). Inherit Velocity is up to 6e-6 apart: it moves the particle's place with the emitter's
+  Delta Matrix, as the CPU does, where the text took the emitter's place alone.
+- What it costs, in instructions of the kernel: most modules take 0 to 5 more than the text did (of 12 to 50), Kill in Box 2 fewer. Inherit Velocity takes 40
+  instead of 10, once for each particle, at its birth. A number that is spread to a vector only for arithmetic goes in as the number, because the GPU
+  spreads it itself (`GpuKernelGroups.Spread`), and an F-Curve that stays level is a number.
+- **Delta Time** in a kernel group is the step's delta time; **Emitter Input** gives its two matrices and the time.
 
 ## Questions
 

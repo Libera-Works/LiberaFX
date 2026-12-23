@@ -188,6 +188,8 @@ public static partial class GpuRenderGraph
         {
             if (!t.Builder.IsCpuParticles && !t.Builder.IsKernel) throw t.Missing();
             if (t.Node.Curve is null) throw new InvalidDataException($"Node '{t.Node.Name}' has no F-Curve data.");
+            // A curve that stays level is a number: the standard modules have one until an author draws another.
+            if (t.Builder.IsKernel && t.Node.Curve.Keys is { Count: > 0 } keys && keys.All(key => key.Value == keys[0].Value && key is { InSlope: 0, OutSlope: 0 })) { t.Output(t.Scalar(keys[0].Value)); return; }
             var time = t.Source("time") is { } source ? t.Builder.Coerce(source, GpuType.Float)
                 : t.Builder.Emit(GpuOp.ReadUniform, GpuType.Float, uniform: "time"); // #389: without a wire as a Time node
             var settings = CurveLutSettings.Current.For(t.Node);

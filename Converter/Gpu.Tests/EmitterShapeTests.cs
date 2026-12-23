@@ -184,7 +184,7 @@ internal static partial class Program
                 .SpawnShape is { Kind: GpuSpawnShapeKind.Box, HalfExtents: [2, 0.5, 3] },
             "Authored shape settings survive GPU IR export and parse roundtrip");
 
-        VerifyLocationModules(starter, center);
+        VerifyGuideCircle(starter, center);
         // The operators that the shapes and these modules replaced (#192): a kernel that still has one says so.
         foreach (var name in new[] { "EmitterBox", "EmitterSphere", "EmitterCircle" })
             Check(GpuOperatorNames.TryRead($"{GpuBuiltInPack.Id}/{name}", out var gone, out _) && GpuOperatorNames.IsRemoved(gone) &&
@@ -192,24 +192,20 @@ internal static partial class Program
                 $"{name} is missing, and the message says what to use.");
     }
 
-    // The Location modules as kernel text: the formula of the CPU modules, written out here with their Sample Indices.
-    private static void VerifyLocationModules(GpuProgram starter, double[] center)
+    // The upright circle of the guide (docs/site/gpu-particles.md). The Location modules themselves are Graph Groups (#360): --gpu-modules.
+    private static void VerifyGuideCircle(GpuProgram starter, double[] center)
     {
-        void Same(string module, Dictionary<string, double[]> settings, Func<Func<uint, uint, double>, double[]> expected) =>
-            SameText(module, GpuModuleLibrary.Text(module, settings), expected);
-        void SameText(string module, string text, Func<Func<uint, uint, double>, double[]> expected)
+        var spawn = GpuDsl.Compile("@Position = emitterPosition;\nlet ring = random(@Seed, 0u) * 6.283185307179586;\n@Position += float3(cos(ring), sin(ring), 0);\n", "spawn", KernelStage.Spawn);
+        var program = GpuCompiler.Compile(starter with
         {
-            var spawn = GpuDsl.Compile("@Position = emitterPosition;\n" + text, "spawn", KernelStage.Spawn);
-            var program = GpuCompiler.Compile(starter with
-            {
-                Kernels = starter.Kernels.Select(kernel => kernel.Stage == KernelStage.Spawn ? spawn with { Id = kernel.Id } : kernel).ToList()
-            });
-            for (var seed = 1u; seed <= 256; seed++)
-            {
-                var place = EvaluateSpawnPosition(program, seed, center);
-                var wanted = expected((sample, stream) => (Mix(seed ^ Mix(sample + 0x9e3779b9u) ^ Mix(stream + 0x85ebca6bu)) >> 8) * (1d / 16777216));
-                Check(Enumerable.Range(0, 3).All(axis => Math.Abs(place[axis] - center[axis] - wanted[axis]) < 1e-5), $"{module} places particle {seed} as the CPU module does.");
-            }
+            Kernels = starter.Kernels.Select(kernel => kernel.Stage == KernelStage.Spawn ? spawn with { Id = kernel.Id } : kernel).ToList()
+        });
+        for (var seed = 1u; seed <= 256; seed++)
+        {
+            var place = EvaluateSpawnPosition(program, seed, center);
+            var ring = (Mix(seed ^ Mix(0x9e3779b9u) ^ Mix(0x85ebca6bu)) >> 8) * (1d / 16777216) * Math.Tau;
+            double[] wanted = [Math.Cos(ring), Math.Sin(ring), 0];
+            Check(Enumerable.Range(0, 3).All(axis => Math.Abs(place[axis] - center[axis] - wanted[axis]) < 1e-5), $"The guide's circle places particle {seed}.");
         }
         static uint Mix(uint value)
         {
@@ -220,24 +216,6 @@ internal static partial class Program
                 return value ^ value >> 16;
             }
         }
-        foreach (var inner in new[] { 0d, .5, 1 }) // the inside, a thick shell, the surface
-            Same("sphereLocation", new() { ["radius"] = [2], ["innerRadiusRatio"] = [inner] }, random =>
-            {
-                var (z, angle) = (2 * random(0, 0) - 1, random(0, 1) * Math.Tau);
-                var (side, radius) = (Math.Sqrt(1 - z * z), 2 * (inner + (1 - inner) * Math.Cbrt(random(1, 0))));
-                return [Math.Cos(angle) * side * radius, Math.Sin(angle) * side * radius, z * radius];
-            });
-        Same("boxLocation", new() { ["size"] = [4, 1, 6] }, random => [(random(0, 0) - .5) * 4, random(1, 0) - .5, (random(2, 0) - .5) * 6]);
-        // The upright circle of the guide (docs/site/gpu-particles.md).
-        SameText("The guide's circle", "let ring = random(@Seed, 0u) * 6.283185307179586;\n@Position += float3(cos(ring), sin(ring), 0);\n",
-            random => [Math.Cos(random(0, 0) * Math.Tau), Math.Sin(random(0, 0) * Math.Tau), 0]);
-        foreach (var tube in new[] { .5, 0d }) // a ring, a circle
-            Same("torusLocation", new() { ["majorRadius"] = [2], ["minorRadius"] = [tube] }, random =>
-            {
-                var (ring, around, minor) = (random(0, 0) * Math.Tau, random(1, 0) * Math.Tau, tube * Math.Sqrt(random(2, 0)));
-                var radius = 2 + minor * Math.Cos(around);
-                return [radius * Math.Cos(ring), minor * Math.Sin(around), radius * Math.Sin(ring)];
-            });
     }
 
     private static CompiledGpuProgram CompileShape(GpuProgram program, GpuSpawnShapeSettings shape)

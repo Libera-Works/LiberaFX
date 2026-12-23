@@ -35,7 +35,7 @@ The marks say whether the idea exists in LIBERA FX. They do not say that it was 
 | Exposed properties / Property Binders | Game I/O inputs, Owner Matrix |
 | Events (OnPlay, OnStop, custom) | Signals, Game I/O **Input Signal** |
 
-One layer (one flame layer, say) sets its start values once in Spawn, moves each step in Update and draws through its renderer cards. The modules you know are [standard modules](cpu-particles.md#standard-modules) placed in Spawn or Update (Initialize Particle, Add Velocity, Size / Color over Life, Drag, Noise Force…), set in the Inspector; the rest are a few nodes. Save combinations you reuse as Graph Groups. GPU particles have the same modules as kernel texts ([GPU standard modules](gpu-particles.md#gpu-standard-modules)).
+One layer (one flame layer, say) sets its start values once in Spawn, moves each step in Update and draws through its renderer cards. The modules you know are [standard modules](cpu-particles.md#standard-modules) placed in Spawn or Update (Initialize Particle, Add Velocity, Size / Color over Life, Drag, Noise Force…), set in the Inspector; the rest are a few nodes. Save combinations you reuse as Graph Groups. The same modules work in the kernels of GPU particles ([GPU standard modules](gpu-particles.md#gpu-standard-modules)).
 
 ## A different way of thinking {#mindset}
 
@@ -77,7 +77,7 @@ Three habits change when you come to LIBERA FX:
 | Force (constant) | ✓ Same idea | Add any acceleration vector into **Integrate Motion**'s Acceleration. |
 | Turbulence | ✓ Same idea | CPU particles: the **Noise Force** standard module (flowing curl noise), or the **Curl Noise**, **Turbulence**, **Fbm** and **Gradient Noise** nodes in Update. GPU particles: `curlnoise`, `turbulence`, `fbm` in the program, with the same values. |
 | Vector Field Force | ✗ Missing | Not in the Effect Graph alone; a Flow Map or other [World Field](fields.md) drives particles (see Beyond). |
-| Conform to Sphere / Attractor | ✓ Same idea | CPU: **Point Attraction Force** standard module (Strength, Radius falloff). GPU: the same module as [kernel text](gpu-particles.md#gpu-standard-modules), or **Spring / Arrive** ([Goals](particle-goals.md)). |
+| Conform to Sphere / Attractor | ✓ Same idea | CPU: **Point Attraction Force** standard module (Strength, Radius falloff). GPU: the same module [in the Update kernel](gpu-particles.md#gpu-standard-modules), or **Spring / Arrive** ([Goals](particle-goals.md)). |
 | Set Color over Life (gradient) | ✓ Same idea | **Color over Life** (Start → End Color, Fade In / Out, Alpha Curve) or **Alpha over Life** standard modules in Update. |
 | Set Size over Life | ✓ Same idea | **Size over Life** standard module (Start / End Scale and a Scale Curve); **Size by Speed** for speed. |
 | Set Size / Color by Speed | ✓ Same idea | **Size by Speed** / **Color by Speed** standard modules in Update. |

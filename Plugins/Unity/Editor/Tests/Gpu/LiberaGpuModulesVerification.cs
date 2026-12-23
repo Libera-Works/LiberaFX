@@ -10,8 +10,8 @@ namespace LiberaFx.Unity.Editor
     /// <summary>
     /// #175 box 5 GPU standard modules in Unity, same expectations as Unreal's Libera.Runtime.GpuModules and Godot's
     /// gpu_modules_smoke: the GpuStandardModules sample runs the same module stack (Initialize Particle, Point Attraction
-    /// Force, Limit Velocity, Velocity / Color / Size over Life) on a CPU row (standard CPU modules) and a GPU row (GPU
-    /// module snippets) offset along Z. Every setting is deterministic, so after 60 frames each GPU particle, moved back
+    /// Force, Limit Velocity, Velocity / Color / Size over Life) on a CPU row (standard CPU modules) and a GPU row (the
+    /// same groups in kernels) offset along Z. Every setting is deterministic, so after 60 frames each GPU particle, moved back
     /// by the offset, matches a CPU particle's position, color and size.
     /// Fixtures: LiberaFx.Tests --gpu-modules-fixtures DIR; set LIBERAFX_UNITY_GPU_MODULES_FIXTURES=DIR.
     /// Run LiberaFx.Unity.Editor.LiberaGpuModulesVerification.Run in a dedicated project (no -quit); it exits the Editor.

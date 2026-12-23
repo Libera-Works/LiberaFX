@@ -282,34 +282,25 @@ To send particles to a target or spring them home, declare `Target`, `TargetColo
 
 ### Standard modules in kernels {#gpu-standard-modules}
 
-The [CPU standard modules](cpu-particles.md#standard-modules) have GPU counterparts: short kernel texts with the same math and the same setting names. Paste one into the text form of a Spawn or Update kernel. The MCP tool `gpu_modules` lists them and joins several into one text with your settings. The `GpuStandardModules` sample runs one stack on a CPU row and on a GPU row side by side.
+The [standard modules](cpu-particles.md#standard-modules) of CPU particles also work in the kernels of a GPU particle: they are [Graph Groups](#gpu-graph-groups), and the node search of a kernel lists them. Wire **Position**, **Velocity** and the other attributes to the pins of the card, and its outputs to the attributes that the kernel writes. The `GpuStandardModules` sample runs the same modules on a CPU row and a GPU row.
 
-| Stage | GPU module |
+| Kernel | Modules |
 | --- | --- |
-| Spawn | **Initialize Particle** (no Mass), **Sphere Location** (Inner Radius Ratio 0 = inside, 1 = surface), **Box Location**, **Torus Location** (Minor Radius 0 = a circle), **Add Velocity**, **Add Velocity from Point**, **Inherit Velocity** |
+| Spawn | **Initialize Particle**, **Sphere Location** (Inner Radius Ratio 0 = inside, 1 = surface), **Box Location**, **Torus Location** (Minor Radius 0 = a circle), **Add Velocity**, **Add Velocity from Point**, **Inherit Velocity** |
 | Update | **Size / Color / Alpha / Velocity / Rotation over Life**, **Rotation Rate**, **Size by Speed**, **Color by Speed**, **Limit Velocity**, **Point Attraction Force**, **Kill in Sphere**, **Kill in Box** |
 
-For example, Initialize Particle with the defaults:
-
-```
-@Lifetime = lerp(1, 2, random(@Seed, 1000u));
-let initializeParticle_variation = lerp(1 - 0, 1 + 0, random(@Seed, 1001u));
-@Size = float2(0.2, 0.2) * initializeParticle_variation;
-@Color = float4(1, 1, 1, 1);
-@Rotation = lerp(0, 0, random(@Seed, 1002u)) * 0.017453292519943295;
-```
-
-* The modules give the same result as the CPU module, random ones included: a GPU particle draws the same random numbers as the CPU particle born in the same order with the same Seed (see [Random numbers](#random)). The three engines check this on the sample.
-* The **Location** texts add their place to Position, so put them after the line that sets it. To emit from any shape of the Attribute Graph, choose it at the [Spawn step](#choose-the-initial-spawn-shape) instead.
-* **If you replace an old Emitter Box, Emitter Sphere or Emitter Circle node:** Box Location takes the full size, the old node took half of it, so double your numbers. Torus Location lies on the ground (XZ), the old circle stood upright (XY). To stand it up, swap the second and the third value in the last line of its text. A circle with a radius of 1 that stands upright:
+* The results are the same as on a CPU particle, random ones included: a GPU particle draws the same random numbers as the CPU particle born in the same order with the same Seed (see [Random numbers](#random)).
+* **Delta** takes the kernel's delta time, and the pin **Life** goes to **Lifetime**.
+* GPU particles have no mass, so leave **Inverse Mass** of Initialize Particle without a wire.
+* The **Location** modules give a place: add it to the position with an Add node. To emit from any shape of the Attribute Graph, choose it at the [Spawn step](#choose-the-initial-spawn-shape) instead.
+* **If you replace an old Emitter Box, Emitter Sphere or Emitter Circle node:** Box Location takes the full size, the old node took half of it, so double your numbers. Torus Location lies on the ground (XZ), the old circle stood upright (XY). A circle with a radius of 1 that stands upright, as kernel text:
 
   ```
   let ring = random(@Seed, 0u) * 6.283185307179586;
   @Position += float3(cos(ring), sin(ring), 0);
   ```
 
-* The texts leave out the CPU modules' curves (**Scale Curve**, **Alpha Curve**): add an FCurve in the kernel graph.
-* **Spawn per Unit Distance** and **Camera Offset** need no GPU text: use the CPU modules in the GPU Particle's Emission graph and in its renderer's Render Graph.
+* Use **Spawn per Unit Distance** in the GPU Particle's Emission graph and **Camera Offset** in its renderer's Render Graph.
 
 ### Graph Groups in kernels {#gpu-graph-groups}
 

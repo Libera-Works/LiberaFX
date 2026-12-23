@@ -40,6 +40,7 @@ public static partial class GpuRenderGraph
         {
             void Add(string name, Action<Translation> translate) => add(t => { if (t.Builder.IsKernel) translate(t); else throw t.Missing(); }, [name]);
             Add("CpuParticleAge", t => t.Output(t.Builder.Attribute("Age", GpuType.Float)));
+            Add("DeltaTime", t => t.Output(t.Builder.Emit(GpuOp.ReadUniform, GpuType.Float, uniform: "deltaTime"), "value"));
             Add("CpuParticleAttributesInput", StageInput);
             Add("RandomFloat", t => t.Output(t.Range("min", "max", GpuType.Float, t.Random(0)), "value"));
             Add("RandomVector3", t => t.Output(t.Range("min", "max", GpuType.Float3, t.Emit(GpuType.Float3, GpuOp.Compose, t.Random(0), t.Random(1), t.Random(2))), "value"));
@@ -101,8 +102,12 @@ public static partial class GpuRenderGraph
             }
 
             /// <summary>One draw of a Random node, value for value the CPU's: stream = Node Seed x 65536 + lane (GpuRandom).</summary>
-            public string Random(uint lane) => Emit(GpuType.Float, GpuOp.Random, Whole("seed"), Whole("sampleIndex"),
-                builder.Constant(GpuType.UInt, GpuRandom.NodeSeedStream((uint)Number("nodeSeed", GpuRandom.NodeSeedMax)) + lane));
+            public string Random(uint lane)
+            {
+                var stream = GpuRandom.NodeSeedStream((uint)Number("nodeSeed", GpuRandom.NodeSeedMax)) + lane;
+                string[] inputs = [Whole("seed"), Whole("sampleIndex")];
+                return Emit(GpuType.Float, GpuOp.Random, stream == 0 ? inputs : [.. inputs, builder.Constant(GpuType.UInt, stream)]); // without a stream it is 0
+            }
 
             private string Whole(string port) => Source(port) is not { } source ? builder.Constant(GpuType.UInt, Number(port, uint.MaxValue))
                 : builder._types[source] == GpuType.UInt ? source

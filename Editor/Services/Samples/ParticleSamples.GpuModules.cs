@@ -12,8 +12,8 @@ public static partial class ParticleSamples
     /// <summary>
     /// #175 box 5 (#170 on the GPU): the same module stack on a CPU and a GPU particle system. Sixteen particles in a
     /// row rise, are pulled toward a point, are limited in speed, drift sideways over life, and change color, size and
-    /// rotation over life. The CPU row (z = −1) uses the standard CPU modules; the GPU row (z = +1) the GPU module
-    /// snippets (<see cref="GpuModuleLibrary"/>). Life, size and rotation are random (#213): a CPU and a GPU particle of
+    /// rotation over life. The CPU row (z = −1) has the standard Graph Groups in its stages; the GPU row (z = +1) has
+    /// the same groups in its kernels (#360). Life, size and rotation are random (#213): a CPU and a GPU particle of
     /// the same birth order draw the same values, so the two rows still move the same and the engine checks compare
     /// them particle by particle.
     /// </summary>
@@ -26,82 +26,112 @@ public static partial class ParticleSamples
     private static readonly double[] ModulesStartColor = [1, .85, .4, 1], ModulesEndColor = [1, .2, .05, 1];
     private const double ModulesLifeMin = 2, ModulesLifeMax = 3, ModulesSizeRandom = .3, ModulesRotation = 45;
 
-    private static (string Module, IReadOnlyDictionary<string, double[]>? Settings)[] GpuModulesSpawn() =>
-    [
-        ("initializeParticle", new Dictionary<string, double[]>
-        {
-            ["lifeMin"] = [ModulesLifeMin], ["lifeMax"] = [ModulesLifeMax], ["size"] = [.15, .15], ["sizeRandom"] = [ModulesSizeRandom],
-            ["color"] = ModulesStartColor, ["rotationMin"] = [-ModulesRotation], ["rotationMax"] = [ModulesRotation]
-        })
-    ];
-
-    private static (string Module, IReadOnlyDictionary<string, double[]>? Settings)[] GpuModulesUpdate(double z) =>
-    [
-        ("pointAttractionForce", new Dictionary<string, double[]> { ["point"] = [0, 2, z], ["strength"] = [4] }),
-        ("limitVelocity", new Dictionary<string, double[]> { ["maxSpeed"] = [2.5] }),
-    ];
-
-    private static (string Module, IReadOnlyDictionary<string, double[]>? Settings)[] GpuModulesAfterMotion() =>
-    [
-        ("velocityOverLife", new Dictionary<string, double[]> { ["endVelocity"] = [.5, 0, 0] }),
-        ("colorOverLife", new Dictionary<string, double[]>
-        {
-            ["startColor"] = ModulesStartColor, ["endColor"] = ModulesEndColor, ["fadeIn"] = [.1], ["fadeOut"] = [.3]
-        }),
-        ("sizeOverLife", new Dictionary<string, double[]> { ["size"] = [.15, .15], ["sizeRandom"] = [ModulesSizeRandom], ["endScale"] = [.3] }),
-        ("rotationOverLife", new Dictionary<string, double[]> { ["end"] = [180] }),
-    ];
-
-    /// <summary>The Location modules of the engine tests' effect (#192); their places add up on the row's Position.</summary>
-    private static readonly (string Module, Guid Cpu, (string Name, double[] Value)[] Settings)[] ModulesLocations =
-    [
-        ("sphereLocation", CpuParticleModuleLibrary.SphereLocationId, [("Radius", [.4]), ("Inner Radius Ratio", [.5])]),
-        ("boxLocation", CpuParticleModuleLibrary.BoxLocationId, [("Size", [.3, .6, .2])]),
-        ("torusLocation", CpuParticleModuleLibrary.TorusLocationId, [("Major Radius", [.5]), ("Minor Radius", [.1]), ("Inner Ratio", [.25])]),
-    ];
-
-    /// <summary>The GPU row's program: spawn in a row, then the GPU modules around the position step.</summary>
-    public static GpuProgram GpuModulesProgram(bool locations = false)
+    /// <summary>A kernel put together from cards of standard Graph Groups; the groups become nodes of the GPU Particle's graph.</summary>
+    private sealed class KernelCards(KernelGraph start, string emitter)
     {
-        var z = GpuModulesRowOffset - 1;
-        var spawn = GpuDsl.Compile($"""
-            @Position = float3(particleId * 0.5 - 3.75, 0, {z});
-            {(locations ? GpuModuleLibrary.Compose([.. ModulesLocations.Select(item => (item.Module,
-                (IReadOnlyDictionary<string, double[]>?)item.Settings.ToDictionary(setting => setting.Name, setting => setting.Value)))]) : "")}@Velocity = float3((particleId - 7.5) * 0.1, 2, 0);
-            {GpuModuleLibrary.Compose(GpuModulesSpawn())}
-            """, "spawn", KernelStage.Spawn);
-        var update = GpuDsl.Compile(GpuModuleLibrary.Compose(GpuModulesUpdate(z)) +
-            "@Position += @Velocity * dt;\n" + GpuModuleLibrary.Compose(GpuModulesAfterMotion()), "update", KernelStage.Update);
-        return GpuSamples.CreateEmitter(GpuModulesCount) with
+        private readonly List<GpuNode> _nodes = [.. start.Nodes];
+        private readonly List<AttributeWrite> _writes = [.. start.Writes];
+        public List<GraphNodeSnapshot> Groups { get; } = [];
+
+        public string Node(GpuNode node) { _nodes.Add(node); return node.Id; }
+        public string Attribute(string name, GpuType type) => Read(new() { Id = "read" + name, Op = GpuOp.ReadAttribute, Type = type, Attribute = name });
+        public string Delta() => Read(new() { Id = "readDelta", Op = GpuOp.ReadUniform, Type = GpuType.Float, Uniform = "deltaTime" });
+        private string Read(GpuNode node) => _nodes.Any(item => item.Id == node.Id) ? node.Id : Node(node);
+
+        /// <summary>A standard module; <paramref name="wires"/> go to its input pins by name. Returns the node of an output pin by its name.</summary>
+        public Func<string, string> Module(string card, Guid module, (string Setting, object Value)[] settings, params (string Pin, string Wire)[] wires)
         {
-            Id = "standardModules", InitialBurst = GpuModulesCount, SpawnRate = 0, Kernels = [spawn, update]
-        };
+            var instance = StandardModuleInstance.Create(module, StableId($"{emitter}.{start.Id}.{card}"), null, 0, 0, settings);
+            Groups.Add(instance.Node);
+            Node(new() { Id = card, Op = GpuOp.Group, Type = GpuType.Float, Attribute = instance.Node.Id.ToString("D"), Inputs = [.. wires.Select(wire => wire.Wire)], GroupPins = [.. wires.Select(wire => instance.In(wire.Pin))] });
+            return output =>
+            {
+                var pin = instance.Out(output);
+                var type = GpuKernelGroups.Type(GpuKernelGroups.Outputs(instance.Node).Single(port => port.Id == pin).PortType)!.Value;
+                return Read(new() { Id = $"{card}.{pin}", Op = GpuOp.GroupOutput, Type = type, Attribute = pin, Inputs = [card] });
+            };
+        }
+
+        public string Written(string attribute) => _writes.Single(write => write.Attribute == attribute).Value;
+        public void Write(string attribute, string value) { _writes.RemoveAll(write => write.Attribute == attribute); _writes.Add(new("write" + attribute, attribute, value)); }
+        public KernelGraph Kernel => start with { Nodes = _nodes, Writes = _writes };
+        private static Guid StableId(string name) => new(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("LiberaFx.Sample." + name)).AsSpan(0, 16), true);
     }
 
-    /// <summary>What the engine tests play: the sample with the Location modules at Spawn too.</summary>
-    public static GraphSnapshot GpuModulesWithLocations() =>
-        Services.Project.SnapshotLayout.ArrangeAll(SampleOwnerWiring.Wire(GpuModules(locations: true), GpuStandardModules));
+    /// <summary>The GPU row: spawn in a row, then the modules around the position step, with the settings of the CPU row.</summary>
+    public static (GpuProgram Program, GraphSnapshot Groups) GpuModulesProgram(bool engines = false)
+    {
+        const double z = GpuModulesRowOffset - 1;
+        var spawn = new KernelCards(GpuDsl.Compile($"""
+            @Position = float3(particleId * 0.5 - 3.75, 0, {z});
+            @Velocity = float3((particleId - 7.5) * 0.1, 2, 0);
+            """, "spawn", KernelStage.Spawn), GpuModulesGpuName);
+        foreach (var (card, module, settings) in engines ? ModulesLocations : [])
+            spawn.Write("Position", spawn.Node(new() { Id = card + "Sum", Op = GpuOp.Add, Type = GpuType.Float3, Inputs = [spawn.Written("Position"), spawn.Module(card, module, settings)("Position")] }));
+        var born = spawn.Module("initialize", CpuParticleModuleLibrary.InitializeParticleId, InitializeSettings);
+        spawn.Write("Lifetime", born("Life"));
+        foreach (var attribute in new[] { "Size", "Color", "Rotation" }) spawn.Write(attribute, born(attribute));
 
-    private static GraphSnapshot GpuModules(bool locations = false)
+        var update = new KernelCards(new KernelGraph { Id = "update", Stage = KernelStage.Update }, GpuModulesGpuName);
+        var (position, delta) = (update.Attribute("Position", GpuType.Float3), update.Delta());
+        var attract = update.Module("attract", CpuParticleModuleLibrary.PointAttractionForceId, AttractSettings(z),
+            ("Position", position), ("Velocity", update.Attribute("Velocity", GpuType.Float3)), ("Delta", delta));
+        var velocity = update.Module("limit", CpuParticleModuleLibrary.LimitVelocityId, LimitSettings, ("Velocity", attract("Velocity")))("Velocity");
+        var step = update.Node(new() { Id = "step", Op = GpuOp.Mul, Type = GpuType.Float3, Inputs = [velocity, delta] });
+        var moved = update.Node(new() { Id = "moved", Op = GpuOp.Add, Type = GpuType.Float3, Inputs = [position, step] });
+        update.Write("Velocity", velocity);
+        update.Write("Position", update.Module("drift", CpuParticleModuleLibrary.VelocityOverLifeId, DriftSettings, ("Position", moved), ("Delta", delta))("Position"));
+        update.Write("Color", update.Module("color", CpuParticleModuleLibrary.ColorOverLifeId, ColorSettings)("Color"));
+        update.Write("Size", update.Module("size", CpuParticleModuleLibrary.SizeOverLifeId, SizeSettings)("Size"));
+        update.Write("Rotation", update.Module("turn", CpuParticleModuleLibrary.RotationOverLifeId, TurnSettings)("Rotation"));
+        return (GpuSamples.CreateEmitter(GpuModulesCount) with
+        {
+            Id = "standardModules", InitialBurst = GpuModulesCount, SpawnRate = 0, Kernels = [spawn.Kernel, update.Kernel]
+        }, new([.. spawn.Groups, .. update.Groups], []));
+    }
+
+    // Both rows place their modules with these.
+    private static readonly (string, object)[] InitializeSettings =
+    [
+        ("Life Min", ModulesLifeMin), ("Life Max", ModulesLifeMax), ("Size", new[] { .15, .15 }), ("Size Random", ModulesSizeRandom),
+        ("Color", ModulesStartColor), ("Rotation Min (deg)", -ModulesRotation), ("Rotation Max (deg)", ModulesRotation)
+    ];
+    private static (string, object)[] AttractSettings(double z) => [("Point", new[] { 0, 2, z }), ("Strength", 4d)];
+    private static readonly (string, object)[] LimitSettings = [("Max Speed", 2.5)], DriftSettings = [("End Velocity", new[] { .5, 0, 0 })],
+        ColorSettings = [("Start Color", ModulesStartColor), ("End Color", ModulesEndColor), ("Fade In", .1), ("Fade Out", .3)],
+        SizeSettings = [("Size", new[] { .15, .15 }), ("Size Random", ModulesSizeRandom), ("End Scale", .3)], TurnSettings = [("End (deg)", 180d)];
+
+    // The Location modules of the engine tests' effect (#192); their places add up on the row's Position.
+    private static readonly (string Card, Guid Module, (string, object)[] Settings)[] ModulesLocations =
+    [
+        ("sphere", CpuParticleModuleLibrary.SphereLocationId, [("Radius", .4), ("Inner Radius Ratio", .5)]),
+        ("box", CpuParticleModuleLibrary.BoxLocationId, [("Size", new[] { .3, .6, .2 })]),
+        ("torus", CpuParticleModuleLibrary.TorusLocationId, [("Major Radius", .5), ("Minor Radius", .1), ("Inner Ratio", .25)]),
+    ];
+
+    /// <summary>What the engine tests play: the sample with the Location modules at Spawn too.</summary>
+    public static GraphSnapshot GpuModulesForEngines() => Services.Project.SnapshotLayout.ArrangeAll(SampleOwnerWiring.Wire(GpuModules(engines: true), GpuStandardModules));
+
+    private static GraphSnapshot GpuModules(bool engines = false)
     {
         var root = new Builder();
         root.Comment("GPU standard modules (#175) · the same modules on CPU (back row) and GPU (front row)\n" +
-            "CPU: Initialize Particle → Point Attraction Force → Limit Velocity → Integrate Motion → Velocity / Color / Size / Rotation over Life.\n" +
-            "GPU: the same stack as GPU module snippets in the Spawn and Update kernels (libera_gpu_modules lists them).\n" +
-            "同じモジュールを CPU（奥の列）と GPU（手前の列）で。GPU 側は Spawn と Update のカーネルに GPU モジュールの文を並べています。");
-        AddModulesCpu(root, locations);
-        var program = GpuModulesProgram(locations);
+            "Both: Initialize Particle → Point Attraction Force → Limit Velocity → Integrate Motion → Velocity / Color / Size / Rotation over Life.\n" +
+            "GPU: the same Graph Groups as cards in the Spawn and Update kernels.\n" +
+            "同じモジュールを CPU（奥の列）と GPU（手前の列）で。GPU 側も、同じ Graph Group を Spawn と Update のカーネルにカードとして置いています。");
+        AddModulesCpu(root, engines);
+        var (program, groups) = GpuModulesProgram(engines);
         var state = new GpuEditorState
         {
             Program = program,
             ResourceAssetPaths = program.Resources.ToDictionary(resource => resource.Id, _ => "builtin:white")
         };
-        root.Add("GpuParticle", GpuModulesGpuName, (GpuParticleEditorService.ParameterId, "gpuState",
+        root.AddChild("GpuParticle", GpuModulesGpuName, groups, (GpuParticleEditorService.ParameterId, "gpuState",
             JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)));
         return root.Graph;
     }
 
-    private static void AddModulesCpu(Builder root, bool locations)
+    private static void AddModulesCpu(Builder root, bool engines)
     {
         const double z = -1;
         var spawn = new Builder();
@@ -117,9 +147,9 @@ public static partial class ParticleSamples
         var position = spawn.Add("ComposeVector3", "Row position", ("y", "float", 0d), ("z", "float", z));
         spawn.Wire(px, position, "x");
         var (place, port) = (position, (string?)"value");
-        foreach (var (_, module, settings) in locations ? ModulesLocations : [])
+        foreach (var (_, module, settings) in engines ? ModulesLocations : [])
         {
-            var location = spawn.Module(module, null, [.. settings.Select(item => (item.Name, item.Value.Length == 1 ? (object)item.Value[0] : item.Value))]);
+            var location = spawn.Module(module, null, settings);
             var sum = spawn.Add("AddVector3", "Position + " + location.Node.Name);
             spawn.Wire(place, sum, "a", port);
             port = null;
@@ -134,9 +164,7 @@ public static partial class ParticleSamples
         var velocity = spawn.Add("ComposeVector3", "Start velocity", ("y", "float", 2d), ("z", "float", 0d));
         spawn.Wire(vx, velocity, "x");
         spawn.Wire(velocity, output, "velocity", "value");
-        var init = spawn.Module(CpuParticleModuleLibrary.InitializeParticleId, null, ("Life Min", ModulesLifeMin), ("Life Max", ModulesLifeMax),
-            ("Size", new[] { .15, .15 }), ("Size Random", ModulesSizeRandom), ("Color", ModulesStartColor),
-            ("Rotation Min (deg)", -ModulesRotation), ("Rotation Max (deg)", ModulesRotation));
+        var init = spawn.Module(CpuParticleModuleLibrary.InitializeParticleId, null, InitializeSettings);
         spawn.Wire(init.Node.Id, output, "life", init.Out("Life"));
         spawn.Wire(init.Node.Id, output, "size", init.Out("Size"));
         spawn.Wire(init.Node.Id, output, "color", init.Out("Color"));
@@ -145,24 +173,22 @@ public static partial class ParticleSamples
         var update = new Builder();
         var tick = update.Add("CpuParticleStageEvent", "Update");
         var input = update.Add("CpuParticleAttributesInput", "Particle attributes");
-        var attract = update.Module(CpuParticleModuleLibrary.PointAttractionForceId, null, ("Point", new[] { 0, 2, z }), ("Strength", 4d));
+        var attract = update.Module(CpuParticleModuleLibrary.PointAttractionForceId, null, AttractSettings(z));
         update.Wire(input, attract.Node.Id, attract.In("Position"), "position");
         update.Wire(input, attract.Node.Id, attract.In("Velocity"), "velocity");
         update.Wire(input, attract.Node.Id, attract.In("Delta"), "stepDelta");
-        var limit = update.Module(CpuParticleModuleLibrary.LimitVelocityId, null, ("Max Speed", 2.5));
+        var limit = update.Module(CpuParticleModuleLibrary.LimitVelocityId, null, LimitSettings);
         update.Wire(attract.Node.Id, limit.Node.Id, limit.In("Velocity"), attract.Out("Velocity"));
         var motion = update.Add("CpuParticleIntegrateMotion", "Integrate motion");
         update.Wire(input, motion, "position", "position");
         update.Wire(limit.Node.Id, motion, "velocity", limit.Out("Velocity"));
         update.Wire(input, motion, "delta", "stepDelta");
-        var drift = update.Module(CpuParticleModuleLibrary.VelocityOverLifeId, null, ("End Velocity", new[] { .5, 0, 0 }));
+        var drift = update.Module(CpuParticleModuleLibrary.VelocityOverLifeId, null, DriftSettings);
         update.Wire(motion, drift.Node.Id, drift.In("Position"), "position");
         update.Wire(input, drift.Node.Id, drift.In("Delta"), "stepDelta");
-        var colour = update.Module(CpuParticleModuleLibrary.ColorOverLifeId, null, ("Start Color", ModulesStartColor),
-            ("End Color", ModulesEndColor), ("Fade In", .1), ("Fade Out", .3));
-        var size = update.Module(CpuParticleModuleLibrary.SizeOverLifeId, null, ("Size", new[] { .15, .15 }),
-            ("Size Random", ModulesSizeRandom), ("End Scale", .3));
-        var turn = update.Module(CpuParticleModuleLibrary.RotationOverLifeId, null, ("End (deg)", 180d));
+        var colour = update.Module(CpuParticleModuleLibrary.ColorOverLifeId, null, ColorSettings);
+        var size = update.Module(CpuParticleModuleLibrary.SizeOverLifeId, null, SizeSettings);
+        var turn = update.Module(CpuParticleModuleLibrary.RotationOverLifeId, null, TurnSettings);
         var updated = update.Add("CpuParticleAttributesOutput", "Update output");
         update.Wire(tick, updated, "signal", "then");
         update.Wire(drift.Node.Id, updated, "position", drift.Out("Position"));

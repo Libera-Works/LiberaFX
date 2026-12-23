@@ -107,7 +107,7 @@ internal static class GpuKernelGroupTests
     }
 
     /// <summary>The group in the Update of a CPU Particle: red is its value, green the Age it saw.</summary>
-    private static GraphSnapshot Cpu((GraphNodeSnapshot Group, GraphNodeSnapshot Input, GraphNodeSnapshot Output) item, bool wired) =>
+    internal static GraphSnapshot Cpu((GraphNodeSnapshot Group, GraphNodeSnapshot Input, GraphNodeSnapshot Output) item, bool wired) =>
         ParticleGoalTests.Edit(ParticleGoalTests.Container(), update: stage =>
         {
             GraphNodeSnapshot Of(string kind) => stage.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == kind);
@@ -122,7 +122,7 @@ internal static class GpuKernelGroupTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int HostRelease(ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ParticleAt(ulong host, byte[] system, uint index, byte[] particle);
 
-    private static ulong FirstId(IntPtr library, GraphSnapshot graph, Guid system)
+    internal static ulong FirstId(IntPtr library, GraphSnapshot graph, Guid system)
     {
         T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
         var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
@@ -138,7 +138,7 @@ internal static class GpuKernelGroupTests
     }
 
     /// <summary>A GPU Particle whose Update writes the group's output to Rotation; its input reads Age when <paramref name="wired"/>.</summary>
-    private static GraphNodeSnapshot Particle((GraphNodeSnapshot Group, GraphNodeSnapshot Input, GraphNodeSnapshot Output) item, bool wired, string kernelId = "update",
+    internal static GraphNodeSnapshot Particle((GraphNodeSnapshot Group, GraphNodeSnapshot Input, GraphNodeSnapshot Output) item, bool wired, string kernelId = "update",
         GpuType type = GpuType.Float, string? pin = null)
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
@@ -168,10 +168,14 @@ internal static class GpuKernelGroupTests
         return ([.. nodes], value);
     }
 
-    private static GpuEditorState Expanded(GraphNodeSnapshot particle) => GpuParticleEditorService.ReadState(GpuKernelGroups.Expand(particle));
+    internal static GpuEditorState Expanded(GraphNodeSnapshot particle) => GpuParticleEditorService.ReadState(GpuKernelGroups.Expand(particle));
 
     /// <summary>The Rotation that the kernel writes, computed by the GPU interpreter's own operations.</summary>
-    private static float Evaluate(KernelGraph kernel, Dictionary<string, float[]> attributes, Dictionary<string, float[]> uniforms)
+    internal static float Evaluate(KernelGraph kernel, Dictionary<string, float[]> attributes, Dictionary<string, float[]> uniforms) =>
+        Written(kernel, "Rotation", attributes, uniforms)[0];
+
+    /// <summary>The value that the kernel writes last to <paramref name="attribute"/>.</summary>
+    internal static float[] Written(KernelGraph kernel, string attribute, Dictionary<string, float[]> attributes, Dictionary<string, float[]> uniforms)
     {
         var nodes = kernel.Nodes.ToDictionary(node => node.Id, StringComparer.Ordinal);
         var values = new Dictionary<string, (uint Type, uint[] Words)>(StringComparer.Ordinal);
@@ -192,7 +196,7 @@ internal static class GpuKernelGroupTests
                     break;
                 case GpuOp.ReadAttribute: words = Four(attributes[node.Attribute!].Select(BitConverter.SingleToUInt32Bits)); break;
                 case GpuOp.ReadUniform: words = Four(uniforms[node.Uniform!].Select(BitConverter.SingleToUInt32Bits)); break;
-                case GpuOp.Random: words = Four([Bits(CoreValues.RandomUnit(inputs[0].Words[0], inputs[1].Words[0], inputs[2].Words[0]))]); break;
+                case GpuOp.Random: words = Four([Bits(CoreValues.RandomUnit(inputs[0].Words[0], inputs[1].Words[0], inputs.Length > 2 ? inputs[2].Words[0] : 0))]); break;
                 default:
                     uint[] instruction = [(uint)node.Op | type << 16, 0, ~0u, ~0u, ~0u, ~0u, (uint)(node.ComponentIndex ?? 0), 0], operands = new uint[16];
                     words = new uint[4];
@@ -202,7 +206,7 @@ internal static class GpuKernelGroupTests
             }
             return values[id] = (type, words);
         }
-        return BitConverter.UInt32BitsToSingle(Value(kernel.Writes.Single(write => write.Attribute == "Rotation").Value).Words[0]);
+        return [.. Value(kernel.Writes.Last(write => write.Attribute == attribute).Value).Words.Select(BitConverter.UInt32BitsToSingle)];
     }
 
     /// <summary>What the editor offers in a group of an Update kernel also compiles there.</summary>
@@ -235,9 +239,10 @@ internal static class GpuKernelGroupTests
                     ? new([node, reader.Node, output], [new(node.Id, reader.Node.Id, reader.Input, port.Id), new(reader.Node.Id, output.Id, null, reader.Output)])
                     : new([node, output], [new(node.Id, output.Id, null, port.Id)]) };
                 count++;
-                var refused = definition.TypeName == "CpuParticleAttributesInput" && port.Id is "seed" or "location" or "target" or "targetColor" or "home" or "sourceColor" or "invMass" or "restScale" or "tension" or "orientation";
+                var refused = definition.TypeName == "CpuParticleAttributesInput" && port.Id is "seed" or "location" or "target" or "targetColor" or "home" or "sourceColor" or "invMass" or "restScale" or "tension" or "orientation" ||
+                    definition.TypeName == "CpuParticleEmitterInput" && port.Id is "seed" or "rate" or "capacity";
                 try { _ = GpuCompiler.Compile(Expanded(Particle((group, output, output), false, type: type)).Program); if (refused) failed.Add(name + " is accepted."); }
-                catch (InvalidDataException error) when (refused && error.Message.Contains(port.Id == "seed" ? "Seed" : port.Id, StringComparison.Ordinal)) { }
+                catch (InvalidDataException error) when (refused && error.Message.Contains(port.Id == "seed" && definition.TypeName == "CpuParticleAttributesInput" ? "Seed" : port.Id, StringComparison.Ordinal)) { }
                 catch (Exception error) when (error is InvalidDataException or GpuValidationException) { failed.Add($"{name}: {error.Message}"); }
             }
         Require(failed.Count == 0, $"{failed.Count} of {count} outputs have no translation:\n" + string.Join('\n', failed));

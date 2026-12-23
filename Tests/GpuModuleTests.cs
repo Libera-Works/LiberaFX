@@ -10,68 +10,24 @@ using LiberaFx.Converter.Gpu;
 
 namespace LiberaFx.Tests;
 
-// #175 box 5 GPU standard modules (docs/design/gpu-standard-modules.md): every GPU module snippet compiles alone, with
-// settings and twice in one kernel; its settings are named as the CPU module's; the GpuStandardModules sample (the same
-// stack on a CPU and a GPU row) compiles and its CPU row runs. The engine checks (Unreal Libera.Runtime.GpuModules,
-// Godot gpu_modules_smoke, Unity LiberaGpuModulesVerification) compare the two rows particle by particle.
+// #175 box 5, #360 standard modules in GPU kernels (docs/design/gpu-standard-modules.md): each module gives the CPU's values in a
+// kernel (StandardModuleKernelTests); the GpuStandardModules sample (the same stack on a CPU and a GPU row) compiles and its CPU row
+// runs. The engine checks (Unreal Libera.Runtime.GpuModules, Godot gpu_modules_smoke, Unity LiberaGpuModulesVerification) compare the
+// two rows particle by particle.
 // --gpu-modules-fixtures DIR writes gpu-modules.lfxp and gpu-modules.txt ("cpu <system id>", "gpu <node id>").
 internal static class GpuModuleTests
 {
     public static void Run()
     {
-        VerifySnippets();
+        StandardModuleKernelTests.Run();
         VerifySample();
-    }
-
-    private static void VerifySnippets()
-    {
-        var program = new Services.Gpu.GpuEditorState().Program;
-        foreach (var module in GpuModuleLibrary.Modules)
-        {
-            Require(CpuParticleModuleLibrary.TryCreate(module.CpuModuleId, out var cpu), $"{module.Name} mirrors a CPU standard module.");
-            CpuParticleModuleLibrary.TryCreate(module.CpuModuleId, out var asset);
-            Require(asset.Name == module.Name, $"{module.Name} has the CPU module's name ({asset.Name}).");
-            var cpuSettings = asset.Graph.ExposedItems!.Select(item => item.Name).ToHashSet(StringComparer.Ordinal);
-            foreach (var parameter in module.Parameters)
-                Require(cpuSettings.Contains(parameter.Name), $"{module.Name}: setting '{parameter.Name}' is named as on the CPU ({string.Join(", ", cpuSettings)}).");
-            Require(module.Writes.Count > 0, $"{module.Name} writes an attribute.");
-            Compile(program, module.Stage, GpuModuleLibrary.Text(module.Id), module.Name);
-            var changed = module.Parameters.ToDictionary(parameter => parameter.Key, parameter => parameter.Default.Select(value => value + .25).ToArray());
-            Compile(program, module.Stage, GpuModuleLibrary.Text(module.Id, changed), module.Name + " with settings");
-            Compile(program, module.Stage, GpuModuleLibrary.Compose((module.Id, null), (module.Id, changed)), module.Name + " twice");
-            Require(GpuModuleLibrary.Text(module.Id).Contains("random(", StringComparison.Ordinal) == module.UsesRandom,
-                $"{module.Name} marks its random draws.");
-        }
-        Expect(() => GpuModuleLibrary.Compose(("initializeParticle", null), ("sizeOverLife", null)), "share a stage");
-        Expect(() => GpuModuleLibrary.Text("limitVelocity", new Dictionary<string, double[]> { ["nope"] = [1] }), "has no setting");
-        Expect(() => GpuModuleLibrary.Text("limitVelocity", new Dictionary<string, double[]> { ["maxSpeed"] = [1, 2] }), "needs 1 finite");
-        Expect(() => GpuModuleLibrary.Find("nope"), "Unknown GPU module");
-        // CPU modules with no snippet are shared with the CPU, and every #170 module is covered one way or the other.
-        var covered = GpuModuleLibrary.Modules.Select(module => module.CpuModuleId).Concat(GpuModuleLibrary.SharedWithCpu.Select(item => item.CpuModuleId)).ToHashSet();
-        Require(CpuParticleModuleLibrary.CommonModuleIds.All(covered.Contains), "Every #170 module has a GPU snippet or is shared with the CPU.");
-        Console.WriteLine($"  {GpuModuleLibrary.Modules.Count} GPU module snippets compile alone, with settings and twice; {GpuModuleLibrary.SharedWithCpu.Count} shared with the CPU");
-    }
-
-    private static void Compile(GpuProgram program, KernelStage stage, string text, string label)
-    {
-        try
-        {
-            var kernel = GpuDsl.Compile(text, stage == KernelStage.Spawn ? "spawn" : "update", stage);
-            var candidate = program with { Kernels = program.Kernels.Select(existing => existing.Stage == stage ? kernel : existing).ToList() };
-            var errors = GpuCompiler.Validate(candidate);
-            Require(errors.Count == 0, $"{label}: " + string.Join("; ", errors.Select(error => error.Message)));
-            GpuCompiler.Compile(candidate).GetExportMetadata();
-        }
-        catch (GpuValidationException exception)
-        {
-            throw new InvalidOperationException($"{label} does not compile: {string.Join("; ", exception.Diagnostics.Select(d => d.Message))}\n{text}");
-        }
     }
 
     private static void VerifySample()
     {
         var graph = ParticleSamples.Create(ParticleSamples.GpuStandardModules);
         GraphValidator.ValidateDocument(graph);
+        Require(Services.Gpu.GpuRootLifetime.Of(graph) is { Unbounded.Count: 0, Seconds: > 2.9 and < 3.1 }, "The edited graph knows the longest life of the GPU row, which a group in its kernel sets.");
         // The bundled file is what this code makes today; if not: --regenerate-samples Editor/Assets/Samples GpuStandardModules.
         var bundled = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", ParticleSamples.GpuStandardModules + ".lfxproj"));
         Require(GraphSnapshot.SameModule(Load(SampleRegeneration.Bytes(graph)), Load(bundled)),
@@ -79,7 +35,8 @@ internal static class GpuModuleTests
         static GraphSnapshot Load(byte[] file) => new ProjectFileService().LoadAsync(new MemoryStream(file)).GetAwaiter().GetResult().Graph;
         var package = SpawnableGroupPackage.Compile(graph);
         Require(package.CpuPrograms.Length > 0 && package.RootGpuPrograms.Length > 0, "The sample compiles its CPU and GPU rows.");
-        var program = ParticleSamples.GpuModulesProgram();
+        var row = ParticleSamples.GpuModulesProgram();
+        var program = Services.Gpu.GpuKernelGroups.Expand(new Services.Gpu.GpuEditorState { Program = row.Program }, row.Groups).Program;
         Require(GpuCompiler.Validate(program).Count == 0, "The GPU row's program validates.");
 
         // The CPU row on the native runtime: 16 particles that rise, are pulled toward (0, 2, −1) and slowed to 2.5 m/s.
@@ -153,8 +110,8 @@ internal static class GpuModuleTests
                 SpawnableGroupPackageBinary.Deserialize(SpawnableGroupPackageBinary.Serialize(package)).FixedSeed is null,
                 "The Fixed Seed round-trips through the package.");
             // The engine tests' effect has the Location modules too: each particle stands far enough from its place in the sample
-            // and from the others that a wrong text fails their comparison.
-            var located = ParticleSamples.GpuModulesWithLocations();
+            // and from the others that a wrong module fails their comparison.
+            var located = ParticleSamples.GpuModulesForEngines();
             key = Key(located);
             var placed = Play(SpawnableGroupPackage.Compile(located), null).Positions;
             var apart = placed.SelectMany((one, i) => placed.Skip(i + 1).Select(other => Vector3.Distance(one, other))).Min();
@@ -164,13 +121,13 @@ internal static class GpuModuleTests
             Console.WriteLine($"  GpuStandardModules: CPU row at 1 s, first {positions[0].X:F3}, {positions[0].Y:F3}; instance seeds 0, 5, Fixed 9 checked");
         }
         finally { Marshal.FreeHGlobal(memory); }
-        Console.WriteLine("PASS GPU standard modules (snippets, sample, CPU row)");
+        Console.WriteLine("PASS standard modules in GPU kernels (values, sample, CPU row)");
     }
 
     internal static void WriteFixtures(string directory)
     {
         Directory.CreateDirectory(directory);
-        var graph = ParticleSamples.GpuModulesWithLocations();
+        var graph = ParticleSamples.GpuModulesForEngines();
         File.WriteAllBytes(Path.Combine(directory, "gpu-modules.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
         File.WriteAllLines(Path.Combine(directory, "gpu-modules.txt"),
             [$"cpu {graph.Nodes.Single(node => node.Name == ParticleSamples.GpuModulesCpuName).Id:D}",
@@ -179,12 +136,6 @@ internal static class GpuModuleTests
         Console.WriteLine($"GPU module fixtures written to {directory}.");
     }
 
-    private static void Expect(Action action, string fragment)
-    {
-        try { action(); }
-        catch (ArgumentException exception) when (exception.Message.Contains(fragment, StringComparison.Ordinal)) { return; }
-        throw new InvalidOperationException($"Expected an error containing '{fragment}'.");
-    }
     private static void Check(int result) { if (result != 0) throw new InvalidOperationException($"Native call failed: {result}."); }
     private static void Require(bool valid, string message) { if (!valid) throw new InvalidOperationException(message); }
 

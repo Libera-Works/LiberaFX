@@ -26,8 +26,8 @@ public sealed record GpuPacketPack([property: JsonPropertyName("id")] string Id,
 public static class GpuOperatorNames
 {
     private const string Prefix = GpuBuiltInPack.Id + "/";
-    private const string EmitterShapes = " It is gone: choose a shape of the Attribute Graph at the Spawn step (Emit from Shape). Inside a kernel, use the text " +
-        "of the standard module Sphere Location, Box Location or Torus Location (a circle with Minor Radius 0).";
+    private const string EmitterShapes = " It is gone: choose a shape of the Attribute Graph at the Spawn step (Emit from Shape). Inside a kernel, use the " +
+        "standard module Sphere Location, Box Location or Torus Location (a circle with Minor Radius 0).";
     /// <summary>What to use in place of an operator that the built-in pack once had.</summary>
     private static readonly Dictionary<string, string> Removed = new(StringComparer.Ordinal)
     {

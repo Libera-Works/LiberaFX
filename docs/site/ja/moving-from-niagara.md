@@ -34,7 +34,7 @@ title: Niagara から移る
 | User Parameters | ゲーム I/O の入力・Spawn Input・Owner Matrix |
 | Niagara Component | エンジン側の Libera Effect コンポーネント（SDK） |
 
-1 つの層（炎の 1 層など）は、Spawn で初期値を 1 回だけ決め、Update で毎ステップ動かし、レンダラーのカードで描きます。よく知っているモジュールは、Spawn や Update に置く [標準モジュール](cpu-particles.md#standard-modules)（Initialize Particle、Add Velocity、Size / Color over Life、Drag、Noise Force など）で、設定はインスペクターで変えます。ほかは数個のノードの組み合わせです。よく使う組み合わせは Graph Group にして再利用できます。GPU パーティクルには、同じモジュールがカーネルの文としてあります（[GPU の標準モジュール](gpu-particles.md#gpu-standard-modules)）。
+1 つの層（炎の 1 層など）は、Spawn で初期値を 1 回だけ決め、Update で毎ステップ動かし、レンダラーのカードで描きます。よく知っているモジュールは、Spawn や Update に置く [標準モジュール](cpu-particles.md#standard-modules)（Initialize Particle、Add Velocity、Size / Color over Life、Drag、Noise Force など）で、設定はインスペクターで変えます。ほかは数個のノードの組み合わせです。よく使う組み合わせは Graph Group にして再利用できます。同じモジュールを、GPU パーティクルのカーネルにも置けます（[GPU の標準モジュール](gpu-particles.md#gpu-standard-modules)）。
 
 ## 考え方の違い {#mindset}
 
@@ -73,7 +73,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Drag | ✓ あり | 標準モジュール **ドラッグ (Drag)**。 |
 | Vortex Velocity / Force | ✓ あり | 標準モジュール **渦フォース (Vortex Force)**。 |
 | Acceleration Force / Linear Force | ✓ あり | 好きな加速度を **移動積分** の Acceleration に足す。 |
-| Point Attraction Force | ✓ あり | CPU：**Point Attraction Force** 標準モジュール（Strength、Radius で減衰）。GPU：同じモジュールの[カーネルの文](gpu-particles.md#gpu-standard-modules)、または **Spring / Arrive**（[Goal](particle-goals.md)）。 |
+| Point Attraction Force | ✓ あり | CPU：**Point Attraction Force** 標準モジュール（Strength、Radius で減衰）。GPU：同じモジュールを [Update カーネルに](gpu-particles.md#gpu-standard-modules)置く、または **Spring / Arrive**（[Goal](particle-goals.md)）。 |
 | Curl Noise Force | ✓ あり | CPU パーティクル：標準モジュール **ノイズフォース (Noise Force)**（流れるカール ノイズ）、または Update の **カール ノイズ**・**タービュランス**・**FBM**・**グラディエント ノイズ** ノード。GPU パーティクル：プログラムの `curlnoise`・`turbulence`・`fbm`（同じ値）。 |
 | Scale Color / Color from curve | ✓ あり | Update の **Color over Life**（Start → End Color、Fade In / Out、Alpha Curve）または **Alpha over Life** 標準モジュール。 |
 | Scale Sprite Size / Scale Mesh Size | ✓ あり | **Size over Life** 標準モジュール（Start / End Scale と Scale Curve）。速さでは **Size by Speed**。 |

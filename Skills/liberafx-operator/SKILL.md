@@ -1292,12 +1292,13 @@ own Flow and workspace, not as CPU Spawn/Update graphs.
   `requireValid: true` for one undoable edit. A node's `op` is the full name
   `gpu_describe` lists (`libera.nodes.gpu/Add`), never `Add`; kernel text keeps
   its function names.
-- `gpu_modules` lists the GPU standard modules (the CPU standard modules as
-  kernel text: same math, same setting names); with `moduleIds` and
-  `settingsJson` it returns one joined text for a `gpu_apply_plan` text edit
-  (append it to the kernel's text). Random modules give the CPU module's values:
-  CPU and GPU share one random rule and the particle Seed (system Seed + birth
-  order; GPU system Seed via the `seed` edit of `gpu_apply_plan`, default 1).
+- The standard modules (and any Graph Group of the library) go into a kernel as
+  one card: `group-add` in `gpu_apply_plan` with `groupAsset` (ids from
+  `libera_graph_list_modules`), then wire its pins like any node. The kernel's
+  text is read-only while it has a group. Random modules give the values they
+  give in a CPU particle: both share one random rule and the particle Seed
+  (system Seed + birth order; GPU system Seed via the `seed` edit of
+  `gpu_apply_plan`, default 1).
   GPU `random(seed, sampleIndex, stream)` equals a CPU Random Float with that
   Seed and Sample Index (and Node Seed = stream / 65536). Every instance mixes its
   instance seed into the system Seed on CPU and GPU (instances vary; same seed =

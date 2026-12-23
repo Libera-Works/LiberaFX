@@ -166,10 +166,77 @@ public static partial class GpuKernelGroups
         graph = GroupBoundaryLowering.Lower(RerouteLowering.Lower(graph));
         // Once more without the borders of groups, which hide that a branch only gives a value. Then only what is read.
         graph = Read(FixedChoiceLowering.Lower(graph with { Nodes = graph.Nodes.Where(node => node.Kind != GraphNodeKind.Comment).ToArray() }, running), sinks.Keys);
+        var emitter = new List<GpuNode>();
+        graph = EmitterInputs(graph, $"__group_{card.Id}_", sources, emitter);
         graph = Read(GraphPolymorphism.Lower(ParticleRandomLowering.Lower(graph, place)), sinks.Keys);
         var (made, values) = GpuRenderGraph.TranslateKernelNodes(group, graph, $"__group_{card.Id}_", sources, sinks);
         foreach (var (output, stand) in ends) results[output] = values[stand];
-        return made;
+        return Spread([.. emitter, .. made], sinks.Keys.Select(sink => values[sink]));
+    }
+
+    /// <summary>
+    /// A number that becomes a vector only to scale one goes in as the number: the GPU's arithmetic does that itself, the CPU's needs a
+    /// card for it. Then the operators that something reads.
+    /// </summary>
+    private static IReadOnlyList<GpuNode> Spread(List<GpuNode> nodes, IEnumerable<string> ends)
+    {
+        var byId = nodes.ToDictionary(node => node.Id, StringComparer.Ordinal);
+        string? Number(string id) => byId.GetValueOrDefault(id) is { Op: GpuOp.Compose, Inputs: [var first, ..] all } && byId.GetValueOrDefault(first) is { Type: GpuType.Float } && all.All(input => input == first) ? first : null;
+        for (var index = 0; index < nodes.Count; index++)
+        {
+            var node = nodes[index];
+            if (GpuOperationRegistry.Operations[node.Op].Policy is not (TypePolicy.ArithmeticBroadcast or TypePolicy.FloatBroadcast)) continue;
+            var numbers = node.Inputs.Select(Number).ToArray();
+            if (numbers.All(number => number is not null)) continue; // the result keeps its type from one of them
+            nodes[index] = byId[node.Id] = node with { Inputs = node.Inputs.Select((input, at) => numbers[at] ?? input).ToList() };
+        }
+        var read = new HashSet<string>(StringComparer.Ordinal);
+        var waiting = new Stack<string>(ends);
+        while (waiting.TryPop(out var id))
+            if (byId.TryGetValue(id, out var node) && read.Add(id)) foreach (var input in node.Inputs) waiting.Push(input);
+        return nodes.Where(node => read.Contains(node.Id)).ToArray();
+    }
+
+    /// <summary>Emitter Input: its matrices as rows, which the kernel has as uniforms, and the time.</summary>
+    private static GraphSnapshot EmitterInputs(GraphSnapshot graph, string prefix, Dictionary<Guid, (string, GpuType)> sources, List<GpuNode> reads)
+    {
+        var inputs = graph.Nodes.Where(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleEmitterInput").Select(node => node.Id).ToHashSet();
+        if (inputs.Count == 0) return graph;
+        var nodes = graph.Nodes.Where(node => !inputs.Contains(node.Id)).ToList();
+        var edges = new List<GraphConnectionSnapshot>();
+        var made = new Dictionary<string, Guid>(StringComparer.Ordinal);
+        Guid Read(string uniform, string portType, GpuType type)
+        {
+            var stand = Value(portType, Guid.Empty, "emitter:" + uniform);
+            nodes.Add(stand);
+            reads.Add(new() { Id = prefix + uniform, Op = GpuOp.ReadUniform, Type = type, Uniform = uniform });
+            sources.Add(stand.Id, (prefix + uniform, type));
+            return stand.Id;
+        }
+        Guid Matrix(string uniform)
+        {
+            var definition = GraphNodeDefinition.Find(new("MatrixCompose"))!;
+            var matrix = Value("FloatX4", Guid.Empty, "emitter:" + uniform) with { Kind = definition.Kind, Name = definition.Name, PortType = definition.PortType, PortCategory = definition.PortCategory, Parameters = null };
+            nodes.Add(matrix);
+            foreach (var (row, index) in ParticleAbi.MatrixRows[uniform].Select((row, index) => (row, index)))
+                edges.Add(new(Read(row, "FloatX4", GpuType.Float4), matrix.Id, $"row{index}"));
+            return matrix.Id;
+        }
+        foreach (var edge in graph.Connections)
+        {
+            if (!inputs.Contains(edge.SourceNodeId)) { edges.Add(edge); continue; }
+            var port = edge.SourcePortId ?? "matrix";
+            if (!made.TryGetValue(port, out var source))
+                made[port] = source = port switch
+                {
+                    "matrix" => Matrix("emitterMatrix"),
+                    "deltaMatrix" => Matrix("emitterDeltaMatrix"),
+                    "time" => Read("time", "Float", GpuType.Float),
+                    _ => throw new InvalidDataException($"Emitter Input has no '{port}' in a GPU kernel.")
+                };
+            edges.Add(edge with { SourceNodeId = source, SourcePortId = port == "time" ? null : "value" });
+        }
+        return graph with { Nodes = nodes, Connections = edges };
     }
 
     /// <summary>The nodes that one of <paramref name="ends"/> needs.</summary>

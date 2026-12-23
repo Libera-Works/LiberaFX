@@ -258,34 +258,25 @@ Update の中だけで使う値は **Variable**（変数）にします。**Set 
 
 ### カーネルで標準モジュールを使う {#gpu-standard-modules}
 
-[CPU の標準モジュール](cpu-particles.md#standard-modules)には GPU 版があります。計算と設定の名前が同じ、短いカーネルの文です。Spawn か Update のカーネルのテキストに貼り付けて使います。MCP のツール `gpu_modules` が一覧を返し、いくつかを設定つきで 1 つの文にまとめます。サンプル `GpuStandardModules` は、同じモジュールを CPU の列と GPU の列で並べて動かします。
+CPU パーティクルの[標準モジュール](cpu-particles.md#standard-modules)は、GPU パーティクルのカーネルでも使えます。中身は [Graph Group](#gpu-graph-groups) で、カーネルのノード検索に出ます。カードのピンに **Position** や **Velocity** などの属性をつなぎ、出力をカーネルが書き込む属性につなぎます。サンプル `GpuStandardModules` は、同じモジュールを CPU の列と GPU の列で並べて動かします。
 
-| ステージ | GPU のモジュール |
+| カーネル | モジュール |
 | --- | --- |
-| Spawn | **Initialize Particle**（Mass はなし）、**Sphere Location**（Inner Radius Ratio が 0 なら内側、1 なら表面）、**Box Location**、**Torus Location**（Minor Radius を 0 にすると円）、**Add Velocity**、**Add Velocity from Point**、**Inherit Velocity** |
+| Spawn | **Initialize Particle**、**Sphere Location**（Inner Radius Ratio が 0 なら内側、1 なら表面）、**Box Location**、**Torus Location**（Minor Radius を 0 にすると円）、**Add Velocity**、**Add Velocity from Point**、**Inherit Velocity** |
 | Update | **Size / Color / Alpha / Velocity / Rotation over Life**、**Rotation Rate**、**Size by Speed**、**Color by Speed**、**Limit Velocity**、**Point Attraction Force**、**Kill in Sphere**、**Kill in Box** |
 
-たとえば、既定の設定の Initialize Particle：
-
-```
-@Lifetime = lerp(1, 2, random(@Seed, 1000u));
-let initializeParticle_variation = lerp(1 - 0, 1 + 0, random(@Seed, 1001u));
-@Size = float2(0.2, 0.2) * initializeParticle_variation;
-@Color = float4(1, 1, 1, 1);
-@Rotation = lerp(0, 0, random(@Seed, 1002u)) * 0.017453292519943295;
-```
-
-* モジュールは、乱数を使うものも含めて、CPU のモジュールと同じ結果になります。同じ Seed で同じ順番に生まれた CPU のパーティクルと、同じ乱数を引くからです（[乱数](#random)を参照）。3 つのエンジンで、サンプルを使って確かめています。
-* **Location** の文は、Position に場所を足します。Position を決める行の後に置いてください。Attribute Graph の形から出すときは、代わりに Spawn ステップで形を選びます。
-* **以前の Emitter Box・Emitter Sphere・Emitter Circle ノードを置き換えるとき：** Box Location には全体の大きさを入れます。以前のノードは半分の大きさだったので、数値を 2 倍にしてください。Torus Location は地面に寝た向き（XZ）です。以前の円は立っていました（XY）。立てるには、文の最後の行で 2 番目と 3 番目の値を入れ替えます。立っている半径 1 の円は、次のように書けます。
+* 結果は、乱数を使うものも含めて、CPU パーティクルと同じです。同じ Seed で同じ順番に生まれた CPU のパーティクルと、同じ乱数を引くからです（[乱数](#random)を参照）。
+* **Delta** にはカーネルの delta time を、**Life** の出力は **Lifetime** につなぎます。
+* GPU パーティクルには質量がないので、Initialize Particle の **Inverse Mass** はつながずにおきます。
+* **Location** のモジュールは場所を出します。Add ノードで位置に足してください。Attribute Graph の形から出すときは、代わりに Spawn ステップで形を選びます。
+* **以前の Emitter Box・Emitter Sphere・Emitter Circle ノードを置き換えるとき：** Box Location には全体の大きさを入れます。以前のノードは半分の大きさだったので、数値を 2 倍にしてください。Torus Location は地面に寝た向き（XZ）です。以前の円は立っていました（XY）。立っている半径 1 の円は、カーネルのテキストで次のように書けます。
 
   ```
   let ring = random(@Seed, 0u) * 6.283185307179586;
   @Position += float3(cos(ring), sin(ring), 0);
   ```
 
-* CPU のモジュールのカーブ（**Scale Curve**、**Alpha Curve**）は文に入っていません。カーネルのグラフで FCurve を足してください。
-* **Spawn per Unit Distance** と **Camera Offset** に GPU の文はありません。GPU Particle の Emission グラフと、レンダラーの Render Graph で CPU のモジュールをそのまま使います。
+* **Spawn per Unit Distance** は GPU Particle の Emission グラフで、**Camera Offset** はレンダラーの Render Graph で使います。
 
 ### カーネルの中の Graph Group {#gpu-graph-groups}
 
