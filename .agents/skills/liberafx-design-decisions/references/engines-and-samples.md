@@ -7,6 +7,7 @@ Engine targets and versions (Unreal latest two, Unity 6.3 LTS + 7.0, Godot 4.8 m
 - **Unity colour space**: the runtime works in linear; colour parity with Unreal and Godot is promised only in Linear projects, and the docs say so (2026-12-17, #282). Gamma projects are not converted.
 - **Visual checks** use a black empty world with one straight-down directional light; the ground stays only as a decal receiver (albedo 0) (2026-12-17, #282). *Why:* anything else in the picture (sky, ground lighting) differs per engine and hides the particles' own differences.
 - **Engine features we lack get added** (see `drawing.md`).
+- **No engine-specific features** (user, 2026-12-23, #150): no option, card or setting that exists for the features of one engine only. What a project wants from its engine beyond that, it sets in the engine. Example: no switch that hands our lights to Unreal's MegaLights. *Our reading, not the user's words:* this does not mean the glue that every plugin needs in its own way (Timeline, Sequencer, AnimationPlayer; importers), nor the project's own materials and shaders.
 - **Engine importers never search** project assets (#244): see `liberafx-cross-engine-feature` §4.
 
 ## Samples
