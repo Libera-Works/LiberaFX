@@ -40,6 +40,10 @@ struct GpuParticleGatherState {
 
     GpuParticleFieldConfig config;
     std::atomic<bool> enabled{false}; // main thread: the Particle Field took this source in the last advance
+    // #377: where the Fields of the system's effect stand; it does not change while the instance lives. The main thread writes
+    // it once, before the first `enabled`, and the render thread reads it only when enabled.
+    std::array<double, 3> origin{};
+    bool originKnown = false; // main thread
     // Render thread (record) and download callbacks, under lock.
     godot::RID cells, uniforms;
     std::array<bool, Ring> pending{};
@@ -79,6 +83,7 @@ auto particleFieldSourceId(const std::array<std::uint8_t, 16>& container, std::u
 struct ParticleFieldHandOffItem {
     std::uint32_t id = 0;
     std::shared_ptr<GpuParticleGatherState> state;
+    SpawnableScope scope{}; // #377: whose source it is
 };
 
 // Main thread: registers, enables, refreshes and removes the GPU Particle Field sources of a package.

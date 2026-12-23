@@ -2170,6 +2170,14 @@
         {
           "from": "wf/gpu-ki.lfxp",
           "to": "gpu-ki.lfxp"
+        },
+        {
+          "from": "wf/gpu-field-placed.txt",
+          "to": "gpu-field-placed.txt"
+        },
+        {
+          "from": "wf/gpu-field-placed.lfxp",
+          "to": "gpu-field-placed.lfxp"
         }
       ],
       "repoFiles": [],

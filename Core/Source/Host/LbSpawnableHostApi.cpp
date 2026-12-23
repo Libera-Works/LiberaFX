@@ -80,8 +80,9 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame, bool keepColle
   if (host.rootScope.finished) return;
   for (const auto &gpu : host.gpuFieldSources) {
     gpu->collected = gpu->collected && keepCollected;
+    host.checkFieldSourceScope(gpu->scope);
     // #153: transformed straight into the frame's recycled source buffers (no per-host staging copy).
-    auto &source = frame.beginSource(instance, reinterpret_cast<std::uintptr_t>(gpu.get()), gpu->tags, &gpu->collected);
+    auto &source = frame.beginSource({instance, gpu->scope.effect}, reinterpret_cast<std::uintptr_t>(gpu.get()), gpu->tags, &gpu->collected);
     auto &points = source.points;
     points.assign(gpu->points.size(), 0.0);
     const auto placement = world_field::multiply(offset, gpu->drawMatrix);
@@ -105,13 +106,15 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame, bool keepColle
         continue;
       }
     }
-    item->fluid->instance = instance;
+    host.checkFieldSourceScope(item->scope);
+    item->fluid->instance = {instance, item->scope.effect};
     item->fluid->collected = &item->collected;
     frame.addFluid(item->fluid);
   }
   for (const auto &item : host.particleFieldSources) {
     item->collected = item->collected && keepCollected;
-    item->grid->instance = instance;
+    host.checkFieldSourceScope(item->scope);
+    item->grid->instance = {instance, item->scope.effect};
     item->grid->collected = &item->collected;
     frame.addParticleGrid(item->grid);
   }

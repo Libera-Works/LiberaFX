@@ -479,6 +479,9 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                     if (!collected) { points.Reset(); ids.Reset(); }
                     if (Owner.SetGpuFieldSource(source, fieldSource->Tags, points, ids) != ELiberaRuntimeResult::Ok)
                         return Fail(TEXT("Cannot hand GPU particles to the World Field."));
+                    if (!registered && Owner.SetFieldSourceScope(liberafx::FieldSourceKind::GpuPoints, source, instance->Container,
+                            instance->Container.IsValid() ? instance->Id : 0) != ELiberaRuntimeResult::Ok)
+                        return Fail(TEXT("Cannot tell which effect GPU particles of the World Field belong to."));
                     GpuFieldSources.Add(source);
                     if (ids.IsEmpty()) GpuFieldSourcesWithPoints.Remove(source);
                     else GpuFieldSourcesWithPoints.Add(source);
@@ -491,14 +494,14 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 const auto& nodeId = instance->GpuRuntimeNodeIds[gpuIndex];
                 uint32 key[6] = {instance->Container.A, instance->Container.B, instance->Container.C ^ uint32(instance->Id),
                     instance->Container.D ^ uint32(uint64(instance->Id) >> 32), nodeId.A ^ nodeId.C, nodeId.B ^ nodeId.D};
-                if (!PublishFluidField(*gpu, FCrc::MemCrc32(key, sizeof(key)), fieldDraw)) return false;
+                if (!PublishFluidField(*instance, *gpu, FCrc::MemCrc32(key, sizeof(key)), fieldDraw)) return false;
             }
             if (!instance->GpuRuntimeIsFluid[gpuIndex] && gpu->GetParticleFieldCount() > 0)
             {
                 const auto& nodeId = instance->GpuRuntimeNodeIds[gpuIndex];
                 const uint32 key[6] = {instance->Container.A, instance->Container.B, instance->Container.C ^ uint32(instance->Id),
                     instance->Container.D ^ uint32(uint64(instance->Id) >> 32), nodeId.A ^ nodeId.C, nodeId.B ^ nodeId.D};
-                if (!PublishParticleFields(*gpu, key, fieldDraw)) return false;
+                if (!PublishParticleFields(*instance, *gpu, key, fieldDraw)) return false;
             }
             if (!ReadGpuDrawTransform(*instance->Definition, instance->GpuRuntimeNodeIds[gpuIndex],
                     instance->Container, instance->Id, drawTransform, connected))

@@ -11,6 +11,7 @@ namespace LiberaFx.Unity
         private readonly Dictionary<uint, bool> particleFieldSources = new Dictionary<uint, bool>();
         private NativeInstance.NativeSpawnableHostBase particleFieldHost;
         private uint[] zeroParticleGrid = Array.Empty<uint>();
+        private readonly double[] fieldOrigin = new double[3];
 
         // As the Fluid Field: each gather is registered with a zero grid first, so the next advance tells whether its
         // Particle Field takes it; then it gathers and hands fresh grids (2-3 frames late) while taken, and the zero
@@ -23,7 +24,13 @@ namespace LiberaFx.Unity
                 if (!gpu || gpu.ParticleFieldCount == 0) continue;
                 var prepared = gpuDrawTransforms[gpu];
                 // #92: simulation positions reach the effect-world grid through the system's Draw Matrix.
-                gpu.SetParticleFieldDraw(ReadDrawTransform(host, rootScope, containerId, instanceId, prepared.drawMatrixRowNodeBytes));
+                // #377: the box counts from where the Fields of the system's effect stand.
+                var draw = ReadDrawTransform(host, rootScope, containerId, instanceId, prepared.drawMatrixRowNodeBytes);
+                var placed = host.FieldOrigin(rootScope ? null : containerId, rootScope ? 0ul : instanceId, fieldOrigin);
+                if (placed != NativeResult.Ok)
+                    throw new InvalidOperationException("Cannot read where the Fields of GPU particles stand: " + placed + ".");
+                for (var axis = 0; axis < 3; ++axis) draw[axis, 3] -= (float)fieldOrigin[axis];
+                gpu.SetParticleFieldDraw(draw);
                 var program = FieldSourceId(prepared.nodeId);
                 for (var index = 0; index < gpu.ParticleFieldCount; ++index)
                     HandOffParticleField(host, ParticleFieldSourceId(program, gpu.ParticleFieldGather(index).Field),
@@ -49,6 +56,7 @@ namespace LiberaFx.Unity
             if (result != NativeResult.Ok)
                 throw new InvalidOperationException("Cannot hand GPU particles to a Particle Field: " + result + ".");
             particleFieldSources[source] = flows;
+            if (!registered) ScopeFieldSource(host, NativeInstance.NativeSpawnableHostBase.FieldSourceParticleGrid, source);
         }
 
         // The W6-3 source key of the program mixed with the Field row (FNV-1a), so each gather is its own source.

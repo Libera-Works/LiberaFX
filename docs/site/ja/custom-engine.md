@@ -282,6 +282,9 @@ GPU プログラムの JSON は自分でパースしないでください。`rea
 - **エンジンのメッシュ**（Point Set）：`pointSetMeshIdentities` がエフェクトに必要なものを列挙します。`setPointSetMesh`（頂点は 18 float：位置、法線、接線、UV0、UV1、色。インデックスは 32 ビット）で答え、必要なら `setPointSetMeshSections`（セクションごとの最初の三角形とマテリアルスロット名）、`setPointSetMeshSkin`（頂点ごとに 4 つのボーンと重み、ボーン名）、`setPointSetMeshMorphs` を続けます。スキン付きのメッシュには、毎フレーム `setPointSetMeshPose` と `setPointSetMeshMorphWeights` を送ります。
 - **スプラインとゲームの点**：スロットごとに `setPointSetCurve`、`setPointSetPoints`。
 - **Field**：GPU や Fluid の Field ソース、シーンの深度。
+  - ソースは `setGpuFieldSource`・`setFluidFieldSource`・`setParticleFieldSource` で登録します。そのあと `setFieldSourceScope` / `libera_spawnable_host_set_field_source_scope` を**1 回だけ**呼び、粒や流体を再生しているコンテナとインスタンスを渡します。[Effect ノード](groups.md#effect-nodes)で置いたエフェクトは自分の Field を持つので、Core はこの呼び出しで、ソースがどのエフェクトのものかを知ります。呼ばなくてもエラーにはなりません。ソースは外側のエフェクトのものとして数えられ、置いたエフェクトの **Exclude this effect** で除かれず、Particle Field は空のままになります。そうなりうるときは、Core が stderr に 1 行出します。
+  - **Particle Field** では、同じスコープで `fieldOrigin` / `libera_spawnable_host_field_origin` を呼び、返った位置をシステムの Draw Matrix の移動成分から引いてから、集めるパスの行（`liberafx::particle_field::gridFromSimulation`）を作ります。置いたエフェクトの中でなければ 0, 0, 0 です。
+  - インスタンスがなくなったら、ソースを消します（タグなし、またはセルを null にする）。スコープも一緒に消えます。そのインスタンスの読み戻しが残っていたら捨ててください。別のインスタンスが使う id で渡してはいけません。
 - **描画用のマテリアル、テクスチャ、メッシュ**：レンダー設定の識別子から解決します。
 
 それぞれの Unreal・Unity・Godot のコードは、各アダプターの `*PointSets*` という名前のファイルにあります。インポート時に何を焼き込み、毎フレーム何を送るかの参考になります。

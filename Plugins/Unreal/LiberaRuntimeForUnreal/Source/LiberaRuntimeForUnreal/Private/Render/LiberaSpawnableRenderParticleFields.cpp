@@ -3,9 +3,17 @@
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "liberafx/engine/Fields/LbParticleField.h"
 
-bool FLiberaSpawnableRenderState::FImpl::PublishParticleFields(ULiberaGpuEffectRuntime& gpu, const uint32 (&key)[6],
+bool FLiberaSpawnableRenderState::FImpl::PublishParticleFields(const FInstance& instance, ULiberaGpuEffectRuntime& gpu, const uint32 (&key)[6],
     const double* fieldDraw)
 {
+    // #377: the boxes count from where the Fields of the system's effect stand.
+    const auto instanceId = instance.Container.IsValid() ? instance.Id : 0;
+    double origin[3];
+    if (Owner.ReadFieldOrigin(instance.Container, instanceId, origin) != ELiberaRuntimeResult::Ok)
+        return Fail(TEXT("Cannot read where the Fields of GPU particles stand."));
+    double fromOrigin[16];
+    for (auto lane = 0; lane < 16; ++lane) fromOrigin[lane] = fieldDraw[lane];
+    for (auto axis = 0; axis < 3; ++axis) fromOrigin[axis * 4 + 3] -= origin[axis];
     for (auto index = 0; index < gpu.GetParticleFieldCount(); ++index)
     {
         const auto* gather = gpu.GetParticleField(index);
@@ -17,7 +25,7 @@ bool FLiberaSpawnableRenderState::FImpl::PublishParticleFields(ULiberaGpuEffectR
         // the system's Draw Matrix.
         const double boxMin[3] = {gather->BoxMin.X, gather->BoxMin.Y, gather->BoxMin.Z};
         float rows[12];
-        if (!liberafx::particle_field::gridFromSimulation(fieldDraw, boxMin, gather->Cell, rows))
+        if (!liberafx::particle_field::gridFromSimulation(fromOrigin, boxMin, gather->Cell, rows))
             return Fail(TEXT("GPU Draw Matrix cannot map a Particle Field (not finite)."));
         // Registered with an empty grid first, so the next advance can tell whether the Field takes the source;
         // the system gathers and reads back only while it does.
@@ -34,6 +42,9 @@ bool FLiberaSpawnableRenderState::FImpl::PublishParticleFields(ULiberaGpuEffectR
         const uint32 dims[3] = {uint32(gather->Dims.X), uint32(gather->Dims.Y), uint32(gather->Dims.Z)};
         if (Owner.SetParticleFieldSource(source, uint32(gather->Field), dims, cells.GetData()) != ELiberaRuntimeResult::Ok)
             return Fail(TEXT("Cannot hand GPU particles to a Particle Field."));
+        if (!registered && Owner.SetFieldSourceScope(liberafx::FieldSourceKind::ParticleGrid, source, instance.Container, instanceId) !=
+            ELiberaRuntimeResult::Ok)
+            return Fail(TEXT("Cannot tell which effect a Particle Field's particles belong to."));
         ParticleFieldSources.Add(source);
         if (filled) ParticleFieldSourcesWithCells.Add(source);
         else ParticleFieldSourcesWithCells.Remove(source);

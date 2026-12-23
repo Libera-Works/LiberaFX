@@ -43,19 +43,31 @@ bool FLiberaGpuFieldReadbackTest::RunTest(const FString &)
     {
         return false;
     }
-    FGuid crystalSystem;
-    ULiberaSpawnableAsset *packages[2] = {};
-    for (auto i = 0; i < 2; ++i)
+    // #377: the third is a parent with a placed effect: name, file, Crystal, GPU Particle node.
+    TArray<FString> placed;
+    if (!TestTrue(TEXT("Read gpu-field-placed.txt"), FFileHelper::LoadFileToStringArray(placed, *FPaths::Combine(directory, TEXT("gpu-field-placed.txt")))) ||
+        !TestTrue(TEXT("One placed fixture"), placed.Num() > 0))
+    {
+        return false;
+    }
+    lines.Add(placed[0]);
+    FGuid crystalSystem, placedCrystal;
+    ULiberaSpawnableAsset *packages[3] = {};
+    for (auto i = 0; i < 3; ++i)
     {
         TArray<FString> parts;
         lines[i].ParseIntoArrayWS(parts);
         TArray<uint8> bytes;
-        if (!TestEqual(TEXT("Fixture line has name, file and system"), parts.Num(), 3) ||
+        if (!TestEqual(TEXT("Fixture line has name, file and system"), parts.Num(), i == 2 ? 4 : 3) ||
             !TestTrue(TEXT("Read package"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, parts[1]))))
         {
             return false;
         }
         if (i == 0 && !TestTrue(TEXT("Crystal system id parses"), FGuid::Parse(parts[2], crystalSystem)))
+        {
+            return false;
+        }
+        if (i == 2 && !TestTrue(TEXT("Placed Crystal id parses"), FGuid::Parse(parts[2], placedCrystal)))
         {
             return false;
         }
@@ -101,8 +113,8 @@ bool FLiberaGpuFieldReadbackTest::RunTest(const FString &)
     auto *alphaMaterial = DuplicateObject<UMaterial>(material, GetTransientPackage());
     alphaMaterial->BlendMode = BLEND_Translucent;
     alphaMaterial->PostEditChange();
-    ULiberaSpawnableComponent *effects[2] = {};
-    for (auto i = 0; i < 2; ++i)
+    ULiberaSpawnableComponent *effects[3] = {};
+    for (auto i = 0; i < 3; ++i)
     {
         auto *actor = world->SpawnActor<AActor>();
         auto *root = NewObject<USceneComponent>(actor);
@@ -110,7 +122,7 @@ bool FLiberaGpuFieldReadbackTest::RunTest(const FString &)
         root->RegisterComponent();
         // The fixtures place their systems through Owner Matrix -> Draw Matrix (#92): the GPU source's
         // readback points reach the World Field through its Draw Matrix.
-        actor->SetActorLocation(FVector(i == 0 ? 0 : 2, 0, 0));
+        actor->SetActorLocation(FVector(i == 1 ? 2 : 0, 0, 0));
         auto *effect = NewObject<ULiberaSpawnableComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = packages[i];
@@ -134,25 +146,25 @@ bool FLiberaGpuFieldReadbackTest::RunTest(const FString &)
         effects[i] = effect;
     }
     // The Crystal's one particle records Ki: (influence, inside, distance, count).
-    const auto ki = [&](FVector4 &out) -> bool
+    const auto ki = [&](ULiberaSpawnableComponent *effect, const FGuid &system, FVector4 &out) -> bool
     {
         uint32 count = 0;
-        if (effects[0]->ReadCpuParticleCount(crystalSystem, count) != ELiberaRuntimeResult::Ok || count == 0)
+        if (effect->ReadCpuParticleCount(system, count) != ELiberaRuntimeResult::Ok || count == 0)
         {
             return false;
         }
         uint64 particle = 0;
         double x, y, z, r, g, b, a, sx, sy;
-        if (effects[0]->ReadCpuParticleAt(crystalSystem, 0, particle, x, y, z, r, g, b, a, sx, sy) != ELiberaRuntimeResult::Ok)
+        if (effect->ReadCpuParticleAt(system, 0, particle, x, y, z, r, g, b, a, sx, sy) != ELiberaRuntimeResult::Ok)
         {
             return false;
         }
         out = FVector4(r, g, b, a);
         return true;
     };
-    auto seenAt = -1;
-    FVector4 value;
-    for (auto step = 0; step < 30 && seenAt < 0; ++step)
+    auto seenAt = -1, placedAt = -1;
+    FVector4 value, placedValue;
+    for (auto step = 0; step < 60 && (seenAt < 0 || placedAt < 0); ++step)
     {
         for (auto *effect : effects)
         {
@@ -162,7 +174,8 @@ bool FLiberaGpuFieldReadbackTest::RunTest(const FString &)
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
         // Let queued GPU work finish as it would over real frames (the readback is polled, never awaited).
         LiberaTestFrame::EndAndWaitForGpu();
-        if (ki(value) && value.W >= 1) seenAt = step;
+        if (seenAt < 0 && ki(effects[0], crystalSystem, value) && value.W >= 1) seenAt = step;
+        if (placedAt < 0 && ki(effects[2], placedCrystal, placedValue) && placedValue.W == 1 && FMath::Abs(placedValue.Z - 2) < 0.01) placedAt = step;
     }
     for (auto *effect : effects)
     {
@@ -177,6 +190,10 @@ bool FLiberaGpuFieldReadbackTest::RunTest(const FString &)
     TestEqual(TEXT("Four particles at one origin reduce to one point"), value.W, 1.0, 1e-6);
     TestEqual(TEXT("The point is about 2 away"), value.Z, 2.0, 0.01);
     TestEqual(TEXT("It is inside"), value.Y, 1.0, 1e-6);
+    // #377: a placed effect's GPU particles are that effect's. The outer Crystal leaves out its own effect and still counts them, and
+    // the placed Particle Field over them (its box at the placed effect) blows the Mote beside them away: 1 particle, 2 away, stays.
+    AddInfo(FString::Printf(TEXT("Placed effect from outside %s after %d steps"), *placedValue.ToString(), placedAt));
+    TestTrue(TEXT("The placed effect's GPU points and Particle Field are its own (count 1 at 2)"), placedAt >= 0);
     return true;
 }
 #endif

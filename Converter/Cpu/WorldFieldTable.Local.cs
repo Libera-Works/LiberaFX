@@ -57,20 +57,17 @@ public sealed partial record WorldFieldTable
     }
 
     /// <summary>#377: whether the effects placed in <paramref name="root"/>, at any depth, are effects of their own for Fields:
-    /// one has a Field graph or writes to the World Field. Until the engines say which placed effect a GPU source belongs to,
-    /// not when one without a World Field graph has GPU sources: they are still the whole effect's.</summary>
+    /// one has a Field graph or writes to the World Field.</summary>
     internal static bool InPlacedEffects(GraphSnapshot root)
     {
-        var (world, any, gpu) = (false, false, false);
+        var any = false;
         EffectNodeSchema.EachEffect(root, (own, effect) =>
         {
             if (effect is null) return own;
-            world |= HasWorldGraph(own);
-            any |= LocalFieldScopes.Build(own, "Root").DepthFirst().Any(scope => scope.Container?.ChildGraph is { Nodes.Count: > 0 }) || WritesTags(own);
-            gpu |= GpuFieldSource(own) is not null;
+            any |= HasWorldGraph(own) || LocalFieldScopes.Build(own, "Root").DepthFirst().Any(scope => scope.Container?.ChildGraph is { Nodes.Count: > 0 }) || WritesTags(own);
             return own;
         });
-        return world || any && !gpu;
+        return any;
     }
 
     /// <summary>A World Field graph with Fields, or with tags for the whole effect.</summary>
@@ -80,25 +77,6 @@ public sealed partial record WorldFieldTable
     // A particle system or a Point Set of the effect that a Collect Libera Particles can find.
     private static bool WritesTags(GraphSnapshot graph) => graph.Nodes.Any(node => WritesToWorldField(node) ||
         node.Kind.Value == PointSetTable.OutputKind && GraphLayers.ReadTags(node).Count > 0 || node.ChildGraph is { } child && WritesTags(child));
-
-    /// <summary>#377: the first GPU particle system or fluid of the effect that a Field reads back: one that writes to the World
-    /// Field, that a Particle Field gathers or that a Derived Field follows.</summary>
-    internal static GraphNodeSnapshot? GpuFieldSource(GraphSnapshot effect)
-    {
-        var named = new HashSet<string>(StringComparer.Ordinal);
-        var systems = new List<GraphNodeSnapshot>();
-        void Visit(GraphSnapshot graph)
-        {
-            foreach (var node in graph.Nodes)
-            {
-                if (node.Kind.Value is GatherKind or DerivedKind) named.Add(Text(node, "system").Trim());
-                if (node.KindDomain == "GpuParticle") systems.Add(node);
-                else if (node.ChildGraph is { } child) Visit(child);
-            }
-        }
-        Visit(effect);
-        return systems.FirstOrDefault(node => WritesToWorldField(node) || named.Contains(node.Name));
-    }
 
     private static IReadOnlyList<GraphSnapshot> PlacedWorldGraphs(GraphSnapshot root)
     {

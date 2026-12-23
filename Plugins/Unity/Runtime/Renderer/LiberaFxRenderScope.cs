@@ -810,8 +810,17 @@ namespace LiberaFx.Unity
                 if (result != NativeResult.Ok)
                     throw new InvalidOperationException("Cannot hand GPU particles to the World Field: " + result + ".");
                 fieldSources[source] = ids.Length != 0;
+                if (!registered) ScopeFieldSource(host, NativeInstance.NativeSpawnableHostBase.FieldSourceGpuPoints, source);
                 if (!registered) PlaceFieldSource(host, source, prepared.drawMatrixRowNodeBytes);
             }
+        }
+
+        // #377: a new source belongs to the effect that this scope plays in, a placed one with Fields of its own too.
+        private void ScopeFieldSource(NativeInstance.NativeSpawnableHostBase host, uint kind, uint source)
+        {
+            var result = host.SetFieldSourceScope(kind, source, rootScope ? null : containerId, rootScope ? 0ul : instanceId);
+            if (result != NativeResult.Ok)
+                throw new InvalidOperationException("Cannot tell which effect a World Field source belongs to: " + result + ".");
         }
 
         // #92: a GPU system's points are in its simulation space; its Draw Matrix places them in effect world.

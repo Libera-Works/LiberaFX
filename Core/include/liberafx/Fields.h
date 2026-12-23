@@ -117,6 +117,22 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_partic
 // Call every frame the matrix may change; it is kept until the source is removed.
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_gpu_field_source_draw_matrix(
     LiberaSpawnableHostHandle host, uint32_t source, const double values[16]);
+/* The three lists of Field sources; each has its own source ids. */
+enum { LIBERA_FIELD_SOURCE_GPU_POINTS = 0, LIBERA_FIELD_SOURCE_FLUID = 1, LIBERA_FIELD_SOURCE_PARTICLE_GRID = 2 };
+/* #377: the scope that source `source` plays in. In a placed effect with Fields of its own, the source then belongs
+   to that effect ("this effect", its Collects, its Field table row). Without this call it belongs to the effect that
+   the host plays. Call it once, right after the source is registered (NotReady before that); it is kept until the
+   source is removed. A zero container UUID and instanceId = 0 select the root effect. InvalidHandle: the instance is
+   not alive. Owner thread, between advances. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_field_source_scope(
+    LiberaSpawnableHostHandle host, uint32_t kind, uint32_t source, const uint8_t containerId[16], uint64_t instanceId);
+/* #377: where the Fields that this scope reads stand (3 doubles), relative to the effect's origin as every value inside
+   the effect (a Draw Matrix too): 0,0,0 for the root effect and its groups, the place of the start for a placed effect
+   with Fields of its own. The box of a Particle Field counts from here: subtract it from the Draw Matrix that the gather
+   pass gets. This is the only shift of that box: when the graph of a placed effect gets its own origin (#396), the Draw
+   Matrix will hold it, and the box in the program stays as the Field defines it. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_field_origin(
+    LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId, double outOrigin[3]);
 
 /* Grids a pass reads or writes (LIBERA_FLUID_FIELD_NONE = unused). */
 enum {

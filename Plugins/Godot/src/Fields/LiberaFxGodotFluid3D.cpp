@@ -361,7 +361,8 @@ auto PackageFluid3DRenderer::fieldSources() const -> std::vector<Fluid3DFieldSou
     for (const auto& state : impl_->active)
         if (state->resources.readback)
             sources.push_back({gpu_detail::fieldSourceId(state->program.containerId, state->program.instanceId, state->program.nodeId),
-                &state->program.fieldTags, state->resources.readback});
+                &state->program.fieldTags, state->resources.readback, nullptr,
+                gpu_detail::fieldSourceScope(state->program.containerId, state->program.instanceId)});
     return sources;
 }
 
@@ -371,7 +372,7 @@ auto PackageFluid3DRenderer::fluidFieldSources() const -> std::vector<gpu_detail
     for (const auto& state : impl_->active)
         if (state->resources.fluidField)
             sources.push_back({gpu_detail::fieldSourceId(state->program.containerId, state->program.instanceId, state->program.nodeId),
-                state->resources.fluidField});
+                state->resources.fluidField, gpu_detail::fieldSourceScope(state->program.containerId, state->program.instanceId)});
     return sources;
 }
 

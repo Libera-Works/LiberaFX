@@ -79,8 +79,6 @@ public static partial class EffectNodeAssets
     /// same file always gives the same copy for the same node).</summary>
     public static GraphSnapshot ToTemplate(GraphSnapshot root, Guid nodeId, string effectName)
     {
-        if (LiberaFx.Converter.Cpu.WorldFieldTable.HasWorldGraph(root) && LiberaFx.Converter.Cpu.WorldFieldTable.GpuFieldSource(root) is { } gpu)
-            throw new InvalidDataException($"Effect '{effectName}' has a Field graph and '{gpu.Name}', whose GPU particles or fluid a Field reads; an Effect node cannot play such an effect yet.");
         // #369: cards inside groups become pins like those of the root. Global cards (#290) and Current Camera stay in the
         // copy: the effect that is played in the end brings them to its root (InnerGameIoLowering).
         // A GPU particle's jump inputs take the effect's Owner Discontinuity here, as they do at the root when it compiles.

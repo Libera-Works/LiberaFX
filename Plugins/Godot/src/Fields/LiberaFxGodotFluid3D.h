@@ -56,6 +56,7 @@ struct Fluid3DFieldSource final {
     // #92: simulation -> effect world (row-major, 16 lanes); null = identity (a Fluid 3D's Collect points
     // are already in effect world through its DomainToEffect).
     const float* drawRows = nullptr;
+    SpawnableScope scope{}; // #377: whose source it is
 };
 
 void registerFluid3DClasses();

@@ -129,7 +129,11 @@ auto recordParticleFields(RenderingDevice& device, const GpuFieldGatherPipeline&
         if (!state.enabled.load()) continue;
         const auto& config = state.config;
         float rows[12]{};
-        if (!liberafx::particle_field::gridFromSimulation(draw, config.boxMin.data(), config.cell, rows)) continue;
+        // #377: the box counts from where the Fields of the system's effect stand.
+        double fromOrigin[16];
+        std::copy_n(draw, 16, fromOrigin);
+        for (auto axis = 0; axis < 3; ++axis) fromOrigin[axis * 4 + 3] -= state.origin[axis];
+        if (!liberafx::particle_field::gridFromSimulation(fromOrigin, config.boxMin.data(), config.cell, rows)) continue;
         auto slot = -1;
         {
             std::lock_guard<std::mutex> guard(state.lock);
@@ -209,6 +213,9 @@ auto ParticleFieldHandOff::handOff(SpawnableHost& host, const std::vector<Partic
         seen.insert(source);
         const auto known = registered.count(source) != 0;
         const auto collected = known && host.particleFieldSourceCollected(source);
+        if (!state.originKnown && host.fieldOrigin(item.scope, state.origin.data()) != Result::Ok)
+            return fail(error, "Cannot read where the Fields of GPU particles stand", Result::NotReady);
+        state.originKnown = true;
         state.enabled.store(collected);
         const auto fresh = state.consume(grid);
         // Registered first with an empty grid so the host can report whether a Particle Field takes it;
@@ -218,6 +225,8 @@ auto ParticleFieldHandOff::handOff(SpawnableHost& host, const std::vector<Partic
         if (empty) grid.assign(static_cast<std::size_t>(state.words()), 0u);
         if (host.setParticleFieldSource(source, config.field, config.dims.data(), grid.data()) != Result::Ok)
             return fail(error, "Cannot hand GPU particles to a Particle Field", Result::NotReady);
+        if (!known && host.setFieldSourceScope(FieldSourceKind::ParticleGrid, source, item.scope) != Result::Ok)
+            return fail(error, "Cannot tell which effect a Particle Field's particles belong to", Result::NotReady);
         registered.insert(source);
         if (empty) withData.erase(source);
         else withData.insert(source);

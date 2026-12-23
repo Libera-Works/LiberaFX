@@ -39,11 +39,6 @@ and `Converter/Cpu/SpawnableGroupPackage.cs`. Nothing in the engines changed.
 | Sort Groups | copied to the node's `sortGroups` | — |
 | Resource identities | kept on the copy (ids remapped) | merged into the export (below) |
 
-Some sources are refused with a clear message:
-
-- A Field graph together with a GPU particle system or a fluid that a Field reads: the engines cannot say yet which placed
-  effect a GPU source belongs to (#377).
-
 Node ids in the copy are derived from the Effect node id and the source node id
 (`GroupCompilationResolver.Clone`). So the same file always gives the same copy for the same node, and pin ids stay
 stable across updates.
@@ -60,6 +55,13 @@ For Fields a placed effect is an effect of its own, "as if played alone":
   without such an effect keep their bytes.
 - **Core:** an instance takes the identity (`fieldEffect`), start time and place from its owner when it starts; the placed root
   sets them. Nothing is searched in a step. Time counts from the placed effect's start, and its published Fields keep it alive.
+- **GPU sources:** the engine reads GPU particles and fluids back and hands them to Core as Field sources. Once after it registers
+  a source it names the scope the source plays in (`setFieldSourceScope`), and Core finds the placed effect from that. The scope is
+  kept with the source, so a source id that is used again starts without one. A source that outlives its instance stays that
+  effect's: it is never given to the parent or to another copy. Without the call a source is the played effect's, and Core says so
+  once on stderr when a placed effect has Fields of its own.
+- **Particle Field:** its box counts from where the Fields stand, so the engine takes `fieldOrigin` off the Draw Matrix of the gather
+  pass. GPU points and fluids are in effect space already.
 - **Exclude this effect** leaves out one effect, so a parent's Field collects what is placed in it.
 
 The same origin for everything else in a placed effect is decided and not built (#396): birth positions by a formula and
@@ -203,9 +205,8 @@ deep. Spawnable nesting stays limited to 12 levels.
 
 ## Limits
 
-- Not supported in the source effect:
-  - a Field graph together with a GPU particle system or fluid that a Field reads;
-  - Post Process Screen: it changes the whole screen, so it belongs to the effect that the game plays (stays refused).
+- Not supported in the source effect: Post Process Screen. It changes the whole screen, so it belongs to the effect that the game
+  plays (stays refused).
 - **A placed effect's Field stays where the effect was placed** (user, 2026-12-23, #377). It stands at the node's Matrix of the moment the instance started and does not follow a later
   change of it. An effect played alone does the same: its Fields stay where the owner was at the start. If one is ever made
   to follow, the other has to change too.

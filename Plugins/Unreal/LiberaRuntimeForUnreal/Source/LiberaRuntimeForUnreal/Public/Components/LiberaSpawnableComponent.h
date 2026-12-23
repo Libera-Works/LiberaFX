@@ -13,7 +13,7 @@
 #include "LiberaSpawnableComponent.generated.h"
 
 namespace liberafx { namespace post_process { struct Entry; } }
-namespace liberafx { enum class Result : std::uint8_t; class SpawnableHost; struct SpawnableHostOptions; enum class StatisticsCounter : std::uint32_t; class SpawnableHostPool; struct SpawnableScope; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct EffectFinishState; struct SpawnablePackage; struct RenderParticle; namespace point_set { class PointSet; } namespace host { struct ParameterDeltaUpdate; class FrameInputs; } namespace ribbon_adapter { struct Definition; } }
+namespace liberafx { enum class Result : std::uint8_t; enum class FieldSourceKind : std::uint8_t; class SpawnableHost; struct SpawnableHostOptions; enum class StatisticsCounter : std::uint32_t; class SpawnableHostPool; struct SpawnableScope; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct EffectFinishState; struct SpawnablePackage; struct RenderParticle; namespace point_set { class PointSet; } namespace host { struct ParameterDeltaUpdate; class FrameInputs; } namespace ribbon_adapter { struct Definition; } }
 class ULiberaSpawnableAsset;
 class ULiberaLibraryAsset;
 struct FStreamableHandle;
@@ -675,6 +675,10 @@ public:
     // #92: the registered source's Draw Matrix (16 doubles, row-major, translation at 3/7/11, effect space;
     // null = identity): its points are captured into effect world through it.
     ELiberaRuntimeResult SetGpuFieldSourceDrawMatrix(uint32 source, const double* matrix);
+    // #377: the scope a source plays in, once after it is registered (see SpawnableHost::setFieldSourceScope), and where the
+    // Fields that the scope reads stand (effect space): the box of a Particle Field counts from there.
+    ELiberaRuntimeResult SetFieldSourceScope(liberafx::FieldSourceKind kind, uint32 source, FGuid containerId, int64 instanceId);
+    ELiberaRuntimeResult ReadFieldOrigin(FGuid containerId, int64 instanceId, double (&origin)[3]) const;
     ELiberaRuntimeResult ReadCpuFieldBatch(FGuid containerId, int64 instanceId, int32 field,
         SIZE_T first, liberafx::CpuParticleSnapshot* snapshots, SIZE_T capacity, SIZE_T& written) const;
     // #341: the rows of particle values a CPU ribbon's Procedural Material reads (ribbon_adapter::readRibbonParticleValues).

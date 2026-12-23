@@ -218,4 +218,14 @@ auto fieldSourceId(const std::array<std::uint8_t, 16>& container, std::uint64_t 
     return hash;
 }
 
+auto fieldSourceScope(const std::array<std::uint8_t, 16>& container, std::uint64_t instance) -> SpawnableScope
+{
+    auto scope = SpawnableScope{};
+    if (instance == 0) return scope;
+    scope.kind = SpawnableScopeKind::Instance;
+    std::memcpy(scope.containerId, container.data(), container.size());
+    scope.instanceId = instance;
+    return scope;
+}
+
 } // namespace liberafx::godot_adapter::gpu_detail

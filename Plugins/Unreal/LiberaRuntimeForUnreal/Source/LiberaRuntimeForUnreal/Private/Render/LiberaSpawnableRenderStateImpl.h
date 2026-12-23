@@ -64,6 +64,7 @@
 #include "Serialization/JsonWriter.h"
 #include "UObject/StrongObjectPtr.h"
 #include "UObject/Package.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Host/LbSceneBindings.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include <algorithm>
@@ -645,10 +646,10 @@ struct FLiberaSpawnableRenderState::FImpl
     TSet<uint32> GpuFieldSources, GpuFieldSourcesSeen, GpuFieldSourcesWithPoints;
     // Fluid Field sources (field-kinds.md §7.1): registered, seen this frame, holding a read-back grid.
     TSet<uint32> FluidFieldSources, FluidFieldSourcesSeen, FluidFieldSourcesWithFlow;
-    bool PublishFluidField(ULiberaGpuEffectRuntime& gpu, uint32 source, const double* fieldDraw);
+    bool PublishFluidField(const FInstance& instance, ULiberaGpuEffectRuntime& gpu, uint32 source, const double* fieldDraw);
     // Particle Field sources (#120): registered, seen this frame, holding a read-back grid.
     TSet<uint32> ParticleFieldSources, ParticleFieldSourcesSeen, ParticleFieldSourcesWithCells;
-    bool PublishParticleFields(ULiberaGpuEffectRuntime& gpu, const uint32 (&key)[6], const double* fieldDraw);
+    bool PublishParticleFields(const FInstance& instance, ULiberaGpuEffectRuntime& gpu, const uint32 (&key)[6], const double* fieldDraw);
     void RetireParticleFieldSources();
     // #140 (LiberaSpawnableRenderPointSets.cpp): gives every GPU particle runtime of the instance the scope's GPU Point Set
     // sources, switches each source's readback on while a CPU reader reads it and hands read-back regions to Core.

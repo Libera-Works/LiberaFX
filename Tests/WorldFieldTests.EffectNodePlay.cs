@@ -130,13 +130,19 @@ internal static partial class WorldFieldTests
     private static EffectNodeAssets.LoadedEffect Asset(GraphSnapshot effect, string name = "placed") => new(Path.GetFullPath(name + ".lfxproj"), effect, "1", []);
 
     /// <summary>The colour that a system's particles have after some steps, by instance in the order of their start.</summary>
-    private static List<double[][]> Values(GraphSnapshot graph, string system, double[]? owner = null, int steps = 5, Guid? ends = null)
+    private static List<double[][]> Values(GraphSnapshot graph, string system, double[]? owner = null, int steps = 5, Guid? ends = null,
+        Action<EditorNativeHostSession>? first = null, int? end = null)
     {
         var package = SpawnableGroupPackage.Compile(graph);
         using var session = new EditorNativeHostSession(package, PreviewNativeLibrary.ResolveLibraryPath());
         if (owner is not null && package.GameIoPorts.Any(port => port.Kind == GameIoPortKind.OwnerMatrix))
             session.StartAt([1, 0, 0, owner[0], 0, 1, 0, owner[1], 0, 0, 1, owner[2]], atOwner: true);
-        for (var step = 0; step < steps; step++) session.Advance(step * .1, step == 0 ? 0 : .1);
+        for (var step = 0; step < steps; step++)
+        {
+            session.Advance(step * .1, step == 0 ? 0 : .1);
+            if (step == 0) first?.Invoke(session);
+        }
+        if (end is { } index) ends = session.ActiveInstances.ElementAt(index).Container;
         if (ends is { } ended)
         {
             session.ForceTerminate(ended, session.ActiveInstances.Single(item => item.Container == ended).Instance);

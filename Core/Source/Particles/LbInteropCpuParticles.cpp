@@ -539,6 +539,26 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_world_field_gpu_data(
         return LIBERA_OK;
     });
 }
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_field_source_scope(
+    LiberaSpawnableHostHandle host, uint32_t kind, uint32_t source, const uint8_t containerId[16], uint64_t instanceId)
+{
+    auto scope = liberafx::SpawnableScope{};
+    if (kind > LIBERA_FIELD_SOURCE_PARTICLE_GRID || !readCpuParticleScope(containerId, instanceId, scope)) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        return toLiberaResult(findSpawnableHost(host)->setFieldSourceScope(static_cast<liberafx::FieldSourceKind>(kind), source, scope));
+    });
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_field_origin(
+    LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId, double outOrigin[3])
+{
+    auto scope = liberafx::SpawnableScope{};
+    if (!outOrigin || !readCpuParticleScope(containerId, instanceId, scope)) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        return toLiberaResult(findSpawnableHost(host)->fieldOrigin(scope, outOrigin));
+    });
+}
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_gpu_field_source(
     LiberaSpawnableHostHandle host, uint32_t source, const char* const* tags, uint32_t tagCount,
     const double* points, const uint64_t* ids, uint32_t count)

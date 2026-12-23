@@ -603,6 +603,15 @@ struct SpawnableHost::Impl final {
   std::unique_ptr<world_field::Frame> selfFieldFrame;
   // Its own lingering wind (§4.6), so Linger also works in the preview.
   std::unique_ptr<world_field::LingerGrid> selfLinger;
+  // #377: whose a source is (setFieldSourceScope). It goes with its source, so an id that is used again starts without one. A
+  // source that outlives its instance stays its effect's: no other instance gets the same tag before the host is reused, and
+  // that removes every source.
+  struct FieldSourceScope {
+    std::uint64_t effect = 0; // InstanceInfo::fieldEffect; 0 = the effect that the host plays
+    bool known = false;
+  };
+  // Says once a process that an engine registers sources without a scope although a placed effect has Fields of its own.
+  void checkFieldSourceScope(const FieldSourceScope &scope) const noexcept;
   // W6-3: GPU particle systems as Field sources. The engine reduces each system on the
   // GPU and hands the representative points (effect space) back a few frames late.
   struct GpuFieldSource {
@@ -612,6 +621,7 @@ struct SpawnableHost::Impl final {
     std::vector<std::uint64_t> ids;
     std::array<double, 16> drawMatrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}; // simulation -> effect world
     bool collected = false; // a Collect Libera Particles definition took it in the last bind
+    FieldSourceScope scope;
   };
   std::vector<std::unique_ptr<GpuFieldSource>> gpuFieldSources;
   // Fluid Field (field-kinds.md §7.1): a tagged engine fluid's coarse grid, already in effect world.
@@ -622,6 +632,7 @@ struct SpawnableHost::Impl final {
     world_field::Matrix effectToGrid = world_field::kLbIdentity;
     std::array<double, 3> shiftedBy{};
     bool collected = false; // a Collect Libera Fluids definition took it in the last bind
+    FieldSourceScope scope;
   };
   std::vector<std::unique_ptr<FluidFieldSource>> fluidFieldSources;
   // Particle Field (field-kinds.md §10.6): a GPU particle system's gathered grid for one Field table row.
@@ -629,6 +640,7 @@ struct SpawnableHost::Impl final {
     std::uint32_t source = 0;
     std::shared_ptr<world_field::ParticleGrid> grid;
     bool collected = false; // a Particle Field definition took it in the last bind
+    FieldSourceScope scope;
   };
   std::vector<std::unique_ptr<ParticleFieldSource>> particleFieldSources;
   double frameDelta = 0;

@@ -2,7 +2,8 @@
 // native host, where Collect Libera Fluids Fields find it by tags.
 #include "LiberaSpawnableRenderStateImpl.h"
 
-bool FLiberaSpawnableRenderState::FImpl::PublishFluidField(ULiberaGpuEffectRuntime& gpu, uint32 source, const double* fieldDraw)
+bool FLiberaSpawnableRenderState::FImpl::PublishFluidField(const FInstance& instance, ULiberaGpuEffectRuntime& gpu, uint32 source,
+    const double* fieldDraw)
 {
     const auto* field = gpu.GetFluidField();
     double boxMin[3], boxSize[3];
@@ -29,6 +30,9 @@ bool FLiberaSpawnableRenderState::FImpl::PublishFluidField(ULiberaGpuEffectRunti
     if (Owner.SetFluidFieldSource(source, field->Tags, domainToEffect.data(), boxMin, boxSize, dims, cells.GetData()) !=
         ELiberaRuntimeResult::Ok)
         return Fail(TEXT("Cannot hand a fluid to the World Field."));
+    if (!registered && Owner.SetFieldSourceScope(liberafx::FieldSourceKind::Fluid, source, instance.Container,
+            instance.Container.IsValid() ? instance.Id : 0) != ELiberaRuntimeResult::Ok)
+        return Fail(TEXT("Cannot tell which effect a fluid of the World Field belongs to."));
     FluidFieldSources.Add(source);
     if (flowing) FluidFieldSourcesWithFlow.Add(source);
     else FluidFieldSourcesWithFlow.Remove(source);

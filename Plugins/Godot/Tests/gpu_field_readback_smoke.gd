@@ -70,8 +70,37 @@ func run() -> void:
 		return
 	if not check(absf(ki[1] - 1) < 1e-6, "It is inside"):
 		return
+	if not await placed_effect():
+		return
 	print("PASS: Godot GPU particles reach the World Field through asynchronous readback like Unreal")
 	quit(0)
+
+
+# #377: a placed effect's GPU particles are that effect's. The outer Crystal leaves out its own effect and still counts them, and the
+# placed Particle Field over them (its box at the placed effect) blows the Mote beside them away: 1 particle, 2 m away, stays.
+func placed_effect() -> bool:
+	var parts := FileAccess.get_file_as_string("res://gpu-field-placed.txt").strip_edges().split(" ", false)
+	if not check(parts.size() == 4, "One fixture with a placed effect"):
+		return false
+	var bytes := FileAccess.get_file_as_bytes("res://" + parts[1])
+	bytes[28] = 0
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
+	holder.add_child(player)
+	if not check(player._play_package(bytes) == 0, "Play the placed effect: " + player.get_gpu_error()):
+		return false
+	var values := PackedFloat64Array()
+	for step in 120:
+		await process_frame
+		values = player.call("_test_read_cpu_particles", parts[2])
+		if values.size() >= 10 and values[7] == 1 and absf(values[6] - 2) < 0.01:
+			break
+	if not check(player.get_gpu_error() == "", "No GPU error in the placed effect: " + player.get_gpu_error()):
+		return false
+	print("OBS: placed effect seen from outside ", values.slice(4, 8))
+	return check(values.size() >= 10 and values[7] == 1 and absf(values[6] - 2) < 0.01,
+			"The placed effect's GPU points and Particle Field are its own: count 1 at 2 m, got " + str(values.slice(4, 8)))
 
 
 func check(condition: bool, message: String) -> bool:

@@ -86,4 +86,7 @@ void releaseFieldReadback(godot::RenderingDevice& device, std::shared_ptr<GpuFie
 auto fieldSourceId(const std::array<std::uint8_t, 16>& container, std::uint64_t instance,
     const std::array<std::uint8_t, 16>& node) -> std::uint32_t;
 
+// The host's scope of one instance (instance 0: the root effect).
+auto fieldSourceScope(const std::array<std::uint8_t, 16>& container, std::uint64_t instance) -> SpawnableScope;
+
 } // namespace liberafx::godot_adapter::gpu_detail

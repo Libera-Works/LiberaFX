@@ -72,6 +72,8 @@ struct SpawnableHostEvent final {
 // type (CPU particles on the CPU, GPU particles on the GPU); ComputeOnly builds CPU particle topologies with the GPU
 // topology kernels too, through an engine's compute executor (ribbon_adapter::Geometry::setTopologyCompute). GPU
 // particles always build theirs on the GPU. Values match LIBERA_TOPOLOGY_BACKEND_*.
+// The lists of Field sources that an engine registers; each has its own source ids (LIBERA_FIELD_SOURCE_*).
+enum class FieldSourceKind : std::uint8_t { GpuPoints = 0, Fluid = 1, ParticleGrid = 2 };
 enum class TopologyBackend : std::uint8_t { Parent = 0, ComputeOnly = 1 };
 
 // #257: the default and largest per-frame number of valued signal firings (SpawnableHostOptions).
@@ -307,6 +309,17 @@ public:
     // Whether a Particle Field took source `source` in the last advance. Engines gather and read back only while
     // this is true (and once to find out).
     [[nodiscard]] bool particleFieldSourceCollected(std::uint32_t source) const noexcept;
+    // #377: the scope that a registered source plays in. In a placed effect with Fields of its own the source then belongs to
+    // that effect ("this effect", its Collects, its Field table row); without this call, to the effect that the host plays.
+    // Once, right after the source is registered (NotReady before that); kept until the source is removed. InvalidHandle:
+    // the instance is not alive. Owner thread, between advances.
+    Result setFieldSourceScope(FieldSourceKind kind, std::uint32_t source, const SpawnableScope& scope);
+    // #377: where the Fields that this scope reads stand, relative to the effect's origin as every value inside the effect (a
+    // Draw Matrix too): 0,0,0 for the root effect and its groups; for a placed effect with Fields of its own, the place where it
+    // started. The box of a Particle Field counts from here: subtract it from the Draw Matrix given to gridFromSimulation.
+    // This is the only shift of that box: when the graph of a placed effect gets its own origin (#396), the Draw Matrix will
+    // hold it, and the box in the program stays as the Field defines it.
+    Result fieldOrigin(const SpawnableScope& scope, double out[3]) const noexcept;
     Result setCoordinateBasis(const CoordinateBasis& basis);
     CoordinateBasis coordinateBasis() const noexcept;
     Result setGameSpatialProperty(const char* name, SpatialValueKind kind, const double* values, std::size_t width);

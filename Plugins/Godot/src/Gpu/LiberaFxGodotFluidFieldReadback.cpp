@@ -145,6 +145,11 @@ auto FluidFieldHandOff::handOff(SpawnableHost& host, const std::vector<FluidFiel
             error = "Cannot hand a fluid to the World Field";
             return Result::NotReady;
         }
+        if (!registered && host.setFieldSourceScope(FieldSourceKind::Fluid, item.id, item.scope) != Result::Ok)
+        {
+            error = "Cannot tell which effect a fluid of the World Field belongs to";
+            return Result::NotReady;
+        }
         registered_.insert(item.id);
         if (flowing) flowing_.insert(item.id);
         else flowing_.erase(item.id);

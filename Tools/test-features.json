@@ -2590,6 +2590,8 @@
       "summary": "Reduces GPU-simulated field data and reads it back to the CPU world field (W6-3).",
       "paths": [
         "Editor/Services/Gpu/GpuFieldReadback.cs",
+        "Editor/Services/Preview/EditorNativeHostSession.FieldSources.cs",
+        "Tests/WorldFieldTests.EffectNodeGpu.cs",
         "Core/Shared/Shaders/GpuFieldReduce/**",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuFieldReadback.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuFieldReduce.usf",

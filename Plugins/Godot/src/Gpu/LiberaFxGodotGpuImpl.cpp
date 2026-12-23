@@ -210,7 +210,7 @@ auto PackageGpuRenderer::Impl::handOffFieldSources(SpawnableHost& host, String& 
     for (auto& emitter : emitters)
         if (emitter.fieldReadback)
             items.push_back({fieldSourceId(emitter.containerId, emitter.instanceId, emitter.nodeId), &emitter.fieldSource.tags,
-                emitter.fieldReadback, emitter.renderRows.data() + 16});
+                emitter.fieldReadback, emitter.renderRows.data() + 16, fieldSourceScope(emitter.containerId, emitter.instanceId)});
     for (auto& item : items)
     {
         const auto source = item.id;
@@ -234,6 +234,8 @@ auto PackageGpuRenderer::Impl::handOffFieldSources(SpawnableHost& host, String& 
             }
             if (host.setGpuFieldSource(source, tags.data(), tags.size(), points.data(), ids.data(), ids.size()) != Result::Ok)
                 return fail(error, "Cannot hand GPU particles to the World Field", Result::NotReady);
+            if (!registered && host.setFieldSourceScope(FieldSourceKind::GpuPoints, source, item.scope) != Result::Ok)
+                return fail(error, "Cannot tell which effect GPU particles of the World Field belong to", Result::NotReady);
             fieldSources.insert(source);
             if (ids.empty()) fieldSourcesWithPoints.erase(source);
             else fieldSourcesWithPoints.insert(source);
@@ -260,7 +262,8 @@ auto PackageGpuRenderer::Impl::handOffFieldSources(SpawnableHost& host, String& 
     auto particleItems = std::vector<ParticleFieldHandOffItem>{};
     for (auto& emitter : emitters)
         for (const auto& gather : emitter.particleGathers)
-            particleItems.push_back({particleFieldSourceId(emitter.containerId, emitter.instanceId, emitter.nodeId, gather->config.field), gather});
+            particleItems.push_back({particleFieldSourceId(emitter.containerId, emitter.instanceId, emitter.nodeId, gather->config.field), gather,
+                fieldSourceScope(emitter.containerId, emitter.instanceId)});
     if (const auto particles = particleFieldHandOff.handOff(host, particleItems, error); particles != Result::Ok) return particles;
     // Fluid Field (field-kinds.md §7.1): each tagged fluid's newest coarse grid.
     auto fluidItems = fluids ? fluids->fluidFieldSources() : std::vector<FluidFieldSource>{};

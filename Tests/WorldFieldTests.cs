@@ -220,6 +220,7 @@ internal static partial class WorldFieldTests
         PlacedDerivedFields();
         PlacedFieldTables();
         PlacedFieldsPlay();
+        PlacedGpuSources();
         Console.WriteLine("World Field: Field table, lowering, CPU package (systems placed by their Draw Matrix), empty Field table without Fields, the cross-effect Genki-dama exchange and the AKIRA Field memory and topology, published Field shapes / pushes / time / physics, external shapes, queries, Field kinds (Composite, Procedural, Derived, Simulation, Fluid) and the explosion, implode-then-explode, plasma ball, actor swarm (shape strength, Channels, Push Around, ignored effects), noise sphere, vortex puff, web lines and fluid carry samples, and Bake (LFBK, baked Simulation Field playback) passed.");
     }
 
@@ -354,6 +355,11 @@ internal static partial class WorldFieldTests
         File.WriteAllLines(Path.Combine(directory, "gpu-field.txt"),
             [$"crystal crystal-plain.lfxp {crystal.Nodes.Single(node => node.Name == "Crystal").Id:D}",
              $"gpu gpu-ki.lfxp {gpuKi.Nodes.Single(node => node.Kind.Value == "GpuParticle").Id:D}"]);
+        // #377: the same through a placed effect: its GPU particles as a source, and its Particle Field over them.
+        var placedGpu = PlacedGpuFixture();
+        File.WriteAllBytes(Path.Combine(directory, "gpu-field-placed.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(placedGpu))));
+        File.WriteAllText(Path.Combine(directory, "gpu-field-placed.txt"), $"placed gpu-field-placed.lfxp {placedGpu.Nodes.Single(node => node.Name == "Crystal").Id:D} " +
+            $"{placedGpu.Nodes.Single(EffectNodeSchema.IsEffect).ChildGraph!.Nodes.Single(node => node.Kind.Value == "GpuParticle").Id:D}" + Environment.NewLine);
         // Field glue (Libera.Runtime.FieldGlue): a Gust that always blows +y with physics, and a Pebble
         // reading the shapes tagged Libera.Hand that a Libera Field Source registers.
         // #100: the Pebble also carries the Spinner (Push Around) and a GPU particle reading the same Field (field-actor.txt).

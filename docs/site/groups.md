@@ -154,7 +154,6 @@ An Effect node is a reference: this project saves the file's path, its asset id 
 
 * An effect cannot contain itself, directly or through another effect's Effect nodes; adding or updating one that would is refused. Effect nodes nest at most 4 deep.
 * The other effect's Fields stay where the effect was placed when it started. They do not follow a later change of **Matrix**, as the Fields of an effect played alone stay where its owner was. See [Fields and Effect nodes](fields.md#effect-nodes).
-* The other effect cannot have a Field graph together with GPU particles or a fluid that a Field reads. The message names both.
 * The other effect cannot have a **Post Process Screen**. It changes the whole screen, so it belongs to the effect that the game plays: put it at the top of this effect.
 * An effect with a Field, Topology or Attribute graph cannot be made unique, because an ordinary Spawnable Group cannot hold those graphs.
 * **Owner Discontinuity** in the other effect tells of a jump of this effect's owner, also when **Matrix** is wired.

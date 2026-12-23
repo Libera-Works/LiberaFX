@@ -79,6 +79,7 @@ auto rowMajor(const std::array<T, 16>& columns) -> std::array<double, 16>
 struct FluidFieldSource {
     std::uint32_t id = 0;
     std::shared_ptr<FluidFieldReadbackState> readback;
+    SpawnableScope scope{}; // #377: whose source it is
 };
 
 // Main thread: each fluid is registered with a still grid first, so the next advance tells whether a

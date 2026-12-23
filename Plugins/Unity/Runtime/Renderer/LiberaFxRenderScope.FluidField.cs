@@ -41,6 +41,7 @@ namespace LiberaFx.Unity
             if (result != NativeResult.Ok)
                 throw new InvalidOperationException("Cannot hand a fluid to the World Field: " + result + ".");
             fluidFieldSources[source] = flows;
+            if (!registered) ScopeFieldSource(host, NativeInstance.NativeSpawnableHostBase.FieldSourceFluid, source);
         }
 
         // The scope's instance is gone: its fluids stop being Fluid Field sources.
