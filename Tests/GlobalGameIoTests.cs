@@ -392,7 +392,7 @@ internal static class GlobalGameIoTests
             new(Id(0x11), "Wind", GlobalGameIo.InputProperty, "Vector3", GlobalGameIo.Value(2, [1, 2, 3])),
             new(Id(0x12), "Place", GlobalGameIo.InputProperty, "WorldPosition"), new(Id(0x13), "Tint", GlobalGameIo.InputProperty, "Color"),
             new(Id(0x14), "Frame", GlobalGameIo.InputProperty, "Matrix"), new(Id(0x15), "Level", GlobalGameIo.InputProperty, "Float", GlobalGameIo.Value(0, [0.5])),
-            new(Id(0x16), "On", GlobalGameIo.InputProperty, "Bool"),
+            new(Id(0x16), "On", GlobalGameIo.InputProperty, "Bool"), new(Id(0x17), "Turn", GlobalGameIo.InputProperty, "Vector4"),
             new(Id(0x21), "Lightning", GlobalGameIo.InputSignal), new(Id(0x22), "Hit", GlobalGameIo.InputSignal, "Float"),
             new(Id(0x23), "Land", GlobalGameIo.InputSignal, "WorldPosition"), new(Id(0x34), "Landed", GlobalGameIo.OutputSignal, "WorldPosition"),
             new(Id(0x31), "Boom", GlobalGameIo.OutputSignal, "Float"), new(Id(0x32), "Tick", GlobalGameIo.OutputSignal), new(Id(0x33), "Done", GlobalGameIo.OutputSignal)
@@ -402,7 +402,7 @@ internal static class GlobalGameIoTests
         try
         {
             GraphNodeSnapshot Card(string kind, string name) => Global(kind, list.Single(item => item.Name == name));
-            var values = list[..6].Select(item => (In: Global("InputProperty", item), Out: Node("OutputProperty", Text("name", item.Name + "Now"), Type(item.TypeIndex!.Value)))).ToArray();
+            var values = list[..7].Select(item => (In: Global("InputProperty", item), Out: Node("OutputProperty", Text("name", item.Name + "Now"), Type(item.TypeIndex!.Value)))).ToArray();
             var (start, both, age, shown) = (Node("OnStart"), Node("Sequence"), Node("EffectAge"), Node("OutputProperty", Text("name", "Age"), Type(0)));
             var waits = new[] { 1, 2 }.Select(steps => Node("Delay", new NodeParameterSnapshot("seconds", "float", JsonSerializer.SerializeToElement(steps / 120.0)))).ToArray();
             var ticks = waits.Select(_ => Card("OutputSignal", "Tick")).ToArray();

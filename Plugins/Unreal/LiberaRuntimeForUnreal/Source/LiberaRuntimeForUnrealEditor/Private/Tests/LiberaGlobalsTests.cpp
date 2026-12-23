@@ -19,7 +19,7 @@ constexpr auto kLbOk = ELiberaRuntimeResult::Ok;
 using FRead = ULiberaGameIoEventLibrary;
 
 static FLiberaGlobalId Id(uint32 first) { return FLiberaGlobalId(FGuid(first << 24 | 0xb2c3d4, 0xe5f64789, 0x8abcdef0, 0x12345678)); }
-static const auto kLbWind = Id(0x11), kLbPlace = Id(0x12), kLbTint = Id(0x13), kLbFrame = Id(0x14), kLbLevel = Id(0x15), kLbOn = Id(0x16);
+static const auto kLbWind = Id(0x11), kLbPlace = Id(0x12), kLbTint = Id(0x13), kLbFrame = Id(0x14), kLbLevel = Id(0x15), kLbOn = Id(0x16), kLbTurn = Id(0x17);
 static const auto kLbLightning = Id(0x21), kLbHit = Id(0x22), kLbBoom = Id(0x31), kLbTick = Id(0x32), kLbDone = Id(0x33);
 
 // A running game: a game instance and the level it is in.
@@ -169,6 +169,47 @@ static void EveryType(FAutomationTestBase& test, const FFixture& fixture, bool s
         globals.GetPropertyLocation(kLbPlace, readPlace) == kLbOk && readPlace.Equals(place, 1e-3) && globals.GetPropertyTransform(kLbFrame, readFrame) == kLbOk &&
         readFrame.Equals(frame, 1e-3) && globals.GetPropertyBool(kLbOn, on) == kLbOk && on && globals.GetPropertyValues(kLbWind, values) == kLbOk && values == TArray<double>{4, 5, 6});
     test.TestTrue(TEXT("Clear"), globals.ClearProperty(kLbLevel) == kLbOk && globals.GetPropertyFloat(kLbLevel, number) == kLbOk && number == 0.5);
+}
+
+// #375: a rotation and a length, set, read back and read from an event; a Signal with a length.
+static void RotationAndLength(FAutomationTestBase& test, const FFixture& fixture, bool shared)
+{
+    auto game = FGame(test);
+    auto& globals = *game.Globals();
+    globals.SetList(fixture.List);
+    constexpr auto rotation = ELiberaSpatialValueKind::Rotation, length = ELiberaSpatialValueKind::Length;
+    const auto turn = FRotator(20, 35, 15).Quaternion();
+    const auto same = [&](const TArray<double>& world) { return world.Num() == 4 && FQuat(world[0], world[1], world[2], world[3]).Equals(turn, 1e-4); };
+    test.TestTrue(TEXT("Set a rotation and a length of 250 cm"), globals.SetPropertySpatial(kLbTurn, rotation, {turn.X, turn.Y, turn.Z, turn.W}) == kLbOk &&
+        globals.SetPropertySpatial(kLbLevel, length, {250}) == kLbOk);
+    auto heard = 0;
+    auto struck = 0;
+    auto world = TArray<double>{};
+    globals.BindSignal(kLbBoom, game.Handler([&](const FLiberaGameIoEvent& event)
+    {
+        ++heard;
+        test.TestTrue(TEXT("Lengths in the event, in metres"), event.Values == TArray<double>{7} && Float(event, TEXT("LevelNow")) == 2.5);
+        test.TestTrue(TEXT("The length in the world"), globals.GetEventPropertyInWorld(event, TEXT("LevelNow"), length, world) == kLbOk &&
+            world.Num() == 1 && FMath::IsNearlyEqual(world[0], 250, 1e-3));
+        test.TestTrue(TEXT("The rotation in the world"), globals.GetEventPropertyInWorld(event, TEXT("TurnNow"), rotation, world) == kLbOk && same(world));
+        test.TestEqual(TEXT("A length is no rotation"), globals.GetEventPropertyInWorld(event, TEXT("LevelNow"), rotation, world), ELiberaRuntimeResult::InvalidValueType);
+    }));
+    auto* effect = game.Place(fixture.Asset, shared);
+    effect->BindSignal(TEXT("Struck"), game.Handler([&](const FLiberaGameIoEvent& event)
+    {
+        ++struck;
+        const auto* source = event.Source.Get();
+        test.TestTrue(TEXT("From the effect's own event"), source && source->GetEventPropertyInWorld(event, TEXT("TurnNow"), rotation, world) == kLbOk && same(world) &&
+            source->GetEventPropertyInWorld(event, TEXT("LevelNow"), length, world) == kLbOk && world.Num() == 1 && FMath::IsNearlyEqual(world[0], 250, 1e-3));
+    }));
+    game.Step();
+    test.TestTrue(TEXT("Send a length, and a Signal"), globals.SendSignalSpatial(kLbHit, length, {700}) == kLbOk && globals.SendSignal(kLbLightning) == kLbOk);
+    game.Step();
+    test.TestTrue(TEXT("Each heard once"), heard == 1 && struck == 1);
+    auto inside = TArray<double>{};
+    auto level = 0.0;
+    test.TestTrue(TEXT("Read them back"), globals.GetPropertyValues(kLbTurn, inside) == kLbOk && !same(inside) &&
+        effect->ConvertEffectToWorld(rotation, inside, world) == kLbOk && same(world) && globals.GetPropertyFloat(kLbLevel, level) == kLbOk && level == 2.5);
 }
 
 static void Handlers(FAutomationTestBase& test, const FFixture& fixture, bool shared)
@@ -357,6 +398,7 @@ bool FLiberaGlobalsTest::RunTest(const FString&)
     {
         AddInfo(shared ? TEXT("Effects that advance together") : TEXT("Effects that advance on their own"));
         EveryType(*this, fixture, shared);
+        RotationAndLength(*this, fixture, shared);
         Handlers(*this, fixture, shared);
         SeveralEffects(*this, fixture, shared);
         FramesWithoutEffects(*this, fixture, shared);

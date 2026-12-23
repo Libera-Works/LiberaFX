@@ -21,7 +21,7 @@ namespace LiberaFx.Unity.Editor
     public static class LiberaGlobalsVerification
     {
         const string Key = "LiberaGlobalsVerification.Active";
-        static readonly LiberaFxGlobalId Wind = Id(0x11), PlaceId = Id(0x12), Tint = Id(0x13), Frame = Id(0x14), Level = Id(0x15), On = Id(0x16),
+        static readonly LiberaFxGlobalId Wind = Id(0x11), PlaceId = Id(0x12), Tint = Id(0x13), Frame = Id(0x14), Level = Id(0x15), On = Id(0x16), Turn = Id(0x17),
             Lightning = Id(0x21), Hit = Id(0x22), Boom = Id(0x31), Tick = Id(0x32), Done = Id(0x33);
         static readonly List<LiberaFxEffect> effects = new List<LiberaFxEffect>();
         static readonly List<(LiberaFxGlobalId Id, Action<LiberaFxGameIoEvent> Handler)> bound = new List<(LiberaFxGlobalId, Action<LiberaFxGameIoEvent>)>();
@@ -93,7 +93,7 @@ namespace LiberaFx.Unity.Editor
             foreach (var each in new[] { false, true })
             {
                 shared = each;
-                foreach (var part in new[] { EveryType(), Handlers(), SeveralEffects(), FramesWithoutEffects(), Scenes(), Threads() })
+                foreach (var part in new[] { EveryType(), RotationAndLength(), Handlers(), SeveralEffects(), FramesWithoutEffects(), Scenes(), Threads() })
                 {
                     while (part.MoveNext()) yield return null;
                     foreach (var (id, handler) in bound) LiberaFxGlobals.UnbindSignal(id, handler);
@@ -155,6 +155,32 @@ namespace LiberaFx.Unity.Editor
                 readWind.SequenceEqual(new double[] { 4, 5, 6 }), "Read them back.");
             foreach (var id in new[] { Level, On, Tint, PlaceId, Frame, Wind }) Require(Ok(LiberaFxGlobals.ClearProperty(id)), "Clear " + id);
             Require(LiberaFxGlobals.TryGetProperty(Level, out level) && level == 0.5f, "The initial value again: " + level);
+        }
+
+        // #375: a rotation and a length, set, read back and read from an event; a Signal with a length.
+        static IEnumerator<object> RotationAndLength()
+        {
+            var turn = Quaternion.Euler(20, 35, 15);
+            Require(Ok(LiberaFxGlobals.SetPropertySpatial(Turn, SpatialValueKind.Rotation, new double[] { turn.x, turn.y, turn.z, turn.w })) &&
+                Ok(LiberaFxGlobals.SetPropertySpatial(Level, SpatialValueKind.Length, new[] { 2.5 })), "Set a rotation and a length.");
+            var heard = 0;
+            LiberaFxEffect effect = null;
+            bool Same(double[] inside) => Ok(effect.ConvertEffectToWorld(SpatialValueKind.Rotation, inside, out var world)) && world.Length == 4 &&
+                Mathf.Abs(Quaternion.Dot(new Quaternion((float)world[0], (float)world[1], (float)world[2], (float)world[3]), turn)) > 0.99999f;
+            Bind(Boom, item =>
+            {
+                ++heard;
+                Require(item.Values[0] == 7 && Number(item, "LevelNow") == 2.5f, "Lengths in the event: " + item.Values[0] + ", " + Number(item, "LevelNow"));
+                Require(item.TryGetProperty("TurnNow", out double[] inside) && Same(inside), "The rotation in the event.");
+            });
+            effect = Place(package);
+            yield return null;
+            Require(Ok(LiberaFxGlobals.SendSignalSpatial(Hit, SpatialValueKind.Length, new double[] { 7 })), "Send a length.");
+            yield return null;
+            Require(heard == 1, "One Boom: " + heard);
+            NoErrors();
+            Require(LiberaFxGlobals.TryGetProperty(Turn, out double[] read) && Same(read) && LiberaFxGlobals.TryGetProperty(Level, out float level) && level == 2.5f, "Read them back.");
+            Require(Ok(LiberaFxGlobals.ClearProperty(Turn)) && Ok(LiberaFxGlobals.ClearProperty(Level)), "Clear them.");
         }
 
         static IEnumerator<object> Handlers()

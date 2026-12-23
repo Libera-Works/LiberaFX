@@ -14,6 +14,7 @@ var TINT := id(0x13)
 var FRAME := id(0x14)
 var LEVEL := id(0x15)
 var ON := id(0x16)
+var TURN := id(0x17)
 var LIGHTNING := id(0x21)
 var HIT := id(0x22)
 var BOOM := id(0x31)
@@ -46,6 +47,7 @@ func run() -> void:
 	for each: bool in [false, true]:
 		together = each
 		every_type()
+		rotation_and_length()
 		await handlers()
 		await several_effects()
 		await frames_without_effects()
@@ -100,6 +102,38 @@ func every_type() -> void:
 		check(globals.clear_property(each) == 0, "clear")
 	check(globals.get_property(LEVEL) == 0.5, "the initial value again")
 	finish([effect])
+
+
+# #375: a rotation and a length, set, read back and read from an event; a Signal with a length.
+func rotation_and_length() -> void:
+	const ROTATION := 7
+	const LENGTH := 8
+	var turn := Quaternion.from_euler(Vector3(0.35, 0.6, 0.26))
+	var world := PackedFloat64Array([turn.x, turn.y, turn.z, turn.w])
+	check(globals.set_property_spatial(TURN, ROTATION, world) == 0 and globals.set_property_spatial(LEVEL, LENGTH, PackedFloat64Array([2.5])) == 0, "set a rotation and a length")
+	check(globals.set_property_spatial(TURN, 6, world) == INVALID_ARGUMENT and globals.set_property_spatial(TURN, 9, world) == INVALID_ARGUMENT, "no such kind")
+	var effect: Variant = effect_of()
+	var seen: Array = []
+	bind(BOOM, func(event: RefCounted) -> void: seen.append_array([event.values[0], event.get_property("LevelNow"), event.get_property("TurnNow")]))
+	step([effect])
+	check(globals.send_signal_spatial(HIT, LENGTH, PackedFloat64Array([7.0])) == 0, "send a length")
+	step([effect])
+	var inside := numbers(globals.get_property(TURN))
+	# The effect's Z points the other way: the turns about X and Y are the other way round there.
+	check(inside.size() == 4 and signf(inside[0] * inside[2]) != signf(turn.x * turn.z), "in the effect's axes: %s" % [inside])
+	check(same_turn(effect.convert_coordinates(inside, ROTATION, true), turn) and globals.get_property(LEVEL) == 2.5, "read them back: %s" % [inside])
+	if check(seen.size() == 3, "one Boom: %s" % [seen]):
+		check(seen[0] == 7.0 and seen[1] == 2.5 and same_turn(effect.convert_coordinates(numbers(seen[2]), ROTATION, true), turn), "from the event: %s" % [seen])
+	check(globals.clear_property(TURN) == 0 and globals.clear_property(LEVEL) == 0, "clear them")
+	finish([effect])
+
+
+func numbers(value: Variant) -> PackedFloat64Array:
+	return PackedFloat64Array([value.x, value.y, value.z, value.w]) if value is Vector4 else PackedFloat64Array(value)
+
+
+func same_turn(values: PackedFloat64Array, turn: Quaternion) -> bool:
+	return values.size() == 4 and absf(Quaternion(values[0], values[1], values[2], values[3]).dot(turn)) > 0.99999
 
 
 func handlers() -> void:
