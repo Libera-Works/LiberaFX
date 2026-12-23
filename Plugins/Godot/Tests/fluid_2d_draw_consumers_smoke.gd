@@ -11,7 +11,7 @@ func run() -> void:
 	var second: Variant = load_player(viewport)
 	first.set_process(false)
 	second.set_process(false)
-	for mode: String in ["generated-ribbon", "generated-material", "generated-material-dye", "generated-material-fields"]:
+	for mode: String in ["generated-ribbon", "generated-material", "generated-material-dye", "generated-material-fields", "generated-material-metaball"]:
 		if mode.begins_with("generated-material"):
 			var shader := Shader.new()
 			var decode := "value.rgb / max(value.a, .000001)" if mode.ends_with("-dye") else "value.rgb"
@@ -20,6 +20,8 @@ func run() -> void:
 				decode = "vec3(value.b)"
 				alpha = "clamp(value.b, 0., 1.)"
 			var coordinates := "UV" if mode == "generated-material" else "vec2(UV.x, 1.0 - UV.y)"
+			if mode.ends_with("-metaball"):
+				coordinates = "(SCREEN_UV - 0.5) * 4.0 + 0.5" # a metaball has no UV; the whole texture over the ball
 			shader.code = "shader_type spatial; render_mode unshaded, cull_disabled; uniform sampler2D FluidTexture; void fragment() { vec4 value = texture(FluidTexture, " + coordinates + "); ALBEDO = " + decode + "; ALPHA = " + alpha + "; }"
 			var material := ShaderMaterial.new()
 			material.shader = shader

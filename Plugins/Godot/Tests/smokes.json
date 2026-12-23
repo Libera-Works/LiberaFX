@@ -1865,6 +1865,10 @@
         {
           "from": "f2d/generated-material-fields.lfxp",
           "to": "generated-material-fields.lfxp"
+        },
+        {
+          "from": "f2d/generated-material-metaball.lfxp",
+          "to": "generated-material-metaball.lfxp"
         }
       ],
       "repoFiles": [

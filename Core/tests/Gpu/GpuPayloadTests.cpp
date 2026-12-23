@@ -878,6 +878,15 @@ void fluidRules()
         payload.generatedDrawBindings[0].output == GeneratedOutput::Color && payload.generatedDrawBindings[0].mainTexture);
     binding.programs = replace(binding.programs, R"("outputId":"ColorOutput")", R"("outputId":"DyeOutput")");
     rejects(binding, "main texture");
+    // A slot of an Engine Material: of a Model or Metaball renderer; the engines bind no other kind.
+    binding.programs = replace(binding.programs, R"("mainTexture":true,"name":"")", R"("mainTexture":false,"name":"FluidTexture")");
+    rejects(binding, "draw target");
+    for (const auto* kind : {"model", "metaball"})
+    {
+        auto material = binding;
+        material.render = replace(binding.render, R"("kind":"ribbon")", std::string(R"("kind":")") + kind + '"');
+        require(read(material, payload) == Result::Ok && payload.generatedDrawBindings.size() == 1 && !payload.generatedDrawBindings[0].mainTexture);
+    }
     // A generated texture slot reads a fluid of this scope (or of an ancestor scope), like a Field slot.
     {
         auto texture = withPrograms(R"("resources":[]})", R"("resources":[{"id":"t","kind":"Texture2D","register":0}]})");

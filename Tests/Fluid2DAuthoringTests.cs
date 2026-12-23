@@ -195,7 +195,7 @@ internal static class Fluid2DAuthoringTests
         RequireNewDirectory(directory);
         foreach (var mode in new[] { "fluid-only", "mixed", "nested", "odd-grid", "draw-matrix", "owner-matrix", "vorticity", "generated-output",
             "free-surface", "free-surface-source", "shallow-water", "shallow-water-source", "combustion", "cold-fuel", "combustion-oracle", "force-acceleration", "force-noise", "force-curl", "force-masked", "force-masked-empty",
-            "generated-ribbon", "generated-material", "generated-material-dye", "generated-material-fields", "generated-fields", "generated-mask" })
+            "generated-ribbon", "generated-material", "generated-material-dye", "generated-material-fields", "generated-material-metaball", "generated-fields", "generated-mask" })
         {
             var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
             GraphNodeViewModel? owner = null;
@@ -312,11 +312,11 @@ internal static class Fluid2DAuthoringTests
                     Action = "fluid-consumer-bind", GeneratedConsumer = new(card, "assetPath", "ColorOutput")
                 }], requireValid: true);
             }
-            // A Direct Draw Model card whose Engine Material samples the generated texture.
+            // A Direct Draw Model (or Metaball) card whose Engine Material samples the generated texture.
             GeneratedMaterialParts? generatedMaterial = null;
             if (mode.StartsWith("generated-material", StringComparison.Ordinal))
             {
-                generatedMaterial = CreateGeneratedMaterialDraw();
+                generatedMaterial = CreateGeneratedMaterialDraw(mode.EndsWith("-metaball", StringComparison.Ordinal));
                 GpuParticleEditorService.Apply(fluidGraph, fluid.Id, [new()
                 {
                     Action = "fluid-consumer-bind", GeneratedConsumer = new(generatedMaterial.Material.Id, generatedMaterial.ParameterId,
@@ -369,7 +369,7 @@ internal static class Fluid2DAuthoringTests
                 var drawId = model.GetProperty("nodeId").GetGuid();
                 Require(model.GetProperty("generatedTextures").EnumerateArray().Single().GetProperty("nodeId").GetGuid() == drawId &&
                     programs.RootElement.GetProperty("generatedDrawBindings").EnumerateArray().Single().GetProperty("nodeId").GetGuid() == drawId,
-                    "A Direct Draw Model card's Engine Material must receive the generated texture binding.");
+                    "A Direct Draw card's Engine Material must receive the generated texture binding.");
             }
             File.WriteAllBytes(Path.Combine(directory, mode + ".lfxp"), SpawnableGroupPackageBinary.Serialize(compiled));
             File.WriteAllBytes(Path.Combine(directory, mode + ".json"),
@@ -431,7 +431,7 @@ internal static class Fluid2DAuthoringTests
         IReadOnlyList<GraphNodeSnapshot> Nodes, IReadOnlyList<GraphConnectionSnapshot> Connections);
 
     // The engine smoke binds GeneratedMesh to a 100-unit plane and GeneratedMaterial to a material with FluidTexture.
-    private static GeneratedMaterialParts CreateGeneratedMaterialDraw()
+    private static GeneratedMaterialParts CreateGeneratedMaterialDraw(bool metaball)
     {
         GraphNodeSnapshot Node(string typeName, string name, IReadOnlyList<NodeParameterSnapshot>? parameters = null, GraphSnapshot? child = null)
         {
@@ -445,6 +445,17 @@ internal static class Fluid2DAuthoringTests
         var material = Node("EngineMaterial", "Generated material", [
             new("materialSchema", "string", JsonSerializer.SerializeToElement(schema)),
             new(texture.Id, "string", JsonSerializer.SerializeToElement(""))]);
+        if (metaball)
+        {
+            // One particle in the origin, a ball of 80 units.
+            var card = LiberaFx.Tests.ScopeDrawsFixture.Output(RenderGraphSchema.WithDefault(Node("CpuParticleMetaballRenderer", "Generated metaball", [
+                new("voxelSize", "float", JsonSerializer.SerializeToElement(4d))])), "radius",
+                Node("Float", "Radius", [new("value", "float", JsonSerializer.SerializeToElement(40d))]));
+            var (inputs, wires) = RendererInputs.Create(card);
+            var ball = Node(DirectDrawSchema.KindName, "Generated draw", child: new([card, .. inputs], wires));
+            return new(material, texture.Id, [material, ball],
+                [new(material.Id, ball.Id, RendererInputs.OuterPin(ball.ChildGraph, card.Id, "material")!, "value")]);
+        }
         var model = Node("EngineModel", "Generated mesh", [
             new("assetPath", "string", JsonSerializer.SerializeToElement("/Game/LiberaTests/GeneratedMesh.GeneratedMesh"))]);
         var draw = Node(DirectDrawSchema.KindName, "Generated draw",
