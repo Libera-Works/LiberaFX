@@ -59,7 +59,8 @@ auto operandOffset(std::uint32_t operand) noexcept -> std::uint32_t { return ope
 auto isConstant(std::uint32_t operand) noexcept -> bool { return (operand & gpu::kLbGpuConstantOperand) != 0; }
 
 // The register words a packet has written so far: each word knows the start and type of the value in it, so an
-// operand must name a value exactly as it was written (no stale, partial or never-written read).
+// operand must name a value exactly as it was written, or as a Float one lane of a Float2..4 that still stands there whole
+// (#395; no stale or never-written read).
 struct Words final {
     const std::uint8_t* constants = nullptr;
     std::uint32_t constantWords = 0, registerWords = 0;
@@ -70,6 +71,13 @@ struct Words final {
 
     static auto tag(std::uint32_t start, std::uint32_t type) noexcept -> std::uint32_t { return 0x80000000u | type << 24 | start; }
 
+    // write() clears every word of a value that is overwritten in part, so one word's tag speaks for the whole value.
+    static auto isVector(std::uint32_t tagged) noexcept -> bool
+    {
+        const auto type = (tagged >> 24) & 15u;
+        return tagged != 0 && type >= 4 && type <= 6;
+    }
+
     auto valid(std::uint32_t operand) const noexcept -> bool
     {
         if (operand == gpu::kLbGpuNoOperand) return false;
@@ -78,6 +86,7 @@ struct Words final {
         const auto count = lanes(type);
         if (isConstant(operand)) return std::uint64_t{offset} + count <= constantWords;
         if (std::uint64_t{offset} + count > registerWords) return false;
+        if (type == 0 && isVector(tags[offset])) return true;
         for (auto k = 0u; k < count; ++k)
             if (tags[offset + k] != tag(offset, type)) return false;
         return true;

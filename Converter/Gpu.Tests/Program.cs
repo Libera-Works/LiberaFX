@@ -340,6 +340,7 @@ internal static partial class Program
             RunResourcePlanTests();
             RunFieldContractTests();
             RunFieldSamplingTests();
+            PacketPassTests.Run();
             if (args.Length == 2 && args[0] == "--export-fluid")
             {
                 ExportFluid2D(args[1]);

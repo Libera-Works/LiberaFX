@@ -199,7 +199,7 @@ public sealed class CompiledRegisterKernel
         RegisterCount = registerCount;
         Instructions = Array.AsReadOnly(compact); Mappings = Array.AsReadOnly(compactMappings);
         CurveTables = encoding.CurveTables.AsReadOnly();
-        Encoded = new GpuEncodedKernel(Instructions, CurveTables);
+        Encoded = GpuEncodedKernel.Create(Instructions, CurveTables);
     }
 
     /// <summary>

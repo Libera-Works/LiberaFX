@@ -834,6 +834,11 @@ This fixes the open details of the two sections above. It is built in two parts 
   reads the type of another instruction any more.
 - **Op 0 (Constant) is gone.** Every constant is a pool reference in the operand that uses it, so a Curve's 50
   constant instructions disappear. Equal constants share pool words (exact bits).
+- **A lane needs no instruction** (#395): a Component becomes a Float operand that names the lane's word inside the vector, in
+  a register or in the pool. The vector lives until its last lane is read. Only a kernel that would pass 512 words that way
+  copies its lanes with op 17 instead.
+- **Unread values are left out** (#395): a node that no write and no Emit Event needs gets no instruction, whatever it reads.
+  The checks see it before, and the resource lists are made after.
 - **Float4 immediates** (Flow Map bounds, Field default value, Scene Depth thickness, Point Set stream and sweep
   duration) are a Float4 constant in operand d of ops 41, 52, 53, 55, 56 and 57 (none of them reads a register d).
 - **Registers:** a `uint` buffer, word-major: `Registers[word × Capacity + particle]`, where `Capacity` is the
@@ -847,8 +852,8 @@ This fixes the open details of the two sections above. It is built in two parts 
   `DeviceMemoryBarrier()` is removed from all four interpreters (particle, Render Graph, Custom Topology, Topology
   Render).
 - **Core validation** (`LbGpuPayloadPacket.cpp`) follows the words: it tags each register word with the type and
-  start of the value written there, and an operand must name a word whose tag has its type and start (so a stale,
-  partial or never-written read fails). Constant operands must fit the pool; Fbm/Turbulence/Curl octaves and gain
+  start of the value written there, and an operand must name a word whose tag has its type and start, or, as a Float, one
+  word of a Float2..4 (#395). So a stale or never-written read fails, also one past the vector's end or inside another type. Constant operands must fit the pool; Fbm/Turbulence/Curl octaves and gain
   must be pool constants inside their ranges as before.
 - **Engines** change only the register buffer: element size 4 (UE `CreateStructuredDesc(4, …)`, Unity
   `ComputeBuffer(n, 4)`, Godot bytes), count `capacity × words`.

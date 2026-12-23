@@ -12,6 +12,7 @@ public sealed class GpuEncodedKernel
     public const int InstructionWords = 8;
     public const uint NoOperand = uint.MaxValue;
     public const uint ConstantBit = 0x8000_0000u;
+    private const uint OffsetBits = 0xff_ffffu;
     /// <summary>The register file of one kernel: 512 words (2 KiB) per particle, limit gpu-registers.</summary>
     public const uint MaxRegisterWords = 512;
 
@@ -36,7 +37,19 @@ public sealed class GpuEncodedKernel
         _ => false
     };
 
-    internal GpuEncodedKernel(IReadOnlyList<GpuInstruction> ssa, IReadOnlyList<GpuCurveTable>? curveTables = null)
+    /// <summary>
+    /// The packet of a kernel. A Component needs no instruction: the operand that reads it names the lane's word in the vector (#395). The
+    /// vector then lives until its last lane is read; a kernel that does not fit in the registers that way copies its lanes as before.
+    /// </summary>
+    internal static GpuEncodedKernel Create(IReadOnlyList<GpuInstruction> ssa, IReadOnlyList<GpuCurveTable>? curveTables = null)
+    {
+        var direct = new GpuEncodedKernel(ssa, curveTables, true);
+        if (direct.RegisterWords <= MaxRegisterWords) return direct;
+        var copied = new GpuEncodedKernel(ssa, curveTables, false);
+        return copied.RegisterWords < direct.RegisterWords ? copied : direct;
+    }
+
+    internal GpuEncodedKernel(IReadOnlyList<GpuInstruction> ssa, IReadOnlyList<GpuCurveTable>? curveTables, bool readLanes)
     {
         var constants = new List<uint>();
         var pool = new Dictionary<string, uint>(StringComparer.Ordinal);
@@ -54,12 +67,17 @@ public sealed class GpuEncodedKernel
                 .Take((int)Lanes(instruction.Type)).Select(BitConverter.SingleToUInt32Bits).ToArray()
             : [instruction.Integer0];
 
-        // The SSA register r is written by instruction r (the stores follow).
+        // The SSA register r is written by instruction r (the stores follow). holder[r] is the register whose words hold its value.
+        bool IsLane(GpuInstruction instruction) => readLanes && instruction.Opcode == GpuInstructionOpcode.Component;
+        var holder = new int[ssa.Count];
         var lastUse = new int[ssa.Count];
         Array.Fill(lastUse, -1);
         for (var i = 0; i < ssa.Count; i++)
-            foreach (var register in Reads(ssa[i]))
-                lastUse[register] = Math.Max(lastUse[register], i);
+        {
+            holder[i] = IsLane(ssa[i]) ? holder[ssa[i].A] : i;
+            if (holder[i] != i) continue;
+            foreach (var register in Reads(ssa[i])) lastUse[holder[register]] = i;
+        }
 
         var operand = new uint[ssa.Count];
         // Grows past MaxRegisterWords on purpose: GpuProgramBudget reports the excess with the kernel id.
@@ -73,6 +91,11 @@ public sealed class GpuEncodedKernel
             if (instruction.Opcode == GpuInstructionOpcode.Constant)
             {
                 operand[i] = Operand(Pool(ConstantWords(instruction)), instruction.Type, true);
+                continue;
+            }
+            if (IsLane(instruction))
+            {
+                operand[i] = Operand((operand[instruction.A] & OffsetBits) + instruction.Aux, instruction.Type, IsConstant(operand[instruction.A]));
                 continue;
             }
             uint Ref(uint register) => register == CompiledRegisterKernel.MissingRegister ? NoOperand : operand[register];
@@ -89,7 +112,7 @@ public sealed class GpuEncodedKernel
             }
             else d = Ref(instruction.D);
             // Free the words of operands read for the last time: the result may take them.
-            foreach (var register in Reads(instruction))
+            foreach (var register in Reads(instruction).Select(register => holder[register]))
                 if (lastUse[register] == i && !IsConstant(operand[register])) Release(free, operand[register]);
             var destination = NoOperand;
             if (instruction.Destination != CompiledRegisterKernel.MissingRegister)
@@ -142,7 +165,7 @@ public sealed class GpuEncodedKernel
 
     private static void Release(List<bool> free, uint operand)
     {
-        var offset = operand & 0xff_ffffu;
+        var offset = operand & OffsetBits;
         var lanes = Lanes((GpuType)((operand >> 24) & 15u));
         for (var k = 0u; k < lanes; k++) free[(int)(offset + k)] = true;
     }

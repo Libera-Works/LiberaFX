@@ -309,6 +309,26 @@ void packets()
     instruction(0, 3, 5, 2, float3Constant, float3Constant, none); // misaligned Float3
     require(validWords() == Result::InvalidBinary);
 
+    // #395: a Float operand may name one lane of a vector, and nothing else inside another value.
+    instruction(0, 3, 5, 4, float3Constant, float3Constant, none); // Float3 at words 4..6
+    const auto reads = [&](std::uint32_t operand, std::uint32_t type) {
+        instruction(1, 3, 0, 3, floatConstant, floatConstant, none);
+        instruction(2, 3, type, 0, operand, operand, none);
+        return validWords();
+    };
+    for (const auto lane : {4u, 5u, 6u}) require(reads(lane, 0) == Result::Ok);
+    require(reads(7u, 0) == Result::InvalidBinary);            // past its end
+    require(reads(8u, 0) == Result::InvalidBinary);            // past the registers
+    require(reads(4u | 4u << 24, 4) == Result::InvalidBinary); // two of its lanes
+    require(reads(5u | 1u << 24, 1) == Result::InvalidBinary); // a lane as an Int
+    instruction(1, 3, 0, 5, floatConstant, floatConstant, none);
+    instruction(2, 3, 0, 0, 6u, 6u, none); // a lane of a vector that was overwritten in part
+    require(validWords() == Result::InvalidBinary && message.find("stale") != std::string::npos);
+    instruction(0, 3, 1, 4, floatConstant | 1u << 24, floatConstant | 1u << 24, none); // an Int at word 4 is no Float
+    instruction(1, 3, 0, 3, floatConstant, floatConstant, none);
+    instruction(2, 3, 0, 0, 4u, 4u, none);
+    require(validWords() == Result::InvalidBinary);
+
     // Read Point Attributes at a Float4 location: the built-in attributes have one type each, a user attribute (8..23, or
     // 0xffff when no set has it) is Float..Float4, bone indices and weights (24, 25) are Float4.
     auto read = kernel(spawnKernel, 0);
