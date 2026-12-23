@@ -760,6 +760,18 @@ internal static class Program
             LiberaFx.Tests.ShapeCardTests.Run(args.Length > 1 ? args[1] : null);
             return;
         }
+        if (args is ["--text-points"] or ["--text-points", _])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.TextPointTests.Run(args.Length > 1 ? args[1] : null);
+            return;
+        }
+        if (args is ["--text-default-fixture", var textNodeFile])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.TextPointTests.WriteDefault(textNodeFile);
+            return;
+        }
         if (args is ["--emit-shapes"] or ["--emit-shapes", _])
         {
             InitializeIsolatedUi();

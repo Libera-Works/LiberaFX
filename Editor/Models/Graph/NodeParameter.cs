@@ -54,7 +54,7 @@ public static class NodeParameter
             value.GetString()!.Length <= ProceduralResourceSchema.MaximumRecipeCharacters;
         if (type == BakedDataType)
         {
-            // #110: a base64 LFBK (validated in full at compile); empty means not baked yet.
+            // #110: a base64 LFBK, #116: the letters of a Text (validated in full at compile); empty means there is none yet.
             if (value.ValueKind != JsonValueKind.String) return false;
             var text = value.GetString()!;
             return text.Length == 0 || (text.Length <= MaximumBakedDataCharacters && text.Length % 4 == 0);

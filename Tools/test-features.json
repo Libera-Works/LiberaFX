@@ -2011,6 +2011,35 @@
       }
     },
     {
+      "id": "text-points",
+      "title": "Text as points",
+      "group": "geometry",
+      "summary": "#116: letters of a font as closed Bezier curves in a Text card, their points and attributes, the dialog, the sample.",
+      "paths": [
+        "docs/design/text-points.md",
+        "Converter/Cpu/TextCurves.cs",
+        "Converter/Cpu/TextLetterPoints.cs",
+        "Converter/Cpu/TextPointSource.cs",
+        "Editor/Services/PointSets/TextFonts.cs",
+        "Editor/Services/PointSets/TextOutlines.cs",
+        "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Text.cs",
+        "Editor/Views/PointSets/Text*.cs",
+        "Editor/Assets/Nodes/PointSetText.json",
+        "Editor/Services/Samples/ParticleSamples.Text.cs",
+        "Editor/Assets/Samples/CpuTextBurst.lfxproj",
+        "Tests/TextPointTests.cs",
+        "Tests/PointSetCompilationTests.Text.cs"
+      ],
+      "dependsOn": ["point-sets"],
+      "ui": ["--text-points"],
+      "tests": {
+        "dotnet": ["--text-points", "--particle-samples", "--emit-shapes"],
+        "unreal": ["Libera.Runtime.EmitFromShape"],
+        "godot": ["emit_from_shape_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaEmitFromShapeVerification.Run"]
+      }
+    },
+    {
       "id": "shared-point-sets",
       "title": "Shared Point Sets",
       "group": "geometry",
@@ -6344,6 +6373,7 @@
     {"kind": "dotnet", "name": "--card-sizes", "reason": "tool (one quarter of the card size check, which --authoring-batch runs whole)"},
     {"kind": "dotnet", "name": "--show-graph", "reason": "tool (draws one graph in the editor view)"},
     {"kind": "dotnet", "name": "--past-assets-update", "reason": "rewrites Tests/PastAssets expectations (intentional changes only)"},
+    {"kind": "dotnet", "name": "--text-default-fixture", "reason": "fixture writer (the letters of a new Text card)"},
     {"kind": "dotnet", "name": "--past-assets-freeze", "reason": "fixture writer (freezes new past assets)"},
     {"kind": "dotnet", "name": "--write-authoring-samples", "reason": "fixture writer (sample output)"},
     {"kind": "dotnet", "name": "--fireworks-save-sample", "reason": "fixture writer (sample output)"},

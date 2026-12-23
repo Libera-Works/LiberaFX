@@ -134,6 +134,7 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c4e")] = "PointSetConstraintShape",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c70")] = "PointSetTexture",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c71")] = "PointSetFile",
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c72")] = "PointSetText",
         [GraphLayers.ParticleTopologyLayerTypeId] = GraphLayers.ParticleTopologyLayerKind,
         [GraphLayers.ParticleConstraintLayerTypeId] = GraphLayers.ParticleConstraintLayerKind,
         [GraphLayers.LocalFieldLayerTypeId] = GraphLayers.LocalFieldLayerKind,

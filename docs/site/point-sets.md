@@ -29,6 +29,7 @@ The points come from the node wired into the Point Set Output's **Source**:
 | **Procedural Model** | A shape made in the editor (sphere, torus, knot…). |
 | **Procedural Spline** | A curve made in the editor; see [Use a curve](#use-a-curve). |
 | **Point File** | The points of an OBJ or PLY file: a model or a scanned cloud; see [Use the points of a file](#point-files). |
+| **Text** | The letters of a text; see [Particles form words](#text). |
 | **Engine Mesh** / **Skeletal Mesh** | A static or skinned mesh of the game engine; see [Use engine meshes](#use-engine-meshes). |
 | **Engine Spline** | Splines of the game engine, by slot; see [Curves from the engine](#curves-from-the-engine). |
 | **External Points** | Any list of points the game sends, by slot (enemies, hits, waypoints), without triangles; see [Points from the game](#points-from-the-game). |
@@ -437,6 +438,44 @@ What comes along:
 **The points are stored in the project.** The exported effect, another PC and the game do not need the file. When the file changes, the status line says so and the effect stays as it is until you press **Read Again**. Changing a setting reads the file again, so the file must be there for that. Undo brings the setting and its points back together.
 
 At most 256 MB of file, 8,000,000 points of a cloud, 1,000,000 points and 2,000,000 triangles of a model are read. A Point File cannot be used with **Inside**, like every other model that was not made in the editor.
+
+## Particles form words {#text}
+
+**Text** turns letters into points. Open `Assets/Samples/CpuTextBurst.lfxproj` and play: the word gathers, stands, and bursts letter by letter.
+
+1. Open the **Attribute Graph** card and choose **Add Node → Text**.
+2. Type the text and choose a **Font**: one that is installed, or a file with **Choose a font file...**. The dialog draws the letters. If the font lacks a letter, the dialog names it; open **Second font** and choose a font that has it.
+3. Press **OK**, and wire the card into a **Point Set Output**. **Edit text...** on the card opens the dialog again.
+4. For one particle for each point, use **Point Set Count**, as in [One particle per point](#one-particle-per-point).
+
+[![The Text dialog: the font list, the text, the letters and what the font says about its licence](images/editor/text-dialog-en.png)](images/editor/text-dialog-en.png)
+
+The card keeps the letters as curves. So the project opens on a PC without the font, and the exported effect holds only points. A new letter needs the font again.
+
+**The licence of the font is yours to check.** The dialog shows the maker and the licence text that the font file carries. Check that your licence allows use in games.
+
+| On the card | What it does |
+| --- | --- |
+| **Size** | The size of the letters in metres |
+| **Letter spacing** / **Line spacing** | The space after each letter, and between two lines, as a part of the size |
+| **Align** | Left: the text starts at the origin. Center, Right: its middle or its end is there |
+| **Points** | **Outline**, **Fill** (inside the letters), or both |
+| **Spacing** | The distance between two points in metres. Smaller gives more points; at most 65,536 |
+
+Each point also carries attributes for **Read Point Attribute**:
+
+| Attribute | Type | What it is |
+| --- | --- | --- |
+| `Letter` | Float | The number of the letter, from 0. Spaces are not counted |
+| `Line` | Float | The number of the line, from 0 |
+| `LetterPlace` | Float2 | The place inside the letter, 0 to 1 from left to right and from bottom to top |
+| `LetterCenter` | Float3 | The middle of the letter |
+| `Outline` | Float | The number of the closed curve; -1 inside the letter. Parts of a letter that overlap in the font are joined to one outline |
+| `Along` | Float | How far along its curve, 0 to 1 |
+
+`Letter` as a delay makes one letter come after the other. Position minus `LetterCenter` is the way out of the letter. **UV0** goes from left to right and from top to bottom over the whole text.
+
+Not possible yet: scripts whose letters join (such as Arabic), vertical writing, and a text that the game changes while it runs.
 
 ## Points from the game
 

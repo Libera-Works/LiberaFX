@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c72",
+  "namespace": "LiberaFx",
+  "kind": "PointSetText",
+  "name": "Text",
+  "displayNameKey": "PointSet.Node.Text",
+  "descriptionKey": "PointSet.Help.Text",
+  "group": "Point Sets",
+  "groupNameKey": "PointSet.Group",
+  "portType": "Model",
+  "portCategory": "Parameter",
+  "places": {
+    "attribute": "usable"
+  },
+  "outputPorts": [
+    {
+      "id": "points",
+      "name": "Points",
+      "portType": "Model",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Points"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "text",
+      "name": "Text",
+      "displayNameKey": "Text.Text",
+      "type": "string",
+      "defaultValue": "LIBERA"
+    },
+    {
+      "id": "font",
+      "name": "Font",
+      "displayNameKey": "Text.Font",
+      "type": "string",
+      "defaultValue": "",
+      "hidden": true
+    },
+    {
+      "id": "secondFont",
+      "name": "Second font",
+      "displayNameKey": "Text.SecondFont",
+      "type": "string",
+      "defaultValue": "",
+      "hidden": true
+    },
+    {
+      "id": "weight",
+      "name": "Weight",
+      "displayNameKey": "Text.Weight",
+      "type": "int",
+      "defaultValue": 700,
+      "hidden": true
+    },
+    {
+      "id": "curves",
+      "name": "Letters",
+      "displayNameKey": "Text.Curves",
+      "type": "bakedData",
+      "defaultValue": "TEZUQwIMTElCRVJBAAD4CsYuAgpJbnRlcghyc21zoAJUaGlzIEZvbnQgU29mdHdhcmUgaXMgbGljZW5zZWQgdW5kZXIgdGhlIFNJTCBPcGVuIEZvbnQgTGljZW5zZSwgVmVyc2lvbiAxLjEuIFRoaXMgbGljZW5zZSBpcyBhdmFpbGFibGUgd2l0aCBhIEZBUSBhdDogaHR0cDovL3NjcmlwdHMuc2lsLm9yZy9PRkw0aHR0cDovL3NjcmlwdHMuc2lsLm9yZy9PRkwMAkwAqCQCDACGBAAAAMYuAOwJAAAAtyYA+hMAAACNCAJJAPoRAggA8g3GLgAAxS4A6wkAAADGLgJCAKYqBiAAhgQAAADGLgTSEgC2AwAGyAjDAaMCggGkAoEBBpQFmQSTAeYBlAHlAQbeAZkGAKwCAOcBBosB4wRcsAFdrwEG/QKtA6IBcKEBbwKpBO0BzgEwBAA54gEJBv4EvwHHAXbGAXUG5APvA3vUAXzTAQa6AfUFAKYCALsCBukBywacAfYBmwH3AQaxBckEsAKOAbECjwEC5QjXAb4DABAA8g2GCASCCADgAgAGgAbKAZ8BhQGiAYYBBvIBnAQA4QEApAEGd7QDUH1NfgbRAqgCkgFHkQFIAokEbMoBAACfCAAQAPINiBsEpgcArAEABswDXIUBO4gBPgbAAoQCTW9OcgZ2lgMAnQEA1gEG4wGIBJgBgwGXAYQBAocFxgGYAgAAuwcAAkUAmicCGACGBAAAAMYuAK4fAAAAjQgAwRUAAACLCwD0EwAAAI0IAPMTAAAAjwsAzhUAAACNCAJSAIAqBBwAhgQAAADGLgSuEgDCAwAGggnvAb8CoAG+Ap8BBtoFpQWnAaQCqAGjAgb8AYMIAIoDAIsDBv8B+weqAZwCqwGbAgbjBY0FwgKYAREHAjcXEggA8AmJEgDtCgAA6QjAEACVBwAAAL8QEgTIFLQY8gEABtgEZJ8BQaABQgbkAqgCTYMBToQBBnbsAwDDAQDGAQZ19ANOhwFNiAEG5QK2AqABRZ8BRgLbBGr0AQAAzwYAAACLDgJBAO4vBBAAiAwAAMUKAACKEMYuANYMAACGEMUuAMUKAAC3A84KAOcQAAgAjhj0IwAtAADdBc0RAOgLAAIMAAIEBggK",
+      "hidden": true
+    },
+    {
+      "id": "size",
+      "name": "Size",
+      "displayNameKey": "Text.Size",
+      "type": "float",
+      "defaultValue": 1
+    },
+    {
+      "id": "letterSpacing",
+      "name": "Letter spacing",
+      "displayNameKey": "Text.LetterSpacing",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "lineSpacing",
+      "name": "Line spacing",
+      "displayNameKey": "Text.LineSpacing",
+      "type": "float",
+      "defaultValue": 1.2
+    },
+    {
+      "id": "align",
+      "name": "Align",
+      "displayNameKey": "Text.Align",
+      "type": "string",
+      "defaultValue": "center",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "left",
+            "name": "Left",
+            "displayNameKey": "Text.Align.Left"
+          },
+          {
+            "value": "center",
+            "name": "Center",
+            "displayNameKey": "Text.Align.Center"
+          },
+          {
+            "value": "right",
+            "name": "Right",
+            "displayNameKey": "Text.Align.Right"
+          }
+        ]
+      }
+    },
+    {
+      "id": "points",
+      "name": "Points",
+      "displayNameKey": "Text.Points",
+      "type": "string",
+      "defaultValue": "both",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "outline",
+            "name": "Outline",
+            "displayNameKey": "Text.Points.Outline"
+          },
+          {
+            "value": "fill",
+            "name": "Fill",
+            "displayNameKey": "Text.Points.Fill"
+          },
+          {
+            "value": "both",
+            "name": "Outline and Fill",
+            "displayNameKey": "Text.Points.Both"
+          }
+        ]
+      }
+    },
+    {
+      "id": "spacing",
+      "name": "Spacing",
+      "displayNameKey": "Text.Spacing",
+      "type": "float",
+      "defaultValue": 0.03
+    }
+  ]
+}

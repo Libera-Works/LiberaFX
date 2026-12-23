@@ -20,7 +20,7 @@ public static partial class ParticleSamples
             "CpuConstraintRope", "CpuConstraintCloth", ClothOnBallName, RubberBandName, "CpuMetaball", "GpuMetaball", "DirectMetaball", "HitFlash", PointFileName,
             "DistortionShockwave", "DistortionTrailFade", RibbonFacingName,
             "CpuEventRainSplash", PointSetFireworksName, "GpuFireworks",
-            CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, GpuCameraDustAhead,
+            CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, GpuCameraDustAhead, TextBurstName,
             .. GlowTrailNames, .. ReferenceNames, .. CollideNames, CpuDriftHome, GpuDecalSplats, GpuStandardModules,
             ElementHitsName, BulletHellName, PetalsName, TornadoName, VineName, SplineBeamName, RibbonDustName, PointSetBandName, DroneShowName, DroneShowBreakName, HitMarkName, HitMarkFireName, HitMarkCriticalName, HitShieldName, DarkFlameName, ToonFlameName, OneByOneName];
 
@@ -49,6 +49,7 @@ public static partial class ParticleSamples
         if (name == HitMarkFireName) return HitMarkFire();
         if (name == HitMarkCriticalName) return HitMarkCritical();
         if (name == HitShieldName) return HitShield(); // #348
+        if (name == TextBurstName) return TextBurst(); // #116
         if (name is DroneShowName or DroneShowBreakName) return DroneShow(name == DroneShowBreakName);
         if (name is CameraRainVolume or CameraSnowFollow or CameraDustAhead) return Weather(name);
         if (name is GpuCameraSnowFollow or GpuCameraDustAhead) return WeatherGpu(name);

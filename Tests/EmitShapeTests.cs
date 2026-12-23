@@ -93,10 +93,12 @@ internal static partial class EmitShapeTests
         return node with { ChildGraph = ProceduralGeometryGraph.FromRecipe(recipe, node.Id) };
     }
 
-    private static GraphSnapshot Shapes(params GraphNodeSnapshot[] shapes)
+    private static GraphSnapshot Shapes(params GraphNodeSnapshot[] shapes) => Shapes(new GraphSnapshot(shapes, []));
+
+    private static GraphSnapshot Shapes(GraphSnapshot shapes)
     {
         var root = GraphLayers.Ensure(new GraphSnapshot([], []), GraphLayer.Attribute, out var layer);
-        return root with { Nodes = [.. root.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = new(shapes, []) } : node)] };
+        return root with { Nodes = [.. root.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = shapes } : node)] };
     }
 
     private static GraphNodeSnapshot Node(string kind, params (string Id, string Type, object Value)[] values)
@@ -112,6 +114,9 @@ internal static partial class EmitShapeTests
     // CpuFountain with a Spawn that takes Position and Velocity from the first node's first two outputs. The normal is the
     // colour too: a particle snapshot has no velocity.
     private static GraphSnapshot Scene(GraphNodeSnapshot[] shapes, GraphNodeSnapshot emitter, string position = "position", string normal = "normal",
+        GraphNodeSnapshot[]? more = null, GraphConnectionSnapshot[]? wires = null) => Scene(new GraphSnapshot(shapes, []), emitter, position, normal, more, wires);
+
+    private static GraphSnapshot Scene(GraphSnapshot shapes, GraphNodeSnapshot emitter, string position = "position", string normal = "normal",
         GraphNodeSnapshot[]? more = null, GraphConnectionSnapshot[]? wires = null)
     {
         var sample = ParticleSamples.Create("CpuFountain");

@@ -63,7 +63,7 @@ public sealed class ParameterEditorHost : ContentControl
                 ? pluginService.CreateNamedEditor(editorKind["inspector:".Length..], parameter.Type, parameter)
                 : InspectorEditors.CreateNamedEditor(parameter, editorKind);
         _pluginEditor = custom as InspectorEditorHost;
-        var editor = custom ?? (parameter.CreateEmitShapeEditor() is { } emit ? emit : editorKind == "choices" ? CreateChoiceEditor(parameter) :
+        var editor = custom ?? (parameter.CreateEmitShapeEditor() is { } emit ? emit : parameter.CreateTextCardEditor() is { } card ? card : editorKind == "choices" ? CreateChoiceEditor(parameter) :
             editorKind == "pictures" ? LiberaFx.Views.Procedural.NoiseCardTools.KindEditor(parameter) :
             editorKind == "font" ? CreateFontEditor(parameter) :
             editorKind == "slider" ? CreateSlider(parameter) : CreateStandard(parameter));

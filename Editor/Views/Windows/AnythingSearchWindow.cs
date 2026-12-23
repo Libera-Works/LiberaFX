@@ -163,7 +163,8 @@ public sealed class AnythingSearchWindow : Window
             yield return Item("create/" + entry.DragIdentifier, "Search.CreateNode", entry.Name, entry.Group,
                 () =>
                 {
-                    editing.CreateNode(definition.Kind, 100, 100, entry.IsPolymorphic);
+                    if (GraphWorkspaceViewModel.IsText(definition.Kind)) PointSets.TextEditorWindow.Add(null, editing, 100, 100); // #116
+                    else editing.CreateNode(definition.Kind, 100, 100, entry.IsPolymorphic);
                 }, $"{entry.SearchTerms} {entry.OriginalName} {entry.KindName} {entry.QualifiedName} {entry.Namespace}") with { IsFavorite = entry.IsFavorite };
         }
         foreach (var command in main.Extensions.Commands.ToArray())

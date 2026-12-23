@@ -92,6 +92,10 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     public NodeParameterEditorDefinition? Editor => _definition.Editor;
     public IReadOnlyList<NodeParameterChoice> StringChoices => IsVariableChoice ? VariableChoices() : IsAttributeChoice ? AttributeChoices() : IsTopologyChoice ? TopologyChoices() : IsFieldChoice ? FieldChoices() : IsPointSetChoice ? PointSetChoices() : IsEventSourceChoice ? EventSourceChoices() : (_definition.Editor?.Choices ?? [])
         .Select(choice => choice with { Name = LocalizationService.Shared.GetOrDefault(choice.DisplayNameKey, choice.Name) }).ToArray();
+    /// <summary>The text of a Text card (#116) is edited in its dialog; null for every other parameter.</summary>
+    internal LiberaFx.Views.PointSets.TextCardEditor? CreateTextCardEditor() => _exposed is null && GraphWorkspaceViewModel.IsText(_node.BaseDefinition.Kind) &&
+        Id == LiberaFx.Converter.Cpu.TextPointSource.TextParameter ? new(_graph, _node) : null;
+
     /// <summary>The Shape and the Pick of Emit from Shape (#192) have an editor of their own; null for every other parameter.</summary>
     internal LiberaFx.Views.Graph.EmitShapeEditor? CreateEmitShapeEditor()
     {

@@ -18,11 +18,12 @@ namespace LiberaFx.Views.Graph;
 // Point Set, the shape, its size, segments and modifiers, a picture and what the shape can do. The rest is in its graph.
 public sealed partial class LayerFlowView
 {
-    private const double ShapeCardHeight = 284, InputHeight = 26;
+    private const double ShapeCardHeight = 284, TextCardHeight = 186, InputHeight = 26;
 
     private static bool IsShape(GraphNodeViewModel node) => ProceduralResourceSchema.Name(node.Definition.Kind) == "ProceduralModel";
 
-    private double HeightOf(GraphNodeViewModel node) => _graph?.IsAttributeLayer == true && IsShape(node) ? ShapeCardHeight : CardHeight;
+    private double HeightOf(GraphNodeViewModel node) => _graph?.IsAttributeLayer != true ? CardHeight :
+        IsShape(node) ? ShapeCardHeight : GraphWorkspaceViewModel.IsText(node.Definition.Kind) ? TextCardHeight : CardHeight;
 
     /// <summary>The name of a shape as the cards and menus say it: a Disk is a Circle here.</summary>
     internal static string ShapeText(string shape) => LocalizationService.Shared.Get(shape == "Disk" ? "Layers.Shape.Circle" : "Procedural.Shape." + shape);

@@ -10,17 +10,17 @@ internal static partial class EmitShapeTests
 {
     /// <summary>
     /// Engine fixtures (#192): particles that stand where Emit from Shape puts them on a sphere of radius 1, from its surface
-    /// (a Point Set) and from its inside (the formula, and, for a sphere with a twist, the Point Set with weights by volume). emit-shape-*.lfxp: CPU particles, their system
+    /// (a Point Set) and from its inside (the formula, and, for a sphere with a twist, the Point Set with weights by volume); and on the points of a text (#116). emit-shape-*.lfxp: CPU particles, their system
     /// (each effect has its own) in emit-shape-*.node.txt;
     /// gpu-emit-shape-*.lfxp: 64 GPU particles of a Spawn step with that shape. Unity binds their node
     /// by the id in gpu-emit-shape-*.node.txt. Read by emit_from_shape_smoke.gd, Unreal's Libera.Runtime.EmitFromShape and Unity's LiberaEmitFromShapeVerification.
     /// </summary>
     public static void WriteFixtures(string directory)
     {
-        foreach (var (name, pick) in new[] { ("surface", "surface"), ("inside", "inside"), ("solid", "inside") })
+        foreach (var (name, pick) in new[] { ("surface", "surface"), ("inside", "inside"), ("solid", "inside"), ("text", "points") })
         {
-            var ball = Ball(name == "solid");
-            var cpu = Still(Scene([ball], FromShape("Ball", pick, follow: true)));
+            var shapes = name == "text" ? Word() : new GraphSnapshot([Ball(name == "solid")], []);
+            var cpu = Still(Scene(shapes, FromShape("Ball", pick, follow: true)));
             File.WriteAllBytes(Path.Combine(directory, $"emit-shape-{name}.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(cpu)));
             File.WriteAllText(Path.Combine(directory, $"emit-shape-{name}.node.txt"), cpu.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id.ToString("D"));
             var gpu = PointSetGpuTests.Graph("""
@@ -34,7 +34,7 @@ internal static partial class EmitShapeTests
             {
                 Nodes = [.. gpu.Nodes.Select(node =>
                 {
-                    if (node.Kind == GraphLayers.AttributeKind) return node with { ChildGraph = new([ball], []) };
+                    if (node.Kind == GraphLayers.AttributeKind) return node with { ChildGraph = shapes };
                     var state = GpuParticleEditorService.ReadState(node);
                     return GpuParticleEditorService.WithState(node, state with
                     {
@@ -48,6 +48,14 @@ internal static partial class EmitShapeTests
             File.WriteAllBytes(Path.Combine(directory, $"gpu-emit-shape-{name}.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(gpu)));
             File.WriteAllText(Path.Combine(directory, $"gpu-emit-shape-{name}.node.txt"), gpu.Nodes.Single(node => node.KindDomain == "GpuParticle").Id.ToString("D"));
         }
+    }
+
+    // #116: the start text of a Text card, about 1.9 m wide, under the name that the emitters ask for.
+    private static GraphSnapshot Word()
+    {
+        var text = Node(TextPointSource.TextKind, ("size", "float", .45), ("spacing", "float", .03));
+        var output = Node(PointSetTable.OutputKind, ("name", "string", "Ball"));
+        return new([text, output], [new(text.Id, output.Id, "model", "points")]);
     }
 
     // A twist about its axis leaves a sphere as it is, but no formula stands for it any more.
@@ -86,5 +94,8 @@ internal static partial class EmitShapeTests
             Require(radii.Length >= 64 && radii.All(radius => radius < 1.01) && (pick == "surface" ? radii.All(radius => radius > .94) : radii.Count(radius => radius < .7) is var inner && inner > radii.Length / 5 && inner < radii.Length / 2),
                 $"{pick}: {radii.Length} particles between {radii.DefaultIfEmpty().Min()} and {radii.DefaultIfEmpty().Max()}.");
         }
+        var word = native.Particles(Still(Scene(Word(), FromShape("Ball", "points", follow: true))), 1.0 / 60);
+        Require(word.Length >= 64 && word.All(p => Math.Abs(p[0]) < 1.05 && Math.Abs(p[1]) < .2 && Math.Abs(p[2]) < .001) && word.Max(p => p[0]) > .7 && word.Min(p => p[0]) < -.7,
+            $"text: {word.Length} particles on a flat word.");
     }
 }

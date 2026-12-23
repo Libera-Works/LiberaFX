@@ -65,7 +65,8 @@ public static class BakedPointSources
 {
     public static IReadOnlyList<IBakedPointSource> All { get; } =
     [
-        new Services.PointSets.Files.PointFileCard()
+        new Services.PointSets.Files.PointFileCard(),
+        TextPointSource.Instance
     ];
 
     public static IBakedPointSource? Find(string kind) => All.FirstOrDefault(source => source.Kind == kind);

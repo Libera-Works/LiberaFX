@@ -415,7 +415,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                 continue;
             }
             var (model, weighting) = Source(graph, output.Id)
-                ?? throw new InvalidDataException($"Point Set '{name}' has no source: connect a Procedural Model, Procedural Spline, Point File, Engine Mesh, Skeletal Mesh, Engine Spline, External Points, Particle Points or Topology Points to its Source input.");
+                ?? throw new InvalidDataException($"Point Set '{name}' has no source: connect a Procedural Model, Procedural Spline, Point File, Text, Engine Mesh, Skeletal Mesh, Engine Spline, External Points, Particle Points or Topology Points to its Source input.");
             if (EmitShapeLowering.IsFilled(output)) weighting = PointSetWeighting.Volume;
             if (Services.PointSets.PointSetLibrary.Use(model) is { } libraryUse) libraryUses[name] = libraryUse;
             if (weighting?.Attribute == PointSetWeighting.BonesAttribute && model.Kind.Value != SkeletalMeshKind)

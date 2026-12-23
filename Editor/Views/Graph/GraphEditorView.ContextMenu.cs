@@ -96,6 +96,7 @@ public partial class GraphEditorView : UserControl
             if (entry.GroupAssetId is { } id) created = graph.CreateGroupAssetNode(id, position.X, position.Y);
             else if (entry.EffectPath is { } effect) created = graph.AddEffectNode(effect, position.X, position.Y);
             else if (entry.Preset is { } preset) created = graph.CreatePresetNode(preset, position.X, position.Y);
+            else if (entry.KindName == LiberaFx.Converter.Cpu.TextPointSource.TextKind) PointSets.TextEditorWindow.Add(this, graph, position.X, position.Y); // #116
             else if (GraphNodeDefinition.TryFind(entry.KindName, out var definition, graph.AvailableNodeDefinitions))
                 created = graph.CreateNode(definition!.Kind, position.X, position.Y, entry.IsPolymorphic);
         }

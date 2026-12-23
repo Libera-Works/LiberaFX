@@ -65,7 +65,7 @@ This reference covers 487 built-in authoring definitions. Some typed variants ar
   - [Flow (3)](#family-group-flow)
   - [Noise (4)](#family-group-noise)
   - [Point Attributes (3)](#family-group-point-attributes)
-  - [Point Sets (15)](#family-group-point-sets)
+  - [Point Sets (16)](#family-group-point-sets)
   - [Post Process (1)](#family-group-post-process)
   - [Preview (1)](#family-group-preview)
   - [Procedural (74)](#family-group-procedural)
@@ -4767,6 +4767,23 @@ This reference covers 487 built-in authoring definitions. Some typed variants ar
   - Strip attribute `stripAttribute` (`string`): `"UV0"`
   - Strip channel `stripLane` (`string`): `"y"`
   - Strip step `stripStep` (`float`): `0.1`
+
+<span id="node-pointsettext"></span>
+#### Text
+
+`PointSetText` — A text as points, so that particles form words. Adding it asks for the text and the font; Edit text opens the same dialog again. The card keeps the letters as curves, so neither this project nor the game needs the font later. Points puts them on the outlines, inside the letters, or both; Spacing is the distance between two of them. The text stands upright around the origin and is read looking along +Z. Read Point Attributes gives each particle its Letter, Line, LetterPlace, LetterCenter, Outline and Along. For one particle for each point, connect Point Set Count to the burst. A tool can set the parameters text, font (a family, a font file, or empty for the font of the editor), secondFont and weight directly; the letters follow.
+
+- **Inputs:** Implicit definition port: `Model`
+- **Outputs:** Points `points`: `Model`
+- **Usable in:** Attribute
+- **Settings and defaults:**
+  - Text `text` (`string`): `"LIBERA"`
+  - Size `size` (`float`): `1`
+  - Letter spacing `letterSpacing` (`float`): `0`
+  - Line spacing `lineSpacing` (`float`): `1.2`
+  - Align `align` (`string`): `"center"`
+  - Points `points` (`string`): `"both"`
+  - Spacing `spacing` (`float`): `0.03`
 
 <span id="node-pointsettopology"></span>
 #### Topology Points

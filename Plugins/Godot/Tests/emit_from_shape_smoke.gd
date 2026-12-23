@@ -4,7 +4,7 @@ const GpuParticles := preload("res://gpu_particles.generated.gd")
 
 # Emit from Shape (#192, docs/design/shape-attribute.md): particles on a sphere of radius 1 of the Attribute Graph, from its
 # surface (its Point Set) and from its inside (the formula of the emitter sphere; "solid" is the same sphere with a twist, whose
-# inside comes from a Point Set with weights by volume). emit-shape-*.lfxp: the node in the Spawn of
+# inside comes from a Point Set with weights by volume); "text" is the points of a text (#116). emit-shape-*.lfxp: the node in the Spawn of
 # CPU particles, followed by the emitter; gpu-emit-shape-*.lfxp: the shape at the Spawn step of GPU particles.
 # emit-shape-*.node.txt: the particle system of that effect.
 # The same fixtures and limits: Unreal Libera.Runtime.EmitFromShape, Unity LiberaEmitFromShapeVerification.
@@ -25,7 +25,7 @@ func run() -> void:
 	root.add_child(camera)
 	camera.position = Vector3(0, 1, 10)
 	camera.make_current()
-	for shape in ["surface", "inside", "solid"]:
+	for shape in ["surface", "inside", "solid", "text"]:
 		if not check_places("CPU " + shape, read_cpu("res://emit-shape-%s.lfxp" % shape), shape == "surface"):
 			return
 		if not check_places("GPU " + shape, await read_gpu("res://gpu-emit-shape-%s.lfxp" % shape), shape == "surface"):
@@ -94,13 +94,27 @@ func check_places(label: String, places: Array[Vector3], surface: bool) -> bool:
 	print("OBS: ", label, ": ", places.size(), " particles, radius ", smallest, " .. ", largest, ", inner ", inner, ", middle ", middle)
 	if not check(places.size() >= 64, label + ": enough particles"):
 		return false
-	if not check(largest < 1.01, label + ": every particle is in the sphere"):
+	if not check(largest < (1.05 if label.ends_with("text") else 1.01), label + ": every particle is in the sphere"):
 		return false
 	if not check(middle.length() < 0.35, label + ": the particles are all around"):
 		return false
+	if label.ends_with("text"):
+		return check_word(label, places)
 	if surface:
 		return check(smallest > 0.94, label + ": every particle is on the surface")
 	return check(inner > places.size() / 8 and inner < places.size() * 5 / 8, label + ": the inside is filled")
+
+
+# The points of a text (#116): flat, upright, as wide as the word.
+func check_word(label: String, places: Array[Vector3]) -> bool:
+	var left := 0.0
+	var right := 0.0
+	var off := 0.0
+	for place in places:
+		left = minf(left, place.x)
+		right = maxf(right, place.x)
+		off = maxf(off, maxf(absf(place.z) * 100.0, absf(place.y)))
+	return check(left < -0.7 and right > 0.7 and off < 0.2, "%s: the particles stand on the word (%s .. %s, %s)" % [label, left, right, off])
 
 
 func check(condition: bool, label: String) -> bool:

@@ -35,6 +35,7 @@ public sealed partial class LayerFlowView
             AddShapeDetails(graph, node, model, body);
             return;
         }
+        if (GraphWorkspaceViewModel.IsText(model.Kind)) body.Children.Add(new PointSets.TextCardEditor(graph, node)); // #116
         var lines = new List<string>();
         if (BakedPointSources.Find(model.Kind.Value) is not null)
         {

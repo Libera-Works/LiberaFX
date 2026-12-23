@@ -10,7 +10,7 @@ namespace LiberaFx.Unity.Editor
     /// Emit from Shape (#192, docs/design/shape-attribute.md), same fixtures and limits as Godot's emit_from_shape_smoke and
     /// Unreal's Libera.Runtime.EmitFromShape: particles on a sphere of radius 1 of the Attribute Graph, from its surface (its
     /// Point Set), from its inside (the formula) and, for a twisted sphere ("solid"), from the inside by a Point Set with
-    /// weights by volume. emit-shape-*.lfxp: CPU particles, 100 in the first step; gpu-emit-shape-*.lfxp: 64 GPU particles.
+    /// weights by volume; "text" is the points of a text (#116). emit-shape-*.lfxp: CPU particles, 100 in the first step; gpu-emit-shape-*.lfxp: 64 GPU particles.
     /// Fixtures: CommentImageSmokeTests --point-set-fixtures DIR; set LIBERAFX_UNITY_POINT_SET_FIXTURES=DIR.
     /// Run LiberaFx.Unity.Editor.LiberaEmitFromShapeVerification.Run in a dedicated project (no -quit); it exits the Editor.
     /// </summary>
@@ -18,7 +18,7 @@ namespace LiberaFx.Unity.Editor
     public static class LiberaEmitFromShapeVerification
     {
         const string Key = "LiberaEmitFromShapeVerification.Active";
-        static readonly string[] Shapes = { "surface", "inside", "solid" };
+        static readonly string[] Shapes = { "surface", "inside", "solid", "text" };
         static string directory;
         static int stage; // two for each shape: CPU, then GPU
         static float stageStart;
@@ -141,9 +141,12 @@ namespace LiberaFx.Unity.Editor
             report += line + "\n";
             Debug.Log(line);
             Require(places.Length >= 64, "Enough particles: " + line);
-            Require(radii.Max() < 1.01f, "Every particle is in the sphere: " + line);
+            Require(radii.Max() < (Shapes[stage / 2] == "text" ? 1.05f : 1.01f), "Every particle is in the sphere: " + line);
             Require(middle.magnitude < 0.35f, "The particles are all around: " + line);
-            if (Shapes[stage / 2] == "surface") Require(radii.Min() > 0.94f, "Every particle is on the surface: " + line);
+            if (Shapes[stage / 2] == "text") // #116: the points of a text are flat, upright and as wide as the word
+                Require(places.Min(place => place.x) < -0.7f && places.Max(place => place.x) > 0.7f && places.All(place => Mathf.Abs(place.y) < 0.2f && Mathf.Abs(place.z) < 0.002f),
+                    "The particles stand on the word: " + line);
+            else if (Shapes[stage / 2] == "surface") Require(radii.Min() > 0.94f, "Every particle is on the surface: " + line);
             else Require(inner > places.Length / 8 && inner < places.Length * 5 / 8, "The inside is filled: " + line);
         }
 

@@ -43,7 +43,7 @@ Field and Topology from letters; ribbons along outlines; copies of a model on ea
 5. **OK** makes the card with the letters in it. **Cancel** adds nothing.
 6. The card shows the text, the font and the number of points. **Edit text...** opens the same dialog again.
 
-Adding, or a change in the dialog, is one undo step. MCP has one tool that does the same without the dialog.
+Adding, or a change in the dialog, is one undo step. A tool (MCP) sets `text`, `font`, `secondFont` and `weight` like any other setting, without the dialog; the letters follow in the same step.
 
 | In the dialog | Values | Start value |
 | --- | --- | --- |
@@ -104,6 +104,18 @@ text + font --dialog, once--> closed Bezier curves in the card --layout--> place
 TrueType, OpenType with cubic curves, collections and fonts with a variable weight: all that a Japanese system has. A reader of our
 own would be about 1,000 lines that must stand broken files, and would gain nothing.
 
+**Parts that lie on each other are joined** when the dialog reads a letter. Many fonts draw the bar of an `A` or the leg of an `R` as an
+outline of its own that crosses the rest. A filled letter hides it; points, tubes and ribbons along the outline show it. The union comes from the
+same library (Skia's Simplify), for each letter by itself, always, without a setting.
+
+- A letter without such parts keeps the curves of the font bit for bit. How it is known: the outline of a union is made of pieces of the given
+  ones, so it is shorter exactly when something lay inside.
+- Outlines keep the direction of the font, holes run the other way, and an outline comes before its holes. Each starts at its first knot in
+  the font that is still there. `Letter` does not change; `Outline` counts what is left.
+- The curves stay curves: only the crossings are new knots. If the joined letter had another box, the curves of the font are taken as they are.
+- Seen on 31,290 letters of the 172 font families of one PC: 2,902 had such parts. Filled, all look as before. In 16, all of them bold, a small
+  loop is left. The points leave out what lies inside there, as described under *Outline* below.
+
 **One form of curves.** A Procedural Spline has knots with a position, a handle that arrives and a handle that leaves; between two
 knots lies one cubic Bezier. A letter needs exactly this:
 
@@ -123,6 +135,12 @@ knots lies one cubic Bezier. A letter needs exactly this:
   *Closed*; a **Curve** number on Sample Curve, on the CPU and in the shader; the path of a Sweep that repeats for each curve. The Engine
   Spline does it today with one set for each spline. That does not carry a text: an effect has at most 64 sets, and `LIBERA` alone has ten curves.
   The Procedural Spline and the Engine Spline gain from it as well. It is stage 2.
+- **The form of stage 2: strips.** A strip is a run of neighbouring points. A set stores one table of strip starts, and a strip ends where the
+  next one starts. A strip may be empty, and the count may change while the game runs. Each strip has its own *Closed* and length. Moving points (#165)
+  use the same table. A set without strips costs nothing and gives the bytes of today.
+- **Lines with a width** use the same words: a 1-float column `Width`, the full width, linear between two points; a branch repeats the point it
+  leaves from. The step that paints tapered lines into a picture keeps lines of its own, in parts of the picture, and has the only function for
+  the distance to a line. Starts, *Closed*, positions and `Width` stay readable in the converter, so that it can take the strips of a set later.
 
 **Everything after the dialog is one piece of C# in the converter**, with whole numbers, `+ - * /` and square root only. These give the
 same bits on every system. No engine and no plugin has any code for text.

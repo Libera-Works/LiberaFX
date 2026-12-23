@@ -596,6 +596,7 @@ public sealed partial class LayerFlowView : UserControl
                 // so they land at the end of their row.
                 var parent = graph.SelectedNode;
                 var x = graph.Nodes.Count == 0 ? 0 : graph.Nodes.Max(node => node.X) + 240;
+                if (GraphWorkspaceViewModel.IsText(captured.Kind)) { PointSets.TextEditorWindow.Add(this, graph, x, at.Y); return; } // #116
                 var node = graph.CreateNode(captured.Kind, x, at.Y);
                 if (parent is not null && parent != node && HasOutput(parent) && node.Definition.InputPorts is { Count: > 0 })
                     TryConnectFlow(graph, parent, node, out _, replaceExisting: false);

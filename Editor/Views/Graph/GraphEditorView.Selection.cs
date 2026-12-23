@@ -47,7 +47,9 @@ public partial class GraphEditorView : UserControl
             else if (e.DataTransfer.TryGetText() is { } text && text.StartsWith(NodeCatalogEntryViewModel.PresetPrefix, StringComparison.Ordinal) &&
                      NamedNodePreset.Parse(text[NodeCatalogEntryViewModel.PresetPrefix.Length..]) is { } preset)
                 graph.CreatePresetNode(preset, position.X, position.Y);
-            else if (TryGetNodeKind(e, out var kind)) graph.CreateNode(kind, position.X, position.Y,
+            else if (TryGetNodeKind(e, out var kind) && GraphWorkspaceViewModel.IsText(kind))
+                PointSets.TextEditorWindow.Add(this, graph, position.X, position.Y); // #116: asks for the text first
+            else if (TryGetNodeKind(e, out kind)) graph.CreateNode(kind, position.X, position.Y,
                 e.DataTransfer.TryGetText()?.StartsWith(NodeCatalogEntryViewModel.PolymorphicPrefix, StringComparison.Ordinal) == true);
             else return;
         }

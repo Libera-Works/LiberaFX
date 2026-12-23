@@ -782,6 +782,17 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   answer (a person of 180 m means centimetres). The points stay in the project;
   after the file changed call the tool with the nodeId only. Change its settings
   with the tool too. Sample CpuPointFile: one particle for each point.
+- Words of particles (#116): a **Text** node (`PointSetText`) as the Point Set's
+  source in the Attribute Graph; start from `CpuTextBurst`. Set `text`, `font`
+  (a family name, a font file, "" = the editor's Inter), `secondFont` (for the
+  letters that the first one lacks) and `weight` like any parameter: the card
+  takes the letters from the font at once, and never needs it again. `points`
+  outline|fill|both, `spacing` in metres (at most 65,536 points), `size`,
+  `letterSpacing`, `lineSpacing`, `align`. Read Point Attribute gives `Letter`,
+  `Line`, `Outline`, `Along` (Float), `LetterPlace` (Float2), `LetterCenter`
+  (Float3): Letter × 0.2 s as a delay = letter by letter; Position −
+  LetterCenter = out of the letter. Do not claim that a font may be used: say
+  that the user checks its licence.
 - To emit along a curve: use a **Procedural Spline** as the Point Set's source
   (`knots` is a JSON list of `{"position":[x,y,z]}`, Catmull-Rom by default;
   `closed` loops it). Surface sampling spreads particles evenly by length;

@@ -46,6 +46,7 @@ internal static class PointSetDocumentationCapture
                 });
                 Viewer(directory, $"point-set-viewer-{language}.png", surface);
                 CurveViewer(directory, $"point-set-curve-viewer-{language}.png");
+                TextDialog(directory, $"text-dialog-{language}.png");
                 Layer(directory, $"point-set-attributes-{language}.png", ParticleSamples.Create("CpuPointAttributes"), GraphLayer.Attribute,
                     graph => graph.Nodes.Single(node => node.Kind.Value == PointSetTable.AttributesKind).Id, height: 1000);
                 var route = ParticleSamples.Create("CpuPointSetFieldTopology");
@@ -115,6 +116,15 @@ internal static class PointSetDocumentationCapture
         for (var spin = 0; spin < 2000 && !load.IsCompleted; spin++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(5); }
         load.GetAwaiter().GetResult();
         window.SelectRows([0, 1, 2, 3, 4, 5]);
+        Shoot(directory, file, window, null);
+    }
+
+    // #116: only the font of the editor is listed, not the fonts of the PC that takes the picture.
+    internal static void TextDialog(string directory, string file)
+    {
+        var window = new TextEditorWindow(new("LIBERA", "", "", 700), null, null);
+        window.Font.Search.Text = "editor";
+        if (LocalizationService.Shared.SelectedLanguage.Id == "ja") window.Font.Search.Text = "エディター";
         Shoot(directory, file, window, null);
     }
 

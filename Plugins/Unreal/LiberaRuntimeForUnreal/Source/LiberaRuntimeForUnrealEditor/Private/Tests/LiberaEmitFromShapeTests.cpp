@@ -21,7 +21,7 @@
 // Emit from Shape (#192, docs/design/shape-attribute.md), same fixtures and limits as Godot's emit_from_shape_smoke and
 // Unity's LiberaEmitFromShapeVerification: particles on a sphere of radius 1 of the Attribute Graph, from its surface (its
 // Point Set), from its inside (the formula) and, for a twisted sphere ("solid"), from the inside by a Point Set with weights
-// by volume. emit-shape-*.lfxp: CPU particles, 100 in the first step; gpu-emit-shape-*.lfxp: 64 GPU particles.
+// by volume; "text" is the points of a text (#116). emit-shape-*.lfxp: CPU particles, 100 in the first step; gpu-emit-shape-*.lfxp: 64 GPU particles.
 // Fixtures: `CommentImageSmokeTests --point-set-fixtures <new dir>`.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaEmitFromShapeTest, "Libera.Runtime.EmitFromShape",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -84,9 +84,16 @@ void EmitShapeCheck(FAutomationTestBase& test, const FString& name, const TArray
     const auto line = FString::Printf(TEXT("%s: %d particles, radius %f .. %f, inner %d, middle %s"), *name, places.Num(), smallest, largest, inner, *middle.ToString());
     test.AddInfo(line);
     test.TestTrue(TEXT("Enough particles: ") + line, places.Num() >= 64);
-    test.TestTrue(TEXT("Every particle is in the sphere: ") + line, largest < 1.01);
+    const auto text = name.EndsWith(TEXT("text"));
+    test.TestTrue(TEXT("Every particle is in the sphere: ") + line, largest < (text ? 1.05 : 1.01));
     test.TestTrue(TEXT("The particles are all around: ") + line, middle.Size() < 0.35);
-    if (surface) test.TestTrue(TEXT("Every particle is on the surface: ") + line, smallest > 0.94);
+    if (text) // #116: the points of a text are flat, upright and as wide as the word
+    {
+        FBox box(places);
+        test.TestTrue(TEXT("The particles stand on the word: ") + line,
+                      box.Min.X < -0.7 && box.Max.X > 0.7 && box.GetExtent().Y < 0.2 && FMath::Max(FMath::Abs(box.Min.Z), FMath::Abs(box.Max.Z)) < 0.002);
+    }
+    else if (surface) test.TestTrue(TEXT("Every particle is on the surface: ") + line, smallest > 0.94);
     else test.TestTrue(TEXT("The inside is filled: ") + line, inner > places.Num() / 8 && inner < places.Num() * 5 / 8);
 }
 
@@ -160,7 +167,7 @@ bool FLiberaEmitFromShapeTest::RunTest(const FString&)
     {
         return LiberaTestSkip::Skip(*this, TEXT("rhi:real"), TEXT("GPU particles need a real RHI."));
     }
-    for (const auto* shape : {TEXT("surface"), TEXT("inside"), TEXT("solid")})
+    for (const auto* shape : {TEXT("surface"), TEXT("inside"), TEXT("solid"), TEXT("text")})
         for (const auto gpu : {false, true})
             if (!EmitShapeRun(*this, directory, FString(gpu ? TEXT("gpu-emit-shape-") : TEXT("emit-shape-")) + shape, gpu, FCString::Strcmp(shape, TEXT("surface")) == 0))
                 return false;

@@ -65,7 +65,7 @@ title: 標準ノード図鑑
   - [Flow (3)](#family-group-flow)
   - [ノイズ (4)](#family-group-noise)
   - [Point Attributes (3)](#family-group-point-attributes)
-  - [Point Set (15)](#family-group-point-sets)
+  - [Point Set (16)](#family-group-point-sets)
   - [ポストプロセス (1)](#family-group-post-process)
   - [プレビュー (1)](#family-group-preview)
   - [プロシージャル (74)](#family-group-procedural)
@@ -4767,6 +4767,23 @@ title: 標準ノード図鑑
   - ストリップのアトリビュート `stripAttribute` (`string`): `"UV0"`
   - ストリップのチャンネル `stripLane` (`string`): `"y"`
   - ストリップの刻み `stripStep` (`float`): `0.1`
+
+<span id="node-pointsettext"></span>
+#### Text
+
+`PointSetText` — 文字を点にして、粒で言葉を作ります。追加すると文字とフォントをきくダイアログが開きます。「文字を編集」で同じダイアログをまた開けます。カードは文字の形を曲線で持つので、あとでこのプロジェクトにもゲームにもフォントは要りません。「点」は輪郭、内側、その両方から選び、「間隔」は点と点の距離です。文字は原点のまわりに立ち、+Z の方を見て読めます。Read Point Attributes で、粒ごとに Letter、Line、LetterPlace、LetterCenter、Outline、Along を読めます。点と同じ数の粒を出すには、Point Set Count を Burst につなぎます。ツールからは text、font（フォント名、フォントのファイル、または空でエディターのフォント）、secondFont、weight を直接設定でき、文字の形もいっしょに変わります。
+
+- **入力:** 定義上の既定ピン: `Model`
+- **出力:** 点 `points`: `Model`
+- **使える場所:** Attribute
+- **設定と既定値:**
+  - 文字 `text` (`string`): `"LIBERA"`
+  - 大きさ `size` (`float`): `1`
+  - 字間 `letterSpacing` (`float`): `0`
+  - 行間 `lineSpacing` (`float`): `1.2`
+  - そろえ `align` (`string`): `"center"`
+  - 点 `points` (`string`): `"both"`
+  - 間隔 `spacing` (`float`): `0.03`
 
 <span id="node-pointsettopology"></span>
 #### Topology Points
