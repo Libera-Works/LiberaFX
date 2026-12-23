@@ -152,7 +152,8 @@ auto arity(std::uint32_t op, std::uint32_t type) noexcept -> std::uint32_t
         return 2;
     if (op >= 30 && op <= 32) return 3;
     if ((op >= 38 && op <= 40) || op == 66) return 4;
-    if (op == 54 || op == 52 || op == 53 || op == 55 || op == 57 || op == 58 || op == 77) return 1;
+    if (op == 54 || op == 52 || op == 53 || op == 55 || op == 58 || op == 77) return 1;
+    if (op == 57) return 2; // Point Set Sample(index, curve), #116: curve optional
     if (op == 59) return 0;
     if (op == 69) return 1;
     if (op == 56) return 3;
@@ -223,7 +224,7 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
                     return invalid("expected a Float4 immediate constant");
                 continue;
             }
-            if (op == 16 && j > 0 && args[j] == detail::kLbMissingRegister) continue;
+            if ((op == 16 || op == 57) && j > 0 && args[j] == detail::kLbMissingRegister) continue;
             if ((j < operands && (!words.valid(args[j]) || !validConstants(words, args[j]))) ||
                 (j >= operands && args[j] != detail::kLbMissingRegister))
                 return invalid("invalid, stale or forward operand");
@@ -389,6 +390,7 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
             if (op == 57) valid = constantWord(3, 1) == 0 && constantWord(3, 2) == 0 && constantWord(3, 3) == 0;
             if (op == 57)
                 valid = valid && aux < 64u && selector <= 4 && type == 6 && argType(0) == 0 &&
+                    (args[1] == kLbMissingRegister || (selector >= 2 && argType(1) == 0)) &&
                     (selector <= 1 ? stream >= 0.0f && stream <= 1000.0f
                         : selector == 3 ? stream > 0.0f && std::isfinite(stream) : stream == 0.0f);
             else if (op == 58)
