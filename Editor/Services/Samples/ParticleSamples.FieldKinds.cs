@@ -87,9 +87,9 @@ public static partial class ParticleSamples
     {
         var root = new Builder();
         var dust = root.AddChild("CpuParticle", "Smoke", Drifting(VortexAir, "On a 0.6 m sphere", [.6, .6, .6], [-1.5, 0, 0],
-                [.9, .9, 1, .8], 8, .07, .94, glowFromCapture: false),
+                [.8, .86, 1, .5], 6, .42, .94, glowFromCapture: false),
             ("capacity", "int", 1024), ("burst", "int", 700), ("rate", "float", 0d));
-        Material(root, dust);
+        Material(root, dust, FireMaterial(root, "Smoke", TornSmokeMaterial));
         root.Comment("FieldVortexPuff · Simulation Field (Fluid) driven by a Composite Field\n" +
             "Jet pushes along +X; Puff keeps it only inside Nozzle, a 1.2 m Primitive sphere that lasts 0.4 s (Multiply). " +
             "Air is a Fluid Simulation Field (a 6 × 4 × 4 m grid of 0.25 m cells) driven by Puff: it carries the push on and keeps it divergence-free, " +

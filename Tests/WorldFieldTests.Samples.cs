@@ -63,7 +63,7 @@ internal static partial class WorldFieldTests
             }
             (double X, double Y, double Z)[] Positions(ulong host, GraphSnapshot graph, string system)
             {
-                var key = graph.Nodes.Single(node => node.Name == system).Id.ToByteArray(true);
+                var key = graph.Nodes.Single(node => node.Name == system && node.Kind.Value == "CpuParticle").Id.ToByteArray(true);
                 Check(count(host, key, out var alive));
                 return Enumerable.Range(0, (int)alive).Select(index =>
                 {
