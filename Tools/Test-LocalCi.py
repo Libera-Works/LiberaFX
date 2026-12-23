@@ -731,6 +731,43 @@ def generated_page(world: World) -> None:
     check(not [*world.root.glob('generated-*'), *world.root.glob('index-*')], 'no folder is left behind')
 
 
+def a_replay_is_remembered(world: World) -> None:
+    """The script notes each time it runs, so the notes count the replays."""
+    notes = world.folder / 'notes.txt'
+    write = WRITE_GRAPH + f"with open(r'{notes}', 'a') as file:\n    file.write(' '.join(data.values()) + '\\n')\n"
+
+    def replayed() -> list[str]:
+        found = notes.read_text(encoding='utf-8').splitlines() if notes.exists() else []
+        notes.unlink(missing_ok=True)
+        return found
+    world.move_batch({GRAPH_SCRIPT: write, **graph()})
+    for name, change in (('one', {'a': 'first'}), ('two', {'b': 'second'}), ('three', {'c': 'third'}), ('four', {'n': 'fourth'})):
+        world.change(name, {f'features/{change.popitem()[0] if False else dict(one="a", two="b", three="c", four="d")[name]}.txt': BETTER, **graph(**change)})
+    a, b = world.submit('one'), world.submit('two')
+    replayed()
+    c = world.submit('three')
+    again = [data for data in replayed() if 'third' not in data]
+    check(not again, f'a hand-in replays only itself: {again}')
+    world.run_once()
+    check(not replayed(), 'the runner takes what the hand-ins found')
+    world.is_state(green=(a, b, c))
+    world.review(a, b, c)
+    # The batch moves: nothing that was found on the old one counts.
+    world.move_batch({'shared.txt': 'batch\ntwo\nthree\n'})
+    world.run_once()
+    world.run_once()
+    world.is_state(landed=(a, b, c))
+    check(world.in_batch('shared.txt').startswith('batch') and world.in_batch(GRAPH) == 'first old old old second old old old third',
+          f"all is in the batch: {world.in_batch('shared.txt')} {world.in_batch(GRAPH)}")
+    # Somebody cleaned the repository: a commit that is written down is not there any more.
+    four = world.submit('four')
+    for file in (world.root / 'replayed').iterdir():
+        known = json.loads(file.read_text(encoding='utf-8'))
+        file.write_text(json.dumps({**known, 'commit': known['commit'][::-1]}), encoding='utf-8')
+    world.run_once()
+    world.is_state(green=four)
+
+
 def generated_page_beside_a_conflict(world: World) -> None:
     world.move_batch({GRAPH_SCRIPT: WRITE_GRAPH, **graph()})
     world.change('one', {'shared.txt': 'ONE\ntwo\nthree\n', **graph(a='first')})
@@ -766,6 +803,7 @@ def the_queue_is_free_during_a_replay(world: World) -> None:
     """The generator of "slow" stands still until the test lets it go on; what happens meanwhile must count. It does so only on top of
     "one", when the list of the requests to replay is made already."""
     wait = "import time\nwhile data['c'] == 'late' and not (pathlib.Path(r'{0}') / 'go').exists():\n    (pathlib.Path(r'{0}') / 'replays').touch()\n    time.sleep(.05)\n"
+    world.config(tellSeconds=0.2)
     world.move_batch({GRAPH_SCRIPT: WRITE_GRAPH, **graph()})
     for name, texts in (('one', {'features/a.txt': BETTER, **graph(c='late')}), ('rival', {'shared.txt': 'rival\ntwo\nthree\n'}), ('gone', {'features/b.txt': 'gone\n'})):
         world.change(name, texts)
@@ -790,6 +828,7 @@ def the_queue_is_free_during_a_replay(world: World) -> None:
         go.touch()
         text = slow.communicate(timeout=120)[0]
     check(slow.returncode == 1 and f'CONFLICT with waiting request {rival}' in text and gone not in text, f'what came and went during the replay counts: {text}')
+    check(re.search(r'Still at work after \d+ s: putting request \d of \d on top of those before it\.', text) is not None, f'a slow hand-in says what it does: {text}')
     # A review alone changes nothing for a hand-in.
     calm, go = hand_in('calm', {'features/c.txt': BETTER})
     try:
@@ -1260,7 +1299,7 @@ SCENARIOS = {function.__name__.replace('_', ' '): function for function in (
     a_fixture_step_that_fails_once,
     an_engine_suite_without_tests, pre_release_suites_are_refused, logs_of_the_compile_suites, unreal_run_to_its_end, intermittent_failure, intermittent_beside_a_bad_one, crash_in_the_middle, half_done_run_starts_again,
     batch_moved_meanwhile, taken_back_after_green, handed_in_again_after_green, stacked_work, collecting_and_try_runs, no_runner_held_timing, withdrawn_while_it_waits_for_a_lock, a_timing_waits_for_landings,
-    generated_page, generated_page_beside_a_conflict, generator_that_fails,
+    a_replay_is_remembered, generated_page, generated_page_beside_a_conflict, generator_that_fails,
     two_pages_of_one_script, real_generators, the_queue_is_free_during_a_replay,
     a_busy_queue, stale_build, a_commit_from_before_an_ignore_rule, the_worktree_is_not_clean, build_nodes_of_its_own, its_compiles_come_first, out_of_memory, a_folder_in_use, links_into_other_checkouts, start_lets_the_caller_go, the_scripts_change)}
 
@@ -1278,9 +1317,12 @@ MUTATIONS = [
     ('landing', "if notes and not any(", "if False and not any(", older_failure, 'notes need no acceptance'),
     ('landing', "back = [entry['id'] for entry in entries if ci.taken_back(entry['id'])]", "back = []", taken_back_after_green, 'a rejected request lands'),
     ('git', "if merge.code == 1:", "if False:", conflict_at_submit, 'conflicts are not seen'),
+    ('git', "if not again and (known", "if False and (known", a_replay_is_remembered, 'every hand-in replays the whole queue'),
+    ('git', "[_RULES, onto, commits]", "[_RULES, commits]", a_replay_is_remembered, 'a result counts on any commit'),
+    ('git', "lost = not resolve(ci, candidate.commit)", "lost = False", a_replay_is_remembered, 'a commit that is gone is believed in'),
     ('git', "if not all(pages.get(file) for file in files):", "if True:", generated_page, 'a generated page conflicts'),
     ('git', "if not all(pages.get(file) for file in files):", "if not any(pages.get(file) for file in files):", generated_page_beside_a_conflict, 'a real conflict hides behind the page'),
-    ('git', "if any(blob != object_id(ci, commit, path) for path, blob in blobs.items()):", "if False:", generated_page, 'the old page lands'),
+    ('git', "if blobs != object_ids(ci, commit, page.paths):", "if False:", generated_page, 'the old page lands'),
     ('git', "for path in page.paths}\n            if not all", "for path in page.paths[:1]}\n            if not all", two_pages_of_one_script, 'the second page of a script conflicts'),
     ('git', "'Editor/Assets/Enums', ", "", real_generators, 'the list of sources has a gap'),
     ('runner', "for text in run.second_attempts:", "for text in ():", a_fixture_step_that_fails_once, 'a second attempt of a fixture step is hidden'),

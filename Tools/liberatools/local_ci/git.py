@@ -1,14 +1,18 @@
 """Git work. Commits are replayed with `git merge-tree` and written as objects, so nothing here needs a worktree: `submit` tries
 exactly what the runner does later, also while the runner uses its worktree."""
+import contextlib
 import dataclasses
 import fnmatch
 import functools
+import hashlib
 import io
+import json
 import re
 import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 from pathlib import Path
 
 from .. import engine_run, processes, unity_groups
@@ -103,7 +107,7 @@ def replay(ci: Ci, onto: str, commits: list[str]) -> tuple[str, str, list[str]]:
     stay as they are, so the same input always gives the same hashes. A conflict in generated pages alone leaves them as they were;
     regenerate() writes them."""
     for commit in commits:
-        parent = line(ci, 'rev-parse', f'{commit}^')
+        parent, tree_before = run(ci, 'rev-parse', f'{commit}^', f'{onto}^{{tree}}').lines
         if parent == onto:
             onto = commit
             continue
@@ -117,7 +121,7 @@ def replay(ci: Ci, onto: str, commits: list[str]) -> tuple[str, str, list[str]]:
             if not all(pages.get(file) for file in files):
                 return onto, commit, files
             tree = with_files(ci, tree, {file: pages[file] for file in files})
-        if tree == line(ci, 'rev-parse', f'{onto}^{{tree}}'):
+        if tree == tree_before:
             continue
         onto = rewritten(ci, commit, tree, onto)
     return onto, '', []
@@ -158,6 +162,13 @@ def object_id(ci: Ci, tree: str, path: str) -> str:
     return line(ci, 'rev-parse', '--verify', '--quiet', f'{tree}:{path}', check=False)
 
 
+def object_ids(ci: Ci, tree: str, paths: tuple[str, ...]) -> dict[str, str]:
+    """Of the files and folders that the tree or commit has."""
+    entries = (text.split('\t', 1) for text in run(ci, 'ls-tree', '--full-tree', tree, '--', *paths).lines)
+    found = {path: about.split()[2] for about, path in entries}
+    return {path: found[path] for path in paths if path in found}
+
+
 def with_files(ci: Ci, tree: str, blobs: dict[str, str]) -> str:
     """The tree with other contents at these paths."""
     with tempfile.TemporaryDirectory(prefix='index-', dir=ci.root) as folder:
@@ -178,7 +189,7 @@ def regenerate(ci: Ci, before: str, commit: str) -> tuple[str, str]:
         blobs, error = _write(ci, commit, page)
         if error:
             return commit, f"{page.script} cannot write {', '.join(page.paths)}: {error}"
-        if any(blob != object_id(ci, commit, path) for path, blob in blobs.items()):
+        if blobs != object_ids(ci, commit, page.paths):
             commit = rewritten(ci, commit, with_files(ci, commit, blobs), line(ci, 'rev-parse', f'{commit}^'))
     return commit, ''
 
@@ -186,7 +197,7 @@ def regenerate(ci: Ci, before: str, commit: str) -> tuple[str, str]:
 def _write(ci: Ci, commit: str, page: Pages) -> tuple[dict[str, str], str]:
     """Runs the commit's own script on the commit's own sources, in a folder with nothing else: the blob of each page
     it wrote, or its error."""
-    inputs = {path: found for path in (page.script, *page.sources) if (found := object_id(ci, commit, path))}
+    inputs = object_ids(ci, commit, (page.script, *page.sources))
     key = (page.script, *(f'{path} {found}' for path, found in inputs.items()))
     if key in _written:
         return _written[key], ''
@@ -212,13 +223,12 @@ def _write(ci: Ci, commit: str, page: Pages) -> tuple[dict[str, str], str]:
     return blobs, ''
 
 
-def stacked_on(ci: Ci, commit: str, branch: str, request: str = '') -> list[dict]:
-    """The requests whose commits this commit contains: open ones, and landed ones whose new commits are in the batch branch. One
-    that was taken back does not count, so that its commits can be handed in again before the runner has closed it. request: the
-    one that asks; later ones are not below it."""
+def work_of(ci: Ci, branch: str) -> list[dict]:
+    """The requests that others can be stacked on: open ones, and landed ones whose new commits are in the batch branch. One that was
+    taken back does not count, so that its commits can be handed in again before the runner has closed it."""
     head, found = resolve(ci, f'refs/heads/{branch}'), []
     for other in ci.requests(*store.OPEN_STATES, 'landed'):
-        if other['kind'] != 'land' or other['branch'] != branch or request and int(other['id']) >= int(request):
+        if other['kind'] != 'land' or other['branch'] != branch:
             continue
         if other['state'] == 'landed':
             landed = (store.read_json(ci.file(other['id'], 'result.json')) or {}).get('landed')
@@ -226,9 +236,13 @@ def stacked_on(ci: Ci, commit: str, branch: str, request: str = '') -> list[dict
                 continue
         elif ci.taken_back(other['id']):
             continue
-        if other['commit'] in history(ci, commit):
-            found.append(other)
+        found.append(other)
     return found
+
+
+def stacked_on(ci: Ci, commit: str, work: list[dict], request: str = '') -> list[dict]:
+    """Those of work_of() whose commits this commit contains. request: the one that asks; later ones are not below it."""
+    return [other for other in work if not (request and int(other['id']) >= int(request)) and other['commit'] in history(ci, commit)]
 
 
 def own_commits(ci: Ci, commit: str, base: str, stacked: list[dict]) -> list[str]:
@@ -236,21 +250,53 @@ def own_commits(ci: Ci, commit: str, base: str, stacked: list[dict]) -> list[str
     return run(ci, 'rev-list', '--reverse', '--topo-order', commit, f'^{base}', *(f"^{other['commit']}" for other in stacked)).lines
 
 
-def make_candidate(ci: Ci, base: str, requests: list[dict]) -> Candidate:
+# What a request gives on top of a commit depends on nothing but the commits and this file, so each such step is written down: the next
+# hand-in replays only what is new in the queue, and so does the runner.
+STORE = 'replayed'
+STORE_SECONDS = 24 * 3600   # git keeps commits that nothing names for two weeks
+_RULES = hashlib.sha256(Path(__file__).read_bytes() + sys.version.encode()).hexdigest()
+
+
+def put_on(ci: Ci, onto: str, commits: list[str], again: bool = False) -> tuple[str, str, list[str], str]:
+    """replay() and regenerate(): the new commit, the commit that does not fit and its files, and what a script said. again: do not
+    believe what is written down."""
+    file = ci.root / STORE / f"{hashlib.sha256(json.dumps([_RULES, onto, commits]).encode()).hexdigest()}.json"
+    if not again and (known := store.read_json(file)) and time.time() - known['at'] < STORE_SECONDS:
+        return known['commit'], known['refused'], known['files'], ''
+    commit, refused, files = replay(ci, onto, commits)
+    if not refused:
+        commit, text = regenerate(ci, onto, commit)
+        if text:   # perhaps only this time: the script may have been too slow
+            return commit, '', [], text
+    file.parent.mkdir(exist_ok=True)
+    for old in file.parent.iterdir():
+        with contextlib.suppress(OSError):   # another command removes it, too
+            if time.time() - old.stat().st_mtime > STORE_SECONDS:
+                old.unlink()
+    store.write_json(file, {'commit': commit, 'refused': refused, 'files': files, 'at': time.time()})
+    return commit, refused, files, ''
+
+
+def make_candidate(ci: Ci, base: str, requests: list[dict], again: bool = False) -> Candidate:
     """The batch head with each request on top, in order, and those that do not fit."""
-    candidate = Candidate(base, base, [], [])
-    for request in requests:
-        stacked = stacked_on(ci, request['commit'], request['branch'], request['id'])
-        commit, refused, files = replay(ci, candidate.commit, own_commits(ci, request['commit'], base, stacked))
-        text = ''
-        if not refused:
-            commit, text = regenerate(ci, candidate.commit, commit)
-        if refused or text:
-            candidate.conflicts.append(Conflict(request, refused or request['commit'], files, text))
-            continue
-        candidate.steps.append(Step(request, candidate.commit, commit))
-        candidate.commit = commit
-    return candidate
+    candidate, work = Candidate(base, base, [], []), {branch: work_of(ci, branch) for branch in {request['branch'] for request in requests}}
+    try:
+        for count, request in enumerate(requests, 1):
+            ci.doing = f"putting request {count} of {len(requests)} on top of those before it"
+            stacked = stacked_on(ci, request['commit'], work[request['branch']], request['id'])
+            commit, refused, files, text = put_on(ci, candidate.commit, own_commits(ci, request['commit'], base, stacked), again)
+            if refused or text:
+                candidate.conflicts.append(Conflict(request, refused or request['commit'], files, text))
+                continue
+            candidate.steps.append(Step(request, candidate.commit, commit))
+            candidate.commit = commit
+        lost = not resolve(ci, candidate.commit)
+    except RuntimeError:
+        if again or all(resolve(ci, step.commit) for step in candidate.steps):
+            raise
+        lost = True
+    # Somebody cleaned the repository by hand, and a commit that was written down is gone.
+    return make_candidate(ci, base, requests, True) if lost and not again else candidate
 
 
 @dataclasses.dataclass

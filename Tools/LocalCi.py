@@ -24,8 +24,10 @@ They find the CI's folders in LIBERAFX_CI_OUTPUT, _WORK, _GODOT_BUILD, _UNITY_PR
 
 The queue is in the folder --root (LIBERAFX_CI_ROOT, else localci in the test workspace), the same for every checkout."""
 import argparse
+import contextlib
 import os
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -44,6 +46,24 @@ class Refused(Exception):
     def __init__(self, text: str, code: int = 1):
         super().__init__(text)
         self.code = code
+
+
+@contextlib.contextmanager
+def telling(ci: Ci):
+    """Says every tellSeconds what the command does, so that nobody takes a slow one for a dead one."""
+    ended, started = threading.Event(), time.monotonic()
+
+    def tell() -> None:
+        while not ended.wait(ci.config.tellSeconds):
+            with contextlib.suppress(OSError):   # nobody reads any more; the command itself finds that out
+                print(f"Still at work after {time.monotonic() - started:.0f} s: {ci.doing or 'reading the request'}.", flush=True)
+    thread = threading.Thread(target=tell, daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        ended.set()
+        thread.join()
 
 
 # --- Handing in ------------------------------------------------------------------------------------------------------------
@@ -76,7 +96,7 @@ def submit(ci: Ci, options: argparse.Namespace) -> None:
     if not git.resolve(ci, f'refs/heads/{branch}'):
         raise Refused(f'There is no branch {branch}.')
     commit, tests = read_hand_in(ci, options)
-    # The replay takes long, so the queue stays free meanwhile. The answer counts only for the queue it was found with: two hand-ins that
+    # The replay takes a while, so the queue stays free meanwhile. The answer counts only for the queue it was found with: two hand-ins that
     # conflict with each other must not both see a free way.
     while True:
         seen, refusal, stacked, own = git.queue_view(ci, branch), None, [], []
@@ -100,7 +120,7 @@ def submit(ci: Ci, options: argparse.Namespace) -> None:
 
 def check_hand_in(ci: Ci, commit: str, branch: str) -> tuple[list[dict], list[str]]:
     """The requests it is stacked on and its own commits; Refused when it cannot go into the queue as that is now."""
-    head, stacked = git.resolve(ci, f'refs/heads/{branch}'), git.stacked_on(ci, commit, branch)
+    head, stacked = git.resolve(ci, f'refs/heads/{branch}'), git.stacked_on(ci, commit, git.work_of(ci, branch))
     for below in stacked:
         if below['state'] == 'held':
             raise Refused(f"It is stacked on request {below['id']}, which is held. Hand it in when the coordinator has looked at that one.")
@@ -358,7 +378,9 @@ def main() -> int:
     engine_run.open_output()
     options = read_options()
     try:
-        options.function(Ci(options.root, options.repo), options)
+        ci = Ci(options.root, options.repo)
+        with telling(ci) if options.function in (submit, try_run, measure, answer) else contextlib.nullcontext():
+            options.function(ci, options)
     except OSError:
         if not nobody_reads():
             raise

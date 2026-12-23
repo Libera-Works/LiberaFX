@@ -44,13 +44,14 @@ candidates/<run>.json       a green candidate: commit, base, requests, notes
 runs/<run>/<step>/          select.log, results.json, settings.json, logs/, captures/, and what the suites wrote: godot/, unity/, unreal/, unreal-ship/, unity-compile/
 runner.json, runner.lock    the runner and what it is doing
 wt, work, godot, unity, ue  the CI's worktree and its one warm build per engine
+replayed/<key>.json         what one request gave on top of one commit; a day old at most, and safe to delete
 stamps/<engine>.json        which sources the built binaries came from
 stamps/<engine>.attempt.json  since when every build was of the same sources
 ```
 
 A request holds: id (a number, the order of arrival), kind (`land`, `try`, `measure`), commit, batch branch, its own commits, the requests
 it is stacked on, wanted tests, note, who, when. Every file is written to a temporary name and renamed, so a reader never sees half a
-file. Changes of state happen under one short file lock (`queue.lock`). `submit` replays the queue without it (that takes up to a minute), takes it to see that
+file. Changes of state happen under one short file lock (`queue.lock`). `submit` replays the queue without it (seconds, or about a minute when the batch branch has just moved), takes it to see that
 nothing changed that decides whether the work fits, and looks again if something did. Git refs `refs/liberafx-ci/*` keep the commits from being
 collected when an agent rebases or deletes its branch.
 
@@ -83,6 +84,11 @@ Each request's own commits are replayed on the batch head in order of arrival. T
 directly, without a worktree, so `submit` does exactly what the runner does later. Author, date and message stay. A commit that already
 sits on the right parent keeps its hash, a commit whose change is already there is dropped, and the same input gives the same hashes.
 Merge commits are refused: the batch branch stays linear.
+
+What a request gives on top of a commit depends on nothing but the commits and the CI's own script, so each such step is written to
+`replayed/`. The next `submit` and the runner compute only the steps that are new in the queue. Before that, with 22 open requests, a
+replay took a minute, and every hand-in of somebody else made a waiting `submit` do all of it again. What a page's script refused is not
+written down, as the script may only have been too slow. A command that takes long says every 30 seconds (`tellSeconds`) what it does.
 
 The tests are the union of what `Select-Tests` selects for the candidate and the wanted tests of its requests.
 

@@ -40,6 +40,7 @@ def default_settings(root: Path) -> dict:
         'lockMinutes': 2,              # a command gives up after waiting this long for the queue; the runner logs it and goes on waiting
         'noRunnerMinutes': 10,         # `wait` gives up after this long without a live runner
         'pollSeconds': 2,
+        'tellSeconds': 30,             # a command that takes long says this often what it does
         'worktree': str(root / 'wt'), 'work': str(root / 'work'),
         'godotBuildDir': str(root / 'godot'), 'unityProject': str(root / 'unity'),
         'unrealProject': ''}           # the .uproject made by `prepare`
@@ -70,6 +71,7 @@ class Ci:
         self.runner: dict | None = None   # what runner.json says, in the runner's own process
         self.give_up: Path | None = None  # when this file appears, the running job stops waiting for a lock
         self.patient = False              # the runner: a result that it has must not be lost because others keep the queue busy
+        self.doing = ''                   # what a command would say now, see tellSeconds
         self._depth = 0
 
     @contextlib.contextmanager
@@ -78,6 +80,7 @@ class Ci:
         with contextlib.ExitStack() as held:
             if not self._depth:
                 started = told = time.monotonic()
+                before, self.doing = self.doing, 'waiting for the queue, which another command holds'
                 limit = self.config.lockMinutes * 60
                 while True:
                     try:
@@ -91,6 +94,7 @@ class Ci:
                             told = now
                             self.log(f'Waiting for the queue, which somebody has held for {(now - started) / 60:.0f} min')
                         time.sleep(0.05)
+                self.doing = before
             self._depth += 1
             try:
                 yield
