@@ -139,7 +139,7 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>A spatial value of this kind in Unity coordinates: 3 numbers for Position, Vector and Direction, 16 (row-major)
-        /// for Transform.</summary>
+        /// for Transform, 4 for Rotation, 1 to 4 for Length.</summary>
         public static NativeResult SetPropertySpatial(LiberaFxGlobalId id, SpatialValueKind kind, double[] values) => Set(id, (uint)kind, values);
 
         /// <summary>Back to the project's initial value.</summary>

@@ -130,7 +130,7 @@ int LiberaFxGlobals::giveSpatial(const godot::String& id, int kind, const godot:
 {
     auto bytes = GlobalId{};
     auto given = GameValue{};
-    if (!parse(id, bytes) || kind < 0 || kind > static_cast<int>(SpatialValueKind::Transform)) return number(Result::InvalidArgument);
+    if (!parse(id, bytes) || kind < 0 || !hostSpatialKind(static_cast<SpatialValueKind>(kind))) return number(Result::InvalidArgument);
     if (!readGameValue(values, given)) return number(Result::InvalidValueType);
     const auto globals = store();
     if (!globals) return number(Result::NotReady);

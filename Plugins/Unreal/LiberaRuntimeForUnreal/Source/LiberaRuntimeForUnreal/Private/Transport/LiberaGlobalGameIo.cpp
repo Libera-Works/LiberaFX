@@ -413,8 +413,8 @@ ELiberaRuntimeResult ULiberaGlobals::GetEventPropertyInWorld(const FLiberaGameIo
     world.Reset();
     const auto read = GetEventProperty(event, name, values);
     if (read != ELiberaRuntimeResult::Ok) return read;
-    const auto width = kind == ELiberaSpatialValueKind::Transform ? 16 : 3;
-    if (values.Num() != width) return ELiberaRuntimeResult::InvalidValueType;
+    const auto width = values.Num();
+    if (!liberafx::validSpatialWidth(static_cast<liberafx::SpatialValueKind>(kind), static_cast<std::size_t>(width))) return ELiberaRuntimeResult::InvalidValueType;
     world.SetNumZeroed(width);
     const auto basis = liberafx::CoordinateBasis{{Axes.X, Axes.Y, Axes.Z}, UnitsPerMetre}; // an effect has sent it: there is one
     const auto result = liberafx::convertCoordinates(basis, static_cast<liberafx::SpatialValueKind>(kind), true, values.GetData(),

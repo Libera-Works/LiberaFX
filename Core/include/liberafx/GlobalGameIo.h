@@ -69,8 +69,8 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_find(
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_describe(
     LiberaGlobalIoHandle globals, const uint8_t id[16], uint32_t* outKind, uint32_t* outType, uint32_t* outListed,
     char* name, uint64_t capacity, uint64_t* outLength);
-/* spatialKind: as libera_spawnable_host_fire_game_signal_value: 0 position .. 5 transform in host coordinates, or
-   LIBERA_SIGNAL_VALUE_NUMERIC. NODE_NOT_FOUND: no such global; INVALID_VALUE_TYPE: another width; NON_FINITE. Then nothing
+/* spatialKind: as libera_spawnable_host_fire_game_signal_value: 0 position .. 5 transform, 7 rotation, 8 length in host
+   coordinates, or LIBERA_SIGNAL_VALUE_NUMERIC. NODE_NOT_FOUND: no such global; INVALID_VALUE_TYPE: another width; NON_FINITE. Then nothing
    changes. A value holds for every effect, also those born later (in their first step), until it is set again. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_set_property(
     LiberaGlobalIoHandle globals, const uint8_t id[16], uint32_t spatialKind, const double* values, uint32_t width);

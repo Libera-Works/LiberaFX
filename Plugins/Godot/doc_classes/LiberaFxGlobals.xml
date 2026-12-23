@@ -45,7 +45,7 @@
 			<param index="1" name="kind" type="int" />
 			<param index="2" name="values" type="PackedFloat64Array" />
 			<description>
-				As [method send_signal], with numbers in the Godot world: 3 for a position (0), a vector (1) or a direction (2), 16 in rows for a transform (5).
+				As [method send_signal], with numbers in the Godot world: 3 for a position (0), a vector (1) or a direction (2), 16 in rows for a transform (5), 4 for a rotation (7, a quaternion), 1 to 4 for a length (8).
 			</description>
 		</method>
 		<method name="set_list">

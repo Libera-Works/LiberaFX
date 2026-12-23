@@ -59,7 +59,10 @@ auto idOf(const std::uint8_t id[16]) noexcept -> liberafx::GlobalId
     return out;
 }
 
-auto validKind(std::uint32_t kind) noexcept -> bool { return kind <= 5 || kind == LIBERA_SIGNAL_VALUE_NUMERIC; }
+auto validKind(std::uint32_t kind) noexcept -> bool
+{
+    return kind == LIBERA_SIGNAL_VALUE_NUMERIC || liberafx::hostSpatialKind(static_cast<liberafx::SpatialValueKind>(kind));
+}
 } // namespace
 
 LiberaResult LIBERA_INTEROP_CALL libera_global_io_create(LiberaGlobalIoHandle* outGlobals)

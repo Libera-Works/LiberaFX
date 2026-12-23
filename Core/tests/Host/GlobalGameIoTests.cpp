@@ -374,6 +374,12 @@ void anotherBasis(const Fixtures& data)
     require(globals.set(place, {1, 2, 3}) == LIBERA_OK && libera_global_io_set_coordinate_basis(globals.value, &unreal) == LIBERA_OK, "numbers");
     world.step({host.value});
     require(last(host.events(), "PlaceNow") == vec(1, 2, 3), "not converted");
+    const double lengths[]{100, 200, 300}, metres[]{1, 2, 3};
+    require(libera_global_io_set_property(globals.value, wind.data(), 8, lengths, 3) == LIBERA_OK &&
+            libera_global_io_set_property(globals.value, wind.data(), 7, lengths, 3) != LIBERA_OK &&
+            libera_global_io_set_property(globals.value, wind.data(), 6, lengths, 3) == LIBERA_INVALID_ARGUMENT, "#375 lengths; a rotation has four numbers");
+    world.step({host.value});
+    require(near(last(host.events(), "WindNow"), metres, 3), "in metres");
 }
 
 // 1, 2 and 8 threads: the same events in the same order, also with many effects.

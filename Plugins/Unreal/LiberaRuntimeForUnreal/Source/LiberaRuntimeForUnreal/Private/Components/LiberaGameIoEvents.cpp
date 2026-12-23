@@ -46,8 +46,8 @@ auto ULiberaSpawnableComponent::GetEventPropertyInWorld(const FLiberaGameIoEvent
     world.Reset();
     const auto read = GetEventProperty(event, name, values);
     if (read != ELiberaRuntimeResult::Ok) return read;
-    const auto width = kind == ELiberaSpatialValueKind::Transform ? 16 : 3;
-    if (values.Num() != width) return ELiberaRuntimeResult::InvalidValueType;
+    const auto width = values.Num();
+    if (!liberafx::validSpatialWidth(static_cast<liberafx::SpatialValueKind>(kind), static_cast<std::size_t>(width))) return ELiberaRuntimeResult::InvalidValueType;
     world.SetNumZeroed(width);
     // Axes and units only: what the game sets as a place comes back as that place (§3.3).
     const auto result = liberafx::convertCoordinates(DeliveringHost->coordinateBasis(),
