@@ -28,7 +28,7 @@
       "CpuFountain": {}, "CpuRadial": {}, "ReferenceSparks": { "ground": true }, "CpuCollideSparks": {},
       "Fireworks": {}, "CpuOneByOne": {}, "CpuDroneShow": {}, "CpuDroneShowBreak": {},
       "ReferenceSplash": { "ground": true }, "ReferenceAura": { "ground": true }, "ReferenceMagicCircle": { "ground": true, "pitch": 35 }, "ReferencePortal": {},
-      "DirectTornado": { "ground": true }, "DirectVine": {}, "DirectPetals": {},
+      "DirectTornado": { "ground": true }, "DirectVine": { "times": [0.8, 1.8, 2.7, 4] }, "DirectPetals": {},
       "SolarSystem": { "meshes": 100, "from": 3000, "note": "needs engine meshes; made in centimetres, so they are 100 m wide here" }, "BulletHell": { "points": "Bullets", "yaw": 0, "pitch": 0, "note": "needs the game's bullets (rings by the script)" } } },
     { "name": "Point Set", "samples": {
       "CpuLogoMorph": {}, "CpuTextBurst": { "yaw": 0, "pitch": 0, "times": [0.6, 1.6, 3.2, 4.6] }, "CpuTextReveal": { "yaw": 0, "pitch": 0, "times": [0.2, 0.45, 1.2, 3.6] }, "CpuPointSetFireworks": {}, "CpuMeshSurface": {}, "CpuPointAttributes": {},

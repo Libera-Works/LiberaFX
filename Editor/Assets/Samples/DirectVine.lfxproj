@@ -21,7 +21,7 @@
             "Id": "49d9c97e-e24d-42f8-9d58-79ba96e9fafc",
             "Kind": "GeometrySweep",
             "Name": "Stem",
-            "X": 462,
+            "X": 1122,
             "Y": 0,
             "PortType": "Geometry",
             "PortCategory": "Parameter",
@@ -41,7 +41,7 @@
               {
                 "Id": "segments",
                 "Type": "int",
-                "Value": 64
+                "Value": 96
               },
               {
                 "Id": "sides",
@@ -51,7 +51,7 @@
               {
                 "Id": "radius",
                 "Type": "float",
-                "Value": 0.09
+                "Value": 0.06
               },
               {
                 "Id": "capped",
@@ -114,8 +114,8 @@
                 "Id": "size",
                 "Type": "vector3",
                 "Value": [
-                  0.2,
-                  0.45,
+                  0.26,
+                  0.42,
                   0.2
                 ]
               },
@@ -135,7 +135,7 @@
             "Id": "5af8e07b-12dc-497e-b344-6341ab684e14",
             "Kind": "GeometryCopyToPoints",
             "Name": "A leaf on each knot",
-            "X": 462,
+            "X": 1122,
             "Y": 272,
             "PortType": "Geometry",
             "PortCategory": "Parameter",
@@ -166,7 +166,7 @@
                 "Id": "rotationFrom",
                 "Type": "vector3",
                 "Value": [
-                  20,
+                  50,
                   0,
                   0
                 ]
@@ -175,7 +175,7 @@
                 "Id": "rotationTo",
                 "Type": "vector3",
                 "Value": [
-                  50,
+                  75,
                   360,
                   0
                 ]
@@ -193,10 +193,56 @@
             "KindDomain": "Cpu"
           },
           {
+            "Id": "02807a31-32b5-463a-bdec-313e0ead88cc",
+            "Kind": "GeometryTransform",
+            "Name": "Unfold",
+            "X": 792,
+            "Y": 272,
+            "PortType": "Geometry",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "exposed",
+                "Type": "string",
+                "Value": "scaleX,scaleY,scaleZ"
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "fa734a80-34b3-4e6f-8bd3-e5e4c664f9ad",
+            "Kind": "GeometrySolidify",
+            "Name": "Thickness of the leaf",
+            "X": 462,
+            "Y": 272,
+            "PortType": "Geometry",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "thickness",
+                "Type": "float",
+                "Value": 0.015
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
             "Id": "051b1e12-d75f-492c-8524-3cef23670ebf",
             "Kind": "GeometryMerge",
             "Name": "Stem and leaves",
-            "X": 924,
+            "X": 1584,
             "Y": 124,
             "PortType": "Geometry",
             "PortCategory": "Parameter",
@@ -213,7 +259,7 @@
             "Id": "53fc8dc1-d453-4b07-bf03-8e19c6a964b8",
             "Kind": "GeometryResult",
             "Name": "Geometry Result",
-            "X": 1256,
+            "X": 1916,
             "Y": 124,
             "PortType": "Geometry",
             "PortCategory": "Parameter",
@@ -230,6 +276,18 @@
         "Connections": [
           {
             "SourceNodeId": "cf809917-ecda-40ea-a693-4fda9d22db78",
+            "TargetNodeId": "fa734a80-34b3-4e6f-8bd3-e5e4c664f9ad",
+            "TargetPortId": "geometry",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "fa734a80-34b3-4e6f-8bd3-e5e4c664f9ad",
+            "TargetNodeId": "02807a31-32b5-463a-bdec-313e0ead88cc",
+            "TargetPortId": "geometry",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "02807a31-32b5-463a-bdec-313e0ead88cc",
             "TargetNodeId": "5af8e07b-12dc-497e-b344-6341ab684e14",
             "TargetPortId": "geometry",
             "SourcePortId": "value"
@@ -283,7 +341,7 @@
       "Name": "Effect age",
       "Kind": "EffectAge",
       "X": 0,
-      "Y": 162,
+      "Y": 207,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [],
@@ -297,7 +355,7 @@
       "Name": "Grow along the path",
       "Kind": "Mad",
       "X": 349,
-      "Y": 162,
+      "Y": 102,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -322,7 +380,7 @@
       "Name": "Not longer than the path",
       "Kind": "Min",
       "X": 719,
-      "Y": 162,
+      "Y": 102,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -338,11 +396,68 @@
       "SignalKeys": null
     },
     {
+      "Id": "9370ed6e-3327-4ab3-a6cd-583b28afe952",
+      "Name": "Leaves unfold",
+      "Kind": "FloatFCurve",
+      "X": 719,
+      "Y": 294,
+      "Curve": {
+        "Keys": [
+          {
+            "Id": "28e08ace-69ad-4b0d-aa82-10ba7b7ea332",
+            "TimeSeconds": 0,
+            "Value": 0.001,
+            "InSlope": 0,
+            "OutSlope": 0,
+            "Interpolation": "Linear"
+          },
+          {
+            "Id": "1e5da68f-3058-4470-8d4d-ef27a3844515",
+            "TimeSeconds": 2.4,
+            "Value": 0.001,
+            "InSlope": 0,
+            "OutSlope": 0,
+            "Interpolation": "Linear"
+          },
+          {
+            "Id": "77a088c0-e74d-4860-9df6-f991dea26055",
+            "TimeSeconds": 2.9,
+            "Value": 0.75,
+            "InSlope": 0,
+            "OutSlope": 0,
+            "Interpolation": "Linear"
+          },
+          {
+            "Id": "7ea0019b-6679-4d5f-bc51-816080dd09c1",
+            "TimeSeconds": 3.2,
+            "Value": 1.08,
+            "InSlope": 0,
+            "OutSlope": 0,
+            "Interpolation": "Linear"
+          },
+          {
+            "Id": "1f9ee5c3-8f5b-42d0-b15b-f9160bccf8ee",
+            "TimeSeconds": 3.5,
+            "Value": 1,
+            "InSlope": 0,
+            "OutSlope": 0,
+            "Interpolation": "Linear"
+          }
+        ]
+      },
+      "ChildGraph": null,
+      "Parameters": [],
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
       "Id": "fd0f3f80-fe97-4b0a-89cc-d88be8c2a6d7",
       "Name": "Green",
       "Kind": "ProceduralMaterial",
       "X": 1089,
-      "Y": 302,
+      "Y": 398,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -530,7 +645,7 @@
       "Name": "Vine draw",
       "Kind": "DirectDraw",
       "X": 1499,
-      "Y": 123,
+      "Y": 155,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -776,7 +891,7 @@
         {
           "Id": "text",
           "Type": "string",
-          "Value": "DirectVine \u00B7 a section swept along a spline (#192)\nThe Attribute Graph has a Procedural Spline with the name Path. In the Procedural Model \u0022Vine\u0022 a Sweep moves a round section along it, thick at the start and thin at the end, and Copy to Points puts a leaf on each knot of the same Point Set. Move a knot (double-click the Point Set Output) and the vine follows. End is exposed as a pin, so Effect Age lets the vine grow.\nAttribute Graph \u306B\u300CPath\u300D\u3068\u3044\u3046\u540D\u524D\u306E Procedural Spline \u304C\u3042\u308A\u307E\u3059\u3002Procedural Model\u300CVine\u300D\u3067\u306F\u3001\u30B9\u30A4\u30FC\u30D7\u304C\u4E38\u3044\u65AD\u9762\u3092\u305D\u306E\u7DDA\u306B\u6CBF\u3063\u3066\u52D5\u304B\u3057\u307E\u3059\u3002\u59CB\u307E\u308A\u306F\u592A\u304F\u3001\u7D42\u308F\u308A\u306F\u7D30\u304F\u306A\u308A\u307E\u3059\u3002\u70B9\u306B\u30B3\u30D4\u30FC\u306F\u3001\u540C\u3058 Point Set \u306E knot \u3054\u3068\u306B\u8449\u3092 1 \u679A\u7F6E\u304D\u307E\u3059\u3002knot \u3092\u52D5\u304B\u3059\u3068\uFF08Point Set Output \u3092\u30C0\u30D6\u30EB\u30AF\u30EA\u30C3\u30AF\uFF09\u3001\u3064\u308B\u3082\u5909\u308F\u308A\u307E\u3059\u3002\u300C\u7D42\u308F\u308A\u300D\u3092\u30D4\u30F3\u306B\u51FA\u3057\u3066\u3044\u308B\u306E\u3067\u3001Effect Age \u3067\u3064\u308B\u304C\u4F38\u3073\u307E\u3059\u3002"
+          "Value": "DirectVine \u00B7 a section swept along a spline (#192)\nThe Attribute Graph has a Procedural Spline with the name Path. In the Procedural Model \u0022Vine\u0022 a Sweep moves a round section along it, thick at the start and thin at the end, and Solidify gives the flat leaf a thickness, and Copy to Points puts one on each knot of the same Point Set. Move a knot (double-click the Point Set Output) and the vine follows. End is exposed as a pin, so Effect Age lets the vine grow. The scale of the leaf is a pin too: the leaves unfold when the stem has arrived.\nAttribute Graph \u306B\u300CPath\u300D\u3068\u3044\u3046\u540D\u524D\u306E Procedural Spline \u304C\u3042\u308A\u307E\u3059\u3002Procedural Model\u300CVine\u300D\u3067\u306F\u3001\u30B9\u30A4\u30FC\u30D7\u304C\u4E38\u3044\u65AD\u9762\u3092\u305D\u306E\u7DDA\u306B\u6CBF\u3063\u3066\u52D5\u304B\u3057\u307E\u3059\u3002\u59CB\u307E\u308A\u306F\u592A\u304F\u3001\u7D42\u308F\u308A\u306F\u7D30\u304F\u306A\u308A\u307E\u3059\u3002\u5E73\u3089\u306A\u8449\u306B\u306F\u300C\u539A\u307F\u3092\u3064\u3051\u308B\u300D\u3067\u539A\u307F\u3092\u4ED8\u3051\u3001\u70B9\u306B\u30B3\u30D4\u30FC\u304C\u3001\u540C\u3058 Point Set \u306E knot \u3054\u3068\u306B\u8449\u3092 1 \u679A\u7F6E\u304D\u307E\u3059\u3002knot \u3092\u52D5\u304B\u3059\u3068\uFF08Point Set Output \u3092\u30C0\u30D6\u30EB\u30AF\u30EA\u30C3\u30AF\uFF09\u3001\u3064\u308B\u3082\u5909\u308F\u308A\u307E\u3059\u3002\u300C\u7D42\u308F\u308A\u300D\u3092\u30D4\u30F3\u306B\u51FA\u3057\u3066\u3044\u308B\u306E\u3067\u3001Effect Age \u3067\u3064\u308B\u304C\u4F38\u3073\u307E\u3059\u3002\u8449\u306E\u5927\u304D\u3055\u3082\u30D4\u30F3\u3067\u3059\u3002\u830E\u304C\u4F38\u3073\u304D\u308B\u3068\u8449\u304C\u958B\u304D\u307E\u3059\u3002"
         },
         {
           "Id": "width",
@@ -813,7 +928,7 @@
       "Name": "Attribute Graph",
       "Kind": "AttributeLayer",
       "X": 0,
-      "Y": 405,
+      "Y": 610,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -836,7 +951,7 @@
               {
                 "Id": "knots",
                 "Type": "string",
-                "Value": "[{\u0022position\u0022:[-1.6,0,0]},{\u0022position\u0022:[-0.9,0.7,0.35]},{\u0022position\u0022:[-0.2,0.5,-0.3]},{\u0022position\u0022:[0.4,1.2,0.3]},{\u0022position\u0022:[1,1,-0.25]},{\u0022position\u0022:[1.5,1.8,0]}]"
+                "Value": "[{\u0022position\u0022:[0.36,0.02,0]},{\u0022position\u0022:[0.18,0.3,0.288]},{\u0022position\u0022:[-0.14,0.58,0.288]},{\u0022position\u0022:[-0.298,0.86,0.031]},{\u0022position\u0022:[-0.172,1.14,-0.221]},{\u0022position\u0022:[0.089,1.42,-0.244]},{\u0022position\u0022:[0.235,1.7,-0.05]},{\u0022position\u0022:[0.153,1.98,0.158]},{\u0022position\u0022:[-0.048,2.26,0.194]},{\u0022position\u0022:[-0.171,2.54,0.056]}]"
               }
             ],
             "GroupAsset": null,
@@ -923,6 +1038,30 @@
       "SourcePortId": "value"
     },
     {
+      "SourceNodeId": "89523765-1d50-4fc8-8f19-04139631196b",
+      "TargetNodeId": "9370ed6e-3327-4ab3-a6cd-583b28afe952",
+      "TargetPortId": "time",
+      "SourcePortId": "value"
+    },
+    {
+      "SourceNodeId": "9370ed6e-3327-4ab3-a6cd-583b28afe952",
+      "TargetNodeId": "1b65289b-1e3d-460f-8879-6333cfdb7d77",
+      "TargetPortId": "stage_02807a3132b5463abdec313e0ead88cc_p6",
+      "SourcePortId": null
+    },
+    {
+      "SourceNodeId": "9370ed6e-3327-4ab3-a6cd-583b28afe952",
+      "TargetNodeId": "1b65289b-1e3d-460f-8879-6333cfdb7d77",
+      "TargetPortId": "stage_02807a3132b5463abdec313e0ead88cc_p7",
+      "SourcePortId": null
+    },
+    {
+      "SourceNodeId": "9370ed6e-3327-4ab3-a6cd-583b28afe952",
+      "TargetNodeId": "1b65289b-1e3d-460f-8879-6333cfdb7d77",
+      "TargetPortId": "stage_02807a3132b5463abdec313e0ead88cc_p8",
+      "SourcePortId": null
+    },
+    {
       "SourceNodeId": "1b65289b-1e3d-460f-8879-6333cfdb7d77",
       "TargetNodeId": "3e74e34a-3448-40d9-b077-ec4c1bfaf2e6",
       "TargetPortId": "cpu:9c3b8fa7-4e72-402c-865d-57e784ce12fc",
@@ -942,13 +1081,13 @@
     }
   ],
   "History": {
-    "RootId": "29bdf7dd-8b7a-4f5e-94c0-0842354fc468",
-    "CurrentNodeId": "29bdf7dd-8b7a-4f5e-94c0-0842354fc468",
-    "TimelineRevisionId": "39a78ff3-0057-4074-ad0f-c00a52363fc1",
+    "RootId": "2b1bff3f-7e65-41d5-b670-3af19229ecc8",
+    "CurrentNodeId": "2b1bff3f-7e65-41d5-b670-3af19229ecc8",
+    "TimelineRevisionId": "7a6ca468-e7dc-4a3a-83c8-ca9e1150076f",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "29bdf7dd-8b7a-4f5e-94c0-0842354fc468",
+        "Id": "2b1bff3f-7e65-41d5-b670-3af19229ecc8",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "Start",
@@ -971,7 +1110,7 @@
                     "Id": "49d9c97e-e24d-42f8-9d58-79ba96e9fafc",
                     "Kind": "GeometrySweep",
                     "Name": "Stem",
-                    "X": 462,
+                    "X": 1122,
                     "Y": 0,
                     "PortType": "Geometry",
                     "PortCategory": "Parameter",
@@ -991,7 +1130,7 @@
                       {
                         "Id": "segments",
                         "Type": "int",
-                        "Value": 64
+                        "Value": 96
                       },
                       {
                         "Id": "sides",
@@ -1001,7 +1140,7 @@
                       {
                         "Id": "radius",
                         "Type": "float",
-                        "Value": 0.09
+                        "Value": 0.06
                       },
                       {
                         "Id": "capped",
@@ -1064,8 +1203,8 @@
                         "Id": "size",
                         "Type": "vector3",
                         "Value": [
-                          0.2,
-                          0.45,
+                          0.26,
+                          0.42,
                           0.2
                         ]
                       },
@@ -1085,7 +1224,7 @@
                     "Id": "5af8e07b-12dc-497e-b344-6341ab684e14",
                     "Kind": "GeometryCopyToPoints",
                     "Name": "A leaf on each knot",
-                    "X": 462,
+                    "X": 1122,
                     "Y": 272,
                     "PortType": "Geometry",
                     "PortCategory": "Parameter",
@@ -1116,7 +1255,7 @@
                         "Id": "rotationFrom",
                         "Type": "vector3",
                         "Value": [
-                          20,
+                          50,
                           0,
                           0
                         ]
@@ -1125,7 +1264,7 @@
                         "Id": "rotationTo",
                         "Type": "vector3",
                         "Value": [
-                          50,
+                          75,
                           360,
                           0
                         ]
@@ -1143,10 +1282,56 @@
                     "KindDomain": "Cpu"
                   },
                   {
+                    "Id": "02807a31-32b5-463a-bdec-313e0ead88cc",
+                    "Kind": "GeometryTransform",
+                    "Name": "Unfold",
+                    "X": 792,
+                    "Y": 272,
+                    "PortType": "Geometry",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "exposed",
+                        "Type": "string",
+                        "Value": "scaleX,scaleY,scaleZ"
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "fa734a80-34b3-4e6f-8bd3-e5e4c664f9ad",
+                    "Kind": "GeometrySolidify",
+                    "Name": "Thickness of the leaf",
+                    "X": 462,
+                    "Y": 272,
+                    "PortType": "Geometry",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "thickness",
+                        "Type": "float",
+                        "Value": 0.015
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
                     "Id": "051b1e12-d75f-492c-8524-3cef23670ebf",
                     "Kind": "GeometryMerge",
                     "Name": "Stem and leaves",
-                    "X": 924,
+                    "X": 1584,
                     "Y": 124,
                     "PortType": "Geometry",
                     "PortCategory": "Parameter",
@@ -1163,7 +1348,7 @@
                     "Id": "53fc8dc1-d453-4b07-bf03-8e19c6a964b8",
                     "Kind": "GeometryResult",
                     "Name": "Geometry Result",
-                    "X": 1256,
+                    "X": 1916,
                     "Y": 124,
                     "PortType": "Geometry",
                     "PortCategory": "Parameter",
@@ -1180,6 +1365,18 @@
                 "Connections": [
                   {
                     "SourceNodeId": "cf809917-ecda-40ea-a693-4fda9d22db78",
+                    "TargetNodeId": "fa734a80-34b3-4e6f-8bd3-e5e4c664f9ad",
+                    "TargetPortId": "geometry",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "fa734a80-34b3-4e6f-8bd3-e5e4c664f9ad",
+                    "TargetNodeId": "02807a31-32b5-463a-bdec-313e0ead88cc",
+                    "TargetPortId": "geometry",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "02807a31-32b5-463a-bdec-313e0ead88cc",
                     "TargetNodeId": "5af8e07b-12dc-497e-b344-6341ab684e14",
                     "TargetPortId": "geometry",
                     "SourcePortId": "value"
@@ -1234,7 +1431,7 @@
               "Kind": "EffectAge",
               "Name": "Effect age",
               "X": 0,
-              "Y": 162,
+              "Y": 207,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -1251,7 +1448,7 @@
               "Kind": "Mad",
               "Name": "Grow along the path",
               "X": 349,
-              "Y": 162,
+              "Y": 102,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -1279,7 +1476,7 @@
               "Kind": "Min",
               "Name": "Not longer than the path",
               "X": 719,
-              "Y": 162,
+              "Y": 102,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -1298,11 +1495,71 @@
               "KindDomain": "Cpu"
             },
             {
+              "Id": "9370ed6e-3327-4ab3-a6cd-583b28afe952",
+              "Kind": "FloatFCurve",
+              "Name": "Leaves unfold",
+              "X": 719,
+              "Y": 294,
+              "PortType": "Float",
+              "PortCategory": "Parameter",
+              "Curve": {
+                "Keys": [
+                  {
+                    "Id": "28e08ace-69ad-4b0d-aa82-10ba7b7ea332",
+                    "TimeSeconds": 0,
+                    "Value": 0.001,
+                    "InSlope": 0,
+                    "OutSlope": 0,
+                    "Interpolation": "Linear"
+                  },
+                  {
+                    "Id": "1e5da68f-3058-4470-8d4d-ef27a3844515",
+                    "TimeSeconds": 2.4,
+                    "Value": 0.001,
+                    "InSlope": 0,
+                    "OutSlope": 0,
+                    "Interpolation": "Linear"
+                  },
+                  {
+                    "Id": "77a088c0-e74d-4860-9df6-f991dea26055",
+                    "TimeSeconds": 2.9,
+                    "Value": 0.75,
+                    "InSlope": 0,
+                    "OutSlope": 0,
+                    "Interpolation": "Linear"
+                  },
+                  {
+                    "Id": "7ea0019b-6679-4d5f-bc51-816080dd09c1",
+                    "TimeSeconds": 3.2,
+                    "Value": 1.08,
+                    "InSlope": 0,
+                    "OutSlope": 0,
+                    "Interpolation": "Linear"
+                  },
+                  {
+                    "Id": "1f9ee5c3-8f5b-42d0-b15b-f9160bccf8ee",
+                    "TimeSeconds": 3.5,
+                    "Value": 1,
+                    "InSlope": 0,
+                    "OutSlope": 0,
+                    "Interpolation": "Linear"
+                  }
+                ]
+              },
+              "ChildGraph": null,
+              "Parameters": [],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
               "Id": "fd0f3f80-fe97-4b0a-89cc-d88be8c2a6d7",
               "Kind": "ProceduralMaterial",
               "Name": "Green",
               "X": 1089,
-              "Y": 302,
+              "Y": 398,
               "PortType": "Material",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -1493,7 +1750,7 @@
               "Kind": "DirectDraw",
               "Name": "Vine draw",
               "X": 1499,
-              "Y": 123,
+              "Y": 155,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -1744,7 +2001,7 @@
                 {
                   "Id": "text",
                   "Type": "string",
-                  "Value": "DirectVine \u00B7 a section swept along a spline (#192)\nThe Attribute Graph has a Procedural Spline with the name Path. In the Procedural Model \u0022Vine\u0022 a Sweep moves a round section along it, thick at the start and thin at the end, and Copy to Points puts a leaf on each knot of the same Point Set. Move a knot (double-click the Point Set Output) and the vine follows. End is exposed as a pin, so Effect Age lets the vine grow.\nAttribute Graph \u306B\u300CPath\u300D\u3068\u3044\u3046\u540D\u524D\u306E Procedural Spline \u304C\u3042\u308A\u307E\u3059\u3002Procedural Model\u300CVine\u300D\u3067\u306F\u3001\u30B9\u30A4\u30FC\u30D7\u304C\u4E38\u3044\u65AD\u9762\u3092\u305D\u306E\u7DDA\u306B\u6CBF\u3063\u3066\u52D5\u304B\u3057\u307E\u3059\u3002\u59CB\u307E\u308A\u306F\u592A\u304F\u3001\u7D42\u308F\u308A\u306F\u7D30\u304F\u306A\u308A\u307E\u3059\u3002\u70B9\u306B\u30B3\u30D4\u30FC\u306F\u3001\u540C\u3058 Point Set \u306E knot \u3054\u3068\u306B\u8449\u3092 1 \u679A\u7F6E\u304D\u307E\u3059\u3002knot \u3092\u52D5\u304B\u3059\u3068\uFF08Point Set Output \u3092\u30C0\u30D6\u30EB\u30AF\u30EA\u30C3\u30AF\uFF09\u3001\u3064\u308B\u3082\u5909\u308F\u308A\u307E\u3059\u3002\u300C\u7D42\u308F\u308A\u300D\u3092\u30D4\u30F3\u306B\u51FA\u3057\u3066\u3044\u308B\u306E\u3067\u3001Effect Age \u3067\u3064\u308B\u304C\u4F38\u3073\u307E\u3059\u3002"
+                  "Value": "DirectVine \u00B7 a section swept along a spline (#192)\nThe Attribute Graph has a Procedural Spline with the name Path. In the Procedural Model \u0022Vine\u0022 a Sweep moves a round section along it, thick at the start and thin at the end, and Solidify gives the flat leaf a thickness, and Copy to Points puts one on each knot of the same Point Set. Move a knot (double-click the Point Set Output) and the vine follows. End is exposed as a pin, so Effect Age lets the vine grow. The scale of the leaf is a pin too: the leaves unfold when the stem has arrived.\nAttribute Graph \u306B\u300CPath\u300D\u3068\u3044\u3046\u540D\u524D\u306E Procedural Spline \u304C\u3042\u308A\u307E\u3059\u3002Procedural Model\u300CVine\u300D\u3067\u306F\u3001\u30B9\u30A4\u30FC\u30D7\u304C\u4E38\u3044\u65AD\u9762\u3092\u305D\u306E\u7DDA\u306B\u6CBF\u3063\u3066\u52D5\u304B\u3057\u307E\u3059\u3002\u59CB\u307E\u308A\u306F\u592A\u304F\u3001\u7D42\u308F\u308A\u306F\u7D30\u304F\u306A\u308A\u307E\u3059\u3002\u5E73\u3089\u306A\u8449\u306B\u306F\u300C\u539A\u307F\u3092\u3064\u3051\u308B\u300D\u3067\u539A\u307F\u3092\u4ED8\u3051\u3001\u70B9\u306B\u30B3\u30D4\u30FC\u304C\u3001\u540C\u3058 Point Set \u306E knot \u3054\u3068\u306B\u8449\u3092 1 \u679A\u7F6E\u304D\u307E\u3059\u3002knot \u3092\u52D5\u304B\u3059\u3068\uFF08Point Set Output \u3092\u30C0\u30D6\u30EB\u30AF\u30EA\u30C3\u30AF\uFF09\u3001\u3064\u308B\u3082\u5909\u308F\u308A\u307E\u3059\u3002\u300C\u7D42\u308F\u308A\u300D\u3092\u30D4\u30F3\u306B\u51FA\u3057\u3066\u3044\u308B\u306E\u3067\u3001Effect Age \u3067\u3064\u308B\u304C\u4F38\u3073\u307E\u3059\u3002\u8449\u306E\u5927\u304D\u3055\u3082\u30D4\u30F3\u3067\u3059\u3002\u830E\u304C\u4F38\u3073\u304D\u308B\u3068\u8449\u304C\u958B\u304D\u307E\u3059\u3002"
                 },
                 {
                   "Id": "width",
@@ -1785,7 +2042,7 @@
               "Kind": "AttributeLayer",
               "Name": "Attribute Graph",
               "X": 0,
-              "Y": 405,
+              "Y": 610,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -1810,7 +2067,7 @@
                       {
                         "Id": "knots",
                         "Type": "string",
-                        "Value": "[{\u0022position\u0022:[-1.6,0,0]},{\u0022position\u0022:[-0.9,0.7,0.35]},{\u0022position\u0022:[-0.2,0.5,-0.3]},{\u0022position\u0022:[0.4,1.2,0.3]},{\u0022position\u0022:[1,1,-0.25]},{\u0022position\u0022:[1.5,1.8,0]}]"
+                        "Value": "[{\u0022position\u0022:[0.36,0.02,0]},{\u0022position\u0022:[0.18,0.3,0.288]},{\u0022position\u0022:[-0.14,0.58,0.288]},{\u0022position\u0022:[-0.298,0.86,0.031]},{\u0022position\u0022:[-0.172,1.14,-0.221]},{\u0022position\u0022:[0.089,1.42,-0.244]},{\u0022position\u0022:[0.235,1.7,-0.05]},{\u0022position\u0022:[0.153,1.98,0.158]},{\u0022position\u0022:[-0.048,2.26,0.194]},{\u0022position\u0022:[-0.171,2.54,0.056]}]"
                       }
                     ],
                     "GroupAsset": null,
@@ -1898,6 +2155,30 @@
               "SourcePortId": "value"
             },
             {
+              "SourceNodeId": "89523765-1d50-4fc8-8f19-04139631196b",
+              "TargetNodeId": "9370ed6e-3327-4ab3-a6cd-583b28afe952",
+              "TargetPortId": "time",
+              "SourcePortId": "value"
+            },
+            {
+              "SourceNodeId": "9370ed6e-3327-4ab3-a6cd-583b28afe952",
+              "TargetNodeId": "1b65289b-1e3d-460f-8879-6333cfdb7d77",
+              "TargetPortId": "stage_02807a3132b5463abdec313e0ead88cc_p6",
+              "SourcePortId": null
+            },
+            {
+              "SourceNodeId": "9370ed6e-3327-4ab3-a6cd-583b28afe952",
+              "TargetNodeId": "1b65289b-1e3d-460f-8879-6333cfdb7d77",
+              "TargetPortId": "stage_02807a3132b5463abdec313e0ead88cc_p7",
+              "SourcePortId": null
+            },
+            {
+              "SourceNodeId": "9370ed6e-3327-4ab3-a6cd-583b28afe952",
+              "TargetNodeId": "1b65289b-1e3d-460f-8879-6333cfdb7d77",
+              "TargetPortId": "stage_02807a3132b5463abdec313e0ead88cc_p8",
+              "SourcePortId": null
+            },
+            {
               "SourceNodeId": "1b65289b-1e3d-460f-8879-6333cfdb7d77",
               "TargetNodeId": "3e74e34a-3448-40d9-b077-ec4c1bfaf2e6",
               "TargetPortId": "cpu:9c3b8fa7-4e72-402c-865d-57e784ce12fc",
@@ -1932,7 +2213,7 @@
           "SortGroups": null,
           "LodLevels": null,
           "RenderView": null,
-          "AssetId": null,
+          "AssetId": "ebb3552e-4cae-497b-95d2-b058c93756f0",
           "EndWhenIdle": false
         },
         "ArchiveIndex": 0

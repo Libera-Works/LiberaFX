@@ -234,7 +234,8 @@ that the game gives.
 
 The sample `DirectVine.lfxproj` has a **Procedural Spline** with the name Path. A Sweep makes
 the stem along it, and **Copy to Points** puts a leaf on each knot of the same Point Set.
-**Effect Age** drives the pin of **End**, so the vine grows. The same works with a spline that
+**Effect Age** drives the pin of **End**, so the vine grows. The scale of the leaf is a pin too (a
+**Transform** before the copy), so the leaves open when the stem has arrived. The same works with a spline that
 the game sends: use an **Engine Spline** in place of the Procedural Spline.
 
 For a beam of light along a spline of the game, use a ribbon that faces the camera instead of a
