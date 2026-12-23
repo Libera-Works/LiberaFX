@@ -616,8 +616,11 @@ void betweenSteps()
         const auto moved = 0.5f;
         for (auto& p : c.Drawn)
         {
-            p.positionAge.x -= moved;
-            if (p.positionAge.w > 0.0f) p.positionAge.w = std::max(0.0f, p.positionAge.w - 1.0f);
+            auto place = lfx_topology_lsl::LiberaParticleGetPosition(p);
+            place.x -= moved;
+            lfx_topology_lsl::LiberaParticleSetPosition(p, place);
+            const auto age = lfx_topology_lsl::LiberaParticleGetAge(p);
+            if (age > 0.0f) lfx_topology_lsl::LiberaParticleSetAge(p, std::max(0.0f, age - 1.0f));
         }
         emulator.rebuild(c.Rule);
         check(c.Counters == counters && c.Segments == segments, name + ": the strips join what they joined in the last step");
