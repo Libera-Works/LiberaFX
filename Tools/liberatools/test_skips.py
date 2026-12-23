@@ -27,6 +27,13 @@ class Skip:
     reason: str = ''
 
 
+def runs_again(skip: Skip) -> bool:
+    """True for an Unreal test that skips in the main run because run-ue-tests runs it in an editor of its own afterwards: after
+    a restart (#280), or without a graphics device (#390)."""
+    condition = skip.condition.lower()
+    return condition.startswith('two-step:') or condition == 'rhi:null'
+
+
 def read_log(path: Path) -> list[str]:
     """The lines of an engine log, whatever Unicode form it has."""
     data = path.read_bytes()

@@ -365,18 +365,22 @@ def unreal(root: Path) -> None:
     bench = Bench(root / 'bench', 'run-ue-tests', [
         {'when': 'LiberaTwoStep=write', 'out': unreal_log({'Libera.A': 'Success', 'Libera.W': 'Success'})},
         {'when': 'LiberaTwoStep=read', 'out': unreal_log({'Libera.A': 'Success'})},
-        {'when': '.', 'out': unreal_log({'Libera.A': 'Success', 'Libera.W': 'Success', 'Libera.S': 'Success'},
+        {'when': 'nullrhi', 'out': unreal_log({'Libera.N': 'Success'})},
+        {'when': '.', 'out': unreal_log({'Libera.A': 'Success', 'Libera.W': 'Success', 'Libera.S': 'Success', 'Libera.N': 'Success'},
                                         'L: LIBERA-SKIP [Libera.A] {two-step:write+read} later', 'L: LIBERA-SKIP [Libera.W] {two-step:write} later',
+                                        'L: LIBERA-SKIP [Libera.N] {rhi:null} later',
                                         'L: LIBERA-SKIP [Libera.S] {gpu:sm6} none')}])
     code, text = bench.run(*arguments, '--', '-LiberaMore=1')
-    check(code == 0 and 'Success: 3 of 3 (ue.log)' in text and 'Skipped: 1' in text and 'SKIP Libera.S {gpu:sm6} none' in text, f'Unreal: a good run passes: {text}')
+    check(code == 0 and 'Success: 4 of 4 (ue.log)' in text and 'Skipped: 1' in text and 'SKIP Libera.S {gpu:sm6} none' in text, f'Unreal: a good run passes: {text}')
     words = [call['words'] for call in bench.calls()]
-    check(len(words) == 3, f'Unreal: {len(words)} editors, expected the main run and two steps')
+    check(len(words) == 4, f'Unreal: {len(words)} editors, expected the main run, two steps and one without graphics')
     main_run = words[0]
     for word in (str(project), '-LiberaMore=1', '-RenderOffscreen', f"-LiberaRibbonFixture={fixtures / 'rhi/Ribbon.lfxp'}", f"-abslog={output / 'ue.log'}",
                  f'-LiberaResourceProject={project}', '-ExecCmds=Automation RunTests StartsWith:Libera; Quit'):
         check(word in main_run, f'Unreal: the argument {word} is missing')
-    if len(words) == 3:
+    if len(words) == 4:
+        check('-nullrhi' in words[3] and words[3][-1] == '-ExecCmds=Automation RunTests Libera.N; Quit' and '-nullrhi' not in words[0],
+              'Unreal: the test that waits for it runs without graphics')
         check(words[1][-1] == '-ExecCmds=Automation RunTests Libera.A+Libera.W; Quit' and words[2][-1] == '-ExecCmds=Automation RunTests Libera.A; Quit'
               and (output / 'two-step/user').is_dir(), 'Unreal: the two steps run the tests that wait for them')
     code, text = bench.run(*arguments, LIBERAFX_REQUIRE_NO_SKIPS='1')

@@ -708,9 +708,9 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         LastError = TEXT("GPU playback requires a live owner actor and world.");
         return false;
     }
-    if (GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
+    if (GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5 || GUsingNullRHI) // #390: without a device a dispatch ends the process
     {
-        LastError = TEXT("GPU particle and fluid execution require Shader Model 5.");
+        LastError = TEXT("GPU particle and fluid execution require a graphics device with Shader Model 5.");
         return false;
     }
     auto state = MakeShared<FLiberaGpuState, ESPMode::ThreadSafe>();

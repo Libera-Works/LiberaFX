@@ -291,7 +291,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
     if (result != liberafx::Result::Ok)
         return Fail(TEXT("Invalid GPU payload: ") + Text(describeError.message),
             result == liberafx::Result::UnsupportedBinary ? ELiberaRuntimeResult::UnsupportedBinary : ELiberaRuntimeResult::InvalidValueType);
-    if (!payload.programs.empty() && GUsingNullRHI) return Fail(TEXT("GPU execution requires a real SM5 graphics device, not NullRHI."));
+    if ((!payload.programs.empty() || !payload.fluids2D.empty()) && GUsingNullRHI) return Fail(TEXT("GPU execution requires a real SM5 graphics device, not NullRHI."));
     for (auto& program : payload.programs)
     {
         const auto id = Guid(program.nodeId);

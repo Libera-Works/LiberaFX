@@ -79,14 +79,14 @@ def failed_tests(suite: str, work: Path, since: float) -> list[str]:
 
 def _failed_unreal(lines: Callable[[str], list[str] | None]) -> list[str]:
     names: list[str] = []
-    for log in ('ue.log', 'ue-two-step-write.log', 'ue-two-step-read.log'):
+    for log in ('ue.log', 'ue-two-step-write.log', 'ue-two-step-read.log', 'ue-no-graphics.log'):
         text = lines(f'ue-out/{log}')
         if text is None:
             continue
         outcome = ue_automation_log.read_automation_log(text)
         if outcome.crash and not outcome.crash_test:
             return []
-        skips = [skip for skip in outcome.skipped if log != 'ue.log' or not skip.condition.startswith('two-step:')]
+        skips = [skip for skip in outcome.skipped if log != 'ue.log' or not test_skips.runs_again(skip)]
         refused = [skip.test for skip in test_skips.unallowed_skips('unreal', skips)]
         names += [f'unreal:{name}' for name in (*outcome.failed, outcome.crash_test, *refused) if name]
     return list(dict.fromkeys(names))

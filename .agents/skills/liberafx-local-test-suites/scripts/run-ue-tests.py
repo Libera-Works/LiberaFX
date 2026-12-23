@@ -166,7 +166,7 @@ def two_step_runs(options: argparse.Namespace, first: Run) -> list[Run]:
     main run with {two-step:write|read|write+read}. Step "write" runs those tests in a fresh editor with an empty work root,
     step "read" in another one reading what it left. Both use -UserDir under the work root, so the editor config they write is
     the work root's, never the project's."""
-    waiting = [skip for skip in first.outcome.skipped if is_two_step(skip)]
+    waiting = [skip for skip in first.outcome.skipped if skip.condition.lower().startswith('two-step:')]
     if not waiting:
         return []
     work = engine_run.new_folder(options.output / 'two-step')
@@ -183,8 +183,11 @@ def two_step_runs(options: argparse.Namespace, first: Run) -> list[Run]:
     return runs
 
 
-def is_two_step(skip: test_skips.Skip) -> bool:
-    return skip.condition.lower().startswith('two-step:')
+def no_graphics_run(options: argparse.Namespace, first: Run) -> list[Run]:
+    """#390: a check of a server without graphics skips in the main run with {rhi:null} and runs again in an editor without a
+    graphics device."""
+    tests = [skip.test for skip in first.outcome.skipped if skip.condition.lower() == 'rhi:null']
+    return [run_editor(options, '+'.join(tests), options.output / 'ue-no-graphics.log', ['-nullrhi'])] if tests else []
 
 
 def report(run: Run, main_run: bool) -> list[str]:
@@ -196,8 +199,8 @@ def report(run: Run, main_run: bool) -> list[str]:
         if 'Result={Fail}' in line:
             print(line)
     # #280: every skip by name; a Select-Tests engine run (LIBERAFX_REQUIRE_NO_SKIPS=1) fails on one the allowlist lacks.
-    # A two-step skip in the main run is not one: the steps ran it, and their own runs count.
-    skipped = [skip for skip in outcome.skipped if not (main_run and is_two_step(skip))]
+    # One that waits for an editor of its own is not one in the main run: that editor ran it, and its own run counts.
+    skipped = [skip for skip in outcome.skipped if not (main_run and test_skips.runs_again(skip))]
     print(f'Skipped: {len(skipped)}')
     for skip in skipped:
         print(f'SKIP {skip.test} {{{skip.condition}}} {skip.reason}')
@@ -235,7 +238,8 @@ def run_all(options: argparse.Namespace) -> int:
     for place in OUTPUTS.values():
         (options.output / place).mkdir(parents=True, exist_ok=True)
     first, = once_more_after_a_stop(options, lambda: [run_editor(options, options.filter, options.log or options.output / 'ue.log', [])])
-    runs = [first, *once_more_after_a_stop(options, lambda: two_step_runs(options, first))]
+    runs = [first, *once_more_after_a_stop(options, lambda: two_step_runs(options, first)),
+            *once_more_after_a_stop(options, lambda: no_graphics_run(options, first))]
     failed = [test for run in runs for test in [*run.outcome.failed, run.outcome.crash_test] if test]
     test_captures.complete_all(options.capture_name, failed)
     problems = [problem for run in runs for problem in report(run, run is first)]
