@@ -34,7 +34,7 @@ title: Decal
 4. Direct Draw のそのカードの Material ピンに **Engine Material** をつなぎます。つながないとエンジンの既定の見た目になります（下記）。
 5. 消していくには Render Graph の **Color** のアルファを下げます。たとえばパーティクルの年齢で下げます。
 
-Engine Material の無いデカールは、ただの四角です。Engine Material を使わずに、やわらかい縁やちぎれた縁の跡を付けるときは、デカールの代わりに、平らな Procedural Model と Procedural Material を平らな地面の少し上に置きます。参照サンプルの **ReferenceExplosion** の焦げ跡は、この作り方です。デカールと違って、地面のでこぼこには沿いません。本物のデカールを使う同梱サンプルは **ReferenceMagicCircle**（魔法陣の下の光）と **GpuDecalSplats** です。
+Engine Material の無いデカールは、ただの四角です。Engine Material を使わずに、やわらかい縁やちぎれた縁の跡を付けるときは、デカールの代わりに、平らな Procedural Model と Procedural Material を平らな地面の少し上に置きます。参照サンプルの **ReferenceExplosion** の焦げ跡は、この作り方です。デカールと違って、地面のでこぼこには沿いません。本物のデカールを使う同梱サンプルは **ReferenceMagicCircle**（魔法陣の下の光）と **GpuDecalLights** です。
 
 ## 箱
 
@@ -83,7 +83,7 @@ Material ピンには、エンジンのデカール用に作った **Engine Mate
 
 * デカールはパーティクルから**数フレーム遅れて**ついていきます（ふつうは 2〜3 フレーム）。読み戻しは待ちません。GPU が混んでいるときは、デカールは前のフレームの場所にもう 1 フレームとどまります。
 * 読み戻しは毎フレーム、パーティクルのスロットごとに 1 行の数値をコピーします。Particle capacity は必要な分だけにしてください。
-* サンプル **GpuDecalSplats** は、並んだ GPU パーティクルの下に焦げ跡を 16 個置きます。
+* サンプル **GpuDecalLights** は、40 個の光る床です。GPU パーティクル 1 つが地面の四角 1 枚になり、光の輪が外へ広がります。
 
 ## コスト
 

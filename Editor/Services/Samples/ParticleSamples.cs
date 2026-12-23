@@ -20,7 +20,7 @@ public static partial class ParticleSamples
             "DistortionShockwave", "DistortionTrailFade", CpuTrailLights, RibbonFacingName,
             PointSetFireworksName, "GpuFireworks",
             CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, TextBurstName, TextRevealName,
-            .. GlowTrailNames, .. ReferenceNames, .. CollideNames, CpuDriftHome, GpuDecalSplats, GpuStandardModules,
+            .. GlowTrailNames, .. ReferenceNames, .. CollideNames, CpuDriftHome, GpuDecalLights, GpuStandardModules,
             ElementHitsName, BulletHellName, PetalsName, TornadoName, VineName, SlashName, ShockwaveName, SplineBeamName, RibbonDustName, PointSetBandName, DroneShowName, DroneShowBreakName, HitMarkName, HitMarkFireName, HitMarkCriticalName, HitShieldName, DarkFlameName, ToonFlameName, OneByOneName, ButterfliesName];
 
     public static GraphSnapshot Create(string name) => Place(CreateAuthored(name), name);
@@ -36,7 +36,7 @@ public static partial class ParticleSamples
         if (name == "HitFlash") return HitFlash();
         if (name == ElementHitsName) return ElementHits(); // #257
         if (name == BulletHellName) return BulletHell(); // #257
-        if (name == GpuDecalSplats) return GpuDecal();
+        if (name == GpuDecalLights) return GpuDecal();
         if (name == GpuStandardModules) return GpuModules();
         if (name.StartsWith("Reference", StringComparison.Ordinal)) return Reference(name);
         if (name == "DistortionShockwave") return DistortionShockwave();

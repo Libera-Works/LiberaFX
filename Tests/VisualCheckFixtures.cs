@@ -104,7 +104,7 @@ internal static class VisualCheckFixtures
             return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
                 Parameters: [new(id, type, JsonSerializer.SerializeToElement(value))]);
         }
-        var graph = ParticleSamples.Create(ParticleSamples.GpuDecalSplats);
+        var graph = ParticleEmission.Migrate(GpuDecalRowFixture.Create());
         var source = graph.Nodes.Single(node => node.Kind == GpuParticleEditorService.Kind);
         var state = GpuParticleEditorService.ReadState(source)!;
         state = state with { Program = state.Program with { InitialBurst = 1 } };

@@ -250,8 +250,8 @@ internal static class GpuPointSetSourceTests
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(splash)));
         File.WriteAllLines(Path.Combine(directory, "gpu-collide-splash.nodes.txt"),
             splash.Nodes.Where(node => node.Name is "Drops" or "Splash").Select(node => $"{node.Name} {node.Id:D}"));
-        // #175 GPU Decal Renderer: the GpuDecalSplats sample, "Decals <id>" (engine checks read the rows back).
-        var decals = ParticleSamples.Create(ParticleSamples.GpuDecalSplats);
+        // #175 GPU Decal Renderer: GpuDecalRowFixture, "Decals <id>" (engine checks read the rows back).
+        var decals = GpuDecalRowFixture.Create();
         File.WriteAllBytes(Path.Combine(directory, "gpu-decal.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(decals)));
         File.WriteAllLines(Path.Combine(directory, "gpu-decal.nodes.txt"),

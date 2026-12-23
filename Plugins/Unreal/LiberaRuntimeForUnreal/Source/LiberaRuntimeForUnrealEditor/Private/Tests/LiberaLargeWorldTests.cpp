@@ -170,7 +170,7 @@ bool FLiberaFarOriginPlacementTest::RunTest(const FString& parameters)
 }
 
 // #144: GPU draw placement at a far origin. GPU particles simulate relative to O and their rows come back through a
-// readback; the engine adds O in double when it places them. The GpuDecalSplats sample (gpu-decal.lfxp, read with
+// readback; the engine adds O in double when it places them. GpuDecalRowFixture (gpu-decal.lfxp, read with
 // -LiberaPointSetFixtures=) reads the Owner Matrix, so O is the actor position rounded to float (O is always a float
 // value, as liberafx_large_world_tests requires): its 16 decals, read back and placed as UDecalComponents, keep the
 // same offsets from the actor 1000 km away as at the world origin, although the actor is then a few units off O. X and Y match to

@@ -1,7 +1,7 @@
 extends SceneTree
 
 # GPU Decal Renderer (#175, docs/site/decal-renderer.md), as Unity's LiberaGpuDecalVerification and Unreal's
-# Libera.Runtime.GpuDecal: the GpuDecalSplats sample's 16 GPU particles sit in a row 0.5 m apart and drift along +Z at
+# Libera.Runtime.GpuDecal: GpuDecalRowFixture's 16 GPU particles sit in a row 0.5 m apart and drift along +Z at
 # 0.1 m/s; the GPU Decal Renderer's Render Graph rows are read back and placed as RenderingServer decals.
 # Checks over 120 frames: rows are read back; once they arrive exactly 16 decals are active (dead slots' zero rows place
 # nothing); sorted along the row they are 0.5 m apart on one line, each box 1 x 0.5 x 1 m (X, Y = projection depth, Z;

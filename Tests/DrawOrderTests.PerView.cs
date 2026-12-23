@@ -60,7 +60,7 @@ public static partial class DrawOrderTests
     public const string PerViewGpuShapeFixture = "per-view-gpu-shape.lfxp";
 
     /// <summary>
-    /// #285 per-view-decal.lfxp (a red Direct Decal at the owner) and per-view-gpu-decal.lfxp (the GpuDecalSplats sample):
+    /// #285 per-view-decal.lfxp (a red Direct Decal at the owner) and per-view-gpu-decal.lfxp (GpuDecalRowFixture):
     /// the boxes' size is the same camera scale. A decal is one object for every camera: it follows one of them.
     /// </summary>
     public const string PerViewDecalFixture = "per-view-decal.lfxp";
@@ -146,7 +146,7 @@ public static partial class DrawOrderTests
     /// <summary>The graph of per-view-gpu-decal.lfxp; its GPU Particle is particle.</summary>
     internal static GraphSnapshot CameraGpuDecal(out GraphNodeSnapshot particle)
     {
-        var graph = LiberaFx.Services.Samples.ParticleSamples.Create(LiberaFx.Services.Samples.ParticleSamples.GpuDecalSplats);
+        var graph = GpuDecalRowFixture.Create();
         var source = graph.Nodes.Single(node => node.Kind == GpuParticleEditorService.Kind);
         var child = GpuRenderGraph.Synchronize(source.ChildGraph, GpuParticleEditorService.ReadState(source), source.Id);
         var changed = source with

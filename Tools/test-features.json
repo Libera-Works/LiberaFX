@@ -4661,7 +4661,7 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_LiberaDecal*",
         "Editor/Assets/Nodes/CpuParticleDecalRenderer.json",
         "Editor/Assets/Nodes/GpuParticleDecalRenderer.json",
-        "Editor/Assets/Samples/GpuDecalSplats.lfxproj", "Editor/Services/Samples/ParticleSamples.GpuDecal.cs",
+        "Editor/Assets/Samples/GpuDecalLights.lfxproj", "Editor/Services/Samples/ParticleSamples.GpuDecal.cs",
         "Plugins/Unity/Runtime/Renderer/Decal/LiberaFxDecalProjectors.cs",
         "Plugins/Unity/Runtime/Renderer/Decal/LiberaFxDecalColors.cs",
         "Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Decal.cs",
@@ -4682,6 +4682,7 @@
         "Plugins/Godot/src/Renderer/Decal/LiberaFxGodotDecalBox.*",
         "Plugins/Unity/Runtime/Renderer/Decal/LiberaFxCpuDecalRenderer.cs",
         "Tests/DecalFixtures.cs",
+        "Tests/GpuDecalRowFixture.cs",
         "Tests/DecalRendererTests.cs"
       ],
       "dependsOn": ["render-graph", "cpu-particles", "gpu-particles"],

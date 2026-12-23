@@ -34,7 +34,7 @@ Today the renderer uses each engine's own decal. More methods — a LIBERA FX sc
 4. Connect an **Engine Material** to the Direct Draw's Material pin for the card, or leave it empty for the engine's default decal look (below).
 5. Fade it out with the Render Graph's **Color** alpha, for example by the particle's age.
 
-Without an Engine Material a decal is a plain square. For a mark with a soft or torn edge and no Engine Material, use a flat Procedural Model with a Procedural Material a little above flat ground instead: the scorch mark of the reference sample **ReferenceExplosion** is made this way. It does not follow bumps, as a decal does. **ReferenceMagicCircle** (a glow under the circle) uses a Direct Decal Renderer. **GpuDecalSplats** is a bundled sample with real decals.
+Without an Engine Material a decal is a plain square. For a mark with a soft or torn edge and no Engine Material, use a flat Procedural Model with a Procedural Material a little above flat ground instead: the scorch mark of the reference sample **ReferenceExplosion** is made this way. It does not follow bumps, as a decal does. **ReferenceMagicCircle** (a glow under the circle) uses a Direct Decal Renderer. **GpuDecalLights** is a bundled sample with real decals.
 
 ## The box
 
@@ -83,7 +83,7 @@ A **GPU Decal Renderer** card works like the CPU card: the same box, Max angle a
 
 * The decals follow the particles **a few frames late** (usually 2–3). The read-back never waits: when the GPU is busy, the decals keep last frame's place for one more frame.
 * The readback copies one row of floats per particle slot every frame, so keep the Particle capacity to what you need.
-* The sample **GpuDecalSplats** puts 16 scorch marks under a row of GPU particles.
+* The sample **GpuDecalLights** makes a floor of 40 lights: each GPU particle is a square on the ground, and rings of light run outward over them.
 
 ## Cost
 

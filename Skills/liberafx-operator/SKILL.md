@@ -1116,7 +1116,7 @@ and refreshes the graph context before the next shared message.
   metres width/depth/length, color whose alpha fades it); setting `maxAngle` (0, 180]; its
   Material pin takes an Engine Material only, and it draws into the Framebuffer only. A GPU Decal
   Renderer's boxes are read back to the CPU, so its decals follow the particles a few frames late
-  (sample GpuDecalSplats). A decal whose Render Graph reads the camera follows one camera, also when
+  (sample GpuDecalLights). A decal whose Render Graph reads the camera follows one camera, also when
   several draw it: `libera_graph_status` lists that under `notes` (not a problem). A
   **Light** card (CPU Light Renderer, Direct Light Renderer) lets each particle light the scene
   (Render Graph: position, color with alpha, brightness 1 = white at one metre, radius in metres;

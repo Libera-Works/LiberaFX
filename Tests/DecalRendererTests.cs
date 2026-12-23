@@ -93,7 +93,7 @@ public static class DecalRendererTests
         inside.InitializeFromSnapshot(cpu);
         Require(inside.EnterGraph(inside.Nodes.Single(item => item.Id == direct.Id)) &&
             inside.Nodes.Single(item => DrawOrder.IsRenderer(item.Definition.Kind)).HasCardNote, "The Direct Decal card shows the note.");
-        foreach (var (name, effect) in new[] { (DecalFixtures.ScorchName, DecalFixtures.Scorch()), (ParticleSamples.GpuDecalSplats, ParticleSamples.Create(ParticleSamples.GpuDecalSplats)) })
+        foreach (var (name, effect) in new[] { (DecalFixtures.ScorchName, DecalFixtures.Scorch()), (ParticleSamples.GpuDecalLights, ParticleSamples.Create(ParticleSamples.GpuDecalLights)) })
         {
             var plain = new GraphWorkspaceViewModel(new UndoRedoManager());
             plain.InitializeFromSnapshot(effect);
@@ -109,14 +109,14 @@ public static class DecalRendererTests
         Require(definition.Card(RendererCardContext.GpuParticle)?.Name == "GPU Decal Renderer" &&
             definition.Card(RendererCardContext.GpuParticle)!.Targets.SequenceEqual(["framebuffer"]),
             "The GPU Decal Renderer declares its gpuParticle card, framebuffer only.");
-        var graph = ParticleSamples.Create(ParticleSamples.GpuDecalSplats);
+        var graph = ParticleSamples.Create(ParticleSamples.GpuDecalLights);
         GraphValidator.ValidateDocument(graph);
         var original = graph.Nodes.Single(node => node.Kind.Value == "GpuParticle");
         var gpu = original with { ChildGraph = GpuRenderGraph.Synchronize(original.ChildGraph, GpuParticleEditorService.ReadState(original)!, original.Id) };
         graph = graph with { Nodes = [.. graph.Nodes.Select(node => node.Id == gpu.Id ? gpu : node)] };
         var renderer = gpu.ChildGraph!.Nodes.Single(node => GpuRenderGraph.IsRenderer(node.Kind));
         Require(GraphNodeDefinition.Find(renderer.Kind)!.TypeName == GpuRenderGraph.DecalRendererName,
-            "GpuDecalSplats draws through a GPU Decal Renderer node.");
+            "GpuDecalLights draws through a GPU Decal Renderer node.");
         var package = SpawnableGroupPackage.Compile(graph);
         var binding = JsonNode.Parse(JsonDocument.Parse(package.RootGpuPrograms).RootElement.GetProperty("programs")[0]
             .GetProperty("delivery").GetProperty("rendererBindings")[0].GetRawText())!;

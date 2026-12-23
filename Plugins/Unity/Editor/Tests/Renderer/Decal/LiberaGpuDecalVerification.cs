@@ -9,7 +9,7 @@ namespace LiberaFx.Unity.Editor
 {
     /// <summary>
     /// GPU Decal Renderer (#175, docs/site/decal-renderer.md), same expectations as Godot's gpu_decal_smoke and Unreal's
-    /// Libera.Runtime.GpuDecal: the GpuDecalSplats sample's 16 GPU particles sit in a row 0.5 m apart and drift along
+    /// Libera.Runtime.GpuDecal: GpuDecalRowFixture's 16 GPU particles sit in a row 0.5 m apart and drift along
     /// +Z at 0.1 m/s; the GPU Decal Renderer's Render Graph rows are read back and placed as URP DecalProjectors. The check
     /// waits for the first rows to land by themselves, however many frames a busy machine plays meanwhile. Over the next
     /// 120 frames (60 fps game time) exactly 16 decals are active (dead slots'

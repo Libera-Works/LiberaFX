@@ -1112,7 +1112,7 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
     excess below 1e-6 (`kLbFluid2DStepTolerance` / `kLbFluid3DStepTolerance`, C# `StepTolerance`), which keeps Unity's
     1/60 f frames at one Fluid 3D substep like before.
   - GPU far-origin placement: `Libera.Runtime.LargeWorld.GpuFarOriginPlacement` (2026-12-15) reads back the
-    GpuDecalSplats decals at the origin and 1000 km away and compares their offsets from the actor.
+    GpuDecalRowFixture decals at the origin and 1000 km away and compares their offsets from the actor.
   - Open: a world-anchored system in an effect whose O is far computes its draw placement as `p - O` in float, so it
     is as coarse as world coordinates there.
 - 2026-12-15: stage 6 (scoped, with the user via the coordinator) and the Fast math request. The rest of the original
