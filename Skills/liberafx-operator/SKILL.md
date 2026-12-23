@@ -812,7 +812,7 @@ For groups and runtime mapping use `libera_graph_describe_group`,
 - A model that moves by itself (#351: a flag, a breaking box): add a
   **Vertex Animation** node, wire it to the Model input of a CPU Model Renderer or a
   Direct Draw and call `libera_vertex_animation` (nodeId, file). It reads an animated
-  .glb without bones and plays by itself; `start: random` gives each particle its own
+  .glb (parts, bones, morph targets) and plays by itself; `start: random` gives each particle its own
   beat. To drive it, wire 0..1 to `animation` on the Render Output of that renderer.
   Colour it with a Procedural Material.
 - To emit along a curve: use a **Procedural Spline** as the Point Set's source

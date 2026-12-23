@@ -1,6 +1,6 @@
 # Vertex animation: models that move from a texture (#351)
 
-Status: 2026-12-23. Stages 1 and 2 of section 11 are built, and stage 4 in the three engines. The answers of the user are in section 12.
+Status: 2026-12-23. Stages 1, 2 and 4b of section 11 are built, and stage 4 in the three engines. The answers of the user are in section 12.
 Everything about the engines here is **read in the code** of batch 15, not run, unless it says so.
 
 A vertex animation is a movement that was worked out beforehand and written into a texture: a flag, a breaking box. The vertex
