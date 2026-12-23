@@ -23,6 +23,8 @@ The general rules for domains (one job each, connected only through explicit dat
 - **All ribbons go through Topology + the ribbon renderer** (CPU: `libera_ribbon_topology`; GPU: SDK GpuTopology). Do not revive per-system CPU ribbon pipelines or private GPU ribbon shaders.
 - Rules restored and kept: Trail, Chain, Radial, Spatial, Shortest Path, Propagation, Merge, Filter, Sequential (2026-12-07).
 - **Custom Topology** runs once per point and outputs Link To (another point or none) plus segment width and colour; one bytecode on the CPU Topology VM and a GPU compute shader (2026-12-08). *Why:* a per-point link needs no GPU sort and covers chain, radial and custom patterns.
+- **A node interpolates between the points of a ribbon** (user, 2026-12-23, #409; `docs/design/line-interpolation.md`). The user also allowed converting the frozen past asset `GpuRibbonDust` to it, because its old setting Smoothing goes; this is for that one file only.
+  - The form (decided by the coordinator by recommendation while the user was away, shown to the user on 2026-12-23 without objection; not the user's words): the node is **Interpolate** in the Topology Graph, and the new points are moved in the ribbon's Render Graph. Each link becomes 2 to 64 pieces, 4 at first.
 
 ## Point Sets and Attribute
 
@@ -30,6 +32,7 @@ The general rules for domains (one job each, connected only through explicit dat
 - Point Sets live in their own Attribute layer with a root card; attribute names are plain (`Position`, `Normal`, `UV0`). The four routes Attribute → Emission, → Field, → Topology, → Field → Topology must all compose (#103, 2026-12-09).
 - Moving (deforming) meshes are GPU-only.
 - **Splines** (#105): Bezier and Catmull-Rom from the start (a type enum the engine passes with the knots; graph-made curves default to Catmull-Rom); one slot may hold several splines told apart by set; fixed arc-length subdivisions per segment.
+- **A game does not change a text while it runs** (user, 2026-12-23, #116; `docs/design/text-points.md`): the text is fixed when the effect is exported. The user does not want this at all, so do not plan it as a later stage.
 - **Shapes come from Attribute; an emitter has no shape list** (#192, user, 2026-12-23; `docs/design/shape-attribute.md`): the emitter takes a shape by name and picks Points, Surface, Edge or Inside, because particles come from geometry and one shape then also serves Topology, Field and drawing. Emitting at one point stays as it is.
   - Emitter Sphere, Box and Circle went in the step that brought the shape card, the emitter card and the formula inside; the frozen projects were converted once for it (user, 2026-12-23). The GPU kernel operators of these names went too (user, 2026-12-23): inside a kernel use the Location texts of the GPU standard modules. A bare Sphere, Box or Circle keeps the formula in the converter: same places, no table, no effect gets heavier. The Sphere card starts with 32 x 16 segments.
   - The author sees what a shape can do (Solid, Surface, Lines, Points), never "table or formula". A choice that does not fit is grey and says why, and what to do instead.
