@@ -32,6 +32,32 @@ struct VolumeVaryings
     float4 position : SV_POSITION;
     float4 domain : TEXCOORD0;
 };
+#ifndef LIBERA_IMPORT_EXPOSURE
+#define LIBERA_IMPORT_EXPOSURE
+// Light that does not depend on the camera's exposure (#284, docs/design/fluid-3d.md, "exposure compensation"): the one formula of every
+// exposure compensation in a material. light x a mix of 1 and 1 / exposure, by compensation: 0 follows the exposure, 1 looks the same
+// at every exposure. exposure is what the engine multiplies this view's light by; 0 or less is a view that has none, as 1.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+float3 LiberaExposureCompensation(float3 light, float exposure, float compensation)
+{
+    float cancel = exposure > 0.0 ? 1.0 / exposure : 1.0;
+    return light * (1.0 + (cancel - 1.0) * clamp(compensation, 0.0, 1.0));
+}
+#endif
+
+#ifndef LIBERA_IMPORT_UNITYDRAWEXPOSURE
+#define LIBERA_IMPORT_UNITYDRAWEXPOSURE
+// Unity only: a draw without a material of its own that can take the camera's exposure out (docs/design/fluid-3d.md §5.3).
+// Unreal and Godot scale such a draw's light on the CPU; Unity knows the camera's exposure only in the shader.
+// _LiberaExposure: as in snippets/unity-helper.hlsl, for each camera. _ExposureCompensation: how much of it this draw takes out.
+float _LiberaExposure;
+float _ExposureCompensation;
+float3 LiberaDrawExposure(float3 light)
+{
+    return LiberaExposureCompensation(light, _LiberaExposure, _ExposureCompensation);
+}
+#endif
+
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -532,7 +558,7 @@ float4 VolumePixelMain(VolumeVaryings varyings)
     if (alpha <= 0.0001 && max(max(accumulated.x, accumulated.y), accumulated.z) <= 0.0001) discard;
     // The opacity fades light and cover alike, as the output is premultiplied. Water has it in its surface already.
     float opacity = model == 2u ? 1.0 : _Color.a;
-    return float4(accumulated * opacity, saturate(alpha * opacity));
+    return float4(LiberaDrawExposure(accumulated * opacity), saturate(alpha * opacity));
 }
 VolumeVaryings VolumeVS(uint vertexId : SV_VertexID)
 {

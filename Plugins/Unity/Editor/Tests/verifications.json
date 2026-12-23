@@ -1501,11 +1501,13 @@
     "LiberaFx.Unity.Editor.LiberaExposureVerification.Run": {
       "loop": true,
       "env": {
-        "LIBERAFX_DRAW_ORDER_FIXTURES": "{fixtures}/draw-order"
+        "LIBERAFX_DRAW_ORDER_FIXTURES": "{fixtures}/draw-order",
+        "LIBERAFX_UNITY_TOPOLOGY_FIXTURES": "{fixtures}/topo",
+        "LIBERAFX_UNITY_FLUID_SAMPLES": "{fixtures}/samples"
       },
       "draws": true,
       "timeoutSeconds": 600,
-      "$comment": "#284 split screen in URP with a Post Exposure of -1 and +1: a Procedural Material with Exposure Compensation 0 follows it; one with 1 and an engine material with LiberaParams/Exposure.hlsl have the same colour in both cameras. No exposure without post-processing or in the built-in pipeline. The effects play on while the project changes to the built-in pipeline and back. Needs URP."
+      "$comment": "#284 split screen in URP with a Post Exposure of -1 and +1: a Procedural Material with Exposure Compensation 0 follows it; one with 1 and an engine material with LiberaParams/Exposure.hlsl have the same colour in both cameras, and a GPU ribbon, a Fluid 2D and a Fluid 3D without a material the same light. No exposure without post-processing or in the built-in pipeline. The effects play on while the project changes to the built-in pipeline and back. Needs URP."
     },
     "LiberaFx.Unity.Editor.LiberaDecalCameraVerification.Run": {
       "group": true,

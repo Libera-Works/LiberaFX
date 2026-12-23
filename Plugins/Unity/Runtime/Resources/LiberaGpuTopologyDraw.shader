@@ -50,6 +50,32 @@ struct TopologyVaryings
     float2 uv : TEXCOORD1;
     nointerpolation uint valid : TEXCOORD2;
 };
+#ifndef LIBERA_IMPORT_EXPOSURE
+#define LIBERA_IMPORT_EXPOSURE
+// Light that does not depend on the camera's exposure (#284, docs/design/fluid-3d.md, "exposure compensation"): the one formula of every
+// exposure compensation in a material. light x a mix of 1 and 1 / exposure, by compensation: 0 follows the exposure, 1 looks the same
+// at every exposure. exposure is what the engine multiplies this view's light by; 0 or less is a view that has none, as 1.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+float3 LiberaExposureCompensation(float3 light, float exposure, float compensation)
+{
+    float cancel = exposure > 0.0 ? 1.0 / exposure : 1.0;
+    return light * (1.0 + (cancel - 1.0) * clamp(compensation, 0.0, 1.0));
+}
+#endif
+
+#ifndef LIBERA_IMPORT_UNITYDRAWEXPOSURE
+#define LIBERA_IMPORT_UNITYDRAWEXPOSURE
+// Unity only: a draw without a material of its own that can take the camera's exposure out (docs/design/fluid-3d.md §5.3).
+// Unreal and Godot scale such a draw's light on the CPU; Unity knows the camera's exposure only in the shader.
+// _LiberaExposure: as in snippets/unity-helper.hlsl, for each camera. _ExposureCompensation: how much of it this draw takes out.
+float _LiberaExposure;
+float _ExposureCompensation;
+float3 LiberaDrawExposure(float3 light)
+{
+    return LiberaExposureCompensation(light, _LiberaExposure, _ExposureCompensation);
+}
+#endif
+
 #ifndef LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 #define LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 // The strip geometry of a GPU topology draw (#82 W6-2 / W8-4), shared by every engine's draw:
@@ -390,7 +416,7 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     if (!(isfinite(projected.x) && isfinite(projected.y) && isfinite(projected.z) && isfinite(projected.w)) ||
         !(isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w))) return o;
     o.position = projected;
-    o.color = float4(color.rgb * _TargetLight, color.a);
+    o.color = float4(color.rgb * LiberaDrawExposure(float3(_TargetLight, _TargetLight, _TargetLight)), color.a);
     o.uv = float2(strip.x, LiberaTopologyStripAcross(held, halfWidth, right));
     o.valid = 1u;
     return o;

@@ -46,6 +46,13 @@
   ],
   "profiles": {
     "raster": {
+      "backends": {
+        // Unreal and Godot put the exposure compensation into TargetLight; Unity knows the camera's exposure only in the shader.
+        "unity": {
+          "imports": [ "../Exposure/Exposure.lsl", "../Exposure/UnityDrawExposure.lsl" ],
+          "constants": { "TargetLight": "LiberaDrawExposure(float3(_TargetLight, _TargetLight, _TargetLight))" }
+        }
+      },
       "outputs": {
         "unreal": { "path": "Shaders/Private/LiberaGpuTopologyDraw.usf" },
         "unity": { "path": "Runtime/Resources/LiberaGpuTopologyDraw.shader", "shaderName": "Hidden/LiberaFx/GpuTopologyDraw" },

@@ -57,7 +57,13 @@
   ],
   "profiles": {
     "raster": {
-      "inserts": { "stepLight": "lit.lsl" },
+      "inserts": { "stepLight": "lit.lsl", "result": "result.lsl" },
+      "backends": {
+        "unity": {
+          "imports": [ "../Exposure/Exposure.lsl", "../Exposure/UnityDrawExposure.lsl" ],
+          "inserts": { "result": "snippets/unity-result.lsl" }
+        }
+      },
       "outputs": {
         "unreal": { "path": "Shaders/Private/LiberaFluid3DVolumeLit.usf" },
         "unity": { "path": "Runtime/Resources/LiberaFluid3DVolumeLit.shader", "shaderName": "Hidden/LiberaFx/Fluid3DVolumeLit" },

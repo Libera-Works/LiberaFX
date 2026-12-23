@@ -137,6 +137,7 @@ namespace LiberaFx.Unity
                 material.SetFloat("_LiberaFluidModel", settings.ModelId);
                 material.SetFloat("_LiberaFluidInitialDepth", settings.initialWaterDepth);
                 material.SetFloat("_LiberaFluidIgnition", settings.ignitionTemperature);
+                material.SetFloat("_ExposureCompensation", settings.exposureCompensation);
                 material.SetVector("_LiberaFluidFields_TexelSize", new Vector4(1f / settings.width, 1f / settings.height, settings.width, settings.height));
                 submission = new LiberaFxRenderSubmission(state, statistics) { owner = owner };
                 submission.Configure(mesh, material, 0, owner.gameObject.layer, statistics);

@@ -34,8 +34,8 @@ namespace LiberaFx.Unity
         public float sourceX, sourceY, sourceRadius, sourceDensity, sourceVelocityX, sourceVelocityY, buoyancy;
         public float colorR, colorG, colorB, colorA;
         public float vorticity;
-        // How much of the camera's exposure is taken out again (docs/design/fluid-3d.md §5.3). URP has no automatic exposure
-        // and this is drawn unlit: read, but nothing to take out.
+        // How much of the camera's exposure is taken out again (docs/design/fluid-3d.md §5.3):
+        // the draw's shader takes out URP's Post Exposure (_LiberaExposure).
         public float exposureCompensation;
         public float gravity = 9.81f, initialWaterDepth = .25f, maximumWaterSpeed = 4, fuelBurnRate = 4;
         public float ignitionTemperature = .5f, heatYield = 2, coolingRate = 1, sourceTemperature = 1;

@@ -6,7 +6,8 @@ using UnityEngine.Rendering.Universal;
 namespace LiberaFx.Unity.Universal
 {
     // #284: URP multiplies a camera's finished light by the Post Exposure of its Color Adjustments. Materials that take the
-    // exposure out again (the Procedural Material's Exposure Compensation, LiberaParams/Exposure.hlsl) read that number
+    // exposure out again (the Procedural Material's Exposure Compensation, LiberaParams/Exposure.hlsl; fluids and GPU ribbons
+    // without a material) read that number
     // from _LiberaExposure. It needs no renderer feature. The camera's volumes are known only while it renders, so a pass
     // reads them; it adds nothing to the render graph. URP submits each camera by itself, so each one has its own value.
     internal sealed class LiberaFxExposurePass : ScriptableRenderPass
@@ -22,7 +23,12 @@ namespace LiberaFx.Unity.Universal
         {
             RenderPipelineManager.beginCameraRendering -= Enqueue;
             RenderPipelineManager.beginCameraRendering += Enqueue;
+            RenderPipelineManager.endCameraRendering -= Forget;
+            RenderPipelineManager.endCameraRendering += Forget;
         }
+
+        // The global value outlives URP: the built-in pipeline would go on with the last camera's exposure.
+        static void Forget(ScriptableRenderContext context, Camera camera) => Shader.SetGlobalFloat(ExposureId, 1);
 
         static void Enqueue(ScriptableRenderContext context, Camera camera)
         {

@@ -18,8 +18,8 @@ namespace LiberaFx.Unity
         public uint subdivisions = 1, curve;
         public float maxAge, maxSegment, tailWidth, tailAlpha, minDistance, width, sizeScale;
         public float maxLength; // #149 Trail Max Length (the kernels' Center.w)
-        // How much of the camera's exposure is taken out again (docs/design/fluid-3d.md §5.3). URP has no automatic exposure
-        // and this is drawn unlit: read, but nothing to take out.
+        // How much of the camera's exposure is taken out again (docs/design/fluid-3d.md §5.3):
+        // the draw's shader takes out URP's Post Exposure (_LiberaExposure). Without a material only.
         public float exposureCompensation;
         public float[] center, tint, up;
         public bool cameraFacing, crossRibbon, includeSelf;
@@ -111,7 +111,8 @@ namespace LiberaFx.Unity
             TextureId = Shader.PropertyToID("_Texture"), SimToHostId = Shader.PropertyToID("_SimToHost"),
             ViewProjectionId = Shader.PropertyToID("_ViewProjection"), PreViewTranslationId = Shader.PropertyToID("_PreViewTranslation"),
             NeighborsId = Shader.PropertyToID("_Neighbors"), CameraId = Shader.PropertyToID("_Camera"), UpId = Shader.PropertyToID("_Up"), FacingId = Shader.PropertyToID("_Facing"),
-            WidthToHostId = Shader.PropertyToID("_WidthToHost"), TargetLightId = Shader.PropertyToID("_TargetLight"), DstBlendId = Shader.PropertyToID("_LiberaDstBlend"),
+            WidthToHostId = Shader.PropertyToID("_WidthToHost"), TargetLightId = Shader.PropertyToID("_TargetLight"),
+            ExposureCompensationId = Shader.PropertyToID("_ExposureCompensation"), DstBlendId = Shader.PropertyToID("_LiberaDstBlend"),
             BlendOpId = Shader.PropertyToID("_LiberaBlendOp"), SrcBlendId = Shader.PropertyToID("_LiberaSrcBlend"),
             SrcBlendAlphaId = Shader.PropertyToID("_LiberaSrcBlendAlpha"), DstBlendAlphaId = Shader.PropertyToID("_LiberaDstBlendAlpha"),
             InstructionsId = Shader.PropertyToID("_Instructions"), RegistersId = Shader.PropertyToID("_Registers"),
@@ -383,7 +384,8 @@ namespace LiberaFx.Unity
                 return;
             }
             // The generated shader takes clip space from _ViewProjection (column vectors), not Unity's built-ins.
-            Bind(camera, effectToWorld, GL.GetGPUProjectionMatrix(camera.projectionMatrix, camera.targetTexture != null) * camera.worldToCameraMatrix);
+            Bind(camera, effectToWorld, GL.GetGPUProjectionMatrix(camera.projectionMatrix, camera.targetTexture != null) * camera.worldToCameraMatrix,
+                draw.exposureCompensation);
             Graphics.DrawProceduralIndirect(drawMaterial ? drawMaterial : material, bounds, MeshTopology.Triangles, args, 16, camera, properties,
                 ShadowCastingMode.Off, false, layer);
         }
@@ -412,11 +414,11 @@ namespace LiberaFx.Unity
                 surface.Record(commands, drawMaterial);
                 return;
             }
-            Bind(camera, effectToWorld, viewProjection);
+            Bind(camera, effectToWorld, viewProjection, 0); // a texture is not a camera's picture: no exposure to take out
             commands.DrawProceduralIndirect(Matrix4x4.identity, drawMaterial, 0, MeshTopology.Triangles, args, 16, properties);
         }
 
-        void Bind(Camera camera, Matrix4x4 effectToWorld, Matrix4x4 viewProjection)
+        void Bind(Camera camera, Matrix4x4 effectToWorld, Matrix4x4 viewProjection, float exposureCompensation)
         {
             properties.SetBuffer(PointsId, PointsFor(camera)); // #258: the camera's group's copy
             properties.SetBuffer(SegmentsId, segments);
@@ -441,6 +443,7 @@ namespace LiberaFx.Unity
             // (the length of its first column), as Unreal's strip does.
             properties.SetFloat(WidthToHostId, (float)draw.sizeScale * ((Vector3)effectToWorld.GetColumn(0)).magnitude);
             properties.SetFloat(TargetLightId, 1f);
+            properties.SetFloat(ExposureCompensationId, exposureCompensation);
         }
 
         /// <summary>Tests only: the counters and the first points the last step built.</summary>

@@ -190,7 +190,8 @@ An engine of your own states its renderers in the
   no exposure, bloom or tone curve. Below Shader Model 5 GPU effects do not
   start. GPU ribbons without a material follow the same rules.
   [Exposure compensation](fluid.md#exposure-compensation) takes the exposure out
-  again; it changes the picture in Unreal only. For materials see
+  again; it changes the picture in Unreal, and in Unity
+  with URP (Post Exposure). For materials see
   [Exposure compensation](procedural-resources.md#exposure-compensation). The 2D surface is not hidden behind scene objects and is
   not sorted with other transparent objects; Unity and Godot draw it as a
   scene mesh. The 3D volume is not hidden behind objects in any engine.

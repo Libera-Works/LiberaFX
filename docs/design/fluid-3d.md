@@ -118,7 +118,8 @@ Godot の Post Process は、Mobile のシーンカラーには書けないの�
 |---|---|---|
 | Unreal | §5.2 の倍率に掛ける。1 なら倍率は 1 になる | `LiberaCompensatedLight`（`LiberaGpuSceneColour.h`）。露出は Pre-Exposure で代用する。自動露出では 1 フレーム前の値 |
 | Godot | 値を受け取るだけ | これらの描画は Unlit のマテリアルと同じで、CameraAttributes の露出の倍率は 0 でも 1 でもかからない（実測: 倍率 0.25 で、発光するライティングありのマテリアルは 1/4、Unlit のマテリアルと流体はそのまま）。自動露出（Forward+ だけ）は全体にかかるが、値がエンジンの GPU バッファにしかなく、拡張の API から読めないので打ち消せない |
-| Unity | 値を受け取るだけ | URP には自動露出がない。Post Exposure はかかる |
+| Unity（URP） | シェーダーで Post Exposure を打ち消す | カメラの露出は描くときにしか分からないので、C# は強さ（`_ExposureCompensation`）だけを渡し、シェーダーが `_LiberaExposure`（下の表）を読む。`Core/Shared/Shaders/Exposure/UnityDrawExposure.lsl` を Unity の出力だけに入れる。Render Target に描く GPU リボンでは強さ 0。URP には自動露出がない |
+| Unity（Built-in） | 何も変わらない | 露出がない（`_LiberaExposure` は 1） |
 
 **マテリアルの側（#284）**: 式は `Core/Shared/Shaders/Exposure/Exposure.lsl` に 1 つだけ書く。プロシージャルマテリアルのノード（操作 1057）と、エンジンのマテリアル用の関数 `LiberaExposure(色, 強さ)` が同じものを使う。エンジンは露出の値を渡すだけで、値がないときは 1。Render Graph は露出を知らない。
 
@@ -128,8 +129,6 @@ Godot の Post Process は、Mobile のシーンカラーには書けないの�
 | Unity（URP） | カメラの Color Adjustments の Post Exposure を 2 のべき乗にして `_LiberaExposure` に入れる（`LiberaFxExposurePass`、カメラごと。ポストプロセスがオフなら 1） | 効く | `LiberaParams/Exposure.hlsl`、サブグラフ `Exposure` |
 | Unity（Built-in） | 1 | 何も変わらない | 同じ |
 | Godot | 組み込みの `EXPOSURE`（CameraAttributes の露出の倍率の逆数） | 何も変わらない。Unlit のマテリアルには倍率がかからない | `params/exposure.gdshaderinc`。ライティングありのマテリアルの EMISSION に使う。自動露出とトーンマッパーの露出は読めない |
-
-Unity の流体と、マテリアルなしの GPU リボンは、Post Exposure を打ち消さない（値を受け取るだけ）。
 
 **費用**: 描画は増えない（Unreal では定数 1 つの値が変わるだけ）。
 

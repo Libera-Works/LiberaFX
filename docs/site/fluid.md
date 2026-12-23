@@ -83,12 +83,12 @@ When a draw uses the fluid's color, the fluid's own plane is hidden automaticall
 
 ## Exposure compensation {#exposure-compensation}
 
-In Unreal, the fluid's own plane and volume get darker and brighter with the camera's exposure, like everything else in the scene. **Exposure compensation** takes that out again:
+In Unreal, and in Unity with URP, the fluid's own plane and volume get darker and brighter with the camera's exposure, like everything else in the scene. **Exposure compensation** takes that out again:
 
 * **0** (default): follows the exposure, as a campfire does.
 * **1**: looks the same at every exposure, as magic fire may. Values in between mix the two.
 
-If new smoke looks too dark in a bright Unreal level, raise it. Unity and Godot draw fluids as an unlit material, which the camera's exposure setting does not change, so the value makes no difference there. In Unity, **Post Exposure** (URP) still changes the fluid at any value. In Godot, automatic exposure (Forward+) still changes the fluid at any value.
+If new smoke looks too dark in a bright Unreal level, raise it. In Unity the exposure is **Post Exposure** of URP's Color Adjustments; the built-in pipeline has none, so the value makes no difference there. Godot draws fluids as an unlit material, which the camera's exposure setting does not change, so the value makes no difference there either. In Godot, automatic exposure (Forward+) still changes the fluid at any value.
 
 ## Fluid 3D
 

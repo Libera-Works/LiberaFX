@@ -175,5 +175,5 @@ float4 VolumePixelMain(VolumeVaryings varyings)
     if (alpha <= 0.0001 && max(max(accumulated.x, accumulated.y), accumulated.z) <= 0.0001) LIBERA_DISCARD;
     // The opacity fades light and cover alike, as the output is premultiplied. Water has it in its surface already.
     float opacity = model == 2u ? 1.0 : LIBERA_CONST(Color).a;
-    return float4(accumulated * opacity, saturate(alpha * opacity));
+    LIBERA_INSERT(result)
 }

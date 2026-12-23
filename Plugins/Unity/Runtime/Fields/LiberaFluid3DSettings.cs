@@ -26,8 +26,8 @@ namespace LiberaFx.Unity
         internal float gravity = 9.81f, initialWaterLevel = .3f, maximumWaterSpeed = 4;
         internal float colorR = 1, colorG = 1, colorB = 1, colorA = 1;
         internal float absorption = 20, emission = 1, foam = 1, publishThreshold = .1f;
-        // How much of the camera's exposure is taken out again (docs/design/fluid-3d.md §5.3). URP has no automatic exposure
-        // and this is drawn unlit: read, but nothing to take out.
+        // How much of the camera's exposure is taken out again (docs/design/fluid-3d.md §5.3):
+        // the draw's shader takes out URP's Post Exposure (_LiberaExposure).
         internal float exposureCompensation;
         internal NativeFluid3DLight light = new NativeFluid3DLight { directionY = 1 }; // docs/design/fluid-3d-light.md
         internal LiberaFluid3DForceNode[] forces = Array.Empty<LiberaFluid3DForceNode>();

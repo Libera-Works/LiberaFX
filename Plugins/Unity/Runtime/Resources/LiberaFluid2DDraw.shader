@@ -7,6 +7,7 @@ Shader "Libera/Fluid 2D"
         _LiberaFluidModel ("Simulation model", Float) = 0
         _LiberaFluidInitialDepth ("Rest depth", Float) = .25
         _LiberaFluidIgnition ("Ignition temperature", Float) = .5
+        _ExposureCompensation ("Exposure compensation", Float) = 0
     }
     SubShader
     {
@@ -21,11 +22,12 @@ Shader "Libera/Fluid 2D"
             #pragma fragment frag
             #pragma target 4.5
             #include "LiberaFluid2DShading.hlsl"
+            #include "../LiberaParams/Exposure.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
             TEXTURE2D(_LiberaFluidFields); SAMPLER(sampler_LiberaFluidFields);
             float4 _LiberaFluidFields_TexelSize;
-            float _LiberaFluidModel, _LiberaFluidInitialDepth, _LiberaFluidIgnition;
+            float _LiberaFluidModel, _LiberaFluidInitialDepth, _LiberaFluidIgnition, _ExposureCompensation;
             struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; };
             struct v2f { float4 vertex : SV_POSITION; float2 uv : TEXCOORD0; float3 world : TEXCOORD1; float3 normal : TEXCOORD2; };
             float depthAt(float2 uv) { return SAMPLE_TEXTURE2D_LOD(_LiberaFluidFields, sampler_LiberaFluidFields, saturate(uv), 0).b; }
@@ -52,8 +54,9 @@ Shader "Libera/Fluid 2D"
                 float4 dye = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv);
                 float4 field = SAMPLE_TEXTURE2D(_LiberaFluidFields, sampler_LiberaFluidFields, i.uv);
                 float3 view = normalize(GetCameraPositionWS() - i.world);
-                return half4(LiberaFluid2DShade(dye, field, (uint)(_LiberaFluidModel + .5), _LiberaFluidIgnition,
-                    normalize(i.normal), view, normalize(float3(.3, .8, .5))));
+                float4 shaded = LiberaFluid2DShade(dye, field, (uint)(_LiberaFluidModel + .5), _LiberaFluidIgnition,
+                    normalize(i.normal), view, normalize(float3(.3, .8, .5)));
+                return half4(LiberaExposure(shaded.rgb, _ExposureCompensation), shaded.a);
             }
             ENDHLSL
         }
@@ -71,12 +74,13 @@ Shader "Libera/Fluid 2D"
             #pragma fragment frag
             #pragma target 4.5
             #include "LiberaFluid2DShading.hlsl"
+            #include "../LiberaParams/Exposure.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
             TEXTURE2D(_LiberaFluidFields); SAMPLER(sampler_LiberaFluidFields);
             float4 _LiberaFluidFields_TexelSize;
-            float _LiberaFluidModel, _LiberaFluidInitialDepth, _LiberaFluidIgnition;
+            float _LiberaFluidModel, _LiberaFluidInitialDepth, _LiberaFluidIgnition, _ExposureCompensation;
             struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; };
             struct v2f { float4 vertex : SV_POSITION; float2 uv : TEXCOORD0; float3 world : TEXCOORD1; float3 normal : TEXCOORD2; };
             float depthAt(float2 uv) { return SAMPLE_TEXTURE2D_LOD(_LiberaFluidFields, sampler_LiberaFluidFields, saturate(uv), 0).b; }
@@ -103,8 +107,9 @@ Shader "Libera/Fluid 2D"
                 float4 dye = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv);
                 float4 field = SAMPLE_TEXTURE2D(_LiberaFluidFields, sampler_LiberaFluidFields, i.uv);
                 float3 view = normalize(GetCameraPositionWS() - i.world);
-                return half4(LiberaFluid2DShade(dye, field, (uint)(_LiberaFluidModel + .5), _LiberaFluidIgnition,
-                    normalize(i.normal), view, normalize(float3(.3, .8, .5))));
+                float4 shaded = LiberaFluid2DShade(dye, field, (uint)(_LiberaFluidModel + .5), _LiberaFluidIgnition,
+                    normalize(i.normal), view, normalize(float3(.3, .8, .5)));
+                return half4(LiberaExposure(shaded.rgb, _ExposureCompensation), shaded.a);
             }
             ENDHLSL
         }
@@ -120,11 +125,12 @@ Shader "Libera/Fluid 2D"
             #pragma fragment frag
             #pragma target 4.5
             #include "LiberaFluid2DShading.hlsl"
+            #include "../LiberaParams/Exposure.hlsl"
             #include "UnityCG.cginc"
             sampler2D _MainTex;
             sampler2D _LiberaFluidFields;
             float4 _LiberaFluidFields_TexelSize;
-            float _LiberaFluidModel, _LiberaFluidInitialDepth, _LiberaFluidIgnition;
+            float _LiberaFluidModel, _LiberaFluidInitialDepth, _LiberaFluidIgnition, _ExposureCompensation;
             struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; };
             struct v2f { float4 vertex : SV_POSITION; float2 uv : TEXCOORD0; float3 world : TEXCOORD1; float3 normal : TEXCOORD2; };
             float depthAt(float2 uv) { return tex2Dlod(_LiberaFluidFields, float4(saturate(uv), 0, 0)).b; }
@@ -152,8 +158,9 @@ Shader "Libera/Fluid 2D"
                 float4 field = tex2D(_LiberaFluidFields, i.uv);
                 // Toward the viewer: an orthographic camera's rays are parallel.
                 float3 view = normalize(unity_OrthoParams.w > .5 ? UNITY_MATRIX_V[2].xyz : _WorldSpaceCameraPos.xyz - i.world);
-                return half4(LiberaFluid2DShade(dye, field, (uint)(_LiberaFluidModel + .5), _LiberaFluidIgnition,
-                    normalize(i.normal), view, normalize(float3(.3, .8, .5))));
+                float4 shaded = LiberaFluid2DShade(dye, field, (uint)(_LiberaFluidModel + .5), _LiberaFluidIgnition,
+                    normalize(i.normal), view, normalize(float3(.3, .8, .5)));
+                return half4(LiberaExposure(shaded.rgb, _ExposureCompensation), shaded.a);
             }
             ENDCG
         }

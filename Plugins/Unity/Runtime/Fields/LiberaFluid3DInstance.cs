@@ -18,7 +18,8 @@ namespace LiberaFx.Unity
         static readonly int DomainToHostId = Shader.PropertyToID("_DomainToHost"),
             ViewProjectionId = Shader.PropertyToID("_ViewProjection"), PreViewTranslationId = Shader.PropertyToID("_PreViewTranslation"),
             CameraId = Shader.PropertyToID("_Camera"), GridId = Shader.PropertyToID("_Grid"), DomainId = Shader.PropertyToID("_Domain"),
-            ColorId = Shader.PropertyToID("_Color"), LookId = Shader.PropertyToID("_Look"), LightId = Shader.PropertyToID("_Light");
+            ColorId = Shader.PropertyToID("_Color"), LookId = Shader.PropertyToID("_Look"), LightId = Shader.PropertyToID("_Light"),
+            ExposureCompensationId = Shader.PropertyToID("_ExposureCompensation");
         static readonly int Read0Id = Shader.PropertyToID("_Read0"), Read1Id = Shader.PropertyToID("_Read1"),
             Write0Id = Shader.PropertyToID("_Write0"), Write1Id = Shader.PropertyToID("_Write1"), NodesId = Shader.PropertyToID("_Nodes"),
             CellsId = Shader.PropertyToID("_Cells"), WorldFieldDataId = Shader.PropertyToID("_WorldFieldData");
@@ -261,6 +262,7 @@ namespace LiberaFx.Unity
             properties.SetVector(ColorId, new Vector4(settings.colorR, settings.colorG, settings.colorB, settings.colorA));
             properties.SetVector(LookId, new Vector4(settings.model, Math.Max(settings.sourceTemperature, 1e-3f), settings.emission, settings.foam));
             properties.SetVector(LightId, new Vector4(.35f, 1, .25f, 0));
+            properties.SetFloat(ExposureCompensationId, settings.exposureCompensation);
             var bounds = new Bounds(domainToWorld.MultiplyPoint3x4(new Vector3(settings.domainWidth, settings.domainHeight, settings.domainDepth) * .5f), Vector3.zero);
             for (var corner = 0; corner < 8; corner++)
                 bounds.Encapsulate(domainToWorld.MultiplyPoint3x4(new Vector3((corner & 1) * settings.domainWidth,
