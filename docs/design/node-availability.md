@@ -109,7 +109,7 @@ Menus offer only usable nodes, and MCP refuses the others. A paste or a load can
   the right World layer) and frames it red. Any other unusable node refuses the whole paste, so the saved document
   stays valid.
 - The red frame carries the reason (`'Debug Text' is not usable in a GPU Render Graph. Remove it or move it ...`) in
-  the node tooltip, the Inspector and the Problems window (click to select the node). Each owner on the way shows that
+  the node tooltip, the Inspector and **Graph problems** (click to select the node). Each owner on the way shows that
   its graph holds such nodes, so the path to them is visible from the root.
 - Compiling fails with an error that names the node and its graphs. The error carries the node id and the owner path
   (`NodeAvailability.NodeError` / `TryGetNode`) so a front end can jump to it.

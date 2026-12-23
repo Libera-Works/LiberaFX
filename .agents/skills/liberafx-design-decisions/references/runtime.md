@@ -67,7 +67,7 @@
 - **The old Warmup of a CPU Particle is gone**, with its code in Core. Its 8 bytes in the package are reserved and 0.
 - **Nothing reaches the game during it**: no Signals, and Output Properties once at its end. *Why:* it lies in the past; its sounds would all come at once. The owner and the game's values are those of the start.
 - **A Spawnable Group has no warm-up of its own**: a value above 0 is refused with a message. An Effect node plays its effect from the beginning. *Why:* an instance that runs ahead needs a clock of its own in the host's one queue of Delays.
-- **GPU particles and fluids start at the beginning** in this version; the Problems list names them. What an engine would have to do is in `docs/design/time-determinism.md`.
+- **GPU particles and fluids start at the beginning** in this version; Graph problems names them. What an engine would have to do is in `docs/design/time-determinism.md`.
 - At most 1200 steps, refused above that and never cut short in silence.
 
 ## Instance game tags and time source (#289, user 2026-12-17)

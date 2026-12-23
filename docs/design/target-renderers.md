@@ -249,7 +249,7 @@ not drawn at the checked quality levels. The new look:
 - **Effect nodes:** the linked effect is judged too. The jump opens its file; it does not select the node there.
 - **Menus and the catalog:** the entry keeps its full strength, has the mark and names the renderers. It can be added: a project may
   use such an effect only on strong devices.
-- The Problems window has a section of its own, "Not drawn everywhere". It does not count as an error.
+- **Graph problems** has a section of its own, "Not drawn everywhere". It does not count as an error.
 
 ## 8. Cost while editing
 

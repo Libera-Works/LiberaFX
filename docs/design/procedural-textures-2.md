@@ -68,8 +68,8 @@ UVs. The last two rows are the bad case: it doubles with each level.
 - The total is weighted (a Gabor is not an Add) with the table in section 3, later with measured times.
 - Yellow is heavy and red is very heavy. Neither stops anything. The tooltip offers *Make this a texture* if the picture
   has no particle values. Stage A sets the two borders from measured times; a texture baked once gets higher ones.
-- A picture that the compiler refuses shows *Does not fit* in red instead of the total, with the compiler's message. The
-  Problems list has the same message on each level above the picture and in it; a click opens the picture and selects the node
+- A picture that the compiler refuses shows *Does not fit* in red instead of the total, with the compiler's message.
+  **Graph problems** has the same message on each level above the picture and in it; a click opens the picture and selects the node
   to make a texture. The small pictures of the nodes stay.
 - *60 % computed again* stands behind the total when a quarter or more of the weight goes to values that are computed again
   (section 4). The tooltip names the node that saves the most as a texture, and how much. The editor compiles the picture with

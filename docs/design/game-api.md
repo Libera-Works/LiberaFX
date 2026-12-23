@@ -843,9 +843,9 @@ says. All else may go on and keeps the effect: a Signal of the game, a Loop Cloc
 group or of particles, and a burst fed by On Start and one of these at once. It is the rule by which a group behind a Delay
 always ended: its own burst was finite, and the waiting Signal held the effect.
 
-**Where the author reads it (coordinator, 2026-12-23).** Waiting for the game is a design of its own, so the Problems list
+**Where the author reads it (coordinator, 2026-12-23).** Waiting for the game is a design of its own, so **Graph problems**
 does not name it. The inspector says beside the switch whether the effect ends by itself and lists what may go on, with a jump
-(`IdleEndHints.GoesOn`). The Problems list has only an effect that nothing but a loop of its own keeps.
+(`IdleEndHints.GoesOn`). **Graph problems** has only an effect that nothing but a loop of its own keeps.
 
 **Event children.** An Emission that only adds and multiplies bursts of Emission Start, a rate of 0, constants and
 Point Set Count (Events so far) is over with its events (`EmissionEnds`), so it no longer sets the
@@ -880,7 +880,7 @@ and MCP say the same as the package.
 
 The hints of an open graph ask `GpuRootLifetime.InEditor`. A graph that is being edited may be unfinished, so it never throws:
 a GPU program that cannot be worked out has no known lifetime. It keeps each program's answer until that program or the
-project's node packs change, because the Problems list asks on every edit.
+project's node packs change, because **Graph problems** asks on every edit.
 
 Tests: `automaticEndWaitsForWhatComesNext` in `liberafx_finish_tests`; `EventChildrenEnd` and `Launched` in `--finish`; the
 packages `finish-gpu-rockets-auto` and `finish-launch` in `Libera.Runtime.Finish`, `finish_smoke` and `LiberaFinishVerification`.

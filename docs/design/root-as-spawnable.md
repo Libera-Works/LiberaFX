@@ -201,7 +201,7 @@ Time, Finish, Stop or its owner's end. An effect with only Signals and values fo
 the switch on (before, it stayed for good when played alone). GPU work without a known end keeps an effect, and so does an
 effect that only draws (Direct Draw, Post Process Screen).
 **Known and left as it is:** a running group without a Life Time that starts nothing more does not hold the end back. The
-effect begins to end, refuses Signals and then waits for that group for good. The Problems list names this, an Input Signal
+effect begins to end, refuses Signals and then waits for that group for good. **Graph problems** names this, an Input Signal
 that can come too late, and an effect with only values (`IdleEndHints`). Tests: `--wait-for-signal`, `liberafx_finish_tests`.
 
 **The effect's own Life Time (R4).** One Life Time node may stand directly at the effect root.
