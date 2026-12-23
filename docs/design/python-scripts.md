@@ -192,7 +192,7 @@ The plugin folders of a release, prebuilt or source, are copied and need neither
 
 Old checkouts and a running local CI use `EngineLock.psm1` for some time. The folder, the file names, the fields of the record (`pid`,
 `processStart`, `purpose`, `user`, `machine`, `started`, `exclusive`), the environment variables and the order of the steps are therefore
-unchanged; `heldSince`, when the job got its slot, was added later (`started` is when it asked). `Tools/Test-EngineLockSlots.py` runs every case three times: all holders Python, and the holders alternately from the old
+unchanged; `heldSince`, when the job got its slot (`started` is when it asked), and `copy`, the checkout whose scripts it uses, were added later. `Tools/Test-EngineLockSlots.py` runs every case three times: all holders Python, and the holders alternately from the old
 PowerShell module (read from git history) and Python, starting with either. The mixed runs can go when no old checkout is in use.
 
 Two things are stricter than in the old module: a lock file counts as this process's own only when the start time fits too (a reused process
@@ -206,7 +206,11 @@ draw tickets nor see them (they are not `*.lock` files), so beside them:
   together would have (every 5 seconds divided by the number of tickets, at least 0.25 seconds), so the queue as a whole loses nothing to the old ones and
   takes nothing from them.
 - What the queue wins goes to its oldest job. Among the old ones it stays a matter of luck, and a job with a ticket can still be passed by
-  an old one. That ends when no old checkout waits any more.
+  an old one. That ends when no old checkout waits any more. `Invoke-WithEngineLock.py --status` lists the commands that wait in no queue.
+
+An Unreal build needs two locks, `compile` and `unreal-build`. It takes both in one step and holds neither while it waits for the other. While
+`unreal-build` is not free, it sets the time of its compile ticket to 1970. Others then pass the ticket, as they pass one of a process that has stopped looking;
+copies with tickets from before this rule do the same.
 
 ## Linux and macOS
 

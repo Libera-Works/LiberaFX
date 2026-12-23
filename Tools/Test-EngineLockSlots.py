@@ -20,8 +20,9 @@ A case starts small processes (holders) that take a lock, write a marker file on
 - tickets: A ticket of a process that is gone is removed; one of a process that looks no more is passed; one of a living waiter
   keeps the slots that it counts, and no others.
 - compiling: A waiting engine run gets its slot while every compile slot is held; a third compile waits; a second Unreal build waits
-  without a compile slot; the measuring lock waits for compiles and keeps new ones out, but an Unreal build that is already in its
-  queue still gets its compile slot, as the measurement waits for that build.
+  without a compile slot; the measuring lock waits for compiles and keeps new ones out, an Unreal build that waits too.
+- together: An Unreal build that waits for a compile slot does not hold 'unreal-build', so that of the CI starts at once; one that
+  waits for 'unreal-build' lets later compiles pass, and has its old place when it is free.
 - first: The local CI has a compile slot that agents cannot take, and its Unreal build is the next one.
 - step: A step of a job that already holds a build lock takes its engine slot while a measurement waits for that job.
 
@@ -504,14 +505,16 @@ def compiling(case: Case) -> None:
     case.stays('unrealB', 'Two Unreal builds ran at once.')
     case.stop('compileA')
     case.wait_holds('compileC', 'the third compile, as the waiting Unreal build holds no compile slot')
-    # unrealB is in its queue and waits for a compile slot when the measurement begins.
+    # unrealB is the next Unreal build and waits for a compile slot when the measurement begins. It holds nothing.
     case.start('compileD', 'compiling', kind='new')
     case.stays('compileD', 'A third compile ran while both slots were held.')
     case.suspend('unrealB')
     case.stop('unrealA')
     case.wait_holds('compileD', 'the next compile to take the slot of the Unreal build that ended')
     case.resume('unrealB')
-    case.wait_lock('unreal-build', 'unrealB', 'the second Unreal build to come out of its queue')
+    case.stays('unrealB', 'An Unreal build ran while both compile slots were held.')
+    if case.is_locked_by('unreal-build', 'unrealB'):
+        case.failures.append(f"[{case.label}] An Unreal build holds 'unreal-build' while it waits for a compile slot.")
     case.stop('godotWaits')
     case.start('measure', 'measure', drain_minutes=60)
     case.wait_lock('measure', 'measure', 'the measuring job to take its lock and drain')
@@ -519,14 +522,53 @@ def compiling(case: Case) -> None:
     case.start('compileNew', 'compiling', kind='new')
     case.stays('compileNew', 'A new compile started while a measuring job waited for the running ones.')
     case.stop('compileC')
-    case.wait_holds('unrealB', 'the Unreal build that the measuring job waits for to take its compile slot')
+    case.stays('unrealB', 'A waiting Unreal build started while a measuring job waited for the running compiles.')
     case.stays('measure', 'The measuring job measured while others compiled.')
     case.stop('compileD')
-    case.stop('unrealB')
     case.wait_holds('measure', 'the measuring job once every compile has ended')
     case.stays('compileNew', 'A compile started while the machine was being measured.')
     case.stop('measure')
-    case.wait_holds('compileNew', 'the waiting compile after the measurement')
+    case.wait_for(lambda: case.has('compileNew') and case.has('unrealB'), 'the waiting compile and Unreal build after the measurement')
+
+
+def together(case: Case) -> None:
+    def holds_nothing(name: str) -> None:
+        for lock in ('unreal-build', 'compile', 'compile.slot2', 'compile.slot3'):
+            if case.is_locked_by(lock, name):
+                case.failures.append(f'[{case.label}] {name} waits with {lock} in its hand.')
+    for name in ('compileA', 'compileB'):
+        case.start(name, 'compiling', kind='new')
+        case.wait_holds(name, 'the first two compiles')
+    case.start('unreal1', 'compiling-unreal', kind='new')
+    case.stays('unreal1', 'An Unreal build ran while both compile slots were held.')
+    holds_nothing('unreal1')
+    # 2026-12-23: the landing waited 15 minutes for an Unreal build that waited itself.
+    case.start('ciUnreal', 'compiling-unreal-first', kind='new')
+    case.wait_holds('ciUnreal', 'the Unreal build of the CI while one of an agent waits for a compile slot')
+    case.start('unreal2', 'compiling-unreal', kind='new')
+    case.stays('unreal2', 'Two Unreal builds ran at once.')
+    case.start('compileC', 'compiling', kind='new')
+    case.stays('compileC', 'A third compile of an agent ran.')
+    case.stop('compileA')
+    case.wait_holds('compileC', 'the compile behind two Unreal builds that cannot start')
+    case.stays('unreal1', 'Two Unreal builds ran at once.')
+    holds_nothing('unreal1')
+    # Now the Unreal builds could start, but for the compile slots: the first has its old place again, before a later compile.
+    case.stop('ciUnreal')
+    case.start('compileD', 'compiling', kind='new')
+    case.wait_ticket('compile', 'compileD')
+    case.stays('unreal1', 'An agent took the compile slot of the CI.')
+    case.stop('compileB')
+    case.wait_for(lambda: case.has('unreal1') or case.has('compileD'), 'the next job to take the free slot')
+    case.stays('compileD', 'A later compile passed an Unreal build that could start.')
+    case.stays('unreal2', 'Two Unreal builds ran at once.')
+    holds_nothing('unreal2')
+    case.stop('compileC')
+    case.wait_holds('compileD', 'the compile behind the second Unreal build')
+    case.stop('unreal1')
+    case.wait_holds('unreal2', 'the second Unreal build after the first')
+    if left := [*case.tickets('compile').values(), *case.tickets('unreal-build').values()]:
+        case.failures.append(f'[{case.label}] Tickets were left: {left}')
 
 
 def first(case: Case) -> None:
@@ -613,7 +655,7 @@ def tickets(case: Case) -> None:
     case.wait_lock('unity.wait', 'exclusive', 'the exclusive job to have its turn')
 
 
-CASES = {case.__name__: case for case in (order, tickets, compiling, first, slots, keep, measure, step, drain, race, stale, release)}
+CASES = {case.__name__: case for case in (order, tickets, compiling, together, first, slots, keep, measure, step, drain, race, stale, release)}
 
 
 def main() -> int:

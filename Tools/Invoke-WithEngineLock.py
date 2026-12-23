@@ -29,17 +29,23 @@ UNREAL_BUILDS = {'build', 'runuat'}
 COMPILERS = {'cmake', 'ninja', 'make', 'msbuild', *UNREAL_BUILDS}
 
 
+def copy(job: dict) -> str:
+    return f"with the lock of {job['copy']}" if job.get('copy') else 'with an older copy of the lock'
+
+
 def show_status(engine: str) -> None:
     for name in [engine] if engine else engine_lock.NAMES:
         slots = engine_lock.slot_count(name)
         found = engine_lock.holders(name)
         for holder in found:
             print(f"Engine lock '{name}' slot {holder['slot']}/{slots} is held by process {holder['pid']}: "
-                  f"{holder.get('purpose')} ({engine_lock.since(holder)})")
+                  f"{holder.get('purpose')} ({engine_lock.since(holder)}; {copy(holder)})")
         if not found:
             print(f"Engine lock '{name}' is free, {slots} slot(s) ({engine_lock.lock_folder()}).")
         for place, job in enumerate(engine_lock.waiting(name), 1):
-            print(f"  waits for '{name}', place {place}: process {job['pid']}: {job.get('purpose')} (waiting since {job.get('started')})")
+            print(f"  waits for '{name}', place {place}: process {job['pid']}: {job.get('purpose')} (waiting since {job.get('started')}; {copy(job)})")
+    for line in engine_lock.without_ticket():
+        print(f'  in no queue, so probably waiting with a copy of before the tickets: {line}')
 
 
 def split_commands(words: list[str]) -> list[list[str]]:

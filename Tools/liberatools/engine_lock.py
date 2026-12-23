@@ -8,14 +8,14 @@ Unity template build).
 
 Compiling is no engine run: a compile (an engine's plugin with CMake or Build.bat, the packaging of the Unreal plugin) takes a slot
 of 'compile' (2 by default, 'compile=2' in the same variable) and never one of an engine, so that no test waits for a compiler.
-Use compiling(); Unreal builds queue there in 'unreal-build' (one at a time) before they take their compile slot. The build tool of an
-engine works for one at a time anyway: Build.bat -WaitMutex waits for the other, with a slot in its hand, and the one that RunUAT
-starts fails. The local CI does not wait behind agents (compiles_first()): one compile slot more is for it alone, and it is the next
-in 'unreal-build'.
+Use compiling(). An Unreal build needs 'unreal-build' (one at a time) as well and takes both at once: while it cannot have the one it does
+not hold the other, and keeps its place in both queues. The build tool of an engine works for one at a time anyway: Build.bat -WaitMutex
+waits for the other, with a slot in its hand, and the one that RunUAT starts fails. The local CI does not wait behind agents
+(compiles_first()): one compile slot more is for it alone, and it is the next in 'unreal-build'.
 
 Who waits longest is served first: a waiting job draws a numbered ticket (lock_queue.py) and takes a slot only when no living older
 ticket counts that slot too. So the slot that only the CI counts is free for it, whoever waits for the common ones. An exclusive job
-goes into its queue file (<engine>.wait.lock) when its turn comes, and the Unreal build of the CI at once. A step of a running job
+goes into its queue file (<engine>.wait.lock) when its turn comes, and the Unreal build of the CI into that of 'unreal-build' at once. A step of a running job
 that takes its slot while others wait for a measurement passes them, as the measurement waits for that very step.
 
 Timings need a quiet machine: 'measure' is a separate lock. enter('measure', ...) takes it, then waits until no other process
@@ -194,6 +194,20 @@ def waiting(engine: str) -> list[dict]:
     return [{'pid': ticket.pid, **(read_lock(ticket.path) or {})} for ticket in lock_queue.waiting(lock_folder(), resolve_name(engine))]
 
 
+def without_ticket() -> list[str]:
+    """The command lines of Invoke-WithEngineLock.py that hold no lock and stand in no queue: they come from copies of before the tickets,
+    or have only just started. Other programs with such a copy cannot be told from those that do not wait."""
+    known = holder_ids() | {ticket.pid for ticket in lock_queue.waiting(lock_folder(), '*')} | {os.getpid()}
+    parents, found = processes.parents(), []
+    for pid, name in processes.names().items():
+        if pid in known or not name.lower().startswith('py') or parents.get(pid) in known or not processes.is_running(pid):
+            continue
+        words = processes.command_line(pid).split(' -- ')[0]
+        if 'Invoke-WithEngineLock.py' in words and '--status' not in words:
+            found.append(f'process {pid}: {words}')
+    return found
+
+
 def _user_name() -> str:
     try:
         return getpass.getuser()
@@ -318,11 +332,12 @@ class EngineLocks:
             self._remove_file(lock_path(f'{name}.wait'))
 
     def enter(self, engine: str, purpose: str, *, timeout_minutes: float = 240, exclusive: bool = False,
-              drain_minutes: float | None = None, retry_minutes: float | None = None, max_give_backs: int | None = None) -> int:
+              drain_minutes: float | None = None, retry_minutes: float | None = None, max_give_backs: int | None = None, also: str = '') -> int:
         """Waits until a slot of the engine is free (every slot with exclusive), then takes it for this process. 'measure'
         takes the quiet-machine lock and then waits for every other engine and build job to end. drain_minutes: how long to
         wait for running jobs before giving the lock back; retry_minutes: the first pause before taking it again;
-        max_give_backs: give-backs before the lock is kept until the machine is quiet. Returns the holder's process id:
+        max_give_backs: give-backs before the lock is kept until the machine is quiet. also: a lock of one slot that is taken at
+        the same moment; neither is held while the other is not free. Returns the holder's process id:
         this process, or the one that started it and holds the lock already."""
         name = resolve_name(engine)
         if self._depth.get(name):
@@ -330,17 +345,21 @@ class EngineLocks:
             return self.pid
         begin = _now()
         taken: list[int] = []
+        also_taken: list[int] = []
         try:
             holder = self._take(name, purpose, begin, begin + timeout_minutes * 60, timeout_minutes, exclusive, taken,
                                 _number('LIBERAFX_MEASURE_DRAIN_MINUTES', 5) if drain_minutes is None else drain_minutes,
                                 _number('LIBERAFX_MEASURE_RETRY_MINUTES', 2) if retry_minutes is None else retry_minutes,
-                                int(_number('LIBERAFX_MEASURE_MAX_GIVEBACKS', 3)) if max_give_backs is None else max_give_backs)
+                                int(_number('LIBERAFX_MEASURE_MAX_GIVEBACKS', 3)) if max_give_backs is None else max_give_backs, also, also_taken)
         except BaseException:   # timeout, Ctrl+C: leave nothing behind
-            self._give_back(name, taken)
-            self._leave_queue(name)
+            for lock, slots in ((name, taken), (also, also_taken)):
+                if lock:
+                    self._give_back(lock, slots)
+                    self._leave_queue(lock)
             raise
-        self._depth[name] = 1
-        self._slots[name] = taken
+        for lock, slots in ((name, taken), (also, also_taken)):
+            if lock:
+                self._depth[lock], self._slots[lock] = 1, slots
         if holder == self.pid:
             write_wait(name, purpose, _now() - begin)
             if name == 'measure':
@@ -356,13 +375,13 @@ class EngineLocks:
         _sleep(seconds)
 
     def _take(self, name: str, purpose: str, begin: float, deadline: float, timeout_minutes: float, exclusive: bool, taken: list[int],
-              drain_minutes: float, retry_minutes: float, max_give_backs: int) -> int:
+              drain_minutes: float, retry_minutes: float, max_give_backs: int, also: str, also_taken: list[int]) -> int:
         slots = slot_count(name)
         variable = owner_variable(name)
         started = processes.started_at(self.pid)
         asked = {
             'pid': self.pid, 'processStart': _iso(started) if started else '', 'purpose': purpose, 'user': _user_name(),
-            'machine': socket.gethostname(), 'started': _iso(datetime.datetime.now().astimezone()), 'exclusive': exclusive,
+            'machine': socket.gethostname(), 'started': _iso(datetime.datetime.now().astimezone()), 'exclusive': exclusive, 'copy': str(paths.REPOSITORY),
         }
         record = _written(asked)
         wait_path = lock_path(f'{name}.wait')
@@ -393,6 +412,14 @@ class EngineLocks:
                         return self.pid
             if name not in self._tickets:
                 self._tickets[name] = lock_queue.draw(wait_path.parent, name, slots, record)
+            if also and (blocked := self._blocked(also, record)):
+                # Nobody waits for one with the other in the hand: the slots go to the next in the queue, this job keeps its place.
+                self._give_back(name, taken)
+                if self._is_own(read_lock(wait_path)):
+                    self._remove_file(wait_path)
+                lock_queue.step_aside(self._tickets[name])
+                wait(f"'{also}' is not free: {blocked[0]}", blocked[1])
+                continue
             before, all_waiting = lock_queue.look(self._tickets[name])
             soon = lock_queue.pause(len(before), all_waiting, slots)
             # Nobody takes an engine slot or a build lock while another process measures.
@@ -419,7 +446,7 @@ class EngineLocks:
                 if queued:
                     wait(f'another exclusive job, {_describe(queued)}, is queued')
                     continue
-                if first_slot > 1 and not (name == UNREAL_BUILD and os.environ.get(FIRST) == '1'):
+                if first_slot > 1:
                     wait(self._line(before), soon)
                     continue
                 if not _create(wait_path, record):
@@ -441,14 +468,18 @@ class EngineLocks:
             if done and name != 'measure' and self._other_measurement() and not self._in_running_job():
                 self._give_back(name, taken)
                 continue
+            if done and also and self._take_slots(also, range(1, 2), False, None, asked, also_taken, ''):
+                self._give_back(name, taken)   # somebody was faster
+                continue
             if not done:
                 wait(f"held by {_describe(busy)}, {since(busy)}" if busy else self._line(before) if before else 'every slot is busy', soon)
                 continue
-            self._leave_queue(name)
-            self._variables[name] = os.environ.get(variable)
-            os.environ[variable] = str(self.pid)
+            for lock in filter(None, (name, also)):
+                self._leave_queue(lock)
+                self._variables[lock] = os.environ.get(owner_variable(lock))
+                os.environ[owner_variable(lock)] = str(self.pid)
             which = f' (all {slots} slots)' if exclusive and slots > 1 else f' (slot {taken[0]} of {slots})' if slots > 1 else ''
-            self.say(f"Engine lock '{name}' taken{which}: {purpose}")
+            self.say(f"Engine lock '{name}' taken{which}{f' with {also!r}' if also else ''}: {purpose}")
             if name != 'measure' or self._drain(deadline, timeout_minutes, drain_minutes * 2 ** give_backs,
                                                 give_backs >= max_give_backs):
                 return self.pid
@@ -466,6 +497,35 @@ class EngineLocks:
                     raise LockTimeout(f"The measuring lock waited {timeout_minutes:g} minutes for: {'; '.join(self._other_jobs())}.")
                 self._pause(1)
             retry_minutes = min(retry_minutes * 2, 16)
+
+    def _blocked(self, name: str, record: bytes) -> tuple[str, float] | None:
+        """Why a lock of one slot cannot be taken now, and when to look again. Only looks, and queues there. The CI is the next one,
+        whoever waits longer: it writes the queue file, which holds older copies back too."""
+        path, wait_path = lock_path(name), lock_path(f'{name}.wait')
+        queued = read_lock(wait_path)
+        if queued and not holder_alive(queued):
+            self._remove_stale(wait_path, queued)
+            queued = None
+        if os.environ.get(FIRST) == '1':
+            before, soon = [], 1.0
+            if not queued and not _create(wait_path, record):
+                return 'another job of the CI queues', soon
+            if queued and not self._is_own(queued):
+                return f'{_describe(queued)}, is the next', soon
+        else:
+            if name not in self._tickets:
+                self._tickets[name] = lock_queue.draw(wait_path.parent, name, 1, record)
+            before, all_waiting = lock_queue.look(self._tickets[name])
+            soon = lock_queue.pause(len(before), all_waiting, 1)
+            if queued:
+                return f'{_describe(queued)}, is the next', soon
+        holder = read_lock(path)
+        if holder_alive(holder) and not self._is_own(holder):
+            return f'held by {_describe(holder)}, {since(holder)}', soon
+        # A measurement holds the older ones back, and may wait for the job that this process is a step of.
+        if before and not holder_alive(read_lock(lock_path('measure'))):
+            return self._line(before), soon
+        return None
 
     @staticmethod
     def _line(before: list[lock_queue.Ticket]) -> str:
@@ -593,13 +653,22 @@ class EngineLocks:
         finally:
             self.exit(engine)
 
-
     @contextlib.contextmanager
     def compiling(self, purpose: str, *, unreal: bool = False, **options):
         """For everything that only compiles. unreal: it starts Unreal's build tool."""
-        first = {'exclusive': True} if os.environ.get(FIRST) == '1' else {}   # of the one slot: the others leave it to the one that queues so
-        with self.held(UNREAL_BUILD, purpose, **{**options, **first}) if unreal else contextlib.nullcontext(), self.held(COMPILE, purpose, **options):
-            yield self
+        if unreal and not self._has(COMPILE) and not self._has(UNREAL_BUILD):
+            self.enter(COMPILE, purpose, also=UNREAL_BUILD, **options)
+            try:
+                yield self
+            finally:
+                self.exit(COMPILE)
+                self.exit(UNREAL_BUILD)
+        else:   # with a lock of its own or of the process that started it there is nothing to take together
+            with self.held(COMPILE, purpose, **options), self.held(UNREAL_BUILD, purpose, **options) if unreal else contextlib.nullcontext():
+                yield self
+
+    def _has(self, name: str) -> bool:
+        return bool(self._depth.get(name)) or any(self._is_mine(read_lock(slot_path(name, slot)), owner_variable(name)) for slot in range(1, slot_count(name) + 1))
 
 
 def write_wait(name: str, purpose: str, seconds: float) -> None:

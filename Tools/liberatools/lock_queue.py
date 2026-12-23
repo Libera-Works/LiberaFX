@@ -6,7 +6,8 @@ do not see it. The number is one more than the highest there. Two jobs that draw
 process id decides. A ticket orders the jobs, it gives no right to a slot: that is still the lock file, which only one can create.
 
 A ticket counts while its process runs and looks at the queue. Whoever sees one of a process that is gone removes it. A process that
-runs but has not touched its ticket for SILENT seconds (it is suspended, or stuck in its output) is passed; its ticket stays."""
+runs but has not touched its ticket for SILENT seconds (it is suspended, or stuck in its output) is passed; its ticket stays. A job
+that could not use the slot now, as it waits for something else too, steps aside: it is passed in the same way until it looks again."""
 import contextlib
 import os
 import re
@@ -80,6 +81,11 @@ def look(mine: Ticket) -> tuple[list[Ticket], int]:
         os.utime(mine.path)
     others = [ticket for ticket in waiting(mine.path.parent, mine.path.name.split('.')[0]) if ticket.path != mine.path]
     return [ticket for ticket in others if ticket < mine], len(others) + 1
+
+
+def step_aside(mine: Ticket) -> None:
+    with contextlib.suppress(OSError):
+        os.utime(mine.path, (1, 1))
 
 
 def pause(before: int, all_waiting: int, slots: int) -> float:

@@ -45,6 +45,10 @@ def module(folder: Path, other: subprocess.Popen) -> None:
     with locks.compiling('Unreal plugin', unreal=True):
         check(names(folder) == ['compile.lock', 'unreal-build.lock'], f'nor does an Unreal build, which has a queue of its own: {names(folder)}')
     check(names(folder) == [], 'both are given back')
+    with locks.compiling('Unreal plugin', unreal=True, exclusive=True), locks.compiling('a step', unreal=True), \
+            engine_lock.EngineLocks(say=said.append).compiling('another step', unreal=True):
+        check(names(folder) == ['compile.lock', 'compile.slot2.lock', 'unreal-build.lock'], f'every compile slot, and steps of the build share them: {names(folder)}')
+    check(names(folder) == [] and not list(folder.glob('*.ticket')), f'nothing is left: {sorted(folder.iterdir())}')
     for given, wanted in (('', 'compile=3'), ('unity=1,compile=4', 'unity=1,compile=4,compile=5'), ('compile=8', 'compile=8,compile=8')):
         os.environ['LIBERAFX_ENGINE_SLOTS'] = given
         check(engine_lock.compiles_first()['LIBERAFX_ENGINE_SLOTS'] == wanted, f'one compile slot more than {given!r}: {engine_lock.compiles_first()}')
@@ -53,7 +57,7 @@ def module(folder: Path, other: subprocess.Popen) -> None:
     # The record is what older checkouts read.
     check(locks.enter('unity', 'a "purpose" 炎') == os.getpid(), 'enter names the holder')
     record = json.loads((folder / 'unity.lock').read_text(encoding='utf-8'))
-    check(list(record) == ['pid', 'processStart', 'purpose', 'user', 'machine', 'started', 'exclusive', 'heldSince'], f'the fields of the record: {record}')
+    check(list(record) == ['pid', 'processStart', 'purpose', 'user', 'machine', 'started', 'exclusive', 'copy', 'heldSince'], f'the fields of the record: {record}')
     check(record['pid'] == os.getpid() and record['purpose'] == 'a "purpose" 炎' and record['processStart'].endswith('Z') and record['exclusive'] is False,
           f'the record names this process: {record}')
     check(engine_lock.since({'started': 'one', 'heldSince': 'two'}) == 'holding since two, waiting since one' and engine_lock.since({'started': 'one'}) == 'asked at one',
@@ -168,14 +172,27 @@ def command(folder: Path) -> None:
             check(done.returncode == code and len(logs) == runs and ('a second attempt' in done.stdout) == (runs == 2), f'{kind}: {runs} run(s), exit {code}: {logs} {done}')
             check(len(set(logs)) == 1 and (logs[0] == str(given) if given else logs[0].count('-Log=') == 1 and 'ubt-logs' in logs[0]), f'{kind}: the build has one log of its own: {logs}')
             check(done.stdout.count('building\n') == runs, f'{kind}: all of its output is shown once: {done.stdout}')
-        check("'unreal-build' taken" in result.stdout and "'compile' taken" in result.stdout, f'an Unreal build is known by its program: {result}')
+        check("'compile' taken (slot 1 of 2) with 'unreal-build'" in result.stdout, f'an Unreal build is known by its program: {result}')
     for engine, program in (('godot', 'cmake'), ('unreal', 'C:/UE_5.9/Engine/Build/BatchFiles/RunUAT.bat')):
         result = invoke('--engine', engine, '--', *python, '0', '--then', program, '--version')
         check(result.returncode == 2 and 'use --engine compile' in result.stderr, f'a compile under the lock of {engine} is refused: {result}')
     with engine_lock.EngineLocks(say=lambda text: None).held('godot', 'status test'):
         lines = invoke('--status').stdout.splitlines()
+    lines = [line for line in lines if 'in no queue' not in line]   # the machine's real jobs, which know nothing of this folder
+    check(any(f'with the lock of {TOOLS.parent})' in line for line in lines), f'and the copy that a job uses: {lines}')
     check(len(lines) == 6 and any(f"'godot' slot 1/1 is held by process {os.getpid()}: status test" in line for line in lines) and
           any("'unity' is free, 2 slot(s)" in line for line in lines), f'--status shows who holds what: {lines}')
+    # Copies of before the tickets cannot be asked; their command is known by its name.
+    old = folder / 'old/Invoke-WithEngineLock.py'
+    old.parent.mkdir()
+    old.write_text('import time; time.sleep(600)', encoding='utf-8')
+    waiter = subprocess.Popen([sys.executable, str(old), '--engine', 'godot', '--', 'secret'], **processes.hidden_window())
+    try:
+        lines = [line for line in invoke('--status').stdout.splitlines() if str(old) in line]
+    finally:
+        waiter.kill()
+        waiter.wait()
+    check(len(lines) == 1 and 'in no queue' in lines[0] and f'process {waiter.pid}: ' in lines[0] and 'secret' not in lines[0], f'--status names a waiter without a ticket: {lines}')
 
 
 def main() -> int:
