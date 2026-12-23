@@ -47,6 +47,10 @@ internal static partial class WorldFieldTests
         foreach (var rate in new[] { 24, 144 }) Near(Read(graph with { FixedStepRate = 60 }, rate), [2, 4, 1], $"With a fixed step at {rate} frames a second");
         Near(Read(graph, 60, teleport: true), [2, 4, 1], "A jump of the effect");
 
+        // The numbers that the Godot picture of the GPU dust is compared with (line_velocity_smoke.gd).
+        var (slow, fast) = LineCarryOnCpu();
+        Require(Math.Abs(slow - 1.68) < .04 && Math.Abs(fast - 2.86) < .04, $"The slow line carries its dust 1.68 m, the fast one 2.86 m: {slow}, {fast}.");
+
         static void Near(double[] values, double[] expected, string what) =>
             Require(values.Zip(expected).All(pair => Math.Abs(pair.First - pair.Second) < 1e-3), $"{what}: {string.Join(", ", values)}, expected {string.Join(", ", expected)}.");
     }
@@ -109,7 +113,7 @@ internal static partial class WorldFieldTests
     }
 
     // The Godot picture (line_velocity_smoke): two heads pass two heaps of still GPU dust at 3 and 6 m/s, 1.2 and 2.4 m up. The
-    // dust reads Carry, so the heap of the fast line ends about twice as far away: gain × speed × Trail seconds ÷ drag.
+    // dust reads Carry, so the heap of the fast line ends further away.
     internal static GraphSnapshot LineCarry()
     {
         var speed = Kind(WorldFieldTable.LineVelocityKind, "Speed", ("topology", LineTopology));
@@ -141,6 +145,38 @@ internal static partial class WorldFieldTests
             Parameters: [new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))],
             ChildGraph: new GraphSnapshot([ParticleEmission.Create(id, 0, 600)], [])));
         return OwnerPlaced(fields with { Nodes = [.. fields.Nodes, heads, dust], AutoDestroyWhenIdle = false });
+    }
+
+    // The middle of LineCarry's two heaps after 3 s, moved by the rule of its GPU kernel with the Field read on the CPU.
+    private static (double Slow, double Fast) LineCarryOnCpu()
+    {
+        const int Dust = 200;
+        const double Delta = 1d / 60;
+        var graph = LineCarry();
+        var carry = (uint)WorldFieldTable.Extract(graph).Find("Carry");
+        using var native = new BakeHost(PreviewNativeLibrary.ResolveLibraryPath());
+        var host = native.Create(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+        try
+        {
+            var random = new Random(1);
+            var places = Enumerable.Range(0, Dust * 3).Select(lane => (random.NextDouble() - .5) * .3 +
+                (lane % 3 != 1 ? 0 : lane / 3 < Dust / 2 ? 1.2 : 2.4)).ToArray();
+            var speeds = new double[Dust];
+            for (var frame = 0; frame <= 180; ++frame)
+            {
+                native.Check(native.Advance(host, frame * Delta, frame == 0 ? 0 : Delta), "step");
+                if (frame == 0) continue;
+                var field = native.Sample(host, carry, places);
+                for (var index = 0; index < Dust; ++index)
+                {
+                    speeds[index] = (speeds[index] + field[index * BakeHost.SampleStride] * 1.2 * Delta) * Math.Exp(-2 * Delta);
+                    places[index * 3] += speeds[index] * Delta;
+                }
+            }
+            double Middle(int first) => Enumerable.Range(first, Dust / 2).Select(index => places[index * 3]).Order().ElementAt(Dust / 4);
+            return (Middle(0), Middle(Dust / 2));
+        }
+        finally { native.Release(host); }
     }
 
     // CPU particles whose Position is start + id × perId + age × rate (× id with fasterById); a Trail in their Topology graph

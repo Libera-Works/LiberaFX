@@ -4,10 +4,13 @@ extends SceneTree
 # (Tests/WorldFieldTests.LineVelocity.cs, LineCarry), and the sample GpuRibbonDust. The pictures are for a person to look at.
 
 const SIZE := 512
-const DISTANCE := 6.0
+const DISTANCE := 9.0
 const HEIGHT := 1.8
 const SLOW := 1.2
 const FAST := 2.4
+# Where the middle of the dust is after 3 s when the CPU moves it by the same rule (LineCarryOnCpu in the same file).
+const SLOW_END := 1.68
+const FAST_END := 2.86
 
 
 class Preview extends RefCounted:
@@ -33,15 +36,14 @@ func run() -> void:
 	var carried := await pictures("line-carry", [0.05, 0.8, 1.4, 3.0], [0, HEIGHT, -DISTANCE], [0, HEIGHT, 0])
 	if carried.is_empty():
 		return
-	var still := [reach(carried[0], SLOW), reach(carried[0], FAST)]
-	var moved := [reach(carried[3], SLOW), reach(carried[3], FAST)]
-	print("OBS: reach of the dust in metres, slow line ", still[0], " -> ", moved[0], ", fast line ", still[1], " -> ", moved[1])
-	if not check(still[0] < 0.3 and still[1] < 0.3, "The dust lies still before the lines pass"):
-		return
-	if not check(moved[0] > 0.6 and moved[0] < 1.4, "The slow line carries the dust along"):
-		return
-	if not check(moved[1] > moved[0] + 0.5 and moved[1] < 2.3, "The fast line carries the dust further"):
-		return
+	for line in [[SLOW, SLOW_END, "slow"], [FAST, FAST_END, "fast"]]:
+		var start := middle(carried[0], line[0])
+		var end := middle(carried[3], line[0])
+		print("OBS: middle of the dust in metres, ", line[2], " line ", start, " -> ", end, ", the CPU says ", line[1])
+		if not check(absf(start) < 0.1, "The dust of the %s line lies still before the line passes: %.2f m" % [line[2], start]):
+			return
+		if not check(absf(end - line[1]) < 0.15, "The %s line carries its dust %.2f m, the CPU says %.2f m" % [line[2], end, line[1]]):
+			return
 	var dust := await pictures("GpuRibbonDust", [1.0, 3.0, 5.0], [0, 1, -34], [0, 0, 0])
 	if dust.is_empty():
 		return
@@ -68,21 +70,22 @@ func pictures(effect: String, times: Array, camera: Array, target: Array) -> Arr
 	return images
 
 
-# How far from the middle the outermost dust of this row is, in metres, to either side.
-func reach(image: Image, up: float) -> float:
+# The place along x that half of this row's bright pixels lie before, in metres; far away when nothing is drawn.
+func middle(image: Image, up: float) -> float:
 	var per_metre := SIZE / (2 * DISTANCE * tan(deg_to_rad(22.5)))
 	var row := roundi(SIZE / 2.0 - (up - HEIGHT) * per_metre)
 	var half := roundi(0.3 * per_metre)
-	var furthest := 0.0
+	var places := PackedInt32Array()
 	for x in SIZE:
 		for y in range(row - half, row + half):
 			if image.get_pixel(x, y).get_luminance() > 0.3:
-				furthest = maxf(furthest, absf(x + 0.5 - SIZE / 2.0) / per_metre)
-	return furthest
+				places.append(x)
+	return INF if places.is_empty() else (places[places.size() / 2] + 0.5 - SIZE / 2.0) / per_metre
 
 
 func check(condition: bool, label: String) -> bool:
 	if not condition:
+		print("FAIL: ", label)
 		push_error(label)
 		quit(1)
 	return condition
