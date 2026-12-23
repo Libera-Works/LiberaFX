@@ -99,8 +99,8 @@ GPU particles whose operations live only inside a program, not as graph nodes, a
 | `cpuModels`, `cpuRibbons`, `cpuMetaballs` | ✓ r | ? | ? | ✓ r | ✓ r | ✓ r | ✓ r | ✓ r (1) |
 | `gpuParticles` | ✓ r | ? | ✗ c (2) | ✓ r | ✓ r | ✓ r | ✓ r | ✗ r (3) |
 | `fluids` | △ r (4) | ? | ✗ c (2) | ? | ✓ r | ✓ r | ✓ r | ✗ r (3) |
-| `stillTextures` | ✓ r | ? | ? | ✓c | ✓ r | ✓ r | ✓ r | ✓ r (5) |
-| `movingTextures` | ✓ r | ? | ? | ✓c | ✓ r | ✓ r | ✓ r | ✗ r (6) |
+| `stillTextures` | ✓ r | ? | ? | ✓ c | ✓ r | ✓ r | ✓ r | ✓ r (5) |
+| `movingTextures` | ✓ r | ? | ? | ✓ c | ✓ r | ✓ r | ✓ r | ✗ r (6) |
 | `proceduralMaterials` | ✓ r | ? | ? | ✓ r | ✓ r | ✓ r | ✓ r | ✓ c (7) |
 | `depthFade` | ✓ r | ? | ? | ✓ r (8) | ? | ✓ r | ✓ r | ? |
 | `decals` | △ r (9) | ? | ? | △ r (8, 9) | ✗ c | △ r (9) | △ r (9) | ? (10) |
