@@ -1,0 +1,225 @@
+# One source for the CPU and the GPU VM (#395)
+
+A study, 2026-12-23, on batch/15 at 19ab05b27. Nothing is built and nothing was timed for it. Counts come from the source and from the
+92 bundled sample packages with GPU programs. The speed facts are those of [vm-speed.md](vm-speed.md).
+
+The idea: as `.lsl` gives every engine its shaders, one intermediate language gives both VMs, with one optimiser, and perhaps a
+VM made for the effect.
+
+**In short:** worth doing for upkeep, in small steps. Stage 1 makes nothing faster. The one speed gain found is on the GPU, and it needs no
+new VM: **46 % of the GPU instructions in the samples can go** with two ordinary passes (section 3.2). Start there. Stage 3 waits for a measurement.
+
+## 1. What is double today
+
+There are three VMs, not two: particles on the CPU, particles and Render Graphs on the GPU, and the pixel program of procedural textures and
+materials. The third already has one source: its CPU form is generated from the `.lsl` (`PixelShaderCpp.cmake`).
+
+### Operations
+
+| | Count |
+| --- | --- |
+| CPU table operations, one for each combination of types | 115, in 24 groups |
+| CPU maths nodes called as custom nodes | 47 in `LbBuiltinMathNodes.cpp`, more in `ScalarNodes`, noise and quaternions |
+| GPU instructions in packets | 62 |
+| ... of these, pure (only read their operands) | 49 |
+| ... of these, particle state, textures, Fields, Point Sets, events | 13 |
+| Operators that the GPU converter replaces before the packet | 20 |
+| Pixel operations | 24 with the number and meaning of a GPU instruction, 33 of its own, 7 fused |
+
+The 24 are written twice inside the shaders as well: `PixelInterpreter.lsl` and `GpuSupport.lsl`.
+
+The 49 pure GPU instructions against the CPU, read from the source:
+
+| | Count | Which |
+| --- | --- | --- |
+| Same formula; only the rule for errors differs | 31 | Add, Sub, Mul, Div, Min, Max, Clamp, Abs, Floor, Ceil, Frac, Mod, Sign, Sqrt, Smoothstep, Saturate, Dot, Cross, Compose, Component, Random, Greater, Less, the 7 fast functions, Curve table |
+| Another formula, or the same one in another form; equal bits are not promised | 15 | Sin, Cos, Exp, Log, Pow, Ease, Lerp, Round, Normalize, Length, the 4 noises, Decompose Transform |
+| No CPU operation of that form | 3 | Select (the CPU compares two numbers), Remap, Distance |
+
+For the fast functions and the Curve table a test proves equal bits. For the other 23, stage 1 must prove it.
+
+**Differences in types and results**
+
+- *Types.* CPU: Float 1 to 4, Int32, three matrices. GPU: Float 1 to 4, Int, UInt, Bool; a matrix is its rows. The 35 matrix and
+  quaternion operations of the CPU have no GPU instruction, except Decompose Transform.
+- *Errors.* The CPU stops the evaluation at a non-finite number, a division by zero, an Int32 overflow and swapped Clamp limits. The GPU writes 0,
+  wraps the integer, or goes on.
+- *Accurate functions.* Core computes in double and rounds once. `LiberaMath.lsl` has float only; the difference is 6e-8 to 8.5e-6.
+- *Formulas.* Lerp: `x*(1-t) + y*t` against `a + (b-a)*t`. Round at .5: away from zero against to even. Normalize: division by a root against `rsqrt`.
+  Length: scaled by the largest component against plain. Noise: the same
+  algorithm, but Core has its own form with SSE2 and NEON; tested within 2e-6. It exists three times: `LbFieldNoise.h`, `GpuSupport.lsl`, `WorldField.lsl`.
+
+What this costs is visible in `PackNodeLowering.cs` (#328): to give the GPU's value on the CPU it has to put nodes around Div, Mod, Sqrt, Log, Round and others.
+
+### Passes
+
+| Pass | CPU | GPU | Pixel |
+| --- | --- | --- | --- |
+| Equal values once | yes | yes | yes |
+| Repeated attribute reads once | yes | yes, by the pass above | no attributes |
+| Unread values removed | yes, if they cannot fail | **no** | yes |
+| Read a part of a vector without a step for it | no | **no** | not looked at |
+| Registers used again | measured, not built | yes | yes, and values computed again |
+| Constants folded | measured, not built | no | some |
+| Steps fused | not allowed | not allowed | yes |
+
+"Equal values once" is written three times. The unread values show what this does: the CPU got its pass with #270, the GPU never did, and nobody saw it.
+
+### Lines
+
+| | CPU | GPU | Pixel |
+| --- | --- | --- | --- |
+| The calculations | 3,170, and about 230 of column loops | 1,067 | 902, with its noise and tiles |
+| Compiler | 2,828 (`VfxProgram*.cs`), of it 946 for the IR and writing | 1,744, and 872 of lowerings | 1,467 |
+| Check of the program at load | 1,990 | 959 | 395, with the entry point |
+
+Calculations, CPU: `LbVmReference`, `LbBuiltinMathNodes`, `ScalarNodes`, deterministic, fast and typed maths, noise, Curve table; without the quaternion
+and random nodes. GPU: the four files of `GpuShared` that the interpreter is made of.
+
+**Outside the VMs** the same pairs exist: World Fields, collision, constraints, ribbons, Point Sets. 19 files of Core's source name an `.lsl` file.
+This study does not cover them, but stage 1's tool would serve them too.
+
+### Tests that exist because of the pairs
+
+`GpuMathParityTests` (232 lines), `GpuReferenceTests` (156), `MathNoiseTests` (427), `MatrixTests` (108), `GpuFastMathTests` (173), and the maths and
+noise checks in the three engines. The engine checks stay in any case: they test the graphics card and its compiler, not our second copy.
+
+## 2. Stage 1: one definition of each operation
+
+### Can today's `.lsl` tool put out C++ with the same bits?
+
+**In part.** `LslToCpp.cmake` and `LbLslCpp.h` already compile `LiberaMath`, `GpuSupport` and the interpreter core into the native library, but as a scalar
+reference for tools. For the kernels:
+
+| Subject | Answer |
+| --- | --- |
+| Float arithmetic | Same bits. Both are IEEE operations in a written order |
+| Fused multiply-add | No problem. It is off in the C++ by `LbFloatPolicy.h`, whatever the source of the code is. Generated files include it first |
+| SIMD | No generator needed for the loops. The definition gives a function of single numbers, and **one** C++ template runs it over the columns, as `column<op>` and `evaluateColumns` do now. The speed must be measured for each kernel: today's hand-written loops are plain so that the compiler vectorises them |
+| Fast functions, Curve table | Same bits, proven by tests |
+| `sin`, `cos`, `exp`, `log`, `pow`, `atan2` | **No.** Core uses double, and `.lsl` has no double. Not every graphics card has it |
+| Errors | **No.** The rule is mixed into the GPU function (`IsFinite ? x : 0`) |
+| Lerp, Round, Normalize, Length, Ease | **No**, until one formula is chosen |
+| Noise | Bits: probably, not proven. Speed: probably not. Core's form uses SSE2 and NEON by hand and computes only the outputs that are read (#292); generated code has neither |
+
+### What then
+
+- **A definition has three parts:** the formula, the inputs it allows, and its types. The CPU's wrapper makes an error of a forbidden input; the GPU's wrapper makes 0.
+  So both keep their rule, and neither formula contains it.
+- **The accurate functions stay two bodies, declared as a pair** in the same definition with their tolerance; the test is generated from that. Two bodies are honest here:
+  float on the CPU would change its bits, and double made of two floats is slow and breaks when a shader compiler reorders.
+- **Where formulas differ, the CPU's formula wins**, because its bits may not change. The GPU then changes in the last bits, and Round changes
+  at exactly .5. That needs the user's yes (section 6).
+- **Noise stays a pair too**, for its speed. The two copies in the shaders become one.
+- The generated C++ is **checked in**, as `LbPixelShader.generated.inl` is: Unreal builds Core without CMake, and an SDK has no `.lsl`.
+- The regular expressions of `LslToCpp.cmake` are enough for functions of single numbers. No parser is needed for this stage.
+- The proof for each operation: the golden bits, a comparison with the old kernel over the inputs of the determinism test, and milliseconds under the measure lock. Then
+  the old body is deleted in the same request.
+
+## 3. Stage 2: one IR in the converter
+
+### 3.1 What fits
+
+The GPU side has nearly the right form: `KernelGraph`, a list of typed values without side effects. The CPU's `ProgramIr` also carries records of nodes, ports and
+debugging; the pixel compiler has `PixelProgramValues`.
+
+| | In the shared IR? |
+| --- | --- |
+| Pure values for one particle, point or pixel | Yes. This is the IR |
+| Reads of the particle, uniforms, properties, time | Yes, as inputs. Within one evaluation they do not change |
+| World Field, Point Set, depth, other particles | Yes, as a call with a name: no pass looks inside, equal calls may be shared |
+| Attribute writes, Emit Event | At the end: a list of outputs that name values. Both VMs already work like this |
+| Signals, phases, gates, nodes with state | No. They stay CPU steps **between** value regions. A region gets their results as inputs and gives them values |
+| Sorting, topology, fluid, constraint solving, `groupshared` | No. Not graphs but algorithms; they stay `.lsl` |
+| Root and child Effect Graphs, CPU Render Graphs | They may use the IR's form, but no pass: games change parameters by node |
+
+Each operation carries flags from the one table: may fail, works lane by lane, reads outside. Each target sets rules: the CPU keeps an unread value that may fail, the GPU
+does not need to; only the pixel program may fuse and reorder. So a pass is written once, and three writers (LFXB, LGPK, pixel packet) follow. The **formats do not change**.
+
+### 3.2 What one optimiser finds at once
+
+255 GPU packets of the samples (67 different ones), counted, not timed:
+
+| | Packets | Instructions | Without unread values | ... and reading lanes directly |
+| --- | --- | --- | --- | --- |
+| Render Graph | 215 | 16,929 | 12,755 | 8,524 |
+| Spawn | 20 | 869 | 864 | 791 |
+| Update | 20 | 704 | 703 | 646 |
+| **All** | 255 | 18,502 | 14,322 (−23 %) | **9,961 (−46 %)** |
+
+- **Unread values:** the converter writes all parts of the standard matrices, also those that no output reads.
+- **Reading lanes directly:** 39 % of all instructions are `Component`, which copies one number out of a vector. An operand already names a word and a type, so it can name that
+  word itself. The interpreters stay as they are; Core's check must allow a Float that lies inside a vector.
+- Each instruction costs reads of the instruction, reads and writes of a buffer, and a choice of operation. Milliseconds are **not known**: there is no GPU timing of the
+  VM yet. Nearly all of the gain is in Render Graphs, little in the simulation.
+- Constant folding would remove 0.5 % more. Not worth a pass.
+- Both follow the rules of #270: no new instructions, no pattern of nodes, the same for every graph. The results keep their bits.
+
+They do not need the shared IR. Written now on the GPU's list of instructions, they move into the IR later.
+
+## 4. Stage 3: a VM for the effect or the project
+
+| | One interpreter (today) | Interpreter with only the operations in use | Straight shader code |
+| --- | --- | --- | --- |
+| Shaders for the samples | one set | up to one for each combination of features | 56 different programs: 19 Spawn, 20 Update, 17 Render |
+| Most in one effect | – | – | 10 |
+| First play | one pipeline | one for each set | one for each program |
+| Compile | once with the plugin | when the project changes | at every import |
+| Change in the editor | at once | at once, if the operation is there; else the full one | the interpreter must stay for this |
+| Packages loaded in a running game | work | work only with the full one | Unity and Unreal cannot compile there |
+| Consoles, iOS | work | work, compiled with the game | work, compiled with the game |
+
+- **It is not a JIT.** Everything is compiled with the game. But the interpreter never goes away (editor, packages at run time), so straight code means two forms of each
+  program and a test that they agree. This is the situation of the written materials.
+- The samples use 42 of the 62 instructions. A shorter list of cheap operations gains little by itself. What costs is the heavy features compiled in: World Fields, Point Sets, depth, curl noise. FXC
+  needs 31.5 s for `Simulate`, DXC 2.5 s (shader-sdk.md, 6.1).
+- **On the CPU** a VM for the project gains nothing: choosing the operation is 1 to 5 % of the time. Generated C++ for each effect is against the rules, and stays so.
+- Systems with the same program are drawn and simulated together already (#274, #278), and that would go on.
+
+**What a measurement must show.** After section 3.2 is in, on a quiet machine with GPU timestamps, for one small, one middle and one large program of the samples, at 1,000 and 100,000 particles:
+(a) today, (b) after 3.2, (c) only the operations in use, (d) straight code. Proposed line:
+
+- (c) is worth it at 20 % less time than (b), because it costs a few shaders.
+- (d) is worth it at half the time of (b), **and** at least 0.1 ms in a frame with a normal effect, because it costs a second form of everything.
+
+The nearest relative is the line L for procedural materials: same question, same interpreter style, and its numbers come first. If straight code does not win clearly there, in every pixel, it will
+hardly win in a compute shader that runs once for each particle.
+
+## 5. Gain, order, and what is lost if we stop
+
+| Stage | Speed | Upkeep |
+| --- | --- | --- |
+| 3.2, two GPU passes | GPU: 46 % fewer instructions in the samples; time unknown. CPU: none | the GPU gets what the CPU has |
+| 1, operations | None. 91 % of the CPU's value time in the samples is in calls such as World Field (52 %), and a new source does not change them. The risk is a slower kernel | one place for a formula; a new operation is written once; parity tests come from the table. About 600 to 800 lines less (estimate) |
+| 2, one IR | None by itself; the next pass helps all three | one of each pass, instead of up to three |
+| 3, own VM | GPU: unknown; CPU: none | **worse**: more forms, more shaders |
+
+**Requests, each can land alone:**
+
+1. GPU: remove unread values. Converter only.
+2. GPU: read lanes directly. Converter, and Core's check of the packet.
+3. GPU timing of the VM, with (a) and (b) above.
+4. Stage 1, trial: the form of a definition, the generator, and six operations (Abs, Ceil, Sign, Frac, Saturate, Smoothstep) on both VMs, with bits and milliseconds. **Stop here if a kernel gets slower.**
+5. The other pure operations with one formula, group by group; the old bodies go in the same request.
+6. The fast functions. `LbFastMath.cpp` loses its body.
+7. The pixel program's 24 copies use the shared functions. Only shaders; watch the compile time of FXC.
+8. After the user's answer: Lerp, Round, Normalize, Length, Ease. The noise of the shaders becomes one file.
+9. Stage 2: the IR with the GPU as its first user, then the CPU's particle stages, then the pixel program. The old IR of each goes with its request.
+10. Stage 3: only after the measurement.
+
+**If we stop after stage 1,** nothing is thrown away: the definitions, the generator and the two passes stay in use. After request 4 alone, six definitions and a small generator would be
+the loss. Stopping in the middle of request 9 is the bad place: until the last user has moved there is one IR more than today. So start 9 only with the time to finish it.
+
+## 6. Recommendation and questions
+
+1. **Do requests 1 to 3 now.** They are small, need no decision and are the only speed in this document.
+2. **Then the trial of stage 1.** Its value is upkeep: one place for each formula, which is what "never maintain two versions" asks for.
+3. **Stage 2 after stage 1**, because the flags of its passes come from the same table.
+4. **Not stage 3 now.** Decide it with the numbers of L and of request 3.
+
+Questions for the user:
+
+- **A. May the GPU's numbers change slightly** (the last bits; Round at exactly .5), so that both VMs use the CPU's formulas? Recommended: yes. Without it, request 8 falls away and those operations keep two
+  formulas.
+- **B. Do the error rules stay different,** the CPU stops with an error and the GPU writes 0? Recommended: yes. A shader cannot stop an effect, and the error helps the author.
+- **C. Is upkeep alone reason enough for stage 1?** It does not make effects faster.
