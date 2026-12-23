@@ -6,39 +6,30 @@ title: エンジンごとの違い
 
 # エンジンごとの違い
 
-**この表に載っている項目を除き**、どの機能も Unreal Engine・Unity・Godot で同じように動きます。
-ここに載っていない機能は、3 つのエンジンすべてで対応・確認済みです。
+**このページに載っている項目を除き**、どの機能も Unreal Engine・Unity・Godot で同じように動きます。
+最初の表は、どのレンダラーを使っていても残る違いです。レンダラーによって変わるものは[レンダラーごとに描けるもの](#renderers)にあります。
 
+<!-- engine-table:begin -->
 | 機能 | Unreal | Unity | Godot |
 | --- | :---: | :---: | :---: |
-| [品質による分岐](signals-and-lifecycle.md) | ✓ | ✓ | ✓ |
-| [インスタンス別ゲーム I/O](game-io.md#talk-to-one-spawned-instance) | ✓ | ✓ | ? |
-| [カメラごとの向き](render-graph.md#engine-support)（スプライト、モデル、リボン、メタボール。複数カメラの同時描画） | ✓ | ✓ | ✓ |
-| [Scene Depth](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✓ |
-| [Fluid](fluid.md) の 2D の面と 3D のボリューム：並べ替え | △ | ✓ | ✓ |
-| Godot の Compatibility レンダラーでの GPU パーティクル・流体・Scene Depth・ComputeOnly のトポロジーバックエンド | — | — | ✗ |
+| [生まれたインスタンス 1 つのプロパティ](game-io.md#talk-to-one-spawned-instance) | ✓ | ✓ | ? |
 | Metaball Renderer の組み込みの面：ライティングと影 | △ | △ | ✓ |
-| Engine Material を付けた GPU Metaball Renderer | ✓ | ✓ | △ |
-| Engine Material を付けた [GPU パーティクルのリボン](ribbon-renderer.md#ribbons-of-gpu-particles) | ✓ | ✓ | △ |
 | [GPU パーティクルの Constraint](gpu-particles.md#gpu-constraints) | ✓ | △ | △ |
-| プロジェクトの[シェーダー関数を使うノード](gpu-particles.md#own-shader-nodes) | ✗ | ✓ | ✓ |
-| [ポストプロセス（画面）](engine-integration.md#post-process) | ? | △ | △ |
-| [Render Target](render-targets.md)：Render Texture ターゲットの下の、Procedural Material か既定のマテリアルを使うスプライトと、ディストーション合成 | ✓ | ✓ | ✓ |
-| [Render Target](render-targets.md)：Render Texture ターゲットの下の Model・Ribbon・Metaball レンダラーと、Engine Material を使うスプライト | △ | ✓ | ✓ |
-| [描画順](draw-order.md)：Draw Stack の順番と Sort Group の Global Order | ✓ | ✓ | ✓ |
-| [バウンズ](draw-order.md#bounds)：各レンダラーが自動か固定ボックスの箱でカリング | ✓ | ✓ | ✓ |
+| プロジェクトの[シェーダー関数を使うノード](gpu-particles.md#own-shader-nodes) | ✗\* | ✓ | ✓ |
 | GPU パーティクル システムから作る [Particle Field](fields.md#field-kinds-combine-formulas-lines-moving-air-and-particles)（GPU で集めて読み戻す） | ? | ? | ? |
-| [GPU パーティクルの持ち主の不連続](game-io.md)の入力と、[GPU のリボンの Render Graph](render-graph.md#ribbon-contract-direct-draw) | ? | ? | ? |
-| [エフェクトの統計](limits-and-costs.md#read-the-numbers-in-an-engine)：GPU スロット、インスタンス、頂点、流体の取りこぼし | △ | △ | ? |
-| [描画ビュー](render-graph.md#render-view)：各スコープは、そのビューを描くカメラにだけ描かれる | ? | ? | △ |
+| [GPU パーティクルの持ち主の不連続](game-io.md)の入力 | ? | ? | ? |
+| [エフェクトの統計](limits-and-costs.md#read-the-numbers-in-an-engine)：GPU スロット、インスタンス、頂点、流体の取りこぼし | △\* | △\* | ? |
+| [描画ビュー](render-graph.md#render-view)：各スコープは、そのビューを描くカメラにだけ描かれる | △ | △ | △ |
 | [広いワールド](large-worlds.md)：ワールド原点から遠い場所での、倍精度・カメラ相対の描画 | ✓ | △ | △ |
-| [デカールのレンダラー](decal-renderer.md)：最大の角度・色・マテリアル | △ | △ | △ |
-| [ソフトパーティクル](procedural-resources.md#soft-particles)：深度フェードがカメラの深度テクスチャを読む | ? | △ | ? |
-| [ライブプレビュー](production-workflow.md#platform-scope)：ボタン1つの接続、編集している場所でのプレビュー | ✓ | ✓ | ✓ |
-| AI アシスタント用の[プレビューの絵](mcp-guide.md)（`libera_preview_pictures`） | ✗ | ✗ | ✓ |
+| AI アシスタント用の[プレビューの絵](mcp-guide.md)（`libera_preview_pictures`） | ✗\* | ✗\* | ✓ |
 | [品質とLOD](quality-lod.md)：カメラごとに自分のLOD帯で描画 | △ | △ | △ |
+<!-- engine-table:end -->
 
-✓ 対応 · ✗ 未対応 · ? 実装済み・未検証 · △ 制限付きで動作
+✓ 動く · △ 制限付きで動く（[補足](#notes)を参照） · ✗ ない · ? 組み込み済みだが未確認 · \* プラグインのコードで確認しただけで、専用のテストはない
+
+## 印の意味 {#marks}
+
+2 つの表は同じ印を使います。**✓ と △ は、エンジンの中で動かすテストがある**という意味です。コンパイルできただけのものには付けません。\* が付いた印は、プラグインのコードを読んで確認したものです。まだ誰も確認していないものは **?** です。使う前に、自分のプロジェクトで試してください。テストは Windows で動かしています。ほかのプラットフォームについては[検証範囲](engine-integration.md#verification-boundaries)を参照してください。
 
 ## レンダラーごとに描けるもの {#renderers}
 
@@ -67,7 +58,7 @@ title: エンジンごとの違い
 
 1. Shader Model 5 が必要です。エフェクト全体が再生を始めません。
 2. libera_metaball.gdshaderinc を読み込むシェーダーのマテリアルが必要です。ほかのマテリアルでは組み込みの見た目になります。
-3. トーンマッピングの後に描きます。2D の面は物の後ろに隠れません。
+3. 2D の面は物の後ろに隠れず、ほかの半透明の物との並べ替えもしません。
 4. インポートのときに作る画像ファイルを使って再生します。
 5. 時間を使わず、入力もつながないテクスチャにしてください。エフェクト全体が再生を始めません。
 6. URP アセットの Depth Texture をオンにする必要があります。
@@ -83,7 +74,7 @@ title: エンジンごとの違い
 16. URP のレンダラーに LIBERA FX のポストプロセスの機能が必要です。
 <!-- renderer-table:end -->
 
-✓ 描ける · △ 制限付き · ✗ 描けない（補足がなければ、エフェクトのほかの部分は再生します） · ? 未確認 · \* プラグインのコードで確認しただけで、エンジンではまだ動かしていない
+印の意味は[上の表と同じ](#marks)です。描けない部分（✗）があっても、注に書いていなければ、エフェクトのほかの部分は再生します。
 
 自分のエンジンも、[同じ形式](custom-engine.md#renderers)でレンダラーを書きます。
 
@@ -91,15 +82,14 @@ title: エンジンごとの違い
 
 * **品質とLOD：** どのエンジンでもレンダーターゲットのスロットはシーン全体で 1 枚のテクスチャなので、その下のカードはどれかのカメラの帯が描画している間はスロットに描画されます。Unreal と Unity はデカールも同じように配置します。Godot のデカールは他のカードと同じくカメラごとに描画されます。Godot で LOD 帯を持てるのは、予約したレイヤー 1 つにつきカメラ 1 台です（`libera_fx/lod/view_layer_count`、既定 8、レイヤー 1〜20 の範囲内）。LOD Fade（切り替え時間、#249）は、ビューごとにそのビューの値になります（[複数のビューでの LOD Fade](quality-lod.md#lod-fade-views)）。デカールはどのエンジンでもフェードせず、境目ですぐに切り替わります。Unreal で必要なときだけ描く Scene Capture に自分の LOD Fade を持たせるには **Always Persist Rendering State** が要ります。
 * **品質による分岐（Godot）：** ゲームが渡すティア（`LiberaFxQuality.set_tier`、またはプレイヤー自身の `quality_tier_override`）と比べます。渡されていなければ、どのエンジンでも同じく、プロファイルの既定ティア、次にプロジェクトの既定ティア、それもなければ High です。
-* **インスタンス別ゲーム I/O（Godot）：** 呼び出しはありますが、専用のテストはまだありません。
+* **生まれたインスタンス 1 つのプロパティ（Godot）：** インスタンス 1 つへの Signal は確認済みです。`set_instance_property` と `get_instance_property` はまだ確認していません。
 * **ライブプレビュー：** 3つのエンジンとも、Windows では **Connect to LIBERA FX** がこの PC の LIBERA FX を見つけます。
   ほかのプラットフォームでは招待情報を貼り付けます（[対応プラットフォーム](production-workflow.md#platform-scope)）。
   Unreal は LIBERA FX Preview タブに、Godot はエディターの 3D ビューポートに、Unity は Scene ビューに描きます。
   Godot と Unity は、編集中のシーンと一緒に描きます。
-* **エフェクトの統計：** CPU 時間、CPU パーティクル、ランタイムのカウンターはどのエンジンでも同じです。Godot はさらに GPU パーティクルのスロット数とバイト数（流体のグリッドを含む）、リボンの頂点数、CPU インスタンス数、流体の取りこぼし、省いた描画データの作成を報告します。組み込み済みですが、まだ Godot で動かしていません。Unreal は GPU パーティクルのスロット数、CPU インスタンス数、描画データのバイト数、省いた作成を報告し、流体の取りこぼしはログに出すだけです。Unity は省いた作成を報告します。GPU のスロット数は各 `LiberaGpuParticleRuntime` の `Capacity`（Statistics ウィンドウにも表示）にあり、流体の取りこぼしはログに出すだけです。Unreal と Unity はこの変更でまだビルドしていません。エフェクトごとの GPU 時間はどのエンジンも測りません。
+* **エフェクトの統計：** CPU 時間、CPU パーティクル、ランタイムのカウンターはどのエンジンでも同じです。Godot はさらに GPU パーティクルのスロット数とバイト数（流体のグリッドを含む）、リボンの頂点数、CPU インスタンス数、流体の取りこぼし、省いた描画データの作成を報告します。このうち確認済みなのは、省いた作成だけです。Unreal は GPU パーティクルのスロット数、CPU インスタンス数、描画データのバイト数、省いた作成を報告し、流体の取りこぼしはログに出すだけです。Unity は省いた作成を報告します。GPU のスロット数は各 `LiberaGpuParticleRuntime` の `Capacity`（Statistics ウィンドウにも表示）にあり、流体の取りこぼしはログに出すだけです。エフェクトごとの GPU 時間はどのエンジンも測りません。
 * **カメラごとの向き（全エンジン）：** Render Graph がカメラを読むスプライト、モデル、リボン、メタボールと、View Depth / Distance で並べ替えるスプライト、モデル、カメラを向くリボンは、描くカメラごとに計算します。そうでない描画は全カメラで 1 回だけ計算します。CPU のメタボールは、そのようなカメラごとにメッシュを作り直すので、メタボールがもう 1 つあるのと同じくらいの負荷です。デカールとレンダーターゲットのスロットは、1 台のカメラで計算します。カメラを読むデカールは、カードに[注意書き](decal-renderer.md#one-camera)が出ます。2 台以上のカメラが描くと、ログにも 1 回だけ出ます。Unreal はビューごとにプリミティブを 1 つ作り、16 ビューまでです。Godot はカメラごとに、そのカメラ用に予約した LOD レイヤーへコピーを 1 つ作ります。予約したレイヤーより多いカメラには描かれません（1 回ログに出ます）。
-* **描画ビュー（全エンジン）：** すべてのエンジンに実装済みですが、まだ実行していません。
-  Render Texture スロットへの描画がビューに従うのは Unity だけです。Fluid 2D／3D のボリュームはまだビューを見ません。
+* **描画ビュー（全エンジン）：** Render Texture スロットへの描画がビューに従うのは Unity だけです。Fluid 2D／3D のボリュームはまだビューを見ません。
 * **描画ビュー（Godot）：** Game 以外のビューのスコープは、そのビューの表示レイヤー（レイヤー 29〜32）に描かれます。
   タグを付けたカメラや割り当てたカメラには、カリングマスクにそのレイヤーが足されます。Game のエフェクトはノードのレイヤーの
   ままなので、ビュー用のカメラにも映ります。映したくないときは、そのレイヤーをカメラのカリングマスクから外してください。
@@ -117,7 +107,8 @@ title: エンジンごとの違い
 * **Metaball の組み込みの面**（マテリアルをつないでいないとき）：Unreal はライティングなしの頂点カラーで描き、メタボールの面は影を落としません。Unity の `Libera/Metaball` はライティングあり（URP とビルトインのパイプラインではメインのディレクショナルライトと環境光、HDRP ではカメラからのライト）ですが、影を落とすパスと深度だけのパスがありません。Godot はライティングありの頂点カラーです。独自のライティングには Engine Material をつないでください。
 * **Metaball の面の座標空間：** Unreal と Unity は面をワールド空間で書き、オブジェクトの変換は単位行列です。そのため、オブジェクト空間の位置や法線を読む Engine Material にはワールド空間の値が渡ります。Godot はエフェクト空間のまま、描画の変換の下に置き、原点をエフェクトの持ち主の位置（描画順の基準点）へ移します。
 * **Engine Material を付けた GPU Metaball と GPU パーティクルのリボン（Godot）：** Godot ではメッシュの頂点を GPU から書けないため、面は頂点シェーダーで読み出します。Engine Material は、`libera_metaball.gdshaderinc` を include して `LIBERA_METABALL_VERTEX` を呼ぶシェーダーの `ShaderMaterial` にしてください（[エンジンのマテリアル](engine-integration.md#engine-materials)を参照）。`StandardMaterial3D` などそれ以外のマテリアルでは組み込みの面（リボンは組み込みの帯）で描き、Godot が 1 回警告を出します。Procedural Material と、CPU の Metaball Renderer・Ribbon Renderer では、マテリアルをふつうに使えます。
-* **GPU パーティクルの持ち主の不連続と GPU のリボンの Render Graph（全エンジン）：** どのエンジンにも組み込みましたが、まだエンジン上で動かしていません。Unreal は GPU のリボンの Render Graph を描くビューごとに評価します。Unity と Godot はシミュレーションの 1 ステップに 1 回、1 つのカメラで評価するので、カメラで変わるグラフ（Ribbon Facing の Camera）は、複数のカメラが描いてもそのカメラを向きます。
+* **GPU パーティクルの持ち主の不連続（全エンジン）：** どのエンジンにも組み込みましたが、GPU パーティクルの中でこの入力を読むテストはまだありません。
+* **GPU パーティクル システムから作る Particle Field（全エンジン）：** どのエンジンにも組み込みましたが、値を比べるテストはまだありません。
 * **GPU パーティクルのコンストレイント（Unity と Godot）：** エフェクトの再生中は 3 つのエンジンすべてでソルバーが動き、確認済みです。Unity と Godot では、デバッガーの記録フレームと選択フレームでまだソルバーが動きません。Unity はコンストレイントのあるプログラムでそれらを拒否し、Godot は拘束なしで表示します。
 * **見えない描画を省く処理：** Unreal はレンダラー自身の結果を使うので、遮蔽とすべてのビューを含みます。Unity と Godot は描画のカリング用ボックスをカメラの視錐台とだけ比べるため、遮蔽された描画は作り続けます。Godot は、エフェクトのワールドを映しているすべてのビューポートのカメラを調べます。更新が Disabled のビューポート、隠れているウィンドウ、隠れている SubViewportContainer の中は数えません。更新が *When Visible* か *Once* のものは、描いているかどうかを Godot が教えないので、いつも数えます。Unity の GPU カードは、省いている間も、それが見えるカメラでは評価します。
 * **ポストプロセス（画面）：** Unreal では放射ブラーの描画はまだ未確認です。Unity はビルトインのレンダーパイプラインで確認済みです。URP の機能はまだ動かしておらず、HDRP には対応していません。Godot は Forward+ レンダラーが必要です。Mobile ではパスがシーンの色に書き込めないため、警告を出して飛ばします。Godot はブルームの変化をまだ反映しません。

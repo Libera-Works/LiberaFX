@@ -7,39 +7,36 @@ title: Engine differences
 # Engine differences
 
 Every feature works the same in Unreal Engine, Unity and Godot **except the
-items in this table**. A feature that is not listed here is supported and
-checked in all three engines.
+items on this page**. The first table holds what differs whatever renderer the
+project uses. What depends on the renderer is in
+[What each renderer can draw](#renderers).
 
+<!-- engine-table:begin -->
 | Feature | Unreal | Unity | Godot |
 | --- | :---: | :---: | :---: |
-| [Quality Branch](signals-and-lifecycle.md) | ✓ | ✓ | ✓ |
-| [Instance Game I/O](game-io.md#talk-to-one-spawned-instance) | ✓ | ✓ | ? |
-| [A different orientation for each camera](render-graph.md#engine-support) (sprites, models, ribbons and metaballs, several cameras drawing at once) | ✓ | ✓ | ✓ |
-| [Scene Depth](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✓ |
-| [Fluid](fluid.md) 2D surface and 3D volume: sorting | △ | ✓ | ✓ |
-| GPU particles, fluids, Scene Depth and the ComputeOnly topology backend on Godot's Compatibility renderer | — | — | ✗ |
+| [Properties of one spawned instance](game-io.md#talk-to-one-spawned-instance) | ✓ | ✓ | ? |
 | Metaball Renderer built-in surface: lighting and shadows | △ | △ | ✓ |
-| GPU Metaball Renderer with an Engine Material | ✓ | ✓ | △ |
-| [GPU particle ribbon](ribbon-renderer.md#ribbons-of-gpu-particles) with an Engine Material | ✓ | ✓ | △ |
 | [GPU particle Constraints](gpu-particles.md#gpu-constraints) | ✓ | △ | △ |
-| [A node with a shader function](gpu-particles.md#own-shader-nodes) of the project | ✗ | ✓ | ✓ |
-| [Post Process Screen](engine-integration.md#post-process) | ? | △ | △ |
-| [Render Target](render-targets.md): sprites with a Procedural or default material under a Render Texture target, distortion composite | ✓ | ✓ | ✓ |
-| [Render Target](render-targets.md): Model, Ribbon and Metaball renderers and Engine Material sprites under a Render Texture target | △ | ✓ | ✓ |
-| [Draw order](draw-order.md): Draw Stack order and Sort Group Global Order | ✓ | ✓ | ✓ |
-| [Bounds](draw-order.md#bounds): each renderer culls with its Auto or Fixed box | ✓ | ✓ | ✓ |
+| [A node with a shader function](gpu-particles.md#own-shader-nodes) of the project | ✗\* | ✓ | ✓ |
 | [Particle Field](fields.md#field-kinds-combine-formulas-lines-moving-air-and-particles) from a GPU particle system (GPU gather and readback) | ? | ? | ? |
-| [GPU particle Owner Discontinuity](game-io.md) inputs and [GPU ribbon Render Graphs](render-graph.md#ribbon-contract-direct-draw) | ? | ? | ? |
-| [Effect statistics](limits-and-costs.md#read-the-numbers-in-an-engine): GPU slots, instances, vertices, fluid drops | △ | △ | ? |
-| [Render views](render-graph.md#render-view): each scope draws only into the cameras that draw its view | ? | ? | △ |
+| [GPU particle Owner Discontinuity](game-io.md) inputs | ? | ? | ? |
+| [Effect statistics](limits-and-costs.md#read-the-numbers-in-an-engine): GPU slots, instances, vertices, fluid drops | △\* | △\* | ? |
+| [Render views](render-graph.md#render-view): each scope draws only into the cameras that draw its view | △ | △ | △ |
 | [Large worlds](large-worlds.md): drawing far from the world origin, camera-relative in double | ✓ | △ | △ |
-| [Decal renderer](decal-renderer.md): Max angle, color tint and material | △ | △ | △ |
-| [Soft particles](procedural-resources.md#soft-particles): Depth Fade reads the camera depth texture | ? | △ | ? |
-| [Live preview](production-workflow.md#platform-scope): one-button connect, preview where you edit | ✓ | ✓ | ✓ |
-| [Preview pictures](mcp-guide.md) for an AI assistant (`libera_preview_pictures`) | ✗ | ✗ | ✓ |
+| [Preview pictures](mcp-guide.md) for an AI assistant (`libera_preview_pictures`) | ✗\* | ✗\* | ✓ |
 | [Quality and LOD](quality-lod.md): each camera draws its own LOD band | △ | △ | △ |
+<!-- engine-table:end -->
 
-✓ supported · ✗ not supported · ? implemented, not verified · △ works with a limit
+✓ works · △ works with a limit (see the [notes](#notes)) · ✗ not there · ? built,
+but not checked yet · \* read in the plugin's code, not shown by a test of its own
+
+## What the marks mean {#marks}
+
+Both tables use the same marks. **✓ and △ stand for a test that runs in the engine
+itself**, not for code that only compiles. A mark with \* comes from reading the
+plugin's code. Where nobody has checked, the mark is **?**: try that feature in your
+own project before you rely on it. The tests run on Windows; for other platforms
+see [Verification boundaries](engine-integration.md#verification-boundaries).
 
 ## What each renderer can draw {#renderers}
 
@@ -69,7 +66,7 @@ definitions that the editor reads.
 
 1. Needs Shader Model 5. The whole effect does not start.
 2. The material must be a shader that includes libera_metaball.gdshaderinc. Any other material gets the built-in look.
-3. Drawn after tone mapping, and the 2D surface is not hidden behind objects.
+3. The 2D surface is not hidden behind objects and not sorted with other transparent objects.
 4. Plays from the picture file that the import makes.
 5. Use a texture without time and without connected inputs. The whole effect does not start.
 6. Needs Depth Texture in the URP asset.
@@ -85,9 +82,8 @@ definitions that the editor reads.
 16. The URP renderer needs the LIBERA FX Post Process feature.
 <!-- renderer-table:end -->
 
-✓ yes · △ with a limit · ✗ not drawn; the other parts of the effect play, unless
-a note says otherwise · ? not checked yet · \* read in the plugin's code, not
-yet run in the engine
+The marks are [the same as above](#marks). Where a part is not drawn (✗), the other
+parts of the effect play, unless a note says otherwise.
 
 An engine of your own states its renderers in the
 [same form](custom-engine.md#renderers).
@@ -108,23 +104,25 @@ An engine of your own states its renderers in the
   fade in any engine: they switch at once at the border. In Unreal a Scene
   Capture that renders on demand needs **Always Persist Rendering State** to get
   its own LOD Fade.
-* **Instance Game I/O, Godot:** the calls exist, but no dedicated test has run.
+* **Properties of one spawned instance, Godot:** Signals to one instance are checked;
+  `set_instance_property` and `get_instance_property` are not yet.
 * **Live preview:** **Connect to LIBERA FX** finds LIBERA FX on this PC on
   Windows in all three engines; on other platforms paste the invitation
   ([platform scope](production-workflow.md#platform-scope)). Unreal draws in its
   LIBERA FX Preview tab, Godot in the editor's 3D viewport and Unity in the
   Scene view, both among the edited scene.
-* **GPU particle Owner Discontinuity and GPU ribbon Render Graphs (all
-  engines):** built in every engine but not yet run there.
+* **GPU particle Owner Discontinuity (all engines):** built in every engine, but no
+  test reads the inputs in a GPU particle yet.
+* **Particle Field from a GPU particle system (all engines):** built in every engine,
+  but no test compares its values yet.
 * **Effect statistics:** CPU time, CPU particles and the runtime's counters
   are the same everywhere. Godot also reports GPU particle slots and bytes
   (with fluid grids), ribbon vertices, CPU instances, fluid drops and skipped
-  builds; it is built but not yet run in Godot. Unreal reports GPU particle
+  builds; of these only the skipped builds are checked. Unreal reports GPU particle
   slots, CPU instances, render bytes and skipped builds; fluid drops are only
   logged. Unity reports skipped builds; GPU slots are on each
   `LiberaGpuParticleRuntime` (`Capacity`, also in the Statistics window) and
-  fluid drops are only logged. Unreal and Unity are not built yet with this
-  change. No engine measures GPU time per effect.
+  fluid drops are only logged. No engine measures GPU time per effect.
 * **Orientation for each camera (all engines):** sprites, models,
   ribbons and metaballs whose Render Graph reads the camera, sprites and models
   that sort by View Depth or Distance, and ribbons that face the camera are
@@ -136,8 +134,7 @@ An engine of your own states its renderers in the
   Unreal makes one primitive per view, for up to 16 views. Godot makes one copy
   per camera on that camera's reserved LOD layer; a camera past the reserved
   layers does not draw them (logged once).
-* **Render views (all engines):** built in every engine but not yet run
-  there. Render Texture slot draws follow the view in Unity only, and Fluid 2D
+* **Render views (all engines):** Render Texture slot draws follow the view in Unity only, and Fluid 2D
   / 3D volumes ignore the view so far.
 * **Render views, Godot:** a scope in another view draws on that view's
   visibility layer (layers 29 to 32), and a tagged or mapped camera gets the

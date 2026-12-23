@@ -5833,6 +5833,7 @@
         "Editor/Models/Graph/EngineTargets.cs",
         "Editor/Assets/Engines/**",
         "Tools/Write-RendererTable.py",
+        "docs/site/_data/engine-differences.json",
         "Plugins/Godot/Tests/smokes.json",
         "Plugins/Unity/Editor/Tests/verifications.json",
         "docs/design/target-renderers.md",

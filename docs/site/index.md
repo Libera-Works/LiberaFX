@@ -76,7 +76,7 @@ Contexts, blocks and outputs mapped to Emission, Spawn, Update and renderer card
 [Moving from Unity's Particle System](moving-from-shuriken.md)
 {: .doc-card-title}
 
-Each Shuriken module mapped to Effect Graph nodes, with nine reference effects to open.
+Each Shuriken module mapped to Effect Graph nodes, with reference effects to open.
 {: .doc-card-desc}
 
 </div>

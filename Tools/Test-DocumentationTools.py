@@ -31,10 +31,15 @@ def write(root: Path, texts: dict[str, str]) -> None:
         (root / name).write_text(text, encoding='utf-8')
 
 
-def run(script: str, fake: Path, repository: Path, *arguments, **constants) -> tuple[int, str]:
+def load(script: str):
     spec = importlib.util.spec_from_file_location('script', TOOLS / script)
-    module, text = importlib.util.module_from_spec(spec), io.StringIO()
+    module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    return module
+
+
+def run(script: str, fake: Path, repository: Path, *arguments, **constants) -> tuple[int, str]:
+    module, text = load(script), io.StringIO()
     for name, value in constants.items():
         check(hasattr(module, name), f'{script} has no {name}')
         setattr(module, name, value)
@@ -66,6 +71,33 @@ def links(root: Path) -> None:
     check(code == 1 and 'docs/a.md: missing: none.png' in text, f'Links: the command says {code} {text}')
     write(root, {'README.md': '', 'docs/a.md': '', 'docs/site/deep/ü.md': ''})
     check(run('Test-DocumentationLinks.py', root, root)[0] == 0, 'Links: good documents pass')
+
+
+def guides(root: Path) -> None:
+    guides_that_differ = load('Test-DocumentationLinks.py').guides_that_differ
+    rows = '| Old | Here | How |\n| --- | --- | --- |\n| A | ✓ Same idea | ✗ x |\n| B | {} | b |\n'
+    write(root, {'docs/site/moving-from-a.md': rows.format('✗ Missing'), 'docs/site/ja/moving-from-a.md': rows.format('✗ なし')})
+    check(guides_that_differ(root) == [], f'Guides: equal marks: {guides_that_differ(root)}')
+    write(root, {'docs/site/ja/moving-from-a.md': rows.format('↔ 別のやり方'), 'docs/site/ja/moving-from-b.md': rows})
+    found = guides_that_differ(root)
+    check(len(found) == 2 and 'moving-from-a.md, first in row 2 ' in found[0] and 'moving-from-b.md, first in row 1 ' in found[1], f'Guides: {found}')
+
+
+def engine_marks(_: Path) -> None:
+    table = load('Write-RendererTable.py')
+    engines, tests = ['Unreal', 'Godot'], {'godot:known'}
+
+    def problems(unreal: dict, godot: dict) -> str:
+        return ' '.join(table.problems([{'en': 'Row', 'Unreal': unreal, 'Godot': godot}], engines, tests))
+    unknown, code = {'is': 'unknown'}, {'is': 'no', 'from': 'code'}
+    check(problems(code, {'is': 'limited', 'check': 'godot:known'}) == '', 'Marks: a test and a look at the code are enough')
+    for godot, wanted in (({'is': 'yes'}, 'name the test of Godot'), ({'is': 'yes', 'check': 'godot:gone'}, 'there is no test godot:gone'),
+                          ({'is': 'yes', 'check': 'unity:known'}, 'name the test of Godot'), ({'is': 'works'}, 'works is not one of'),
+                          ({'is': 'unknown', 'check': 'godot:known'}, 'unknown has no check')):
+        check(wanted in problems(unknown, godot), f'Marks: {godot} gives {problems(unknown, godot)!r}')
+    check('no difference' in problems({'is': 'yes', 'from': 'code'}, {'is': 'yes', 'check': 'godot:known'}), 'Marks: a row that works everywhere')
+    names = table.engine_tests()
+    check({name.partition(':')[0] for name in names} == {'unreal', 'unity', 'godot'}, f'Marks: {len(names)} engine tests found')
 
 
 # Plays the test program: one picture per suite, its data folder empty and its own.
@@ -214,7 +246,7 @@ def private_capture(root: Path) -> None:
 def main() -> int:
     root = Path(tempfile.mkdtemp(prefix='liberafx-documentation-', dir=paths.scratch_root()))
     try:
-        for case in (links, screenshots, private_capture):
+        for case in (links, guides, engine_marks, screenshots, private_capture):
             (root / case.__name__ / 'x').mkdir(parents=True)
             case(root / case.__name__ / 'x')
     finally:
@@ -222,7 +254,7 @@ def main() -> int:
     for failure in failures:
         print(f'FAIL: {failure}')
     if not failures:
-        print('OK: the documentation links, screenshots' + (' and private capture' if processes.WINDOWS else '; the private capture runs on Windows only') + ', with stand-ins.')
+        print('OK: the documentation links, guides, engine marks, screenshots' + (' and private capture' if processes.WINDOWS else '; the private capture runs on Windows only') + ', with stand-ins.')
     return 1 if failures else 0
 
 

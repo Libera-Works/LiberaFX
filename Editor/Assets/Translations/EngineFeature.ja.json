@@ -16,7 +16,7 @@
   "EngineFeature.renderTargets": "Render Target：スプライト",
   "EngineFeature.renderTargetModels": "Render Target：モデル・リボン・メタボール",
   "EngineFeature.distortion": "ディストーション",
-  "EngineWhy.fluidAfterToneMapping": "トーンマッピングの後に描きます。2D の面は物の後ろに隠れません。",
+  "EngineWhy.fluidNotSorted": "2D の面は物の後ろに隠れず、ほかの半透明の物との並べ替えもしません。",
   "EngineWhy.decalNoMaxAngle": "Max angle がありません。デカールは箱の中のすべての面に映ります。",
   "EngineWhy.decalUrp": "URP のレンダラーに Decal の機能が必要です。Engine Material は、_LiberaDecalColor という名前のプロパティーがあるときだけデカールの色を受け取ります。",
   "EngineWhy.decalNeedsUrp": "Unity のデカールには URP が必要です。",

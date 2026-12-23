@@ -10,6 +10,8 @@ title: Niagara から移る
 
 表の印：**✓ あり**（同じ考え方の機能がある）、**↔ 別のやり方**（ノードを組み合わせて作る、または考え方が違う）、**✗ なし**（Effect Graph だけではまだできない。番号は対応する課題）。
 
+この印は、その考え方が LIBERA FX にあるかどうかを表します。使うエンジンで確認済みかどうかは、[エンジンごとの違い](engine-differences.md#marks)にあります。自動で取り込む機能はありません。このページは、エフェクトを手で作り直すときに使ってください。
+
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
 
@@ -86,6 +88,8 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | GPU simulation, custom HLSL | ✓ あり | **GPU Particle** ノード。カーネルを編集するか [.lsl シェーダー](shader-language.md) を書く。 |
 
 ### 描画
+
+デカール、ソフトパーティクル、ディストーション、流体、GPU パーティクルは、プロジェクトのレンダラーによっても変わります。[レンダラーごとに描けるもの](engine-differences.md#renderers)を参照してください。
 
 | 機能 | 状態 | LIBERA FX では |
 |---|---|---|

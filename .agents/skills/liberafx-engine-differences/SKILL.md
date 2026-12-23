@@ -20,14 +20,25 @@ point at a gap, it links the page:
 - EN: `See [Engine differences](engine-differences.md) for what differs between engines.`
 - JA: `エンジンごとの違いは[エンジンごとの違い](engine-differences.md)を参照してください。`
 
+## Both tables are generated
+
+Never edit a table on the page by hand. `python Tools/Write-RendererTable.py` writes both, in EN and JA:
+
+- **What differs whatever the renderer**: `docs/site/_data/engine-differences.json`. Every mark but `unknown` names the engine test that
+  shows it (`"check": "godot:metaball_smoke"`), or says `"from": "code"` when it was only read in the code (shown as \*). The script
+  refuses a test that does not exist, and a row that works in every engine.
+- **What depends on the renderer**: `Editor/Assets/Engines/<engine>.json` (`docs/design/target-renderers.md`).
+
+Code that only compiles is `unknown`. A test counts once the local CI has run it in the engine.
+
 ## What goes where
 
 | Kind of text | Where |
 | --- | --- |
 | A feature cannot be done in an engine | Row in the table: ✗ |
-| Implemented, but no test ran in that engine | Row: ? |
+| Implemented, but no test ran in that engine | Row: ? (`unknown`) |
 | Works with a limit in that engine (one camera, drawn after tone mapping, …) | Row: △ |
-| Renderer/backend requirement of one engine (Godot Compatibility, …) | Row, with — for engines it does not apply to |
+| What only some renderers can do (Godot Compatibility, URP, …) | The engine definitions, not a row |
 | The same result reached a different way (Blueprint event instead of a C# callback, explicit binding call) | "Same feature, different call" list on the page, not the table |
 | How to do it in each engine (API names, component names, setup steps, per-engine tables of how something is captured) | Stays on the feature page; it is usage, not a difference |
 | Engine versions, platforms, release checks | `engine-integration.md` "Verification boundaries" and release notes |
@@ -38,9 +49,7 @@ tutorials) keep their per-engine instructions.
 
 ## Page format
 
-- Table columns: Feature (linked to its page/section) | Unreal | Unity | Godot,
-  marks only: ✓ supported, ✗ not supported, ? implemented but not verified,
-  △ works with a limit, — not applicable. Legend line under the table.
+- The meaning of the marks is written once, in "What the marks mean" on the page.
 - **Notes**: one bullet per row, "**Feature, Engine:** why / what exactly".
 - **Same feature, different call**: bullets with the per-engine call and a link.
 - EN and JA say the same thing; JA in natural Japanese.
@@ -68,6 +77,7 @@ tutorials) keep their per-engine instructions.
 
 ## Verify
 
-- `python Tools/Test-DocumentationLinks.py` (row links and section anchors).
+- `python Tools/Test-DocumentationLinks.py` (row links and section anchors) and
+  `python Tools/Write-RendererTable.py --check`.
 - Search for strays: `grep -n -i -E "unreal|unity|godot" docs/site/*.md docs/site/ja/*.md`
   and check each hit outside the engine pages is usage, not a support claim.

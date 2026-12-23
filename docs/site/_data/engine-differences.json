@@ -1,0 +1,82 @@
+{
+  "$comment": "What differs between the engines whatever the renderer (what a renderer can draw is in Editor/Assets/Engines). Tools/Write-RendererTable.py writes the first table of engine-differences.md from this file. is: yes, limited, no, unknown. Anything but unknown names the engine test that shows it (check), or says from: code.",
+  "rows": [
+    {
+      "en": "[Properties of one spawned instance](game-io.md#talk-to-one-spawned-instance)",
+      "ja": "[生まれたインスタンス 1 つのプロパティ](game-io.md#talk-to-one-spawned-instance)",
+      "Unreal": {"is": "yes", "check": "unreal:Libera.Runtime.Spawnable.InstanceGameIoFacade"},
+      "Unity": {"is": "yes", "check": "unity:LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceGameIoEditorBatch"},
+      "Godot": {"is": "unknown"}
+    },
+    {
+      "en": "Metaball Renderer built-in surface: lighting and shadows",
+      "ja": "Metaball Renderer の組み込みの面：ライティングと影",
+      "Unreal": {"is": "limited", "check": "unreal:Libera.Runtime.Spawnable.MetaballRealRhi"},
+      "Unity": {"is": "limited", "check": "unity:LiberaFx.Unity.Editor.LiberaMetaballVerification.Run"},
+      "Godot": {"is": "yes", "check": "godot:metaball_smoke"}
+    },
+    {
+      "en": "[GPU particle Constraints](gpu-particles.md#gpu-constraints)",
+      "ja": "[GPU パーティクルの Constraint](gpu-particles.md#gpu-constraints)",
+      "Unreal": {"is": "yes", "check": "unreal:Libera.Runtime.GpuConstraints"},
+      "Unity": {"is": "limited", "check": "unity:LiberaFx.Unity.Editor.LiberaGpuConstraintVerification.Run"},
+      "Godot": {"is": "limited", "check": "godot:gpu_constraint_smoke"}
+    },
+    {
+      "en": "[A node with a shader function](gpu-particles.md#own-shader-nodes) of the project",
+      "ja": "プロジェクトの[シェーダー関数を使うノード](gpu-particles.md#own-shader-nodes)",
+      "Unreal": {"is": "no", "from": "code"},
+      "Unity": {"is": "yes", "check": "unity:LiberaFx.Unity.Editor.LiberaProjectShaderVerification.Run"},
+      "Godot": {"is": "yes", "check": "godot:project_shader_smoke"}
+    },
+    {
+      "en": "[Particle Field](fields.md#field-kinds-combine-formulas-lines-moving-air-and-particles) from a GPU particle system (GPU gather and readback)",
+      "ja": "GPU パーティクル システムから作る [Particle Field](fields.md#field-kinds-combine-formulas-lines-moving-air-and-particles)（GPU で集めて読み戻す）",
+      "Unreal": {"is": "unknown"},
+      "Unity": {"is": "unknown"},
+      "Godot": {"is": "unknown"}
+    },
+    {
+      "en": "[GPU particle Owner Discontinuity](game-io.md) inputs",
+      "ja": "[GPU パーティクルの持ち主の不連続](game-io.md)の入力",
+      "Unreal": {"is": "unknown"},
+      "Unity": {"is": "unknown"},
+      "Godot": {"is": "unknown"}
+    },
+    {
+      "en": "[Effect statistics](limits-and-costs.md#read-the-numbers-in-an-engine): GPU slots, instances, vertices, fluid drops",
+      "ja": "[エフェクトの統計](limits-and-costs.md#read-the-numbers-in-an-engine)：GPU スロット、インスタンス、頂点、流体の取りこぼし",
+      "Unreal": {"is": "limited", "from": "code"},
+      "Unity": {"is": "limited", "from": "code"},
+      "Godot": {"is": "unknown"}
+    },
+    {
+      "en": "[Render views](render-graph.md#render-view): each scope draws only into the cameras that draw its view",
+      "ja": "[描画ビュー](render-graph.md#render-view)：各スコープは、そのビューを描くカメラにだけ描かれる",
+      "Unreal": {"is": "limited", "check": "unreal:Libera.Runtime.RenderViews"},
+      "Unity": {"is": "limited", "check": "unity:LiberaFx.Unity.Editor.LiberaRenderViewVerification.Run"},
+      "Godot": {"is": "limited", "check": "godot:render_view_smoke"}
+    },
+    {
+      "en": "[Large worlds](large-worlds.md): drawing far from the world origin, camera-relative in double",
+      "ja": "[広いワールド](large-worlds.md)：ワールド原点から遠い場所での、倍精度・カメラ相対の描画",
+      "Unreal": {"is": "yes", "check": "unreal:Libera.Runtime.LargeWorld.FarOriginPlacement"},
+      "Unity": {"is": "limited", "check": "unity:LiberaFx.Unity.Editor.LiberaFxLargeWorldVerification.Run"},
+      "Godot": {"is": "limited", "check": "godot:far_origin_smoke"}
+    },
+    {
+      "en": "[Preview pictures](mcp-guide.md) for an AI assistant (`libera_preview_pictures`)",
+      "ja": "AI アシスタント用の[プレビューの絵](mcp-guide.md)（`libera_preview_pictures`）",
+      "Unreal": {"is": "no", "from": "code"},
+      "Unity": {"is": "no", "from": "code"},
+      "Godot": {"is": "yes", "check": "godot:preview_pictures_smoke"}
+    },
+    {
+      "en": "[Quality and LOD](quality-lod.md): each camera draws its own LOD band",
+      "ja": "[品質とLOD](quality-lod.md)：カメラごとに自分のLOD帯で描画",
+      "Unreal": {"is": "limited", "check": "unreal:Libera.Runtime.LodViews"},
+      "Unity": {"is": "limited", "check": "unity:LiberaFx.Unity.Editor.LiberaLodViewVerification.Run"},
+      "Godot": {"is": "limited", "check": "godot:lod_view_smoke"}
+    }
+  ]
+}

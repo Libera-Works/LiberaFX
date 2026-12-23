@@ -76,7 +76,7 @@ Niagara のモジュールとレンダラーが Effect Graph のどこにある�
 [Unity の Particle System から移る](moving-from-shuriken.md)
 {: .doc-card-title}
 
-Shuriken のモジュールごとの対応と、開いて見られる 9 つの参考エフェクト。
+Shuriken のモジュールごとの対応と、開いて見られる参考エフェクト。
 {: .doc-card-desc}
 
 </div>

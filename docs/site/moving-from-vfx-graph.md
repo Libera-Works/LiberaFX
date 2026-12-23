@@ -10,6 +10,8 @@ title: Moving from Unity VFX Graph
 
 Marks in the tables: **✓ Same idea** (a feature that works the same way), **↔ Different way** (built from nodes, or a different concept), **✗ Missing** (not possible with the Effect Graph alone yet; the number is the tracking issue).
 
+The marks say whether the idea exists in LIBERA FX. They do not say that it was checked in your engine: that is in [Engine differences](engine-differences.md#marks). Nothing is imported automatically: use this page to rebuild an effect by hand.
+
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
 
@@ -88,6 +90,8 @@ Three habits change when you come to LIBERA FX:
 | Custom HLSL block | ✓ Same idea | Write [.lsl shaders](shader-language.md); they compile to every engine. |
 
 ### Rendering
+
+Decals, soft particles, distortion, fluids and GPU particles also depend on the renderer of your project: see [What each renderer can draw](engine-differences.md#renderers).
 
 | Feature | Status | In LIBERA FX |
 |---|---|---|

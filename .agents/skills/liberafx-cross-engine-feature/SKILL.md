@@ -76,7 +76,7 @@ Every feature must work on each target below. Record new per-engine decisions in
   - Unity pixel checks set URP up as a user would (`LiberaVisualScene`: saved URP asset + renderer with the feature as a sub-asset), not a pipeline built in memory.
 - **Engine importers never search (#244, 2026-12-16).** An importer or runtime finds LIBERA FX data by an explicit link or a key index, never by scanning project assets on each import: projects with hundreds of thousands of assets must import as fast as small ones. Shared Point Sets come in as `.lfxpts` (or with their effect in a `.lfxbundle`) and are linked in the engine by shape fit (output name, point kind, built-in columns), not by path or search. Add a scale test (about 1000 dummy assets) when an importer looks anything up.
 - **Generated Unreal assets.** For shipped materials and functions created by code, generate stable expression ids and verify a saved and reloaded copy (see `liberafx-local-test-suites`).
-- **Parity.** Record each engine's state in `docs/ENGINE_PARITY_MATRIX.md`. In the user docs, an engine that is missing, unverified or limited goes only in `docs/site/engine-differences.md` (EN + JA) per `.agents/skills/liberafx-engine-differences/SKILL.md`; when all three engines work, write nothing. Do not claim an engine you did not run.
+- **Parity.** `docs/ENGINE_PARITY_MATRIX.md` holds the shared contract and the file names of each engine, never whether something was checked there. In the user docs, an engine that is missing, unverified or limited goes only in `docs/site/engine-differences.md` (EN + JA) per `.agents/skills/liberafx-engine-differences/SKILL.md`; when all three engines work, write nothing. Do not claim an engine you did not run.
 
 ## 5. Finish
 
