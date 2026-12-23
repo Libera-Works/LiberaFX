@@ -17,7 +17,9 @@ public static class GlowingLineMaterial
         None,
         /// <summary>Only where U is 1: the oldest point of a trail.</summary>
         Tail,
-        Both
+        Both,
+        /// <summary>Where U is 1 the line lies under a round end of its own width: the finished light dims there and does not get narrower, so the core has no gap.</summary>
+        UnderGlow
     }
 
     /// <summary>Brightness over the distance from the middle (0) to the edge (1). Round in the middle, so that a weak line has no crease there.</summary>
@@ -66,7 +68,7 @@ public static class GlowingLineMaterial
         var light = round
             ? Curve("Soft course", Add(5, "Distance from the middle", values: [.5f, .5f, 2]), [(0, 1), .. Course])
             : Curve("Soft course", Add(4, "Across the line", values: sprite ? [1, 0] : [0, 1]), [.. Course.Reverse().Select(key => (.5 - key.Away * .5, key.Bright)), .. Course.Select(key => (.5 + key.Away * .5, key.Bright))]);
-        if (soft != SoftEnds.None && !round)
+        if (!round && soft is (SoftEnds.Tail or SoftEnds.Both))
             light = Add(18, "With soft ends", light, Curve("Soft ends", Add(4, "Along the line", values: sprite ? [0, 1] : [1, 0]), [.. soft == SoftEnds.Tail ? [(0d, 1d)] : new[] { (0d, 0d), (.01, .55), (.03, 1d) }, (.97, 1), (.99, .55), (1, 0)]));
         var particle = Add(37, "Particle Color");
         var alpha = Add(28, "Alpha", particle, values: [3]);
@@ -77,6 +79,8 @@ public static class GlowingLineMaterial
             line = Add(17, "Own mixture", line, Add(18, "Share of the second color", Add(1, "Second color less the first", values: [other[0] - colour[0], other[1] - colour[1], other[2] - colour[2], 0]), Add(36, "Particle Seed")));
         var glow = Add(18, "Colored glow", line, Curve("Glow", light, Look.Select(key => ((double)key.Bright, (double)key.Strength * (1 - key.White)))));
         var all = Add(17, "Glow and white core", glow, Curve("White core", light, Look.Select(key => ((double)key.Bright, (double)key.Strength * key.White))));
+        if (soft == SoftEnds.UnderGlow)
+            all = Add(18, "Dimmed under the glow", all, Curve("Under the glow", Add(4, "Along the line", values: sprite ? [0, 1] : [1, 0]), [(0, 1), (.965, 1), (.982, .5), (1, 0)]));
         if (cooling)
         {
             var ramp = Add(ProceduralResourceSchema.ColorRampKind, "Cooling down", alpha);

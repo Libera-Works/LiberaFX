@@ -11,7 +11,6 @@ public static partial class ParticleSamples
     public const string ExplosionBlast = "Blast";
     public const string ExplosionAir = "Air";
     public const string PlasmaHand = "Hand";
-    public const string PlasmaArcs = "Arcs";
     public const string PlasmaFilaments = "Filaments";
     public const double PlasmaRadius = 1;
 
@@ -110,44 +109,32 @@ public static partial class ParticleSamples
         return WithChild(graph, fieldLayer.Id, Tagged(fields.Graph, _ => ["Libera.Wind"]));
     }
 
-    // A plasma ball: sparks run over a glass sphere of radius 1 and the World Topology graph draws a
-    // filament from the center to each (Arcs remembers them; Radial). A hand the game registers with a
-    // Libera Field Source tagged Libera.Hand pulls the sparks toward it (Collect External Shapes with a
-    // negative Push strength), so the filaments reach for the hand.
+    // A plasma ball: sparks run over a glass sphere of radius 1, and their own Topology Graph draws a filament from the
+    // center to each (Radial), in the same step as the spark. A hand the game registers with a Libera Field Source tagged
+    // Libera.Hand pulls the sparks toward it (Collect External Shapes with a negative Push strength), so the filaments reach for the hand.
     private static GraphSnapshot FieldPlasmaBall()
     {
         var root = new Builder();
         var sparks = root.AddChild("CpuParticle", "Sparks", Drifting(PlasmaHand, "On the glass", [PlasmaRadius, PlasmaRadius, PlasmaRadius], [0, 0, 0],
-                [.75, .45, 1, 1], .9, .16, .99, glowFromCapture: true, onSphere: PlasmaRadius),
+                [.75, .45, 1, 1], .9, .09, .99, glowFromCapture: true, onSphere: PlasmaRadius),
             ("capacity", "int", 128), ("burst", "int", 12), ("rate", "float", 14d));
-        Material(root, sparks);
-        var filaments = root.DirectRibbon(PlasmaFilaments, (TopologyLayer.DrawParameter, "string", PlasmaFilaments), ("width", "float", .08d));
-        root.WireRibbon(root.AddProcedural("ProceduralMaterial", "Glowing line", GlowingLineMaterial.Create([.5f, .25f, 1], soft: GlowingLineMaterial.SoftEnds.Tail)), filaments);
-        root.Comment("FieldPlasmaBall · Collect External Shapes + Field topology (W7a)\n" +
-            "Sparks run over a glass ball of radius 1; Arcs remembers them and the World Topology graph draws a filament from the center to each. " +
+        // A spark is the round end of its filament: the same course, as wide as the ribbon, whose last 3 % fade under it.
+        var end = root.AddProcedural("ProceduralMaterial", "Spark", GlowingLineMaterial.Create([.5f, .25f, 1], round: true));
+        root.Wire(end, sparks, CpuParticleSchema.PortId(root.Graph.Nodes.Single(node => node.Id == sparks).ChildGraph!.Nodes.Single(node => node.Kind.Value == "CpuParticleInputMaterial").Id), "value");
+        var line = root.AddProcedural("ProceduralMaterial", "Glowing line", GlowingLineMaterial.Create([.5f, .25f, 1], soft: GlowingLineMaterial.SoftEnds.UnderGlow));
+        root.Comment("FieldPlasmaBall · Collect External Shapes + Radial\n" +
+            "Sparks run over a glass ball of radius 1; the Topology Graph of the sparks draws a filament from the center to each (Radial). " +
             "Put a Libera Field Source tagged Libera.Hand on the player's hand (Unreal / Unity component, Godot node): Hand collects it with a negative Push strength, " +
             "so the sparks gather where the hand is and the filaments reach for it.\nPreview: 60 FPS, frames 0–600 (no hand in the preview).\n" +
-            "ガラス玉の表面を火花が走り、中心から火花へ放電の線を引きます。プレイヤーの手に Libera.Hand タグの Libera Field Source を付けると、火花と線が手に引き寄せられます。");
-        var graph = root.Graph;
-        graph = graph with
-        {
-            Nodes = graph.Nodes.Select(node => node.Id == sparks
-                ? node with { Parameters = WritingToWorldField(node.Parameters, ["Libera.Spark"]) } : node).ToArray()
-        };
+            "ガラス玉の表面を火花が走り、火花の Topology Graph が中心から火花へ放電の線を引きます（Radial）。プレイヤーの手に Libera.Hand タグの Libera Field Source を付けると、火花と線が手に引き寄せられます。");
+        var card = new Builder();
+        card.Add(RibbonRendererSchema.CpuKindName, PlasmaFilaments, (TopologyLayer.DrawParameter, "string", PlasmaFilaments), ("width", "float", 1d));
+        var graph = WithTrailMaterial(WithRuleRibbon(root.Graph, sparks, PlasmaFilaments,
+            rules => rules.Add(TopologyLayer.RadialKind.Value, "From the center", ("tailWidth", "float", 1d), ("tailAlpha", "float", 1d)), card.Graph.Nodes.Single()), sparks, line);
         graph = GraphLayers.Ensure(graph, GraphLayer.Field, out var fieldLayer);
         var fields = new Builder();
         fields.Add("WorldFieldCollectExternal", PlasmaHand, ("fieldName", "string", PlasmaHand), ("radius", "float", 3d), ("strength", "float", -40d));
-        fields.Add("WorldFieldCollectParticles", PlasmaArcs, ("fieldName", "string", PlasmaArcs), ("radius", "float", PlasmaRadius * 1.5),
-            ("excludeSelf", "bool", false), ("memory", "bool", true), ("forget", "float", 0d), ("maxSources", "int", 128));
-        graph = WithChild(graph, fieldLayer.Id, Tagged(fields.Graph, node => node.Name == PlasmaHand ? ["Libera.Hand"] : ["Libera.Spark"]));
-        graph = GraphLayers.Ensure(graph, GraphLayer.Topology, out var topologyLayer);
-        var topology = new Builder();
-        var source = topology.Add("TopologySource", PlasmaArcs, (TopologyLayer.SourceParameter, "string", PlasmaArcs));
-        var radial = topology.Add("TopologyRadial", "Radial", ("tailWidth", "float", 1d), ("tailAlpha", "float", .5d));
-        var output = topology.Add("TopologyOutput", PlasmaFilaments, (TopologyLayer.OutputParameter, "string", PlasmaFilaments));
-        topology.Wire(source, radial, TopologyLayer.DrawPort);
-        topology.Wire(radial, output, TopologyLayer.DrawPort);
-        return WithChild(graph, topologyLayer.Id, topology.Graph);
+        return WithChild(graph, fieldLayer.Id, Tagged(fields.Graph, _ => ["Libera.Hand"]));
     }
 
     // Particles placed on an ellipsoid shell (scale, offset) that add a World Field's Force to their
@@ -214,10 +201,10 @@ public static partial class ParticleSamples
         if (glowFromCapture)
         {
             // Brighter the closer the hand is (Influence is 1 on the hand's surface).
-            var glow = update.Add("Add", "Glow near the hand", ("b", "float", .6d));
+            var glow = update.Add("Mad", "Glow near the hand", ("b", "float", .15d), ("c", "float", 1d));
             update.Wire(push, glow, "a", "influence");
             var rgba = update.Add("ComposeVector4", "Tint", ("r", "float", color[0]), ("g", "float", color[1]), ("b", "float", color[2]));
-            update.Wire(glow, rgba, "a");
+            update.Wire(glow, rgba, "a", "value");
             var tint = update.Add("Vector4ToColor", "Particle color");
             update.Wire(rgba, tint, "a", "value");
             update.Wire(tint, updateOut, "color");

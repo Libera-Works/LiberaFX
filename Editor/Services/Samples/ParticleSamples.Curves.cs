@@ -78,13 +78,16 @@ public static partial class ParticleSamples
 
     // The particle's Topology Graph joins its particles in birth order (Chain, named `topology`), and the CPU Ribbon
     // Renderers in its Flow draw it, one below the other.
-    internal static GraphSnapshot WithChainRibbon(GraphSnapshot graph, Guid particleId, string topology, params GraphNodeSnapshot[] cards)
+    internal static GraphSnapshot WithChainRibbon(GraphSnapshot graph, Guid particleId, string topology, params GraphNodeSnapshot[] cards) =>
+        WithRuleRibbon(graph, particleId, topology, rules => rules.Add(TopologyLayer.ChainKind.Value, "Join in birth order"), cards);
+
+    private static GraphSnapshot WithRuleRibbon(GraphSnapshot graph, Guid particleId, string topology, Func<Builder, Guid> rule, params GraphNodeSnapshot[] cards)
     {
         var particle = graph.Nodes.Single(node => node.Id == particleId);
         var withTopology = GraphLayers.EnsureParticleTopology(particle, out var container);
         var source = container.ChildGraph!.Nodes.Single(node => node.Kind == TopologyLayer.SourceKind);
         var rules = new Builder();
-        var trail = rules.Add(TopologyLayer.ChainKind.Value, "Join in birth order");
+        var trail = rule(rules);
         var output = rules.Add(TopologyLayer.OutputKind.Value, "Topology Output", (TopologyLayer.OutputParameter, "string", topology));
         rules.Wire(trail, output, TopologyLayer.DrawPort);
         var ruleGraph = rules.Graph;

@@ -28,9 +28,7 @@ internal static partial class WorldFieldTests
         Require(blast.TimeShape == WorldFieldTimeShape.Burst && blast.Physics && blast.Linger == 1.5 && blast.Strength < 0 &&
             table.Fields[table.Find(ParticleSamples.ExplosionAir)].Kind == WorldFieldKind.CollectFields, "The Blast is a lingering burst with physics.");
         var plasmaTable = WorldFieldTable.Extract(plasma);
-        var arcs = plasmaTable.Find(ParticleSamples.PlasmaArcs);
-        Require(plasmaTable.Fields[plasmaTable.Find(ParticleSamples.PlasmaHand)].Kind == WorldFieldKind.CollectExternal && plasmaTable.Fields[arcs].Memory,
-            "The plasma ball reads the Hand and remembers its sparks.");
+        Require(plasmaTable.Fields[plasmaTable.Find(ParticleSamples.PlasmaHand)].Kind == WorldFieldKind.CollectExternal, "The plasma ball reads the Hand.");
 
         // GpuRibbonDust: every ribbon passes the path's third knot at 2 s (u = 0.2, where the bundle is thin), so Near is strong
         // there at 3 s, not yet at 1 s and no longer at 8 s, when the Trails have left. The ribbons fit a Derived Field's 4,096 points.
@@ -208,7 +206,7 @@ internal static partial class WorldFieldTests
                     $"The blast blows the dust out and Linger keeps it drifting: {string.Join(", ", lingering)} vs {string.Join(", ", still)}.");
 
                 // In a world: the Blast pushes the game's rigid bodies once, and a hand pulls the plasma.
-                (double MeanX, uint Held, uint Impulses) InWorld(bool withHand)
+                (double MeanX, uint Impulses) InWorld(bool withHand)
                 {
                     Check(createWorld(8, 0, out var world));
                     var plasmaHost = Host(plasma);
@@ -236,8 +234,7 @@ internal static partial class WorldFieldTests
                             impulses += (uint)events.Take((int)sent).Count(item => item.Impulse == 1);
                             if (frame >= 120) sideX.AddRange(Positions(plasmaHost, plasma, "Sparks").Select(p => p.X));
                         }
-                        Check(read(plasmaHost, new byte[16], 0, (uint)arcs, 0, memory, 512, out var held));
-                        return (sideX.Average(), held, impulses);
+                        return (sideX.Average(), impulses);
                     }
                     finally
                     {
@@ -249,8 +246,8 @@ internal static partial class WorldFieldTests
                 var reaching = InWorld(true);
                 var alone = InWorld(false);
                 Require(reaching.Impulses == 1, $"The Blast pushes the game's rigid bodies once: {reaching.Impulses}.");
-                Require(reaching.MeanX > alone.MeanX + .25 && reaching.Held >= 6,
-                    $"The sparks gather toward the hand (mean x {reaching.MeanX} vs {alone.MeanX}) and Arcs holds them for the filaments ({reaching.Held}).");
+                Require(reaching.MeanX > alone.MeanX + .25,
+                    $"The sparks gather toward the hand (mean x {reaching.MeanX} vs {alone.MeanX}).");
             }
             finally { Marshal.FreeHGlobal(memory); }
         }

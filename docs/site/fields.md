@@ -253,7 +253,7 @@ CPU and GPU particles read the same values. A Local Field does not collect exter
 
 ## Build lines from a field
 
-The **World Topology** card builds points and lines from what a World Field collected, for example the particles a field remembered, and a Ribbon renderer can draw them. See [Topology](particle-topology.md).
+The **World Topology** card builds points and lines from what a World Field collected, for example the particles a field remembered, and a Ribbon renderer can draw them. A field gives the particles as they were at the start of the frame, so such a line ends where a fast particle was one frame before. For the particles of one system in the same effect, use its own Topology Graph: those lines are never late. `AkiraField.lfxproj` shows lines from a field that remembers, `FieldPlasmaBall.lfxproj` lines from the particles themselves. See [Topology](particle-topology.md).
 
 ## Samples
 
@@ -263,7 +263,7 @@ The **World Topology** card builds points and lines from what a World Field coll
 - `FieldImplodeExplode.lfxproj`: **Gather** pulls the dust on a 4 m sphere in for 0.6 s; then **Shock** (Delay 0.6, Growth 12, Shell 1.5) throws it back out as a growing shock wave.
 - `FieldActorSwarm.lfxproj`: three swarms react to a **Libera Field Source** tagged `Libera.Player`: **Scatter** (Push Out) flees, **Gather** (Push Out, negative Strength) comes closer and **Circle** (Push Around) wraps around the player. A Spring to Home brings every swarm back when the player leaves; the source's Channels x brightens them. The preview has no player.
 - `CpuDriftHome.lfxproj`: a swarm drifts for ever on curl noise while each particle's Home moves with the same drift; a Blast scatters it at 2 s and it rejoins the flow, not its birth place ([Move Home with the flow](particle-goals.md#moving-home)).
-- `FieldPlasmaBall.lfxproj`: sparks run over a glass ball and the World Topology graph draws a filament from the center to each. Put a **Libera Field Source** tagged `Libera.Hand` on the player's hand: **Collect External Shapes** with a negative Push strength pulls the sparks and filaments toward it. The preview has no hand.
+- `FieldPlasmaBall.lfxproj`: sparks run over a glass ball and the Topology Graph of the sparks draws a filament from the center to each (**Radial**). Put a **Libera Field Source** tagged `Libera.Hand` on the player's hand: **Collect External Shapes** with a negative Push strength pulls the sparks and filaments toward it. The preview has no hand.
 - `FieldParticleVortex.lfxproj`: **Spin** turns the blue **Swarm** around +Y; **Stream** is a Particle Field of the Swarm's velocity, and the orange **Dust** reads only Stream, so it turns with the sparks near it and lies still where none pass.
 - `FieldParentExplosion.lfxproj`: **Wake**, a Local Particle Field of the root's **Blast** sparks, is read by the **Debris** of the Spawnable Group: the debris is swept out where the sparks of the parent's explosion fly past.
 - `FieldNoiseSphere.lfxproj`: **Swirl** = (**Noise** × **Bounds**) + **Bounds**: curl noise only inside a 3.5 m Primitive sphere, which also pulls strays back.
