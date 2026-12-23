@@ -1,0 +1,85 @@
+---
+title: Effects in animations and cutscenes
+---
+
+[Home](index.md) · [Game I/O](game-io.md) · [Connect and deliver](engine-integration.md)
+
+# Effects in animations and cutscenes
+
+A sword trail belongs to one part of a swing, and dust to the moment a foot touches the ground. You can place such effects in the engine's own animation tools. An effect that lies on a range of an animation is called a **clip** here.
+
+<details class="page-toc" markdown="1">
+<summary>On this page</summary>
+
+* TOC
+{:toc}
+
+</details>
+
+## What a clip does
+
+- At the start of the range the effect plays from its beginning.
+- At the end of the range it gets `Finish`: it emits nothing more, and what is alive ends by itself ([Finish and Stop](signals-and-lifecycle.md#finish)).
+- Every end goes this way, also when the animation is cut off.
+
+There are no other rules. When your game wants something else at the end, it writes a small function. The function gets the reason of the end and how far the range had come.
+
+### Why a clip ended {#reasons}
+
+| Reason | What happened |
+| --- | --- |
+| Reached End | The animation played to the end of the range. |
+| Blending Out | The animation ended in its normal way and faded out before the end of the range. |
+| Interrupted | Somebody stopped it, or another animation took its place. |
+| Jumped | The animation goes on at another time, outside the range. |
+| Owner Gone | The character, its level or the player of the animation was removed. |
+| Unknown | The engine does not say. LIBERA FX does not guess. |
+
+The progress is a number from 0 (start of the range) to 1 (its end).
+
+### On a dedicated server
+
+A clip plays there as everywhere, only without drawing, so the Signals of the effect still reach the game ([A server without graphics](engine-integration.md#no-graphics)). If you want no effect there, use the switch of your engine or do not play the animation's effect track.
+
+## Godot
+
+`LiberaFxEffect` has the property `active`, in the Inspector under **Animation**. True plays the effect from its start, false finishes it.
+
+1. Turn off `autoplay` of the effect. Otherwise it also plays when the scene starts.
+2. Add a key for `active` to an `AnimationPlayer`: true at the start of the range, false at its end. Set the track to **Discrete**. A *Continuous* track turns the value over halfway between two keys.
+3. Set `clip_player` of the effect to this `AnimationPlayer`.
+
+`clip_player` matters when an animation is cut off: it then never reaches the key that sets false, and without `clip_player` the effect would go on. With it, the effect finishes when the player stops, plays another animation or is removed.
+
+For one moment instead of a range, call `play()` from a **Call Method** track.
+
+Good to know:
+
+- One node plays one range at a time. If the next range begins while the last one still fades, the effect starts again. Use two nodes if both must be visible.
+- A paused animation, or one at speed 0 (a hit-stop), does not end the range. The effect plays on.
+- An `AnimationTree` does not tell when it leaves an animation. The keys work there, but a cut animation does not finish the effect, and the reason is Unknown.
+- In the editor, moving through the animation does not play the effect.
+
+### Your own end
+
+Extend the node with a script. Return true when the script has ended the effect itself; otherwise the effect finishes.
+
+```gdscript
+extends LiberaFxEffect
+
+func _clip_ending(reason: int, progress: float) -> bool:
+	if reason == CLIP_END_INTERRUPTED:
+		send_signal("Cancelled") # an Input Signal of the effect: it shows its own ending
+		return true
+	return false
+```
+
+To remove the effect at once, call `stop()` there and return true.
+
+A script elsewhere can connect to the signal `clip_ended(reason, progress)`, which comes after the end.
+
+## Next steps
+
+- [Game I/O](game-io.md): Signals and values between the game and the effect
+- [Signals and lifecycle](signals-and-lifecycle.md): give an effect its own ending
+- [Effects in UI and 2D games](view-place.md)

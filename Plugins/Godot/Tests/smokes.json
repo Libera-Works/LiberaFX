@@ -1007,6 +1007,29 @@
       "timeoutSeconds": 120,
       "testHooks": false
     },
+    "clip_smoke": {
+      "$comment": "#370 clips: an AnimationPlayer keys active; every way a range ends, with the reason and the progress the script gets.",
+      "files": [
+        {
+          "from": "finish/finish-cpu-rockets.lfxp",
+          "to": "finish-cpu-rockets.lfxp"
+        }
+      ],
+      "repoFiles": [
+        {
+          "from": "Plugins/Godot/liberafx_package.gd",
+          "to": "liberafx_package.gd"
+        }
+      ],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": false,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 120,
+      "testHooks": false
+    },
     "game_api_smoke": {
       "$comment": "#290 the game API: states, play / pause / restart / finish / stop, Signals and properties by name, the event object, a failed package and one that waits for its library.",
       "files": [

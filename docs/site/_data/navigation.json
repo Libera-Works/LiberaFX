@@ -216,6 +216,11 @@
           "ja": "ゲームタグと時間"
         },
         {
+          "path": "animations-and-cutscenes.html",
+          "en": "Effects in animations and cutscenes",
+          "ja": "アニメーションとカットシーンのエフェクト"
+        },
+        {
           "path": "view-place.html",
           "en": "Effects in UI and 2D games",
           "ja": "UI と 2D ゲームのエフェクト"

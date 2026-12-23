@@ -18,7 +18,9 @@ namespace liberafx::godot_adapter {
 void LiberaFxEffect::_ready()
 {
     set_process((playback_ && !paused_) || state_ == STATE_LOADING);
-    if (!autoplay_ || package_.is_null() || godot::Engine::get_singleton()->is_editor_hint()) return;
+    if (godot::Engine::get_singleton()->is_editor_hint()) return;
+    if (active_) return beginClip();
+    if (!autoplay_ || package_.is_null()) return;
     if (!static_cast<PackedByteArray>(package_->get("package_bytes")).is_empty()) play();
 }
 
@@ -26,9 +28,11 @@ void LiberaFxEffect::_ready()
 // that happens within one frame (detect_reattach then reports the jump); the render nodes are children and follow.
 void LiberaFxEffect::_exit_tree()
 {
-    if (state_ == STATE_IDLE) return;
+    clipOwnerLeaves(false);
+    if (state_ == STATE_IDLE && !active_) return;
     auto* world = LiberaSharedEffectWorld::existing(*this);
     if (world && !world->is_inside_tree()) { // the whole tree is ending
+        clipOwnerLeaves(true);
         stop();
         return;
     }
@@ -47,7 +51,10 @@ void LiberaFxEffect::_enter_tree()
     outOfTree_ = false;
     // Left while the frame was being drawn, or taken to another tree, whose shared world does not know it.
     if (outOfTreeFrame_ != godot::Engine::get_singleton()->get_process_frames() ||
-        outOfTreeOf_ != static_cast<std::uint64_t>(get_tree()->get_instance_id())) stop();
+        outOfTreeOf_ != static_cast<std::uint64_t>(get_tree()->get_instance_id())) {
+        clipOwnerLeaves(true);
+        stop();
+    }
 }
 
 // Deferred twice, so that an add_child the game has deferred itself comes first.
@@ -58,13 +65,17 @@ void LiberaFxEffect::stopUnlessBack(bool last)
         return;
     }
     outOfTreeCheck_ = false;
-    if (std::exchange(outOfTree_, false)) stop();
+    if (!std::exchange(outOfTree_, false)) return;
+    clipOwnerLeaves(true);
+    stop();
 }
 
 void LiberaFxEffect::_notification(int what)
 {
     // Freed: everything goes while this node and its render nodes still exist.
-    if (what == NOTIFICATION_PREDELETE && state_ != STATE_IDLE) release(STATE_IDLE);
+    if (what != NOTIFICATION_PREDELETE) return;
+    clipOwnerLeaves(true);
+    if (state_ != STATE_IDLE) release(STATE_IDLE);
 }
 
 void LiberaFxEffect::set_package(const Ref<godot::Resource>& package)

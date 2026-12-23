@@ -28,6 +28,7 @@
 #include <godot_cpp/classes/scene_tree.hpp>
 #include <godot_cpp/classes/window.hpp>
 #include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/core/gdvirtual.gen.inc>
 #include <godot_cpp/godot.hpp>
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/callable.hpp>
@@ -201,6 +202,17 @@ public:
 
     // The same six in every engine, in this order. Paused is not a state: a paused effect is Playing or Ending.
     enum State { STATE_IDLE = 0, STATE_LOADING, STATE_PLAYING, STATE_ENDING, STATE_FINISHED, STATE_FAILED };
+
+    // LiberaFxGodotPlayerClip.cpp (#370, docs/design/clips.md): what an AnimationPlayer keys. true plays, false finishes.
+    void set_active(bool on);
+    bool get_active() const { return active_; }
+    // The AnimationPlayer with that key: when it stops, or plays something else, before the key that ends the range.
+    void set_clip_player(const NodePath& path) { clipPlayer_ = path; toldClipPlayer_ = false; }
+    NodePath get_clip_player() const { return clipPlayer_; }
+    // Why the range ended: the same reasons in every engine. Unknown is said, never guessed.
+    enum ClipEnd { CLIP_END_UNKNOWN = 0, CLIP_END_REACHED_END, CLIP_END_BLENDING_OUT, CLIP_END_INTERRUPTED, CLIP_END_JUMPED, CLIP_END_OWNER_GONE };
+    // For the game's script. True: it has ended the effect itself; otherwise finish() follows.
+    GDVIRTUAL2R(bool, _clip_ending, int, double)
 
     // LiberaFxGodotPlayerState.cpp. The imported LiberaFxPackage; another one plays from the next play() on.
     void set_package(const Ref<godot::Resource>& package);
@@ -696,6 +708,32 @@ private:
     host::PlaybackHost finishedHost_; // Finished: the last values, statistics and particle events stay readable
     Ref<godot::Resource> package_;
     bool autoplay_ = true;
+
+    // #370: the range of an animation that plays the effect.
+    struct Clip final {
+        std::uint64_t player = 0; // the AnimationPlayer; 0: nothing is known about the end
+        String animation;
+        double last = 0;          // its position in the last frame
+        double played = 0, length = 0; // of the range, in seconds of the animation
+        double playedBeforeJump = -1; // when the last thing the player did was a jump
+    };
+    static void bindClipMethods();
+    void beginClip();
+    void endClip(ClipEnd reason);
+    void watchClipPlayer();
+    void unwatchClipPlayer();
+    double clipStep() const;
+    ClipEnd keyedClipEnd();
+    void clipApplied();
+    void clipAnimationFinished(const godot::StringName& name);
+    void clipAnimationChanged(const String& name);
+    void clipPlayerLeaves();
+    void endClipWithoutPlayer(std::int64_t serial);
+    void clipOwnerLeaves(bool forGood);
+    NodePath clipPlayer_;
+    Clip clip_;
+    std::uint64_t clipSerial_ = 0;
+    bool active_ = false, toldClipPlayer_ = false;
     Dictionary bindingMaps_[3]; // by host::EngineAssetKind
     // The bindings the last play() took from the package and the maps: replaced by the next one.
     std::set<std::pair<host::EngineAssetKind, std::string>> packageBindings_;
@@ -770,3 +808,4 @@ private:
 } // namespace liberafx::godot_adapter
 
 VARIANT_ENUM_CAST(liberafx::godot_adapter::LiberaFxEffect::State);
+VARIANT_ENUM_CAST(liberafx::godot_adapter::LiberaFxEffect::ClipEnd);

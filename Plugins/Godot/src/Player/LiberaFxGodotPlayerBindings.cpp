@@ -412,6 +412,7 @@ void LiberaFxEffect::_bind_methods()
     ADD_SIGNAL(godot::MethodInfo("signal_received", event));
     ADD_SIGNAL(godot::MethodInfo("property_changed", event));
     ADD_SIGNAL(godot::MethodInfo("cpu_particle_events_ready"));
+    bindClipMethods();
 }
 
 } // namespace liberafx::godot_adapter

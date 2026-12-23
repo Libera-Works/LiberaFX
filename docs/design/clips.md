@@ -16,7 +16,9 @@ What a project wants beyond that, it writes in a subclass, which gets the compon
 - Every end goes the same way, a cancel too. No settings for cancels, Signals or rates.
 - The component is released when the effect has finished (`WhenFinished` = Destroy, `game-api.md` §2.3). Today's
   `SpawnEffectAttached` never removes it, so clips need that stage first.
-- A dedicated server spawns nothing. A socket that does not exist: nothing plays, one warning per animation and socket.
+- A dedicated server has no rule of our own (#397): the clip plays normally, without drawing, and its Signals arrive (#390).
+  A project that wants nothing there turns off the engine's own switch on the notify (`bTriggerOnDedicatedServer`).
+- A socket that does not exist: nothing plays, one warning per animation and socket.
 - An effect that neither ends by itself nor has a known longest lifetime gets a warning in the notify's Details.
 
 ## 2. For the project's subclass
@@ -139,8 +141,9 @@ A state entered in the middle (a jump into the range) plays from its start. A su
 (`Plugins/Unity/Runtime/Timeline`), compiled only when `com.unity.timeline` is installed, like the URP one.
 
 - Settings: package (empty: the component's own) and **Remove at once at the end**.
-- `OnBehaviourPlay` plays. `OnBehaviourPause` also comes when the whole graph pauses; Timeline's own clips tell the two
-  apart by `info.effectivePlayState == PlayState.Paused`, and so does ours: a paused director pauses the effect.
+- `OnBehaviourPlay` plays. `OnBehaviourPause` also comes when the whole graph pauses or stops. `info.effectivePlayState`
+  tells the two apart: `Paused` means that the time left the clip, `Playing` that the whole graph stands. A paused director
+  pauses the effect.
 - Reasons: the clip's time at its duration → `ReachedEnd`; the director stopped or destroyed inside the clip →
   `Interrupted`; time moved elsewhere → `Jumped`; the component gone → `OwnerGone`. Timeline has no blend-out of its own.
   Whether a stopped director reaches `OnBehaviourPause` before `OnPlayableDestroy` is [test].
@@ -163,10 +166,22 @@ property tracks once the component has its initial values as properties [test].
 which gives a range with nothing new to learn. `play()`, `finish()` and `send_signal()` are there for a Call Method track.
 
 An animation that is cut never reaches the key that sets false, so `active` alone would leave the effect running. The node
-therefore has **`clip_player`** (a path to the `AnimationMixer`, empty by default): when that player stops or changes to
-another animation while the effect is active, the effect finishes. Reasons on the signal `clip_ended(reason, progress)`:
-`ReachedEnd` (the key came), `Interrupted` (the player stopped or changed), `OwnerGone`, else `Unknown`. Which signals the
-player sends for `stop()`, `play()` of another animation and a cross-fade is [test].
+therefore has **`clip_player`** (a path to the `AnimationPlayer`, empty by default): when that player stops or changes to
+another animation while the effect is active, the effect finishes. An `AnimationTree` does not say when it leaves an
+animation, so it is not supported there: the keys work, and the reason is `Unknown`. Reasons on the signal `clip_ended(reason, progress)`:
+`ReachedEnd` (the key came), `Interrupted` (the player stopped or changed), `Jumped` (a seek out of the range),
+`OwnerGone`, else `Unknown`. A script on the node may override `_clip_ending(reason, progress)` and return true when it has
+ended the effect itself.
+
+What the player sends (measured with 4.8):
+
+- The natural end sends `animation_finished` and then `current_animation_changed("")`. `stop()`, `play()` of another
+  animation and a cross-fade send only `current_animation_changed`, at once. Pause and speed 0 send nothing.
+- `seek(…, true)` sets the value at once, and the player's new position can be read. Without the update it comes with the
+  next frame. So a step longer than the frame is a jump.
+- A freed player sends only `tree_exiting`.
+- An animation that fades out still sends its keys. One node plays one range at a time, so a new range starts it again.
+- A bool on a *Continuous* track flips between the keys and is set in each frame. The track must be *Discrete*.
 
 ## 7. Order and files
 

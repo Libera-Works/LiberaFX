@@ -16,6 +16,14 @@
 	<tutorials>
 	</tutorials>
 	<methods>
+		<method name="_clip_ending" qualifiers="virtual">
+			<return type="bool" />
+			<param index="0" name="reason" type="int" />
+			<param index="1" name="progress" type="float" />
+			<description>
+				Called when the range of an animation ends that has set [member active], before the effect finishes. [param reason] is a [enum ClipEnd]; [param progress] goes from 0 at the start of the range to 1 at its end. Return [code]true[/code] when the script has ended the effect itself, for example with [method stop]; otherwise [method finish] follows.
+			</description>
+		</method>
 		<method name="bind_script_action">
 			<return type="bool" />
 			<param index="0" name="signal_name" type="String" />
@@ -456,6 +464,9 @@
 		</method>
 	</methods>
 	<members>
+		<member name="active" type="bool" setter="set_active" getter="get_active">
+			For the track of an [AnimationPlayer]: [code]true[/code] plays the effect from its start, [code]false[/code] finishes it. Use the update mode Discrete, turn [member autoplay] off, and set [member clip_player]. It is not saved, and in the editor it plays nothing.
+		</member>
 		<member name="autoplay" type="bool" setter="set_autoplay" getter="get_autoplay" default="true">
 			Plays when the node is ready. Not in the editor.
 		</member>
@@ -464,6 +475,9 @@
 		</member>
 		<member name="camera_path" type="NodePath" setter="set_camera_path" getter="get_camera_path" default="NodePath(&quot;&quot;)">
 			The camera that the effect reads; empty for the one of the viewport.
+		</member>
+		<member name="clip_player" type="NodePath" setter="set_clip_player" getter="get_clip_player" default="NodePath(&quot;&quot;)">
+			The [AnimationPlayer] that keys [member active]. When it stops, plays another animation or goes away inside the range, the effect finishes. An [AnimationTree] is not supported.
 		</member>
 		<member name="detect_camera_cut" type="bool" setter="set_detect_camera_cut" getter="get_detect_camera_cut" default="true">
 			A camera cut counts as a jump of the owner.
@@ -527,6 +541,13 @@
 		</member>
 	</members>
 	<signals>
+		<signal name="clip_ended">
+			<param index="0" name="reason" type="int" />
+			<param index="1" name="progress" type="float" />
+			<description>
+				The range of an animation has ended, with the values of [method _clip_ending].
+			</description>
+		</signal>
 		<signal name="cpu_particle_events_ready">
 			<description>
 				There are events for [method pop_cpu_particle_event].
@@ -546,6 +567,24 @@
 		</signal>
 	</signals>
 	<constants>
+		<constant name="CLIP_END_UNKNOWN" value="0" enum="ClipEnd">
+			The engine does not say why.
+		</constant>
+		<constant name="CLIP_END_REACHED_END" value="1" enum="ClipEnd">
+			The animation played to the end of the range.
+		</constant>
+		<constant name="CLIP_END_BLENDING_OUT" value="2" enum="ClipEnd">
+			The animation ended in its normal way and faded out before. Godot does not tell this; other engines do.
+		</constant>
+		<constant name="CLIP_END_INTERRUPTED" value="3" enum="ClipEnd">
+			The player was stopped, or plays another animation.
+		</constant>
+		<constant name="CLIP_END_JUMPED" value="4" enum="ClipEnd">
+			The animation goes on at another time.
+		</constant>
+		<constant name="CLIP_END_OWNER_GONE" value="5" enum="ClipEnd">
+			The effect or the player is removed.
+		</constant>
 		<constant name="STATE_IDLE" value="0" enum="State">
 			It has not played, or it was stopped.
 		</constant>

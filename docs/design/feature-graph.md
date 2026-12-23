@@ -38,6 +38,7 @@ flowchart LR
     lifecycle_signals["Lifecycle, Signals and Time"]
     game_io["Game I/O"]
     finish["Finish (the soft end)"]
+    clips["Clips: effects in animations and cutscenes"]
     thread_provider["Threads from the game (parallel-for or engine workers)"]
     emit_patterns["Emit without new effects (launchers, valued signals, point-fed bullets)"]
     instance_groups["Instance groups (a Spawnable's instance worlds advance together)"]
@@ -189,6 +190,8 @@ flowchart LR
   finish --> cpu_particles
   finish --> gpu_particles
   finish --> render_graph
+  clips --> finish
+  clips --> game_api
   thread_provider --> runtime_host
   thread_provider --> cpu_particles
   emit_patterns --> runtime_host
@@ -612,7 +615,7 @@ Named game inputs/outputs, instance properties and signals, scene bindings and s
 Finish and Finish(seconds) in Core, the C ABI and the engines, the longest lifetime of GPU particles at the effect root, the automatic end with them, and the Finish State node (finishing, time, progress) for CPU and GPU particles.
 
 - Depends on: `lifecycle-signals`, `runtime-host`, `cpu-particles`, `gpu-particles`, `render-graph`
-- Used by: nothing
+- Used by: `clips`
 - Files: `Core/tests/cmake/finish.cmake`, `Core/Source/Host/LbSpawnableHostFinish.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostFinish.cpp`, `Core/include/liberafx/engine/Host/LbHostSignalContext.h`, `Core/tests/Host/FinishTests.cpp`, `Core/tests/Host/ScopeRecordTests.cpp`, `Core/tests/Host/StopTests.cpp`, `Core/tests/Package/ScopeLifePackages.h`, `Core/tests/Host/ScopeRecord.expected.txt`, `Core/tests/Package/ScopedPackageFixture.h`, `Editor/Assets/Nodes/FinishState*.json`, `Converter/Gpu/GpuFinishUniforms.cs`, `Converter/Gpu/GpuLifetimeBound.cs`, `Converter/Gpu.Tests/FinishUniformTests.cs`, `Converter/Gpu.Tests/LifetimeBoundTests.cs`, `Editor/Services/Gpu/GpuRootLifetime*.cs`, `Editor/Services/Preview/EditorNativeHostSession.Finish.cs`, `Tests/FinishTests.cs`, `Tests/FinishFixtures.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaFinishTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaFinishTestListener.h`, `Plugins/Unity/Editor/Tests/Host/LiberaFinishVerification.cs`, `Plugins/Godot/Tests/finish_smoke.gd`
 
 | Layer | Kind | Tests |
@@ -622,6 +625,18 @@ Finish and Finish(seconds) in Core, the C ABI and the engines, the longest lifet
 | Engine | Unreal | `Libera.Runtime.Finish` (smoke) |
 | Engine | Godot | `finish_smoke` (smoke) |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFinishVerification.Run` (smoke) |
+
+#### Clips: effects in animations and cutscenes (`clips`)
+
+#370: an effect on a range of an engine animation: it plays at the start, finishes at the end, and an overridable function hears the reason (reached the end, blending out, interrupted, jumped, owner gone, unknown).
+
+- Depends on: `finish`, `game-api`
+- Used by: nothing
+- Files: `docs/design/clips.md`, `docs/site/animations-and-cutscenes.md`, `docs/site/ja/animations-and-cutscenes.md`, `Plugins/Godot/src/Player/LiberaFxGodotPlayerClip.cpp`, `Plugins/Godot/Tests/clip_smoke.gd`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| Engine | Godot | `clip_smoke` (smoke) |
 
 #### Threads from the game (parallel-for or engine workers) (`thread-provider`)
 
@@ -672,7 +687,7 @@ Finish and Finish(seconds) in Core, the C ABI and the engines, the longest lifet
 #290: how a game controls one effect: instance options, state bits, reading and clearing a property, values before the start step, time that does not depend on how it is split, and all-steps and hold frames for an effect that the game advances by hand.
 
 - Depends on: `runtime-host`, `game-io`, `fixed-step-engines`
-- Used by: `game-api-signals`, `no-graphics`
+- Used by: `clips`, `game-api-signals`, `no-graphics`
 - Files: `docs/design/game-api.md`, `Core/tests/Interop/InteropGameApiTests.cpp`, `Core/tests/cmake/game-api.cmake`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEffectComponentGameIo.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaGameIoEvents.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/LiberaGameIoEventLibrary.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaSpawnableComponentPlayback.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGameApiTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGameApiScene.h`, `Plugins/Godot/src/Player/LiberaFxGodotPlayerState.cpp`, `Plugins/Godot/src/Player/LiberaFxGodotGameIoEvent.h`, `Plugins/Godot/doc_classes/**`, `Plugins/Godot/Tests/game_api_handlers_smoke.gd`, `Plugins/Godot/Tests/reparent_smoke.gd`, `Plugins/Godot/Tests/game_api_smoke.gd`, `Plugins/Unity/Runtime/Components/LiberaFxEffect.GameIo.cs`, `Plugins/Unity/Runtime/Components/LiberaFxEffect.State.cs`, `Plugins/Unity/Editor/Tests/Host/LiberaGameApiVerification.cs`
 
 | Layer | Kind | Tests |

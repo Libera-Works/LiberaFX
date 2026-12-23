@@ -1749,6 +1749,25 @@
       }
     },
     {
+      "id": "clips",
+      "title": "Clips: effects in animations and cutscenes",
+      "group": "core",
+      "summary": "#370: an effect on a range of an engine animation: it plays at the start, finishes at the end, and an overridable function hears the reason (reached the end, blending out, interrupted, jumped, owner gone, unknown).",
+      "paths": [
+        "docs/design/clips.md",
+        "docs/site/animations-and-cutscenes.md", "docs/site/ja/animations-and-cutscenes.md",
+        "Plugins/Godot/src/Player/LiberaFxGodotPlayerClip.cpp",
+        "Plugins/Godot/Tests/clip_smoke.gd"
+      ],
+      "dependsOn": ["finish", "game-api"],
+      "tests": {
+        "godot": ["clip_smoke"]
+      },
+      "smoke": {
+        "godot": ["clip_smoke"]
+      }
+    },
+    {
       "id": "thread-provider",
       "title": "Threads from the game (parallel-for or engine workers)",
       "group": "core",
