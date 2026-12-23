@@ -30,7 +30,7 @@
       "DirectTornado": { "ground": true }, "DirectVine": {}, "DirectPetals": {},
       "SolarSystem": { "meshes": 100, "from": 3000, "note": "needs engine meshes; made in centimetres, so they are 100 m wide here" }, "BulletHell": { "points": "Bullets", "yaw": 0, "pitch": 0, "note": "needs the game's bullets (rings by the script)" } } },
     { "name": "Point Set", "samples": {
-      "CpuLogoMorph": {}, "CpuPointSetMorph": {}, "CpuPointSetFireworks": {}, "CpuMeshSurface": {}, "CpuParticlePoints": {}, "CpuPointAttributes": {},
+      "CpuLogoMorph": {}, "CpuPointSetFireworks": {}, "CpuMeshSurface": {}, "CpuParticlePoints": {}, "CpuPointAttributes": {},
       "CpuPointSetField": {}, "CpuPointSetFieldTopology": {}, "CpuPointSetTopology": {}, "CpuCurveSweep": {}, "CpuCurveOrbit": {},
       "DirectPointSetRings": { "pitch": 35 }, "DirectRubberBand": { "pitch": 35 }, "CpuConstraintRope": {}, "CpuConstraintCloth": {},
       "CpuConstraintClothOnBall": { "ground": true },
@@ -44,8 +44,8 @@
     { "name": "Fluid", "samples": {
       "FluidFire": {}, "FluidInk": {}, "FluidShallowWater": {}, "FluidSmoke": {}, "FluidWater": {}, "FluidWind": {}, "GpuFluidVelocity": {} } },
     { "name": "GPU", "samples": {
-      "GpuCurl100k": {}, "GpuCurlTurbulence": {}, "GpuFireworks": {}, "GpuGlowTrails": {}, "GpuRibbonDust": {}, "GpuPointSetBand": {}, "GpuPointSetMorph": {}, "GpuLogoMorph": {},
-      "GpuDriftHome": {}, "GpuCollideDebris": { "ground": true, "boxes": [[1.2, 0.3, 0, 0.6, 0.6, 0.6]], "note": "the crate is made by the script" }, "GpuCollideSplash": { "ground": true },
+      "GpuCurl100k": {}, "GpuCurlTurbulence": {}, "GpuFireworks": {}, "GpuGlowTrails": {}, "GpuRibbonDust": {}, "GpuPointSetBand": {},
+      "GpuCollideDebris": { "ground": true, "boxes": [[1.2, 0.3, 0, 0.6, 0.6, 0.6]], "note": "the crate is made by the script" }, "GpuCollideSplash": { "ground": true },
       "GpuDecalSplats": { "ground": true, "pitch": 40 },
       "GpuCameraDustAhead": { "ground": true, "eye": [0, 1.7, 0], "look": [0, 1.9, 5], "note": "camera stands inside" },
       "GpuCameraSnowFollow": { "ground": true, "eye": [0, 1.7, 0], "look": [0, 1.9, 5], "note": "camera stands inside" } } },

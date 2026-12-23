@@ -6,8 +6,8 @@ const GpuParticles := preload("res://gpu_particles.generated.gd")
 # CPU particles born on a 3 m plane whose Point Attributes read the Engine Texture "LogoTexture"; it is bound here to a
 # 2 x 2 texture (rows top first: red, green / blue, white) and every particle must carry the texture's colour at its UV
 # (u = x / 3 + 0.5, v = y / 3 + 0.5), bilinear between texel centres. gpu-point-set-texture.lfxp: the same on GPU
-# particles. logo-morph.lfxp / gpu-logo-morph.lfxp (the CpuLogoMorph / GpuLogoMorph samples): after 3 s every particle
-# is on logo B's disc with logo B's colours. gpu-point-set-morph.lfxp (the GpuPointSetMorph sample): its Emission bursts
+# particles. logo-morph.lfxp / gpu-logo-morph.lfxp (the CpuLogoMorph sample and its GPU form): after 3 s every particle
+# is on logo B's disc with logo B's colours. gpu-point-set-morph.lfxp: its Emission bursts
 # 4,096 and only the sphere's 325 particles live; after 3 s all have arrived (orange).
 # Fixtures: CommentImageSmokeTests --morph-color-fixtures <dir>; copy the .lfxp and .node.txt files next to this script.
 # Needs a real RenderingDevice (not headless).
@@ -172,7 +172,7 @@ func run() -> void:
 		return
 	gpu_logo.stop()
 
-	# GpuPointSetMorph: the Emission burst spawns; one particle per sphere point (325) lives and has arrived.
+	# gpu-point-set-morph: the Emission burst spawns; one particle per sphere point (325) lives and has arrived.
 	var gpu_morph: Variant = spawn("res://gpu-point-set-morph.lfxp", true, false)
 	if gpu_morph == null:
 		return

@@ -448,18 +448,6 @@
       "program": "ad5a292a60c950b7"
     },
     {
-      "file": "Editor/Assets/Samples/CpuPointSetMorph.lfxproj",
-      "node": "6626e00a-7aa5-465e-99be-bc6b10aa0c0a",
-      "kind": "ProceduralTexture",
-      "program": "a6851cb67317e400"
-    },
-    {
-      "file": "Editor/Assets/Samples/CpuPointSetMorph.lfxproj",
-      "node": "dfabc40d-16aa-48d5-b724-3bf872f8e295",
-      "kind": "ProceduralMaterial",
-      "program": "842bc1f5a1edbdec"
-    },
-    {
       "file": "Editor/Assets/Samples/CpuPointSetTopology.lfxproj",
       "node": "031dbefe-043d-4a44-8bdc-be9e488affea",
       "kind": "ProceduralTexture",
@@ -1058,18 +1046,6 @@
       "node": "bc71128c-0ca7-c2fb-a9a5-855c8cc73de1",
       "kind": "ProceduralMaterial",
       "program": "b3d30d8346f592fa"
-    },
-    {
-      "file": "Editor/Assets/Samples/GpuLogoMorph.lfxproj",
-      "node": "09789f3a-cb29-4868-a9fe-4facc6b3e148",
-      "kind": "ProceduralTexture",
-      "program": "01d84d6d947e3ff4"
-    },
-    {
-      "file": "Editor/Assets/Samples/GpuLogoMorph.lfxproj",
-      "node": "95b1543f-f815-4122-87f8-1f197761626c",
-      "kind": "ProceduralTexture",
-      "program": "45ab606cfc71e445"
     },
     {
       "file": "Editor/Assets/Samples/GpuPointSetBand.lfxproj",

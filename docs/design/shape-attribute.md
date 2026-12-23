@@ -67,7 +67,7 @@ Two circles have a radius that is wired. No Spawn graph has two of these nodes. 
 | Unity | `LiberaFxRenderScope.cs`, `host.WorldFieldGpuData`, "as of this frame's advance" | `gpu.SetWorldFieldData`, before the kernels run |
 | Godot | `LiberaFxGodotGpu.cpp:641` | `uploadWorldFields`, before the simulation |
 
-The samples `CpuPointSetMorph` and `GpuPointSetMorph` already do it: one burst at the start, born on the points of a procedural sphere.
+`CpuPointSetMorph` and `GpuPointSetMorph` (test graphs since #368) already do it: one burst at the start, born on the points of a procedural sphere.
 
 **When is something late?**
 

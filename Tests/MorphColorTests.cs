@@ -32,16 +32,16 @@ public static class MorphColorTests
         Console.WriteLine("Morph colour checks passed.");
     }
 
-    // Both samples compile; the CPU one stores Target 3 + Target Color 4 + Home 3 + Source Color 4 custom channels.
+    // The sample and its GPU form compile; the CPU one stores Target 3 + Target Color 4 + Home 3 + Source Color 4 custom channels.
     private static void VerifySamplesCompile()
     {
-        foreach (var name in new[] { "CpuLogoMorph", "GpuLogoMorph" })
+        foreach (var (name, graph) in new[] { ("CpuLogoMorph", ParticleSamples.Create("CpuLogoMorph")), ("GPU logo morph", GpuLogoMorph()) })
         {
-            var table = PointSetTable.Extract(ParticleSamples.Create(name));
+            var table = PointSetTable.Extract(graph);
             foreach (var set in new[] { ParticleSamples.LogoFromPointSet, ParticleSamples.LogoToPointSet })
                 Require(table.Find(set) is { AttributeRule.Length: > 16, Weighting: { Attribute: 5, Lane: 3 } },
                     $"{name}: {set} carries its Point Texture rule and the alpha weight.");
-            SpawnableGroupPackage.Compile(ParticleSamples.Create(name));
+            SpawnableGroupPackage.Compile(graph);
         }
         var payload = SpawnableGroupPackage.Compile(ParticleSamples.Create("CpuLogoMorph")).CpuPrograms;
         Require(BinaryPrimitives.ReadUInt32LittleEndian(payload.AsSpan(FirstCustomCountOffset)) == 14,
@@ -51,6 +51,8 @@ public static class MorphColorTests
         Require(BinaryPrimitives.ReadUInt32LittleEndian(SpawnableGroupPackage.Compile(plain).CpuPrograms.AsSpan(FirstCustomCountOffset)) == 6,
             "Without Arrive Color nothing more is stored.");
     }
+
+    private static GraphSnapshot GpuLogoMorph() => ParticleSamples.Place(MorphFixtures.GpuLogoMorph(), "GpuLogoMorph");
 
     // A Point Texture needs exactly one source.
     private static void VerifyPointTextureErrors()
@@ -105,7 +107,7 @@ public static class MorphColorTests
     // is lerp(start, target, saturate(eased progress)), clamped for overshooting easings.
     private static void VerifyGpuLowering()
     {
-        var program = GpuProgram(ParticleSamples.Create("GpuLogoMorph"));
+        var program = GpuProgram(GpuLogoMorph());
         var compiled = GpuParticleEditorService.Compile(new GpuEditorState { Program = program });
         foreach (var kernel in compiled.RegisterKernels)
             Require(kernel.Instructions.All(instruction => (uint)instruction.Opcode < 60u), $"Kernel {kernel.KernelId} uses only existing opcodes.");
@@ -138,7 +140,7 @@ public static class MorphColorTests
     private static void VerifyCpuRuntimeAndParity()
     {
         var graph = ParticleSamples.LogoMorph(TextureIdentity, rate: 400, burst: 0);
-        var gpuUpdate = GpuGoalLowering.Lower(GpuProgram(ParticleSamples.Create("GpuLogoMorph"))).Kernels.Single(kernel => kernel.Stage == KernelStage.Update);
+        var gpuUpdate = GpuGoalLowering.Lower(GpuProgram(GpuLogoMorph())).Kernels.Single(kernel => kernel.Stage == KernelStage.Update);
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
         var create = Export<Create>("libera_spawnable_host_create");
@@ -238,20 +240,20 @@ public static class MorphColorTests
         var cpu = Stay(ParticleSamples.LogoMorph(TextureIdentity, rate: 0, burst: 256));
         Write(directory, "point-set-texture", cpu, cpu.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id);
         // GPU: 64 particles likewise (Color = the point's colour).
-        var gpu = WithGpuProgram(ParticleSamples.GpuLogoMorph(TextureIdentity, burst: 64, capacity: 64), program => program with
+        var gpu = WithGpuProgram(MorphFixtures.GpuLogoMorph(TextureIdentity, burst: 64, capacity: 64), program => program with
         {
             Kernels = [program.Kernels[0], GpuDsl.Compile("@Velocity = float3(0, 0, 0);", "update", KernelStage.Update,
                 options: new DslLoweringOptions { AttributeDeclarations = program.Attributes })]
         });
         Write(directory, "gpu-point-set-texture", gpu, gpu.Nodes.Single(node => node.Kind.Value == "GpuParticle").Id);
-        // The logo samples (procedural logos): after 3 s every particle has arrived on logo B with its colours.
+        // The logo sample and its GPU form (procedural logos): after 3 s every particle has arrived on logo B with its colours.
         var logo = ParticleSamples.Create("CpuLogoMorph");
         Write(directory, "logo-morph", logo, logo.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id);
-        var gpuLogo = ParticleSamples.GpuLogoMorph(burst: 64, capacity: 64);
+        var gpuLogo = MorphFixtures.GpuLogoMorph(burst: 64, capacity: 64);
         Write(directory, "gpu-logo-morph", gpuLogo, gpuLogo.Nodes.Single(node => node.Kind.Value == "GpuParticle").Id);
-        // The GpuPointSetMorph sample as shipped: its Emission bursts 4,096, particles past the sphere's 325 points get no life,
+        // MorphFixtures.GpuPointSetMorph: its Emission bursts 4,096, particles past the sphere's 325 points get no life,
         // and after 3 s the 325 that live have arrived (orange). Engines check that it spawns at all.
-        var gpuMorph = ParticleSamples.Create("GpuPointSetMorph");
+        var gpuMorph = ParticleSamples.Place(MorphFixtures.GpuPointSetMorph(), "GpuPointSetMorph");
         Write(directory, "gpu-point-set-morph", gpuMorph, gpuMorph.Nodes.Single(node => node.Kind.Value == "GpuParticle").Id);
         // liberafx_morph_color_tests: logo A's rule reading the Engine Texture, and the procedural ring rule.
         File.WriteAllBytes(Path.Combine(directory, "point-texture.lfpa"),

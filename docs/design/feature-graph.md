@@ -999,7 +999,7 @@ Goal-seeking particle behaviour (arrive at targets) for CPU and GPU particles.
 
 - Depends on: `cpu-particles`, `gpu-particles`
 - Used by: `morph-colors`
-- Files: `Core/tests/cmake/particle-goal.cmake`, `Converter/Cpu/CpuParticleCompilation.Goal.cs`, `Converter/Gpu/GpuGoalLowering.cs`, `Tests/ParticleGoalTests.cs`, `Core/tests/Particles/ParticleGoalTests.cpp`, `Editor/Assets/Nodes/CpuParticleArrive.json`, `Tests/MovingHomeFixtures.cs`, `Editor/Services/Samples/ParticleSamples.DriftHome.cs`, `Editor/Assets/Samples/CpuDriftHome.lfxproj`, `Editor/Assets/Samples/GpuDriftHome.lfxproj`, `Editor/Services/Samples/ParticleSamples.DroneShow.cs`, `Editor/Assets/Samples/CpuDroneShow.lfxproj`, `Editor/Assets/Samples/CpuDroneShowBreak.lfxproj`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaMovingHomeTests.cpp`, `Plugins/Unity/Editor/Tests/Host/LiberaMovingHomeVerification.cs`, `Plugins/Godot/Tests/moving_home_smoke.gd`
+- Files: `Core/tests/cmake/particle-goal.cmake`, `Converter/Cpu/CpuParticleCompilation.Goal.cs`, `Converter/Gpu/GpuGoalLowering.cs`, `Tests/ParticleGoalTests.cs`, `Core/tests/Particles/ParticleGoalTests.cpp`, `Editor/Assets/Nodes/CpuParticleArrive.json`, `Tests/MovingHomeFixtures.cs`, `Editor/Services/Samples/ParticleSamples.DriftHome.cs`, `Editor/Assets/Samples/CpuDriftHome.lfxproj`, `Editor/Services/Samples/ParticleSamples.DroneShow.cs`, `Editor/Assets/Samples/CpuDroneShow.lfxproj`, `Editor/Assets/Samples/CpuDroneShowBreak.lfxproj`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaMovingHomeTests.cpp`, `Plugins/Unity/Editor/Tests/Host/LiberaMovingHomeVerification.cs`, `Plugins/Godot/Tests/moving_home_smoke.gd`
 - Translations: `Goal.*`
 
 | Layer | Kind | Tests |
@@ -1064,7 +1064,7 @@ Texture colour at a point's UV as a Point Attribute (Point Texture: procedural a
 
 - Depends on: `particle-goal`, `point-sets`, `procedural-resources`
 - Used by: nothing
-- Files: `Core/tests/cmake/morph-colors.cmake`, `Editor/Assets/Nodes/PointSetTexture.json`, `Core/Source/PointSets/LbPointSetTexture.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/PointSets/LbUnrealPointSetTexture.cpp`, `Editor/Services/Samples/ParticleSamples.LogoMorph.cs`, `Editor/Assets/Samples/CpuLogoMorph.lfxproj`, `Editor/Assets/Samples/GpuLogoMorph.lfxproj`, `Tests/MorphColorTests.cs`, `Core/tests/Particles/MorphColorTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPointSetTextureTests.cpp`, `Plugins/Godot/Tests/point_set_texture_smoke.gd`, `Plugins/Unity/Editor/Tests/PointSets/LiberaPointSetTextureVerification.cs`, `docs/design/morph-colors.md`
+- Files: `Core/tests/cmake/morph-colors.cmake`, `Editor/Assets/Nodes/PointSetTexture.json`, `Core/Source/PointSets/LbPointSetTexture.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/PointSets/LbUnrealPointSetTexture.cpp`, `Editor/Services/Samples/ParticleSamples.LogoMorph.cs`, `Editor/Assets/Samples/CpuLogoMorph.lfxproj`, `Tests/MorphFixtures.cs`, `Tests/MorphColorTests.cs`, `Core/tests/Particles/MorphColorTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPointSetTextureTests.cpp`, `Plugins/Godot/Tests/point_set_texture_smoke.gd`, `Plugins/Unity/Editor/Tests/PointSets/LiberaPointSetTextureVerification.cs`, `docs/design/morph-colors.md`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |

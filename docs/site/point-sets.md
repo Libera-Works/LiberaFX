@@ -135,7 +135,7 @@ On a Skeletal Mesh, **Read Point Attributes** also offers **Bone Indices** and *
 
 **Point Set Count** (in the Emission graph) gives the number of points of a Point Set, or of triangles with **Count** set to **Triangles / segments**. Wire it into the **Initial Burst** value and the system spawns exactly one particle per point. A weighted set counts only its selected part; an engine mesh counts 0 until the engine has sent it.
 
-In Spawn, wire **Particle ID** into **Point Set Sample → Index** with **Pick** set to **Vertex**: particle i is born on point i. To pair two sets of different sizes, sample the second set with the same index, **Index mode** **Fit to another set** and **Fit to** the first set: index i becomes ⌊i × (points of this set) ÷ (points of the other)⌋, so the particles spread evenly over the second shape. The `CpuPointSetMorph` sample uses this to morph a sphere into a torus ([Goals](particle-goals.md#morph-between-shapes)).
+In Spawn, wire **Particle ID** into **Point Set Sample → Index** with **Pick** set to **Vertex**: particle i is born on point i. To pair two sets of different sizes, sample the second set with the same index, **Index mode** **Fit to another set** and **Fit to** the first set: index i becomes ⌊i × (points of this set) ÷ (points of the other)⌋, so the particles spread evenly over the second shape. [Morph between shapes](particle-goals.md#morph-between-shapes) uses this to turn a sphere into a torus.
 
 ### Colour the points
 

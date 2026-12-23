@@ -1,24 +1,27 @@
+using System.Globalization;
 using System.Text.Json;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
-using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
+using static LiberaFx.Services.Samples.ParticleSamples;
 
-namespace LiberaFx.Services.Samples;
+namespace LiberaFx.Tests;
 
-// #101 CpuPointSetMorph (docs/site/particle-goals.md, Morph between shapes): one particle per point of a sphere
-// (Point Set Count into the burst), born on point i (Index = Particle ID) and arriving on the matching point of a torus
-// (the same Index, Fit to the sphere, so the 325 sphere points spread over the torus's points). Arrive Progress blends
-// the colour from blue to orange.
-public static partial class ParticleSamples
+// The morphs that were samples until #368 and are test graphs now (the sample is CpuLogoMorph):
+// #101 PointSetMorph: one particle per point of a sphere (Point Set Count into the burst), born on point i (Index =
+// Particle ID) and arriving on the matching point of a torus (the same Index, Fit to the sphere, so the 325 sphere points
+// spread over the torus's points). Arrive Progress blends the colour from blue to orange. GpuPointSetMorph does it in kernels.
+// #102 GpuLogoMorph: CpuLogoMorph on GPU particles.
+internal static class MorphFixtures
 {
-    public const string MorphFromPointSet = "MorphFrom", MorphToPointSet = "MorphTo";
-    public const double MorphArrivalSeconds = 2.5;
+    internal const string MorphFromPointSet = "MorphFrom", MorphToPointSet = "MorphTo";
+    internal const double MorphArrivalSeconds = 2.5;
 
-    private static GraphSnapshot PointSetMorph()
+    internal static GraphSnapshot PointSetMorph()
     {
         var root = new Builder();
-        root.Comment("CpuPointSetMorph · Attribute Graph (two Point Sets) → Emission (Point Set Count) → Spawn (Target) → Update (Arrive)\n" +
+        root.Comment("PointSetMorph · Attribute Graph (two Point Sets) → Emission (Point Set Count) → Spawn (Target) → Update (Arrive)\n" +
             "Emission: Point Set Count of MorphFrom feeds the burst, so one particle is born per sphere point. Spawn: Point Set Sample picks point i of MorphFrom (Index = Particle ID) for the position, and point i of MorphTo with Index mode Fit to MorphFrom for the Target. Update: Arrive moves each particle onto its Target in 2.5 s and its Progress blends the colour. Change either shape in the Attribute Graph to morph between other forms.\n" +
             "Emission: MorphFrom の Point Set Count を Burst につなぎ、球の点の数だけ粒が生まれます。Spawn: Point Set Sample が MorphFrom の i 番目の点（Index = Particle ID）を位置に、MorphTo の i 番目の点（番号の扱い = MorphFrom に合わせる）を Target にします。Update: Arrive が 2.5 秒で Target に運び、Progress で色を移します。Attribute Graph の形を変えると、別の形どうしのモーフになります。");
 
@@ -69,8 +72,8 @@ public static partial class ParticleSamples
         var countDefinition = GraphNodeDefinition.Find(new GraphNodeKind(PointSetCountBinding.Kind))!;
         var count = new GraphNodeSnapshot(Guid.NewGuid(), countDefinition.Kind, "One per sphere point", initial.X - 480, initial.Y + 200,
             countDefinition.PortType, countDefinition.PortCategory, Parameters:
-            [new("pointSet", "string", System.Text.Json.JsonSerializer.SerializeToElement(MorphFromPointSet)),
-             new("domain", "string", System.Text.Json.JsonSerializer.SerializeToElement("vertex"))]);
+            [new("pointSet", "string", JsonSerializer.SerializeToElement(MorphFromPointSet)),
+             new("domain", "string", JsonSerializer.SerializeToElement("vertex"))]);
         var emissionGraph = emission.ChildGraph with
         {
             Nodes = [.. emission.ChildGraph.Nodes, count],
@@ -95,7 +98,7 @@ public static partial class ParticleSamples
 
     // GpuPointSetMorph: the same morph in GPU kernels. One burst of 4096; particles past the sphere's point count
     // (pointSetCount) get no life. Fit is written out: index × torus points ÷ sphere points.
-    private static GraphSnapshot GpuPointSetMorph()
+    internal static GraphSnapshot GpuPointSetMorph()
     {
         var root = new Builder();
         root.Comment("GpuPointSetMorph · Attribute Graph (two Point Sets) → GPU Spawn (Target) → GPU Update (arrive)\n" +
@@ -118,8 +121,8 @@ public static partial class ParticleSamples
             @Color = float4(0.3, 0.6, 1, 1);
             """, "spawn", KernelStage.Spawn, options: options);
         var update = GpuDsl.Compile($$"""
-            @Position = arrive(@Home, @Target, @Age, {{MorphArrivalSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)}}, 9);
-            let t = arriveProgress(@Age, {{MorphArrivalSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)}}, 9);
+            @Position = arrive(@Home, @Target, @Age, {{MorphArrivalSeconds.ToString(CultureInfo.InvariantCulture)}}, 9);
+            let t = arriveProgress(@Age, {{MorphArrivalSeconds.ToString(CultureInfo.InvariantCulture)}}, 9);
             @Color = lerp(float4(0.3, 0.6, 1, 1), float4(1, 0.55, 0.15, 1), t);
             """, "update", KernelStage.Update, options: options);
         var program = GpuSamples.CreateEmitter(4096) with
@@ -146,5 +149,48 @@ public static partial class ParticleSamples
         attributes.Wire(sphere, fromOutput, "model", "value");
         attributes.Wire(torus, toOutput, "model", "value");
         return attributes.Graph;
+    }
+
+    // GpuLogoMorph: the same morph in GPU kernels. Spawn reads a weighted place on each logo; Update moves with arrive
+    // and blends with arriveColor (Source Color is recorded from the Spawn colour, as Home is from the position).
+    /// <summary>May read logo A from an Engine Texture identity and take another burst or lifetime.</summary>
+    internal static GraphSnapshot GpuLogoMorph(string? engineTextureA = null, int burst = LogoParticles, uint capacity = 4096, int lifetime = 6)
+    {
+        var root = new Builder();
+        root.Comment("GpuLogoMorph · Attribute Graph (two logo Point Sets) → GPU Spawn (@Color, @Target, @TargetColor) → GPU Update (arrive, arriveColor)\n" +
+            "Spawn picks a place on LogoA (its position and colour) and one on LogoB (@Target and @TargetColor); the Point Set Weight of each logo keeps the picks inside it. Update: arrive moves the particle in 2.5 s and arriveColor blends @SourceColor (recorded from the Spawn colour) into @TargetColor.\n" +
+            "Spawn で LogoA の場所（位置と色）と LogoB の場所（@Target と @TargetColor）を選びます。各ロゴの Point Set Weight で、ロゴの内側だけが選ばれます。Update では arrive が 2.5 秒で運び、arriveColor が @SourceColor（Spawn の色を記録したもの）から @TargetColor へ色を移します。");
+        var attributes = ParticleAbi.Attributes.Concat([
+            new AttributeDeclaration(GpuGoalLowering.HomeAttribute, GpuType.Float3),
+            new AttributeDeclaration(GpuGoalLowering.TargetAttribute, GpuType.Float3),
+            new AttributeDeclaration(GpuGoalLowering.SourceColorAttribute, GpuType.Float4),
+            new AttributeDeclaration(GpuGoalLowering.TargetColorAttribute, GpuType.Float4)]).ToList();
+        var options = new DslLoweringOptions { AttributeDeclarations = attributes };
+        var seconds = LogoArrivalSeconds.ToString(CultureInfo.InvariantCulture);
+        var spawn = GpuDsl.Compile($$"""
+            let start = pointSetSample("{{LogoFromPointSet}}:surface", -1);
+            let target = pointSetSample("{{LogoToPointSet}}:surface:1", -1);
+            @Position = emitterPosition + pointSetRead("Position", start);
+            @Target = emitterPosition + pointSetRead("Position", target);
+            @TargetColor = pointSetRead("Color", target);
+            @Velocity = float3(0, 0, 0);
+            @Lifetime = {{lifetime}};
+            @Size = float2(0.1, 0.1);
+            @Color = pointSetRead("Color", start);
+            """, "spawn", KernelStage.Spawn, options: options);
+        var update = GpuDsl.Compile($$"""
+            @Position = arrive(@Home, @Target, @Age, {{seconds}}, 9);
+            @Color = arriveColor(@SourceColor, @TargetColor, @Age, {{seconds}}, 9);
+            """, "update", KernelStage.Update, options: options);
+        var program = GpuSamples.CreateEmitter(capacity) with
+        {
+            Id = "logoMorph", InitialBurst = (uint)burst, SpawnRate = 0, Attributes = attributes, Kernels = [spawn, update]
+        };
+        var state = new GpuEditorState { Program = program, RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) } };
+        // The Emission stage carries the burst (one burst at play), as on CPU particles.
+        root.AddChild("GpuParticle", "GPU Logo morph", new GraphSnapshot([ParticleEmission.Create(Guid.NewGuid(), 0, burst)], []),
+            (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)));
+        root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", LogoShapes(engineTextureA));
+        return root.Graph;
     }
 }

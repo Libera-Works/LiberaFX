@@ -200,8 +200,8 @@ internal static class PreviewRangeTests
         // GPU particles: last spawn + longest lifetime; a rate forever or a fluid has no end.
         var debris = EffectLengthMeasurement.Measure(ParticleSamples.Create("GpuCollideDebris"), library, 60);
         Require(debris == new EffectLength(EffectLengthKind.Ends, 3), $"A GPU burst with Lifetime 3 ends at 3 s ({debris}).");
-        var morph = EffectLengthMeasurement.Measure(ParticleSamples.Create("GpuLogoMorph"), library, 60);
-        Require(morph.Kind == EffectLengthKind.Ends && morph.Seconds >= 6, $"GpuLogoMorph ends after its 6 s lifetime ({morph}).");
+        var morph = EffectLengthMeasurement.Measure(ParticleSamples.Place(LiberaFx.Tests.MorphFixtures.GpuLogoMorph(), "GpuLogoMorph"), library, 60);
+        Require(morph.Kind == EffectLengthKind.Ends && morph.Seconds >= 6, $"The GPU logo morph ends after its 6 s lifetime ({morph}).");
         var rate = EffectLengthMeasurement.Measure(ParticleSamples.Create(GpuSample), library, 60);
         Require(rate.Kind == EffectLengthKind.NeverEnds && rate.Reason!.Contains("rate forever"),
             $"GPU particles spawning at a rate never end ({rate}).");

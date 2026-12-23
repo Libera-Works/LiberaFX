@@ -23,9 +23,9 @@
 // plane whose Point Attributes read the Engine Texture "LogoTexture" (Point Texture, Clamp); the test binds it to a
 // 2 x 2 texture (rows top first: red, green / blue, white) and every particle must carry the texture's colour at its
 // UV (u = x / 3 + 0.5, v = y / 3 + 0.5), bilinear between texel centres. gpu-point-set-texture.lfxp: the same on GPU
-// particles. logo-morph.lfxp / gpu-logo-morph.lfxp (the CpuLogoMorph / GpuLogoMorph samples): after 3 s every particle
-// has arrived on logo B's disc with logo B's colours (Arrive Color reached Target Color). gpu-point-set-morph.lfxp (the
-// GpuPointSetMorph sample): its Emission bursts 4,096 and only the sphere's 325 particles live; after 3 s all have
+// particles. logo-morph.lfxp / gpu-logo-morph.lfxp (the CpuLogoMorph sample and its GPU form): after 3 s every particle
+// has arrived on logo B's disc with logo B's colours (Arrive Color reached Target Color). gpu-point-set-morph.lfxp: its
+// Emission bursts 4,096 and only the sphere's 325 particles live; after 3 s all have
 // arrived (orange).
 // Fixtures: `CommentImageSmokeTests --morph-color-fixtures <new dir>`.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPointSetTextureTest, "Libera.Runtime.PointSetTexture",
@@ -276,7 +276,7 @@ bool FLiberaPointSetTextureTest::RunTest(const FString&)
     TestEqual(TEXT("Every GPU particle arrived on logo B with its colours"), gpuOnLogo, 64);
     gpuLogo->Stop();
 
-    // GpuPointSetMorph: the Emission burst spawns; one particle per sphere point (325) lives and has arrived by 3 s.
+    // gpu-point-set-morph: the Emission burst spawns; one particle per sphere point (325) lives and has arrived by 3 s.
     auto* gpuMorph = TextureSpawn(*this, *world, FPaths::Combine(directory, TEXT("gpu-point-set-morph.lfxp")), true, nullptr);
     if (!gpuMorph) return false;
     TextureStep(*world, *gpuMorph, 181);

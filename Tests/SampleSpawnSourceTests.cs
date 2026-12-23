@@ -34,10 +34,10 @@ internal static class SampleSpawnSourceTests
         Console.WriteLine("Sample spawn source tests passed.");
     }
 
-    // GpuPointSetMorph as older programmatic graphs built it: no Emission stage, the burst only in the GPU state.
+    // MorphFixtures.GpuPointSetMorph as older programmatic graphs built it: no Emission stage, the burst only in the GPU state.
     private static void MissingEmissionKeepsBurst()
     {
-        var graph = ParticleSamples.Create("GpuPointSetMorph");
+        var graph = ParticleSamples.Place(MorphFixtures.GpuPointSetMorph(), "GpuPointSetMorph");
         var gpu = graph.Nodes.Single(n => GpuParticleEditorService.IsGpu(n.Kind));
         Require(ParticleEmission.Stage(gpu.ChildGraph) is not null, "GpuPointSetMorph must carry its Emission stage.");
         var bare = gpu with { ChildGraph = gpu.ChildGraph! with { Nodes = gpu.ChildGraph.Nodes.Where(n => !ParticleEmission.IsStage(n.Kind)).ToArray() } };

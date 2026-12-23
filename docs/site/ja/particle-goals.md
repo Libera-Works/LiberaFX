@@ -51,7 +51,7 @@ Home は生まれた場所に留めておく必要はありません。更新で
 
 GPU パーティクルでは Update カーネルで `@Home` を書きます。たとえば `spring(@Position, @Velocity, @Home, 6, 1)` と並べて `@Home += curlnoise(@Home, 7u, 2i, 0.5) * 0.6 * dt;` と書きます。
 
-サンプル：`CpuDriftHome` と `GpuDriftHome`（カールノイズで漂い続ける群れ。2 秒で World Field の Blast が散らし、群れは流れに戻ります）。
+サンプル：`CpuDriftHome`（カールノイズで漂い続ける群れ。2 秒で World Field の Blast が散らし、群れは流れに戻ります）。
 
 ## 時間どおりに到着させる
 
@@ -74,15 +74,15 @@ GPU パーティクルでは目標をカスタム属性に持たせます。ス�
 
 ## 形から形へモーフ {#morph-between-shapes}
 
-[Point Set](point-sets.md) を使うと、粒ごとに生まれる点と目標の点の両方を決められます。サンプル `CpuPointSetMorph` を開くと、球の 325 点がトーラスの 833 点へ流れ込みます。
+[Point Set](point-sets.md) を使うと、粒ごとに生まれる点と目標の点の両方を決められます。次の手順で、球（`MorphFrom`）の 325 点から、トーラス（`MorphTo`）の 833 点へ、1 点につき 1 つの粒が流れ込みます。
 
-1. **Emission**：`MorphFrom` の **Point Set Count** を **Initial Burst** につないであるので、球の点 1 つにつき粒が 1 つ生まれます。
+1. **Emission**：`MorphFrom` の **Point Set Count** を **Initial Burst** につなぐと、球の点 1 つにつき粒が 1 つ生まれます。
 2. **Spawn**：**パーティクル ID** を 2 つの **Point Set Sample**（選び方 **頂点**）の **インデックス** につなぎます。1 つ目は `MorphFrom` を読んで Position にします。2 つ目は `MorphTo` を **番号の扱い** **別の集合に合わせる**・**合わせる集合** `MorphFrom` で読むので、粒 i はトーラスの点 ⌊i × 833 ÷ 325⌋ を取ります。その Position を **Target** に書きます。
 3. **Update**：**Arrive**（Arrival Time 2.5 秒、In-Out Cubic）が Home から Target へ運び、**Progress** で青からオレンジへ色を移します。
 
 Attribute Graph の形を変えると、別の形どうしのモーフになります。どちらかの集合に **Point Set Weight** をつけると、数と番号は選んだ部分（メッシュの 1 セクションなど）だけになります。エンジンのメッシュは、エンジンが送ってくるまで数が 0 です。
 
-GPU パーティクル（`GpuPointSetMorph`）では、カーネルで同じことを書きます。4,096 個を一度に出し、`particleId` が `pointSetCount("MorphFrom:points")` 以上なら `@Lifetime` を 0 にし、`@Target` は `pointSetSample("MorphTo:vertex", floor(particleId * to / from))` から読みます。
+GPU パーティクルでは、カーネルで同じことを書きます。4,096 個を一度に出し、`particleId` が `pointSetCount("MorphFrom:points")` 以上なら `@Lifetime` を 0 にし、`@Target` は `pointSetSample("MorphTo:vertex", floor(particleId * to / from))` から読みます。
 
 ## ロゴからロゴへモーフ {#morph-between-logos}
 
@@ -92,7 +92,7 @@ GPU パーティクル（`GpuPointSetMorph`）では、カーネルで同じこ�
 2. **Spawn**：`LogoA` の **Point Set Sample** が Position を、**Read Point Attributes → Color** が粒の Color を決めます。`LogoB` の 2 つ目の Point Set Sample（Stream 1 なので別々に選ぶ）が **Target** と **Target Color** を決めます。
 3. **Update**：**Arrive**（2.5 秒、In-Out Cubic）の **Position** を Position へ、**Color** を Color へつなぎます。Source Color は生成時の色なので、各粒はロゴ A の自分の場所の色からロゴ B の着く場所の色へ変わります。
 
-どちらかの Procedural Texture を編集すると自分のロゴどうしのモーフになります。Point Texture の **Engine texture** でエンジンのテクスチャを選ぶと、エンジンの画像を読みます。`GpuLogoMorph` は同じものを GPU パーティクルで作ったものです。Spawn で `pointSetRead("Color", …)` から `@Color` と `@TargetColor` を書き、Update で `arrive` と `arriveColor` を使います。
+どちらかの Procedural Texture を編集すると自分のロゴどうしのモーフになります。Point Texture の **Engine texture** でエンジンのテクスチャを選ぶと、エンジンの画像を読みます。GPU パーティクルでも同じことができます。Spawn で `pointSetRead("Color", …)` から `@Color` と `@TargetColor` を書き、Update で `arrive` と `arriveColor` を使います。
 
 ## 形から形へ、終わらずに続ける：ドローンショー {#drone-show}
 

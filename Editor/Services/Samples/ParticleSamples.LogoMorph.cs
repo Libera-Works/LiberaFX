@@ -7,7 +7,7 @@ using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Services.Samples;
 
-// #102 CpuLogoMorph / GpuLogoMorph (docs/site/particle-goals.md, Morph between two logos): two flat logos drawn by
+// #102 CpuLogoMorph (docs/site/particle-goals.md, Morph between two logos): two flat logos drawn by
 // Procedural Textures become two Point Sets. Each Point Set is a plane whose Point Attributes card reads the logo with a
 // Point Texture node (the colour at the point's UV), and a Point Set Weight keeps only the points inside the logo
 // (alpha at least 0.5). A particle is born on logo A with A's colour, takes logo B's place and colour as Target and
@@ -82,51 +82,8 @@ public static partial class ParticleSamples
         return root.Graph;
     }
 
-    // GpuLogoMorph: the same morph in GPU kernels. Spawn reads a weighted place on each logo; Update moves with arrive
-    // and blends with arriveColor (Source Color is recorded from the Spawn colour, as Home is from the position).
-    /// <summary>The GPU sample; tests may read logo A from an Engine Texture identity and use another burst or lifetime.</summary>
-    internal static GraphSnapshot GpuLogoMorph(string? engineTextureA = null, int burst = LogoParticles, uint capacity = 4096, int lifetime = 6)
-    {
-        var root = new Builder();
-        root.Comment("GpuLogoMorph · Attribute Graph (two logo Point Sets) → GPU Spawn (@Color, @Target, @TargetColor) → GPU Update (arrive, arriveColor)\n" +
-            "Spawn picks a place on LogoA (its position and colour) and one on LogoB (@Target and @TargetColor); the Point Set Weight of each logo keeps the picks inside it. Update: arrive moves the particle in 2.5 s and arriveColor blends @SourceColor (recorded from the Spawn colour) into @TargetColor.\n" +
-            "Spawn で LogoA の場所（位置と色）と LogoB の場所（@Target と @TargetColor）を選びます。各ロゴの Point Set Weight で、ロゴの内側だけが選ばれます。Update では arrive が 2.5 秒で運び、arriveColor が @SourceColor（Spawn の色を記録したもの）から @TargetColor へ色を移します。");
-        var attributes = ParticleAbi.Attributes.Concat([
-            new AttributeDeclaration(GpuGoalLowering.HomeAttribute, GpuType.Float3),
-            new AttributeDeclaration(GpuGoalLowering.TargetAttribute, GpuType.Float3),
-            new AttributeDeclaration(GpuGoalLowering.SourceColorAttribute, GpuType.Float4),
-            new AttributeDeclaration(GpuGoalLowering.TargetColorAttribute, GpuType.Float4)]).ToList();
-        var options = new DslLoweringOptions { AttributeDeclarations = attributes };
-        var seconds = LogoArrivalSeconds.ToString(CultureInfo.InvariantCulture);
-        var spawn = GpuDsl.Compile($$"""
-            let start = pointSetSample("{{LogoFromPointSet}}:surface", -1);
-            let target = pointSetSample("{{LogoToPointSet}}:surface:1", -1);
-            @Position = emitterPosition + pointSetRead("Position", start);
-            @Target = emitterPosition + pointSetRead("Position", target);
-            @TargetColor = pointSetRead("Color", target);
-            @Velocity = float3(0, 0, 0);
-            @Lifetime = {{lifetime}};
-            @Size = float2(0.1, 0.1);
-            @Color = pointSetRead("Color", start);
-            """, "spawn", KernelStage.Spawn, options: options);
-        var update = GpuDsl.Compile($$"""
-            @Position = arrive(@Home, @Target, @Age, {{seconds}}, 9);
-            @Color = arriveColor(@SourceColor, @TargetColor, @Age, {{seconds}}, 9);
-            """, "update", KernelStage.Update, options: options);
-        var program = GpuSamples.CreateEmitter(capacity) with
-        {
-            Id = "logoMorph", InitialBurst = (uint)burst, SpawnRate = 0, Attributes = attributes, Kernels = [spawn, update]
-        };
-        var state = new GpuEditorState { Program = program, RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) } };
-        // The Emission stage carries the burst (one burst at play), as on CPU particles.
-        root.AddChild("GpuParticle", "GPU Logo morph", new GraphSnapshot([ParticleEmission.Create(Guid.NewGuid(), 0, burst)], []),
-            (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)));
-        root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", LogoShapes(engineTextureA));
-        return root.Graph;
-    }
-
     // The Attribute Graph: two 3 m planes (65 × 65 points), each coloured by its logo and weighted by the logo's alpha.
-    private static GraphSnapshot LogoShapes(string? engineTextureA)
+    internal static GraphSnapshot LogoShapes(string? engineTextureA)
     {
         var attributes = new Builder();
         foreach (var (name, logo, engine) in new[] { (LogoFromPointSet, LogoRing(), engineTextureA), (LogoToPointSet, LogoDisc(), null) })

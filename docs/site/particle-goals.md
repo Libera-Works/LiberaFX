@@ -49,7 +49,7 @@ Use it to keep a flow after a disturbance. In Update, move Home with the same mo
 
 On GPU particles, write `@Home` in the Update kernel, for example `@Home += curlnoise(@Home, 7u, 2i, 0.5) * 0.6 * dt;` next to `spring(@Position, @Velocity, @Home, 6, 1)`.
 
-Samples: `CpuDriftHome` and `GpuDriftHome` (a swarm drifting for ever on curl noise; a World Field Blast scatters it at 2 s and it rejoins the flow).
+Sample: `CpuDriftHome` (a swarm drifting for ever on curl noise; a World Field Blast scatters it at 2 s and it rejoins the flow).
 
 ## Arrive on time
 
@@ -72,15 +72,15 @@ The **Spring**, **Arrive**, **Arrive Progress** and **Arrive Color** operations 
 
 ## Morph between shapes {#morph-between-shapes}
 
-A [Point Set](point-sets.md) gives every particle both a birth point and a goal. Open the `CpuPointSetMorph` sample: the sphere's 325 points flow onto a torus of 833 points.
+A [Point Set](point-sets.md) gives every particle both a birth point and a goal. This recipe lets the 325 points of a sphere (`MorphFrom`) flow onto a torus of 833 points (`MorphTo`), one particle per point.
 
-1. **Emission**: **Point Set Count** of `MorphFrom` is wired into **Initial Burst**, so one particle is born per sphere point.
+1. **Emission**: Wire **Point Set Count** of `MorphFrom` into **Initial Burst**, so one particle is born per sphere point.
 2. **Spawn**: **Particle ID** goes into the **Index** of two **Point Set Sample** nodes (Pick **Vertex**). The first reads `MorphFrom` for the Position. The second reads `MorphTo` with **Index mode** **Fit to another set** and **Fit to** `MorphFrom`, so particle i takes torus point ⌊i × 833 ÷ 325⌋; its Position goes into **Target**.
 3. **Update**: **Arrive** (Arrival Time 2.5 s, In-Out Cubic) carries each particle from Home to Target; **Progress** blends blue into orange.
 
 Change either shape in the Attribute Graph to morph between other forms. A **Point Set Weight** on either set narrows the count and the picks to the selected part (one section of a mesh, say). With engine meshes, the count is 0 until the engine has sent the mesh.
 
-On GPU particles (`GpuPointSetMorph`), the kernels do the same by hand: one burst of 4,096, `@Lifetime` 0 for a `particleId` past `pointSetCount("MorphFrom:points")`, and `pointSetSample("MorphTo:vertex", floor(particleId * to / from))` for `@Target`.
+On GPU particles, the kernels do the same by hand: one burst of 4,096, `@Lifetime` 0 for a `particleId` past `pointSetCount("MorphFrom:points")`, and `pointSetSample("MorphTo:vertex", floor(particleId * to / from))` for `@Target`.
 
 ## Morph between two logos {#morph-between-logos}
 
@@ -90,7 +90,7 @@ Particles can carry colour from one picture to another. Open the `CpuLogoMorph` 
 2. **Spawn**: a **Point Set Sample** on `LogoA` gives the Position and, through **Read Point Attributes → Color**, the particle's Color. A second Point Set Sample on `LogoB` (Stream 1, so it picks independently) gives **Target** and **Target Color**.
 3. **Update**: **Arrive** (2.5 s, In-Out Cubic) wires **Position** into Position and **Color** into Color. Source Color is the colour Spawn gave, so each particle turns from its place on logo A into its place on logo B.
 
-Edit either Procedural Texture to morph between your own logos, or pick an engine texture in a Point Texture's **Engine texture** to read an image from the engine. `GpuLogoMorph` is the same on GPU particles: `@Color` and `@TargetColor` from `pointSetRead("Color", …)` in Spawn, then `arrive` and `arriveColor` in Update.
+Edit either Procedural Texture to morph between your own logos, or pick an engine texture in a Point Texture's **Engine texture** to read an image from the engine. GPU particles do the same with `@Color` and `@TargetColor` from `pointSetRead("Color", …)` in Spawn, then `arrive` and `arriveColor` in Update.
 
 ## From shape to shape without end: a drone show {#drone-show}
 

@@ -495,9 +495,9 @@ internal static class ProceduralResourceTests
         Require(Error(waving).EndsWith("'Places': its Procedural Model changes while playing.", StringComparison.Ordinal), Error(waving));
         Require(Error(Source(g => Twisted(g, 0, 90))) == Error(waving), "A Twist with a Speed changes while playing.");
         // Only Copy to Points refuses such a Point Set: particles on the CPU and on the GPU read its moving points.
-        foreach (var name in new[] { "CpuMeshSurface", "GpuPointSetMorph" })
+        foreach (var (name, original) in new[] { ("CpuMeshSurface", ParticleSamples.Create("CpuMeshSurface")), ("GpuPointSetMorph", ParticleSamples.Place(LiberaFx.Tests.MorphFixtures.GpuPointSetMorph(), "GpuPointSetMorph")) })
         {
-            var sample = ParticleSamples.Create(name);
+            var sample = original;
             var twisted = 0;
             sample = sample with { Nodes = [.. sample.Nodes.Select(n => n.Kind != GraphLayers.AttributeKind ? n : n with { ChildGraph = n.ChildGraph! with { Nodes = [.. n.ChildGraph!.Nodes.Select(m =>
             {

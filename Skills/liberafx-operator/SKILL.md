@@ -708,7 +708,6 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   Stage Output `target`, and Arrive in Update. GPU: `pointSetCount("Set:points")`
   and `floor(particleId * countB / countA)` by hand. Read Point Attributes has
   BoneIndices / BoneWeights (Skeletal Mesh; GPU `pointSetRead("BoneIndices", l)`).
-  Samples: `CpuPointSetMorph`, `GpuPointSetMorph`.
 - Particles as points: **Particle Points** (`PointSetParticles`, `system` = a CPU
   or GPU particle system's name) and **Topology Points** (`PointSetTopology`,
   `topology` = a ◆ name, CPU or GPU particles) in the Attribute graph. Readers
@@ -745,8 +744,8 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   the point's UV, read once when the set is built; wire it into Color. An
   engine texture reads (0,0,0,0) until the engine sends it. It is a
   simulation input, never a renderer texture (renderers take textures only
-  through materials). Logo-to-logo colour morph: `CpuLogoMorph`,
-  `GpuLogoMorph` (Point Texture → Point Set Weight on Color alpha; Spawn reads
+  through materials). Logo-to-logo colour morph: `CpuLogoMorph`
+  (Point Texture → Point Set Weight on Color alpha; Spawn reads
   Color from logo A and Target / Target Color from logo B; Arrive's Color).
   Endless shape after shape: `CpuDroneShow` (Life 1e9; in Update one Lerp per
   shape moves the goal, Spring → Target flies there; the last shape is the first).
@@ -803,7 +802,7 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   `@Home += ...` in the Update kernel); Spring reads the new value next frame.
   Move Home only by the flow (e.g. the same Curl Noise drift the particle
   follows), not by Fields, and Spring toward it: scattered particles rejoin
-  the path they would have followed (samples `CpuDriftHome`, `GpuDriftHome`).
+  the path they would have followed (sample `CpuDriftHome`).
 - Ropes, chains and cloth (CPU particles): put a **Constraint Solver**
   (`CpuParticleConstraintSolver`, one per system) into the particle's
   Constraint graph: `libera_graph_enter` with nodeId `"constraint"` from

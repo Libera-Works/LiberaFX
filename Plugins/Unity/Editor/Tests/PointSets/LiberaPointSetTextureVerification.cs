@@ -12,8 +12,8 @@ namespace LiberaFx.Unity.Editor
     /// "LogoTexture", bound here to a 2 x 2 readable texture (rows bottom first as Unity's UVs: red, green / blue, white);
     /// every particle carries the texture's colour at its UV (u = x / 3 + 0.5, v = y / 3 + 0.5), bilinear between texel
     /// centres. gpu-point-set-texture.lfxp: the same on GPU particles. logo-morph.lfxp / gpu-logo-morph.lfxp (the
-    /// CpuLogoMorph / GpuLogoMorph samples): after 3 s every particle is on logo B's disc with logo B's colours.
-    /// gpu-point-set-morph.lfxp (the GpuPointSetMorph sample): its Emission bursts 4,096 and only the sphere's 325
+    /// CpuLogoMorph sample and its GPU form): after 3 s every particle is on logo B's disc with logo B's colours.
+    /// gpu-point-set-morph.lfxp: its Emission bursts 4,096 and only the sphere's 325
     /// particles live; after 3 s all have arrived (orange).
     /// Fixtures: CommentImageSmokeTests --morph-color-fixtures DIR; set LIBERAFX_UNITY_MORPH_COLOR_FIXTURES=DIR.
     /// Run LiberaFx.Unity.Editor.LiberaPointSetTextureVerification.Run in a dedicated project (no -quit); it exits the Editor.
@@ -197,7 +197,7 @@ namespace LiberaFx.Unity.Editor
                     }
                     default:
                     {
-                        // GpuPointSetMorph: the Emission burst spawns; one particle per sphere point (325) lives and has arrived.
+                        // gpu-point-set-morph: the Emission burst spawns; one particle per sphere point (325) lives and has arrived.
                         if (elapsed < 3.6f) return;
                         EditorApplication.update -= Check;
                         var particles = ReadGpu();

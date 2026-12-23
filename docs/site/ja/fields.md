@@ -241,7 +241,7 @@ CPU と GPU のパーティクルは同じ値を読みます。Local Field は�
 - `FieldExplosion.lfxproj`：**Blast** が 0.15 秒だけ外へ押し（時間は**一瞬**）、ゲームの剛体を 1 回押し、押す力を 1.5 秒空気に残します。砂ぼこりは **Air** で `Libera.Wind` の Field をすべて読むので、爆発の後も流れ続けます。
 - `FieldImplodeExplode.lfxproj`：**Gather** が半径 4 m の球の上の砂ぼこりを 0.6 秒引き寄せ、続いて **Shock**（Delay 0.6、Growth 12、Shell 1.5）が広がる衝撃波で外へ飛ばします。
 - `FieldActorSwarm.lfxproj`：3 つの群れが `Libera.Player` タグの **Libera Field Source** に反応します。**Scatter**（外へ）は逃げ、**Gather**（外へ、Strength が負）は寄り、**Circle**（まわりを回る）はプレイヤーを取り巻きます。Home への Spring で、プレイヤーが離れると群れは元に戻ります。ソースの Channels の x で明るくなります。プレビューにはプレイヤーがいません。
-- `CpuDriftHome.lfxproj` / `GpuDriftHome.lfxproj`：群れはカールノイズで漂い続け、各粒の Home も同じ流れで動きます。2 秒で Blast が散らしても、群れは生まれた場所ではなく流れに戻ります（[Home を流れと一緒に動かす](particle-goals.md#moving-home)）。
+- `CpuDriftHome.lfxproj`：群れはカールノイズで漂い続け、各粒の Home も同じ流れで動きます。2 秒で Blast が散らしても、群れは生まれた場所ではなく流れに戻ります（[Home を流れと一緒に動かす](particle-goals.md#moving-home)）。
 - `FieldPlasmaBall.lfxproj`：ガラス玉の表面を火花が走り、World Topology グラフが中心から各火花へ放電の線を引きます。プレイヤーの手に `Libera.Hand` タグの **Libera Field Source** を付けると、押す強さを負にした **Collect External Shapes** が火花と線を手へ引き寄せます。プレビューには手がありません。
 - `FieldParticleVortex.lfxproj`：**Spin** が青い **Swarm** を +Y のまわりに回します。**Stream** は Swarm の速度の Particle Field で、オレンジの **Dust** は Stream だけを読むので、近くの火の粉といっしょに回り、火の粉が通らないところでは止まったままです。
 - `FieldParentExplosion.lfxproj`：ルートの **Blast** の火の粉から作る Local の Particle Field **Wake** を、Spawnable Group の **Debris** が読みます。親の爆発の火の粉が通ったところだけ、がれきが外へ押し流されます。

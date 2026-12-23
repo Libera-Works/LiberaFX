@@ -127,5 +127,5 @@ sends it (engine resources stay in the engine).
 - [x] Design (this page).
 - [x] Point Texture node, LFPA texture table, Core sampling, engine texture C ABI.
 - [x] Source Color (CPU / GPU) and the blend (CPU Arrive Color output, GPU Arrive Color op).
-- [x] Samples `CpuLogoMorph` / `GpuLogoMorph`; docs EN/JA; MCP; operator skill.
+- [x] Sample `CpuLogoMorph` (its GPU form is a test graph since #368, `Tests/MorphFixtures.cs`); docs EN/JA; MCP; operator skill.
 - [x] Tests (.NET, native) and engine glue (Unreal, Godot, Unity).

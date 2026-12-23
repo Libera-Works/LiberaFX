@@ -5,7 +5,7 @@ using LiberaFx.Services.Preview;
 using LiberaFx.Services.Procedural;
 using LiberaFx.Services.Samples;
 
-// #101 Point Sets as emitter and goal: the CpuPointSetMorph sample through the native runtime. Point Set Count feeds
+// #101 Point Sets as emitter and goal: MorphFixtures.PointSetMorph through the native runtime. Point Set Count feeds
 // the burst (one particle per sphere point), particle i starts on sphere point i and Arrive lands it on torus point
 // floor(i × torus points / sphere points) (Index mode Fit). A Point Set Weight on the sphere narrows both the count and
 // the index picks to the selected part.
@@ -13,10 +13,10 @@ internal static class PointSetMorphTests
 {
     public static void Run()
     {
-        var graph = ParticleSamples.Create("CpuPointSetMorph");
+        var graph = ParticleSamples.Place(LiberaFx.Tests.MorphFixtures.PointSetMorph(), "PointSetMorph");
         var sphere = Points(graph, "Sphere");
         var torus = Points(graph, "Torus");
-        Require(sphere.Length > 100 && torus.Length > sphere.Length, $"The sample morphs {sphere.Length} sphere points onto {torus.Length} torus points.");
+        Require(sphere.Length > 100 && torus.Length > sphere.Length, $"The effect morphs {sphere.Length} sphere points onto {torus.Length} torus points.");
         var system = graph.Nodes.Single(node => node.Kind.Value == "CpuParticle");
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         try

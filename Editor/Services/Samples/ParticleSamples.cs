@@ -16,15 +16,18 @@ public static partial class ParticleSamples
     public const string ParticlePointSet = "Trail";
     public static IReadOnlyList<string> Names { get; } =
         ["CpuRadial", "CpuFountain", "CpuMeshSurface", "CpuParticlePoints", "CpuPointSetField", "CpuPointSetTopology", "CpuPointSetFieldTopology", PointSetRingsName, TwoPointBeamName, SharedChandelierName, SharedChainsName, "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "CpuTopologyRibbons", "AkiraField", "FieldExplosion", "FieldImplodeExplode", "FieldPlasmaBall", "FieldActorSwarm", "FieldNoiseSphere", "FieldVortexPuff", "FieldSmokeSwirl", "FieldWebLines", "FieldSdfCrawl", "FieldFluidCarry", "FieldParticleVortex", "FieldParentExplosion", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "FluidWind", "Fireworks",
-            "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField", "CpuCurveSweep", "CpuCurveRibbon", "CpuCurveOrbit", "CpuPointAttributes", "CpuPointSetMorph", "GpuPointSetMorph", "CpuLogoMorph", "GpuLogoMorph",
+            "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField", "CpuCurveSweep", "CpuCurveRibbon", "CpuCurveOrbit", "CpuPointAttributes", "CpuLogoMorph",
             "CpuConstraintRope", "CpuConstraintCloth", ClothOnBallName, RubberBandName, "CpuMetaball", "GpuMetaball", "DirectMetaball", "HitFlash",
             "DistortionShockwave", "DistortionTrailFade", "CpuRibbonFaceCamera", "CpuRibbonFaceTarget", "CpuRibbonAlongGround",
             "CpuEventFireworks", "CpuEventRainSplash", PointSetFireworksName, "GpuFireworks",
             CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, GpuCameraDustAhead,
-            .. GlowTrailNames, .. ReferenceNames, .. CollideNames, CpuDriftHome, GpuDriftHome, GpuDecalSplats, GpuStandardModules,
+            .. GlowTrailNames, .. ReferenceNames, .. CollideNames, CpuDriftHome, GpuDecalSplats, GpuStandardModules,
             ElementHitsName, BulletHellName, PetalsName, TornadoName, VineName, SplineBeamName, RibbonDustName, PointSetBandName, DroneShowName, DroneShowBreakName, HitMarkName, HitMarkFireName, HitMarkCriticalName, HitShieldName, DarkFlameName, ToonFlameName];
 
-    public static GraphSnapshot Create(string name) => Services.Project.SnapshotLayout.ArrangeAll(SampleOwnerWiring.Wire(CreateAuthored(name), name));
+    public static GraphSnapshot Create(string name) => Place(CreateAuthored(name), name);
+
+    /// <summary>Places the graph at the owner and lays it out, as every bundled sample is.</summary>
+    internal static GraphSnapshot Place(GraphSnapshot graph, string name) => Services.Project.SnapshotLayout.ArrangeAll(SampleOwnerWiring.Wire(graph, name));
 
     /// <summary>The sample before <see cref="SampleOwnerWiring"/> places it at the owner.</summary>
     internal static GraphSnapshot CreateAuthored(string name)
@@ -57,7 +60,7 @@ public static partial class ParticleSamples
         if (name == "FieldImplodeExplode") return FieldImplodeExplode();
         if (name == "FieldPlasmaBall") return FieldPlasmaBall();
         if (name == "FieldActorSwarm") return FieldActorSwarm();
-        if (name is CpuDriftHome or GpuDriftHome) return DriftHome(name);
+        if (name == CpuDriftHome) return DriftHome();
         if (name == "FieldNoiseSphere") return FieldNoiseSphere();
         if (name == "FieldVortexPuff") return FieldVortexPuff();
         if (name == "FieldSmokeSwirl") return FieldSmokeSwirl();
@@ -69,10 +72,7 @@ public static partial class ParticleSamples
         if (name == "FluidWind") return FluidWind();
         if (name == "CpuPointSetField") return PointSetField();
         if (name == "CpuPointAttributes") return PointAttributes();
-        if (name == "CpuPointSetMorph") return PointSetMorph();
-        if (name == "GpuPointSetMorph") return GpuPointSetMorph();
         if (name == "CpuLogoMorph") return LogoMorph();
-        if (name == "GpuLogoMorph") return GpuLogoMorph();
         if (name == ClothOnBallName) return ClothOnBall();
         if (name is "CpuConstraintRope" or "CpuConstraintCloth") return ConstraintSample(name == "CpuConstraintRope");
         if (name.StartsWith("CpuCurve", StringComparison.Ordinal)) return Curve(name);
@@ -627,7 +627,7 @@ public static partial class ParticleSamples
         { WriteIndented = true, Converters = { new JsonStringEnumConverter() } });
     }
 
-    private sealed class Builder
+    internal sealed class Builder
     {
         private readonly List<GraphNodeSnapshot> _nodes = [];
         private readonly List<GraphConnectionSnapshot> _edges = [];
