@@ -44,6 +44,7 @@ func run() -> void:
 	fails()
 	await autoplays()
 	await waits_for_a_library()
+	await another_package_while_it_waits()
 	if failures == 0:
 		print("PASS: Godot game API: states, play, pause, restart, finish, stop, names and events")
 	quit(1 if failures > 0 else 0)
@@ -302,6 +303,37 @@ func waits_for_a_library() -> void:
 	check(effect.get_state() == PLAYING, "it starts once the library is bound: state %d, %s" % [effect.get_state(), effect.get_gpu_error()])
 	check(effect.paused and effect.get_effect_time() == 0.0, "paused while it was loading: it starts paused")
 	effect.free()
+
+
+# #416: another effect that takes the place of a waiting one plays with a seed of its own Use Seed, not with the one play()
+# chose for the first. The seeds of game seed 5 are those of globals_smoke.gd.
+func another_package_while_it_waits() -> void:
+	const SHARED := 0x28000 # the header flags of Use Seed: Shared (LbSpawnablePackage.h)
+	const FIRST := 0xe6b4526e
+	var random: Object = Engine.get_singleton("LiberaFxRandom")
+	var soft := Libraries.extract_bundle("res://effects/api.lfxbundle", FileAccess.get_file_as_bytes(
+		"res://gpu-point-set-library-soft.lfxbundle"), "res://libera_api_" + str(Time.get_ticks_usec()))["package"] as PackedByteArray
+	var flagged := func(bytes: PackedByteArray, flags: int) -> Resource:
+		bytes.encode_u32(20, bytes.decode_u32(20) | flags)
+		return package_of(bytes)
+	for waits_shared: bool in [true, false]:
+		random.set_game_seed(5)
+		var effect: Variant = ClassDB.instantiate("LiberaFxEffect")
+		effect.autoplay = false
+		effect.package = flagged.call(soft.duplicate(), SHARED if waits_shared else 0)
+		root.add_child(effect)
+		check(effect.play() == 0 and effect.get_state() == LOADING, "it waits")
+		effect.package = effect.package
+		await process_frame
+		await process_frame
+		check(effect.get_instance_seed() == (FIRST if waits_shared else 0) and random.get_state()[1] == (1 if waits_shared else 0),
+			"the same package keeps its seed: %x, %s" % [effect.get_instance_seed(), random.get_state()])
+		effect.package = flagged.call(FileAccess.get_file_as_bytes("res://RootGameIo.lfxp"), 0 if waits_shared else SHARED)
+		await process_frame
+		await process_frame
+		check(effect.get_state() == PLAYING, "the other effect starts: state %d, %s" % [effect.get_state(), effect.get_gpu_error()])
+		check(effect.get_instance_seed() == (0 if waits_shared else FIRST), "it has its own seed: %x" % effect.get_instance_seed())
+		effect.free()
 
 
 func effect_of(name: String) -> Variant:

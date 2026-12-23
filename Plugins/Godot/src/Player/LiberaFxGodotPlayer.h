@@ -785,6 +785,7 @@ private:
     // The bindings the last play() took from the package and the maps: replaced by the next one.
     std::set<std::pair<host::EngineAssetKind, std::string>> packageBindings_;
     Array waitedLibraries_; // Loading: the soft_libraries of the last try
+    std::uint64_t waitedPackage_ = 0; // Loading: the package of the last try
     bool packageChanged_ = false;
     Dictionary scriptActions_;
     bool dispatchingScriptAction_ = false;

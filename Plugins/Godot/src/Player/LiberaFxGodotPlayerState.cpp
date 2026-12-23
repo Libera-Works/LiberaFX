@@ -266,6 +266,7 @@ void LiberaFxEffect::waitForLibraries()
     finishedHost_.reset();
     state_ = STATE_LOADING;
     packageChanged_ = false;
+    waitedPackage_ = package_->get_instance_id();
     waitedLibraries_ = static_cast<Array>(package_->get("soft_libraries")).duplicate();
     set_process(true);
 }
@@ -274,6 +275,8 @@ void LiberaFxEffect::pollLibraries()
 {
     // Reading the slots parses the package: only when something it depends on is another one.
     if (!packageChanged_ && package_.is_valid() && static_cast<Array>(package_->get("soft_libraries")) == waitedLibraries_) return;
+    // #416: another effect in its place does not play with the seed that play() chose for the first one.
+    if (package_.is_valid() && package_->get_instance_id() != waitedPackage_) chooseSeed(package_->get("package_bytes"), true);
     startPackage();
 }
 
