@@ -22,7 +22,7 @@ struct CounterEntry final {
     bool engine;        // reported by the engine glue (SpawnableHost::addEngineCount)
 };
 
-inline constexpr std::uint32_t kLbLimitCount = 37;
+inline constexpr std::uint32_t kLbLimitCount = 36;
 inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"cpu-particle-capacity", LimitClass::Constraint, "CPU particle capacity", "Capacity of each CPU Particle system (set on the node)"},
     {"cpu-particle-event-queue", LimitClass::Constraint, "CPU particle event queue", "The system's event queue capacity"},
@@ -56,7 +56,6 @@ inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"procedural-resources", LimitClass::Temporary, "Procedural resources per scope", "64 procedural resources"},
     {"composite-field-steps", LimitClass::Temporary, "Composite Field chain", "8 chained Composites"},
     {"render-config-size", LimitClass::Temporary, "Render configuration size", "4 MiB per scope"},
-    {"gpu-backend-feature", LimitClass::Guard, "GPU operation not on this engine", "Per engine backend"},
     {"gpu-particle-counts", LimitClass::Guard, "GPU particle live count", "Not read back"},
     {"gpu-time-per-effect", LimitClass::Guard, "GPU time per effect", "Engine-wide only"},
     {"rule-graph-tier", LimitClass::Guard, "Quality tier in rule graphs", "Reads High"},

@@ -21,7 +21,7 @@ the editor has no special case for quality (§6).
 | ~~`GpuBackendCapabilities` in the converter~~ | Operations and resources of a GPU packet per engine, written by hand | **Removed** (#392). It had no renderers, and its Unity and Godot lists left out Fields, Point Sets and Scene Depth, which run there. Every engine runs one generated interpreter, so there is nothing to list per engine ([gpu-backends.md](../gpu-backends.md)) |
 | `docs/site/engine-differences.md`, EN and JA | Everything that differs | Both tables on it are **generated** by `Tools/Write-RendererTable.py`: the renderer table from the definitions, the other from `docs/site/_data/engine-differences.json`. The notes stay written by hand |
 | `EngineParityAuditTests` | ABI and formula checks between editor and Core | Unchanged. The new check follows `EngineCoordinateTests`, which already holds each adapter to its definition |
-| Warnings in the plugins (Godot's import check for Compatibility, not landed; Unity's decal warning) | Their own sentences | They keep deciding by what the engine really has. Their sentences come from the same text keys, written to a small generated file per plugin; a check fails when it is out of date |
+| Warnings in the plugins (Godot's import check for Compatibility; Unity's decal warning) | Their own sentences | They keep deciding by what the engine really has. Their sentences come from the same text keys, written to a small generated file per plugin; a check fails when it is out of date |
 
 "On the engine's side" therefore means the engine's definition file, not a question to a running plugin: the graph must be right
 without a connected engine, and a studio's engine needs no code for it.

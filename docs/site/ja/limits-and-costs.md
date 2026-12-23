@@ -62,7 +62,6 @@ LIBERA FX は、エフェクトにどれだけコストがかかっているか�
 | `procedural-resources` | 一時的な制限 | スコープあたり 64 プロシージャルリソース |
 | `composite-field-steps` | 一時的な制限 | Composite の連結は 8 段まで |
 | `render-config-size` | 一時的な制限 | スコープあたり 4 MiB のレンダー設定 |
-| `gpu-backend-feature` | 未実装の機能 | エンジンのバックエンドがまだ実行しない GPU 演算 |
 | `gpu-particle-counts` | 未実装の機能 | 生きている GPU パーティクル数は読み戻さない |
 | `gpu-time-per-effect` | 未実装の機能 | GPU 時間はフレーム全体でのみ計測 |
 | `rule-graph-tier` | 未実装の機能 | ルールグラフは品質ティア High を読む |

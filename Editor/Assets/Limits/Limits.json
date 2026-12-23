@@ -313,15 +313,6 @@
       "fix": "Split the effect."
     },
     {
-      "id": "gpu-backend-feature",
-      "class": "guard",
-      "title": "GPU operation not on this engine",
-      "value": "Per engine backend",
-      "behavior": "compileError",
-      "description": "Some GPU operations and resources exist on one engine backend only. The compiler stops instead of sending an unsupported program.",
-      "fix": "Use a CPU Particle for this part or target the engine that has it."
-    },
-    {
       "id": "gpu-particle-counts",
       "class": "guard",
       "title": "GPU particle live count",
