@@ -24,7 +24,7 @@ internal static partial class PointSetCompilationTests
         var bytes = BakedTriangle(10, letter);
         var read = BakeFile.Read(bytes);
         Require(read.Columns is [{ Name: "Place", Width: 3 }, { Name: "Letter", Width: 1 }] && read.Columns[0].Values[3] == 11 &&
-            read.Columns[1].Values.SequenceEqual(letter.Values) && read.Indices.SequenceEqual([0u, 1, 2]), "Baked points keep their named columns.");
+            read.Columns[1].Values.SequenceEqual(letter.Values) && read.Indices is [0, 1, 2], "Baked points keep their named columns.");
         var block = bytes.Length - (4 + 8 + 5 + 36 + 8 + 6 + 12);
         for (var size = block; size < bytes.Length; size++)
             Expect(() => BakeFile.Read(bytes.AsSpan(0, size)), "do not match their size");
