@@ -50,6 +50,7 @@
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
 #include "ShaderCore.h"
+#include "TextureResource.h"
 #include "UObject/StrongObjectPtr.h"
 #include "UObject/UObjectIterator.h"
 

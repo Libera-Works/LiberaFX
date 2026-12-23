@@ -21,6 +21,7 @@
 #include "UObject/UObjectIterator.h"
 #include "Engine/Texture2D.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "TextureResource.h"
 
 // #265 draw batching (docs/design/draw-batching.md) in pixels, for two effects beside the -LiberaDrawOrderFixtures=<dir>
 // folder: direct-sprite.lfxp (one Direct Draw sprite, a CPU sprite card on the GPU sprite path) and

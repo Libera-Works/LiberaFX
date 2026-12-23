@@ -2,6 +2,7 @@
 #include "liberafx/engine/Gpu/LbGpuInstructions.generated.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
+#include "TextureResource.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Components/SceneCaptureComponent2D.h"

@@ -21,6 +21,7 @@
 #include "RenderingThread.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "LiberaTestCapture.h"
+#include "TextureResource.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaSkeletalPosePackageTest, "Libera.Runtime.SkeletalPose.AnimatedPackage",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

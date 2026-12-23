@@ -25,6 +25,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/ScopeExit.h"
 #include "ShaderCompiler.h"
+#include "TextureResource.h"
 #include "UObject/StrongObjectPtr.h"
 
 namespace LiberaLitSprites

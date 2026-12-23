@@ -23,6 +23,7 @@
 #include "ShaderCompiler.h"
 #include "LiberaTestCapture.h"
 #include "LiberaTestFrame.h"
+#include "TextureResource.h"
 
 // Draw order (#130, docs/design/sort-order.md §2) and bounds (#133, docs/design/bounds.md) in Unreal.
 //  - Package reading: target.order / target.group / sortGroups (absent = 0, unsorted) and bounds (auto, fixed, absent,
