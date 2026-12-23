@@ -534,7 +534,12 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   `libera_project_settings_file` (`path` omitted reads; `""` = the local
   default, which nobody else sees). It also lists the project's packs of own GPU
   nodes (`nodePacks`: used or not, or the error); `nodePack` with `useNodePack`
-  switches one on or off for the whole team. The same file holds the project's material
+  switches one on or off for the whole team. To write a pack, read the docs page
+  `node-packs`: a formula first (every engine; `"cpu": "graph"` with a node
+  definition also puts it on CPU particles), a shader function only for Godot and
+  Unity. `Samples/NodePack.Studio` beside the editor is a project to copy.
+  `gpu_describe` lists the operators in use under their full names
+  (`studio.nodes.fx/Pulse`). The same file holds the project's material
   parameters (#300): `libera_material_parameters` (`list` / `append` / `retire`,
   at most 32, never renamed, moved or deleted); afterwards the shader files are
   written with `LiberaFxConverter parameters`. It also lists LIBERA FX's own

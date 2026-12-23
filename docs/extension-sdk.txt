@@ -48,7 +48,12 @@ at shutdown. There is no hot reload or guaranteed immediate assembly unload.
 This is an editor API, not a runtime/compiler/GPU ABI. Data-only node and
 Group catalogs retain their existing mechanisms. No C# extension is loaded
 by the portable C++ Core, headless converter, Unity or Unreal player.
-New runtime operations still need a separately supported target backend.
+Graph nodes of your own are not extensions: put them in a node pack, a folder
+in the project's node folder with a liberafx-node-pack.json. A node written as
+a formula or as a shader function (.lsl) is data: it needs no DLL, no manifest
+and no permission. docs\site\node-packs.md explains it, and
+Samples\NodePack.Studio is a project with such a pack to copy.
+Other new runtime operations need a separately supported target backend.
 Document-owned missing extension data is not rewritten by the host.
 Provider contracts are UI-independent. They do not give direct access to
 editor collections or ViewModels. VCS providers return revision metadata and

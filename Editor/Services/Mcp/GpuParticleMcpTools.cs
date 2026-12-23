@@ -24,7 +24,7 @@ public sealed class GpuParticleMcpTools
             catch (Exception e) when (e is ArgumentException or FormatException or JsonException or InvalidDataException or KeyNotFoundException or InvalidOperationException)
             { throw new McpException(e.Message); }
         });
-    [McpServerTool(Name = "gpu_describe"), Description("Discover GPU-only operation arities/type policies, fixed attributes/uniforms, limits, Particle Goal (Spring/Arrive/Arrive Color, Home/Target/SourceColor attributes) Constraints (XPBD ropes/cloth) conventions, Scalability (value per quality tier) and source-export capability. No CPU Signal/host nodes.")]
+    [McpServerTool(Name = "gpu_describe"), Description("Discover GPU-only operation arities/type policies, fixed attributes/uniforms, limits, Particle Goal (Spring/Arrive/Arrive Color, Home/Target/SourceColor attributes) Constraints (XPBD ropes/cloth) conventions, Scalability (value per quality tier) and source-export capability. Also the operators of the project's node packs, by full name (studio.nodes.fx/Pulse); the guide page node-packs (libera_docs_read) says how to write one. No CPU Signal/host nodes.")]
     public static string Describe() => Json(new
     {
         domain = "GpuParticle", purpose = "SourceExport", runtimeExecuted = false,
