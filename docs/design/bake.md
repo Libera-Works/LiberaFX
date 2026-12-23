@@ -69,6 +69,21 @@ unchanged:
   Spline, External Points) is frozen from the data the editor has at bake time (the connected engine's preview mesh),
   and the bake records that it came from engine data.
 
+## 2.2 Vertex Animation content (#351, 2026-12-23)
+
+A model that moves ([vertex-animation.md](vertex-animation.md)); effect axes, metres. Reader and writer:
+`Core/include/liberafx/engine/Procedural/LbVertexAnimation.h`; the reader of the other kinds refuses it.
+
+- Header: kind 5, value format 2 (u16, 0 to 65535 for 0 to 1; only for this kind), channel count 4, semantics 0, maximum distance 0,
+  dims = (columns, 1, 1). *Vertices*: a column per vertex. *Pieces*: two columns per piece. Box = around every vertex in every frame,
+  the resting mesh and the pivots.
+- Payload, *Vertices*: place in the box (x, y, z), normal (octahedral, two numbers 0 to 254 with 127 as zero, the first in the high byte).
+  *Pieces*: place of the pivot and size; then the rotation (x, y, z, w; -1 to 1 as 0 to 1).
+- After the payload: u32 movement (0 Vertices, 1 Pieces), u32 vertex count, u32 index count, u32 piece count; 12 floats a vertex as
+  in section 2.1 (the resting mesh); for *Pieces* 3 floats a piece (resting pivot) and a u32 a vertex (its piece); the u32 indices,
+  three a triangle, whose cross product (b - a) x (c - a) is the outer side.
+- Limits: 262,144 vertices, 65,536 pieces, 3,145,728 indices, 8,192 rows of 1,024 texels.
+
 ## 3. Stage 1 — done
 
 - LFBK reader/writer in C# (`Editor/Services/Bake/BakeFile.cs`) and C++ (`Core/Source/Package/LbBake.h`, `liberafx_bake_tests`).

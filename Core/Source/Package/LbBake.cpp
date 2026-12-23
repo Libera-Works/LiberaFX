@@ -47,8 +47,16 @@ float halfToFloat(std::uint16_t h) noexcept
 bool validHeader(const Header& h) noexcept
 {
     const auto kind = static_cast<std::uint32_t>(h.kind);
-    if (kind < 1 || kind > 4 || (h.format != ValueFormat::Float32 && h.format != ValueFormat::Float16)) return false;
-    if (h.kind == Kind::PointSet)
+    if (kind < 1 || kind > 5 || static_cast<std::uint32_t>(h.format) > 2) return false;
+    const auto animation = h.kind == Kind::VertexAnimation;
+    if (animation != (h.format == ValueFormat::Unorm16)) return false;
+    if (animation)
+    {
+        // Four numbers a texel, the texels of a frame along x (bake.md, section 2.2).
+        if (h.channels != 4 || h.dims[1] != 1 || h.dims[2] != 1 || h.semantics != std::array<std::uint8_t, 4>{} || h.maxDistance != 0)
+            return false;
+    }
+    else if (h.kind == Kind::PointSet)
     {
         // A fixed layout: semantics 0, one frame, the points along x.
         if (h.channels != kLbPointChannels || h.frames != 1 || h.dims[1] != 1 || h.dims[2] != 1 || h.semantics != std::array<std::uint8_t, 4>{})
@@ -56,7 +64,7 @@ bool validHeader(const Header& h) noexcept
     }
     else if (h.channels < 1 || h.channels > 4) return false;
     for (auto axis : h.dims)
-        if (axis < 1 || (h.kind != Kind::PointSet && axis > kLbMaxAxis)) return false;
+        if (axis < 1 || (h.kind != Kind::PointSet && !animation && axis > kLbMaxAxis)) return false;
     if (h.cellsPerFrame() > kLbMaxCells || h.frames < 1 || h.frames > kLbMaxFrames) return false;
     if (!std::isfinite(h.frameRate) || h.frameRate < 0 || (h.frames > 1 && h.frameRate <= 0)) return false;
     for (auto k = 0; k < 3; ++k)
@@ -115,7 +123,7 @@ bool readColumns(const std::uint8_t* at, std::uint64_t left, std::uint32_t point
     return left == 0;
 }
 
-void writeHeader(const Header& h, std::uint64_t payload, std::vector<std::uint8_t>& out)
+void storeHeader(const Header& h, std::uint64_t payload, std::vector<std::uint8_t>& out)
 {
     out.clear();
     out.reserve(kLbHeaderBytes + static_cast<std::size_t>(payload));
@@ -139,7 +147,7 @@ void writeHeader(const Header& h, std::uint64_t payload, std::vector<std::uint8_
 } // namespace bake_detail
 using namespace bake_detail;
 
-auto read(const std::uint8_t* bytes, std::size_t count, Data& out) -> Result
+auto readHeader(const std::uint8_t* bytes, std::size_t count, Header& out, std::uint64_t& payload) -> Result
 {
     if (!bytes || count < kLbHeaderBytes || std::memcmp(bytes, "LFBK", 4) != 0 || load<std::uint32_t>(bytes + 4) != kLbVersion)
         return Result::InvalidBinary;
@@ -161,8 +169,25 @@ auto read(const std::uint8_t* bytes, std::size_t count, Data& out) -> Result
     }
     h.maxDistance = load<double>(bytes + 96);
     std::memcpy(h.sourceHash.data(), bytes + 104, 32);
-    const auto payload = load<std::uint64_t>(bytes + 136);
     if (!validHeader(h)) return Result::InvalidBinary;
+    payload = load<std::uint64_t>(bytes + 136);
+    out = h;
+    return Result::Ok;
+}
+
+auto writeHeader(const Header& header, std::uint64_t payload, std::vector<std::uint8_t>& out) -> Result
+{
+    if (!validHeader(header) || payload > kLbMaxPayload) return Result::InvalidArgument;
+    storeHeader(header, payload, out);
+    return Result::Ok;
+}
+
+auto read(const std::uint8_t* bytes, std::size_t count, Data& out) -> Result
+{
+    auto h = Header{};
+    auto payload = std::uint64_t{};
+    if (const auto result = readHeader(bytes, count, h, payload); result != Result::Ok) return result;
+    if (h.kind == Kind::VertexAnimation) return Result::InvalidBinary; // LbVertexAnimation.h reads it
     const auto values = h.valuesPerFrame() * h.frames;
     const auto width = h.format == ValueFormat::Float32 ? 4u : 2u;
     if (payload > kLbMaxPayload || payload != values * width || count - kLbHeaderBytes < payload) return Result::InvalidBinary;
@@ -208,11 +233,11 @@ auto write(const Header& header, const float* values, std::size_t count, std::ve
 {
     auto h = header;
     h.format = ValueFormat::Float32;
-    if (!validHeader(h) || h.kind == Kind::PointSet || (count && !values) || count != h.valuesPerFrame() * h.frames ||
+    if (!validHeader(h) || h.kind == Kind::PointSet || h.kind == Kind::VertexAnimation || (count && !values) || count != h.valuesPerFrame() * h.frames ||
         count * 4 > kLbMaxPayload) return Result::InvalidArgument;
     for (std::size_t i = 0; i < count; ++i)
         if (!std::isfinite(values[i])) return Result::InvalidArgument;
-    writeHeader(h, count * 4, out);
+    storeHeader(h, count * 4, out);
     const auto at = out.size();
     out.resize(at + count * 4);
     if (count) std::memcpy(out.data() + at, values, count * 4);
@@ -247,7 +272,7 @@ auto writePoints(const Header& header, const float* values, std::size_t count, P
             return Result::InvalidArgument;
     for (std::size_t i = 0; i < count; ++i)
         if (!std::isfinite(values[i])) return Result::InvalidArgument;
-    writeHeader(h, count * 4, out);
+    storeHeader(h, count * 4, out);
     const auto at = out.size();
     out.resize(at + count * 4);
     std::memcpy(out.data() + at, values, count * 4);

@@ -2301,6 +2301,13 @@
       "profile": "material",
       "path": "Runtime/LiberaSpriteMaterial.hlsl",
       "bindings": []
+    },
+    {
+      "module": "vertex-animation",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "Runtime/LiberaVertexAnimation.hlsl",
+      "bindings": []
     }
   ]
 }

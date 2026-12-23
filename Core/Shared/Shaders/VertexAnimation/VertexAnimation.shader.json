@@ -1,0 +1,18 @@
+{
+  // Models that move from a texture (#351, docs/design/vertex-animation.md): the frame of a particle, the texel of a vertex and
+  // the vertex's place. Pure functions: the engine's glue reads the texels, without a filter, and passes them in.
+  "schemaVersion": 1,
+  "id": "vertex-animation",
+  "version": 1,
+  "prefix": "LiberaVertexAnimation",
+  "source": "VertexAnimation.lsl",
+  "profiles": {
+    "material": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaVertexAnimation.ush", "guard": "LIBERA_VERTEX_ANIMATION_INCLUDED" },
+        "unity": { "path": "Runtime/LiberaVertexAnimation.hlsl", "guard": "LIBERA_VERTEX_ANIMATION_INCLUDED" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaVertexAnimation.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "vertexAnimation" }
+      }
+    }
+  }
+}

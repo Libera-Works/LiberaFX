@@ -2414,6 +2414,13 @@
       "bindings": []
     },
     {
+      "module": "vertex-animation",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "Shaders/Private/LiberaVertexAnimation.ush",
+      "bindings": []
+    },
+    {
       "module": "world-field",
       "moduleVersion": 2,
       "profile": "material",

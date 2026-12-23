@@ -12,8 +12,8 @@
 // LFBK: the one container for baked data (docs/design/bake.md). Little endian, version 1.
 namespace liberafx::bake {
 
-enum class Kind : std::uint32_t { FieldSequence = 1, FlowMap = 2, PointSet = 3, Sdf = 4 };
-enum class ValueFormat : std::uint32_t { Float32 = 0, Float16 = 1 };
+enum class Kind : std::uint32_t { FieldSequence = 1, FlowMap = 2, PointSet = 3, Sdf = 4, VertexAnimation = 5 };
+enum class ValueFormat : std::uint32_t { Float32 = 0, Float16 = 1, Unorm16 = 2 };
 
 inline constexpr std::uint32_t kLbVersion = formatVersions::kLbBakedData;
 inline constexpr std::size_t kLbHeaderBytes = 144;
@@ -65,7 +65,11 @@ struct Data final {
     }
 };
 
-// Validates and reads an LFBK; anything outside the limits or malformed is InvalidBinary.
+// The header alone, checked, and the size of the payload after it. A kind with contents of its own (VertexAnimation,
+// liberafx/engine/Procedural/LbVertexAnimation.h) reads and writes the rest itself.
+LIBERA_RUNTIME_CORE_API auto readHeader(const std::uint8_t* bytes, std::size_t count, Header& out, std::uint64_t& payload) -> Result;
+LIBERA_RUNTIME_CORE_API auto writeHeader(const Header& header, std::uint64_t payload, std::vector<std::uint8_t>& out) -> Result;
+// Validates and reads an LFBK of floats (every kind but VertexAnimation); anything outside the limits or malformed is InvalidBinary.
 LIBERA_RUNTIME_CORE_API auto read(const std::uint8_t* bytes, std::size_t count, Data& out) -> Result;
 // Writes header + float values as an LFBK (f32 payload). values must hold frames × cells × channels.
 LIBERA_RUNTIME_CORE_API auto write(const Header& header, const float* values, std::size_t count,

@@ -108,6 +108,7 @@ flowchart LR
   subgraph render_group ["Rendering"]
     render_graph["Render Graph"]
     particle_material["Particle Materials"]
+    vertex_animation["Vertex Animation"]
     sprite_material["Sprites, Flipbooks and Sprite Material"]
     shared_libraries["Shared Libraries (Sprite Animation, Point Set)"]
     model_renderers["Model Renderers"]
@@ -283,6 +284,9 @@ flowchart LR
   render_graph --> vfx_program
   particle_material --> render_graph
   particle_material --> engine_resources
+  vertex_animation --> bake
+  vertex_animation --> shader_sdk
+  vertex_animation --> procedural_resources
   sprite_material --> render_graph
   sprite_material --> particle_material
   sprite_material --> cpu_particles
@@ -463,7 +467,7 @@ Node definitions, value types, polymorphism, conversions, validation, tags and t
 Portable .lsl shader modules and the generator/backends that emit HLSL, Unreal .usf, Godot and Unity sources plus the common GPU interpreter core.
 
 - Depends on: nothing
-- Used by: `fluid-2d`, `fluid-3d`, `gpu-particles`, `particle-sort`, `point-sets`, `post-process`, `procedural-resources`, `render-targets`, `scene-depth`, `world-field`
+- Used by: `fluid-2d`, `fluid-3d`, `gpu-particles`, `particle-sort`, `point-sets`, `post-process`, `procedural-resources`, `render-targets`, `scene-depth`, `vertex-animation`, `world-field`
 - Files: `SDK/LiberaFx.Shaders.Abstractions/**`, `SDK/LiberaFx.Shaders.Backends/**`, `Converter/Cli/ShaderCommand.cs`, `Core/Shared/Shaders/GpuShared/**`, `Core/Shared/Shaders/GpuRecordedReceipt/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuInterpreter.usf`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuRecordedReceipt.usf`, `Plugins/Godot/src/Gpu/Shaders/LiberaGpuRecordedReceipt.*`, `Plugins/Unity/Runtime/Resources/LiberaShaders.manifest.json`, `Plugins/Unity/Runtime/Resources/LiberaParticleReceipt.compute`, `Plugins/Unity/Runtime/Gpu/LiberaComputeClone.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuRecordedReceipt.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuInterpreterProbe.cs`, `Tests/ShaderSdkTests.cs`, `Tests/ShaderSdkTests.Dialect.cs`, `Tests/Fixtures/ShaderSdk/**`
 
 | Layer | Kind | Tests |
@@ -1380,7 +1384,7 @@ Captures engine scene depth into a field and collides GPU particles against it (
 Bakes fields, flow maps, SDFs and point sets to files the runtime loads instead of simulating.
 
 - Depends on: `world-field`, `point-sets`, `spawnable-package`
-- Used by: nothing
+- Used by: `vertex-animation`
 - Files: `Core/tests/cmake/bake.cmake`, `Editor/Services/Bake/**`, `Core/Source/Package/LbBake.cpp`, `Core/Source/Package/LbBake.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Package/LbUnrealBake.cpp`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Bake.cs`, `Editor/Services/Mcp/LiberaFxMcpTools.Bake.cs`, `Core/tests/Package/BakeTests.cpp`
 
 | Layer | Kind | Tests |
@@ -1550,6 +1554,19 @@ Material bindings, per-particle material parameters and Render Graph colour pass
 | Engine | Godot | `particle_material_smoke`, `material_smoke` (smoke) |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaParticleMaterialVerification.Run` (smoke) |
 
+#### Vertex Animation (`vertex-animation`)
+
+Models that move from a texture: the baked file, the texture in an engine's axes and the shared shader functions.
+
+- Depends on: `bake`, `shader-sdk`, `procedural-resources`
+- Used by: nothing
+- Files: `Core/tests/cmake/vertex-animation.cmake`, `Core/tests/Procedural/VertexAnimationTests.cpp`, `Core/include/liberafx/engine/Procedural/LbVertexAnimation.h`, `Core/Source/Procedural/LbVertexAnimation.cpp`, `Core/Shared/Shaders/VertexAnimation/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Procedural/LbUnrealVertexAnimation.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaVertexAnimation.ush`, `Plugins/Unity/Runtime/LiberaVertexAnimation.*`, `Plugins/Godot/src/Gpu/Shaders/LiberaVertexAnimation.*`, `Tests/Fixtures/VertexAnimation/**`, `Tools/Write-VertexAnimationData.py`, `docs/design/vertex-animation.md`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| Logic | .NET | `--shader-sdk` |
+| Native | ctest | `liberafx_vertex_animation_tests` (smoke) |
+
 #### Sprites, Flipbooks and Sprite Material (`sprite-material`)
 
 CPU/GPU sprite renderers, sprite editor/composition, atlas and flipbook (cur/next/blend) animation via the sprite material.
@@ -1697,7 +1714,7 @@ Meshes from a graph of shapes, modifiers, Merge and groups (#192): what every pr
 Procedural models, textures and materials: graph lowering, native pixel/model evaluation, caches and per-engine resources.
 
 - Depends on: `geometry-plan`, `runtime-host`, `shader-sdk`, `engine-resources`
-- Used by: `flame-samples`, `import-assets`, `morph-colors`, `point-sets`, `render-targets`
+- Used by: `flame-samples`, `import-assets`, `morph-colors`, `point-sets`, `render-targets`, `vertex-animation`
 - Files: `Core/include/liberafx/renderer/Procedural.h`, `Core/tests/cmake/procedural-resources.cmake`, `Plugins/Unity/Runtime/Renderer/LiberaFxSoftParticles.cs`, `Plugins/Unity/Runtime/Resources/LiberaSceneView.hlsl`, `Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_Procedural_*`, `Plugins/Unity/Editor/Tests/Procedural/LiberaProceduralVerification.cs.meta`, `Editor/Models/Graph/ProceduralResourceSchema.cs`, `Converter/Cpu/ProceduralDefinitionWriter.cs`, `Converter/Cpu/ProceduralLowering.cs`, `Converter/Cpu/ProceduralPixelCompilation.cs`, `Converter/Cpu/ProceduralProgramBindings.cs`, `Editor/Services/Procedural/**`, `Editor/Services/Samples/ProceduralSamples.cs`, `Editor/Services/Samples/ParticleSamples.Petals.cs`, `Editor/Services/Samples/ParticleSamples.Tornado.cs`, `Editor/Services/Samples/ParticleSamples.Vine.cs`, `Editor/Services/Samples/ParticleSamples.SplineBeam.cs`, `Tests/ProceduralModelPlayback.cs`, `Editor/Assets/Samples/DirectPetals.lfxproj`, `Editor/Assets/Samples/DirectTornado.lfxproj`, `Editor/Assets/Samples/DirectVine.lfxproj`, `Editor/Assets/Samples/DirectSplineBeam.lfxproj`, `Core/Source/Procedural/LbProceduralPixel.cpp`, `Core/Source/Procedural/ProceduralModel.cmake`, `Core/Source/Procedural/ProceduralModelBaseTopology.cpp`, `Core/Source/Procedural/ProceduralModelEvaluation.cpp`, `Core/Source/Procedural/ProceduralModelInternal.h`, `Core/Source/Procedural/ProceduralModelKernels.h`, `Core/Source/Procedural/ProceduralModelShapes.cpp`, `Core/Source/Procedural/ProceduralModelTopology.cpp`, `Core/Source/Procedural/ProceduralModelValidation.cpp`, `Core/include/liberafx/Renderer.h`, `Core/include/liberafx/engine/Procedural/LbProceduralAdapter.h`, `Core/include/liberafx/engine/Procedural/LbProceduralCache.h`, `Core/include/liberafx/engine/Procedural/LbPixelProgram.h`, `Core/tests/Procedural/PixelProgramPacketFixture.h`, `Core/tests/Procedural/PixelProgramPacketTests.cpp`, `Core/Source/Procedural/LbProceduralNoise.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Procedural/LbUnrealProcedural*.cpp`, `Core/Source/Renderer/LbDrawDescriptionProcedural.cpp`, `Core/Source/Interop/LbInteropMaterialParameters.h`, `Core/Source/Renderer/LbMaterialParameters.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealDrawDescriptionProcedural.cpp`, `Core/Shared/Shaders/Procedural/**`, `Editor/Views/Procedural/**`, `Editor/ViewModels/Procedural/**`, `Tests/PictureNodeControlTests.cs`, `Tests/PictureNodeTests.cs`, `Tests/PictureTextureTests.cs`, `Tests/NoiseCardTests.cs`, `Tests/TileCardTests.cs`, `Tests/TileCellFixture.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Procedural.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Procedural/LiberaProcedural*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaProceduralGpu.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Procedural/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaProcedural.usf`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaPixelMaterial.ush`, `Plugins/Godot/src/Procedural/**`, `Plugins/Godot/src/Renderer/LiberaFxGodotSurface.h`, `Plugins/Unity/Runtime/Procedural/**`, `Plugins/Unity/Runtime/Resources/LiberaProcedural*`, `Plugins/Unity/Runtime/Resources/LiberaPixelProgram.hlsl`, `Plugins/Unity/Runtime/Resources/LiberaSurface.hlsl`, `Plugins/Unity/Runtime/Resources/LiberaModelParticle.hlsl`, `Tests/ModelInPlanTests.cs`, `Tests/ProceduralResourceTests.cs`, `Tests/ProceduralTexturePreviewTests.cs`, `Tests/ProceduralProgramBytesTests.cs`, `Tests/PixelProgramCompilerTests.cs`, `Tests/PixelProgramOptimiserTests.cs`, `Converter/Cpu/PixelProgram*.cs`, `Tests/ProceduralGraphTests.cs`, `Editor/Models/Graph/CardGraph.cs`, `Editor/Models/Graph/PictureTexture.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.CardGraphs.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.PictureProblems.cs`, `Editor/Models/Graph/SingleValueRule.cs`, `Editor/Services/Settings/NodePictureSettingsService.cs`, `Editor/Views/Graph/GraphNodeView.Picture.cs`, `Tests/SingleValuePictureTests.cs`, `Editor/Views/Graph/CardGraphPictures.cs`, `Editor/Models/Graph/ColorKeysParameter.cs`, `Editor/ViewModels/Graph/NodeParameterEditorViewModel.Picture.cs`, `Editor/Models/Graph/ProceduralPixelGraph.cs`, `Editor/Models/Graph/ImageNodeCatalog.cs`, `Editor/Models/Graph/NoiseCard.cs`, `Editor/Models/Graph/PictureCards.cs`, `Editor/Assets/Enums/TileRows.json`, `Editor/Models/Graph/NoisePresets.cs`, `Editor/Models/Graph/BlueNoise.cs`, `Editor/Assets/Textures/BlueNoise.pgm`, `Editor/Assets/Enums/NoiseDistance.json`, `Tools/Write-BlueNoise.py`, `Tests/Fixtures/Procedural/GeometryPlans.json`, `Tests/Fixtures/Procedural/PixelPrograms.json`, `Core/tests/Procedural/ProceduralResourceTests.cpp`, `Core/tests/Procedural/PixelNoiseTests.cpp`, `Core/tests/Procedural/PixelTileTests.cpp`, `Core/tests/Procedural/PixelProgramBuilder.h`, `Core/tests/Procedural/PixelProgramOperationTests.cpp`, `Core/Source/Procedural/LbPixelInterpreter.h`, `Core/Source/Procedural/LbPixelShader.generated.inl`, `Core/Source/Procedural/LbPixelShaderForm.inl`, `Core/Source/Procedural/PixelShaderCpp.cmake`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaNativeRenderRhiTests.cpp`, `Plugins/Godot/Tests/procedural_resources_smoke.gd`, `Plugins/Unity/Editor/Tests/Procedural/LiberaProceduralVerification.cs`, `Plugins/Unity/Editor/Tests/Procedural/LiberaPixelForms*`, `Editor/Assets/Nodes/Procedural*.json`, `Editor/Assets/Nodes/Image*.json`
 - Translations: `PictureNodes.*`, `Procedural.*`
 

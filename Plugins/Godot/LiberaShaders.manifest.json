@@ -2561,6 +2561,16 @@
         "src/Gpu/Shaders/LiberaSpriteMaterial.cpp"
       ],
       "bindings": []
+    },
+    {
+      "module": "vertex-animation",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "src/Gpu/Shaders/LiberaVertexAnimation.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaVertexAnimation.cpp"
+      ],
+      "bindings": []
     }
   ]
 }

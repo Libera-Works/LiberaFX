@@ -203,6 +203,14 @@ internal static partial class ShaderSdkTests
                                 "        LiberaDistortionOffset(UV,vec2(1.0,0.0),vec2(0.0,1.0),vec2(0.5),true,0.03,0.5,0.65,0.25);\n    ALBEDO=vec3(o,0.0);\n}\n",
                             "sprite-material" => "\nvoid fragment()\n{\n    vec2 uvA; vec2 uvB; float blend;\n    vec4 a=vec4(0.0,0.0,0.5,0.5); vec4 b=vec4(0.5,0.0,0.5,0.5);\n" +
                                 "    LiberaFlipbookUV(UV,LiberaFlipbookRect(a),b,a.x,uvA,uvB,blend);\n    ALBEDO=LiberaFlipbookMix(vec4(uvA,0.0,1.0),vec4(uvB,0.0,1.0),blend).rgb;\n}\n",
+                            // Vertex animation (#351): two texels of a vertex, five of a piece, read as an engine's glue reads them.
+                            "vertex-animation" => "\nuniform sampler2D animation : filter_nearest;\nuniform float rows=1.0;\n" +
+                                "vec4 texel(vec2 column,float frame,float part) { return texelFetch(animation,LiberaVertexAnimationTexel(column,frame,rows,part),0); }\n" +
+                                "void vertex()\n{\n    float a=0.0; float b=0.0; float blend=0.0;\n    float frame=max(LiberaVertexAnimationOverLife(COLOR.r,24.0),LiberaVertexAnimationAtTime(TIME,0.5,24.0,24.0,true));\n" +
+                                "    LiberaVertexAnimationFrames(frame,24.0,true,a,b,blend);\n    vec3 position=VERTEX; vec3 normal=NORMAL;\n" +
+                                "    if (UV.x>0.5) LiberaVertexAnimationVertex(texel(UV2,a,0.0),texel(UV2,b,0.0),blend,vec3(0.0),vec3(1.0),position,normal);\n" +
+                                "    else LiberaVertexAnimationPiece(texel(UV2,a,0.0),texel(UV2,a,1.0),texel(UV2,b,0.0),texel(UV2,b,1.0),texel(UV2,24.0,0.0),blend,vec3(0.0),vec3(1.0),position,normal);\n" +
+                                "    VERTEX=position; NORMAL=normal;\n}\n",
                             "sdk-dialect-fixture" => "\nvoid fragment()\n{\n    ALBEDO=LiberaDialectShape(vec3(UV,0.0));\n}\n",
                             "gpu-topology-strip" => "\nvoid vertex()\n{\n    uint segment; uint plane; uint smoothing; uint end; uint right;\n" +
                                 "    LiberaTopologyStripCorner(uint(VERTEX_ID),uint(1),uint(1),segment,plane,smoothing,end,right);\n    vec3 d;\n" +
@@ -469,6 +477,18 @@ ParticleMaterialValues MakeParticle()
                     const string entry = "float4 Main(float2 uv : TEXCOORD0, float4 a : TEXCOORD1, float4 b : TEXCOORD2) : SV_Target { float2 uvA, uvB; float blend;" +
                         " LiberaFlipbookUV(uv, LiberaFlipbookRect(a), b, a.x, uvA, uvB, blend); return LiberaFlipbookMix(float4(uvA, 0, 1), float4(uvB, 0, 1), blend); }\n";
                     variants.Add(("material", text + entry, "Main", "ps_6_0"));
+                }
+                else if (shader.Module.Id == "vertex-animation")
+                {
+                    // #351: two texels of a vertex, five of a piece, in the vertex stage.
+                    const string entry = "Texture2D<float4> Animation;\nfloat4 Texel(float2 column, float frame, float part)" +
+                        " { return Animation.Load(int3(LiberaVertexAnimationTexel(column, frame, 1.0, part), 0)); }\n" +
+                        "float4 Main(float3 position : POSITION, float3 normal : NORMAL, float2 column : TEXCOORD1, float age : TEXCOORD2) : SV_Position { float a = 0, b = 0, blend = 0;" +
+                        " LiberaVertexAnimationFrames(max(LiberaVertexAnimationOverLife(age, 24), LiberaVertexAnimationAtTime(age, 0.5, 24, 24, true)), 24, true, a, b, blend);" +
+                        " LiberaVertexAnimationVertex(Texel(column, a, 0), Texel(column, b, 0), blend, 0, 1, position, normal);" +
+                        " LiberaVertexAnimationPiece(Texel(column, a, 0), Texel(column, a, 1), Texel(column, b, 0), Texel(column, b, 1), Texel(column, 24, 0), blend, 0, 1, position, normal);" +
+                        " return float4(position + normal, 1); }\n";
+                    variants.Add(("material", text + entry, "Main", "vs_6_0"));
                 }
                 else if (shader.Module.Id == "distortion")
                 {

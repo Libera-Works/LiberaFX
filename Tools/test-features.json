@@ -3719,6 +3719,44 @@
       }
     },
     {
+      "id": "vertex-animation",
+      "title": "Vertex Animation",
+      "group": "render",
+      "summary": "Models that move from a texture: the baked file, the texture in an engine's axes and the shared shader functions.",
+      "paths": [
+        "Core/tests/cmake/vertex-animation.cmake",
+        "Core/tests/Procedural/VertexAnimationTests.cpp",
+        "Core/include/liberafx/engine/Procedural/LbVertexAnimation.h",
+        "Core/Source/Procedural/LbVertexAnimation.cpp",
+        "Core/Shared/Shaders/VertexAnimation/**",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Procedural/LbUnrealVertexAnimation.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaVertexAnimation.ush",
+        "Plugins/Unity/Runtime/LiberaVertexAnimation.*",
+        "Plugins/Godot/src/Gpu/Shaders/LiberaVertexAnimation.*",
+        "Tests/Fixtures/VertexAnimation/**",
+        "Tools/Write-VertexAnimationData.py",
+        "docs/design/vertex-animation.md"
+      ],
+      "dependsOn": [
+        "bake",
+        "shader-sdk",
+        "procedural-resources"
+      ],
+      "tests": {
+        "ctest": [
+          "liberafx_vertex_animation_tests"
+        ],
+        "dotnet": [
+          "--shader-sdk"
+        ]
+      },
+      "smoke": {
+        "ctest": [
+          "liberafx_vertex_animation_tests"
+        ]
+      }
+    },
+    {
       "id": "sprite-material",
       "title": "Sprites, Flipbooks and Sprite Material",
       "group": "render",

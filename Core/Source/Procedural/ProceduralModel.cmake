@@ -5,5 +5,7 @@ target_sources(liberafx_runtime PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/ProceduralModelShapes.cpp
     ${CMAKE_CURRENT_LIST_DIR}/ProceduralModelBaseTopology.cpp
     ${CMAKE_CURRENT_LIST_DIR}/ProceduralModelTopology.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/ProceduralModelEvaluation.cpp)
+    ${CMAKE_CURRENT_LIST_DIR}/ProceduralModelEvaluation.cpp
+    # Models that move from a texture (#351).
+    ${CMAKE_CURRENT_LIST_DIR}/LbVertexAnimation.cpp)
 target_compile_definitions(liberafx_runtime PUBLIC LIBERA_PROCEDURAL_STATIC=1)

@@ -1,0 +1,92 @@
+// Vertex animation (#351, docs/design/vertex-animation.md, sections 4 and 5). A texel is four fractions, 0 to 1. Core writes the
+// texture in the engine's own axes (LbVertexAnimation.h), so nothing here knows about axes; boxMin and boxSize are in its units.
+// Compiled as C++ by liberafx_vertex_animation_tests. Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// The frame for a part of a particle's life (0 to 1): the first frame at birth, the last one at the end.
+float LiberaVertexAnimationOverLife(float normalizedAge, float frames)
+{
+    return saturate(normalizedAge) * (frames - 1.0);
+}
+
+// The frame after some seconds at the animation's own rate. A loop starts at the part `start` of itself (0 to 1); without a loop
+// the last frame stays and `start` has no meaning.
+float LiberaVertexAnimationAtTime(float seconds, float start, float frameRate, float frames, bool loops)
+{
+    if (frameRate <= 0.0 || frames <= 1.0) return 0.0;
+    float time = max(seconds, 0.0);
+    if (!loops) return min(time * frameRate, frames - 1.0);
+    // The whole loops go first: a large number of seconds times the rate would lose the part between two frames.
+    return fmod(fmod(time, frames / frameRate) * frameRate + saturate(start) * frames, frames);
+}
+
+// The two frames around a frame number, and how far it is from the first to the second. A loop goes from the last to the first.
+void LiberaVertexAnimationFrames(float frame, float frames, bool loops, inout float first, inout float second, inout float blend)
+{
+    float last = frames - 1.0;
+    float place = clamp(frame, 0.0, loops ? frames : last);
+    first = min(floor(place), last);
+    second = first < last ? first + 1.0 : (loops ? 0.0 : last);
+    blend = place - first;
+}
+
+// The texel of a vertex: `column` is the vertex's second UV (column, row inside the frame). `part` is 0, or 1 for the rotation of
+// a piece. The resting pivots of the pieces are the frame after the last one.
+int2 LiberaVertexAnimationTexel(float2 column, float frame, float rowsPerFrame, float part)
+{
+    return int2(int(column.x + part + 0.5), int(frame * rowsPerFrame + column.y + 0.5));
+}
+
+// A normal from 16 bits: two octahedral numbers, 0 to 254 with 127 as zero.
+float3 LiberaVertexAnimationNormal(float bits)
+{
+    float code = floor(bits * 65535.0 + 0.5);
+    float high = floor(code / 256.0);
+    float x = (high - 127.0) / 127.0;
+    float y = (code - high * 256.0 - 127.0) / 127.0;
+    float z = 1.0 - abs(x) - abs(y);
+    float fold = max(0.0 - z, 0.0);
+    return normalize(float3(x >= 0.0 ? x - fold : x + fold, y >= 0.0 ? y - fold : y + fold, z));
+}
+
+// Vertices: the place and the normal between two texels of one vertex.
+void LiberaVertexAnimationVertex(float4 texelA, float4 texelB, float blend, float3 boxMin, float3 boxSize,
+    inout float3 position, inout float3 normal)
+{
+    float4 texel = lerp(texelA, texelB, blend);
+    position = boxMin + float3(texel.x, texel.y, texel.z) * boxSize;
+    float3 mixed = lerp(LiberaVertexAnimationNormal(texelA.w), LiberaVertexAnimationNormal(texelB.w), blend);
+    float square = dot(mixed, mixed);
+    if (square > 0.000001) normal = mixed / sqrt(square);
+}
+
+// The rotation between two texels, on the shorter way.
+float4 LiberaVertexAnimationRotation(float4 texelA, float4 texelB, float blend)
+{
+    float4 one = float4(1.0, 1.0, 1.0, 1.0);
+    float4 first = texelA * 2.0 - one;
+    float4 second = texelB * 2.0 - one;
+    if (dot(first, second) < 0.0) second = second * (0.0 - 1.0);
+    float4 mixed = lerp(first, second, blend);
+    return mixed / sqrt(max(dot(mixed, mixed), 0.000001));
+}
+
+// A direction or an arm turned by a rotation; also for a tangent.
+float3 LiberaVertexAnimationTurn(float4 rotation, float3 arm)
+{
+    float3 axis = float3(rotation.x, rotation.y, rotation.z);
+    float3 side = cross(axis, arm) * 2.0;
+    return arm + side * rotation.w + cross(axis, side);
+}
+
+// Pieces: a resting vertex turned about its piece's resting pivot, sized and put at the piece's place. The place texels have the
+// size in w; `rest` is the texel of the resting pivot.
+void LiberaVertexAnimationPiece(float4 placeA, float4 rotationA, float4 placeB, float4 rotationB, float4 rest, float blend,
+    float3 boxMin, float3 boxSize, inout float3 position, inout float3 normal)
+{
+    float4 place = lerp(placeA, placeB, blend);
+    float4 rotation = LiberaVertexAnimationRotation(rotationA, rotationB, blend);
+    float3 pivot = boxMin + float3(rest.x, rest.y, rest.z) * boxSize;
+    float3 arm = (position - pivot) * place.w;
+    position = boxMin + float3(place.x, place.y, place.z) * boxSize + LiberaVertexAnimationTurn(rotation, arm);
+    normal = LiberaVertexAnimationTurn(rotation, normal);
+}
