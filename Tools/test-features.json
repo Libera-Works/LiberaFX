@@ -4761,6 +4761,7 @@
         "Editor/Services/Samples/ParticleSamples.Petals.cs",
         "Editor/Services/Samples/ParticleSamples.Tornado.cs",
         "Editor/Services/Samples/ParticleSamples.OneShot.cs",
+        "Editor/Services/Samples/ParticleSamples.Slash.cs",
         "Editor/Services/Samples/ParticleSamples.Vine.cs",
         "Editor/Services/Samples/ParticleSamples.SplineBeam.cs",
         "Tests/ProceduralModelPlayback.cs",

@@ -9,7 +9,7 @@
       "ReferenceBeam": { "yaw": 65 },
       "CpuSplineBeam": { "spline": { "slot": "Path", "knots": [[-2, 0, 0], [-0.7, 0.9, 0.4], [0.7, -0.3, -0.4], [2, 0.6, 0]] }, "note": "needs a spline of the game (made by the script)" },
       "ReferenceTrail": {}, "CpuGlowTrails": {}, "CpuTrailLights": { "ground": true },
-      "CpuRibbonFaceCamera": {}, "ProceduralSlash": {},
+      "CpuRibbonFaceCamera": {}, "ProceduralSlash": { "times": [0.05, 0.1, 0.17, 0.27], "pitch": 38, "yaw": 160 },
       "LightningStrike": { "ground": true, "times": [0.05, 0.2, 0.4, 1.0] }, "LightningStrikeToon": { "ground": true, "times": [0.05, 0.2, 0.4, 1.0] }, "LightningStrikeInk": { "ground": true, "times": [0.05, 0.2, 0.4, 1.0] } } },
     { "name": "Hits", "samples": {
       "HitMarkBasic": {}, "HitMarkCritical": {}, "HitMarkFire": {},
