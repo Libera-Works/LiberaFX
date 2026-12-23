@@ -59,3 +59,6 @@ value per particle); its Set Variable has a condition where the others have a Si
 - `Converter/Gpu.Tests/VariableTests.cs`: the same cases as on the CPU, run on the lowered kernels.
 - `Tests/VariableTests.cs`: authoring, errors, memory, and every type before and after a Set over the C ABI. The fixture
   `CpuCompare-variables` compares the batch with the interpreter bit for bit.
+- The engine checks of the GPU standard modules (`Libera.Runtime.GpuModules`, `LiberaGpuModulesVerification`, `gpu_modules_smoke`)
+  read a variable of the Effect Graph, of a CPU particle and of a GPU particle before and after its Set, with an initial value other
+  than 0 (`Editor/Services/Samples/ParticleSamples.GpuModulesVariables.cs`).

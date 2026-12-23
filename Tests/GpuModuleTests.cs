@@ -14,7 +14,8 @@ namespace LiberaFx.Tests;
 // kernel (StandardModuleKernelTests); the GpuStandardModules sample (the same stack on a CPU and a GPU row) compiles and its CPU row
 // runs. The engine checks (Unreal Libera.Runtime.GpuModules, Godot gpu_modules_smoke, Unity LiberaGpuModulesVerification) compare the
 // two rows particle by particle.
-// --gpu-modules-fixtures DIR writes gpu-modules.lfxp and gpu-modules.txt ("cpu <system id>", "gpu <node id>").
+// Their effect also has a variable (#359) in each of the three graphs, read before and after its Set.
+// --gpu-modules-fixtures DIR writes gpu-modules.lfxp and gpu-modules.txt ("cpu <system id>", "gpu <node id>", "effect <system id>").
 internal static class GpuModuleTests
 {
     public static void Run()
@@ -47,8 +48,8 @@ internal static class GpuModuleTests
         static byte[] Key(GraphSnapshot graph) => graph.Nodes.Single(node => node.Name == ParticleSamples.GpuModulesCpuName).Id.ToByteArray(true);
         var key = Key(graph);
         // Plays the package for 1 s with the game's seed (null = not set) and returns the instance seed in use and the
-        // CPU row's (id, Life) and positions.
-        (uint Seed, List<(ulong Id, double Life)> Lives, List<Vector3> Positions) Play(SpawnableGroupPackage played, uint? seed)
+        // (id, Life), positions and colors of the particles of the system in key.
+        (uint Seed, List<(ulong Id, double Life)> Lives, List<Vector3> Positions, List<Vector4> Colors) Play(SpawnableGroupPackage played, uint? seed, int frames = 60, int count = ParticleSamples.GpuModulesCount)
         {
             var bytes = SpawnableGroupPackageBinary.Serialize(played);
             Check(Export<CreateHost>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
@@ -56,21 +57,22 @@ internal static class GpuModuleTests
             {
                 if (seed is { } value) Check(Export<SetSeed>("libera_spawnable_host_set_seed")(host, value));
                 Check(Export<InstanceSeed>("libera_spawnable_host_instance_seed")(host, out var used));
-                var positions = new List<Vector3>();
-                for (var frame = 0; frame <= 60; ++frame)
+                var (positions, colors) = (new List<Vector3>(), new List<Vector4>());
+                for (var frame = 0; frame <= frames; ++frame)
                     Check(Export<Advance>("libera_spawnable_host_advance")(host, frame / 60.0, frame == 0 ? 0 : 1 / 60.0));
                 Check(Export<Count>("libera_spawnable_host_cpu_particle_count")(host, key, out var alive));
-                Require(alive == ParticleSamples.GpuModulesCount, $"All {ParticleSamples.GpuModulesCount} CPU particles live at 1 s ({alive}).");
+                Require(alive == count, $"All {count} CPU particles live in step {frames} ({alive}).");
                 var lives = new List<(ulong Id, double Life)>();
                 for (var index = 0u; index < alive; ++index)
                 {
                     Check(Export<Particle>("libera_spawnable_host_cpu_particle_at")(host, key, index, memory));
                     float Lane(int lane) => (float)CpuParticleSnapshotLayout.Lane(memory, lane);
                     positions.Add(new(Lane(0), Lane(1), Lane(2)));
+                    colors.Add(new(Lane(3), Lane(4), Lane(5), Lane(6)));
                     Check(Export<Timing>("libera_spawnable_host_scoped_cpu_particle_timing")(host, new byte[16], 0, key, index, out _, out var life));
                     lives.Add(((ulong)Marshal.ReadInt64(memory), life));
                 }
-                return (used, lives, positions);
+                return (used, lives, positions, colors);
             }
             finally { Check(Export<Release>("libera_spawnable_host_release")(host)); }
         }
@@ -118,6 +120,14 @@ internal static class GpuModuleTests
             var apart = placed.SelectMany((one, i) => placed.Skip(i + 1).Select(other => Vector3.Distance(one, other))).Min();
             var moved = placed.Min(one => positions.Min(other => Vector3.Distance(one, other)));
             Require(apart > .02f && moved > .01f, $"The Location modules place the row (apart {apart}, moved {moved}).");
+            foreach (var (frames, value) in new[] { (20, (float)ParticleSamples.VariableBefore), (60, (float)ParticleSamples.VariableAfter) })
+            {
+                key = Key(located);
+                Require(Play(SpawnableGroupPackage.Compile(located), null, frames).Colors.All(color => color.Z == value), $"The blue of the CPU row is its variable, {value} in step {frames}.");
+                key = located.Nodes.Single(node => node.Name == ParticleSamples.VariableEffectName).Id.ToByteArray(true);
+                var red = Play(SpawnableGroupPackage.Compile(located), null, frames, 1).Colors[0].X;
+                Require(red == value, $"The variable of the Effect Graph is {value} in step {frames}, not {red}.");
+            }
             Console.WriteLine($"  Engine tests' effect with the Location modules: particles at least {apart:F3} m apart, {moved:F3} m from the sample's");
             Console.WriteLine($"  GpuStandardModules: CPU row at 1 s, first {positions[0].X:F3}, {positions[0].Y:F3}; instance seeds 0, 5, Fixed 9 checked");
         }
@@ -148,6 +158,7 @@ internal static class GpuModuleTests
         File.WriteAllLines(Path.Combine(directory, "gpu-modules.txt"),
             [$"cpu {graph.Nodes.Single(node => node.Name == ParticleSamples.GpuModulesCpuName).Id:D}",
              $"gpu {graph.Nodes.Single(node => node.Name == ParticleSamples.GpuModulesGpuName).Id:D}",
+             $"effect {graph.Nodes.Single(node => node.Name == ParticleSamples.VariableEffectName).Id:D}",
              $"offset {ParticleSamples.GpuModulesRowOffset.ToString(System.Globalization.CultureInfo.InvariantCulture)}"]);
         Console.WriteLine($"GPU module fixtures written to {directory}.");
     }

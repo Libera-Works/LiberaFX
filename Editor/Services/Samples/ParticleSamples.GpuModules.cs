@@ -81,7 +81,8 @@ public static partial class ParticleSamples
         var moved = update.Node(new() { Id = "moved", Op = GpuOp.Add, Type = GpuType.Float3, Inputs = [position, step] });
         update.Write("Velocity", velocity);
         update.Write("Position", update.Module("drift", CpuParticleModuleLibrary.VelocityOverLifeId, DriftSettings, ("Position", moved), ("Delta", delta))("Position"));
-        update.Write("Color", update.Module("color", CpuParticleModuleLibrary.ColorOverLifeId, ColorSettings)("Color"));
+        var colour = update.Module("color", CpuParticleModuleLibrary.ColorOverLifeId, ColorSettings)("Color");
+        update.Write("Color", engines ? WithVariableBlue(update, colour) : colour);
         var size = update.Module("size", CpuParticleModuleLibrary.SizeOverLifeId, SizeSettings)("Size");
         if (engines) size = update.Node(new() { Id = "swing", Op = GpuOp.Mul, Type = GpuType.Float2, Inputs = [size, update.Module("wave", CpuParticleModuleLibrary.WaveId, WaveSettings)("Value")] });
         update.Write("Size", size);
@@ -114,7 +115,7 @@ public static partial class ParticleSamples
     // Time has no wire, so the swing also shows that a kernel and a CPU particle have the same time of the effect.
     private static readonly (string, object)[] WaveSettings = [("Frequency", 1.3), ("Amplitude", .25), ("Offset", 1d)];
 
-    /// <summary>What the engine tests play: the sample with the Location modules at Spawn too, and a Wave (#207) on the size of both rows.</summary>
+    /// <summary>What the engine tests play: the sample with the Location modules at Spawn too, a Wave (#207) on the size of both rows, and variables (#359).</summary>
     public static GraphSnapshot GpuModulesForEngines() => Services.Project.SnapshotLayout.ArrangeAll(SampleOwnerWiring.Wire(GpuModules(engines: true), GpuStandardModules));
 
     private static GraphSnapshot GpuModules(bool engines = false)
@@ -125,6 +126,7 @@ public static partial class ParticleSamples
             "GPU: the same Graph Groups as cards in the Spawn and Update kernels.\n" +
             "同じモジュールを CPU（奥の列）と GPU（手前の列）で。GPU 側も、同じ Graph Group を Spawn と Update のカーネルにカードとして置いています。");
         AddModulesCpu(root, engines);
+        if (engines) AddVariableOfEffect(root);
         var (program, groups) = GpuModulesProgram(engines);
         var state = new GpuEditorState
         {
@@ -201,7 +203,8 @@ public static partial class ParticleSamples
         update.Wire(tick, updated, "signal", "then");
         update.Wire(drift.Node.Id, updated, "position", drift.Out("Position"));
         update.Wire(motion, updated, "velocity", "velocity");
-        update.Wire(colour.Node.Id, updated, "color", colour.Out("Color"));
+        if (engines) update.Wire(WithVariableBlue(update, colour.Node.Id, colour.Out("Color")), updated, "color");
+        else update.Wire(colour.Node.Id, updated, "color", colour.Out("Color"));
         if (engines)
         {
             var swing = update.Module(CpuParticleModuleLibrary.WaveId, null, WaveSettings);

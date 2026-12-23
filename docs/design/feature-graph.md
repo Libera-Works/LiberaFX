@@ -1229,7 +1229,7 @@ The standard modules (#170) as Graph Groups in the kernels of GPU particles, wit
 
 - Depends on: `cpu-particles`, `gpu-particles`
 - Used by: nothing
-- Files: `Editor/Services/Samples/ParticleSamples.GpuModules.cs`, `Editor/Assets/Samples/GpuStandardModules.lfxproj`, `Tests/GpuModuleTests.cs`, `Tests/StandardModuleKernelTests.cs`, `docs/design/gpu-standard-modules.md`, `docs/design/shared-random.md`, `docs/design/game-seed.md`, `Plugins/Godot/Tests/gpu_modules_smoke.gd`, `Plugins/Unity/Editor/Tests/Gpu/LiberaGpuModulesVerification.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuModulesTests.cpp`
+- Files: `Editor/Services/Samples/ParticleSamples.GpuModules.cs`, `Editor/Services/Samples/ParticleSamples.GpuModulesVariables.cs`, `Editor/Assets/Samples/GpuStandardModules.lfxproj`, `Tests/GpuModuleTests.cs`, `Tests/StandardModuleKernelTests.cs`, `docs/design/gpu-standard-modules.md`, `docs/design/shared-random.md`, `docs/design/game-seed.md`, `Plugins/Godot/Tests/gpu_modules_smoke.gd`, `Plugins/Unity/Editor/Tests/Gpu/LiberaGpuModulesVerification.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuModulesTests.cpp`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |

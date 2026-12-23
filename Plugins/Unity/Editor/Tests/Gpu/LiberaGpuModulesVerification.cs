@@ -13,6 +13,8 @@ namespace LiberaFx.Unity.Editor
     /// Force, Limit Velocity, Velocity / Color / Size over Life) on a CPU row (standard CPU modules) and a GPU row (the
     /// same groups in kernels) offset along Z; the size of both rows swings with a Wave (#207). Every setting is deterministic, so after 60 frames each GPU particle, moved back
     /// by the offset, matches a CPU particle's position, color and size.
+    /// The effect also has a variable (#359) in the Update of each row (their blue) and in the Effect Graph (the red of a
+    /// particle of its own): it starts at 0.75 and is set to 0.25 after half a second, so it is read back before and after.
     /// Fixtures: LiberaFx.Tests --gpu-modules-fixtures DIR; set LIBERAFX_UNITY_GPU_MODULES_FIXTURES=DIR.
     /// Run LiberaFx.Unity.Editor.LiberaGpuModulesVerification.Run in a dedicated project (no -quit); it exits the Editor.
     /// </summary>
@@ -20,9 +22,10 @@ namespace LiberaFx.Unity.Editor
     public static class LiberaGpuModulesVerification
     {
         const string Key = "LiberaGpuModulesVerification.Active";
-        const int Frames = 60;
+        const int Frames = 60, BeforeSet = 20;
         static LiberaFxEffect effect;
-        static string cpuSystem;
+        static string cpuSystem, effectSystem;
+        static bool readBefore;
         static float offset;
         static int startFrame;
         static string report = "";
@@ -50,6 +53,8 @@ namespace LiberaFx.Unity.Editor
                 var ids = File.ReadAllLines(Path.Combine(directory, "gpu-modules.txt"))
                     .Select(line => line.Split(' ')).ToDictionary(parts => parts[0], parts => parts[1]);
                 cpuSystem = ids["cpu"];
+                effectSystem = ids["effect"];
+                readBefore = false;
                 offset = float.Parse(ids["offset"], System.Globalization.CultureInfo.InvariantCulture);
                 var camera = new GameObject("GPU modules camera").AddComponent<Camera>();
                 camera.transform.position = new Vector3(0, 1, -10);
@@ -76,8 +81,14 @@ namespace LiberaFx.Unity.Editor
         {
             try
             {
+                if (!readBefore && Time.frameCount >= startFrame + BeforeSet)
+                {
+                    readBefore = true;
+                    CheckVariables(.75f);
+                }
                 if (Time.frameCount < startFrame + Frames) return;
                 EditorApplication.update -= Check;
+                CheckVariables(.25f);
                 var nodeId = new NativeSignal(cpuSystem).Id;
                 Require(effect.InspectCpuParticleCount(nodeId, out var count) == NativeResult.Ok && count == 16, $"16 CPU particles are alive ({count}).");
                 var cpu = Enumerable.Range(0, (int)count).Select(index =>
@@ -111,6 +122,28 @@ namespace LiberaFx.Unity.Editor
                 Finish(null);
             }
             catch (Exception error) { EditorApplication.update -= Check; Finish(error); }
+        }
+
+        // The variable of the CPU row, of the GPU row and of the Effect Graph.
+        static void CheckVariables(float value)
+        {
+            NativeCpuParticleSnapshot[] Cpu(string system, uint expected)
+            {
+                var id = new NativeSignal(system).Id;
+                Require(effect.InspectCpuParticleCount(id, out var count) == NativeResult.Ok && count == expected, $"{expected} CPU particles with a variable are alive ({count}).");
+                return Enumerable.Range(0, (int)count).Select(index =>
+                {
+                    Require(effect.InspectCpuParticle(id, (uint)index, out var particle) == NativeResult.Ok, "Read a CPU particle.");
+                    return particle;
+                }).ToArray();
+            }
+            var gpu = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>().Single();
+            var particles = new LiberaGpuParticle[gpu.Capacity];
+            gpu.ReadbackForDiagnostics(particles);
+            var seen = Cpu(effectSystem, 1).Select(p => (float)p.ColorR).Concat(Cpu(cpuSystem, 16).Select(p => (float)p.ColorB))
+                .Concat(particles.Where(p => p.Alive).Select(p => p.Color.z)).ToArray();
+            report += $"variables in frame {Time.frameCount - startFrame}: Effect Graph {seen[0]:F6}, CPU {seen[1]:F6}, GPU {seen[seen.Length - 1]:F6}, {seen.Length} in all\n";
+            Require(seen.Length == 33 && seen.All(one => Math.Abs(one - value) < 1e-4f), $"The variables of the Effect Graph, 16 CPU and 16 GPU particles are {value}: {string.Join(" ", seen)}");
         }
 
         static void Set(object target, string name, object value) =>

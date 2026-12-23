@@ -4476,6 +4476,7 @@
       "summary": "The standard modules (#170) as Graph Groups in the kernels of GPU particles, with the CPU's values (#175, #360); the GpuStandardModules sample compares a CPU row and a GPU row in every engine.",
       "paths": [
         "Editor/Services/Samples/ParticleSamples.GpuModules.cs",
+        "Editor/Services/Samples/ParticleSamples.GpuModulesVariables.cs",
         "Editor/Assets/Samples/GpuStandardModules.lfxproj",
         "Tests/GpuModuleTests.cs",
         "Tests/StandardModuleKernelTests.cs",
