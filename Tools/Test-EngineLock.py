@@ -47,7 +47,7 @@ def module(folder: Path, other: subprocess.Popen) -> None:
     check(names(folder) == [], 'both are given back')
     with locks.compiling('Unreal plugin', unreal=True, exclusive=True), locks.compiling('a step', unreal=True), \
             engine_lock.EngineLocks(say=said.append).compiling('another step', unreal=True):
-        check(names(folder) == ['compile.lock', 'compile.slot2.lock', 'unreal-build.lock'], f'every compile slot, and steps of the build share them: {names(folder)}')
+        check(names(folder) == ['compile.lock', 'compile.slot2.lock', 'compile.slot4.lock', 'unreal-build.lock'], f'every compile slot, and steps of the build share them: {names(folder)}')
     check(names(folder) == [] and not list(folder.glob('*.ticket')), f'nothing is left: {sorted(folder.iterdir())}')
     for given, wanted in (('', 'compile=3'), ('unity=1,compile=4', 'unity=1,compile=4,compile=5'), ('compile=8', 'compile=8,compile=8')):
         os.environ['LIBERAFX_ENGINE_SLOTS'] = given
@@ -85,6 +85,15 @@ def module(folder: Path, other: subprocess.Popen) -> None:
     engine_lock._sleep = lambda seconds: None
     born = processes.started_at(other.pid)
     foreign = json.dumps({'pid': other.pid, 'processStart': engine_lock._iso(born), 'purpose': 'other job', 'started': 'then'})
+    # The slot for spare memory. A step with an older copy finds it by the number of slots, which is as before when the job ends.
+    for path in (folder / 'compile.lock', folder / 'compile.slot2.lock'):
+        path.write_text(foreign)
+    (folder / 'compile.room').write_text('0')
+    with locks.compiling('Godot plugin'):
+        check(engine_lock.slot_count('compile') == 4 and 'compile.slot4.lock' in names(folder), f'the third compile has slot 4: {names(folder)}')
+    check('LIBERAFX_ENGINE_SLOTS' not in os.environ and 'compile.slot4.lock' not in names(folder), 'both are given back')
+    for path in folder.glob('compile*'):
+        path.unlink()
     (folder / 'unity.lock').write_text(foreign)
     log = folder / 'waits.jsonl'
     os.environ['LIBERAFX_LOCK_WAIT_LOG'] = str(log)

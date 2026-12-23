@@ -110,6 +110,8 @@ class Holder:
             engine_lock.without_ticket = lambda: [job for job in real() if str(self.marker.parent) in job[1]]
             if self.spec['lock'].endswith('-extra'):
                 os.environ['LIBERAFX_ENGINE_SLOTS'] = 'compile=3'
+            if self.spec['lock'].endswith('-older'):
+                engine_lock.ROOM_SLOT = 1   # as a copy that knows nothing of slot 4
             if self.spec['lock'].endswith('-first'):
                 os.environ |= engine_lock.compiles_first()
             self.compiling = locks.compiling(self.spec['purpose'], unreal='-unreal' in self.spec['lock'])
@@ -184,9 +186,13 @@ class Case:
         self.label = name if mix == 'new' else f'{name}, {mix}'
         self.markers = folder / 'markers'
         self.markers.mkdir(parents=True)
+        self.room(1_000_000)   # no case depends on the memory of this machine
         self.failures: list[str] = []
         self.running: dict[str, subprocess.Popen] = {}
         self.made = 0
+
+    def room(self, gigabytes: int) -> None:
+        (self.folder / 'compile.room').write_text(str(gigabytes))
 
     # --- Holders -----------------------------------------------------------------------------------------
     def command(self, name: str, lock: str, kind: str = '', child: list[str] | None = None, wait_go: bool = False,
@@ -645,6 +651,49 @@ def extra(case: Case) -> None:
     case.wait_holds('extra3', 'the third slot after the CI')
 
 
+def room(case: Case) -> None:
+    # One compile more than usual while there is memory, in a slot that is not the CI's.
+    for name in ('agent1', 'agent2'):
+        case.start(name, 'compiling', kind='new')
+        case.wait_holds(name, 'the first two compiles')
+    # An older copy counts two slots. It waits longest, and still nobody waits for it in the slot that it does not know.
+    test = os.getpid()
+    older = case.folder / f'compile.1.s2.{test}.{round(processes.start_time(test) * 1000)}.ticket'
+    older.touch()
+    os.utime(older, (time.time() + 3600,) * 2)
+    waiters = ['agent3', 'agent4', 'agent5']
+    for name in waiters:
+        case.start(name, 'compiling', kind='new')
+        case.wait_ticket('compile', name)
+    case.stays('agent3', 'A third compile ran without memory for it.')
+    case.suspend('agent3')
+    case.room(0)
+    case.stays('agent4', 'A job took the slot for spare memory out of turn.')
+    case.resume('agent3')
+    case.wait_holds('agent3', 'the job that waits longest to get the slot for spare memory')
+    if not case.is_locked_by('compile.slot4', 'agent3'):
+        case.failures.append(f'[{case.label}] The slot for spare memory is not slot 4.')
+    case.stays('agent4', 'Four agents compiled.')
+    case.start('ci', 'compiling-first', kind='new')
+    case.wait_holds('ci', "the CI in its own slot beside the agents' three")
+    if not case.is_locked_by('compile.slot3', 'ci'):
+        case.failures.append(f'[{case.label}] The CI is not in slot 3.')
+    # Less memory again: the slot stays empty, and the two others go on in order.
+    case.room(1_000_000)
+    case.stop('agent3')
+    case.stays('agent4', 'The slot for spare memory was given without memory.')
+    older.unlink()
+    case.stop('agent1')
+    case.wait_holds('agent4', 'the next job in a usual slot')
+    case.stays('agent5', 'A job took a slot out of turn.')
+    # A step of the job in slot 4 finds its parent, also with a copy that counts slots without knowing this one.
+    case.stop('agent5')
+    case.room(0)
+    case.start('job', 'compiling', kind='new', child=case.command('step', 'compiling-older', kind='new'))
+    case.wait_holds('job', 'a job in the slot for spare memory')
+    case.wait_holds('step', 'a step of that job')
+
+
 def order(case: Case) -> None:
     # Who waits longest is next. The waiters are new in every mix; in the mixed ones two older copies, which know no tickets, wait too.
     case.start('running', 'godot')
@@ -704,7 +753,7 @@ def tickets(case: Case) -> None:
     case.wait_lock('unity.wait', 'exclusive', 'the exclusive job to have its turn')
 
 
-CASES = {case.__name__: case for case in (order, tickets, compiling, together, first, extra, slots, keep, measure, step, drain, race, stale, release)}
+CASES = {case.__name__: case for case in (order, tickets, compiling, together, first, extra, room, slots, keep, measure, step, drain, race, stale, release)}
 
 
 def main() -> int:
