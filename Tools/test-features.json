@@ -6077,13 +6077,14 @@
         "Tests/McpParameterTests.cs",
         "Tests/ProjectFileMcpTests.cs",
         "Tests/PreviewAssetMcpTests.cs",
+        "Tests/McpToolContractTests.cs",
         "Tests/OperatorSkillTests.cs",
         "Tests/UnrealPeerMcpTests.cs"
       ],
       "dependsOn": ["graph-editor", "project-files"],
       "ui": ["--operator-skill"],
       "tests": {
-        "dotnet": ["--mcp-project-files", "--operator-skill", "--mcp-authoring-transitions", "--runtime-integration", "--editor-checks"]
+        "dotnet": ["--mcp-tool-contract", "--mcp-project-files", "--operator-skill", "--mcp-authoring-transitions", "--runtime-integration", "--editor-checks"]
       },
       "smoke": {
         "dotnet": ["--mcp-project-files"]

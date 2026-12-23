@@ -77,6 +77,7 @@ public sealed class McpHost
             mcp.WithTools<DependencyMcpTools>();
             mcp.WithTools<SharedPointMcpTools>();
             mcp.WithTools<MaterialParameterMcpTools>();
+            mcp.WithTools<GlobalGameIoMcpTools>();
             mcp.WithTools<LibraryMcpTools>();
         }
 

@@ -1013,6 +1013,12 @@ internal static class Program
             ChatGraphReferenceTests.Run();
             return;
         }
+        if (args is ["--mcp-tool-contract"])
+        {
+            InitializeIsolatedUi();
+            McpToolContractTests.Run();
+            return;
+        }
         if (args is ["--mcp-project-files"])
         {
             InitializeIsolatedUi();
