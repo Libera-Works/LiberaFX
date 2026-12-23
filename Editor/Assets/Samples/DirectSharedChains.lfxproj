@@ -12,8 +12,8 @@
       "Id": "0832a00f-1171-4b50-91e6-bc4d54a261d6",
       "Name": "Every chain",
       "Kind": "DirectDraw",
-      "X": 349,
-      "Y": 120,
+      "X": 0,
+      "Y": 0,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -231,7 +231,7 @@
       "Id": "f4cfc950-848e-4e22-8939-d7bf1b9afa41",
       "Name": "Sample guide",
       "Kind": "Comment",
-      "X": 832,
+      "X": 483.8,
       "Y": 0,
       "Curve": null,
       "ChildGraph": null,
@@ -262,7 +262,7 @@
       "Name": "Attribute Graph",
       "Kind": "AttributeLayer",
       "X": 0,
-      "Y": 0,
+      "Y": 214,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -424,7 +424,7 @@
       "Name": "World Topology",
       "Kind": "TopologyLayer",
       "X": 0,
-      "Y": 276,
+      "Y": 352,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -536,7 +536,7 @@
       "Name": "World Field",
       "Kind": "FieldLayer",
       "X": 0,
-      "Y": 414,
+      "Y": 490,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -614,41 +614,20 @@
       "IsPolymorphic": false,
       "GroupOverrides": null,
       "SignalKeys": null
-    },
-    {
-      "Id": "7323ecfa-1739-5c49-4fa4-c19dc2cc0fa0",
-      "Name": "Owner Matrix",
-      "Kind": "OwnerMatrix",
-      "X": 0,
-      "Y": 138,
-      "Curve": null,
-      "ChildGraph": null,
-      "Parameters": null,
-      "GroupAsset": null,
-      "IsPolymorphic": false,
-      "GroupOverrides": null,
-      "SignalKeys": null
     }
   ],
-  "Connections": [
-    {
-      "SourceNodeId": "7323ecfa-1739-5c49-4fa4-c19dc2cc0fa0",
-      "TargetNodeId": "0832a00f-1171-4b50-91e6-bc4d54a261d6",
-      "TargetPortId": "drawMatrix",
-      "SourcePortId": "value"
-    }
-  ],
+  "Connections": [],
   "History": {
-    "RootId": "2c56ba44-2371-43c8-b467-5a2aa4e8d8c6",
-    "CurrentNodeId": "2c56ba44-2371-43c8-b467-5a2aa4e8d8c6",
-    "TimelineRevisionId": "4740ff41-c977-4e76-bdf5-5d00af6f3e12",
+    "RootId": "30cde5ce-859d-48ba-a8ca-803baca424e6",
+    "CurrentNodeId": "30cde5ce-859d-48ba-a8ca-803baca424e6",
+    "TimelineRevisionId": "b1787306-00c9-43a4-bf4c-d244c21a26b0",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "2c56ba44-2371-43c8-b467-5a2aa4e8d8c6",
+        "Id": "30cde5ce-859d-48ba-a8ca-803baca424e6",
         "ParentId": null,
         "PreferredChildId": null,
-        "Description": "DirectSharedChains",
+        "Description": "Start",
         "BranchName": "Main",
         "IsPinned": false,
         "State": {
@@ -657,8 +636,8 @@
               "Id": "0832a00f-1171-4b50-91e6-bc4d54a261d6",
               "Kind": "DirectDraw",
               "Name": "Every chain",
-              "X": 349,
-              "Y": 120,
+              "X": 0,
+              "Y": 0,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -879,7 +858,7 @@
               "Id": "f4cfc950-848e-4e22-8939-d7bf1b9afa41",
               "Kind": "Comment",
               "Name": "Sample guide",
-              "X": 832,
+              "X": 483.8,
               "Y": 0,
               "PortType": "Comment",
               "PortCategory": "Parameter",
@@ -913,7 +892,7 @@
               "Kind": "AttributeLayer",
               "Name": "Attribute Graph",
               "X": 0,
-              "Y": 0,
+              "Y": 214,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -1078,7 +1057,7 @@
               "Kind": "TopologyLayer",
               "Name": "World Topology",
               "X": 0,
-              "Y": 276,
+              "Y": 352,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -1193,7 +1172,7 @@
               "Kind": "FieldLayer",
               "Name": "World Field",
               "X": 0,
-              "Y": 414,
+              "Y": 490,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -1274,33 +1253,9 @@
               "GroupOverrides": null,
               "SignalKeys": null,
               "KindDomain": "Cpu"
-            },
-            {
-              "Id": "7323ecfa-1739-5c49-4fa4-c19dc2cc0fa0",
-              "Kind": "OwnerMatrix",
-              "Name": "Owner Matrix",
-              "X": 0,
-              "Y": 138,
-              "PortType": "Matrix",
-              "PortCategory": "Parameter",
-              "Curve": null,
-              "ChildGraph": null,
-              "Parameters": null,
-              "GroupAsset": null,
-              "IsPolymorphic": false,
-              "GroupOverrides": null,
-              "SignalKeys": null,
-              "KindDomain": "Cpu"
             }
           ],
-          "Connections": [
-            {
-              "SourceNodeId": "7323ecfa-1739-5c49-4fa4-c19dc2cc0fa0",
-              "TargetNodeId": "0832a00f-1171-4b50-91e6-bc4d54a261d6",
-              "TargetPortId": "drawMatrix",
-              "SourcePortId": "value"
-            }
-          ],
+          "Connections": [],
           "ExposedItems": null,
           "AutoDestroyWhenIdle": true,
           "WarmupTime": 0,
@@ -1330,6 +1285,13 @@
   "SortGroups": null,
   "LodLevels": null,
   "RenderView": null,
-  "AssetId": null,
-  "Dependencies": null
+  "AssetId": "4f1f1d77-bbb9-41d4-beaa-99c08f261491",
+  "Dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [],
+    "EngineAssets": []
+  }
 }

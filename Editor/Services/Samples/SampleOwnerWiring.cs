@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Services.Samples;
@@ -9,7 +10,7 @@ namespace LiberaFx.Services.Samples;
 /// Each scope that holds an unplaced system gets one Owner Matrix: particle systems emit from it in world
 /// space (Emitter Matrix), so World Fields and topologies see world positions; fluids and Direct Draws,
 /// which have no emitter, are placed by it (Draw Matrix), except a Direct Draw that draws only ◆ topologies of particle
-/// systems, whose points are already in effect world (#286: one Draw Matrix per point, the drawer's). A Spawnable Group whose instances sit at the owner is anchored by
+/// systems or of shared points, which are already in effect world (#286: one Draw Matrix per point, the drawer's). A Spawnable Group whose instances sit at the owner is anchored by
 /// it too (#262 Instance Matrix pin: LOD distance, sort point, bounds centre). Pins that are already wired are left alone,
 /// so a sample whose instances start elsewhere (a hit position, a burst centre) wires its own anchor first.
 /// Fluids and Flow Map Fields are authored in a scope graph for brevity and moved into that scope's Local Field graph
@@ -30,10 +31,11 @@ public static class SampleOwnerWiring
         return Scope(graph, sample, WorldTopologies(graph));
     }
 
-    // #286: one Draw Matrix per point, the drawer's. The ◆ topologies built only from particle systems: their points are
-    // already in effect world (the particles emit from the Owner Matrix), so a Direct Draw that draws only these keeps its
-    // Draw Matrix unconnected, or the owner would apply twice. A ◆ of Point Sets, Point Lists, History or Fields is
-    // placed by the Owner Matrix like any other Direct Draw.
+    // #286: one Draw Matrix per point, the drawer's. The ◆ topologies built only from particle systems and from the points
+    // that others share: these are already in effect world (the particles emit from the Owner Matrix, shared points are where
+    // their publishers are), so a Direct Draw that draws only these keeps its Draw Matrix unconnected, or the owner would
+    // apply twice. A ◆ of other Point Sets, Point Lists, History or Fields is placed by the Owner Matrix like any other
+    // Direct Draw.
     private static HashSet<string> WorldTopologies(GraphSnapshot root)
     {
         static IEnumerable<GraphNodeSnapshot> All(GraphSnapshot graph) =>
@@ -42,6 +44,7 @@ public static class SampleOwnerWiring
         var particles = nodes.Where(node => TopologyLayer.IsParticleProducer(node.Kind) || TopologyLayer.IsGpuParticleProducer(node.Kind))
             .Select(node => TopologyLayer.Text(node, TopologyLayer.ProducerParameter)).Where(name => name.Length > 0)
             .ToHashSet(StringComparer.Ordinal);
+        particles.UnionWith(SharedSets(root));
         // A particle's own Topology Graph: its Sources are the particle itself.
         var names = nodes.Where(node => node.Kind == GraphLayers.ParticleTopologyKind)
             .SelectMany(node => node.ChildGraph?.Nodes ?? []).Where(node => node.Kind == TopologyLayer.OutputKind)
@@ -59,6 +62,22 @@ public static class SampleOwnerWiring
             names.Add(TopologyLayer.Text(output, TopologyLayer.OutputParameter));
         names.Remove("");
         return names;
+    }
+
+    // The Point Sets made of nothing but shared points (External Points, source Shared).
+    private static IEnumerable<string> SharedSets(GraphSnapshot root)
+    {
+        if (GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is not { } graph) return [];
+        var byId = graph.Nodes.ToDictionary(node => node.Id);
+        bool Shared(Guid id, HashSet<Guid> seen)
+        {
+            if (!seen.Add(id) || !byId.TryGetValue(id, out var node)) return true;
+            if (node.Kind.Value == PointSetTable.ExternalPointsKind) return PointSetTable.IsShared(node);
+            var inputs = graph.Connections.Where(edge => edge.TargetNodeId == id).ToArray();
+            return inputs.Length > 0 && inputs.All(edge => Shared(edge.SourceNodeId, seen));
+        }
+        return graph.Nodes.Where(node => node.Kind.Value == PointSetTable.OutputKind && Shared(node.Id, [])).Select(PointSetTable.OutputName)
+            .Where(name => name.Length > 0);
     }
 
     private static bool DrawsWorldPointsOnly(GraphNodeSnapshot node, HashSet<string> world) =>

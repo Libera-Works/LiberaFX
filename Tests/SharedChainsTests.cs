@@ -30,6 +30,7 @@ internal static class SharedChainsTests
             Compile(graph);
             Editor(graph);
             Hang(library, graph);
+            Owned(library, graph);
         }
         finally
         {
@@ -93,6 +94,36 @@ internal static class SharedChainsTests
         Require(windy.Strips().Length == 2 && windy.Chain(1).Length == 0, "A lamp that goes takes its line with it at once.");
     }
 
+    // #396: wherever its owner stands, and after it was moved and turned, each line is drawn from its lamp: the points are in
+    // the world already, so nothing places them again.
+    private static void Owned(nint library, GraphSnapshot graph)
+    {
+        double[] start = [0, 0, 1, 40, 0, 1, 0, 2, -1, 0, 0, -30], moved = [0, -1, 0, 55, 1, 0, 0, 7, 0, 0, 1, -12];
+        foreach (var (owner, off) in Off(graph))
+            Require(off < 1e-3, $"A chain is drawn {off:0.###} m from its lamp {(owner == start ? "at the start" : "after its owner was moved and turned")}.");
+        // The check sees it: with the owner's matrix on the Draw Matrix they go away from the lamps with the owner.
+        var node = FinishFixtures.Node(OwnerMatrixLowering.KindName);
+        var draw = graph.Nodes.Single(item => DirectDrawSchema.IsNode(item.Kind));
+        Require(Off(graph with { Nodes = [.. graph.Nodes, node], Connections = [.. graph.Connections, new(node.Id, draw.Id, "drawMatrix", "value")] })[^1].Off > 1,
+            "Chains placed by their owner must be away from their lamps.");
+
+        // How far the worst line is drawn from its lamp.
+        (double[] Owner, double Off)[] Off(GraphSnapshot effect)
+        {
+            using var scene = new Scene(library, effect);
+            scene.Own(start);
+            for (var lamp = 0; lamp < Hooks.Length; ++lamp) scene.Publish(lamp, Hooks[lamp]);
+            return new[] { start, moved }.Select(owner =>
+            {
+                scene.Own(owner);
+                scene.Advance(30);
+                var tops = scene.DrawnTops();
+                Require(tops.Length == Hooks.Length, $"{tops.Length} lines are drawn.");
+                return (owner, Hooks.Max(hook => tops.Min(top => Distance(top, hook))));
+            }).ToArray();
+        }
+    }
+
     // One effect in a shared effect world; the lamps publish in Libera's own axes and metres, from the hook down.
     private sealed class Scene : IDisposable
     {
@@ -104,16 +135,31 @@ internal static class SharedChainsTests
         private readonly Freeze _freeze;
         private readonly Release _release;
         private readonly WorldRelease _worldRelease;
+        private readonly SetOwner _own;
+        private readonly RootValue _value;
+        private readonly GetOrigin _origin;
+        private const int NodeNotFound = 8;
+        private readonly Guid[] _drawRows;
         private int _frame;
 
         public Scene(nint library, GraphSnapshot graph)
         {
             T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
-            var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
+            var package = SpawnableGroupPackage.Compile(graph);
+            var bytes = SpawnableGroupPackageBinary.Serialize(package);
+            using (var scene = System.Text.Json.JsonDocument.Parse(package.RootRenderConfiguration))
+            {
+                var ribbon = scene.RootElement.GetProperty("cpuParticles").EnumerateArray().Single(node => node.TryGetProperty("ribbon", out _));
+                _drawRows = ribbon.GetProperty("drawMatrixRowNodeIds") is { ValueKind: System.Text.Json.JsonValueKind.Array } rows
+                    ? [.. rows.EnumerateArray().Select(row => row.GetGuid())] : [];
+            }
             // The Constraint's own links are ◆ Chains joined over the set: the lines the ribbon draws.
             var sets = PointSetTable.Extract(graph).Sets;
             _lines = (uint)sets.Select((set, index) => (set, index))
                 .Single(item => item.set.Name == CpuParticleCompilation.ConstraintPointSetName(ParticleSamples.SharedChainsTopology, 0)).index;
+            _own = Export<SetOwner>("libera_spawnable_host_set_owner_matrix");
+            _origin = Export<GetOrigin>("libera_spawnable_host_get_origin");
+            _value = Export<RootValue>("libera_spawnable_host_root_value");
             _advance = Export<WorldAdvance>("libera_effect_world_advance");
             _publish = Export<SetSharedPoints>("libera_effect_world_set_shared_points");
             _remove = Export<RemovePublisher>("libera_effect_world_remove_shared_point_publisher");
@@ -160,6 +206,27 @@ internal static class SharedChainsTests
             return strips.Select(strip => strip.Select(point => new double[] { values[point * 12], values[point * 12 + 1], values[point * 12 + 2] }).ToArray()).ToArray();
         }
 
+        // An effect that reads nothing of its owner says so (node not found) and stands at the world's origin.
+        public void Own(double[] rows)
+        {
+            if (_own(_host, rows) is var result && result != NodeNotFound) Check(result);
+        }
+
+        // The first point of each line where an engine draws it: the Direct Draw's Draw Matrix, counted from the effect's origin.
+        public double[][] DrawnTops()
+        {
+            var origin = new double[3];
+            Check(_origin(_host, origin, null, out _));
+            // A draw without a Draw Matrix has no rows: the points are where they are.
+            double[][] rows = _drawRows.Length == 0 ? [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] : [.. _drawRows.Take(3).Select(id =>
+            {
+                Check(_value(_host, id.ToByteArray(true), out var value));
+                return new[] { value.X, value.Y, value.Z, value.W };
+            })];
+            return Strips().Select(strip => rows.Select((row, axis) =>
+                row[0] * strip[0][0] + row[1] * strip[0][1] + row[2] * strip[0][2] + row[3] + origin[axis]).ToArray()).ToArray();
+        }
+
         // Lamp `lamp`'s line: the one that starts at its hook (it may have moved by a little).
         public double[][] Chain(int lamp) => Strips().SingleOrDefault(strip => Distance(strip[0], Hooks[lamp]) < .5) ?? [];
 
@@ -173,6 +240,10 @@ internal static class SharedChainsTests
     private static void Check(int result) => Require(result == 0, "Native shared chains operation failed: " + result);
 
     [StructLayout(LayoutKind.Sequential)] private struct Basis { public int AxisX, AxisY, AxisZ; public double UnitsPerMetre; }
+    [StructLayout(LayoutKind.Sequential, Pack = 8)] private struct HostValue { public double X, Y, Z, W; public uint Width, Reserved; }
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetOwner(ulong host, double[] rows);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GetOrigin(ulong host, [Out] double[] effect, [Out] double[]? hostPosition, out uint isFixed);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int RootValue(ulong host, byte[] node, out HostValue value);
     [StructLayout(LayoutKind.Sequential)] private struct Frame { public ulong Host; public double Time, Delta; public int Result; public uint Reserved; }
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
