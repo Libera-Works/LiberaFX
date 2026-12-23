@@ -673,6 +673,13 @@ public static partial class ParticleSamples
             _nodes[^1] = ProceduralGraph.WithRecipe(_nodes[^1] with { ChildGraph = null }, recipe, ownStages: false);
             return id;
         }
+        // The same for a large picture that is divided into blocks.
+        public Guid AddProcedural(string kind, string name, (ProceduralRecipe Recipe, PictureSteps Steps) picture)
+        {
+            var id = AddProcedural(kind, name, picture.Recipe);
+            _nodes[^1] = picture.Steps.Framed(_nodes[^1]);
+            return id;
+        }
         // #170: a standard module with its settings as Group instance values.
         public LiberaFx.Services.Assets.StandardModuleInstance Module(Guid moduleId, string? name, params (string Setting, object Value)[] settings)
         {

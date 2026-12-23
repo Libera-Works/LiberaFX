@@ -214,12 +214,12 @@ internal static class PictureNodeTests
             Select(Ramp);
             var editor = Find<PictureNodeEditor>();
             var before = PictureColorRamp.Read(Now(Ramp));
-            Require(before.Length == 7, "The flame has seven keys.");
+            Require(before.Length == 9, "The flame has nine keys.");
             Save("ramp");
             editor.SelectedKey = 2;
             Find<Button>("RampAdd").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Pump(window);
-            Require(PictureColorRamp.Read(Now(Ramp)).Length == 8 && ReferenceEquals(editor, Find<PictureNodeEditor>()) && editor.SelectedKey == 3, "The card adds a key and keeps its control and the new key selected.");
+            Require(PictureColorRamp.Read(Now(Ramp)).Length == before.Length + 1 && ReferenceEquals(editor, Find<PictureNodeEditor>()) && editor.SelectedKey == 3, "The card adds a key and keeps its control and the new key selected.");
             Find<ComboBox>("RampInterpolation").SelectedIndex = (int)ColorRampInterpolation.Step;
             Pump(window);
             Require(Now(Ramp).Mode == 2, "The card sets Step.");
@@ -296,19 +296,19 @@ internal static class PictureNodeTests
             Pump(window);
             if (picture is not null) Capture(window, picture + "-ramp.png");
             var editor = host.GetVisualDescendants().OfType<PictureNodeEditor>().Single();
-            Require(PictureColorRamp.Read(Now()).Length == 5, "Toon has five keys.");
+            Require(PictureColorRamp.Read(Now()).Length == 10, "Toon has ten keys.");
             Require(host.GetVisualDescendants().OfType<ComboBox>().Count(box => box.Name == "RampInterpolation") == 1 &&
                 node.InlineParameters.All(parameter => parameter.Id != "between"), "The Inspector shows the choice between keys once.");
-            editor.SelectedKey = 4;
+            editor.SelectedKey = 9;
             host.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "RampRemove").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Pump(window);
             var keys = PictureColorRamp.Read(Now());
-            Require(keys.Length == 4 && Now().Values[9] == keys[^1].Position, "Without the last key, the one before is the end.");
-            Require(graph.History.Undo() && PictureColorRamp.Read(Now()).Length == 5, "It is one undo step.");
+            Require(keys.Length == 9 && Now().Values[9] == keys[^1].Position, "Without the last key, the one before is the end.");
+            Require(graph.History.Undo() && PictureColorRamp.Read(Now()).Length == 10, "It is one undo step.");
             Pump(window);
             editor = host.GetVisualDescendants().OfType<PictureNodeEditor>().Single();
-            editor.SelectedKey = 4;
-            Require(editor.SelectedKey == 4, "The control follows Undo.");
+            editor.SelectedKey = 9;
+            Require(editor.SelectedKey == 9, "The control follows Undo.");
         }, 420, 700);
     }
 

@@ -1,5 +1,6 @@
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Project;
 
 namespace LiberaFx.Services.Samples;
 
@@ -7,6 +8,35 @@ namespace LiberaFx.Services.Samples;
 internal sealed class PictureSteps(byte look)
 {
     private readonly List<ProceduralPixelOperation> operations = [];
+    private readonly List<(int First, string Title, string Text)> blocks = [];
+
+    /// <summary>From here on, new steps belong to this block: a comment frame in the graph (<see cref="Framed"/>).</summary>
+    public void Block(string title, string text) => blocks.Add((operations.Count, title, text));
+
+    /// <summary>
+    /// The node of these steps with its graph in blocks (#358), side by side from left to right. A graph of a picture has no named
+    /// reroutes, so the values go from block to block by wire; each step only reads earlier ones, so every wire goes to the right.
+    /// </summary>
+    public GraphNodeSnapshot Framed(GraphNodeSnapshot node)
+    {
+        if (blocks.Count == 0) return node;
+        var graph = node.ChildGraph!;
+        var definition = GraphNodeDefinition.Find(GraphNodeKind.Comment)!;
+        var comments = blocks.Select(block => new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, block.Title, 0, 0, definition.PortType, definition.PortCategory,
+            Parameters: [new("text", "string", System.Text.Json.JsonSerializer.SerializeToElement(block.Text))])).ToArray();
+        // The nodes stand in the order of the steps, and the Result is the last one.
+        var frames = graph.Nodes.Select((item, at) => (item.Id, Frame: comments[Math.Max(0, blocks.FindLastIndex(block => block.First <= at))].Id)).ToDictionary(item => item.Id, item => item.Frame);
+        var nodes = SnapshotLayout.Arrange([.. graph.Nodes, .. comments], graph.Connections, frames);
+        var left = 0d;
+        foreach (var comment in comments)
+        {
+            var frame = nodes.Single(item => item.Id == comment.Id);
+            var (x, y) = (left - frame.X, -frame.Y);
+            nodes = [.. nodes.Select(item => item.Id == frame.Id || frames.GetValueOrDefault(item.Id) == frame.Id ? item with { X = item.X + x, Y = item.Y + y } : item)];
+            left += frame.Parameters!.Single(value => value.Id == "width").Value.GetDouble() + 120;
+        }
+        return node with { ChildGraph = graph with { Nodes = nodes } };
+    }
 
     public uint Add(uint kind, string name, uint[] inputs, float[]? values = null, string? mode = null, uint seed = 1, GpuCurveData? curve = null)
     {
@@ -44,6 +74,10 @@ internal sealed class PictureSteps(byte look)
     /// <summary>Straight lines between the points; `steps`: the value of a point holds until the next one.</summary>
     public uint Lines(string name, uint input, bool steps, params (double In, double Out)[] keys) => Add(ProceduralResourceSchema.CurveKind, name, [input],
         curve: new() { Keys = [.. keys.Select(key => new GpuCurveKey(key.In, key.Out, Interpolation: steps ? 2 : 1))] });
+
+    /// <summary>The value again from 0 to 1 in each whole step: the place inside one of several tiles.</summary>
+    public uint Again(string name, uint input) => Add(ProceduralResourceSchema.CurveKind, name, [input], mode: "repeat",
+        curve: new() { Keys = [new(0, 0, Interpolation: 1), new(1, 1, Interpolation: 1)] });
 
     /// <summary>A texture that a material reads at a place of its own.</summary>
     public uint Texture(string name, uint uv, int slot = 0) => Add(30, name, [uv], [slot]);

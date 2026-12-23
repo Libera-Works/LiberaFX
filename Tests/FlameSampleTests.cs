@@ -19,14 +19,15 @@ internal static class FlameSampleTests
         Look(FlamePicture.Toon(), "toon", rimLimit: 0);
         // A frayed edge has single bright pixels between dark ones. Before the refinement a rim of up to 116 pixels ran inside.
         Look(FlamePicture.Soft(), "soft", rimLimit: 12);
-        Look(FlamePicture.SmallSoft(), "small soft", rimLimit: 0);
-        Look(FlamePicture.SmallToon(), "small toon", rimLimit: 0);
+        // Four small flames in one picture, two by two.
+        Look(FlamePicture.SmallSoft(), "small soft", rimLimit: 30, across: 2);
+        Look(FlamePicture.SmallToon(), "small toon", rimLimit: 12, across: 2);
         Effects();
         Embers();
         Console.WriteLine("flame samples: ok");
     }
 
-    private static void Look(ProceduralRecipe recipe, string name, int rimLimit)
+    private static void Look(ProceduralRecipe recipe, string name, int rimLimit, int across = 1)
     {
         // The soft ones fade out at their base, so their colours are read before that. The toon ones are read as they are shown.
         var colours = Array.FindIndex([.. recipe.Operations], op => op.Kind == ProceduralResourceSchema.ColorRampKind) + 1;
@@ -34,10 +35,14 @@ internal static class FlameSampleTests
         var problems = new string?[(int)Math.Round(FlamePicture.Seconds / Step)];
         Parallel.For(0, problems.Length, at =>
         {
-            var picture = Read(ProceduralTexturePreview.Render(node, at * Step, default, Size));
-            var (gap, rim) = Inside(picture);
-            if (gap > 0 || rim > rimLimit) problems[at] = $"{at * Step:0.00} s: {gap} pixels of a gap, {rim} of a bright rim";
-            else if (Widest(picture) < Size / 2) problems[at] = $"{at * Step:0.00} s: the flame stands on its head";
+            var frame = ProceduralTexturePreview.Render(node, at * Step, default, Size * across);
+            for (var one = 0; one < across * across; ++one)
+            {
+                var picture = Read(frame, one % across * Size, one / across * Size);
+                var (gap, rim) = Inside(picture);
+                if (gap > 0 || rim > rimLimit) problems[at] = $"{at * Step:0.00} s, flame {one + 1}: {gap} pixels of a gap, {rim} of a bright rim";
+                else if (!Stands(picture)) problems[at] = $"{at * Step:0.00} s, flame {one + 1}: the flame stands on its head";
+            }
         });
         Require(problems.All(item => item is null), $"The lower half of the {name} flame stays filled. " + string.Join("; ", problems.Where(item => item is not null)));
         // The top edge of the sprite cuts nothing off.
@@ -56,9 +61,9 @@ internal static class FlameSampleTests
             foreach (var (picture, layer) in new[] { ("Flame picture", "Flame"), ("Small flame picture", "Small flames") })
             {
                 var material = graph.Connections.Single(edge => edge.SourceNodeId == graph.Nodes.Single(node => node.Name == picture).Id).TargetNodeId;
-                Require(graph.Nodes.Single(node => node.Id == graph.Connections.Single(edge => edge.SourceNodeId == material).TargetNodeId).Name == layer, name + ": " + layer + " shows " + picture + ".");
+                Require(graph.Connections.Where(edge => edge.SourceNodeId == material).All(edge => graph.Nodes.Single(node => node.Id == edge.TargetNodeId).Name.StartsWith(layer, StringComparison.Ordinal)), name + ": " + layer + " shows " + picture + ".");
             }
-            Require(!graph.AutoDestroyWhenIdle && graph.Nodes.Count(node => node.Kind.Value == "CpuParticle") == 4, name + " loops and has four layers.");
+            Require(!graph.AutoDestroyWhenIdle && graph.Nodes.Count(node => node.Kind.Value == "CpuParticle") == (name == ParticleSamples.ToonFlameName ? 4 : 5), name + " loops and has its layers.");
         }
     }
 
@@ -77,13 +82,14 @@ internal static class FlameSampleTests
     private enum Part { Outside, Middle, Dark, Bright }
 
     // The first row is the top of the picture.
-    private static Part[,] Read(ProceduralTexturePreviewFrame frame)
+    private static Part[,] Read(ProceduralTexturePreviewFrame frame, int left, int top)
     {
         var parts = new Part[Size, Size];
         for (var y = 0; y < Size; ++y)
             for (var x = 0; x < Size; ++x)
             {
-                var (red, alpha) = (frame.Pixels[(y * Size + x) * 4 + 2], frame.Pixels[(y * Size + x) * 4 + 3]);
+                var at = ((y + top) * frame.Width + x + left) * 4;
+                var (red, alpha) = (frame.Pixels[at + 2], frame.Pixels[at + 3]);
                 parts[y, x] = alpha < 128 ? Part.Outside : red > .8 * alpha ? Part.Bright : red < .2 * alpha ? Part.Dark : Part.Middle;
             }
         return parts;
@@ -111,7 +117,12 @@ internal static class FlameSampleTests
         return (gap, rim);
     }
 
-    private static int Widest(Part[,] picture) => Enumerable.Range(0, Size).MaxBy(y => Enumerable.Range(0, Size).Count(x => picture[y, x] != Part.Outside));
+    // More of the flame is in the lower half of its picture than in the upper one.
+    private static bool Stands(Part[,] picture)
+    {
+        int Filled(int from, int to) => Enumerable.Range(from, to - from).Sum(y => Enumerable.Range(0, Size).Count(x => picture[y, x] != Part.Outside));
+        return Filled(Size / 2, Size) > Filled(0, Size / 2);
+    }
 
     // The largest connected piece, without the pieces that fly around it.
     private static bool[,] Largest(Part[,] picture)

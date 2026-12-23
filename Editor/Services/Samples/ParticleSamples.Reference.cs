@@ -55,6 +55,7 @@ public static partial class ParticleSamples
         public Look Texture { get; init; } = Look.Glow;
         public bool SameAtEveryExposure { get; init; }               // the glow's material ends in Exposure Compensation 1 (#284)
         public ProceduralRecipe? Material { get; init; }             // in place of the Look's texture and material
+        public (double[] Than, bool Nearer)? Side { get; init; }     // shows only what is nearer to the camera than this place, or only the rest
         public Guid? SharedMaterial { get; init; }                   // a material node that several layers use, in place of the others
     }
 
@@ -471,6 +472,7 @@ public static partial class ParticleSamples
         var render = layer.AlongVelocity
             ? RenderGraphPresets.Apply(sprite.Kind, null, RenderGraphPresets.StretchBySpeed)
             : RenderGraphSchema.CreateDefault(sprite.Kind);
+        if (layer.Side is { } side) render = OnOneSide(render, side.Than, side.Nearer);
         var draw = particle.AddChild("CpuParticleSpriteDraw", "CPU Sprite Renderer", render);
         particle.Wire(material, draw, "material", "value");
         var node = root.AddChild("CpuParticle", layer.Name, particle.Graph, ("capacity", "int", layer.Capacity));

@@ -783,9 +783,11 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   and light at 0 s, largest at 0.05 s, empty middle at 0.1 s, body gone at 0.2 s,
   one afterglow until 0.5 s. Change the colours in Color over Life; the fire's are
   in the Color Ramp of its material. Look at them with `libera_preview_pictures`.
-- A flame that burns in one place (#357): start from `DarkFlame` (soft) or
+- A flame of darkness that burns in one place (#357; not a natural fire): start from `DarkFlame` (soft) or
   `ToonFlame` (flat colours). One Procedural Texture draws the flame, a second,
   simpler one the small flames. Change the Color Ramp first: the shape stays.
+  `DarkFlame` has its small flames in two layers with the same settings (behind and
+  in front of the large flame): change both in the same way.
 - To emit from a model or a scan in a file (#115): add a **Point File** node
   (`PointSetFile`) to the Attribute Graph, wire it to a Point Set Output and
   call `libera_point_file` (nodeId, file, up, front, metresPerUnit). OBJ and PLY

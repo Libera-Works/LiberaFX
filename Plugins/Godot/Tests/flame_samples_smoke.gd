@@ -1,7 +1,7 @@
 extends SceneTree
 
 # #357 The samples DarkFlame and ToonFlame, drawn by the preview pictures (liberafx_preview_pictures.gd) over their loop of 3 seconds: in the
-# air and on a floor. The heart of the flame is filled at every time, beside its tip is nothing, and no dashes of the foot stand above it. The pictures are for a person to look at.
+# air, on a floor and from behind (there the small flames in front of the soft flame are the other ones). The heart of the flame is filled at every time, beside its tip is nothing, and no dashes of the foot stand above it. The pictures are for a person to look at.
 
 const FLAMES := ["DarkFlame", "ToonFlame"]
 const TIMES := [0.1, 0.5, 1, 1.5, 2, 2.5, 3.1]
@@ -31,7 +31,7 @@ func run() -> void:
 	if not GDExtensionManager.is_extension_loaded(EXTENSION):
 		if not check(GDExtensionManager.load_extension(EXTENSION) == GDExtensionManager.LOAD_STATUS_OK, "Extension library loaded"):
 			return
-	for place in ["air", "floor"]:
+	for place in ["air", "floor", "behind"]:
 		var pictures: Node = load("res://liberafx_preview_pictures.gd").new()
 		root.add_child(pictures)
 		if place == "floor":
@@ -40,7 +40,7 @@ func run() -> void:
 			var preview := Preview.new()
 			preview.package = FileAccess.get_file_as_bytes("res://" + flame + ".lfxp")
 			var answer: Dictionary = JSON.parse_string(await pictures.reply({"type": "preview_pictures", "requestId": flame, "times": TIMES,
-					"size": SIZE, "seed": 1, "background": [GREY, GREY, GREY], "camera": [0, HEIGHT, -DISTANCE], "target": [0, HEIGHT, 0]}, preview, 1))
+					"size": SIZE, "seed": 1, "background": [GREY, GREY, GREY], "camera": [0, HEIGHT, DISTANCE if place == "behind" else -DISTANCE], "target": [0, HEIGHT, 0]}, preview, 1))
 			if not check(answer["error"] == null, flame + ": " + str(answer["error"])):
 				return
 			for index in TIMES.size():

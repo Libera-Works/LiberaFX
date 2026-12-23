@@ -8,7 +8,9 @@ title: Draw a flame with nodes
 
 > **For:** effect artists who want fire, smoke or energy without a painted texture. You see what **Displace** does, step by step, in a finished effect.
 
-Open `Assets/Samples/DarkFlame.lfxproj` or `Assets/Samples/ToonFlame.lfxproj` and play it. No image was painted for them: a Procedural Texture draws the flame while the effect plays, and sprites show it. Both flames are built in the same way. They differ in their colours, in the fineness of their noise, and at the foot: the soft one fades out, the toon one ends in short tongues.
+Both samples are a **flame of darkness**, not a natural fire: magic with a dark body and a torn violet edge that gives the light. It has no yellow, and it is not hot in the middle. How to make an ordinary fire out of it is [at the end](#make-it-your-own).
+
+Open `Assets/Samples/DarkFlame.lfxproj` or `Assets/Samples/ToonFlame.lfxproj` and play it. No image was painted for them: a Procedural Texture draws the flame while the effect plays, and sprites show it. Both flames are built in the same way. They differ in their colours, in the fineness of their noise, and at the foot: the soft one fades out, the toon one ends in short tongues. The soft one also shows its nearer small flames in front of the large one.
 
 ![The soft flame in the upper row and the toon flame in the lower row, each at four moments](images/flame-picture-looks.png)
 
@@ -24,12 +26,21 @@ Open `Assets/Samples/DarkFlame.lfxproj` or `Assets/Samples/ToonFlame.lfxproj` an
 
 | Layer | What it does |
 | --- | --- |
-| **Glow** | Large, faint sprites that add light behind everything |
+| **Glow** | One large, faint sprite that adds light behind everything |
 | **Small flames** | Small sprites that rise on a ring around its foot |
 | **Flame** | One large sprite that stands still |
+| **Small flames in front** | Only in the soft flame: the same small flames once more, drawn after the large one |
 | **Embers** | Small sparks that rise and drift with a noise |
 
-**Flame** shows the texture *Flame picture*. **Small flames** show a simpler one, *Small flame picture*: one noise instead of three, and no dark core inside a bright rim. The detail of the large picture would shrink to lines and specks there. When you make a flame for small sprites, use fewer **Octaves** and a smaller **Scale**.
+**Flame** shows the texture *Flame picture*. **Small flames** show a simpler one, *Small flame picture*: one noise instead of three, because the detail of the large picture would shrink to lines and specks there. When you make a flame for small sprites, use fewer **Octaves** and a smaller **Scale**.
+
+The small picture holds four different flames, two by two. The material *Small flame material* picks one for each particle by its **Seed**. If all small flames had the same shape, they would look like stickers.
+
+### Small flames in front of the large one {#in-front}
+
+The engine draws the layers one after the other, so a whole layer is either behind the large flame or in front of it. The soft flame therefore has its small flames twice: *Small flames* before the large flame and *Small flames in front* after it. Both layers have the same settings, so their particles are at the same places. Each layer shows only its half: its sprite renderer asks the camera whether a particle is nearer than the large flame, and gives the others the size 0.
+
+To change the small flames, change both layers in the same way. If you want them only behind the large flame, as in the toon flame, delete *Small flames in front* and connect the particle's **Size** directly to the output in the renderer of *Small flames*.
 
 ## How the picture is made
 
@@ -41,10 +52,10 @@ Double-click *Flame picture* and select its steps one after the other, with **Se
 2. **Big clouds** is a **Noise** of the kind **fBm**. A **Scroll UV** before it lets it rise. *Fine wisps* is a second, finer one that rises twice as fast.
 3. **Sway** is a **Displace**: the clouds push the body to the left and right.
 4. **Tongues** is a second Displace: the fine wisps push the result up and down. This makes the flames.
-5. **Frayed flame** adds the wisps and some cells (**Worley F1**) to the brightness, more towards the top. The edges tear.
+5. **Frayed flame** adds the wisps and some cells (**Worley F1**) to the brightness, more towards the top. The edges tear. *Light around it* joins here with **Max**: a wider, soft body that is never as bright as the edge.
 6. **Frayed heart** is a smaller body, moved in the same way.
 7. **Heat** takes the brighter of 5 and 6 with **Max**. The noise can tear the edges now, but never the middle.
-8. **Colours** is a **ColorRamp**. It gives the outermost, coolest part no opacity, then a bright rim, then a dark core. *Fade at the edges* makes the picture empty at the top edge, and lets the soft flame start without a line. In the toon flame, *Short tongues* is one more Displace: it bends the line at which the foot is cut.
+8. **Colours** is a **ColorRamp**. Outside there is no opacity. Then come the light, which only grows towards the edge, the bright edge, and the dark body. Edge and light are one curve, so the light belongs to the edge and shows without bloom. *Fade at the edges* makes the picture empty at the top edge, and lets the soft flame start without a line. In the toon flame, *Short tongues* is one more Displace: it bends the line at which the foot is cut.
 
 ## Use Displace well {#use-displace}
 
@@ -69,8 +80,8 @@ If you change these times, choose them so that the longest is a multiple of the 
 | To get | Change |
 | --- | --- |
 | Another colour | The keys of *Colours*. Keep their positions to keep the shape |
-| An ordinary fire | *Colours* from red at the rim over orange to a bright yellow core, without the dark keys |
-| Flat colours | **Step** in *Colours*, and fewer **Octaves** in both noises so the edges are smooth |
+| An ordinary fire | *Colours* from red at the rim over orange to a bright yellow core, without the dark keys. Do the same in *Small flame picture*, and give **Glow** and **Embers** warm colours |
+| Flat colours | Two keys close to each other in *Colours* for each hard border, as in the toon flame, and fewer **Octaves** in both noises so the edges are smooth |
 | A calmer flame | A smaller **Strength** in *Tongues* |
 | A wider or higher flame | The curves *Side to side* and *Thin upwards* |
 | A faster flame | Half of both times in *Slow rise* and *Fast rise* |
