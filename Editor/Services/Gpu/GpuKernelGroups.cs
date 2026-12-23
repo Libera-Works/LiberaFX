@@ -237,4 +237,25 @@ public static partial class GpuKernelGroups
             GpuGroupCards.GroupOf(node) is { } group ? node with { Attribute = (ids.TryGetValue(group, out var copy) ? copy : group).ToString("D"), GroupPins = node.GroupPins?.Select(pin => Pin(pin)!).ToList() } :
             node.Op == GpuOp.GroupOutput ? node with { Attribute = Pin(node.Attribute) } : node).ToList() }).ToList() };
     }
+
+    /// <summary>
+    /// A GPU Particle whose groups were replaced by another revision of their asset: the wires of its cards follow to the new pins.
+    /// <paramref name="map"/> gets the group, the old pin and whether it is an output; a pin without a new one stays, and compiling names it.
+    /// </summary>
+    internal static GraphNodeSnapshot MapPins(GraphNodeSnapshot node, Func<Guid, string, bool, string?> map)
+    {
+        if (node.Kind != GpuParticleEditorService.Kind || node.ChildGraph?.Nodes.Any(IsGroup) != true) return node;
+        var state = GpuParticleEditorService.ReadState(node);
+        if (!GpuGroupCards.HasAny(state.Program)) return node;
+        KernelGraph Map(KernelGraph kernel)
+        {
+            var groups = GpuGroupCards.Cards(kernel).ToDictionary(item => item.Card.Id, item => item.Group, StringComparer.Ordinal);
+            return kernel with { Nodes = kernel.Nodes.Select(item =>
+                groups.TryGetValue(item.Id, out var group) && item.GroupPins is { } pins
+                    ? item with { GroupPins = pins.Select((pin, index) => item.Inputs[index].Length > 0 ? map(group, pin, false) ?? pin : pin).ToList() } :
+                item.Op == GpuOp.GroupOutput && groups.TryGetValue(item.Inputs[0], out var owner) && IsRead(kernel, item.Id)
+                    ? item with { Attribute = map(owner, item.Attribute!, true) ?? item.Attribute } : item).ToList() };
+        }
+        return GpuParticleEditorService.WithState(node, state with { Program = state.Program with { Kernels = state.Program.Kernels.Select(Map).ToList() } });
+    }
 }

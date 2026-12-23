@@ -81,12 +81,20 @@ public sealed class GroupCompilationResolver(IReadOnlyList<GroupAssetLibrary> li
                 }
                 finally { ancestors.Remove(reference.Id); }
             }
-            else nodes.Add(node with { ChildGraph = ResolveGraph(node.ChildGraph, ancestors, depth + 1) });
+            else
+            {
+                var child = ResolveGraph(node.ChildGraph, ancestors, depth + 1);
+                // #360: the cards of a kernel name the pins of the groups in the GPU Particle's graph.
+                nodes.Add(GpuKernelGroups.MapPins(node with { ChildGraph = child }, (group, pin, output) =>
+                    node.ChildGraph.Nodes.FirstOrDefault(item => item.Id == group) is { } original
+                        ? MapBoundary(original, child.Nodes.First(item => item.Id == group), pin, output) : pin));
+            }
         }
-        string? MapBoundary(Guid nodeId, string? port, bool output)
+        string? MapEnd(Guid nodeId, string? port, bool output) =>
+            MapBoundary(graph.Nodes.First(node => node.Id == nodeId), nodes.First(node => node.Id == nodeId), port, output);
+        string? MapBoundary(GraphNodeSnapshot original, GraphNodeSnapshot resolved, string? port, bool output)
         {
             if (useEmbedded || port is null or "spawn" or "then" or "destroy") return port;
-            var original = graph.Nodes.First(node => node.Id == nodeId);
             var kind = original.Kind;
             if ((kind != GraphNodeKind.SpawnableGroup && kind != GraphNodeKind.GraphGroup) ||
                 original.GroupAsset is null || original.ChildGraph is null)
@@ -110,7 +118,6 @@ public sealed class GroupCompilationResolver(IReadOnlyList<GroupAssetLibrary> li
             }
             if (source is null || !IsBoundary(source))
                 throw new InvalidDataException($"Linked group boundary '{input.Name}' cannot be matched to its saved revision.");
-            var resolved = nodes.First(node => node.Id == original.Id);
             var derived = DeriveId(original.Id, source.Id);
             if (!resolved.ChildGraph!.Nodes.Any(node => node.Id == derived && IsBoundary(node)))
                 throw new InvalidDataException($"Linked group boundary '{input.Name}' no longer exists.");
@@ -118,8 +125,8 @@ public sealed class GroupCompilationResolver(IReadOnlyList<GroupAssetLibrary> li
         }
         var connections = graph.Connections.Select(connection => connection with
         {
-            TargetPortId = MapBoundary(connection.TargetNodeId, connection.TargetPortId, false),
-            SourcePortId = MapBoundary(connection.SourceNodeId, connection.SourcePortId, true)
+            TargetPortId = MapEnd(connection.TargetNodeId, connection.TargetPortId, false),
+            SourcePortId = MapEnd(connection.SourceNodeId, connection.SourcePortId, true)
         }).ToArray();
         return graph with { Nodes = nodes.AsReadOnly(), Connections = connections };
     }

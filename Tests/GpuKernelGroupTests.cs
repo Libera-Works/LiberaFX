@@ -9,6 +9,7 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Settings;
@@ -35,6 +36,7 @@ internal static class GpuKernelGroupTests
         VerifyEveryNode();
         VerifyProgram();
         VerifyMistakes();
+        VerifyLinked();
         VerifyEditor(null);
         Console.WriteLine("Graph Groups in kernels: the CPU's values, every node, stable programs and mistakes passed.");
     }
@@ -268,6 +270,46 @@ internal static class GpuKernelGroupTests
         var particle = Particle(item, true);
         Fails("A group that is gone", "that is gone", particle with { ChildGraph = GpuKernelGroups.WithoutGroups(particle) });
         Fails("A node without a translation", "Random", Particle(One("RandomInt", null), false));
+    }
+
+    /// <summary>
+    /// A group from a library in a kernel: the converter takes its latest revision and the editor takes an update, and the wires of the
+    /// card stay on the pins although every node of the group gets a new id.
+    /// </summary>
+    private static void VerifyLinked()
+    {
+        var root = System.IO.Path.Combine(AppDataDirectory.Root, "kernel-group-library", Guid.NewGuid().ToString("N"));
+        try
+        {
+            var profiles = new TeamProfilesService(System.IO.Path.Combine(root, "profiles.json"));
+            Require(profiles.Save(null, "Kernel groups", System.IO.Path.Combine(root, "groups")), profiles.Status);
+            var library = new GroupAssetLibrary(System.IO.Path.Combine(root, "groups"));
+            var item = One("Sin", "a");
+            var asset = library.Create("Wave of age", item.Item1.ChildGraph!);
+            var linked = item.Item1 with { GroupAsset = new(asset.Id, asset.Revision, asset.Locked) };
+            var particle = Particle((linked, item.Item2, item.Item3), true);
+            void Holds(GraphNodeSnapshot node, GpuOp op, string label)
+            {
+                var kernel = Expanded(node).Program.Kernels.Single(one => one.Id == "update");
+                var result = kernel.Nodes.Single(one => one.Id == kernel.Writes.Single(write => write.Attribute == "Rotation").Value);
+                Require(result.Op == op && kernel.Nodes.Single(one => one.Id == result.Inputs[0]) is { Op: GpuOp.ReadAttribute, Attribute: "Age" }, $"{label}: {op} of Age, not {result.Op}.");
+            }
+            GraphNodeSnapshot Resolved(GraphNodeSnapshot node) => new GroupCompilationResolver([library]).Resolve(new([node], [])).Nodes.Single();
+            Holds(particle, GpuOp.Sin, "The group as it is placed");
+            Holds(Resolved(particle), GpuOp.Sin, "The converter, same revision");
+
+            using var catalog = new GroupAssetCatalog(profiles);
+            var graph = new GraphWorkspaceViewModel(new UndoRedoManager(), catalog);
+            graph.InitializeFromSnapshot(new([particle], []));
+            var cosine = Kind("Cos");
+            library.Save(asset.Id, asset.Revision, asset.Name, asset.Graph with
+                { Nodes = asset.Graph.Nodes.Select(node => node.Kind == Kind("Sin") ? node with { Kind = cosine, Name = "Cos" } : node).ToArray() });
+            catalog.Refresh();
+            Holds(Resolved(particle), GpuOp.Cos, "The converter, a newer revision");
+            Require(graph.FindGroupUpdates() is [{ HasLocalChanges: false }] updates && graph.ApplyGroupUpdates(updates) == 1, "The editor finds the update of a group in a kernel.");
+            Holds(graph.CreateSnapshot().Nodes.Single(), GpuOp.Cos, "The editor after the update");
+        }
+        finally { if (System.IO.Directory.Exists(root)) System.IO.Directory.Delete(root, true); }
     }
 
     /// <summary>--kernel-groups &lt;directory&gt;: the card in a kernel, in English and Japanese.</summary>

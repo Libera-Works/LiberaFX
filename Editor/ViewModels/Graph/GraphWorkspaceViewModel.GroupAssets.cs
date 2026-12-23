@@ -198,6 +198,10 @@ public sealed partial class GraphWorkspaceViewModel
         var approved = requested.Values.Select(item => (item.AssetId, item.CurrentRevision, item.LatestRevision)).ToHashSet();
         var before = CreateSnapshot();
         var count = 0;
+        var maps = new Dictionary<Guid, Dictionary<string, string?>>(); // the pins of each replaced group
+        // #360: the cards of a kernel name the pins of the groups in the GPU Particle's graph.
+        GraphNodeSnapshot WithChild(GraphNodeSnapshot node, GraphSnapshot child) => Services.Gpu.GpuKernelGroups.MapPins(
+            node with { ChildGraph = child }, (group, pin, _) => maps.TryGetValue(group, out var map) ? map.GetValueOrDefault(pin, pin) : pin);
         static Dictionary<string, string?> PortMap(GraphSnapshot baseline, GraphSnapshot oldChild,
             GraphSnapshot latest, GraphSnapshot newChild)
         {
@@ -256,7 +260,6 @@ public sealed partial class GraphWorkspaceViewModel
         }
         GraphSnapshot RewriteNewChildren(GraphSnapshot graph, HashSet<Guid> ancestors)
         {
-            var maps = new Dictionary<Guid, Dictionary<string, string?>>();
             var nodes = graph.Nodes.Select(node =>
             {
                 if (node.ChildGraph is not { } child)
@@ -266,7 +269,7 @@ public sealed partial class GraphWorkspaceViewModel
 
                 if (node.GroupAsset is not { } reference)
                 {
-                    return node with { ChildGraph = RewriteNewChildren(child, ancestors) };
+                    return WithChild(node, RewriteNewChildren(child, ancestors));
                 }
 
                 if (!ancestors.Add(reference.Id))
@@ -309,7 +312,6 @@ public sealed partial class GraphWorkspaceViewModel
         }
         GraphSnapshot Rewrite(GraphSnapshot graph)
         {
-            var maps = new Dictionary<Guid, Dictionary<string, string?>>();
             var nodes = graph.Nodes.Select(node =>
             {
                 if (node.GroupAsset is { } reference && node.ChildGraph is { } child &&
@@ -341,7 +343,7 @@ public sealed partial class GraphWorkspaceViewModel
                         GroupAsset = new GroupAssetReference(current.Id, current.Revision, current.Locked)
                     };
                 }
-                return node.ChildGraph is null ? node : node with { ChildGraph = Rewrite(node.ChildGraph) };
+                return node.ChildGraph is null ? node : WithChild(node, Rewrite(node.ChildGraph));
             }).ToArray();
             return WithMappedConnections(graph, nodes, maps);
         }
