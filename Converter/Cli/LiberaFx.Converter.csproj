@@ -176,6 +176,7 @@
     <Compile Include="..\Cpu\GeometryPointSetBinding.cs" Link="Services\GeometryPointSetBinding.cs" />
     <Compile Include="..\Cpu\PointSetCountBinding.cs" Link="Services\PointSetCountBinding.cs" />
     <Compile Include="..\Cpu\EmitShapes.cs" Link="Services\EmitShapes.cs" />
+    <Compile Include="..\Cpu\BakedPoints.cs" Link="Services\BakedPoints.cs" />
     <Compile Include="..\Cpu\EmitShapeLowering.cs" Link="Services\EmitShapeLowering.cs" />
     <Compile Include="..\Cpu\ShapeAbilities.cs" Link="Services\ShapeAbilities.cs" />
     <Compile Include="..\Cpu\ProceduralSplineKnots.cs" Link="Services\ProceduralSplineKnots.cs" />
