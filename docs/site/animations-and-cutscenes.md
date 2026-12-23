@@ -154,6 +154,16 @@ Good to know:
 - A play rate of 0 keeps the effect running.
 - An animation that is not in a montage tells less, so Unknown comes more often there.
 
+### Sequencer
+
+1. Add the actor with the **Libera Effect** component to the Level Sequence and turn off **Auto Play** of the component. Otherwise it also plays when the level starts.
+2. On the actor or the component, choose **+ Track > Libera Effect**. The track begins with one section of 2 seconds.
+3. Drag the ends of the section to the range you want. **+ Section** adds more.
+
+The section has one setting, **Remove at Once at the End**, as above. When the sequence pauses, the effect pauses. In the editor, the effect shows the time of the Sequencer window, also when you move back.
+
+For your own end, make a Blueprint of **Libera Effect Section** and override **On Effect Ending**, as with the notify. Your class then appears under **+ Section**. The functions run in the game, not while you scrub in the editor. Sequencer never gives Blending Out. When the actor itself is destroyed, the effect goes with it and the function is not called.
+
 ## Next steps
 
 - [Game I/O](game-io.md): Signals and values between the game and the effect

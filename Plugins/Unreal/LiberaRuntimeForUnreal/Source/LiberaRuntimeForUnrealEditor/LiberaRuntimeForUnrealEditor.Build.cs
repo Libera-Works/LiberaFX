@@ -16,7 +16,8 @@ public class LiberaRuntimeForUnrealEditor : ModuleRules
             "Core", "CoreUObject", "Engine", "UnrealEd", "AssetRegistry", "AssetTools", "Json",
             "Slate", "SlateCore", "InputCore", "EditorStyle", "EditorFramework", "PropertyEditor",
             "AdvancedPreviewScene", "BlueprintGraph", "GraphEditor", "ToolMenus", "ApplicationCore", "ContentBrowser", "DesktopPlatform", "RenderCore", "RHI",
-            "DeveloperSettings", "LiberaRuntimeCore", "LiberaRuntimeForUnreal", "LiberaGpuRuntime", "MeshDescription", "StaticMeshDescription"
+            "DeveloperSettings", "LiberaRuntimeCore", "LiberaRuntimeForUnreal", "LiberaGpuRuntime", "MeshDescription", "StaticMeshDescription",
+            "LevelSequence", "MovieScene", "MovieSceneTools", "Sequencer"
         });
         if (Target.Platform == UnrealTargetPlatform.Win64)
             PublicSystemLibraries.Add("Advapi32.lib");

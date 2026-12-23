@@ -19,10 +19,12 @@
 #include "IContentBrowserSingleton.h"
 #include "DesktopPlatformModule.h"
 #include "IDesktopPlatform.h"
+#include "ISequencerModule.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Misc/MessageDialog.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
+#include "Sequencer/LiberaEffectTrackEditor.h"
 #include "ToolMenus.h"
 #include "UObject/Package.h"
 
@@ -54,6 +56,8 @@ public:
             this, &FLiberaRuntimeForUnrealEditorModule::OnPreDiagnosticReimport);
         postDiagnosticReimport = FReimportManager::Instance()->OnPostReimport().AddRaw(
             this, &FLiberaRuntimeForUnrealEditorModule::OnPostDiagnosticReimport);
+        effectTrack = FModuleManager::LoadModuleChecked<ISequencerModule>("Sequencer").RegisterTrackEditor( // #370
+            FOnCreateTrackEditor::CreateStatic(&FLiberaEffectTrackEditor::Create));
         LiberaTextureAssets::Startup();
         preview.Start();
     }
@@ -63,6 +67,7 @@ public:
         FReimportManager::Instance()->OnPreReimport().Remove(preDiagnosticReimport);
         FReimportManager::Instance()->OnPostReimport().Remove(postDiagnosticReimport);
         UToolMenus::UnregisterOwner(this);
+        if (auto* sequencer = FModuleManager::GetModulePtr<ISequencerModule>("Sequencer")) sequencer->UnRegisterTrackEditor(effectTrack);
         FEdGraphUtilities::UnregisterVisualPinFactory(globalPins);
         preview.Stop();
         LiberaTextureAssets::Shutdown();
@@ -79,6 +84,7 @@ public:
     }
     bool SupportsDynamicReloading() override { return false; }
 private:
+    FDelegateHandle effectTrack;
     FDelegateHandle proceduralInit;
     FDelegateHandle preDiagnosticReimport;
     FDelegateHandle postDiagnosticReimport;

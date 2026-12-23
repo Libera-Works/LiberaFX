@@ -1,6 +1,6 @@
 # Clips: effects in animations and cutscenes (#370)
 
-Status: Godot, Unity and the Unreal notifies are built (2026-12-23); Sequencer (§5) is not. Engine facts were read in the source: Unreal 5.9 (the parts marked
+Status: built in all three engines, Sequencer too (2026-12-23). Engine facts were read in the source: Unreal 5.9 (the parts marked
 [5.8 too] also in 5.8), Unity's Timeline 1.8.13. [assumed] was not read, and [test] can only be settled by running it.
 
 ## 1. What a clip is
@@ -162,11 +162,25 @@ A state entered in the middle (a jump into the range) plays from its start. A su
 
 ## 5. Sequencer
 
-`ULiberaEffectTrack` with one section type, in `LiberaRuntimeForUnreal` (`MovieScene` as a dependency), on a possessed or
-spawned `ULiberaEffectComponent`; the shape of the engine's own effect track. Settings as in Unity. The start plays, the
-end finishes, a jump backwards restarts, a jump into the section uses `Play(StartTime)`. Reasons: `ReachedEnd`, `Jumped`,
-`Interrupted` (the player stopped), `OwnerGone`. Float, colour and vector properties are keyed through Sequencer's ordinary
-property tracks once the component has its initial values as properties [test].
+`ULiberaEffectTrack` with sections of `ULiberaEffectSection`, in `LiberaRuntimeForUnreal` (`MovieScene` as a dependency),
+on a `ULiberaEffectComponent` or an actor that has one. The track editor is in `LiberaRuntimeForUnrealEditor`.
+
+- One setting, **Remove at once at the end**. No package of its own: the bound component has one, and Sequencer would have
+  to put the component's own back after every scrub.
+- The track evaluates in every frame, also outside its sections (as the engine's own effect track does). Only the time after
+  a section tells the end from a jump. `TearDown` of a section would know neither the time nor the context.
+- A section is a class that a project derives from, in C++ or as a Blueprint: `OnEffectStarted`, `OnEffectEnding`. The
+  **+ Section** menu lists the loaded ones.
+- Reasons: the time passed the end → `ReachedEnd`; the evaluation says that it jumped → `Jumped`; the sequence stopped
+  inside the section → `Interrupted`; the world goes → `OwnerGone`. When the actor is destroyed alone, the effect has gone
+  with it, and no function is called.
+- A sequence shows its last frame before it stops or begins again. A section that ends with the sequence is therefore over
+  when the step after its last frame would have left it.
+- A pause pauses the effect. A section shorter than a frame begins and ends in one evaluation. A section that covers the
+  whole loop goes on through it, as in the other engines.
+- In the editor the effect follows the time: from the start again when it goes back, on by the difference when it goes on.
+  The project's functions do not run there.
+- Not built: keys for the effect's own values. They need the initial values as properties of the component (`game-api.md`).
 
 ## 6. Godot
 
@@ -200,7 +214,7 @@ first; beyond that the four share no file and can run side by side.
 | --- | --- |
 | Unreal notifies | `Public/Animation/`, `Private/Animation/`, `Private/Tests/LiberaClipTests.cpp` |
 | Timeline | `Plugins/Unity/Runtime/Timeline/`, `Plugins/Unity/Editor/Tests/Host/LiberaClipVerification.cs` |
-| Sequencer | `Public/MovieScene/LiberaEffectTrack.h`, … and `LiberaRuntimeForUnrealEditor` for the track editor |
+| Sequencer | `Public/Sequencer/`, `Private/Sequencer/` and `LiberaRuntimeForUnrealEditor` for the track editor |
 | Godot | `Plugins/Godot/src/Player/`, `Plugins/Godot/Tests/clip_smoke.gd` |
 
 No format or C ABI change. Documents: one page "Effects in animations and cutscenes" (EN and JA), with the example of §2.

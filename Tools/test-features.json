@@ -1761,13 +1761,17 @@
         "Plugins/Unity/Editor/Tests/Host/LiberaClipVerification.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Animation/*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Animation/*",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaClipTest*"
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaClipTest*",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Sequencer/*",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Sequencer/*",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Sequencer/*",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaSequencerTest*"
       ],
       "dependsOn": ["finish", "game-api"],
       "tests": {
         "godot": ["clip_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaClipVerification.Run"],
-        "unreal": ["Libera.Runtime.Clips"]
+        "unreal": ["Libera.Runtime.Clips", "Libera.Runtime.SequencerTrack"]
       },
       "smoke": {
         "godot": ["clip_smoke"],
