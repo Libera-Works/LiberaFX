@@ -147,6 +147,7 @@ public static partial class ParticleSamples
                 };
                 fluid = name switch
                 {
+                    "FluidFire" => FireColumn(fluid),
                     "FluidSmoke" => SmokeColumn(fluid),
                     _ => fluid
                 };

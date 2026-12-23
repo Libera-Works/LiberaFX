@@ -12,6 +12,12 @@ public static partial class ParticleSamples
         ColorR = .75f, ColorG = .8f, ColorB = .9f
     };
 
+    private static Fluid2DSettings FireColumn(Fluid2DSettings fluid) => fluid with
+    {
+        Height = 2 * fluid.Width, DomainHeight = 2 * fluid.DomainWidth, SourceY = .08f, SourceRadius = .2f,
+        SourceVelocityY = .5f, Buoyancy = .42f, Vorticity = 1.5f, DensityDissipation = 1, VelocityDissipation = .9f, CoolingRate = 1.8f, Forces = Gusts(.11f, 7)
+    };
+
     // A curl noise that changes with the time, so the column sways and breaks up.
     private static Fluid2DForceNode[] Gusts(float strength, float frequency) =>
         [new() { Id = new(9, 0x368, 0x2d, 0, 0, 0, 0, 0, 0, 0, 0), Kind = Fluid2DForceKind.CurlNoise, Strength = strength, Frequency = frequency, AnimationSpeed = .7f, Seed = 5 }];
