@@ -49,6 +49,7 @@ namespace LiberaFx.Unity
                 gpu = new LiberaFxCpuSpriteGpu(definition.cpuSpriteGpu, null, false, definition.sortMode, definition.sortMethod,
                     definition.sortResolution, definition.sortBox, definition.sortBoxCenter, definition.sortBoxExtent, true, mesh.bounds,
                     definition.materialParameters, readsParameters);
+                if (!readsParameters) LiberaFxMaterialParameters.WarnUnmarked(materials, "Model " + definition.nodeId); // #403
                 if (expansion.CustomChannel < 0)
                     Debug.LogWarning("LiberaFX: CPU model " + definition.nodeId +
                         " uses all eight UV channels: its custom data (the Render Graph colour) has no channel on the expansion route.");
@@ -136,6 +137,7 @@ namespace LiberaFx.Unity
                 {
                     gpuStates[slot].SetBuffer(LiberaFxMaterialParameters.BufferId, gpu.Parameters.Buffer);
                     gpuStates[slot].SetVector(LiberaFxMaterialParameters.LayoutId, gpu.Parameters.Layout(true));
+                    gpuStates[slot].SetBuffer(LiberaFxMaterialParameters.ModelInstancesId, gpu.Instances); // #403
                 }
                 if (pixelMaterial != null) gpuStates[slot].SetFragment(pixelMaterial);
                 submission.layer = parent.gameObject.layer;
@@ -160,7 +162,7 @@ namespace LiberaFx.Unity
             gpuStates = new LiberaFxDrawPropertyState[slots];
             for (var slot = 0; slot < slots; ++slot)
             {
-                var state = new LiberaFxDrawPropertyState(4 + model.inputs.Length + model.textures.Length + generatedTextures.Length);
+                var state = new LiberaFxDrawPropertyState(5 + model.inputs.Length + model.textures.Length + generatedTextures.Length);
                 foreach (var texture in model.textures)
                     if (texture.slot == slot) state.SetTexture(Shader.PropertyToID(texture.name), texture.texture);
                 for (var i = 0; i < generatedTextures.Length; ++i)

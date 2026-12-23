@@ -63,6 +63,7 @@ namespace LiberaFx.Unity.Editor
             internal bool live;    // #380 a Procedural Model that changes while it plays (LiberaLiveShapeCases.cs)
             internal bool tower;   // #192 a Procedural Model that starts from the engine's cube (LiberaModelShapeCases.cs)
             internal bool space;   // #403 the place in the model (LiberaModelSpaceCases.cs)
+            internal bool graph;   // with a Shader Graph of its two sub graphs
             internal bool urp, deferred;
             internal string pick;  // the URP sub graph's entry
         }
@@ -97,7 +98,7 @@ namespace LiberaFx.Unity.Editor
             new Case { name = "URP sub graph, Glow", package = "parameters-cpu-model", shader = "Glow", route = "expanded", pick = "studio.params/Glow" },
             new Case { name = "URP sub graph, ParticleTime", package = "parameters-cpu-model", shader = "Time", route = "expanded", pick = "libera.params/ParticleTime" },
             new Case { name = "URP sub graph, a name the list lacks", package = "parameters-cpu-model", shader = "Gone", route = "expanded", pick = "studio.params/Gone" }
-        }.Concat(WorldCases()).Concat(LiveCases()).Concat(TowerCases()).Concat(UvCases()).Concat(SpaceCases()).Concat(RibbonCases()).Concat(SurfaceCases()).ToArray();
+        }.Concat(SpaceGraphCases()).Concat(WorldCases()).Concat(LiveCases()).Concat(TowerCases()).Concat(UvCases()).Concat(SpaceCases()).Concat(RibbonCases()).Concat(SurfaceCases()).ToArray();
 
         static LiberaMaterialParameterVerification() => EditorApplication.playModeStateChanged += Changed;
 
@@ -126,6 +127,7 @@ namespace LiberaFx.Unity.Editor
                 if (urp != null)
                 {
                     foreach (var item in cases.Where(item => item.pick != null)) WriteGraph(item);
+                    WriteSpaceGraphs();
                     AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 }
             }
@@ -430,13 +432,14 @@ ENDCG } } }
                 return;
             }
             if (item.world != World.None) BeginWorld(item);
-            var path = Folder + "/" + (item.world != World.None ? "World" : item.space ? "Space" : "") + item.shader + (item.pick != null ? ".shadergraph" : ".shader");
+            var path = Folder + "/" + (item.world != World.None ? "World" : item.space ? "Space" : "") + item.shader + (item.pick != null || item.graph ? ".shadergraph" : ".shader");
             var shader = AssetDatabase.LoadAssetAtPath<Shader>(path);
             Require(shader && shader.isSupported && !ShaderUtil.ShaderHasError(shader), path + " compiles: " +
                 (shader ? string.Join("; ", ShaderUtil.GetShaderMessages(shader).Select(message => message.message)) : "no shader"));
             var material = new Material(shader) { enableInstancing = false }; // off: procedural draws need a shared copy
             owned.Add(material);
             Check(LiberaFxMaterialParameters.Reads(material), item.name + ": the material is seen to read parameters");
+            if (item.space) Application.logMessageReceived += HearSpace;
             var bindings = Bindings(item.package, Cube(item.secondUv), material);
             start = index => Play(item.package, bindings, new Vector3(places[index], 0, 0));
             if (item.world != World.Pair) start(0);

@@ -19,7 +19,8 @@ namespace LiberaFx.Unity
     // them through LiberaParams/Parameters.hlsl (the buffer _LiberaParameters and _LiberaParameterLayout).
     internal sealed class LiberaFxMaterialParameters
     {
-        internal static readonly int BufferId = Shader.PropertyToID("_LiberaParameters"), LayoutId = Shader.PropertyToID("_LiberaParameterLayout");
+        internal static readonly int BufferId = Shader.PropertyToID("_LiberaParameters"), LayoutId = Shader.PropertyToID("_LiberaParameterLayout"),
+            ModelInstancesId = Shader.PropertyToID("_LiberaModelInstances"); // #403 (ModelSpace.hlsl): the expanded copies' transforms
         /// <summary>The UV channel (TexCoord index) an expanded model's copies carry their row in (Parameters.hlsl, the sub graphs).</summary>
         internal const int RowChannel = 6;
         internal readonly int firstChannel;
@@ -76,7 +77,7 @@ namespace LiberaFx.Unity
         {
             if (!material) return false;
 #if UNITY_EDITOR
-            return Marked(material) || LiberaFxMaterialParameterFiles.IncludedBy(material.shader);
+            return Marked(material) || LiberaFxMaterialParameterFiles.IncludedBy(material.shader, LiberaFxMaterialParameterFiles.ParameterReader);
 #else
             return Marked(material);
 #endif
@@ -95,6 +96,23 @@ namespace LiberaFx.Unity
                     "' reads none (LIBERA_PARAMETER, or the sub graph Libera Parameter).", materials[0]);
 #endif
         }
+
+        /// <summary>#403 The editor says once per shader that a material reads the particle's transform without the mark, in an effect that
+        /// passes no parameters: the copies then have no row, and the functions of ModelSpace.hlsl see the world.</summary>
+        internal static void WarnUnmarked(IReadOnlyList<Material> materials, string renderer)
+        {
+#if UNITY_EDITOR
+            for (var index = 0; index < (materials?.Count ?? 0); ++index)
+            {
+                var shader = materials[index] ? materials[index].shader : null;
+                if (LiberaFxMaterialParameterFiles.IncludedBy(shader, LiberaFxMaterialParameterFiles.ModelSpace) && unmarked.Add(shader.name))
+                    Debug.LogWarning("LiberaFX: " + renderer + " draws with the shader '" + shader.name + "', which reads the particle's transform (ModelSpace.hlsl), " +
+                        "but LIBERA FX is not told so and it gets the world's. Give the shader a hidden Float property named _LiberaReadsParameters.", materials[index]);
+            }
+#endif
+        }
+
+        private static readonly HashSet<string> unmarked = new HashSet<string>(StringComparer.Ordinal);
 
         // What every shader reads where no draw binds parameters (a mesh without LIBERA FX, an effect without parameters): no
         // blocks, so each parameter is its default. Global, so those draws cost nothing; Direct3D 12 skips a draw whose
@@ -119,6 +137,7 @@ namespace LiberaFx.Unity
 #endif
             }
             Shader.SetGlobalBuffer(BufferId, none);
+            Shader.SetGlobalBuffer(ModelInstancesId, none);
             Shader.SetGlobalVector(LayoutId, Vector4.zero);
         }
 
@@ -359,35 +378,36 @@ namespace LiberaFx.Unity
                     " in " + path + "." + remedy);
         }
 
-        private static readonly Dictionary<Shader, bool> included = new Dictionary<Shader, bool>();
+        private static readonly Dictionary<(Shader shader, string part), bool> included = new Dictionary<(Shader, string), bool>();
+        internal const string ParameterReader = "LIBERA_PARAMETER_READER", ModelSpace = "LIBERA_MODEL_SPACE_INCLUDED";
 
-        /// <summary>Whether the shader's source files include a parameter list (or use its sub graph).</summary>
-        internal static bool IncludedBy(Shader shader)
+        /// <summary>Whether the shader's source files include the file with this include guard (or use its sub graph).</summary>
+        internal static bool IncludedBy(Shader shader, string part)
         {
             if (!shader) return false;
-            if (included.TryGetValue(shader, out var known)) return known;
+            if (included.TryGetValue((shader, part), out var known)) return known;
             var path = UnityEditor.AssetDatabase.GetAssetPath(shader);
             var result = false;
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             // A Shader Graph's dependencies name its sub graphs' files; a text shader's do not name its includes.
             foreach (var file in string.IsNullOrEmpty(path) ? Array.Empty<string>() : UnityEditor.AssetDatabase.GetDependencies(path, true))
                 if (file.EndsWith(".shader", StringComparison.OrdinalIgnoreCase) || file.EndsWith(".hlsl", StringComparison.OrdinalIgnoreCase))
-                    result = result || Includes(file, seen);
-            return included[shader] = result;
+                    result = result || Includes(file, part, seen);
+            return included[(shader, part)] = result;
         }
 
-        private static bool Includes(string file, HashSet<string> seen)
+        private static bool Includes(string file, string part, HashSet<string> seen)
         {
             var full = System.IO.Path.GetFullPath(file);
             if (file.StartsWith("Packages/com.unity.", StringComparison.Ordinal) || !seen.Add(full) || !System.IO.File.Exists(full)) return false;
             foreach (var line in System.IO.File.ReadAllLines(full))
             {
-                if (line.IndexOf("LIBERA_PARAMETER_READER", StringComparison.Ordinal) >= 0) return true;
+                if (line.IndexOf(part, StringComparison.Ordinal) >= 0) return true;
                 var text = line.TrimStart();
                 if (!text.StartsWith("#include", StringComparison.Ordinal)) continue;
                 var parts = text.Split('"');
                 if (parts.Length < 3) continue;
-                if (Includes(parts[1], seen) || Includes(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(full), parts[1]), seen)) return true;
+                if (Includes(parts[1], part, seen) || Includes(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(full), parts[1]), part, seen)) return true;
             }
             return false;
         }

@@ -170,6 +170,49 @@ world += LIBERA_PARAMETER(libera, WorldOffset, v.liberaRow).xyz * weight;
 float4 position = UnityWorldToClipPos(world); // ShadowCaster では UnityApplyLinearShadowBias(position)
 ```
 
+## モデルの中の位置（Unity） {#model-space}
+
+モデルの下から上へのグラデーション、溶ける表現、曲げる表現には、**モデルの中での位置**が要ります。
+Unreal、Godot と、Unity の GPU パーティクルでは、マテリアルがいつもの方法で読めます。CPU パーティクルと
+Direct Draw では、Unity には、すべてのコピーをまとめた 1 つのメッシュが、ワールドに置かれた形で渡ります。
+そこでは Unity の *Object* 空間がワールドになり、パーティクルの回転・大きさ・位置が分かりません。
+原点にあって、回転も拡大もしていないパーティクル 1 つでは、正しく見えます。
+
+LIBERA FX がマテリアルを書き換えることはないので、マテリアルの側で読みます。モデルがどの方法で
+描かれても、同じ答えになります。
+
+1. シェーダーに `_LiberaReadsParameters` という隠した Float プロパティを付けます。テキストのシェーダーでは
+   `[HideInInspector] _LiberaReadsParameters("", Float) = 1`、Shader Graph では *Reference* をこの名前にした
+   Float プロパティです。マテリアルパラメーターを渡すエフェクトでは、なくても動きます。
+   足りないときは、エディターの Console に出ます。
+2. サブグラフか関数を使います。
+
+| Shader Graph（*Create Node › LIBERA FX*） | テキストのシェーダー | 得られる値 |
+|---|---|---|
+| **LiberaModelSpace** | `LiberaModelPosition`、`LiberaModelNormal` | モデルの中での位置と法線 |
+| **LiberaModelToObject** | `LiberaModelToObjectPosition`、`LiberaModelToObjectNormal` | 逆向き。頂点の **Position** と **Normal** に渡す値 |
+| | `LiberaModelToWorld(v.liberaRow)` | パーティクルの変換（`float4x4`） |
+
+```hlsl
+#include "UnityCG.cginc"
+#include "<LIBERA FX>/Runtime/LiberaParams/ModelSpace.hlsl"
+struct appdata { float4 vertex : POSITION; float4 liberaRow : TEXCOORD6; };
+struct v2f { float4 position : SV_POSITION; float height : TEXCOORD0; };
+v2f vert(appdata v)
+{
+    v2f o;
+    float3 place = LiberaModelPosition(v.vertex.xyz, v.liberaRow);
+    o.height = place.y;     // モデルの下から上へ
+    place.x += 0.3;         // モデル自身の X 軸の向きへ
+    o.position = UnityObjectToClipPos(float4(LiberaModelToObjectPosition(place, v.liberaRow), 1));
+    return o;
+}
+```
+
+GPU モデルでは、その前に `LiberaGpuModel.hlsl` をインクルードし、関数は `UNITY_SETUP_INSTANCE_ID(v)` の
+あとに呼びます。動かした頂点は、描画の範囲からはみ出すことがあります。*Auto* の範囲に余白を足すか、
+*Fixed* の範囲を使います。
+
 ## UV：どのエンジンでも同じこと {#uv}
 
 UV、流れ、速さはただの数値で、変換されません。LIBERA FX のマテリアル、テクスチャ、形状、リボンは、
@@ -229,6 +272,8 @@ Procedural Texture とその Normal Map は Procedural Material に接続する�
 - **Unreal や Godot で向きが違う、Unreal で長さが 100 分の 1 になる：** [World Offset か
   World Direction](#world) で渡すか、[マテリアルの中で直します](#space)。
 - **Unity で絵の上下が逆、または流れる向きが逆：** [UV](#uv) を見てください。
+- **Unity でグラデーションや曲げが、パーティクルの回転と大きさに合わない：** [モデルの中の位置](#model-space) を
+  見てください。
 
 - **どのパーティクルも既定値になる：** レンダラーがそのパラメーターを渡していません。Render Output で
   チェックを付けて、エフェクトをもう一度書き出します。

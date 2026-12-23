@@ -212,7 +212,8 @@ to LIBERA's folder; nobody edits a shared file.
 | Unity | `Runtime/LiberaParams/<File>.hlsl` + sub graphs | `Assets/LiberaFxProject/Params/<owner>.hlsl` + sub graph |
 | Godot | `addons/liberafx/shaders/params/<file>.gdshaderinc` | `res://liberafx/params/<owner>.gdshaderinc` |
 
-`<File>`: `Parameters` (this issue), `LodFade` (#285), `Exposure` (#284, generated from `Exposure/Exposure.lsl`). The existing `LiberaSprite*` helpers stay
+`<File>`: `Parameters` (this issue), `LodFade` (#285), `Exposure` (#284, generated from `Exposure/Exposure.lsl`), and in Unity `ModelSpace` (#403: the transform of a particle whose
+model is one copy in an expanded mesh, read from the instance kernel's own buffer by the row in TexCoord6; the mark `_LiberaReadsParameters` asks for the row). The existing `LiberaSprite*` helpers stay
 where they are. Values that are per view (LOD Fade, exposure) are **not** channels: they share the folder, not the
 storage.
 

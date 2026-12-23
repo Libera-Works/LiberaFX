@@ -131,6 +131,12 @@ title: エンジンごとの違い
   その名前をリストに書きます。動いているポーズでどれだけ遅れるかは測っていません。
 * **LOD を持つメッシュの GPU Model Renderer（Godot）：** 見た目は同じですが、生きているパーティクルだけでなくパーティクル容量の全部が頂点シェーダーを通ります。Godot では、メッシュの LOD と GPU が決める描画数を組み合わせられないためです。Godot はモデルのインポート時に LOD を作ります。小さなパーティクル用のメッシュでは、インポートドックの **Generate LODs** をオフにするか、容量を生きている数に近づけてください。1 回の描画で頂点が 100 万以上になるときは、LIBERA FX がメッシュごとに 1 回警告します。`get_statistics()` の `lod_models_drawing_capacity` は、そうした描画の数です。
 * **Metaball の組み込みの面**（マテリアルをつないでいないとき）：Unreal はライティングなしの頂点カラーで描き、メタボールの面は影を落としません。Unity の `Libera/Metaball` はライティングあり（URP とビルトインのパイプラインではメインのディレクショナルライトと環境光、HDRP ではカメラからのライト）ですが、影を落とすパスと深度だけのパスがありません。Godot はライティングありの頂点カラーです。独自のライティングには Engine Material をつないでください。
+* **Engine Material で読むモデルの中の位置（Unity）：** CPU パーティクルと Direct Draw のモデルは、ワールドに
+  置かれた 1 つのメッシュにまとめて描きます。そのため、Object 空間の位置や法線を読む Engine Material には、ワールドの
+  値が見えます。パーティクルの回転・大きさ・位置は、LIBERA FX のサブグラフかシェーダーの関数で読みます
+  （[モデルの中の位置](material-parameters.md#model-space)）。**Read/Write** がオフのメッシュと、パラメーターを読む
+  マテリアルで UV チャンネル 6 をもともと使っているメッシュは、パーティクルを 1 つずつ描くので、Object 空間は
+  いつもどおりです。関数はそこでも使えます。Unity の GPU パーティクルと、Unreal と Godot のモデルには、この違いはありません。
 * **Metaball の面の座標空間：** Unreal と Unity は面をワールド空間で書き、オブジェクトの変換は単位行列です。そのため、オブジェクト空間の位置や法線を読む Engine Material にはワールド空間の値が渡ります。Godot はエフェクト空間のまま、描画の変換の下に置き、原点をエフェクトの持ち主の位置（描画順の基準点）へ移します。
 * **Engine Material を付けた GPU Metaball と GPU パーティクルのリボン（Godot）：** Godot ではメッシュの頂点を GPU から書けないため、面は頂点シェーダーで読み出します。Engine Material は、`libera_metaball.gdshaderinc` を include して `LIBERA_METABALL_VERTEX` を呼ぶシェーダーの `ShaderMaterial` にしてください（[エンジンのマテリアル](engine-integration.md#engine-materials)を参照）。`StandardMaterial3D` などそれ以外のマテリアルでは組み込みの面（リボンは組み込みの帯）で描き、Godot が 1 回警告を出します。Procedural Material と、CPU の Metaball Renderer・Ribbon Renderer では、マテリアルをふつうに使えます。
 * **GPU パーティクルの持ち主の不連続（Unreal）：** 組み込みましたが、GPU パーティクルの中でこの入力を読むテストはまだありません。

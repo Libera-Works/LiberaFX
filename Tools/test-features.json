@@ -5014,6 +5014,8 @@
         "Plugins/Unity/Runtime/Renderer/LiberaFxMaterialParameters.cs",
         "Plugins/Unity/Runtime/LiberaParams/Parameters.hlsl*",
         "Plugins/Unity/Runtime/LiberaParams/LiberaParameter.shadersubgraph*",
+        "Plugins/Unity/Runtime/LiberaParams/ModelSpace.hlsl*",
+        "Plugins/Unity/Runtime/LiberaParams/LiberaModel*.shadersubgraph*",
         "Plugins/Unity/Editor/Tests/Renderer/LiberaMaterialParameter*.cs",
         "Plugins/Godot/shaders/params/parameters.gdshaderinc",
         "Plugins/Godot/liberafx_parameter_node.gd",

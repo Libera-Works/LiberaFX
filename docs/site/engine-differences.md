@@ -235,6 +235,14 @@ An engine of your own states its renderers in the
   object-space position or normal sees world space. Godot keeps it in effect
   space under the draw transform, moved so that its origin is the effect
   owner's position (the draw order's sort point).
+* **Model space in an Engine Material, Unity:** the models of CPU particles and
+  Direct Draw are written into one mesh in world space, so an Engine Material that
+  reads the object-space position or normal sees world space. The particle's rotation,
+  scale and position come from LIBERA FX's sub graphs or shader functions:
+  [The model's own space](material-parameters.md#model-space). A mesh without
+  **Read/Write**, or with a UV channel 6 of its own when the material reads
+  parameters, is drawn one particle at a time and has the usual object space; the functions
+  work there too. GPU particles in Unity, and all models in Unreal and Godot, are not affected.
 * **GPU Metaball, and a GPU particle ribbon, with an Engine Material, Godot:** Godot cannot write a mesh's
   vertices from the GPU, so the surface is fetched in the vertex shader. The
   Engine Material must be a `ShaderMaterial` whose shader includes

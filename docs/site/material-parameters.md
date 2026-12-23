@@ -183,6 +183,50 @@ world += LIBERA_PARAMETER(libera, WorldOffset, v.liberaRow).xyz * weight;
 float4 position = UnityWorldToClipPos(world); // ShadowCaster: UnityApplyLinearShadowBias(position)
 ```
 
+## The model's own space, in Unity {#model-space}
+
+A gradient from the bottom of a model to its top, a dissolve or a bend needs the
+place **in the model**. In Unreal, Godot and on Unity's GPU particles the
+material has it as usual. For CPU particles and Direct Draw, Unity gets all
+copies of the model as one mesh that is in the world already. There Unity's
+*object* space is the world, so the particle's rotation, scale and position are
+missing. With one particle at the origin that is not turned or scaled, it looks right.
+
+LIBERA FX never changes your material, so the material asks for them. The answer
+is the same however the model is drawn.
+
+1. Give the shader a hidden Float property named `_LiberaReadsParameters`. In a
+   text shader: `[HideInInspector] _LiberaReadsParameters("", Float) = 1`. In Shader Graph: a
+   Float property with this *Reference*. An effect that passes a material parameter
+   works without it. If it is missing, the editor says so in the Console.
+2. Use the sub graphs or the functions:
+
+| Shader Graph (*Create Node › LIBERA FX*) | Text shader | Gives |
+|---|---|---|
+| **LiberaModelSpace** | `LiberaModelPosition`, `LiberaModelNormal` | the position and the normal in the model |
+| **LiberaModelToObject** | `LiberaModelToObjectPosition`, `LiberaModelToObjectNormal` | the way back, for the vertex **Position** and **Normal** |
+| | `LiberaModelToWorld(v.liberaRow)` | the particle's transform, a `float4x4` |
+
+```hlsl
+#include "UnityCG.cginc"
+#include "<LIBERA FX>/Runtime/LiberaParams/ModelSpace.hlsl"
+struct appdata { float4 vertex : POSITION; float4 liberaRow : TEXCOORD6; };
+struct v2f { float4 position : SV_POSITION; float height : TEXCOORD0; };
+v2f vert(appdata v)
+{
+    v2f o;
+    float3 place = LiberaModelPosition(v.vertex.xyz, v.liberaRow);
+    o.height = place.y;     // from the bottom to the top of the model
+    place.x += 0.3;         // along the model's own X axis
+    o.position = UnityObjectToClipPos(float4(LiberaModelToObjectPosition(place, v.liberaRow), 1));
+    return o;
+}
+```
+
+For GPU models, include `LiberaGpuModel.hlsl` before it and call the functions after
+`UNITY_SETUP_INSTANCE_ID(v)`. A moved vertex can leave the box of the draw: give
+*Auto* bounds some padding, or use *Fixed* bounds.
+
 ## UV: what is the same in every engine {#uv}
 
 A UV, a flow or a speed is a plain number and is never converted. LIBERA FX's
@@ -247,6 +291,8 @@ Engine Material parameter that a graph animates.
   Direction](#world), or [turn the value in the material](#space).
 - **A picture is upside down or flows the wrong way in Unity:** see
   [UV](#uv).
+- **A gradient or a bend ignores the particle's rotation and scale in Unity:** see
+  [The model's own space](#model-space).
 
 - **The default shows in every particle.** The renderer does not pass the
   parameter: tick it on the Render Output, and export the effect again.

@@ -35,7 +35,7 @@ What such a material needs, and what a Model Renderer gives it. *CPU* means CPU 
 | The vertex's column from the vertex number | not in question: materials use a UV | works | **wrong**: the copies are one mesh, the number runs on | works |
 | An own time per particle | **Libera Parameter** `libera.params/ParticleTime`: age, age / lifetime, lifetime, random number. Ticked on the Render Output | the same, `LIBERA_PARAMETER` | the same | the same |
 | Another time than the age | a project parameter with a wire | same | same | same |
-| To move a vertex in the **model's** space | the instance's transform is there: turn the offset from instance to world, into World Position Offset | `unity_ObjectToWorld` is the particle's | **missing** | `VERTEX` is in the model's space |
+| To move a vertex in the **model's** space | the instance's transform is there: turn the offset from instance to world, into World Position Offset | `unity_ObjectToWorld` is the particle's | `ModelSpace.hlsl` and its two sub graphs (#403) | `VERTEX` is in the model's space |
 | To stay visible when it moves out of the mesh's box | **the box is the mesh's**: enlarge it in the mesh asset | the renderer's Fixed box | Auto measures the resting mesh: padding or Fixed | the mesh's box, or Fixed / padding |
 
 **Unity, CPU particles and Direct Draw.** With compute, `LiberaFxCpuModelExpansion` writes a copy of the model for each particle, already
@@ -45,9 +45,9 @@ one particle that is not turned or scaled the picture is right, so the fault is 
 
 - *Without a change*: a Render Graph without a GPU form, or a mesh without Read/Write, stays on the CPU path, where each particle has its own
   transform. Nobody can be told to rely on that.
-- *Fix*: the material gets the particle's transform. It exists already: the four rows per instance in `gpu.Instances`, and every copy carries
-  its row (`liberaRow`, UV6). Binding that buffer and a function `LiberaModelToWorld(row)` in the parameter include are enough. Two
-  files change: `LiberaFxCpuModelRenderer.Gpu.cs` and the include's generator. (Stage 3.)
+- *Fix* (#403): the material gets the particle's transform. It existed already: the four rows per instance in `gpu.Instances`, and every copy
+  carries its row (`liberaRow`, UV6). The buffer is bound beside the parameters, and `LiberaParams/ModelSpace.hlsl` has the functions:
+  `LiberaModelPosition` and `LiberaModelToObjectPosition` for a vertex, the same two for a normal, and `LiberaModelToWorld`.
 
 **World Offset (#375) is not the tool for this.** It gives one vector per particle; here each vertex has its own. But its handling of the
 boxes in Unreal shows the limit: an instance is hidden by the mesh's own box.
