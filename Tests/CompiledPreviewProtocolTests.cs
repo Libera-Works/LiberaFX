@@ -79,6 +79,7 @@ internal static class CompiledPreviewProtocolTests
         {
         }
         VerifyEditorSendKeepsPlaybackSequence();
+        VerifyLoopAfterChangedValue();
     }
 
     // #145: Program -> Editor Send -> Playback. Control frames carry sequence 0 and no engine's cursor records them,
@@ -117,6 +118,40 @@ internal static class CompiledPreviewProtocolTests
             var next = prepare(Publication(4, 1))!;
             Require(next.Kind == CompiledPreviewKind.Playback && U64(next.Bytes, 16) == 3,
                 name + ": the next Playback must build on the last Playback.");
+        }
+    }
+
+    // #138: the engines start over with the last package when the time goes back, so after a value was changed they need a new one.
+    private static void VerifyLoopAfterChangedValue()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        graph.CreateNode(GraphNodeKind.Float);
+        var before = graph.CreateSnapshot();
+        graph.SetParameter(graph.Nodes.Single(), "value", JsonSerializer.SerializeToElement(4d));
+        var after = graph.CreateSnapshot();
+        var package = new PackagePreviewSender();
+        var bindings = new BindingsPackagePreviewSender();
+        foreach (var (name, prepare, sent) in new (string, Func<PreviewPublication, CompiledPreviewMessage?>, Action<CompiledPreviewMessage>)[]
+                 {
+                     ("package", publication => package.Prepare(publication, false), package.Sent),
+                     ("packageWithBindings", publication => bindings.Prepare(publication, false, null), bindings.Sent)
+                 })
+        {
+            var sequence = 0L;
+            void Step(GraphSnapshot snapshot, double frame, CompiledPreviewKind wanted, string message)
+            {
+                var sentNow = prepare(new(++sequence, "loop", snapshot, GraphNodeDefinition.All, new(true, frame, 60, 0, 120, true)))!;
+                Require(sentNow.Kind == wanted, $"{name}: {message} ({sentNow.Kind}).");
+                sent(sentNow);
+            }
+            Step(before, 10, CompiledPreviewKind.Program, "the first frame is a Program");
+            Step(before, 0, CompiledPreviewKind.Playback, "a loop without a changed value needs no package");
+            Step(before, 10, CompiledPreviewKind.Playback, "the time goes on");
+            Step(after, 10, CompiledPreviewKind.Scene, "a changed value goes out alone");
+            Step(after, 20, CompiledPreviewKind.Playback, "the time goes on after a changed value");
+            Step(after, 0, CompiledPreviewKind.Program, "the first loop after a changed value brings a package that has it");
+            Step(after, 20, CompiledPreviewKind.Playback, "the time goes on after the loop");
+            Step(after, 0, CompiledPreviewKind.Playback, "the next loop needs no package");
         }
     }
 

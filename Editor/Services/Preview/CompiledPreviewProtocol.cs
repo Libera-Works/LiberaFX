@@ -98,6 +98,13 @@ public static class CompiledPreviewProtocol
             left.DebugDrawStopped == right.DebugDrawStopped;
     }
 
+    // The engines start over with the last package when the time goes back: a value that was changed after it is not in there (#138).
+    internal static bool GoesBack(PreviewPublication previous, PreviewPublication current) =>
+        Seconds(current) < Seconds(previous);
+
+    private static double Seconds(PreviewPublication publication) =>
+        publication.Playback is { FramesPerSecond: > 0 } playback ? playback.Frame / playback.FramesPerSecond : 0;
+
     internal static CompiledPreviewMessage CreatePayload(PreviewPublication publication, CompiledPreviewKind kind,
         byte[] payload, ulong baseSequence)
     {

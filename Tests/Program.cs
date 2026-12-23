@@ -1260,6 +1260,12 @@ internal static class Program
             Console.WriteLine("Host-read output tests passed.");
             return;
         }
+        if (args is ["--preview-value"])
+        {
+            InitializeIsolatedUi();
+            PreviewValueTests.Run();
+            return;
+        }
         if (args is ["--common-modules"])
         {
             InitializeIsolatedUi();

@@ -117,10 +117,34 @@ public static class GameIoSchema
             ? definition with
             {
                 PortType = type,
-                OutputPorts = [new GraphOutputPortDefinition("value", "Value", type, GraphPortCategory.Parameter)]
+                OutputPorts = [new GraphOutputPortDefinition("value", "Value", type, GraphPortCategory.Parameter)],
+                Parameters = WithPreviewValue(definition.Parameters, type)
             }
             : definition with { PortType = type, InputPorts = [port] };
     }
+
+    // #138: an Input Property's Preview Value has the property's own type; a Matrix has none. The node file declares the Float.
+    private static IReadOnlyList<NodeParameterDefinition> WithPreviewValue(IReadOnlyList<NodeParameterDefinition> parameters, string type) =>
+        type == "Float" ? parameters :
+        PreviewValueType(type) is not { } valueType ? [.. parameters.Where(item => item.Id != PreviewValueParameterId)] :
+        [.. parameters.Select(item => item.Id != PreviewValueParameterId ? item
+            : new NodeParameterDefinition(item.Id, item.Name, valueType, GraphNodeDefinition.All.Single(node => node.Namespace == "LiberaFx" && node.TypeName == type).Parameters.Single().DefaultValue)
+                { DisplayNameKey = item.DisplayNameKey, EnabledWhen = item.EnabledWhen })];
+
+    private static string? PreviewValueType(string portType) => portType switch
+    {
+        "Float" => "float",
+        "Bool" => "bool",
+        "FloatX2" => "vector2",
+        "FloatX3" => "vector3",
+        "FloatX4" => "vector4",
+        "Color" => "color",
+        _ => null
+    };
+
+    /// <summary>#138: whether a parameter of an Input Property is the value it has in the editor preview until the game sets one.</summary>
+    public static bool IsPreviewValue(GraphNodeKind kind, string parameterId) =>
+        parameterId == PreviewValueParameterId && SharedKind(kind) == GraphNodeKind.InputProperty;
 
     public static JsonElement? ValueTypeValue(GraphNodeDefinition definition,
         IReadOnlyList<NodeParameterSnapshot>? nodeParameters)
@@ -263,7 +287,7 @@ public static class GameIoSchema
                     new(TypeParameterId, PropertyTypeEnum, JsonSerializer.SerializeToElement(index))
                 ]);
             if (input && previewValues && index != 5)
-                value = value with { Parameters = [.. value.Parameters!, PreviewParameter(definition, node.Parameters)] };
+                value = value with { Parameters = [.. value.Parameters!, PreviewParameter(definition, node.Parameters, SignalValueType(definition, node.Parameters)!)] };
             if (InnerGameIoLowering.IsWritten(node)) value = value with { Parameters = [.. value.Parameters!, InnerGameIoLowering.WrittenMark] };
             if (nodes.Any(item => item.Id == value.Id))
                 throw new InvalidDataException("A Signal value ID collides with a graph node.");
@@ -283,19 +307,19 @@ public static class GameIoSchema
     }
 
     private static NodeParameterSnapshot PreviewParameter(GraphNodeDefinition definition,
-        IReadOnlyList<NodeParameterSnapshot>? nodeParameters)
+        IReadOnlyList<NodeParameterSnapshot>? nodeParameters, string valueType)
     {
         var parameter = definition.Parameters.Single(item => item.Id == PreviewValueParameterId);
         var value = nodeParameters?.FirstOrDefault(item => item.Id == parameter.Id)?.Value ?? parameter.DefaultValue;
-        return new(PreviewValueParameterId, parameter.Type, value.Clone());
+        return new(PreviewValueParameterId, PreviewValueType(valueType)!, PreviewComponents(value, valueType));
     }
 
     public static (GraphSnapshot Graph, IReadOnlyList<GameIoPort> Ports) Lower(GraphSnapshot graph,
-        bool previewSignalValues = false)
+        bool previewValues = false)
     {
         ValidateLocations(graph, true);
         var signalValues = new Dictionary<Guid, GraphNodeSnapshot>();
-        graph = ExpandSignalValues(graph, previewSignalValues, signalValues);
+        graph = ExpandSignalValues(graph, previewValues, signalValues);
         var signalPositions = new Dictionary<Guid, (Guid Node, SignalPosition Kind)>();
         graph = ExpandSignalPositions(graph, signalPositions);
         var ports = CreatePorts(graph, signalValues, signalPositions);
@@ -352,14 +376,14 @@ public static class GameIoSchema
                 item.Namespace == "LiberaFx" && item.TypeName == typeName);
             var parameters = valueDefinition.Parameters.Select(item =>
                 new NodeParameterSnapshot(item.Id, item.Type, item.DefaultValue.Clone())).ToArray();
-            // #196: an input signal's value node starts at its Preview Value in the editor preview.
-            if (node.Parameters?.FirstOrDefault(item => item.Id == PreviewValueParameterId) is { } preview &&
-                parameters.Length == 1 && parameters[0].Id == "value")
-                parameters = [parameters[0] with { Value = PreviewComponents(preview.Value, valueType) }];
             // #290: a global input holds the initial value of the project's list until the game sets it.
-            else if (sharedKind == GraphNodeKind.InputProperty && GlobalGameIoCard.Read(node) is { Type: { } globalType } global &&
+            if (sharedKind == GraphNodeKind.InputProperty && GlobalGameIoCard.Read(node) is { Type: { } globalType } global &&
                 parameters.Length == 1 && parameters[0].Id == "value")
                 parameters = [parameters[0] with { Value = GlobalGameIo.Value(globalType, global.Initial) }];
+            // #196, #138: in the editor preview, an input signal's value and an input property start at their Preview Value.
+            else if (previewValues && sharedKind == GraphNodeKind.InputProperty && parameters.Length == 1 && parameters[0].Id == "value" &&
+                node.Parameters?.FirstOrDefault(item => item.Id == PreviewValueParameterId && item.Type == PreviewValueType(valueType)) is { } preview)
+                parameters = [parameters[0] with { Value = preview.Value.Clone() }];
             return node with
             {
                 Kind = valueDefinition.Kind,
@@ -412,6 +436,7 @@ public static class GameIoSchema
             ? preview.EnumerateArray().Select(item => item.GetDouble()).ToArray() : [];
         var width = valueType switch { "Float" => 1, "FloatX2" => 2, "FloatX3" => 3, _ => 4 };
         var values = Enumerable.Range(0, width).Select(lane => lane < lanes.Length ? lanes[lane] : 0.0).ToArray();
+        if (valueType == "Bool") return JsonSerializer.SerializeToElement(false); // no Signal carries one
         return width == 1 ? JsonSerializer.SerializeToElement(values[0]) : JsonSerializer.SerializeToElement(values);
     }
 

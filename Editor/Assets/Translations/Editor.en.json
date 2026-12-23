@@ -512,5 +512,6 @@
   "Editor.MissingAsset.Reassigned": "Reassigned {0} to {1} ({2} value(s)).",
   "Editor.Option.SignalValueNone": "None",
   "Editor.Parameter.SignalValueType": "Value Type",
-  "Editor.Parameter.PreviewValue": "Preview Value"
+  "Editor.Parameter.PreviewValue": "Preview Value",
+  "Editor.Parameter.PreviewValueHelp": "The value in the editor preview, until the game sets one. It is not exported."
 }

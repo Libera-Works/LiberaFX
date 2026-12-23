@@ -16,6 +16,7 @@ internal sealed class BindingsPackagePreviewSender(string signalControl = "unity
     private PreviewPublication? _last;
     private bool _loaded;
     private long _signalSequence;
+    private bool _changedSincePackage; // the engine's package is older than the values it plays
 
     public CompiledPreviewMessage? Prepare(PreviewPublication publication, bool force,
         ResourceIdentityRenderContext? resources, bool supportsCurveDelta = false)
@@ -45,10 +46,10 @@ internal sealed class BindingsPackagePreviewSender(string signalControl = "unity
                 }, JsonOptions);
                 return new(CompiledPreviewProtocol.CreateControl(signalPayload), CompiledPreviewKind.Control, publication);
             }
-            return _loaded && _last!.Sequence < publication.Sequence
-                ? CompiledPreviewProtocol.CreatePayload(publication, CompiledPreviewKind.Playback, [],
-                    checked((ulong)_last.Sequence))
-                : null;
+            if (!_loaded || _last!.Sequence >= publication.Sequence) return null;
+            if (!_changedSincePackage || !CompiledPreviewProtocol.GoesBack(_last, publication))
+                return CompiledPreviewProtocol.CreatePayload(publication, CompiledPreviewKind.Playback, [],
+                    checked((ulong)_last.Sequence));
         }
 
         if (SkeletalPoseSchema.ContainsSource(publication.Graph))
@@ -95,6 +96,7 @@ internal sealed class BindingsPackagePreviewSender(string signalControl = "unity
         // Control frames stand outside the frame sequence (header sequence 0; Core's cursor never records them), so
         // the next Playback still builds on the last Program, Playback or Scene frame the engine took.
         if (message.Kind == CompiledPreviewKind.Control) return;
+        if (message.Kind is CompiledPreviewKind.Program or CompiledPreviewKind.Scene) _changedSincePackage = message.Kind == CompiledPreviewKind.Scene;
         _last = message.Publication;
         _loaded = message.Kind != CompiledPreviewKind.CompileError;
     }

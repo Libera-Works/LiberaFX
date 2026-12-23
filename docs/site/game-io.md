@@ -87,7 +87,7 @@ In Unreal, use **Send Signal Location** (cm, converted once), **Send Signal Floa
 * **Signal with a value.** A valued Input Signal has a **Preview Value** (up to four numbers; the first ones are used for Float, Vector2 and Vector3). Preview Signal keys and the ▶ button fire it with that value. It is not exported; the game always sends its own. A Matrix signal previews with the identity.
 * **Input Signal with timeline keys.** Select the Input Signal, then in the **Timeline** use **+ Preview Signal key**. The preview fires the signal at that time, as if the game had sent it. Preview keys are not exported. (**+ Runtime Signal key** is different: it is exported and fires on its own every time the effect plays; see [Signals and lifecycle](signals-and-lifecycle.md).)
 * **Send button.** With an engine viewer connected through the engine connection, the ▶ button on an Input Signal (or Signal) node sends it once at the current playhead, also while paused. It does not change the project. Without a connected viewer the Signal is not sent. It is not available inside a Spawnable Group.
-* **Input Property.** The editor has no control that sets an Input Property during preview; it uses the type's default. Wire a test value into the graph temporarily, or try values from the engine.
+* **Input Property.** Its **Preview Value** in the Inspector stands in for the game until the game sets a value: a slider for a Float, a tick for a Bool, a colour for a Color. The preview follows a change without starting over; a card inside a group starts it again. The value is not exported: in the game the property begins with its type's default. A Matrix and a global property have no Preview Value.
 
 ## 3. Call it from the engine
 

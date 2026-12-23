@@ -1096,6 +1096,7 @@
         "docs/design/instance-game-io.md",
         "Editor/Models/Graph/GameIoSchema.cs",
         "Editor/Models/Graph/InnerGameIoLowering.cs",
+        "Tests/PreviewValueTests.cs",
         "Converter/Cpu/SpawnableGroupPackageBinary.ValueRoutes.cs",
         "Editor/Models/Graph/SkeletalPoseSchema.cs",
         "Core/Source/Host/LbNamedIo*",
@@ -1141,7 +1142,7 @@
       ],
       "dependsOn": ["runtime-host"],
       "tests": {
-        "dotnet": ["--game-io", "--inner-game-io", "--inner-game-io-played", "--signal-positions", "--signal-properties", "--source-batch-contracts", "--editor-checks"],
+        "dotnet": ["--preview-value", "--game-io", "--inner-game-io", "--inner-game-io-played", "--signal-positions", "--signal-properties", "--source-batch-contracts", "--editor-checks"],
         "ctest": ["liberafx_instance_game_io_tests", "liberafx_inner_signal_tests", "liberafx_late_signal_tests", "liberafx_scene_binding_tests", "liberafx_global_game_io_tests", "liberafx_global_game_io_reentry_tests"],
         "unreal": ["Libera.Runtime.Spawnable.GameIoRendering", "Libera.Runtime.Spawnable.InstanceGameIoFacade", "Libera.Runtime.Spawnable.SignalValues", "Libera.Runtime.Spawnable.InstanceLimit", "Libera.Runtime.Spawnable.FullEventQueue", "Libera.Runtime.Spawnable.SharedModelMemory", "Libera.Runtime.SkeletalPose.AnimatedPackage"],
         "godot": ["signal_value_smoke", "instance_limit_smoke"],

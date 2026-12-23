@@ -18,6 +18,7 @@ internal sealed class PackagePreviewSender(string signalControl = "godot_preview
     private PreviewPublication? _failed;
     private PreviewPublication? _lastTransport;
     private long _lastSent;
+    private bool _changedSincePackage; // the engine's package is older than the values it plays
     private long _signalSequence;
     private string? _signalDocument;
     private object? _signalGraph;
@@ -73,7 +74,7 @@ internal sealed class PackagePreviewSender(string signalControl = "godot_preview
         var playback = !force && _good is not null && SameGraph(_good, publication) &&
             _good.Playback?.DebugDrawStopped == publication.Playback?.DebugDrawStopped &&
             _lastSent < publication.Sequence;
-        if (playback)
+        if (playback && !(_changedSincePackage && _lastTransport is not null && CompiledPreviewProtocol.GoesBack(_lastTransport, publication)))
             return CompiledPreviewProtocol.CreatePayload(publication, CompiledPreviewKind.Playback, [],
                 checked((ulong)_lastSent));
         try
@@ -123,6 +124,7 @@ internal sealed class PackagePreviewSender(string signalControl = "godot_preview
             _lastTransport = message.Publication;
         }
         _signalSequence = message.Publication.SignalRequestSequence;
+        if (message.Kind is CompiledPreviewKind.Program or CompiledPreviewKind.Scene) _changedSincePackage = message.Kind == CompiledPreviewKind.Scene;
         if (message.Kind is CompiledPreviewKind.Program or CompiledPreviewKind.Scene) { _good = message.Publication; _failed = null; }
         else if (message.Kind == CompiledPreviewKind.CompileError) _failed = message.Publication;
         else _failed = null;

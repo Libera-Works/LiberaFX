@@ -262,6 +262,11 @@ internal static class PackageParameterDelta
         {
             inputSlot = (uint)portIndex;
         }
+        // #138: the lowered property is one value node with the card's id; the Preview Value is what it holds.
+        else if (GameIoSchema.IsPreviewValue(definition.Kind, parameterId) && !GlobalGameIoCard.IsGlobal(node))
+        {
+            inputSlot = 0;
+        }
         else if (definition.Parameters.Count == 1 && parameterId == "value")
         {
             inputSlot = 0;
@@ -295,8 +300,7 @@ internal static class PackageParameterDelta
                 return true;
             case "bool":
                 if (value.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return false;
-                isInt32 = true;
-                intValues = [value.GetBoolean() ? 1 : 0];
+                floatValues = [value.GetBoolean() ? 1 : 0]; // a Bool runs as a Float of 0 or 1
                 return true;
             case "float":
             case "double":
