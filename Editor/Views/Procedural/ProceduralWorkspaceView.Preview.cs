@@ -221,6 +221,7 @@ public sealed partial class ProceduralWorkspaceView
             _texturePreviewStatus.Text = _workspace.Connections.Any(edge => edge.Target.Id == node.Id &&
                 edge.TargetPortId?.StartsWith("stage_", StringComparison.Ordinal) == true)
                 ? T("PreviewDefaults") : T("PreviewLocal");
+            ToolTip.SetTip(_texturePreviewStatus, ProceduralResourceSchema.Name(mainSnapshot.Kind) == "ProceduralMaterial" ? T("PictureExample") : null);
             if (frame.ValueRange is { } range) _texturePreviewStatus.Text += "\n" + string.Format(T("PictureValues"), $"{range:0.###}") + ". " + T("PictureValuesHelp");
             await RenderCardPictureAsync(snapshot, time, token, generation, renderedInputs);
             await RenderExpandedStagePreviewsAsync(snapshot, time, token, generation, renderedInputs);

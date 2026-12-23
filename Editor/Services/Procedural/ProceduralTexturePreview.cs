@@ -32,8 +32,9 @@ internal static class ProceduralTexturePreview
         try
         {
             Marshal.Copy(bytes, 0, memory, bytes.Length);
-            // A white particle: a material times the particle's colour shows its own colour. Everything else of it is 0.
-            Marshal.Copy([0, 0, 0, 0, 1, 1, 1, 1, .. new float[16]], 0, particle, 24);
+            // An example (Procedural.PictureExample): a white particle, so a material times its colour shows its own colour, at
+            // half of a life of one second, so what follows the age is neither at its start nor gone, with the middle seed (0 to 1), so an offset by "seed - 0.5" is none. Its custom values are 0.
+            Marshal.Copy([.5f, .5f, 1, .5f, 1, 1, 1, 1, .. new float[16]], 0, particle, 24);
             var validate = Marshal.GetDelegateForFunctionPointer<Validate>(NativeLibrary.GetExport(library, "libera_procedural_pixel_validate"));
             var sample = Marshal.GetDelegateForFunctionPointer<SampleParticleValues>(NativeLibrary.GetExport(library, "libera_procedural_pixel_sample_particle"));
             // The packet is the program and its rows (LbPixelProgram.h).
@@ -101,14 +102,19 @@ internal static class ProceduralTexturePreview
         finally { Marshal.FreeHGlobal(particle); Marshal.FreeHGlobal(memory); NativeLibrary.Free(library); }
     }
     /// <summary>The program a picture is drawn from: two nodes with the same key have the same picture.</summary>
-    public static string Key(GraphNodeSnapshot node) => Key(node, ProceduralResourceSchema.Name(node.Kind)!);
+    public static string Key(GraphNodeSnapshot node) => Key(node, Recipe(node), ProceduralResourceSchema.Name(node.Kind)!);
     /// <summary>
     /// The same for the small picture of one node. It runs only here, so it has the registers of a texture: the compiler
-    /// need not look for a good order, which it would do for every node after every edit.
+    /// need not look for a good order, which it would do for every node after every edit. With a node that only a material
+    /// can have (the particle's values, texture slots, depth fade) it stays a material: Core refuses it as a texture.
     /// </summary>
-    public static string PictureKey(GraphNodeSnapshot node) => Key(node, "ProceduralTexture");
-    private static string Key(GraphNodeSnapshot node, string kind) => ProceduralDefinitionWriter.Encode(kind,
-        ProceduralPixelCompilation.Compile(ProceduralResourceSchema.ReadEffective(node)), node,
+    public static string PictureKey(GraphNodeSnapshot node)
+    {
+        var recipe = Recipe(node);
+        return Key(node, recipe, recipe.Operations.Any(op => ProceduralResourceSchema.IsMaterialOnly(op.Kind)) ? ProceduralResourceSchema.Name(node.Kind)! : "ProceduralTexture");
+    }
+    private static ProceduralRecipe Recipe(GraphNodeSnapshot node) => ProceduralPixelCompilation.Compile(ProceduralResourceSchema.ReadEffective(node));
+    private static string Key(GraphNodeSnapshot node, ProceduralRecipe recipe, string kind) => ProceduralDefinitionWriter.Encode(kind, recipe, node,
         Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId));
 
     /// <summary>

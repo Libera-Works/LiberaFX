@@ -100,7 +100,9 @@ model, texture or material a pin for that value in the parent graph.
 In Nodes, the Inspector shows the resolution, the blend settings and the preview of
 the result while no node is selected.
 
-The preview draws a material as it looks on a white particle. A result with no
+The preview and the small pictures on the nodes draw a material with example values:
+a white particle at half of a life of one second (its seed is 0.5, its custom values are 0),
+white in an empty texture slot, and no fade by depth or distance. A result with no
 alpha at all is data and not a colour, such as the offset of a distortion ring. Its
 picture shows the values: grey is 0, lighter is more, darker is less. The line under
 the picture says how much white and black stand for.

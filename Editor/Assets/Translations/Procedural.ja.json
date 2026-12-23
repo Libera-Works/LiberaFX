@@ -287,6 +287,7 @@
   "Procedural.ResultDesc.ProceduralMaterial": "完成したマテリアルです。レンダラーの Material ピンにつなぎます。",
   "Procedural.ResultDesc.ProceduralModel": "完成したモデルです。レンダラーの Model ピンにつなぎます。",
   "Procedural.PictureValues": "値の表示：灰 0、白 +{0}、黒 -{0}",
+  "Procedural.PictureExample": "例の値で描いています：寿命 1 秒の半分まで進んだ白いパーティクル（シードは 0.5、独自の値は 0）。空のテクスチャスロットは白、深度や距離によるフェードはなし。",
   "Procedural.PictureValuesHelp": "アルファが全体で 0 なので、見える色ではなくデータです。赤・緑・青の値を 0（灰色）を中心に表示しています。",
   "Procedural.Result": "結果",
   "Procedural.IntegerRange": "対応範囲内の整数を入力してください。",

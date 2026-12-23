@@ -211,10 +211,19 @@ internal static class ProceduralTexturePreviewTests
                 Operations = [ProceduralResourceSchema.CreatePixel(kind, 0)], OutputRegister = 1
             });
             var particleFrame = ProceduralTexturePreview.Render(graph.CreateSnapshot().Nodes.Single(n => n.Id == materialNode.Id), 1, CancellationToken.None, 16);
-            // The preview's particle is white and everything else of it is 0, as in an engine without particle data.
-            if (particleFrame.Pixels.Any(value => value != (kind == 37 ? 255 : 0)))
-                throw new InvalidOperationException("A particle's colour must preview as white and its other values as zero.");
+            // The preview's particle is white, at half of a life of one second; its seed is 0.5, its custom values are 0.
+            // The value is in every channel, and the pixels are multiplied by their alpha.
+            var example = kind switch { 33 or 34 or 36 => .5, 35 or 37 => 1, _ => 0 };
+            if (particleFrame.Pixels.Where((value, at) => Math.Abs(value - 255 * (at % 4 == 3 ? example : example * example)) > 1).Any())
+                throw new InvalidOperationException($"Pixel operation {kind} must preview its particle value as {example}, not {particleFrame.Pixels[2]}, alpha {particleFrame.Pixels[3]}.");
         }
+        // The small picture on a node of a material: Core refused every one with a value that only a material has.
+        for (uint kind = 0; kind < 256; kind++)
+            if (ProceduralResourceSchema.IsMaterialOnly(kind))
+            {
+                graph.ApplyProceduralRecipe(materialNode, new ProceduralRecipe { Operations = [ProceduralResourceSchema.CreatePixel(kind, 0)], OutputRegister = 1 });
+                ProceduralTexturePreview.Render(graph.CreateSnapshot().Nodes.Single(n => n.Id == materialNode.Id), 0, CancellationToken.None, 16, partial: true);
+            }
         // builtin:distortion-ring writes an offset and no alpha: the picture shows values around grey, not an empty square.
         graph.ApplyProceduralRecipe(materialNode, ProceduralResourceSchema.MaterialPreset(ProceduralResourceSchema.DistortionRingPreset));
         var ring = graph.CreateSnapshot().Nodes.Single(n => n.Id == materialNode.Id);

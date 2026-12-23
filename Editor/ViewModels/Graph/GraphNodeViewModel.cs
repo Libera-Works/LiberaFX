@@ -163,6 +163,9 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     /// <summary>An image or geometry node shows a small picture of its result; the Result node shows the whole one (#114, #192).</summary>
     public bool HasPicture => !IsUnknownNode && (BaseDefinition.PixelOperator is not null || BaseDefinition.GeometryOperator is not null ||
         ProceduralGraph.IsResult(BaseDefinition.Kind));
+    /// <summary>The example that the picture uses, on a node that reads the particle, a texture slot or the scene; else null.</summary>
+    public string? PictureExample => ProceduralPixelGraph.Operator(BaseDefinition.Kind) is { } operation && ProceduralResourceSchema.IsMaterialOnly(operation)
+        ? LocalizationService.Shared.Get("Procedural.PictureExample") : null;
     private IImage? _picture;
     private string _pictureProblem = "";
     public IImage? Picture => _picture;

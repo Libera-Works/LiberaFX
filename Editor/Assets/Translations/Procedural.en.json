@@ -287,6 +287,7 @@
   "Procedural.ResultDesc.ProceduralMaterial": "The finished material. Connect it to the Material pin of a renderer.",
   "Procedural.ResultDesc.ProceduralModel": "The finished model. Connect it to the Model pin of a renderer.",
   "Procedural.PictureValues": "Values: grey 0, white +{0}, black -{0}",
+  "Procedural.PictureExample": "An example: a white particle at half of a life of one second (its seed is 0.5, its custom values are 0), white in an empty texture slot, and no fade by depth or distance.",
   "Procedural.PictureValuesHelp": "The alpha is 0 everywhere, so this is data and not a visible colour. The picture shows the red, green and blue values around 0 (grey).",
   "Procedural.Result": "Result",
   "Procedural.IntegerRange": "Enter an integer within the supported range.",

@@ -386,6 +386,14 @@ internal static class GraphFlowLayoutTests
                 Pump(window);
                 view.FrameAll();
                 Pump(window);
+                // Pictures are drawn in the background. One that is there already may have a line below it that says how to read
+                // its values, or why a model has none here (it reads a Point Set); the sizes are without it. No job runs between this and the measuring.
+                foreach (var node in workspace.Nodes.Where(node => node.HasPicture))
+                {
+                    Require(!node.HasPictureProblem || node.BaseDefinition.GeometryOperator is not null, $"The picture of {node.Definition.Kind.Value} failed: {node.PictureProblem}");
+                    node.SetPicture(node.Picture);
+                }
+                window.UpdateLayout();
                 var sizes = SnapshotLayout.Sizes(graph.Nodes, graph.Connections);
                 foreach (var card in view.GetVisualDescendants().OfType<GraphNodeView>())
                     if (card.DataContext is GraphNodeViewModel node && fresh.Contains(node.Id))
@@ -427,6 +435,11 @@ internal static class GraphFlowLayoutTests
             Pump(window);
             view.FrameAll();
             Pump(window);
+            for (var wait = 0; wait < 200 && graph.Nodes.Any(node => node.HasPicture && node.Picture is null && !node.HasPictureProblem); wait++)
+            {
+                Thread.Sleep(50);
+                Pump(window);
+            }
             var cards = view.GetVisualDescendants().OfType<GraphNodeView>().Where(card => card.DataContext is GraphNodeViewModel { IsComment: false })
                 .Select(card => (Node: (GraphNodeViewModel)card.DataContext!, card.Bounds.Width, card.Bounds.Height)).ToArray();
             Console.WriteLine($"{cards.Length} of {graph.Nodes.Count} cards drawn; widest {cards.Max(card => card.Width):0}, tallest {cards.Max(card => card.Height):0}");
