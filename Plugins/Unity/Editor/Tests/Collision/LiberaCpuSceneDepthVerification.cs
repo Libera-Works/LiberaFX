@@ -9,7 +9,7 @@ namespace LiberaFx.Unity.Editor
 {
     /// <summary>
     /// #175 CPU scene-depth collision in Unity, the same expectations as Unreal's Libera.Runtime.CpuSceneDepth and
-    /// Godot's cpu_scene_depth_smoke: the CpuCollideSceneDepth sparks burst from 1.2 m and must stay on the floor y = 0
+    /// Godot's cpu_scene_depth_smoke: the sparks of CollideFixtures.SceneDepth burst from 1.2 m and must stay on the floor y = 0
     /// that the scene depth shows. By default the depth image is injected into the shared world (a camera 10 m above,
     /// looking down, 90 degrees). With LIBERAFX_UNITY_SCENE_DEPTH_CAPTURE=1 it comes from the main camera instead (a
     /// floor box seen from 10 m above; the shared world asks LiberaFxSceneDepth for its small CPU copy), with a step .5 m

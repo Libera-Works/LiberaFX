@@ -194,7 +194,7 @@ The shorter routes have their own samples:
   ![Coloured dots scattered over a twisted, waving band](images/point-set-band.png)
 
 * `DirectPointSetRings.lfxproj`: Attribute → Topology → Direct Ribbon, no particles ([Rings without particles](#rings-without-particles)).
-* `CpuPointSetFireworks.lfxproj`, `CpuEventRainSplash.lfxproj`: **Event Points**. Particles that die or emit an event start other particles ([Events as points](#event-points)).
+* `CpuPointSetFireworks.lfxproj`, `CpuCollideRain.lfxproj`: **Event Points**. Particles that die or emit an event start other particles ([Events as points](#event-points)).
 
 ## Rings without particles {#rings-without-particles}
 
@@ -245,7 +245,7 @@ Samples:
 ![Two shells: a star and a willow](images/firework-samples.png)
 
 * `CpuPointSetFireworks.lfxproj`: each rocket that dies becomes 140 sparks where it died (Deaths). The remainder of Spawn Index ÷ 140 is the spark's number in its group and gives it its own direction. The rockets' tail and the sparks' glitter start from Emit Event. The burst opens round from its centre and turns into the shape of a Point Set. Spark n of 140 reads the outline of a star at n ÷ 140 (Point Set **Sample Curve**) and keeps that place as its **Target**. All sparks leave equally fast, and a **Spring** pulls each one to its Target ([Goals](particle-goals.md)).
-* `CpuEventRainSplash.lfxproj`: in Update, a drop below the ground goes through Compare → **Emit Event** → Set Life 0, and each hit becomes 6 splash droplets.
+* `CpuCollideRain.lfxproj`: in Update, the Hit of the ground's Collide Plane goes through Compare → **Emit Event** → Set Life 0, and each hit becomes 5 splash droplets.
 * `GpuFireworks.lfxproj`: a willow, all on the GPU: each GPU rocket that dies becomes 96 GPU stars that fall on long trails, with no CPU in between ([below](#gpu-event-points)).
 
 ### Broken links {#broken-links}

@@ -15,7 +15,7 @@ public static partial class ParticleSamples
     // A computed property: Names (another part of this class) reads it while its own static fields initialise.
     public static IReadOnlyList<string> ReferenceNames =>
         ["ReferenceFire", "ReferenceSmoke", "ReferenceSparks", "ReferenceExplosion",
-         "ReferenceMuzzleFlash", "ReferenceMagicCircle", "ReferenceRainSnow", "ReferencePortal", "ReferenceTrail",
+         "ReferenceMuzzleFlash", "ReferenceMagicCircle", "ReferencePortal", "ReferenceTrail",
          "ReferenceLandingDust", "ReferenceSplash", "ReferenceAura", "ReferenceBeam", "ReferenceToonFlame", "ReferenceMagicFire"];
 
     // Circle stands upright (XY), as the node makes it; GroundCircle is the same circle laid on the ground (XZ).
@@ -220,23 +220,6 @@ public static partial class ParticleSamples
                 root.Comment("Reference · Magic circle (looping)\nTwo ground-aligned procedural rings (Direct Draw) turning in " +
                     "opposite directions by Effect Age, a glow projected on the ground (Direct Decal Renderer) and motes rising from the rim.\n" +
                     "魔法陣。地面に沿った 2 つのリングが逆向きに回り、地面に光を投影し（デカール）、縁から光の粒が上がります。");
-                break;
-            case "ReferenceRainSnow":
-                AddLayer(root, new Layer("Rain")
-                {
-                    Capacity = 4096, Rate = 1200, Shape = EmitShape.Box, ShapeSize = [8, .1, 8], ShapeCenter = [0, 8, 0],
-                    Velocity = [.4, -11, 0], VelocitySpread = [.1, 1, .1], Life = (.9, .9), Size = [.012, .4],
-                    ColorStart = [.7, .8, 1, .5], ColorEnd = [.7, .8, 1, .5], Alpha = [(0, .6), (1, .6)], AlongVelocity = true
-                });
-                AddLayer(root, new Layer("Snow")
-                {
-                    Capacity = 4096, Rate = 160, Shape = EmitShape.Box, ShapeSize = [8, .1, 8], ShapeCenter = [0, 6, 0],
-                    Velocity = [.3, -.8, 0], VelocitySpread = [.3, .2, .3], Life = (7, 8), Size = [.05, .05], SizeRandom = .4,
-                    ColorStart = [1, 1, 1, 1], ColorEnd = [1, 1, 1, 1], Alpha = [(0, 0), (.05, .9), (.9, .9), (1, 0)]
-                });
-                root.Comment("Reference · Rain and snow (looping)\nA 16 × 16 m area above the effect: velocity-stretched rain " +
-                    "and slow snow. For weather that follows the camera see the Camera Rain / Snow samples.\n" +
-                    "雨と雪。エフェクトの上 16 × 16 m に降らせます。カメラに追従させる例は Camera Rain / Snow のサンプルにあります。");
                 break;
             case "ReferencePortal":
                 AddCircle(root, "Portal rim", shape: 20, radius: 1.4, color: [2.2, .6, 3.5], degreesPerSecond: 60, upright: true);

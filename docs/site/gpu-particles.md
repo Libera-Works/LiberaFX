@@ -41,8 +41,7 @@ These are editable starting points; none of them needs an imported image. Connec
 | `GpuCurlTurbulence.lfxproj` | A small blue particle cloud following Curl Noise, with Turbulence changing its speed. Start here. |
 | `GpuFluidVelocity.lfxproj` | Particles sampling a Fluid2D smoke solver's velocity output. |
 | `GpuCurl100k.lfxproj` | The larger Curl Noise example: capacity 100,000 and 12,500 particles per second. Increase load only after checking your target GPU. |
-| `GpuCollideDebris.lfxproj` | Debris bouncing on the ground and off a crate with **Collide Shape**, without a Field. |
-| `GpuCollideSplash.lfxproj` | GPU rain: a drop's **Hit** fires **Emit Event** and ends the drop; CPU splashes start at the hits ([Events](#gpu-events)). |
+| `GpuCollideDebris.lfxproj` | Embers bouncing on the ground and off a crate with **Collide Shape**, without a Field. A hard **Hit** fires **Emit Event**, and a CPU flash lights up there ([Events](#gpu-events)). |
 | `GpuFireworks.lfxproj` | A willow: GPU rockets die and each death spawns 96 GPU stars there, with no CPU in between; a GPU Ribbon Renderer draws their trails ([Events](#gpu-events)). |
 
 ### Curl and turbulence: follow a moving field
@@ -132,7 +131,7 @@ Turn on **Radius from Size** in the Inspector to take the radius from the partic
 
 A GPU system can be the source of [Event Points](point-sets.md#gpu-event-points). Its deaths are recorded by themselves; add **Emit Event** in Spawn or Update to record a particle at other moments: when its input is above 0.5, the particle becomes an event as it was at the start of the step. In a kernel's text: `let fired = emitEvent(saturate((@Age - 0.1) * 1000));`. GPU readers see the events one frame later; CPU readers get them 2–3 frames later.
 
-**Spawn from hits.** Collide Shape's **hit** output is 1 on a step that touches the shape. Wire it into Emit Event to make the hits events, and multiply the Lifetime by 1 − hit to end the particle there: `let fired = emitEvent(hit); @Lifetime = @Lifetime * (1 - hit);`. The event is the particle at the start of its landing step, so it is up to one step's movement above the surface. `GpuCollideSplash` does this for rain drops; its CPU Splash reads the hits.
+**Spawn from hits.** Collide Shape's **hit** output is 1 on a step that touches the shape. Wire it into Emit Event to make the hits events, and multiply the Lifetime by 1 − hit to end the particle there: `let fired = emitEvent(hit); @Lifetime = @Lifetime * (1 - hit);`. The event is the particle at the start of its landing step, so it is up to one step's movement above the surface. `GpuCollideDebris` fires an event for each hard hit but lets its embers live on; its CPU Flash reads the hits.
 
 **Spawn from GPU events on the GPU.** Another GPU system can spawn K particles per event without the CPU: in its Emission, add **Point Set Count** (Count **Events so far**) of the Event Points set × K into the Requested total, and in Spawn start each child at its event with Point Set Sample, Index = Floor(**Spawn Index** ÷ K). The GPU counts the events, decides the spawn range and spawns the children one frame after the events. K is 1 to 1024; a step spawns at most the capacity and drops the rest; GPU Constraints cannot be used with it. `GpuFireworks` does this ([Event Points](point-sets.md#gpu-event-points)).
 

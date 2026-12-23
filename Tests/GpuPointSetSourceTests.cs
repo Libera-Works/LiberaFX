@@ -244,8 +244,8 @@ internal static class GpuPointSetSourceTests
         GpuEventSpawnGroupTests.WriteFixture(directory);
         // #399 spray of a Fluid 3D's water: "Drops <id>".
         FluidSprayTests.WriteFixture(directory);
-        // #175 GPU Collide Hit → Emit Event: the GpuCollideSplash sample, "Drops <id>", "Splash <id>".
-        var splash = ParticleSamples.Create("GpuCollideSplash");
+        // #175 GPU Collide Hit → Emit Event: CollideFixtures.GpuSplash, "Drops <id>", "Splash <id>".
+        var splash = CollideFixtures.GpuSplash();
         File.WriteAllBytes(Path.Combine(directory, "gpu-collide-splash.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(splash)));
         File.WriteAllLines(Path.Combine(directory, "gpu-collide-splash.nodes.txt"),

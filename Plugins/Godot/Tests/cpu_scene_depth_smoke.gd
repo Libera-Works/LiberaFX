@@ -1,7 +1,7 @@
 extends SceneTree
 
 # #175 CPU scene-depth collision in Godot, the same expectations as Unreal's Libera.Runtime.CpuSceneDepth: the
-# CpuCollideSceneDepth sparks burst from 1.2 m and must stay on the floor y = 0 that the scene depth shows.
+# The sparks of CollideFixtures.SceneDepth burst from 1.2 m and must stay on the floor y = 0 that the scene depth shows.
 # Default: the depth image is injected through a test hook (a camera 10 m above, looking down, about 127 degrees).
 # cpu_scene_depth_capture_smoke.gd (or `-- --capture`): the depth comes from the real camera instead: a floor quad seen from 10 m above, read back
 # by LiberaSceneDepthEffect's small copy (added to the camera automatically) one or two frames late.

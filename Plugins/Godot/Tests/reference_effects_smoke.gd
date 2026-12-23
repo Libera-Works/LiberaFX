@@ -11,7 +11,7 @@ extends SceneTree
 # next to this script (smokes.json lists them).
 
 const NAMES := ["ReferenceFire", "ReferenceSmoke", "ReferenceSparks", "ReferenceExplosion",
-	"ReferenceMuzzleFlash", "ReferenceMagicCircle", "ReferenceRainSnow", "ReferencePortal", "ReferenceTrail",
+	"ReferenceMuzzleFlash", "ReferenceMagicCircle", "ReferencePortal", "ReferenceTrail",
 	"ReferenceLandingDust", "ReferenceSplash", "ReferenceAura", "ReferenceBeam", "ReferenceToonFlame",
 	"ReferenceMagicFire"]
 

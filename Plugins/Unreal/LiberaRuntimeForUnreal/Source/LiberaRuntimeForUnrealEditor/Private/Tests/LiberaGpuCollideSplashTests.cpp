@@ -21,7 +21,7 @@
 #include <vector>
 
 // GPU Collide Hit → Emit Event (#175, docs/design/event-points.md §6) on a real RHI, as Godot's gpu_collide_splash_smoke
-// and Unity's LiberaGpuCollideSplashVerification: the GpuCollideSplash sample's GPU "Drops" (60 a second from 3 m over a
+// and Unity's LiberaGpuCollideSplashVerification: the test graph CollideFixtures.GpuSplash's GPU "Drops" (60 a second from 3 m over a
 // 4 m square) hit the ground plane; collideShape("plane:hit") fires emitEvent and ends the drop; "Drop hits" holds those
 // Emit Events and the CPU "Splash" spawns at them through the readback. Checks, every 1/60 s frame for 150 frames: the
 // snapshot equals Core's publishParticles (Emit Event kind) over the read-back Events copies; every hit lies in the square

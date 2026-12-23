@@ -238,7 +238,7 @@ With **Radius from Size** on, Collide Plane, Sphere, Box and Scene Depth take th
 <a id="collide-with-the-scene-depth"></a>
 ### Collide with what the camera sees
 
-**Collide Scene Depth** bounces particles off the level itself: floors, walls and props the camera sees, with no shapes to place. Wire it like Collide Plane (Position after it moved, Velocity; Radius, Bounce, Friction; the same Hit output). **Thickness** (m) is how far behind a surface still counts as touching it, so a fast particle does not pass a thin wall. Try the `CpuCollideSceneDepth` sample: sparks bounce on whatever floor is under the effect.
+**Collide Scene Depth** bounces particles off the level itself: floors, walls and props the camera sees, with no shapes to place. Wire it like Collide Plane (Position after it moved, Velocity; Radius, Bounce, Friction; the same Hit output). **Thickness** (m) is how far behind a surface still counts as touching it, so a fast particle does not pass a thin wall. Try the `CpuCollideSparks` sample: this node is the last of its three, so its sparks bounce off its own ground and crate and also off whatever stands in your level.
 
 * The engine hands the depth on its own in Unreal, Unity and Godot as soon as an effect uses the node: a small copy of the main camera's depth (at most 256 texels a side), one or two frames late. In other engines, pass it through the C ABI (`libera_effect_world_set_scene_depth`); see [Engine integration](engine-integration.md).
 * Only what is on screen collides; outside the view, or before the first depth arrives, nothing is hit (Hit 0).

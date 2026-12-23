@@ -194,7 +194,7 @@ Point Attributes のグラフの中では、**Point Set Point** で点の **Posi
   ![ねじれて波打つ帯に散らばった色とりどりの点](../images/point-set-band.png)
 
 * `DirectPointSetRings.lfxproj`：Attribute → Topology → Direct Ribbon、パーティクルなし（[パーティクルなしで輪を描く](#rings-without-particles)）。
-* `CpuPointSetFireworks.lfxproj`、`CpuEventRainSplash.lfxproj`：**イベントの点**（Event Points）。消えたりイベントを発行したりしたパーティクルから、別のパーティクルを出します（[イベントを点にする](#event-points)）。
+* `CpuPointSetFireworks.lfxproj`、`CpuCollideRain.lfxproj`：**イベントの点**（Event Points）。消えたりイベントを発行したりしたパーティクルから、別のパーティクルを出します（[イベントを点にする](#event-points)）。
 
 ## パーティクルなしで輪を描く {#rings-without-particles}
 
@@ -245,7 +245,7 @@ Point Set が変わらない間、輪は一度だけ作られ、動くのは行�
 ![2 種類の花火：星、柳](../images/firework-samples.png)
 
 * `CpuPointSetFireworks.lfxproj`：消えたロケット 1 つが、その場所で 140 個の火花になります（死亡）。生成インデックス ÷ 140 の余りが組の中での火花の番号で、火花ごとの向きを決めます。ロケットの尾と火花のきらめきは、**イベントを発行** から始まります。中央から丸く開き、飛びながら Point Set の形になる花火です。140 個のうち n 番目の火花は、星の輪郭の n ÷ 140 の位置を読み（Point Set の **Sample Curve**）、そこを **Target** にします。全員が同じ速さで飛び出し、**Spring** がそれぞれを Target へ引きます（[ゴール](particle-goals.md)）。
-* `CpuEventRainSplash.lfxproj`：Update で地面より下に来た雨粒が Compare → **イベントを発行** → Life を 0 に設定 を通り、当たり 1 回が 6 個のしぶきになります。
+* `CpuCollideRain.lfxproj`：Update で、地面の「平面に衝突」の Hit が Compare → **イベントを発行** → Life を 0 に設定 を通り、当たり 1 回が 5 個のしぶきになります。
 * `GpuFireworks.lfxproj`：すべて GPU で動く柳の花火です。消えた GPU のロケット 1 つが、CPU を通さずに 96 個の GPU の星になり、長い尾を引いて落ちます（[下記](#gpu-event-points)）。
 
 ### 切れたつながり {#broken-links}

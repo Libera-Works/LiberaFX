@@ -10,8 +10,7 @@ namespace LiberaFx.Tests;
 // at the effect's origin. And no bundled sample is such an effect, unless it is named here with the reason.
 internal static class EmitterMatrixHintTests
 {
-    // Their drops and sparks are repaired with the new collision samples (#368).
-    private static readonly string[] Known = ["CpuCollideSceneDepth", "CpuEventRainSplash"];
+    private static readonly string[] Known = [];
 
     public static void Run(string library)
     {

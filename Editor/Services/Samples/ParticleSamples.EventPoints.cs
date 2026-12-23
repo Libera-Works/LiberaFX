@@ -15,12 +15,12 @@ public static partial class ParticleSamples
 
     internal static GraphSnapshot CpuEventRockets() => SampleOwnerWiring.Wire(EventPointsSample(fireworks: true), "CpuEventFireworks");
 
+    /// <summary>For the checks: the sample CpuEventRainSplash until #368 (now CpuCollideRain shows it): 6 × 6 m of rain without a Collide node.</summary>
+    internal static GraphSnapshot CpuEventRain() => Place(EventPointsSample(fireworks: false), "CpuEventRainSplash");
+
     private static GraphSnapshot EventPointsSample(bool fireworks)
     {
         var root = new Builder();
-        if (!fireworks) root.Comment("CpuEventRainSplash · Update (Compare → Emit Event, Life → 0) → Event Points (Emit Event) → Emission (× 6) → Spawn\n" +
-              "Drops fall in a 6 × 6 m area. In Update, a drop below y = 0 fires Emit Event and its Life becomes 0. Event Points \"Hits\" holds those hits for one frame. Splash spawns 6 droplets per hit (Events so far × 6), each starting at its hit (Floor(Spawn Index ÷ 6)) and jumping up and out.\n" +
-              "雨粒は 6 × 6 m の範囲に降ります。Update で y = 0 より下に来た粒はイベントを発行し、Life が 0 になります。Event Points「Hits」はその当たりを 1 フレームだけ持ちます。Splash は 1 回の当たりにつき 6 個のしぶきを出し（これまでのイベント数 × 6）、それぞれ当たった場所（Floor(生成インデックス ÷ 6)）から上と外へ跳ねます。");
         var source = fireworks ? "Rockets" : "Rain";
         var set = fireworks ? FireworksEventSet : RainSplashEventSet;
         var perEvent = fireworks ? FireworksSparksPerEvent : RainSplashDropletsPerEvent;
@@ -92,23 +92,14 @@ public static partial class ParticleSamples
     }
 
     // The reader: K particles per event, each starting at its event (vertex Floor(Spawn Index ÷ K)).
-    private static void EventReader(Builder root, string name, string set, int perEvent, double speed, double up, double life,
+    internal static void EventReader(Builder root, string name, string set, int perEvent, double speed, double up, double life,
         double gravity, double size, double[] color)
     {
         var spawn = new Builder();
         var entry = spawn.Add("CpuParticleStageEvent", "Spawn");
         var output = spawn.Add("CpuParticleAttributesOutput", "Spawn output");
         spawn.Wire(entry, output, "signal", "then");
-        var index = spawn.Add("CpuParticleSpawnIndex", "Spawn Index");
-        var group = spawn.Add("Divide", $"÷ {perEvent} per event", ("b", "float", (double)perEvent));
-        spawn.Wire(index, group, "a", "value");
-        var floor = spawn.Add("Floor", "Event index");
-        spawn.Wire(group, floor, "a");
-        var sample = spawn.Add("PointSetSample", "Its event", ("pointSet", "string", set), ("domain", "string", "vertex"), ("indexMode", "string", "clamp"));
-        spawn.Wire(floor, sample, "index", "value");
-        var read = spawn.Add("PointSetRead", "Event values");
-        spawn.Wire(sample, read, "location", "location");
-        spawn.Wire(read, output, "position", "Position");
+        spawn.Wire(AtEvent(spawn, set, perEvent), output, "position", "Position");
         var outward = spawn.Add("MultiplyVector3", "Outward speed", ("b", "vector3", new[] { speed, speed, speed }));
         spawn.Wire(spawn.RandomInBall("Random direction"), outward, "a", "value");
         var velocity = spawn.Add("AddVector3", "Outward + up", ("b", "vector3", new double[] { 0, up, 0 }));
@@ -130,6 +121,45 @@ public static partial class ParticleSamples
         update.Wire(motion, updated, "position", "position");
         update.Wire(motion, updated, "velocity", "velocity");
         AddSystem(root, name, spawn, update, Emission(0, set, perEvent));
+    }
+
+    // The values of the event that a new particle belongs to: K particles for each event, in their order.
+    private static Guid AtEvent(Builder spawn, string set, int perEvent)
+    {
+        var index = spawn.Add("CpuParticleSpawnIndex", "Spawn Index");
+        var group = spawn.Add("Divide", $"÷ {perEvent} per event", ("b", "float", (double)perEvent));
+        spawn.Wire(index, group, "a", "value");
+        var floor = spawn.Add("Floor", "Event index");
+        spawn.Wire(group, floor, "a");
+        var sample = spawn.Add("PointSetSample", "Its event", ("pointSet", "string", set), ("domain", "string", "vertex"), ("indexMode", "string", "clamp"));
+        spawn.Wire(floor, sample, "index", "value");
+        var read = spawn.Add("PointSetRead", "Event values");
+        spawn.Wire(sample, read, "location", "location");
+        return read;
+    }
+
+    // GPU events, read by CPU particles: only the events of one frame come back, 2 to 3 frames late, and nothing counts them all.
+    // So each update with events bursts as many particles as there are Points, and Spawn Index, wrapped, gives each its own.
+    private static GraphSnapshot OnEachGpuEvent(string set)
+    {
+        var graph = new Builder();
+        var count = graph.Add(PointSetCountBinding.Kind, "Events of this frame", ("pointSet", "string", set), ("domain", "string", "vertex"));
+        var any = graph.Add("Compare", "Any?", ("operation", "enum:e9778c40-209b-4ce8-918d-35c000000010", 5), ("mode", "enum:e9778c40-209b-4ce8-918d-35c000000011", 1));
+        graph.Wire(count, any, "a", "value");
+        var burst = graph.Add("EmissionBurst", "One for each");
+        graph.Wire(any, burst, "signal", "event");
+        graph.Wire(count, burst, "value", "value");
+        graph.Wire(burst, graph.Add("GroupOutputFloat", "Spawn requests"), null, "value");
+        return graph.Graph;
+    }
+
+    private static Guid AtGpuEvent(Builder spawn, string set)
+    {
+        var sample = spawn.Add("PointSetSample", "Its event", ("pointSet", "string", set), ("domain", "string", "vertex"), ("indexMode", "string", "wrap"));
+        spawn.Wire(spawn.Add("CpuParticleSpawnIndex", "Spawn Index"), sample, "index", "value");
+        var read = spawn.Add("PointSetRead", "Event values");
+        spawn.Wire(sample, read, "location", "location");
+        return read;
     }
 
     // Emission: the rate, plus Point Set Count (Events so far) × perEvent of `set` when it reads events.

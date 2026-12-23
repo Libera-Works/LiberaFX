@@ -18,7 +18,7 @@ internal static class GpuEventSpawnGroupTests
         var root = ParticleSamples.GpuEventRockets();
         Runs("deaths", InGroup(root));
         // A hit of Collide Shape reaches the Event Points through Emit Event.
-        var drops = ParticleSamples.Create("GpuCollideSplash").Nodes.Single(node => node.Name == "Drops");
+        var drops = CollideFixtures.GpuSplash().Nodes.Single(node => node.Name == "Drops");
         Runs("a hit (Emit Event)", InGroup(From(root, drops, "emitted")));
         Runs("deaths and Emit Event", InGroup(From(root, drops, "all")));
         // Two groups with systems of the same names: each spawns from its own.

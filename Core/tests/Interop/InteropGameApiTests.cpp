@@ -702,7 +702,7 @@ void noGraphicsWarning(const std::filesystem::path &root)
     is("sd/cpu-scene-depth.lfxp", empty + "Scene Depth.");
     is("sd/cpu-scene-depth-hit.lfxp", empty + "Scene Depth. An output that depends on them sends 0 or \"no hit\". The outputs of this effect: hit.");
     is("wf/fluid-fields.lfxp", empty + "World Field of GPU particles or Fluid 3D, Fluid Field.");
-    is("samples/GpuCollideSplash.lfxp", empty + "Point Set of GPU particles.");
+    is("samples/GpuCollideDebris.lfxp", empty + "Point Set of GPU particles.");
 }
 
 void run(const std::filesystem::path &root)

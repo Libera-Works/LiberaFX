@@ -6,6 +6,7 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Samples;
+using LiberaFx.Tests;
 
 // #208 Radius from Size: the sparks of CpuCollideSparks with a size that changes every step, on the native runtime, against
 // the GPU kernel that says the same (lowered by the converter, run by a small float evaluator).
@@ -66,10 +67,10 @@ internal static partial class CollideShapeTests
         }
 
         // Off, the new settings change no byte.
-        var plain = ParticleSamples.Create("CpuCollideSparks");
+        var plain = CollideFixtures.Sparks();
         var off = Edit(plain, (update, node) => IsCollide(node) ? With(With(node, "radiusFromSize", "bool", false), "sizeFactor", "float", 3) : node, update => update);
         Require(Bytes(plain).SequenceEqual(Bytes(off)), "Without Radius from Size the package is the same, byte for byte.");
-        var scene = ParticleSamples.Create("CpuCollideSceneDepth");
+        var scene = CollideFixtures.SceneDepth();
         var sized = Edit(scene, (_, node) => IsCollide(node) ? With(node, "radiusFromSize", "bool", true) : node, update => update);
         Require(!Bytes(scene).SequenceEqual(Bytes(sized)), "Collide Scene Depth takes its radius from the size too.");
         static byte[] Bytes(GraphSnapshot graph) => LiberaFx.Converter.Cpu.SpawnableGroupPackageBinary.Serialize(LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(graph));
@@ -150,7 +151,7 @@ internal static partial class CollideShapeTests
     };
 
     /// <summary>The sparks with Size + growth every step, and a Radius that would throw them away if it were read.</summary>
-    private static GraphSnapshot Sparks(Vector2 growth, float factor, SizeRule rule) => Edit(ParticleSamples.Create("CpuCollideSparks"),
+    private static GraphSnapshot Sparks(Vector2 growth, float factor, SizeRule rule) => Edit(CollideFixtures.Sparks(),
         (_, node) => IsCollide(node) ? With(With(With(node, "radius", "float", 5d), "radiusFromSize", "bool", true), "sizeFactor", "float", (double)factor) : node,
         update =>
         {
@@ -182,7 +183,7 @@ internal static partial class CollideShapeTests
     // The Update of the sparks as a GPU kernel: gravity, the crate, the ground, with the bounce and friction of the sample.
     private static KernelGraph Kernel(Vector2 growth, float factor)
     {
-        var ground = Nodes(ParticleSamples.Create("CpuCollideSparks")).Single(node => GraphNodeDefinition.Find(node.Kind)?.TypeName == "CollidePlane");
+        var ground = Nodes(CollideFixtures.Sparks()).Single(node => GraphNodeDefinition.Find(node.Kind)?.TypeName == "CollidePlane");
         string Number(string id) => ground.Parameters!.Single(parameter => parameter.Id == id).Value.GetDouble().ToString("R", CultureInfo.InvariantCulture);
         var kernel = GpuDsl.Compile(FormattableString.Invariant($$"""
             let settings = float3(5, {{Number("bounce")}}, {{Number("friction")}});

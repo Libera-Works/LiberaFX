@@ -20,13 +20,12 @@
       "DistortionShockwave": { "times": [0.2, 0.4, 0.7, 2.3], "wall": true, "boxes": [[-1.5, 0.5, 1, 1, 1, 1], [1.4, 0.75, 0.6, 0.8, 1.5, 0.8]] },
       "DistortionTrailFade": { "wall": true, "clearMode": "InUse", "eye": [0, 1.5, -8], "look": [0, 0, 0], "note": "needs the project slot Distortion set to InUse" } } },
     { "name": "Weather and camera", "samples": {
-      "ReferenceRainSnow": { "ground": true }, "CpuEventRainSplash": { "ground": true },
-      "CpuCollideRain": { "ground": true, "boxes": [[0, 2, 0, 2.4, 0.5, 2.4]], "note": "the roof is made by the script" },
+      "CpuCollideRain": {},
       "CameraRainVolume": { "ground": true, "eye": [0, 1.7, 0], "look": [0, 1.9, 5], "note": "camera stands inside" },
       "CameraSnowFollow": { "ground": true, "eye": [0, 1.7, 0], "look": [0, 1.9, 5], "note": "camera stands inside" },
       "CameraDustAhead": { "ground": true, "eye": [0, 1.7, 0], "look": [0, 1.9, 5], "note": "camera stands inside" } } },
     { "name": "Sparks, magic and others", "samples": {
-      "CpuFountain": {}, "CpuRadial": {}, "ReferenceSparks": { "ground": true }, "CpuCollideSparks": { "ground": true, "boxes": [[1.2, 0.3, 0, 0.6, 0.6, 0.6]], "note": "the crate is made by the script" },
+      "CpuFountain": {}, "CpuRadial": {}, "ReferenceSparks": { "ground": true }, "CpuCollideSparks": {},
       "Fireworks": {}, "CpuOneByOne": {}, "CpuDroneShow": {}, "CpuDroneShowBreak": {},
       "ReferenceSplash": { "ground": true }, "ReferenceAura": { "ground": true }, "ReferenceMagicCircle": { "ground": true, "pitch": 35 }, "ReferencePortal": {},
       "DirectTornado": { "ground": true }, "DirectVine": {}, "DirectPetals": {},
@@ -47,12 +46,11 @@
       "FluidFire": {}, "FluidInk": {}, "FluidShallowWater": {}, "FluidSmoke": {}, "FluidWater": {}, "FluidWind": {}, "GpuFluidVelocity": {} } },
     { "name": "GPU", "samples": {
       "GpuCurl100k": {}, "GpuCurlTurbulence": {}, "GpuFireworks": {}, "GpuGlowTrails": {}, "GpuRibbonDust": {}, "GpuPointSetBand": {},
-      "GpuCollideDebris": { "ground": true, "boxes": [[1.2, 0.3, 0, 0.6, 0.6, 0.6]], "note": "the crate is made by the script" }, "GpuCollideSplash": { "ground": true },
+      "GpuCollideDebris": {},
       "GpuDecalSplats": { "ground": true, "pitch": 40 },
       "GpuCameraDustAhead": { "ground": true, "eye": [0, 1.7, 0], "look": [0, 1.9, 5], "note": "camera stands inside" },
       "GpuCameraSnowFollow": { "ground": true, "eye": [0, 1.7, 0], "look": [0, 1.9, 5], "note": "camera stands inside" } } },
     { "name": "Test only", "samples": {
-      "GpuStandardModules": {},
-      "CpuCollideSceneDepth": { "ground": true, "boxes": [[0.6, 0.2, 0, 0.4, 0.4, 0.4]], "note": "needs a floor the camera sees (made by the script)" } } }
+      "GpuStandardModules": {} } }
   ]
 }

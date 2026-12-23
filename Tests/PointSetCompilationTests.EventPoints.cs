@@ -82,7 +82,7 @@ internal static partial class PointSetCompilationTests
         Require(stars.Average(snapshot => CpuParticleSnapshotLayout.Lane(snapshot, 0, 1)) is > 8 and < 13, "The sparks start where the rocket died.");
 
         // Rain splash: Compare → Emit Event in Update records each hit; the splash droplets start at the ground.
-        var (splash, droplets) = Run(ParticleSamples.Create("CpuEventRainSplash"), "Splash", 2.0, source: "Rain");
+        var (splash, droplets) = Run(ParticleSamples.CpuEventRain(), "Splash", 2.0, source: "Rain");
         Require(splash[^1] > 0 && droplets.All(snapshot => Math.Abs(CpuParticleSnapshotLayout.Lane(snapshot, 0, 1)) < 1.5),
             $"Rain hits splash at the ground ({splash[^1]} droplets).");
 

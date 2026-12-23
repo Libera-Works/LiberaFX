@@ -9,7 +9,7 @@ internal static class VmIrPassTests
 {
     public static void Run()
     {
-        var graph = ParticleSamples.Create("ReferenceRainSnow");
+        var graph = ParticleSamples.Create("ReferenceSparks");
         var reports = new List<VfxIrReport>();
         byte[] Compile()
         {
@@ -20,10 +20,10 @@ internal static class VmIrPassTests
         var optimized = reports.Where(report => report.Optimized).ToArray();
         var plain = reports.Where(report => !report.Optimized).ToArray();
         if (optimized.Length == 0 || plain.Length == 0)
-            throw new InvalidOperationException("ReferenceRainSnow must compile optimized CPU stages and other programs.");
+            throw new InvalidOperationException("ReferenceSparks must compile optimized CPU stages and other programs.");
         if (optimized.Sum(report => report.MergedReads) == 0 || optimized.Sum(report => report.SharedValues) == 0 ||
             optimized.Sum(report => report.RemovedUnused) == 0 || optimized.Sum(report => report.UnusedMayFail) == 0)
-            throw new InvalidOperationException("Every IR pass must act on ReferenceRainSnow (merged reads, shared values, removed and kept unused results).");
+            throw new InvalidOperationException("Every IR pass must act on ReferenceSparks (merged reads, shared values, removed and kept unused results).");
         if (optimized.Any(report => report.InstructionsAfter + report.MergedReads + report.SharedValues + report.RemovedUnused !=
                                     report.InstructionsBefore || report.CodeWordsAfter > report.CodeWordsBefore))
             throw new InvalidOperationException("Each removed instruction must be one the passes counted, and CODE must not grow.");

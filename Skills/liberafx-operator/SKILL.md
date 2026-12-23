@@ -436,7 +436,7 @@ active document as undoable edits and leaves existing nodes alone.
   float3(radius, bounce, friction), center, size)`, the same results.
   **Collide Scene Depth** (#175, CPU Update, wired like Collide Plane plus
   Thickness) bounces CPU particles off what the camera sees; the engine hands a
-  small depth copy one or two frames late (sample `CpuCollideSceneDepth`). GPU
+  small depth copy one or two frames late (sample `CpuCollideSparks`). GPU
   programs read the Scene Depth field with `collide(...)` instead.
   The everyday modules of other engines are standard modules too (#170):
   Spawn **Initialize Particle** (Life, Size, Color, Rotation, Inverse Mass),
@@ -750,7 +750,7 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   Spawn, Point Set Sample `domain` vertex with Index = Floor(**Spawn Index**
   (`CpuParticleSpawnIndex`) ÷ K). Samples:
   `CpuPointSetFireworks` (a round burst whose sparks have Goals on a Point Set outline, so it turns into a star),
-  `CpuEventRainSplash`. GPU sources (#175): `system` may name a GPU program;
+  `CpuCollideRain`. GPU sources (#175): `system` may name a GPU program;
   deaths record by themselves, Emit Event is the GPU op `emitEvent(condition)`
   (> 0.5 records the particle as at the step's start); GPU readers see the
   previous frame, CPU readers get a 2-3 frame late readback that can skip a
@@ -761,7 +761,8 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   with Constraints; children first, capped at the capacity);
   at most the capacity (≤ 65536) points, Emit Events before deaths. Spawn from
   GPU hits: `let fired = emitEvent(collideShape("plane:hit", ...));
-  @Lifetime = @Lifetime * (1 - hit);` (sample `GpuCollideSplash`).
+  @Lifetime = @Lifetime * (1 - hit);` (sample
+  `GpuCollideDebris` fires events for its hard hits and keeps the particles).
 - Texture colour per point (#102): inside a Point Attributes graph,
   **Point Texture** (`PointSetTexture`; a Procedural Texture wired into its
   `proceduralTexture` pin, or an engine texture identity in `texture`, not

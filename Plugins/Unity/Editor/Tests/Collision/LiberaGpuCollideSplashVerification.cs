@@ -8,7 +8,7 @@ namespace LiberaFx.Unity.Editor
 {
     /// <summary>
     /// GPU Collide Hit → Emit Event (#175, docs/design/event-points.md §6), same expectations as Godot's
-    /// gpu_collide_splash_smoke and Unreal's Libera.Runtime.GpuCollideSplash: the GpuCollideSplash sample's GPU "Drops"
+    /// gpu_collide_splash_smoke and Unreal's Libera.Runtime.GpuCollideSplash: the test graph CollideFixtures.GpuSplash's GPU "Drops"
     /// hit the ground plane, collideShape("plane:hit") fires emitEvent and ends the drop; "Drop hits" holds those Emit
     /// Events and the CPU "Splash" spawns at them through the readback. Checks, every frame for 150 frames (60 fps game
     /// time): the snapshot equals Core's reference over the read-back Events copies (header exactly, written points

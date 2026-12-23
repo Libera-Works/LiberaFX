@@ -5,6 +5,7 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Samples;
+using LiberaFx.Tests;
 
 // #167 Collision without a Field, on the native runtime: the CpuCollideSparks sparks stay above the ground and out of
 // the crate and come to rest; CpuCollideRain drops never pass the roof or the ground, and their ground Hits spawn
@@ -29,8 +30,6 @@ internal static partial class CollideShapeTests
             // The sizes of the last play, by frame and particle.
             var sizes = new Dictionary<(int Frame, ulong Id), Vector2>();
             // Frames 0..last at 60 Hz; per frame and per system name the particles by id (position, velocity).
-            List<Dictionary<string, Dictionary<ulong, (Vector3 Position, Vector3 Velocity)>>> Play(string sample, int last) =>
-                PlayGraph(ParticleSamples.Create(sample), last);
             List<Dictionary<string, Dictionary<ulong, (Vector3 Position, Vector3 Velocity)>>> PlayGraph(GraphSnapshot graph, int last)
             {
                 sizes.Clear();
@@ -72,7 +71,7 @@ internal static partial class CollideShapeTests
             }
 
             // 1. Sparks: radius 0.02 above the ground, never inside the crate, and resting on the ground by 2.5 s.
-            var sparks = Play("CpuCollideSparks", 150);
+            var sparks = PlayGraph(CollideFixtures.Sparks(), 150);
             var all = sparks.SelectMany(frame => frame["Sparks"].Values).ToArray();
             Require(all.Length > 1000, $"Sparks played ({all.Length} particle frames).");
             var lowest = all.Min(item => item.Position.Y);
@@ -89,7 +88,7 @@ internal static partial class CollideShapeTests
             VerifyMeshWidth(library);
 
             // 2. Rain: through neither the roof nor the ground; ground Hits spawn splashes one frame later.
-            var rain = Play("CpuCollideRain", 240);
+            var rain = PlayGraph(CollideFixtures.Rain(), 240);
             var drops = rain.SelectMany(frame => frame["Rain"].Values).ToArray();
             Require(drops.Min(item => item.Position.Y) >= -1e-4f, "No drop goes below the ground.");
             var inRoof = drops.Count(item => MathF.Abs(item.Position.X) < 1.2f && MathF.Abs(item.Position.Z) < 1.2f &&
@@ -99,11 +98,23 @@ internal static partial class CollideShapeTests
             Require(under == 0, $"The roof keeps the rain off the ground under it ({under} drop frames under it).");
             var splashes = rain.Sum(frame => frame["Splash"].Count);
             Require(splashes > 100, $"Ground hits spawn splash droplets ({splashes} particle frames).");
-            var again = Play("CpuCollideRain", 240);
+            var again = PlayGraph(CollideFixtures.Rain(), 240);
             Require(again[^1]["Splash"].Count == rain[^1]["Splash"].Count &&
                 again[^1]["Splash"].All(item => rain[^1]["Splash"].TryGetValue(item.Key, out var other) && other == item.Value),
                 "Collision and its events are deterministic.");
             Console.WriteLine($"  CpuCollideRain: {splashes} splash particle frames, none under the roof");
+
+            // The samples (#368), whose shapes are drawn: nothing passes through what one sees, and every hit shows.
+            var shower = PlayGraph(ParticleSamples.Create("CpuCollideSparks"), 150).SelectMany(frame => frame["Sparks"].Values).ToArray();
+            Require(shower.Length > 10000 && shower.All(item => item.Position.Y >= 0.01f - 1e-4f && !(item.Position.X is > .5f and < 1.1f &&
+                item.Position.Y < .6f && MathF.Abs(item.Position.Z) < .3f)), $"The sample's sparks stay out of the ground and the crate ({shower.Length}).");
+            var onTop = shower.Count(item => item.Position.X is > .5f and < 1.1f && MathF.Abs(item.Position.Z) < .3f && item.Position.Y < .8f);
+            Require(onTop > 100, $"The sample's sparks hit the top of the crate ({onTop}).");
+            var weather = PlayGraph(ParticleSamples.Create("CpuCollideRain"), 240);
+            Require(weather.All(frame => frame["Rain"].Values.All(item => item.Position.Y >= -1e-4f &&
+                !(MathF.Abs(item.Position.X) < 1.2f && MathF.Abs(item.Position.Z) < 1.2f && MathF.Abs(item.Position.Y - 2) < .25f))),
+                "The sample's drops stay out of the roof and the ground.");
+            Require(weather[^1]["Splash"].Count > 100, $"The sample's drops splash ({weather[^1]["Splash"].Count} droplets).");
 
             // 4. Scene depth (#175): the same sparks, colliding only with the depth the "engine" hands the world.
             var usesSceneDepth = Export<UsesSceneDepth>("libera_spawnable_host_uses_scene_depth");
@@ -112,10 +123,9 @@ internal static partial class CollideShapeTests
             var releaseWorld = Export<ReleaseWorld>("libera_effect_world_release");
             var setSceneDepth = Export<SetSceneDepth>("libera_effect_world_set_scene_depth");
             var farthest = 0.0;
-            float SceneLowest(string sample, bool depth, out uint uses, double step = 1 / 60.0, double seconds = 2.5)
+            float SceneLowest(GraphSnapshot graph, bool depth, out uint uses, double step = 1 / 60.0, double seconds = 2.5)
             {
                 farthest = 0;
-                var graph = ParticleSamples.Create(sample);
                 GraphValidator.ValidateDocument(graph);
                 var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
                 Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
@@ -159,22 +169,22 @@ internal static partial class CollideShapeTests
                     Check(release(host));
                 }
             }
-            var onFloor = SceneLowest("CpuCollideSceneDepth", depth: true, out var sceneUses);
+            var onFloor = SceneLowest(CollideFixtures.SceneDepth(), depth: true, out var sceneUses);
             var farthestNormal = farthest;
-            var onFloorFast = SceneLowest("CpuCollideSceneDepth", depth: true, out _, step: 1 / 3000.0, seconds: 2);
+            var onFloorFast = SceneLowest(CollideFixtures.SceneDepth(), depth: true, out _, step: 1 / 3000.0, seconds: 2);
             Require(onFloorFast >= 0.02f - 2e-3f && farthest < farthestNormal + 1,
                 $"At 3000 frames a second sparks rest on the depth floor as at 60 (lowest {onFloorFast:F4} m, farthest {farthest:F2} m against {farthestNormal:F2} m): " +
                 "the push-out is along the surface normal, so touching every step does not slide them off the view axis.");
             Require(sceneUses == 1, "CpuCollideSceneDepth reports that it reads the scene depth.");
             Require(onFloor >= 0.02f - 2e-3f, $"With the depth image no spark goes below the floor (lowest {onFloor:F4} m).");
-            var through = SceneLowest("CpuCollideSceneDepth", depth: false, out _);
+            var through = SceneLowest(CollideFixtures.SceneDepth(), depth: false, out _);
             Require(through < -1f, $"Without a depth image the sparks fall through (lowest {through:F2} m).");
-            SceneLowest("CpuCollideSparks", depth: false, out var plainUses);
+            SceneLowest(CollideFixtures.Sparks(), depth: false, out var plainUses);
             Require(plainUses == 0, "CpuCollideSparks does not ask for the scene depth.");
             Console.WriteLine($"  CpuCollideSceneDepth: lowest {onFloor:F4} m on the depth floor, {through:F2} m without it");
 
             // 3. GPU: Collide Shape leaves only existing opcodes.
-            var gpu = ParticleSamples.Create("GpuCollideDebris").Nodes.Single(node => node.Kind.Value == "GpuParticle");
+            var gpu = CollideFixtures.Debris().Nodes.Single(node => node.Kind.Value == "GpuParticle");
             var state = GpuParticleEditorService.ReadState(gpu)!;
             var compiled = LiberaFx.Converter.Gpu.GpuCompiler.Compile(state.Program);
             Require(compiled.RegisterKernels.All(kernel => kernel.Instructions.All(instruction => (uint)instruction.Opcode < 60u)) &&
@@ -182,13 +192,13 @@ internal static partial class CollideShapeTests
                 "GpuCollideDebris collides with existing opcodes only.");
 
             // 4. #175 GpuCollideSplash: the GPU Hit fires Emit Event (op 69); the Drops publish their Emit Events.
-            var splash = ParticleSamples.Create("GpuCollideSplash");
+            var splash = CollideFixtures.GpuSplash();
             var dropState = GpuParticleEditorService.ReadState(splash.Nodes.Single(node => node.Kind.Value == "GpuParticle"))!;
             var splashKernels = LiberaFx.Converter.Gpu.GpuCompiler.Compile(dropState.Program).RegisterKernels;
             Require(splashKernels.Any(kernel => kernel.Instructions.Count(instruction => (uint)instruction.Opcode == 69u) == 1),
                 "GpuCollideSplash's Update runs Emit Event once.");
             var table = PointSetTable.Extract(splash);
-            var hits = table.IndexOf(ParticleSamples.GpuSplashEventSet);
+            var hits = table.IndexOf(CollideFixtures.GpuSplashEventSet);
             Require(hits >= 0 && table.Sets[hits].Events == 2 && table.Sets[hits].ParticleSystem == "Drops" && table.Sets[hits].CpuRead,
                 "Drop hits: the Emit Events of GPU Drops, read on the CPU by Splash.");
             var package = SpawnableGroupPackage.Compile(splash);

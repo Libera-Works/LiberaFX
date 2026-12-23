@@ -2,6 +2,7 @@ using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Samples;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Tests;
 
 internal static class ParticleBenchmarkFixtures
 {
@@ -150,11 +151,12 @@ internal static class ParticleBenchmarkFixtures
                 File.WriteAllBytes(Path.Combine(directory, "CpuBranch-signals.lfxp"),
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(BranchVariant(shortLived), options: referenceOptions)));
                 // ... and with Emit Event, read by a second system's Event Points; the Constraint Solver's settings.
-                foreach (var name in new[] { "CpuCollideRain", "CpuEventRainSplash", "CpuConstraintCloth" })
+                foreach (var (name, events) in new[] { ("CpuCollideRain", CollideFixtures.Rain()), ("CpuEventRainSplash", ParticleSamples.CpuEventRain()),
+                    ("CpuConstraintCloth", ParticleSamples.Create("CpuConstraintCloth")) })
                     File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"),
-                        SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.Create(name))));
+                        SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(events)));
                 // 12,000 drops from one height hit the ground in the same step: more events than a system keeps.
-                var dense = ParticleSamples.Create("CpuEventRainSplash");
+                var dense = ParticleSamples.CpuEventRain();
                 GraphNodeSnapshot Dense(GraphNodeSnapshot node, bool source)
                 {
                     var parameters = node.Parameters?.ToList() ?? [];

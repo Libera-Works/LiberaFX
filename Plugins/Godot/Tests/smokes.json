@@ -491,10 +491,6 @@
           "to": "ReferenceMagicCircle.lfxp"
         },
         {
-          "from": "samples/ReferenceRainSnow.lfxp",
-          "to": "ReferenceRainSnow.lfxp"
-        },
-        {
           "from": "samples/ReferencePortal.lfxp",
           "to": "ReferencePortal.lfxp"
         },

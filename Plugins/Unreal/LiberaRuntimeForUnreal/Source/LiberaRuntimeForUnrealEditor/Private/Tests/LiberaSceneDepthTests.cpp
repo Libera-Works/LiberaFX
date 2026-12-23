@@ -161,7 +161,7 @@ bool FLiberaSceneDepthTest::RunTest(const FString &)
     return !HasAnyErrors();
 }
 
-// #175 CPU scene-depth collision: the CpuCollideSceneDepth sparks burst from 1.2 m in a shared game world whose scene
+// #175 CPU scene-depth collision: the sparks of CollideFixtures.SceneDepth burst from 1.2 m in a shared game world whose scene
 // depth the test sets (the floor y = 0 seen from 10 m above, as the .NET test). They stay on the floor; the shared
 // world asks for the depth while they play. Fixture: `--scene-depth-fixtures` (cpu-scene-depth.lfxp).
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaCpuSceneDepthTest, "Libera.Runtime.CpuSceneDepth",

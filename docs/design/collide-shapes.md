@@ -57,6 +57,12 @@ A choice on every Collide node, off by default: `radius = min(Size.x, Size.y) ×
 * The Constraint's Collide radius stays one number for the whole Constraint.
 * Tests: `--collide-shapes` (growing and shrinking sparks, native CPU against the lowered GPU kernel), Converter/Gpu.Tests.
 
+## Samples
+
+`CpuCollideSparks` (Collide Plane, Box and Scene Depth in one chain), `CpuCollideRain` (roof, ground, splashes) and
+`GpuCollideDebris` (Collide Shape, hard hits as CPU flashes) draw the shapes that they hit. The checks and measurements
+play the graphs from before #368, `Tests/CollideFixtures.cs`, so their counts and times stay comparable.
+
 ## Kill, stop, count, spawn
 
 No extra settings: Bounce 0 + Friction 1 stops; Life × (1 − Hit) kills; Hit added to a custom attribute counts;

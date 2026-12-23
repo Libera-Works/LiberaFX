@@ -1,7 +1,7 @@
 extends SceneTree
 
 # GPU Collide Hit → Emit Event (#175, docs/design/event-points.md §6), as Unreal's Libera.Runtime.GpuCollideSplash and
-# Unity's LiberaGpuCollideSplashVerification: the GpuCollideSplash sample's GPU "Drops" (60 a second from 3 m over a
+# Unity's LiberaGpuCollideSplashVerification: the test graph CollideFixtures.GpuSplash's GPU "Drops" (60 a second from 3 m over a
 # 4 m square) hit the ground plane; collideShape("plane:hit") fires emitEvent and ends the drop. "Drop hits" holds those
 # Emit Events; the CPU "Splash" spawns at them through the readback.
 # Checks, every frame for 150 frames: the "Drop hits" snapshot equals the Core reference (publishParticles, Emit Event
