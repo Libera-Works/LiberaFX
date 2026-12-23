@@ -1,6 +1,6 @@
 # A fluid as pictures (#400)
 
-Status: design (2026-12-23), section 9 waits for the user. Built: the writer of the files (section 6), without anything that
+Status: design (2026-12-23). Section 9 was decided by recommendation; the user has not confirmed it yet. Built: the writer of the files (section 6), without anything that
 calls it yet. The rest follows the lit smoke (#349).
 
 A fluid that looks right can be written out as pictures that follow each other: one PNG for each frame, or one sheet with all
@@ -147,9 +147,12 @@ Sprites take their texture from the engine's assets, never from a file of the ed
 Checks for step 2: smoke, fire and water from Godot; the fluid drawn live over a coloured background and the sheet drawn on a
 sprite over the same background, compared; a loop played over its seam.
 
-## 9. Questions for the user
+## 9. Questions and decisions
 
-| # | Question | Recommendation |
+Decided on 2026-12-23 **by the recommendation, by the coordinator, while the user was away**. They are not the user's words: the user
+sees the list later and may change them.
+
+| # | Question | Decision for now (= the recommendation) |
 |---|---|---|
 | 1 | Should the connected engine draw the pictures, or the editor by itself without an engine? | The engine: it can do both fluids and shows the same as the preview. An engine must then be connected |
 | 2 | Fire is brighter than a PNG can hold. Is a PNG plus one brightness number enough, or is EXR needed from the start? | PNG plus the number. LIBERA's sprite sets it by itself. EXR later, if another program needs it |
