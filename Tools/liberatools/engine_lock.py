@@ -19,6 +19,9 @@ MEMORY_PATIENCE seconds that of the CI goes into the queue file of 'compile': ag
 Test suites that need no engine run under 'tests' (2 slots, the second one only while there is memory: has_room()), so that they do not keep others
 from compiling. When a step of a compile job asks for 'tests', the compile slot of that job is given back at once: it has built. So nobody waits for 'tests' with a compile slot in the hand, and 'tests' and 'compile' cannot wait for each other.
 
+One .NET build that only answers "does it compile?" runs under 'check' (1 slot, only while there is memory), beside the compile slots: a missing
+using need not wait an hour for one. Invoke-WithEngineLock.py ends it after CHECK_MINUTES.
+
 Who waits longest is served first: a waiting job draws a numbered ticket (lock_queue.py) and takes a slot only when no living older
 ticket counts that slot too. So the slot that only the CI counts is free for it, whoever waits for the common ones. An exclusive job
 goes into its queue file (<engine>.wait.lock) when its turn comes, and the Unreal build of the CI into that of 'unreal-build' at once. A step of a running job
@@ -63,11 +66,12 @@ from pathlib import Path
 from . import lock_queue, memory_watch, paths, processes, quiet
 
 ENGINES = ('unreal', 'unity', 'godot')
-COMPILE, UNREAL_BUILD, TESTS = 'compile', 'unreal-build', 'tests'
-NAMES = (*ENGINES, COMPILE, UNREAL_BUILD, TESTS, 'measure')   # and build-<hash>
+COMPILE, UNREAL_BUILD, TESTS, CHECK = 'compile', 'unreal-build', 'tests', 'check'
+NAMES = (*ENGINES, COMPILE, UNREAL_BUILD, TESTS, CHECK, 'measure')   # and build-<hash>
 FIRST, MOST_SLOTS = 'LIBERAFX_COMPILES_FIRST', 8
 MEMORY_PATIENCE = 5 * 60
-TESTS_GB, UNREAL_BUILD_GB = 20, 28   # free commit for a second test run (it takes 6, and 14 stay free); what a build of the Unreal plugin holds at its peak
+NEEDS_GB = {TESTS: 20, CHECK: 18}   # free commit for the last slot of these: a test run takes 6, one .NET build 4, and 14 stay free
+UNREAL_BUILD_GB = 28   # what a build of the Unreal plugin holds at its peak
 DEFAULT_SLOTS = {'unity': 2, 'unreal': 1, 'godot': 1, COMPILE: 2, TESTS: 2}
 MEASURE_OWNER = 'LIBERAFX_ENGINE_LOCK_OWNER_MEASURE'
 
@@ -117,15 +121,16 @@ def _wanted_room(name: str) -> float | None:
         return None
 
 
-def has_room() -> bool:
-    """Is there memory for a second test run, also when the Unreal build that runs or comes next has taken all it needs?"""
-    wanted = _wanted_room(TESTS)
-    wanted = TESTS_GB if wanted is None else wanted
+def has_room(name: str) -> bool:
+    """Is there memory for the last slot of this lock, also when the Unreal build that runs has taken all it needs? One of an agent that waits looks at
+    the memory itself; that of the CI may come from a copy that does not."""
+    wanted = _wanted_room(name)
+    wanted = NEEDS_GB[name] if wanted is None else wanted
     free = processes.machine_memory().free_commit / 2 ** 30
     if building := holders(UNREAL_BUILD):
         held = sum(processes.memory(pid) for pid in processes.tree(building[0]['pid'])) / 2 ** 30
         free -= max(0, UNREAL_BUILD_GB - held)
-    elif waiting(UNREAL_BUILD) or holder_alive(read_lock(lock_path(f'{UNREAL_BUILD}.wait'))):
+    elif holder_alive(read_lock(lock_path(f'{UNREAL_BUILD}.wait'))):
         free -= UNREAL_BUILD_GB
     return free >= wanted
 
@@ -551,8 +556,9 @@ class EngineLocks:
             if name != 'measure' and os.environ.get('LIBERAFX_ENGINE_LOCK_TEST_RACE_SECONDS'):
                 _sleep(float(os.environ['LIBERAFX_ENGINE_LOCK_TEST_RACE_SECONDS']))
             last_slot = common if slots > common and not first and ci_waits_to_compile() else slots
-            if name == TESTS and not exclusive and first_slot <= 2 and not has_room():
-                last_slot = 1
+            crowded = name in NEEDS_GB and not exclusive and first_slot <= slots and not has_room(name)
+            if crowded:
+                last_slot = slots - 1
             busy = self._take_slots(name, range(first_slot, last_slot + 1), exclusive, queued, asked, taken, variable)
             done = len(taken) == slots if exclusive else bool(taken)
             # Check the measuring lock again now that the slot is ours. A measuring job writes its lock first and then
@@ -570,7 +576,7 @@ class EngineLocks:
                 if name == COMPILE and queued and busy == queued and not queued.get('exclusive'):
                     wait(f'{_describe(queued)}, waits for memory and is the next', soon)
                     continue
-                wait(f"held by {_describe(busy)}, {since(busy)}" if busy else self._line(before) if before else 'every slot is busy', soon)
+                wait(f"held by {_describe(busy)}, {since(busy)}" if busy else self._line(before) if before else 'too little memory is free' if crowded else 'every slot is busy', soon)
                 continue
             self._short_since, self._memory_told = None, False   # the next build of this process looks anew
             for lock in filter(None, (name, also)):

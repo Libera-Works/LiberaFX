@@ -13,6 +13,9 @@ Who waits longest gets the next slot. --exclusive takes every slot. A compile un
 that builds the Unreal plugin and takes its locks itself needs --unreal-build: both locks are then taken here at the same moment, and the script runs under
 them, also with an older copy of the lock, which would block every Unreal build while it waits for a compile slot. --engine tests is for
 suites that need no engine, after their build: it may stand in the script of a compile job, whose compile slot is then given back.
+--engine check is for
+one question, does it compile: a single `dotnet build` that runs beside the compile slots. It gets -m:4 and is ended after 10 minutes (exit code 6).
+Build into the folder of the full run, which then has little left to build.
 --engine measure takes the
 quiet-machine lock for timings: it waits until no other engine or build job runs and keeps new ones out while the command
 runs. If running jobs have not ended after LIBERAFX_MEASURE_DRAIN_MINUTES (default 5), it gives the lock back so queued
@@ -21,6 +24,7 @@ LIBERAFX_MEASURE_STRAY_MINUTES (default 5); then nothing is measured (exit code 
 ended makes the exit code 76: do not trust the numbers. The load of the machine before and after is printed. Where the locks live and how stale ones are removed: Tools/liberatools/engine_lock.py."""
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -31,6 +35,8 @@ from liberatools import engine_lock, processes, quiet, unreal_build
 
 # The programs that only compile, and those of them that start Unreal's build tool.
 BUILT_AGAIN = 5
+CHECK_MINUTES = 10
+TOO_LONG = 6
 UNREAL_BUILDS = {'build', 'runuat'}
 COMPILERS = {'cmake', 'ninja', 'make', 'msbuild', *UNREAL_BUILDS}
 
@@ -71,6 +77,18 @@ def split_commands(words: list[str]) -> list[list[str]]:
     return commands
 
 
+def check(command: list[str], minutes: float) -> int:
+    """One .NET build with a limit."""
+    command = [word for word in command if not re.match(r'[-/]{1,2}(m|maxcpucount)(:\d+)?$', word, re.IGNORECASE)] + ['-m:4']
+    build = subprocess.Popen([shutil.which(command[0]) or command[0], *command[1:]], env={**os.environ, 'MSBUILDDISABLENODEREUSE': '1'})
+    try:
+        return build.wait(minutes * 60)
+    except subprocess.TimeoutExpired:
+        processes.stop_tree(build.pid)
+        print(f'The check was ended after {minutes:g} minutes. It says nothing about the code. A longer build goes under --engine compile.', file=sys.stderr)
+        return TOO_LONG
+
+
 def run(command: list[str]) -> int:
     program = shutil.which(command[0])
     if not program:
@@ -99,12 +117,14 @@ def main() -> int:
         return 0
     commands = split_commands(words[cut + 1:])
     if not options.engine:
-        parser.error('Give the lock to take with --engine unreal|unity|godot|compile|tests|measure.')
+        parser.error('Give the lock to take with --engine unreal|unity|godot|compile|check|tests|measure.')
     if not all(commands):
         parser.error('Give the command to run after "--" (and after every "--then").')
     compilers = COMPILERS & {Path(command[0]).stem.lower() for command in commands}
     if compilers and options.engine in (*engine_lock.ENGINES, engine_lock.TESTS):
         parser.error(f"{' and '.join(sorted(compilers))} only compiles: use --engine compile, so that no test of {options.engine} waits for it.")
+    if options.engine == engine_lock.CHECK and (len(commands) > 1 or Path(commands[0][0]).stem.lower() != 'dotnet' or commands[0][1:2] != ['build']):
+        parser.error('--engine check runs one command, `dotnet build <project> ...`. Everything else goes under --engine compile or tests.')
     if options.unreal_build and options.engine != engine_lock.COMPILE:
         parser.error('--unreal-build goes with --engine compile.')
     before = built(options.unchanged)
@@ -119,7 +139,7 @@ def main() -> int:
             for command in commands:
                 if built(options.unchanged) != before:
                     break
-                code = run(command)
+                code = check(command, float(os.environ.get('LIBERAFX_CHECK_MINUTES') or CHECK_MINUTES)) if options.engine == engine_lock.CHECK else run(command)
                 if code:
                     break
         if built(options.unchanged) != before:

@@ -692,6 +692,37 @@ def memory(case: Case) -> None:
     case.wait_holds('agentUnreal', 'the Unreal build after the longest wait')
 
 
+def checking(case: Case) -> None:
+    # Does it compile? One such build runs beside the compiles, and nobody waits for it.
+    case.room(1_000_000, 'check')
+    for name in ('agentA', 'agentB'):
+        case.start(name, 'compiling', kind='new')
+        case.wait_holds(name, 'two compiles')
+    for name in ('check1', 'check2'):
+        case.start(name, 'check', kind='new')
+        case.wait_ticket('check', name)
+    case.stays('check1', 'A check ran without memory for it.')
+    case.suspend('check1')
+    case.room(0, 'check')
+    case.stays('check2', 'A check started out of turn.')
+    case.resume('check1')
+    case.wait_holds('check1', 'the first check beside two compiles')
+    case.stays('check2', 'Two checks at once.')
+    case.start('ci', 'compiling-unreal-first', kind='new')
+    case.wait_holds('ci', 'the CI beside a check')
+    case.stop('check1')
+    case.wait_holds('check2', 'the second check')
+    case.start('measure', 'measure', drain_minutes=60)
+    case.wait_lock('measure', 'measure', 'the measuring job to take its lock and drain')
+    for name in ('agentA', 'agentB', 'ci'):
+        case.stop(name)
+    case.stays('measure', 'The machine was measured during a check.')
+    case.start('check3', 'check', kind='new')
+    case.stop('check2')
+    case.wait_holds('measure', 'the measurement after the check')
+    case.stays('check3', 'A check started during a measurement.')
+
+
 def testing(case: Case) -> None:
     # Two jobs have built and go on with their tests: others compile, and the second one's tests wait for memory in the order of the tickets.
     for name in ('job1', 'job2'):
@@ -788,7 +819,7 @@ def tickets(case: Case) -> None:
     case.wait_lock('unity.wait', 'exclusive', 'the exclusive job to have its turn')
 
 
-CASES = {case.__name__: case for case in (order, tickets, compiling, together, first, extra, memory, testing, slots, keep, measure, step, drain, race, stale, release)}
+CASES = {case.__name__: case for case in (order, tickets, compiling, together, first, extra, memory, checking, testing, slots, keep, measure, step, drain, race, stale, release)}
 
 
 def main() -> int:

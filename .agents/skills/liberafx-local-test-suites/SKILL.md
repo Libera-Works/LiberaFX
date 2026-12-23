@@ -290,7 +290,15 @@ python <new checkout>/Tools/Invoke-WithEngineLock.py --engine compile --unreal-b
 
 `--status` prints a WARNING when a process holds `unreal-build` without a compile slot.
 
-**Suites that need no engine: `--engine tests` (2 slots, 2026-12-23).** Build under `compile` and run the .NET and native suites under `tests`, so that others compile meanwhile. The second slot is given only while 20 GB of commit are free, after what an Unreal build that runs or comes next may still take (`has_room()` in `engine_lock.py`). Another number of GB: write it into `tests.room` in the lock folder (`.locks`); waiting jobs read it at each try, and a very large one leaves one slot. The line may stand in the script of a compile job: its compile slot is given back at once, also when that job uses an older copy of the lock. Stop the script when the build is red, and let `tests` be the last step, because the script holds no compile slot after it. `--unchanged <build folder>` ends with exit code 5 when nothing is built there or when another job builds there before the tests have ended.
+**First ask whether it compiles: `--engine check` (1 slot, 2026-12-23).** Five agents waited one to two hours for a compile slot and then stopped at a missing `using`. A check is one `dotnet build` that runs beside the compile slots, so nobody waits for it. It gets `-m:4`, starts only while there is memory for it, and is ended after 10 minutes (exit code 6; it then says nothing about the code). Queue the full run only when the check is green, and build into the same folder: the full run then has little left to build.
+
+```
+python Tools/Invoke-WithEngineLock.py --engine check --purpose "<what>: does it compile" -- dotnet build Tests/CommentImageSmokeTests.csproj -c Release -o <build folder of the full run>
+```
+
+It is for .NET only. Native targets, tests and scripts are refused; they go under `compile` or `tests`.
+
+**Suites that need no engine: `--engine tests` (2 slots, 2026-12-23).** Build under `compile` and run the .NET and native suites under `tests`, so that others compile meanwhile. The second slot is given only while 20 GB of commit are free, after what an Unreal build that runs, or that the CI waits to start, may still take (`has_room()` in `engine_lock.py`). Another number of GB: write it into `tests.room` in the lock folder (`.locks`); waiting jobs read it at each try, and a very large one leaves one slot. The line may stand in the script of a compile job: its compile slot is given back at once, also when that job uses an older copy of the lock. Stop the script when the build is red, and let `tests` be the last step, because the script holds no compile slot after it. `--unchanged <build folder>` ends with exit code 5 when nothing is built there or when another job builds there before the tests have ended.
 
 ```
 <build> || exit 1

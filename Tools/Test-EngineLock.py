@@ -87,7 +87,7 @@ def module(folder: Path, other: subprocess.Popen) -> None:
     born = processes.started_at(other.pid)
     foreign = json.dumps({'pid': other.pid, 'processStart': engine_lock._iso(born), 'purpose': 'other job', 'started': 'then'})
     # The memory for a second test run: an Unreal build that runs, or comes next, takes its part first.
-    real, needs, build = (processes.machine_memory, processes.memory), engine_lock.TESTS_GB, engine_lock.UNREAL_BUILD_GB
+    real, needs, build = (processes.machine_memory, processes.memory), engine_lock.NEEDS_GB['tests'], engine_lock.UNREAL_BUILD_GB
     try:
         for file, free, held, wanted in (('', needs, 0, True), ('', needs - 1, 0, False),
                                          ('unreal-build.lock', needs + build - 1, 0, False), ('unreal-build.lock', needs + build, 0, True),
@@ -97,10 +97,10 @@ def module(folder: Path, other: subprocess.Popen) -> None:
             processes.memory = lambda pid: held * 2 ** 30 if pid == other.pid else 0
             if file:
                 (folder / file).write_text(foreign)
-            check(engine_lock.has_room() is wanted, f'{free} GB free, {file or "no Unreal build"} holding {held}: {wanted}')
+            check(engine_lock.has_room('tests') is wanted, f'{free} GB free, {file or "no Unreal build"} holding {held}: {wanted}')
             (folder / file).unlink() if file else None
         (folder / 'tests.room').write_text('1000000')
-        check(not engine_lock.has_room(), 'tests.room closes the second slot')
+        check(not engine_lock.has_room('tests') and engine_lock.has_room('check'), 'tests.room closes the second test slot, and only that')
         (folder / 'tests.room').unlink()
     finally:
         processes.machine_memory, processes.memory = real
@@ -218,6 +218,23 @@ def command(folder: Path) -> None:
             check(len(set(logs)) == 1 and (logs[0] == str(given) if given else logs[0].count('-Log=') == 1 and 'ubt-logs' in logs[0]), f'{kind}: the build has one log of its own: {logs}')
             check(done.stdout.count('building\n') == runs, f'{kind}: all of its output is shown once: {done.stdout}')
         check("'compile' taken (slot 1 of 2) with 'unreal-build'" in result.stdout, f'an Unreal build is known by its program: {result}')
+    # The check: one .NET build with a limit of its own.
+    (folder / 'check.room').write_text('0')
+    fake = folder / 'fake'
+    fake.mkdir()
+    (fake / 'dotnet.py').write_text('import os, sys, time; print("built with", sys.argv[1:], os.environ.get("MSBUILDDISABLENODEREUSE"), flush=True); time.sleep(60 if "slow" in sys.argv else 0); sys.exit(3 if "red" in sys.argv else 0)')
+    dotnet = fake / ('dotnet.cmd' if os.name == 'nt' else 'dotnet')
+    dotnet.write_text(f'@"{sys.executable}" "{fake / "dotnet.py"}" %*\r\n@exit /b %errorlevel%\r\n' if os.name == 'nt' else f'#!/bin/sh\nexec "{sys.executable}" "{fake / "dotnet.py"}" "$@"\n')
+    dotnet.chmod(0o755)
+    result = invoke('--engine', 'check', '--', str(dotnet), 'build', 'a.csproj', '-m:16', '-maxcpucount', '-o', 'x')
+    check(result.returncode == 0 and "built with ['build', 'a.csproj', '-o', 'x', '-m:4'] 1" in result.stdout and "Engine lock 'check' taken" in result.stdout, f'a check builds with 4 processes: {result}')
+    check(invoke('--engine', 'check', '--', str(dotnet), 'build', 'red').returncode == 3, 'a red build is red')
+    os.environ['LIBERAFX_CHECK_MINUTES'] = '0.05'
+    result = invoke('--engine', 'check', '--', str(dotnet), 'build', 'slow')
+    del os.environ['LIBERAFX_CHECK_MINUTES']
+    check(result.returncode == 6 and 'ended after 0.05 minutes' in result.stderr and names(folder) == [], f'a long one is ended: {result}')
+    for wrong in ([str(dotnet), 'test'], [*python, 'print(1)'], ['cmake', '--build', 'x'], [str(dotnet), 'build', 'a', '--then', str(dotnet), 'build', 'b']):
+        check(invoke('--engine', 'check', '--', *wrong).returncode == 2, f'only one build is a check: {wrong}')
     # A script that takes the locks of an Unreal build itself: with an older copy it asks for one after the other.
     step = f'''import os, sys; sys.path.insert(0, {str(Path(__file__).parent)!r}); from liberatools import engine_lock
 locks = engine_lock.EngineLocks()
@@ -256,7 +273,7 @@ with locks.held('unreal-build', 'old'), locks.held('compile', 'old'): print(sort
         lines = invoke('--status').stdout.splitlines()
     lines = [line for line in lines if 'in no queue' not in line]   # the machine's real jobs, which know nothing of this folder
     check(any(f'with the lock of {TOOLS.parent})' in line for line in lines), f'and the copy that a job uses: {lines}')
-    check(len(lines) == 7 and any(f"'godot' slot 1/1 is held by process {os.getpid()}: status test" in line for line in lines) and
+    check(len(lines) == 8 and any(f"'godot' slot 1/1 is held by process {os.getpid()}: status test" in line for line in lines) and
           any("'unity' is free, 2 slot(s)" in line for line in lines), f'--status shows who holds what: {lines}')
     # Copies of before the tickets cannot be asked; their command is known by its name.
     old = folder / 'old/Invoke-WithEngineLock.py'
