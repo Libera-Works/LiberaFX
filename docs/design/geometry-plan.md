@@ -111,8 +111,23 @@ A step without an input: it makes a mesh from a path and a section ([the design]
   curve run along each curve. With `tile` a repeat is as long on every curve. A `moving` path follows the first curve.
 - **`moving`** (only with `Given`): `Instance::evaluate` takes the curve set too. Without one it keeps the last; before the first one it is
   `Problem::Points`. The plan does not keep or compare such a curve, so instances with different curves share it. `closed` stays as it was built.
-- **The rings** are Segments + 1, at equal distances over the part from `start` to `end`. The radius and the twist of a ring are the number of the
+- **The rings** are Segments + 1, at equal distances over the part from `start` to `end`, if the path has no corners. The radius and the twist of a ring are the number of the
   step times its curve at that place of the whole path: 65 samples with straight lines between them.
+- **Corners** (#429). Where the curve set turns by more than 15 degrees at once in a knot, a ring stands in the knot, so that the skin is as
+  thick there as beside it.
+  - `corners` says how many there are between the ends of all curves; `describeCurves` finds it. Each adds one ring, so a curve has Segments + 1 +
+    its corners. Between two corners the rings stand at equal distances, and a longer part has more of them. A path without corners is bit
+    for bit what it was. A curve that closes in a corner has that ring as its first and its last one.
+  - The ring lies halfway between the two directions, where the skins of both sides meet. Across the corner it is wider by 1 / cos of half the
+    angle, at most 2 (half the angle 60 degrees); a sharper corner keeps the section of the limit.
+  - `start` and `end` that rest: the rings stand between them, and the room of a corner outside goes to the other parts. With bit 1 of
+    `animated`: the rings stand on the whole path and `start` and `end` cut them, so a corner stays where it is while the skin grows. A
+    corner that is cut off has no ring.
+  - A `moving` path keeps the rings of the corners that its first pose had, also while a knot is straight. With another number of knots they are
+    found again, as many as there is room for.
+  - **V follows the length**, not the number of the ring. When rings move along the path (bit 1 or `moving`, with corners), `Mesh::rings` keeps
+    for each vertex the number of its ring, with a fraction for a point between two rings, and the last step reads V from a table.
+  - Known limit: a ring that is closer to a corner than the skin is wide reaches over it on the inside of the bend.
 - **`animated`** says what a connected input changes: bit 0 the radius and the twist, bit 1 `start` and `end`. Its block is `radius, twist,
   start, end`. An `end` that is not larger than `start` draws nothing: all points are at one place.
 - **The ends meet** when the path is a circle, all of it is drawn, bit 1 is off, the radius curve has equal ends and the twist is a whole

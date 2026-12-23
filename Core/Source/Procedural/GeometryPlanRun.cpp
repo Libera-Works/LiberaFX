@@ -265,7 +265,7 @@ static void runPositions(const NodeRun& n, std::vector<model::Vec3>& out)
     }
     if (n.run.step.operation == Operation::Sweep)
     {
-        runSweep(n.run.step.sweep, n.run.given->curve ? *n.run.given->curve : *n.mesh.path, out);
+        runSweep(n.run.step.sweep, n.run.given->curve ? *n.run.given->curve : *n.mesh.path, *n.run.given, out);
         return;
     }
     if (n.run.step.operation == Operation::PointSet)
@@ -624,6 +624,7 @@ void allocateScratch(const Layout& layout, Scratch& scratch)
     scratch.points.resize(vertices);
     scratch.welds.resize(vertices);
     scratch.elements.resize(std::max(vertices, layout.maximumTriangles));
+    scratch.ringV.resize(layout.rings);
 }
 
 void publishFixed(const Mesh& mesh, Published& out)
@@ -673,7 +674,12 @@ void publish(const Layout& layout, const Mesh& mesh, const Values& values, const
         const auto from = (*mesh.repeats)[i];
         if (from != 0)
         {
-            out.vertices[i].uv[1] = out.vertices[i].uv2[1] = static_cast<float>((*mesh.uvs)[i][1] * repeats[from - 1]);
+            const auto ring = mesh.rings ? (*mesh.rings)[i] : Uv{};
+            const auto y = static_cast<std::size_t>(ring[0]);
+            const auto part = double{ring[0]} - static_cast<double>(y); // 0 on a ring, so that no ring after the last is read
+            const auto v = ring[1] == 0 ? (*mesh.uvs)[i][1] * repeats[from - 1] :
+                part == 0 ? scratch.ringV[y] : scratch.ringV[y] * (1 - part) + scratch.ringV[y + 1] * part;
+            out.vertices[i].uv[1] = out.vertices[i].uv2[1] = static_cast<float>(v);
         }
     }
     for (auto triangle = std::size_t{}; indices && triangle < topology.triangles(); ++triangle)

@@ -250,6 +250,7 @@ internal static class GeometryGraphTests
         GeometryBudget.Check([large], _ => 0);
         large = large with { Sweep = large.Sweep! with { Follows = true } };
         Require(Error(() => GeometryBudget.Check([large], _ => 0)).Contains("16,705 vertices; a model that changes while playing can have 16,384", StringComparison.Ordinal), "The limit of a Sweep that follows.");
+        Require(Error(() => GeometryBudget.Check([large with { Sweep = large.Sweep! with { Corners = 2 } }], _ => 0)).Contains("16,835 vertices", StringComparison.Ordinal), "Each corner of the path adds a ring.");
         Require(GeometryPlanWriter.Steps([large], _ => 0).Single().Sweep is { Moving: true, Animated: 0 } && !(large.Sweep! with { Path = 0 }).Follows, "Only a spline moves.");
         // The card: a Shape as a Sweep and back, with its place and wires.
         var swapped = GeometryGraphEdits.SetSource(PetalGraph(12), Id(1), new(ProceduralGeometryGraph.SweepKind));

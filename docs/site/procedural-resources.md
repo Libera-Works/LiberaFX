@@ -216,6 +216,10 @@ that the game gives.
 
 * The skin stays where the spline is. The up direction and the roll of the knots turn the
   section, and the scale of a knot multiplies the radius.
+* Where the spline turns at once, for example in the corner of a letter, the skin gets one more ring, so it
+  is as thick there as beside it. A very sharp corner is cut at twice the width.
+  Corners are pointed; for round ones, give the spline a small bend there. A tiled texture fans out next to a
+  corner: more **Segments** keep that nearer to it.
 * The model draws nothing until the game has given the spline. The engine's log then has
   one message with the names of the model and the Point Set.
 * The skin follows an **Engine Spline**: move the spline or its knots while the effect plays,

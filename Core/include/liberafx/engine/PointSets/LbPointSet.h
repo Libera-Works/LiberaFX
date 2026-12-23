@@ -150,6 +150,13 @@ struct CurveFrame final {
     double roll = 0, length = 0, curveU = 0;
 };
 struct CurveData;
+// A knot between two parts of a curve (#429): its place along its strip (0 to 1 by length), the cosine between the directions
+// in which the curve arrives and leaves, and the ends of the two parts that meet there.
+struct CurveCorner final {
+    double u = 0, cosine = 1;
+    Location arrive, leave;
+    bool sharp() const noexcept { return cosine < .96592582628906829; } // 15 degrees; less is a smooth curve that was rounded
+};
 // #116 the strips of a set (docs/design/text-points.md): a strip is a run of neighbouring points. first: where each strip
 // starts, and the point count at the end, so strip s is [first[s], first[s + 1]); a strip may be empty. closed: one a strip.
 // Never changed once a set has it: a new pose shares it. Lengths are not here, they follow from the set's running lengths.
@@ -190,6 +197,9 @@ public:
     bool curveClosed(std::uint32_t strip = 0) const noexcept;
     // The length of a curve's strip (0 when it is empty or not there).
     double curveLength(std::uint32_t strip = 0) const noexcept;
+    std::uint32_t curveKnots(std::uint32_t strip = 0) const noexcept;
+    // Knot `knot` of the strip. False for the ends of an open curve and where the curve has no length: nothing meets there.
+    bool curveCorner(std::uint32_t strip, std::uint32_t knot, CurveCorner& output) const noexcept;
     // Global u (0 to 1 by length; a closed curve wraps, an open one clamps) to a segment location.
     // On strip `strip`; a strip that is empty or not there gives a location past the end, which reads zeros.
     Result curveLocation(std::uint32_t set, double u, Location& output, std::uint32_t strip = 0) const noexcept;

@@ -301,6 +301,7 @@ static void buildMerge(const PlanData& plan, const Node& node, Mesh& mesh)
     auto topologies = std::vector<const model::Topology*>{};
     auto uvs = std::vector<Uv>{};
     auto repeats = std::vector<std::uint8_t>{};
+    auto rings = std::vector<Uv>{};
     auto repeated = false;
     for (auto i = 0u; i < node.inputCount; ++i)
     {
@@ -313,10 +314,20 @@ static void buildMerge(const PlanData& plan, const Node& node, Mesh& mesh)
             std::copy(input.repeats->begin(), input.repeats->end(), repeats.end() - static_cast<std::ptrdiff_t>(input.repeats->size()));
             repeated = true;
         }
+        if (input.rings)
+        {
+            rings.resize(uvs.size() - input.uvs->size());
+            rings.insert(rings.end(), input.rings->begin(), input.rings->end());
+        }
     }
     uvs.shrink_to_fit();
     mesh.topology = joinedTopology(topologies);
     mesh.repeats = repeated ? std::make_shared<const std::vector<std::uint8_t>>(std::move(repeats)) : nullptr;
+    if (!rings.empty())
+    {
+        rings.resize(uvs.size());
+        mesh.rings = std::make_shared<const std::vector<Uv>>(std::move(rings));
+    }
     mesh.uvs = std::make_shared<const std::vector<Uv>>(std::move(uvs));
 }
 
@@ -368,7 +379,12 @@ auto buildMesh(const PlanData& plan, std::uint32_t index, const Step& step, Scra
     const auto& node = plan.layout.nodes[index];
     if (step.operation == Operation::Sweep)
     {
-        return buildSweep(step.sweep, plan.given[index], node.step, mesh);
+        auto firstRing = 0u;
+        for (auto before = 0u; before < node.step; ++before)
+        {
+            firstRing += plan.steps[before].operation == Operation::Sweep ? sweepMovingRings(plan.steps[before].sweep) : 0;
+        }
+        return buildSweep(step.sweep, plan.given[index], node.step, firstRing, mesh);
     }
     if (step.operation == Operation::PointSet)
     {
@@ -396,6 +412,7 @@ auto buildMesh(const PlanData& plan, std::uint32_t index, const Step& step, Scra
         mesh.topology = input.topology;
         mesh.uvs = input.uvs;
         mesh.repeats = input.repeats;
+        mesh.rings = input.rings;
         buildColumns(plan, node, step, mesh);
         return Result::Ok;
     }
@@ -403,6 +420,7 @@ auto buildMesh(const PlanData& plan, std::uint32_t index, const Step& step, Scra
     mesh.stage.edgeTriangles.shrink_to_fit();
     mesh.uvs = mappedUvs(node.mapping, *input.uvs, mesh);
     mesh.repeats = input.repeats ? mappedRepeats(node.mapping, *input.repeats, mesh) : nullptr;
+    mesh.rings = input.rings ? mappedUvs(node.mapping, *input.rings, mesh) : nullptr;
     buildColumns(plan, node, step, mesh);
     return Result::Ok;
 }

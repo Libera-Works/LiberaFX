@@ -44,6 +44,7 @@ struct Layout {
     std::uint32_t maximumVertices = 0, maximumTriangles = 0;
     std::uint64_t steps = 0; // bit a step the result needs
     bool tangents = false;
+    std::uint32_t rings = 0; // of all Sweeps whose rings move along the path (sweepMovingRings)
     Counts counts;
 };
 
@@ -71,6 +72,9 @@ struct Mesh {
     // A Sweep that tiles a length that changes has V from 0 to 1 in `uvs`. For each vertex 0, or 1 + the Sweep step whose
     // number of repeats multiplies V when the result is published. Null: none.
     std::shared_ptr<const std::vector<std::uint8_t>> repeats;
+    // Of those, the vertices whose rings do not stay at equal distances (SweepRule::corners): {the ring in Scratch::ringV, 1}. A
+    // point between two rings has the number between theirs. {0, 0}: another vertex. Null: none.
+    std::shared_ptr<const std::vector<Uv>> rings;
     model::Stage stage;                           // Split and Shell: the edges
     std::vector<std::uint32_t> points, triangles; // Listed; Copy to Points: the first vertex of each place of input 1
     std::vector<model::SourceSample> samples;     // Shape
@@ -91,6 +95,8 @@ struct Values {
 struct GivenPoints {
     std::vector<model::Vec3> positions, normals;
     std::shared_ptr<point_set::PointSet> curve; // of a Sweep, instead
+    std::vector<std::uint32_t> corners; // of a moving curve: the knots that have a ring, and the number of knots they belong to
+    std::uint32_t knots = 0;
     std::shared_ptr<const point_set::PointSet> mesh; // of a PointSet step, instead
 };
 
@@ -110,6 +116,7 @@ struct Scratch {
     model::EvaluationWork sums;
     std::vector<model::Vec3> normals;
     std::vector<std::uint8_t> points, elements, welds;
+    std::vector<double> ringV; // V of each ring for Mesh::rings
 };
 
 // The result as the engines read it.
@@ -195,14 +202,20 @@ auto sourcePivot(const Step& step, const Mesh& mesh, const model::Bounds& bounds
 auto validSweep(const SweepRule& rule) -> bool;
 auto sweepCounts(const SweepRule& rule) -> model::MeshCounts;
 auto sweepPathBytes(const SweepRule& rule) -> std::uint64_t;
-auto buildSweep(const SweepRule& rule, const GivenPoints& given, std::uint32_t step, Mesh& mesh) -> Result;
+// The rings whose V changes in another way than all by one factor; 0 for a path without corners.
+auto sweepMovingRings(const SweepRule& rule) -> std::uint32_t;
+// firstRing: the place of its rings in Scratch::ringV.
+auto buildSweep(const SweepRule& rule, const GivenPoints& given, std::uint32_t step, std::uint32_t firstRing, Mesh& mesh) -> Result;
+// A curve that moves keeps the corners of its first pose. As many as the step has room for; no memory is taken.
+void holdCorners(const SweepRule& rule, GivenPoints& given);
 // The length of the part that is drawn, in repeats of the texture.
 auto sweepRepeats(const SweepRule& rule, const point_set::PointSet& path) -> double;
-void runSweep(const SweepRule& rule, const point_set::PointSet& path, std::vector<model::Vec3>& out);
+void runSweep(const SweepRule& rule, const point_set::PointSet& path, const GivenPoints& given, std::vector<model::Vec3>& out);
+void runRingV(const SweepRule& rule, const point_set::PointSet& path, const GivenPoints& given, double* out);
 
 void allocateScratch(const Layout& layout, Scratch& scratch);
 void publishFixed(const Mesh& mesh, Published& out); // UVs and colours
-using Repeats = std::array<double, kLbMaxGeometrySteps>; // by step
+using Repeats = std::array<double, kLbMaxGeometrySteps>; // by step; Mesh::rings have Scratch::ringV instead
 void publish(const Layout& layout, const Mesh& mesh, const Values& values, const Repeats& repeats, bool indices, Scratch& scratch,
     Published& out);
 

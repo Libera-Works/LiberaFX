@@ -31,7 +31,7 @@ static auto givenBytes(const std::vector<GivenPoints>& all) -> std::uint64_t
     auto bytes = vectorBytes(all);
     for (const auto& given : all)
     {
-        bytes += vectorBytes(given.positions) + vectorBytes(given.normals);
+        bytes += vectorBytes(given.positions) + vectorBytes(given.normals) + vectorBytes(given.corners);
     }
     return bytes;
 }
@@ -53,7 +53,8 @@ static auto planBytes(const PlanData& plan) -> std::uint64_t
         {
             const auto& t = *mesh.topology;
             bytes += (t.indices.size() + t.welds.size() + t.normalGroups.size()) * 4 +
-                vectorBytes(*mesh.uvs) + (mesh.repeats ? vectorBytes(*mesh.repeats) : 0) + vectorBytes(mesh.stage.edges) + vectorBytes(mesh.stage.edgeTriangles) +
+                vectorBytes(*mesh.uvs) + (mesh.repeats ? vectorBytes(*mesh.repeats) : 0) + (mesh.rings ? vectorBytes(*mesh.rings) : 0) +
+                vectorBytes(mesh.stage.edges) + vectorBytes(mesh.stage.edgeTriangles) +
                 columnsBytes(mesh.columns) + vectorBytes(mesh.points) + vectorBytes(mesh.triangles) + mesh.samples.size() * sizeof(model::SourceSample);
         }
     }
@@ -97,7 +98,8 @@ static auto checkPoints(const Step* steps, std::uint32_t count, bool moving, con
             const auto* curve = points.sets != nullptr && steps[i].sweep.slot < points.count ? points.of(steps[i]).curve : nullptr;
             auto found = steps[i].sweep;
             if (curve == nullptr || describeCurves(*curve, found) != Result::Ok ||
-                (!moving && (found.strips != steps[i].sweep.strips || found.closed != steps[i].sweep.closed)))
+                (!moving && (found.strips != steps[i].sweep.strips || found.closed != steps[i].sweep.closed ||
+                    found.corners != steps[i].sweep.corners)))
             {
                 failure = {Problem::Points, i};
                 return Result::InvalidArgument;
@@ -149,17 +151,30 @@ static void copyPoints(const Points& points, GivenPoints& out)
     }
 }
 
-// How often each Sweep step repeats its texture now, for Mesh::repeats. `moving` holds the curves of now.
-static auto repeatsOf(const PlanData& plan, const Step* steps, const std::vector<GivenPoints>& moving) -> Repeats
+// How often each Sweep step repeats its texture now, for Mesh::repeats, and V of the rings of Mesh::rings. `moving` holds the
+// curves of now.
+static auto repeatsOf(const PlanData& plan, const Step* steps, const std::vector<GivenPoints>& moving, Scratch& scratch) -> Repeats
 {
     auto out = Repeats{};
+    auto firstRings = std::array<std::uint32_t, kLbMaxGeometrySteps>{};
+    for (auto i = std::size_t{1}; i < plan.steps.size(); ++i)
+    {
+        const auto& before = steps[i - 1];
+        firstRings[i] = firstRings[i - 1] + (before.operation == Operation::Sweep ? sweepMovingRings(before.sweep) : 0);
+    }
     for (auto i = std::size_t{}; i < plan.layout.nodes.size(); ++i)
     {
         const auto& node = plan.layout.nodes[i];
         if (node.used && plan.meshes[i].repeats && steps[node.step].operation == Operation::Sweep)
         {
-            const auto& curve = i < moving.size() ? moving[i].curve : nullptr;
-            out[node.step] = sweepRepeats(steps[node.step].sweep, curve ? *curve : *plan.meshes[i].path);
+            const auto& rule = steps[node.step].sweep;
+            const auto& given = i < moving.size() ? moving[i] : plan.given[i];
+            const auto& path = given.curve ? *given.curve : *plan.meshes[i].path;
+            out[node.step] = sweepRepeats(rule, path);
+            if (sweepMovingRings(rule) != 0)
+            {
+                runRingV(rule, path, given, scratch.ringV.data() + firstRings[node.step]);
+            }
         }
     }
     return out;
@@ -236,7 +251,7 @@ static auto build(const Step* steps, std::uint32_t count, const Limits& limits, 
         }
     }
     publishFixed(plan->meshes[layout.result], plan->initial);
-    publish(layout, plan->meshes[layout.result], plan->values[layout.result], repeatsOf(*plan, steps, plan->given), true,
+    publish(layout, plan->meshes[layout.result], plan->values[layout.result], repeatsOf(*plan, steps, plan->given, scratch), true,
         scratch, plan->initial);
     plan->initial.pivot = plan->values[layout.result].pivot;
     for (auto i = std::size_t{}; i < nodes; ++i)
@@ -384,7 +399,7 @@ static auto instanceBytes(const InstanceData& data) -> std::uint64_t
     auto bytes = sizeof(data) + vectorBytes(data.steps) + vectorBytes(data.values) + vectorBytes(data.changes) +
         buffersBytes(data.buffers) + publishedBytes(data.published) + givenBytes(data.given) + vectorBytes(scratch.sums.normalSums) +
         vectorBytes(scratch.sums.tangentSums) + vectorBytes(scratch.sums.bitangentSums) + vectorBytes(scratch.normals) +
-        vectorBytes(scratch.points) + vectorBytes(scratch.elements) + vectorBytes(scratch.welds);
+        vectorBytes(scratch.points) + vectorBytes(scratch.elements) + vectorBytes(scratch.welds) + vectorBytes(scratch.ringV);
     for (const auto& group : data.groups)
     {
         bytes += vectorBytes(group);
@@ -422,6 +437,7 @@ static void allocateInstance(InstanceData& data)
         if (takesCurve(plan.steps[node.step], true))
         {
             data.given[i].curve = std::make_shared<point_set::PointSet>(); // its own: evaluate writes into it
+            data.given[i].corners.reserve(plan.steps[node.step].sweep.corners);
             data.waitsForPoints = true;
         }
         const auto& topology = *plan.meshes[i].topology;
@@ -524,6 +540,7 @@ static void takePoints(InstanceData& data, const PointSets& points, std::uint64_
         if (node.used && takesCurve(step, true) && data.given[i].curve->geometry() != points.of(step).curve->geometry())
         {
             *data.given[i].curve = *points.of(step).curve;
+            holdCorners(step.sweep, data.given[i]);
             dirty |= std::uint64_t{1} << node.step;
         }
     }
@@ -561,7 +578,7 @@ static auto publishChanges(InstanceData& data, const Step* steps, const Changes&
     auto changed = std::uint32_t{};
     if (moved.positions || moved.flips)
     {
-        publish(layout, data.plan->meshes[layout.result], values, repeatsOf(*data.plan, steps, data.given), moved.flips,
+        publish(layout, data.plan->meshes[layout.result], values, repeatsOf(*data.plan, steps, data.given, data.scratch), moved.flips,
             data.scratch, data.published);
         data.ownGeometry = true;
         ++data.vertexRevision;

@@ -94,7 +94,8 @@ public static class GeometryBudget
         var meets = sweep.Meets(animated);
         var caps = sweep.Capped && sweep.FullRound && !meets ? 2ul : 0ul;
         return new Counts((u + 1) * (v + 1) + caps * (u + 2), 2 * u * v + caps * u, 3 * u * v + u + v + caps * (2 * u + 1), 2 * (u + v) + caps * (u + 2),
-            (sweep.FullRound ? u : u + 1) * (meets ? v : v + 1) + caps) * (ulong)sweep.Curves;
+            (sweep.FullRound ? u : u + 1) * (meets ? v : v + 1) + caps) * (ulong)sweep.Curves +
+            new Counts(u + 1, 2 * u, 3 * u + 1, 2, sweep.FullRound ? u : u + 1) * (ulong)sweep.Corners; // one ring more each
     }
 
     private static Counts Shape(ProceduralRecipe shape)

@@ -106,6 +106,9 @@ struct SweepRule {
     // closed. Each curve gets a skin of its own, with all segments and sides. describeCurves finds the last two; a packet says
     // closed 0 and has no strips, as nobody knows yet.
     std::uint32_t slot = 0, strips = 1, closed = 0;
+    // Given: how many corners all its curves have between their ends; describeCurves finds it. Each adds a ring, so that the
+    // section keeps its width there.
+    std::uint32_t corners = 0;
     std::uint32_t moving = 0; // Given, 1: the curve may be another one at every evaluate. Whether its ends are one ring stays as built
     float length = 1, pathRadius[2]{.5f, .5f}, turns = 1;
     float sweepDegrees = 360, tileLength = 1;

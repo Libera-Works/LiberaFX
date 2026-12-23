@@ -279,12 +279,13 @@ internal static class ModelInPlanTests
             Check(Export<Update>("libera_procedural_adapter_update")(adapter, host, 0, 0, out _));
             Check(Export<Model>("libera_procedural_adapter_model")(adapter, view));
             var vertices = Marshal.ReadInt32(view, 16);
-            Require(vertices == 10 * 65 * 7, $"Ten curves are ten tubes of 65 rings: {vertices} vertices.");
+            var corners = TextPointSource.Instance.Curve(Node(TextPointSource.TextKind, "Word", Text("points", "curves")), "Word")!.Corners; // #429
+            Require(corners > 30 && vertices == (10 * 65 + corners) * 7, $"Ten curves are ten tubes of 65 rings, and {corners} for the corners: {vertices} vertices.");
             var floats = new float[vertices * 18];
             Marshal.Copy(Marshal.ReadIntPtr(view), floats, 0, floats.Length);
             var points = floats.Chunk(18).ToArray();
             float Width(int axis) => points.Max(point => point[axis]) - points.Min(point => point[axis]);
-            Require(Math.Abs(Width(2) - .04f) < .002f && Width(0) > 2 * Width(1) && Width(1) > .3f, $"The letters stand in the plane of the text: {Width(0)} x {Width(1)} x {Width(2)}.");
+            Require(Math.Abs(Width(2) - .04f * MathF.Sin(MathF.PI / 3)) < .0001f && Width(0) > 2 * Width(1) && Width(1) > .3f, $"The letters stand in the plane of the text: {Width(0)} x {Width(1)} x {Width(2)}.");
             Export<Destroy>("libera_procedural_adapter_destroy")(adapter);
             Export<Destroy>("libera_render_description_destroy")(description);
             Check(Export<Release>("libera_spawnable_host_release")(host));

@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text.Json;
 
 namespace LiberaFx.Converter.Cpu;
@@ -13,6 +14,39 @@ public sealed record ProceduralCurve(byte Type, bool Closed, float[] Knots)
     /// <summary>#116 Several curves in one set, one after the other: the knots of each (0, or 2 and more) and whether it is closed.
     /// Null: one curve.</summary>
     public IReadOnlyList<(int Knots, bool Closed)>? Strips { get; init; }
+
+    /// <summary>#429 The knots between the ends of a curve where it turns by more than 15 degrees at once: a Sweep has one ring more in each.
+    /// As PointSet::curveCorner finds them, which decides; here the limit can name the node.</summary>
+    public int Corners
+    {
+        get
+        {
+            if (Type != Bezier) return 0; // runs smoothly through its knots
+            var (corners, first) = (0, 0);
+            foreach (var (count, closed) in Strips ?? [(KnotCount, Closed)])
+            {
+                for (var k = 1; k < (closed ? count : count - 1); k++)
+                {
+                    var (a, b, c) = (first + k - 1, first + k, first + (k + 1) % count);
+                    var (arrive, leave) = (Direction(a, b, true), Direction(b, c, false));
+                    if (arrive != default && leave != default && Vector3.Dot(arrive, leave) < .9659258f) corners++;
+                }
+                first += count;
+            }
+            return corners;
+        }
+    }
+
+    // The direction at one end of the part from knot a to knot b: its first handle that has a length, seen from that end.
+    private Vector3 Direction(int a, int b, bool atEnd)
+    {
+        Vector3 At(int knot, int offset) => new(Knots.AsSpan(knot * KnotFloats + offset, 3));
+        var (leave, arrive) = (At(a, 6), -At(b, 3));
+        var middle = At(b, 0) - arrive - At(a, 0) - leave;
+        foreach (var way in atEnd ? new[] { arrive, middle, leave } : [leave, middle, arrive])
+            if (way.LengthSquared() > 1e-18f) return Vector3.Normalize(way);
+        return default;
+    }
 
     // Source kind 5 of the Point Set table (Core LbCpuParticlePointSets.cpp): u8 type, u8 closed (2: strips follow), u32 knots,
     // [u32 strips, each a u32 knot count and a u8 closed], 16 f32 a knot. One strip is written as a plain curve.

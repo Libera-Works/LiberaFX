@@ -22,6 +22,7 @@
     {"id": "set", "name": "Set index", "type": "float", "defaultValue": -1, "hidden": true},
     {"id": "follows", "name": "Follows a spline of the game", "type": "bool", "defaultValue": false, "hidden": true},
     {"id": "pathCurves", "name": "Curves of the path", "type": "int", "defaultValue": 1, "hidden": true},
+    {"id": "pathCorners", "name": "Corners of the path", "type": "int", "defaultValue": 0, "hidden": true},
     {"id": "length", "name": "Length of the path", "displayNameKey": "Procedural.SweepLength", "type": "float", "defaultValue": 1, "enabledWhen": {"parameter": "path", "equals": ["line", "helix"]}},
     {"id": "pathRadius", "name": "Radius of the path", "displayNameKey": "Procedural.SweepPathRadius", "type": "float", "defaultValue": 0.5, "enabledWhen": {"parameter": "path", "equals": ["circle", "helix"]}},
     {"id": "pathRadiusTo", "name": "Radius at the end", "displayNameKey": "Procedural.SweepPathRadiusTo", "type": "float", "defaultValue": 0.5, "enabledWhen": {"parameter": "path", "equals": "helix"}},

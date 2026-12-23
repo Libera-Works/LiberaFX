@@ -22,6 +22,9 @@ public sealed record GeometrySweep
     private readonly int _curves = 1;
     /// <summary>How many curves the Point Set holds: each gets its own skin (#116). Set when the compiler has bound it.</summary>
     public int Curves { get => Path == PointSetPath ? _curves : 1; init => _curves = Math.Max(value, 1); }
+    private readonly int _corners;
+    /// <summary>The corners of these curves: each adds a ring (#429). Set when the compiler has bound it.</summary>
+    public int Corners { get => Path == PointSetPath ? _corners : 0; init => _corners = Math.Max(value, 0); }
     public float Length { get; init; } = 1;
     /// <summary>Of the circle, or of the helix at its start.</summary>
     public float PathRadius { get; init; } = .5f;

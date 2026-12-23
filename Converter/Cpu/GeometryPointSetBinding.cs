@@ -52,12 +52,14 @@ internal static class GeometryPointSetBinding
             throw new InvalidDataException($"'{reader.Name}' cannot read the Point Set '{name}': {reason}.");
         return reader with
         {
-            Parameters = [.. (reader.Parameters ?? []).Where(value => value.Id is not (ProceduralGeometryGraph.PointSetIndex or ProceduralGeometryGraph.Follows or ProceduralGeometryGraph.PathCurves)),
+            Parameters = [.. (reader.Parameters ?? []).Where(value => value.Id is not (ProceduralGeometryGraph.PointSetIndex or ProceduralGeometryGraph.Follows or ProceduralGeometryGraph.PathCurves or ProceduralGeometryGraph.PathCorners)),
                 new NodeParameterSnapshot(ProceduralGeometryGraph.PointSetIndex, "float", JsonSerializer.SerializeToElement((double)index)),
                 .. sweep && table.Sets[index].CurveSlot is not null
                     ? new[] { new NodeParameterSnapshot(ProceduralGeometryGraph.Follows, "bool", JsonSerializer.SerializeToElement(true)) } : [],
                 .. sweep && table.Sets[index].Curve?.Strips?.Count(strip => strip.Knots != 0) is > 1 and var curves // #116: known here, so that the limit names the node
-                    ? new[] { new NodeParameterSnapshot(ProceduralGeometryGraph.PathCurves, "int", JsonSerializer.SerializeToElement(curves)) } : []]
+                    ? new[] { new NodeParameterSnapshot(ProceduralGeometryGraph.PathCurves, "int", JsonSerializer.SerializeToElement(curves)) } : [],
+                .. sweep && table.Sets[index].Curve?.Corners is > 0 and var corners // #429, for the same reason
+                    ? new[] { new NodeParameterSnapshot(ProceduralGeometryGraph.PathCorners, "int", JsonSerializer.SerializeToElement(corners)) } : []]
         };
     }
 

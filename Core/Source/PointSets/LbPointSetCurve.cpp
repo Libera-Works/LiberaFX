@@ -211,7 +211,11 @@ auto PointSet::configureCurve(const CurveKnot* knots, std::uint32_t count, Curve
                 for (auto lane = 0u; lane < 3; ++lane) step[j * 4 + 1 + lane] = static_cast<float>(normal[lane]);
             }
         }
-        if (closed) data->twist = signedAngle(normal, start, tangent(first, 0));
+        if (closed) {
+            const auto t = tangent(first, 0);
+            if (dot(t0, t) < 1 - 1e-9) normal = transport(normal, p0, t0, p0, t); // the curve closes with a corner
+            data->twist = signedAngle(normal, start, t);
+        }
         // Knot rolls: the angle from the (twist-corrected) transported normal to the knot's up, plus its roll.
         data->upRoll.resize(count);
         data->knotRoll.resize(count);
@@ -423,6 +427,28 @@ auto PointSet::curveClosed(std::uint32_t strip) const noexcept -> bool {
 
 auto PointSet::curveLength(std::uint32_t strip) const noexcept -> double {
     return geometry_->curve ? partOf(*geometry_->curve, geometry_->areaEnd, geometry_->points, strip).length : 0.0;
+}
+
+auto PointSet::curveKnots(std::uint32_t strip) const noexcept -> std::uint32_t {
+    return geometry_->curve ? partOf(*geometry_->curve, geometry_->areaEnd, geometry_->points, strip).knots : 0;
+}
+
+auto PointSet::curveCorner(std::uint32_t strip, std::uint32_t knot, CurveCorner& output) const noexcept -> bool {
+    if (!geometry_->curve) return false;
+    const auto& curve = *geometry_->curve;
+    const auto& ends = geometry_->areaEnd;
+    const auto part = partOf(curve, ends, geometry_->points, strip);
+    if (knot >= part.segments || (knot == 0 && !part.closed)) return false;
+    const auto hasLength = [&](std::uint32_t segment) { return ends[segment] - (segment ? ends[segment - 1] : 0.0) > 1e-9; };
+    const auto leave = part.segment + knot;
+    auto arrive = part.segment + (knot ? knot : part.segments) - 1;
+    while (!hasLength(arrive) && arrive > part.segment) --arrive; // knots at one place are one corner, the last of them
+    if (!hasLength(leave) || !hasLength(arrive)) return false;
+    output.u = part.length > 0 && knot ? (ends[leave - 1] - part.before) / part.length : 0;
+    output.arrive = Location{0, Domain::Primitive, arrive, 1, 0};
+    output.leave = Location{0, Domain::Primitive, leave, 0, 0};
+    output.cosine = dot(tangent(curve.controls[arrive], 1), tangent(curve.controls[leave], 0));
+    return true;
 }
 
 auto PointSet::configureCurves(const CurveKnot* knots, const std::uint32_t* counts, const std::uint8_t* closed, std::uint32_t strips,

@@ -14,7 +14,7 @@ static_assert(sizeof(CopyRule) == sizeof(CopyRule::source) + sizeof(CopyRule::sl
     "CopyRule has padding or a member that is not in this sum");
 static_assert(sizeof(SweepRule) == sizeof(SweepRule::path) + sizeof(SweepRule::section) + sizeof(SweepRule::segments) +
     sizeof(SweepRule::sides) + sizeof(SweepRule::capped) + sizeof(SweepRule::tile) + sizeof(SweepRule::animated) +
-    sizeof(SweepRule::slot) + sizeof(SweepRule::strips) + sizeof(SweepRule::closed) + sizeof(SweepRule::moving) +
+    sizeof(SweepRule::slot) + sizeof(SweepRule::strips) + sizeof(SweepRule::closed) + sizeof(SweepRule::corners) + sizeof(SweepRule::moving) +
     sizeof(SweepRule::length) + sizeof(SweepRule::pathRadius) + sizeof(SweepRule::turns) + sizeof(SweepRule::sweepDegrees) +
     sizeof(SweepRule::tileLength) + sizeof(SweepRule::values) + sizeof(SweepRule::radiusCurve) + sizeof(SweepRule::twistCurve),
     "SweepRule has padding or a member that is not in this sum");
@@ -358,10 +358,10 @@ static void keepColumns(std::vector<Node>& nodes, std::uint32_t index)
     nodes[index].keepsMesh = true;
 }
 
-static auto meshBytes(const Node& node) -> std::uint64_t
+static auto meshBytes(const Node& node, bool rings) -> std::uint64_t
 {
     const auto& c = node.counts;
-    const auto topologyAndUvs = c.triangles * 12 + c.vertices * 17 + // with `repeats`, which few meshes have
+    const auto topologyAndUvs = c.triangles * 12 + c.vertices * (rings ? 25 : 17) + // with `repeats` and `rings`, which few meshes have
         c.vertices * node.columnBytes + (node.columnBytes != 0 ? c.triangles * 4 : 0);
     switch (node.mapping)
     {
@@ -405,8 +405,9 @@ static auto retainedBytes(const Layout& layout, const Step* steps, std::uint32_t
                 (node.writesFlips ? c.triangles : 0) + groupBytes(node, node.writesGroups);
         }
         // A mesh belongs to the node that made it: its readers count it once too often at most.
-        bytes += node.used && node.keepsMesh ? meshBytes(node) : 0;
+        bytes += node.used && node.keepsMesh ? meshBytes(node, layout.rings != 0) : 0;
         bytes += node.used && steps[node.step].operation == Operation::Sweep ? sweepPathBytes(steps[node.step].sweep) : 0;
+        bytes += takesCurve(steps[node.step], true) ? steps[node.step].sweep.corners * sizeof(std::uint32_t) : 0;
         // Given points: the plan's, and the instance's when they move.
         bytes += node.used && node.inputCount == 1 ? std::uint64_t{node.points} * 2 * 2 * sizeof(model::Vec3) : 0;
         bytes += (node.used && node.writesPositions && node.changesPositions ? c.vertices * sizeof(model::Vec3) : 0) +
@@ -536,6 +537,10 @@ auto compileLayout(const Step* steps, std::uint32_t count, const Limits& limits,
         layout.steps |= node.used ? std::uint64_t{1} << node.step : 0;
         layout.tangents |= node.used && (step.operation == Operation::Sweep || takesMesh(step) ||
             (step.operation == Operation::Shape && (step.shape.flags & LIBERA_PROCEDURAL_TANGENTS) != 0));
+    }
+    for (auto i = 0u; i < count; ++i)
+    {
+        layout.rings += steps[i].operation == Operation::Sweep ? sweepMovingRings(steps[i].sweep) : 0;
     }
     const auto& result = layout.nodes[layout.result];
     layout.counts.vertices = static_cast<std::uint32_t>(result.counts.vertices);
