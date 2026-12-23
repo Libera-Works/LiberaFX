@@ -250,7 +250,13 @@ static void cutRows(FStage& scene, bool branching)
     for (const auto replaced : {false, true})
     {
         auto* montage = playRange(scene, replaced ? TEXT("another montage during the fade") : TEXT("a second stop during the fade"), branching, 1.9f, 1.0f, 1.0f);
-        scene.StepUntil([&] { return scene.Player()->Montage_GetPosition(montage) >= 1.4f; }, 120);
+        // The engine gives no position by the montage's name while it fades.
+        const auto id = scene.Player()->GetActiveInstanceForMontage(montage)->GetInstanceID();
+        scene.StepUntil([&]
+        {
+            const auto* instance = scene.Player()->GetMontageInstanceForID(id);
+            return !instance || instance->GetPosition() >= 1.4f;
+        }, 120);
         scene.Check(log.Begins == 1 && log.Ends.Num() == 0 && !scene.Player()->Montage_IsActive(montage), TEXT("the montage fades out: ") + scene.Told());
         if (replaced) scene.Player()->Montage_Play(scene.MakeMontage());
         else scene.Player()->Montage_Stop(0, montage);

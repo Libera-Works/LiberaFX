@@ -3,8 +3,11 @@
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimNotifyQueue.h"
+#include "Animation/AnimSingleNodeInstance.h"
+#include "Animation/BlendSpace.h"
 #include "Animation/LiberaEffectNotifies.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/Level.h"
 #include "Engine/SkinnedAsset.h"
 #include "Engine/World.h"
 #include "LiberaEffectActor.h"
@@ -36,7 +39,10 @@ static bool ownerGoes(const USkeletalMeshComponent* mesh)
     if (!IsValid(mesh) || mesh->IsBeingDestroyed() || !mesh->IsRegistered()) return true;
     const auto* actor = mesh->GetOwner();
     const auto* world = mesh->GetWorld();
-    return !IsValid(actor) || actor->IsActorBeingDestroyed() || !world || world->bIsTearingDown;
+    if (!IsValid(actor) || actor->IsActorBeingDestroyed() || !world || world->bIsTearingDown) return true;
+    // A level that is unloaded stops the montages while the mesh still counts as registered.
+    const auto* level = actor->GetLevel();
+    return level && level->bIsBeingRemoved;
 }
 
 static void release(ULiberaEffectComponent* effect)
@@ -57,6 +63,31 @@ bool ULiberaClipSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType
 {
     return WorldType == EWorldType::Game || WorldType == EWorldType::PIE || WorldType == EWorldType::Editor ||
         WorldType == EWorldType::EditorPreview || WorldType == EWorldType::GamePreview;
+}
+
+void ULiberaClipSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+    Super::Initialize(Collection);
+    FWorldDelegates::OnWorldBeginTearDown.AddUObject(this, &ULiberaClipSubsystem::WorldGoes);
+}
+
+void ULiberaClipSubsystem::Deinitialize()
+{
+    FWorldDelegates::OnWorldBeginTearDown.RemoveAll(this);
+    Super::Deinitialize();
+}
+
+// The world does not tick any more, and a branching point hears nothing of its end. The actors are still there now.
+void ULiberaClipSubsystem::WorldGoes(UWorld* World)
+{
+    if (World != GetWorld()) return;
+    while (Plays.Num() > 0)
+    {
+        FLiberaClipEnd end;
+        end.Reason = ELiberaClipEndReason::OwnerGone;
+        end.Progress = ProgressAt(Plays.Last(), Plays.Last().Last, false);
+        Finish(Plays.Num() - 1, end);
+    }
 }
 
 TStatId ULiberaClipSubsystem::GetStatId() const
@@ -132,6 +163,11 @@ void ULiberaClipSubsystem::Begin(const ULiberaTimedEffectNotifyState& State, con
     play.First = play.Last = Moment.Time;
     play.Length = Moment.MontageInstance == INDEX_NONE && Moment.Animation ? Moment.Animation->GetPlayLength() : 0;
     play.bShare = play.Length > 0;
+    if (auto* single = Moment.Mesh->GetSingleNodeInstance(); single && Moment.MontageInstance == INDEX_NONE)
+    {
+        play.bShare = Cast<UBlendSpace>(single->GetCurrentAsset()) != nullptr;
+        play.bSeconds = !play.bShare;
+    }
     Observe(play, Moment.Time);
     UAnimInstance* player = nullptr;
     if (const auto* instance = instanceOf(Moment.Mesh, Moment.MontageInstance, &player))
@@ -311,11 +347,14 @@ void ULiberaClipSubsystem::End(const ULiberaTimedEffectNotifyState& State, const
     if (index == INDEX_NONE) return;
     auto& play = Plays[index];
     const auto end = Describe(play, Moment);
-    // Backwards, a branching point ends the range where it has just begun, and begins it again in the next step.
+    // Where a branching point has just begun the range, the engine can end it once more, and begins it again in the next step:
+    // always when it plays backwards, else when an update stops exactly at the start.
     const auto* instance = LiberaClipSubsystem_detail::instanceOf(Moment.Mesh, Moment.MontageInstance);
-    const auto falseEnd = Moment.bBranchingPoint && Moment.bLeftRange && instance && instance->GetPlayRate() < 0 &&
-        FMath::Abs(Moment.Time - play.To) <= LiberaClipSubsystem_detail::kLbTimeTolerance;
-    if (falseEnd || (end.Reason == ELiberaClipEndReason::Unknown && (Stands(play) || Moment.MontageInstance == INDEX_NONE)))
+    const auto falseEnd = Moment.bBranchingPoint && Moment.bLeftRange && instance &&
+        FMath::Abs(Moment.Time - (instance->GetPlayRate() < 0 ? play.To : play.From)) <= LiberaClipSubsystem_detail::kLbTimeTolerance;
+    // A player without an id ends the range in every frame, also in the last one that is still inside.
+    const auto everyFrame = Moment.MontageInstance == INDEX_NONE && Moment.Player == 0 && end.Reason != ELiberaClipEndReason::OwnerGone;
+    if (falseEnd || everyFrame || (end.Reason == ELiberaClipEndReason::Unknown && (Stands(play) || Moment.MontageInstance == INDEX_NONE)))
     {
         play.bHeld = true;
         play.HeldEnd = end;

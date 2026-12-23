@@ -52,6 +52,8 @@ public:
     int32 NumPlaying() const { return Plays.Num(); }
     int32 NumSpawned() const { return Spawned.Num(); }
 
+    virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+    virtual void Deinitialize() override;
     virtual void Tick(float DeltaTime) override;
     virtual TStatId GetStatId() const override;
     virtual bool IsTickable() const override { return Spawned.Num() > 0 || Plays.Num() > 0; }
@@ -100,6 +102,7 @@ private:
     float SecondsOf(const FPlay& Play, float Time) const;
     float ProgressAt(const FPlay& Play, float Time, bool bBackwards) const;
     void Observe(FPlay& Play, float Time) const;
+    void WorldGoes(UWorld* World);
     int32 Find(const ULiberaTimedEffectNotifyState& State, const FLiberaClipMoment& Moment) const;
     ELiberaClipEndReason Reason(const FPlay& Play, const FLiberaClipMoment& Moment, bool& bBackwards) const;
     void StopListening(UAnimInstance* Player);
