@@ -515,6 +515,8 @@ Each point also carries attributes for **Read Point Attribute**:
 
 With **Points** set to **Curves**, the card gives the outlines themselves in place of points. Each outline is one closed curve, in reading order; an O has two. Particles can then move along the letters.
 
+[![The viewer with the word LIBERA as curves: each outline is a closed line, and the table lists its knots](images/editor/text-curves-en.png)](images/editor/text-curves-en.png)
+
 1. In the particle's Spawn stage, add **Sample Curve** and choose the text's Point Set.
 2. Open its advanced inputs and connect **Particle ID** to **Curve number**. The particles are dealt out to all curves, because numbers past the last curve begin again.
 3. Give **U** a value from 0 to 1, or use **Follow Curve** in Update with the same **Curve number**.

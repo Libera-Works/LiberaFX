@@ -397,6 +397,8 @@ internal static class TextPointTests
             {
                 text.SelectedLanguage = text.SelectedNodeLanguage = text.Languages.First(value => value.Id == id);
                 PointSetDocumentationCapture.TextDialog(directory, $"text-dialog-{id}.png");
+                PointSetDocumentationCapture.TextCurves(directory, $"text-curves-{id}.png",
+                    Node(TextFonts.Read("LIBERA", "", "", 700, null, null), ("points", "string", "curves")));
                 var graph = Open();
                 graph.SelectNode(graph.AddText(new("LIBERA\nFX", "", "", 700), 40, 40));
                 var flow = new Avalonia.Controls.Window { Width = 640, Height = 420, Content = new LayerFlowView { DataContext = graph } };

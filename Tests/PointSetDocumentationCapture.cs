@@ -128,6 +128,15 @@ internal static class PointSetDocumentationCapture
         Shoot(directory, file, window, null);
     }
 
+    // #116: the viewer with a text as curves.
+    internal static void TextCurves(string directory, string file, GraphNodeSnapshot text)
+    {
+        var window = new PointSetViewerWindow("Word", text) { Width = 1280, Height = 720 };
+        window.Show();
+        window.LoadAsync().GetAwaiter().GetResult();
+        Shoot(directory, file, window, null);
+    }
+
     // #105: a Procedural Spline (Catmull-Rom wave) in the viewer, knot 2 selected to show its frame.
     public const string CurveDocumentationKnots = "[{\"position\":[-2,0,0]},{\"position\":[-1,0.8,0.6]},{\"position\":[0,0,1.2],\"roll\":0.6}," +
         "{\"position\":[1,-0.8,0.6]},{\"position\":[2,0,0]}]";
