@@ -6,8 +6,11 @@ A study, 2026-12-23, on batch/15 at 19ab05b27. Nothing is built and nothing was 
 The idea: as `.lsl` gives every engine its shaders, one intermediate language gives both VMs, with one optimiser, and perhaps a
 VM made for the effect.
 
+**The goal (user, 2026-12-23): one shared VM.** Its source is written once. The C++ and the GPU version are generated from it when
+that source changes, as with `.lsl`, and not once per effect. That is stage 1. A VM per effect (stage 3) is off the plan.
+
 **In short:** worth doing for upkeep, in small steps. Stage 1 makes nothing faster. The one speed gain found is on the GPU, and it needs no
-new VM: **46 % of the GPU instructions in the samples can go** with two ordinary passes (section 3.2). Start there. Stage 3 waits for a measurement.
+new VM: **46 % of the GPU instructions in the samples can go** with two ordinary passes (section 3.2). Start there.
 
 ## 1. What is double today
 
@@ -86,6 +89,10 @@ noise checks in the three engines. The engine checks stay in any case: they test
 
 ## 2. Stage 1: one definition of each operation
 
+**Form of the work, from the trial on:** a definition file, a generator, the generated C++ and `.lsl` checked in, and a check in the CI that fails when a
+generated file does not belong to the definition (as `shaders --verify` does for the shaders). Nobody edits a generated file, and nothing is generated when an effect is
+converted or played.
+
 ### Can today's `.lsl` tool put out C++ with the same bits?
 
 **In part.** `LslToCpp.cmake` and `LbLslCpp.h` already compile `LiberaMath`, `GpuSupport` and the interpreter core into the native library, but as a scalar
@@ -108,12 +115,18 @@ reference for tools. For the kernels:
   So both keep their rule, and neither formula contains it.
 - **The accurate functions stay two bodies, declared as a pair** in the same definition with their tolerance; the test is generated from that. Two bodies are honest here:
   float on the CPU would change its bits, and double made of two floats is slow and breaks when a shader compiler reorders.
-- **Where formulas differ, the CPU's formula wins**, because its bits may not change. The GPU then changes in the last bits, and Round changes
-  at exactly .5. That needs the user's yes (section 6).
+- **Where formulas differ, the CPU's formula wins** (decided, section 6). The GPU then changes in the last bits, and Round changes at exactly .5.
+  Where one common formula is better, the CPU's result may change too.
+- **A recorded reference lands together with the change** and guards it from then on: for every operation the results over a fixed set of
+  inputs with the edge cases (0, -0, exactly .5, denormals, the largest and smallest numbers, forbidden inputs). The CPU and the GPU are
+  compared with the same record: the CPU for equal bits, the GPU within the tolerance that the operation states.
+- **The tolerance belongs to the definition.** It is 0 bits where a graphics API promises the exact result, and a stated number where a GPU follows
+  rules of its own (division, square root, denormals) or where the operation is a pair. Nothing asks a driver for bits that it does not promise.
+- **Every operation whose result changes is listed** in its request, for the release notes.
 - **Noise stays a pair too**, for its speed. The two copies in the shaders become one.
 - The generated C++ is **checked in**, as `LbPixelShader.generated.inl` is: Unreal builds Core without CMake, and an SDK has no `.lsl`.
 - The regular expressions of `LslToCpp.cmake` are enough for functions of single numbers. No parser is needed for this stage.
-- The proof for each operation: the golden bits, a comparison with the old kernel over the inputs of the determinism test, and milliseconds under the measure lock. Then
+- The proof for each operation: the recorded reference, a comparison with the old kernel over the inputs of the determinism test (which shows what changes), and milliseconds under the measure lock. Then
   the old body is deleted in the same request.
 
 ## 3. Stage 2: one IR in the converter
@@ -157,7 +170,10 @@ does not need to; only the pixel program may fuse and reorder. So a pass is writ
 
 They do not need the shared IR. Written now on the GPU's list of instructions, they move into the IR later.
 
-## 4. Stage 3: a VM for the effect or the project
+## 4. Stage 3: a VM for the effect or the project (off the plan)
+
+**Decided 2026-12-23: not planned.** The shared VM is enough. This comes back only if a measurement shows a very large gain. Nothing is built for it, and
+no other stage is shaped around it. The rest of this section is kept for its facts.
 
 | | One interpreter (today) | Interpreter with only the operations in use | Straight shader code |
 | --- | --- | --- | --- |
@@ -203,9 +219,8 @@ hardly win in a compute shader that runs once for each particle.
 5. The other pure operations with one formula, group by group; the old bodies go in the same request.
 6. The fast functions. `LbFastMath.cpp` loses its body.
 7. The pixel program's 24 copies use the shared functions. Only shaders; watch the compile time of FXC.
-8. After the user's answer: Lerp, Round, Normalize, Length, Ease. The noise of the shaders becomes one file.
+8. Lerp, Round, Normalize, Length, Ease. The noise of the shaders becomes one file.
 9. Stage 2: the IR with the GPU as its first user, then the CPU's particle stages, then the pixel program. The old IR of each goes with its request.
-10. Stage 3: only after the measurement.
 
 **If we stop after stage 1,** nothing is thrown away: the definitions, the generator and the two passes stay in use. After request 4 alone, six definitions and a small generator would be
 the loss. Stopping in the middle of request 9 is the bad place: until the last user has moved there is one IR more than today. So start 9 only with the time to finish it.
@@ -215,11 +230,11 @@ the loss. Stopping in the middle of request 9 is the bad place: until the last u
 1. **Do requests 1 to 3 now.** They are small, need no decision and are the only speed in this document.
 2. **Then the trial of stage 1.** Its value is upkeep: one place for each formula, which is what "never maintain two versions" asks for.
 3. **Stage 2 after stage 1**, because the flags of its passes come from the same table.
-4. **Not stage 3 now.** Decide it with the numbers of L and of request 3.
+4. **No stage 3** (section 4).
 
-Questions for the user:
+Decided by the user (2026-12-23):
 
-- **A. May the GPU's numbers change slightly** (the last bits; Round at exactly .5), so that both VMs use the CPU's formulas? Recommended: yes. Without it, request 8 falls away and those operations keep two
-  formulas.
-- **B. Do the error rules stay different,** the CPU stops with an error and the GPU writes 0? Recommended: yes. A shader cannot stop an effect, and the error helps the author.
-- **C. Is upkeep alone reason enough for stage 1?** It does not make effects faster.
+- **A. One formula per operation: yes.** The GPU takes the CPU's formulas. This is a considerable change, so the results need not keep today's bits, on the
+  GPU or on the CPU. Once it is in, its results are the reference, and later work must not change them.
+- **B. The error rules stay different: yes.** The CPU stops with an error, the GPU writes 0 and goes on. A shader cannot stop an effect, and the error helps the author.
+- **C. Upkeep alone is reason enough for stage 1.** This follows from an older rule of the user: never two versions to maintain.
