@@ -9,6 +9,8 @@
 #include "DynamicRHI.h"
 #include "RenderingThread.h"
 #include "Engine/World.h"
+#include "Engine/DirectionalLight.h"
+#include "Components/DirectionalLightComponent.h"
 #include "Components/SceneComponent.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
@@ -58,6 +60,84 @@ FFluid3DTotals SumFluid3D(const TArray<FVector4f>& published, const FIntVector& 
         totals.MaxSpeed = FMath::Max(totals.MaxSpeed, double(FVector3f(motion).Size()));
     }
     return totals;
+}
+
+// A lit Fluid 3D (docs/design/fluid-3d-light.md, #349): the bright side follows the level's brightest directional light, or the
+// one that Fluid Light names, also while the effect stands still.
+bool FluidFollowsTheLight(FAutomationTestBase& test, UWorld& world, const FString& directory)
+{
+    auto bytes = TArray<uint8>{};
+    if (!test.TestTrue(TEXT("Fluid3DThickSmoke reads"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("Fluid3DThickSmoke.lfxp")))))
+        return false;
+    auto* asset = NewObject<ULiberaSpawnableAsset>();
+    if (!test.TestEqual(TEXT("Fluid3DThickSmoke validates"), asset->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
+    // The picture's camera looks along +X and +Y: +Y is on its right.
+    const auto turn = [](ADirectionalLight* light, double side) { light->GetLightComponent()->SetWorldRotation(FVector(0, -side, -0.45).Rotation()); };
+    const auto newSun = [&](float brightness)
+    {
+        auto* light = world.SpawnActor<ADirectionalLight>();
+        light->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+        light->GetLightComponent()->SetIntensity(brightness * UE_PI); // shows `brightness` on a white matte surface
+        light->GetLightComponent()->SetLightColor(FLinearColor::White);
+        turn(light, 1);
+        return light;
+    };
+    auto* sun = newSun(0.8f);
+    auto* weaker = newSun(0.4f);
+    auto* actor = world.SpawnActor<AActor>();
+    auto* root = NewObject<USceneComponent>(actor);
+    actor->SetRootComponent(root);
+    root->RegisterComponent();
+    auto* component = NewObject<ULiberaEffectComponent>(actor);
+    component->bAutoPlay = false;
+    component->Package = asset;
+    actor->AddInstanceComponent(component);
+    component->RegisterComponent();
+    auto success = test.TestEqual(TEXT("Fluid3DThickSmoke plays"), component->Play(), ELiberaRuntimeResult::Ok);
+    const auto step = [&](float delta)
+    {
+        ++GFrameCounter; // the level's light is taken once per frame
+        component->TickComponent(delta, LEVELTICK_All, nullptr);
+        FWorldDelegates::OnWorldPostActorTick.Broadcast(&world, LEVELTICK_All, delta);
+        LiberaTestFrame::EndAndWaitForGpu();
+    };
+    for (auto frame = 0; success && frame < 50; ++frame) step(1.f / 60.f);
+    const auto halves = [&](const TCHAR* name)
+    {
+        step(0);
+        auto result = FVector2D::ZeroVector;
+        auto objects = TArray<UObject*>{};
+        GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
+        for (auto* object : objects)
+            if (auto* runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState() && runtime->IsFluid3D())
+            {
+                auto covered = 0;
+                auto orthographic = 1.0f;
+                auto report = FString{};
+                success &= test.TestTrue(TEXT("The lit volume draws"), runtime->VerifyFluid3DFramebuffer(covered, orthographic, report, &result));
+            }
+        test.AddInfo(FString::Printf(TEXT("Lit Fluid 3D, %s: left and right half %.1f %.1f"), name, result.X, result.Y));
+        return result;
+    };
+    const auto side = [](const FVector2D& value) { return value.Y / FMath::Max(value.X, 1.e-3); };
+    const auto right = halves(TEXT("light from the right"));
+    turn(sun, -1);
+    const auto left = halves(TEXT("light from the left"));
+    component->FluidLight = weaker;
+    const auto named = halves(TEXT("the weaker light, from the right, is named"));
+    component->FluidLight = nullptr;
+    sun->GetLightComponent()->SetVisibility(false);
+    weaker->GetLightComponent()->SetVisibility(false);
+    const auto dark = halves(TEXT("no light"));
+    success &= test.TestTrue(TEXT("The bright side of the smoke follows the light"), side(right) > 1.3 * side(left));
+    success &= test.TestTrue(TEXT("Fluid Light names the light on the smoke"), side(named) > 1.3 * side(left) && named.Y < 0.8 * right.Y);
+    success &= test.TestTrue(TEXT("Without a directional light only the fluid's own light from all around is left"),
+        dark.X + dark.Y > 0.1 && dark.X + dark.Y < 0.7 * (left.X + left.Y));
+    component->Stop();
+    component->DestroyComponent();
+    world.DestroyActor(sun);
+    world.DestroyActor(weaker);
+    return success;
 }
 }
 
@@ -278,6 +358,7 @@ bool FLiberaSpawnableFluid3DSamplesTest::RunTest(const FString&)
     success &= runSample(TEXT("Fluid3DParticles"));
     success &= runSample(TEXT("Fluid3DWorldField"));
     success &= runSample(TEXT("FieldFluidCarry"));
+    success &= FluidFollowsTheLight(*this, *world, directory);
     world->DestroyWorld(false);
     return success && !HasAnyErrors();
 }

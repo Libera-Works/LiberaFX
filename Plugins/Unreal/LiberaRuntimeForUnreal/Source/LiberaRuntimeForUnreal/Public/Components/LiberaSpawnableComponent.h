@@ -18,6 +18,7 @@ class ULiberaSpawnableAsset;
 class ULiberaLibraryAsset;
 struct FStreamableHandle;
 class UCameraComponent;
+class ADirectionalLight;
 class USceneComponent;
 class UMaterialInterface;
 class UStaticMesh;
@@ -405,6 +406,9 @@ public:
 
     UPROPERTY()
     TObjectPtr<UCameraComponent> EffectCameraOverride;
+
+    UPROPERTY()
+    TObjectPtr<ADirectionalLight> FluidLight;
 
     /** #94: a view moving farther than this (metres) in one frame reports Cut (besides the player camera's own cuts). */
     UPROPERTY(EditAnywhere, Category = "Libera Runtime|Camera Views", meta = (ClampMin = "0"))

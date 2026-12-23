@@ -159,6 +159,7 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
     }
     if (VolumeSource.Kind == FLiberaFluid3DVolumeSource::EKind::Simulation)
         AddVolumeTextureCopy(graph, fields[int32(Fluid3DField::Published)]);
+    Light.bSmokeMoved = true;
     for (auto index = 0; index < kLbFluid3DFieldCount; ++index)
         Fields[index] = graph.ConvertToExternalBuffer(fields[index]);
 }
@@ -200,38 +201,14 @@ void FLiberaFluid3DVolumeSource::Resolve(FRDGBuilder& graph, FRDGTextureRef& fie
         : GSystemTextures.GetVolumetricBlackDummy(graph);
 }
 
-void FLiberaGpuFluid3D::AddVolumePass(FRDGBuilder& graph, const FMatrix44f& translatedViewProjection, const FVector& preViewTranslation,
-    const FVector4d& camera, ERHIFeatureLevel::Type featureLevel, FRDGTextureRef target, FIntRect rect,
-    const TCHAR* profileName, float light) const
+// The far side of the box, premultiplied over the scene colour. light: what the target stores for 1.0 of light.
+template<typename VertexShader, typename PixelShader, typename Parameters>
+static void AddLiberaFluid3DDraw(FRDGBuilder& graph, Parameters* parameters, ERHIFeatureLevel::Type featureLevel, FIntRect rect,
+    const TCHAR* profileName, float light)
 {
-    if (!bVisible || !VolumeSource.IsReady()) return;
-    auto* parameters = graph.AllocParameters<FLiberaFluid3DVolumeParameters>();
-    VolumeSource.Resolve(graph, parameters->LiberaFluid3DVolumeFields, parameters->LiberaFluid3DVolumeHeat);
-    parameters->LiberaFluid3DVolumeLinear = TStaticSamplerState<SF_Trilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
-    parameters->LiberaFluid3DVolumeDomainToHost = DomainToHost.GetTransposed();
-    parameters->LiberaFluid3DVolumeViewProjection = translatedViewProjection;
-    const auto translation = FVector3f(preViewTranslation);
-    parameters->LiberaFluid3DVolumePreViewTranslation = FVector4f(translation.X, translation.Y, translation.Z, 0);
-    // The camera (or, w 0, the direction toward it) in domain metres, in double precision (host positions can be far from the origin).
-    const auto hostToDomain = FMatrix44d(DomainToHost).Inverse();
-    double local[3];
-    for (auto row = 0; row < 3; ++row)
-        local[row] = hostToDomain.M[row][0] * camera.X + hostToDomain.M[row][1] * camera.Y +
-            hostToDomain.M[row][2] * camera.Z + hostToDomain.M[row][3] * camera.W;
-    parameters->LiberaFluid3DVolumeCamera = FVector4f(float(local[0]), float(local[1]), float(local[2]), float(camera.W));
-    // The textures' size: the simulation grid, or the asset's texels (cells of the same domain box).
-    const auto cells = VolumeSource.Kind == FLiberaFluid3DVolumeSource::EKind::Asset
-        ? FVector3f(VolumeSource.AssetFields->GetSizeXYZ()) : FVector3f(Settings.width, Settings.height, Settings.depth);
-    parameters->LiberaFluid3DVolumeGrid = FVector4f(cells.X, cells.Y, cells.Z, Settings.marchSteps);
-    parameters->LiberaFluid3DVolumeDomain = FVector4f(Settings.domainWidth, Settings.domainHeight, Settings.domainDepth, Settings.absorption);
-    parameters->LiberaFluid3DVolumeColor = FVector4f(Settings.colorR, Settings.colorG, Settings.colorB, Settings.colorA);
-    parameters->LiberaFluid3DVolumeLook = FVector4f(float(Settings.model), FMath::Max(Settings.sourceTemperature, 1.e-3f),
-        Settings.emission, Settings.foam);
-    parameters->LiberaFluid3DVolumeLight = FVector4f(0.35f, 1.0f, 0.25f, 0);
-    parameters->RenderTargets[0] = FRenderTargetBinding(target, ERenderTargetLoadAction::ELoad);
     auto shaderMap = GetGlobalShaderMap(featureLevel);
-    TShaderMapRef<FLiberaFluid3DVolumeVS> vertexShader(shaderMap);
-    TShaderMapRef<FLiberaFluid3DVolumePS> pixelShader(shaderMap);
+    TShaderMapRef<VertexShader> vertexShader(shaderMap);
+    TShaderMapRef<PixelShader> pixelShader(shaderMap);
     graph.AddPass(RDG_EVENT_NAME("%s.Fluid3DVolume", profileName), parameters, ERDGPassFlags::Raster,
         [parameters, vertexShader, pixelShader, rect, light](FRHICommandList& commandList)
         {
@@ -253,6 +230,56 @@ void FLiberaGpuFluid3D::AddVolumePass(FRDGBuilder& graph, const FMatrix44f& tran
             commandList.SetStreamSource(0, nullptr, 0);
             commandList.DrawPrimitive(0, 12, 1); // 6 faces × 2 triangles
         });
+}
+
+void FLiberaGpuFluid3D::AddVolumePass(FRDGBuilder& graph, const FMatrix44f& translatedViewProjection, const FVector& preViewTranslation,
+    const FVector4d& camera, ERHIFeatureLevel::Type featureLevel, FRDGTextureRef target, FIntRect rect,
+    const TCHAR* profileName, float light)
+{
+    if (!bVisible || !VolumeSource.IsReady()) return;
+    FRDGTextureRef fields = nullptr, heat = nullptr, lightGrid = nullptr;
+    VolumeSource.Resolve(graph, fields, heat);
+    // The camera (or, w 0, the direction toward it) in domain metres, in double precision (host positions can be far from the origin).
+    const auto hostToDomain = FMatrix44d(DomainToHost).Inverse();
+    double local[3];
+    for (auto row = 0; row < 3; ++row)
+        local[row] = hostToDomain.M[row][0] * camera.X + hostToDomain.M[row][1] * camera.Y +
+            hostToDomain.M[row][2] * camera.Z + hostToDomain.M[row][3] * camera.W;
+    // The textures' size: the simulation grid, or the asset's texels (cells of the same domain box).
+    const auto cells = VolumeSource.Kind == FLiberaFluid3DVolumeSource::EKind::Asset
+        ? FVector3f(VolumeSource.AssetFields->GetSizeXYZ()) : FVector3f(Settings.width, Settings.height, Settings.depth);
+    // Both draws have the same constants under their module's names; the lit one adds the light grid and its colours.
+#define LIBERA_FLUID3D_DRAW_CONSTANTS(Name) \
+    parameters->Name##Fields = fields; \
+    parameters->Name##Heat = heat; \
+    parameters->Name##Linear = TStaticSamplerState<SF_Trilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI(); \
+    parameters->Name##DomainToHost = DomainToHost.GetTransposed(); \
+    parameters->Name##ViewProjection = translatedViewProjection; \
+    parameters->Name##PreViewTranslation = FVector4f(FVector3f(preViewTranslation), 0); \
+    parameters->Name##Camera = FVector4f(float(local[0]), float(local[1]), float(local[2]), float(camera.W)); \
+    parameters->Name##Grid = FVector4f(cells.X, cells.Y, cells.Z, Settings.marchSteps); \
+    parameters->Name##Domain = FVector4f(Settings.domainWidth, Settings.domainHeight, Settings.domainDepth, Settings.absorption); \
+    parameters->Name##Color = FVector4f(Settings.colorR, Settings.colorG, Settings.colorB, Settings.colorA); \
+    parameters->Name##Look = FVector4f(float(Settings.model), FMath::Max(Settings.sourceTemperature, 1.e-3f), Settings.emission, Settings.foam); \
+    parameters->Name##Light = FVector4f(0.35f, 1.0f, 0.25f, 0); \
+    parameters->RenderTargets[0] = FRenderTargetBinding(target, ERenderTargetLoadAction::ELoad);
+    if (Light.Update(graph, Settings, DomainToHost, fields, heat, lightGrid))
+    {
+        auto* parameters = graph.AllocParameters<FLiberaFluid3DLitParameters>();
+        LIBERA_FLUID3D_DRAW_CONSTANTS(LiberaFluid3DLit)
+        parameters->LiberaFluid3DLitLightGrid = lightGrid;
+        parameters->LiberaFluid3DLitSunDirection = LiberaFluid3DVector(Light.Plan.draw[0]);
+        parameters->LiberaFluid3DLitSun = LiberaFluid3DVector(Light.Plan.draw[1]);
+        parameters->LiberaFluid3DLitAmbient = LiberaFluid3DVector(Light.Plan.draw[2]);
+        parameters->LiberaFluid3DLitShadowColor = LiberaFluid3DVector(Light.Plan.draw[3]);
+        parameters->LiberaFluid3DLitSmokeColor = LiberaFluid3DVector(Light.Plan.draw[4]);
+        AddLiberaFluid3DDraw<FLiberaFluid3DLitVS, FLiberaFluid3DLitPS>(graph, parameters, featureLevel, rect, profileName, light);
+        return;
+    }
+    auto* parameters = graph.AllocParameters<FLiberaFluid3DVolumeParameters>();
+    LIBERA_FLUID3D_DRAW_CONSTANTS(LiberaFluid3DVolume)
+#undef LIBERA_FLUID3D_DRAW_CONSTANTS
+    AddLiberaFluid3DDraw<FLiberaFluid3DVolumeVS, FLiberaFluid3DVolumePS>(graph, parameters, featureLevel, rect, profileName, light);
 }
 
 void LiberaFluid3DFieldMapping(const FLiberaGpuFluid3D& producer, const FMatrix44f& consumerDrawTransform, FVector4f* rows)

@@ -9,6 +9,7 @@
 #include "GameFramework/PlayerController.h"
 #include "SceneInterface.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/Fields/LbFluid3DLight.h"
 
 bool FLiberaSpawnableRenderState::FImpl::ValidateGpuScope(const FInstance& instance, bool registered)
 {
@@ -402,8 +403,9 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
         program.FieldSource = LiberaGpuFieldSourceFrom(volume.fieldSource);
         program.FluidField = LiberaGpuFluidFieldFrom(volume.field);
         // Fluid3DCompiler.OwnedBytes: seven float4 grids, the two-float4 Published buffer, the nodes,
-        // and the World Field cell table with its readback ring.
-        auto volumeBytes = liberafx::gpu::fluid3DCellCount(program.Settings) * 144 + liberafx::gpu::kLbFluid3DNodeVectors * 16;
+        // the light grid of a lit fluid, and the World Field cell table with its readback ring.
+        auto volumeBytes = liberafx::gpu::fluid3DCellCount(program.Settings) * 144 + liberafx::gpu::kLbFluid3DNodeVectors * 16 +
+            liberafx::gpu::fluid3DLightBytes(program.Settings);
         if (program.FieldSource.IsSource()) volumeBytes += (16 + uint64(program.FieldSource.Slots) * 20) * 4;
         if (volumeBytes > ULiberaGpuEffectAsset::MaximumGpuBytes - definition.GpuBytes)
             return Fail(TEXT("GPU Fluid 3D scope exceeds the 256 MiB buffer budget."));

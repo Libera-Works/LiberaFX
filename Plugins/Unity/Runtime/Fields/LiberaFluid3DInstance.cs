@@ -46,6 +46,7 @@ namespace LiberaFx.Unity
         Material material;
         // What the ray march samples: the simulation's volume textures unless an engine Texture3D stands in.
         LiberaFluid3DVolumeSource volumeSource;
+        LiberaFluid3DLight light; // null: not lit
         LiberaGpuBillboardSubmission submission;
         Matrix4x4 domainToWorld = Matrix4x4.identity, domainToEffect = Matrix4x4.identity;
         double simulationTime;
@@ -93,7 +94,7 @@ namespace LiberaFx.Unity
             try
             {
                 var cells = (int)settings.CellCount;
-                var bytes = (long)cells * 16 * (LiberaFluid3DSettings.FieldCount + 1);
+                var bytes = (long)cells * 16 * (LiberaFluid3DSettings.FieldCount + 1) + LiberaFluid3DLight.Bytes(settings);
                 memoryCounter?.ReserveFluid(bytes);
                 reservedBytes = memoryCounter == null ? 0 : bytes;
                 compute = LiberaComputeClone.Of(ValidateAssets());
@@ -116,7 +117,8 @@ namespace LiberaFx.Unity
                 worldFieldStandIn.SetData(new uint[1]);
                 if (FieldSource != null) FieldReadback = new LiberaGpuFieldReadback(FieldSource, reduction: false);
                 if (prepared.fluidField != null) FluidField = new LiberaFluidFieldReadback(prepared.fluidField);
-                material = new Material(Resources.Load<Shader>("LiberaFluid3DVolume")) { hideFlags = HideFlags.DontSave, renderQueue = 3000 };
+                light = LiberaFluid3DLight.Create(settings, owner);
+                material = new Material(Resources.Load<Shader>(light == null ? "LiberaFluid3DVolume" : "LiberaFluid3DVolumeLit")) { hideFlags = HideFlags.DontSave, renderQueue = 3000 };
                 volumeSource = LiberaFluid3DVolumeSource.ForSimulation(settings.width, settings.height, settings.depth);
                 submission = new LiberaGpuBillboardSubmission(owner, (camera, _) => Draw(camera));
             }
@@ -136,6 +138,7 @@ namespace LiberaFx.Unity
             if (settings.model == 2) Dispatch(NativeFluid.Pass3DInitializeWater, -1, -1, NativeFluid.FieldState, -1);
             Dispatch(NativeFluid.Pass3DOutput, NativeFluid.FieldVelocity, NativeFluid.FieldState, NativeFluid.FieldPublished, -1);
             volumeSource.CopyFrom(Published);
+            light?.SmokeMoved();
         }
 
         internal void Step(double delta)
@@ -156,6 +159,7 @@ namespace LiberaFx.Unity
                 foreach (var pass in plan) Dispatch(pass.pass, pass.read0, pass.read1, pass.write0, pass.write1);
             }
             volumeSource.CopyFrom(Published);
+            light?.SmokeMoved();
             // Fluid Field: once per frame while a Field collects the tags, the coarse grid into the Divergence
             // scratch (rewritten by the next step's Divergence pass), then its download.
             if (FluidField != null && FluidField.Begin())
@@ -247,6 +251,7 @@ namespace LiberaFx.Unity
             local.w = camera.orthographic ? 0 : 1;
             if (volumeSource == null || !volumeSource.Fields) return;
             volumeSource.Bind(properties);
+            light?.Bind(properties, volumeSource, domainToWorld);
             properties.SetMatrix(DomainToHostId, domainToWorld);
             properties.SetMatrix(ViewProjectionId, viewProjection);
             properties.SetVector(PreViewTranslationId, Vector4.zero);
@@ -287,6 +292,8 @@ namespace LiberaFx.Unity
             FieldReadback = null;
             FluidField?.Dispose();
             FluidField = null;
+            light?.Dispose();
+            light = null;
             volumeSource?.Dispose();
             volumeSource = null;
             var buffers = new System.Collections.Generic.List<ComputeBuffer>

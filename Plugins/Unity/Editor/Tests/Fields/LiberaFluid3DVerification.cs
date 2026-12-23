@@ -12,7 +12,8 @@ namespace LiberaFx.Unity.Editor
     /// <summary>
     /// Fluid 3D in Unity (docs/design/fluid-3d.md), the same samples and frames as Unreal's
     /// Libera.Runtime.Spawnable.Fluid3DSamples: 2.2 s of 1/30 s frames, then the physics checks and the totals
-    /// against Unreal's run, the GPU particles of Fluid3DParticles / Fluid3DWorldField and the volume's pixels.
+    /// against Unreal's run, the GPU particles of Fluid3DParticles / Fluid3DWorldField and the volume's pixels. Then the lit
+    /// samples (docs/design/fluid-3d-light.md, #349) in the light of the scene, one frame per light.
     /// Fixtures: LiberaFx.Tests --particle-sample-fixtures DIR; set LIBERAFX_UNITY_FLUID_SAMPLES=DIR.
     /// Run LiberaFx.Unity.Editor.LiberaFluid3DVerification.Run in a dedicated project (no -quit); it exits the Editor.
     /// </summary>
@@ -20,7 +21,8 @@ namespace LiberaFx.Unity.Editor
     public static class LiberaFluid3DVerification
     {
         const string Key = "LiberaFluid3DVerification.Active";
-        static readonly string[] Names = { "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField" };
+        static readonly string[] Names = { "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField", "Fluid3DThickSmoke", "Fluid3DExplosion" };
+        const int Lit = 5; // from here on: lit by the scene, checked by VerifyLight
         // Unreal 5.7 D3D12 totals after 2.2 s: density, smoke, water.
         static readonly double[][] Unreal =
         {
@@ -94,13 +96,108 @@ namespace LiberaFx.Unity.Editor
                 for (var i = 0; i < Names.Length; ++i)
                     if (initialWater[i] == 0 && effects[i].RootVolumesForDiagnostics.Count == 1)
                         initialWater[i] = Totals(effects[i].RootVolumesForDiagnostics[0]).water + 1e-12;
+                if (!exploded && Time.time > .6f)
+                {
+                    exploded = true;
+                    var fire = Halves(Lit + 1, "explosion");
+                    Require(fire.x + fire.y > 100, "The explosion glows: " + fire);
+                }
                 if (Time.time < 2.2f - 1e-4f) return;
                 EditorApplication.update -= Check;
-                for (var i = 0; i < Names.Length; ++i) Verify(i);
-                File.WriteAllText(ResultPath, report + "PASS: Unity Fluid 3D samples match Unreal\n");
-                Finish(null);
+                for (var i = 0; i < Lit; ++i) Verify(i);
+                Time.timeScale = 0; // the smoke stands still while the light changes
+                foreach (var light in UnityEngine.Object.FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None)) light.enabled = false;
+                RenderSettings.sun = null;
+                sun = NewSun("sun", 1);
+                weaker = NewSun("weaker sun", .5f);
+                Turn(sun, 1);
+                Turn(weaker, 1);
+                EditorApplication.update += CheckLight;
             }
             catch (Exception error) { EditorApplication.update -= Check; Finish(error); }
+        }
+
+        static Light sun, weaker;
+        static bool exploded;
+        static int lightStep, lightFrame;
+        static readonly System.Collections.Generic.List<Vector2> shown = new System.Collections.Generic.List<Vector2>();
+
+        static Light NewSun(string name, float intensity)
+        {
+            var light = new GameObject(name).AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.intensity = intensity;
+            return light;
+        }
+
+        // side 1: from the right of the picture, -1: from the left.
+        static void Turn(Light light, float side) => light.transform.rotation = Quaternion.LookRotation(-new Vector3(side, .45f, 0));
+
+        // The scene's light is taken once per frame: change it, and look some frames later (the scene is searched for lights every 15).
+        static void CheckLight()
+        {
+            try
+            {
+                if (lightFrame++ < 20) return;
+                lightFrame = 0;
+                shown.Add(Halves(Lit, "lit-" + lightStep));
+                switch (lightStep++)
+                {
+                    case 0: Turn(sun, -1); return;                        // 1: the other side
+                    case 1: effects[Lit].FluidLight = weaker; return;     // 2: the light that the effect names
+                    case 2: effects[Lit].FluidLight = null; sun.enabled = weaker.enabled = false; return; // 3: none
+                }
+                EditorApplication.update -= CheckLight;
+                sun.enabled = true;
+                foreach (var item in shown) report += $"Fluid3DThickSmoke left and right half {item.x:F1} {item.y:F1}\n";
+                float Side(int step) => shown[step].y / shown[step].x;
+                Require(Side(0) > 1.3f * Side(1), "The bright side of the smoke follows the light: " + report);
+                Require(Side(2) > 1.3f * Side(1) && shown[2].y < .8f * shown[0].y, "FluidLight names the light on the smoke: " + report);
+                var dark = shown[3].x + shown[3].y;
+                Require(dark > .1f && dark < .7f * (shown[1].x + shown[1].y), "Without a directional light only the ambient light is left: " + report);
+                File.WriteAllText(ResultPath, report + "PASS: Unity Fluid 3D samples match Unreal, and the lit ones follow the scene's light\n");
+                Finish(null);
+            }
+            catch (Exception error) { EditorApplication.update -= CheckLight; Finish(error); }
+        }
+
+        // The light of the left and of the right half of a volume, linear, over black.
+        static Vector2 Halves(int index, string name)
+        {
+            var volumes = effects[index].GroupVolumesForDiagnostics();
+            Require(volumes.Count == 1, Names[index] + " runs one Fluid 3D in its group, got " + volumes.Count + " " + effects[index].LastError);
+            var target = new RenderTexture(240, 240, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+            var camera = new GameObject("Lit Fluid 3D camera").AddComponent<Camera>();
+            var image = new Texture2D(240, 240, TextureFormat.RGBAFloat, false, true);
+            try
+            {
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = Color.clear;
+                camera.fieldOfView = 40;
+                camera.targetTexture = target;
+                var s = volumes[0].Settings;
+                var centre = volumes[0].DomainToWorld.MultiplyPoint3x4(new Vector3(s.domainWidth, s.domainHeight, s.domainDepth) * .5f);
+                camera.transform.position = centre + new Vector3(0, .1f, -2.8f);
+                camera.transform.LookAt(centre);
+                camera.Render();
+                RenderTexture.active = target;
+                image.ReadPixels(new Rect(0, 0, 240, 240), 0, 0);
+                image.Apply();
+                RenderTexture.active = null;
+                LiberaTestCapture.Save(image, name);
+                var sums = Vector2.zero;
+                var pixels = image.GetPixels();
+                for (var pixel = 0; pixel < pixels.Length; ++pixel) sums[pixel % 240 < 120 ? 0 : 1] += pixels[pixel].g;
+                return sums;
+            }
+            finally
+            {
+                camera.targetTexture = null;
+                UnityEngine.Object.DestroyImmediate(camera.gameObject);
+                UnityEngine.Object.DestroyImmediate(image);
+                target.Release();
+                UnityEngine.Object.DestroyImmediate(target);
+            }
         }
 
         static void Verify(int index)
@@ -279,6 +376,7 @@ namespace LiberaFx.Unity.Editor
         {
             SessionState.EraseBool(Key);
             Time.captureDeltaTime = 0;
+            Time.timeScale = 1;
             if (error != null) File.WriteAllText(ResultPath, "FAIL: " + error + "\n" + report);
             EditorApplication.isPlaying = false;
             EditorApplication.delayCall += () => LiberaVerification.End(error == null ? 0 : 1);

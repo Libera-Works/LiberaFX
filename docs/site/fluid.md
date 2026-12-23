@@ -132,9 +132,12 @@ Smoke and fire can take the light of the scene: the side towards the light is br
 
 **Shadow colour** is what is left where no light arrives: black for the darkest shadow, a dark blue for a soft one. **Shadow strength** makes the smoke more or less transparent for light. The start values are meant to look right without changes; the rest is folded away under **More about the light**.
 
-The main light is the brightest directional light. To use another one, name it on the player in the engine: **Fluid Light** (Godot: LiberaFxEffect). Where the renderer does not tell its light, the smoke uses the values of its own light and the log says so once. Point lights do not light the smoke yet. Water keeps its own look.
+The main light is the brightest directional light; Unity takes the **Sun Source** of its Lighting settings first. To use another one, name it on the player in the engine: **Fluid Light** (Unreal: Libera Effect component, Unity and Godot: LiberaFxEffect). Where the renderer does not tell its light, the smoke uses the values of its own light and the log says so once. Point lights do not light the smoke yet. Water keeps its own look.
 
-The light is drawn in Godot. Unreal and Unity still draw the smoke unlit.
+What the engines tell about their light differs:
+
+* **Unreal**: the light from all around (sky light) cannot be read, so the smoke uses its own **light from all around**, brighter when the main light is brighter.
+* **Unity**: works with the built-in pipeline and URP. With another render pipeline the smoke uses its own light.
 
 **Source stops after** gives a fluid an end: after that many seconds no more smoke or fuel comes in, and what is there thins out. Put the fluid into a [Spawnable Group](groups.md#spawnable-groups) with a **Life Time** and the effect ends by itself, like the samples Fluid3DThickSmoke and Fluid3DExplosion.
 

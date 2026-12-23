@@ -1,5 +1,6 @@
 // Per-frame update of every instance (StageUpdate).
 #include "LiberaSpawnableRenderStateImpl.h"
+#include "LiberaSceneLight.h"
 #include "liberafx/engine/Fields/LbWorldFieldPack.h"
 #include "Transport/LiberaQualityContext.h"
 
@@ -508,7 +509,8 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 return Fail(TEXT("GPU draw Matrix binding is invalid."));
             if (instance->GpuRuntimeIsFluid[gpuIndex] && gpu->IsFluid3D())
             {
-                if (!gpu->SetFluid3DPresentation(connected ? drawTransform : ownerMatrix, ownerMatrix, visible))
+                if (!gpu->SetFluid3DPresentation(connected ? drawTransform : ownerMatrix, ownerMatrix, visible,
+                        LiberaFluidSceneLight(Owner, *gpu).GetPtrOrNull()))
                     return Fail(gpu->LastError.IsEmpty()
                         ? TEXT("GPU Fluid 3D presentation transform is invalid.") : gpu->LastError);
             }

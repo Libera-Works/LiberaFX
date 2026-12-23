@@ -60,7 +60,7 @@ namespace LiberaFx.Unity
             return new LiberaFluid3DVolumeSource(SourceKind.Asset, fields.width, fields.height, fields.depth) { Fields = fields, Heat = heat };
         }
 
-        static RenderTexture Volume(int width, int height, int depth, string name)
+        internal static RenderTexture Volume(int width, int height, int depth, string name)
         {
             var texture = new RenderTexture(width, height, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear)
             {
@@ -88,7 +88,7 @@ namespace LiberaFx.Unity
             properties.SetTexture(HeatId, Heat ? Heat : Black);
         }
 
-        static Texture3D Black
+        internal static Texture3D Black
         {
             get
             {
@@ -116,7 +116,7 @@ namespace LiberaFx.Unity
                 });
         }
 
-        static void Destroy(UnityEngine.Object value)
+        internal static void Destroy(UnityEngine.Object value)
         {
             if (!value) return;
             if (Application.isPlaying) UnityEngine.Object.Destroy(value);

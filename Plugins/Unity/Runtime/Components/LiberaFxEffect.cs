@@ -43,6 +43,10 @@ namespace LiberaFx.Unity
                 coordinateBasis = value;
             }
         }
+        [SerializeField, Tooltip("#349: the light on the smoke and fire of this effect's Fluid 3D. Empty: the scene's main directional light.")]
+        private Light fluidLight;
+        /// <summary>#349: the light on the smoke and fire of this effect's Fluid 3D; null: the scene's main directional light.</summary>
+        public Light FluidLight { get => fluidLight; set => fluidLight = value; }
         // #109: an optional platform profile (.lfxprofile as a TextAsset); its limits replace the values below.
         [SerializeField] private TextAsset runtimeProfile;
         // #376: the safety limits of a Spawnable Group; 0 = the runtime's own limit.
@@ -85,6 +89,13 @@ namespace LiberaFx.Unity
         // Verification: the root scope's Fluid 3D volumes.
         internal IReadOnlyList<LiberaFluid3DInstance> RootVolumesForDiagnostics =>
             rootRenderScope?.VolumesForDiagnostics ?? (IReadOnlyList<LiberaFluid3DInstance>)Array.Empty<LiberaFluid3DInstance>();
+        // Verification: the Fluid 3D volumes of all living Spawnable Groups.
+        internal List<LiberaFluid3DInstance> GroupVolumesForDiagnostics()
+        {
+            var volumes = new List<LiberaFluid3DInstance>();
+            foreach (var scope in instanceScopes.Values) volumes.AddRange(scope.VolumesForDiagnostics);
+            return volumes;
+        }
         private readonly LiberaFxRenderStatisticsCounter renderStatistics =
             new LiberaFxRenderStatisticsCounter();
         private readonly Dictionary<string, LiberaFxPreparedScope> templateDefinitions =

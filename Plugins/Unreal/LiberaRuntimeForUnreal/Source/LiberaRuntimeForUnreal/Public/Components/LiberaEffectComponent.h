@@ -18,6 +18,8 @@ class USkinnedMeshComponent;
 // Attachment, by dragging it onto a mesh in a Blueprint, or with Spawn Libera Effect Attached. When it is the actor's root
 // or attached, its own world transform is the effect's owner (Owner Matrix); created at runtime and never attached, the
 // actor's root is, as before.
+class ADirectionalLight;
+
 UCLASS(ClassGroup = (Effects), meta = (BlueprintSpawnableComponent, DisplayName = "Libera Effect"))
 class LIBERARUNTIMEFORUNREAL_API ULiberaEffectComponent : public USceneComponent
 {
@@ -200,6 +202,10 @@ public:
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Libera FX|Playback")
     TObjectPtr<UCameraComponent> EffectCameraOverride;
+
+    /** The light on the smoke and fire of this effect's Fluid 3D (#349). Empty: the level's brightest directional light. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Rendering")
+    TObjectPtr<ADirectionalLight> FluidLight;
 
     /** #94: a view moving farther than this (metres) in one frame reports Cut (besides the player camera's own cuts). */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Camera Views", meta = (ClampMin = "0"))

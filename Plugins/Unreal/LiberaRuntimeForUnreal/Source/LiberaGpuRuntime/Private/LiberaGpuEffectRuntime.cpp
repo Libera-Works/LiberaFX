@@ -347,7 +347,8 @@ bool ULiberaGpuEffectRuntime::SetFluid3D(const liberafx::gpu::Fluid3DSettings& s
     return true;
 }
 
-bool ULiberaGpuEffectRuntime::SetFluid3DPresentation(const FMatrix44f& domainToHost, const FMatrix44f& effectToHost, bool visible)
+bool ULiberaGpuEffectRuntime::SetFluid3DPresentation(const FMatrix44f& domainToHost, const FMatrix44f& effectToHost, bool visible,
+    const liberafx::gpu::Fluid3DSceneLight* light)
 {
     check(IsInGameThread());
     if (!Fluid3DConfiguration || !LiberaFluid3DTransformsValid(domainToHost, effectToHost))
@@ -358,21 +359,28 @@ bool ULiberaGpuEffectRuntime::SetFluid3DPresentation(const FMatrix44f& domainToH
     Fluid3DConfiguration->DomainToHost = domainToHost;
     Fluid3DConfiguration->EffectToHost = effectToHost;
     Fluid3DConfiguration->bVisible = visible;
+    Fluid3DConfiguration->SceneLight = light ? *light : liberafx::gpu::Fluid3DSceneLight{};
     if (State && State->Volume)
     {
         auto state = State;
         const auto domainToEffect = Fluid3DConfiguration->DomainToEffect();
         ENQUEUE_RENDER_COMMAND(LiberaGpuFluid3DPresentation)(
-            [state, domainToHost, domainToEffect, visible](FRHICommandListImmediate&)
+            [state, domainToHost, domainToEffect, visible, scene = Fluid3DConfiguration->SceneLight](FRHICommandListImmediate&)
             {
                 if (!state->Volume) return;
                 state->Volume->DomainToHost = domainToHost;
                 state->Volume->DomainToEffect = domainToEffect;
                 state->Volume->bVisible = visible;
+                state->Volume->Light.Scene = scene;
             });
     }
     LastError.Reset();
     return true;
+}
+
+const liberafx::gpu::Fluid3DSettings* ULiberaGpuEffectRuntime::GetFluid3DSettings() const
+{
+    return Fluid3DConfiguration ? &Fluid3DConfiguration->Settings : nullptr;
 }
 
 bool ULiberaGpuEffectRuntime::IsFluid3D() const
@@ -729,6 +737,7 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         state->Volume->DomainToHost = configuration.DomainToHost;
         state->Volume->DomainToEffect = configuration.DomainToEffect();
         state->Volume->bVisible = configuration.bVisible;
+        state->Volume->Light.Scene = configuration.SceneLight;
         if (configuration.FieldSource.IsSource())
         {
             state->FieldReadback = MakeUnique<FLiberaGpuFieldReadback>();
@@ -972,6 +981,7 @@ void ULiberaGpuEffectRuntime::Stop()
             state->Volume->Grid.Reset(); // #123: back to the fluid grid pool
             state->Volume->Nodes.SafeRelease();
             state->Volume->VolumeSource.Reset();
+            state->Volume->Light.Reset();
         });
     }
     State.Reset();

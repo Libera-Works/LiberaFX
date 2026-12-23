@@ -1,5 +1,6 @@
 // Instance spawn: renderers, GPU runtimes and their generated textures.
 #include "LiberaSpawnableRenderStateImpl.h"
+#include "LiberaSceneLight.h"
 #include "LiberaSharedMaterials.h"
 
 ULiberaGpuEffectRuntime* FLiberaSpawnableRenderState::FImpl::FindAncestorProducer(
@@ -133,7 +134,9 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
             return Fail(TEXT("GPU Fluid 3D Matrix binding is invalid."));
         if (!gpu->SetFluid3D(volume.Settings, connected ? drawTransform : ownerMatrix, ownerMatrix, visible,
                 volume.FieldSource.IsSource() ? &volume.FieldSource : nullptr) ||
-            (volume.FluidField.IsSource() && !gpu->SetFluidField(volume.FluidField)) || !gpu->Play())
+            (volume.FluidField.IsSource() && !gpu->SetFluidField(volume.FluidField)) ||
+            !gpu->SetFluid3DPresentation(connected ? drawTransform : ownerMatrix, ownerMatrix, visible,
+                LiberaFluidSceneLight(Owner, volume.Settings).GetPtrOrNull()) || !gpu->Play())
             return Fail(TEXT("GPU Fluid 3D instance creation failed: ") + gpu->LastError);
     }
     const auto resolveGenerated = [&](const FGeneratedDrawTexture& binding) -> UTexture*

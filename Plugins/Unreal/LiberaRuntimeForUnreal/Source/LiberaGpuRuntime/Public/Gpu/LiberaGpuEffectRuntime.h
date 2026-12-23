@@ -49,7 +49,7 @@ class FSceneInterface;
 struct FPrimitiveSceneDesc;
 class FLiberaGpuMetaballSurface;
 struct FLiberaGpuDecalReadback;
-namespace liberafx::gpu { struct Fluid2DSettings; struct Fluid3DSettings; }
+namespace liberafx::gpu { struct Fluid2DSettings; struct Fluid3DSettings; struct Fluid3DSceneLight; }
 
 /// #128: the GPU Particle's Owner Discontinuity rows (render_config gpuDiscontinuity): row 0 =
 /// (Happened, Kind, Distance, 0), row 1 = (Offset, 0), rows 2-5 = the Delta Matrix rows. The default is no
@@ -168,8 +168,11 @@ public:
     // GPU particles sample it through a VolumeOutput binding (BindGeneratedTexture).
     bool SetFluid3D(const liberafx::gpu::Fluid3DSettings& settings, const FMatrix44f& domainToHost,
         const FMatrix44f& effectToHost, bool visible, const FLiberaGpuFieldSource* fieldSource = nullptr);
-    bool SetFluid3DPresentation(const FMatrix44f& domainToHost, const FMatrix44f& effectToHost, bool visible);
+    // light: the scene's light, `towards` in host axes (fluid-3d-light.md); null: a lit fluid uses its own light.
+    bool SetFluid3DPresentation(const FMatrix44f& domainToHost, const FMatrix44f& effectToHost, bool visible,
+        const liberafx::gpu::Fluid3DSceneLight* light = nullptr);
     bool IsFluid3D() const;
+    const liberafx::gpu::Fluid3DSettings* GetFluid3DSettings() const; // null: this is no Fluid 3D
 
     // Updates billboard placement only. Compute dispatches and particle storage
     // continue to use their original simulation-space positions.
@@ -352,9 +355,9 @@ public:
     bool VerifyFluid2DPresentation(const FMatrix44f& localToWorld, bool visible);
     // Tests (Fluid 3D): the Published buffer (cells x 2 float4: velocity + density, then
     // temperature, smoke, water fraction), and the volume drawn into a 128x128 target by a camera
-    // that looks at the domain box (pixels with colour or alpha are counted).
+    // that looks at the domain box (pixels with colour or alpha are counted; halves: the green of its left and right half).
     bool ReadFluid3DForTest(TArray<FVector4f>& published, FIntVector& grid, FString& report);
-    bool VerifyFluid3DFramebuffer(int32& coveredPixels, float& orthographicDifference, FString& report);
+    bool VerifyFluid3DFramebuffer(int32& coveredPixels, float& orthographicDifference, FString& report, FVector2D* halves = nullptr);
     // Tests (Fluid 2D): the Velocity and Dye cell buffers (index x + W * y).
     bool ReadFluid2DForTest(TArray<FVector4f>& velocity, TArray<FVector4f>& dye, FIntPoint& grid, FString& report);
     // Tests (W6-3): how many World Field points the newest ConsumeFieldPoints returned, and how many reads returned some.

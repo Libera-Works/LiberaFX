@@ -569,8 +569,10 @@ bool ULiberaGpuEffectRuntime::ReadFluid2DForTest(TArray<FVector4f>& velocity, TA
     return true;
 }
 
-bool ULiberaGpuEffectRuntime::VerifyFluid3DFramebuffer(int32& coveredPixels, float& orthographicDifference, FString& report)
+bool ULiberaGpuEffectRuntime::VerifyFluid3DFramebuffer(int32& coveredPixels, float& orthographicDifference, FString& report,
+    FVector2D* halves)
 {
+    auto sums = FVector2D::ZeroVector;
     coveredPixels = 0;
     orthographicDifference = 1;
     if (!State || !State->Volume || GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
@@ -581,9 +583,9 @@ bool ULiberaGpuEffectRuntime::VerifyFluid3DFramebuffer(int32& coveredPixels, flo
     auto state = State;
     auto drawn = false;
     auto visible = false;
-    ENQUEUE_RENDER_COMMAND(LiberaGpuFluid3DTestFramebuffer)([state, &coveredPixels, &orthographicDifference, &drawn, &visible](FRHICommandListImmediate& commandList)
+    ENQUEUE_RENDER_COMMAND(LiberaGpuFluid3DTestFramebuffer)([state, &coveredPixels, &orthographicDifference, &drawn, &visible, &sums](FRHICommandListImmediate& commandList)
     {
-        const auto* volume = state->Volume.Get();
+        auto* volume = state->Volume.Get();
         if (!volume || !volume->HasPublished()) return;
         visible = volume->bVisible;
         // A camera outside the box, looking at its centre (host units, Unreal Z up).
@@ -640,6 +642,7 @@ bool ULiberaGpuEffectRuntime::VerifyFluid3DFramebuffer(int32& coveredPixels, flo
                 {
                     const auto* pixel = pixels + (y * pitch + x) * 4;
                     if (pixel[0] > 2 || pixel[1] > 2 || pixel[2] > 2 || pixel[3] > 2) ++coveredPixels;
+                    (x < 64 ? sums.X : sums.Y) += pixel[1] / 255.0;
                 }
         }
         readback.Unlock();
@@ -666,6 +669,7 @@ bool ULiberaGpuEffectRuntime::VerifyFluid3DFramebuffer(int32& coveredPixels, flo
         pictures[1]->Unlock();
     });
     FlushRenderingCommands();
+    if (halves) *halves = sums;
     report = FString::Printf(TEXT("Fluid3D volume framebuffer: drawn=%d visible=%d covered pixels=%d of 16384, orthographic against far perspective %.4f"),
         drawn, visible, coveredPixels, orthographicDifference);
     return drawn && visible;

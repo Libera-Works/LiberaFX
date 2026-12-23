@@ -1,5 +1,6 @@
 #include "LiberaSpawnableRenderState.h"
 #include "LiberaSpawnableRenderStateImpl.h"
+#include "LiberaSceneLight.h"
 #include "LiberaGraphics.h"
 
 bool FLiberaSpawnableRenderState::FImpl::SharedSpriteHostAllowed(const UWorld* world) const
@@ -334,7 +335,8 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
             const auto localToWorld = connected ? drawTransform : ownerMatrix;
             const auto updated = instance->GpuRuntimeIsFluid[gpuIndex]
                 ? (instance->Gpu[gpuIndex]->IsFluid3D()
-                    ? instance->Gpu[gpuIndex]->SetFluid3DPresentation(localToWorld, ownerMatrix, visible)
+                    ? instance->Gpu[gpuIndex]->SetFluid3DPresentation(localToWorld, ownerMatrix, visible,
+                        LiberaFluidSceneLight(Impl->Owner, *instance->Gpu[gpuIndex]).GetPtrOrNull())
                     : instance->Gpu[gpuIndex]->SetFluidPresentation(localToWorld, visible, &ownerMatrix))
                 : instance->Gpu[gpuIndex]->SetDrawTransform(localToWorld, true);
             if (!updated)
