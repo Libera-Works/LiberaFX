@@ -126,9 +126,11 @@ public static partial class ParticleSamples
             Program = program,
             ResourceAssetPaths = program.Resources.ToDictionary(resource => resource.Id, _ => "builtin:white")
         };
-        root.AddChild("GpuParticle", GpuModulesGpuName, groups, (GpuParticleEditorService.ParameterId, "gpuState",
+        // With its emission and its renderer, so that they are arranged together with the groups.
+        var id = root.AddChild("GpuParticle", GpuModulesGpuName, groups, (GpuParticleEditorService.ParameterId, "gpuState",
             JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)));
-        return root.Graph;
+        var graph = ParticleEmission.Migrate(root.Graph);
+        return graph with { Nodes = graph.Nodes.Select(node => node.Id == id ? node with { ChildGraph = GpuRenderGraph.Synchronize(node.ChildGraph, state, id) } : node).ToArray() };
     }
 
     private static void AddModulesCpu(Builder root, bool engines)
