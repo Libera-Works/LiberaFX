@@ -24,6 +24,7 @@ UNREAL_SHADER = "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpu
 GODOT_SHADER = "Plugins/Godot/src/Gpu/Shaders/LgpkLayout.generated.glsl.inc"
 GODOT_TESTS = "Plugins/Godot/Tests/gpu_particles.generated.gd"
 NATIVE_TESTS = "Core/tests/Gpu/GpuLayoutShader.generated.h"
+TARGETS = [CPP, LSL, CSHARP, UNITY, UNITY_SHADER, UNREAL_SHADER, GODOT_SHADER, GODOT_TESTS, NATIVE_TESTS]
 BANNER = "Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT."
 
 ROW_LANES = 4
@@ -384,6 +385,13 @@ def scan() -> list[str]:
             problems += [f"{relative}:{number}: {what}; use the generated name ({line[:120]})" for number, what, line in found]
     problems += [f"ALLOWED in Tools/Write-GpuLayout.py: {relative} needs no entry any more" for relative in ALLOWED if relative not in used]
     return problems
+
+
+def reads() -> list[str]:
+    """What --check reads, as globs of Tools/test-impact.json: the suite generated-code runs for a change to any of it.
+    Opens no file: the local CI selects in a folder that has little more than Tools."""
+    return ["Tools/Write-GpuLayout.py", SOURCE.relative_to(ROOT).as_posix(), *TARGETS,
+            *(f"{folder}/**/*{suffix}" for folder in SCANNED for suffix in sorted(SUFFIXES))]
 
 
 def main() -> int:

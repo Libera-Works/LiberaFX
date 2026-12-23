@@ -16,10 +16,13 @@ Native tests are registered per feature in Core/tests/cmake/<feature>.cmake. Thi
 - the other engine versions' suites (unreal-5.8, unity-7) run without --all-engine-versions, or do not follow their everyday suite
   with it (#246);
 - --tests (named tests) or --selection-json (the selection as data), which the local CI builds on, stop working (#313);
+- a file that the check of a generated table reads does not select that check (the suite generated-code), or selects it alone
+  although no rule knows the file;
 - --check lets a script pass that is not Python (#315);
 - a Godot smoke plays a package that its files in smokes.json do not list (#410);
 - a run (here of made-up suites) forgets a suite, a step's checks or the failed tests' names, or passes when nothing ran (#305)."""
 import contextlib
+import io
 import json
 import os
 import re
@@ -331,6 +334,39 @@ def smoke_packages() -> None:
         check(not missing, f'{name}.gd plays {sorted(missing)}, which smokes.json does not list in its files.')
 
 
+def generated_code() -> None:
+    """A change to any file that a --check of the suite generated-code reads runs that suite."""
+    def runs_it(path: str, why: str) -> None:
+        check('generated-code' in selection(path).selected, f'{path} does not select generated-code, but {why}.')
+
+    layout = test_selection.load_script('Tools/Write-GpuLayout.py')
+    for folder in layout.SCANNED:
+        check((paths.REPOSITORY / folder).is_dir(), f'Tools/Write-GpuLayout.py scans {folder}, which is not there.')
+        for suffix in layout.SUFFIXES:
+            runs_it(f'{folder}/Some/New{suffix}', f'Tools/Write-GpuLayout.py scans {folder}')
+    for path in ('Tools/Write-GpuLayout.py', 'Editor/Assets/Gpu/Layout.json', *layout.outputs()):
+        runs_it(path, 'Tools/Write-GpuLayout.py --check depends on it')
+
+    operations, opened, real = test_selection.load_script('Tools/Write-VmOperations.py'), set(), Path.read_text
+
+    def noted(path: Path, *words, **more) -> str:
+        opened.add(path.resolve().relative_to(paths.REPOSITORY).as_posix())
+        return real(path, *words, **more)
+    with mock.patch.object(Path, 'read_text', noted), mock.patch.object(sys, 'argv', ['Write-VmOperations.py', '--check']), contextlib.redirect_stderr(io.StringIO()):
+        operations.main()  # its result is the suite's own matter
+    check(len(opened) > 10, f'Tools/Write-VmOperations.py --check read only {sorted(opened)}.')
+    for path in ('Tools/Write-VmOperations.py', 'Tools/liberatools/gpu_operators.py', *sorted(opened)):
+        runs_it(path, 'Tools/Write-VmOperations.py --check depends on it')
+
+    with mock.patch.object(Path, 'open', side_effect=AssertionError('reads() opens a file, but the local CI selects in a folder without it')):
+        for script in (layout, operations):
+            script.reads()
+    check(not selection('docs/site/index.md').selected.count('generated-code'), 'A page of the manual selects generated-code.')
+    unknown = Selection(paths.REPOSITORY, impact, graph, Request(paths=['Plugins/NewEngine/New.cs']))
+    check(unknown.unmapped and {'generated-code', 'native-ctest', 'dotnet-smoke'} <= set(unknown.selected),
+          f'A path that only generated-code reads does not select everything: {unknown.selected}.')
+
+
 def system_scripts() -> None:
     """#315: --check refuses a tracked script for one system, wherever it is."""
     real = test_selection.git_paths
@@ -485,6 +521,7 @@ def main() -> int:
     selected(registered, labelled)
     named_suites(labelled)
     switch_blocks()
+    generated_code()
     system_scripts()
     smoke_packages()
     with tempfile.TemporaryDirectory(prefix='liberafx-selection-') as scratch:

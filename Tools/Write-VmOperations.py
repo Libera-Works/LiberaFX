@@ -377,6 +377,14 @@ def scan_gpu_interpreters() -> list[str]:
     return problems
 
 
+def reads() -> list[str]:
+    """What --check reads, as globs of Tools/test-impact.json: the suite generated-code runs for a change to any of it.
+    Opens no file: the local CI selects in a folder that has little more than Tools."""
+    files = [SOURCE, GPU_OPERATORS, TARGET, CSHARP_TARGET, GPU_TARGET, GPU_CSHARP_TARGET, GPU_OPERATORS_TARGET]
+    return ["Tools/Write-VmOperations.py", "Tools/liberatools/gpu_operators.py", "Editor/Assets/Nodes/**/*.json",
+            *(path.relative_to(ROOT).as_posix() for path in files), *GPU_INTERPRETERS]
+
+
 def main() -> int:
     outputs = [(TARGET, render()), (CSHARP_TARGET, render_csharp()),
                (GPU_TARGET, render_gpu()), (GPU_CSHARP_TARGET, render_gpu_csharp()),

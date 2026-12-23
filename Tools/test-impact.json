@@ -3,6 +3,7 @@
     "Test impact map for Tools/Select-Tests.py. See .agents/skills/liberafx-local-test-suites/SKILL.md.",
     "Every changed path is matched against every rule (union). A path that no rule matches selects @all (fail safe).",
     "A rule with an empty suite list marks a known path that no automated suite covers.",
+    "A suite's readsFrom: scripts whose reads() names the paths they check. A change to one of these selects the suite beside the rules; it is no rule, so a path that no rule matches still selects @all.",
     "A suite's drivers: its engine tests with a \"driver\" are started by the test program, so that setup runs when one of them is chosen.",
     "Globs: ** spans folders, * stays inside one folder, ? is one character; matched against the repo-relative path, case-insensitive.",
     "Placeholders in steps: {repo} {work} {bin} {nativeBuild} {native} {fixtures} {data} {python}",
@@ -103,6 +104,16 @@
         { "run": ["{python}", "Tools/Test-LocalCi.py"] }
       ]
     },
+    "generated-code": {
+      "tier": "Docs",
+      "title": "The generated tables of the GPU record and of the VM and GPU instructions are up to date, and no code has a copy of its own",
+      "readsFrom": ["Tools/Write-GpuLayout.py", "Tools/Write-VmOperations.py"],
+      "sideBySide": true,
+      "steps": [
+        { "run": ["{python}", "Tools/Write-GpuLayout.py", "--check"] },
+        { "run": ["{python}", "Tools/Write-VmOperations.py", "--check"] }
+      ]
+    },
     "docs-links": {
       "tier": "Docs",
       "title": "Local documentation links and images (README.md, docs/**/*.md); the feature graph page is up to date; native test registration stays per feature and a failed run cancels children waiting for engine locks; kept fixtures are never stale; the engine lock, also beside the old PowerShell module of older checkouts, the other shared Python tools and the suite runners (#315); the warmed Unity template logic (#238); committed Unreal assets are saved by the oldest supported Unreal (#248); the Unreal runner fails crashed or incomplete runs; the engine test capture folders and the engine image comparison (#279); the GPU operator name conversion tool (#294) and the GPU operator tables: operators.json against Operations.json, generated files up to date (#318)",
@@ -133,7 +144,6 @@
         { "run": ["{python}", "Tools/Test-CompareEngineCaptures.py"] },
         { "run": ["{python}", "Tools/Test-ConvertGpuOperatorNames.py"] },
         { "run": ["{python}", "Tools/Test-GpuOperators.py"] },
-        { "run": ["{python}", "Tools/Write-VmOperations.py", "--check"] },
         { "run": ["{python}", "Tools/Test-VmFormulas.py"] },
         { "run": ["{python}", "Tools/Test-UnityLibraryTemplate.py"] },
         { "run": ["{python}", "Tools/Test-UnrealAssetVersions.py"] },
@@ -329,8 +339,8 @@
   },
   "groups": {
     "@engines": ["unreal", "godot", "unity"],
-    "@allButPackaging": ["dotnet-smoke", "shader-sdk", "gpu-core", "engine-parity", "local-ci", "docs-links", "docs-pages", "native-ctest", "fixtures-regen", "native-fixture-ctest", "unreal", "godot", "unity"],
-    "@all": ["dotnet-smoke", "shader-sdk", "gpu-core", "engine-parity", "local-ci", "docs-links", "docs-pages", "native-ctest", "fixtures-regen", "native-fixture-ctest", "packaging-verify", "unreal", "unreal-ship", "godot", "unity"]
+    "@allButPackaging": ["dotnet-smoke", "shader-sdk", "gpu-core", "engine-parity", "local-ci", "generated-code", "docs-links", "docs-pages", "native-ctest", "fixtures-regen", "native-fixture-ctest", "unreal", "godot", "unity"],
+    "@all": ["dotnet-smoke", "shader-sdk", "gpu-core", "engine-parity", "local-ci", "generated-code", "docs-links", "docs-pages", "native-ctest", "fixtures-regen", "native-fixture-ctest", "packaging-verify", "unreal", "unreal-ship", "godot", "unity"]
   },
   "rules": [
     {

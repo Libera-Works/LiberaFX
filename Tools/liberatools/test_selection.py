@@ -2,6 +2,7 @@
 Tools/test-impact.json maps paths to suites, Tools/test-features.json (the feature graph) narrows the tests inside them."""
 import collections
 import dataclasses
+import importlib.util
 import json
 import re
 import subprocess
@@ -9,6 +10,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from . import program_switches, test_names
+from .paths import REPOSITORY
 from .test_names import KIND_SUITES
 
 # #246: the suites of the other supported engine versions. Each follows its everyday suite (same reasons, same tests) and
@@ -50,11 +52,20 @@ def git_paths(repository: Path, *arguments: str) -> list[str] | None:
 
 
 # --- The two data files ----------------------------------------------------------------------------------------------
+def load_script(script: str):
+    """A script of this repository as a module; its main does not run."""
+    spec = importlib.util.spec_from_file_location(re.sub(r'\W', '_', script), REPOSITORY / script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 class ImpactMap:
     def __init__(self, path: Path):
         data = json.loads(path.read_text(encoding='utf-8-sig'))
         self.tiers, self.setup, self.suites, self.groups = data['tiers'], data.get('setup', {}), data['suites'], data.get('groups', {})
         self.rules = [(rule['name'], Globs(rule['globs']), Globs(rule.get('exclude')), self.expand(rule['suites'])) for rule in data['rules']]
+        self.readers = [(suite, script, Globs(load_script(script).reads())) for suite, about in self.suites.items() for script in about.get('readsFrom', [])]
 
     def expand(self, names: list[str]) -> list[str]:
         found = []
@@ -295,6 +306,10 @@ class Selection:
         for name, suites in rules:
             for suite in suites:
                 self._add_reason(suite, f'{name} [{self.layers[path]}]', path)
+        for suite, script, globs in self.impact.readers:
+            if globs.match(path):
+                self.path_suites[path].add(suite)
+                self._add_reason(suite, f'read by {script}', path)
         if not rules:
             self.unmapped.append(path)
             self.path_suites[path] = set(self.impact.suites)
