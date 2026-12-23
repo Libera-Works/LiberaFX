@@ -252,8 +252,12 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
         ++playbackGeneration_;
         deliveringHost_ = nullptr; // an event of the play before has nothing to read any more
         heldHost_.reset();
+        endStates(GoneReason::Stopped); // #352: the play it replaces
         playback_ = std::move(candidate);
-        if (auto* globals = LiberaFxGlobals::get_singleton()) globals->join(*this, *playback_->packageHost, shared_world()); // #290
+        if (auto* globals = LiberaFxGlobals::get_singleton()) {
+            globals->join(*this, *playback_->packageHost, shared_world()); // #290
+            globals->joinStates(*this, *playback_->packageHost);
+        }
         checkSignalBindings();
         pendingEvents_.clear(); // of the play it replaces
         state_ = STATE_PLAYING;
@@ -489,9 +493,13 @@ int LiberaFxEffect::complete_shared(uint64_t generation, double elapsed, Result 
             // The start step runs inside the game's call: its events, and the end of an effect that is over already, come
             // with the next advance.
             if (inStartStep_) return code(Result::Ok);
+            const auto self = static_cast<std::uint64_t>(get_instance_id());
+            LiberaFxGlobals::get_singleton()->deliverStates(); // #352: that it is hidden or paused comes before its Signals
+            if (!alive(self) || !playback_ || generation != playbackGeneration_) return code(Result::Ok);
             if (!deliverGameIoEvents()) return code(Result::Ok);
             if (playback_ && playback_->packageHost->rootFinished()) {
                 // The last values and statistics stay readable without the render nodes and the GPU part.
+                endStates(GoneReason::Ended);
                 auto finished = std::move(playback_->packageHost);
                 static_cast<void>(finished->handOverGlobalSignals()); // #290: what a handler made it send at the very end
                 release(STATE_FINISHED);

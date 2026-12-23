@@ -4883,6 +4883,7 @@
         "Plugins/Godot/src/Player/LiberaFxGodotGlobals*",
         "Plugins/Godot/src/Player/LiberaFxGodotRandom*", "Plugins/Godot/doc_classes/LiberaFxRandom.xml", "Plugins/Unity/Runtime/Host/LiberaFxRandom.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/LiberaRandom.h", "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaRandom.cpp",
+        "Plugins/Godot/src/Player/LiberaFxGodotStateSignals.cpp",
         "Plugins/Godot/src/Player/LiberaFxGodotGameValue.h",
         "Plugins/Godot/doc_classes/LiberaFxGlobals.xml",
         "Plugins/Godot/Tests/globals_smoke.gd",

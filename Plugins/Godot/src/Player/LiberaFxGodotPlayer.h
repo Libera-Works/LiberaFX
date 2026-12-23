@@ -265,6 +265,8 @@ public:
     std::int64_t get_seed() const { return seed_; }
     std::int64_t get_instance_seed() const;
     double get_effect_time() const; // seconds; the last one once finished
+    std::int64_t get_effect_id() const; // #352: of what plays now; 0: nothing. This and the next: LiberaFxGodotStateSignals.cpp
+    void publishOwnerState() const;
     int set_coordinate_basis(int axisX, int axisY, int axisZ, double unitsPerMetre);
     PackedFloat64Array convert_coordinates(const PackedFloat64Array& values, int kind, bool toHost) const;
     int set_property_spatial(const String& name, int kind, const PackedFloat64Array& values);
@@ -653,6 +655,7 @@ private:
     void pollLibraries();
     int prewarmBytes(const PackedByteArray& bytes, int capacity, int workers);
     void release(State state);
+    void endStates(GoneReason reason);
     friend class LiberaSharedEffectWorld;
     void stopUnlessBack(bool last);
     bool outOfTree_ = false, outOfTreeCheck_ = false; // left the tree; stopUnlessBack will be called

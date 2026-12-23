@@ -24,6 +24,13 @@
 				Back to the initial value.
 			</description>
 		</method>
+		<method name="find_effect" qualifiers="const">
+			<return type="LiberaFxEffect" />
+			<param index="0" name="effect_id" type="int" />
+			<description>
+				The effect whose play has this ID; [code]null[/code] once that play is over. Main thread.
+			</description>
+		</method>
 		<method name="get_property">
 			<return type="Variant" />
 			<param index="0" name="id" type="String" />
@@ -88,5 +95,49 @@
 				Every global Signal an effect sends, once in each frame, after the effects have had their own events. [method LiberaFxGameIoEvent.get_property] reads the Output Properties of the effect that sent it, also when that effect is gone.
 			</description>
 		</signal>
+		<signal name="state_signal">
+			<param index="0" name="effect_id" type="int" />
+			<param index="1" name="instance_number" type="int" />
+			<param index="2" name="type" type="int" />
+			<param index="3" name="reason" type="int" />
+			<description>
+				What happened to an effect, without a node in its graph: [param type] is a [enum StateType], and a [constant STATE_GONE] has a [enum GoneReasons]. Ignore values that you do not know: there may be more later. [param instance_number] is [code]0[/code] for the effect with everything in it, or the instance that is gone; you hear of an instance only when it had sent a Signal. In one frame hidden, shown, paused and resumed come first, then the Signals of the effects, then what is gone. It costs nothing while nobody is connected.
+			</description>
+		</signal>
 	</signals>
+	<constants>
+		<constant name="STATE_GONE" value="0" enum="StateType">
+			It is over. This comes once, and nothing with its [code]effect_id[/code] comes after it.
+		</constant>
+		<constant name="STATE_HIDDEN" value="1" enum="StateType">
+			The game or the budget hides the whole effect.
+		</constant>
+		<constant name="STATE_SHOWN" value="2" enum="StateType">
+			It is drawn again.
+		</constant>
+		<constant name="STATE_PAUSED" value="3" enum="StateType">
+			Its own time stands still: paused, or frozen by a game tag. Not when the whole tree is paused.
+		</constant>
+		<constant name="STATE_RESUMED" value="4" enum="StateType">
+			Its time goes on.
+		</constant>
+		<constant name="GONE_NONE" value="0" enum="GoneReasons">
+			It is not a [constant STATE_GONE].
+		</constant>
+		<constant name="GONE_ENDED" value="1" enum="GoneReasons">
+			It ended by itself, also after [method LiberaFxEffect.finish].
+		</constant>
+		<constant name="GONE_STOPPED" value="2" enum="GoneReasons">
+			Stopped, restarted, or another package.
+		</constant>
+		<constant name="GONE_OWNER" value="3" enum="GoneReasons">
+			Its node or scene is gone.
+		</constant>
+		<constant name="GONE_FAILED" value="4" enum="GoneReasons">
+			It could not go on.
+		</constant>
+		<constant name="GONE_SWITCHED_OFF" value="5" enum="GoneReasons">
+			Only an instance: quality, distance or the budget switched it off.
+		</constant>
+	</constants>
 </class>

@@ -52,6 +52,7 @@ func run() -> void:
 		await several_effects()
 		await frames_without_effects()
 		seeds()
+		state_signals()
 		# What was sent in a frame is for every effect that plays in it: the next part begins in another frame.
 		await process_frame
 		await process_frame
@@ -250,6 +251,75 @@ func frames_without_effects() -> void:
 	finish([effect])
 
 
+# #352 (docs/design/sound.md §2): the State Signal. The rules are Core's (StateSignalTests.cpp); here: what Godot adds.
+func state_signals() -> void:
+	var effect: Variant = effect_of()
+	step([effect])
+	var play: int = effect.get_effect_id()
+	check(play != 0 and globals.find_effect(play) == effect, "it has an ID before somebody listens")
+	var other: Variant = effect_of() # its frames deliver when the first one cannot advance
+	var heard := [""]
+	var ids: Array = [play]
+	var hear := func(effect_id: int, instance_number: int, type: int, reason: int) -> void:
+		if effect_id == ids[0]:
+			heard[0] += ["gone", "hidden", "shown", "paused", "resumed"][type] + ["", " ended", " stopped", " owner", " failed", " off"][reason] + "; "
+			check(instance_number == 0, "of the effect")
+	globals.state_signal.connect(hear)
+	bind(BOOM, func(event: RefCounted) -> void:
+		if event.effect_id == ids[0]:
+			heard[0] += "Boom; ")
+	effect.bind_signal("Struck", func(event: RefCounted) -> void:
+		check(event.effect_id == ids[0] and event.instance_number == 0, "an own Signal has the ID")
+		heard[0] += "Struck; ")
+	var expect := func(what: String, text: String, nodes: Array) -> void:
+		heard[0] = ""
+		step(nodes)
+		step([other])
+		check(heard[0] == text, "%s: %s" % [what, heard[0]])
+	expect.call("nothing happened", "", [effect])
+	root.remove_child(effect)
+	var above := Node3D.new()
+	root.add_child(above)
+	above.add_child(effect)
+	above.visible = false
+	globals.send_signal(HIT, 1.0)
+	globals.send_signal(LIGHTNING)
+	expect.call("a node above it is hidden: before its Signals", "hidden; Struck; Boom; ", [effect])
+	above.visible = true
+	expect.call("and shown", "shown; ", [effect])
+	effect.set_paused(true)
+	expect.call("paused", "paused; ", [])
+	effect.set_paused(false)
+	effect.set_process(false)
+	expect.call("resumed", "resumed; ", [effect])
+	effect.set_paused(true)
+	effect.set_paused(false)
+	effect.set_process(false)
+	expect.call("there and back in one frame", "", [effect])
+	effect.stop()
+	check(effect.get_effect_id() == 0 and globals.find_effect(play) == null, "no ID and no effect after stop")
+	expect.call("stopped", "gone stopped; ", [])
+	check(effect.play() == 0 and effect.get_effect_id() > play, "a new ID")
+	effect.set_process(false)
+	ids[0] = effect.get_effect_id()
+	expect.call("a new play says nothing", "", [effect])
+	effect.finish()
+	heard[0] = ""
+	for index in 3:
+		if effect.get_effect_id() != 0:
+			step([effect])
+	step([other])
+	check(heard[0] == "gone ended; ", "ended by itself: " + heard[0])
+	check(effect.play() == 0, "again")
+	effect.set_process(false)
+	ids[0] = effect.get_effect_id()
+	expect.call("plays", "", [effect])
+	above.free()
+	expect.call("its node is freed", "gone owner; ", [])
+	globals.state_signal.disconnect(hear)
+	finish([other])
+
+
 func threads() -> void:
 	const COUNT := 200
 	var booms := [0]
@@ -351,7 +421,7 @@ func effect_of(package_name := "GlobalSignals", header_flags := 0) -> Variant:
 
 
 func step(effects: Array) -> void:
-	if together:
+	if together and not effects.is_empty():
 		check(effects[0]._advance_together(effects.slice(1), STEP) == 0, "a step together")
 		return
 	for effect: Variant in effects:

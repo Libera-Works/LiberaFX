@@ -24,8 +24,14 @@
 		<member name="effect" type="LiberaFxEffect" setter="" getter="get_effect">
 			The effect that sent it; [code]null[/code] when it is gone.
 		</member>
+		<member name="effect_id" type="int" setter="" getter="get_effect_id">
+			One play of an effect. It is never used again while the game runs, also when the same node plays again.
+		</member>
 		<member name="global_id" type="String" setter="" getter="get_global_id">
 			Which global Signal it is; empty for an effect's own.
+		</member>
+		<member name="instance_number" type="int" setter="" getter="get_instance_number">
+			The instance of a Spawnable Group that sent an Output Signal, counted over all groups of the effect; [code]0[/code] for the effect itself.
 		</member>
 		<member name="instance_id" type="String" setter="" getter="get_instance_id_text">
 			The number of that instance, or [code]"0"[/code] for the effect itself.

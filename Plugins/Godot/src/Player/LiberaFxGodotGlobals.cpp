@@ -234,7 +234,7 @@ void LiberaFxGlobals::join(LiberaFxEffect& effect, SpawnableHost& host, LiberaSh
             " of its globals had another type. They keep their initial values and hear nothing. Export the effect again.");
 }
 
-void LiberaFxGlobals::deliver()
+void LiberaFxGlobals::deliverGlobals()
 {
     if (delivering_ || !has_store()) return; // in a handler: the delivery around it goes on with the rest
     const auto globals = store();
@@ -253,6 +253,7 @@ void LiberaFxGlobals::deliver()
         item->assign({godot::String::utf8(entry.name.c_str()), "output_signal", LiberaFxEffect::uuidString(none), "0",
             static_cast<std::int64_t>(NamedIoKind::OutputSignal), values, signal.type == kLbColor,
             godot::Vector3(static_cast<godot::real_t>(place[0]), static_cast<godot::real_t>(place[1]), static_cast<godot::real_t>(place[2]))});
+        item->setPlay(signal.effect, signal.instance);
         item->setGlobal(signal.sender, ++lastDelivery_, LiberaFxEffect::uuidString(signal.id.data()));
         auto handlers = std::vector<godot::Callable>{}; // what a handler binds or unbinds counts from the next event
         for (const auto& binding : bindings_)
@@ -287,6 +288,7 @@ void LiberaFxGlobals::_bind_methods()
     ClassDB::bind_method(D_METHOD("bind_signal", "id", "handler"), &LiberaFxGlobals::bind_signal);
     ClassDB::bind_method(D_METHOD("unbind_signal", "id", "handler"), &LiberaFxGlobals::unbind_signal);
     ClassDB::bind_method(D_METHOD("set_list", "json"), &LiberaFxGlobals::set_list);
+    bindStateMethods();
     ClassDB::bind_method(D_METHOD("_has_store"), &LiberaFxGlobals::has_store); // tests
     ADD_SIGNAL(godot::MethodInfo("signal_received", godot::PropertyInfo(godot::Variant::OBJECT, "event", godot::PROPERTY_HINT_RESOURCE_TYPE,
         "LiberaFxGameIoEvent", godot::PROPERTY_USAGE_DEFAULT, "LiberaFxGameIoEvent")));

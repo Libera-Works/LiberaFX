@@ -151,6 +151,12 @@
 				The origin of the instance in a large world: x, y, z, and 1 once it is fixed.
 			</description>
 		</method>
+		<method name="get_effect_id" qualifiers="const">
+			<return type="int" />
+			<description>
+				The ID of what plays now, as in its Signals and in [signal LiberaFxGlobals.state_signal]. Each play has a new one. [code]0[/code] when nothing plays.
+			</description>
+		</method>
 		<method name="get_effect_time" qualifiers="const">
 			<return type="float" />
 			<description>

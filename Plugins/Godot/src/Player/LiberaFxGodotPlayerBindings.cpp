@@ -152,6 +152,8 @@ void LiberaFxGameIoEvent::_bind_methods()
     ClassDB::bind_method(godot::D_METHOD("get_name"), &LiberaFxGameIoEvent::get_name);
     ClassDB::bind_method(godot::D_METHOD("get_effect"), &LiberaFxGameIoEvent::get_effect);
     ClassDB::bind_method(godot::D_METHOD("get_global_id"), &LiberaFxGameIoEvent::get_global_id);
+    ClassDB::bind_method(godot::D_METHOD("get_effect_id"), &LiberaFxGameIoEvent::get_effect_id);
+    ClassDB::bind_method(godot::D_METHOD("get_instance_number"), &LiberaFxGameIoEvent::get_instance_number);
     ClassDB::bind_method(godot::D_METHOD("get_kind"), &LiberaFxGameIoEvent::get_kind);
     ClassDB::bind_method(godot::D_METHOD("get_kind_name"), &LiberaFxGameIoEvent::get_kind_name);
     ClassDB::bind_method(godot::D_METHOD("get_values"), &LiberaFxGameIoEvent::get_values);
@@ -164,6 +166,8 @@ void LiberaFxGameIoEvent::_bind_methods()
     ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "effect", godot::PROPERTY_HINT_NODE_TYPE, "LiberaFxEffect",
         godot::PROPERTY_USAGE_NONE, "LiberaFxEffect"), "", "get_effect");
     ADD_PROPERTY(PropertyInfo(Variant::STRING, "global_id"), "", "get_global_id");
+    ADD_PROPERTY(PropertyInfo(Variant::INT, "effect_id"), "", "get_effect_id");
+    ADD_PROPERTY(PropertyInfo(Variant::INT, "instance_number"), "", "get_instance_number");
     ADD_PROPERTY(PropertyInfo(Variant::INT, "kind"), "", "get_kind");
     ADD_PROPERTY(PropertyInfo(Variant::STRING, "kind_name"), "", "get_kind_name");
     ADD_PROPERTY(PropertyInfo(Variant::PACKED_FLOAT64_ARRAY, "values"), "", "get_values");
@@ -279,6 +283,7 @@ void LiberaFxEffect::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("get_ignore_time_scale"), &LiberaFxEffect::get_ignore_time_scale);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::BOOL, "ignore_time_scale"), "set_ignore_time_scale", "get_ignore_time_scale");
     godot::ClassDB::bind_method(godot::D_METHOD("get_effect_time"), &LiberaFxEffect::get_effect_time);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_effect_id"), &LiberaFxEffect::get_effect_id);
     godot::ClassDB::bind_method(godot::D_METHOD("set_coordinate_basis", "axis_x", "axis_y", "axis_z", "units_per_metre"), &LiberaFxEffect::set_coordinate_basis);
     godot::ClassDB::bind_method(godot::D_METHOD("convert_coordinates", "values", "kind", "to_host"), &LiberaFxEffect::convert_coordinates);
     godot::ClassDB::bind_method(godot::D_METHOD("set_property_spatial", "name", "kind", "values"), &LiberaFxEffect::set_property_spatial);

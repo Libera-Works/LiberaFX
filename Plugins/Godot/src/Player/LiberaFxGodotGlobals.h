@@ -2,12 +2,14 @@
 // docs/design/game-api.md §9.2). An engine singleton, one for the process; the store itself is Core's GlobalGameIo.
 #pragma once
 #include "liberafx/engine/Host/LbGlobalGameIo.h"
+#include "liberafx/engine/Host/LbStateSignals.h"
 #include <godot_cpp/classes/object.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/callable.hpp>
 #include <godot_cpp/variant/packed_float64_array.hpp>
 #include <godot_cpp/variant/string.hpp>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -44,10 +46,19 @@ public:
     int bind_signal(const godot::String& id, const godot::Callable& handler);
     int unbind_signal(const godot::String& id, const godot::Callable& handler);
 
+    // #352 (LiberaFxGodotStateSignals.cpp, docs/design/sound.md §2): what happens to the effects, by the signal state_signal.
+    // There may be more of both later.
+    enum StateType { STATE_GONE, STATE_HIDDEN, STATE_SHOWN, STATE_PAUSED, STATE_RESUMED };
+    enum GoneReasons { GONE_NONE, GONE_ENDED, GONE_STOPPED, GONE_OWNER, GONE_FAILED, GONE_SWITCHED_OFF };
+    LiberaFxEffect* find_effect(std::int64_t effectId) const; // null once that Play is over
+    void joinStates(LiberaFxEffect& effect, SpawnableHost& host); // when its Play begins
+    void leaveStates(std::uint64_t effect);
+    void deliverStates(); // before the first Signal of a frame
+
     // For the plugin. An effect joins before its first step; the shared world delivers at the end of its frame.
     bool has_store();
     void join(LiberaFxEffect& effect, SpawnableHost& host, LiberaSharedEffectWorld* world);
-    void deliver();
+    void deliver(); // the end of a frame: the global Signals, then what is gone
     godot::Variant eventProperty(std::uint64_t delivery, const godot::String& name) const;
 
 protected:
@@ -60,6 +71,10 @@ private:
     int giveSpatial(const godot::String& id, int kind, const godot::PackedFloat64Array& values, bool isSignal);
 
     void forgetHandlers() { bindings_.clear(); }
+    void deliverGlobals();
+    bool statesHeard() const;
+    void tell(const StateSignal& signal);
+    static void bindStateMethods();
 
     struct Binding final {
         GlobalId id{};
@@ -77,6 +92,12 @@ private:
     const GlobalSignalEvent* delivering_ = nullptr; // the Signal that is with its handlers
     std::uint64_t lastDelivery_ = 0;
     mutable std::set<std::string> toldCalls_;
+    std::shared_ptr<StateSignals> states_; // the first effect makes it
+    std::map<std::uint64_t, std::uint64_t> players_; // the node that plays, by effect ID
+    bool statesTold_ = false; // in this frame
+    bool telling_ = false;    // in a handler of state_signal
 };
 
 } // namespace liberafx::godot_adapter
+VARIANT_ENUM_CAST(liberafx::godot_adapter::LiberaFxGlobals::StateType);
+VARIANT_ENUM_CAST(liberafx::godot_adapter::LiberaFxGlobals::GoneReasons);

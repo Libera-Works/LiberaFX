@@ -37,11 +37,19 @@ public:
         globalId_ = id;
     }
 
+    void setPlay(std::uint64_t play, std::uint64_t instance)
+    {
+        play_ = static_cast<std::int64_t>(play);
+        instance_ = static_cast<std::int64_t>(instance);
+    }
+
     // An Output Property as it was in the step that sent this Signal; null when there is none, and outside the handler.
     godot::Variant get_property(const godot::String& name) const;
 
     godot::String get_name() const { return data_.name; }
     godot::Object* get_effect() const; // who sent it; null when it is gone
+    std::int64_t get_effect_id() const { return play_; }          // #352: one Play of an effect
+    std::int64_t get_instance_number() const { return instance_; } // over all groups of the effect; 0: the effect itself
     godot::String get_global_id() const { return globalId_; } // empty: a Signal or property of the effect alone
     std::int64_t get_kind() const { return data_.kind; }
     godot::String get_kind_name() const { return data_.kindName; }
@@ -58,6 +66,7 @@ private:
     Data data_;
     godot::String globalId_;
     std::uint64_t effect_ = 0, delivery_ = 0;
+    std::int64_t play_ = 0, instance_ = 0;
     std::uint32_t properties_ = 0;
 };
 

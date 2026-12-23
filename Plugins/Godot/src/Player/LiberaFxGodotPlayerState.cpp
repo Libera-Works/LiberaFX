@@ -35,6 +35,7 @@ void LiberaFxEffect::_exit_tree()
     auto* world = LiberaSharedEffectWorld::existing(*this);
     if (world && !world->is_inside_tree()) { // the whole tree is ending
         clipOwnerLeaves(true);
+        endStates(GoneReason::OwnerGone);
         stop();
         return;
     }
@@ -55,6 +56,7 @@ void LiberaFxEffect::_enter_tree()
     if (outOfTreeFrame_ != godot::Engine::get_singleton()->get_process_frames() ||
         outOfTreeOf_ != static_cast<std::uint64_t>(get_tree()->get_instance_id())) {
         clipOwnerLeaves(true);
+        endStates(GoneReason::OwnerGone);
         stop();
     }
 }
@@ -69,6 +71,7 @@ void LiberaFxEffect::stopUnlessBack(bool last)
     outOfTreeCheck_ = false;
     if (!std::exchange(outOfTree_, false)) return;
     clipOwnerLeaves(true);
+    endStates(GoneReason::OwnerGone);
     stop();
 }
 
@@ -78,6 +81,7 @@ void LiberaFxEffect::_notification(int what)
     // Freed: everything goes while this node and its render nodes still exist.
     if (what != NOTIFICATION_PREDELETE) return;
     clipOwnerLeaves(true);
+    endStates(GoneReason::OwnerGone);
     if (state_ != STATE_IDLE) release(STATE_IDLE);
 }
 
@@ -162,6 +166,7 @@ void LiberaFxEffect::set_paused(bool on)
 
 void LiberaFxEffect::release(State state)
 {
+    endStates(state == STATE_FAILED ? GoneReason::Failed : GoneReason::Stopped); // unless it is told already
     if (playback_) ++playbackGeneration_;
     // #290: a handler that stops the effect still reads the properties of its event.
     if (playback_ && playback_->packageHost && playback_->packageHost.get() == deliveringHost_)

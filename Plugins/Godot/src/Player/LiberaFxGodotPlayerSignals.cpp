@@ -65,6 +65,7 @@ bool LiberaFxEffect::callSignalBindings(const String& name, const Ref<LiberaFxGa
 
 void LiberaFxEffect::beginEvent(const SpawnableHost& host, LiberaFxGameIoEvent& event, const NamedIoEvent& source)
 {
+    event.setPlay(source.effect, source.instance);
     event.setSource(static_cast<std::uint64_t>(get_instance_id()), 0, 0);
     if (source.kind != NamedIoKind::OutputSignal) return;
     deliveringHost_ = &host;
