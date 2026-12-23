@@ -74,8 +74,31 @@ ENUM_NODES = [{"kind": name, "name": name, "displayNameKey": f"EnumBranches.{nam
               for name in ("Value", "SelectFloat", "SelectFloatX2", "SelectFloatX3", "SelectFloatX4", "SelectColor")]
 
 
+def node_files():
+    """The node definitions. One with a "sharedNode" takes from that node what it leaves out, as the editor does (#114)."""
+    found = [load(path) for path in sorted((ASSETS / "Nodes").glob("*.json"))]
+    kinds = {node["kind"]: node for node in found}
+    names = ("name", "displayNameKey")
+    for node in found:
+        if not (shared := kinds.get(node.get("sharedNode"))):
+            continue
+        pairs = [(node, shared, names)]
+        for field in ("inputPorts", "parameters"):
+            others = {item["id"]: item for item in shared.get(field) or []}
+            pairs += [(item, others[item["id"]], names + ("type", "defaultValue") if field == "parameters" else names)
+                      for item in node.get(field) or [] if item["id"] in others]
+        # One output that is not written down is called Value.
+        pairs += [(item, other, names) for item, other in zip(node.get("outputPorts") or [], shared.get("outputPorts") or [{"name": "Value"}])]
+        for item, other, keys in pairs:
+            if "name" not in item:
+                item.update({key: other[key] for key in keys if key in other and key not in item})
+            elif "displayNameKey" not in item and "displayNameKey" in other:
+                item["displayNameKey"] = other["displayNameKey"]
+    return found
+
+
 def nodes():
-    return [load(path) for path in sorted((ASSETS / "Nodes").glob("*.json"))] + ENUM_NODES
+    return node_files() + ENUM_NODES
 
 
 def translations(language):

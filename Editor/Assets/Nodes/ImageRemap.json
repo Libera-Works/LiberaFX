@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a8910000003e",
+  "namespace": "LiberaFx",
+  "kind": "ImageRemap",
+  "name": "Image Remap",
+  "displayNameKey": "Procedural.Pixel.Remap",
+  "descriptionKey": "Procedural.PixelDesc.Remap",
+  "keywords": ["Map Range"],
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/Remap",
+  "calculation": true,
+  "inputPorts": [
+    {"id": "a", "name": "Input A", "displayNameKey": "Procedural.InputA", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4", "singleValue": ["a"]}
+  ],
+  "parameters": [
+    {"id": "inLower", "name": "From: lower", "displayNameKey": "Procedural.Parameter.InLower", "type": "float", "defaultValue": 0},
+    {"id": "inUpper", "name": "From: upper", "displayNameKey": "Procedural.Parameter.InUpper", "type": "float", "defaultValue": 1},
+    {"id": "outLower", "name": "To: lower", "displayNameKey": "Procedural.Parameter.OutLower", "type": "float", "defaultValue": 0},
+    {"id": "outUpper", "name": "To: upper", "displayNameKey": "Procedural.Parameter.OutUpper", "type": "float", "defaultValue": 1}
+  ]
+}

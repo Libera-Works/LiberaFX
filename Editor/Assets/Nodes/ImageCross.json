@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000045",
+  "namespace": "LiberaFx",
+  "kind": "ImageCross",
+  "sharedNode": "CrossVector3",
+  "descriptionKey": "Procedural.PixelDesc.Cross",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/Cross",
+  "calculation": true,
+  "inputPorts": [
+    {"id": "a", "portType": "FloatX4"},
+    {"id": "b", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "portType": "FloatX4", "singleValue": "never"}
+  ],
+  "parameters": []
+}

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000048",
+  "namespace": "LiberaFx",
+  "kind": "ImageMask",
+  "sharedNode": "MaskVector4",
+  "name": "Image Mask",
+  "descriptionKey": "Procedural.PixelDesc.Mask",
+  "keywords": ["Swizzle"],
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/Mask",
+  "calculation": true,
+  "inputPorts": [
+    {"id": "a", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "portType": "FloatX4", "singleValue": ["a"]}
+  ],
+  "parameters": [
+    {"id": "channels"}
+  ]
+}

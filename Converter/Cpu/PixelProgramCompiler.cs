@@ -30,6 +30,17 @@ internal enum PictureKind
     PolarUv,
     /// <summary>Input: the light and its alpha. Values: how much of the view's exposure is taken out, 0 to 1 (#284).</summary>
     ExposureCompensation,
+    // The maths nodes of every graph (#114). A second or third input without a wire is a value (PictureCards.InputValue).
+    Divide, Clamp,
+    /// <summary>Values: lower and upper end of the input's range, then of the result's. It is not limited to them.</summary>
+    Remap,
+    Abs, Step, Fraction, Sin, Cos,
+    /// <summary>Dot, Length and Normalize: variant 0 the first two channels, 1 three, 2 all four.</summary>
+    Dot, Cross, Length, Normalize,
+    /// <summary>Values: the channel that each channel reads.</summary>
+    Mask,
+    /// <summary>One output for each channel.</summary>
+    Break,
     /// <summary>Input: the position. <see cref="PictureNode.Keys"/>; variant 0 linear, 1 smooth, 2 step.</summary>
     ColorRamp
 }
@@ -209,6 +220,18 @@ internal sealed class PixelProgramCompiler
         int Row(Lane x, Lane y = default, Lane z = default, Lane w = default) => PixelProgramValues.Constant(Table(node, [[x, y, z, w]]));
         int Splat(Lane lane) => Row(lane, lane, lane, lane);
         int Lanes(int value, int lane) => Step(PixelStepKind.Swizzle, value, Splat(lane));
+        // An input of a maths node, or the node's value for it.
+        int InOr(int input) => node.Inputs[input] > 0 ? In(input) : Splat(V(PictureCards.InputValue((uint)node.Kind, input)));
+        // Each lane from a lane of a, b, c or none (-1), where it is the number of `others`.
+        int Pick(int a, int b, int c, Lane[] lanes, Lane[]? others = null) => Step(PixelStepKind.OutputChannels, a, b, c, table: Table(node, [lanes, others ?? []]));
+        // One step has no limit inside, so only results above the range of a register are limited, not the squares.
+        int Length2(int value) => Step(PixelStepKind.Radial, value, Row(0, 0, 1));
+        int Length(int value, int lanes) => lanes switch
+        {
+            2 => Length2(value),
+            3 => Length2(Pick(Length2(value), value, PixelProgramValues.None, [0, 2, -1, -1])),
+            _ => Length2(Pick(Length2(value), Length2(Pick(value, value, PixelProgramValues.None, [2, 3, -1, -1])), PixelProgramValues.None, [0, 0, -1, -1]))
+        };
         var one = new Lane(1f);
         // For a step that reads one lane: a noise's number need not be spread over all lanes first.
         int First(int value) => value is > 0 and not PixelProgramValues.None && _values.Values[value] is { Kind: PixelStepKind.Swizzle, A: var first, B: var lanes } && lanes == Splat(0) ? first : value;
@@ -461,6 +484,51 @@ internal sealed class PixelProgramCompiler
                 result = Step(PixelStepKind.PolarUv, In(0), node.Inputs.Length > 1 && node.Inputs[1] > 0 ? In(1) : Row(V(0), V(1)), Row(V(2), V(3)), variant: node.Variant);
                 if (output > 0) result = Lanes(result, output - 1);
                 break;
+            case PictureKind.Divide: result = Step(PixelStepKind.Divide, In(0), InOr(1)); break;
+            case PictureKind.Clamp: result = Step(PixelStepKind.Clamp, In(0), InOr(1), InOr(2)); break;
+            case PictureKind.Remap:
+            {
+                // The width is a constant unless it is wired. A range without width gives the lower end.
+                var part = Step(PixelStepKind.Divide, Step(PixelStepKind.Subtract, In(0), Splat(V(0))), Step(PixelStepKind.Subtract, Splat(V(1)), Splat(V(0))));
+                result = Step(PixelStepKind.Lerp, Splat(V(2)), Splat(V(3)), part);
+                break;
+            }
+            case PictureKind.Abs: result = Step(PixelStepKind.Abs, In(0)); break;
+            case PictureKind.Step: result = Step(PixelStepKind.Subtract, Splat(one), Step(PixelStepKind.Less, In(0), InOr(1))); break;
+            case PictureKind.Fraction: result = Step(PixelStepKind.Frac, In(0)); break;
+            case PictureKind.Sin: result = Step(PixelStepKind.Sin, In(0)); break;
+            case PictureKind.Cos: result = Step(PixelStepKind.Cos, In(0)); break;
+            case PictureKind.Dot:
+            {
+                // Linear is a.x * b.x + a.y * b.y + b.z: the other products come in as b.z.
+                var (a, b) = (In(0), In(1));
+                result = Step(PixelStepKind.Linear, a, node.Variant switch
+                {
+                    0 => Pick(b, b, PixelProgramValues.None, [0, 1, -1, -1]),
+                    1 => Pick(b, b, Step(PixelStepKind.Multiply, a, b), [0, 1, 2, -1]),
+                    _ => Pick(b, b, Step(PixelStepKind.Linear, Step(PixelStepKind.Swizzle, a, Row(2, 3, 0, 1)), Pick(b, b, PixelProgramValues.None, [2, 3, -1, -1])), [0, 1, 0, -1])
+                });
+                break;
+            }
+            case PictureKind.Cross:
+            {
+                int Turned(int value, Lane x, Lane y, Lane z, Lane w) => Pick(value, value, value, [x, y, z, -1], [0, 0, 0, w]);
+                var (a, b) = (In(0), In(1));
+                result = Step(PixelStepKind.Subtract, Step(PixelStepKind.Multiply, Turned(a, 1, 2, 0, 1), Turned(b, 2, 0, 1, 1)),
+                    Step(PixelStepKind.Multiply, Turned(a, 2, 0, 1, 1), Turned(b, 1, 2, 0, 0)));
+                break;
+            }
+            case PictureKind.Length: result = Length(In(0), node.Variant + 2); break;
+            case PictureKind.Normalize:
+            {
+                // A quarter of the vector: its length is below the limit of a register even if every channel is at it. A length of 0 gives 0.
+                var quarter = Step(PixelStepKind.Multiply, In(0), Splat(.25f));
+                result = Step(PixelStepKind.Divide, quarter, Length(quarter, node.Variant + 2));
+                if (node.Variant < 2) result = Pick(result, result, node.Variant == 0 ? PixelProgramValues.None : result, [0, 1, node.Variant == 0 ? -1 : 2, -1], [0, 0, 0, 1]);
+                break;
+            }
+            case PictureKind.Mask: result = Step(PixelStepKind.Swizzle, In(0), Row(V(0), V(1), V(2), V(3))); break;
+            case PictureKind.Break: result = Lanes(In(0), output); break;
             case PictureKind.Curve: result = Step(PixelStepKind.Curve, In(0), table: CurveTable(node.Curve ?? throw new InvalidDataException("A Curve has no curve."), node.Variant != 0)); break;
             case PictureKind.ColorRamp:
             {

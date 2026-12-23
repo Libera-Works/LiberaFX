@@ -88,7 +88,16 @@ public static class PictureCards
     public static bool SecondInputMayBeEmpty(uint kind) => HasSeedInput(kind) || kind == ProceduralResourceSchema.PolarUvKind;
 
     /// <summary>Whether a value does something with the node's other choices. One that does not is not shown and is no pin.</summary>
-    public static bool Uses(ProceduralPixelOperation op, int value) => NoiseCard.Uses(op, value) && TileCard.Uses(op, value);
+    public static bool Uses(ProceduralPixelOperation op, int value) => NoiseCard.Uses(op, value) && TileCard.Uses(op, value) &&
+        !Enumerable.Range(1, 2).Any(input => InputValue(op.Kind, input) == value && ProceduralResourceSchema.PixelWire(op, input) != 0);
+
+    /// <summary>Which value of the node an input has while nothing is wired to it, as in every graph; -1: it reads the UV.</summary>
+    public static int InputValue(uint kind, int input) => (kind, input) switch
+    {
+        (ProceduralResourceSchema.DivideKind or ProceduralResourceSchema.StepKind or ProceduralResourceSchema.ClampKind, 1) => 0,
+        (ProceduralResourceSchema.ClampKind, 2) => 1,
+        _ => -1
+    };
 
     /// <summary>Texts of the card about this node: translation keys below "PictureNodes." with their numbers.</summary>
     public static IEnumerable<(string Key, object[] Numbers)> Notes(ProceduralPixelOperation op, int? resolution) =>

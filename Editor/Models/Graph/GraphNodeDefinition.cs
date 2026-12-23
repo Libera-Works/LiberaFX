@@ -731,6 +731,8 @@ public sealed record GraphNodeDefinition(
     private static void AddDefinition(Stream stream, List<GraphNodeDefinition> definitions, HashSet<Guid> ids, HashSet<string> names, Guid? expectedId = null)
     {
         var node = JsonSerializer.Deserialize<NodeFile>(stream, SerializerOptions);
+        if (node?.SharedNode is { } shared) Share(node, definitions.Find(item => item.Namespace == "LiberaFx" && item.TypeName == shared) ??
+            throw new InvalidDataException($"The shared node '{shared}' is not there."));
         if (node is null || node.SchemaVersion != 1 || node.TypeId == Guid.Empty ||
             (expectedId.HasValue && node.TypeId != expectedId) ||
             !IsIdentifier(node.Kind) || string.IsNullOrWhiteSpace(node.Namespace) ||
@@ -989,6 +991,29 @@ public sealed record GraphNodeDefinition(
         definitions.Add(definition);
     }
 
+    /// <summary>
+    /// #114: a maths node of a picture's graph names the node of the other graphs that it is ("sharedNode"). What its file leaves
+    /// out comes from there: its name, the names of its pins (outputs by their place) and its values with their defaults.
+    /// </summary>
+    private static void Share(NodeFile node, GraphNodeDefinition shared)
+    {
+        node.Name ??= shared.Name;
+        node.DisplayNameKey ??= shared.DisplayNameKey;
+        foreach (var port in node.InputPorts ?? [])
+        {
+            if (shared.InputPorts?.FirstOrDefault(item => item.Id == port.Id) is not { } same) throw new InvalidDataException($"'{shared.Name}' has no input '{port.Id}'.");
+            (port.Name, port.DisplayNameKey) = (port.Name ?? same.Name, port.DisplayNameKey ?? same.DisplayNameKey);
+        }
+        // Many nodes with one output do not write it down: it is called Value.
+        foreach (var (port, same) in (node.OutputPorts ?? []).Zip(shared.OutputPorts ?? [new("value", "Value")]))
+            (port.Name, port.DisplayNameKey) = (port.Name ?? same.Name, port.DisplayNameKey ?? same.DisplayNameKey);
+        foreach (var parameter in (node.Parameters ?? []).Where(parameter => parameter.Type is null))
+        {
+            if (shared.Parameters.FirstOrDefault(item => item.Id == parameter.Id) is not { } same) throw new InvalidDataException($"'{shared.Name}' has no value '{parameter.Id}'.");
+            (parameter.Name, parameter.DisplayNameKey, parameter.Type, parameter.DefaultValue) = (same.Name, same.DisplayNameKey, same.Type, same.DefaultValue);
+        }
+    }
+
     private static IReadOnlyList<string> ParseKeywords(List<string>? keywords) =>
         keywords is null ? [] :
         keywords.Count <= 16 && keywords.All(keyword => !string.IsNullOrWhiteSpace(keyword) && keyword.Length <= 64)
@@ -1023,6 +1048,7 @@ public sealed record GraphNodeDefinition(
         public string? RendererTarget { get; set; }
         public string? Renderer { get; set; }
         public string? PixelOperator { get; set; }
+        public string? SharedNode { get; set; }
         public string? GeometryOperator { get; set; }
         public bool Calculation { get; set; }
         public JsonElement Places { get; set; }

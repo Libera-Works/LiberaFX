@@ -10,6 +10,7 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
+using LiberaFx.ViewModels.Procedural;
 
 namespace LiberaFx.ViewModels.Graph;
 
@@ -72,14 +73,14 @@ public sealed partial class GraphNodeViewModel
                 if (string.IsNullOrEmpty(header)) return header;
                 var label = names.FirstOrDefault(name => header.EndsWith(". " + name, StringComparison.Ordinal));
                 return label is null ? header : header[..^label.Length] +
-                    LocalizationService.Shared.Get("Procedural." + (model ? "Modifier." : "Pixel.") + label);
+                    (model ? LocalizationService.Shared.Get("Procedural.Modifier." + label) : ImageNodeText.Title(label));
             }
             return ports.Select(port =>
             {
                 if (!ProceduralResourceSchema.TryParseScalarPort(port.Id, out var stage, out _)) return port;
                 var kind = model ? null : ChildGraph?.Nodes.FirstOrDefault(node => node.Id == stage) is { } image ? ProceduralPixelGraph.Operator(image.Kind) : null;
                 var localizedName = LocalizationService.Shared.GetOrDefault(kind is { } pixel ? ProceduralResourceSchema.PixelLabelKey(pixel, port.Name)
-                    : ProceduralResourceSchema.ParameterLabelKey(model, port.Name), port.Name);
+                    : ProceduralResourceSchema.ParameterLabelKey(model, port.Name), kind is { } named ? ProceduralResourceSchema.PixelLabelName(named, port.Name) : port.Name);
                 var localizedHeader = LocalizeHeader(port.GroupHeader);
                 return port with { Name = localizedName, GroupHeader = localizedHeader };
             }).ToArray();

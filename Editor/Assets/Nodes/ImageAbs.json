@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a8910000003f",
+  "namespace": "LiberaFx",
+  "kind": "ImageAbs",
+  "sharedNode": "Abs",
+  "name": "Image Abs",
+  "descriptionKey": "Procedural.PixelDesc.Abs",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/Abs",
+  "calculation": true,
+  "inputPorts": [
+    {"id": "a", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "portType": "FloatX4", "singleValue": ["a"]}
+  ],
+  "parameters": []
+}

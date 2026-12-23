@@ -281,7 +281,16 @@ Three steps of a Procedural Texture or Material turn a plain noise into fire, sm
   the map gives an amount along that direction, or a vector in red and green. A **Mask** weakens
   the move where it is dark. Without a picture, the step gives the moved UV for another step.
 
-[Draw a flame with nodes](flame-picture.md) shows all three in the samples `DarkFlame.lfxproj` and `ToonFlame.lfxproj`.
+For everything else there are the maths nodes that the other graphs have: Divide, Clamp, Abs, Step, Fraction, Sin, Cos,
+Dot product, CrossVector3, Length, Normalize, Mask Vector4 and Break Vector4. They calculate all four channels of a picture at once.
+
+* **Remap** moves a range of numbers to another one, for example 0 to 1 to -1 to 1.
+* **Length** and **Normalize** use as many channels as **Channels used** says: 2 for a UV, 3 for a direction.
+  A vector of length 0 stays 0.
+* **Mask Vector4** puts the channels in another order. **Break Vector4** gives each channel as a pin of its own.
+* An input of Divide, Clamp or Step without a wire is a number on the card. Any other first input without a wire is the UV.
+
+[Draw a flame with nodes](flame-picture.md) shows the first three in the samples `DarkFlame.lfxproj` and `ToonFlame.lfxproj`.
 
 ## Play a sprite's flipbook in a Procedural Material
 

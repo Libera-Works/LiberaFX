@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a8910000003d",
+  "namespace": "LiberaFx",
+  "kind": "ImageClamp",
+  "sharedNode": "Clamp",
+  "descriptionKey": "Procedural.PixelDesc.Clamp",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/Clamp",
+  "calculation": true,
+  "inputPorts": [
+    {"id": "a", "portType": "FloatX4"},
+    {"id": "b", "portType": "FloatX4"},
+    {"id": "c", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "portType": "FloatX4", "singleValue": ["a", "b", "c"]}
+  ],
+  "parameters": [
+    {"id": "b"},
+    {"id": "c"}
+  ]
+}

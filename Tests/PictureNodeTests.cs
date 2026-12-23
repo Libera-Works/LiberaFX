@@ -38,6 +38,7 @@ internal static class PictureNodeTests
         try
         {
             text.SelectedLanguage = text.Languages.Single(item => item.Id == "en");
+            PictureMathsTests.Run(folder);
             TwoKeys();
             ManyKeys();
             WiredRamp();

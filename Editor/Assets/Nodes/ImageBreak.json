@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000049",
+  "namespace": "LiberaFx",
+  "kind": "ImageBreak",
+  "sharedNode": "BreakVector4",
+  "name": "Image Break",
+  "descriptionKey": "Procedural.PixelDesc.Break",
+  "keywords": ["Split"],
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/Break",
+  "calculation": true,
+  "inputPorts": [
+    {"id": "a", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "portType": "FloatX4", "singleValue": "always"},
+    {"id": "y", "portType": "FloatX4", "singleValue": "always"},
+    {"id": "z", "portType": "FloatX4", "singleValue": "always"},
+    {"id": "w", "portType": "FloatX4", "singleValue": "always"}
+  ],
+  "parameters": []
+}

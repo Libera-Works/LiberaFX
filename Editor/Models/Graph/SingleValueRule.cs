@@ -42,7 +42,8 @@ public sealed record SingleValueRule(bool Always, bool ByValues, IReadOnlyList<s
             if (PixelSource.Output(source) >= outputs.Count || outputs[PixelSource.Output(source)].SingleValue is not { } rule) return false;
             if (rule.Inputs.Count == 0) return known[source] = rule.Always || rule.ByValues && HasEqualChannels(op);
             var ports = GraphNodeDefinition.Find(new("Image" + ProceduralResourceSchema.PixelNames[op.Kind]))!.InputPorts!;
-            return known[source] = rule.Inputs.All(id => Is(ProceduralResourceSchema.PixelWire(op, ports.TakeWhile(port => port.Id != id).Count())));
+            return known[source] = rule.Inputs.Select(id => ports.TakeWhile(port => port.Id != id).Count()).All(input =>
+                ProceduralResourceSchema.PixelWire(op, input) is var wire && (wire == 0 ? PictureCards.InputValue(op.Kind, input) >= 0 : Is(wire)));
         }
     }
 

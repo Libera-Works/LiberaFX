@@ -468,6 +468,7 @@ internal static class PixelProgramCompilerTests
                     case ProceduralResourceSchema.TilesKind: (values[2], values[3]) = (.5f, round / 3); break;
                     case ProceduralResourceSchema.ShapeKind: (values[4], values[5], values[6]) = (3 + round, .5f, round * .1f); break;
                     case 41 or 42: (values[0], values[1]) = (6, kind == 42 ? 3 : 0); break;
+                    case ProceduralResourceSchema.MaskKind: (values[0], values[1], values[2], values[3]) = (round % 4, 3 - round % 4, 1, round / 2); break;
                     case ProceduralResourceSchema.OutputChannelsKind: values = [5, 6, -1, 3, 1, 2, 0, 0, 0, 0, .4f, 0]; break;
                 }
                 var count = ProceduralResourceSchema.PixelInputCount(kind);
@@ -475,6 +476,9 @@ internal static class PixelProgramCompilerTests
                 var takesUv = kind is >= 3 and <= 8 or 16 or 30 or 39 or 43 or 44 or 47 or >= 51 and <= 58;
                 op = op with { InputA = count == 0 ? 0 : takesUv ? place : round == 5 ? 6u : 5u, InputB = count < 2 ? 0u : 3u, Values = values, Seed = (uint)random.Next(),
                     InputC = kind == ProceduralResourceSchema.DisplaceKind ? 4u : 0u, Mode = kind >= ProceduralResourceSchema.DisplaceKind && ProceduralResourceSchema.PixelMode(kind) is { } mode ? round * 2 % mode.Names.Length : 0 };
+                // With a wire, and with the node's own values.
+                if (kind is ProceduralResourceSchema.DivideKind or ProceduralResourceSchema.ClampKind or ProceduralResourceSchema.StepKind)
+                    op = op with { InputB = round < 3 ? 0u : 3u, InputC = kind == ProceduralResourceSchema.ClampKind && round > 3 ? 4u : 0u };
                 if (kind == ProceduralResourceSchema.TilesKind) op = op with { Stretch = round % 2 == 1, InputB = round < 4 ? 0u : 3u };
                 // Each output of a node that has several.
                 var recipe = new ProceduralRecipe { Operations = [.. sources, op], OutputRegister = PixelSource.Of(7, round % Math.Max(1, PixelSource.Outputs(kind).Count)) };

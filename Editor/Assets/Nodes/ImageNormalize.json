@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000047",
+  "namespace": "LiberaFx",
+  "kind": "ImageNormalize",
+  "sharedNode": "NormalizeVector2",
+  "name": "Image Normalize",
+  "displayNameKey": "Editor.Node.Normalize",
+  "descriptionKey": "Procedural.PixelDesc.Normalize",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/Normalize",
+  "calculation": true,
+  "inputPorts": [
+    {"id": "a", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "portType": "FloatX4", "singleValue": "never"}
+  ],
+  "parameters": [
+    {"id": "components", "name": "Channels used", "displayNameKey": "Procedural.Parameter.Components", "type": "string", "defaultValue": "2", "editor": {"kind": "choices", "choices": [{"value": "2", "name": "2 (X, Y)"}, {"value": "3", "name": "3 (X, Y, Z)"}, {"value": "4", "name": "4 (X, Y, Z, W)"}]}}
+  ]
+}

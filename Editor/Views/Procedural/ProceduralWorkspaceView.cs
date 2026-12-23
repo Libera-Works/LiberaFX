@@ -24,7 +24,9 @@ public sealed partial class ProceduralWorkspaceView : UserControl
     private readonly StackPanel _flow = new() { Name = "FlowPanel", Spacing = 6, Margin = new Thickness(40, 20), HorizontalAlignment = HorizontalAlignment.Center, MinWidth = 300 };
     private readonly TextBlock _status = new() { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
     private bool _refreshing;
-    private string T(string key) => LocalizationService.Shared.Get("Procedural." + key);
+    // The name of an image node is that of its node file: a maths node has the name of the other graphs.
+    private string T(string key) => key.StartsWith("Pixel.", StringComparison.Ordinal) ? ImageNodeText.Title(key["Pixel.".Length..]) : LocalizationService.Shared.Get("Procedural." + key);
+
     private ProceduralRecipe Recipe => ProceduralResourceSchema.ReadEffective(_node.BaseDefinition, _node.Parameters, _node.ChildGraph);
     private bool Model => ProceduralResourceSchema.Name(_node.Definition.Kind) == "ProceduralModel";
     private IReadOnlyList<GeometryRow> _rows = []; // of a model: row 0 is the first shape, row n is stage n - 1
@@ -845,6 +847,15 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                     for (var c = 0; c < ProceduralResourceSchema.PixelInputCount(op.Kind); ++c)
                     {
                         var component = c;
+                        if (op.Kind >= ProceduralResourceSchema.DivideKind)
+                        {
+                            var port = ImageNode(op.Kind).InputPorts![c];
+                            ChoiceText(stage, LocalizationService.Shared.GetOrDefault(port.DisplayNameKey, port.Name),
+                                PictureCards.InputValue(op.Kind, c) < 0 ? sources.Select(source => source.Label) : sources.Skip(1).Select(source => source.Label).Prepend(T("SeedInputNone")),
+                                Array.FindIndex(sources, source => source.Source == ProceduralResourceSchema.PixelWire(op, component)),
+                                v => Pixel(slot, x => ProceduralResourceSchema.WithPixelInput(x, component, sources[v].Source)));
+                            continue;
+                        }
                         var mayBeEmpty = c == 1 && PictureCards.SecondInputMayBeEmpty(op.Kind);
                         var label = c == 1 && PictureCards.HasSeedInput(op.Kind) ? "SeedInput" : op.Kind >= ProceduralResourceSchema.DisplaceKind ? PixelInputKey(op.Kind, c) : op.Kind is >= 40 and <= 42 ? "Component" + "XYZW"[c] : c == 0 ? "InputA" : op.Kind == 39 ? "Phase" : "InputB";
                         var labels = sources.Select(source => source.Label);
@@ -858,6 +869,15 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                     }
                     if (PictureNodeEditor.Has(op.Kind)) PictureEditor(stage, slot, op);
                     else if (ProceduralResourceSchema.PixelMode(op.Kind) is { } mode) ModeChoice(stage, slot, op, mode);
+                    if (op.Kind == ProceduralResourceSchema.MaskKind)
+                    {
+                        for (var lane = 0; lane < 4; ++lane)
+                        {
+                            var to = lane;
+                            Choice(stage, "Component" + "XYZW"[lane], new[] { "X / R", "Y / G", "Z / B", "W / A" }, (int)op.Values[lane],
+                                v => Pixel(slot, x => x with { Values = x.Values.Select((value, i) => i == to ? (float)v : value).ToArray() }));
+                        }
+                    }
                     if (op.Kind == 28) Choice(stage, "Parameter.Channel", new[] { "X / R", "Y / G", "Z / B", "W / A" },
                         (int)op.Values[0], v => Pixel(slot, x => x with { Values = x.Values.Select((value, i) => i == 0 ? (float)v : value).ToArray() }));
                     if (op.Kind == 44) Choice(stage, "Parameter.SpriteCell", new[] { T("SpriteCell.Current"), T("SpriteCell.Next") },
@@ -881,9 +901,10 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 for (var j = 0; j < data.Length; ++j)
                 {
                     var parameter = Model ? ModelParameter(kind, j) : PixelParameter(kind, j);
-                    if (parameter is null || !Model && kind is 28 or 44 or 45 && j == 0 || Model && (j == 15 || j >= 12 && (_rows[index + 1].Modifier!.Flags & 2) == 0)) continue;
+                    if (parameter is null || !Model && kind is 28 or 44 or 45 && j == 0 || !Model && !PictureCards.Uses(r.Operations[index], j) || Model && (j == 15 || j >= 12 && (_rows[index + 1].Modifier!.Flags & 2) == 0)) continue;
                     var component = j;
-                    var label = parameter is null ? T("Value") + " " + j : LocalizationService.Shared.Get(Model ? ProceduralResourceSchema.ParameterLabelKey(true, parameter) : ProceduralResourceSchema.PixelLabelKey((uint)kind, parameter));
+                    var label = parameter is null ? T("Value") + " " + j : Model ? LocalizationService.Shared.Get(ProceduralResourceSchema.ParameterLabelKey(true, parameter))
+                        : LocalizationService.Shared.GetOrDefault(ProceduralResourceSchema.PixelLabelKey((uint)kind, parameter), ProceduralResourceSchema.PixelLabelName((uint)kind, parameter));
                     Number(stage, label, data[j], v =>
                     {
                         if (Model) Modify(slot, x => { var a = (float[])x.Values.Clone(); a[component] = v; return x with { Values = a }; });

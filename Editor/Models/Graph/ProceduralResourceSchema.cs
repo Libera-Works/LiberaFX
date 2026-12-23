@@ -151,7 +151,9 @@ public static class ProceduralResourceSchema
         // 56-58: tiles and shapes (#348), section 5 of the same design.
         "Tiles", "Shape", "PolarUV",
         // 59: light x lerp(1, 1 / the view's exposure, value) (#284). Unchanged where a view has no exposure (CPU preview, render targets).
-        "ExposureCompensation"];
+        "ExposureCompensation",
+        // 60-73: the maths nodes of every graph (#114): their node files name the shared node that gives them name and pins.
+        "Divide", "Clamp", "Remap", "Abs", "Step", "Fraction", "Sin", "Cos", "Dot", "Cross", "Length", "Normalize", "Mask", "Break"];
     public const uint OutputChannelsKind = 46;
     public const uint DistortionRingKind = 47;
     public const uint DepthFadeKind = 48;
@@ -167,6 +169,15 @@ public static class ProceduralResourceSchema
     public const uint ShapeKind = 57;
     public const uint PolarUvKind = 58;
     public const uint ExposureCompensationKind = 59;
+    public const uint DivideKind = 60;
+    public const uint ClampKind = 61;
+    public const uint RemapKind = 62;
+    public const uint StepKind = 64;
+    public const uint DotKind = 68;
+    public const uint CrossKind = 69;
+    public const uint LengthKind = 70;
+    public const uint NormalizeKind = 71;
+    public const uint MaskKind = 72;
 
     /// <summary>The choices of a kind that has a list: the node's parameter and its values, in the order of <see cref="ProceduralPixelOperation.Mode"/>.</summary>
     public static (string Parameter, string[] Names)? PixelMode(uint kind) => kind switch
@@ -181,6 +192,7 @@ public static class ProceduralResourceSchema
         TilesKind => ("tiles", ["hexagons", "bricks", "triangles", "rhombuses", "sphere"]),
         ShapeKind => ("shape", ["polygon", "star"]),
         PolarUvKind => ("surface", ["flat", "sphere"]),
+        DotKind or LengthKind or NormalizeKind => ("components", ["2", "3", "4"]),
         _ => null
     };
     /// <summary>The compiler's Output Channels operation: a fixed stage id, distinct from every authored one.</summary>
@@ -194,22 +206,22 @@ public static class ProceduralResourceSchema
     /// <summary>Pixel operations that sample one of the material's texture slots (values[0]).</summary>
     public static bool SamplesTexture(uint kind) => kind is 30 or 43;
     public static bool IsPixelSource(uint kind) => kind is 0 or 1 or 2 or >= 33 and <= 38 or 45 or OutputChannelsKind or LodFadeKind;
-    public static bool IsPixelBinary(uint kind) => kind is 16 or >= 17 and <= 22 or 29 or >= 39 and <= 42 or NoiseKind or CurlNoiseKind or TilesKind or PolarUvKind;
-    public static int PixelInputCount(uint kind) => IsPixelSource(kind) ? 0 : kind == 42 ? 4 : kind is 41 or DisplaceKind ? 3 : IsPixelBinary(kind) ? 2 : 1;
+    public static bool IsPixelBinary(uint kind) => kind is 16 or >= 17 and <= 22 or 29 or >= 39 and <= 42 or NoiseKind or CurlNoiseKind or TilesKind or PolarUvKind or DivideKind or StepKind or DotKind or CrossKind;
+    public static int PixelInputCount(uint kind) => IsPixelSource(kind) ? 0 : kind == 42 ? 4 : kind is 41 or DisplaceKind or ClampKind ? 3 : IsPixelBinary(kind) ? 2 : 1;
     // Compose3/4 retain the 64-byte native ABI: values[0/1] hold Z/W source registers.
     /// <summary>The row that an input reads, counted from 1; 0: none.</summary>
     public static uint PixelInput(ProceduralPixelOperation op, int component) => PixelSource.Row(PixelWire(op, component));
     /// <summary>The row and its output that an input reads (<see cref="PixelSource"/>).</summary>
     public static uint PixelWire(ProceduralPixelOperation op, int component) => component switch
     {
-        0 => op.InputA, 1 => op.InputB, 2 when op.Kind == DisplaceKind => op.InputC, 2 or 3 => (uint)op.Values[component - 2],
+        0 => op.InputA, 1 => op.InputB, 2 when op.Kind is DisplaceKind or ClampKind => op.InputC, 2 or 3 => (uint)op.Values[component - 2],
         _ => throw new ArgumentOutOfRangeException(nameof(component))
     };
     public static ProceduralPixelOperation WithPixelInput(ProceduralPixelOperation op, int component, uint source)
     {
         if (component == 0) return op with { InputA = source };
         if (component == 1) return op with { InputB = source };
-        if (component == 2 && op.Kind == DisplaceKind) return op with { InputC = source };
+        if (component == 2 && op.Kind is DisplaceKind or ClampKind) return op with { InputC = source };
         if (component is < 2 or > 3) throw new ArgumentOutOfRangeException(nameof(component));
         var values = (float[])op.Values.Clone(); values[component - 2] = source;
         return op with { Values = values };
@@ -287,6 +299,10 @@ public static class ProceduralResourceSchema
             case TilesKind: p[0] = p[1] = 8; p[2] = .5f; p[4] = .08f; p[5] = .04f; break;
             case ShapeKind: p[0] = p[1] = .5f; p[2] = .4f; p[4] = 5; p[5] = .45f; p[9] = .08f; break;
             case PolarUvKind: p[0] = p[1] = .5f; p[2] = 2; break;
+            case DivideKind: p[0] = 1; break;
+            case ClampKind: p[1] = 1; break;
+            case RemapKind: p[1] = p[3] = 1; break;
+            case MaskKind: (p[1], p[2], p[3]) = (1, 2, 3); break;
         }
         var name = "Parameter";
         if (kind == 38 && existing is not null)
@@ -460,6 +476,7 @@ public static class ProceduralResourceSchema
                 op.Kind == TilesKind && (op.Values[0] < 1 || op.Values[1] < 1 || op.Values[2] is < 0 or > 1 || op.Values[3] is not (0 or 1) || op.Values[4] < 0 || op.Values[5] < 0) ||
                 op.Kind == ShapeKind && (op.Values[2] <= 0 || op.Values[4] is < 3 or > 256 || op.Values[4] != MathF.Floor(op.Values[4]) ||
                     op.Values[5] is <= 0 or > 1 || op.Values[6] is < 0 or > 1 || op.Values[8] < 0 || op.Values[9] < 0) ||
+                op.Kind == MaskKind && op.Values.Take(4).Any(lane => lane is not (0 or 1 or 2 or 3)) ||
                 op.Kind == 28 && (op.Values[0] is < 0 or > 3 || op.Values[0] != MathF.Floor(op.Values[0])) ||
                 SamplesTexture(op.Kind) && (op.Values[0] is < 0 or > 3 || op.Values[0] != MathF.Floor(op.Values[0])) ||
                 op.Kind == 44 && op.Values[0] is not (0 or 1) ||
@@ -516,6 +533,10 @@ public static class ProceduralResourceSchema
         GraphNodeDefinition.Find(new("Image" + PixelNames[kind]))?.Parameters.FirstOrDefault(parameter => parameter.Id == ProceduralGraph.ParameterId(name))?.DisplayNameKey
         ?? ParameterLabelKey(false, name);
 
+    /// <summary>The label where <see cref="PixelLabelKey"/> has no text: the name in the node file, as every graph shows it.</summary>
+    public static string PixelLabelName(uint kind, string name) =>
+        GraphNodeDefinition.Find(new("Image" + PixelNames[kind]))?.Parameters.FirstOrDefault(parameter => parameter.Id == ProceduralGraph.ParameterId(name))?.Name ?? name;
+
     public static string? PixelParameterName(int kind, int index)
     {
         string?[] names = kind switch
@@ -537,7 +558,9 @@ public static class ProceduralResourceSchema
             (int)ScrollUvKind => ["TurnsU", "TurnsV", "Seconds"],
             (int)TilesKind => ["ScaleU", "ScaleV", "RowShift", "TileRows", "LineWidth", "Softness"],
             (int)ShapeKind => ["CenterU", "CenterV", "Size", "Angle", "Corners", "Dent", "Roundness", null, "Softness", "LineWidth"],
-            (int)PolarUvKind => ["CenterU", "CenterV", "Scale", "Angle"], (int)ExposureCompensationKind => ["ExposureCompensation"], _ => []
+            (int)PolarUvKind => ["CenterU", "CenterV", "Scale", "Angle"], (int)ExposureCompensationKind => ["ExposureCompensation"],
+            // Those of an input without a wire have its id, as in every graph.
+            (int)DivideKind or (int)StepKind => ["B"], (int)ClampKind => ["B", "C"], (int)RemapKind => ["InLower", "InUpper", "OutLower", "OutUpper"], _ => []
         };
         return index < names.Length ? names[index] : null;
     }

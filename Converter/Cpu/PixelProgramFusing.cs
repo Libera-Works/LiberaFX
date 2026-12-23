@@ -42,7 +42,7 @@ internal static class PixelProgramFusing
         bool Input(int operand) => FromZeroToOne(values, known, operand);
         return step.Saturate || step.Kind switch
         {
-            PixelStepKind.Saturate or PixelStepKind.Checker or PixelStepKind.DepthFade or PixelStepKind.CameraFade or PixelStepKind.Edge => true,
+            PixelStepKind.Saturate or PixelStepKind.Checker or PixelStepKind.DepthFade or PixelStepKind.CameraFade or PixelStepKind.Edge or PixelStepKind.Less => true,
             PixelStepKind.Noise => step.Variant is < 4 or > 7, // the cells also give places
             PixelStepKind.Multiply or PixelStepKind.Min or PixelStepKind.Max => Input(step.A) && Input(step.B),
             PixelStepKind.Subtract => Is(Fixed(values, step.A), 1) && Input(step.B),

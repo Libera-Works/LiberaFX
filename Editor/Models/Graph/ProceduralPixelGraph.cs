@@ -17,6 +17,7 @@ public static class ProceduralPixelGraph
     private const string Lanes = "rgba";
     private const double RowHeight = 280;
     private const string ComposeInputs = "xyzw";
+    private const string ChannelsParameter = "channels", ChannelNames = "xyzw";
     private static readonly Guid ResultStage = new("89e9b18d-9ea2-48c0-bb26-a890000000ff");
     // Particle Param's values 0-3, 4-7 and 8-11, which the compiler sets between its passes.
     private static readonly string[] ParticleParamBlocks = ["source", "lanes", "laneComponents"];
@@ -340,6 +341,13 @@ public static class ProceduralPixelGraph
                 Read(node.Parameters, definition, ParticleParamBlocks[block]).EnumerateArray().Select(value => value.GetSingle())
                     .ToArray().CopyTo(values, block * 4);
         if (kind == ProceduralResourceSchema.DisplaceKind) values[2] = ProceduralResourceSchema.MapMiddle;
+        if (kind == ProceduralResourceSchema.MaskKind)
+        {
+            var channels = Read(node.Parameters, definition, ChannelsParameter).GetString()!;
+            if (channels.Length != 4 || channels.Any(channel => !ChannelNames.Contains(channel)))
+                throw new InvalidDataException($"'{node.Name}': the channels must be four of x, y, z and w, not '{channels}'.");
+            for (var lane = 0; lane < 4; lane++) values[lane] = ChannelNames.IndexOf(channels[lane]);
+        }
         return new()
         {
             Curve = kind == ProceduralResourceSchema.CurveKind ? CurveParameter.Parse(Read(node.Parameters, definition, "curve")) : null,
@@ -394,6 +402,7 @@ public static class ProceduralPixelGraph
             for (var block = 0; block < ParticleParamBlocks.Length; block++)
                 result.Add(Value(ParticleParamBlocks[block], "vector4", op.Values.Skip(block * 4).Take(4).ToArray()));
         }
+        if (op.Kind == ProceduralResourceSchema.MaskKind) result.Add(Value(ChannelsParameter, "string", Channels(op)));
         if (op.Kind == ProceduralResourceSchema.CurveKind) result.Add(new("curve", CurveParameter.Type, op.Curve!.ToJson()));
         if (op.Keys is { Length: > 0 } keys) result.Add(new("keys", ColorKeysParameter.Type, ColorKeysParameter.ToJson(keys)));
         if (ProceduralResourceSchema.PixelMode(op.Kind) is { } mode && (op.Kind != ProceduralResourceSchema.ColorRampKind || op.Mode != 0)) result.Add(Value(mode.Parameter, "string", mode.Names[op.Mode]));
@@ -402,6 +411,9 @@ public static class ProceduralPixelGraph
         if (ProceduralGraph.ExposedValue(definition.Kind, op.Exposed) is { } exposed) result.Add(exposed);
         return result.ToArray();
     }
+
+    /// <summary>Which channel each channel of a Mask reads, such as "zyxw".</summary>
+    public static string Channels(ProceduralPixelOperation op) => string.Concat(op.Values.Take(4).Select(lane => ChannelNames[(int)lane]));
 
     // A seed is 32 bits without a sign; node values are signed whole numbers.
     private static uint Seed(JsonElement value) => unchecked((uint)value.GetInt32());

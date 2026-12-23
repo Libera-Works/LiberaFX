@@ -124,8 +124,11 @@ cache key. The code is written for "an owner with a card graph", not for texture
   usable in the new place. Where a name of #114 is an existing node (Append is Compose, Split is Break, Swizzle is Mask),
   the node keeps its name and the search finds both words. Missing ones (Remap as a node) are added for **every** graph.
   **Built so far in the graph of a picture:** Constant, Add, Subtract, Multiply, Lerp, Saturate, Power, Min, Max, Smoothstep, Invert,
-  Channel, and Compose for 2, 3 and 4 values. Not yet: Divide, Clamp, Remap, Abs, Step, Fract, Sin, Cos, Dot, Cross, Length,
-  Normalize, Swizzle, Split, and Graph Groups.
+  Channel, Compose for 2, 3 and 4 values, Divide, Clamp, Remap, Abs, Step, Fraction, Sin, Cos, Dot, Cross, Length, Normalize,
+  Mask and Break. Not yet: Graph Groups, and Remap as a node of the other graphs. The node file of the later ones names the
+  node that it is in the other graphs (`"sharedNode"`): the name, the pins' names, the values and their defaults come from there.
+  They are made of the operations that a pixel program had, none was added: a Length of 4 channels is 5 steps, a Dot of 4
+  is 5, a Cross 7 and a Normalize 6 or 7. A step has no limit inside, so Length needs no scaling for large vectors.
 - **Types:** Float, Vector 2, 3, 4 and Color, with the rules that other graphs use. Today every value is four numbers;
   with types, wrong wires are refused and the preview knows what to draw. Any value joined to Result is shown as
   it is today: one number fills RGB.

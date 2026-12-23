@@ -458,7 +458,7 @@ def main():
     args = parser.parse_args()
     target = args.site
     use_assets(args.assets.resolve())
-    nodes = [load(path) for path in sorted((ASSETS / "Nodes").glob("*.json"))]
+    nodes = AVAILABILITY.node_files()
     nodes = [node for node in nodes if not (node["namespace"] == "LiberaFx" and
                                            (node["kind"].startswith(INTERNAL_PREFIXES) or node["kind"] in INTERNAL_KINDS))]
     assert nodes and len(nodes) == len({node["kind"] for node in nodes})

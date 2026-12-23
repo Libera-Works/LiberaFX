@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000044",
+  "namespace": "LiberaFx",
+  "kind": "ImageDot",
+  "sharedNode": "DotVector2",
+  "name": "Image Dot",
+  "displayNameKey": "Editor.Node.Dot",
+  "descriptionKey": "Procedural.PixelDesc.Dot",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/Dot",
+  "calculation": true,
+  "inputPorts": [
+    {"id": "a", "portType": "FloatX4"},
+    {"id": "b", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "portType": "FloatX4", "singleValue": "always"}
+  ],
+  "parameters": [
+    {"id": "components", "name": "Channels used", "displayNameKey": "Procedural.Parameter.Components", "type": "string", "defaultValue": "2", "editor": {"kind": "choices", "choices": [{"value": "2", "name": "2 (X, Y)"}, {"value": "3", "name": "3 (X, Y, Z)"}, {"value": "4", "name": "4 (X, Y, Z, W)"}]}}
+  ]
+}
