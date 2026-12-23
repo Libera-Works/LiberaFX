@@ -101,6 +101,15 @@ namespace LiberaFx.Unity.Editor
             yield return null;
             Require(read == "level on tint place frame numbers type name", "Each type, another type and no such name: " + read);
             Require(!kept.TryGetProperty("levelOut", out float _), "Nothing after the handler has returned.");
+            var old = kept; // the handler keeps the next event too
+            var later = "";
+            effect.SignalReceived += item =>
+            {
+                if (item.Name == "Pong") later += (old.TryGetProperty("levelOut", out float _) ? "old " : "") + (Number(item, "levelOut") == 2.5f ? "new" : "");
+            };
+            effect.SendSignal("Ping");
+            yield return null;
+            Require(later == "new" && !ReferenceEquals(old, kept), "An old event reads nothing in a later handler, and SignalReceived reads the new one: " + later);
         }
 
         static IEnumerator<object> StopsAndRestarts()

@@ -88,10 +88,12 @@ func reads_every_type() -> void:
 	var frame := Transform3D(Basis(Vector3.UP, PI / 2).scaled(Vector3(1, 2, 3)), Vector3(4, 5, 6))
 	var names := ["levelOut", "onOut", "tintOut", "placeOut", "frameOut", "Nope"]
 	var late := ["not called"]
+	var kept: Array = []
 	seen.clear()
 	if not play(effect):
 		return
 	effect.bind_signal("Pong", func(event: RefCounted) -> void:
+		kept.append(event)
 		for property: String in names:
 			seen.append(event.get_property(property))
 		await process_frame
@@ -110,6 +112,13 @@ func reads_every_type() -> void:
 	await process_frame
 	await process_frame
 	check(late[0] == null, "nothing after an await: %s" % [late])
+	var later: Array = []
+	effect.signal_received.connect(func(event: RefCounted) -> void:
+		if event.name == "Pong":
+			later.append_array([kept[0].get_property("levelOut"), event.get_property("levelOut")]))
+	effect.send_signal("Ping")
+	step(effect)
+	check(kept.size() == 2 and later == [null, 2.5], "an old event reads nothing in a later handler, and signal_received reads the new one: %s" % [later])
 	effect.free()
 
 
