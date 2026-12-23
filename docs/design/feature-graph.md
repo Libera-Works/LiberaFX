@@ -650,11 +650,11 @@ Finish and Finish(seconds) in Core, the C ABI and the engines, the longest lifet
 
 - Depends on: `finish`, `game-api`
 - Used by: nothing
-- Files: `docs/design/clips.md`, `docs/site/animations-and-cutscenes.md`, `docs/site/ja/animations-and-cutscenes.md`, `Plugins/Godot/src/Player/LiberaFxGodotPlayerClip.cpp`, `Plugins/Godot/Tests/clip_smoke.gd`, `Plugins/Unity/Runtime/Timeline/*`, `Plugins/Unity/Editor/Tests/Host/LiberaClipVerification.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Animation/*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Animation/*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaClipTest*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Sequencer/*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Sequencer/*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Sequencer/*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaSequencerTest*`
+- Files: `docs/design/clips.md`, `docs/site/animations-and-cutscenes.md`, `docs/site/ja/animations-and-cutscenes.md`, `Plugins/Godot/src/Player/LiberaFxGodotPlayerClip.cpp`, `Plugins/Godot/Tests/clip_smoke.gd`, `Plugins/Unity/Runtime/Timeline/*`, `Plugins/Unity/Editor/Tests/Host/LiberaClipVerification.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Animation/*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Animation/*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaClip*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Sequencer/*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Sequencer/*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Sequencer/*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaSequencerTest*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Engine | Unreal | `Libera.Runtime.Clips` (smoke), `Libera.Runtime.ClipFrame`, `Libera.Runtime.SequencerTrack` |
+| Engine | Unreal | `Libera.Runtime.Clips` (smoke), `Libera.Runtime.ClipCases`, `Libera.Runtime.ClipFrame`, `Libera.Runtime.ClipPlayInEditor`, `Libera.Runtime.SequencerTrack` |
 | Engine | Godot | `clip_smoke` (smoke) |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaClipVerification.Run` (smoke) |
 
