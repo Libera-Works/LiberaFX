@@ -70,7 +70,7 @@ title: 標準ノード図鑑
   - [プロシージャル (74)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (13)](#family-group-topology)
-- [標準 Group モジュール (44)](#standard-modules)
+- [標準 Group モジュール (45)](#standard-modules)
 
 <span id="category-control"></span>
 ## 実行フローと寿命
@@ -128,7 +128,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Value `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル、CPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-effectage"></span>
 #### エフェクト経過時間
@@ -3390,7 +3390,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Emitter 行列 `matrix`: `Matrix`, 差分行列 `deltaMatrix`: `Matrix`, エフェクト時間 `time`: `Float`, シード `seed`: `Float`, 放出率 `rate`: `Float`, 最大数 `capacity`: `Float`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU カーネル
 
 <span id="node-cpuparticleid"></span>
 #### パーティクル ID
@@ -6630,5 +6630,16 @@ Render Graph のモジュールです。描く Position をカメラの方へ Of
 - **出力:** Position（Vector3）。
 - **フェーズ:** Render Graph
 - **単位:** 距離は m、レートは 1 秒あたり。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### 波形
+
+時間とともに揺れる値を出します。サイン、三角、矩形、のこぎりの形に、振幅を掛けてオフセットを足します。0 から 1 の値にするには、両方を 0.5 にします。Time に線がないときは、エフェクトの時間を使います。パーティクルの一生に合わせた波には、「パーティクルの経過時間」をつなぎます。
+
+- **入力:** Time（既定値：エフェクトの時間）、Frequency、Phase、Amplitude、Offset。Shape は設定です。
+- **出力:** Value：形 × Amplitude + Offset。どの形も −1 から 1 まで動きます。
+- **フェーズ:** どのグラフでも、GPU カーネルでも使用可
+- **単位:** Time は秒、Frequency は 1 秒あたりの波の数、Phase は周（1 で 1 つの波）。
 - **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。

@@ -70,7 +70,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
   - [Procedural (74)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (13)](#family-group-topology)
-- [Standard Group Modules (44)](#standard-modules)
+- [Standard Group Modules (45)](#standard-modules)
 
 <span id="category-control"></span>
 ## Flow and lifecycle
@@ -128,7 +128,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel, CPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-effectage"></span>
 #### Effect Age
@@ -3390,7 +3390,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Emitter Matrix `matrix`: `Matrix`, Delta Matrix `deltaMatrix`: `Matrix`, Effect Time `time`: `Float`, Seed `seed`: `Float`, Rate `rate`: `Float`, Capacity `capacity`: `Float`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU kernel
 
 <span id="node-cpuparticleid"></span>
 #### Particle ID
@@ -6630,5 +6630,16 @@ A Render Graph module: moves the drawn Position toward the camera by Offset metr
 - **Outputs:** Position (Vector3).
 - **Phase:** Render Graph
 - **Units:** Distances in metres; rates per second.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Wave
+
+A value that swings over time: Sine, Triangle, Square or Saw, times Amplitude, plus Offset. For a value from 0 to 1, set both to 0.5. Without a wire, Time is the time of the effect; wire Particle Age for a wave over a particle's life.
+
+- **Inputs:** Time (default: the time of the effect), Frequency, Phase, Amplitude, Offset. Shape is a setting.
+- **Outputs:** Value: Shape × Amplitude + Offset. Every shape goes from −1 to 1.
+- **Phase:** Any graph and GPU kernels
+- **Units:** Time in seconds; Frequency in waves per second; Phase in turns (1 is a whole wave).
 - **State:** Stateless. No hidden particle state, scheduler, or random seed.
 - **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.

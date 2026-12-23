@@ -718,5 +718,19 @@
     "backendKey": "Modules.Backend.GenericPortable",
     "keywords": ["camera", "offset", "toward camera", "depth", "カメラ", "オフセット", "手前"],
     "parameters": []
+  },
+  {
+    "id": "29000000-0000-4000-8000-00000000002a",
+    "nameKey": "Modules.Wave.Name",
+    "descriptionKey": "Modules.Wave.Description",
+    "categoryKey": "Modules.Category.Curves",
+    "phaseKey": "Modules.Phase.AnyGraph",
+    "unitsKey": "Modules.Units.Wave",
+    "inputsKey": "Modules.Inputs.Wave",
+    "outputsKey": "Modules.Outputs.Wave",
+    "stateKey": "Modules.State.Stateless",
+    "backendKey": "Modules.Backend.GenericPortable",
+    "keywords": ["wave", "sine", "triangle", "square", "saw", "sawtooth", "oscillate", "oscillator", "lfo", "pulse", "blink", "波", "波形", "サイン", "三角", "矩形", "のこぎり", "揺れ", "点滅"],
+    "parameters": []
   }
 ]

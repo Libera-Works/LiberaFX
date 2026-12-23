@@ -1893,6 +1893,11 @@ internal static class Program
             if (args.Length == 2) GpuKernelGroupTests.Capture(args[1]); else GpuKernelGroupTests.Run();
             return;
         }
+        if (args is ["--wave"])
+        {
+            WaveGroupTests.Run();
+            return;
+        }
         if (args is ["--group-places"])
         {
             GroupPlacesTests.Run();

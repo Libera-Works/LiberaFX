@@ -227,5 +227,15 @@
   "Modules.CameraOffset.Name": "カメラ方向へずらす",
   "Modules.CameraOffset.Description": "Render Graph のモジュールです。描く Position をカメラの方へ Offset m ずらします（メッシュの手前に出す光、壁にめり込まないスプライト）。シミュレーションは変わりません。",
   "Modules.Inputs.CameraOffset": "Position（ワールドのエフェクト空間）、Offset（m）。",
-  "Modules.Outputs.CameraOffset": "Position（Vector3）。"
+  "Modules.Outputs.CameraOffset": "Position（Vector3）。",
+  "Modules.Wave.Name": "波形",
+  "Modules.Wave.Description": "時間とともに揺れる値を出します。サイン、三角、矩形、のこぎりの形に、振幅を掛けてオフセットを足します。0 から 1 の値にするには、両方を 0.5 にします。Time に線がないときは、エフェクトの時間を使います。パーティクルの一生に合わせた波には、「パーティクルの経過時間」をつなぎます。",
+  "Modules.Phase.AnyGraph": "どのグラフでも、GPU カーネルでも使用可",
+  "Modules.Units.Wave": "Time は秒、Frequency は 1 秒あたりの波の数、Phase は周（1 で 1 つの波）。",
+  "Modules.Inputs.Wave": "Time（既定値：エフェクトの時間）、Frequency、Phase、Amplitude、Offset。Shape は設定です。",
+  "Modules.Outputs.Wave": "Value：形 × Amplitude + Offset。どの形も −1 から 1 まで動きます。",
+  "Modules.Wave.Shape.Sine": "サイン",
+  "Modules.Wave.Shape.Triangle": "三角",
+  "Modules.Wave.Shape.Square": "矩形",
+  "Modules.Wave.Shape.Saw": "のこぎり"
 }

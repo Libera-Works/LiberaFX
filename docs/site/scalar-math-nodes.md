@@ -36,6 +36,29 @@ Choose one of the 31 curves in **Type** to shape how an animation starts, accele
 - **InOut** (green): smooth at both ends — good for looping or camera/position transitions.
 - **Back** and **Elastic** overshoot outside `[0, 1]` (pulling back before `0` or springing past `1`); **Bounce** rebounds at the end.
 
+## Wave {#wave}
+
+**Wave** gives a value that swings over time: a blinking light, a pulse of the size, a sway. It is a [Graph Group](groups.md) that comes with LIBERA FX. Find it in the node search; it works in every graph, also in the [kernels of a GPU particle](gpu-particles.md#gpu-graph-groups). **Shape** picks the form:
+
+| Shape | One wave, from −1 to 1 |
+|---|---|
+| Sine | Starts at 0 and rises, smooth all the way |
+| Triangle | Starts at 0 and rises, in straight lines |
+| Square | 1 in the first half, −1 in the second |
+| Saw | Rises from −1 to 1, then jumps back |
+
+The result is the shape × **Amplitude** + **Offset**. For a value between 0 and 1, set both to 0.5.
+
+- **Frequency** is the number of waves per second. A negative one runs the wave backwards.
+- **Phase** moves the start, in turns: 0.25 starts a quarter into the wave, and 1 is a whole wave. Wire a random number from 0 to 1 to give every particle its own start.
+- **Time** is the time of the effect while nothing is wired to it, so all particles swing together. Wire **Particle Age** for a wave over each particle's life, or a distance for a wave along it.
+
+Only the chosen shape is in the finished effect, so the others cost nothing. To make a shape of your own, copy the group to your project library and change the copy.
+
+**When the frequency changes while the effect plays, the wave jumps**, because the new frequency counts for the whole time so far. For a smooth change, add up *frequency × delta time* yourself, wire that to **Time** and leave **Frequency** at 1.
+
+After a long time, a Float holds the time less exactly: in steps of about 1/4,000 second after one hour and 1/128 second after a day. A wave of a few turns per second still looks smooth after an hour. For an effect that plays for days, use the particle's age.
+
 ## Fast math nodes (FSin, FCos, FTan, FExp, FLog, FAtan2, FPow)
 
 The **F** in these names means **Fast**: less accurate, still deterministic, and faster than the node without the F. Each one computes the same thing as Sin, Cos, Tan, Exponential, Log, ATan2 or Pow.

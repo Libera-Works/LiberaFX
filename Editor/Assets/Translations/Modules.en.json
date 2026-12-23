@@ -227,5 +227,15 @@
   "Modules.CameraOffset.Name": "Camera Offset",
   "Modules.CameraOffset.Description": "A Render Graph module: moves the drawn Position toward the camera by Offset metres (a glow in front of a mesh, sprites that do not cut into walls). The simulation is not changed.",
   "Modules.Inputs.CameraOffset": "Position (world effect space), Offset (m).",
-  "Modules.Outputs.CameraOffset": "Position (Vector3)."
+  "Modules.Outputs.CameraOffset": "Position (Vector3).",
+  "Modules.Wave.Name": "Wave",
+  "Modules.Wave.Description": "A value that swings over time: Sine, Triangle, Square or Saw, times Amplitude, plus Offset. For a value from 0 to 1, set both to 0.5. Without a wire, Time is the time of the effect; wire Particle Age for a wave over a particle's life.",
+  "Modules.Phase.AnyGraph": "Any graph and GPU kernels",
+  "Modules.Units.Wave": "Time in seconds; Frequency in waves per second; Phase in turns (1 is a whole wave).",
+  "Modules.Inputs.Wave": "Time (default: the time of the effect), Frequency, Phase, Amplitude, Offset. Shape is a setting.",
+  "Modules.Outputs.Wave": "Value: Shape × Amplitude + Offset. Every shape goes from −1 to 1.",
+  "Modules.Wave.Shape.Sine": "Sine",
+  "Modules.Wave.Shape.Triangle": "Triangle",
+  "Modules.Wave.Shape.Square": "Square",
+  "Modules.Wave.Shape.Saw": "Saw"
 }

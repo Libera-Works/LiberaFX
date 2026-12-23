@@ -110,6 +110,11 @@ public static partial class CpuParticleModuleLibrary
             asset = new GroupAsset(GroupAssetLibrary.CurrentFormatVersion, id, "World GPU Particle", 1, true, CreateWorldGpuParticle()) { Origin = GroupAssetOrigin.Standard };
             return true;
         }
+        if (id == WaveId)
+        {
+            asset = new GroupAsset(GroupAssetLibrary.CurrentFormatVersion, id, "Wave", 1, true, CreateWave()) { Origin = GroupAssetOrigin.Standard };
+            return true;
+        }
         return TryCreateCommon(id, out asset);
     }
 
@@ -519,6 +524,14 @@ public static partial class CpuParticleModuleLibrary
             _nodes[^1] = _nodes[^1] with { X = 40, Y = _inY };
             _inY += 140;
             if (setting) ExposeSetting(id, name);
+            return id;
+        }
+
+        /// <summary>A choice that is set on each use and has no pin.</summary>
+        public Guid Setting(string name, Guid enumType)
+        {
+            var id = Node(GraphEnumBranchSchema.ValueKind(enumType), name, ("value", GraphEnumBranchSchema.EnumPortType(enumType), 0));
+            ExposeSetting(id, name);
             return id;
         }
 

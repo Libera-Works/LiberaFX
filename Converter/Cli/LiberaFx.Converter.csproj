@@ -225,6 +225,7 @@
     <Compile Include="..\..\Editor\Services\Assets\BillboardGraphLibrary.cs" Link="Services\BillboardGraphLibrary.cs" />
     <Compile Include="..\..\Editor\Services\Assets\CpuParticleModuleLibrary.cs" Link="Services\CpuParticleModuleLibrary.cs" />
     <Compile Include="..\..\Editor\Services\Assets\CpuParticleModuleLibrary.Common.cs" Link="Services\CpuParticleModuleLibrary.Common.cs" />
+    <Compile Include="..\..\Editor\Services\Assets\CpuParticleModuleLibrary.Wave.cs" Link="Services\CpuParticleModuleLibrary.Wave.cs" />
     <Compile Include="..\..\Editor\Services\Assets\GroupCompilationResolver.cs" Link="Services\GroupCompilationResolver.cs" />
     <Compile Include="..\..\Editor\Services\Assets\EffectNodeAssets.cs" Link="Services\EffectNodeAssets.cs" />
     <Compile Include="..\..\Editor\Services\Assets\EffectNodeAssets.Expand.cs" Link="Services\EffectNodeAssets.Expand.cs" />
