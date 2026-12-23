@@ -261,11 +261,11 @@ public interface IGpuInstructionHandler : IGpuOperatorChecks
   the node.
 - A handler keeps nothing between calls. It may run on several threads.
 
-**Order.** The converter's order today is: matrices, emitter shapes, Goal, Collide, constraints, orientation, Scalability. Three stages cover
+**Order.** The converter's order today is: matrices, Goal, Collide, constraints, orientation, Scalability. Three stages cover
 the operators in it:
 
 1. project packs, until none of their operators is left;
-2. `Early` (matrices, emitter shapes);
+2. `Early` (matrices);
 3. `Normal` (Goal, Collide);
 4. the converter's own steps (constraints, orientation);
 5. `Late` (Scalability).
@@ -289,7 +289,7 @@ the flow, constraints, the orientation default, and the rows of a Matrix value (
 | #321 | Scalability | lowering | also in GPU Render Graphs |
 | #321 | Decompose, Transform Point, Transform Direction | lowering; Decompose also instruction | matrix rows, several outputs |
 | #321 | F-Curve | instruction | another opcode, table in the constant pool, equal tables shared |
-| #321 | Emitter Box, Sphere, Circle | lowering | readers pointed at another node |
+| #321 | Emitter Box, Sphere, Circle: removed with #192, 2026-12-23 | — | — |
 | #322 | Flow Map, Sample Field, Field Inside, World Field | instruction | resource slots, World Field list |
 | #322 | Scene Depth, Collide | instruction | a slot the converter adds itself |
 | #322 | Point Set Sample, Read, Count | instruction | Point Set list, columns |
@@ -401,9 +401,9 @@ and all handlers of the built-in operators in §4, with their checks. What it ta
 - One handler serves a **group** of operators (Goal's four, the three matrix operators). They share generated ids and values, so
   the order of their nodes in the kernel must be kept. Two handlers would number differently.
 - An instruction handler can also set the **type** (F-Curve is always Float).
-- The matrix operators run before the emitter shapes; a Matrix value's rows come from the builder (`MatrixRows`).
-- The emitter shapes cannot give their last node the authored id: the instructions would get another order. The builder therefore also has
-  `Replace(id, by)`, which points every reader at another node.
+- A Matrix value's rows come from the builder (`MatrixRows`).
+- A handler that does not give its last node the authored id (the formula of a project's pack) uses `Replace(id, by)`, which points every
+  reader at another node.
 - `Validate` is two calls: the node's settings before its input types are checked, its resource after. The order of the messages depends on it. A
   handler also says which settings its nodes may carry at all (`Payload`).
 

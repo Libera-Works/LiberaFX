@@ -6,7 +6,7 @@ public enum TypePolicy
 {
     Literal, Attribute, Uniform, ArithmeticBroadcast, FloatUnary, VectorUnary, Length, Compose, Select, Random, Component,
     NumericUnary, FloatBroadcast, Dot, Cross, Distance, Remap, GradientNoise, FractalNoise, FlowMapSample, ScalarComparison, Identity,
-    ReadById, ReadByIdFound, EmitterShape, FieldSample, WorldField, SceneDepth, SceneCollide,
+    ReadById, ReadByIdFound, FieldSample, WorldField, SceneDepth, SceneCollide,
     PointSetSample, PointSetRead, PointSetCount, Spring, Arrive, ArriveProgress, Scalability, ArriveColor, CollideShape,
     // #182: Decompose Transform (Matrix, or its four Float4 rows once lowered) and Transform Point / Direction (Matrix, Float3).
     Decompose, MatrixTransform,
@@ -171,7 +171,6 @@ public static partial class GpuOperationRegistry
             TypePolicy.Decompose => result is GpuType.Float or GpuType.Float3 or GpuType.Float4 &&
                 (inputs.Count == 1 && inputs[0] == GpuType.Matrix || inputs.Count == 4 && inputs.All(type => type == GpuType.Float4)),
             TypePolicy.MatrixTransform => inputs.Count == 2 && inputs[0] == GpuType.Matrix && inputs[1] == GpuType.Float3,
-            TypePolicy.EmitterShape => inputs.Count == 1 && inputs[0] == d.Inputs[0].DefaultType,
             _ => false
         };
     }

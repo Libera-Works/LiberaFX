@@ -449,7 +449,7 @@ The CPU side stays on the custom node ABI.
 **Handlers of the built-in operators (#321, #322):** converter-internal classes, one per group of operators.
 
 - A **lowering handler** (`GpuLowering.cs`) replaces the nodes of its operators in one kernel: Decompose, Transform Point and Direction;
-  Emitter Box, Sphere and Circle; Goal; Collide Shape; Scalability. Its stage and id prefix stand in `LiberaGpuPack` (`GpuNodePacks.cs`, #320),
+  Goal; Collide Shape; Scalability. Its stage and id prefix stand in `LiberaGpuPack` (`GpuNodePacks.cs`, #320),
   where the built-in pack registers all its handlers. The converter's own
   steps (matrix rows, the Spawn shape, Home and Source Color, constraints, Orientation) run between the stages (`GpuCompiler.Lower`).
 - An **instruction handler** (`GpuInstructionHandlers.cs`) fills the extra words of one instruction: F-Curve, Decompose, Flow Map,

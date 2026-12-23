@@ -54,9 +54,6 @@ public enum GpuOp
     ReadAttributeById = 46,
     ReadParticleFound = 47,
     Ease = 48,
-    EmitterBox = 49,
-    EmitterSphere = 50,
-    EmitterCircle = 51,
     /// <summary>Field Core (#82): value of a declared field at a simulation-space position; the type is the field's.</summary>
     SampleField = 52,
     /// <summary>Field Core (#82): whether a simulation-space position is inside the field's domain.</summary>
@@ -228,12 +225,6 @@ public static partial class GpuOperationRegistry
             [In("y", GpuType.Float, 0), In("x", GpuType.Float, 1)], []),
         Op(GpuOp.FPow, "libera.nodes.gpu/FPow", "FPow", "fpow", 2, 2, TypePolicy.FloatBroadcast,
             [In("a", GpuType.Float, 0), In("b", GpuType.Float, 1)], []),
-        Op(GpuOp.EmitterBox, "libera.nodes.gpu/EmitterBox", "Emitter Box", "emitterbox", 1, 1, TypePolicy.EmitterShape,
-            [In("halfExtents", GpuType.Float3, 1)], [new("result", GpuType.Float3)]),
-        Op(GpuOp.EmitterSphere, "libera.nodes.gpu/EmitterSphere", "Emitter Sphere", "emittersphere", 1, 1, TypePolicy.EmitterShape,
-            [In("radius", GpuType.Float, 1)], [new("result", GpuType.Float3)]),
-        Op(GpuOp.EmitterCircle, "libera.nodes.gpu/EmitterCircle", "Emitter Circle", "emittercircle", 1, 1, TypePolicy.EmitterShape,
-            [In("radius", GpuType.Float, 1)], [new("result", GpuType.Float3)]),
         Op(GpuOp.SampleField, "libera.nodes.gpu/SampleField", "Sample Field", "sampleField", 1, 1, TypePolicy.FieldSample,
             [In("position", GpuType.Float3, 0)], []),
         Op(GpuOp.FieldInside, "libera.nodes.gpu/FieldInside", "Field Inside", "fieldInside", 1, 1, TypePolicy.FieldSample,

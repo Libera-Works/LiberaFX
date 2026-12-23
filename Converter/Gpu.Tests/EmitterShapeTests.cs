@@ -184,30 +184,55 @@ internal static partial class Program
                 .SpawnShape is { Kind: GpuSpawnShapeKind.Box, HalfExtents: [2, 0.5, 3] },
             "Authored shape settings survive GPU IR export and parse roundtrip");
 
-        // The operators' sizes: the number on the node (or its default, 1) acts as the same number on a wire.
-        foreach (var (op, type, size) in new[]
-                 {
-                     (GpuOp.EmitterBox, GpuType.Float3, new[] { 2d, 0.5, 3 }), (GpuOp.EmitterSphere, GpuType.Float, [2d]), (GpuOp.EmitterCircle, GpuType.Float, [2d])
-                 })
+        VerifyLocationModules(starter, center);
+        // The operators that the shapes and these modules replaced (#192): a kernel that still has one says so.
+        foreach (var name in new[] { "EmitterBox", "EmitterSphere", "EmitterCircle" })
+            Check(GpuOperatorNames.TryRead($"{GpuBuiltInPack.Id}/{name}", out var gone, out _) && GpuOperatorNames.IsRemoved(gone) &&
+                GpuOperatorNames.MissingProblem(gone) is var problem && problem.Contains("Emit from Shape") && problem.Contains("Torus Location"),
+                $"{name} is missing, and the message says what to use.");
+    }
+
+    // The Location modules as kernel text: the formula of the CPU modules, written out here with their Sample Indices.
+    private static void VerifyLocationModules(GpuProgram starter, double[] center)
+    {
+        void Same(string module, Dictionary<string, double[]> settings, Func<Func<uint, uint, double>, double[]> expected)
         {
-            double[] Position(double[]? onNode, double[]? onWire)
+            var spawn = GpuDsl.Compile("@Position = emitterPosition;\n" + GpuModuleLibrary.Text(module, settings), "spawn", KernelStage.Spawn);
+            var program = GpuCompiler.Compile(starter with
             {
-                var shape = new GpuNode
-                {
-                    Id = "shape", Op = op, Type = GpuType.Float3, Inputs = [onWire is null ? "" : "size"],
-                    InputDefaults = onNode is null ? null : [onNode.ToList()]
-                };
-                var nodes = new List<GpuNode> { shape };
-                if (onWire is not null) nodes.Add(new() { Id = "size", Op = GpuOp.Constant, Type = type, Value = onWire.ToList() });
-                return EvaluateSpawnPosition(GpuCompiler.Compile(starter with
-                {
-                    Kernels = starter.Kernels.Select(kernel => kernel.Stage == KernelStage.Spawn
-                        ? kernel with { Nodes = nodes, Writes = [new("w", "Position", "shape")] } : kernel).ToList()
-                }), 17, center);
+                Kernels = starter.Kernels.Select(kernel => kernel.Stage == KernelStage.Spawn ? spawn with { Id = kernel.Id } : kernel).ToList()
+            });
+            for (var seed = 1u; seed <= 256; seed++)
+            {
+                var place = EvaluateSpawnPosition(program, seed, center);
+                var wanted = expected((sample, stream) => (Mix(seed ^ Mix(sample + 0x9e3779b9u) ^ Mix(stream + 0x85ebca6bu)) >> 8) * (1d / 16777216));
+                Check(Enumerable.Range(0, 3).All(axis => Math.Abs(place[axis] - center[axis] - wanted[axis]) < 1e-5), $"{module} places particle {seed} as the CPU module does.");
             }
-            Check(Position(size, null).SequenceEqual(Position(null, size)), $"{op} uses the size typed on the node.");
-            Check(Position(null, null).SequenceEqual(Position(null, size.Select(_ => 1d).ToArray())), $"{op} without a size uses its default, 1.");
         }
+        static uint Mix(uint value)
+        {
+            unchecked
+            {
+                value = (value ^ value >> 16) * 0x7feb352du;
+                value = (value ^ value >> 15) * 0x846ca68bu;
+                return value ^ value >> 16;
+            }
+        }
+        foreach (var inner in new[] { 0d, .5, 1 }) // the inside, a thick shell, the surface
+            Same("sphereLocation", new() { ["radius"] = [2], ["innerRadiusRatio"] = [inner] }, random =>
+            {
+                var (z, angle) = (2 * random(0, 0) - 1, random(0, 1) * Math.Tau);
+                var (side, radius) = (Math.Sqrt(1 - z * z), 2 * (inner + (1 - inner) * Math.Cbrt(random(1, 0))));
+                return [Math.Cos(angle) * side * radius, Math.Sin(angle) * side * radius, z * radius];
+            });
+        Same("boxLocation", new() { ["size"] = [4, 1, 6] }, random => [(random(0, 0) - .5) * 4, random(1, 0) - .5, (random(2, 0) - .5) * 6]);
+        foreach (var tube in new[] { .5, 0d }) // a ring, a circle
+            Same("torusLocation", new() { ["majorRadius"] = [2], ["minorRadius"] = [tube] }, random =>
+            {
+                var (ring, around, minor) = (random(0, 0) * Math.Tau, random(1, 0) * Math.Tau, tube * Math.Sqrt(random(2, 0)));
+                var radius = 2 + minor * Math.Cos(around);
+                return [radius * Math.Cos(ring), minor * Math.Sin(around), radius * Math.Sin(ring)];
+            });
     }
 
     private static CompiledGpuProgram CompileShape(GpuProgram program, GpuSpawnShapeSettings shape)
@@ -277,6 +302,8 @@ internal static partial class Program
                 GpuInstructionOpcode.Mul => Binary(a, b, components, (left, right) => left * right),
                 GpuInstructionOpcode.Max => Binary(a, b, components, MathF.Max),
                 GpuInstructionOpcode.Pow => Binary(a, b, components, MathF.Pow),
+                GpuInstructionOpcode.Saturate => Unary(a, components, value => Math.Clamp(value, 0, 1)),
+                GpuInstructionOpcode.Lerp when Read(instruction.C) is var way => [a[0] + (b[0] - a[0]) * way[0]],
                 GpuInstructionOpcode.Sqrt => Unary(a, components, MathF.Sqrt),
                 GpuInstructionOpcode.Sin => Unary(a, components, MathF.Sin),
                 GpuInstructionOpcode.Cos => Unary(a, components, MathF.Cos),

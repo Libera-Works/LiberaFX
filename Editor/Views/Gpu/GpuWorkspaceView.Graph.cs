@@ -417,6 +417,7 @@ public partial class GpuWorkspaceView : UserControl
     private static string MissingOperatorHelp(GpuOp op)
     {
         var name = GpuOperatorNames.FullName(op);
+        if (GpuOperatorNames.IsRemoved(op)) return LocalizationService.Shared.Get("Gpu.MissingOperator.EmitterShape", name);
         return LocalizationService.Shared.Get("Gpu.MissingOperator.Help", name[..name.IndexOf('/')], name);
     }
     private static Button PortButton(string tag)

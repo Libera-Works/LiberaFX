@@ -31,6 +31,7 @@ menu in the GPU kernel editor is UI-phase work, proposed as its own issue.
 | CPU module | GPU |
 | --- | --- |
 | Initialize Particle | Snippet (Spawn). No Mass: GPU particles have no inverse mass. |
+| Sphere, Box, Torus Location | Snippets (Spawn), which add the place to Position; no Normal output. They took over from the kernel operators Emitter Box, Sphere and Circle (#192). The surface of a sphere is Inner Radius Ratio 1, a circle is a torus with Minor Radius 0. |
 | Add Velocity, Add Velocity from Point, Inherit Velocity | Snippets (Spawn). Inherit Velocity uses `emitterDeltaPosition / dt`. |
 | Size / Color / Alpha / Velocity / Rotation over Life, Rotation Rate | Snippets (Update). No Scale Curve or Alpha Curve: add an FCurve in the kernel graph. |
 | Size by Speed, Color by Speed, Limit Velocity, Point Attraction Force | Snippets (Update). |
@@ -44,6 +45,7 @@ The `GpuStandardModules` sample runs one module stack on a CPU row (CPU modules)
 Z: Initialize Particle (random Life 2–3 s, Size Random 0.3, rotation ±45°; #213), Point Attraction Force, Limit Velocity, the
 position step, Velocity over Life, Color over Life (fades), Size over Life and Rotation over Life.
 
+- .NET `Converter/Gpu.Tests`: the places of the Location snippets equal the CPU modules' formula for 256 seeds. No engine test runs them.
 - .NET `--gpu-modules`: every snippet compiles alone, with changed settings and twice in one kernel; the settings are
   named as on the CPU; every #170 module has a snippet or is shared; the sample compiles and the CPU row runs.
 - Engines (`--gpu-modules-fixtures`): after 60 frames, each GPU particle (moved back by the row offset) matches the

@@ -1,8 +1,7 @@
 namespace LiberaFx.Converter.Gpu;
 
 /// <summary>
-/// Emitter shapes as existing typed math and Random operations: the Spawn step's shape setting (a step of the converter) and the
-/// operators Emitter Box, Sphere and Circle (a lowering handler).
+/// Emitter shapes as existing typed math and Random operations: the shape of the Spawn step (a step of the converter).
 /// The authoring JSON remains intact; generated nodes exist only in the compiled snapshot.
 /// </summary>
 public static class GpuEmitterShapeLowering
@@ -53,7 +52,7 @@ public static class GpuEmitterShapeLowering
 
     /// <summary>
     /// The Spawn step's named shape (#192) without its name. <paramref name="bare"/> ("Sphere", "Box" or "Disk", with its size)
-    /// is a formula: the step's own shape setting when it is round, otherwise the shape operators with a scale. Null reads the
+    /// is a formula: the step's own shape setting when it is round, otherwise the formula with a scale. Null reads the
     /// Point Set, or, for the inside of a solid, <paramref name="filled"/>: places on its skin, moved towards its <paramref name="middle"/>. The place is added to the Position the kernel writes, as with a shape setting.
     /// </summary>
     public static GpuProgram LowerNamedShape(GpuProgram program, string? bare = null, float[]? size = null, bool standing = false,
@@ -87,14 +86,14 @@ public static class GpuEmitterShapeLowering
             {
                 // As the node of the CPU particles: a cube root of the way, drawn from the emitter shapes' random numbers.
                 var core = b.Constant(GpuType.Float3, middle![0], middle[1], middle[2]);
-                var draw = b.Component(b.Add(GpuOp.EmitterBox, GpuType.Float3, [b.Constant(GpuType.Float3, .5, 0, 0)]), 0);
+                var draw = b.Component(Box(b, [b.Constant(.5), b.Constant(0), b.Constant(0)], Seed(b)), 0);
                 var way = b.Float(GpuOp.Pow, b.Float(GpuOp.Max, b.Float(GpuOp.Add, draw, b.Constant(.5)), b.Constant(0)), b.Constant(1.0 / 3));
                 offset = b.Vector(GpuOp.Add, core, b.Vector(GpuOp.Mul, b.Vector(GpuOp.Sub, offset, core), b.Vector(GpuOp.Compose, way, way, way)));
             }
         }
         else
         {
-            var place = b.Add(bare == "Sphere" ? GpuOp.EmitterSphere : GpuOp.EmitterCircle, GpuType.Float3, [b.Constant(1)]);
+            var place = bare == "Sphere" ? Sphere(b, b.Constant(1), Seed(b)) : Circle(b, b.Constant(1), Seed(b));
             string Lane(int lane, int side) => b.Float(GpuOp.Mul, b.Component(place, lane), b.Constant(half[side]));
             offset = bare == "Sphere" ? b.Vector(GpuOp.Compose, Lane(0, 0), Lane(1, 1), Lane(2, 2))
                 : standing ? b.Vector(GpuOp.Compose, Lane(0, 0), Lane(1, 2), b.Constant(0))
@@ -108,25 +107,6 @@ public static class GpuEmitterShapeLowering
         var kernels = program.Kernels.ToList();
         kernels[kernelIndex] = kernel with { Nodes = b.Nodes, Writes = writes };
         return program with { Kernels = kernels };
-    }
-
-    internal sealed class Handler : IGpuLoweringHandler
-    {
-        public void Lower(GpuKernelBuilder kernel, IReadOnlyList<GpuNode> nodes)
-        {
-            var seed = Seed(kernel);
-            foreach (var node in nodes)
-            {
-                var size = node.Inputs.Count > 0 ? node.Inputs[0] : "";
-                // The result keeps its generated id: the authored id would give the instructions another order.
-                kernel.Replace(node.Id, node.Op switch
-                {
-                    GpuOp.EmitterBox => Box(kernel, [kernel.Component(size, 0), kernel.Component(size, 1), kernel.Component(size, 2)], seed),
-                    GpuOp.EmitterSphere => Sphere(kernel, size, seed),
-                    _ => Circle(kernel, size, seed)
-                });
-            }
-        }
     }
 
     private static string Seed(GpuKernelBuilder b) =>

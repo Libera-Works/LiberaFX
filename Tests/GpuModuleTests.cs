@@ -28,8 +28,7 @@ internal static class GpuModuleTests
         var program = new Services.Gpu.GpuEditorState().Program;
         foreach (var module in GpuModuleLibrary.Modules)
         {
-            Require(CpuParticleModuleLibrary.CommonModuleIds.Contains(module.CpuModuleId) &&
-                CpuParticleModuleLibrary.TryCreate(module.CpuModuleId, out var cpu), $"{module.Name} mirrors a #170 CPU module.");
+            Require(CpuParticleModuleLibrary.TryCreate(module.CpuModuleId, out var cpu), $"{module.Name} mirrors a CPU standard module.");
             CpuParticleModuleLibrary.TryCreate(module.CpuModuleId, out var asset);
             Require(asset.Name == module.Name, $"{module.Name} has the CPU module's name ({asset.Name}).");
             var cpuSettings = asset.Graph.ExposedItems!.Select(item => item.Name).ToHashSet(StringComparer.Ordinal);

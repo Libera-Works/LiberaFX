@@ -169,6 +169,7 @@
   "Gpu.ApplyProperties": "Apply properties",
   "Gpu.RemoveNode": "Remove node",
   "Gpu.DisconnectInput": "Disconnect input {0}",
+  "Gpu.MissingOperator.EmitterShape": "LIBERA FX no longer has this operator: {0}. Choose a shape of the Attribute Graph at the Spawn step (Emit from Shape). Inside a kernel, use the text of the standard module Sphere Location, Box Location or Torus Location (a circle with Minor Radius 0). The node is kept and saved unchanged; replace it before you export.",
   "Gpu.MissingOperator.Help": "This operator is missing: {1}. Node pack '{0}' is not installed, or does not have it. The node's settings and wires are kept and saved unchanged. Install the pack or replace the node; the effect cannot be exported until then.",
   "Gpu.Input.input": "input",
   "Gpu.WriteSelectedNode": "Write selected node",

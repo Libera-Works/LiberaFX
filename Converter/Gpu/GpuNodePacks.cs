@@ -81,8 +81,6 @@ internal sealed class LiberaGpuPack : IGpuNodePack
     {
         registry.Lower(GpuLoweringStage.Early, "__gpuMatrix_", new GpuMatrixLowering.Handler(),
             GpuOp.DecomposeTransform, GpuOp.TransformPoint, GpuOp.TransformDirection);
-        registry.Lower(GpuLoweringStage.Early, "__gpuShapeNode_", new GpuEmitterShapeLowering.Handler(),
-            GpuOp.EmitterBox, GpuOp.EmitterSphere, GpuOp.EmitterCircle);
         registry.Lower(GpuLoweringStage.Normal, GpuGoalLowering.IdPrefix, new GpuGoalLowering.Handler(),
             GpuOp.Spring, GpuOp.Arrive, GpuOp.ArriveProgress, GpuOp.ArriveColor);
         registry.Lower(GpuLoweringStage.Normal, "__gpuCollide_", new GpuCollideLowering.Handler(), GpuOp.CollideShape);

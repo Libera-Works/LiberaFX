@@ -11,7 +11,7 @@ title: GPU パーティクル制作
 大量のパーティクルを動かすには **GPU パーティクル** を使います。ダブルクリックすると Flow が開き、CPU Particle と同じ **Emission → Spawn → Update → Topology → 描画** の順に編集します。
 
 - **Emission**：CPU Particle と共通のグラフです。[Emission](cpu-particles.md#emission-host-graph) を参照してください。
-- **Spawn / Update**：パーティクルごとの値を計算するカーネルです。カーネルの中では、**Particle Stage Input** が各パーティクルの値を、**Emitter State Input** が `DeltaTime`・`Time`・Emitter の位置と行列を出します。ノード検索（`Space` キー、または右クリックの **GPUノードを追加…**）で、計算ノード・**Ease**（31 種類のカーブ）・**Emitter Box / Sphere / Circle** を追加できます。つないでいない入力は既定値を使います。
+- **Spawn / Update**：パーティクルごとの値を計算するカーネルです。カーネルの中では、**Particle Stage Input** が各パーティクルの値を、**Emitter State Input** が `DeltaTime`・`Time`・Emitter の位置と行列を出します。ノード検索（`Space` キー、または右クリックの **GPUノードを追加…**）で、計算ノードと **Ease**（31 種類のカーブ）を追加できます。つないでいない入力は既定値を使います。
 - **Topology**：パーティクルの ◆ トポロジーを一覧します。**グラフを編集** で [Topology グラフ](particle-topology.md)を開き、トレイル・チェーン・放射でパーティクルをつなぎます。
 - **描画**：**+ 描画 (Renderer) を追加** で **GPU Sprite Renderer**・**GPU Model Renderer**・**GPU Metaball Renderer**・**GPU Ribbon Renderer**・**GPU Decal Renderer**（[デカールのレンダラー](decal-renderer.md#gpu-パーティクル)）を追加できます（CPU Particle と同じ選択肢）。Sprite・Model・Metaball のカードの **グラフを編集** で、その [Render Graph](render-graph.md) が開きます。CPU Particle と同じく、描画のカードごとに GPU Particle のピン（*レンダラー名: Material*、Model のカードには *レンダラー名: Model* も）があります。どの Material ピンにも Engine Material と Procedural Material のどちらもつなげ、Model ピンには Engine Model か Procedural Model をつなぎます。カード自身はマテリアル・モデル・テクスチャの設定を持たず、テクスチャはマテリアルを通してだけ届きます。カードごとの描き方は [GPU のレンダラーとマテリアル](#gpu-renderers-and-materials) を参照してください。Engine Material の入力をグラフの値につなぐと、毎フレーム更新されます。Model や Metaball のカードの **モデルとマテリアル** を押すとレンダラーが選ばれ、インスペクターで設定を選べます。Render Graph の色は、Model ではインスタンスごとのカスタムデータとして、Metaball では生成メッシュの頂点カラーとして渡ります。Ribbon のカードは **インスペクター** を押して ◆ トポロジーを選びます。最初は何も選ばれていません。GPU パーティクルのリボンには、パーティクル上限 1〜65,536 が必要です。トレイルでは「上限 × トレイルの点数」が 2,097,152 以下、近傍・最短経路・伝搬・カスタムトポロジーでは上限 8,192 までです。
 - **ターゲット**：CPU Particle と同じく、描画のカードは Target カードの下に並びます。先頭が **ターゲット: フレームバッファー**（削除でき、ターゲットがなければ何も描きません）、続いて使っている Render Texture スロットです。**+ ターゲットを追加** でフレームバッファーや **Distortion** などのスロットの下にレンダラーを置きます。Target カードごとの **+ 描画 (Renderer) を追加** は、どのターゲットの下でも Sprite・Model・Metaball・Ribbon を出し、Decal はフレームバッファーの下だけに出します。[Render Target](render-targets.md)を参照してください。
@@ -260,7 +260,7 @@ GPU Model Renderer では、Engine Material はどちらの種類のモデルに
 
 | ステージ | GPU のモジュール |
 | --- | --- |
-| Spawn | **Initialize Particle**（Mass はなし）、**Add Velocity**、**Add Velocity from Point**、**Inherit Velocity** |
+| Spawn | **Initialize Particle**（Mass はなし）、**Sphere Location**（Inner Radius Ratio が 0 なら内側、1 なら表面）、**Box Location**、**Torus Location**（Minor Radius を 0 にすると円）、**Add Velocity**、**Add Velocity from Point**、**Inherit Velocity** |
 | Update | **Size / Color / Alpha / Velocity / Rotation over Life**、**Rotation Rate**、**Size by Speed**、**Color by Speed**、**Limit Velocity**、**Point Attraction Force**、**Kill in Sphere**、**Kill in Box** |
 
 たとえば、既定の設定の Initialize Particle：
@@ -274,6 +274,7 @@ let initializeParticle_variation = lerp(1 - 0, 1 + 0, random(@Seed, 1001u));
 ```
 
 * モジュールは、乱数を使うものも含めて、CPU のモジュールと同じ結果になります。同じ Seed で同じ順番に生まれた CPU のパーティクルと、同じ乱数を引くからです（[乱数](#random)を参照）。3 つのエンジンで、サンプルを使って確かめています。
+* **Location** の文は、Position に場所を足します。Position を決める行の後に置いてください。Attribute Graph の形から出すときは、代わりに Spawn ステップで形を選びます。
 * CPU のモジュールのカーブ（**Scale Curve**、**Alpha Curve**）は文に入っていません。カーネルのグラフで FCurve を足してください。
 * **Spawn per Unit Distance** と **Camera Offset** に GPU の文はありません。GPU Particle の Emission グラフと、レンダラーの Render Graph で CPU のモジュールをそのまま使います。
 

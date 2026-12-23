@@ -26,6 +26,13 @@ public sealed record GpuPacketPack([property: JsonPropertyName("id")] string Id,
 public static class GpuOperatorNames
 {
     private const string Prefix = GpuBuiltInPack.Id + "/";
+    private const string EmitterShapes = " It is gone: choose a shape of the Attribute Graph at the Spawn step (Emit from Shape). Inside a kernel, use the text " +
+        "of the standard module Sphere Location, Box Location or Torus Location (a circle with Minor Radius 0).";
+    /// <summary>What to use in place of an operator that the built-in pack once had.</summary>
+    private static readonly Dictionary<string, string> Removed = new(StringComparer.Ordinal)
+    {
+        [Prefix + "EmitterBox"] = EmitterShapes, [Prefix + "EmitterSphere"] = EmitterShapes, [Prefix + "EmitterCircle"] = EmitterShapes // #192
+    };
     /// <summary>Converts projects saved with bare names.</summary>
     public const string ConvertCommand = "python Tools/Convert-GpuOperatorNames.py <project or folder>";
 
@@ -63,6 +70,8 @@ public static class GpuOperatorNames
     public static bool IsMissing(GpuOp op) => FromPacks.Name(op) is { } && ProjectNodePacks.Operator(op) is null;
     /// <summary>Whether the operator is one of a node pack, installed or not, and not a built-in one.</summary>
     public static bool IsFromPack(GpuOp op) => FromPacks.Name(op) is not null;
+    /// <summary>Whether the built-in pack once had the operator.</summary>
+    public static bool IsRemoved(GpuOp op) => FromPacks.Name(op) is { } name && Removed.ContainsKey(name);
     /// <summary>The number of an operator of a pack in this process.</summary>
     internal static GpuOp Number(string name) => FromPacks.Number(name);
     /// <summary>Whether this process has read any such operator: without one, nobody needs to look for them.</summary>
@@ -102,7 +111,7 @@ public static class GpuOperatorNames
         var slash = name?.IndexOf('/') ?? -1;
         problem = slash >= 0
             ? name!.StartsWith(Prefix, StringComparison.Ordinal)
-                ? $"'{name}' is not an operator of pack '{GpuBuiltInPack.Id}'."
+                ? $"'{name}' is not an operator of pack '{GpuBuiltInPack.Id}'.{Removed.GetValueOrDefault(name)}"
                 : ProjectNodePacks.Problem(name)
             : name is not null && Names.Operators.ContainsKey(Prefix + name)
                 ? $"'{name}' has no pack name; this version stores '{Prefix}{name}'. Convert the file: {ConvertCommand}"

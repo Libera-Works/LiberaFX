@@ -169,6 +169,7 @@
   "Gpu.ApplyProperties": "適用",
   "Gpu.RemoveNode": "ノード削除",
   "Gpu.DisconnectInput": "入力 {0} の接続を外す",
+  "Gpu.MissingOperator.EmitterShape": "この演算はなくなりました：{0}。Spawn ステップで Attribute Graph の形を選んでください（Emit from Shape）。カーネルの中では、標準モジュール Sphere Location・Box Location・Torus Location（Minor Radius を 0 にすると円）のテキストを使います。ノードはそのまま残り、保存しても失われません。書き出す前に差し替えてください。",
   "Gpu.MissingOperator.Help": "この演算が見つかりません：{1}。ノードパック「{0}」が入っていないか、パックの中にこの演算がありません。ノードの設定と配線はそのまま残り、保存しても失われません。パックを入れるかノードを差し替えるまで、エフェクトは書き出せません。",
   "Gpu.Input.input": "入力",
   "Gpu.WriteSelectedNode": "選択ノードを出力",

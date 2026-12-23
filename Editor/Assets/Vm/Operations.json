@@ -621,18 +621,6 @@
         "id": "ReadParticleFound"
       },
       {
-        "op": 49,
-        "id": "EmitterBox"
-      },
-      {
-        "op": 50,
-        "id": "EmitterSphere"
-      },
-      {
-        "op": 51,
-        "id": "EmitterCircle"
-      },
-      {
         "op": 60,
         "id": "Spring"
       },

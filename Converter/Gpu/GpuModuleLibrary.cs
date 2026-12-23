@@ -34,6 +34,7 @@ public static class GpuModuleLibrary
     private static GpuModuleParameter C(string key, string name, double r, double g, double b, double a, string description) => new(key, name, GpuType.Float4, [r, g, b, a], description);
     private static Guid Cpu(int n) => Guid.Parse($"29000000-0000-4000-8000-0000000000{n:x2}");
 
+    private const string LocationDifference = "Adds the place to Position; no Normal output.";
     private const string NormalizedAge = "let $age = saturate(@Age / max(@Lifetime, 0.000001));\n";
     // Fade in over the first {fadeIn} of life and out over the last {fadeOut} (fractions of life; 0 = off), as the CPU Envelope.
     private const string Envelope =
@@ -55,6 +56,30 @@ public static class GpuModuleLibrary
             @Color = {color};
             @Rotation = lerp({rotationMin}, {rotationMax}, random(@Seed, 1002u)) * 0.017453292519943295;
             """, true, "Life, size, color and rotation of a new particle.", "No Mass: GPU particles have no inverse mass."),
+        new("sphereLocation", Cpu(0x10), "Sphere Location", KernelStage.Spawn,
+            [F("radius", "Radius", 1, "Sphere radius (m)."), F("innerRadiusRatio", "Inner Radius Ratio", 0, "0 = the whole inside, 1 = only the surface.")],
+            """
+            let $z = 2 * random(@Seed, 0u) - 1;
+            let $angle = random(@Seed, 0u, 1u) * 6.283185307179586;
+            let $side = sqrt(max(1 - $z * $z, 0));
+            let $ratio = lerp(saturate({innerRadiusRatio}), 1, pow(random(@Seed, 1u), 0.3333333333333333));
+            @Position += float3(cos($angle) * $side, sin($angle) * $side, $z) * ($ratio * {radius});
+            """, true, "Moves a new particle to a random place in a sphere or on its surface. Place it after the position is set.", LocationDifference),
+        new("boxLocation", Cpu(0x11), "Box Location", KernelStage.Spawn,
+            [V3("size", "Size", 1, 1, 1, "Full size of the box (m).")],
+            """
+            @Position += float3(random(@Seed, 0u) - 0.5, random(@Seed, 1u) - 0.5, random(@Seed, 2u) - 0.5) * {size};
+            """, true, "Moves a new particle to a random place in a box. Place it after the position is set.", LocationDifference),
+        new("torusLocation", Cpu(0x12), "Torus Location", KernelStage.Spawn,
+            [F("majorRadius", "Major Radius", 1, "Radius of the ring (m)."), F("minorRadius", "Minor Radius", .25, "Radius of the tube (m); 0 = a circle."),
+             F("innerRatio", "Inner Ratio", 0, "0 = the whole tube, 1 = only its surface.")],
+            """
+            let $ring = random(@Seed, 0u) * 6.283185307179586;
+            let $tube = random(@Seed, 1u) * 6.283185307179586;
+            let $minor = lerp(saturate({innerRatio}), 1, sqrt(random(@Seed, 2u))) * {minorRadius};
+            let $radius = {majorRadius} + $minor * cos($tube);
+            @Position += float3($radius * cos($ring), $minor * sin($tube), $radius * sin($ring));
+            """, true, "Moves a new particle to a random place in a ring on the ground, or on a circle (Minor Radius 0). Place it after the position is set.", LocationDifference),
         new("addVelocity", Cpu(0x19), "Add Velocity", KernelStage.Spawn,
             [V3("direction", "Direction", 0, 1, 0, "Axis of the cone."), F("coneAngle", "Cone Angle (deg)", 20, "Half angle of the cone."),
              F("speedMin", "Speed Min", 1, "Slowest speed (m/s)."), F("speedMax", "Speed Max", 2, "Fastest speed (m/s).")],

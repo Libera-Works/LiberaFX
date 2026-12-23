@@ -11,7 +11,7 @@ title: GPU Particle Authoring
 Use **GPU Particle** for large particle fields. Double-click it to open its Flow, which follows the same order as CPU Particle: **Emission → Spawn → Update → Topology → Renderers**.
 
 - **Emission**: the graph shared with CPU Particle. See [Emission](cpu-particles.md#emission-host-graph).
-- **Spawn / Update**: kernels that calculate each particle's values. Inside a kernel, **Particle Stage Input** gives each particle's values and **Emitter State Input** gives `DeltaTime`, `Time`, the emitter position and matrix. Add math, **Ease** (31 curves) and **Emitter Box / Sphere / Circle** with node search (`Space`, or right-click **Add GPU node…**). Unconnected inputs use their default values.
+- **Spawn / Update**: kernels that calculate each particle's values. Inside a kernel, **Particle Stage Input** gives each particle's values and **Emitter State Input** gives `DeltaTime`, `Time`, the emitter position and matrix. Add math and **Ease** (31 curves) with node search (`Space`, or right-click **Add GPU node…**). Unconnected inputs use their default values.
 - **Topology**: lists the particle's ◆ topologies. **Edit Graph** opens its [Topology Graph](particle-topology.md), where Trail, Chain or Radial join the particles.
 - **Renderers**: **+ Add Renderer** adds a **GPU Sprite Renderer**, a **GPU Model Renderer**, a **GPU Metaball Renderer**, a **GPU Ribbon Renderer** or a **GPU Decal Renderer** ([Decal renderer](decal-renderer.md#gpu-particles)), the same choices as CPU Particle. **Edit Graph** on a Sprite, Model or Metaball card opens its [Render Graph](render-graph.md). Each renderer card has its own pins on the GPU Particle, named *renderer: Material* (and *renderer: Model* for a Model card), as on a CPU Particle. Every Material pin takes an Engine Material or a Procedural Material, and the Model pin an Engine Model or a Procedural Model; cards hold no material, model or texture settings of their own, and textures reach them only through the material. What each card does with each kind is in [GPU renderers and materials](#gpu-renderers-and-materials). An Engine Material's inputs wired to graph values update every frame. A Model or Metaball card's **Model and materials** button selects the renderer so you can pick its settings in the Inspector; for Model, the Render Graph color reaches the material as per-instance custom data, while Metaball blends particle colors into vertex colors on the generated surface. Select a Ribbon card's **Inspector** button and pick its ◆ topology; it starts with none. A ribbon of GPU particles needs a Particle capacity of 1 to 65,536; for a Trail, capacity × trail points must be at most 2,097,152, and Spatial, Shortest Path, Neighbor Propagation and Custom Topology allow a capacity of up to 8,192.
 - **Targets**: renderer cards sit under Target cards, as in CPU Particle: **Target: Framebuffer** first (removable; with no targets nothing is drawn), then each Render Texture slot in use. **+ Add Target** adds renderers under the Framebuffer or a slot such as **Distortion**; each Target card's **+ Add Renderer** offers Sprite, Model, Metaball and Ribbon under any Target, and Decal only under the Framebuffer. See [Render Target](render-targets.md).
@@ -284,7 +284,7 @@ The [CPU standard modules](cpu-particles.md#standard-modules) have GPU counterpa
 
 | Stage | GPU module |
 | --- | --- |
-| Spawn | **Initialize Particle** (no Mass), **Add Velocity**, **Add Velocity from Point**, **Inherit Velocity** |
+| Spawn | **Initialize Particle** (no Mass), **Sphere Location** (Inner Radius Ratio 0 = inside, 1 = surface), **Box Location**, **Torus Location** (Minor Radius 0 = a circle), **Add Velocity**, **Add Velocity from Point**, **Inherit Velocity** |
 | Update | **Size / Color / Alpha / Velocity / Rotation over Life**, **Rotation Rate**, **Size by Speed**, **Color by Speed**, **Limit Velocity**, **Point Attraction Force**, **Kill in Sphere**, **Kill in Box** |
 
 For example, Initialize Particle with the defaults:
@@ -298,6 +298,7 @@ let initializeParticle_variation = lerp(1 - 0, 1 + 0, random(@Seed, 1001u));
 ```
 
 * The modules give the same result as the CPU module, random ones included: a GPU particle draws the same random numbers as the CPU particle born in the same order with the same Seed (see [Random numbers](#random)). The three engines check this on the sample.
+* The **Location** texts add their place to Position, so put them after the line that sets it. To emit from any shape of the Attribute Graph, choose it at the [Spawn step](#choose-the-initial-spawn-shape) instead.
 * The texts leave out the CPU modules' curves (**Scale Curve**, **Alpha Curve**): add an FCurve in the kernel graph.
 * **Spawn per Unit Distance** and **Camera Offset** need no GPU text: use the CPU modules in the GPU Particle's Emission graph and in its renderer's Render Graph.
 

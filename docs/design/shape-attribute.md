@@ -7,7 +7,7 @@ Builds on [Point Sets](point-sets-attributes.md), the [geometry plan](geometry-p
 ## In short
 
 - **An emitter has no list of shapes.** Shapes are made in the Attribute Graph. The emitter takes one by name and only chooses how to pick: Points, Surface, Edge or Inside. This is how node graphs for effects have worked for a long time: particles come from geometry. Emitting at one point stays as simple as it is.
-- **Emitter Sphere, Box and Circle are gone as nodes, together with the shape list of a GPU Spawn step** (section 7, step 5). The converter keeps their formulas as the nodes `CpuParticleEmitterRuntime*`, which no menu offers. An older project opens with them as unknown nodes, and the export says what to use. The GPU operators of the same names stay for kernels.
+- **Emitter Sphere, Box and Circle are gone as nodes, together with the shape list of a GPU Spawn step** (section 7, step 5). The converter keeps their formulas as the nodes `CpuParticleEmitterRuntime*`, which no menu offers. An older project opens with them as unknown nodes, and the export says what to use. The GPU operators of the same names are gone too (user, 2026-12-23): a kernel uses the texts of Sphere, Box or Torus Location ([GPU standard modules](gpu-standard-modules.md)).
 - **A Sphere, Box or Circle without modifiers keeps today's formula** inside the converter: no table, no upload, exact inside, same places. The author sees one way only.
 - **A shape made in the Attribute Graph is already there in the first frame.** It is built when the effect is loaded, before the first particle. A burst at time 0 works, on CPU and GPU.
 - **The author sees what a shape can do** (solid, surface, lines, points), never how it is stored.

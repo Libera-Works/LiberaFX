@@ -243,6 +243,22 @@ internal static partial class EmitShapeTests
                 $"{kind}: the export says what to use: {Failure(old)}");
         }
         var gpu = PointSetGpuTests.Graph("@Lifetime = 100;");
+        Require(GpuOperatorNames.TryRead(GpuBuiltInPack.Id + "/EmitterSphere", out var gone, out _), "The name of a removed operator is read.");
+        var kernel = gpu with
+        {
+            Nodes = [.. gpu.Nodes.Select(node =>
+            {
+                if (node.KindDomain != "GpuParticle") return node;
+                var state = GpuParticleEditorService.ReadState(node);
+                return GpuParticleEditorService.WithState(node, state with { Program = state.Program with
+                {
+                    Kernels = [.. state.Program.Kernels.Select(item => item.Stage == KernelStage.Spawn
+                        ? item with { Nodes = [.. item.Nodes, new() { Id = "old", Op = gone, Type = GpuType.Float3 }] } : item)]
+                } });
+            })]
+        };
+        Require(Failure(kernel) is { } old3 && old3.Contains("Spawn step (Emit from Shape)", StringComparison.Ordinal) && old3.Contains("Sphere Location", StringComparison.Ordinal),
+            "A kernel with a removed operator is refused, and the message says what to use: " + Failure(kernel));
         gpu = gpu with
         {
             Nodes = [.. gpu.Nodes.Select(node =>

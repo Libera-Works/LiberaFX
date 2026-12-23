@@ -171,21 +171,6 @@
     { "id": "FAtan2", "typePolicy": "FloatBroadcast", "renderGraph": true, "renderNodes": ["FAtan2"], "inputs": [{ "id": "y", "type": "Float" }, { "id": "x", "type": "Float", "default": 1 }] },
     { "id": "FPow", "typePolicy": "FloatBroadcast", "renderGraph": true, "renderNodes": ["FPow"], "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
     {
-      "id": "EmitterBox", "displayName": "Emitter Box", "typePolicy": "EmitterShape",
-      "inputs": [{ "id": "halfExtents", "type": "Float3", "default": 1 }],
-      "outputs": [{ "id": "result", "type": "Float3" }]
-    },
-    {
-      "id": "EmitterSphere", "displayName": "Emitter Sphere", "typePolicy": "EmitterShape",
-      "inputs": [{ "id": "radius", "type": "Float", "default": 1 }],
-      "outputs": [{ "id": "result", "type": "Float3" }]
-    },
-    {
-      "id": "EmitterCircle", "displayName": "Emitter Circle", "typePolicy": "EmitterShape",
-      "inputs": [{ "id": "radius", "type": "Float", "default": 1 }],
-      "outputs": [{ "id": "result", "type": "Float3" }]
-    },
-    {
       "id": "SampleField", "displayName": "Sample Field", "dslName": "sampleField", "typePolicy": "FieldSample",
       "inputs": [{ "id": "position", "type": "Float3" }],
       "comment": "Field Core (#82): value of a declared field at a simulation-space position; the type is the field's."
