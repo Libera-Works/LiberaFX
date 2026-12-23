@@ -32,6 +32,7 @@ namespace LiberaFx.Unity.Editor
         static int startFrame;
         static string passed;
         static bool capture, chosen;
+        static Camera first;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "scene-depth-verification.txt");
 
         static LiberaSceneDepthVerification() => EditorApplication.playModeStateChanged += Changed;
@@ -132,14 +133,36 @@ namespace LiberaFx.Unity.Editor
                 if (capture)
                 {
                     report += GraphicsSettings.currentRenderPipeline == null ? BuiltInWays() : UrpWays();
-                    foreach (var (effect, _) in effects) effect.Stop();
-                    startFrame = Time.frameCount;
                     passed = report;
-                    EditorApplication.update += CheckEnd;
+                    first = Camera.main;
+                    first.enabled = false;
+                    var second = new GameObject("Second camera").AddComponent<Camera>();
+                    second.transform.SetPositionAndRotation(first.transform.position, first.transform.rotation);
+                    second.tag = "MainCamera";
+                    startFrame = Time.frameCount;
+                    EditorApplication.update += CheckChange;
                     return;
                 }
                 File.WriteAllText(ResultPath, report + "PASS: Unity Scene Depth collision matches Unreal" + "\n");
                 Finish(null);
+            }
+            catch (Exception error) { Finish(error); }
+        }
+
+        // The game shows another main camera while the effects read: the depth comes from that one.
+        static void CheckChange()
+        {
+            Camera.main.Render();
+            if (Time.frameCount < startFrame + 5) return;
+            EditorApplication.update -= CheckChange;
+            try
+            {
+                Require(Camera.main != first && LiberaFxSceneDepth.IsValid && LiberaFxSceneDepth.Describe().Contains("captured " + Camera.main.name + ","),
+                    "The new main camera gives the depth: " + LiberaFxSceneDepth.Describe());
+                Require((first.depthTextureMode & DepthTextureMode.Depth) == 0, "The camera before has its own depth mode again.");
+                foreach (var (effect, _) in effects) effect.Stop();
+                startFrame = Time.frameCount;
+                EditorApplication.update += CheckEnd;
             }
             catch (Exception error) { Finish(error); }
         }

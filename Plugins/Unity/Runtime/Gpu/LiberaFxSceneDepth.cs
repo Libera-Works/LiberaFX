@@ -87,9 +87,11 @@ namespace LiberaFx.Unity
         internal static void Want()
         {
             lastWanted = Time.frameCount;
+            var main = Camera.main;
+            if (automatic && main && main != captured) Release(); // the game shows another main camera now
             if (captured) AskForDepth(true);
-            if (HasSource || !Camera.main) return;
-            Capture(Camera.main);
+            if (HasSource || !main) return;
+            Capture(main);
             automatic = captured;
         }
 
