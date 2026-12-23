@@ -43,6 +43,7 @@ internal static class NodePackHandlerSampleTests
             Use(Path.Combine(sample, "nodes"), sample);
             Require(GraphSnapshot.SameModule(NodePackSampleTests.Load(SampleRegeneration.Bytes(Create())), NodePackSampleTests.Load(File.ReadAllBytes(Path.Combine(source, Effect)))),
                 "The sample's effect is as its generator makes it");
+            Values();
         }
         finally { ProjectNodePacks.Use([], null); }
         Pages(repository, source);
@@ -161,6 +162,33 @@ internal static class NodePackHandlerSampleTests
             Require(text.Contains("```json" + pack[pack.IndexOf("\"assembly\"", StringComparison.Ordinal)..^1] + "```", StringComparison.Ordinal), $"{page} shows the sample's {NodePackFile.FileName}");
             Require(text.Contains(Plain("`dotnet " + BuildArguments + "`"), StringComparison.Ordinal), $"{page} shows the build command");
             Require(text.Contains($"--trust-pack{Id}=<sha256>", StringComparison.Ordinal), $"{page} shows the command");
+        }
+    }
+
+    // What the DLL builds has the value that the page promises: the sum of sin(x), sin(2x), sin(3x) and sin(4x), by the GPU interpreter's own operations in Core.
+    private static void Values()
+    {
+        Require(GpuOperatorNames.TryParse(Id + "/Ripple", out var ripple, out var problem), problem ?? Id);
+        var kernel = GpuDsl.Compile("@Rotation = sin(@Age);", "update", KernelStage.Update);
+        kernel = kernel with { Nodes = [.. kernel.Nodes.Select(node => node.Op == GpuOp.Sin ? node with { Op = ripple } : node)] };
+        var made = NodePackFormula.Expand(GpuSamples.CreateEmitter(1) with { Kernels = [kernel] }).Kernels.Single();
+        var age = made.Nodes.Single(node => node.Op == GpuOp.ReadAttribute).Id;
+        var nodes = made.Nodes.ToDictionary(node => node.Id, StringComparer.Ordinal);
+        List<GpuNode> order = [];
+        void Add(string id)
+        {
+            if (id == age || order.Any(node => node.Id == id)) return;
+            foreach (var input in nodes[id].Inputs) Add(input);
+            order.Add(nodes[id]);
+        }
+        var result = made.Writes.Single(write => write.Attribute == "Rotation").Value;
+        Add(result);
+        Require(order.Count(node => node.Op == GpuOp.Sin) == 4, "Four waves: " + string.Join(", ", order.Select(node => node.Op)));
+        for (var x = -10f; x <= 10f; x += 0.37f)
+        {
+            var value = NodePackCpuTests.Gpu(order, result, [(age, [x])])[0];
+            var expected = Enumerable.Range(1, 4).Sum(wave => Math.Sin(wave * (double)x));
+            Require(Math.Abs(value - expected) < 2e-5, $"Ripple({x}) is {value}, not {expected}");
         }
     }
 

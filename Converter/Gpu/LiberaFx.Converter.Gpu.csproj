@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="LiberaFx.Converter.Gpu.Tests" />
+    <InternalsVisibleTo Include="CommentImageSmokeTests" />
   </ItemGroup>
   <ItemGroup>
     <!-- #325: what the DLL of a project's node pack is built against. -->

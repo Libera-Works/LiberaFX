@@ -146,7 +146,7 @@ internal static class NodePackCpuTests
     }
     private static uint[] Four(IEnumerable<uint> words) => [.. words.Concat(new uint[4]).Take(4)];
 
-    private static float[] Gpu(IReadOnlyList<GpuNode> nodes, string result, IEnumerable<(string, float[])> inputs)
+    internal static float[] Gpu(IReadOnlyList<GpuNode> nodes, string result, IEnumerable<(string, float[])> inputs)
     {
         var (type, words) = Evaluate(nodes, inputs)[result];
         return [.. words.Take(type >= 4 ? (int)type - 2 : 1).Select(BitConverter.UInt32BitsToSingle)];
