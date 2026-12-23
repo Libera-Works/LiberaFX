@@ -343,7 +343,7 @@
       ],
       "dependsOn": [],
       "tests": {
-        "dotnet": ["--graph-type-diagnostics", "--conversion-registry", "--unknown-nodes", "--node-packs", "--node-pack-cpu", "--node-pack-sample", "--node-pack-handler-sample", "--project-shader", "--tags", "--history-archives", "--undo-history-file", "--graph-layers", "--editor-checks"]
+        "dotnet": ["--graph-type-diagnostics", "--conversion-registry", "--unknown-nodes", "--node-packs", "--node-pack-cpu", "--node-pack-sample", "--node-pack-handler-sample", "--project-shader", "--tags", "--history-archives", "--undo-history-file", "--graph-layers", "--editor-checks", "--runtime-enum-branches"]
       },
       "smoke": {
         "dotnet": ["--graph-type-diagnostics", "--unknown-nodes"]

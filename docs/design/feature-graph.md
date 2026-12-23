@@ -474,7 +474,7 @@ Node definitions, value types, polymorphism, conversions, validation, tags and t
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--graph-type-diagnostics` (smoke), `--conversion-registry`, `--unknown-nodes` (smoke), `--node-packs`, `--node-pack-cpu`, `--node-pack-sample`, `--node-pack-handler-sample`, `--project-shader`, `--tags`, `--history-archives`, `--undo-history-file`, `--graph-layers`, `--editor-checks` |
+| Logic | .NET | `--graph-type-diagnostics` (smoke), `--conversion-registry`, `--unknown-nodes` (smoke), `--node-packs`, `--node-pack-cpu`, `--node-pack-sample`, `--node-pack-handler-sample`, `--project-shader`, `--tags`, `--history-archives`, `--undo-history-file`, `--graph-layers`, `--editor-checks`, `--runtime-enum-branches` |
 
 #### Shader SDK (`shader-sdk`)
 
