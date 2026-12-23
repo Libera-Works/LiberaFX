@@ -290,7 +290,7 @@ python <new checkout>/Tools/Invoke-WithEngineLock.py --engine compile --unreal-b
 
 `--status` prints a WARNING when a process holds `unreal-build` without a compile slot.
 
-**First ask whether it compiles: `--engine check` (1 slot, 2026-12-23).** Five agents waited one to two hours for a compile slot and then stopped at a missing `using`. A check is one `dotnet build` that runs beside the compile slots, so nobody waits for it. It gets `-m:4`, starts only while there is memory for it, and is ended after 10 minutes (exit code 6; it then says nothing about the code). Queue the full run only when the check is green, and build into the same folder: the full run then has little left to build.
+**First ask whether it compiles: `--engine check` (2 slots, 2026-12-23).** Five agents waited one to two hours for a compile slot and then stopped at a missing `using`. A check is one `dotnet build` that runs beside the compile slots, so nobody waits for it. It gets `-m:4`, the second slot is given only while there is memory for it (18 GB of free commit; `check.room` as `tests.room` below), and it is ended after 10 minutes (exit code 6; it then says nothing about the code). Queue the full run only when the check is green, and build into the same folder: the full run then has little left to build.
 
 ```
 python Tools/Invoke-WithEngineLock.py --engine check --purpose "<what>: does it compile" -- dotnet build Tests/CommentImageSmokeTests.csproj -c Release -o <build folder of the full run>

@@ -693,25 +693,28 @@ def memory(case: Case) -> None:
 
 
 def checking(case: Case) -> None:
-    # Does it compile? One such build runs beside the compiles, and nobody waits for it.
+    # Does it compile? Such a build runs beside the compiles, a second one while there is memory, and nobody waits for them.
     case.room(1_000_000, 'check')
     for name in ('agentA', 'agentB'):
         case.start(name, 'compiling', kind='new')
         case.wait_holds(name, 'two compiles')
+    case.start('check0', 'check', kind='new')
+    case.wait_holds('check0', 'the first check beside two compiles')
     for name in ('check1', 'check2'):
         case.start(name, 'check', kind='new')
         case.wait_ticket('check', name)
-    case.stays('check1', 'A check ran without memory for it.')
+    case.stays('check1', 'A second check ran without memory for it.')
     case.suspend('check1')
     case.room(0, 'check')
     case.stays('check2', 'A check started out of turn.')
     case.resume('check1')
-    case.wait_holds('check1', 'the first check beside two compiles')
-    case.stays('check2', 'Two checks at once.')
+    case.wait_holds('check1', 'the second check with memory for it')
+    case.stays('check2', 'Three checks at once.')
     case.start('ci', 'compiling-unreal-first', kind='new')
     case.wait_holds('ci', 'the CI beside a check')
     case.stop('check1')
-    case.wait_holds('check2', 'the second check')
+    case.wait_holds('check2', 'the third check')
+    case.stop('check0')
     case.start('measure', 'measure', drain_minutes=60)
     case.wait_lock('measure', 'measure', 'the measuring job to take its lock and drain')
     for name in ('agentA', 'agentB', 'ci'):

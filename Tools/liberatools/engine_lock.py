@@ -19,7 +19,7 @@ MEMORY_PATIENCE seconds that of the CI goes into the queue file of 'compile': ag
 Test suites that need no engine run under 'tests' (2 slots, the second one only while there is memory: has_room()), so that they do not keep others
 from compiling. When a step of a compile job asks for 'tests', the compile slot of that job is given back at once: it has built. So nobody waits for 'tests' with a compile slot in the hand, and 'tests' and 'compile' cannot wait for each other.
 
-One .NET build that only answers "does it compile?" runs under 'check' (1 slot, only while there is memory), beside the compile slots: a missing
+One .NET build that only answers "does it compile?" runs under 'check' (2 slots, the second one only while there is memory), beside the compile slots: a missing
 using need not wait an hour for one. Invoke-WithEngineLock.py ends it after CHECK_MINUTES.
 
 Who waits longest is served first: a waiting job draws a numbered ticket (lock_queue.py) and takes a slot only when no living older
@@ -70,9 +70,9 @@ COMPILE, UNREAL_BUILD, TESTS, CHECK = 'compile', 'unreal-build', 'tests', 'check
 NAMES = (*ENGINES, COMPILE, UNREAL_BUILD, TESTS, CHECK, 'measure')   # and build-<hash>
 FIRST, MOST_SLOTS = 'LIBERAFX_COMPILES_FIRST', 8
 MEMORY_PATIENCE = 5 * 60
-NEEDS_GB = {TESTS: 20, CHECK: 18}   # free commit for the last slot of these: a test run takes 6, one .NET build 4, and 14 stay free
+NEEDS_GB = {TESTS: 20, CHECK: 18}   # free commit for the last slot of these: a test run takes 6, one .NET build 3 to 4, and 14 stay free
 UNREAL_BUILD_GB = 28   # what a build of the Unreal plugin holds at its peak
-DEFAULT_SLOTS = {'unity': 2, 'unreal': 1, 'godot': 1, COMPILE: 2, TESTS: 2}
+DEFAULT_SLOTS = {'unity': 2, 'unreal': 1, 'godot': 1, COMPILE: 2, TESTS: 2, CHECK: 2}
 MEASURE_OWNER = 'LIBERAFX_ENGINE_LOCK_OWNER_MEASURE'
 
 # Tools/Test-EngineLockSlots.py replaces these two in the processes it starts.
