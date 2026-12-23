@@ -53,9 +53,11 @@ def module(folder: Path, other: subprocess.Popen) -> None:
     # The record is what older checkouts read.
     check(locks.enter('unity', 'a "purpose" 炎') == os.getpid(), 'enter names the holder')
     record = json.loads((folder / 'unity.lock').read_text(encoding='utf-8'))
-    check(list(record) == ['pid', 'processStart', 'purpose', 'user', 'machine', 'started', 'exclusive'], f'the fields of the record: {record}')
+    check(list(record) == ['pid', 'processStart', 'purpose', 'user', 'machine', 'started', 'exclusive', 'heldSince'], f'the fields of the record: {record}')
     check(record['pid'] == os.getpid() and record['purpose'] == 'a "purpose" 炎' and record['processStart'].endswith('Z') and record['exclusive'] is False,
           f'the record names this process: {record}')
+    check(engine_lock.since({'started': 'one', 'heldSince': 'two'}) == 'holding since two, waiting since one' and engine_lock.since({'started': 'one'}) == 'asked at one',
+          'both times are told, and what an older copy wrote is not taken for the time it got the lock')
     check([(item['engine'], item['slot']) for item in engine_lock.holders()] == [('unity', 1)], 'holders lists it')
     check(os.environ.get('LIBERAFX_ENGINE_LOCK_OWNER_UNITY') == str(os.getpid()), 'children are told who holds it')
     # Entering again takes nothing more, and only the last exit gives it back.

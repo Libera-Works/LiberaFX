@@ -35,11 +35,11 @@ def show_status(engine: str) -> None:
         found = engine_lock.holders(name)
         for holder in found:
             print(f"Engine lock '{name}' slot {holder['slot']}/{slots} is held by process {holder['pid']}: "
-                  f"{holder.get('purpose')} (since {holder.get('started')})")
+                  f"{holder.get('purpose')} ({engine_lock.since(holder)})")
         if not found:
             print(f"Engine lock '{name}' is free, {slots} slot(s) ({engine_lock.lock_folder()}).")
         for place, job in enumerate(engine_lock.waiting(name), 1):
-            print(f"  waits for '{name}', place {place}: process {job['pid']}: {job.get('purpose')} (since {job.get('started')})")
+            print(f"  waits for '{name}', place {place}: process {job['pid']}: {job.get('purpose')} (waiting since {job.get('started')})")
 
 
 def split_commands(words: list[str]) -> list[list[str]]:

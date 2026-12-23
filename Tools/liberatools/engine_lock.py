@@ -209,6 +209,16 @@ def _iso(moment: datetime.datetime) -> str:
     return moment.isoformat(timespec='microseconds').replace('+00:00', 'Z')
 
 
+def _written(record: dict) -> bytes:
+    return json.dumps(record, ensure_ascii=False, separators=(',', ':')).encode()
+
+
+def since(holder: dict) -> str:
+    """'started' is when the job asked for the lock, also in the files of older copies, which do not say when they got it."""
+    asked = holder.get('started')
+    return f"holding since {holder['heldSince']}, waiting since {asked}" if holder.get('heldSince') else f'asked at {asked}'
+
+
 def holder_ids() -> set[int]:
     """Every process that holds a lock of any kind: what they started is accounted for."""
     return {holder['pid'] for path in lock_files() if holder_alive(holder := read_lock(path))}
@@ -350,10 +360,11 @@ class EngineLocks:
         slots = slot_count(name)
         variable = owner_variable(name)
         started = processes.started_at(self.pid)
-        record = json.dumps({
+        asked = {
             'pid': self.pid, 'processStart': _iso(started) if started else '', 'purpose': purpose, 'user': _user_name(),
             'machine': socket.gethostname(), 'started': _iso(datetime.datetime.now().astimezone()), 'exclusive': exclusive,
-        }, ensure_ascii=False, separators=(',', ':')).encode()
+        }
+        record = _written(asked)
         wait_path = lock_path(f'{name}.wait')
         give_backs = 0
         self._last_report = float('-inf')
@@ -420,7 +431,7 @@ class EngineLocks:
             # the window in which a measuring job can take its lock and find no engine job.
             if name != 'measure' and os.environ.get('LIBERAFX_ENGINE_LOCK_TEST_RACE_SECONDS'):
                 _sleep(float(os.environ['LIBERAFX_ENGINE_LOCK_TEST_RACE_SECONDS']))
-            busy = self._take_slots(name, range(first_slot, slots + 1), exclusive, queued, record, taken, variable)
+            busy = self._take_slots(name, range(first_slot, slots + 1), exclusive, queued, asked, taken, variable)
             done = len(taken) == slots if exclusive else bool(taken)
             # Check the measuring lock again now that the slot is ours. A measuring job writes its lock first and then
             # looks for engine slots; an engine job writes its slot first and then looks for the measuring lock. So at
@@ -431,7 +442,7 @@ class EngineLocks:
                 self._give_back(name, taken)
                 continue
             if not done:
-                wait(f"held by {_describe(busy)}, since {busy.get('started')}" if busy else self._line(before) if before else 'every slot is busy', soon)
+                wait(f"held by {_describe(busy)}, {since(busy)}" if busy else self._line(before) if before else 'every slot is busy', soon)
                 continue
             self._leave_queue(name)
             self._variables[name] = os.environ.get(variable)
@@ -460,7 +471,7 @@ class EngineLocks:
     def _line(before: list[lock_queue.Ticket]) -> str:
         return f'{len(before)} jobs came earlier, the next is {_describe(read_lock(before[0].path))}'
 
-    def _take_slots(self, name: str, slots: range, exclusive: bool, queued: dict | None, record: bytes, taken: list[int],
+    def _take_slots(self, name: str, slots: range, exclusive: bool, queued: dict | None, asked: dict, taken: list[int],
                     variable: str) -> dict | None:
         """One try at every slot that is still missing (one is enough unless exclusive). Returns who is in the way."""
         if queued and not exclusive and not self._is_own(queued):
@@ -469,7 +480,7 @@ class EngineLocks:
         for slot in slots:
             path = slot_path(name, slot)
             while slot not in taken:
-                if _create(path, record):
+                if _create(path, _written({**asked, 'heldSince': _iso(datetime.datetime.now().astimezone())})):
                     taken.append(slot)
                     break
                 holder = read_lock(path)

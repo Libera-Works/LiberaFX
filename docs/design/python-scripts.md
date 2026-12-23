@@ -192,7 +192,7 @@ The plugin folders of a release, prebuilt or source, are copied and need neither
 
 Old checkouts and a running local CI use `EngineLock.psm1` for some time. The folder, the file names, the fields of the record (`pid`,
 `processStart`, `purpose`, `user`, `machine`, `started`, `exclusive`), the environment variables and the order of the steps are therefore
-unchanged. `Tools/Test-EngineLockSlots.py` runs every case three times: all holders Python, and the holders alternately from the old
+unchanged; `heldSince`, when the job got its slot, was added later (`started` is when it asked). `Tools/Test-EngineLockSlots.py` runs every case three times: all holders Python, and the holders alternately from the old
 PowerShell module (read from git history) and Python, starting with either. The mixed runs can go when no old checkout is in use.
 
 Two things are stricter than in the old module: a lock file counts as this process's own only when the start time fits too (a reused process
