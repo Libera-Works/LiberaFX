@@ -13,8 +13,7 @@ internal static class SampleRegeneration
 {
     public static void Run(string samples)
     {
-        Save(Path.Combine(samples, "SolarSystem.lfxproj"), SolarSystemSample.Create());
-        RunParticleSamples(samples, [ParticleSamples.ShockwaveName, ParticleSamples.SlashName]);
+        RunParticleSamples(samples, [ParticleSamples.SolarSystemName, ParticleSamples.ShockwaveName, ParticleSamples.SlashName]);
     }
 
     /// <summary>Saves the named generated samples again from code (a format change, no old-format readers).</summary>
@@ -23,7 +22,7 @@ internal static class SampleRegeneration
         foreach (var name in names)
         {
             var path = Path.Combine(samples, name + ".lfxproj");
-            Save(path, KeepIds(name == "SolarSystem" ? SolarSystemSample.Create() : ParticleSamples.Create(name), path));
+            Save(path, KeepIds(ParticleSamples.Create(name), path));
         }
     }
 

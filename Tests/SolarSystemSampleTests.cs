@@ -6,7 +6,7 @@ using LiberaFx.Services.Samples;
 using LiberaFx.Converter.Cpu;
 
 /// <summary>
-/// #230: the bundled SolarSystem sample builds every frame with Transform nodes (Parent + Position / Rotation in
+/// #230: a solar system (SolarSystemFixture) builds every frame with Transform nodes (Parent + Position / Rotation in
 /// degrees / Scale), no row-built matrices. The fixture checks each drawn body's matrix in the production VM
 /// against the analytic motion (Core/tests/Math/SolarSystemMatrixTests.cpp, ctest liberafx_solar_system_tests).
 /// </summary>
@@ -22,16 +22,13 @@ internal static class SolarSystemSampleTests
     public static void Run(string? fixtureDirectory = null)
     {
         using var saved = new MemoryStream();
-        SolarSystemSample.SaveAsync(saved).GetAwaiter().GetResult();
+        SolarSystemFixture.SaveAsync(saved).GetAwaiter().GetResult();
         saved.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(saved).GetAwaiter().GetResult();
         var graph = loaded.Graph;
         var program = DrawJson.Program(graph);
         Require(loaded.History is not null, "The saved sample must load with its history.");
-        using var bundled = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "SolarSystem.lfxproj"));
-        var bundledGraph = Task.Run(() => ProjectDocumentReader.LoadAsync(bundled)).GetAwaiter().GetResult().Graph;
-        Require(Normalize(bundledGraph) == Normalize(graph),
-            "The bundled SolarSystem.lfxproj must match the sample factory (regenerate it with --matrix-save-sample).");
+        BundledSample();
 
         // Designer-facing: every frame is a Transform node, nothing builds a matrix from rows or vectors.
         foreach (var node in graph.Nodes)
@@ -74,12 +71,12 @@ internal static class SolarSystemSampleTests
         Directory.CreateDirectory(fixtureDirectory);
         File.WriteAllBytes(Path.Combine(fixtureDirectory, "matrix.lfxp"), EffectBinary.Compile(matrixGraph.Snapshot));
         File.WriteAllText(Path.Combine(fixtureDirectory, "matrix.checks"), $"0 {position.NodeId:N} 3 10 23 30\n");
-        ExportMotion(fixtureDirectory, "solar", bundledGraph, 2.4);
+        ExportMotion(fixtureDirectory, "solar", graph, 2.4);
         var changed = graph with
         {
             Nodes = graph.Nodes.Select(node => node.Id != spin.Id ? node : node with
             {
-                Parameters = [new("b", "float", JsonSerializer.SerializeToElement(SolarSystemSample.DegreesPerSecond(-3)))]
+                Parameters = [new("b", "float", JsonSerializer.SerializeToElement(SolarSystemFixture.DegreesPerSecond(-3)))]
             }).ToArray()
         };
         ExportMotion(fixtureDirectory, "solar-spin-changed", changed, -3);
@@ -172,6 +169,29 @@ internal static class SolarSystemSampleTests
         var planet = Planets.Single(item => item.Name == body);
         var spin = body == "Earth" ? earthSpin : planet.Spin;
         return (Frame(Sun, _ => Root, planet.Radius, planet.Orbit), time => Root + time * (planet.Orbit + spin), Uniform(planet.Size));
+    }
+
+    // The bundled sample is made in the same way: every body is drawn at a Transform, the Moon goes with the Earth but not with its spin, and the
+    // night side of a planet does not spin.
+    private static void BundledSample()
+    {
+        using var bundled = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", ParticleSamples.SolarSystemName + ".lfxproj"));
+        var saved = Task.Run(() => ProjectDocumentReader.LoadAsync(bundled)).GetAwaiter().GetResult().Graph;
+        Require(Normalize(saved) == Normalize(ParticleSamples.Create(ParticleSamples.SolarSystemName)), "The bundled SolarSystem.lfxproj must match its code (--regenerate-samples).");
+        var graph = GraphSnapshot.WithoutArrangement(saved);
+        Guid Named(string name) => graph.Nodes.Single(node => node.Name == name).Id;
+        var draws = graph.Nodes.Where(node => node.Kind.Value == DirectDrawSchema.KindName).ToArray();
+        Require(draws.Length == 12, $"The Sun, its glow, the orbits, four planets with their nights and the Moon are drawn: {draws.Length}.");
+        foreach (var draw in draws)
+            Require(graph.Nodes.Single(node => node.Id == graph.Connections.Single(wire => wire.TargetNodeId == draw.Id && wire.TargetPortId == "drawMatrix").SourceNodeId).Kind.Value == "Transform",
+                $"{draw.Name} must be drawn at a Transform node.");
+        var spin = Named("Earth body rotation (Y)");
+        Require(Ancestors(graph, Named("Earth")).Contains(spin), "The Earth spins.");
+        foreach (var name in new[] { "Moon", "Earth night" })
+        {
+            var above = Ancestors(graph, Named(name));
+            Require(above.Contains(Named("Earth orbit")) && !above.Contains(spin), $"{name} goes with the Earth's orbit and not with its spin.");
+        }
     }
 
     /// <summary>Node ids and positions as saved (ids differ between two factory runs, so compare the shape).</summary>

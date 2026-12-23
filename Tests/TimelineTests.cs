@@ -161,7 +161,7 @@ internal static class TimelineTests
             throw new InvalidOperationException("The Unreal fixture could not connect its FCurve conversion path.");
         graph.SetParameter(color, "fill", JsonSerializer.SerializeToElement(1d));
         var initialColor = new[] { 0.2d, 0.2d, 0.2d, 1d };
-        var asset = new EngineAsset(SolarSystemSample.SphereAsset, "FCurve material target", "model", "Unreal",
+        var asset = new EngineAsset(SolarSystemFixture.SphereAsset, "FCurve material target", "model", "Unreal",
             Materials: [new(0, "builtin:unlit-color", "Unlit color", [
                 new("Color", "vector", JsonSerializer.SerializeToElement(initialColor))
             ])]);

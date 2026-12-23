@@ -359,7 +359,7 @@ internal static class MatrixNodeTests
         ]);
         _ = VfxProgram.Compile(graph);
         if (directory is null) return;
-        var asset = new EngineAsset(SolarSystemSample.SphereAsset, "Point operation target", "model", "Unreal");
+        var asset = new EngineAsset(SolarSystemFixture.SphereAsset, "Point operation target", "model", "Unreal");
         var draw = DrawJson.DirectDrawOf(workspace, RenderNodeAuthoring.CreateModel(workspace, asset));
         translate = workspace.GetNode(translate.Id);
         var placement = workspace.CreateNode(new("Transform"));

@@ -21,7 +21,7 @@ public static partial class ParticleSamples
             PointSetFireworksName, "GpuFireworks",
             CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, TextBurstName, TextRevealName,
             .. GlowTrailNames, .. ReferenceNames, .. CollideNames, CpuDriftHome, GpuDecalLights, GpuStandardModules,
-            ElementHitsName, BulletHellName, PetalsName, TornadoName, VineName, SlashName, ShockwaveName, SplineBeamName, RibbonDustName, PointSetBandName, DroneShowName, DroneShowBreakName, HitMarkName, HitMarkFireName, HitMarkCriticalName, HitShieldName, DarkFlameName, ToonFlameName, OneByOneName, ButterfliesName];
+            ElementHitsName, SolarSystemName, BulletHellName, PetalsName, TornadoName, VineName, SlashName, ShockwaveName, SplineBeamName, RibbonDustName, PointSetBandName, DroneShowName, DroneShowBreakName, HitMarkName, HitMarkFireName, HitMarkCriticalName, HitShieldName, DarkFlameName, ToonFlameName, OneByOneName, ButterfliesName];
 
     public static GraphSnapshot Create(string name) => Place(CreateAuthored(name), name);
 
@@ -35,6 +35,7 @@ public static partial class ParticleSamples
         if (name is "CpuMetaball" or "GpuMetaball" or "DirectMetaball") return Metaball(name);
         if (name == "HitFlash") return HitFlash();
         if (name == ElementHitsName) return ElementHits(); // #257
+        if (name == SolarSystemName) return SolarSystem();
         if (name == BulletHellName) return BulletHell(); // #257
         if (name == GpuDecalLights) return GpuDecal();
         if (name == GpuStandardModules) return GpuModules();

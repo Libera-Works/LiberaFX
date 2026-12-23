@@ -4,10 +4,11 @@ using LiberaFx.Models.Project;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using LiberaFx.Services.Assets;
+using LiberaFx.Services.Samples;
 
-namespace LiberaFx.Services.Samples;
 
-public static class SolarSystemSample
+/// <summary>#230: the solar system the sample had before #368, in centimetres and with engine models. The matrix tests check its motion against the analytic one.</summary>
+internal static class SolarSystemFixture
 {
     public const string SphereAsset = "/Engine/BasicShapes/Sphere.Sphere";
     public const string CubeAsset = "/Engine/BasicShapes/Cube.Cube";
@@ -59,7 +60,7 @@ public static class SolarSystemSample
         graph.Block("Moon", "Its parent is the frame of the Earth: it goes with the Earth, but does not spin with it.\n親は地球の frame です。地球について動きますが、地球の自転では回りません。");
         var moonFrame = Frame("Moon", earth, 100, 2.0);
         Draw("Moon", Body("Moon", moonFrame, 0.3, 0.13), [0.8, 0.85, 0.9, 1], SphereAsset);
-        return Services.Project.SnapshotLayout.ArrangeAll(graph.Snapshot);
+        return LiberaFx.Services.Project.SnapshotLayout.ArrangeAll(graph.Snapshot);
 
         // Orbit (rotates the parent's space with time) → frame (moved out by the radius).
         MatrixGraphAuthoring.Output Frame(string name, MatrixGraphAuthoring.Output parent, double radius, double speed)

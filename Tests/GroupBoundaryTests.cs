@@ -672,7 +672,7 @@ internal static class GroupBoundaryTests
         var source = graph.CreateNode(GraphNodeKind.FloatX4);
         var color = new[] { 0.2d, 0.5d, 0.8d, 1d };
         graph.SetParameter(source, "value", JsonSerializer.SerializeToElement(color));
-        var asset = new EngineAsset(SolarSystemSample.SphereAsset, "Group color target", "model", "Unreal",
+        var asset = new EngineAsset(SolarSystemFixture.SphereAsset, "Group color target", "model", "Unreal",
             Materials: [new(0, "builtin:unlit-color", "Unlit color", [
                 new("Color", "vector", JsonSerializer.SerializeToElement(new[] { 1d, 1d, 1d, 1d }))
             ])]);
