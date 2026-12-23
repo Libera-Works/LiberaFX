@@ -61,7 +61,11 @@ To let the parent change a setting without opening the group, select a node insi
 
 * The padlock locks or unlocks the asset. A locked asset cannot be edited or saved over; values exposed on each use can still be changed.
 * **Make Unique** detaches one use from the asset, so later edits change only that node.
-* When the library has newer versions, **Group updates available** lists them. Unchanged uses can be updated together; uses with local changes are kept.
+* When the library has newer versions, the window **Group updates available** lists them when the project is opened. **Update all without conflicts** updates the listed uses in one step that can be undone:
+  * The values and curves you set on a use stay, and so do the wires to pins that are still there.
+  * A use is kept as it is when its inside was changed locally, or when the new version has no place for one of its values any more (the setting is gone, has another type or no longer allows the value). The window names those values.
+  * Until you take the update, the converter and the transfer to a game refuse a use that has its own values and an older version. A use without own values takes the newest version by itself.
+  * If you chose **Keep current versions**, open the project again to get the window back.
 * Bundled standard modules (motion, forces, emitters, **Start / Loop / End** and others; see [Standard Group Modules](node-reference.md#standard-group-modules)) are read-only. Their settings (and curves such as Alpha Curve) are exposed, so each placed module sets them in the Inspector without cloning. Use **Clone to Project Library** to make an editable copy.
 
 ## Spawnable Groups

@@ -74,6 +74,46 @@ public static class GroupExposedItems
                  component.First.Curve is { } c && component.Second.Curve is { } d && c.Keys.SequenceEqual(d.Keys))));
     }
 
+    /// <summary>The names of a use's own values that have no place in a newer version of its group: the exposed item is
+    /// gone, is of another kind or type, or does not take the value any more. Empty: an update keeps them all.</summary>
+    /// <param name="current">The group as the use has it.</param>
+    /// <param name="latest">The group as the newer version has it.</param>
+    public static IReadOnlyList<string> ValuesWithoutPlace(IReadOnlyList<GroupInstanceValue>? values, GraphSnapshot current, GraphSnapshot latest)
+    {
+        if (values is not { Count: > 0 }) return [];
+        var owner = GraphNodeDefinition.All.Single(definition => definition.Kind == GraphNodeKind.GraphGroup);
+        bool Fits(GroupInstanceValue value, GroupExposedItem? before)
+        {
+            var after = latest.ExposedItems?.FirstOrDefault(item => item.Id == value.ItemId);
+            if (before is null || after is null || before.Editor != after.Editor || before.Targets.Count != after.Targets.Count ||
+                !before.Targets.Zip(after.Targets).All(pair => TypeOf(current, pair.First) == TypeOf(latest, pair.Second)))
+                return false;
+            try
+            {
+                Materialize(new([new(Guid.NewGuid(), owner.Kind, "Group", 0, 0, owner.PortType, owner.PortCategory,
+                    ChildGraph: latest, GroupOverrides: [value])], []));
+                return true;
+            }
+            catch (InvalidDataException) { return false; }
+        }
+        var lost = new List<string>();
+        foreach (var value in values)
+        {
+            var before = current.ExposedItems?.FirstOrDefault(item => item.Id == value.ItemId);
+            if (!Fits(value, before)) lost.Add(before?.Name ?? value.ItemId.ToString());
+        }
+        return lost;
+    }
+
+    private static string? TypeOf(GraphSnapshot graph, GroupExposedTarget target)
+    {
+        if (graph.Nodes.FirstOrDefault(node => node.Id == target.NodeId) is not { } node) return null;
+        if (target.ParameterId is null) return node.Kind.Value;
+        var definition = GraphNodeDefinition.Find(node.Kind);
+        return definition is null ? null : GameIoSchema.Effective(RenderNodeSchema.Effective(definition, node.Parameters), node.Parameters)
+            .Parameters.FirstOrDefault(parameter => parameter.Id == target.ParameterId)?.Type;
+    }
+
     public static GraphSnapshot Materialize(GraphSnapshot graph)
     {
         var nodes = graph.Nodes.Select(node =>

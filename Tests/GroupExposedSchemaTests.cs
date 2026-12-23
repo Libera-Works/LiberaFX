@@ -203,18 +203,7 @@ internal static class GroupExposedSchemaTests
             !resolvedProgram.CurveInstructions.Any(instruction =>
                 instruction.Lut is { } table && table.Words.SequenceEqual(FCurveLut.Bake(newCurve).Words)))
             throw new InvalidOperationException("Linked group resolution lost instance values.");
-        library.Save(asset.Id, asset.Revision, asset.Name, asset.Graph);
-        catalog.Refresh();
-        var update = graph.FindGroupUpdates().Single(candidate => candidate.NodeId == locked.Id);
-        if (!update.HasLocalChanges || graph.ApplyGroupUpdates([update]) != 0 ||
-            graph.GetNode(locked.Id).GroupAsset?.Revision != asset.Revision)
-            throw new InvalidOperationException("A group update replaced locally edited instance values.");
-        try
-        {
-            new GroupCompilationResolver([library]).Resolve(loaded.Graph);
-            throw new Exception("A newer group revision silently replaced instance values.");
-        }
-        catch (InvalidDataException) { }
+        GroupUpdateValueTests.Run(library, catalog, asset, graph, locked.Id, loaded.Graph, item, curveItem, scalarId);
         group = graph.GetNode(locked.Id);
         graph.ResetGroupInstanceValue(group, item.Id);
         if (graph.GetNode(locked.Id).GroupOverrides?.Any(value => value.ItemId == item.Id) != false ||

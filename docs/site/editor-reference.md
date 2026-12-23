@@ -86,7 +86,7 @@ and destinations. Use the exact IDs returned by the graph.
 | Asset References | From an asset or resource's reference action | Inspect use sites before replacing a binding. Separate reported references from assets that merely look similar across sources. |
 | Resource Identity | From resource or binding details | Inspect the binding's source and engine identifier. Preserve portable identity rather than substituting a machine-specific file path. |
 | Configure Group Items | From a Group's inspector | Select the parameters or ports that should appear at the group boundary. Instances can edit exposed values without editing a locked shared asset. |
-| Group Updates | When linked Group assets have available updates | Review versions and explicitly decide whether to update the selected instances or retain their saved revisions. |
+| Group Updates | When linked Group assets have available updates | Review versions and explicitly decide whether to update them or retain their saved revisions. The values you set on each use stay ([Groups](groups.md#reuse-it-in-other-effects)). |
 | Revision history and graph diff | **Edit → Revision history and graph diff**, or from the resource version control action | Inspect Git-backed revisions and compare graph changes. This is separate from the editor's undo history. |
 | Compare graph files | **Edit → Compare graph files** | Select saved graph files and inspect the comparison. Opening a diff does not merge or modify either file. |
 

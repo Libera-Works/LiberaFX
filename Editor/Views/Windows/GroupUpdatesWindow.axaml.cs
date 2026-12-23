@@ -36,7 +36,8 @@ public partial class GroupUpdatesWindow : Window
         Summary.Text = text.Get("Editor.GroupUpdatesSummary", _candidates.Count);
         var lines = _candidates.Take(30).Select(item =>
             $"{item.Name}: v{item.CurrentRevision} -> v{item.LatestRevision}" +
-            (item.HasLocalChanges ? text.Get("Editor.GroupUpdateConflict") : ""));
+            (item.LostValues.Length != 0 ? text.Get("Editor.GroupUpdateLostValues", item.LostValues) :
+                item.HasLocalChanges ? text.Get("Editor.GroupUpdateConflict") : ""));
         var note = conflicts == 0
             ? text.Get("Editor.GroupUpdateUndo")
             : text.Get("Editor.GroupUpdateConflicts", conflicts);

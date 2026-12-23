@@ -70,7 +70,8 @@ public sealed class GroupCompilationResolver(IReadOnlyList<GroupAssetLibrary> li
                 {
                     var asset = Load(reference.Id);
                     if (node.GroupOverrides is { Count: > 0 } && asset.Revision != reference.Revision)
-                        throw new InvalidDataException($"Linked group '{node.Name}' has instance values and a newer revision; review the update before compiling.");
+                        throw new InvalidDataException($"Linked group '{node.Name}' has values of its own and its library has a newer version ({reference.Revision} -> {asset.Revision}). " +
+                            "Open the project in the editor, take the update in the window \"Group updates available\" and save the project.");
                     var child = ResolveGraph(Clone(asset.Graph, node.Id), ancestors, depth + 1);
                     nodes.Add(node with
                     {

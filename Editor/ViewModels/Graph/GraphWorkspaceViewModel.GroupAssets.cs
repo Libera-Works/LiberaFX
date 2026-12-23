@@ -164,9 +164,10 @@ public sealed partial class GraphWorkspaceViewModel
                     {
                         // Without a readable baseline the child counts as changed: the safe answer.
                     }
-                    changed |= childConflict || node.GroupOverrides is { Count: > 0 };
+                    var lost = string.Join(", ", GroupExposedItems.ValuesWithoutPlace(node.GroupOverrides, child, asset.Graph));
+                    changed |= childConflict || lost.Length != 0;
                     results.Add(new GroupUpdateCandidate(node.Id, reference.Id, node.Name,
-                        reference.Revision, asset.Revision, changed));
+                        reference.Revision, asset.Revision, changed, lost));
                     anyConflict |= changed;
                 }
                 anyConflict |= childConflict;
@@ -284,7 +285,7 @@ public sealed partial class GraphWorkspaceViewModel
                             throw new InvalidOperationException($"Group '{node.Name}' changed again; check for updates again.");
                         }
 
-                        if (node.GroupOverrides is not { Count: > 0 } &&
+                        if (GroupExposedItems.ValuesWithoutPlace(node.GroupOverrides, child, current.Graph).Count == 0 &&
                             IsRevision(baseline, child))
                         {
                             var replacement = CloneGraph(current.Graph);
