@@ -50,7 +50,7 @@ auto pool(const Fluid3DSettings& s, std::uint32_t level, const float3& velocity)
 auto alive(const std::vector<fluid3d_events::LiberaParticle>& records) -> int
 {
     auto count = 0;
-    for (const auto& record : records) count += record.seedAlive.y != 0u;
+    for (const auto& record : records) count += LiberaParticleGetAlive(record);
     return count;
 }
 
@@ -100,11 +100,12 @@ auto surface() -> void
     for (auto index = 0u; index < records.size(); ++index)
     {
         const auto& p = records[index];
-        LIBERAFX_CHECK((p.seedAlive.y != 0u) == (index / 4 % 4 == 1));
-        if (p.seedAlive.y == 0u) continue;
-        LIBERAFX_CHECK(std::fabs(p.positionAge.y - 6 * cell) < 1e-5f);
-        LIBERAFX_CHECK(p.positionAge.x >= float(index % 4) * 4 * cell && p.positionAge.x <= float(index % 4 + 1) * 4 * cell);
-        LIBERAFX_CHECK(p.velocityLifetime.y == 5 && p.sizeRotation.x == 5 && p.sizeRotation.y == 1);
+        LIBERAFX_CHECK(LiberaParticleGetAlive(p) == (index / 4 % 4 == 1));
+        if (!LiberaParticleGetAlive(p)) continue;
+        const auto place = LiberaParticleGetPosition(p);
+        LIBERAFX_CHECK(std::fabs(place.y - 6 * cell) < 1e-5f);
+        LIBERAFX_CHECK(place.x >= float(index % 4) * 4 * cell && place.x <= float(index % 4 + 1) * 4 * cell);
+        LIBERAFX_CHECK(LiberaParticleGetVelocity(p).y == 5 && LiberaParticleGetSize(p).x == 5 && LiberaParticleGetSize(p).y == 1);
         LIBERAFX_CHECK(p.color.x == 0.25f && p.color.w == 0.5f);
     }
     // No step in the frame, and a field that is broken: cleared.
@@ -130,7 +131,10 @@ auto surface() -> void
     const auto placed = fluid3d_events::spray(s, constants(s, always, 1, 0, matrix), up, 1);
     LIBERAFX_CHECK(alive(placed) == 16);
     for (const auto& p : placed)
-        if (p.seedAlive.y != 0u) LIBERAFX_CHECK(p.positionAge.x >= 10 && p.positionAge.x <= 14 && std::fabs(p.positionAge.y - 20 - 6 * cell) < 1e-4f && p.positionAge.z <= 30);
+    {
+        const auto place = LiberaParticleGetPosition(p);
+        if (LiberaParticleGetAlive(p)) LIBERAFX_CHECK(place.x >= 10 && place.x <= 14 && std::fabs(place.y - 20 - 6 * cell) < 1e-4f && place.z <= 30);
+    }
 }
 
 // The water of the simulation: a pool with nothing falling in gives no point from the first frame on; a jet that falls into
@@ -172,10 +176,11 @@ auto simulated() -> void
         const auto& field = jet.fields[std::size_t(gpu::Fluid3DField::Published)];
         for (const auto& p : records)
         {
-            if (p.seedAlive.y == 0u) continue;
+            if (!LiberaParticleGetAlive(p)) continue;
             ++total;
             if (frame < 5) ++early;
-            if (p.positionAge.y > 1.0f) ++high;
+            const auto place = LiberaParticleGetPosition(p);
+            if (place.y > 1.0f) ++high;
             // Within a cell of the point there is water, and there is air.
             const auto at = [&](float v) { return std::clamp(int(v / 2 * 32), 0, 31); };
             auto wet = false, dry = false;
@@ -183,8 +188,8 @@ auto simulated() -> void
                 for (auto y = -1; y <= 1; ++y)
                     for (auto x = -1; x <= 1; ++x)
                     {
-                        const auto cx = std::clamp(at(p.positionAge.x) + x, 0, 31), cy = std::clamp(at(p.positionAge.y) + y, 0, 31),
-                                   cz = std::clamp(at(p.positionAge.z) + z, 0, 31);
+                        const auto cx = std::clamp(at(place.x) + x, 0, 31), cy = std::clamp(at(place.y) + y, 0, 31),
+                                   cz = std::clamp(at(place.z) + z, 0, 31);
                         const auto fraction = field[std::size_t(cx + 32 * (cy + 32 * cz))].w;
                         (fraction >= 0.5f ? wet : dry) = true;
                     }
