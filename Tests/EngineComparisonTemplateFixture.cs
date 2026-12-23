@@ -50,7 +50,7 @@ internal static class EngineComparisonTemplateFixture
     {
         var g = new Editable(graph);
         var output = g.Find("Spawn output");
-        g.Remove("Particle lifetime", "Glow diameter", "Deterministic random direction", "Horizontal spread", "Upward velocity");
+        g.Remove("Particle lifetime", "Glow diameter", "Deterministic random direction", "Spread", "Upward velocity");
         var attributes = g.Add("CpuParticleAttributesInput", "Particle seed");
         Guid Random(string name, double sampleIndex, double min, double max)
         {

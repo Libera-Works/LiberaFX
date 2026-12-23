@@ -207,7 +207,7 @@ Update 2026-12-15: the Unreal half is measured against the Fountain template, se
 
 ### What is compared
 
-One fountain, defined once. `Tests --engine-comparison-fixtures <dir>` (`Tests/EngineComparisonFixtures.cs`) reads the bundled **CpuFountain sample graph** and writes the following:
+One fountain, defined once. `Tests --engine-comparison-fixtures <dir>` (`Tests/EngineComparisonFixtures.cs`) takes the graph of the **CpuFountain sample with the values that it had until #368** and writes the following:
 
 - `engine-fountain-visual.lfxp`: the sample as shipped.
 - `engine-fountain-sim-10/1k/10k.lfxp`: the same graph. Only the container's rate (live count / lifetime) and capacity change.
@@ -244,7 +244,7 @@ Module mapping (sample node → Shuriken):
 | Glow diameter 0.14 | Main → Start Size 0.14 | Yes |
 | Initial tint (0.2, 0.65, 1, 1) | Main → Start Color | Yes |
 | Owner Matrix → Emitter Matrix; no position wired (born at the emitter) | Shape off (emit at the transform), Simulation Space World | Yes |
-| Emitter Sphere Position × Horizontal spread (0.7, 0, 0.7) + Upward velocity (0, 5, 0) | Start Speed 0; Velocity over Lifetime, World, Random Between Two Constants per axis: (-0.7, 5, -0.7) to (0.7, 5, 0.7) | **No.** Same extent and the same trajectory shape (a constant velocity plus gravity), but a box distribution instead of a sphere: Shuriken has no "random point of a sphere times a vector" start velocity. |
+| Emitter Sphere Position × Spread (0.7, 0, 0.7) + Upward velocity (0, 5, 0) | Start Speed 0; Velocity over Lifetime, World, Random Between Two Constants per axis: (-0.7, 5, -0.7) to (0.7, 5, 0.7) | **No.** Same extent and the same trajectory shape (a constant velocity plus gravity), but a box distribution instead of a sphere: Shuriken has no "random point of a sphere times a vector" start velocity. |
 | Velocity + gravity (Integrate Motion, -9.81) | Main → Gravity Modifier 1 (Physics gravity -9.81) | Yes |
 | Normalize Age → Fade out curve (1 → 0, linear) → opacity | Color over Lifetime, alpha 1 → 0 | Yes |
 | Procedural glow sprite, Glow texture/material, additive | Billboard, the pipeline's default particle material set to Additive | **No.** Shuriken draws an untextured quad, not the procedural glow. This matters only for the picture, not for the simulation timing. |

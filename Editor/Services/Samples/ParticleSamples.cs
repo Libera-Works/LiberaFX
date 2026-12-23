@@ -98,8 +98,9 @@ public static partial class ParticleSamples
         var root = new Builder();
         if (name is "CpuRadial" or "CpuFountain" or "CpuMeshSurface")
         {
-            root.System(name == "CpuFountain", name == "CpuFountain" ? 0 : 256,
-                name == "CpuFountain" ? 300 : 0, 3, [0.2, 0.65, 1, 1], pointSet: name == "CpuMeshSurface" ? MeshSurfacePointSet : null);
+            // The fountain rises 3 m and is back at the start's height after 1.57 s, when it has faded.
+            if (name == "CpuFountain") root.System(true, 0, 300, 1.6, [.35, 1.1, 2.4, 1], size: .2, rise: 7.4, spread: 1.6, spreadUp: .8);
+            else root.System(false, 256, 0, 3, [0.2, 0.65, 1, 1], pointSet: name == "CpuMeshSurface" ? MeshSurfacePointSet : null);
             if (name == "CpuMeshSurface")
             {
                 // The Attribute Graph: a procedural sphere named as a Point Set, which the particles emit from.
@@ -576,7 +577,7 @@ public static partial class ParticleSamples
         public (Guid Node, Guid? PositionInput) System(bool fountain, int burst, double rate, double life,
             double[] color, bool launch = false, bool externalPosition = false, string? pointSet = null,
             string? name = null, string? worldFieldRead = null, double size = .14, string pointSetDomain = "surface", double pointSetDuration = 1,
-            bool colorFromPointSet = false)
+            bool colorFromPointSet = false, double rise = 5, double spread = .7, double spreadUp = 0)
         {
             var spawn = new Builder();
             var entry = spawn.Add("CpuParticleStageEvent", "Spawn");
@@ -611,11 +612,11 @@ public static partial class ParticleSamples
             Guid direction;
             if (fountain)
             {
-                var horizontal = spawn.Add("MultiplyVector3", "Horizontal spread", ("b", "vector3",
-                    launch ? new double[] { 0, 0, 0 } : new double[] { .7, 0, .7 }));
+                var horizontal = spawn.Add("MultiplyVector3", "Spread", ("b", "vector3",
+                    launch ? new double[] { 0, 0, 0 } : new double[] { spread, spreadUp, spread }));
                 spawn.Wire(random, horizontal, "a", "value");
                 direction = spawn.Add("AddVector3", "Upward velocity", ("b", "vector3",
-                    new double[] { 0, launch ? 6 : 5, 0 }));
+                    new double[] { 0, launch ? 6 : rise, 0 }));
                 spawn.Wire(horizontal, direction, "a");
             }
             else

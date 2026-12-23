@@ -40,10 +40,10 @@ See [Continuous, one-shot or on a Signal](cpu-particles.md#continuous-or-burst).
 
 1. Use the breadcrumb to return to the Flow, and choose **Spawn → Edit Graph**.
 2. Select the node named `Upward velocity`.
-3. Change the Y component of `b` from `5` to `3`; keep X and Z at `0`.
+3. Change the Y component of `b` from `7.4` to `5`; keep X and Z at `0`.
 
 **Check:** the fountain reaches a lower height. Y is up in the effect, for every engine.
-`Horizontal spread` controls sideways variation; change one setting at a time.
+`Spread` controls how far the particles fly apart: X and Z sideways, Y up and down. Change one setting at a time.
 
 ### 4. Change gravity
 
@@ -55,8 +55,8 @@ See [Continuous, one-shot or on a Signal](cpu-particles.md#continuous-or-burst).
 
 ### 5. Change size, lifetime and fade
 
-Return to Spawn. On `Glow diameter`, change the value from `(0.14, 0.14)` to `(0.08, 0.08)`.
-On `Particle lifetime`, change the value from `3` to `1.5`.
+Return to Spawn. On `Glow diameter`, change the value from `(0.2, 0.2)` to `(0.1, 0.1)`.
+On `Particle lifetime`, change the value from `1.6` to `0.8`.
 In Update, `Fade out curve` fades each particle over its life.
 
 **Check:** the particles are smaller and disappear sooner.

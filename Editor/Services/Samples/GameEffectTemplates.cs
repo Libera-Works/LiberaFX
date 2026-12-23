@@ -60,6 +60,7 @@ public static class GameEffectTemplates
                     var speed = archetype == "Explosion" ? 8d : archetype == "DustPuff" ? 1d : 3d;
                     Set("b", "vector3", new[] { speed, archetype == "DustPuff" ? speed * .25 : speed, speed }); break;
                 case "ProceduralMaterial" when archetype == "DustPuff": Set("blend", "string", "alpha"); break;
+                case "MultiplyVector3" when node.Name == "Spread": Set("b", "vector3", new[] { .7, 0, .7 }); break;
                 case "AddVector3" when node.Name == "Upward velocity":
                     Set("b", "vector3", new double[] { 0, archetype == "FireMagic" ? 1.5 : .8, 0 }); break;
                 case "Comment": Set("text", "string", archetype + " · " + palette +
@@ -89,7 +90,7 @@ public static class GameEffectTemplates
                 ? new double[] { 0, -8, 0 } : new double[] { .2, -.6, 0 }))]);
         // The box is in the emitter's local space (the camera-following origin) and follows it. It replaces the default
         // "start at the emitter" position.
-        var discarded = graph.Nodes.Where(node => node.Name is "Horizontal spread" or "Upward velocity" ||
+        var discarded = graph.Nodes.Where(node => node.Name is "Spread" or "Upward velocity" ||
             CpuParticleSchema.Name(node.Kind) == "CpuParticleEmitterInput" ||
             CpuParticleSchema.Name(node.Kind) == "DecomposeTransform" && graph.Connections.Any(edge => edge.SourceNodeId == node.Id && edge.TargetNodeId == spawnOut.Id))
             .Select(node => node.Id).ToHashSet();

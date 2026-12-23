@@ -6,7 +6,8 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Samples;
 
 // Engine comparison (#144): the packages and the shared spec the engine-side comparisons read
-// (Tools/Benchmarks/Unity, Tools/Benchmarks/Unreal). Every package is the bundled CpuFountain sample graph;
+// (Tools/Benchmarks/Unity, Tools/Benchmarks/Unreal). Every package is the graph of the CpuFountain sample with the values that
+// it had until #368, so that new measurements can be compared with old ones;
 // the simulation variants only change the container's rate and capacity, so the benchmark is the sample.
 //   engine-fountain-visual.lfxp      the sample as shipped
 //   engine-fountain-sim-1/8/10/32/64/128/1k/10k  the same graph emitting for about that many live particles
@@ -31,12 +32,19 @@ using LiberaFx.Services.Samples;
 //                                    that the engine-native fountains are built from
 internal static class EngineComparisonFixtures
 {
+    private static GraphSnapshot Fountain()
+    {
+        var root = new ParticleSamples.Builder();
+        root.System(true, 0, 300, 3, [.2, .65, 1, 1]);
+        return ParticleSamples.Place(root.Graph with { AutoDestroyWhenIdle = false }, "CpuFountain");
+    }
+
     public static void Write(string directory)
     {
         if (!Path.IsPathFullyQualified(directory) || Directory.Exists(directory))
             throw new ArgumentException("Use an absolute new isolated fixture directory.");
         Directory.CreateDirectory(directory);
-        var graph = ParticleSamples.Create("CpuFountain");
+        var graph = Fountain();
         var container = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
         var nodes = All(graph).ToArray();
         double[] Values(string name, string parameter)
@@ -53,7 +61,7 @@ internal static class EngineComparisonFixtures
             ["size"] = Values("Glow diameter", "value")[0],
             ["color"] = Array(Values("Initial tint", "value")),
             ["velocityBase"] = Array(Values("Upward velocity", "b")),
-            ["velocitySpread"] = Array(Values("Horizontal spread", "b")),
+            ["velocitySpread"] = Array(Values("Spread", "b")),
             ["gravity"] = Array(Values("Velocity + gravity", "acceleration")),
             ["alphaCurve"] = Array(CurveKeys(fade)),
             ["visualRate"] = rate,
