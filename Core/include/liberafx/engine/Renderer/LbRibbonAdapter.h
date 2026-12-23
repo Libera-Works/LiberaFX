@@ -559,7 +559,8 @@ public:
         if (definition.particles)
         {
             auto* topology = static_cast<LiberaRibbonTopology*>(nullptr);
-            created_ = libera_ribbon_topology_create(&definition.topology, &topology);
+            const auto rule = definition.topologyDesc();
+            created_ = libera_ribbon_topology_create(&rule, &topology);
             topology_.reset(topology);
             if (created_ == LIBERA_OK && !definition.program.empty())
                 created_ = libera_ribbon_topology_set_program(topology, definition.program.data(),

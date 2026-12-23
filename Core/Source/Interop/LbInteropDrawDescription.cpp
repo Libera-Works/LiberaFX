@@ -384,7 +384,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_ribbon(
     std::memcpy(full.source, definition.source.data(), 16);
     for (auto row = 0u; row < 4; ++row) std::memcpy(full.sourceDrawRows[row], definition.sourceDrawRows[row].data(), 16);
     full.options = definition.options;
-    full.topology = definition.topology;
+    full.topology = definition.topologyDesc();
     return copyOut(full, ribbon);
 }
 #endif

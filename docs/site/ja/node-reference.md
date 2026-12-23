@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 500 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 501 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -70,7 +70,7 @@ title: 標準ノード図鑑
   - [プレビュー (1)](#family-group-preview)
   - [プロシージャル (89)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
-  - [Topology (13)](#family-group-topology)
+  - [Topology (14)](#family-group-topology)
 - [標準 Group モジュール (46)](#standard-modules)
 
 <span id="category-control"></span>
@@ -6188,6 +6188,18 @@ title: 標準ノード図鑑
 - **使える場所:** Topology
 - **設定と既定値:**
   - これより長い線分を除く `maxLength` (`float`): `100`
+
+<span id="node-topologyinterpolate"></span>
+#### 補間
+
+`TopologyInterpolate` — 上の線の点と点の間に点を足します。点どうしのつながり 1 本が「1 つなぎの分割数」の数に分かれます。Catmull-Rom はすべての点を通り、B スプラインはより柔らかく点の近くを通り、直線は形を変えません。足した点もふつうの点です。リボンの Render Graph で動かせ、Topology Points や Derived Field からも見えます。除去はこのノードの上に置きます。
+
+- **入力:** 点 `points`: `Topology`
+- **出力:** 定義上の既定ピン: `Topology`
+- **使える場所:** Topology
+- **設定と既定値:**
+  - 曲線 `curve` (`TopologyCurve`): Catmull-Rom (0) — 選択肢: Catmull-Rom / B スプライン / 直線
+  - 1 つなぎの分割数（2〜64） `pieces` (`int`): `4`
 
 <span id="node-topologymerge"></span>
 #### 合成

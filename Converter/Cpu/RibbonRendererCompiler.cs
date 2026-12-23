@@ -387,6 +387,13 @@ public static class RibbonRendererCompiler
                     program = particles.Program ?? ""
                 }
             };
+        // #409: written only for a curve other than Catmull-Rom.
+        if (particles is { Curve: not 0 })
+        {
+            var curved = System.Text.Json.JsonSerializer.SerializeToNode(plane)!;
+            curved["topology"]!["curve"] = particles.Curve;
+            plane = curved;
+        }
         // #193: written only for a topology whose Constraint can break links (the strips end there).
         if (particles is { Torn: true })
         {

@@ -166,8 +166,8 @@ LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_history_copy(
    them by widthScale and tint. Along each strip (head 0 = newest particle or
    position, tail 1) width and alpha are multiplied by lerp(1, tailWidth, along)
    and lerp(1, tailAlpha, along). Trail adds a point only after the particle
-   moved minDistance (the head follows it in between). subdivisions > 1 inserts
-   Catmull-Rom points between neighbours.
+   moved minDistance (the head follows it in between). subdivisions > 1 puts
+   points between neighbours, along the curve (LIBERA_RIBBON_CURVE_*, #409).
      rule 2 Radial (W4): one strip per particle from center (tail) to the
        particle (head), for example lines from a Field's center to what it
        captured. Like chain, trailPoints, maxAge, maxSegment and minDistance are 0.
@@ -199,7 +199,7 @@ typedef struct LiberaRibbonTopologyDesc {
     float tailWidth;        /* 0..1e6 width multiplier at the tail (1: constant) */
     float tailAlpha;        /* 0..1 alpha multiplier at the tail (1: constant) */
     float minDistance;      /* trail: 0..1e6; chain: 0 */
-    uint32_t subdivisions;  /* 1..16 (1: straight segments) */
+    uint32_t subdivisions;  /* pieces per link: 1..64 (1: no added points) */
     float centerX, centerY, centerZ; /* radial: finite; others: 0 */
     float radius;           /* neighbour rules: finite, 0 < radius <= 1e15 */
     uint32_t maxNeighbors;  /* neighbour rules: 1..64 */
@@ -213,7 +213,13 @@ typedef struct LiberaRibbonTopologyDesc {
     float filterLength;     /* every rule: finite >= 0, 0 off */
     float maxLength;        /* trail: 0..1e15 world units, 0 off (#149, the tail is cut to it); others: 0 */
     uint32_t closed;        /* point order (#183): 0 or 1, every strip a ring (LIBERA_RIBBON_STRIP_CLOSED); others: 0 */
+    uint32_t curve;         /* LIBERA_RIBBON_CURVE_*: where the points between two points lie; 0 with subdivisions 1 */
+    uint32_t loop;          /* 0 or 1: the caller draws every strip with LIBERA_RIBBON_STRIP_CLOSED (the renderer's Loop), so
+                               the added points round the join too. The strips' own flags do not change. */
 } LiberaRibbonTopologyDesc;
+/* #409: goes through every point; passes near them (the ends of an open strip stay); keeps the straight links. */
+enum { LIBERA_RIBBON_CURVE_CATMULL_ROM = 0, LIBERA_RIBBON_CURVE_B_SPLINE = 1, LIBERA_RIBBON_CURVE_LINEAR = 2,
+    LIBERA_RIBBON_TOPOLOGY_MAX_SUBDIVISIONS = 64 };
 enum { LIBERA_RIBBON_TOPOLOGY_CHAIN = 0, LIBERA_RIBBON_TOPOLOGY_TRAIL = 1, LIBERA_RIBBON_TOPOLOGY_RADIAL = 2,
     LIBERA_RIBBON_TOPOLOGY_SPATIAL = 3, LIBERA_RIBBON_TOPOLOGY_SHORTEST_PATH = 4, LIBERA_RIBBON_TOPOLOGY_PROPAGATION = 5,
     LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL = 6, LIBERA_RIBBON_TOPOLOGY_CUSTOM = 7, LIBERA_RIBBON_TOPOLOGY_POINT_ORDER = 8,

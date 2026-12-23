@@ -33,7 +33,10 @@ public static partial class ParticleSamples
             "4. Dust（GPU）の Update：Near の Influence が粒の属性 Heat を上げ、Heat はゆっくり冷めます。色は Heat で決まります。Carry が粒を運び、リボンが速いところほど遠くまで運びます。"));
         var dust = root.AddProcedural("ProceduralMaterial", "Dust material", RibbonDustDot);
         var ribbon = root.AddProcedural("ProceduralMaterial", "Ribbon material", RibbonDustRibbon);
-        root.WireGpu(dust, RibbonDustCloud(root));
+        var cloud = RibbonDustCloud(root);
+        root.WireGpu(dust, cloud);
+        // The cloud is about 50 m wide: with the default box it would vanish when the effect's origin leaves the picture (#413).
+        GpuBounds(root, cloud, RendererBounds.Fixed, [0, 0, -3], [26, 17, 19]);
         RibbonDustHeads(root, ribbon);
         root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", RibbonDustCurve());
 
@@ -48,6 +51,28 @@ public static partial class ParticleSamples
         fields.Wire(speed, carry, "a", "field");
         fields.Wire(near, carry, "b", "field");
         return WithChild(graph, layer.Id, fields.Graph);
+    }
+
+    // The bounds of every renderer of a GPU Particle, whose positions the CPU never sees (docs/site/draw-order.md "Bounds").
+    private static void GpuBounds(Builder root, Guid system, string mode, double[] center, double[] half)
+    {
+        var particle = root.Node(system);
+        var inside = particle.ChildGraph!;
+        root.Replace(system, particle with
+        {
+            ChildGraph = inside with
+            {
+                Nodes = [.. inside.Nodes.Select(node => GraphNodeDefinition.Find(node.Kind) is { } definition && RendererBounds.IsGpuOnly(definition.RendererCards)
+                    ? node with
+                    {
+                        Parameters = [.. (node.Parameters ?? []).Where(item => !RendererBounds.ParameterIds.Contains(item.Id)),
+                            new(RendererBounds.ModeParameterId, "string", JsonSerializer.SerializeToElement(mode)),
+                            new(RendererBounds.CenterParameterId, "vector3", JsonSerializer.SerializeToElement(center)),
+                            new(RendererBounds.ExtentParameterId, "vector3", JsonSerializer.SerializeToElement(half))]
+                    }
+                    : node)]
+            }
+        });
     }
 
     private static Guid RibbonDustCloud(Builder root)
@@ -132,8 +157,10 @@ public static partial class ParticleSamples
         var source = container.ChildGraph!.Nodes.Single(node => node.Kind == TopologyLayer.SourceKind);
         var rules = new Builder();
         var trail = rules.Add(TopologyLayer.TrailKind.Value, "Trail of each head", ("points", "int", RibbonDustTrailPoints), ("maxAge", "float", 4.2),
-            ("tailWidth", "float", 1d), ("tailAlpha", "float", 1d), ("minDistance", "float", .54), ("smoothing", "int", 2));
-        rules.Wire(trail, rules.Add(TopologyLayer.OutputKind.Value, "Topology Output", (TopologyLayer.OutputParameter, "string", RibbonDustTopology)), TopologyLayer.DrawPort);
+            ("tailWidth", "float", 1d), ("tailAlpha", "float", 1d), ("minDistance", "float", .54));
+        var smooth = rules.Add(TopologyLayer.InterpolateKind.Value, "Round between the points", ("pieces", "int", 2));
+        rules.Wire(trail, smooth, TopologyLayer.DrawPort);
+        rules.Wire(smooth, rules.Add(TopologyLayer.OutputKind.Value, "Topology Output", (TopologyLayer.OutputParameter, "string", RibbonDustTopology)), TopologyLayer.DrawPort);
         var made = rules.Graph;
         var topology = new GraphSnapshot([source, .. made.Nodes.Select(node => node with { Y = node.Y + 200 })],
             [new(source.Id, trail, TopologyLayer.DrawPort), .. made.Connections]);

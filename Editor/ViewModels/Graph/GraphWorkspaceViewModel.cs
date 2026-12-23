@@ -801,7 +801,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         byTarget = problems.ToLookup(problem => problem.Node);
         var gameCode = GameCodeNotes(snapshot, CurrentPlace).ToArray();
         var runsGameCode = gameCode.Where(item => item.Itself).Select(item => item.NodeId).ToHashSet();
-        var notes = CardNotes(snapshot).Concat(gameCode.Select(item => (item.NodeId, item.Note))).GroupBy(item => item.NodeId, item => item.Note)
+        var notes = CardNotes(snapshot).Concat(InterpolateNotes(snapshot)).Concat(gameCode.Select(item => (item.NodeId, item.Note))).GroupBy(item => item.NodeId, item => item.Note)
             .ToDictionary(item => item.Key, item => string.Join(Environment.NewLine, item));
         foreach (var node in Nodes)
         {

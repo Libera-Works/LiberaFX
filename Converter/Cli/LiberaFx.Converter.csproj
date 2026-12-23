@@ -129,6 +129,7 @@
     <Compile Include="..\..\Editor\Models\Graph\GroupPlaces.cs" Link="Models\GroupPlaces.cs" />
     <Compile Include="..\..\Editor\Models\Graph\NodeAvailability.cs" Link="Models\NodeAvailability.cs" />
     <Compile Include="..\..\Editor\Models\Graph\TopologyLayer.cs" Link="Models\TopologyLayer.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\TopologyLayer.Interpolate.cs" Link="Models\TopologyLayer.Interpolate.cs" />
     <Compile Include="..\..\Editor\Models\Graph\TopologyLayer.Local.cs" Link="Models\TopologyLayer.Local.cs" />
     <Compile Include="..\..\Editor\Models\Graph\LiberaTags.cs" Link="Models\LiberaTags.cs" />
     <Compile Include="..\..\Editor\Models\Graph\RenderGraphContract.cs" Link="Models\RenderGraphContract.cs" />

@@ -127,6 +127,18 @@ public sealed partial class GraphWorkspaceViewModel
         }
     }
 
+    /// <summary>#409: how many points an Interpolate node of this particle's Topology Graph makes at most.</summary>
+    private IEnumerable<(Guid NodeId, string Note)> InterpolateNotes(GraphSnapshot level)
+    {
+        if (!IsParticleTopologyGraph || _graphPath.Count < 2 || level.Nodes.All(node => node.Kind != TopologyLayer.InterpolateKind) ||
+            GraphAt(_document._rootSnapshot, _graphPath.Take(_graphPath.Count - 2).ToArray())?.Nodes
+                .FirstOrDefault(node => node.Id == _graphPath[^2]) is not { } particle)
+            return [];
+        return TopologyLayer.Interpolations(particle, level).Select(item => (item.NodeId, item.Gpu
+            ? LocalizationService.Shared.Get("Topology.InterpolateNote.Gpu", item.Built, item.Pieces, item.Points, ProceduralResourceSchema.MemoryText(item.GpuBytes))
+            : LocalizationService.Shared.Get("Topology.InterpolateNote.Cpu", item.Built, item.Pieces, item.Points)));
+    }
+
     /// <summary>
     /// A pasted node may stay where it is not usable (red frame, compile error) when the document stays valid:
     /// not for containers, stage-bound or boundary nodes, Game I/O or nodes of another graph layer.

@@ -23,6 +23,7 @@ public static partial class TopologyLayerTests
         MaterialParameterFixtures.VerifyGpuRibbonSamples();
         VerifyParticleRibbonRenderer();
         VerifyParticleTopologyGraph();
+        VerifyInterpolate();
         TopologyDrawMatrixTests.Run();
         Console.WriteLine("Topology: ◆ names, lowering, errors, wired Point Lists, save/load, Add Node, particle Trail/Chain, GPU particle topologies and particle Topology Graphs passed.");
     }
@@ -284,6 +285,81 @@ public static partial class TopologyLayerTests
                 ribbons.All(item => item.GetProperty("filterLength").GetDouble() == 12), "A Merge draws each branch; the Filter applies to both.");
         Require(EffectBinary.Compile(RibbonTestGraphs.Direct(merged)).AsSpan().SequenceEqual(EffectBinary.Compile(RibbonTestGraphs.Direct(merged))), "Merged draws get deterministic ids.");
         Reject(() => EffectBinary.Compile(RibbonTestGraphs.Direct(With(false))), "needs both A and B");
+    }
+
+    // #409: `rules` between the Source and the Output of `graph`'s Topology Graph, one below the other.
+    private static GraphSnapshot Below(GraphSnapshot graph, params GraphNodeSnapshot[] rules)
+    {
+        var layer = graph.Nodes.Single(node => node.Kind == GraphLayers.TopologyKind);
+        var source = layer.ChildGraph!.Nodes.Single(node => node.Kind == TopologyLayer.SourceKind);
+        var output = layer.ChildGraph.Nodes.Single(node => node.Kind == TopologyLayer.OutputKind);
+        GraphNodeSnapshot[] path = [source, .. rules, output];
+        return graph with
+        {
+            Nodes = graph.Nodes.Select(node => node.Id != layer.Id ? node : layer with
+            {
+                ChildGraph = new GraphSnapshot(path, path.Zip(path.Skip(1), (above, below) => new GraphConnectionSnapshot(above.Id, below.Id, TopologyLayer.DrawPort)).ToArray())
+            }).ToArray()
+        };
+    }
+
+    private static GraphNodeSnapshot Interpolate(int pieces, int curve = 0) => Node(TopologyLayer.InterpolateKind,
+        new NodeParameterSnapshot("pieces", "int", JsonSerializer.SerializeToElement(pieces)),
+        new NodeParameterSnapshot("curve", GraphNodeDefinition.Find(TopologyLayer.InterpolateKind)!.Parameters.Single(item => item.Id == "curve").Type,
+            JsonSerializer.SerializeToElement(curve)));
+
+    // #409 Interpolate: pieces and curve reach the runtime, and the wrong places say what to do.
+    private static void VerifyInterpolate()
+    {
+        var trail = Node(TopologyLayer.TrailKind);
+        var filter = Node(TopologyLayer.FilterKind, new NodeParameterSnapshot("maxLength", "float", JsonSerializer.SerializeToElement(5d)));
+        var graph = Particles(trail);
+        JsonElement Topology(params GraphNodeSnapshot[] rules) => RibbonNode(Below(graph, rules)).GetProperty("ribbon").GetProperty("topology");
+        Require(Topology(trail).GetProperty("subdivisions").GetInt32() == 1 && !Topology(trail).TryGetProperty("curve", out _), "Without Interpolate nothing is added.");
+        var defaults = Topology(trail, Node(TopologyLayer.InterpolateKind));
+        Require(defaults.GetProperty("subdivisions").GetInt32() == 4 && !defaults.TryGetProperty("curve", out _), "Interpolate: 4 pieces along a Catmull-Rom curve by default.");
+        var soft = Topology(trail, filter, Interpolate(64, 1));
+        Require(soft.GetProperty("subdivisions").GetInt32() == 64 && soft.GetProperty("curve").GetInt32() == 1 && soft.GetProperty("filterLength").GetDouble() == 5,
+            "A Filter above Interpolate cuts before the B-spline.");
+        Reject(() => Topology(trail, Interpolate(4), filter), "put the Filter above Interpolate");
+        Reject(() => Topology(trail, Interpolate(4), Interpolate(2)), "two Interpolate nodes");
+        Reject(() => Topology(trail, Interpolate(1)), "2 to 64 pieces");
+        Reject(() => Topology(trail, Interpolate(65)), "2 to 64 pieces");
+        // Below a Merge it applies to both branches; above it, to one.
+        var merged = Merged(radius: 3, maxLength: 5, out _);
+        var layer = merged.Nodes.Single(node => node.Kind == GraphLayers.TopologyKind);
+        GraphSnapshot Insert(string target, string port)
+        {
+            var added = Interpolate(8);
+            var child = layer.ChildGraph!;
+            var below = child.Nodes.Single(node => node.Kind.Value == target);
+            var edge = child.Connections.Single(item => item.TargetNodeId == below.Id && item.TargetPortId == port);
+            return merged with
+            {
+                Nodes = merged.Nodes.Select(node => node.Id != layer.Id ? node : layer with
+                {
+                    ChildGraph = child with
+                    {
+                        Nodes = [.. child.Nodes, added],
+                        Connections = [.. child.Connections.Where(item => item != edge), edge with { TargetNodeId = added.Id, TargetPortId = TopologyLayer.DrawPort },
+                            new GraphConnectionSnapshot(added.Id, below.Id, port)]
+                    }
+                }).ToArray()
+            };
+        }
+        Require(TopologyLayer.Resolve(Insert("TopologyOutput", TopologyLayer.DrawPort)).Values.Single().Select(route => route.Pieces).SequenceEqual([8, 8]),
+            "Interpolate below a Merge applies to both branches.");
+        Reject(() => TopologyLayer.Resolve(Insert("TopologyMerge", "a")), "put the Filter above Interpolate"); // the Merge's Filter is below
+        // The most points: the rule's times the pieces, and on the GPU their memory.
+        foreach (var gpu in new[] { false, true })
+        {
+            var rule = Node(TopologyLayer.TrailKind, new NodeParameterSnapshot("points", "int", JsonSerializer.SerializeToElement(64)));
+            var system = (gpu ? GpuParticles(rule, 1024) : graph).Nodes.First(node => gpu ? TopologyLayer.IsGpuParticleProducer(node.Kind) : TopologyLayer.IsParticleProducer(node.Kind));
+            if (!gpu) system = system with { Parameters = [.. system.Parameters!.Where(item => item.Id != "capacity"), new NodeParameterSnapshot("capacity", "int", JsonSerializer.SerializeToElement(1024))] };
+            var added = Interpolate(4);
+            var made = TopologyLayer.Interpolations(system, new GraphSnapshot([rule, added], [new(rule.Id, added.Id, TopologyLayer.DrawPort)])).Single();
+            Require(made.NodeId == added.Id && made.Points == 1024 * 65 * 4 && made.GpuBytes == (gpu ? 1024L * 65 * 4 * 52 : 0), "The card's number of points.");
+        }
     }
 
     // CPU particles drawn as Spatial (A) merged with a Chain (B), then filtered; `broken(false)` leaves B unconnected.

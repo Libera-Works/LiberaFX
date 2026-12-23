@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5e04",
+  "namespace": "LiberaFx",
+  "name": "TopologyCurve",
+  "values": [
+    {
+      "value": 0,
+      "name": "CatmullRom",
+      "displayNameKey": "Topology.Curve.CatmullRom"
+    },
+    {
+      "value": 1,
+      "name": "BSpline",
+      "displayNameKey": "Topology.Curve.BSpline"
+    },
+    {
+      "value": 2,
+      "name": "Linear",
+      "displayNameKey": "Topology.Curve.Linear"
+    }
+  ]
+}

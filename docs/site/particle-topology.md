@@ -61,12 +61,32 @@ Two more nodes combine rules:
 | --- | --- |
 | **Merge** | Draws the topologies connected to **A** and **B** together, for example a Spatial web and a Chain. |
 | **Filter** | Removes segments longer than **Drop segments longer than** from everything above it. |
+| **Interpolate** | Puts points between the points of every line above it, along a curve. See [Points between the points](#interpolate). |
 
 For example: `Source → Spatial → Merge (A)`, `Source → Chain → Merge (B)`, `Merge → Filter → Topology Output`.
 
+### Points between the points (Interpolate) {#interpolate}
+
+A rule joins the points it gets with straight links. **Interpolate** divides every link into **Pieces per link** (2 to 64):
+
+| **Curve** | The line |
+| --- | --- |
+| **Catmull-Rom** | Goes through every point. For trails and ropes that should look round. |
+| **B-spline** | Softer. It passes near the points; the two ends of an open line stay on theirs. |
+| **Linear** | Keeps its shape and only gets more points, for example to move them. |
+
+The new points are points like the others. Their width, color and particle values lie between those of the two points beside them. The Render Graph of the Ribbon renderer runs for each of them, so it can move them: `Source → Chain → Interpolate (Linear, 32 pieces) → Topology Output`, with noise added to **Position** in the CPU Ribbon Renderer's Render Graph, turns the line between two particles into lightning. Topology Points and a Derived Field see the new points too, where Interpolate puts them (not where a Render Graph moves them).
+
+* Put a **Filter** above Interpolate. Below it, it would measure the short pieces, so the effect does not compile.
+* Below a **Merge**, Interpolate works on both branches. A path can have one Interpolate.
+* A line is cut first (Filter, Break longer than, broken [Constraint](constraints.md) links) and then rounded, so no curve reaches over a cut.
+* With **Closed** or **Loop**, the join is rounded too.
+* Constraints still hold the particles, not the new points.
+* Select the node: Node Properties shows how many points it makes at most.
+
 Most rules also have **Width at the tail** and **Opacity at the tail** (1 keeps the line constant) and, under advanced settings, **Smoothing** (1 is off, up to 16).
 
-A topology's lines are open strips: a Chain round a circle ends one link short of its first particle. **Point Order** has its own **Closed** setting, so every renderer that draws it gets rings. For the other rules, turn on **Loop** on the Ribbon renderer that draws the topology; each strip of three or more points then joins its last point to its first ([Close a ring](ribbon-renderer.md#loop)). Smoothing then also rounds the join. A strip that Filter or Break longer than cuts stays open.
+A topology's lines are open strips: a Chain round a circle ends one link short of its first particle. **Point Order** has its own **Closed** setting, so every renderer that draws it gets rings. For the other rules, turn on **Loop** on the Ribbon renderer that draws the topology; each strip of three or more points then joins its last point to its first ([Close a ring](ribbon-renderer.md#loop)). Interpolate and Smoothing then also round the join. A strip that Filter or Break longer than cuts stays open.
 
 Every rule except Point Order runs on CPU particles, on what a World Field remembers, on [Point Sets](point-sets.md) and on GPU particles; Point Order is for Point Sets (particles have Chain for their birth order). Limits:
 
@@ -111,7 +131,7 @@ The **World Topology** graph (a card on the file's overview) builds topologies f
 
 | Source | Notes |
 | --- | --- |
-| A **Ribbon Point List** or **Ribbon Point History** with that **Source name** | Already a line: connect the Source straight to the Topology Output (no rule, no Filter). |
+| A **Ribbon Point List** or **Ribbon Point History** with that **Source name** | Already a line: connect the Source straight to the Topology Output (no rule, no Filter, no Interpolate). |
 | A CPU or GPU Particle with that **Source name** | Needs a rule in between. The particle system must be in the same graph as the Ribbon renderer that draws the ◆ name. |
 | A [World Field](fields.md) with that name | The field must have **Remember what comes in** on, needs a rule in between, and the Ribbon renderer needs a CPU particle system beside it (Fields run with the CPU particles). |
 | A [Point Set](point-sets.md) with that name | Needs a rule in between. If a Field and a Point Set have the same name, rename one of them. No particle system is needed: a Direct Ribbon Renderer alone draws it. While the set does not change, the topology is built once; the rule runs in the set's own space and the Direct Draw's **Draw Matrix** moves, turns and scales the result every frame, so several Direct Ribbons can draw one ◆ name in different places. On the file's overview an arrow from the Attribute Graph card names the Point Sets a World Topology Source reads. |

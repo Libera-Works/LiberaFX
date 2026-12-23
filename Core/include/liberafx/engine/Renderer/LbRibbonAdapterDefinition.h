@@ -79,6 +79,13 @@ struct Definition {
     // #193: the topology links a Constraint of the source: its strips end at the links it broke (ReadBrokenLinks).
     bool torn = false;
     LiberaRibbonTopologyDesc topology{};
+    // What libera_ribbon_topology_create takes: the rule, told of this ribbon's Loop (#409: added points round the join).
+    auto topologyDesc() const noexcept -> LiberaRibbonTopologyDesc
+    {
+        auto desc = topology;
+        desc.loop = loop ? 1u : 0u;
+        return desc;
+    }
     // Custom rule: the rule graph (LFTP bytes, decoded from the payload's base64 "program").
     std::vector<std::uint8_t> program;
     // Field topology (W4): >= 0 reads what this Field (index in the effect's

@@ -261,7 +261,7 @@ namespace LiberaFx.Unity
         // LiberaRibbonOptions starts with facing and uvMode; the rest of the options and the topology are Core's (the
         // ribbon adapter reads them).
         public uint facing, uvMode;
-        public fixed byte optionsAndTopology[160];
+        public fixed byte optionsAndTopology[168];
     }
 
     internal static unsafe class NativeDescriptions
@@ -462,7 +462,7 @@ namespace LiberaFx.Unity
             Check<NativeGpuTopologyInfo>(384); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(36); Check<NativeGpuFluid2DSettings>(576);
             Check<NativeGpuFluid3DSettings>(704); Check<NativeGpuFluidInfo>(184); Check<NativeGpuGeneratedDrawBinding>(56);
             Check<NativeGpuAncestorProducer>(44); Check<NativeRenderDescriptionInfo>(76); Check<NativeDrawInfo>(352);
-            Check<NativeDrawInput>(88); Check<NativeDrawResource>(16); Check<NativeDrawRibbon>(288);
+            Check<NativeDrawInput>(88); Check<NativeDrawResource>(16); Check<NativeDrawRibbon>(296);
             Check<NativeDrawCpuSpriteGpu>(80); Check<NativeCpuSpriteGpuInput>(16); Check<NativeCpuSpriteGpuBox>(56);
             Check<NativeMaterialParameterBlock>(24);
             layoutChecked = true;

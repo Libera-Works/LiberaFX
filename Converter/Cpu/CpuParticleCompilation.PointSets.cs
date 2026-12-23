@@ -543,7 +543,7 @@ public static partial class CpuParticleCompilation
         writer.Write((float)route.TailWidth);
         writer.Write((float)route.TailAlpha);
         writer.Write((float)route.MinDistance);
-        writer.Write((uint)route.Subdivisions);
+        writer.Write((uint)route.Subdivisions | (uint)route.Curve << 16); // #409: u16 pieces, u16 curve
         writer.Write((float)route.CenterX);
         writer.Write((float)route.CenterY);
         writer.Write((float)route.CenterZ);

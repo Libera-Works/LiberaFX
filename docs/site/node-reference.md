@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 500 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 501 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -70,7 +70,7 @@ This reference covers 500 built-in authoring definitions. Some typed variants ar
   - [Preview (1)](#family-group-preview)
   - [Procedural (89)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
-  - [Topology (13)](#family-group-topology)
+  - [Topology (14)](#family-group-topology)
 - [Standard Group Modules (46)](#standard-modules)
 
 <span id="category-control"></span>
@@ -6188,6 +6188,18 @@ This reference covers 500 built-in authoring definitions. Some typed variants ar
 - **Usable in:** Topology
 - **Settings and defaults:**
   - Drop segments longer than `maxLength` (`float`): `100`
+
+<span id="node-topologyinterpolate"></span>
+#### Interpolate
+
+`TopologyInterpolate` — Puts points between the points of the lines above it: every link becomes Pieces per link pieces. Catmull-Rom goes through every point, B-spline is softer and passes near them, Linear keeps the shape. The new points are points like the others: the ribbon's Render Graph can move them, and Topology Points and a Derived Field see them. Put a Filter above it.
+
+- **Inputs:** Points `points`: `Topology`
+- **Outputs:** Implicit definition port: `Topology`
+- **Usable in:** Topology
+- **Settings and defaults:**
+  - Curve `curve` (`TopologyCurve`): Catmull-Rom (0) — Options: Catmull-Rom / B-spline / Linear
+  - Pieces per link (2-64) `pieces` (`int`): `4`
 
 <span id="node-topologymerge"></span>
 #### Merge

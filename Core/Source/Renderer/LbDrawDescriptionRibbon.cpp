@@ -56,6 +56,7 @@ auto topology(Reader& reader, const json::Value& plane, const std::string& path,
     real("tailAlpha", desc.tailAlpha, false);
     real("minDistance", desc.minDistance, false);
     count("subdivisions", desc.subdivisions, false);
+    count("curve", desc.curve, false); // #409 written only for a curve other than Catmull-Rom
     const auto& center = value["center"];
     if (!center.isNull())
     {

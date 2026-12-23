@@ -44,12 +44,15 @@ public static partial class TopologyLayer
     public static bool IsGpuParticleProducer(GraphNodeKind kind) => kind.Value == "GpuParticle";
     public static bool IsRule(GraphNodeKind kind) => kind == TrailKind || kind == ChainKind || kind == RadialKind ||
         kind == SpatialKind || kind == ShortestPathKind || kind == PropagationKind || kind == SequentialKind || kind == CustomKind || kind == PointOrderKind;
-    public static bool IsCombinator(GraphNodeKind kind) => kind == MergeKind || kind == FilterKind;
+    public static bool IsCombinator(GraphNodeKind kind) => kind == MergeKind || kind == FilterKind || kind == InterpolateKind;
 
-    /// <summary>One drawn branch of a named topology: its Source name, the optional rule, and the Filter length (0 none).</summary>
+    /// <summary>One drawn branch of a named topology: its Source name, the optional rule, the Filter length (0 none), and
+    /// #409 the pieces Interpolate makes of every link (1 none) along its curve.</summary>
     public sealed record Route(string SourceName, GraphNodeSnapshot? Rule)
     {
         public double FilterLength { get; init; }
+        public int Pieces { get; init; } = 1;
+        public int Curve { get; init; }
     }
 
     /// <summary>
@@ -79,6 +82,8 @@ public static partial class TopologyLayer
         public double BlendWeight { get; init; }
         public bool IncludeSelf { get; init; }
         public double FilterLength { get; init; }
+        // #409 Interpolate: the curve of the added points (LIBERA_RIBBON_CURVE_*); 0 without them.
+        public int Curve { get; init; }
         // #183 Point Order: every strip is a ring (Core's per-strip closed flag); false for the other rules.
         public bool Closed { get; init; }
         // #193: a Constraint of the source links with this topology and can break links: the strips end at broken ones.
@@ -205,7 +210,7 @@ public static partial class TopologyLayer
                 var wires = graph.Connections.Where(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == port).ToArray();
                 return wires.Length == 1 && nodes.TryGetValue(wires[0].SourceNodeId, out var found) ? found : null;
             }
-            // Output <- [Filter / Merge]* <- [rule] <- Source; a Merge gives one branch per input.
+            // Output <- [Filter / Merge / Interpolate]* <- [rule] <- Source; a Merge gives one branch per input.
             IReadOnlyList<Route> Branches(GraphNodeSnapshot? node, int depth)
             {
                 if (depth > 64) throw new InvalidDataException($"Topology '{name}' is nested too deeply.");
@@ -222,8 +227,18 @@ public static partial class TopologyLayer
                     var length = Number(node, "maxLength", 100);
                     if (!double.IsFinite(length) || length <= 0 || length > 1e15)
                         throw new InvalidDataException($"The Filter of topology '{name}' needs a positive length.");
-                    return Branches(Upstream(node), depth + 1)
-                        .Select(route => route with { FilterLength = route.FilterLength > 0 ? Math.Min(route.FilterLength, length) : length }).ToArray();
+                    var filtered = Branches(Upstream(node), depth + 1);
+                    if (filtered.Any(route => route.Pieces > 1))
+                        throw new InvalidDataException($"Topology '{name}': put the Filter above Interpolate. Below it, the Filter would measure the short pieces, not the links.");
+                    return filtered.Select(route => route with { FilterLength = route.FilterLength > 0 ? Math.Min(route.FilterLength, length) : length }).ToArray();
+                }
+                if (node.Kind == InterpolateKind)
+                {
+                    var (pieces, curve) = Interpolation(node, name);
+                    var lines = Branches(Upstream(node), depth + 1);
+                    if (lines.Any(route => route.Pieces > 1))
+                        throw new InvalidDataException($"Topology '{name}' has two Interpolate nodes on one path: keep one and set its Pieces per link.");
+                    return lines.Select(route => route with { Pieces = pieces, Curve = curve }).ToArray();
                 }
                 GraphNodeSnapshot? rule = null;
                 var source = node;
@@ -331,7 +346,14 @@ public static partial class TopologyLayer
         var fieldIndex = fields.Find(sourceName);
         var pointSetIndex = pointSets.IndexOf(sourceName);
         var rest = draw.Parameters!.Where(parameter => parameter.Id is not (DrawParameter or ParticleParameter)).ToList();
-        ParticleRoute Filtered(ParticleRoute particle) => particle with { FilterLength = route.FilterLength };
+        // The nodes below the rule: the Filter's length and Interpolate's pieces.
+        ParticleRoute Styled(ParticleRoute particle)
+        {
+            if (route.Pieces > 1 && particle.Subdivisions > 1)
+                throw new InvalidDataException($"Topology '{name}' has both an Interpolate node and Smoothing on its {route.Rule!.Name}: set Smoothing to 1.");
+            if (route.Pieces > 1) particle = particle with { Subdivisions = route.Pieces, Curve = route.Curve };
+            return particle with { FilterLength = route.FilterLength };
+        }
         // #183: Point Order joins a Point Set's own order; particles and Fields have Chain (birth / capture order).
         if (route.Rule?.Kind == PointOrderKind && !(producers.Length == 0 && pointSetIndex >= 0))
             throw new InvalidDataException($"Topology '{name}': Point Order joins the points of a Point Set. '{sourceName}' is not a Point Set; use Chain to join particles in birth order.");
@@ -351,7 +373,7 @@ public static partial class TopologyLayer
                 if (system is not null) points = (int)Math.Clamp(Number(system, "capacity", 1024), 1, LIBERA_TOPOLOGY_MAX);
             }
             var setRoute = Rule(setRule, name, points) with { PointSet = pointSetIndex, Torn = set.Constraint?.Tears(name) == true };
-            rest.Add(new NodeParameterSnapshot(ParticleParameter, "string", JsonSerializer.SerializeToElement(Filtered(setRoute).Encode())));
+            rest.Add(new NodeParameterSnapshot(ParticleParameter, "string", JsonSerializer.SerializeToElement(Styled(setRoute).Encode())));
             return draw with { Parameters = rest };
         }
         if (producers.Length == 0 && fieldIndex >= 0)
@@ -374,7 +396,7 @@ public static partial class TopologyLayer
                     CenterX = fieldRoute.CenterX + field.Offset.X, CenterY = fieldRoute.CenterY + field.Offset.Y,
                     CenterZ = fieldRoute.CenterZ + field.Offset.Z
                 };
-            rest.Add(new NodeParameterSnapshot(ParticleParameter, "string", JsonSerializer.SerializeToElement(Filtered(fieldRoute).Encode())));
+            rest.Add(new NodeParameterSnapshot(ParticleParameter, "string", JsonSerializer.SerializeToElement(Styled(fieldRoute).Encode())));
             return draw with { Parameters = rest };
         }
         if (producers.Length != 1)
@@ -387,8 +409,11 @@ public static partial class TopologyLayer
             // W6-2: the GPU program builds the strips from its particle buffer and draws them.
             if (route.Rule is not { } gpuRule)
                 throw new InvalidDataException($"Topology '{name}' uses the GPU particles of '{sourceName}': put a Trail, Chain or Radial (or another topology rule) between its Source and Output.");
+            // Stage 1 of #409: the GPU still puts the points in while it draws, which knows Catmull-Rom and 16 pieces.
+            if (route.Curve != 0 || route.Pieces > 16)
+                throw new InvalidDataException($"Topology '{name}': on GPU particles Interpolate has the Catmull-Rom curve and up to 16 pieces per link.");
             rest.Add(new NodeParameterSnapshot(ParticleParameter, "string",
-                JsonSerializer.SerializeToElement(Filtered(GpuParticle(producer, gpuRule, name)).Encode())));
+                JsonSerializer.SerializeToElement(Styled(GpuParticle(producer, gpuRule, name)).Encode())));
         }
         else if (IsParticleProducer(producer.Kind))
         {
@@ -396,7 +421,7 @@ public static partial class TopologyLayer
             if (route.Rule is not { } rule)
                 throw new InvalidDataException($"Topology '{name}' uses the particles of '{sourceName}': put a Trail, Chain or Radial (or another topology rule) between its Source and Output.");
             rest.Add(new NodeParameterSnapshot(ParticleParameter, "string",
-                JsonSerializer.SerializeToElement(Filtered(Particle(producer, rule, name) with { Torn = LiberaFx.Converter.Cpu.CpuParticleCompilation.ConstraintTears(producer, name) }).Encode())));
+                JsonSerializer.SerializeToElement(Styled(Particle(producer, rule, name) with { Torn = LiberaFx.Converter.Cpu.CpuParticleCompilation.ConstraintTears(producer, name) }).Encode())));
         }
         else
         {
@@ -404,6 +429,8 @@ public static partial class TopologyLayer
                 throw new InvalidDataException($"Topology '{name}' has a {rule.Name}, but Ribbon Point List and Point History are already lines; connect their Source straight to the Output.");
             if (route.FilterLength > 0)
                 throw new InvalidDataException($"Topology '{name}': a Filter needs particles or a Field; Ribbon Point List and Point History are drawn as they are.");
+            if (route.Pieces > 1)
+                throw new InvalidDataException($"Topology '{name}': Interpolate needs particles, a Field or a Point Set; Ribbon Point List and Point History are drawn as they are.");
             added.Add(new GraphConnectionSnapshot(producer.Id, draw.Id, DrawPort));
         }
         // The lowered draw is exactly the legacy wired draw, so lowering again (a nested compile) changes nothing.

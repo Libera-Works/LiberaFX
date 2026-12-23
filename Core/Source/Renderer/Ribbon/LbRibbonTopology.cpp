@@ -1,4 +1,5 @@
 #include "liberafx/LiberaFX.h"
+#include "LbRibbonInterpolate.h"
 #include "LbRibbonTopologyInternal.h"
 #include "LbRibbonTrail.h"
 #include "liberafx/engine/Renderer/LbRibbonUv.h"
@@ -167,56 +168,40 @@ namespace ribbon_topology_detail {
 
 using liberafx::ribbon_topology::addStyledStrip;
 
-// Catmull-Rom points between neighbours, then the taper along the strip (head = last point).
+// The points between the points (#409), then the taper along the strip (head = last point).
 void addStyledRun(LiberaRibbonTopology& topology, const std::vector<LiberaRibbonStripPoint>& input, double origin,
     std::uint32_t flags)
 {
     if (input.size() < 2) return;
     const auto& desc = topology.desc;
     const auto closed = (flags & LIBERA_RIBBON_STRIP_CLOSED) != 0;
-    const auto n = input.size();
-    auto points = std::vector<LiberaRibbonStripPoint>{};
-    if (desc.subdivisions > 1)
-    {
-        // A ring (#186) also smooths its closing segment, with the neighbours wrapping around; its last point stays the
-        // last subdivided point before the first (the generator closes it).
-        const auto segments = closed ? n : n - 1;
-        points.reserve(segments * desc.subdivisions + 1);
-        for (auto index = std::size_t{}; index < segments; ++index)
-        {
-            const auto& p0 = input[index ? index - 1 : closed ? n - 1 : 0];
-            const auto& p1 = input[index];
-            const auto& p2 = input[(index + 1) % n];
-            const auto& p3 = input[closed ? (index + 2) % n : index + 2 < n ? index + 2 : index + 1];
-            for (auto step = 0u; step < desc.subdivisions; ++step)
-            {
-                const auto t = static_cast<double>(step) / desc.subdivisions;
-                const auto t2 = t * t, t3 = t2 * t;
-                auto spline = [&](float a, float b, float c, float d) {
-                    return static_cast<float>(0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3));
-                };
-                auto mix = [&](float a, float b) { return static_cast<float>(lerp(a, b, t)); };
-                points.push_back({LiberaRibbonPoint{spline(p0.x, p1.x, p2.x, p3.x), spline(p0.y, p1.y, p2.y, p3.y), spline(p0.z, p1.z, p2.z, p3.z),
-                    mix(p1.width, p2.width), mix(p1.r, p2.r), mix(p1.g, p2.g), mix(p1.b, p2.b), mix(p1.a, p2.a)},
-                    {p1.source.a, p2.source.a, static_cast<float>(t)}}); // the rule's points have a == b
-            }
-        }
-        if (!closed) points.push_back(input.back());
-    }
-    else points = input;
+    const auto pieces = desc.subdivisions;
+    // The renderer's Loop closes this strip when it draws it, so its closing link gets pieces too. A strip too long for one
+    // piece of the generator is cut and never becomes a ring.
+    const auto looped = !closed && desc.loop != 0 && (flags & LIBERA_RIBBON_STRIP_TORN) == 0 && pieces > 1 &&
+        input.size() * pieces <= LIBERA_RIBBON_MAX_POINTS && liberafx::ribbon_interpolate::canClose(input);
+    auto points = pieces > 1 ? liberafx::ribbon_interpolate::interpolate(input, desc.curve, pieces, closed || looped) : input;
     if (desc.tailWidth != 1 || desc.tailAlpha != 1)
     {
-        auto lengths = std::vector<double>(points.size());
-        for (auto index = points.size() - 1; index-- > 0;)
+        // Loop: the tail runs along the strip itself; the closing link goes back from the head's value to the tail's.
+        const auto count = looped ? std::min(points.size(), (input.size() - 1) * pieces + 1) : points.size();
+        auto lengths = std::vector<double>(count);
+        for (auto index = count - 1; index-- > 0;)
             lengths[index] = lengths[index + 1] + distance(points[index], points[index + 1]);
         const auto total = lengths.front();
-        for (auto index = std::size_t{}; index < points.size(); ++index)
+        for (auto index = std::size_t{}; index < count; ++index)
         {
             // along: head (last point) 0 -> tail (first point) 1; without length, by index.
             const auto along = total > 0 ? lengths[index] / total
-                : 1.0 - static_cast<double>(index) / static_cast<double>(points.size() - 1);
+                : 1.0 - static_cast<double>(index) / static_cast<double>(count - 1);
             points[index].width = static_cast<float>(points[index].width * lerp(1, desc.tailWidth, along));
             points[index].a = static_cast<float>(points[index].a * lerp(1, desc.tailAlpha, along));
+        }
+        for (auto index = count; index < points.size(); ++index)
+        {
+            const auto t = static_cast<double>(index - (count - 1)) / pieces;
+            points[index].width = static_cast<float>(lerp(points[count - 1].width, points[0].width, t));
+            points[index].a = static_cast<float>(lerp(points[count - 1].a, points[0].a, t));
         }
     }
     addStrip(topology, points.data(), points.size(), origin, flags);
@@ -688,6 +673,12 @@ auto validNeighbourSettings(const LiberaRibbonTopologyDesc& desc) -> bool
         : desc.aggregate == 0 && desc.passes == 0 && desc.blendWeight == 0 && desc.includeSelf == 0;
 }
 
+auto validInterpolation(const LiberaRibbonTopologyDesc& desc) -> bool
+{
+    return desc.subdivisions >= 1 && desc.subdivisions <= LIBERA_RIBBON_TOPOLOGY_MAX_SUBDIVISIONS &&
+        desc.curve <= LIBERA_RIBBON_CURVE_LINEAR && (desc.subdivisions > 1 || desc.curve == 0) && desc.loop <= 1;
+}
+
 auto validDesc(const LiberaRibbonTopologyDesc& desc) -> bool
 {
     if (desc.maxLength != 0 && desc.rule != LIBERA_RIBBON_TOPOLOGY_TRAIL) return false;
@@ -696,12 +687,12 @@ auto validDesc(const LiberaRibbonTopologyDesc& desc) -> bool
     if (neighbourRule(desc.rule)) return desc.maxParticles >= 1 && desc.maxParticles <= LIBERA_RIBBON_TOPOLOGY_MAX_PARTICLES &&
         std::isfinite(desc.tailWidth) && desc.tailWidth >= 0 && desc.tailWidth <= 1e6 &&
         std::isfinite(desc.tailAlpha) && desc.tailAlpha >= 0 && desc.tailAlpha <= 1 &&
-        desc.subdivisions >= 1 && desc.subdivisions <= 16;
+        validInterpolation(desc);
     if (desc.maxParticles < 1 || desc.maxParticles > LIBERA_RIBBON_TOPOLOGY_MAX_PARTICLES ||
         !std::isfinite(desc.tailWidth) || desc.tailWidth < 0 || desc.tailWidth > 1e6 ||
         !std::isfinite(desc.tailAlpha) || desc.tailAlpha < 0 || desc.tailAlpha > 1 ||
         !std::isfinite(desc.minDistance) || desc.minDistance < 0 || desc.minDistance > 1e6 ||
-        desc.subdivisions < 1 || desc.subdivisions > 16)
+        !validInterpolation(desc))
         return false;
     if (desc.rule == LIBERA_RIBBON_TOPOLOGY_RADIAL)
         return desc.trailPoints == 0 && desc.maxAge == 0 && desc.minDistance == 0 && desc.maxSegment == 0 &&

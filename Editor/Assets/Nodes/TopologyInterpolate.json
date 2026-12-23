@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c31",
+  "namespace": "LiberaFx",
+  "kind": "TopologyInterpolate",
+  "name": "Interpolate",
+  "displayNameKey": "Editor.Node.TopologyInterpolate",
+  "descriptionKey": "Topology.Help.Interpolate",
+  "group": "Topology",
+  "groupNameKey": "Topology.Group",
+  "portType": "Topology",
+  "portCategory": "Parameter",
+  "places": { "topology": "usable" },
+  "inputPorts": [
+    {
+      "id": "points",
+      "name": "Points",
+      "displayNameKey": "Topology.Points",
+      "portType": "Topology"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "curve",
+      "name": "Curve",
+      "displayNameKey": "Topology.Curve",
+      "type": "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e04",
+      "defaultValue": 0
+    },
+    {
+      "id": "pieces",
+      "name": "Pieces per link (2-64)",
+      "displayNameKey": "Topology.Pieces",
+      "type": "int",
+      "defaultValue": 4
+    }
+  ]
+}

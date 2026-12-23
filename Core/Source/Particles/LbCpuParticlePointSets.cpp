@@ -48,6 +48,9 @@ auto readTopology(const std::uint8_t*& cursor, std::size_t& left, LiberaRibbonTo
         readU32(cursor, left, desc.aggregate) && readU32(cursor, left, desc.passes) && readF32(cursor, left, desc.blendWeight) &&
         readU32(cursor, left, desc.includeSelf) && readF32(cursor, left, desc.filterLength) &&
         readU32(cursor, left, desc.closed);
+    // #409 the curve shares the word of the pieces: u16 pieces, u16 LIBERA_RIBBON_CURVE_* (0 for a rule without one).
+    desc.curve = desc.subdivisions >> 16;
+    desc.subdivisions &= 0xFFFFu;
     desc.centerX = center[0];
     desc.centerY = center[1];
     desc.centerZ = center[2];

@@ -130,6 +130,7 @@ public static partial class TopologyLayerTests
         public uint includeSelf;
         public float filterLength, maxLength;
         public uint closed; // #183 Point Order
+        public uint curve, loop; // #409
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
