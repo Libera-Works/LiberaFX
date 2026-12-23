@@ -96,11 +96,11 @@ of node: a Procedural Texture that moves is not recognized yet.
 | [Procedural Material](procedural-resources.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓\* |
 | [Soft particles (Depth Fade)](procedural-resources.md#soft-particles) | ✓ | ? | ? | ✓ (6) | ? | ✓ | ✓ | ? |
 | [Decals](decal-renderer.md) | △ (7) | ? | ? | △ (8) | ✗\* (9) | △ (10) | △ (10) | ? |
-| [Scene Depth collision](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✗\* | ? | ✓ | ✓ | ✓ | ✗\* |
-| [Post Process Screen](engine-integration.md#post-process) | △ (11) | ? | ? | ? | △ (12) | △ (12) | ✗\* (13) | ✗\* |
+| [Scene Depth collision](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✗\* | ✓ | ✓ | ✓ | ✓ | ✗\* |
+| [Post Process Screen](engine-integration.md#post-process) | △ (11) | ? | ? | ✓ (12) | △ (13) | △ (13) | ✗\* (14) | ✗\* |
 | [Render Target: sprites](render-targets.md) | ✓ | ? | ✗\* | ✓ | ✓ | ✓ | ✓ | ? |
-| [Render Target: models, ribbons and metaballs](render-targets.md) | △ (14) | ? | ✗\* | ✓ | ✓ | ✓ | △ (15) | ? |
-| [Distortion](render-targets.md) | ✓ | ? | ✗\* | ✓ (16) | ✓ | ✓ | ✗ (13) | ✗\* |
+| [Render Target: models, ribbons and metaballs](render-targets.md) | △ (15) | ? | ✗\* | ✓ | ✓ | ✓ | △ (16) | ? |
+| [Distortion](render-targets.md) | ✓ | ? | ✗\* | ✓ (12) | ✓ | ✓ | ✗ (14) | ✗\* |
 
 1. Needs Shader Model 5. The whole effect does not start.
 2. The material must be a shader that includes libera_metaball.gdshaderinc. Any other material gets the built-in look.
@@ -113,11 +113,11 @@ of node: a Procedural Texture that moves is not recognized yet.
 9. Unity's decals need URP.
 10. With a Max angle of 90 or more a decal shows on every surface in its box. An Engine Material gives its textures and its color, not its shader.
 11. Radial blur has not been checked in a picture yet.
-12. The bloom change has no effect.
-13. An effect cannot write the picture of the scene there.
-14. Only unlit or translucent materials draw into the target.
-15. Negative values and the depth test need Forward+.
-16. The URP renderer needs the LIBERA FX Post Process feature.
+12. The URP renderer needs the LIBERA FX Post Process feature.
+13. The bloom change has no effect.
+14. An effect cannot write the picture of the scene there.
+15. Only unlit or translucent materials draw into the target.
+16. Negative values and the depth test need Forward+.
 <!-- renderer-table:end -->
 
 The marks are [the same as above](#marks). Where a part is not drawn (✗), the other
@@ -183,8 +183,6 @@ An engine of your own states its renderers in the
   builds): about 6 cm steps at 1,000 km, like the engine's own objects there.
   Unreal draws camera-relative in double. Fluid 3D volumes and Scene Depth in
   Unity, and the Fluid 3D raymarch in Godot, compose their transforms in float.
-* **Scene Depth, Unity:** verified with the built-in render pipeline; URP is
-  not verified yet.
 * **Fluids, Unreal:** the Fluid 2D surface and the Fluid 3D volume are drawn
   after the scene and its motion blur, before bloom, exposure and tone mapping.
   In views without post processing, and where Unreal's mobile renderer runs with

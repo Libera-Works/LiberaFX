@@ -72,11 +72,11 @@ title: エンジンごとの違い
 | [Procedural Material](procedural-resources.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓\* |
 | [ソフトパーティクル（Depth Fade）](procedural-resources.md#soft-particles) | ✓ | ? | ? | ✓ (6) | ? | ✓ | ✓ | ? |
 | [デカール](decal-renderer.md) | △ (7) | ? | ? | △ (8) | ✗\* (9) | △ (10) | △ (10) | ? |
-| [Scene Depth との衝突](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✗\* | ? | ✓ | ✓ | ✓ | ✗\* |
-| [ポストプロセス（画面）](engine-integration.md#post-process) | △ (11) | ? | ? | ? | △ (12) | △ (12) | ✗\* (13) | ✗\* |
+| [Scene Depth との衝突](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✗\* | ✓ | ✓ | ✓ | ✓ | ✗\* |
+| [ポストプロセス（画面）](engine-integration.md#post-process) | △ (11) | ? | ? | ✓ (12) | △ (13) | △ (13) | ✗\* (14) | ✗\* |
 | [Render Target：スプライト](render-targets.md) | ✓ | ? | ✗\* | ✓ | ✓ | ✓ | ✓ | ? |
-| [Render Target：モデル・リボン・メタボール](render-targets.md) | △ (14) | ? | ✗\* | ✓ | ✓ | ✓ | △ (15) | ? |
-| [ディストーション](render-targets.md) | ✓ | ? | ✗\* | ✓ (16) | ✓ | ✓ | ✗ (13) | ✗\* |
+| [Render Target：モデル・リボン・メタボール](render-targets.md) | △ (15) | ? | ✗\* | ✓ | ✓ | ✓ | △ (16) | ? |
+| [ディストーション](render-targets.md) | ✓ | ? | ✗\* | ✓ (12) | ✓ | ✓ | ✗ (14) | ✗\* |
 
 1. Shader Model 5 が必要です。エフェクト全体が再生を始めません。
 2. libera_metaball.gdshaderinc を読み込むシェーダーのマテリアルが必要です。ほかのマテリアルでは組み込みの見た目になります。
@@ -89,11 +89,11 @@ title: エンジンごとの違い
 9. Unity のデカールには URP が必要です。
 10. Max angle が 90 以上だと、箱の中のすべての面に映ります。Engine Material から使うのはテクスチャと色だけで、シェーダーは使いません。
 11. 放射状のぼかしは、まだ画像で確認していません。
-12. ブルームの変更は効きません。
-13. エフェクトからシーンの画像に書き込めません。
-14. ターゲットに描けるのは、アンリットか半透明のマテリアルだけです。
-15. 負の値と深度テストには Forward+ が必要です。
-16. URP のレンダラーに LIBERA FX のポストプロセスの機能が必要です。
+12. URP のレンダラーに LIBERA FX のポストプロセスの機能が必要です。
+13. ブルームの変更は効きません。
+14. エフェクトからシーンの画像に書き込めません。
+15. ターゲットに描けるのは、アンリットか半透明のマテリアルだけです。
+16. 負の値と深度テストには Forward+ が必要です。
 <!-- renderer-table:end -->
 
 印の意味は[上の表と同じ](#marks)です。描けない部分（✗）があっても、注に書いていなければ、エフェクトのほかの部分は再生します。
@@ -116,7 +116,6 @@ title: エンジンごとの違い
   ままなので、ビュー用のカメラにも映ります。映したくないときは、そのレイヤーをカメラのカリングマスクから外してください。
   Game 以外のビューは 4 つまでです。5 つ目は警告を出して Game に描きます。
 * **広いワールド（Unity・Godot）：** エフェクトはどこでも同じ結果を計算し、原点も倍精度で足しますが、その後エンジンは単精度のワールド座標で描画します（Unity は常に、Godot は標準ビルドで）。1,000 km 先では約 6 cm 刻みで、そこに置いたエンジン自身の物体と同じ精度です。Unreal は倍精度でカメラ相対に描画します。Unity の Fluid 3D のボリュームと Scene Depth、Godot の Fluid 3D のレイマーチは、変換を float で組み立てます。
-* **Scene Depth（Unity）：** ビルトインのレンダーパイプラインで確認済みです。URP はまだ確認していません。
 * **流体（Unreal）：** Fluid 2D の面と Fluid 3D のボリュームは、シーンとそのモーションブラーの後、ブルーム・露出・トーンマッピングの前に描きます。ポストプロセスを切ったビューと、Unreal のモバイルレンダラーが Shader Model 5 で動く場合（未確認）は、できあがった絵の上に描くので、露出・ブルーム・トーンカーブはかかりません。Shader Model 5 未満では GPU のエフェクトは始まりません。マテリアルのない GPU リボンも同じ決まりです。[露出の打ち消し](fluid.md#exposure-compensation)で露出の影響を取り除けます（絵が変わるのは Unreal だけです）。マテリアルについては[露出の打ち消し](procedural-resources.md#exposure-compensation)を参照してください。2D の面はシーンの物体の後ろに隠れず、ほかの半透明物とも並べ替えられません。Unity と Godot は 2D の面をシーンのメッシュとして描きます。3D のボリュームは、どのエンジンでも物体の後ろに隠れません。
 * **Compatibility レンダラー（Godot）：** Forward+ か Mobile を使ってください。Compatibility では GPU パーティクルと流体、流体のテクスチャを映す描画を出さず、Scene Depth も取り込めませんが、エフェクトのほかの部分は再生します。ヘッドレス実行については[グラフィックスなしの実行](engine-integration.md#no-graphics)を参照してください。プロジェクトが Compatibility のときは、そうした部分のあるエフェクトをインポートすると、その部分の名前を挙げて警告します。ゲーム中も、再生したときに警告します。ファイルのないプロシージャルテクスチャを使うエフェクトは始まりません。一覧は [Compatibility レンダラーで再生できるもの](godot-compatibility.md) にあります。ComputeOnly の [トポロジーバックエンド](engine-integration.md#topology-backend) でも、そこでは CPU パーティクルのトポロジーを CPU で作ります（線は同じです）。
 * **拡張の再読み込み（Godot）：** 対応していません（`reloadable = false`）。エフェクトを再生したあとに、実行中のゲームで
