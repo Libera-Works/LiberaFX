@@ -1175,7 +1175,7 @@
         "Converter/Cpu/CpuParticleCompilation.RenderAttributes.cs",
         "Converter/Cpu/CpuParticleCompilation.Variables.cs", "Editor/Models/Graph/VariableSchema.cs", "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Variables.cs",
         "Editor/Assets/Nodes/Variable.json", "Editor/Assets/Nodes/ReadVariable.json", "Editor/Assets/Nodes/SetVariable.json", "Tests/VariableTests.cs", "docs/design/variables.md",
-        "Converter/Cpu/ParticleAttributeLowering.cs", "Converter/Cpu/ParticleChannels.cs", "Editor/Models/Graph/ParticleAttributeSchema.cs", "Editor/ViewModels/Graph/GraphWorkspaceViewModel.ParticleAttributes.cs", "Editor/Views/Graph/ParticleAttributesView.cs",
+        "Converter/Cpu/ParticleAttributeLowering.cs", "Converter/Cpu/ParticleChannels.cs", "Editor/Models/Graph/ParticleAttributeSchema.cs", "Editor/Models/Graph/ParticleAttributeConversion.cs", "Editor/Services/Assets/ParticleAttributeReaders.cs", "Editor/ViewModels/Graph/GraphWorkspaceViewModel.ParticleAttributes.cs", "Editor/Views/Graph/ParticleAttributesView.cs",
         "Editor/Assets/Nodes/CpuParticleReadAttribute.json", "Editor/Assets/Nodes/CpuParticleSetAttribute.json", "Tests/ParticleAttributeTests.cs", "Tests/ParticleAttributeFixtures.cs", "docs/design/particle-attributes.md",
         "Converter/Cpu/ParticleEmissionLowering.cs",
         "Converter/Cpu/EmitterContextLowering.cs",

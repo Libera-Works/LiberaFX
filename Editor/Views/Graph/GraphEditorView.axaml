@@ -170,6 +170,9 @@
                         <MenuItem Header="{DynamicResource Text.Editor.Paste}" Click="OnPasteClick">
                             <MenuItem.Icon><viewsControls:EditorIconView Icon="Paste" /></MenuItem.Icon>
                         </MenuItem>
+                        <MenuItem x:Name="ConvertVariableMenu" IsVisible="False" Click="OnConvertVariableClick">
+                            <MenuItem.Icon><viewsControls:EditorIconView Icon="Add" /></MenuItem.Icon>
+                        </MenuItem>
                         <Separator x:Name="BreakpointSeparator" IsVisible="{Binding HasSelection}" />
                         <MenuItem x:Name="ToggleBreakpointMenu" Header="{DynamicResource Text.ExecutionDebug.Toggle}"
                                   InputGesture="F9" IsVisible="{Binding HasSelection}" Click="OnToggleBreakpointClick">

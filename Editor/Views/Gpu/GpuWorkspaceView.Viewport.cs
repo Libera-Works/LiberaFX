@@ -244,6 +244,11 @@ public partial class GpuWorkspaceView : UserControl
             menuItems.Add(rerouteItem);
             menuItems.Add(new Separator());
         }
+        if (ConversionItem(vm, k) is { } conversion)
+        {
+            menuItems.Add(conversion);
+            menuItems.Add(new Separator());
+        }
         var quickAdd = new MenuItem { Header = LocalizationService.Shared.Get("Gpu.AddNode") + "…" };
         quickAdd.Click += (_, _) => OpenQuickSearch(position);
         var arrange = new MenuItem { Header = LocalizationService.Shared.Get("Gpu.Arrange") };

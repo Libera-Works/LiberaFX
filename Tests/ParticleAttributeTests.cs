@@ -33,6 +33,7 @@ internal static class ParticleAttributeTests
         VerifyErrors();
         VerifyAuthoring();
         VerifyList();
+        VerifyConversion();
         Console.WriteLine("Custom attributes of CPU particles: every type through every card, errors, the Render Graph, and the list with undo passed.");
     }
 
@@ -222,6 +223,48 @@ internal static class ParticleAttributeTests
         history.Undo();
         Require(graph.HasParticleAttributes(At(0)) && !graph.HasParticleAttributes(At(1)), "The list is on the stage cards, not on the cards that name one attribute.");
         Require(graph.AttributeParticle(At(0)) is { } around && !ParticleAttributeSchema.IsWritten(around, "Glow"), "A Set without a Signal writes nothing.");
+    }
+
+    // Right click: a variable becomes an attribute and back, with its cards, wires and initial value.
+    private static void VerifyConversion()
+    {
+        var (graph, history, particle) = Workspace();
+        Open(graph, particle, "CpuParticleUpdate");
+        GraphNodeViewModel Add(string kind) => graph.CreateNode(Kind(kind));
+        void Edit(GraphNodeViewModel node, string id, object value) => graph.SetParameter(node, id, JsonSerializer.SerializeToElement(value));
+        var (variable, read, write, compare, setVelocity) = (Add("Variable"), Add("ReadVariable"), Add("SetVariable"), Add("Compare"), Add("CpuParticleSetVelocity"));
+        Edit(variable, "type", "FloatX3"); Edit(variable, "name", "wind"); Edit(variable, "initial", new[] { 1d, 2, 3 });
+        Edit(read, "name", "wind"); Edit(write, "name", "wind"); Edit(write, "value", new[] { 4d, 5, 6 });
+        Require(graph.TryConnectNodes(compare, write, out var error, "signal", "event") && graph.TryConnectNodes(read, setVelocity, out error, "value", "value"), error ?? "");
+        Require(graph.VariableConversion(variable) is not null && graph.VariableConversion(read) is null && graph.VariableConversion(compare) is null, "The Variable card offers it.");
+        var before = graph.CreateSnapshot();
+        var (wires, readId, writeId) = (graph.Connections.Count, read.Id, write.Id);
+        graph.ConvertVariable(variable);
+        GraphNodeSnapshot Now() => graph.AttributeParticle(graph.GetNode(graph.Nodes.First(node => node.Definition.TypeName == "CpuParticleAttributesInput").Id))!;
+        graph.CreateNode(Kind("CpuParticleAttributesInput"));
+        Require(ParticleAttributeSchema.Read(Now().Parameters).SequenceEqual([new("wind", "FloatX3")]) && graph.Connections.Count == wires &&
+            graph.GetNode(readId).Definition.TypeName == "CpuParticleReadAttribute" && graph.GetNode(writeId).Definition.TypeName == "CpuParticleSetAttribute" &&
+            graph.Nodes.All(node => !node.IsVariable), "The variable is an attribute, the cards name it, and the wires stay.");
+        Require(graph.GetNode(writeId).Parameters!.Single(item => item.Id == "value").Value.EnumerateArray().Select(item => item.GetDouble()).SequenceEqual([4, 5, 6]), "The value on the Set card stays.");
+        var spawn = Now().ChildGraph!.Nodes.Single(node => node.Kind == Kind("CpuParticleSpawn")).ChildGraph!;
+        var start = spawn.Nodes.Single(node => ParticleAttributeSchema.IsSet(node.Kind));
+        Require(VariableSchema.Numbers(start, "value").SequenceEqual([1, 2, 3]) && spawn.Connections.Any(edge => edge.TargetNodeId == start.Id), "Spawn writes the initial value.");
+        graph.ConvertVariable(graph.GetNode(readId));
+        var back = graph.Nodes.Single(node => node.BaseDefinition.Kind.Value == "Variable");
+        Require(VariableSchema.NameOf(back.Parameters, back.BaseDefinition.Kind) == "wind" && back.Parameters!.Single(item => item.Id == "initial").Value.EnumerateArray().Select(item => item.GetDouble()).SequenceEqual([1, 2, 3]) &&
+            graph.GetNode(readId).Definition.TypeName == "ReadVariable" && graph.Connections.Count == wires && ParticleAttributeSchema.Read(Now().Parameters).Count == 0,
+            "The attribute is a variable again, with its initial value.");
+        history.Undo();
+        var input = graph.Nodes.First(node => node.Definition.TypeName == "CpuParticleAttributesInput");
+        Require(graph.TryConnectNodes(input, graph.CreateNode(Kind("CpuParticleSetPosition")), out error, "value", ParticleAttributeFixtures.Pin("wind")), error ?? "");
+        try { graph.ConvertVariable(graph.GetNode(readId)); throw new InvalidOperationException("A pin still reads the attribute."); }
+        catch (InvalidOperationException refused) when (refused.InnerException is ParticleAttributeConversion.RefusedException { Key: "ParticleAttribute.Convert.Used" }) { }
+        while (history.CanUndo && !GraphSnapshot.ContentEquals(before, graph.CreateSnapshot())) history.Undo();
+        Require(GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()), "Undo brings the variable back.");
+        // The renderer reads the attribute by its name.
+        var rendered = ParticleAttributeFixtures.With(Rendered("Glow", "Color", ("Glow", "Color")).Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind)), ("Glow", "Color"));
+        Require(LiberaFx.Services.Assets.ParticleAttributeReaders.First(new([rendered], []), rendered, "Glow", "attribute:Glow") is not null &&
+            LiberaFx.Services.Assets.ParticleAttributeReaders.First(new([rendered], []), rendered, "Heat", "attribute:Heat") is null, "A Render Graph that reads the attribute is found.");
     }
 
     private static void Settle(Window window)

@@ -37,6 +37,12 @@ public partial class GraphEditorView : UserControl
         try { await PasteAsync(); }
         catch (Exception error) { ReportHandlerFailure(error); }
     }
+    private void OnConvertVariableClick(object? sender, RoutedEventArgs e)
+    {
+        try { if (ConvertVariableMenu.Tag is GraphNodeViewModel node && DataContext is GraphWorkspaceViewModel graph) graph.ConvertVariable(node); }
+        catch (Exception error) { ReportHandlerFailure(error); }
+    }
+
     // Only " / " nests a submenu: a bare slash is part of a name such as "Game I/O".
     internal static string[] MenuSegments(string groupName)
     {

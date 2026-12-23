@@ -40,6 +40,42 @@ public sealed partial class GraphWorkspaceViewModel
         ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, LocalizationService.Shared.Get("ParticleAttribute.History")));
     }
 
+    /// <summary>What a right click on a card offers: the text key of its conversion between a variable and an attribute, or null.</summary>
+    internal string? VariableConversion(GraphNodeViewModel node)
+    {
+        if (IsReadOnly || node.IsLocked || ParticleAttributeSchema.Around(_document._rootSnapshot, _graphPath) is not { } around) return null;
+        var stage = around.Particle.ChildGraph?.Nodes.FirstOrDefault(item => _graphPath.Count > around.Path.Count && item.Id == _graphPath[around.Path.Count]);
+        if (stage is null || CpuParticleSchema.Name(stage.Kind) != "CpuParticleUpdate") return null;
+        return VariableSchema.IsDeclaration(node.BaseDefinition.Kind) ? "ParticleAttribute.Convert.ToAttribute"
+            : ParticleAttributeSchema.IsUse(node.BaseDefinition.Kind) && ParticleAttributeSchema.NameOf(node.Parameters).Length > 0 ? "ParticleAttribute.Convert.ToVariable" : null;
+    }
+
+    /// <summary>The variable of a Variable card becomes an attribute, or the attribute that a card names a variable, in one undo step.</summary>
+    internal void ConvertVariable(GraphNodeViewModel node)
+    {
+        if (VariableConversion(node) is not { } text) return;
+        var before = _document.CreateSnapshot();
+        var path = ParticleAttributeSchema.Around(before, _graphPath)!.Value.Path;
+        var (owner, inner) = (path.Take(path.Count - 1).ToArray(), _graphPath.Skip(path.Count).ToArray());
+        var graph = GraphAt(before, owner)!;
+        var particle = graph.Nodes.Single(item => item.Id == path[^1]);
+        try
+        {
+            if (!VariableSchema.IsDeclaration(node.BaseDefinition.Kind) && ParticleAttributeSchema.NameOf(node.Parameters) is var name &&
+                Services.Assets.ParticleAttributeReaders.First(before, particle, name, ParticleAttributeSchema.PinId(name)) is { } reader)
+                throw new ParticleAttributeConversion.RefusedException("ParticleAttribute.Convert.Used", name, reader);
+            var converted = VariableSchema.IsDeclaration(node.BaseDefinition.Kind) ? ParticleAttributeConversion.ToAttribute(particle, inner, node.Id)
+                : ParticleAttributeConversion.ToVariable(particle, inner, ParticleAttributeSchema.NameOf(node.Parameters));
+            var after = ReplaceGraph(before, owner, 0, graph with { Nodes = [.. graph.Nodes.Select(item => item.Id == particle.Id ? converted : item)] });
+            ValidateSnapshot(after);
+            ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, LocalizationService.Shared.Get(text)));
+        }
+        catch (ParticleAttributeConversion.RefusedException refused)
+        {
+            throw new InvalidOperationException(LocalizationService.Shared.Get(refused.Key, refused.Values), refused);
+        }
+    }
+
     // A new or pasted stage card has the pins of the particle it is in now.
     private void WithParticleAttributes(GraphNodeViewModel node)
     {

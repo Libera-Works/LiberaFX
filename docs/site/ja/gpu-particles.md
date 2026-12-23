@@ -252,6 +252,8 @@ GPU Model Renderer では、Engine Material はどちらの種類のモデルに
 元の接続は置き換わります。ノードを置くだけではパーティクルの値は変わらないため、
 計算結果を使うノードや **ステージ出力** までつながっているか確認してください。
 
+Update の中だけで使う値は **Variable**（変数）にします。**Set Variable** は **条件** が成り立つときに新しい値を入れ（つながなければ毎ステップ）、**Read Variable** はステップの始めの値を読みます。Variable や、カスタム属性を読むカードを右クリックすると、互いに変換できます。
+
 目標へ向かわせたり Home へバネで戻したりするには、カスタム属性 `Target`・`TargetColor`・`Home` を宣言し、**Spring**・**Arrive**・**Arrive Progress** の演算を使います。[Goal](particle-goals.md#gpu-particles) を参照してください。
 
 ### カーネルで標準モジュールを使う {#gpu-standard-modules}

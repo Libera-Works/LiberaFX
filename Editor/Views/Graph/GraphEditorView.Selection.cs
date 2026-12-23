@@ -214,6 +214,11 @@ public partial class GraphEditorView : UserControl
         NewSpawnableGroupMenu.IsVisible = hitNode is null;
         AddRerouteMenu.IsVisible = _contextMenuConnection is not null || graph.SelectedConnections.Count > 0;
         PopulateAddNodeMenu(graph);
+        var convertible = hitNode?.DataContext as GraphNodeViewModel; // #359
+        var conversion = convertible is null ? null : graph.VariableConversion(convertible);
+        ConvertVariableMenu.IsVisible = conversion is not null;
+        ConvertVariableMenu.Tag = convertible;
+        ConvertVariableMenu.Header = conversion is null ? null : LiberaFx.Services.Settings.LocalizationService.Shared.Get(conversion);
         if (hitNode?.DataContext is GraphNodeViewModel node && !node.IsSelected && graph.SelectedNodes.Count < 2)
         {
             graph.SelectNode(node);

@@ -203,6 +203,28 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
     {
         GpuParticleEditorService.Apply(Graph, ContainerId, [first, .. remaining]);
     }
+    /// <summary>#359: a Variable becomes a custom attribute, or the attribute that a Read names a variable, in one undo step.</summary>
+    public void ConvertVariable(string nodeId)
+    {
+        if (Kernel is not { } kernel || kernel.Nodes.FirstOrDefault(node => node.Id == nodeId) is not { } node || GpuAttributeConversion.Offered(kernel, node) is not { } toAttribute) return;
+        try
+        {
+            var edits = toAttribute ? GpuAttributeConversion.ToAttribute(State, kernel, node) : ToVariable();
+            Edit(edits[0], edits[1..]);
+        }
+        catch (LiberaFx.Models.Graph.ParticleAttributeConversion.RefusedException refused)
+        {
+            throw new InvalidOperationException(LiberaFx.Services.Settings.LocalizationService.Shared.Get(refused.Key, refused.Values), refused);
+        }
+
+        GpuEdit[] ToVariable()
+        {
+            var root = Graph.CreateSnapshot();
+            return GpuAttributeConversion.ToVariable(root, Find(root)!, State, kernel, node.Attribute!);
+        }
+        LiberaFx.Models.Graph.GraphNodeSnapshot? Find(LiberaFx.Models.Graph.GraphSnapshot graph) => graph.Nodes.FirstOrDefault(item => item.Id == ContainerId) ??
+            graph.Nodes.Select(item => item.ChildGraph is { } child ? Find(child) : null).FirstOrDefault(found => found is not null);
+    }
     public string Text
     {
         get

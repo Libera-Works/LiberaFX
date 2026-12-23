@@ -276,6 +276,8 @@ wire to an input replaces its previous connection. Adding a node alone does not
 change the particles: check that its result reaches another calculation or the
 **Stage Output**.
 
+A value that only Update needs is a **Variable**: **Set Variable** gives it a new value when its **Condition** holds (without a wire in every step), and **Read Variable** reads the value from the start of the step. A right click on the Variable, or on the card that reads a custom attribute, converts one into the other.
+
 To send particles to a target or spring them home, declare `Target`, `TargetColor` and `Home` custom attributes and use the **Spring**, **Arrive** and **Arrive Progress** operations; see [Goals](particle-goals.md#gpu-particles).
 
 ### Standard modules in kernels {#gpu-standard-modules}

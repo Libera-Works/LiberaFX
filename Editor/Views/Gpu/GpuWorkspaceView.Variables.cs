@@ -17,6 +17,16 @@ public partial class GpuWorkspaceView
         ? LocalizationService.Shared.Get("Variable.Card.Memory", GpuOperationRegistry.Width(variable.Type) * sizeof(float))
         : LocalizationService.Shared.Get("Variable.Card.Unused");
 
+    /// <summary>A right click on a Variable, or on the Read of a custom attribute, offers to turn one into the other.</summary>
+    private MenuItem? ConversionItem(GpuWorkspaceViewModel vm, KernelGraph kernel)
+    {
+        if (vm.Graph.IsReadOnly || _selectedNodes.Count != 1 || kernel.Nodes.FirstOrDefault(node => node.Id == _selectedNodes.Single()) is not { } node ||
+            GpuAttributeConversion.Offered(kernel, node) is not { } toAttribute) return null;
+        var item = new MenuItem { Name = "GpuConvertVariable", Header = LocalizationService.Shared.Get(toAttribute ? "ParticleAttribute.Convert.ToAttribute" : "ParticleAttribute.Convert.ToVariable") };
+        item.Click += (_, _) => Run(() => vm.ConvertVariable(node.Id));
+        return item;
+    }
+
     private void InspectVariable(GpuWorkspaceViewModel vm, KernelGraph kernel, GpuNode node)
     {
         var enabled = !vm.Graph.IsReadOnly;

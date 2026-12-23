@@ -75,6 +75,30 @@ internal static class GpuVariableTests
             history.Undo();
             history.Undo();
             Require(LiberaFx.Models.Graph.GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()), "One undo for each change.");
+
+            // Right click: the variable becomes an attribute and back.
+            GpuProgram Program() => GpuParticleEditorService.ReadProgram(graph.CreateSnapshot().Nodes.Single(item => item.Id == particle.Id));
+            var landed = workspace.Add(GpuOp.Constant, GpuType.Bool).Id;
+            workspace.Edit(new() { Action = "connect", KernelId = "update", NodeId = set, SourceId = landed, Input = 0 });
+            var named = GpuVariableEdits.Change(Kernel(), Node(kept), "my hits", GpuType.Float, [2]);
+            workspace.Edit(named[0], named[1..]);
+            Require(GpuAttributeConversion.Offered(Kernel(), Node(kept)) == true && GpuAttributeConversion.Offered(Kernel(), Node(sum)) is null, "The Variable card offers it.");
+            before = graph.CreateSnapshot();
+            workspace.ConvertVariable(kept);
+            var write = Kernel().Writes.Single(item => item.Attribute == "my_hits");
+            Require(Program().Attributes.Any(item => item is { Id: "my_hits", Type: GpuType.Float }) && Node(read) is { Op: GpuOp.ReadAttribute, Attribute: "my_hits" } && Node(sum).Inputs[0] == read &&
+                Node(write.Value) is { Op: GpuOp.Choose } choose && choose.Inputs.SequenceEqual([landed, read, sum]) && Kernel().Nodes.All(node => node.Id != kept && node.Id != set),
+                "The variable is an attribute that is written when the condition holds.");
+            var spawn = Program().Kernels.Single(kernel => kernel.Id == "spawn");
+            Require(spawn.Nodes.Single(node => node.Id == spawn.Writes.Single(item => item.Attribute == "my_hits").Value).Value.SequenceEqual([2]), "Spawn writes the initial value.");
+            Require(workspace.Diagnostics.Count == 0, "The kernels stay valid: " + string.Join("; ", workspace.Diagnostics.Select(item => item.Message)));
+            workspace.ConvertVariable(read);
+            var back = Kernel().Nodes.Single(node => node is { Op: GpuOp.Variable, Attribute: "my_hits" });
+            Require(back.Value.SequenceEqual([2]) && Node(read).Op == GpuOp.ReadVariable && Program().Attributes.All(item => item.Id != "my_hits") &&
+                Kernel().Nodes.Count(node => node is { Op: GpuOp.SetVariable, Attribute: "my_hits" }) == 1 && workspace.Diagnostics.Count == 0, "The attribute is a variable again.");
+            history.Undo();
+            history.Undo();
+            Require(LiberaFx.Models.Graph.GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()), "One undo for each conversion.");
         }
         finally
         {

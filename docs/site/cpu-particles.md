@@ -251,7 +251,7 @@ Select the CPU Particle, or a Particle Stage Input or Output in one of its stage
 * **Read** it from its pin on **Particle Stage Input** or **Read Particle By ID**, or with **Particle Custom Attribute**.
 * **Draw** with it: **Render Particle Custom** in a [Render Graph](render-graph.md), or **Particle values → Material**. On a Sprite or Model card, a material parameter without a link takes the attribute with the same name and number of values.
 
-An attribute is 0 until something writes it, and takes 4 bytes per particle for each number. A new name or type goes to every card that uses it. For a value that only Update needs, use a **Variable** instead.
+An attribute is 0 until something writes it, and takes 4 bytes per particle for each number. A new name or type goes to every card that uses it. For a value that only Update needs, use a **Variable** instead; a right click on its card, or on an attribute's card in Update, converts one into the other.
 
 ## Send particles to a goal
 

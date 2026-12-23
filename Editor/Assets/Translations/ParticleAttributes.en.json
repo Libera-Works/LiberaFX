@@ -10,5 +10,10 @@
   "ParticleAttribute.History": "Edit custom attributes",
   "ParticleAttribute.Help.Pick": "One of the Custom Attributes of this CPU particle. Add one in the Inspector of the particle or of a stage card.",
   "ParticleAttribute.Description.Read": "Reads a custom attribute of this CPU particle by its name. It is 0 until something writes it. Renderers and other stages can read the same attribute.",
-  "ParticleAttribute.Description.Set": "Writes a custom attribute of this CPU particle when the signal comes. Use it to write only sometimes; Particle Stage Output writes in every step."
+  "ParticleAttribute.Description.Set": "Writes a custom attribute of this CPU particle when the signal comes. Use it to write only sometimes; Particle Stage Output writes in every step.",
+  "ParticleAttribute.Convert.ToAttribute": "Convert to Custom Attribute",
+  "ParticleAttribute.Convert.ToVariable": "Convert to Variable",
+  "ParticleAttribute.Convert.Name": "This needs one Variable card with a name of its own, or an attribute that the particle has.",
+  "ParticleAttribute.Convert.NoSpawn": "The particle has no Spawn stage that could write the initial value.",
+  "ParticleAttribute.Convert.Used": "'{0}' is still used by '{1}'. Only the cards of one graph in Update can use a variable."
 }

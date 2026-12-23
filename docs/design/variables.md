@@ -28,6 +28,10 @@ value per particle); its Set Variable has a condition where the others have a Si
 - In a particle a variable takes 4 bytes per particle for each number (a Bool is one number), and only when something sets it and
   something reads it. The Variable card says how much.
 - The game cannot see a variable.
+- **A right click turns a variable into a custom attribute and back** (Update of CPU and GPU particles), in one undo step. The cards
+  keep their wires, and a constant that Spawn writes is the initial value. On the GPU a Set becomes a write; its condition becomes a
+  Select between the new value and the one so far. An attribute becomes a variable only when nothing outside the graph uses it, no
+  pin of a stage card, no other stage, renderer, material or Particle Field; else a message names the first user.
 
 ## Implementation
 
@@ -50,6 +54,8 @@ value per particle); its Set Variable has a condition where the others have a Si
   ordinary attributes and need nothing new. In kernel text: `variable "hits" = 0.0;`, `read("hits")` and
   `set "hits" = read("hits") + 1.0 when landed;` (without `when`: every step).
 - `Editor/Services/Gpu/GpuVariableEdits.cs`: name and type go to the Read and Set cards of the kernel in one undo step.
+- `Editor/Models/Graph/ParticleAttributeConversion.cs`, `Editor/Services/Gpu/GpuAttributeConversion.cs` and
+  `Editor/Services/Assets/ParticleAttributeReaders.cs`: the conversion, and what reads an attribute outside the stages.
 - `Converter/Gpu.Tests/VariableTests.cs`: the same cases as on the CPU, run on the lowered kernels.
 - `Tests/VariableTests.cs`: authoring, errors, memory, and every type before and after a Set over the C ABI. The fixture
   `CpuCompare-variables` compares the batch with the interpreter bit for bit.
