@@ -94,7 +94,7 @@ Decals, soft particles, distortion, fluids and GPU particles also depend on the 
 | Draw Order (View Depth, Lifetime) | ✓ Same idea | **Sort particles** on the CPU and GPU Sprite / Model Renderer: view depth, distance, oldest or youngest first ([Draw smoke back to front](cpu-particles.md#sort-particles)). An exact or a faster approximate [Sort method](cpu-particles.md#sort-method). Order between renderers and effects: [Draw order](draw-order.md). |
 | Proximity Fade / Distance Fade | ✓ Same idea | **Depth Fade** (soft particle) and **Camera Fade** in a [Procedural Material](procedural-resources.md#soft-particles), multiplied into alpha; an Engine Material can do it too. With no Material connected, the sprite renderer's **Soft distance** and **Camera fade** settings do the same. |
 | Decal node | ✓ Same idea | **Direct Decal Renderer** in a Direct Draw, or **CPU Decal Renderer** for one decal per particle; see [Decal renderer](decal-renderer.md). |
-| Lights in particles | ✗ Missing | No light renderer yet (#150). |
+| Lights in particles | ✓ Same idea | **CPU Light Renderer** beside the particle's other renderer cards, or **Direct Light Renderer** in a Direct Draw; without shadows. See [Light renderer](light-renderer.md). |
 | Materials | ✓ Same idea | **Engine Material** or **Procedural Material** on the renderer's Material pin; colour reaches it as per-instance data. |
 | Screen-reading (distortion) shaders | ✓ Same idea | **Target** cards: draw into a Render Texture slot such as **Distortion** ([Render Target](render-targets.md)). |
 
@@ -102,7 +102,6 @@ Decals, soft particles, distortion, fluids and GPU particles also depend on the 
 
 What the Effect Graph alone cannot do yet, with the issue that tracks it. The right-hand column of the tables shows the closest way today.
 
-* No light renderer yet (#150).
 * Attractors from a vector field: not in the Effect Graph alone; a Flow Map or other [World Field](fields.md) drives particles (see Beyond).
 
 ## Open the reference effects

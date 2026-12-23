@@ -88,11 +88,12 @@ public sealed partial class GraphWorkspaceViewModel
                 yield return (node.Id, LocalizationService.Shared.Get("ProjectRenderer.Problem", node.Name, problem));
     }
 
-    /// <summary>#285: the note on the card of a CPU or GPU Decal Renderer, or a project's own renderer (#302), that reads the camera,
+    /// <summary>#285: the note on the card of a CPU or GPU Decal Renderer, a Light Renderer (#150), or a project's own renderer (#302), that reads the camera,
     /// or empty. Not a problem: it is drawn, but it follows one camera.</summary>
     internal static string OneCameraNote(GraphNodeSnapshot renderer) =>
         LiberaFx.Converter.Cpu.CpuParticleCompilation.OneCamera(renderer) is var bits and not LiberaFx.Converter.Cpu.ViewDependence.None
-            ? LocalizationService.Shared.Get(ProjectRenderers.Is(renderer.Kind) ? "Camera.PerView.ProjectOneCamera" : "Camera.PerView.DecalOneCamera", renderer.Name, CameraReads(bits)) : string.Empty;
+            ? LocalizationService.Shared.Get(ProjectRenderers.Is(renderer.Kind) ? "Camera.PerView.ProjectOneCamera"
+                : LightRenderer.Is(renderer.Kind) ? "Camera.PerView.LightOneCamera" : "Camera.PerView.DecalOneCamera", renderer.Name, CameraReads(bits)) : string.Empty;
 
     /// <summary>The notes of the nodes of a graph level: a renderer's own, and on a particle node those of its renderers.</summary>
     internal static IEnumerable<(Guid NodeId, string Note)> CardNotes(GraphSnapshot level)

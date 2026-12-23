@@ -2887,6 +2887,29 @@
       "args": [],
       "timeoutSeconds": 180
     },
+    "lights_smoke": {
+      "$comment": "#150: the Light Renderer's particles light a floor exactly as OmniLight3D of the same strength at the same places; a fake light is an engine light and says so once; hidden or freed, no light stays. Reads real pixels.",
+      "files": [
+        {
+          "from": "visual-check/lights.lfxp",
+          "to": "lights.lfxp"
+        },
+        {
+          "from": "visual-check/lights-fake.lfxp",
+          "to": "lights-fake.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus",
+        "gl_compatibility"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
     "decal_box_smoke": {
       "$comment": "#282: a decal fills its whole box (large, turned, mirrored; with and without a material; CPU and GPU): no missing screen tiles on Forward+ and no fade towards the edge. #431: the colours are the linear light of the effect in every renderer.",
       "files": [

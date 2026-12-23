@@ -1,7 +1,7 @@
 #pragma once
 
 // #302 (docs/design/project-renderers.md) what a project's own renderer draws in one frame. Core reads the living particles
-// of one draw (draw::Kind::Project) in one scope instance, runs the renderer's Render Graph with the Draw Matrix, the
+// of one draw (draw::Kind::Project, and #150 Light) in one scope instance, runs the renderer's Render Graph with the Draw Matrix, the
 // camera, the quality and the Finish State, sorts, converts to the host's axes and units and measures the box. Every engine
 // and the C ABI use this one builder, so the project's drawing code gets the same numbers everywhere.
 //
@@ -50,7 +50,7 @@ struct RendererFrameView final {
 
 class LIBERA_RUNTIME_CORE_API RendererFrame final {
 public:
-    // InvalidArgument unless the draw is of kind Project. The frame keeps what it needs of the draw.
+    // InvalidArgument unless the draw is of kind Project or Light. The frame keeps what it needs of the draw.
     static Result create(const Draw& draw, std::unique_ptr<RendererFrame>& out) noexcept;
     ~RendererFrame();
     RendererFrame(const RendererFrame&) = delete;

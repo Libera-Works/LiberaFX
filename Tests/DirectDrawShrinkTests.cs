@@ -13,7 +13,8 @@ namespace LiberaFx.Tests;
 internal static class DirectDrawShrinkTests
 {
     private static readonly string[] Renderers =
-        ["CpuParticleSpriteDraw", "CpuParticleModelDraw", "CpuParticleMetaballRenderer", DecalRenderer.TypeName, RibbonRendererSchema.CpuKindName];
+        ["CpuParticleSpriteDraw", "CpuParticleModelDraw", "CpuParticleMetaballRenderer", DecalRenderer.TypeName, RibbonRendererSchema.CpuKindName,
+            LightRenderer.TypeName];
     private static readonly (string Name, double[] Keep)[] Matrices = [("gone", [0, 0, 0]), ("flat", [1, 0, 1])];
 
     internal static GraphSnapshot Graph()

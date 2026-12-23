@@ -142,6 +142,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaDrawInfo {
        and share between cameras, else evaluate once per camera that draws it (docs/design/camera-views.md). */
     uint32_t viewDependent, reserved1;
     uint8_t rendererType[16]; /* #302 LIBERA_DRAW_PROJECT: the typeId its code registers with; else zeros */
+    uint32_t lightType, maxLights; /* #150 LIBERA_DRAW_LIGHT: 0 fake, 1 engine; how many particles may be engine lights */
 } LiberaDrawInfo;
 
 enum {

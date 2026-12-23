@@ -97,6 +97,13 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
             ++definition.MissingRenderers;
             continue;
         }
+        // #150 Unreal makes no lights for the Light Renderer yet: left out, counted and named the same way.
+        if (item.kind == draw::Kind::Light)
+        {
+            MissingRenderers.AddUnique(TEXT("Light Renderer"));
+            ++definition.MissingRenderers;
+            continue;
+        }
         if (item.kind == draw::Kind::Ribbon)
         {
             // #112/#132: under a Render Texture target the ribbon's primitive draws into the slot (its placement).

@@ -52,6 +52,7 @@ enum class Kind : std::uint32_t {
     DebugModel = 5, // preview-only model (scene node)
     Decal = 6,      // #171 Decal Renderer (CPU / Direct): engine decals placed by the Render Graph
     Project = 7,    // #302 a renderer of the project (CPU / Direct): its own engine code draws it (LbRendererFrame.h)
+    Light = 8,      // #150 Light Renderer (CPU / Direct): particles that light the scene (LbLights.h)
 };
 
 enum class TargetKind : std::uint32_t { Framebuffer = 0, RenderTexture = 1 };
@@ -173,6 +174,15 @@ struct Decal final {
     double maxAngle = kLbDecalDefaultMaxAngle;
 };
 
+// #150 a Light Renderer's settings (docs/design/light-renderer.md). Fake: drawn over the picture; an engine or renderer that
+// cannot do that makes engine lights instead. maximum: how many particles may be engine lights at once.
+enum class LightType : std::uint32_t { Fake = 0, Engine = 1 };
+inline constexpr std::uint32_t kLbDefaultLights = 8, kLbMaxLights = 4096;
+struct LightSettings final {
+    LightType type = LightType::Fake;
+    std::uint32_t maximum = kLbDefaultLights;
+};
+
 // #302 a project's own renderer (docs/design/project-renderers.md): the name and typeId its engine code registers with, and
 // the card's own parameters, constant for the draw. What changes per particle is an output of its Render Graph.
 inline constexpr std::size_t kLbMaxRendererNameBytes = 256, kLbMaxRendererValues = 64, kLbMaxRendererValueIdBytes = 64,
@@ -277,6 +287,7 @@ struct Draw final {
     //   Metaball: position 3, radius 1, weight 1, color 4
     //   Decal:    position 3, xAxis 3, yAxis 3, zAxis 3, size 3, color 4 (the box projects along -yAxis; size in
     //             metres is width X, projection depth Y, length Z)
+    //   Light:    position 3, color 4, brightness 1, radius 1
     //   Project:  position 3; its other outputs are found by name
     // Ribbon graphs are checked by ribbon_adapter::loadRenderGraph (ribbon->renderGraph).
     std::array<std::int32_t, 6> renderSlots{-1, -1, -1, -1, -1, -1};
@@ -301,6 +312,7 @@ struct Draw final {
     std::vector<std::int32_t> materialCustomSlots;
     Metaball metaball;           // Metaball
     Decal decal;                 // Decal: materials / textures / inputs hold its Engine Material
+    LightSettings light;         // Light
     SoftParticles soft;          // Sprite with a built-in default material (#219)
     std::optional<Model> model;  // Model
     std::optional<ribbon_adapter::Definition> ribbon; // Ribbon

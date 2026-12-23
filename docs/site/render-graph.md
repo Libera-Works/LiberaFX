@@ -225,6 +225,20 @@ Used by **CPU Decal Renderer** and **Direct Decal Renderer** ([Decal renderer](d
 Each particle places a box: its centre, its axes and its size in metres (width, projection depth, length). The
 decal projects along −Y Axis onto the surfaces inside the box. Color tints the decal and its alpha fades it.
 
+## Light contract
+
+Used by **CPU Light Renderer** and **Direct Light Renderer** ([Light renderer](light-renderer.md)).
+
+| Output | Type | Space | Default |
+|---|---|---|---|
+| Position | Vector3 | Position | Particle Position |
+| Color | Color | — | Particle Color |
+| Brightness | Float | — | 1 |
+| Radius | Float | Length | 3 |
+
+Each particle lights the scene within Radius metres. Color, its alpha and Brightness multiply to the strength: 1 lights a
+white matte surface that faces the light from one metre to white.
+
 ## Ribbon contract (Direct Draw)
 
 A Direct Draw's Ribbon card evaluates its Render Graph for each point of its

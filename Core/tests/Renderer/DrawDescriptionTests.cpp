@@ -641,6 +641,35 @@ void projectRules()
     std::puts("project renderer rules: ok");
 }
 
+// #150 what a Light Renderer may have, checked before its Render Graph (its lights: LightsTests.cpp).
+void lightRules()
+{
+    const auto light = [](const std::string& extra) {
+        return std::string("{\"type\":\"render_config\",\"cpuParticleVersion\":1,\"cpuParticles\":[{\"kind\":\"light\",") +
+            "\"nodeId\":\"" + id1 + "\",\"renderGraph\":\"\"" + extra + "}]}";
+    };
+    const auto failsWith = [](const std::string& json, const char* text) {
+        auto description = RenderDescription{};
+        auto error = DescribeError{};
+        require(describe(json, description, &error) != Result::Ok);
+        if (error.message.find(text) == std::string::npos)
+        {
+            std::fprintf(stderr, "expected '%s', got '%s'\n", text, error.message.c_str());
+            std::abort();
+        }
+    };
+    const std::string type = ",\"lightType\":\"fake\"", maximum = ",\"maxLights\":8";
+    failsWith(light(maximum), "lightType");
+    failsWith(light(maximum + ",\"lightType\":\"spot\""), "lightType");
+    failsWith(light(type), "maxLights");
+    failsWith(light(type + ",\"maxLights\":0"), "maxLights");
+    failsWith(light(type + ",\"maxLights\":4097"), "maxLights");
+    failsWith(light(type + maximum + ",\"target\":{\"kind\":\"renderTexture\",\"slot\":\"Distortion\"}"), "framebuffer only");
+    failsWith(light(type + maximum), "Render Graph"); // valid settings reach the Render Graph check
+    failsWith(light(",\"lightType\":\"engine\",\"maxLights\":4096"), "Render Graph");
+    std::puts("light rules: ok");
+}
+
 // #219 a sprite's softParticles: the built-in default material only, metres in range; checked before its Render Graph.
 void softParticleRules()
 {
@@ -688,7 +717,7 @@ auto readFile(const std::filesystem::path& path) -> std::vector<std::uint8_t>
 void corpus(const std::filesystem::path& directory)
 {
     auto packages = 0, configs = 0, draws = 0, synthetic = 0, procedural = 0;
-    auto kinds = std::array<int, 8>{};
+    auto kinds = std::array<int, 9>{};
     for (const auto& entry : std::filesystem::recursive_directory_iterator(directory))
     {
         if (!entry.is_regular_file() || entry.path().extension() != ".lfxp") continue;
@@ -716,8 +745,8 @@ void corpus(const std::filesystem::path& directory)
         for (const auto& item : package.templates) check(item.renderConfiguration, "template");
     }
     std::printf("%d packages, %d render configurations (%d placeholders skipped), %d draws "
-        "(sprite %d, model %d, metaball %d, ribbon %d, debug %d, decal %d, project %d), %d procedural resources\n", packages, configs,
-        synthetic, draws, kinds[0], kinds[1], kinds[2], kinds[3], kinds[4] + kinds[5], kinds[6], kinds[7], procedural);
+        "(sprite %d, model %d, metaball %d, ribbon %d, debug %d, decal %d, project %d, light %d), %d procedural resources\n", packages, configs,
+        synthetic, draws, kinds[0], kinds[1], kinds[2], kinds[3], kinds[4] + kinds[5], kinds[6], kinds[7], kinds[8], procedural);
     require(packages > 0 && draws > 0);
 }
 } // namespace
@@ -811,6 +840,7 @@ int main(int argc, char** argv)
     vertexAnimations();
     decalRules();
     projectRules();
+    lightRules();
     softParticleRules();
     viewDependenceRules();
     if (argc >= 2) corpus(argv[1]);

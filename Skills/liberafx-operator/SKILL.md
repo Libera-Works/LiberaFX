@@ -1099,8 +1099,8 @@ and refreshes the graph context before the next shared message.
   user sees a burst "one frame late" or "already moved" in one engine, that is
   a bug. See time-and-determinism.md#start-step.
 - CPU and GPU particles draw through **renderer cards** in their Flow (sprite,
-  model, metaball, ribbon, decal on CPU and GPU; the available cards come from the node definitions). Use
-  **Direct Draw** to draw without particles (sprite, model, metaball, ribbon or decal card). A
+  model, metaball, ribbon, decal on CPU and GPU, light on CPU; the available cards come from the node definitions). Use
+  **Direct Draw** to draw without particles (sprite, model, metaball, ribbon, decal or light card). A
   **Decal** card (CPU / GPU Decal Renderer, Direct Decal Renderer) projects a box per particle
   along its −Y Axis onto the scene (Render Graph: position, xAxis, yAxis, zAxis, size in
   metres width/depth/length, color whose alpha fades it); setting `maxAngle` (0, 180]; its
@@ -1108,6 +1108,10 @@ and refreshes the graph context before the next shared message.
   Renderer's boxes are read back to the CPU, so its decals follow the particles a few frames late
   (sample GpuDecalSplats). A decal whose Render Graph reads the camera follows one camera, also when
   several draw it: `libera_graph_status` lists that under `notes` (not a problem). A
+  **Light** card (CPU Light Renderer, Direct Light Renderer) lets each particle light the scene
+  (Render Graph: position, color with alpha, brightness 1 = white at one metre, radius in metres;
+  settings `lightType` fake|engine and `maxLights`): no material, no shadows, the light goes
+  through walls; it works only in Godot so far (sample CpuTrailLights). A
   Direct Draw has no lifetime: it lasts as long as its scope and never keeps
   the effect from ending (use a Spawnable Group with Lifetime to time it).
 - **Every renderer card takes its Material (and a Model card its Model) through pins** (#181): CPU,

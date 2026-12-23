@@ -165,6 +165,11 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
     for (auto index = std::size_t{}; index < draws.size(); ++index) {
         const auto& draw = draws[index];
         auto& renderable = renderables[index];
+        if (draw.light) // #150: no batch instance; each chosen particle is a light of the engine
+        {
+            if (const auto result = updateCpuLights(host, scope, draw, renderable, node); result != Result::Ok) return result;
+            continue;
+        }
         if (draw.decal)
         {
             // #254 (quality-lod.md §8.1.5): no camera's band draws the decals: nothing is built and none is shown.

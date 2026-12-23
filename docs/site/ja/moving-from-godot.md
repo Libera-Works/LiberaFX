@@ -94,7 +94,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Draw Order (View Depth, Lifetime) | ✓ あり | CPU・GPU の Sprite / Model Renderer の **パーティクルの並べ替え**：奥行き・距離・古い順・新しい順（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。正確か、速い近似の[並べ替えの方法](cpu-particles.md#sort-method)を選べる。レンダラー・エフェクトどうしの順番は [描画順](draw-order.md)。 |
 | Proximity Fade / Distance Fade | ✓ あり | [Procedural Material](procedural-resources.md#soft-particles) の **深度フェード**（ソフトパーティクル）と **カメラフェード** をアルファに掛ける。Engine Material でもできる。Material をつながないスプライトのレンダラーでは、**ソフト距離** と **カメラフェード** の設定で同じことができる。 |
 | Decal node | ✓ あり | Direct Draw の **Direct Decal Renderer**。パーティクルごとに 1 枚なら **CPU Decal Renderer**。[デカールのレンダラー](decal-renderer.md)を参照。 |
-| Lights in particles | ✗ なし | ライトのレンダラーはまだない（#150）。 |
+| Lights in particles | ✓ あり | パーティクルのほかの描画カードと並べる **CPU Light Renderer**、または Direct Draw の **Direct Light Renderer**。影は出ない。[Light のレンダラー](light-renderer.md)を参照。 |
 | Materials | ✓ あり | レンダラーの Material ピンに **エンジンマテリアル (Engine Material)** か **プロシージャルマテリアル**。色はインスタンスごとのデータとして届く。 |
 | Screen-reading (distortion) shaders | ✓ あり | **Target** カードで **Distortion** などの Render Texture のスロットに描く（[Render Target](render-targets.md)）。 |
 
@@ -102,7 +102,6 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 
 Effect Graph だけではまだ作れないものと、その課題です。近いものを作る方法は表の右の列にあります。
 
-* ライトのレンダラーはまだない（#150）。
 * ベクトル場によるアトラクター：Effect Graph だけではできない。Flow Map などの [World Field](fields.md) でパーティクルを動かす（「その先」参照）。
 
 ## 参考エフェクトを開く

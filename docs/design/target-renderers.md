@@ -115,6 +115,7 @@ GPU particles whose operations live only inside a program, not as graph nodes, a
 | `proceduralMaterials` | ✓ r | ? | ? | ✓ r | ✓ r | ✓ r | ✓ r | ✓ c (7) |
 | `depthFade` | ✓ r | ? | ? | ✓ r (8) | ? | ✓ r | ✓ r | ? |
 | `decals` | △ r (9) | ? (13) | ? (13) | △ r (8, 9) | ✗ c | △ r (9) | △ r (9) | ? (10) |
+| `lights` (15) | ✗ c | ✗ c | ✗ c | ✗ c | ✗ c | △ r | △ r | △ r |
 | `sceneDepth` | ✓ r | ? | ✗ c (14) | ? | ✓ r | ✓ r | ✓ r | ✗ c |
 | `postProcess` | △ r (11) | ? | ? | ? | △ r (11) | △ r (11) | ✗ c | ✗ c |
 | `renderTargets` | ✓ r | ? | ✗ c (14) | ✓ r | ✓ r | ✓ r | ✓ r | ? |
@@ -142,6 +143,8 @@ GPU particles whose operations live only inside a program, not as graph nodes, a
     `PrePostProcessPass_RenderThread`. Unreal's mobile renderer calls neither; it has hooks of its own (`…Mobile_RenderThread`), which we
     do not implement. Both are called by the desktop renderer with Forward Shading too, so Forward stays `?`, not `✗`. Most Post Process
     values go through the view's own settings, so that cell stays `?`.
+15. Stage 1 of the Light Renderer ([light-renderer.md](light-renderer.md)): Godot makes a Fake Light as an engine light; Unity and
+    Unreal leave the card out. Each later stage changes its cells.
 
 **What the table shows:** Unreal Forward and Mobile are almost entirely unknown: no test was found that runs with them. Checking them says
 little until the tests have run there once. Each `r` names its test in the definition file.

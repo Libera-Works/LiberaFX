@@ -122,6 +122,7 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
         out.layer->apply(out.mirrorInstance.get());
         return result;
     };
+    if (draw.light) return makeCpuLightRenderable(draw, out); // #150
     if (draw.decal) return makeCpuDecalRenderable(draw, out); // #171 framebuffer only (Core)
     if (draw.metaball) return layered(makeCpuMetaballRenderable(parent, draw, out, container, instance, first));
     if (draw.model) return layered(makeCpuModelRenderable(parent, draw, out, container, instance, first));

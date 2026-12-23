@@ -13,6 +13,7 @@
 #include "LiberaFxGodotSprites.h"
 #include "LiberaFxGodotCpuSpriteBatches.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
+#include "liberafx/engine/Renderer/LbLights.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Renderer/LbParticleSprite.h"
 #include "LiberaFxGodotMaterialParameters.h"
@@ -199,6 +200,7 @@ private:
         // xAxis, yAxis, zAxis, size, color); material is its Engine Material (a BaseMaterial3D's textures).
         bool decal = false;
         double decalMaxAngle = 180;
+        std::shared_ptr<const liberafx::draw::Draw> light; // #150 a Light Renderer: what draw::LightFrame reads
     };
     struct CpuParticleRenderInstance final {
         // The quad's (or procedural model's) material; procedural materials bind their program to it.
@@ -271,6 +273,12 @@ private:
         godot::Ref<godot::Texture2D> decalAlbedo, decalNormal, decalEmission;
         godot::Color decalTint{1, 1, 1, 1};
         std::uint64_t decalKey = 0; // #249 the decal set's LOD key (lod_views::nextDrawKey)
+        // #150 a Light Renderer's lights and one engine light per slot (instances last: freed first).
+        std::unique_ptr<liberafx::draw::LightFrame> lights;
+        std::vector<OwnedRenderingRid> engineLights;
+        std::vector<OwnedRenderingRid> engineLightInstances;
+        std::vector<bool> lightShown; // per slot, as of the last update
+        std::uint64_t lightKey = 0;
         // #151 fix 2b: a sprite drawn through the GPU sprite chain (instances written on the GPU), null on the CPU path.
         std::shared_ptr<gpu_detail::CpuSpriteGpu> gpuSprites;
         // #265: this draw's member of its shared world's batch while it batches (released with the renderable).
@@ -407,6 +415,12 @@ private:
     auto updateCpuDecals(SpawnableHost& host, const SpawnableScope& scope, const CpuParticleDraw& draw,
         CpuParticleRenderInstance& renderable, godot::Node3D& node) -> Result;
     static void showCpuDecals(CpuParticleRenderInstance& renderable, godot::Node3D& scope, bool visible, bool exiting);
+    // #150 the Light Renderer (Light/LiberaFxGodotCpuLights.cpp).
+    static auto readCpuLight(const draw::Draw& described, CpuParticleDraw& draw) -> Result;
+    static auto makeCpuLightRenderable(const CpuParticleDraw& draw, CpuParticleRenderInstance& out) -> Result;
+    auto updateCpuLights(SpawnableHost& host, const SpawnableScope& scope, const CpuParticleDraw& draw,
+        CpuParticleRenderInstance& renderable, godot::Node3D& node) -> Result;
+    static void showCpuLights(CpuParticleRenderInstance& renderable, godot::Node3D& scope, bool visible, bool exiting);
     // renderStats' "cpu_metaballs": one entry per CPU metaball surface of the root and child scopes.
     auto metaballStats() const -> godot::Array;
     // renderStats' "draw_bounds" (bounds.md): per CPU batch, metaball and ribbon of every scope, the custom AABB

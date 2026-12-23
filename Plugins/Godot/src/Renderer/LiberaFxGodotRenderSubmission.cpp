@@ -75,6 +75,11 @@ void PackageRenderRenderer::synchronizeCpuScope(godot::Node3D& scope,
     for (auto* pointer : all)
     {
         auto& renderable = *pointer;
+        if (renderable.lights)
+        {
+            showCpuLights(renderable, scope, enabled, exiting); // #150
+            continue;
+        }
         if (!renderable.decals.empty())
         {
             showCpuDecals(renderable, scope, enabled, exiting); // #171

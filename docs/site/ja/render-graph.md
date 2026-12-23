@@ -224,6 +224,22 @@ Model が[頂点アニメーション](vertex-animation.md)の間は、CPU Model
 パーティクルごとに箱を 1 つ置きます。中心・軸・大きさ（メートルで幅・投影の深さ・長さ）です。デカールは −Y Axis の
 向きに、箱の中の面へ投影します。Color はデカールの色に掛かり、アルファで薄くなります。
 
+<a id="light-contract"></a>
+
+## Light の契約
+
+**CPU Light Renderer**・**Direct Light Renderer** が使います（[Light のレンダラー](light-renderer.md)）。
+
+| 出力 | 型 | 空間 | 既定 |
+|---|---|---|---|
+| Position | Vector3 | Position | パーティクルの Position |
+| Color | Color | — | パーティクルの Color |
+| Brightness | Float | — | 1 |
+| Radius | Float | Length | 3 |
+
+パーティクルごとに、Radius メートル以内のシーンを照らします。Color、そのアルファ、Brightness を掛けたものが強さです。
+1 のとき、1 m 先で光のほうを向いた白いつや消しの面が白になります。
+
 <a id="ribbon-contract-direct-draw"></a>
 
 ## Ribbon の契約（Direct Draw）

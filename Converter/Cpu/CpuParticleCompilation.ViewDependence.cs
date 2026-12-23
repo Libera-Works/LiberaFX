@@ -41,12 +41,12 @@ public static partial class CpuParticleCompilation
     }
 
     /// <summary>
-    /// #285: what a CPU or GPU Decal Renderer, or a project's own renderer (#302), reads of the camera (None: nothing, another
-    /// renderer, or a graph that does not compile). Such a draw follows one camera, also where several cameras draw the effect.
+    /// #285: what a CPU or GPU Decal Renderer, a Light Renderer (#150), or a project's own renderer (#302), reads of the camera (None:
+    /// nothing, another renderer, or a graph that does not compile). Such a draw follows one camera, also where several cameras draw the effect.
     /// </summary>
     public static ViewDependence OneCamera(GraphNodeSnapshot renderer)
     {
-        if (GraphNodeDefinition.Find(renderer.Kind) is not { } definition || (definition.TypeId != DecalDrawTypeId && !ProjectRenderers.Is(definition) &&
+        if (GraphNodeDefinition.Find(renderer.Kind) is not { } definition || (definition.TypeId != DecalDrawTypeId && definition.TypeId != LightDrawTypeId && !ProjectRenderers.Is(definition) &&
                 definition.TypeName != Services.Gpu.GpuRenderGraph.DecalRendererName)) return ViewDependence.None;
         try
         {

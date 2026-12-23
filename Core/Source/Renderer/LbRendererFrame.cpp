@@ -52,7 +52,7 @@ RendererFrame::~RendererFrame() = default;
 auto RendererFrame::create(const Draw& draw, std::unique_ptr<RendererFrame>& out) noexcept -> Result
 {
     out.reset();
-    if (draw.kind != Kind::Project || !draw.renderGraph) return Result::InvalidArgument;
+    if ((draw.kind != Kind::Project && draw.kind != Kind::Light) || !draw.renderGraph) return Result::InvalidArgument;
     try
     {
         auto source = std::make_unique<Source>();

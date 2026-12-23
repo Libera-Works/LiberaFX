@@ -90,7 +90,7 @@ title: Unity の Particle System（Shuriken）から移る
 
 | 機能 | 状態 | LIBERA FX では |
 |---|---|---|
-| Lights module | ✗ なし | ライトのレンダラーはまだない（#150）。 |
+| Lights module | ✗ なし | [Light のレンダラー](light-renderer.md)が動くのは、今は Godot だけ（#150）。 |
 | Trails module | ✓ あり | パーティクルのトレイルに沿う **CPU/GPU Ribbon Renderer**、またはリボン点履歴を描く **Direct Ribbon Renderer**。軌跡の長さを一定に保つ（**長さ（距離）** / **最大の長さ**）、テクスチャをワールドに固定する（UV モード **タイル (ワールド)**）、長さに沿って細く・薄くする（Render Graph の **Normalized Age**）ことができる。[リボンレンダラー](ribbon-renderer.md) を参照。 |
 | Render Mode: Billboard, Stretched Billboard | ✓ あり | Render Graph の向きのプリセット：**Camera Billboard（カメラを向く）**・**Particle Facing（速度の向き）**・**速さで伸ばす（速度の向き）**（速いほど長い）・**Target LookAt**。固定の軸には **Facing** ノード。 |
 | Render Mode: Horizontal / Vertical Billboard | ↔ 別のやり方 | Render Graph の **Facing (Axis)**（水平・垂直のビルボードなど）。 |
@@ -106,7 +106,7 @@ title: Unity の Particle System（Shuriken）から移る
 Effect Graph だけではまだ作れないものと、その課題です。近いものを作る方法は表の右の列にあります。
 
 * External Forces：Effect Graph だけではできない。エフェクトをまたぐ風や力の範囲は [World Field](fields.md)（「その先」参照）。
-* ライトのレンダラーはまだない（#150）。
+* [Light のレンダラー](light-renderer.md)が動くのは、今は Godot だけ（#150）。
 
 ## 参考エフェクトを開く
 

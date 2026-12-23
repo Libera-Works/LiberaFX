@@ -37,6 +37,7 @@ title: 描画
 | **Metaball** | パーティクルや点を包んでつながる面 | [Metaball](#metaball) |
 | **Ribbon** | 順番に並んだ点に沿う帯（軌跡・ロープ・ビーム） | [Ribbon](ribbon-renderer.md) |
 | **Decal** | 箱の中の地面や壁に投影するデカール | [Decal](decal-renderer.md) |
+| **Light** | パーティクルのまわりのシーンを照らす光 | [Light](light-renderer.md) |
 
 <a id="sprite"></a>
 
@@ -65,6 +66,8 @@ title: 描画
 **Ribbon** は ◆ トポロジー、または Ribbon Point List や Ribbon Point History の点を描きます。[Ribbon](ribbon-renderer.md) を参照してください。どの点を線でつなぐかは [Topology](particle-topology.md) で決めます。
 
 **Decal** は、パーティクルごとに（Direct Draw では 1 つ）デカールを箱の中の面に投影します。描けるのはフレームバッファーの下だけです。[Decal](decal-renderer.md) を参照してください。
+
+**Light** は、パーティクルごとに（Direct Draw では 1 か所で）まわりの地面や壁を照らします。影は出ません。[Light](light-renderer.md) を参照してください。
 
 <a id="materials-and-textures"></a>
 

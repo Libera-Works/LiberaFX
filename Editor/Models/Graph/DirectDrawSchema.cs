@@ -79,6 +79,16 @@ public static class DirectDrawSchema
         return new([draw, material], [new(material.Id, draw.Id, "material", "value")]);
     }
 
+    /// <summary>#150 a Direct Draw child with one Light renderer (Direct Light Renderer).</summary>
+    public static GraphSnapshot CreateLightChild(out Guid card)
+    {
+        var definition = GraphNodeDefinition.All.Single(item => item.TypeName == LightRenderer.TypeName);
+        var draw = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Card(RendererCardContext.DirectDraw)!.Name, 720, 80,
+            definition.PortType, definition.PortCategory, ChildGraph: RenderGraphSchema.CreateDefault(definition.Kind));
+        card = draw.Id;
+        return new([draw], []);
+    }
+
     /// <summary>
     /// A Direct Draw child with one Ribbon card (Direct Ribbon Renderer) that draws <paramref name="topology"/> (◆ name),
     /// or, with an empty name, the point list wired to its Points pin (<see cref="RibbonRendererSchema.PointsPin"/>).
@@ -103,7 +113,7 @@ public static class DirectDrawSchema
 
     public static bool IsRibbonCard(GraphNodeKind kind) => CpuParticleSchema.IsRibbonRenderer(kind);
 
-    /// <summary>Only renderers (Sprite, Model, Metaball, Ribbon, Decal), their Material inputs and comments live in a Direct Draw.</summary>
+    /// <summary>Only renderers (Sprite, Model, Metaball, Ribbon, Decal, Light), their Material inputs and comments live in a Direct Draw.</summary>
     public static void Validate(GraphNodeSnapshot node)
     {
         if (node.ChildGraph is not { } child)

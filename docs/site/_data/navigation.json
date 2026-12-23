@@ -154,6 +154,11 @@
           "ja": "Decal"
         },
         {
+          "path": "light-renderer.html",
+          "en": "Light",
+          "ja": "Light"
+        },
+        {
           "path": "render-graph.html",
           "en": "Render Graph",
           "ja": "Render Graph"

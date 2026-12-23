@@ -35,6 +35,7 @@ Add a card with **+ Add Renderer** on the particle's Flow or the Direct Draw. On
 | **Metaball** | A fused surface around the particles or points | [Metaball](#metaball) |
 | **Ribbon** | A strip along an ordered line of points: a trail, a rope, a beam | [Ribbon](ribbon-renderer.md) |
 | **Decal** | A decal projected onto the ground and walls in a box | [Decal](decal-renderer.md) |
+| **Light** | Light on the scene around each particle | [Light](light-renderer.md) |
 
 ### Sprite
 
@@ -55,6 +56,8 @@ Surfaces the live particles as one fused mesh built with Marching Cubes, with bl
 A **Ribbon** draws a ◆ topology, or the points of a Ribbon Point List or Ribbon Point History; see [Ribbon](ribbon-renderer.md). Which points join into lines is decided by the [Topology](particle-topology.md).
 
 A **Decal** projects one decal per particle (or one for a Direct Draw) onto the surfaces in its box; it draws only under the Framebuffer. See [Decal](decal-renderer.md).
+
+A **Light** lights the ground and walls around each particle (or one place for a Direct Draw), without shadows. See [Light](light-renderer.md).
 
 ## Materials and textures
 

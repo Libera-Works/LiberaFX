@@ -109,7 +109,7 @@ public static partial class DrawOrderTests
     }
 
     // A model renderer whose scale (a metaball renderer: whose radius; a decal renderer: whose size) is step(view X, 0).
-    private static GraphNodeSnapshot CameraScaleRenderer(GraphNodeSnapshot renderer, string port = "scale")
+    internal static GraphNodeSnapshot CameraScaleRenderer(GraphNodeSnapshot renderer, string port = "scale")
     {
         renderer = RenderGraphSchema.WithDefault(renderer);
         var graph = renderer.ChildGraph!;

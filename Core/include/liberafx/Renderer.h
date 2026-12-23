@@ -12,5 +12,6 @@
 #include "liberafx/renderer/Metaball.h"
 #include "liberafx/renderer/Ribbon.h"
 #include "liberafx/renderer/Project.h"
+#include "liberafx/renderer/Light.h"
 
 #endif /* LIBERAFX_RENDERER_H */

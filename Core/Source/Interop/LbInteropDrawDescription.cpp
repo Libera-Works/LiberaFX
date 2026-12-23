@@ -14,7 +14,7 @@ namespace interop_draw_description_detail {
 using namespace liberafx::draw;
 
 static_assert(LIBERA_DRAW_METABALL == static_cast<int>(Kind::Metaball) && LIBERA_DRAW_DEBUG_MODEL == static_cast<int>(Kind::DebugModel) &&
-    LIBERA_DRAW_DECAL == static_cast<int>(Kind::Decal) && LIBERA_DRAW_PROJECT == static_cast<int>(Kind::Project), "C draw kinds follow Core's");
+    LIBERA_DRAW_DECAL == static_cast<int>(Kind::Decal) && LIBERA_DRAW_PROJECT == static_cast<int>(Kind::Project) && LIBERA_DRAW_LIGHT == static_cast<int>(Kind::Light), "C draw kinds follow Core's");
 
 template <typename T>
 auto copyOut(const T& full, T* out) -> LiberaResult
@@ -180,6 +180,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw(
     if (draw->proceduralMaterial) std::memcpy(full.proceduralMaterial, draw->proceduralMaterial->data(), 16);
     if (draw->proceduralModel) std::memcpy(full.proceduralModel, draw->proceduralModel->data(), 16);
     if (draw->project) std::memcpy(full.rendererType, draw->project->typeId.data(), 16);
+    full.lightType = static_cast<std::uint32_t>(draw->light.type);
+    if (draw->kind == Kind::Light) full.maxLights = draw->light.maximum;
     return copyOut(full, info);
 }
 

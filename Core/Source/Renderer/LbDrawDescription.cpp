@@ -243,8 +243,9 @@ auto Reader::renderGraph(const json::Value& value, std::string_view where, Kind 
     static const Slot metaball[] = {{"position", 3}, {"radius", 1}, {"weight", 1}, {"color", 4}};
     static const Slot decal[] = {{"position", 3}, {"xAxis", 3}, {"yAxis", 3}, {"zAxis", 3}, {"size", 3}, {"color", 4}};
     static const Slot project[] = {{"position", 3}};
-    const Slot* slots = kind == Kind::Project ? project : kind == Kind::Model ? model : kind == Kind::Metaball ? metaball : kind == Kind::Decal ? decal : sprite;
-    const auto count = kind == Kind::Project ? 1u : kind == Kind::Model || kind == Kind::Decal ? 6u : kind == Kind::Metaball ? 4u : 5u;
+    static const Slot light[] = {{"position", 3}, {"color", 4}, {"brightness", 1}, {"radius", 1}};
+    const Slot* slots = kind == Kind::Project ? project : kind == Kind::Light ? light : kind == Kind::Model ? model : kind == Kind::Metaball ? metaball : kind == Kind::Decal ? decal : sprite;
+    const auto count = kind == Kind::Project ? 1u : kind == Kind::Model || kind == Kind::Decal ? 6u : kind == Kind::Metaball || kind == Kind::Light ? 4u : 5u;
     for (auto slot = 0u; slot < count; ++slot)
     {
         const auto found = draw.renderGraph->find(slots[slot].id);
@@ -255,6 +256,9 @@ auto Reader::renderGraph(const json::Value& value, std::string_view where, Kind 
         // Sorting and Auto bounds take it for a place in the world.
         if (kind == Kind::Project && output->space != RenderGraphSpace::Position)
             return fail(path, "the output position of a project's renderer must have the space Position");
+        // The list of lights is in host units: a place and a length convert, a brightness does not.
+        if (kind == Kind::Light && output->space != (slot == 0 ? RenderGraphSpace::Position : slot == 3 ? RenderGraphSpace::Length : RenderGraphSpace::None))
+            return fail(path, std::string("the output ") + slots[slot].id + " of a light has the wrong space");
         draw.renderSlots[slot] = static_cast<std::int32_t>(output->offset);
     }
     return true;
@@ -572,6 +576,24 @@ auto decal(Reader& reader, const json::Value& item, const std::string& path, Dra
         reader.resources(item, path, draw.materials, draw.textures, draw.inputs);
 }
 
+auto light(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool
+{
+    draw.kind = Kind::Light;
+    if (!common(reader, item, path, draw)) return false;
+    // Light falls on the scene the camera sees, and it has no surface of its own.
+    if (draw.target.kind != TargetKind::Framebuffer) return reader.fail(path, "a light draws into the framebuffer only");
+    if (draw.proceduralMaterial || draw.proceduralModel || draw.proceduralTexture || item.has("materials"))
+        return reader.fail(path, "a light takes no material");
+    draw.light = {};
+    const auto type = item["lightType"].string();
+    if (type == "engine") draw.light.type = LightType::Engine;
+    else if (type != "fake") return reader.fail(path, "lightType must be fake or engine");
+    auto maximum = std::int64_t{};
+    if (!reader.whole(item["maxLights"], 1, kLbMaxLights, maximum)) return reader.fail(path, "maxLights must be 1..4096");
+    draw.light.maximum = static_cast<std::uint32_t>(maximum);
+    return reader.renderGraph(item["renderGraph"], path, Kind::Light, draw);
+}
+
 auto project(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool
 {
     draw.kind = Kind::Project;
@@ -775,6 +797,7 @@ auto describeRender(const std::uint8_t* json, std::size_t byteCount, RenderDescr
                 : kind == "model" ? model(reader, item, path, draw)
                 : kind == "metaball" ? metaball(reader, item, path, draw)
                 : kind == "decal" ? decal(reader, item, path, draw)
+                : kind == "light" ? light(reader, item, path, draw)
                 : kind == "project" ? project(reader, item, path, draw)
                 : reader.fail(path, "unknown renderer kind");
             if (!ok) return finish(false);

@@ -447,6 +447,12 @@ internal static class Program
             LiberaFx.Tests.ProjectRendererTests.Run();
             return;
         }
+        if (args is ["--light-renderer"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.LightRendererTests.Run();
+            return;
+        }
         if (args is ["--decal-renderer"])
         {
             InitializeIsolatedUi();

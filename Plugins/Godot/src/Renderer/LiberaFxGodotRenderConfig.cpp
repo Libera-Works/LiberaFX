@@ -115,7 +115,7 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
             draws.back().sort.levels = {levels, described.target.levels};
         }
         else if (described.kind == draw::Kind::Sprite || described.kind == draw::Kind::Model ||
-            described.kind == draw::Kind::Metaball || described.kind == draw::Kind::Decal)
+            described.kind == draw::Kind::Metaball || described.kind == draw::Kind::Decal || described.kind == draw::Kind::Light)
         {
             particles.emplace_back();
             auto& particle = particles.back();
@@ -123,6 +123,8 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
                 ? readCpuSprite(described, textureBindings, materialBindings, particle)
                 : described.kind == draw::Kind::Model
                 ? readCpuModel(described, meshBindings, textureBindings, materialBindings, generated, particle)
+                : described.kind == draw::Kind::Light
+                ? readCpuLight(described, particle)
                 : described.kind == draw::Kind::Decal
                 ? readCpuDecal(described, textureBindings, materialBindings, particle)
                 : readCpuMetaball(described, textureBindings, materialBindings, generated, particle);

@@ -26,6 +26,7 @@
   "Camera.PerView.NotOnGpu": "「{0}」はカメラによって変わります（{1}）。そのため、描くカメラごとに GPU で評価しますが、GPU では動かせません: {2}。カメラを読む部分を外すか、Render Graph を GPU で動く形にしてください。",
   "Camera.PerView.DecalOneCamera": "「{0}」はカメラを読みます（{1}）。デカールは 1 つのカメラに従います。複数のカメラがエフェクトを描くときは、どのカメラにも、その 1 つのカメラに合わせて置いたデカールが映ります。",
   "Camera.PerView.ProjectOneCamera": "「{0}」はカメラを読みます（{1}）。プロジェクトの描画コードは、1 つのカメラに合わせたパーティクルを 1 フレームに 1 回受け取ります。複数のカメラがエフェクトを描くときは、どのカメラにも、その 1 つに合わせたものが映ります。",
+  "Camera.PerView.LightOneCamera": "「{0}」はカメラを読みます（{1}）。ライトは 1 つのカメラに従います。複数のカメラがエフェクトを描くときは、どのカメラにも、その 1 つのカメラに合わせて置いた光が映ります。",
   "Camera.PerView.Reads.ViewRows": "Render View",
   "Camera.PerView.Reads.Projection": "Render View の投影",
   "Camera.PerView.Reads.Sort": "View Depth / Distance の並べ替え",

@@ -228,7 +228,7 @@ internal static class ScopeDrawsFixture
     private static GraphNodeSnapshot Renderer(GraphNodeSnapshot system) => system.ChildGraph!.Nodes.Single(node => CpuParticleSchema.IsRenderer(node.Kind));
 
     // The renderer with one output of its Render Graph wired to a constant.
-    private static GraphNodeSnapshot Output(GraphNodeSnapshot renderer, string port, GraphNodeSnapshot value)
+    internal static GraphNodeSnapshot Output(GraphNodeSnapshot renderer, string port, GraphNodeSnapshot value)
     {
         var graph = renderer.ChildGraph!;
         var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);

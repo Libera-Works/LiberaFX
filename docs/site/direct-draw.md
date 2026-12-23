@@ -28,6 +28,7 @@ A Direct Draw holds **renderer cards**, the same renderers a CPU Particle uses:
 | **Direct Model Renderer** | A model: an **Engine Model** or a **Procedural Model** | **Model**, **Material** |
 | **Direct Metaball Renderer** | A fused 3D Marching Cubes metaball surface | **Material** |
 | **Direct Decal Renderer** | A decal projected onto the ground and walls in a box ([Decal renderer](decal-renderer.md)) | **Material** |
+| **Direct Light Renderer** | A light on the scene around it, without shadows ([Light renderer](light-renderer.md)) | — |
 | **Direct Ribbon Renderer** | A ribbon through a list of points, or along a ◆ topology ([Ribbon renderer](ribbon-renderer.md)) | **Points**, **Material** |
 
 Each pin is named after its card (*card name: Material*). Every Material pin takes an **Engine Material** or a **Procedural Material** (a Decal card only an Engine Material made for decals), and the Model pin an **Engine Model** or a **Procedural Model**. A Procedural Material goes with a Procedural Model; on an Engine Model it stops the build with a message. An Engine Material goes on both: a Procedural Model has one slot, 0. Cards have no texture pins or texture settings: a texture reaches a renderer only through its material. A card with nothing on its Material pin draws the engine's built-in look (a plain square, the model's own materials, a vertex-colour surface, the default decal, or a white ribbon).

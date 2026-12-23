@@ -263,6 +263,15 @@ AI クライアントが MCP 経由でこのガイドを読み、グラフを編
 </div>
 <div class="doc-card" markdown="1">
 
+[Light](light-renderer.md)
+{: .doc-card-title}
+
+パーティクルで、まわりの地面や壁を照らします。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [Render Graph](render-graph.md)
 {: .doc-card-title}
 

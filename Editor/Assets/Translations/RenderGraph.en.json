@@ -71,6 +71,7 @@
   "RenderGraph.Output.ZAxis": "Z Axis",
   "RenderGraph.Output.Scale": "Scale",
   "RenderGraph.Output.Radius": "Radius",
+  "RenderGraph.Output.Brightness": "Brightness",
   "RenderGraph.Output.Weight": "Weight",
   "RenderGraph.Node.GpuModel": "GPU Model Renderer",
   "RenderGraph.Node.GpuMetaball": "GPU Metaball Renderer",

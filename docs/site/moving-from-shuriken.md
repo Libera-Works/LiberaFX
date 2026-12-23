@@ -90,7 +90,7 @@ Decals, soft particles, distortion, fluids and GPU particles also depend on the 
 
 | Feature | Status | In LIBERA FX |
 |---|---|---|
-| Lights module | ✗ Missing | No light renderer yet (#150). |
+| Lights module | ✗ Missing | The [Light renderer](light-renderer.md) works only in Godot so far (#150). |
 | Trails module | ✓ Same idea | **CPU/GPU Ribbon Renderer** along a particle Trail, or a **Direct Ribbon Renderer** drawing a Ribbon Point History. Trails can keep a fixed length (**Length (distance)** / **Maximum length**), pin the texture to the world (UV mode **Tile (World)**) and thin or fade along their length (Render Graph **Normalized Age**). See [Ribbon renderer](ribbon-renderer.md). |
 | Render Mode: Billboard, Stretched Billboard | ✓ Same idea | Render Graph presets: **Camera Billboard**, **Particle Facing (velocity)**, **Stretch by Speed (velocity)** (longer when fast), **Target LookAt**; the **Facing** node for a fixed axis. |
 | Render Mode: Horizontal / Vertical Billboard | ↔ Different way | **Facing (Axis)** in the Render Graph (for example a horizontal or vertical billboard). |
@@ -106,7 +106,7 @@ Decals, soft particles, distortion, fluids and GPU particles also depend on the 
 What the Effect Graph alone cannot do yet, with the issue that tracks it. The right-hand column of the tables shows the closest way today.
 
 * External Forces: not in the Effect Graph alone; wind and force zones across effects are [World Fields](fields.md) (see Beyond).
-* No light renderer yet (#150).
+* The [Light renderer](light-renderer.md) works only in Godot so far (#150).
 
 ## Open the reference effects
 

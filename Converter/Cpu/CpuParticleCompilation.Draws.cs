@@ -54,12 +54,12 @@ public static partial class CpuParticleCompilation
                     continue;
                 }
                 if (renderer is null || (renderer.TypeId != SpriteDrawTypeId && renderer.TypeId != ModelDrawTypeId && renderer.TypeId != MetaballDrawTypeId &&
-                                         renderer.TypeId != DecalDrawTypeId))
+                                         renderer.TypeId != DecalDrawTypeId && renderer.TypeId != LightDrawTypeId))
                 {
                     var type = renderer?.QualifiedName ?? draw.Kind.Value;
                     throw new InvalidDataException(
                         $"CPU renderer '{type}' (node {draw.Id:D}) is not supported by this compiler. " +
-                        "Replace it with a CPU Sprite Renderer, CPU Model Renderer, CPU Metaball Renderer or CPU Decal Renderer.");
+                        "Replace it with a CPU Sprite Renderer, CPU Model Renderer, CPU Metaball Renderer, CPU Decal Renderer or CPU Light Renderer.");
                 }
             }
         }
@@ -138,6 +138,21 @@ public static partial class CpuParticleCompilation
             if (GraphNodeDefinition.Find(draw.Kind) is { } own && ProjectRenderers.Is(own))
                 return ProjectDraw(system, draw, own, flat.Connections.Any(e => e.TargetNodeId == system.Id && e.TargetPortId == "drawMatrix"),
                     RendererMaterial(system, draw, flatNodes, flatIncoming, resources, item.Scope), resources, options);
+            if (GraphNodeDefinition.Find(draw.Kind)!.TypeId == LightDrawTypeId)
+            {
+                // #150 a light at each particle; which of them are lights is Core's choice (LbLights.h).
+                var (lightType, maxLights) = LightRenderer.Read(draw);
+                var lightRows = flat.Connections.Any(e => e.TargetNodeId == system.Id && e.TargetPortId == "drawMatrix")
+                    ? CpuEmitterMatrixLowering.RowIds(system.Id, "draw") : null;
+                var lightGraph = RenderGraphCompilation.Compile(draw, resources, options);
+                return (object)new CpuParticleLightDescriptor(system.Id, "light",
+                    Convert.ToBase64String(lightGraph.Binary), lightRows, lightType, maxLights)
+                {
+                    ViewDependent = (uint)ViewDependenceRules.Of(lightGraph.Inputs),
+                    Target = RenderTargets.Resolve(draw),
+                    Bounds = RendererBounds.Resolve(draw, gpu: false)
+                };
+            }
             if (GraphNodeDefinition.Find(draw.Kind)!.TypeId == ModelDrawTypeId)
             {
                 // A model at each particle: the model description of a model draw, placed by the Render Graph.
@@ -316,6 +331,20 @@ public static partial class CpuParticleCompilation
         [JsonPropertyName("materials"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Materials { get; init; }
         [JsonPropertyName("textures"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Textures { get; init; }
         [JsonPropertyName("inputs"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Inputs { get; init; }
+    }
+
+    /// <summary>#150 a Light Renderer (docs/site/light-renderer.md): its Render Graph gives each particle's light.</summary>
+    private sealed record CpuParticleLightDescriptor(
+        [property: JsonPropertyName("nodeId")] Guid NodeId,
+        [property: JsonPropertyName("kind")] string Kind,
+        [property: JsonPropertyName("renderGraph")] string RenderGraph,
+        [property: JsonPropertyName("drawMatrixRowNodeIds")] Guid[]? DrawMatrixRowNodeIds,
+        [property: JsonPropertyName("lightType")] string LightType,
+        [property: JsonPropertyName("maxLights")] int MaxLights)
+    {
+        [JsonPropertyName("target")] public RenderTargetPayload Target { get; init; } = RenderTargets.Payload(null);
+        [JsonPropertyName("bounds")] public RendererBoundsPayload Bounds { get; init; } = RendererBoundsPayload.CpuDefault;
+        [JsonPropertyName("viewDependent"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public uint ViewDependent { get; init; }
     }
 
     private sealed record CpuParticleMetaballDescriptor(

@@ -263,6 +263,15 @@ Play a model that moves by itself from an animated .glb: a flag, a breaking box.
 </div>
 <div class="doc-card" markdown="1">
 
+[Light](light-renderer.md)
+{: .doc-card-title}
+
+Let particles light the ground and walls around them.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [Render Graph](render-graph.md)
 {: .doc-card-title}
 

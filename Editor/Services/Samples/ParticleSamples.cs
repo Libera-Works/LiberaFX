@@ -18,7 +18,7 @@ public static partial class ParticleSamples
         ["CpuRadial", "CpuFountain", "CpuMeshSurface", "CpuParticlePoints", "CpuPointSetField", "CpuPointSetTopology", "CpuPointSetFieldTopology", PointSetRingsName, TwoPointBeamName, SharedChandelierName, SharedChainsName, "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "CpuTopologyRibbons", "FieldTethers", "FieldExplosion", "FieldImplodeExplode", "FieldPlasmaBall", "FieldActorSwarm", "FieldNoiseSphere", "FieldVortexPuff", "FieldSmokeSwirl", "FieldWebLines", "FieldSdfCrawl", "FieldFluidCarry", "FieldParticleVortex", "FieldParentExplosion", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "FluidWind", "Fireworks",
             "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField", LitSmokeName, LitExplosionName, "CpuCurveSweep", "CpuPointAttributes", "CpuLogoMorph",
             "CpuConstraintRope", "CpuConstraintCloth", ClothOnBallName, RubberBandName, "CpuMetaball", "GpuMetaball", "DirectMetaball", "HitFlash", PointFileName,
-            "DistortionShockwave", "DistortionTrailFade", RibbonFacingName,
+            "DistortionShockwave", "DistortionTrailFade", CpuTrailLights, RibbonFacingName,
             "CpuEventRainSplash", PointSetFireworksName, "GpuFireworks",
             CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, GpuCameraDustAhead, TextBurstName,
             .. GlowTrailNames, .. ReferenceNames, .. CollideNames, CpuDriftHome, GpuDecalSplats, GpuStandardModules,
@@ -44,6 +44,7 @@ public static partial class ParticleSamples
         if (name == "DistortionTrailFade") return DistortionTrailFade();
         if (name == RibbonFacingName) return RibbonFacing();
         if (GlowTrailNames.Contains(name, StringComparer.Ordinal)) return GlowTrails(name);
+        if (name == CpuTrailLights) return TrailLights(); // #150
         if (name == "Fireworks") return Fireworks();
         if (name == HitMarkName) return HitMark(); // #354
         if (name == HitMarkFireName) return HitMarkFire();

@@ -71,6 +71,7 @@ add_library(liberafx_godot SHARED
     src/Renderer/LiberaFxGodotRenderables.cpp
     src/Renderer/LiberaFxGodotCpuParticles.cpp
     src/Renderer/Decal/LiberaFxGodotCpuDecals.cpp
+    src/Renderer/Light/LiberaFxGodotCpuLights.cpp
     src/Renderer/Metaball/LiberaFxGodotCpuMetaball.cpp
     src/Renderer/Metaball/LiberaFxGodotMetaballShaders.cpp
     src/Renderer/Sprite/LiberaFxGodotSprites.cpp
@@ -270,6 +271,7 @@ target_include_directories(liberafx_godot PRIVATE
     src/Renderer/Metaball
     src/Renderer/Ribbon
     src/Renderer/Decal
+    src/Renderer/Light
     src/Gpu)
 target_link_libraries(liberafx_godot PRIVATE godot::cpp LiberaRuntimeCore)
 target_compile_features(liberafx_godot PRIVATE cxx_std_17)

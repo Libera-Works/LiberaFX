@@ -98,7 +98,7 @@ Decals, soft particles, distortion, fluids and GPU particles also depend on the 
 | Mesh Renderer | ✓ Same idea | **CPU / GPU Model Renderer** card (Engine Model or Procedural Model). |
 | Ribbon Renderer | ✓ Same idea | **CPU/GPU Ribbon Renderer** along a particle Trail, or a **Direct Ribbon Renderer** drawing a Ribbon Point History. Trails can keep a fixed length (**Length (distance)** / **Maximum length**), pin the texture to the world (UV mode **Tile (World)**) and thin or fade along their length (Render Graph **Normalized Age**). See [Ribbon renderer](ribbon-renderer.md). |
 | Beam Emitter Setup (beam start and end) | ↔ Different way | A **Direct Draw** of a Procedural **Cylinder** placed and stretched by **Transform Between Points** (Start and End give the position, the aim and the length; width pulsing with **Effect Age**), plus CPU particles for the source glow and the hit; see `ReferenceBeam.lfxproj`. Wire moving points to Start and End for a beam between them. |
-| Light Renderer | ✗ Missing | No light renderer yet (#150). |
+| Light Renderer | ✗ Missing | The [Light renderer](light-renderer.md) works only in Godot so far (#150). |
 | Decal Renderer | ✓ Same idea | **CPU Decal Renderer** (one decal per particle) or **Direct Decal Renderer** in a Direct Draw; see [Decal renderer](decal-renderer.md). GPU particles have a **GPU Decal Renderer** (its decals follow a few frames late). |
 | Component Renderer | ✗ Missing | No per-particle scene objects; call game code with Game I/O script actions. |
 | Sort mode (view depth, distance) | ✓ Same idea | **Sort particles** on the CPU and GPU Sprite / Model Renderer: view depth, distance, oldest or youngest first ([Draw smoke back to front](cpu-particles.md#sort-particles)). An exact or a faster approximate [Sort method](cpu-particles.md#sort-method). Order between renderers and effects: [Draw order](draw-order.md). |
@@ -125,7 +125,7 @@ What the Effect Graph alone cannot do yet, with the issue that tracks it. The ri
 
 * Component Renderer: no per-particle scene objects; call game code with Game I/O script actions.
 * Simulation stages, Grid 2D / 3D: not in the Effect Graph alone; [Fluid](fluid.md) and World Fields cover grid simulations (see Beyond).
-* No light renderer yet (#150).
+* The [Light renderer](light-renderer.md) works only in Godot so far (#150).
 * Neighbor Grid 3D: not in the Effect Graph alone; neighbour queries are Topology and World Field features (see Beyond).
 
 ## Open the reference effects

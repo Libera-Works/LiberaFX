@@ -230,6 +230,7 @@ namespace LiberaFx.Unity
         public uint sortMethod, sortResolution; // #226 0 exact, 1 cells, 2 buckets; cells per axis or buckets
         public uint viewDependent, reserved1; // #285 LIBERA_VIEW_DEPENDENT_* bits; 0 = evaluate once, share between cameras
         public fixed byte rendererType[16]; // #302 DrawProject: the typeId its code registers with
+        public uint lightType, maxLights; // #150 DrawLight
 
         internal byte[] NodeIdBytes() { fixed (byte* id = nodeId) return NativeDescriptions.Bytes(id); }
     }
@@ -308,7 +309,8 @@ namespace LiberaFx.Unity
 
         // LIBERA_DRAW_* (Renderer.h)
         internal const uint DrawSprite = 0, DrawModel = 1, DrawMetaball = 2, DrawRibbon = 3, DrawDebugText = 4, DrawDebugModel = 5, DrawDecal = 6,
-            DrawProject = 7; // #302 a renderer of the project
+            DrawProject = 7, // #302 a renderer of the project
+            DrawLight = 8; // #150
         internal const uint TargetFramebuffer = 0, TargetRenderTexture = 1;
         // #285 LIBERA_VIEW_DEPENDENT_VIEW_ROWS | _PROJECTION | _SORT: what a CPU card evaluates again for another camera.
         internal const uint ViewDependentPerCamera = 1u | 2u | 4u;
@@ -462,7 +464,7 @@ namespace LiberaFx.Unity
             Check<NativeGpuKernelInfo>(28); Check<NativeGpuResourceInfo>(144); Check<NativeGpuRendererInfo>(296);
             Check<NativeGpuTopologyInfo>(392); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(36); Check<NativeGpuFluid2DSettings>(576);
             Check<NativeGpuFluid3DSettings>(704); Check<NativeGpuFluidInfo>(184); Check<NativeGpuGeneratedDrawBinding>(56);
-            Check<NativeGpuAncestorProducer>(44); Check<NativeRenderDescriptionInfo>(76); Check<NativeDrawInfo>(352);
+            Check<NativeGpuAncestorProducer>(44); Check<NativeRenderDescriptionInfo>(76); Check<NativeDrawInfo>(360);
             Check<NativeDrawInput>(88); Check<NativeDrawResource>(16); Check<NativeDrawRibbon>(296);
             Check<NativeDrawCpuSpriteGpu>(80); Check<NativeCpuSpriteGpuInput>(16); Check<NativeCpuSpriteGpuBox>(56);
             Check<NativeMaterialParameterBlock>(24);
