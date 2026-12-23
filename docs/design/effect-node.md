@@ -76,6 +76,11 @@ Set `Glow`. A Constraint Solver works for the same reason; in an ordinary Spawna
 
 - Emit from Shape (#192) finds the shapes of its own effect, also when the parent has another shape of that name.
 - Tagged Point Sets, and the ones that a Derived Field follows, stand where the node's Matrix puts them.
+- The root of the effect publishes its tagged Point Sets; a Spawnable Group in it never does (#398), so other effects count
+  the points once. A group's program may not have the Owner Matrix port (Core refuses such a package).
+- A Constrain Points card that reads a Field needs to know where the effect stands in every scope that reads the Point Set.
+  `OwnerMatrixLowering` gives such a Spawnable Group the owner's matrix as a Live Spawn Input (Matrix), as it does for an
+  Owner Matrix node in the group.
 - What the engine or the game hands over by name (Engine Mesh, Engine Spline, External Points, shared points) is one
   thing for the whole effect: every placed effect that asks for the name gets it.
 - Make Unique is refused for such an effect: an ordinary Spawnable Group cannot hold these graphs. Shapes that particles

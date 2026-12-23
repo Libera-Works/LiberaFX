@@ -723,6 +723,13 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             (graph.Nodes.Any(node => GraphLayers.ReadTags(node).Count > 0) || PointSetConstraintCompilation.FieldReads(graph).Any()) ||
         WorldFieldTable.DerivedNumbers(root).Count > 0;
 
+    /// <summary>#398: whether a Spawnable Group's CPU world may need the effect's Point Sets, before any lowering: a node reads
+    /// one, or draws a topology, which may stand on one. The groups in it are scopes of their own.</summary>
+    internal static bool MayRead(GraphSnapshot group) => Services.Gpu.GpuPointSetBinding.Reads(group) || GeometryPointSetBinding.ReadsPointSets(group) || Reads(group);
+    private static bool Reads(GraphSnapshot graph) => graph.Nodes.Any(node => node.Kind != GraphNodeKind.SpawnableGroup &&
+        (GraphLayers.ContainsPointSets(new([node], [])) || TopologyLayer.Text(node, TopologyLayer.DrawParameter).Length > 0 ||
+            node.ChildGraph is { } child && Reads(child)));
+
     /// <summary>The Point Sets of a scope that have Constrain Points: Event Points can hold their broken links.</summary>
     public static IReadOnlyList<string> ConstrainedNames(GraphSnapshot root) =>
         GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is { } graph

@@ -236,7 +236,7 @@ public static partial class CpuParticleCompilation
     // Constraint's Field is read through it.
     private static readonly Guid PointSetOwnerKey = Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5d01");
 
-    private static void WritePointSetTable(BinaryWriter writer, PointSetTable table, bool used, bool gpu, GraphNodeSnapshot[] systems,
+    private static void WritePointSetTable(BinaryWriter writer, PointSetTable table, bool publishes, bool used, bool gpu, GraphNodeSnapshot[] systems,
         Guid[] ownerRows, GraphSnapshot scope, IReadOnlyDictionary<string, IReadOnlyList<LiberaFx.Converter.Gpu.ConstraintShape>> solverShapes, WorldFieldTable world)
     {
         if (!used || table.Sets.Count == 0)
@@ -438,7 +438,7 @@ public static partial class CpuParticleCompilation
                     table_.Write(key);
                 }
                 else table_.Write(sourceStream.GetBuffer(), 0, (int)sourceStream.Length);
-                WorldFieldTable.WriteTags(table_, set.Tags);
+                WorldFieldTable.WriteTags(table_, publishes ? set.Tags : []);
                 // Point Set Weight: u8 1, attribute, lane, f32 low, f32 high (u8 0 when unweighted).
                 table_.Write((byte)(set.Weighting is null ? 0 : 1));
                 if (set.Weighting is { } weighting)

@@ -123,7 +123,7 @@ internal static class EffectNodePlayTests
         return Points(graph, owner, library, atOwner: false);
     }
 
-    private static List<double[]>[] Points(GraphSnapshot graph, double[] owner, string library, bool atOwner)
+    internal static List<double[]>[] Points(GraphSnapshot graph, double[] owner, string library, bool atOwner)
     {
         var package = SpawnableGroupPackage.Compile(graph);
         using var session = new EditorNativeHostSession(package, library);

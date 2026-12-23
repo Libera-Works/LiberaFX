@@ -24,7 +24,7 @@ public static class OwnerMatrixLowering
     {
         // #262: every Spawnable Group's Instance Matrix input first, so an unconnected one takes the world identity.
         graph = WorldOriginLowering.Lower(InstanceMatrixLowering.Lower(graph));
-        return SpawnInputMatrixLowering.Lower(Needs(graph) ? Scope(graph, null) : graph);
+        return SpawnInputMatrixLowering.Lower(Needs(graph) || ReadsConstrained(graph) && ConstrainedGroups(graph) ? Scope(graph, null, ReadsConstrained(graph)) : graph);
     }
 
     /// <summary>Whether the graph uses the owner's matrix: an Owner Matrix node, or a placed effect whose Point Sets the
@@ -37,10 +37,31 @@ public static class OwnerMatrixLowering
     internal static bool ReadsOwner(GraphSnapshot effect) =>
         effect.Nodes.Any(node => IsNode(node.Kind) || node.ChildGraph is { } child && Needs(child));
 
+    /// <summary>#398: the input through which this lowering gives a Spawnable Group its owner's matrix, when it does (before
+    /// or after SpawnInputMatrixLowering).</summary>
+    internal static Guid? InputOf(Guid group, GraphSnapshot body)
+    {
+        var input = Derived(group, "owner-input");
+        var row = SpawnInputMatrixLowering.RowId(input, 0);
+        return body.Nodes.Any(node => node.Id == input || node.Id == row) ? input : null;
+    }
+
+    // #398: a Constrain Points card of this effect reads a Field, where the owner's matrix places the points. Every scope that
+    // reads the effect's Point Sets then needs that matrix, also a Spawnable Group without an Owner Matrix node.
+    private static bool ReadsConstrained(GraphSnapshot effect) =>
+        LiberaFx.Converter.Cpu.PointSetConstraintCompilation.FieldReads(GraphLayers.Find(effect, GraphLayer.Attribute)?.ChildGraph).Any();
+    private static bool TakesOwner(GraphNodeSnapshot node) => node.Kind == GraphNodeKind.SpawnableGroup && node.ChildGraph is { } child &&
+        EffectNodeSchema.MatrixInput(child) is null && LiberaFx.Converter.Cpu.PointSetTable.MayRead(child);
+    // Whether such a group is in the graph, at any depth; a placed effect has Point Sets of its own.
+    private static bool ConstrainedGroups(GraphSnapshot graph) => graph.Nodes.Any(node => IsScope(node.Kind) && node.ChildGraph is { } child &&
+        EffectNodeSchema.MatrixInput(child) is null && (TakesOwner(node) || ConstrainedGroups(child)));
+
     private static bool IsScope(GraphNodeKind kind) => kind == GraphNodeKind.GraphGroup || kind == GraphNodeKind.SpawnableGroup;
 
     // source: in a child scope, adds the node that provides the owner's matrix there (called at most once).
-    private static GraphSnapshot Scope(GraphSnapshot graph, Func<List<GraphNodeSnapshot>, List<GraphConnectionSnapshot>, (Guid Node, string? Port)>? source)
+    // constrained: ReadsConstrained of the effect; takesOwner: the scope gets the matrix even when no node in it reads it.
+    private static GraphSnapshot Scope(GraphSnapshot graph, Func<List<GraphNodeSnapshot>, List<GraphConnectionSnapshot>, (Guid Node, string? Port)>? source,
+        bool constrained, bool takesOwner = false)
     {
         var nodes = graph.Nodes.ToList();
         var edges = graph.Connections.ToList();
@@ -65,11 +86,12 @@ public static class OwnerMatrixLowering
             return provider.Value;
         }
 
+        if (takesOwner) Provider();
         // A child scope may add this scope's provider in front of the nodes, so each group is found again by its id.
         void Replace(GraphNodeSnapshot node) => nodes[nodes.FindIndex(item => item.Id == node.Id)] = node;
         foreach (var node in nodes.ToArray())
         {
-            if (node.ChildGraph is not { } child || !Needs(child)) continue;
+            if (node.ChildGraph is not { } child || !Needs(child) && !(constrained && ConstrainedGroups(new([node], [])))) continue;
             if (!IsScope(node.Kind))
                 throw new InvalidDataException(
                     $"Owner Matrix cannot be used inside '{node.Name}'. Place it in the effect graph, a Graph Group or a Spawnable Group and wire it in.");
@@ -84,7 +106,7 @@ public static class OwnerMatrixLowering
                     var (from, port) = Provider();
                     edges.Add(new(from, group.Id, pin, port));
                 }
-                Replace(group with { ChildGraph = Scope(child, (_, _) => (matrix.Id, null)) });
+                Replace(group with { ChildGraph = Scope(child, (_, _) => (matrix.Id, null), ReadsConstrained(child)) });
                 continue;
             }
             if (group.Kind == GraphNodeKind.GraphGroup)
@@ -99,7 +121,7 @@ public static class OwnerMatrixLowering
                         edges.Add(new(from, group.Id, GroupBoundarySchema.InputPortId(input.Id), port));
                         // A Group Input's value has no port id.
                         return (input.Id, null);
-                    })
+                    }, constrained)
                 });
             }
             else
@@ -118,7 +140,7 @@ public static class OwnerMatrixLowering
                         edges.Add(new(from, group.Id, SpawnableGroupSchema.PortId(input.Id), port));
                         // A Spawn Input has a single unnamed output.
                         return (input.Id, null);
-                    })
+                    }, constrained, constrained && TakesOwner(group))
                 });
             }
         }

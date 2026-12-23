@@ -82,7 +82,7 @@ The group's outer pins:
 * **Then (immediate)** fires in the parent as soon as an instance is spawned.
 * **Destroy (natural)** fires when an instance has ended naturally: its Life Time has passed, its particles have finished and its waiting Delays have run. It does not fire when the effect is stopped or forced to end.
 
-Inside an instance, **Time** and **Instance Age** start at 0, randomness gets the instance's own seed, and particles belong to that instance only. **Owner Matrix** still reads the object that plays the effect. A Spawnable Group can contain other Spawnable Groups, up to 12 levels deep; an instance sees its own and its parents' [Local Fields](local-field.md), never a sibling's.
+Inside an instance, **Time** and **Instance Age** start at 0, randomness gets the instance's own seed, and particles belong to that instance only. **Owner Matrix** still reads the object that plays the effect. A Spawnable Group can contain other Spawnable Groups, up to 12 levels deep; an instance sees its own and its parents' [Local Fields](local-field.md), never a sibling's. A tagged Point Set belongs to the effect, not to an instance: other effects collect its points once, however many instances play.
 
 ### Send values in: Spawn Input
 

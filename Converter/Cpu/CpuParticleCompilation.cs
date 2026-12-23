@@ -69,6 +69,7 @@ public static partial class CpuParticleCompilation
         var systems = graph.Nodes.Where(node => CpuParticleSchema.IsContainer(node.Kind)).ToArray();
         // Point Sets: one table per scope, read by its CPU systems and packed for its GPU particles.
         var pointSetTable = options?.PointSets ?? PointSetTable.Empty;
+        var publishesPointSets = pointSetTable.PublishesToWorldField && options?.PublishesPointSets != false;
         var gpuPointSets = Services.Gpu.GpuPointSetBinding.Reads(graph);
         // A Ribbon renderer of a Point Set topology reads the set through this scope's CPU world.
         var topologyPointSets = graph.Nodes.Any(node => RibbonRendererSchema.Is(node.Kind) && TopologyLayer.ParticleRoute.Decode(node)?.PointSet >= 0);
@@ -76,20 +77,23 @@ public static partial class CpuParticleCompilation
         var countPointSets = GraphLayers.ContainsPointSets(graph) && ContainsPointSetCount(graph);
         // #192: a Procedural Model that reads a Point Set gets it from the CPU world.
         var geometryPointSets = GeometryPointSetBinding.ReadsPointSets(graph);
-        var pointSets = gpuPointSets || topologyPointSets || countPointSets || geometryPointSets || pointSetTable.PublishesToWorldField ||
+        var pointSets = gpuPointSets || topologyPointSets || countPointSets || geometryPointSets || publishesPointSets ||
             systems.Any(system => system.ChildGraph is { } child && GraphLayers.ContainsPointSets(child));
         var pointSetsUsed = new HashSet<string>(StringComparer.Ordinal);
         // #193: each Constraint Solver's shapes, by the name of the hidden set that builds its first Stretch links.
         var solverShapes = new Dictionary<string, IReadOnlyList<LiberaFx.Converter.Gpu.ConstraintShape>>(StringComparer.Ordinal);
         // A GPU-only effect still needs the CPU world, which collects and packs the Fields and Point Sets its GPU particles read.
-        if (systems.Length == 0 && options?.WorldFields?.NeedsWorld != true && !gpuPointSets && !topologyPointSets && !countPointSets && !geometryPointSets && !pointSetTable.PublishesToWorldField)
+        if (systems.Length == 0 && options?.WorldFields?.NeedsWorld != true && !gpuPointSets && !topologyPointSets && !countPointSets && !geometryPointSets && !publishesPointSets)
         {
             return (graph, [], new Dictionary<Guid, Guid>());
         }
         // Tagged Point Sets publish into the World Field placed by the Owner Matrix; a Constraint reads its Field there.
         Guid[] pointSetOwnerRows = [];
-        if (pointSetTable.PublishesToWorldField || pointSets && pointSetTable.ReadsField)
+        if (publishesPointSets || pointSets && pointSetTable.ReadsField)
         {
+            // A group's program may not have the Owner Matrix port itself; OwnerMatrixLowering routes it in.
+            if (options is { PublishesPointSets: false, OwnerMatrixInput: null })
+                throw new InvalidDataException("A Spawnable Group reads a Point Set whose Constrain Points reads a Field, but the owner's matrix is not routed into the group.");
             var owner = CpuEmitterMatrixLowering.BindOwner(graph, PointSetOwnerKey, options?.OwnerMatrixInput);
             graph = owner.Graph;
             pointSetOwnerRows = owner.Rows;
@@ -329,7 +333,7 @@ public static partial class CpuParticleCompilation
             }
         }
         world.WriteFields(writer);
-        WritePointSetTable(writer, pointSetTable, pointSets, gpuPointSets, systems, pointSetOwnerRows, graph, solverShapes, world);
+        WritePointSetTable(writer, pointSetTable, publishesPointSets, pointSets, gpuPointSets, systems, pointSetOwnerRows, graph, solverShapes, world);
         world.WriteLocalFields(writer, options?.FieldScopes);
         writer.Flush();
         return (graph with { Nodes = nodes, Connections = edges }, stream.ToArray(), types);

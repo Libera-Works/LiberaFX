@@ -362,7 +362,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         var bodyNodes = new Dictionary<GraphSnapshot, GraphNodeSnapshot>(ReferenceEqualityComparer.Instance);
 
         ScopeBuild BuildScope(GraphSnapshot source, Guid? ownerContainerId, IRenderResourceBindingContext? scopeResources,
-            GpuAncestorContext ancestors, Guid? effect = null, Guid? ownerMatrixInput = null)
+            GpuAncestorContext ancestors, Guid? effect = null, Guid? ownerMatrixInput = null, bool publishesPointSets = true)
         {
             // Local Field: nested scopes see this scope's fluids and every ancestor's; this scope is their nearest parent.
             var visibleToChildren = new GpuAncestorContext(
@@ -397,6 +397,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                 WorldFields = fieldTables.Count == 0 ? null : Fields(effect),
                 PointSets = PointSets(effect),
                 OwnerMatrixInput = ownerMatrixInput,
+                PublishesPointSets = publishesPointSets,
                 FieldScopes = fieldScopes
             };
             var cpu = CpuParticleCompilation.Lower(source, scopeResources, scopeOptions);
@@ -462,7 +463,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                 if (isEffect) bodyNodes.TryAdd(body, node);
                 var childBuild = isEffect
                     ? BuildScope(body, node.Id, childResources, visibleToChildren, bodyNodes[body].Id, InstanceMatrixLowering.InputOf(bodyNodes[body]))
-                    : BuildScope(body, node.Id, childResources, visibleToChildren, effect);
+                    : BuildScope(body, node.Id, childResources, visibleToChildren, effect, OwnerMatrixLowering.InputOf(node.Id, body), publishesPointSets: false);
                 var gpuChild = HostReadOutputLowering.Lower(FlowMapFieldLowering.Lower(body, visibleToChildren.FlowMaps));
                 var life = childBuild.Graph.Nodes.Where(item => item.Kind.Value == "LifeTime").ToArray();
                 var onStart = childBuild.Graph.Nodes.Where(item => item.Kind.Value == "OnStart").ToArray();
