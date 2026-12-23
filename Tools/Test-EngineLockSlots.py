@@ -628,8 +628,18 @@ def extra(case: Case) -> None:
     case.stays('extra3', 'A fourth compile ran.')
     case.start('ci', 'compiling-first', kind='new')
     case.stays('ci', 'The CI compiled in a slot that is taken.')
+    # The CI is between two tries when the slot gets free: only its ticket tells of it.
+    case.suspend('ci')
     case.stop('extra2')
-    case.wait_holds('ci', 'the CI before the agent that waited longer for the third slot')
+    case.stays('extra3', 'An agent took the third slot while a CI job with a ticket waited.')
+    # A ticket of an older copy that counts the CI's slot as its own does not hold the CI up.
+    test = os.getpid()
+    greedy = case.folder / f'compile.1.s3.{test}.{round(processes.start_time(test) * 1000)}.ticket'
+    greedy.touch()
+    os.utime(greedy, (time.time() + 3600,) * 2)
+    case.resume('ci')
+    case.wait_holds('ci', 'the CI before the agents that waited longer for the third slot')
+    greedy.unlink()
     case.stays('extra3', 'An agent took a slot beside the CI.')
     case.stop('ci')
     case.wait_holds('extra3', 'the third slot after the CI')
