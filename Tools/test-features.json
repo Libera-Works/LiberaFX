@@ -6069,6 +6069,7 @@
         "Editor/Services/Mcp/LiberaFxMcpTools.Edits.cs",
         "Editor/Services/Mcp/LiberaFxMcpTools.Optimization.cs",
         "Editor/Services/Mcp/McpArguments.cs",
+        "Editor/ViewModels/Graph/GraphPortMessages.cs",
         "Editor/Services/Mcp/McpHost.cs",
         "Editor/Services/Mcp/ProjectFileMcpTools.cs",
         "Editor/Services/Extensions/OperatorSkillPackage.cs",

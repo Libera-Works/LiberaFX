@@ -87,42 +87,46 @@ public sealed partial class GraphWorkspaceViewModel
             }
 
             var targetPortId = specification.TargetPortId;
+            var sourcePortId = specification.SourcePortId ?? GraphPortMessages.OnlyOutput(source.Definition);
+            ArgumentException Refused(string reason, string? wiredFrom = null) => new(GraphPortMessages.Explain(reason, source, sourcePortId, target, targetPortId,
+                wiredFrom, specification.SourceKey, specification.TargetKey));
             if (target.Definition.InputPorts is { } ports)
             {
                 targetPortId ??= ports.FirstOrDefault()?.Id;
                 if (targetPortId is null || !ports.Any(port => port.Id == targetPortId))
                 {
-                    throw new ArgumentException("The target input port does not exist.", nameof(plan));
+                    throw Refused("The target input port does not exist.");
                 }
 
                 if (target.Definition.GetInputPortCategory(targetPortId) != GraphPortCategory.Signal &&
                     connectionKeys.Any(key => key.Target == target.Id && key.TargetPort == targetPortId))
                 {
-                    throw new ArgumentException("The target input is already connected.", nameof(plan));
+                    throw Refused("The target input is already connected.", nodesByKey.Where(item => plannedConnections.Any(edge =>
+                        edge.SourceNodeId == item.Value.Id && edge.TargetNodeId == target.Id && edge.TargetPortId == targetPortId))
+                        .Select(item => $"'{item.Key}' in this plan").FirstOrDefault());
                 }
             }
             else if (targetPortId is not null)
             {
-                throw new ArgumentException("The target input port does not exist.", nameof(plan));
+                throw Refused("The target input port does not exist.");
             }
 
-            var sourcePortId = specification.SourcePortId;
             if (source.Definition.OutputPorts is { } outputPorts)
             {
                 if (sourcePortId is null || !outputPorts.Any(port => port.Id == sourcePortId))
                 {
-                    throw new ArgumentException("The source output port does not exist.", nameof(plan));
+                    throw Refused("The source output port does not exist.");
                 }
             }
             else if (sourcePortId is not null)
             {
-                throw new ArgumentException("The source output port does not exist.", nameof(plan));
+                throw Refused("The source output port does not exist.");
             }
 
             if (source.Definition.GetOutputPortCategory(sourcePortId) == GraphPortCategory.Signal &&
                 connectionKeys.Any(key => key.Source == source.Id && key.SourcePort == sourcePortId))
             {
-                throw new ArgumentException("A Signal output can have only one destination. Use a Sequence node to branch.", nameof(plan));
+                throw Refused("A Signal output can have only one destination. Use a Sequence node to branch.");
             }
 
             if (source.Definition.GetOutputPortCategory(sourcePortId) != target.Definition.GetInputPortCategory(targetPortId) ||
@@ -130,24 +134,23 @@ public sealed partial class GraphWorkspaceViewModel
                  !SelectSchema.IsNode(source.BaseDefinition.Kind) && !SelectSchema.IsNode(target.BaseDefinition.Kind) &&
                  source.Definition.GetOutputPortType(sourcePortId) != target.Definition.GetInputPortType(targetPortId)))
             {
-                throw new ArgumentException(
+                throw Refused(
                     "Port categories and data types must match. " +
                     new GraphConversionRegistry(AvailableNodeDefinitions).Resolve(
                         source.Definition.GetOutputPortType(sourcePortId)!,
-                        target.Definition.GetInputPortType(targetPortId)!).Describe(),
-                    nameof(plan));
+                        target.Definition.GetInputPortType(targetPortId)!).Describe());
             }
 
             if (!connectionKeys.Add((source.Id, target.Id, targetPortId, sourcePortId)))
             {
-                throw new ArgumentException("The graph plan contains a duplicate connection.", nameof(plan));
+                throw Refused("The graph plan contains a duplicate connection.");
             }
 
             if (WouldCreateCycle(source.Id, target.Id,
                     connectionKeys.Where(key => key != (source.Id, target.Id, targetPortId, sourcePortId))
                         .Select(key => (key.Source, key.Target))))
             {
-                throw new ArgumentException("Connections cannot create a cycle.", nameof(plan));
+                throw Refused("Connections cannot create a cycle.");
             }
 
             commands.Add(new AddGraphConnectionCommand(

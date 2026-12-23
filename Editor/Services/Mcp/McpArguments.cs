@@ -33,6 +33,10 @@ public static class McpArguments
                 Check(tool.ProtocolTool.InputSchema, request.Params?.Arguments);
             try { return await next(request, cancellation); }
             catch (JsonException ex) { throw new McpException("A JSON value could not be read: " + ex.Message, ex); } // for example a number too large for its type
+            // The library shows the text of an McpException only. These say why the editor refuses an edit; a tool that forgets to pass one on still answers with it.
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or InvalidDataException or NotSupportedException or
+                KeyNotFoundException or IOException or UnauthorizedAccessException)
+            { throw new McpException(ex is ArgumentException { ParamName: { } name } ? ex.Message.Replace($" (Parameter '{name}')", "") : ex.Message, ex); }
         };
 
     /// <summary>Throws with every fault of the call at once. A null for an optional argument counts as left out.</summary>

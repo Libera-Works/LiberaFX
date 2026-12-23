@@ -31,6 +31,7 @@ internal static class McpToolContractTests
             EveryToolIsListed(tools.Keys);
             await WrongArguments(client);
             await RightArguments(client);
+            await RefusedEdits(client);
         }
         finally
         {
@@ -91,6 +92,39 @@ internal static class McpToolContractTests
         await client.CallAsync("libera_graph_status", new { });
         await client.CallAsync("libera_graph_apply_plan", new { nodes = new object[] { new { Key = "a", Kind = "Float", Name = "A" } }, connections = Array.Empty<object>(), layout = "flow" });
         await client.CallAsync("libera_global_game_io", new { });
+    }
+
+    // A refused edit names the wire, the ports that exist, and what stands in the way.
+    private static async Task RefusedEdits(LocalPreviewMcpClient client)
+    {
+        async Task<string> Create(string kind) => JsonDocument.Parse(await client.CallAsync("libera_graph_create_node", new { kind })).RootElement.GetProperty("id").GetString()!;
+        var first = await Create("OwnerMatrix");
+        var second = await Create("OwnerMatrix");
+        var draw = await Create("DirectDraw");
+        await client.CallAsync("libera_graph_rename_node", new { nodeId = first, name = "First" });
+        await client.CallAsync("libera_graph_connect_nodes", new { sourceId = first, targetId = draw, targetPortId = "drawMatrix" }); // the only output by itself
+        await Refused(client, "libera_graph_connect_nodes", new { sourceId = second, targetId = draw, targetPortId = "drawMatrix" },
+            "The target input is already connected.", "wired from 'First' (" + first, "libera_graph_disconnect_nodes");
+        await Refused(client, "libera_graph_connect_nodes", new { sourceId = first, targetId = draw, targetPortId = "nowhere" },
+            "The target input port does not exist.", "-> 'Direct Draw' port 'nowhere'", "Input ports of 'Direct Draw': drawMatrix");
+        var parts = await Create("BreakVector4");
+        await Refused(client, "libera_graph_connect_nodes", new { sourceId = parts, targetId = draw, targetPortId = "drawMatrix" },
+            "The source output port does not exist.", "(no port given)", ": x, y, z, w.");
+        await Refused(client, "libera_graph_apply_plan", new
+        {
+            nodes = new object[] { new { key = "parts", kind = "BreakVector4", name = "Parts" }, new { key = "sum", kind = "Add", name = "Sum" } },
+            connections = new object[] { new { sourceKey = "parts", targetKey = "sum", targetPortId = "a", sourcePortId = "value" } }, layout = "flow"
+        }, "The source output port does not exist.", "Wire: 'parts' port 'value' -> 'sum' port 'a'", "Output ports of 'parts': x, y, z, w.");
+        await Refused(client, "libera_graph_create_node", new { kind = "ImageNoise" }, "Image Noise");
+        await Refused(client, "libera_graph_enter", new { nodeId = first }, "'First' (OwnerMatrix) cannot be entered", "no graph inside");
+        await Refused(client, "libera_graph_enter", new { nodeId = await Create("Comment") }, "it is a comment");
+        var declaration = await Create("NamedRerouteDeclaration");
+        var usage = await Create("NamedRerouteUsage");
+        foreach (var node in new[] { declaration, usage })
+            await client.CallAsync("libera_graph_set_parameter", new { nodeId = node, parameterId = "name", value = "Colours" });
+        await Refused(client, "libera_graph_delete_node", new { nodeId = declaration }, "Named Reroute 'Colours' is still read by 1 usage nodes: " + usage);
+        await client.CallAsync("libera_graph_delete_node", new { nodeId = usage });
+        await client.CallAsync("libera_graph_delete_node", new { nodeId = declaration });
     }
 
     private static async Task Refused(LocalPreviewMcpClient client, string tool, object arguments, params string[] reasons)

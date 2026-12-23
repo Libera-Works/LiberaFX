@@ -122,10 +122,20 @@ public sealed partial class LiberaFxMcpTools
                 if (!graph.EnterCurrentParticleConstraint()) throw new McpException("The Constraint graph cannot be opened (read-only document?).");
                 return EncodeGraph(graph.CreateCurrentSnapshot()).ToJsonString(JsonOptions);
             }
-            if (!graph.EnterGraph(FindNode(graph, nodeId)))
-                throw new McpException("The selected child graph cannot be entered.");
+            var node = FindNode(graph, nodeId);
+            if (!graph.EnterGraph(node)) throw new McpException(WhyNotEntered(graph, node));
             return EncodeGraph(graph.CreateCurrentSnapshot()).ToJsonString(JsonOptions);
         });
+
+    private static string WhyNotEntered(GraphWorkspaceViewModel graph, GraphNodeViewModel node)
+    {
+        var what = $"'{node.Name}' ({node.Definition.Kind}) cannot be entered: ";
+        if (node.IsComment) return what + "it is a comment. A block title of libera_graph_apply_plan becomes a comment too; look for the node by its kind and name.";
+        if (node.ChildGraph is null) return what + "this node has no graph inside.";
+        if (node.GroupAsset is not null)
+            return what + "it is a module from the library that is locked or cannot be read. libera_graph_describe_group lists its pins and its settings; libera_graph_set_group_instance_value changes a setting.";
+        return what + graph.ConnectionStatus;
+    }
 
     [McpServerTool(Name = "libera_graph_up", Destructive = false, OpenWorld = false)]
     [Description("Navigate to the parent editable graph without creating or changing runtime instances.")]
@@ -389,20 +399,25 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_connect_nodes", Destructive = false, OpenWorld = false)]
-    [Description("Connect the output of the source node to the input of the target node.")]
+    [Description("Connect an output of the source node to an input of the target node. An input takes one wire (Signal inputs take several): remove the old wire first with libera_graph_disconnect_nodes. A refusal names the ports that exist.")]
     public static async Task<string> ConnectNodes(
         ActiveGraphProvider activeGraph,
         [Description("Source node ID.")] string sourceId,
         [Description("Target node ID.")] string targetId,
         [Description("Optional input port ID; defaults to the first input.")] string? targetPortId = null,
-        [Description("Output port ID for multi-output nodes (for example BreakVector4.w).")] string? sourcePortId = null) =>
+        [Description("Output port ID. Needed when the node has more than one output (for example BreakVector4.w); the only output is taken by itself.")] string? sourcePortId = null) =>
         await ChatMcpExecution.InvokeAsync(() =>
         {
             var graph = activeGraph.Graph;
             var source = FindNode(graph, sourceId);
             var target = FindNode(graph, targetId);
             if (!graph.TryConnectNodes(source, target, out var error, targetPortId, sourcePortId))
-                throw new McpException(error ?? "The connection could not be created.");
+            {
+                var taken = error == "The target input is already connected." ? graph.Connections.FirstOrDefault(edge => edge.Target == target &&
+                    edge.TargetPortId == (targetPortId ?? target.Definition.InputPorts?.FirstOrDefault()?.Id)) : null;
+                throw new McpException(GraphPortMessages.Explain(error ?? "The connection could not be created.", source, sourcePortId, target, targetPortId,
+                    taken is null ? null : $"'{taken.Source.Name}' ({taken.Source.Id}) {GraphPortMessages.Port(taken.SourcePortId)}; remove that wire first (libera_graph_disconnect_nodes)"));
+            }
             var connection = graph.Connections.Last();
             return JsonSerializer.Serialize(new GraphConnectionSnapshot(source.Id, target.Id,
                 connection.TargetPortId, connection.SourcePortId), JsonOptions);
@@ -644,7 +659,7 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_delete_node", OpenWorld = false)]
-    [Description("Delete a node and its connections from the active graph.")]
+    [Description("Delete a node and its connections from the active graph. A Named Reroute Declaration is refused while usages read it.")]
     public static async Task<string> DeleteNode(
         ActiveGraphProvider activeGraph,
         [Description("Node ID.")] string nodeId) =>
@@ -653,6 +668,9 @@ public sealed partial class LiberaFxMcpTools
             var graph = activeGraph.Graph;
             var node = FindNode(graph, nodeId);
             var id = node.Id;
+            if (node.IsNamedRerouteDeclaration && GraphWorkspaceViewModel.GetNamedRerouteName(node) is { Length: > 0 } name &&
+                graph.Nodes.Where(other => other.IsNamedRerouteUsage && GraphWorkspaceViewModel.GetNamedRerouteName(other) == name).ToArray() is { Length: > 0 } usages)
+                throw new McpException($"Named Reroute '{name}' is still read by {usages.Length} usage nodes: {string.Join(", ", usages.Select(usage => usage.Id))}. Delete them first.");
             graph.DeleteNode(node);
             return JsonSerializer.Serialize(new { deletedNodeId = id }, JsonOptions);
         });

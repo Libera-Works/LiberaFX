@@ -121,6 +121,7 @@ public sealed partial class GraphWorkspaceViewModel
         bool allowAutoConversion = false)
     {
         if (sourcePortId is null && source.BaseDefinition.Kind.Value == "InstanceAge") sourcePortId = "value";
+        sourcePortId ??= GraphPortMessages.OnlyOutput(source.Definition);
         if (!CanConnectNodes(source, target, out error, targetPortId, sourcePortId, replaceExisting, allowAutoConversion))
             return false;
         targetPortId ??= target.Definition.InputPorts?.FirstOrDefault()?.Id;
@@ -175,6 +176,7 @@ public sealed partial class GraphWorkspaceViewModel
         bool allowAutoConversion = false)
     {
         if (sourcePortId is null && source.BaseDefinition.Kind.Value == "InstanceAge") sourcePortId = "value";
+        sourcePortId ??= GraphPortMessages.OnlyOutput(source.Definition);
         if (IsReadOnly) { error = LocalizationService.Shared.Get("Inline.Locked"); return false; }
         if (!Nodes.Contains(source) || !Nodes.Contains(target))
         {
