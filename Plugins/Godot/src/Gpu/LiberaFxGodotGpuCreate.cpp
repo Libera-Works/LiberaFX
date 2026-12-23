@@ -6,6 +6,7 @@
 #include "LiberaFxGodotMetaballShaders.h"
 #include "liberafx/engine/Fields/LbWorldFieldPack.h"
 #include "LiberaFxGodotCameraProjection.h"
+#include "../Host/LiberaFxGodotGraphics.h"
 #include <array>
 
 namespace liberafx::godot_adapter {
@@ -18,6 +19,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
     // Each GPU Model Renderer's model, with its material overrides, from the player's bindings.
     const auto resolveModels = [&](std::vector<EmitterConfig>& configs) -> Result
     {
+        if (withoutPicture()) return Result::Ok; // #390: nothing is looked up to be drawn
         for (auto& config : configs)
         {
             // #181: each GPU Ribbon Renderer's Material pin (none, procedural or a bound Engine Material).
@@ -141,9 +143,9 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
             impl->templates.push_back(std::move(definition));
         }
     }
-    if (drawsWithoutRenderingDevice() && (!impl->emitters.empty() || !rootFluids.empty() || !rootVolumes.empty() || !impl->templates.empty()))
+    if (withoutRenderingDevice() && (!impl->emitters.empty() || !rootFluids.empty() || !rootVolumes.empty() || !impl->templates.empty()))
     {
-        // Compatibility: nothing of the GPU half exists, and the CPU parts of the effect play on. What
+        // Nothing of the GPU half exists, and the CPU parts of the effect play on. What
         // stays are the textures that draws would have taken from a fluid, so that those draws are left out too.
         impl->emitters.clear();
         impl->templates.erase(std::remove_if(impl->templates.begin(), impl->templates.end(),

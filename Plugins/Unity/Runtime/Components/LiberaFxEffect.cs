@@ -865,6 +865,7 @@ namespace LiberaFx.Unity
                     throw new InvalidOperationException("Duplicate native template identity " + templateId + ".");
                 templates.Add(templateId, prepared);
             }
+            LiberaFxGraphics.WarnOfEmptyValues(candidate, package, this);
             return new PlaybackPlan { bindings = bindings, root = root, templates = templates };
         }
 

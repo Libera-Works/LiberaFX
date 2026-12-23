@@ -4,6 +4,7 @@
 #include "LiberaFxGodotPostProcess.h"
 #include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotThreads.h"
+#include "../Host/LiberaFxGodotGraphics.h"
 #include "../Renderer/Sprite/LiberaFxGodotCpuSpriteBatches.h"
 #include "LiberaFxGodotAssetOverride.h"
 #include <godot_cpp/classes/engine.hpp>
@@ -299,7 +300,7 @@ int LiberaFxEffect::prewarmBytes(const PackedByteArray& bytes, int capacity, int
     }
     prepared.setThreads(godotThreads()); // #259: preparation, growth and freeing on the WorkerThreadPool
     const auto result = prepared.prepare(played.bytes, played.count, options);
-    if (result == Result::Ok)
+    if (result == Result::Ok && !withoutPicture())
     {
         // #304: the first play also makes the compute programs of the effect's GPU particles, and of its CPU sprites and
         // models (drawn through the GPU chain) and Procedural Textures; make them here, while the game loads.

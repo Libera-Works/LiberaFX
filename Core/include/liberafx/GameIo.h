@@ -133,6 +133,12 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_game_i
    short buffers as below. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_output_signal_names(
     LiberaSpawnableHostHandle host, uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
+/* The warning of a run without a graphics device, where every value that comes back from the GPU stays "nothing" (World
+   Field, Fluid Field, Particle Field, Scene Depth): it names these values and the Output Signals and Properties that may
+   carry them (UTF-8, no trailing NUL). No bytes: this effect's CPU side reads none. Reads the package: ask once per
+   effect. Query and short buffers as below. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_no_graphics_warning(
+    LiberaSpawnableHostHandle host, uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
 /* Copies a root Game I/O port name as strict UTF-8 without a trailing NUL.
    Query with destination=NULL/capacity=0; short buffers are left unchanged and
    return INSUFFICIENT_WORK with the required byte count. Invalid indices return

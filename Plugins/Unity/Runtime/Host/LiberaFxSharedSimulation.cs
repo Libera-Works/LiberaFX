@@ -260,6 +260,7 @@ namespace LiberaFx.Unity
                 sceneDepthTestDirty = false;
                 return;
             }
+            if (LiberaFxGraphics.Missing) return; // no camera has a depth
             var uses = false;
             for (var i = 0; i < valid && !uses; ++i)
                 uses = PreparedNative.libera_spawnable_host_uses_scene_depth(frames[i].host, out var flag) == NativeResult.Ok && flag != 0;

@@ -157,6 +157,11 @@ internal static class SceneDepthTests
         File.WriteAllBytes(Path.Combine(directory, "cpu-scene-depth.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(sparks)));
         File.WriteAllText(Path.Combine(directory, "cpu-scene-depth.node.txt"),
             sparks.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind)).Id.ToString("D"));
+        // #390: the same with an Output Signal, which the warning of a run without a graphics device names.
+        var start = Node("OnStart");
+        var hit = FinishFixtures.Signal("hit");
+        File.WriteAllBytes(Path.Combine(directory, "cpu-scene-depth-hit.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
+            sparks with { Nodes = [.. sparks.Nodes, start, hit], Connections = [.. sparks.Connections, new(start.Id, hit.Id, "signal", "then")] })));
     }
 
     private static GraphSnapshot Falling()

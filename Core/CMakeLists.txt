@@ -114,6 +114,7 @@ add_library(liberafx_runtime STATIC
     Source/Host/LbSpawnableHostStatistics.cpp
     Source/Host/LbSpawnableHostQualityStops.cpp
     Source/Host/LbSpawnableHostGameTags.cpp
+    Source/Host/LbSpawnableHostGraphics.cpp
     Source/Host/LbEffectWorld.cpp
     Source/Host/LbEffectWorldBudget.cpp Source/Host/LbThreads.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Host/LbPreparedPlayback.cpp)

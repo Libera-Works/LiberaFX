@@ -175,10 +175,12 @@ namespace LiberaFx.Unity
         public LiberaFxPreparedFluidProgram[] fluidPrograms;
         internal LiberaFxPreparedFluid3DProgram[] fluid3DPrograms;
 
-        // #390: a scope that comes and goes with the effect's events and draws nothing.
-        internal static LiberaFxPreparedScope WithoutDraws(string templateId) => new LiberaFxPreparedScope
+        // #390: a scope that comes and goes with the effect's events, draws nothing and runs nothing on the GPU. The count of
+        // its GPU parts stays, so an effect is refused for its lifetime with and without graphics alike.
+        internal static LiberaFxPreparedScope WithoutDraws(string templateId, int gpuContainerCount) => new LiberaFxPreparedScope
         {
             templateId = templateId,
+            gpuContainerCount = gpuContainerCount,
             renderNodes = Array.Empty<LiberaFxPreparedRenderNode>(),
             cpuParticles = Array.Empty<LiberaFxPreparedCpuParticleRenderer>(),
             gpuPrograms = Array.Empty<LiberaFxPreparedGpuProgram>(),

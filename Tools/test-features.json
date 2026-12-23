@@ -2380,9 +2380,12 @@
       "id": "no-graphics",
       "title": "Effects without graphics",
       "group": "core",
-      "summary": "#390: on a server without graphics (Unity -nographics, Godot --headless, Unreal -nullrhi) an effect plays on and sends its Signals at the same steps; in Unity and Godot it prepares nothing to draw. One that needs a graphics device is refused with a reason.",
+      "summary": "#390: on a server without graphics (Unity -nographics, Godot --headless, Unreal -nullrhi) an effect plays on and sends its Signals at the same steps; in Unity and Godot it prepares nothing to draw and skips its GPU particles and fluids, with one warning for the values that would come back from them.",
       "paths": [
+        "Core/Source/Host/LbSpawnableHostGraphics.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostGraphics.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaNoGraphicsTests.cpp",
+        "Plugins/Unity/Runtime/Host/LiberaFxGraphics.cs",
         "Plugins/Godot/src/Host/LiberaFxGodotGraphics.h",
         "Plugins/Godot/Tests/no_graphics_smoke.gd",
         "Plugins/Godot/Tests/no_graphics_drawn_smoke.gd",
@@ -2390,6 +2393,7 @@
       ],
       "dependsOn": ["game-api"],
       "tests": {
+        "ctest": ["liberafx_interop_game_api_tests"],
         "unreal": ["Libera.Runtime.NoGraphics"],
         "godot": ["no_graphics_smoke", "no_graphics_drawn_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaNoGraphicsVerification.Run", "LiberaFx.Unity.Editor.LiberaNoGraphicsVerification.RunDrawn"]

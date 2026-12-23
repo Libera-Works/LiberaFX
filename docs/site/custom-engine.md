@@ -186,6 +186,7 @@ libera_global_io_signal_property(globals, &signal, "Strength", values, &width); 
 - The values stay until the first advance after you took the event, for a global Signal the first advance of its effect's world. You may take all events first and read afterwards, also after a stop. Then the result is `LIBERA_NOT_READY`.
 - `LIBERA_NODE_NOT_FOUND`: the effect has no such Output Property. `LIBERA_QUEUE_REJECTED`: too many Signals with properties were unread ([limit](limits-and-costs.md)); take all events each frame.
 - `libera_spawnable_host_copy_output_signal_names` lists the names that the Output Signals of a host can have, one per line, those of its Spawnable Groups included. Use it to refuse a wrong name when a game asks for one Signal.
+- `libera_spawnable_host_copy_no_graphics_warning` is for a server without graphics. It gives the warning to log when the CPU part of the effect reads values that come back from the GPU, and nothing when it reads none.
 - An effect without Output Properties, or without Output Signals, copies nothing. Others copy their Output Properties once for each step and sender with a Signal.
 
 ### What a package needs {#dependencies}

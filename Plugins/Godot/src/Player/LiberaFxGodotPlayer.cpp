@@ -1,6 +1,7 @@
 // LiberaFxEffect playback: package play/advance/stop, the shared frame, time, camera and statistics.
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotGlobals.h"
+#include "../Host/LiberaFxGodotGraphics.h"
 #include "LiberaFxGodotQuality.h"
 #include "LiberaFxGodotThreads.h"
 #include "LiberaFxGodotRenderViews.h"
@@ -21,6 +22,7 @@
 #include "LiberaFxGodotLibrary.h"
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
+#include <godot_cpp/templates/hash_set.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <optional>
 
@@ -98,6 +100,19 @@ PackedFloat64Array LiberaFxEffect::convert_coordinates(const PackedFloat64Array&
     auto result = PackedFloat64Array{}; result.resize(values.size());
     for (auto i = 0; i < values.size(); i++) result.set(i, destination[i]);
     return result;
+}
+
+// #390: without a picture, what the CPU side of an effect reads from the GPU stays empty. A server plays the same effect again
+// and again: each package is told of once.
+static void warnOfEmptyValues(const SpawnableHost& host, const String& path, const String& name)
+{
+    if (!withoutPicture()) return;
+    static auto told = godot::HashSet<String>{};
+    const auto& effect = path.is_empty() ? name : path;
+    if (told.has(effect)) return;
+    told.insert(effect);
+    if (const auto warning = host.noGraphicsWarning(); !warning.empty())
+        godot::UtilityFunctions::push_warning("LIBERA FX: ", effect, ": ", String::utf8(warning.c_str()));
 }
 
 int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
@@ -185,6 +200,7 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
         if (result == Result::Ok) { candidate->packageHost.reset(ordinary.release()); }
     }
     if (result != Result::Ok) return refused(result, "The effect cannot be made from its package");
+    warnOfEmptyValues(*candidate->packageHost, package_.is_valid() ? package_->get_path() : String{}, get_name());
     if (result == Result::Ok) result = candidate->packageHost->setCoordinateBasis(coordinateBasis_);
     if (result == Result::Ok) result = candidate->packageHost->setTimeScale(timeScale_);
     if (result == Result::Ok) result = candidate->packageHost->setRenderInterpolation(renderInterpolation_); // #250
@@ -211,7 +227,7 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
         result = candidate->gpu->attach(*this, gpuError_);
     }
     if (result == Result::Ok) {
-        if (candidate->gpu && candidate->gpu->leftOut()) warnLeftOut(packageBytes);
+        if (candidate->gpu && candidate->gpu->leftOut() && !withoutPicture()) warnLeftOut(packageBytes);
         ++playbackGeneration_;
         deliveringHost_ = nullptr; // an event of the play before has nothing to read any more
         heldHost_.reset();

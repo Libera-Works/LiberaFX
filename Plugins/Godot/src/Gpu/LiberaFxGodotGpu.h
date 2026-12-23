@@ -68,10 +68,10 @@ public:
     PackageGpuRenderer(const PackageGpuRenderer&) = delete;
     auto operator=(const PackageGpuRenderer&) -> PackageGpuRenderer& = delete;
 
-    // The Compatibility renderer: GPU particles and fluids cannot run, and the effect plays without them. A run without a
-    // picture (#390) refuses them instead: a server must not lose a fluid that decides something without a word.
-    static auto drawsWithoutRenderingDevice() -> bool;
-    // create() found the Compatibility renderer: this renderer is empty, and the CPU draws that show a fluid are left out.
+    // The Compatibility renderer, or a run without a picture (#390): GPU particles and fluids cannot run, and the effect plays
+    // without them. Compatibility warns that they are not shown; a run without a picture, that what they give back stays empty.
+    static auto withoutRenderingDevice() -> bool;
+    // create() left the GPU particles and fluids out: this renderer is empty, and so are the CPU draws that show a fluid.
     auto leftOut() const noexcept -> bool;
 
     // create() succeeds without a renderer when the package has no GPU payload.

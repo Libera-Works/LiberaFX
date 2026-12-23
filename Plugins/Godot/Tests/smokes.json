@@ -713,6 +713,26 @@
         {
           "from": "finish/finish-cpu-rockets.lfxp",
           "to": "finish-cpu-rockets.lfxp"
+        },
+        {
+          "from": "finish/finish-auto.lfxp",
+          "to": "finish-auto.lfxp"
+        },
+        {
+          "from": "finish/finish-gpu-rockets-auto.lfxp",
+          "to": "finish-gpu-rockets-auto.lfxp"
+        },
+        {
+          "from": "finish/finish-forever.lfxp",
+          "to": "finish-forever.lfxp"
+        },
+        {
+          "from": "f2d/cold-fuel.lfxp",
+          "to": "cold-fuel.lfxp"
+        },
+        {
+          "from": "sd/cpu-scene-depth-hit.lfxp",
+          "to": "cpu-scene-depth-hit.lfxp"
         }
       ],
       "repoFiles": [],
@@ -750,6 +770,26 @@
         {
           "from": "finish/finish-cpu-rockets.lfxp",
           "to": "finish-cpu-rockets.lfxp"
+        },
+        {
+          "from": "finish/finish-auto.lfxp",
+          "to": "finish-auto.lfxp"
+        },
+        {
+          "from": "finish/finish-gpu-rockets-auto.lfxp",
+          "to": "finish-gpu-rockets-auto.lfxp"
+        },
+        {
+          "from": "finish/finish-forever.lfxp",
+          "to": "finish-forever.lfxp"
+        },
+        {
+          "from": "f2d/cold-fuel.lfxp",
+          "to": "cold-fuel.lfxp"
+        },
+        {
+          "from": "sd/cpu-scene-depth-hit.lfxp",
+          "to": "cpu-scene-depth-hit.lfxp"
         }
       ],
       "repoFiles": [],

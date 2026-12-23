@@ -4,6 +4,7 @@
 // View fallback and the emitter seed. Sprite materials and models stay Core's types for the player's resolvers.
 #include "LiberaFxGodotGpuInternal.h"
 #include "LiberaFxGodotProjectShader.h"
+#include "../Host/LiberaFxGodotGraphics.h"
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
 #include "liberafx/engine/Gpu/LbGpuBatch.h"
 
@@ -196,7 +197,7 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
         case payload::ResourceKind::FlowMap2D:
         {
             const auto texture = lookup(textures, resource.path);
-            if (texture.is_null())
+            if (texture.is_null() && !withoutPicture()) // #390
                 return fail(error, "Missing GPU Texture2D binding for " + String::utf8(resource.path.c_str()), Result::InvalidArgument);
             if (resource.stages != 0) out.flowTextures[slot] = texture;
             break;

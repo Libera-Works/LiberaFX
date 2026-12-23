@@ -50,8 +50,8 @@ macOS and Linux rendering, packaged games, other
 graphics backends and console SDKs are not verified. LIBERA FX supports the two
 latest Unreal Engine versions, currently UE 5.8 and UE 5.9. The source plugin may
 still keep code paths for older versions such as UE 5.7, but they are not built
-or tested, and there is no guarantee that they compile. GPU particles and fluids need a GPU rendering backend: Godot's
-Compatibility renderer and runs [without graphics](#no-graphics) reject them. See the
+or tested, and there is no guarantee that they compile. GPU particles and fluids need a GPU rendering backend: in Godot's
+Compatibility renderer and [without graphics](#no-graphics) they do not run, and the rest of the effect plays. See the
 [release notes](release-notes.md) for each release's exact checks; engine
 compilation or import tests alone are not visual acceptance.
 
@@ -167,12 +167,17 @@ It draws nothing, but it goes on step by step, sends its Signals and ends as it 
 
 * **Nothing is prepared to be drawn.** No material, texture or mesh is looked up for drawing, so a server build may leave
   them out. The game gets no error for them there; a game that draws still does.
-* **Effects with GPU particles or fluids** cannot play without graphics yet. The state is Failed, and the error says why.
-* **Unreal Engine:** without graphics (`-nullrhi`), effects with GPU particles, a fluid or a Procedural Material fail to play in
-  the same way. A dedicated server build is not verified yet.
+* **GPU particles and fluids do not run.** The rest of the effect goes on, and the effect waits for them by their time, so it
+  ends at the same step as in the game.
+* **Values from the GPU stay empty.** CPU particles then read "nothing" from a World Field made of GPU particles or a Fluid 3D,
+  from a Fluid Field, from a Particle Field of GPU particles, from a Point Set of GPU particles and from the Scene Depth. A
+  Signal or an Output Property that depends on one of them sends 0 or "no hit". The log warns once for each effect: it names
+  these values and the outputs of the effect.
+* **Unreal Engine:** without graphics (`-nullrhi`), effects with GPU particles, a fluid or a Procedural Material cannot play yet.
+  The state is Failed, and the error says why. A dedicated server build is not verified yet.
 
 For a hit that decides the game, use what the server computes too: CPU particles with colliders, and Fields that do not come
-from a fluid or from GPU particles. The Scene Depth of a camera does not exist on a server.
+from a fluid or from GPU particles.
 
 ## Play a first effect
 

@@ -140,6 +140,7 @@ public:
     // its region back only then), and a read-back region (gpu_point_set::decode) that becomes the set CPU readers see.
     // InvalidArgument when `index` is not a GPU source or the region does not match it.
     bool gpuPointSetReadBack(std::size_t index) const noexcept;
+    bool readsGpuPointSets() const noexcept; // any of them
     Result setGpuPointSet(std::size_t index, const std::uint32_t* words, std::uint64_t count);
     // W6-1: this world's Field bindings of the last bind, packed for the GPU
     // (world_field::pack). Empty unless a Field is read by GPU particles.

@@ -18,7 +18,7 @@ using namespace gpu_runtime_detail;
 struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRenderer::Impl> {
     Ref<detail::GpuRenderTaskQueue> queue;
     godot::RenderingDevice* device = nullptr;
-    bool leftOut = false; // the Compatibility renderer: no emitter and no fluid, only the names of the textures that are missing
+    bool leftOut = false; // without a RenderingDevice: no emitter and no fluid, only the names of the textures that are missing
     // The compute programs below are shared by every player and owned by sharedCompute (LiberaFxGodotShaderCache.h, #304):
     // never free them here.
     godot::RID shader;

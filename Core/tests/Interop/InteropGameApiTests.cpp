@@ -677,6 +677,34 @@ void airAgesByTheWorld(const Bytes &explosion, const Bytes &other)
     require(left(0.5, 1 / 60.0) < small, "The world's own delta does.");
 }
 
+// #390: the warning of a run without a graphics device.
+void noGraphicsWarning(const std::filesystem::path &root)
+{
+    const auto warning = [&](const std::filesystem::path &path) {
+        const auto host = Host(read(root / path));
+        auto size = std::uint64_t{};
+        check(libera_spawnable_host_copy_no_graphics_warning(host.value, nullptr, 0, &size), "no graphics warning");
+        auto text = std::string(static_cast<std::size_t>(size), ' ');
+        if (size == 0) return text;
+        auto *bytes = reinterpret_cast<std::uint8_t *>(text.data());
+        require(libera_spawnable_host_copy_no_graphics_warning(host.value, bytes, size - 1, &size) == LIBERA_INSUFFICIENT_WORK, "A short buffer.");
+        check(libera_spawnable_host_copy_no_graphics_warning(host.value, bytes, size, &size), "no graphics warning");
+        return text;
+    };
+    const auto is = [&](const std::filesystem::path &path, const std::string &expected) {
+        const auto actual = warning(path);
+        require(actual == expected, path.string() + " warns \"" + actual + "\", not \"" + expected + "\"");
+    };
+    is("finish/finish.lfxp", "");
+    is("finish/finish-gpu-rockets-auto.lfxp", ""); // GPU particles that nothing on the CPU reads
+    is("sd/gpu-scene-depth.lfxp", ""); // the GPU reads it itself
+    const auto empty = std::string{"There is no graphics device, so these values from the GPU stay empty: "};
+    is("sd/cpu-scene-depth.lfxp", empty + "Scene Depth.");
+    is("sd/cpu-scene-depth-hit.lfxp", empty + "Scene Depth. An output that depends on them sends 0 or \"no hit\". The outputs of this effect: hit.");
+    is("wf/fluid-fields.lfxp", empty + "World Field of GPU particles or Fluid 3D, Fluid Field.");
+    is("samples/GpuCollideSplash.lfxp", empty + "Point Set of GPU particles.");
+}
+
 void run(const std::filesystem::path &root)
 {
     const auto listener = read(root / "batch" / "CpuPool-gameio.lfxp"), fountain = read(root / "batch" / "CpuFountain-aot-100.lfxp");
@@ -684,6 +712,7 @@ void run(const std::filesystem::path &root)
     states(read(root / "finish" / "finish.lfxp"));
     properties(read(root / "gameio" / "WorldPosition.lfxp"));
     signalBeforeStart(listener);
+    noGraphicsWarning(root);
     std::cout << "PASS: options, states and properties of one effect\n";
     const auto fixed = read(root / "fixed-step" / "fixed-step.lfxp");
     const auto system = readId(root / "fixed-step" / "fixed-step.txt", "cpu");

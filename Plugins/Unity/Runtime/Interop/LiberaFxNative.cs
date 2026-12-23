@@ -929,6 +929,20 @@ namespace LiberaFx.Unity
                     return result;
                 }
 
+                /// <summary>#390: what a run without a graphics device leaves empty for this effect; empty: nothing.</summary>
+                internal NativeResult GetNoGraphicsWarning(out string warning)
+                {
+                    warning = "";
+                    var result = Native.libera_spawnable_host_copy_no_graphics_warning(Alive, null, 0, out var byteCount);
+                    if (result != NativeResult.Ok || byteCount == 0) return result;
+                    if (byteCount > int.MaxValue) return NativeResult.OutOfMemory;
+                    var bytes = new byte[(int)byteCount];
+                    fixed (byte* destination = bytes)
+                        result = Native.libera_spawnable_host_copy_no_graphics_warning(Alive, destination, byteCount, out byteCount);
+                    if (result == NativeResult.Ok) warning = System.Text.Encoding.UTF8.GetString(bytes);
+                    return result;
+                }
+
                 public NativeResult GetGameIoPortName(uint index, out string name)
                 {
                     name = null;

@@ -41,10 +41,11 @@ PackageGpuRenderer::~PackageGpuRenderer()
 }
 
 
-auto PackageGpuRenderer::drawsWithoutRenderingDevice() -> bool
+auto PackageGpuRenderer::withoutRenderingDevice() -> bool
 {
+    if (withoutPicture()) return true;
     auto* server = godot::RenderingServer::get_singleton();
-    return server && !server->get_rendering_device() && !withoutPicture();
+    return server && !server->get_rendering_device();
 }
 
 auto PackageGpuRenderer::leftOut() const noexcept -> bool { return impl_->leftOut; }

@@ -192,6 +192,7 @@ libera_global_io_signal_property(globals, &signal, "Strength", values, &width); 
 - 値が残るのは、イベントを受け取ってから最初の advance までです。グローバルの Signal では、そのエフェクトのワールドの最初の advance までです。先にイベントを全部受け取り、あとから読んでもかまいません。停止したあとでも読めます。期限を過ぎると結果は `LIBERA_NOT_READY` です。
 - `LIBERA_NODE_NOT_FOUND` は、その名前の出力プロパティがないときの結果です。`LIBERA_QUEUE_REJECTED` は、受け取っていないプロパティ付きの Signal が多すぎたときの結果です（[上限](limits-and-costs.md)）。イベントは毎フレーム全部受け取ってください。
 - `libera_spawnable_host_copy_output_signal_names` は、ホストの出力Signal の名前を 1 行に 1 つずつ返します。Spawnable Group の中のものも入ります。ゲームが Signal を名前で選ぶときに、間違った名前を断るために使えます。
+- `libera_spawnable_host_copy_no_graphics_warning` は、グラフィックスのないサーバーのためのものです。エフェクトの CPU の部分が GPU から戻る値を読むときに、ログに出す警告の文を返します。読まないときは何も返しません。
 - 出力プロパティか出力Signal のどちらかがないエフェクトは、何もコピーしません。それ以外は、Signal を送ったステップと送り主ごとに、出力プロパティを 1 回コピーします。
 
 ### パッケージが必要とするもの {#dependencies}

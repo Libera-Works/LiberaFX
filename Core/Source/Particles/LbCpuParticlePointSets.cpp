@@ -773,6 +773,12 @@ bool CpuParticleWorld::gpuPointSetReadBack(std::size_t index) const noexcept
     return index < sources.size() && sources[index]->gpuSource && sources[index]->gpuReadBack;
 }
 
+bool CpuParticleWorld::readsGpuPointSets() const noexcept
+{
+    const auto& sources = impl_->pointSets->sources;
+    return std::any_of(sources.begin(), sources.end(), [](const auto& source) { return source->gpuSource && source->gpuReadBack; });
+}
+
 auto CpuParticleWorld::setGpuPointSet(std::size_t index, const std::uint32_t* words, std::uint64_t count) -> Result
 {
     auto& library = *impl_->pointSets;

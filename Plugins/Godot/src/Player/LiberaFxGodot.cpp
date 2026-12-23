@@ -10,6 +10,7 @@
 #include "../Gpu/LiberaFxGodotComputeFiles.h"
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotGameIoEvent.h"
+#include "../Host/LiberaFxGodotGraphics.h"
 #include "LiberaFxGodotGlobals.h"
 #include "LiberaFxGodotViewPlace.h"
 #include "LiberaFxGodotLibrary.h"
@@ -254,6 +255,7 @@ void LiberaSharedEffectWorld::updateSceneDepth(const EffectFrame* frames, std::s
         return;
     }
     if (!sceneDepthTest_) {
+        if (withoutPicture()) return; // #390: no camera has a depth
         ensureSceneDepthCapture(viewport);
         if (!consumeCpuSceneDepth(sceneDepth_)) return;
     }

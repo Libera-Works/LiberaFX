@@ -425,6 +425,10 @@ public:
     // The names that this effect's Output Signal events can have, one per line, each once: the effect's own, then those of
     // its Spawnable Groups' instances. Not the global ones, which go to GlobalGameIo.
     std::string outputSignalNames() const;
+    // #390: the warning of a run without a graphics device, where every value that comes back from the GPU stays "nothing":
+    // it names these values and the outputs that may carry them. Empty: this effect's CPU side reads none. Reads the package:
+    // ask once per effect.
+    std::string noGraphicsWarning() const;
     std::size_t activeCount() const noexcept;
     // Nothing new is emitted and what is alive finishes (#290); false once it has ended.
     bool rootEnding() const noexcept;

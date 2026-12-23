@@ -113,8 +113,8 @@ checked in all three engines.
   scene mesh. The 3D volume is not hidden behind objects in any engine.
 * **Compatibility renderer, Godot:** use Forward+ or Mobile. In Compatibility GPU
   particles, fluids and what shows a fluid's texture are left out, Scene Depth
-  cannot be captured, and the other parts of the effect play. A headless run
-  refuses an effect with GPU particles or fluids.
+  cannot be captured, and the other parts of the effect play. For headless runs see
+  [A server without graphics](engine-integration.md#no-graphics).
   The import of an effect with such parts warns when the project uses
   Compatibility and names them, and the game warns when it plays one. An effect with
   a Procedural Texture that no file shows does not start there.

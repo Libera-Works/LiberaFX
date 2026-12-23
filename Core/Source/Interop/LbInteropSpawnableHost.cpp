@@ -837,6 +837,27 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_output_signal_names(
     return LIBERA_OK;
   });
 }
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_no_graphics_warning(
+    LiberaSpawnableHostHandle host, uint8_t *destination, uint64_t capacity, uint64_t *outByteCount) {
+  if (!outByteCount)
+    return LIBERA_INVALID_ARGUMENT;
+  *outByteCount = 0;
+  if (!destination && capacity != 0)
+    return LIBERA_INVALID_ARGUMENT;
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    auto native = findSpawnableHost(host);
+    if (!native)
+      return LIBERA_INVALID_HANDLE;
+    const auto values = native->noGraphicsWarning();
+    *outByteCount = values.size();
+    if (!destination)
+      return LIBERA_OK;
+    if (capacity < values.size())
+      return LIBERA_INSUFFICIENT_WORK;
+    std::memcpy(destination, values.data(), values.size());
+    return LIBERA_OK;
+  });
+}
 
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_game_io_port_name(
     LiberaSpawnableHostHandle host, uint32_t index, uint8_t *destination,
