@@ -185,10 +185,10 @@ public sealed record GpuProgramDelivery(
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyDictionary<string, GeneratedGpuResourceReference>? GeneratedResources { get; init; }
-    /// <summary>W6-2: Ribbon renderers of this program's particles (Unreal; Unity and Godot in W8).</summary>
+    /// <summary>W6-2: Ribbon renderers of this program's particles.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<GpuTopologyDraw>? TopologyDraws { get; init; }
-    /// <summary>W6-3: World Field source through GPU readback (Unreal; Unity and Godot in W8).</summary>
+    /// <summary>W6-3: World Field source through GPU readback.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GpuFieldSource? FieldSource { get; init; }
     /// <summary>Particle Fields this program feeds (field-kinds.md §10.6): gathered on the GPU and read back.</summary>
@@ -235,7 +235,7 @@ public sealed record GpuExecutablePayload(int Version, IReadOnlyList<GpuExecutab
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<GpuFluidProgram>? FluidPrograms { get; init; }
-    /// <summary>Fluid 3D (Unreal; Unity and Godot in W8).</summary>
+    /// <summary>Fluid 3D.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<GpuFluid3DProgram>? Fluid3DPrograms { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -453,7 +453,7 @@ public static class GpuProgramDeliveryService
             if (state.GeneratedResources is { Count: > 0 } || state.Program.Fields is { Count: > 0 })
                 throw new InvalidDataException("Generated resources and fields require whole-effect package delivery.");
             var compiled = GpuParticleEditorService.Compile(state);
-            RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unreal);
+            RequireBudget(node.Id, compiled);
             var flat = GroupBoundaryLowering.Lower(graph);
             var flatNodes = flat.Nodes.ToDictionary(item => item.Id);
             var flatIncoming = flat.Connections.ToLookup(edge => edge.TargetNodeId);
@@ -565,11 +565,7 @@ public static class GpuProgramDeliveryService
             var node = item.Node;
             var state = item.State;
             var compiled = GpuParticleEditorService.Compile(state);
-            // Fields, World Field reads (W6-1), Scene Depth (W7c) and Point Sets are checked against the Unreal profile here;
-            // Unity and Godot validate the same packets when they load the package.
-            if (state.Program.Fields is { Count: > 0 } || compiled.WorldFields.Count > 0 || GpuSceneDepth.Uses(state.Program) ||
-                GpuPointSets.Reads(state.Program)) RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unreal);
-            else RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unreal, GpuBackendCapabilities.Unity);
+            RequireBudget(node.Id, compiled);
             foreach (var resource in compiled.Resources)
                 if (resource.Kind is not (ResourceKind.Field2D or ResourceKind.SceneDepth) && state.GeneratedResources?.ContainsKey(resource.Id) != true &&
                     (!state.ResourceAssetPaths.TryGetValue(resource.Id, out var assetPath) || string.IsNullOrWhiteSpace(assetPath)))
@@ -582,7 +578,6 @@ public static class GpuProgramDeliveryService
             if (topologyDraws.TryGetValue(node.Id, out var draws))
             {
                 if (draws.Length > 8) throw new InvalidDataException($"GPU node '{node.Id:D}' supports at most 8 Ribbon renderers of its particles." + LimitRegistry.Cite("gpu-ribbon-draws"));
-                RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unreal);
                 var sizeScale = state.Program.Flow.Where(flow => flow.Kind == FlowKind.RenderSprite)
                     .Select(flow => state.RendererSettings.GetValueOrDefault(flow.Id)?.SizeScale).FirstOrDefault(scale => scale is not null)
                     ?? new GpuRendererSettings().SizeScale;
@@ -595,7 +590,6 @@ public static class GpuProgramDeliveryService
             }
             if (GpuFieldReadback.Tags(node) is { Count: > 0 } fieldTags)
             {
-                RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unreal);
                 delivery = delivery with { FieldSource = new GpuFieldSource(fieldTags, GpuFieldReadback.Cell(node), GpuFieldReadback.Slots) };
             }
             if (GpuParticleFieldBinding.Resolve(node, compiled) is { Count: > 0 } particleFields)
@@ -677,11 +671,10 @@ public static class GpuProgramDeliveryService
     // The register count of an LGPK packet (header word 4).
     private static uint RegisterWords(string base64) => BitConverter.ToUInt32(Convert.FromBase64String(base64), 16);
 
-    private static void RequireBackendSupport(Guid nodeId, CompiledGpuProgram program,
-        params GpuBackendCapabilities[] targets)
+    private static void RequireBudget(Guid nodeId, CompiledGpuProgram program)
     {
-        var diagnostics = targets.SelectMany(target => GpuBackendRegistry.BuiltIn.Validate(target.Id, program)).ToArray();
-        if (diagnostics.Length != 0)
+        var diagnostics = GpuProgramBudget.Check(program);
+        if (diagnostics.Count != 0)
         {
             throw new InvalidDataException($"GPU node '{nodeId:D}': " +
                 string.Join(" ", diagnostics.Select(diagnostic => diagnostic.Message)));

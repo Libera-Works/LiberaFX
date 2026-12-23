@@ -77,7 +77,7 @@ Live preview sends the GPU programs inside the compiled .lfxp package (see
 spawnable-group.md); there is no separate GPU scene message.
 
 MCP tools (active graph, UI dispatcher, DTO JSON):
-  gpu_describe: operations/type policies/ABI/limits/edit schema/capabilities
+  gpu_describe: operations/type policies/ABI/limits/edit schema/what each engine's renderers do with GPU Particles
   gpu_create_particle, gpu_read_program, gpu_apply_plan (one atomic undo step)
   gpu_compile (includeSource opt-in), gpu_export_source (explicit source request)
   gpu_export_bundle (explicit source/metadata/LGPK delivery), gpu_open_workspace

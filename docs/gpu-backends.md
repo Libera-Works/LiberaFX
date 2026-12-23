@@ -6,19 +6,37 @@ programs attached to those scopes; it is not an alternative Core Runtime. The
 authoring compiler validates and lowers the graph to common typed GPU IR before
 an engine adapter consumes it.
 
-| Backend ID | Input at runtime | ABI | Supported resource kinds |
-|---|---|---|---|
-| `unreal-lgpk` | Validated LGPK packets executed by the fixed USF interpreter | 1 | `Texture2D`, `FlowMap2D` |
-| `godot-lgpk` | Validated LGPK packets executed by the embedded GLSL interpreter | 1 | `Texture2D`, `FlowMap2D` |
-| `unity-compute` | Generated ComputeShader with matching export metadata | 1 | `Texture2D`, `FlowMap2D` |
+## Every engine runs every operation
 
-All three profiles cover GPU instruction IDs `0..43` (including noise and FlowMap
-sampling); changes to that list belong in `GpuBackendCapabilities`. No
-profile advertises writable storage textures or arbitrary buffers. Work memory
-is capped at 256 MiB per program in the compiler profiles. The Unreal profile
-and Godot profiles also check the 512-register-word limit and charge the declared scratch and
-packet memory. Engine admission may impose additional limits on device resources or
-aggregate usage.
+Unreal, Unity and Godot run the same validated LGPK packets on one interpreter, written once in
+`Core/Shared/Shaders/GpuParticle/GpuParticle.lsl` and `GpuShared/GpuInterpreterCore.lsl` and generated for each engine. The
+instructions are the enum `GpuInstructionOpcode`, generated from `Editor/Assets/Vm/Operations.json`. So there is **no list of
+operations or resource kinds per engine** (#392: the hand-written one said that Unity and Godot have no Fields, Point Sets and
+Scene Depth, long after they had them). Three things keep this true:
+
+- `Tools/Write-VmOperations.py --check` fails when the particle interpreter has a case that is no instruction, or an
+  instruction has no case there.
+- The engines' shader files are generated from the one source, and their check fails when one is out of date.
+- Core refuses a package with an instruction that the engine does not have, and names the node pack.
+
+An operation counts as working in an engine only when a test in that engine plays it. For those that need something from the
+engine:
+
+| Operations | Unreal | Unity | Godot |
+|---|---|---|---|
+| `SampleField`, `FieldInside` (a fluid's fields) | `Libera.GPU.Fluid2D.GeneratedFieldConsumers` | `LiberaFluid2DFieldConsumersVerification` | `fluid_2d_field_consumers_smoke` |
+| `WorldField` | `Libera.Runtime.WorldField` | `LiberaWorldFieldVerification` | `world_field_smoke` |
+| `SceneDepth`, `SceneCollide` | `Libera.Runtime.SceneDepth` | `LiberaSceneDepthVerification` | `scene_depth_smoke` |
+| `PointSetSample`, `PointSetRead`, `PointSetCount` | `Libera.Runtime.PointSetGpu` | `LiberaPointSetGpuVerification` | `point_set_gpu_smoke` |
+| `EmitEvent` | `Libera.Runtime.GpuEventPoints` | `LiberaGpuEventPointsVerification` | `gpu_event_points_smoke` |
+
+What a **renderer** of an engine cannot draw (Godot Compatibility has no GPU particles at all) is in the engine definitions,
+`Editor/Assets/Engines/<engine>.json` ([target renderers](design/target-renderers.md)); `gpu_describe` of the MCP server
+answers from there.
+
+The converter checks two limits that are the same everywhere (`GpuProgramBudget`): 512 register words per kernel, and 256 MiB
+for the particles, custom attributes, registers and packets of a program. An engine may add limits for device resources or for
+all effects together.
 
 ## ABI, resources, and ownership
 
@@ -47,9 +65,8 @@ aggregate usage.
   order within each phase, and make writes visible to later dispatches and
   draws according to the host graphics API. Draws consume the simulated state;
   they do not mutate it. Successful submission is not a GPU fence.
-- Reject unknown backend IDs, incompatible versions, unsupported instructions
-  and resource types, and missing bindings before replacing an active program.
-  Do not reinterpret a failed GPU program as CPU playback.
+- Reject incompatible versions, unknown instructions and missing bindings before replacing
+  an active program. Do not reinterpret a failed GPU program as CPU playback.
 
 ## Connecting an engine adapter
 
@@ -60,7 +77,7 @@ playing package, including mixed or entirely GPU-rendered effects.
 
 | Phase | Portable Core / engine boundary |
 |---|---|
-| Admit | Load the `.lfxp` via `loadSpawnablePackage`. Resolve its GPU payloads and binds, validate backend artifact versions, resources and limits, and prepare a replacement before retiring the current effect. |
+| Admit | Load the `.lfxp` via `loadSpawnablePackage`. Resolve its GPU payloads and binds, validate versions, resources and limits, and prepare a replacement before retiring the current effect. |
 | Advance | Capture inputs on the host owner thread. Advance Core; once its job is complete, consume scope start/stop events and read root or child values from that same host. Key child state by `(containerId, instanceId)`, not only the authored GPU node ID. |
 | Submit | Advance each eligible scope on the engine's permitted thread. Submit simulation before rendering, with engine-owned barriers/lifetime. GPU draw Matrix, when present, changes draw placement and bounds, not spawn/update positions or FlowMap. A topology draw builds its points in effect world with its own draw rows times the system's Draw Matrix, except one flagged `LIBERA_GPU_TOPOLOGY_DIRECT` (drawn by a Direct Draw): its own rows alone (one Draw Matrix per point, the drawer's). |
 | Retire | Stop issuing work for a retired scope. Retain buffers, bindings and materials until previously submitted GPU work can no longer reference them. Report errors to the host; never fall back to CPU or swallow a rejected GPU payload. |
@@ -84,28 +101,15 @@ admission limits and device verification.
 
 ## Adding and distributing a backend
 
-Register a `GpuBackendCapabilities` descriptor in a host-owned
-`GpuBackendRegistry`. `Profiles` exposes exactly the descriptors used by
-`Validate`; IDs are case-sensitive and cannot replace built-in profiles. Validate
-the compiled program before packet upload or shader generation. Registration
-declares capabilities; it does not install an execution adapter, resolve assets,
-or enable that backend in the editor's Unity/Unreal delivery routes. A
-standalone engine can consume the compiler library offline: compile the graph
-once, validate the resulting `CompiledGpuProgram` with the selected profile,
-then export register packets with `CompiledRegisterKernel` or lower the same
-IR to its shader target. Implement the runtime phases above in that host, not
-in the graph node implementations.
-
-An interpreter reuses the register packet across assets but must implement all
-advertised operations and validate packet ranges at the runtime boundary.
-Generated shaders can use an engine shader compiler to optimize each program,
-but their metadata and shaders must come from the same validated IR and preserve
-its typed math and sampling policies. In either case, link the portable Core,
+Write an engine definition ([custom engine](site/custom-engine.md)): its `renderers` say what each of them can draw. There is
+nothing to register in the converter. An own engine gets the same `.lfxp` and runs the packets of its GPU programs on the
+shared interpreter, generated for its shader language, so it has every operation once that runs. A host that writes its own
+interpreter must implement all of them and check packet ranges at the runtime boundary. Link the portable Core,
 connect scope start/stop to the host GPU adapter, and run the canonical fixtures
 in `Converter\Gpu.Tests` before comparing readback on the intended engine and
 graphics backend. Distribute the Core package and engine-imported artifacts
 together; do not require the authoring project's paths or source files at
-runtime. Package format, LGPK or shader-metadata ABI, and engine build
+runtime. Package format, LGPK ABI, and engine build
 compatibility are separate checks. Incompatible versions must fail admission
 rather than be guessed from available fields.
 

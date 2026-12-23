@@ -31,7 +31,7 @@ public static class LimitRegistry
 
     public static LimitInfo? Find(string id) => Data.Value.ById.GetValueOrDefault(id);
 
-    /// <summary>The limit a compiler diagnostic code stands for (for example BackendRegisters), or null.</summary>
+    /// <summary>The limit a compiler diagnostic code stands for (for example RegisterWords), or null.</summary>
     public static LimitInfo? ForDiagnostic(string code) =>
         Limits.FirstOrDefault(limit => limit.DiagnosticCodes.Contains(code, StringComparer.Ordinal));
 

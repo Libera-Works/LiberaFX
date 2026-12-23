@@ -91,9 +91,7 @@ internal static partial class Program
             boxKernel.Instructions.All(instruction => (uint)instruction.Opcode <= 41) &&
             boxKernel.RegisterWords <= GpuEncodedKernel.MaxRegisterWords,
             "Box lowering retains the version-1 packet contract the shared interpreter runs");
-        Check(GpuBackendRegistry.BuiltIn.Validate("unreal-lgpk", box).Count == 0 &&
-            GpuBackendRegistry.BuiltIn.Validate("unity-compute", box).Count == 0,
-            "Existing Unreal and Unity backend capability profiles accept lowered shapes");
+        Check(GpuProgramBudget.Check(box).Count == 0, "Lowered shapes stay inside the limits of a program");
 
         var sphere = CompileShape(starter, new() { Kind = GpuSpawnShapeKind.Sphere, Radius = 2 });
         var sphereSamples = Enumerable.Range(1, 4096)
@@ -107,9 +105,7 @@ internal static partial class Program
         var averageNormalizedRadiusCubed = sphereSamples.Average(sample => Math.Pow(Length(sample) / 2, 3));
         Check(Math.Abs(averageNormalizedRadiusCubed - 0.5) < 0.04,
             "Sphere radial samples follow the cube-root uniform-volume distribution");
-        Check(GpuBackendRegistry.BuiltIn.Validate("unreal-lgpk", sphere).Count == 0 &&
-            GpuBackendRegistry.BuiltIn.Validate("unity-compute", sphere).Count == 0,
-            "Sphere lowering uses existing backend-supported math operations");
+        Check(GpuProgramBudget.Check(sphere).Count == 0, "A lowered sphere stays inside the limits of a program");
 
         var circle = CompileShape(starter, new() { Kind = GpuSpawnShapeKind.Circle, Radius = 1.75 });
         var circleSamples = Enumerable.Range(1, 2048)

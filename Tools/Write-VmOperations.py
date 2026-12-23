@@ -36,6 +36,7 @@ GPU_INTERPRETERS = [
     "Core/Shared/Shaders/GpuTopologyCustom/GpuTopologyCustom.lsl",
     "Core/Shared/Shaders/GpuTopologyRender/GpuTopologyRender.lsl",
 ]
+GPU_PARTICLE_INTERPRETER = GPU_INTERPRETERS[:2]
 OP_EQUALS = re.compile(r"\bop\s*==\s*(\d+)u")
 OP_RANGE = re.compile(r"\bop\s*>=\s*(\d+)u\s*&&\s*op\s*<=\s*(\d+)u")
 MAX_INPUTS = 4
@@ -347,29 +348,32 @@ def render_gpu_operators() -> str:
 
 
 def scan_gpu_interpreters() -> list[str]:
-    """Problems between the opcode table and the interpreter shaders: an unlisted number, or a listed opcode no
-    interpreter handles."""
+    """Problems between the opcode table and the interpreter shaders: an unlisted number, or a listed opcode the particle
+    interpreter does not handle. Every engine runs these sources, so this is also the list of what an engine can do (#392)."""
     entries = parse_gpu(json.loads(SOURCE.read_text(encoding="utf-8")))
     listed = {entry["op"]: entry["id"] for entry in entries}
-    handled = set()
+    handled = set()  # by the particle interpreter: the only one that takes every instruction
     problems = []
     for relative in GPU_INTERPRETERS:
+        particle = relative in GPU_PARTICLE_INTERPRETER
         for number, line in enumerate((ROOT / relative).read_text(encoding="utf-8").splitlines(), start=1):
             for match in OP_EQUALS.finditer(line):
                 value = int(match.group(1))
-                handled.add(value)
+                if particle:
+                    handled.add(value)
                 if value not in listed:
                     problems.append(f"{relative}:{number}: op == {value}u is not a GPU opcode in {SOURCE.name}")
             for match in OP_RANGE.finditer(line):
                 low, high = int(match.group(1)), int(match.group(2))
-                handled.update(range(low, high + 1))
+                if particle:
+                    handled.update(range(low, high + 1))
                 for value in range(low, high + 1):
                     if value not in listed:
                         problems.append(f"{relative}:{number}: op {low}..{high} includes {value}, not a GPU opcode")
     for entry in entries:
         value, op_id = entry["op"], entry["id"]
         if entry.get("inPackets", True) and value not in handled:
-            problems.append(f"GPU opcode {op_id} ({value}) is handled by no interpreter shader")
+            problems.append(f"GPU opcode {op_id} ({value}) is not handled by the particle interpreter")
     return problems
 
 

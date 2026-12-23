@@ -13,6 +13,8 @@ namespace LiberaFx.Services.Mcp;
 [McpServerToolType]
 public sealed class GpuParticleMcpTools
 {
+    // The features of a renderer (Editor/Assets/Engines/EngineFeatures.json) that decide about a GPU Particle.
+    private static readonly string[] GpuFeatures = ["gpuParticles", "gpuSurfaceMaterials", "sceneDepth", "decals"];
     private static string Json(object value) => JsonSerializer.Serialize(value, GpuParticleEditorService.Json);
     private static async Task<string> OnUi(Func<string> action) =>
         await Dispatcher.UIThread.InvokeAsync(() =>
@@ -67,7 +69,11 @@ public sealed class GpuParticleMcpTools
         resourceKinds = Enum.GetNames<ResourceKind>(),
         resourcePlanKinds = Enum.GetNames<GpuFlowResourceKind>(),
         resourcePlanActions = "resource-plan uses text: version-1 resource plan JSON; resource-plan-reset restores the built-in plan. Arbitrary plans are source contracts and are rejected for engine playback.",
-        backendCapabilities = new[] { GpuBackendCapabilities.Unreal, GpuBackendCapabilities.Unity },
+        // #392: from the engine definitions; every engine runs the same operations and resource kinds.
+        engines = "Every engine runs all operations and resource kinds listed here. renderers says what each renderer of an engine does with GPU Particles (yes, limited, no, unknown; leftOut: the rest of the effect plays).",
+        renderers = EngineTargets.Definitions.SelectMany(engine => (engine.Renderers ?? []).Select(renderer => (Id: engine.Id + "/" + renderer.Id, renderer)))
+            .ToDictionary(item => item.Id, item => GpuFeatures.ToDictionary(id => id, id => item.renderer.Support(id) is var support && support.Then is { } then
+                ? $"{support.Is}: {then}" : support.Is)),
         textGrammar = "Restricted original typed DSL: let, @Attribute assignment, param(\"deltaTime\"), float2/3/4 constructors, registered math. Not VEX/HLSL.",
         editActions = new[] { "add", "remove", "update", "move", "connect", "disconnect", "write", "write-remove",
             "text", "draft", "discard-draft", "capacity", "seed", "flow-add", "flow-remove", "flow-move", "flow-update", "resource", "renderer",
@@ -127,7 +133,7 @@ public sealed class GpuParticleMcpTools
             fluid3DOutputs = LiberaFx.Converter.Gpu.Fields.FieldProviders.Fluid3D,
             semantics = Enum.GetNames<LiberaFx.Converter.Gpu.Fields.FieldSemantic>(), units = Enum.GetNames<LiberaFx.Converter.Gpu.Fields.FieldUnit>(),
             outOfBounds = Enum.GetNames<LiberaFx.Converter.Gpu.Fields.FieldOutOfBounds>(),
-            engines = "Unreal first. Unity and Godot reject packages with fields until they gain support.",
+            engines = "Unreal, Unity and Godot.",
             cpuReadback = false
         },
         fluid2D = new
@@ -154,7 +160,7 @@ public sealed class GpuParticleMcpTools
             resources = Fluid3DCompiler.Resources(new()), passes = Fluid3DCompiler.Step(new()).Select(pass => pass.Kernel).Distinct(),
             shaderModules = new[] { "fluid-3d", "fluid-3d-volume" },
             worldFields = "worldForces: up to 4 {field, output: Force|Pull, strength} name Fields of the effect's World Field graph that push the fluid. Tags on the node publish dense cells to World Fields through GPU readback (fieldCell parameter, publishThreshold setting).",
-            engines = "Unreal first; Unity and Godot in W8.",
+            engines = "Unreal, Unity and Godot.",
             limits = "Cells per axis 8-256, at most 1864135 cells (144 bytes each, the 256 MiB budget; e.g. 128x128x112), pressure 1-128 (water rounds up to even), substeps 1-64, force nodes 0-8, World forces 0-4, march steps 8-512."
         }
     });

@@ -22,7 +22,7 @@ internal static partial class ShaderSdkTests
         var modules = ShaderModule.LoadAll(Path.Combine(root, "Core/Shared/Shaders"));
         var shaders = ShaderGenerator.Generate(modules, BuiltInShaderBackends.CreateRegistry());
         Require(shaders.Count(item => item.Module.Id == "procedural") == 6, "The procedural module has 6 outputs.");
-        // W6-1: the World Field library, Unreal first (Unity and Godot come with W8).
+        // W6-1: the World Field library for Unreal materials.
         var worldField = shaders.Where(item => item.Module.Id == "world-field").ToArray();
         Require(worldField.Length == 1 && worldField[0].Backend.Id == "unreal" && worldField[0].Profile == ShaderProfiles.Material &&
             worldField[0].AllText().Contains("float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition)", StringComparison.Ordinal) &&

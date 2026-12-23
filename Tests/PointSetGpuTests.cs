@@ -55,8 +55,7 @@ internal static class PointSetGpuTests
         var instructions = compiled.RegisterKernels.SelectMany(k => k.Instructions).ToArray();
         var sampleOp = instructions.Single(i => i.Opcode == GpuInstructionOpcode.PointSetSample);
         Require(sampleOp.Aux == 0 && sampleOp.Integer0 == 1, "Point Set Sample lowers to the set index and the pick.");
-        Require(instructions.Count(i => i.Opcode == GpuInstructionOpcode.PointSetRead) == 2 &&
-            GpuBackendCapabilities.Unreal.Opcodes.Contains(GpuInstructionOpcode.PointSetRead), "Reads lower to op 58, which Unreal runs.");
+        Require(instructions.Count(i => i.Opcode == GpuInstructionOpcode.PointSetRead) == 2, "Reads lower to op 58.");
         Require(GpuCompiler.Validate(program with { PointSets = ["Other"] }).Any(d => d.Code == "PointSetReference"),
             "A Point Set outside the table is rejected.");
         Expect(() => SpawnableGroupPackage.Compile(GraphLayers.StripLayers(graph)), "is not in the Attribute Graph");

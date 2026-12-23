@@ -61,7 +61,7 @@ public static class UnrealGpuExporter
         ArgumentNullException.ThrowIfNull(program);
         ArgumentNullException.ThrowIfNull(texturePaths);
         var compiled = GpuCompiler.Compile(program);
-        var diagnostics = GpuBackendRegistry.BuiltIn.Validate(GpuBackendCapabilities.Unreal.Id, compiled);
+        var diagnostics = GpuProgramBudget.Check(compiled);
         if (diagnostics.Count != 0)
         {
             throw new NotSupportedException(string.Join(" ", diagnostics.Select(diagnostic => diagnostic.Message)));

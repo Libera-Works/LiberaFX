@@ -79,6 +79,8 @@ var tooManyRegisters = new GpuProgram
 };
 try
 {
+    if (GpuProgramBudget.Check(GpuCompiler.Compile(tooManyRegisters)) is not [{ Code: "RegisterWords", KernelId: "update" }])
+        throw new Exception("The register limit does not name its kernel.");
     UnrealGpuExporter.Compile(tooManyRegisters, new Dictionary<string, string>());
     throw new Exception("Unreal register limit was not enforced.");
 }

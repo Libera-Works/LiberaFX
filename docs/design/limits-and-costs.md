@@ -17,7 +17,7 @@ User page: `docs/site/limits-and-costs.md`.
 - `classes`: `temporary` (lifted later), `guard` (a feature that does not exist yet), `constraint` (memory, API, index
   or capacity). Display names: "temporary limit", "feature not available yet", "real constraint".
 - `limits`: id, class, title, value (text), optional `diagnostics` (GPU compiler codes such as `Capacity`,
-  `BackendBudget`, `BackendOpcode`) and engines.
+  `WorkBudget`, `RegisterWords`) and engines.
 - `counters`: in native slot order: id, kind (drop, truncation, skip), limit id, source (runtime or engine), title.
 
 `Tools/Write-LimitsHeader.py` writes `Core/include/liberafx/engine/Host/LbLimits.generated.h` (`--check` in CI). The editor

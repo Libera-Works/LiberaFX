@@ -383,6 +383,14 @@ internal static class GpuParticleEditorTests
                 gpuCapabilities.RootElement.GetProperty("flowKinds").EnumerateArray().All(kind =>
                     kind.GetString() is not ("RenderRibbon" or "RenderTrail" or "RenderChain")),
                 "Unsupported Trail/Chain renderers must not be offered as authoring kinds");
+            // #392: every renderer of every engine definition, with its answers.
+            var renderers = gpuCapabilities.RootElement.GetProperty("renderers");
+            Check(renderers.EnumerateObject().Select(item => item.Name).SequenceEqual(EngineTargets.Definitions
+                    .SelectMany(engine => engine.Renderers!.Select(renderer => engine.Id + "/" + renderer.Id))) &&
+                renderers.GetProperty("Unity/builtin").GetProperty("sceneDepth").GetString() == "yes" &&
+                renderers.GetProperty("Godot/forwardPlus").GetProperty("sceneDepth").GetString() == "yes" &&
+                renderers.GetProperty("Godot/compatibility").GetProperty("gpuParticles").GetString() == "no: leftOut",
+                "gpu_describe answers for every engine from the engine definitions");
         }
         var history = new UndoRedoManager();
         var graph = new GraphWorkspaceViewModel(history);

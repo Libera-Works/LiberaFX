@@ -139,38 +139,13 @@ internal static partial class Program
                 "k", LiberaFx.Converter.Gpu.KernelStage.Update, resources: resources);
             var program = One() with { Resources = resources.ToList(), Kernels = [kernel] };
             var compiled = LiberaFx.Converter.Gpu.GpuCompiler.Compile(program);
-            Check(LiberaFx.Converter.Gpu.GpuBackendCapabilities.Unreal.Validate(compiled).Count == 0 &&
-                LiberaFx.Converter.Gpu.GpuBackendCapabilities.Unity.Validate(compiled).Count == 0,
-                "Both built-in backends accept the same canonical FlowMap and noise fixture");
-            var limited = new LiberaFx.Converter.Gpu.GpuBackendCapabilities("sample-host",
-                LiberaFx.Converter.Gpu.GpuBackendInput.RegisterPackets, 1,
-                Enum.GetValues<LiberaFx.Converter.Gpu.GpuInstructionOpcode>().Where(op =>
-                    op != LiberaFx.Converter.Gpu.GpuInstructionOpcode.SampleFlowMap),
-                [LiberaFx.Converter.Gpu.ResourceKind.Texture2D], 256, 256UL * 1024 * 1024);
-            var registry = new LiberaFx.Converter.Gpu.GpuBackendRegistry([limited]);
-            var unsupported = registry.Validate(limited.Id, compiled);
-            Check(registry.Profiles.Keys.ToHashSet(StringComparer.Ordinal)
-                    .SetEquals(["unreal-lgpk", "unity-compute", "godot-lgpk", "sample-host"]) &&
-                registry.Profiles[limited.Id].Resources.SetEquals([LiberaFx.Converter.Gpu.ResourceKind.Texture2D]),
-                "Capability discovery must expose the same registered profiles used to validate delivery");
-            Check(registry.Validate("missing-host", compiled).Single().Code == "BackendUnknown",
-                "Unregistered backends are rejected instead of falling back to an engine profile");
-            Check(unsupported.Any(d => d.Code == "BackendResource" && d.Message.Contains("wind map/flow")) &&
-                unsupported.Any(d => d.Code == "BackendOpcode" && d.KernelId == "k" && d.NodeId is not null && d.Span is not null),
-                "A custom backend must reject unsupported resources and identify the authored operation");
-            var incompatible = new LiberaFx.Converter.Gpu.GpuBackendCapabilities("future-host",
-                LiberaFx.Converter.Gpu.GpuBackendInput.GeneratedShader, 2, [], [], null, 1);
-            var constrained = new LiberaFx.Converter.Gpu.GpuBackendCapabilities("small-host",
-                LiberaFx.Converter.Gpu.GpuBackendInput.RegisterPackets, 1,
-                LiberaFx.Converter.Gpu.GpuBackendCapabilities.Unreal.Opcodes,
-                LiberaFx.Converter.Gpu.GpuBackendCapabilities.Unreal.Resources, 1, compiled.ParticleBufferBytes);
-            var customRegistry = new LiberaFx.Converter.Gpu.GpuBackendRegistry([incompatible, constrained]);
-            Check(customRegistry.Validate(incompatible.Id, compiled).Single().Code == "BackendAbi",
-                "A backend must reject an incompatible ABI before evaluating its capabilities");
-            var capacityDiagnostics = customRegistry.Validate(constrained.Id, compiled);
-            Check(capacityDiagnostics.Any(d => d.Code == "BackendRegisters" && d.KernelId == "k") &&
-                capacityDiagnostics.Any(d => d.Code == "BackendBudget"),
-                "Interpreter admission must charge register scratch and packet storage in addition to particles");
+            Check(LiberaFx.Converter.Gpu.GpuProgramBudget.Check(compiled).Count == 0, "The FlowMap and noise fixture is inside the limits of a program");
+            // The registers and the packet count as well: particles that fill the budget to the last 80 bytes are too many.
+            var full = LiberaFx.Converter.Gpu.GpuCompiler.Compile(program with
+                { Capacity = (uint)(LiberaFx.Converter.Gpu.GpuProgramBudget.MaxWorkBytes / 80) });
+            Check(full.ParticleBufferBytes <= LiberaFx.Converter.Gpu.GpuProgramBudget.MaxWorkBytes &&
+                LiberaFx.Converter.Gpu.GpuProgramBudget.Check(full).Single().Code == "WorkBudget",
+                "The work budget charges registers and packets in addition to particles");
             var instruction = compiled.RegisterKernels.Single().Instructions.Single(i =>
                 i.Opcode == LiberaFx.Converter.Gpu.GpuInstructionOpcode.SampleFlowMap);
             Check(instruction.Type == LiberaFx.Converter.Gpu.GpuType.Float3 && instruction.Aux == 0 &&

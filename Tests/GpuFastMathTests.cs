@@ -29,9 +29,6 @@ internal static class GpuFastMathTests
 
     public static void Run()
     {
-        foreach (var backend in new[] { GpuBackendCapabilities.Unreal, GpuBackendCapabilities.Unity, GpuBackendCapabilities.Godot })
-            Require(FastOpcodes.All(backend.Opcodes.Contains), $"{backend.Id} runs the Fast ops (opcodes 70-76).");
-
         var package = SpawnableGroupPackage.Compile(Graph());
         var programs = System.Text.Encoding.UTF8.GetString(package.RootGpuPrograms);
         var packets = Packets(JsonDocument.Parse(programs).RootElement).ToArray();
@@ -65,7 +62,7 @@ internal static class GpuFastMathTests
             Export<Destroy>("libera_gpu_payload_destroy")(payload);
         }
         finally { NativeLibrary.Free(library); }
-        Console.WriteLine("GPU Fast math: every backend, the Update kernel and the Render Graph, and Core's load passed.");
+        Console.WriteLine("GPU Fast math: the Update kernel and the Render Graph, and Core's load passed.");
     }
 
     private static GraphSnapshot Graph()

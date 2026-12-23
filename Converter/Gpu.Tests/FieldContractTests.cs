@@ -76,9 +76,6 @@ internal static partial class Program
         });
         Run("field sampling rejects undeclared fields, CPU fields and wrong types", () =>
         {
-            Check(GpuBackendCapabilities.Unreal.Validate(GpuCompiler.Compile(GpuSamples.CreateFluidVelocityParticles(producer))).Count == 0 &&
-                GpuBackendCapabilities.Unity.Validate(GpuCompiler.Compile(GpuSamples.CreateFluidVelocityParticles(producer))).Count > 0,
-                "Fields run on Unreal first and are reported unsupported elsewhere.");
             var program = GpuSamples.CreateFluidVelocityParticles(producer);
             var cpu = FieldProviders.Describe(FieldProviders.RibbonProximity[0], producer, "influence");
             Reject(program with { Fields = [.. program.Fields!, cpu] }, "FieldProvider");

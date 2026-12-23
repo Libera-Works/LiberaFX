@@ -655,7 +655,6 @@ The promise (decision 1): the same package, the same inputs and the same step se
 **Unity**
 - Do the same with `Matrix4x4` → 3x4 at the C ABI.
 - Allocate `ComputeBuffer`/`GraphicsBuffer` from the layout stride.
-- Fix the stale `GeneratedShader` capability entry (`GpuBackendCapabilities.cs:20`).
 
 **All engines**
 - Engines never interpret the VM, layout or origin rules. They read sizes and offsets from Core (C ABI) and pass doubles at the boundary.
@@ -1221,7 +1220,7 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
     validation per register word, all four interpreter `.lsl` modules and the three engines' register buffers; UE fixtures
     regenerated; `gpu-registers` now counts words. Part B (declared particle layout, no Custom0-2) is designed above and left
     for a later batch. GPU Fast ops 70-76 were still rejected by the Core LGPK validators (pre-existing gap).
-  - #252 (2026-12-16): the Fast ops 70-76 run end to end on the GPU: every backend lists them (`GpuBackendCapabilities`),
+  - #252 (2026-12-16): the Fast ops 70-76 run end to end on the GPU:
     Core's LGPK simulation validator takes them (70-74 float lanes as Sin / Exp, 75 FAtan2 and 76 FPow two operands with b
     broadcast from a Float, as Pow) and so does the Render-stage validator. `--gpu-fast-math` compiles a GPU particle whose
     Update and sprite Render Graph use every Fast op and reads it through `libera_gpu_payload_read`; the GPU values are the

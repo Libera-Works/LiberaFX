@@ -27,8 +27,7 @@ internal static class StatisticsTests
         Require(LimitRegistry.Get("unreal-srv-64").Class == LimitRegistry.Constraint &&
                 LimitRegistry.Get("unity-d3d11-uav-8").Class == LimitRegistry.Constraint &&
                 LimitRegistry.Get("field-grid-cells").Class == LimitRegistry.Constraint, "API and grid limits are real constraints");
-        Require(LimitRegistry.ForDiagnostic("BackendRegisters")?.Id == "gpu-registers" &&
-                LimitRegistry.ForDiagnostic("BackendOpcode")?.Class == LimitRegistry.Guard &&
+        Require(LimitRegistry.ForDiagnostic("RegisterWords")?.Id == "gpu-registers" &&
                 LimitRegistry.ForDiagnostic("NoSuchCode") is null, "diagnostic codes map to limits");
         // The GPU particle kernel binds 4 texture slots; a fifth is a compile error that cites gpu-texture-slots.
         Require(LimitRegistry.ForDiagnostic("TextureSlots")?.Id == "gpu-texture-slots" &&
@@ -41,7 +40,7 @@ internal static class StatisticsTests
         Require(LiberaFx.Converter.Gpu.GpuCompiler.Validate(four).All(item => item.Code != "TextureSlots") &&
                 LiberaFx.Converter.Gpu.GpuCompiler.Validate(five).Any(item => item.Code == "TextureSlots"), "a fifth texture slot is a compile error");
         Require(LimitRegistry.Cite("field-grid-cells") == " [limit field-grid-cells: real constraint]", "citation: " + LimitRegistry.Cite("field-grid-cells"));
-        Require(LimitRegistry.CiteDiagnostic("BackendBudget") == " [limit gpu-work-budget: temporary limit]", "diagnostic citation");
+        Require(LimitRegistry.CiteDiagnostic("WorkBudget") == " [limit gpu-work-budget: temporary limit]", "diagnostic citation");
 
         // A compile error cites its limit.
         try

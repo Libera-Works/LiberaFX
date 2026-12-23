@@ -1326,7 +1326,7 @@
         "Plugins/Unity/Runtime/Resources/LiberaParticlePayloadCopy.compute.meta",
         "Plugins/Unity/Runtime/Resources/LiberaParticleReceipt.compute.meta",
         "Converter/Gpu/CompiledGpuProgram.cs",
-        "Converter/Gpu/GpuBackend*.cs",
+        "Converter/Gpu/GpuProgramBudget.cs",
         "Converter/Gpu/GpuCompiler.cs",
         "Converter/Gpu/GpuLowering.cs",
         "Converter/Gpu/GpuInstructionHandlers.cs",

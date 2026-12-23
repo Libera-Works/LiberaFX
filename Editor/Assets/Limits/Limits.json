@@ -180,7 +180,7 @@
       "value": "512 register words per kernel",
       "behavior": "compileError",
       "description": "The GPU packet interpreter keeps the live values of a particle in a register file of words (a Float takes 1, a Float3 3). Words are reused once a value is no longer read, constants take none, and identical instructions share one value.",
-      "diagnosticCodes": ["BackendRegisters"],
+      "diagnosticCodes": ["RegisterWords"],
       "fix": "Simplify the GPU graph (fewer live values at once)."
     },
     {
@@ -228,7 +228,7 @@
       "value": "256 MiB per GPU program and per execution scope",
       "behavior": "compileError",
       "description": "An authoring budget that keeps one effect from allocating most of the GPU memory. It is not a hardware limit.",
-      "diagnosticCodes": ["BackendBudget"],
+      "diagnosticCodes": ["WorkBudget"],
       "fix": "Lower capacities or custom attributes."
     },
     {
@@ -319,7 +319,6 @@
       "value": "Per engine backend",
       "behavior": "compileError",
       "description": "Some GPU operations and resources exist on one engine backend only. The compiler stops instead of sending an unsupported program.",
-      "diagnosticCodes": ["BackendOpcode", "BackendResource"],
       "fix": "Use a CPU Particle for this part or target the engine that has it."
     },
     {

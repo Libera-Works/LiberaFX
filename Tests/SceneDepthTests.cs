@@ -59,8 +59,6 @@ internal static class SceneDepthTests
             .Where(instruction => instruction.Opcode is GpuInstructionOpcode.SceneDepth or GpuInstructionOpcode.SceneCollide).ToArray();
         Require(instructions.Length == 5 && instructions.All(instruction => instruction.Aux == (uint)slot.Register && instruction.FloatImmediate.X == 0.25f),
             "Scene Depth instructions read the slot with the thickness.");
-        Require(GpuBackendCapabilities.Unreal.Opcodes.Contains(GpuInstructionOpcode.SceneCollide) &&
-            !GpuBackendCapabilities.Unity.Opcodes.Contains(GpuInstructionOpcode.SceneCollide), "Scene Depth runs on Unreal first.");
         Require(GpuCompiler.Validate(program with
         {
             Kernels = program.Kernels.Select(kernel => kernel with { Nodes = kernel.Nodes.Select(node => node.Op == GpuOp.SceneCollide ? node with { ComponentIndex = 5 } : node).ToList() }).ToList()

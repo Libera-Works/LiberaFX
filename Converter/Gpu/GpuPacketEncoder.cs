@@ -62,7 +62,7 @@ public sealed class GpuEncodedKernel
                 lastUse[register] = Math.Max(lastUse[register], i);
 
         var operand = new uint[ssa.Count];
-        // Grows past MaxRegisterWords on purpose: the backends report the excess (BackendRegisters) with the kernel id.
+        // Grows past MaxRegisterWords on purpose: GpuProgramBudget reports the excess with the kernel id.
         var free = new List<bool>();
         var words = 0u;
         var encoded = new List<uint[]>(ssa.Count);

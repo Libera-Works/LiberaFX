@@ -2,7 +2,9 @@
 import copy
 import json
 import pathlib
+import tempfile
 import unittest
+from importlib import util
 
 from liberatools import gpu_operators
 
@@ -84,6 +86,37 @@ class Operators(unittest.TestCase):
                 self.setUp()
                 change(self.entry("Add"))
                 self.refused(text)
+
+
+class Interpreter(unittest.TestCase):
+    """#392: the cases of the shaders every engine runs and the list of instructions are one set."""
+    def problems(self, shader, old="", new=""):
+        spec = util.spec_from_file_location("write_vm_operations", ROOT / "Tools/Write-VmOperations.py")
+        tool = util.module_from_spec(spec)
+        spec.loader.exec_module(tool)
+        with tempfile.TemporaryDirectory() as folder:
+            for relative in tool.GPU_INTERPRETERS:
+                text = (ROOT / relative).read_text(encoding="utf-8")
+                if relative.endswith("/" + shader):
+                    self.assertIn(old, text)
+                    text = text.replace(old, new)
+                target = pathlib.Path(folder, relative)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(text, encoding="utf-8")
+            tool.ROOT = pathlib.Path(folder)
+            return tool.scan_gpu_interpreters()
+
+    def test_the_shipped_shaders_and_the_list_agree(self):
+        self.assertEqual(self.problems("GpuParticle.lsl"), [])
+
+    def test_a_case_that_went_missing_is_named(self):
+        self.assertEqual(self.problems("GpuParticle.lsl", "op == 55u", "false"),
+                         ["GPU opcode SceneDepth (55) is not handled by the particle interpreter"])
+
+    def test_a_case_without_an_instruction_is_named(self):
+        found = self.problems("GpuParticle.lsl", "op == 55u", "op == 55u || op == 999u")
+        self.assertEqual(len(found), 1)
+        self.assertIn("op == 999u is not a GPU opcode", found[0])
 
 
 if __name__ == "__main__":

@@ -472,8 +472,6 @@ internal static partial class WorldFieldTests
         var compiled = GpuCompiler.Compile(gpu with { WorldFields = ["Pull", "Ki"] });
         var instruction = compiled.RegisterKernels.SelectMany(k => k.Instructions).First(i => i.Opcode == GpuInstructionOpcode.WorldField);
         Require(instruction.Aux == 1 && compiled.WorldFields.SequenceEqual(["Pull", "Ki"]), "A World Field read lowers to its index in the Field table.");
-        Require(GpuBackendCapabilities.Unreal.Opcodes.Contains(GpuInstructionOpcode.WorldField) &&
-            !GpuBackendCapabilities.Unity.Opcodes.Contains(GpuInstructionOpcode.WorldField), "World Field runs on Unreal first.");
         Require(GpuCompiler.Validate(gpu with { WorldFields = ["Pull"] }).Any(d => d.Code == "WorldFieldReference"),
             "A read of a Field outside the table is rejected.");
         Expect(() => SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(WithGpuReader(GraphLayers.StripLayers(Crystal())))), "World Field graph is empty");

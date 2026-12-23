@@ -130,15 +130,11 @@ GPU ABI v1 binds 80-byte particle records and 48-byte uniform records. LGPK
 uses the bounded little-endian 64-byte header and instruction layout described
 in RegisterBytecode.cs. SourceExport never means the GPU executed. Unreal,
 Unity and Godot run LGPK on the one interpreter generated from the shader SDK.
-All accept v1 opcodes 0–41 and Texture2D/FlowMap2D. Unreal also budgets
-register scratch and packet storage and caps registers at 256 per kernel.
+All run every instruction; there is no list per engine (gpu-backends.md, #392).
+GpuProgramBudget checks what is the same everywhere: 512 register words per
+kernel, and 256 MiB with register scratch and packets.
 
-For a new host, define a GpuBackendCapabilities profile alongside the adapter.
-In its delivery tool, pass the profile to GpuBackendRegistry and validate the
-compiled canonical IR by backend ID before emitting packets. Registries are immutable and always include the two built-in profiles;
-duplicate IDs are rejected and unknown IDs return a diagnostic. Unsupported
-opcode, resource, ABI and budget produce diagnostics without falling back.
-This is authoring registration, not a native plugin ABI: importers independently validate version,
+The compiler is tooling, not a native plugin ABI: importers independently validate version,
 bounds, bindings and layout before replacing a live program. Resolve
 resources on the owning engine thread using explicit bindings and embed
 compiled assets in packaged builds; never require the original source path.

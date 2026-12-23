@@ -529,7 +529,7 @@ public static partial class ParticleSamples
         root.WireGpu(gpuMat, gpuParticles);
         root.Comment("GpuFluidVelocity · Fluid 2D fields → GPU particles\n" +
             "The smoke runs first. Particles sample its velocity and density fields: velocity moves them, density makes them glow.\n" +
-            "64 × 64 cells; 100 particles per second. Preview: 60 FPS, frames 0–600. Fields play on Unreal first.\n" +
+            "64 × 64 cells; 100 particles per second. Preview: 60 FPS, frames 0–600. Plays on Unreal, Unity and Godot.\n" +
             "パーティクルが Fluid 2D の速度と密度の Field を読み、流れに乗って煙の濃い所で明るくなります。");
         return root.Graph;
     }
@@ -566,7 +566,7 @@ public static partial class ParticleSamples
         root.Comment(name switch
         {
             "Fluid3DFire" => "Fluid3DFire · fuel burns above the ignition temperature, heats the air and leaves smoke.\n" +
-                "64³ cells in a 1 m box. Preview: 60 FPS, frames 0–600. Plays on Unreal first.\n" +
+                "64³ cells in a 1 m box. Preview: 60 FPS, frames 0–600. Plays on Unreal, Unity and Godot.\n" +
                 "燃料が燃えて温度が上がり、煙を残す 3D の炎です。",
             "Fluid3DWater" => "Fluid3DWater · grid water: the lower 30 % of the box starts full and a source pours in from above.\n" +
                 "The surface is drawn at fraction 0.5 with Fresnel and foam. Preview: 60 FPS, frames 0–600.\n" +
@@ -579,7 +579,7 @@ public static partial class ParticleSamples
                 "so the Smoke Field collects its dense cells (GPU readback, a few frames late) and the particles fly to the cloud.\n" +
                 "フィールドが煙を引き寄せ、タグの付いた煙は World Field に公開され、パーティクルが煙に集まります。",
             _ => "Fluid3DSmoke · rising smoke in a 1 m box, 64³ cells, vorticity confinement.\n" +
-                "Draw Matrix moves and scales the box. Preview: 60 FPS, frames 0–600. Plays on Unreal first.\n" +
+                "Draw Matrix moves and scales the box. Preview: 60 FPS, frames 0–600. Plays on Unreal, Unity and Godot.\n" +
                 "立ち上る 3D の煙です。"
         });
         // A fluid never idles: Unreal refuses auto-idle draining for root GPU systems.

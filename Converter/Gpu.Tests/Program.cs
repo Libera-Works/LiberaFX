@@ -121,12 +121,11 @@ internal static partial class Program
             Run("Named attributes nothing writes are not stored", VerifyUnwrittenAttributes);
             Run("Collide Shape lowering matches the CPU Collide nodes", VerifyCollideShapes);
             Run("Scalability and Quality Tier in GPU programs", VerifyScalability);
-            Run("an F-Curve in a GPU Particle runs on every engine (#270)", () =>
+            Run("an F-Curve in a GPU Particle is one instruction (#270)", () =>
             {
                 var program = GpuCompiler.Compile(WithWrite(One(C("time", GpuType.Float, 0.5),
                     new() { Id = "curve", Op = GpuOp.FCurve, Type = GpuType.Float, Inputs = ["time"], Curve = GpuCurveData.DefaultLinear() }), "Rotation", "curve"));
-                Check(program.RegisterKernels.Single().Instructions.Any(i => i.Opcode == GpuInstructionOpcode.CurveLut) &&
-                    GpuBackendRegistry.BuiltIn.Profiles.Values.All(backend => backend.Validate(program).Count == 0), "CurveLut is in every profile");
+                Check(program.RegisterKernels.Single().Instructions.Any(i => i.Opcode == GpuInstructionOpcode.CurveLut), "An F-Curve is one CurveLut instruction");
             });
             Run("node packs: what the registry and the lowering builder refuse (#320)", VerifyNodePacks);
             Run("node pack files: read whole or refused whole, and what their nodes say (#323)", VerifyNodePackFiles);
