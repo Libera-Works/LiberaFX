@@ -338,7 +338,9 @@ def the_same_requests_again(world: World) -> None:
     world.config(collectMinutes=0)
     world.change('one', {'features/a.txt': 'MEMORY\n', 'features/net1.txt': BETTER})
     a, runner = world.submit('one'), world.start_runner()
-    wait_until(lambda: 'out of memory' in world.detail(a), 'the stop for memory sends the request back')
+    # Not its state: with nothing to collect the runner takes it again within some hundredths of a second, and a look every 0.15 s misses that.
+    log, told = world.root / 'runner.log', 'back to waiting - [godot] not judged, the machine ran out of memory'
+    wait_until(lambda: log.exists() and told in log.read_text(encoding='utf-8'), 'the stop for memory sends the request back', 180)
     world.stop_runner(runner)
     world.change('later', {'Tools/liberatools/new.py': '# decides how tests run\n', 'features/b.txt': BETTER})
     world.change('above', {'features/c.txt': BETTER}, 'later')
