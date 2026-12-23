@@ -1,7 +1,7 @@
 # Text as points (#116)
 
-Status: design, 2026-12-23, second version: the letters are curves that the author adds in a dialog (the user's idea), and section 6 is about
-font licences. Stages are in section 8; section 9 has the questions for the user.
+Status: design, 2026-12-23, third version: the letters are curves that the author adds in a dialog (the user's idea), and no font but the
+editor's own is shipped. Stages are in section 8, decisions and the open question in section 9.
 Builds on [Point Sets](point-sets-attributes.md), [baked data](bake.md), [shapes](shape-attribute.md) and
 [Particle Goal](particle-goal.md).
 
@@ -35,8 +35,9 @@ Field and Topology from letters; ribbons along outlines; copies of a model on ea
 
 1. **Add → Text** in the Attribute Graph opens the dialog **Text**.
 2. The author types. Several lines are possible.
-3. The author chooses the **font**: a list of the installed families with a search field, each name drawn in its own font. Beside it stands the typed
-   text in that font, and below it **what the font says about its licence** (section 6). *Second font* is folded away; it is used for each letter
+3. The author chooses the **font**: a list of the installed families with a search field, each name drawn in its own font, and **Choose a font file...**
+   for a font that is not installed: a font under contract often lies in the folder of the project. Beside it stands the typed text in that font, and
+   below it the maker and the licence text that the font carries (section 6). *Second font* is folded away; it is used for each letter
    that the first one lacks: Latin from one font, Japanese from another.
 4. Letters that no chosen font has are listed at once, in red.
 5. **OK** makes the card with the letters in it. **Cancel** adds nothing.
@@ -47,8 +48,8 @@ Adding, or a change in the dialog, is one undo step. MCP has one tool that does 
 | In the dialog | Values | Start value |
 | --- | --- | --- |
 | **Text** | several lines, up to 256 letters | `LIBERA` |
-| **Font** | an installed family | the font of the editor (Inter, open) |
-| **Second font** | an installed family, or none | none |
+| **Font** | an installed family, or a file: TrueType, OpenType, or one face of a collection | the font of the editor (Inter) |
+| **Second font** | the same, or none | none |
 | **Weight** | 100 to 900, as far as the font has it | 700 |
 
 | On the card | Values | Start value |
@@ -60,6 +61,9 @@ Adding, or a change in the dialog, is one undo step. MCP has one tool that does 
 | **Points** | Outline, Fill, Outline and Fill | Outline and Fill |
 | **Spacing** | metres between two points | 0.03 |
 
+- **On a PC without the font** the card works as before: it holds the letters. The dialog opens too and says "This font is not here. The letters of the text stay as
+  they are; a new letter needs the font." Letters may be removed, moved and repeated; a new letter, or another weight, needs the font or another one.
+- **A font file is only remembered to open the dialog again**, with its path from the folder of the project when it lies in it.
 - **How dense, not how many.** The author sets a distance; the card shows the number of points that comes out. A number would
   change the look with every new letter. A particle system that needs one particle for each point reads **Point Set Count**, as
   the morph samples do. Fewer or more particles than points also work (Index, Fit).
@@ -84,6 +88,8 @@ Adding, or a change in the dialog, is one undo step. MCP has one tool that does 
 
 - The columns are ordinary user columns (#107), read with **Read Point Attribute**. A text needs no Point Attributes card for them.
 - **Only columns that something reads go into the package.** A column costs 16 bytes a point.
+- **The code of the letter is no column.** Other tools give the number of the letter and also its code, to sort shapes by letter. Here every point knows its
+  letter, and no effect was found that asks "is this an A". It can be added without a change to saved files.
 - **Order:** letter by letter as one reads; in a letter first its outlines, each one round, then the inner points from top to
   bottom. So "write a word" is one particle for each index as time goes on, and a random order is a random index.
 
@@ -151,7 +157,7 @@ A score or a player's name. **Not in the first stages**, and nothing here blocks
 - **The saved form does not change:** the dialog gets one more field ("Letters the game may use") and the card simply holds those
   letters too. Text, sizes and columns stay as they are.
 - **A list of letters is close to shipping a font.** The game can write any word with it, as with the font itself, and that is just what makers
-  exclude (section 6). An open font is the safe choice here, and the field in the dialog says so.
+  exclude (section 6). The page and the field in the dialog must say so when this stage comes.
 
 ## 6. Font licences
 
@@ -172,35 +178,13 @@ Neither holds a font file, a character table or the name of a font to load.
 So a fixed word is near to what these makers call a picture of a word, and a set of single letters is near to what they exclude. **For the curves of single
 letters in a project file or in an effect no source above has a clear sentence**, and other makers have other rules.
 
-**What the editor does:**
+**What the editor does.** It is kept light: people use the fonts that their project has a contract for.
 
-- **The dialog shows what the font file itself says**: maker, copyright line, licence text and link (entries 0, 8, 9, 11, 13 and 14 of its name table), and its
-  embedding flag in the words of the standard. An empty entry is shown as "The font says nothing about its licence."
-- **Open licence** is a mark for fonts whose own entries name a licence we know: the SIL Open Font License, Apache 2.0, or CC0. The list can be
-  filtered to them. **Every other font has the line "Check the licence of this font."** Never "allowed", never "forbidden", and nothing is blocked.
-- One sentence for the risk stands in the dialog and on the page: "The shapes of the letters go into your project, and points made from them into your
-  game; some font licences do not allow that."
-- The card keeps the name, maker and licence line of its fonts, so somebody who opens the project later can still see where the letters came from.
-- **Samples use fonts with the OFL only.** The first one uses Inter.
-- The mark trusts the file. A font that names a wrong licence is marked wrongly; the texts beside the mark let the author see that.
-
-### A Japanese font for everybody (question 1)
-
-Measured from the files in the open collection `google/fonts`. All are OFL 1.1 by their licence file, all have embedding flag 0 (installable).
-
-| Font | Weights | Kanji of JIS level 1 / level 2 | Size of the files | Only kana, symbols, level 1 (one file) |
-| --- | --- | --- | --- | --- |
-| **Zen Kaku Gothic New** | 5 files, 300 to 900 | all / all | **2.3 MB** each, 1.5 packed | 0.9 MB |
-| M PLUS 1 | any, 100 to 900, in one file | all / 2,266 of 3,390 | 4.2 MB, 2.5 packed | 2.0 MB |
-| Noto Sans JP | any, 100 to 900, in one file | all / all | 9.6 MB, 5.9 packed | 2.1 MB |
-| BIZ UDPGothic | 2 files, 400 and 700 | all / all | 4.6 MB each, 3.0 packed | not measured |
-
-- **Best fit: Zen Kaku Gothic New, Bold alone** (or Bold and Regular). It has every kanji of both levels, so also names, in the smallest file. Bold is the weight
-  that points need: thin strokes hold no inner points. It reserves no font name, so a smaller version could keep the name; the whole file is small enough.
-- **Bundled:** 1.5 MB more in the download for one weight. It works offline and at the first start, and its licence text goes into the notices.
-- **On demand:** the font list ends with "Get a free Japanese font (1.5 MB)...". It shows the licence, loads one fixed file from our own release page only after a
-  click, checks its SHA-256, and keeps it with its licence text in the editor's data folder, not in the system. It needs a network, a page that stays, and an error text for
-  each way it can fail: more work than bundling, for 1.5 MB.
+- **The dialog shows what the font file itself carries**: its maker, licence text and link (entries 8, 13 and 14 of its name table; the copyright line, entry 0, when these are
+  empty). Below stands one sentence: "Check that your licence allows use in games."
+- No list of good licences, no mark, no filter, nothing blocked. The licence text of an open font says so itself.
+- **No font comes with the editor for this**, and none is offered for download. Inter is there because the editor's own text uses it; it has no Japanese.
+- **Samples use letters of fonts with the OFL only.** The first one uses Inter.
 
 ## 7. How it meets what exists
 
@@ -223,21 +207,20 @@ Measured from the files in the open collection `google/fonts`. All are OFL 1.1 b
 | | Content | Tests | Lands alone |
 | --- | --- | --- | --- |
 | 0 | **Named columns** in baked points: file form, reader, package, the interface in the table | round trip; broken counts, names and lengths refused; a particle reads a column | yes; #115 builds on it |
-| **1** | **The dialog and the card.** The card holds the curves in the form of the spline; points from them; what the font says; MCP; sample **letters that gather, stand and burst one by one**; docs | points on a square letter by hand; holes; same bytes twice; a missing letter; no font needed at export; one undo step, Cancel adds nothing; a known, an unknown and an empty licence entry; three engines play the sample | yes |
+| **1** | **The dialog and the card**, installed fonts and font files. The card holds the curves in the form of the spline; points from them; MCP; sample **letters that gather, stand and burst one by one**; docs | points on a square letter by hand; holes; same bytes twice; a missing letter; no font needed at export; one undo step, Cancel adds nothing; a font from a file; a PC without the font; three engines play the sample | yes |
 | 2 | **Several curves in one set** (Core, shader, converter), for letters and for both splines: Sample Curve, Sweep and ribbons along letters | a set of two circles equals two sets of one; CPU and GPU the same; one curve gives the bytes of today | yes |
 | 3 | **Letters as a shape**: faces with holes, thickness, first step of a Procedural Model; particles born anywhere on a letter | area against the curves; no triangle turned over; closed | flat faces yes; drawing them needs step 6 of the shapes |
 | 4 | **Pairs and joined scripts**, vertical writing | "AV" closer than "A V"; small letters in vertical text | yes |
 | 5 | **Text from the game** (section 5 A) | same points as the same text baked | yes, after a decision |
 
-**What the dialog and the curves changed:** stage 1 grows by the dialog and the licence texts, and stores curves of the common form from the start, so nothing saved changes
+**What the dialog and the curves changed:** stage 1 grows by the dialog, and stores curves of the common form from the start, so nothing saved changes
 later. Curves for other readers became a stage of their own, before faces. Nothing else moved.
 
-## 9. Questions for the user
+## 9. Decided, and open
 
-Decided 2026-12-23: the project keeps the letters, as Bezier curves in the card.
+**Decided by the user, 2026-12-23:**
 
-1. **Should one Japanese font with an open licence come with the editor?** Proposed: **yes, Zen Kaku Gothic New Bold, bundled**. The first version of this text said no,
-   because of 5 to 10 MB and because every system has Japanese fonts. The size is 1.5 MB, and the fonts of the system are just those whose licence is
-   in doubt. It gives everybody a safe choice.
-2. **Text from the game: which way, and when?** Proposed: **the list of letters (section 5 A), after the release candidate**, when a game asks for it, with an
-   open font as the advised choice.
+1. A dialog adds the text: type, choose the font, OK. The card holds the letters as Bezier curves, so the project keeps them.
+2. **No Japanese font comes with the editor**, and none is offered for download. People use the fonts of their project.
+
+**Open:** text from the game. Proposed: **the list of letters (section 5 A), after the release candidate**, when a game asks for it.
