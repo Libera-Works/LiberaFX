@@ -62,6 +62,7 @@ namespace LiberaFx.Unity.Editor
             internal bool uv;      // #375 what a UV shows on an engine's mesh and on a ribbon (LiberaUvCases.cs)
             internal bool live;    // #380 a Procedural Model that changes while it plays (LiberaLiveShapeCases.cs)
             internal bool tower;   // #192 a Procedural Model that starts from the engine's cube (LiberaModelShapeCases.cs)
+            internal bool space;   // #403 the place in the model (LiberaModelSpaceCases.cs)
             internal bool urp, deferred;
             internal string pick;  // the URP sub graph's entry
         }
@@ -96,7 +97,7 @@ namespace LiberaFx.Unity.Editor
             new Case { name = "URP sub graph, Glow", package = "parameters-cpu-model", shader = "Glow", route = "expanded", pick = "studio.params/Glow" },
             new Case { name = "URP sub graph, ParticleTime", package = "parameters-cpu-model", shader = "Time", route = "expanded", pick = "libera.params/ParticleTime" },
             new Case { name = "URP sub graph, a name the list lacks", package = "parameters-cpu-model", shader = "Gone", route = "expanded", pick = "studio.params/Gone" }
-        }.Concat(WorldCases()).Concat(LiveCases()).Concat(TowerCases()).Concat(UvCases()).Concat(RibbonCases()).Concat(SurfaceCases()).ToArray();
+        }.Concat(WorldCases()).Concat(LiveCases()).Concat(TowerCases()).Concat(UvCases()).Concat(SpaceCases()).Concat(RibbonCases()).Concat(SurfaceCases()).ToArray();
 
         static LiberaMaterialParameterVerification() => EditorApplication.playModeStateChanged += Changed;
 
@@ -118,6 +119,7 @@ namespace LiberaFx.Unity.Editor
                 WriteWorldShaders();
                 WriteUvAssets();
                 WriteLiveShaders();
+                WriteSpaceShaders();
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 var urp = LiberaVisualScene.CreateUrp(out var note);
                 SessionState.SetString(UrpNote, urp != null ? "" : note);
@@ -327,6 +329,11 @@ ENDCG } } }
                 owner.transform.rotation = step >= 0 && cases[step].world == World.Pair ? pairTurn : Quaternion.Euler(20, 35, 15);
                 owner.transform.localScale = Vector3.one * .5f;
             }
+            if (step >= 0 && cases[step].space)
+            {
+                owner.transform.rotation = spaceTurn;
+                owner.transform.localScale = spaceScale;
+            }
             owner.SetActive(false);
             var component = owner.AddComponent<LiberaFxEffect>();
             return (component, component.ConfigureForSession(asset, bindings));
@@ -423,7 +430,7 @@ ENDCG } } }
                 return;
             }
             if (item.world != World.None) BeginWorld(item);
-            var path = Folder + "/" + (item.world != World.None ? "World" : "") + item.shader + (item.pick != null ? ".shadergraph" : ".shader");
+            var path = Folder + "/" + (item.world != World.None ? "World" : item.space ? "Space" : "") + item.shader + (item.pick != null ? ".shadergraph" : ".shader");
             var shader = AssetDatabase.LoadAssetAtPath<Shader>(path);
             Require(shader && shader.isSupported && !ShaderUtil.ShaderHasError(shader), path + " compiles: " +
                 (shader ? string.Join("; ", ShaderUtil.GetShaderMessages(shader).Select(message => message.message)) : "no shader"));
@@ -463,6 +470,11 @@ ENDCG } } }
             if (item.world != World.None)
             {
                 VerifyWorld(item, components);
+                return;
+            }
+            if (item.space)
+            {
+                VerifySpace(item, components);
                 return;
             }
             if (item.uv)
@@ -555,7 +567,7 @@ ENDCG } } }
             image.Apply();
             RenderTexture.active = previous;
             var pixels = image.GetPixels();
-            if (item.ribbon || item.name.Contains("metaball")) LiberaTestCapture.Save(image, item.name.Replace(", ", " ").Replace(' ', '-'));
+            if (item.ribbon || item.space || item.name.Contains("metaball")) LiberaTestCapture.Save(image, item.name.Replace(", ", " ").Replace(' ', '-') + (item.space ? "-" + mode : ""));
             Object.DestroyImmediate(image);
             int lit = 0, wrong = 0, astray = 0;
             string first = null;
@@ -577,9 +589,9 @@ ENDCG } } }
             report += item.name + ", mode " + mode + ": " + lit + " pixels, " + values.Count + " values, " + wrong + " wrong " + first + "\n";
             var shapes = item.name.EndsWith("metaball", StringComparison.Ordinal) ? 1 : 2; // a metaball joins its effect's particles
             Check(lit > 4 * shapes * 100 && columns.Count >= 4, item.name + ", mode " + mode + ": the four effects draw (" + lit + " pixels, " + columns.Count + " columns)");
-            Check(astray == 0 || item.package.Contains("direct"), item.name + ", mode " + mode + ": " + astray + " pixels are not at their effect's place");
+            Check(astray == 0 || item.space || item.package.Contains("direct"), item.name + ", mode " + mode + ": " + astray + " pixels are not at their effect's place");
             Check(wrong == 0, item.name + ", mode " + mode + ": " + wrong + " of " + lit + " pixels show other values, the first " + first);
-            if (!item.plain && !item.color && !item.values && !item.ribbon && (mode == 0 && item.shader != "Gone" || mode == 1 && !item.glowOnly))
+            if (!item.plain && !item.color && !item.values && !item.ribbon && !item.space && (mode == 0 && item.shader != "Gone" || mode == 1 && !item.glowOnly))
                 Check(values.Count >= 8, item.name + ", mode " + mode + ": particles show their own values (" + values.Count + ")");
         }
 
