@@ -1,6 +1,7 @@
 """Checks that every local link and image in README.md, the README.md of each top folder and docs/**/*.md leads to a file, and that
 every top folder has a README.md. No web address is opened. What the GitHub workflows build and run must exist too, and the
-marks in the English and Japanese moving-from guides must be the same.
+marks in the English and Japanese moving-from guides must be the same. A name that a link jumps to stands at the same heading in both
+languages of a page.
 
   python Tools/Test-DocumentationLinks.py"""
 import re
@@ -27,7 +28,7 @@ def main() -> int:
     engine_run.open_output()
     repository = paths.REPOSITORY
     if broken := [*doc_links.folders_without_readme(repository), *doc_links.broken(repository), *doc_links.missing_in_workflows(repository),
-                  *guides_that_differ(repository)]:
+                  *guides_that_differ(repository), *doc_links.anchors_elsewhere(repository)]:
         print('\n'.join(broken), file=sys.stderr)
         return 1
     print('Local documentation links and referenced image files exist. No URLs were fetched.')

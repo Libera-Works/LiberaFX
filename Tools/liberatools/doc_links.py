@@ -9,6 +9,8 @@ from pathlib import Path
 _CODE = re.compile(r'```.*?```', re.DOTALL)
 _LINKS = (re.compile(r'!?\[[^\]\r\n]*\]\(([^\s)]+)(?:\s+"[^"]*")?\)'), re.compile(r'<(?:a|img)\b[^>]*?\b(?:href|src)="([^"]+)"', re.IGNORECASE))
 _SCHEME = re.compile(r'[A-Za-z][A-Za-z0-9+.-]*:')
+_HEADING, _HEADING_ID = re.compile(r'#{1,6}\s+(.*)'), re.compile(r'\s*\{#([^}]*)\}\s*$')
+_ANCHOR, _TAG, _MARKED = re.compile(r'<(?:a|span)\b[^>]*?\b(?:id|name)="([^"]+)"', re.IGNORECASE), re.compile(r'<[^>]*>'), re.compile(r'\[([^\]]*)\]\([^)]*\)')
 
 
 def documents(repository: Path) -> list[Path]:
@@ -68,3 +70,42 @@ def missing_in_workflows(repository: Path) -> list[str]:
             for file in sorted((repository / '.github/workflows').glob('*.yml'))
             for number, line in enumerate(file.read_text(encoding='utf-8').splitlines(), 1)
             for name in written.findall(line) if not name.startswith('sdk/') and not (repository / name).exists()]
+
+
+def anchors(text: str) -> tuple[dict[str, int], list[str]]:
+    """The names a link can jump to, each with the number of its heading (0 above the first), and the headings. An anchor on a line
+    of its own belongs to what comes after it. A heading without a name of its own has the one that the site makes from its words."""
+    places, headings, waiting, code = {}, [], [], False
+    for line in text.splitlines():
+        if line.lstrip().startswith('```'):
+            code = not code
+        if code or not line.strip():
+            continue
+        names, heading = _ANCHOR.findall(line), _HEADING.match(line)
+        if names and not heading and not _TAG.sub('', line).strip():
+            waiting += names
+            continue
+        if heading:
+            own, title = _HEADING_ID.search(heading[1]), _HEADING_ID.sub('', heading[1])
+            headings.append(title)
+            words = re.sub(r'[^\w\- ]', '', _MARKED.sub(r'\1', _TAG.sub('', title)).lower()).strip()
+            places.setdefault(own[1] if own else words.replace(' ', '-'), len(headings))
+        places.update(dict.fromkeys(waiting + names, len(headings)))
+        waiting = []
+    return places, headings
+
+
+def anchors_elsewhere(repository: Path) -> list[str]:
+    """One line for each name that stands at another heading in the Japanese page than in the English one: a link to it jumps to the
+    wrong section, and nothing else notices. Headings are counted, so both pages need the same number of them."""
+    found, site = [], repository / 'docs/site'
+    for page in sorted(site.glob('*.md')):
+        if not (other := site / 'ja' / page.name).is_file():
+            continue
+        (english, titles), (japanese, translated) = (anchors(file.read_text(encoding='utf-8-sig')) for file in (page, other))
+        if len(titles) != len(translated):
+            found.append(f'docs/site/ja/{page.name}: has {len(translated)} headings, the English page {len(titles)}')
+            continue
+        found += [f"docs/site/ja/{page.name}: #{name} is at '{translated[at - 1] if at else 'the top'}', in the English page at '{titles[english[name] - 1] if english[name] else 'the top'}'"
+                  for name, at in japanese.items() if english.get(name, at) != at]
+    return found

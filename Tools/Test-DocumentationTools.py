@@ -83,6 +83,19 @@ def guides(root: Path) -> None:
     check(len(found) == 2 and 'moving-from-a.md, first in row 2 ' in found[0] and 'moving-from-b.md, first in row 1 ' in found[1], f'Guides: {found}')
 
 
+def anchors(root: Path) -> None:
+    english = '# Page\n\n## One\n\n<a id="own"></a>\n### Two *words*\n\n```\n# no heading\n```\n\n## Three {#third}\n\ntext <span id="inside"></span>\n'
+    japanese = '# 頁\n\n## 一 {#one}\n\n### 二 {#two-words}\n<a id="own"></a>\n\n文\n\n## 三 {#third}\n\n文 <span id="inside"></span>\n'
+    write(root, {'docs/site/a.md': english, 'docs/site/ja/a.md': japanese, 'docs/site/only-english.md': '# x\n'})
+    check(doc_links.anchors_elsewhere(root) == [], f'Anchors: the same places: {doc_links.anchors_elsewhere(root)}')
+    write(root, {'docs/site/ja/a.md': japanese.replace('<a id="own"></a>\n', '').replace('## 三', '<a id="own"></a>\n## 三').replace('{#one}', '{#third}').replace('三 {#third}', '三 {#one}')})
+    found = doc_links.anchors_elsewhere(root)
+    check(len(found) == 3 and all(any(f'#{name} is at' in line for line in found) for name in ('own', 'one', 'third')) and "'三', in the English page at 'Two *words*'" in ' '.join(found), f'Anchors: moved ones: {found}')
+    write(root, {'docs/site/ja/a.md': japanese + '\n## 四\n'})
+    found = doc_links.anchors_elsewhere(root)
+    check(found == ['docs/site/ja/a.md: has 5 headings, the English page 4'], f'Anchors: another number of headings: {found}')
+
+
 def engine_marks(_: Path) -> None:
     table = load('Write-RendererTable.py')
     engines, tests = ['Unreal', 'Godot'], {'godot:known'}
@@ -246,7 +259,7 @@ def private_capture(root: Path) -> None:
 def main() -> int:
     root = Path(tempfile.mkdtemp(prefix='liberafx-documentation-', dir=paths.scratch_root()))
     try:
-        for case in (links, guides, engine_marks, screenshots, private_capture):
+        for case in (links, guides, anchors, engine_marks, screenshots, private_capture):
             (root / case.__name__ / 'x').mkdir(parents=True)
             case(root / case.__name__ / 'x')
     finally:
@@ -254,7 +267,7 @@ def main() -> int:
     for failure in failures:
         print(f'FAIL: {failure}')
     if not failures:
-        print('OK: the documentation links, guides, engine marks, screenshots' + (' and private capture' if processes.WINDOWS else '; the private capture runs on Windows only') + ', with stand-ins.')
+        print('OK: the documentation links, guides, anchors, engine marks, screenshots' + (' and private capture' if processes.WINDOWS else '; the private capture runs on Windows only') + ', with stand-ins.')
     return 1 if failures else 0
 
 
