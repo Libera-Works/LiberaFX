@@ -340,6 +340,12 @@
       "program": "842bc1f5a1edbdec"
     },
     {
+      "file": "Editor/Assets/Samples/CpuOneByOne.lfxproj",
+      "node": "cf4246f1-4f91-4585-83f9-f2712e69e4df",
+      "kind": "ProceduralMaterial",
+      "program": "ad5a292a60c950b7"
+    },
+    {
       "file": "Editor/Assets/Samples/CpuParticlePoints.lfxproj",
       "node": "2ae4d114-cb25-4402-9145-0d4b11afc154",
       "kind": "ProceduralTexture",
@@ -1982,6 +1988,12 @@
       "node": "2a8143d2-b4ac-4ade-a362-c26cd8c2d51f",
       "kind": "ProceduralMaterial",
       "program": "842bc1f5a1edbdec"
+    },
+    {
+      "file": "Tests/PastAssets/CpuOneByOne/CpuOneByOne.lfxproj",
+      "node": "cf4246f1-4f91-4585-83f9-f2712e69e4df",
+      "kind": "ProceduralMaterial",
+      "program": "ad5a292a60c950b7"
     },
     {
       "file": "Tests/PastAssets/CpuParticlePoints/CpuParticlePoints.lfxproj",

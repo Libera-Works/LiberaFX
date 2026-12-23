@@ -1,0 +1,139 @@
+{
+  "asset": "CpuOneByOne",
+  "load": {
+    "problems": [],
+    "nodes": 89,
+    "connections": 71,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 1,
+      "proceduralResources": 1,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 21923,
+    "packageSha256": "518f3ca4dd51c79f519b9cafe3435b54015edb1e22b87c517967b0a504ef07b8"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Lights",
+            "count": 24,
+            "min": [
+              -2.53,
+              0,
+              0
+            ],
+            "max": [
+              2.53,
+              1.3177,
+              0
+            ],
+            "mean": [
+              0,
+              0.325,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Lights",
+            "count": 24,
+            "min": [
+              -2.53,
+              0,
+              0
+            ],
+            "max": [
+              2.53,
+              1.3156,
+              0
+            ],
+            "mean": [
+              0,
+              0.6857,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Lights",
+            "count": 24,
+            "min": [
+              -2.53,
+              1.2,
+              0
+            ],
+            "max": [
+              2.53,
+              1.3189,
+              0
+            ],
+            "mean": [
+              0,
+              1.2141,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Lights",
+            "count": 24,
+            "min": [
+              -2.53,
+              1.2,
+              0
+            ],
+            "max": [
+              2.53,
+              1.2,
+              0
+            ],
+            "mean": [
+              0,
+              1.2,
+              0
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
