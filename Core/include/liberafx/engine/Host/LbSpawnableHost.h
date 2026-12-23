@@ -516,8 +516,9 @@ public:
     // #105 External Points: any point list of the game (enemies, hits), vertices in host space, no triangles.
     std::vector<std::string> pointSetPointSlots() const;
     // #201: the shared Point Sets the package reads (table kind 12), one entry per distinct read. The shared effect
-    // world supplies them before each advance (EffectWorld::setSharedPoints).
-    std::vector<shared_points::Read> sharedPointReads() const;
+    // world supplies them before each advance (EffectWorld::setSharedPoints). The package decides them: the host keeps
+    // the list from its creation on (#388).
+    const std::vector<shared_points::Read>& sharedPointReads() const noexcept;
     // #110: the root effect's Point Set `index` in the frozen layout (CpuParticleWorld::freezePointSet).
     Result freezePointSet(std::size_t index, std::vector<float>& points, std::vector<std::uint32_t>& indices,
         std::uint8_t& primitive) const;

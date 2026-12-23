@@ -5,6 +5,7 @@
 #include "liberafx/engine/PointSets/LbSharedPointSets.h"
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <set>
@@ -77,6 +78,7 @@ class Registry final {
         std::size_t dropped = 0;
     };
     struct Cached final {
+        View* view = nullptr; // of the names last read; alive while this entry is (endAdvance drops both by the same clock)
         std::weak_ptr<const point_set::PointSet> set;
         std::uint64_t revision = 0;
         std::array<double, 3> origin{};
@@ -89,7 +91,23 @@ class Registry final {
 
     std::map<std::string, Name> names_;
     std::map<std::string, View> views_;
-    std::map<std::pair<const void*, std::string>, Cached> cache_;
+    // Host and the read's key. An entry is found without making a string (#388).
+    using CacheKey = std::pair<const void*, std::string>;
+    struct CacheSearch final {
+        const void* host;
+        const std::string& key;
+    };
+    struct CacheOrder final {
+        using is_transparent = void;
+        static bool less(const void* hostA, const std::string& keyA, const void* hostB, const std::string& keyB) noexcept
+        {
+            return hostA != hostB ? std::less<const void*>{}(hostA, hostB) : keyA < keyB;
+        }
+        bool operator()(const CacheKey& a, const CacheKey& b) const noexcept { return less(a.first, a.second, b.first, b.second); }
+        bool operator()(const CacheKey& a, const CacheSearch& b) const noexcept { return less(a.first, a.second, b.host, b.key); }
+        bool operator()(const CacheSearch& a, const CacheKey& b) const noexcept { return less(a.host, a.key, b.first, b.second); }
+    };
+    std::map<CacheKey, Cached, CacheOrder> cache_;
     std::uint64_t tick_ = 0, lastKey_ = 0;
 };
 

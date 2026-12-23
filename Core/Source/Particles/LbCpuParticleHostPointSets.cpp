@@ -185,18 +185,23 @@ std::vector<std::string> SpawnableHost::pointSetPointSlots() const
     return slots;
 }
 
-std::vector<shared_points::Read> SpawnableHost::sharedPointReads() const
+void SpawnableHost::Impl::gatherSharedPointReads()
 {
-    auto reads = std::vector<shared_points::Read>{};
+    auto& reads = sharedPointReads;
+    reads.clear();
     auto add = [&](const CpuParticleWorld* world) {
         if (!world) return;
         for (auto& read : world->sharedPointReads())
             if (std::none_of(reads.begin(), reads.end(), [&](const auto& item) { return item.key == read.key; }))
                 reads.push_back(std::move(read));
     };
-    add(impl_->cpuParticles.get());
-    for (const auto& state : impl_->templates) add(state->cpuDescriptorWorld.get());
-    return reads;
+    add(cpuParticles.get());
+    for (const auto& state : templates) add(state->cpuDescriptorWorld.get());
+}
+
+const std::vector<shared_points::Read>& SpawnableHost::sharedPointReads() const noexcept
+{
+    return impl_->sharedPointReads;
 }
 
 std::shared_ptr<const point_set::PointSet> SpawnableHost::sharedPointSet(const std::string& key) const

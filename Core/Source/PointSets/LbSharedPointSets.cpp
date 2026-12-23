@@ -346,16 +346,23 @@ Result Registry::build(const void* host, const Read& read, const double origin[3
         return Result::InvalidArgument;
     try
     {
-        const auto key = viewKey(read.names);
-        auto& view = views_[key];
+        // #388: a reader that was here at the last advance finds its view and its cache without allocating.
+        auto entry = cache_.find(CacheSearch{host, read.key});
+        const auto kept = entry != cache_.end() && entry->second.view->names == read.names;
+        auto& view = kept ? *entry->second.view : views_[viewKey(read.names)];
         if (view.names.empty())
         {
             view.names = read.names;
             view.revisions.assign(read.names.size(), ~std::uint64_t{});
         }
         if (const auto status = update(view); status != Result::Ok) return status;
-        // Per name: readers, and the attributes it lacks; each read's column picks its lane source per name.
-        auto sources = std::vector<std::vector<int>>(view.names.size(), std::vector<int>(read.attributes.size(), -2));
+        // Where a name keeps an attribute: its place in the schema, -1 for Alive, -2 when the name lacks it.
+        const auto sourceOf = [](const Name& name, const std::string& attribute) {
+            if (attribute == kLbSharedAliveAttribute) return -1;
+            const auto at = std::find(name.schema.begin(), name.schema.end(), attribute);
+            return at == name.schema.end() ? -2 : static_cast<int>(at - name.schema.begin());
+        };
+        // Per name: readers, and the attributes it lacks.
         for (auto n = std::size_t{}; n < view.names.size(); ++n)
         {
             auto* name = findName(view.names[n]);
@@ -366,19 +373,12 @@ Result Registry::build(const void* host, const Read& read, const double origin[3
                 view.revisions[n] = name->revision;
             }
             ++name->readers;
-            for (auto a = std::size_t{}; a < read.attributes.size(); ++a)
-            {
-                if (read.attributes[a].first == kLbSharedAliveAttribute)
-                {
-                    sources[n][a] = -1;
-                    continue;
-                }
-                const auto at = std::find(name->schema.begin(), name->schema.end(), read.attributes[a].first);
-                if (at == name->schema.end()) ++name->missingAttributes;
-                else sources[n][a] = static_cast<int>(at - name->schema.begin());
-            }
+            for (const auto& attribute : read.attributes)
+                if (sourceOf(*name, attribute.first) == -2) ++name->missingAttributes;
         }
-        auto& cached = cache_[{host, read.key}];
+        if (entry == cache_.end()) entry = cache_.try_emplace(CacheKey{host, read.key}).first;
+        auto& cached = entry->second;
+        cached.view = &view;
         cached.seen = tick_;
         const auto here = std::array<double, 3>{origin[0], origin[1], origin[2]};
         const auto previous = cached.set.lock();
@@ -387,6 +387,11 @@ Result Registry::build(const void* host, const Read& read, const double origin[3
             out = previous;
             return Result::Ok;
         }
+        // Each read's column picks its lane source per name.
+        auto sources = std::vector<std::vector<int>>(view.names.size(), std::vector<int>(read.attributes.size(), -2));
+        for (auto n = std::size_t{}; n < view.names.size(); ++n)
+            if (const auto* name = findName(view.names[n]))
+                for (auto a = std::size_t{}; a < read.attributes.size(); ++a) sources[n][a] = sourceOf(*name, read.attributes[a].first);
         const auto count = static_cast<std::uint32_t>(view.slots.size());
         auto vertices = std::vector<LiberaProceduralModelVertex>(count);
         auto columns = std::vector<std::vector<float>>(point_set::kLbMaxUserColumns);

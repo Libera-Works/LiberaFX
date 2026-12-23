@@ -478,6 +478,7 @@ struct SpawnableHost::Impl final {
   CpuParticleWorld *activeCpuParticles = nullptr;
   // #103 Engine Mesh Point Sets: every CPU world of this host reads this slot (usePointSetMeshes).
   std::shared_ptr<const PointSetMeshes> pointSetMeshes = std::make_shared<PointSetMeshes>();
+  std::vector<shared_points::Read> sharedPointReads; // #201: what the package reads, gathered once by initialize
   std::unique_ptr<NamedIo> gameIo;
   EffectLifecycleStorage lifecycleStorage; // stays with a pooled host, so that playing again allocates nothing
   std::optional<EffectLifecycle> lifecycle;
@@ -1023,6 +1024,7 @@ struct SpawnableHost::Impl final {
   }
 
   auto initialize() -> Result;
+  void gatherSharedPointReads();
   auto startRoot(double initialFrameDelta) -> Result;
   auto evaluateParent(double at) -> Result;
   auto enterRoot(double at, double delta) -> Result;

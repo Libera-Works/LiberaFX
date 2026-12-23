@@ -446,6 +446,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
   }
   cpuParticles->setInstanceSeed(rootInstanceSeed()); // #213
   cpuParticles->usePointSetMeshes(&pointSetMeshes);
+  gatherSharedPointReads();
   auto cpuSignalCount = std::size_t{};
   auto cpuSignals = cpuParticles->signalDescriptors(cpuSignalCount);
   if (cpuSignalCount != 0)

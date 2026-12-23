@@ -56,8 +56,6 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
 endif()
 # #255: the same program with the compiler packages its other checks need (native-fixture-ctest).
 if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
-    # Not in Debug: there MSVC's containers allocate a 16-byte proxy each, also when empty or moved, and every frame makes
-    # some (SpawnableHost::sharedPointReads returns vectors). The check counts every allocation.
     add_test(NAME liberafx_spawnable_host_pool_fixture_tests
         COMMAND liberafx_spawnable_host_pool_tests --hierarchy "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/hier/nested-cpu-retention.lfxp"
             --hierarchy "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/hier-extra/nested-cpu-only-retention.lfxp"
@@ -65,8 +63,7 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
             "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/batch/CpuFountain-aot-100.lfxp"
             "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/batch/CpuFountain-aot-retirement.lfxp"
             "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/batch/CpuPool-gameio.lfxp"
-            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/fallback/cpu-particles.lfxp"
-        CONFIGURATIONS Release RelWithDebInfo MinSizeRel)
+            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/fallback/cpu-particles.lfxp")
     if(LIBERAFX_BUILD_INTEROP)
         add_test(NAME liberafx_interop_host_pool_fixture_tests
             COMMAND liberafx_interop_host_pool_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/batch/CpuFountain-aot-100.lfxp"
