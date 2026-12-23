@@ -2776,6 +2776,18 @@
       "program": "199c9fc1dba02829"
     },
     {
+      "file": "Tests/PastAssets/HitShield/HitShield.lfxproj",
+      "node": "9ef50575-ee70-4da0-9eea-ae5f28e9bd39",
+      "kind": "ProceduralMaterial",
+      "program": "562066186cebfa5c"
+    },
+    {
+      "file": "Tests/PastAssets/HitShield/HitShield.lfxproj",
+      "node": "1024524c-fb71-4c0e-82ef-b1410d0553f3",
+      "kind": "ProceduralMaterial",
+      "program": "02e397c3a33047b3"
+    },
+    {
       "file": "Tests/PastAssets/ProceduralBeam/ProceduralBeam.lfxproj",
       "node": "21a0dda3-27a5-4a80-b8c2-432e098b489f",
       "kind": "ProceduralTexture",

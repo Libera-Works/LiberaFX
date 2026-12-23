@@ -1,0 +1,56 @@
+{
+  "asset": "HitShield",
+  "load": {
+    "problems": [],
+    "nodes": 38,
+    "connections": 44,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 1,
+    "cpuSystems": 0,
+    "gpuContainers": 0,
+    "gameIoPorts": 3,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 2,
+      "ownerDrawRows": 2,
+      "proceduralResources": 4,
+      "sortGroups": 2
+    }
+  },
+  "info": {
+    "packageBytes": 56391,
+    "packageSha256": "381d77155ea272e4183c66e412bbf8afba6d33a4b7beeca0b3fda6edd58bc3d4"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      }
+    ]
+  }
+}
