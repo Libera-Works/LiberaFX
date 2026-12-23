@@ -40,6 +40,7 @@ void check(Result result)
 // --moving: the owner (and so the Emitter Matrix every Spawn graph reads) moves every frame. Bound inputs are per-step
 // constant columns of the batch plan; the batch must still give the interpreter's bits.
 bool movingOwner = false;
+bool replaysError = false;
 // --phases: the game signals "loop" and "end" enter the effect's phases; each phase has plans of its own.
 bool playPhases = false;
 // --batched (#359): no block may fail and run again on the interpreter, which would hide a wrong block path.
@@ -194,6 +195,14 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
         if (expectError && frame == errorFrame) {
             require(actual == expectedFailure, "Batched evaluation did not preserve the first failure in particle order.");
             static_cast<void>(compareSent(*automatic, *reference));
+            if (replaysError) {
+                // The host reports a status and no node. The status is the interpreter's: it ran the failing block again.
+                auto effect = EffectStatistics{};
+                auto stats = std::vector<SystemStatistics>{};
+                check(automatic->statistics(effect, &stats));
+                require(std::any_of(stats.begin(), stats.end(), [](const auto& system) { return system.stages[1].interpretedRuns != 0; }),
+                    "The failing block did not run again on the interpreter.");
+            }
             return;
         }
         check(actual);
@@ -394,6 +403,13 @@ int runAll(int argc, char** argv)
                 // wider chunk: the blocks before it commit, and the error and state match the interpreter.
                 if (++index >= argc-1) throw std::runtime_error("Supply the late-error fixture.");
                 liberafx::cpu_particle_batch_tests::compare(argv[index],true,true,liberafx::Result::DivideByZero,8);
+            } else if (mode == "--far-edges") {
+                // #395: Smoothstep refuses the edges of particle 40. The batch plan knows that its inputs are finite, and no
+                // operation before it looks at its own results.
+                if (++index >= argc-1) throw std::runtime_error("Supply the far-edges fixture.");
+                liberafx::cpu_particle_batch_tests::replaysError = true;
+                liberafx::cpu_particle_batch_tests::compare(argv[index],true,true,liberafx::Result::InvalidArgument,0);
+                liberafx::cpu_particle_batch_tests::replaysError = false;
             } else if (mode == "--compare-error") {
                 // #151: the failing block's replay on the shared VM knows which Compare nodes already fired.
                 if (++index >= argc-1) throw std::runtime_error("Supply the Compare error fixture.");

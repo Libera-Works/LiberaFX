@@ -1,5 +1,5 @@
 {
-  "contentHash": "a1132f6afcc022f7f3d80e4d7ed9673cee54db9c8f1ba7d5556bfbc9d0d79865",
+  "contentHash": "3757e3ea87b05badc6e84affa0a2e9707609b6b3801529d3ed081e65af742967",
   "kernels": [
     {
       "id": "abs",
@@ -155,6 +155,11 @@
       "id": "smoothstep",
       "stage": "Update",
       "base64": "TEdQSwEAAAAgAAAABQAAAAQAAAABAAAAQni7YgQAAACzgYmV7cmPkQiUx95Ah00rAAAAAAAAAAAAAAAAAQAAAAEABgAAAAAA/////////////////////wIAAAAAAAAAHwAGAAAAAAAAAACAAQAAgAAAAAb/////AAAAAAAAAAASAAAA/////wIAAID///////////////8FAAAAAAAAABIABgD/////AAAABv///////////////wIAAAAAAAAAEgAAAP////8DAACA////////////////BgAAAAAAAAAAAIC/AACAPwAAAAAAAMhC"
+    },
+    {
+      "id": "smoothstepEdges",
+      "stage": "Update",
+      "base64": "TEdQSwEAAAAgAAAABQAAAAMAAAABAAAAQni7YgIAAAAjCYlrsZsyYi8b5HZYwNe4AAAAAAAAAAAAAAAAAQAAAAEABQAAAAAA/////////////////////wAAAAAAAAAAHwAAAAAAAAABAAAAAgAAAAAAAAD/////AAAAAAAAAAASAAAA/////wAAAID///////////////8FAAAAAAAAABIAAAD/////AQAAgP///////////////wYAAAAAAAAAEgAAAP////8AAAAA////////////////BAAAAAAAAAAAAAAAAADIQgAAAAAAAAAA"
     },
     {
       "id": "sqrt",

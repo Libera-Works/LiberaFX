@@ -47,6 +47,10 @@ For the fast functions and the Curve table a test proves equal bits. For the oth
   quaternion operations of the CPU have no GPU instruction, except Decompose Transform.
 - *Errors.* The CPU stops the evaluation at a non-finite number, a division by zero, an Int32 overflow and swapped Clamp limits. The GPU writes 0,
   wraps the integer, or goes on.
+- *Finite results.* `// result: finite` promises that finite inputs always give a finite result; then the shared batch loop does
+  not look at its results. It still looks at its inputs (unless the batch plan knows that they are finite) and at the
+  `allowed` rule. The block runner looks at every result anyway, and a block with any error runs again on the interpreter, which
+  chooses the error (a status; no node is reported). `FormulaTests.cpp`, `CpuBatch-far-edges` and `SpriteFarEdges` test this.
 - *Accurate functions.* Core computes in double and rounds once. `LiberaMath.lsl` has float only; the difference is 6e-8 to 8.5e-6.
 - *Formulas.* Lerp: `x*(1-t) + y*t` against `a + (b-a)*t`. Round at .5: away from zero against to even. Normalize: division by a root against `rsqrt`.
   Length: scaled by the largest component against plain. Noise: the same
@@ -128,6 +132,47 @@ reference for tools. For the kernels:
 - The regular expressions of `LslToCpp.cmake` are enough for functions of single numbers. No parser is needed for this stage.
 - The proof for each operation: the recorded reference, a comparison with the old kernel over the inputs of the determinism test (which shows what changes), and milliseconds under the measure lock. Then
   the old body is deleted in the same request.
+
+### The trial's form
+
+`Core/Shared/Vm/Formulas.lsl` is the definition file: a function of single numbers in the portable shader language, and above it the node's number, the
+allowed inputs and the tolerance. `Tools/Write-VmFormulas.py` writes `LbVmFormulas.generated.h` and `VmFormulas.generated.lsl`. One C++ template
+(`LbVmFormulaNode.h`) makes the node and its batch loop from any formula. `FormulaReference.txt` has the recorded results.
+
+### Formulas outside the VM (#174: more kinds of constraints)
+
+Read from the source, not tried. **The same generator can carry them, after an extension.** These exist twice today, in `LbCpuParticleConstraints.cpp` with
+`LbCollideNodes.h`, and in `GpuConstraint.lsl`: the contact with a plane, sphere and box, the push out of a shape, the friction, and the step of a distance link
+with compliance and multiplier.
+
+| What the definition file needs | How much |
+| --- | --- |
+| A second kind of entry, a plain function: no node, no GPU instruction, no error rule | small, in the generator |
+| Parameters of the types `float3`, `float4`, `bool` and `uint`; a result of several numbers as a `float4` | small, in the generator |
+| CPU code in double from the same text: the generated C++ is a template over the number type, and a literal takes that type | small in the generator; and the vector types of `LbLslCpp.h` as templates, about 100 lines, once |
+| Branches | nothing: a function body is copied as it is |
+| Its own recorded reference: the CPU in double against the GPU in float | a tolerance in metres, not in float steps |
+
+About 200 lines of tool and types once, then about 70 lines of formulas in place of about 130 in the two files. A new constraint then needs its formula once. What stays separate:
+
+- the loops over links and shapes, the gathering of links, the buffers, the multipliers' storage, and breaking a link;
+- the CPU's shortcut `farFrom`, which only saves time;
+- the Collide nodes on the GPU: `GpuCollideLowering.cs` builds the contact from graph nodes, a third copy that this does not remove.
+
+The two sides agree already in the rules (a direction not longer than 1e-6 is "up", the skin of 0.1 mm, the order of the faces of a box), and Core's
+`collideContact` is already a template over the number type. They differ in the order of the multiplications in the link's step; one of the two has to be chosen.
+**What the next operations cost, by the trial.** The generator (about 150 lines), the C++ template (110) and the reference test (290) are written and serve every further
+operation of single numbers. Such an operation then costs its formula with its description (3 to 10 lines), a new record, and the old bodies go.
+
+For the constraints, in this order:
+
+1. The extension above, about 200 lines, with today's link and contacts moved to it. No new behaviour; its proof is the constraint tests and a record of its own.
+2. **Tether** (a greatest distance only) is the link's step with two more rules: it does nothing while the length is at most the rest length, and its sum of
+   multipliers never pushes. A few lines, once. What costs more is not a formula: a third kind of link where the GPU's link word has one bit for "bend" today, the
+   setting on the node, the package, the help in two languages, a sample, and the tests in three engines.
+3. Angle constraints need new formulas over three points, so more lines, and the gathering of a second neighbour on the GPU. Shape matching is an algorithm over a
+   group of particles; this way does not make it cheaper, apart from small helpers.
+
 
 ## 3. Stage 2: one IR in the converter
 

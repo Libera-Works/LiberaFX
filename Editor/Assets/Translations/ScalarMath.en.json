@@ -24,7 +24,7 @@
   "ScalarMath.Help.Ceil": "Round toward positive infinity to an integer.",
   "ScalarMath.Help.Exp": "Calculate e raised to Value.",
   "ScalarMath.Help.Exp2": "Calculate 2 raised to Value.",
-  "ScalarMath.Help.Smoothstep": "Smoothly transition from 0 at Low to 1 at High; Low must be less than High.",
+  "ScalarMath.Help.Smoothstep": "Smoothly transition from 0 at Low to 1 at High. With Low above High, the curve falls. Low and High must differ.",
   "ScalarMath.Help.InverseLerp": "Return (Value - Start) / (End - Start), without clamping; equal endpoints fail.",
   "ScalarMath.Help.Saturate": "Clamp Value to the range 0 to 1.",
   "ScalarMath.Help.Step": "Return 0 below Edge and 1 at or above Edge.",

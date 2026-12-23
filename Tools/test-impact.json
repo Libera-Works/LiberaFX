@@ -134,6 +134,7 @@
         { "run": ["{python}", "Tools/Test-ConvertGpuOperatorNames.py"] },
         { "run": ["{python}", "Tools/Test-GpuOperators.py"] },
         { "run": ["{python}", "Tools/Write-VmOperations.py", "--check"] },
+        { "run": ["{python}", "Tools/Test-VmFormulas.py"] },
         { "run": ["{python}", "Tools/Test-UnityLibraryTemplate.py"] },
         { "run": ["{python}", "Tools/Test-UnrealAssetVersions.py"] },
         { "run": ["{python}", "Tools/Test-UnityGuids.py"] }
@@ -351,7 +352,7 @@
         "Editor/Models/Graph/**", "Editor/Models/Resources/**", "Editor/Models/Dependencies/**", "Editor/Services/Dependencies/**",
         "Editor/Assets/Nodes/**", "Editor/Assets/Enums/**", "Editor/Assets/Modules/**", "Editor/Assets/Polymorphism/**", "Editor/Assets/Tags/**", "Editor/Assets/Engines/**",
         "Converter/Gpu/**", "Converter/Gpu.Nodes/**", "Converter/Cli/**", "Editor/LiberaFx.csproj", "LiberaFx.slnx", "SDK/*.json",
-        "Editor/Assets/Vm/**", "Tools/Write-VmOperations.py", "Tools/liberatools/gpu_operators.py", "Editor/Assets/Gpu/**", "Tools/Write-GpuLayout.py", "Editor/Services/Native/**", "Tools/Packaging/Native/**"
+        "Editor/Assets/Vm/**", "Tools/Write-VmOperations.py", "Core/Shared/Vm/**", "Tools/Write-VmFormulas.py", "Tools/Test-VmFormulas.py", "Tools/liberatools/gpu_operators.py", "Editor/Assets/Gpu/**", "Tools/Write-GpuLayout.py", "Editor/Services/Native/**", "Tools/Packaging/Native/**"
       ],
       "exclude": ["**/*.txt", "**/*.md"],
       "suites": ["@allButPackaging"]

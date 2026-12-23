@@ -24,7 +24,7 @@
   "ScalarMath.Help.Ceil": "正の無限大の方向に整数へ丸めます。",
   "ScalarMath.Help.Exp": "e の値乗を計算します。",
   "ScalarMath.Help.Exp2": "2 の値乗を計算します。",
-  "ScalarMath.Help.Smoothstep": "下限で0、上限で1となる滑らかな変化。下限は上限より小さくする必要があります。",
+  "ScalarMath.Help.Smoothstep": "下限で0、上限で1となる滑らかな変化。下限を上限より大きくすると、カーブは下がります。下限と上限は違う値にしてください。",
   "ScalarMath.Help.InverseLerp": "(値 - 開始値) / (終了値 - 開始値) を返し、範囲制限しません。両端が等しい場合は失敗します。",
   "ScalarMath.Help.Saturate": "値を0〜1の範囲に制限します。",
   "ScalarMath.Help.Step": "境界より小さければ0、境界以上なら1を返します。",

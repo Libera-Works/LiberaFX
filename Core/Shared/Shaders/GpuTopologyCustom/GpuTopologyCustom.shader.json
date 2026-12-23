@@ -8,7 +8,7 @@
   "version": 3,
   "prefix": "LiberaGpuTopologyCustom",
   "source": "GpuTopologyCustom.lsl",
-  "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/RibbonMaterialValues.lsl", "../GpuShared/RibbonParticleRows.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuShared/GpuRibbonUv.lsl" ],
+  "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/RibbonMaterialValues.lsl", "../GpuShared/RibbonParticleRows.lsl", "../GpuShared/VmFormulas.generated.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuShared/GpuRibbonUv.lsl" ],
   "resources": [
     { "name": "Particles", "kind": "buffer", "type": "LiberaParticle" },
     { "name": "Instructions", "kind": "buffer", "type": "uint4" },

@@ -1,14 +1,11 @@
 #include "LbBuiltinNodesInternal.h"
 #include "LbDelayNode.h"
+#include "LbVmFormulaNode.h"
 #include "liberafx/engine/Particles/LbCpuParticles.h"
 #include "../Math/ScalarNodes/LbModuloNode.h"
-#include "../Math/ScalarNodes/LbFractionNode.h"
-#include "../Math/ScalarNodes/LbCeilNode.h"
 #include "../Math/ScalarNodes/LbExpNode.h"
 #include "../Math/ScalarNodes/LbExp2Node.h"
-#include "../Math/ScalarNodes/LbSmoothstepNode.h"
 #include "../Math/ScalarNodes/LbInverseLerpNode.h"
-#include "../Math/ScalarNodes/LbSaturateNode.h"
 #include "../Math/ScalarNodes/LbStepNode.h"
 #include "../Math/ScalarNodes/LbTruncateNode.h"
 #include "../Math/ScalarNodes/LbEaseNode.h"
@@ -41,9 +38,9 @@ auto builtinNodes(std::size_t& count) noexcept -> const CustomNodeDescriptor*
         append(builtin_node_detail::phaseNodeDescriptors());
         using namespace scalar_node_detail;
         const auto scalarNodes = std::array<CustomNodeDescriptor, builtin_node_detail::kLbScalarNodeCount>{
-            descriptor(48, 2, modulo), descriptor(49, 1, fraction), descriptor(50, 1, ceilValue),
-            descriptor(51, 1, expValue), descriptor(52, 1, exp2Value), descriptor(53, 3, smoothstep),
-            descriptor(54, 3, inverseLerp), descriptor(55, 1, saturate), descriptor(56, 2, step),
+            descriptor(48, 2, modulo), vm_formula::descriptor<vm_formula::Frac>(49), vm_formula::descriptor<vm_formula::Ceil>(50),
+            descriptor(51, 1, expValue), descriptor(52, 1, exp2Value), vm_formula::descriptor<vm_formula::Smoothstep>(53),
+            descriptor(54, 3, inverseLerp), vm_formula::descriptor<vm_formula::Saturate>(55), descriptor(56, 2, step),
             descriptor(57, 1, truncate), descriptor(58, 2, ease)};
         append(scalarNodes);
         append(quaternion_random_node_detail::quaternionRandomNodeDescriptors());

@@ -38,6 +38,7 @@ inline void storeRegisters(uint, uint) noexcept {}
 #define LIBERA_STORE(buffer, index, value) store##buffer(index, value)
 #include "LiberaMath.lsl.inl"
 #include "Random.lsl.inl"
+#include "VmFormulas.generated.lsl.inl"
 #include "GpuSupport.lsl.inl"
 #include "GpuLayout.generated.lsl.inl"
 #include "GpuInterpreterCore.lsl.inl"

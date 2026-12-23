@@ -1238,8 +1238,6 @@ bool FLiberaGpuExtendedMathTest::RunTest(const FString& parameters)
     const auto read = LiberaGpuReadKernels(TEXT("math"), asset, error);
     auto reference = LiberaGpuReadReference(TEXT("math.reference.json"));
     if (!read || !reference) { AddError(FString::Printf(TEXT("Canonical math fixture unavailable: %s"), *error)); return false; }
-    auto absolute = float(reference->GetNumberField(TEXT("absoluteTolerance")));
-    auto relative = float(reference->GetNumberField(TEXT("relativeTolerance")));
     TMap<FString, TArray<TSharedPtr<FJsonObject>>> groups;
     for (const auto& value : reference->GetArrayField(TEXT("cases")))
     {
@@ -1266,7 +1264,7 @@ bool FLiberaGpuExtendedMathTest::RunTest(const FString& parameters)
             else if (target == TEXT("Rotation")) { actual.X = outputs[i].SizeRotation.Z; components = 1; }
             else { AddError(TEXT("Unknown canonical math output attribute.")); return false; }
             LiberaGpuReferenceClose(*this, group.Key, actual, LiberaGpuReferenceVector(group.Value[i], TEXT("expected")),
-                components, absolute, relative);
+                components, float(group.Value[i]->GetNumberField(TEXT("absoluteTolerance"))), float(group.Value[i]->GetNumberField(TEXT("relativeTolerance"))));
             TestEqual(TEXT("Math output remains alive"), outputs[i].SeedAlive.Y, 1u);
             ++compared;
         }

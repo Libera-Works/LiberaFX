@@ -726,6 +726,31 @@ void verifyRejects(const std::filesystem::path& folder)
     constexpr double nan[16]{NAN};
     require(evaluator->setView(nan, perspective) == Result::NonFinite, "Non-finite view rejected.");
 }
+// #395: size.x = Smoothstep(Age, 0, 1 + 1e36 * Life). The edges of particle 40 are too far apart: blocks and one at a time
+// give the same error, the same outputs of the particles before it, and none after it. (A failure reports no node.)
+void verifyFarEdges(const std::filesystem::path& folder)
+{
+    const auto program = load(read(folder / "SpriteFarEdges.lfrg"));
+    auto particles = std::vector<RenderParticle>(77, particle());
+    std::vector<double> outputs[2];
+    for (const auto batching : {true, false}) {
+        auto evaluator = std::unique_ptr<RenderGraphEvaluator>{};
+        require(RenderGraphEvaluator::create(program, evaluator) == Result::Ok, "Evaluator creation failed.");
+        evaluator->setBatching(batching);
+        require(batching == (evaluator->batchFallback() == RenderGraphBatchFallback::None), "The graph with far edges runs in blocks.");
+        auto& out = outputs[batching ? 0 : 1];
+        out.assign(program->stride() * particles.size(), -12345.0);
+        particles[40].life = 4;
+        require(evaluator->evaluate(particles.data(), particles.size(), nullptr, 0, out.data()) == Result::Ok, "Near edges failed.");
+        out.assign(out.size(), -12345.0);
+        particles[40].life = 100;
+        require(evaluator->evaluate(particles.data(), particles.size(), nullptr, 0, out.data()) == Result::InvalidArgument,
+            "Edges that are too far apart are an error.");
+        require(out[39 * program->stride()] != -12345.0 && std::all_of(out.begin() + static_cast<std::ptrdiff_t>(40 * program->stride()),
+            out.end(), [](double value) { return value == -12345.0; }), "Particle 40 is not the one that failed.");
+    }
+    require(outputs[0] == outputs[1], "A failing block leaves different outputs.");
+}
 // #151 fix 2a: blocks of 32 particles give the bits one particle at a time gives, for every fixture graph, and a
 // non-finite input fails with the same status after writing the same outputs.
 void verifyBatchMatchesInterpreter(const std::filesystem::path& folder)
@@ -817,6 +842,7 @@ auto main(int argc, char** argv) -> int
         verifyProjection(folder);
         verifyTime(folder);
         verifyRejects(folder);
+        verifyFarEdges(folder);
         verifyBatchMatchesInterpreter(folder);
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

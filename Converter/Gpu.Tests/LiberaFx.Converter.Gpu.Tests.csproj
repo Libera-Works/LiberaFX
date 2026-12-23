@@ -10,6 +10,7 @@
   <Import Project="..\..\Tools\Packaging\Native\LiberaFxNative.targets" />
   <ItemGroup>
     <ProjectReference Include="..\Gpu\LiberaFx.Converter.Gpu.csproj" />
+    <None Include="..\..\Core\Shared\Vm\Formulas.lsl;..\..\Core\tests\Vm\FormulaReference.txt" LinkBase="Formulas" CopyToOutputDirectory="PreserveNewest" />
     <!-- #325: built and copied, not referenced: the tests load it as the DLL of a node pack. -->
     <ProjectReference Include="..\Gpu.Tests.Pack\StudioTestNodes.csproj" ReferenceOutputAssembly="false" OutputItemType="TestPackDll" />
   </ItemGroup>

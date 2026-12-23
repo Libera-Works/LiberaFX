@@ -47,9 +47,10 @@ def copy_sources(repository: Path, managed: Path) -> Path:
         source = project.parent
         files = [file for file in source.rglob('*')
                  if file.suffix in SOURCES and file.is_file() and not {'bin', 'obj'} & set(file.relative_to(source).parts)]
-        # A project may also build a file from elsewhere into itself, such as a shader that it reads.
-        built_in = [element.get('Include') for element in ElementTree.parse(project).iter('EmbeddedResource')]
-        files += [file.resolve() for include in built_in if include for file in source.glob(include.replace('\\', '/'))]
+        # A project may also take in a file from elsewhere: a shader that it reads, the recorded results of the formulas (#395).
+        elsewhere = [name for element in ElementTree.parse(project).iter() if element.tag in ('EmbeddedResource', 'None')
+                     for name in (element.get('Include') or '').split(';') if name]
+        files += [file.resolve() for name in elsewhere for file in source.glob(name.replace('\\', '/'))]
         for file in files:
             copy = managed / file.relative_to(repository.resolve())
             copy.parent.mkdir(parents=True, exist_ok=True)

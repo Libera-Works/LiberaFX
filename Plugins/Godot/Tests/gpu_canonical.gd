@@ -78,7 +78,7 @@ func run_math(reference: Dictionary) -> void:
 		if not groups.has(id):
 			groups[id] = []
 		groups[id].append(item)
-	if cases.size() != 106 or groups.size() != 32:
+	if cases.size() != 526 or groups.size() != 33:
 		fail("Unexpected canonical math coverage: %d cases / %d kernels" % [cases.size(), groups.size()])
 		return
 	for id in groups:
@@ -93,7 +93,7 @@ func run_math(reference: Dictionary) -> void:
 				fail("Unknown math output attribute: " + str(item.outputAttribute))
 				continue
 			check_values("%s[%d]" % [id, i], output, i * GpuParticles.STRIDE + offset, item.expected,
-				reference.absoluteTolerance, reference.relativeTolerance)
+				item.absoluteTolerance, item.relativeTolerance)
 			check_alive(id, output, i)
 	print("Math: %d cases / %d kernels" % [cases.size(), groups.size()])
 
@@ -239,7 +239,8 @@ func check_values(label: String, output: PackedByteArray, offset: int, expected:
 		absolute: float, relative: float) -> void:
 	for lane in expected.size():
 		var actual := output.decode_float(offset + lane * 4)
-		var target: float = expected[lane]
+		# JSON gives a double; the particle holds a float, and some cases allow no difference.
+		var target: float = PackedFloat32Array([expected[lane]])[0]
 		comparisons += 1
 		if not is_finite(actual) or absf(actual - target) > absolute + relative * absf(target):
 			fail("%s[%d]: GPU %s expected %s (abs %s rel %s)" %

@@ -588,6 +588,14 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Vm/LbUnrealVmReference.cpp",
         "Editor/Assets/Vm/**",
         "Tools/Write-VmOperations.py",
+        "Core/Shared/Vm/**",
+        "Tools/Write-VmFormulas.py",
+        "Tools/Test-VmFormulas.py",
+        "Core/Source/Vm/LbVmFormulas.generated.h",
+        "Core/Source/Vm/LbVmFormulaNode.h",
+        "Core/Shared/Shaders/GpuShared/VmFormulas.generated.lsl",
+        "Core/tests/Vm/FormulaTests.cpp",
+        "Core/tests/Vm/FormulaReference.txt",
         "Core/include/liberafx/engine/Vm/LbVmOperations.generated.h",
         "Core/include/liberafx/engine/Gpu/LbGpuInstructions.generated.h",
         "Converter/Gpu/GpuInstructionOpcode.generated.cs",
@@ -627,7 +635,7 @@
       "tests": {
         "ctest": ["liberafx_deterministic_math_tests", "liberafx_typed_math_tests", "liberafx_vm_operations_generated",
           "liberafx_gpu_math_parity_tests", "liberafx_curve_lut_tests", "liberafx_interop_math_tests",
-          "liberafx_gpu_reference_tests"],
+          "liberafx_gpu_reference_tests", "liberafx_vm_formulas_generated", "liberafx_formula_tests"],
         "dotnet": ["--shader-sdk", "--curve-lut"],
         "unreal": ["Libera.Runtime.MathDeterminism"]
       },

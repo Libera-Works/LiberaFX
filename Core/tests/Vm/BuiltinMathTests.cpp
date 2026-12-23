@@ -297,11 +297,14 @@ int main()
     LIBERAFX_CHECK(evaluate(registry[67], input, output) == Result::Ok && output[0] == 1);
     input[8] = 0;
     LIBERAFX_CHECK(evaluate(registry[67], input, output) == Result::InvalidArgument);
-    input[8] = -1;
-    LIBERAFX_CHECK(evaluate(registry[67], input, output) == Result::InvalidArgument);
+    // #395: with Low above High the curve falls.
+    input[8] = -1; input[0] = -0.25;
+    LIBERAFX_CHECK(evaluate(registry[67], input, output) == Result::Ok && output[0] == 0.15625);
+    input[0] = 2;
+    LIBERAFX_CHECK(evaluate(registry[67], input, output) == Result::Ok && output[0] == 0);
     input[0] = 0; input[4] = -std::numeric_limits<float>::max();
     input[8] = std::numeric_limits<float>::max();
-    LIBERAFX_CHECK(evaluate(registry[67], input, output) == Result::NonFinite);
+    LIBERAFX_CHECK(evaluate(registry[67], input, output) == Result::InvalidArgument);
     input = {}; input[0] = 2; input[4] = 4; input[8] = 0;
     LIBERAFX_CHECK(evaluate(registry[68], input, output) == Result::Ok && output[0] == 0.5);
     input[0] = 6;

@@ -127,7 +127,7 @@ internal static class PackNodeLowering
                 case GpuOp.FPow: return Power("FPow", v[0], v[1]);
                 case GpuOp.FAtan2: return Node("FAtan2", 1, ("a", v[0]), ("b", v[1]));
                 case GpuOp.Smoothstep:
-                    if (v[0].Constant is [var low] && v[1].Constant is [var high] && (float)low < (float)high)
+                    if (v[0].Constant is [var low] && v[1].Constant is [var high] && (float)low != (float)high)
                         return Node("Smoothstep", 1, ("a", v[2]), ("b", v[0]), ("c", v[1]));
                     var t = Node("Saturate", 1, ("a", Divide(Subtract(v[2], v[0]), Subtract(v[1], v[0]))));
                     return Multiply(Multiply(t, t), Subtract(Number(3), Multiply(Number(2), t)));

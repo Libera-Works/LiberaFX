@@ -297,6 +297,8 @@ internal static class RenderGraphTests
         // #368: sizes that read Time; the Core test sets the time.
         File.WriteAllBytes(Path.Combine(directory, "SpriteTime.lfrg"), RenderGraphCompilation.Compile(TimeRenderer("CpuParticleSpriteDraw")).Binary);
         File.WriteAllBytes(Path.Combine(directory, "RibbonTime.lfrg"), RenderGraphCompilation.Compile(TimeRenderer(RibbonRendererSchema.CpuKindName)).Binary);
+        // #395: a long life puts the edges of a Smoothstep too far apart.
+        File.WriteAllBytes(Path.Combine(directory, "SpriteFarEdges.lfrg"), RenderGraphCompilation.Compile(FarEdgesRenderer()).Binary);
         // #127: Facing Velocity and Axis sprites and the default model (Draw Matrix x Orientation).
         File.WriteAllBytes(Path.Combine(directory, "SpriteVelocityFacing.lfrg"),
             RenderGraphCompilation.Compile(FacingRenderer(RenderGraphOrientationLowering.Velocity)).Binary);
@@ -333,6 +335,27 @@ internal static class RenderGraphTests
                 Nodes = [.. graph.Nodes, time, size, .. sprite ? new[] { curve } : []],
                 Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "size"),
                     new(time.Id, size.Id, "x"), new((sprite ? curve : time).Id, size.Id, "y"), new(size.Id, output.Id, "size", "value")]
+            });
+    }
+
+    /// <summary>#395: a sprite with Size = (Smoothstep(Age, 0, 1 + 1e36 * Life), 0).</summary>
+    private static GraphNodeSnapshot FarEdgesRenderer()
+    {
+        var renderer = Definition("CpuParticleSpriteDraw");
+        var graph = RenderGraphSchema.CreateDefault(renderer.Kind);
+        var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        var particle = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.ParticleKind);
+        var far = Node("Multiply", ("b", 1e36));
+        var high = Node("Add", ("b", 1d));
+        var step = Node("Smoothstep", ("b", 0d));
+        var size = Node("ComposeVector2");
+        return new GraphNodeSnapshot(Guid.NewGuid(), renderer.Kind, renderer.Name, 0, 0, renderer.PortType, renderer.PortCategory,
+            ChildGraph: graph with
+            {
+                Nodes = [.. graph.Nodes, far, high, step, size],
+                Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "size"),
+                    new(particle.Id, far.Id, "a", "life"), new(far.Id, high.Id, "a", null), new(particle.Id, step.Id, "a", "age"),
+                    new(high.Id, step.Id, "c", null), new(step.Id, size.Id, "x", "value"), new(size.Id, output.Id, "size", "value")]
             });
     }
 

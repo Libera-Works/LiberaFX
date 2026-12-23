@@ -1177,7 +1177,7 @@ This reference covers 503 built-in authoring definitions. Some typed variants ar
 <span id="node-smoothstep"></span>
 ##### Smoothstep
 
-`Smoothstep` — Smoothly transition from 0 at Low to 1 at High; Low must be less than High.
+`Smoothstep` — Smoothly transition from 0 at Low to 1 at High. With Low above High, the curve falls. Low and High must differ.
 
 - **Inputs:** Value `a`: `Float`, Low `b`: `Float`, High `c`: `Float`
 - **Outputs:** Value `value`: `Float`

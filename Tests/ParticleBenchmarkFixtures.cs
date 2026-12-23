@@ -120,6 +120,9 @@ internal static class ParticleBenchmarkFixtures
                 // #270 D: the first error falls on particle 40, inside a chunk but past its first 32-particle block.
                 File.WriteAllBytes(Path.Combine(directory, "CpuBatch-late-error.lfxp"),
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(MathVariant(graph, lateError: true), options: referenceOptions)));
+                // #395: particle 40 has Smoothstep edges that are too far apart, all others do not.
+                File.WriteAllBytes(Path.Combine(directory, "CpuBatch-far-edges.lfxp"),
+                    SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(MathVariant(graph, farEdges: true), options: referenceOptions)));
                 // #151: Compare nodes whose Signals run for some particles of a block. The late error keeps long-lived ones.
                 foreach (var mode in new[] { "signals", "move", "late-error", "select", "select-error", "variables", "variables-swap" })
                     File.WriteAllBytes(Path.Combine(directory, "CpuCompare-" + mode + ".lfxp"),
@@ -766,7 +769,7 @@ internal static class ParticleBenchmarkFixtures
     }
 
     private static GraphSnapshot MathVariant(GraphSnapshot graph, bool divideByZero = false, bool mixedError = false,
-        bool lateError = false)
+        bool lateError = false, bool farEdges = false)
     {
         var system = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
         var update = system.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleUpdate");
@@ -823,6 +826,21 @@ internal static class ParticleBenchmarkFixtures
             var division = Add("Divide", ("a", "float", 1d)); Wire(denominator, division, "b");
             var lifeLoss = Add("Multiply", ("b", "float", 0d)); Wire(division, lifeLoss, "a");
             var kept = Add("Add"); Wire(shortened, kept, "a"); Wire(lifeLoss, kept, "b");
+            shortened = kept;
+        }
+        if (farEdges)
+        {
+            // The edges are 0 and 1 + 1e38 * Saturate(1 - |id - 40| / 4): 1.0e38 apart for particle 40, at most 7.5e37 for the others.
+            var id = Add("CpuParticleId");
+            var fromForty = Add("Subtract", ("b", "float", 40d)); Wire(id, fromForty, "a");
+            var distance = Add("Abs"); Wire(fromForty, distance, "a");
+            var quarter = Add("Multiply", ("b", "float", .25)); Wire(distance, quarter, "a");
+            var closeness = Add("Subtract", ("a", "float", 1d)); Wire(quarter, closeness, "b");
+            var limited = Add("Saturate"); Wire(closeness, limited, "a");
+            var far = Add("Multiply", ("b", "float", 1e38)); Wire(limited, far, "a");
+            var edge = Add("Add", ("b", "float", 1d)); Wire(far, edge, "a");
+            var step = Add("Smoothstep", ("b", "float", 0d)); edges.Add(new(attrsIn.Id, step.Id, "a", "age")); Wire(edge, step, "c");
+            var kept = Add("Add"); Wire(shortened, kept, "a"); Wire(step, kept, "b");
             shortened = kept;
         }
         var previous = nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");

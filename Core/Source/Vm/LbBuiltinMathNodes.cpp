@@ -1,4 +1,5 @@
 #include "LbBuiltinNodesInternal.h"
+#include "LbVmFormulaNode.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include "../Math/LbDeterministicMath.h"
 #include <algorithm>
@@ -13,10 +14,8 @@ constexpr auto pi = 3.14159265358979323846f;
 namespace det = liberafx::math::deterministic;
 enum class Op
 {
-    Abs,
     Floor,
     Round,
-    Sign,
     Sqrt,
     Pow,
     Log,
@@ -44,15 +43,11 @@ enum class Op
     Compose
 };
 
-// One element-wise lane (Abs ... Mad): the scalar call and the column loop share it, so both give the same bits.
+// One element-wise lane (Floor ... Mad): the scalar call and the column loop share it, so both give the same bits.
 // t is the third input's first word (Lerp's blend factor).
 template <Op op> inline auto laneValue(float x, float y, float z, float t, float& value) noexcept -> Result
 {
     value = 0.0f;
-    if constexpr (op == Op::Abs)
-    {
-        value = std::abs(x);
-    }
     if constexpr (op == Op::Floor)
     {
         if (y == 0)
@@ -64,10 +59,6 @@ template <Op op> inline auto laneValue(float x, float y, float z, float t, float
     if constexpr (op == Op::Round)
     {
         value = std::round(x);
-    }
-    if constexpr (op == Op::Sign)
-    {
-        value = static_cast<float>((x > 0) - (x < 0));
     }
     if constexpr (op == Op::Sqrt)
     {
@@ -268,8 +259,8 @@ auto evaluateParticles(CustomNodeInvocation& call, std::size_t count, const floa
     return Result::Ok;
 }
 
-template <Op op> constexpr auto columnFastPath = op == Op::Compose || op == Op::Abs || op == Op::Floor || op == Op::Round
-    || op == Op::Sign || op == Op::Sqrt || op == Op::Pow || op == Op::Log || op == Op::Log10 || op == Op::Sin
+template <Op op> constexpr auto columnFastPath = op == Op::Compose || op == Op::Floor || op == Op::Round
+    || op == Op::Sqrt || op == Op::Pow || op == Op::Log || op == Op::Log10 || op == Op::Sin
     || op == Op::Cos || op == Op::Tan || op == Op::ATan || op == Op::ATan2 || op == Op::DegToRad || op == Op::RadToDeg
     || op == Op::NormalizeRad || op == Op::NormalizeDeg || op == Op::Min || op == Op::Max || op == Op::Clamp
     || op == Op::Lerp || op == Op::Mad;
@@ -374,8 +365,8 @@ auto arithmeticNodeDescriptors() noexcept -> const builtin_node_detail::Arithmet
 {
     static const auto descriptors = builtin_node_detail::ArithmeticNodeDescriptors{
 
-        makeDescriptor<Op::Abs, 1>(1, 1, 1),           makeDescriptor<Op::Floor, 1>(2, 2, 1),
-        makeDescriptor<Op::Round, 1>(3, 1, 1),         makeDescriptor<Op::Sign, 1>(4, 1, 1),
+        vm_formula::descriptor<vm_formula::Abs, 1>(1),           makeDescriptor<Op::Floor, 1>(2, 2, 1),
+        makeDescriptor<Op::Round, 1>(3, 1, 1),         vm_formula::descriptor<vm_formula::Sign, 1>(4),
         makeDescriptor<Op::Sqrt, 1>(5, 1, 1),          makeDescriptor<Op::Pow, 1>(6, 2, 1),
         makeDescriptor<Op::Log, 1>(7, 1, 1),           makeDescriptor<Op::Log10, 1>(8, 1, 1),
         makeDescriptor<Op::Sin, 1>(9, 1, 1),           makeDescriptor<Op::Cos, 1>(10, 1, 1),
@@ -391,11 +382,11 @@ auto arithmeticNodeDescriptors() noexcept -> const builtin_node_detail::Arithmet
         makeDescriptor<Op::Dot, 3>(29, 2, 1),          makeDescriptor<Op::Normalize, 3>(30, 1, 3),
         makeDescriptor<Op::Length, 4>(31, 1, 1),       makeDescriptor<Op::Dot, 4>(32, 2, 1),
         makeDescriptor<Op::Normalize, 4>(33, 1, 4),    makeDescriptor<Op::Cross, 3>(34, 2, 3),
-        makeDescriptor<Op::Abs, 2>(35, 1, 2),          makeDescriptor<Op::Min, 2>(36, 2, 2),
+        vm_formula::descriptor<vm_formula::Abs, 2>(35),          makeDescriptor<Op::Min, 2>(36, 2, 2),
         makeDescriptor<Op::Max, 2>(37, 2, 2),          makeDescriptor<Op::Lerp, 2>(38, 3, 2, 2, 1),
-        makeDescriptor<Op::Abs, 3>(39, 1, 3),          makeDescriptor<Op::Min, 3>(40, 2, 3),
+        vm_formula::descriptor<vm_formula::Abs, 3>(39),          makeDescriptor<Op::Min, 3>(40, 2, 3),
         makeDescriptor<Op::Max, 3>(41, 2, 3),          makeDescriptor<Op::Lerp, 3>(42, 3, 3, 3, 1),
-        makeDescriptor<Op::Abs, 4>(43, 1, 4),          makeDescriptor<Op::Min, 4>(44, 2, 4),
+        vm_formula::descriptor<vm_formula::Abs, 4>(43),          makeDescriptor<Op::Min, 4>(44, 2, 4),
         makeDescriptor<Op::Max, 4>(45, 2, 4),          makeDescriptor<Op::Lerp, 4>(46, 3, 4, 4, 1),
         makeDescriptor<Op::Compose, 1>(47, 4, 4)};
     return descriptors;

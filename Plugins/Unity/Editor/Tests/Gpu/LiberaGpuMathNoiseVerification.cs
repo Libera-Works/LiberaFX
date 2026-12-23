@@ -22,13 +22,13 @@ namespace LiberaFx.Unity.Editor
         }
         [Serializable] sealed class MathReference
         {
-            public float absoluteTolerance, relativeTolerance;
             public MathCase[] cases;
         }
         [Serializable] sealed class MathCase
         {
             public string kernelId, outputAttribute;
             public float[] inputPosition, inputVelocity, inputColor, expected;
+            public float absoluteTolerance, relativeTolerance;
         }
 
         static string Fixture(string name) => "Assets/LiberaFXGPUValidation/Fixtures/" + name;
@@ -151,7 +151,7 @@ namespace LiberaFx.Unity.Editor
                             c.outputAttribute == "Position" ? (Vector4)p.Position :
                             c.outputAttribute == "Rotation" ? new Vector4(p.Rotation, 0, 0, 0) :
                             throw new Exception("Unknown math output attribute " + c.outputAttribute);
-                        CheckVector(value, c.expected, math.absoluteTolerance, math.relativeTolerance, c.kernelId + " case " + i);
+                        CheckVector(value, c.expected, c.absoluteTolerance, c.relativeTolerance, c.kernelId + " case " + i);
                     }
                 }
                 VerifyFlowMap();

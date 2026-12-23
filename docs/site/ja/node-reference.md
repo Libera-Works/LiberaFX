@@ -1177,7 +1177,7 @@ title: 標準ノード図鑑
 <span id="node-smoothstep"></span>
 ##### 滑らかなステップ
 
-`Smoothstep` — 下限で0、上限で1となる滑らかな変化。下限は上限より小さくする必要があります。
+`Smoothstep` — 下限で0、上限で1となる滑らかな変化。下限を上限より大きくすると、カーブは下がります。下限と上限は違う値にしてください。
 
 - **入力:** Value `a`: `Float`, Low `b`: `Float`, High `c`: `Float`
 - **出力:** Value `value`: `Float`

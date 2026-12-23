@@ -10,6 +10,8 @@ find_package(Python3 COMPONENTS Interpreter QUIET)
 if(Python3_Interpreter_FOUND)
     add_test(NAME liberafx_vm_operations_generated
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/../Tools/Write-VmOperations.py" --check)
+    add_test(NAME liberafx_vm_formulas_generated
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/../Tools/Write-VmFormulas.py" --check)
 endif()
 # #144 GPU math (Core/Shared/Shaders/GpuShared/LiberaMath.lsl) compiled as C++: Fast functions bit-identical to
 # Core's LbFastMath, accurate functions within the stated tolerance of LbDeterministicMath. The .lsl literals get an
@@ -49,3 +51,13 @@ if(LIBERAFX_BUILD_INTEROP)
         add_test(NAME liberafx_gpu_reference_tests COMMAND liberafx_gpu_reference_tests)
     endif()
 endif()
+# #395 the operations with one source (Core/Shared/Vm/Formulas.lsl) against their recorded results; with the native
+# library also the shader's text.
+add_executable(liberafx_formula_tests tests/Vm/FormulaTests.cpp)
+target_link_libraries(liberafx_formula_tests PRIVATE liberafx_runtime)
+if(LIBERAFX_BUILD_INTEROP AND LIBERAFX_GPU_REFERENCE)
+    target_link_libraries(liberafx_formula_tests PRIVATE liberafx_native)
+    target_compile_definitions(liberafx_formula_tests PRIVATE LIBERAFX_FORMULA_TESTS_GPU)
+    target_compile_features(liberafx_formula_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
+endif()
+add_test(NAME liberafx_formula_tests COMMAND liberafx_formula_tests "${CMAKE_CURRENT_SOURCE_DIR}/tests/Vm/FormulaReference.txt")

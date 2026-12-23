@@ -23,7 +23,7 @@ internal static partial class Program
             var p = LiberaFx.Converter.Gpu.GpuSamples.CreateMathProbe();
             Check(LiberaFx.Converter.Gpu.GpuCompiler.Validate(p).Count == 0, "Math fixture validates");
             var c = LiberaFx.Converter.Gpu.GpuCompiler.Compile(p);
-            Check(c.Kernels.Count == 18 + 2 + 7 + 5, "All common math extension operations, Sin, Cos, the seven Fast ops and the five Decompose Transform outputs");
+            Check(c.Kernels.Count == 18 + 2 + 7 + 5 + 1, "All common math extension operations, Sin, Cos, the seven Fast ops, the five Decompose Transform outputs and the edges of Smoothstep");
             foreach (var op in LiberaFx.Converter.Gpu.GpuOperationRegistry.Operations.Keys.Where(o => (int)o >= 19 && o is not (LiberaFx.Converter.Gpu.GpuOp.ReadAttributeById or LiberaFx.Converter.Gpu.GpuOp.SampleField or LiberaFx.Converter.Gpu.GpuOp.WorldField or LiberaFx.Converter.Gpu.GpuOp.SceneDepth or LiberaFx.Converter.Gpu.GpuOp.SceneCollide or LiberaFx.Converter.Gpu.GpuOp.CollideShape or LiberaFx.Converter.Gpu.GpuOp.PointSetRead or LiberaFx.Converter.Gpu.GpuOp.DecomposeTransform or
                 LiberaFx.Converter.Gpu.GpuOp.Group or LiberaFx.Converter.Gpu.GpuOp.GroupOutput)))
             {
@@ -312,6 +312,8 @@ internal static partial class Program
         _ => CoreGpu.Scalar(op, a, b)
     };
     private static float[] Array(Vector3 p) => [p.X, p.Y, p.Z];
+    // Of the cases without a recorded reference (#395 gives the others the tolerance of their operation).
+    private const float MathAbsolute = 0.0002f, MathRelative = 0.0001f;
     private static void ExportReferenceCases(string directory)
     {
         var points = new List<(string Label, Vector3 P, uint Seed)>
@@ -355,7 +357,9 @@ internal static partial class Program
                     inputVelocity = Array(b),
                     inputColor = inputs,
                     outputAttribute = op == LiberaFx.Converter.Gpu.GpuOp.Cross ? "Position" : op is LiberaFx.Converter.Gpu.GpuOp.Dot or LiberaFx.Converter.Gpu.GpuOp.Distance ? "Rotation" : "Color",
-                    expected
+                    expected,
+                    absoluteTolerance = MathAbsolute,
+                    relativeTolerance = MathRelative
                 });
             }
         // #182 Decompose Transform: rotation with non-uniform scale, a reflection (negative scale), a gimbal-lock pitch,
@@ -374,11 +378,28 @@ internal static partial class Program
                     inputVelocity = new[] { row2.X, row2.Y, row2.Z },
                     inputColor = Array4(row0),
                     outputAttribute = selector == 4 ? "Color" : selector == 3 ? "Rotation" : "Position",
-                    expected = selector == 4 ? Array4(value) : selector == 3 ? [value.X] : new[] { value.X, value.Y, value.Z }
+                    expected = selector == 4 ? Array4(value) : selector == 3 ? [value.X] : new[] { value.X, value.Y, value.Z },
+                    absoluteTolerance = MathAbsolute,
+                    relativeTolerance = MathRelative
                 });
             }
         }
-        File.WriteAllText(Path.Combine(directory, "math.reference.json"), JsonSerializer.Serialize(new { absoluteTolerance = 0.0002, relativeTolerance = 0.0001, cases = mathCases }, options));
+        foreach (var recorded in FormulaReferenceCases.Read())
+        {
+            var lanes = recorded.Inputs.Length == 4;
+            mathCases.Add(new
+            {
+                kernelId = recorded.Kernel,
+                inputPosition = lanes ? new float[3] : recorded.Inputs,
+                inputVelocity = new float[3],
+                inputColor = lanes ? recorded.Inputs : new float[4],
+                outputAttribute = lanes ? "Color" : "Rotation",
+                expected = recorded.Expected,
+                absoluteTolerance = recorded.Absolute,
+                relativeTolerance = recorded.Relative
+            });
+        }
+        File.WriteAllText(Path.Combine(directory, "math.reference.json"), JsonSerializer.Serialize(new { cases = mathCases }, options));
     }
 
     private static float[] Array4(Vector4 v) => [v.X, v.Y, v.Z, v.W];

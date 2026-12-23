@@ -624,7 +624,8 @@ def gpu_canonical(root: Path) -> None:
     # The copy is built only in the engine run. What a project of the copy names must be in the copy (#325: Converter/Gpu got a reference that was not).
     copied = list((output / 'managed').rglob('*.csproj'))
     named = [(file.name, reference, (file.parent / reference.replace('\\', '/')).resolve()) for file in copied
-             for reference in re.findall(r'<(?:ProjectReference Include|Import Project)="([^"]+)"', file.read_text(encoding='utf-8-sig'))]
+             for references in re.findall(r'<(?:ProjectReference Include|Import Project|None Include)="([^"]+)"', file.read_text(encoding='utf-8-sig'))
+             for reference in references.split(';')]
     check(len(copied) >= 2 and len(named) >= 2 and not [(name, reference) for name, reference, there in named if not there.is_file()],
           f"GPU canonical: a project of the copy names a file that is not there: {[(name, reference) for name, reference, there in named if not there.is_file()]}")
     exported, compared = bench.call('--export'), bench.call('gpu_canonical.gd')

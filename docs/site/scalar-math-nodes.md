@@ -17,7 +17,7 @@ All of the nodes below work in CPU graphs, CPU [Render Graphs](render-graph.md),
 | Ceil | Staircase stepping up toward `+∞` (`-1.25` → `-1`) | Integer toward positive infinity. |
 | Truncate | Staircase stepping toward `0` (`-1.25` → `-1`, `1.25` → `1`) | Integer toward zero. |
 | Exponential / Power of Two (Exp / Exp2) | Slow start followed by rapid acceleration | `e^Value` / `2^Value`. |
-| Smoothstep | Smooth S-curve with zero slope at both ends | With `t = clamp((Value - Low) / (High - Low), 0, 1)`, produces `t*t*(3-2*t)`; Low must be strictly less than High. |
+| Smoothstep | Smooth S-curve with zero slope at both ends | With `t = clamp((Value - Low) / (High - Low), 0, 1)`, produces `t*t*(3-2*t)`; With Low above High, the curve falls from 1 to 0. Low and High must differ. |
 | Inverse Lerp | Straight line passing through `0` at Start and `1` at End (unclamped) | `(Value - Start) / (End - Start)`. Equal endpoints fail; reversed endpoints are allowed. |
 | Saturate | Diagonal `y = x` clamped flat at `0` and `1` | Value clamped to `[0, 1]`. |
 | Step | Instant hard switch from `0` to `1` at `Edge` | `0` below Edge, otherwise `1`, including at Edge. |
@@ -79,7 +79,7 @@ The **F** in these names means **Fast**: less accurate, still deterministic, and
 
 ## Range remapping & error rules
 
-Use **Inverse Lerp** followed by **Lerp** to map an input range to an output range; add **Saturate** between them for a clamped remap. All inputs must be finite: overflow/non-finite calculations, division by zero in Modulo or Inverse Lerp, and equal or reversed bounds in Smoothstep report an error. Underflow may produce zero.
+Use **Inverse Lerp** followed by **Lerp** to map an input range to an output range; add **Saturate** between them for a clamped remap. All inputs must be finite: overflow/non-finite calculations, division by zero in Modulo or Inverse Lerp, and equal bounds in Smoothstep report an error. Underflow may produce zero.
 
 ## Next steps
 
