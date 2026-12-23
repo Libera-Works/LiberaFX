@@ -130,7 +130,7 @@ void ReportDanglingReads(UWorld *world, FState &state);
 class FWorlds
 {
     TMap<TWeakObjectPtr<UWorld>, TSharedPtr<FState>> States;
-    FDelegateHandle TickHandle, CleanupHandle, EndOfFrameHandle, TickStartHandle;
+    FDelegateHandle TickHandle, CleanupHandle, EndOfFrameHandle, TickStartHandle, TickEndHandle;
 
   public:
     FWorlds()
@@ -143,6 +143,7 @@ class FWorlds
         {
             FinishWorld(world);
         });
+        TickEndHandle = FWorldDelegates::OnWorldTickEnd.AddRaw(this, &FWorlds::DeliverRest);
     }
     ~FWorlds()
     {
@@ -150,6 +151,15 @@ class FWorlds
         FWorldDelegates::OnWorldCleanup.Remove(CleanupHandle);
         FWorldDelegates::OnWorldPreSendAllEndOfFrameUpdates.Remove(EndOfFrameHandle);
         FWorldDelegates::OnWorldTickStart.Remove(TickStartHandle);
+        FWorldDelegates::OnWorldTickEnd.Remove(TickEndHandle);
+    }
+    // #352: what Tick did not hand over, because this level has no effect with a global (what the level before it sent), or
+    // because the game is paused: the engine calls Tick only while actors tick.
+    void DeliverRest(UWorld *world, ELevelTick, float)
+    {
+        if (!world || !world->IsGameWorld()) return;
+        if (const auto *state = Find(world); state && state->bInFlight) return; // it delivers when it is done
+        if (auto *globals = ULiberaGlobals::Get(world)) globals->Deliver();
     }
     void FinishWorld(UWorld *world)
     {

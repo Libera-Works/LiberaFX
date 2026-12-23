@@ -135,8 +135,13 @@ flame has the same effect ID, so each Signal also says which instance sent it: 0
 
 **When, and in which order.** With the next frame, never inside the game's own call, so the rule in game-api.md 2.6 needs no
 exception. It also comes while the effect or the game is paused. The object that advances all effects delivers it. Each engine
-has one, and in Core every effect leaves its effect world in one place [code], so the list should be in Core. To be tried
-first: receivers while a level goes away. [assumed] Within one frame, for one effect:
+has one, and in Core every effect leaves its effect world in one place [code], so the list should be in Core.
+
+*While a level goes away* the receiver has to belong to the game, not to the level. The place for the whole game stays, and the
+next frame delivers. In Godot and Unity the object that delivers survives a change of the scene, and runs in a paused game. [code]
+In Unreal it did not: what the old level had sent waited until the new level had an effect with a global, and nothing came while
+the game was paused, because the engine calls the hook we used only while actors tick. Now the end of every world tick delivers
+the rest (test: `Libera.Runtime.Globals`). Within one frame, for one effect:
 
 1. Shown or Hidden, Resumed or Paused: what has changed;
 2. the author's Signals, the effect's own and global ones;

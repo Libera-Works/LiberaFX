@@ -86,6 +86,7 @@ struct FGame
                     if (component->IsRegistered() && component->IsComponentTickEnabled())
                         component->TickComponent(static_cast<float>(kLbStep), LEVELTICK_All, &component->PrimaryComponentTick);
             FWorldDelegates::OnWorldPostActorTick.Broadcast(World, LEVELTICK_All, static_cast<float>(kLbStep));
+            FWorldDelegates::OnWorldTickEnd.Broadcast(World, LEVELTICK_All, static_cast<float>(kLbStep));
             FlushRenderingCommands();
         }
     }
@@ -409,6 +410,32 @@ static void Seeds(FAutomationTestBase& test, const FFixture& fixture, bool share
     preview->DestroyWorld(false);
 }
 
+// #352: what an effect sent in its last frame is heard although its level is gone, also in a level without LIBERA FX or whose
+// effects have no global, and while the game is paused. Its handlers belong to the game.
+static void SentBeforeTheLevelWent(FAutomationTestBase& test, const FFixture& fixture)
+{
+    for (const auto other : {false, true})
+    {
+        auto game = FGame(test); // (the next level is as if paused: only the end of its tick comes)
+        auto& globals = *game.Globals();
+        globals.SetList(fixture.List);
+        auto heard = 0, withEffect = 0;
+        globals.BindSignal(kLbBoom, game.Handler([&](const FLiberaGameIoEvent& event) { ++heard; withEffect += event.Effect != nullptr; }));
+        auto* effect = game.Place(fixture.Asset, false);
+        game.Step();
+        globals.SendSignalFloat(kLbHit, 1);
+        for (auto* component : TInlineComponentArray<UActorComponent*>(effect->GetOwner())) // it advances, and the level goes in this frame
+            if (component->IsRegistered() && component->IsComponentTickEnabled())
+                component->TickComponent(static_cast<float>(kLbStep), LEVELTICK_All, &component->PrimaryComponentTick);
+        game.Travel();
+        test.TestEqual(TEXT("Not heard before the next frame"), heard, 0);
+        if (other) game.Place(fixture.Without, true);
+        FWorldDelegates::OnWorldTickEnd.Broadcast(game.World, LEVELTICK_All, static_cast<float>(kLbStep));
+        test.TestTrue(*FString::Printf(TEXT("Heard once in the next level, without an effect (%d heard; the level has another effect: %d)"), heard, other),
+            heard == 1 && withEffect == 0);
+    }
+}
+
 static void Threads(FAutomationTestBase& test, const FFixture& fixture)
 {
     auto game = FGame(test);
@@ -474,6 +501,7 @@ bool FLiberaGlobalsTest::RunTest(const FString&)
         LevelsAndGames(*this, fixture, shared);
         Seeds(*this, fixture, shared);
     }
+    SentBeforeTheLevelWent(*this, fixture);
     Threads(*this, fixture);
     return !HasAnyErrors();
 }
