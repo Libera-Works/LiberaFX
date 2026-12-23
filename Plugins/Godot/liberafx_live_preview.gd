@@ -9,6 +9,7 @@ signal package_preview_ready(sequence: int)
 signal preview_signal_dispatched(node_id: String, sequence: int)
 
 const MAX_PACKET_BYTES := 16 * 1024 * 1024
+const OUTBOUND_BYTES := 2 * 1024 * 1024
 const CONNECT_TIMEOUT_MS := 8000
 const SCENE_FRAME := 5
 
@@ -78,7 +79,7 @@ func connect_package_local(player: Node, invitation: String, public_pem: String)
 	var socket := WebSocketPeer.new()
 	socket.inbound_buffer_size = MAX_PACKET_BYTES
 	socket.max_queued_packets = 8
-	socket.outbound_buffer_size = 2 * 1024 * 1024 # a reply with pictures or a mesh is up to 1 MiB
+	socket.outbound_buffer_size = OUTBOUND_BYTES # a reply with pictures or a mesh is up to 1 MiB
 	socket.handshake_headers = PackedStringArray(["X-LiberaFx-Preview-Token: " + token])
 	# The editor listener is IPv4; localhost may resolve to ::1 first.
 	var url := "wss://127.0.0.1:%d/preview?protocol=3" % port
@@ -142,6 +143,7 @@ func _process(_delta: float) -> void:
 			caps.append("resourceIdentity")
 		if _pictures != null:
 			caps.append("previewPictures")
+			caps.append("previewPictureSequence")
 		var hello := JSON.stringify({"type": "hello", "engine": "Godot", "role": "editor",
 				"version": 1, "capabilities": caps})
 		if _peer.send_text(hello) != OK:
@@ -225,6 +227,9 @@ func _answer(text: String) -> bool:
 	if request is Dictionary and request.get("type") == "preview_pictures" and _pictures != null and _package_preview != null:
 		_send_pictures(request)
 		return true
+	if request is Dictionary and request.get("type") == "preview_pictures_cancel" and _pictures != null:
+		_pictures.call("cancel", str(request.get("requestId", "")))
+		return true
 	if _resource_adapter == null:
 		return false
 	var reply := str(_resource_adapter.call("process_request", text))
@@ -234,9 +239,19 @@ func _answer(text: String) -> bool:
 # Takes several frames; the preview goes on meanwhile. A reply for a connection that has gone is dropped.
 func _send_pictures(request: Dictionary) -> void:
 	var peer := _peer
+	if request.has("format"):
+		await _pictures.call("stream", request, _package_preview, _send_part.bind(peer))
+		return
 	var reply: String = await _pictures.call("reply", request, _package_preview, _program_sequence)
 	if peer == _peer and peer != null and peer.send_text(reply) != OK:
 		preview_error.emit("The preview pictures could not be sent.")
+
+
+# One message of a sequence of pictures (#400). Waits until the connection has room for it; false when it has gone.
+func _send_part(text: String, peer: WebSocketPeer) -> bool:
+	while peer == _peer and peer != null and peer.get_current_outbound_buffered_amount() + text.length() > OUTBOUND_BYTES - 65536:
+		await get_tree().process_frame
+	return peer == _peer and peer != null and peer.send_text(text) == OK
 
 
 # #263: the previewed effect's counters, when they changed (once a second at most). Nothing is sent until a counter

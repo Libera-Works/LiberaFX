@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
+using LiberaFx.Services.Bake;
 using LiberaFx.Services.Preview;
 using LiberaFx.ViewModels.Main;
 
@@ -147,8 +148,47 @@ internal static class GodotEditorPreviewTests
             File.WriteAllBytes(Path.Combine(projectRoot, "preview-pictures.png"), sheet);
             if (Environment.GetEnvironmentVariable("LIBERAFX_TEST_CAPTURE_DIR") is { Length: > 0 } captures)
                 File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(captures).FullName, "preview-pictures.png"), sheet);
+            await FluidPicturesAsync(engine, projectRoot);
         }
         finally { File.WriteAllText(Path.Combine(projectRoot, "pictures.done"), ""); }
+    }
+
+    // #400: a fluid that is not the effect on show, from the request to the files.
+    private static async Task FluidPicturesAsync(PreviewAssetStore engine, string projectRoot)
+    {
+        var captures = Environment.GetEnvironmentVariable("LIBERAFX_TEST_CAPTURE_DIR");
+        var smoke = 0d;
+        // #349: a dense smoke without light and in the light of the pictures' sun, where it throws a shadow on itself.
+        foreach (var name in new[] { "Fluid3DSmoke", "DenseSmoke", "DenseSmokeLit", "Fluid3DFire", "Fluid3DWater" })
+        {
+            var (dense, lit) = (name.StartsWith("Dense", StringComparison.Ordinal), name == "DenseSmokeLit");
+            var graph = LiberaFx.Services.Samples.ParticleSamples.Create(dense ? "Fluid3DSmoke" : name);
+            if (dense) graph = FluidPicturesTests.WithVolume(graph, volume => volume with
+                { Absorption = 180, Light = lit ? new() { Source = LiberaFx.Converter.Gpu.Fluid3DLightSource.Scene } : null });
+            var fluid = FluidPicturesTests.Fluid(graph).Id;
+            var watch = Stopwatch.StartNew();
+            var result = await FluidPictures.WriteAsync(graph, new(fluid, new() { Name = name, Width = 128, Height = 128, Frames = 16, Seconds = 1 },
+                Path.Combine(projectRoot, "fluid-pictures")), engine);
+            var file = result.Pictures.Files.Single();
+            var (width, height, pixels) = PictureSequenceTests.Decode(File.ReadAllBytes(file));
+            Require(width == 512 && height == 512, $"{name}: the sheet has 4 x 4 tiles.");
+            // The pixels of one tile that the fluid covers.
+            int Covered(int column, int row) => Enumerable.Range(0, 128 * 128)
+                .Count(index => pixels[((row * 128 + index / 128) * width + column * 128 + index % 128) * 4 + 3] > 8);
+            var (second, last) = (Covered(1, 0), Covered(3, 3));
+            Console.WriteLine($"OBS: {name}: 16 pictures of 128 x 128 in {watch.Elapsed.TotalSeconds:0.0} s, brightness {result.Pictures.Description.Brightness:0.00}, " +
+                $"{new FileInfo(file).Length} bytes, cut at the edge: {result.Pictures.CutAtEdge}, covered: {second} to {last} of 16384 pixels");
+            // All three grow from their source; the water also has a pool from the start.
+            Require(second > 100 && last > second + 200, $"{name}: the fluid is in the pictures and grows.");
+            // The darkest twentieth (0 to 255) of where the last tile is covered.
+            var shades = Enumerable.Range(0, 128 * 128).Select(index => ((3 * 128 + index / 128) * width + 3 * 128 + index % 128) * 4)
+                .Where(at => pixels[at + 3] > 8).Select(at => (pixels[at] + pixels[at + 1] + pixels[at + 2]) / 3d).Order().ToArray();
+            var shade = shades[shades.Length / 20];
+            Console.WriteLine($"OBS: {name}: darkest twentieth of the last tile {shade:0.0}");
+            if (dense && !lit) smoke = shade;
+            if (lit) Require(shade < smoke - 20, $"The smoke has a shadow side in the light: {smoke:0.0} without it, {shade:0.0} with it.");
+            if (captures is { Length: > 0 }) File.Copy(file, Path.Combine(Directory.CreateDirectory(captures).FullName, name + ".png"), true);
+        }
     }
 
     private static Process StartGodot(string executable, string workingDirectory, string appData,

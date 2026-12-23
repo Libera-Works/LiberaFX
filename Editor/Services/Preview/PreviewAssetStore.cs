@@ -14,7 +14,7 @@ public sealed partial class PreviewAssetStore(PreviewTelemetryStore telemetry)
     private readonly Dictionary<Guid, JsonElement> _renderStatus = [];
     private readonly Dictionary<Guid, JsonElement> _gpuStatus = [];
     private sealed record PendingRequest(Guid Peer, string Operation, string Capability, string ResultType,
-        TaskCompletionSource<JsonElement> Completion);
+        TaskCompletionSource<JsonElement> Completion, Action<JsonElement>? Part = null);
 
     public bool Supports(Guid id, string capability = "assets") => telemetry.Clients().Any(peer =>
         peer.ClientId == id && peer.Protocol == 3 && peer.Role == "editor" && peer.Capabilities.Contains(capability));
@@ -295,31 +295,51 @@ public sealed partial class PreviewAssetStore(PreviewTelemetryStore telemetry)
         await RequestAsync(operation, clientId, "assets", "asset_result", command, cancellation);
 
     private async Task<JsonElement> RequestAsync(string operation, Guid? clientId, string capability,
-        string resultType, Func<Guid, object> command, CancellationToken cancellation = default, int timeoutSeconds = 20)
+        string resultType, Func<Guid, object> command, CancellationToken cancellation = default, int timeoutSeconds = 20,
+        Action<JsonElement>? part = null)
     {
         cancellation.ThrowIfCancellationRequested();
         var peer = SelectPeer(clientId, capability);
         var requestId = Guid.NewGuid();
         var completion = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var heard = Environment.TickCount64;
         lock (_sync)
         {
             if (_pending.Count >= 16) throw new InvalidOperationException("Asset request queue is full.");
-            _pending.Add(requestId, new(peer, operation, capability, resultType, completion));
+            _pending.Add(requestId, new(peer, operation, capability, resultType, completion, part is null ? null : message =>
+            {
+                Volatile.Write(ref heard, Environment.TickCount64);
+                part(message);
+            }));
         }
+        var finished = false;
         try
         {
             var bytes = JsonSerializer.SerializeToUtf8Bytes(command(requestId), JsonOptions);
             if (bytes.Length > CompiledPreviewProtocol.MaxSceneBytes - CompiledPreviewProtocol.HeaderSize)
                 throw new InvalidDataException("Resource identity request exceeds the preview message limit.");
             await telemetry.SceneControlAsync(bytes, peer, capability);
-            var reply = await completion.Task.WaitAsync(TimeSpan.FromSeconds(timeoutSeconds), cancellation);
+            JsonElement reply;
+            while (true)
+            {
+                // Every part of a long reply starts the time again.
+                var left = Volatile.Read(ref heard) + timeoutSeconds * 1000L - Environment.TickCount64;
+                if (left <= 0) throw new TimeoutException();
+                try { reply = await completion.Task.WaitAsync(TimeSpan.FromMilliseconds(left), cancellation); break; }
+                catch (TimeoutException) { }
+            }
+            finished = true;
             // Unity's JsonUtility writes a null string as "".
             if (reply.TryGetProperty("error", out var error) && error.ValueKind != JsonValueKind.Null &&
                 !(error.ValueKind == JsonValueKind.String && error.GetString() == ""))
                 throw new InvalidOperationException(error.GetString() ?? "Engine asset operation failed.");
             return reply;
         }
-        finally { lock (_sync) _pending.Remove(requestId); }
+        finally
+        {
+            lock (_sync) _pending.Remove(requestId);
+            if (part is not null && !finished) await StopSequenceAsync(requestId, peer);
+        }
     }
 
     public bool Receive(Guid peer, ReadOnlyMemory<byte> json)
@@ -366,7 +386,7 @@ public sealed partial class PreviewAssetStore(PreviewTelemetryStore telemetry)
             {
                 if (!Supports(peer, "resourceIdentity")) return false;
             }
-            else if (type == PicturesResult)
+            else if (type is PicturesResult or PicturesPart)
             {
                 if (!Supports(peer, PicturesCapability)) return false;
             }
@@ -386,14 +406,22 @@ public sealed partial class PreviewAssetStore(PreviewTelemetryStore telemetry)
                 telemetry.AcknowledgeProgram(peer, root.GetProperty("programSequence").GetInt64());
                 return true;
             }
-            if (type is not ("asset_result" or "resource_identity_result" or PicturesResult) ||
+            if (type is not ("asset_result" or "resource_identity_result" or PicturesResult or PicturesPart) ||
                 !Guid.TryParseExact(root.GetProperty("requestId").GetString(), "D", out var id))
                 return false;
             PendingRequest? pending;
             lock (_sync) _pending.TryGetValue(id, out pending);
             if (pending is null) return true;
             if (pending.Peer != peer || pending.Operation != root.GetProperty("operation").GetString() ||
-                pending.ResultType != type || !Supports(peer, pending.Capability)) return false;
+                !Supports(peer, pending.Capability)) return false;
+            if (type == PicturesPart)
+            {
+                if (pending.Part is null) return false;
+                try { pending.Part(root); }
+                catch (Exception ex) { pending.Completion.TrySetException(new InvalidDataException("The engine sent an invalid picture.", ex)); }
+                return true;
+            }
+            if (pending.ResultType != type) return false;
             pending.Completion.TrySetResult(root.Clone());
             return true;
         }

@@ -91,6 +91,7 @@ flowchart LR
     particle_field["Particle Field"]
     fluid_2d["Fluid 2D"]
     fluid_3d["Fluid 3D"]
+    fluid_pictures["Fluid pictures"]
     fluid_grid_pool["Fluid grid pool and prewarm"]
     fluid_field["Fluid Field"]
     scene_depth["Scene Depth Collision"]
@@ -250,6 +251,8 @@ flowchart LR
   fluid_3d --> gpu_particles
   fluid_3d --> shader_sdk
   fluid_3d --> world_field
+  fluid_pictures --> fluid_3d
+  fluid_pictures --> live_preview
   fluid_grid_pool --> fluid_2d
   fluid_grid_pool --> fluid_3d
   fluid_grid_pool --> scalability
@@ -1333,7 +1336,7 @@ Fields made from one CPU or GPU particle system (density, velocity, custom attri
 3D volumetric fluid simulation and volume rendering on every engine.
 
 - Depends on: `gpu-particles`, `shader-sdk`, `world-field`
-- Used by: `fluid-field`, `fluid-grid-pool`
+- Used by: `fluid-field`, `fluid-grid-pool`, `fluid-pictures`
 - Files: `Core/tests/cmake/fluid-3d.cmake`, `Core/Source/Interop/LbInteropFluid.cpp`, `Core/include/liberafx/Fields.h`, `Core/tests/Interop/InteropFluidTests.cpp`, `Plugins/Unity/Editor/Tests/Fields/LiberaFluidTestManifest.cs`, `Converter/Gpu/Fluid3D/**`, `Core/Shared/Shaders/Fluid3D/**`, `Core/Shared/Shaders/Fluid3DLight/**`, `Core/Shared/Shaders/Fluid3DVolume/**`, `Core/Shared/Shaders/Fluid3DVolumeLit/**`, `Core/Shared/Shaders/Fluid3DVolumeTexture/**`, `Core/include/liberafx/engine/Fields/LbFluid3D.h`, `Core/include/liberafx/engine/Fields/LbFluid3DLight.h`, `Core/Source/Gpu/Fluid3DReference.cmake`, `Core/Source/Gpu/LbFluid3DReference.h`, `Editor/Services/Samples/ParticleSamples.LitFluid.cs`, `Editor/Views/Gpu/GpuWorkspaceView.Fluid3D.cs`, `Editor/Views/Gpu/GpuWorkspaceView.Fluid3DLight.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuFluid3D.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuSceneColour.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSceneColourTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaFluid3D*`, `Plugins/Godot/src/Fields/LiberaFluid3D*`, `Plugins/Godot/src/Fields/LiberaFxGodotSceneLight.*`, `Plugins/Godot/src/Fields/LiberaFxGodotFluid3D*`, `Core/Source/Gpu/LbGpuPayloadFluid.cpp`, `Plugins/Unity/Runtime/Fields/LiberaFluid3D*`, `Plugins/Unity/Runtime/Fields/LiberaSceneLight.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSceneLight.*`, `Plugins/Unity/Runtime/Interop/LiberaFxNativeFluid.cs`, `Plugins/Unity/Runtime/Resources/LiberaFluid3D*`, `Plugins/Unity/Runtime/Renderer/LiberaFxRenderScope.Fluid3D.cs`, `Tests/Fluid3DTests.cs`, `Core/tests/Gpu/Fluid3DContractTests.cpp`, `Core/tests/Gpu/Fluid3DLight*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSpawnableFluid3DTests.cpp`, `Plugins/Godot/Tests/fluid_3d_camera_smoke.gd`, `Plugins/Godot/Tests/fluid_3d_light_smoke.gd`, `Plugins/Godot/Tests/fluid_3d_samples_smoke.gd`, `Plugins/Godot/Tests/fluid_3d_world_field_smoke.gd`, `Tests/WorldFieldTests.LargeFrame.cs`, `Plugins/Unity/Editor/Tests/Fields/LiberaFluid3DVerification.cs`, `Editor/Assets/Nodes/Fluid3D.json`
 - Translations: `Fluid3D.*`
 
@@ -1345,6 +1348,20 @@ Fields made from one CPU or GPU particle system (density, velocity, custom attri
 | Engine | Unreal | `Libera.Runtime.SceneColour`, `Libera.Runtime.Spawnable.Fluid3DSamples` (smoke), `Libera.Runtime.Spawnable.Fluid3DLargeWorldField` |
 | Engine | Godot | `fluid_3d_camera_smoke`, `fluid_3d_light_smoke`, `fluid_3d_samples_smoke` (smoke), `fluid_3d_world_field_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFluid3DVerification.Run` (smoke) |
+
+#### Fluid pictures (`fluid-pictures`)
+
+Writes a Fluid 3D, drawn alone by the connected engine, as PNG files or one sheet of tiles (#400).
+
+- Depends on: `fluid-3d`, `live-preview`
+- Used by: nothing
+- Files: `Editor/Services/Preview/PreviewAssetStore.PictureSequence.cs`, `Editor/Services/Bake/FluidPictures.cs`, `Editor/Services/Bake/PictureSequence.cs`, `Editor/Services/Bake/PictureSequenceWriter.cs`, `Editor/Services/Mcp/FluidPicturesMcpTools.cs`, `Editor/Views/Windows/FluidPicturesWindow.cs`, `Plugins/Godot/liberafx_preview_pictures.gd`, `Plugins/Godot/Tests/fluid_pictures_smoke.gd`, `Tests/FluidPicturesTests.cs`, `Tests/PictureSequenceTests.cs`, `docs/design/fluid-images.md`
+- Translations: `FluidPictures.*`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| Logic | .NET | `--fluid-pictures` (smoke), `--picture-sequence` |
+| Engine | Godot | `fluid_pictures_smoke` (smoke) |
 
 #### Fluid grid pool and prewarm (`fluid-grid-pool`)
 
@@ -1891,7 +1908,7 @@ Per-renderer bounds (#133): boundsMode / boundsPadding / boundsCenter / boundsEx
 Editor-to-engine preview protocol, compiled package preview, viewer discovery, connection invitations and prepared playback.
 
 - Depends on: `runtime-host`, `spawnable-package`, `world-field`
-- Used by: `debug-draw`, `execution-debugger`, `flame-samples`, `hit-marks`, `live-game`, `signal-timeline`
+- Used by: `debug-draw`, `execution-debugger`, `flame-samples`, `fluid-pictures`, `hit-marks`, `live-game`, `signal-timeline`
 - Files: `Core/tests/cmake/live-preview.cmake`, `Core/Source/Interop/LbInteropPreview.cpp`, `Core/include/liberafx/Live.h`, `Core/tests/Interop/InteropPreviewTests.cpp`, `Plugins/Godot/LIVE_PREVIEW.txt`, `Plugins/Godot/liberafx_live_preview.gd`, `Plugins/Godot/liberafx_preview_pictures.gd`, `Editor/Services/Preview/PreviewAssetStore.Pictures.cs`, `Editor/Services/Preview/PreviewPictureSheet.cs`, `Editor/Services/Mcp/PreviewPicturesMcpTools.cs`, `Tests/PreviewPicturesTests.cs`, `Plugins/Godot/Tests/preview_pictures_smoke.gd`, `Editor/Services/Preview/CompiledPreviewProtocol.cs`, `Editor/Services/Preview/EditorNativeHostSession.cs`, `Editor/Services/Preview/PackagePreviewSender.cs`, `Editor/Services/Preview/NativeSpawnableSession.cs`, `Editor/Services/Preview/PackageParameterDelta.cs`, `Editor/Services/Preview/PreviewConnectionInvitation.cs`, `Editor/Services/Preview/PreviewDiscoveryPipe.cs`, `Editor/Services/Preview/PreviewHost.cs`, `Editor/Services/Preview/PreviewListener.cs`, `Editor/Services/Preview/PreviewNativeLibrary.cs`, `Editor/Services/Native/CoreLibrary.cs`, `Editor/Services/Native/PackageLoadCheck.cs`, `Tests/PackageLoadCheckTests.cs`, `Editor/Services/Preview/PreviewProtocol.cs`, `Editor/Services/Preview/BindingsPackagePreviewSender.cs`, `Editor/Services/Preview/ViewerDiscovery.cs`, `Editor/ViewModels/Panels/PreviewPaneViewModel.cs`, `Editor/Views/Panels/PreviewPaneView*`, `Editor/Views/Windows/PreviewConnectionsWindow*`, `Core/Source/Live/LbLivePreview.cpp`, `Core/Source/Interop/LbInteropSession.cpp`, `Core/Source/Live/LbPreviewConnectionInvitation.cpp`, `Core/Source/Host/LbPreparedPlayback.cpp`, `Core/include/liberafx/engine/Live/LbLivePreview.h`, `Core/Source/Live/LbLivePackage.h`, `Core/include/liberafx/engine/Live/LbPackagePreviewContract.h`, `Core/include/liberafx/engine/Live/LbPreviewConnectionInvitation.h`, `Core/include/liberafx/engine/Host/LbPreparedPlayback.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealPreparedPlayback.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Live/LbUnrealPreviewConnectionInvitation.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Live/LiberaRuntimeCoreLivePreview.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Preview/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/LiberaRuntimeForUnrealEditorModule.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/LiberaRuntimeForUnrealEditor.Build.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/USAGE.txt`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaEditorTransport*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaEffectPackagePlayback.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEditorConnectionComponent.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEditorConnectionStatistics.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Components/LiberaEditorConnectionComponent.h`, `Plugins/Unity/Editor/Preview/**`, `Plugins/Unity/Runtime/Interop/LiberaFxNativePreview.cs`, `Plugins/Unity/Runtime/Interop/LiberaFxPreviewClient.cs`, `Plugins/Unity/Editor/LiberaFx.Unity.Editor.asmdef`, `Plugins/Unity/Runtime/Interop/LiberaFxPreparedRuntime.cs`, `Tests/PreviewProtocolTests*.cs`, `Plugins/Unity/Editor/Tests/Live/LiberaFxWssPreviewVerification.cs`, `Plugins/Godot/liberafx_package_preview.gd`, `Tests/CompiledPreviewProtocolTests.cs`, `Tests/PreviewTelemetryTests.cs`, `Tests/PreviewStatisticsTests.cs`, `Tests/PreviewAcknowledgementTests.cs`, `Tests/PreviewSignalSendTests.cs`, `Tests/ViewerDiscovery*Tests.cs`, `Tests/GodotPackagePreviewTests.cs`, `Tests/LocalPreviewMcpClient.cs`, `Core/tests/Live/LivePreviewTests.cpp`, `Core/tests/Live/LivePackageTests.cpp`, `Core/tests/Live/PreviewInvitationTests.cpp`, `Core/tests/Host/PreparedExecutionTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEditorPreviewSessionTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEffectPlacementTests.cpp`, `Plugins/Godot/Tests/package_preview_smoke.gd`, `Plugins/Godot/Tests/godot_wss_editor_send_smoke.gd`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaPreviewMotionTests.cpp`, `Plugins/Godot/src/Live/LiberaFxGodotPreviewDiscovery.*`, `Plugins/Godot/Tests/liberafx_editor_preview_test.gd`, `Tests/GodotEditorPreviewTests.cs`, `Plugins/Unity/Editor/Tests/Live/LiberaFxPreviewDiscoveryVerification.cs`, `Plugins/Unity/Editor/Tests/Live/LiberaFxScenePreviewVerification.cs`
 - Translations: `Connections.*`, `PreviewAcknowledgement.*`
 
@@ -2230,6 +2247,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `FixedStep` | `lifecycle-signals` |
 | `Fluid` | `fluid-2d` |
 | `Fluid3D` | `fluid-3d` |
+| `FluidPictures` | `fluid-pictures` |
 | `GameTags` | `game-tags` |
 | `GlobalGameIo` | `global-game-io` |
 | `Goal` | `particle-goal` |

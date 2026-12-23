@@ -37,6 +37,21 @@ public sealed class PictureSequenceWriter
         _sources.Add(source);
     }
 
+    /// <summary>Refuses a folder that <see cref="Write"/> would refuse, before the long work of drawing. Leaves nothing there.</summary>
+    public void CheckFolder(string folder, bool replace)
+    {
+        var (name, files) = Names();
+        using var _ = new PictureSequenceFiles(folder, name, files, replace);
+    }
+
+    private (string Name, string[] Files) Names()
+    {
+        var name = PictureSequenceFiles.SafeName(_settings.Name);
+        var (columns, rows) = _settings.Layout();
+        return (name, _settings.Output == PictureOutput.Sheet ? [$"{name}_{columns}x{rows}.png"]
+            : Enumerable.Range(0, _settings.Frames).Select(index => $"{name}_{index:0000}.png").ToArray());
+    }
+
     /// <summary>
     /// Writes the files into <paramref name="folder"/>. An error or a cancel leaves the folder as it was. With
     /// <paramref name="replace"/> the files of the earlier sequence of the same name go away, and never another file.
@@ -47,17 +62,16 @@ public sealed class PictureSequenceWriter
         if (_sources.Count != _settings.SourceFrames)
             throw new InvalidOperationException($"{_sources.Count} of {_settings.SourceFrames} pictures are there.");
         cancellation.ThrowIfCancellationRequested();
-        var name = PictureSequenceFiles.SafeName(_settings.Name);
         var (columns, rows) = _settings.Layout();
         var sheet = _settings.Output == PictureOutput.Sheet;
-        var files = sheet ? [$"{name}_{columns}x{rows}.png"]
-            : Enumerable.Range(0, _settings.Frames).Select(index => $"{name}_{index:0000}.png").ToArray();
+        var (name, files) = Names();
         var brightness = Brightness();
         var description = new PictureSequenceDescription
         {
             Output = _settings.Output, Width = _settings.Width, Height = _settings.Height, Frames = _settings.Frames,
             Columns = columns, Rows = rows, FramesPerSecond = _settings.FramesPerSecond, Loop = _settings.Loop,
-            Alpha = _settings.Alpha, Brightness = brightness, Files = files
+            Alpha = _settings.Alpha, Brightness = brightness, Files = files,
+            WidthMetres = _settings.WidthMetres, HeightMetres = _settings.HeightMetres
         };
         using var output = new PictureSequenceFiles(folder, name, files, replace);
 

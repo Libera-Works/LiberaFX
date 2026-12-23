@@ -60,6 +60,35 @@ What the engine does, the same in each:
 The editor puts the time above each picture and makes the sheet. `compare` puts the pictures of the previous call above the
 new ones when size, times, seed, background and camera are the same, so one sheet shows before and after.
 
+## A sequence of pictures (#400)
+
+For a fluid written as pictures (`fluid-images.md`) the same request has a second form. An engine that can do it says
+`previewPictureSequence` in its hello.
+
+```json
+{"type": "preview_pictures", "requestId": "<guid>", "format": "rgb16f", "package": "<base64 of zlib>", "packageBytes": 81234,
+ "steps": [0, 2, 4], "width": 256, "height": 256, "seed": 1,
+ "view": {"center": [0.5, 0.5, 0.5], "forward": [0, 0, 1], "up": [0, 1, 0], "width": 1, "height": 1, "depth": 1}}
+```
+
+- `package`: the effect to draw comes with the request. The one on show stays. Together at most 1 MiB.
+- `steps`: whole steps of 1/60 s from the start, rising, up to 4,200. There is no limit on their number.
+- `view`: a box in effect space, seen without perspective. The camera stands in front of it.
+
+Each picture is drawn twice, before black and before white. It comes as one or more messages, in order, each with some of its rows:
+
+```json
+{"type": "preview_pictures_part", "requestId": "<guid>", "operation": "pictureSequence", "index": 0, "row": 0, "rows": 213,
+ "black": "<base64 of zlib>", "white": "<base64 of zlib>"}
+```
+
+- Three half floats for each pixel, linear light, not cut at 1. The editor takes the light from the black picture and the cover from
+  the difference, so an engine needs no rule for the alpha of its target.
+- The last message is a `preview_pictures_result` with `operation` `pictureSequence`, the number of `pictures`, and `error`.
+- `{"type": "preview_pictures_cancel", "requestId": "<guid>"}` stops the engine. No result follows. The editor sends it after a cancel,
+  after a broken message, and when nothing has come for 90 seconds.
+- The engine waits while the connection is full, so a slow editor never loses a picture.
+
 ## Engines
 
 Godot first (`liberafx_preview_pictures.gd`). Unreal and Unity follow with the same contract; until then the tool says that the

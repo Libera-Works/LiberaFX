@@ -986,6 +986,12 @@ and refreshes the graph context before the next shared message.
   explosion; `compare: true` puts the pictures of the call before above the new
   ones. `ended` tells which pictures are after the end. Grey shows black smoke,
   which a dark background hides. Not every engine can do it: the call says so.
+- **A fluid as pictures** (#400): `libera_fluid_pictures` (`nodeId` of a Fluid 2D or
+  Fluid 3D outside Spawnable Groups) writes one PNG sheet or one PNG per frame, with
+  transparency, so that a light sprite can take the place of a heavy fluid. A
+  connected engine draws the fluid alone. `start` skips the time in which the box
+  fills; `loop` only for a fluid that keeps going. Multiply the sprite's color by the
+  returned `brightness` and make it `widthMetres` x `heightMetres` large.
 - **Fixed Step** (#147, effect root only, off by default): `libera_fixed_step`
   reads it, or sets `rate` 0 / 30 / 60 / 120 Hz and `maxSteps` 1-16 (default 4),
   undoable. On: the whole simulation (CPU particles, topologies, constraints, World

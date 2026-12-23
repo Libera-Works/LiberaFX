@@ -192,6 +192,21 @@ Turn on the fluid node's **Write to World Field** and give it tags with **Tags**
 
 While Write to World Field is off, or no Field collects the fluid, this costs nothing.
 
+## Write a fluid as pictures {#pictures}
+
+A fluid can become a sheet of pictures that an ordinary sprite plays. The sprite costs almost nothing, and always shows the same motion.
+
+1. Connect the **Godot** editor (Forward+ or Mobile). Unity and Unreal cannot draw the pictures yet.
+2. Right-click the fluid's card and choose **Write pictures…**
+3. Choose the folder and press **Write**. By itself you get 2 seconds as 64 pictures of 256 × 256 pixels, on one sheet of 2048 × 2048.
+
+The engine draws this fluid alone, from the start of the effect. The files are PNG, and a small text file next to them (`.json`) holds the size, the speed and the brightness.
+
+* **Brightness**: a fire can be brighter than a picture can hold. The dialog then gives a number to multiply the sprite's color by.
+* **Start** skips the time in which the fluid fills its box. **Loop** blends the end into the start, for a fluid that keeps going.
+* The direction of the [light](#light) is fixed in the pictures. With the scene's light, one sun from above is used.
+* A fluid inside a **Spawnable Group** cannot be written. Copy it into the Local Field graph first.
+
 ## Memory and the first play
 
 Each playing fluid owns its grids, about 144 bytes per cell: 9 MiB for a 256 × 256 Fluid 2D, 36 MiB for a 64³ Fluid 3D. To avoid a hitch the first time a large fluid plays, the game can create the grids while loading and reuse them; see [Preallocate fluid grids](engine-integration.md#preallocate-fluid-grids). The platform profile's `fluidMemoryMiB` caps fluid grid memory; a fluid that does not fit does not start, and the rest of the effect keeps playing.

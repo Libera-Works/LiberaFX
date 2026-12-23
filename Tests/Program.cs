@@ -188,6 +188,12 @@ internal static class Program
             PictureSequenceTests.Run();
             return;
         }
+        if (args is ["--fluid-pictures"])
+        {
+            InitializeIsolatedUi();
+            FluidPicturesTests.Run();
+            return;
+        }
         if (args is ["--preview-pictures"])
         {
             InitializeIsolatedUi();

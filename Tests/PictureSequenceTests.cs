@@ -38,6 +38,9 @@ internal static class PictureSequenceTests
         Refused(start with { Frames = 513 }, "1 to 512");
         (start with { Output = PictureOutput.Files, Frames = 4096 }).Validate();
         Refused(start with { Width = 2048, Height = 2048 }, "do not fit");
+        Refused(start with { Output = PictureOutput.Files, Frames = 300, Width = 1024, Height = 1024 }, "Use fewer or smaller frames.");
+        Refused(start with { Output = PictureOutput.Files, Frames = 4096, Loop = true }, "or no loop");
+        Refused(start with { Output = PictureOutput.Files, Frames = 4096, Width = 2048, Height = 2048 }, "128.0 GiB");
         Refused(start with { Seconds = 0 }, "length");
         Refused(start with { Start = double.NaN }, "start");
         Refused(start with { Loop = true, Frames = 1 }, "at least 2");
@@ -192,7 +195,7 @@ internal static class PictureSequenceTests
     }
 
     // Read here and not with a bitmap: a bitmap multiplies by the alpha and loses the colour of empty pixels.
-    private static (int Width, int Height, byte[] Pixels) Decode(byte[] png)
+    internal static (int Width, int Height, byte[] Pixels) Decode(byte[] png)
     {
         Require(png.AsSpan(1, 3).SequenceEqual("PNG"u8), "A PNG file.");
         int width = 0, height = 0;

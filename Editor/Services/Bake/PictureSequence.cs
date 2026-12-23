@@ -12,6 +12,8 @@ public sealed record PictureSequenceSettings
 {
     public const int MinimumSize = 16, MaximumSize = 2048, MaximumSheet = 8192, MaximumSheetFrames = 512, MaximumFiles = 4096;
     public const double MaximumSeconds = 30;
+    /// <summary>All drawn pictures wait in memory as half floats until the brightness of the whole sequence is known.</summary>
+    public const long MaximumMemory = 2L * 1024 * 1024 * 1024;
 
     public string Name { get; init; } = "Fluid";
     public PictureOutput Output { get; init; } = PictureOutput.Sheet;
@@ -22,6 +24,9 @@ public sealed record PictureSequenceSettings
     public double Start { get; init; }
     public bool Loop { get; init; }
     public PictureAlpha Alpha { get; init; } = PictureAlpha.Straight;
+    /// <summary>The size of the drawn view in metres, only passed on to the description; 0 when it is not known.</summary>
+    public double WidthMetres { get; init; }
+    public double HeightMetres { get; init; }
 
     public double FramesPerSecond => Frames / Seconds;
 
@@ -59,6 +64,10 @@ public sealed record PictureSequenceSettings
         if ((long)columns * Width > MaximumSheet || (long)rows * Height > MaximumSheet)
             throw new ArgumentException($"{Frames} frames of {Width} x {Height} do not fit on a sheet of {MaximumSheet} x {MaximumSheet}. " +
                 "Use fewer or smaller frames, or one file for each frame.");
+        var memory = (long)SourceFrames * Width * Height * 8;
+        if (memory > MaximumMemory)
+            throw new ArgumentException($"{SourceFrames} drawn frames of {Width} x {Height} need {memory / (1024.0 * 1024 * 1024):0.0} GiB of memory; " +
+                $"at most {MaximumMemory / (1024 * 1024 * 1024)} GiB are used. Use fewer or smaller frames" + (Loop ? ", or no loop (it draws a quarter more)." : "."));
     }
 }
 
@@ -86,6 +95,9 @@ public sealed record PictureSequenceDescription
     public PictureAlpha Alpha { get; init; }
     /// <summary>Colours are sRGB. Their linear value times this is the light of the effect.</summary>
     public double Brightness { get; init; } = 1;
+    /// <summary>A sprite of this size stands where the drawn thing was; 0 when it is not known.</summary>
+    public double WidthMetres { get; init; }
+    public double HeightMetres { get; init; }
     public IReadOnlyList<string> Files { get; init; } = [];
 
     public byte[] Serialize() => JsonSerializer.SerializeToUtf8Bytes(this, Json);

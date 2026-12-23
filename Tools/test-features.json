@@ -145,6 +145,7 @@
     "Field": "local-field",
     "Fluid": "fluid-2d",
     "Fluid3D": "fluid-3d",
+    "FluidPictures": "fluid-pictures",
     "Goal": "particle-goal",
     "Gpu": "gpu-particles",
     "History": "graph-editor",
@@ -2939,6 +2940,34 @@
         "unreal": ["Libera.Runtime.Spawnable.Fluid3DSamples"],
         "godot": ["fluid_3d_samples_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFluid3DVerification.Run"]
+      }
+    },
+    {
+      "id": "fluid-pictures",
+      "title": "Fluid pictures",
+      "group": "fields",
+      "summary": "Writes a Fluid 3D, drawn alone by the connected engine, as PNG files or one sheet of tiles (#400).",
+      "paths": [
+        "Editor/Services/Preview/PreviewAssetStore.PictureSequence.cs",
+        "Editor/Services/Bake/FluidPictures.cs",
+        "Editor/Services/Bake/PictureSequence.cs",
+        "Editor/Services/Bake/PictureSequenceWriter.cs",
+        "Editor/Services/Mcp/FluidPicturesMcpTools.cs",
+        "Editor/Views/Windows/FluidPicturesWindow.cs",
+        "Plugins/Godot/liberafx_preview_pictures.gd",
+        "Plugins/Godot/Tests/fluid_pictures_smoke.gd",
+        "Tests/FluidPicturesTests.cs",
+        "Tests/PictureSequenceTests.cs",
+        "docs/design/fluid-images.md"
+      ],
+      "dependsOn": ["fluid-3d", "live-preview"],
+      "tests": {
+        "dotnet": ["--fluid-pictures", "--picture-sequence"],
+        "godot": ["fluid_pictures_smoke"]
+      },
+      "smoke": {
+        "dotnet": ["--fluid-pictures"],
+        "godot": ["fluid_pictures_smoke"]
       }
     },
     {

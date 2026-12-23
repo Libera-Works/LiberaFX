@@ -1,7 +1,7 @@
 # A fluid as pictures (#400)
 
-Status: design (2026-12-23). Section 9 was decided by recommendation; the user has not confirmed it yet. Built: the writer of the files (section 6), without anything that
-calls it yet. The rest follows the lit smoke (#349).
+Status: design (2026-12-23). Section 9 was decided by recommendation and in part shown to the user on 2026-12-23, no objection. Built: the writer of the files (section 6), and
+the pictures from Godot with the window and MCP (section 3). Unity, Unreal and the way to the sprite (section 7) are open.
 
 A fluid that looks right can be written out as pictures that follow each other: one PNG for each frame, or one sheet with all
 frames as tiles. The sheet plays on an ordinary sprite, so a heavy fluid becomes a light effect.
@@ -9,7 +9,8 @@ frames as tiles. The sheet plays on an ordinary sprite, so a heavy fluid becomes
 ## 1. What the user does
 
 1. Right-click the fluid's card (on the Local Field screen, in the Local Field graph) and choose **Write pictures...**
-2. Look at the small preview, change what is needed, press **Write**. A bar shows the progress; **Cancel** leaves no file.
+2. Change what is needed, press **Write**. A bar shows the progress; **Cancel** leaves no file. (A small preview in the window is
+   not built.)
 3. Press **Make a sprite of it**: a CPU Particle with one sprite, the sheet, its frames and Frame blending, ready to play.
 
 | Setting | At first | Range |
@@ -20,7 +21,7 @@ frames as tiles. The sheet plays on an ordinary sprite, so a heavy fluid becomes
 | Length | 2 s | more than 0, up to 30 s |
 | Start | 0 s | 0 to 30 s: skips the time in which the fluid fills |
 | Loop | Off | Off / Soft |
-| Look from | Front | Front, side, top, or as the preview looks now |
+| Look from | Front | Front, side, top. A Fluid 2D has one side only. "As the preview looks now" is not built: the editor does not know the engine's camera |
 | Alpha (folded) | Straight | Straight / Premultiplied |
 
 The frame rate is frames divided by length and is only shown (64 in 2 s = 32 a second). Two settings that give a third would
@@ -57,21 +58,26 @@ writer (section 6), which does not know who drew.
 
 `preview_pictures` grows; no second request type:
 
-- `format: "rgba16f"`: linear light, premultiplied, not cut at 1, zlib over half floats. Needed for bright fire and for alpha.
-- `transparent: true`: two draws of the same step, one before black and one before white. Colour = the black picture. Alpha =
-  1 - (white - black). This is right for every blend mode, and no engine has to say what it leaves in the alpha of its target.
+- `format: "rgb16f"`: linear light, not cut at 1, zlib over half floats. Needed for bright fire and for alpha.
+- Two draws of the same step, one before black and one before white; the engine sends both. The editor makes colour = the black
+  picture and alpha = 1 - (white - black). This is right for every blend mode, and no engine has to say what it leaves in the alpha
+  of its target.
 - `view`: an orthographic box in place of `camera`. *Front* is exactly the front of the fluid's box, so a sprite as wide and high
   as the box lies exactly where the fluid was. The volume shader draws orthographic views already (`fluid-3d.md` section 5).
-- The reply comes in one message for each picture, in order. The limit of 16 times belongs to one contact sheet, not to this.
-  That gives the progress, keeps each message under 1 MiB (256 x 256 is 512 KiB before zlib; a larger picture is cut into
-  strips) and makes Cancel simple: a cancel message, or the end of the connection, stops the engine before the next picture.
+- The reply comes picture by picture, in order. The limit of 16 times belongs to one contact sheet, not to this.
+  That gives the progress, keeps each message under 1 MiB (a picture is cut into strips of rows) and makes Cancel simple: a cancel message, or the end of the connection, stops the engine before the next picture.
 - The fluid runs once from time 0 to the end; pictures are taken on the way. Times are rounded to 1/60 s as before.
 
 **Only the fluid is in the picture.** The editor sends a copy of the effect in which nothing but this fluid is drawn. Everything
-still runs, so wind from other cards still pushes it. The user's effect is not changed.
+still runs, so wind from other cards still pushes it. The user's effect is not changed. `preview-pictures.md` has the messages.
+
+**The fluid's Draw Matrix is left out**, so the editor knows where the box stands. The simulation does not change by that, with one
+exception: World Field forces push where the box is. If the fluid has such forces and more in its Draw
+Matrix than the Owner Matrix, the result says that the wind at the effect's origin was used. A fluid inside a Spawnable Group is refused: many of it can play at once.
 
 **Light.** With the light of #349 the direction of the light is fixed in the pictures. The pictures use the fluid's *own light* if
-the card has one, and otherwise the light of the preview pictures' world. The dialog says so in one line.
+the card has one, and otherwise the light of the preview pictures' world. The dialog says so in one line. The two lit samples stand in
+a Spawnable Group, so their fluid has to be copied into the Local Field graph first.
 
 The exposure of the camera is not in the pictures (no tone curve, exposure 1).
 
@@ -123,7 +129,8 @@ going". Start should then skip the time in which the fluid fills.
 - **The sprite.** The description gives the `SpriteAnimationData` for the sheet: cells, frames, rate, loop.
 
 All frames are kept as half floats until the brightness is known: 64 frames of 256 x 256 take 32 MiB, 512 frames of 362 x 362 on
-the largest sheet 512 MiB.
+the largest sheet 512 MiB. More than 2 GiB is refused before anything is drawn, with a sentence that says what to lower: 256 files
+of 1024 x 1024 are the most at that size.
 
 ## 7. From the file to the sprite
 
@@ -149,11 +156,11 @@ sprite over the same background, compared; a loop played over its seam.
 
 ## 9. Questions and decisions
 
-Decided on 2026-12-23 **by the recommendation, by the coordinator, while the user was away**. They are not the user's words: the user
-sees the list later and may change them.
+Decided on 2026-12-23 by the recommendation, by the coordinator. The last column says which of them were **shown to the user on
+2026-12-23, no objection**. The others the user has not seen; they stay decided by recommendation. All can still change.
 
-| # | Question | Decision for now (= the recommendation) |
-|---|---|---|
-| 1 | Should the connected engine draw the pictures, or the editor by itself without an engine? | The engine: it can do both fluids and shows the same as the preview. An engine must then be connected |
-| 2 | Fire is brighter than a PNG can hold. Is a PNG plus one brightness number enough, or is EXR needed from the start? | PNG plus the number. LIBERA's sprite sets it by itself. EXR later, if another program needs it |
-| 3 | Are 64 frames of 256 x 256 in 2 seconds, on one sheet of 2048 x 2048, a good start? | Yes. It takes 16 MiB in the engine, or 4 MiB compressed |
+| # | Question | Decision for now (= the recommendation) | State |
+|---|---|---|---|
+| 1 | Should the connected engine draw the pictures, or the editor by itself without an engine? | The engine: it can do both fluids and shows the same as the preview. An engine must then be connected | Shown to the user on 2026-12-23, no objection |
+| 2 | Fire is brighter than a PNG can hold. Is a PNG plus one brightness number enough, or is EXR needed from the start? | PNG plus the number. LIBERA's sprite sets it by itself. EXR later, if another program needs it | By recommendation |
+| 3 | Are 64 frames of 256 x 256 in 2 seconds, on one sheet of 2048 x 2048, a good start? | Yes. It takes 16 MiB in the engine, or 4 MiB compressed | Shown to the user on 2026-12-23, no objection |

@@ -72,6 +72,13 @@
       "Godot": {"is": "yes", "check": "godot:preview_pictures_smoke"}
     },
     {
+      "en": "[A fluid written as pictures](mcp-guide.md): **Write pictures…** on a fluid card, `libera_fluid_pictures`",
+      "ja": "[流体を絵に書き出す](mcp-guide.md)：流体カードの **絵に書き出す…**、`libera_fluid_pictures`",
+      "Unreal": {"is": "no", "from": "code"},
+      "Unity": {"is": "no", "from": "code"},
+      "Godot": {"is": "yes", "check": "godot:fluid_pictures_smoke"}
+    },
+    {
       "en": "[Quality and LOD](quality-lod.md): each camera draws its own LOD band",
       "ja": "[品質とLOD](quality-lod.md)：カメラごとに自分のLOD帯で描画",
       "Unreal": {"is": "limited", "check": "unreal:Libera.Runtime.LodViews"},

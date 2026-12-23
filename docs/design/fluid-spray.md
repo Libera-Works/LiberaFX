@@ -1,6 +1,6 @@
 # Spray and foam on fluid water (#399)
 
-Status: design (2026-12-23). Section 8 was decided by recommendation; the user has not confirmed it yet. Nothing is built. It follows the lit smoke (#349).
+Status: design (2026-12-23). Section 8 was decided by recommendation and in part shown to the user on 2026-12-23, no objection. Nothing is built. It follows the lit smoke (#349).
 
 The water of a Fluid 3D lives in a grid, so nothing smaller than a cell leaves the surface. Spray and foam are ordinary GPU
 particles that are born where the surface moves strongly. The water itself does not change.
@@ -128,11 +128,11 @@ To look at first in step 1, because the design only supposes it:
 
 ## 8. Questions and decisions
 
-Decided on 2026-12-23 **by the recommendation, by the coordinator, while the user was away**. They are not the user's words: the user
-sees the list later and may change them. The numbers go on from `fluid-images.md`.
+Decided on 2026-12-23 by the recommendation, by the coordinator. The last column says which of them were **shown to the user on
+2026-12-23, no objection**. The others the user has not seen; they stay decided by recommendation. All can still change. The numbers go on from `fluid-images.md`.
 
-| # | Question | Decision for now (= the recommendation) |
-|---|---|---|
-| 4 | Is a right click on the water, **Add spray**, that makes the card and the particle in one go, the right way in? | Yes. The two cards stay visible and can be changed |
-| 5 | Spray first and foam as the next step, or both at once? | Spray first. Foam uses the same path, but how it looks has to be tried |
-| 6 | GPU particles only, and Fluid 3D only, at first? | Yes. There are many drops, and the CPU would see them late |
+| # | Question | Decision for now (= the recommendation) | State |
+|---|---|---|---|
+| 4 | Is a right click on the water, **Add spray**, that makes the card and the particle in one go, the right way in? | Yes. The two cards stay visible and can be changed | Shown to the user on 2026-12-23, no objection |
+| 5 | Spray first and foam as the next step, or both at once? | Spray first. Foam uses the same path, but how it looks has to be tried | Shown to the user on 2026-12-23, no objection |
+| 6 | GPU particles only, and Fluid 3D only, at first? | Yes. There are many drops, and the CPU would see them late | By recommendation |

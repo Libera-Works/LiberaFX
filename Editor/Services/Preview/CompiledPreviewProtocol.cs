@@ -25,7 +25,7 @@ public static class CompiledPreviewProtocol
             if (json.RootElement.ValueKind != JsonValueKind.Object ||
                 !json.RootElement.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String ||
                 type.GetString() is not ("asset_catalog" or "asset_details" or "asset_thumbnail" or "asset_mesh" or
-                    "preview_pictures" or
+                    "preview_pictures" or "preview_pictures_cancel" or
                     "resource_identity_project" or "resource_identity_probe" or "resource_identity_schema" or
                     "resource_identity_deliver" or
                     "reconnect" or "parameter_delta"))

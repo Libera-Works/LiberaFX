@@ -46,6 +46,9 @@ public sealed partial class GraphWorkspaceViewModel
         return png;
     }
 
+    /// <summary>#400: where the pictures of a fluid go at first; null until the project is saved.</summary>
+    public string? PictureFolder() => _document.ProjectAssetRootFolder();
+
     private string? ProjectAssetRootFolder() =>
         Services.Project.ProjectAssetRoot.FromProjectFileKey(ProjectFileKey) is { } project ? Path.Combine(project, "Baked") : null;
 
