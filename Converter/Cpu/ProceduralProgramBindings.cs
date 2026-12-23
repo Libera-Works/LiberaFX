@@ -89,10 +89,10 @@ internal static class ProceduralProgramBindings
             {
                 slot, producerNodeId = Source(node, "texture" + slot, "ProceduralTexture", nodes, incoming, scopes)
             }).Where(t => t.producerNodeId is not null).ToArray() : [];
-            if (kind == "ProceduralMaterial" && recipe.Operations.Any(op => ProceduralResourceSchema.SamplesTexture(op.Kind) &&
-                !textures.Any(t => t.slot == (int)op.Values[0])))
+            if (kind == "ProceduralMaterial" && recipe.Operations.FirstOrDefault(op => ProceduralResourceSchema.SamplesTexture(op.Kind) &&
+                !textures.Any(t => t.slot == (int)op.Values[0])) is { } unwired)
             {
-                throw new InvalidDataException("Procedural Material samples an unconnected texture slot.");
+                throw new InvalidDataException($"Procedural Material '{node.Name}' ({node.Id}) samples texture {(int)unwired.Values[0]}, but no Procedural Texture is wired to its pin texture{(int)unwired.Values[0]}.");
             }
             var definition = Convert.ToBase64String(program?.Encode(kind, recipe) ?? ProceduralDefinitionWriter.EncodeModel(recipe, node, incoming));
             var pointSets = kind == "ProceduralModel" ? PointSets(recipe) : [];

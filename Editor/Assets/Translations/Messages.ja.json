@@ -61,6 +61,8 @@
   "Messages.NodesConnected": "{0} を {1} に接続しました。",
   "Messages.ConnectionFailed": "接続を作成できませんでした。",
   "Messages.ConnectionRemoved": "接続を削除しました。",
+  "Messages.OuterWiresRemoved": "ピンがなくなったため、このグラフの外の線も外れました：{0}。元に戻すと、線も戻ります。",
+  "Messages.MaterialTextureUnwired": "{0} はテクスチャ {1} を読みますが、ピン「Texture {1}」に何もつながっていません。Procedural Texture をつなぐか、中の Texture Sample を消してください。",
   "Messages.PendingConnectionDeleted": "接続元のノードが削除されたため、保留中の接続をキャンセルしました。",
   "Messages.UnknownEnumValue": "不明（{0}）",
   "Messages.EnterValidNumber": "有効な数値を入力してください。",

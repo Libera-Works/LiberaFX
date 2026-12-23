@@ -32,6 +32,7 @@ internal static class McpToolContractTests
             await WrongArguments(client);
             await RightArguments(client);
             await RefusedEdits(client);
+            await WireLostOutside(client);
         }
         finally
         {
@@ -125,6 +126,40 @@ internal static class McpToolContractTests
         await Refused(client, "libera_graph_delete_node", new { nodeId = declaration }, "Named Reroute 'Colours' is still read by 1 usage nodes: " + usage);
         await client.CallAsync("libera_graph_delete_node", new { nodeId = usage });
         await client.CallAsync("libera_graph_delete_node", new { nodeId = declaration });
+    }
+
+    // Deleting the only sample of a texture inside a material removes the wire to it in the parent graph: the answer, the status and the compiler say so.
+    private static async Task WireLostOutside(LocalPreviewMcpClient client)
+    {
+        async Task<JsonElement> Call(string tool, object arguments) { using var answer = JsonDocument.Parse(await client.CallAsync(tool, arguments)); return answer.RootElement.Clone(); }
+        async Task<string> Create(string kind) => (await Call("libera_graph_create_node", new { kind })).GetProperty("id").GetString()!;
+        await client.CallAsync("libera_graph_apply_plan", new
+        {
+            nodes = new object[] { new { key = "t", kind = "ProceduralTexture", name = "Flame picture" }, new { key = "m", kind = "ProceduralMaterial", name = "Flame look" },
+                new { key = "o", kind = "OwnerMatrix", name = "Place" }, new { key = "d", kind = "DirectDraw", name = "Draw" } },
+            connections = new object[] { new { sourceKey = "o", targetKey = "d", targetPortId = "drawMatrix" } }, layout = "flow"
+        });
+        var nodes = (await Call("libera_graph_read", new { })).GetProperty("nodes").EnumerateArray().ToArray();
+        string Id(string name) => nodes.Last(node => node.GetProperty("name").GetString() == name).GetProperty("id").GetString()!;
+        var (texture, material, draw) = (Id("Flame picture"), Id("Flame look"), Id("Draw"));
+        await client.CallAsync("libera_graph_enter", new { nodeId = material });
+        var sample = await Create("ImageTextureSample");
+        await client.CallAsync("libera_graph_up", new { });
+        await client.CallAsync("libera_graph_connect_nodes", new { sourceId = texture, targetId = material, targetPortId = "texture0" });
+        var pin = (await Call("libera_graph_describe_node_ports", new { nodeId = draw })).GetProperty("inputPorts").EnumerateArray()
+            .First(port => port.GetProperty("name").GetString()!.Contains("Material", StringComparison.Ordinal)).GetProperty("id").GetString();
+        await client.CallAsync("libera_graph_connect_nodes", new { sourceId = material, targetId = draw, targetPortId = pin });
+        async Task<string> Problems() => (await Call("libera_graph_status", new { })).GetProperty("problems").GetRawText();
+        Require(!(await Problems()).Contains("Flame look samples", StringComparison.Ordinal), "A wired texture is no problem.");
+        await client.CallAsync("libera_graph_enter", new { nodeId = material });
+        var lost = (await Call("libera_graph_delete_node", new { nodeId = sample })).GetProperty("removedOuterWires");
+        Require(lost.GetArrayLength() == 1 && lost[0].GetProperty("sourceName").GetString() == "Flame picture" && lost[0].GetProperty("targetPortId").GetString() == "texture0",
+            "The answer names the wire that went in the parent graph: " + lost.GetRawText());
+        Require(!(await Call("libera_graph_delete_node", new { nodeId = await Create("ImageConstant") })).TryGetProperty("removedOuterWires", out _), "The next edit removed no wire outside.");
+        await Create("ImageTextureSample");
+        await client.CallAsync("libera_graph_up", new { });
+        var problems = await Problems();
+        Require(problems.Contains("Flame look samples texture 0", StringComparison.Ordinal), "The status names the material without a texture: " + problems);
     }
 
     private static async Task Refused(LocalPreviewMcpClient client, string tool, object arguments, params string[] reasons)

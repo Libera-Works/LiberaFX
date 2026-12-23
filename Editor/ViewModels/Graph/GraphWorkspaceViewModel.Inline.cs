@@ -98,6 +98,7 @@ public sealed partial class GraphWorkspaceViewModel
         Dispatcher.UIThread.VerifyAccess();
         _document.CreateSnapshot();
         EnsurePathEditable(containingInstanceValue);
+        if (command is not ReplaceGraphSnapshotCommand) LostOuterWires = [];
         _history.Execute(new InlineGraphEditCommand(command, () =>
         {
             var before = _document._rootSnapshot;
@@ -134,6 +135,8 @@ public sealed partial class GraphWorkspaceViewModel
                 throw;
             }
         }));
+        if (LostOuterWires.Count > 0)
+            SetConnectionStatus("Messages.OuterWiresRemoved", string.Join(", ", LostOuterWires.Select(wire => $"{wire.SourceName} → {wire.TargetName} · {wire.TargetPortId}")));
     }
 
     public GraphWorkspaceViewModel OpenInlineGraph(GraphNodeViewModel node)

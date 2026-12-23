@@ -131,6 +131,7 @@ public sealed partial class GraphWorkspaceViewModel
     // they do for an edit in the stack.
     private GraphSnapshot DropLostPins(GraphSnapshot document)
     {
+        LostOuterWires = [];
         var graph = document;
         for (var depth = 0; depth < _graphPath.Count; depth++)
         {
@@ -140,6 +141,8 @@ public sealed partial class GraphWorkspaceViewModel
                 var pins = GraphNodeViewModel.EffectiveDefinition(GraphNodeDefinition.Find(owner.Kind)!, owner.Parameters, child)
                     .InputPorts!.Select(port => port.Id).ToHashSet(StringComparer.Ordinal);
                 var kept = graph.Connections.Where(edge => edge.TargetNodeId != owner.Id || edge.TargetPortId is { } port && pins.Contains(port)).ToArray();
+                LostOuterWires = graph.Connections.Except(kept).Select(edge => new LostOuterWire(edge.SourceNodeId,
+                    graph.Nodes.FirstOrDefault(node => node.Id == edge.SourceNodeId)?.Name ?? "", edge.SourcePortId, owner.Id, owner.Name, edge.TargetPortId)).ToArray();
                 return kept.Length == graph.Connections.Count ? document
                     : ReplaceGraph(document, _graphPath.Take(depth).ToArray(), 0, graph with { Connections = kept });
             }
@@ -147,6 +150,19 @@ public sealed partial class GraphWorkspaceViewModel
         }
         return document;
     }
+
+    internal sealed record LostOuterWire(Guid SourceId, string SourceName, string? SourcePortId, Guid TargetId, string TargetName, string? TargetPortId);
+
+    /// <summary>The wires outside this graph that the last edit removed, because their pin on the owner is gone. Undo brings them back.</summary>
+    internal IReadOnlyList<LostOuterWire> LostOuterWires { get; private set; } = [];
+
+    // A material that samples a texture slot without a wire does not compile, once something uses the material.
+    private IEnumerable<(Guid NodeId, string Message)> UnwiredTextureProblems() =>
+        from node in Nodes
+        where ProceduralResourceSchema.Name(node.Definition.Kind) == "ProceduralMaterial" && Connections.Any(edge => edge.Source == node)
+        from port in node.Definition.InputPorts ?? []
+        where port.Id is "texture0" or "texture1" or "texture2" or "texture3" && !Connections.Any(edge => edge.Target == node && edge.TargetPortId == port.Id)
+        select (node.Id, LocalizationService.Shared.Get("Messages.MaterialTextureUnwired", node.Name, port.Id[7..]));
 
     internal sealed record CardPictures(GraphNodeSnapshot Owner, IReadOnlyList<GraphNodeSnapshot?> Textures, IReadOnlyList<GraphConnectionSnapshot> Around);
 

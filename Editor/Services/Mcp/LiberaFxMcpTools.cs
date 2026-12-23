@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Avalonia.Threading;
 using LiberaFx.Models.Graph;
@@ -548,8 +549,17 @@ public sealed partial class LiberaFxMcpTools
             try { graph.SetParameter(node, parameterId, value); }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or InvalidDataException)
             { throw new McpException(ex.Message); }
-            return SerializeNode(graph, node.Id);
+            return WithLostWires(graph, SerializeNode(graph, node.Id));
         });
+
+    // An edit inside a material, texture or model can take a pin away from the owner; the wire to it goes too, in a graph that the caller does not see.
+    private static string WithLostWires(GraphWorkspaceViewModel graph, string answer)
+    {
+        if (graph.LostOuterWires.Count == 0) return answer;
+        var result = JsonNode.Parse(answer)!.AsObject();
+        result["removedOuterWires"] = JsonSerializer.SerializeToNode(graph.LostOuterWires, JsonOptions);
+        return result.ToJsonString(JsonOptions);
+    }
 
     [McpServerTool(Name = "libera_graph_expose_parameter", Destructive = false, OpenWorld = false)]
     [Description("Expose a direct child node parameter on its containing group. The active graph must be inside an editable group. Uses the same validation and undo history as the inspector.")]
@@ -659,7 +669,7 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_delete_node", OpenWorld = false)]
-    [Description("Delete a node and its connections from the active graph. A Named Reroute Declaration is refused while usages read it.")]
+    [Description("Delete a node and its connections from the active graph. A Named Reroute Declaration is refused while usages read it. Inside a material, texture or model, a pin of the owner can go with the node: removedOuterWires then lists the wires that went with it in the parent graph.")]
     public static async Task<string> DeleteNode(
         ActiveGraphProvider activeGraph,
         [Description("Node ID.")] string nodeId) =>
@@ -672,7 +682,7 @@ public sealed partial class LiberaFxMcpTools
                 graph.Nodes.Where(other => other.IsNamedRerouteUsage && GraphWorkspaceViewModel.GetNamedRerouteName(other) == name).ToArray() is { Length: > 0 } usages)
                 throw new McpException($"Named Reroute '{name}' is still read by {usages.Length} usage nodes: {string.Join(", ", usages.Select(usage => usage.Id))}. Delete them first.");
             graph.DeleteNode(node);
-            return JsonSerializer.Serialize(new { deletedNodeId = id }, JsonOptions);
+            return WithLostWires(graph, JsonSerializer.Serialize(new { deletedNodeId = id }, JsonOptions));
         });
 
     [McpServerTool(Name = "libera_graph_apply_plan", Destructive = false, OpenWorld = false)]
