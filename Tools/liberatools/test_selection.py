@@ -26,11 +26,12 @@ class Globs:
 
     def __init__(self, globs: list[str] | None):
         pieces = {'**/': '(?:.*/)?', '**': '.*', '*': '[^/]*', '?': '[^/]'}
-        self.patterns = [re.compile(''.join(pieces.get(part) or re.escape(part) for part in re.split(r'(\*\*/|\*\*|\*|\?)', glob)), re.IGNORECASE)
-                         for glob in globs or []]
+        # One pattern for all: the feature graph has thousands of globs, and --check asks each of them about thousands of files.
+        self.pattern = re.compile('|'.join(''.join(pieces.get(part) or re.escape(part) for part in re.split(r'(\*\*/|\*\*|\*|\?)', glob))
+                                           for glob in globs), re.IGNORECASE) if globs else None
 
     def match(self, path: str) -> bool:
-        return any(pattern.fullmatch(path) for pattern in self.patterns)
+        return bool(self.pattern and self.pattern.fullmatch(path))
 
 
 def unique(items: Iterable[str]) -> list[str]:
