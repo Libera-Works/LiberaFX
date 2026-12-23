@@ -1,5 +1,5 @@
 """Checks the published editor and converter of a desktop package (#333): self-contained, compiled ahead of time into one composite
-ReadyToRun image each, and without the debug symbols of third-party libraries.
+ReadyToRun image each, and without the debug symbols of third-party libraries. The editor also has the sample node pack (#329).
 
   python Tools/Check-DesktopPackage.py out/Editor out/Converter
   python Tools/Check-DesktopPackage.py "LIBERA FX.app/Contents/MacOS" Converter"""
@@ -13,6 +13,8 @@ from liberatools import files, package_checks, packaging
 def check(folders: list[Path]) -> None:
     for folder in folders:
         print(package_checks.check_published_program(folder))
+        if (folder / 'LiberaFx.runtimeconfig.json').is_file():   # the editor; the converter has no samples
+            print(package_checks.check_samples(folder, Path(__file__).resolve().parents[1]))
 
 
 def main() -> int:

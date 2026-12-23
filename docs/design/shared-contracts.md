@@ -545,7 +545,7 @@ editor refuse it in every place that a CPU computes, whatever `places` of its no
 | P2 | Move today's built-ins into the pack: the `GpuOperationRegistry` data → `operators.json`; Goal, Collide, Scalability, Decompose, CurveLut and the resource operators → handlers; the node-kind switches (`GpuRenderGraph.cs`; `EffectLengthMeasurement.cs`, since #290 `GpuLifetimeBound.cs`) → lookups. Instruction numbers do not change. **Data and lookups are done (#318, #319)**: the lookups go by `GpuOp` and node kind, which the generator ties to the full names, so nothing looks up a string per operator. Handlers are left | one run per engine (packets must be identical: compare the regenerated fixtures byte for byte first) |
 | P3 | Project interpreter variants: `.lsl` composition, numbering from 1024, the table hash in packets and the engine check, engine output folders | yes, three engines |
 | P4 | CPU twins: `cpu: "graph"` in Converter/Cpu, `cpu/` C++ through the custom node ABI, "GPU only" in the editor preview | yes |
-| P5 | A sample project pack, `docs/extension-sdk.txt`, a site page (EN and JA), MCP descriptions, operator skill | no |
+| P5 | A sample project pack, `docs/extension-sdk.txt`, a site page (EN and JA), MCP descriptions, operator skill. **Done (#329)**: `Samples/NodePack.Studio`, `docs/site/node-packs.md`; the sample has no DLL yet | no |
 
 - The order is the one of the small issues: the built-ins' data and lookups first (#318, #319), then the contract (#320).
   #326 tries one project shader operator in one engine before the other two are planned.

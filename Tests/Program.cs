@@ -378,6 +378,13 @@ internal static class Program
             NodePackCpuTests.Run();
             return;
         }
+        if (args is ["--node-pack-sample"] or ["--node-pack-sample", _])
+        {
+            InitializeIsolatedUi();
+            if (args.Length > 1) NodePackSampleTests.Write(args[1]);
+            else NodePackSampleTests.Run();
+            return;
+        }
         if (args is ["--project-shader-timing-fixtures", var projectShaderBenchmark])
         {
             InitializeIsolatedUi();

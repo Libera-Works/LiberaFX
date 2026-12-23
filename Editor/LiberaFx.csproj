@@ -61,6 +61,8 @@
     <!-- #222: About > Licenses shows the third-party notices of this editor (generated: python Tools/Write-ThirdPartyNotices.py). -->
     <None Include="..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\Skills\**\*.md" Link="Skills\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- #329: the sample project with nodes of its own; Tools/Check-DesktopPackage.py looks for its files. -->
+    <None Include="..\Samples\NodePack.Studio\**\*" Link="Samples\NodePack.Studio\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- The user guides ship as Docs/ so MCP clients can read the documentation of this editor version (libera_docs_*). -->
     <None Include="..\docs\site\**\*.md" Exclude="..\docs\site\_*\**" Link="Docs\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

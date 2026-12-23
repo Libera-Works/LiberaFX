@@ -317,6 +317,8 @@
         "Tests/UnknownNodeTests.cs",
         "Tests/NodePackTests.cs",
         "Tests/NodePackCpuTests.cs",
+        "Tests/NodePackSampleTests.cs",
+        "Samples/NodePack.Studio/**",
         "Converter/Cpu/PackNodeLowering.cs",
         "Editor/Views/Windows/SettingsWindow.NodePacks.cs",
         "Editor/Services/Extensions/NodePackTrustStore.cs",
@@ -329,7 +331,7 @@
       ],
       "dependsOn": [],
       "tests": {
-        "dotnet": ["--graph-type-diagnostics", "--conversion-registry", "--unknown-nodes", "--node-packs", "--node-pack-cpu", "--project-shader", "--tags", "--history-archives", "--graph-layers", "--editor-checks"]
+        "dotnet": ["--graph-type-diagnostics", "--conversion-registry", "--unknown-nodes", "--node-packs", "--node-pack-cpu", "--node-pack-sample", "--project-shader", "--tags", "--history-archives", "--graph-layers", "--editor-checks"]
       },
       "smoke": {
         "dotnet": ["--graph-type-diagnostics", "--unknown-nodes"]
@@ -1349,6 +1351,7 @@
         "Plugins/Unity/Editor/Tests/Gpu/LiberaProjectShaderVerification.cs",
         "Plugins/Godot/src/Gpu/LiberaFxGodotProjectShader.*",
         "Plugins/Godot/liberafx_export_plugin.gd",
+        "Plugins/Godot/Tests/node_pack_sample_smoke.gd",
         "Plugins/Godot/Tests/pack_operator_node_smoke.gd",
         "Plugins/Godot/Tests/project_shader_smoke.gd",
         "Plugins/Godot/Tests/project_shader_export_smoke.gd",
@@ -1537,7 +1540,7 @@
           "Libera.Runtime.Spawnable.GpuFixture",
           "Libera.Runtime.Spawnable.RootGpuFixture"
         ],
-        "godot": ["gpu_canonical", "gpu_scope_smoke", "compatibility_smoke", "shader_cache_smoke", "gpu_start_programs_smoke", "compute_files_smoke", "shared_programs_smoke", "leftovers_smoke", "pack_operator_node_smoke", "project_shader_smoke", "project_shader_export_smoke", "project_shader_game_smoke"],
+        "godot": ["gpu_canonical", "gpu_scope_smoke", "compatibility_smoke", "shader_cache_smoke", "gpu_start_programs_smoke", "compute_files_smoke", "shared_programs_smoke", "leftovers_smoke", "node_pack_sample_smoke", "pack_operator_node_smoke", "project_shader_smoke", "project_shader_export_smoke", "project_shader_game_smoke"],
         "unity": [
           "LiberaFx.Unity.Editor.LiberaGpuVerification.Run",
           "LiberaFx.Unity.Editor.LiberaGpuPlayModeVerification.Run",

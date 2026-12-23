@@ -224,6 +224,10 @@ def add_fixtures(steps: Steps, program: Path) -> None:
             if (name, engine) != ('changed', 'unity'):  # #327: Unity's test edits the list instead, its compiler needs minutes for a shader
                 built.append(Step(f'converter: project interpreter ({name}, {engine})', [*converter[1], 'shaders', '--root', str(repo), '--engine', engine,
                     '--project', str(pack / 'project.lfxsettings'), '--nodes', str(pack), '--outdir', str(folder)]))
+    sample = repo / 'Samples/NodePack.Studio'   # #329: as its page says
+    pack = ['--project', str(sample / 'project.lfxsettings'), '--nodes', str(sample / 'nodes')]
+    built += [Step('converter: sample node pack', [*converter[1], 'batch', str(sample / 'effects'), str(out / 'node-pack-sample'), '--force', *pack]),
+              Step('converter: sample node pack, interpreter', [*converter[1], 'shaders', '--root', str(repo), '--engine', 'godot', *pack, '--outdir', str(out / 'node-pack-sample/godot')])]
     built += [Step('gpu-core export', [*gpu_tests[0], '--export', str(out / 'gpu-core')]),
               Step('gpu-fluid export', [*gpu_tests[1], '--export-fluid', str(out / 'gpu-fluid')])]
     follows = {'--project-shader-fixtures': built,

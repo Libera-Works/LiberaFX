@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "typeId": "5d1c2a40-93b7-4c0e-8f11-329000000001",
+  "namespace": "Studio",
+  "kind": "Pulse",
+  "name": "Pulse",
+  "group": "Studio",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
+  "inputPorts": [{ "id": "time", "name": "Time", "portType": "Float", "category": "Parameter" }],
+  "outputPorts": [{ "id": "value", "name": "Value", "portType": "Float", "category": "Parameter" }],
+  "parameters": [{ "id": "time", "name": "Time", "type": "float", "defaultValue": 0.0 }]
+}

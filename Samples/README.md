@@ -2,6 +2,13 @@
 
 Extensions of the editor to start from. Effect samples are in [Editor/Assets/Samples](../Editor/Assets/Samples).
 
+## Node pack
+
+`NodePack.Studio` is a project with three GPU nodes of its own, two effects that use them and no code to build.
+[Your own nodes](../docs/site/node-packs.md) explains it. It also ships in the release download, in `Editor/Samples`.
+
+Its effects are written by `Tests/NodePackSampleTests.cs`: `--node-pack-sample Samples/NodePack.Studio/effects` writes them again.
+
 ## Standalone inspector examples
 
 `Inspector.ColorRgb` and `Inspector.ColorHsv` reference only `LiberaFx.Inspector.Abstractions`

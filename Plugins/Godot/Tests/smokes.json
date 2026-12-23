@@ -2495,6 +2495,30 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "node_pack_sample_smoke": {
+      "files": [
+        {
+          "from": "node-pack-sample/Pulse.godot.lfxp",
+          "to": "node-pack-pulse.lfxp"
+        },
+        {
+          "from": "node-pack-sample/Wobble.godot.lfxp",
+          "to": "node-pack-wobble.lfxp"
+        },
+        {
+          "from": "node-pack-sample/godot/libera-interpreter.json",
+          "to": "node-pack-sample.json"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 120
+    },
     "pack_operator_node_smoke": {
       "files": [
         {

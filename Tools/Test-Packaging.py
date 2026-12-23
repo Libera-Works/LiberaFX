@@ -375,6 +375,19 @@ def published(folder: Path) -> None:
     wrong('has debug symbols of others: libSkiaSharp.pdb', 'libSkiaSharp.pdb', '')
 
 
+def samples(folder: Path) -> None:
+    source, editor, name = folder / 'source', folder / 'Editor', 'Samples/NodePack.Studio/'
+    fails('has no Samples/NodePack.Studio', package_checks.check_samples, editor, source)
+    write(source, {name + 'project.lfxsettings': '{}', name + 'nodes/fx/liberafx-node-pack.json': '{}'})
+    write(editor, {name + 'project.lfxsettings': '{}'})
+    fails('nodes/fx/liberafx-node-pack.json', package_checks.check_samples, editor, source)
+    write(editor, {name + 'nodes/fx/liberafx-node-pack.json': '{}'})
+    said = package_checks.check_samples(editor, source)
+    check(said == 'Editor: 2 files of Samples/NodePack.Studio.', f'The check of the samples says: {said}')
+    write(editor, {name + 'project.lfxsettings': 'x'})
+    fails('project.lfxsettings', package_checks.check_samples, editor, source)
+
+
 def commands(folder: Path) -> None:
     """Each command gets as far as its work with the fewest options, and a failure is one line and exit 1."""
     for command, said in (
@@ -404,6 +417,7 @@ def main() -> int:
             zipped(work)
             notices(work)
             published(work)
+            samples(work)
             commands(work)
     for failure in failures:
         print(f'FAIL: {failure}')

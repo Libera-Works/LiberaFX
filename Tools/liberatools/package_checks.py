@@ -159,6 +159,17 @@ def check_published_program(folder: Path) -> str:
     return program.check()
 
 
+def check_samples(editor: Path, source: Path) -> str:
+    """The published editor has every file of the sample project with nodes of its own (#329), and no other."""
+    name = 'Samples/NodePack.Studio'
+    wanted, there = ({file.relative_to(root).as_posix(): file.read_bytes() for file in (root / name).rglob('*') if file.is_file()} for root in (source, editor))
+    if not wanted:
+        raise PackagingFailed(f'The repository has no {name}: {source}')
+    if wrong := sorted(path for path in wanted.keys() | there.keys() if wanted.get(path) != there.get(path)):
+        raise PackagingFailed(f"{editor.name}: missing, changed or additional files of the sample: {', '.join(wrong[:10])}")
+    return f'{editor.name}: {len(there)} files of {name}.'
+
+
 # --- The packaged folders --------------------------------------------------------------------------------------------------
 def check_manifest(source: Path, engine: str) -> dict:
     """Every file the manifest names is there with its bytes, and no other file is."""
