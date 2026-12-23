@@ -5,6 +5,7 @@
 #include "Animation/AnimNotifyQueue.h"
 #include "Animation/LiberaEffectNotifies.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkinnedAsset.h"
 #include "Engine/World.h"
 #include "LiberaEffectActor.h"
 #include "LiberaEffectComponent.h"
