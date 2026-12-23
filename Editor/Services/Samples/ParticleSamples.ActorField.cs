@@ -17,12 +17,12 @@ public static partial class ParticleSamples
     private static GraphSnapshot FieldActorSwarm()
     {
         var root = new Builder();
-        var scatter = root.AddChild("CpuParticle", ActorSwarmScatter + " swarm", Swarm(ActorSwarmScatter, -ActorSwarmSpacing, [.4, .8, 1, 1]),
-            ("capacity", "int", 160), ("burst", "int", 120), ("rate", "float", 0d));
-        var gather = root.AddChild("CpuParticle", ActorSwarmGather + " swarm", Swarm(ActorSwarmGather, 0, [1, .7, .3, 1]),
-            ("capacity", "int", 160), ("burst", "int", 120), ("rate", "float", 0d));
-        var circle = root.AddChild("CpuParticle", ActorSwarmCircle + " swarm", Swarm(ActorSwarmCircle, ActorSwarmSpacing, [.7, 1, .5, 1]),
-            ("capacity", "int", 160), ("burst", "int", 120), ("rate", "float", 0d));
+        var scatter = root.AddChild("CpuParticle", ActorSwarmScatter + " swarm", Swarm(ActorSwarmScatter, -ActorSwarmSpacing, [.15, .55, 1, 1]),
+            ("capacity", "int", 256), ("burst", "int", 220), ("rate", "float", 0d));
+        var gather = root.AddChild("CpuParticle", ActorSwarmGather + " swarm", Swarm(ActorSwarmGather, 0, [1, .42, .08, 1]),
+            ("capacity", "int", 256), ("burst", "int", 220), ("rate", "float", 0d));
+        var circle = root.AddChild("CpuParticle", ActorSwarmCircle + " swarm", Swarm(ActorSwarmCircle, ActorSwarmSpacing, [.3, 1, .15, 1]),
+            ("capacity", "int", 256), ("burst", "int", 220), ("rate", "float", 0d));
         foreach (var system in new[] { scatter, gather, circle }) Material(root, system);
         root.Comment("FieldActorSwarm · Actor Field: Libera Field Source + Collect External Shapes + Spring (#100)\n" +
             "Three swarms float in place. Put a Libera Field Source tagged Libera.Player on the player (or list its hand bones): " +
@@ -54,7 +54,7 @@ public static partial class ParticleSamples
         var shape = spawn.Emit("In a ball", field + " ball", "Sphere", [1, 1, 1], [x, 1, 0]);
         spawn.Wire(shape, spawnOut, "position", "position");
         spawn.Wire(spawn.Add("Float", "Lifetime", ("value", "float", 1000d)), spawnOut, "life");
-        spawn.Wire(spawn.Add("FloatX2", "Size", ("value", "vector2", new[] { .06, .06 })), spawnOut, "size");
+        spawn.Wire(spawn.Add("FloatX2", "Size", ("value", "vector2", new[] { .11, .11 })), spawnOut, "size");
         spawn.Wire(spawn.Add("Color", "Tint", ("value", "color", color)), spawnOut, "color");
 
         var update = new Builder();
@@ -78,10 +78,10 @@ public static partial class ParticleSamples
         update.Wire(tick, updateOut, "signal", "then");
         update.Wire(motion, updateOut, "position", "position");
         update.Wire(drag, updateOut, "velocity");
-        // Brightness 0.4 + Influence + the source's Channels x.
+        // Brightness 1 + Influence + the source's Channels x.
         var channels = update.Add("BreakVector4", "Channels");
         update.Wire(push, channels, "a", "channels");
-        var glow = update.Add("Add", "Glow near the source", ("b", "float", .4));
+        var glow = update.Add("Add", "Glow near the source", ("b", "float", 1d));
         update.Wire(push, glow, "a", "influence");
         var charged = update.Add("Add", "Charge");
         update.Wire(glow, charged, "a");
