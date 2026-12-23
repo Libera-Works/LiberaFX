@@ -47,7 +47,7 @@ def module(folder: Path, other: subprocess.Popen) -> None:
     check(names(folder) == [], 'both are given back')
     with locks.compiling('Unreal plugin', unreal=True, exclusive=True), locks.compiling('a step', unreal=True), \
             engine_lock.EngineLocks(say=said.append).compiling('another step', unreal=True):
-        check(names(folder) == ['compile.lock', 'compile.slot2.lock', 'compile.slot4.lock', 'unreal-build.lock'], f'every compile slot, and steps of the build share them: {names(folder)}')
+        check(names(folder) == ['compile.lock', 'compile.slot2.lock', 'unreal-build.lock'], f'every compile slot, and steps of the build share them: {names(folder)}')
     check(names(folder) == [] and not list(folder.glob('*.ticket')), f'nothing is left: {sorted(folder.iterdir())}')
     for given, wanted in (('', 'compile=3'), ('unity=1,compile=4', 'unity=1,compile=4,compile=5'), ('compile=8', 'compile=8,compile=8')):
         os.environ['LIBERAFX_ENGINE_SLOTS'] = given
@@ -85,15 +85,24 @@ def module(folder: Path, other: subprocess.Popen) -> None:
     engine_lock._sleep = lambda seconds: None
     born = processes.started_at(other.pid)
     foreign = json.dumps({'pid': other.pid, 'processStart': engine_lock._iso(born), 'purpose': 'other job', 'started': 'then'})
-    # The slot for spare memory. A step with an older copy finds it by the number of slots, which is as before when the job ends.
-    for path in (folder / 'compile.lock', folder / 'compile.slot2.lock'):
-        path.write_text(foreign)
-    (folder / 'compile.room').write_text('0')
-    with locks.compiling('Godot plugin'):
-        check(engine_lock.slot_count('compile') == 4 and 'compile.slot4.lock' in names(folder), f'the third compile has slot 4: {names(folder)}')
-    check('LIBERAFX_ENGINE_SLOTS' not in os.environ and 'compile.slot4.lock' not in names(folder), 'both are given back')
-    for path in folder.glob('compile*'):
-        path.unlink()
+    # The memory for a second test run: an Unreal build that runs, or comes next, takes its part first.
+    real, needs, build = (processes.machine_memory, processes.memory), engine_lock.TESTS_GB, engine_lock.UNREAL_BUILD_GB
+    try:
+        for file, free, held, wanted in (('', needs, 0, True), ('', needs - 1, 0, False),
+                                         ('unreal-build.lock', needs + build - 1, 0, False), ('unreal-build.lock', needs + build, 0, True),
+                                         ('unreal-build.lock', needs, build, True), ('unreal-build.lock', needs, build + 9, True), ('unreal-build.lock', needs, build - 1, False),
+                                         ('unreal-build.wait.lock', needs + build - 1, 0, False), ('unreal-build.wait.lock', needs + build, 0, True)):
+            processes.machine_memory = lambda: processes.MachineMemory(0, 0, 0, free * 2 ** 30)
+            processes.memory = lambda pid: held * 2 ** 30 if pid == other.pid else 0
+            if file:
+                (folder / file).write_text(foreign)
+            check(engine_lock.has_room() is wanted, f'{free} GB free, {file or "no Unreal build"} holding {held}: {wanted}')
+            (folder / file).unlink() if file else None
+        (folder / 'tests.room').write_text('1000000')
+        check(not engine_lock.has_room(), 'tests.room closes the second slot')
+        (folder / 'tests.room').unlink()
+    finally:
+        processes.machine_memory, processes.memory = real
     (folder / 'unity.lock').write_text(foreign)
     log = folder / 'waits.jsonl'
     os.environ['LIBERAFX_LOCK_WAIT_LOG'] = str(log)

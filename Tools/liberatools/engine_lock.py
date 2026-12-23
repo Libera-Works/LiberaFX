@@ -13,12 +13,9 @@ not hold the other, and keeps its place in both queues. The build tool of an eng
 waits for the other, with a slot in its hand, and the one that RunUAT starts fails. The local CI does not wait behind agents
 (compiles_first()): one compile slot more is for it alone, and it is the next in 'unreal-build'. A job that counts more compile slots than
 the usual two, too, leaves those above them free while the CI waits to compile.
-While the machine has memory to spare, one more compile runs, in slot 4: 35 GB of commit must be free at the moment of taking it. The file
-compile.room in the lock folder holds another number of GB; a job that waits reads it at each try, so a very large one goes back to two at once.
 
-Test suites that need no engine run under 'tests' (2 slots, the second one while there is memory in the same way: tests.room), so that they
-do not keep others from compiling. When a step of a compile job asks for 'tests', the compile slot of that job is given back at once: it has
-built. So nobody waits for 'tests' with a compile slot in the hand, and 'tests' and 'compile' cannot wait for each other.
+Test suites that need no engine run under 'tests' (2 slots, the second one only while there is memory: has_room()), so that they do not keep others
+from compiling. When a step of a compile job asks for 'tests', the compile slot of that job is given back at once: it has built. So nobody waits for 'tests' with a compile slot in the hand, and 'tests' and 'compile' cannot wait for each other.
 
 Who waits longest is served first: a waiting job draws a numbered ticket (lock_queue.py) and takes a slot only when no living older
 ticket counts that slot too. So the slot that only the CI counts is free for it, whoever waits for the common ones. An exclusive job
@@ -59,7 +56,6 @@ import os
 import re
 import socket
 import time
-from collections.abc import Iterable
 from pathlib import Path
 
 from . import lock_queue, paths, processes, quiet
@@ -67,8 +63,8 @@ from . import lock_queue, paths, processes, quiet
 ENGINES = ('unreal', 'unity', 'godot')
 COMPILE, UNREAL_BUILD, TESTS = 'compile', 'unreal-build', 'tests'
 NAMES = (*ENGINES, COMPILE, UNREAL_BUILD, TESTS, 'measure')   # and build-<hash>
-FIRST, SLOTS, MOST_SLOTS = 'LIBERAFX_COMPILES_FIRST', 'LIBERAFX_ENGINE_SLOTS', 8
-ROOM_SLOT, ROOM_GB = 4, 35   # not slot 3: the CI counts that one as its own, also with older copies
+FIRST, MOST_SLOTS = 'LIBERAFX_COMPILES_FIRST', 8
+TESTS_GB, UNREAL_BUILD_GB = 20, 24   # free commit for a second test run (it takes 6, and 14 stay free); what a build of the Unreal plugin holds at its peak
 DEFAULT_SLOTS = {'unity': 2, 'unreal': 1, 'godot': 1, COMPILE: 2, TESTS: 2}
 MEASURE_OWNER = 'LIBERAFX_ENGINE_LOCK_OWNER_MEASURE'
 
@@ -109,13 +105,20 @@ def compiles_first() -> dict[str, str]:
     return {FIRST: '1', 'LIBERAFX_ENGINE_SLOTS': f'{slots},{COMPILE}={min(slot_count(COMPILE) + 1, MOST_SLOTS)}'.lstrip(',')}
 
 
-def has_room(name: str) -> bool:
-    """Is there memory for one job more than usual?"""
+def has_room() -> bool:
+    """Is there memory for a second test run, also when the Unreal build that runs or comes next has taken all it needs? The file tests.room
+    in the lock folder holds another number of GB; a waiting job reads it at each try, so a very large one leaves one test run at a time."""
     try:
-        wanted = float(lock_path(name).with_name(f'{name}.room').read_text())
+        wanted = float(lock_path(TESTS).with_name(f'{TESTS}.room').read_text())
     except (OSError, ValueError):
-        wanted = ROOM_GB
-    return processes.machine_memory().free_commit >= wanted * 2 ** 30
+        wanted = TESTS_GB
+    free = processes.machine_memory().free_commit / 2 ** 30
+    if building := holders(UNREAL_BUILD):
+        held = sum(processes.memory(pid) for pid in processes.tree(building[0]['pid'])) / 2 ** 30
+        free -= max(0, UNREAL_BUILD_GB - held)
+    elif waiting(UNREAL_BUILD) or holder_alive(read_lock(lock_path(f'{UNREAL_BUILD}.wait'))):
+        free -= UNREAL_BUILD_GB
+    return free >= wanted
 
 
 def lock_folder() -> Path:
@@ -429,9 +432,6 @@ class EngineLocks:
         first = name == COMPILE and os.environ.get(FIRST) == '1'
         # The compile slots above the usual ones are the CI's, whatever LIBERAFX_ENGINE_SLOTS says.
         common = min(slots, DEFAULT_SLOTS[COMPILE]) if name == COMPILE else slots
-        room = name == COMPILE and not first and slots == DEFAULT_SLOTS[COMPILE]
-        counted = [*range(1, slots + 1), *([ROOM_SLOT] if room else [])]
-        needs_room = {ROOM_SLOT} if room else {2} if name == TESTS and slots == DEFAULT_SLOTS[TESTS] else set()
         if name == TESTS:
             self._give_starters_compile_back()
         started = processes.started_at(self.pid)
@@ -459,7 +459,7 @@ class EngineLocks:
                 continue
             # A process started under a holder of this engine's lock shares it instead of waiting on its own parent.
             if not exclusive and not taken:
-                for slot in counted:
+                for slot in range(1, slots + 1):
                     holder = read_lock(slot_path(name, slot))
                     if self._is_starters(holder, variable):
                         self.say(f"Engine lock '{name}' is held by parent process {holder['pid']}; running under it.")
@@ -468,7 +468,7 @@ class EngineLocks:
                         taken.append(slot)
                         return self.pid
             if name not in self._tickets:
-                self._tickets[name] = lock_queue.draw(wait_path.parent, name, slots if first else ROOM_SLOT if room else common, record)
+                self._tickets[name] = lock_queue.draw(wait_path.parent, name, slots if first else common, record)
             if also and (blocked := self._blocked(also, record)):
                 # Nobody waits for one with the other in the hand: the slots go to the next in the queue, this job keeps its place.
                 self._give_back(name, taken)
@@ -478,7 +478,7 @@ class EngineLocks:
                 wait(f"'{also}' is not free: {blocked[0]}", blocked[1])
                 continue
             before, all_waiting = lock_queue.look(self._tickets[name])
-            soon = lock_queue.pause(len(before), all_waiting, len(counted))
+            soon = lock_queue.pause(len(before), all_waiting, slots)
             # Nobody takes an engine slot or a build lock while another process measures.
             if name != 'measure':
                 measuring = self._other_measurement()
@@ -516,10 +516,10 @@ class EngineLocks:
             if name != 'measure' and os.environ.get('LIBERAFX_ENGINE_LOCK_TEST_RACE_SECONDS'):
                 _sleep(float(os.environ['LIBERAFX_ENGINE_LOCK_TEST_RACE_SECONDS']))
             last_slot = common if slots > common and not first and ci_waits_to_compile() else slots
-            open_slots = [slot for slot in counted if first_slot <= slot and slot <= max(last_slot, *needs_room, 0)
-                          and (slot not in needs_room or exclusive or has_room(name))]
-            busy = self._take_slots(name, open_slots, exclusive, queued, asked, taken, variable)
-            done = len(taken) == len(counted) if exclusive else bool(taken)
+            if name == TESTS and not exclusive and first_slot <= 2 and not has_room():
+                last_slot = 1
+            busy = self._take_slots(name, range(first_slot, last_slot + 1), exclusive, queued, asked, taken, variable)
+            done = len(taken) == slots if exclusive else bool(taken)
             # Check the measuring lock again now that the slot is ours. A measuring job writes its lock first and then
             # looks for engine slots; an engine job writes its slot first and then looks for the measuring lock. So at
             # least one of the two sees the other, and a measuring job that started in between never finds the machine
@@ -538,10 +538,6 @@ class EngineLocks:
                 self._leave_queue(lock)
                 self._variables[lock] = os.environ.get(owner_variable(lock))
                 os.environ[owner_variable(lock)] = str(self.pid)
-            if room and taken == [ROOM_SLOT]:
-                # A step of this job may use an older copy, which looks for its parent in the slots that it counts.
-                self._variables[SLOTS] = os.environ.get(SLOTS)
-                os.environ[SLOTS] = f"{os.environ.get(SLOTS, '')},{COMPILE}={ROOM_SLOT}".lstrip(',')
             which = f' (all {slots} slots)' if exclusive and slots > 1 else f' (slot {taken[0]} of {slots})' if slots > 1 else ''
             self.say(f"Engine lock '{name}' taken{which}{f' with {also!r}' if also else ''}: {purpose}")
             if name != 'measure' or self._drain(deadline, timeout_minutes, drain_minutes * 2 ** give_backs,
@@ -595,7 +591,7 @@ class EngineLocks:
     def _line(before: list[lock_queue.Ticket]) -> str:
         return f'{len(before)} jobs came earlier, the next is {_describe(read_lock(before[0].path))}'
 
-    def _take_slots(self, name: str, slots: Iterable[int], exclusive: bool, queued: dict | None, asked: dict, taken: list[int],
+    def _take_slots(self, name: str, slots: range, exclusive: bool, queued: dict | None, asked: dict, taken: list[int],
                     variable: str) -> dict | None:
         """One try at every slot that is still missing (one is enough unless exclusive). Returns who is in the way."""
         if queued and not exclusive and not self._is_own(queued):
@@ -681,14 +677,11 @@ class EngineLocks:
             self._last_report = _now()
 
     def _restore_variable(self, name: str) -> None:
-        restored = {owner_variable(name): self._variables.pop(name, None)}
-        if name == COMPILE and SLOTS in self._variables:
-            restored[SLOTS] = self._variables.pop(SLOTS)
-        for variable, before in restored.items():
-            if before is None:
-                os.environ.pop(variable, None)
-            else:
-                os.environ[variable] = before
+        before = self._variables.pop(name, None)
+        if before is None:
+            os.environ.pop(owner_variable(name), None)
+        else:
+            os.environ[owner_variable(name)] = before
 
     def exit(self, engine: str) -> None:
         """Releases the engine's lock when the outermost enter of this process ends."""

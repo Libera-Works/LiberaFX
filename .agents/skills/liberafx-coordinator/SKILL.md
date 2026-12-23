@@ -64,7 +64,7 @@ The main session never waits for everything to finish. The parts that used to st
 - **The particle record is one piece of work**: #225 part B (declared layout) and #291 stage 1b (the layout generated from one definition) rewrite the same shaders and readers, so one agent does them together, before #309, #277 and #293.
 - When reporting progress, quote the 今やる count, not the total.
 - Runtime and missing features come before UI polish (2026-12-11): UI cleanup issues (for example #142) wait for a dedicated UI phase; functional UI changes stay minimal and follow existing conventions.
-- Engine builds and engine tests may be run whenever a change needs them, without asking (2026-12-13), within the lock slots: builds with `--engine compile`, runs with that of their engine.
+- Engine builds and engine tests may be run whenever a change needs them, without asking (2026-12-13), within the lock slots: builds with `--engine compile`, suites that need no engine with `--engine tests` after their build (`liberafx-local-test-suites`; all suites still run), runs with that of their engine.
 
 ### 1.5 Close a batch when it gets long (user, 2026-12-17)
 
