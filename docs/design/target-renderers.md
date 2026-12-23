@@ -193,7 +193,7 @@ The rule for the author is one sentence in the settings: **check every renderer 
 
 ### LIBERA FX's own quality and LOD settings
 
-Does a draw that is off at the Low tier still count for a renderer that is used only there? **In the first version yes: it stays grey.**
+Does a draw that is off at the Low tier still count for a renderer that is used only there? **Yes, it stays grey.** (user, 2026-12-23)
 
 - LIBERA FX does not know which tier goes with which renderer. The game passes the tier, and no engine reads its own quality level
   (#146). Leaving the draw out would be a guess, and a wrong guess hides a real gap.
@@ -303,20 +303,19 @@ machine time. 8 and 9 come after 3, as the user decided; 8 can run beside 4 to 6
 
 ## 11. Questions for the user
 
-Answered on 2026-12-23: 2, 7 and 8. **1, 3, 4, 5 and 6 are recommendations that are not confirmed.** They get built as recommended, each at
-one place, so that it can still be changed.
+**All answered by the user on 2026-12-23;** 1, 3, 4, 5 and 6 as recommended.
 
-1. **Which renderers are checked at first?** Recommendation, not confirmed: none in a project that exists. Then nothing is grey, and nothing looks different
+1. **Which renderers are checked at first?** Answered: none in a project that exists. Then nothing is grey, and nothing looks different
    after the update. The settings and the Target engines card say "No renderers chosen: nothing is checked", with a button. A **new**
    project starts with the usual one of each engine: Unreal Deferred, Unity URP, Godot Forward+.
 2. **May an effect have an exception?** Answered (2026-12-23): yes, per row of the Quality and LOD table and Feature Level (§12).
-3. **Is something that is not known shown on the card too?** Recommendation, not confirmed: no, only in the Inspector and as a number in the settings. With
+3. **Is something that is not known shown on the card too?** Answered: no, only in the Inspector and as a number in the settings. With
    Unreal Mobile checked nearly every card would have a question mark today, and the grey would no longer stand out.
-4. **Unity HDRP in the list?** Recommendation, not confirmed: no. The docs say that it is not a target. Listed with question marks it would look
+4. **Unity HDRP in the list?** Answered: no. The docs say that it is not a target. Listed with question marks it would look
    like a promise.
-5. **Can a grey node still be added from the menu?** Recommendation, not confirmed: yes, with the mark and the reason. Blocking it would get in the way of
-   effects that use it only on strong devices.
-6. **A draw that is off at a low quality tier: grey or not?** Recommendation, not confirmed: grey (§6). Since §12 the author switches the row off for the
+5. **Can a grey node still be added from the menu?** Answered: yes, with the mark and the reason. Blocking it would get in the way of
+   effects that use it only on strong devices. The mark in the menu comes with request 5.
+6. **A draw that is off at a low quality tier: grey or not?** Answered: grey, the quality levels do not count (§6). Since §12 the author switches the row off for the
    Feature Level itself, so the tier need not say it.
 7. **Do fluids and Post Process Screens get a row in the table?** Answered: yes, one row each, with the quality tiers too (§12).
 8. **Is a changed engine described by a file that states only the differences?** Answered: no (§13).
