@@ -53,6 +53,7 @@ public static class GraphValidator
         ArgumentNullException.ThrowIfNull(snapshot.Nodes);
         ArgumentNullException.ThrowIfNull(snapshot.Connections);
         GroupExposedItems.Validate(snapshot.ExposedItems);
+        GroupPlaces.Validate(snapshot);
         if (isDocumentRoot && snapshot.ExposedItems is { Count: > 0 })
             throw new InvalidDataException("Exposed items must belong to a group.");
         var definitions = GraphNodeDefinition.ByKind;

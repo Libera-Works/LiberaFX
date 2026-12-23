@@ -5657,6 +5657,10 @@
         "Editor/Views/Windows/GroupUpdatesWindow*",
         "docs/design/graph-group-inputs.md",
         "Tests/GroupInputDefaultTests.cs",
+        "Tests/GroupPlacesTests.cs",
+        "Editor/Models/Graph/GroupPlaces.cs",
+        "Editor/ViewModels/Graph/GraphWorkspaceViewModel.GroupPlaces.cs",
+        "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.GroupPlaces.cs",
         "Tests/InlineGroupTests.cs",
         "Tests/InlineGroupInterfaceTests.cs",
         "Tests/GroupExposedSchemaTests.cs",
@@ -5672,7 +5676,7 @@
       "dependsOn": ["graph-model", "vfx-program", "graph-editor"],
       "ui": ["--inline-groups-ui", "--group-exposed-schema", "--standard-modules-ui"],
       "tests": {
-        "dotnet": ["--group-inputs", "--inline-groups", "--inline-groups-ui", "--group-exposed-schema", "--standard-modules", "--standard-modules-ui", "--billboard-groups", "--common-modules", "--linked-standard-modules", "--editor-checks"]
+        "dotnet": ["--group-inputs", "--group-places", "--inline-groups", "--inline-groups-ui", "--group-exposed-schema", "--standard-modules", "--standard-modules-ui", "--billboard-groups", "--common-modules", "--linked-standard-modules", "--editor-checks"]
       },
       "smoke": {
         "dotnet": ["--inline-groups", "--group-exposed-schema"]

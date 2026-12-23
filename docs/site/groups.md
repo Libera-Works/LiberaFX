@@ -68,6 +68,12 @@ A pin that takes its value from a node inside shows it, for example `Speed = Tim
 
 Expose a number or an Enum that chooses in a [**Select**](signals-and-lifecycle.md#select) or an **Enum Select** to offer variants of a group. As long as the choice is a fixed number, the exported effect contains only the chosen input, separately for each use, so further variants cost nothing at run time. An **Enum Select** stays a choice at run time when another branch also holds a group or feeds something else, such as a Signal; **Select** has no such limit.
 
+#### Where a group can be used
+
+The nodes inside decide it: a group that reads **Particle Age** works in the Spawn and Update stages of a CPU particle, a group of plain maths nearly everywhere. The Node List offers a linked group only where it works, and a group in the wrong place names the node that does not fit.
+
+In the Inspector, **Usable in** lists the places. Uncheck one to keep the group out of it, for example a helper meant for **Update** only. You can narrow the places, not add to them.
+
 ### Reuse it in other effects
 
 1. Choose a **Group library directory** in **Edit → Settings → Project → Projects and Folders** and save the profile.

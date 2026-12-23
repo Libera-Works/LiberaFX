@@ -16,6 +16,8 @@ public sealed partial class GraphWorkspaceViewModel
     public static string AvailabilityMessage(NodeAvailabilityProblem problem) => problem.PortType is { } type
         ? LocalizationService.Shared.Get("NodeAvailability.UnusableType", problem.Node.Name,
             GraphNodeDefinition.DisplayPortType(type), PlaceLabel(problem.Place))
+        : problem.Node is { ChildGraph: { GroupPlaces: not null } limited } && problem.Node.Kind == GraphNodeKind.GraphGroup && !GroupPlaces.Allows(limited, problem.Place)
+            ? LocalizationService.Shared.Get("NodeAvailability.GroupLimit", problem.Node.Name, PlaceLabel(problem.Place))
         : LocalizationService.Shared.Get("NodeAvailability.Unusable", problem.Node.Name, PlaceLabel(problem.Place));
 
     /// <summary>Why <paramref name="kind"/> cannot be added to a graph at <paramref name="place"/> (localized), or null.</summary>

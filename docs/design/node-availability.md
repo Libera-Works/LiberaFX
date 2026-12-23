@@ -28,8 +28,8 @@ Code: `Editor/Models/Graph/NodePlaces.cs` (format), `Editor/Models/Graph/NodeAva
 | `spawnable` | A Spawnable Group's graph (its own scope) |
 | `emission` | A particle's Emission graph |
 | `particle` | A CPU/GPU Particle's, Fluid's or Direct Draw's own level: stages, renderers, Input Material/Model, Emission, Ribbon, Topology Graph, Constraint graph |
-| `cpuStage` | A CPU particle Spawn or Update stage |
-| `gpuStage` | A GPU particle kernel. Reserved: GPU kernels use the GPU operation palette, no node definition is usable there yet |
+| `cpuSpawn`, `cpuUpdate` | A CPU particle's Spawn stage and its Update stage (#360) |
+| `gpuSpawn`, `gpuUpdate` | A GPU particle's Spawn and Update kernel. Reserved: GPU kernels use the GPU operation palette, no node definition is usable there yet |
 | `cpuRender` | A CPU Render Graph: CPU particle renderers, Direct Draw, Ribbon renderer |
 | `gpuRender` | A GPU Render Graph (GPU Sprite/Model/Metaball renderers) |
 | `customTopology` | A Custom Topology's per-point rule graph |
@@ -45,7 +45,7 @@ Code: `Editor/Models/Graph/NodePlaces.cs` (format), `Editor/Models/Graph/NodeAva
 
 The place of a graph is found by walking the owners from the root (`NodeAvailability.ChildPlace`): a Graph Group keeps
 its parent's place; a Spawnable Group opens `spawnable`; a CPU/GPU Particle, Fluid or Direct Draw opens `particle`;
-Emission opens `emission`; a CPU stage `cpuStage`; a renderer with a Render Graph `cpuRender` or `gpuRender` (its
+Emission opens `emission`; a CPU stage `cpuSpawn` or `cpuUpdate`; a renderer with a Render Graph `cpuRender` or `gpuRender` (its
 `rendererTarget`); Custom Topology `customTopology`; Point Attributes `pointAttributes`; the layer containers `field`,
 `topology` and `attribute`; a Local Field graph container `localField`; a particle's Constraint container `constraint`; a
 Procedural Texture or Material `proceduralTexture` or `proceduralMaterial`. Any other owner keeps its parent's place.
@@ -59,8 +59,8 @@ Procedural Texture or Material `proceduralTexture` or `proceduralMaterial`. Any 
 - The value of each entry is `usable`, `lowered` or `unusable`. `lowered` means the node is usable and the compiler
   substitutes another form there (for example a Game I/O read inside a Spawnable, a separate issue); the editor
   treats it as usable.
-- Keys are place ids or the groups `default` and `all`. Groups apply first, then single places override them. Places
-  not listed are unusable.
+- Keys are place ids, the groups `default` and `all`, or `cpuStage` and `gpuStage` for both stages of a particle. `all` and `default`
+  apply first, then the stages, then single places. Places not listed are unusable.
 - **No `places` field = the default group**: `effect`, `spawnable`, `emission`, `cpuStage`, `cpuRender`,
   `customTopology`, `pointAttributes`. Most math and utility nodes need no field. The GPU Render Graph, the particle
   level, the World layers and GPU kernels are opt-in, because each needs a translation or has its own contract.

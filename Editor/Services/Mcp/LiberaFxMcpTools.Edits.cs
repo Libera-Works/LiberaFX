@@ -103,7 +103,7 @@ public sealed partial class LiberaFxMcpTools
     public static Task<string> RedoGraph(ActiveGraphProvider activeGraph) => ChangeHistory(activeGraph, false);
 
     [McpServerTool(Name = "libera_graph_list_modules", ReadOnly = true, OpenWorld = false)]
-    [Description("List available standard group modules. Copy an id from this list to libera_graph_insert_module.")]
+    [Description("List available standard group modules and the places each is usable in (usableHere: the active graph). Copy an id from this list to libera_graph_insert_module.")]
     public static Task<string> ListModules(ActiveGraphProvider activeGraph) =>
         ChatMcpExecution.InvokeAsync(() =>
         {
@@ -113,7 +113,12 @@ public sealed partial class LiberaFxMcpTools
                 .Select(asset =>
                 {
                     var entry = new NodeCatalogEntryViewModel(asset, catalog);
-                    return new { asset.Id, asset.Name, displayName = entry.Name, entry.Group, asset.Revision };
+                    return new
+                    {
+                        asset.Id, asset.Name, displayName = entry.Name, entry.Group, asset.Revision,
+                        usableHere = GroupPlaces.IsUsable(asset.Graph, activeGraph.Graph.CurrentPlace),
+                        places = Enum.GetValues<NodePlace>().Where(place => GroupPlaces.IsUsable(asset.Graph, place)).Select(NodePlaces.Id)
+                    };
                 });
             return JsonSerializer.Serialize(modules, JsonOptions);
         });
@@ -133,6 +138,28 @@ public sealed partial class LiberaFxMcpTools
             }
 
             return SerializeNode(graph, graph.CreateGroupAssetNode(moduleId, x, y).Id);
+        });
+
+    [McpServerTool(Name = "libera_graph_set_group_places", Destructive = false, OpenWorld = false)]
+    [Description("Choose where a Graph Group may be used, as one undoable edit. The nodes inside decide where it works; the choice can only narrow that. Returns every place with works, allowed and the reason.")]
+    public static Task<string> SetGroupPlaces(ActiveGraphProvider activeGraph,
+        [Description("GUID of the Graph Group in the active graph.")] string nodeId,
+        [Description("Place ids such as effect, spawnable, emission, cpuSpawn, cpuUpdate, cpuRender, gpuRender. Leave out to change nothing and only read; an empty list allows every place where it works.")] string[]? places = null) =>
+        EditGraph(activeGraph, graph =>
+        {
+            var node = FindNode(graph, nodeId);
+            if (places is not null)
+            {
+                if (places.FirstOrDefault(id => !NodePlaces.TryParsePlace(id, out _)) is { } unknown) throw new ArgumentException($"Unknown place '{unknown}'.");
+                graph.SetGroupPlaces(node, places.Length == 0 ? Enum.GetValues<NodePlace>() : Enum.GetValues<NodePlace>().Where(place => places.Contains(NodePlaces.Id(place))));
+                node = graph.GetNode(node.Id);
+            }
+            if (!node.IsGraphGroup || node.ChildGraph is not { } content) throw new InvalidOperationException("Select a Graph Group.");
+            return JsonSerializer.Serialize(GroupPlaces.Shown(content).Select(place => new
+            {
+                place = NodePlaces.Id(place), works = GroupPlaces.Problem(content, place) is null, allowed = GroupPlaces.Allows(content, place),
+                reason = GroupPlaces.Problem(content, place) is { } problem ? NodeAvailability.Describe(problem) : null
+            }), JsonOptions);
         });
 
     private static Task<string> ChangeHistory(ActiveGraphProvider activeGraph, bool undo) =>

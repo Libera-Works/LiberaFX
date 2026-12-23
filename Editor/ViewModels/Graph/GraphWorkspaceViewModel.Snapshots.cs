@@ -90,7 +90,8 @@ public sealed partial class GraphWorkspaceViewModel
         {
             WarmupTime = currentGraph.WarmupTime,
             WarmupFps = currentGraph.WarmupFps,
-            RenderView = currentGraph.RenderView
+            RenderView = currentGraph.RenderView,
+            GroupPlaces = currentGraph.GroupPlaces
         };
     }
 

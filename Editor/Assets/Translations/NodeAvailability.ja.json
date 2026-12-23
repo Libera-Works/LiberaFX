@@ -23,5 +23,11 @@
   "NodeAvailability.Place.Constraint": "パーティクルの Constraint グラフ",
   "NodeAvailability.Place.ProceduralTexture": "Procedural Texture のグラフ",
   "NodeAvailability.Place.ProceduralMaterial": "Procedural Material のグラフ",
-  "NodeAvailability.Place.ProceduralModel": "Procedural Model のグラフ"
+  "NodeAvailability.Place.ProceduralModel": "Procedural Model のグラフ",
+  "NodeAvailability.GroupContent": "「{0}」は、中のノード「{2}」のため{1}では使えません。",
+  "NodeAvailability.GroupLimit": "グループ「{0}」は、作者の設定により{1}では使えません。",
+  "NodeAvailability.GroupPlaces": "使える場所",
+  "NodeAvailability.GroupPlacesHelp": "グループが使える場所は、中のノードで決まります。チェックを外すと、その場所では使えなくなります。",
+  "NodeAvailability.GroupNeedsPlace": "グループには、使える場所が 1 つ以上必要です。",
+  "NodeAvailability.History.GroupPlaces": "グループの使える場所を設定"
 }

@@ -46,6 +46,9 @@ public sealed record GraphSnapshot(
     // #180 (a Spawnable Group's child graph only): the scope is an Effect node's copy of another effect; each instance
     // ends naturally once idle, as that effect's root does with End automatically when idle (EffectNodeSchema).
     public bool EndWhenIdle { get; init; }
+    // #360 (a Graph Group's child graph only): the places its author lets it be used in; null = wherever it works (GroupPlaces).
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? GroupPlaces { get; init; }
 
     public static bool ContentEquals(GraphSnapshot left, GraphSnapshot right) =>
         left.AutoDestroyWhenIdle == right.AutoDestroyWhenIdle &&
@@ -77,6 +80,7 @@ public sealed record GraphSnapshot(
             (pair.First.ChildGraph is null && pair.Second.ChildGraph is null ||
              pair.First.ChildGraph is not null && pair.Second.ChildGraph is not null &&
              ContentEquals(pair.First.ChildGraph, pair.Second.ChildGraph))) &&
+        Graph.GroupPlaces.Equal(left, right) &&
         left.Connections.SequenceEqual(right.Connections);
 
     private static bool ResourceIdentitiesEqual(ResourceIdentityDocument? left, ResourceIdentityDocument? right)
@@ -137,7 +141,7 @@ public sealed record GraphSnapshot(
                 (a.ChildGraph is not null && !EquivalentIgnoringIds(a.ChildGraph, b.ChildGraph!, ignorePlaces)))
                 return false;
         }
-        if (!GroupExposedItems.Equal(left.ExposedItems, right.ExposedItems, ids)) return false;
+        if (!GroupExposedItems.Equal(left.ExposedItems, right.ExposedItems, ids) || !Graph.GroupPlaces.Equal(left, right)) return false;
         var leftNodes = left.Nodes.ToDictionary(node => node.Id);
         var rightNodes = new Dictionary<Guid, GraphNodeSnapshot>();
         foreach (var node in right.Nodes)

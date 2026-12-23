@@ -24,6 +24,8 @@ public sealed partial class GraphWorkspaceViewModel
         var catalog = GroupAssets ?? throw new InvalidOperationException("The group library is unavailable.");
         var asset = catalog.Load(assetId);
         ValidateSnapshot(asset.Graph, new HashSet<Guid>(), _graphPath.Count + 1);
+        if (GroupPlaceMessage(asset.Graph, LocalizationService.Shared.GetNodeLabel(catalog.Metadata(asset.Id)?.NameKey, asset.Name), CurrentPlace) is { } elsewhere)
+            throw new InvalidOperationException(elsewhere);
         var definition = GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.GraphGroup);
         var editableInstance = catalog.Metadata(asset.Id)?.EditableInstance == true;
         var reference = editableInstance ? null : new GroupAssetReference(asset.Id, asset.Revision, asset.Locked);

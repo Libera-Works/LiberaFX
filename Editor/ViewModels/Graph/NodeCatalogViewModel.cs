@@ -116,10 +116,9 @@ public sealed class NodeCatalogViewModel : Tool
             return true;
         foreach (var entry in _entries)
         {
-            var kind = entry.GroupAssetId is not null
-                ? GraphNodeKind.GraphGroup
-                : new GraphNodeKind(entry.KindName);
-            if (graph.CanCreateNode(kind, out _) != entry.CanCreate)
+            var group = entry.GroupAssetId is { } id ? _groups?.Assets.FirstOrDefault(asset => asset.Id == id) : null;
+            if ((group is not null ? graph.CanCreateGroup(group.Graph, entry.Name, out _)
+                    : graph.CanCreateNode(entry.GroupAssetId is not null ? GraphNodeKind.GraphGroup : new GraphNodeKind(entry.KindName), out _)) != entry.CanCreate)
                 return true;
         }
         return false;
@@ -151,7 +150,7 @@ public sealed class NodeCatalogViewModel : Tool
             })
             .Concat((groups?.CreatableAssets ?? []).Select(asset =>
             {
-                var canCreate = graph.CanCreateNode(GraphNodeKind.GraphGroup, out var reason);
+                var canCreate = graph.CanCreateGroup(asset.Graph, LocalizationService.Shared.GetNodeLabel(groups!.Metadata(asset.Id)?.NameKey, asset.Name), out var reason);
                 return new NodeCatalogEntryViewModel(asset, groups, canCreate, reason);
             }))
             // #180: the effects next to this project (Add Node ▸ Effects) become Effect nodes.

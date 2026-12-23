@@ -652,6 +652,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(CanCloneGroup));
         OnPropertyChanged(nameof(CanManageGroup));
         OnPropertyChanged(nameof(CanConfigureGroupItems));
+        RaiseGroupPlacesChanged();
         OnPropertyChanged(nameof(HasExposedCurves));
         OnPropertyChanged(nameof(CanEditGroupCurves));
         OnPropertyChanged(nameof(CanEditColorCurves));

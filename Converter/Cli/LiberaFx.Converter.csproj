@@ -118,6 +118,7 @@
     <Compile Include="..\..\Editor\Models\Graph\UnknownNodes.cs" Link="Models\UnknownNodes.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GraphLayers.cs" Link="Models\GraphLayers.cs" />
     <Compile Include="..\..\Editor\Models\Graph\NodePlaces.cs" Link="Models\NodePlaces.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\GroupPlaces.cs" Link="Models\GroupPlaces.cs" />
     <Compile Include="..\..\Editor\Models\Graph\NodeAvailability.cs" Link="Models\NodeAvailability.cs" />
     <Compile Include="..\..\Editor\Models\Graph\TopologyLayer.cs" Link="Models\TopologyLayer.cs" />
     <Compile Include="..\..\Editor\Models\Graph\TopologyLayer.Local.cs" Link="Models\TopologyLayer.Local.cs" />

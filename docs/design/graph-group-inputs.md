@@ -8,7 +8,7 @@ recommended below; what is not confirmed yet is marked.
 | --- | --- | --- |
 | C | A pin of a group has a default: a number or a card inside | built |
 | F | A choice that the numbers in the graph decide costs nothing | built |
-| B | A group knows the places it can be used in | next; places: recommendation, not confirmed (1) |
+| B | A group knows the places it can be used in | built; places: recommendation, not confirmed (1) |
 | A | A Graph Group card in a GPU kernel | after B; text: recommendation, not confirmed (5) |
 | Wave | The bundled, locked group Wave | after A; Shape: recommendation, not confirmed (4) |
 | E | The standard modules written as kernel text become groups | last, one by one; decided (6) |
@@ -52,7 +52,13 @@ decides stays a choice at runtime, also when it has a default number.
 ## B: the places of a group
 
 The places are worked out from the nodes inside, and the author can only narrow them (**recommendation, not confirmed**). Spawn and Update are separate places
-(decided). The Node List then shows a group only where it works, and a wrong place names the node inside that does not fit.
+(decided), for nodes too: Variables and Particle Path Position are offered in Update only.
+
+- `Editor/Models/Graph/GroupPlaces.cs` asks `NodeAvailability` about every node inside, also in groups inside, and keeps the answer per graph.
+- The author's choice is `GraphSnapshot.GroupPlaces`, saved with the group and its library asset. While every place where the group works is
+  chosen nothing is stored, so a node added or removed later decides again.
+- The Node List and the search offer a group only where it works. Placing it elsewhere is refused with the name of the node inside; a paste
+  gets the red frame, and a compile the error of `NodeAvailability`. The Inspector (**Usable in**) and MCP (`libera_graph_set_group_places`) show and set the places.
 
 ## A: a group in a GPU kernel
 
@@ -79,4 +85,4 @@ The modules written as kernel text are replaced by groups last, one by one, each
 | 5 | Is the text of a kernel with a group read-only at first? | yes: recommendation, not confirmed |
 | 6 | Are the kernel text modules replaced by groups, last and one by one? | yes (user, 2026-12-23) |
 
-`Tests/GroupInputDefaultTests.cs` (`--group-inputs`) checks C and F, with values from the runtime.
+`Tests/GroupInputDefaultTests.cs` (`--group-inputs`) checks C and F, with values from the runtime; `Tests/GroupPlacesTests.cs` (`--group-places`) checks B.

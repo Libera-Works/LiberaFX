@@ -353,6 +353,20 @@
                             ToolTip.Tip="{Binding StandardGroupDetails}" />
                 </Grid>
             </Border>
+            <Border x:Name="GroupPlacesCard" Classes="editor-card" IsVisible="{Binding HasGroupPlaces}">
+                <Expander Header="{DynamicResource Text.NodeAvailability.GroupPlaces}" HorizontalAlignment="Stretch"
+                          ToolTip.Tip="{DynamicResource Text.NodeAvailability.GroupPlacesHelp}">
+                    <ItemsControl ItemsSource="{Binding GroupPlaceItems}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="Transparent" ToolTip.Tip="{Binding Reason}">
+                                    <CheckBox Content="{Binding Label}" IsChecked="{Binding IsChosen, Mode=TwoWay}" IsEnabled="{Binding CanChoose}" />
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Expander>
+            </Border>
             <Border x:Name="EffectNodeCard" Classes="editor-card" IsVisible="{Binding IsEffectNode}"
                     ToolTip.Tip="{Binding EffectSource}">
                 <StackPanel Spacing="4">
