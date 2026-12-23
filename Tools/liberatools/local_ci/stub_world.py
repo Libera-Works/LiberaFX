@@ -126,7 +126,7 @@ class World:
 
     def stop_runner(self, runner: subprocess.Popen) -> None:
         self.ci('stop', '--now')
-        runner.wait(30)
+        runner.wait(PATIENCE)
 
     def config(self, **values) -> None:
         self.write(self.root, {'config.json': json.dumps({'pollSeconds': 0.3, **values})})
@@ -155,6 +155,11 @@ class World:
             for name in [names] if isinstance(names, str) else names:
                 check(self.state(name) == state, f'request {name} is {state}, it is {self.state(name)} ({self.detail(name)})')
 
+    def told(self) -> str:
+        """The runner's log."""
+        log = self.root / 'runner.log'
+        return log.read_text(encoding='utf-8') if log.is_file() else ''
+
     def calls(self) -> list[str]:
         """One "<commit> <tests>" for each run of tests."""
         log = self.root / 'work/calls.log'
@@ -164,7 +169,7 @@ class World:
         for runner in self.runners:
             if runner.poll() is None:
                 processes.stop_tree(runner.pid)
-                runner.wait(20)
+                runner.wait(PATIENCE)
         if (self.root / 'runner.json').is_file():
             runner = self.json('runner.json')
             for process in filter(None, (runner, runner['child'])):
@@ -174,7 +179,11 @@ class World:
                     processes.stop_tree(process['pid'])
 
 
-def wait_until(condition: Callable[[], bool], what: str, seconds: float = 60) -> None:
+PATIENCE = 180   # seconds; a wait ends as soon as the thing happens, so only a busy PC and a real fault need them
+
+
+def wait_until(condition: Callable[[], bool], what: str, seconds: float = PATIENCE) -> None:
+    """For what stays once it is there. It looks every 0.15 s, so a state that the runner leaves at once goes by unseen: wait for its log then."""
     deadline = time.monotonic() + seconds
     while not condition():
         check(time.monotonic() < deadline, f'in {seconds} s: {what}')

@@ -25,7 +25,7 @@ from liberatools import engine_run, files, memory_watch, paths, processes, test_
 from liberatools.local_ci import git as ci_git
 from liberatools.local_ci import store
 from liberatools.local_ci import tests as ci_tests
-from liberatools.local_ci.stub_world import BATCH, GODOT_SOURCE, SMOKES, World, check, wait_until
+from liberatools.local_ci.stub_world import BATCH, GODOT_SOURCE, PATIENCE, SMOKES, World, check, wait_until
 
 TOOLS = Path(__file__).resolve().parent
 BETTER = 'better\n'
@@ -148,22 +148,21 @@ def a_failure_shows_while_the_run_goes_on(world: World) -> None:
     a = world.submit('one')
     runner = world.start_runner()
     told = 'FAILED [godot] after 1s: godot:b'
-    log = world.root / 'runner.log'
-    wait_until(lambda: log.exists() and told in log.read_text(encoding='utf-8'), 'the log names the failed test', 30)
+    wait_until(lambda: told in world.told(), 'the log names the failed test')
     status = world.good('status')
     check(told in status and 'passed [dotnet-smoke] after 1s' in status, f'status tells how the suites ended: {status}')
     step = next((world.root / 'runs').glob('*/*-candidate'))
     check(world.state(a) == 'testing' and not (step / 'results.json').exists(), 'the run still goes on')
     check((step / 'unity/b.Run.b-result.txt').exists() and (step / 'progress.jsonl').exists(), 'the logs of the red suite are kept before the run ends')
     world.good('stop', '--now')
-    runner.wait(60)
+    runner.wait(PATIENCE)
 
 
 def two_rejected_and_a_restart(world: World) -> None:
     """The coordinator knows the reasons already: nothing more is searched, the rest is tested again without them."""
     world.config(collectMinutes=0, retest='all')
     world.change('one', {'features/a.txt': BETTER})
-    world.change('two', {'features/b.txt': 'BROKEN SLEEP 6\n'})
+    world.change('two', {'features/b.txt': 'BROKEN SLEEP 12\n'})
     world.change('three', {'features/c.txt': 'BROKEN\n'})
     a, b, c = map(world.submit, ('one', 'two', 'three'))
     runner = world.start_runner()
@@ -173,11 +172,11 @@ def two_rejected_and_a_restart(world: World) -> None:
         world.good('reject', '--id', name, '--note', 'the reason is clear')
     begin = time.monotonic()
     world.good('stop', '--now')
-    runner.wait(60)
-    check(time.monotonic() - begin < 5, 'stop --now does not wait for the test')
+    runner.wait(PATIENCE)
+    check(time.monotonic() - begin < 11, 'stop --now does not wait for the test')
     time.sleep(3)   # a restart that takes some seconds
     runner = world.start_runner()
-    told = waiting.communicate(timeout=60)[0]
+    told = waiting.communicate(timeout=PATIENCE)[0]
     check(waiting.returncode == 0 and 'NO RUNNER' not in told, f'the one who waits hears only the result: {told}')
     world.stop_runner(runner)
     world.is_state(green=a, rejected=(b, c))
@@ -490,9 +489,8 @@ def the_same_requests_again(world: World) -> None:
     world.config(collectMinutes=0)
     world.change('one', {'features/a.txt': 'MEMORY\n', 'features/net1.txt': BETTER})
     a, runner = world.submit('one'), world.start_runner()
-    # Not its state: with nothing to collect the runner takes it again within some hundredths of a second, and a look every 0.15 s misses that.
-    log, told = world.root / 'runner.log', 'back to waiting - [godot] not judged, the machine ran out of memory'
-    wait_until(lambda: log.exists() and told in log.read_text(encoding='utf-8'), 'the stop for memory sends the request back', 180)
+    # Not its state: with nothing to collect the runner takes it again within some hundredths of a second.
+    wait_until(lambda: 'back to waiting - [godot] not judged, the machine ran out of memory' in world.told(), 'the stop for memory sends the request back')
     world.stop_runner(runner)
     world.change('later', {'Tools/liberatools/new.py': '# decides how tests run\n', 'features/b.txt': BETTER})
     world.change('above', {'features/c.txt': BETTER}, 'later')
@@ -992,7 +990,7 @@ def the_queue_is_free_during_a_replay(world: World) -> None:
         check(slow.poll() is None and time.monotonic() - started < 60, 'review, submit and cancel do not wait for the replay of another')
     finally:
         go.touch()
-        text = slow.communicate(timeout=120)[0]
+        text = slow.communicate(timeout=PATIENCE)[0]
     check(slow.returncode == 1 and f'CONFLICT with waiting request {rival}' in text and gone not in text, f'what came and went during the replay counts: {text}')
     check(re.search(r'Still at work after \d+ s: putting request \d of \d on top of those before it\.', text) is not None, f'a slow hand-in says what it does: {text}')
     # A review alone changes nothing for a hand-in.
@@ -1001,7 +999,7 @@ def the_queue_is_free_during_a_replay(world: World) -> None:
         world.review(rival)
     finally:
         go.touch()
-        text = calm.communicate(timeout=120)[0]
+        text = calm.communicate(timeout=PATIENCE)[0]
     check(calm.returncode == 0 and 'looking again' not in text and len(list((world.root / 'requests').iterdir())) == 4, f'it is in the queue: {text}')
 
 
@@ -1110,7 +1108,7 @@ def collecting_and_try_runs(world: World) -> None:
     check(ran == ['godot:c', 'godot:a,godot:b', 'godot:c'], f'the try ran in between, not inside: {ran}')
     check(world.head() == world.git('rev-parse', 'main'), 'a try run never lands')
     world.good('stop')
-    runner.wait(60)
+    runner.wait(PATIENCE)
 
 
 def no_runner_held_timing(world: World) -> None:
@@ -1157,7 +1155,7 @@ def withdrawn_while_it_waits_for_a_lock(world: World) -> None:
     for engine, waits in (('unity', 'waiting for unity'), ('measure', "Waiting for engine lock 'measure'")):   # the quiet machine, and the lock itself
         # Somebody else's job, which goes on.
         other = subprocess.Popen([sys.executable, str(TOOLS / 'Invoke-WithEngineLock.py'), '--engine', engine, '--purpose', 'somebody else', '--',
-                                  sys.executable, '-c', 'import time; time.sleep(120)'], env=engine_run.environment(world.variables), stdout=subprocess.PIPE)
+                                  sys.executable, '-c', 'import time; time.sleep(900)'], env=engine_run.environment(world.variables), stdout=subprocess.PIPE)
         try:
             wait_until(lambda: (world.folder / f'locks/{engine}.lock').exists(), 'somebody holds the lock')
             time.sleep(1)
@@ -1167,9 +1165,9 @@ def withdrawn_while_it_waits_for_a_lock(world: World) -> None:
                                    if file.parent.parent.name == world.json(f'requests/{name}/state.json')['run']), f'the timing waits: {waits}')
             check(world.state(name) == 'running', 'and it runs')
             world.good('cancel', '--id', name)
-            wait_until(lambda: world.state(name) == 'cancelled', 'the runner notices the cancel while the job waits', 20)
+            wait_until(lambda: world.state(name) == 'cancelled', 'the runner notices the cancel while the job waits')
             after = world.try_run('one', 'godot:a')
-            wait_until(lambda: world.state(after) == 'passed', 'the runner goes on with the next request', 30)
+            wait_until(lambda: world.state(after) == 'passed', 'the runner goes on with the next request')
             check(other.poll() is None, "somebody else's job goes on")
             check(engine == 'measure' or not (world.folder / 'locks/measure.lock').exists(), 'the measuring lock is free again')
         finally:
@@ -1200,7 +1198,7 @@ def a_busy_queue(world: World) -> None:
     waits, runner = world.submit('two'), None
 
     def told() -> int:
-        return (world.root / 'runner.log').read_text(encoding='utf-8').count('Waiting for the queue')
+        return world.told().count('Waiting for the queue')
 
     def taken(held: contextlib.ExitStack) -> bool:
         try:
@@ -1321,7 +1319,7 @@ def out_of_memory(world: World) -> None:
     wait_until(lambda: 'out of memory' in world.detail(b), 'a stop for memory sends the requests back')
     check(world.state(a) == world.state(b) == 'waiting' and 'not judged' in world.detail(b), f'no request is at fault: {world.state(a)}, {world.state(b)}, {world.detail(b)}')
     world.stop_runner(runner)
-    log = (world.root / 'runner.log').read_text(encoding='utf-8')
+    log = world.told()
     check('(300s of it waiting for memory)' in log, f'the wait for memory is told apart: {log}')
     check('rerun' not in log and 'without any of these requests' not in log, f'nobody is searched for: {log}')
     # What the other suites of that run said still counts.
@@ -1424,11 +1422,11 @@ def start_lets_the_caller_go(world: World) -> None:
     said: list[bytes] = []
     reader = threading.Thread(target=lambda: said.append(starter.stdout.read()), daemon=True)
     reader.start()
-    reader.join(40)
+    reader.join(PATIENCE)
     ended, runner = not reader.is_alive(), world.json('runner.json')
     check(processes.is_running(runner['pid']), 'the runner is alive after start')
     world.good('stop', '--now')
-    check(processes.wait_gone(runner['pid'], 30), 'it stops')
+    check(processes.wait_gone(runner['pid'], PATIENCE), 'it stops')
     check(ended, 'the output of start ends with start')
     check(b'Runner: alive' in said[0], f'start says that it runs: {said}')
 
@@ -1446,17 +1444,17 @@ def the_scripts_change(world: World) -> None:
         wait_until(lambda: world.state(request) == 'landed', f'{name} lands')
     with open(own / 'liberatools/test_names.py', 'a', encoding='utf-8') as file:
         file.write('# changed\n')
-    first.wait(60)
+    first.wait(PATIENCE)
     second = world.json('runner.json')['pid']
     check(second != first.pid and processes.is_running(second), 'another runner took over')
     lands('one', 'a')
     # Scripts that do not start: the runner that works goes on.
     (own / 'LocalCi.py').write_text('raise SystemExit("it does not start")\n', encoding='utf-8')
-    wait_until(lambda: 'it does not start' in (world.root / 'runner.log').read_text(encoding='utf-8'), 'the log says why nobody took over')
+    wait_until(lambda: 'it does not start' in world.told(), 'the log says why nobody took over')
     lands('two', 'b')
     check(world.json('runner.json')['pid'] == second, 'the old one still works')
     world.good('stop')
-    check(processes.wait_gone(second, 30), 'it stops')
+    check(processes.wait_gone(second, PATIENCE), 'it stops')
 
 
 SCENARIOS = {function.__name__.replace('_', ' '): function for function in (

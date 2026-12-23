@@ -112,7 +112,7 @@ class Suites:
                 time.sleep(int(nap[1]))
             if 'GATE' in text:
                 number = next(number for number in range(1, 99) if first_time(self.state / f'{name}-run-{number}'))
-                deadline = time.monotonic() + 120
+                deadline = time.monotonic() + 900
                 while not (self.state / f'go-{number}').exists() and time.monotonic() < deadline:
                     time.sleep(0.05)
             if 'NORESULT' in text:
