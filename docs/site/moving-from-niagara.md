@@ -123,10 +123,10 @@ Decals, soft particles, distortion, fluids and GPU particles also depend on the 
 
 What the Effect Graph alone cannot do yet, with the issue that tracks it. The right-hand column of the tables shows the closest way today.
 
-* No per-particle scene objects; call game code with Game I/O script actions.
-* Not in the Effect Graph alone; [Fluid](fluid.md) and World Fields cover grid simulations (see Beyond).
+* Component Renderer: no per-particle scene objects; call game code with Game I/O script actions.
+* Simulation stages, Grid 2D / 3D: not in the Effect Graph alone; [Fluid](fluid.md) and World Fields cover grid simulations (see Beyond).
 * No light renderer yet (#150).
-* Not in the Effect Graph alone; neighbour queries are Topology and World Field features (see Beyond).
+* Neighbor Grid 3D: not in the Effect Graph alone; neighbour queries are Topology and World Field features (see Beyond).
 
 ## Open the reference effects
 

@@ -47,6 +47,7 @@ The C ABI covers the spawnable host, Game I/O, events, CPU particle readback, Po
 | `Package.h` | reading packages, bundles and libraries (`libera_package_read_info` …), asset overrides (`libera_asset_override_*`) and platform profiles (`.lfxprofile`, `libera_runtime_profile_*`) |
 | `Playback.h` | the spawnable host and its pool, effect worlds, time, quality, fixed steps, finishing, events, templates, budgets; the prepared playback cache (`libera_prepared_cache_*`, including compatible acquires), effect world options with your engine's job system (`libera_effect_world_create_ex`, stats) and every host option (`LiberaSpawnableHostOptions`, `libera_spawnable_host_create_ex`); applying a platform profile to a host or world |
 | `GameIo.h` | Game I/O properties and signals, frame inputs (`libera_frame_inputs_*`) and game tags |
+| `GlobalGameIo.h` | the values and Signals all effects share ([below](#global-game-io)) |
 | `Particles.h` | CPU particle counts, reads, timings and events |
 | `PointSets.h` | Point Set inputs (meshes, skins, morphs, curves, points, textures), shared Point Sets and GPU Point Sets |
 | `Fields.h` | World Fields, external shapes and field queries, GPU, fluid and particle field sources, Fluid 2D / 3D plans, substeps, shader constants, the Fluid Field grid and the fluid grid pool |
@@ -80,7 +81,7 @@ ctest --test-dir build -C Release
 - `liberafx_native` is the **shared** library with the C ABI (`LIBERAFX_BUILD_INTEROP`, on by default). It is built from Core sources only; no engine's files are compiled into it.
 - Options: `LIBERAFX_PROJECT_NODE_SOURCES` (your project's C++ nodes), `LIBERAFX_BUILD_TESTS`, `LIBERAFX_BUILD_BENCHMARKS`, `LIBERAFX_MATH_FORCE_SCALAR` (no SIMD, for unusual targets), `LIBERAFX_CXX_STANDARD` (`17`, the floor, or `20`: builds Core and its tests as C++20, as the Unreal plugin compiles it).
 - If your engine does not use CMake, compile the sources the CMake lists name (`Core/CMakeLists.txt` and the `*.cmake` files it includes) in your own build. The Unreal plugin does this with one wrapper `.cpp` per Core file; any build system that compiles those files with C++17 or later works.
-- Run the native tests (`Core/tests`, about 80 programs) on every new compiler and platform before anything else. They need no engine.
+- Run the native tests (`Core/tests`) on every new compiler and platform before anything else. They need no engine.
 
 ## Step 2: register the engine in the editor {#engine-definition}
 
@@ -207,7 +208,7 @@ libera_global_io_signal_property(globals, &signal, "Strength", values, &width); 
 ```
 
 - `libera_spawnable_host_get_game_property` gives the value of the last step of the advance. The event gives that of the step in which its Signal was sent, and of the instance that sent it.
-- The values stay until the first advance after you took the event, for a global Signal the first advance of its effect's world. You may take all events first and read afterwards, also after a stop. Then the result is `LIBERA_NOT_READY`.
+- The values stay until the first advance after you took the event, for a global Signal the first advance of its effect's world. You may take all events first and read afterwards, also after a stop. After that advance the result is `LIBERA_NOT_READY`.
 - `LIBERA_NODE_NOT_FOUND`: the effect has no such Output Property. `LIBERA_QUEUE_REJECTED`: too many Signals with properties were unread ([limit](limits-and-costs.md)); take all events each frame.
 - `libera_spawnable_host_copy_output_signal_names` lists the names that the Output Signals of a host can have, one per line, those of its Spawnable Groups included. Use it to refuse a wrong name when a game asks for one Signal.
 - `libera_spawnable_host_copy_no_graphics_warning` is for a server without graphics. It gives the warning to log when the CPU part of the effect reads values that come back from the GPU, and nothing when it reads none.
@@ -251,7 +252,7 @@ Then draw by renderer kind:
 
 ## Step 5: shaders and materials
 
-Every runtime shader is a portable module (`Core/Shared/Shaders/<Module>/<Module>.shader.json` + `.lsl`, about 30 modules). The converter's `shaders` command turns them into each engine's language through **backends** (`LiberaFx.Shaders.Backends`): Unreal USF, Unity HLSL/compute, Godot GLSL. For your engine you either
+Every runtime shader is a portable module (`Core/Shared/Shaders/<Module>/<Module>.shader.json` + `.lsl`). The converter's `shaders` command turns them into each engine's language through **backends** (`LiberaFx.Shaders.Backends`): Unreal USF, Unity HLSL/compute, Godot GLSL. For your engine you either
 
 - reuse an output that already fits (the HLSL or GLSL outputs are plain shader code with a binding manifest, `LiberaShaders.manifest.json`; the Godot GLSL comes as a C++ header that declares one constant per kernel and a `.cpp` beside it that holds the text, listed under `sources` in the manifest), or
 - write a backend: implement `IShaderBackend` (`LiberaFx.Shaders.Abstractions`), give it an id like `mycompany.myengine`, and load it with `LiberaFxConverter shaders --plugins <dir>`. See [Libera Shader Language (.lsl)](shader-language.md) and `docs/design/shader-sdk.md`.

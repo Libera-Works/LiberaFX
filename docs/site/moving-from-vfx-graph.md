@@ -124,8 +124,8 @@ Decals, soft particles, distortion, fluids and GPU particles also depend on the 
 
 What the Effect Graph alone cannot do yet, with the issue that tracks it. The right-hand column of the tables shows the closest way today.
 
-* Not in the Effect Graph alone; a Scene Depth Field gives positions on what the camera sees (see Beyond).
-* Not in the Effect Graph alone; a Flow Map or other [World Field](fields.md) drives particles (see Beyond).
+* Set Position (Depth): not in the Effect Graph alone; a Scene Depth Field gives positions on what the camera sees (see Beyond).
+* Vector Field Force: not in the Effect Graph alone; a Flow Map or other [World Field](fields.md) drives particles (see Beyond).
 
 ## Open the reference effects
 

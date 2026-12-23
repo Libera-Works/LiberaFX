@@ -47,6 +47,7 @@ C ABI は、スポーナブルホスト、Game I/O、イベント、CPU パー�
 | `Package.h` | パッケージ、バンドル、ライブラリの読み込み（`libera_package_read_info` など）、アセットの差し替え（`libera_asset_override_*`）、プラットフォームのプロファイル（`.lfxprofile`、`libera_runtime_profile_*`） |
 | `Playback.h` | スポーナブルホストとそのプール、Effect World、時間、品質、固定ステップ、終了、イベント、テンプレート、予算。準備済み再生のキャッシュ（`libera_prepared_cache_*`。互換のホストの取得も含む）、エンジンのジョブシステムを使う Effect World のオプション（`libera_effect_world_create_ex`、統計）、ホストのすべてのオプション（`LiberaSpawnableHostOptions`、`libera_spawnable_host_create_ex`）。プラットフォームのプロファイルをホストや World に適用する関数 |
 | `GameIo.h` | Game I/O のプロパティとシグナル、フレームの入力（`libera_frame_inputs_*`）、ゲームタグ |
+| `GlobalGameIo.h` | すべてのエフェクトに共通の値と Signal（[下の節](#global-game-io)） |
 | `Particles.h` | CPU パーティクルの数、読み出し、時間、イベント |
 | `PointSets.h` | Point Set の入力（メッシュ、スキン、モーフ、カーブ、点、テクスチャ）、共有の Point Set、GPU の Point Set |
 | `Fields.h` | World Field、外部の形状と Field の問い合わせ、GPU・Fluid・パーティクルの Field のソース、Fluid 2D / 3D のパスの計画、サブステップ、シェーダーの定数、Fluid Field の格子、Fluid のグリッドプール |
@@ -80,7 +81,7 @@ ctest --test-dir build -C Release
 - `liberafx_native` は C ABI を持つ **共有** ライブラリです（`LIBERAFX_BUILD_INTEROP`、既定で ON）。Core のソースだけからビルドし、特定のエンジンのファイルは含みません。
 - オプション：`LIBERAFX_PROJECT_NODE_SOURCES`（プロジェクトの C++ ノード）、`LIBERAFX_BUILD_TESTS`、`LIBERAFX_BUILD_BENCHMARKS`、`LIBERAFX_MATH_FORCE_SCALAR`（SIMD なし。特殊なターゲット向け）、`LIBERAFX_CXX_STANDARD`（下限の `17` か `20`。`20` は Unreal のプラグインと同じく Core とテストを C++20 でビルドします）。
 - エンジンが CMake を使わないときは、CMake のリスト（`Core/CMakeLists.txt` と、そこから読み込む `*.cmake`）にあるソースを自分のビルドでコンパイルします。Unreal のプラグインは Core のファイル 1 つにつきラッパーの `.cpp` を 1 つ置いてこれをしています。C++17 以上でそれらのファイルをコンパイルできるビルドシステムなら何でもかまいません。
-- 新しいコンパイラーやプラットフォームでは、まずネイティブテスト（`Core/tests`、約 80 本）を流してください。エンジンは要りません。
+- 新しいコンパイラーやプラットフォームでは、まずネイティブテスト（`Core/tests`）を流してください。エンジンは要りません。
 
 ## ステップ 2：エディターにエンジンを登録する {#engine-definition}
 
@@ -257,7 +258,7 @@ Core は描画コールを渡しません。渡すのは **データと規則** 
 
 ## ステップ 5：シェーダーとマテリアル
 
-ランタイムのシェーダーはすべて移植可能なモジュールです（`Core/Shared/Shaders/<Module>/<Module>.shader.json` と `.lsl`、約 30 個）。コンバーターの `shaders` コマンドが、**バックエンド**（`LiberaFx.Shaders.Backends`）を通して各エンジンの言語に変換します：Unreal の USF、Unity の HLSL/compute、Godot の GLSL。自分のエンジンでは、次のどちらかです。
+ランタイムのシェーダーはすべて移植可能なモジュールです（`Core/Shared/Shaders/<Module>/<Module>.shader.json` と `.lsl`）。コンバーターの `shaders` コマンドが、**バックエンド**（`LiberaFx.Shaders.Backends`）を通して各エンジンの言語に変換します：Unreal の USF、Unity の HLSL/compute、Godot の GLSL。自分のエンジンでは、次のどちらかです。
 
 - 合う出力をそのまま使う（HLSL と GLSL の出力は、バインディングのマニフェスト `LiberaShaders.manifest.json` 付きのふつうのシェーダーコードです。Godot の GLSL は、カーネルごとの定数を宣言する C++ のヘッダーと、本文を持つ隣の `.cpp` の組で、`.cpp` はマニフェストの `sources` に載ります）。
 - バックエンドを書く：`IShaderBackend`（`LiberaFx.Shaders.Abstractions`）を実装し、`mycompany.myengine` のような id を付けて、`LiberaFxConverter shaders --plugins <dir>` で読み込みます。[Libera 中間シェーダー言語 (.lsl)](shader-language.md) と `docs/design/shader-sdk.md` を参照してください。

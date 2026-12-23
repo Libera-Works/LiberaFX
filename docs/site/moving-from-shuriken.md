@@ -105,7 +105,7 @@ Decals, soft particles, distortion, fluids and GPU particles also depend on the 
 
 What the Effect Graph alone cannot do yet, with the issue that tracks it. The right-hand column of the tables shows the closest way today.
 
-* Not in the Effect Graph alone; wind and force zones across effects are [World Fields](fields.md) (see Beyond).
+* External Forces: not in the Effect Graph alone; wind and force zones across effects are [World Fields](fields.md) (see Beyond).
 * No light renderer yet (#150).
 
 ## Open the reference effects

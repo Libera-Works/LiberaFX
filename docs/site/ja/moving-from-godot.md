@@ -103,7 +103,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 Effect Graph だけではまだ作れないものと、その課題です。近いものを作る方法は表の右の列にあります。
 
 * ライトのレンダラーはまだない（#150）。
-* Effect Graph だけではできない。Flow Map などの [World Field](fields.md) でパーティクルを動かす（「その先」参照）。
+* ベクトル場によるアトラクター：Effect Graph だけではできない。Flow Map などの [World Field](fields.md) でパーティクルを動かす（「その先」参照）。
 
 ## 参考エフェクトを開く
 

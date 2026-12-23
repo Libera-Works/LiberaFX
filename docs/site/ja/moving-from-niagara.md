@@ -123,10 +123,10 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 
 Effect Graph だけではまだ作れないものと、その課題です。近いものを作る方法は表の右の列にあります。
 
-* パーティクルごとのシーンオブジェクトはない。ゲームのコードは Game I/O のスクリプトアクションで呼ぶ。
-* Effect Graph だけではできない。グリッドのシミュレーションは [Fluid](fluid.md) と World Field（「その先」参照）。
+* Component Renderer：パーティクルごとのシーンオブジェクトはない。ゲームのコードは Game I/O のスクリプトアクションで呼ぶ。
+* Simulation stages, Grid 2D / 3D：Effect Graph だけではできない。グリッドのシミュレーションは [Fluid](fluid.md) と World Field（「その先」参照）。
 * ライトのレンダラーはまだない（#150）。
-* Effect Graph だけではできない。近くのパーティクルを調べるのは Topology と World Field（「その先」参照）。
+* Neighbor Grid 3D：Effect Graph だけではできない。近くのパーティクルを調べるのは Topology と World Field（「その先」参照）。
 
 ## 参考エフェクトを開く
 

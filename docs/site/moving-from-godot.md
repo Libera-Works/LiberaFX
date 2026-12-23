@@ -103,7 +103,7 @@ Decals, soft particles, distortion, fluids and GPU particles also depend on the 
 What the Effect Graph alone cannot do yet, with the issue that tracks it. The right-hand column of the tables shows the closest way today.
 
 * No light renderer yet (#150).
-* Not in the Effect Graph alone; a Flow Map or other [World Field](fields.md) drives particles (see Beyond).
+* Attractors from a vector field: not in the Effect Graph alone; a Flow Map or other [World Field](fields.md) drives particles (see Beyond).
 
 ## Open the reference effects
 

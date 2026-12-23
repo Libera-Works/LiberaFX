@@ -6,7 +6,7 @@ title: Unity の Particle System（Shuriken）から移る
 
 # Unity の Particle System（Shuriken）から移る
 
-> **対象：** Unity の組み込み Particle System（Shuriken） を使ってきたエフェクトアーティスト・デザイナー向け — 知っている機能が LIBERA FX のどこにあるかを、Effect Graph だけ（CPU / GPU パーティクル・Direct Draw・マテリアル・カーブ・Render Graph・Scalability）で引けます。
+> **対象：** Unity の組み込み Particle System（Shuriken）を使ってきたエフェクトアーティスト・デザイナー向け — 知っている機能が LIBERA FX のどこにあるかを、Effect Graph だけ（CPU / GPU パーティクル・Direct Draw・マテリアル・カーブ・Render Graph・Scalability）で引けます。
 
 表の印：**✓ あり**（同じ考え方の機能がある）、**↔ 別のやり方**（ノードを組み合わせて作る、または考え方が違う）、**✗ なし**（Effect Graph だけではまだできない。番号は対応する課題）。
 
@@ -105,7 +105,7 @@ title: Unity の Particle System（Shuriken）から移る
 
 Effect Graph だけではまだ作れないものと、その課題です。近いものを作る方法は表の右の列にあります。
 
-* Effect Graph だけではできない。エフェクトをまたぐ風や力の範囲は [World Field](fields.md)（「その先」参照）。
+* External Forces：Effect Graph だけではできない。エフェクトをまたぐ風や力の範囲は [World Field](fields.md)（「その先」参照）。
 * ライトのレンダラーはまだない（#150）。
 
 ## 参考エフェクトを開く
