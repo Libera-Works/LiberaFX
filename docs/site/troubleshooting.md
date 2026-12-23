@@ -203,7 +203,7 @@ game). The project still opens and the reference stays exactly as authored, so
 saving loses nothing; you can fix it later.
 
 - The Inspector shows **Missing asset: <path>** under the parameter, and the
-  **Problems** window lists the node (and the group or Spawnable Group that
+  **Graph problems** window lists the node (and the group or Spawnable Group that
   holds it).
 - **Reassign...** picks another asset for that parameter only.
   **Reassign all uses...** picks once and replaces the path everywhere in the

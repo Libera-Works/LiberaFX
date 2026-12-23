@@ -60,7 +60,7 @@ They find each other only by tags, like any two effects. **Exclude this effect**
 
 Tags connect effects without wires, so LIBERA FX keeps a project-wide list of who publishes and who reads each tag. It covers every effect in the folders of the effects you have open and the group library folder, including files you have not opened; an open effect counts as you are editing it.
 
-The Problems window warns, on the Collect node, when:
+**Graph problems** warns, on the Collect node, when:
 
 - no effect in the project publishes the tag it reads (it stays empty until one does);
 - the tag is published, but only as another kind (for example a Field, while the node collects fluids);
