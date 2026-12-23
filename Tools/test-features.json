@@ -3280,6 +3280,7 @@
         "Converter/Cpu/PointAttributeCompilation.cs",
         "Converter/Cpu/CpuParticleCompilation.PointSets.cs",
         "Editor/Services/PointSets/PointSetCardStats.cs",
+        "Editor/Services/PointSets/WeightedPoints.cs",
         "Converter/Cpu/ShapeAbilities.cs",
         "Converter/Cpu/EmitShapes.cs",
         "Converter/Cpu/EmitShapeLowering.cs",

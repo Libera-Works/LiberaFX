@@ -56,9 +56,11 @@ internal sealed class ReferencePictures : IDisposable
         switch (resource.Kind)
         {
             case ReferencedKind.Points:
-                if (!PointSetCardStats.TryGet(source, out var stats)) return _points.TryGetValue(source.Id, out var before) ? new(before.Picture) : null;
+                // Two outputs may choose different points of one source.
+                var id = resource.Chain?.Nodes[0].Id ?? source.Id;
+                if (!PointSetCardStats.TryGet(source, resource.Chain, out var stats)) return _points.TryGetValue(id, out var before) ? new(before.Picture) : null;
                 return stats is null ? new(null, LocalizationService.Shared.Get(LiberaFx.Converter.Cpu.GeometryPointSetBinding.ReadsPointSets(source)
-                    ? "Procedural.PointSetPreview" : "PictureNodes.Reference.NoPoints")) : new(Points(source.Id, stats));
+                    ? "Procedural.PointSetPreview" : "PictureNodes.Reference.NoPoints")) : new(Points(id, stats), stats.Error ?? "");
             case ReferencedKind.Engine:
                 // An Engine Mesh whose points the connected engine has sent, else the name.
                 return new(PointSetCardStats.Get(source) is { } sent ? Points(source.Id, sent) : null);

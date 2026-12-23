@@ -115,7 +115,7 @@ public sealed partial class LayerFlowView
         {
             Text = text.Get("Layers.Shape.Graph", rows.Count), TextWrapping = TextWrapping.Wrap, Foreground = ThemeBrush("EffectMutedForegroundBrush")
         });
-        var picture = Thumbnail(model);
+        var picture = Thumbnail(model, null);
         ToolTip.SetTip(picture, text.Get("Layers.Card.OpenViewer"));
         Grid.SetColumn(picture, 1);
         middle.Children.Add(picture);

@@ -142,18 +142,18 @@ public sealed partial class LayerFlowView
         GraphNodeSnapshot? source = null;
         try { source = PointSetTable.Source(snapshot, output.Id)?.Source; }
         catch (InvalidDataException) { } // an invalid source just has no thumbnail; compiling reports the graph error
-        var thumbnail = Thumbnail(source);
+        var thumbnail = Thumbnail(source, WeightedPoints.ChainOf(snapshot, output));
         Grid.SetColumn(thumbnail, 1);
         row.Children.Add(thumbnail);
         ToolTip.SetTip(row, text.Get("Layers.Card.OpenViewer"));
         body.Children.Add(row);
     }
 
-    private static Border Thumbnail(GraphNodeSnapshot? source) => new()
+    private static Border Thumbnail(GraphNodeSnapshot? source, GraphSnapshot? chain) => new()
     {
         Width = ThumbnailWidth, Height = ThumbnailHeight, CornerRadius = new CornerRadius(4), Margin = new Thickness(6, 0, 0, 0),
         Background = PointPicture.Background, VerticalAlignment = VerticalAlignment.Top,
-        Child = source is not null && PointSetCardStats.Get(source) is { } stats
+        Child = source is not null && PointSetCardStats.TryGet(source, chain, out var stats) && stats is not null
             ? new Image { Source = PointPicture.Create(stats, ThumbnailWidth, ThumbnailHeight), Stretch = Stretch.None } : null
     };
 

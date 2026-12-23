@@ -7,7 +7,7 @@ using LiberaFx.Services.Procedural;
 namespace LiberaFx.Services.PointSets;
 
 // What an Attribute card shows about its points (#106): counts and a few positions for the Output card's thumbnail.
-// Sample holds up to MaxSample points (x, y, z each) spread over the set.
+// Sample holds up to MaxSample points (x, y, z each) spread over the set, MaxFlatSample of a flat one.
 public sealed record PointSetStats(int Points, int Primitives, bool Lines, float[] Sample, bool FromEngine = false, ShapeAbility Ability = ShapeAbility.Surface)
 {
     /// <summary>Why a card has no points yet: a sentence for the author.</summary>
@@ -24,7 +24,7 @@ public sealed record PointSetStats(int Points, int Primitives, bool Lines, float
 // Results are cached by node and parameters; Changed fires when one arrives (on a worker thread).
 public static class PointSetCardStats
 {
-    public const int MaxSample = 256, MaxWithEdges = 64;
+    public const int MaxSample = 256, MaxFlatSample = 1024, MaxWithEdges = 64;
     private static readonly ConcurrentDictionary<string, PointSetStats?> Cache = new(StringComparer.Ordinal);
     private static readonly ConcurrentDictionary<string, byte> Pending = new(StringComparer.Ordinal);
 
@@ -40,6 +40,19 @@ public static class PointSetCardStats
         return known || stats is not null;
     }
 
+    /// <summary>
+    /// The same for a source with the cards between it and its output (<see cref="WeightedPoints.ChainOf"/>): the sample then
+    /// holds the points that the Point Set Weight leaves, which is what the effect picks from.
+    /// </summary>
+    public static bool TryGet(GraphNodeSnapshot source, GraphSnapshot? chain, out PointSetStats? stats)
+    {
+        if (chain is null) return TryGet(source, out stats);
+        var key = WeightedPoints.Key(chain);
+        if (!Cache.TryGetValue(key, out stats)) { Make(key, () => WeightedPoints.Make(chain)); return false; }
+        // Without an answer, for example because only the engine has the texture, the source is shown.
+        return stats is not null || TryGet(source, out stats);
+    }
+
     // The stats of a source node, or null while they are being computed, when the engine has not sent its mesh, or
     // for sources that only the game fills (Engine Spline, External Points, Particle and Topology Points).
     public static PointSetStats? Get(GraphNodeSnapshot source)
@@ -53,11 +66,17 @@ public static class PointSetCardStats
         }
         if (Key(source) is not { } key) return null;
         if (Cache.TryGetValue(key, out var known)) return known;
+        Make(key, () => BakedPointSources.Find(source.Kind.Value) is { } baked ? Baked(source, baked) : IsSpline(source) ? Curve(source, ProceduralSplineKnots.Read(source, source.Name)) : Model(source));
+        return null;
+    }
+
+    private static void Make(string key, Func<PointSetStats?> make)
+    {
         if (Pending.TryAdd(key, 0))
             _ = Task.Run(() =>
             {
                 PointSetStats? stats = null;
-                try { stats = BakedPointSources.Find(source.Kind.Value) is { } baked ? Baked(source, baked) : IsSpline(source) ? Curve(source, ProceduralSplineKnots.Read(source, source.Name)) : Model(source); }
+                try { stats = make(); }
                 catch (Exception exception) when (exception is InvalidDataException or ArgumentException or InvalidOperationException or
                     DllNotFoundException or EntryPointNotFoundException or OperationCanceledException) { }
                 if (Cache.Count > 512) Cache.Clear();
@@ -65,7 +84,6 @@ public static class PointSetCardStats
                 Pending.TryRemove(key, out _);
                 Changed?.Invoke();
             });
-        return null;
     }
 
     private static bool IsSpline(GraphNodeSnapshot source) => source.Kind.Value == PointSetTable.ProceduralSplineKind;
@@ -139,17 +157,46 @@ public static class PointSetCardStats
         return new PointSetStats(table.KnotCount, table.SegmentCount, true, Thin([.. points], 3, ends: true), Ability: ShapeAbility.Lines) { IsPath = true };
     }
 
-    // Up to MaxSample positions taken evenly from vertices of `stride` floats (position first); a line keeps its last one (ends).
+    // Some positions of vertices of `stride` floats (position first). A line is thinned evenly and keeps its last point (ends).
     private static float[] Thin(float[] vertices, int stride, bool ends = false)
     {
         var count = vertices.Length / stride;
-        var take = Math.Min(count, MaxSample);
-        var sample = new float[take * 3];
-        for (var i = 0; i < take; i++)
-        {
-            var point = take == count ? i : (int)(ends ? (long)i * (count - 1) / (take - 1) : (long)i * count / take);
-            for (var lane = 0; lane < 3; lane++) sample[i * 3 + lane] = vertices[point * stride + lane];
-        }
-        return sample;
+        return !ends ? Take(vertices, stride, Choose(count, Limit(vertices, stride))) : count <= MaxSample ? Take(vertices, stride, Enumerable.Range(0, count))
+            : Take(vertices, stride, Enumerable.Range(0, MaxSample).Select(i => (int)((long)i * (count - 1) / (MaxSample - 1))));
+    }
+
+    internal static float[] Take(float[] vertices, int stride, IEnumerable<int> points) =>
+        [.. points.SelectMany(point => new[] { vertices[point * stride], vertices[point * stride + 1], vertices[point * stride + 2] })];
+
+    /// <summary>Dots of a flat shape do not hide each other, so it may have more of them.</summary>
+    internal static int Limit(float[] vertices, int stride) => Enumerable.Range(0, 3).Any(axis => IsFlat(vertices, stride, axis)) ? MaxFlatSample : MaxSample;
+
+    /// <summary>All points lie in one plane across this axis.</summary>
+    internal static bool IsFlat(float[] vertices, int stride, int axis)
+    {
+        Span<float> low = [float.MaxValue, float.MaxValue, float.MaxValue], high = [float.MinValue, float.MinValue, float.MinValue];
+        for (var at = 0; at + 2 < vertices.Length; at += stride)
+            for (var lane = 0; lane < 3; lane++) (low[lane], high[lane]) = (Math.Min(low[lane], vertices[at + lane]), Math.Max(high[lane], vertices[at + lane]));
+        return high[axis] - low[axis] <= 1e-4f * Math.Max(high[0] - low[0], Math.Max(high[1] - low[1], high[2] - low[2]));
+    }
+
+    /// <summary>
+    /// At most <paramref name="limit"/> points, the same ones each time. Every n-th point would draw stripes, because the points of a
+    /// model stand in rows. With weights a heavy point is taken more often, and one without weight never.
+    /// </summary>
+    internal static int[] Choose(int count, int limit, Func<int, float>? weight = null)
+    {
+        var points = Enumerable.Range(0, count).Where(point => weight is null || weight(point) > 0).ToArray();
+        return points.Length <= limit ? points
+            : [.. points.OrderBy(point => -Math.Log(Chance((uint)point)) / (weight?.Invoke(point) ?? 1)).ThenBy(point => point).Take(limit).Order()];
+    }
+
+    // A fixed number above 0 and at most 1 for each index, without a pattern.
+    private static double Chance(uint index)
+    {
+        var mixed = (index + 1) * 0x9E3779B9u;
+        mixed = (mixed ^ mixed >> 16) * 0x85EBCA6Bu;
+        mixed = (mixed ^ mixed >> 13) * 0xC2B2AE35u;
+        return ((mixed ^ mixed >> 16) + 1d) / 4294967296d;
     }
 }

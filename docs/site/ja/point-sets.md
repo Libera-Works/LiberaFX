@@ -146,7 +146,7 @@ Spawn では **パーティクル ID** を **Point Set Sample → インデッ�
 1. Attribute Graph は、球 → **Point Attributes** → **Point Set Weight** → **Point Set Output**「**Patches**」と流れます。
 2. Point Attributes カードの **グラフを編集** を押します。**Point Noise**（点の位置から作るなめらかなノイズ、0〜1）が 2 つあります。**Hue** は Smoothstep を通ってオレンジか青かを選び、**Patches** はアルファに入ります。その結果を **Color** につないでいます。
 3. Point Set Weight がアルファが 0.55 以上の点だけを残すので（色・W / A・Low = High = 0.55）、火花はまだらの上だけに生まれます。Spawn ステージは点の **色** をパーティクルの色につないでいます。
-4. Patches の **Seed** や **Frequency** を変えて再生すると、模様が動きます。Hue の同じ値を変えると、どこがオレンジでどこが青かが変わります。Output カードをダブルクリックすると、色の付いた点をビューアーで確認できます。
+4. Patches の **Seed** や **Frequency** を変えて再生すると、模様が動き、Output カードの小さな絵にも、重みで残った点だけが出ます。Hue の同じ値を変えると、どこがオレンジでどこが青かが変わります。Output カードをダブルクリックすると、色の付いた点をビューアーで確認できます。
 
 [![カードの流れになった Attribute Graph：球、Point Attributes、Point Set Weight、サムネイル付きの Output「Patches」](../images/editor/point-set-attributes-ja.png)](../images/editor/point-set-attributes-ja.png)
 

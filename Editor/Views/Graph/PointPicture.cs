@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Media;
 using LiberaFx.Services.PointSets;
+using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Graph;
 
@@ -56,16 +57,23 @@ internal static class PointPicture
         });
     }
 
-    /// <summary>Where the points are in the picture: seen from the front and a little from above, so that a flat circle is not a line.</summary>
+    /// <summary>Where the points are in the picture: a shape that is flat towards the viewer is seen from the front, every other one
+    /// turned by 30 degrees and from 20 degrees above, so that a box is a box and a circle on the ground is no line.</summary>
     internal static Point[] Places(PointSetStats stats, double width, double height)
     {
+        var orbit = PointSetCardStats.IsFlat(stats.Sample, 3, 2) ? new EffectOrbit(turn: 0, pitch: 0) : new EffectOrbit(turn: Math.PI / 6, pitch: Math.PI / 9);
         var points = Enumerable.Range(0, stats.Sample.Length / 3)
-            .Select(point => new Point(stats.Sample[point * 3], stats.Sample[point * 3 + 1] * .92 - stats.Sample[point * 3 + 2] * .39))
+            .Select(point => Seen(stats.Sample[point * 3], stats.Sample[point * 3 + 1], stats.Sample[point * 3 + 2]))
             .Where(point => double.IsFinite(point.X) && double.IsFinite(point.Y)).ToArray();
         if (points.Length == 0) return [];
         var (left, right) = (points.Min(point => point.X), points.Max(point => point.X));
         var (bottom, top) = (points.Min(point => point.Y), points.Max(point => point.Y));
         var scale = Math.Min((width - 2 * Margin) / Math.Max(right - left, 1e-6), (height - 2 * Margin) / Math.Max(top - bottom, 1e-6));
+        Point Seen(double x, double y, double z) 
+        {
+            var (right, up, _) = orbit.Project(x, y, z);
+            return new(right, up);
+        }
         return [.. points.Select(point => new Point(width / 2 + (point.X - (left + right) / 2) * scale, height / 2 - (point.Y - (bottom + top) / 2) * scale))];
     }
 }

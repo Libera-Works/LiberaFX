@@ -24,6 +24,8 @@ internal static class ReferencePictureTests
         Names();
         Lines();
         Edges();
+        Choice();
+        Logos();
         Work();
         Setting();
         if (output is not null) Sheet(output);
@@ -136,8 +138,44 @@ internal static class ReferencePictureTests
         var box = LiberaFx.Services.Procedural.ProceduralMeshPreview.Render(Shape("Box"), 0, CancellationToken.None);
         var edges = PointSetCardStats.EdgesOf(box.Positions, box.Indices);
         Require(edges.Count == 12, $"A box has 12 edges, not {edges.Count}.");
+        // Turned, so that no two corners fall on one line of sight or on one upright line.
+        var corners = PointPicture.Places(new(8, 12, false, [.. new[] { -1f, 1f }.SelectMany(x => new[] { -1f, 1f }.SelectMany(y => new[] { -1f, 1f }.SelectMany(z => new[] { x, y, z })))]), 96, 64);
+        Require(corners.Select(corner => Math.Round(corner.X)).Distinct().Count() == 4 && corners.Select(corner => Math.Round(corner.Y)).Distinct().Count() == 8, "A box is seen from its side and from above.");
+        var square = PointPicture.Places(new(4, 2, false, [0, 0, 5, 1, 0, 5, 0, 1, 5, 1, 1, 5]), 96, 64);
+        Require(square[0].Y == square[1].Y && square[0].X == square[2].X, "A shape that is flat towards the viewer is seen from the front.");
         Require(PointSetCardStats.EdgesOf([0, 0, 0, 1, 0, 0, 0, 1, 0], [0, 1, 2]).Count == 3 && PointSetCardStats.EdgesOf([0, 0, 0, 1, 0, 0, 2, 0, 0], [0, 1, 2]).Count == 0,
             "An open triangle has three edges, a flat one has none.");
+    }
+
+    // Every n-th point of a grid lies on a few diagonals; the choice has points in every row and column.
+    private static void Choice()
+    {
+        var chosen = PointSetCardStats.Choose(65 * 65, 1024);
+        Require(chosen.Length == 1024 && chosen.Distinct().Count() == 1024 && chosen.SequenceEqual(PointSetCardStats.Choose(65 * 65, 1024)), "The same points are chosen each time.");
+        foreach (var lines in new Func<int, int>[] { point => point / 65, point => point % 65, point => (point / 65 + point % 65) % 65, point => (point / 65 - point % 65 + 65) % 65 })
+            Require(chosen.GroupBy(lines).Count() == 65 && chosen.GroupBy(lines).Max(line => line.Count()) < 35, "The chosen points make no stripes.");
+        Require(PointSetCardStats.Choose(10, 256).SequenceEqual(Enumerable.Range(0, 10)), "A few points are all shown.");
+        Require(PointSetCardStats.Choose(1000, 100, point => point < 50 ? 0 : 1).Min() >= 50, "A point without weight is not shown.");
+        Require(PointSetCardStats.Choose(1000, 100, point => point < 500 ? .1f : 1).Count(point => point < 500) is > 0 and < 25, "Heavy points are shown more often.");
+    }
+
+    // The two logos of the sample are a plane each; what is seen is the ring and the disc that the weight leaves.
+    private static void Logos()
+    {
+        var root = ParticleSamples.Create("CpuLogoMorph");
+        double[] Radii(string name)
+        {
+            var logo = ReferencedResources.PointSet(root, name);
+            Require(logo.Chain is { } chain && WeightedPoints.Make(chain) is not null, name + " can be made."); // says what is wrong
+            PointSetStats? stats;
+            var until = DateTime.UtcNow.AddSeconds(30);
+            while (!PointSetCardStats.TryGet(logo.Source!, logo.Chain, out stats) && DateTime.UtcNow < until) Thread.Sleep(5);
+            Require(logo.Chain is not null && stats is { Points: 65 * 65 }, name + " has a weight and keeps the count of its source.");
+            return [.. stats!.Sample.Chunk(3).Select(at => new System.Numerics.Vector3(at[0], at[1], at[2]).Length() / 3d)];
+        }
+        var (ring, disc) = (Radii(ParticleSamples.LogoFromPointSet), Radii(ParticleSamples.LogoToPointSet));
+        Require(ring.Length > 500 && ring.Min() is > .2 and < .26 && ring.Max() is > .34 and < .4, $"Logo A is a ring from {ring.Min():0.00} to {ring.Max():0.00} with {ring.Length} points.");
+        Require(disc.Length > 500 && disc.Min() < .03 && disc.Max() is > .32 and < .38, $"Logo B is a disc from {disc.Min():0.00} to {disc.Max():0.00} with {disc.Length} points.");
     }
 
     private static GraphNodeSnapshot Shape(string shape) => ShapeCards.Create(shape, shape, 0, 0);

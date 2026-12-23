@@ -27,6 +27,9 @@ public enum ReferencedKind
 /// </summary>
 public sealed record ReferencedResource(ReferencedKind Kind, string Name, GraphNodeSnapshot? Source = null, IReadOnlyList<GraphNodeSnapshot?>? Textures = null)
 {
+    /// <summary>Points only: the cards that choose among the points of the source, see <see cref="WeightedPoints.ChainOf"/>.</summary>
+    public GraphSnapshot? Chain { get; init; }
+
     /// <summary>The same source, not edited since: its picture can stay. Moving a card changes neither of these objects.</summary>
     internal bool IsDrawnFromSame(ReferencedResource other) => Kind == other.Kind && Same(Source, other.Source) &&
         (Textures ?? []).Count == (other.Textures ?? []).Count && (Textures ?? []).Zip(other.Textures ?? []).All(pair => Same(pair.First, pair.Second));
@@ -139,7 +142,7 @@ public static class ReferencedResources
             if (PointSetLibrary.IsLibrary(source)) return OfLibrary(source, name) ?? new(ReferencedKind.Unfinished, name);
             return new(ShapeCards.IsModel(source) || source.Kind.Value == PointSetTable.ProceduralSplineKind ||
                     BakedPointSources.Find(source.Kind.Value) is not null ? ReferencedKind.Points
-                : source.Kind.Value == PointSetTable.EngineMeshKind ? ReferencedKind.Engine : ReferencedKind.WhilePlaying, name, source);
+                : source.Kind.Value == PointSetTable.EngineMeshKind ? ReferencedKind.Engine : ReferencedKind.WhilePlaying, name, source) { Chain = WeightedPoints.ChainOf(graph, card) };
         }
     }
 }
