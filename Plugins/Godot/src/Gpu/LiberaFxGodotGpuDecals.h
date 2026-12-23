@@ -48,7 +48,6 @@ struct GpuDecalState {
     godot::Ref<godot::Texture2D> albedo, normal, emission;
     godot::Color tint{1, 1, 1, 1};
     float normalFade = 0;
-    bool filled = false; // no Engine Material: the whole box in the decal colour
     // The set's LOD key (lod_views).
     std::uint64_t lodKey = 0;
 };

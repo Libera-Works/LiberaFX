@@ -70,7 +70,6 @@ void attachGpuDecals(Emitter& emitter)
         state.emission = material->get_texture(BaseMaterial3D::TEXTURE_EMISSION);
         state.tint = material->get_albedo();
     }
-    else state.filled = true;
     if (state.albedo.is_null()) state.albedo = decal_box::filledTexture();
     // Max angle as Godot's normal fade (the CPU rule): beyond 90 degrees Godot projects on every surface.
     state.normalFade = emitter.decalMaxAngle < 90
@@ -168,7 +167,7 @@ void placeRows(Emitter& emitter, Node3D& root, GpuDecalState& state)
             if (state.emission.is_valid())
                 server->decal_set_texture(decal, RenderingServer::DECAL_TEXTURE_EMISSION, state.emission->get_rid());
             server->decal_set_normal_fade(decal, state.normalFade);
-            if (state.filled) server->decal_set_fade(decal, 0, 0); // no fade towards the box's top and bottom
+            server->decal_set_fade(decal, 0, 0); // no fade towards the box's top and bottom
             server->instance_set_base(instance, decal);
             state.decals.push_back(decal);
             state.instances.push_back(instance);

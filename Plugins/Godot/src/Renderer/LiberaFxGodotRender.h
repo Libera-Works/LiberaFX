@@ -250,7 +250,6 @@ private:
         std::vector<godot::Vector3> decalSizes; // what each decal has (decal_box::place)
         godot::Ref<godot::Texture2D> decalAlbedo, decalNormal, decalEmission;
         godot::Color decalTint{1, 1, 1, 1};
-        bool decalFilled = false; // no Engine Material: the whole box in the decal colour
         std::uint64_t decalKey = 0; // #249 the decal set's LOD key (lod_views::nextDrawKey)
         // #151 fix 2b: a sprite drawn through the GPU sprite chain (instances written on the GPU), null on the CPU path.
         std::shared_ptr<gpu_detail::CpuSpriteGpu> gpuSprites;

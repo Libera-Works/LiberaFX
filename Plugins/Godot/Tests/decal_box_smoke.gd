@@ -5,7 +5,7 @@ extends SceneTree
 # 32-pixel tile first, so every sample of a box is looked at, not only its middle.
 # - decal-box.lfxp, x = -4: a Direct Decal of 6 x 1 x 3 m without a material, turned 30 degrees, its middle 0.3 m under the
 #   ground: every sample up to the edge has the colour of the middle, which is the decal's colour.
-# - x = 4: the same box with an Engine Material whose picture has another colour at each corner: every sample shows the
+# - x = 4: the same box, as far under the ground, with an Engine Material whose picture has another colour at each corner: every sample shows the
 #   picture's colour there. (Effect +z is Godot's -Z, so the box's matrix is a mirrored one.)
 # - gpu-decal.lfxp: 16 GPU decals of 1 x 0.5 x 1 m in a row: edge like middle.
 # Fixtures: LiberaFx.Tests --visual-check-fixtures and --point-set-fixtures. Needs a RenderingDevice.

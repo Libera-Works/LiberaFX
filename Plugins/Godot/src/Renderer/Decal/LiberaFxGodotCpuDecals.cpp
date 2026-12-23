@@ -63,7 +63,6 @@ auto PackageRenderRenderer::makeCpuDecalRenderable(const CpuParticleDraw& draw, 
         out.decalEmission = material->get_texture(godot::BaseMaterial3D::TEXTURE_EMISSION);
         out.decalTint = material->get_albedo();
     }
-    else out.decalFilled = true;
     if (out.decalAlbedo.is_null()) out.decalAlbedo = decal_box::filledTexture();
     return out.decalAlbedo.is_null() ? Result::InsufficientWork : Result::Ok;
 }
@@ -180,7 +179,7 @@ auto PackageRenderRenderer::placeCpuDecals(SpawnableHost& host, const CpuParticl
         if (renderable.decalEmission.is_valid())
             server->decal_set_texture(decal.get(), godot::RenderingServer::DECAL_TEXTURE_EMISSION, renderable.decalEmission->get_rid());
         server->decal_set_normal_fade(decal.get(), fade);
-        if (renderable.decalFilled) server->decal_set_fade(decal.get(), 0, 0); // no fade towards the box's top and bottom
+        server->decal_set_fade(decal.get(), 0, 0); // no fade towards the box's top and bottom
         server->instance_set_base(instance.get(), decal.get());
         server->instance_set_scenario(instance.get(), scenario);
         server->instance_set_visible(instance.get(), false);

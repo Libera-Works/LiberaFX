@@ -50,8 +50,8 @@ internal static class VisualCheckFixtures
         Console.WriteLine($"Visual check fixtures written to {directory}.");
         }
 
-    // #282 decal-box.lfxp (Godot decal_box_smoke): two Direct Decals of 6 x 1 x 3 m, turned 30 degrees about Y. The one at
-    // effect x = -4 has no material and its middle lies 0.3 m under the ground; the one at x = 4 has an Engine Material.
+    // #282 decal-box.lfxp (Godot decal_box_smoke): two Direct Decals of 6 x 1 x 3 m, turned 30 degrees about Y. Their
+    // middle lies 0.3 m under the ground. The one at effect x = -4 has no material, the one at x = 4 has an Engine Material.
     private static GraphSnapshot DecalBoxes()
     {
         static GraphNodeSnapshot Make(string typeName, params (string Id, string Type, object Value)[] parameters)
@@ -77,7 +77,7 @@ internal static class VisualCheckFixtures
             var direct = GraphNodeDefinition.Find(DirectDrawSchema.Kind)!;
             var decal = DirectDrawAuthoring.WithFade(new GraphNodeSnapshot(Guid.NewGuid(), direct.Kind, skinned ? "Skinned" : "Plain", 0, 0,
                 direct.PortType, direct.PortCategory, ChildGraph: child), 1e6, skinned ? [1, 1, 1] : [1, .1, .1]);
-            var place = Make("Transform", ("position", "vector3", skinned ? new[] { 4.0, 0, 0 } : [-4, -.3, 0]), ("rotation", "vector3", new[] { 0.0, 30, 0 }));
+            var place = Make("Transform", ("position", "vector3", new[] { skinned ? 4.0 : -4, -.3, 0 }), ("rotation", "vector3", new[] { 0.0, 30, 0 }));
             nodes.AddRange([decal, place]);
             wires.Add(new(place.Id, decal.Id, "drawMatrix", "value"));
             if (!skinned) continue;
