@@ -13,6 +13,8 @@ namespace LiberaFx.Unity
         {
             private bool originCached;
             private readonly double[] cachedHostOrigin = new double[3];
+            private Matrix4x4 cachedEffectToHost; // good while originCached and placementCached
+            private bool placementCached;
 
             // Fixes O at a host-space position (Unity units) before the first Owner Matrix and the start; Busy after.
             public NativeResult SetOrigin(Vector3 position) =>
@@ -51,19 +53,23 @@ namespace LiberaFx.Unity
 
             // Effect world to Unity world for this host: the coordinate basis, translated by O. The translation is
             // O in Unity units rounded once to float, as Unity's own transforms are (Unity has no double world).
+            // Cached with O: several draws of an effect ask in every frame, and working it out allocates.
             public Matrix4x4 EffectToHostMatrix()
             {
+                if (originCached && placementCached) return cachedEffectToHost;
                 var matrix = CoordinateBasis.EffectToHostMatrix();
                 var origin = new double[3];
                 if (GetHostOrigin(origin, out _) != NativeResult.Ok) return matrix;
                 matrix.m03 = (float)(matrix.m03 + origin[0]);
                 matrix.m13 = (float)(matrix.m13 + origin[1]);
                 matrix.m23 = (float)(matrix.m23 + origin[2]);
+                cachedEffectToHost = matrix;
+                placementCached = originCached;
                 return matrix;
             }
 
             // The basis changes what O reads in host coordinates.
-            private void InvalidateOrigin() => originCached = false;
+            private void InvalidateOrigin() => originCached = placementCached = false;
         }
     }
 

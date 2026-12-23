@@ -17,7 +17,7 @@ Tests have layers too: **ui** (the .NET switches that drive the feature's views)
 
 Every tracked file under `Editor/Views/**`, `Editor/ViewModels/**`, `Editor/Models/**`, `Editor/Services/**`, `Editor/Assets/Translations/**`, `Editor/Assets/Nodes/**`, `Editor/Assets/Enums/**`, `Editor/Assets/Tags/**`, `Editor/Assets/Polymorphism/**`, `Editor/App.axaml`, `Editor/App.axaml.cs`, `Core/**`, `SDK/LiberaFx.Shaders.Abstractions/**`, `SDK/LiberaFx.Shaders.Backends/**`, `Converter/**`, `SDK/*.json` must belong to a feature (`Select-Tests.py --check` fails otherwise). Files shared by every feature, such as the C ABI,
 the draw description, frame inputs, JSON and the engine plugin manifests, are listed instead under
-`ownership.everything` and run every test (82 entries).
+`ownership.everything` and run every test (83 entries).
 
 To add a feature, add it to `Tools/test-features.json` with its files, dependencies and tests, then
 run `python Tools/Write-FeatureGraph.py`.

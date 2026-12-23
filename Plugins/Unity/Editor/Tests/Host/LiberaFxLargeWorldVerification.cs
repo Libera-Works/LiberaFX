@@ -48,6 +48,7 @@ namespace LiberaFx.Unity.Editor
                 Require(count > 0, "The Engine Mesh effect emitted nothing.");
                 var nearToWorld = near.EffectToHostMatrix();
                 var farToWorld = far.EffectToHostMatrix();
+                CheckPlacementCache(bytes, far, farToWorld);
                 var offset = new Vector3((float)Offset[0], (float)Offset[1], (float)Offset[2]);
                 var worst = 0f;
                 for (var index = 0u; index < count; ++index)
@@ -96,6 +97,26 @@ namespace LiberaFx.Unity.Editor
             }
             foreach (var identity in identities)
                 Require(host.SetPointSetMesh(identity, vertices, new uint[] { 0, 1, 2, 2, 1, 3 }) == NativeResult.Ok, "Mesh " + identity);
+        }
+
+        // #388: every draw asks for the placement in every frame. It is kept once O is fixed, and never past a change.
+        static void CheckPlacementCache(byte[] package, NativeSpawnableHost played, Matrix4x4 placement)
+        {
+            var same = true;
+            var allocated = LiberaManagedAllocations.Count(() =>
+            {
+                for (var index = 0; index < 100; ++index) same &= played.EffectToHostMatrix() == placement;
+            });
+            Require(allocated == 0 && same, "A hundred reads of the placement: " + allocated + " allocations, " + (same ? "the same" : "another") + " matrix.");
+            using var host = new NativeSpawnableHost(package);
+            Require(host.EffectToHostMatrix().GetColumn(3) == new Vector4(0, 0, 0, 1), "No O yet: the placement is at zero.");
+            Prepare(host, Offset);
+            var before = host.EffectToHostMatrix();
+            Require(before == placement, "The placement follows O when O is fixed after the first read.");
+            var basis = CoordinateBasis.Unity;
+            basis.unitsPerMetre = 2;
+            Require(host.SetCoordinateBasis(basis) == NativeResult.Ok, "The basis can change before the start.");
+            Require(host.EffectToHostMatrix().GetColumn(0) == 2 * before.GetColumn(0), "The placement follows the basis.");
         }
 
         [StructLayout(LayoutKind.Sequential)]
