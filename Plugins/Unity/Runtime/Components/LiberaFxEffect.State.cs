@@ -25,6 +25,7 @@ namespace LiberaFx.Unity
     {
         private const uint GameStateEnding = 16, GameStateFinished = 32; // LIBERA_GAME_STATE_*
         private bool failed;
+        private bool inGame; // not a preview of the editor
         // Play was called, but a soft library the package declares is not bound yet (Loading without a host).
         private bool waitingForLibraries;
         private uint waitedSlots;
@@ -56,6 +57,17 @@ namespace LiberaFx.Unity
         public bool IsPlaying => State is LiberaFxEffectState.Playing or LiberaFxEffectState.Ending;
 
         public bool IsPaused => paused && CanPause;
+
+        /// <summary>#352: the ID of what plays now, as in its Signals and in <see cref="LiberaFxGlobals.StateSignal"/>. Each play has
+        /// a new one. 0 when nothing plays.</summary>
+        public ulong EffectId => host != null && !rootFinished && !effectForced ? LiberaFxGlobals.EffectId(host) : 0;
+
+        // What only the engine knows. A component has no state "hidden" of its own here: see GameHidden for what the game hides.
+        internal void PublishOwnerState()
+        {
+            if (host != null && host.HandleOrZero != 0)
+                NativeStateSignals.libera_spawnable_host_set_owner_state(host.HandleOrZero, 0, IsPaused ? 1u : 0u);
+        }
 
         // While waiting for a library too: the effect then starts paused.
         private bool CanPause => host != null ? !rootFinished && !effectForced : waitingForLibraries;

@@ -389,6 +389,64 @@ LiberaFxGlobals.bind_signal(LiberaGlobals.Outputs.ID_Boom, func(event): shake(ev
 
 自作のエンジンでは [C インターフェイス](custom-engine.md#global-game-io)を使います。
 
+## どのエフェクトが送ったか、どうなったか（State Signal） {#state-signal}
+
+Signal を受けてゲームが始めた長い音、ライト、デカールは、エフェクトが終わったら一緒に終わらせる必要があります。急に止めたときも同じです。そのために、どのイベントにも 2 つの番号が入っています。
+
+* **エフェクト ID**：1 つのエフェクトの 1 回の再生です。Restart も含めて、再生のたびに新しくなります。
+* **インスタンス番号**：出力 Signal を送った Spawnable Group のインスタンスです。エフェクトの全グループを通して数えます。`0` はエフェクト自身と、グループの外で待ってから送られた Signal（**Delay** のあと）です。
+
+さらに、全エフェクトに共通のイベントが 1 つゲームに届きます。これが **State Signal** で、エフェクト ID、インスタンス番号、種類、理由を持ちます。送るノードはなく、グラフの設定もいりません。
+
+| 種類 | いつ届くか |
+| --- | --- |
+| **Gone** | 終わったとき。エフェクト ID ごとに 1 回だけ届き、そのあと同じ ID のものは何も届きません。 |
+| **Hidden**・**Shown** | ゲーム（単体、タグ、置いてあるオブジェクトごと）または負荷の予算が、エフェクト全体を隠したときと、また描くとき。画面の外に出ただけでは届きません。 |
+| **Paused**・**Resumed** | **Pause** やタグの凍結でエフェクトの時間が止まったときと、また進むとき。ゲーム全体の一時停止では届きません。 |
+
+**Gone** には理由が付きます。*Ended*（自分で終わった）、*Stopped*（止めた）、*Owner Gone*（オブジェクト、レベル、シーンがなくなった）、*Failed*（続けられない）、インスタンスだけの *Switched Off*（品質、距離、予算で切られた）です。あとで増えることがあるので、知らない種類と理由は無視してください。
+
+```csharp
+// Unity
+fx.SignalReceived += e => { if (e.Name == "Burn") sounds[(e.EffectId, e.InstanceNumber)] = StartFlame(e.Position); };
+LiberaFxGlobals.StateSignal += (effect, instance, type, reason) =>
+{
+    if (type == LiberaFxStateSignalType.Gone) StopSounds(effect, instance); // 0 ならこのエフェクトの全部
+};
+```
+
+```cpp
+// Unreal. In Blueprint: On State Signal of Libera Globals
+ULiberaGlobals::Get(this)->OnStateSignal.AddDynamic(this, &AFlameSounds::OnState);
+
+void AFlameSounds::OnState(int64 EffectId, int64 InstanceNumber, ELiberaStateSignalType Type, ELiberaGoneReason Reason)
+{
+    if (Type == ELiberaStateSignalType::Gone) StopSounds(EffectId, InstanceNumber); // 0 ならこのエフェクトの全部
+}
+```
+
+```gdscript
+# Godot
+LiberaFxGlobals.state_signal.connect(func(effect_id, instance_number, type, reason):
+    if type == LiberaFxGlobals.STATE_GONE:
+        stop_sounds(effect_id, instance_number)) # 0 ならこのエフェクトの全部
+```
+
+| | Unreal | Unity | Godot |
+| --- | --- | --- | --- |
+| イベント | Libera Globals の **On State Signal** | `LiberaFxGlobals.StateSignal` | `LiberaFxGlobals.state_signal` |
+| エフェクトの ID | **Get Effect Id** | `EffectId` | `get_effect_id()` |
+| ID のエフェクト | **Find Effect By Id** | `LiberaFxGlobals.FindEffect` | `LiberaFxGlobals.find_effect` |
+| イベントの中の 2 つの番号 | **Effect Id**・**Instance Number** | `EffectId`・`InstanceNumber` | `effect_id`・`instance_number` |
+
+* 1 フレームの中では、Hidden・Shown・Paused・Resumed が先、次にエフェクトの Signal、最後に Gone の順です。1 フレームの間に元へ戻った変化は届きません。
+* エフェクト全体が終わると、中のもの全部に対して、インスタンス `0` の **Gone** が 1 回届きます。1 つのインスタンスの **Gone** は、そのインスタンスが Signal を送っていたときだけ届きます。
+* 1 つのエフェクトにたくさんの炎があるときは、**Output Signal** をグループの *中* に置きます。炎ごとに番号と終わりが付きます。パーティクル 1 つ 1 つには付きません。終わりが大事なときはグループのインスタンスを使ってください。
+* Unity では、オブジェクトを無効にしたエフェクトは「隠れた」ではなく「終わった」になります。
+* 誰も受け取っていない間は、負荷がかかりません。
+
+自作のエンジンでは [C インターフェイス](custom-engine.md)を使います。
+
 ## 制限
 
 * プレビュー中に入力プロパティを設定したり、特定のインスタンスを狙って送ったりする操作はエディターにありません。

@@ -4875,6 +4875,7 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Assets/LiberaGlobalPicker.*",
         "Plugins/Unity/Runtime/Host/LiberaFxGlobals*.cs",
         "Plugins/Unity/Runtime/Interop/LiberaFxNativeGlobals.cs",
+        "Plugins/Unity/Runtime/Interop/LiberaFxNativeStateSignals.cs",
         "Plugins/Unity/Runtime/Assets/LiberaFxGlobalsList.cs",
         "Plugins/Unity/Editor/Importers/LiberaFxGlobalsListImporter.cs",
         "Plugins/Unity/Editor/Tests/Host/LiberaGlobalsVerification.cs",

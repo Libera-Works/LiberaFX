@@ -94,7 +94,7 @@ namespace LiberaFx.Unity.Editor
             foreach (var each in new[] { false, true })
             {
                 shared = each;
-                foreach (var part in new[] { EveryType(), RotationAndLength(), Handlers(), SeveralEffects(), FramesWithoutEffects(), Scenes(), Threads(), Seeds() })
+                foreach (var part in new[] { EveryType(), RotationAndLength(), Handlers(), SeveralEffects(), FramesWithoutEffects(), StateSignals(), Scenes(), Threads(), Seeds() })
                 {
                     while (part.MoveNext()) yield return null;
                     foreach (var (id, handler) in bound) LiberaFxGlobals.UnbindSignal(id, handler);
@@ -375,6 +375,63 @@ namespace LiberaFx.Unity.Editor
             Require(Ok(mixed.Restart()) && mixed.InstanceSeed == 77 && LiberaFxRandom.State.Equals(once), "Override Seed stands in for it: " + LiberaFxRandom.State);
             LiberaFxRandom.RepeatEverything = false;
             yield return null;
+            NoErrors();
+        }
+
+        // #352 (docs/design/sound.md §2): the State Signal. The rules are Core's (StateSignalTests.cpp); here: what Unity adds.
+        static IEnumerator<object> StateSignals()
+        {
+            var effect = Place(package);
+            var play = effect.EffectId;
+            Require(play != 0 && LiberaFxGlobals.FindEffect(play) == effect, "It has an ID before somebody listens.");
+            var heard = "";
+            Action<ulong, ulong, LiberaFxStateSignalType, LiberaFxGoneReason> hear = (id, instance, type, reason) =>
+            {
+                if (id != play) return;
+                Require(instance == 0, "Of the effect.");
+                heard += type + (reason == LiberaFxGoneReason.None ? "; " : " " + reason + "; ");
+            };
+            LiberaFxGlobals.StateSignal += hear;
+            Bind(Boom, item => { if (item.EffectId == play) heard += "Boom; "; });
+            effect.BindSignal("Struck", item => { Require(item.EffectId == play && item.InstanceNumber == 0, "An own Signal has the ID."); heard += "Struck; "; });
+            void Heard(string what, string text)
+            {
+                Require(heard == text, what + ": " + heard);
+                heard = "";
+            }
+            for (var frame = 0; frame < 2; ++frame) yield return null;
+            Heard("Nothing happened", "");
+            effect.Pause();
+            for (var frame = 0; frame < 2; ++frame) yield return null;
+            Heard("Paused", "Paused; ");
+            effect.Resume();
+            LiberaFxGlobals.SendSignal(Hit, 1f);
+            LiberaFxGlobals.SendSignal(Lightning);
+            for (var frame = 0; frame < 3; ++frame) yield return null;
+            Heard("Resumed, before its Signals", "Resumed; Struck; Boom; ");
+            effect.Pause();
+            effect.Resume();
+            for (var frame = 0; frame < 2; ++frame) yield return null;
+            Heard("There and back in one frame", "");
+            effect.Stop();
+            Require(effect.EffectId == 0 && LiberaFxGlobals.FindEffect(play) == null, "No ID and no effect after Stop.");
+            for (var frame = 0; frame < 2; ++frame) yield return null;
+            Heard("Stopped", "Gone Stopped; ");
+            Require(Ok(effect.Play()) && effect.EffectId > play, "A new ID.");
+            play = effect.EffectId;
+            for (var frame = 0; frame < 2; ++frame) yield return null;
+            Heard("A new play says nothing", "");
+            effect.gameObject.SetActive(false);
+            for (var frame = 0; frame < 2; ++frame) yield return null;
+            Heard("Its object is switched off", "Gone OwnerGone; ");
+            effect.gameObject.SetActive(true);
+            Require(Ok(effect.Play()), "Again.");
+            play = effect.EffectId;
+            yield return null;
+            Object.Destroy(effect.gameObject);
+            for (var frame = 0; frame < 3; ++frame) yield return null;
+            Heard("Its object is destroyed", "Gone OwnerGone; ");
+            LiberaFxGlobals.StateSignal -= hear;
             NoErrors();
         }
 

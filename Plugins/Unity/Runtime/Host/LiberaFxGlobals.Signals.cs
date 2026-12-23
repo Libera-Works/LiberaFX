@@ -120,9 +120,17 @@ namespace LiberaFx.Unity
         // At the end of the effects' frame. One at a time: those that wait keep their Output Properties.
         internal static void Deliver()
         {
+            if (delivering || telling) return; // in a handler: the delivery around it goes on with the rest
+            DeliverStates(); // #352
+            DeliverGlobals();
+            DeliverGone();
+        }
+
+        private static void DeliverGlobals()
+        {
             ulong globals;
             lock (gate) globals = store;
-            if (globals == 0 || delivering) return; // in a handler: the delivery around it goes on with the rest
+            if (globals == 0) return;
             delivering = true;
             try
             {
@@ -139,7 +147,8 @@ namespace LiberaFx.Unity
                     var item = new LiberaFxGameIoEvent(noContainer, 0, uint.MaxValue, LiberaFxEffect.OutputSignalKind, (byte)signal.width,
                         type == NativeGlobals.TypeColor, values, name, position, default)
                     {
-                        Effect = effect ? effect : null, GlobalId = LiberaFxGlobalId.From(signal.id), Global = signal, FromGlobals = globals
+                        Effect = effect ? effect : null, GlobalId = LiberaFxGlobalId.From(signal.id), Global = signal, FromGlobals = globals,
+                        EffectId = signal.effectId, InstanceNumber = signal.instanceNumber
                     };
                     try { Call(item); }
                     finally { item.FromGlobals = 0; }

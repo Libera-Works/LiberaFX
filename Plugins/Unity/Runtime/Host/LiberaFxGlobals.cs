@@ -55,6 +55,7 @@ namespace LiberaFx.Unity
                 told.Clear();
             }
             if (old != 0) NativeGlobals.libera_global_io_release(old); // worlds and effects keep it until they end
+            EndStates(); // #352
             SignalReceived = null;
             bindings.Clear();
             players.Clear();

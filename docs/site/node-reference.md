@@ -2765,7 +2765,7 @@ This reference covers 501 built-in authoring definitions. Some typed variants ar
 <span id="node-outputsignal"></span>
 #### Output Signal
 
-`OutputSignal` — An event sent to the game each time a Signal arrives. With a Value Type, the event carries its Value pin's value.
+`OutputSignal` — An event sent to the game each time a Signal arrives. With a Value Type, the event carries its Value pin's value. Many flames in one effect: put it inside their Spawnable Group, and the event says which one sent it (Game I/O, State Signal).
 
 - **Inputs:** Signal `signal`: `Signal`, Position `position`: `FloatX3`
 - **Outputs:** None
@@ -3228,7 +3228,7 @@ This reference covers 501 built-in authoring definitions. Some typed variants ar
   - Particle capacity `capacity` (`int`): `1024`
   - Seed `seed` (`float`): `1`
   - Random from `seedFrom` (`SystemSeedSource`): Effect (0) — Options: Effect / Always the same (its Seed) / Truly Random
-  - Event queue size `queueCapacity` (`int`): `4096`
+  - Signal queue size `queueCapacity` (`int`): `4096`
 
 <span id="node-cpuparticleage"></span>
 #### Particle Age
@@ -3378,7 +3378,7 @@ This reference covers 501 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleinputbool"></span>
 #### Particle Input Bool
 
-`CpuParticleInputBool` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; outputs are bounded queued messages retaining system, node and particle identity. Input Signal belongs in Update; when many particles write one outer Property, the newest particle's value is kept.
+`CpuParticleInputBool` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; each output Signal reaches the graph around the CPU Particle in the next step, with the output Properties of its own particle. Input Signal belongs in Update; when many particles write one outer Property, the newest particle's value is kept.
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Bool`
@@ -3389,7 +3389,7 @@ This reference covers 501 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleinputfloat"></span>
 #### Particle Input Float
 
-`CpuParticleInputFloat` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; outputs are bounded queued messages retaining system, node and particle identity. Input Signal belongs in Update; when many particles write one outer Property, the newest particle's value is kept.
+`CpuParticleInputFloat` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; each output Signal reaches the graph around the CPU Particle in the next step, with the output Properties of its own particle. Input Signal belongs in Update; when many particles write one outer Property, the newest particle's value is kept.
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Float`
@@ -3418,7 +3418,7 @@ This reference covers 501 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleinputsignal"></span>
 #### Particle Input Signal
 
-`CpuParticleInputSignal` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; outputs are bounded queued messages retaining system, node and particle identity. Input Signal belongs in Update; when many particles write one outer Property, the newest particle's value is kept.
+`CpuParticleInputSignal` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; each output Signal reaches the graph around the CPU Particle in the next step, with the output Properties of its own particle. Input Signal belongs in Update; when many particles write one outer Property, the newest particle's value is kept.
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Signal`
@@ -3427,7 +3427,7 @@ This reference covers 501 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleinputvector3"></span>
 #### Particle Input Vector3
 
-`CpuParticleInputVector3` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; outputs are bounded queued messages retaining system, node and particle identity. Input Signal belongs in Update; when many particles write one outer Property, the newest particle's value is kept.
+`CpuParticleInputVector3` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; each output Signal reaches the graph around the CPU Particle in the next step, with the output Properties of its own particle. Input Signal belongs in Update; when many particles write one outer Property, the newest particle's value is kept.
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `FloatX3`
@@ -3438,7 +3438,7 @@ This reference covers 501 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleinputvector4"></span>
 #### Particle Input Vector4
 
-`CpuParticleInputVector4` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; outputs are bounded queued messages retaining system, node and particle identity. Input Signal belongs in Update; when many particles write one outer Property, the newest particle's value is kept.
+`CpuParticleInputVector4` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; each output Signal reaches the graph around the CPU Particle in the next step, with the output Properties of its own particle. Input Signal belongs in Update; when many particles write one outer Property, the newest particle's value is kept.
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `FloatX4`
@@ -3495,7 +3495,7 @@ This reference covers 501 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleoutputbool"></span>
 #### Particle Output Bool
 
-`CpuParticleOutputBool` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; outputs are bounded queued messages retaining system, node and particle identity. Input Signal belongs in Update; when many particles write one outer Property, the newest particle's value is kept.
+`CpuParticleOutputBool` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; each output Signal reaches the graph around the CPU Particle in the next step, with the output Properties of its own particle. Input Signal belongs in Update; when many particles write one outer Property, the newest particle's value is kept.
 
 - **Inputs:** Implicit definition port: `Bool`
 - **Outputs:** Implicit definition port: `Bool`
@@ -3506,7 +3506,7 @@ This reference covers 501 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleoutputfloat"></span>
 #### Particle Output Float
 
-`CpuParticleOutputFloat` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; outputs are bounded queued messages retaining system, node and particle identity. Input Signal belongs in Update; when many particles write one outer Property, the newest particle's value is kept.
+`CpuParticleOutputFloat` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; each output Signal reaches the graph around the CPU Particle in the next step, with the output Properties of its own particle. Input Signal belongs in Update; when many particles write one outer Property, the newest particle's value is kept.
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Implicit definition port: `Float`
@@ -3517,7 +3517,7 @@ This reference covers 501 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleoutputsignal"></span>
 #### Particle Output Signal
 
-`CpuParticleOutputSignal` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; outputs are bounded queued messages retaining system, node and particle identity. Input Signal belongs in Update; when many particles write one outer Property, the newest particle's value is kept.
+`CpuParticleOutputSignal` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; each output Signal reaches the graph around the CPU Particle in the next step, with the output Properties of its own particle. Input Signal belongs in Update; when many particles write one outer Property, the newest particle's value is kept.
 
 - **Inputs:** Implicit definition port: `Signal`
 - **Outputs:** Implicit definition port: `Signal`
@@ -3526,7 +3526,7 @@ This reference covers 501 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleoutputvector3"></span>
 #### Particle Output Vector3
 
-`CpuParticleOutputVector3` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; outputs are bounded queued messages retaining system, node and particle identity. Input Signal belongs in Update; when many particles write one outer Property, the newest particle's value is kept.
+`CpuParticleOutputVector3` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; each output Signal reaches the graph around the CPU Particle in the next step, with the output Properties of its own particle. Input Signal belongs in Update; when many particles write one outer Property, the newest particle's value is kept.
 
 - **Inputs:** Implicit definition port: `FloatX3`
 - **Outputs:** Implicit definition port: `FloatX3`
@@ -3537,7 +3537,7 @@ This reference covers 501 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleoutputvector4"></span>
 #### Particle Output Vector4
 
-`CpuParticleOutputVector4` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; outputs are bounded queued messages retaining system, node and particle identity. Input Signal belongs in Update; when many particles write one outer Property, the newest particle's value is kept.
+`CpuParticleOutputVector4` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; each output Signal reaches the graph around the CPU Particle in the next step, with the output Properties of its own particle. Input Signal belongs in Update; when many particles write one outer Property, the newest particle's value is kept.
 
 - **Inputs:** Implicit definition port: `FloatX4`
 - **Outputs:** Implicit definition port: `FloatX4`

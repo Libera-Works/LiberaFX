@@ -11,6 +11,14 @@ namespace LiberaFx.Unity
         /// <summary>#290: which global Signal it is; not valid for an effect's own events.</summary>
         public LiberaFxGlobalId GlobalId { get; internal set; }
 
+        /// <summary>#352: one play of an effect. It is never used again while the game runs, also when the same component plays
+        /// again. As in <see cref="LiberaFxGlobals.StateSignal"/>.</summary>
+        public ulong EffectId { get; internal set; }
+
+        /// <summary>#352: the instance of a Spawnable Group that sent an Output Signal, counted over all groups of the effect; 0 for
+        /// the effect itself.</summary>
+        public ulong InstanceNumber { get; internal set; }
+
         internal NativeGlobalSignal Global; // of a global Signal, and
         internal ulong FromGlobals;         // its store while the handlers of this event run
         internal NativeInstance.NativeSpawnableHostBase Reader; // while the handlers of this event run

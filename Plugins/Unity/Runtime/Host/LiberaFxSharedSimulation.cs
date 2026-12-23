@@ -155,6 +155,7 @@ namespace LiberaFx.Unity
             owner.pending[owner.count++] = new Pending { component = component, host = host, time = time, delta = delta };
             return true;
         }
+        internal static void KeepAlive() => Ensure();
         /// <summary>#290: the world's effects read and send to this store from the next advance on.</summary>
         internal static void UseGlobals(ulong store)
         {

@@ -1,10 +1,11 @@
 // #290 (docs/design/global-game-io.md §4): what one global value costs, against an Input Property of the effect's own.
 // Packages: SmallGlobal.lfxp and SmallOwn.lfxp (Tests/GlobalGameIoTests.cs, WriteNativeFixtures); both show the value
 // "Wind" (Vector3) in an Output Property. GlobalSignals.lfxp (WriteEngineFixture) answers the global Signal "Hit" with "Boom", which
-// brings its Output Properties (docs/design/game-api.md §8). One thread, so the numbers are the work itself.
+// brings its Output Properties (docs/design/game-api.md §8). First, or with "states" alone: the State Signal (docs/design/sound.md §2). One thread, so the numbers are the work itself.
 #include "liberafx/engine/Host/LbEffectWorld.h"
 #include "liberafx/engine/Host/LbGlobalGameIo.h"
 #include "liberafx/engine/Host/LbSpawnableHostPool.h"
+#include "liberafx/engine/Host/LbStateSignals.h"
 #include <algorithm>
 #include <chrono>
 #include <fstream>
@@ -99,6 +100,41 @@ double measure(Scene &scene, int frames, Before before)
     std::nth_element(rounds.begin(), rounds.begin() + kLbRounds / 2, rounds.end());
     return rounds[kLbRounds / 2];
 }
+
+// The State Signal's part of a frame alone, without an advance.
+void stateSignals(const std::string &path, std::size_t count)
+{
+    auto scene = Scene(path, count, nullptr);
+    auto states = std::shared_ptr<StateSignals>{};
+    check(StateSignals::create(states), "states");
+    for (auto &frame : scene.frames) check(frame.host->setStateSignals(states), "join");
+    auto hidden = false;
+    auto told = std::size_t{};
+    const auto frame = [&](bool changes) {
+        auto rounds = std::vector<double>{};
+        for (auto round = 0; round < kLbRounds * 4; ++round)
+        {
+            hidden = hidden != changes;
+            for (auto &each : scene.frames) each.host->setOwnerHidden(hidden);
+            const auto start = Clock::now();
+            check(states->collect(), "collect");
+            for (auto signal = StateSignal{}; states->nextState(signal);) ++told;
+            for (auto signal = StateSignal{}; states->nextGone(signal);) ++told;
+            rounds.push_back(std::chrono::duration<double, std::micro>(Clock::now() - start).count());
+        }
+        std::nth_element(rounds.begin(), rounds.begin() + kLbRounds * 2, rounds.end());
+        return rounds[kLbRounds * 2];
+    };
+    const auto report = [&](const char *name, double us) {
+        std::cout << count << ',' << name << ',' << us << ',' << us * 1000 / static_cast<double>(count) << '\n';
+    };
+    report("State Signal: nobody listens", frame(false));
+    states->setHeard(true);
+    report("State Signal: heard, nothing happens", frame(false));
+    if (told != 0) throw std::runtime_error("A State Signal without a change.");
+    report("State Signal: every effect hides or shows", frame(true));
+    if (told != count * kLbRounds * 4) throw std::runtime_error("A State Signal did not arrive.");
+}
 } // namespace
 
 int main(int argc, char **argv)
@@ -108,11 +144,15 @@ int main(int argc, char **argv)
 #ifndef NDEBUG
         throw std::runtime_error("Use a Release build.");
 #endif
-        if (argc != 2) throw std::runtime_error("Usage: global_game_io_benchmarks <folder with SmallGlobal.lfxp, SmallOwn.lfxp and GlobalSignals.lfxp>");
+        const auto statesOnly = argc == 3 && std::string(argv[2]) == "states";
+        if (argc != 2 && !statesOnly)
+            throw std::runtime_error("Usage: global_game_io_benchmarks <folder with SmallGlobal.lfxp, SmallOwn.lfxp and GlobalSignals.lfxp> [states]");
         const auto folder = std::string(argv[1]) + "/";
         constexpr auto wind = GlobalId{0xa1, 0xb2, 0xc3, 0xd4, 0xe5, 0xf6, 0x47, 0x89, 0x8a, 0xbc, 0xde, 0xf0, 0x12, 0x34, 0x56, 0x78};
         constexpr auto hit = GlobalId{0x22, 0xb2, 0xc3, 0xd4, 0xe5, 0xf6, 0x47, 0x89, 0x8a, 0xbc, 0xde, 0xf0, 0x12, 0x34, 0x56, 0x78};
         std::cout << std::fixed << std::setprecision(3) << "effects,case,us_per_frame,ns_per_effect\n";
+        for (const auto count : {std::size_t{100}, std::size_t{1000}, std::size_t{10000}}) stateSignals(folder + "SmallOwn.lfxp", count);
+        if (statesOnly) return 0;
         for (const auto count : {std::size_t{1}, std::size_t{100}, std::size_t{1000}})
         {
             auto globals = std::shared_ptr<GlobalGameIo>{};

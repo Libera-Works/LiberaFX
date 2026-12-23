@@ -84,6 +84,7 @@ namespace LiberaFx.Unity
         {
             if (current == null) return;
             LiberaFxGlobals.Leave(current);
+            LiberaFxGlobals.EndPlay(current, LiberaFxGoneReason.Stopped); // #352: unless it is told already
             if (current == deliveringHost) heldHost = current;
             else current.Dispose();
         }

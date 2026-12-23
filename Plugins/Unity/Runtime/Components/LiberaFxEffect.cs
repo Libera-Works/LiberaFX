@@ -749,7 +749,12 @@ namespace LiberaFx.Unity
                 host = candidate;
                 playedPackage = package;
                 CheckSignalBindings(candidate);
-                if (Application.isPlaying && !manualPreviewTime) LiberaFxGlobals.Join(this, candidate);
+                inGame = Application.isPlaying && !manualPreviewTime;
+                if (inGame)
+                {
+                    LiberaFxGlobals.Join(this, candidate);
+                    LiberaFxGlobals.JoinStates(this, candidate); // #352
+                }
                 LiberaFxGameTags.Register(this); // #289
                 IsPlayingAssetOverride = overridden;
                 ownerThreadId = System.Threading.Thread.CurrentThread.ManagedThreadId;
@@ -966,6 +971,7 @@ namespace LiberaFx.Unity
         {
             LiberaFxRenderViewFilter.RegisterMapper(this, false);
             waitingForLibraries = false;
+            LiberaFxGlobals.EndPlay(host, LiberaFxGoneReason.OwnerGone); // #352
             StopPlayback(); // a failed effect stays Failed
         }
 
@@ -977,6 +983,7 @@ namespace LiberaFx.Unity
             ReleaseAllScopes();
             templateDefinitions.Clear();
             drawVisibility.Dispose();
+            LiberaFxGlobals.EndPlay(current, LiberaFxGoneReason.OwnerGone);
             current?.Dispose();
             DropHeldHost();
             frameInputs?.Dispose();

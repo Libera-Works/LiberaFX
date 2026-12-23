@@ -59,6 +59,8 @@ namespace LiberaFx.Unity
                 (batch ??= new List<LiberaFxGameIoEvent>()).Add(ioEvent);
             }
             if (batch == null) return;
+            if (inGame) LiberaFxGlobals.DeliverStates(); // #352: that it is hidden or paused comes before its Signals
+            if (host != current) return;
             var outer = deliveringHost;
             deliveringHost = current;
             ++deliveryDepth;
@@ -71,6 +73,8 @@ namespace LiberaFx.Unity
                     if (cancelledBatchScopes.Count != 0 && cancelledBatchScopes.Contains(ScopeKey(item.ContainerId, item.InstanceId))) continue;
                     item.Reader = current;
                     item.Effect = this;
+                    item.EffectId = item.Native.EffectId;
+                    item.InstanceNumber = item.Native.InstanceNumber;
                     try
                     {
                         InvokeScriptAction(item, current);
@@ -279,6 +283,7 @@ namespace LiberaFx.Unity
                     candidate.DetachDebugger();
                     debugging = debugPending = false;
                 }
+                LiberaFxGlobals.EndPlay(candidate, LiberaFxGoneReason.Failed); // #352
                 for (var attempt = 0; attempt < 16; ++attempt)
                 {
                     var stop = candidate.Stop();

@@ -77,7 +77,7 @@ namespace LiberaFx.Unity
             {
                 request = new LiberaFxGameIoEvent((byte[])item.ContainerId.Clone(), item.InstanceId, item.PortIndex,
                     item.Kind, item.Width, item.IsColor, (double[])item.Values.Clone(), item.Name,
-                    (double[])item.Position.Clone(), item.Native) { Reader = current };
+                    (double[])item.Position.Clone(), item.Native) { Reader = current, EffectId = item.EffectId, InstanceNumber = item.InstanceNumber };
                 var values = action.Handler(request);
                 if (host != current || effectForced || string.IsNullOrEmpty(action.ResultProperty))
                 {

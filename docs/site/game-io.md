@@ -399,6 +399,64 @@ LiberaFxGlobals.bind_signal(LiberaGlobals.Outputs.ID_Boom, func(event): shake(ev
 
 In your own engine, use the [C interface](custom-engine.md#global-game-io).
 
+## Which effect sent it, and what happens to it (State Signal) {#state-signal}
+
+A long sound, a light or a decal that the game starts for a Signal must also end when the effect ends, also when it is stopped at once. For this every event carries two numbers:
+
+* the **effect ID**: one play of one effect. Each play has a new one, also a Restart.
+* the **instance number**: the instance of a Spawnable Group that sent the Output Signal. It counts over all groups of the effect. `0` is the effect itself, and a Signal that waited outside its group (after a **Delay**).
+
+The game gets one more event for all effects, the **State Signal**: effect ID, instance number, type and reason. No node sends it and you set nothing up in the graph.
+
+| Type | When |
+| --- | --- |
+| **Gone** | It is over. This comes once for each effect ID, and nothing with this ID comes after it. |
+| **Hidden**, **Shown** | The game (alone, by tag or with the object it is on) or the budget hides the whole effect, and it is drawn again. Not when it only leaves the view. |
+| **Paused**, **Resumed** | Its own time stands still, by **Pause** or frozen by tag, and goes on. Not when the whole game is paused. |
+
+A **Gone** has a reason: *Ended* (by itself), *Stopped*, *Owner Gone* (the object, level or scene), *Failed*, and for an instance *Switched Off* (quality, distance or budget). Ignore types and reasons that you do not know: there may be more later.
+
+```csharp
+// Unity
+fx.SignalReceived += e => { if (e.Name == "Burn") sounds[(e.EffectId, e.InstanceNumber)] = StartFlame(e.Position); };
+LiberaFxGlobals.StateSignal += (effect, instance, type, reason) =>
+{
+    if (type == LiberaFxStateSignalType.Gone) StopSounds(effect, instance); // instance 0: all of this effect
+};
+```
+
+```cpp
+// Unreal. In Blueprint: On State Signal of Libera Globals
+ULiberaGlobals::Get(this)->OnStateSignal.AddDynamic(this, &AFlameSounds::OnState);
+
+void AFlameSounds::OnState(int64 EffectId, int64 InstanceNumber, ELiberaStateSignalType Type, ELiberaGoneReason Reason)
+{
+    if (Type == ELiberaStateSignalType::Gone) StopSounds(EffectId, InstanceNumber); // instance 0: all of this effect
+}
+```
+
+```gdscript
+# Godot
+LiberaFxGlobals.state_signal.connect(func(effect_id, instance_number, type, reason):
+    if type == LiberaFxGlobals.STATE_GONE:
+        stop_sounds(effect_id, instance_number)) # instance 0: all of this effect
+```
+
+| | Unreal | Unity | Godot |
+| --- | --- | --- | --- |
+| The event | **On State Signal** of Libera Globals | `LiberaFxGlobals.StateSignal` | `LiberaFxGlobals.state_signal` |
+| The ID of an effect | **Get Effect Id** | `EffectId` | `get_effect_id()` |
+| The effect of an ID | **Find Effect By Id** | `LiberaFxGlobals.FindEffect` | `LiberaFxGlobals.find_effect` |
+| Both numbers in an event | **Effect Id**, **Instance Number** | `EffectId`, `InstanceNumber` | `effect_id`, `instance_number` |
+
+* In one frame Hidden, Shown, Paused and Resumed come first, then the Signals of the effects, then what is gone. A change there and back within one frame says nothing.
+* When the whole effect is gone, one **Gone** with the instance `0` comes for everything in it. The **Gone** of a single instance comes only when that instance had sent a Signal.
+* Many flames in one effect: put the **Output Signal** *inside* the group. Then each flame has its own number and its own end. A single particle has none: use a group instance when the end matters.
+* In Unity an effect whose object is switched off is gone, not hidden.
+* It costs nothing while nobody listens.
+
+In your own engine, use the [C interface](custom-engine.md).
+
 ## Limits
 
 * The editor cannot set Input Properties or target a spawned instance while previewing.

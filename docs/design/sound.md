@@ -300,6 +300,7 @@ Each one can land alone.
    corrected pages. Useful without sound: decals, damage, camera shake.
 2. **The effect ID, the instance number and the State Signal** (section 2), approved. First the open test of a level that goes
    away, then Core and the C interface, then one engine per landing, with the page. All the rest builds on it, and it is useful without sound.
+   *Built on 2026-12-24 for Core and the three engines.*
 3. **Libera Sound**, the reference, with the sample. What it turns out to need goes into stage 2's API.
 4. **The editor shows sent Signals**, only while its debug switch is on (section 4).
 
