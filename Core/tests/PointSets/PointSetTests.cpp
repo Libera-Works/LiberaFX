@@ -4,9 +4,12 @@
 #include "liberafx/LiberaFX.h"
 #include <array>
 #include "../TestCheck.h"
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <memory>
+#include <string>
 #include <vector>
 
 using namespace liberafx;
@@ -134,11 +137,106 @@ void inside() {
     LIBERAFX_CHECK(flat.configure(view(vertices, {0, 1, 3, 0, 3, 2})) == Result::Ok);
     LIBERAFX_CHECK(flat.weight(Weighting{kLbVolumeWeight, 0, 0, 1, {}}) == Result::Ok && !flat.weighted());
 }
+
+// A table with an Engine Spline and a Procedural Model whose Sweep follows it (`moving`), as an effect of a pool has them.
+auto movingSweepTable() {
+    auto packet = std::vector<std::uint8_t>{}, table = std::vector<std::uint8_t>{'L', 'F', 'P', 'S'};
+    const auto word = [](std::vector<std::uint8_t>& to, auto value) {
+        static_assert(sizeof(value) == 4, "a packet has words of four bytes");
+        const auto at = to.size();
+        to.resize(at + sizeof(value));
+        std::memcpy(to.data() + at, &value, sizeof(value));
+    };
+    const auto text = [&](const std::string& value) {
+        word(table, static_cast<std::uint32_t>(value.size()));
+        table.insert(table.end(), value.begin(), value.end());
+    };
+    const auto suffix = [&] { table.insert(table.end(), 4 + 1 + 4 + 1 + 1, std::uint8_t{}); }; // no tags, weights, rule, order, Constraint
+    const auto rule = geometry_plan::SweepRule{};
+    for (const auto value : {geometry_plan::kLbGeometryPacketMagic, geometry_plan::kLbGeometryPacketVersion, 1u, 0u,
+        static_cast<std::uint32_t>(geometry_plan::Operation::Sweep), 0u, ~0u, 0u, static_cast<std::uint32_t>(geometry_plan::SweepPath::Given),
+        static_cast<std::uint32_t>(rule.section), 5u, rule.sides, rule.capped, rule.tile, rule.animated, 0u, 0u, 1u}) word(packet, value);
+    for (const auto value : {rule.length, rule.pathRadius[0], rule.pathRadius[1], rule.turns, rule.sweepDegrees, rule.tileLength,
+        rule.values[0], rule.values[1], rule.values[2], rule.values[3]}) word(packet, value);
+    for (auto i = 0u; i < 2 * geometry_plan::kLbSweepCurveSamples; ++i) word(packet, 1.0f);
+    const auto size = static_cast<std::uint32_t>(packet.size());
+    std::memcpy(packet.data() + 12, &size, sizeof(size));
+    word(table, 2u);
+    table.push_back(0); // flags
+    table.push_back(6); // an Engine Spline: its slot, which one, and how many the slot has
+    text("Rail");
+    word(table, 0u);
+    word(table, 1u);
+    suffix();
+    table.push_back(15); // a Procedural Model that reads one set
+    table.push_back(1);
+    text("Tube");
+    word(table, 0u);
+    text("Rail");
+    word(table, size);
+    table.insert(table.end(), packet.begin(), packet.end());
+    suffix();
+    return table;
+}
+
+// #429: a Sweep keeps the corners of the first pose of a moving spline. A second life has a first pose of its own: it
+// shows nothing of the last one's spline, and with its own spline it has the points of a set that was never used.
+void movingSweepStartsAgain() {
+    struct Game {
+        std::shared_ptr<const PointSetMeshes> slot = std::make_shared<PointSetMeshes>();
+        cpu_particle_detail::PointSetLibrary library;
+        Game() {
+            library.meshes = &slot;
+            LIBERAFX_CHECK(library.load(movingSweepTable()) == Result::Ok);
+        }
+        void give(const std::vector<std::array<float, 2>>& places) {
+            auto next = std::make_shared<PointSetMeshes>();
+            next->revision = slot->revision + 1;
+            if (!places.empty()) {
+                auto knots = std::vector<CurveKnot>(places.size());
+                for (auto i = std::size_t{}; i < places.size(); ++i) {
+                    std::copy_n(places[i].begin(), 2, knots[i].position);
+                    std::fill_n(knots[i].scale, 3, 1.0f);
+                }
+                auto curve = std::make_shared<PointSet>();
+                LIBERAFX_CHECK(curve->configureCurve(knots.data(), static_cast<std::uint32_t>(knots.size()), CurveType::Bezier, false) == Result::Ok);
+                next->sets.emplace_back(pointSetCurveKey("Rail", 0), std::move(curve));
+            }
+            slot = std::move(next);
+        }
+        auto points() {
+            const auto& set = *library.sources[1]->set;
+            auto out = std::vector<double>(set.count(Domain::Point) * std::size_t{3});
+            for (auto i = 0u; i < set.count(Domain::Point); ++i) {
+                double place[4] = {};
+                LIBERAFX_CHECK(set.read({0, Domain::Point, i, 0, 0}, 0, place) == Result::Ok);
+                std::copy_n(place, 3, out.begin() + i * std::ptrdiff_t{3});
+            }
+            return out;
+        }
+    };
+    const auto straight = std::vector<std::array<float, 2>>{{0, 0}, {1, 0}, {2, 0}, {3, 0}};
+    const auto early = std::vector<std::array<float, 2>>{{0, 0}, {1, 0}, {1, 1}, {1, 2}}, late = std::vector<std::array<float, 2>>{{0, 0}, {1, 0}, {2, 0}, {2, 1}};
+    for (const auto& last : {straight, early}) {
+        auto fresh = Game{}, reused = Game{};
+        reused.give(last);
+        LIBERAFX_CHECK(reused.library.refresh(.1) == Result::Ok && !reused.points().empty());
+        reused.give({}); // SpawnableHost::resetForPoolReuse: the last user's spline goes, then the world starts again
+        LIBERAFX_CHECK(reused.library.restart() == Result::Ok);
+        LIBERAFX_CHECK(reused.points().empty() && fresh.points().empty());
+        for (auto* game : {&fresh, &reused}) {
+            game->give(late);
+            LIBERAFX_CHECK(game->library.refresh(.1) == Result::Ok);
+        }
+        LIBERAFX_CHECK(!fresh.points().empty() && reused.points() == fresh.points());
+    }
+}
 }
 
 int main() {
     models();
     inside();
+    movingSweepStartsAgain();
     // Two disconnected faces with a 1:4 area ratio, after one degenerate face.
     auto vertices = std::vector<LiberaProceduralModelVertex>(6);
     for (auto& vertex : vertices) { vertex.color[3] = 1; vertex.normal[1] = 0; }

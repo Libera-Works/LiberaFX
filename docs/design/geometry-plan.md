@@ -124,7 +124,8 @@ A step without an input: it makes a mesh from a path and a section ([the design]
     `animated`: the rings stand on the whole path and `start` and `end` cut them, so a corner stays where it is while the skin grows. A
     corner that is cut off has no ring.
   - A `moving` path keeps the rings of the corners that its first pose had, also while a knot is straight. With another number of knots they are
-    found again, as many as there is room for.
+    found again, as many as there is room for. A Point Set of an effect from a pool is made again for each new life, which has
+    a first pose of its own.
   - **V follows the length**, not the number of the ring. When rings move along the path (bit 1 or `moving`, with corners), `Mesh::rings` keeps
     for each vertex the number of its ring, with a fraction for a point between two rings, and the last step reads V from a table.
   - Known limit: a ring that is closer to a corner than the skin is wide reaches over it on the inside of the bend.

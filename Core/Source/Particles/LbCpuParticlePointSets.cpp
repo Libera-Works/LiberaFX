@@ -735,6 +735,9 @@ auto PointSetLibrary::restart() -> Result {
         if (source->topology) libera_ribbon_topology_reset(source->topology);
         if (source->lineVelocity) source->lineVelocity->reset();
         source->lineVelocities.clear();
+        // A model along a moving spline keeps its last pose, and the corners and ends of its first one (#429). The next life
+        // has a first pose of its own, so refresh makes the model again.
+        if (source->followedSlots != 0) source->reader.reset();
         if (!source->unfilled) continue;
         source->set = source->unfilled;
         source->raw.reset();
