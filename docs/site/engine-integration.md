@@ -769,7 +769,7 @@ Messages survive the particle's death in the same step. Drain them from the engi
 * Root systems: `SpawnableHost::popCpuParticleEvent`, the matching C ABI, or the adapter's event API.
 * Systems inside Spawnables: pass the container GUID and native instance ID to `PopScopedCpuParticleEvent` (Unity, Unreal), `pop_scoped_cpu_particle_event` (Godot) or the scoped native API. Unread events stay under their scope after the instance retires; Stop or restart discards them.
 
-The queue holds as many messages as the CPU Particle's queue capacity. **Drain it every frame**: what does not fit is left out, and once you have read from the queue it is counted ([`cpuEvents`](limits-and-costs.md)). The effect goes on, and its graph gets every Signal and value either way. No SDK callback runs on the simulation worker.
+The queue holds as many messages as the CPU Particle's queue capacity. **Drain it every frame**: what does not fit is left out, and once you have read from the queue it is counted ([`cpuEvents`](limits-and-costs.md#what-is-counted)). The effect goes on, and its graph gets every Signal and value either way. No SDK callback runs on the simulation worker.
 
 ## Post Process
 

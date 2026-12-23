@@ -48,7 +48,7 @@ title: Unity の Particle System（Shuriken）から移る
 | Simulation Space (Local / World) | ↔ 別のやり方 | パーティクルはエフェクトの空間で動く。**Emitter 行列**（Emitter Matrix）に変換をつなぎ、Update に **Emitter 追従 (Follow Emitter)** を足すとエミッターと一緒に動く。 |
 | Simulation Speed | ↔ 別のやり方 | ゲームが自分の時間でエフェクトを進める（一時停止・スローも従う）。グラフの中にエフェクトごとの速さの設定はない。 |
 | Scaling Mode | ↔ 別のやり方 | **親の行列** のスケールが Draw / Emitter の行列に届く。 |
-| Max Particles | ✓ あり | パーティクルの **Capacity**（固定。超えるとエラーで止まる）。 |
+| Max Particles | ✓ あり | パーティクルの **パーティクル上限**（固定。超えた分は[生まれず、数えられる](limits-and-costs.md#what-is-counted)）。 |
 | Random seed | ✓ あり | パーティクルの **Seed**。同じグラフと Seed なら同じ結果（[時間と決定性](time-and-determinism.md)）。 |
 | Stop Action, Culling Mode | ↔ 別のやり方 | Bounds と [誰も見ない描画](scalability.md#unseen-draws)。 |
 

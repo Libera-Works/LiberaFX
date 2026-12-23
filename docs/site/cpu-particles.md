@@ -361,7 +361,7 @@ A system with many particles (about 2,000 and more) splits its Update over sever
 
 * CPU Particles work at the root, in Graph Groups and in Spawnable Groups. A particle stage cannot contain another particle, a Draw node or lifetime nodes such as Delay or Life Time.
 * Signals from the parent graph reach all particles; they cannot target one particle.
-* **Particle capacity** and the queue sizes are fixed. Too many particles or messages stop the effect with an error instead of silently dropping them. Raise the capacity and play again.
+* **Particle capacity** and the queue sizes are fixed. Particles and messages beyond them are dropped and [counted](limits-and-costs.md#what-is-counted), the engine logs one warning, and the effect goes on. Raise the capacity if the count is not 0.
 * Memory follows the particles that are alive, not the capacity: a playing effect takes more as it emits more, in steps of 64 particles, up to its capacity. It keeps that memory until it stops, so a steady effect allocates nothing. A [prepared playback](engine-integration.md#prepared-playback) holds the full capacity from the start instead.
 * An effect cannot be played backwards. To go back in time, restart it.
 * Use an editor and engine SDK from the same release.

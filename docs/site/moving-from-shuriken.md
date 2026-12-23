@@ -48,7 +48,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Simulation Space (Local / World) | ↔ Different way | Particles live in effect space. Wire a transform to **Emitter Matrix** and add **Follow Emitter** in Update to move them with the emitter. |
 | Simulation Speed | ↔ Different way | The game advances the effect with its own time (pause and slow motion follow it); no per-effect speed setting in the graph. |
 | Scaling Mode | ↔ Different way | The **Owner Matrix** scale reaches the Draw and Emitter matrices. |
-| Max Particles | ✓ Same idea | **Capacity** on the particle (fixed; going over stops the effect with an error). |
+| Max Particles | ✓ Same idea | **Particle capacity** on the particle (fixed; what goes over it is [not born, and counted](limits-and-costs.md#what-is-counted)). |
 | Random seed | ✓ Same idea | **Seed** on the particle; same graph and seed give the same result ([Time and determinism](time-and-determinism.md)). |
 | Stop Action, Culling Mode | ↔ Different way | Bounds and [Draws nobody sees](scalability.md#unseen-draws). |
 

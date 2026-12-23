@@ -61,7 +61,7 @@ Three habits change when you come to LIBERA FX:
 | Inherit Velocity | ✓ Same idea | **Inherit Velocity** standard module in Spawn (Amount); **Follow Emitter** in Update to keep following. |
 | Local Space | ↔ Different way | Particles live in effect space. Wire a transform to **Emitter Matrix** and add **Follow Emitter** in Update to move them with the emitter. |
 | Warmup Time | ✓ Same idea | [Effect Warmup](time-and-determinism.md#effect-warmup) on the root, for the whole effect. CPU particles only. |
-| Max particles (fixed allocation) | ✓ Same idea | **Capacity** on the particle (fixed; going over stops the effect with an error). |
+| Max particles (fixed allocation) | ✓ Same idea | **Particle capacity** on the particle (fixed; what goes over it is [not born, and counted](limits-and-costs.md#what-is-counted)). |
 | Deterministic random seed | ✓ Same idea | **Seed** on the particle; same graph and seed give the same result ([Time and determinism](time-and-determinism.md)). |
 
 ### Update

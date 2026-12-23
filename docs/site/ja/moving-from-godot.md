@@ -47,7 +47,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 
 | 機能 | 状態 | LIBERA FX では |
 |---|---|---|
-| Amount | ↔ 別のやり方 | パーティクルの **Capacity**（固定。超えるとエラーで止まる）。 |
+| Amount | ↔ 別のやり方 | パーティクルの **パーティクル上限**（固定。超えた分は[生まれず、数えられる](limits-and-costs.md#what-is-counted)）。 |
 | Lifetime | ✓ あり | Spawn の **パーティクルの初期化**（Initialize Particle） 標準モジュール：Life の乱数、Size（± Size Random）、Color、Rotation の乱数、Inverse Mass を 1 つのノードで。[標準モジュール](cpu-particles.md#standard-modules) を参照。 |
 | One Shot / Explosiveness | ✓ あり | Emission グラフの **Initial Burst**（開始時に 1 回）か、Signal を入れる **Burst**。 |
 | Preprocess | ✓ あり | ルートの [Effect Warmup](time-and-determinism.md#effect-warmup)。エフェクト全体に働きます。CPU パーティクルだけが対象です。 |

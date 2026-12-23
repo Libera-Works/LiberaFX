@@ -47,7 +47,7 @@ Three habits change when you come to LIBERA FX:
 
 | Feature | Status | In LIBERA FX |
 |---|---|---|
-| Amount | ↔ Different way | **Capacity** on the particle (fixed; going over stops the effect with an error). |
+| Amount | ↔ Different way | **Particle capacity** on the particle (fixed; what goes over it is [not born, and counted](limits-and-costs.md#what-is-counted)). |
 | Lifetime | ✓ Same idea | **Initialize Particle** standard module in Spawn: random Life, Size (± Size Random), Color, random Rotation and Inverse Mass in one node. See [Standard modules](cpu-particles.md#standard-modules). |
 | One Shot / Explosiveness | ✓ Same idea | **Initial Burst** (once at start) or **Burst** fed by a Signal, in the Emission graph. |
 | Preprocess | ✓ Same idea | [Effect Warmup](time-and-determinism.md#effect-warmup) on the root, for the whole effect. CPU particles only. |

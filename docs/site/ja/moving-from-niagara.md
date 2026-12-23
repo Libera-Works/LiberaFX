@@ -61,7 +61,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Inherit Velocity | ✓ あり | Spawn の **速度の継承**（Inherit Velocity） 標準モジュール（Amount）。追いかけ続けるには Update の **Emitter 追従 (Follow Emitter)**。 |
 | Local Space | ↔ 別のやり方 | パーティクルはエフェクトの空間で動く。**Emitter 行列**（Emitter Matrix）に変換をつなぎ、Update に **Emitter 追従 (Follow Emitter)** を足すとエミッターと一緒に動く。 |
 | Warmup Time | ✓ あり | ルートの [Effect Warmup](time-and-determinism.md#effect-warmup)。エフェクト全体に働きます。CPU パーティクルだけが対象です。 |
-| Max particles (fixed allocation) | ✓ あり | パーティクルの **Capacity**（固定。超えるとエラーで止まる）。 |
+| Max particles (fixed allocation) | ✓ あり | パーティクルの **パーティクル上限**（固定。超えた分は[生まれず、数えられる](limits-and-costs.md#what-is-counted)）。 |
 | Deterministic random seed | ✓ あり | パーティクルの **Seed**。同じグラフと Seed なら同じ結果（[時間と決定性](time-and-determinism.md)）。 |
 
 ### 毎フレームの動き
