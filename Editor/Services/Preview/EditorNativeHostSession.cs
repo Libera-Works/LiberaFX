@@ -6,9 +6,15 @@ namespace LiberaFx.Services.Preview;
 public sealed record EditorNativeGameIoEvent(Guid ContainerId, ulong InstanceId, string PortName,
     byte Kind, double[] Values, double[] Position);
 
-public sealed class NativeHostException(int result) : InvalidOperationException("Native preview host failed with result " + result + ".")
+public sealed class NativeHostException(int result) : InvalidOperationException(result == UnknownCustomNode
+    ? "The effect has a node that runs the game's own C++ code, which the editor does not have. It plays in a game that registers the node."
+    : "Native preview host failed with result " + result + ".")
 {
+    private const int UnknownCustomNode = 12; // LbRuntimeResult.h
+
     public int Result { get; } = result;
+    /// <summary>#328: only a game that registers the effect's C++ nodes can play it.</summary>
+    public bool NeedsGameCode => Result == UnknownCustomNode;
 }
 
 public sealed partial class EditorNativeHostSession : IDisposable

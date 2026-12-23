@@ -6,8 +6,10 @@ using LiberaFx.Models.Commands;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Project;
+using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Panels;
 using LiberaFx.Views.Gpu;
@@ -106,6 +108,33 @@ internal static class UnknownNodeTests
             "A wire that finds no port is reported and removed, not silently rewired.");
         Console.WriteLine("Unknown node load, save, export guard and replace passed.");
         MissingGpuOperator();
+        GameCodeMark();
+    }
+
+    // #328: the card of a node that runs C++ of the game says so in a line; another node's card does not.
+    private static void GameCodeMark()
+    {
+        var examples = LiberaFx.Tests.CustomNodeCompilationTests.FindExampleDirectory();
+        var profiles = new TeamProfilesService(Path.Combine(AppDataDirectory.Root, "game-code-mark-profiles.json"));
+        Require(profiles.Save(profiles.Active.Id, "C++ nodes", "", examples), profiles.Status);
+        using var catalog = new NodeDefinitionCatalog(profiles);
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager(), nodeDefinitions: catalog);
+        var own = workspace.CreateNode(GraphNodeDefinition.All.Single(definition => definition.Name == "Custom Scale").Kind);
+        var other = workspace.CreateNode(new GraphNodeKind("Add"));
+        var cards = new StackPanel { Spacing = 12, Children = { new GraphNodeView { DataContext = own }, new GraphNodeView { DataContext = other } } };
+        var window = new Window { Width = 420, Height = 420, Content = cards };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            var mark = ((GraphNodeView)cards.Children[0]).Part<TextBlock>("GameCodeMark");
+            Require(mark is { IsVisible: true, Text.Length: > 0 } && !own.HasDiagnostics, "The card of a C++ node has its line and no red frame.");
+            Require(!other.RunsGameCode, "The card of another node has none.");
+            using var picture = new Avalonia.Media.Imaging.RenderTargetBitmap(new(420, 420));
+            picture.Render(window);
+            picture.Save(Path.Combine(AppDataDirectory.Root, "game-code-mark.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+        }
+        finally { window.Close(); }
     }
 
     public const string MissingOperator = "studio.nodes.fx/Pulse";

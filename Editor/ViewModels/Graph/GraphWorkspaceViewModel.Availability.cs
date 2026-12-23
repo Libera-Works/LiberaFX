@@ -94,6 +94,28 @@ public sealed partial class GraphWorkspaceViewModel
         }
     }
 
+    /// <summary>#328: nodes that run C++ of the game, which the editor does not have, and the owners whose graphs hold them.</summary>
+    internal static IEnumerable<(Guid NodeId, string Note, bool Itself)> GameCodeNotes(GraphSnapshot level, NodePlace place)
+    {
+        var kinds = GraphNodeDefinition.All.Where(definition => definition.Runtime is not null && definition.Namespace != "LiberaFx")
+            .Select(definition => definition.Kind).ToHashSet();
+        if (kinds.Count == 0) yield break;
+        foreach (var node in level.Nodes)
+        {
+            if (Runs(node, place)) yield return (node.Id, LocalizationService.Shared.Get("Editor.GameCode.Note"), true);
+            else if (First(node, place) is { } inside) yield return (node.Id, LocalizationService.Shared.Get("Editor.GameCode.Contains", inside.Name), false);
+        }
+
+        bool Runs(GraphNodeSnapshot node, NodePlace at) => kinds.Contains(node.Kind) && PackNodes.RunsGameCode(GraphNodeDefinition.Find(node.Kind)!, at);
+
+        GraphNodeSnapshot? First(GraphNodeSnapshot owner, NodePlace at)
+        {
+            if (owner.ChildGraph is not { } graph) return null;
+            var inside = NodeAvailability.ChildPlace(owner.Kind, at);
+            return graph.Nodes.Select(node => Runs(node, inside) ? node : First(node, inside)).FirstOrDefault(node => node is not null);
+        }
+    }
+
     /// <summary>
     /// A pasted node may stay where it is not usable (red frame, compile error) when the document stays valid:
     /// not for containers, stage-bound or boundary nodes, Game I/O or nodes of another graph layer.

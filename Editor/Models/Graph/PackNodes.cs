@@ -18,6 +18,15 @@ public static class PackNodes
     /// <summary>The places where the GPU computes. Everywhere else the CPU does.</summary>
     public static bool IsGpu(NodePlace place) => place is NodePlace.GpuStage or NodePlace.GpuRender;
 
+    /// <summary>A project's node that runs C++ of the game when it is used at <paramref name="place"/>. The editor does not have that code.</summary>
+    public static bool RunsGameCode(GraphNodeDefinition definition, NodePlace place)
+    {
+        if (definition.Runtime?.Kind != "custom" || definition.Namespace == "LiberaFx" || UnknownNodes.IsUnknown(definition)) return false;
+        // On the GPU a pack's node is the operator, not its C++ version. A pack with a mistake has a message of its own.
+        try { return Link(definition) is not { } link || !IsGpu(place) && CpuProblem(definition, link) is null; }
+        catch (InvalidDataException) { return false; }
+    }
+
     /// <summary>Why the CPU cannot play this node, with what to do about it; null when it can, or when the node is not a pack's.</summary>
     public static string? CpuProblem(GraphNodeDefinition definition)
     {

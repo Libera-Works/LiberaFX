@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using LiberaFx.Models.Graph;
 using LiberaFx.Models.Commands;
 using LiberaFx.Services.Assets;
+using LiberaFx.Services.Preview;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Converter.Cpu;
@@ -84,6 +85,32 @@ public static class CustomNodeCompilationTests
                 fanout.TypedInstructions[fanoutRoute.BranchTargets[done]].NodeId == fourthRoute.Id &&
                 fanoutRoute.BranchAdditionalTargets[done].Length == 0,
             "Custom Signal fan-out must retain target order separately for each output.");
+        GameCode(workspace, firstRoute.Id, scalar.Id, scaleGraph);
+    }
+
+    // #328: the editor has no C++ of the game. The node says so, without a red frame, and so do its owner and a measurement.
+    private static void GameCode(GraphWorkspaceViewModel workspace, Guid route, Guid number, GraphSnapshot scale)
+    {
+        GraphNodeViewModel Shown(Guid id) => workspace.Nodes.Single(node => node.Id == id);
+        Require(Shown(route) is { RunsGameCode: true, HasCardNote: true, HasDiagnostics: false }, $"A C++ node is marked: '{Shown(route).DiagnosticText}'.");
+        Require(Shown(number) is { RunsGameCode: false, HasCardNote: false }, "LIBERA FX's own nodes are not marked.");
+        var custom = scale.Nodes.First(node => GraphNodeDefinition.Find(node.Kind)!.Name == "Custom Scale");
+        var group = FinishFixtures.Node("SpawnableGroup") with { ChildGraph = scale };
+        var outer = FinishFixtures.Node("SpawnableGroup") with { ChildGraph = new([group], []) };
+        var notes = GraphWorkspaceViewModel.GameCodeNotes(new([outer, FinishFixtures.Node("OnStart")], []), NodePlace.Effect).ToArray();
+        Require(notes.Length == 1 && notes[0].NodeId == outer.Id && !notes[0].Itself && notes[0].Note.Contains(custom.Name, StringComparison.Ordinal),
+            "The owner of a graph with a C++ node, at any depth, names the node.");
+        var refused = Refused(scale);
+        Require(refused.NeedsGameCode && !refused.Message.Contains("result", StringComparison.Ordinal), "A measurement says what is missing: " + refused.Message);
+        Require(LiberaFx.ViewModels.Main.MainViewModel.DescribePlayError(refused) == LocalizationService.Shared.Get("Editor.GameCode.CannotPlay") &&
+            LiberaFx.ViewModels.Main.MainViewModel.DescribePlayError(new NativeHostException(2)).Contains("result 2", StringComparison.Ordinal), "Other results keep their number.");
+
+        static NativeHostException Refused(GraphSnapshot graph)
+        {
+            try { EffectLengthMeasurement.Measure(graph, PreviewNativeLibrary.ResolveLibraryPath(), 60); }
+            catch (NativeHostException error) { return error; }
+            throw new InvalidOperationException("The editor cannot play a C++ node of the game.");
+        }
     }
 
     internal static string FindExampleDirectory()

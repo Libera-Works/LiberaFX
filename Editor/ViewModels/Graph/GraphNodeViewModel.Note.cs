@@ -13,4 +13,12 @@ public sealed partial class GraphNodeViewModel
     }
     public bool HasCardNote => _cardNote.Length != 0;
     private string _cardNote = string.Empty;
+
+    /// <summary>#328: the node runs C++ of the game, which the editor does not have. The card says so in a line; CardNote has the details.</summary>
+    public bool RunsGameCode
+    {
+        get => _runsGameCode;
+        internal set => SetProperty(ref _runsGameCode, value);
+    }
+    private bool _runsGameCode;
 }

@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Avalonia.Threading;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Preview;
+using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.ViewModels.Main;
@@ -80,6 +81,10 @@ public partial class MainViewModel
         _ = MeasureEffectLengthAsync(content, fps, cancellation.Token);
     }
 
+    // #328: why the editor cannot play the effect itself, in the editor's language.
+    internal static string DescribePlayError(Exception error) => error is NativeHostException { NeedsGameCode: true }
+        ? LocalizationService.Shared.Get("Editor.GameCode.CannotPlay") : error.Message;
+
     private async Task MeasureEffectLengthAsync(GraphSnapshot content, double fps, CancellationToken cancellation)
     {
         EffectLength length;
@@ -96,7 +101,7 @@ public partial class MainViewModel
         catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or NotSupportedException or
             ArgumentException or DllNotFoundException or EntryPointNotFoundException or BadImageFormatException)
         {
-            length = new(EffectLengthKind.Unavailable, Reason: ex.Message);
+            length = new(EffectLengthKind.Unavailable, Reason: DescribePlayError(ex));
         }
         if (cancellation.IsCancellationRequested) return;
         Dispatcher.UIThread.Post(() =>

@@ -161,7 +161,7 @@ A pack's node is for GPU kernels only until you say how the CPU computes it. In 
   "renderNodes": ["Studio.Pulse"], "cpu": "graph" }
 ```
 
-`"cpu": "graph"` does not take `random`, whole-number (`Int`, `UInt`) maths, or a noise seed that comes from an input; the message marks the place. The editor's own preview cannot run your C++; preview such an effect in the engine.
+`"cpu": "graph"` does not take `random`, whole-number (`Int`, `UInt`) maths, or a noise seed that comes from an input; the message marks the place. The editor cannot run your C++: such a node has the line **Runs the game's C++ code** on its card, the editor does not measure an effect that uses it, and you preview the effect in an engine project that registers the node.
 
 ## A node with a shader function (Godot and Unity) {#own-shader-nodes}
 

@@ -85,7 +85,7 @@ public partial class MainViewModel
         catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or NotSupportedException or
             ArgumentException or DllNotFoundException or EntryPointNotFoundException or IOException or UnauthorizedAccessException)
         {
-            StatisticsStatus = ex.Message;
+            StatisticsStatus = DescribePlayError(ex);
             throw;
         }
         finally

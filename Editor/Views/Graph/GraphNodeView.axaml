@@ -156,6 +156,11 @@
                                    FontSize="{DynamicResource EditorSmallFontSize}" />
                     </Border>
                 </viewsControls:LazyPart>
+                <viewsControls:LazyPart Grid.Row="1" When="{Binding RunsGameCode}">
+                    <TextBlock x:Name="GameCodeMark" Margin="8,4" TextWrapping="Wrap" Text="{DynamicResource Text.Editor.GameCode.Mark}"
+                               ToolTip.Tip="{Binding CardNote}" AutomationProperties.HelpText="{Binding CardNote}"
+                               Foreground="{DynamicResource EffectMutedForegroundBrush}" FontSize="{DynamicResource EditorSmallFontSize}" />
+                </viewsControls:LazyPart>
                 <viewsControls:LazyPart Grid.Row="1" When="{Binding IsSequence}">
                     <TextBlock Margin="8,4" TextWrapping="Wrap"
                                Text="{DynamicResource Text.Editor.Sequence.Hint}"

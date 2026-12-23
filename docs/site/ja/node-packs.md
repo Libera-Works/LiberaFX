@@ -161,7 +161,7 @@ LiberaFxConverter batch effects out --nodes nodes --project project.lfxsettings 
   "renderNodes": ["Studio.Pulse"], "cpu": "graph" }
 ```
 
-`"cpu": "graph"` の数式では、`random`、整数（`Int`、`UInt`）の計算、入力から来るノイズのシードは使えません。メッセージがその場所を示します。エディター自身のプレビューでは C++ 版は動きません。そのエフェクトはエンジンでプレビューしてください。
+`"cpu": "graph"` の数式では、`random`、整数（`Int`、`UInt`）の計算、入力から来るノイズのシードは使えません。メッセージがその場所を示します。エディターでは C++ 版は動きません。そのノードのカードには**ゲームの C++ で動くノード**と出て、使っているエフェクトはエディターでは計測できません。そのエフェクトはエンジンでプレビューしてください。
 
 ## シェーダー関数を使うノード（Godot と Unity） {#own-shader-nodes}
 
