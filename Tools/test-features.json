@@ -3611,6 +3611,7 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/PointSets/LbUnrealBonePoints.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaSpawnableComponentBoneSlots.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaBoneSlotTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaBoneSlotFrameTests.cpp",
         "Plugins/Unity/Runtime/Components/LiberaFxEffect.BoneSlots.cs",
         "Plugins/Unity/Editor/Tests/PointSets/LiberaBoneSlotVerification.cs",
         "Plugins/Godot/src/Player/LiberaFxGodotPlayerBoneSlots.cpp",
@@ -3620,7 +3621,7 @@
       "dependsOn": ["point-sets"],
       "tests": {
         "ctest": ["liberafx_bone_points_tests", "liberafx_bone_slot_fixture_tests"],
-        "unreal": ["Libera.Runtime.BoneSlot"],
+        "unreal": ["Libera.Runtime.BoneSlot", "Libera.Runtime.BoneSlotFrames"],
         "godot": ["bone_slot_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaBoneSlotVerification.Run"]
       },

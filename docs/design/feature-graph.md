@@ -1562,12 +1562,12 @@ One-frame event points (#152): CPU particle deaths and Emit Event as a Point Set
 
 - Depends on: `point-sets`
 - Used by: nothing
-- Files: `Core/tests/cmake/bone-points.cmake`, `Core/include/liberafx/engine/PointSets/LbBonePoints.h`, `Core/Source/PointSets/LbBonePoints.cpp`, `Core/tests/PointSets/BonePointsTests.cpp`, `Tests/PointSetCompilationTests.BoneSlots.cs`, `Tests/PointSetCompilationTests.BoneTurns.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/PointSets/LbUnrealBonePoints.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaSpawnableComponentBoneSlots.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaBoneSlotTests.cpp`, `Plugins/Unity/Runtime/Components/LiberaFxEffect.BoneSlots.cs`, `Plugins/Unity/Editor/Tests/PointSets/LiberaBoneSlotVerification.cs`, `Plugins/Godot/src/Player/LiberaFxGodotPlayerBoneSlots.cpp`, `Plugins/Godot/Tests/bone_slot_smoke.gd`, `docs/design/bones.md`
+- Files: `Core/tests/cmake/bone-points.cmake`, `Core/include/liberafx/engine/PointSets/LbBonePoints.h`, `Core/Source/PointSets/LbBonePoints.cpp`, `Core/tests/PointSets/BonePointsTests.cpp`, `Tests/PointSetCompilationTests.BoneSlots.cs`, `Tests/PointSetCompilationTests.BoneTurns.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/PointSets/LbUnrealBonePoints.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaSpawnableComponentBoneSlots.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaBoneSlotTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaBoneSlotFrameTests.cpp`, `Plugins/Unity/Runtime/Components/LiberaFxEffect.BoneSlots.cs`, `Plugins/Unity/Editor/Tests/PointSets/LiberaBoneSlotVerification.cs`, `Plugins/Godot/src/Player/LiberaFxGodotPlayerBoneSlots.cpp`, `Plugins/Godot/Tests/bone_slot_smoke.gd`, `docs/design/bones.md`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Native | ctest | `liberafx_bone_points_tests` (smoke), `liberafx_bone_slot_fixture_tests` |
-| Engine | Unreal | `Libera.Runtime.BoneSlot` (smoke) |
+| Engine | Unreal | `Libera.Runtime.BoneSlot` (smoke), `Libera.Runtime.BoneSlotFrames` |
 | Engine | Godot | `bone_slot_smoke` (smoke) |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaBoneSlotVerification.Run` (smoke) |
 

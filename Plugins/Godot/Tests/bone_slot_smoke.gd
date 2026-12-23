@@ -5,6 +5,7 @@ extends SceneTree
 # characters. One has the hands, the other a foot, a name that is missing, and the other foot; only the list differs.
 # Then a bone moves, and the list changes while it plays.
 # At the end the rotation and the velocity of a bone and of a node on it, with the numbers that Unreal and Unity have too.
+# Then an AnimationPlayer moves the character in Godot's own frames, and every frame is compared with the bone itself.
 # Fixtures: CommentImageSmokeTests --point-set-fixtures <dir>; copy bone-slot.lfxp, bone-slot.system.txt, bone-list.lfxp,
 # bone-turn.lfxp, bone-axes.lfxp and bone-turn.system.txt next to this script.
 
@@ -91,6 +92,8 @@ func run() -> void:
 	system = FileAccess.get_file_as_string("res://bone-turn.system.txt").strip_edges()
 	if not turns("res://bone-turn.lfxp", false) or not turns("res://bone-axes.lfxp", true):
 		return
+	if not await animated("res://bone-turn.lfxp", false) or not await animated("res://bone-axes.lfxp", true):
+		return
 	for player in [first, second, between, own]:
 		player.stop()
 	print("PASS: Godot bone slots match Unreal")
@@ -147,6 +150,90 @@ func turns(package: String, absolute: bool) -> bool:
 		return false
 	player.stop()
 	return true
+
+
+# Position, rotation and velocity of the hand, after every frame and in the pose of that very frame. The attachment on the
+# hand is printed and not checked: when Godot moves it is Godot's order (docs/design/bones.md, section 5).
+func animated(package: String, absolute: bool) -> bool:
+	Engine.max_fps = 60
+	var skeleton := character(Vector3(0, 1, 5), 60.0)
+	skeleton.name = "Skeleton"
+	var hand := skeleton.find_bone("hand_l")
+	var rest := Basis.from_euler(Vector3(0.5, 0.7, 0.9))
+	skeleton.set_bone_rest(hand, Transform3D(rest, skeleton.get_bone_rest(hand).origin))
+	var blade := BoneAttachment3D.new()
+	blade.name = "blade"
+	skeleton.add_child(blade)
+	blade.bone_name = "hand_l"
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
+	skeleton.add_child(player)
+	player.position = Vector3(0.1, 0.2, 0.3)
+	player.rotation_degrees = Vector3(0, 40, 0)
+	player.set_bone_slot(SLOT, "hand_l, blade")
+	if not check(player._play_package(FileAccess.get_file_as_bytes(package)) == 0, "Play animated " + package):
+		return false
+	# After the effect in the tree: without a rule the effect would go first.
+	var animator := AnimationPlayer.new()
+	skeleton.get_parent().add_child(animator)
+	var library := AnimationLibrary.new()
+	library.add_animation("wave", wave(String(skeleton.get_parent().get_path_to(skeleton)), rest))
+	animator.add_animation_library("", library)
+	animator.play("wave")
+	var what := ("Absolute" if absolute else "Relative") + ", animated"
+	var offset := Vector3(0.25, 0.5, -1)
+	var before := Transform3D()
+	var delta := 0.0
+	var fastest := 0.0
+	var sharpest := 0.0
+	var attached_same := 0.0
+	var attached_late := 0.0
+	for frame in 50:
+		await process_frame
+		# The frame before is over: its pose, its particles and its delta. The next one has not moved anything yet.
+		var now := skeleton.global_transform * skeleton.get_bone_global_pose(hand)
+		if frame > 5:
+			var velocity := (now.origin - before.origin) / delta
+			# In the world: the turn of the bone since its rest pose, or its own axes.
+			var space := skeleton.global_basis
+			var since := space * (skeleton.get_bone_global_pose(hand).basis * rest.inverse()) * space.inverse()
+			var turned: Vector3 = now.basis * offset if absolute else since * (player.global_basis * offset)
+			var added: Vector3 = player.global_basis.inverse() * (turned + velocity * 0.1)
+			if not follows(player, 0, now.origin, what + ", frame %d" % frame, Vector3(added.x, added.y, -added.z)):
+				return false
+			fastest = maxf(fastest, velocity.length())
+			sharpest = maxf(sharpest, rad_to_deg(now.basis.get_rotation_quaternion().angle_to(before.basis.get_rotation_quaternion())))
+			if absolute:
+				# The blade has the place and the turn of the hand, so its particle tells whose pose it got (without the velocity).
+				var got := particle(player, 1)
+				var place: Vector3 = player.global_transform * Vector3(got.x, got.y, -got.z)
+				attached_same = maxf(attached_same, place.distance_to(now.origin + turned + velocity * 0.1))
+				attached_late = maxf(attached_late, place.distance_to(before.origin + before.basis * offset + velocity * 0.1))
+		before = now
+		delta = root.get_process_delta_time()
+	if absolute:
+		print("OBS: attachment on an animated bone: largest distance to the pose of this frame ", attached_same,
+				" m, of the frame before ", attached_late, " m (its velocity is one frame off then)")
+	player.stop()
+	return check(fastest > 0.5 and sharpest > 1.0, "The animation moves the hand: %f m/s, %f degrees a frame" % [fastest, sharpest])
+
+
+# The root sways and the hand on it goes up and down and turns, once a second.
+func wave(path: String, rest: Basis) -> Animation:
+	var result := Animation.new()
+	result.length = 1.0
+	result.loop_mode = Animation.LOOP_LINEAR
+	var sway := result.add_track(Animation.TYPE_ROTATION_3D)
+	result.track_set_path(sway, path + ":root")
+	var turn := result.add_track(Animation.TYPE_ROTATION_3D)
+	result.track_set_path(turn, path + ":hand_l")
+	var lift := result.add_track(Animation.TYPE_POSITION_3D)
+	result.track_set_path(lift, path + ":hand_l")
+	for key in 5:
+		var angle := key * PI / 2
+		result.rotation_track_insert_key(sway, key * 0.25, Quaternion(Vector3.UP, 0.6 * sin(angle)))
+		result.rotation_track_insert_key(turn, key * 0.25, Quaternion(Vector3.RIGHT, 0.8 * sin(angle)) * rest.get_rotation_quaternion())
+		result.position_track_insert_key(lift, key * 0.25, Vector3(-0.5, 1.0 + 0.4 * sin(angle), 0.05))
+	return result
 
 
 # What a SkeletonModifier3D (inverse kinematics) does to a bone, as the effect sees it in Godot's own frames: printed, not

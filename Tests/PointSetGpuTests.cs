@@ -382,6 +382,9 @@ internal static partial class PointSetGpuTests
         foreach (var (engine, identity) in SkeletalIdentities)
             File.WriteAllBytes(Path.Combine(directory, $"gpu-skeletal-mesh-{engine}.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(EngineMesh(graph, identity, true))));
+        // #165 CPU particles on the skin of a character that walks (Libera.Runtime.BoneSlotFrames): whose pose do they get?
+        File.WriteAllBytes(Path.Combine(directory, "walk-mesh.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(EngineMesh(
+            ParticleSamples.Create("CpuMeshSurface"), "/Engine/Tutorial/SubEditors/TutorialAssets/Character/TutorialTPP.TutorialTPP", true))));
         // Bone groups: the Unity and Godot (#210) skeletal effects weighted by the bone "Hand_L" (a mask at 0.5).
         foreach (var engine in new[] { "unity", "godot" })
             File.WriteAllBytes(Path.Combine(directory, $"gpu-skeletal-bones-{engine}.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
