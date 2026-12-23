@@ -55,6 +55,7 @@ Added later (each frozen at the commit that added the sample):
 - 2026-12-23: `DarkFlame` and `ToonFlame` (#357; a flame from Noise, Curve, Displace and Color Ramp in a Procedural Texture, frozen at a452dd9b2).
 - 2026-12-20: `DirectVine` (#192; a Sweep and a Copy to Points that read one spline Point Set) and `DirectSplineBeam` (#192; a Sweep along
   an Engine Spline, with a texture that tiles).
+- 2026-12-23: `CpuTextBurst` (#116; the points of a Text card with named attributes, one particle each, frozen at 1c044210d).
 
 ### The exceptions
 
