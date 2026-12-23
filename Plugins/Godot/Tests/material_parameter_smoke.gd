@@ -547,8 +547,7 @@ func particle_values(renderer: String, how: String) -> void:
 			var shown := image.get_pixel(x, y)
 			if shown.get_luminance() < 0.02:
 				continue
-			if not compatibility:
-				shown = shown.srgb_to_linear()
+			shown = shown.srgb_to_linear()
 			lit += 1
 			randoms[roundi(shown.g * 50.0)] = true
 			var height := 2.0 + (image.get_height() / 2.0 - y) * camera.size / image.get_height()
@@ -583,19 +582,18 @@ func ribbon_values(ribbon: String) -> void:
 			var shown := image.get_pixel(x, y)
 			if shown.get_luminance() < 0.02:
 				continue
-			if not compatibility:
-				shown = shown.srgb_to_linear()
+			shown = shown.srgb_to_linear()
 			lit += 1
 			var height := 2.0 + (image.get_height() / 2.0 - y - 0.5) * camera.size / image.get_height()
 			var birth := 225.0 / 60.0 - height # of the particle that is, or would be, at this height
 			var near_birth := shown.b * 10.0
-			var close := 0.35 if compatibility else 0.08
+			var close := 0.08
 			var right := absf(shown.r * 4.0 - height) < close
 			right = right and absf(near_birth - (roundf(near_birth) if trail else birth)) < close
 			var place := (x - image.get_width() / 2.0) * camera.size / image.get_height()
 			var piece := Vector2i(roundi((place + 3.0) / 2.0), roundi(near_birth) if trail else floori(birth))
 			if trail or absf(birth - roundf(birth)) > 0.08: # at a particle: the one or the other segment
-				right = right and absf(shown.g - randoms.get_or_add(piece, shown.g)) < (0.03 if compatibility else 0.01)
+				right = right and absf(shown.g - randoms.get_or_add(piece, shown.g)) < 0.01
 			if not right:
 				wrong += 1
 				if first.is_empty():
@@ -625,7 +623,7 @@ func ribbon_tiles(ribbon: String) -> void:
 	for index in int(0.9 * scale):
 		var offset := index - int(0.45 * scale)
 		var shown := image.get_pixel(int(at.x) + (offset if direct else 0), int(at.y) + (0 if direct else offset))
-		along.append(shown.r if compatibility else shown.srgb_to_linear().r)
+		along.append(shown.srgb_to_linear().r)
 	var wraps := 0
 	var wrong := 0
 	for index in range(1, along.size()):

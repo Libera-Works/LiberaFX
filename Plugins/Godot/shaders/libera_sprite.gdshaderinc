@@ -1,12 +1,14 @@
 // LIBERA FX sprite material helpers for Godot spatial shaders (docs/design/sprite-materials.md).
 //
 //   shader_type spatial;
+//   #include "res://addons/liberafx/shaders/libera_color.gdshaderinc"
 //   #include "res://addons/liberafx/shaders/libera_sprite.gdshaderinc"
 //   uniform sampler2D Texture : source_color, hint_default_white, filter_linear, repeat_disable;
 //   void vertex() { LIBERA_SPRITE_VERTEX }
 //   void fragment() {
-//       vec4 c = LiberaFlipbookSample(Texture, UV) * LiberaColor();
-//       ALBEDO = c.rgb;
+//       vec4 c = LiberaFlipbookSample(Texture, UV);
+//       c = vec4(LiberaLinear(c.rgb), c.a) * LiberaColor(); // linear light
+//       ALBEDO = LiberaOutput(c.rgb);
 //       ALPHA = c.a;
 //   }
 //

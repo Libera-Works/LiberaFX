@@ -191,12 +191,13 @@ float LiberaSoftFade(vec2 screen_uv, vec3 view_vertex, mat4 inv_projection) {
 }
 void vertex() { LIBERA_SPRITE_VERTEX }
 void fragment() {
-    vec4 value = LiberaFlipbookSample(Texture, UV) * LiberaColor();
-    ALBEDO = value.rgb;
+    vec4 value = LiberaFlipbookSample(Texture, UV);
+    value = vec4(LiberaLinear(value.rgb), value.a) * LiberaColor();
     float opacity = clamp(value.a, 0.0, 1.0) * LiberaSoftFade(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX);
 #ifdef LIBERA_LIGHT_SHADER
-    LIBERA_LIGHT(opacity)
+    LIBERA_LIGHT(value.rgb, opacity)
 #else
+    ALBEDO = LiberaOutput(value.rgb);
     ALPHA = opacity;
 #endif
 }
@@ -233,8 +234,7 @@ void fragment() {
         LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX), libera_lod_fade);
     if (pixel_time < 0.0) p.view.z = particle_value(index, 1).x;
     vec4 value = EvaluatePixel(UV, p) * LiberaColor();
-    ALBEDO = value.rgb * pixel_emission;
-    LIBERA_SURFACE(clamp(value.a, 0.0, 1.0))
+    LIBERA_SURFACE(value.rgb * pixel_emission, clamp(value.a, 0.0, 1.0))
 }
 )");
     }
@@ -276,8 +276,7 @@ void fragment() {
     ParticleMaterialValues particle = ParticleMaterialValues(libera_time.yxzw, libera_color, libera_custom0, libera_custom1, libera_custom2, vec4(0), 0.0,
         vec4(0), vec4(0), vec4(0), LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX), libera_lod_fade);
     vec4 value = (pixel_count > 0 ? EvaluatePixel(UV, particle) * vec4(vec3(pixel_emission), 1.0) : vec4(1.0)) * libera_color;
-    ALBEDO = value.rgb;
-    LIBERA_SURFACE(clamp(value.a, 0.0, 1.0))
+    LIBERA_SURFACE(value.rgb, clamp(value.a, 0.0, 1.0))
 }
 )");
     }

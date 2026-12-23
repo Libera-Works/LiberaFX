@@ -1,0 +1,51 @@
+using System.Text.Json;
+using LiberaFx.Converter.Cpu;
+using LiberaFx.Converter.Gpu;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Assets;
+using LiberaFx.Services.Gpu;
+
+namespace LiberaFx.Tests;
+
+// #421: one linear light, (1, 0.36, 0.03), through every draw. On an 8-bit screen it is (255, 162, 48) in every renderer of an engine.
+//   light-{renderer}.lfxp                         a Procedural Material of that light, opacity 1, alpha
+//   light-direct-sprite-{additive,opaque,masked}.lfxp   the same with the other blends
+//   light-direct-sprite-bright.lfxp               four times that light
+//   light-direct-{sprite,ribbon,metaball}-default.lfxp  no material: the light is the Render Graph's Color. The metaball is lit
+//   light-direct-sprite-texture.lfxp              the built-in sprite material with the texture LightTexture, and half of white as Color
+internal static partial class MaterialParameterFixtures
+{
+    private static readonly float[] Light = [1, 0.36f, 0.03f];
+    private const string LightTexture = "/Game/LiberaTests/T_Light";
+    private static readonly string[] LightRenderers = ["direct-sprite", "direct-model", "direct-ribbon", "direct-metaball",
+        "gpu-sprite", "gpu-model", "gpu-ribbon", "gpu-metaball"];
+
+    private static void WriteLight(string directory)
+    {
+        void Save(string name, GraphSnapshot graph) => File.WriteAllBytes(Path.Combine(directory, $"light-{name}.lfxp"),
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+        foreach (var renderer in LightRenderers) Save(renderer, Surface(renderer, "alpha", [.. Light, 1]));
+        foreach (var blend in new[] { "additive", "opaque", "masked" }) Save("direct-sprite-" + blend, Surface("direct-sprite", blend, [.. Light, 1]));
+        Save("direct-sprite-bright", Surface("direct-sprite", "opaque", [.. Light.Select(value => value * 4), 1]));
+        foreach (var renderer in new[] { "direct-sprite", "direct-ribbon", "direct-metaball" })
+            Save(renderer + "-default", Colored(Surface(renderer, ""), Light, material: null));
+        Save("direct-sprite-texture", Colored(Surface("direct-sprite", ""), [0.5f, 0.5f, 0.5f], Node("EngineMaterial", Parameter("materialSchema", "string",
+            RenderNodeSchema.EncodeMaterials([new EngineMaterial(0, "builtin:default-sprite-alpha", "Sprite",
+                [new EngineMaterialParameter("Texture", "texture", JsonSerializer.SerializeToElement(LightTexture))])])))));
+    }
+
+    // The Direct Draw with this Color from its Render Graph, and with the material in place of its own; null: with none.
+    private static GraphSnapshot Colored(GraphSnapshot graph, float[] color, GraphNodeSnapshot? material)
+    {
+        var old = graph.Nodes.Single(node => node.Kind == Definition("EngineMaterial").Kind);
+        GraphNodeSnapshot Card(GraphNodeSnapshot card) =>
+            Constant(card, "color", Node("Color", Parameter("value", "color", new double[] { color[0], color[1], color[2], 1 })));
+        return graph with
+        {
+            Nodes = [.. graph.Nodes.Where(node => node.Id != old.Id || material is not null).Select(node => node.Id == old.Id ? material! with { Id = old.Id }
+                : node.Kind != Definition("DirectDraw").Kind ? node
+                : Changed(node, kind => CpuParticleSchema.IsRenderer(kind) || RibbonRendererSchema.Is(kind), Card))],
+            Connections = [.. graph.Connections.Where(edge => edge.SourceNodeId != old.Id || material is not null)]
+        };
+    }
+}

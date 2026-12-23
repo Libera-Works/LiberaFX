@@ -136,8 +136,7 @@ void fragment() {
 #endif
     vec4 value = LiberaRibbonProgram(topology_uv, topology_color, topology_row, topology_place,
         LiberaSceneView(SCREEN_UV, topology_view, INV_PROJECTION_MATRIX), libera_lod_fade);
-    ALBEDO = value.rgb;
-    LIBERA_SURFACE(clamp(value.a, 0.0, 1.0))
+    LIBERA_SURFACE(value.rgb, clamp(value.a, 0.0, 1.0))
 #else
     ALBEDO = topology_color.rgb;
     ALPHA = clamp(topology_color.a, 0.0, 1.0);

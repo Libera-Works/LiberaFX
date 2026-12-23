@@ -73,7 +73,7 @@ func run() -> void:
 	if not check(surface["outward_triangles"] == surface["triangles"],
 			"Every CPU metaball triangle is a Godot front face seen from outside"):
 		return
-	if not check(surface["material"] == "StandardMaterial3D", "The default CPU surface is the lit vertex-colour material"):
+	if not check(surface["material"] == "ShaderMaterial", "The default CPU surface is the lit vertex-colour material"):
 		return
 	var particles: PackedFloat64Array = cpu.call("_test_read_cpu_particles", surface["node_id"])
 	if not check(particles.size() >= 10, "The CPU system has particles"):

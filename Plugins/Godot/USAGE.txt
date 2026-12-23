@@ -64,13 +64,20 @@ libera_sprite_data. An Engine Material is a ShaderMaterial whose shader uses
 the shipped include:
 
   shader_type spatial;
+  #include "res://addons/liberafx/shaders/libera_color.gdshaderinc"
   #include "res://addons/liberafx/shaders/libera_sprite.gdshaderinc"
   uniform sampler2D Texture : source_color;
   void vertex() { LIBERA_SPRITE_VERTEX }
   void fragment() {
-      vec4 c = LiberaFlipbookSample(Texture, UV) * LiberaColor();
-      ALBEDO = c.rgb; ALPHA = c.a;
+      vec4 c = LiberaFlipbookSample(Texture, UV);
+      c = vec4(LiberaLinear(c.rgb), c.a) * LiberaColor();
+      ALBEDO = LiberaOutput(c.rgb); ALPHA = c.a;
   }
+
+The colours of an effect are linear light. LiberaLinear reads a source_color
+texture as linear light and LiberaOutput gives linear light to ALBEDO or
+EMISSION. In Forward+ and Mobile they change nothing; without them the
+Compatibility renderer shows the colours too dark.
 
 A GPU Metaball Renderer's surface is built on the GPU and fetched in the
 vertex shader, so its Engine Material is a ShaderMaterial whose shader uses
@@ -83,6 +90,9 @@ any material:
   #include "res://addons/liberafx/shaders/libera_metaball.gdshaderinc"
   void vertex() { LIBERA_METABALL_VERTEX }
   void fragment() { ALBEDO = COLOR.rgb; }
+
+GPU particles do not play in the Compatibility renderer. A material that also
+draws CPU metaballs there writes ALBEDO = LiberaOutput(COLOR.rgb).
 
 Sprite editor sequences/compositions play on the material: each composition
 part is its own quad instance. CPU particle version 1 and GPU renderer

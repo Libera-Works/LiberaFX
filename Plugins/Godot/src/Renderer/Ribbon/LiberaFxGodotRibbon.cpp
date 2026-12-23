@@ -1,4 +1,5 @@
 #include "LiberaFxGodotRibbon.h"
+#include "LiberaColorInclude.h"
 #include "LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaFxGodotWorld.h"
 #include "LiberaFxGodotCameraProjection.h"
@@ -30,13 +31,14 @@ auto builtInRibbonShaderCode(bool repeat) -> godot::String
 {
     return godot::String("shader_type spatial;\n") +
             "render_mode unshaded, depth_draw_opaque, blend_mix, cull_disabled;\n" +
+            godot::String::utf8(color_include::include) +
             "uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, " +
             (repeat ? "repeat_enable" : "repeat_disable") + ";\n" +
             "varying vec4 ribbon_color;\n" +
             "void vertex() { ribbon_color = CUSTOM0; }\n" +
             "void fragment() {\n" +
             "    vec4 albedo = texture(albedo_texture, UV);\n" +
-            "    ALBEDO = albedo.rgb * ribbon_color.rgb;\n" +
+            "    ALBEDO = LiberaOutput(LiberaLinear(albedo.rgb) * ribbon_color.rgb);\n" +
             "    ALPHA = albedo.a * ribbon_color.a;\n" +
             "}\n";
 }

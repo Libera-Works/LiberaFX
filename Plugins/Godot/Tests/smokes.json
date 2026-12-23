@@ -2976,6 +2976,85 @@
       "timeoutSeconds": 300,
       "testHooks": true
     },
+    "light_color_smoke": {
+      "$comment": "#421: one linear light through every draw, beside the engine's own materials, has the same colour in every renderer: Compatibility takes sRGB values in ALBEDO. Its first Forward+ run compiles many pipelines: up to two minutes on a busy machine, 4 s after it.",
+      "files": [
+        {
+          "from": "material-parameters/light-direct-sprite.lfxp",
+          "to": "light-direct-sprite.lfxp"
+        },
+        {
+          "from": "material-parameters/light-direct-sprite-additive.lfxp",
+          "to": "light-direct-sprite-additive.lfxp"
+        },
+        {
+          "from": "material-parameters/light-direct-sprite-opaque.lfxp",
+          "to": "light-direct-sprite-opaque.lfxp"
+        },
+        {
+          "from": "material-parameters/light-direct-sprite-masked.lfxp",
+          "to": "light-direct-sprite-masked.lfxp"
+        },
+        {
+          "from": "material-parameters/light-direct-sprite-bright.lfxp",
+          "to": "light-direct-sprite-bright.lfxp"
+        },
+        {
+          "from": "material-parameters/light-direct-sprite-default.lfxp",
+          "to": "light-direct-sprite-default.lfxp"
+        },
+        {
+          "from": "material-parameters/light-direct-sprite-texture.lfxp",
+          "to": "light-direct-sprite-texture.lfxp"
+        },
+        {
+          "from": "material-parameters/light-direct-model.lfxp",
+          "to": "light-direct-model.lfxp"
+        },
+        {
+          "from": "material-parameters/light-direct-ribbon.lfxp",
+          "to": "light-direct-ribbon.lfxp"
+        },
+        {
+          "from": "material-parameters/light-direct-ribbon-default.lfxp",
+          "to": "light-direct-ribbon-default.lfxp"
+        },
+        {
+          "from": "material-parameters/light-direct-metaball.lfxp",
+          "to": "light-direct-metaball.lfxp"
+        },
+        {
+          "from": "material-parameters/light-direct-metaball-default.lfxp",
+          "to": "light-direct-metaball-default.lfxp"
+        },
+        {
+          "from": "material-parameters/light-gpu-sprite.lfxp",
+          "to": "light-gpu-sprite.lfxp"
+        },
+        {
+          "from": "material-parameters/light-gpu-model.lfxp",
+          "to": "light-gpu-model.lfxp"
+        },
+        {
+          "from": "material-parameters/light-gpu-ribbon.lfxp",
+          "to": "light-gpu-ribbon.lfxp"
+        },
+        {
+          "from": "material-parameters/light-gpu-metaball.lfxp",
+          "to": "light-gpu-metaball.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus",
+        "mobile",
+        "gl_compatibility"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 300
+    },
     "lit_sprite_smoke": {
       "$comment": "#344: CPU, GPU and Direct Draw sprites with a lit Engine Material are as bright as an engine quad that faces the camera, and dark when the light is behind.",
       "files": [

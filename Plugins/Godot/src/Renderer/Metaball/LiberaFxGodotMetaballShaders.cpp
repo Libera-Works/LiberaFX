@@ -5,11 +5,9 @@
 #include "LiberaFxGodotSurface.h"
 #include "LiberaMetaballInclude.h"
 #include "LiberaProceduralMaterialShader.h"
-#include <godot_cpp/classes/base_material3d.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
-#include <godot_cpp/classes/standard_material3d.hpp>
 #include <godot_cpp/variant/string.hpp>
 #include <array>
 
@@ -18,7 +16,7 @@ namespace {
 // Built once per process; released when the extension unloads, while the RenderingServer still exists.
 std::array<godot::Ref<godot::Shader>, 4 * surface::kLbBlends> proceduralCpuShaders; // per blend; the second two read LOD Fade (#285)
 std::array<godot::Ref<godot::Shader>, 4 * surface::kLbBlends> proceduralGpuShaders;
-godot::Ref<godot::Shader> defaultGpu;
+godot::Ref<godot::Shader> defaultCpu, defaultGpu;
 
 auto make(const godot::String& code) -> godot::Ref<godot::Shader>
 {
@@ -52,16 +50,27 @@ void fragment() {
     ParticleMaterialValues particle = ParticleMaterialValues(vec4(0), COLOR, vec4(0), vec4(0), vec4(0), vec4(0), 0.0,
         vec4(0), vec4(0), vec4(0), LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX), libera_lod_fade);
     vec4 value = (pixel_count > 0 ? EvaluatePixel(UV, particle) * vec4(vec3(pixel_emission), 1.0) : vec4(1.0)) * COLOR;
-    ALBEDO = value.rgb;
-    LIBERA_SURFACE(clamp(value.a, 0.0, 1.0))
+    LIBERA_SURFACE(value.rgb, clamp(value.a, 0.0, 1.0))
 }
 )";
+
+// The built-in surface: lit, in the Render Graph's Color, which the vertices carry as linear light.
+auto defaultSource(const char* lighting, const godot::String& vertex) -> godot::String
+{
+    return godot::String("shader_type spatial;\nrender_mode cull_back") + lighting + ";\n" + godot::String::utf8(color_include::include) + vertex + R"(
+void fragment() {
+    ALBEDO = LiberaOutput(COLOR.rgb);
+    ROUGHNESS = 1.0;
+}
+)";
+}
 } // namespace
 
 void releaseShaders()
 {
     for (auto& shader : proceduralCpuShaders) shader.unref();
     for (auto& shader : proceduralGpuShaders) shader.unref();
+    defaultCpu.unref();
     defaultGpu.unref();
 }
 
@@ -70,10 +79,11 @@ auto defaultCpuMaterial() -> godot::Ref<godot::Material>
     auto key = godot::Array{}; // #300: one for every effect
     key.append("metaball default");
     if (const auto shared = godot::Ref<godot::Material>(shared_materials::find(key)); shared.is_valid()) return shared;
-    auto material = godot::Ref<godot::StandardMaterial3D>{};
+    // The lighting of the engine's own material. That one takes vertex colours as they are, which is wrong in Compatibility.
+    if (defaultCpu.is_null()) defaultCpu = make(defaultSource(", diffuse_burley, specular_schlick_ggx", {}));
+    auto material = godot::Ref<godot::ShaderMaterial>{};
     material.instantiate();
-    material->set_flag(godot::BaseMaterial3D::FLAG_ALBEDO_FROM_VERTEX_COLOR, true);
-    material->set_cull_mode(godot::BaseMaterial3D::CULL_BACK);
+    material->set_shader(defaultCpu);
     shared_materials::store(key, material);
     return material;
 }
@@ -93,12 +103,7 @@ auto defaultGpuShader() -> godot::Ref<godot::Shader>
 {
     if (defaultGpu.is_null())
     {
-        defaultGpu = make(godot::String("shader_type spatial;\nrender_mode cull_back;\n") + gpuVertexSource() + R"(
-void fragment() {
-    ALBEDO = COLOR.rgb;
-    ROUGHNESS = 1.0;
-}
-)");
+        defaultGpu = make(defaultSource("", gpuVertexSource()));
     }
     return defaultGpu;
 }

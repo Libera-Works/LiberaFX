@@ -189,7 +189,7 @@ COPY_READY = {
                      *(f'liberafx_{name}.gd' for name in ('editor_plugin', 'import_plugin', 'bundle_import_plugin', 'library_import', 'import_record', 'texture_assets', 'export_plugin', 'package',
                                                           'record_repair', 'record_dialog', 'renderer_check', 'globals_inspector', 'preview_pictures',
                                                           'live_preview', 'package_preview', 'parameter_node', 'resource_adapter', 'statistics_overlay')),
-                     *(f'shaders/{name}.gdshaderinc' for name in ('libera_sprite', 'libera_metaball', 'params/exposure', 'params/lodfade', 'params/parameters'))),
+                     *(f'shaders/{name}.gdshaderinc' for name in ('libera_color', 'libera_sprite', 'libera_metaball', 'params/exposure', 'params/lodfade', 'params/parameters'))),
         {'win-x64/liberafx.gdextension': 'liberafx.gdextension', 'win-x64/bin/liberafx_godot.dll': 'bin/liberafx_godot.dll'},
         {'linux-x64/bin/libliberafx_godot.so': 'bin/libliberafx_godot.so', 'osx-arm64/bin/libliberafx_godot.dylib': 'bin/libliberafx_godot.dylib'})}
 

@@ -43,15 +43,16 @@ uniform float pixel_emission=1.0;
 // LIBERA_MASKED before this text and never write ALPHA or read the scene's depth (both make Godot draw them with the
 // transparent one).
 uniform float pixel_surface=-2.0;
+// LIBERA_SURFACE(light, opacity) writes the pixel; LiberaOutput is in libera_color.gdshaderinc.
 #if defined(LIBERA_MASKED)
-#define LIBERA_SURFACE(opacity) if (LiberaSurfaceCut(opacity,pixel_surface)) discard;
+#define LIBERA_SURFACE(light, opacity) if (LiberaSurfaceCut(opacity,pixel_surface)) discard; ALBEDO=LiberaOutput(light);
 #elif defined(LIBERA_OPAQUE)
-#define LIBERA_SURFACE(opacity)
+#define LIBERA_SURFACE(light, opacity) ALBEDO=LiberaOutput(light);
 #elif defined(LIBERA_LIGHT_SHADER)
 // #125: light without coverage (LiberaFxGodotSurface.h).
-#define LIBERA_SURFACE(opacity) LIBERA_LIGHT(opacity)
+#define LIBERA_SURFACE(light, opacity) LIBERA_LIGHT(light, opacity)
 #else
-#define LIBERA_SURFACE(opacity) ALPHA=opacity;
+#define LIBERA_SURFACE(light, opacity) ALBEDO=LiberaOutput(light); ALPHA=opacity;
 #endif
 uniform sampler2D _Texture0 : filter_linear, repeat_enable;
 uniform sampler2D _Texture1 : filter_linear, repeat_enable;
@@ -237,15 +238,15 @@ vec2 LiberaMathSplit(float x)
 {
     float value = x;
     int bias = 0;
-    if (value < 1.17549435e-38)
+)LFX"
+R"LFX(    if (value < 1.17549435e-38)
     {
         value = value * 8388608.0;
         bias = -23;
     }
     uint word = asuint(value);
     int exponent = int(word >> 23u) - 127 + bias;
-)LFX"
-R"LFX(    float mantissa = asfloat((word & 0x007fffffu) | 0x3f800000u);
+    float mantissa = asfloat((word & 0x007fffffu) | 0x3f800000u);
     if (mantissa > 1.41421356)
     {
         mantissa = mantissa * 0.5;
@@ -514,10 +515,10 @@ vec2 LiberaDistortionOffset(vec2 quadUv, vec2 screenRight, vec2 screenUp, vec2 n
 #endif
 
 #ifndef LIBERA_IMPORT_EXPOSURE
-#define LIBERA_IMPORT_EXPOSURE
-// Light that does not depend on the camera's exposure (#284, docs/design/fluid-3d.md, "exposure compensation"): the one formula of every
 )LFX"
-R"LFX(// exposure compensation in a material. light x a mix of 1 and 1 / exposure, by compensation: 0 follows the exposure, 1 looks the same
+R"LFX(#define LIBERA_IMPORT_EXPOSURE
+// Light that does not depend on the camera's exposure (#284, docs/design/fluid-3d.md, "exposure compensation"): the one formula of every
+// exposure compensation in a material. light x a mix of 1 and 1 / exposure, by compensation: 0 follows the exposure, 1 looks the same
 // at every exposure. exposure is what the engine multiplies this view's light by; 0 or less is a view that has none, as 1.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 vec3 LiberaExposureCompensation(vec3 light, float exposure, float compensation)
@@ -786,11 +787,11 @@ vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint oc
 
 // Tiles: 0 Hexagons, 1 Bricks, 2 Triangles, 3 Rhombuses. repeat.x is the number of tiles in a row, repeat.y the number of rows.
 
-// How far the middle of a tile is from its nearest edge, in the picture's width: the distance that counts as 1.
+)LFX"
+R"LFX(// How far the middle of a tile is from its nearest edge, in the picture's width: the distance that counts as 1.
 float LiberaTileRadius(uint kind, vec2 repeat)
 {
-)LFX"
-R"LFX(    if (kind == 1u) return 0.5 / max(repeat.x, repeat.y);
+    if (kind == 1u) return 0.5 / max(repeat.x, repeat.y);
     if (kind == 2u) return 1.0 / (repeat.y + 2.0 * length(vec2(repeat.x, repeat.y * 0.5)));
     if (kind == 3u) return 0.5 / length(repeat);
     return 0.5 / max(repeat.x, length(vec2(repeat.x * 0.5, repeat.y * 0.75)));
@@ -1003,10 +1004,10 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
     column = column - floor(column / period) * period;
     if (low) ring = 3.0 * parts - ring;
     float value = LiberaNoiseUnit(LiberaNoiseHash(vec2(column, ring), vec2(10.0 * parts, 4.0 * parts), seed ^ 0x68bc21ebu));
-    // The middle: the arcs of the grid's point back to a direction.
-    vec3 arcs = whole * (1.10714872 / parts);
 )LFX"
-R"LFX(    vec3 middle = first * LiberaMathSin(arcs.x) + second * LiberaMathSin(arcs.y) + third * LiberaMathSin(arcs.z);
+R"LFX(    // The middle: the arcs of the grid's point back to a direction.
+    vec3 arcs = whole * (1.10714872 / parts);
+    vec3 middle = first * LiberaMathSin(arcs.x) + second * LiberaMathSin(arcs.y) + third * LiberaMathSin(arcs.z);
     float outward = length(vec2(middle.x, middle.z));
     float middleU = (sector + 0.5) * 0.2 - (low ? 0.1 : 0.0);
     if (outward > 0.00001) middleU = middleU + side * LiberaMathAtan2(middle.z, middle.x) * 0.159154943;
@@ -1286,10 +1287,10 @@ vec4 PixelColorRamp(float position, uint table, uint mode)
 // One number through a curve table of #270 (docs/design/vm-speed.md): whole-number interpolation of 16-bit levels.
 float PixelCurveAt(float position, vec4 range, vec4 levels, uint firstConstant)
 {
-    float last = (levels.x - 1.0) * 256.0;
-    float q = (position - range.x) * range.y;
 )LFX"
-R"LFX(    if (levels.z >= 0.5) q = q - floor(q / last) * last;
+R"LFX(    float last = (levels.x - 1.0) * 256.0;
+    float q = (position - range.x) * range.y;
+    if (levels.z >= 0.5) q = q - floor(q / last) * last;
     q = q >= 0.0 ? q : 0.0;
     q = q < last ? q : last;
     uint steps = uint(q);
@@ -1530,10 +1531,10 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
 vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
 {
     // Taken once, outside the loop: a pixel shader may only ask for it here.
-    vec2 pixelSize = LIBERA_PIXEL_SIZE(uv);
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
 )LFX"
-R"LFX(    LIBERA_PIXEL_REGISTERS(uv)
+R"LFX(    vec2 pixelSize = LIBERA_PIXEL_SIZE(uv);
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    LIBERA_PIXEL_REGISTERS(uv)
     uint steps = uint(pixel_count-1);
     // More steps than any program may have (kPixelMaximumSteps): a constant that nobody set, or one less than none. Without this
     // the loop would run for seconds and the system would take the graphics device away.

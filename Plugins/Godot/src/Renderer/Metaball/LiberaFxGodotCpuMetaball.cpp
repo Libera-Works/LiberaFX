@@ -114,7 +114,8 @@ auto PackageRenderRenderer::makeCpuMetaballRenderable(godot::Node3D& parent, con
     }
     // Global Order: on this renderer's own material, or (#300) a copy shared per priority of one it does not own (a view's
     // copy has the first one's already).
-    if (godot::Object::cast_to<godot::ShaderMaterial>(out.drawMaterial.ptr())) draw_order::prioritize(out.drawMaterial, draw.sort);
+    if (draw.material.kind != sprites::MaterialKind::Default && godot::Object::cast_to<godot::ShaderMaterial>(out.drawMaterial.ptr()))
+        draw_order::prioritize(out.drawMaterial, draw.sort);
     else if (!first) out.drawMaterial = draw_order::prioritized(out.drawMaterial, draw.sort);
     out.metaballMesh.instantiate();
     auto* server = godot::RenderingServer::get_singleton();

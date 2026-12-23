@@ -11,15 +11,16 @@ uniform float pixel_emission=1.0;
 // LIBERA_MASKED before this text and never write ALPHA or read the scene's depth (both make Godot draw them with the
 // transparent one).
 uniform float pixel_surface=-2.0;
+// LIBERA_SURFACE(light, opacity) writes the pixel; LiberaOutput is in libera_color.gdshaderinc.
 #if defined(LIBERA_MASKED)
-#define LIBERA_SURFACE(opacity) if (LiberaSurfaceCut(opacity,pixel_surface)) discard;
+#define LIBERA_SURFACE(light, opacity) if (LiberaSurfaceCut(opacity,pixel_surface)) discard; ALBEDO=LiberaOutput(light);
 #elif defined(LIBERA_OPAQUE)
-#define LIBERA_SURFACE(opacity)
+#define LIBERA_SURFACE(light, opacity) ALBEDO=LiberaOutput(light);
 #elif defined(LIBERA_LIGHT_SHADER)
 // #125: light without coverage (LiberaFxGodotSurface.h).
-#define LIBERA_SURFACE(opacity) LIBERA_LIGHT(opacity)
+#define LIBERA_SURFACE(light, opacity) LIBERA_LIGHT(light, opacity)
 #else
-#define LIBERA_SURFACE(opacity) ALPHA=opacity;
+#define LIBERA_SURFACE(light, opacity) ALBEDO=LiberaOutput(light); ALPHA=opacity;
 #endif
 uniform sampler2D _Texture0 : filter_linear, repeat_enable;
 uniform sampler2D _Texture1 : filter_linear, repeat_enable;

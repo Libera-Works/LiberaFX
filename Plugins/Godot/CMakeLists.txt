@@ -193,6 +193,20 @@ inline constexpr auto include = R\"LIBERA(
     "${LIBERAFX_SPRITE_INCLUDE_TEXT})LIBERA\";
 }
 ")
+# The colour include (shaders/libera_color.gdshaderinc) is in every built-in shader that the CPU parts of an effect draw with.
+set(LIBERAFX_COLOR_INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/shaders/libera_color.gdshaderinc")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${LIBERAFX_COLOR_INCLUDE}")
+file(READ "${LIBERAFX_COLOR_INCLUDE}" LIBERAFX_COLOR_INCLUDE_TEXT)
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/generated/LiberaColorInclude.h"
+    "// Generated from shaders/libera_color.gdshaderinc by CMake. DO NOT EDIT.
+#pragma once
+"
+    "namespace liberafx::godot_adapter::color_include {
+inline constexpr auto include = R\"LIBERA(
+"
+    "${LIBERAFX_COLOR_INCLUDE_TEXT})LIBERA\";
+}
+")
 # The material parameter include (shaders/params/parameters.gdshaderinc): the built-in Procedural Model shader reads its
 # particle values through it (#337).
 set(LIBERAFX_PARAMETER_INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/shaders/params/parameters.gdshaderinc")

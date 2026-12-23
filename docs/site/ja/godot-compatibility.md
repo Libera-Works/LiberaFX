@@ -13,6 +13,30 @@ Forward+ と Mobile では、どのエフェクトも再生できます。**Comp
 | Scene Depth | 取り込めません |
 | 自分のマテリアルでの[露出の打ち消し](procedural-resources.md#exposure-compensation)（`exposure.gdshaderinc`） | 何も変えません。ここではカメラの露出が `EMISSION` にかかりません |
 
+## 色
+
+エフェクトの色は、Godot のどのレンダラーでも同じです。Compatibility で違うのは次の 2 つです。
+
+* **透明な描画の重なり：** Compatibility は、半透明と加算のピクセルを sRGB の値で混ぜます。Forward+ と Mobile はリニアの光で混ぜます。そのため、半透明のふちや重なった光は、見え方が少し変わります。レンダラーの仕組みによるものです。
+* **自分で書いたシェーダー：** エフェクトの色はリニアの光です。しかし Compatibility では、`ALBEDO` と `EMISSION` が sRGB の値を受け取り、`source_color` のテクスチャーも sRGB の値を返します。変換しないと、エフェクトが暗く見えます。次の 2 つの関数が変換します。Forward+ と Mobile では何も変えません。
+
+```glsl
+shader_type spatial;
+render_mode unshaded;
+#include "res://addons/liberafx/shaders/libera_color.gdshaderinc"
+#include "res://addons/liberafx/shaders/libera_sprite.gdshaderinc"
+uniform sampler2D Texture : source_color;
+void vertex() { LIBERA_SPRITE_VERTEX }
+void fragment() {
+    vec4 c = LiberaFlipbookSample(Texture, UV);
+    c = vec4(LiberaLinear(c.rgb), c.a) * LiberaColor(); // テクスチャーをリニアの光にして、エフェクトの色を掛ける
+    ALBEDO = LiberaOutput(c.rgb);                       // 最後に一度だけ変換する
+    ALPHA = c.a;
+}
+```
+
+`StandardMaterial3D` のような、シェーダーを書かないマテリアルは、頂点カラーをそのまま使います。頂点カラーをアルベドにした `StandardMaterial3D` を CPU メタボールに付けると、Compatibility では暗く見えます。組み込みの見た目を使うか、`LiberaOutput(COLOR.rgb)` と書いたシェーダーを使ってください。
+
 ## プロシージャルテクスチャー
 
 インポートは、時間で変わらないプロシージャルテクスチャーごとにファイルを作り（[エフェクトのテクスチャー](engine-integration.md#texture-assets)を参照）、エフェクトはそのファイルで再生します。Compatibility では、インポートが絵を CPU で描きます。Forward+ や Mobile で GPU が描く絵と同じものです。プロジェクトのレンダラーを変えても、ファイルはそのまま使えます。

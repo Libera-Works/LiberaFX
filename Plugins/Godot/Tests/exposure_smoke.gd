@@ -5,14 +5,14 @@ extends SceneTree
 #   - Godot does not apply it to an unshaded material, so a Procedural Material has the same colour in both views, whatever its
 #     Exposure Compensation (exposure-follows.lfxp: 0, exposure-free.lfxp: 1), as the documentation says.
 #   - A project's own lit material follows it with its EMISSION, and with exposure.gdshaderinc it does not.
-#   - The Compatibility renderer applies no camera exposure to EMISSION and reads it as an sRGB value: the same colour in both
-#     views, with the helper too.
+#   - The Compatibility renderer applies no camera exposure to EMISSION: the same colour in both views, with the helper too.
 const SIZE := Vector2i(240, 80)
 const RED := 0.2
 const SHADER := """shader_type spatial;
+#include "res://addons/liberafx/shaders/libera_color.gdshaderinc"
 #include "res://addons/liberafx/shaders/params/exposure.gdshaderinc"
 uniform float compensation;
-void fragment() { ALBEDO = vec3(0.0); EMISSION = LiberaExposure(vec3(0.2, 0.1, 0.05), compensation); }
+void fragment() { ALBEDO = vec3(0.0); EMISSION = LiberaOutput(LiberaExposure(vec3(0.2, 0.1, 0.05), compensation)); }
 """
 var failures := 0
 
@@ -57,10 +57,9 @@ func run() -> void:
 		camera.make_current()
 		views.append(viewport)
 	# From left to right: compensation 0 and 1 of our material, then of the engine material.
-	# Compatibility shows our material's linear colours too dark, whatever the exposure (#421), so it is not measured there.
 	var compatibility := RenderingServer.get_current_rendering_method() == "gl_compatibility"
 	var players := []
-	for file: String in [] if compatibility else ["exposure-follows.lfxp", "exposure-free.lfxp"]:
+	for file: String in ["exposure-follows.lfxp", "exposure-free.lfxp"]:
 		var owner := Node3D.new()
 		owner.position.x = -2.1 + 1.4 * players.size()
 		views[0].add_child(owner)
@@ -90,12 +89,10 @@ func run() -> void:
 		var image: Image = views[index].get_texture().get_image()
 		load("res://liberafx_test_capture.gd").save(image, "view-%d" % index)
 		var exposure := 4.0 if index == 1 and not compatibility else 1.0
-		var own := Color(RED, 0, 0).srgb_to_linear().r if compatibility else RED
-		if not compatibility:
-			expect(image, index, -2.1, RED, "a Procedural Material with compensation 0: Godot applies no camera exposure to it")
-			expect(image, index, -0.7, RED, "a Procedural Material with compensation 1")
-		expect(image, index, 0.7, own * exposure, "a lit engine material with compensation 0, the camera's exposure being %.0f here" % exposure)
-		expect(image, index, 2.1, own, "a lit engine material with compensation 1 (exposure.gdshaderinc)")
+		expect(image, index, -2.1, RED, "a Procedural Material with compensation 0: Godot applies no camera exposure to it")
+		expect(image, index, -0.7, RED, "a Procedural Material with compensation 1")
+		expect(image, index, 0.7, RED * exposure, "a lit engine material with compensation 0, the camera's exposure being %.0f here" % exposure)
+		expect(image, index, 2.1, RED, "a lit engine material with compensation 1 (exposure.gdshaderinc)")
 	for player: Variant in players:
 		player.stop()
 	if failures == 0:

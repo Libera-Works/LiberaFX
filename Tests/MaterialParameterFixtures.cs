@@ -34,6 +34,7 @@ namespace LiberaFx.Tests;
 //   {values,color,tile}-*-{chain,trail,ribbon}.lfxp   the same on ribbons (MaterialParameterFixtures.Ribbons.cs, #341)
 //   metaball.lfxp                              a GPU metaball with an Engine Material: a renderer that cannot pass parameters
 //   surface-*.lfxp                             how a material blends (MaterialParameterFixtures.Surfaces.cs, #342)
+//   light-*.lfxp                               one linear light through every draw (MaterialParameterFixtures.Light.cs, #421)
 //   project.lfxsettings                        the project's list: Heat 32 (nothing passes it: an instance holds its default
 //                                              (0.25, 0.5, 0.75, 1)), Glow 36, Rim 40 with the default (0.5, 1, 0, 1)
 //   unreal/, unity/, godot/                    the project's shader files, as LiberaFxConverter parameters writes them
@@ -95,6 +96,7 @@ internal static partial class MaterialParameterFixtures
             File.WriteAllBytes(Path.Combine(directory, $"values-{renderer}.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ValuesGraph(renderer))));
         WriteSurfaces(directory);
+        WriteLight(directory);
         WriteRibbons(directory);
         File.WriteAllBytes(Path.Combine(directory, "plain-direct-sprite.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(DirectSprite())));

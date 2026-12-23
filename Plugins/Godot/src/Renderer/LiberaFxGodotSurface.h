@@ -2,6 +2,7 @@
 // transparent scene; opaque and masked ones with the opaque scene, so they write depth and need no order.
 #pragma once
 #include "liberafx/engine/Procedural/LbProceduralAdapter.h"
+#include "LiberaColorInclude.h"
 #include <godot_cpp/variant/string.hpp>
 #include <cstddef>
 #include <cstdint>
@@ -28,30 +29,28 @@ inline auto renderModes(Blend blend) -> godot::String
         : blend == Blend::Additive ? ", depth_draw_never, blend_add" : ", depth_draw_never, blend_mix";
 }
 
-// LIBERA_LIGHT(opacity): the opacity of light, after ALBEDO. As blend_add does it: the opacity comes last (after fog), and what
+// LIBERA_LIGHT(light, opacity): linear light without coverage. As blend_add does it: the opacity comes last (after fog), and what
 // the renderer cannot store is cut off before it. Mobile stores up to 2 (its 10 bit target holds half the light). In
 // Compatibility the blending adds sRGB values, and FOG is the only output that takes linear light, so it replaces the scene's fog; in Godot 4.8, does not compile PREMUL_ALPHA_FACTOR; its light gets no fog, which would be added
 // in full (a place has no fog).
 inline constexpr auto kLbLightDefines = R"(#define LIBERA_LIGHT_SHADER
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 vec4 LiberaLight(vec3 light, float opacity) {
-    light = max(light, 0.0);
-    light *= light * (light * 0.305306011 + 0.682171111) + 0.012522878; // Godot's srgb_to_linear, then its linear_to_srgb
-    vec3 stored = opacity * clamp(1.055 * pow(light, vec3(0.416666667)) - 0.055, 0.0, 1.0);
+    vec3 stored = opacity * min(LiberaOutput(light), vec3(1.0));
     return vec4(pow((stored + 0.055) / 1.055, vec3(2.4)), 1.0); // what Godot stores as that value
 }
-#define LIBERA_LIGHT(opacity) FOG = LiberaLight(ALBEDO, opacity); ALPHA = 0.0;
+#define LIBERA_LIGHT(light, opacity) FOG = LiberaLight(light, opacity); ALPHA = 0.0;
 #elif CURRENT_RENDERER == RENDERER_MOBILE
-#define LIBERA_LIGHT(opacity) ALBEDO = min(ALBEDO, vec3(2.0)); PREMUL_ALPHA_FACTOR = opacity; ALPHA = 0.0;
+#define LIBERA_LIGHT(light, opacity) ALBEDO = min(light, vec3(2.0)); PREMUL_ALPHA_FACTOR = opacity; ALPHA = 0.0;
 #else
-#define LIBERA_LIGHT(opacity) PREMUL_ALPHA_FACTOR = opacity; ALPHA = 0.0;
+#define LIBERA_LIGHT(light, opacity) ALBEDO = light; PREMUL_ALPHA_FACTOR = opacity; ALPHA = 0.0;
 #endif
 )";
 
-// Before the pixel program's text: what LIBERA_SURFACE and LiberaSceneView do (godot-material-before.gdshader).
+// Before a shader's text: the colour functions, and what LIBERA_SURFACE and LiberaSceneView do (godot-material-before.gdshader).
 inline auto defines(Blend blend) -> godot::String
 {
-    return blend == Blend::Masked ? "#define LIBERA_MASKED\n" : blend == Blend::Opaque ? "#define LIBERA_OPAQUE\n"
-        : blend == kLbLight ? kLbLightDefines : "";
+    return godot::String::utf8(color_include::include) + (blend == Blend::Masked ? "#define LIBERA_MASKED\n" : blend == Blend::Opaque ? "#define LIBERA_OPAQUE\n"
+        : blend == kLbLight ? kLbLightDefines : "");
 }
 } // namespace liberafx::godot_adapter::surface

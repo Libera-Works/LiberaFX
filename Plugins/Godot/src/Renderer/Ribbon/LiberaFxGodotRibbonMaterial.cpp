@@ -68,8 +68,7 @@ void vertex() {
 }
 void fragment() {
     vec4 value = LiberaRibbonProgram(UV, ribbon_color, ribbon_row, ribbon_place, LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX), libera_lod_fade);
-    ALBEDO = value.rgb;
-    LIBERA_SURFACE(clamp(value.a, 0.0, 1.0))
+    LIBERA_SURFACE(value.rgb, clamp(value.a, 0.0, 1.0))
 }
 )";
 } // namespace

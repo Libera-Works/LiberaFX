@@ -14,6 +14,34 @@ effect cannot run there.
 | Scene Depth | Cannot be captured |
 | [Exposure compensation](procedural-resources.md#exposure-compensation) in your own materials (`exposure.gdshaderinc`) | Changes nothing: the camera's exposure does not reach `EMISSION` here |
 
+## Colours
+
+An effect has the same colours in every renderer of Godot. Two things are different in Compatibility:
+
+* **Transparent draws over each other.** Compatibility mixes transparent and additive pixels in sRGB values, Forward+ and Mobile in
+  linear light. A half-transparent edge and overlapping glows look a little different there. This is how the renderer works.
+* **Your own shaders.** The colours of an effect are linear light, but `ALBEDO` and `EMISSION` take sRGB values in Compatibility, and a
+  `source_color` texture gives them. Without a conversion the effect looks too dark. Two functions do it, and change nothing in
+  Forward+ and Mobile:
+
+```glsl
+shader_type spatial;
+render_mode unshaded;
+#include "res://addons/liberafx/shaders/libera_color.gdshaderinc"
+#include "res://addons/liberafx/shaders/libera_sprite.gdshaderinc"
+uniform sampler2D Texture : source_color;
+void vertex() { LIBERA_SPRITE_VERTEX }
+void fragment() {
+    vec4 c = LiberaFlipbookSample(Texture, UV);
+    c = vec4(LiberaLinear(c.rgb), c.a) * LiberaColor(); // the texture as linear light, times the effect's colour
+    ALBEDO = LiberaOutput(c.rgb);                       // once, at the end
+    ALPHA = c.a;
+}
+```
+
+Materials without a shader of their own, such as `StandardMaterial3D`, take vertex colours as they are: a CPU metaball with one that uses
+the vertex colour as albedo looks too dark in Compatibility. Use the built-in look or a shader with `LiberaOutput(COLOR.rgb)`.
+
 ## Procedural Textures
 
 The import makes a file for each Procedural Texture that does not change over time ([textures as files](engine-integration.md#texture-assets)),

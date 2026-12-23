@@ -35,7 +35,8 @@ internal static partial class MaterialParameterFixtures
     }
 
     /// <summary>One effect whose card has an Engine Material, or with a blend a Procedural Material that blends so.</summary>
-    internal static GraphSnapshot Surface(string renderer, string blend)
+    /// <param name="light">What the Procedural Material shows, with its opacity; null: green 0.5 at opacity 0.5.</param>
+    internal static GraphSnapshot Surface(string renderer, string blend, float[]? light = null)
     {
         var model = renderer.EndsWith("model", StringComparison.Ordinal);
         var metaball = renderer.EndsWith("metaball", StringComparison.Ordinal);
@@ -44,7 +45,7 @@ internal static partial class MaterialParameterFixtures
         if (blend.Length > 0)
         {
             var color = ProceduralResourceSchema.CreatePixel(1, 0);
-            new[] { 0, 0.5f, 0, 0.5f }.CopyTo(color.Values, 0);
+            (light ?? [0, 0.5f, 0, 0.5f]).CopyTo(color.Values, 0);
             var recipe = new ProceduralRecipe { Operations = [color], OutputRegister = 1, Blend = blend, DoubleSided = !model && !metaball };
             if (blend == "cut")
             {
