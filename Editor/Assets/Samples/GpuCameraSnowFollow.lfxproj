@@ -27,7 +27,7 @@
       "Name": "Owner Discontinuity",
       "Kind": "OwnerDiscontinuity",
       "X": 0,
-      "Y": 152,
+      "Y": 162,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [],
@@ -41,7 +41,7 @@
       "Name": "Follow the camera (position)",
       "Kind": "CameraAnchor",
       "X": 1215,
-      "Y": 102,
+      "Y": 134,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -65,7 +65,7 @@
       "Name": "Snow",
       "Kind": "GpuParticle",
       "X": 1715,
-      "Y": 104,
+      "Y": 184,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -488,6 +488,29 @@
                 "Id": "flowId",
                 "Type": "string",
                 "Value": "renderStep"
+              },
+              {
+                "Id": "boundsMode",
+                "Type": "string",
+                "Value": "Camera"
+              },
+              {
+                "Id": "boundsCenter",
+                "Type": "vector3",
+                "Value": [
+                  0,
+                  -3,
+                  0
+                ]
+              },
+              {
+                "Id": "boundsExtent",
+                "Type": "vector3",
+                "Value": [
+                  18,
+                  11,
+                  18
+                ]
               }
             ],
             "GroupAsset": null,
@@ -1503,6 +1526,306 @@
       "SignalKeys": null
     },
     {
+      "Id": "5fcd4ff1-e32c-4a8a-8bf7-6c718c3dddcc",
+      "Name": "Snow texture",
+      "Kind": "ProceduralTexture",
+      "X": 719,
+      "Y": 560,
+      "Curve": null,
+      "ChildGraph": {
+        "Nodes": [
+          {
+            "Id": "9da7558d-4397-29d3-e9a1-b3efe10e8902",
+            "Kind": "ImageRadial",
+            "Name": "Image Radial",
+            "X": 0,
+            "Y": 0,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "centerU",
+                "Type": "float",
+                "Value": 0.5
+              },
+              {
+                "Id": "centerV",
+                "Type": "float",
+                "Value": 0.5
+              },
+              {
+                "Id": "scale",
+                "Type": "float",
+                "Value": 2
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "9d58ad03-679e-eee0-ba1e-5cd7390ad4ab",
+            "Kind": "ImageInvert",
+            "Name": "Image Invert",
+            "X": 330,
+            "Y": 0,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "410f4b65-a24c-2164-2048-a189b92978b5",
+            "Kind": "ImageSaturate",
+            "Name": "Image Saturate",
+            "X": 660,
+            "Y": 0,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "0dd1f5c0-404f-a4ca-0466-e37ee44bcb7b",
+            "Kind": "ImageResult",
+            "Name": "Image Result",
+            "X": 990,
+            "Y": 0,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          }
+        ],
+        "Connections": [
+          {
+            "SourceNodeId": "9da7558d-4397-29d3-e9a1-b3efe10e8902",
+            "TargetNodeId": "9d58ad03-679e-eee0-ba1e-5cd7390ad4ab",
+            "TargetPortId": "a",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "9d58ad03-679e-eee0-ba1e-5cd7390ad4ab",
+            "TargetNodeId": "410f4b65-a24c-2164-2048-a189b92978b5",
+            "TargetPortId": "a",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "410f4b65-a24c-2164-2048-a189b92978b5",
+            "TargetNodeId": "0dd1f5c0-404f-a4ca-0466-e37ee44bcb7b",
+            "TargetPortId": "color",
+            "SourcePortId": "value"
+          }
+        ],
+        "ExposedItems": null,
+        "AutoDestroyWhenIdle": true,
+        "WarmupTime": 0,
+        "WarmupFps": 60,
+        "FixedStepRate": 0,
+        "FixedStepMaxSteps": 4,
+        "FixedSeed": null,
+        "GameTags": null,
+        "CurveLut": null,
+        "PreviewRange": null,
+        "PreviewMotion": null,
+        "ResourceIdentities": null,
+        "TargetEngines": null,
+        "SortGroups": null,
+        "LodLevels": null,
+        "RenderView": null,
+        "AssetId": null,
+        "EndWhenIdle": false
+      },
+      "Parameters": [],
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "bd533cf7-58e9-4855-8b3b-c291de2a8c1c",
+      "Name": "Snow material",
+      "Kind": "ProceduralMaterial",
+      "X": 1215,
+      "Y": 440,
+      "Curve": null,
+      "ChildGraph": {
+        "Nodes": [
+          {
+            "Id": "bcc8b061-0853-7fa3-37c6-91bf89eac089",
+            "Kind": "ImageTextureSample",
+            "Name": "Image Texture Sample",
+            "X": 0,
+            "Y": 0,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "textureSlot",
+                "Type": "int",
+                "Value": 0
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "611c48fa-b06f-1c4c-2735-0a1062f597ec",
+            "Kind": "ImageCameraFade",
+            "Name": "Image Camera Fade",
+            "X": 0,
+            "Y": 222,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "fadeStart",
+                "Type": "float",
+                "Value": 0.5
+              },
+              {
+                "Id": "fadeLength",
+                "Type": "float",
+                "Value": 2
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "3b2a807c-eee3-61bd-164b-1808b1b5aa59",
+            "Kind": "ImageAlphaMask",
+            "Name": "Image Alpha Mask",
+            "X": 330,
+            "Y": 99,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "fd0488e2-21f1-3bd2-0be4-e32bf34ca76c",
+            "Kind": "ImageResult",
+            "Name": "Image Result",
+            "X": 660,
+            "Y": 99,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          }
+        ],
+        "Connections": [
+          {
+            "SourceNodeId": "bcc8b061-0853-7fa3-37c6-91bf89eac089",
+            "TargetNodeId": "3b2a807c-eee3-61bd-164b-1808b1b5aa59",
+            "TargetPortId": "color",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "611c48fa-b06f-1c4c-2735-0a1062f597ec",
+            "TargetNodeId": "3b2a807c-eee3-61bd-164b-1808b1b5aa59",
+            "TargetPortId": "mask",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "3b2a807c-eee3-61bd-164b-1808b1b5aa59",
+            "TargetNodeId": "fd0488e2-21f1-3bd2-0be4-e32bf34ca76c",
+            "TargetPortId": "color",
+            "SourcePortId": "value"
+          }
+        ],
+        "ExposedItems": null,
+        "AutoDestroyWhenIdle": true,
+        "WarmupTime": 0,
+        "WarmupFps": 60,
+        "FixedStepRate": 0,
+        "FixedStepMaxSteps": 4,
+        "FixedSeed": null,
+        "GameTags": null,
+        "CurveLut": null,
+        "PreviewRange": null,
+        "PreviewMotion": null,
+        "ResourceIdentities": null,
+        "TargetEngines": null,
+        "SortGroups": null,
+        "LodLevels": null,
+        "RenderView": null,
+        "AssetId": null,
+        "EndWhenIdle": false
+      },
+      "Parameters": [
+        {
+          "Id": "resolution",
+          "Type": "int",
+          "Value": 256
+        },
+        {
+          "Id": "blend",
+          "Type": "string",
+          "Value": "additive"
+        },
+        {
+          "Id": "emission",
+          "Type": "float",
+          "Value": 1
+        },
+        {
+          "Id": "doubleSided",
+          "Type": "bool",
+          "Value": true
+        }
+      ],
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
       "Id": "5f60035a-45cf-4382-bbef-f632ffec98b3",
       "Name": "Further than 5 m?",
       "Kind": "Step",
@@ -1541,7 +1864,7 @@
       "Name": "On a far jump",
       "Kind": "e9778c40-209b-4ce8-918d-35c000000001",
       "X": 1215,
-      "Y": 240,
+      "Y": 272,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -1593,7 +1916,7 @@
         {
           "Id": "text",
           "Type": "string",
-          "Value": "GPU Camera Snow Follow \u00B7 the GPU twin of Camera Snow Follow\nCamera Anchor (Follow: Position) keeps the 30 \u00D7 12 \u00D7 30 m emitter box around the camera. The far-jump gate (Owner Discontinuity: Happened \u00D7 Distance over 5 m) goes into the GPU Particle\u0027s Discontinuity: Happened input; the GPU Update reads it as \u0027discontinuity\u0027 and zeroes Lifetime (older particles only), and the Emission\u0027s Burst prefills 1,200 flakes at the new place.\nCPU \u7248\u3068\u540C\u3058\u96EA\u3092 GPU \u30D1\u30FC\u30C6\u30A3\u30AF\u30EB\u3067\u3002\u9060\u304F\u3078\u306E\u8DF3\u3073\u306E\u5224\u5B9A\u3092 GPU Particle \u306E\u4E0D\u9023\u7D9A\u306E\u5165\u529B\u306B\u6E21\u3057\u3001Update \u3067\u5BFF\u547D\u3092 0 \u306B\u3057\u307E\u3059\u3002"
+          "Value": "GPU Camera Snow Follow \u00B7 the GPU twin of Camera Snow Follow\nCamera Anchor (Follow: Position) keeps the 30 \u00D7 12 \u00D7 30 m emitter box around the camera. The far-jump gate (Owner Discontinuity: Happened \u00D7 Distance over 5 m) goes into the GPU Particle\u0027s Discontinuity: Happened input; the GPU Update reads it as \u0027discontinuity\u0027 and zeroes Lifetime (older particles only), and the Emission\u0027s Burst prefills 1,200 flakes at the new place. Camera Fade in the material fades flakes nearer than 2.5 m.\nCPU \u7248\u3068\u540C\u3058\u96EA\u3092 GPU \u30D1\u30FC\u30C6\u30A3\u30AF\u30EB\u3067\u3002\u9060\u304F\u3078\u306E\u8DF3\u3073\u306E\u5224\u5B9A\u3092 GPU Particle \u306E\u4E0D\u9023\u7D9A\u306E\u5165\u529B\u306B\u6E21\u3057\u3001Update \u3067\u5BFF\u547D\u3092 0 \u306B\u3057\u307E\u3059\u3002\u30DE\u30C6\u30EA\u30A2\u30EB\u306E Camera Fade \u304C\u3001\u30AB\u30E1\u30E9\u304B\u3089 2.5 m \u3088\u308A\u8FD1\u3044\u96EA\u3092\u8584\u304F\u3057\u307E\u3059\u3002"
         },
         {
           "Id": "width",
@@ -1616,7 +1939,7 @@
       "Name": "Attribute Graph",
       "Kind": "AttributeLayer",
       "X": 0,
-      "Y": 458,
+      "Y": 757,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -1817,6 +2140,18 @@
       "SourcePortId": "matrix"
     },
     {
+      "SourceNodeId": "5fcd4ff1-e32c-4a8a-8bf7-6c718c3dddcc",
+      "TargetNodeId": "bd533cf7-58e9-4855-8b3b-c291de2a8c1c",
+      "TargetPortId": "texture0",
+      "SourcePortId": "value"
+    },
+    {
+      "SourceNodeId": "bd533cf7-58e9-4855-8b3b-c291de2a8c1c",
+      "TargetNodeId": "b20fe238-ca2f-4ca7-90ba-0e7a139601db",
+      "TargetPortId": "cpu:52806080-1b22-c0e9-0196-32c07b9bd9f7",
+      "SourcePortId": "value"
+    },
+    {
       "SourceNodeId": "e838ef9a-1713-44ea-920e-7a0e11d12801",
       "TargetNodeId": "5f60035a-45cf-4382-bbef-f632ffec98b3",
       "TargetPortId": "a",
@@ -1860,13 +2195,13 @@
     }
   ],
   "History": {
-    "RootId": "97e27597-d255-4827-94b9-efa6421292a3",
-    "CurrentNodeId": "97e27597-d255-4827-94b9-efa6421292a3",
-    "TimelineRevisionId": "ae6279e0-d017-45b9-be28-58ca4feb5094",
+    "RootId": "ac6da4db-17a0-49dc-8fd7-0686d4df6ca4",
+    "CurrentNodeId": "ac6da4db-17a0-49dc-8fd7-0686d4df6ca4",
+    "TimelineRevisionId": "640ac0f0-7018-461e-89d6-af9707507c06",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "97e27597-d255-4827-94b9-efa6421292a3",
+        "Id": "ac6da4db-17a0-49dc-8fd7-0686d4df6ca4",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "Start",
@@ -1896,7 +2231,7 @@
               "Kind": "OwnerDiscontinuity",
               "Name": "Owner Discontinuity",
               "X": 0,
-              "Y": 152,
+              "Y": 162,
               "PortType": "Signal",
               "PortCategory": "Signal",
               "Curve": null,
@@ -1913,7 +2248,7 @@
               "Kind": "CameraAnchor",
               "Name": "Follow the camera (position)",
               "X": 1215,
-              "Y": 102,
+              "Y": 134,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -1940,7 +2275,7 @@
               "Kind": "GpuParticle",
               "Name": "Snow",
               "X": 1715,
-              "Y": 104,
+              "Y": 184,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -2365,6 +2700,29 @@
                         "Id": "flowId",
                         "Type": "string",
                         "Value": "renderStep"
+                      },
+                      {
+                        "Id": "boundsMode",
+                        "Type": "string",
+                        "Value": "Camera"
+                      },
+                      {
+                        "Id": "boundsCenter",
+                        "Type": "vector3",
+                        "Value": [
+                          0,
+                          -3,
+                          0
+                        ]
+                      },
+                      {
+                        "Id": "boundsExtent",
+                        "Type": "vector3",
+                        "Value": [
+                          18,
+                          11,
+                          18
+                        ]
                       }
                     ],
                     "GroupAsset": null,
@@ -3381,6 +3739,312 @@
               "KindDomain": "GpuParticle"
             },
             {
+              "Id": "5fcd4ff1-e32c-4a8a-8bf7-6c718c3dddcc",
+              "Kind": "ProceduralTexture",
+              "Name": "Snow texture",
+              "X": 719,
+              "Y": 560,
+              "PortType": "ProceduralTexture",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": {
+                "Nodes": [
+                  {
+                    "Id": "9da7558d-4397-29d3-e9a1-b3efe10e8902",
+                    "Kind": "ImageRadial",
+                    "Name": "Image Radial",
+                    "X": 0,
+                    "Y": 0,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "centerU",
+                        "Type": "float",
+                        "Value": 0.5
+                      },
+                      {
+                        "Id": "centerV",
+                        "Type": "float",
+                        "Value": 0.5
+                      },
+                      {
+                        "Id": "scale",
+                        "Type": "float",
+                        "Value": 2
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "9d58ad03-679e-eee0-ba1e-5cd7390ad4ab",
+                    "Kind": "ImageInvert",
+                    "Name": "Image Invert",
+                    "X": 330,
+                    "Y": 0,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "410f4b65-a24c-2164-2048-a189b92978b5",
+                    "Kind": "ImageSaturate",
+                    "Name": "Image Saturate",
+                    "X": 660,
+                    "Y": 0,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "0dd1f5c0-404f-a4ca-0466-e37ee44bcb7b",
+                    "Kind": "ImageResult",
+                    "Name": "Image Result",
+                    "X": 990,
+                    "Y": 0,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  }
+                ],
+                "Connections": [
+                  {
+                    "SourceNodeId": "9da7558d-4397-29d3-e9a1-b3efe10e8902",
+                    "TargetNodeId": "9d58ad03-679e-eee0-ba1e-5cd7390ad4ab",
+                    "TargetPortId": "a",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "9d58ad03-679e-eee0-ba1e-5cd7390ad4ab",
+                    "TargetNodeId": "410f4b65-a24c-2164-2048-a189b92978b5",
+                    "TargetPortId": "a",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "410f4b65-a24c-2164-2048-a189b92978b5",
+                    "TargetNodeId": "0dd1f5c0-404f-a4ca-0466-e37ee44bcb7b",
+                    "TargetPortId": "color",
+                    "SourcePortId": "value"
+                  }
+                ],
+                "ExposedItems": null,
+                "AutoDestroyWhenIdle": true,
+                "WarmupTime": 0,
+                "WarmupFps": 60,
+                "FixedStepRate": 0,
+                "FixedStepMaxSteps": 4,
+                "FixedSeed": null,
+                "GameTags": null,
+                "CurveLut": null,
+                "PreviewRange": null,
+                "PreviewMotion": null,
+                "ResourceIdentities": null,
+                "TargetEngines": null,
+                "SortGroups": null,
+                "LodLevels": null,
+                "RenderView": null,
+                "AssetId": null,
+                "EndWhenIdle": false
+              },
+              "Parameters": [],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "bd533cf7-58e9-4855-8b3b-c291de2a8c1c",
+              "Kind": "ProceduralMaterial",
+              "Name": "Snow material",
+              "X": 1215,
+              "Y": 440,
+              "PortType": "Material",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": {
+                "Nodes": [
+                  {
+                    "Id": "bcc8b061-0853-7fa3-37c6-91bf89eac089",
+                    "Kind": "ImageTextureSample",
+                    "Name": "Image Texture Sample",
+                    "X": 0,
+                    "Y": 0,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "textureSlot",
+                        "Type": "int",
+                        "Value": 0
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "611c48fa-b06f-1c4c-2735-0a1062f597ec",
+                    "Kind": "ImageCameraFade",
+                    "Name": "Image Camera Fade",
+                    "X": 0,
+                    "Y": 222,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "fadeStart",
+                        "Type": "float",
+                        "Value": 0.5
+                      },
+                      {
+                        "Id": "fadeLength",
+                        "Type": "float",
+                        "Value": 2
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "3b2a807c-eee3-61bd-164b-1808b1b5aa59",
+                    "Kind": "ImageAlphaMask",
+                    "Name": "Image Alpha Mask",
+                    "X": 330,
+                    "Y": 99,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "fd0488e2-21f1-3bd2-0be4-e32bf34ca76c",
+                    "Kind": "ImageResult",
+                    "Name": "Image Result",
+                    "X": 660,
+                    "Y": 99,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  }
+                ],
+                "Connections": [
+                  {
+                    "SourceNodeId": "bcc8b061-0853-7fa3-37c6-91bf89eac089",
+                    "TargetNodeId": "3b2a807c-eee3-61bd-164b-1808b1b5aa59",
+                    "TargetPortId": "color",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "611c48fa-b06f-1c4c-2735-0a1062f597ec",
+                    "TargetNodeId": "3b2a807c-eee3-61bd-164b-1808b1b5aa59",
+                    "TargetPortId": "mask",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "3b2a807c-eee3-61bd-164b-1808b1b5aa59",
+                    "TargetNodeId": "fd0488e2-21f1-3bd2-0be4-e32bf34ca76c",
+                    "TargetPortId": "color",
+                    "SourcePortId": "value"
+                  }
+                ],
+                "ExposedItems": null,
+                "AutoDestroyWhenIdle": true,
+                "WarmupTime": 0,
+                "WarmupFps": 60,
+                "FixedStepRate": 0,
+                "FixedStepMaxSteps": 4,
+                "FixedSeed": null,
+                "GameTags": null,
+                "CurveLut": null,
+                "PreviewRange": null,
+                "PreviewMotion": null,
+                "ResourceIdentities": null,
+                "TargetEngines": null,
+                "SortGroups": null,
+                "LodLevels": null,
+                "RenderView": null,
+                "AssetId": null,
+                "EndWhenIdle": false
+              },
+              "Parameters": [
+                {
+                  "Id": "resolution",
+                  "Type": "int",
+                  "Value": 256
+                },
+                {
+                  "Id": "blend",
+                  "Type": "string",
+                  "Value": "additive"
+                },
+                {
+                  "Id": "emission",
+                  "Type": "float",
+                  "Value": 1
+                },
+                {
+                  "Id": "doubleSided",
+                  "Type": "bool",
+                  "Value": true
+                }
+              ],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
               "Id": "5f60035a-45cf-4382-bbef-f632ffec98b3",
               "Kind": "Step",
               "Name": "Further than 5 m?",
@@ -3425,7 +4089,7 @@
               "Kind": "e9778c40-209b-4ce8-918d-35c000000001",
               "Name": "On a far jump",
               "X": 1215,
-              "Y": 240,
+              "Y": 272,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -3485,7 +4149,7 @@
                 {
                   "Id": "text",
                   "Type": "string",
-                  "Value": "GPU Camera Snow Follow \u00B7 the GPU twin of Camera Snow Follow\nCamera Anchor (Follow: Position) keeps the 30 \u00D7 12 \u00D7 30 m emitter box around the camera. The far-jump gate (Owner Discontinuity: Happened \u00D7 Distance over 5 m) goes into the GPU Particle\u0027s Discontinuity: Happened input; the GPU Update reads it as \u0027discontinuity\u0027 and zeroes Lifetime (older particles only), and the Emission\u0027s Burst prefills 1,200 flakes at the new place.\nCPU \u7248\u3068\u540C\u3058\u96EA\u3092 GPU \u30D1\u30FC\u30C6\u30A3\u30AF\u30EB\u3067\u3002\u9060\u304F\u3078\u306E\u8DF3\u3073\u306E\u5224\u5B9A\u3092 GPU Particle \u306E\u4E0D\u9023\u7D9A\u306E\u5165\u529B\u306B\u6E21\u3057\u3001Update \u3067\u5BFF\u547D\u3092 0 \u306B\u3057\u307E\u3059\u3002"
+                  "Value": "GPU Camera Snow Follow \u00B7 the GPU twin of Camera Snow Follow\nCamera Anchor (Follow: Position) keeps the 30 \u00D7 12 \u00D7 30 m emitter box around the camera. The far-jump gate (Owner Discontinuity: Happened \u00D7 Distance over 5 m) goes into the GPU Particle\u0027s Discontinuity: Happened input; the GPU Update reads it as \u0027discontinuity\u0027 and zeroes Lifetime (older particles only), and the Emission\u0027s Burst prefills 1,200 flakes at the new place. Camera Fade in the material fades flakes nearer than 2.5 m.\nCPU \u7248\u3068\u540C\u3058\u96EA\u3092 GPU \u30D1\u30FC\u30C6\u30A3\u30AF\u30EB\u3067\u3002\u9060\u304F\u3078\u306E\u8DF3\u3073\u306E\u5224\u5B9A\u3092 GPU Particle \u306E\u4E0D\u9023\u7D9A\u306E\u5165\u529B\u306B\u6E21\u3057\u3001Update \u3067\u5BFF\u547D\u3092 0 \u306B\u3057\u307E\u3059\u3002\u30DE\u30C6\u30EA\u30A2\u30EB\u306E Camera Fade \u304C\u3001\u30AB\u30E1\u30E9\u304B\u3089 2.5 m \u3088\u308A\u8FD1\u3044\u96EA\u3092\u8584\u304F\u3057\u307E\u3059\u3002"
                 },
                 {
                   "Id": "width",
@@ -3509,7 +4173,7 @@
               "Kind": "AttributeLayer",
               "Name": "Attribute Graph",
               "X": 0,
-              "Y": 458,
+              "Y": 757,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -3713,6 +4377,18 @@
               "SourcePortId": "matrix"
             },
             {
+              "SourceNodeId": "5fcd4ff1-e32c-4a8a-8bf7-6c718c3dddcc",
+              "TargetNodeId": "bd533cf7-58e9-4855-8b3b-c291de2a8c1c",
+              "TargetPortId": "texture0",
+              "SourcePortId": "value"
+            },
+            {
+              "SourceNodeId": "bd533cf7-58e9-4855-8b3b-c291de2a8c1c",
+              "TargetNodeId": "b20fe238-ca2f-4ca7-90ba-0e7a139601db",
+              "TargetPortId": "cpu:52806080-1b22-c0e9-0196-32c07b9bd9f7",
+              "SourcePortId": "value"
+            },
+            {
               "SourceNodeId": "e838ef9a-1713-44ea-920e-7a0e11d12801",
               "TargetNodeId": "5f60035a-45cf-4382-bbef-f632ffec98b3",
               "TargetPortId": "a",
@@ -3771,7 +4447,7 @@
           "SortGroups": null,
           "LodLevels": null,
           "RenderView": null,
-          "AssetId": null,
+          "AssetId": "bbaa81d2-1ea3-48a0-874d-9cb0c2bd3a8d",
           "EndWhenIdle": false
         },
         "ArchiveIndex": 0

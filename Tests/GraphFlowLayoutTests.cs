@@ -247,8 +247,6 @@ internal static class GraphFlowLayoutTests
     {
         ["GpuCurlTurbulence/GpuCurlTurbulence/update"] = 47,
         ["GpuFireworks/Stars/spawn"] = 54,
-        ["GpuFireworks/Stars/update"] = 43,
-        ["GpuGlowTrails/Sparks/spawn"] = 60,
         ["GpuPointSetBand/Dots/spawn"] = 224,
         ["GpuPointSetBand/Dots/update"] = 113,
         ["GpuRibbonDust/Dust/spawn"] = 141,

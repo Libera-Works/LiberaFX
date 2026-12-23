@@ -359,7 +359,7 @@ force one pattern; ask or offer the samples as starting points:
   `transformPoint` and `transformDirection`. Names
   starting `__LFX_DISCONTINUITY` are reserved.
 - Samples: `CameraRainVolume`, `CameraSnowFollow`, `CameraDustAhead`,
-  `GpuCameraSnowFollow`, `GpuCameraDustAhead` (GPU twins).
+  `GpuCameraSnowFollow` (GPU twin).
 
 ## Open and save without native dialogs
 
@@ -686,8 +686,7 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   (World): `repeatLength` tiles counted from where the trail started, so the
   texture stays in the world. In a ribbon Render Graph, Render Particle
   `normalizedAge` runs 0 at the newest point to 1 at the tail: multiply
-  Size/Color by 1 - it to taper. Samples `CpuGlowTrails`, `GpuGlowTrails`,
-  `ReferenceTrail`.
+  Size/Color by 1 - it to taper. Samples `CpuGlowTrails`, `ReferenceTrail`.
 - Rings (#186): Ribbon card `loop` (bool, default false; CPU, GPU and Direct
   Ribbon Renderers) joins each strip's last point to its first: one more
   segment, width/colour/facing continuous across the join, U over the whole

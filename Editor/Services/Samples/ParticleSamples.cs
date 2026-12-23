@@ -19,7 +19,7 @@ public static partial class ParticleSamples
             "CpuConstraintRope", "CpuConstraintCloth", ClothOnBallName, RubberBandName, "CpuMetaball", "GpuMetaball", "DirectMetaball", "HitFlash", PointFileName,
             "DistortionShockwave", "DistortionTrailFade", CpuTrailLights, RibbonFacingName,
             PointSetFireworksName, "GpuFireworks",
-            CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, GpuCameraDustAhead, TextBurstName, TextRevealName,
+            CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, TextBurstName, TextRevealName,
             .. GlowTrailNames, .. ReferenceNames, .. CollideNames, CpuDriftHome, GpuDecalSplats, GpuStandardModules,
             ElementHitsName, BulletHellName, PetalsName, TornadoName, VineName, SplineBeamName, RibbonDustName, PointSetBandName, DroneShowName, DroneShowBreakName, HitMarkName, HitMarkFireName, HitMarkCriticalName, HitShieldName, DarkFlameName, ToonFlameName, OneByOneName, ButterfliesName];
 
@@ -42,7 +42,7 @@ public static partial class ParticleSamples
         if (name == "DistortionShockwave") return DistortionShockwave();
         if (name == "DistortionTrailFade") return DistortionTrailFade();
         if (name == RibbonFacingName) return RibbonFacing();
-        if (GlowTrailNames.Contains(name, StringComparer.Ordinal)) return GlowTrails(name);
+        if (GlowTrailNames.Contains(name, StringComparer.Ordinal)) return GlowTrails();
         if (name == CpuTrailLights) return TrailLights(); // #150
         if (name == "Fireworks") return Fireworks();
         if (name == HitMarkName) return HitMark(); // #354
@@ -52,7 +52,7 @@ public static partial class ParticleSamples
         if (name == TextBurstName) return TextBurst(); // #116
         if (name is DroneShowName or DroneShowBreakName) return DroneShow(name == DroneShowBreakName);
         if (name is CameraRainVolume or CameraSnowFollow or CameraDustAhead) return Weather(name);
-        if (name is GpuCameraSnowFollow or GpuCameraDustAhead) return WeatherGpu(name);
+        if (name == GpuCameraSnowFollow) return WeatherGpu();
         if (name == "GpuFluidVelocity") return FluidVelocity();
         if (name == "CpuRibbonGlow") return RibbonGlow();
         if (name == "FieldTethers") return FieldTethers();

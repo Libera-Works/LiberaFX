@@ -325,12 +325,6 @@
       "program": "48ef5ddf0e627196"
     },
     {
-      "file": "Editor/Assets/Samples/GpuCameraDustAhead.lfxproj",
-      "node": "25f9553a-0459-4b8f-a14f-555ba0ab4669",
-      "kind": "ProceduralModel",
-      "program": "e6e75d43ad2e73ee"
-    },
-    {
       "file": "Editor/Assets/Samples/GpuCameraSnowFollow.lfxproj",
       "node": "726e503d-9e53-4030-bfbf-e31ec91f5382",
       "kind": "ProceduralModel",

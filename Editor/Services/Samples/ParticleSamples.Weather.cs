@@ -52,7 +52,7 @@ public static partial class ParticleSamples
                 root.Wire(camera, anchor, "camera", "matrix");
                 var snow = WeatherParticle(root, "Snow", capacity: 4096, rate: 150, initialBurst: 1200,
                     boxHalf: [15, 6, 15], emitter: anchor, velocity: [0.2, -0.8, 0], life: (6, 12), size: [0.06, 0.06],
-                    color: [1, 1, 1, 0.9], render: FadeByAge, jump: Jump.Kill, burst: SnowPrefill);
+                    color: [1, 1, 1, 0.9], render: FadeByAge, jump: Jump.Kill, burst: SnowPrefill, look: SnowflakeMaterial);
                 var jump = root.Add(OwnerDiscontinuityLowering.Kind, "Owner Discontinuity");
                 var far = root.Add("Step", "Further than 5 m?", ("b", "float", SnowFarJump));
                 root.Wire(jump, far, "a", "distance");
@@ -68,8 +68,10 @@ public static partial class ParticleSamples
                 root.Comment("Camera Snow Follow · world-space emission around the camera\n" +
                     "Camera Anchor (Follow: Position) keeps the 30 × 12 × 30 m emitter box around the camera; flakes stay in " +
                     "the world once born. Owner Discontinuity (a camera cut, a switch, a teleport): a jump under 5 m keeps the " +
-                    "flakes; a far jump kills them (Update zeroes Life) and bursts 1,200 flakes at the new place.\n" +
-                    "ワールド空間でカメラのまわりに出します。5 m 未満の跳びはそのまま、遠くへの跳びでは消して新しい場所を先に埋めます。");
+                    "flakes; a far jump kills them (Update zeroes Life) and bursts 1,200 flakes at the new place. " +
+                    "Camera Fade in the material fades flakes nearer than 2.5 m.\n" +
+                    "ワールド空間でカメラのまわりに出します。5 m 未満の跳びはそのまま、遠くへの跳びでは消して新しい場所を先に埋めます。" +
+                    "マテリアルの Camera Fade が、カメラから 2.5 m より近い雪を薄くします。");
                 break;
             }
             default:
@@ -95,12 +97,20 @@ public static partial class ParticleSamples
         return root.Graph with { AutoDestroyWhenIdle = false };
     }
 
+    // The soft round flake of both snow samples. A flake that drifts past the lens would be a big bright ball: its alpha goes
+    // from 0 at 0.5 m from the camera to its own at 2.5 m.
+    private static readonly ProceduralRecipe SnowflakeMaterial = ProceduralResourceSchema.Default("ProceduralMaterial") with
+    {
+        Blend = "additive", OutputRegister = 3,
+        Operations = [Pixel(30, 0, 0, [0]), Pixel(ProceduralResourceSchema.CameraFadeKind, 0, 0, [.5f, 2]), Pixel(29, 1, 2, [])]
+    };
+
     // A CPU particle spawning uniformly in a box (moved by the emitter, if any) with a constant velocity, a random life
     // and an explicit Emission stage (rate + initial burst, plus an external Burst when burst is set), and its sprite
     // Render Graph edited by render. jump adds a "Jump" Float input used by Update.
     private static WeatherPins WeatherParticle(Builder root, string name, int capacity, double rate, double initialBurst,
         double[] boxHalf, Guid? emitter, double[] velocity, (double Min, double Max) life, double[] size, double[] color,
-        Func<GraphSnapshot, GraphSnapshot> render, Jump jump = Jump.None, double? burst = null)
+        Func<GraphSnapshot, GraphSnapshot> render, Jump jump = Jump.None, double? burst = null, ProceduralRecipe? look = null)
     {
         var spawn = new Builder();
         var entry = spawn.Add("CpuParticleStageEvent", "Spawn");
@@ -177,7 +187,8 @@ public static partial class ParticleSamples
         var node = root.AddChild("CpuParticle", name, particle.Graph, ("capacity", "int", capacity));
         if (emitter is { } anchor) root.Wire(anchor, node, "emitterMatrix", "matrix");
         var texture = root.Add("ProceduralTexture", name + " texture");
-        var procedural = root.Add("ProceduralMaterial", name + " material", ("blend", "string", "additive"));
+        var procedural = look is null ? root.Add("ProceduralMaterial", name + " material", ("blend", "string", "additive"))
+            : ProceduralNode(root, "ProceduralMaterial", name + " material", look);
         root.Wire(texture, procedural, "texture0", "value");
         root.Wire(procedural, node, CpuParticleSchema.PortId(material), "value");
         var burstSignal = emission.ChildGraph!.Nodes.FirstOrDefault(item => item.Kind.Value == "GroupInputSignal");

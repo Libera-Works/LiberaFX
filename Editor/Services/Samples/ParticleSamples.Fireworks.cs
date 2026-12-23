@@ -131,6 +131,8 @@ public static partial class ParticleSamples
         root.WireGpu(FireMaterial(root, "Soft glow material", SoftMaterial), flash);
         var trail = FireMaterial(root, "Trail material", GlowingLineMaterial.Create([1, .5f, .13f], soft: GlowingLineMaterial.SoftEnds.None, cooling: true));
         FireTrails(root, stars, trail);
+        // The rockets burst 9 to 11 m up and throw their stars 8 m far: seen from below, the default box around the origin is out of view.
+        foreach (var system in new[] { rockets, flash, stars, glitter }) GpuBounds(root, system, RendererBounds.Fixed, [0, 8, 0], [17, 14, 13]);
         var sets = new Builder();
         FireEvents(sets, "Burst", "Rockets", "death");
         FireEvents(sets, "Sparkle", "Stars", "emitted");

@@ -210,10 +210,10 @@ internal static class PreviewRangeTests
         var rate = EffectLengthMeasurement.Measure(ParticleSamples.Create(GpuSample), library, 60);
         Require(rate.Kind == EffectLengthKind.NeverEnds && rate.Reason!.Contains("rate forever"),
             $"GPU particles spawning at a rate never end ({rate}).");
-        var hosted = EffectLengthMeasurement.Measure(ParticleSamples.Create("GpuCameraDustAhead"), library, 60);
+        var hosted = EffectLengthMeasurement.Measure(LiberaFx.Tests.TwinFixtures.GpuCameraDustAhead(), library, 60);
         Require(hosted.Kind == EffectLengthKind.NeverEnds && hosted.Reason!.Contains("rate forever"),
             $"GPU particles fed at a rate by an Emission card never end ({hosted}).");
-        var longLived = EffectLengthMeasurement.Measure(ParticleSamples.Create("GpuGlowTrails"), library, 60);
+        var longLived = EffectLengthMeasurement.Measure(LiberaFx.Tests.TwinFixtures.GpuGlowTrails(), library, 60);
         Require(longLived.Kind == EffectLengthKind.NeverEnds, $"GpuGlowTrails never ends ({longLived}).");
         var fluid = EffectLengthMeasurement.Measure(ParticleSamples.Create("FluidSmoke"), library, 60);
         Require(fluid.Kind == EffectLengthKind.NeverEnds && fluid.Reason!.Contains("fluid"), $"A fluid has no lifetime ({fluid}).");

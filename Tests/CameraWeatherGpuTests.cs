@@ -39,7 +39,7 @@ internal static partial class CameraWeatherTests
 
         // Dust: the camera turns 90 degrees about Y; the Delta Matrix rows move a mote ahead of the old anchor to the
         // same place ahead of the new one (the CPU twin's Emitter Delta Matrix: ahead along +X after the turn).
-        var dust = ParticleSamples.Create(ParticleSamples.GpuCameraDustAhead);
+        var dust = LiberaFx.Tests.TwinFixtures.GpuCameraDustAhead();
         RequireReads(dust, "discontinuityDeltaMatrix");
         double[] turned = [0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1];
         var (rows, after) = PlayGpu(native, rootValue, dust, turned);

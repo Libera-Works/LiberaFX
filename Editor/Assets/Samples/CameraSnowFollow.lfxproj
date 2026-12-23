@@ -1513,11 +1513,56 @@
             "KindDomain": "Cpu"
           },
           {
+            "Id": "27be7bc3-4356-8e82-4e1c-c0c7ec8e22a2",
+            "Kind": "ImageCameraFade",
+            "Name": "Image Camera Fade",
+            "X": 0,
+            "Y": 222,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "fadeStart",
+                "Type": "float",
+                "Value": 0.5
+              },
+              {
+                "Id": "fadeLength",
+                "Type": "float",
+                "Value": 2
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "1c68fe81-edda-9002-9123-dbf55ecdf34e",
+            "Kind": "ImageAlphaMask",
+            "Name": "Image Alpha Mask",
+            "X": 330,
+            "Y": 99,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
             "Id": "efac93dc-1a57-cba8-ec28-45dac0bb69fe",
             "Kind": "ImageResult",
             "Name": "Image Result",
-            "X": 330,
-            "Y": 0,
+            "X": 660,
+            "Y": 99,
             "PortType": "FloatX4",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -1533,6 +1578,18 @@
         "Connections": [
           {
             "SourceNodeId": "ccfaceb0-8f70-a99d-bb7b-b04c4a603388",
+            "TargetNodeId": "1c68fe81-edda-9002-9123-dbf55ecdf34e",
+            "TargetPortId": "color",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "27be7bc3-4356-8e82-4e1c-c0c7ec8e22a2",
+            "TargetNodeId": "1c68fe81-edda-9002-9123-dbf55ecdf34e",
+            "TargetPortId": "mask",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "1c68fe81-edda-9002-9123-dbf55ecdf34e",
             "TargetNodeId": "efac93dc-1a57-cba8-ec28-45dac0bb69fe",
             "TargetPortId": "color",
             "SourcePortId": "value"
@@ -1559,9 +1616,24 @@
       },
       "Parameters": [
         {
+          "Id": "resolution",
+          "Type": "int",
+          "Value": 256
+        },
+        {
           "Id": "blend",
           "Type": "string",
           "Value": "additive"
+        },
+        {
+          "Id": "emission",
+          "Type": "float",
+          "Value": 1
+        },
+        {
+          "Id": "doubleSided",
+          "Type": "bool",
+          "Value": true
         }
       ],
       "GroupAsset": null,
@@ -1674,7 +1746,7 @@
         {
           "Id": "text",
           "Type": "string",
-          "Value": "Camera Snow Follow \u00B7 world-space emission around the camera\nCamera Anchor (Follow: Position) keeps the 30 \u00D7 12 \u00D7 30 m emitter box around the camera; flakes stay in the world once born. Owner Discontinuity (a camera cut, a switch, a teleport): a jump under 5 m keeps the flakes; a far jump kills them (Update zeroes Life) and bursts 1,200 flakes at the new place.\n\u30EF\u30FC\u30EB\u30C9\u7A7A\u9593\u3067\u30AB\u30E1\u30E9\u306E\u307E\u308F\u308A\u306B\u51FA\u3057\u307E\u3059\u30025 m \u672A\u6E80\u306E\u8DF3\u3073\u306F\u305D\u306E\u307E\u307E\u3001\u9060\u304F\u3078\u306E\u8DF3\u3073\u3067\u306F\u6D88\u3057\u3066\u65B0\u3057\u3044\u5834\u6240\u3092\u5148\u306B\u57CB\u3081\u307E\u3059\u3002"
+          "Value": "Camera Snow Follow \u00B7 world-space emission around the camera\nCamera Anchor (Follow: Position) keeps the 30 \u00D7 12 \u00D7 30 m emitter box around the camera; flakes stay in the world once born. Owner Discontinuity (a camera cut, a switch, a teleport): a jump under 5 m keeps the flakes; a far jump kills them (Update zeroes Life) and bursts 1,200 flakes at the new place. Camera Fade in the material fades flakes nearer than 2.5 m.\n\u30EF\u30FC\u30EB\u30C9\u7A7A\u9593\u3067\u30AB\u30E1\u30E9\u306E\u307E\u308F\u308A\u306B\u51FA\u3057\u307E\u3059\u30025 m \u672A\u6E80\u306E\u8DF3\u3073\u306F\u305D\u306E\u307E\u307E\u3001\u9060\u304F\u3078\u306E\u8DF3\u3073\u3067\u306F\u6D88\u3057\u3066\u65B0\u3057\u3044\u5834\u6240\u3092\u5148\u306B\u57CB\u3081\u307E\u3059\u3002\u30DE\u30C6\u30EA\u30A2\u30EB\u306E Camera Fade \u304C\u3001\u30AB\u30E1\u30E9\u304B\u3089 2.5 m \u3088\u308A\u8FD1\u3044\u96EA\u3092\u8584\u304F\u3057\u307E\u3059\u3002"
         },
         {
           "Id": "width",
@@ -1953,13 +2025,13 @@
     }
   ],
   "History": {
-    "RootId": "b30948f6-ed3c-432e-a2dc-b799646bdde0",
-    "CurrentNodeId": "b30948f6-ed3c-432e-a2dc-b799646bdde0",
-    "TimelineRevisionId": "840185bc-8f61-44e4-85e4-ffe48097d252",
+    "RootId": "1d82f2b2-90af-4d66-a901-4683d883fa49",
+    "CurrentNodeId": "1d82f2b2-90af-4d66-a901-4683d883fa49",
+    "TimelineRevisionId": "573f63c9-3443-4c6f-9384-b680018e5e33",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "b30948f6-ed3c-432e-a2dc-b799646bdde0",
+        "Id": "1d82f2b2-90af-4d66-a901-4683d883fa49",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "Start",
@@ -3486,11 +3558,56 @@
                     "KindDomain": "Cpu"
                   },
                   {
+                    "Id": "27be7bc3-4356-8e82-4e1c-c0c7ec8e22a2",
+                    "Kind": "ImageCameraFade",
+                    "Name": "Image Camera Fade",
+                    "X": 0,
+                    "Y": 222,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "fadeStart",
+                        "Type": "float",
+                        "Value": 0.5
+                      },
+                      {
+                        "Id": "fadeLength",
+                        "Type": "float",
+                        "Value": 2
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "1c68fe81-edda-9002-9123-dbf55ecdf34e",
+                    "Kind": "ImageAlphaMask",
+                    "Name": "Image Alpha Mask",
+                    "X": 330,
+                    "Y": 99,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
                     "Id": "efac93dc-1a57-cba8-ec28-45dac0bb69fe",
                     "Kind": "ImageResult",
                     "Name": "Image Result",
-                    "X": 330,
-                    "Y": 0,
+                    "X": 660,
+                    "Y": 99,
                     "PortType": "FloatX4",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -3506,6 +3623,18 @@
                 "Connections": [
                   {
                     "SourceNodeId": "ccfaceb0-8f70-a99d-bb7b-b04c4a603388",
+                    "TargetNodeId": "1c68fe81-edda-9002-9123-dbf55ecdf34e",
+                    "TargetPortId": "color",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "27be7bc3-4356-8e82-4e1c-c0c7ec8e22a2",
+                    "TargetNodeId": "1c68fe81-edda-9002-9123-dbf55ecdf34e",
+                    "TargetPortId": "mask",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "1c68fe81-edda-9002-9123-dbf55ecdf34e",
                     "TargetNodeId": "efac93dc-1a57-cba8-ec28-45dac0bb69fe",
                     "TargetPortId": "color",
                     "SourcePortId": "value"
@@ -3532,9 +3661,24 @@
               },
               "Parameters": [
                 {
+                  "Id": "resolution",
+                  "Type": "int",
+                  "Value": 256
+                },
+                {
                   "Id": "blend",
                   "Type": "string",
                   "Value": "additive"
+                },
+                {
+                  "Id": "emission",
+                  "Type": "float",
+                  "Value": 1
+                },
+                {
+                  "Id": "doubleSided",
+                  "Type": "bool",
+                  "Value": true
                 }
               ],
               "GroupAsset": null,
@@ -3665,7 +3809,7 @@
                 {
                   "Id": "text",
                   "Type": "string",
-                  "Value": "Camera Snow Follow \u00B7 world-space emission around the camera\nCamera Anchor (Follow: Position) keeps the 30 \u00D7 12 \u00D7 30 m emitter box around the camera; flakes stay in the world once born. Owner Discontinuity (a camera cut, a switch, a teleport): a jump under 5 m keeps the flakes; a far jump kills them (Update zeroes Life) and bursts 1,200 flakes at the new place.\n\u30EF\u30FC\u30EB\u30C9\u7A7A\u9593\u3067\u30AB\u30E1\u30E9\u306E\u307E\u308F\u308A\u306B\u51FA\u3057\u307E\u3059\u30025 m \u672A\u6E80\u306E\u8DF3\u3073\u306F\u305D\u306E\u307E\u307E\u3001\u9060\u304F\u3078\u306E\u8DF3\u3073\u3067\u306F\u6D88\u3057\u3066\u65B0\u3057\u3044\u5834\u6240\u3092\u5148\u306B\u57CB\u3081\u307E\u3059\u3002"
+                  "Value": "Camera Snow Follow \u00B7 world-space emission around the camera\nCamera Anchor (Follow: Position) keeps the 30 \u00D7 12 \u00D7 30 m emitter box around the camera; flakes stay in the world once born. Owner Discontinuity (a camera cut, a switch, a teleport): a jump under 5 m keeps the flakes; a far jump kills them (Update zeroes Life) and bursts 1,200 flakes at the new place. Camera Fade in the material fades flakes nearer than 2.5 m.\n\u30EF\u30FC\u30EB\u30C9\u7A7A\u9593\u3067\u30AB\u30E1\u30E9\u306E\u307E\u308F\u308A\u306B\u51FA\u3057\u307E\u3059\u30025 m \u672A\u6E80\u306E\u8DF3\u3073\u306F\u305D\u306E\u307E\u307E\u3001\u9060\u304F\u3078\u306E\u8DF3\u3073\u3067\u306F\u6D88\u3057\u3066\u65B0\u3057\u3044\u5834\u6240\u3092\u5148\u306B\u57CB\u3081\u307E\u3059\u3002\u30DE\u30C6\u30EA\u30A2\u30EB\u306E Camera Fade \u304C\u3001\u30AB\u30E1\u30E9\u304B\u3089 2.5 m \u3088\u308A\u8FD1\u3044\u96EA\u3092\u8584\u304F\u3057\u307E\u3059\u3002"
                 },
                 {
                   "Id": "width",
@@ -3963,7 +4107,7 @@
           "SortGroups": null,
           "LodLevels": null,
           "RenderView": null,
-          "AssetId": null,
+          "AssetId": "b76e206f-60dc-42a5-8ca1-7bbdba33c19e",
           "EndWhenIdle": false
         },
         "ArchiveIndex": 0

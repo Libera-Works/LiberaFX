@@ -32,11 +32,11 @@ internal static partial class MaterialParameterFixtures
         }
     }
 
-    /// <summary>The samples that draw GPU ribbons, which #378 made half as wide: only these two needed a new Width multiplier. A
+    /// <summary>The samples that draw GPU ribbons, which #378 made half as wide: each needed a new Width multiplier. A
     /// Direct Ribbon Renderer counts too when it draws GPU particles.</summary>
     internal static void VerifyGpuRibbonSamples()
     {
-        string[] expected = ["GpuFireworks", "GpuGlowTrails"];
+        string[] expected = ["GpuFireworks"];
         var generated = ParticleSamples.Names.Where(name => HasGpuRibbon(ParticleSamples.Create(name))).Order(StringComparer.Ordinal).ToArray();
         if (!generated.SequenceEqual(expected)) throw new InvalidOperationException("Generated samples with a GPU ribbon: " + string.Join(", ", generated));
         var files = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples"), "*" + ProjectFileService.FileExtension);

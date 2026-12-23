@@ -76,8 +76,11 @@ public static partial class ParticleSamples
             Kernels = [spawn, GpuDsl.Compile(follow, "update", KernelStage.Update, options: options)]
         };
         var state = new GpuEditorState { Program = program, RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) } };
-        root.WireGpu(material, root.AddChild("GpuParticle", "Dots", new GraphSnapshot([ParticleEmission.Create(Guid.NewGuid(), 0, count)], []),
-            (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))));
+        var dots = root.AddChild("GpuParticle", "Dots", new GraphSnapshot([ParticleEmission.Create(Guid.NewGuid(), 0, count)], []),
+            (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)));
+        root.WireGpu(material, dots);
+        // The band is 36 m long and turns around X: its waves reach 6.5 m from that axis.
+        GpuBounds(root, dots, RendererBounds.Fixed, [0, 0, 0], [19.5, 6.5, 6.5]);
 
         static float[] Numbers(params float[] values) => [.. values, .. new float[16 - values.Length]];
         var sets = new Builder();

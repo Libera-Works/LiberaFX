@@ -23,7 +23,7 @@ public static partial class DrawOrderTests
     /// <summary>#285 per-view-gpu.lfxp: the same camera colour on the default GPU Particle's sprites.</summary>
     public const string PerViewGpuFixture = "per-view-gpu.lfxp";
 
-    /// <summary>#285 per-view-gpu-ribbon.lfxp: the same camera colour on the GpuGlowTrails sample's GPU ribbons.</summary>
+    /// <summary>#285 per-view-gpu-ribbon.lfxp: the same camera colour on the GPU ribbons of TwinFixtures.GpuGlowTrails.</summary>
     public const string PerViewGpuRibbonFixture = "per-view-gpu-ribbon.lfxp";
 
     /// <summary>
@@ -296,7 +296,7 @@ public static partial class DrawOrderTests
         WritePerViewFixture(directory, PerViewWrapGpuFixture, new GraphSnapshot([Wrapped(gpu, child, GpuRenderGraph.IsRenderer, null)], []), "gpu");
 
         var replaced = 0;
-        var ribbons = CameraColorRibbons(LiberaFx.Services.Samples.ParticleSamples.Create("GpuGlowTrails"), ref replaced);
+        var ribbons = CameraColorRibbons(LiberaFx.Tests.TwinFixtures.GpuGlowTrails(), ref replaced);
         Require(replaced > 0, $"{PerViewGpuRibbonFixture} has a Ribbon renderer.");
         var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(ribbons with { AutoDestroyWhenIdle = false }));
         // The GPU ribbon says its Render Graph reads the view rows and it faces the camera (#285: 1 | 8).

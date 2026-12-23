@@ -174,7 +174,7 @@ Only the settings of the chosen mode can be edited; the Inspector greys out the 
 
 ## Samples
 
-* `CpuGlowTrails` and `GpuGlowTrails`: six glowing heads swirl and leave trails 2.5 m long, with Tile (World) UVs and a Render Graph that thins and dims each trail toward its tail; sparks fly from the heads' paths.
+* `CpuGlowTrails`: six glowing heads swirl and leave trails 2.5 m long, with Tile (World) UVs and a Render Graph that thins and dims each trail toward its tail; sparks fly from the heads' paths.
 * `ReferenceTrail`: the same kind of trail built in the Effect Graph only, from a Ribbon Point History and a Direct Ribbon Renderer.
 * `CpuRibbonFaceCamera`: 96 particles on a closed curve, joined by a Chain and drawn by three ribbon cards with **Loop** on, so the rings have no gap. Each ribbon faces another way: a point, the camera, or up.
 

@@ -9,7 +9,7 @@ public static partial class ParticleSamples
 
     private static GraphSnapshot TrailLights()
     {
-        var graph = GlowTrails("CpuGlowTrails");
+        var graph = GlowTrails();
         var heads = graph.Nodes.Single(node => node.ChildGraph?.Nodes.Any(child => child.Kind.Value == RibbonRendererSchema.CpuKindName) == true);
         var definition = GraphNodeDefinition.All.Single(item => item.TypeName == LightRenderer.TypeName);
         var card = RenderGraphSchema.WithDefault(new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, "Light of the heads", 0, 0,

@@ -45,10 +45,9 @@
     { "name": "Fluid", "samples": {
       "FluidFire": {}, "FluidInk": {}, "FluidShallowWater": {}, "FluidSmoke": {}, "FluidWater": {}, "FluidWind": {}, "GpuFluidVelocity": {} } },
     { "name": "GPU", "samples": {
-      "GpuCurl100k": {}, "GpuCurlTurbulence": {}, "GpuFireworks": {}, "GpuGlowTrails": {}, "GpuRibbonDust": {}, "GpuPointSetBand": {},
+      "GpuCurl100k": {}, "GpuCurlTurbulence": {}, "GpuFireworks": {}, "GpuRibbonDust": {}, "GpuPointSetBand": {},
       "GpuCollideDebris": {},
       "GpuDecalSplats": { "ground": true, "pitch": 40 },
-      "GpuCameraDustAhead": { "ground": true, "eye": [0, 1.7, 0], "look": [0, 1.9, 5], "note": "camera stands inside" },
       "GpuCameraSnowFollow": { "ground": true, "eye": [0, 1.7, 0], "look": [0, 1.9, 5], "note": "camera stands inside" } } },
     { "name": "Test only", "samples": {
       "GpuStandardModules": {} } }

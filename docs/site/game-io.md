@@ -295,9 +295,10 @@ unconnected takes Owner Discontinuity's own value when the program reads it;
 wire your own value to gate or change it (for example the far-jump gate).
 Update ages a particle before its program runs, so a particle born this step
 has `@Age == dt`: gate with `greaterthan(@Age, dt)` to spare it, as on CPU.
-`GpuCameraSnowFollow` and `GpuCameraDustAhead` are the GPU twins of the
-two samples above; the dust's Delta Matrix is the anchor's change (the Camera
-Anchor of the new matrix × the inverse of the one of the previous matrix).
+`GpuCameraSnowFollow` is the GPU twin of `CameraSnowFollow`. To relocate GPU
+particles as `CameraDustAhead` does, wire Delta Matrix with the anchor's change
+(the Camera Anchor of the new matrix × the inverse of the one of the previous
+matrix) and move the older particles by it.
 A GPU program also reads the Emitter Delta Matrix (`emitterDeltaMatrix`), the
 change of the Emitter Matrix since the previous step, as on CPU.
 

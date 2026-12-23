@@ -11,11 +11,11 @@ namespace LiberaFx.Services.Samples;
 // toward its tail (the card's Render Graph). Normalized Age runs along a ribbon from the newest point to
 // the oldest. The CPU trail is a Glowing Line (GlowingLineMaterial). Bright head sprites and sparks complete the look.
 //   CpuGlowTrails: six CPU particles ride and circle the Loop curve (Follow Curve); sparks are born along the loop.
-//   GpuGlowTrails: six GPU particles on swirling paths; the sparks are born on the same paths.
+//   Its GPU twin was GpuGlowTrails until #368; the checks still play it (Tests/TwinFixtures.cs).
 public static partial class ParticleSamples
 {
     // A computed property: Names (another part of this class) reads it while its own static fields initialise.
-    public static IReadOnlyList<string> GlowTrailNames => ["CpuGlowTrails", "GpuGlowTrails"];
+    public static IReadOnlyList<string> GlowTrailNames => ["CpuGlowTrails"];
 
     private const string GlowTopology = "Glow";
     private const double GlowMaxLength = 2.5;
@@ -27,68 +27,29 @@ public static partial class ParticleSamples
         Operations = [Pixel(1, 0, 0, [1, 1, 1, 1])], OutputRegister = 1, Blend = "additive"
     };
 
-    private static GraphSnapshot GlowTrails(string name)
+    private static GraphSnapshot GlowTrails()
     {
         var root = new Builder();
-        if (name == "CpuGlowTrails")
-        {
-            var heads = GlowHeadsCpu(root);
-            root.System(false, 0, 120, .6, [2.5, 1.6, .6, 1], pointSet: CurvePointSet, pointSetDomain: "uniform",
-                name: "Sparks", size: .03);
-            root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", CurveAttributes());
-            root.Comment("CpuGlowTrails · Topology Trail (Max Length) → CPU Ribbon Renderer (Tile (World))\n" +
-                "Six heads ride the Point Set Loop and circle it (Follow Curve). The particle's Topology graph keeps a Trail of each " +
-                "head's path with Max Length 2.5 m, so every trail is as long as the others whatever the head's speed, and the tail " +
-                "is cut smoothly. The CPU Ribbon Renderer uses UV mode Tile (World): the texture stays where it was laid down " +
-                "instead of sliding with the head. Its Render Graph multiplies the alpha by 1 − Normalized Age (0 at the head, 1 at the tail end): that is the heat of the light. " +
-                "The width stays the same. The material is Glowing Line: across the trail it goes from a white core over a light color to the full color and ends softly, " +
-                "and its step Cooling down turns the heat into color: white and yellow at the head, then gold and orange, dark red at the tail.\n" +
-                "6 個の光の頭が Point Set「Loop」に沿って、そのまわりを回りながら進みます（Follow Curve）。パーティクルの Topology グラフの Trail は " +
-                "最大の長さ 2.5 m で、頭の速さによらず同じ長さを保ち、末尾はなめらかに切れます。CPU Ribbon Renderer の UV モードは「タイル（ワールド）」で、" +
-                "テクスチャは置かれた場所にとどまり、頭といっしょに流れません。Render Graph はアルファに 1 − Normalized Age（頭で 0、末尾で 1）を掛けます。これが光の熱です。幅は変えません。" +
-                "マテリアルは「光る線」です。軌跡を横切る方向に、中央の白から明るい色、本来の色へと変わり、ふちはなめらかに消えます。「Cooling down」が熱を色に変えます。頭は白と黄色、次に金とオレンジ、末尾は暗い赤です。");
-            var line = root.AddProcedural("ProceduralMaterial", "Glowing line", GlowingLineMaterial.Create([1, .5f, .14f], soft: GlowingLineMaterial.SoftEnds.None, cooling: true));
-            return WithTrailMaterial(WithGlowTrail(root.Graph, heads, RibbonRendererSchema.CpuKindName), heads, line) with { AutoDestroyWhenIdle = false };
-        }
-        var gpuHeads = GlowGpuParticle(root, "Glow heads", capacity: 16, rate: 0, burst: 6, """
-            @Position = float3(0, 0, 0);
-            @Velocity = float3(0, 0, 0);
-            @Lifetime = 1000000;
-            @Size = float2(0.09, 0.09);
-            @Color = float4(3, 2.4, 1.2, 1);
-            @Custom0 = particleId;
-            """, """
-            let a = time * 1.7 + @Custom0 * 1.0472;
-            let r = 1.6 + 0.4 * sin(a * 3);
-            @Position = float3(cos(a) * r, 1 + 0.6 * sin(a * 2 + @Custom0), sin(a) * r);
-            """);
-        var gpuSparks = GlowGpuParticle(root, "Sparks", capacity: 1024, rate: 120, burst: 0, """
-            let k = floor(random(@Seed + 3u) * 6);
-            let a = time * 1.7 + k * 1.0472;
-            let r = 1.6 + 0.4 * sin(a * 3);
-            @Position = float3(cos(a) * r, 1 + 0.6 * sin(a * 2 + k), sin(a) * r);
-            @Velocity = float3(random(@Seed + 5u) - 0.5, random(@Seed + 6u) - 0.2, random(@Seed + 7u) - 0.5) * 1.5;
-            @Lifetime = 0.35 + random(@Seed + 8u) * 0.35;
-            @Size = float2(0.03, 0.03);
-            @Color = float4(2.5, 1.6, 0.6, 1);
-            """, """
-            @Velocity += float3(0, -2, 0) * dt;
-            @Position += @Velocity * dt;
-            @Color.a = clamp(1 - @Age / @Lifetime, 0, 1);
-            """);
-        root.Comment("GpuGlowTrails · the GPU twin of CpuGlowTrails\n" +
-            "Six GPU heads swirl round the origin; the GPU Particle's Topology graph keeps a Trail of each one with Max Length " +
-            "2.5 m and the GPU Ribbon Renderer (UV mode Tile (World)) draws it. One plain Procedural Material with Additive blending makes heads, sparks and trails glow. The card's Render Graph thins and dims " +
-            "each trail toward its tail by 1 − Normalized Age, on the GPU. The sparks are born on the heads' paths.\n" +
-            "CpuGlowTrails と同じ光の軌跡を GPU パーティクルで。Trail の最大の長さ 2.5 m、GPU Ribbon Renderer（タイル（ワールド））。加算合成の Procedural Material 1 つが、頭・火花・軌跡のすべてを光らせます。" +
-            "Render Graph の 1 − Normalized Age で末尾へ向かって細く暗くします。火花は頭の通り道に生まれます。");
-        var glow = root.AddProcedural("ProceduralMaterial", "Plain glow material", PlainGlowMaterial);
-        root.WireGpu(glow, gpuSparks);
-        root.WireGpu(glow, gpuHeads);
-        return WithTrailMaterial(WithGlowTrail(root.Graph, gpuHeads, RibbonRendererSchema.GpuKindName), gpuHeads, glow) with { AutoDestroyWhenIdle = false };
+        var heads = GlowHeadsCpu(root);
+        root.System(false, 0, 120, .6, [2.5, 1.6, .6, 1], pointSet: CurvePointSet, pointSetDomain: "uniform",
+            name: "Sparks", size: .03);
+        root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", CurveAttributes());
+        root.Comment("CpuGlowTrails · Topology Trail (Max Length) → CPU Ribbon Renderer (Tile (World))\n" +
+            "Six heads ride the Point Set Loop and circle it (Follow Curve). The particle's Topology graph keeps a Trail of each " +
+            "head's path with Max Length 2.5 m, so every trail is as long as the others whatever the head's speed, and the tail " +
+            "is cut smoothly. The CPU Ribbon Renderer uses UV mode Tile (World): the texture stays where it was laid down " +
+            "instead of sliding with the head. Its Render Graph multiplies the alpha by 1 − Normalized Age (0 at the head, 1 at the tail end): that is the heat of the light. " +
+            "The width stays the same. The material is Glowing Line: across the trail it goes from a white core over a light color to the full color and ends softly, " +
+            "and its step Cooling down turns the heat into color: white and yellow at the head, then gold and orange, dark red at the tail.\n" +
+            "6 個の光の頭が Point Set「Loop」に沿って、そのまわりを回りながら進みます（Follow Curve）。パーティクルの Topology グラフの Trail は " +
+            "最大の長さ 2.5 m で、頭の速さによらず同じ長さを保ち、末尾はなめらかに切れます。CPU Ribbon Renderer の UV モードは「タイル（ワールド）」で、" +
+            "テクスチャは置かれた場所にとどまり、頭といっしょに流れません。Render Graph はアルファに 1 − Normalized Age（頭で 0、末尾で 1）を掛けます。これが光の熱です。幅は変えません。" +
+            "マテリアルは「光る線」です。軌跡を横切る方向に、中央の白から明るい色、本来の色へと変わり、ふちはなめらかに消えます。「Cooling down」が熱を色に変えます。頭は白と黄色、次に金とオレンジ、末尾は暗い赤です。");
+        var line = root.AddProcedural("ProceduralMaterial", "Glowing line", GlowingLineMaterial.Create([1, .5f, .14f], soft: GlowingLineMaterial.SoftEnds.None, cooling: true));
+        return WithTrailMaterial(WithGlowTrail(root.Graph, heads, RibbonRendererSchema.CpuKindName), heads, line) with { AutoDestroyWhenIdle = false };
     }
 
-    private static GraphSnapshot WithTrailMaterial(GraphSnapshot graph, Guid heads, Guid material)
+    internal static GraphSnapshot WithTrailMaterial(GraphSnapshot graph, Guid heads, Guid material)
     {
         var particle = graph.Nodes.Single(node => node.Id == heads).ChildGraph!;
         var card = particle.Nodes.Single(node => RibbonRendererSchema.Is(node.Kind));
@@ -143,7 +104,7 @@ public static partial class ParticleSamples
     }
 
     // A GPU Particle with the given Spawn and Update programs, an Emission (rate + burst) and one Sprite renderer.
-    private static Guid GlowGpuParticle(Builder root, string name, uint capacity, double rate, double burst, string spawn, string update)
+    internal static Guid GlowGpuParticle(Builder root, string name, uint capacity, double rate, double burst, string spawn, string update)
     {
         var program = GpuSamples.CreateEmitter(capacity) with
         {
@@ -164,7 +125,7 @@ public static partial class ParticleSamples
 
     // The particle's Topology graph keeps a Trail of each particle (Max Length) named ◆ Glow; a Ribbon Renderer card of
     // the given kind in its Flow draws it with Tile (World) UVs and a Render Graph that tapers it along its length.
-    private static GraphSnapshot WithGlowTrail(GraphSnapshot graph, Guid particleId, string cardKind)
+    internal static GraphSnapshot WithGlowTrail(GraphSnapshot graph, Guid particleId, string cardKind)
     {
         var particle = graph.Nodes.Single(node => node.Id == particleId);
         var withTopology = GraphLayers.EnsureParticleTopology(particle, out var container);

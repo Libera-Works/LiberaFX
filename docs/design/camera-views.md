@@ -135,9 +135,9 @@ policy:
   4 × 4 texture-slot rows (`LiberaGpuDiscontinuityRow()`; the buffer holds 27 rows, the last five the #182 Emitter Delta rows; always six rows, zeros + identity
   when the effect has none). They share FieldMappings rather than adding a buffer, which keeps the kernel at 8 SRVs and
   4 UAVs (docs/design/limits-and-costs.md). Born-this-step: Update ages a particle by dt before its
-  packet, so a newborn has `Age == dt`; programs gate with `greaterthan(@Age, dt)`. `GpuCameraDustAhead` wires the anchor's change (Camera Anchor(New) × Camera Anchor(Previous)⁻¹) into
-  Delta Matrix; on a jump frame that equals the CPU twin's emitter delta. `GpuCameraSnowFollow` / `GpuCameraDustAhead`
-  are the GPU twins of the CPU samples (`--camera-weather` checks the rows from the native host against the CPU
+  packet, so a newborn has `Age == dt`; programs gate with `greaterthan(@Age, dt)`. The test graph `TwinFixtures.GpuCameraDustAhead` wires the anchor's change (Camera Anchor(New) × Camera Anchor(Previous)⁻¹) into
+  Delta Matrix; on a jump frame that equals the CPU twin's emitter delta. It and the sample
+  `GpuCameraSnowFollow` are the GPU twins of the CPU samples (`--camera-weather` checks the rows from the native host against the CPU
   reaction).
 
 Pattern matrix (which combination suits what):

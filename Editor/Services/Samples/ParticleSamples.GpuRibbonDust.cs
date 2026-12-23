@@ -53,28 +53,6 @@ public static partial class ParticleSamples
         return WithChild(graph, layer.Id, fields.Graph);
     }
 
-    // The bounds of every renderer of a GPU Particle, whose positions the CPU never sees (docs/site/draw-order.md "Bounds").
-    private static void GpuBounds(Builder root, Guid system, string mode, double[] center, double[] half)
-    {
-        var particle = root.Node(system);
-        var inside = particle.ChildGraph!;
-        root.Replace(system, particle with
-        {
-            ChildGraph = inside with
-            {
-                Nodes = [.. inside.Nodes.Select(node => GraphNodeDefinition.Find(node.Kind) is { } definition && RendererBounds.IsGpuOnly(definition.RendererCards)
-                    ? node with
-                    {
-                        Parameters = [.. (node.Parameters ?? []).Where(item => !RendererBounds.ParameterIds.Contains(item.Id)),
-                            new(RendererBounds.ModeParameterId, "string", JsonSerializer.SerializeToElement(mode)),
-                            new(RendererBounds.CenterParameterId, "vector3", JsonSerializer.SerializeToElement(center)),
-                            new(RendererBounds.ExtentParameterId, "vector3", JsonSerializer.SerializeToElement(half))]
-                    }
-                    : node)]
-            }
-        });
-    }
-
     private static Guid RibbonDustCloud(Builder root)
     {
         var attributes = ParticleAbi.Attributes.Concat([

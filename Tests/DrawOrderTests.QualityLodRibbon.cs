@@ -18,10 +18,11 @@ public static partial class DrawOrderTests
 
     private static void WriteQualityLodSkipFixtures(string directory)
     {
-        foreach (var (sample, file) in new[] { ("CpuGlowTrails", QualityLodSkipCpuTrailFixture), ("GpuGlowTrails", QualityLodSkipGpuTrailFixture) })
+        foreach (var (trails, file) in new[] { (ParticleSamples.Create("CpuGlowTrails"), QualityLodSkipCpuTrailFixture),
+                     (LiberaFx.Tests.TwinFixtures.GpuGlowTrails(), QualityLodSkipGpuTrailFixture) })
         {
             var replaced = 0;
-            var graph = LimitedRibbons(ParticleSamples.Create(sample), ref replaced);
+            var graph = LimitedRibbons(trails, ref replaced);
             Require(replaced > 0, $"{file} has a Ribbon renderer.");
             WriteFadeFixture(directory, file, graph, transition: 0);
         }
