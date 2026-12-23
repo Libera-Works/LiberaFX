@@ -396,6 +396,10 @@ internal static partial class WorldFieldTests
         var previewWind = PreviewWind();
         File.WriteAllBytes(Path.Combine(directory, "preview-wind.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(previewWind))));
         File.WriteAllText(Path.Combine(directory, "preview-wind.txt"), $"{previewWind.Nodes.Single(node => node.Name == "Leaf").Id:D}" + Environment.NewLine);
+        // #187 (package_preview_smoke): the same wind with Linger; a preview that starts over must not feel the last run's.
+        var previewLinger = PreviewWind(linger: 5);
+        File.WriteAllBytes(Path.Combine(directory, "preview-linger.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(previewLinger))));
+        File.WriteAllText(Path.Combine(directory, "preview-linger.txt"), $"{previewLinger.Nodes.Single(node => node.Name == "Leaf").Id:D}" + Environment.NewLine);
     }
 
     // The systems' particles stay where they spawn for 1000 s, not 1.5 s: on a busy machine a readback can take that long.

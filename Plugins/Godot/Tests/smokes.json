@@ -4026,6 +4026,14 @@
         {
           "from": "wf/preview-wind.txt",
           "to": "preview-wind.txt"
+        },
+        {
+          "from": "wf/preview-linger.lfxp",
+          "to": "preview-linger.lfxp"
+        },
+        {
+          "from": "wf/preview-linger.txt",
+          "to": "preview-linger.txt"
         }
       ],
       "repoFiles": [

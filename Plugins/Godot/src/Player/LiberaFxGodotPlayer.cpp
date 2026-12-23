@@ -335,6 +335,13 @@ int LiberaFxEffect::advance_together(const godot::Array& others, double delta)
     return world->advance_now(players, delta);
 }
 
+int LiberaFxEffect::clear_lingering_wind()
+{
+    if (wrongThread("_clear_lingering_wind")) return code(Result::Busy);
+    if (auto* world = LiberaSharedEffectWorld::existing(*this)) world->clear_lingering_wind();
+    return code(Result::Ok);
+}
+
 SpawnableHost* LiberaFxEffect::begin_shared_step(double delta, uint64_t& generation, uint64_t& revision,
     double& time, Result& input)
 {

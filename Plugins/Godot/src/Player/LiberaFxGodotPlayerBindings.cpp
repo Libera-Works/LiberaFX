@@ -213,6 +213,7 @@ void LiberaFxEffect::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("_play_package", "package_bytes"), &LiberaFxEffect::play_package);
     godot::ClassDB::bind_method(godot::D_METHOD("_advance", "delta"), &LiberaFxEffect::advance_alone);
     godot::ClassDB::bind_method(godot::D_METHOD("_advance_together", "others", "delta"), &LiberaFxEffect::advance_together);
+    godot::ClassDB::bind_method(godot::D_METHOD("_clear_lingering_wind"), &LiberaFxEffect::clear_lingering_wind);
     godot::ClassDB::bind_method(godot::D_METHOD("prewarm", "capacity", "workers"), &LiberaFxEffect::prewarm, DEFVAL(16), DEFVAL(4));
     godot::ClassDB::bind_method(godot::D_METHOD("stop", "signal"), &LiberaFxEffect::stop, DEFVAL(String()));
     godot::ClassDB::bind_method(godot::D_METHOD("is_playing"), &LiberaFxEffect::is_playing);

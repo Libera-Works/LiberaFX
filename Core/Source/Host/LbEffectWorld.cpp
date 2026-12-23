@@ -657,6 +657,8 @@ Result EffectWorld::fieldOrigin(double position[3], const CoordinateBasis &basis
     return Result::Ok;
 }
 
+void EffectWorld::clearLingeringWind() noexcept { impl_->linger.clear(); }
+
 Result EffectWorld::removeExternalShape(std::uint64_t id) noexcept
 {
     impl_->externals.erase(id);

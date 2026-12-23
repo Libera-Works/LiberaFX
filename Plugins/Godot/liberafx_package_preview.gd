@@ -188,6 +188,11 @@ func _build_copies(resources: Dictionary) -> int:
 		_player.set_process(false)
 		_time = 0.0
 		_finished = false
+	# Every way to start over comes through here. The tree's shared world stays, so the wind that the last run left in
+	# it goes now, as in Unity and Unreal, whose previews start with a fresh world (#187).
+	var cleared: int = _player.call("_clear_lingering_wind")
+	if cleared != 0:
+		return cleared
 	var parent := _player.get_parent()
 	for index in range(1, _matrices.size()):
 		# A fresh player with the previewed player's settings and bindings (duplicate() would copy its render nodes).

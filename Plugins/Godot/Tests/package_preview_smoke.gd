@@ -132,6 +132,9 @@ func run() -> void:
 	var wind_error := preview_copies_share_world_fields()
 	if not check(wind_error.is_empty(), "Preview copies write and read World Fields together: " + wind_error):
 		return
+	var linger_error := preview_restart_forgets_the_wind()
+	if not check(linger_error.is_empty(), "A preview that starts over does not feel the wind of its last run: " + linger_error):
+		return
 	# A package that names a Godot resource by res:// path (a mapped Godot export) previews without bindings:
 	# the dock preview loads and binds it. Here the cube identity is swapped for a same-length res:// mesh.
 	const MESH_PATH := "res://liberafx_preview_c.tres"
@@ -195,6 +198,47 @@ func preview_copies_share_world_fields() -> String:
 	wind_preview.close()
 	holder.queue_free()
 	return result
+
+
+# #187: preview-linger.lfxp is the wind of preview-wind.lfxp with Linger 5 s. Played for 0.1 s, sought back and played
+# for 0.1 s again, the particle must read the same wind; with the wind of the first run still in the air it reads more.
+func preview_restart_forgets_the_wind() -> String:
+	var bytes := FileAccess.get_file_as_bytes("res://preview-linger.lfxp")
+	var leaf := FileAccess.get_file_as_string("res://preview-linger.txt").strip_edges()
+	if bytes.is_empty() or leaf.is_empty():
+		return "preview-linger fixture missing"
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
+	holder.add_child(player)
+	var preview: Variant = load("res://liberafx_package_preview.gd").new()
+	preview.initialize(player)
+	var result := ""
+	if preview.consume(frame(1, 1, 0, 0.1, bytes))["result"] != 0 or not play_to_target(preview):
+		result = "the first run did not play: " + preview.error
+	var first := wind_y(player, leaf)
+	if result.is_empty() and (preview.consume(frame(2, 2, 1, 0.0))["result"] != 0 or not play_to_target(preview)
+			or preview.consume(frame(2, 3, 2, 0.1))["result"] != 0 or not play_to_target(preview)):
+		result = "the second run did not play: " + preview.error
+	var second := wind_y(player, leaf)
+	print("OBS: preview wind with Linger, first run ", first, ", second run ", second)
+	if result.is_empty() and not first > 3.0:
+		result = "the first run reads %s: no lingering wind to forget" % first
+	if result.is_empty() and not is_equal_approx(first, second):
+		result = "the first run reads %s, the second %s" % [first, second]
+	preview.close()
+	holder.queue_free()
+	return result
+
+
+# A tick stops early when its time budget is used up.
+func play_to_target(preview: Variant) -> bool:
+	for attempt in range(100):
+		if preview.tick() != 0:
+			return false
+		if not preview.is_seeking():
+			return true
+	return false
 
 
 # The wind (force y) the Leaf particle 1 recorded in its colour (g).

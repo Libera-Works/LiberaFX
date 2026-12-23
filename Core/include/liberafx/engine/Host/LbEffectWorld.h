@@ -163,6 +163,8 @@ class LIBERA_RUNTIME_CORE_API EffectWorld final
     // Unset, F is the first effect's origin at the first advance. Moving F clears the lingering wind.
     Result setFieldOrigin(const double position[3], const CoordinateBasis &basis) noexcept;
     Result fieldOrigin(double position[3], const CoordinateBasis &basis) const noexcept;
+    // Forgets the lingering wind, for a preview that starts over in a world it shares (#187). Owner thread, between advances.
+    void clearLingeringWind() noexcept;
     // Owner thread, between advances: what the last advance published.
     // mode 0 any tag, 1 all tags, 2 none; combine 0 add, 1 max, 2 min.
     Result queryFields(const char *const *tags, std::size_t tagCount, std::uint8_t mode, std::uint8_t combine,

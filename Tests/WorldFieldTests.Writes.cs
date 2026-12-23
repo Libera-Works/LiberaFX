@@ -221,16 +221,18 @@ internal static partial class WorldFieldTests
     // #179 preview copies: one package that publishes an always-on box of wind (half size 10 m, +y at 3) tagged
     // Libera.Wind and whose Leaf particles read every Libera.Wind Field, its own included (Exclude this effect off).
     // Copies that share one World Field frame read 3 per copy; a copy stepped on its own reads only its own 3.
-    internal static GraphSnapshot PreviewWind()
+    // With Linger the box is small: a Field that reaches over more than 32768 of the wind grid's 1 m cells never lingers.
+    internal static GraphSnapshot PreviewWind(double linger = 0)
     {
         var gust = Node("WorldFieldPublishAttractor") with
         {
             Parameters = GraphLayers.WithTags(
             [
-                Parameter("fieldName", "string", "Gust"), Parameter("radius", "float", 12d), Parameter("strength", "float", 3d),
-                Parameter("coreShape", "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e12", 1), Parameter("extent", "vector3", new[] { 10d, 10, 10 }),
+                Parameter("fieldName", "string", "Gust"), Parameter("radius", "float", linger > 0 ? 4d : 12d), Parameter("strength", "float", 3d),
+                Parameter("coreShape", "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e12", 1), Parameter("extent", "vector3", linger > 0 ? new[] { 3d, 3, 3 } : new[] { 10d, 10, 10 }),
                 Parameter("forceMode", "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e13", 1), Parameter("direction", "vector3", new[] { 0d, 1, 0 }),
-                Parameter("timeShape", "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e14", 0)
+                Parameter("timeShape", "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e14", 0),
+                .. linger > 0 ? new[] { Parameter("linger", "float", linger) } : []
             ], ["Libera.Wind"])
         };
         var wind = Node("WorldFieldCollectFields") with
