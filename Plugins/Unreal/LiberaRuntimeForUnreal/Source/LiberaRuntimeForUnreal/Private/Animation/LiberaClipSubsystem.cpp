@@ -130,6 +130,9 @@ void ULiberaClipSubsystem::Begin(const ULiberaTimedEffectNotifyState& State, con
     play.To = Moment.Event ? Moment.Event->GetEndTriggerTime() : Duration;
     play.Weight = Moment.Event ? Moment.Event->TriggerWeightThreshold : 0;
     play.First = play.Last = Moment.Time;
+    play.Length = Moment.MontageInstance == INDEX_NONE && Moment.Animation ? Moment.Animation->GetPlayLength() : 0;
+    play.bShare = play.Length > 0;
+    Observe(play, Moment.Time);
     UAnimInstance* player = nullptr;
     if (const auto* instance = instanceOf(Moment.Mesh, Moment.MontageInstance, &player))
     {
@@ -146,7 +149,7 @@ void ULiberaClipSubsystem::Begin(const ULiberaTimedEffectNotifyState& State, con
     begin.Animation = Moment.Animation;
     begin.Montage = play.Montage.Get();
     begin.Duration = Duration;
-    begin.Offset = FMath::Clamp(Moment.Time - play.From, 0.0f, Duration);
+    begin.Offset = FMath::Clamp(SecondsOf(play, Moment.Time) - play.From, 0.0f, Duration);
     State.OnEffectSpawned(effect, begin);
 }
 
@@ -162,12 +165,38 @@ bool ULiberaClipSubsystem::TakeUp(const ULiberaTimedEffectNotifyState& State, co
             play.AnimationPlayer != Moment.Player || play.bBranchingPoint != Moment.bBranchingPoint) continue;
         play.bHeld = false;
         play.NotifyInstance = Moment.NotifyInstance;
+        Observe(play, play.Last);
         play.Last = Moment.Time;
         return true;
     }
     // Backwards, a branching point begins the range once more at its start, where it has just ended.
     return Moment.bBranchingPoint && instance && instance->GetPlayRate() < 0 && Moment.Event &&
         Moment.Time <= Moment.Event->GetTriggerTime() + kLbTimeTolerance;
+}
+
+// A blend space gives the time as a share of the length, and the engine does not say so. The range goes on only while the
+// time is inside it, so the unit that puts a time outside is the wrong one.
+void ULiberaClipSubsystem::Observe(FPlay& Play, float Time) const
+{
+    using namespace LiberaClipSubsystem_detail;
+    if (!Play.bSeconds || !Play.bShare) return;
+    const auto inside = [&](float seconds) { return seconds >= Play.From - kLbTimeTolerance && seconds <= Play.To + kLbTimeTolerance; };
+    const auto seconds = inside(Time), share = Time <= 1 + kLbTimeTolerance && inside(Time * Play.Length);
+    if (seconds == share) return;
+    Play.bSeconds = seconds;
+    Play.bShare = share;
+}
+
+float ULiberaClipSubsystem::SecondsOf(const FPlay& Play, float Time) const
+{
+    return Play.bSeconds ? Time : Time * Play.Length;
+}
+
+float ULiberaClipSubsystem::ProgressAt(const FPlay& Play, float Time, bool bBackwards) const
+{
+    const auto length = Play.To - Play.From;
+    const auto seconds = SecondsOf(Play, Time);
+    return length > 0 ? FMath::Clamp((bBackwards ? Play.To - seconds : seconds - Play.From) / length, 0.0f, 1.0f) : 0.0f;
 }
 
 int32 ULiberaClipSubsystem::Find(const ULiberaTimedEffectNotifyState& State, const FLiberaClipMoment& Moment) const
@@ -184,7 +213,9 @@ void ULiberaClipSubsystem::Move(const ULiberaTimedEffectNotifyState& State, cons
     const auto index = Find(State, Moment);
     if (index == INDEX_NONE) return;
     // After a jump the time is outside the range. How far the effect came stays as it was.
-    if (auto& play = Plays[index]; Moment.Time >= play.From && Moment.Time <= play.To) play.Last = Moment.Time;
+    auto& play = Plays[index];
+    if (play.MontageInstance == INDEX_NONE) Observe(play, play.Last); // the range went on after it, so it was inside
+    if (play.MontageInstance == INDEX_NONE || (Moment.Time >= play.From && Moment.Time <= play.To)) play.Last = Moment.Time;
 }
 
 void ULiberaClipSubsystem::MontageBlendsOut(UAnimMontage* Montage, bool bInterrupted)
@@ -195,6 +226,7 @@ void ULiberaClipSubsystem::MontageBlendsOut(UAnimMontage* Montage, bool bInterru
         if (Plays[index].Montage != Montage || !LiberaClipSubsystem_detail::ownerGoes(Plays[index].Mesh.Get())) continue;
         FLiberaClipEnd end;
         end.Reason = ELiberaClipEndReason::OwnerGone;
+        end.Progress = ProgressAt(Plays[index], Plays[index].Last, false);
         Finish(index, end);
         index = FMath::Min(index, Plays.Num()); // the project's function may have ended others
     }
@@ -216,8 +248,8 @@ ELiberaClipEndReason ULiberaClipSubsystem::Reason(const FPlay& Play, const FLibe
     auto* mesh = Play.Mesh.Get();
     const auto* instance = instanceOf(mesh, Play.MontageInstance);
     const auto fromMontage = Play.MontageInstance != INDEX_NONE;
-    const auto time = Moment.Time;
-    bBackwards = instance ? instance->GetPlayRate() * (instance->Montage ? instance->Montage->RateScale : 1) < 0 : time < Play.First;
+    const auto time = SecondsOf(Play, Moment.Time);
+    bBackwards = instance ? instance->GetPlayRate() * (instance->Montage ? instance->Montage->RateScale : 1) < 0 : Moment.Time < Play.First;
     if (ownerGoes(mesh)) return ELiberaClipEndReason::OwnerGone;
 
     if (Moment.bBranchingPoint)
@@ -242,16 +274,23 @@ ELiberaClipEndReason ULiberaClipSubsystem::Reason(const FPlay& Play, const FLibe
     return ELiberaClipEndReason::Unknown;
 }
 
-FLiberaClipEnd ULiberaClipSubsystem::Describe(const FPlay& Play, const FLiberaClipMoment& Moment) const
+FLiberaClipEnd ULiberaClipSubsystem::Describe(const FPlay& Known, const FLiberaClipMoment& Moment) const
 {
     FLiberaClipEnd end;
     auto backwards = false;
+    auto Play = Known;
     end.Reason = Reason(Play, Moment, backwards);
+    if (Play.bSeconds && Play.bShare && end.Reason != ELiberaClipEndReason::ReachedEnd && end.Reason != ELiberaClipEndReason::OwnerGone)
+    {
+        // Both units are possible until now. In seconds nothing explains the end; as a share it may be the end of the range.
+        Play.bSeconds = false;
+        if (const auto share = Reason(Play, Moment, backwards); share == ELiberaClipEndReason::ReachedEnd) end.Reason = share;
+        else Play.bSeconds = true;
+    }
     // A branching point gives the time after a jump, and an animation that is torn down gives none.
     const auto keeps = end.Reason != ELiberaClipEndReason::ReachedEnd && (Moment.bBranchingPoint || end.Reason == ELiberaClipEndReason::OwnerGone);
     const auto last = keeps ? Play.Last : Moment.Time;
-    const auto length = Play.To - Play.From;
-    end.Progress = length > 0 ? FMath::Clamp((backwards ? Play.To - last : last - Play.From) / length, 0.0f, 1.0f) : 0.0f;
+    end.Progress = ProgressAt(Play, last, backwards);
     return end;
 }
 
@@ -293,7 +332,6 @@ void ULiberaClipSubsystem::Finish(int32 Index, FLiberaClipEnd End)
     End.Animation = play.Animation.Get();
     End.Montage = play.Montage.Get();
     if (End.Reason == ELiberaClipEndReason::ReachedEnd) End.Progress = 1;
-    else if (End.Progress == 0 && play.To > play.From) End.Progress = FMath::Clamp((play.Last - play.From) / (play.To - play.From), 0.0f, 1.0f);
     if (auto* player = play.Player.Get(); player && End.Montage)
     {
         for (const auto* other : player->MontageInstances)
@@ -335,6 +373,7 @@ void ULiberaClipSubsystem::Tick(float DeltaTime)
         {
             FLiberaClipEnd end;
             end.Reason = ELiberaClipEndReason::OwnerGone;
+            end.Progress = ProgressAt(play, play.Last, false);
             Finish(index, end);
         }
         else if (play.MontageInstance == INDEX_NONE)

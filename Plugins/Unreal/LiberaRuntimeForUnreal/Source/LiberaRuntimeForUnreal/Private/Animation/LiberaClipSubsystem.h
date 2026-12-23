@@ -79,6 +79,10 @@ private:
         float Last = 0;
         bool bBlendingOut = false;
         bool bInterrupted = false;
+        // Which unit the engine's time can still have: seconds, or in a blend space a share of the length (0 to 1).
+        bool bSeconds = true;
+        bool bShare = false;
+        float Length = 0;
         bool bBranchingPoint = false;
         // The engine ended the range though the animation may stand inside it. The next Begin goes on with this play; else Tick
         // ends it, with the reason that was right when the engine ended it.
@@ -93,6 +97,9 @@ private:
     bool Stands(const FPlay& Play) const;
     FLiberaClipEnd Describe(const FPlay& Play, const FLiberaClipMoment& Moment) const;
     void Finish(int32 Index, FLiberaClipEnd End);
+    float SecondsOf(const FPlay& Play, float Time) const;
+    float ProgressAt(const FPlay& Play, float Time, bool bBackwards) const;
+    void Observe(FPlay& Play, float Time) const;
     int32 Find(const ULiberaTimedEffectNotifyState& State, const FLiberaClipMoment& Moment) const;
     ELiberaClipEndReason Reason(const FPlay& Play, const FLiberaClipMoment& Moment, bool& bBackwards) const;
     void StopListening(UAnimInstance* Player);

@@ -1,4 +1,5 @@
 #pragma once
+#include "Animation/AnimInstance.h"
 #include "Animation/LiberaEffectNotifies.h"
 #include "CoreMinimal.h"
 #include "LiberaEffectComponent.h"
@@ -38,4 +39,11 @@ public:
         log.StatesAtEnd.Add(Effect->GetState());
         return log.bEndsItself;
     }
+};
+
+// Another class of animation, for a game that changes it.
+UCLASS(Hidden, Transient)
+class ULiberaClipTestAnimInstance : public UAnimInstance
+{
+    GENERATED_BODY()
 };
