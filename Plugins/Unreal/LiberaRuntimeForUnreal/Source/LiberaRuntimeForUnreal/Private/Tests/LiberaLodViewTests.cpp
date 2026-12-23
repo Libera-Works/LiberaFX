@@ -282,7 +282,9 @@ bool FLiberaLodViewTest::RunTest(const FString&)
     // #249, #285 (§8.2.9) per-view LOD Fade: one view fades the sprite out while the other shows it fully. A Procedural
     // Material's LOD Fade operation reads the value of each group's primitive, for CPU and GPU sprites.
     for (const auto* fixture : {TEXT("quality-lod-fade.lfxp"), TEXT("quality-lod-fade-gpu.lfxp"), TEXT("quality-lod-fade-model.lfxp"),
+#if WITH_EDITOR // its material is built here, which only the editor can do
             TEXT("quality-lod-fade-shape.lfxp"),
+#endif
             TEXT("quality-lod-fade-cpu-ribbon.lfxp"), TEXT("quality-lod-fade-gpu-ribbon.lfxp"), TEXT("quality-lod-fade-direct-ribbon.lfxp")})
     {
         TArray<uint8> fadeBytes;
@@ -294,6 +296,7 @@ bool FLiberaLodViewTest::RunTest(const FString&)
             return false;
         effect->Stop();
         effect->Package = fadePackage;
+#if WITH_EDITOR
         if (FString(fixture).Contains(TEXT("-shape"))) // #380 a material of Unreal on LIBERA FX's own box: (1, -direction, 0)
         {
             auto error = FString{};
@@ -316,6 +319,7 @@ bool FLiberaLodViewTest::RunTest(const FString&)
             material->CheckMaterialUsage(MATUSAGE_InstancedStaticMeshes);
             effect->AssetBindings.Add({TEXT("builtin:unlit-color"), material});
         }
+#endif
         if (!TestEqual(*FString::Printf(TEXT("Play %s: %s"), fixture, *effect->LastError), effect->Play(),
                 ELiberaRuntimeResult::Ok))
             return false;
