@@ -155,7 +155,7 @@ Picture play(LiberaSpawnableHostHandle host, const std::map<Id, Template>& templ
             if (draw.kind == LIBERA_DRAW_RIBBON) continue; // drawn from its topology
             LiberaCpuParticleSnapshot particles[8]{};
             auto count = std::uint32_t{};
-            LIBERAFX_CHECK(libera_spawnable_host_scoped_cpu_particle_read(host, scope.container.data(), scope.instance, draw.nodeId, 0,
+            LIBERAFX_CHECK(libera_spawnable_host_scoped_cpu_particle_read(host, scope.container.data(), scope.instance, draw.systemNodeId, 0,
                                                                           particles, nullptr, 8, &count) == LIBERA_OK);
             for (auto index = 0u; index < count; ++index)
             {

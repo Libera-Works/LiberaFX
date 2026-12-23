@@ -84,7 +84,7 @@ internal static class ModelDrawTests
         {
             var cpu = json.RootElement.GetProperty("cpuParticles").EnumerateArray().Single();
             var draw = cpu.GetProperty("model");
-            Require(cpu.GetProperty("nodeId").GetGuid() == directDraw.Id &&
+            Require(cpu.GetProperty("systemNodeId").GetGuid() == directDraw.Id &&
                 cpu.GetProperty("kind").GetString() == "model" && cpu.GetProperty("drawMatrixRowNodeIds").GetArrayLength() == 4 &&
                 draw.GetProperty("assetPath").GetString() == asset.Path, "Compilation lost the authored model.");
             Require(draw.GetProperty("materials")[0].GetProperty("path").GetString() == material.Path,

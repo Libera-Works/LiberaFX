@@ -99,7 +99,7 @@ public static partial class DrawOrderTests
     }
 
     private static JsonElement Target(JsonElement render, Guid system) => render.GetProperty("cpuParticles").EnumerateArray()
-        .Single(entry => entry.GetProperty("nodeId").GetGuid() == system).GetProperty("target");
+        .Single(entry => entry.TryGetProperty("systemNodeId", out var id) && id.GetGuid() == system).GetProperty("target");
 
     private static string Groups(JsonElement render) => render.GetProperty(DrawOrderLowering.GroupsProperty).GetRawText();
 

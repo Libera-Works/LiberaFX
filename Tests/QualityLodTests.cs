@@ -122,7 +122,7 @@ public static partial class QualityLodTests
     }
 
     private static JsonElement Target(JsonElement render, Guid system) => render.GetProperty("cpuParticles").EnumerateArray()
-        .Single(entry => entry.GetProperty("nodeId").GetGuid() == system).GetProperty("target");
+        .Single(entry => (entry.TryGetProperty("systemNodeId", out var id) ? id : entry.GetProperty("nodeId")).GetGuid() == system).GetProperty("target");
 
     private static int? LevelsOf(JsonElement render, Guid system) =>
         Target(render, system).TryGetProperty("levels", out var levels) ? levels.GetInt32() : null;

@@ -156,7 +156,8 @@ private:
         bool hasSpriteAnimation = false;
         ParticleSpriteAnimation spriteAnimation;
         std::vector<std::array<std::uint8_t, 16>> drawRows;
-        std::array<std::uint8_t, 16> nodeId{};
+        std::array<std::uint8_t, 16> nodeId{};       // the renderer's card
+        std::array<std::uint8_t, 16> systemNodeId{}; // whose particles it draws; other renderers may share it
         draw_order::Key sort; // Its place in the Draw Stack (sort-order.md).
         bounds::Box bounds; // Its package bounds (bounds.md).
         // A renderer under a Render Texture target draws into its slot, never into the scene: sprites with the

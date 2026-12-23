@@ -197,7 +197,7 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
             return Result::InvalidBinary;
     }
     auto count = std::size_t{};
-    auto result = host.cpuParticleCount(scope, draw.nodeId.data(), count);
+    auto result = host.cpuParticleCount(scope, draw.systemNodeId.data(), count);
     if (result != Result::Ok) return result;
     if (count > maximumParticles) return Result::InvalidArgument;
     auto spheres = std::vector<liberafx::metaball::Sphere>{};
@@ -213,7 +213,7 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
         {
             const auto chunk = std::min(std::size_t{256}, count - first);
             auto written = std::size_t{};
-            result = host.cpuParticleReadRender(scope, draw.nodeId.data(), first, renderable.renderParticles.data() + first, chunk,
+            result = host.cpuParticleReadRender(scope, draw.systemNodeId.data(), first, renderable.renderParticles.data() + first, chunk,
                 written, customStride ? renderable.renderCustom.data() + first * customStride : nullptr, customStride);
             if (result != Result::Ok || written != chunk) return result == Result::Ok ? Result::InvalidBinary : result;
         }
@@ -328,10 +328,14 @@ auto PackageRenderRenderer::metaballStats() const -> godot::Array
 {
     auto out = godot::Array{};
     const auto add = [&out](const CpuParticleRenderInstance& renderable, const godot::Node3D* node,
-        const std::array<std::uint8_t, 16>* nodeId) {
+        const CpuParticleDraw* draw) {
         if (renderable.metaballMesh.is_null()) return;
         auto entry = godot::Dictionary{};
-        if (nodeId) entry["node_id"] = uuidString(nodeId->data());
+        if (draw)
+        {
+            entry["node_id"] = uuidString(draw->nodeId.data());
+            entry["system_node_id"] = uuidString(draw->systemNodeId.data());
+        }
         auto vertices = std::int64_t{}, triangles = std::int64_t{}, outward = std::int64_t{};
         if (renderable.metaballMesh->get_surface_count() > 0)
         {
@@ -361,7 +365,7 @@ auto PackageRenderRenderer::metaballStats() const -> godot::Array
         out.push_back(entry);
     };
     for (auto index = std::size_t{}; index < rootCpuRenderables_.size(); ++index)
-        add(rootCpuRenderables_[index], root_, index < rootCpuParticles_.size() ? &rootCpuParticles_[index].nodeId : nullptr);
+        add(rootCpuRenderables_[index], root_, index < rootCpuParticles_.size() ? &rootCpuParticles_[index] : nullptr);
     for (const auto& child : children_)
         for (const auto& renderable : child.cpuRenderables) add(renderable, child.node, nullptr);
     return out;

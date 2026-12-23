@@ -429,6 +429,7 @@ internal static class EffectNodeTests
         File.WriteAllBytes(Path.Combine(directory, LiberaFx.Tests.ScopeDrawsFixture.File),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(draws)));
         File.WriteAllLines(Path.Combine(directory, LiberaFx.Tests.ScopeDrawsFixture.Nodes), LiberaFx.Tests.ScopeDrawsFixture.GpuIds(draws).Select(id => $"Gpu {id:D}"));
+        LiberaFx.Tests.ManyRenderersFixture.Write(directory);
         File.WriteAllBytes(Path.Combine(directory, LiberaFx.Tests.ScopeLifeFixture.File),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(LiberaFx.Tests.ScopeLifeFixture.Graph())));
         File.WriteAllText(Path.Combine(directory, LiberaFx.Tests.ScopeLifeFixture.Script), LiberaFx.Tests.ScopeLifeFixture.Text.ReplaceLineEndings("\n") + "\n");

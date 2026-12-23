@@ -143,6 +143,9 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaDrawInfo {
     uint32_t viewDependent, reserved1;
     uint8_t rendererType[16]; /* #302 LIBERA_DRAW_PROJECT: the typeId its code registers with; else zeros */
     uint32_t lightType, maxLights; /* #150 LIBERA_DRAW_LIGHT: 0 fake, 1 engine; how many particles may be engine lights */
+    /* The CPU Particle or Direct Draw whose particles the draw shows: the nodeId of the particle count and read calls. Several
+       draws may share it, while nodeId is each draw's own. Zeros for a ribbon and a scene node. */
+    uint8_t systemNodeId[16];
 } LiberaDrawInfo;
 
 enum {

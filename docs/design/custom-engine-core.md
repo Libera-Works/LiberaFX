@@ -92,6 +92,10 @@ Public `SpawnableHost` methods compared with `libera_spawnable_host_*`:
   (0, 1e4], text at most 1024 bytes without NUL, model asset path 1..512 bytes, inputs `row0`..`row3` (width 4) and
   `visible` (width 1) once each: the limits of `DebugDrawCommand`.
 - Node ids are unique: two draws with one `nodeId`, or one node bound twice in a GPU row binding list, are malformed.
+- `nodeId` of a CPU draw is its renderer's card, `systemNodeId` the CPU Particle or Direct Draw whose particles it shows (#420): several
+  renderers in one system have one `systemNodeId`, and every read of particles uses it. Sprite, model, metaball, decal, light
+  and project draws must have it (a package without it is refused: export it again). A ribbon has none; it names its
+  source itself.
 
 ## Frame input rules (decided 2026-12-11)
 

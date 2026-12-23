@@ -160,6 +160,10 @@ The state is `drawn`, `unseen` (built during the grace frames), `skipped (not vi
 **Solo** remove a card at compile time; this switch is the runtime side and only decides whether a card's data is
 built each frame.
 
+One CPU Particle or Direct Draw can hold several renderers. The visibility lists have one entry for each of them, named by the **renderer's card**.
+The calls that ask for one draw by the id of the CPU Particle or Direct Draw, `TryGetRenderMatrix` in Unity and `DrawId` of `FLiberaNativeDrawInfo` in
+Unreal, still use the **system's** id: when it has several renderers, the first one answers.
+
 ### A server without graphics {#no-graphics}
 
 A game server often runs without a picture: Unity with `-nographics`, Godot with `--headless`, Unreal Engine as a dedicated

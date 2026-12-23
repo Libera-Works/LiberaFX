@@ -447,6 +447,12 @@ internal static class Program
             LiberaFx.Tests.ProjectRendererTests.Run();
             return;
         }
+        if (args is ["--many-renderers"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.ManyRenderersTests.Run();
+            return;
+        }
         if (args is ["--light-renderer"])
         {
             InitializeIsolatedUi();

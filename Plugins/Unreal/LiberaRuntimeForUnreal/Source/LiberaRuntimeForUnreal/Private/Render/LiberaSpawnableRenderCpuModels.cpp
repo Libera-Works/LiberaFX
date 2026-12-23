@@ -15,6 +15,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuModel(const liberafx::draw::Draw
     // Core checked the Render Graph's outputs (position, xAxis, yAxis, zAxis, scale, color) and merged the card's
     // Material pin (an Engine Material) into the model's slots, textures and parameters.
     draw.Id = Guid(description.nodeId);
+    draw.SystemId = Guid(description.systemNodeId);
     draw.RenderGraph = description.renderGraph;
     draw.Parameters = description.materialParameters; // #300
     if (const auto wrong = LiberaMaterialParameterList::Check(draw.Parameters); !wrong.IsEmpty()) return Fail(wrong);
@@ -277,7 +278,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
     {
         const auto chunk = FMath::Min(256, count - offset);
         SIZE_T written = 0;
-        if (Owner.ReadCpuParticleRender(instance.Container, instance.Id, system.Id, offset, particles.GetData() + offset,
+        if (Owner.ReadCpuParticleRender(instance.Container, instance.Id, system.SystemId, offset, particles.GetData() + offset,
                 chunk, written, customStride ? custom.GetData() + offset * customStride : nullptr, customStride) !=
                 ELiberaRuntimeResult::Ok || written != static_cast<SIZE_T>(chunk))
             return Fail(TEXT("CPU model Render Graph input read failed."));

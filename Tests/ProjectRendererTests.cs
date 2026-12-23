@@ -121,7 +121,7 @@ public static class ProjectRendererTests
         var rings = decal with { ChildGraph = ProjectRendererFixture.Replace(decal.ChildGraph!, card, "Distance") };
         var own = Draws(Effect(rings)).Single();
         Require((string)own["kind"]! == "project" && (string)own["renderer"]! == ProjectRendererFixture.Renderer &&
-            (string)own["typeId"]! == ProjectRendererFixture.TypeId && (Guid)own["nodeId"]! == decal.Id, "The package names the renderer: " + own.ToJsonString());
+            (string)own["typeId"]! == ProjectRendererFixture.TypeId && (Guid)own["nodeId"]! == Card(rings).Id && (Guid)own["systemNodeId"]! == decal.Id, "The package names the renderer: " + own.ToJsonString());
         Require((string)own["sortMode"]! == "distance" && (uint)own["viewDependent"]! == (uint)ViewDependence.Sort, "The sort mode and its need of the camera are in the package.");
         Require(JsonNode.DeepEquals(own["values"], JsonNode.Parse("""
             [{ "id": "rings", "type": "int", "value": [3] }, { "id": "tint", "type": "float", "value": [1, 0.5, 0.25, 1] },

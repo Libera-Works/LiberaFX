@@ -14,6 +14,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuMetaball(const liberafx::draw::D
 {
     // Core checked the Render Graph's outputs (position, radius, weight, color) and the surface settings.
     draw.Id = Guid(description.nodeId);
+    draw.SystemId = Guid(description.systemNodeId);
     draw.RenderGraph = description.renderGraph;
     for (auto slot = 0; slot < 4; ++slot) draw.MetaballSlots[slot] = description.renderSlots[slot];
     draw.MetaballIsoLevel = static_cast<float>(description.metaball.isoLevel);
@@ -160,7 +161,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuMetaball(FInstance& instance, 
     {
         const auto chunk = FMath::Min(256, count - offset);
         SIZE_T written = 0;
-        if (Owner.ReadCpuParticleRender(instance.Container, instance.Id, system.Id, offset, particles.GetData() + offset,
+        if (Owner.ReadCpuParticleRender(instance.Container, instance.Id, system.SystemId, offset, particles.GetData() + offset,
                 chunk, written, customStride ? custom.GetData() + offset * customStride : nullptr, customStride) !=
                 ELiberaRuntimeResult::Ok || written != static_cast<SIZE_T>(chunk))
             return Fail(TEXT("CPU metaball Render Graph input read failed."));

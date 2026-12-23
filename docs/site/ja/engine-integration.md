@@ -152,6 +152,10 @@ LIBERA FX は、エンジンが 2 フレーム続けて描かなかった描画�
 状態は `drawn`、`unseen`（猶予フレームの間に作った）、`skipped (not visible)`、`off (quality/LOD)`（今の品質ティア、またはすべてのカメラの LOD 帯でオフ。[品質とLOD](quality-lod.md)。スイッチに関係なく作りません）のいずれかです。リボンも一覧に出ます（Unreal は種類 `ribbon`、Unity と Godot は `cpuRibbon` / `gpuRibbon`）。見えないときの省略はリボンにはかかりませんが、どのカメラも描画しない間は `off (quality/LOD)` になり、帯を作りません（Trail の履歴は動き続けます）。エディタの **Mute** と
 **Solo** はコンパイル時にカードを取り除きます。このスイッチは実行時の側で、毎フレームカードのデータを作るかどうかだけを決めます。
 
+1つの CPU Particle や Direct Draw には、レンダラーをいくつでも入れられます。上の一覧には、レンダラーごとに1行ずつ、**レンダラーのカード**の ID で出ます。
+CPU Particle や Direct Draw の ID で1つの描画を調べるもの（Unity の `TryGetRenderMatrix`、Unreal の `FLiberaNativeDrawInfo` の `DrawId`）は、これまでどおり
+**システム**の ID を使います。レンダラーがいくつもあるときは、最初のレンダラーが答えます。
+
 ### グラフィックスのないサーバー {#no-graphics}
 
 ゲームのサーバーは、画面なしで動かすことがよくあります(Unity は `-nographics`、Godot は `--headless`、Unreal Engine は専用サーバーか `-nullrhi`)。エフェクトはそこでも

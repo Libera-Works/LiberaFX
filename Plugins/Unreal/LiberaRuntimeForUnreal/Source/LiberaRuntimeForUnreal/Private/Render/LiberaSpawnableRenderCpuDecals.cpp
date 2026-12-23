@@ -26,6 +26,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuDecal(const liberafx::draw::Draw
 {
     // Core checked the Render Graph's outputs, the framebuffer target and that the Material is an Engine Material.
     draw.Id = Guid(description.nodeId);
+    draw.SystemId = Guid(description.systemNodeId);
     draw.RenderGraph = description.renderGraph;
     for (auto slot = 0; slot < 6; ++slot) draw.DecalSlots[slot] = description.renderSlots[slot];
     if (description.drawMatrix)
@@ -162,7 +163,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuDecal(FInstance& instance, con
     {
         const auto chunk = FMath::Min(256, count - offset);
         SIZE_T written = 0;
-        if (Owner.ReadCpuParticleRender(instance.Container, instance.Id, system.Id, offset, particles.GetData() + offset,
+        if (Owner.ReadCpuParticleRender(instance.Container, instance.Id, system.SystemId, offset, particles.GetData() + offset,
                 chunk, written, customStride ? custom.GetData() + offset * customStride : nullptr, customStride) !=
                 ELiberaRuntimeResult::Ok || written != static_cast<SIZE_T>(chunk))
             return Fail(TEXT("CPU decal Render Graph input read failed."));

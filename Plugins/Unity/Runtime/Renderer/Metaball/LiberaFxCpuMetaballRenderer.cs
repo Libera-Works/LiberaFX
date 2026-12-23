@@ -97,7 +97,7 @@ namespace LiberaFx.Unity
         {
             if (disposed || !parent) throw new ObjectDisposedException(nameof(LiberaFxCpuMetaballRenderer));
             material.Refresh(propertyState);
-            var result = host.CpuParticleCount(containerId, instanceId, definition.nodeIdBytes, out var count);
+            var result = host.CpuParticleCount(containerId, instanceId, definition.systemIdBytes, out var count);
             if (result != NativeResult.Ok)
                 throw new InvalidOperationException("Could not read CPU particle count for " + definition.nodeId + ": " + result);
             if (count > 1000000)
@@ -118,7 +118,7 @@ namespace LiberaFx.Unity
                     renderParticles = ParticleSource.renderParticles;
                     renderCustom = ParticleSource.renderCustom;
                 }
-                else LiberaFxCpuParticleRenderInstance.ReadParticles(host, containerId, instanceId, definition.nodeIdBytes, total,
+                else LiberaFxCpuParticleRenderInstance.ReadParticles(host, containerId, instanceId, definition.systemIdBytes, total,
                     ref renderParticles, ref renderCustom, customStride);
                 LiberaFxReusedArrays.Grow(ref renderOutputs, checked(total * renderGraph.Stride));
                 LiberaFxReusedArrays.Grow(ref spheres, checked(total * 9));

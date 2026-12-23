@@ -117,7 +117,7 @@ public static class DirectDrawTests
             (string)cpu["model"]!["assetPath"]! == Cube && (string)cpu["model"]!["kind"]! == "model" &&
             cpu["drawMatrixRowNodeIds"]!.AsArray().Count == 4 && ((string)cpu["renderGraph"]!).Length > 0,
             "The model card packages its model and Render Graph: " + modelRender.ToJsonString());
-        Require((string)cpu["nodeId"]! == modelDraw.Id.ToString("D"), "The model draws the Direct Draw's particle.");
+        Require((string)cpu["systemNodeId"]! == modelDraw.Id.ToString("D"), "The model draws the Direct Draw's particle.");
 
         // A ribbon card: a Points pin on the node; lowered to a Ribbon renderer with the Draw Matrix and a Render Graph.
         var ribbonGraph = Sample(out var ribbonDraw, "ribbon");

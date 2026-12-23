@@ -94,14 +94,14 @@ bool FLiberaCpuSpriteGpuParityTest::RunTest(const FString&)
     const auto& program = *draw.renderGraph;
     const auto customSlots = static_cast<int32>(program.customSlotCount());
     auto count = std::size_t{};
-    host->cpuParticleCount(liberafx::SpawnableScope{}, draw.nodeId.data(), count);
+    host->cpuParticleCount(liberafx::SpawnableScope{}, draw.systemNodeId.data(), count);
     if (!TestTrue(TEXT("The fountain has particles"), count > 16)) return false;
     auto particles = TArray<liberafx::RenderParticle>{};
     auto custom = TArray<double>{};
     particles.SetNum(int32(count));
     custom.SetNumZeroed(int32(count) * customSlots);
     auto written = std::size_t{};
-    if (!TestTrue(TEXT("Particles read"), host->cpuParticleReadRender(liberafx::SpawnableScope{}, draw.nodeId.data(), 0,
+    if (!TestTrue(TEXT("Particles read"), host->cpuParticleReadRender(liberafx::SpawnableScope{}, draw.systemNodeId.data(), 0,
             particles.GetData(), count, written, customSlots ? custom.GetData() : nullptr, std::size_t(customSlots)) ==
             liberafx::Result::Ok && written == count))
         return false;
@@ -115,7 +115,7 @@ bool FLiberaCpuSpriteGpuParityTest::RunTest(const FString&)
     auto materials = TArray<LiberaParticleMaterialValues>{};
     auto randoms = TArray<float>{};
     materials.SetNum(int32(count));
-    if (!TestTrue(TEXT("Material values read"), host->cpuParticleReadMaterial(liberafx::SpawnableScope{}, draw.nodeId.data(), 0,
+    if (!TestTrue(TEXT("Material values read"), host->cpuParticleReadMaterial(liberafx::SpawnableScope{}, draw.systemNodeId.data(), 0,
             materials.GetData(), count, written) == liberafx::Result::Ok && written == count))
         return false;
     for (const auto& values : materials) randoms.Add(values.standard[3]);

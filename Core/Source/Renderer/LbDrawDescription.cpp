@@ -801,6 +801,9 @@ auto describeRender(const std::uint8_t* json, std::size_t byteCount, RenderDescr
                 : kind == "project" ? project(reader, item, path, draw)
                 : reader.fail(path, "unknown renderer kind");
             if (!ok) return finish(false);
+            // #420: whose particles it draws; a ribbon names its source itself.
+            if (draw.kind != Kind::Ribbon && !reader.id(item["systemNodeId"], draw.systemNodeId))
+                return finish(reader.fail(path, "missing or bad systemNodeId (export the effect again)"));
             draw.unmerged = detail::unmergedReason(draw);
             result.draws.push_back(std::move(draw));
         }

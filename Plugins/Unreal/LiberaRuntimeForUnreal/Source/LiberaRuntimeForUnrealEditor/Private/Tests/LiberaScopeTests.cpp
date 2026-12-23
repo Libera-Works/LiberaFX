@@ -29,7 +29,12 @@
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
 
-// #369 the two packages of --effect-node-fixtures (-LiberaEffectNodeFixtures=<dir>) about what a Spawnable Group is:
+// The packages of --effect-node-fixtures (-LiberaEffectNodeFixtures=<dir>) about what an effect draws:
+//  - #420 Libera.Runtime.ManyRenderers: many-renderers.lfxp (Tests/ManyRenderersFixture.cs), two renderers in one CPU Particle, as
+//    Unity's LiberaManyRenderersVerification and Godot's many_renderers_smoke: at z = 3 two sprites, red of 2 m at x = -1 and
+//    green of 1 m at x = 1.5; at z = -2 the same red sprite and a blue box of 1 m. Every shape is there in its own colour and
+//    size, and Stop leaves nothing.
+//  #369 what a Spawnable Group is:
 //  - Libera.Runtime.ScopeDraws: scope-draws.lfxp (Tests/ScopeDrawsFixture.cs), every renderer inside a group, as Unity's
 //    LiberaScopeDrawsVerification and Godot's scope_draws_smoke. The game's Signal "place" spawns two instances at once, 3 m
 //    left and right of the owner. Seen straight from above, over a black ground that receives the decals, an instance is two
@@ -38,6 +43,8 @@
 //  - Libera.Runtime.ScopeLife: scope-life.lfxp; the game hears the Signals of groups that begin and end in the steps that
 //    scope-life.txt says.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaScopeDrawsTest, "Libera.Runtime.ScopeDraws",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaManyRenderersTest, "Libera.Runtime.ManyRenderers",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaScopeLifeTest, "Libera.Runtime.ScopeLife",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -86,6 +93,9 @@ struct FScopeScene
         Effect->Package = package;
         return true;
     }
+
+    // A place of the effect (metres) in the world.
+    FVector World3(double x, double y, double z) const { return Effect->EffectToHostMatrix().TransformPosition(FVector(x, y, z)); }
 
     void Register()
     {
@@ -140,6 +150,91 @@ UMaterial* MakeGround()
     return material;
 }
 
+// A black ground, a sun and a camera straight above the owner.
+struct FScopeView
+{
+    USceneCaptureComponent2D* View = nullptr;
+    UTextureRenderTarget2D* Target = nullptr;
+    FVector Eye = FVector::ZeroVector;
+
+    // Registers the scene's effect too: its camera has to be known first.
+    void Make(FScopeScene& scene, UStaticMesh* plane, double metres)
+    {
+        auto* camera = NewObject<UCameraComponent>(scene.Actor);
+        camera->RegisterComponent();
+        scene.Effect->EffectCameraOverride = camera;
+        scene.Register();
+        const auto unitsPerMetre = (scene.World3(1, 0, 0) - scene.World3(0, 0, 0)).Size();
+
+        auto* ground = scene.World->SpawnActor<AStaticMeshActor>(scene.World3(0, 0, 0), FRotator::ZeroRotator);
+        ground->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+        ground->GetStaticMeshComponent()->SetStaticMesh(plane);
+        ground->SetActorScale3D(FVector(30 * unitsPerMetre / 100));
+        ground->GetStaticMeshComponent()->SetMaterial(0, MakeGround());
+        auto* sun = scene.World->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-90, 0, 0));
+        sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+        sun->GetLightComponent()->SetIntensity(UE_PI);
+        sun->GetLightComponent()->SetCastShadows(false);
+
+        Eye = scene.World3(0, 10, 0);
+        const auto down = (scene.World3(0, 0, 0) - Eye).Rotation();
+        camera->SetWorldLocationAndRotation(Eye, down);
+        auto* capture = scene.World->SpawnActor<ASceneCapture2D>();
+        capture->SetActorLocationAndRotation(Eye, down);
+        View = capture->GetCaptureComponent2D();
+        Target = NewObject<UTextureRenderTarget2D>(capture);
+        Target->ClearColor = FLinearColor::Black;
+        Target->InitCustomFormat(Size, Size, PF_FloatRGBA, true);
+        Target->UpdateResourceImmediate();
+        View->TextureTarget = Target;
+        View->bCaptureEveryFrame = false;
+        View->bCaptureOnMovement = false;
+        View->ProjectionType = ECameraProjectionMode::Orthographic;
+        View->OrthoWidth = metres * unitsPerMetre;
+        View->CaptureSource = ESceneCaptureSource::SCS_FinalColorHDR; // runs the post-process chain, where GPU ribbons are drawn
+        View->ShowFlags.SetTemporalAA(false);
+        View->ShowFlags.SetAntiAliasing(false);
+        View->ShowFlags.SetEyeAdaptation(false);
+        View->ShowFlags.SetMotionBlur(false);
+        View->ShowFlags.SetBloom(false);
+        View->ShowFlags.SetFog(false);
+        View->ShowFlags.SetAtmosphere(false);
+        auto& post = View->PostProcessSettings;
+        post.bOverride_AutoExposureMethod = true;
+        post.AutoExposureMethod = EAutoExposureMethod::AEM_Manual;
+        post.bOverride_AutoExposureBias = true;
+        post.AutoExposureBias = 0;
+        post.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+        post.AutoExposureApplyPhysicalCameraExposure = false;
+        View->PostProcessBlendWeight = 1;
+    }
+
+    // The picture, twice: the first capture after a shader finished compiling may still use the fallback.
+    bool Take(FScopeScene& scene, const TCHAR* label, TArray<FFloat16Color>& pixels)
+    {
+        for (auto pass = 0; pass < 2; ++pass)
+        {
+            scene.World->SendAllEndOfFrameUpdates();
+            FlushRenderingCommands();
+            View->CaptureScene();
+            FlushRenderingCommands();
+            WaitForShaders();
+        }
+        if (!scene.Test.TestTrue(TEXT("Read the picture"), Target->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels) &&
+                pixels.Num() == Size * Size)) return false;
+        LiberaTestCapture::Save(label, Size, pixels);
+        return true;
+    }
+
+    // The pixel that shows a place.
+    FIntPoint At(const FVector& place) const
+    {
+        const auto local = View->GetComponentQuat().UnrotateVector(place - Eye);
+        const auto scale = Size / View->OrthoWidth;
+        return {FMath::RoundToInt32(Size / 2 + local.Y * scale), FMath::RoundToInt32(Size / 2 - local.Z * scale)};
+    }
+};
+
 bool Fixtures(FAutomationTestBase& test, FString& directory)
 {
     if (FParse::Value(FCommandLine::Get(), TEXT("LiberaEffectNodeFixtures="), directory)) return true;
@@ -159,71 +254,14 @@ bool FLiberaScopeDrawsTest::RunTest(const FString&)
     auto scene = FScopeScene(*this);
     if (!scene.Load(directory, TEXT("scope-draws.lfxp"))) return false;
     auto* effect = scene.Effect;
-    auto* camera = NewObject<UCameraComponent>(scene.Actor);
-    camera->RegisterComponent();
-    effect->EffectCameraOverride = camera;
-    scene.Register();
-    const auto toHost = effect->EffectToHostMatrix();
-    const auto world3 = [&](double x, double y, double z) { return toHost.TransformPosition(FVector(x, y, z)); };
-    const auto unitsPerMetre = (world3(1, 0, 0) - world3(0, 0, 0)).Size();
-
-    auto* ground = scene.World->SpawnActor<AStaticMeshActor>(world3(0, 0, 0), FRotator::ZeroRotator);
-    ground->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
-    ground->GetStaticMeshComponent()->SetStaticMesh(plane);
-    ground->SetActorScale3D(FVector(30 * unitsPerMetre / 100));
-    ground->GetStaticMeshComponent()->SetMaterial(0, MakeGround());
-    auto* sun = scene.World->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-90, 0, 0));
-    sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
-    sun->GetLightComponent()->SetIntensity(UE_PI);
-    sun->GetLightComponent()->SetCastShadows(false);
-
-    const auto eye = world3(0, 10, 0);
-    const auto down = (world3(0, 0, 0) - eye).Rotation();
-    camera->SetWorldLocationAndRotation(eye, down);
-    auto* capture = scene.World->SpawnActor<ASceneCapture2D>();
-    capture->SetActorLocationAndRotation(eye, down);
-    auto* view = capture->GetCaptureComponent2D();
-    auto* target = NewObject<UTextureRenderTarget2D>(capture);
-    target->ClearColor = FLinearColor::Black;
-    target->InitCustomFormat(Size, Size, PF_FloatRGBA, true);
-    target->UpdateResourceImmediate();
-    view->TextureTarget = target;
-    view->bCaptureEveryFrame = false;
-    view->bCaptureOnMovement = false;
-    view->ProjectionType = ECameraProjectionMode::Orthographic;
-    view->OrthoWidth = Metres * unitsPerMetre;
-    view->CaptureSource = ESceneCaptureSource::SCS_FinalColorHDR; // runs the post-process chain, where GPU ribbons are drawn
-    view->ShowFlags.SetTemporalAA(false);
-    view->ShowFlags.SetAntiAliasing(false);
-    view->ShowFlags.SetEyeAdaptation(false);
-    view->ShowFlags.SetMotionBlur(false);
-    view->ShowFlags.SetBloom(false);
-    view->ShowFlags.SetFog(false);
-    view->ShowFlags.SetAtmosphere(false);
-    auto& post = view->PostProcessSettings;
-    post.bOverride_AutoExposureMethod = true;
-    post.AutoExposureMethod = EAutoExposureMethod::AEM_Manual;
-    post.bOverride_AutoExposureBias = true;
-    post.AutoExposureBias = 0;
-    post.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
-    post.AutoExposureApplyPhysicalCameraExposure = false;
-    view->PostProcessBlendWeight = 1;
+    auto stage = FScopeView();
+    stage.Make(scene, plane, Metres);
 
     // The part of each cell's middle 1.6 m that is not black, by the cell's name.
     const auto cells = [&](const TCHAR* label, TMap<FString, double>& result)
     {
         TArray<FFloat16Color> pixels;
-        for (auto pass = 0; pass < 2; ++pass) // the first capture after a shader finished compiling may still use the fallback
-        {
-            scene.World->SendAllEndOfFrameUpdates();
-            FlushRenderingCommands();
-            view->CaptureScene();
-            FlushRenderingCommands();
-            WaitForShaders();
-        }
-        if (!TestTrue(TEXT("Read the picture"), target->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels) &&
-                pixels.Num() == Size * Size)) return false;
-        LiberaTestCapture::Save(label, Size, pixels);
+        if (!stage.Take(scene, label, pixels)) return false;
         const auto half = static_cast<int32>(.8 * Size / Metres);
         const TCHAR* rows[] = {TEXT("sprite"), TEXT("model"), TEXT("ribbon"), TEXT("decal"), TEXT("metaball"), TEXT("effect node")};
         auto text = FString();
@@ -231,9 +269,8 @@ bool FLiberaScopeDrawsTest::RunTest(const FString&)
             for (const auto column : {-1.0, 1.0})
                 for (auto row = 0; row < UE_ARRAY_COUNT(rows); ++row)
                 {
-                    const auto local = view->GetComponentQuat().UnrotateVector(world3(left + column, 0, 5 - 2 * row) - eye);
-                    const auto scale = Size / view->OrthoWidth;
-                    const auto x = FMath::RoundToInt32(Size / 2 + local.Y * scale), y = FMath::RoundToInt32(Size / 2 - local.Z * scale);
+                    const auto at = stage.At(scene.World3(left + column, 0, 5 - 2 * row));
+                    const auto x = at.X, y = at.Y;
                     auto lit = 0;
                     for (auto v = y - half; v < y + half; ++v)
                         for (auto u = x - half; u < x + half; ++u)
@@ -253,7 +290,7 @@ bool FLiberaScopeDrawsTest::RunTest(const FString&)
     {
         if (!scene.Play()) return false;
         for (const auto x : {-3.0, 3.0})
-            if (!TestEqual(TEXT("The Signal spawns an instance"), effect->SendSignalLocation(TEXT("place"), world3(x, 0, 0)), ELiberaRuntimeResult::Ok))
+            if (!TestEqual(TEXT("The Signal spawns an instance"), effect->SendSignalLocation(TEXT("place"), scene.World3(x, 0, 0)), ELiberaRuntimeResult::Ok))
                 return false;
         // GPU decals come from rows that are read back a few frames later; the shaders compile on the way.
         for (auto frame = 0; frame < 30; ++frame)
@@ -284,6 +321,63 @@ bool FLiberaScopeDrawsTest::RunTest(const FString&)
     for (const auto& cell : again)
         TestTrue(*FString::Printf(TEXT("%s looks the same when it is played again (%.3f, %.3f)"), *cell.Key, first[cell.Key], cell.Value),
             FMath::Abs(first[cell.Key] - cell.Value) < .02);
+    return true;
+}
+
+bool FLiberaManyRenderersTest::RunTest(const FString&)
+{
+    using namespace LiberaScopeTest;
+    FString directory;
+    if (!Fixtures(*this, directory)) return true;
+    if (GUsingNullRHI) return LiberaTestSkip::Skip(*this, TEXT("rhi:real"), TEXT("The pictures need a real RHI."));
+    auto* plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+    if (!TestNotNull(TEXT("Engine plane"), plane)) return false;
+    auto scene = FScopeScene(*this);
+    if (!scene.Load(directory, TEXT("many-renderers.lfxp"))) return false;
+    auto stage = FScopeView();
+    stage.Make(scene, plane, 10);
+    // Above the ground, so that the ground does not cut the sprites.
+    scene.Actor->SetActorLocation(scene.World3(0, 1, 0));
+    if (!scene.Play()) return false;
+    for (auto frame = 0; frame < 10; ++frame)
+    {
+        scene.Step();
+        WaitForShaders();
+    }
+    TArray<FFloat16Color> pixels;
+    const auto name = [&](double x, double z)
+    {
+        const auto at = stage.At(scene.World3(x, 0, z));
+        const auto& pixel = pixels[FMath::Clamp(at.Y, 0, Size - 1) * Size + FMath::Clamp(at.X, 0, Size - 1)];
+        const auto r = pixel.R.GetFloat(), g = pixel.G.GetFloat(), b = pixel.B.GetFloat(), top = FMath::Max3(r, g, b);
+        // 0.01 of linear light is the 0.1 of the other engines' sRGB pictures.
+        if (top < .01f) return FString(TEXT("black"));
+        if (r + g + b - top > .5f * top) return FString::Printf(TEXT("mixed (%.3f %.3f %.3f)"), r, g, b);
+        return FString(r == top ? TEXT("red") : g == top ? TEXT("green") : TEXT("blue"));
+    };
+    // A square of the given metres: its colour inside each edge, black outside.
+    const auto shape = [&](double x, double z, double metres, const TCHAR* color, bool stopped)
+    {
+        for (const auto part : {0.0, .4, .6})
+            for (const auto& side : {FVector2D(1, 0), FVector2D(-1, 0), FVector2D(0, 1), FVector2D(0, -1)})
+                TestEqual(*FString::Printf(TEXT("%s of %.0f m at (%.1f, %.1f), %.1f of its size to (%.0f, %.0f)%s"), color, metres, x, z, part, side.X, side.Y,
+                    stopped ? TEXT(" after Stop") : TEXT("")), name(x + side.X * part * metres, z + side.Y * part * metres),
+                    FString(stopped || part > .5 ? TEXT("black") : color));
+    };
+    const auto shapes = [&](bool stopped)
+    {
+        shape(-1, 3, 2, TEXT("red"), stopped);
+        shape(1.5, 3, 1, TEXT("green"), stopped);
+        shape(-1, -2, 2, TEXT("red"), stopped);
+        shape(1.5, -2, 1, TEXT("blue"), stopped);
+    };
+    if (!stage.Take(scene, TEXT("many-renderers"), pixels)) return false;
+    shapes(false);
+    scene.Effect->Stop();
+    LiberaTestFrame::End();
+    if (!stage.Take(scene, TEXT("many-renderers-stopped"), pixels)) return false;
+    shapes(true);
+    TestEqual(TEXT("Stop releases every render object"), scene.Effect->GetRenderObjectCount(), 0);
     return true;
 }
 

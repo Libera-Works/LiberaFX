@@ -16,16 +16,7 @@ public static partial class ParticleSamples
             definition.PortType, definition.PortCategory));
         // The heads' colour is bright already (3, 2.4, 1.2); a small radius keeps each light near its head.
         card = RenderOutput(RenderOutput(card, "brightness", .35), "radius", 2);
-        // No sprite on the heads until #420: Core refuses a second card of the same system in "cpuParticles", and the light is one.
-        var sprite = heads.ChildGraph!.Nodes.Single(node => node.Kind.Value == "CpuParticleSpriteDraw").Id;
-        var lit = heads with
-        {
-            ChildGraph = heads.ChildGraph with
-            {
-                Nodes = [.. heads.ChildGraph.Nodes.Where(node => node.Id != sprite), card],
-                Connections = [.. heads.ChildGraph.Connections.Where(edge => edge.SourceNodeId != sprite && edge.TargetNodeId != sprite)]
-            }
-        };
+        var lit = heads with { ChildGraph = heads.ChildGraph! with { Nodes = [.. heads.ChildGraph.Nodes, card] } };
         return graph with
         {
             Nodes = [.. graph.Nodes.Select(node => node.Id == heads.Id ? lit : node.Kind.Value == "Comment"

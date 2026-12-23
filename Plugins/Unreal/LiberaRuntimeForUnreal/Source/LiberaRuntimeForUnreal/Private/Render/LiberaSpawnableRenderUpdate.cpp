@@ -261,7 +261,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             auto particleCount = uint32{};
             auto result = ELiberaRuntimeResult::Ok;
             result = Owner.ReadCpuParticleCount(instance->Container, instance->Id,
-                system.Id, particleCount);
+                system.SystemId, particleCount);
             if (result != ELiberaRuntimeResult::Ok)
             {
                 return Fail(TEXT("CPU particle count read failed with runtime result ") +

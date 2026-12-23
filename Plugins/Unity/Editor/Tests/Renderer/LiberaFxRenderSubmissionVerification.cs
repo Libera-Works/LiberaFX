@@ -558,7 +558,7 @@ namespace LiberaFx.Unity.Editor
                         "Could not read the CPU fixture's root configuration.");
                     byte[] id;
                     using (var description = NativeRenderDescription.Describe(payload, false))
-                        id = description.Draw(0).NodeIdBytes();
+                        id = description.Draw(0).SystemNodeIdBytes();
                     Require(player.InspectCpuParticleCount(id, out var count) == NativeResult.Ok && count == 3,
                         "Expected three actual native snapshots: " + count + ".");
                     for (var index = 0u; index < count; index++)

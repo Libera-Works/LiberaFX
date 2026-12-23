@@ -103,7 +103,7 @@ auto PackageRenderRenderer::updateCpuDecals(SpawnableHost& host, const Spawnable
     // size is metres in the world whatever the owner's scale; each box is then taken back into the instance's draw space.
     const auto evalInverse = placeDraw.affine_inverse();
     auto count = std::size_t{};
-    auto result = host.cpuParticleCount(scope, draw.nodeId.data(), count);
+    auto result = host.cpuParticleCount(scope, draw.systemNodeId.data(), count);
     if (result != Result::Ok) return result;
     if (count > maximumDecals) return Result::InsufficientWork;
     const auto& graph = *draw.renderGraph;
@@ -116,7 +116,7 @@ auto PackageRenderRenderer::updateCpuDecals(SpawnableHost& host, const Spawnable
     {
         const auto chunk = std::min(std::size_t{256}, count - first);
         auto written = std::size_t{};
-        result = host.cpuParticleReadRender(scope, draw.nodeId.data(), first, renderable.renderParticles.data() + first, chunk,
+        result = host.cpuParticleReadRender(scope, draw.systemNodeId.data(), first, renderable.renderParticles.data() + first, chunk,
             written, customStride ? renderable.renderCustom.data() + first * customStride : nullptr, customStride);
         if (result != Result::Ok || written != chunk) return result == Result::Ok ? Result::InvalidBinary : result;
     }

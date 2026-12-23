@@ -178,11 +178,12 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
     return Result::Ok;
 }
 
-// What every CPU particle renderer shares: its node id, its Render Graph with the output offsets Core checked, and
+// What every CPU particle renderer shares: its node id, the system whose particles it draws, its Render Graph with the output offsets Core checked, and
 // its Draw Matrix rows.
 auto PackageRenderRenderer::readCpuCommon(const draw::Draw& described, CpuParticleDraw& draw) -> Result
 {
     draw.nodeId = described.nodeId;
+    draw.systemNodeId = described.systemNodeId;
     draw.renderGraph = described.renderGraph;
     draw.sortMode = described.sortMode; // #168
     draw.sortMethod = described.sortMethod; // #226

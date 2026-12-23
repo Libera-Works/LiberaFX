@@ -553,7 +553,7 @@ public static partial class CpuParticleCompilationTests
                 var draws = root.GetProperty("cpuParticles");
                 Require(root.GetProperty("cpuParticleVersion").GetInt32() == 1 && draws.GetArrayLength() == 2,
                     "Both CPU Sprite renderers must be delivered.");
-                Require(draws[0].GetProperty("nodeId").GetGuid() == system.Id &&
+                Require(draws[0].GetProperty("systemNodeId").GetGuid() == system.Id &&
                     draws[0].GetProperty("renderGraph").GetString()!.Length > 0 &&
                     draws[0].GetProperty("drawScale").GetDouble() == 1 &&
                     !draws[0].TryGetProperty("blendMode", out _) &&
@@ -562,7 +562,7 @@ public static partial class CpuParticleCompilationTests
                     !draws[0].TryGetProperty("softParticles", out _) &&
                     draws[0].GetProperty("spriteAnimation").ValueKind == JsonValueKind.Null,
                     "CPU Sprite Draw metadata changed.");
-                Require(draws[1].GetProperty("nodeId").GetGuid() == system.Id &&
+                Require(draws[1].GetProperty("systemNodeId").GetGuid() == system.Id &&
                     draws[1].GetProperty("renderGraph").GetString()!.Length > 0 &&
                     draws[1].GetProperty("drawScale").GetDouble() == 2 &&
                     draws[1].GetProperty("material").GetString() == "builtin:default-sprite-alpha" &&

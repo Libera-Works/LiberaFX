@@ -215,6 +215,7 @@ struct FLiberaPointSetPointsSlot
 /** One ordinary Draw as the native renderer submits it (for inspection and tests). */
 struct FLiberaNativeDrawInfo
 {
+    /** The CPU Particle or Direct Draw that is drawn. Several renderers of one system share it: a search by id finds the first. */
     FGuid DrawId;
     FGuid ContainerId;
     int64 InstanceId = 0;

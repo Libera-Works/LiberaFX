@@ -8,6 +8,7 @@ namespace LiberaFx.Unity
     // the transform is its first live particle's and the submissions are those of every live particle.
     internal interface ILiberaFxDrawInspection
     {
+        // The Direct Draw or CPU Particle (not the renderer in it: several may share this id).
         string nodeId { get; }
         // Unity world matrix of the draw.
         Matrix4x4 worldMatrix { get; }

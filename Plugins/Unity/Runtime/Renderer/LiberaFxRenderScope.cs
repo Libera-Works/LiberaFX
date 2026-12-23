@@ -702,7 +702,8 @@ namespace LiberaFx.Unity
 
         internal bool TryGetRenderMatrix(string nodeId, out Matrix4x4 matrix)
         {
-            // A CPU model draw (a Direct Draw model card): its first live particle.
+            // A CPU model draw (a Direct Draw model card), by the Direct Draw's or CPU Particle's id: its first live particle.
+            // With several Model Renderers in one, the first of them answers.
             foreach (var renderer in cpuParticleRenderers)
             {
                 if (renderer.Model != null && renderer.Model.nodeId == nodeId && renderer.Model.ActiveParticles > 0)

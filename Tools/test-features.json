@@ -4579,6 +4579,27 @@
       "smoke": { "dotnet": ["--project-renderers"], "ctest": ["liberafx_renderer_frame_tests"] }
     },
     {
+      "id": "many-renderers",
+      "title": "Several renderers in one system",
+      "group": "render",
+      "summary": "#420: a CPU Particle or Direct Draw with several renderers: each draw has its card's id (nodeId) and names the system whose particles it shows (systemNodeId); copies of a system, group or placed effect have cards of their own.",
+      "paths": [
+        "Tests/ManyRenderersTests.cs", "Tests/ManyRenderersFixture.cs",
+        "Core/tests/Package/ManyRenderersTests.cpp", "Core/tests/cmake/many-renderers.cmake",
+        "Plugins/Unity/Editor/Tests/Renderer/LiberaManyRenderersVerification.cs",
+        "Plugins/Godot/Tests/many_renderers_smoke.gd"
+      ],
+      "dependsOn": ["render-graph", "cpu-particles", "effect-node"],
+      "tests": {
+        "dotnet": ["--many-renderers"],
+        "ctest": ["liberafx_many_renderers_tests"],
+        "unreal": ["Libera.Runtime.ManyRenderers"],
+        "godot": ["many_renderers_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaManyRenderersVerification.Run"]
+      },
+      "smoke": { "dotnet": ["--many-renderers"] }
+    },
+    {
       "id": "lights",
       "title": "Light Renderer",
       "group": "render",

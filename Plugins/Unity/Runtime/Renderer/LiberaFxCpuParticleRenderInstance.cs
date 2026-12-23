@@ -201,7 +201,7 @@ namespace LiberaFx.Unity
                 decalRenderer.Update(host, containerId, instanceId);
                 return;
             }
-            var result = host.CpuParticleCount(containerId, instanceId, definition.nodeIdBytes, out var count);
+            var result = host.CpuParticleCount(containerId, instanceId, definition.systemIdBytes, out var count);
             if (result != NativeResult.Ok)
                 throw new InvalidOperationException("Could not read CPU particle count for " + definition.nodeId + ": " + result);
             if (count > 1000000)
@@ -252,19 +252,19 @@ namespace LiberaFx.Unity
             }
             else
             {
-                ReadParticles(host, containerId, instanceId, definition.nodeIdBytes, total, ref renderParticles, ref renderCustom, customStride);
+                ReadParticles(host, containerId, instanceId, definition.systemIdBytes, total, ref renderParticles, ref renderCustom, customStride);
                 if (procedural) LiberaFxReusedArrays.Grow(ref materialValues, total);
             }
             for (var first = 0; procedural && particleSource == null && first < total; first += 256)
             {
                 var chunk = Math.Min(256, total - first);
-                result = host.CpuParticleReadMaterial(containerId, instanceId, definition.nodeIdBytes, (uint)first, materialBatch, out var written, definition.materialCustomSlots);
+                result = host.CpuParticleReadMaterial(containerId, instanceId, definition.systemIdBytes, (uint)first, materialBatch, out var written, definition.materialCustomSlots);
                 if (result != NativeResult.Ok || written != chunk)
                     throw new InvalidOperationException("Could not read CPU particle material attributes: " + result);
                 Array.Copy(materialBatch, 0, materialValues, first, chunk);
                 if (extraCount > 0)
                 {
-                    result = host.CpuParticleReadMaterialCustom(containerId, instanceId, definition.nodeIdBytes, (uint)first, extraSlots, extraBatch, out written);
+                    result = host.CpuParticleReadMaterialCustom(containerId, instanceId, definition.systemIdBytes, (uint)first, extraSlots, extraBatch, out written);
                     if (result != NativeResult.Ok || written != chunk)
                         throw new InvalidOperationException("Could not read CPU particle custom data: " + result);
                     Array.Copy(extraBatch, 0, extraPixels, checked(first * extraCount), checked((int)written * extraCount));

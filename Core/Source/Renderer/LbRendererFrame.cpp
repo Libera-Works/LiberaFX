@@ -27,7 +27,7 @@ using namespace renderer_frame_detail;
 
 // What the frame keeps of its draw, and the memory it works in.
 struct RendererFrame::Source final {
-    Id nodeId{};
+    Id systemNodeId{};
     Bounds bounds;
     ParticleSortSettings sort;
     std::uint32_t viewDependent = 0;
@@ -56,7 +56,7 @@ auto RendererFrame::create(const Draw& draw, std::unique_ptr<RendererFrame>& out
     try
     {
         auto source = std::make_unique<Source>();
-        source->nodeId = draw.nodeId;
+        source->systemNodeId = draw.systemNodeId;
         source->bounds = draw.bounds;
         source->sort = {draw.sortMode, draw.sortMethod, draw.sortResolution};
         source->viewDependent = draw.viewDependent;
@@ -164,7 +164,7 @@ auto RendererFrame::read(SpawnableHost& host, const SpawnableScope& scope, const
     }
 
     auto count = std::size_t{};
-    if (const auto got = host.cpuParticleCount(scope, source.nodeId.data(), count); got != Result::Ok) return got;
+    if (const auto got = host.cpuParticleCount(scope, source.systemNodeId.data(), count); got != Result::Ok) return got;
     if (count == 0) return Result::Ok;
     const auto stride = static_cast<std::size_t>(program.stride());
     const auto customStride = static_cast<std::size_t>(program.customSlotCount());
@@ -177,7 +177,7 @@ auto RendererFrame::read(SpawnableHost& host, const SpawnableScope& scope, const
     {
         const auto chunk = std::min(kLbReadChunk, count - first);
         auto written = std::size_t{};
-        const auto got = host.cpuParticleReadRender(scope, source.nodeId.data(), first, source.particles.data() + first, chunk,
+        const auto got = host.cpuParticleReadRender(scope, source.systemNodeId.data(), first, source.particles.data() + first, chunk,
             written, customStride ? source.custom.data() + first * customStride : nullptr, customStride);
         if (got != Result::Ok) return got;
         if (written != chunk) return Result::InvalidBinary;

@@ -3830,6 +3830,23 @@
       "timeoutSeconds": 180,
       "$comment": "#180: two Effect nodes sharing one body spawn, draw on their own sides and end by themselves; reads real pixels."
     },
+    "many_renderers_smoke": {
+      "files": [],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus",
+        "gl_compatibility"
+      ],
+      "window": true,
+      "env": {
+        "LIBERAFX_MANY_RENDERERS_FIXTURE": "{fixtures}/effect-node/many-renderers.lfxp",
+        "LIBERAFX_MANY_RENDERERS_SAMPLE": "{fixtures}/samples/CpuTrailLights.lfxp"
+      },
+      "args": [],
+      "timeoutSeconds": 180,
+      "$comment": "#420: two sprites, and a sprite and a model, in one CPU Particle: every renderer draws in its own colour and size; Stop leaves nothing; reads real pixels."
+    },
     "scope_draws_smoke": {
       "files": [],
       "repoFiles": [],

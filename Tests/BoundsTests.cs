@@ -143,7 +143,7 @@ public static class BoundsTests
     }
 
     private static JsonElement CpuEntry(GraphSnapshot graph, Guid nodeId) => Render(graph).GetProperty("cpuParticles").EnumerateArray()
-        .Single(entry => entry.GetProperty("nodeId").GetGuid() == nodeId);
+        .Single(entry => entry.TryGetProperty("systemNodeId", out var id) && id.GetGuid() == nodeId);
 
     private static void RequireBounds(JsonElement entry, string expected, string label)
     {

@@ -231,8 +231,9 @@ namespace LiberaFx.Unity
         public uint viewDependent, reserved1; // #285 LIBERA_VIEW_DEPENDENT_* bits; 0 = evaluate once, share between cameras
         public fixed byte rendererType[16]; // #302 DrawProject: the typeId its code registers with
         public uint lightType, maxLights; // #150 DrawLight
+        public fixed byte systemNodeId[16]; // the system whose particles it draws: the id of the particle count and reads
 
-        internal byte[] NodeIdBytes() { fixed (byte* id = nodeId) return NativeDescriptions.Bytes(id); }
+        internal byte[] SystemNodeIdBytes() { fixed (byte* id = systemNodeId) return NativeDescriptions.Bytes(id); }
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -464,7 +465,7 @@ namespace LiberaFx.Unity
             Check<NativeGpuKernelInfo>(28); Check<NativeGpuResourceInfo>(144); Check<NativeGpuRendererInfo>(296);
             Check<NativeGpuTopologyInfo>(392); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(36); Check<NativeGpuFluid2DSettings>(576);
             Check<NativeGpuFluid3DSettings>(704); Check<NativeGpuFluidInfo>(184); Check<NativeGpuGeneratedDrawBinding>(56);
-            Check<NativeGpuAncestorProducer>(44); Check<NativeRenderDescriptionInfo>(76); Check<NativeDrawInfo>(360);
+            Check<NativeGpuAncestorProducer>(44); Check<NativeRenderDescriptionInfo>(76); Check<NativeDrawInfo>(376);
             Check<NativeDrawInput>(88); Check<NativeDrawResource>(16); Check<NativeDrawRibbon>(296);
             Check<NativeDrawCpuSpriteGpu>(80); Check<NativeCpuSpriteGpuInput>(16); Check<NativeCpuSpriteGpuBox>(56);
             Check<NativeMaterialParameterBlock>(24);

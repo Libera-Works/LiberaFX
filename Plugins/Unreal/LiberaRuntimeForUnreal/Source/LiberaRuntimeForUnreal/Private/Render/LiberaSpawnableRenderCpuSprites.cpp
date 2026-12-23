@@ -76,6 +76,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuSprite(const liberafx::draw::Dra
 {
     // Core checked the Render Graph's Sprite outputs, the blend, drawScale and the sprite timeline's shape.
     draw.Id = Guid(description.nodeId);
+    draw.SystemId = Guid(description.systemNodeId);
     draw.RenderGraph = description.renderGraph;
     if (description.gpuRenderGraph)
     {
@@ -288,16 +289,16 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
         {
             const auto chunk = FMath::Min(256, count - offset);
             SIZE_T written = 0;
-            if (Owner.ReadCpuParticleRender(instance.Container, instance.Id, system.Id, offset, particles.GetData() + offset,
+            if (Owner.ReadCpuParticleRender(instance.Container, instance.Id, system.SystemId, offset, particles.GetData() + offset,
                     chunk, written, customStride ? custom.GetData() + offset * customStride : nullptr, customStride) !=
                     ELiberaRuntimeResult::Ok || written != static_cast<SIZE_T>(chunk))
                 return Fail(TEXT("CPU Sprite Render Graph input read failed."));
             if (!procedural) continue;
-            if (Owner.ReadCpuParticleMaterialBatch(instance.Container, instance.Id, system.Id, offset,
+            if (Owner.ReadCpuParticleMaterialBatch(instance.Container, instance.Id, system.SystemId, offset,
                     materials.GetData() + offset, chunk, written, system.MaterialCustomSlots.GetData()) != ELiberaRuntimeResult::Ok ||
                 written != static_cast<SIZE_T>(chunk))
                 return Fail(TEXT("CPU Sprite material attribute read failed."));
-            if (extraCount && (Owner.ReadCpuParticleMaterialCustom(instance.Container, instance.Id, system.Id, offset,
+            if (extraCount && (Owner.ReadCpuParticleMaterialCustom(instance.Container, instance.Id, system.SystemId, offset,
                     system.MaterialCustomSlots.GetData() + 16, extraCount, extras.GetData() + offset * extraCount, chunk, written) !=
                     ELiberaRuntimeResult::Ok || written != static_cast<SIZE_T>(chunk)))
                 return Fail(TEXT("CPU Sprite custom data read failed."));
@@ -429,7 +430,7 @@ bool FLiberaSpawnableRenderState::FImpl::DescribeCpuSprite(const liberafx::Spawn
     out.Reach = -1;
     draw = {};
     draw.host = &host;
-    LiberaNodeIdBytes(system.Id, draw.systemId);
+    LiberaNodeIdBytes(system.SystemId, draw.systemId);
     if (instance.Container.IsValid())
     {
         draw.scope.kind = liberafx::SpawnableScopeKind::Instance;
@@ -581,7 +582,7 @@ void FLiberaSpawnableRenderState::FImpl::CollectCpuSprites(const liberafx::Spawn
                 !system.DrawRows.IsEmpty() || !system.TargetSlot.IsNone())
                 continue;
             uint8 id[16]{};
-            LiberaNodeIdBytes(system.Id, id);
+            LiberaNodeIdBytes(system.SystemId, id);
             auto scope = liberafx::SpawnableScope{};
             if (instance->Container.IsValid())
             {

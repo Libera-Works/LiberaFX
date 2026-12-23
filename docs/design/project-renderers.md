@@ -68,7 +68,7 @@ bool, string, vector, color or enum.
 One more kind in `cpuParticles[]` of the render configuration:
 
 ```json
-{ "nodeId": "…", "kind": "project", "renderer": "studio.renderers.fx/Shockwave", "typeId": "…",
+{ "nodeId": "…", "systemNodeId": "…", "kind": "project", "renderer": "studio.renderers.fx/Shockwave", "typeId": "…",
   "renderGraph": "<LFRG, base64>", "drawMatrixRowNodeIds": ["…"], "target": {}, "bounds": {},
   "sortMode": "viewDepth", "viewDependent": 4,
   "materials": [], "textures": [], "inputs": [],

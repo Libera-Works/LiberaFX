@@ -201,6 +201,8 @@ namespace LiberaFx.Unity
                 spriteAnimation = animation,
                 nodeId = draw.nodeId,
                 nodeIdBytes = NativeDescriptions.Bytes(info.nodeId),
+                systemId = NativeDescriptions.Guid(info.systemNodeId),
+                systemIdBytes = NativeDescriptions.Bytes(info.systemNodeId),
                 drawScale = (float)info.drawScale,
                 sortMode = info.sortMode,
                 sortMethod = info.sortMethod,
@@ -228,6 +230,8 @@ namespace LiberaFx.Unity
             {
                 nodeId = draw.nodeId,
                 nodeIdBytes = NativeDescriptions.Bytes(info.nodeId),
+                systemId = NativeDescriptions.Guid(info.systemNodeId),
+                systemIdBytes = NativeDescriptions.Bytes(info.systemNodeId),
                 drawScale = 1f,
                 renderGraph = description.RenderGraph(draw.index),
                 drawRows = draw.drawRows,
@@ -253,6 +257,8 @@ namespace LiberaFx.Unity
             {
                 nodeId = draw.nodeId,
                 nodeIdBytes = NativeDescriptions.Bytes(info.nodeId),
+                systemId = NativeDescriptions.Guid(info.systemNodeId),
+                systemIdBytes = NativeDescriptions.Bytes(info.systemNodeId),
                 drawScale = 1f,
                 renderGraph = description.RenderGraph(draw.index),
                 drawRows = draw.drawRows,
@@ -290,6 +296,8 @@ namespace LiberaFx.Unity
             {
                 nodeId = draw.nodeId,
                 nodeIdBytes = NativeDescriptions.Bytes(info.nodeId),
+                systemId = NativeDescriptions.Guid(info.systemNodeId),
+                systemIdBytes = NativeDescriptions.Bytes(info.systemNodeId),
                 drawScale = 1,
                 sortMode = info.sortMode,
                 sortMethod = info.sortMethod,

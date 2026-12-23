@@ -27,7 +27,7 @@ public static partial class CpuParticleCompilation
         catch (InvalidDataException error) { throw ProjectError(draw, definition, error.Message); }
         var graph = RenderGraphCompilation.Compile(draw, resources, options);
         var sort = ParticleSort.Resolve(draw);
-        return new(system.Id, "project", definition.Renderer!, definition.TypeId, Convert.ToBase64String(graph.Binary),
+        return new(draw.Id, system.Id, "project", definition.Renderer!, definition.TypeId, Convert.ToBase64String(graph.Binary),
             hasDrawMatrix ? CpuEmitterMatrixLowering.RowIds(system.Id, "draw") : null, values)
         {
             ViewDependent = (uint)ViewDependenceRules.Of(graph.Inputs, sort),
@@ -45,6 +45,7 @@ public static partial class CpuParticleCompilation
 
     private sealed record CpuParticleProjectDescriptor(
         [property: JsonPropertyName("nodeId")] Guid NodeId,
+        [property: JsonPropertyName("systemNodeId")] Guid SystemNodeId,
         [property: JsonPropertyName("kind")] string Kind,
         [property: JsonPropertyName("renderer")] string Renderer,
         [property: JsonPropertyName("typeId")] Guid TypeId,

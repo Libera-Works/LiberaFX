@@ -199,6 +199,9 @@ namespace LiberaFx.Unity
         public byte[][] drawRows;
         public string nodeId;
         public byte[] nodeIdBytes;
+        // The CPU Particle or Direct Draw whose particles it draws; several renderers may share it.
+        public string systemId;
+        public byte[] systemIdBytes;
         public float drawScale;
         // #168 Sprite / Model: the per-particle draw order (0 none, 1 view depth, 2 distance, 3 oldest, 4 youngest first).
         public uint sortMode;

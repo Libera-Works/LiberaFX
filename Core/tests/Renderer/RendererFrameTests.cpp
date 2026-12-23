@@ -58,12 +58,12 @@ auto near(double actual, double expected) -> bool { return std::abs(actual - exp
 auto reference(SpawnableHost& host, const SpawnableScope& scope, const draw::Draw& draw) -> std::map<std::uint64_t, std::vector<double>>
 {
     auto count = std::size_t{}, written = std::size_t{};
-    LIBERAFX_CHECK(host.cpuParticleCount(scope, draw.nodeId.data(), count) == Result::Ok);
+    LIBERAFX_CHECK(host.cpuParticleCount(scope, draw.systemNodeId.data(), count) == Result::Ok);
     const auto& program = *draw.renderGraph;
     const auto customs = static_cast<std::size_t>(program.customSlotCount());
     auto particles = std::vector<RenderParticle>(count);
     auto custom = std::vector<double>(count * customs + 1);
-    LIBERAFX_CHECK(host.cpuParticleReadRender(scope, draw.nodeId.data(), 0, particles.data(), count, written, custom.data(), customs) == Result::Ok);
+    LIBERAFX_CHECK(host.cpuParticleReadRender(scope, draw.systemNodeId.data(), 0, particles.data(), count, written, custom.data(), customs) == Result::Ok);
     double matrix[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     const double view[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     for (auto row = 0u; draw.drawMatrix && row < 4; ++row)

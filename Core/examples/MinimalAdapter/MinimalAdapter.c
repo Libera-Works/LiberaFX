@@ -336,10 +336,10 @@ static void logDraws(const Adapter* adapter, uint32_t frame)
             uint32_t count = 0;
             if (draw->kind > LIBERA_DRAW_METABALL && draw->kind != LIBERA_DRAW_DECAL) continue; /* particle draws only */
             if (scope->root)
-                libera_spawnable_host_cpu_particle_count(adapter->host, draw->nodeId, &count);
+                libera_spawnable_host_cpu_particle_count(adapter->host, draw->systemNodeId, &count);
             else
                 libera_spawnable_host_scoped_cpu_particle_count(adapter->host, scope->container, scope->instance,
-                    draw->nodeId, &count);
+                    draw->systemNodeId, &count);
             shortId(draw->nodeId, id);
             printf(" %s=%u", id, count);
         }
@@ -376,7 +376,7 @@ static int evaluateForCameras(const Adapter* adapter, const Scope* scope, uint32
     values = (double*)calloc((size_t)256 * stride, sizeof(double));
     /* The particles are read once, whatever the number of cameras. */
     if (custom && values && libera_spawnable_host_scoped_cpu_particle_read_render(adapter->host,
-            scope->root ? root : scope->container, scope->root ? 0 : scope->instance, draw->nodeId, 0, particles, 256, &count,
+            scope->root ? root : scope->container, scope->root ? 0 : scope->instance, draw->systemNodeId, 0, particles, 256, &count,
             slots ? custom : NULL, slots) == LIBERA_OK &&
         libera_render_graph_set_context(graph, identity, draw->drawScale) == LIBERA_OK) {
         ok = 1;

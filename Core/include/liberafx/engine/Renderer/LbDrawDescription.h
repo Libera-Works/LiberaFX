@@ -264,7 +264,10 @@ struct CpuSpriteGpuProgram final {
 
 struct Draw final {
     Kind kind = Kind::Sprite;
-    Id nodeId{};
+    Id nodeId{}; // the renderer's card (or the scene node): its own in every draw
+    // The CPU Particle or Direct Draw whose particles this draw shows (the id of cpuParticleCount and the particle reads).
+    // Several renderers of one system share it. Zeros for a ribbon (its source is in ribbon) and a scene node.
+    Id systemNodeId{};
     Target target;
     Bounds bounds;
     // Sprite: the material ("builtin:default-sprite-alpha", blended as alpha; only a material adds, #342;

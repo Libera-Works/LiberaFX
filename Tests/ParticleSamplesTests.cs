@@ -1,5 +1,6 @@
 using System.Text.Json;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Preview;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Samples;
 using LiberaFx.Converter.Cpu;
@@ -37,6 +38,9 @@ internal static class ParticleSamplesTests
             var package = SpawnableGroupPackage.Compile(graph);
             var bytes = SpawnableGroupPackageBinary.Serialize(package);
             if (bytes.Length == 0) throw new InvalidOperationException(name + " did not compile.");
+            // Core describes every draw as the engines do; a package that it refuses plays nowhere (#420).
+            try { _ = MaterialMergeReport.Read(package, PreviewNativeLibrary.ResolveLibraryPath(), new Dictionary<Guid, string>()); }
+            catch (InvalidOperationException error) { throw new InvalidOperationException($"{name}: no engine can play it: {error.Message}", error); }
             if (name is "CpuGlowTrails" or "ReferenceTrail")
             {
                 // #149: a length-limited trail with world-pinned UVs.

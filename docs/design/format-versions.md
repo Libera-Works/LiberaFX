@@ -82,6 +82,9 @@ All of these follow the same rule.
   export the package again. A material stores `blend` as a name (`alpha`, `additive`, `opaque`, `masked`), and the
   material block (PFX1) as a number in header word 4 (0 to 3); larger numbers are refused. Word 7 is the cutoff of a masked
   material, 0 to 1, and 0 for every other blend (#343); the project saves it when it is masked or not the default 0.5.
+- **CPU draws (#420)** in the render configuration name two ids: `nodeId` is the renderer's card, `systemNodeId` the CPU Particle or
+  Direct Draw. Before, `nodeId` was the system, and a system with two renderers could not be played. A package without
+  `systemNodeId` is refused: export it again. Projects did not change.
 - **Topology settings** name their feature with `kind`; the version does not encode it.
 - **Render configuration** carries `renderView` per scope (absent = `Game`; #127).
 - **Constraint Shapes (#193)** are cards of their own (`CpuParticleConstraintShape`, `PointSetConstraintShape`) or entries of a

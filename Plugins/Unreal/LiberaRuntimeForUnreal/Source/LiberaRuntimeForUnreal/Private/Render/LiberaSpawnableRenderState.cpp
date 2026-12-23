@@ -544,7 +544,7 @@ void FLiberaSpawnableRenderState::GetNativeDraws(TArray<FLiberaNativeDrawInfo>& 
             for (const auto& transform : batch.ModelFrame ? gpuTransforms : batch.Transforms)
             {
                 auto& draw = draws.AddDefaulted_GetRef();
-                draw.DrawId = definition.Id;
+                draw.DrawId = definition.SystemId;
                 draw.ContainerId = instance->Container;
                 draw.InstanceId = instance->Id;
                 draw.Mesh = batch.ModelMesh.Get();

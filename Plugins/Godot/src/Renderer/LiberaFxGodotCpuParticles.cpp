@@ -485,7 +485,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         return Result::InvalidBinary;
     }
     auto count = std::size_t{};
-    auto result = host.cpuParticleCount(scope, draw.nodeId.data(), count);
+    auto result = host.cpuParticleCount(scope, draw.systemNodeId.data(), count);
     if (result != Result::Ok) {
         return result;
     }
@@ -583,7 +583,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
     {
         const auto chunk = std::min(std::size_t{256}, sourceCount - first);
         std::size_t written = 0;
-        result = host.cpuParticleReadRender(scope, draw.nodeId.data(), first, renderable.renderParticles.data() + first, chunk,
+        result = host.cpuParticleReadRender(scope, draw.systemNodeId.data(), first, renderable.renderParticles.data() + first, chunk,
             written, customStride ? renderable.renderCustom.data() + first * customStride : nullptr, customStride);
         if (result != Result::Ok || written != chunk)
         {
@@ -591,7 +591,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         }
         if (!draw.model && !draw.proceduralMaterial.empty())
         {
-            result = host.cpuParticleReadMaterial(scope, draw.nodeId.data(), first, materialBatch.data(), materialBatch.size(), written,
+            result = host.cpuParticleReadMaterial(scope, draw.systemNodeId.data(), first, materialBatch.data(), materialBatch.size(), written,
                 draw.materialCustomSlots.empty() ? nullptr : draw.materialCustomSlots.data());
             if (result != Result::Ok || written != chunk)
             {
@@ -611,7 +611,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
             }
             if (extraCount)
             {
-                result = host.cpuParticleReadMaterialCustom(scope, draw.nodeId.data(), first, draw.materialCustomSlots.data() + 16,
+                result = host.cpuParticleReadMaterialCustom(scope, draw.systemNodeId.data(), first, draw.materialCustomSlots.data() + 16,
                     extraCount, renderable.particleExtraBatch.data(), 256, written);
                 if (result != Result::Ok || written != chunk) return result == Result::Ok ? Result::InvalidBinary : result;
                 std::memcpy(renderable.particleExtraBytes.ptrw() + first * extraCount * sizeof(float),

@@ -75,7 +75,7 @@ func run() -> void:
 		return
 	if not check(surface["material"] == "ShaderMaterial", "The default CPU surface is the lit vertex-colour material"):
 		return
-	var particles: PackedFloat64Array = cpu.call("_test_read_cpu_particles", surface["node_id"])
+	var particles: PackedFloat64Array = cpu.call("_test_read_cpu_particles", surface["system_node_id"])
 	if not check(particles.size() >= 10, "The CPU system has particles"):
 		return
 	var aabb: AABB = surface["aabb"]

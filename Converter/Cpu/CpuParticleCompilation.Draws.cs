@@ -63,6 +63,13 @@ public static partial class CpuParticleCompilation
                 }
             }
         }
+        // #420: a draw goes by its renderer's card (nodeId), so one card cannot be in two systems. The editor gives every copy new ids.
+        var owners = new Dictionary<Guid, GraphNodeSnapshot>();
+        foreach (var system in systems.Select(item => item.Node))
+            foreach (var draw in system.ChildGraph!.Nodes.Where(node => CpuParticleSchema.IsRenderer(node.Kind)))
+                if (!owners.TryAdd(draw.Id, system))
+                    throw new InvalidDataException($"'{owners[draw.Id].Name}' and '{system.Name}' have the same renderer '{draw.Name}' ({draw.Id:D}). " +
+                        "Every renderer needs an id of its own: delete one of the two systems, copy the other one in the editor and paste it.");
         var flatNodes = flat.Nodes.ToDictionary(n => n.Id);
         var flatIncoming = flat.Connections.ToLookup(e => e.TargetNodeId);
         var emptyScopes = new Dictionary<Guid, IReadOnlyList<Guid>>();
@@ -91,7 +98,7 @@ public static partial class CpuParticleCompilation
                     ? CpuEmitterMatrixLowering.RowIds(system.Id, "draw") : null;
                 var metaballMaterial = RendererMaterial(system, draw, flatNodes, flatIncoming, resources, item.Scope);
                 var metaballGraph = RenderGraphCompilation.Compile(draw, resources, options);
-                return (object)new CpuParticleMetaballDescriptor(system.Id, "metaball",
+                return (object)new CpuParticleMetaballDescriptor(draw.Id, system.Id, "metaball",
                     Convert.ToBase64String(metaballGraph.Binary), metaballRows,
                     isoLevel, voxelSize, maxGridResolution)
                 {
@@ -122,7 +129,7 @@ public static partial class CpuParticleCompilation
                 if (ParticleMaterialBindings.Read(draw.Parameters).Count > 0)
                     throw new InvalidDataException(DecalRenderer.MaterialLinksUnsupported);
                 var decalGraph = RenderGraphCompilation.Compile(draw, resources, options);
-                return (object)new CpuParticleDecalDescriptor(system.Id, "decal",
+                return (object)new CpuParticleDecalDescriptor(draw.Id, system.Id, "decal",
                     Convert.ToBase64String(decalGraph.Binary), decalRows, maxAngle)
                 {
                     ViewDependent = (uint)ViewDependenceRules.Of(decalGraph.Inputs),
@@ -145,7 +152,7 @@ public static partial class CpuParticleCompilation
                 var lightRows = flat.Connections.Any(e => e.TargetNodeId == system.Id && e.TargetPortId == "drawMatrix")
                     ? CpuEmitterMatrixLowering.RowIds(system.Id, "draw") : null;
                 var lightGraph = RenderGraphCompilation.Compile(draw, resources, options);
-                return (object)new CpuParticleLightDescriptor(system.Id, "light",
+                return (object)new CpuParticleLightDescriptor(draw.Id, system.Id, "light",
                     Convert.ToBase64String(lightGraph.Binary), lightRows, lightType, maxLights)
                 {
                     ViewDependent = (uint)ViewDependenceRules.Of(lightGraph.Inputs),
@@ -194,7 +201,7 @@ public static partial class CpuParticleCompilation
                 ViewDependenceRules.RequireGpu("Model Renderer", draw.Name, ViewDependenceRules.Of(modelGraph.Inputs, ParticleSort.Resolve(draw)),
                     proceduralModel is not null ? "Unity and Godot place a Procedural Model on the CPU"
                         : modelGpuGraph is null ? modelGpuFallback ?? NoGpuForm : null);
-                return (object)new CpuParticleModelDescriptor(system.Id, "model",
+                return (object)new CpuParticleModelDescriptor(draw.Id, system.Id, "model",
                     Convert.ToBase64String(modelGraph.Binary), modelRows, payload)
                 {
                     ViewDependent = (uint)ViewDependenceRules.Of(modelGraph.Inputs, ParticleSort.Resolve(draw)),
@@ -245,7 +252,7 @@ public static partial class CpuParticleCompilation
             ViewDependenceRules.RequireGpu("Sprite Renderer", draw.Name, ViewDependenceRules.Of(renderGraph.Inputs, ParticleSort.Resolve(draw)),
                 gpuRenderGraph is null ? gpuRenderFallback ?? NoGpuForm : null);
             return (object)new CpuParticleDrawDescriptor(
-                system.Id, path, scale, Convert.ToBase64String(renderGraph.Binary), rows,
+                draw.Id, system.Id, path, scale, Convert.ToBase64String(renderGraph.Binary), rows,
                 spriteAnimation,
                 proceduralTexture,
                 proceduralMaterial,
@@ -272,6 +279,7 @@ public static partial class CpuParticleCompilation
 
     private sealed record CpuParticleModelDescriptor(
         [property: JsonPropertyName("nodeId")] Guid NodeId,
+        [property: JsonPropertyName("systemNodeId")] Guid SystemNodeId,
         [property: JsonPropertyName("kind")] string Kind,
         [property: JsonPropertyName("renderGraph")] string RenderGraph,
         [property: JsonPropertyName("drawMatrixRowNodeIds")] Guid[]? DrawMatrixRowNodeIds,
@@ -316,6 +324,7 @@ public static partial class CpuParticleCompilation
     /// <summary>#171 a Decal Renderer (docs/site/decal-renderer.md): its Render Graph places a box per particle.</summary>
     private sealed record CpuParticleDecalDescriptor(
         [property: JsonPropertyName("nodeId")] Guid NodeId,
+        [property: JsonPropertyName("systemNodeId")] Guid SystemNodeId,
         [property: JsonPropertyName("kind")] string Kind,
         [property: JsonPropertyName("renderGraph")] string RenderGraph,
         [property: JsonPropertyName("drawMatrixRowNodeIds")] Guid[]? DrawMatrixRowNodeIds,
@@ -336,6 +345,7 @@ public static partial class CpuParticleCompilation
     /// <summary>#150 a Light Renderer (docs/site/light-renderer.md): its Render Graph gives each particle's light.</summary>
     private sealed record CpuParticleLightDescriptor(
         [property: JsonPropertyName("nodeId")] Guid NodeId,
+        [property: JsonPropertyName("systemNodeId")] Guid SystemNodeId,
         [property: JsonPropertyName("kind")] string Kind,
         [property: JsonPropertyName("renderGraph")] string RenderGraph,
         [property: JsonPropertyName("drawMatrixRowNodeIds")] Guid[]? DrawMatrixRowNodeIds,
@@ -349,6 +359,7 @@ public static partial class CpuParticleCompilation
 
     private sealed record CpuParticleMetaballDescriptor(
         [property: JsonPropertyName("nodeId")] Guid NodeId,
+        [property: JsonPropertyName("systemNodeId")] Guid SystemNodeId,
         [property: JsonPropertyName("kind")] string Kind,
         [property: JsonPropertyName("renderGraph")] string RenderGraph,
         [property: JsonPropertyName("drawMatrixRowNodeIds")] Guid[]? DrawMatrixRowNodeIds,
@@ -461,6 +472,7 @@ public static partial class CpuParticleCompilation
 
     private sealed record CpuParticleDrawDescriptor(
         [property: JsonPropertyName("nodeId")] Guid NodeId,
+        [property: JsonPropertyName("systemNodeId")] Guid SystemNodeId,
         [property: JsonPropertyName("material")] string Material,
         [property: JsonPropertyName("drawScale")] double DrawScale,
         [property: JsonPropertyName("renderGraph")] string RenderGraph,

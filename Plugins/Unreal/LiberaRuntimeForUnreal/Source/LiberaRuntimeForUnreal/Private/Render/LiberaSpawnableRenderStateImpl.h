@@ -346,7 +346,8 @@ struct FCpuParticleDraw
     liberafx::draw::SoftParticles Soft;
     FDraw SpriteMaterial;
     TArray<FGuid> DrawRows;
-    FGuid Id;
+    FGuid Id;       // the renderer's card: visibility, generated textures
+    FGuid SystemId; // whose particles it draws (the particle count and reads); other renderers may share it
     float DrawScale = 1;
     // #168 Sprite / Model: the per-particle draw order (liberafx/engine/Particles/LbParticleSort.h).
     liberafx::ParticleSortMode SortMode = liberafx::ParticleSortMode::None;

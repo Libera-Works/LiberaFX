@@ -135,6 +135,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw(
     full.structSize = sizeof(full);
     full.kind = static_cast<std::uint32_t>(draw->kind);
     std::memcpy(full.nodeId, draw->nodeId.data(), 16);
+    std::memcpy(full.systemNodeId, draw->systemNodeId.data(), 16);
     full.flags = (draw->drawMatrix ? LIBERA_DRAW_HAS_DRAW_MATRIX : 0u) |
         (draw->spriteAnimation ? LIBERA_DRAW_HAS_SPRITE_ANIMATION : 0u) |
         (draw->proceduralTexture ? LIBERA_DRAW_HAS_PROCEDURAL_TEXTURE : 0u) |

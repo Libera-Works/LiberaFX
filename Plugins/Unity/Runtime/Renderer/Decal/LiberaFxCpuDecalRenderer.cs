@@ -49,7 +49,7 @@ namespace LiberaFx.Unity
         internal void Update(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId)
         {
             if (disposed || !parent) throw new ObjectDisposedException(nameof(LiberaFxCpuDecalRenderer));
-            var result = host.CpuParticleCount(containerId, instanceId, definition.nodeIdBytes, out var count);
+            var result = host.CpuParticleCount(containerId, instanceId, definition.systemIdBytes, out var count);
             if (result != NativeResult.Ok)
                 throw new InvalidOperationException("Could not read CPU particle count for " + definition.nodeId + ": " + result);
             if (count > 65536)
@@ -71,7 +71,7 @@ namespace LiberaFx.Unity
                 for (var first = 0; first < total; first += 256)
                 {
                     var chunk = Math.Min(256, total - first);
-                    result = host.CpuParticleReadRender(containerId, instanceId, definition.nodeIdBytes, (uint)first,
+                    result = host.CpuParticleReadRender(containerId, instanceId, definition.systemIdBytes, (uint)first,
                         renderParticles, first, chunk, renderCustom, (uint)customStride, out var written);
                     if (result != NativeResult.Ok || written != chunk)
                         throw new InvalidOperationException("Could not read CPU particle Render Graph inputs: " + result);

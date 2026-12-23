@@ -96,7 +96,8 @@ namespace LiberaFx.Unity
         // Inspection (ILiberaFxDrawInspection): the first live particle's transform and every live submission.
         private Matrix4x4 firstLocal = Matrix4x4.identity;
         private readonly List<LiberaFxRenderSubmission> liveSubmissions = new List<LiberaFxRenderSubmission>();
-        public string nodeId => definition.nodeId;
+        // A draw is looked up by its Direct Draw or CPU Particle. With several Model Renderers in one, the first answers.
+        public string nodeId => definition.systemId;
         public Matrix4x4 worldMatrix { get; private set; } = Matrix4x4.identity;
         public Vector3 LocalPosition => firstLocal.GetColumn(3);
         public Vector3 LocalScale => new Vector3(firstLocal.GetColumn(0).magnitude, firstLocal.GetColumn(1).magnitude,
@@ -126,14 +127,14 @@ namespace LiberaFx.Unity
                 renderParticles = ParticleSource.renderParticles;
                 renderCustom = ParticleSource.renderCustom;
             }
-            else LiberaFxCpuParticleRenderInstance.ReadParticles(host, containerId, instanceId, definition.nodeIdBytes, total,
+            else LiberaFxCpuParticleRenderInstance.ReadParticles(host, containerId, instanceId, definition.systemIdBytes, total,
                 ref renderParticles, ref renderCustom, customStride);
         }
 
         internal void Update(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId)
         {
             if (disposed || !parent) throw new ObjectDisposedException(nameof(LiberaFxCpuModelRenderer));
-            var result = host.CpuParticleCount(containerId, instanceId, definition.nodeIdBytes, out var count);
+            var result = host.CpuParticleCount(containerId, instanceId, definition.systemIdBytes, out var count);
             if (result != NativeResult.Ok)
                 throw new InvalidOperationException("Could not read CPU particle count for " + definition.nodeId + ": " + result);
             if (count > 1000000)

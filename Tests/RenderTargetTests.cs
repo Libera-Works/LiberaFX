@@ -342,7 +342,7 @@ public static class RenderTargetTests
     private static void Cpu()
     {
         var render = Render(CpuSample(out var system));
-        var item = render.GetProperty("cpuParticles").EnumerateArray().Single(entry => entry.GetProperty("nodeId").GetGuid() == system.Id);
+        var item = render.GetProperty("cpuParticles").EnumerateArray().Single(entry => entry.GetProperty("systemNodeId").GetGuid() == system.Id);
         RequireTarget(item, Slot, "A CPU sprite under the Distortion target");
         Require(render.GetProperty(RenderTargetCompilation.SlotsProperty).EnumerateArray().Select(e => e.GetString()).SequenceEqual([Slot]),
             "The package lists the slot names its renderers use.");
@@ -358,7 +358,7 @@ public static class RenderTargetTests
         var graph = DirectSample(out var draw);
         CpuParticleSchema.ValidateContext(graph);
         var render = Render(graph);
-        var item = render.GetProperty("cpuParticles").EnumerateArray().Single(entry => entry.GetProperty("nodeId").GetGuid() == draw.Id);
+        var item = render.GetProperty("cpuParticles").EnumerateArray().Single(entry => entry.GetProperty("systemNodeId").GetGuid() == draw.Id);
         RequireTarget(item, Slot, "A Direct Draw sprite under the Distortion target");
         Require(render.GetProperty(RenderTargetCompilation.SlotsProperty)[0].GetString() == Slot, "Direct Draw lists its slot.");
         RequireTarget(Render(DirectSample(out _, null)).GetProperty("cpuParticles")[0], null, "A default Direct Draw sprite");
@@ -387,7 +387,7 @@ public static class RenderTargetTests
             Nodes = cpu.Nodes.Select(node => node.Id != system.Id ? node : node with { ChildGraph = Targeted(node.ChildGraph!, Slot) }).ToArray()
         };
         var render = Render(cpu);
-        var item = render.GetProperty("cpuParticles").EnumerateArray().Single(entry => entry.GetProperty("nodeId").GetGuid() == system.Id);
+        var item = render.GetProperty("cpuParticles").EnumerateArray().Single(entry => entry.GetProperty("systemNodeId").GetGuid() == system.Id);
         Require(item.GetProperty("kind").GetString() == "metaball", "The CPU metaball payload keeps its kind under a slot.");
         RequireTarget(item, Slot, "A CPU metaball under the Distortion target");
         Require(render.GetProperty(RenderTargetCompilation.SlotsProperty)[0].GetString() == Slot, "A CPU metaball lists its slot.");
@@ -424,7 +424,7 @@ public static class RenderTargetTests
         };
         var render = Render(new GraphSnapshot([bare], []) { AutoDestroyWhenIdle = false });
         Require(!render.TryGetProperty(RenderTargetCompilation.SlotsProperty, out _) &&
-            (!render.TryGetProperty("cpuParticles", out var draws) || draws.EnumerateArray().All(entry => !entry.TryGetProperty("target", out _) || entry.GetProperty("nodeId").GetGuid() != bare.Id)),
+            (!render.TryGetProperty("cpuParticles", out var draws) || draws.EnumerateArray().All(entry => !entry.TryGetProperty("target", out _) || entry.GetProperty("systemNodeId").GetGuid() != bare.Id)),
             "A CPU particle without renderers compiles and draws nothing: " + render.GetRawText());
 
         GpuSample(out var gpu);

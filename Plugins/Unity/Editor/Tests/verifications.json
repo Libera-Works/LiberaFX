@@ -172,6 +172,15 @@
       "timeoutSeconds": 600,
       "$comment": "#180 Effect node: two Effect nodes sharing one template body spawn, draw on their own sides and end by themselves (Stop notices, root finished)."
     },
+    "LiberaFx.Unity.Editor.LiberaManyRenderersVerification.Run": {
+      "pipelines": ["urp"],
+      "env": {
+        "LIBERAFX_EFFECT_NODE_FIXTURES": "{fixtures}/effect-node"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "$comment": "#420: two sprites, and a sprite and a model, in one CPU Particle: every renderer draws in its own colour and size; Stop leaves nothing. Needs URP."
+    },
     "LiberaFx.Unity.Editor.LiberaScopeDrawsVerification.Run": {
       "pipelines": ["urp"],
       "env": {
