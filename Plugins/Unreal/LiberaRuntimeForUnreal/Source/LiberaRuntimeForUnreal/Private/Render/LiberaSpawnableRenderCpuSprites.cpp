@@ -472,6 +472,8 @@ bool FLiberaSpawnableRenderState::FImpl::DescribeCpuSprite(const liberafx::Spawn
         draw.sizeScale = system.DrawScale;
         draw.lengthScale = FMath::Max(LargestAxis(lanes), LargestAxis(draw.rows));
     }
+    // Its own row in a trace: these arrays go to the render thread with the frame, so each frame allocates them again.
+    TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuSprite_Allocate);
     out.Materials.Reset();
     out.Extras.Reset();
     out.MaterialBytes.Reset();

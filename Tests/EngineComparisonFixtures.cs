@@ -8,7 +8,8 @@ using LiberaFx.Services.Samples;
 // (Tools/Benchmarks/Unity, Tools/Benchmarks/Unreal). Every package is the bundled CpuFountain sample graph;
 // the simulation variants only change the container's rate and capacity, so the benchmark is the sample.
 //   engine-fountain-visual.lfxp      the sample as shipped
-//   engine-fountain-sim-1/10/1k/10k  the same graph emitting for ~1 / 10 / 1,000 / 10,000 live particles
+//   engine-fountain-sim-1/8/10/32/64/128/1k/10k  the same graph emitting for about that many live particles
+//                                    (8 to 128, #394: from which size on preparing the particles of all effects together pays)
 //   engine-fountain-points-<N>x<1|1k>  #256: ONE effect drawing N fountains at the N points of the shared name
 //                                    LiberaComparison/Fountains (External Points, From = Shared name), each emitting
 //                                    for ~1 or ~1,000 live particles: the point-passing column of the scaling comparison
@@ -62,7 +63,7 @@ internal static class EngineComparisonFixtures
         File.WriteAllText(Path.Combine(directory, "engine-fountain-spec.json"), spec.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         File.WriteAllBytes(Path.Combine(directory, "engine-fountain-visual.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
-        foreach (var (label, live) in new[] { ("1", 1), ("10", 10), ("1k", 1000), ("10k", 10000) })
+        foreach (var (label, live) in new[] { ("1", 1), ("8", 8), ("10", 10), ("32", 32), ("64", 64), ("128", 128), ("1k", 1000), ("10k", 10000) })
         {
             var variant = graph with { Nodes = graph.Nodes.Select(node => node.Id != container.Id ? node : node with { Parameters =
             [
