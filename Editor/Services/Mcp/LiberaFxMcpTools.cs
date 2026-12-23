@@ -141,6 +141,15 @@ public sealed partial class LiberaFxMcpTools
             return EncodeGraph(graph.CreateCurrentSnapshot()).ToJsonString(JsonOptions);
         });
 
+    // #398: the package goes to a game, so Core loads it once, as in every export.
+    private static byte[] Checked(SpawnableGroupPackage package)
+    {
+        var bytes = SpawnableGroupPackageBinary.Serialize(package);
+        try { Services.Native.PackageLoadCheck.Require(bytes, "The current graph", "the game"); }
+        catch (Services.Native.PackageRefusedException refused) { throw new McpException(refused.Message); }
+        return bytes;
+    }
+
     [McpServerTool(Name = "libera_graph_compile", ReadOnly = true, OpenWorld = false)]
     [Description("Compile the current graph to an LFXP effect package. gameIoPorts lists the named Game I/O ports (nodes in the root, a Graph Group or a Spawnable Group; one name is one port. In a Spawnable Group inputs reach every running instance, an Output Signal sends one event per instance that fires, and an Output Property has the value of the youngest running instance); a signal with a Value Type (valueType on Input/Output Signal and Instance Input/Output Signal: Float, Vector2-4, Color, Matrix, World Position) is followed by its value port with the same name and isSignalValue true. An Output Signal with a place of its own (its Position input is wired, or it is in a Spawnable Group with a wired Instance Matrix) is followed by one more port of that name, signalPosition Always or Travelling; every other event has the effect's place. The game fires such a signal with exactly that many values; each firing keeps its own value. An effect accepts 256 valued firings a frame unless the platform profile's signalValuesPerFrame (1-65536) sets another limit; one more returns QueueRejected and is counted (counter signalValueRejects). Launchers (#257: place once, emit through valued signals into Spawnable Groups) need autoDestroyWhenIdle false, else the effect ends when nothing is alive; for hundreds of game objects a frame send points (External Points) instead; see docs emit-without-new-effects.")]
     public static async Task<string> CompileGraph(ActiveGraphProvider activeGraph)
@@ -149,11 +158,12 @@ public sealed partial class LiberaFxMcpTools
         try
         {
             var package = SpawnableGroupPackage.Compile(snapshot, options: options);
+            var bytes = Checked(package);
             return JsonSerializer.Serialize(new
             {
                 format = "LFXP", version = package.Version, byteOrder = "little-endian",
                 gameIoPorts = package.GameIoPorts, globalGameIo = package.GlobalGameIo,
-                packageBase64 = Convert.ToBase64String(SpawnableGroupPackageBinary.Serialize(package))
+                packageBase64 = Convert.ToBase64String(bytes)
             }, JsonOptions);
         }
         catch (InvalidDataException ex) { throw new McpException(ex.Message); }
@@ -194,11 +204,12 @@ public sealed partial class LiberaFxMcpTools
         try
         {
             var package = SpawnableGroupPackage.Compile(snapshot, options: options);
+            var bytes = Checked(package);
             return JsonSerializer.Serialize(new
             {
                 format = "LFXP",
                 version = package.Version,
-                packageBase64 = Convert.ToBase64String(SpawnableGroupPackageBinary.Serialize(package)),
+                packageBase64 = Convert.ToBase64String(bytes),
                 signalPassthroughTypeId = SpawnableGroupPackage.SignalPassthroughTypeId,
                 package.AutoDestroyWhenIdle,
                 package.FixedStepRate,

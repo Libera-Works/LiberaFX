@@ -141,6 +141,7 @@ public sealed partial class MainViewModel
             // #97: one package per target engine, Name.<engine>.lfxp, from the assets recorded for each engine.
             var baseName = EnginePackageExport.BaseName(document.FileName);
             var packages = EnginePackageExport.Compile(snapshot, baseName, ConnectedEngineProject);
+            if (Services.Native.PackageLoadCheck.TakeNote() is { } notChecked) Log.Add("Export", notChecked);
             file = await _storageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 Title = LocalizationService.Shared.Get("Messages.ExportBinaryTitle"),
@@ -194,11 +195,16 @@ public sealed partial class MainViewModel
         catch (Exception ex) when (IsFileOperationException(ex) ||
                                    ex is InvalidDataException or InvalidOperationException or ArgumentException)
         {
-            SetExportFailedStatus(exported, ex.Message);
+            SetExportFailedStatus(exported, DescribeExportError(ex));
         }
         catch (OperationCanceledException) { } // the user cancelled the export
         finally { file?.Dispose(); }
     }
+
+    // #398: a package that Core refuses is told in the editor's language.
+    internal static string DescribeExportError(Exception error) => error is Services.Native.PackageRefusedException refused
+        ? LocalizationService.Shared.Get(refused.Unsupported ? "Messages.Error.PackageUnsupported" : "Messages.Error.PackageInvalid", refused.Effect, refused.Engine)
+        : error.Message;
 
     // #97: the project a connected engine reports, used when assets are recorded for several of its projects.
     internal EngineProjectIdentity? ConnectedEngineProject(string engine) =>

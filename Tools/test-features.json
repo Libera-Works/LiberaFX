@@ -4979,6 +4979,8 @@
         "Editor/Services/Preview/PreviewListener.cs",
         "Editor/Services/Preview/PreviewNativeLibrary.cs",
         "Editor/Services/Native/CoreLibrary.cs",
+        "Editor/Services/Native/PackageLoadCheck.cs",
+        "Tests/PackageLoadCheckTests.cs",
         "Editor/Services/Preview/PreviewProtocol.cs",
         "Editor/Services/Preview/BindingsPackagePreviewSender.cs",
         "Editor/Services/Preview/ViewerDiscovery.cs",

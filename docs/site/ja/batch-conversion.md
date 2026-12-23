@@ -16,6 +16,10 @@ CPU／GPU パーティクル、Fluid 2D・Fluid 3D、World Field やトポロジ
 プロシージャルリソース、レンダラーが対象です。コンバーターとエンジン SDK は同じビルドを使ってください。
 エディターと同じく、対象エンジンごとにパッケージを書き出します（`Spark.unreal.lfxp`・`Spark.unity.lfxp`・
 `Spark.godot.lfxp`）。各エンジン用に設定したエンジンアセットが入ります（[エンジンごとのリソース](production-workflow.md#engine-resources)）。
+エディターもコンバーターも、パッケージを書き出す前にランタイムで一度読み込みます。ランタイムが受け付けない
+パッケージは書き出さず、エフェクト名を付けて知らせます。前からあるファイルはそのまま残ります。ネイティブの
+LIBERA FX ライブラリがない環境では、この確認をせずに書き出し、そのことを一度だけ知らせます（形状や Point Set を
+使うエフェクトは、変換そのものにこのライブラリが要ります）。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>

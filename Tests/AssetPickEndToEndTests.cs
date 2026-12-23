@@ -15,6 +15,7 @@ using LiberaFx.Services.Assets;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Project;
+using LiberaFx.Services.Settings;
 using LiberaFx.Models.Commands;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
@@ -136,6 +137,19 @@ internal static class AssetPickEndToEndTests
             Require(SpawnableGroupPackageBinary.Deserialize(bytes).TargetEngine == "Godot", "The package does not name Godot.");
             Require(Encoding.UTF8.GetString(bytes).Contains(MeshPath, StringComparison.Ordinal),
                 "The Godot package does not carry the picked model.");
+
+            // #398: a package that Core refuses is not written; the file from before stays, and the status says why.
+            var folder = Path.GetDirectoryName(file)!;
+            var files = Directory.GetFiles(folder).Order().ToArray();
+            LiberaFx.Services.Native.PackageLoadCheck.Loader = _ => 2;
+            try { await main.ExportVfxAsync(); }
+            finally { LiberaFx.Services.Native.PackageLoadCheck.Loader = null; }
+            var kept = await File.ReadAllBytesAsync(file, stop.Token);
+            Require(bytes.SequenceEqual(kept) &&
+                files.SequenceEqual(Directory.GetFiles(folder).Order()), "A refused export leaves the file from before, and no other.");
+            var name = EnginePackageExport.BaseName(main.ActiveDocument!.FileName);
+            Require(main.FileStatus.Contains(LocalizationService.Shared.Get("Messages.Error.PackageInvalid", name, "Godot"), StringComparison.Ordinal),
+                "The status names the effect and the reason: " + main.FileStatus);
         }
         finally
         {

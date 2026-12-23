@@ -33,6 +33,10 @@ public static class CustomNodeCompilationTests
                 scaleProgram.CustomInstructions[0].Inputs.Length == 2 &&
                 scaleProgram.CustomInstructions[0].Inputs.All(input => input.SourceIndex >= 0),
             "Typed custom inputs must compile to indexed dependencies.");
+        // #398: the C++ of a project's node is in the game only. The load check of an export does not take that for a fault.
+        var scalePackage = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(scaleGraph));
+        Require(LiberaFx.Services.Native.PackageLoadCheck.Load(scalePackage) is 12 && LiberaFx.Services.Native.PackageLoadCheck.Refusal(scalePackage) is null,
+            "A package with a node that only the game has is not refused.");
 
         var signalGraph = JsonSerializer.Deserialize<GraphSnapshot>(
             File.ReadAllText(Path.Combine(exampleDirectory, "..", "Graphs", "CustomSignalGraph.json")), options)!;

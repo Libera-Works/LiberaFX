@@ -198,6 +198,8 @@
   "Messages.History.DeleteCurveKey": "F-Curve キーを削除",
   "Messages.History.EditCurveKey": "F-Curve キーを編集",
   "Messages.Error.ExportNeedsFolder": "複数エンジン分のパッケージを保存するには、このコンピューター上のフォルダーを選んでください。",
+  "Messages.Error.PackageInvalid": "「{0}」を {1} 用に書き出しませんでした。ランタイムがこのパッケージを読み込めません（中身が正しくありません）。エフェクトではなく LIBERA FX の不具合です。プロジェクトファイルを添えて報告してください。",
+  "Messages.Error.PackageUnsupported": "「{0}」を {1} 用に書き出しませんでした。ランタイムがこのパッケージを読み込めません（ランタイムの知らないバージョンか内容が入っています）。エフェクトではなく LIBERA FX の不具合です。プロジェクトファイルを添えて報告してください。",
   "Messages.ProjectDependencyIssue": "{0}：{1}",
   "Messages.EngineMeshBasisMismatch": "{0} がメッシュ {1} を、エンジン定義の座標の基準（{3}）と違う基準（{2}）で送りました。メッシュはエンジンが送った基準で表示します。アダプターかエンジン定義を直してください。",
   "Messages.ProjectUnknownNodes": "{0}：定義が見つからない不明なノードが {1} 個あります。ノードは残ります。定義を入れるか差し替えるまで書き出せません。",

@@ -87,6 +87,7 @@
     <Compile Include="..\..\Editor\Models\Graph\FCurveLut.cs" Link="Models\FCurveLut.cs" />
     <Compile Include="..\..\Editor\Models\Graph\CoreCurve.cs" Link="Models\CoreCurve.cs" />
     <Compile Include="..\..\Editor\Services\Native\CoreLibrary.cs" Link="Services\CoreLibrary.cs" />
+    <Compile Include="..\..\Editor\Services\Native\PackageLoadCheck.cs" Link="Services\PackageLoadCheck.cs" />
     <Compile Include="..\..\Editor\Services\Preview\PreviewNativeLibrary.cs" Link="Services\PreviewNativeLibrary.cs" />
     <Compile Include="..\..\Editor\Services\Procedural\ProceduralMeshPreview.cs" Link="Services\ProceduralMeshPreview.cs" />
     <Compile Include="..\..\Editor\Services\PointSets\ShapeMeasure.cs" Link="Services\ShapeMeasure.cs" />

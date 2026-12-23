@@ -1,4 +1,5 @@
 using LiberaFx.Services.Assets;
+using LiberaFx.Services.Native;
 using LiberaFx.Services.Project;
 using LiberaFx.Services.Settings;
 using LiberaFx.Converter.Gpu;
@@ -348,6 +349,7 @@ internal static class Converter
                 var bundle = output.EndsWith(EffectBundle.FileExtension, StringComparison.OrdinalIgnoreCase);
                 var outputs = EnginePackageExport.Compile(graph,
                     EnginePackageExport.BaseName(bundle ? Path.ChangeExtension(output, EffectBinary.FileExtension) : output));
+                if (PackageLoadCheck.TakeNote() is { } notChecked) Console.Error.WriteLine(notChecked);
                 var folder = Path.GetDirectoryName(output)!;
                 Directory.CreateDirectory(folder);
                 foreach (var package in outputs)
@@ -394,6 +396,11 @@ internal static class Converter
             bytes = output.EndsWith(EffectBinary.FileExtension, StringComparison.OrdinalIgnoreCase)
                 ? ResourceIdentityExport.CompileMappedBinary(graph, map, export.Project, probe)
                 : ResourceIdentityExport.CreateManifest(graph, map, export.Project, probe);
+            if (output.EndsWith(EffectBinary.FileExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                PackageLoadCheck.Require(bytes, Path.GetFileNameWithoutExtension(output), export.Project.Engine);
+                if (PackageLoadCheck.TakeNote() is { } notChecked) Console.Error.WriteLine(notChecked);
+            }
             var directory = Path.GetDirectoryName(output)!;
             Directory.CreateDirectory(directory);
             if (!force && File.Exists(output)) throw new IOException($"Output already exists: {output}");

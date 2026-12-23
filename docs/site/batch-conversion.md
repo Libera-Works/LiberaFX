@@ -19,6 +19,11 @@ Use matching converter and engine SDK builds. Like the editor, it writes one
 package per target engine (`Spark.unreal.lfxp`, `Spark.unity.lfxp`,
 `Spark.godot.lfxp`), with the engine assets set for each engine (see
 [Engine resources per engine](production-workflow.md#engine-resources)).
+Before a package is written, the runtime loads it once, in the editor and in the
+converter. A package that the runtime refuses is not written, and the message
+names the effect; a file that was there before stays. On a computer without the
+native LIBERA FX library the export goes on without this check and says so once
+(an effect with shapes or Point Sets needs the library to be converted).
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>

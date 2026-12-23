@@ -915,6 +915,7 @@ internal static class Program
             InitializeIsolatedUi();
             EffectBinaryTests.Run();
             EffectBinaryConverterTests.Run();
+            LiberaFx.Tests.PackageLoadCheckTests.Run();
             ResourceIdentityConverterTests.Run();
             VmIrPassTests.Run();
             return;

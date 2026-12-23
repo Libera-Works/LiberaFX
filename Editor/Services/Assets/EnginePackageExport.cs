@@ -55,7 +55,9 @@ public static class EnginePackageExport
         {
             var engine = EngineTargets.Require(id);
             var package = BuildFor(graph, engine, connectedProject?.Invoke(id));
-            return new EnginePackage(engine, FileName(baseName, engine), SpawnableGroupPackageBinary.Serialize(package))
+            var bytes = SpawnableGroupPackageBinary.Serialize(package);
+            Native.PackageLoadCheck.Require(bytes, baseName, engine.DisplayName);
+            return new EnginePackage(engine, FileName(baseName, engine), bytes)
             {
                 Libraries = SoftLibraries(package, engine)
             };
