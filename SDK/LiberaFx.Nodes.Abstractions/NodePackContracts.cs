@@ -44,8 +44,9 @@ public interface IGpuKernelBuilder
     GpuKernelStage Stage { get; }
     /// <summary>A Float constant.</summary>
     GpuValue Constant(double value);
-    /// <param name="value">One number for each component.</param>
-    GpuValue Constant(GpuType type, params double[] value);
+    /// <summary>A constant of any type, with one number for each component.</summary>
+    /// <remarks>The first number is a parameter of its own, so that <c>Constant(0)</c> is the Float constant: 0 would also be a GpuType.</remarks>
+    GpuValue Constant(GpuType type, double first, params double[] others);
     /// <summary>The numbers of a value that is a constant; null when it is known only in the game.</summary>
     IReadOnlyList<double>? ConstantOf(GpuValue value);
     /// <summary>Reads a particle attribute, for example <c>Age</c>. It must be one of the effect's.</summary>

@@ -89,8 +89,9 @@ internal sealed class NodePackCode(NodePackFile pack) : IPackRegistry
 
         public GpuKernelStage Stage => Enum.Parse<GpuKernelStage>(stage.ToString());
         public GpuValue Constant(double value) => Constant(PackType.Float, value);
-        public GpuValue Constant(PackType type, params double[] value)
+        public GpuValue Constant(PackType type, double first, params double[] others)
         {
+            double[] value = [first, .. others];
             var inside = Inside(type);
             if (value.Length != GpuOperationRegistry.Components(inside)) throw new ArgumentException($"A {type} constant needs {GpuOperationRegistry.Components(inside)} numbers, not {value.Length}.");
             if (!value.All(double.IsFinite)) throw new ArgumentException("A constant must be finite.");

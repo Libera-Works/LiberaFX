@@ -82,8 +82,8 @@ internal static partial class Program
             Check(Problem(effect) == "", Problem(effect));
             Check(Runs() == 1 && ProjectNodePacks.Usable.Count() == 4, "The code runs once");
             static string Operators(GpuProgram program) => string.Join(",", GpuCompiler.Lower(program).Kernels[0].Nodes.Select(node => $"{node.Op}:{node.Type}:{node.Attribute}{string.Join("/", node.Value)}").Order(StringComparer.Ordinal));
-            var hand = WithWrite(One(C("x", GpuType.Float, 0.25), C("n", GpuType.Float, 3), new GpuNode { Id = "age", Op = GpuOp.ReadAttribute, Type = GpuType.Float, Attribute = "Age" }, N("m0", GpuOp.Mul, "x", "age"),
-                C("c1", GpuType.Float, 2), N("m1", GpuOp.Mul, "x", "c1"), N("s1", GpuOp.Sin, "m1"), N("a1", GpuOp.Add, "m0", "s1"),
+            var hand = WithWrite(One(C("x", GpuType.Float, 0.25), C("n", GpuType.Float, 3), new GpuNode { Id = "age", Op = GpuOp.ReadAttribute, Type = GpuType.Float, Attribute = "Age" }, N("m0", GpuOp.Mul, "x", "age"), C("c0", GpuType.Float, 0), N("a0", GpuOp.Add, "c0", "m0"),
+                C("c1", GpuType.Float, 2), N("m1", GpuOp.Mul, "x", "c1"), N("s1", GpuOp.Sin, "m1"), N("a1", GpuOp.Add, "a0", "s1"),
                 C("c2", GpuType.Float, 4), N("m2", GpuOp.Mul, "x", "c2"), N("s2", GpuOp.Sin, "m2"), N("a2", GpuOp.Add, "a1", "s2")), "Rotation", "a2");
             Check(Operators(effect) == Operators(hand), $"The same nodes as by hand: {Operators(effect)} / {Operators(hand)}");
             Check(GpuCompiler.Compile(effect).RegisterKernels.Single().Instructions.SequenceEqual(GpuCompiler.Compile(effect).RegisterKernels.Single().Instructions), "The same instructions each time");

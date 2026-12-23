@@ -42,7 +42,8 @@ public sealed class StudioNodes : IGpuNodePack
                 if (Trace.Do == "type") { kernel.Replace(node, kernel.Constant(GpuType.Float2, 1, 2)); continue; }
                 if (Trace.Do == "operator") kernel.Add("libera.nodes.gpu/ReadAttribute");
                 if (Trace.Do == "itself") { kernel.Replace(node, new(node.Id, node.Type)); continue; }
-                var sum = kernel.Add("libera.nodes.gpu/Mul", node.Inputs[0], age);
+                // Constant(0), as on the page: 0 is also a GpuType, and the call must not be ambiguous.
+                var sum = kernel.Add("libera.nodes.gpu/Add", kernel.Constant(0), kernel.Add("libera.nodes.gpu/Mul", node.Inputs[0], age));
                 for (var wave = 1; wave < count[0]; wave++)
                     sum = kernel.Add("libera.nodes.gpu/Add", sum, kernel.Add("libera.nodes.gpu/Sin", kernel.Add("libera.nodes.gpu/Mul", node.Inputs[0], kernel.Constant(wave * 2))));
                 kernel.Replace(node, node.Operator.EndsWith("Soft", StringComparison.Ordinal) ? kernel.Add(node.Operator.Replace("RippleSoft", "Half"), sum) : sum);
