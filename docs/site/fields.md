@@ -89,7 +89,7 @@ Example: an explosion is a Point with a negative Strength, Time **Burst** and en
 
 Settings that do nothing for the current choice are greyed out: Half size needs Box or Capsule, Direction needs a Push other than Pull in, and Duration needs a Time other than Always.
 
-**Lingering wind.** With **Linger**, the push also fills the world's shared wind grid while the Field blows. After the Field moves on or ends, the push stays in each cell, fades over Linger seconds and spreads to the neighbouring cells. Collect Libera Fields adds this lingering push of matching tags to **Force**, on CPU and GPU particles, and Libera Field Receivers feel it too. The grid has 1 m cells, so it suits large, soft motion such as the wake of a passing car. Very large Fields do not linger.
+**Lingering wind.** With **Linger**, the push also fills the world's shared wind grid while the Field blows. After the Field moves on or ends, the push stays in each cell, fades over Linger seconds and spreads to the neighbouring cells. Collect Libera Fields adds this lingering push of matching tags to **Force**, on CPU and GPU particles, and Libera Field Receivers feel it too. The grid has 1 m cells, so it suits large, soft motion such as the wake of a passing car. Very large Fields do not linger. An effect feels the lingering wind around its place: at least 20 m to every side, and all of it when the wind with those tags fits into a box of 64 m and 65,536 cells.
 
 ## Fluids as Fields
 

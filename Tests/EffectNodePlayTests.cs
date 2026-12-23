@@ -81,10 +81,9 @@ internal static class EffectNodePlayTests
                 Compare(name, "far from a parent that is turned", Alone(Product(Away, Far)), Play(farFromOwner, Away, library));
                 // The effect in between never reads its owner, so it stands at the world origin.
                 Compare(name, "far away in a placed effect", Alone(Far), Play(nestedFar, Away, library));
-                // Both copies together: the sum of the effect alone at either place. With Fields further
-                // apart, so that a Collect of one does not reach the other's Fields, as it does for any two effects; but not too far:
-                // two lingering winds more than about 50 m apart lose one of them (#406).
-                double[][] places = fields ? [.. Places.Select(place => place.Select(value => value * 2).ToArray())] : Places;
+                // Both copies together: the sum of the effect alone at either place. With Fields so far
+                // apart that a Collect of one does not reach the other's Fields, as it does for any two effects.
+                double[][] places = fields ? [.. Places.Select(place => place.Select(value => value * 100).ToArray())] : Places;
                 if (fields) twice = Parent(effect, places);
                 var points = places.Select(place => late ? Points(Parent(effect, [place]), Translation([0, 0, 0]), library)
                     : Points(effect.Root, Translation(place), library)).ToArray();

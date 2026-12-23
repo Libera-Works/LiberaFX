@@ -45,6 +45,7 @@ internal static partial class WorldFieldTests
         Expect(() => WorldFieldTable.Extract(WithField(crystal, Field("WorldFieldCollectParticles", "Ki", ["Ki"]))), "unique");
         GpuReads();
         GpuSources();
+        VerifyWindFarApart(PreviewNativeLibrary.ResolveLibraryPath());
 
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         try

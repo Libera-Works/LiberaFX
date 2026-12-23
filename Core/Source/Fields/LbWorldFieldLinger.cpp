@@ -24,6 +24,7 @@ std::uint32_t LingerGrid::intern(const std::vector<std::string> &tags)
 namespace world_field_linger_detail
 {
 constexpr std::int64_t kLbSignOffset = std::int64_t{1} << 31;
+constexpr std::int64_t kLbMaxBlockAxis = 64;
 std::uint64_t pack(std::int64_t high, std::int64_t low) noexcept
 {
     return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(high)) << 32) | static_cast<std::uint32_t>(low);
@@ -232,7 +233,7 @@ void LingerGrid::deposit(const Attractor &attractor, const std::vector<std::stri
     mergeAdded();
 }
 
-void LingerGrid::block(QueryMode mode, const std::vector<std::string> &query, Binding &binding) const
+void LingerGrid::block(QueryMode mode, const std::vector<std::string> &query, const double at[3], Binding &binding) const
 {
     auto matched = std::vector<char>(tagSets_.size(), 0);
     auto any = false;
@@ -255,28 +256,37 @@ void LingerGrid::block(QueryMode mode, const std::vector<std::string> &query, Bi
         }
     }
     if (lo[0] > hi[0]) return;
-    // One empty cell around the cells so the lookup fades out at the edges.
-    auto total = std::int64_t{1};
+    // One empty cell around the cells so the lookup fades out at the edges. Long axes share one limit, so that the block
+    // reaches as far to every side (40 cells when all three are long).
+    std::int64_t size[3]{};
+    for (auto k = 0; k < 3; ++k) size[k] = hi[k] - lo[k] + 3;
+    const auto cells = [&](std::int64_t limit) { return std::min(size[0], limit) * std::min(size[1], limit) * std::min(size[2], limit); };
+    auto limit = kLbMaxBlockAxis;
+    while (cells(limit) > static_cast<std::int64_t>(kMaxBlock)) --limit;
     for (auto k = 0; k < 3; ++k)
     {
         lo[k] -= 1;
-        binding.lingerDims[k] = std::min<std::int64_t>(hi[k] + 1 - lo[k] + 1, 64);
-        total *= binding.lingerDims[k];
+        binding.lingerDims[k] = std::min(size[k], limit);
+        if (const auto left = size[k] - binding.lingerDims[k]; left > 0)
+        {
+            // #406: more wind than the block holds. It lies around the reader, but not past the wind.
+            const auto offset = std::floor(at[k] / cell_) - static_cast<double>(lo[k] + binding.lingerDims[k] / 2);
+            if (offset > 0) lo[k] += offset < static_cast<double>(left) ? static_cast<std::int64_t>(offset) : left;
+            binding.truncated = true;
+        }
         binding.lingerOrigin[k] = static_cast<double>(lo[k]) * cell_;
     }
-    if (total > static_cast<std::int64_t>(kMaxBlock)) binding.lingerDims[2] = std::max<std::int64_t>(1, kMaxBlock / (binding.lingerDims[0] * binding.lingerDims[1]));
-    if (hi[0] + 2 - lo[0] > 64 || hi[1] + 2 - lo[1] > 64 || hi[2] + 2 - lo[2] > binding.lingerDims[2]) binding.truncated = true;
     binding.lingerCell = cell_;
     binding.linger.assign(static_cast<std::size_t>(binding.lingerDims[0] * binding.lingerDims[1] * binding.lingerDims[2]) * 3, 0.0f);
     for (const auto &row : rows_)
     {
         if (!matched[row.key.tags()]) continue;
         const auto start = row.key.row() * kRowCells - lo[0], y = row.key.y() - lo[1], z = row.key.z() - lo[2];
-        if (y >= binding.lingerDims[1] || z >= binding.lingerDims[2]) continue;
+        if (y < 0 || z < 0 || y >= binding.lingerDims[1] || z >= binding.lingerDims[2]) continue;
         auto *out = binding.linger.data() + (z * binding.lingerDims[1] + y) * binding.lingerDims[0] * 3;
         for (std::int64_t x = 0; x < kRowCells; ++x)
         {
-            if (!(row.tau[x] > 0) || start + x >= binding.lingerDims[0]) continue;
+            if (!(row.tau[x] > 0) || start + x < 0 || start + x >= binding.lingerDims[0]) continue;
             for (auto k = 0; k < 3; ++k) out[(start + x) * 3 + k] += static_cast<float>(row.v[k][x]);
         }
     }
@@ -285,7 +295,7 @@ void LingerGrid::block(QueryMode mode, const std::vector<std::string> &query, Bi
 void LingerGrid::sample(QueryMode mode, const std::vector<std::string> &query, const double p[3], double out[3]) const
 {
     auto binding = Binding{};
-    block(mode, query, binding);
+    block(mode, query, p, binding);
     lingerLookup(binding, p, out);
 }
 

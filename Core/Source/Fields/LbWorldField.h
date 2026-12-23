@@ -606,8 +606,9 @@ class LingerGrid final
     // 0.1 s (at most kMaxDeposit cells per Field); a held cell does not fade, so a
     // steady Field leaves its push.
     void deposit(const Attractor &attractor, const std::vector<std::string> &tags, double dt);
-    // The summed lingering push of the cells whose tags match, as a dense block.
-    void block(QueryMode mode, const std::vector<std::string> &query, Binding &binding) const;
+    // The summed lingering push of the cells whose tags match, as a dense block. When it cannot hold them all, it is cut out
+    // around at, the world position of the reader.
+    void block(QueryMode mode, const std::vector<std::string> &query, const double at[3], Binding &binding) const;
     // Trilinear lookup of the matching cells' push at a world position.
     void sample(QueryMode mode, const std::vector<std::string> &query, const double p[3], double out[3]) const;
     static constexpr std::size_t kMaxDeposit = 32768, kMaxBlock = 65536;

@@ -514,7 +514,11 @@ const View *Frame::bind(const void *consumer, EffectId instance, const std::vect
                 binding.attractors.push_back(attractor);
             }
             phase_timers::Scope lingerPhase{phase_timers::Phase::FieldBindLinger};
-            if (linger_ && linger_->size() != 0) linger_->block(definition.mode, definition.queryTags, binding);
+            if (linger_ && linger_->size() != 0)
+            {
+                const double stands[3] = {at[3], at[7], at[11]};
+                linger_->block(definition.mode, definition.queryTags, stands, binding);
+            }
         }
         else if (definition.kind == Kind::PublishAttractor)
         {

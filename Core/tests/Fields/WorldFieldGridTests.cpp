@@ -1,4 +1,5 @@
 #include "../../Source/Fields/LbWorldField.h"
+#include "../../Source/Fields/LbWorldFieldInternal.h"
 #include "../../Source/Math/LbDeterministicMath.h"
 #include "../TestCheck.h"
 #include <algorithm>
@@ -88,8 +89,13 @@ struct PlainWind final
     // The block a reader of these tag sets gets, in the layout of LingerGrid::block.
     void compare(const wf::LingerGrid &grid, const std::vector<std::string> &query, const std::vector<int> &tags) const
     {
+        for (const auto x : {-1000.0, -12.5, 0.0, 9.25, 1000.0}) compare(grid, query, tags, x);
+    }
+    void compare(const wf::LingerGrid &grid, const std::vector<std::string> &query, const std::vector<int> &tags, double at) const
+    {
         auto binding = wf::Binding{};
-        grid.block(wf::QueryMode::Any, query, binding);
+        const double reader[3] = {at, 0, 0};
+        grid.block(wf::QueryMode::Any, query, reader, binding);
         int lo[3] = {1000, 1000, 1000}, hi[3] = {-1000, -1000, -1000};
         for (const auto &[key, cell] : cells)
             if (std::count(tags.begin(), tags.end(), key[0]) != 0)
@@ -105,18 +111,21 @@ struct PlainWind final
         }
         const std::int64_t dims[3] = {std::min(hi[0] - lo[0] + 3, 64), std::min(hi[1] - lo[1] + 3, 64), std::min(hi[2] - lo[2] + 3, 64)};
         LIBERAFX_CHECK(dims[0] * dims[1] * dims[2] <= static_cast<std::int64_t>(wf::LingerGrid::kMaxBlock));
+        // Only x is ever longer than the block here: the reader in its middle, as far as there is wind.
+        const auto from = std::clamp<std::int64_t>(static_cast<std::int64_t>(std::floor(at)) - dims[0] / 2, lo[0] - 1, hi[0] + 2 - dims[0]);
+        const std::int64_t origin[3] = {from, lo[1] - 1, lo[2] - 1};
         auto expected = std::vector<float>(static_cast<std::size_t>(dims[0] * dims[1] * dims[2]) * 3, 0.0f);
         for (const auto &[key, cell] : cells)
         {
             if (std::count(tags.begin(), tags.end(), key[0]) == 0) continue;
-            const std::int64_t c[3] = {key[3] - lo[0] + 1, key[2] - lo[1] + 1, key[1] - lo[2] + 1};
-            if (c[0] >= dims[0] || c[1] >= dims[1] || c[2] >= dims[2]) continue;
+            const std::int64_t c[3] = {key[3] - origin[0], key[2] - origin[1], key[1] - origin[2]};
+            if (c[0] < 0 || c[0] >= dims[0] || c[1] >= dims[1] || c[2] >= dims[2]) continue;
             for (auto k = 0; k < 3; ++k)
                 expected[static_cast<std::size_t>((c[2] * dims[1] + c[1]) * dims[0] + c[0]) * 3 + static_cast<std::size_t>(k)] +=
                     static_cast<float>(cell.v[k]);
         }
         for (auto k = 0; k < 3; ++k)
-            LIBERAFX_CHECK(binding.lingerDims[k] == dims[k] && binding.lingerOrigin[k] == static_cast<double>(lo[k] - 1));
+            LIBERAFX_CHECK(binding.lingerDims[k] == dims[k] && binding.lingerOrigin[k] == static_cast<double>(origin[k]));
         LIBERAFX_CHECK(sameBits(binding.linger, expected));
     }
 };
@@ -186,6 +195,66 @@ void lingeringWind()
         LIBERAFX_CHECK(grid.size() == plain.cells.size());
     }
     LIBERAFX_CHECK(grid.size() == 0);
+}
+
+// #406: winds of one tag far apart. Whoever stands at one of them reads the wind there as if it were the only one, and the
+// block stays as large as before.
+void windAroundTheReader()
+{
+    auto blast = wf::Definition{};
+    blast.kind = wf::Kind::PublishAttractor;
+    blast.publishTags = kWind;
+    blast.radius = 5;
+    blast.strength = -6;
+    blast.linger = 1.5;
+    constexpr auto dt = 1.0 / 60;
+    const double directions[4][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {1, -1, 1}};
+    for (const auto &direction : directions)
+        for (const auto distance : {20.0, 54.0, 72.0, 180.0, -1800.0})
+        {
+            double places[2][3] = {{0.3, 2.1, -4.2}, {}};
+            for (auto k = 0; k < 3; ++k) places[1][k] = places[0][k] + direction[k] * distance;
+            auto both = wf::LingerGrid{1.0};
+            wf::LingerGrid alone[2] = {wf::LingerGrid{1.0}, wf::LingerGrid{1.0}};
+            for (auto step = 0; step < 8; ++step)
+            {
+                auto frame = wf::Frame{};
+                wf::Frame single[2];
+                for (auto which = 0; which < 2; ++which)
+                {
+                    auto place = wf::kLbIdentity;
+                    for (auto k = 0; k < 3; ++k) place[static_cast<std::size_t>(k * 4 + 3)] = places[which][k];
+                    if (step < 3) frame.addAttractor(static_cast<std::uint64_t>(which + 1), blast, place, step * dt);
+                    if (step < 3) single[which].addAttractor(1, blast, place, step * dt);
+                    single[which].settle(&alone[which], dt);
+                }
+                frame.settle(&both, dt);
+            }
+            for (auto which = 0; which < 2; ++which)
+            {
+                auto here = wf::Binding{}, only = wf::Binding{};
+                both.block(wf::QueryMode::Any, kWind, places[which], here);
+                alone[which].block(wf::QueryMode::Any, kWind, places[which], only);
+                LIBERAFX_CHECK(here.linger.size() <= wf::LingerGrid::kMaxBlock * 3);
+                LIBERAFX_CHECK(!only.truncated);
+                auto blows = false;
+                for (auto x = -4; x <= 4; x += 2)
+                    for (auto y = -4; y <= 4; y += 2)
+                        for (auto z = -4; z <= 4; z += 2)
+                        {
+                            const double p[3] = {places[which][0] + x, places[which][1] + y, places[which][2] + z};
+                            double a[3]{}, b[3]{};
+                            wf::detail::lingerLookup(here, p, a);
+                            wf::detail::lingerLookup(only, p, b);
+                            for (auto k = 0; k < 3; ++k)
+                            {
+                                LIBERAFX_CHECK(std::abs(a[k] - b[k]) < 1e-4);
+                                blows = blows || std::abs(b[k]) > 0.1;
+                            }
+                        }
+                LIBERAFX_CHECK(blows);
+            }
+        }
 }
 
 // The Simulation Field's step with a bounds test at every read (docs/design/field-kinds.md).
@@ -363,6 +432,7 @@ void simulationFields()
 int main()
 {
     lingeringWind();
+    windAroundTheReader();
     simulationFields();
     return 0;
 }
