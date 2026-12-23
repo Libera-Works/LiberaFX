@@ -23,6 +23,7 @@ MANIFEST = '.libera-install-manifest.json'
 CORE_IN_PLUGIN = 'Source/ThirdParty/LiberaRuntimeCore'
 WRAPPERS = 'Source/LiberaRuntimeCore/Private'
 NATIVE = f'{WRAPPERS}/Vm/LiberaRuntimeCoreNative.cpp'
+MATERIAL = 'Materials/MF_LiberaColor'
 MODULES = {'LiberaGpuEditor', 'LiberaGpuRuntime', 'LiberaRuntimeCore', 'LiberaRuntimeForUnreal', 'LiberaRuntimeForUnrealEditor'}
 
 
@@ -71,6 +72,8 @@ def check_contents(plugin: Path) -> None:
     repository = paths.REPOSITORY / 'Plugins/Unreal' / PLUGIN
     missing = [name for name in sources(repository / 'Shaders', '*.us?') if not (plugin / 'Shaders' / name).is_file()]
     check((repository / 'Shaders').is_dir() and not missing, f'Shaders are missing: {missing}')
+    shipped = sources(repository / 'Content', '*.u*')
+    check(f'{MATERIAL}.uasset' in shipped and sources(plugin / 'Content', '*.u*') == shipped, f"The plugin's own assets are missing: {len(sources(plugin / 'Content', '*.u*'))} of {len(shipped)}")
 
 
 def exported_sdk(sdk: Path, project: Path, plugin: Path, copied: Path) -> None:
@@ -112,6 +115,11 @@ def updates(installer: Path, root: Path, plugin: Path) -> None:
     install(installer, root, '--update')
     check(not obsolete.exists(), 'An unchanged file of an older installation survived the update.')
     check(notes.exists(), 'The cleanup removed a file that is not the installer\'s.')
+    # An older installer left the assets out, and the editor made them in the project.
+    material = plugin / f'Content/{MATERIAL}.uasset'
+    material.write_bytes(b'made by the editor')
+    with_files(lambda entries: entries.remove(next(entry for entry in entries if entry['Path'].replace('\\', '/') == f'Content/{MATERIAL}.uasset')))
+    install(installer, root, '--update')
     check_contents(plugin)
     kept, outside = manifest.read_bytes(), plugin.parent / 'outside.txt'
     outside.write_text('Protected')

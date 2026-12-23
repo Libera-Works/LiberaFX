@@ -156,6 +156,7 @@ class Installation:
         try:
             self.fill(stage)
             incoming = {key(str(file.relative_to(stage))): (str(file.relative_to(stage)), file_hash(file)) for file in files_below(stage)}
+            self.adopt_generated(previous, incoming)
             self.check(previous, incoming)
             # The paths have this system's separators, as older installers wrote them and compare them.
             entries = [{'Path': path, 'Hash': digest} for path, digest in incoming.values()]
@@ -178,7 +179,7 @@ class Installation:
                 refuse_links(file, file.parent)
                 copy(file, stage / file.name)
         bundle = stage / 'Source/ThirdParty/LiberaRuntimeCore'
-        for start, folders, end in ((self.source, ('Source', 'Resources', 'Shaders'), stage), (self.core, ('Source', 'include'), bundle)):
+        for start, folders, end in ((self.source, ('Source', 'Resources', 'Shaders', 'Content'), stage), (self.core, ('Source', 'include'), bundle)):
             for folder in folders:
                 if (start / folder).is_dir():
                     refuse_links(start / folder, start)
@@ -196,6 +197,14 @@ class Installation:
             wrapper = private / f"Generated/LiberaNative_{hashlib.sha256(source.encode()).hexdigest()[:12].upper()}.cpp"
             wrapper.parent.mkdir(exist_ok=True)
             wrapper.write_text(f'#include "HAL/Platform.h"\n#include "{source}"\n', encoding='utf-8', newline='\n')
+
+    def adopt_generated(self, previous: dict[str, tuple[str, str]], incoming: dict[str, tuple[str, str]]) -> None:
+        """The editor makes a missing asset of the plugin itself. An older installer left them out, so such files are no project's own."""
+        for name, (path, _) in incoming.items():
+            there = self.target / path
+            if name not in previous and Path(path).parts[0] == 'Content' and there.is_file():
+                refuse_links(there, self.project.parent)
+                previous[name] = path, file_hash(there)
 
     def check(self, previous: dict[str, tuple[str, str]], incoming: dict[str, tuple[str, str]]) -> None:
         """Before anything is replaced: what is there is what an earlier installation wrote, or already what comes."""
