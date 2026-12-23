@@ -487,6 +487,7 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
       }
       expiry = ticks::add(instance->start, elapsed);
     }
+    expiry = std::max(expiry, rootScope.age); // #376: earlier when the frame was not cut at its end
     auto result = publishNaturalDestroy(state, *instance, expiry, event.seed);
     if (result == Result::Ok) {
       result = state.pool->finalize(event.instanceId);

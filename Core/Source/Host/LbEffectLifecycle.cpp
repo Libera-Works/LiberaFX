@@ -345,6 +345,20 @@ auto EffectLifecycle::nextDeferredSignal(double &time, bool &hasSignal) const no
     return instance_->nextDeferredSignal(time, hasSignal);
 }
 
+auto EffectLifecycle::postponePending(double elapsed) noexcept -> Result
+{
+    if (phase_ == Phase::Busy)
+    {
+        return Result::Busy;
+    }
+    if (!std::isfinite(elapsed) || elapsed < lastElapsed_)
+    {
+        return Result::InvalidArgument;
+    }
+    storage_->scheduled.postpone(elapsed);
+    return instance_->postponeDeferredSignals(elapsed);
+}
+
 auto EffectLifecycle::dispatchDeferredSignal(double time, std::size_t instructionBudget) noexcept -> Result
 {
     if (phase_ == Phase::Busy)

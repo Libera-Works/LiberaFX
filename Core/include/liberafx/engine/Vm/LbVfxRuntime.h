@@ -481,6 +481,8 @@ public:
     Result setDeferredSignalStorage(DeferredSignal* storage, std::size_t capacity,
                                     std::atomic<std::uint32_t>* pending = nullptr) noexcept;
     Result nextDeferredSignal(double& time, bool& hasSignal) const noexcept;
+    // #376: the Signals that are due before `time` are due at `time`, in the order they had.
+    Result postponeDeferredSignals(double time) noexcept;
     // Evaluate at the due time first. Consumes the continuation before dispatch.
     Result dispatchDeferredSignal(double time, std::size_t maxInstructions) noexcept;
     Result clearDeferredSignals() noexcept;
@@ -574,6 +576,7 @@ private:
     std::size_t deferredCapacity_ = 0;
     std::vector<DeferredSignal>* deferredStore_ = nullptr; // #376: where they lie, when the list may grow
     auto growDeferredSignals() noexcept -> Result;
+    auto deferredDue(const DeferredSignal& item) const noexcept -> double;
     std::size_t deferredCount_ = 0;
     std::size_t logicalQueueHead_ = 0;
     std::size_t logicalQueueCount_ = 0;

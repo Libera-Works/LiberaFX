@@ -197,6 +197,8 @@ public:
     // Due time is in the effect clock (instance start + local deadline).
     Result nextDeferredSignal(GeneratorInstanceId id, double& time, bool& hasSignal) noexcept;
     Result dispatchDeferredSignal(GeneratorInstanceId id, double time, std::size_t instructionBudget) noexcept;
+    // #376: in every instance, the Signals that are due before `time` (effect clock) are due then.
+    Result postponeDeferredSignals(double time) noexcept;
     // Actual evaluated local age, including work draining past Life Time.
     Result elapsed(GeneratorInstanceId id, double& out) noexcept;
     // Send the owner's natural end request at the last evaluated global time.

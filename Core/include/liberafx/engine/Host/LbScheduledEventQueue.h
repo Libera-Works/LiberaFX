@@ -51,6 +51,12 @@ public:
         return true;
     }
 
+    // #376: what is due before `time` is due at `time`; the order stays.
+    void postpone(double time) noexcept
+    {
+        for (auto item = begin(); item != items_.end() && item->time < time; ++item) item->time = time;
+    }
+
     auto size() const noexcept -> std::size_t { return items_.size() - first_; }
     // Cancel all matching opaque continuations; preserve other equal-time FIFO.
     void cancel(std::uint64_t token) noexcept

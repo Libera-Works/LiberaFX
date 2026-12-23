@@ -74,16 +74,19 @@ auto SpawnableHost::Impl::endBoundary(double at) -> Result {
 auto SpawnableHost::Impl::advanceFrames(double at) -> Result {
   auto &host = *this;
   auto result = Result::Ok;
-  // #376: a frame is cut at most 128 times; what is due after that happens at the end of the frame, a little late.
-  constexpr auto kLbMaxFrameCuts = 128u;
-  for (auto round = 0u; !host.rootScope.finished; ++round) {
+  // #376: a frame is cut at most so many times; what is due after that happens at the end of the frame, a little late.
+  // Every cut evaluates every instance, so with many of them the cuts are fewer, but never less than 128.
+  constexpr auto kLbFrameCutsAlways = std::size_t{128}, kLbMaxFrameCuts = std::size_t{1024}, kLbFrameCutWork = std::size_t{65536};
+  for (auto round = std::size_t{}; !host.rootScope.finished; ++round) {
     auto nextDue = std::numeric_limits<double>::infinity();
     result = host.nextScheduledTime(nextDue);
     if (result != Result::Ok) {
       break;
     }
     auto childExpiry = std::numeric_limits<double>::infinity();
+    auto running = std::size_t{1};
     for (const auto &state : host.templates) {
+      running += state->instances.size();
       for (const auto &instance : state->instances) {
         if (!std::isfinite(instance.life)) {
           continue;
@@ -97,7 +100,14 @@ auto SpawnableHost::Impl::advanceFrames(double at) -> Result {
     // #290: the frame is cut where the time given to Finish is over.
     if (host.rootScope.deadline > host.rootScope.age) nextDue = std::min(nextDue, host.rootScope.deadline);
     if (const auto end = host.rootScope.lifeEnd(); end > host.rootScope.age) nextDue = std::min(nextDue, end); // #369
-    const auto next = round < kLbMaxFrameCuts ? std::min(at, std::min(nextDue, childExpiry)) : at;
+    auto next = std::min(at, std::min(nextDue, childExpiry));
+    if (next < at && round >= std::clamp(kLbFrameCutWork / running, kLbFrameCutsAlways, kLbMaxFrameCuts)) {
+      next = at;
+      result = host.postponeLateWork(at);
+      if (result != Result::Ok) {
+        break;
+      }
+    }
     if (next <= host.rootScope.age) {
       break;
     }

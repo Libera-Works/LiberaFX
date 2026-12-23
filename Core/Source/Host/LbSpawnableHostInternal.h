@@ -1114,6 +1114,7 @@ struct SpawnableHost::Impl final {
   auto runInstanceSignal(TemplateState &state, InstanceInfo &instance, const std::uint8_t nodeId[16], double at) -> Result;
   auto spawnRoute(const CapturedRoute &captured, double at) -> Result;
   auto dispatchScheduled(double at) -> Result;
+  auto postponeLateWork(double at) -> Result;
   auto nextDeferredTime(double &out) -> Result;
   auto nextChildDeferredTime(double &out) -> Result;
   auto nextScheduledTime(double &out) -> Result;

@@ -75,10 +75,13 @@ middle. Either the queue grows, or what is past the limit is left out and counte
 | Spawns that wait in a group's pool | the queue grows; what then finds no room is counted as above |
 | Events of a pool, of the host, of the game I/O (root and instances) | the queue grows. When `eventCapacity` or more wait for the game, the next advance returns `QueueRejected` before it does anything. Once: when the game has read something since, the next one goes on, also when its answers caused as many events again |
 | Signals that wait at a Delay; starts that wait for their time | the list grows |
-| Different end times inside one frame (128) | later ends of that frame happen at its end |
+| Different times in one frame at which something is due: ends, Signals behind a Delay, delayed Destroy routes (`advanceFrames`: 1024 up to 63 running instances, then 65536 / instances, never less than 128, because each cut evaluates them all) | what is due later in that frame happens at its end, in the same order (`postponeLateWork`) |
 | Waiting work due at one time; what one step starts, ends or tells after another at that time (the Destroy of a group starts the next one, whose Life Time is 0) | 65536 rounds (`kLbMaxScheduledRounds`); past that `InstructionBudgetExceeded`. No graph an author can make gets there: a chain is as long as its groups. These were 128 until #290 |
 | Instructions per evaluation | still an error that ends the effect: work that starts itself without end |
 | Real lack of memory | still an error |
+
+One frame of 4 s in which 1500 groups end at 1500 different times takes 63 ms (one PC, 2026-12-24; 373 ms with 1024 cuts).
+A frame in which nothing is late costs the same as before and allocates nothing for it.
 
 ### Start sizes
 

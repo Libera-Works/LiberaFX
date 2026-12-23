@@ -848,6 +848,33 @@ auto GeneratorPool::dispatchDeferredSignal(
     return result;
 }
 
+auto GeneratorPool::postponeDeferredSignals(double time) noexcept -> Result
+{
+    if (!std::isfinite(time))
+    {
+        return Result::InvalidArgument;
+    }
+    auto lock = std::lock_guard<std::mutex>(impl_->mutex);
+    if (impl_->executing)
+    {
+        return Result::Busy;
+    }
+    for (const auto &item : impl_->live)
+    {
+        auto &slot = *item.second;
+        if (!slot.instance)
+        {
+            continue;
+        }
+        const auto result = slot.instance->postponeDeferredSignals(ticks::elapsedSeconds(time, slot.start));
+        if (result != Result::Ok)
+        {
+            return result;
+        }
+    }
+    return Result::Ok;
+}
+
 auto GeneratorPool::elapsed(GeneratorInstanceId id, double &out) noexcept
     -> Result
 {

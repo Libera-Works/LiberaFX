@@ -5594,6 +5594,7 @@
         "Tests/StatisticsTests.cs",
         "Tests/InstanceLimitTests.cs",
         "Core/tests/Host/InstanceLimitTests.cpp",
+        "Core/tests/Host/LateWorkTests.cpp",
         "Core/Source/Host/LbGrowingRing.h",
         "Core/Source/Host/LbRunningList.h",
         "Plugins/Godot/src/Player/LiberaFxGodotPlayerStatistics.cpp",
@@ -5610,7 +5611,7 @@
       "dependsOn": ["runtime-host", "cpu-particles", "visibility-skip"],
       "tests": {
         "dotnet": ["--limits", "--statistics", "--instance-limits"],
-        "ctest": ["liberafx_statistics_tests", "liberafx_instance_limit_tests", "liberafx_cpu_particle_tests", "liberafx_cpu_particle_fixture_tests", "liberafx_cpu_particle_material_fixture_tests", "liberafx_cpu_particle_material_z_fixture_tests", "liberafx_cpu_particle_material_high_fixture_tests", "liberafx_cpu_particle_material_dynamic_fixture_tests"],
+        "ctest": ["liberafx_statistics_tests", "liberafx_instance_limit_tests", "liberafx_late_work_tests", "liberafx_cpu_particle_tests", "liberafx_cpu_particle_fixture_tests", "liberafx_cpu_particle_material_fixture_tests", "liberafx_cpu_particle_material_z_fixture_tests", "liberafx_cpu_particle_material_high_fixture_tests", "liberafx_cpu_particle_material_dynamic_fixture_tests"],
         "godot": ["visibility_skip_smoke"]
       },
       "smoke": {

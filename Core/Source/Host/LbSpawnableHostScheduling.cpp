@@ -1,4 +1,5 @@
 #include "LbSpawnableHostInternal.h"
+#include "LbTicks.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -73,6 +74,17 @@ auto SpawnableHost::Impl::nextScheduledTime(double &out) -> Result {
   return Result::Ok;
 }
 
+// #376: what waits for a time before `at` waits for `at`. Nothing in the effect runs work that is late.
+auto SpawnableHost::Impl::postponeLateWork(double at) -> Result {
+  auto result = lifecycle->postponePending(at);
+  for (auto &state : templates) {
+    if (result == Result::Ok && state->pool->hasDeferredSignals()) {
+      result = state->pool->postponeDeferredSignals(at);
+    }
+  }
+  return result;
+}
+
 auto SpawnableHost::Impl::dispatchScheduled(double at) -> Result {
   // A round runs one piece of waiting work.
   for (auto round = std::size_t{}; round < kLbMaxScheduledRounds; ++round) {
@@ -120,8 +132,15 @@ auto SpawnableHost::Impl::dispatchScheduled(double at) -> Result {
         if (result != Result::Ok) {
           return result;
         }
-        if (childDue != at) {
+        if (childDue > at) {
           return Result::Ok;
+        }
+        if (childDue < at) {
+          // #376: the frame went past the end of an instance, whose last evaluation then sent a Signal through a Delay.
+          result = postponeLateWork(at);
+          if (result != Result::Ok) {
+            return result;
+          }
         }
         for (auto &statePointer : templates) {
           auto &state = *statePointer;
@@ -150,8 +169,20 @@ auto SpawnableHost::Impl::dispatchScheduled(double at) -> Result {
             auto ownerContext =
                 OwnerTagOperation(currentOwnerTag, instance->scopeTag);
             auto cpuContext = CpuWorldOperation(activeCpuParticles, instance->cpuParticles.get());
-            result = state.pool->dispatchDeferredSignal(
-                id, at, options.instructionBudget);
+            auto age = double{};
+            result = state.pool->elapsed(id, age);
+            if (result == Result::Ok && ticks::add(instance->start, age) < at) {
+              result = state.pool->evaluate(id, at); // #376: until now it stands at its end, which the frame went past
+              if (result == Result::Ok) {
+                result = state.pool->nextDeferredSignal(id, dueTime, pending);
+              }
+              if (result == Result::Ok && (!pending || dueTime != at)) {
+                continue; // a Force in it took the Signal back
+              }
+            }
+            if (result == Result::Ok) {
+              result = state.pool->dispatchDeferredSignal(id, at, options.instructionBudget);
+            }
             if (result != Result::Ok) {
               return result;
             }

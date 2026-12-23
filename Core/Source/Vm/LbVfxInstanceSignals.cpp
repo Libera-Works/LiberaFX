@@ -84,6 +84,20 @@ auto Instance::growDeferredSignals() noexcept -> Result {
   return Result::Ok;
 }
 
+// When a waiting Signal is due; one whose branch stands still, never (the largest double).
+auto Instance::deferredDue(const DeferredSignal &item) const noexcept -> double {
+  if (!item.usesBranchTime) {
+    return item.time;
+  }
+  if (!isBranchActive(item.branchGuardId)) {
+    return std::numeric_limits<double>::max();
+  }
+  const auto clock = reinterpret_cast<const std::uint8_t *>(work_) +
+                     program_->branchClockOffset_ +
+                     std::size_t{item.branchGuardId} * 24;
+  return ticks::add(time_, std::max(0.0, ticks::elapsedSeconds(item.time, readDouble(clock))));
+}
+
 auto Instance::nextDeferredSignal(double &time, bool &hasSignal) const noexcept
     -> Result {
   if (dispatching_ ||
@@ -97,21 +111,10 @@ auto Instance::nextDeferredSignal(double &time, bool &hasSignal) const noexcept
   auto earliest = std::numeric_limits<double>::infinity();
   for (auto index = std::size_t{0}; index < deferredCount_; ++index) {
     const auto &item = deferredSignals_[index];
-    auto due = item.time;
-    if (item.usesBranchTime) {
-      if (item.branchGuardId >= program_->branchGuardCount_) {
-        return Result::InvalidBinary;
-      }
-      if (!isBranchActive(item.branchGuardId)) {
-        due = std::numeric_limits<double>::max();
-      } else {
-        auto clock = reinterpret_cast<const std::uint8_t *>(work_) +
-                     program_->branchClockOffset_ +
-                     std::size_t{item.branchGuardId} * 24;
-        auto localTime = readDouble(clock);
-        due = ticks::add(time_, std::max(0.0, ticks::elapsedSeconds(item.time, localTime)));
-      }
+    if (item.usesBranchTime && item.branchGuardId >= program_->branchGuardCount_) {
+      return Result::InvalidBinary;
     }
+    const auto due = deferredDue(item);
     if (due < earliest) {
       earliest = due;
       hasSignal = true;
@@ -119,6 +122,30 @@ auto Instance::nextDeferredSignal(double &time, bool &hasSignal) const noexcept
   }
   if (hasSignal) {
     time = earliest;
+  }
+  return Result::Ok;
+}
+
+auto Instance::postponeDeferredSignals(double time) noexcept -> Result {
+  auto earliest = double{};
+  auto hasSignal = false;
+  const auto result = nextDeferredSignal(earliest, hasSignal);
+  if (result != Result::Ok || !hasSignal || !(earliest < time)) {
+    return result;
+  }
+  // Signals due at one time run in the order of the list. Those of a branch keep its clock: what is left on it.
+  std::stable_sort(deferredSignals_, deferredSignals_ + deferredCount_,
+                   [this](const auto &left, const auto &right) { return deferredDue(left) < deferredDue(right); });
+  for (auto index = std::size_t{0}; index < deferredCount_ && deferredDue(deferredSignals_[index]) < time; ++index) {
+    auto &item = deferredSignals_[index];
+    if (!item.usesBranchTime) {
+      item.time = time;
+      continue;
+    }
+    const auto clock = reinterpret_cast<const std::uint8_t *>(work_) +
+                       program_->branchClockOffset_ +
+                       std::size_t{item.branchGuardId} * 24;
+    item.time = ticks::add(readDouble(clock), ticks::elapsedSeconds(time, time_));
   }
   return Result::Ok;
 }
