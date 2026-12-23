@@ -21,6 +21,9 @@ internal static class ParticleSamplesTests
         // Libera.Runtime.SceneColour: the smoke that looks the same at every exposure.
         File.WriteAllBytes(Path.Combine(output, "Fluid3DSmokeCompensated.lfxp"), SpawnableGroupPackageBinary.Serialize(
             SpawnableGroupPackage.Compile(WithExposureCompensation(ParticleSamples.Create("Fluid3DSmoke"), 1))));
+        // The engine checks of the World forces compare FluidWind with the same smoke without a wind: no force moves it to a side.
+        File.WriteAllBytes(Path.Combine(output, "StillSmoke.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(WithState(
+            ParticleSamples.Create("FluidSmoke"), state => state.Fluid2D is null ? null : state with { Fluid2D = Fluid2DPresets.Create(Fluid2DModel.Smoke) with { ExposureCompensation = 1 } }))));
     }
 
     public static void Run()
@@ -212,14 +215,18 @@ internal static class ParticleSamplesTests
     }
 
     // Every Fluid 3D of the graph with this exposure compensation (docs/design/fluid-3d.md §5.3).
-    private static GraphSnapshot WithExposureCompensation(GraphSnapshot graph, float value) => graph with
+    private static GraphSnapshot WithExposureCompensation(GraphSnapshot graph, float value) => WithState(graph, state =>
+        state.Fluid3D is { } fluid ? state with { Fluid3D = fluid with { ExposureCompensation = value } } : null);
+
+    // The graph with other settings in its GPU cards; null leaves a card as it is.
+    private static GraphSnapshot WithState(GraphSnapshot graph, Func<GpuEditorState, GpuEditorState?> change) => graph with
     {
         Nodes = [.. graph.Nodes.Select(node =>
         {
-            if (node.ChildGraph is { } child) node = node with { ChildGraph = WithExposureCompensation(child, value) };
+            if (node.ChildGraph is { } child) node = node with { ChildGraph = WithState(child, change) };
             if (node.Parameters?.Any(parameter => parameter.Id == GpuParticleEditorService.ParameterId) != true ||
-                GpuParticleEditorService.ReadState(node) is not { Fluid3D: { } fluid } state) return node;
-            var changed = JsonSerializer.SerializeToElement(state with { Fluid3D = fluid with { ExposureCompensation = value } }, GpuParticleEditorService.Json);
+                GpuParticleEditorService.ReadState(node) is not { } state || change(state) is not { } next) return node;
+            var changed = JsonSerializer.SerializeToElement(next, GpuParticleEditorService.Json);
             return node with { Parameters = [.. node.Parameters.Select(parameter =>
                 parameter.Id == GpuParticleEditorService.ParameterId ? parameter with { Value = changed } : parameter)] };
         })]

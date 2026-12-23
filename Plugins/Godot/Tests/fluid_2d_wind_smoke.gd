@@ -2,8 +2,8 @@ extends "res://fluid_2d_gpu_smoke.gd"
 
 # World forces on a Fluid 2D (world-layers.md §4.6), same expectations as Unreal's
 # Libera.Runtime.Spawnable.FluidWind and Unity's LiberaFluidWindVerification: FluidWind (smoke whose
-# World force reads Air, where Breeze blows +X) leans right; FluidSmoke rises straight up.
-# Stage FluidSmoke.lfxp and FluidWind.lfxp (LiberaFx.Tests --particle-sample-fixtures <dir>).
+# World force reads Air, where Breeze blows +X) leans right; StillSmoke rises straight up.
+# Stage StillSmoke.lfxp and FluidWind.lfxp (LiberaFx.Tests --particle-sample-fixtures <dir>).
 
 
 func run() -> void:
@@ -15,7 +15,7 @@ func run() -> void:
 	var player: Variant = load_player(viewport)
 	player.set_process(false)
 	var results := {}
-	for sample: String in ["FluidSmoke", "FluidWind"]:
+	for sample: String in ["StillSmoke", "FluidWind"]:
 		if not check(player._play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0, sample + " loads: " + player.get_gpu_error()):
 			return
 		for frame in range(120):
@@ -39,14 +39,14 @@ func run() -> void:
 		var words := int(fields.get("world_field_words", -1))
 		var capacity := int(fields.get("world_field_capacity", -1))
 		print("%s World Fields: %d words in a %d-word buffer" % [sample, words, capacity])
-		if sample == "FluidSmoke" and not check(words == 0 and capacity == 0, "FluidSmoke has no World Field buffer"):
+		if sample == "StillSmoke" and not check(words == 0 and capacity == 0, "StillSmoke has no World Field buffer"):
 			return
 		if sample == "FluidWind" and not check(words > 0 and capacity == words and capacity * 4 < 65536,
 				"FluidWind's World Field buffer is the frame's size, not 4 MiB (%d words for %d)" % [capacity, words]):
 			return
 		player.stop()
 	print("Fluid wind: ", results)
-	var still: Dictionary = results.FluidSmoke
+	var still: Dictionary = results.StillSmoke
 	var windy: Dictionary = results.FluidWind
 	if not check(still.density > .001 and windy.density > .001, "Both smokes have density"):
 		return

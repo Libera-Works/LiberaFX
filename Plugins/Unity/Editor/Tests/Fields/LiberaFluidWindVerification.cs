@@ -7,7 +7,7 @@ namespace LiberaFx.Unity.Editor
 {
     /// <summary>
     /// World forces on a Fluid 2D (world-layers.md §4.6), same expectations as Unreal's Libera.Runtime.Spawnable.FluidWind:
-    /// FluidWind (smoke whose World force reads Air, where Breeze blows +X) leans right; FluidSmoke rises straight.
+    /// FluidWind (smoke whose World force reads Air, where Breeze blows +X) leans right; StillSmoke rises straight.
     /// Fixtures: LiberaFx.Tests --particle-sample-fixtures DIR; set LIBERAFX_UNITY_FLUID_SAMPLES=DIR.
     /// Run LiberaFx.Unity.Editor.LiberaFluidWindVerification.Run in a dedicated project (no -quit); it exits the Editor.
     /// </summary>
@@ -15,7 +15,7 @@ namespace LiberaFx.Unity.Editor
     public static class LiberaFluidWindVerification
     {
         const string Key = "LiberaFluidWindVerification.Active";
-        static readonly string[] Names = { "FluidSmoke", "FluidWind" };
+        static readonly string[] Names = { "StillSmoke", "FluidWind" };
         static LiberaFxEffect[] effects;
         static int startFrame;
         static LiberaFxFieldReceiver receiver;

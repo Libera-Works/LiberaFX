@@ -2093,8 +2093,8 @@
     "fluid_2d_wind_smoke": {
       "files": [
         {
-          "from": "samples/FluidSmoke.lfxp",
-          "to": "FluidSmoke.lfxp"
+          "from": "samples/StillSmoke.lfxp",
+          "to": "StillSmoke.lfxp"
         },
         {
           "from": "samples/FluidWind.lfxp",

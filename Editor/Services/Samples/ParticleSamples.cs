@@ -145,6 +145,11 @@ public static partial class ParticleSamples
                     ColorR = .12f, ColorG = .3f, ColorB = 1, Buoyancy = 0,
                     SourceVelocityY = .8f, Vorticity = .4f, DensityDissipation = .05f
                 };
+                fluid = name switch
+                {
+                    "FluidSmoke" => SmokeColumn(fluid),
+                    _ => fluid
+                };
                 // The bundled fluids look the same at every exposure (docs/design/fluid-3d.md §5.3).
                 state = state with { Fluid2D = fluid with { ExposureCompensation = 1 },
                     FluidRenderer = new(Fluid2DPresets.RendererMaterial(model), 1) };
