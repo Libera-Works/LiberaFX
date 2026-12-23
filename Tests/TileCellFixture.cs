@@ -27,6 +27,9 @@ internal static class TileCellFixture
         }
     }
 
+    /// <summary>How many pixels of the texture say that the numbers are right, and how many that they are not.</summary>
+    internal static void Colours(List<ProceduralPixelOperation> checks, out int green, out int red) => Colours(Texture(checks), out green, out red);
+
     private static void Colours(ProceduralRecipe texture, out int green, out int red)
     {
         var pixels = NoiseKindPictures.Render(texture, 128).Pixels; // blue, green, red, alpha
@@ -38,22 +41,25 @@ internal static class TileCellFixture
         }
     }
 
-    public static GraphSnapshot Create(int kind)
+    public static GraphSnapshot Create(int kind) => Create(() => Checks(kind, LargeSeed));
+
+    /// <summary>The same effect for other checks: operations whose last one is 0 where the numbers are right, 1 where not.</summary>
+    internal static GraphSnapshot Create(Func<List<ProceduralPixelOperation>> checks)
     {
         var sample = ProceduralSamples.Create("Slash");
         // The material's own check, and the texture's over it.
-        var material = Checks(kind, LargeSeed);
-        var checks = (uint)material.Count;
+        var material = checks();
+        var last = (uint)material.Count;
         material.Add(ProceduralResourceSchema.CreatePixel(30, 0));
-        material.Add(ProceduralResourceSchema.CreatePixel(28, checks + 1)); // its red
-        material.Add(ProceduralResourceSchema.CreatePixel(21, checks) with { InputB = checks + 2 });
+        material.Add(ProceduralResourceSchema.CreatePixel(28, last + 1)); // its red
+        material.Add(ProceduralResourceSchema.CreatePixel(21, last) with { InputB = last + 2 });
         Finish(material);
         return sample with
         {
             Nodes = [.. sample.Nodes.Select(node => ProceduralResourceSchema.Name(node.Kind) switch
             {
                 "ProceduralModel" => ProceduralGraph.WithRecipe(node with { ChildGraph = null }, new ProceduralRecipe { Shape = Array.IndexOf(ProceduralResourceSchema.ShapeNames, "Box"), Size = [1.5f, 1.5f, 1.5f] }),
-                "ProceduralTexture" => ProceduralGraph.WithRecipe(node with { ChildGraph = null }, Texture(kind, LargeSeed)),
+                "ProceduralTexture" => ProceduralGraph.WithRecipe(node with { ChildGraph = null }, Texture(checks())),
                 "ProceduralMaterial" => ProceduralGraph.WithRecipe(node with { ChildGraph = null },
                     ProceduralResourceSchema.Default("ProceduralMaterial") with { Blend = "opaque", Emission = 1, Operations = [.. material], OutputRegister = (uint)material.Count }),
                 _ => node
@@ -61,9 +67,10 @@ internal static class TileCellFixture
         };
     }
 
-    private static ProceduralRecipe Texture(int kind, uint seed)
+    private static ProceduralRecipe Texture(int kind, uint seed) => Texture(Checks(kind, seed));
+
+    private static ProceduralRecipe Texture(List<ProceduralPixelOperation> operations)
     {
-        var operations = Checks(kind, seed);
         Finish(operations);
         return ProceduralResourceSchema.Default("ProceduralTexture") with { Operations = [.. operations], OutputRegister = (uint)operations.Count };
     }

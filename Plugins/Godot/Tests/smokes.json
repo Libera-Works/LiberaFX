@@ -4500,6 +4500,10 @@
         {
           "from": "procedural/TileCellsSphere.lfxp",
           "to": "TileCellsSphere.lfxp"
+        },
+        {
+          "from": "procedural/PictureMathsNumbers.lfxp",
+          "to": "PictureMathsNumbers.lfxp"
         }
       ],
       "repoFiles": [],

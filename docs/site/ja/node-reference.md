@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 486 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 500 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -68,7 +68,7 @@ title: 標準ノード図鑑
   - [Point Set (16)](#family-group-point-sets)
   - [ポストプロセス (1)](#family-group-post-process)
   - [プレビュー (1)](#family-group-preview)
-  - [プロシージャル (75)](#family-group-procedural)
+  - [プロシージャル (89)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (13)](#family-group-topology)
 - [標準 Group モジュール (46)](#standard-modules)
@@ -5212,6 +5212,15 @@ title: 標準ノード図鑑
   - 中心 Y `centerY` (`float`): `0`
   - 中心 Z `centerZ` (`float`): `0`
 
+<span id="node-imageabs"></span>
+#### 絶対値
+
+`ImageAbs` — 符号を取ります。-0.3 は 0.3 になります。
+
+- **入力:** A `a`: `FloatX4`
+- **出力:** Value `value`: `FloatX4`
+- **使える場所:** Procedural Texture、Procedural Material
+
 <span id="node-imageadd"></span>
 #### 加算
 
@@ -5229,6 +5238,16 @@ title: 標準ノード図鑑
 - **入力:** 入力 A `color`: `FloatX4`, 入力 B `mask`: `FloatX4`
 - **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
+
+<span id="node-imagebreak"></span>
+#### Vector4 分解
+
+`ImageBreak` — チャンネルを 1 つずつ、別のピンに出します。どの色にも同じ値が入ります。
+
+- **入力:** Value `a`: `FloatX4`
+- **出力:** X `value`: `FloatX4`, Y `y`: `FloatX4`, Z `z`: `FloatX4`, W `w`: `FloatX4`
+- **使える場所:** Procedural Texture、Procedural Material
+- **検索でも見つかる語:** `Split`
 
 <span id="node-imagecamerafade"></span>
 #### カメラフェード
@@ -5264,6 +5283,18 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - 繰り返し U `repeatU` (`float`): `8`
   - 繰り返し V `repeatV` (`float`): `8`
+
+<span id="node-imageclamp"></span>
+#### Clamp
+
+`ImageClamp` — すべてのチャンネルを Min と Max の間に収めます。
+
+- **入力:** Value `a`: `FloatX4`, Min `b`: `FloatX4`, Max `c`: `FloatX4`
+- **出力:** Value `value`: `FloatX4`
+- **使える場所:** Procedural Texture、Procedural Material
+- **設定と既定値:**
+  - Min `b` (`float`): `0.0`
+  - Max `c` (`float`): `1.0`
 
 <span id="node-imagecolorramp"></span>
 #### 色のグラデーション
@@ -5326,6 +5357,24 @@ title: 標準ノード図鑑
   - 緑 `green` (`float`): `1`
   - 青 `blue` (`float`): `1`
   - アルファ `alpha` (`float`): `1`
+
+<span id="node-imagecos"></span>
+#### Cos
+
+`ImageCos` — ラジアンの角度の余弦です。1 から -1 の波で、6.283 ごとにくり返します。
+
+- **入力:** A `a`: `FloatX4`
+- **出力:** Value `value`: `FloatX4`
+- **使える場所:** Procedural Texture、Procedural Material
+
+<span id="node-imagecross"></span>
+#### CrossVector3
+
+`ImageCross` — 2 つの向きの両方に直角な向きを、X、Y、Z から求めます。W は 1 です。65,504 を超える積は制限されます。
+
+- **入力:** A `a`: `FloatX4`, B `b`: `FloatX4`
+- **出力:** Value `value`: `FloatX4`
+- **使える場所:** Procedural Texture、Procedural Material
 
 <span id="node-imagecurlnoise"></span>
 #### カールノイズ
@@ -5395,6 +5444,28 @@ title: 標準ノード図鑑
   - 幅 `width` (`float`): `0.25`
   - 強度 `strength` (`float`): `0.03`
 
+<span id="node-imagedivide"></span>
+#### 除算
+
+`ImageDivide` — 入力 A を入力 B で割ります。B が 0 のところは 0 になります。
+
+- **入力:** A `a`: `FloatX4`, B `b`: `FloatX4`
+- **出力:** Value `value`: `FloatX4`
+- **使える場所:** Procedural Texture、Procedural Material
+- **設定と既定値:**
+  - B `b` (`float`): `1.0`
+
+<span id="node-imagedot"></span>
+#### 内積
+
+`ImageDot` — チャンネルどうしを掛けて足します。長さ 1 の 2 つの向きでは、同じ向きで 1、直角で 0、反対向きで -1 です。65,504 を超える積は制限されます。
+
+- **入力:** A `a`: `FloatX4`, B `b`: `FloatX4`
+- **出力:** Value `value`: `FloatX4`
+- **使える場所:** Procedural Texture、Procedural Material
+- **設定と既定値:**
+  - 使うチャンネル `components` (`string`): `"2"`
+
 <span id="node-imageexposurecompensation"></span>
 #### 露出の打ち消し
 
@@ -5420,6 +5491,16 @@ title: 標準ノード図鑑
   - ループ `loop` (`int`): `1`
   - 開始フレーム `startFrame` (`int`): `0`
 
+<span id="node-imagefraction"></span>
+#### 小数部分
+
+`ImageFraction` — 小数点より下だけを残します。整数ごとに 0 に戻るので、拡大した UV がくり返します。
+
+- **入力:** Value `a`: `FloatX4`
+- **出力:** Value `value`: `FloatX4`
+- **使える場所:** Procedural Texture、Procedural Material
+- **検索でも見つかる語:** `Fract`, `Frac`
+
 <span id="node-imageinvert"></span>
 #### 反転
 
@@ -5428,6 +5509,17 @@ title: 標準ノード図鑑
 - **入力:** 入力 A `a`: `FloatX4`
 - **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
+
+<span id="node-imagelength"></span>
+#### 長さ
+
+`ImageLength` — ベクトルの長さです。X と Y だけなら、0, 0 からの距離です。結果は 65,504 までです。
+
+- **入力:** A `a`: `FloatX4`
+- **出力:** Value `value`: `FloatX4`
+- **使える場所:** Procedural Texture、Procedural Material
+- **設定と既定値:**
+  - 使うチャンネル `components` (`string`): `"2"`
 
 <span id="node-imagelerp"></span>
 #### 補間
@@ -5461,6 +5553,18 @@ title: 標準ノード図鑑
 - **入力:** なし
 - **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Material
+
+<span id="node-imagemask"></span>
+#### Vector4 マスク
+
+`ImageMask` — チャンネルを並べ替えます。それぞれ、書いた名前のチャンネルを読みます。yxzw なら X と Y が入れ替わります。
+
+- **入力:** Value `a`: `FloatX4`
+- **出力:** Value `value`: `FloatX4`
+- **使える場所:** Procedural Texture、Procedural Material
+- **検索でも見つかる語:** `Swizzle`
+- **設定と既定値:**
+  - チャンネル (x, y, z, w) `channels` (`string`): `"xyzw"`
 
 <span id="node-imagemax"></span>
 #### 最大
@@ -5512,6 +5616,17 @@ title: 標準ノード図鑑
   - 横に流れる回数 `turnsU` (`int`): `0`
   - 縦に流れる回数 `turnsV` (`int`): `0`
   - スクロールの秒数 `seconds` (`float`): `10`
+
+<span id="node-imagenormalize"></span>
+#### 正規化
+
+`ImageNormalize` — 向きを変えずに、長さを 1 にします。長さ 0 のベクトルは 0 のままです。約 1e-18 より短いものも 0 になります。使わないチャンネルは 0、W は 1 になります。
+
+- **入力:** A `a`: `FloatX4`
+- **出力:** Value `value`: `FloatX4`
+- **使える場所:** Procedural Texture、Procedural Material
+- **設定と既定値:**
+  - 使うチャンネル `components` (`string`): `"2"`
 
 <span id="node-imagenormalmap"></span>
 #### ノーマルマップ
@@ -5631,6 +5746,21 @@ title: 標準ノード図鑑
   - 中心 V `centerV` (`float`): `0.5`
   - 倍率 `scale` (`float`): `2`
 
+<span id="node-imageremap"></span>
+#### 範囲の変換
+
+`ImageRemap` — 数の範囲を、別の範囲へ移します。元の下端が先の下端に、元の上端が先の上端になります。範囲の外の数は制限しません。制限するには、後ろに Clamp をつなぎます。元の範囲に幅がないときは、先の下端になります。
+
+- **入力:** 入力 A `a`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
+- **使える場所:** Procedural Texture、Procedural Material
+- **検索でも見つかる語:** `Map Range`
+- **設定と既定値:**
+  - 元の下端 `inLower` (`float`): `0`
+  - 元の上端 `inUpper` (`float`): `1`
+  - 先の下端 `outLower` (`float`): `0`
+  - 先の上端 `outUpper` (`float`): `1`
+
 <span id="node-imageresult"></span>
 #### 結果
 
@@ -5707,6 +5837,15 @@ title: 標準ノード図鑑
   - 中心 U `centerU` (`float`): `0.5`
   - 中心 V `centerV` (`float`): `0.5`
 
+<span id="node-imagesin"></span>
+#### Sin
+
+`ImageSin` — ラジアンの角度の正弦です。-1 から 1 の波で、6.283 ごとにくり返します。
+
+- **入力:** A `a`: `FloatX4`
+- **出力:** Value `value`: `FloatX4`
+- **使える場所:** Procedural Texture、Procedural Material
+
 <span id="node-imagesmoothstep"></span>
 #### 滑らかな段階
 
@@ -5751,6 +5890,17 @@ title: 標準ノード図鑑
 - **使える場所:** Procedural Material
 - **設定と既定値:**
   - 値 `spriteValue` (`int`): `0`
+
+<span id="node-imagestep"></span>
+#### ステップ
+
+`ImageStep` — 境界より小さければ 0、境界以上なら 1 です。くっきりした境目になります。
+
+- **入力:** Value `a`: `FloatX4`, Edge `b`: `FloatX4`
+- **出力:** Value `value`: `FloatX4`
+- **使える場所:** Procedural Texture、Procedural Material
+- **設定と既定値:**
+  - 境界 `b` (`float`): `0.0`
 
 <span id="node-imagestripes"></span>
 #### 縞模様

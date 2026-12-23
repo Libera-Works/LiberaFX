@@ -227,7 +227,7 @@ func run() -> void:
 	for sample in ["SweepShapes", "SplineBeam"]:
 		if not await has_core_vertices(viewport, output, sample):
 			return
-	for sample in ["TileCellsHexagons", "TileCellsBricks", "TileCellsTriangles", "TileCellsRhombuses", "TileCellsSphere"]:
+	for sample in ["TileCellsHexagons", "TileCellsBricks", "TileCellsTriangles", "TileCellsRhombuses", "TileCellsSphere", "PictureMathsNumbers"]:
 		if not await has_core_tile_cells(viewport, output, sample):
 			return
 	print("PASS: compiler-produced procedural samples; Vulkan compute, generated Model Draw, animation and stop disappearance")

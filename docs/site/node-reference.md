@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 486 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 500 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -68,7 +68,7 @@ This reference covers 486 built-in authoring definitions. Some typed variants ar
   - [Point Sets (16)](#family-group-point-sets)
   - [Post Process (1)](#family-group-post-process)
   - [Preview (1)](#family-group-preview)
-  - [Procedural (75)](#family-group-procedural)
+  - [Procedural (89)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (13)](#family-group-topology)
 - [Standard Group Modules (46)](#standard-modules)
@@ -5212,6 +5212,15 @@ This reference covers 486 built-in authoring definitions. Some typed variants ar
   - Center Y `centerY` (`float`): `0`
   - Center Z `centerZ` (`float`): `0`
 
+<span id="node-imageabs"></span>
+#### Absolute value
+
+`ImageAbs` — Takes the sign away: -0.3 becomes 0.3.
+
+- **Inputs:** A `a`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+
 <span id="node-imageadd"></span>
 #### Add
 
@@ -5229,6 +5238,16 @@ This reference covers 486 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Input A `color`: `FloatX4`, Input B `mask`: `FloatX4`
 - **Outputs:** Value `value`: `FloatX4`
 - **Usable in:** Procedural Texture, Procedural Material
+
+<span id="node-imagebreak"></span>
+#### Break Vector4
+
+`ImageBreak` — Gives each channel as a pin of its own, in all colours.
+
+- **Inputs:** Value `a`: `FloatX4`
+- **Outputs:** X `value`: `FloatX4`, Y `y`: `FloatX4`, Z `z`: `FloatX4`, W `w`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Also found by:** `Split`
 
 <span id="node-imagecamerafade"></span>
 #### Camera Fade
@@ -5264,6 +5283,18 @@ This reference covers 486 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Repeat U `repeatU` (`float`): `8`
   - Repeat V `repeatV` (`float`): `8`
+
+<span id="node-imageclamp"></span>
+#### Clamp
+
+`ImageClamp` — Keeps every channel between Min and Max.
+
+- **Inputs:** Value `a`: `FloatX4`, Min `b`: `FloatX4`, Max `c`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Min `b` (`float`): `0.0`
+  - Max `c` (`float`): `1.0`
 
 <span id="node-imagecolorramp"></span>
 #### ColorRamp
@@ -5326,6 +5357,24 @@ This reference covers 486 built-in authoring definitions. Some typed variants ar
   - Green `green` (`float`): `1`
   - Blue `blue` (`float`): `1`
   - Alpha `alpha` (`float`): `1`
+
+<span id="node-imagecos"></span>
+#### Cos
+
+`ImageCos` — The cosine of an angle in radians: a wave from 1 to -1 that repeats every 6.283.
+
+- **Inputs:** A `a`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+
+<span id="node-imagecross"></span>
+#### CrossVector3
+
+`ImageCross` — The direction at a right angle to two others, from X, Y and Z. W is 1. Products above 65,504 are limited.
+
+- **Inputs:** A `a`: `FloatX4`, B `b`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
 
 <span id="node-imagecurlnoise"></span>
 #### Curl Noise
@@ -5395,6 +5444,28 @@ This reference covers 486 built-in authoring definitions. Some typed variants ar
   - Width `width` (`float`): `0.25`
   - Strength `strength` (`float`): `0.03`
 
+<span id="node-imagedivide"></span>
+#### Divide
+
+`ImageDivide` — Divides input A by input B. Where B is 0 the result is 0.
+
+- **Inputs:** A `a`: `FloatX4`, B `b`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - B `b` (`float`): `1.0`
+
+<span id="node-imagedot"></span>
+#### Dot product
+
+`ImageDot` — Multiplies the channels in pairs and adds the products. For two directions of length 1 it is 1 where they agree, 0 at a right angle and -1 where they are opposite. Products above 65,504 are limited.
+
+- **Inputs:** A `a`: `FloatX4`, B `b`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Channels used `components` (`string`): `"2"`
+
 <span id="node-imageexposurecompensation"></span>
 #### Exposure Compensation
 
@@ -5420,6 +5491,16 @@ This reference covers 486 built-in authoring definitions. Some typed variants ar
   - Loop `loop` (`int`): `1`
   - StartFrame `startFrame` (`int`): `0`
 
+<span id="node-imagefraction"></span>
+#### Fraction
+
+`ImageFraction` — The part after the decimal point. It starts again at 0 at every whole number, so a scaled UV repeats.
+
+- **Inputs:** Value `a`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Also found by:** `Fract`, `Frac`
+
 <span id="node-imageinvert"></span>
 #### Invert
 
@@ -5428,6 +5509,17 @@ This reference covers 486 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Input A `a`: `FloatX4`
 - **Outputs:** Value `value`: `FloatX4`
 - **Usable in:** Procedural Texture, Procedural Material
+
+<span id="node-imagelength"></span>
+#### Length
+
+`ImageLength` — The length of a vector. For X and Y it is the distance from 0, 0. The result is limited to 65,504.
+
+- **Inputs:** A `a`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Channels used `components` (`string`): `"2"`
 
 <span id="node-imagelerp"></span>
 #### Lerp
@@ -5461,6 +5553,18 @@ This reference covers 486 built-in authoring definitions. Some typed variants ar
 - **Inputs:** None
 - **Outputs:** Value `value`: `FloatX4`
 - **Usable in:** Procedural Material
+
+<span id="node-imagemask"></span>
+#### Mask Vector4
+
+`ImageMask` — Puts the channels in another order. Each channel reads the one you name: yxzw swaps X and Y.
+
+- **Inputs:** Value `a`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Also found by:** `Swizzle`
+- **Settings and defaults:**
+  - Channels (x, y, z, w) `channels` (`string`): `"xyzw"`
 
 <span id="node-imagemax"></span>
 #### Max
@@ -5512,6 +5616,17 @@ This reference covers 486 built-in authoring definitions. Some typed variants ar
   - Turns across `turnsU` (`int`): `0`
   - Turns up `turnsV` (`int`): `0`
   - Scroll seconds `seconds` (`float`): `10`
+
+<span id="node-imagenormalize"></span>
+#### Normalize
+
+`ImageNormalize` — Gives a vector the length 1 and keeps its direction. A vector of length 0 stays 0, and so does one shorter than about 1e-18. Channels that are not used become 0, and W becomes 1.
+
+- **Inputs:** A `a`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Channels used `components` (`string`): `"2"`
 
 <span id="node-imagenormalmap"></span>
 #### Normal Map
@@ -5631,6 +5746,21 @@ This reference covers 486 built-in authoring definitions. Some typed variants ar
   - Center V `centerV` (`float`): `0.5`
   - Scale `scale` (`float`): `2`
 
+<span id="node-imageremap"></span>
+#### Remap
+
+`ImageRemap` — Moves a range of numbers to another one. The lower end of the first becomes the lower end of the second, and so on. Numbers outside are not limited; put a Clamp after it for that. A first range without width gives the lower end of the second.
+
+- **Inputs:** Input A `a`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Also found by:** `Map Range`
+- **Settings and defaults:**
+  - From: lower `inLower` (`float`): `0`
+  - From: upper `inUpper` (`float`): `1`
+  - To: lower `outLower` (`float`): `0`
+  - To: upper `outUpper` (`float`): `1`
+
 <span id="node-imageresult"></span>
 #### Result
 
@@ -5707,6 +5837,15 @@ This reference covers 486 built-in authoring definitions. Some typed variants ar
   - Center U `centerU` (`float`): `0.5`
   - Center V `centerV` (`float`): `0.5`
 
+<span id="node-imagesin"></span>
+#### Sin
+
+`ImageSin` — The sine of an angle in radians: a wave from -1 to 1 that repeats every 6.283.
+
+- **Inputs:** A `a`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+
 <span id="node-imagesmoothstep"></span>
 #### Smoothstep
 
@@ -5751,6 +5890,17 @@ This reference covers 486 built-in authoring definitions. Some typed variants ar
 - **Usable in:** Procedural Material
 - **Settings and defaults:**
   - Value `spriteValue` (`int`): `0`
+
+<span id="node-imagestep"></span>
+#### Step
+
+`ImageStep` — 0 below Edge, and 1 at Edge and above: a hard border.
+
+- **Inputs:** Value `a`: `FloatX4`, Edge `b`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Edge `b` (`float`): `0.0`
 
 <span id="node-imagestripes"></span>
 #### Stripes

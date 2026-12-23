@@ -1020,11 +1020,11 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
         if (spline) spline->DestroyComponent();
     }
     // #348: for each kind of tile a material and a baked texture that compare the cell values with those of Core: green where
-    // they are the same, red where not (Tests/TileCellFixture.cs).
+    // they are the same, red where not (Tests/TileCellFixture.cs). #114: the same for the maths nodes (Tests/PictureMathsTests.cs).
     // The camera comes near: the cube fills a tenth of the picture instead of a fiftieth.
     const auto near = FVector(160, -200, 140);
     capture.Actor->SetActorLocationAndRotation(near, (-near).Rotation());
-    for (const auto* name : {TEXT("TileCellsHexagons"), TEXT("TileCellsBricks"), TEXT("TileCellsTriangles"), TEXT("TileCellsRhombuses"), TEXT("TileCellsSphere")})
+    for (const auto* name : {TEXT("TileCellsHexagons"), TEXT("TileCellsBricks"), TEXT("TileCellsTriangles"), TEXT("TileCellsRhombuses"), TEXT("TileCellsSphere"), TEXT("PictureMathsNumbers")})
     {
         const auto label = FString(name);
         auto bytes = TArray<uint8>{};
@@ -1056,7 +1056,7 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
             other += pixel.R > 50 && pixel.R > pixel.G;
         }
         AddInfo(FString::Printf(TEXT("%s: %d green and %d red pixels"), name, same, other));
-        TestTrue(*(label + TEXT(" has the cell values of Core, live and baked")), same > 1000 && other == 0);
+        TestTrue(*(label + TEXT(" has the numbers of Core, live and baked")), same > 1000 && other == 0);
         component->Stop();
     }
     return !HasAnyErrors();

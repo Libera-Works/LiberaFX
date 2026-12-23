@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Procedural;
@@ -20,6 +21,8 @@ internal static class PictureMathsTests
 {
     /// <summary>The effect that --procedural-fixtures writes.</summary>
     public const string Name = "PictureMaths";
+    /// <summary>The effect that is green where an engine gets the numbers written here, and red where not, as with <see cref="TileCellFixture"/>.</summary>
+    public const string NumbersName = "PictureMathsNumbers";
     private const float Limit = 65504;
     private const uint Abs = 63, Fraction = 65, Sin = 66, Cos = 67, Break = 73;
 
@@ -89,6 +92,11 @@ internal static class PictureMathsTests
                         [Limited(products[0] - products[1]), Limited(products[2] - products[3]), Limited(products[4] - products[5]), 1], room: products.Max(Math.Abs));
             }
         }
+        TileCellFixture.Colours(Checks(false), out var green, out var red);
+        Require(green > 16000 && red == 0, $"Core does not get the numbers of the engines' check: {green} green and {red} red pixels");
+        TileCellFixture.Colours(Checks(true), out green, out red);
+        Require(green == 0 && red > 16000, $"a wrong number is not seen: {green} green and {red} red pixels");
+        SpawnableGroupPackage.Compile(CreateNumbers());
         var recipe = Picture();
         ProceduralResourceSchema.Validate(recipe, "ProceduralTexture");
         var pixels = NoiseKindPictures.Render(recipe, 64).Pixels;
@@ -189,6 +197,47 @@ internal static class PictureMathsTests
         foreach (var part in parts[1..]) sum = Add(Op(17, sum, part));
         var result = Add(Op(ProceduralResourceSchema.RemapKind, sum, values: [-12, 12, 0, 1]));
         return ProceduralResourceSchema.Default("ProceduralTexture") with { Operations = [.. operations], OutputRegister = result };
+    }
+
+    public static GraphSnapshot CreateNumbers() => TileCellFixture.Create(() => Checks(false));
+
+    // One check for each node; the differences are squared and added. 0 below a difference of 0.003 (a GPU's sine may be 0.001 off), 1 above 0.01.
+    private static List<ProceduralPixelOperation> Checks(bool wrong)
+    {
+        var operations = new List<ProceduralPixelOperation>();
+        uint Add(ProceduralPixelOperation op) { operations.Add(op); return (uint)operations.Count; }
+        uint Row(params float[] values) => Add(Op(1, 0, values: values));
+        var sum = 0u;
+        void Expect(uint got, params float[] wanted)
+        {
+            var apart = Add(Op(19, got, Row(wanted)));
+            var square = Add(Op(18, apart, apart));
+            sum = sum == 0 ? square : Add(Op(17, sum, square));
+        }
+        var (a, b) = (Row(.3f, -.4f, 1.25f, -2.5f), Row(2, .5f, -1, 4));
+        Expect(Add(Op(ProceduralResourceSchema.DivideKind, a, b)), .15f, -.8f, -1.25f, -.625f);
+        Expect(Add(Op(ProceduralResourceSchema.DivideKind, b, values: [0])), 0, 0, 0, 0);
+        Expect(Add(Op(ProceduralResourceSchema.ClampKind, a, values: [-.25f, 1])), .3f, -.25f, 1, -.25f);
+        Expect(Add(Op(ProceduralResourceSchema.RemapKind, a, values: [-1, 1, 0, 1])), .65f, .3f, 1.125f, -.75f);
+        Expect(Add(Op(Abs, a)), .3f, .4f, 1.25f, 2.5f);
+        Expect(Add(Op(ProceduralResourceSchema.StepKind, a, values: [.3f])), 1, 0, 1, 0);
+        Expect(Add(Op(Fraction, a)), .3f, .6f, .25f, .5f);
+        Expect(Add(Op(Sin, a)), .29552f, -.38942f, .94898f, -.59847f);
+        Expect(Add(Op(Cos, a)), .95534f, .92106f, .31532f, -.80114f);
+        Expect(Add(Op(ProceduralResourceSchema.DotKind, a, b, mode: 2)), -10.85f, -10.85f, -10.85f, -10.85f);
+        Expect(Add(Op(ProceduralResourceSchema.CrossKind, a, b)), -.225f, 2.8f, .95f, 1);
+        Expect(Add(Op(ProceduralResourceSchema.LengthKind, Row(1, -2, 2, 4), mode: 2)), 5, 5, 5, 5);
+        // Squares beyond the range of a register, and beyond that of a 16 bit float at the other end.
+        Expect(Add(Op(ProceduralResourceSchema.NormalizeKind, Row(-60000, 0, 45000, 9), mode: 1)), -.8f, 0, .6f, 1);
+        Expect(Add(Op(ProceduralResourceSchema.NormalizeKind, Row(3e-6f, -4e-6f), mode: 0)), .6f, -.8f, 0, 1);
+        Expect(Add(Op(ProceduralResourceSchema.NormalizeKind, Row(0, 0, 0, 0), mode: 2)), 0, 0, 0, 0);
+        Expect(Add(Op(ProceduralResourceSchema.MaskKind, a, values: [2, 0, 0, 1])), 1.25f, .3f, .3f, -.4f);
+        Expect(PixelSource.Of(Add(Op(Break, a)), 2), 1.25f, 1.25f, 1.25f, wrong ? 1.27f : 1.25f);
+        // The largest of the channels, in all of them.
+        var channels = Enumerable.Range(0, 4).Select(channel => Add(Op(28, sum, values: [channel]))).ToArray();
+        var worst = channels.Aggregate((left, right) => Add(Op(21, left, right)));
+        Add(Op(26, worst, values: [1e-5f, 1e-4f]));
+        return operations;
     }
 
     public static GraphSnapshot Create()
