@@ -107,7 +107,9 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
             : $"World Field '{node}' reads Field '{name}', which is not in this effect's World Field graph (has: {string.Join(", ", Fields.Select(field => field.Name))}).");
     }
 
-    public static WorldFieldTable Extract(GraphSnapshot root)
+    /// <param name="numbers">DerivedNumbers of the whole effect, when <paramref name="root"/> is only the part of it that a
+    /// placed effect is (#377).</param>
+    public static WorldFieldTable Extract(GraphSnapshot root, IReadOnlyDictionary<Guid, int>? numbers = null)
     {
         var container = GraphLayers.Find(root, GraphLayer.Field);
         var locals = LocalFieldScopes.Build(root, "Root").DepthFirst().Where(scope => scope.Container?.ChildGraph is not null).ToArray();
@@ -116,9 +118,9 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
         var fields = new List<WorldFieldDefinition>();
         var depths = new List<SceneDepthDefinition>();
         var derived = 0;
-        if (container?.ChildGraph is { } worldGraph) ReadGraph(worldGraph, fields, depths, ref derived, null);
+        if (container?.ChildGraph is { } worldGraph) ReadGraph(worldGraph, fields, depths, ref derived, null, numbers);
         // Local Fields (#120) follow the World Field rows, scope by scope (root first, depth first).
-        foreach (var scope in locals) ReadGraph(scope.Container!.ChildGraph!, fields, depths, ref derived, scope);
+        foreach (var scope in locals) ReadGraph(scope.Container!.ChildGraph!, fields, depths, ref derived, scope, numbers);
         ResolveGatherSources(root, fields);
         if (fields.Count > 256) throw new InvalidDataException("An effect has at most 256 Fields (World and Local together)." + LimitRegistry.Cite("fields-per-effect"));
         return new WorldFieldTable(effectTags, fields) { SceneDepths = depths };
@@ -126,7 +128,7 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
 
     // One Field graph (the World Field graph, or a scope's Local Field graph when local is set) appended to the rows.
     private static void ReadGraph(GraphSnapshot graph, List<WorldFieldDefinition> fields, List<SceneDepthDefinition> depths,
-        ref int derived, LocalFieldScope? local)
+        ref int derived, LocalFieldScope? local, IReadOnlyDictionary<Guid, int>? numbers)
     {
         var rows = new Dictionary<Guid, int>();
         foreach (var node in graph.Nodes)
@@ -140,7 +142,7 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
                 if (fields.Any(field => field.Name == kindName) || depths.Any(depth => depth.Name == kindName))
                     throw new InvalidDataException($"Two Field nodes are named '{kindName}'. Field names must be unique.");
                 rows[node.Id] = fields.Count;
-                fields.Add(Localize(ReadKind(node, kindName, node.Kind.Value == DerivedKind ? derived++ : -1), node, local));
+                fields.Add(Localize(ReadKind(node, kindName, node.Kind.Value == DerivedKind ? DerivedNumber(node, ref derived, numbers) : -1), node, local));
                 continue;
             }
             if (node.Kind.Value == "WorldFieldSceneDepth")

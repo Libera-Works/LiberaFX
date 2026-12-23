@@ -239,14 +239,26 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         // the layers themselves are not part of the Effect runtime.
         // Local Field graphs (#120) add their rows after the World Field rows; every read must respect the scope rule.
         var localFields = LocalFieldScopes.Build(graph, "Root").DepthFirst().Any(scope => scope.Container is not null);
-        if (options?.WorldFields is null && (GraphLayers.Find(graph, GraphLayer.Field) is not null || localFields))
-            options = (options ?? VfxCompileOptions.Distribution) with { WorldFields = WorldFieldTable.Extract(graph) };
-        options?.WorldFields?.ValidateLocalReads(graph);
+        // #377: a placed effect with a World Field graph is an effect of its own: every effect then has its own table, by its
+        // Effect node, and the groups in it read that one. Without one, the Local Fields of all of them share the root's.
+        var ownFields = WorldFieldTable.InPlacedEffects(graph);
+        var derivedNumbers = WorldFieldTable.DerivedNumbers(graph);
+        var fieldTables = new Dictionary<Guid, WorldFieldTable>();
+        if (options?.WorldFields is { } givenFields) fieldTables[Guid.Empty] = givenFields;
+        WorldFieldTable Fields(Guid? effect) => fieldTables.GetValueOrDefault(ownFields ? effect ?? Guid.Empty : Guid.Empty) ?? WorldFieldTable.Empty;
+        GraphSnapshot EachFieldTable(GraphSnapshot whole, Func<GraphSnapshot, Guid?, GraphSnapshot> step) =>
+            ownFields ? EffectNodeSchema.EachEffect(whole, step) : step(whole, null);
+        EachFieldTable(graph, (own, effect) =>
+        {
+            if (!fieldTables.ContainsKey(effect ?? Guid.Empty) && (GraphLayers.Find(own, GraphLayer.Field) is not null || localFields))
+                fieldTables[effect ?? Guid.Empty] = WorldFieldTable.Extract(own, derivedNumbers);
+            Fields(effect).ValidateLocalReads(own);
+            return own;
+        });
         // #193: a Constraint Solver's link topologies are hidden Topology Points sets too.
         // #377: a placed effect has a table of its own, by its Effect node; the groups in it read that one.
         var pointSets = new Dictionary<Guid, PointSetTable>();
         PointSetTable PointSets(Guid? effect) => pointSets.GetValueOrDefault(effect ?? Guid.Empty) ?? PointSetTable.Empty;
-        var derivedNumbers = WorldFieldTable.DerivedNumbers(graph);
         if (options?.PointSets is { } givenPointSets) pointSets[Guid.Empty] = givenPointSets;
         EffectNodeSchema.EachEffect(graph, (own, effect) =>
         {
@@ -265,12 +277,12 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         }
         if (localFields) graph = GraphLayers.StripLocalFields(graph);
         // GPU particles reading Fields (W6-1); a read with no World Field graph fails here with the Field's name.
-        var (gpuBound, gpuTable) = GpuWorldFieldBinding.Bind(graph, options?.WorldFields ?? WorldFieldTable.Empty);
-        if (!ReferenceEquals(gpuBound, graph))
+        graph = EachFieldTable(graph, (own, effect) =>
         {
-            graph = gpuBound;
-            options = (options ?? VfxCompileOptions.Distribution) with { WorldFields = gpuTable };
-        }
+            var (bound, table) = GpuWorldFieldBinding.Bind(own, Fields(effect));
+            if (!ReferenceEquals(bound, own)) fieldTables[effect ?? Guid.Empty] = table;
+            return bound;
+        });
         graph = EffectNodeSchema.EachEffect(graph, (own, effect) =>
         {
             var table = PointSets(effect);
@@ -288,13 +300,13 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             return GpuConstraintLinks.Bind(own, table);
         });
         // Tagged GPU particle systems become World Field sources through GPU readback (W6-3).
-        graph = GpuFieldReadback.Bind(graph, options?.WorldFields ?? WorldFieldTable.Empty);
+        graph = EachFieldTable(graph, (own, effect) => GpuFieldReadback.Bind(own, Fields(effect)));
         // GPU particle systems that feed Particle Fields gather on the GPU and read the grid back (#120 §10.6).
-        graph = GpuParticleFieldBinding.Bind(graph, options?.WorldFields ?? WorldFieldTable.Empty);
+        graph = EachFieldTable(graph, (own, effect) => GpuParticleFieldBinding.Bind(own, Fields(effect)));
         // Ribbon renderer Matrices are bound after the topology lowering, so every Merge branch's copy of a
         // Ribbon renderer gets its own rows (#92).
         graph = RibbonRendererCompiler.BindDrawMatrices(EffectNodeSchema.EachEffect(graph, (own, effect) => GraphLayers.StripLayers(
-            TopologyLayer.Lower(own, localFields ? options?.WorldFields : null, localFields || effect is not null ? PointSets(effect) : null))));
+            TopologyLayer.Lower(own, localFields || ownFields ? Fields(effect) : null, localFields || effect is not null ? PointSets(effect) : null))));
         VfxProgram.ValidateForCompilation(graph);
         graph = RerouteLowering.Lower(graph);
         CpuParticleSchema.ValidateContext(graph);
@@ -351,11 +363,15 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             ValidateScope(source, ownerContainerId);
             var cpuSource = source;
             // Local Fields (#120): the package records how many scopes up each Local Field's owner is.
-            var scopeOptions = options is null ? null : options with
+            IReadOnlyList<Guid> fieldScopes = [ownerContainerId ?? Guid.Empty, .. ancestors.ParentScopes.Select(scope => scope ?? Guid.Empty)];
+            // #377: in a table of its own a placed effect's scope is the root.
+            if (ownFields && effect is { } placed) fieldScopes = [.. fieldScopes.TakeWhile(scope => scope != placed), Guid.Empty];
+            var scopeOptions = options is null && fieldTables.Count == 0 ? null : (options ?? VfxCompileOptions.Distribution) with
             {
+                WorldFields = fieldTables.Count == 0 ? null : Fields(effect),
                 PointSets = PointSets(effect),
                 OwnerMatrixInput = ownerMatrixInput,
-                FieldScopes = [ownerContainerId ?? Guid.Empty, .. ancestors.ParentScopes.Select(scope => scope ?? Guid.Empty)]
+                FieldScopes = fieldScopes
             };
             var cpu = CpuParticleCompilation.Lower(source, scopeResources, scopeOptions);
             var scope = cpu.Graph;

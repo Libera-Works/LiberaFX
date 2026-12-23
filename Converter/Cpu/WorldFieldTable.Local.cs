@@ -47,12 +47,38 @@ public sealed partial record WorldFieldTable
         var k = 0;
         foreach (var graph in graphs)
             foreach (var node in graph.Nodes.Where(node => node.Kind.Value == DerivedKind))
-                yield return (node, numbers?.GetValueOrDefault(node.Id, k) ?? k++);
+                yield return (node, DerivedNumber(node, ref k, numbers));
+    }
+
+    private static int DerivedNumber(GraphNodeSnapshot node, ref int next, IReadOnlyDictionary<Guid, int>? numbers)
+    {
+        var own = next++;
+        return numbers?.GetValueOrDefault(node.Id, own) ?? own;
+    }
+
+    /// <summary>#377: whether an effect placed in <paramref name="root"/>, at any depth, has a World Field graph.</summary>
+    internal static bool InPlacedEffects(GraphSnapshot root) => PlacedWorldGraphs(root).Any();
+
+    private static IReadOnlyList<GraphSnapshot> PlacedWorldGraphs(GraphSnapshot root)
+    {
+        var graphs = new List<GraphSnapshot>();
+        EffectNodeSchema.EachEffect(root, (own, effect) =>
+        {
+            if (effect is not null && GraphLayers.Find(own, GraphLayer.Field)?.ChildGraph is { Nodes.Count: > 0 } world) graphs.Add(world);
+            return own;
+        });
+        return graphs;
     }
 
     /// <summary>The number of every Derived Field's internal tag, by node.</summary>
-    internal static IReadOnlyDictionary<Guid, int> DerivedNumbers(GraphSnapshot root) =>
-        DerivedNodes(root).ToDictionary(item => item.Node.Id, item => item.Index);
+    /// <remarks>Those of the World Field graphs of placed effects (#377) come after all others.</remarks>
+    internal static IReadOnlyDictionary<Guid, int> DerivedNumbers(GraphSnapshot root)
+    {
+        var numbers = DerivedNodes(root).ToDictionary(item => item.Node.Id, item => item.Index);
+        foreach (var graph in PlacedWorldGraphs(root))
+            foreach (var node in graph.Nodes.Where(node => node.Kind.Value == DerivedKind)) numbers.Add(node.Id, numbers.Count);
+        return numbers;
+    }
 
     /// <summary>
     /// Checks every Field read of the effect against the scope rule: a Local Field is read only in its own scope and
