@@ -667,7 +667,9 @@ Engine Model に Procedural Material をつなぐと、ビルドが止まりま�
 
 ## CPU パーティクルのイベント
 
-CPU Particle のステージに置いた **Particle Output** は、パーティクルごとに 1 つのメッセージをキューに入れます。
+パーティクルの出来事をゲームで受け取るには、**パーティクル Signal 出力** をグラフの出力 Signal につなぎます。イベントごとに、送ったパーティクル自身の値が入ります（[パーティクルから送る Signal](game-io.md#particle-signals)）。それだけなら、この節の内容は要りません。
+
+CPU Particle のステージに置いた **Particle Output** は、ネイティブコードのために、パーティクルごとに 1 つのメッセージをキューにも入れます。
 
 ```
 systemId, nodeId, particleId, time, kind, width, values[4]
@@ -680,7 +682,7 @@ systemId, nodeId, particleId, time, kind, width, values[4]
 * ルートのシステム：`SpawnableHost::popCpuParticleEvent`、対応する C ABI、またはアダプターのイベント API。
 * Spawnable の中のシステム：コンテナの GUID とネイティブのインスタンス ID を `PopScopedCpuParticleEvent`（Unity・Unreal）、`pop_scoped_cpu_particle_event`（Godot）、またはスコープ付きのネイティブ API に渡します。インスタンスが終わっても、読まれていないイベントはそのスコープに残ります。Stop や再開始で破棄されます。
 
-キューの大きさは CPU Particle のキュー容量で決まります。**毎フレーム取り出してください。** いっぱいになると、メッセージを捨てずにエラーでエフェクトを止めます。SDK のコールバックがシミュレーションのワーカーで呼ばれることはありません。
+キューの大きさは CPU Particle のキュー容量で決まります。**毎フレーム取り出してください。** 入りきらないメッセージは捨てます。一度でもキューを読んだあとは、捨てた数を数えます（[`cpuEvents`](limits-and-costs.md)）。エフェクトは止まりません。グラフには、どちらの場合もすべての Signal と値が届きます。SDK のコールバックがシミュレーションのワーカーで呼ばれることはありません。
 
 <span id="post-process"></span>
 ## ポストプロセス

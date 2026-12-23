@@ -162,6 +162,44 @@ auto Program::followsInCall(const std::uint8_t (*sources)[16], std::size_t count
 
 auto Instance::overrideValue(const ValueHandle& handle, const double* in) noexcept -> Result
 {
+    if (const auto written = writeValue(handle, in); written != Result::Ok) return written;
+    // Pure nodes that read it (Value x 2 into a Spawn Input) see this value too, as after a Capture Signal Value.
+    (reinterpret_cast<std::uint8_t*>(work_) + program_->logicalDirtyOffset_)[handle.nodeIndex] = 1;
+    return refreshDirtyPure();
+}
+
+auto Instance::following(const ValueHandle* handles, std::size_t count, bool* out) const noexcept -> Result
+{
+    static_assert(kLbFollowing == kLbMaxNodes);
+    if (program_ == nullptr || handles == nullptr || out == nullptr) return Result::InvalidArgument;
+    std::fill_n(out, program_->nodeCount_, false);
+    for (auto index = std::size_t{}; index < count; ++index)
+    {
+        if (handles[index].programIdentity != program_ || handles[index].programGeneration != program_->generation_ ||
+            handles[index].nodeIndex >= program_->nodeCount_)
+            return Result::InvalidHandle;
+        out[handles[index].nodeIndex] = true;
+    }
+    if (const auto marked = program_->markPureDependents(out, nullptr, true); marked != Result::Ok) return marked;
+    if ((program_->flags_ & 1u) == 0) return Result::Ok;
+    // Recycled words: every pure value again, in order (refreshDirtyPure). evaluate leaves closed branches alone.
+    for (auto index = 0u; index < program_->nodeCount_; ++index)
+    {
+        const auto kind = readNode(program_->bytes_, program_->nodeMapOffset_, index).kind;
+        out[index] = out[index] || kind == NodeKind::Operation || kind == NodeKind::EnumValue || kind == NodeKind::Curve;
+    }
+    return Result::Ok;
+}
+
+auto Instance::refreshFollowing(const bool* following) noexcept -> Result
+{
+    if (following == nullptr || program_ == nullptr) return Result::InvalidArgument;
+    if (dispatching_ || phase_.load(std::memory_order_acquire) == Phase::Running) return Result::Busy;
+    return evaluate(true, following);
+}
+
+auto Instance::writeValue(const ValueHandle& handle, const double* in) noexcept -> Result
+{
     if (in == nullptr) return Result::InvalidArgument;
     if (dispatching_ || phase_.load(std::memory_order_acquire) == Phase::Running) return Result::Busy;
     if (program_ == nullptr || handle.programIdentity != program_ || handle.generation != generation_ ||
@@ -182,9 +220,7 @@ auto Instance::overrideValue(const ValueHandle& handle, const double* in) noexce
         if (!std::isfinite(word)) return Result::NonFinite;
         words[lane] = word;
     }
-    // Pure nodes that read it (Value x 2 into a Spawn Input) see this value too, as after a Capture Signal Value.
-    (reinterpret_cast<std::uint8_t*>(work_) + program_->logicalDirtyOffset_)[handle.nodeIndex] = 1;
-    return refreshDirtyPure();
+    return Result::Ok;
 }
 
 auto Instance::valueInt32(const ValueHandle& handle, std::int32_t& out) const noexcept -> Result

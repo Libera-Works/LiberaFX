@@ -57,6 +57,10 @@ struct Io final {
     std::uint32_t component = 0;
     // A bound input (kind 0 with a root source): where System::boundInputs holds this step's value of it.
     std::uint32_t input = UINT32_MAX;
+    // #402 An output Property that the graph around the system reads: its place in EventQueues::pins, and where the row of
+    // a Signal holds its values (SentSignals).
+    std::uint32_t pin = UINT32_MAX, lane = 0;
+    std::uint32_t stage = 0; // 0 Spawn, 1 Update
 };
 // #152 Event Points (docs/design/event-points.md): the kinds a particle event can be (bit mask of a source), and the
 // most events one system keeps per advance (the rest are dropped and counted).
@@ -94,13 +98,36 @@ struct BatchEvents final {
         const Io* io = nullptr;
         std::array<double, 4> values{};
     };
-    std::vector<Published> published;  // at most publishLimit (reserved by the caller)
+    // Reserved by the caller up to publishLimit, the length of the queue that the game reads. Past it only what the graph
+    // needs is kept (#402): the Signals with the Properties of their particles, and the newest value of each Property.
+    std::vector<Published> published;
     std::size_t publishLimit = 0;
-    std::uint64_t publishedExtra = 0;  // past that, after every kept one: the queue is full by then
-    void publish(std::uint32_t slot, const Io& io, const std::array<double, 4>& values) noexcept
+    std::uint64_t publishedExtra = 0;  // left out: that queue is full by then
+    std::uint64_t lost = 0;            // no memory
+    std::uint32_t signalSlot = UINT32_MAX; // the last particle that sent a Signal to the graph
+    struct Newest final {
+        std::uint64_t id = 0; // 0: none left out
+        std::array<double, 4> values{};
+    };
+    std::vector<Newest> newest; // one per Io::pin
+    void publish(std::uint32_t slot, std::uint64_t id, const Io& io, const std::array<double, 4>& values) noexcept
     {
-        if (published.size() < publishLimit) published.push_back({slot, &io, values});
-        else ++publishedExtra;
+        if (io.kind == 3 && io.root != Id{}) signalSlot = slot;
+        if (published.size() >= publishLimit && signalSlot != slot)
+        {
+            ++publishedExtra;
+            if (io.pin < newest.size() && id >= newest[io.pin].id) newest[io.pin] = {id, values};
+            return;
+        }
+        try { published.push_back({slot, &io, values}); }
+        catch (const std::bad_alloc&) { ++lost; }
+    }
+    void clearPublished() noexcept
+    {
+        published.clear();
+        publishedExtra = lost = 0;
+        signalSlot = UINT32_MAX;
+        std::fill(newest.begin(), newest.end(), Newest{});
     }
     // The Constraint Solver's settings (op 0xC1) from the last particle, in slot order, that reached it; the caller hands
     // them to the solver after the lanes before this one.
@@ -109,8 +136,8 @@ struct BatchEvents final {
     void clear() noexcept
     {
         points.clear();
-        published.clear();
-        extra = publishedExtra = 0;
+        clearPublished();
+        extra = 0;
         constraintSlot = UINT32_MAX;
     }
 };
@@ -195,12 +222,14 @@ struct BatchWorks final {
     // The most slots a system has, and how many Emit Event points and published outputs a lane may keep for them
     // (System::reserveSlots).
     std::atomic<std::size_t> slots{}, points{}, published{};
+    std::uint32_t pins = 0; // SystemTables::pinCount
     // Room in a worker's lane for them. May throw std::bad_alloc.
     void reserveLane(Worker& worker)
     {
         worker.lane.deaths.reserve(slots.load(std::memory_order_relaxed));
         worker.lane.events.points.reserve(points.load(std::memory_order_relaxed));
         worker.lane.events.published.reserve(published.load(std::memory_order_relaxed));
+        worker.lane.events.newest.resize(pins);
     }
 
     static auto widthIndex(std::uint32_t width) noexcept -> std::size_t
@@ -240,6 +269,7 @@ struct SystemTables final {
     bool hasDrawRows = false;
     std::array<Id, 4> drawRowIds{}, emitterRowIds{};
     std::uint32_t inputCount = 0; // bound inputs of both stages (Io::input)
+    std::uint32_t pinCount = 0;   // output Properties of both stages that the graph reads (Io::pin)
     std::vector<CustomNodeDescriptor> descriptors;
     std::vector<Callback> callbacks;
     std::array<StageTables, 2> stages; // 0 Spawn, 1 Update

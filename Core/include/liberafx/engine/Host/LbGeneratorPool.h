@@ -210,7 +210,8 @@ public:
     // #369: a Signal in an instance whose Life Time is over or that ends when idle: its On Destroy, or a Signal of a group
     // in it. Its graph is evaluated again from here on, so that a Delay behind the Signal works; Signals of its owner's
     // graph no longer reach it, and only endNow ends it. now: only its times are read; what follows from the instance's
-    // age stays as at its last evaluation until the next one.
+    // age stays as at its last evaluation until the next one. nodeId may be null: its graph runs on, and the caller hands
+    // it Signals itself (#402: those of its particles).
     Result runAfterEnd(GeneratorInstanceId id, const std::uint8_t nodeId[16],
                        const InstanceFrame& now, std::size_t instructionBudget) noexcept;
     // Last successful update, including the frozen expiry boundary.

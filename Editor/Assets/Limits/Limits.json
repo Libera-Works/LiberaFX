@@ -33,8 +33,8 @@
       "title": "CPU particle event queue",
       "value": "The system's event queue capacity",
       "behavior": "drop",
-      "description": "Particle events (birth, death, collision) that do not fit the queue in one step are dropped and counted.",
-      "fix": "Send fewer events per step or raise the queue capacity."
+      "description": "The queue behind Pop CPU Particle Event. What does not fit is left out, and counted once the game has read from it. The Signals and values that particles send to the graph have no such limit.",
+      "fix": "Read the queue in every frame, or raise the queue capacity."
     },
     {
       "id": "cpu-particle-signal-queue",

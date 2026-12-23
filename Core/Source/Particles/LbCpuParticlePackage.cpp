@@ -384,6 +384,7 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
         for (auto& stage : tables.stages)
         {
             auto ioCount = std::uint32_t{};
+            auto lanes = std::uint32_t{};
             if (!reader.id(stage.entry) || !reader.sharedBlob(stage.bytes) ||
                 !reader.u32(ioCount) || ioCount > 256)
             {
@@ -400,7 +401,16 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
                 {
                     return Result::InvalidBinary;
                 }
-                if (io.kind == 0 && nonzero(io.root)) io.input = tables.inputCount++;
+                io.stage = static_cast<std::uint32_t>(&stage - tables.stages.data());
+                if (!nonzero(io.root)) continue;
+                if (io.kind == 0) io.input = tables.inputCount++;
+                if (io.kind == 1)
+                {
+                    io.pin = tables.pinCount++;
+                    tables.works.pins = tables.pinCount;
+                    io.lane = lanes;
+                    lanes += io.width;
+                }
             }
         }
         if (!readTags(reader, tables.tags))
@@ -907,9 +917,15 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     if (receives) queues->incoming.resize(queueCapacity);
     if (publishes)
     {
-        queues->pending.resize(queueCapacity);
-        queues->delivery.resize(queueCapacity);
         queues->events.resize(queueCapacity);
+        queues->pins.resize(tables->pinCount);
+        for (const auto& stage : tables->stages)
+            for (const auto& io : stage.io)
+                if (io.pin != UINT32_MAX)
+                {
+                    queues->pins[io.pin].io = &io;
+                    queues->stride = std::max<std::size_t>(queues->stride, io.lane + io.width);
+                }
     }
     return Result::Ok;
 }

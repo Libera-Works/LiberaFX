@@ -172,6 +172,18 @@ Every event of an **Output Signal** has a position, so one Signal is enough to p
 * When an **Effect node** plays the effect, a wired position is a pin of that node too, *name: position*. Wire it to the Position of the parent's Output Signal. Without a wire there, the event has the place of the parent.
 * Outside of Spawnable Groups, cards that share one name share one event. A Position wire on one of them is an error then; give them different names.
 
+<a id="particle-signals"></a>
+## Signals from particles
+
+A CPU particle can send a Signal to the game, for example where a spark hits the ground. In the particle's stage, place a **Particle Output Signal**, a **Particle Output Vector3** for the place and a **Particle Output Float** for the strength. Outside the CPU Particle, wire these pins to the **Signal**, **Position** and **Value** of an Output Signal.
+
+* Each event has the values of the particle that sent it. 200 sparks in one step are 200 events, each with its own place and strength.
+* Nodes between the pins and the Output Signal, such as a Multiply, work with those values too. A node that remembers something (Compare, Previous Value) keeps the value of the step.
+* Without a Signal, an output pin of the CPU Particle has the value of the newest particle.
+* The strength belongs into the Signal's **Value**. An Output Property has one value per step, so all Signals of a step would share it.
+* The events arrive one simulation step after the particle sent them. LIBERA FX sets no limit on their number.
+* GPU particles cannot send Signals.
+
 <a id="signal-properties"></a>
 ## Output Properties that come with a Signal
 

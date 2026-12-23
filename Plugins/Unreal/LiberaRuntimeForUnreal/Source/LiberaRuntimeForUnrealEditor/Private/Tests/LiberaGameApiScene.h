@@ -67,5 +67,6 @@ struct FGameScene
 
 // LiberaGameApiSignalTests.cpp
 void BindsSignals(FGameScene& scene, ULiberaSpawnableAsset* asset);
+void HearsParticles(FGameScene& scene, ULiberaSpawnableAsset* asset);
 }
 #endif

@@ -326,9 +326,9 @@ internal static class InnerGameIoTests
         // What the start sent.
         public IReadOnlyList<Heard> Started { get; }
 
-        public Host(SpawnableGroupPackage package, double[]? owner = null)
+        public Host(SpawnableGroupPackage package, double[]? owner = null, bool ends = false)
         {
-            var bytes = SpawnableGroupPackageBinary.Serialize(package with { AutoDestroyWhenIdle = false });
+            var bytes = SpawnableGroupPackageBinary.Serialize(package with { AutoDestroyWhenIdle = ends });
             Check(Export<Create>("create")(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out _host), "create");
             if (owner is not null)
             {

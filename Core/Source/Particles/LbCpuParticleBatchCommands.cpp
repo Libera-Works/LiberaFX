@@ -46,7 +46,7 @@ auto System::runBatchCommand(const BatchWork& work, const BatchCommand& command,
         if (blockEvents) deferEmittedEvent(*blockEvents, slot);
         return Result::Ok;
     case kLbPublishSignal:
-        if (blockEvents) blockEvents->publish(slot, *plan.extra().signalOutputs[command.firstInput], {});
+        if (blockEvents) blockEvents->publish(slot, data.id[slot], *plan.extra().signalOutputs[command.firstInput], {});
         return Result::Ok;
     case 0xC1: return readConstraint(work, command, slot, lane, blockEvents);
     default:
@@ -282,7 +282,7 @@ void System::keepOutputs(const BatchWork& work, const std::uint32_t* particles, 
             auto values = std::array<double, 4>{};
             for (auto word = 0u; word < output.io->width; ++word)
                 values[word] = wordToDouble(work.column(plan.inputs[output.input] + word)[p], plan.inputTypes[output.input]);
-            blockEvents.publish(particles[p], *output.io, values);
+            blockEvents.publish(particles[p], particleData.id[particles[p]], *output.io, values);
         }
 }
 

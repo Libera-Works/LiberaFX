@@ -31,7 +31,7 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 | Limit id | Class | Value |
 | --- | --- | --- |
 | `cpu-particle-capacity` | real constraint | Capacity of each CPU Particle system: at most 1,000,000 particles, and at most 512 MiB at full capacity (the particle columns, plus a VM per particle for a Spawn or Update stage that does not run batched, plus neighbour, path and constraint data when used). A system over it does not start: the play call returns *InsufficientWork*. |
-| `cpu-particle-event-queue` | real constraint | The system's event queue capacity (memory only when the system has event outputs) |
+| `cpu-particle-event-queue` | real constraint | The system's event queue capacity, for native code that reads particle events (memory only when the system has event outputs). Signals and values for the graph have no such limit |
 | `cpu-particle-signal-queue` | real constraint | The system's signal queue capacity (memory only when the system has signal inputs) |
 | `field-max-sources` | real constraint | Max Sources of the Field; 4,096 points for a [Derived or Line Velocity Field](fields.md) |
 | `particle-field-points` | real constraint | 65536 particles per Particle Field |
@@ -138,8 +138,8 @@ it is.
 | Counter | Kind | Limit |
 | --- | --- | --- |
 | `cpuSpawns` | spawns dropped | `cpu-particle-capacity` |
-| `cpuEvents` | particle events dropped | `cpu-particle-event-queue` |
-| `cpuSignals` | particle signals dropped | `cpu-particle-signal-queue` |
+| `cpuEvents` | particle events left out of the queue for native code, once it has been read | `cpu-particle-event-queue` |
+| `cpuSignals` | particle signals dropped: the queue into the particles was full, or there was no memory | `cpu-particle-signal-queue` |
 | `fieldTruncations` | Field binds that left sources out | `field-max-sources` |
 | `particleFieldTruncations` | Particle Field gathers beyond 65536 particles | `particle-field-points` |
 | `fluidDrops` | fluids that did not run | `fluid-memory-cap` |

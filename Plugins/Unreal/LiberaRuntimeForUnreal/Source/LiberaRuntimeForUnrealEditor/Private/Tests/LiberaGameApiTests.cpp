@@ -456,6 +456,7 @@ bool FLiberaGameApiTest::RunTest(const FString&)
     Finishes(scene, rockets, launch);
     ForcesAGroup(scene, FPaths::GetPath(gameIo));
     if (auto* signals = scene.Read(FPaths::Combine(FPaths::GetPath(gameIo), TEXT("SignalBindings.lfxp")))) BindsSignals(scene, signals);
+    if (auto* particles = scene.Read(FPaths::Combine(FPaths::GetPath(gameIo), TEXT("ParticleSignals.lfxp")))) HearsParticles(scene, particles);
     Fails(scene, asset);
     if (GUsingNullRHI) return LiberaTestSkip::Skip(*this, TEXT("rhi:real"), TEXT("The effect that waits for a library has GPU particles."));
     WaitsForLibrary(scene, pointSet);

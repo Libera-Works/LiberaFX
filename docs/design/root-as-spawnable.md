@@ -162,6 +162,9 @@ while it ends (`runInstanceSignal`): its graph runs on from there, and what the 
 nothing hears the Signal, and it is dropped. Neither is an error; before, `advance` failed with NotReady from then on. The same
 happened to a Signal of the group's own graph (Delay, Owner Destroy, a group in it) that enters the group's own particles.
 Tests: `liberafx_late_signal_tests`, `--inner-on-destroy`, `--inner-particle-signal`.
+The same holds for the Signals of its own particles (#402): they live on after the Life Time and may still send, and from the
+first such Signal on the graph runs again. Before, these Signals carried the time of the end and `advance` failed with
+InvalidArgument. Test: `--particle-signals`.
 
 **Found by R0, fixed after R1.** When the time given to Finish ran out while a group was over but its particles still
 lived, the host failed with `Busy` for good: `GeneratorPool::reset` refuses while an instance is expiring. The end now takes

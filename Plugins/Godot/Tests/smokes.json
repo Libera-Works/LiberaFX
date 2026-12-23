@@ -1007,6 +1007,10 @@
         {
           "from": "gameio/SignalBindings.lfxp",
           "to": "SignalBindings.lfxp"
+        },
+        {
+          "from": "gameio/ParticleSignals.lfxp",
+          "to": "ParticleSignals.lfxp"
         }
       ],
       "repoFiles": [],

@@ -20,9 +20,9 @@ auto SpawnableHost::Impl::connectSignal(SignalInputCallbackContext &callback, Te
 }
 
 // The live inputs that read a Signal's value, found once for the host. Such a value is that of a port at the root or in
-// the owner instance, or an input of the owner that is one itself; what the owner's graph works out from it within the call
-// counts too. An input is left out when its own graph can only use a new value at the next evaluation (a node with a state
-// reads it): the instance then has the value from its next step on.
+// the owner instance, an output Property of its particles (#402), or an input of the owner that is one itself; what the
+// owner's graph works out from it within the call counts too. An input is left out when its own graph can only use a new
+// value at the next evaluation (a node with a state reads it): the instance then has the value from its next step on.
 auto SpawnableHost::Impl::findSignalValueInputs() -> Result {
   using Ids = std::vector<std::array<std::uint8_t, 16>>;
   static_assert(sizeof(Ids::value_type) == 16);
@@ -43,7 +43,10 @@ auto SpawnableHost::Impl::findSignalValueInputs() -> Result {
     }
     return out;
   };
-  const auto rootValues = portValues(parentProgram);
+  auto rootValues = portValues(parentProgram);
+  if (cpuParticles) {
+    cpuParticles->signalValueNodes(rootValues);
+  }
   for (auto depth = std::uint8_t{1}; depth <= 12; ++depth) { // an owner before the groups in it
     for (const auto &state : templates) {
       if (state->depth != depth || !state->data->liveInputs || state->data->liveInputs->empty()) {
@@ -54,6 +57,9 @@ auto SpawnableHost::Impl::findSignalValueInputs() -> Result {
       const auto &program = owner ? owner->program : parentProgram;
       auto sources = owner ? portValues(program) : rootValues;
       if (owner) {
+        if (owner->cpuDescriptorWorld) {
+          owner->cpuDescriptorWorld->signalValueNodes(sources);
+        }
         for (const auto &outer : owner->signalValueInputs) {
           sources.push_back(outer.targetNodeId);
         }

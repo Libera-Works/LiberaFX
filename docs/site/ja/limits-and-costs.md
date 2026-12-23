@@ -31,7 +31,7 @@ LIBERA FX は、エフェクトにどれだけコストがかかっているか�
 | 制限 ID | 種類 | 値 |
 | --- | --- | --- |
 | `cpu-particle-capacity` | 本当の制約 | 各 CPU パーティクルシステムの容量：最大 1,000,000 粒、容量いっぱいで最大 512 MiB（粒の列、バッチで動かない Spawn / Update ステージの粒ごとの VM、使うときは近傍・パス・拘束のデータ）。超えるシステムは開始せず、再生の呼び出しが *InsufficientWork* を返します。 |
-| `cpu-particle-event-queue` | 本当の制約 | システムのイベントキューの容量（メモリを使うのはイベント出力があるシステムだけ） |
+| `cpu-particle-event-queue` | 本当の制約 | システムのイベントキューの容量。パーティクルのイベントを読むネイティブコードのためのもの（メモリを使うのはイベント出力があるシステムだけ）。グラフへ届く Signal と値には、この制限はありません |
 | `cpu-particle-signal-queue` | 本当の制約 | システムのシグナルキューの容量（メモリを使うのはシグナル入力があるシステムだけ） |
 | `field-max-sources` | 本当の制約 | Field の Max Sources。[Derived Field と Line Velocity Field](fields.md) は 4,096 点 |
 | `particle-field-points` | 本当の制約 | Particle Field 1 つにつき 65536 パーティクル |
@@ -127,8 +127,8 @@ Godot のゲームでは、compute シェーダーの分がプレイヤーの PC
 | カウンター | 内容 | 制限 |
 | --- | --- | --- |
 | `cpuSpawns` | 落としたスポーン | `cpu-particle-capacity` |
-| `cpuEvents` | 落としたパーティクルイベント | `cpu-particle-event-queue` |
-| `cpuSignals` | 落としたパーティクルシグナル | `cpu-particle-signal-queue` |
+| `cpuEvents` | ネイティブコード用のキューに入らなかったパーティクルイベント（一度でもキューを読んだあとに数えます） | `cpu-particle-event-queue` |
+| `cpuSignals` | 落としたパーティクルシグナル（パーティクルへ入るキューがいっぱい、またはメモリ不足） | `cpu-particle-signal-queue` |
 | `fieldTruncations` | ソースを省いた Field のバインド | `field-max-sources` |
 | `particleFieldTruncations` | 65536 パーティクルを超えた Particle Field の収集 | `particle-field-points` |
 | `fluidDrops` | 動かなかった流体 | `fluid-memory-cap` |

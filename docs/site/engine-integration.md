@@ -754,7 +754,9 @@ Camera-facing ribbons face each camera that draws them: in split screen every vi
 
 ## CPU particle events
 
-A **Particle Output** in a CPU Particle stage queues one message per particle:
+To react to a particle in the game, wire its **Particle Output Signal** to an Output Signal of the graph: each event then has the values of the particle that sent it ([Signals from particles](game-io.md#particle-signals)). You need nothing from this section for that.
+
+A **Particle Output** in a CPU Particle stage also queues one message per particle for native code:
 
 ```
 systemId, nodeId, particleId, time, kind, width, values[4]
@@ -767,7 +769,7 @@ Messages survive the particle's death in the same step. Drain them from the engi
 * Root systems: `SpawnableHost::popCpuParticleEvent`, the matching C ABI, or the adapter's event API.
 * Systems inside Spawnables: pass the container GUID and native instance ID to `PopScopedCpuParticleEvent` (Unity, Unreal), `pop_scoped_cpu_particle_event` (Godot) or the scoped native API. Unread events stay under their scope after the instance retires; Stop or restart discards them.
 
-The queue is bounded by the CPU Particle's queue capacity. **Drain it every frame**: a full queue stops the effect with an error rather than dropping messages. No SDK callback runs on the simulation worker.
+The queue holds as many messages as the CPU Particle's queue capacity. **Drain it every frame**: what does not fit is left out, and once you have read from the queue it is counted ([`cpuEvents`](limits-and-costs.md)). The effect goes on, and its graph gets every Signal and value either way. No SDK callback runs on the simulation worker.
 
 ## Post Process
 

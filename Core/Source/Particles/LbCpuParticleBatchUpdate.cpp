@@ -89,9 +89,7 @@ void System::recordLane(UpdateLane& lane, std::uint32_t end) noexcept
     }
     // What the particles published goes to its own queue. Every kept entry is before `end`: a replayed block kept none.
     for (const auto& entry : lane.events.published) publishBatched(entry);
-    droppedEvents += lane.events.publishedExtra;
-    lane.events.published.clear();
-    lane.events.publishedExtra = 0;
+    if (queues) publishRest(lane.events);
     if (lane.nextEvent == points.size())
     {
         droppedEvents += lane.events.extra;
@@ -118,10 +116,10 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
         return (eventPointKinds & kLbEventEmitted) == 0 ? std::size_t{}
             : std::min<std::size_t>(kLbMaxEventPoints, range * plan.emits);
     };
-    // Past the queue's length a lane's outputs are only counted.
+    // Past the length of the game's queue a lane keeps only what the graph needs (BatchEvents::publish).
     const auto publishes = plan.extra().publishes;
     const auto published = [&](std::size_t range) {
-        return publishes == 0 ? std::size_t{} : std::min(queues->pending.size(), range * publishes);
+        return publishes == 0 ? std::size_t{} : std::min(queues->events.size(), range * publishes);
     };
     // #270 D: reserveSlots widens the chunk with the slots (live <= slots). Out of memory there keeps the width.
     // Lane state and death lists are reserved here: a lane may not allocate. Out of memory: one lane.
@@ -141,6 +139,7 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
             lane.events.points.reserve(emitted(lane.end - lane.begin));
             lane.events.publishLimit = published(lane.end - lane.begin);
             lane.events.published.reserve(lane.events.publishLimit);
+            lane.events.newest.resize(tables->pinCount);
         }
     }
     catch (const std::bad_alloc&)
@@ -152,7 +151,8 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
         lane.events.clear();
         if (lane.events.points.capacity() < emitted(slots)) return Result::InsufficientWork;
         lane.events.publishLimit = published(slots);
-        if (lane.events.published.capacity() < lane.events.publishLimit) return Result::InsufficientWork;
+        if (lane.events.published.capacity() < lane.events.publishLimit || lane.events.newest.size() < tables->pinCount)
+            return Result::InsufficientWork;
         lane.deaths.clear();
         if (lane.deaths.capacity() < slots) return Result::InsufficientWork;
     }

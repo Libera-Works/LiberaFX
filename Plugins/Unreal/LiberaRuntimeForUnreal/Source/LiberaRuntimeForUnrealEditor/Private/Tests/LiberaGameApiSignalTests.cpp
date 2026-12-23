@@ -211,6 +211,22 @@ static void HearsInstances(FGameScene& scene, ULiberaSpawnableAsset* asset)
     scene.Actor = nullptr;
 }
 
+// #402, ParticleSignals.lfxp (Tests/ParticleSignalTests.cs): three particles send in one step, each from its own place.
+void HearsParticles(FGameScene& scene, ULiberaSpawnableAsset* asset)
+{
+    scene.Place(asset);
+    TArray<FLiberaGameIoEvent> heard;
+    scene.Effect->BindSignal(TEXT("Hit"), Handler(scene, [&](const FLiberaGameIoEvent& event) { heard.Add(event); }));
+    if (!scene.Play()) return;
+    scene.Step(3);
+    heard.Sort([](const auto& a, const auto& b) { return a.Values[0] < b.Values[0]; });
+    scene.Check(heard.Num() == 3, *FString::Printf(TEXT("Three Signals of particles: %d"), heard.Num()));
+    for (auto index = 0; index < heard.Num(); ++index)
+        scene.Check(FMath::IsNearlyEqual(heard[index].Values[0], 2.0 * (index + 1)) &&
+                FMath::IsNearlyEqual(FVector::Dist(heard[index].Position, heard[0].Position), 100.0 * index, 0.1),
+            *FString::Printf(TEXT("Each has the value and the place of its particle: %f at %s"), heard[index].Values[0], *heard[index].Position.ToString()));
+}
+
 void BindsSignals(FGameScene& scene, ULiberaSpawnableAsset* asset)
 {
     ReadsItsStep(scene, asset);

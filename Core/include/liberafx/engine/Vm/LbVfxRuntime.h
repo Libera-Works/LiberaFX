@@ -308,7 +308,8 @@ public:
                          bool& out) const;
 
 private:
-    auto markPureDependents(bool* dirty, const Instance* running) const noexcept -> Result;
+    // keepOthers: leaves out what only has a new value at the next evaluation, and what follows from that.
+    auto markPureDependents(bool* dirty, const Instance* running, bool keepOthers = false) const noexcept -> Result;
     friend class Instance;
     // The CPU particle batch planner (#144 stage 4) reads the loaded blocks without copying them.
     friend struct vfx_runtime_detail::ProgramAccess;
@@ -405,6 +406,13 @@ public:
     // refreshes the pure nodes that read it, so signal work dispatched before the next evaluation reads it (a Game
     // I/O signal's value). Busy while running.
     Result overrideValue(const ValueHandle& handle, const double* values) noexcept;
+    // #402: the same in parts, for values that change many times between two evaluations. following: what follows from
+    // the nodes, found once; a node with a state keeps its value. Then for each change writeValue for the nodes that
+    // change (with their inputs, setParameter) and refreshFollowing.
+    static constexpr std::size_t kLbFollowing = 10000; // the most nodes of a program
+    Result following(const ValueHandle* handles, std::size_t count, bool* out) const noexcept; // out: kLbFollowing
+    Result writeValue(const ValueHandle& handle, const double* values) noexcept;
+    Result refreshFollowing(const bool* following) noexcept;
     // Set before each evaluation. Values are supplied by the effect host;
     // frameDelta is the game's frame delta, not an internal scheduler substep.
     Result setTimeContext(double effectTime, double frameDelta) noexcept;

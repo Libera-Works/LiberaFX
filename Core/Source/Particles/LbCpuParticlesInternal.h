@@ -13,7 +13,7 @@
 #include "../Host/LbTicks.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include "liberafx/engine/Procedural/LbProceduralAdapter.h"
-#include "LbCpuParticleTables.h"
+#include "LbCpuParticleSignals.h"
 #include "../Math/LbRandomMath.h"
 #include <algorithm>
 #include <array>
@@ -218,14 +218,6 @@ struct SlotChunk final {
     std::uint8_t* work[2]{};
     double* defaults[2]{};
     std::unique_ptr<SlotBlock> block; // the first chunk of a block holds it
-};
-struct Inbound final {
-    Id node{};
-    std::uint32_t stage = 0;
-};
-struct Outbound final {
-    CpuParticleEvent event;
-    Id target{};
 };
 // Nearby Particles query. All queries in one CPU step read the same immutable
 // start-of-step snapshot of active particles (slot order), never positions
@@ -685,15 +677,6 @@ struct FieldSpace final {
     const scene_depth::Image* sceneDepth = nullptr;
     scene_depth::Matrix sceneWorld = world_field::kLbIdentity, sceneInverse = world_field::kLbIdentity;
 };
-// The Signals and events of a system that publishes or receives any.
-struct EventQueues final {
-    std::vector<Inbound> incoming;
-    std::vector<Outbound> pending, delivery;
-    std::size_t pendingCount = 0, deliveryCount = 0;
-    std::vector<CpuParticleEvent> events;
-    std::size_t eventHead = 0, eventCount = 0;
-    void clear() noexcept { pendingCount = deliveryCount = eventHead = eventCount = 0; }
-};
 struct System final : ProgramTraits {
     ~System()
     {
@@ -932,6 +915,11 @@ struct System final : ProgramTraits {
     Result spawnBatches(std::uint32_t count, double time, const HostQualitySnapshot& quality) noexcept;
     Result updateBatches(double time, const HostQualitySnapshot& quality) noexcept;
     Result publish(const Io& io, const double* values, double time) noexcept;
+    // LbCpuParticleSignals.cpp
+    void sendToGraph(const Io& io, const double* values, std::uint64_t particle) noexcept;
+    void keepNewest(const Io& io, const double* values, std::uint64_t particle) noexcept;
+    void publishRest(BatchEvents& events) noexcept;
+    void dropGameEvents(std::uint64_t count) noexcept;
     // #151: publishes what the particle of a batched block kept (its slot, its values).
     void publishBatched(const BatchEvents::Published& entry) noexcept;
     // Keeps the output Properties of particles[first, first + size) in blockEvents, after their Signals.

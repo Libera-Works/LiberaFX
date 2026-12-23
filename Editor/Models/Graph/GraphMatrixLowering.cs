@@ -94,6 +94,10 @@ public static class GraphMatrixLowering
                     if (node.Kind == GraphNodeKind.SpawnableGroup)
                         foreach (var item in node.ChildGraph?.Nodes.Where(item => SpawnableGroupSchema.IsSignalOutput(item.Kind) || SpawnableGroupSchema.IsOutput(item.Kind)) ?? [])
                             outputs[(node.Id, SpawnableGroupSchema.OutputPortId(item.Id))] = [new(node.Id, SpawnableGroupSchema.OutputPortId(item.Id))];
+                    // #402: what the particles of a CPU Particle inside a Spawnable Group send to the group's graph.
+                    if (CpuParticleSchema.IsContainer(node.Kind))
+                        foreach (var item in CpuParticleSchema.Boundaries(node.ChildGraph).Where(item => CpuParticleSchema.IsOutput(item.Kind)))
+                            outputs[(node.Id, CpuParticleSchema.PortId(item.Id))] = [new(node.Id, CpuParticleSchema.PortId(item.Id))];
                 }
                 else
                 {

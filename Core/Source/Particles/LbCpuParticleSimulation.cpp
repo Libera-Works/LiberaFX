@@ -14,10 +14,11 @@ auto enqueueInline(void*, Job job, void* context) noexcept -> bool
 }
 auto System::publish(const Io& io, const double* values, double time) noexcept -> Result
 {
-    auto& [incoming, pending, delivery, pendingCount, deliveryCount, events, eventHead, eventCount] = *queues;
-    if (pendingCount == pending.size() || eventCount == events.size())
+    sendToGraph(io, values, particleData.id[currentSlot()]);
+    auto& queue = *queues;
+    if (queue.eventCount == queue.events.size())
     {
-        ++droppedEvents; // #109: a full event queue drops and counts the event.
+        dropGameEvents(1);
         return Result::Ok;
     }
     auto event = CpuParticleEvent{};
@@ -31,14 +32,13 @@ auto System::publish(const Io& io, const double* values, double time) noexcept -
     {
         std::copy_n(values, io.width, event.values);
     }
-    pending[pendingCount++] = {event, io.root};
-    events[(eventHead + eventCount++) % events.size()] = event;
+    queue.events[(queue.eventHead + queue.eventCount++) % queue.events.size()] = event;
     return Result::Ok;
 }
 void System::publishBatched(const BatchEvents::Published& entry) noexcept
 {
     setCurrent(entry.slot);
-    static_cast<void>(publish(*entry.io, entry.values.data(), lastTime)); // a full queue counts the drop
+    static_cast<void>(publish(*entry.io, entry.values.data(), lastTime));
 }
 auto System::signalOutput(const std::uint8_t nodeId[16]) const noexcept -> const Io*
 {
@@ -212,6 +212,7 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
     // #144 stage 5: the step is a tick difference, so equal frames give equal steps at any effect time.
     stepDelta = lastTime < 0 ? 0 : ticks::elapsedSeconds(time, lastTime);
     lastTime = time;
+    if (queues) queues->stepStart = queues->pending.list.size();
     ownerPhase = vfx_runtime_detail::InstanceAccess::phase(root);
     ownerPhase.time += warmupTimeNow; // the steps of a warm-up run before the owner's time does
     selectPhasePlans();

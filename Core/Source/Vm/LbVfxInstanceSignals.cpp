@@ -623,7 +623,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
 
 // Marks every node whose value follows from the marked ones within a call. running: only what its open branches use;
 // null: every branch. UnsupportedBinary when one of them only has a new value at the next evaluation.
-auto Program::markPureDependents(bool *dirty, const Instance *running) const noexcept -> Result {
+auto Program::markPureDependents(bool *dirty, const Instance *running, bool keepOthers) const noexcept -> Result {
   auto shared = (flags_ & 1u) != 0;
   // A source operand depends on a dirty node when it reads one of that node's values. With recycled words (liveness
   // sharing) several nodes' values take the same words in turn: the last one before the reader counts.
@@ -673,13 +673,16 @@ auto Program::markPureDependents(bool *dirty, const Instance *running) const noe
       }
       if (depends && current.kind == NodeKind::Logical) {
         auto type = readType(bytes_, typesOffset_, operand(1));
-        if (std::memcmp(type.typeId, kLbLogicalSignalCaptureTypeId.data(), 16) != 0 &&
+        if (!keepOthers && std::memcmp(type.typeId, kLbLogicalSignalCaptureTypeId.data(), 16) != 0 &&
             std::memcmp(type.typeId, kLbLogicalVariableSetTypeId.data(), 16) != 0) {
           return Result::UnsupportedBinary;
         }
         continue;
       }
       if (depends && !isLatePureBuiltin(bindings_[index].descriptor)) {
+        if (keepOthers) {
+          continue;
+        }
         return Result::UnsupportedBinary;
       }
       break;

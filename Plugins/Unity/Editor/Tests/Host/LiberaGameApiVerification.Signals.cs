@@ -13,12 +13,12 @@ namespace LiberaFx.Unity.Editor
     {
         static float Number(LiberaFxGameIoEvent item, string name) => item.TryGetProperty(name, out float value) ? value : -1;
 
-        static void PlaceBindings() =>
-            Place(File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(Fixture("LIBERAFX_UNITY_GAME_API_FIXTURE")), "SignalBindings.lfxp")));
+        static void PlaceBindings(string file = "SignalBindings.lfxp") =>
+            Place(File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(Fixture("LIBERAFX_UNITY_GAME_API_FIXTURE")), file)));
 
         static IEnumerator<object> BindsSignals()
         {
-            foreach (var part in new[] { ReadsItsStep(), CallsInOrder(), ReadsEveryType(), StopsAndRestarts(), HearsInstances() })
+            foreach (var part in new[] { ReadsItsStep(), CallsInOrder(), ReadsEveryType(), StopsAndRestarts(), HearsInstances(), HearsParticles() })
                 while (part.MoveNext()) yield return null;
         }
 
@@ -149,6 +149,24 @@ namespace LiberaFx.Unity.Editor
             Require(Ok(restarted) && effect.IsPlaying && seen.SequenceEqual(new[] { -1f }), "After Restart the event has nothing to read: " + restarted + " " + string.Join(", ", seen));
             yield return null;
         }
+
+        // #402, ParticleSignals.lfxp (Tests/ParticleSignalTests.cs): three particles send in one step, each from its own place.
+        static IEnumerator<object> HearsParticles()
+        {
+            errors.Clear();
+            PlaceBindings("ParticleSignals.lfxp");
+            var heard = new List<LiberaFxGameIoEvent>();
+            effect.BindSignal("Hit", heard.Add);
+            Play();
+            for (var frame = 0; frame < 3; ++frame) yield return null;
+            heard.Sort((a, b) => a.Values[0].CompareTo(b.Values[0]));
+            Require(heard.Count == 3, "Three Signals of particles: " + heard.Count);
+            for (var index = 0; index < 3; ++index)
+                Require(heard[index].Values[0] == 2 * (index + 1) && Math.Abs(Vector3.Distance(At(heard[index]), At(heard[0])) - index) < 1e-3f,
+                    "Each has the value and the place of its particle: " + heard[index].Values[0] + " at " + At(heard[index]));
+        }
+
+        static Vector3 At(LiberaFxGameIoEvent item) => new Vector3((float)item.Position[0], (float)item.Position[1], (float)item.Position[2]);
 
         static IEnumerator<object> HearsInstances()
         {

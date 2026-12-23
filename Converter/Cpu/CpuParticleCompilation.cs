@@ -242,13 +242,15 @@ public static partial class CpuParticleCompilation
                 {
                     var input = CpuParticleSchema.IsInput(boundary.Kind);
                     var signal = boundary.PortCategory == GraphPortCategory.Signal;
+                    // A value can go to several nodes (#402: a particle's place to two Output Signals).
+                    var outgoing = input ? [] : graph.Connections.Where(edge => edge.SourceNodeId == system.Id &&
+                        edge.SourcePortId == CpuParticleSchema.PortId(boundary.Id)).ToArray();
                     var edge = input
                         ? graph.Connections.SingleOrDefault(edge => edge.TargetNodeId == system.Id &&
                             edge.TargetPortId == CpuParticleSchema.PortId(boundary.Id))
-                        : graph.Connections.SingleOrDefault(edge => edge.SourceNodeId == system.Id &&
-                            edge.SourcePortId == CpuParticleSchema.PortId(boundary.Id));
+                        : outgoing.FirstOrDefault();
                     var rootId = edge is null ? Guid.Empty : input ? edge.SourceNodeId : boundary.Id;
-                    if (edge is not null && (ids.Contains(edge.SourceNodeId) && input || ids.Contains(edge.TargetNodeId) && !input))
+                    if (edge is not null && (input ? ids.Contains(edge.SourceNodeId) : outgoing.Any(item => ids.Contains(item.TargetNodeId))))
                     {
                         throw new InvalidDataException("Connect CPU systems through ordinary outer Property/Signal nodes; direct cross-system boundary links are not supported.");
                     }
@@ -259,7 +261,7 @@ public static partial class CpuParticleCompilation
                         rootId = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(
                             $"LiberaFx.Cpu.OutputSignal.v1:{system.Id:D}:{boundary.Id:D}")).AsSpan(0, 16), true);
                         nodes.Add(ValueNode(boundary, GraphNodeKind.Signal) with { Id = rootId });
-                        edges.Add(edge with { SourceNodeId = rootId, SourcePortId = null });
+                        edges.Add(edge with { SourceNodeId = rootId, SourcePortId = null }); // a Signal has one destination
                     }
                     if (input && signal)
                     {
@@ -278,7 +280,7 @@ public static partial class CpuParticleCompilation
                     {
                         // Many particles write one outer Property: the particle with the highest ID wins.
                         nodes.Add(ValueNode(boundary, ValueKind(boundary.PortType)));
-                        edges.Add(edge with { SourceNodeId = boundary.Id, SourcePortId = null });
+                        edges.AddRange(outgoing.Select(item => item with { SourceNodeId = boundary.Id, SourcePortId = null }));
                     }
                     io.Add(new((byte)(signal ? input ? 2 : 3 : input ? 0 : 1),
                         signal ? 0 : SpawnableGroupSchema.InputWidth(boundary.PortType), boundary.Id, rootId,

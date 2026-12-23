@@ -454,6 +454,53 @@ void slotReuseAndPoolTests()
     LIBERAFX_CHECK(finished->advance(2, 2) == Result::Ok && finished->rootFinished());
     LIBERAFX_CHECK(finished->cpuParticleCount({}, systemId.data(), count) == Result::Ok && count == 0);
 }
+// #402: a Signal keeps the values of its particle, whatever the length of the game's queue, and the graph's pin has the
+// newest particle's.
+void graphSignals(cpu_particle_detail::System& system)
+{
+    using namespace cpu_particle_detail;
+    system.queues = std::make_unique<EventQueues>();
+    auto& queue = *system.queues;
+    queue.events.resize(1);
+    queue.stride = 1;
+    auto signal = Io{}, property = Io{};
+    signal.kind = 3;
+    property.kind = property.width = 1;
+    signal.root[0] = 1;
+    property.root[0] = 2;
+    signal.stage = property.stage = 1;
+    property.pin = 0;
+    queue.pins.resize(1);
+    queue.pins[0].io = &property;
+    const auto send = [&](const Io& io, double value) {
+        LIBERAFX_CHECK(system.publish(io, std::array<double, 4>{value}.data(), 1) == Result::Ok);
+    };
+    system.particleData.id[0] = 24;
+    send(signal, 0);
+    send(signal, 0);
+    send(property, 7);
+    system.particleData.id[0] = 11;
+    send(signal, 0);
+    send(property, 8);
+    auto spawned = property; // a Property of the other stage is not this Signal's
+    spawned.stage = 0;
+    send(spawned, 9);
+    LIBERAFX_CHECK(queue.eventCount == 1 && queue.pending.list.size() == 3 && queue.pending.rows == std::vector<double>({7, 7, 8}));
+    LIBERAFX_CHECK(queue.pins[0].particleId == 24 && queue.pins[0].values[0] == 7 && queue.sent);
+    // A lane past the length of the game's queue.
+    auto lane = BatchEvents{};
+    lane.publishLimit = 1;
+    lane.newest.resize(1);
+    lane.publish(0, 40, property, {1});
+    lane.publish(1, 60, property, {2});
+    lane.publish(2, 50, signal, {});
+    lane.publish(2, 50, property, {3});
+    lane.publish(3, 30, property, {4});
+    LIBERAFX_CHECK(lane.published.size() == 3 && lane.publishedExtra == 2 && lane.published.back().values[0] == 3);
+    system.publishRest(lane);
+    LIBERAFX_CHECK(queue.pins[0].particleId == 60 && queue.pins[0].values[0] == 2 && lane.published.empty() && lane.publishedExtra == 0);
+}
+
 void scopedNodeTests()
 {
     using namespace cpu_particle_detail;
@@ -485,7 +532,6 @@ void scopedNodeTests()
     system.particleData.id[0] = 24;
     LIBERAFX_CHECK(System::invoke(invocation) == Result::Ok && output != first);
     system.queues = std::make_unique<EventQueues>();
-    system.queues->pending.resize(2);
     system.queues->events.resize(2);
     auto io = Io{};
     io.kind = 1;
@@ -494,8 +540,11 @@ void scopedNodeTests()
     LIBERAFX_CHECK(system.publish(io, std::array<double, 4>{output[0], output[1], output[2], output[3]}.data(), 1) == Result::Ok);
     LIBERAFX_CHECK(system.queues->events[0].particleId == 24 && system.queues->events[0].nodeId[0] == 5);
     LIBERAFX_CHECK(system.publish(io, std::array<double, 4>{output[0], output[1], output[2], output[3]}.data(), 1) == Result::Ok);
-    // #109: full queues drop and count instead of failing the step.
+    // #109: a full queue drops and counts instead of failing the step; without a reader nobody misses anything (#402).
+    LIBERAFX_CHECK(system.publish(io, std::array<double, 4>{output[0], output[1], output[2], output[3]}.data(), 1) == Result::Ok && system.droppedEvents == 0);
+    system.queues->read = true;
     LIBERAFX_CHECK(system.publish(io, std::array<double, 4>{output[0], output[1], output[2], output[3]}.data(), 1) == Result::Ok && system.droppedEvents == 1);
+    graphSignals(system);
     system.queues->incoming.resize(1);
     context.operation = 0x36;
     LIBERAFX_CHECK(System::invoke(invocation) == Result::Ok);

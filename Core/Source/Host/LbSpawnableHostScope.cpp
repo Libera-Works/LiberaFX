@@ -146,11 +146,21 @@ auto SpawnableHost::Impl::enterInstance(const ScopeRef &scope, double at, CpuSte
 
 // One frame of a scope: its particles take what arrived since the last one, its graph is evaluated, its particles get
 // the Signals and advance. The graph of an instance that is over is not evaluated again (its values stay for the
-// Destroy route); the root's is, until the effect ends.
+// Destroy route) unless a late Signal needs it; the root's is, until the effect ends.
 auto SpawnableHost::Impl::advanceScope(const ScopeRef &scope, double at) -> Result {
   auto result = Result::Ok;
   auto step = cpuStep(scope, at, frameDelta);
   step.prepare = true;
+  if (scope.state && scope.instance->frozen && scope.world && scope.world->hasSentSignals()) {
+    // #402: its Life Time is over, but its particles still send: its graph runs on, as for any late Signal
+    // (runInstanceSignal). Handed to the graph as it was at the end, they would carry the time of that end.
+    result = scope.state->pool->runAfterEnd(scope.instance->id, nullptr, timesOf(*scope.instance, at), options.instructionBudget);
+    if (result != Result::Ok) {
+      return result;
+    }
+    scope.instance->frozen = false;
+    scope.instance->runsOn = true;
+  }
   if (!scope.state) {
     result = stepWorld(scope, step);
     if (result == Result::Ok) {

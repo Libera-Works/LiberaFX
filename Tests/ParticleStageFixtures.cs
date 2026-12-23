@@ -16,6 +16,8 @@ internal static class ParticleStageFixtures
         Save("CpuGameIo-default-signals", Variant(shortLived, "signals"));
         // More outputs in a step than the queue holds.
         Save("CpuGameIo-dense", Variant(shortLived, "signals", queueCapacity: 100), options);
+        // Every Signal goes on to the game through the graph, more of them than that queue holds (#402).
+        Save("CpuGameIo-graph", Heard(Variant(shortLived, "signals", queueCapacity: 100)), options);
         // The first error is on particle 40; what the particles before it published stays.
         Save("CpuGameIo-late-error", Variant(lateError, "signals"), options);
         // The same in the instances of a Spawnable Group, which share the VM that replays the block.
@@ -24,6 +26,29 @@ internal static class ParticleStageFixtures
         Save("CpuPhase-branches", PhaseVariant(shortLived), options);
         // Loop Clock keeps the time per particle: Update stays on the interpreter.
         Save("CpuBatch-fallback", Variant(graph, "clock"), options);
+    }
+
+    // Each output Signal of a stage into an Output Signal, with two output Properties of the stage as its value and place.
+    private static GraphSnapshot Heard(GraphSnapshot graph)
+    {
+        var system = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
+        var (nodes, edges) = (graph.Nodes.ToList(), graph.Connections.ToList());
+        var definition = GraphNodeDefinition.All.Single(item => item.TypeName == "OutputSignal");
+        foreach (var stage in system.ChildGraph!.Nodes.Where(node => CpuParticleSchema.Name(node.Kind) is "CpuParticleSpawn" or "CpuParticleUpdate"))
+        {
+            GraphNodeSnapshot[] Outputs(string kind) => stage.ChildGraph!.Nodes.Where(node => CpuParticleSchema.Name(node.Kind) == kind).ToArray();
+            foreach (var signal in Outputs("CpuParticleOutputSignal"))
+            {
+                var card = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory, Parameters:
+                    [new("name", "string", JsonSerializer.SerializeToElement("Heard" + nodes.Count)),
+                     new("valueType", definition.Parameters.Single(item => item.Id == "valueType").Type, JsonSerializer.SerializeToElement(1))]);
+                nodes.Add(card);
+                edges.Add(new(system.Id, card.Id, "signal", CpuParticleSchema.PortId(signal.Id)));
+                edges.Add(new(system.Id, card.Id, "value", CpuParticleSchema.PortId(Outputs("CpuParticleOutputFloat")[0].Id)));
+                edges.Add(new(system.Id, card.Id, "position", CpuParticleSchema.PortId(Outputs("CpuParticleOutputVector3")[0].Id)));
+            }
+        }
+        return graph with { Nodes = [.. nodes], Connections = [.. edges] };
     }
 
     // The effect as a Spawnable Group: the game signal "start" starts an instance, "trigger" reaches every instance.

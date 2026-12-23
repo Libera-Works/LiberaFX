@@ -44,6 +44,18 @@ std::size_t compareEvents(SpawnableHost& automatic, SpawnableHost& reference)
         require(std::memcmp(&a,&b,sizeof(a))==0, "Batch changed event payload or ordering.");
     }
 }
+// #402: the same for what the graph sent to the game.
+void compareHeard(SpawnableHost& automatic, SpawnableHost& reference)
+{
+    auto a = NamedIoEvent{}, b = NamedIoEvent{};
+    for (;;) {
+        const auto hasA=automatic.popGameIoEvent(a), hasB=reference.popGameIoEvent(b);
+        require(hasA==hasB, "Batch changed how many Signals the graph sent.");
+        if (!hasA) return;
+        require(a.portIndex==b.portIndex && a.width==b.width && std::equal(std::begin(a.values),std::end(a.values),std::begin(b.values)) &&
+            std::equal(std::begin(a.position),std::end(a.position),std::begin(b.position)), "Batch changed a Signal of the graph, its value or its place.");
+    }
+}
 void compare(const char* path, bool expectBatch, bool expectError = false, Result expectedFailure = Result::DivideByZero,
     int errorFrame = 1, bool expectSpawn = true, int expectFusion = -1, const char* referencePath = nullptr, bool automaticBatching = true,
     bool anySelection = false)
@@ -73,7 +85,7 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
         const auto receives=std::any_of(system->tables->callbacks.begin(),system->tables->callbacks.end(),
             [](const auto& callback) { return callback.operation==0x36; });
         const auto* queues=system->queues.get();
-        require((queues!=nullptr)==(publishes || receives) && (!queues || (queues->pending.empty()!=publishes &&
+        require((queues!=nullptr)==(publishes || receives) && (!queues || (queues->pending.list.empty() &&
             queues->events.empty()!=publishes && queues->incoming.empty()!=receives)), "Event queues were allocated for a system that cannot use them.");
         // #151: the plan says why a stage needs the interpreter.
         require((system->tables->stages[1].planFallback == CpuBatchFallback::None) == system->stages[1].batched &&
@@ -185,6 +197,7 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
                 "Bulk read must reject an index past the live range.");
         }
         published += compareEvents(*automatic, *reference);
+        compareHeard(*automatic, *reference);
     }
     require((published != 0) == publishing, "A stage with outputs published nothing.");
     // #151: the statistics report the path each stage took and the reason; the reference host has batching off.

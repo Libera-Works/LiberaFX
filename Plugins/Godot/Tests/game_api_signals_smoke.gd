@@ -30,6 +30,7 @@ func run() -> void:
 	await reads_every_type()
 	stops_and_restarts()
 	hears_instances()
+	hears_particles()
 	if failures == 0:
 		print("PASS: Godot game API signals: bind_signal, its order, and the properties of an event")
 	quit(1 if failures > 0 else 0)
@@ -190,10 +191,27 @@ func hears_instances() -> void:
 	check(not is_instance_valid(effect) and others[0] == 0 and kept[0].get_property("levelOut") == null, "freeing the effect in a handler ends its events: %s" % [others])
 
 
-func effect_of(parent: Node = root) -> Variant:
+# #402, ParticleSignals.lfxp (Tests/ParticleSignalTests.cs): three particles send in one step, each from its own place.
+func hears_particles() -> void:
+	var effect: Variant = effect_of(root, "ParticleSignals")
+	var heard: Array = []
+	effect.bind_signal("Hit", func(event: RefCounted) -> void: heard.append([event.values[0], event.position]))
+	if not play(effect):
+		return
+	for frame in 3:
+		step(effect)
+	heard.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	check(heard.size() == 3, "three Signals of particles: %s" % [heard])
+	for index in heard.size():
+		check(is_equal_approx(heard[index][0], 2.0 * (index + 1)) and is_equal_approx(heard[index][1].distance_to(heard[0][1]), float(index)),
+				"each has the value and the place of its particle: %s" % [heard])
+	effect.free()
+
+
+func effect_of(parent: Node = root, file := "SignalBindings") -> Variant:
 	var effect: Variant = ClassDB.instantiate("LiberaFxEffect")
 	var package: Resource = PackageScript.new()
-	package.package_bytes = FileAccess.get_file_as_bytes("res://SignalBindings.lfxp")
+	package.package_bytes = FileAccess.get_file_as_bytes("res://%s.lfxp" % file)
 	effect.autoplay = false
 	effect.package = package
 	parent.add_child(effect)

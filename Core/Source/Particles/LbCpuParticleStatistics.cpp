@@ -59,9 +59,7 @@ std::uint64_t CpuParticleWorld::reservedBytes() const noexcept
         const auto& system = *pointer;
         bytes += sizeof(system) + system.memoryBytes() + system.boundInputs.capacity() * sizeof(system.boundInputs.front());
         if (const auto* queues = system.queues.get())
-            bytes += sizeof(*queues) + queues->incoming.capacity() * sizeof(Inbound) +
-                     (queues->pending.capacity() + queues->delivery.capacity()) * sizeof(Outbound) +
-                     queues->events.capacity() * sizeof(CpuParticleEvent);
+            bytes += queues->bytes();
         if (system.emitterMotion) bytes += sizeof(*system.emitterMotion);
         if (system.fieldSpace) bytes += sizeof(*system.fieldSpace);
         if (system.constraints) bytes += sizeof(*system.constraints);

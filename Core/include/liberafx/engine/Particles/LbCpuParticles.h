@@ -203,7 +203,12 @@ public:
     // mesh the host has published. prepare and advance call it; hosts call it once before the first evaluation.
     Result publishPointSetCounts(Instance& root) noexcept;
     auto hasPointSets() const noexcept -> bool;
+    // The Signals that the particles sent in the last step, each with the output Properties of its particle.
     Result deliverSignals(Instance& root, double time, std::size_t budget) noexcept;
+    // The particles sent the graph Signals that the next step hands over.
+    bool hasSentSignals() const noexcept;
+    // #402: the nodes of the graph whose values change from one of those Signals to the next.
+    void signalValueNodes(std::vector<std::array<std::uint8_t, 16>>& out) const;
     Result advance(Instance& root, double time, bool emitting, const HostQualitySnapshot& quality,
         double frameDelta = 0) noexcept;
     Result queueSignal(const std::uint8_t nodeId[16]) noexcept;

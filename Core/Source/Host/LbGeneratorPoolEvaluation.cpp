@@ -955,7 +955,7 @@ auto GeneratorPool::runAfterEnd(GeneratorInstanceId id, const std::uint8_t nodeI
                               std::size_t instructionBudget) noexcept -> Result
 {
     const auto time = now.effectTime;
-    if (!nodeId || !std::isfinite(time) || !instructionBudget || instructionBudget > 10000)
+    if (!std::isfinite(time) || !instructionBudget || instructionBudget > 10000)
     {
         return Result::InvalidArgument;
     }
@@ -978,7 +978,7 @@ auto GeneratorPool::runAfterEnd(GeneratorInstanceId id, const std::uint8_t nodeI
         return slot->startResult;
     }
     auto signal = SignalHandle{};
-    auto result = slot->instance->bindSignal(nodeId, signal);
+    auto result = nodeId ? slot->instance->bindSignal(nodeId, signal) : Result::Ok;
     if (result == Result::Ok)
     {
         result = slot->instance->setTimeContext(time, now.frameDelta, now.realEffectTime, now.realInstanceAge, now.realFrameDelta);
@@ -994,9 +994,13 @@ auto GeneratorPool::runAfterEnd(GeneratorInstanceId id, const std::uint8_t nodeI
     slot->runsOn = slot->closed = true;
     slot->expiring = false;
     slot->sampledAge = ticks::elapsedSeconds(time, slot->start);
-    impl_->executing = true;
-    slot->signalTime = ticks::elapsedSeconds(time, slot->start);
+    slot->signalTime = slot->sampledAge;
     slot->signalEffectTime = time;
+    if (!nodeId)
+    {
+        return Result::Ok;
+    }
+    impl_->executing = true;
     lock.unlock();
     result = slot->instance->dispatchSignal(signal, slot->signalTime, instructionBudget);
     lock.lock();

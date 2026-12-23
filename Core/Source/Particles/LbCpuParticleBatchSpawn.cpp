@@ -106,6 +106,7 @@ auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySna
         {
             for (auto p = 0u; p < size; ++p) commit(particles[p]);
             droppedEvents += spawnEvents.extra;
+            droppedSignals += spawnEvents.lost;
             if (spawnEvents.constraintSlot != UINT32_MAX) constraints->apply(spawnEvents.constraint);
         }
         count -= static_cast<std::uint32_t>(size);

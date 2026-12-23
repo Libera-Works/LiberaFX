@@ -590,73 +590,6 @@ auto CpuParticleWorld::publishPointSetCounts(Instance& root) noexcept -> Result
     return Result::Ok;
 }
 
-auto CpuParticleWorld::prepare(Instance& root) noexcept -> Result
-{
-    if (const auto result = publishPointSetCounts(root); result != Result::Ok) return result;
-    for (auto& system : impl_->systems)
-    {
-        if (!system->queues) continue;
-        auto& queues = *system->queues;
-        queues.pending.swap(queues.delivery);
-        queues.deliveryCount = queues.pendingCount;
-        queues.pendingCount = 0;
-        for (auto index = std::size_t{}; index < queues.deliveryCount; ++index)
-        {
-            const auto& message = queues.delivery[index];
-            if (message.event.kind != 1 || !nonzero(message.target))
-            {
-                continue;
-            }
-            // Explicit LastById only. A later/higher ID wins, never slot order.
-            auto selected = &message;
-            for (auto candidate = std::size_t{}; candidate < queues.deliveryCount; ++candidate)
-            {
-                const auto& other = queues.delivery[candidate];
-                if (other.event.kind == 1 && other.target == message.target &&
-                    other.event.particleId > selected->event.particleId)
-                {
-                    selected = &other;
-                }
-            }
-            if (selected != &message)
-            {
-                continue;
-            }
-            for (auto lane = 0u; lane < message.event.width; ++lane)
-            {
-                auto result = root.setUnconnectedParameter(message.target.data(), 0, static_cast<std::uint8_t>(lane),
-                    message.event.values[lane]);
-                if (result != Result::Ok)
-                {
-                    return result;
-                }
-            }
-        }
-    }
-    return Result::Ok;
-}
-auto CpuParticleWorld::deliverSignals(Instance& root, double time, std::size_t budget) noexcept -> Result
-{
-    for (auto& system : impl_->systems)
-    {
-        if (!system->queues) continue;
-        auto& queues = *system->queues;
-        for (auto index = std::size_t{}; index < queues.deliveryCount; ++index)
-        {
-            const auto& message = queues.delivery[index];
-            if (message.event.kind == 2 && nonzero(message.target))
-            {
-                auto result = root.dispatchSignal(message.target.data(), time, budget);
-                if (result != Result::Ok)
-                {
-                    return result;
-                }
-            }
-        }
-        queues.deliveryCount = 0;
-    }
-    return Result::Ok;
-}
 auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const HostQualitySnapshot& quality,
     double frameDelta) noexcept -> Result
 {
@@ -1008,20 +941,6 @@ auto CpuParticleWorld::readMaterialCustom(const std::uint8_t systemId[16], std::
     return Result::InvalidHandle;
 }
 
-auto CpuParticleWorld::popEvent(CpuParticleEvent& out) noexcept -> bool
-{
-    for (auto& system : impl_->systems)
-    {
-        if (auto* queues = system->queues.get(); queues && queues->eventCount != 0)
-        {
-            out = queues->events[queues->eventHead];
-            queues->eventHead = (queues->eventHead + 1) % queues->events.size();
-            --queues->eventCount;
-            return true;
-        }
-    }
-    return false;
-}
 auto CpuParticleWorld::pendingEventCount() const noexcept -> std::size_t
 {
     auto count = std::size_t{};
@@ -1111,7 +1030,7 @@ auto CpuParticleWorld::hasPendingRoutes() const noexcept -> bool
 {
     for (auto& system : impl_->systems)
     {
-        if (system->incomingCount != 0 || (system->queues && (system->queues->pendingCount != 0 || system->queues->deliveryCount != 0)))
+        if (system->incomingCount != 0 || (system->queues && (system->queues->sent || system->queues->delivering)))
         {
             return true;
         }
