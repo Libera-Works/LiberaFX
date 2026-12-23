@@ -47,9 +47,10 @@ internal static class NodePackCpuTests
             Refusals(root);
             CpuVersions(root);
             MadeByDll(root);
+            MadeNodes(root);
         }
         finally { ProjectNodePacks.Use([], null); }
-        Console.WriteLine("Node pack operators on the CPU: values, refusals, C++ and GPU only.");
+        Console.WriteLine("Node pack operators on the CPU: values, refusals, C++, GPU only and nodes without a definition file.");
     }
 
     private static void Values(string root)
@@ -213,7 +214,8 @@ internal static class NodePackCpuTests
             foreach (var part in expected) Require(error.Contains(part, StringComparison.Ordinal), $"'{part}' is not in: {error}");
         }
         Refused(Operator("sin(time)", "\"cpu\": \"formula\""), "operator 'Pulse'", "\"cpu\" 'formula' is neither \"graph\" nor");
-        Refused(Operator("sin(time)", "\"cpu\": \"graph\""), "\"cpu\" needs \"renderNodes\"");
+        Refused(Operator("sin(time)", $"\"cpu\": \"{Guid.NewGuid():D}\""), "\"cpu\" needs \"renderNodes\"");
+        Refused(Operator("greaterthan(time, 1)", "\"cpu\": \"graph\"").Replace("FloatUnary", "ScalarComparison"), "a result of Float, Float2, Float3 or Float4");
         Refused(Operator("sin(time)", "\"renderNodes\": [\"Pulse\"]"), "'Pulse' is not a node of the project");
         Refused(Operator("sin(time)", "\"renderNodes\": [\"LiberaFx.Sin\"]"), "'LiberaFx.Sin' is not a node of the project");
         Refused(Operator("sin(time)", "\"renderNodes\": [{ \"node\": \"Studio.Pulse\", \"ports\": [] }]"), "unknown field \"ports\"");
@@ -245,6 +247,57 @@ internal static class NodePackCpuTests
             Require(problem.Contains("is GPU only") && problem.Contains("write a C++ version") && !problem.Contains("\"graph\""), problem);
         }
         finally { AppContext.SetData("liberafx.test.pack.mistake", null); }
+    }
+
+    // #411: a formula is a node without a definition file: made from the pack's file, the same every time; a file that somebody wrote wins.
+    private static void MadeNodes(string root)
+    {
+        var folder = Path.Combine(root, "made");
+        var written = Definition(folder, "Written", "Float", 1);
+        var definitions = GraphNodeDefinition.LoadDirectory(folder, out _);
+        const string mix = "\"inputs\": [{ \"id\": \"from\", \"type\": \"Float3\", \"default\": [1, 2, 3] }, { \"id\": \"amount\", \"type\": \"Float\", \"default\": 0.5 }]";
+        void Use(string second = "amount", string[]? off = null)
+        {
+            Pack(folder, string.Join(", ",
+                $$"""{ "id": "MadeMix", "displayName": "Mix", "typePolicy": "FloatBroadcast", {{mix.Replace("amount", second)}}, "graph": "from * {{second}}", "cpu": "graph" }""",
+                Operator("time * 3", "\"comment\": \"GPU only\"", "MadeGpu"),
+                Operator("time * 4", "\"cpu\": \"graph\", \"renderNodes\": [{ \"node\": \"Studio.MadeNamed\", \"inputs\": [\"age\"] }]", "Named"),
+                Operator("time * 5", "\"cpu\": \"graph\", \"renderNodes\": [\"Studio.Written\"]", "Hand"),
+                Operator("greaterthan(time, 1)", "\"comment\": \"no wire carries a Bool\"", "Bigger").Replace("FloatUnary", "ScalarComparison")));
+            ProjectNodePacks.Use([folder], "studio", off);
+            if (ProjectNodePacks.Found.Single().Error is { } error) throw new InvalidOperationException(error);
+        }
+        Use();
+        var made = PackNodes.Load(definitions, out var warnings);
+        Require(warnings.Count == 0 && made.Select(item => item.QualifiedName).SequenceEqual(["studio.nodes.fx.MadeMix", "studio.nodes.fx.MadeGpu", "Studio.MadeNamed"]),
+            $"One node for each formula without a file: {string.Join(", ", made.Select(item => item.QualifiedName))} {string.Join(", ", warnings)}");
+        var (blend, gpu, named) = (made[0], made[1], made[2]);
+        Require(blend.Name == "Mix" && blend.Group == "studio.nodes.fx" && blend.PortType == "FloatX3" && blend.InputPorts!.Select(port => (port.Id, port.PortType!)).SequenceEqual([("from", "FloatX3"), ("amount", "Float")]) &&
+            blend.Parameters[0].DefaultValue.GetRawText() == "[1,2,3]" && blend.Parameters[1].DefaultValue.GetDouble() == 0.5, "The ports are the operator's: names, types, order and defaults");
+        // A saved graph has this id. Another one here: every graph with such a node loses it.
+        Require(blend.TypeId == Guid.Parse("88d2d664-1a67-5a0b-6af4-d30f5fbc5301") && blend.Kind.Value == blend.TypeId.ToString("D"), "The id never changes: " + blend.TypeId);
+        Require(named.InputPorts!.Single().Id == "age" && GraphNodeDefinition.All.Single(item => item.QualifiedName == "Studio.Written").TypeId == written, "The pack's own port names; the written file wins");
+        Require(PackNodes.Load(definitions, out _).SequenceEqual(made), "The next time it is the same");
+        Require(NodeAvailability.IsUsable(blend, NodePlace.CpuUpdate) && NodeAvailability.IsUsable(blend, NodePlace.GpuRender) && !NodeAvailability.IsUsable(gpu, NodePlace.CpuUpdate) &&
+            NodeAvailability.IsUsable(gpu, NodePlace.GpuRender) && NodeAvailability.Reason(gpu, NodePlace.CpuUpdate)!.Contains("\"cpu\": \"graph\"", StringComparison.Ordinal), "The places follow the operator");
+
+        // With nothing wired, the defaults: (1, 2, 3) * 0.5. A mistake in the order would give another vector.
+        GraphNodeSnapshot node = Node(blend), after = Node("FloatX3");
+        var graph = new GraphSnapshot([node, after], [new(node.Id, after.Id, null, "value")]);
+        Require(Cpu(GraphPolymorphism.Lower(PackNodeLowering.Lower(graph)), after.Id, []).SequenceEqual([0.5f, 1f, 1.5f]), "The CPU plays the formula with the defaults");
+        RenderTargetTests.GpuSample(out var system);
+        GpuRender(system, gpu, "time");
+
+        // The pack is changed or switched off while the program runs.
+        Use("much");
+        PackNodes.Load(definitions, out warnings);
+        Require(warnings.Count == 0 || warnings.Single().Contains("restart", StringComparison.Ordinal), string.Join(", ", warnings));
+        Require(warnings.Count == 1, "Other inputs need a new start, as with a definition file");
+        Use(off: ["studio.nodes.fx"]);
+        Require(PackNodes.Load(definitions, out warnings).Count == 0 && warnings.Count == 0, "A pack that is switched off offers nothing");
+        try { VfxProgram.Compile(graph); throw new InvalidOperationException("A node of a pack that is off must be refused."); }
+        catch (InvalidDataException error) { Require(error.Message.Contains("'studio.nodes.fx', which is switched off", StringComparison.Ordinal), error.Message); }
+        Require(!NodeAvailability.IsUsable(blend, NodePlace.CpuUpdate) && !NodeAvailability.IsUsable(gpu, NodePlace.GpuRender), "It is not offered anywhere");
     }
 
     private static void CpuVersions(string root)
@@ -401,7 +454,7 @@ internal static class NodePackCpuTests
     }
 
     /// <summary>The GPU particle's first renderer with the node before the output's position.</summary>
-    private static void GpuRender(GraphNodeSnapshot system, GraphNodeDefinition definition)
+    private static void GpuRender(GraphNodeSnapshot system, GraphNodeDefinition definition, string port = "a")
     {
         var renderer = system.ChildGraph!.Nodes.First(node => GpuRenderGraph.IsRenderer(node.Kind));
         var graph = renderer.ChildGraph!;
@@ -411,7 +464,7 @@ internal static class NodePackCpuTests
         graph = graph with
         {
             Nodes = [.. graph.Nodes, source, node, .. vector ? [] : new[] { lanes }],
-            Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "position"), new(source.Id, node.Id, "a"),
+            Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "position"), new(source.Id, node.Id, port),
                 .. vector ? [new(node.Id, output.Id, "position", "value")] : new GraphConnectionSnapshot[] { new(node.Id, lanes.Id, "x", "value"), new(lanes.Id, output.Id, "position", "value") }]
         };
         GpuRenderGraph.Compile(renderer with { ChildGraph = graph }, GpuParticleEditorService.ReadState(system));

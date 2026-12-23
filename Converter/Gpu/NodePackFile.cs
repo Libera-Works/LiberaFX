@@ -11,10 +11,16 @@ public sealed record NodePackOperator(string Id, GpuOperationDescriptor Descript
     /// <summary>#328: what plays it on the CPU: <see cref="NodePackCpu.Graph"/> (its formula), or the type id of a project's custom node in C++.
     /// Null: only the GPU has it.</summary>
     public string? Cpu { get; init; }
-    /// <summary>#328: the project's nodes that are this operator, by their full name (<c>Namespace.Kind</c>).</summary>
+    /// <summary>
+    /// #328: the project's nodes that are this operator, by their full name (<c>Namespace.Kind</c>). A formula that names none is the node
+    /// <c>&lt;pack&gt;.&lt;id&gt;</c>; a node without a definition file is made from the operator (#411, PackNodes.Load).
+    /// </summary>
     public IReadOnlyList<NodePackNode> RenderNodes { get; init; } = [];
     /// <summary>#325: the pack's DLL makes it (<see cref="NodePackFile.Assembly"/>), instead of <see cref="Graph"/>.</summary>
     public bool Handler { get; init; }
+    /// <summary>#411: the type a node made from this operator gives; null when none can be made: not a formula, or a value that no wire of a CPU graph carries.</summary>
+    public GpuType? MadeNode => Lsl is null && !Handler && Cpu is null or NodePackCpu.Graph && Descriptor.Inputs.All(input => NodePackCpu.Carries(input.DefaultType)) &&
+        GpuOperationRegistry.TryInferType(Descriptor, [.. Descriptor.Inputs.Select(input => input.DefaultType)], out var type) && NodePackCpu.Carries(type) ? type : null;
     internal DslExpression Formula { get; init; } = new DslLiteral(0, GpuType.Float, new(0, 0));
 }
 
@@ -164,11 +170,14 @@ public sealed partial record NodePackFile(string Id, string Version, string File
         var cpu = Text(item, "cpu", where, optional: true);
         NodePackCpu.Require(cpu, lsl is not null ? "is a shader function (\"lsl\")" : handler ? "is made by the pack's DLL (\"handler\")" : null, nodes, where);
         var fullName = $"{pack}/{id}";
-        return new(id, new(GpuOperatorNames.Number(fullName), least, most, policy)
+        var read = new NodePackOperator(id, new(GpuOperatorNames.Number(fullName), least, most, policy)
         {
             FullName = fullName, DisplayName = Text(item, "displayName", where, optional: true) ?? id, Inputs = inputs,
             Outputs = NodePackFormula.ResultType(policy) is { } result ? [new("result", result)] : []
         }, comment, graph) { Formula = formula, Lsl = lsl, Handler = handler, Cpu = cpu, RenderNodes = nodes };
+        if (nodes.Length > 0) return read;
+        if (read.MadeNode is not null) return read with { RenderNodes = [new($"{pack}.{id}", null)] };
+        return cpu is null ? read : throw new InvalidDataException($"{where}: \"cpu\": \"{NodePackCpu.Graph}\" needs inputs and a result of Float, Float2, Float3 or Float4; the wires of a CPU graph carry nothing else.");
     }
 
     private static NodePackNode Node(JsonElement item, string where)

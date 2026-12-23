@@ -97,7 +97,7 @@ operator pulses with the particle. What a node does depends only on its wires.
 
 ### 1.2 On the CPU (#328)
 
-A CPU graph is made of nodes with a definition file, so an operator needs one there. `renderNodes` names it, in the form of the built-in pack
+A CPU graph is made of nodes with a definition. For a formula it is made from the operator (#411, below). `renderNodes` names one that somebody wrote, in the form of the built-in pack
 (shared-contracts §8.2): `"Studio.Pulse"`, or `{ "node": "Studio.Pulse", "inputs": ["b", "a"] }` when the operator takes the node's ports in
 another order. `cpu` says how the CPU computes it:
 
@@ -107,8 +107,14 @@ another order. `cpu` says how the CPU computes it:
 | the `typeId` of the node (C++) | an ordinary custom node. Its definition file has `"runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" }` | the C++ node, registered as today (`host::ProjectNodeRegistry`, `libera_custom_nodes_register`, `FLiberaNativeNodes::Register`) |
 | left out | nothing: the operator is **GPU only** | — |
 
-- **Fields.** `cpu` without `renderNodes` is refused, and so is `"graph"` for an operator with `lsl` or `handler`, which has no formula. A node belongs to one operator, and it is a
+- **Fields.** A `typeId` in `cpu` without `renderNodes` is refused, and so is `"graph"` for an operator with `lsl` or `handler`, which has no formula. A node belongs to one operator, and it is a
   node of the project: names of `LiberaFx` are refused. The node's ports are Float, FloatX2, FloatX3 or FloatX4, and their types must fit `typePolicy`.
+- **Nodes made from the pack's file** (#411, `PackNodes.Load`). A formula without `renderNodes` is the node `<pack id>.<operator id>`, and a name in
+  `renderNodes` without a definition file is made too. Ports, order, types and defaults are the operator's `inputs`; the result is `value`. Its type id is a
+  hash of the node's name, so it is the same on every computer, and saved graphs open. Nothing is written to disk: two files with the same ports would
+  drift apart. A written file with that name wins. Operators with `lsl`, `handler` or a C++ version, and those with an Int, UInt or Bool port, get
+  none. Without the pack the node is an unknown node like any other. A pack that is switched off while the editor runs leaves its nodes in the
+  open graphs; they are refused by name. Changed inputs need a new start, as with a definition file, because registered types never change.
 - **GPU only** is an error wherever a CPU computes: Effect Graph, CPU particle stages, Render Graphs of CPU particles. It names the node, the
   operator and the change that would help. The node search does not offer the node there. A formula without `cpu` is GPU only too, and the message
   says that `"cpu": "graph"` is enough.
@@ -130,8 +136,8 @@ another order. `cpu` says how the CPU computes it:
 | **A. Manifest and operators in one file (recommended)** | what was decided; one file to copy and review | a large pack is a long file |
 | B. Manifest and `operators.json` apart | same layout as the built-in pack | two files that must fit |
 
-With A, an operator that should also be a Render Graph node still needs its normal node definition file (ports, names, places). It
-stays an ordinary file in the node folder, and the pack names it in `renderNodes`.
+With A, an operator that should also be a Render Graph node needed its normal node definition file (ports, names, places), named in
+`renderNodes`. Since #411 a formula does not (§1.2).
 
 **U2. Where is the choice of packs stored?**
 

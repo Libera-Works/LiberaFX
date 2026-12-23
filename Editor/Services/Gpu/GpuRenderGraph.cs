@@ -586,6 +586,7 @@ public static partial class GpuRenderGraph
             else if (GraphEnumBranchSchema.TryGetValueDefinition(definition.Kind, out _)) EnumValue(translation);
             else if (GraphEnumBranchSchema.TryGetSelector(definition.Kind, out _, out _, out var cases)) EnumSelect(translation, cases);
             else if (PackNodes.Link(definition) is { } link) PackOperator(translation, definition, link);
+            else if (PackNodes.Unlinked(definition) is { } gone) throw new InvalidDataException($"'{translation.Node.Name}': {gone}");
             else throw translation.Missing();
         }
 

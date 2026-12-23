@@ -6,7 +6,7 @@
     { "id": "Pulse", "displayName": "Pulse", "typePolicy": "FloatUnary",
       "inputs": [{ "id": "time", "type": "Float" }],
       "graph": "0.5 + 0.5 * sin(time)",
-      "renderNodes": ["Studio.Pulse"], "cpu": "graph" },
+      "cpu": "graph" },
     { "id": "Glow", "displayName": "Glow", "typePolicy": "FloatBroadcast",
       "inputs": [{ "id": "time", "type": "Float" }, { "id": "low", "type": "Float" }, { "id": "high", "type": "Float" }],
       "graph": "lerp(low, high, Pulse(time))" },

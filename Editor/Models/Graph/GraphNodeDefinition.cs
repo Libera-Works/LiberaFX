@@ -504,6 +504,9 @@ public sealed record GraphNodeDefinition(
     /// <summary>#117: the definition file a project node type was loaded from (not part of the definition itself).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public string? SourceFile { get; init; }
+    /// <summary>#411: the node pack whose file this definition was made from (PackNodes.Load); null for one that somebody wrote.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? NodePack { get; init; }
     public string? DescriptionKey { get; init; }
     public string? GroupNameKey { get; init; }
     /// <summary>#230: other words the node menu finds this node by (node JSON "keywords"), e.g. "Make Transform", "TRS".</summary>
@@ -624,27 +627,7 @@ public sealed record GraphNodeDefinition(
                 // #302: the drawing code registers one of them, and nobody could say which.
                 if (definition.Renderer is { } renderer && renderers[renderer].FirstOrDefault(item => item != definition) is { } twin)
                     throw new InvalidDataException($"The renderer '{renderer}' is also in {Path.GetFileName(twin.SourceFile)}. Each definition needs a name of its own.");
-                lock (RegistryLock)
-                {
-                    if (Core.Any(item => item.TypeId == definition.TypeId ||
-                        string.Equals(item.QualifiedName, definition.QualifiedName, StringComparison.OrdinalIgnoreCase)))
-                        throw new InvalidDataException("Project definitions cannot replace Core node types.");
-                    var existing = _all.FirstOrDefault(item => item.TypeId == definition.TypeId ||
-                        string.Equals(item.QualifiedName, definition.QualifiedName, StringComparison.OrdinalIgnoreCase));
-                    if (existing is not null)
-                    {
-                        if (JsonSerializer.Serialize(existing, SerializerOptions) != JsonSerializer.Serialize(definition, SerializerOptions))
-                            throw new InvalidDataException(
-                                "This UUID or qualified name has a different registered definition. Use a unique type UUID and qualified name, or restart after updating its definition.");
-                        loaded.Add(existing);
-                    }
-                    else
-                    {
-                        // Keep registered types immutable so project switching cannot invalidate open graphs or history.
-                        Volatile.Write(ref _all, Array.AsReadOnly<GraphNodeDefinition>([.. _all, definition]));
-                        loaded.Add(definition);
-                    }
-                }
+                loaded.Add(RegisterProject(definition));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
             {
@@ -653,6 +636,26 @@ public sealed record GraphNodeDefinition(
         }
         warnings = errors.AsReadOnly();
         return loaded.AsReadOnly();
+    }
+
+    /// <summary>Adds a definition of the project, or gives the same one that is there already. Throws InvalidDataException for another one of its id or name.</summary>
+    internal static GraphNodeDefinition RegisterProject(GraphNodeDefinition definition)
+    {
+        lock (RegistryLock)
+        {
+            if (Core.Any(item => item.TypeId == definition.TypeId ||
+                string.Equals(item.QualifiedName, definition.QualifiedName, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidDataException("Project definitions cannot replace Core node types.");
+            var existing = _all.FirstOrDefault(item => item.TypeId == definition.TypeId ||
+                string.Equals(item.QualifiedName, definition.QualifiedName, StringComparison.OrdinalIgnoreCase));
+            if (existing is not null)
+                return JsonSerializer.Serialize(existing, SerializerOptions) == JsonSerializer.Serialize(definition, SerializerOptions) ? existing
+                    : throw new InvalidDataException(
+                        "This UUID or qualified name has a different registered definition. Use a unique type UUID and qualified name, or restart after updating its definition.");
+            // Keep registered types immutable so project switching cannot invalidate open graphs or history.
+            Volatile.Write(ref _all, Array.AsReadOnly<GraphNodeDefinition>([.. _all, definition]));
+            return definition;
+        }
     }
 
     /// <summary>#117: adds an unknown-node placeholder (UnknownNodes); a kind that is already known is left alone.</summary>
@@ -1002,7 +1005,7 @@ public sealed record GraphNodeDefinition(
     private static bool IsRuntimeNumericType(string type) =>
         type is "Float" or "Bool" or "FloatX2" or "FloatX3" or "FloatX4" or "Color" or "Location";
 
-    private static bool IsIdentifier(string? value) =>
+    internal static bool IsIdentifier(string? value) =>
         !string.IsNullOrEmpty(value) && (char.IsLetter(value[0]) || value[0] == '_') &&
         value.Skip(1).All(ch => char.IsLetterOrDigit(ch) || ch == '_');
 

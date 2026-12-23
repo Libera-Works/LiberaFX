@@ -51,10 +51,11 @@ public sealed class NodeDefinitionCatalog : IDisposable
                 warnings.Add($"{profile.Name}: {ex.Message}");
             }
         }
-        // #323: nothing is read here; the packs are when an operator of one is met.
         var packsChanged = ProjectNodePacks.Use(string.IsNullOrWhiteSpace(_profiles.Active.NodeDirectory) || !Directory.Exists(_profiles.Active.NodeDirectory) ? [] : [_profiles.Active.NodeDirectory],
             _profiles.Active.Settings?.Owner, _profiles.Active.Settings?.NodePacksOff, Trust.Read());
-        AvailableDefinitions = Array.AsReadOnly<GraphNodeDefinition>([.. GraphNodeDefinition.AuthoringCore, .. active]);
+        var made = PackNodes.Load(active, out var packWarnings);
+        warnings.AddRange(packWarnings);
+        AvailableDefinitions = Array.AsReadOnly<GraphNodeDefinition>([.. GraphNodeDefinition.AuthoringCore, .. active, .. made]);
         try { UpdateWatcher(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {

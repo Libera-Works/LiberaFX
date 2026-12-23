@@ -123,7 +123,7 @@ public static class NodeAvailability
     public static bool IsUsable(GraphNodeDefinition definition, NodePlace place) => Use(definition, place) != PlaceUse.Unusable;
 
     /// <summary>#328: why an operator of a node pack cannot be computed in <paramref name="place"/>; null for every other node.</summary>
-    private static string? PackProblem(GraphNodeDefinition definition, NodePlace place) => PackNodes.IsGpu(place) ? null : PackNodes.CpuProblem(definition);
+    private static string? PackProblem(GraphNodeDefinition definition, NodePlace place) => PackNodes.IsGpu(place) ? PackNodes.Unlinked(definition) : PackNodes.CpuProblem(definition);
 
     /// <summary>The places <paramref name="definition"/> is usable in (data and value types), in declaration order.</summary>
     public static IEnumerable<NodePlace> UsablePlaces(GraphNodeDefinition definition) =>

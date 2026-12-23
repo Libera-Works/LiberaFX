@@ -69,10 +69,10 @@ internal static class NodePackSampleTests
     private static void Use(string sample)
     {
         var nodes = Path.Combine(sample, "nodes");
-        GraphNodeDefinition.LoadDirectory(nodes, out var warnings);
-        Require(warnings.Count == 0, string.Join(Environment.NewLine, warnings));
         ProjectNodePacks.Use([nodes], ProjectSettingsFile.Load(Path.Combine(sample, "project.lfxsettings")).Owner);
         if (ProjectNodePacks.Found.Single().Error is { } error) throw new InvalidOperationException(error);
+        PackNodes.Load(GraphNodeDefinition.LoadDirectory(nodes, out var warnings), out var unmade);
+        Require(warnings.Count + unmade.Count == 0, string.Join(Environment.NewLine, [.. warnings, .. unmade]));
     }
 
     // What a page shows of the pack must be in the sample's files, but for spaces and line ends: a reader copies one and compares it with the other.
@@ -83,7 +83,7 @@ internal static class NodePackSampleTests
         foreach (var page in new[] { "docs/site/node-packs.md", "docs/site/ja/node-packs.md" })
         {
             var text = File.ReadAllText(Path.Combine(repository, page));
-            foreach (var shown in new[] { "\"graph\": \"0.5 + 0.5 * sin(time)\"", "\"renderNodes\": [\"Studio.Pulse\"], \"cpu\": \"graph\"", "\"lsl\": \"StudioWobble\"", "float StudioWobble(float time, float speed)" })
+            foreach (var shown in new[] { "\"graph\": \"0.5 + 0.5 * sin(time)\"", "\"graph\": \"0.5 + 0.5 * sin(time)\", \"cpu\": \"graph\"", "\"lsl\": \"StudioWobble\"", "float StudioWobble(float time, float speed)" })
             {
                 Require(text.Contains(shown, StringComparison.Ordinal), $"{page} shows {shown}");
                 Require(files.Contains(Plain(shown), StringComparison.Ordinal), $"The sample has what {page} shows: {shown}");
@@ -177,7 +177,7 @@ internal static class NodePackSampleTests
 
         var (tick, attributes, updated) = (Node("CpuParticleStageEvent", "Update"), Node("CpuParticleAttributesInput", "Particle attributes"), Node("CpuParticleAttributesOutput", "Update output"));
         var (axes, faster, time) = (Node("BreakVector3", "Position"), Node("Multiply", "Age × 3", null, ("b", "float", 3d)), Node("Add", "Time"));
-        var definition = GraphNodeDefinition.All.Single(node => node.QualifiedName == "Studio.Pulse");
+        var definition = GraphNodeDefinition.All.Single(node => node.QualifiedName == "studio.nodes.fx.Pulse");
         var pulse = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory);
         var (grown, bigger, size) = (Node("Multiply", "Pulse × 0.3", null, ("b", "float", .3)), Node("Add", "Size", null, ("b", "float", .1)), Node("ScalarToVector2", "Square"));
         var update = new GraphSnapshot([tick, attributes, axes, faster, time, pulse, grown, bigger, size, updated],

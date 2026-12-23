@@ -148,18 +148,27 @@ LiberaFxConverter batch effects out --nodes nodes --project project.lfxsettings 
 
 A pack's node is for GPU kernels only until you say how the CPU computes it. In a CPU particle, an Effect Graph or a CPU Render Graph, a GPU-only node is an error that says what to add.
 
-1. Give the operator a node: a [node definition file](editor-reference.md#servers-and-projects) in the node folder with `Float`, `FloatX2`, `FloatX3` or `FloatX4` ports, for example `Studio.Pulse`. Name it in the pack: `"renderNodes": ["Studio.Pulse"]`.
-2. Say how the CPU computes it, with `"cpu"`:
-    * `"cpu": "graph"` plays the same formula, with the same value as on the GPU. Nothing has to be built.
-    * For a node made by C# code or with a shader function, write a C++ version as a [custom node](engine-integration.md), give its definition file a `"runtime"` and put its `typeId` here: `"cpu": "5d1c2a40-…"`. The game registers the C++ node, as for any custom node. The two versions are yours to keep equal.
-    * Without `"cpu"` the node stays GPU only.
+**For a formula**, add `"cpu": "graph"`. The CPU then plays the same formula, with the same value as on the GPU. Nothing has to be built.
 
 ```json
 { "id": "Pulse", "typePolicy": "FloatUnary",
   "inputs": [{ "id": "time", "type": "Float" }],
-  "graph": "0.5 + 0.5 * sin(time)",
-  "renderNodes": ["Studio.Pulse"], "cpu": "graph" }
+  "graph": "0.5 + 0.5 * sin(time)", "cpu": "graph" }
 ```
+
+The node is now in the node search of the Effect Graph, CPU particles and Render Graphs, in a group with the pack's name. Its ports are the operator's inputs, with their names, types and default values. LIBERA FX makes it from the pack's file each time, so there is no second file to keep in step. When you add, remove or rename an input, start the editor again.
+
+- Effects save the node by the pack's `id` and the operator's `id`. Do not change these two when effects use the node.
+- The inputs and the result must be `Float`, `Float2`, `Float3` or `Float4`. A formula with another type is in the kernels only.
+- A formula without `"cpu"` is a node too, for GPU Render Graphs only.
+
+**With a node definition file of your own** you choose the node's name, ports and texts yourself. Put the [file](editor-reference.md#servers-and-projects) into the node folder, with `Float`, `FloatX2`, `FloatX3` or `FloatX4` ports, for example `Studio.Pulse`, and name it in the pack: `"renderNodes": ["Studio.Pulse"]`. Your file is then used and no node is made. A file that effects already use must stay, because they save its `typeId`.
+
+**For a node made by C# code or with a shader function**, write a C++ version as a [custom node](engine-integration.md):
+
+1. Write its node definition file with a `"runtime"`, and name it in `"renderNodes"`.
+2. Put its `typeId` into `"cpu"`: `"cpu": "5d1c2a40-…"`.
+3. Register the C++ node in the game, as for any custom node. The two versions are yours to keep equal.
 
 `"cpu": "graph"` does not take `random`, whole-number (`Int`, `UInt`) maths, or a noise seed that comes from an input; the message marks the place. The editor cannot run your C++: such a node has the line **Runs the game's C++ code** on its card, the editor does not measure an effect that uses it, and you preview the effect in an engine project that registers the node.
 

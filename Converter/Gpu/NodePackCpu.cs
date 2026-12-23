@@ -49,8 +49,8 @@ internal static class NodePackCpu
             throw new InvalidDataException($"{where}: \"cpu\" '{cpu}' is neither \"{Graph}\" nor the \"typeId\" of a custom node.");
         if (cpu == Graph && notFormula is not null)
             throw new InvalidDataException($"{where}: \"cpu\": \"{Graph}\" plays the formula, but this operator {notFormula}. Write its C++ version as a custom node and give that node's \"typeId\", or leave \"cpu\" out: only the GPU has it then.");
-        if (nodes.Count == 0)
-            throw new InvalidDataException($"{where}: \"cpu\" needs \"renderNodes\": a CPU graph is made of nodes, so the operator needs a node definition file that it names there.");
+        if (cpu != Graph && nodes.Count == 0)
+            throw new InvalidDataException($"{where}: \"cpu\" needs \"renderNodes\": the C++ version is a custom node, so the operator needs that node's definition file and names it there.");
     }
 
     /// <summary>

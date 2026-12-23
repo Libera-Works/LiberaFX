@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using LiberaFx.Converter.Gpu;
 
@@ -9,6 +11,56 @@ namespace LiberaFx.Models.Graph;
 /// </summary>
 public static class PackNodes
 {
+    /// <summary>
+    /// #411: the nodes of the packs in use that no definition file describes, made from the pack's file: call it after
+    /// <see cref="ProjectNodePacks.Use"/> with the definitions that the node folders gave. A written one wins. Nothing is saved, so the
+    /// pack's file is the only place that says what the node has.
+    /// </summary>
+    public static IReadOnlyList<GraphNodeDefinition> Load(IEnumerable<GraphNodeDefinition> written, out IReadOnlyList<string> warnings)
+    {
+        var (names, loaded, errors) = (written.Select(item => item.QualifiedName).ToHashSet(StringComparer.OrdinalIgnoreCase), new List<GraphNodeDefinition>(), new List<string>());
+        // Not ProjectNodePacks.Usable: that may run a DLL, and no formula needs one.
+        foreach (var pack in ProjectNodePacks.Found.Select(item => item.Pack).OfType<NodePackFile>().Where(pack => ProjectNodePacks.IsUsed(pack.Id)))
+            foreach (var item in pack.Operators)
+                foreach (var node in item.RenderNodes)
+                {
+                    if (item.MadeNode is not { } result || !names.Add(node.Node)) continue;
+                    try { loaded.Add(GraphNodeDefinition.RegisterProject(Make(pack.Id, item, node, result))); }
+                    catch (InvalidDataException error) { errors.Add($"{pack.File}, operator '{item.Id}', node '{node.Node}': {error.Message}"); }
+                }
+        warnings = errors;
+        return loaded;
+    }
+
+    /// <summary>The id of a node made from a pack: of its name alone, so a saved graph finds it on every computer.</summary>
+    internal static Guid MadeId(string node) => new(SHA256.HashData(Encoding.UTF8.GetBytes("LiberaFx.PackNode.v1:" + node)).AsSpan(0, 16), true);
+
+    private static GraphNodeDefinition Make(string pack, NodePackOperator item, NodePackNode node, GpuType result)
+    {
+        static string Port(GpuType type) => type == GpuType.Float ? "Float" : "FloatX" + ParticleAbi.FloatComponentCount(type);
+        var inputs = item.Descriptor.Inputs;
+        var ports = node.Inputs ?? [.. inputs.Select(input => input.Id)];
+        if (ports.Count != inputs.Count || ports.Distinct(StringComparer.Ordinal).Count() != ports.Count || !ports.All(GraphNodeDefinition.IsIdentifier))
+            throw new InvalidDataException($"\"inputs\" must give each of the {inputs.Count} inputs of the operator a name of its own (letters, digits and _).");
+        var dot = node.Node.LastIndexOf('.');
+        var id = MadeId(node.Node);
+        return new(new(id.ToString("D")), id, node.Node[..dot], item.Descriptor.DisplayName, Port(result), GraphPortCategory.Parameter, pack)
+        {
+            TypeName = node.Node[(dot + 1)..], NodePack = pack,
+            Places = NodePlaces.DefaultAndGpuRender, // where the CPU computes, the operator's "cpu" decides (NodeAvailability)
+            InputPorts = [.. ports.Zip(inputs, (port, input) => new GraphInputPortDefinition(port, port, Port(input.DefaultType), GraphPortCategory.Parameter))],
+            OutputPorts = [new("value", "Value", Port(result), GraphPortCategory.Parameter)],
+            Parameters = [.. ports.Zip(inputs, (port, input) => new NodeParameterDefinition(port, port,
+                input.DefaultType == GpuType.Float ? "float" : "vector" + ParticleAbi.FloatComponentCount(input.DefaultType),
+                input.DefaultType == GpuType.Float ? JsonSerializer.SerializeToElement(input.DefaultValue[0]) : JsonSerializer.SerializeToElement(input.DefaultValue)))]
+        };
+    }
+
+    /// <summary>Why a node made from a pack does nothing now: the pack is switched off or gone since. Null for every other node.</summary>
+    internal static string? Unlinked(GraphNodeDefinition definition) => definition.NodePack is { } pack && Link(definition) is null
+        ? $"it is a node of the node pack '{pack}', which is {(ProjectNodePacks.IsUsed(pack) ? "not in the project's node folder now, or no longer has it" : "switched off in the project settings")}."
+        : null;
+
     public static PackNodeLink? Link(GraphNodeKind kind) => GraphNodeDefinition.Find(kind) is { } definition ? Link(definition) : null;
 
     /// <summary>The operator the node is; null for LIBERA FX's nodes and a project's own ones. Reads the packs only for a project's node.</summary>
@@ -30,7 +82,7 @@ public static class PackNodes
     /// <summary>Why the CPU cannot play this node, with what to do about it; null when it can, or when the node is not a pack's.</summary>
     public static string? CpuProblem(GraphNodeDefinition definition)
     {
-        try { return Link(definition) is { } link ? CpuProblem(definition, link) : null; }
+        try { return Link(definition) is { } link ? CpuProblem(definition, link) : Unlinked(definition); }
         catch (InvalidDataException error) { return error.Message; } // two packs name the node
     }
 
@@ -55,7 +107,9 @@ public static class PackNodes
     /// <summary>The input ports in the operator's order with their types, and the output. Throws when the node does not fit the operator.</summary>
     internal static (IReadOnlyList<(string Port, GpuType Type)> Inputs, (string Port, GpuType Type) Output) Ports(GraphNodeDefinition definition, PackNodeLink link)
     {
-        InvalidDataException Wrong(string what) => new($"The node '{definition.QualifiedName}' ({Path.GetFileName(definition.SourceFile)}) does not fit '{link.Name}' in {link.File}: {what}");
+        // A definition stays as it was made until the program starts again, like one from a file.
+        var from = definition.NodePack is null ? Path.GetFileName(definition.SourceFile) : "made from the pack's file as it was before; start the editor again";
+        InvalidDataException Wrong(string what) => new($"The node '{definition.QualifiedName}' ({from}) does not fit '{link.Name}' in {link.File}: {what}");
         GpuType Type(string port, string? type) => (type ?? definition.PortType) switch
         {
             "Float" => GpuType.Float, "FloatX2" => GpuType.Float2, "FloatX3" => GpuType.Float3, "FloatX4" => GpuType.Float4,

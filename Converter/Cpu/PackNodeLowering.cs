@@ -16,6 +16,8 @@ internal static class PackNodeLowering
     /// <summary>Lowers the nodes of one graph whose groups are already flat; other child graphs compile on their own.</summary>
     public static GraphSnapshot Lower(GraphSnapshot graph)
     {
+        if (graph.Nodes.FirstOrDefault(node => GraphNodeDefinition.Find(node.Kind) is { } made && PackNodes.Unlinked(made) is not null) is { } gone)
+            throw NodeAvailability.NodeError($"'{gone.Name}': {PackNodes.Unlinked(GraphNodeDefinition.Find(gone.Kind)!)}", gone.Id, []);
         if (graph.Nodes.All(node => PackNodes.Link(node.Kind) is null)) return graph;
         var nodes = graph.Nodes.ToList();
         var edges = graph.Connections.ToList();

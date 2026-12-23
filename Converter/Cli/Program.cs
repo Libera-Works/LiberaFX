@@ -58,6 +58,7 @@ internal static class Converter
             string? resourceMap = null, bindingSnapshot = null, targetEngine = null, targetProject = null;
             string? projectSettings = null;
             var nodeFolders = new List<string>();
+            var written = new List<GraphNodeDefinition>();
             var trusted = new HashSet<(string Pack, string Hash)>();
             var libraries = new List<GroupAssetLibrary>();
             for (var index = 3; index < args.Length; index++)
@@ -79,7 +80,7 @@ internal static class Converter
                         break;
                     case "--nodes" when index + 1 < args.Length && !args[index + 1].StartsWith("--", StringComparison.Ordinal):
                         nodeFolders.Add(Path.GetFullPath(args[++index]));
-                        GraphNodeDefinition.LoadDirectory(nodeFolders[^1], out var warnings);
+                        written.AddRange(GraphNodeDefinition.LoadDirectory(nodeFolders[^1], out var warnings));
                         if (warnings.Count != 0) throw new InvalidDataException(string.Join(Environment.NewLine, warnings));
                         break;
                     case "--project" when index + 1 < args.Length && !args[index + 1].StartsWith("--", StringComparison.Ordinal) && projectSettings is null:
@@ -97,6 +98,8 @@ internal static class Converter
             var settings = projectSettings is null ? null : ProjectSettingsFile.Load(projectSettings);
             if (settings is not null) GlobalGameIo.Current = GlobalGameIo.RequireIds(settings.EffectiveGlobalGameIo, projectSettings!);
             ProjectNodePacks.Use(nodeFolders, settings?.Owner, settings?.NodePacksOff, trusted);
+            PackNodes.Load(written, out var unmade);
+            if (unmade.Count != 0) throw new InvalidDataException(string.Join(Environment.NewLine, unmade));
             foreach (var (id, hash) in trusted)
                 if (ProjectNodePacks.Found.FirstOrDefault(item => item.Pack?.Id == id)?.Pack is not { Assembly: { } dll })
                     throw new InvalidDataException($"--trust-pack: no usable pack '{id}' with a DLL is in the --nodes folders.{string.Concat(ProjectNodePacks.Found.Where(item => item.Error is not null).Select(item => " " + item.Error))}");
