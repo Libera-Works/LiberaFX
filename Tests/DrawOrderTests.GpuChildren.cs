@@ -84,7 +84,10 @@ public static partial class DrawOrderTests
             @Size = float2(0.05, 0.05);
             @Color = float4(0.12, 0.65, 1, 0.4);
             """, "spawn", KernelStage.Spawn);
-        return program with { Kernels = [spawn, curl.Kernels.Single(kernel => kernel.Stage == KernelStage.Update)], Flow = curl.Flow };
+        // The sample's sphere is worked into the Spawn program, as a Spawn step has no shape of its own (#192).
+        var shaped = GpuEmitterShapeLowering.LowerSpawnShape(program with
+            { Kernels = [spawn, curl.Kernels.Single(kernel => kernel.Stage == KernelStage.Update)], Flow = curl.Flow, TransformEmitterShape = false });
+        return shaped with { TransformEmitterShape = program.TransformEmitterShape, Flow = [.. shaped.Flow.Select(step => step with { SpawnShape = null })] };
     }
 
     /// <summary>An Update of operations that LiberaGpuExtendedScalar runs a lane at a time, on three lanes each.</summary>
