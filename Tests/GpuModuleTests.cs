@@ -28,6 +28,7 @@ internal static class GpuModuleTests
         var graph = ParticleSamples.Create(ParticleSamples.GpuStandardModules);
         GraphValidator.ValidateDocument(graph);
         Require(Services.Gpu.GpuRootLifetime.Of(graph) is { Unbounded.Count: 0, Seconds: > 2.9 and < 3.1 }, "The edited graph knows the longest life of the GPU row, which a group in its kernel sets.");
+        VerifyLifeInEditor(graph);
         // The bundled file is what this code makes today; if not: --regenerate-samples Editor/Assets/Samples GpuStandardModules.
         var bundled = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", ParticleSamples.GpuStandardModules + ".lfxproj"));
         Require(GraphSnapshot.SameModule(Load(SampleRegeneration.Bytes(graph)), Load(bundled)),
@@ -122,6 +123,21 @@ internal static class GpuModuleTests
         }
         finally { Marshal.FreeHGlobal(memory); }
         Console.WriteLine("PASS standard modules in GPU kernels (values, sample, CPU row)");
+    }
+
+    // The hints of the open graph work the program out once, and again when a value of a group in its kernel changes.
+    private static void VerifyLifeInEditor(GraphSnapshot graph)
+    {
+        double Seconds(GraphSnapshot edited) => Services.Gpu.GpuRootLifetime.InEditor(edited)!.Seconds;
+        var first = Seconds(graph);
+        var before = Services.Gpu.GpuRootLifetime.WorkedOut;
+        Require(first is > 2.9 and < 3.1 && Seconds(graph) == first && Services.Gpu.GpuRootLifetime.WorkedOut == before, $"The editor knows the longest life ({first}) and remembers it.");
+        GraphNodeSnapshot Longer(GraphNodeSnapshot node) => node.GroupOverrides is { } values && node.Name == "Initialize Particle"
+            ? node with { GroupOverrides = [.. values.Select(item => item.Components is [{ } only] && only.Value is { ValueKind: System.Text.Json.JsonValueKind.Number } number && number.GetDouble() == 3
+                ? item with { Components = [only with { Value = System.Text.Json.JsonSerializer.SerializeToElement(5d) }] } : item)] } : node;
+        var longer = graph with { Nodes = graph.Nodes.Select(node => node.Kind == Services.Gpu.GpuParticleEditorService.Kind
+            ? node with { ChildGraph = node.ChildGraph! with { Nodes = node.ChildGraph.Nodes.Select(Longer).ToArray() } } : node).ToArray() };
+        Require(Seconds(longer) is > 4.9 and < 5.1, $"A longer life in the group counts at once ({Seconds(longer)}).");
     }
 
     internal static void WriteFixtures(string directory)

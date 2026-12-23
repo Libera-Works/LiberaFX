@@ -842,13 +842,13 @@ Inline groups, group assets/library, exposed group parameters and the standard m
 
 - Depends on: `graph-model`, `vfx-program`, `graph-editor`
 - Used by: `effect-node`, `shared-libraries`
-- Files: `Converter/Cpu/FixedChoiceLowering.cs`, `Editor/Models/Graph/GroupBoundaryLowering.cs`, `Editor/Models/Graph/GroupBoundarySchema.cs`, `Editor/Models/Graph/GroupExposedItem.cs`, `Editor/Services/Assets/GroupAsset*.cs`, `Editor/Services/Assets/GroupCompilationResolver.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Inline.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.GroupAssets.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.GroupParameters.cs`, `Editor/ViewModels/Graph/GroupUpdateCandidate.cs`, `Editor/Views/Graph/InlineGraphHost.cs`, `Editor/Views/Windows/GroupExposedEditorWindow*`, `Editor/Views/Windows/GroupUpdatesWindow*`, `docs/design/graph-group-inputs.md`, `Tests/GroupInputDefaultTests.cs`, `Tests/GroupPlacesTests.cs`, `Tests/GpuKernelGroupTests.cs`, `Editor/Services/Gpu/GpuKernelGroups*`, `Editor/Services/Gpu/GpuRenderGraph.Kernels.cs`, `Editor/ViewModels/Panels/GpuWorkspaceViewModel.Groups.cs`, `Editor/Views/Gpu/GpuWorkspaceView.Groups.cs`, `Converter/Gpu/GpuGroupCards.cs`, `Editor/Models/Graph/GroupPlaces.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.GroupPlaces.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.GroupPlaces.cs`, `Tests/InlineGroupTests.cs`, `Tests/InlineGroupInterfaceTests.cs`, `Tests/GroupExposedSchemaTests.cs`, `Tests/GroupExposedInterfaceTests.cs`, `Tests/GroupLibraryTests.cs`, `Tests/GroupCompilationTests.cs`, `Tests/LinkedStandardModuleTests.cs`, `Tests/GroupBoundaryTests.cs`, `Tests/CommonModuleTests.cs`, `Editor/Assets/Nodes/Group*.json`, `Editor/Assets/Nodes/GraphGroup.json`
+- Files: `Converter/Cpu/FixedChoiceLowering.cs`, `Editor/Models/Graph/GroupBoundaryLowering.cs`, `Editor/Models/Graph/GroupBoundarySchema.cs`, `Editor/Models/Graph/GroupExposedItem.cs`, `Editor/Services/Assets/GroupAsset*.cs`, `Editor/Services/Assets/GroupCompilationResolver.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Inline.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.GroupAssets.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.GroupParameters.cs`, `Editor/ViewModels/Graph/GroupUpdateCandidate.cs`, `Editor/Views/Graph/InlineGraphHost.cs`, `Editor/Views/Windows/GroupExposedEditorWindow*`, `Editor/Views/Windows/GroupUpdatesWindow*`, `docs/design/graph-group-inputs.md`, `Tests/GroupInputDefaultTests.cs`, `Tests/GroupPlacesTests.cs`, `Tests/GpuKernelGroupTests.cs`, `Tests/WaveGroupTests.cs`, `docs/design/wave.md`, `Editor/Assets/Enums/WaveShape.json`, `Editor/Services/Assets/CpuParticleModuleLibrary.Wave.cs`, `Editor/Services/Gpu/GpuKernelGroups*`, `Editor/Services/Gpu/GpuRenderGraph.Kernels.cs`, `Editor/ViewModels/Panels/GpuWorkspaceViewModel.Groups.cs`, `Editor/Views/Gpu/GpuWorkspaceView.Groups.cs`, `Converter/Gpu/GpuGroupCards.cs`, `Editor/Models/Graph/GroupPlaces.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.GroupPlaces.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.GroupPlaces.cs`, `Tests/InlineGroupTests.cs`, `Tests/InlineGroupInterfaceTests.cs`, `Tests/GroupExposedSchemaTests.cs`, `Tests/GroupExposedInterfaceTests.cs`, `Tests/GroupLibraryTests.cs`, `Tests/GroupCompilationTests.cs`, `Tests/LinkedStandardModuleTests.cs`, `Tests/GroupBoundaryTests.cs`, `Tests/CommonModuleTests.cs`, `Editor/Assets/Nodes/Group*.json`, `Editor/Assets/Nodes/GraphGroup.json`
 - Translations: `Inline.*`, `Modules.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--inline-groups-ui`, `--group-exposed-schema` (smoke), `--standard-modules-ui` |
-| Logic | .NET | `--group-inputs`, `--group-places`, `--kernel-groups`, `--inline-groups` (smoke), `--standard-modules`, `--billboard-groups`, `--common-modules`, `--linked-standard-modules`, `--editor-checks` |
+| Logic | .NET | `--group-inputs`, `--group-places`, `--kernel-groups`, `--wave`, `--inline-groups` (smoke), `--standard-modules`, `--billboard-groups`, `--common-modules`, `--linked-standard-modules`, `--editor-checks` |
 
 #### Editor Shell and Settings (`editor-shell`)
 
@@ -1212,11 +1212,11 @@ Collide Plane / Sphere / Box CPU nodes and the GPU Collide Shape (lowered to exi
 
 #### GPU Standard Modules (`gpu-standard-modules`)
 
-The CPU standard modules (#170) as GPU kernel-text snippets with the same math and setting names (#175); gpu_modules MCP tool; the GpuStandardModules sample compares a CPU row and a GPU row in every engine.
+The standard modules (#170) as Graph Groups in the kernels of GPU particles, with the CPU's values (#175, #360); the GpuStandardModules sample compares a CPU row and a GPU row in every engine.
 
 - Depends on: `cpu-particles`, `gpu-particles`
 - Used by: nothing
-- Files: `Converter/Gpu/GpuModuleLibrary.cs`, `Editor/Services/Samples/ParticleSamples.GpuModules.cs`, `Editor/Assets/Samples/GpuStandardModules.lfxproj`, `Tests/GpuModuleTests.cs`, `docs/design/gpu-standard-modules.md`, `docs/design/shared-random.md`, `docs/design/game-seed.md`, `Plugins/Godot/Tests/gpu_modules_smoke.gd`, `Plugins/Unity/Editor/Tests/Gpu/LiberaGpuModulesVerification.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuModulesTests.cpp`
+- Files: `Editor/Services/Samples/ParticleSamples.GpuModules.cs`, `Editor/Assets/Samples/GpuStandardModules.lfxproj`, `Tests/GpuModuleTests.cs`, `Tests/StandardModuleKernelTests.cs`, `docs/design/gpu-standard-modules.md`, `docs/design/shared-random.md`, `docs/design/game-seed.md`, `Plugins/Godot/Tests/gpu_modules_smoke.gd`, `Plugins/Unity/Editor/Tests/Gpu/LiberaGpuModulesVerification.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuModulesTests.cpp`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
