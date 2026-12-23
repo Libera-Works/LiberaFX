@@ -10,7 +10,9 @@ namespace LiberaFx.Services.Preview;
 public static class PreviewMotionEvaluator
 {
     private const int SamplesPerSegment = 32;
-    private static (PreviewMotion Motion, GraphSnapshot Graph)? _readyMade;
+    // One object behind one reference: the senders and the UI ask from different threads, and settings must never meet another graph.
+    private sealed record ReadyMadeGraph(PreviewMotion Motion, GraphSnapshot Graph);
+    private static ReadyMadeGraph? _readyMade;
 
     /// <summary>The place of the owner (effect space, metres); the origin for a motion with several copies.</summary>
     public static double[] Offset(PreviewMotion? motion, double seconds, PreviewPoint? dragPosition, GraphSnapshot? graph = null)
@@ -52,7 +54,7 @@ public static class PreviewMotionEvaluator
     {
         if (_readyMade is { } last && last.Motion == motion) return last.Graph;
         if (PreviewMotionGraph.ReadyMade(motion) is not { } graph) return null;
-        _readyMade = (motion, graph);
+        _readyMade = new(motion, graph);
         return graph;
     }
 
