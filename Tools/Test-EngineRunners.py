@@ -605,10 +605,16 @@ def gpu_canonical(root: Path) -> None:
     bench = Bench(root / 'bench', GODOT_TESTS / 'RunGpuCanonical.py', [{'when': 'gpu_canonical.gd', 'out': ['compared']}])
     arguments = ('--artifact-directory', output, '--godot-executable', godot)
     code, text = bench.run(*arguments)
-    project = output / 'managed/Gpu.Tests/LiberaFx.Converter.Gpu.Tests.csproj'
+    project = output / 'managed/Converter/Gpu.Tests/LiberaFx.Converter.Gpu.Tests.csproj'
     check(code == 0 and bench.locks_free(), f'GPU canonical: {code} {text}')
-    check(str(paths.REPOSITORY / 'Tools/Packaging/Native/LiberaFxNative.targets') in project.read_text(encoding='utf-8-sig') and (output / 'managed/Gpu').is_dir()
+    check(str(paths.REPOSITORY / 'Tools/Packaging/Native/LiberaFxNative.targets') in project.read_text(encoding='utf-8-sig') and (output / 'managed/Converter/Gpu').is_dir()
           and not [file for file in (output / 'managed').rglob('*') if {'bin', 'obj'} & set(file.parts)], 'GPU canonical: the copied test project')
+    # The copy is built only in the engine run. What a project of the copy names must be in the copy (#325: Converter/Gpu got a reference that was not).
+    copied = list((output / 'managed').rglob('*.csproj'))
+    named = [(file.name, reference, (file.parent / reference.replace('\\', '/')).resolve()) for file in copied
+             for reference in re.findall(r'<(?:ProjectReference Include|Import Project)="([^"]+)"', file.read_text(encoding='utf-8-sig'))]
+    check(len(copied) >= 2 and len(named) >= 2 and not [(name, reference) for name, reference, there in named if not there.is_file()],
+          f"GPU canonical: a project of the copy names a file that is not there: {[(name, reference) for name, reference, there in named if not there.is_file()]}")
     exported, compared = bench.call('--export'), bench.call('gpu_canonical.gd')
     check(exported['words'] == ['dotnet', 'run', '--project', str(project), '--', '--export', str(output / 'godot-project')]
           and exported['env']['LIBERAFX_DATA_ROOT'] == str(output / 'user-data/liberafx'), f'GPU canonical: the export {exported}')
@@ -617,11 +623,18 @@ def gpu_canonical(root: Path) -> None:
     private = load(GODOT_TESTS / 'RunGpuCanonical.py').private_variables(root / 'data')
     check(private['DOTNET_ADD_GLOBAL_TOOLS_TO_PATH'] == 'false' and private['DOTNET_CLI_HOME'] == str(root / 'data/dotnet'), "GPU canonical: .NET must not add its folder to the user's PATH")
     check('LIBERAFX_ENGINE_LOCK_OWNER_GODOT' in compared['env'] and 'LIBERAFX_ENGINE_LOCK_OWNER_GODOT' not in exported['env'], 'GPU canonical: Godot runs under its lock, the build does not')
-    checkout = root / 'checkout/Converter'
-    for name in ('Gpu/a.cs', 'Gpu/b.hlsl', 'Gpu/notes.txt', 'Gpu/bin/c.cs', 'Gpu.Tests/obj/d.cs', 'Gpu.Tests/LiberaFx.Converter.Gpu.Tests.csproj'):
-        write(checkout / name, r'..\..\Tools\Packaging\Native\LiberaFxNative.targets')
+    checkout = root / 'checkout'
+    for name in ('Converter/Gpu/a.cs', 'Converter/Gpu/b.hlsl', 'Converter/Gpu/notes.txt', 'Converter/Gpu/bin/c.cs', 'Converter/Gpu.Tests/obj/d.cs', 'SDK/Far/e.cs', 'SDK/Other/f.cs'):
+        write(checkout / name)
+    reference = '<Project><ItemGroup><ProjectReference Include="{}" /></ItemGroup></Project>'.format
+    write(checkout / 'Converter/Gpu.Tests/LiberaFx.Converter.Gpu.Tests.csproj',
+          r'<Project><Import Project="..\..\Tools\Packaging\Native\LiberaFxNative.targets" /><ItemGroup><ProjectReference Include="..\Gpu\Gpu.csproj" /></ItemGroup></Project>')
+    write(checkout / 'Converter/Gpu/Gpu.csproj', reference(r'..\..\SDK\Far\Far.csproj'))
+    write(checkout / 'SDK/Far/Far.csproj', reference(r'..\..\Converter\Gpu\Gpu.csproj'))
     load(GODOT_TESTS / 'RunGpuCanonical.py').copy_sources(root / 'checkout', root / 'copy')
-    check(sorted(file.name for file in (root / 'copy').rglob('*') if file.is_file()) == ['LiberaFx.Converter.Gpu.Tests.csproj', 'a.cs', 'b.hlsl'], 'GPU canonical: only sources are copied, no bin and obj')
+    check(sorted(file.relative_to(root / 'copy').as_posix() for file in (root / 'copy').rglob('*') if file.is_file())
+          == ['Converter/Gpu.Tests/LiberaFx.Converter.Gpu.Tests.csproj', 'Converter/Gpu/Gpu.csproj', 'Converter/Gpu/a.cs', 'Converter/Gpu/b.hlsl', 'SDK/Far/Far.csproj', 'SDK/Far/e.cs'],
+          'GPU canonical: only sources of the referenced projects are copied, no bin and obj')
     write(output / 'stale')
     for failing in ('--export', 'gpu_canonical.gd'):
         bench.play([{'when': failing, 'exit': 7}])

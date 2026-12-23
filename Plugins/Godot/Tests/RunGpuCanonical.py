@@ -7,6 +7,7 @@ there, nothing into the checkout but the native library of its build rule. Takes
 import argparse
 import shutil
 import sys
+import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
 TESTS = Path(__file__).resolve().parent
@@ -14,6 +15,7 @@ REPOSITORY = TESTS.parents[2]
 sys.path.insert(0, str(REPOSITORY / 'Tools'))
 from liberatools import engine_lock, engine_run, files, memory_watch, processes
 
+TEST_PROJECT = 'Converter/Gpu.Tests/LiberaFx.Converter.Gpu.Tests.csproj'
 SOURCES = ('.cs', '.csproj', '.hlsl')
 IMPORT = r'..\..\Tools\Packaging\Native\LiberaFxNative.targets'
 PROJECT = '''config_version=5
@@ -24,19 +26,29 @@ renderer/rendering_method="mobile"
 '''
 
 
+def projects(repository: Path) -> list[Path]:
+    """The test project and every project it references, directly or through another one."""
+    found = [(repository / TEST_PROJECT).resolve()]
+    for project in found:   # grows while it is read
+        for reference in ElementTree.parse(project).iter('ProjectReference'):
+            other = (project.parent / reference.get('Include').replace('\\', '/')).resolve()
+            if other not in found:
+                found.append(other)
+    return found
+
+
 def copy_sources(repository: Path, managed: Path) -> Path:
-    """Copies the test project and what it tests without bin and obj, so that restore and build stay in the artifact directory.
-    Returns the project."""
-    for name in ('Gpu', 'Gpu.Tests'):
-        source = repository / 'Converter' / name
+    """Copies the test project and the projects it references without bin and obj, each at its place in the repository, so that
+    restore and build stay in the artifact directory. Returns the project."""
+    for source in (project.parent for project in projects(repository)):
         for file in source.rglob('*'):
-            inside = file.relative_to(source)
-            if file.suffix in SOURCES and file.is_file() and not {'bin', 'obj'} & set(inside.parts):
-                (managed / name / inside).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(file, managed / name / inside)
+            if file.suffix in SOURCES and file.is_file() and not {'bin', 'obj'} & set(file.relative_to(source).parts):
+                copy = managed / file.relative_to(repository.resolve())
+                copy.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(file, copy)
     # #291: the tests read their expected values from Core (liberafx_native). The copied project imports the checkout's native
     # build rule, so the library is built (incrementally, under its lock) in the checkout and copied beside the tests.
-    project = managed / 'Gpu.Tests/LiberaFx.Converter.Gpu.Tests.csproj'
+    project = managed / TEST_PROJECT
     text = project.read_bytes()
     if IMPORT.encode() not in text:
         raise engine_run.RunError(f'{project.name} no longer imports {IMPORT}.')
