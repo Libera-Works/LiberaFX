@@ -1508,7 +1508,7 @@
                   "Curve": {
                     "Keys": [
                       {
-                        "Id": "f474b85d-d38a-4df3-81b5-c10d5be5ad5a",
+                        "Id": "cbeb4ad4-414d-48b7-ab9a-432e12e3b064",
                         "TimeSeconds": 0,
                         "Value": 4.42,
                         "InSlope": 0,
@@ -1516,7 +1516,7 @@
                         "Interpolation": "Linear"
                       },
                       {
-                        "Id": "c9b08d50-9c92-46c1-ada5-9d295de2bc9b",
+                        "Id": "7627ff7f-e7e9-4f31-b2a3-508125ab7b34",
                         "TimeSeconds": 0.05,
                         "Value": 5.2,
                         "InSlope": 0,
@@ -1524,7 +1524,7 @@
                         "Interpolation": "Linear"
                       },
                       {
-                        "Id": "32580db6-5b68-4ef6-8131-58a010192321",
+                        "Id": "9c8da050-b63e-4d9f-89bb-059fd94c7f06",
                         "TimeSeconds": 0.17,
                         "Value": 4.16,
                         "InSlope": 0,
@@ -2876,7 +2876,7 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "271662fc-341f-a2ab-2676-ec80d07c46ae",
+                                "Id": "a362ce6e-162d-4199-7474-646850597ffa",
                                 "TimeSeconds": 0,
                                 "Value": 1.4,
                                 "InSlope": 0,
@@ -2884,7 +2884,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "9b15bf75-d8de-efc8-1f21-5d0115e259ca",
+                                "Id": "7ef7364c-464f-0adb-ae56-694a69ceb6ad",
                                 "TimeSeconds": 0.15,
                                 "Value": 1,
                                 "InSlope": 0,
@@ -2892,7 +2892,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "09c5fc89-fa46-a521-7a51-caa6870188a6",
+                                "Id": "681cf67b-100a-a97b-b595-af510905c26c",
                                 "TimeSeconds": 0.5,
                                 "Value": 0.2,
                                 "InSlope": 0,
@@ -2900,7 +2900,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "ff625dc6-0dbb-2d98-f1b7-930524b70719",
+                                "Id": "910ec45b-f322-a8d2-ee8b-a3cb1db5ba05",
                                 "TimeSeconds": 1,
                                 "Value": 0,
                                 "InSlope": 0,
@@ -5217,7 +5217,7 @@
                   "Curve": {
                     "Keys": [
                       {
-                        "Id": "0e72e624-3287-45bf-a7b1-eff531f4b851",
+                        "Id": "b0b9c101-3a1d-4986-8144-93eaec547d00",
                         "TimeSeconds": 0,
                         "Value": 1.33,
                         "InSlope": 0,
@@ -5225,7 +5225,7 @@
                         "Interpolation": "Linear"
                       },
                       {
-                        "Id": "3d08724f-034d-4c0d-a9fc-ad8fbc648dd3",
+                        "Id": "63b1395e-ded6-420c-9d43-0960b6cc1074",
                         "TimeSeconds": 0.03,
                         "Value": 1.9,
                         "InSlope": 0,
@@ -5233,7 +5233,7 @@
                         "Interpolation": "Linear"
                       },
                       {
-                        "Id": "c1fe324f-1c4b-4913-ac65-ca56076a9b5d",
+                        "Id": "74823aa7-97f7-4747-b212-73807dfe0c1a",
                         "TimeSeconds": 0.078,
                         "Value": 1.52,
                         "InSlope": 0,
@@ -5241,7 +5241,7 @@
                         "Interpolation": "Linear"
                       },
                       {
-                        "Id": "600b6100-dc30-46f9-bf77-14eca38532a3",
+                        "Id": "66c4b365-0106-44ea-894a-a1e52206c7c8",
                         "TimeSeconds": 0.13,
                         "Value": 0,
                         "InSlope": 0,
@@ -6593,7 +6593,7 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "6847771f-8374-cf82-54ae-86ac919a0c50",
+                                "Id": "7399e07d-6aea-f0a6-f1ff-666f81e04e71",
                                 "TimeSeconds": 0,
                                 "Value": 1,
                                 "InSlope": 0,
@@ -6601,7 +6601,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "b17520cf-878f-2032-3963-3f0783777f4a",
+                                "Id": "d3c700af-b485-97e8-b194-9108a8dc046b",
                                 "TimeSeconds": 1,
                                 "Value": 1,
                                 "InSlope": 0,
@@ -7040,11 +7040,184 @@
       "ChildGraph": {
         "Nodes": [
           {
+            "Id": "376df863-64f7-01ad-5845-7dc72ee4f03c",
+            "Kind": "ImagePolarUV",
+            "Name": "Around the middle",
+            "X": 0,
+            "Y": 0,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "centerU",
+                "Type": "float",
+                "Value": 0.5
+              },
+              {
+                "Id": "centerV",
+                "Type": "float",
+                "Value": 0.5
+              },
+              {
+                "Id": "scale",
+                "Type": "float",
+                "Value": 1
+              },
+              {
+                "Id": "angle",
+                "Type": "float",
+                "Value": 0
+              },
+              {
+                "Id": "surface",
+                "Type": "string",
+                "Value": "flat"
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "55e952a8-35cc-5905-d954-928298e6078f",
+            "Kind": "ImageParticleSeed",
+            "Name": "Image Particle Seed",
+            "X": 0,
+            "Y": 306,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "f0c217fc-1178-5d68-c740-49ee881fff99",
+            "Kind": "ImageTiles",
+            "Name": "A tile for each needle",
+            "X": 330,
+            "Y": 141,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "scaleU",
+                "Type": "int",
+                "Value": 10
+              },
+              {
+                "Id": "scaleV",
+                "Type": "int",
+                "Value": 2
+              },
+              {
+                "Id": "rowShift",
+                "Type": "float",
+                "Value": 0
+              },
+              {
+                "Id": "tileRows",
+                "Type": "enum:4a94e882-39e8-4efb-92c7-348000000001",
+                "Value": 0
+              },
+              {
+                "Id": "lineWidth",
+                "Type": "float",
+                "Value": 0
+              },
+              {
+                "Id": "softness",
+                "Type": "float",
+                "Value": 0
+              },
+              {
+                "Id": "tiles",
+                "Type": "string",
+                "Value": "bricks"
+              },
+              {
+                "Id": "stretch",
+                "Type": "bool",
+                "Value": true
+              },
+              {
+                "Id": "seed",
+                "Type": "int",
+                "Value": 1
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "68a2404c-5941-f131-0702-17efebae1b54",
+            "Kind": "ImageLinear",
+            "Name": "A little to one side",
+            "X": 662,
+            "Y": 189,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "directionU",
+                "Type": "float",
+                "Value": 0.5
+              },
+              {
+                "Id": "directionV",
+                "Type": "float",
+                "Value": 0
+              },
+              {
+                "Id": "offset",
+                "Type": "float",
+                "Value": -0.25
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "29e71a99-f994-39e9-5dd2-12fb360761d3",
+            "Kind": "ImageAdd",
+            "Name": "Beside the needle",
+            "X": 992,
+            "Y": 165,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
             "Id": "ed777b47-91dc-739a-cd37-3ef0dd9b4ec3",
             "Kind": "ImageTransformUV",
             "Name": "Narrow",
-            "X": 330,
-            "Y": 42,
+            "X": 1322,
+            "Y": 165,
             "PortType": "FloatX4",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -7053,12 +7226,12 @@
               {
                 "Id": "scaleU",
                 "Type": "float",
-                "Value": 10
+                "Value": 6.2831855
               },
               {
                 "Id": "scaleV",
                 "Type": "float",
-                "Value": 1
+                "Value": 0
               },
               {
                 "Id": "offsetU",
@@ -7068,7 +7241,7 @@
               {
                 "Id": "offsetV",
                 "Type": "float",
-                "Value": 0
+                "Value": 1
               },
               {
                 "Id": "angle",
@@ -7083,7 +7256,7 @@
               {
                 "Id": "centerV",
                 "Type": "float",
-                "Value": 0.5
+                "Value": 0
               }
             ],
             "GroupAsset": null,
@@ -7093,11 +7266,11 @@
             "KindDomain": "Cpu"
           },
           {
-            "Id": "92027c73-aad1-6eea-6cef-55320848081f",
+            "Id": "e68d2484-2c31-36a4-5cd6-7cabf0462c1c",
             "Kind": "ImageRadial",
-            "Name": "Distance from the middle",
-            "X": 660,
-            "Y": 114,
+            "Name": "Longer beside the needle",
+            "X": 1652,
+            "Y": 165,
             "PortType": "FloatX4",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -7111,7 +7284,7 @@
               {
                 "Id": "centerV",
                 "Type": "float",
-                "Value": 0.5
+                "Value": 0
               },
               {
                 "Id": "scale",
@@ -7126,56 +7299,100 @@
             "KindDomain": "Cpu"
           },
           {
-            "Id": "f43841c4-e23a-c46f-da4c-e6e0a096e170",
-            "Kind": "ImageColorRamp",
-            "Name": "Needle",
-            "X": 990,
-            "Y": 114,
+            "Id": "6abaa34a-6e2a-c5d2-a728-a17896831efa",
+            "Kind": "ImageMultiply",
+            "Name": "From the middle to the point",
+            "X": 1982,
+            "Y": 141,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "38f6ed71-24c6-a2dc-b0e5-7aa69f370e35",
+            "Kind": "ImageLinear",
+            "Name": "Own length",
+            "X": 1982,
+            "Y": 423,
             "PortType": "FloatX4",
             "PortCategory": "Parameter",
             "Curve": null,
             "ChildGraph": null,
             "Parameters": [
               {
-                "Id": "startRed",
+                "Id": "directionU",
                 "Type": "float",
-                "Value": 1
+                "Value": -1.2
               },
               {
-                "Id": "startGreen",
-                "Type": "float",
-                "Value": 1
-              },
-              {
-                "Id": "startBlue",
-                "Type": "float",
-                "Value": 1
-              },
-              {
-                "Id": "startAlpha",
-                "Type": "float",
-                "Value": 1
-              },
-              {
-                "Id": "endRed",
+                "Id": "directionV",
                 "Type": "float",
                 "Value": 0
               },
               {
-                "Id": "endGreen",
+                "Id": "offset",
                 "Type": "float",
-                "Value": 0
-              },
-              {
-                "Id": "endBlue",
-                "Type": "float",
-                "Value": 0
-              },
-              {
-                "Id": "endAlpha",
-                "Type": "float",
-                "Value": 0
-              },
+                "Value": 2.2
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "e1fb5413-568e-9364-2e21-240350ffe182",
+            "Kind": "ImageMultiply",
+            "Name": "Of its own length",
+            "X": 2312,
+            "Y": 313,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "46f38f82-085e-5217-c59f-0d0127290a06",
+            "Kind": "ImageInvert",
+            "Name": "Bright in the middle",
+            "X": 2642,
+            "Y": 313,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "b213475d-5815-6459-18bd-ccea08402162",
+            "Kind": "ImageSmoothstep",
+            "Name": "Needles",
+            "X": 2972,
+            "Y": 313,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
               {
                 "Id": "lower",
                 "Type": "float",
@@ -7194,44 +7411,11 @@
             "KindDomain": "Cpu"
           },
           {
-            "Id": "24f42a72-a440-0dfd-3707-56f80ef5d3ea",
-            "Kind": "ImageRadial",
-            "Name": "Distance from the middle",
-            "X": 330,
-            "Y": 282,
-            "PortType": "FloatX4",
-            "PortCategory": "Parameter",
-            "Curve": null,
-            "ChildGraph": null,
-            "Parameters": [
-              {
-                "Id": "centerU",
-                "Type": "float",
-                "Value": 0.5
-              },
-              {
-                "Id": "centerV",
-                "Type": "float",
-                "Value": 0.5
-              },
-              {
-                "Id": "scale",
-                "Type": "float",
-                "Value": 2
-              }
-            ],
-            "GroupAsset": null,
-            "IsPolymorphic": false,
-            "GroupOverrides": null,
-            "SignalKeys": null,
-            "KindDomain": "Cpu"
-          },
-          {
             "Id": "af198a7b-bb72-75ff-525e-9d3a86b13de4",
             "Kind": "ImageParticleNormalizedAge",
             "Name": "Image Particle Normalized Age",
-            "X": 0,
-            "Y": 522,
+            "X": 1982,
+            "Y": 681,
             "PortType": "FloatX4",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -7245,64 +7429,29 @@
           },
           {
             "Id": "04fe04c1-3be7-7ec3-a1d6-4c047b66c9bf",
-            "Kind": "ImageColorRamp",
+            "Kind": "ImageLinear",
             "Name": "Hole grows",
-            "X": 330,
-            "Y": 522,
+            "X": 2312,
+            "Y": 595,
             "PortType": "FloatX4",
             "PortCategory": "Parameter",
             "Curve": null,
             "ChildGraph": null,
             "Parameters": [
               {
-                "Id": "startRed",
+                "Id": "directionU",
                 "Type": "float",
-                "Value": -0.3
+                "Value": 0.8
               },
               {
-                "Id": "startGreen",
+                "Id": "directionV",
                 "Type": "float",
-                "Value": -0.3
+                "Value": 0
               },
               {
-                "Id": "startBlue",
+                "Id": "offset",
                 "Type": "float",
-                "Value": -0.3
-              },
-              {
-                "Id": "startAlpha",
-                "Type": "float",
-                "Value": -0.3
-              },
-              {
-                "Id": "endRed",
-                "Type": "float",
-                "Value": 1
-              },
-              {
-                "Id": "endGreen",
-                "Type": "float",
-                "Value": 1
-              },
-              {
-                "Id": "endBlue",
-                "Type": "float",
-                "Value": 1
-              },
-              {
-                "Id": "endAlpha",
-                "Type": "float",
-                "Value": 1
-              },
-              {
-                "Id": "lower",
-                "Type": "float",
-                "Value": 0.2
-              },
-              {
-                "Id": "upper",
-                "Type": "float",
-                "Value": 1
+                "Value": -0.31
               }
             ],
             "GroupAsset": null,
@@ -7315,8 +7464,8 @@
             "Id": "25be715e-0589-7ede-533c-bf07c1ba68e4",
             "Kind": "ImageSubtract",
             "Name": "Outside the hole",
-            "X": 660,
-            "Y": 354,
+            "X": 2642,
+            "Y": 571,
             "PortType": "FloatX4",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -7332,8 +7481,8 @@
             "Id": "3efb46e6-21aa-9918-62be-7ca12b8ccdec",
             "Kind": "ImageSmoothstep",
             "Name": "Soft edge of the hole",
-            "X": 990,
-            "Y": 354,
+            "X": 2972,
+            "Y": 571,
             "PortType": "FloatX4",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -7347,7 +7496,7 @@
               {
                 "Id": "upper",
                 "Type": "float",
-                "Value": 0.3
+                "Value": 0.15
               }
             ],
             "GroupAsset": null,
@@ -7357,11 +7506,11 @@
             "KindDomain": "Cpu"
           },
           {
-            "Id": "6f72726d-03c2-7cb1-cbe0-10ed1c0df086",
+            "Id": "71ca3084-c919-5f20-ffb3-fec01773947e",
             "Kind": "ImageMultiply",
-            "Name": "Needle with a hole",
-            "X": 1320,
-            "Y": 222,
+            "Name": "Needles with a hole",
+            "X": 3302,
+            "Y": 430,
             "PortType": "FloatX4",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -7377,8 +7526,8 @@
             "Id": "e5356394-5a27-2cf6-9dd1-ae6ef4ac16e8",
             "Kind": "ImageConstant",
             "Name": "Image Constant",
-            "X": 1320,
-            "Y": 0,
+            "X": 3302,
+            "Y": 208,
             "PortType": "FloatX4",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -7415,8 +7564,8 @@
             "Id": "8f733719-7535-9459-abfe-0275bc1bea0f",
             "Kind": "ImageAlphaMask",
             "Name": "Image Alpha Mask",
-            "X": 1650,
-            "Y": 99,
+            "X": 3632,
+            "Y": 307,
             "PortType": "FloatX4",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -7432,8 +7581,8 @@
             "Id": "109c4154-e147-6228-a275-0f0ff7d98c16",
             "Kind": "ImageResult",
             "Name": "Image Result",
-            "X": 1980,
-            "Y": 99,
+            "X": 3962,
+            "Y": 307,
             "PortType": "FloatX4",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -7448,28 +7597,100 @@
         ],
         "Connections": [
           {
-            "SourceNodeId": "ed777b47-91dc-739a-cd37-3ef0dd9b4ec3",
-            "TargetNodeId": "92027c73-aad1-6eea-6cef-55320848081f",
+            "SourceNodeId": "376df863-64f7-01ad-5845-7dc72ee4f03c",
+            "TargetNodeId": "f0c217fc-1178-5d68-c740-49ee881fff99",
             "TargetPortId": "uv",
             "SourcePortId": "value"
           },
           {
-            "SourceNodeId": "92027c73-aad1-6eea-6cef-55320848081f",
-            "TargetNodeId": "f43841c4-e23a-c46f-da4c-e6e0a096e170",
+            "SourceNodeId": "55e952a8-35cc-5905-d954-928298e6078f",
+            "TargetNodeId": "f0c217fc-1178-5d68-c740-49ee881fff99",
+            "TargetPortId": "extraSeed",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "f0c217fc-1178-5d68-c740-49ee881fff99",
+            "TargetNodeId": "68a2404c-5941-f131-0702-17efebae1b54",
+            "TargetPortId": "uv",
+            "SourcePortId": "cellValue"
+          },
+          {
+            "SourceNodeId": "f0c217fc-1178-5d68-c740-49ee881fff99",
+            "TargetNodeId": "29e71a99-f994-39e9-5dd2-12fb360761d3",
+            "TargetPortId": "a",
+            "SourcePortId": "cellUv"
+          },
+          {
+            "SourceNodeId": "68a2404c-5941-f131-0702-17efebae1b54",
+            "TargetNodeId": "29e71a99-f994-39e9-5dd2-12fb360761d3",
+            "TargetPortId": "b",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "29e71a99-f994-39e9-5dd2-12fb360761d3",
+            "TargetNodeId": "ed777b47-91dc-739a-cd37-3ef0dd9b4ec3",
+            "TargetPortId": "uv",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "ed777b47-91dc-739a-cd37-3ef0dd9b4ec3",
+            "TargetNodeId": "e68d2484-2c31-36a4-5cd6-7cabf0462c1c",
+            "TargetPortId": "uv",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "376df863-64f7-01ad-5845-7dc72ee4f03c",
+            "TargetNodeId": "6abaa34a-6e2a-c5d2-a728-a17896831efa",
+            "TargetPortId": "a",
+            "SourcePortId": "distance"
+          },
+          {
+            "SourceNodeId": "e68d2484-2c31-36a4-5cd6-7cabf0462c1c",
+            "TargetNodeId": "6abaa34a-6e2a-c5d2-a728-a17896831efa",
+            "TargetPortId": "b",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "f0c217fc-1178-5d68-c740-49ee881fff99",
+            "TargetNodeId": "38f6ed71-24c6-a2dc-b0e5-7aa69f370e35",
+            "TargetPortId": "uv",
+            "SourcePortId": "cellValue"
+          },
+          {
+            "SourceNodeId": "6abaa34a-6e2a-c5d2-a728-a17896831efa",
+            "TargetNodeId": "e1fb5413-568e-9364-2e21-240350ffe182",
+            "TargetPortId": "a",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "38f6ed71-24c6-a2dc-b0e5-7aa69f370e35",
+            "TargetNodeId": "e1fb5413-568e-9364-2e21-240350ffe182",
+            "TargetPortId": "b",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "e1fb5413-568e-9364-2e21-240350ffe182",
+            "TargetNodeId": "46f38f82-085e-5217-c59f-0d0127290a06",
+            "TargetPortId": "a",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "46f38f82-085e-5217-c59f-0d0127290a06",
+            "TargetNodeId": "b213475d-5815-6459-18bd-ccea08402162",
             "TargetPortId": "a",
             "SourcePortId": "value"
           },
           {
             "SourceNodeId": "af198a7b-bb72-75ff-525e-9d3a86b13de4",
             "TargetNodeId": "04fe04c1-3be7-7ec3-a1d6-4c047b66c9bf",
-            "TargetPortId": "a",
+            "TargetPortId": "uv",
             "SourcePortId": "value"
           },
           {
-            "SourceNodeId": "24f42a72-a440-0dfd-3707-56f80ef5d3ea",
+            "SourceNodeId": "376df863-64f7-01ad-5845-7dc72ee4f03c",
             "TargetNodeId": "25be715e-0589-7ede-533c-bf07c1ba68e4",
             "TargetPortId": "a",
-            "SourcePortId": "value"
+            "SourcePortId": "distance"
           },
           {
             "SourceNodeId": "04fe04c1-3be7-7ec3-a1d6-4c047b66c9bf",
@@ -7484,14 +7705,14 @@
             "SourcePortId": "value"
           },
           {
-            "SourceNodeId": "f43841c4-e23a-c46f-da4c-e6e0a096e170",
-            "TargetNodeId": "6f72726d-03c2-7cb1-cbe0-10ed1c0df086",
+            "SourceNodeId": "b213475d-5815-6459-18bd-ccea08402162",
+            "TargetNodeId": "71ca3084-c919-5f20-ffb3-fec01773947e",
             "TargetPortId": "a",
             "SourcePortId": "value"
           },
           {
             "SourceNodeId": "3efb46e6-21aa-9918-62be-7ca12b8ccdec",
-            "TargetNodeId": "6f72726d-03c2-7cb1-cbe0-10ed1c0df086",
+            "TargetNodeId": "71ca3084-c919-5f20-ffb3-fec01773947e",
             "TargetPortId": "b",
             "SourcePortId": "value"
           },
@@ -7502,7 +7723,7 @@
             "SourcePortId": "value"
           },
           {
-            "SourceNodeId": "6f72726d-03c2-7cb1-cbe0-10ed1c0df086",
+            "SourceNodeId": "71ca3084-c919-5f20-ffb3-fec01773947e",
             "TargetNodeId": "8f733719-7535-9459-abfe-0275bc1bea0f",
             "TargetPortId": "mask",
             "SourcePortId": "value"
@@ -7611,7 +7832,7 @@
                     {
                       "Id": "value",
                       "Type": "float",
-                      "Value": 5
+                      "Value": 1
                     }
                   ],
                   "GroupAsset": null,
@@ -7745,7 +7966,7 @@
                   "Id": "0db823d7-9528-4c15-a456-adde5bfd7857",
                   "Kind": "CpuParticleStageEvent",
                   "Name": "Spawn",
-                  "X": 827,
+                  "X": 330,
                   "Y": 0,
                   "PortType": "Signal",
                   "PortCategory": "Signal",
@@ -7762,7 +7983,7 @@
                   "Id": "b37565e0-bee2-48c0-a5d2-94509d36da39",
                   "Kind": "CpuParticleAttributesOutput",
                   "Name": "Spawn output",
-                  "X": 1287,
+                  "X": 827,
                   "Y": 200,
                   "PortType": "Signal",
                   "PortCategory": "Signal",
@@ -7779,7 +8000,7 @@
                   "Id": "61034881-8471-4f7e-abb4-22353cddef3a",
                   "Kind": "CpuParticleEmitterInput",
                   "Name": "Emitter Input",
-                  "X": 330,
+                  "X": 0,
                   "Y": 138,
                   "PortType": "Matrix",
                   "PortCategory": "Parameter",
@@ -7796,7 +8017,7 @@
                   "Id": "9a56fe20-f02d-4351-ae5f-95e7d8bdd3a9",
                   "Kind": "TransformPoint",
                   "Name": "Place at the emitter",
-                  "X": 827,
+                  "X": 330,
                   "Y": 138,
                   "PortType": "FloatX3",
                   "PortCategory": "Parameter",
@@ -7823,7 +8044,7 @@
                   "Id": "27efeb2f-d09f-469a-ad52-2da99814a623",
                   "Kind": "GraphGroup",
                   "Name": "Initialize Particle",
-                  "X": 827,
+                  "X": 330,
                   "Y": 331,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
@@ -8653,7 +8874,7 @@
                       "ItemId": "2a619be2-ee79-b42c-fca0-9257dabf2fb0",
                       "Components": [
                         {
-                          "Value": 0.18,
+                          "Value": 0.24,
                           "Curve": null
                         }
                       ]
@@ -8707,68 +8928,11 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "864b1fd4-c157-4a79-80ef-8fba715f88c4",
-                  "Kind": "Multiply",
-                  "Name": "Even steps",
-                  "X": 330,
-                  "Y": 582,
-                  "PortType": "Float",
-                  "PortCategory": "Parameter",
-                  "Curve": null,
-                  "ChildGraph": null,
-                  "Parameters": [
-                    {
-                      "Id": "b",
-                      "Type": "float",
-                      "Value": 0.6283
-                    }
-                  ],
-                  "GroupAsset": null,
-                  "IsPolymorphic": false,
-                  "GroupOverrides": null,
-                  "SignalKeys": null,
-                  "KindDomain": "Cpu"
-                },
-                {
-                  "Id": "58f7b378-8751-4c33-ad0c-e87e14d64ed6",
-                  "Kind": "CpuParticleSpawnIndex",
-                  "Name": "Spawn Index",
-                  "X": 0,
-                  "Y": 582,
-                  "PortType": "Float",
-                  "PortCategory": "Parameter",
-                  "Curve": null,
-                  "ChildGraph": null,
-                  "Parameters": [],
-                  "GroupAsset": null,
-                  "IsPolymorphic": false,
-                  "GroupOverrides": null,
-                  "SignalKeys": null,
-                  "KindDomain": "Cpu"
-                },
-                {
-                  "Id": "b92dbf9e-1965-4747-a978-1a9e511c8033",
-                  "Kind": "Add",
-                  "Name": "Angle",
-                  "X": 827,
-                  "Y": 667,
-                  "PortType": "Float",
-                  "PortCategory": "Parameter",
-                  "Curve": null,
-                  "ChildGraph": null,
-                  "Parameters": [],
-                  "GroupAsset": null,
-                  "IsPolymorphic": false,
-                  "GroupOverrides": null,
-                  "SignalKeys": null,
-                  "KindDomain": "Cpu"
-                },
-                {
-                  "Id": "4a1f272a-23c3-4f70-adb5-3d5e6e29aea6",
+                  "Id": "604e3eee-3aa8-4d0b-b76f-7bccad76d712",
                   "Kind": "RandomFloat",
-                  "Name": "A little off",
+                  "Name": "Any angle",
                   "X": 330,
-                  "Y": 776,
+                  "Y": 667,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -8782,12 +8946,12 @@
                     {
                       "Id": "min",
                       "Type": "float",
-                      "Value": -0.28
+                      "Value": 0
                     },
                     {
                       "Id": "max",
                       "Type": "float",
-                      "Value": 0.28
+                      "Value": 6.28
                     }
                   ],
                   "GroupAsset": null,
@@ -8835,28 +8999,10 @@
                   "SourcePortId": "o_7017fe08b810a320864924b7afac8efe"
                 },
                 {
-                  "SourceNodeId": "58f7b378-8751-4c33-ad0c-e87e14d64ed6",
-                  "TargetNodeId": "864b1fd4-c157-4a79-80ef-8fba715f88c4",
-                  "TargetPortId": "a",
-                  "SourcePortId": "value"
-                },
-                {
-                  "SourceNodeId": "864b1fd4-c157-4a79-80ef-8fba715f88c4",
-                  "TargetNodeId": "b92dbf9e-1965-4747-a978-1a9e511c8033",
-                  "TargetPortId": "a",
-                  "SourcePortId": null
-                },
-                {
-                  "SourceNodeId": "4a1f272a-23c3-4f70-adb5-3d5e6e29aea6",
-                  "TargetNodeId": "b92dbf9e-1965-4747-a978-1a9e511c8033",
-                  "TargetPortId": "b",
-                  "SourcePortId": "value"
-                },
-                {
-                  "SourceNodeId": "b92dbf9e-1965-4747-a978-1a9e511c8033",
+                  "SourceNodeId": "604e3eee-3aa8-4d0b-b76f-7bccad76d712",
                   "TargetNodeId": "b37565e0-bee2-48c0-a5d2-94509d36da39",
                   "TargetPortId": "rotation",
-                  "SourcePortId": null
+                  "SourcePortId": "value"
                 }
               ],
               "ExposedItems": null,
@@ -8900,7 +9046,7 @@
                   "Id": "18e6f1c2-33a3-4c26-864b-4ba0a129990f",
                   "Kind": "CpuParticleStageEvent",
                   "Name": "Update",
-                  "X": 1989,
+                  "X": 1494,
                   "Y": 120,
                   "PortType": "Signal",
                   "PortCategory": "Signal",
@@ -8917,7 +9063,7 @@
                   "Id": "36209ed8-5d66-4235-8473-19b69c8a434a",
                   "Kind": "CpuParticleAttributesOutput",
                   "Name": "Update output",
-                  "X": 2338,
+                  "X": 1843,
                   "Y": 218,
                   "PortType": "Signal",
                   "PortCategory": "Signal",
@@ -8941,25 +9087,25 @@
                   "Curve": {
                     "Keys": [
                       {
-                        "Id": "c9b11286-a65a-4237-8cc4-a9e10b7b5551",
+                        "Id": "309b3b60-b819-4d54-ae95-4a8ad91ea863",
                         "TimeSeconds": 0,
-                        "Value": 2.88,
+                        "Value": 3.85,
                         "InSlope": 0,
                         "OutSlope": 0,
                         "Interpolation": "Linear"
                       },
                       {
-                        "Id": "6f6145a6-1429-4bf3-91a1-a53b513d056f",
+                        "Id": "ae2f07af-4db2-462f-bf42-60746e8a113a",
                         "TimeSeconds": 0.04,
-                        "Value": 5.76,
+                        "Value": 7.315,
                         "InSlope": 0,
                         "OutSlope": 0,
                         "Interpolation": "Linear"
                       },
                       {
-                        "Id": "4bf0f62a-3555-4933-a1fe-d91c27218cc9",
+                        "Id": "507262f8-821a-4216-9f57-036915766642",
                         "TimeSeconds": 0.24,
-                        "Value": 6.4,
+                        "Value": 7.7,
                         "InSlope": 0,
                         "OutSlope": 0,
                         "Interpolation": "Linear"
@@ -8975,61 +9121,11 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "7e4e7340-89d5-4660-b4c8-f975b5700f68",
-                  "Kind": "Multiply",
-                  "Name": "Own size",
-                  "X": 869,
-                  "Y": 306,
-                  "PortType": "Float",
-                  "PortCategory": "Parameter",
-                  "Curve": null,
-                  "ChildGraph": null,
-                  "Parameters": [],
-                  "GroupAsset": null,
-                  "IsPolymorphic": false,
-                  "GroupOverrides": null,
-                  "SignalKeys": null,
-                  "KindDomain": "Cpu"
-                },
-                {
-                  "Id": "7860f08c-db30-44d4-b4e3-bbcb8d838ae4",
-                  "Kind": "RandomFloat",
-                  "Name": "Larger or smaller",
-                  "X": 372,
-                  "Y": 396,
-                  "PortType": "Float",
-                  "PortCategory": "Parameter",
-                  "Curve": null,
-                  "ChildGraph": null,
-                  "Parameters": [
-                    {
-                      "Id": "sampleIndex",
-                      "Type": "float",
-                      "Value": 5
-                    },
-                    {
-                      "Id": "min",
-                      "Type": "float",
-                      "Value": 0.45
-                    },
-                    {
-                      "Id": "max",
-                      "Type": "float",
-                      "Value": 1.2
-                    }
-                  ],
-                  "GroupAsset": null,
-                  "IsPolymorphic": false,
-                  "GroupOverrides": null,
-                  "SignalKeys": null,
-                  "KindDomain": "Cpu"
-                },
-                {
                   "Id": "bbd936a3-5062-4aeb-a4de-54e7edbf6f94",
                   "Kind": "ScalarToVector2",
                   "Name": "Width and height",
-                  "X": 1239,
-                  "Y": 306,
+                  "X": 744,
+                  "Y": 240,
                   "PortType": "FloatX2",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -9045,7 +9141,7 @@
                   "Id": "5bb95ad5-7f26-4666-bb92-484b4338f8a7",
                   "Kind": "GraphGroup",
                   "Name": "Color over Life",
-                  "X": 1989,
+                  "X": 1494,
                   "Y": 258,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
@@ -10359,7 +10455,7 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "ef722aa3-7c75-1b80-a65a-dc18d4a5601e",
+                                "Id": "6b2655ad-3605-7ded-b846-d36093d4a182",
                                 "TimeSeconds": 0,
                                 "Value": 1.5,
                                 "InSlope": 0,
@@ -10367,7 +10463,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "e943c956-0cbb-20d2-f4e3-0107285ec798",
+                                "Id": "8d4339ec-9f55-3a77-b949-1178ffaee110",
                                 "TimeSeconds": 0.35,
                                 "Value": 1.2,
                                 "InSlope": 0,
@@ -10375,7 +10471,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "d3346468-6663-476e-147c-53f4d41943fa",
+                                "Id": "2d81b55b-f067-a35a-1744-0e900c5e6e49",
                                 "TimeSeconds": 1,
                                 "Value": 0.7,
                                 "InSlope": 0,
@@ -10412,8 +10508,8 @@
                   "Id": "3218389c-be18-45f6-b75f-330a819375a1",
                   "Kind": "NamedRerouteDeclaration",
                   "Name": "Named Reroute Declaration",
-                  "X": 1569,
-                  "Y": 306,
+                  "X": 1074,
+                  "Y": 240,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -10435,7 +10531,7 @@
                   "Id": "5d335b62-8628-4331-ad0d-3ea2e38e11d0",
                   "Kind": "NamedRerouteUsage",
                   "Name": "Named Reroute Usage",
-                  "X": 1989,
+                  "X": 1494,
                   "Y": 498,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
@@ -10473,12 +10569,12 @@
                     {
                       "Id": "width",
                       "Type": "float",
-                      "Value": 1839
+                      "Value": 1344
                     },
                     {
                       "Id": "height",
                       "Type": "float",
-                      "Value": 785
+                      "Value": 468
                     }
                   ],
                   "GroupAsset": null,
@@ -10491,7 +10587,7 @@
                   "Id": "5eb6f03a-591e-4392-8f2d-9bad8f0c1349",
                   "Kind": "Comment",
                   "Name": "Colour",
-                  "X": 1959,
+                  "X": 1464,
                   "Y": 0,
                   "PortType": "Comment",
                   "PortCategory": "Parameter",
@@ -10536,18 +10632,6 @@
                 },
                 {
                   "SourceNodeId": "60c26005-90a7-4ec0-a141-7f6ab44594e2",
-                  "TargetNodeId": "7e4e7340-89d5-4660-b4c8-f975b5700f68",
-                  "TargetPortId": "a",
-                  "SourcePortId": null
-                },
-                {
-                  "SourceNodeId": "7860f08c-db30-44d4-b4e3-bbcb8d838ae4",
-                  "TargetNodeId": "7e4e7340-89d5-4660-b4c8-f975b5700f68",
-                  "TargetPortId": "b",
-                  "SourcePortId": "value"
-                },
-                {
-                  "SourceNodeId": "7e4e7340-89d5-4660-b4c8-f975b5700f68",
                   "TargetNodeId": "bbd936a3-5062-4aeb-a4de-54e7edbf6f94",
                   "TargetPortId": "a",
                   "SourcePortId": null
@@ -10808,7 +10892,7 @@
         {
           "Id": "capacity",
           "Type": "int",
-          "Value": 16
+          "Value": 4
         }
       ],
       "GroupAsset": null,
@@ -15721,7 +15805,7 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "253eefe3-13bc-42b2-6856-a09224df33c9",
+                                "Id": "e4d74e52-0c62-ec39-b421-203ee7cb543d",
                                 "TimeSeconds": 0,
                                 "Value": 1.5,
                                 "InSlope": 0,
@@ -15729,7 +15813,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "e54b13f3-626c-d5bc-fca1-9c6ba48ca7ee",
+                                "Id": "04b3c313-1ea0-e674-f40a-b26598819241",
                                 "TimeSeconds": 0.3,
                                 "Value": 1,
                                 "InSlope": 0,
@@ -15737,7 +15821,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "3e6879b9-dae9-141c-a3b7-a36f2352e3f3",
+                                "Id": "84eb222f-13fe-6b26-36f2-626f78544f92",
                                 "TimeSeconds": 1,
                                 "Value": 0.6,
                                 "InSlope": 0,
@@ -16607,13 +16691,13 @@
     }
   ],
   "History": {
-    "RootId": "a3679d40-249f-4ca7-82e8-3abd68a060d0",
-    "CurrentNodeId": "a3679d40-249f-4ca7-82e8-3abd68a060d0",
-    "TimelineRevisionId": "bb3725fa-0d94-43a2-be0a-4c4c29ae2d85",
+    "RootId": "6ba9dd39-cdf0-486d-8493-15df29ce130c",
+    "CurrentNodeId": "6ba9dd39-cdf0-486d-8493-15df29ce130c",
+    "TimelineRevisionId": "43c07232-ab89-4e73-9290-2bca55398964",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "a3679d40-249f-4ca7-82e8-3abd68a060d0",
+        "Id": "6ba9dd39-cdf0-486d-8493-15df29ce130c",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "Start",
@@ -18126,7 +18210,7 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "f474b85d-d38a-4df3-81b5-c10d5be5ad5a",
+                                "Id": "cbeb4ad4-414d-48b7-ab9a-432e12e3b064",
                                 "TimeSeconds": 0,
                                 "Value": 4.42,
                                 "InSlope": 0,
@@ -18134,7 +18218,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "c9b08d50-9c92-46c1-ada5-9d295de2bc9b",
+                                "Id": "7627ff7f-e7e9-4f31-b2a3-508125ab7b34",
                                 "TimeSeconds": 0.05,
                                 "Value": 5.2,
                                 "InSlope": 0,
@@ -18142,7 +18226,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "32580db6-5b68-4ef6-8131-58a010192321",
+                                "Id": "9c8da050-b63e-4d9f-89bb-059fd94c7f06",
                                 "TimeSeconds": 0.17,
                                 "Value": 4.16,
                                 "InSlope": 0,
@@ -19494,7 +19578,7 @@
                                   "Curve": {
                                     "Keys": [
                                       {
-                                        "Id": "271662fc-341f-a2ab-2676-ec80d07c46ae",
+                                        "Id": "a362ce6e-162d-4199-7474-646850597ffa",
                                         "TimeSeconds": 0,
                                         "Value": 1.4,
                                         "InSlope": 0,
@@ -19502,7 +19586,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "9b15bf75-d8de-efc8-1f21-5d0115e259ca",
+                                        "Id": "7ef7364c-464f-0adb-ae56-694a69ceb6ad",
                                         "TimeSeconds": 0.15,
                                         "Value": 1,
                                         "InSlope": 0,
@@ -19510,7 +19594,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "09c5fc89-fa46-a521-7a51-caa6870188a6",
+                                        "Id": "681cf67b-100a-a97b-b595-af510905c26c",
                                         "TimeSeconds": 0.5,
                                         "Value": 0.2,
                                         "InSlope": 0,
@@ -19518,7 +19602,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "ff625dc6-0dbb-2d98-f1b7-930524b70719",
+                                        "Id": "910ec45b-f322-a8d2-ee8b-a3cb1db5ba05",
                                         "TimeSeconds": 1,
                                         "Value": 0,
                                         "InSlope": 0,
@@ -21841,7 +21925,7 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "0e72e624-3287-45bf-a7b1-eff531f4b851",
+                                "Id": "b0b9c101-3a1d-4986-8144-93eaec547d00",
                                 "TimeSeconds": 0,
                                 "Value": 1.33,
                                 "InSlope": 0,
@@ -21849,7 +21933,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "3d08724f-034d-4c0d-a9fc-ad8fbc648dd3",
+                                "Id": "63b1395e-ded6-420c-9d43-0960b6cc1074",
                                 "TimeSeconds": 0.03,
                                 "Value": 1.9,
                                 "InSlope": 0,
@@ -21857,7 +21941,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "c1fe324f-1c4b-4913-ac65-ca56076a9b5d",
+                                "Id": "74823aa7-97f7-4747-b212-73807dfe0c1a",
                                 "TimeSeconds": 0.078,
                                 "Value": 1.52,
                                 "InSlope": 0,
@@ -21865,7 +21949,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "600b6100-dc30-46f9-bf77-14eca38532a3",
+                                "Id": "66c4b365-0106-44ea-894a-a1e52206c7c8",
                                 "TimeSeconds": 0.13,
                                 "Value": 0,
                                 "InSlope": 0,
@@ -23217,7 +23301,7 @@
                                   "Curve": {
                                     "Keys": [
                                       {
-                                        "Id": "6847771f-8374-cf82-54ae-86ac919a0c50",
+                                        "Id": "7399e07d-6aea-f0a6-f1ff-666f81e04e71",
                                         "TimeSeconds": 0,
                                         "Value": 1,
                                         "InSlope": 0,
@@ -23225,7 +23309,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "b17520cf-878f-2032-3963-3f0783777f4a",
+                                        "Id": "d3c700af-b485-97e8-b194-9108a8dc046b",
                                         "TimeSeconds": 1,
                                         "Value": 1,
                                         "InSlope": 0,
@@ -23667,11 +23751,184 @@
               "ChildGraph": {
                 "Nodes": [
                   {
+                    "Id": "376df863-64f7-01ad-5845-7dc72ee4f03c",
+                    "Kind": "ImagePolarUV",
+                    "Name": "Around the middle",
+                    "X": 0,
+                    "Y": 0,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "centerU",
+                        "Type": "float",
+                        "Value": 0.5
+                      },
+                      {
+                        "Id": "centerV",
+                        "Type": "float",
+                        "Value": 0.5
+                      },
+                      {
+                        "Id": "scale",
+                        "Type": "float",
+                        "Value": 1
+                      },
+                      {
+                        "Id": "angle",
+                        "Type": "float",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "surface",
+                        "Type": "string",
+                        "Value": "flat"
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "55e952a8-35cc-5905-d954-928298e6078f",
+                    "Kind": "ImageParticleSeed",
+                    "Name": "Image Particle Seed",
+                    "X": 0,
+                    "Y": 306,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "f0c217fc-1178-5d68-c740-49ee881fff99",
+                    "Kind": "ImageTiles",
+                    "Name": "A tile for each needle",
+                    "X": 330,
+                    "Y": 141,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "scaleU",
+                        "Type": "int",
+                        "Value": 10
+                      },
+                      {
+                        "Id": "scaleV",
+                        "Type": "int",
+                        "Value": 2
+                      },
+                      {
+                        "Id": "rowShift",
+                        "Type": "float",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "tileRows",
+                        "Type": "enum:4a94e882-39e8-4efb-92c7-348000000001",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "lineWidth",
+                        "Type": "float",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "softness",
+                        "Type": "float",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "tiles",
+                        "Type": "string",
+                        "Value": "bricks"
+                      },
+                      {
+                        "Id": "stretch",
+                        "Type": "bool",
+                        "Value": true
+                      },
+                      {
+                        "Id": "seed",
+                        "Type": "int",
+                        "Value": 1
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "68a2404c-5941-f131-0702-17efebae1b54",
+                    "Kind": "ImageLinear",
+                    "Name": "A little to one side",
+                    "X": 662,
+                    "Y": 189,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "directionU",
+                        "Type": "float",
+                        "Value": 0.5
+                      },
+                      {
+                        "Id": "directionV",
+                        "Type": "float",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "offset",
+                        "Type": "float",
+                        "Value": -0.25
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "29e71a99-f994-39e9-5dd2-12fb360761d3",
+                    "Kind": "ImageAdd",
+                    "Name": "Beside the needle",
+                    "X": 992,
+                    "Y": 165,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
                     "Id": "ed777b47-91dc-739a-cd37-3ef0dd9b4ec3",
                     "Kind": "ImageTransformUV",
                     "Name": "Narrow",
-                    "X": 330,
-                    "Y": 42,
+                    "X": 1322,
+                    "Y": 165,
                     "PortType": "FloatX4",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -23680,12 +23937,12 @@
                       {
                         "Id": "scaleU",
                         "Type": "float",
-                        "Value": 10
+                        "Value": 6.2831855
                       },
                       {
                         "Id": "scaleV",
                         "Type": "float",
-                        "Value": 1
+                        "Value": 0
                       },
                       {
                         "Id": "offsetU",
@@ -23695,7 +23952,7 @@
                       {
                         "Id": "offsetV",
                         "Type": "float",
-                        "Value": 0
+                        "Value": 1
                       },
                       {
                         "Id": "angle",
@@ -23710,7 +23967,7 @@
                       {
                         "Id": "centerV",
                         "Type": "float",
-                        "Value": 0.5
+                        "Value": 0
                       }
                     ],
                     "GroupAsset": null,
@@ -23720,11 +23977,11 @@
                     "KindDomain": "Cpu"
                   },
                   {
-                    "Id": "92027c73-aad1-6eea-6cef-55320848081f",
+                    "Id": "e68d2484-2c31-36a4-5cd6-7cabf0462c1c",
                     "Kind": "ImageRadial",
-                    "Name": "Distance from the middle",
-                    "X": 660,
-                    "Y": 114,
+                    "Name": "Longer beside the needle",
+                    "X": 1652,
+                    "Y": 165,
                     "PortType": "FloatX4",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -23738,7 +23995,7 @@
                       {
                         "Id": "centerV",
                         "Type": "float",
-                        "Value": 0.5
+                        "Value": 0
                       },
                       {
                         "Id": "scale",
@@ -23753,56 +24010,100 @@
                     "KindDomain": "Cpu"
                   },
                   {
-                    "Id": "f43841c4-e23a-c46f-da4c-e6e0a096e170",
-                    "Kind": "ImageColorRamp",
-                    "Name": "Needle",
-                    "X": 990,
-                    "Y": 114,
+                    "Id": "6abaa34a-6e2a-c5d2-a728-a17896831efa",
+                    "Kind": "ImageMultiply",
+                    "Name": "From the middle to the point",
+                    "X": 1982,
+                    "Y": 141,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "38f6ed71-24c6-a2dc-b0e5-7aa69f370e35",
+                    "Kind": "ImageLinear",
+                    "Name": "Own length",
+                    "X": 1982,
+                    "Y": 423,
                     "PortType": "FloatX4",
                     "PortCategory": "Parameter",
                     "Curve": null,
                     "ChildGraph": null,
                     "Parameters": [
                       {
-                        "Id": "startRed",
+                        "Id": "directionU",
                         "Type": "float",
-                        "Value": 1
+                        "Value": -1.2
                       },
                       {
-                        "Id": "startGreen",
-                        "Type": "float",
-                        "Value": 1
-                      },
-                      {
-                        "Id": "startBlue",
-                        "Type": "float",
-                        "Value": 1
-                      },
-                      {
-                        "Id": "startAlpha",
-                        "Type": "float",
-                        "Value": 1
-                      },
-                      {
-                        "Id": "endRed",
+                        "Id": "directionV",
                         "Type": "float",
                         "Value": 0
                       },
                       {
-                        "Id": "endGreen",
+                        "Id": "offset",
                         "Type": "float",
-                        "Value": 0
-                      },
-                      {
-                        "Id": "endBlue",
-                        "Type": "float",
-                        "Value": 0
-                      },
-                      {
-                        "Id": "endAlpha",
-                        "Type": "float",
-                        "Value": 0
-                      },
+                        "Value": 2.2
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "e1fb5413-568e-9364-2e21-240350ffe182",
+                    "Kind": "ImageMultiply",
+                    "Name": "Of its own length",
+                    "X": 2312,
+                    "Y": 313,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "46f38f82-085e-5217-c59f-0d0127290a06",
+                    "Kind": "ImageInvert",
+                    "Name": "Bright in the middle",
+                    "X": 2642,
+                    "Y": 313,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "b213475d-5815-6459-18bd-ccea08402162",
+                    "Kind": "ImageSmoothstep",
+                    "Name": "Needles",
+                    "X": 2972,
+                    "Y": 313,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
                       {
                         "Id": "lower",
                         "Type": "float",
@@ -23821,44 +24122,11 @@
                     "KindDomain": "Cpu"
                   },
                   {
-                    "Id": "24f42a72-a440-0dfd-3707-56f80ef5d3ea",
-                    "Kind": "ImageRadial",
-                    "Name": "Distance from the middle",
-                    "X": 330,
-                    "Y": 282,
-                    "PortType": "FloatX4",
-                    "PortCategory": "Parameter",
-                    "Curve": null,
-                    "ChildGraph": null,
-                    "Parameters": [
-                      {
-                        "Id": "centerU",
-                        "Type": "float",
-                        "Value": 0.5
-                      },
-                      {
-                        "Id": "centerV",
-                        "Type": "float",
-                        "Value": 0.5
-                      },
-                      {
-                        "Id": "scale",
-                        "Type": "float",
-                        "Value": 2
-                      }
-                    ],
-                    "GroupAsset": null,
-                    "IsPolymorphic": false,
-                    "GroupOverrides": null,
-                    "SignalKeys": null,
-                    "KindDomain": "Cpu"
-                  },
-                  {
                     "Id": "af198a7b-bb72-75ff-525e-9d3a86b13de4",
                     "Kind": "ImageParticleNormalizedAge",
                     "Name": "Image Particle Normalized Age",
-                    "X": 0,
-                    "Y": 522,
+                    "X": 1982,
+                    "Y": 681,
                     "PortType": "FloatX4",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -23872,64 +24140,29 @@
                   },
                   {
                     "Id": "04fe04c1-3be7-7ec3-a1d6-4c047b66c9bf",
-                    "Kind": "ImageColorRamp",
+                    "Kind": "ImageLinear",
                     "Name": "Hole grows",
-                    "X": 330,
-                    "Y": 522,
+                    "X": 2312,
+                    "Y": 595,
                     "PortType": "FloatX4",
                     "PortCategory": "Parameter",
                     "Curve": null,
                     "ChildGraph": null,
                     "Parameters": [
                       {
-                        "Id": "startRed",
+                        "Id": "directionU",
                         "Type": "float",
-                        "Value": -0.3
+                        "Value": 0.8
                       },
                       {
-                        "Id": "startGreen",
+                        "Id": "directionV",
                         "Type": "float",
-                        "Value": -0.3
+                        "Value": 0
                       },
                       {
-                        "Id": "startBlue",
+                        "Id": "offset",
                         "Type": "float",
-                        "Value": -0.3
-                      },
-                      {
-                        "Id": "startAlpha",
-                        "Type": "float",
-                        "Value": -0.3
-                      },
-                      {
-                        "Id": "endRed",
-                        "Type": "float",
-                        "Value": 1
-                      },
-                      {
-                        "Id": "endGreen",
-                        "Type": "float",
-                        "Value": 1
-                      },
-                      {
-                        "Id": "endBlue",
-                        "Type": "float",
-                        "Value": 1
-                      },
-                      {
-                        "Id": "endAlpha",
-                        "Type": "float",
-                        "Value": 1
-                      },
-                      {
-                        "Id": "lower",
-                        "Type": "float",
-                        "Value": 0.2
-                      },
-                      {
-                        "Id": "upper",
-                        "Type": "float",
-                        "Value": 1
+                        "Value": -0.31
                       }
                     ],
                     "GroupAsset": null,
@@ -23942,8 +24175,8 @@
                     "Id": "25be715e-0589-7ede-533c-bf07c1ba68e4",
                     "Kind": "ImageSubtract",
                     "Name": "Outside the hole",
-                    "X": 660,
-                    "Y": 354,
+                    "X": 2642,
+                    "Y": 571,
                     "PortType": "FloatX4",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -23959,8 +24192,8 @@
                     "Id": "3efb46e6-21aa-9918-62be-7ca12b8ccdec",
                     "Kind": "ImageSmoothstep",
                     "Name": "Soft edge of the hole",
-                    "X": 990,
-                    "Y": 354,
+                    "X": 2972,
+                    "Y": 571,
                     "PortType": "FloatX4",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -23974,7 +24207,7 @@
                       {
                         "Id": "upper",
                         "Type": "float",
-                        "Value": 0.3
+                        "Value": 0.15
                       }
                     ],
                     "GroupAsset": null,
@@ -23984,11 +24217,11 @@
                     "KindDomain": "Cpu"
                   },
                   {
-                    "Id": "6f72726d-03c2-7cb1-cbe0-10ed1c0df086",
+                    "Id": "71ca3084-c919-5f20-ffb3-fec01773947e",
                     "Kind": "ImageMultiply",
-                    "Name": "Needle with a hole",
-                    "X": 1320,
-                    "Y": 222,
+                    "Name": "Needles with a hole",
+                    "X": 3302,
+                    "Y": 430,
                     "PortType": "FloatX4",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -24004,8 +24237,8 @@
                     "Id": "e5356394-5a27-2cf6-9dd1-ae6ef4ac16e8",
                     "Kind": "ImageConstant",
                     "Name": "Image Constant",
-                    "X": 1320,
-                    "Y": 0,
+                    "X": 3302,
+                    "Y": 208,
                     "PortType": "FloatX4",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -24042,8 +24275,8 @@
                     "Id": "8f733719-7535-9459-abfe-0275bc1bea0f",
                     "Kind": "ImageAlphaMask",
                     "Name": "Image Alpha Mask",
-                    "X": 1650,
-                    "Y": 99,
+                    "X": 3632,
+                    "Y": 307,
                     "PortType": "FloatX4",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -24059,8 +24292,8 @@
                     "Id": "109c4154-e147-6228-a275-0f0ff7d98c16",
                     "Kind": "ImageResult",
                     "Name": "Image Result",
-                    "X": 1980,
-                    "Y": 99,
+                    "X": 3962,
+                    "Y": 307,
                     "PortType": "FloatX4",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -24075,28 +24308,100 @@
                 ],
                 "Connections": [
                   {
-                    "SourceNodeId": "ed777b47-91dc-739a-cd37-3ef0dd9b4ec3",
-                    "TargetNodeId": "92027c73-aad1-6eea-6cef-55320848081f",
+                    "SourceNodeId": "376df863-64f7-01ad-5845-7dc72ee4f03c",
+                    "TargetNodeId": "f0c217fc-1178-5d68-c740-49ee881fff99",
                     "TargetPortId": "uv",
                     "SourcePortId": "value"
                   },
                   {
-                    "SourceNodeId": "92027c73-aad1-6eea-6cef-55320848081f",
-                    "TargetNodeId": "f43841c4-e23a-c46f-da4c-e6e0a096e170",
+                    "SourceNodeId": "55e952a8-35cc-5905-d954-928298e6078f",
+                    "TargetNodeId": "f0c217fc-1178-5d68-c740-49ee881fff99",
+                    "TargetPortId": "extraSeed",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "f0c217fc-1178-5d68-c740-49ee881fff99",
+                    "TargetNodeId": "68a2404c-5941-f131-0702-17efebae1b54",
+                    "TargetPortId": "uv",
+                    "SourcePortId": "cellValue"
+                  },
+                  {
+                    "SourceNodeId": "f0c217fc-1178-5d68-c740-49ee881fff99",
+                    "TargetNodeId": "29e71a99-f994-39e9-5dd2-12fb360761d3",
+                    "TargetPortId": "a",
+                    "SourcePortId": "cellUv"
+                  },
+                  {
+                    "SourceNodeId": "68a2404c-5941-f131-0702-17efebae1b54",
+                    "TargetNodeId": "29e71a99-f994-39e9-5dd2-12fb360761d3",
+                    "TargetPortId": "b",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "29e71a99-f994-39e9-5dd2-12fb360761d3",
+                    "TargetNodeId": "ed777b47-91dc-739a-cd37-3ef0dd9b4ec3",
+                    "TargetPortId": "uv",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "ed777b47-91dc-739a-cd37-3ef0dd9b4ec3",
+                    "TargetNodeId": "e68d2484-2c31-36a4-5cd6-7cabf0462c1c",
+                    "TargetPortId": "uv",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "376df863-64f7-01ad-5845-7dc72ee4f03c",
+                    "TargetNodeId": "6abaa34a-6e2a-c5d2-a728-a17896831efa",
+                    "TargetPortId": "a",
+                    "SourcePortId": "distance"
+                  },
+                  {
+                    "SourceNodeId": "e68d2484-2c31-36a4-5cd6-7cabf0462c1c",
+                    "TargetNodeId": "6abaa34a-6e2a-c5d2-a728-a17896831efa",
+                    "TargetPortId": "b",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "f0c217fc-1178-5d68-c740-49ee881fff99",
+                    "TargetNodeId": "38f6ed71-24c6-a2dc-b0e5-7aa69f370e35",
+                    "TargetPortId": "uv",
+                    "SourcePortId": "cellValue"
+                  },
+                  {
+                    "SourceNodeId": "6abaa34a-6e2a-c5d2-a728-a17896831efa",
+                    "TargetNodeId": "e1fb5413-568e-9364-2e21-240350ffe182",
+                    "TargetPortId": "a",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "38f6ed71-24c6-a2dc-b0e5-7aa69f370e35",
+                    "TargetNodeId": "e1fb5413-568e-9364-2e21-240350ffe182",
+                    "TargetPortId": "b",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "e1fb5413-568e-9364-2e21-240350ffe182",
+                    "TargetNodeId": "46f38f82-085e-5217-c59f-0d0127290a06",
+                    "TargetPortId": "a",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "46f38f82-085e-5217-c59f-0d0127290a06",
+                    "TargetNodeId": "b213475d-5815-6459-18bd-ccea08402162",
                     "TargetPortId": "a",
                     "SourcePortId": "value"
                   },
                   {
                     "SourceNodeId": "af198a7b-bb72-75ff-525e-9d3a86b13de4",
                     "TargetNodeId": "04fe04c1-3be7-7ec3-a1d6-4c047b66c9bf",
-                    "TargetPortId": "a",
+                    "TargetPortId": "uv",
                     "SourcePortId": "value"
                   },
                   {
-                    "SourceNodeId": "24f42a72-a440-0dfd-3707-56f80ef5d3ea",
+                    "SourceNodeId": "376df863-64f7-01ad-5845-7dc72ee4f03c",
                     "TargetNodeId": "25be715e-0589-7ede-533c-bf07c1ba68e4",
                     "TargetPortId": "a",
-                    "SourcePortId": "value"
+                    "SourcePortId": "distance"
                   },
                   {
                     "SourceNodeId": "04fe04c1-3be7-7ec3-a1d6-4c047b66c9bf",
@@ -24111,14 +24416,14 @@
                     "SourcePortId": "value"
                   },
                   {
-                    "SourceNodeId": "f43841c4-e23a-c46f-da4c-e6e0a096e170",
-                    "TargetNodeId": "6f72726d-03c2-7cb1-cbe0-10ed1c0df086",
+                    "SourceNodeId": "b213475d-5815-6459-18bd-ccea08402162",
+                    "TargetNodeId": "71ca3084-c919-5f20-ffb3-fec01773947e",
                     "TargetPortId": "a",
                     "SourcePortId": "value"
                   },
                   {
                     "SourceNodeId": "3efb46e6-21aa-9918-62be-7ca12b8ccdec",
-                    "TargetNodeId": "6f72726d-03c2-7cb1-cbe0-10ed1c0df086",
+                    "TargetNodeId": "71ca3084-c919-5f20-ffb3-fec01773947e",
                     "TargetPortId": "b",
                     "SourcePortId": "value"
                   },
@@ -24129,7 +24434,7 @@
                     "SourcePortId": "value"
                   },
                   {
-                    "SourceNodeId": "6f72726d-03c2-7cb1-cbe0-10ed1c0df086",
+                    "SourceNodeId": "71ca3084-c919-5f20-ffb3-fec01773947e",
                     "TargetNodeId": "8f733719-7535-9459-abfe-0275bc1bea0f",
                     "TargetPortId": "mask",
                     "SourcePortId": "value"
@@ -24241,7 +24546,7 @@
                             {
                               "Id": "value",
                               "Type": "float",
-                              "Value": 5
+                              "Value": 1
                             }
                           ],
                           "GroupAsset": null,
@@ -24375,7 +24680,7 @@
                           "Id": "0db823d7-9528-4c15-a456-adde5bfd7857",
                           "Kind": "CpuParticleStageEvent",
                           "Name": "Spawn",
-                          "X": 827,
+                          "X": 330,
                           "Y": 0,
                           "PortType": "Signal",
                           "PortCategory": "Signal",
@@ -24392,7 +24697,7 @@
                           "Id": "b37565e0-bee2-48c0-a5d2-94509d36da39",
                           "Kind": "CpuParticleAttributesOutput",
                           "Name": "Spawn output",
-                          "X": 1287,
+                          "X": 827,
                           "Y": 200,
                           "PortType": "Signal",
                           "PortCategory": "Signal",
@@ -24409,7 +24714,7 @@
                           "Id": "61034881-8471-4f7e-abb4-22353cddef3a",
                           "Kind": "CpuParticleEmitterInput",
                           "Name": "Emitter Input",
-                          "X": 330,
+                          "X": 0,
                           "Y": 138,
                           "PortType": "Matrix",
                           "PortCategory": "Parameter",
@@ -24426,7 +24731,7 @@
                           "Id": "9a56fe20-f02d-4351-ae5f-95e7d8bdd3a9",
                           "Kind": "TransformPoint",
                           "Name": "Place at the emitter",
-                          "X": 827,
+                          "X": 330,
                           "Y": 138,
                           "PortType": "FloatX3",
                           "PortCategory": "Parameter",
@@ -24453,7 +24758,7 @@
                           "Id": "27efeb2f-d09f-469a-ad52-2da99814a623",
                           "Kind": "GraphGroup",
                           "Name": "Initialize Particle",
-                          "X": 827,
+                          "X": 330,
                           "Y": 331,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
@@ -25283,7 +25588,7 @@
                               "ItemId": "2a619be2-ee79-b42c-fca0-9257dabf2fb0",
                               "Components": [
                                 {
-                                  "Value": 0.18,
+                                  "Value": 0.24,
                                   "Curve": null
                                 }
                               ]
@@ -25337,68 +25642,11 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "864b1fd4-c157-4a79-80ef-8fba715f88c4",
-                          "Kind": "Multiply",
-                          "Name": "Even steps",
-                          "X": 330,
-                          "Y": 582,
-                          "PortType": "Float",
-                          "PortCategory": "Parameter",
-                          "Curve": null,
-                          "ChildGraph": null,
-                          "Parameters": [
-                            {
-                              "Id": "b",
-                              "Type": "float",
-                              "Value": 0.6283
-                            }
-                          ],
-                          "GroupAsset": null,
-                          "IsPolymorphic": false,
-                          "GroupOverrides": null,
-                          "SignalKeys": null,
-                          "KindDomain": "Cpu"
-                        },
-                        {
-                          "Id": "58f7b378-8751-4c33-ad0c-e87e14d64ed6",
-                          "Kind": "CpuParticleSpawnIndex",
-                          "Name": "Spawn Index",
-                          "X": 0,
-                          "Y": 582,
-                          "PortType": "Float",
-                          "PortCategory": "Parameter",
-                          "Curve": null,
-                          "ChildGraph": null,
-                          "Parameters": [],
-                          "GroupAsset": null,
-                          "IsPolymorphic": false,
-                          "GroupOverrides": null,
-                          "SignalKeys": null,
-                          "KindDomain": "Cpu"
-                        },
-                        {
-                          "Id": "b92dbf9e-1965-4747-a978-1a9e511c8033",
-                          "Kind": "Add",
-                          "Name": "Angle",
-                          "X": 827,
-                          "Y": 667,
-                          "PortType": "Float",
-                          "PortCategory": "Parameter",
-                          "Curve": null,
-                          "ChildGraph": null,
-                          "Parameters": [],
-                          "GroupAsset": null,
-                          "IsPolymorphic": false,
-                          "GroupOverrides": null,
-                          "SignalKeys": null,
-                          "KindDomain": "Cpu"
-                        },
-                        {
-                          "Id": "4a1f272a-23c3-4f70-adb5-3d5e6e29aea6",
+                          "Id": "604e3eee-3aa8-4d0b-b76f-7bccad76d712",
                           "Kind": "RandomFloat",
-                          "Name": "A little off",
+                          "Name": "Any angle",
                           "X": 330,
-                          "Y": 776,
+                          "Y": 667,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -25412,12 +25660,12 @@
                             {
                               "Id": "min",
                               "Type": "float",
-                              "Value": -0.28
+                              "Value": 0
                             },
                             {
                               "Id": "max",
                               "Type": "float",
-                              "Value": 0.28
+                              "Value": 6.28
                             }
                           ],
                           "GroupAsset": null,
@@ -25465,28 +25713,10 @@
                           "SourcePortId": "o_7017fe08b810a320864924b7afac8efe"
                         },
                         {
-                          "SourceNodeId": "58f7b378-8751-4c33-ad0c-e87e14d64ed6",
-                          "TargetNodeId": "864b1fd4-c157-4a79-80ef-8fba715f88c4",
-                          "TargetPortId": "a",
-                          "SourcePortId": "value"
-                        },
-                        {
-                          "SourceNodeId": "864b1fd4-c157-4a79-80ef-8fba715f88c4",
-                          "TargetNodeId": "b92dbf9e-1965-4747-a978-1a9e511c8033",
-                          "TargetPortId": "a",
-                          "SourcePortId": null
-                        },
-                        {
-                          "SourceNodeId": "4a1f272a-23c3-4f70-adb5-3d5e6e29aea6",
-                          "TargetNodeId": "b92dbf9e-1965-4747-a978-1a9e511c8033",
-                          "TargetPortId": "b",
-                          "SourcePortId": "value"
-                        },
-                        {
-                          "SourceNodeId": "b92dbf9e-1965-4747-a978-1a9e511c8033",
+                          "SourceNodeId": "604e3eee-3aa8-4d0b-b76f-7bccad76d712",
                           "TargetNodeId": "b37565e0-bee2-48c0-a5d2-94509d36da39",
                           "TargetPortId": "rotation",
-                          "SourcePortId": null
+                          "SourcePortId": "value"
                         }
                       ],
                       "ExposedItems": null,
@@ -25530,7 +25760,7 @@
                           "Id": "18e6f1c2-33a3-4c26-864b-4ba0a129990f",
                           "Kind": "CpuParticleStageEvent",
                           "Name": "Update",
-                          "X": 1989,
+                          "X": 1494,
                           "Y": 120,
                           "PortType": "Signal",
                           "PortCategory": "Signal",
@@ -25547,7 +25777,7 @@
                           "Id": "36209ed8-5d66-4235-8473-19b69c8a434a",
                           "Kind": "CpuParticleAttributesOutput",
                           "Name": "Update output",
-                          "X": 2338,
+                          "X": 1843,
                           "Y": 218,
                           "PortType": "Signal",
                           "PortCategory": "Signal",
@@ -25571,25 +25801,25 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "c9b11286-a65a-4237-8cc4-a9e10b7b5551",
+                                "Id": "309b3b60-b819-4d54-ae95-4a8ad91ea863",
                                 "TimeSeconds": 0,
-                                "Value": 2.88,
+                                "Value": 3.85,
                                 "InSlope": 0,
                                 "OutSlope": 0,
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "6f6145a6-1429-4bf3-91a1-a53b513d056f",
+                                "Id": "ae2f07af-4db2-462f-bf42-60746e8a113a",
                                 "TimeSeconds": 0.04,
-                                "Value": 5.76,
+                                "Value": 7.315,
                                 "InSlope": 0,
                                 "OutSlope": 0,
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "4bf0f62a-3555-4933-a1fe-d91c27218cc9",
+                                "Id": "507262f8-821a-4216-9f57-036915766642",
                                 "TimeSeconds": 0.24,
-                                "Value": 6.4,
+                                "Value": 7.7,
                                 "InSlope": 0,
                                 "OutSlope": 0,
                                 "Interpolation": "Linear"
@@ -25605,61 +25835,11 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "7e4e7340-89d5-4660-b4c8-f975b5700f68",
-                          "Kind": "Multiply",
-                          "Name": "Own size",
-                          "X": 869,
-                          "Y": 306,
-                          "PortType": "Float",
-                          "PortCategory": "Parameter",
-                          "Curve": null,
-                          "ChildGraph": null,
-                          "Parameters": [],
-                          "GroupAsset": null,
-                          "IsPolymorphic": false,
-                          "GroupOverrides": null,
-                          "SignalKeys": null,
-                          "KindDomain": "Cpu"
-                        },
-                        {
-                          "Id": "7860f08c-db30-44d4-b4e3-bbcb8d838ae4",
-                          "Kind": "RandomFloat",
-                          "Name": "Larger or smaller",
-                          "X": 372,
-                          "Y": 396,
-                          "PortType": "Float",
-                          "PortCategory": "Parameter",
-                          "Curve": null,
-                          "ChildGraph": null,
-                          "Parameters": [
-                            {
-                              "Id": "sampleIndex",
-                              "Type": "float",
-                              "Value": 5
-                            },
-                            {
-                              "Id": "min",
-                              "Type": "float",
-                              "Value": 0.45
-                            },
-                            {
-                              "Id": "max",
-                              "Type": "float",
-                              "Value": 1.2
-                            }
-                          ],
-                          "GroupAsset": null,
-                          "IsPolymorphic": false,
-                          "GroupOverrides": null,
-                          "SignalKeys": null,
-                          "KindDomain": "Cpu"
-                        },
-                        {
                           "Id": "bbd936a3-5062-4aeb-a4de-54e7edbf6f94",
                           "Kind": "ScalarToVector2",
                           "Name": "Width and height",
-                          "X": 1239,
-                          "Y": 306,
+                          "X": 744,
+                          "Y": 240,
                           "PortType": "FloatX2",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -25675,7 +25855,7 @@
                           "Id": "5bb95ad5-7f26-4666-bb92-484b4338f8a7",
                           "Kind": "GraphGroup",
                           "Name": "Color over Life",
-                          "X": 1989,
+                          "X": 1494,
                           "Y": 258,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
@@ -26989,7 +27169,7 @@
                                   "Curve": {
                                     "Keys": [
                                       {
-                                        "Id": "ef722aa3-7c75-1b80-a65a-dc18d4a5601e",
+                                        "Id": "6b2655ad-3605-7ded-b846-d36093d4a182",
                                         "TimeSeconds": 0,
                                         "Value": 1.5,
                                         "InSlope": 0,
@@ -26997,7 +27177,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "e943c956-0cbb-20d2-f4e3-0107285ec798",
+                                        "Id": "8d4339ec-9f55-3a77-b949-1178ffaee110",
                                         "TimeSeconds": 0.35,
                                         "Value": 1.2,
                                         "InSlope": 0,
@@ -27005,7 +27185,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "d3346468-6663-476e-147c-53f4d41943fa",
+                                        "Id": "2d81b55b-f067-a35a-1744-0e900c5e6e49",
                                         "TimeSeconds": 1,
                                         "Value": 0.7,
                                         "InSlope": 0,
@@ -27042,8 +27222,8 @@
                           "Id": "3218389c-be18-45f6-b75f-330a819375a1",
                           "Kind": "NamedRerouteDeclaration",
                           "Name": "Named Reroute Declaration",
-                          "X": 1569,
-                          "Y": 306,
+                          "X": 1074,
+                          "Y": 240,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -27065,7 +27245,7 @@
                           "Id": "5d335b62-8628-4331-ad0d-3ea2e38e11d0",
                           "Kind": "NamedRerouteUsage",
                           "Name": "Named Reroute Usage",
-                          "X": 1989,
+                          "X": 1494,
                           "Y": 498,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
@@ -27103,12 +27283,12 @@
                             {
                               "Id": "width",
                               "Type": "float",
-                              "Value": 1839
+                              "Value": 1344
                             },
                             {
                               "Id": "height",
                               "Type": "float",
-                              "Value": 785
+                              "Value": 468
                             }
                           ],
                           "GroupAsset": null,
@@ -27121,7 +27301,7 @@
                           "Id": "5eb6f03a-591e-4392-8f2d-9bad8f0c1349",
                           "Kind": "Comment",
                           "Name": "Colour",
-                          "X": 1959,
+                          "X": 1464,
                           "Y": 0,
                           "PortType": "Comment",
                           "PortCategory": "Parameter",
@@ -27166,18 +27346,6 @@
                         },
                         {
                           "SourceNodeId": "60c26005-90a7-4ec0-a141-7f6ab44594e2",
-                          "TargetNodeId": "7e4e7340-89d5-4660-b4c8-f975b5700f68",
-                          "TargetPortId": "a",
-                          "SourcePortId": null
-                        },
-                        {
-                          "SourceNodeId": "7860f08c-db30-44d4-b4e3-bbcb8d838ae4",
-                          "TargetNodeId": "7e4e7340-89d5-4660-b4c8-f975b5700f68",
-                          "TargetPortId": "b",
-                          "SourcePortId": "value"
-                        },
-                        {
-                          "SourceNodeId": "7e4e7340-89d5-4660-b4c8-f975b5700f68",
                           "TargetNodeId": "bbd936a3-5062-4aeb-a4de-54e7edbf6f94",
                           "TargetPortId": "a",
                           "SourcePortId": null
@@ -27438,7 +27606,7 @@
                 {
                   "Id": "capacity",
                   "Type": "int",
-                  "Value": 16
+                  "Value": 4
                 }
               ],
               "GroupAsset": null,
@@ -32357,7 +32525,7 @@
                                   "Curve": {
                                     "Keys": [
                                       {
-                                        "Id": "253eefe3-13bc-42b2-6856-a09224df33c9",
+                                        "Id": "e4d74e52-0c62-ec39-b421-203ee7cb543d",
                                         "TimeSeconds": 0,
                                         "Value": 1.5,
                                         "InSlope": 0,
@@ -32365,7 +32533,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "e54b13f3-626c-d5bc-fca1-9c6ba48ca7ee",
+                                        "Id": "04b3c313-1ea0-e674-f40a-b26598819241",
                                         "TimeSeconds": 0.3,
                                         "Value": 1,
                                         "InSlope": 0,
@@ -32373,7 +32541,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "3e6879b9-dae9-141c-a3b7-a36f2352e3f3",
+                                        "Id": "84eb222f-13fe-6b26-36f2-626f78544f92",
                                         "TimeSeconds": 1,
                                         "Value": 0.6,
                                         "InSlope": 0,
@@ -33265,7 +33433,7 @@
           "SortGroups": null,
           "LodLevels": null,
           "RenderView": null,
-          "AssetId": null,
+          "AssetId": "8b3fd4c5-10f0-4d66-a8e0-a440e4beb956",
           "EndWhenIdle": false
         },
         "ArchiveIndex": 0

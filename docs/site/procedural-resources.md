@@ -402,6 +402,21 @@ whatever its number of corners, and a star has a tip above.
 **Polar UV** gives the angle around a center and the distance from it as a UV. Put it before a Noise for rays, or before Stripes for rings.
 Whole numbers across meet at the seam.
 
+### Hexagons on a sphere {#tiles-on-a-sphere}
+
+The other tiles shrink to nothing at the poles of a ball. **Hexagons on a sphere** does not: all tiles have nearly one size.
+
+1. Use it in the material of a **Sphere** of a Procedural Model, with the model's own UV. Twelve of the tiles have five sides.
+2. For a **Hemisphere**, put **Transform UV** before it, with V scale 0.5 and V offset 0.5.
+3. To measure from a place, use **Polar UV** with **Surface** set to **Sphere**. A distance of 1 is the opposite side of the ball.
+   Connect **Center** of Tiles to its UV, and whole tiles have one distance.
+
+The input **Center** of Polar UV can move that place. Without a wire it is Center U and Center V.
+
+Open the **HitShield** sample: send the Signal `ShieldHit` with the position of a hit, and a wave lights the tiles of a shield from there.
+
+### Good to know
+
 - For another angle put **Transform UV** before Tiles. Then the picture no longer tiles.
 - The cellular kinds of **Noise** (Worley and Voronoi) also have **Cell value**, **Center** and **Cell UV**.
 

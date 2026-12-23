@@ -43,7 +43,8 @@ Notes the next release must carry (#357, one Noise card; remove this list once r
 - The bundled samples with a noise look a little different.
 
 Notes the next release must carry (#348, tiles and shapes; remove this list once released):
-- New image nodes: Tiles (hexagons, bricks, triangles, rhombuses), Shape (polygon, star) and Polar UV. Their outputs give the line, the distance to the edge, a random value for each tile, its center and a UV inside it. The cellular kinds of Noise have the last three too.
+- New image nodes: Tiles (hexagons, bricks, triangles, rhombuses, hexagons on a sphere), Shape (polygon, star) and Polar UV. Their outputs give the line, the distance to the edge, a random value for each tile, its center and a UV inside it. The cellular kinds of Noise have the last three too. Polar UV also measures along the surface of a ball.
+- New sample HitShield: a wave runs over a shield of hexagons from the place of a hit. The spikes of HitMarkBasic and HitMarkCritical are one sprite now instead of five or seven.
 - Install the new plugin before you play an effect that uses them: an older plugin refuses it.
 
 Notes the next release must carry (#114, #356, pixel programs in the row form; remove this list once released):

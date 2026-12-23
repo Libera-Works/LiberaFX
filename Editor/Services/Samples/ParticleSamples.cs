@@ -22,7 +22,7 @@ public static partial class ParticleSamples
             "CpuEventFireworks", "CpuEventRainSplash", PointSetFireworksName, "GpuFireworks",
             CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, GpuCameraDustAhead,
             .. GlowTrailNames, .. ReferenceNames, .. CollideNames, CpuDriftHome, GpuDriftHome, GpuDecalSplats, GpuStandardModules,
-            ElementHitsName, BulletHellName, PetalsName, TornadoName, VineName, SplineBeamName, RibbonDustName, PointSetBandName, DroneShowName, DroneShowBreakName, HitMarkName, HitMarkFireName, HitMarkCriticalName, DarkFlameName, ToonFlameName];
+            ElementHitsName, BulletHellName, PetalsName, TornadoName, VineName, SplineBeamName, RibbonDustName, PointSetBandName, DroneShowName, DroneShowBreakName, HitMarkName, HitMarkFireName, HitMarkCriticalName, HitShieldName, DarkFlameName, ToonFlameName];
 
     public static GraphSnapshot Create(string name) => Services.Project.SnapshotLayout.ArrangeAll(SampleOwnerWiring.Wire(CreateAuthored(name), name));
 
@@ -45,6 +45,7 @@ public static partial class ParticleSamples
         if (name == HitMarkName) return HitMark(); // #354
         if (name == HitMarkFireName) return HitMarkFire();
         if (name == HitMarkCriticalName) return HitMarkCritical();
+        if (name == HitShieldName) return HitShield(); // #348
         if (name is DroneShowName or DroneShowBreakName) return DroneShow(name == DroneShowBreakName);
         if (name is CameraRainVolume or CameraSnowFollow or CameraDustAhead) return Weather(name);
         if (name is GpuCameraSnowFollow or GpuCameraDustAhead) return WeatherGpu(name);

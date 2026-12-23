@@ -3467,6 +3467,21 @@
       "args": [],
       "timeoutSeconds": 180
     },
+    "hit_shield_smoke": {
+      "files": [
+        {
+          "from": "samples/HitShield.lfxp",
+          "to": "HitShield.lfxp"
+        }
+      ],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 120
+    },
     "hit_marks_smoke": {
       "files": [
         {

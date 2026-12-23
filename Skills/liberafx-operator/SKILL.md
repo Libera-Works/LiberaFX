@@ -1049,13 +1049,15 @@ and refreshes the graph context before the next shared message.
   `seconds`. `octaves` and `gain` count for fbm, turbulence and ridged, `noiseDistance` for the Worley kinds and
   voronoiCells, `angle` / `frequency` / `spread` for gabor. Results are 0..1, in the colours and in alpha. Input `extraSeed` with Particle Seed gives each
   particle its own noise. `ImageCurlNoise` gives a direction in red and green with 0.5 as "no movement": the map for `ImageDisplace`.
-- **Tiles and shapes in a texture or material** (#348): `ImageTiles` (`tiles`: `hexagons`, `bricks`, `triangles`, `rhombuses`; `scaleU` whole
+- **Tiles and shapes in a texture or material** (#348): `ImageTiles` (`tiles`: `hexagons`, `bricks`, `triangles`, `rhombuses`, `sphere`; `scaleU` whole
   tiles in a row; `scaleV` rows, only with `stretch` true; `rowShift` for bricks; `tileRows` 0 across, 1 up; `lineWidth`, `softness`, `seed`)
   always tiles. Its output ports are `value` (Line), `distance` (0 at the edge, 1 in the middle), `cellValue` (random number per
   tile), `center` (UV of the tile's middle) and `cellUv`. `ImageShape` (`shape`: `polygon` or `star`; `corners`, `size`, `angle`, `dent`, `roundness`,
   `softness`, `lineWidth`) has `value` (filled), `outline` and `distance` (negative outside); a polygon stands on a flat side. `ImagePolarUV`
   has `value` (turn 0..1 clockwise from above, distance x `scale`), `angle` and `distance`. Name the port as the connection's source port.
-  To light whole tiles, connect `center` as the UV of a Ring or Radial. The Worley and Voronoi kinds of `ImageNoise` have `cellValue`, `center` and `cellUv` too.
+  To light whole tiles, connect `center` as the UV of a Ring or Radial. `sphere` = hexagons of one size on a Sphere model's UV (10 n² + 2 tiles, n = `scaleU` / 5;
+  before it, `ImageTransformUV` with V scale and V offset 0.5 for a Hemisphere). `ImagePolarUV` with `surface` `sphere` measures along the ball (1 = opposite
+  side); its input `center` takes the place of `centerU` / `centerV`. Sample `HitShield`: Signal `ShieldHit` with a world position starts a wave over the tiles. The Worley and Voronoi kinds of `ImageNoise` have `cellValue`, `center` and `cellUv` too.
 - **Colour, curve and displacement in a picture** (#356), inside the graph of a
   Procedural Texture or Material. `ImageColorRamp`: the first key is `lower` with
   `startRed`..`startAlpha`, the last is `upper` with `endRed`..`endAlpha` (these can

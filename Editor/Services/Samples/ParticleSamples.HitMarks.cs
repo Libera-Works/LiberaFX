@@ -21,7 +21,7 @@ public static partial class ParticleSamples
         double[] white = [6, 5, 3.6, 1], orange = [3, .72, .08, 1], red = [1.3, .07, .02, 1];
         HitGlow(root, .17, 5.2, [1, .1, .03, 1]);
         HitCore(root, .13, 1.9, white, orange);
-        HitSpikes(root, 5, .24, 6.4, orange, red);
+        HitSpikes(root, 10, .24, 7.7, orange, red);
         HitSparks(root, "Sparks", 16, (12, 30), (.2, .55), .75, .2, [6, 2.6, .7, 1], red, FireMaterial(root, "Spark material", StreakFireMaterial), gravity: -5);
         root.Comment("HitMarkBasic · a plain hit, the base of the other kinds (one shot, 0.5 s)\n" +
             "The clock of a hit mark: at 0 s a small white core and light on everything around. At 0.05 s it is brightest and nearly at its largest, with spikes of uneven length. At 0.1 s the middle is empty. At 0.2 s the body is gone: it gets thin, it does not fade. Only sparks last longer.\n" +
@@ -62,7 +62,7 @@ public static partial class ParticleSamples
         double[] white = [6, 5, 3.6, 1], gold = [3.2, 1.6, .5, 1], brown = [1.2, .4, .08, 1];
         HitGlow(root, .36, 6.2, [.75, .38, .15, 1]);
         HitCore(root, .13, 2.6, white, gold);
-        HitSpikes(root, 7, .15, 4.4, gold, brown);
+        HitSpikes(root, 14, .15, 5.3, gold, brown);
         HitFigure(root, "Ring", .36, [(0, .8), (.05, 3.7), (.36, 4.2)], turn: .4, [(0, 1.4), (.3, 1), (1, .8)], gold, gold,
             FireMaterial(root, "Ring material", HitRingMaterial));
         HitFigure(root, "Cross", .36, [(0, 1.5), (.045, 7.4), (.24, 6.4), (.36, 0)], turn: .5, [(0, 1), (.6, 1), (1, .8)], white, gold,
@@ -96,19 +96,16 @@ public static partial class ParticleSamples
         FireSystem(root, name, 4, HitBurst(1), spawn, update, material);
     }
 
-    // Needles of light through the middle, in even steps of angle, each a little off and with its own length.
-    private static void HitSpikes(Builder root, int count, double seconds, double size, double[] from, double[] to)
+    // Needles of light from the middle, drawn by the material on one sprite: each has its own length, width and place, and
+    // another hit has others. The sprite is as large as the longest needle can be.
+    private static void HitSpikes(Builder root, int needles, double seconds, double size, double[] from, double[] to)
     {
-        var spawn = HitSpawn((seconds * .75, seconds));
-        var step = spawn.G.Add("Multiply", "Even steps", ("b", "float", Math.Round(Math.PI / count, 4)));
-        spawn.G.Wire(spawn.G.Add("CpuParticleSpawnIndex", "Spawn Index"), step, "a", "value");
-        var angle = spawn.G.Add("Add", "Angle");
-        spawn.G.Wire(step, angle, "a"); spawn.G.Wire(spawn.Random("A little off", 8, -.28, .28), angle, "b", "value");
-        spawn.Set("rotation", angle, null);
+        var spawn = HitSpawn((seconds, seconds));
+        spawn.Set("rotation", spawn.Random("Any angle", 8, 0, 6.28), "value");
         var update = new FireStage(true);
-        update.HitSize([(0, size * .45), (.04, size * .9), (seconds, size)], own: (.45, 1.2));
+        update.HitSize([(0, size * .5), (.04, size * .95), (seconds, size)]);
         update.HitColour(from, to, [(0, 1.5), (.35, 1.2), (1, .7)]);
-        FireSystem(root, "Spikes", 16, HitBurst(count), spawn, update, FireMaterial(root, "Spike material", HitSpikeMaterial));
+        FireSystem(root, "Spikes", 4, HitBurst(1), spawn, update, FireMaterial(root, "Spike material", HitSpikeMaterial(needles)));
     }
 
     // Pieces that fly out, stop, and are eaten by their material.
@@ -208,12 +205,19 @@ public static partial class ParticleSamples
 
     private static ProceduralPixelOperation FromMiddle(uint uv = 0) => Called("Distance from the middle", Pixel(5, uv, 0, [.5f, .5f, 2]));
 
-    // A needle: a round falloff made narrow by Transform UV. Life opens a hole from the middle, so that the points stay last.
-    private static readonly ProceduralRecipe HitSpikeMaterial = Light(
+    // Needles around the middle: Polar UV cut into one tile for each. A tile's random value gives its needle a length, with the width that
+    // belongs to it, and moves it a little to one side. Life opens a hole from the middle, so that the points stay last. Sums instead of colour ramps: one sprite may not cost more than five simple ones.
+    private static ProceduralRecipe HitSpikeMaterial(int needles) => Light(
     [
-        Called("Narrow", Pixel(3, 0, 0, [10, 1, 0, 0, 0, .5f, .5f])), FromMiddle(1), HitRamp("Needle", 2, 1, 0, 0, 1),
-        FromMiddle(), Pixel(33, 0, 0, []), HitRamp("Hole grows", 5, -.3f, 1, .2f, 1),
-        Called("Outside the hole", Pixel(19, 4, 6, [])), Called("Soft edge of the hole", Pixel(26, 7, 0, [0, .3f])), Called("Needle with a hole", Pixel(18, 3, 8, []))
+        Called("Around the middle", Pixel(ProceduralResourceSchema.PolarUvKind, 0, 0, [.5f, .5f, 1])), Pixel(36, 0, 0, []),
+        Called("A tile for each needle", Pixel(ProceduralResourceSchema.TilesKind, 1, 2, [needles, 2])) with { Mode = TileCard.Bricks, Stretch = true },
+        Called("A little to one side", Pixel(4, PixelSource.Of(3, TileCard.CellValue), 0, [.5f, 0, -.25f])),
+        Called("Beside the needle", Pixel(17, PixelSource.Of(3, TileCard.CellUv), 4, [])),
+        Called("Narrow", Pixel(3, 5, 0, [20 * MathF.PI / needles, 0, 0, 1, 0, .5f, 0])), Called("Longer beside the needle", Pixel(5, 6, 0, [.5f, 0, 2])),
+        Called("From the middle to the point", Pixel(18, PixelSource.Of(1, 2), 7, [])), Called("Own length", Pixel(4, PixelSource.Of(3, TileCard.CellValue), 0, [-1.2f, 0, 2.2f])),
+        Called("Of its own length", Pixel(18, 8, 9, [])), Called("Bright in the middle", Pixel(25, 10, 0, [])), Called("Needles", Pixel(26, 11, 0, [0, 1])),
+        Pixel(33, 0, 0, []), Called("Hole grows", Pixel(4, 13, 0, [.8f, 0, -.31f])), Called("Outside the hole", Pixel(19, PixelSource.Of(1, 2), 14, [])),
+        Called("Soft edge of the hole", Pixel(26, 15, 0, [0, .15f])), Called("Needles with a hole", Pixel(18, 12, 16, []))
     ]);
 
     // Fire and smoke: a noise, less what Life has eaten, less the rim of the sprite. A ramp over what is left gives colour and

@@ -346,7 +346,7 @@ Starts after stage 2 and does not need stages 3 to 6. The two lines can run at t
 | G4 | **Sweep** along a curve ([design](#sweep-g4)); all paths that stand still are done | Tornado and vine samples | Core's curve code (#105), read only |
 | G5 | **Point Compute** | Shockwave sample; bits equal to Point Attributes | `LbPointRule.cpp` (also touched by stage 4) |
 | G6 | Three times of building, frame limit, counters, measurements | Each case built when it should be; over-limit test | Limits file, engine statistics |
-| G7 | Revolve, Scatter, Extrude, tools for normals, UV and colour; hit shield sample | One test per node | None |
+| G7 | Revolve, Scatter, Extrude, tools for normals, UV and colour; hit shield sample (made with #348 as HitShield, from Tiles instead of a cut model) | One test per node | None |
 | G8 | C interface for project geometry nodes | One node compiled into a test game | Custom node files |
 
 ### Files shared with work in flight
