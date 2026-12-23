@@ -57,6 +57,10 @@ def script_error(errors: Path) -> bool:
     return b'SCRIPT ERROR' in errors.read_bytes()
 
 
+def first_errors(errors: Path) -> list[str]:
+    return [line for line in test_skips.read_log(errors) if re.match(r'(SCRIPT |USER )?ERROR: ', line)][:8]
+
+
 class Watch:
     """Says when a smoke that has failed already need not go on. The result is FAIL either way, so only the time limit is saved."""
 
@@ -212,6 +216,7 @@ class Runner:
         print(f'{result.result} {name} ({label}) {result.seconds}s {result.detail}')
         if result.result == 'FAIL':
             engine_run.print_tail(test_skips.read_log(log)[-12:])
+            engine_run.print_tail(first_errors(Path(f'{log}.err')))   # push_error, and with it every failed check, writes only there
 
     @staticmethod
     def without_d3d12(log: Path) -> test_skips.Skip | None:
