@@ -138,7 +138,7 @@ internal static class NodeAvailabilityTests
             return graph.CreatableNodeKinds().Contains(new GraphNodeKind(kind));
         }
         Require(Offers(NodePlace.GpuRender, "Sin") && !Offers(NodePlace.GpuRender, "DebugText") &&
-                !Offers(NodePlace.GpuRender, "EmitterBurst") && !Offers(NodePlace.GpuRender, "CpuParticle"),
+                !Offers(NodePlace.GpuRender, "EmitterRate") && !Offers(NodePlace.GpuRender, "CpuParticle"),
             "The GPU Render Graph menu must offer GPU math only.");
         Require(Offers(NodePlace.CpuRender, "Noise") || Offers(NodePlace.CpuRender, "Add"), "The CPU Render Graph menu lost its math.");
         Require(!Offers(NodePlace.CpuRender, "OnStart") && !Offers(NodePlace.CpuRender, "DebugText"),

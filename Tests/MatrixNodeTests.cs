@@ -39,9 +39,12 @@ internal static class MatrixNodeTests
         var update = workspace.Nodes.Single(node => node.Definition.TypeName == "CpuParticleUpdate");
         Require(workspace.EnterGraph(update), "CPU Update must open.");
 
-        var catalog = new NodeCatalogViewModel(provider) { SearchText = "Emitter Delta Row" };
+        var catalog = new NodeCatalogViewModel(provider) { SearchText = "Delta Row" };
         Require(catalog.Groups.SelectMany(group => group.Nodes).Count() == 0,
-            "The editor node search must not expose legacy delta rows.");
+            "The editor node search must not expose the delta rows.");
+        // #361: the nodes of old projects are gone; opening one says so as for any unknown node.
+        foreach (var gone in new[] { "CpuParticleDeltaRow0", "CpuParticleDeltaRow3", "EmitterBurst" })
+            Require(GraphNodeDefinition.Find(new(gone)) is null, $"{gone} is still a node.");
         // #230: the node menu finds Transform (Parent + Position / Rotation / Scale) by its keywords too.
         foreach (var keyword in new[] { "Make Transform", "TRS", "SRT" })
         {
@@ -51,16 +54,16 @@ internal static class MatrixNodeTests
         }
         for (var row = 0; row < 4; row++)
         {
-            var definition = GraphNodeDefinition.Core.Single(item => item.TypeName == $"CpuParticleDeltaRow{row}");
+            var definition = GraphNodeDefinition.Core.Single(item => item.TypeName == $"CpuParticleEmitterRuntimeDeltaRow{row}");
             Require(definition.IsInternalRuntime && !workspace.AvailableNodeDefinitions.Contains(definition) &&
                     GraphNodeDefinition.Find(definition.Kind) == definition &&
                     definition.TypeId == Guid.Parse($"7c7e1000-2521-4bdb-b8a0-2100000000{0x5c + row:x2}") &&
                     definition.OutputPorts!.Single().Id == "value",
-                "Legacy delta rows must remain registered but unavailable for creation.");
+                "The delta rows must be registered for the converter but not offered.");
             try
             {
                 workspace.CreateNode(definition.Kind);
-                throw new InvalidOperationException("A legacy delta row was created from the editor.");
+                throw new InvalidOperationException("A delta row was created from the editor.");
             }
             catch (ArgumentException) { }
             foreach (var identifier in new[] { definition.Kind.Value, definition.QualifiedName, definition.TypeId.ToString("D") })
@@ -70,15 +73,15 @@ internal static class MatrixNodeTests
                 try
                 {
                     create.GetAwaiter().GetResult();
-                    throw new InvalidOperationException("MCP created a legacy delta row.");
+                    throw new InvalidOperationException("MCP created a delta row.");
                 }
                 catch (ModelContextProtocol.McpException) { }
             }
         }
-        var list = LiberaFxMcpTools.ListNodeTypes(provider, query: "CpuParticleDeltaRow", limit: 100);
+        var list = LiberaFxMcpTools.ListNodeTypes(provider, query: "DeltaRow", limit: 100);
         Dispatcher.UIThread.RunJobs();
         using (var result = JsonDocument.Parse(list.GetAwaiter().GetResult()))
-            Require(result.RootElement.GetArrayLength() == 0, "MCP must not list legacy delta rows.");
+            Require(result.RootElement.GetArrayLength() == 0, "MCP must not list the delta rows.");
 
         var emitter = workspace.CreateNode(new("CpuParticleEmitterInput"));
         var point = workspace.CreateNode(new("TransformPoint"));
@@ -123,7 +126,7 @@ internal static class MatrixNodeTests
         var noEmitterPackage = SpawnableGroupPackage.Compile(workspace.CreateSnapshot());
         for (var row = 0; row < 4; row++)
         {
-            var definition = GraphNodeDefinition.Core.Single(item => item.TypeName == $"CpuParticleDeltaRow{row}");
+            var definition = GraphNodeDefinition.Core.Single(item => item.TypeName == $"CpuParticleEmitterRuntimeDeltaRow{row}");
             Require(noEmitterPackage.CpuPrograms.AsSpan().IndexOf(definition.TypeId.ToByteArray(bigEndian: true)) >= 0,
                 "The Matrix output must lower to all four native delta-row operations.");
         }
@@ -133,17 +136,7 @@ internal static class MatrixNodeTests
                 edge.SourcePortId == "deltaMatrix" && edge.TargetPortId == "matrix"),
             "Copy/paste must preserve the Delta Matrix connection.");
 
-        var oldRows = Enumerable.Range(0, 4).Select(row =>
-            Node($"CpuParticleDeltaRow{row}", $"Emitter Delta Row {row}")).ToArray();
-        var rowTarget = Node("MatrixCompose", "Legacy compose");
-        workspace.PasteSnapshot(new GraphSnapshot([.. oldRows, rowTarget],
-            oldRows.Select((row, index) =>
-                new GraphConnectionSnapshot(row.Id, rowTarget.Id, $"row{index}", "value")).ToArray()), 1300, 600);
-        Require(workspace.SelectedNodes.Count(node => node.Definition.TypeName.StartsWith("CpuParticleDeltaRow", StringComparison.Ordinal) &&
-                node.Description == LocalizationService.Shared.Get("Cpu.Help.LegacyDeltaRow")) == 4,
-            "All four retained legacy nodes must explain the replacement.");
-        var legacy = workspace.SelectedNodes.Single(node => node.Definition.TypeName == "CpuParticleDeltaRow0");
-        VerifyCpuEmitterLanguageSwitch(workspace, provider, workspace.GetNode(emitterId), workspace.GetNode(pointId), legacy);
+        VerifyCpuEmitterLanguageSwitch(workspace, provider, workspace.GetNode(emitterId), workspace.GetNode(pointId));
         var beforeSave = workspace.CreateSnapshot();
         GraphValidator.ValidateDocument(beforeSave);
         _ = SpawnableGroupPackage.Compile(beforeSave);
@@ -152,14 +145,11 @@ internal static class MatrixNodeTests
         stream.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
         Require(GraphSnapshot.ContentEquals(beforeSave, loaded.Graph),
-            "Nested legacy rows and named Matrix connections must survive project round-trip.");
+            "Named Matrix connections must survive project round-trip.");
         var restored = new GraphWorkspaceViewModel(new UndoRedoManager());
         restored.InitializeFromSnapshot(loaded.Graph);
         Require(restored.EnterGraph(restored.GetNode(system.Id)) && restored.EnterGraph(restored.GetNode(update.Id)),
             "The saved CPU Update graph must remain navigable.");
-        Require(restored.Nodes.Any(node => node.Definition.TypeName == "CpuParticleDeltaRow0" &&
-                node.Description == LocalizationService.Shared.Get("Cpu.Help.LegacyDeltaRow")),
-            "A loaded legacy row must show the replacement guidance.");
         _ = SpawnableGroupPackage.Compile(loaded.Graph);
         workspace.NavigateToGraph(0);
         var transform = workspace.CreateNode(new("Transform"));
@@ -169,7 +159,7 @@ internal static class MatrixNodeTests
     }
 
     private static void VerifyCpuEmitterLanguageSwitch(GraphWorkspaceViewModel workspace,
-        ActiveGraphProvider provider, GraphNodeViewModel emitter, GraphNodeViewModel point, GraphNodeViewModel legacy)
+        ActiveGraphProvider provider, GraphNodeViewModel emitter, GraphNodeViewModel point)
     {
         var text = LocalizationService.Shared;
         var previousLanguage = text.SelectedLanguage;
@@ -177,12 +167,11 @@ internal static class MatrixNodeTests
         var originalGraph = workspace.CreateSnapshot();
         var originalHistoryNode = workspace.History.CurrentNodeId;
         var view = new GraphNodeView { DataContext = emitter };
-        var legacyView = new GraphNodeView { DataContext = legacy };
         var window = new Window
         {
             Width = 900,
             Height = 600,
-            Content = new StackPanel { Children = { view, legacyView } }
+            Content = new StackPanel { Children = { view } }
         };
         var outputRefreshed = false;
         emitter.PropertyChanged += (_, e) => outputRefreshed |= e.PropertyName == nameof(emitter.OutputPorts);
@@ -199,16 +188,10 @@ internal static class MatrixNodeTests
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();
                 var expectedDelta = nodeLanguage == "ja" ? "差分行列" : "Delta Matrix";
-                var expectedLegacy = nodeLanguage == "ja" ? "Emitter 差分行 0（旧）" : "Emitter Delta Row 0 (Legacy)";
                 Require(emitter.OutputPorts.Single(port => port.Id == "deltaMatrix").Name == expectedDelta &&
                         view.GetVisualDescendants().OfType<TextBlock>().Any(block =>
-                            block.IsEffectivelyVisible && block.Text == expectedDelta) &&
-                        legacy.DisplayName == expectedLegacy &&
-                        legacyView.GetVisualDescendants().OfType<TextBlock>().Any(block =>
-                            block.IsEffectivelyVisible && block.Text == expectedLegacy) &&
-                        legacy.HeaderHelp.Contains(uiLanguage == "ja" ? "Emitter 入力 → 差分行列" : "Emitter Input → Delta Matrix",
-                            StringComparison.Ordinal),
-                    "The rendered Matrix output and legacy guidance must follow their respective language settings.");
+                            block.IsEffectivelyVisible && block.Text == expectedDelta),
+                    "The rendered Matrix output must follow the node language.");
 
                 var emitterPorts = LiberaFxMcpTools.DescribeNodePorts(provider, emitter.Id.ToString("D"));
                 var pointPorts = LiberaFxMcpTools.DescribeNodePorts(provider, point.Id.ToString("D"));

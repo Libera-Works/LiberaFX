@@ -39,6 +39,7 @@ Scripts of step 5 for the next release: none. Projects saved with a preview vers
 
 Notes the next release must carry (#357, one Noise card; remove this list once released):
 - **The old noise nodes are gone:** Value Noise, Gradient Noise, Cellular, Cell Edges, Fractal, Ridged and Curl. Noise and Curl Noise take their place. A Texture or Material that has one of them does not compile; the message names the node. Such graphs must be made again: there is no converter.
+- **Emitter Burst and the four Emitter Delta Row nodes are gone** (#361). Use Emission Burst, and Emitter Input → Delta Matrix with Break Matrix for single rows. A project that still has one opens and shows it as an unknown node; it converts once that node is replaced. Exported packages play as before. No bundled sample or module used them.
 - A noise now always tiles, so a small Scale repeats. For a coarse noise use Scale 16 behind a Transform UV of 0.1 to 0.2.
 - The bundled samples with a noise look a little different.
 

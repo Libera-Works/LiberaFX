@@ -81,7 +81,6 @@ public sealed partial class VfxProgram
         graph = RibbonRendererCompiler.BindDrawMatrices(DirectDrawSchema.Lower(OwnerMatrixLowering.Lower(graph)));
         ValidateForCompilation(graph);
         graph = RerouteLowering.Lower(graph);
-        graph = CpuParticleCompilation.LowerEmitters(graph);
         graph = TimeOutputLowering.Lower(graph);
         // Strip terminal observers before lowering; never run reachability pruning.
         if (options?.IncludePreviewDebugDraw != true) graph = PreviewDebugDraw.Strip(graph);

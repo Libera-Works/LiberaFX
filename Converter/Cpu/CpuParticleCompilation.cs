@@ -19,38 +19,6 @@ public static partial class CpuParticleCompilation
     private static readonly Guid MetaballDrawTypeId = new("7c7e1000-2521-4bdb-b8a0-210000000081");
     private static readonly Guid DecalDrawTypeId = new("7c7e1000-2521-4bdb-b8a0-210000000082");
 
-    public static GraphSnapshot LowerEmitters(GraphSnapshot graph)
-    {
-        var counters = new Dictionary<Guid, Guid>();
-        var nodes = new List<GraphNodeSnapshot>();
-        foreach (var original in graph.Nodes)
-        {
-            var node = original with { ChildGraph = original.ChildGraph is { } child ? LowerEmitters(child) : null };
-            if (CpuParticleSchema.Name(node.Kind) != "EmitterBurst")
-            {
-                nodes.Add(node);
-                continue;
-            }
-            var count = Parameter(node, "count").GetDouble();
-            if (!double.IsFinite(count) || count < 0 || count > uint.MaxValue || Math.Truncate(count) != count)
-            {
-                throw new InvalidDataException("Emitter Burst count must be an exact nonnegative UInt32.");
-            }
-            var id = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.Burst.v1:{node.Id:D}")).AsSpan(0, 16), true);
-            counters.Add(node.Id, id);
-            nodes.Add(new(id, new(GraphLogicalSchema.SignalToNumberTypeId.ToString("D")), node.Name + " counter",
-                node.X, node.Y, "Float", GraphPortCategory.Parameter, Parameters:
-                [new("mode", $"enum:{GraphLogicalSchema.SignalToNumberModeTypeId:D}", JsonSerializer.SerializeToElement(2))]));
-            nodes.Add(node with { Kind = GraphNodeKind.Multiply, Parameters =
-                [new("a", "float", JsonSerializer.SerializeToElement(0d)), new("b", "float", JsonSerializer.SerializeToElement(count))] });
-        }
-        return graph with { Nodes = nodes, Connections = graph.Connections.Select(edge => edge with
-        {
-            TargetNodeId = counters.GetValueOrDefault(edge.TargetNodeId, edge.TargetNodeId),
-            TargetPortId = counters.ContainsKey(edge.TargetNodeId) ? "signal" : edge.TargetPortId,
-            SourcePortId = counters.ContainsKey(edge.SourceNodeId) ? null : edge.SourcePortId
-        }).Concat(counters.Select(pair => new GraphConnectionSnapshot(pair.Value, pair.Key, "a", "value"))).ToArray() };
-    }
     private sealed record Io(byte Kind, int Width, Guid NodeId, Guid RootId, int Component);
     public static bool Contains(GraphSnapshot graph) => graph.Nodes.Any(node => CpuParticleSchema.IsContainer(node.Kind) ||
         node.ChildGraph is { } child && !CpuParticleSchema.HasChild(node.Kind) && Contains(child));

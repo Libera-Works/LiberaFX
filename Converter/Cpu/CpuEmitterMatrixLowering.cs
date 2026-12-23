@@ -149,7 +149,7 @@ internal static class CpuEmitterMatrixLowering
                                 for (var row = 0; row < 4; row++)
                                 {
                                     var rowNodeId = Id(emitterInput.Id, $"emitter-in-delta-row{row}");
-                                    nodes.Add(Node($"CpuParticleDeltaRow{row}", rowNodeId));
+                                    nodes.Add(Node($"CpuParticleEmitterRuntimeDeltaRow{row}", rowNodeId));
                                     edges.Add(new(rowNodeId, replacementId, $"row{row}", "value"));
                                 }
                                 break;

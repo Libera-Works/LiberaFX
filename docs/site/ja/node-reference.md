@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 491 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 486 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -52,8 +52,8 @@ title: 標準ノード図鑑
 - [描画とパーティクル](#category-visuals)
   - [描画 (11)](#family-14)
   - [リボン (2)](#family-group-ribbon)
-  - [Emitter (11)](#family-group-emitters)
-  - [CPU パーティクル (65)](#family-group-cpu-particles)
+  - [Emitter (10)](#family-group-emitters)
+  - [CPU パーティクル (61)](#family-group-cpu-particles)
   - [GPU (8)](#family-2)
 - [オーサリングとプレビュー](#category-tools)
   - [ユーティリティー (1)](#family-17)
@@ -3095,17 +3095,6 @@ title: 標準ノード図鑑
   - オフセット `offset` (`vector3`): `[0, 0, 0]`
   - エミッターに従う `followEmitter` (`bool`): `true`
 
-<span id="node-emitterburst"></span>
-#### バースト Emitter
-
-`EmitterBurst` — Signal が届くたびに固定の生成数を累積出力へ加算する旧ノードです。Emission 内の Spawn requests に出力を加算します。個数を外部接続したい場合は Emission の Burst ノードを使ってください。
-
-- **入力:** Emit `trigger`: `Signal`
-- **出力:** Emitted total `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
-- **設定と既定値:**
-  - Particles per arrival `count` (`float`): `10`
-
 <span id="node-emitterrate"></span>
 #### 連続放出 Emitter
 
@@ -3354,42 +3343,6 @@ title: 標準ノード図鑑
 - **入力:** なし
 - **出力:** Delta Position `value`: `FloatX3`
 - **使える場所:** CPU ステージ
-
-<span id="node-cpuparticledeltarow0"></span>
-#### Emitter 差分行 0（旧）
-
-`CpuParticleDeltaRow0` — 既存グラフのために残された旧 Emitter 差分行です。新しい接続には「Emitter 入力 → 差分行列」を使います。各行が必要な場合は「行列を行に分解」へ接続し、対応する Row 出力を使ってください。既存の接続は自動では変更されません。
-
-- **入力:** なし
-- **出力:** Row 0 `value`: `FloatX4`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
-
-<span id="node-cpuparticledeltarow1"></span>
-#### Emitter 差分行 1（旧）
-
-`CpuParticleDeltaRow1` — 既存グラフのために残された旧 Emitter 差分行です。新しい接続には「Emitter 入力 → 差分行列」を使います。各行が必要な場合は「行列を行に分解」へ接続し、対応する Row 出力を使ってください。既存の接続は自動では変更されません。
-
-- **入力:** なし
-- **出力:** Row 1 `value`: `FloatX4`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
-
-<span id="node-cpuparticledeltarow2"></span>
-#### Emitter 差分行 2（旧）
-
-`CpuParticleDeltaRow2` — 既存グラフのために残された旧 Emitter 差分行です。新しい接続には「Emitter 入力 → 差分行列」を使います。各行が必要な場合は「行列を行に分解」へ接続し、対応する Row 出力を使ってください。既存の接続は自動では変更されません。
-
-- **入力:** なし
-- **出力:** Row 2 `value`: `FloatX4`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
-
-<span id="node-cpuparticledeltarow3"></span>
-#### Emitter 差分行 3（旧）
-
-`CpuParticleDeltaRow3` — 既存グラフのために残された旧 Emitter 差分行です。新しい接続には「Emitter 入力 → 差分行列」を使います。各行が必要な場合は「行列を行に分解」へ接続し、対応する Row 出力を使ってください。既存の接続は自動では変更されません。
-
-- **入力:** なし
-- **出力:** Row 3 `value`: `FloatX4`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 
 <span id="node-cpuparticleemitevent"></span>
 #### イベントを発行

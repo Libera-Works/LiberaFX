@@ -375,7 +375,6 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             options = (options ?? VfxCompileOptions.Distribution) with { UsePreviewValues = true };
         VfxProgram.ValidateForCompilation(graph);
         GraphTypeDiagnostics.Validate(graph);
-        graph = CpuParticleCompilation.LowerEmitters(graph);
         graph = ParticleMaterialCompilation.Bind(graph);
         var templates = new List<SpawnableTemplate>();
         var destroyRoutes = new List<SpawnableDestroyRoute>();

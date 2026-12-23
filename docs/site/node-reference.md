@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 491 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 486 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -52,8 +52,8 @@ This reference covers 491 built-in authoring definitions. Some typed variants ar
 - [Rendering and particles](#category-visuals)
   - [Rendering (11)](#family-14)
   - [Ribbon (2)](#family-group-ribbon)
-  - [Emitters (11)](#family-group-emitters)
-  - [CPU Particles (65)](#family-group-cpu-particles)
+  - [Emitters (10)](#family-group-emitters)
+  - [CPU Particles (61)](#family-group-cpu-particles)
   - [GPU (8)](#family-2)
 - [Authoring and preview](#category-tools)
   - [Utilities (1)](#family-17)
@@ -3095,17 +3095,6 @@ This reference covers 491 built-in authoring definitions. Some typed variants ar
   - Offset `offset` (`vector3`): `[0, 0, 0]`
   - Follow emitter `followEmitter` (`bool`): `true`
 
-<span id="node-emitterburst"></span>
-#### Emitter Burst
-
-`EmitterBurst` — Each incoming Signal adds a fixed particle count to this legacy node's cumulative output. Add the output to Spawn requests inside Emission. Use the Emission Burst node for a dynamically connected Count.
-
-- **Inputs:** Emit `trigger`: `Signal`
-- **Outputs:** Emitted total `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
-- **Settings and defaults:**
-  - Particles per arrival `count` (`float`): `10`
-
 <span id="node-emitterrate"></span>
 #### Emitter Rate
 
@@ -3354,42 +3343,6 @@ This reference covers 491 built-in authoring definitions. Some typed variants ar
 - **Inputs:** None
 - **Outputs:** Delta Position `value`: `FloatX3`
 - **Usable in:** CPU stage
-
-<span id="node-cpuparticledeltarow0"></span>
-#### Emitter Delta Row 0 (Legacy)
-
-`CpuParticleDeltaRow0` — Legacy emitter delta row, retained for existing graphs. For new wiring, use Emitter Input → Delta Matrix. If individual rows are needed, connect it to Break Matrix and use the matching Row output. Existing connections are not changed automatically.
-
-- **Inputs:** None
-- **Outputs:** Row 0 `value`: `FloatX4`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
-
-<span id="node-cpuparticledeltarow1"></span>
-#### Emitter Delta Row 1 (Legacy)
-
-`CpuParticleDeltaRow1` — Legacy emitter delta row, retained for existing graphs. For new wiring, use Emitter Input → Delta Matrix. If individual rows are needed, connect it to Break Matrix and use the matching Row output. Existing connections are not changed automatically.
-
-- **Inputs:** None
-- **Outputs:** Row 1 `value`: `FloatX4`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
-
-<span id="node-cpuparticledeltarow2"></span>
-#### Emitter Delta Row 2 (Legacy)
-
-`CpuParticleDeltaRow2` — Legacy emitter delta row, retained for existing graphs. For new wiring, use Emitter Input → Delta Matrix. If individual rows are needed, connect it to Break Matrix and use the matching Row output. Existing connections are not changed automatically.
-
-- **Inputs:** None
-- **Outputs:** Row 2 `value`: `FloatX4`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
-
-<span id="node-cpuparticledeltarow3"></span>
-#### Emitter Delta Row 3 (Legacy)
-
-`CpuParticleDeltaRow3` — Legacy emitter delta row, retained for existing graphs. For new wiring, use Emitter Input → Delta Matrix. If individual rows are needed, connect it to Break Matrix and use the matching Row output. Existing connections are not changed automatically.
-
-- **Inputs:** None
-- **Outputs:** Row 3 `value`: `FloatX4`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 
 <span id="node-cpuparticleemitevent"></span>
 #### Emit Event

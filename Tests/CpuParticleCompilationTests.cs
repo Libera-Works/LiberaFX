@@ -663,12 +663,6 @@ public static partial class CpuParticleCompilationTests
         var legacy = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(new([Node("Float")], [])));
         Require(BinaryPrimitives.ReadUInt16LittleEndian(legacy.AsSpan(4)) == LiberaFx.Models.FormatVersions.SpawnablePackageBinary, "Non-CPU packages must use the canonical envelope.");
 
-        var burst = Node("EmitterBurst", Parameter("count", "float", 4d));
-        var trigger = Node("Signal");
-        var burstProgram = VfxProgram.Compile(new([trigger, burst], [new(trigger.Id, burst.Id, "trigger")]));
-        Require(burstProgram.CustomInstructions.Any(item => item.TypeId == GraphLogicalSchema.SignalToNumberTypeId),
-            "Burst must lower to real CPU Signal counting, not a catalog-only trigger.");
-
         var history = new UndoRedoManager();
         var workspace = new GraphWorkspaceViewModel(history);
         var cpuDefinition = Definition("CpuParticle");

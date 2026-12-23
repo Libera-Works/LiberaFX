@@ -28,7 +28,7 @@ public static class CpuParticleNodeCatalog
             ("034", "CpuParticleInputVector4"), ("035", "CpuParticleOutputVector4"),
             ("036", "CpuParticleInputSignal"), ("037", "CpuParticleOutputSignal"),
             ("038", "CpuParticleInputBool"), ("039", "CpuParticleOutputBool"),
-            ("040", "EmitterRate"), ("041", "EmitterBurst"),
+            ("040", "EmitterRate"), // 041 was the Emitter Burst: the number is not given to another node.
             // The formulas that Emit from Shape lowers to for a bare Box, Sphere and Circle (#192).
             ("042", "CpuParticleEmitterRuntimeBox"),
             ("043", "CpuParticleEmitterRuntimeSphere"), ("044", "CpuParticleEmitterRuntimeCircle"),
@@ -36,8 +36,8 @@ public static class CpuParticleNodeCatalog
             ("052", "CpuParticleReadById"), ("053", "CpuParticleIntegrateMotion"),
             ("054", "CpuParticleEmitterInput"),
             // 05b was the CPU Particle Burst (now the Emission stage): the number is not given to another node.
-            ("05c", "CpuParticleDeltaRow0"), ("05d", "CpuParticleDeltaRow1"),
-            ("05e", "CpuParticleDeltaRow2"), ("05f", "CpuParticleDeltaRow3"),
+            ("05c", "CpuParticleEmitterRuntimeDeltaRow0"), ("05d", "CpuParticleEmitterRuntimeDeltaRow1"), // what Delta Matrix lowers to
+            ("05e", "CpuParticleEmitterRuntimeDeltaRow2"), ("05f", "CpuParticleEmitterRuntimeDeltaRow3"),
             ("060", "CpuParticleDeltaPosition"),
             ("063", "CpuParticleInputMaterial"), ("073", "CpuParticleInputModel"),
             ("066", "CpuParticleNeighbors"), ("067", "CpuParticleNeighborScalar"), ("068", "CpuParticleNeighborVec3"), ("069", "CpuParticleNeighborBool"), ("06a", "CpuParticleReadByIdBool"),
