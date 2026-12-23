@@ -21,6 +21,7 @@ title: エンジンごとの違い
 | [描画ビュー](render-graph.md#render-view)：各スコープは、そのビューを描くカメラにだけ描かれる | △ | △ | △ |
 | [広いワールド](large-worlds.md)：ワールド原点から遠い場所での、倍精度・カメラ相対の描画 | ✓ | △ | △ |
 | AI アシスタント用の[プレビューの絵](mcp-guide.md)（`libera_preview_pictures`） | ✗\* | ✗\* | ✓ |
+| [View Place](view-place.md)：画面上の四角い場所に映すエフェクト（UI・2D ゲーム用） | ✗\* | ✗\* | ✓ |
 | [流体を絵に書き出す](mcp-guide.md)：流体カードの **絵に書き出す…**、`libera_fluid_pictures` | ✗\* | ✗\* | ✓ |
 | [水のしぶき](point-sets.md#spray-of-water)：Fluid 3D の水面から作るイベントの点（実験的、第 1 段階） | ✗\* | ✗\* | ✓ |
 | [品質とLOD](quality-lod.md)：カメラごとに自分のLOD帯で描画 | △ | △ | △ |

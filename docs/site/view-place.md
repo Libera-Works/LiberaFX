@@ -25,7 +25,7 @@ A **View Place** is a rectangle of the screen that shows effects: a glow on a bu
 ```gdscript
 var place := LiberaFxViewPlace.add_view_place(button, "Button", Vector2.ZERO, button.size)
 place.margin = 40
-var glow := place.add_effect(preload("res://fx/button_glow.lvfxp"))
+var glow := place.add_effect(preload("res://fx/button_glow.lfxp"))
 button.pressed.connect(func(): glow.send_signal("Pressed"))
 ```
 

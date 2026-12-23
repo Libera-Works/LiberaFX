@@ -276,7 +276,6 @@ CPU と GPU のパーティクルは同じ値を読みます。Local Field は�
 - `FieldParticleVortex.lfxproj`：**Spin** が青い **Swarm** を +Y のまわりに回します。**Stream** は Swarm の速度の Particle Field で、オレンジの **Dust** は Stream だけを読むので、近くの火の粉といっしょに回り、火の粉が通らないところでは止まったままです。
 - `FieldParentExplosion.lfxproj`：ルートの **Blast** の火の粉から作る Local の Particle Field **Wake** を、Spawnable Group の **Debris** が読みます。親の爆発の火の粉が通ったところだけ、がれきが外へ押し流されます。
 - `FieldNoiseSphere.lfxproj`：**Swirl** = (**Noise** × **Bounds**) + **Bounds**。半径 3.5 m の Primitive の球の中だけでカール ノイズが渦を巻き、外へ出た粒は引き戻されます。
-- `FieldSdfCrawl.lfxproj`：**Surface** = **Stick** + **Crawl**。1 つの SDF Shape のトーラスに 2 つの SDF Field を作り、吸着で砂ぼこりを輪のすぐ外に保ち、流れで表面をはわせます。
 - `FieldVortexPuff.lfxproj`：**Jet** × **Nozzle**（0.4 秒だけの球）が Fluid の Simulation Field **Air** を押し、煙が渦の輪になって +X へ進みます。
 - `FieldSmokeSwirl.lfxproj`：**Flow** = **Pull** + **Swirl** + **Curl** + **Push**。トゥーンの煙が穴へ渦を巻き、2.5 秒に、真ん中から広がる輪の Push が吹き払います（[作り方](#smoke-swirl)）。
 - `FieldWebLines.lfxproj`：CpuPointSetTopology のトポロジー **Web** から作る Derived Field **Pull** が、砂ぼこりをクモの巣の線に集めます。

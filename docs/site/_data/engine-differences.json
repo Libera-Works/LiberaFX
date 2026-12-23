@@ -65,6 +65,13 @@
       "Godot": {"is": "yes", "check": "godot:preview_pictures_smoke"}
     },
     {
+      "en": "[View Place](view-place.md): effects in a rectangle of the screen, for UI and 2D games",
+      "ja": "[View Place](view-place.md)：画面上の四角い場所に映すエフェクト（UI・2D ゲーム用）",
+      "Unreal": {"is": "no", "from": "code"},
+      "Unity": {"is": "no", "from": "code"},
+      "Godot": {"is": "yes", "check": "godot:view_place_smoke"}
+    },
+    {
       "en": "[A fluid written as pictures](mcp-guide.md): **Write pictures…** on a fluid card, `libera_fluid_pictures`",
       "ja": "[流体を絵に書き出す](mcp-guide.md)：流体カードの **絵に書き出す…**、`libera_fluid_pictures`",
       "Unreal": {"is": "no", "from": "code"},

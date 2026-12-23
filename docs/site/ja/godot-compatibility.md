@@ -1,3 +1,7 @@
+---
+title: Godot の Compatibility レンダラーで再生できるもの
+---
+
 # Godot の Compatibility レンダラーで再生できるもの
 
 Forward+ と Mobile では、どのエフェクトも再生できます。**Compatibility** は OpenGL で描画し、コンピュートシェーダーがないため、エフェクトの一部が動きません。

@@ -1,3 +1,7 @@
+---
+title: "What plays in Godot's Compatibility renderer"
+---
+
 # What plays in Godot's Compatibility renderer
 
 Forward+ and Mobile play every effect. **Compatibility** draws with OpenGL and has no compute shaders, so some parts of an

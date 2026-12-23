@@ -8,7 +8,8 @@ Open `Assets/Samples/Fireworks.lfxproj` to follow two rockets and their bursts.
 Learn **On Start, Sequence, Delay, Spawnable Group and Life Time**.
 Try [the fountain](first-fountain.md) first if you are new to particles.
 
-The sample needs no engine and no imported assets: it plays in the editor's preview.
+You can read the graph without an engine, and the sample needs no imported assets. The editor draws no particles itself: to see the
+fireworks, [connect an engine](production-workflow.md) and open its preview.
 
 ## 1. Follow the two Signals
 

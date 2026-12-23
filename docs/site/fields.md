@@ -267,7 +267,6 @@ The **World Topology** card builds points and lines from what a World Field coll
 - `FieldParticleVortex.lfxproj`: **Spin** turns the blue **Swarm** around +Y; **Stream** is a Particle Field of the Swarm's velocity, and the orange **Dust** reads only Stream, so it turns with the sparks near it and lies still where none pass.
 - `FieldParentExplosion.lfxproj`: **Wake**, a Local Particle Field of the root's **Blast** sparks, is read by the **Debris** of the Spawnable Group: the debris is swept out where the sparks of the parent's explosion fly past.
 - `FieldNoiseSphere.lfxproj`: **Swirl** = (**Noise** × **Bounds**) + **Bounds**: curl noise only inside a 3.5 m Primitive sphere, which also pulls strays back.
-- `FieldSdfCrawl.lfxproj`: **Surface** = **Stick** + **Crawl**, two SDF Fields on one SDF Shape torus: Attract holds the dust just outside the ring and Flow slides it over the surface.
 - `FieldVortexPuff.lfxproj`: **Jet** × **Nozzle** (a sphere that lasts 0.4 s) pushes **Air**, a Fluid Simulation Field, so the smoke rolls up into a vortex ring that travels along +X.
 - `FieldSmokeSwirl.lfxproj`: **Flow** = **Pull** + **Swirl** + **Curl** + **Push**. Toon smoke turns into a hole, and at 2.5 s Push, a ring that grows from the middle, clears it away ([how it is made](#smoke-swirl)).
 - `FieldWebLines.lfxproj`: **Pull**, a Derived Field from the topology **Web** of CpuPointSetTopology, gathers the dust onto the web's lines.
