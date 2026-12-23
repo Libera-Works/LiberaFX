@@ -1,6 +1,18 @@
 # Interpolating the points of a line (#409)
 
-Status: design, 2026-12-23. Nothing is built yet. Written from the code of batch/15 at 4babe265c and from the branches of
+Status: design, 2026-12-23. Nothing is built yet.
+
+Decided by the coordinator on 2026-12-23, by the recommendations here, while the user was away. These are not the user's
+words, and the user can change them:
+
+1. Interpolate is a node of the Topology Graph; the new points are moved in the ribbon's Render Graph.
+2. The setting is Pieces per link, 2 to 64, default 4.
+3. Particles and Fields that follow the *moved* line: later, as an issue of its own.
+4. Lines keep today's uniform Catmull-Rom.
+
+**Open, for the user only:** whether the frozen copy of GpuRibbonDust in `Tests/PastAssets` is converted (section 10). Until
+then that folder is not touched, and Smoothing leaves the rules in a last commit of its own.
+ Written from the code of batch/15 at 4babe265c and from the branches of
 #408 (a043af984) and #277 (not committed yet). Nothing was run for it: costs are counted from the code, not measured.
 
 ## 1. The answer
