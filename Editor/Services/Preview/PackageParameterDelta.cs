@@ -29,8 +29,8 @@ internal static class PackageParameterDelta
         payload = null;
         try
         {
-            previous = GroupExposedItems.Materialize(FixedChoiceLowering.Lower(previous)); // #360: another choice is another program
-            current = GroupExposedItems.Materialize(FixedChoiceLowering.Lower(current));
+            previous = GroupExposedItems.Materialize(FixedChoiceLowering.Lower(Gpu.GpuKernelGroups.Expand(previous))); // #360: another choice is another program
+            current = GroupExposedItems.Materialize(FixedChoiceLowering.Lower(Gpu.GpuKernelGroups.Expand(current)));
         }
         catch (InvalidDataException)
         {

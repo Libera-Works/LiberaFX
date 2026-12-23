@@ -12,7 +12,7 @@ namespace LiberaFx.Services.Gpu;
 /// kernel (GpuGroupCards) holds the wires. Before anything else reads a program, <see cref="Expand(GraphSnapshot)"/> puts the operators of
 /// the group in the place of its card, with the translations of the GPU Render Graph.
 /// </summary>
-public static class GpuKernelGroups
+public static partial class GpuKernelGroups
 {
     private static readonly IReadOnlyDictionary<Guid, NodePlace> None = new Dictionary<Guid, NodePlace>();
 
@@ -45,6 +45,8 @@ public static class GpuKernelGroups
         "Float" => GpuType.Float, "FloatX2" => GpuType.Float2, "FloatX3" => GpuType.Float3, "FloatX4" or "Color" => GpuType.Float4, "Bool" => GpuType.Bool, _ => null
     };
 
+    private static bool Fits(GpuType source, GpuType pin) => source == pin || source == GpuType.Float && pin is GpuType.Float2 or GpuType.Float3 or GpuType.Float4;
+
     public static GraphSnapshot Expand(GraphSnapshot graph)
     {
         GraphNodeSnapshot[]? changed = null;
@@ -64,35 +66,43 @@ public static class GpuKernelGroups
         if (particle.Kind != GpuParticleEditorService.Kind) return particle;
         var state = GpuParticleEditorService.ReadState(particle);
         if (!GpuGroupCards.HasAny(state.Program)) return particle;
-        var program = Expand(particle, state.Program);
-        return GpuParticleEditorService.WithState(particle, state with { Program = program }) with { ChildGraph = WithoutGroups(particle) };
+        try { return GpuParticleEditorService.WithState(particle, Expand(state, particle.ChildGraph)) with { ChildGraph = WithoutGroups(particle) }; }
+        catch (InvalidDataException error) when (!NodeAvailability.TryGetNode(error, out _, out _)) { throw new InvalidDataException($"'{particle.Name}': {error.Message}", error); }
     }
 
-    private static GpuProgram Expand(GraphNodeSnapshot particle, GpuProgram program)
+    /// <summary>The state with the operators of the groups in <paramref name="child"/>, the graph of its GPU Particle, instead of their cards.</summary>
+    public static GpuEditorState Expand(GpuEditorState state, GraphSnapshot? child) =>
+        state.IsFluid || !GpuGroupCards.HasAny(state.Program) ? state : state with { Program = Expand(child, state.Program) };
+
+    /// <summary>What is wrong with the groups in the kernels, each at its card.</summary>
+    public static IReadOnlyList<GpuDiagnostic> Problems(GpuEditorState state, GraphSnapshot? child)
+    {
+        if (state.IsFluid || !GpuGroupCards.HasAny(state.Program) || GpuCompiler.Validate(state.Program).Any(problem => problem.Code == "Group")) return [];
+        var problems = new List<GpuDiagnostic>();
+        foreach (var kernel in state.Program.Kernels)
+            foreach (var (card, id) in GpuGroupCards.Cards(kernel))
+            {
+                try { _ = Nodes(child, kernel, card, id, Types(kernel), new Dictionary<string, string>(StringComparer.Ordinal)); }
+                catch (Exception error) when (error is InvalidDataException or GpuValidationException) { problems.Add(new("Group", error.Message, kernel.Id, card.Id)); }
+            }
+        return problems;
+    }
+
+    private static GpuProgram Expand(GraphSnapshot? child, GpuProgram program)
     {
         var problems = GpuCompiler.Validate(program).Where(problem => problem.Code == "Group").ToArray();
         if (problems.Length > 0) throw new GpuValidationException(problems);
-        return program with { Kernels = program.Kernels.Select(kernel => GpuGroupCards.HasAny(kernel) ? Expand(particle, kernel) : kernel).ToList() };
+        return program with { Kernels = program.Kernels.Select(kernel => GpuGroupCards.HasAny(kernel) ? Expand(child, kernel) : kernel).ToList() };
     }
 
-    private static KernelGraph Expand(GraphNodeSnapshot particle, KernelGraph kernel)
+    private static Dictionary<string, GpuType> Types(KernelGraph kernel) => kernel.Nodes.ToDictionary(node => node.Id, node => node.Type, StringComparer.Ordinal);
+
+    private static KernelGraph Expand(GraphSnapshot? child, KernelGraph kernel)
     {
-        var types = kernel.Nodes.ToDictionary(node => node.Id, node => node.Type, StringComparer.Ordinal);
+        var types = Types(kernel);
         var nodes = kernel.Nodes.Where(node => !GpuGroupCards.Is(node.Op)).ToList();
         var results = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var (card, id) in GpuGroupCards.Cards(kernel))
-        {
-            var used = kernel.Nodes.Where(node => node.Op == GpuOp.GroupOutput && node.Inputs[0] == card.Id &&
-                (kernel.Nodes.Any(reader => reader.Inputs.Contains(node.Id)) || kernel.Writes.Any(write => write.Value == node.Id))).ToArray();
-            var group = particle.ChildGraph?.Nodes.FirstOrDefault(node => node.Id == id && IsGroup(node)) ??
-                throw new InvalidDataException($"A card in the kernel '{kernel.Id}' of '{particle.Name}' shows a Graph Group that is gone. Delete the card.");
-            if (used.Length == 0) continue;
-            try { nodes.AddRange(Expand(group, card, used, types, Place(kernel), results)); }
-            catch (InvalidDataException error) when (!NodeAvailability.TryGetNode(error, out _, out _))
-            {
-                throw new InvalidDataException($"Graph Group '{group.Name}' in the kernel '{kernel.Id}' of '{particle.Name}': {error.Message}", error);
-            }
-        }
+        foreach (var (card, id) in GpuGroupCards.Cards(kernel)) nodes.AddRange(Nodes(child, kernel, card, id, types, results));
         // An output pin of one group can feed another group.
         string Follow(string id) { while (results.TryGetValue(id, out var next)) id = next; return id; }
         return kernel with
@@ -101,6 +111,22 @@ public static class GpuKernelGroups
             Writes = kernel.Writes.Select(write => results.ContainsKey(write.Value) ? write with { Value = Follow(write.Value) } : write).ToList()
         };
     }
+
+    /// <summary>The operators for one card; <paramref name="results"/> gets the one that has the value of each output pin.</summary>
+    private static IReadOnlyList<GpuNode> Nodes(GraphSnapshot? child, KernelGraph kernel, GpuNode card, Guid id, IReadOnlyDictionary<string, GpuType> types, Dictionary<string, string> results)
+    {
+        var used = kernel.Nodes.Where(node => node.Op == GpuOp.GroupOutput && node.Inputs[0] == card.Id && IsRead(kernel, node.Id)).ToArray();
+        var group = child?.Nodes.FirstOrDefault(node => node.Id == id && IsGroup(node)) ??
+            throw new InvalidDataException($"A card in the kernel '{kernel.Id}' shows a Graph Group that is gone. Delete the card.");
+        if (used.Length == 0) return [];
+        try { return Expand(group, card, used, types, Place(kernel), results); }
+        catch (InvalidDataException error) when (!NodeAvailability.TryGetNode(error, out _, out _))
+        {
+            throw new InvalidDataException($"Graph Group '{group.Name}' in the kernel '{kernel.Id}': {error.Message}", error);
+        }
+    }
+
+    private static bool IsRead(KernelGraph kernel, string id) => kernel.Nodes.Any(reader => reader.Inputs.Contains(id)) || kernel.Writes.Any(write => write.Value == id);
 
     private static IReadOnlyList<GpuNode> Expand(GraphNodeSnapshot group, GpuNode card, GpuNode[] used,
         IReadOnlyDictionary<string, GpuType> types, NodePlace place, Dictionary<string, string> results)
@@ -118,7 +144,7 @@ public static class GpuKernelGroups
             if (card.Inputs[index] is not { Length: > 0 } wire) continue;
             if (!inputs.TryGetValue(card.GroupPins![index], out var port)) throw new InvalidDataException("a wire goes to an input pin that is gone.");
             var type = types[wire];
-            if (type != Type(port.PortType) && !(type == GpuType.Float && Type(port.PortType) is GpuType.Float2 or GpuType.Float3 or GpuType.Float4))
+            if (!Fits(type, Type(port.PortType)!.Value))
                 throw new InvalidDataException($"the pin '{port.Name}' takes {Type(port.PortType)}, not {type}.");
             var stand = Value(port.PortType!, group.Id, "in:" + port.Id);
             nodes.Add(stand);
@@ -163,5 +189,52 @@ public static class GpuKernelGroups
         return new GraphNodeSnapshot(new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.GpuKernelGroup.v1:{group:D}:{role}")).AsSpan(0, 16), true),
             definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
             Parameters: definition.Parameters.Where(item => item.Id == "value").Select(item => new NodeParameterSnapshot(item.Id, item.Type, item.DefaultValue.Clone())).ToArray());
+    }
+
+    /// <summary>
+    /// The program with every pin that the groups have now: a card has all its inputs, and each output is a Group Output. A pin that is
+    /// gone stays while a wire uses it, so the wire is not lost without a word.
+    /// </summary>
+    public static GpuEditorState WithPins(GpuEditorState state, GraphSnapshot? child) => state.IsFluid || !GpuGroupCards.HasAny(state.Program) ? state :
+        state with { Program = state.Program with { Kernels = state.Program.Kernels.Select(kernel => GpuGroupCards.HasAny(kernel) ? WithPins(kernel, child) : kernel).ToList() } };
+
+    private static KernelGraph WithPins(KernelGraph kernel, GraphSnapshot? child)
+    {
+        var cards = GpuGroupCards.Cards(kernel).ToDictionary(item => item.Card.Id, item => (item.Card, Group: child?.Nodes.FirstOrDefault(node => node.Id == item.Group && IsGroup(node))), StringComparer.Ordinal);
+        var nodes = new List<GpuNode>();
+        foreach (var node in kernel.Nodes)
+        {
+            if (node.Op == GpuOp.GroupOutput && cards.ContainsKey(node.Inputs.FirstOrDefault() ?? "")) continue; // after its card
+            if (!cards.TryGetValue(node.Id, out var item)) { nodes.Add(node); continue; }
+            var wires = (node.GroupPins ?? []).Zip(node.Inputs).ToDictionary(pair => pair.First, pair => pair.Second, StringComparer.Ordinal);
+            var outputs = kernel.Nodes.Where(one => one.Op == GpuOp.GroupOutput && one.Inputs.FirstOrDefault() == node.Id).ToArray();
+            if (item.Group is not { } group) { nodes.Add(node); nodes.AddRange(outputs); continue; }
+            var pins = Inputs(group).Select(port => port.Id).ToList();
+            pins.AddRange(wires.Where(wire => wire.Value.Length > 0 && !pins.Contains(wire.Key)).Select(wire => wire.Key).ToArray());
+            nodes.Add(node with { GroupPins = pins, Inputs = pins.Select(pin => wires.GetValueOrDefault(pin, "")).ToList() });
+            var ports = Outputs(group);
+            nodes.AddRange(ports.Select(port => (outputs.FirstOrDefault(one => one.Attribute == port.Id) ??
+                new GpuNode { Id = node.Id + "." + port.Id, Op = GpuOp.GroupOutput, Attribute = port.Id, Inputs = [node.Id] }) with { Type = Type(port.PortType)!.Value }));
+            nodes.AddRange(outputs.Where(one => ports.All(port => port.Id != one.Attribute) && IsRead(kernel, one.Id)));
+        }
+        return kernel with { Nodes = nodes };
+    }
+
+    /// <summary>The graph of a GPU Particle without the groups that no card shows any more.</summary>
+    internal static GraphSnapshot Synchronize(GraphSnapshot child, GpuProgram program)
+    {
+        if (!child.Nodes.Any(IsGroup)) return child;
+        var shown = program.Kernels.SelectMany(GpuGroupCards.Cards).Select(item => item.Group).ToHashSet();
+        return child.Nodes.All(node => !IsGroup(node) || shown.Contains(node.Id)) ? child : child with { Nodes = child.Nodes.Where(node => !IsGroup(node) || shown.Contains(node.Id)).ToArray() };
+    }
+
+    /// <summary>The program of a copied GPU Particle: the cards show the copied groups, by the copied pins.</summary>
+    internal static GpuProgram MapGroups(GpuProgram program, IReadOnlyDictionary<Guid, Guid> ids)
+    {
+        if (!GpuGroupCards.HasAny(program)) return program;
+        string? Pin(string? pin) => pin is { Length: > 2 } && Guid.TryParseExact(pin[2..], "N", out var id) && ids.TryGetValue(id, out var copy) ? pin[..2] + copy.ToString("N") : pin;
+        return program with { Kernels = program.Kernels.Select(kernel => !GpuGroupCards.HasAny(kernel) ? kernel : kernel with { Nodes = kernel.Nodes.Select(node =>
+            GpuGroupCards.GroupOf(node) is { } group ? node with { Attribute = (ids.TryGetValue(group, out var copy) ? copy : group).ToString("D"), GroupPins = node.GroupPins?.Select(pin => Pin(pin)!).ToList() } :
+            node.Op == GpuOp.GroupOutput ? node with { Attribute = Pin(node.Attribute) } : node).ToList() }).ToList() };
     }
 }

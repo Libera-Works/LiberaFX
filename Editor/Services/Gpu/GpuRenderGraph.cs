@@ -93,7 +93,7 @@ public static partial class GpuRenderGraph
     public static GraphSnapshot Synchronize(GraphSnapshot? child, GpuEditorState state, Guid owner, GpuEditorState? before = null)
     {
         child ??= new GraphSnapshot([], []);
-        if (!state.IsFluid) child = RenderParticleCustomSchema.Synchronize(child, state.Program, before?.Program); // #225
+        if (!state.IsFluid) child = GpuKernelGroups.Synchronize(RenderParticleCustomSchema.Synchronize(child, state.Program, before?.Program), state.Program); // #225, #360
         var flows = SpriteFlows(state).ToArray();
         // Renderers of steps that are only suspended (fluid mode, shared Ribbon sprite) keep their graphs.
         var wanted = state.Program.Flow.Where(flow => flow.Kind == FlowKind.RenderSprite).Select(flow => flow.Id).ToHashSet(StringComparer.Ordinal);

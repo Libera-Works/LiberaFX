@@ -26,7 +26,7 @@ public partial class GpuWorkspaceView : UserControl
         var vm = Workspace!;
         FlowPanel.Children.Clear();
         var topologyDraft = ParticleTopology.Read(vm.Graph.Nodes.FirstOrDefault(node => node.Id == vm.ContainerId)?.Parameters);
-        var map = GpuFlowVisualization.Create(vm.State, allowSourceCompilation: topologyDraft is null);
+        var map = GpuFlowVisualization.Create(vm.ExpandedState, allowSourceCompilation: topologyDraft is null);
         var resourceText = LocalizationService.Shared;
         if (!vm.State.IsFluid)
         {

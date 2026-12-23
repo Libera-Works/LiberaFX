@@ -11,7 +11,7 @@ namespace LiberaFx.ViewModels.Panels;
 
 public enum GpuTopologyStatus { Ready, ContainerMissing, DraftUnsupported }
 
-public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
+public sealed partial class GpuWorkspaceViewModel : ObservableObject, IDisposable
 {
     public GraphWorkspaceViewModel Graph { get; }
     public Guid ContainerId { get; }
@@ -42,20 +42,27 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
     private bool _canRemoveTopologyDraft;
     private bool _statusIsTopologyError;
     private Dictionary<string, GpuPosition>? _defaultPositions;
-    public IReadOnlyList<GpuDiagnostic> Diagnostics => _diagnostics ??= GpuParticleEditorService.Diagnostics(State);
+    public IReadOnlyList<GpuDiagnostic> Diagnostics => _diagnostics ??= GpuParticleEditorService.Diagnostics(State, ParticleGraph);
     private string _status = "";
     public string Status
     {
         get => _statusIsTopologyError ? TopologyErrorMessage ?? _status : _status;
         private set => _status = value;
     }
+    /// <summary>The state with the nodes of the Graph Groups in the place of their cards, or as it is when one of them has a problem (Diagnostics).</summary>
+    public GpuEditorState ExpandedState
+    {
+        get { try { return GpuKernelGroups.Expand(State, ParticleGraph); } catch (Exception error) when (error is System.IO.InvalidDataException or GpuValidationException) { return State; } }
+    }
+    /// <summary>The graph of this GPU Particle: its renderers, and the Graph Groups of its kernels.</summary>
+    public GraphSnapshot? ParticleGraph => Graph.Nodes.FirstOrDefault(node => node.Id == ContainerId)?.ChildGraph;
     public event EventHandler? Refreshed;
     public event EventHandler? LayoutChanged;
     public event EventHandler? StatusChanged;
     public GpuWorkspaceViewModel(GraphWorkspaceViewModel graph, Guid container)
     {
         Graph = graph; ContainerId = container;
-        State = GpuParticleEditorService.ReadState(graph.GetNode(container));
+        State = GpuKernelGroups.WithPins(GpuParticleEditorService.ReadState(graph.GetNode(container)), graph.GetNode(container).ChildGraph);
         _stateValue = StateValue(graph.GetNode(container));
         _topologyValue = TopologyValue(graph.GetNode(container));
         _canRemoveTopologyDraft = CanRemoveTopologyDraft;
@@ -112,7 +119,7 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
             SameOptionalProperty(_stateValue, value, "generatedConsumers") &&
             SameOptionalProperty(_stateValue, value, "fluidAutomaticPlane") &&
             SameOptionalProperty(_stateValue, value, "resourcePlanDraft");
-        State = GpuParticleEditorService.ReadState(node);
+        State = GpuKernelGroups.WithPins(GpuParticleEditorService.ReadState(node), node.ChildGraph);
         _stateValue = value;
         if (layoutOnly) LayoutChanged?.Invoke(this, EventArgs.Empty);
         else
@@ -168,14 +175,19 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
         var valid = new HashSet<(string, int)>();
         if (Kernel is not { } kernel || Graph.IsReadOnly) return valid;
         var nodes = kernel.Nodes.ToDictionary(node => node.Id, StringComparer.Ordinal);
-        if (!nodes.TryGetValue(sourceId, out var source) || GpuVariables.HasNoOutput(source.Op)) return valid;
+        if (!nodes.TryGetValue(sourceId, out var source) || GpuVariables.HasNoOutput(source.Op) || source.Op == GpuOp.Group) return valid;
         var ancestors = new HashSet<string>(StringComparer.Ordinal);
         var pending = new Stack<string>(); pending.Push(sourceId);
         while (pending.TryPop(out var id))
             if (ancestors.Add(id) && nodes.TryGetValue(id, out var ancestor))
                 foreach (var input in ancestor.Inputs) pending.Push(input);
-        foreach (var target in kernel.Nodes.Where(node => !ancestors.Contains(node.Id)))
+        foreach (var target in kernel.Nodes.Where(node => !ancestors.Contains(node.Id) && node.Op != GpuOp.GroupOutput))
         {
+            if (target.Op == GpuOp.Group)
+            {
+                for (var pin = 0; pin < target.Inputs.Count; pin++) if (GpuKernelGroups.Takes(ParticleGraph, target, pin, source.Type)) valid.Add((target.Id, pin));
+                continue;
+            }
             var count = Math.Max(target.Inputs.Count, GpuOperationRegistry.Describe(target.Op).MinInputs);
             for (var input = 0; input < count; input++)
             {
@@ -232,6 +244,7 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
             if (_text is not null) return _text;
             if (Kernel is not { } k) return "";
             if (State.Drafts.TryGetValue(k.Id, out var draft)) return _text = draft.Text;
+            if (IsTextReadOnly) k = ExpandedState.Program.Kernels.Single(kernel => kernel.Id == k.Id);
             try { return _text = GpuDsl.Emit(k, resources: GpuFieldSlots.Resources(State.Program)).Text; }
             catch (GpuValidationException) { return ""; }
         }
@@ -295,7 +308,7 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
             Inputs = descriptors.Select(_ => "").ToList()
         };
         n = GpuVariableEdits.Fill(n, k);
-        position ??= new(350, k.Nodes.Where(node => !GpuGraphLayout.IsStageInputNode(node)).Select(node => GetPosition(node).Y + GpuGraphLayout.NodeHeight(node))
+        position ??= new(350, k.Nodes.Where(node => GpuGraphLayout.IsDrawn(node)).Select(node => GetPosition(node).Y + GpuGraphLayout.NodeHeight(node))
             .DefaultIfEmpty(0).Max() + 60);
         // Particle Goal (#99): Spring and Arrive start wired to the particle's own values, so they work as placed.
         var helpers = GoalInputs(n, position);
@@ -361,20 +374,21 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
     {
         if (Kernel is not { } kernel) throw new InvalidOperationException("Open a kernel.");
         var positions = GpuGraphLayout.CreatePositions(kernel);
-        var edits = kernel.Nodes.Where(node => !GpuGraphLayout.IsStageInputNode(node) && GetPosition(node) != positions[GpuParticleEditorService.Key(kernel.Id, node.Id)])
+        var edits = kernel.Nodes.Where(node => GpuGraphLayout.IsDrawn(node) && GetPosition(node) != positions[GpuParticleEditorService.Key(kernel.Id, node.Id)])
             .Select(node => new GpuEdit { Action = "move", KernelId = kernel.Id, NodeId = node.Id,
                 Position = positions[GpuParticleEditorService.Key(kernel.Id, node.Id)] }).ToArray();
         if (edits.Length > 0) Edit(edits[0], edits.Skip(1).ToArray());
     }
     private const string ClipboardPrefix = "LIBERA-FX-GPU-GRAPH-1\n";
-    private sealed record ClipboardNode(GpuNode Node, GpuPosition Position);
+    private sealed record ClipboardNode(GpuNode Node, GpuPosition Position, GraphNodeSnapshot? Group = null);
     public string CopyNodes(IEnumerable<string> selection)
     {
         if (Kernel is not { } kernel) throw new InvalidOperationException("Open a kernel.");
         var ids = selection.ToHashSet();
+        ids.UnionWith(kernel.Nodes.Where(n => n.Op == GpuOp.GroupOutput && ids.Contains(n.Inputs[0])).Select(n => n.Id).ToArray());
         var nodes = kernel.Nodes.Where(n => ids.Contains(n.Id)).Select(n => new ClipboardNode(
             n with { Inputs = n.Inputs.Select(input => ids.Contains(input) ? input : "").ToList(), SourceSpan = null },
-            GetPosition(n))).ToArray();
+            GetPosition(n), GpuKernelGroups.Find(ParticleGraph, n))).ToArray();
         var text = ClipboardPrefix + JsonSerializer.Serialize(nodes);
         if (nodes.Length == 0 || text.Length > 1_000_000) throw new ArgumentException("GPU clipboard selection is empty or too large.");
         return text;
@@ -395,16 +409,21 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
         var ids = nodes.ToDictionary(n => n.Node.Id, _ => "n_" + Guid.NewGuid().ToString("N"));
         var left = nodes.Min(n => n.Position.X); var top = nodes.Min(n => n.Position.Y);
         var edits = new List<GpuEdit>();
+        var wires = PasteGroups(kernel.Id, nodes.Where(n => n.Group is not null).Select(n => (n.Node, n.Group!, new GpuPosition(position.X + n.Position.X - left, position.Y + n.Position.Y - top))).ToArray(),
+            nodes.Where(n => n.Node.Op == GpuOp.GroupOutput).Select(n => n.Node).ToArray(), ids, edits);
         foreach (var source in nodes)
         {
+            if (GpuGroupCards.Is(source.Node.Op)) continue;
             var node = source.Node with { Id = ids[source.Node.Id],
                 Inputs = source.Node.Inputs.Select(input => ids.GetValueOrDefault(input) ?? "").ToList(), SourceSpan = null };
             edits.Add(new() { Action = "add", KernelId = kernel.Id, Node = node });
             edits.Add(new() { Action = "move", KernelId = kernel.Id, NodeId = node.Id,
                 Position = new(position.X + source.Position.X - left, position.Y + source.Position.Y - top) });
         }
+        edits.AddRange(wires);
+        if (edits.Count == 0) throw new ArgumentException("Invalid GPU clipboard nodes.");
         Edit(edits[0], edits.Skip(1).ToArray());
-        return ids.Values.ToArray();
+        return nodes.Where(n => n.Node.Op != GpuOp.GroupOutput).Select(n => ids[n.Node.Id]).ToArray();
     }
     /// <summary>Adds a flow step and returns its id.</summary>
     public string AddFlow(FlowKind kind, GpuSpriteRenderer? spriteRenderer = null)
@@ -433,7 +452,7 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
         {
             _statusIsTopologyError = false;
             var emission = Graph.Nodes.FirstOrDefault(n => n.Id == ContainerId)?.ChildGraph;
-            compiled = GpuParticleEditorService.Compile(GpuParticleEditorService.WithEmissionDefaults(State, emission));
+            compiled = GpuParticleEditorService.Compile(GpuParticleEditorService.WithEmissionDefaults(GpuKernelGroups.Expand(State, emission), emission));
             Status = LocalizationService.Shared.Get("Gpu.Status.Compiled");
             StatusChanged?.Invoke(this, EventArgs.Empty);
             return true;

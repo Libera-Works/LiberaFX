@@ -18,13 +18,17 @@ public static class GpuGraphLayout
             "emitterMatrix" or "emitterDeltaMatrix") ||
         node.Op == GpuOp.ReadUniform && (ParticleAbi.IsDiscontinuityUniform(node.Uniform) || GpuFinishUniforms.Is(node.Uniform));
 
+    /// <summary>Whether a node has a card of its own: what the particle gives is on the input card, a pin of a Graph Group on the card of its group.</summary>
+    public static bool IsDrawn(GpuNode node) => !IsStageInputNode(node) && node.Op != GpuOp.GroupOutput;
+
     public static Dictionary<string, GpuPosition> CreatePositions(KernelGraph kernel)
     {
-        var visible = kernel.Nodes.Where(n => !IsStageInputNode(n)).ToArray();
+        var visible = kernel.Nodes.Where(IsDrawn).ToArray();
+        var cards = kernel.Nodes.Where(n => n.Op == GpuOp.GroupOutput).ToDictionary(n => n.Id, n => n.Inputs.FirstOrDefault() ?? "");
         var nodes = visible.ToDictionary(n => n.Id);
         var order = visible.Select((n, i) => (n.Id, Index: i)).ToDictionary(n => n.Id, n => n.Index);
         var inputs = visible.ToDictionary(n => n.Id,
-            n => n.Inputs.Where(nodes.ContainsKey).Distinct().ToArray());
+            n => n.Inputs.Select(id => cards.GetValueOrDefault(id, id)).Where(nodes.ContainsKey).Distinct().ToArray());
         var consumers = visible.ToDictionary(n => n.Id, _ => new List<string>());
         foreach (var node in visible)
             foreach (var source in inputs[node.Id])

@@ -73,6 +73,11 @@ public sealed record GpuEdit
     public string? SourceId { get; init; }
     public int Input { get; init; }
     public GpuPosition? Position { get; init; }
+    /// <summary>group-add (#360): the group of the library that the card uses; without it the group is empty.</summary>
+    public Guid? GroupAsset { get; init; }
+    /// <summary>group-add from the editor: the Graph Group node itself. Not part of a plan's JSON.</summary>
+    [JsonIgnore]
+    public GraphNodeSnapshot? Group { get; init; }
     public AttributeDeclaration? Attribute { get; init; }
     public AttributeWrite? Write { get; init; }
     public FlowStep? Flow { get; init; }
@@ -125,7 +130,7 @@ public static class GpuParticleEditorService
         var state = ReadState(node);
         var mapped = state with
         {
-            Program = MapFieldProviders(state.Program, ids),
+            Program = GpuKernelGroups.MapGroups(MapFieldProviders(state.Program, ids), ids),
             GeneratedResources = state.GeneratedResources?.ToDictionary(pair => pair.Key,
                 pair => ids.TryGetValue(pair.Value.ProducerNodeId, out var replacement)
                     ? pair.Value with { ProducerNodeId = replacement } : pair.Value),
@@ -376,6 +381,12 @@ public static class GpuParticleEditorService
     }
 
 #endif
+    /// <param name="child">The graph of the GPU Particle, for the Graph Groups in its kernels.</param>
+    public static IReadOnlyList<GpuDiagnostic> Diagnostics(GpuEditorState state, GraphSnapshot? child)
+    {
+        var problems = Diagnostics(state);
+        return GpuKernelGroups.Problems(state, child) is { Count: > 0 } groups ? [.. problems, .. groups] : problems;
+    }
     public static IReadOnlyList<GpuDiagnostic> Diagnostics(GpuEditorState state)
     {
         if (state.ResourcePlanDraft is { } draft)
@@ -459,10 +470,15 @@ public static class GpuParticleEditorService
         if (!IsGpu(node.Definition.Kind)) throw new ArgumentException("Select a GPU Particle container.");
         if (requireValid) ParticleTopology.RejectUnsupported(node.Parameters);
         if (edits.Count > 4096 || edits.Any(e => e is null)) throw new ArgumentException("GPU plan exceeds 4096 edits or contains a null edit.");
-        var state = ReadState(node);
+        var state = GpuKernelGroups.WithPins(ReadState(node), node.ChildGraph);
         // Deep-copy before staging: failed plans never mutate the existing workspace.
         state = JsonSerializer.Deserialize<GpuEditorState>(JsonSerializer.Serialize(state, Json), Json)!;
-        foreach (var edit in edits) state = Stage(state, edit);
+        var child = node.ChildGraph;
+        foreach (var edit in edits)
+        {
+            if (edit.Action != "group-add") { state = Stage(state, edit); continue; }
+            (state, child) = GpuKernelGroups.Add(graph, node, state, child!, edit);
+        }
         if (IsFluid3D(node.Definition.Kind) != state.Fluid3D is not null ||
             (IsFluid(node.Definition.Kind) && !IsFluid3D(node.Definition.Kind)) != state.Fluid2D is not null)
             throw new ArgumentException(IsFluid3D(node.Definition.Kind) ? "A Fluid 3D node always simulates a 3D fluid."
@@ -470,7 +486,7 @@ public static class GpuParticleEditorService
                 : "Add a Fluid 2D or Fluid 3D node to simulate a fluid; GPU Particles read it as a field.");
         var value = JsonSerializer.SerializeToElement(state, Json);
         if (!IsStateValue(value)) throw new ArgumentException("GPU state exceeds authoring limits.");
-        if (requireValid && Diagnostics(state) is { Count: > 0 } errors) throw new GpuValidationException(errors);
+        if (requireValid && Diagnostics(state, child) is { Count: > 0 } errors) throw new GpuValidationException(errors);
         if (ParticleEmission.Stage(node.ChildGraph) is { ChildGraph: { } emission } stage &&
             edits.Any(e => e.Action is "spawn-rate" or "initial-burst"))
         {
@@ -489,9 +505,10 @@ public static class GpuParticleEditorService
                 return n with { Parameters = [.. n.Parameters?.Where(p => p.Id != parameter) ?? [],
                     new(parameter, "float", JsonSerializer.SerializeToElement(number))] };
             }).ToArray() } };
-            graph.SetGpuStateAndEmission(node, value, node.ChildGraph! with
-                { Nodes = node.ChildGraph.Nodes.Select(n => n.Id == stage.Id ? updated : n).ToArray() });
+            graph.SetGpuStateAndEmission(node, value, child! with
+                { Nodes = child.Nodes.Select(n => n.Id == stage.Id ? updated : n).ToArray() });
         }
+        else if (!ReferenceEquals(child, node.ChildGraph)) graph.SetGpuStateAndEmission(node, value, child!);
         else graph.SetParameter(node, ParameterId, value);
         return state;
     }
@@ -783,6 +800,7 @@ public static class GpuParticleEditorService
             try
             {
                 // #320: the text has no word for such a node, so applying it would delete what is being kept.
+                if (GpuGroupCards.HasAny(k)) throw new GpuValidationException([new("GroupText", "The text is not applied: a kernel with a Graph Group is edited as a graph, and its text only shows what runs.", k.Id)]);
                 if (k.Nodes.FirstOrDefault(item => GpuOperatorNames.IsFromPack(item.Op)) is { } kept)
                     throw new GpuValidationException([new("MissingOperator", $"The text is not applied: it would delete node '{kept.Id}', for which it has no word. {(GpuOperatorNames.IsMissing(kept.Op) ? GpuOperatorNames.MissingProblem(kept.Op) : GpuOperatorNames.FullName(kept.Op))}", k.Id, kept.Id)]);
                 DslLoweringOptions? maps = null;
@@ -816,16 +834,20 @@ public static class GpuParticleEditorService
         if (edit.Action == "add")
         {
             var n = edit.Node ?? throw new ArgumentException("Node required.");
+            if (GpuGroupCards.Is(n.Op)) throw new ArgumentException("A Graph Group is added with group-add.");
             if (k.Nodes.Any(n2 => n2.Id == n.Id)) throw new ArgumentException("Duplicate node ID.");
             k.Nodes.Add(n);
             state.Positions[Key(k.Id, n.Id)] = edit.Position ?? new(60 + k.Nodes.Count * 30, 60 + k.Nodes.Count * 40);
         }
         else if (edit.Action == "remove")
         {
-            if (k.Nodes.RemoveAll(n => n.Id == edit.NodeId) == 0) throw new ArgumentException("Node not found.");
+            // The outputs of a Graph Group go with its card.
+            var gone = k.Nodes.Where(n => n.Id == edit.NodeId || n.Op == GpuOp.GroupOutput && n.Inputs.Contains(edit.NodeId!)).Select(n => n.Id).ToHashSet(StringComparer.Ordinal);
+            if (!gone.Contains(edit.NodeId!)) throw new ArgumentException("Node not found.");
+            k.Nodes.RemoveAll(n => gone.Contains(n.Id));
             foreach (var n in k.Nodes)
-                for (var i = 0; i < n.Inputs.Count; i++) if (n.Inputs[i] == edit.NodeId) n.Inputs[i] = "";
-            k.Writes.RemoveAll(w => w.Value == edit.NodeId);
+                for (var i = 0; i < n.Inputs.Count; i++) if (gone.Contains(n.Inputs[i])) n.Inputs[i] = "";
+            k.Writes.RemoveAll(w => gone.Contains(w.Value));
             state.Positions.Remove(Key(k.Id, edit.NodeId!));
         }
         else if (edit.Action == "update")

@@ -314,7 +314,7 @@ public static class GpuProgramDeliveryService
     private static IEnumerable<GpuContainerDiagnostic> ValidateContainer(GraphNodeSnapshot node)
     {
         var state = GpuParticleEditorService.ReadState(node);
-        foreach (var diagnostic in GpuParticleEditorService.Diagnostics(state))
+        foreach (var diagnostic in GpuParticleEditorService.Diagnostics(state, node.ChildGraph))
             yield return new(node.Id, diagnostic);
         if (ParticleTopology.Read(node.Parameters) is not null)
             yield return new(node.Id, new GpuDiagnostic("ParticleTopologyUnsupported", ParticleTopology.UnsupportedMessage));
