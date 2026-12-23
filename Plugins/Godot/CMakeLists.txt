@@ -150,6 +150,7 @@ add_library(liberafx_godot SHARED
     src/Fields/LiberaFxGodotFluid2DBridge.cpp
     src/Fields/LiberaFxGodotFluid3D.cpp
     src/Fields/LiberaFxGodotFluid3DBridge.cpp
+    src/Fields/LiberaFxGodotFluid3DEvents.cpp
     src/Fields/LiberaFxGodotFluid3DLight.cpp
     src/Fields/LiberaFxGodotFluid3DVolume.cpp
     src/Fields/LiberaFxGodotSceneLight.cpp

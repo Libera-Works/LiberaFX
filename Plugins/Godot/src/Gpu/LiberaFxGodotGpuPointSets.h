@@ -65,6 +65,16 @@ struct GpuPointSetSnapshot {
     auto consume(std::vector<std::uint32_t>& out) -> bool;
 };
 
+// #399 (docs/design/fluid-spray.md): a Point Set that a water fills: particle records on the GPU, one for each block of its grid,
+// published like the live particles of a system. The fluid owns it (LiberaFxGodotFluid3DEvents.h).
+struct GpuFluidPointSet {
+    GpuPointSetPublishConfig config;
+    godot::RID records;
+    std::shared_ptr<GpuPointSetSnapshot> snapshot; // made by the first recordPointSetPublishes
+    std::array<std::uint8_t, 16> containerId{};
+    std::uint64_t instanceId = 0;
+};
+
 // The shared pipelines: particles Count / Scan / Write, topology Count / Scan / Write and Install.
 struct GpuPointSetPipelines {
     static constexpr std::uint32_t count = 7, install = 6;
@@ -82,9 +92,10 @@ auto setupPointSetPublishes(godot::RenderingDevice& device, const GpuPointSetPip
     godot::String& error) -> Result;
 
 // Render thread, between the World Field uploads and the simulation: every snapshot (queueing a download where a CPU
-// reader wants one), then every install.
+// reader wants one), then every install. `fluids`: the waters' sets; one that was released is left out.
 auto recordPointSetPublishes(godot::RenderingDevice& device, const GpuPointSetPipelines& pipelines,
-    std::vector<Emitter>& emitters) -> bool;
+    std::vector<Emitter>& emitters, const std::vector<GpuFluidPointSet*>& fluids) -> bool;
+void releaseFluidPointSet(godot::RenderingDevice& device, GpuFluidPointSet& fluid);
 
 // Render thread: Count -> Scan -> Write of one snapshot (also used by the verification hooks).
 auto recordPointSetSnapshot(godot::RenderingDevice& device, const GpuPointSetPipelines& pipelines,

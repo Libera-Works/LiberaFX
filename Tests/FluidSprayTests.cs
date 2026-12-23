@@ -1,0 +1,136 @@
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using LiberaFx.Converter.Cpu;
+using LiberaFx.Converter.Gpu;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Gpu;
+using LiberaFx.Services.Preview;
+using LiberaFx.Services.Samples;
+
+namespace LiberaFx.Tests;
+
+// #399 spray (docs/design/fluid-spray.md): Event Points of a Fluid 3D's water, from the card to the package that Core loads, and
+// the graphs that are refused. The points themselves: Core/tests/Gpu/Fluid3DEventsTests.cpp and the engines' checks.
+internal static class FluidSprayTests
+{
+    public static void Run()
+    {
+        var graph = ParticleSamples.FluidSpray();
+        var table = PointSetTable.Extract(graph);
+        var index = table.IndexOf(ParticleSamples.FluidSprayPoints);
+        Require(index >= 0 && table.Sets[index] is { Events: PointSetTable.SprayEvents, CpuRead: false, Spray: { Amount: 5000, FromSpeed: 1 } },
+            "The card gives spray of the water, and nothing on the CPU reads it.");
+
+        var package = SpawnableGroupPackage.Compile(graph);
+        var programs = JsonNode.Parse(package.RootGpuPrograms)!;
+        var water = programs["fluid3DPrograms"]![0]!;
+        var events = water["surfaceEvents"]!.AsArray().Single()!;
+        Require((int)events["set"]! == index && (int)events["points"]! == 8 * 8 * 8 && (double)events["amount"]! == 5000 && (double)events["fromSpeed"]! == 1,
+            "The water publishes one point for each block: " + events);
+        Require(programs.ToJsonString().Contains($"\"eventSpawn\":{{\"set\":{index},\"perEvent\":2}}", StringComparison.Ordinal), "Two drops for each point.");
+        Load(SpawnableGroupPackageBinary.Serialize(package));
+
+        Require(GpuPointSetSources.ScopeWaters(graph).Single().Name == ParticleSamples.FluidSprayWater, "The card finds the water in the Local Field graph.");
+        // A water that nothing reads costs nothing and gives the package of before.
+        var alone = graph with { Nodes = [GraphLayers.LocalField(graph)!] };
+        Require(JsonNode.Parse(SpawnableGroupPackage.Compile(alone).RootGpuPrograms)!["fluid3DPrograms"]![0]!["surfaceEvents"] is null, "No reader, no surface events.");
+
+        // Core refuses numbers that do not belong to this water.
+        Refuse(package, node => node["points"] = 511, "one point for each block");
+        Refuse(package, node => node["fromSpeed"] = 0, "within their limits");
+        Refuse(package, node => node["set"] = 64, "needs a set below 64");
+        Refuse(package, node => node["set"] = index + 1, "no GPU program of the scope publishes");
+
+        // The compiler says what is wrong with the card.
+        Expect(() => Compile(Card(graph, "system", "")), "choose the Fluid 3D");
+        Expect(() => Compile(Card(graph, "system", "Drops")), "not a Fluid 3D with water");
+        Expect(() => Compile(Card(graph, "amount", -1d)), "Amount");
+        Expect(() => Compile(Card(graph, "fromSpeed", 0d)), "From speed");
+        var smoke = graph with
+        {
+            Nodes = graph.Nodes.Select(node => node.Kind != GraphLayers.LocalFieldKind ? node : node with { ChildGraph = node.ChildGraph! with { Nodes =
+                node.ChildGraph.Nodes.Select(water => With(water, GpuParticleEditorService.ParameterId, "gpuState",
+                    new GpuEditorState { Fluid3D = Fluid3DPresets.Create(Fluid3DModel.Smoke, 32) })).ToArray() } }).ToArray()
+        };
+        Expect(() => Compile(smoke), "not a Fluid 3D with water");
+        var tagged = graph with { Nodes = graph.Nodes.Select(node => node.Kind.Value != GraphLayers.AttributeLayerKind ? node : node with
+        {
+            ChildGraph = node.ChildGraph! with { Nodes = node.ChildGraph.Nodes.Select(item => item.Kind.Value != PointSetTable.OutputKind ? item
+                : item with { Parameters = ParticleSamples.WritingToWorldField(item.Parameters, ["Libera.Spray"]) }).ToArray() }
+        }).ToArray() };
+        Expect(() => Compile(tagged), "only GPU particles can read it");
+        Console.WriteLine("Fluid spray: card, package, Core load, Local Field and the refused graphs passed.");
+    }
+
+    public static void WriteFixture(string directory)
+    {
+        foreach (var (name, pour) in new[] { ("fluid-spray", true), ("fluid-spray-still", false) })
+        {
+            var graph = ParticleSamples.FluidSpray(pour);
+            File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+            File.WriteAllLines(Path.Combine(directory, name + ".nodes.txt"),
+                graph.Nodes.Where(node => node.Name == ParticleSamples.FluidSprayDrops).Select(node => $"{node.Name} {node.Id:D}"));
+        }
+    }
+
+    private static void Compile(GraphSnapshot graph) => SpawnableGroupPackage.Compile(graph);
+
+    private static GraphSnapshot Card(GraphSnapshot graph, string id, object value) => graph with
+    {
+        Nodes = graph.Nodes.Select(node => node.Kind.Value != GraphLayers.AttributeLayerKind ? node : node with
+        {
+            ChildGraph = node.ChildGraph! with
+            {
+                Nodes = node.ChildGraph.Nodes.Select(item => item.Kind.Value == PointSetTable.EventsKind ? With(item, id, value is string ? "string" : "float", value) : item).ToArray()
+            }
+        }).ToArray()
+    };
+
+    private static GraphNodeSnapshot With(GraphNodeSnapshot node, string id, string type, object value) => node with
+    {
+        Parameters = [.. (node.Parameters ?? []).Where(item => item.Id != id),
+            new(id, type, value is GpuEditorState ? JsonSerializer.SerializeToElement(value, GpuParticleEditorService.Json) : JsonSerializer.SerializeToElement(value))]
+    };
+
+    private static T Export<T>(string name) where T : Delegate =>
+        Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath()), name));
+
+    private static void Load(byte[] bytes)
+    {
+        var result = Export<Create>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host);
+        Require(result == 0, $"Core loads the effect: {result}.");
+        Export<Release>("libera_spawnable_host_release")(host);
+    }
+
+    private static void Refuse(SpawnableGroupPackage package, Action<JsonNode> change, string reason)
+    {
+        var programs = JsonNode.Parse(package.RootGpuPrograms)!;
+        change(programs["fluid3DPrograms"]![0]!["surfaceEvents"]![0]!);
+        var bytes = System.Text.Encoding.UTF8.GetBytes(programs.ToJsonString());
+        var containers = JsonSerializer.SerializeToUtf8Bytes(package.RootGpuContainers,
+            new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } });
+        var message = new byte[512];
+        var result = Export<Read>("libera_gpu_payload_read")(containers, (ulong)containers.Length, bytes, (ulong)bytes.Length, package.RootRenderConfiguration,
+            (ulong)package.RootRenderConfiguration.Length, out _, message, (ulong)message.Length);
+        var text = System.Text.Encoding.UTF8.GetString(message).TrimEnd('\0');
+        Require(result != 0 && text.Contains(reason, StringComparison.Ordinal), $"Core refuses it with '{reason}': {result} {text}");
+    }
+
+    private static void Expect(Action action, string message)
+    {
+        try { action(); }
+        catch (InvalidDataException error) when (error.Message.Contains(message, StringComparison.Ordinal)) { return; }
+        throw new InvalidOperationException("Expected a compile error containing: " + message);
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Read(byte[]? containers, ulong containerBytes, byte[] programs, ulong programBytes,
+        byte[] render, ulong renderBytes, out nint payload, byte[] message, ulong messageCapacity);
+}

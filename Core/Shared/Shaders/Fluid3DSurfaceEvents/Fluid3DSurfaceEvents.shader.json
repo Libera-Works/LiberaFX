@@ -1,0 +1,43 @@
+{
+  // Spray from the water of a Fluid 3D (#399, docs/design/fluid-spray.md): runs once a frame after the fluid's last step and
+  // writes one particle record for each block of 4 x 4 x 4 cells, alive when the block throws a drop. GpuPointSetParticles
+  // (Source.w = 0, the live records) then makes the Point Set from them. Core's makeFluid3DEvents gives the constants.
+  // A record: Position on the surface and Velocity (effect space), Color the water's, Size (speed in m/s, how far above
+  // From speed in 0..1), Seed; Age and Lifetime are 0.
+  "schemaVersion": 1,
+  "id": "fluid-3d-surface-events",
+  "version": 1,
+  "prefix": "LiberaFluid3DSurfaceEvents",
+  "source": "Fluid3DSurfaceEvents.lsl",
+  "imports": [ "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/Random.lsl" ],
+  "resources": [
+    // Fluid3D's Published: at the cell index xyz velocity (m/s, effect axes), w the water fraction.
+    { "name": "Published", "kind": "buffer", "type": "float4" },
+    { "name": "Records", "kind": "rwBuffer", "type": "LiberaParticle" }
+  ],
+  // 128 bytes: a push constant in Godot.
+  "constants": [
+    // Domain metres to effect space (column vectors).
+    { "name": "DomainToEffect", "type": "float4x4" },
+    // xyz cells, w the random seed of this instance, Point Set and step.
+    { "name": "Cells", "type": "uint4" },
+    // xyz domain size (metres), w From speed (m/s, above 0).
+    { "name": "Domain", "type": "float4" },
+    { "name": "Color", "type": "float4" },
+    // x Amount x the time of the frame's steps (points a square metre; 0: no points, the records are cleared), yzw 0.
+    { "name": "Rule", "type": "float4" }
+  ],
+  "kernels": [
+    // One thread a block: ceil(cells / 4) threads an axis.
+    { "name": "Spray", "threads": [4, 4, 4] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaFluid3DSurfaceEvents.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaFluid3DSurfaceEvents.compute" },
+        "godot": { "path": "src/Fields/LiberaFluid3DSurfaceEventsShader.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fluid3DSurfaceEvents" }
+      }
+    }
+  }
+}

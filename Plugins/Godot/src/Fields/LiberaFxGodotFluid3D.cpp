@@ -4,6 +4,7 @@
 #include "LiberaFxGodotFluid3DVolume.h"
 #include "LiberaFxGodotCoordinates.h"
 #include "LiberaFxGodotSceneLight.h"
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "../Gpu/LiberaFxGodotTestReadback.h"
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/thread.hpp>
@@ -39,6 +40,15 @@ auto storageBytes(const liberafx::gpu::Fluid3DSettings& settings) -> std::uint64
     return liberafx::gpu::fluid3DCellCount(settings) * 16 * (liberafx::gpu::kLbFluid3DFieldCount + 1) + liberafx::gpu::fluid3DLightBytes(settings);
 }
 
+// With what the Point Sets of its water keep: the records, the points and their scratch (#399).
+auto storageBytes(const Fluid3DProgram& program) -> std::uint64_t
+{
+    auto bytes = storageBytes(program.settings);
+    for (const auto& item : program.surfaceEvents)
+        bytes += std::uint64_t{item.publish.slots} * liberafx::gpu::kLbGpuParticleStrideBytes + (std::uint64_t{item.publish.regionWords} + item.publish.scratchWords) * 4;
+    return bytes;
+}
+
 struct VolumeState final {
     Fluid3DProgram program;
     liberafx::gpu::Fluid3DPlan plan{};
@@ -50,6 +60,9 @@ struct VolumeState final {
     std::shared_ptr<fluid3d::VolumeDraw> draw;
     // The light the grid was made with: it is made again after a step or when this changes.
     liberafx::gpu::Fluid3DLightPlan light{};
+    // #399: frames that stepped since the start (the random step of the spray), and whether the last records may hold points.
+    std::uint32_t steppedFrames = 0;
+    bool sprayed = false;
 };
 
 // Whether the owner shows the effect. Only visibility comes from the owner: its transform never places a volume.
@@ -92,7 +105,7 @@ struct PackageFluid3DRenderer::Impl {
     // A grid set refused by the pool cap (#123): out stays null and the volume does not run.
     auto createState(const Fluid3DProgram& program, std::unique_ptr<VolumeState>& out, String& detail) -> Result
     {
-        const auto bytes = storageBytes(program.settings);
+        const auto bytes = storageBytes(program);
         if (bytes > volumeBudget - reservedBytes)
             return fail(detail, "Active Fluid 3D storage exceeds the 512 MiB effect budget", Result::InsufficientWork);
         auto state = std::make_unique<VolumeState>();
@@ -102,7 +115,7 @@ struct PackageFluid3DRenderer::Impl {
         auto collect = gpu_detail::GpuFieldSourceConfig{};
         collect.tags = program.fieldTags;
         collect.cell = program.fieldCell;
-        const auto result = bridge->allocate(program.settings, state->plan, collect, state->resources, detail);
+        const auto result = bridge->allocate(program.settings, state->plan, collect, program.surfaceEvents, state->resources, detail);
         if (result == fluid3d::kLbDroppedByPool)
         {
             if (!reportedDrop)
@@ -114,6 +127,11 @@ struct PackageFluid3DRenderer::Impl {
         }
         if (result != Result::Ok) return result;
         state->resources.fluidField = gpu_detail::makeFluidFieldReadback(program.fluidField);
+        for (auto& item : state->resources.surfaceEvents)
+        {
+            item->source.containerId = program.containerId;
+            item->source.instanceId = program.instanceId;
+        }
         state->draw = std::make_shared<fluid3d::VolumeDraw>();
         state->draw->source.fields = state->resources.volumeFields;
         state->draw->source.heat = state->resources.volumeHeat;
@@ -133,7 +151,7 @@ struct PackageFluid3DRenderer::Impl {
         if (!state) return;
         fluid3d::unregisterVolume(state->draw);
         bridge->release(std::move(state->resources));
-        reservedBytes -= storageBytes(state->program.settings);
+        reservedBytes -= storageBytes(state->program);
         state.reset();
     }
 
@@ -152,6 +170,24 @@ struct PackageFluid3DRenderer::Impl {
         const auto changed = plan.grid != state.light.grid;
         state.light = plan;
         return changed;
+    }
+
+    // The points that the water throws in this frame; seconds 0 clears what the last frame left.
+    auto spray(SpawnableHost& host, VolumeState& state, const std::array<float, 16>& domainToEffect, double seconds, String& detail) -> Result
+    {
+        if (state.resources.surfaceEvents.empty() || (seconds <= 0 && !state.sprayed)) return Result::Ok;
+        const auto& program = state.program;
+        const auto seed = program.instanceId == 0 ? host.instanceSeed() : program.instanceSeed;
+        for (const auto& item : state.resources.surfaceEvents)
+        {
+            auto constants = liberafx::gpu::Fluid3DEventConstants{};
+            if (!liberafx::gpu::makeFluid3DEvents(program.settings, item->config.events, domainToEffect, seconds, seed, state.steppedFrames, constants))
+                return fail(detail, "Godot rejected the spray of a Fluid 3D", Result::InvalidArgument);
+            bridge->dispatchEvents(item, program.settings, constants);
+        }
+        state.sprayed = seconds > 0;
+        if (seconds > 0) ++state.steppedFrames;
+        return Result::Ok;
     }
 
     // domain -> world: the Draw Matrix (identity when unconnected) under the effect basis. The owner's transform never applies.
@@ -258,6 +294,7 @@ auto PackageFluid3DRenderer::handleEvent(const SpawnableHostEvent& event, String
             auto program = source;
             program.containerId = containerId;
             program.instanceId = event.instanceId;
+            program.instanceSeed = static_cast<std::uint32_t>(event.seed);
             program.startTime = event.time;
             auto state = std::unique_ptr<VolumeState>{};
             const auto result = impl_->createState(program, state, detail);
@@ -311,6 +348,9 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
         if (state->started && frame.substeps == 0)
         {
             if (lit && relight) impl_->bridge->dispatchLight(state->resources, state->light);
+            constexpr auto unit = std::array<float, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+            const auto cleared = impl_->spray(host, *state, unit, 0, detail);
+            if (cleared != Result::Ok) return cleared;
             continue;
         }
         // World forces (world-layers.md §4.6): this scope's World Fields as of this advance.
@@ -359,6 +399,8 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
         }
         if (frame.substeps != 0)
             impl_->bridge->dispatch(state->resources, state->program.settings, state->plan, frame, words, columns);
+        const auto sprayed = impl_->spray(host, *state, columns, static_cast<double>(frame.stepDelta) * frame.substeps, detail);
+        if (sprayed != Result::Ok) return sprayed;
         if (lit) impl_->bridge->dispatchLight(state->resources, state->light);
     }
     return Result::Ok;
@@ -381,6 +423,22 @@ auto PackageFluid3DRenderer::published(const Fluid3DNodeId& node, const Fluid3DN
         if (state->program.nodeId == node && state->program.containerId == container && state->program.instanceId == instance)
             return state->resources.fields[static_cast<std::size_t>(liberafx::gpu::Fluid3DField::Published)];
     return RID{};
+}
+
+auto PackageFluid3DRenderer::pointSets() const -> std::vector<std::shared_ptr<fluid3d::SurfaceEvents>>
+{
+    auto sets = std::vector<std::shared_ptr<fluid3d::SurfaceEvents>>{};
+    for (const auto& state : impl_->active)
+        sets.insert(sets.end(), state->resources.surfaceEvents.begin(), state->resources.surfaceEvents.end());
+    return sets;
+}
+
+auto PackageFluid3DRenderer::fillsPointSets() const noexcept -> bool
+{
+    const auto fills = [](const Fluid3DProgram& program) { return !program.surfaceEvents.empty(); };
+    return std::any_of(impl_->active.begin(), impl_->active.end(), [&](const auto& state) { return fills(state->program); }) ||
+        std::any_of(impl_->templates.begin(), impl_->templates.end(), [&](const auto& definition) {
+            return std::any_of(definition.programs.begin(), definition.programs.end(), fills); });
 }
 
 auto PackageFluid3DRenderer::fieldSources() const -> std::vector<Fluid3DFieldSource>

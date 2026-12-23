@@ -1,6 +1,6 @@
 # Spray and foam on fluid water (#399)
 
-Status: design (2026-12-23). Section 8 was decided by recommendation and in part shown to the user on 2026-12-23, no objection. Nothing is built. It follows the lit smoke (#349).
+Status: step 1 of section 7 (spray by hand: Core, editor, Godot) works (2026-12-24). Unity and Unreal, *Add spray* and foam are not built. Section 8 was decided by recommendation and in part shown to the user on 2026-12-23, no objection. It follows the lit smoke (#349).
 
 The water of a Fluid 3D lives in a grid, so nothing smaller than a cell leaves the surface. Spray and foam are ordinary GPU
 particles that are born where the surface moves strongly. The water itself does not change.
@@ -31,8 +31,9 @@ So one thing is missing: a list of the places. What comes after it exists.
 **Event Points** (`event-points.md`) are the points where something happened in the last frame. GPU systems already make them on the
 GPU, and GPU particles already make K children for each, without the CPU (`gpu-event-spawn.md`). The water becomes one more source:
 
-- The card's *Particle system* list also shows the scope's Fluid 3D cards with water.
-- With a fluid chosen, *Events* offers **Spray** and **Foam**, and the card shows **Amount** and **From speed**.
+- *Events* offers **Spray of water** (later also **Foam**). With it the *Particle system* list shows the scope's Fluid 3D cards
+  with water, as *Broken links* shows Point Sets with a Constraint, and **Amount** and **From speed** can be set.
+- Only GPU particles read it. A CPU reader, a World Field tag and a topology are refused with a sentence that says so.
 - Everything behind it stays: Point Set Count x K in Emission, Point Set Sample in Spawn, Field and Topology readers.
 
 Why the card has the settings and not the fluid: two cards can read one water, one for spray and one for foam; and a water that
@@ -44,7 +45,7 @@ nobody reads has nothing to switch off.
 |---|---|
 | Position | On the surface, at a random place within the cell |
 | Normal | The direction in which the water moves there |
-| UV1 | (speed in m/s, how far above the threshold, 0 to 1) |
+| UV1 | (speed in m/s, how far above the threshold, 0 to 1: 1 is reached at twice *From speed*) |
 | Color | The water's colour |
 
 The start velocity is Normal x UV1.x. Nothing new for a reader: it is the same record a particle leaves.
@@ -58,17 +59,19 @@ One new kernel in a shader module of its own (`Fluid3DSurfaceEvents`), so that t
 2. A cell is **surface** when its fraction is 0.5 or more and one of its six neighbours is below 0.5. The normal is the falling
    direction of the fraction.
 3. Its strength:
-   - **Spray**: speed above *From speed*, times how much the velocity points out of the water, times a little more on crests (where
-     the normals spread). Water that runs along a calm surface gives nothing.
+   - **Spray**: speed above *From speed*, times how much the velocity points out of the water, times up to 2 where the cell has air
+     on more than one side (a crest, a thin sheet). Water that runs along a calm surface gives nothing.
    - **Foam**: how much the water turns and how much the velocity differs from cell to cell just below the surface: there air is
      pulled in.
-4. The block keeps its strongest cell and writes at most **one** point: with the chance Amount x strength x surface x time of the step. So
-   the number does not depend on the frame rate, and the points spread evenly instead of piling up in one place. The random
-   number comes from the block, the step and the effect's seed (`shared-random.md`): the same run gives the same points.
-5. The blocks are written as particle records with the mark *Emit Event*, and the publisher of today (`GpuPointSetParticles`: Count,
-   Scan, Write) makes the Point Set. Its order is fixed, without atomics.
+4. The block writes at most **one** point: with the chance Amount x the sum of (strength x surface) of its cells x the time of the
+   frame's steps. Which of its cells it is, is drawn by strength: taking the strongest one would pile the points up in one place. So
+   the number does not depend on the frame rate as long as the chance is below 1. The random numbers come from the block, the
+   frame of the fluid, the Point Set and the instance's seed (`shared-random.md`): the same run gives the same points.
+5. The blocks are written as particle records, and the publisher of today (`GpuPointSetParticles`: Count, Scan, Write) makes the
+   Point Set from the live ones, as from the particles of a system. Its order is fixed, without atomics. It needed no change.
 
-Readers see the points one frame later, like all Event Points.
+The fluid steps before the particles of the same frame, so drops are born in the frame in which the water throws them, one
+frame earlier than the children of other Event Points. A frame without a step of the fluid clears the records.
 
 ### Limits
 
@@ -119,12 +122,14 @@ One limit of today stays: a GPU particle reads the fields of one Fluid 3D.
 3. **Foam**: the second strength, the module *Stay on water*, *Add foam*, the sample with both.
 4. The times on the GPU, the limits page, docs EN and JA.
 
-To look at first in step 1, because the design only supposes it:
+What the design only supposed, and what step 1 does:
 
-- the first frame: the water stands still, so there must be no burst;
-- a fluid with several steps in a frame: only the last step is looked at, with the time of all of them;
-- the space of the points when the particle has a Draw Matrix of its own;
-- a fluid inside a Spawnable Group: each instance has its own points, so its particles can not share one dispatch.
+- The first frame: the water stands still, so there is no burst (tested on the simulation's own water).
+- Several steps in a frame: only the last one is looked at, with the time of all of them.
+- The points are in effect space, with the water's Draw Matrix in them, like the particles of a system. A Draw Matrix of the
+  drops moves them away from the water, as it does for every reader of Event Points.
+- A fluid inside a Spawnable Group: each instance has its own records and its own seed, and gives its points only to the particles of the
+  same instance. Not tested yet.
 
 ## 8. Questions and decisions
 

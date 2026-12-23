@@ -2,6 +2,7 @@
 // camelCase settings with enum names, force graphs, World forces lowered to Field table indices, the coarse Fluid
 // Field grid and a Fluid 3D's World Field source.
 #include "LbGpuPayloadDetail.h"
+#include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 
 #include <algorithm>
 #include <cmath>
@@ -257,6 +258,36 @@ auto settings3D(Reader& reader, const json::Value& values, const json::Value& in
     return true;
 }
 
+// surfaceEvents: { set, points, amount, fromSpeed } for each Point Set that the water fills (#399).
+auto surfaceEvents(Reader& reader, const json::Value& entry, const std::string& where, const gpu::Fluid3DSettings& settings,
+    std::vector<SurfaceEvents>& out) -> bool
+{
+    out.clear();
+    const auto& list = entry["surfaceEvents"];
+    if (list.isNull()) return true;
+    if (!list.isArray() || list.size() == 0 || list.size() > kLbMaxPointSetPublishes) return reader.fail(where, "1 to 8 Point Sets");
+    for (auto index = 0u; index < list.size(); ++index)
+    {
+        const auto& item = list.at(index);
+        const auto at = path(where, index);
+        auto row = SurfaceEvents{};
+        auto set = std::int64_t{}, points = std::int64_t{};
+        if (!item.isObject() || !reader.whole(item["set"], 0, 63, set) || !reader.whole(item["points"], 1, gpu_point_set::kLbMaxPoints, points) ||
+            !floatSetting(item, "amount", row.events.amount) || !floatSetting(item, "fromSpeed", row.events.fromSpeed))
+            return reader.fail(at, "needs a set below 64, points, amount and fromSpeed");
+        row.events.set = row.publish.set = static_cast<std::uint32_t>(set);
+        if (!gpu::validFluid3DEvents(settings, row.events)) return reader.fail(at, "needs water, and an amount and a fromSpeed within their limits");
+        if (points != gpu::fluid3DEventPoints(settings)) return reader.fail(at, "a water gives one point for each block of 4 x 4 x 4 cells");
+        for (const auto& other : out)
+            if (other.publish.set == row.publish.set) return reader.fail(at, "publishes a Point Set twice");
+        row.publish.points = row.publish.slots = static_cast<std::uint32_t>(points);
+        row.publish.regionWords = static_cast<std::uint32_t>(gpu_point_set::regionWords(row.publish.points, 0));
+        row.publish.scratchWords = static_cast<std::uint32_t>(gpu_point_set::scratchWords(row.publish.slots, 0));
+        out.push_back(row);
+    }
+    return true;
+}
+
 } // namespace gpu_payload_fluid_detail
 using namespace gpu_payload_fluid_detail;
 
@@ -294,6 +325,7 @@ auto fluid3D(Reader& reader, const json::Value& entry, const std::string& where,
     if (entry.has("worldFieldIndices") && (!indices.isArray() || indices.size() > 4))
         return reader.fail(where + ".worldFieldIndices", "must be an array of up to 4 Field indices", Result::UnsupportedBinary);
     return settings3D(reader, entry["settings"], indices, where + ".settings", out.settings) &&
+        surfaceEvents(reader, entry, where + ".surfaceEvents", out.settings, out.surfaceEvents) &&
         fieldSource(reader, entry, where + ".fieldSource", out.fieldSource) &&
         fieldGrid(reader, entry, where + ".fieldGrid", gpu::kLbFluid3DFieldGrid(out.settings), out.field);
 }

@@ -27,6 +27,8 @@ public static class PointSetBaker
         if (FromEngine(table, index))
             throw new InvalidDataException($"Point Set '{name}' comes from the engine, which the editor cannot read while baking. Freeze a Procedural Model, Particle Points or Topology Points.");
         // #140: GPU particles run in the engine; the editor's native host has no GPU to read them from.
+        if (set.Spray is not null)
+            throw new InvalidDataException($"Point Set '{name}' holds the spray of a fluid, which runs only in the engine. Freeze a Procedural Model, or Particle Points / Topology Points of CPU particles.");
         if (set.TopologyRoute is { Gpu: true } || set.ParticleSystem is { } system &&
             WorldFieldTable.ScopeParticleSystems(live).Any(node => node.Name == system && LiberaFx.Services.Gpu.GpuPointSetSources.IsGpuSystem(node)))
             throw new InvalidDataException($"Point Set '{name}' comes from GPU particles, which run only in the engine. Freeze a Procedural Model, or Particle Points / Topology Points of CPU particles.");

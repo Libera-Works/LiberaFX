@@ -640,6 +640,12 @@ internal static class Program
             LiberaFx.Tests.GpuEventSpawnTests.Run();
             return;
         }
+        if (args is ["--fluid-spray"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.FluidSprayTests.Run();
+            return;
+        }
         if (args is ["--gpu-point-set-sources"])
         {
             InitializeIsolatedUi();

@@ -1,0 +1,205 @@
+// #399: the points that the water of a Fluid 3D throws (Core/Shared/Shaders/Fluid3DSurfaceEvents), run as C++ from the shader's
+// text, on fields made by hand and on the water that the simulation's own shaders make.
+
+#include "../TestCheck.h"
+#include "../../Source/Gpu/LbFluid3DReference.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+
+namespace fluid3d_events_tests
+{
+using namespace liberafx;
+using namespace liberafx::gpu_reference;
+using gpu::Fluid3DEventConstants;
+using gpu::Fluid3DEvents;
+using gpu::Fluid3DSettings;
+
+constexpr auto kLbUnit = std::array<float, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+
+auto water(std::uint32_t cells) -> Fluid3DSettings
+{
+    auto s = Fluid3DSettings{};
+    s.model = 2;
+    s.width = s.height = s.depth = cells;
+    s.domainWidth = s.domainHeight = s.domainDepth = 2;
+    s.colorR = 0.25f;
+    s.colorA = 0.5f;
+    return s;
+}
+
+auto constants(const Fluid3DSettings& s, const Fluid3DEvents& e, double seconds, std::uint32_t step,
+    const std::array<float, 16>& matrix = kLbUnit) -> Fluid3DEventConstants
+{
+    auto c = Fluid3DEventConstants{};
+    LIBERAFX_CHECK(gpu::makeFluid3DEvents(s, e, matrix, seconds, 7, step, c));
+    return c;
+}
+
+// Water up to `level` cells, all of it with one velocity.
+auto pool(const Fluid3DSettings& s, std::uint32_t level, const float3& velocity) -> std::vector<float4>
+{
+    auto cells = std::vector<float4>(std::size_t(gpu::fluid3DCellCount(s)) * 2);
+    for (auto z = 0u; z < s.depth; ++z)
+        for (auto y = 0u; y < level; ++y)
+            for (auto x = 0u; x < s.width; ++x) cells[x + s.width * (y + s.height * z)] = float4(velocity, 1.0f);
+    return cells;
+}
+
+auto alive(const std::vector<fluid3d_events::LiberaParticle>& records) -> int
+{
+    auto count = 0;
+    for (const auto& record : records) count += record.seedAlive.y != 0u;
+    return count;
+}
+
+auto rules() -> void
+{
+    const auto s = water(16);
+    auto c = Fluid3DEventConstants{};
+    const auto ok = [&](const Fluid3DSettings& settings, const Fluid3DEvents& e, double seconds) {
+        return gpu::makeFluid3DEvents(settings, e, kLbUnit, seconds, 0, 0, c);
+    };
+    LIBERAFX_CHECK(ok(s, {}, 0) && c.rule[0] == 0);
+    LIBERAFX_CHECK(!ok(s, {64, 1, 1}, 0) && !ok(s, {0, -1, 1}, 0) && !ok(s, {0, 1, 0}, 0) && !ok(s, {}, -1) && !ok(s, {}, NAN));
+    auto smoke = s;
+    smoke.model = 0;
+    LIBERAFX_CHECK(!ok(smoke, {}, 0));
+    auto thin = water(8);
+    thin.height = 9;
+    LIBERAFX_CHECK(gpu::fluid3DEventPoints(thin) == 2 * 3 * 2);
+    // Every grid that is allowed stays below the cap of a GPU Point Set.
+    auto most = 0u;
+    for (auto w = 8u; w <= 256; ++w)
+        for (auto h = w; h <= 256 && w * h * h <= gpu::kLbFluid3DMaximumCells; ++h)
+        {
+            auto grid = water(w);
+            grid.height = h;
+            grid.depth = std::min(256u, gpu::kLbFluid3DMaximumCells / (w * h));
+            most = std::max(most, gpu::fluid3DEventPoints(grid));
+        }
+    LIBERAFX_CHECK(most > 29000 && most <= 65536);
+}
+
+auto surface() -> void
+{
+    const auto s = water(16);
+    const auto cell = 2.0f / 16;
+    const auto always = Fluid3DEvents{0, 1000000, 1};
+    const auto run = [&](const std::vector<float4>& field, const Fluid3DEvents& e, double seconds, std::uint32_t step) {
+        return fluid3d_events::spray(s, constants(s, e, seconds, step), field, 1);
+    };
+    // Still, slower than From speed, along the surface, and into the water: nothing.
+    for (const auto& v : {float3(0, 0, 0), float3(0, 0.9f, 0), float3(5, 0, 0), float3(0, -5, 0)})
+        LIBERAFX_CHECK(alive(run(pool(s, 6, v), always, 1, 0)) == 0);
+    // Out of the water: one point for each of the 4 x 4 blocks at the surface, on the surface, with the water's velocity.
+    const auto up = pool(s, 6, float3(0, 5, 0));
+    const auto records = run(up, always, 1, 0);
+    LIBERAFX_CHECK(alive(records) == 16);
+    for (auto index = 0u; index < records.size(); ++index)
+    {
+        const auto& p = records[index];
+        LIBERAFX_CHECK((p.seedAlive.y != 0u) == (index / 4 % 4 == 1));
+        if (p.seedAlive.y == 0u) continue;
+        LIBERAFX_CHECK(std::fabs(p.positionAge.y - 6 * cell) < 1e-5f);
+        LIBERAFX_CHECK(p.positionAge.x >= float(index % 4) * 4 * cell && p.positionAge.x <= float(index % 4 + 1) * 4 * cell);
+        LIBERAFX_CHECK(p.velocityLifetime.y == 5 && p.sizeRotation.x == 5 && p.sizeRotation.y == 1);
+        LIBERAFX_CHECK(p.color.x == 0.25f && p.color.w == 0.5f);
+    }
+    // No step in the frame, and a field that is broken: cleared.
+    LIBERAFX_CHECK(alive(run(up, always, 0, 0)) == 0);
+    LIBERAFX_CHECK(alive(run(pool(s, 6, float3(0, NAN, 0)), always, 1, 0)) == 0);
+
+    // The number for a second is Amount x surface x strength at every frame rate: 4 m² at 1.5 m/s is half strength.
+    const auto half = pool(s, 6, float3(0, 1.5f, 0));
+    for (const auto rate : {30, 60, 240})
+    {
+        auto count = 0;
+        for (auto step = 0; step < rate * 8; ++step) count += alive(run(half, {0, 60, 1}, 1.0 / rate, std::uint32_t(step)));
+        std::printf("spray at %d frames a second: %.1f points a second (120 wanted)\n", rate, count / 8.0);
+        LIBERAFX_CHECK(std::abs(count / 8.0 - 120) < 15);
+    }
+    // The same step gives the same points, another step others.
+    const auto a = run(up, always, 1, 5), b = run(up, always, 1, 5), other = run(up, always, 1, 6);
+    LIBERAFX_CHECK(std::memcmp(a.data(), b.data(), a.size() * sizeof(a[0])) == 0);
+    LIBERAFX_CHECK(std::memcmp(a.data(), other.data(), a.size() * sizeof(a[0])) != 0);
+
+    // Another matrix: twice as wide, mirrored in z, moved. "Out of the water" stays right on a slope.
+    const auto matrix = std::array<float, 16>{2, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 10, 20, 30, 1};
+    const auto placed = fluid3d_events::spray(s, constants(s, always, 1, 0, matrix), up, 1);
+    LIBERAFX_CHECK(alive(placed) == 16);
+    for (const auto& p : placed)
+        if (p.seedAlive.y != 0u) LIBERAFX_CHECK(p.positionAge.x >= 10 && p.positionAge.x <= 14 && std::fabs(p.positionAge.y - 20 - 6 * cell) < 1e-4f && p.positionAge.z <= 30);
+}
+
+// The water of the simulation: a pool with nothing falling in gives no point from the first frame on; a jet that falls into
+// it does, and every point lies where the water's fraction goes from water to air.
+auto simulated() -> void
+{
+    auto s = water(32);
+    s.sourceEnabled = false;
+    auto quiet = fluid3d_simulation::Simulation(s, 4);
+    // Every engine starts water with this kernel (InitializeWater writes the pool into State).
+    const auto start = [&](fluid3d_simulation::Simulation& run) {
+        const auto c = gpu::makeFluid3DConstants(run.settings, 0, 0);
+        fluid3d_simulation::bound.Grid = fluid3d_simulation::Simulation::vector(c.grid);
+        fluid3d_simulation::bound.Domain = fluid3d_simulation::Simulation::vector(c.domain);
+        fluid3d_simulation::bound.Model = fluid3d_simulation::Simulation::vector(c.model);
+        fluid3d_simulation::bound.Write0 = run.fields[std::size_t(gpu::Fluid3DField::State)].data();
+        fluid3d_draw::dispatch(32, 32, 32, 1, fluid3d_simulation::InitializeWaterMain);
+    };
+    const auto advance = [&](fluid3d_simulation::Simulation& run, std::uint32_t frame) {
+        auto plan = gpu::Fluid3DFrame{};
+        LIBERAFX_CHECK(gpu::makeFluid3DFrame(run.settings, 1.0 / 60, plan));
+        for (auto index = 0u; index < plan.substeps; ++index) run.step(plan.stepDelta);
+        return fluid3d_events::spray(run.settings, constants(run.settings, {}, double(plan.stepDelta) * plan.substeps, frame),
+            run.fields[std::size_t(gpu::Fluid3DField::Published)], 4);
+    };
+    start(quiet);
+    for (auto frame = 0u; frame < 30; ++frame) LIBERAFX_CHECK(alive(advance(quiet, frame)) == 0);
+
+    s.sourceEnabled = true;
+    s.sourceY = 0.8f;
+    s.sourceRadius = 0.2f; // below about two cells no cell gets half full, and there is no jet
+    s.sourceVelocityY = -3;
+    auto jet = fluid3d_simulation::Simulation(s, 4);
+    start(jet);
+    auto total = 0, high = 0, early = 0;
+    for (auto frame = 0u; frame < 90; ++frame)
+    {
+        const auto records = advance(jet, frame);
+        const auto& field = jet.fields[std::size_t(gpu::Fluid3DField::Published)];
+        for (const auto& p : records)
+        {
+            if (p.seedAlive.y == 0u) continue;
+            ++total;
+            if (frame < 5) ++early;
+            if (p.positionAge.y > 1.0f) ++high;
+            // Within a cell of the point there is water, and there is air.
+            const auto at = [&](float v) { return std::clamp(int(v / 2 * 32), 0, 31); };
+            auto wet = false, dry = false;
+            for (auto z = -1; z <= 1; ++z)
+                for (auto y = -1; y <= 1; ++y)
+                    for (auto x = -1; x <= 1; ++x)
+                    {
+                        const auto cx = std::clamp(at(p.positionAge.x) + x, 0, 31), cy = std::clamp(at(p.positionAge.y) + y, 0, 31),
+                                   cz = std::clamp(at(p.positionAge.z) + z, 0, 31);
+                        const auto fraction = field[std::size_t(cx + 32 * (cy + 32 * cz))].w;
+                        (fraction >= 0.5f ? wet : dry) = true;
+                    }
+            LIBERAFX_CHECK(wet && dry);
+        }
+    }
+    std::printf("a jet into a pool, 1.5 s: %d points, %d of them in the first 5 frames, %d in the upper half\n", total, early, high);
+    LIBERAFX_CHECK(total > 50);
+}
+} // namespace fluid3d_events_tests
+
+int main()
+{
+    fluid3d_events_tests::rules();
+    fluid3d_events_tests::surface();
+    fluid3d_events_tests::simulated();
+    return 0;
+}

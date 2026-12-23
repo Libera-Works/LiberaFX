@@ -230,7 +230,12 @@ public sealed record GpuFluid3DProgram(Guid NodeId, Fluid3DSettings Settings)
     /// <summary>Its coarse grid for Collect Libera Fluids (field-kinds.md §7.1), when it writes to World Fields.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GpuFluidField? FieldGrid { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<GpuFluidSurfaceEvents>? SurfaceEvents { get; init; }
 }
+/// <summary>#399 (docs/design/fluid-spray.md): a Point Set that the water's surface fills on the GPU: its index in the scope's table,
+/// the most points of a frame, Amount and From speed.</summary>
+public sealed record GpuFluidSurfaceEvents(int Set, int Points, double Amount, double FromSpeed);
 public sealed record GpuExecutablePayload(int Version, IReadOnlyList<GpuExecutableProgram> Programs)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -499,7 +504,7 @@ public static class GpuProgramDeliveryService
             if (item.State.Fluid2D is { } fluid)
                 ownedBytes += (ulong)fluid.Width * fluid.Height * 144;
             else if (item.State.Fluid3D is { } volume)
-                ownedBytes += Fluid3DCompiler.OwnedBytes(volume) +
+                ownedBytes += Fluid3DCompiler.OwnedBytes(volume) + GpuPointSetSources.SprayBytes(item.Node, volume) +
                     (GpuFieldReadback.Tags(item.Node).Count != 0 ? GpuFieldReadback.OwnedBytes : 0);
             else
             {
@@ -557,7 +562,8 @@ public static class GpuProgramDeliveryService
             {
                 WorldFieldIndices = settings.WorldForces is { Count: > 0 } ? indices : null,
                 FieldSource = tags.Count == 0 ? null : new GpuFieldSource(tags, GpuFieldReadback.Cell(item.Node), GpuFieldReadback.Slots),
-                FieldGrid = GpuFluidField.For(tags, settings)
+                FieldGrid = GpuFluidField.For(tags, settings),
+                SurfaceEvents = GpuPointSetSources.DeliverSpray(item.Node, settings)
             };
         }).ToArray();
         var programs = states.Where(item => !item.State.IsFluid).Select(item =>

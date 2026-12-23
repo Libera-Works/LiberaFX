@@ -24,7 +24,7 @@ public static class GpuPointSetSources
     /// <summary>Compile-time only: the Point Sets a GPU particle node publishes, as JSON text.</summary>
     public const string ParameterId = "liberafxPointSetPublishes";
 
-    private sealed record Pending(int Set, string? Route, int Events = 0);
+    private sealed record Pending(int Set, string? Route, int Events = 0, double Amount = 0, double FromSpeed = 0);
 
     /// <summary>Region words of a source (Core gpu_point_set::regionWords).</summary>
     public static long RegionWords(int points, int primitives, bool links = false) => 8 + (links ? 26L : 18L) * points + 4L * primitives;
@@ -67,6 +67,39 @@ public static class GpuPointSetSources
         WorldFieldTable.ScopeParticleSystems(scope).FirstOrDefault(node => node.Id == id)
         ?? throw new InvalidDataException($"Point Set '{pointSet}': its topology reads a particle system of another scope. Put Topology Points next to that system.");
 
+    /// <summary>#399: the Fluid 3D cards with water of a scope, in its own graph and in its Local Field graph.</summary>
+    public static IEnumerable<GraphNodeSnapshot> ScopeWaters(GraphSnapshot scope) => scope.Nodes.SelectMany(node =>
+        GpuParticleEditorService.IsFluid3D(node.Kind) ? GpuParticleEditorService.ReadState(node).Fluid3D?.Model == Fluid3DModel.Water ? [node] : []
+        : node.ChildGraph is { } child && (node.Kind == GraphLayers.LocalFieldKind || node.Kind == GraphNodeKind.GraphGroup) ? ScopeWaters(child)
+        : Enumerable.Empty<GraphNodeSnapshot>());
+
+    /// <summary>#399: the water whose spray <paramref name="set"/> holds.</summary>
+    public static GraphNodeSnapshot SpraySource(GraphSnapshot scope, PointSetDefinition set)
+    {
+        var name = set.ParticleSystem!;
+        return ScopeWaters(scope).Where(node => node.Name == name).Take(2).ToArray() switch
+        {
+            [var water] => water,
+            [] => throw new InvalidDataException($"Point Set '{set.Name}' reads the spray of '{name}', which is not a Fluid 3D with water of this effect."),
+            _ => throw new InvalidDataException($"Point Set '{set.Name}': more than one Fluid 3D is named '{name}'. Rename one.")
+        };
+    }
+
+    /// <summary>The points of a water in a frame at most: one for each block of 4 x 4 x 4 cells (Core gpu::fluid3DEventPoints).</summary>
+    public static int SprayPoints(Fluid3DSettings water) => (int)((water.Width + 3) / 4 * ((water.Height + 3) / 4) * ((water.Depth + 3) / 4));
+
+    /// <summary>#399: what a Fluid 3D's surface gives to Point Sets; null when nothing reads it.</summary>
+    public static IReadOnlyList<GpuFluidSurfaceEvents>? DeliverSpray(GraphNodeSnapshot fluid, Fluid3DSettings settings) =>
+        Read(fluid) is { Length: > 0 } pending
+            ? pending.Select(item => new GpuFluidSurfaceEvents(item.Set, SprayPoints(settings), item.Amount, item.FromSpeed)).ToArray() : null;
+
+    /// <summary>GPU memory of a water's surface events: the records and the snapshot. Never read back.</summary>
+    public static ulong SprayBytes(GraphNodeSnapshot fluid, Fluid3DSettings settings)
+    {
+        var points = SprayPoints(settings);
+        return (ulong)(Read(fluid)?.Length ?? 0) * ((ulong)points * GpuParticleLayout.Stride + (ulong)(RegionWords(points, 0) + ScratchWords(points, 0)) * 4);
+    }
+
     public static bool IsGpuSystem(GraphNodeSnapshot node) => node.KindDomain == "GpuParticle";
 
     /// <summary>The region's point capacity for a GPU particle system (its broken links with <paramref name="events"/> 4).</summary>
@@ -76,11 +109,11 @@ public static class GpuPointSetSources
     public static void RequireNoCpuRules(PointSetDefinition set)
     {
         if (set.Weighting is not null)
-            throw new InvalidDataException($"Point Set '{set.Name}' comes from GPU particles: Point Set Weight runs on the CPU and is not available here. Remove it, or weigh in the reader.");
+            throw new InvalidDataException($"Point Set '{set.Name}' comes from {(set.Spray is null ? "GPU particles" : "a fluid on the GPU")}: Point Set Weight runs on the CPU and is not available here. Remove it, or weigh in the reader.");
         if (set.AttributeRule is not null)
-            throw new InvalidDataException($"Point Set '{set.Name}' comes from GPU particles: Point Attributes run on the CPU and are not available here. Remove the card, or compute the value in the reader.");
+            throw new InvalidDataException($"Point Set '{set.Name}' comes from {(set.Spray is null ? "GPU particles" : "a fluid on the GPU")}: Point Attributes run on the CPU and are not available here. Remove the card, or compute the value in the reader.");
         if (set.Sort is not null)
-            throw new InvalidDataException($"Point Set '{set.Name}' comes from GPU particles: Sort Points runs on the CPU and is not available here. Remove the card.");
+            throw new InvalidDataException($"Point Set '{set.Name}' comes from {(set.Spray is null ? "GPU particles" : "a fluid on the GPU")}: Sort Points runs on the CPU and is not available here. Remove the card.");
     }
 
     /// <summary>
@@ -98,7 +131,8 @@ public static class GpuPointSetSources
             var set = table.Sets[index];
             GraphNodeSnapshot? source = null;
             string? route = null;
-            if (set.ParticleSystem is { } name)
+            if (set.Spray is not null) source = SpraySource(scope, set);
+            else if (set.ParticleSystem is { } name)
             {
                 var found = WorldFieldTable.ScopeParticleSystems(scope).Where(node => node.Name == name).Take(2).ToArray();
                 if (found.Length == 1 && IsGpuSystem(found[0])) source = found[0];
@@ -111,9 +145,9 @@ public static class GpuPointSetSources
             if (source is null) continue;
             RequireNoCpuRules(set);
             if (!publishes.TryGetValue(source.Id, out var list)) publishes[source.Id] = list = [];
-            list.Add(new Pending(index, route, set.Events));
+            list.Add(new Pending(index, route, set.Events, set.Spray?.Amount ?? 0, set.Spray?.FromSpeed ?? 0));
             if (list.Count > MaximumPublishes)
-                throw new InvalidDataException($"GPU particle '{source.Name}' publishes more than {MaximumPublishes} Point Sets.");
+                throw new InvalidDataException($"{(set.Spray is null ? "GPU particle" : "Fluid 3D")} '{source.Name}' publishes more than {MaximumPublishes} Point Sets.");
         }
         return Rewrite(scope, table, publishes);
     }

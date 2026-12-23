@@ -81,6 +81,7 @@ add_library(liberafx_runtime STATIC
     Source/Host/LbSpawnableHostPostProcess.cpp
     Source/PointSets/LbPointSetFreeze.cpp
     Source/PointSets/LbGpuPointSetSource.cpp
+    Source/Fields/LbFluid3DEvents.cpp
     Source/Fields/LbWorldFieldFluids.cpp
     Source/Fields/LbWorldFieldGather.cpp
     Source/PointSets/LbPointSet.cpp

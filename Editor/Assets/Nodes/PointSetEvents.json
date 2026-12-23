@@ -41,9 +41,26 @@
           { "value": "death", "name": "Deaths", "displayNameKey": "PointSet.Events.Death" },
           { "value": "emitted", "name": "Emit Event", "displayNameKey": "PointSet.Events.Emitted" },
           { "value": "all", "name": "Deaths and Emit Event", "displayNameKey": "PointSet.Events.All" },
-          { "value": "broken", "name": "Broken links", "displayNameKey": "PointSet.Events.Broken" }
+          { "value": "broken", "name": "Broken links", "displayNameKey": "PointSet.Events.Broken" },
+          { "value": "spray", "name": "Spray of water", "displayNameKey": "PointSet.Events.Spray" }
         ]
       }
+    },
+    {
+      "id": "amount",
+      "name": "Amount",
+      "displayNameKey": "PointSet.SprayAmount",
+      "type": "float",
+      "defaultValue": 5000,
+      "enabledWhen": { "parameter": "events", "equals": "spray" }
+    },
+    {
+      "id": "fromSpeed",
+      "name": "From speed",
+      "displayNameKey": "PointSet.SprayFromSpeed",
+      "type": "float",
+      "defaultValue": 1,
+      "enabledWhen": { "parameter": "events", "equals": "spray" }
     }
   ]
 }

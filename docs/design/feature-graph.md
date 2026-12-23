@@ -92,6 +92,7 @@ flowchart LR
     fluid_2d["Fluid 2D"]
     fluid_3d["Fluid 3D"]
     fluid_pictures["Fluid pictures"]
+    fluid_spray["Spray of water"]
     fluid_grid_pool["Fluid grid pool and prewarm"]
     fluid_field["Fluid Field"]
     scene_depth["Scene Depth Collision"]
@@ -253,6 +254,8 @@ flowchart LR
   fluid_3d --> world_field
   fluid_pictures --> fluid_3d
   fluid_pictures --> live_preview
+  fluid_spray --> fluid_3d
+  fluid_spray --> gpu_event_spawn
   fluid_grid_pool --> fluid_2d
   fluid_grid_pool --> fluid_3d
   fluid_grid_pool --> scalability
@@ -1188,7 +1191,7 @@ Quality tiers, quality branches and authored scalability applied by the compiler
 #212: GPU particles spawn K children per GPU event (death, Emit Event, Collide Hit) on the GPU with no readback: Events so far x K in a GPU Emission lowers to eventSpawn; SpawnState + PrepareSpawn own the ring; cap, dropped count, once a frame; the GpuEventRockets graph matches the CPU semantics in every engine.
 
 - Depends on: `event-points`, `point-sets`
-- Used by: nothing
+- Used by: `fluid-spray`
 - Files: `Core/tests/cmake/gpu-event-spawn.cmake`, `docs/design/gpu-event-spawn.md`, `Core/include/liberafx/engine/Gpu/LbGpuEventSpawn.h`, `Core/tests/Gpu/GpuEventSpawnTests.cpp`, `Converter/Gpu/GpuEventSpawn.cs`, `Editor/Services/Gpu/GpuEventSpawnLowering.cs`, `Editor/Services/Samples/ParticleSamples.GpuEventSpawn.cs`, `Tests/GpuEventSpawnTests.cs`, `Core/Shared/Shaders/GpuParticle/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuEventSpawnTests.cpp`, `Plugins/Godot/Tests/gpu_event_spawn_smoke.gd`, `Plugins/Unity/Editor/Tests/Gpu/LiberaGpuEventSpawnVerification.cs`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuEventSpawn.*`, `Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.EventSpawn.cs`, `Editor/Assets/Samples/GpuFireworks.lfxproj`
 
 | Layer | Kind | Tests |
@@ -1336,7 +1339,7 @@ Fields made from one CPU or GPU particle system (density, velocity, custom attri
 3D volumetric fluid simulation and volume rendering on every engine.
 
 - Depends on: `gpu-particles`, `shader-sdk`, `world-field`
-- Used by: `fluid-field`, `fluid-grid-pool`, `fluid-pictures`
+- Used by: `fluid-field`, `fluid-grid-pool`, `fluid-pictures`, `fluid-spray`
 - Files: `Core/tests/cmake/fluid-3d.cmake`, `Core/Source/Interop/LbInteropFluid.cpp`, `Core/include/liberafx/Fields.h`, `Core/tests/Interop/InteropFluidTests.cpp`, `Plugins/Unity/Editor/Tests/Fields/LiberaFluidTestManifest.cs`, `Converter/Gpu/Fluid3D/**`, `Core/Shared/Shaders/Fluid3D/**`, `Core/Shared/Shaders/Fluid3DLight/**`, `Core/Shared/Shaders/Fluid3DVolume/**`, `Core/Shared/Shaders/Fluid3DVolumeLit/**`, `Core/Shared/Shaders/Fluid3DVolumeTexture/**`, `Core/include/liberafx/engine/Fields/LbFluid3D.h`, `Core/include/liberafx/engine/Fields/LbFluid3DLight.h`, `Core/Source/Gpu/Fluid3DReference.cmake`, `Core/Source/Gpu/LbFluid3DReference.h`, `Editor/Services/Samples/ParticleSamples.LitFluid.cs`, `Editor/Views/Gpu/GpuWorkspaceView.Fluid3D.cs`, `Editor/Views/Gpu/GpuWorkspaceView.Fluid3DLight.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuFluid3D.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuSceneColour.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSceneColourTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaFluid3D*`, `Plugins/Godot/src/Fields/LiberaFluid3D*`, `Plugins/Godot/src/Fields/LiberaFxGodotSceneLight.*`, `Plugins/Godot/src/Fields/LiberaFxGodotFluid3D*`, `Core/Source/Gpu/LbGpuPayloadFluid.cpp`, `Plugins/Unity/Runtime/Fields/LiberaFluid3D*`, `Plugins/Unity/Runtime/Fields/LiberaSceneLight.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSceneLight.*`, `Plugins/Unity/Runtime/Interop/LiberaFxNativeFluid.cs`, `Plugins/Unity/Runtime/Resources/LiberaFluid3D*`, `Plugins/Unity/Runtime/Renderer/LiberaFxRenderScope.Fluid3D.cs`, `Tests/Fluid3DTests.cs`, `Core/tests/Gpu/Fluid3DContractTests.cpp`, `Core/tests/Gpu/Fluid3DLight*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSpawnableFluid3DTests.cpp`, `Plugins/Godot/Tests/fluid_3d_camera_smoke.gd`, `Plugins/Godot/Tests/fluid_3d_light_smoke.gd`, `Plugins/Godot/Tests/fluid_3d_samples_smoke.gd`, `Plugins/Godot/Tests/fluid_3d_world_field_smoke.gd`, `Tests/WorldFieldTests.LargeFrame.cs`, `Plugins/Unity/Editor/Tests/Fields/LiberaFluid3DVerification.cs`, `Editor/Assets/Nodes/Fluid3D.json`
 - Translations: `Fluid3D.*`
 
@@ -1362,6 +1365,20 @@ Writes a Fluid 3D, drawn alone by the connected engine, as PNG files or one shee
 | --- | --- | --- |
 | Logic | .NET | `--fluid-pictures` (smoke), `--picture-sequence` |
 | Engine | Godot | `fluid_pictures_smoke` (smoke) |
+
+#### Spray of water (`fluid-spray`)
+
+Event Points from the surface of a Fluid 3D's water: GPU particles start where it splashes (#399, Godot first).
+
+- Depends on: `fluid-3d`, `gpu-event-spawn`
+- Used by: nothing
+- Files: `Core/Shared/Shaders/Fluid3DSurfaceEvents/**`, `Core/Source/Fields/LbFluid3DEvents.cpp`, `Core/include/liberafx/engine/Fields/LbFluid3DEvents.h`, `Core/tests/Gpu/Fluid3DEventsTests.cpp`, `Editor/Services/Samples/ParticleSamples.FluidSpray.cs`, `Plugins/Godot/Tests/fluid_spray_smoke.gd`, `Plugins/Godot/src/Fields/LiberaFluid3DSurfaceEventsShader.*`, `Plugins/Godot/src/Fields/LiberaFxGodotFluid3DEvents.*`, `Plugins/Unity/Runtime/Resources/LiberaFluid3DSurfaceEvents.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaFluid3DSurfaceEvents.usf`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealFluid3DEvents.cpp`, `Tests/FluidSprayTests.cs`, `docs/design/fluid-spray.md`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| Logic | .NET | `--fluid-spray` (smoke) |
+| Native | ctest | `liberafx_fluid3d_events_tests` (smoke) |
+| Engine | Godot | `fluid_spray_smoke` (smoke) |
 
 #### Fluid grid pool and prewarm (`fluid-grid-pool`)
 

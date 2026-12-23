@@ -192,6 +192,52 @@
       ]
     },
     {
+      "module": "fluid-3d-surface-events",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Fields/LiberaFluid3DSurfaceEventsShader.h",
+      "sources": [
+        "src/Fields/LiberaFluid3DSurfaceEventsShader.cpp"
+      ],
+      "bindings": [
+        {
+          "name": "Published",
+          "engineName": "_Published",
+          "slot": 0
+        },
+        {
+          "name": "Records",
+          "engineName": "_Records",
+          "slot": 1
+        },
+        {
+          "name": "DomainToEffect",
+          "engineName": "pc.DomainToEffect",
+          "slot": -1
+        },
+        {
+          "name": "Cells",
+          "engineName": "pc.Cells",
+          "slot": -1
+        },
+        {
+          "name": "Domain",
+          "engineName": "pc.Domain",
+          "slot": -1
+        },
+        {
+          "name": "Color",
+          "engineName": "pc.Color",
+          "slot": -1
+        },
+        {
+          "name": "Rule",
+          "engineName": "pc.Rule",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "fluid-3d-volume-lit",
       "moduleVersion": 1,
       "profile": "raster",

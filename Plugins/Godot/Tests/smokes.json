@@ -2773,6 +2773,28 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "fluid_spray_smoke": {
+      "files": [
+        {
+          "from": "point-set/fluid-spray.lfxp",
+          "to": "fluid-spray.lfxp"
+        },
+        {
+          "from": "point-set/fluid-spray-still.lfxp",
+          "to": "fluid-spray-still.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
     "gpu_event_spawn_smoke": {
       "files": [
         {

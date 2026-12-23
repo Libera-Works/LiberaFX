@@ -180,6 +180,49 @@
       ]
     },
     {
+      "module": "fluid-3d-surface-events",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Resources/LiberaFluid3DSurfaceEvents.compute",
+      "bindings": [
+        {
+          "name": "Published",
+          "engineName": "_Published",
+          "slot": -1
+        },
+        {
+          "name": "Records",
+          "engineName": "_Records",
+          "slot": -1
+        },
+        {
+          "name": "DomainToEffect",
+          "engineName": "_DomainToEffect",
+          "slot": -1
+        },
+        {
+          "name": "Cells",
+          "engineName": "_Cells",
+          "slot": -1
+        },
+        {
+          "name": "Domain",
+          "engineName": "_Domain",
+          "slot": -1
+        },
+        {
+          "name": "Color",
+          "engineName": "_Color",
+          "slot": -1
+        },
+        {
+          "name": "Rule",
+          "engineName": "_Rule",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "fluid-3d-volume-lit",
       "moduleVersion": 1,
       "profile": "raster",

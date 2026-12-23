@@ -233,7 +233,7 @@ Point Order then draws one line per strip. Sort Points is CPU work done once whe
 
 **Event Points** (Attribute Graph) is like Particle Points, but it holds only the particles of a CPU or GPU system that **had an event in the last frame**. Use it to start a burst where a rocket dies or a splash where a drop hits the ground.
 
-* **Events**: **Deaths** (Life ran out, or the graph set Life to 0) or **Emit Event** (the **Emit Event** node in the system's Spawn or Update graph records the particle as it is at that moment), or both. **Broken links** holds the links a Constraint broke instead ([below](#broken-links)).
+* **Events**: **Deaths** (Life ran out, or the graph set Life to 0) or **Emit Event** (the **Emit Event** node in the system's Spawn or Update graph records the particle as it is at that moment), or both. **Broken links** holds the links a Constraint broke instead ([below](#broken-links)), and **Spray of water** the drops that the water of a Fluid 3D throws ([below](#spray-of-water)).
 * Each event is one point with the same attributes as Particle Points (Position, Normal = direction of travel, Color, UV0, UV1), taken at the moment of the event.
 * Readers see the events of the **previous frame**, in the order they happened (deterministic). At most 4096 events per system or constrained Point Set per frame (`event-points-per-frame` in [Limits and costs](limits-and-costs.md)); later ones are dropped and counted.
 * The source must be a particle system of the same scope, CPU or GPU (see [GPU particles as the source](#gpu-event-points)).
@@ -262,6 +262,27 @@ With Events **Broken links**, each link that a [Constraint](constraints.md) brok
 | **PointA**, **PointB** | The link's two ends: the spawn number (ID) of a particle, or the point's Index in the Point Set (as Point Set Sample counts it). Exact up to 16,777,216. |
 
 A link breaks once, so it is one event. The events of a frame are in the order of the links' ends, not of the solver's passes. For a GPU particle system they are in slot order, recorded on the GPU as in the next section: at most 4096 a frame.
+
+### Spray of water {#spray-of-water}
+
+With Events **Spray of water**, the points are the places where the surface of a [Fluid 3D](fluid.md) with water is fast and moves out of the water: where a jet hits a pool, or where a wave breaks. As **Particle system**, pick the Fluid 3D. Calm water gives no points.
+
+| Parameter | Meaning |
+| --- | --- |
+| **Amount** | How many drops one square metre of wild surface throws in a second (5000). A finer grid does not change it much. |
+| **From speed** | Water slower than this throws nothing, in m/s (1). At twice this speed it throws the full Amount. |
+
+| Attribute | Value |
+| --- | --- |
+| **Position** | On the surface of the water. |
+| **Normal** | The direction in which the water moves there. |
+| **Color** | The colour of the water. |
+| **UV0** | Two random numbers from 0 to 1. |
+| **UV1** | The speed in m/s, and how far it is above From speed (0 to 1). |
+
+* **Only GPU particles can read it.** Spawn them as [above](#event-points): **Events so far** × K into the Emission's Requested total, and Point Set Sample with Index = Floor(**Spawn Index** ÷ K). Start them with Velocity = Normal × UV1.x. The drops are born in the same frame.
+* Each block of 4 × 4 × 4 cells of the fluid's grid gives at most one point a frame, so a grid of 64 × 64 × 64 gives at most 4096.
+* It runs in Godot for now. Unity and Unreal follow.
 
 ### GPU particles as the source {#gpu-event-points}
 

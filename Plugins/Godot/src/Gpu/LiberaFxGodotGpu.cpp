@@ -832,7 +832,11 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             if (resourceOwner.worldFieldWords != 0) countGpuDispatch(0, 0, 1);
         }
         // #140: Point Set snapshots of the previous frame, installed into the readers' uploaded World Field data.
-        if (!recordPointSetPublishes(device, impl_->pointSetPipelines, impl_->emitters))
+        // #399: and the points that the waters threw, which stepped before the particles in this frame.
+        const auto waters = impl_->volumes ? impl_->volumes->pointSets() : std::vector<std::shared_ptr<fluid3d::SurfaceEvents>>{};
+        auto waterSets = std::vector<GpuFluidPointSet*>{};
+        for (const auto& water : waters) waterSets.push_back(&water->source);
+        if (!recordPointSetPublishes(device, impl_->pointSetPipelines, impl_->emitters, waterSets))
             return fail(error, "Could not publish GPU Point Sets", Result::NotReady);
         // #175: the snapshots read the Event Points the last frame recorded; this frame's steps start from none.
         for (auto& emitter : impl_->emitters)

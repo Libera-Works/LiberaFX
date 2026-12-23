@@ -123,6 +123,36 @@ auto install(RenderingDevice& device, const GpuPointSetPipelines& pipelines, std
     return true;
 }
 
+// The buffers and the three sets of a publish whose source `bindings(kernel)` binds. Null: they could not be made.
+template <typename Bindings>
+auto createSnapshot(RenderingDevice& device, const GpuPointSetPipelines& pipelines, const GpuPointSetPublishConfig& config,
+    std::uint32_t first, const Bindings& bindings) -> std::shared_ptr<GpuPointSetSnapshot>
+{
+    auto snapshot = std::make_shared<GpuPointSetSnapshot>();
+    snapshot->config = config;
+    snapshot->region = zeroBuffer(device, config.regionWords);
+    snapshot->scratch = zeroBuffer(device, config.scratchWords);
+    auto made = snapshot->region.is_valid() && snapshot->scratch.is_valid();
+    for (auto kernel = 0u; made && kernel < 3u; ++kernel)
+    {
+        snapshot->uniforms[kernel] = device.uniform_set_create(bindings(*snapshot), pipelines.shaders[first + kernel], 0);
+        made = snapshot->uniforms[kernel].is_valid();
+    }
+    if (made) return snapshot;
+    auto failed = std::vector<std::shared_ptr<GpuPointSetSnapshot>>{snapshot};
+    releasePointSetPublishes(device, failed);
+    return nullptr;
+}
+
+auto particleBindings(const RID& particles, const GpuPointSetSnapshot& snapshot) -> TypedArray<RDUniform>
+{
+    auto bindings = TypedArray<RDUniform>{};
+    bindings.append(gpu_runtime_detail::storageUniform(0, particles));
+    bindings.append(gpu_runtime_detail::storageUniform(1, snapshot.region));
+    bindings.append(gpu_runtime_detail::storageUniform(2, snapshot.scratch));
+    return bindings;
+}
+
 } // namespace
 
 void GpuPointSetSnapshot::received(std::uint32_t slot, const std::uint32_t* words, std::size_t count)
@@ -189,41 +219,22 @@ auto setupPointSetPublishes(RenderingDevice& device, const GpuPointSetPipelines&
         if (config.slots != slots || config.regionWords != gpu_point_set::regionWords(config.points, config.primitives, config.events == gpu_point_set::kLbEventLinks) ||
             config.scratchWords != gpu_point_set::scratchWords(slots, topology ? slots : 0u))
             return fail(error, "A GPU Point Set's sizes do not match its source", Result::InvalidBinary);
-        auto snapshot = std::make_shared<GpuPointSetSnapshot>();
-        snapshot->config = config;
-        out.push_back(snapshot);
-        snapshot->region = zeroBuffer(device, config.regionWords);
-        snapshot->scratch = zeroBuffer(device, config.scratchWords);
-        if (!snapshot->region.is_valid() || !snapshot->scratch.is_valid())
+        auto snapshot = createSnapshot(device, pipelines, config, topology ? TopologyCount : ParticleCount, [&](const GpuPointSetSnapshot& made) {
+            if (!topology) return particleBindings(config.events != 0 ? emitter.events : emitter.particles, made);
+            auto bindings = TypedArray<RDUniform>{};
+            bindings.append(gpu_runtime_detail::storageUniform(0, topology->points));
+            bindings.append(gpu_runtime_detail::storageUniform(1, topology->segments));
+            bindings.append(gpu_runtime_detail::storageUniform(2, topology->counters));
+            bindings.append(gpu_runtime_detail::storageUniform(3, made.region));
+            bindings.append(gpu_runtime_detail::storageUniform(4, made.scratch));
+            return bindings;
+        });
+        if (!snapshot)
         {
             releasePointSetPublishes(device, out);
             return fail(error, "Could not allocate a GPU Point Set snapshot", Result::InsufficientWork);
         }
-        const auto first = topology ? TopologyCount : ParticleCount;
-        for (auto kernel = 0u; kernel < 3u; ++kernel)
-        {
-            auto bindings = TypedArray<RDUniform>{};
-            if (topology)
-            {
-                bindings.append(gpu_runtime_detail::storageUniform(0, topology->points));
-                bindings.append(gpu_runtime_detail::storageUniform(1, topology->segments));
-                bindings.append(gpu_runtime_detail::storageUniform(2, topology->counters));
-                bindings.append(gpu_runtime_detail::storageUniform(3, snapshot->region));
-                bindings.append(gpu_runtime_detail::storageUniform(4, snapshot->scratch));
-            }
-            else
-            {
-                bindings.append(gpu_runtime_detail::storageUniform(0, config.events != 0 ? emitter.events : emitter.particles));
-                bindings.append(gpu_runtime_detail::storageUniform(1, snapshot->region));
-                bindings.append(gpu_runtime_detail::storageUniform(2, snapshot->scratch));
-            }
-            snapshot->uniforms[kernel] = device.uniform_set_create(bindings, pipelines.shaders[first + kernel], 0);
-            if (!snapshot->uniforms[kernel].is_valid())
-            {
-                releasePointSetPublishes(device, out);
-                return fail(error, "Could not bind a GPU Point Set snapshot", Result::NotReady);
-            }
-        }
+        out.push_back(std::move(snapshot));
     }
     return Result::Ok;
 }
@@ -251,9 +262,22 @@ auto recordPointSetSnapshot(RenderingDevice& device, const GpuPointSetPipelines&
     return true;
 }
 
-auto recordPointSetPublishes(RenderingDevice& device, const GpuPointSetPipelines& pipelines, std::vector<Emitter>& emitters) -> bool
+auto recordPointSetPublishes(RenderingDevice& device, const GpuPointSetPipelines& pipelines, std::vector<Emitter>& emitters,
+    const std::vector<GpuFluidPointSet*>& fluids) -> bool
 {
     auto any = false;
+    for (auto* fluid : fluids)
+    {
+        if (!fluid->records.is_valid()) continue;
+        if (!fluid->snapshot)
+        {
+            if (!pipelines.ready()) return false;
+            fluid->snapshot = createSnapshot(device, pipelines, fluid->config, ParticleCount,
+                [&](const GpuPointSetSnapshot& made) { return particleBindings(fluid->records, made); });
+        }
+        if (!fluid->snapshot || !recordPointSetSnapshot(device, pipelines, *fluid->snapshot)) return false;
+        any = true;
+    }
     for (auto& source : emitters)
     {
         for (const auto& shared : source.particleResources().pointSetSnapshots)
@@ -289,32 +313,45 @@ auto recordPointSetPublishes(RenderingDevice& device, const GpuPointSetPipelines
     const auto list = device.compute_list_begin();
     if (list < 0) return false;
     auto ok = true;
-    for (auto& source : emitters)
-    {
-        for (const auto& shared : source.particleResources().pointSetSnapshots)
+    const auto installAll = [&](GpuPointSetSnapshot& snapshot, const auto& source) {
+        for (auto& item : snapshot.installs) item.used = false;
+        for (auto& reader : emitters)
         {
-            for (auto& item : shared->installs) item.used = false;
-            for (auto& reader : emitters)
-            {
-                const auto& resources = reader.particleResources();
-                if (reader.instanceId != source.instanceId || reader.containerId != source.containerId ||
-                    resources.worldFieldWords == 0 || !resources.worldFields.is_valid())
-                    continue;
-                ok = ok && install(device, pipelines, list, *shared, resources.worldFields);
-            }
+            const auto& resources = reader.particleResources();
+            if (reader.instanceId != source.instanceId || reader.containerId != source.containerId ||
+                resources.worldFieldWords == 0 || !resources.worldFields.is_valid())
+                continue;
+            ok = ok && install(device, pipelines, list, snapshot, resources.worldFields);
         }
-    }
+    };
+    const auto dropUnused = [&](GpuPointSetSnapshot& snapshot) {
+        auto& installs = snapshot.installs;
+        for (auto& item : installs)
+            if (!item.used) freeSet(device, item.uniforms);
+        installs.erase(std::remove_if(installs.begin(), installs.end(), [](const auto& item) { return !item.uniforms.is_valid(); }),
+            installs.end());
+    };
+    for (auto& source : emitters)
+        for (const auto& shared : source.particleResources().pointSetSnapshots) installAll(*shared, source);
+    for (const auto* fluid : fluids)
+        if (fluid->snapshot) installAll(*fluid->snapshot, *fluid);
     device.compute_list_end();
     for (auto& source : emitters)
-        for (const auto& shared : source.particleResources().pointSetSnapshots)
-        {
-            auto& installs = shared->installs;
-            for (auto& item : installs)
-                if (!item.used) freeSet(device, item.uniforms);
-            installs.erase(std::remove_if(installs.begin(), installs.end(), [](const auto& item) { return !item.uniforms.is_valid(); }),
-                installs.end());
-        }
+        for (const auto& shared : source.particleResources().pointSetSnapshots) dropUnused(*shared);
+    for (const auto* fluid : fluids)
+        if (fluid->snapshot) dropUnused(*fluid->snapshot);
     return ok;
+}
+
+void releaseFluidPointSet(RenderingDevice& device, GpuFluidPointSet& fluid)
+{
+    if (fluid.snapshot)
+    {
+        auto snapshots = std::vector<std::shared_ptr<GpuPointSetSnapshot>>{std::move(fluid.snapshot)};
+        releasePointSetPublishes(device, snapshots);
+    }
+    fluid.snapshot.reset();
+    fluid.records = RID{}; // the owner frees it
 }
 
 void releasePointSetPublishes(RenderingDevice& device, std::vector<std::shared_ptr<GpuPointSetSnapshot>>& snapshots)

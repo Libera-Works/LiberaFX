@@ -2974,6 +2974,38 @@
       }
     },
     {
+      "id": "fluid-spray",
+      "title": "Spray of water",
+      "group": "fields",
+      "summary": "Event Points from the surface of a Fluid 3D's water: GPU particles start where it splashes (#399, Godot first).",
+      "paths": [
+        "Core/Shared/Shaders/Fluid3DSurfaceEvents/**",
+        "Core/Source/Fields/LbFluid3DEvents.cpp",
+        "Core/include/liberafx/engine/Fields/LbFluid3DEvents.h",
+        "Core/tests/Gpu/Fluid3DEventsTests.cpp",
+        "Editor/Services/Samples/ParticleSamples.FluidSpray.cs",
+        "Plugins/Godot/Tests/fluid_spray_smoke.gd",
+        "Plugins/Godot/src/Fields/LiberaFluid3DSurfaceEventsShader.*",
+        "Plugins/Godot/src/Fields/LiberaFxGodotFluid3DEvents.*",
+        "Plugins/Unity/Runtime/Resources/LiberaFluid3DSurfaceEvents.*",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaFluid3DSurfaceEvents.usf",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealFluid3DEvents.cpp",
+        "Tests/FluidSprayTests.cs",
+        "docs/design/fluid-spray.md"
+      ],
+      "dependsOn": ["fluid-3d", "gpu-event-spawn"],
+      "tests": {
+        "dotnet": ["--fluid-spray"],
+        "ctest": ["liberafx_fluid3d_events_tests"],
+        "godot": ["fluid_spray_smoke"]
+      },
+      "smoke": {
+        "dotnet": ["--fluid-spray"],
+        "ctest": ["liberafx_fluid3d_events_tests"],
+        "godot": ["fluid_spray_smoke"]
+      }
+    },
+    {
       "id": "fluid-grid-pool",
       "title": "Fluid grid pool and prewarm",
       "group": "fields",

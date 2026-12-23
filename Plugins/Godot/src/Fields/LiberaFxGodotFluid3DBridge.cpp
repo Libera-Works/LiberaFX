@@ -141,14 +141,15 @@ auto Bridge::initializeOnRenderThread(String& detail) -> Result
 }
 
 auto Bridge::allocate(const liberafx::gpu::Fluid3DSettings& settings, const liberafx::gpu::Fluid3DPlan& plan,
-    const gpu_detail::GpuFieldSourceConfig& collect, Resources& output, String& detail) -> Result
+    const gpu_detail::GpuFieldSourceConfig& collect, const std::vector<SurfaceEventsConfig>& events, Resources& output,
+    String& detail) -> Result
 {
     auto result = std::make_shared<Result>(Result::NotReady);
     auto message = std::make_shared<String>();
     auto resources = std::make_shared<Resources>();
     auto self = shared_from_this();
-    enqueue([self, settings, plan, collect, resources, result, message]() {
-        *result = self->allocateOnRenderThread(settings, plan, collect, *resources, *message);
+    enqueue([self, settings, plan, collect, events, resources, result, message]() {
+        *result = self->allocateOnRenderThread(settings, plan, collect, events, *resources, *message);
     });
     sync();
     detail = *message;
@@ -157,7 +158,8 @@ auto Bridge::allocate(const liberafx::gpu::Fluid3DSettings& settings, const libe
 }
 
 auto Bridge::allocateOnRenderThread(const liberafx::gpu::Fluid3DSettings& settings, const liberafx::gpu::Fluid3DPlan& plan,
-    const gpu_detail::GpuFieldSourceConfig& collect, Resources& resources, String& detail) -> Result
+    const gpu_detail::GpuFieldSourceConfig& collect, const std::vector<SurfaceEventsConfig>& events, Resources& resources,
+    String& detail) -> Result
 {
     if (!device_) return fail(detail, "Godot Fluid 3D RenderingDevice is not initialized");
     resources.cells = liberafx::gpu::fluid3DCellCount(settings);
@@ -230,6 +232,12 @@ auto Bridge::allocateOnRenderThread(const liberafx::gpu::Fluid3DSettings& settin
             releaseOnRenderThread(resources);
             return Result::InsufficientWork;
         }
+    }
+    if (!createSurfaceEvents(*device_, settings, resources.fields[static_cast<std::size_t>(Fluid3DField::Published)], events,
+            resources.surfaceEvents, detail))
+    {
+        releaseOnRenderThread(resources);
+        return Result::InsufficientWork;
     }
     // Every set is made here: dispatches run on copies of Resources and only look sets up.
     const Fluid3DDispatch start = {Fluid3DPass::InitializeWater, Fluid3DField::None, Fluid3DField::None, Fluid3DField::State};
@@ -479,6 +487,16 @@ void Bridge::dispatchLight(const Resources& resources, const liberafx::gpu::Flui
     });
 }
 
+void Bridge::dispatchEvents(std::shared_ptr<SurfaceEvents> item, const liberafx::gpu::Fluid3DSettings& settings,
+    const liberafx::gpu::Fluid3DEventConstants& constants)
+{
+    auto self = shared_from_this();
+    enqueue([self, item, settings, constants]() {
+        if (self->device_ && item->records.is_valid() && !dispatchSurfaceEvents(*self->device_, *item, settings, constants))
+            self->recordError("Godot could not make the spray of a Fluid 3D");
+    });
+}
+
 void Bridge::release(Resources resources)
 {
     auto self = shared_from_this();
@@ -500,6 +518,7 @@ void Bridge::releaseOnRenderThread(Resources& resources)
     if (resources.copySet.is_valid() && device_->uniform_set_is_valid(resources.copySet)) device_->free_rid(resources.copySet);
     resources.copySet = RID{};
     releaseLightGrid(*device_, resources.light);
+    releaseSurfaceEvents(*device_, resources.surfaceEvents);
     for (auto* rid : {&resources.nodes, &resources.uniforms, &resources.worldFields, &resources.volumeFields, &resources.volumeHeat})
         if (rid->is_valid()) { device_->free_rid(*rid); *rid = RID{}; }
     if (resources.pooled)

@@ -47,6 +47,8 @@ public sealed record PointSetDefinition(string Name, byte[] ProceduralModel, str
     // #193 Broken links: the card's source name, the constrained set it names (-1: a particle system) and the user
     // columns of PointA and PointB.
     public string BrokenSource { get; init; } = "";
+    // #399 Spray (Events 8, alone): ParticleSystem names the water, a Fluid 3D of the scope.
+    public PointSetSpray? Spray { get; init; }
     public int BrokenOf { get; init; } = -1;
     public (int A, int B) EndColumns { get; init; } = (-1, -1);
     // #183 Sort Points between the source and the output: the order (and strips) a topology joins the points in.
@@ -56,6 +58,13 @@ public sealed record PointSetDefinition(string Name, byte[] ProceduralModel, str
     // #215: the set comes from a Point Set library; its table source goes into the package's library block (kind 13 +
     // key in the table), or, soft, into the library's own .lfxpts file (#244: the package keeps a slot naming the output).
     public Services.PointSets.PointSetLibraryUse? Library { get; init; }
+}
+
+/// <summary>#399 the points that a water's surface throws (docs/design/fluid-spray.md): points a second from a square metre
+/// at full strength, and the speed (m/s) it starts at. The numbers' limits are Core's (LbFluid3DEvents.h).</summary>
+public sealed record PointSetSpray(double Amount, double FromSpeed)
+{
+    public const double MaximumAmount = 1_000_000, MinimumSpeed = 0.01, MaximumSpeed = 1000;
 }
 
 // #215: the table sources of library sets a compilation wrote (key = SpawnableGroupPackageBinary.LibraryKey(2, payload)).
@@ -485,6 +494,19 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             {
                 var system = Parameter(model, "system").Trim();
                 var events = model.Kind.Value == EventsKind ? EventKinds(model, name) : (byte)0;
+                if (events == SprayEvents)
+                {
+                    if (system.Length == 0) throw new InvalidDataException($"Point Set '{name}': choose the Fluid 3D whose spray its Event Points holds.");
+                    double Number(string id, double least, double most) => Effective(model, id) is { ValueKind: System.Text.Json.JsonValueKind.Number } number &&
+                        number.GetDouble() is var value && value >= least && value <= most ? value
+                        : throw new InvalidDataException($"Point Set '{name}': {(id == "amount" ? "Amount" : "From speed")} of its Event Points must be from {least} to {most}.");
+                    sets.Add(new PointSetDefinition(name, [], system)
+                    {
+                        Tags = tags, Weighting = weighting, Events = events, Spray = new(Number("amount", 0, PointSetSpray.MaximumAmount),
+                            Number("fromSpeed", PointSetSpray.MinimumSpeed, PointSetSpray.MaximumSpeed))
+                    });
+                    continue;
+                }
                 if (system.Length == 0)
                     throw new InvalidDataException(events == BrokenEvents
                         ? $"Point Set '{name}': choose the particle system or the Point Set whose broken links its Event Points holds."
@@ -606,7 +628,11 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         ReadModels(sets, reading);
         // #140: GPU sources are read back only when something on the CPU reads them.
         for (var index = 0; index < sets.Count; index++)
+        {
             sets[index] = sets[index] with { CpuRead = LiberaFx.Services.Gpu.GpuPointSetSources.CpuReads(root, sets, index) };
+            if (sets[index] is { Spray: not null, CpuRead: true } spray)
+                throw new InvalidDataException($"Point Set '{spray.Name}' holds the spray of '{spray.ParticleSystem}': only GPU particles can read it. A CPU particle, a World Field tag, a topology or a CPU Emission reads it now.");
+        }
         return new PointSetTable(sets) { Columns = columns };
 
         // A Point Attributes card may write a column that its source brings: one type, and the card's value stays.
@@ -713,6 +739,9 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
 
     // #193: Event Points of broken links (Core kLbEventBroken) and the Float attributes its points carry.
     public const byte BrokenEvents = 4;
+    // #399 the water of a Fluid 3D is the source, not particles.
+    public const byte SprayEvents = 8;
+    public const string SprayEventsValue = "spray";
     public const string BrokenEventsValue = "broken", PointAColumn = "PointA", PointBColumn = "PointB";
 
     /// <summary>Whether the runtime needs to know where this effect's Point Sets stand: a tagged one is a source of Fields,
@@ -787,6 +816,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         "emitted" => 2,
         "all" => 3,
         BrokenEventsValue => BrokenEvents,
+        SprayEventsValue => SprayEvents,
         var other => throw new InvalidDataException($"Point Set '{name}': unknown Events '{other}'.")
     };
 }

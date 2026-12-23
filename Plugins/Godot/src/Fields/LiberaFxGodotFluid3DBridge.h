@@ -4,6 +4,7 @@
 #pragma once
 #include "LiberaFxGodotFluidFieldReadback.h"
 #include "LiberaFxGodotGpuFieldReadback.h"
+#include "LiberaFxGodotFluid3DEvents.h"
 #include "LiberaFxGodotFluid3DLight.h"
 #include "LiberaFxGodotFluidPool.h"
 #include "LiberaFxGodotRenderTaskQueue.h"
@@ -56,6 +57,8 @@ struct Resources final {
     godot::RID volumeFields, volumeHeat, copySet;
     // docs/design/fluid-3d-light.md: empty while the fluid is not lit.
     LightGrid light;
+    // docs/design/fluid-spray.md: empty while no Point Set reads the water.
+    SurfaceEventsList surfaceEvents;
 };
 
 class Bridge final : public std::enable_shared_from_this<Bridge> {
@@ -64,8 +67,10 @@ public:
 
     auto initialize(godot::String& detail) -> Result;
     // collect: the World Field source configuration (no tags: not a source).
+    // events: the Point Sets that the water fills.
     auto allocate(const liberafx::gpu::Fluid3DSettings& settings, const liberafx::gpu::Fluid3DPlan& plan,
-        const gpu_detail::GpuFieldSourceConfig& collect, Resources& output, godot::String& detail) -> Result;
+        const gpu_detail::GpuFieldSourceConfig& collect, const std::vector<SurfaceEventsConfig>& events, Resources& output,
+        godot::String& detail) -> Result;
     // frame.substeps == 0 runs only the start passes (first call): water fill and Published.
     // domainToEffect: column-major domain metres to effect space.
     void dispatch(const Resources& resources, const liberafx::gpu::Fluid3DSettings& settings,
@@ -73,6 +78,9 @@ public:
         godot::PackedByteArray worldFields, std::array<float, 16> domainToEffect);
     // Fills the light grid of a lit fluid from its volume textures (after dispatch, when they or the light changed).
     void dispatchLight(const Resources& resources, const liberafx::gpu::Fluid3DLightPlan& plan);
+    // Writes the records of one Point Set of the water, after the frame's dispatch.
+    void dispatchEvents(std::shared_ptr<SurfaceEvents> item, const liberafx::gpu::Fluid3DSettings& settings,
+        const liberafx::gpu::Fluid3DEventConstants& constants);
     void release(Resources resources);
     // #191: makes the World Field buffer hold `words` (main thread; waits only when it grows). Growing
     // replaces the buffer and every uniform set; work already queued keeps the old ones until it ran.
@@ -89,7 +97,8 @@ public:
 private:
     auto initializeOnRenderThread(godot::String& detail) -> Result;
     auto allocateOnRenderThread(const liberafx::gpu::Fluid3DSettings& settings, const liberafx::gpu::Fluid3DPlan& plan,
-        const gpu_detail::GpuFieldSourceConfig& collect, Resources& resources, godot::String& detail) -> Result;
+        const gpu_detail::GpuFieldSourceConfig& collect, const std::vector<SurfaceEventsConfig>& events, Resources& resources,
+        godot::String& detail) -> Result;
     auto uniformSet(Resources& resources, const liberafx::gpu::Fluid3DDispatch& dispatch) -> godot::RID;
     auto createSet(const Resources& resources, const std::tuple<int, int, int, int>& key) -> godot::RID;
     auto growWorldFieldsOnRenderThread(Resources& resources, std::uint32_t words, godot::String& detail) -> Result;

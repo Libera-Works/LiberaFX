@@ -360,6 +360,15 @@ public static partial class CpuParticleCompilation
                         source_.Write((byte)set.EndColumns.A);
                         source_.Write((byte)set.EndColumns.B);
                     }
+                    else if (set.Spray is not null)
+                    {
+                        // 9 again (#399): the water's surface publishes them; nothing on the CPU reads them.
+                        Services.Gpu.GpuPointSetSources.RequireNoCpuRules(set);
+                        var water = Services.Gpu.GpuPointSetSources.SpraySource(scope, set);
+                        source_.Write((byte)9);
+                        source_.Write((uint)Services.Gpu.GpuPointSetSources.SprayPoints(Services.Gpu.GpuParticleEditorService.ReadState(water).Fluid3D!));
+                        source_.Write((byte)0);
+                    }
                     else if (set.ParticleSystem is { } name)
                     {
                         // 1 CPU Particle Points (the system's id), 9 GPU Particle Points (#140: u32 points, u8 flags; #175 also

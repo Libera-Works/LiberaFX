@@ -8,6 +8,7 @@
 #include "../Math/LbFloatPolicy.h"
 #include "LbLslCpp.h"
 #include "liberafx/engine/Fields/LbFluid3D.h"
+#include "liberafx/engine/Fields/LbFluid3DEvents.h"
 #include "liberafx/engine/Fields/LbFluid3DLight.h"
 
 #include <algorithm>
@@ -279,3 +280,53 @@ struct Simulation final
     static auto vector(const std::array<float, 4>& v) -> float4 { return {v[0], v[1], v[2], v[3]}; }
 };
 } // namespace liberafx::gpu_reference::fluid3d_simulation
+
+// #399: the points that the surface of a simulation throws in a frame: the shader's text again, with Core's constants.
+namespace liberafx::gpu_reference::fluid3d_events
+{
+struct Buffers final
+{
+    std::array<float, 16> DomainToEffect{};
+    uint4 Cells;
+    float4 Domain, Color, Rule;
+    const float4* Published = nullptr;
+};
+inline Buffers bound;
+inline auto transform(const std::array<float, 16>& m, const float4& v) -> float4
+{
+    const auto row = [&](std::size_t i) { return m[i] * v.x + m[i + 4] * v.y + m[i + 8] * v.z + m[i + 12] * v.w; };
+    return {row(0), row(1), row(2), row(3)};
+}
+#define LIBERA_DECLARATIONS
+#include "Random.lsl.inl"
+#include "GpuLayout.generated.lsl.inl"
+inline std::vector<LiberaParticle> records;
+#define LIBERA_KERNELS
+#define LIBERA_CONST(name) (bound.name)
+#define LIBERA_TRANSFORM(matrix, value) transform(bound.matrix, (value))
+#define LIBERA_LOAD(resource, index) (bound.resource[index])
+#define LIBERA_STORE(resource, index, value) (records[index] = (value))
+#include "Fluid3DSurfaceEvents.lsl.inl"
+#undef LIBERA_CONST
+#undef LIBERA_TRANSFORM
+#undef LIBERA_LOAD
+#undef LIBERA_STORE
+#undef LIBERA_DECLARATIONS
+#undef LIBERA_KERNELS
+
+// The records of one frame, one for each block, as the engines' kernel leaves them.
+inline auto spray(const liberafx::gpu::Fluid3DSettings& settings, const liberafx::gpu::Fluid3DEventConstants& c,
+    const std::vector<float4>& published, int threads) -> const std::vector<LiberaParticle>&
+{
+    bound.DomainToEffect = c.domainToEffect;
+    bound.Cells = {c.cells[0], c.cells[1], c.cells[2], c.cells[3]};
+    bound.Domain = {c.domain[0], c.domain[1], c.domain[2], c.domain[3]};
+    bound.Color = {c.color[0], c.color[1], c.color[2], c.color[3]};
+    bound.Rule = {c.rule[0], c.rule[1], c.rule[2], c.rule[3]};
+    bound.Published = published.data();
+    records.assign(liberafx::gpu::fluid3DEventPoints(settings), LiberaParticle{});
+    const auto blocks = liberafx::gpu::fluid3DEventBlocks(settings);
+    fluid3d_draw::dispatch(int(blocks[0]), int(blocks[1]), int(blocks[2]), threads, [](const uint3& id) { SprayMain(id); });
+    return records;
+}
+} // namespace liberafx::gpu_reference::fluid3d_events

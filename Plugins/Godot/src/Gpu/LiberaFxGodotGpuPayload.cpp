@@ -347,6 +347,9 @@ auto readGpuScope(const Bytes& containers, const Bytes& manifest, const Bytes& r
         program.fieldTags = source.tags;
         program.fieldCell = source.cell;
         program.fluidField = fluidField(fluid.field);
+        for (const auto& item : fluid.surfaceEvents) // #399
+            program.surfaceEvents.push_back({item.events, {item.publish.set, item.publish.topology, item.publish.points, item.publish.primitives,
+                item.publish.slots, item.publish.regionWords, item.publish.scratchWords, item.publish.events}});
         if (fluid.drawMatrix)
         {
             program.hasMatrix = true;

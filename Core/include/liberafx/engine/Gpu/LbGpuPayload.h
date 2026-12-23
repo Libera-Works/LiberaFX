@@ -18,6 +18,7 @@
 #include "liberafx/engine/Host/LbRuntimeResult.h"
 #include "liberafx/engine/Fields/LbFluid2D.h"
 #include "liberafx/engine/Fields/LbFluid3D.h"
+#include "liberafx/engine/Fields/LbFluid3DEvents.h"
 #include "liberafx/engine/Fields/LbFluidField.h"
 
 #include <array>
@@ -351,9 +352,18 @@ struct Fluid2D final {
     FluidField field;
 };
 
+// #399 (docs/design/fluid-spray.md): a Point Set that the water's surface fills. `events` go to makeFluid3DEvents; `publish` is
+// the snapshot that GpuPointSetParticles makes from the kernel's records (slots = points = the blocks, events 0: every live
+// record counts). For an event spawn it is a set of Event Points like a program's.
+struct SurfaceEvents final {
+    gpu::Fluid3DEvents events{};
+    PointSetPublish publish{};
+};
+
 struct Fluid3D final {
     Id nodeId{};
     gpu::Fluid3DSettings settings{};
+    std::vector<SurfaceEvents> surfaceEvents; // at most kLbMaxPointSetPublishes
     std::optional<MatrixRows> drawMatrix;
     std::optional<FieldSource> fieldSource; // dense cells as World Field points
     FluidField field;

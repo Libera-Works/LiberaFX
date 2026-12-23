@@ -25,5 +25,10 @@ foreach(name tests pictures)
 endforeach()
 set_target_properties(liberafx_fluid3d_light_pictures PROPERTIES EXCLUDE_FROM_ALL ON)
 add_test(NAME liberafx_fluid3d_light_tests COMMAND liberafx_fluid3d_light_tests)
+# #399 the points that the water throws: the shader's text as C++, and Core's constants for it.
+add_executable(liberafx_fluid3d_events_tests tests/Gpu/Fluid3DEventsTests.cpp)
+target_include_directories(liberafx_fluid3d_events_tests PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated/fluid3d-reference")
+target_link_libraries(liberafx_fluid3d_events_tests PRIVATE liberafx_runtime Threads::Threads)
+add_test(NAME liberafx_fluid3d_events_tests COMMAND liberafx_fluid3d_events_tests)
 # #255: these read compiler fixtures (native-fixture-ctest).
 liberafx_fixture_tests(liberafx_fluid3d_contract_fixture_tests)

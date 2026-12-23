@@ -7,6 +7,7 @@
 #pragma once
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Fields/LbFluid3D.h"
+#include "LiberaFxGodotFluid3DEvents.h"
 #include "LiberaFxGodotFluidFieldReadback.h"
 #include "LiberaFxGodotGpuFieldReadback.h"
 #include <godot_cpp/variant/array.hpp>
@@ -39,7 +40,9 @@ struct Fluid3DProgram final {
     float fieldCell = 0.5f;
     // Fluid Field (field-kinds.md §7.1): the coarse grid Collect Libera Fluids Fields read by these tags.
     gpu_detail::FluidFieldConfig fluidField;
+    std::vector<fluid3d::SurfaceEventsConfig> surfaceEvents; // #399: the Point Sets its water fills
     GeneratorInstanceId instanceId = 0;
+    std::uint32_t instanceSeed = 0; // of a spawned instance; the root's comes from the host
     double startTime = 0.0;
 };
 
@@ -79,6 +82,11 @@ public:
     auto fieldSources() const -> std::vector<Fluid3DFieldSource>;
     // Fluid Field sources: each tagged volume's coarse grid downloads.
     auto fluidFieldSources() const -> std::vector<gpu_detail::FluidFieldSource>;
+    // #399: the waters' Point Sets of the running fluids, for recordPointSetPublishes of this frame. They live until the
+    // render thread releases the fluid; one released before then has no records any more.
+    auto pointSets() const -> std::vector<std::shared_ptr<fluid3d::SurfaceEvents>>;
+    // Whether a fluid here, or one that can be spawned, fills a Point Set.
+    auto fillsPointSets() const noexcept -> bool;
     auto fieldMapping(const Fluid3DNodeId& node, const Fluid3DNodeId& container, GeneratorInstanceId instance,
         const godot::Transform3D& consumerToWorld, std::array<godot::Vector4, 4>& mapping, godot::String& error) const -> Result;
 #ifdef LIBERAFX_GODOT_TEST_HOOKS

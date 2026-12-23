@@ -369,14 +369,19 @@ auto read(Reader& reader, const ScopeJson& json, ScopePayload& scope) -> bool
     }
     if (!claimed.empty()) return reader.fail("GPU containers", "a container snapshot is claimed by no program", Result::UnsupportedBinary);
 
-    // #212: an event spawn reads an Event Points set that a GPU program of this scope publishes.
+    // #212: an event spawn reads an Event Points set that a GPU program or a water (#399) of this scope publishes.
+    const auto sprays = [&](std::uint32_t set) {
+        return std::any_of(scope.fluids3D.begin(), scope.fluids3D.end(), [&](const Fluid3D& fluid) {
+            return std::any_of(fluid.surfaceEvents.begin(), fluid.surfaceEvents.end(), [&](const SurfaceEvents& row) { return row.publish.set == set; });
+        });
+    };
     for (const auto& program : scope.programs)
-        if (program.eventSpawn && std::none_of(scope.programs.begin(), scope.programs.end(), [&](const Program& source) {
+        if (program.eventSpawn && !sprays(program.eventSpawn->set) && std::none_of(scope.programs.begin(), scope.programs.end(), [&](const Program& source) {
                 return std::any_of(source.pointSetPublishes.begin(), source.pointSetPublishes.end(), [&](const PointSetPublish& row) {
                     return row.set == program.eventSpawn->set && row.events != 0;
                 });
             }))
-            return reader.fail("programs", "an event spawn reads a set that no GPU program of the scope publishes as Event Points");
+            return reader.fail("programs", "an event spawn reads a set that no GPU program of the scope publishes as Event Points, and no water");
     if (!ancestors(reader, manifest, scope) || !generatedDrawBindings(reader, manifest, render, scope)) return false;
     // Every generated slot (a Field slot or a texture slot) reads a fluid of this scope or of an ancestor scope, of the
     // kind its output names (VolumeOutput: a Fluid 3D; the plane outputs: a Fluid 2D).

@@ -168,14 +168,14 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
         return [new NodeParameterChoice("", LocalizationService.Shared.Get("PointSet.None")), .. names.Select(name => new NodeParameterChoice(name, "▲ " + name))];
     }
 
-    // Event Points' source: a particle system, or for Broken links (#193) also a Point Set with Constrain Points.
+    // Event Points' source: a particle system, for Broken links (#193) also a Point Set with Constrain Points, for Spray (#399) a water.
     private bool IsEventSourceChoice => _exposed is null && _node.Definition.TypeName == "PointSetEvents" && Id == "system";
 
     private IReadOnlyList<NodeParameterChoice> EventSourceChoices()
     {
-        var broken = _node.Definition.Parameters.FirstOrDefault(parameter => parameter.Id == "events") is { } events &&
-            _node.GetParameterValue(events).GetString() == LiberaFx.Converter.Cpu.PointSetTable.BrokenEventsValue;
-        var names = _graph.Document.EventSourceNames(broken).ToList();
+        var events = _node.Definition.Parameters.FirstOrDefault(parameter => parameter.Id == "events") is { } choice
+            ? _node.GetParameterValue(choice).GetString() ?? "" : "";
+        var names = _graph.Document.EventSourceNames(events).ToList();
         var current = Value.ValueKind == JsonValueKind.String ? Value.GetString() ?? "" : "";
         if (current.Length > 0 && !names.Contains(current, StringComparer.Ordinal)) names.Add(current); // kept, so it can be seen and changed
         return [new NodeParameterChoice("", LocalizationService.Shared.Get("PointSet.None")), .. names.Select(name => new NodeParameterChoice(name, name))];
