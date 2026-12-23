@@ -144,9 +144,9 @@ In Spawn, wire **Particle ID** into **Point Set Sample → Index** with **Pick**
 **Point Attributes** gives every point a colour from a small graph, once when the Point Set is built. Open `Assets/Samples/CpuPointAttributes.lfxproj`:
 
 1. The Attribute Graph flows: a sphere → **Point Attributes** → **Point Set Weight** → **Point Set Output** **Patches**.
-2. Click **Edit Graph** on the Point Attributes card. **Point Noise** (a soft noise of the point's position, 0 to 1) goes into red and green, blue and alpha are 1, and the result is wired into **Color**.
-3. The Point Set Weight keeps the points whose red is at least 0.55 (Color, X / R / U, Low = High = 0.55), so the sparks are born only on the bright patches. The Spawn stage wires the point's **Color** into the particle's colour.
-4. Change the noise **Seed** or **Frequency** and play again: the patches move. Double-click the Output card to see the coloured points in the viewer.
+2. Click **Edit Graph** on the Point Attributes card. There are two **Point Noise** nodes (a soft noise of the point's position, 0 to 1). **Hue** goes through a Smoothstep and picks orange or blue; **Patches** goes into alpha. The result is wired into **Color**.
+3. The Point Set Weight keeps the points whose alpha is at least 0.55 (Color, W / A, Low = High = 0.55), so the sparks are born only on the patches. The Spawn stage wires the point's **Color** into the particle's colour.
+4. Change **Seed** or **Frequency** of Patches and play again: the patches move. The same values of Hue change which patch is orange and which is blue. Double-click the Output card to see the coloured points in the viewer.
 
 [![The Attribute Graph as a card flow: sphere, Point Attributes, Point Set Weight and the Patches output with its thumbnail](images/editor/point-set-attributes-en.png)](images/editor/point-set-attributes-en.png)
 

@@ -4,9 +4,9 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Samples;
 
-// #106 Point Attributes: the CpuPointAttributes sample's per-point graph (Point Noise into red and green, blue and alpha 1)
+// #106 Point Attributes: the CpuPointAttributes sample's per-point graph (one Point Noise picks orange or blue, another goes into alpha)
 // compiles to an LFPA rule on its Point Set; the editor's preview runs it as Core does; the native CPU particles are born
-// with those colours (the Point Set Weight reads them, so the burst favours the bright patches).
+// with those colours (the Point Set Weight reads them, so the sparks are born on the patches only).
 internal static partial class PointSetCompilationTests
 {
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -17,7 +17,7 @@ internal static partial class PointSetCompilationTests
         var graph = ParticleSamples.Create("CpuPointAttributes");
         var table = PointSetTable.Extract(graph);
         var set = table.Find(ParticleSamples.PointAttributesPointSet) ?? throw new InvalidOperationException("The sample names its Point Set.");
-        Require(set.AttributeRule is { Length: > 16 } && set.Weighting is { Attribute: 5, Lane: 0, Low: .55f, High: .55f },
+        Require(set.AttributeRule is { Length: > 16 } && set.Weighting is { Attribute: 5, Lane: 3, Low: .55f, High: .55f },
             "The Point Set carries its Point Attributes rule and its Point Set Weight.");
 
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
@@ -34,10 +34,9 @@ internal static partial class PointSetCompilationTests
         var colors = new float[12];
         Check(preview(set.AttributeRule!, (uint)set.AttributeRule!.Length, vertices, 3, colors));
         for (var point = 0; point < 3; point++)
-            Require(colors[point * 4] is >= 0 and <= 1 && Math.Abs(colors[point * 4] - colors[point * 4 + 1]) < 1e-6 &&
-                    Math.Abs(colors[point * 4 + 2] - 1) < 1e-6 && Math.Abs(colors[point * 4 + 3] - 1) < 1e-6,
+            Require(OrangeToBlue(colors[point * 4], colors[point * 4 + 1], colors[point * 4 + 2]) && colors[point * 4 + 3] is >= 0 and <= 1,
                 $"Point {point} is coloured by the rule: ({string.Join(", ", colors.Skip(point * 4).Take(4))}).");
-        Require(colors[0] != colors[4] || colors[4] != colors[8], "Point Noise varies with the position.");
+        Require(colors[3] != colors[7] || colors[7] != colors[11], "Point Noise varies with the position.");
         Require(preview([1, 2, 3], 3, vertices, 3, colors) != 0, "A malformed rule is refused.");
 
         var create = Export<Create>("libera_spawnable_host_create");
@@ -55,15 +54,16 @@ internal static partial class PointSetCompilationTests
             var id = system.Id.ToByteArray(true);
             Check(count(host, id, out var alive));
             Require(alive > 20, $"The sparks are born ({alive}).");
-            double red = 0;
+            var (orange, blue) = (0, 0);
             for (uint index = 0; index < alive; ++index)
             {
                 Check(particle(host, id, index, memory));
                 var c = Enumerable.Range(0, 4).Select(lane => CpuParticleSnapshotLayout.Lane(memory, 3 + lane)).ToArray();
-                Require(Math.Abs(c[0] - c[1]) < 1e-5 && Math.Abs(c[2] - 1) < 1e-5, $"Particle {index} has its point's colour ({string.Join(", ", c)}).");
-                red += c[0];
+                Require(OrangeToBlue(c[0], c[1], c[2]), $"Particle {index} has its point's colour ({string.Join(", ", c)}).");
+                if (c[0] > .9) orange++;
+                if (c[2] > .9) blue++;
             }
-            Require(red / alive > .5, $"The weight favours the bright patches (mean red {red / alive:0.###}).");
+            Require(orange > alive / 8 && blue > alive / 8 && orange + blue > alive * .7, $"The patches are clearly orange or blue: {orange} and {blue} of {alive}.");
         }
         finally { Marshal.FreeHGlobal(memory); Check(release(host)); }
 
@@ -84,6 +84,13 @@ internal static partial class PointSetCompilationTests
         Console.WriteLine("Point Attributes: rule compiled, editor preview, native particles coloured by their points, one card a Point Set, user attribute columns passed.");
     }
 
+    // A colour on the way from orange (1, .3, .03) to blue (.05, .4, 1).
+    private static bool OrangeToBlue(double red, double green, double blue)
+    {
+        var part = (1 - red) / .95;
+        return part is > -1e-4 and < 1 + 1e-4 && Math.Abs(green - (.3 + .1 * part)) < 1e-3 && Math.Abs(blue - (.03 + .97 * part)) < 1e-3;
+    }
+
     // #107: the card declares "Glow:Float" on its Render Output; the noise feeds the new attr_Glow pin. The scope gets
     // the column (runtime attribute 8), the LFPA rule ends with its column table, and the native host loads it.
     private static void UserColumns(GraphSnapshot graph)
@@ -98,7 +105,7 @@ internal static partial class PointSetCompilationTests
         var card = layer.ChildGraph!.Nodes.Single(node => node.Kind.Value == PointSetTable.AttributesKind);
         var value = card.ChildGraph!;
         var output = value.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
-        var noise = value.Nodes.Single(node => node.Kind.Value == PointAttributeCompilation.NoiseKind);
+        var noise = value.Nodes.Single(node => node.Name == "Patches");
         var declared = output with
         {
             Parameters = [.. (output.Parameters ?? []).Where(p => p.Id != PointAttributeColumns.Parameter),

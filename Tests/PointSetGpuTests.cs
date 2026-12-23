@@ -318,7 +318,7 @@ internal static partial class PointSetGpuTests
         File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-curves.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
                 Several(Graph(SeveralSpawn, graph.Nodes.Single(node => node.KindDomain == "GpuParticle").Id)))));
-        // #106 Point Attributes: the same particles with the CpuPointAttributes rule on the Sphere, copying each point's colour.
+        // #106 Point Attributes: the same particles with the rule of PointAttributesFixture on the Sphere, copying each point's colour.
         File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-attributes.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
                 Attributes(Graph(ColorSpawn, graph.Nodes.Single(node => node.KindDomain == "GpuParticle").Id)))));
@@ -461,7 +461,7 @@ internal static partial class PointSetGpuTests
         @Color = float4(tangent.x, tangent.z, pointSetRead("UV0", where).x, pointSetRead("UV1", where).x);
         """;
 
-    // #106 engine fixture: the particles copy the point's Color, which the CpuPointAttributes rule sets to
+    // #106 engine fixture: the particles copy the point's Color, which the rule of PointAttributesFixture sets to
     // (noise, noise, 1, 1) with Point Noise in 0..1. Every engine checks red = green, blue = alpha = 1 and that
     // red varies over the Sphere (the Sphere's own white would give 1 everywhere).
     public const string ColorSpawn = """
@@ -473,13 +473,12 @@ internal static partial class PointSetGpuTests
         @Color = pointSetRead("Color", where);
         """;
 
-    // The CpuPointAttributes sample's Point Attributes card put between the Attribute Graph's source and its output.
+    // The Point Attributes card of PointAttributesFixture put between the Attribute Graph's source and its output.
     public static GraphSnapshot Attributes(GraphSnapshot root)
     {
         var layer = GraphLayers.Find(root, GraphLayer.Attribute)!;
         var graph = layer.ChildGraph!;
-        var rule = GraphLayers.Find(ParticleSamples.Create("CpuPointAttributes"), GraphLayer.Attribute)!.ChildGraph!.Nodes
-            .Single(node => node.Kind.Value == PointSetTable.AttributesKind) with { Id = Guid.NewGuid() };
+        var rule = PointAttributesFixture.Card();
         var output = graph.Nodes.First(node => node.Kind.Value == PointSetTable.OutputKind);
         var edge = graph.Connections.Single(item => item.TargetNodeId == output.Id && item.TargetPortId == "model");
         var child = graph with

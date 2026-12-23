@@ -3317,7 +3317,7 @@
         "Tests/PointSetCompilationTests.cs",
         "Tests/PointSetCompilationTests.Attributes.cs",
         "Tests/PointSetCompilationTests.EffectNode.cs",
-        "Tests/PointSetGpuTests.SeveralCurves.cs",
+        "Tests/PointSetGpuTests.SeveralCurves.cs", "Tests/PointAttributesFixture.cs",
         "Tests/PointSetGpuTests.cs",
         "Tests/PointSetViewerTests.cs",
         "Tests/ShapeCardTests.cs",

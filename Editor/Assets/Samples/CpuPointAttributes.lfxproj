@@ -22,7 +22,7 @@
             "Kind": "ParticleEmission",
             "Name": "Emission",
             "X": 0,
-            "Y": 0,
+            "Y": -148,
             "PortType": "Float",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -32,8 +32,8 @@
                   "Id": "af76bf22-6897-bf63-70a0-a775aa2d9231",
                   "Kind": "EmissionStart",
                   "Name": "Emission Start",
-                  "X": 0,
-                  "Y": 169,
+                  "X": 40,
+                  "Y": 320,
                   "PortType": "Signal",
                   "PortCategory": "Signal",
                   "Curve": null,
@@ -49,8 +49,8 @@
                   "Id": "c9658e93-4c5b-6cec-201b-c891d4ba8dec",
                   "Kind": "EmissionBurst",
                   "Name": "Initial Burst",
-                  "X": 330,
-                  "Y": 169,
+                  "X": 520,
+                  "Y": 300,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -72,8 +72,8 @@
                   "Id": "ecf98b9e-111d-ab96-811d-aeab0e03f218",
                   "Kind": "EmitterRate",
                   "Name": "Emitter Rate",
-                  "X": 330,
-                  "Y": 0,
+                  "X": 520,
+                  "Y": 40,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -82,7 +82,7 @@
                     {
                       "Id": "rate",
                       "Type": "float",
-                      "Value": 220
+                      "Value": 1500
                     }
                   ],
                   "GroupAsset": null,
@@ -95,8 +95,8 @@
                   "Id": "091fee09-7d21-a236-4216-31f1faaff12f",
                   "Kind": "Add",
                   "Name": "Add",
-                  "X": 782,
-                  "Y": 72,
+                  "X": 1100,
+                  "Y": 100,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -112,8 +112,8 @@
                   "Id": "fe2ef0c6-2ab3-893d-ca08-1e530c734bd1",
                   "Kind": "GroupOutputFloat",
                   "Name": "Spawn requests",
-                  "X": 1152,
-                  "Y": 72,
+                  "X": 1600,
+                  "Y": 100,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -183,7 +183,7 @@
             "Kind": "CpuParticleSpawn",
             "Name": "Spawn",
             "X": 0,
-            "Y": 276,
+            "Y": 0,
             "PortType": "Signal",
             "PortCategory": "Signal",
             "Curve": null,
@@ -339,9 +339,9 @@
                       "Id": "b",
                       "Type": "vector3",
                       "Value": [
-                        3,
-                        3,
-                        3
+                        0.1,
+                        0.1,
+                        0.1
                       ]
                     }
                   ],
@@ -365,7 +365,7 @@
                     {
                       "Id": "value",
                       "Type": "float",
-                      "Value": 1.2
+                      "Value": 2
                     }
                   ],
                   "GroupAsset": null,
@@ -389,8 +389,8 @@
                       "Id": "value",
                       "Type": "vector2",
                       "Value": [
-                        0.08,
-                        0.08
+                        0.045,
+                        0.045
                       ]
                     }
                   ],
@@ -500,7 +500,7 @@
             "Kind": "CpuParticleUpdate",
             "Name": "Update",
             "X": 0,
-            "Y": 414,
+            "Y": 276,
             "PortType": "Signal",
             "PortCategory": "Signal",
             "Curve": null,
@@ -556,7 +556,7 @@
                       "Type": "vector3",
                       "Value": [
                         0,
-                        -1.5,
+                        0,
                         0
                       ]
                     }
@@ -783,7 +783,7 @@
                   "Curve": {
                     "Keys": [
                       {
-                        "Id": "f27ea3a4-6a23-421d-9e6d-eb57d2368ed1",
+                        "Id": "0bdb65c3-705f-4492-ad73-d3dff428a9ce",
                         "TimeSeconds": 0,
                         "Value": 1,
                         "InSlope": 0,
@@ -791,7 +791,7 @@
                         "Interpolation": "Linear"
                       },
                       {
-                        "Id": "5c99d7e4-29ca-47b7-a30f-e98d909ab58f",
+                        "Id": "642f79f9-649f-44d6-91a4-b7730b618191",
                         "TimeSeconds": 1,
                         "Value": 0,
                         "InSlope": 0,
@@ -1272,7 +1272,7 @@
         {
           "Id": "rate",
           "Type": "float",
-          "Value": 220
+          "Value": 1500
         }
       ],
       "GroupAsset": null,
@@ -1520,7 +1520,7 @@
         {
           "Id": "text",
           "Type": "string",
-          "Value": "CpuPointAttributes \u00B7 Attribute Graph (Point Attributes) \u2192 CPU particles\nThe Attribute Graph flows from top to bottom: a procedural sphere \u2192 Point Attributes \u2192 Point Set Weight \u2192 Point Set Output Patches. Point Attributes (Edit Graph on its card) gives every point a colour from Point Noise. Point Set Weight keeps the points whose red is at least 0.55, so the sparks are born only on the bright patches and take each point\u0027s colour. Change the noise Seed or Frequency to move the patches; double-click the Output card to see the coloured points.\nAttribute Graph \u306F\u4E0A\u304B\u3089\u4E0B\u3078\u6D41\u308C\u307E\u3059\u3002\u7403 \u2192 Point Attributes \u2192 Point Set Weight \u2192 Point Set Output\u300CPatches\u300D\u3002Point Attributes\uFF08\u30AB\u30FC\u30C9\u306E\u300C\u30B0\u30E9\u30D5\u3092\u7DE8\u96C6\u300D\uFF09\u304C Point Noise \u3067\u5404\u70B9\u306B\u8272\u3092\u4ED8\u3051\u307E\u3059\u3002Point Set Weight \u304C\u8D64\u304C 0.55 \u4EE5\u4E0A\u306E\u70B9\u3060\u3051\u3092\u6B8B\u3059\u306E\u3067\u3001\u706B\u82B1\u306F\u660E\u308B\u3044\u307E\u3060\u3089\u306E\u4E0A\u3060\u3051\u306B\u751F\u307E\u308C\u3001\u70B9\u306E\u8272\u306B\u306A\u308A\u307E\u3059\u3002\u30CE\u30A4\u30BA\u306E Seed \u3084 Frequency \u3092\u5909\u3048\u308B\u3068\u6A21\u69D8\u304C\u52D5\u304D\u307E\u3059\u3002Output \u30AB\u30FC\u30C9\u3092\u30C0\u30D6\u30EB\u30AF\u30EA\u30C3\u30AF\u3059\u308B\u3068\u8272\u306E\u4ED8\u3044\u305F\u70B9\u3092\u78BA\u8A8D\u3067\u304D\u307E\u3059\u3002"
+          "Value": "CpuPointAttributes \u00B7 Attribute Graph (Point Attributes) \u2192 CPU particles\nThe Attribute Graph flows from top to bottom: a procedural sphere \u2192 Point Attributes \u2192 Point Set Weight \u2192 Point Set Output Patches. Point Attributes (Edit Graph on its card) works out a colour for every point from two Point Noises: Hue picks orange or blue, and Patches goes into alpha. Point Set Weight keeps the points whose alpha is at least 0.55, so the sparks are born only on the patches and take each point\u0027s colour. Change the noise Seed or Frequency to move the patches; double-click the Output card to see the coloured points.\nAttribute Graph \u306F\u4E0A\u304B\u3089\u4E0B\u3078\u6D41\u308C\u307E\u3059\u3002\u7403 \u2192 Point Attributes \u2192 Point Set Weight \u2192 Point Set Output\u300CPatches\u300D\u3002Point Attributes\uFF08\u30AB\u30FC\u30C9\u306E\u300C\u30B0\u30E9\u30D5\u3092\u7DE8\u96C6\u300D\uFF09\u304C 2 \u3064\u306E Point Noise \u3067\u5404\u70B9\u306E\u8272\u3092\u6C7A\u3081\u307E\u3059\u3002Hue \u304C\u30AA\u30EC\u30F3\u30B8\u304B\u9752\u304B\u3092\u9078\u3073\u3001Patches \u304C\u30A2\u30EB\u30D5\u30A1\u306B\u5165\u308A\u307E\u3059\u3002Point Set Weight \u304C\u30A2\u30EB\u30D5\u30A1 0.55 \u4EE5\u4E0A\u306E\u70B9\u3060\u3051\u3092\u6B8B\u3059\u306E\u3067\u3001\u706B\u82B1\u306F\u307E\u3060\u3089\u306E\u4E0A\u3060\u3051\u306B\u751F\u307E\u308C\u3001\u70B9\u306E\u8272\u306B\u306A\u308A\u307E\u3059\u3002\u30CE\u30A4\u30BA\u306E Seed \u3084 Frequency \u3092\u5909\u3048\u308B\u3068\u6A21\u69D8\u304C\u52D5\u304D\u307E\u3059\u3002Output \u30AB\u30FC\u30C9\u3092\u30C0\u30D6\u30EB\u30AF\u30EA\u30C3\u30AF\u3059\u308B\u3068\u8272\u306E\u4ED8\u3044\u305F\u70B9\u3092\u78BA\u8A8D\u3067\u304D\u307E\u3059\u3002"
         },
         {
           "Id": "width",
@@ -1722,11 +1722,11 @@
             "ChildGraph": {
               "Nodes": [
                 {
-                  "Id": "4d4a2568-f0f8-4463-809d-1216f04f9ded",
+                  "Id": "cc9d0f28-509b-4909-93aa-6e249545f0c4",
                   "Kind": "PointSetNoise",
-                  "Name": "Point Noise",
-                  "X": 0,
-                  "Y": 12,
+                  "Name": "Patches",
+                  "X": 1160,
+                  "Y": 186,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -1755,12 +1755,45 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "0da6ff23-c918-433e-bae7-27604e338375",
-                  "Kind": "ComposeVector4",
-                  "Name": "Noise to RGBA",
+                  "Id": "13d5c044-72e5-48f3-9cf5-fc6e160a157f",
+                  "Kind": "PointSetNoise",
+                  "Name": "Hue",
+                  "X": 0,
+                  "Y": 110,
+                  "PortType": "Float",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [
+                    {
+                      "Id": "frequency",
+                      "Type": "float",
+                      "Value": 0.7
+                    },
+                    {
+                      "Id": "octaves",
+                      "Type": "int",
+                      "Value": 1
+                    },
+                    {
+                      "Id": "seed",
+                      "Type": "int",
+                      "Value": 3
+                    }
+                  ],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "4e9625ae-6b64-4ac5-a430-cabdb388f41f",
+                  "Kind": "Smoothstep",
+                  "Name": "One or the other",
                   "X": 330,
-                  "Y": 0,
-                  "PortType": "FloatX4",
+                  "Y": 110,
+                  "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
                   "ChildGraph": null,
@@ -1768,14 +1801,84 @@
                     {
                       "Id": "b",
                       "Type": "float",
-                      "Value": 1
+                      "Value": 0.47
                     },
                     {
-                      "Id": "a",
+                      "Id": "c",
                       "Type": "float",
-                      "Value": 1
+                      "Value": 0.53
                     }
                   ],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "ff811772-3c69-47f9-9028-6f537a91a50d",
+                  "Kind": "LerpVector3",
+                  "Name": "Orange or blue",
+                  "X": 700,
+                  "Y": 0,
+                  "PortType": "FloatX3",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [
+                    {
+                      "Id": "a",
+                      "Type": "vector3",
+                      "Value": [
+                        1,
+                        0.3,
+                        0.03
+                      ]
+                    },
+                    {
+                      "Id": "b",
+                      "Type": "vector3",
+                      "Value": [
+                        0.05,
+                        0.4,
+                        1
+                      ]
+                    }
+                  ],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "f1505c52-d7b9-46e6-9a54-52c53d34754e",
+                  "Kind": "BreakVector3",
+                  "Name": "Red, green, blue",
+                  "X": 1160,
+                  "Y": 0,
+                  "PortType": "FloatX3",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "8ff03871-c884-4f02-b757-e0f9af73dc54",
+                  "Kind": "ComposeVector4",
+                  "Name": "Colour and patches",
+                  "X": 1490,
+                  "Y": 57,
+                  "PortType": "FloatX4",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [],
                   "GroupAsset": null,
                   "IsPolymorphic": false,
                   "GroupOverrides": null,
@@ -1786,8 +1889,8 @@
                   "Id": "5f2be491-d62c-4290-bd99-7082c2d7417a",
                   "Kind": "Vector4ToColor",
                   "Name": "To colour",
-                  "X": 700,
-                  "Y": 0,
+                  "X": 1860,
+                  "Y": 57,
                   "PortType": "Color",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -1803,8 +1906,8 @@
                   "Id": "c4174d0b-b948-47f4-9f2d-b1dc2c2e079a",
                   "Kind": "RenderOutput",
                   "Name": "Render Output",
-                  "X": 1030,
-                  "Y": 0,
+                  "X": 2190,
+                  "Y": 57,
                   "PortType": "FloatX3",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -1825,19 +1928,49 @@
               ],
               "Connections": [
                 {
-                  "SourceNodeId": "4d4a2568-f0f8-4463-809d-1216f04f9ded",
-                  "TargetNodeId": "0da6ff23-c918-433e-bae7-27604e338375",
+                  "SourceNodeId": "13d5c044-72e5-48f3-9cf5-fc6e160a157f",
+                  "TargetNodeId": "4e9625ae-6b64-4ac5-a430-cabdb388f41f",
+                  "TargetPortId": "a",
+                  "SourcePortId": "value"
+                },
+                {
+                  "SourceNodeId": "4e9625ae-6b64-4ac5-a430-cabdb388f41f",
+                  "TargetNodeId": "ff811772-3c69-47f9-9028-6f537a91a50d",
+                  "TargetPortId": "c",
+                  "SourcePortId": "value"
+                },
+                {
+                  "SourceNodeId": "ff811772-3c69-47f9-9028-6f537a91a50d",
+                  "TargetNodeId": "f1505c52-d7b9-46e6-9a54-52c53d34754e",
+                  "TargetPortId": "a",
+                  "SourcePortId": "value"
+                },
+                {
+                  "SourceNodeId": "f1505c52-d7b9-46e6-9a54-52c53d34754e",
+                  "TargetNodeId": "8ff03871-c884-4f02-b757-e0f9af73dc54",
                   "TargetPortId": "r",
-                  "SourcePortId": "value"
+                  "SourcePortId": "x"
                 },
                 {
-                  "SourceNodeId": "4d4a2568-f0f8-4463-809d-1216f04f9ded",
-                  "TargetNodeId": "0da6ff23-c918-433e-bae7-27604e338375",
+                  "SourceNodeId": "f1505c52-d7b9-46e6-9a54-52c53d34754e",
+                  "TargetNodeId": "8ff03871-c884-4f02-b757-e0f9af73dc54",
                   "TargetPortId": "g",
+                  "SourcePortId": "y"
+                },
+                {
+                  "SourceNodeId": "f1505c52-d7b9-46e6-9a54-52c53d34754e",
+                  "TargetNodeId": "8ff03871-c884-4f02-b757-e0f9af73dc54",
+                  "TargetPortId": "b",
+                  "SourcePortId": "z"
+                },
+                {
+                  "SourceNodeId": "cc9d0f28-509b-4909-93aa-6e249545f0c4",
+                  "TargetNodeId": "8ff03871-c884-4f02-b757-e0f9af73dc54",
+                  "TargetPortId": "a",
                   "SourcePortId": "value"
                 },
                 {
-                  "SourceNodeId": "0da6ff23-c918-433e-bae7-27604e338375",
+                  "SourceNodeId": "8ff03871-c884-4f02-b757-e0f9af73dc54",
                   "TargetNodeId": "5f2be491-d62c-4290-bd99-7082c2d7417a",
                   "TargetPortId": "a",
                   "SourcePortId": "value"
@@ -1876,9 +2009,9 @@
             "KindDomain": "Cpu"
           },
           {
-            "Id": "50272682-d1cb-44c6-b4ae-aaa535403913",
+            "Id": "2513a9f0-a04a-4e06-aed9-95f4a79e6bd4",
             "Kind": "PointSetWeight",
-            "Name": "Bright patches only",
+            "Name": "Patches only",
             "X": 740,
             "Y": 0,
             "PortType": "Model",
@@ -1894,7 +2027,7 @@
               {
                 "Id": "lane",
                 "Type": "string",
-                "Value": "x"
+                "Value": "w"
               },
               {
                 "Id": "low",
@@ -1946,12 +2079,12 @@
           },
           {
             "SourceNodeId": "ea82436b-7935-4c16-a823-2804a71b7d48",
-            "TargetNodeId": "50272682-d1cb-44c6-b4ae-aaa535403913",
+            "TargetNodeId": "2513a9f0-a04a-4e06-aed9-95f4a79e6bd4",
             "TargetPortId": "value",
             "SourcePortId": "points"
           },
           {
-            "SourceNodeId": "50272682-d1cb-44c6-b4ae-aaa535403913",
+            "SourceNodeId": "2513a9f0-a04a-4e06-aed9-95f4a79e6bd4",
             "TargetNodeId": "f6709ba8-7615-4297-9a41-16f919577bff",
             "TargetPortId": "model",
             "SourcePortId": "points"
@@ -2004,13 +2137,13 @@
     }
   ],
   "History": {
-    "RootId": "fad6057f-d9dd-447a-a1df-552184d0fa4d",
-    "CurrentNodeId": "fad6057f-d9dd-447a-a1df-552184d0fa4d",
-    "TimelineRevisionId": "9a22747b-8011-4d25-9f46-bd93a51cb485",
+    "RootId": "3d67d99c-e6dd-474e-ae91-dedc735e181a",
+    "CurrentNodeId": "3d67d99c-e6dd-474e-ae91-dedc735e181a",
+    "TimelineRevisionId": "746cebe5-0804-401a-beae-4d1229b078f7",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "fad6057f-d9dd-447a-a1df-552184d0fa4d",
+        "Id": "3d67d99c-e6dd-474e-ae91-dedc735e181a",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "Start",
@@ -2034,7 +2167,7 @@
                     "Kind": "ParticleEmission",
                     "Name": "Emission",
                     "X": 0,
-                    "Y": 0,
+                    "Y": -148,
                     "PortType": "Float",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -2044,8 +2177,8 @@
                           "Id": "af76bf22-6897-bf63-70a0-a775aa2d9231",
                           "Kind": "EmissionStart",
                           "Name": "Emission Start",
-                          "X": 0,
-                          "Y": 169,
+                          "X": 40,
+                          "Y": 320,
                           "PortType": "Signal",
                           "PortCategory": "Signal",
                           "Curve": null,
@@ -2061,8 +2194,8 @@
                           "Id": "c9658e93-4c5b-6cec-201b-c891d4ba8dec",
                           "Kind": "EmissionBurst",
                           "Name": "Initial Burst",
-                          "X": 330,
-                          "Y": 169,
+                          "X": 520,
+                          "Y": 300,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -2084,8 +2217,8 @@
                           "Id": "ecf98b9e-111d-ab96-811d-aeab0e03f218",
                           "Kind": "EmitterRate",
                           "Name": "Emitter Rate",
-                          "X": 330,
-                          "Y": 0,
+                          "X": 520,
+                          "Y": 40,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -2094,7 +2227,7 @@
                             {
                               "Id": "rate",
                               "Type": "float",
-                              "Value": 220
+                              "Value": 1500
                             }
                           ],
                           "GroupAsset": null,
@@ -2107,8 +2240,8 @@
                           "Id": "091fee09-7d21-a236-4216-31f1faaff12f",
                           "Kind": "Add",
                           "Name": "Add",
-                          "X": 782,
-                          "Y": 72,
+                          "X": 1100,
+                          "Y": 100,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -2124,8 +2257,8 @@
                           "Id": "fe2ef0c6-2ab3-893d-ca08-1e530c734bd1",
                           "Kind": "GroupOutputFloat",
                           "Name": "Spawn requests",
-                          "X": 1152,
-                          "Y": 72,
+                          "X": 1600,
+                          "Y": 100,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -2195,7 +2328,7 @@
                     "Kind": "CpuParticleSpawn",
                     "Name": "Spawn",
                     "X": 0,
-                    "Y": 276,
+                    "Y": 0,
                     "PortType": "Signal",
                     "PortCategory": "Signal",
                     "Curve": null,
@@ -2351,9 +2484,9 @@
                               "Id": "b",
                               "Type": "vector3",
                               "Value": [
-                                3,
-                                3,
-                                3
+                                0.1,
+                                0.1,
+                                0.1
                               ]
                             }
                           ],
@@ -2377,7 +2510,7 @@
                             {
                               "Id": "value",
                               "Type": "float",
-                              "Value": 1.2
+                              "Value": 2
                             }
                           ],
                           "GroupAsset": null,
@@ -2401,8 +2534,8 @@
                               "Id": "value",
                               "Type": "vector2",
                               "Value": [
-                                0.08,
-                                0.08
+                                0.045,
+                                0.045
                               ]
                             }
                           ],
@@ -2512,7 +2645,7 @@
                     "Kind": "CpuParticleUpdate",
                     "Name": "Update",
                     "X": 0,
-                    "Y": 414,
+                    "Y": 276,
                     "PortType": "Signal",
                     "PortCategory": "Signal",
                     "Curve": null,
@@ -2568,7 +2701,7 @@
                               "Type": "vector3",
                               "Value": [
                                 0,
-                                -1.5,
+                                0,
                                 0
                               ]
                             }
@@ -2795,7 +2928,7 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "f27ea3a4-6a23-421d-9e6d-eb57d2368ed1",
+                                "Id": "0bdb65c3-705f-4492-ad73-d3dff428a9ce",
                                 "TimeSeconds": 0,
                                 "Value": 1,
                                 "InSlope": 0,
@@ -2803,7 +2936,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "5c99d7e4-29ca-47b7-a30f-e98d909ab58f",
+                                "Id": "642f79f9-649f-44d6-91a4-b7730b618191",
                                 "TimeSeconds": 1,
                                 "Value": 0,
                                 "InSlope": 0,
@@ -3284,7 +3417,7 @@
                 {
                   "Id": "rate",
                   "Type": "float",
-                  "Value": 220
+                  "Value": 1500
                 }
               ],
               "GroupAsset": null,
@@ -3541,7 +3674,7 @@
                 {
                   "Id": "text",
                   "Type": "string",
-                  "Value": "CpuPointAttributes \u00B7 Attribute Graph (Point Attributes) \u2192 CPU particles\nThe Attribute Graph flows from top to bottom: a procedural sphere \u2192 Point Attributes \u2192 Point Set Weight \u2192 Point Set Output Patches. Point Attributes (Edit Graph on its card) gives every point a colour from Point Noise. Point Set Weight keeps the points whose red is at least 0.55, so the sparks are born only on the bright patches and take each point\u0027s colour. Change the noise Seed or Frequency to move the patches; double-click the Output card to see the coloured points.\nAttribute Graph \u306F\u4E0A\u304B\u3089\u4E0B\u3078\u6D41\u308C\u307E\u3059\u3002\u7403 \u2192 Point Attributes \u2192 Point Set Weight \u2192 Point Set Output\u300CPatches\u300D\u3002Point Attributes\uFF08\u30AB\u30FC\u30C9\u306E\u300C\u30B0\u30E9\u30D5\u3092\u7DE8\u96C6\u300D\uFF09\u304C Point Noise \u3067\u5404\u70B9\u306B\u8272\u3092\u4ED8\u3051\u307E\u3059\u3002Point Set Weight \u304C\u8D64\u304C 0.55 \u4EE5\u4E0A\u306E\u70B9\u3060\u3051\u3092\u6B8B\u3059\u306E\u3067\u3001\u706B\u82B1\u306F\u660E\u308B\u3044\u307E\u3060\u3089\u306E\u4E0A\u3060\u3051\u306B\u751F\u307E\u308C\u3001\u70B9\u306E\u8272\u306B\u306A\u308A\u307E\u3059\u3002\u30CE\u30A4\u30BA\u306E Seed \u3084 Frequency \u3092\u5909\u3048\u308B\u3068\u6A21\u69D8\u304C\u52D5\u304D\u307E\u3059\u3002Output \u30AB\u30FC\u30C9\u3092\u30C0\u30D6\u30EB\u30AF\u30EA\u30C3\u30AF\u3059\u308B\u3068\u8272\u306E\u4ED8\u3044\u305F\u70B9\u3092\u78BA\u8A8D\u3067\u304D\u307E\u3059\u3002"
+                  "Value": "CpuPointAttributes \u00B7 Attribute Graph (Point Attributes) \u2192 CPU particles\nThe Attribute Graph flows from top to bottom: a procedural sphere \u2192 Point Attributes \u2192 Point Set Weight \u2192 Point Set Output Patches. Point Attributes (Edit Graph on its card) works out a colour for every point from two Point Noises: Hue picks orange or blue, and Patches goes into alpha. Point Set Weight keeps the points whose alpha is at least 0.55, so the sparks are born only on the patches and take each point\u0027s colour. Change the noise Seed or Frequency to move the patches; double-click the Output card to see the coloured points.\nAttribute Graph \u306F\u4E0A\u304B\u3089\u4E0B\u3078\u6D41\u308C\u307E\u3059\u3002\u7403 \u2192 Point Attributes \u2192 Point Set Weight \u2192 Point Set Output\u300CPatches\u300D\u3002Point Attributes\uFF08\u30AB\u30FC\u30C9\u306E\u300C\u30B0\u30E9\u30D5\u3092\u7DE8\u96C6\u300D\uFF09\u304C 2 \u3064\u306E Point Noise \u3067\u5404\u70B9\u306E\u8272\u3092\u6C7A\u3081\u307E\u3059\u3002Hue \u304C\u30AA\u30EC\u30F3\u30B8\u304B\u9752\u304B\u3092\u9078\u3073\u3001Patches \u304C\u30A2\u30EB\u30D5\u30A1\u306B\u5165\u308A\u307E\u3059\u3002Point Set Weight \u304C\u30A2\u30EB\u30D5\u30A1 0.55 \u4EE5\u4E0A\u306E\u70B9\u3060\u3051\u3092\u6B8B\u3059\u306E\u3067\u3001\u706B\u82B1\u306F\u307E\u3060\u3089\u306E\u4E0A\u3060\u3051\u306B\u751F\u307E\u308C\u3001\u70B9\u306E\u8272\u306B\u306A\u308A\u307E\u3059\u3002\u30CE\u30A4\u30BA\u306E Seed \u3084 Frequency \u3092\u5909\u3048\u308B\u3068\u6A21\u69D8\u304C\u52D5\u304D\u307E\u3059\u3002Output \u30AB\u30FC\u30C9\u3092\u30C0\u30D6\u30EB\u30AF\u30EA\u30C3\u30AF\u3059\u308B\u3068\u8272\u306E\u4ED8\u3044\u305F\u70B9\u3092\u78BA\u8A8D\u3067\u304D\u307E\u3059\u3002"
                 },
                 {
                   "Id": "width",
@@ -3749,11 +3882,11 @@
                     "ChildGraph": {
                       "Nodes": [
                         {
-                          "Id": "4d4a2568-f0f8-4463-809d-1216f04f9ded",
+                          "Id": "cc9d0f28-509b-4909-93aa-6e249545f0c4",
                           "Kind": "PointSetNoise",
-                          "Name": "Point Noise",
-                          "X": 0,
-                          "Y": 12,
+                          "Name": "Patches",
+                          "X": 1160,
+                          "Y": 186,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -3782,12 +3915,45 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "0da6ff23-c918-433e-bae7-27604e338375",
-                          "Kind": "ComposeVector4",
-                          "Name": "Noise to RGBA",
+                          "Id": "13d5c044-72e5-48f3-9cf5-fc6e160a157f",
+                          "Kind": "PointSetNoise",
+                          "Name": "Hue",
+                          "X": 0,
+                          "Y": 110,
+                          "PortType": "Float",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [
+                            {
+                              "Id": "frequency",
+                              "Type": "float",
+                              "Value": 0.7
+                            },
+                            {
+                              "Id": "octaves",
+                              "Type": "int",
+                              "Value": 1
+                            },
+                            {
+                              "Id": "seed",
+                              "Type": "int",
+                              "Value": 3
+                            }
+                          ],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "4e9625ae-6b64-4ac5-a430-cabdb388f41f",
+                          "Kind": "Smoothstep",
+                          "Name": "One or the other",
                           "X": 330,
-                          "Y": 0,
-                          "PortType": "FloatX4",
+                          "Y": 110,
+                          "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
                           "ChildGraph": null,
@@ -3795,14 +3961,84 @@
                             {
                               "Id": "b",
                               "Type": "float",
-                              "Value": 1
+                              "Value": 0.47
                             },
                             {
-                              "Id": "a",
+                              "Id": "c",
                               "Type": "float",
-                              "Value": 1
+                              "Value": 0.53
                             }
                           ],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "ff811772-3c69-47f9-9028-6f537a91a50d",
+                          "Kind": "LerpVector3",
+                          "Name": "Orange or blue",
+                          "X": 700,
+                          "Y": 0,
+                          "PortType": "FloatX3",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [
+                            {
+                              "Id": "a",
+                              "Type": "vector3",
+                              "Value": [
+                                1,
+                                0.3,
+                                0.03
+                              ]
+                            },
+                            {
+                              "Id": "b",
+                              "Type": "vector3",
+                              "Value": [
+                                0.05,
+                                0.4,
+                                1
+                              ]
+                            }
+                          ],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "f1505c52-d7b9-46e6-9a54-52c53d34754e",
+                          "Kind": "BreakVector3",
+                          "Name": "Red, green, blue",
+                          "X": 1160,
+                          "Y": 0,
+                          "PortType": "FloatX3",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "8ff03871-c884-4f02-b757-e0f9af73dc54",
+                          "Kind": "ComposeVector4",
+                          "Name": "Colour and patches",
+                          "X": 1490,
+                          "Y": 57,
+                          "PortType": "FloatX4",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [],
                           "GroupAsset": null,
                           "IsPolymorphic": false,
                           "GroupOverrides": null,
@@ -3813,8 +4049,8 @@
                           "Id": "5f2be491-d62c-4290-bd99-7082c2d7417a",
                           "Kind": "Vector4ToColor",
                           "Name": "To colour",
-                          "X": 700,
-                          "Y": 0,
+                          "X": 1860,
+                          "Y": 57,
                           "PortType": "Color",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -3830,8 +4066,8 @@
                           "Id": "c4174d0b-b948-47f4-9f2d-b1dc2c2e079a",
                           "Kind": "RenderOutput",
                           "Name": "Render Output",
-                          "X": 1030,
-                          "Y": 0,
+                          "X": 2190,
+                          "Y": 57,
                           "PortType": "FloatX3",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -3852,19 +4088,49 @@
                       ],
                       "Connections": [
                         {
-                          "SourceNodeId": "4d4a2568-f0f8-4463-809d-1216f04f9ded",
-                          "TargetNodeId": "0da6ff23-c918-433e-bae7-27604e338375",
+                          "SourceNodeId": "13d5c044-72e5-48f3-9cf5-fc6e160a157f",
+                          "TargetNodeId": "4e9625ae-6b64-4ac5-a430-cabdb388f41f",
+                          "TargetPortId": "a",
+                          "SourcePortId": "value"
+                        },
+                        {
+                          "SourceNodeId": "4e9625ae-6b64-4ac5-a430-cabdb388f41f",
+                          "TargetNodeId": "ff811772-3c69-47f9-9028-6f537a91a50d",
+                          "TargetPortId": "c",
+                          "SourcePortId": "value"
+                        },
+                        {
+                          "SourceNodeId": "ff811772-3c69-47f9-9028-6f537a91a50d",
+                          "TargetNodeId": "f1505c52-d7b9-46e6-9a54-52c53d34754e",
+                          "TargetPortId": "a",
+                          "SourcePortId": "value"
+                        },
+                        {
+                          "SourceNodeId": "f1505c52-d7b9-46e6-9a54-52c53d34754e",
+                          "TargetNodeId": "8ff03871-c884-4f02-b757-e0f9af73dc54",
                           "TargetPortId": "r",
-                          "SourcePortId": "value"
+                          "SourcePortId": "x"
                         },
                         {
-                          "SourceNodeId": "4d4a2568-f0f8-4463-809d-1216f04f9ded",
-                          "TargetNodeId": "0da6ff23-c918-433e-bae7-27604e338375",
+                          "SourceNodeId": "f1505c52-d7b9-46e6-9a54-52c53d34754e",
+                          "TargetNodeId": "8ff03871-c884-4f02-b757-e0f9af73dc54",
                           "TargetPortId": "g",
+                          "SourcePortId": "y"
+                        },
+                        {
+                          "SourceNodeId": "f1505c52-d7b9-46e6-9a54-52c53d34754e",
+                          "TargetNodeId": "8ff03871-c884-4f02-b757-e0f9af73dc54",
+                          "TargetPortId": "b",
+                          "SourcePortId": "z"
+                        },
+                        {
+                          "SourceNodeId": "cc9d0f28-509b-4909-93aa-6e249545f0c4",
+                          "TargetNodeId": "8ff03871-c884-4f02-b757-e0f9af73dc54",
+                          "TargetPortId": "a",
                           "SourcePortId": "value"
                         },
                         {
-                          "SourceNodeId": "0da6ff23-c918-433e-bae7-27604e338375",
+                          "SourceNodeId": "8ff03871-c884-4f02-b757-e0f9af73dc54",
                           "TargetNodeId": "5f2be491-d62c-4290-bd99-7082c2d7417a",
                           "TargetPortId": "a",
                           "SourcePortId": "value"
@@ -3903,9 +4169,9 @@
                     "KindDomain": "Cpu"
                   },
                   {
-                    "Id": "50272682-d1cb-44c6-b4ae-aaa535403913",
+                    "Id": "2513a9f0-a04a-4e06-aed9-95f4a79e6bd4",
                     "Kind": "PointSetWeight",
-                    "Name": "Bright patches only",
+                    "Name": "Patches only",
                     "X": 740,
                     "Y": 0,
                     "PortType": "Model",
@@ -3921,7 +4187,7 @@
                       {
                         "Id": "lane",
                         "Type": "string",
-                        "Value": "x"
+                        "Value": "w"
                       },
                       {
                         "Id": "low",
@@ -3973,12 +4239,12 @@
                   },
                   {
                     "SourceNodeId": "ea82436b-7935-4c16-a823-2804a71b7d48",
-                    "TargetNodeId": "50272682-d1cb-44c6-b4ae-aaa535403913",
+                    "TargetNodeId": "2513a9f0-a04a-4e06-aed9-95f4a79e6bd4",
                     "TargetPortId": "value",
                     "SourcePortId": "points"
                   },
                   {
-                    "SourceNodeId": "50272682-d1cb-44c6-b4ae-aaa535403913",
+                    "SourceNodeId": "2513a9f0-a04a-4e06-aed9-95f4a79e6bd4",
                     "TargetNodeId": "f6709ba8-7615-4297-9a41-16f919577bff",
                     "TargetPortId": "model",
                     "SourcePortId": "points"
@@ -4047,7 +4313,7 @@
           "SortGroups": null,
           "LodLevels": null,
           "RenderView": null,
-          "AssetId": null,
+          "AssetId": "2189d777-b8ec-40d8-9502-3c7c89dbc29e",
           "EndWhenIdle": false
         },
         "ArchiveIndex": 0
