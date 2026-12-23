@@ -139,6 +139,7 @@ internal static class NodePackSampleTests
             """, (GpuOp.Pow, "Wobble"), (GpuOp.Smoothstep, "Glow"))], []) { AutoDestroyWhenIdle = false };
 
     // A kernel's text cannot name a project's node, so the text has a built-in one with the same inputs in its place.
+    // Nodes keep their place in the text, so it must not depend on the line ends of the checkout.
     private static GraphNodeSnapshot Gpu(string name, double y, string update, params (GpuOp Place, string Operator)[] own)
     {
         var spawn = GpuDsl.Compile($"""
@@ -147,8 +148,8 @@ internal static class NodePackSampleTests
             @Lifetime = 1000;
             @Size = float2(0.3, 0.3);
             @Color = float4(0.3, 0.8, 1, 1);
-            """, "spawn", KernelStage.Spawn);
-        var kernel = GpuDsl.Compile(update, "update", KernelStage.Update);
+            """.ReplaceLineEndings("\n"), "spawn", KernelStage.Spawn);
+        var kernel = GpuDsl.Compile(update.ReplaceLineEndings("\n"), "update", KernelStage.Update);
         foreach (var (place, id) in own)
         {
             Require(GpuOperatorNames.TryParse(Pack + id, out var op, out var problem), problem ?? id);
