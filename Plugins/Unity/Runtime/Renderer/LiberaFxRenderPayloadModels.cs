@@ -174,6 +174,17 @@ namespace LiberaFx.Unity
         public LiberaFxPreparedGpuProgram[] gpuPrograms;
         public LiberaFxPreparedFluidProgram[] fluidPrograms;
         internal LiberaFxPreparedFluid3DProgram[] fluid3DPrograms;
+
+        // #390: a scope that comes and goes with the effect's events and draws nothing.
+        internal static LiberaFxPreparedScope WithoutDraws(string templateId) => new LiberaFxPreparedScope
+        {
+            templateId = templateId,
+            renderNodes = Array.Empty<LiberaFxPreparedRenderNode>(),
+            cpuParticles = Array.Empty<LiberaFxPreparedCpuParticleRenderer>(),
+            gpuPrograms = Array.Empty<LiberaFxPreparedGpuProgram>(),
+            fluidPrograms = Array.Empty<LiberaFxPreparedFluidProgram>(),
+            fluid3DPrograms = Array.Empty<LiberaFxPreparedFluid3DProgram>()
+        };
     }
 
     internal sealed class LiberaFxPreparedCpuParticleRenderer

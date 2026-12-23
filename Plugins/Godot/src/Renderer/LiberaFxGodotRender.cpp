@@ -4,6 +4,7 @@
 #include "liberafx/engine/Renderer/LbParticleSprite.h"
 #include "LiberaFxGodotGpu.h"
 #include "LiberaFxGodotCoordinates.h"
+#include "../Host/LiberaFxGodotGraphics.h"
 #include "LiberaProceduralMaterialShader.h"
 #include "liberafx/engine/Particles/LbCpuParticles.h"
 #include "liberafx/engine/Procedural/LbParticleMaterial.h"
@@ -54,6 +55,13 @@ auto PackageRenderRenderer::create(const SpawnablePackage& package,
     auto candidate = std::unique_ptr<PackageRenderRenderer>(
         new PackageRenderRenderer(meshBindings, textureBindings));
     candidate->gpu_ = gpu;
+    if (withoutPicture()) // #390: the scopes come and go with the effect's events, each without a draw
+    {
+        candidate->procedural_->prepareNothing(package);
+        for (const auto& item : package.templates) candidate->templates_.emplace_back().containerId = item.containerId;
+        out = std::move(candidate);
+        return Result::Ok;
+    }
     const auto proceduralResult = candidate->procedural_->prepare(package, textureBindings);
     if (proceduralResult != Result::Ok)
     {

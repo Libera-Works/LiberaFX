@@ -141,10 +141,15 @@ namespace LiberaFx.Unity
         /// the render configuration's GPU bindings) and its draws (libera_render_describe) once, with every
         /// engine-neutral rule applied; Unity resolves the identity strings into its assets and creates nothing yet.
         /// </summary>
+        // #390: a server without graphics (-nographics): effects advance and send their Signals, and nothing is made to be
+        // drawn. Asked once.
+        internal static readonly bool WithoutGraphics = SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null;
+
         public LiberaFxPreparedScope Prepare(string templateId, byte[] renderBytes,
             byte[] gpuContainerBytes, byte[] gpuProgramBytes, bool isRoot = false)
         {
             using var payload = NativeGpuPayload.Read(gpuContainerBytes, gpuProgramBytes, renderBytes);
+            if (WithoutGraphics && payload.Info.containerCount == 0) return LiberaFxPreparedScope.WithoutDraws(templateId);
             cannotPass.Clear();
             var generatedDrawBindings = GeneratedDrawBindings(payload);
             ReadRender(renderBytes, generatedDrawBindings, out var renderView, out var cpuParticles, out var unmerged, out var renderNodes);

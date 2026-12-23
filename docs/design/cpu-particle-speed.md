@@ -364,7 +364,7 @@ texture; when sorted, the material reads each instance's particle from the drawn
 `libera_slots`), so the values are not permuted.
 
 - On the CPU path: sprites under a Render Texture target (slot or layer), a singular Draw Matrix, the Compatibility
-  renderer and headless runs (no RenderingDevice), and `LIBERAFX_CPU_SPRITES_GPU=0`.
+  renderer (no RenderingDevice), and `LIBERAFX_CPU_SPRITES_GPU=0`.
 - Bounds: see "Bounds" below.
 - **Download order** (#312): the drawn instances are never downloaded (#310). The reach kernel reads them in the compute
   list that writes them, for models before the mirror pass takes the mirrored members away, and only its own word is

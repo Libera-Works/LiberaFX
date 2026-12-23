@@ -267,6 +267,10 @@ auto ProceduralPackageRenderer::prepare(const SpawnablePackage& package, const B
     }
     return Result::Ok;
 }
+void ProceduralPackageRenderer::prepareNothing(const SpawnablePackage& package)
+{
+    for (const auto& item : package.templates) impl_->templates.emplace(item.containerId, Definition{});
+}
 auto ProceduralPackageRenderer::attach(Node3D& owner, const CoordinateBasis& basis) -> Result
 {
     impl_->owner = &owner;

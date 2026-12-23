@@ -118,7 +118,7 @@
       "renderers": [
         "forward_plus"
       ],
-      "window": false,
+      "window": true,
       "env": {},
       "args": [],
       "timeoutSeconds": 180
@@ -134,7 +134,7 @@
       "renderers": [
         "forward_plus"
       ],
-      "window": false,
+      "window": true,
       "env": {},
       "args": [],
       "timeoutSeconds": 180,
@@ -178,7 +178,7 @@
       "renderers": [
         "forward_plus"
       ],
-      "window": false,
+      "window": true,
       "env": {},
       "args": [],
       "timeoutSeconds": 180
@@ -211,7 +211,7 @@
       "renderers": [
         "forward_plus"
       ],
-      "window": false,
+      "window": true,
       "env": {},
       "args": [],
       "timeoutSeconds": 180
@@ -227,7 +227,7 @@
       "renderers": [
         "forward_plus"
       ],
-      "window": false,
+      "window": true,
       "env": {},
       "args": [],
       "timeoutSeconds": 180
@@ -652,6 +652,80 @@
       "args": [],
       "timeoutSeconds": 300,
       "testHooks": true
+    },
+    "no_graphics_smoke": {
+      "$comment": "#390 a server without graphics: effects play and send their Signals at the same steps as no_graphics_drawn_smoke.",
+      "files": [
+        {
+          "from": "effect-node/scope-life.lfxp",
+          "to": "scope-life.lfxp"
+        },
+        {
+          "from": "gameio/SignalBindings.lfxp",
+          "to": "SignalBindings.lfxp"
+        },
+        {
+          "from": "gameio/RootGameIo.lfxp",
+          "to": "RootGameIo.lfxp"
+        },
+        {
+          "from": "gameio/StartSignalOver.lfxp",
+          "to": "StartSignalOver.lfxp"
+        },
+        {
+          "from": "batch/ElementHits.lfxp",
+          "to": "ElementHits.lfxp"
+        },
+        {
+          "from": "finish/finish-cpu-rockets.lfxp",
+          "to": "finish-cpu-rockets.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "window": false,
+      "renderers": [
+        "forward_plus"
+      ],
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
+    "no_graphics_drawn_smoke": {
+      "$comment": "#390 the table of no_graphics_smoke in a window.",
+      "files": [
+        {
+          "from": "effect-node/scope-life.lfxp",
+          "to": "scope-life.lfxp"
+        },
+        {
+          "from": "gameio/SignalBindings.lfxp",
+          "to": "SignalBindings.lfxp"
+        },
+        {
+          "from": "gameio/RootGameIo.lfxp",
+          "to": "RootGameIo.lfxp"
+        },
+        {
+          "from": "gameio/StartSignalOver.lfxp",
+          "to": "StartSignalOver.lfxp"
+        },
+        {
+          "from": "batch/ElementHits.lfxp",
+          "to": "ElementHits.lfxp"
+        },
+        {
+          "from": "finish/finish-cpu-rockets.lfxp",
+          "to": "finish-cpu-rockets.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "window": true,
+      "renderers": [
+        "forward_plus"
+      ],
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
     },
     "emit_idle_smoke": {
       "timed": true,
@@ -1126,7 +1200,7 @@
       "renderers": [
         "forward_plus"
       ],
-      "window": false,
+      "window": true,
       "env": {},
       "args": [],
       "timeoutSeconds": 120,
@@ -1164,7 +1238,7 @@
       "renderers": [
         "forward_plus"
       ],
-      "window": false,
+      "window": true,
       "env": {},
       "args": [],
       "timeoutSeconds": 120,
@@ -1418,7 +1492,7 @@
       "renderers": [
         "forward_plus"
       ],
-      "window": false,
+      "window": true,
       "env": {},
       "args": [],
       "timeoutSeconds": 120,
@@ -3029,7 +3103,7 @@
       "renderers": [
         "forward_plus"
       ],
-      "window": false,
+      "window": true,
       "env": {},
       "args": [],
       "timeoutSeconds": 180
@@ -3080,7 +3154,7 @@
       "renderers": [
         "forward_plus"
       ],
-      "window": false,
+      "window": true,
       "env": {},
       "args": [],
       "timeoutSeconds": 180
@@ -3168,7 +3242,7 @@
       "renderers": [
         "forward_plus"
       ],
-      "window": false,
+      "window": true,
       "env": {},
       "args": [],
       "timeoutSeconds": 180,
@@ -3309,7 +3383,7 @@
       "renderers": [
         "forward_plus"
       ],
-      "window": false,
+      "window": true,
       "env": {},
       "args": [],
       "timeoutSeconds": 180,
@@ -3834,7 +3908,7 @@
       "renderers": [
         "forward_plus"
       ],
-      "window": false,
+      "window": true,
       "env": {},
       "args": [],
       "timeoutSeconds": 180
@@ -4189,7 +4263,7 @@
       "renderers": [
         "forward_plus"
       ],
-      "window": false,
+      "window": true,
       "env": {},
       "args": [],
       "timeoutSeconds": 180

@@ -45,7 +45,7 @@ internal static class GodotBreakpointTests
             File.WriteAllBytes(file, package);
             var start = new ProcessStartInfo(executable) { UseShellExecute = false };
             start.Environment["LIBERAFX_GODOT_TEST_DEBUG_INVITATION"] = connection.Invitation;
-            foreach (var argument in new[] { "--headless", "--path", project, "--script", "res://breakpoint_smoke.gd" })
+            foreach (var argument in new[] { "--windowed", "--resolution", "640x360", "--path", project, "--script", "res://breakpoint_smoke.gd" })
                 start.ArgumentList.Add(argument);
             godot = Process.Start(start) ?? throw new InvalidOperationException("Could not start Godot.");
             var exited = godot.WaitForExitAsync(timeout.Token);

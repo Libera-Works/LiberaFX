@@ -2376,16 +2376,24 @@
       "id": "no-graphics",
       "title": "Effects without graphics",
       "group": "core",
-      "summary": "#390: without graphics (Unreal -nullrhi) an effect that needs a graphics device is refused with a reason; the others send their Signals at the same steps as in a game that draws.",
+      "summary": "#390: on a server without graphics (Unity -nographics, Godot --headless, Unreal -nullrhi) an effect plays on and sends its Signals at the same steps; in Unity and Godot it prepares nothing to draw. One that needs a graphics device is refused with a reason.",
       "paths": [
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaNoGraphicsTests.cpp"
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaNoGraphicsTests.cpp",
+        "Plugins/Godot/src/Host/LiberaFxGodotGraphics.h",
+        "Plugins/Godot/Tests/no_graphics_smoke.gd",
+        "Plugins/Godot/Tests/no_graphics_drawn_smoke.gd",
+        "Plugins/Unity/Editor/Tests/Host/LiberaNoGraphicsVerification.cs"
       ],
       "dependsOn": ["game-api"],
       "tests": {
-        "unreal": ["Libera.Runtime.NoGraphics"]
+        "unreal": ["Libera.Runtime.NoGraphics"],
+        "godot": ["no_graphics_smoke", "no_graphics_drawn_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaNoGraphicsVerification.Run", "LiberaFx.Unity.Editor.LiberaNoGraphicsVerification.RunDrawn"]
       },
       "smoke": {
-        "unreal": ["Libera.Runtime.NoGraphics"]
+        "unreal": ["Libera.Runtime.NoGraphics"],
+        "godot": ["no_graphics_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaNoGraphicsVerification.Run"]
       }
     },
     {

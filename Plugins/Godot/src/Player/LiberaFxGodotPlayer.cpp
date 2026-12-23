@@ -13,6 +13,7 @@
 #include "../Renderer/LiberaFxGodotSharedMaterials.h"
 #include "../Renderer/Sprite/LiberaFxGodotCpuSpriteBatches.h"
 #include "LiberaFxGodotAssetOverride.h"
+#include "liberafx/engine/Live/LbLiveGame.h"
 #include "liberafx/engine/Math/LbMathDeterminism.h"
 #include "liberafx/engine/Package/LbLibraries.h"
 #include "LiberaFxGodotLibrary.h"
@@ -98,6 +99,11 @@ PackedFloat64Array LiberaFxEffect::convert_coordinates(const PackedFloat64Array&
 
 int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
 {
+    // A refusal always says why: the step that failed, where the step itself gives no reason.
+    const auto refused = [this](Result result, const char* step) {
+        if (gpuError_.is_empty()) gpuError_ = String(step) + " (" + liberafx::host::resultName(result).c_str() + ")";
+        return code(result);
+    };
     if (!is_inside_tree()) {
         return code(Result::InvalidArgument);
     }
@@ -109,9 +115,7 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
     const auto played = playedPackage(packageBytes);
     auto package = SpawnablePackage{};
     auto result = liberafx::loadSpawnablePackage(played.bytes, played.count, package);
-    if (result != Result::Ok) {
-        return code(result);
-    }
+    if (result != Result::Ok) return refused(result, "The package cannot be read");
     // #215/#244: an effect with soft Point Set libraries starts once the libraries its slots name are loaded
     // (play() binds the package's soft_libraries; _play_package bytes are played as given).
     if (liberafx::missingLibraries(package) != 0) {
@@ -148,9 +152,7 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
         result = PackageRenderRenderer::create(package, meshBindings_, textureBindings_, materialBindings_,
             candidate->renderer, gpuError_, candidate->gpu.get());
     }
-    if (result != Result::Ok) {
-        return code(result);
-    }
+    if (result != Result::Ok) return refused(result, "What the effect draws cannot be prepared: is a mesh, texture or material of the package not bound?");
     if (candidate->gpu)
         for (const auto& pack : candidate->gpu->nodePacks()) project_shader::note(pack, get_name()); // #326
     auto options = SpawnableHostOptions{};
@@ -158,10 +160,7 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
     options.topologyBackend = hostTopologyBackend();
     options.threads = godotThreads(); // #251: large systems' lanes on the WorkerThreadPool
     const auto projectNodes = liberafx::host::projectNodes();
-    if (projectNodes.policyCount && !projectNodes.policies)
-    {
-        return code(Result::InvalidArgument);
-    }
+    if (projectNodes.policyCount && !projectNodes.policies) return refused(Result::InvalidArgument, "The project's nodes cannot be read");
     if (projectNodes.policyCount)
     {
         options.customNodePolicies.assign(projectNodes.policies, projectNodes.policies + projectNodes.policyCount);
@@ -178,6 +177,7 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
         result = SpawnableHost::create(std::move(package), options, projectNodes.descriptors, projectNodes.count, ordinary);
         if (result == Result::Ok) { candidate->packageHost.reset(ordinary.release()); }
     }
+    if (result != Result::Ok) return refused(result, "The effect cannot be made from its package");
     if (result == Result::Ok) result = candidate->packageHost->setCoordinateBasis(coordinateBasis_);
     if (result == Result::Ok) result = candidate->packageHost->setTimeScale(timeScale_);
     if (result == Result::Ok) result = candidate->packageHost->setRenderInterpolation(renderInterpolation_); // #250
@@ -222,7 +222,7 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
         if (startStepPending_) return code(Result::Ok);
         return runStartStep();
     }
-    return code(result);
+    return refused(result, "The effect cannot start");
 }
 
 int LiberaFxEffect::runStartStep()
@@ -231,6 +231,8 @@ int LiberaFxEffect::runStartStep()
     inStartStep_ = true;
     const auto result = advance(0.0);
     inStartStep_ = false; // no handler ran: this object is still there
+    if (result != code(Result::Ok) && gpuError_.is_empty())
+        gpuError_ = String("The first step failed (") + liberafx::host::resultName(static_cast<Result>(result)).c_str() + ")";
     return result;
 }
 

@@ -144,8 +144,8 @@ class Runner:
 
     # --- Unity -------------------------------------------------------------------------------------------------------
     def run_unity(self, project: Path, log: Path, method: str, seconds: int, draws: bool, leave: bool, variables: dict,
-                  watch: Callable[[], str] | None = None) -> Exit:
-        command = [str(self.options.unity_exe), *unity_project.batch_arguments(project, method, self.major, draws), '-logFile', str(log)]
+                  watch: Callable[[], str] | None = None, graphics: bool = True) -> Exit:
+        command = [str(self.options.unity_exe), *unity_project.batch_arguments(project, method, self.major, draws, graphics), '-logFile', str(log)]
         if leave:   # the method returns without exiting on success; the others exit the Editor themselves
             command.append('-quit')
         process = engine_run.start(command, env=engine_run.environment(unity_project.shader_compiler_time(), variables),
@@ -256,7 +256,8 @@ class Runner:
         if entry.get('driver'):
             ended = self.run_driver(entry['driver'], ready.artifacts, log, seconds, ready.variables)
         else:
-            ended = self.run_unity(project, log, method, seconds, bool(entry.get('draws')), bool(entry.get('quit')), ready.variables)
+            ended = self.run_unity(project, log, method, seconds, bool(entry.get('draws')), bool(entry.get('quit')), ready.variables,
+                                   graphics=entry.get('graphics', True))
         result = Result(method, 'PASS' if ended.passed else 'FAIL', round(time.monotonic() - begin))
         test_captures.complete_capture(ready.captures, not ended.passed)
         if not ended.passed:

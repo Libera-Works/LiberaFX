@@ -7,6 +7,7 @@
     "Compositor",
     "CompositorEffect",
     "Curve3D",
+    "DisplayServer",
     "Engine",
     "GeometryInstance3D",
     "Image",

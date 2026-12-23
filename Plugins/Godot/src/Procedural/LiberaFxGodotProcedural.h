@@ -19,6 +19,7 @@ public:
     ProceduralPackageRenderer();
     ~ProceduralPackageRenderer();
     // `textures` are the player's texture bindings: an asset can show a constant texture (LiberaFxGodotTextureAssets.h).
+    void prepareNothing(const SpawnablePackage& package); // #390: every template, without resources
     auto prepare(const SpawnablePackage& package,
         const std::unordered_map<std::string, godot::Ref<godot::Texture2D>>& textures) -> Result;
     // `basis` is the player's coordinate basis: Procedural Models are converted into it, axes and units (#162).

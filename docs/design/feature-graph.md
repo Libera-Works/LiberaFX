@@ -681,15 +681,17 @@ Finish and Finish(seconds) in Core, the C ABI and the engines, the longest lifet
 
 #### Effects without graphics (`no-graphics`)
 
-#390: without graphics (Unreal -nullrhi) an effect that needs a graphics device is refused with a reason; the others send their Signals at the same steps as in a game that draws.
+#390: on a server without graphics (Unity -nographics, Godot --headless, Unreal -nullrhi) an effect plays on and sends its Signals at the same steps; in Unity and Godot it prepares nothing to draw. One that needs a graphics device is refused with a reason.
 
 - Depends on: `game-api`
 - Used by: nothing
-- Files: `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaNoGraphicsTests.cpp`
+- Files: `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaNoGraphicsTests.cpp`, `Plugins/Godot/src/Host/LiberaFxGodotGraphics.h`, `Plugins/Godot/Tests/no_graphics_smoke.gd`, `Plugins/Godot/Tests/no_graphics_drawn_smoke.gd`, `Plugins/Unity/Editor/Tests/Host/LiberaNoGraphicsVerification.cs`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Engine | Unreal | `Libera.Runtime.NoGraphics` (smoke) |
+| Engine | Godot | `no_graphics_smoke` (smoke), `no_graphics_drawn_smoke` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaNoGraphicsVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaNoGraphicsVerification.RunDrawn` |
 
 #### Hear one Signal by name (`game-api-signals`)
 

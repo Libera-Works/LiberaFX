@@ -51,7 +51,7 @@ graphics backends and console SDKs are not verified. LIBERA FX supports the two
 latest Unreal Engine versions, currently UE 5.8 and UE 5.9. The source plugin may
 still keep code paths for older versions such as UE 5.7, but they are not built
 or tested, and there is no guarantee that they compile. GPU particles and fluids need a GPU rendering backend: Godot's
-Compatibility renderer and headless runs reject them. See the
+Compatibility renderer and runs [without graphics](#no-graphics) reject them. See the
 [release notes](release-notes.md) for each release's exact checks; engine
 compilation or import tests alone are not visual acceptance.
 
@@ -159,6 +159,20 @@ the switch, and where to read each card's state:
 The state is `drawn`, `unseen` (built during the grace frames), `skipped (not visible)` or `off (quality/LOD)` (off at the current quality tier or in every camera's LOD band, [Quality and LOD](quality-lod.md); skipped whatever the switch says). Ribbons are listed too (kind `ribbon` in Unreal, `cpuRibbon` / `gpuRibbon` in Unity and Godot): the visibility skip does not apply to them, but while no camera draws them they are `off (quality/LOD)` and build no strip (their Trail history keeps running). The editor's **Mute** and
 **Solo** remove a card at compile time; this switch is the runtime side and only decides whether a card's data is
 built each frame.
+
+### A server without graphics {#no-graphics}
+
+A game server often runs without a picture: Unity with `-nographics`, Godot with `--headless`. An effect plays there too.
+It draws nothing, but it goes on step by step, sends its Signals and ends as it does in the game.
+
+* **Nothing is prepared to be drawn.** No material, texture or mesh is looked up for drawing, so a server build may leave
+  them out. The game gets no error for them there; a game that draws still does.
+* **Effects with GPU particles or fluids** cannot play without graphics yet. The state is Failed, and the error says why.
+* **Unreal Engine:** without graphics (`-nullrhi`), effects with GPU particles, a fluid or a Procedural Material fail to play in
+  the same way. A dedicated server build is not verified yet.
+
+For a hit that decides the game, use what the server computes too: CPU particles with colliders, and Fields that do not come
+from a fluid or from GPU particles. The Scene Depth of a camera does not exist on a server.
 
 ## Play a first effect
 
