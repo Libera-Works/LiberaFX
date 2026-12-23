@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <unordered_set>
 #include <vector>
 
 namespace {
@@ -364,9 +365,47 @@ void particleValues()
     LIBERAFX_CHECK(count == 4 && rings[0] == 0 && rings[1] == 2 && rings[2] == 3 && rings[3] == 0);
 }
 
+// #388: one topology's updates refuse the same lists as a set of ids made anew for each: any order, any distance between
+// two equal ids, ids of earlier updates, lists that grow and shrink.
+void uniqueIds()
+{
+    auto desc = LiberaRibbonTopologyDesc{LIBERA_RIBBON_TOPOLOGY_CHAIN, 0, 0, 0, 512, 1, 1, 0, 1};
+    auto topology = LiberaRibbonTopologyHandle{};
+    LIBERAFX_CHECK(libera_ribbon_topology_create(&desc, &topology) == LIBERA_OK);
+    auto state = std::uint64_t{88};
+    const auto next = [&state] { return state = state * 6364136223846793005ull + 1442695040888963407ull; };
+    auto accepted = 0, refused = 0;
+    for (auto update = 0; update < 2000; ++update)
+    {
+        const auto count = static_cast<std::uint32_t>((next() >> 33) % (update % 50 == 0 ? 512 : 40));
+        const auto kind = update % 4; // rising; dense in any order; any 64 bits; the same low half
+        auto list = std::vector<LiberaCpuParticleSnapshot>{};
+        for (auto index = 0u; index < count; ++index)
+        {
+            auto entry = particle(1, index);
+            const auto random = next();
+            entry.id = kind == 0 ? index + static_cast<std::uint64_t>(update) : kind == 1 ? (random >> 40) % (std::uint64_t{count} * count + 1)
+                : kind == 2 ? random : (random >> 40) << 32;
+            list.push_back(entry);
+        }
+        if (count > 1 && update % 7 == 0) list[(next() >> 33) % count].id = list[(next() >> 33) % count].id;
+        const auto expected = [&] {
+            auto ids = std::unordered_set<std::uint64_t>{};
+            for (const auto& entry : list)
+                if (!ids.insert(entry.id).second) return LIBERA_INVALID_ARGUMENT;
+            return LIBERA_OK;
+        }();
+        LIBERAFX_CHECK(libera_ribbon_topology_update(topology, 0, list.data(), count) == expected);
+        ++(expected == LIBERA_OK ? accepted : refused);
+    }
+    LIBERAFX_CHECK(accepted > 200 && refused > 200);
+    libera_ribbon_topology_destroy(topology);
+}
+
 int main()
 {
     chain();
+    uniqueIds();
     trail();
     style();
     validation();

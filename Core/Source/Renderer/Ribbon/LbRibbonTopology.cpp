@@ -13,7 +13,6 @@
 #include <new>
 #include <queue>
 #include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 namespace ribbon_topology_detail {
@@ -793,15 +792,24 @@ void liberafx::ribbon_topology::mapValues(LiberaRibbonTopology& topology, const 
     for (auto index = 0u; index < count; ++index) topology.valueRows.emplace(particles[index].id, index);
 }
 
-auto liberafx::ribbon_topology::validateParticles(const LiberaRibbonTopology& topology,
+auto liberafx::ribbon_topology::validateParticles(LiberaRibbonTopology& topology,
     const LiberaCpuParticleSnapshot* particles, std::uint32_t count) -> LiberaResult
 {
     if (count && !particles) return LIBERA_INVALID_ARGUMENT;
     if (count > topology.desc.maxParticles) return LIBERA_INSUFFICIENT_WORK;
-    auto ids = std::unordered_set<std::uint64_t>{};
-    ids.reserve(count);
+    // Ids that only rise are all different; any other order asks the table.
+    auto rising = true;
     for (auto index = 0u; index < count; ++index)
-        if (!validParticle(particles[index]) || !ids.insert(particles[index].id).second) return LIBERA_INVALID_ARGUMENT;
+    {
+        if (!validParticle(particles[index])) return LIBERA_INVALID_ARGUMENT;
+        rising = rising && (index == 0 || particles[index - 1].id < particles[index].id);
+    }
+    if (!rising)
+    {
+        topology.uniqueIds.begin(count);
+        for (auto index = 0u; index < count; ++index)
+            if (!topology.uniqueIds.insert(particles[index].id)) return LIBERA_INVALID_ARGUMENT;
+    }
     if (topology.nextValues.size() != static_cast<std::size_t>(count) * topology.valueStride) return LIBERA_INVALID_ARGUMENT;
     return LIBERA_OK;
 }
