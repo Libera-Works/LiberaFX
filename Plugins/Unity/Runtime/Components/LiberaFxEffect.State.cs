@@ -46,7 +46,6 @@ namespace LiberaFx.Unity
                 if (current == null)
                     return waitingForLibraries ? LiberaFxEffectState.Loading : failed ? LiberaFxEffectState.Failed : LiberaFxEffectState.Idle;
                 if (rootFinished || effectForced) return LiberaFxEffectState.Finished;
-                if (sourceInitialAdvancePending) return LiberaFxEffectState.Loading;
                 // Over in Core but not seen by a frame yet: still Ending, its last picture is up.
                 return (LiberaFxGameTags.GameState(current) & (GameStateEnding | GameStateFinished)) != 0
                     ? LiberaFxEffectState.Ending : LiberaFxEffectState.Playing;
@@ -156,7 +155,7 @@ namespace LiberaFx.Unity
         {
             if (WrongThread(nameof(Stop))) return NativeResult.Busy;
             var current = host;
-            if (string.IsNullOrEmpty(signal) || current == null || sourceInitialAdvancePending) return Stop();
+            if (string.IsNullOrEmpty(signal) || current == null) return Stop();
             if (rootFinished || effectForced) return NativeResult.Ok;
             var result = LiberaFxGameTags.StopOne(current, LiberaFxGameTags.Utf8(signal), out var outcome);
             if (result != NativeResult.Ok) return Report(result, "Stop with the Signal '" + signal + "' failed: " + result + ".");

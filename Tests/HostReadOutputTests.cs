@@ -68,7 +68,6 @@ internal static partial class HostReadOutputTests
                 item.Type == "float" && item.DefaultValue.ValueKind == JsonValueKind.Number && item.DefaultValue.GetDouble() == 0)
             .Select(item => (item.Id, item.Type, item.Type == "float" ? .75 : (object)Lanes(item.Type[^1] - '0'))).ToList();
         if (definition.TypeName is "InputProperty" or "OutputProperty") values.Add(("name", "string", definition.TypeName));
-        if (definition.TypeName == "Source") values.Add(("bone", "string", "Root"));
         var node = scope.Add(definition.TypeName, values.ToArray());
         foreach (var port in definition.InputPorts ?? [])
             if (port.PortType?.StartsWith("Matrix", StringComparison.Ordinal) == true)
@@ -228,8 +227,7 @@ internal static partial class HostReadOutputTests
                 var root = new Scope();
                 var top = Build(root, definition, port, type);
                 var body = new Scope();
-                // Source publishes at the effect's root only.
-                var inside = NodeAvailability.IsUsable(definition, NodePlace.Spawnable) && definition.TypeName != "Source" ? Build(body, definition, port, type) : null;
+                var inside = NodeAvailability.IsUsable(definition, NodePlace.Spawnable) ? Build(body, definition, port, type) : null;
                 var captured = body.Add(InputName("SpawnInput", type));
                 var live = body.Add(InputName("SpawnInput", type), ("bindingMode", BindingMode, 1));
                 // A scope has at most one; the effect's root may have one too (#369).

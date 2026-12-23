@@ -112,7 +112,6 @@ namespace LiberaFx.Unity.Timeline
                 previewed = true;
                 Start();
             }
-            Effect.StartClipPreview();
             while (time - Effect.SteppedSeconds > Tolerance)
             {
                 var from = Effect.SteppedSeconds;

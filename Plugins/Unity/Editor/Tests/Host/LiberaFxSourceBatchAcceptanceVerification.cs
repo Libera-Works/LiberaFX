@@ -23,8 +23,6 @@ namespace LiberaFx.Unity.Editor
             EditorApplication.playModeStateChanged += DebugPlayModeChanged;
             EditorApplication.update -= CheckDebugPlayModeTimeout;
             EditorApplication.update += CheckDebugPlayModeTimeout;
-            EditorApplication.playModeStateChanged -= SkeletalPlayModeChanged;
-            EditorApplication.playModeStateChanged += SkeletalPlayModeChanged;
             EditorApplication.playModeStateChanged -= InstanceGameIoPlayModeChanged;
             EditorApplication.playModeStateChanged += InstanceGameIoPlayModeChanged;
         }
@@ -79,56 +77,6 @@ namespace LiberaFx.Unity.Editor
             owner.SetActive(true);
             Require(component.Play() == NativeResult.Ok, name + " failed to play: " + component.LastError);
             return component;
-        }
-
-        private sealed class Rig
-        {
-            internal readonly LiberaFxSkeletalPoseTarget target;
-            internal readonly SkinnedMeshRenderer renderer;
-            internal readonly Transform root;
-            internal readonly Transform hand;
-            internal readonly Mesh mesh;
-
-            internal Rig(LiberaFxSkeletalPoseTarget poseTarget, SkinnedMeshRenderer skin,
-                Transform rootBone, Transform handBone, Mesh skinnedMesh)
-            {
-                target = poseTarget;
-                renderer = skin;
-                root = rootBone;
-                hand = handBone;
-                mesh = skinnedMesh;
-            }
-        }
-
-        private static Dictionary<string, LiberaFxGameIoEvent> ReadFrame(List<LiberaFxGameIoEvent> events) =>
-            events.Where(item => !string.IsNullOrEmpty(item.Name))
-                .GroupBy(item => item.Name, StringComparer.Ordinal)
-                .ToDictionary(group => group.Key, group => group.Last(), StringComparer.Ordinal);
-
-        private static void VerifyMatrix(Dictionary<string, LiberaFxGameIoEvent> frame, string name, Matrix4x4 expected)
-        {
-            Require(frame.TryGetValue(name, out var output),
-                "The compiler package did not emit Output Property '" + name + "'.");
-            Require(output.Width == 16 && output.Values != null && output.Values.Length >= 16,
-                "Output Property '" + name + "' did not preserve all 16 Matrix lanes.");
-            for (var row = 0; row < 4; ++row)
-            for (var column = 0; column < 4; ++column)
-            {
-                var index = row * 4 + column;
-                Require(Math.Abs(output.Values[index] - expected[row, column]) < 0.0002,
-                    "Output Property '" + name + "' matrix lane " + index + " differed: " +
-                    output.Values[index] + " != " + expected[row, column] + ".");
-            }
-        }
-
-        private static void VerifyValidity(Dictionary<string, LiberaFxGameIoEvent> frame, string name, bool expected)
-        {
-            Require(frame.TryGetValue(name, out var output) && output.Width >= 1 &&
-                output.Values != null && output.Values.Length >= 1,
-                "The compiler package did not emit validity Output Property '" + name + "'.");
-            Require(Math.Abs(output.Values[0] - (expected ? 1 : 0)) < 0.0001,
-                "Validity Output Property '" + name + "' was " + output.Values[0] +
-                " but expected " + (expected ? 1 : 0) + ".");
         }
 
         private static LiberaFxEffectAsset CreatePackage(string path)

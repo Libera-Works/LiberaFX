@@ -16,7 +16,7 @@ namespace LiberaFx.Unity
             delta = 0;
             result = NativeResult.Ok;
             if (scriptActionDepth != 0) { result = NativeResult.Busy; return PreviewStep.Done; }
-            if (!manualPreviewTime || host == null || debugging || sourceInitialAdvancePending)
+            if (!manualPreviewTime || host == null || debugging)
             {
                 result = NativeResult.NotReady;
                 return PreviewStep.Done;
@@ -52,13 +52,6 @@ namespace LiberaFx.Unity
 
         // #370: a Timeline outside Play Mode moves the effect with AdvancePreview, on the scene's own component.
         internal void BeginClipPreview() => manualPreviewTime = true;
-
-        /// <summary>Nobody calls LateUpdate for a preview: an effect with skeletal pose inputs begins here, with the poses as they
-        /// are now.</summary>
-        internal void StartClipPreview()
-        {
-            if (manualPreviewTime && host != null && sourceInitialAdvancePending && !debugging) StartWithPoses(host);
-        }
 
         internal void EndClipPreview()
         {

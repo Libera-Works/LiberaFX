@@ -176,7 +176,7 @@ Procedural Material の **深度フェード** と **カメラフェード** は
 
 * **自動で変換されるもの：** Owner Matrix と Draw Matrix、World Position
   プロパティ、Field の形状・問い合わせ・物理イベント、エンジンのメッシュから作る
-  Point Set、Skeletal Pose Source のボーン、プロシージャルメッシュ、そして
+  Point Set、ボーンとソケット、プロシージャルメッシュ、そして
   **Set Property Spatial**（Unreal）、`SetPropertySpatial`（Unity）、
   `set_property_spatial`（Godot）で設定した空間の Input Property です。
   **Set Property Values**（Unreal。ほかのエンジンでは種類を渡さない呼び出し）は数値をそのまま渡すので、位置や向きではない値に使います。

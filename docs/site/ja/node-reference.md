@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 504 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 503 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -48,7 +48,7 @@ title: 標準ノード図鑑
   - [Group の入出力 (18)](#family-5)
   - [ゲーム I/O (5)](#family-3)
   - [インスタンス別ゲームI/O (4)](#family-6)
-  - [ホストから受け取る変換 (3)](#family-11)
+  - [ホストから受け取る変換 (2)](#family-11)
 - [描画とパーティクル](#category-visuals)
   - [描画 (12)](#family-14)
   - [リボン (2)](#family-group-ribbon)
@@ -2857,20 +2857,6 @@ title: 標準ノード図鑑
 - **入力:** 定義上の既定ピン: `Matrix`
 - **出力:** Matrix `value`: `Matrix3x4`
 - **使える場所:** Effect Graph、Spawnable Group、Local Field
-
-<span id="node-source"></span>
-#### SOURCE
-
-`Source` — 現在のアニメーション姿勢からボーンを読み取ります。対象はエフェクト所有者または明示的に登録したキーです。シーン全体の検索は行いません。Bone Local は親ボーン基準、Component は対象コンポーネント基準、World はエンジンのワールド変換です。Matrix を使う前に Valid を確認してください。
-
-- **入力:** 定義上の既定ピン: `Matrix`
-- **出力:** Matrix `value`: `Matrix`, Valid `valid`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
-- **設定と既定値:**
-  - 対象 `target` (`SourceTarget`): 所有者 (0) — 選択肢: 所有者 / 登録キー
-  - 登録キー `key` (`string`): `""`
-  - ボーンパス `bone` (`string`): `""`
-  - 座標空間 `space` (`SourceSpace`): Bone Local（親基準） (0) — 選択肢: Bone Local（親基準） / Component / World
 
 
 <span id="category-visuals"></span>

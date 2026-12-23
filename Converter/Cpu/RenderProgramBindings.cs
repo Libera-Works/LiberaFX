@@ -86,38 +86,33 @@ public static class RenderProgramBindings
 
     public static byte[] CreateScene(GraphSnapshot graph, long programSequence,
         IRenderResourceBindingContext? resourceContext = null, VfxCompileOptions? options = null) =>
-        CreateSceneCore(graph, programSequence, resourceContext, options, allowSourceMetadata: false);
+        CreateSceneCore(graph, programSequence, resourceContext, options, forPackage: false);
 
     internal static byte[] CreateProceduralScene(GraphSnapshot graph, long programSequence,
         IRenderResourceBindingContext? resourceContext = null, VfxCompileOptions? options = null) =>
-        CreateSceneCore(graph, programSequence, resourceContext, options, allowSourceMetadata: false, allowProceduralScene: true);
+        CreateSceneCore(graph, programSequence, resourceContext, options, forPackage: false, allowProceduralScene: true);
 
     internal static byte[] CreateSceneForPackage(GraphSnapshot graph, long programSequence,
         IRenderResourceBindingContext? resourceContext = null, VfxCompileOptions? options = null) =>
-        CreateSceneCore(graph, programSequence, resourceContext, options, allowSourceMetadata: true);
+        CreateSceneCore(graph, programSequence, resourceContext, options, forPackage: true);
 
     private static byte[] CreateSceneCore(GraphSnapshot graph, long programSequence,
-        IRenderResourceBindingContext? resourceContext, VfxCompileOptions? options, bool allowSourceMetadata,
+        IRenderResourceBindingContext? resourceContext, VfxCompileOptions? options, bool forPackage,
         bool allowProceduralScene = false)
     {
-        if (!allowSourceMetadata && CpuParticleCompilation.Contains(graph))
+        if (!forPackage && CpuParticleCompilation.Contains(graph))
         {
             throw new NotSupportedException("CPU Particle rendering requires effect-package playback with matching updated SDK adapters.");
         }
-        if (SkeletalPoseSchema.ContainsAuthoredSource(graph) ||
-            !allowSourceMetadata && SkeletalPoseSchema.ContainsSource(graph))
-            throw new NotSupportedException(
-                "Desktop render_scene evaluation cannot resolve SOURCE skeletal poses; use Unity or Unreal Spawnable package playback.");
         if (options?.IncludePreviewDebugDraw != true) graph = PreviewDebugDraw.Strip(graph);
         graph = EngineTextureWiring.Apply(graph);
         var generatedTextures = GpuProgramDeliveryService.GeneratedDrawBindings(graph);
-        if (!allowSourceMetadata && generatedTextures.Count != 0)
+        if (!forPackage && generatedTextures.Count != 0)
             throw new NotSupportedException("Generated draw textures require whole-effect package playback.");
         var generatedByNode = generatedTextures.ToLookup(binding => binding.NodeId);
         var mappedGenerated = generatedTextures.ToDictionary(binding => (binding.NodeId, binding.Slot, binding.Name, binding.MainTexture));
         var instanceScopes = CollectInstanceScopes(graph);
         graph = GroupExposedItems.Materialize(graph);
-        graph = SkeletalPoseSchema.Lower(graph);
         graph = InnerGameIoLowering.Lift(graph);
         if (GameIoSchema.HasCurrentCamera(graph))
         {
@@ -127,7 +122,7 @@ public static class RenderProgramBindings
         var nodes = Flatten(graph).ToDictionary(node => node.Id);
         var connections = Connections(graph).ToLookup(connection => connection.TargetNodeId);
         var proceduralResources = ProceduralProgramBindings.Resources(nodes, connections, instanceScopes);
-        if (!allowSourceMetadata && !allowProceduralScene && proceduralResources.Length != 0)
+        if (!forPackage && !allowProceduralScene && proceduralResources.Length != 0)
         {
             throw new NotSupportedException("Procedural resources require whole-effect package playback with updated SDK adapters.");
         }
@@ -147,7 +142,7 @@ public static class RenderProgramBindings
             var spawnRate = connections[node.Id].SingleOrDefault(edge => edge.TargetPortId == "spawnRate");
             if (spawnRate is not null)
             {
-                if (!allowSourceMetadata) throw new InvalidDataException("A connected GPU spawn rate requires effect-package playback.");
+                if (!forPackage) throw new InvalidDataException("A connected GPU spawn rate requires effect-package playback.");
                 if (GpuParticleEditorService.ReadState(node).IsFluid)
                     throw new InvalidDataException("GPU spawn rate cannot drive a fluid simulation.");
                 var source = nodes[spawnRate.SourceNodeId];
@@ -177,7 +172,7 @@ public static class RenderProgramBindings
                 connections[node.Id].SingleOrDefault(edge => edge.TargetPortId == port)?.SourceNodeId).ToArray();
             if (discontinuityRows[0] is not null)
             {
-                if (!allowSourceMetadata) throw new InvalidDataException("GPU Owner Discontinuity requires effect-package playback.");
+                if (!forPackage) throw new InvalidDataException("GPU Owner Discontinuity requires effect-package playback.");
                 if (discontinuityRows.Any(row => row is null))
                     throw new InvalidDataException($"GPU Particle '{node.Name}' has an incomplete Owner Discontinuity binding.");
                 gpuDiscontinuity.Add(new { nodeId = node.Id, rowNodeIds = discontinuityRows });

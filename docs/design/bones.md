@@ -13,11 +13,11 @@ Builds on [Point Sets](point-sets-attributes.md), [shared Point Sets](shared-poi
 - **A particle follows its bone with nodes that exist**: it keeps its Location and reads the point again in Update.
 - **A missing bone keeps its number**, is left out of lines, and is named in a warning.
 
-## 1. What exists (read in the code of batch/15 at 7215ed3f1)
+## 1. What existed before (read in the code of batch/15 at 7215ed3f1)
 
 | Part | What it does | What is missing |
 | --- | --- | --- |
-| **Source** node (`SkeletalPoseSchema.cs`) | One bone as a Matrix and Valid. Target owner or key; Bone Local, Component or World | One node a bone, the name is fixed in the graph, key and path at most 63 bytes. Root graph only, not in a Spawnable Group. Bones only: Unreal compares the full path in the reference skeleton, so a **socket is not found**; Unity takes only transforms in the renderer's `bones`. **Godot has no code for it.** The owner needs an extra target component. A name that is not found gives Valid 0 **without a message** |
+| **Source** node, removed with stage 3 (`SkeletalPoseSchema.cs`) | One bone as a Matrix and Valid. Target owner or key; Bone Local, Component or World | One node a bone, the name is fixed in the graph, key and path at most 63 bytes. Root graph only, not in a Spawnable Group. Bones only: Unreal compares the full path in the reference skeleton, so a **socket is not found**; Unity takes only transforms in the renderer's `bones`. **Godot has no code for it.** The owner needs an extra target component. A name that is not found gives Valid 0 **without a message** |
 | **Skeletal Mesh** Point Set | Vertices of a skinned mesh in the present pose, in all three engines. Point Set Weight picks by bone names, `Name*` as a prefix | Points are vertices, not bones |
 | **Libera Point Source** | Sockets (Unreal), Transforms (Unity) or nodes (Godot) in the order of a list. A missing one keeps its place with `Alive` 0 and one warning (#374) | The name is shared by the world: the points of all characters come together. Positions only, unless the game sends more |
 | **External Points, This effect's slot** (table kind 7) | Points of this effect only, in the space of its owner. Works on CPU and GPU, in groups too | Filled by game code only (`SetPointSetPoints`): position and colour. No list on the component |
@@ -83,7 +83,7 @@ These rules are one function in Core. An engine hands over its names and gets ba
 
 ### Rotation: relative or absolute
 
-Decided by the user: the card has a check **Absolute rotation**, off by default. It is stored per card, so two cards that read one slot may differ, and it travels in the package. It comes with stage 3, together with the Rotation itself.
+Decided by the user: the card has a check **Absolute rotation**, off by default. It is stored per card, so two cards that read one slot may differ, and it travels in the package. It came with stage 3, together with the Rotation itself.
 
 | | Relative (default) | Absolute |
 | --- | --- | --- |
@@ -156,7 +156,7 @@ One known risk: new points make Core pack the effect's whole GPU block again. Fo
 ## 6. Finding it
 
 - **Add menu, Attribute Graph:** *Bones and Sockets*. It makes an External Points card with **From = Bones and sockets**, as the Shape entries make a Procedural Model. One node type, two names in the menu.
-- **Search words** (`keywords` in the node JSON): bone, socket, skeleton, joint, attach, hand, ボーン, 骨, ソケット, スケルトン. They are on External Points, so the assistant's node search finds it too. **Source** does not get them: it goes when stage 3 is complete.
+- **Search words** (`keywords` in the node JSON): bone, socket, skeleton, joint, attach, hand, ボーン, 骨, ソケット, スケルトン. They are on External Points, so the assistant's node search finds it too.
 - The card shows the slot, the default list and, with an engine connected, how many of the names were found.
 - The guide gets a page *Bones and sockets* (EN and JA) with the three tasks people search for: emit from a hand, stay on a bone, join two bones.
 
@@ -170,7 +170,7 @@ A bone slot opens these at once: bones -> particles, bones -> Topology -> ribbon
 | --- | --- | --- | --- |
 | **1** | **The component fills a slot with bones** | Core: list rules without groups, missing points, points from matrices, lines leave missing points out. C interface. *Bone Slots* on the component and `Set Bone Slot` in three engines. The effect uses the External Points slot of today: **no change to the package or the editor** | Native: order, patterns, a missing name, a line that leaves it out, the axes and units of the three engines, cost for 100. Each engine: particles that follow hands, then feet, by the list alone; two characters with one effect; a missing name in the middle; the pose of the same step |
 | 2 | The default list on the card | From = Bones and sockets, menu entry, search words, groups with `;`, Alive and Group, MCP, guide EN and JA. New table kind in the package (16): **before the release candidate**. **2b, on its own:** the names of a character from a connected engine, found or missing on the card. No message between engine and editor carries bone names today | .NET: compile, menu, warnings; the fixtures of stage 1 without a component list |
-| 3 | Rotation and Velocity | The check *Absolute rotation* on the card, stored in the package. When it is complete, the **Source** node is removed, without a replacement layer and with a release note | Turned and moving bone and a socket on it, relative and absolute, three engines, the same numbers |
+| 3 | Rotation and Velocity | The check *Absolute rotation* on the card, stored in the package. The **Source** node is removed, without a replacement layer and with a release note | Turned and moving bone and a socket on it, relative and absolute, three engines, the same numbers |
 | 4 | Samples | Two hands -> two feet -> both, by the list alone; sword trail; magic that stays on the hand. A preview pose in the editor, so that the picture is not empty without an engine | Pictures in three engines |
 | 5 | Along the skeleton | Parent, and lines from each bone to its parent as primitives: particles spread along the limbs, lightning along the skeleton with the Mesh Edges rule planned in #192 | Native and one sample |
 
@@ -180,7 +180,7 @@ Stage 1 is useful alone: an effect with an External Points slot works with bones
 
 1. **No new node.** External Points gets "Bones and sockets", with its own entry in the add menu. One node type less to learn and to maintain.
 2. **Rotation is a check on the card: relative or absolute.** Relative, the turn since the rest pose, is the default; absolute is the bone's or the socket's own rotation in the engine, converted to LIBERA's axes and units. The definition is in section 2.
-3. **The Source node (Skeletal Pose Source) is removed once stage 3 is complete.** No shim that keeps old graphs working, but a release note. No Godot support is built for it.
+3. **The Source node (Skeletal Pose Source) is removed: done with stage 3.** No shim that keeps old graphs working, but a release note. The components that named its target went too (`LiberaSkeletalPoseTarget` in Unreal, `LiberaFxSkeletalPoseTarget` in Unity). No Godot support is built for it.
 4. **`;` in the list starts a new group.** "Hands", "feet" and "both" then differ only in the list, and lines split without another card.
 
 These follow from earlier decisions: a missing bone keeps its place (#374), the axes are converted in Core (#367, #375), and the names Rotation and Velocity (#367).

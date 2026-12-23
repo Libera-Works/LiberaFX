@@ -162,7 +162,7 @@ liberafx::Result ULiberaSpawnableComponent::PublishBoneSlots(liberafx::Spawnable
     const auto owner = BoneSlotOwner(*this);
     const auto* placement = OwnerPlacement();
     const auto* attached = placement ? placement->GetAttachParent() : nullptr;
-    auto matrices = TArray<float>{}, bones = TArray<float>{}, rest = TArray<float>{};
+    auto matrices = TArray<float>{}, bonesNow = TArray<float>{}, bonesAtRest = TArray<float>{};
     for (const auto& entry : entries)
     {
         auto* state = BoneSlotStates.FindByPredicate([&](const FLiberaBoneSlotState& item) { return item.Slot == entry.Slot; });
@@ -226,19 +226,19 @@ liberafx::Result ULiberaSpawnableComponent::PublishBoneSlots(liberafx::Spawnable
         const auto turns = state->Rest.Num() == state->Points.Num();
         if (turns)
         {
-            bones.SetNumZeroed(matrices.Num());
-            rest.SetNumZeroed(matrices.Num());
+            bonesNow.SetNumZeroed(matrices.Num());
+            bonesAtRest.SetNumZeroed(matrices.Num());
         }
         for (auto point = 0; point < state->Points.Num(); ++point)
         {
             if (state->Points[point].IsNone()) continue;
             PutBoneSlotMatrix(mesh->GetSocketTransform(state->Points[point], RTS_World).ToMatrixWithScale() * toOwner, &matrices[point * 12]);
             if (!turns || state->RestBones[point] == INDEX_NONE) continue;
-            PutBoneSlotMatrix(mesh->GetBoneTransform(state->RestBones[point]).ToMatrixWithScale() * toOwner, &bones[point * 12]);
-            PutBoneSlotMatrix((state->Rest[point] * mesh->GetComponentTransform()).ToMatrixWithScale() * toOwner, &rest[point * 12]);
+            PutBoneSlotMatrix(mesh->GetBoneTransform(state->RestBones[point]).ToMatrixWithScale() * toOwner, &bonesNow[point * 12]);
+            PutBoneSlotMatrix((state->Rest[point] * mesh->GetComponentTransform()).ToMatrixWithScale() * toOwner, &bonesAtRest[point * 12]);
         }
         if (const auto result = host.setPointSetBonePose(slot.c_str(), matrices.GetData(), static_cast<uint32>(state->Points.Num()),
-                turns ? bones.GetData() : nullptr, turns ? rest.GetData() : nullptr);
+                turns ? bonesNow.GetData() : nullptr, turns ? bonesAtRest.GetData() : nullptr);
             result != liberafx::Result::Ok)
             return result;
     }

@@ -53,9 +53,6 @@ public sealed partial class VfxProgram
         {
             throw new InvalidDataException("A GPU Draw Matrix requires an effect package; export with EffectBinary to .lfxp.");
         }
-        if (SkeletalPoseSchema.ContainsSource(graph))
-            throw new NotSupportedException(
-                "Raw CPU program compilation cannot resolve SOURCE skeletal poses. Compile a SpawnableGroupPackage for Unity or Unreal package playback.");
         if (Flatten(graph).Any(node => SpawnableGroupSchema.IsInput(node.Kind) ||
             SpawnableGroupSchema.IsOutput(node.Kind) || SpawnableGroupSchema.IsSignalInput(node.Kind) ||
             SpawnableGroupSchema.IsSignalOutput(node.Kind) || node.Kind.Value is "LifeTime" or "OnStart" or
@@ -86,7 +83,6 @@ public sealed partial class VfxProgram
         if (options?.IncludePreviewDebugDraw != true) graph = PreviewDebugDraw.Strip(graph);
         graph = GroupExposedItems.Materialize(graph);
         ValidateForCompilation(graph);
-        graph = SkeletalPoseSchema.Lower(graph);
         if (lowerGpuEmission) graph = ParticleEmissionLowering.Lower(graph, gpu: true);
         graph = TemporalValueSchema.Lower(graph);
         var lifeNodeId = graph.Nodes.SingleOrDefault(node => node.Kind.Value == "LifeTime")?.Id;

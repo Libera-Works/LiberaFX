@@ -523,13 +523,12 @@ def fixture_writers(root: Path) -> None:
     bench = Bench(root / 'bench', 'regen-fixtures', [{'when': '--fluid-2d-fixtures', 'exit': 9}, {'when': '--spawnable-package-binary|clock.lfxproj', 'sleep': 0.5},
                                                    {'when': '.', 'out': ['done', '   at System.X']}])
     write(output / 'stale.txt')
-    variables = {'LIBERAFX_TEST_BIN': str(program.parent), 'LIBERAFX_DATA_ROOT': str(root / 'data'), 'LIBERAFX_UNREAL_TEST_BONE_PATH': ''}
+    variables = {'LIBERAFX_TEST_BIN': str(program.parent), 'LIBERAFX_DATA_ROOT': str(root / 'data')}
     code, text = bench.run(output, **variables)
     check(code == 1 and '1 step(s) failed' in text and '  - --fluid-2d-fixtures f2d (exit 9)' in text, f'Fixtures: the failed step is named: {text[-400:]}')
     check(not (output / 'stale.txt').exists() and 'at System' not in text, 'Fixtures: the folder is new, stack lines are not shown')
     check(bench.call(f"--direct-draw-fixture {output / 'direct-ribbon.lfxp'}")['words'][-1] == 'ribbon', 'Fixtures: further arguments')
-    check(bench.call('--source-batch-contracts')['env'].get('LIBERAFX_UNREAL_TEST_BONE_PATH') == 'Root/pelvis/thigh_r/calf_r/foot_r'
-          and bench.call('--game-io')['env'].get('LIBERAFX_INSTANCE_GAMEIO_FIXTURES') == str(output / 'gameio'), 'Fixtures: the folder variables')
+    check(bench.call('--game-io')['env'].get('LIBERAFX_INSTANCE_GAMEIO_FIXTURES') == str(output / 'gameio'), 'Fixtures: the folder variables')
     module = load('regen-fixtures')
     check(set(module.FOLDER_VARIABLES) <= {switch for switch, *_ in module.WRITERS}, 'Fixtures: every test with a folder variable is run')
     calls = bench.calls()

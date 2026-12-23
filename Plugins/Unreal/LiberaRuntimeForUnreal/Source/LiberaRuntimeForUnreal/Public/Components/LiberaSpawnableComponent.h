@@ -26,7 +26,6 @@ class UWorld;
 class FLiberaSpawnableRenderState;
 struct FLiberaPrepareDraws;
 class FLiberaSpawnableDebugState;
-class FLiberaSkeletalPoseRuntime;
 struct LiberaParticleMaterialValues;
 
 // Keep deletion of these private runtime types out of the UHT-generated
@@ -49,11 +48,6 @@ struct FLiberaSpawnableDebugStateDeleter
     void operator()(FLiberaSpawnableDebugState* value) const;
 };
 
-struct FLiberaSkeletalPoseRuntimeDeleter
-{
-    void operator()(FLiberaSkeletalPoseRuntime* value) const;
-};
-
 struct FLiberaFrameInputsDeleter
 {
     void operator()(liberafx::host::FrameInputs* value) const;
@@ -62,7 +56,6 @@ struct FLiberaFrameInputsDeleter
 using FLiberaSpawnableHostPtr = TUniquePtr<liberafx::SpawnableHost, FLiberaSpawnableHostDeleter>;
 using FLiberaSpawnableRenderStatePtr = TUniquePtr<FLiberaSpawnableRenderState, FLiberaSpawnableRenderStateDeleter>;
 using FLiberaSpawnableDebugStatePtr = TUniquePtr<FLiberaSpawnableDebugState, FLiberaSpawnableDebugStateDeleter>;
-using FLiberaSkeletalPoseRuntimePtr = TUniquePtr<FLiberaSkeletalPoseRuntime, FLiberaSkeletalPoseRuntimeDeleter>;
 using FLiberaFrameInputsPtr = TUniquePtr<liberafx::host::FrameInputs, FLiberaFrameInputsDeleter>;
 
 USTRUCT(BlueprintType)
@@ -891,7 +884,6 @@ private:
     FLiberaSpawnableHostPtr NativeHost;
     FLiberaSpawnableRenderStatePtr RenderState;
     FLiberaSpawnableDebugStatePtr DebugState;
-    FLiberaSkeletalPoseRuntimePtr SkeletalPoseState;
     uint64 DebugPackageIdentity = 0;
     uint64 HostGeneration = 0;
     bool bPlayingAssetOverride = false;
@@ -903,7 +895,6 @@ private:
     void ApplyGroupLimits(liberafx::SpawnableHostOptions& options) const;
     bool WarnGroupLimit(const liberafx::SpawnableHost& host, liberafx::StatisticsCounter counter) const;
     bool bStopping = false;
-    bool bSourceInitialAdvancePending = false;
     bool bForceTerminated = false;
     int32 EventDrainDepth = 0;
     // #290: while handlers run, their host stays readable even when one of them stops the effect.

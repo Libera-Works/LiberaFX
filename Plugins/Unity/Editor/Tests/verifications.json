@@ -292,7 +292,6 @@
       "loop": true,
       "env": {
         "LIBERAFX_UNITY_FINISH_FIXTURES": "{fixtures}/finish",
-        "LIBERAFX_UNITY_CLIP_SKELETAL_FIXTURE": "{fixtures}/skeletal/AnimatedSkeletalSpaces.lfxp",
         "LIBERAFX_EFFECT_NODE_FIXTURES": "{fixtures}/effect-node",
         "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"
       },
@@ -327,7 +326,6 @@
     "LiberaFx.Unity.Editor.LiberaGameApiVerification.Run": {
       "env": {
         "LIBERAFX_UNITY_GAME_API_FIXTURE": "{fixtures}/gameio/RootGameIo.lfxp",
-        "LIBERAFX_UNITY_GAME_API_SKELETAL_FIXTURE": "{fixtures}/skeletal/AnimatedSkeletalSpaces.lfxp",
         "LIBERAFX_UNITY_FINISH_FIXTURES": "{fixtures}/finish",
         "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"
       },
@@ -921,27 +919,6 @@
       "env": {
         "LIBERAFX_VERIFICATION_PROJECT": "{project}",
         "LIBERAFX_INSTANCE_GAMEIO_FIXTURE": "{fixtures}/gameio/InstanceGameIo.lfxp"
-      },
-      "draws": true,
-      "timeoutSeconds": 900
-    },
-    "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSkeletalPoseEditorBatch": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_VERIFICATION_PROJECT": "{project}",
-        "LIBERAFX_SKELETAL_FIXTURE": "{fixtures}/skeletal/AnimatedSkeletalSpaces.lfxp"
-      },
-      "draws": true,
-      "timeoutSeconds": 600,
-      "quit": true
-    },
-    "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSkeletalPosePlayModeAcceptance": {
-      "freshProject": true,
-      "$comment": "Leaves Assets/LiberaFxSourcePlayModeAcceptance behind after Play Mode and refuses to run where it exists, so every run needs its own project copy.",
-      "env": {
-        "LIBERAFX_VERIFICATION_PROJECT": "{project}",
-        "LIBERAFX_SKELETAL_FIXTURE": "{fixtures}/skeletal/AnimatedSkeletalRender.lfxp"
       },
       "draws": true,
       "timeoutSeconds": 900

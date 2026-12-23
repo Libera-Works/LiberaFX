@@ -15,7 +15,6 @@ public readonly record struct GraphNodeKind(string Value)
     public static GraphNodeKind Int32 => new("Int32");
     public static GraphNodeKind Signal => new("Signal");
     public static GraphNodeKind Sequence => new("Sequence");
-    public static GraphNodeKind Source => new("Source");
     public static GraphNodeKind InputProperty => new("InputProperty");
     public static GraphNodeKind InputSignal => new("InputSignal");
     public static GraphNodeKind OutputProperty => new("OutputProperty");
@@ -445,7 +444,6 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("b17b0000-0000-4000-8000-000000000111")] = "OwnerDiscontinuity",
         [Guid.Parse("4bd4dd75-24f0-42cd-8159-e09c364dd6b6")] = "GpuParticleSpriteRenderer",
         [Guid.Parse("df6caa6d-55d6-4663-8593-16afca2e41d1")] = "GpuParticleModelRenderer",
-        [Guid.Parse("b0af61d2-29f6-4cc9-a71e-00000000010c")] = "Source",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000001")] = "MatrixRuntimeTransformRow0",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000002")] = "MatrixRuntimeTransformRow1",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000003")] = "MatrixRuntimeTransformRow2",

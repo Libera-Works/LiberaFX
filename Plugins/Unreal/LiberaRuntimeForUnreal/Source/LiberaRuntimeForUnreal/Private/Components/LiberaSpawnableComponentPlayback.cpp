@@ -20,7 +20,6 @@ auto ULiberaSpawnableComponent::GetState() const -> ELiberaEffectState
     // Over, but its last Signals come with the next frame: Ending until they are delivered, also for their handlers.
     if (bRootFinished && !bForceTerminated && (bGameIoWaiting || EventDrainDepth > 0)) return ELiberaEffectState::Ending;
     if (bRootFinished || bForceTerminated) return ELiberaEffectState::Finished;
-    if (bSourceInitialAdvancePending) return ELiberaEffectState::Loading; // skeletal sources: it starts with their first poses
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     // The debugger's job owns the host while it runs. A handler in the last frame runs before bRootFinished is set.
     return !DebugJobPending() && (NativeHost->rootEnding() || NativeHost->rootFinished()) ? ELiberaEffectState::Ending : ELiberaEffectState::Playing;
@@ -187,7 +186,7 @@ auto ULiberaSpawnableComponent::Stop(const FString& SignalName) -> ELiberaRuntim
     check(IsInGameThread());
     if (bStopping) return ELiberaRuntimeResult::Busy;
     bStarting = false;
-    if (!SignalName.IsEmpty() && NativeHost && !bSourceInitialAdvancePending) // while Loading it is a plain Stop
+    if (!SignalName.IsEmpty() && NativeHost) // while Loading it is a plain Stop
     {
         if (bRootFinished || bForceTerminated) return LastResult = ELiberaRuntimeResult::Ok;
         if (DebugState) return ELiberaRuntimeResult::Busy; // as every Signal that has a value

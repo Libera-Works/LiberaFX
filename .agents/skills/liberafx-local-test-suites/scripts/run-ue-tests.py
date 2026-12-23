@@ -92,7 +92,6 @@ FIXTURES = {
     'LiberaSpawnableRootGpuFixture': 'adapter/RootGpu.lfxp',
     'LiberaFluid3DSamples': 'samples',
     'LiberaSharedFixture': 'cpu/cpu-particles-render.lfxp',
-    'LiberaSkeletalFixture': 'skeletal/UnrealAnimatedSkeletalSpaces.lfxp',
 }
 # Files of the repository.
 REPOSITORY = {
@@ -108,12 +107,6 @@ OUTPUTS = {
     'LiberaParticleMaterialOutput': 'pm',
     'LiberaMetaballOutput': 'metaball',
     'LiberaVisualCheckOutput': 'visual',
-}
-# The engine's tutorial mannequin and its walk clip; regen-fixtures binds the skeletal fixture to the same bone path.
-MANNEQUIN = {
-    'LiberaSkeletalMesh': '/Engine/Tutorial/SubEditors/TutorialAssets/Character/TutorialTPP.TutorialTPP',
-    'LiberaSkeletalAnimation': '/Engine/Tutorial/SubEditors/TutorialAssets/Character/Tutorial_Walk_Fwd.Tutorial_Walk_Fwd',
-    'LiberaSkeletalBone': 'Root/pelvis/thigh_r/calf_r/foot_r',
 }
 
 
@@ -140,7 +133,6 @@ def editor_arguments(options: argparse.Namespace) -> list[str]:
         *values({'LiberaDebugFixture': options.fixtures / f'preview/{options.debug_preview}-preview.lfxp'}),
         *values({name: options.output / place for name, place in OUTPUTS.items()}),
         *values(REPOSITORY),
-        *values(MANNEQUIN),
         # DrawOrder, RenderViews and LodViews (incl. #236 off cards, #231 GPU Stop) check real pixels on the real RHI; without
         # it they skip that part, so the runner always passes it.
         '-LiberaDrawOrderPixels',

@@ -52,10 +52,6 @@ internal sealed class BindingsPackagePreviewSender(string signalControl = "unity
                     checked((ulong)_last.Sequence));
         }
 
-        if (SkeletalPoseSchema.ContainsSource(publication.Graph))
-        {
-            throw new NotSupportedException("Package preview does not support SOURCE skeletal poses.");
-        }
         if (!force && _loaded && _last is { } prev &&
             prev.DocumentId == publication.DocumentId &&
             CompiledPreviewProtocol.SamePlayback(prev, publication) &&

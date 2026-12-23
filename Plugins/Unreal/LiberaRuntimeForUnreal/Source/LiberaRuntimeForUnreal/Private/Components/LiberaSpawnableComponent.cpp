@@ -95,11 +95,6 @@ void FLiberaSpawnableDebugStateDeleter::operator()(FLiberaSpawnableDebugState* v
     delete value;
 }
 
-void FLiberaSkeletalPoseRuntimeDeleter::operator()(FLiberaSkeletalPoseRuntime* value) const
-{
-    delete value;
-}
-
 ULiberaSpawnableComponent::~ULiberaSpawnableComponent() = default;
 
 int64 ULiberaSpawnableComponent::GetDebuggerGeneration() const
@@ -129,7 +124,6 @@ auto ULiberaSpawnableComponent::AttachExecutionDebugger(int64 generation, FGuid 
     check(IsInGameThread());
 #if PLATFORM_WINDOWS
     if (!NativeHost) return ELiberaRuntimeResult::NotReady;
-    if (bSourceInitialAdvancePending) return ELiberaRuntimeResult::Busy;
     if (DebugState || EventDrainDepth) return ELiberaRuntimeResult::Busy;
     if (generation <= 0 || static_cast<uint64>(generation) != NativeHost->debugGeneration())
         return ELiberaRuntimeResult::InvalidHandle;
@@ -335,12 +329,6 @@ auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
     ++HostGeneration;
     bPlayingAssetOverride = played.Override != nullptr;
     RenderState = MoveTemp(rendering);
-    SkeletalPoseState = FLiberaSkeletalPoseRuntimePtr(new FLiberaSkeletalPoseRuntime());
-    if (!SkeletalPoseState->Initialize(*NativeHost, *this))
-    {
-        ReleaseHost();
-        return Report(ELiberaRuntimeResult::InvalidArgument);
-    }
     if (!SupplyPointSetMeshes())
     {
         const auto error = LastError;
@@ -348,8 +336,7 @@ auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
         LastError = error;
         return Report(ELiberaRuntimeResult::InvalidArgument);
     }
-    bSourceInitialAdvancePending = SkeletalPoseState->HasSources();
-    if (bSourceInitialAdvancePending || !NativeHost->package().cpuPrograms.empty())
+    if (!NativeHost->package().cpuPrograms.empty())
     {
         PrimaryComponentTick.TickGroup = TG_PostUpdateWork;
     }
@@ -372,11 +359,6 @@ auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
 
     auto* current = NativeHost.Get();
     auto generation = HostGeneration;
-    if (bSourceInitialAdvancePending)
-    {
-        LastResult = ELiberaRuntimeResult::Ok;
-        return LastResult;
-    }
     result = PublishLiberaFrameInputs(*current, *this);
     if (result == liberafx::Result::Ok) result = current->advance(0, 0);
     DrainEvents(false); // #290: also the start step's Output Signals come with the next completed advance
@@ -412,7 +394,7 @@ auto ULiberaSpawnableComponent::Finish(float seconds) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
-    if (bLoading || bSourceInitialAdvancePending) return Stop(); // nothing has started that could finish
+    if (bLoading) return Stop(); // nothing has started that could finish
     if (!NativeHost || bRootFinished || bForceTerminated) return LastResult = ELiberaRuntimeResult::Ok;
 #if PLATFORM_WINDOWS
     if (DebugState) {
@@ -563,12 +545,7 @@ void ULiberaSpawnableComponent::TickDebugger(float deltaTime)
         Fail(ELiberaRuntimeResult::InvalidArgument);
         return;
     }
-    auto result = SkeletalPoseState
-        ? SkeletalPoseState->Publish(*NativeHost, *this) : liberafx::Result::Ok;
-    if (result == liberafx::Result::Ok)
-    {
-        result = PublishLiberaFrameInputs(*NativeHost, *this);
-    }
+    auto result = PublishLiberaFrameInputs(*NativeHost, *this);
     state->attempts = 0;
     if (result == liberafx::Result::Ok) result = NativeHost->setTimeScale(TimeScale);
     if (result == liberafx::Result::Ok) result = state->Submit(request);
@@ -616,40 +593,7 @@ void ULiberaSpawnableComponent::TickComponent(float deltaTime, ELevelTick tickTy
         Fail(ELiberaRuntimeResult::NonFinite);
         return;
     }
-    if (bSourceInitialAdvancePending)
-    {
-        auto result = SkeletalPoseState
-            ? SkeletalPoseState->Publish(*current, *this)
-            : liberafx::Result::NotReady;
-        if (result == liberafx::Result::Ok)
-        {
-            result = PublishLiberaFrameInputs(*current, *this);
-        }
-        if (result == liberafx::Result::Ok) result = current->advance(0, 0);
-        DrainEvents();
-        if (HostGeneration != generation || bForceTerminated) return;
-        for (auto attempt = 0; result == liberafx::Result::QueueRejected && attempt < 16; ++attempt)
-        {
-            result = current->advance(0, 0);
-            DrainEvents();
-            if (HostGeneration != generation || bForceTerminated) return;
-        }
-        if (result != liberafx::Result::Ok)
-        {
-            Fail(ToLiberaResult(result));
-            return;
-        }
-        bSourceInitialAdvancePending = false;
-        if (!RefreshRendering()) return;
-        LastResult = ELiberaRuntimeResult::Ok;
-        return;
-    }
-    auto result = SkeletalPoseState
-        ? SkeletalPoseState->Publish(*current, *this) : liberafx::Result::Ok;
-    if (result == liberafx::Result::Ok)
-    {
-        result = PublishLiberaFrameInputs(*current, *this);
-    }
+    auto result = PublishLiberaFrameInputs(*current, *this);
     if (result == liberafx::Result::Ok) result = current->setTimeScale(TimeScale);
     if (result == liberafx::Result::Ok && bUseSharedSimulation &&
         LiberaSharedEffects::Queue(*this,*current,generation,nextTime,deltaTime)) { return; }
@@ -949,10 +893,7 @@ void ULiberaSpawnableComponent::ReleaseHost()
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     ++HostGeneration;
     ReleaseDebugger();
-    if (SkeletalPoseState) SkeletalPoseState->RemoveTickPrerequisites(*this);
-    SkeletalPoseState.Reset();
     ReleaseBoneSlots(); // #165
-    bSourceInitialAdvancePending = false;
     PrimaryComponentTick.TickGroup = TG_PrePhysics;
     RenderState.Reset();
     if (auto* globals = Globals.Get()) globals->Leave(*this);

@@ -1062,8 +1062,6 @@ internal static class Program
         {
             InitializeIsolatedUi();
             LiberaFx.Tests.GameIoCompilationTests.Run();
-            LiberaFx.Tests.SkeletalPoseSourceTests.Run(
-                Environment.GetEnvironmentVariable("LIBERAFX_SKELETAL_FIXTURES"));
             PreviewDebugDrawTests.Run();
             GraphRevisionDiffTests.Run();
             PreviewAcknowledgementTests.Run();
@@ -1871,7 +1869,6 @@ internal static class Program
             LiberaFx.Tests.GameIoCompilationTests.Run();
             PreviewAcknowledgementTests.Run();
             DocumentationCaptureTests.Run();
-            LiberaFx.Tests.SkeletalPoseSourceTests.Run();
             Console.WriteLine("Game I/O graph, metadata, signal lowering and package regressions passed.");
             return;
         }

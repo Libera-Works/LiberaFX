@@ -295,8 +295,6 @@ namespace LiberaFx.Unity
             ReleaseAllScopes();
             candidate?.Dispose();
             templateDefinitions.Clear();
-            skeletalPoseSources.Clear();
-            sourceInitialAdvancePending = false;
             rootFinished = false;
             effectForced = false;
             elapsed = 0;
@@ -315,8 +313,6 @@ namespace LiberaFx.Unity
             }
             ReleaseAllScopes();
             templateDefinitions.Clear();
-            skeletalPoseSources.Clear();
-            sourceInitialAdvancePending = false;
             ReleaseHost(current);
             elapsed = 0;
             rootFinished = false;

@@ -3,7 +3,7 @@
 ## Authoring contract
 
 Create **Debug Text [PREVIEW ONLY]** or **Debug Model [PREVIEW ONLY]**, connect a
-Matrix to **World Matrix**, and optionally connect SOURCE.Valid to **Visible**.
+Matrix to **World Matrix**, and optionally connect a value to **Visible**.
 Set the authored text/model binding and size in the ordinary parameter editor.
 Unconnected World Matrix means the same explicit identity default used by other
 Matrix inputs. There is no screen-space/HUD mode. Text is authored UTF-8 content,
@@ -51,17 +51,13 @@ Preview Signal keys do **not** implicitly enable debug output.
   Unity uses the existing bounded native template/instance capacities.
 - Visible matrices must be finite, affine, nonsingular TRS. Unsupported shear
   is an explicit adapter error; never an identity/model fallback. An explicitly
-  invisible zero pose is not displayed, permitting SOURCE.Valid -> Visible.
+  invisible zero pose is not displayed.
   Missing models/material bindings fail; no substitute basic-shape asset is used.
 - Explicit timeline Stop removes debug descriptors; Pause retains observations.
   UE preview reset/disconnect/retransfer and engine scope destruction release
   debug objects. Failed matrix reads/render preparation surface errors.
 
 ## Integration performed for parent work
-
-`VfxProgram.CompileForPackage` calls `SkeletalPoseSchema.Lower` after group
-materialization/validation and before GameIo lowering. Direct scene generation
-has the equivalent pre-Matrix hook; standalone converter links the schema.
 
 The requested #63 compiler gates now permit dedicated instance GameIO only
 directly inside Spawnable children, retain nested shared GameIO rejection, and

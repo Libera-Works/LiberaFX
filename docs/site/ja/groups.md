@@ -188,7 +188,6 @@ Effect ノードは参照です。このプロジェクトに保存するのは�
 * Group 入力・Group 出力ノードは Graph Group（またはパーティクルのステージ）の中に直接置きます。スポーン入力・Group 出力（Spawnable 用）・**開始時**・**寿命**・**親の終了要求**・インスタンス別ゲーム I/O は Spawnable Group の中に直接置きます。その中の Graph Group に入れると受け付けられません。
 * 1 つの Spawnable Group に置ける **寿命**・**開始時**・**親の終了要求** はそれぞれ 1 つまでです。エフェクトのルートにも寿命と開始時を 1 つずつ置けます。寿命の秒数は 0 以上です。
 * **随時更新** の入力は、ほかの Spawnable Group の出力を読めません。Destroy のつなぎで **生成時に固定** を使ってください。
-* **SOURCE**（ボーン）ノードは、まだ Spawnable Group の中では使えません。
 * エディターの Signal の **送信** ボタンは Spawnable Group の中では使えません。代わりにプレビューSignalキーを使います。
 * グラフの入れ子は 12 段までです。
 * Spawnable Group は `.lfxp` パッケージとしてエンジンで再生できます。エンジン側の容量の設定は [Spawnable 内のパーティクル](cpu-particles.md#spawnable-ownership) と [再生領域の事前確保](engine-integration.md#prepared-playback) を参照してください。

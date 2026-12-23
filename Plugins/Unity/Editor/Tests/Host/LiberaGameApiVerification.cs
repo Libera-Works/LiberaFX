@@ -17,7 +17,7 @@ namespace LiberaFx.Unity.Editor
     /// and Godot's game_api_smoke. Fixtures: RootGameIo.lfxp (Input Property "position", Input Signal "trigger" -> Output
     /// Signal "finished", Output Property "tint"), NestedReports.lfxp and .container beside it,
     /// finish-cpu-rockets.lfxp and finish-launch.lfxp (Tests/FinishFixtures.cs), and gpu-point-set-library-soft.lfxp (one soft library slot, GPU particles). Set LIBERAFX_UNITY_GAME_API_FIXTURE (the
-    /// file), LIBERAFX_UNITY_GAME_API_SKELETAL_FIXTURE (AnimatedSkeletalSpaces.lfxp), LIBERAFX_UNITY_FINISH_FIXTURES and
+    /// file), LIBERAFX_UNITY_FINISH_FIXTURES and
     /// LIBERAFX_UNITY_POINT_SET_FIXTURES (directories). InstanceLimit.lfxp is read beside the first.
     /// Run LiberaFx.Unity.Editor.LiberaGameApiVerification.Run in a dedicated project (no -quit); it exits the Editor.
     /// </summary>
@@ -87,7 +87,7 @@ namespace LiberaFx.Unity.Editor
         static IEnumerator<object> Script()
         {
             for (var frame = 0; frame < 2; ++frame) yield return null; // until frames have the length set above
-            foreach (var part in new[] { PlayAndPause(), Names(), Places(), StartStep(), OverAtOnce(), PausesQueued(), ForcesAGroup(), BindsSignals(), Stops(), Threads(), Finishes(), Fails(), FailsWhilePlaying(), WaitsForPoses(), CountsLeftOut(), WaitsForLibrary() })
+            foreach (var part in new[] { PlayAndPause(), Names(), Places(), StartStep(), OverAtOnce(), PausesQueued(), ForcesAGroup(), BindsSignals(), Stops(), Threads(), Finishes(), Fails(), FailsWhilePlaying(), CountsLeftOut(), WaitsForLibrary() })
                 while (part.MoveNext()) yield return null;
         }
 
@@ -454,23 +454,6 @@ namespace LiberaFx.Unity.Editor
             for (var frame = 0; frame < 3; ++frame) yield return null;
             Require(Ok(replayed) && errors.Count == 2 && effect.IsPlaying && effect.EffectTime > 0,
                 "Played again by the Error handler: " + replayed + ", " + effect.State + ", " + effect.EffectTime);
-        }
-
-        // Skeletal poses are read in LateUpdate, so the first step waits for it: Loading until then.
-        static IEnumerator<object> WaitsForPoses()
-        {
-            Place(File.ReadAllBytes(Fixture("LIBERAFX_UNITY_GAME_API_SKELETAL_FIXTURE")));
-            foreach (var end in new Func<NativeResult>[] { () => effect.Finish(), () => effect.Stop("any"), () => effect.Stop() })
-            {
-                Require(Ok(effect.Play()), "Play: " + effect.LastError);
-                Is(LiberaFxEffectState.Loading, "Before the first poses");
-                Require(effect.SendSignal("any") == NativeResult.NotReady, "A Signal while loading is not kept.");
-                Require(Ok(end()), "Cancel: " + effect.LastError);
-                Is(LiberaFxEffectState.Idle, "Cancelled");
-                yield return null;
-                Is(LiberaFxEffectState.Idle, "It does not start after all");
-            }
-            Require(errors.Count == 0, "None of it is an Error: " + string.Join(" ", errors));
         }
 
         // An effect in the shared simulation, the default, warns about instances left out too (#376).

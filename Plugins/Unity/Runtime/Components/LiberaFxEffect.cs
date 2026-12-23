@@ -108,10 +108,7 @@ namespace LiberaFx.Unity
         private double realElapsed;
         private bool rootFinished;
         private bool effectForced;
-        private bool sourceInitialAdvancePending;
         private LiberaFxEffectAsset playedPackage; // of the host; Package can be another one already
-        private readonly List<LiberaFxSkeletalPoseSourcePorts> skeletalPoseSources =
-            new List<LiberaFxSkeletalPoseSourcePorts>();
         private int ownerThreadId;
         private bool debugging, debugPending, debugAdvance;
         private double debugTime, debugDelta;
@@ -130,7 +127,7 @@ namespace LiberaFx.Unity
         {
             if (host == null) return NativeResult.NotReady;
             if (ownerThreadId != System.Threading.Thread.CurrentThread.ManagedThreadId || eventDrainDepth != 0 ||
-                debugging || sourceInitialAdvancePending)
+                debugging)
                 return NativeResult.Busy;
             if (Application.platform != RuntimePlatform.WindowsEditor && Application.platform != RuntimePlatform.WindowsPlayer)
                 return NativeResult.UnsupportedBinary;
@@ -430,11 +427,6 @@ namespace LiberaFx.Unity
                 return;
             }
             if (current == null || rootFinished || manualPreviewTime || paused) return;
-            if (sourceInitialAdvancePending)
-            {
-                StartWithPoses(current);
-                return;
-            }
             if (debugging) { UpdateDebugger(current); return; }
             var frameDelta = (double)(useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime); // #289 time source
             var rate = (double)timeScale;
@@ -457,40 +449,6 @@ namespace LiberaFx.Unity
             AdvanceFrame(current, realElapsed + frameDelta, frameDelta);
         }
 
-        // The first step of an effect with skeletal pose inputs, once the poses of the frame are there.
-        private void StartWithPoses(NativeSpawnableHost current)
-        {
-            if (!PublishFrameInputs(current)) return;
-            var quality = current.SetHostQuality(ReadHostQuality());
-            if (quality != NativeResult.Ok)
-            {
-                FailPlayback(quality, "Publishing host quality failed: " + quality + ".", current);
-                return;
-            }
-            var startResult = NativeResult.QueueRejected;
-            for (var attempt = 0; attempt < 16; ++attempt)
-            {
-                startResult = current.Advance(0, 0);
-                if (startResult == NativeResult.Ok)
-                {
-                    // No longer Loading when the handlers run: they may send Signals, finish or stop.
-                    sourceInitialAdvancePending = false;
-                    rootRenderScope.QualityTier = GpuQualityTier();
-                    WatchFixedStepInputs(current);
-                    rootRenderScope.Initialize(current, 0);
-                }
-                DrainEvents(current, startResult == NativeResult.Ok); // also when rejected: a full queue is emptied for the next try
-                if (host != current || effectForced) return;
-                if (startResult != NativeResult.QueueRejected) break;
-            }
-            if (startResult != NativeResult.Ok)
-            {
-                FailPlayback(startResult, "Native Spawnable initialization failed: " + startResult + ".", current);
-                return;
-            }
-            FinishFrame(current);
-        }
-
         internal bool SharedFrameIsCurrent(NativeSpawnableHost current) =>
             isActiveAndEnabled && ReferenceEquals(host, current) && !rootFinished && !effectForced && !debugging;
 
@@ -511,7 +469,7 @@ namespace LiberaFx.Unity
         public NativeResult RefreshPreview()
         {
             UnityInstanceSession.RequireMainThread();
-            if (!manualPreviewTime || host == null || debugging || sourceInitialAdvancePending)
+            if (!manualPreviewTime || host == null || debugging)
                 return NativeResult.NotReady;
             if (scriptActionDepth != 0) return NativeResult.Busy;
             return FinishFrame(host);
@@ -524,7 +482,7 @@ namespace LiberaFx.Unity
             {
                 return NativeResult.Busy;
             }
-            if (!manualPreviewTime || host == null || debugging || sourceInitialAdvancePending)
+            if (!manualPreviewTime || host == null || debugging)
             {
                 return NativeResult.NotReady;
             }
@@ -669,13 +627,6 @@ namespace LiberaFx.Unity
                 FailPlayback(poseResult, "Publishing Skeletal Mesh poses failed: " + poseResult + ".", current);
                 return false;
             }
-            foreach (var source in skeletalPoseSources)
-            {
-                var result = source.Publish(this, current);
-                if (result == NativeResult.Ok) continue;
-                FailPlayback(result, "Publishing SOURCE pose inputs failed: " + result + ".", current);
-                return false;
-            }
             return true;
         }
 
@@ -764,8 +715,6 @@ namespace LiberaFx.Unity
                 effectForced = false;
                 LastSimulationBatchSize = 0;
                 renderStatistics.Reset();
-                sourceInitialAdvancePending = false;
-                skeletalPoseSources.Clear();
                 cancelledBatchScopes.Clear();
                 LastError = null;
                 templateDefinitions.Clear();
@@ -781,14 +730,6 @@ namespace LiberaFx.Unity
 
                 var current = host;
                 BindCurrentCamera(current);
-                if (!LiberaFxSkeletalPoseSourcePorts.TryRead(current,
-                    out var sourceInputs, out var sourceError))
-                    throw new InvalidOperationException("LiberaFx: " + sourceError);
-                skeletalPoseSources.AddRange(sourceInputs);
-                sourceInitialAdvancePending = skeletalPoseSources.Count != 0;
-                if (sourceInitialAdvancePending)
-                    return NativeResult.Ok;
-
                 NativeInstance.Check(PublishCameraAndOwner(current));
                 // The first step births the burst: Skeletal Mesh poses and Engine Splines must already be there.
                 NativeInstance.Check(PublishPointSetPoses(current));
@@ -844,7 +785,7 @@ namespace LiberaFx.Unity
                 var detached = DetachExecutionDebugger();
                 if (detached != NativeResult.Ok || host != current) return detached;
             }
-            if (effectForced || sourceInitialAdvancePending) // over, or not started yet
+            if (effectForced)
             {
                 ReleasePlayback(current);
                 return NativeResult.Ok;

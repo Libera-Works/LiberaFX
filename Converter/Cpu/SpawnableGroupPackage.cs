@@ -368,7 +368,6 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         graph = RerouteLowering.Lower(graph);
         CpuParticleSchema.ValidateContext(graph);
         if (options?.IncludePreviewDebugDraw != true) graph = PreviewDebugDraw.Strip(graph);
-        RejectTemplateSources(graph, withinTemplate: false);
         VfxProgram.ValidateForCompilation(graph);
         graph = GroupExposedItems.Materialize(graph);
         VfxProgram.ValidateForCompilation(graph);
@@ -695,21 +694,6 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             }
         }
         Visit(graph, false);
-    }
-
-    private static void RejectTemplateSources(GraphSnapshot graph, bool withinTemplate)
-    {
-        if (graph?.Nodes is null) return;
-        foreach (var node in graph.Nodes)
-        {
-            if (node is null) continue;
-            if (withinTemplate && SkeletalPoseSchema.IsSource(node.Kind))
-                throw new InvalidDataException(
-                    $"SOURCE node '{node.Name}' is not supported inside a Spawnable Group template. " +
-                    "SOURCE adapters currently publish effect-root inputs only; template pose capture requires instance-scoped support.");
-            if (node.ChildGraph is { } child)
-                RejectTemplateSources(child, withinTemplate || node.Kind == GraphNodeKind.SpawnableGroup);
-        }
     }
 
     private static byte[] CreateGpuPrograms(GraphSnapshot graph, byte[] renderConfiguration,

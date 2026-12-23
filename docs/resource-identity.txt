@@ -97,7 +97,7 @@ bindings are transient; the explicit binding-delivery action is still required t
 LiberaFxBindings.asset for packaged playback. Mapping errors and disconnects clear the
 Unity preview instead of leaving the prior effect visible.
 
-Unity WSS package preview does not support SOURCE skeletal input or manual Editor Send.
+Unity WSS package preview does not support manual Editor Send.
 It is separate from the Unity Live Game path. GPU resource mappings and Godot package
 preview mappings are not enabled by this path.
 

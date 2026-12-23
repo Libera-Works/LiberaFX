@@ -34,7 +34,7 @@ auto ULiberaSpawnableComponent::SendSignal(const FString& name) -> ELiberaRuntim
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
-    if (!NativeHost || bSourceInitialAdvancePending) return Report(ELiberaRuntimeResult::NotReady);
+    if (!NativeHost) return Report(ELiberaRuntimeResult::NotReady);
     if (name.IsEmpty()) return Report(ELiberaRuntimeResult::InvalidArgument);
     auto generation = HostGeneration;
     auto utf8Name = FTCHARToUTF8(*name);
@@ -583,7 +583,7 @@ auto ULiberaSpawnableComponent::SendValuedSignal(const FString& name, const TArr
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
-    if (!NativeHost || bSourceInitialAdvancePending) return Report(ELiberaRuntimeResult::NotReady);
+    if (!NativeHost) return Report(ELiberaRuntimeResult::NotReady);
     if (name.IsEmpty() || values.IsEmpty() || values.Num() > 16) return Report(ELiberaRuntimeResult::InvalidArgument);
     if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
 #if PLATFORM_WINDOWS

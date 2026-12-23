@@ -18,11 +18,6 @@ public static class LiveGameGraphCompiler
             ? Array.Empty<GroupAssetLibrary>() : [new GroupAssetLibrary(source.GroupDirectory)];
         // #141: a test instance is not the asset; without the identity the game never swaps it for an override.
         var graph = new GroupCompilationResolver(libraries, standard: source.StandardGroups).Resolve(source.Graph) with { AssetId = null };
-        if (SkeletalPoseSchema.ContainsSource(graph))
-        {
-            throw new NotSupportedException(
-                "Live game transfer does not support SOURCE skeletal poses; SOURCE requires Unity or Unreal Spawnable package playback.");
-        }
         // Use the SAME package compiler/converter as saved .lfxp, not a bespoke
         // parameter patch or preview payload. Never mutate the source/history.
         var package = SpawnableGroupPackage.Compile(graph, options: options, resourceContext: resourceContext);

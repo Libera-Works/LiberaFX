@@ -378,7 +378,7 @@ so the same `.lfxp` looks the same size everywhere:
 
 * **Converted for you:** the Owner Matrix and Draw Matrix, World Position
   properties, Field shapes, queries and physics events, Point Sets from engine
-  meshes, Skeletal Pose Source bones, procedural meshes, and spatial
+  meshes, bones and sockets, procedural meshes, and spatial
   Input Properties set with **Set Property Spatial** (Unreal),
   `SetPropertySpatial` (Unity) or `set_property_spatial` (Godot).
   **Set Property Values** (Unreal; the call without a kind in the others) passes numbers through unchanged: use it for

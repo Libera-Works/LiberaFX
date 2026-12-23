@@ -34,8 +34,7 @@ Connect `preview_error` and `frame_rejected` to display failures. After the
 package loads, Editor Send dispatches an authored Signal while the root is
 running. Disable Auto Destroy When Idle if the effect starts with no children
 and should wait for a manual Send.
-Send requests are not replayed on reconnect or backward seek. SOURCE skeletal
-poses are not supported. Disconnect stops only playback still owned by the
+Send requests are not replayed on reconnect or backward seek. Disconnect stops only playback still owned by the
 preview.
 
 Use matching builds of the editor and Godot extension.

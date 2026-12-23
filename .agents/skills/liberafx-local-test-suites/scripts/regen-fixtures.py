@@ -88,7 +88,6 @@ WRITERS = [
     ['--billboard-groups', 'billboard'],
     ['--signal-timeline-fixtures', 'timeline'],
     ['--fireworks-fixtures', 'fireworks'],
-    ['--source-batch-contracts'],
     # Native ctest fixtures (Core/CMakeLists.txt).
     ['--particle-benchmark-fixtures', 'batch'],
     ['--cpu-particle-fixture', 'fallback'],
@@ -104,14 +103,10 @@ WRITERS = [
 FOLDER_VARIABLES = {
     '--particle-material-fixtures': ('LIBERAFX_PARTICLE_MATERIAL_FIXTURES', 'pm'),
     '--game-io': ('LIBERAFX_INSTANCE_GAMEIO_FIXTURES', 'gameio'),
-    '--source-batch-contracts': ('LIBERAFX_SKELETAL_FIXTURES', 'skeletal'),
     '--int32': ('LIBERAFX_INT32_FIXTURE_DIR', 'int32'),
 }
 # The two ribbon packages are made from a file this writer leaves.
 RIBBON_WRITER, RIBBON_BASE = '--spawnable-package-binary', 'spawnable/spawnable.adapter.lfxp'
-# #280: the Unreal skeletal check reads UnrealAnimatedSkeletalSpaces.lfxp, bound to a bone of the engine's tutorial mannequin
-# (run-ue-tests passes that mesh and clip), so it always runs.
-BONE_VARIABLE, BONE_PATH = 'LIBERAFX_UNREAL_TEST_BONE_PATH', 'Root/pelvis/thigh_r/calf_r/foot_r'
 _STACK_LINE = re.compile(r'^\s*at (System\.|Avalonia)')
 
 
@@ -199,7 +194,7 @@ def remove_output(path: Path) -> None:
 
 def writer(out: Path, program: Path, switch: str, *rest: str) -> Step:
     arguments = [str(out / rest[0]), *rest[1:]] if rest else []
-    variables = {BONE_VARIABLE: os.environ.get(BONE_VARIABLE) or BONE_PATH} if switch == '--source-batch-contracts' else {}
+    variables: dict[str, str] = {}
     if switch in FOLDER_VARIABLES:
         name, folder = FOLDER_VARIABLES[switch]
         variables[name] = str(out / folder)

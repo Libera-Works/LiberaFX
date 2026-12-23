@@ -79,8 +79,6 @@ internal sealed class PackagePreviewSender(string signalControl = "godot_preview
                 checked((ulong)_lastSent));
         try
         {
-            if (SkeletalPoseSchema.ContainsSource(publication.Graph))
-                throw new NotSupportedException("Package preview does not support SOURCE skeletal poses.");
             var hasCpuRibbon = ParticleTopology.DescribeDrafts(publication.Graph)
                 .Any(draft => draft.Backend == ParticleTopologyBackend.CPU &&
                               draft.Settings.Kind != ParticleTopologySettingsKind.Draft);

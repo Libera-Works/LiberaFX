@@ -114,7 +114,6 @@
     <Compile Include="..\..\Editor\Services\Globals\GlobalGameIoFiles.cs" Link="Services\GlobalGameIoFiles.cs" />
     <Compile Include="..\Cpu\SpawnableGroupPackageBinary.Globals.cs" Link="Services\SpawnableGroupPackageBinary.Globals.cs" />
     <Compile Include="..\Cpu\SpawnableGroupPackageBinary.ValueRoutes.cs" Link="Services\SpawnableGroupPackageBinary.ValueRoutes.cs" />
-    <Compile Include="..\..\Editor\Models\Graph\SkeletalPoseSchema.cs" Link="Models\SkeletalPoseSchema.cs" />
     <Compile Include="..\..\Editor\Models\Graph\SequenceSchema.cs" Link="Models\SequenceSchema.cs" />
     <Compile Include="..\..\Editor\Models\Graph\DynamicPinSchema.cs" Link="Models\DynamicPinSchema.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GroupExposedItem.cs" Link="Models\GroupExposedItem.cs" />

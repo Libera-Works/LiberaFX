@@ -51,7 +51,7 @@ namespace LiberaFx.Unity.Editor
     {
         const string Key = "LiberaClipVerification.Active";
         const double From = 0.2, To = 0.8, All = 1.2, Warmup = 3.5;
-        static byte[] rockets, skeletal, library, warmed;
+        static byte[] rockets, library, warmed;
         static LiberaFxEffectAsset asset;
         static LiberaFxEffect effect;
         static PlayableDirector director;
@@ -92,7 +92,6 @@ namespace LiberaFx.Unity.Editor
             var directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_FINISH_FIXTURES");
             Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_FINISH_FIXTURES.");
             rockets = File.ReadAllBytes(Path.Combine(directory, "finish-cpu-rockets.lfxp"));
-            skeletal = File.ReadAllBytes(Environment.GetEnvironmentVariable("LIBERAFX_UNITY_CLIP_SKELETAL_FIXTURE"));
             library = File.ReadAllBytes(Path.Combine(Environment.GetEnvironmentVariable("LIBERAFX_UNITY_POINT_SET_FIXTURES"), "gpu-point-set-library-soft.lfxp"));
             warmed = File.ReadAllBytes(Path.Combine(Environment.GetEnvironmentVariable("LIBERAFX_EFFECT_NODE_FIXTURES"), "warmup.lfxp"));
         }
@@ -241,12 +240,11 @@ namespace LiberaFx.Unity.Editor
             Clear();
             yield return null;
 
-            // Also when the clip's effect does not start at once: it waits for the poses of the frame, or for a library that is not
-            // bound. The component keeps its own effect all the time.
+            // Also when the clip's effect does not start at once: it waits for a library that is not bound. The component keeps its own effect all the time.
             foreach (var waits in new[] { false, true })
             {
                 Build(From, To, All);
-                clip.Package = Package(waits ? library : skeletal);
+                clip.Package = Package(waits ? library : rockets);
                 var own = effect.Package;
                 director.Play();
                 for (var frame = 0; frame < 60 && LiberaClipTestClip.Starts == 0; ++frame) yield return null;
@@ -343,19 +341,19 @@ namespace LiberaFx.Unity.Editor
             }
             Clear();
 
-            // An effect with skeletal pose inputs is shown too. The clip's own effect is never the component's, which would be
+            // The clip's own effect is shown too, and is never the component's, which would be
             // saved with the scene, also not while it waits for a library.
             foreach (var waits in new[] { false, true })
             {
                 Build(From, To, All);
-                clip.Package = Package(waits ? library : skeletal);
+                clip.Package = Package(waits ? library : rockets);
                 var own = effect.Package;
                 director.RebuildGraph();
                 Shown(0.5);
                 Require(effect.WaitsForLibraries == waits && effect.Package == own,
                     $"library {waits}: the component's effect in the preview: {effect.State}, {(effect.Package == own ? "own" : "the clip's")} {effect.LastError}");
                 Require(waits || effect.State == LiberaFxEffectState.Playing && Math.Abs(effect.EffectTime - 0.3) < 1e-3,
-                    $"An effect with skeletal pose inputs shows its time: {effect.State} at {effect.EffectTime} {effect.LastError}");
+                    $"The clip's own effect shows its time: {effect.State} at {effect.EffectTime} {effect.LastError}");
                 Shown(1);
                 Require(effect.Package == own, $"library {waits}: the component has its own effect after the preview.");
                 Shown(0.5);
@@ -363,7 +361,7 @@ namespace LiberaFx.Unity.Editor
                 Require(effect.Package == own, $"library {waits}: also when the director goes.");
                 Clear();
             }
-            report += "Outside Play Mode: Time Scale, Warmup, poses and the component's own effect\n";
+            report += "Outside Play Mode: Time Scale, Warmup and the component's own effect\n";
         }
 
         // A director that goes ends its preview. Its graph goes with it, but not in the same call.
@@ -372,7 +370,7 @@ namespace LiberaFx.Unity.Editor
             foreach (var waits in new[] { false, true })
             {
                 Build(From, To, All);
-                clip.Package = Package(waits ? library : skeletal);
+                clip.Package = Package(waits ? library : rockets);
                 director.RebuildGraph();
                 Shown(0.5);
                 UnityEngine.Object.DestroyImmediate(director.gameObject);

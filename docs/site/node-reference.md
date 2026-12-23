@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 504 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 503 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -48,7 +48,7 @@ This reference covers 504 built-in authoring definitions. Some typed variants ar
   - [Group boundary (18)](#family-5)
   - [Game I/O (5)](#family-3)
   - [Instance Game I/O (4)](#family-6)
-  - [Host transforms (3)](#family-11)
+  - [Host transforms (2)](#family-11)
 - [Rendering and particles](#category-visuals)
   - [Rendering (12)](#family-14)
   - [Ribbon (2)](#family-group-ribbon)
@@ -2857,20 +2857,6 @@ This reference covers 504 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Implicit definition port: `Matrix`
 - **Outputs:** Matrix `value`: `Matrix3x4`
 - **Usable in:** Effect Graph, Spawnable Group, Local Field
-
-<span id="node-source"></span>
-#### Source
-
-`Source` — Reads one bone from the current animated pose. Target is the effect owner or an explicitly registered key; no scene-wide search is performed. Bone Local is relative to the parent bone, Component is relative to the target component, and World is the engine world transform. Check Valid before using Matrix.
-
-- **Inputs:** Implicit definition port: `Matrix`
-- **Outputs:** Matrix `value`: `Matrix`, Valid `valid`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
-- **Settings and defaults:**
-  - Target `target` (`SourceTarget`): Owner (0) — Options: Owner / Registered key
-  - Registered key `key` (`string`): `""`
-  - Bone path `bone` (`string`): `""`
-  - Space `space` (`SourceSpace`): Bone Local (parent-relative) (0) — Options: Bone Local (parent-relative) / Component / World
 
 
 <span id="category-visuals"></span>
