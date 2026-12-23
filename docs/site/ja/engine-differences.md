@@ -212,8 +212,8 @@ Procedural Material の **深度フェード** と **カメラフェード** は
   （[自作のエンジンへの組み込み](custom-engine.md#engine-definition)）。
 * **独自の空間を持つゲーム**（Z アップのゲーム、別の単位）は、エフェクトを再生する
   ところで座標系を変えます。Unity は `LiberaFxEffect.CoordinateBasis`
-  （インスペクターかスクリプト、次の Play から）、Unreal は Libera Effect / Libera
-  Spawnable の **Effect Axes** と **Host Units Per Metre**（詳細パネルか
+  （インスペクターかスクリプト、次の Play から）、Unreal は Libera Effect
+  コンポーネントの **Effect Axes** と **Host Units Per Metre**（詳細パネルか
   Blueprint）、Godot は再生前にプレイヤーの `set_coordinate_basis()` です。
   エフェクトはこれまでどおりメートル・Y アップで作ります。
 
@@ -221,6 +221,6 @@ Procedural Material の **深度フェード** と **カメラフェード** は
 
 次の項目は機能の不足ではありません。エンジンごとのやり方で同じことができます。
 
-* **スクリプトアクション**（`action.` で始まる出力 Signal でゲームのコードを動かす）：Unity は `BindScriptAction`、Godot は `bind_script_action`。Unreal では Blueprint のイベント **On Game Io Event** で出力 Signal を受け、そこで入力プロパティを設定します。[ゲーム I/O](game-io.md) を参照してください。
+* **スクリプトアクション**（`action.` で始まる出力 Signal でゲームのコードを動かす）：Unity は `BindScriptAction`、Godot は `bind_script_action`。Unreal では Blueprint のイベント **On Signal**（または **Bind Signal**）で出力 Signal を受け、そこで入力プロパティを設定します。[ゲーム I/O](game-io.md) を参照してください。
 * **Godot の Direct Draw** では、メッシュとテクスチャを `set_mesh_binding` / `set_texture_binding` で割り当てます。[Direct Draw](direct-draw.md) を参照してください。
 * **エンジンメッシュの Point Set** は、各エンジン固有の軸と単位（Unreal：Z アップ・cm・左手系、Unity：Y アップ・m・左手系、Godot：Y アップ・m・右手系）を effect space（Y アップ・m）へ変換するため、位置・法線・接線・Binormal・ポーズ・モーフ差分・**Point Set Weight** の高さは 3 エンジンで同じように動作します（メッシュのピボット位置はアセットに依存します）。[Point Sets](point-sets.md#use-engine-meshes) を参照してください。

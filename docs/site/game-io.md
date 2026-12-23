@@ -101,7 +101,7 @@ In Unreal, use **Send Signal Location** (cm, converted once), **Send Signal Floa
 | Receive outputs | `SignalReceived` and `PropertyChanged` events (`LiberaFxGameIoEvent`: `Name`, `Values`, `ContainerId`, `InstanceId`); the answer to a `SendSignal` comes with the effect's next frame, never inside the call; `TryGetProperty(name, out …)` reads a property at any time | **On Signal** and **On Property Changed** (`Name`, `Values`, `Container Id`, `Instance Id`) | `signal_received(event)` and `property_changed(event)` signals (`LiberaFxGameIoEvent`: `name`, `values`, `container_id`, `instance_id`) |
 | Hear one Output Signal | `BindSignal("Hit", handler)`, `UnbindSignal(name, handler)` | **Bind Signal**, **Unbind Signal** | `bind_signal("Hit", handler)`, `unbind_signal(name, handler)` |
 | Turn an output position, direction or transform into engine coordinates | `ConvertEffectToWorld(kind, values, out world)`, `EffectPositionToWorld(position)` | **Convert Effect To World** (kind, values), **Effect Location To World** | `convert_coordinates(values, kind, true)`, then add `get_effect_origin()` to a position |
-| List the ports | `GetGameIoPorts()` | — | `get_game_io_ports()` |
+| List the ports | `GetGameIoPorts()` | **Get Game Io Ports** | `get_game_io_ports()` |
 
 ```csharp
 // Unity
@@ -138,7 +138,7 @@ An Output Signal at the root whose name starts with `action.` (for example `acti
 * Unity: `BindScriptAction("action.Shake", e => { /* … */ return new double[] { 1 }; }, "ShakeResult")`
 * Godot: `bind_script_action("action.Shake", callable, "ShakeResult")`
 
-The handler runs on the main thread. When you give a result property, the values it returns are written to that Input Property for the next evaluation. An `action.` signal with no handler bound is only reported as a warning. Unreal has no script-action binding; handle the Output Signal in **On Game Io Event** instead. See [Extend an effect](engine-integration.md#extend-an-effect) for project C++ nodes.
+The handler runs on the main thread. When you give a result property, the values it returns are written to that Input Property for the next evaluation. An `action.` signal with no handler bound is only reported as a warning. Unreal has no script-action binding; handle the Output Signal in **On Signal** (or **Bind Signal**) instead. See [Extend an effect](engine-integration.md#extend-an-effect) for project C++ nodes.
 
 <span id="inside-a-spawnable-group"></span>
 ## Inside a Spawnable Group
@@ -232,7 +232,7 @@ In your own engine, use the [C interface](custom-engine.md#signal-properties).
 The **Instance Game I/O** group has the same four nodes for a single spawned instance: **Instance Input Property**, **Instance Input Signal**, **Instance Output Property** and **Instance Output Signal**. Place them directly inside a Spawnable Group (not at the root, not inside a Graph Group). Every running instance has its own copy.
 
 * **Outputs** arrive through the same event as root outputs, with the Spawnable's container ID and the instance ID filled in.
-* **Inputs** need those two IDs. Take them from a spawn event (Unity `HostEventReceived`, Unreal **On Host Event**) or from an instance output event.
+* **Inputs** need those two IDs. Take them from a spawn event (Unity `HostEventReceived`; in Unreal only from C++, `OnHostEvent`) or from an instance output event.
   * Unity and Unreal: `GetInstanceTarget(container, instance, out generation)`, then `SetInstanceProperty`, `GetInstanceProperty` or `FireInstanceSignal` with that generation.
   * Godot: `set_instance_property(container_id, instance_id, name, values)` and `fire_instance_signal(container_id, instance_id, name)`, with the UUID string from the event.
   * An Instance Input Signal with a Value Type takes its value: Unity `FireInstanceSignal(generation, container, instance, name, values, kind)` (kind `null` = as it is, or a `SpatialValueKind` in Unity coordinates), Unreal **Fire Instance Signal With Values** / **Fire Instance Spatial Signal**, Godot `fire_instance_signal_value(container_id, instance_id, name, values, kind = -1)` (0–5 = position … transform, 7 = rotation, 8 = length, in Godot coordinates).

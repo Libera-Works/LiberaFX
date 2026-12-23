@@ -91,7 +91,7 @@ maxCpuParticles = 8000
 | Engine | How |
 |---|---|
 | Unreal | Put `LiberaFx.lfxprofile` in the project's `Config` folder, or call `SetLiberaRuntimeProfileText` at startup (for example per platform). |
-| Unity | Assign the profile (as a TextAsset) to **Runtime Profile** on the spawnable component, or call `LiberaFxRuntimeProfile.SetText` at startup. |
+| Unity | Assign the profile (as a TextAsset) to **Runtime Profile** on `LiberaFxEffect`, or call `LiberaFxRuntimeProfile.SetText` at startup. |
 | Godot | Set **runtime_profile** on the effect player to the file path, for example `res://LiberaFx.lfxprofile`. |
 
 ### Limits of a Spawnable Group {#group-limits}

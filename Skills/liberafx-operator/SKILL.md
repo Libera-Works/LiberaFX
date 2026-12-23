@@ -1508,7 +1508,7 @@ A successful export proves compilation, not a timing improvement or visible
 equivalence. If timings or frames are unavailable, report the verified
 graph/binary change and leave speed/appearance unverified. Engine-side pool
 preparation and shared simulation are loading/integration settings of the
-engine components (Godot: `prewarm_package`); reorganizing nodes does not
+engine components (Godot: `prewarm`); reorganizing nodes does not
 prepare a pool.
 
 ## Assets and engine materials

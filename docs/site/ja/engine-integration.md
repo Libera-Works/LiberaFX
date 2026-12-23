@@ -145,8 +145,8 @@ LIBERA FX は、エンジンが 2 フレーム続けて描かなかった描画�
 
 | エンジン | 「描かれた」の判定 | スイッチ | カードごとの状態と回数 |
 |---|---|---|---|
-| Unreal | 前のフレームで、どれかのビューがカードのプリミティブを描いた（視錐台と遮蔽のカリング後に、レンダラーが記録する最終描画時刻）。一時停止中のワールドでは省きません。 | Libera spawnable コンポーネントの `bSkipUnseenDraws` | `GetDrawVisibility(built, skipped, skipping)`、`GetNativePrimitiveSortInfo` の `Visibility`・`BuiltFrames`・`SkippedFrames` |
-| Unity | 前のフレームで、カードのカリング用ボックス（描画が Unity に渡すボックス）がカメラの視錐台に入った。省いている GPU カードでも、それが見えるカメラでは評価します。 | spawnable コンポーネントの **Skip Unseen Draws**（`SkipUnseenDraws`） | コンポーネント（CPU カード）と `LiberaGpuParticleRuntime`（GPU カード）の `InspectDrawVisibility()` と `GetDrawVisibility` |
+| Unreal | 前のフレームで、どれかのビューがカードのプリミティブを描いた（視錐台と遮蔽のカリング後に、レンダラーが記録する最終描画時刻）。一時停止中のワールドでは省きません。 | Libera Effect コンポーネントの `bSkipUnseenDraws` | `GetNativePrimitiveSortInfo` の `Visibility`・`BuiltFrames`・`SkippedFrames` |
+| Unity | 前のフレームで、カードのカリング用ボックス（描画が Unity に渡すボックス）がカメラの視錐台に入った。省いている GPU カードでも、それが見えるカメラでは評価します。 | `LiberaFxEffect` の **Skip Unseen Draws**（`SkipUnseenDraws`） | `LiberaFxEffect`（CPU カード）と `LiberaGpuParticleRuntime`（GPU カード）の `InspectDrawVisibility()` と `GetDrawVisibility` |
 | Godot | カードのカリング用ボックスが、プレイヤーのビューポートか、同じワールドを映していて描画中のほかのビューポート（画面分割など）の、どれかのカメラの視錐台に入っている。 | エフェクトプレイヤーの `skip_unseen_draws` | `get_draw_visibility()`（種類、ノード ID、状態、作った回数、省いた回数）、`get_render_stats()` の `draw_builds`・`draw_skips`・`draws_skipping` と `gpu_draw_*` |
 
 状態は `drawn`、`unseen`（猶予フレームの間に作った）、`skipped (not visible)`、`off (quality/LOD)`（今の品質ティア、またはすべてのカメラの LOD 帯でオフ。[品質とLOD](quality-lod.md)。スイッチに関係なく作りません）のいずれかです。リボンも一覧に出ます（Unreal は種類 `ribbon`、Unity と Godot は `cpuRibbon` / `gpuRibbon`）。見えないときの省略はリボンにはかかりませんが、どのカメラも描画しない間は `off (quality/LOD)` になり、帯を作りません（Trail の履歴は動き続けます）。エディタの **Mute** と

@@ -101,7 +101,7 @@ Unreal では **Send Signal Location**（cm を 1 回だけ変換）、**Send Si
 | 出力を受け取る | `SignalReceived` と `PropertyChanged` イベント（`LiberaFxGameIoEvent`：`Name`・`Values`・`ContainerId`・`InstanceId`）。`SendSignal` への答えは呼び出しの中ではなく、エフェクトの次のフレームで届きます。`TryGetProperty(name, out …)` ならいつでもプロパティを読めます | **On Signal** と **On Property Changed**（`Name`・`Values`・`Container Id`・`Instance Id`） | `signal_received(event)` と `property_changed(event)` シグナル（`LiberaFxGameIoEvent`：`name`・`values`・`container_id`・`instance_id`） |
 | 出力Signal を 1 つだけ受け取る | `BindSignal("Hit", handler)`、`UnbindSignal(name, handler)` | **Bind Signal**、**Unbind Signal** | `bind_signal("Hit", handler)`、`unbind_signal(name, handler)` |
 | 出力の位置・向き・トランスフォームをエンジンの座標にする | `ConvertEffectToWorld(kind, values, out world)`、`EffectPositionToWorld(position)` | **Convert Effect To World**（kind、values）、**Effect Location To World** | `convert_coordinates(values, kind, true)` のあと、位置には `get_effect_origin()` を足す |
-| ポートの一覧 | `GetGameIoPorts()` | — | `get_game_io_ports()` |
+| ポートの一覧 | `GetGameIoPorts()` | **Get Game Io Ports** | `get_game_io_ports()` |
 
 ```csharp
 // Unity
@@ -138,7 +138,7 @@ $LiberaFxEffect.send_signal("Impact")
 * Unity：`BindScriptAction("action.Shake", e => { /* … */ return new double[] { 1 }; }, "ShakeResult")`
 * Godot：`bind_script_action("action.Shake", callable, "ShakeResult")`
 
-ハンドラーはメインスレッドで動きます。結果のプロパティ名を渡すと、ハンドラーが返した値がその入力プロパティに書き込まれ、次の評価で使われます。ハンドラーがない `action.` Signal は警告になるだけです。Unreal にはスクリプトアクションの登録がないので、**On Game Io Event** で出力 Signal を受けてください。プロジェクト独自の C++ ノードは [エフェクトを拡張する](engine-integration.md#extend-an-effect) を参照してください。
+ハンドラーはメインスレッドで動きます。結果のプロパティ名を渡すと、ハンドラーが返した値がその入力プロパティに書き込まれ、次の評価で使われます。ハンドラーがない `action.` Signal は警告になるだけです。Unreal にはスクリプトアクションの登録がないので、**On Signal**（または **Bind Signal**）で出力 Signal を受けてください。プロジェクト独自の C++ ノードは [エフェクトを拡張する](engine-integration.md#extend-an-effect) を参照してください。
 
 <span id="inside-a-spawnable-group"></span>
 ## Spawnable Group の中に置く
@@ -232,7 +232,7 @@ effect.bind_signal("Hit", func(event): shake(event.get_property("Strength")))
 **インスタンス別ゲーム I/O** グループには、生成された 1 つのインスタンス用に同じ 4 種類のノードがあります：**インスタンス入力プロパティ**・**インスタンス入力Signal**・**インスタンス出力プロパティ**・**インスタンス出力Signal**。Spawnable Group の中に直接置きます（ルートや Graph Group の中には置けません）。実行中のインスタンスごとに別々のポートになります。
 
 * **出力** は、ルートの出力と同じイベントで届き、Spawnable のコンテナー ID とインスタンス ID が入っています。
-* **入力** にはこの 2 つの ID が必要です。生成イベント（Unity の `HostEventReceived`、Unreal の **On Host Event**）か、インスタンスの出力イベントから受け取ります。
+* **入力** にはこの 2 つの ID が必要です。生成イベント（Unity の `HostEventReceived`、Unreal は C++ だけで `OnHostEvent`）か、インスタンスの出力イベントから受け取ります。
   * Unity・Unreal：`GetInstanceTarget(container, instance, out generation)` で取得した generation を使い、`SetInstanceProperty`・`GetInstanceProperty`・`FireInstanceSignal` を呼びます。
   * Godot：イベントの UUID 文字列を使い、`set_instance_property(container_id, instance_id, name, values)` と `fire_instance_signal(container_id, instance_id, name)` を呼びます。
   * 値の型を持つインスタンス入力Signal には値を渡します：Unity は `FireInstanceSignal(generation, container, instance, name, values, kind)`（kind が `null` ならそのまま、`SpatialValueKind` なら Unity の座標から変換）、Unreal は **Fire Instance Signal With Values**・**Fire Instance Spatial Signal**、Godot は `fire_instance_signal_value(container_id, instance_id, name, values, kind = -1)`（0〜5 で位置〜トランスフォーム、7 で回転、8 で長さを Godot の座標から変換）。

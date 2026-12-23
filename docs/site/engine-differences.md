@@ -414,7 +414,7 @@ so the same `.lfxp` looks the same size everywhere:
 * **A game with its own space** (a Z-up game, other units) changes the basis
   where the effect plays: Unity `LiberaFxEffect.CoordinateBasis`
   (Inspector or script, from the next Play), Unreal **Effect Axes** and
-  **Host Units Per Metre** on Libera Effect / Libera Spawnable (Details or
+  **Host Units Per Metre** on the Libera Effect component (Details or
   Blueprint), Godot `set_coordinate_basis()` on the player before it plays.
   Effects are still authored in metres, Y up.
 
@@ -424,7 +424,7 @@ These are not gaps. The engines do the same thing in their own way:
 
 * **Script actions** (an `action.` Output Signal running game code): Unity
   `BindScriptAction`, Godot `bind_script_action`. In Unreal, handle the
-  Output Signal in the Blueprint event **On Game Io Event** and set the Input
+  Output Signal in the Blueprint event **On Signal** (or with **Bind Signal**) and set the Input
   Property there. See [Game I/O](game-io.md).
 * **Direct Draw meshes and textures in Godot** are bound with
   `set_mesh_binding` / `set_texture_binding`. See [Direct Draw](direct-draw.md).
