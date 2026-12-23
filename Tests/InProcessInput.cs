@@ -29,7 +29,8 @@ internal static class InProcessInput
         _holding = true;
         InputElement.LostFocusEvent.AddClassHandler<InputElement>((element, e) =>
         {
-            if (!ReferenceEquals(element, e.Source)) return;
+            // Without an old element the event is raised by hand, to set a typed value (NumberDrag): no focus was lost.
+            if (!ReferenceEquals(element, e.Source) || e.OldFocusedElement is null) return;
             _lostToDeactivation = element;
             // The focus manager is still mid-change here; restore once it has settled.
             Dispatcher.UIThread.Post(RestoreFocusLostToDeactivation, DispatcherPriority.Send);

@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:viewsControls="using:LiberaFx.Views.Controls"
         xmlns:dock="using:Dock.Avalonia.Controls"
         xmlns:dockSettings="using:Dock.Settings">
     <Styles.Resources>
@@ -166,6 +167,7 @@
         <Setter Property="CornerRadius" Value="{DynamicResource EditorChromeCornerRadius}" />
     </Style>
     <Style Selector="NumericUpDown, .editor-inspector NumericUpDown">
+        <Setter Property="viewsControls:NumberDrag.Kind" Value="Real" />
         <Setter Property="MinHeight" Value="26" />
         <Setter Property="Padding" Value="6,2" />
         <Setter Property="FontSize" Value="{DynamicResource EditorBodyFontSize}" />

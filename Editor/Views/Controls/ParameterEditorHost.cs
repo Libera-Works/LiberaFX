@@ -31,7 +31,6 @@ public sealed class ParameterEditorHost : ContentControl
     public bool Compact { get; set; }
 
     private readonly List<RadioButton> _booleanOptions = [];
-    private readonly List<TextBlock> _scrubLabels = [];
     private TextBlock? _missingEditorMessage;
     private InspectorEditorHost? _pluginEditor;
 
@@ -46,7 +45,6 @@ public sealed class ParameterEditorHost : ContentControl
     private void BuildParameterEditor()
     {
         _booleanOptions.Clear();
-        _scrubLabels.Clear();
         _missingEditorMessage = null;
         if (DataContext is not NodeParameterEditorViewModel parameter)
         {
@@ -95,7 +93,7 @@ public sealed class ParameterEditorHost : ContentControl
         label.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
         label.Bind(ToolTip.TipProperty, new Binding(nameof(parameter.Description)));
         if (parameter.Type is "float" or "int" && editor is TextBox scalar)
-            EnableScrubbing(label, scalar, parameter, nameof(parameter.ValueText));
+            NumberDrag.AttachLabel(label, scalar);
         var disconnect = CreateActionButton("DisconnectParameterButton", EditorIcon.Disconnect);
         disconnect.Bind(IconButton.IconProperty, new Binding(nameof(parameter.ConnectionIcon)));
         disconnect.Bind(Button.CommandProperty, new Binding(nameof(parameter.DisconnectCommand)));
@@ -293,8 +291,6 @@ public sealed class ParameterEditorHost : ContentControl
             _booleanOptions[0].Content = LocalizationService.Shared.Get("Panels.True");
             _booleanOptions[1].Content = LocalizationService.Shared.Get("Panels.False");
         }
-        foreach (var label in _scrubLabels)
-            ToolTip.SetTip(label, LocalizationService.Shared.Get("Panels.ScrubValueHelp"));
     }
 
     private Control CreateStandard(NodeParameterEditorViewModel parameter)
@@ -343,7 +339,8 @@ public sealed class ParameterEditorHost : ContentControl
                 {
                     label.Width = 14;
                 }
-                EnableScrubbing(label, box, parameter, component);
+                EnableDrag(box, parameter, component);
+                NumberDrag.AttachLabel(label, box);
                 Control editorControl = Compact ? WrapEllipsisDisplay(box, component) : box;
                 var cell = new Grid
                 {
@@ -415,6 +412,7 @@ public sealed class ParameterEditorHost : ContentControl
         }
         var text = CreateTextBox(nameof(parameter.ValueText));
         text.IsReadOnly = parameter.IsMaterialSlot;
+        if (parameter.Type is "float" or "int") EnableDrag(text, parameter, nameof(parameter.ValueText));
         if (parameter.Editor?.Kind == "multiline")
         {
             text.AcceptsReturn = true;
@@ -531,6 +529,7 @@ public sealed class ParameterEditorHost : ContentControl
     {
         var options = parameter.Editor!;
         var box = CreateTextBox(nameof(parameter.ValueText));
+        EnableDrag(box, parameter, nameof(parameter.ValueText));
         var slider = new Slider
         {
             Minimum = options.Minimum!.Value,
@@ -585,70 +584,18 @@ public sealed class ParameterEditorHost : ContentControl
         return panel;
     }
 
-    private void EnableScrubbing(TextBlock label, TextBox box, NodeParameterEditorViewModel parameter, string property)
+    private static void EnableDrag(TextBox box, NodeParameterEditorViewModel parameter, string property)
     {
-        _scrubLabels.Add(label);
-        ToolTip.SetTip(label, LocalizationService.Shared.Get("Panels.ScrubValueHelp"));
-        IPointer? active = null;
-        Point start = default;
-        double initial = 0;
-        string? original = null;
-        string? preview = null;
-        label.Cursor = new Cursor(StandardCursorType.SizeWestEast);
-        label.PointerPressed += (_, e) =>
+        if (parameter.Editor?.Minimum is { } minimum) NumberDrag.SetMinimum(box, minimum);
+        if (parameter.Editor?.Maximum is { } maximum) NumberDrag.SetMaximum(box, maximum);
+        if (parameter.Type == "int")
         {
-            if (!parameter.CanEditValue ||
-                !e.GetCurrentPoint(label).Properties.IsLeftButtonPressed ||
-                !double.TryParse(box.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out initial) ||
-                !double.IsFinite(initial) || TopLevel.GetTopLevel(label) is not { } top) return;
-            start = e.GetPosition(top);
-            original = box.Text;
-            active = e.Pointer;
-            preview = null;
-            active.Capture(label);
-            e.Handled = true;
-        };
-        label.PointerMoved += (_, e) =>
-        {
-            if (active != e.Pointer || TopLevel.GetTopLevel(label) is not { } top) return;
-            var delta = e.GetPosition(top).X - start.X;
-            if (Math.Abs(delta) < 2)
-            {
-                preview = null;
-                box.SetCurrentValue(TextBox.TextProperty, original);
-                return;
-            }
-            var step = parameter.Editor?.Step ?? (parameter.Type == "int" ? 1 : 0.1);
-            var value = initial + Math.Round(delta) * step;
-            if (!double.IsFinite(value) || (parameter.Type == "int" && (value < int.MinValue || value > int.MaxValue))) return;
-            preview = (parameter.Type == "int" ? Math.Round(value) : value).ToString("G15", CultureInfo.CurrentCulture);
-            box.SetCurrentValue(TextBox.TextProperty, preview);
-            e.Handled = true;
-        };
-        label.PointerReleased += (_, e) =>
-        {
-            if (active != e.Pointer) return;
-            active = null;
-            e.Pointer.Capture(null);
-            if (preview is { } value)
-            {
-                switch (property)
-                {
-                    case nameof(parameter.X): parameter.X = value; break;
-                    case nameof(parameter.Y): parameter.Y = value; break;
-                    case nameof(parameter.Z): parameter.Z = value; break;
-                    case nameof(parameter.W): parameter.W = value; break;
-                    default: parameter.ValueText = value; break;
-                }
-            }
-            e.Handled = true;
-        };
-        label.PointerCaptureLost += (_, _) =>
-        {
-            if (active is null) return;
-            active = null;
-            parameter.Refresh();
-        };
+            NumberDrag.SetMinimum(box, Math.Max(NumberDrag.GetMinimum(box), int.MinValue));
+            NumberDrag.SetMaximum(box, Math.Min(NumberDrag.GetMaximum(box), int.MaxValue));
+        }
+        if (parameter.Editor?.Step is { } step) NumberDrag.SetStep(box, step);
+        NumberDrag.SetLive(box, text => parameter.ShowLive(property, text));
+        NumberDrag.SetKind(box, parameter.Type == "int" ? NumberKind.Whole : NumberKind.Real);
     }
 
     private static TextBox CreateTextBox(string property)
@@ -680,7 +627,7 @@ public sealed class ParameterEditorHost : ContentControl
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
             IsHitTestVisible = false
         };
-        display.Bind(TextBlock.TextProperty, new Binding(property));
+        display.Bind(TextBlock.TextProperty, box.GetObservable(TextBox.TextProperty).ToBinding()); // follows a drag on the box too
         display.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("EffectForegroundBrush"));
         box.Foreground = Brushes.Transparent;
         box.CaretBrush = Brushes.Transparent;

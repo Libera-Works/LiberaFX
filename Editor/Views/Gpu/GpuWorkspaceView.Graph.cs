@@ -157,6 +157,7 @@ public partial class GpuWorkspaceView : UserControl
                         }
                         box.LostFocus += (_, _) => CommitDefault();
                         box.KeyDown += (_, e) => { if (e.Key == Key.Enter) { CommitDefault(); e.Handled = true; } };
+                        Controls.NumberDrag.Enable(box);
                         Grid.SetColumn(box, 2);
                         row.Children.Add(box);
                     }
@@ -225,7 +226,7 @@ public partial class GpuWorkspaceView : UserControl
                         }
                         box.LostFocus += (_, _) => CommitInline();
                         box.KeyDown += (_, e) => { if (e.Key == Key.Enter) { CommitInline(); e.Handled = true; } };
-                        panel.Children.Add(box);
+                        panel.Children.Add(Controls.NumberDrag.Enable(box));
                     }
                 }
                 // Ease, Arrive and Arrive Progress pick their easing type from the EasingType enum.

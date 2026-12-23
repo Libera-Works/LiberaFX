@@ -130,9 +130,9 @@ public partial class GpuWorkspaceView
             target.Children.Add(caption);
             target.Children.Add(editor);
         }
-        TextBox Number(string name, double value, Func<double, GpuConstraintSettings> apply)
+        TextBox Number(string name, double value, Func<double, GpuConstraintSettings> apply, bool whole = false)
         {
-            var box = new TextBox { Name = name, Text = value.ToString("R", CultureInfo.InvariantCulture) };
+            var box = Controls.NumberDrag.Enable(new TextBox { Name = name, Text = value.ToString("R", CultureInfo.InvariantCulture) }, whole, minimum: 0);
             void Apply()
             {
                 if (!double.TryParse(box.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
@@ -160,8 +160,8 @@ public partial class GpuWorkspaceView
         }
         Row("Gpu.Constraints.StretchTopology", Name("ConstraintsStretchTopology", settings.StretchTopology, v => settings with { StretchTopology = v }));
         Row("Gpu.Constraints.BendTopology", Name("ConstraintsBendTopology", settings.BendTopology, v => settings with { BendTopology = v }));
-        Row("Gpu.Constraints.Iterations", Number("ConstraintsIterations", settings.Iterations, v => settings with { Iterations = (int)v }));
-        Row("Gpu.Constraints.Substeps", Number("ConstraintsSubsteps", settings.Substeps, v => settings with { Substeps = (int)v }));
+        Row("Gpu.Constraints.Iterations", Number("ConstraintsIterations", settings.Iterations, v => settings with { Iterations = (int)v }, whole: true));
+        Row("Gpu.Constraints.Substeps", Number("ConstraintsSubsteps", settings.Substeps, v => settings with { Substeps = (int)v }, whole: true));
         Row("Gpu.Constraints.Compliance", Number("ConstraintsCompliance", settings.Compliance, v => settings with { Compliance = v }));
         if (settings.BendTopology.Trim().Length > 0)
             Row("Gpu.Constraints.BendCompliance", Number("ConstraintsBendCompliance", settings.BendCompliance, v => settings with { BendCompliance = v }));

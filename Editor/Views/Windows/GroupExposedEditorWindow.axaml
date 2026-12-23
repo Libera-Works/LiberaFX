@@ -1,4 +1,5 @@
 <Window xmlns="https://github.com/avaloniaui"
+        xmlns:viewsControls="using:LiberaFx.Views.Controls"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="LiberaFx.Views.Windows.GroupExposedEditorWindow"
         Title="{DynamicResource Text.Panels.ConfigureGroupItems}"
@@ -21,7 +22,7 @@
                 <TextBlock Text="{DynamicResource Text.Panels.ExposedCategory}" />
                 <TextBox x:Name="CategoryField" MaxLength="200" />
                 <TextBlock Text="{DynamicResource Text.Panels.ExposedOrder}" />
-                <TextBox x:Name="OrderField" />
+                <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Step="1" x:Name="OrderField" />
                 <TextBlock Text="{DynamicResource Text.Panels.ExposedPresentation}" />
                 <ComboBox x:Name="PresentationField" HorizontalAlignment="Stretch">
                     <ComboBoxItem Content="{DynamicResource Text.Panels.ExposedDefault}" />
@@ -29,11 +30,11 @@
                     <ComboBoxItem Content="{DynamicResource Text.Panels.ExposedSlider}" />
                 </ComboBox>
                 <TextBlock Text="{DynamicResource Text.Panels.ExposedMinimum}" />
-                <TextBox x:Name="MinimumField" />
+                <TextBox viewsControls:NumberDrag.Kind="Real" x:Name="MinimumField" />
                 <TextBlock Text="{DynamicResource Text.Panels.ExposedMaximum}" />
-                <TextBox x:Name="MaximumField" />
+                <TextBox viewsControls:NumberDrag.Kind="Real" x:Name="MaximumField" />
                 <TextBlock Text="{DynamicResource Text.Panels.ExposedStep}" />
-                <TextBox x:Name="StepField" />
+                <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Minimum="0" x:Name="StepField" />
                 <TextBlock x:Name="ErrorText" TextWrapping="Wrap" Foreground="{DynamicResource EffectForegroundBrush}" />
             </StackPanel>
         </ScrollViewer>

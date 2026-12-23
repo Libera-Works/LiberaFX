@@ -209,6 +209,7 @@ public partial class GpuWorkspaceView
                 IsEnabled = !vm.Graph.IsReadOnly
             };
             var row = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 4 };
+            Controls.NumberDrag.Enable(input);
             row.Children.Add(input);
             var apply = Button(text.Get("Fluid.Apply"), () => update(double.Parse(input.Text ?? "",
                 NumberStyles.Float, CultureInfo.InvariantCulture)));
@@ -257,6 +258,7 @@ public partial class GpuWorkspaceView
                 if (node.Kind is not (Fluid2DForceKind.Acceleration or Fluid2DForceKind.Smoothstep) && id is "X" or "Y") continue;
                 panel.Children.Add(new TextBlock { Text = text.Get("Fluid.Force." + id) });
                 var input = new TextBox { Text = value.ToString("R", CultureInfo.InvariantCulture), IsEnabled = !vm.Graph.IsReadOnly };
+                Controls.NumberDrag.Enable(input, whole: id is "Seed" or "Octaves");
                 inputs[id] = input; panel.Children.Add(input);
             }
             var apply = Button(text.Get("Fluid.Apply"), () => vm.Edit(new()

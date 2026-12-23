@@ -94,6 +94,7 @@ internal sealed class PackagePreviewSender(string signalControl = "godot_preview
             {
                 return new(deltaBytes!, CompiledPreviewKind.Scene, publication);
             }
+            if (publication.ParametersOnly && !force && _good is not null) return null;
             var package = SpawnableGroupPackage.Compile(publication.Graph, includePreviewSignalKeys: true,
                 options: new VfxCompileOptions
                 {

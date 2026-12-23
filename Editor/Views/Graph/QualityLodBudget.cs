@@ -61,6 +61,7 @@ internal static class QualityLodBudget
         priority.GotFocus += (_, _) => editing = true;
         priority.LostFocus += (_, _) => CommitPriority();
         priority.KeyDown += (_, e) => { if (e.Key == Key.Enter) { CommitPriority(); e.Handled = true; } };
+        Controls.NumberDrag.Enable(priority, whole: true, -EffectBudget.MaximumPriority, EffectBudget.MaximumPriority);
         row.Children.Add(Labeled(text.Get("QualityLod.BudgetPriority"), priority));
 
         var whenOver = new ComboBox { Name = "BudgetWhenOver", MinWidth = 140, IsEnabled = editable };

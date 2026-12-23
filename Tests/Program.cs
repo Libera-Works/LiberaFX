@@ -1735,6 +1735,12 @@ internal static class Program
             LiberaFx.Tests.RenderTargetTests.Run();
             return;
         }
+        if (args is ["--number-drag"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.NumberDragTests.Run();
+            return;
+        }
         if (args is ["--not-drawn-cost"])
         {
             InitializeIsolatedUi();

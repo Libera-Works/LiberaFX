@@ -87,7 +87,7 @@ public partial class GpuWorkspaceView
                 if (double.TryParse(box.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && float.IsFinite((float)number) && number != node.Value[index])
                     Commit(index, number);
             });
-            initial.Children.Add(box);
+            initial.Children.Add(Controls.NumberDrag.Enable(box));
         }
         Row("Variable.Parameter.Initial", initial);
         Help(LocalizationService.Shared.Get("Variable.Help.Initial"));

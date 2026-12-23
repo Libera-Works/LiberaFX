@@ -239,6 +239,10 @@ the graph-level options instead; a different selection can expose a different
 set of fields. Use the lock control if you want to keep an inspector on one
 selection while examining another with a separate inspector slot.
 
+Drag left or right on a number box to change its value: **Shift** is 10 times as
+fast, **Ctrl** a tenth, and **Esc** gives the old value back. One drag is one undo.
+Click the box to type a number instead.
+
 The **Quality** button of the Outliner makes the nodes that the checked quality
 levels leave out half transparent. See
 [See one level in the graph](quality-lod.md#quality-view).

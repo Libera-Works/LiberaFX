@@ -107,11 +107,11 @@
                     <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Asset.Atlas}" />
                     <Grid ColumnDefinitions="Auto,*,Auto,*,Auto,*" ColumnSpacing="6">
                         <TextBlock Classes="editor-label" Text="{DynamicResource Text.Asset.Columns}" />
-                        <TextBox Grid.Column="1" Text="{Binding Columns}" />
+                        <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="1" Grid.Column="1" Text="{Binding Columns}" />
                         <TextBlock Grid.Column="2" Classes="editor-label" Text="{DynamicResource Text.Asset.Rows}" />
-                        <TextBox Grid.Column="3" Text="{Binding Rows}" />
+                        <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="1" Grid.Column="3" Text="{Binding Rows}" />
                         <TextBlock Grid.Column="4" Classes="editor-label" Text="{DynamicResource Text.Asset.Fps}" />
-                        <TextBox Grid.Column="5" Text="{Binding Fps}" />
+                        <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="0" Grid.Column="5" Text="{Binding Fps}" />
                     </Grid>
                     <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="4">
                         <viewsControls:IconButton Classes="editor-tool" Icon="Save" Command="{Binding SaveMetadataCommand}"

@@ -168,6 +168,7 @@ public sealed class PreviewHost : IDisposable
             _graph.History.StateChanged -= OnHistoryChanged;
             _graph.PreviewSignalRequested -= OnPreviewSignalRequested;
             _graph.PreviewRefreshRequested -= OnPreviewRefreshRequested;
+            _graph.PreviewLiveParameter -= OnPreviewLiveParameter;
         }
         lock (_sync)
         {
@@ -178,6 +179,7 @@ public sealed class PreviewHost : IDisposable
         graph.History.StateChanged += OnHistoryChanged;
         graph.PreviewSignalRequested += OnPreviewSignalRequested;
         graph.PreviewRefreshRequested += OnPreviewRefreshRequested;
+        graph.PreviewLiveParameter += OnPreviewLiveParameter;
     }
 
     private void DetachGraph()
@@ -191,6 +193,7 @@ public sealed class PreviewHost : IDisposable
             _graph.History.StateChanged -= OnHistoryChanged;
             _graph.PreviewSignalRequested -= OnPreviewSignalRequested;
             _graph.PreviewRefreshRequested -= OnPreviewRefreshRequested;
+            _graph.PreviewLiveParameter -= OnPreviewLiveParameter;
         }
 
         lock (_sync)
@@ -243,6 +246,25 @@ public sealed class PreviewHost : IDisposable
         }
     }
 
+    // The engine asked for the program again during a drag: it does not take this value as a parameter.
+    private bool _liveRefused;
+
+    private void OnPreviewLiveParameter(LiveParameter? live)
+    {
+        lock (_sync)
+        {
+            if (live is null) _liveRefused = false;
+            else if (_liveRefused) return;
+            // Nobody watches, or the end of a drag that set its value: the edit was published already.
+            if (live is null ? _latest?.ParametersOnly != true : _clients.Count == 0) return;
+        }
+        try { Publish(live: live); }
+        catch (Exception ex)
+        {
+            if (_model is not null) _model.PreviewStatus = $"Snapshot error: {ex.Message}";
+        }
+    }
+
     private void OnPreviewSignalRequested(object? sender, Guid nodeId)
     {
         if (_graph is null || sender is not GraphWorkspaceViewModel source ||
@@ -279,11 +301,12 @@ public sealed class PreviewHost : IDisposable
         ReferenceEquals(before.GameTags, after.GameTags) && before.AssetId == after.AssetId &&
         GraphSnapshot.ContentEquals(before with { PreviewMotion = after.PreviewMotion }, after);
 
-    private void Publish(bool reuseGraph = false, bool reusePlayback = false, bool motionOnly = false)
+    private void Publish(bool reuseGraph = false, bool reusePlayback = false, bool motionOnly = false, LiveParameter? live = null)
     {
         if (_model?.ActiveDocument is not { } document || _graph is null) return;
         // Invalidate commands before capturing the new history state, even if capture fails.
         var before = _latest?.DocumentId == document.Id ? _latest.Graph : null;
+        var parametersOnly = live is not null || reuseGraph && _latest?.ParametersOnly == true;
         PreviewSignalRequest[] requests = [];
         if (!reuseGraph || before is null)
         {
@@ -295,6 +318,7 @@ public sealed class PreviewHost : IDisposable
             }
         }
         var graph = reuseGraph && before is not null ? before : PreviewMotionGraph.Strip(_graph.CreateSnapshot());
+        if (live is not null) graph = live.PutInto(graph);
         // #187: an edit of the preview's motion alone leaves the effect playing; only the matrices change.
         var sameEffect = motionOnly && before is not null && !ReferenceEquals(graph, before) && SameEffect(before, graph);
         if (sameEffect) graph = before!;
@@ -307,6 +331,7 @@ public sealed class PreviewHost : IDisposable
                 SignalRequests = _signalRequests.ToArray(),
                 SignalRequestSequence = _signalRequestSequence,
                 IncludePreviewDebugDraw = _model.IncludePreviewDebugDraw,
+                ParametersOnly = parametersOnly,
                 HiddenPreviewNodeIds = PreviewVisibilityFilter.ComputeHiddenIds(
                     graph, _model.PreviewVisibility.MutedSnapshot, _model.PreviewVisibility.SoloSnapshot)
             };
@@ -460,6 +485,7 @@ public sealed class PreviewHost : IDisposable
                     var hasRibbon = ParticleTopology.DescribeDrafts(publication.Graph)
                         .Any(draft => draft.Backend == ParticleTopologyBackend.CPU &&
                                       draft.Settings.Kind != ParticleTopologySettingsKind.Draft);
+                    if (hasRibbon && publication.ParametersOnly && !force) continue; // a ribbon has no parameters to send
                     if (hasRibbon)
                     {
                         if (!preview.ProjectResources)
@@ -631,6 +657,7 @@ public sealed class PreviewHost : IDisposable
             lock (_sync)
             {
                 Interlocked.Exchange(ref client.ForceSnapshot, 1);
+                if (_latest?.ParametersOnly == true) _liveRefused = true;
                 if (_latest is not null) client.Channel.Writer.TryWrite(_latest);
             }
         }

@@ -58,10 +58,10 @@
                 <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="4">
                     <CheckBox Content="{DynamicResource Text.Sprite.GridSnap}" IsChecked="{Binding SnapToGrid}" Margin="0,0,6,0"/>
                     <TextBlock Classes="editor-label" Text="{DynamicResource Text.Sprite.GridSize}"/>
-                    <TextBox Width="60" Text="{Binding GridWidth, UpdateSourceTrigger=PropertyChanged}"
+                    <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="1" Width="60" Text="{Binding GridWidth, UpdateSourceTrigger=PropertyChanged}"
                              ToolTip.Tip="{DynamicResource Text.Sprite.GridWidth}"/>
                     <TextBlock Classes="editor-label" Text="×"/>
-                    <TextBox Width="60" Text="{Binding GridHeight, UpdateSourceTrigger=PropertyChanged}"
+                    <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="1" Width="60" Text="{Binding GridHeight, UpdateSourceTrigger=PropertyChanged}"
                              ToolTip.Tip="{DynamicResource Text.Sprite.GridHeight}"/>
                     <Button Classes="editor-action" Content="{DynamicResource Text.Sprite.AutoFlipbook}" Click="OnAutoFlipbook"/>
                 </WrapPanel>
@@ -111,15 +111,15 @@
                     <CheckBox Content="{DynamicResource Text.Sprite.PartVisible}" IsChecked="{Binding SelectedPart.Visible}"/>
                     <Grid ColumnDefinitions="Auto,*,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="5" RowSpacing="5">
                         <TextBlock Classes="editor-label" Text="{DynamicResource Text.Sprite.KeyTime}"/>
-                        <TextBox Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding KeyTime, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="0" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding KeyTime, UpdateSourceTrigger=PropertyChanged}"/>
                         <TextBlock Grid.Row="1" Classes="editor-label" Text="{DynamicResource Text.Sprite.PartPosition}"/>
-                        <TextBox Grid.Row="1" Grid.Column="1" PlaceholderText="X" Text="{Binding PositionX}"/>
-                        <TextBox Grid.Row="1" Grid.Column="2" PlaceholderText="Y" Text="{Binding PositionY}"/>
+                        <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Invariant="True" Grid.Row="1" Grid.Column="1" PlaceholderText="X" Text="{Binding PositionX}"/>
+                        <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Invariant="True" Grid.Row="1" Grid.Column="2" PlaceholderText="Y" Text="{Binding PositionY}"/>
                         <TextBlock Grid.Row="2" Classes="editor-label" Text="{DynamicResource Text.Sprite.PartRotation}"/>
-                        <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Rotation}"/>
+                        <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Invariant="True" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Rotation}"/>
                         <TextBlock Grid.Row="3" Classes="editor-label" Text="{DynamicResource Text.Sprite.PartScale}"/>
-                        <TextBox Grid.Row="3" Grid.Column="1" PlaceholderText="X" Text="{Binding ScaleX}"/>
-                        <TextBox Grid.Row="3" Grid.Column="2" PlaceholderText="Y" Text="{Binding ScaleY}"/>
+                        <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Invariant="True" Grid.Row="3" Grid.Column="1" PlaceholderText="X" Text="{Binding ScaleX}"/>
+                        <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Invariant="True" Grid.Row="3" Grid.Column="2" PlaceholderText="Y" Text="{Binding ScaleY}"/>
                     </Grid>
                     <Border Classes="editor-toolbar-group" Padding="4,2" HorizontalAlignment="Left">
                         <StackPanel Orientation="Horizontal" Spacing="2">
@@ -170,13 +170,13 @@
                         <TextBox Grid.Column="1" Text="{Binding CellName, UpdateSourceTrigger=PropertyChanged}"/>
                         <TextBlock Grid.Row="1" Classes="editor-label" Text="{DynamicResource Text.Sprite.CellPosition}"/>
                         <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="4">
-                            <TextBox Width="65" PlaceholderText="X" Text="{Binding CellX, UpdateSourceTrigger=PropertyChanged}"/>
-                            <TextBox Width="65" PlaceholderText="Y" Text="{Binding CellY, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="0" viewsControls:NumberDrag.Step="1" Width="65" PlaceholderText="X" Text="{Binding CellX, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="0" viewsControls:NumberDrag.Step="1" Width="65" PlaceholderText="Y" Text="{Binding CellY, UpdateSourceTrigger=PropertyChanged}"/>
                         </StackPanel>
                         <TextBlock Grid.Row="2" Classes="editor-label" Text="{DynamicResource Text.Sprite.CellSize}"/>
                         <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="4">
-                            <TextBox Width="65" PlaceholderText="W" Text="{Binding CellWidth, UpdateSourceTrigger=PropertyChanged}"/>
-                            <TextBox Width="65" PlaceholderText="H" Text="{Binding CellHeight, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="1" viewsControls:NumberDrag.Step="1" Width="65" PlaceholderText="W" Text="{Binding CellWidth, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="1" viewsControls:NumberDrag.Step="1" Width="65" PlaceholderText="H" Text="{Binding CellHeight, UpdateSourceTrigger=PropertyChanged}"/>
                         </StackPanel>
                     </Grid>
 
@@ -185,13 +185,13 @@
                     <TextBlock Classes="editor-label" Text="{Binding SelectedFrameInfo}" TextWrapping="Wrap"/>
                     <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="5">
                         <TextBlock Classes="editor-label" Text="{DynamicResource Text.Sprite.Fps}"/>
-                        <TextBox Grid.Column="1" Text="{Binding SequenceFps, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="0" Grid.Column="1" Text="{Binding SequenceFps, UpdateSourceTrigger=PropertyChanged}"/>
                         <TextBlock Grid.Row="1" Classes="editor-label" Text="{DynamicResource Text.Sprite.DurationMs}"/>
-                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding DurationMilliseconds, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="0" Grid.Row="1" Grid.Column="1" Text="{Binding DurationMilliseconds, UpdateSourceTrigger=PropertyChanged}"/>
                         <TextBlock Grid.Row="2" Classes="editor-label" Text="{DynamicResource Text.Sprite.PlaybackRange}" IsVisible="{Binding !IsComposition}"/>
                         <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="4" IsVisible="{Binding !IsComposition}">
-                            <TextBox Width="65" PlaceholderText="{DynamicResource Text.Sprite.RangeStart}" Text="{Binding RangeStart, UpdateSourceTrigger=PropertyChanged}"/>
-                            <TextBox Width="65" PlaceholderText="{DynamicResource Text.Sprite.RangeEnd}" Text="{Binding RangeEnd, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="0" viewsControls:NumberDrag.Step="1" Width="65" PlaceholderText="{DynamicResource Text.Sprite.RangeStart}" Text="{Binding RangeStart, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="0" viewsControls:NumberDrag.Step="1" Width="65" PlaceholderText="{DynamicResource Text.Sprite.RangeEnd}" Text="{Binding RangeEnd, UpdateSourceTrigger=PropertyChanged}"/>
                         </StackPanel>
                         <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="12">
                             <CheckBox Content="{DynamicResource Text.Sprite.Loop}" IsChecked="{Binding Loop}"/>
@@ -204,13 +204,13 @@
                               ToolTip.Tip="{DynamicResource Text.Sprite.FrameBindingNotice}">
                         <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="5" Margin="0,6,0,0">
                             <TextBlock Classes="editor-label" Text="{DynamicResource Text.Asset.Columns}"/>
-                            <TextBox Grid.Column="1" Text="{Binding Catalog.Columns, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="1" Grid.Column="1" Text="{Binding Catalog.Columns, UpdateSourceTrigger=PropertyChanged}"/>
                             <TextBlock Grid.Row="1" Classes="editor-label" Text="{DynamicResource Text.Asset.Rows}"/>
-                            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Catalog.Rows, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="1" Grid.Row="1" Grid.Column="1" Text="{Binding Catalog.Rows, UpdateSourceTrigger=PropertyChanged}"/>
                             <TextBlock Grid.Row="2" Classes="editor-label" Text="{DynamicResource Text.Asset.Fps}"/>
-                            <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Catalog.Fps, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="0" Grid.Row="2" Grid.Column="1" Text="{Binding Catalog.Fps, UpdateSourceTrigger=PropertyChanged}"/>
                             <TextBlock Grid.Row="3" Classes="editor-label" Text="{DynamicResource Text.Sprite.Frame}"/>
-                            <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Frame, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="0" viewsControls:NumberDrag.Step="1" Grid.Row="3" Grid.Column="1" Text="{Binding Frame, UpdateSourceTrigger=PropertyChanged}"/>
                         </Grid>
                     </Expander>
                     <TextBlock Classes="editor-label" Text="{Binding PreviewSource}" TextWrapping="Wrap"/>

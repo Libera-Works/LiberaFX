@@ -2172,12 +2172,12 @@ Editor extension host, provider contracts, inspector plugins, bundled VCS provid
 
 - Depends on: `editor-shell`
 - Used by: `chat`, `crash-reporting`
-- Files: `SDK/LiberaFx.Extensions.Abstractions/**`, `SDK/LiberaFx.Inspector.Abstractions/**`, `Editor/Services/Extensions/AnythingSearch.cs`, `Editor/Services/Extensions/EditorExtensionHost.cs`, `Editor/Services/Extensions/ExtensionPackagePolicy.cs`, `Editor/Services/Extensions/InspectorEditors.cs`, `Editor/Services/Extensions/InspectorPlugin*.cs`, `Editor/Views/Windows/AnythingSearchWindow.cs`, `Editor/Views/Controls/ParameterEditorHost.cs`, `Tests/ExtensionHostTests.cs`, `Tests/InspectorPluginTests.cs`, `Tests/AnythingSearchTests.cs`
+- Files: `SDK/LiberaFx.Extensions.Abstractions/**`, `SDK/LiberaFx.Inspector.Abstractions/**`, `Editor/Services/Extensions/AnythingSearch.cs`, `Editor/Services/Extensions/EditorExtensionHost.cs`, `Editor/Services/Extensions/ExtensionPackagePolicy.cs`, `Editor/Services/Extensions/InspectorEditors.cs`, `Editor/Services/Extensions/InspectorPlugin*.cs`, `Editor/Views/Windows/AnythingSearchWindow.cs`, `Editor/Views/Controls/ParameterEditorHost.cs`, `Editor/Views/Controls/NumberDrag.cs`, `Editor/ViewModels/Graph/NodeParameterEditorViewModel.Live.cs`, `Editor/Services/Preview/LiveParameter.cs`, `Tests/NumberDragTests.cs`, `Tests/ExtensionHostTests.cs`, `Tests/InspectorPluginTests.cs`, `Tests/AnythingSearchTests.cs`
 - Translations: `Extensions.*`, `Search.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| UI | .NET | `--extension-host`, `--inspector-plugins` (smoke), `--anything-search` |
+| UI | .NET | `--extension-host`, `--inspector-plugins` (smoke), `--number-drag`, `--anything-search` |
 | Logic | .NET | `--vcs-workspace` |
 
 #### Chat Adapters (`chat`)

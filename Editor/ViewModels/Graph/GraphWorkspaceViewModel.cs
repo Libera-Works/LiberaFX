@@ -26,6 +26,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
     // Transient preview intent only: never a graph edit or an undoable command.
     public event EventHandler<Guid>? PreviewSignalRequested;
     public event EventHandler? PreviewRefreshRequested;
+    internal event Action<LiveParameter?>? PreviewLiveParameter;
 
     private PreviewVisibilityState? _previewVisibility;
     public PreviewVisibilityState? PreviewVisibility
@@ -35,6 +36,10 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
     }
 
     public void RequestPreviewRefresh() => _document.PreviewRefreshRequested?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>A value that is dragged and not set yet, for a connected preview; null when the drag is over.</summary>
+    internal void ShowLiveParameter(GraphNodeViewModel node, NodeParameterSnapshot? value) =>
+        _document.PreviewLiveParameter?.Invoke(value is null ? null : new LiveParameter(_graphPath.ToArray(), node.Id, value));
 
     public bool CanSendPreviewSignal(GraphNodeViewModel node) =>
         Nodes.Contains(node) && SignalTimeline.Supports(node.BaseDefinition.Kind) &&

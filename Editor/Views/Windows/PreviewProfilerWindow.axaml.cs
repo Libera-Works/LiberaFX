@@ -45,7 +45,7 @@ public partial class PreviewProfilerWindow : UserControl
         _loadingSettings = false;
         NodesCheck.IsCheckedChanged += OnSettingsChanged;
         AccessorsCheck.IsCheckedChanged += OnSettingsChanged;
-        IntervalInput.ValueChanged += (_, _) => SaveSettings();
+        Controls.NumberDrag.OnChanged(IntervalInput, SaveSettings);
         if (_settings.LoadError is { } loadError)
         {
             SetSettingsMessage("SettingsLoadFailed", loadError);

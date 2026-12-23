@@ -145,7 +145,7 @@
   "Panels.MissingInspector": "Inspector '{0}' is unavailable; using the standard editor.",
   "Panels.True": "True",
   "Panels.False": "False",
-  "Panels.ScrubValueHelp": "Drag left or right to adjust the value.",
+  "Panels.ScrubValueHelp": "Drag left or right to change the value. Shift: 10 times as fast, Ctrl: a tenth, Esc: back to the old value.",
   "Panels.DevelopmentBuild": "development build (not a release)",
   "Panels.Statistics": "Statistics and limits",
   "Panels.StatisticsHelp": "Measure plays the effect from zero on the native runtime and shows its CPU time, particles, memory and every drop, truncation or skip with the limit behind it. GPU time, vertices and engine counters come from the engines (see Limits and costs in the docs).",

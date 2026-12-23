@@ -90,6 +90,7 @@ public partial class GpuWorkspaceView
                 Name = "Fluid3D" + id, Text = value.ToString("R", CultureInfo.InvariantCulture), IsEnabled = !vm.Graph.IsReadOnly
             };
             var row = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 4 };
+            NumberDrag.Enable(input);
             row.Children.Add(input);
             var apply = Button(text.Get("Fluid.Apply"),
                 () => Change(l => update(l, float.Parse(input.Text ?? "", NumberStyles.Float, CultureInfo.InvariantCulture))));

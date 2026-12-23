@@ -121,12 +121,12 @@
                 <TextBlock Classes="editor-heading" Text="Effect Warmup" />
                 <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
                     <TextBlock Text="Warmup time (s)" VerticalAlignment="Center" />
-                    <TextBox Grid.Column="1" Text="{Binding RootWarmupTime, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                    <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="0" viewsControls:NumberDrag.Maximum="600" Grid.Column="1" Text="{Binding RootWarmupTime, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                              IsEnabled="{Binding CanEditRootWarmup}" />
                 </Grid>
                 <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
                     <TextBlock Text="Subdivisions (FPS)" VerticalAlignment="Center" />
-                    <TextBox Grid.Column="1" Text="{Binding RootWarmupFps, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                    <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="1" viewsControls:NumberDrag.Maximum="240" Grid.Column="1" Text="{Binding RootWarmupFps, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                              IsEnabled="{Binding CanEditRootWarmup}" />
                 </Grid>
                 <TextBlock Text="{Binding RootWarmupSummary}" Foreground="{DynamicResource EffectMutedForegroundBrush}" />
@@ -146,7 +146,7 @@
                 </Grid>
                 <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
                     <TextBlock Text="{DynamicResource Text.FixedStep.MaxSteps}" VerticalAlignment="Center" />
-                    <TextBox x:Name="RootFixedStepMaxStepsBox" Grid.Column="1"
+                    <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="1" viewsControls:NumberDrag.Maximum="16" x:Name="RootFixedStepMaxStepsBox" Grid.Column="1"
                              Text="{Binding RootFixedStepMaxSteps, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                              IsEnabled="{Binding CanEditRootFixedStepMaxSteps}" />
                 </Grid>
@@ -161,7 +161,7 @@
                           IsChecked="{Binding RootUseSeed, Mode=TwoWay}" IsEnabled="{Binding CanEditRootWarmup}" />
                 <Grid ColumnDefinitions="*,120" ColumnSpacing="6" IsVisible="{Binding RootUseSeed}">
                     <TextBlock Text="{DynamicResource Text.Seed.Number}" VerticalAlignment="Center" />
-                    <TextBox x:Name="RootSeedNumberBox" Grid.Column="1"
+                    <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="0" viewsControls:NumberDrag.Maximum="4294967295" viewsControls:NumberDrag.Step="1" x:Name="RootSeedNumberBox" Grid.Column="1"
                              Text="{Binding RootSeedNumber, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                              IsEnabled="{Binding CanEditRootWarmup}" />
                 </Grid>
@@ -199,7 +199,7 @@
                               IsChecked="{Binding RootCurveLutEnabled, Mode=TwoWay}" IsEnabled="{Binding CanEditRootWarmup}" />
                     <Grid ColumnDefinitions="*,120" ColumnSpacing="6">
                         <TextBlock Text="{DynamicResource Text.CurveLut.Effect.Samples}" VerticalAlignment="Center" />
-                        <TextBox x:Name="RootCurveLutSamplesBox" Grid.Column="1"
+                        <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="2" viewsControls:NumberDrag.Maximum="8192" x:Name="RootCurveLutSamplesBox" Grid.Column="1"
                                  Text="{Binding RootCurveLutSamples, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                                  IsEnabled="{Binding CanEditRootCurveLutTable}" />
                     </Grid>
@@ -266,7 +266,7 @@
                     <TextBlock Classes="editor-heading" Text="Spawnable Warmup" />
                     <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
                         <TextBlock Text="Warmup time (s)" VerticalAlignment="Center" />
-                        <TextBox Grid.Column="1" Text="{Binding SpawnableWarmupTime, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                        <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="0" viewsControls:NumberDrag.Maximum="600" Grid.Column="1" Text="{Binding SpawnableWarmupTime, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                                  IsEnabled="{Binding CanEditSpawnableWarmup}" />
                     </Grid>
                     <TextBlock Text="{DynamicResource Text.Warmup.GroupHelp}" TextWrapping="Wrap"

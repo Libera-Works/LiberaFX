@@ -265,7 +265,7 @@
                 <TextBlock Text="{DynamicResource Text.History.CompressionHelp}" TextWrapping="Wrap" />
                 <CheckBox Content="{DynamicResource Text.History.UnlimitedMemory}" IsChecked="{Binding HistorySettings.UnlimitedMemory, Mode=TwoWay}" />
                 <TextBlock Classes="editor-label" Text="{DynamicResource Text.History.MemoryBudget}" />
-                <TextBox x:Name="HistoryMemoryBudgetBox" Width="140" Height="26" HorizontalAlignment="Left"
+                <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Minimum="16" viewsControls:NumberDrag.Maximum="65536" x:Name="HistoryMemoryBudgetBox" Width="140" Height="26" HorizontalAlignment="Left"
                          IsEnabled="{Binding !HistorySettings.UnlimitedMemory}"
                          Text="{Binding HistorySettings.MemoryBudgetMegabytesText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                          AutomationProperties.Name="{DynamicResource Text.History.MemoryBudget}" />
@@ -280,7 +280,7 @@
                                  IsChecked="{Binding HistorySettings.SaveNone, Mode=TwoWay}" />
                 </StackPanel>
                 <TextBlock Classes="editor-label" Text="{DynamicResource Text.History.Maximum}" />
-                <TextBox x:Name="HistoryMaximumBox" Width="140" Height="26" HorizontalAlignment="Left"
+                <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Minimum="1" viewsControls:NumberDrag.Maximum="1000000" x:Name="HistoryMaximumBox" Width="140" Height="26" HorizontalAlignment="Left"
                          IsEnabled="{Binding HistorySettings.SaveLast}"
                          Text="{Binding HistorySettings.MaximumText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                          AutomationProperties.Name="{DynamicResource Text.History.Maximum}" />
@@ -295,7 +295,7 @@
                         <ComboBoxItem Content="{DynamicResource Text.History.SaveLast}" />
                         <ComboBoxItem Content="{DynamicResource Text.History.SaveNone}" />
                     </ComboBox>
-                    <TextBox x:Name="ProjectHistoryMaximumBox" Width="100" Height="26" IsVisible="{Binding ProjectHistory.IsLast}"
+                    <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Minimum="1" viewsControls:NumberDrag.Maximum="1000000" x:Name="ProjectHistoryMaximumBox" Width="100" Height="26" IsVisible="{Binding ProjectHistory.IsLast}"
                              Text="{Binding ProjectHistory.EntriesText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                              AutomationProperties.Name="{DynamicResource Text.History.Maximum}" />
                 </StackPanel>
@@ -316,11 +316,11 @@
                     </Grid>
                     <Grid ColumnDefinitions="190,120" ColumnSpacing="8">
                         <TextBlock Classes="editor-label" Text="{DynamicResource Text.Editor.McpPort}" />
-                        <TextBox x:Name="McpPortBox" Grid.Column="1" Text="{Binding ServerSettings.McpPort, Mode=TwoWay}" />
+                        <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Minimum="1024" viewsControls:NumberDrag.Maximum="65535" viewsControls:NumberDrag.Step="1" x:Name="McpPortBox" Grid.Column="1" Text="{Binding ServerSettings.McpPort, Mode=TwoWay}" />
                     </Grid>
                     <Grid ColumnDefinitions="190,120" ColumnSpacing="8">
                         <TextBlock Classes="editor-label" Text="{DynamicResource Text.Editor.PreviewPort}" />
-                        <TextBox x:Name="PreviewPortBox" Grid.Column="1" Text="{Binding ServerSettings.PreviewPort, Mode=TwoWay}" />
+                        <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Minimum="1024" viewsControls:NumberDrag.Maximum="65535" viewsControls:NumberDrag.Step="1" x:Name="PreviewPortBox" Grid.Column="1" Text="{Binding ServerSettings.PreviewPort, Mode=TwoWay}" />
                     </Grid>
                     <viewsControls:IconButton Classes="editor-tool" Icon="Save" HorizontalAlignment="Left" Click="OnSaveServersClick"
                                       ToolTip.Tip="{DynamicResource Text.Editor.SaveServers}"
@@ -543,7 +543,7 @@
                     <StackPanel x:Name="QualityTierRows" Spacing="4" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <TextBlock Classes="editor-label" VerticalAlignment="Center" Text="{DynamicResource Text.QualityLod.Settings.Transition}" />
-                        <TextBox x:Name="ProjectLodTransition" Width="64" ToolTip.Tip="{DynamicResource Text.QualityLod.Settings.TransitionTip}" />
+                        <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="0" viewsControls:NumberDrag.Maximum="10" x:Name="ProjectLodTransition" Width="64" ToolTip.Tip="{DynamicResource Text.QualityLod.Settings.TransitionTip}" />
                         <TextBlock VerticalAlignment="Center" Text="s" />
                     </StackPanel>
                     <TextBlock Classes="editor-label" Text="{DynamicResource Text.QualityLod.Settings.Presets}" />

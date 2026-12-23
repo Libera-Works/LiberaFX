@@ -16,6 +16,8 @@ public sealed class PreviewPublication(long sequence, string documentId, GraphSn
     public IReadOnlyList<PreviewSignalRequest> SignalRequests { get; init; } = [];
     public long SignalRequestSequence { get; init; }
     public bool IncludePreviewDebugDraw { get; init; }
+    /// <summary>The graph shows a value that is still dragged (#436): send it as a parameter, or not at all.</summary>
+    public bool ParametersOnly { get; init; }
     public IReadOnlySet<Guid> HiddenPreviewNodeIds { get; init; } = new HashSet<Guid>();
 }
 

@@ -241,7 +241,7 @@ public sealed class DrawStackView : UserControl
         order.GotFocus += (_, _) => _editingGroupHeader = true;
         order.LostFocus += (_, _) => { _editingGroupHeader = false; CommitGlobalOrder(); QueueRefresh(); };
         order.KeyDown += (_, e) => { if (e.Key == Key.Enter) { _editingGroupHeader = false; CommitGlobalOrder(); QueueRefresh(); e.Handled = true; } };
-        row.Children.Add(order);
+        row.Children.Add(Controls.NumberDrag.Enable(order, whole: true, DrawOrder.MinimumGlobalOrder, DrawOrder.MaximumGlobalOrder));
         var remove = new IconButton
         {
             Name = "RemoveSortGroup_" + key,

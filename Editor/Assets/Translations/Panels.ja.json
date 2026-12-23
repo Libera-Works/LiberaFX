@@ -145,7 +145,7 @@
   "Panels.MissingInspector": "Inspector '{0}' を利用できないため、標準エディターを使用します。",
   "Panels.True": "はい",
   "Panels.False": "いいえ",
-  "Panels.ScrubValueHelp": "左右にドラッグして値を調整します。",
+  "Panels.ScrubValueHelp": "左右にドラッグすると値が変わります。Shift で 10 倍、Ctrl で 1/10、Esc で元の値に戻ります。",
   "Panels.DevelopmentBuild": "開発ビルド（リリース版ではありません）",
   "Panels.Statistics": "統計と制限",
   "Panels.StatisticsHelp": "［計測］は、エフェクトを最初から native ランタイムで再生して、CPU 時間、粒子数、メモリ、そして捨てたり、打ち切ったり、飛ばしたりした数を、原因の制限と一緒に表示します。GPU 時間、頂点数、エンジンが数えるものは、エンジン側で見ます（ドキュメントの「制限とコスト」を見てください）。",

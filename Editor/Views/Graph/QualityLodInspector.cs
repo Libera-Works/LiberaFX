@@ -89,6 +89,7 @@ public sealed class QualityLodInspector : UserControl
 
         // Hysteresis (percent of a band border, the whole effect).
         var hysteresis = NumberBox("LodHysteresis", (levels.Hysteresis * 100).ToString("0.#", CultureInfo.InvariantCulture), 64, editable);
+        Controls.NumberDrag.SetMaximum(hysteresis, DrawLevels.MaximumHysteresis * 100);
         ToolTip.SetTip(hysteresis, text.Get("QualityLod.HysteresisTip"));
         Commit(hysteresis, value =>
         {
@@ -102,6 +103,7 @@ public sealed class QualityLodInspector : UserControl
         // #249: the transition window (seconds, the whole effect) for draws whose material reads LOD Fade; empty = the
         // project's value (Settings ▸ Project ▸ Quality and LOD), shown beside the box.
         var transition = NumberBox("LodTransition", levels.Transition?.ToString("0.##", CultureInfo.InvariantCulture) ?? "", 64, editable);
+        Controls.NumberDrag.SetMaximum(transition, DrawLevels.MaximumTransition);
         ToolTip.SetTip(transition, text.Get("QualityLod.TransitionTip"));
         Commit(transition, value =>
         {
@@ -216,7 +218,7 @@ public sealed class QualityLodInspector : UserControl
 
     private static string Distance(double metres) => metres.ToString("0.###", CultureInfo.InvariantCulture);
 
-    private static TextBox NumberBox(string name, string value, double width, bool editable) => new()
+    private static TextBox NumberBox(string name, string value, double width, bool editable) => Controls.NumberDrag.Enable(new TextBox
     {
         Name = name,
         Text = value,
@@ -225,7 +227,7 @@ public sealed class QualityLodInspector : UserControl
         Padding = new Thickness(6, 3),
         VerticalContentAlignment = VerticalAlignment.Center,
         IsEnabled = editable
-    };
+    }, minimum: 0);
 
     // A text box commits on Enter or when it loses focus; the page refreshes afterwards.
     private void Commit(TextBox box, Action<string?> commit)

@@ -34,6 +34,7 @@ public sealed class CurveKeysEditor : StackPanel
         _canvas.CurveCommitted += edited => Committed?.Invoke(edited);
         foreach (var box in new[] { _time, _value })
         {
+            NumberDrag.Enable(box);
             box.LostFocus += (_, _) => ApplyKey();
             box.KeyDown += (_, e) => { if (e.Key == Key.Enter) { ApplyKey(); e.Handled = true; } };
         }

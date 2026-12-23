@@ -13,14 +13,14 @@
                           AutomationProperties.Name="{DynamicResource Text.Timeline.Motion}" />
                 <StackPanel Spacing="4" IsVisible="{Binding IsOrbitMotion}">
                     <TextBlock Text="{DynamicResource Text.Timeline.MotionRadius}" />
-                    <TextBox Text="{Binding MotionRadiusText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
+                    <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Minimum="0" Text="{Binding MotionRadiusText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
                     <TextBlock Text="{DynamicResource Text.Timeline.MotionSpeed}" />
-                    <TextBox Text="{Binding MotionSpeedText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
+                    <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Minimum="0" viewsControls:NumberDrag.Maximum="100" Text="{Binding MotionSpeedText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
                 </StackPanel>
                 <StackPanel Spacing="4" IsVisible="{Binding IsGraphMotion}">
                     <TextBlock Text="{DynamicResource Text.Timeline.MotionGraphHelp}" TextWrapping="Wrap" Opacity="0.75" />
                     <TextBlock Text="{DynamicResource Text.Timeline.MotionScatterCount}" />
-                    <TextBox x:Name="GraphCopies" Text="{Binding ScatterCountText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
+                    <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Minimum="1" x:Name="GraphCopies" Text="{Binding ScatterCountText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
                     <Button x:Name="EditMotionGraph" Content="{DynamicResource Text.Timeline.MotionEditGraph}" Command="{Binding EditMotionGraphCommand}" />
                     <TextBlock x:Name="MotionProblem" Text="{Binding MotionProblem}" IsVisible="{Binding HasMotionProblem}" TextWrapping="Wrap"
                                Foreground="{DynamicResource EffectErrorBrush}" />
@@ -32,9 +32,9 @@
                     <viewsTimeline:PreviewMotionPad x:Name="MotionPad" Extent="{Binding MotionPadExtent}" HorizontalAlignment="Left" />
                     <Grid ColumnDefinitions="Auto,64" RowDefinitions="Auto,Auto" ColumnSpacing="6" RowSpacing="4">
                         <TextBlock Text="{DynamicResource Text.Timeline.MotionHeight}" VerticalAlignment="Center" />
-                        <TextBox Grid.Column="1" x:Name="MotionHeight" Text="{Binding DragHeightText, UpdateSourceTrigger=LostFocus}" />
+                        <TextBox viewsControls:NumberDrag.Kind="Real" Grid.Column="1" x:Name="MotionHeight" Text="{Binding DragHeightText, UpdateSourceTrigger=LostFocus}" />
                         <TextBlock Grid.Row="1" Text="{DynamicResource Text.Timeline.MotionPadExtent}" VerticalAlignment="Center" />
-                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding MotionPadExtentText, UpdateSourceTrigger=LostFocus}" />
+                        <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Minimum="0.01" Grid.Row="1" Grid.Column="1" Text="{Binding MotionPadExtentText, UpdateSourceTrigger=LostFocus}" />
                     </Grid>
                 </StackPanel>
                 <StackPanel Spacing="4" IsVisible="{Binding IsDragMotion}">
@@ -55,7 +55,7 @@
                         <TextBlock Text="{Binding PathLengthText}" Opacity="0.75" />
                     </StackPanel>
                     <TextBlock Text="{DynamicResource Text.Timeline.MotionPathSpeed}" />
-                    <TextBox Text="{Binding PathSpeedText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
+                    <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Minimum="0" viewsControls:NumberDrag.Maximum="1000" Text="{Binding PathSpeedText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
                     <TextBlock Text="{DynamicResource Text.Timeline.MotionPathEnd}" />
                     <ComboBox ItemsSource="{Binding PathEndOptions}" SelectedIndex="{Binding PathEnd}" MinWidth="100" />
                     <CheckBox Content="{DynamicResource Text.Timeline.MotionPathOrient}" IsChecked="{Binding PathOrient}" />
@@ -63,12 +63,12 @@
                 <StackPanel Spacing="4" IsVisible="{Binding IsScatterMotion}">
                     <TextBlock Text="{DynamicResource Text.Timeline.MotionScatterHelp}" TextWrapping="Wrap" Opacity="0.75" />
                     <TextBlock Text="{DynamicResource Text.Timeline.MotionScatterCount}" />
-                    <TextBox x:Name="ScatterCount" Text="{Binding ScatterCountText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
+                    <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Minimum="1" x:Name="ScatterCount" Text="{Binding ScatterCountText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
                     <TextBlock Text="{DynamicResource Text.Timeline.MotionScatterSize}" />
                     <TextBox Text="{Binding ScatterSizeText, UpdateSourceTrigger=LostFocus}" Width="140" HorizontalAlignment="Left" />
                     <CheckBox Content="{DynamicResource Text.Timeline.MotionScatterYaw}" IsChecked="{Binding ScatterRandomYaw}" />
                     <TextBlock Text="{DynamicResource Text.Timeline.MotionScatterSeed}" />
-                    <TextBox Text="{Binding ScatterSeedText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
+                    <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Step="1" Text="{Binding ScatterSeedText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
                 </StackPanel>
                 <Button x:Name="EditAsGraph" Content="{DynamicResource Text.Timeline.MotionEditAsGraph}" Command="{Binding EditMotionGraphCommand}"
                         IsVisible="{Binding IsReadyMadeMotion}" ToolTip.Tip="{DynamicResource Text.Timeline.MotionEditAsGraphHelp}" />
@@ -97,7 +97,7 @@
                                MinWidth="56" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                IsVisible="{ReflectionBinding !ShowFrameTools, ElementName=Transport}"
                                AutomationProperties.Name="{DynamicResource Text.Timeline.CurrentTime}" />
-                    <TextBox Classes="editor-field" Width="74" TextAlignment="Right"
+                    <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Step="{Binding TimeStep}" Classes="editor-field" Width="74" TextAlignment="Right"
                              Text="{Binding FrameText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                              IsVisible="{ReflectionBinding ShowFrameTools, ElementName=Transport}"
                              ToolTip.Tip="{DynamicResource Text.Timeline.CurrentTime}"
@@ -118,31 +118,31 @@
                           AutomationProperties.Name="{DynamicResource Text.Timeline.Auto}">
                     <TextBlock Text="{DynamicResource Text.Timeline.Auto}" VerticalAlignment="Center" />
                 </CheckBox>
-                <TextBox Classes="editor-field" Width="64" TextAlignment="Right"
+                <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Step="{Binding TimeStep}" Classes="editor-field" Width="64" TextAlignment="Right"
                          IsEnabled="{Binding !IsAutoRange}"
                          ToolTip.Tip="{DynamicResource Text.Timeline.RangeStart}"
                          AutomationProperties.Name="{DynamicResource Text.Timeline.RangeStart}"
                          Text="{Binding StartText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
                 <TextBlock Classes="editor-label" Text="&#8211;" />
-                <TextBox Classes="editor-field" Width="64" TextAlignment="Right"
+                <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Step="{Binding TimeStep}" Classes="editor-field" Width="64" TextAlignment="Right"
                          IsEnabled="{Binding !IsAutoRange}"
                          ToolTip.Tip="{DynamicResource Text.Timeline.RangeEnd}"
                          AutomationProperties.Name="{DynamicResource Text.Timeline.RangeEnd}"
                          Text="{Binding EndText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
                 <Border Classes="editor-toolbar-divider" />
                 <TextBlock Classes="editor-label" Text="{DynamicResource Text.Timeline.Fps}" />
-                <TextBox Classes="editor-field" Width="46" TextAlignment="Right"
+                <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Minimum="1" Classes="editor-field" Width="46" TextAlignment="Right"
                          ToolTip.Tip="{DynamicResource Text.Timeline.Fps}"
                          AutomationProperties.Name="{DynamicResource Text.Timeline.Fps}"
                          Text="{Binding FpsText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
                 <Border Classes="editor-toolbar-divider" />
                 <TextBlock Classes="editor-label" Text="{DynamicResource Text.Timeline.TimeScale}" />
-                <TextBox Classes="editor-field" Width="52" TextAlignment="Right"
+                <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Minimum="0" viewsControls:NumberDrag.Maximum="100" Classes="editor-field" Width="52" TextAlignment="Right"
                          Text="{Binding TimeScaleText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                          ToolTip.Tip="{DynamicResource Text.Timeline.TimeScaleHelp}"
                          AutomationProperties.Name="{DynamicResource Text.Timeline.TimeScale}" />
                 <TextBlock Classes="editor-label" Text="{DynamicResource Text.Timeline.PreviewFrameRate}" />
-                <TextBox Classes="editor-field" Width="46" TextAlignment="Right"
+                <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Minimum="0" Classes="editor-field" Width="46" TextAlignment="Right"
                          PlaceholderText="—"
                          Text="{Binding PreviewFrameRateText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                          ToolTip.Tip="{DynamicResource Text.Timeline.PreviewFrameRateHelp}"
@@ -154,7 +154,7 @@
                           ToolTip.Tip="{DynamicResource Text.Timeline.QualityHelp}"
                           AutomationProperties.Name="{DynamicResource Text.Timeline.Quality}" />
                 <TextBlock Classes="editor-label" Text="{DynamicResource Text.Timeline.LodDistance}" />
-                <TextBox Classes="editor-field" Width="56" TextAlignment="Right" Name="LodDistanceBox"
+                <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Minimum="0" Classes="editor-field" Width="56" TextAlignment="Right" Name="LodDistanceBox"
                          Text="{Binding LodDistanceText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                          ToolTip.Tip="{DynamicResource Text.Timeline.LodDistanceHelp}"
                          AutomationProperties.Name="{DynamicResource Text.Timeline.LodDistance}" />
@@ -173,7 +173,7 @@
                               AutomationProperties.Name="{DynamicResource Text.Timeline.Loop}">
                     <viewsControls:EditorIconView Icon="Refresh" />
                 </ToggleButton>
-                <TextBox Classes="editor-field" Width="40" TextAlignment="Right"
+                <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Minimum="0" Classes="editor-field" Width="40" TextAlignment="Right"
                          Text="{Binding LoopLimitText, UpdateSourceTrigger=LostFocus}"
                          IsEnabled="{Binding Loop}"
                          ToolTip.Tip="{DynamicResource Text.Timeline.LoopCount}"

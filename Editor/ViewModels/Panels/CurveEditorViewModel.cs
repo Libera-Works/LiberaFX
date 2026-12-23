@@ -194,6 +194,8 @@ public sealed class CurveEditorViewModel : Tool, IDisposable
     public IReadOnlyList<CurveInterpolation> Interpolations { get; } = Enum.GetValues<CurveInterpolation>();
     public string Status { get => LocalizationService.Shared.Get(_status); private set => SetProperty(ref _status, value); }
     public bool SnapToFrames { get => _snapToFrames; set => SetProperty(ref _snapToFrames, value); }
+    /// <summary>What a drag on the time box changes per pixel.</summary>
+    public double TimeStep => Playback?.TimeStep ?? .01;
     public string TimeUnitLabel => Playback?.TimeUnitLabel ?? LocalizationService.Shared.Get("Timeline.Seconds");
     public IRelayCommand AddKeyCommand { get; }
     public IRelayCommand SplitKeyCommand { get; }
@@ -266,6 +268,7 @@ public sealed class CurveEditorViewModel : Tool, IDisposable
         if (e.PropertyName is nameof(EditorPlayback.FramesPerSecond) or nameof(EditorPlayback.ShowSeconds))
         {
             OnPropertyChanged(nameof(TimeUnitLabel));
+            OnPropertyChanged(nameof(TimeStep));
             OnPropertyChanged(nameof(FrameText));
             OnPropertyChanged(nameof(InSlopeText));
             OnPropertyChanged(nameof(OutSlopeText));

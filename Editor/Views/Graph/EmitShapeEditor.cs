@@ -225,6 +225,7 @@ internal sealed class EmitShapeEditor : StackPanel
         AutomationProperties.SetName(box, label);
         AutomationProperties.SetAutomationId(box, id);
         ToolTip.SetTip(box, label);
+        Controls.NumberDrag.Enable(box, minimum: 0);
         var committed = text;
         void Commit()
         {

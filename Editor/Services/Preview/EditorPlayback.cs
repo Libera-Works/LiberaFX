@@ -203,12 +203,15 @@ public sealed partial class EditorPlayback : ObservableObject, IDisposable
         {
             if (!SetProperty(ref _showSeconds, value)) return;
             OnPropertyChanged(nameof(TimeUnitLabel));
+            OnPropertyChanged(nameof(TimeStep));
             OnPropertyChanged(nameof(FrameText));
             OnPropertyChanged(nameof(StartText));
             OnPropertyChanged(nameof(EndText));
             OnPropertyChanged(nameof(AutoRangeText));
         }
     }
+    /// <summary>What a drag on a time box changes per pixel: a frame, or a hundredth of a second.</summary>
+    public double TimeStep => _showSeconds ? .01 : 1;
     public string TimeUnitLabel => LocalizationService.Shared.Get(_showSeconds ? "Timeline.Seconds" : "Timeline.Frames");
     public double RangeStart => _start;
     public double RangeEnd => _end;

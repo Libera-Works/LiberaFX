@@ -599,7 +599,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         parent.Children.Add(new TextBlock { Text = label });
         parent.Children.Add(box);
     }
-    private void Number(Panel parent, string label, float value, Action<float> set, Control? side = null)
+    private void Number(Panel parent, string label, float value, Action<float> set, Control? side = null, (int Least, int Most)? whole = null)
     {
         var box = new TextBox { Text = value.ToString(CultureInfo.InvariantCulture), HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 26, Height = 26 };
         var committed = value;
@@ -626,7 +626,9 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 }
             }
         }
-        box.TextChanged += (_, _) => Commit(live: true);
+        Controls.NumberDrag.Enable(box, whole is not null, whole?.Least ?? double.NegativeInfinity, whole?.Most ?? double.PositiveInfinity);
+        // A drag sets its value once, at the end.
+        box.TextChanged += (_, _) => { if (!Controls.NumberDrag.IsDragging(box)) Commit(live: true); };
         box.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) { Commit(live: false); e.Handled = true; } };
         box.LostFocus += (_, _) => Commit(live: false);
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("120,*"), ColumnSpacing = 8 };
@@ -897,7 +899,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                             v => Pixel(slot, x => x with { ParameterWidth = v + 1 }));
                     }
                     if (op.Kind < ProceduralResourceSchema.DisplaceKind && op.Kind != ProceduralResourceSchema.ColorRampKind || op.Kind is ProceduralResourceSchema.NoiseKind or ProceduralResourceSchema.CurlNoiseKind)
-                        Number(stage, T("Seed"), op.Seed, v => Pixel(slot, x => x with { Seed = Whole(v, 1000000, true) }));
+                        Number(stage, T("Seed"), op.Seed, v => Pixel(slot, x => x with { Seed = Whole(v, 1000000, true) }), whole: (0, 1000000));
                 }
                 if (Model ? _rows[index + 1].Modifier is null : kind == ProceduralResourceSchema.ColorRampKind) continue; // a ramp's values stand under it
                 var data = Model ? _rows[index + 1].Modifier!.Values : r.Operations[index].Values;

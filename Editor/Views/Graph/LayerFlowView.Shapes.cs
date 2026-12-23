@@ -159,13 +159,14 @@ public sealed partial class LayerFlowView
             if (next != ProceduralResourceSchema.ShapeNames[recipe.Shape]) Choose(graph, node, ShapeCards.WithShape(recipe, next));
         };
         var segments = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,*"), ColumnSpacing = 3 };
-        segments.Children.Add(Field(node, "SegmentsU", Format(recipe.SegmentsU), editable,
-            value => Save(graph, node, recipe with { SegmentsU = Whole(value, 256) }), text.Get("Procedural.SegmentsU")));
+        segments.Children.Add(Controls.NumberDrag.Enable(Field(node, "SegmentsU", Format(recipe.SegmentsU), editable,
+            value => Save(graph, node, recipe with { SegmentsU = Whole(value, 256) }), text.Get("Procedural.SegmentsU")), whole: true, 1, 256));
         var times = new TextBlock { Text = "×", VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(times, 1);
         segments.Children.Add(times);
         var rows = Field(node, "SegmentsV", Format(recipe.SegmentsV), editable,
             value => Save(graph, node, recipe with { SegmentsV = Whole(value, 128) }), text.Get("Procedural.SegmentsV"));
+        Controls.NumberDrag.Enable(rows, whole: true, 1, 128);
         Grid.SetColumn(rows, 2);
         segments.Children.Add(rows);
         return new StackPanel { Spacing = 4, Children = { shapes, segments } };
@@ -183,6 +184,7 @@ public sealed partial class LayerFlowView
         {
             var radius = Field(node, "Radius", Format(size[0] / 2), editable,
                 value => Save(graph, node, ShapeCards.WithRadius(recipe, Number(value))), text.Get("Layers.Shape.Radius"));
+            Controls.NumberDrag.Enable(radius, minimum: 0);
             Grid.SetColumn(radius, 1);
             grid.Children.Add(radius);
         }
@@ -196,6 +198,7 @@ public sealed partial class LayerFlowView
                     next[lane] = Number(value);
                     Save(graph, node, recipe with { Size = next });
                 }, text.Get("Procedural.Size") + " " + "XYZ"[axis]);
+                Controls.NumberDrag.Enable(box, minimum: 0);
                 Grid.SetColumn(box, axis + 1);
                 grid.Children.Add(box);
             }

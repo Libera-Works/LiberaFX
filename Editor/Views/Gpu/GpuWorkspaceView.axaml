@@ -35,7 +35,7 @@
           <Separator />
           <TextBlock x:Name="CapacityLabel" Classes="editor-label" />
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-            <TextBox x:Name="Capacity" />
+            <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="1" x:Name="Capacity" />
             <viewsControls:IconButton x:Name="ApplyCapacityButton" Grid.Column="1" Classes="editor-tool" Icon="Check" Click="OnCapacity"
                               ToolTip.Tip="{DynamicResource Text.Gpu.ApplyCapacity}"
                               AutomationProperties.Name="{DynamicResource Text.Gpu.ApplyCapacity}" />

@@ -66,6 +66,7 @@ internal sealed class BindingsPackagePreviewSender(string signalControl = "unity
         {
             return new(deltaBytes!, CompiledPreviewKind.Scene, publication);
         }
+        if (publication.ParametersOnly && !force && _loaded) return null;
         var package = SpawnableGroupPackage.Compile(publication.Graph, includePreviewSignalKeys: true,
             options: new VfxCompileOptions
             {

@@ -41,34 +41,34 @@
                   ColumnSpacing="5" RowSpacing="5">
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="R" VerticalAlignment="Center" />
                 <viewsControls:UeGradientBar Grid.Row="0" Grid.Column="1" x:Name="RedBar" Height="18" VerticalAlignment="Center" />
-                <TextBox Grid.Row="0" Grid.Column="2" x:Name="RedBox" Classes="editor-field" MinWidth="0" Padding="4,2" LostFocus="OnRgbBoxEdited" />
+                <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Minimum="0" Grid.Row="0" Grid.Column="2" x:Name="RedBox" Classes="editor-field" MinWidth="0" Padding="4,2" LostFocus="OnRgbBoxEdited" />
 
                 <TextBlock Grid.Row="1" Grid.Column="0" Text="G" VerticalAlignment="Center" />
                 <viewsControls:UeGradientBar Grid.Row="1" Grid.Column="1" x:Name="GreenBar" Height="18" VerticalAlignment="Center" />
-                <TextBox Grid.Row="1" Grid.Column="2" x:Name="GreenBox" Classes="editor-field" MinWidth="0" Padding="4,2" LostFocus="OnRgbBoxEdited" />
+                <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Minimum="0" Grid.Row="1" Grid.Column="2" x:Name="GreenBox" Classes="editor-field" MinWidth="0" Padding="4,2" LostFocus="OnRgbBoxEdited" />
 
                 <TextBlock Grid.Row="2" Grid.Column="0" Text="B" VerticalAlignment="Center" />
                 <viewsControls:UeGradientBar Grid.Row="2" Grid.Column="1" x:Name="BlueBar" Height="18" VerticalAlignment="Center" />
-                <TextBox Grid.Row="2" Grid.Column="2" x:Name="BlueBox" Classes="editor-field" MinWidth="0" Padding="4,2" LostFocus="OnRgbBoxEdited" />
+                <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Minimum="0" Grid.Row="2" Grid.Column="2" x:Name="BlueBox" Classes="editor-field" MinWidth="0" Padding="4,2" LostFocus="OnRgbBoxEdited" />
 
                 <TextBlock Grid.Row="3" Grid.Column="0" Text="A" VerticalAlignment="Center" />
                 <viewsControls:UeGradientBar Grid.Row="3" Grid.Column="1" x:Name="AlphaBar" Height="18" VerticalAlignment="Center" ShowCheckerboard="True" />
-                <TextBox Grid.Row="3" Grid.Column="2" x:Name="AlphaBox" Classes="editor-field" MinWidth="0" Padding="4,2" LostFocus="OnRgbBoxEdited" />
+                <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Minimum="0" viewsControls:NumberDrag.Maximum="1" Grid.Row="3" Grid.Column="2" x:Name="AlphaBox" Classes="editor-field" MinWidth="0" Padding="4,2" LostFocus="OnRgbBoxEdited" />
             </Grid>
 
             <Grid Grid.Column="1" ColumnDefinitions="14,*,62" RowDefinitions="Auto,Auto,Auto,Auto"
                   ColumnSpacing="5" RowSpacing="5">
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="H" VerticalAlignment="Center" />
                 <viewsControls:UeGradientBar Grid.Row="0" Grid.Column="1" x:Name="HueBar" Height="18" VerticalAlignment="Center" />
-                <TextBox Grid.Row="0" Grid.Column="2" x:Name="HueBox" Classes="editor-field" MinWidth="0" Padding="4,2" LostFocus="OnHsvBoxEdited" />
+                <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Step="1" Grid.Row="0" Grid.Column="2" x:Name="HueBox" Classes="editor-field" MinWidth="0" Padding="4,2" LostFocus="OnHsvBoxEdited" />
 
                 <TextBlock Grid.Row="1" Grid.Column="0" Text="S" VerticalAlignment="Center" />
                 <viewsControls:UeGradientBar Grid.Row="1" Grid.Column="1" x:Name="SatBar" Height="18" VerticalAlignment="Center" />
-                <TextBox Grid.Row="1" Grid.Column="2" x:Name="SatBox" Classes="editor-field" MinWidth="0" Padding="4,2" LostFocus="OnHsvBoxEdited" />
+                <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Minimum="0" viewsControls:NumberDrag.Maximum="1" Grid.Row="1" Grid.Column="2" x:Name="SatBox" Classes="editor-field" MinWidth="0" Padding="4,2" LostFocus="OnHsvBoxEdited" />
 
                 <TextBlock Grid.Row="2" Grid.Column="0" Text="V" VerticalAlignment="Center" />
                 <viewsControls:UeGradientBar Grid.Row="2" Grid.Column="1" x:Name="ValBar" Height="18" VerticalAlignment="Center" />
-                <TextBox Grid.Row="2" Grid.Column="2" x:Name="ValBox" Classes="editor-field" MinWidth="0" Padding="4,2" LostFocus="OnHsvBoxEdited" />
+                <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Minimum="0" Grid.Row="2" Grid.Column="2" x:Name="ValBox" Classes="editor-field" MinWidth="0" Padding="4,2" LostFocus="OnHsvBoxEdited" />
 
                 <TextBlock Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2" Text="Hex sRGB"
                            VerticalAlignment="Center" Foreground="{DynamicResource EffectMutedForegroundBrush}" />

@@ -40,6 +40,7 @@ public sealed class ColorRampView : StackPanel
         foreach (var item in row.Children) item.VerticalAlignment = VerticalAlignment.Center;
         Children.Add(row);
 
+        Controls.NumberDrag.Enable(_position, minimum: 0, maximum: 1);
         _position.LostFocus += (_, _) => ApplyPosition();
         _position.KeyDown += (_, e) => { if (e.Key == Key.Enter) { ApplyPosition(); e.Handled = true; } };
         _color.Click += (_, _) => EditColor();

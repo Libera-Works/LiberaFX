@@ -6384,14 +6384,18 @@
         "Editor/Services/Extensions/InspectorPlugin*.cs",
         "Editor/Views/Windows/AnythingSearchWindow.cs",
         "Editor/Views/Controls/ParameterEditorHost.cs",
+        "Editor/Views/Controls/NumberDrag.cs",
+        "Editor/ViewModels/Graph/NodeParameterEditorViewModel.Live.cs",
+        "Editor/Services/Preview/LiveParameter.cs",
+        "Tests/NumberDragTests.cs",
         "Tests/ExtensionHostTests.cs",
         "Tests/InspectorPluginTests.cs",
         "Tests/AnythingSearchTests.cs"
       ],
       "dependsOn": ["editor-shell"],
-      "ui": ["--extension-host", "--inspector-plugins", "--anything-search"],
+      "ui": ["--extension-host", "--inspector-plugins", "--number-drag", "--anything-search"],
       "tests": {
-        "dotnet": ["--extension-host", "--inspector-plugins", "--vcs-workspace", "--anything-search"]
+        "dotnet": ["--extension-host", "--inspector-plugins", "--number-drag", "--vcs-workspace", "--anything-search"]
       },
       "smoke": {
         "dotnet": ["--inspector-plugins"]

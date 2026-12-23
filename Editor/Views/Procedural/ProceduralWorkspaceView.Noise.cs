@@ -42,7 +42,7 @@ public sealed partial class ProceduralWorkspaceView
                 box.IsCheckedChanged += (_, _) => { if (!_refreshing) Pixel(slot, x => x with { Stretch = box.IsChecked == true }); };
                 stage.Children.Add(box);
             }
-            else if (parameter.Id == "seed") Number(stage, label, op.Seed, v => Pixel(slot, x => x with { Seed = Whole(v, 1000000, true) }));
+            else if (parameter.Id == "seed") Number(stage, label, op.Seed, v => Pixel(slot, x => x with { Seed = Whole(v, 1000000, true) }), whole: (0, 1000000));
             else
             {
                 var index = Array.FindIndex(names, name => name is not null && ProceduralGraph.ParameterId(name) == parameter.Id);

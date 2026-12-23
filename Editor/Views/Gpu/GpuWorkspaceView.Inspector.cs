@@ -202,7 +202,7 @@ public partial class GpuWorkspaceView : UserControl
                 };
                 box.LostFocus += (_, _) => onCommit();
                 box.KeyDown += (_, e) => { if (e.Key == Key.Enter) { onCommit(); e.Handled = true; } };
-                componentBoxes.Add(box);
+                componentBoxes.Add(NumberDrag.Enable(box));
                 if (labels.Length == 1)
                 {
                     constantPanel.Children.Add(box);
@@ -238,7 +238,7 @@ public partial class GpuWorkspaceView : UserControl
                     Text = (tier < n.Value.Count ? n.Value[tier] : 0d).ToString("G", CultureInfo.InvariantCulture),
                     IsEnabled = !vm.Graph.IsReadOnly
                 };
-                tierBoxes.Add(box);
+                tierBoxes.Add(NumberDrag.Enable(box));
                 var row = new Grid { ColumnDefinitions = new ColumnDefinitions("80,*"), ColumnSpacing = 6 };
                 row.Children.Add(new TextBlock { Text = GpuScalabilityLowering.TierNames[tier], VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
                 Grid.SetColumn(box, 1);
@@ -536,14 +536,14 @@ public partial class GpuWorkspaceView : UserControl
         pointSetBox.SelectionChanged += (_, _) => CommitInspector();
         pointSetPickBox.SelectionChanged += (_, _) => CommitInspector();
         pointSetAttributeBox.SelectionChanged += (_, _) => CommitInspector();
-        pointSetStreamBox.ValueChanged += (_, _) => CommitInspector();
-        pointSetDurationBox.ValueChanged += (_, _) => CommitInspector();
+        NumberDrag.OnChanged(pointSetStreamBox, CommitInspector);
+        NumberDrag.OnChanged(pointSetDurationBox, CommitInspector);
         worldOutputBox.SelectionChanged += (_, _) => CommitInspector();
         collideFieldBox.SelectionChanged += (_, _) => CommitInspector();
         collideOutputBox.SelectionChanged += (_, _) => CommitInspector();
         collideShapeBox.SelectionChanged += (_, _) => CommitInspector();
         collideSizeCheck.IsCheckedChanged += (_, _) => CommitInspector();
-        collideFactorBox.ValueChanged += (_, _) => CommitInspector();
+        NumberDrag.OnChanged(collideFactorBox, CommitInspector);
         decomposeOutputBox.SelectionChanged += (_, _) => CommitInspector();
         chooseRangeBox.SelectionChanged += (_, _) => CommitInspector();
 

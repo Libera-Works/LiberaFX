@@ -48,11 +48,11 @@ public sealed class PointFileImportWindow : Window
         _up.SelectionChanged += (_, _) => Answer(settings => settings.WithUp(Axis(_up)));
         _front.SelectionChanged += (_, _) => Answer(settings => settings.WithFront(Axis(_front)));
         _origin.SelectionChanged += (_, _) => Answer(settings => settings with { Origin = (PointFileOrigin)Math.Max(0, _origin.SelectedIndex) });
-        _unit.ValueChanged += (_, _) => Answer(settings => settings with { MetresPerUnit = (double)(_unit.Value ?? 1) });
-        _most.ValueChanged += (_, _) => Answer(settings => settings with { MostPoints = (int)(_most.Value ?? PointFileSettings.DefaultMostPoints) });
+        Controls.NumberDrag.OnChanged(_unit, () => Answer(settings => settings with { MetresPerUnit = (double)(_unit.Value ?? 1) }));
+        Controls.NumberDrag.OnChanged(_most, () => Answer(settings => settings with { MostPoints = (int)(_most.Value ?? PointFileSettings.DefaultMostPoints) }));
         _from.SelectionChanged += (_, _) => Answer(settings => settings with { Surface = _from.SelectedIndex == 1 });
-        _count.ValueChanged += (_, _) => Answer(settings => settings with { Count = (int)(_count.Value ?? PointFileSettings.DefaultCount) });
-        _seed.ValueChanged += (_, _) => Answer(settings => settings with { Seed = (int)(_seed.Value ?? 0) });
+        Controls.NumberDrag.OnChanged(_count, () => Answer(settings => settings with { Count = (int)(_count.Value ?? PointFileSettings.DefaultCount) }));
+        Controls.NumberDrag.OnChanged(_seed, () => Answer(settings => settings with { Seed = (int)(_seed.Value ?? 0) }));
         _mirror.IsCheckedChanged += (_, _) => Answer(settings => settings with { Mirror = _mirror.IsChecked == true });
         _copy.IsCheckedChanged += (_, _) => Model.CopyIntoProject = _copy.IsChecked == true;
         _before.Click += (_, _) => Model.Index--;
