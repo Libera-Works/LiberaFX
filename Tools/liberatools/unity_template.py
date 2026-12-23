@@ -202,7 +202,7 @@ def make_packages(editor: str) -> None:
     with engine_lock.EngineLocks().held('unity', f'Unity packages project ({editor})'):
         if target.is_dir():   # another run made it meanwhile
             return
-        build, log = target.with_name(f'{target.name}.building'), target.with_name(f'{target.name}.log')
+        build, done, log = target.with_name(f'{target.name}.building'), target.with_name(f'{target.name}.done'), target.with_name(f'{target.name}.log')
         files.remove_tree(build, ignore_errors=True)
         (build / 'Assets').mkdir(parents=True)
         (build / 'Packages').mkdir()
@@ -213,16 +213,15 @@ def make_packages(editor: str) -> None:
             _run_unity(editor_program(editor), ['-batchmode', '-nographics', '-quit', '-projectPath', str(build)], log, 1800)
             if not _has_packages(_packages_of(build), editor):
                 raise RuntimeError(f'Unity ended without compiling the packages; see {log}')
-            for part in build.iterdir():   # only what compiled_packages reads
-                if part.name not in ('Library', 'Packages'):
-                    files.remove_tree(part)
-            for part in (build / 'Library').iterdir():
-                if part.name != 'ScriptAssemblies':
-                    files.remove_tree(part) if part.is_dir() else files.remove_file(part)
-            build.rename(target)
+            files.remove_tree(done)
+            for part in ('Packages', 'Library/ScriptAssemblies'):   # only what compiled_packages reads
+                (done / part).parent.mkdir(parents=True, exist_ok=True)
+                (build / part).rename(done / part)
+            done.rename(target)
         except (OSError, RuntimeError) as error:
-            files.remove_tree(build, ignore_errors=True)
             raise RuntimeError(f'Unity {editor} packages project failed: {error}') from error
+        finally:
+            files.remove_tree(build, ignore_errors=True)
         print(f'Unity {editor}: packages compiled in {time.monotonic() - begin:.0f}s', flush=True)
 
 

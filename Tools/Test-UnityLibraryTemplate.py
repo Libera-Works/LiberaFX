@@ -134,6 +134,7 @@ def packages_alone(root: Path) -> None:
         for file in ('ScriptAssemblies/Unity.Splines.dll', 'ArtifactDB', 'Bee/graph.dag'):
             write(project / 'Library' / file, '')
         write(project / 'ProjectSettings/ProjectVersion.txt', '')
+        write(project / '.vsconfig', '')   # Unity leaves files beside the folders too
     templates._run_unity, real = unity, templates._run_unity
     try:
         good, resolved = resolved, {}
