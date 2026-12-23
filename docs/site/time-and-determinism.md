@@ -49,7 +49,7 @@ particles, groups, Delays and Life Time.
   warmup are not sent. The owner stands at its starting place, and the game's
   values are those of the start. Fields of other effects are not felt yet.
 * **GPU particles and fluids are not warmed up.** They start at the beginning.
-  The Problems list names them. The same goes for the line of a **Trail** ribbon:
+  **Graph problems** names them. The same goes for the line of a **Trail** ribbon:
   it remembers only the frames that were drawn, so it grows from the start.
 * A Spawnable Group has no warmup of its own, and an Effect node plays its
   effect from the beginning.
