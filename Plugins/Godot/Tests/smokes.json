@@ -50,6 +50,10 @@
         {
           "from": "gameio/InstanceLimit.container",
           "to": "InstanceLimit.container"
+        },
+        {
+          "from": "gameio/SharedModel.lfxp",
+          "to": "SharedModel.lfxp"
         }
       ],
       "repoFiles": [],

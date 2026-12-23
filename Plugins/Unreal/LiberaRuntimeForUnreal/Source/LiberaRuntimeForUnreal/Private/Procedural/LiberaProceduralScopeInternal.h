@@ -10,6 +10,7 @@ struct FLiberaProceduralResourceDefinition
 {
     liberafx::procedural_adapter::Definition Native;
     liberafx::procedural_adapter::Identity Identity; // constant resources only, textures included
+    uint64 Bytes = 0;
     FString Textures[4];
     TStrongObjectPtr<UTexture2D> File; // #357: the asset that shows a constant texture, or null
 };

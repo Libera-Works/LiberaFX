@@ -409,6 +409,7 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
     }
 }
 
+uint64 FLiberaSpawnableRenderState::RetainedBytes() const { return Impl->RetainedBytes(); }
 int32 FLiberaSpawnableRenderState::DrawCount() const
 {
     auto count = 0;

@@ -84,6 +84,11 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     {
         return Fail(proceduralError);
     }
+    // #394: what other instances of the effect hold already is there once.
+    instance->Procedural->Acquire(Retained);
+    instance->Retained = &Retained;
+    if (RetainedBytes() + instance->Definition->GpuBytes > ULiberaGpuEffectAsset::MaximumGpuBytes)
+        return Fail(TEXT("Active renderer or aggregate GPU memory budget exceeded."));
     for (const auto& fluid : instance->Definition->FluidPrograms)
     {
         auto runtime = TStrongObjectPtr<ULiberaGpuEffectRuntime>(

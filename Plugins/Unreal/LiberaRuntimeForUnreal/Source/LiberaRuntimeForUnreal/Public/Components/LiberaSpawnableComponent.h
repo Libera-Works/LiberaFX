@@ -710,6 +710,8 @@ public:
     // #100: the native effect instance a Libera Field Source names in Ignored Effects (null when not playing).
     const liberafx::SpawnableHost* GetNativeHostForFields() const { return NativeHost.Get(); }
 
+    // #394 (tests): the graphics memory of the live instances, against their limit; what several share counts once.
+    uint64 GetRetainedRenderBytes() const;
     void GetNativeRenderSubmissionStats(int32& logicalRenderObjects, int32& nativePrimitives,
         int32& opaqueBatches, int32& cpuParticleBatches, int32& liveCpuParticles,
         int32& allocatedInstanceCapacity, uint64& submittedBytes) const;

@@ -435,6 +435,7 @@ int32 ULiberaSpawnableComponent::GetRenderObjectCount() const
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return RenderState ? RenderState->DrawCount() : 0;
 }
+uint64 ULiberaSpawnableComponent::GetRetainedRenderBytes() const { return RenderState ? RenderState->RetainedBytes() : 0; }
 void ULiberaSpawnableComponent::GetNativeRenderSubmissionStats(int32& logicalRenderObjects,
     int32& nativePrimitives, int32& opaqueBatches, int32& cpuParticleBatches,
     int32& liveCpuParticles, int32& allocatedInstanceCapacity, uint64& submittedBytes) const

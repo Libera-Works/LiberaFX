@@ -27,6 +27,7 @@ public:
     auto handleEvent(const SpawnableHostEvent& event) -> Result;
     auto update(SpawnableHost& host, double time) -> Result;
     auto hasResources() const -> bool;
+    auto retainedBytes() const -> std::uint64_t; // #394: the memory of the live scopes' resources, against their limit
     // Null: no such texture or material in the scope. Valid until the scope's resources change.
     auto resolveResourceTexture(const std::uint8_t* container, std::uint64_t instance,
                                 const std::string& resourceId, godot::Ref<godot::Texture2D>& outTexture) const

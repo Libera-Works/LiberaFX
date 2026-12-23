@@ -91,4 +91,29 @@ public:
         if (entries_.size() < 256) entries_[key] = value;
     }
 };
+
+// #394: the memory that the live scopes of one effect keep in procedural resources. A resource that several scopes hold
+// counts once, from its first user to its last. Owner thread, like the cache.
+class RetainedBytes final
+{
+    struct Entry { std::uint64_t bytes = 0, users = 0; };
+    std::unordered_map<const void*, Entry> entries_;
+    std::uint64_t total_ = 0;
+public:
+    [[nodiscard]] auto total() const noexcept -> std::uint64_t { return total_; }
+    void acquire(const void* resource, std::uint64_t bytes)
+    {
+        auto& entry = entries_[resource];
+        if (entry.users++ != 0) return;
+        entry.bytes = bytes;
+        total_ += bytes;
+    }
+    void release(const void* resource)
+    {
+        const auto entry = entries_.find(resource);
+        if (entry == entries_.end() || --entry->second.users != 0) return;
+        total_ -= entry->second.bytes;
+        entries_.erase(entry);
+    }
+};
 }

@@ -26,6 +26,7 @@
 #include "LiberaDrawViews.h"
 #include "LiberaRenderTargetRegistry.h"
 #include "Render/LiberaRenderViewTokens.h"
+#include "liberafx/engine/Procedural/LbProceduralCache.h"
 #include "liberafx/engine/Renderer/LbDrawVisibility.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "Misc/Base64.h"
@@ -483,6 +484,7 @@ struct FDefinition
 struct FInstance
 {
     TUniquePtr<FLiberaProceduralScope> Procedural;
+    liberafx::procedural_adapter::RetainedBytes* Retained = nullptr; // of the effect, once Procedural is counted there
     TUniquePtr<FLiberaDebugDrawScope> Debug;
     FGuid Container;
     int64 Id = 0;
@@ -532,6 +534,7 @@ struct FInstance
     TMap<FGuid, double> GpuBurstCounters;
     ~FInstance()
     {
+        if (Retained) Procedural->Release(*Retained);
         for (auto& runtime : Gpu)
         {
             if (runtime.IsValid())
@@ -602,6 +605,9 @@ struct FLiberaSpawnableRenderState::FImpl
     bool SharedSpriteHostAllowed(const UWorld* world) const;
     FGuid SpriteMaterialState;
     TMap<FGuid, TUniquePtr<FDefinition>> Definitions;
+    // #394: the procedural resources of Instances (which release theirs), one that several instances share once. GpuBytes
+    // is what every instance has for itself.
+    liberafx::procedural_adapter::RetainedBytes Retained;
     TArray<TUniquePtr<FInstance>> Instances;
     // Non-owning index of the runtimes pinned by Instances. One registry for
     // this effect's existing Host; never another Host per system or renderer.
@@ -626,6 +632,7 @@ struct FLiberaSpawnableRenderState::FImpl
     uint64 GpuHostGeneration = 0; // Runtime boundary only, never a saved UUID.
     uint64 GpuBytes = 0;
     ELiberaRuntimeResult Failure = ELiberaRuntimeResult::InvalidValueType;
+    uint64 RetainedBytes() const { return GpuBytes + Retained.total(); }
     explicit FImpl(ULiberaSpawnableComponent& owner) : Owner(owner) {}
     bool Fail(const FString& message, ELiberaRuntimeResult result = ELiberaRuntimeResult::InvalidValueType);
     // #285 (LiberaSpawnableRenderCpuModelsGpu.cpp, drawing.md): a draw on an instanced primitive (sprite, model) whose

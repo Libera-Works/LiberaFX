@@ -1,6 +1,7 @@
 using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Services.Samples;
 
 // #376: a fast weapon for the three engines' tests. Every "fire" spawns one instance of the Spawnable Group "Shot",
 // which lives for a quarter of a second; a living instance answers "report" with "here". The engines set a small limit,
@@ -28,6 +29,30 @@ internal static class InstanceLimitFixtures
         Directory.CreateDirectory(folder);
         File.WriteAllBytes(Path.Combine(folder, "InstanceLimit.lfxp"), SpawnableGroupPackageBinary.Serialize(package));
         File.WriteAllBytes(Path.Combine(folder, "InstanceLimit.container"), shot.Id.ToByteArray(bigEndian: true));
+        WriteSharedModel(folder);
+    }
+
+    /// <summary>#394: the same weapon, but every shot shows one fixed model with many triangles. The instances share the
+    /// model, so more of them play than would fit in the engines' memory limit if each had its own.</summary>
+    private static void WriteSharedModel(string folder)
+    {
+        var sample = ProceduralSamples.Create("Slash");
+        var draw = sample.Nodes.Single(node => DirectDrawSchema.IsNode(node.Kind));
+        var model = sample.Nodes.Single(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralModel");
+        var wire = sample.Connections.Single(edge => edge.SourceNodeId == model.Id && edge.TargetNodeId == draw.Id);
+        model = ProceduralGraph.WithRecipe(model with { ChildGraph = null }, new ProceduralRecipe
+        {
+            Shape = Array.IndexOf(ProceduralResourceSchema.ShapeNames, "Sphere"), SegmentsU = 256, SegmentsV = 128
+        });
+        var shot = Node("SpawnableGroup") with
+        {
+            Name = "Shot",
+            ChildGraph = new GraphSnapshot([Node("LifeTime", ("seconds", ShotLife)), model, draw], [wire])
+        };
+        var fire = Node("InputSignal", ("name", "fire"));
+        var graph = new GraphSnapshot([fire, shot], [new(fire.Id, shot.Id, "spawn", "then")]) { AutoDestroyWhenIdle = false };
+        GraphValidator.ValidateDocument(graph);
+        File.WriteAllBytes(Path.Combine(folder, "SharedModel.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
     }
 
     private static GraphNodeSnapshot Node(string kind, params (string Id, object Value)[] values)

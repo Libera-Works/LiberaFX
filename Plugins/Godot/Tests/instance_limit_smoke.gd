@@ -88,6 +88,7 @@ func run() -> void:
 	frame(LIMIT)
 	check(alive() == 2, "the platform profile's limit goes first")
 	full_event_queue(bytes)
+	shared_model()
 	OS.remove_logger(log)
 	player.queue_free()
 	if failures == 0:
@@ -106,6 +107,27 @@ func full_event_queue(bytes: PackedByteArray) -> void:
 	frame(SHOTS)
 	check(player.is_playing() and alive() == SHOTS, "every shot spawned: %d of %d" % [alive(), SHOTS])
 	check(absf(player.get_effect_time() - before - 1.0 / 60.0) < 1e-9, "the time moved by the whole frame")
+
+
+# #394: a hundred shots show one model. It is there once, so it counts once against the 256 MiB of an effect, and not at
+# all when the last shot ended; two rounds.
+func shared_model() -> void:
+	const SHOTS := 100
+	const MEMORY := 256 * 1024 * 1024
+	check(player._play_package(FileAccess.get_file_as_bytes("res://SharedModel.lfxp")) == 0, "the weapon with a model plays")
+	frame(0)
+	check(player._test_procedural_bytes() == 0, "no shot, no memory")
+	for round in range(2):
+		frame(1)
+		var one: int = player._test_procedural_bytes()
+		check(one * SHOTS > MEMORY, "the shots would not fit with a model each: %d bytes a model" % one)
+		for index in range(3):
+			frame(33)
+		check(player.is_playing() and player._test_read_model_vertices().size() == SHOTS, "every shot shows its model")
+		check(player._test_procedural_bytes() == one, "the shared model counts once: %d" % player._test_procedural_bytes())
+		for index in range(30):
+			frame(0)
+		check(player.is_playing() and player._test_procedural_bytes() == 0, "the count is zero again after round %d" % round)
 
 
 func frame(shots: int) -> void:

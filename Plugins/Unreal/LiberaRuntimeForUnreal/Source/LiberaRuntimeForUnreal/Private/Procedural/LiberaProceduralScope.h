@@ -5,6 +5,7 @@
 namespace liberafx::procedural_adapter { enum class Blend : std::uint32_t; }
 class UTexture;
 class ULiberaSpawnableAsset;
+namespace liberafx::procedural_adapter { class RetainedBytes; }
 class UStaticMesh;
 class ULiberaSpawnableComponent;
 struct FLiberaProceduralDefinition;
@@ -35,6 +36,9 @@ public:
     FLiberaProceduralScope();
     ~FLiberaProceduralScope();
     bool Create(ULiberaSpawnableComponent& owner, const TSharedPtr<FLiberaProceduralDefinition>& definition, FString& error);
+    // #394: counts the resources of the scope in the memory of its effect; one that another scope holds too counts once.
+    void Acquire(liberafx::procedural_adapter::RetainedBytes& retained) const;
+    void Release(liberafx::procedural_adapter::RetainedBytes& retained) const;
     // points: the Point Sets of the scope, for the models that copy to them; such a model is empty until they have points.
     bool Update(const liberafx::procedural_adapter::Read& read, const liberafx::procedural_adapter::ReadPoints& points,
         double time, FString& error);

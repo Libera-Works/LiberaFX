@@ -23,6 +23,7 @@ using Id = ribbon_adapter::Id;
 using Input = procedural_adapter::Input;
 struct ResourceDefinition
 {
+    std::uint64_t bytes = 0;
     procedural_adapter::Definition native;
     procedural_adapter::Identity identity; // constant resources only, textures included
     std::array<std::string, 4> textures;
@@ -40,7 +41,6 @@ static auto findFile(const draw::ProceduralResource& resource, const Bindings& b
 struct Definition
 {
     std::map<std::string, ResourceDefinition> resources;
-    std::uint64_t bytes = 0;
 };
 // The procedural resources of a scope's render configuration, keyed by id text (sprites::idText).
 static auto prepare(const std::vector<std::uint8_t>& bytes, const Bindings& bindings, Definition& output) -> Result
@@ -61,6 +61,7 @@ static auto prepare(const std::vector<std::uint8_t>& bytes, const Bindings& bind
         auto item = ResourceDefinition{};
         item.native = resource.definition;
         item.identity = resource.identity;
+        item.bytes = draw::countedBytes(resource);
         item.file = findFile(resource, bindings);
         for (auto slot = 0u; slot < 4; ++slot)
         {
@@ -68,7 +69,6 @@ static auto prepare(const std::vector<std::uint8_t>& bytes, const Bindings& bind
         }
         output.resources.emplace(sprites::idText(resource.nodeId), std::move(item));
     }
-    output.bytes = description.proceduralBytes;
     return Result::Ok;
 }
 struct Resource
@@ -156,7 +156,11 @@ struct ProceduralPackageRenderer::Impl
     godot::Node3D* owner = nullptr;
     CoordinateBasis basis = CoordinateBasis::godot();
     godot::Ref<godot::ImageTexture> white;
-    std::uint64_t retained = 0;
+    procedural_adapter::RetainedBytes retained; // #394: of scopes, one that several of them share once
+    void release(const procedural_godot::Scope& scope)
+    {
+        for (const auto& [id, resource] : scope.resources) retained.release(resource.get());
+    }
     auto create(const procedural_godot::Definition& definition, const procedural_godot::Id& container,
         std::uint64_t instance, double time) -> Result;
 };
@@ -169,7 +173,7 @@ auto ProceduralPackageRenderer::Impl::create(const Definition& definition, const
     {
         return Result::Ok;
     }
-    if (!owner || retained + definition.bytes > 256 * 1024 * 1024)
+    if (!owner)
     {
         return Result::InsufficientWork;
     }
@@ -243,7 +247,13 @@ auto ProceduralPackageRenderer::Impl::create(const Definition& definition, const
             scope->resources.emplace(id, std::move(retainedResource));
         }
     }
-    retained += definition.bytes; scopes.push_back(std::move(scope));
+    for (const auto& [id, resource] : scope->resources) retained.acquire(resource.get(), definition.resources.at(id).bytes);
+    if (retained.total() > 256 * 1024 * 1024)
+    {
+        release(*scope);
+        return Result::InsufficientWork;
+    }
+    scopes.push_back(std::move(scope));
     return Result::Ok;
 }
 
@@ -304,7 +314,7 @@ auto ProceduralPackageRenderer::handleEvent(const SpawnableHostEvent& event) -> 
             if (((*scope)->container == id && (*scope)->instance == event.instanceId) ||
                 event.kind == SpawnableHostEventKind::ForceTerminated && event.instanceId == 0)
             {
-                impl_->retained -= (*scope)->definition->bytes;
+                impl_->release(**scope);
                 scope = impl_->scopes.erase(scope);
             }
             else
@@ -396,6 +406,7 @@ auto ProceduralPackageRenderer::update(SpawnableHost& host, double time) -> Resu
     }
     return Result::Ok;
 }
+auto ProceduralPackageRenderer::retainedBytes() const -> std::uint64_t { return impl_->retained.total(); }
 auto ProceduralPackageRenderer::hasResources() const -> bool
 {
     return !impl_->rootDefinition.resources.empty() || std::any_of(impl_->templates.begin(), impl_->templates.end(),

@@ -28,6 +28,12 @@ Dictionary LiberaFxEffect::_test_span_times()
     return out;
 }
 
+std::int64_t LiberaFxEffect::_test_procedural_bytes()
+{
+    const auto* procedural = playback_ && playback_->renderer ? playback_->renderer->testProcedural() : nullptr;
+    return procedural ? static_cast<std::int64_t>(procedural->retainedBytes()) : 0;
+}
+
 godot::Array LiberaFxEffect::_test_read_model_vertices()
 {
     auto out = godot::Array{};

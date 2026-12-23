@@ -319,6 +319,14 @@ bool FLiberaProceduralScope::Create(ULiberaSpawnableComponent& owner,
     Impl->Owner = &owner;
     return true;
 }
+void FLiberaProceduralScope::Acquire(liberafx::procedural_adapter::RetainedBytes& retained) const
+{
+    for (const auto& [id, resource] : Impl->Resources) retained.acquire(resource.get(), Impl->Definition->Resources.at(id).Bytes);
+}
+void FLiberaProceduralScope::Release(liberafx::procedural_adapter::RetainedBytes& retained) const
+{
+    for (const auto& [id, resource] : Impl->Resources) retained.release(resource.get());
+}
 bool FLiberaProceduralScope::Update(const liberafx::procedural_adapter::Read& read,
     const liberafx::procedural_adapter::ReadPoints& points, double time, FString& error)
 {

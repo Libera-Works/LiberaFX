@@ -186,6 +186,26 @@ static void contentSharing()
     first.reset(); LIBERAFX_CHECK(*second == 7);
     second.reset(); LIBERAFX_CHECK(!cache.find(key));
 }
+// #394: a resource that many instances of an effect show counts once; the count is zero when the last of them ended.
+static void retainedBytes()
+{
+    auto retained = liberafx::procedural_adapter::RetainedBytes{};
+    const auto shared = 0, own = 0;
+    for (auto round = 0; round < 2; ++round)
+    {
+        for (auto instance = 0; instance < 1000; ++instance) retained.acquire(&shared, 100);
+        retained.acquire(&own, 7);
+        LIBERAFX_CHECK(retained.total() == 107);
+        for (auto instance = 0; instance < 999; ++instance) retained.release(&shared);
+        LIBERAFX_CHECK(retained.total() == 107);
+        retained.release(&shared);
+        LIBERAFX_CHECK(retained.total() == 7);
+        retained.release(&own);
+        LIBERAFX_CHECK(retained.total() == 0);
+    }
+    retained.release(&own); // not held: nothing happens
+    LIBERAFX_CHECK(retained.total() == 0);
+}
 // #192: a resource with a model: connected inputs write into their step, a fixed model keeps no steps, and an old one says so.
 static void modelResources()
 {
@@ -443,8 +463,8 @@ int main()
 #if defined(_WIN32)
     _set_error_mode(_OUT_TO_STDERR);
 #endif
-    procedural_tests::shapesAndModifiers(); procedural_tests::modelResources(); procedural_tests::sweepAlongAPointSet();
-    procedural_tests::shapesAndModifiers(); procedural_tests::modelResources(); procedural_tests::modelsOfPointSets(); procedural_tests::animationAndIsolation();
+    procedural_tests::shapesAndModifiers(); procedural_tests::retainedBytes(); procedural_tests::modelResources(); procedural_tests::sweepAlongAPointSet();
+    procedural_tests::shapesAndModifiers(); procedural_tests::retainedBytes(); procedural_tests::modelResources(); procedural_tests::modelsOfPointSets(); procedural_tests::animationAndIsolation();
     procedural_tests::pivotsAndLimits(); procedural_tests::particleTextures();
     procedural_tests::solidifyClosesSeams(); procedural_tests::contentSharing();
     std::cout << "Procedural resource contracts passed\n";

@@ -311,6 +311,12 @@ struct ProceduralResource final {
     return resource.kind == ProceduralKind::Texture ? side * side * 8 : 0;
 }
 
+// What a resource adds to proceduralBytes.
+[[nodiscard]] inline auto countedBytes(const ProceduralResource& resource) noexcept -> std::uint64_t
+{
+    return resource.retainedBytes - textureBytes(resource);
+}
+
 struct RenderDescription final {
     std::string renderView = "Game";
     std::vector<std::int32_t> sortGroups; // Global Order per Sort Group

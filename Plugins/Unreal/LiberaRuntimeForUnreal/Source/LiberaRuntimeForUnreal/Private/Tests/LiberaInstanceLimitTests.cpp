@@ -204,4 +204,66 @@ bool FLiberaFullEventQueueTest::RunTest(const FString&)
     return true;
 }
 
+// #394: a hundred shots show one model. It is there once, so it counts once against the 256 MiB of an effect, and not at
+// all when the last shot ended; two rounds.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaSharedModelMemoryTest,
+    "Libera.Runtime.Spawnable.SharedModelMemory",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaSharedModelMemoryTest::RunTest(const FString&)
+{
+    constexpr auto kShots = 100;
+    constexpr auto kDelta = 1.0f / 60.0f;
+    auto fixture = FString{};
+    auto packageBytes = TArray<uint8>{};
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaInstanceLimitFixture="), fixture) ||
+        !FFileHelper::LoadFileToArray(packageBytes, *(FPaths::GetPath(fixture) / TEXT("SharedModel.lfxp"))))
+    {
+        AddError(TEXT("Supply -LiberaInstanceLimitFixture=<compiler-produced InstanceLimit.lfxp> with its sibling SharedModel.lfxp."));
+        return false;
+    }
+    auto asset = NewObject<ULiberaSpawnableAsset>();
+    if (!TestEqual(TEXT("The package is accepted"), asset->SetPackageBytes(packageBytes), ELiberaRuntimeResult::Ok)) return false;
+    auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false)
+        .CreatePhysicsScene(false).CreateNavigation(false).CreateAISystem(false)
+        .ShouldSimulatePhysics(false).SetTransactional(false);
+    auto world = UWorld::CreateWorld(EWorldType::Game, false, FName(TEXT("LiberaSharedModelWorld")),
+        nullptr, true, ERHIFeatureLevel::Num, &init);
+    if (!TestNotNull(TEXT("World"), world)) return false;
+    auto actor = world->SpawnActor<AActor>();
+    auto component = NewObject<ULiberaSpawnableComponent>(actor);
+    component->bAutoPlay = false;
+    component->Package = asset;
+    actor->AddInstanceComponent(component);
+    component->RegisterComponent();
+    const auto frame = [&](int32 shots)
+    {
+        for (auto shot = 0; shot < shots; ++shot)
+            TestTrue(TEXT("A shot is taken"), component->RenderHost()->fireGameSignal("fire") == liberafx::Result::Ok);
+        component->TickComponent(kDelta, LEVELTICK_All, nullptr);
+        FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, kDelta);
+    };
+    if (TestEqual(TEXT("The weapon plays"), component->Play(), ELiberaRuntimeResult::Ok))
+    {
+        frame(0);
+        const auto before = component->GetRetainedRenderBytes();
+        for (auto round = 0; round < 2 && component->bIsPlaying; ++round)
+        {
+            frame(1);
+            const auto one = component->GetRetainedRenderBytes() - before;
+            TestTrue(TEXT("The shots would not fit with a model each"), one * kShots > 256ull * 1024 * 1024);
+            for (auto index = 0; index < 3 && component->bIsPlaying; ++index) frame(33);
+            TestTrue(TEXT("The effect plays on"), component->bIsPlaying && component->LastResult == ELiberaRuntimeResult::Ok);
+            TestEqual(TEXT("Every shot is drawn"), component->GetRenderObjectCount(), kShots);
+            TestEqual(TEXT("The shared model counts once"), component->GetRetainedRenderBytes() - before, one);
+            for (auto index = 0; index < 30 && component->bIsPlaying; ++index) frame(0);
+            TestEqual(TEXT("Every shot ended"), component->GetRenderObjectCount(), 0);
+            TestEqual(TEXT("Nothing is counted any more"), component->GetRetainedRenderBytes(), before);
+        }
+    }
+    component->Stop();
+    world->DestroyWorld(false);
+    return true;
+}
+
 #endif

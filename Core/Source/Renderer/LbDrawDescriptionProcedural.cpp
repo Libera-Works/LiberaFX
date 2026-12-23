@@ -267,7 +267,7 @@ auto detail::procedural(Reader& reader, const json::Value& root, RenderDescripti
         if (!resource(reader, list.at(index), where, item)) return false;
         if (!byNode.emplace(item.nodeId, out.procedural.size()).second)
             return reader.fail(where + ".nodeId", "two resources have the same node id");
-        out.proceduralBytes += item.retainedBytes - textureBytes(item);
+        out.proceduralBytes += countedBytes(item);
         if (out.proceduralBytes > kLbMaxProceduralBytes)
             return reader.fail(where, "procedural models and programs exceed 64 MiB", Result::InsufficientWork);
         waiting += item.definition.pointSets.empty() ? 0 : 1;

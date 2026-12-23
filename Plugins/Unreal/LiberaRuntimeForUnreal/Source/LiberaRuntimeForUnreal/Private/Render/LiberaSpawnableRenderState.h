@@ -45,6 +45,7 @@ public:
     ELiberaRuntimeResult FailureResult() const;
     void UpdateOwnerPresentation();
     int32 DrawCount() const;
+    uint64 RetainedBytes() const; // #394: the graphics memory of the live instances, against their limit
     void GetNativeRenderSubmissionStats(int32& logicalRenderObjects, int32& nativePrimitives,
         int32& opaqueBatches, int32& cpuParticleBatches, int32& liveCpuParticles,
         int32& allocatedInstanceCapacity, uint64& submittedBytes) const;

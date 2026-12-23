@@ -19,8 +19,9 @@ namespace LiberaFx.Unity.Editor
             {
                 VerifyInstanceLimit();
                 VerifyFullEventQueue();
+                VerifySharedModel();
                 File.WriteAllText(Path.Combine(ProjectRoot, resultFile),
-                    "PASS: spawns over the limit left out and counted; one warning; new instances when there is room; no frame lost with a full event queue\n");
+                    "PASS: spawns over the limit left out and counted; one warning; new instances when there is room; no frame lost with a full event queue; a hundred instances share one model\n");
                 Debug.Log("PASS source-batch instance limit acceptance.");
             }
             catch (Exception error)
@@ -78,6 +79,47 @@ namespace LiberaFx.Unity.Editor
                 Require(component.PreviewHost.GetTimeSnapshot(out var clock) == NativeResult.Ok &&
                     Math.Abs(clock.realTime - 3 * delta) < 1e-9 && Math.Abs(component.EffectTime - 3 * delta) < 1e-9,
                     "The time must move by the whole frame: " + clock.realTime);
+            }
+            finally
+            {
+                if (component) component.Stop();
+                if (owner) { owner.SetActive(false); Object.DestroyImmediate(owner); }
+                Object.DestroyImmediate(package);
+                Object.DestroyImmediate(bindings);
+            }
+        }
+
+        // #394: a hundred shots show one model. It is there once, so it counts once against the 128 MiB of an effect; two rounds.
+        private static void VerifySharedModel()
+        {
+            const int shots = 100;
+            var fixture = Path.Combine(Path.GetDirectoryName(Environment.GetEnvironmentVariable("LIBERAFX_INSTANCE_LIMIT_FIXTURE")), "SharedModel.lfxp");
+            var owner = new GameObject("Shared model owner");
+            owner.SetActive(false);
+            var package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
+            var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+            LiberaFxEffect component = null;
+            try
+            {
+                package.SetPackageBytes(File.ReadAllBytes(fixture));
+                component = owner.AddComponent<LiberaFxEffect>();
+                Require(component.ConfigureForSession(package, bindings, true) == NativeResult.Ok, "Could not configure the weapon with a model.");
+                owner.SetActive(true);
+                Require(component.Play() == NativeResult.Ok, "The weapon with a model failed to play: " + component.LastError);
+                var time = 0.0;
+                void Frame(int count)
+                {
+                    for (var shot = 0; shot < count; ++shot)
+                        Require(component.SendSignal("fire") == NativeResult.Ok, "A shot was refused.");
+                    time += 1.0 / 60;
+                    var result = component.AdvancePreview(time);
+                    Require(result == NativeResult.Ok, "The shots must share their model, got " + result + ": " + component.LastError);
+                }
+                for (var round = 0; round < 2; ++round)
+                {
+                    for (var frame = 0; frame < 4; ++frame) Frame(shots / 4);
+                    for (var frame = 0; frame < 30; ++frame) Frame(0);
+                }
             }
             finally
             {

@@ -23,6 +23,7 @@ void Prepare(const liberafx::draw::RenderDescription& description, TSharedPtr<FL
         auto item = FLiberaProceduralResourceDefinition{};
         item.Native = resource.definition;
         item.Identity = resource.identity;
+        item.Bytes = liberafx::draw::countedBytes(resource);
         for (auto slot = 0; slot < 4; ++slot)
         {
             if (resource.textures[slot]) item.Textures[slot] = IdText(*resource.textures[slot]);
