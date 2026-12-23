@@ -5,6 +5,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -46,6 +47,16 @@ def listed(root: Path) -> set[str]:
 def git(repository: Path, *arguments: str) -> str:
     return subprocess.run(['git', '-C', str(repository), '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'core.autocrlf=false', *arguments],
                           capture_output=True, text=True, check=True).stdout.strip()
+
+
+def godot_scripts() -> None:
+    """One script that is not in the copy-ready addon keeps Godot from loading every script that needs it (#381)."""
+    items = packaging.COPY_READY['Godot'].items
+    for item in items:
+        if item.endswith('.gd'):
+            text = (paths.REPOSITORY / 'Plugins/Godot' / item).read_text(encoding='utf-8')
+            for needed in re.findall(r'"(liberafx_\w+\.gd)"', text):
+                check(needed in items or needed.endswith('_test.gd'), f'The copy-ready Godot addon misses {needed}, which {item} loads.')
 
 
 def make_repository(root: Path) -> Path:
@@ -384,6 +395,7 @@ def main() -> int:
         work = Path(name).resolve()
         (work / 'out').mkdir()
         with contextlib.redirect_stdout(io.StringIO()):
+            godot_scripts()
             repository = make_repository(work / 'repository')
             export(repository, work / 'out')
             libraries(work)
