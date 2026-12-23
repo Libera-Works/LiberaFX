@@ -654,7 +654,7 @@ Finish and Finish(seconds) in Core, the C ABI and the engines, the longest lifet
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Engine | Unreal | `Libera.Runtime.Clips` (smoke), `Libera.Runtime.SequencerTrack` |
+| Engine | Unreal | `Libera.Runtime.Clips` (smoke), `Libera.Runtime.ClipFrame`, `Libera.Runtime.SequencerTrack` |
 | Engine | Godot | `clip_smoke` (smoke) |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaClipVerification.Run` (smoke) |
 
