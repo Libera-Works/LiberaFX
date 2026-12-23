@@ -532,6 +532,22 @@ namespace LiberaFx.Unity.Editor
             AssetDatabase.DeleteAsset(LibraryFolder);
             Require(!Ok(effect.Play()) && errors.Count == 1 && errors[0].Contains("cannot be loaded"), "A broken library reference: " + effect.LastError);
             Is(LiberaFxEffectState.Failed, "After it");
+
+            // Another effect, given while this one waits, plays with its own seed and not with the one that this one waited with.
+            var shared = (byte[])bytes.Clone();
+            shared[21] |= 0x80;
+            shared[22] |= 2; // the seed comes from the game, as in LiberaGlobalsVerification
+            effect.Package = Asset(shared);
+            Require(Ok(effect.Play()), "Wait with a seed of the game: " + effect.LastError);
+            Is(LiberaFxEffectState.Loading, "Its library is not bound");
+            var waited = effect.InstanceSeed;
+            Set(effect, "engineBindings", null);
+            effect.Package = Asset(gameIo);
+            for (var frame = 0; frame < 2; ++frame) yield return null;
+            Require(effect.IsPlaying, "The other effect plays: " + effect.State + " " + effect.LastError);
+            var played = effect.InstanceSeed;
+            Require(Ok(effect.Restart()) && waited != 0 && played != waited && played == effect.InstanceSeed,
+                $"Its own seed is {effect.InstanceSeed}; it played with {played}, and the one before waited with {waited}.");
         }
 
         static LiberaFxEffectAsset Asset(byte[] bytes)

@@ -172,6 +172,7 @@ namespace LiberaFx.Unity
             var next = StartPackage;
             if (!waitingForLibraries || next == waitedPackage && next && !next.HasSoftLibraries(waitedSlots)) return;
             waitingForLibraries = false;
+            if (next != waitedPackage) ChooseSeed(); // the seed it waited with is the other effect's
             StartPlayback();
         }
 
