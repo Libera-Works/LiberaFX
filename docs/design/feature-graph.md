@@ -681,11 +681,11 @@ Finish and Finish(seconds) in Core, the C ABI and the engines, the longest lifet
 
 #### Effects without graphics (`no-graphics`)
 
-#390: on a server without graphics (Unity -nographics, Godot --headless, Unreal -nullrhi) an effect plays on and sends its Signals at the same steps; in Unity and Godot it prepares nothing to draw and skips its GPU particles and fluids, with one warning for the values that would come back from them.
+#390: on a server without graphics (Unity -nographics, Godot --headless, Unreal -nullrhi) an effect plays on and sends its Signals at the same steps; it prepares nothing to draw and skips its GPU particles and fluids, with one warning for the values that would come back from them.
 
 - Depends on: `game-api`
 - Used by: nothing
-- Files: `Core/Source/Host/LbSpawnableHostGraphics.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostGraphics.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaNoGraphicsTests.cpp`, `Plugins/Unity/Runtime/Host/LiberaFxGraphics.cs`, `Plugins/Godot/src/Host/LiberaFxGodotGraphics.h`, `Plugins/Godot/Tests/no_graphics_smoke.gd`, `Plugins/Godot/Tests/no_graphics_drawn_smoke.gd`, `Plugins/Unity/Editor/Tests/Host/LiberaNoGraphicsVerification.cs`
+- Files: `Core/Source/Host/LbSpawnableHostGraphics.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostGraphics.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaNoGraphicsTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaGraphics.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaGraphics.cpp`, `Plugins/Unity/Runtime/Host/LiberaFxGraphics.cs`, `Plugins/Godot/src/Host/LiberaFxGodotGraphics.h`, `Plugins/Godot/Tests/no_graphics_smoke.gd`, `Plugins/Godot/Tests/no_graphics_drawn_smoke.gd`, `Plugins/Unity/Editor/Tests/Host/LiberaNoGraphicsVerification.cs`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |

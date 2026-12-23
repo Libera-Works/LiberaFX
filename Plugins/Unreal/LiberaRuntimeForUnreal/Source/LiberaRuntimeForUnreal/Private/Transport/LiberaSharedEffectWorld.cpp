@@ -18,6 +18,7 @@
 #include "Transport/LiberaSceneDepthForCpu.h"
 #include "Transport/LiberaHandoffTimings.h"
 #include "Render/LiberaCpuSpriteBatches.h"
+#include "Render/LiberaGraphics.h"
 #include "Gpu/LiberaGpuEffectRuntime.h"
 #include "HAL/IConsoleManager.h"
 #include "Engine/Level.h"
@@ -481,6 +482,7 @@ void UpdateSceneDepth(UWorld *world, FState &state, std::size_t count)
     auto uses = false;
     for (auto i = std::size_t{}; i < count && !uses; ++i)
         uses = static_cast<const liberafx::SpawnableHost *>(state.Frames[i].host)->usesSceneDepth();
+    if (LiberaWithoutGraphics() && !state.bSceneDepthTestImage) return; // #390: no camera has a depth
     if (uses && !state.SceneDepth && world && world->Scene) state.SceneDepth = MakeUnique<FLiberaSceneDepthReadback>(world->Scene);
     if (state.SceneDepth) state.SceneDepth->SetEnabled(uses && !state.bSceneDepthTestImage);
     state.bSceneDepthReading = uses && state.SceneDepth && !state.bSceneDepthTestImage;

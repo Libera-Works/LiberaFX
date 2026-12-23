@@ -1,5 +1,6 @@
 #include "LiberaSpawnableRenderState.h"
 #include "LiberaSpawnableRenderStateImpl.h"
+#include "LiberaGraphics.h"
 
 bool FLiberaSpawnableRenderState::FImpl::SharedSpriteHostAllowed(const UWorld* world) const
 {
@@ -76,28 +77,30 @@ FLiberaSpawnableRenderState::~FLiberaSpawnableRenderState() = default;
 
 bool FLiberaSpawnableRenderState::Prepare(const liberafx::SpawnablePackage& package)
 {
+    const auto draws = !LiberaWithoutGraphics(); // #390: else the scopes come and go with the events, each without a draw
     if (!FMath::IsFinite(Impl->Owner.GpuSpawnPerSecond) || Impl->Owner.GpuSpawnPerSecond < 0)
         return Impl->Fail(TEXT("GPU spawn rate must be finite and nonnegative."));
     auto identities = TSet<FString>{};
     for (const auto& binding : Impl->Owner.AssetBindings)
     {
+        if (!draws) break; // a server build may have left the assets out
         if (binding.Identity.IsEmpty() || !binding.Asset || identities.Contains(binding.Identity))
             return Impl->Fail(TEXT("Invalid or duplicate engine asset binding."));
         identities.Add(binding.Identity);
     }
     if (package.templates.size() > 128) return Impl->Fail(TEXT("The engine adapter supports at most 128 templates."));
     auto root = MakeUnique<FDefinition>();
-    if (!Impl->ReadDraws(package.rootRenderConfiguration, *root) ||
+    if ((draws && !Impl->ReadDraws(package.rootRenderConfiguration, *root)) ||
         !Impl->ReadGpu(package.rootGpuContainersJson, package.rootGpuProgramsJson, package.rootRenderConfiguration, *root, FGuid{}))
         return false;
-    if ((!root->Gpu.IsEmpty() || !root->FluidPrograms.IsEmpty() || !root->Fluid3DPrograms.IsEmpty()) && package.autoDestroyWhenIdle &&
+    if (root->bGpuParts && package.autoDestroyWhenIdle &&
         !package.dynamicEmissionKeepAlive && !package.rootGpuLifetimeKnown) // #290
         return Impl->Fail(TEXT("GPU particles or a fluid at the effect root have no known longest lifetime, so the effect cannot end automatically when idle. Give them one, or turn that setting off and call Finish or Stop."));
     Impl->Definitions.Add(FGuid{}, MoveTemp(root));
     for (const auto& entry : package.templates)
     {
         auto definition = MakeUnique<FDefinition>();
-        if (!Impl->ReadDraws(entry.renderConfiguration, *definition) ||
+        if ((draws && !Impl->ReadDraws(entry.renderConfiguration, *definition)) ||
             !Impl->ReadGpu(entry.gpuContainersJson, entry.gpuProgramsJson, entry.renderConfiguration, *definition,
                 Guid(entry.containerId))) return false;
         auto id = Guid(entry.containerId);

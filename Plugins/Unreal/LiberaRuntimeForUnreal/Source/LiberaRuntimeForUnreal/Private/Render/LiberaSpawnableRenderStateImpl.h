@@ -422,6 +422,7 @@ struct FDefinition
     std::vector<liberafx::draw::Draw> DebugDraws;
     TArray<FCpuParticleDraw> CpuParticles;
     TArray<FRibbonDraw> Ribbons;
+    bool bGpuParts = false; // GPU particles or a fluid, also where they do not run (#390)
     TArray<TStrongObjectPtr<ULiberaGpuEffectAsset>> Gpu;
     TArray<FGuid> GpuNodeIds;
     TArray<FFluidProgram> FluidPrograms;

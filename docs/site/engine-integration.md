@@ -162,7 +162,8 @@ built each frame.
 
 ### A server without graphics {#no-graphics}
 
-A game server often runs without a picture: Unity with `-nographics`, Godot with `--headless`. An effect plays there too.
+A game server often runs without a picture: Unity with `-nographics`, Godot with `--headless`, Unreal Engine as a dedicated
+server or with `-nullrhi`. An effect plays there too.
 It draws nothing, but it goes on step by step, sends its Signals and ends as it does in the game.
 
 * **Nothing is prepared to be drawn.** No material, texture or mesh is looked up for drawing, so a server build may leave
@@ -173,8 +174,7 @@ It draws nothing, but it goes on step by step, sends its Signals and ends as it 
   from a Fluid Field, from a Particle Field of GPU particles, from a Point Set of GPU particles and from the Scene Depth. A
   Signal or an Output Property that depends on one of them sends 0 or "no hit". The log warns once for each effect: it names
   these values and the outputs of the effect.
-* **Unreal Engine:** without graphics (`-nullrhi`), effects with GPU particles, a fluid or a Procedural Material cannot play yet.
-  The state is Failed, and the error says why. A dedicated server build is not verified yet.
+* **Checked so far:** the editors with these options. Dedicated server builds are not verified yet in any engine.
 
 For a hit that decides the game, use what the server computes too: CPU particles with colliders, and Fields that do not come
 from a fluid or from GPU particles.

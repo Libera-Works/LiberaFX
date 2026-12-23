@@ -1,6 +1,7 @@
 #include "LiberaSpawnableComponent.h"
 #include "Transport/LiberaSharedEffectWorld.h"
 #include "Transport/LiberaHandoffTimings.h"
+#include "Render/LiberaGraphics.h"
 #include "Engine/AssetManager.h"
 #include "Engine/StreamableManager.h"
 #include "LiberaLibraryAsset.h"
@@ -317,6 +318,7 @@ auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
         if (set != liberafx::Result::NotReady) result = set;
     }
     if (result != liberafx::Result::Ok) return Report(ToLiberaResult(result));
+    LiberaWarnOfEmptyValues(*host, *Package);
     DeliveringHost = nullptr; // an event of the play before has nothing to read any more
     HeldHost.Reset();
     NativeHost.Reset(host.release());

@@ -3,6 +3,7 @@
 #include "LiberaSpriteMaterials.h"
 #include "LiberaProceduralMaterial.h"
 #include "LiberaProceduralScope.h"
+#include "LiberaGraphics.h"
 #include "Engine/StaticMesh.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
@@ -291,7 +292,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
     if (result != liberafx::Result::Ok)
         return Fail(TEXT("Invalid GPU payload: ") + Text(describeError.message),
             result == liberafx::Result::UnsupportedBinary ? ELiberaRuntimeResult::UnsupportedBinary : ELiberaRuntimeResult::InvalidValueType);
-    if ((!payload.programs.empty() || !payload.fluids2D.empty()) && GUsingNullRHI) return Fail(TEXT("GPU execution requires a real SM5 graphics device, not NullRHI."));
+    definition.bGpuParts = !payload.empty();
+    if (LiberaWithoutGraphics()) return true; // #390: only this part of the effect does not run
     for (auto& program : payload.programs)
     {
         const auto id = Guid(program.nodeId);
@@ -384,7 +386,6 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
         if (fluid.drawMatrix) definition.GpuDrawTransforms.Add(program.NodeId, Rows(*fluid.drawMatrix));
         definition.FluidPrograms.Add(MoveTemp(program));
     }
-    if (!payload.fluids3D.empty() && GUsingNullRHI) return Fail(TEXT("Fluid 3D requires a real SM5 graphics device, not NullRHI."));
     for (const auto& volume : payload.fluids3D)
     {
         auto program = FFluid3DProgram{};

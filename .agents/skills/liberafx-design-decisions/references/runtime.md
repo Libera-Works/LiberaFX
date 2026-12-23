@@ -97,3 +97,10 @@
   - **`Finish()` without a time (or with a negative one) keeps waiting for what is left; it is not Stop** (user, 2026-12-19). A ring of natural Destroys that spawn each other therefore goes on until `Finish(seconds)` or Stop. A group with an Owner Destroy does not hold the automatic end, even when its Destroy is wired. Both were asked and stay as they are: `docs/design/game-api.md` §6.6.
   - **An effect waits until its end, then ends** (user, 2026-12-19): with End automatically when idle on, children of events (CPU and GPU) are born and waited for, then the effect ends. It does not begin to end while a running instance can still start something (its Destroy or output Signal is wired, and the group has no Owner Destroy), and takes the game's Signals until then. Rules: `docs/design/game-api.md` §6.6.
   - **Particles can read that Finish was called** (user, 2026-12-19): a node gives every CPU and GPU particle the same effect-wide values (is finishing, time since Finish, progress 0 to 1 over the time given), passed like the other per-frame values, not stored per particle.
+
+## Without graphics (#390, user 2026-12-23)
+
+- **An effect on a server without graphics plays on and sends its Signals.** It ends at the same step as in the game. Only its GPU particles and fluids do not run, and nothing is looked up or made to be drawn. Each engine decides this at one place and asks for the device once.
+- **Values that come back from the GPU stay empty, never wrong**: World Fields of GPU particles or Fluid 3D, Fluid Fields, Particle Fields and Point Sets of GPU particles, Scene Depth. Core writes the one warning that names them and the effect's outputs. *Why:* a server must not lose a hit that decides the game without a word.
+- **Accepted and refused alike**: a package that is refused with graphics for its lifetime is refused without them too.
+- **A new value that comes back from the GPU** goes into `SpawnableHost::noGraphicsWarning` (`Core/Source/Host/LbSpawnableHostGraphics.cpp`).
