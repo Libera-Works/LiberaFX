@@ -154,11 +154,21 @@ Vector2 LiberaFxViewPlace::sizeInMetres() const
     return get_viewport()->get_visible_rect().size * get_canvas_transform().affine_inverse().get_scale().abs() * metresPerPixel();
 }
 
+// A place in a Node2D has the size of the screen. The game hears `resized` at once: false when its handler freed the place.
+bool LiberaFxViewPlace::fillScreen()
+{
+    if (!fillScreen_) return true;
+    const auto visible = get_viewport()->get_visible_rect().size;
+    if (get_size() == visible) return true;
+    const auto self = static_cast<std::uint64_t>(get_instance_id());
+    set_size(visible);
+    return godot::ObjectDB::get_instance(self) != nullptr;
+}
+
 bool LiberaFxViewPlace::layOut(Layout& out)
 {
     const auto* screen = get_viewport();
     const auto visible = screen->get_visible_rect().size;
-    if (fillScreen_ && get_size() != visible) set_size(visible);
     const auto canvas = get_canvas_transform();
     const auto toPixels = get_viewport_transform(); // canvas, then the viewport's own stretch
     if (canvas.determinant() == 0 || toPixels.determinant() == 0) return false;
@@ -251,7 +261,9 @@ void LiberaFxViewPlace::show(const Layout& layout)
 void LiberaFxViewPlace::update()
 {
     auto layout = Layout{};
-    if (!is_visible_in_tree() || !somethingPlays() || !layOut(layout)) {
+    const auto shows = is_visible_in_tree() && somethingPlays();
+    if (shows && (!fillScreen() || !is_inside_tree())) return; // the handler freed it or took it away
+    if (!shows || !layOut(layout)) {
         sleep();
         return;
     }

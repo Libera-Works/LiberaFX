@@ -79,6 +79,7 @@ func run() -> void:
 		await neighbours()
 		await costs_nothing()
 		await sizes()
+		await handlers()
 		await effects_of_the_game()
 		await follows()
 		await follows_smoothly()
@@ -537,6 +538,57 @@ func sizes() -> void:
 	await settle()
 	check(filling.size == Vector2(640, 360), "size (0, 0) in a Node2D fills the screen: %s" % filling.size)
 	screen.free()
+
+
+# A place that fills the screen tells `resized` inside the frame of the effects: whatever the game does there, the frame goes on.
+func handlers() -> void:
+	for step in ["_process", "_advance_together"]:
+		for way in ["stop", "restart", "free", "free the place", "take the place away", "add a place"]:
+			var what := "%s in resized, %s" % [way, step]
+			var screen := screen_of(Vector2i(640, 360))
+			var level := Node2D.new()
+			screen.add_child(level)
+			var place: Variant = add_place(level, "Hud")
+			var next: Variant = add_place(level, "Hud")
+			var effects := [add_effect(place, "render-view-game"), add_effect(next, "render-view-game"), add_effect(next, "render-view-game")]
+			await settle()
+			for effect in effects:
+				effect.set_process(step == "_process")
+			var heard := [0]
+			place.resized.connect(func() -> void:
+				heard[0] += 1
+				act(way, level, place, next, effects[1]))
+			screen.size = Vector2i(800, 450)
+			if step == "_process":
+				await process_frame
+				await process_frame
+			else:
+				check(effects[0]._advance_together([effects[1], effects[2]], DT) == 0, what + ": the step succeeds")
+			await settle()
+			check(heard[0] == 1, "%s: the handler ran %d times" % [what, heard[0]])
+			check(is_instance_valid(effects[0]) and effects[0].is_playing() == (way != "take the place away"), what + ": the effect of the place goes on")
+			check(is_instance_valid(effects[1]) == not way in ["free", "free the place"], what + ": only what the game freed is gone")
+			if way == "stop":
+				check(not effects[1].is_playing() and effects[2].is_playing(), what + ": only the stopped effect stops")
+			if way == "take the place away":
+				place.free()
+			screen.free()
+
+
+func act(way: String, level: Node2D, place: Variant, next: Variant, effect: Variant) -> void:
+	match way:
+		"stop":
+			effect.stop()
+		"restart":
+			effect.restart()
+		"free":
+			effect.free()
+		"free the place":
+			next.free()
+		"take the place away":
+			level.remove_child(place)
+		"add a place":
+			add_effect(add_place(level, "Hud"), "render-view-game")
 
 
 # Points of the place, seen by its camera, against where the canvas has them: the exact check, without pixels.

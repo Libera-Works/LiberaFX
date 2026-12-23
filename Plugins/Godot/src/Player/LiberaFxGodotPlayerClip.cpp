@@ -68,8 +68,16 @@ void LiberaFxEffect::set_active(bool on)
 {
     if (wrongThread("set_active") || on == active_) return;
     // In the editor an animation only shows its value here: scrubbing plays nothing (docs/design/clips.md).
-    if (!is_inside_tree() || godot::Engine::get_singleton()->is_editor_hint()) {
+    if (godot::Engine::get_singleton()->is_editor_hint()) {
         active_ = on;
+        return;
+    }
+    if (!is_inside_tree()) {
+        // Taken out for a moment (_exit_tree), the range still plays, and ends here. Another one begins when the node is in a
+        // tree: the first time with _ready, later with NOTIFICATION_POST_ENTER_TREE.
+        if (!on && !clipWaits_ && outOfTree_) return endClip(CLIP_END_UNKNOWN);
+        active_ = on;
+        clipWaits_ = on && is_node_ready();
         return;
     }
     if (on) beginClip();
@@ -189,7 +197,7 @@ void LiberaFxEffect::endClipWithoutPlayer(std::int64_t serial)
 // The node leaves: at once when it is being freed, otherwise when it does not come back (stopUnlessBack).
 void LiberaFxEffect::clipOwnerLeaves(bool forGood)
 {
-    if (active_ && !godot::Engine::get_singleton()->is_editor_hint() && (forGood || leavesForGood(this))) endClip(CLIP_END_OWNER_GONE);
+    if (active_ && !clipWaits_ && !godot::Engine::get_singleton()->is_editor_hint() && (forGood || leavesForGood(this))) endClip(CLIP_END_OWNER_GONE);
 }
 
 void LiberaFxEffect::endClip(ClipEnd reason)

@@ -758,6 +758,7 @@ private:
     Clip clip_;
     std::uint64_t clipSerial_ = 0;
     bool active_ = false, toldClipPlayer_ = false;
+    bool clipWaits_ = false; // active was set to true outside the tree: the range begins when the node comes back
     Dictionary bindingMaps_[3]; // by host::EngineAssetKind
     // The bindings the last play() took from the package and the maps: replaced by the next one.
     std::set<std::pair<host::EngineAssetKind, std::string>> packageBindings_;

@@ -110,6 +110,9 @@ void LiberaSharedEffectWorld::_process(double)
         return;
     }
     pending_.swap(ready_);
+    // #125: a place that wakes this frame draws, and counts as a camera, from this frame on. Before the hosts are collected: a
+    // place takes the screen's size, and a handler of `resized` may stop, restart or free any effect.
+    LiberaFxViewPlace::updateAll();
     queuePass_ = ++nextQueuePass_;
     auto count = std::size_t{};
     for (auto entry = std::size_t{}; entry < ready_.size(); ++entry) {
@@ -130,7 +133,6 @@ void LiberaSharedEffectWorld::_process(double)
         }
     }
     auto* firstPlayer = ready_.empty() ? nullptr : godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(ready_[0].player));
-    LiberaFxViewPlace::updateAll(); // #125: a place that wakes this frame draws, and counts as a camera, from this frame on
     updateSceneDepth(frames_.data(), count, firstPlayer && firstPlayer->is_inside_tree()
         ? LiberaFxViewPlace::gameViewport(firstPlayer->get_viewport()) : nullptr);
     if (beforeBudget(firstPlayer)) // #233
@@ -189,7 +191,14 @@ int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaFxEffect*>& pla
     auto frames = std::vector<EffectFrame>{};
     auto alone = std::vector<uint64_t>{};
     entries.reserve(players.size()); frames.reserve(players.size());
-    for (auto* player : players) {
+    auto ids = std::vector<std::pair<uint64_t, bool>>{}; // and whether it plays
+    for (const auto* player : players) ids.emplace_back(static_cast<uint64_t>(player->get_instance_id()), player->is_playing());
+    LiberaFxViewPlace::updateAll(); // #125, as in _process; its handlers may stop or free any of the players
+    auto* firstPlayer = static_cast<LiberaFxEffect*>(nullptr);
+    for (const auto& [id, played] : ids) {
+        auto* player = godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(id));
+        if (!player || (played && !player->is_playing())) continue; // no error of the caller
+        if (!firstPlayer) firstPlayer = player;
         auto entry = Entry{static_cast<uint64_t>(player->get_instance_id())};
         auto input = Result::Ok;
         auto* host = player->begin_shared_step(delta, entry.generation, entry.revision, entry.time, input);
@@ -205,10 +214,9 @@ int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaFxEffect*>& pla
         frames.push_back({host, entry.time, delta});
         entries.push_back(entry);
     }
-    LiberaFxViewPlace::updateAll(); // #125, as in _process
-    updateSceneDepth(frames.data(), frames.size(), players.empty() || !players[0]->is_inside_tree() ? nullptr
-        : LiberaFxViewPlace::gameViewport(players[0]->get_viewport()));
-    if (beforeBudget(players.empty() ? nullptr : players[0])) // #233
+    updateSceneDepth(frames.data(), frames.size(), !firstPlayer || !firstPlayer->is_inside_tree() ? nullptr
+        : LiberaFxViewPlace::gameViewport(firstPlayer->get_viewport()));
+    if (beforeBudget(firstPlayer)) // #233
         for (const auto& entry : entries)
             if (auto* player = godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(entry.player)))
                 frames[entry.frame].scene = sceneOf(*player);

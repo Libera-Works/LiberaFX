@@ -129,6 +129,7 @@ LiberaFxEffect* LiberaFxViewPlace::addEffect(const godot::Ref<godot::Resource>& 
         if (const auto why = refusal(view_); !why.is_empty()) fail(String(names::kLbAddEffect) + ": " + why);
         return nullptr;
     }
+    if (is_inside_tree() && !fillScreen()) return nullptr;
     auto* effect = memnew(LiberaFxEffect);
     effect->set_package(package);
     auto layout = Layout{};
@@ -300,7 +301,13 @@ void LiberaFxViewPlace::tellSize()
 
 void LiberaFxViewPlace::updateAll()
 {
-    for (auto* place : manager().places) place->update();
+    // By id: a place takes the screen's size in update, and a handler of `resized` may add, free or take away places.
+    auto ids = std::vector<std::uint64_t>{};
+    for (const auto* place : manager().places) ids.push_back(static_cast<std::uint64_t>(place->get_instance_id()));
+    for (const auto id : ids) {
+        auto* place = Object::cast_to<LiberaFxViewPlace>(godot::ObjectDB::get_instance(id));
+        if (place && std::find(manager().places.begin(), manager().places.end(), place) != manager().places.end()) place->update();
+    }
 }
 
 std::uint64_t LiberaFxViewPlace::cameraWith(const godot::Node3D& effect)

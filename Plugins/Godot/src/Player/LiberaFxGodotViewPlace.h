@@ -79,6 +79,7 @@ private:
     void takeStage();
     void update();
     void sleep();
+    bool fillScreen();
     bool layOut(Layout& out);
     void show(const Layout& layout);
     bool somethingPlays();

@@ -72,6 +72,7 @@ void LiberaFxEffect::stopUnlessBack(bool last)
 
 void LiberaFxEffect::_notification(int what)
 {
+    if (what == NOTIFICATION_POST_ENTER_TREE && std::exchange(clipWaits_, false) && active_) beginClip();
     // Freed: everything goes while this node and its render nodes still exist.
     if (what != NOTIFICATION_PREDELETE) return;
     clipOwnerLeaves(true);

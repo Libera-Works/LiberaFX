@@ -74,6 +74,7 @@ func run() -> void:
 	await row("the player moves to another parent", func(): player.reparent(root), [REACHED_END], 1.0)
 	await row("without clip_player", func(): pass, [UNKNOWN], 0.0, "swing", false)
 	await owner_gone()
+	await off_outside()
 	await loops()
 	await handled()
 	await again()
@@ -154,6 +155,45 @@ func owner_gone() -> void:
 	check(ends.is_empty() and effect.active, "reparent goes on")
 	effect.reparent(scene)
 	await clear()
+
+
+# active changes between remove_child and add_child in one frame: false ends the range, true after it begins another.
+func off_outside() -> void:
+	for again in [false, true]:
+		var what := "active off%s outside the tree" % (" and on" if again else "")
+		build()
+		player.play("swing")
+		for index in 12:
+			await frame()
+		check(ends.is_empty() and begins == 1, what + ": in the range")
+		scene.remove_child(effect)
+		effect.active = false
+		check(ends.size() == 1 and ends[0][0] == UNKNOWN and signals == ends, "%s ends the range at once: %s, %s" % [what, ends, signals])
+		if again:
+			effect.active = true
+		scene.add_child(effect)
+		for index in 3:
+			await frame()
+		check(effect.active == again and effect.get_state() == (PLAYING if again else ENDING) and begins == (2 if again else 1),
+			"%s: state %d, begun %d times" % [what, effect.get_state(), begins])
+		effect.active = false
+		effect.active = true
+		check(player.get_signal_connection_list("mixer_applied").size() == 1, what + ": it listens to the player once")
+		await clear()
+	build() # before its first time in a tree nothing has begun, so nothing ends
+	scene.remove_child(effect)
+	effect.active = false
+	effect.free()
+	effect = ClassDB.instantiate("LiberaFxEffect")
+	effect.clip_ended.connect(func(_reason: int, _progress: float) -> void: fail_first())
+	effect.active = true
+	effect.active = false
+	effect.free()
+	await clear()
+
+
+func fail_first() -> void:
+	check(false, "a range that never began does not end")
 
 
 # A range that is shorter than the loop ends in each round; one without an end goes on through the seam.
