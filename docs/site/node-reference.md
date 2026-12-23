@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 486 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 487 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -65,7 +65,7 @@ This reference covers 486 built-in authoring definitions. Some typed variants ar
   - [Flow (3)](#family-group-flow)
   - [Noise (4)](#family-group-noise)
   - [Point Attributes (3)](#family-group-point-attributes)
-  - [Point Sets (14)](#family-group-point-sets)
+  - [Point Sets (15)](#family-group-point-sets)
   - [Post Process (1)](#family-group-post-process)
   - [Preview (1)](#family-group-preview)
   - [Procedural (74)](#family-group-procedural)
@@ -4680,6 +4680,23 @@ This reference covers 486 built-in authoring definitions. Some typed variants ar
   - Library Point Set `libraryOutput` (`string`): `""`
   - Load `libraryLoad` (`string`): `"hard"`
   - Slot `slot` (`string`): `"Points"`
+
+<span id="node-pointsetfile"></span>
+#### Point File
+
+`PointSetFile` — The points of an OBJ or PLY file: a model, or a cloud from a scanner. The editor reads the file once and keeps the points in the project, so neither the game nor another PC needs the file. A model keeps its faces, so Surface spreads particles over them by area; a cloud has points only. Position, Normal, UV0 and Color come from the file. Neither format says which way is up or how long one unit is: check Up, Front and Metres for one unit. A change of a setting reads the file again. Example: Point File "statue.ply" → Point Set Output "Statue", then emit dust from Statue.
+
+- **Inputs:** Implicit definition port: `Model`
+- **Outputs:** Points `points`: `Model`
+- **Usable in:** Attribute
+- **Settings and defaults:**
+  - File `file` (`string`): `""`
+  - Up in the file `up` (`string`): `"+y"`
+  - Front in the file `front` (`string`): `"+z"`
+  - Metres for one unit `metresPerUnit` (`float`): `1.0`
+  - Mirror left and right `mirror` (`bool`): `false`
+  - Origin `origin` (`string`): `"file"`
+  - Most points (cloud) `mostPoints` (`int`): `100000`
 
 <span id="node-pointsetoutput"></span>
 #### Point Set Output

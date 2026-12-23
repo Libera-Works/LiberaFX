@@ -1,6 +1,6 @@
 # Points from files (#115)
 
-Status: stage 1 is built, 2026-12-23. Stages are in section 9; section 10 has the questions for the user.
+Status: stage 1 is built, 2026-12-23, and the reader of glTF that stage 3 and baked animation (#351) share. Stages are in section 9; section 10 has the questions for the user.
 Builds on [Point Sets](point-sets-attributes.md), [baked data](bake.md), [units](units.md) and [shapes](shape-attribute.md).
 
 ## In short
@@ -158,6 +158,7 @@ A reader never crashes, hangs or takes memory because a file says so.
 
 - **Readers** in `Editor/Services/PointSets/Files`: bytes in, a plain table in the file's own axes out. No graph, no UI. The converter
   compiles them too. A face with more than three corners becomes a fan, so a hollow one is filled wrongly; tools can write triangles.
+- **glTF** has one reader in `Editor/Services/Files/Gltf`, which knows no effects: buffers, accessors, nodes, meshes. Points are made from it here, animation in #351.
 - **One conversion** from that table to baked points: axes, unit, origin, thinning, normals. One place for every format.
 - **The table of Point Sets** gets no branch of its own: a card whose points the converter knows is behind one interface that #116 adds, with
   text as the first card and the point file as the second. #116 also adds the named columns to the baked form, the package and Core.

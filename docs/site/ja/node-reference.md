@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 486 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 487 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -65,7 +65,7 @@ title: 標準ノード図鑑
   - [Flow (3)](#family-group-flow)
   - [ノイズ (4)](#family-group-noise)
   - [Point Attributes (3)](#family-group-point-attributes)
-  - [Point Set (14)](#family-group-point-sets)
+  - [Point Set (15)](#family-group-point-sets)
   - [ポストプロセス (1)](#family-group-post-process)
   - [プレビュー (1)](#family-group-preview)
   - [プロシージャル (74)](#family-group-procedural)
@@ -4680,6 +4680,23 @@ title: 標準ノード図鑑
   - ライブラリの Point Set `libraryOutput` (`string`): `""`
   - 読み込み `libraryLoad` (`string`): `"hard"`
   - スロット `slot` (`string`): `"Points"`
+
+<span id="node-pointsetfile"></span>
+#### Point File
+
+`PointSetFile` — OBJ または PLY ファイルの点です。モデルにも、スキャンした点群にも使えます。エディタがファイルを一度読み、点をプロジェクトの中に保存します。ゲームにも別の PC にも元のファイルは要りません。モデルは面も持つので、Surface を使うと粒が面積に応じて広がります。点群は点だけです。Position、Normal、UV0、Color をファイルから読みます。どちらの形式も、上の向きと 1 単位の長さを書いていません。ファイルの上、ファイルの正面、1 単位のメートルを確かめてください。設定を変えるとファイルを読み直します。例: Point File「statue.ply」→ Point Set Output「Statue」として、Statue からほこりを出します。
+
+- **入力:** 定義上の既定ピン: `Model`
+- **出力:** 点 `points`: `Model`
+- **使える場所:** Attribute
+- **設定と既定値:**
+  - ファイル `file` (`string`): `""`
+  - ファイルの上 `up` (`string`): `"+y"`
+  - ファイルの正面 `front` (`string`): `"+z"`
+  - 1 単位のメートル `metresPerUnit` (`float`): `1.0`
+  - 左右を反転 `mirror` (`bool`): `false`
+  - 原点 `origin` (`string`): `"file"`
+  - 点の上限（点群） `mostPoints` (`int`): `100000`
 
 <span id="node-pointsetoutput"></span>
 #### Point Set Output

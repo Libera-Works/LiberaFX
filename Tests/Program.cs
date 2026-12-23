@@ -723,6 +723,11 @@ internal static class Program
             LiberaFx.Tests.PointSetGpuTests.Run();
             return;
         }
+        if (args is ["--gltf-file"])
+        {
+            LiberaFx.Tests.GltfFileTests.Run();
+            return;
+        }
         if (args is ["--point-files"] or ["--point-files", _])
         {
             InitializeIsolatedUi();
