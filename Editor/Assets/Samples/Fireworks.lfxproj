@@ -9,11 +9,11 @@
   "PreviewMotion": null,
   "Nodes": [
     {
-      "Id": "c36f0c61-0793-4cc5-815e-a65c54354430",
-      "Name": "Launch once",
+      "Id": "0e285cd7-5d66-404b-b8c0-947892b0acf2",
+      "Name": "Ignite",
       "Kind": "OnStart",
       "X": 0,
-      "Y": 0,
+      "Y": 41,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [],
@@ -23,11 +23,45 @@
       "SignalKeys": null
     },
     {
+      "Id": "2fa93972-a64a-4ae4-bcd8-62ec4242e75e",
+      "Name": "Split the cue",
+      "Kind": "Sequence",
+      "X": 330,
+      "Y": 41,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": [],
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "ff4678dd-efa1-4b5d-a172-abb20ce0c4bf",
+      "Name": "Wait 0.7 seconds",
+      "Kind": "Delay",
+      "X": 660,
+      "Y": 0,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": [
+        {
+          "Id": "seconds",
+          "Type": "float",
+          "Value": 0.7
+        }
+      ],
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
       "Id": "69a72536-de53-4083-9bb4-ec4a1d2d2984",
       "Name": "Launch",
       "Kind": "SpawnableGroup",
-      "X": 330,
-      "Y": 57,
+      "X": 1030,
+      "Y": 106,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -4098,7 +4132,7 @@
                                 "Curve": {
                                   "Keys": [
                                     {
-                                      "Id": "94cbcb70-9e37-5082-f265-4e3b3bfa2682",
+                                      "Id": "ab0ae5f1-7691-27da-2d53-b0699fecd822",
                                       "TimeSeconds": 0,
                                       "Value": 1,
                                       "InSlope": 0,
@@ -4106,7 +4140,7 @@
                                       "Interpolation": "Linear"
                                     },
                                     {
-                                      "Id": "d77db185-6082-eb85-cc07-f6ebfa00b273",
+                                      "Id": "5e9f6225-8917-79e3-7b08-098150e92c7e",
                                       "TimeSeconds": 0.9,
                                       "Value": 1,
                                       "InSlope": 0,
@@ -4114,7 +4148,7 @@
                                       "Interpolation": "Linear"
                                     },
                                     {
-                                      "Id": "a535b7f5-dba9-bc0d-c2be-421d43769ac1",
+                                      "Id": "c04a758f-c5f0-133e-317e-1619318b8656",
                                       "TimeSeconds": 1,
                                       "Value": 0,
                                       "InSlope": 0,
@@ -4483,8 +4517,8 @@
       "Id": "01ffe202-c34c-4859-9d61-84055aaad6fa",
       "Name": "Burst",
       "Kind": "SpawnableGroup",
-      "X": 767,
-      "Y": 81,
+      "X": 1467,
+      "Y": 130,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -8034,7 +8068,7 @@
                                 "Curve": {
                                   "Keys": [
                                     {
-                                      "Id": "0ab78413-d0c2-cfdd-7252-e4fc85bc4411",
+                                      "Id": "646463ca-c7d7-a622-180c-fcacc38ee06a",
                                       "TimeSeconds": 0,
                                       "Value": 0.35,
                                       "InSlope": 0,
@@ -8042,7 +8076,7 @@
                                       "Interpolation": "Linear"
                                     },
                                     {
-                                      "Id": "15233137-092d-47b2-27f4-67602c07939d",
+                                      "Id": "558f9c6f-479e-b584-b12d-40d9b65c0474",
                                       "TimeSeconds": 0.06,
                                       "Value": 1,
                                       "InSlope": 0,
@@ -8050,7 +8084,7 @@
                                       "Interpolation": "Linear"
                                     },
                                     {
-                                      "Id": "ebb256ca-c4ca-f5db-7e0f-22ee503034c6",
+                                      "Id": "3618fcbb-c8c3-e5fd-c0bc-403d0fa399d7",
                                       "TimeSeconds": 0.2,
                                       "Value": 0.16,
                                       "InSlope": 0,
@@ -8058,7 +8092,7 @@
                                       "Interpolation": "Linear"
                                     },
                                     {
-                                      "Id": "4d93ed38-71df-119c-da3b-ce15998b8259",
+                                      "Id": "212050d5-b6c4-59b7-b479-d41f086fd176",
                                       "TimeSeconds": 0.5,
                                       "Value": 0.05,
                                       "InSlope": 0,
@@ -8066,7 +8100,7 @@
                                       "Interpolation": "Linear"
                                     },
                                     {
-                                      "Id": "a08a79f9-0061-c6c7-c7ca-426e911252f2",
+                                      "Id": "5f02279d-ef78-7752-cf96-0656b7dd19f0",
                                       "TimeSeconds": 1,
                                       "Value": 0,
                                       "InSlope": 0,
@@ -13276,7 +13310,7 @@
                                 "Curve": {
                                   "Keys": [
                                     {
-                                      "Id": "baee5433-0acf-96ba-34e8-def6659a6335",
+                                      "Id": "ef93e120-8f10-ca62-38f8-a0e9e186fc5e",
                                       "TimeSeconds": 0,
                                       "Value": 1,
                                       "InSlope": 0,
@@ -13284,7 +13318,7 @@
                                       "Interpolation": "Linear"
                                     },
                                     {
-                                      "Id": "15680727-0540-5d54-f39d-d1acf07f1550",
+                                      "Id": "408b9a4b-252d-c644-3f62-ea2361e7e9b8",
                                       "TimeSeconds": 0.45,
                                       "Value": 0.9,
                                       "InSlope": 0,
@@ -13292,7 +13326,7 @@
                                       "Interpolation": "Linear"
                                     },
                                     {
-                                      "Id": "7d31563b-9be9-ef14-6531-dd03ee61b169",
+                                      "Id": "f63197e6-db20-8dc0-fc8d-adf0f04eac03",
                                       "TimeSeconds": 0.8,
                                       "Value": 0.35,
                                       "InSlope": 0,
@@ -13300,7 +13334,7 @@
                                       "Interpolation": "Linear"
                                     },
                                     {
-                                      "Id": "ff40db0e-3ba5-a1dc-951a-161532020b86",
+                                      "Id": "d2934fe8-9c97-beba-c8f2-54322516610a",
                                       "TimeSeconds": 1,
                                       "Value": 0,
                                       "InSlope": 0,
@@ -13859,7 +13893,7 @@
       "Id": "64784d54-5297-493a-8738-e4746f865f1f",
       "Name": "Sample guide",
       "Kind": "Comment",
-      "X": 1264,
+      "X": 1964,
       "Y": 0,
       "Curve": null,
       "ChildGraph": null,
@@ -13867,7 +13901,7 @@
         {
           "Id": "text",
           "Type": "string",
-          "Value": "Fireworks \u00B7 two Spawnable Groups, one after the other\nOn Start spawns Launch: a rocket that rises for 1.2 s. When Launch ends, its Destroy (natural) spawns Burst, and its Group Output (Matrix) \u0022Burst centre\u0022 becomes Burst\u0027s Instance Matrix. Inside Burst that matrix is the Emitter Matrix of the Flash and the 130 Stars, so they start where the rocket ended. Preview: 60 FPS, frames 0\u2013240.\nOn Start \u304C Launch\uFF081.2 \u79D2\u4E0A\u6607\u3059\u308B\u30ED\u30B1\u30C3\u30C8\uFF09\u3092\u751F\u6210\u3057\u307E\u3059\u3002Launch \u304C\u7D42\u308F\u308B\u3068\u3001\u305D\u306E Destroy (natural) \u304C Burst \u3092\u751F\u6210\u3057\u3001Group \u51FA\u529B\uFF08Matrix\uFF09\u300CBurst centre\u300D\u304C Burst \u306E Instance Matrix \u306B\u306A\u308A\u307E\u3059\u3002Burst \u306E\u4E2D\u3067\u306F\u3001\u305D\u306E\u884C\u5217\u304C Flash \u3068 Stars\uFF08130 \u500B\uFF09\u306E Emitter Matrix \u306A\u306E\u3067\u3001\u30ED\u30B1\u30C3\u30C8\u304C\u7D42\u308F\u3063\u305F\u6240\u304B\u3089\u59CB\u307E\u308A\u307E\u3059\u3002\u30D7\u30EC\u30D3\u30E5\u30FC\uFF1A60 FPS\u30010\u301C240 \u30D5\u30EC\u30FC\u30E0\u3002"
+          "Value": "Fireworks \u00B7 two rockets, two Spawnable Groups\nOn Start goes into a Sequence. Its output 1 spawns Launch, a rocket that rises for 1.2 s; output 2 waits 0.7 s in a Delay and spawns Launch once more. When a Launch ends, its Destroy (natural) spawns Burst, and its Group Output (Matrix) \u0022Burst centre\u0022 becomes Burst\u0027s Instance Matrix. Inside Burst that matrix is the Emitter Matrix of the Flash and the 130 Stars, so they start where the rocket ended. Preview: 60 FPS, frames 0\u2013270.\nOn Start \u306F Sequence \u306B\u3064\u306A\u304C\u308A\u307E\u3059\u3002\u51FA\u529B 1 \u304C Launch\uFF081.2 \u79D2\u4E0A\u6607\u3059\u308B\u30ED\u30B1\u30C3\u30C8\uFF09\u3092\u751F\u6210\u3057\u3001\u51FA\u529B 2 \u306F Delay \u3067 0.7 \u79D2\u5F85\u3063\u3066\u304B\u3089\u3001\u3082\u3046\u4E00\u5EA6 Launch \u3092\u751F\u6210\u3057\u307E\u3059\u3002Launch \u304C\u7D42\u308F\u308B\u3068\u3001\u305D\u306E Destroy (natural) \u304C Burst \u3092\u751F\u6210\u3057\u3001Group \u51FA\u529B\uFF08Matrix\uFF09\u300CBurst centre\u300D\u304C Burst \u306E Instance Matrix \u306B\u306A\u308A\u307E\u3059\u3002Burst \u306E\u4E2D\u3067\u306F\u3001\u305D\u306E\u884C\u5217\u304C Flash \u3068 Stars\uFF08130 \u500B\uFF09\u306E Emitter Matrix \u306A\u306E\u3067\u3001\u30ED\u30B1\u30C3\u30C8\u304C\u7D42\u308F\u3063\u305F\u6240\u304B\u3089\u59CB\u307E\u308A\u307E\u3059\u3002\u30D7\u30EC\u30D3\u30E5\u30FC\uFF1A60 FPS\u30010\u301C270 \u30D5\u30EC\u30FC\u30E0\u3002"
         },
         {
           "Id": "width",
@@ -13889,8 +13923,8 @@
       "Id": "621fc4ad-b3a2-ae3b-0077-0102801ef7e8",
       "Name": "Owner Matrix",
       "Kind": "OwnerMatrix",
-      "X": 0,
-      "Y": 138,
+      "X": 660,
+      "Y": 235,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": null,
@@ -13902,7 +13936,25 @@
   ],
   "Connections": [
     {
-      "SourceNodeId": "c36f0c61-0793-4cc5-815e-a65c54354430",
+      "SourceNodeId": "0e285cd7-5d66-404b-b8c0-947892b0acf2",
+      "TargetNodeId": "2fa93972-a64a-4ae4-bcd8-62ec4242e75e",
+      "TargetPortId": "signal",
+      "SourcePortId": "then"
+    },
+    {
+      "SourceNodeId": "2fa93972-a64a-4ae4-bcd8-62ec4242e75e",
+      "TargetNodeId": "69a72536-de53-4083-9bb4-ec4a1d2d2984",
+      "TargetPortId": "spawn",
+      "SourcePortId": "then_0"
+    },
+    {
+      "SourceNodeId": "2fa93972-a64a-4ae4-bcd8-62ec4242e75e",
+      "TargetNodeId": "ff4678dd-efa1-4b5d-a172-abb20ce0c4bf",
+      "TargetPortId": "signal",
+      "SourcePortId": "then_1"
+    },
+    {
+      "SourceNodeId": "ff4678dd-efa1-4b5d-a172-abb20ce0c4bf",
       "TargetNodeId": "69a72536-de53-4083-9bb4-ec4a1d2d2984",
       "TargetPortId": "spawn",
       "SourcePortId": "then"
@@ -13927,13 +13979,13 @@
     }
   ],
   "History": {
-    "RootId": "461cf51e-031f-4cab-a21d-0f7492c9384c",
-    "CurrentNodeId": "461cf51e-031f-4cab-a21d-0f7492c9384c",
-    "TimelineRevisionId": "2800397a-54bd-4799-b3fa-006c5c66684a",
+    "RootId": "8e89f95e-80a5-4094-9732-9585c8b6f2b2",
+    "CurrentNodeId": "8e89f95e-80a5-4094-9732-9585c8b6f2b2",
+    "TimelineRevisionId": "aead9cfa-92e7-4e7d-8a5d-df4f57d56715",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "461cf51e-031f-4cab-a21d-0f7492c9384c",
+        "Id": "8e89f95e-80a5-4094-9732-9585c8b6f2b2",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "Start",
@@ -13942,11 +13994,11 @@
         "State": {
           "Nodes": [
             {
-              "Id": "c36f0c61-0793-4cc5-815e-a65c54354430",
+              "Id": "0e285cd7-5d66-404b-b8c0-947892b0acf2",
               "Kind": "OnStart",
-              "Name": "Launch once",
+              "Name": "Ignite",
               "X": 0,
-              "Y": 0,
+              "Y": 41,
               "PortType": "Signal",
               "PortCategory": "Signal",
               "Curve": null,
@@ -13959,11 +14011,51 @@
               "KindDomain": "Cpu"
             },
             {
+              "Id": "2fa93972-a64a-4ae4-bcd8-62ec4242e75e",
+              "Kind": "Sequence",
+              "Name": "Split the cue",
+              "X": 330,
+              "Y": 41,
+              "PortType": "Signal",
+              "PortCategory": "Signal",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": [],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "ff4678dd-efa1-4b5d-a172-abb20ce0c4bf",
+              "Kind": "Delay",
+              "Name": "Wait 0.7 seconds",
+              "X": 660,
+              "Y": 0,
+              "PortType": "Signal",
+              "PortCategory": "Signal",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": [
+                {
+                  "Id": "seconds",
+                  "Type": "float",
+                  "Value": 0.7
+                }
+              ],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
               "Id": "69a72536-de53-4083-9bb4-ec4a1d2d2984",
               "Kind": "SpawnableGroup",
               "Name": "Launch",
-              "X": 330,
-              "Y": 57,
+              "X": 1030,
+              "Y": 106,
               "PortType": "Signal",
               "PortCategory": "Signal",
               "Curve": null,
@@ -18036,7 +18128,7 @@
                                         "Curve": {
                                           "Keys": [
                                             {
-                                              "Id": "94cbcb70-9e37-5082-f265-4e3b3bfa2682",
+                                              "Id": "ab0ae5f1-7691-27da-2d53-b0699fecd822",
                                               "TimeSeconds": 0,
                                               "Value": 1,
                                               "InSlope": 0,
@@ -18044,7 +18136,7 @@
                                               "Interpolation": "Linear"
                                             },
                                             {
-                                              "Id": "d77db185-6082-eb85-cc07-f6ebfa00b273",
+                                              "Id": "5e9f6225-8917-79e3-7b08-098150e92c7e",
                                               "TimeSeconds": 0.9,
                                               "Value": 1,
                                               "InSlope": 0,
@@ -18052,7 +18144,7 @@
                                               "Interpolation": "Linear"
                                             },
                                             {
-                                              "Id": "a535b7f5-dba9-bc0d-c2be-421d43769ac1",
+                                              "Id": "c04a758f-c5f0-133e-317e-1619318b8656",
                                               "TimeSeconds": 1,
                                               "Value": 0,
                                               "InSlope": 0,
@@ -18422,8 +18514,8 @@
               "Id": "01ffe202-c34c-4859-9d61-84055aaad6fa",
               "Kind": "SpawnableGroup",
               "Name": "Burst",
-              "X": 767,
-              "Y": 81,
+              "X": 1467,
+              "Y": 130,
               "PortType": "Signal",
               "PortCategory": "Signal",
               "Curve": null,
@@ -21975,7 +22067,7 @@
                                         "Curve": {
                                           "Keys": [
                                             {
-                                              "Id": "0ab78413-d0c2-cfdd-7252-e4fc85bc4411",
+                                              "Id": "646463ca-c7d7-a622-180c-fcacc38ee06a",
                                               "TimeSeconds": 0,
                                               "Value": 0.35,
                                               "InSlope": 0,
@@ -21983,7 +22075,7 @@
                                               "Interpolation": "Linear"
                                             },
                                             {
-                                              "Id": "15233137-092d-47b2-27f4-67602c07939d",
+                                              "Id": "558f9c6f-479e-b584-b12d-40d9b65c0474",
                                               "TimeSeconds": 0.06,
                                               "Value": 1,
                                               "InSlope": 0,
@@ -21991,7 +22083,7 @@
                                               "Interpolation": "Linear"
                                             },
                                             {
-                                              "Id": "ebb256ca-c4ca-f5db-7e0f-22ee503034c6",
+                                              "Id": "3618fcbb-c8c3-e5fd-c0bc-403d0fa399d7",
                                               "TimeSeconds": 0.2,
                                               "Value": 0.16,
                                               "InSlope": 0,
@@ -21999,7 +22091,7 @@
                                               "Interpolation": "Linear"
                                             },
                                             {
-                                              "Id": "4d93ed38-71df-119c-da3b-ce15998b8259",
+                                              "Id": "212050d5-b6c4-59b7-b479-d41f086fd176",
                                               "TimeSeconds": 0.5,
                                               "Value": 0.05,
                                               "InSlope": 0,
@@ -22007,7 +22099,7 @@
                                               "Interpolation": "Linear"
                                             },
                                             {
-                                              "Id": "a08a79f9-0061-c6c7-c7ca-426e911252f2",
+                                              "Id": "5f02279d-ef78-7752-cf96-0656b7dd19f0",
                                               "TimeSeconds": 1,
                                               "Value": 0,
                                               "InSlope": 0,
@@ -27217,7 +27309,7 @@
                                         "Curve": {
                                           "Keys": [
                                             {
-                                              "Id": "baee5433-0acf-96ba-34e8-def6659a6335",
+                                              "Id": "ef93e120-8f10-ca62-38f8-a0e9e186fc5e",
                                               "TimeSeconds": 0,
                                               "Value": 1,
                                               "InSlope": 0,
@@ -27225,7 +27317,7 @@
                                               "Interpolation": "Linear"
                                             },
                                             {
-                                              "Id": "15680727-0540-5d54-f39d-d1acf07f1550",
+                                              "Id": "408b9a4b-252d-c644-3f62-ea2361e7e9b8",
                                               "TimeSeconds": 0.45,
                                               "Value": 0.9,
                                               "InSlope": 0,
@@ -27233,7 +27325,7 @@
                                               "Interpolation": "Linear"
                                             },
                                             {
-                                              "Id": "7d31563b-9be9-ef14-6531-dd03ee61b169",
+                                              "Id": "f63197e6-db20-8dc0-fc8d-adf0f04eac03",
                                               "TimeSeconds": 0.8,
                                               "Value": 0.35,
                                               "InSlope": 0,
@@ -27241,7 +27333,7 @@
                                               "Interpolation": "Linear"
                                             },
                                             {
-                                              "Id": "ff40db0e-3ba5-a1dc-951a-161532020b86",
+                                              "Id": "d2934fe8-9c97-beba-c8f2-54322516610a",
                                               "TimeSeconds": 1,
                                               "Value": 0,
                                               "InSlope": 0,
@@ -27801,7 +27893,7 @@
               "Id": "64784d54-5297-493a-8738-e4746f865f1f",
               "Kind": "Comment",
               "Name": "Sample guide",
-              "X": 1264,
+              "X": 1964,
               "Y": 0,
               "PortType": "Comment",
               "PortCategory": "Parameter",
@@ -27811,7 +27903,7 @@
                 {
                   "Id": "text",
                   "Type": "string",
-                  "Value": "Fireworks \u00B7 two Spawnable Groups, one after the other\nOn Start spawns Launch: a rocket that rises for 1.2 s. When Launch ends, its Destroy (natural) spawns Burst, and its Group Output (Matrix) \u0022Burst centre\u0022 becomes Burst\u0027s Instance Matrix. Inside Burst that matrix is the Emitter Matrix of the Flash and the 130 Stars, so they start where the rocket ended. Preview: 60 FPS, frames 0\u2013240.\nOn Start \u304C Launch\uFF081.2 \u79D2\u4E0A\u6607\u3059\u308B\u30ED\u30B1\u30C3\u30C8\uFF09\u3092\u751F\u6210\u3057\u307E\u3059\u3002Launch \u304C\u7D42\u308F\u308B\u3068\u3001\u305D\u306E Destroy (natural) \u304C Burst \u3092\u751F\u6210\u3057\u3001Group \u51FA\u529B\uFF08Matrix\uFF09\u300CBurst centre\u300D\u304C Burst \u306E Instance Matrix \u306B\u306A\u308A\u307E\u3059\u3002Burst \u306E\u4E2D\u3067\u306F\u3001\u305D\u306E\u884C\u5217\u304C Flash \u3068 Stars\uFF08130 \u500B\uFF09\u306E Emitter Matrix \u306A\u306E\u3067\u3001\u30ED\u30B1\u30C3\u30C8\u304C\u7D42\u308F\u3063\u305F\u6240\u304B\u3089\u59CB\u307E\u308A\u307E\u3059\u3002\u30D7\u30EC\u30D3\u30E5\u30FC\uFF1A60 FPS\u30010\u301C240 \u30D5\u30EC\u30FC\u30E0\u3002"
+                  "Value": "Fireworks \u00B7 two rockets, two Spawnable Groups\nOn Start goes into a Sequence. Its output 1 spawns Launch, a rocket that rises for 1.2 s; output 2 waits 0.7 s in a Delay and spawns Launch once more. When a Launch ends, its Destroy (natural) spawns Burst, and its Group Output (Matrix) \u0022Burst centre\u0022 becomes Burst\u0027s Instance Matrix. Inside Burst that matrix is the Emitter Matrix of the Flash and the 130 Stars, so they start where the rocket ended. Preview: 60 FPS, frames 0\u2013270.\nOn Start \u306F Sequence \u306B\u3064\u306A\u304C\u308A\u307E\u3059\u3002\u51FA\u529B 1 \u304C Launch\uFF081.2 \u79D2\u4E0A\u6607\u3059\u308B\u30ED\u30B1\u30C3\u30C8\uFF09\u3092\u751F\u6210\u3057\u3001\u51FA\u529B 2 \u306F Delay \u3067 0.7 \u79D2\u5F85\u3063\u3066\u304B\u3089\u3001\u3082\u3046\u4E00\u5EA6 Launch \u3092\u751F\u6210\u3057\u307E\u3059\u3002Launch \u304C\u7D42\u308F\u308B\u3068\u3001\u305D\u306E Destroy (natural) \u304C Burst \u3092\u751F\u6210\u3057\u3001Group \u51FA\u529B\uFF08Matrix\uFF09\u300CBurst centre\u300D\u304C Burst \u306E Instance Matrix \u306B\u306A\u308A\u307E\u3059\u3002Burst \u306E\u4E2D\u3067\u306F\u3001\u305D\u306E\u884C\u5217\u304C Flash \u3068 Stars\uFF08130 \u500B\uFF09\u306E Emitter Matrix \u306A\u306E\u3067\u3001\u30ED\u30B1\u30C3\u30C8\u304C\u7D42\u308F\u3063\u305F\u6240\u304B\u3089\u59CB\u307E\u308A\u307E\u3059\u3002\u30D7\u30EC\u30D3\u30E5\u30FC\uFF1A60 FPS\u30010\u301C270 \u30D5\u30EC\u30FC\u30E0\u3002"
                 },
                 {
                   "Id": "width",
@@ -27834,8 +27926,8 @@
               "Id": "621fc4ad-b3a2-ae3b-0077-0102801ef7e8",
               "Kind": "OwnerMatrix",
               "Name": "Owner Matrix",
-              "X": 0,
-              "Y": 138,
+              "X": 660,
+              "Y": 235,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -27850,7 +27942,25 @@
           ],
           "Connections": [
             {
-              "SourceNodeId": "c36f0c61-0793-4cc5-815e-a65c54354430",
+              "SourceNodeId": "0e285cd7-5d66-404b-b8c0-947892b0acf2",
+              "TargetNodeId": "2fa93972-a64a-4ae4-bcd8-62ec4242e75e",
+              "TargetPortId": "signal",
+              "SourcePortId": "then"
+            },
+            {
+              "SourceNodeId": "2fa93972-a64a-4ae4-bcd8-62ec4242e75e",
+              "TargetNodeId": "69a72536-de53-4083-9bb4-ec4a1d2d2984",
+              "TargetPortId": "spawn",
+              "SourcePortId": "then_0"
+            },
+            {
+              "SourceNodeId": "2fa93972-a64a-4ae4-bcd8-62ec4242e75e",
+              "TargetNodeId": "ff4678dd-efa1-4b5d-a172-abb20ce0c4bf",
+              "TargetPortId": "signal",
+              "SourcePortId": "then_1"
+            },
+            {
+              "SourceNodeId": "ff4678dd-efa1-4b5d-a172-abb20ce0c4bf",
               "TargetNodeId": "69a72536-de53-4083-9bb4-ec4a1d2d2984",
               "TargetPortId": "spawn",
               "SourcePortId": "then"
@@ -27890,7 +28000,7 @@
           "SortGroups": null,
           "LodLevels": null,
           "RenderView": null,
-          "AssetId": null,
+          "AssetId": "1392fbd8-051b-4dfb-a711-65a076fef73b",
           "EndWhenIdle": false
         },
         "ArchiveIndex": 0

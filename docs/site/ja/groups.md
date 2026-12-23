@@ -13,7 +13,7 @@ Group は、中に自分のグラフを持つノードです。LIBERA FX には 
 
 **Effect ノード** は、中身が別のエフェクトファイルから来る Spawnable Group です。完成したエフェクトを、このエフェクトの中で再生します（[Effect ノード](#effect-nodes)）。
 
-このページでは、両方の作り方、境界をまたいで値や Signal を受け渡す方法、Graph Group をプロジェクト間で共有する方法を説明します。同梱の `Fireworks.lfxproj` と [残像サンプル](afterimage-gate.md) が Spawnable Group を使っています。
+このページでは、両方の作り方、境界をまたいで値や Signal を受け渡す方法、Graph Group をプロジェクト間で共有する方法を説明します。同梱の [花火サンプル](fireworks.md) と `ElementHits.lfxproj` が Spawnable Group を使っています。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>

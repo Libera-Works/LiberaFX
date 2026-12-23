@@ -99,7 +99,7 @@ GPUParticles3D, CPUParticles3D and ParticleProcessMaterial settings mapped to LI
 [Graph Fundamentals](authoring.md)
 {: .doc-card-title}
 
-Signals, Spawnables, Groups, and sequencing with the [Afterimage Gate](afterimage-gate.md) sample.
+Signals, Spawnables, Groups, and sequencing with the [Fireworks](fireworks.md) sample.
 {: .doc-card-desc}
 
 </div>

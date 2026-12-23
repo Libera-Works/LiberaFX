@@ -103,7 +103,7 @@ The bundled samples set emission in one of three ways, always inside the Emissio
 | One burst when the particle starts | **Emission Start → Then → Emit** of **Initial Burst** with the Count you want; **Emitter Rate** 0. | `CpuRadial` (256 at once) |
 | A burst each time something happens | Add a **Group Input (Signal)** and a **Burst** (with its own Count) and connect them. The particle gets a pin; wire a Signal from the parent graph to it (**On Start**, **Delay**, **Input Signal**, **Compare** with Event…). | `CameraSnowFollow` (a far jump of the owner refills the snow) |
 
-A burst at the start of the particle belongs in **Initial Burst**, not in an **On Start** of the Effect Graph wired to a Burst pin. Use the Effect Graph's **On Start → Then** to start and order larger parts, such as Spawnable Groups (`Fireworks`, `Afterimage Gate`).
+A burst at the start of the particle belongs in **Initial Burst**, not in an **On Start** of the Effect Graph wired to a Burst pin. Use the Effect Graph's **On Start → Then** to start and order larger parts, such as Spawnable Groups (see [Fireworks](fireworks.md)).
 
 A particle whose Emission graph is only Emitter Rate and Initial Burst knows when it has nothing left to emit: with **Emitter Rate** 0 the effect can [end by itself](signals-and-lifecycle.md#how-an-effect-ends) once the particles have died. Any other Emission graph, for example one with a Burst pin, counts as able to emit again, so an effect root that holds it does not end by itself. Put such a particle in a Spawnable Group with a **Life Time**, or end the effect from the game.
 

@@ -175,6 +175,11 @@ internal static class PreviewRangeTests
         Require(at30.Kind == EffectLengthKind.Ends && Math.Abs(at30.Seconds - first.Seconds) <= 1 / 30.0 + 1e-9,
             $"Another frame rate gives the same length within a frame ({at30.Seconds} vs {first.Seconds}).");
 
+        // #368: the second rocket of Fireworks waits 0.7 s in a Delay, rises 1.2 s and bursts for 2.5 s; then the effect is over.
+        var fireworks = EffectLengthMeasurement.Measure(ParticleSamples.Create("Fireworks"), library, 60);
+        Require(fireworks.Kind == EffectLengthKind.Ends && Math.Abs(fireworks.Seconds - 4.4) < .05,
+            $"Fireworks ends by itself after its second rocket ({fireworks}).");
+
         // AutoDestroyWhenIdle decides whether the engine destroys the instance, not whether the effect visibly ends.
         var kept = EffectLengthMeasurement.Measure(ends with { AutoDestroyWhenIdle = false }, library, 60);
         Require(kept == first, $"AutoDestroyWhenIdle off gives the same length ({kept}).");

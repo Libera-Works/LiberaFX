@@ -47,7 +47,7 @@ The nodes are in the **Game I/O** group of the Node List. Each one has a **Name*
 This example fires a burst when the game says "Impact" and reports back when it started.
 
 1. In the **Effect Graph**, add an **Input Signal** and set **Name** to `Impact`.
-2. Connect its **Then** to the **Spawn** of a Spawnable Group that makes the burst. (Any Spawnable sample works; [Afterimage Gate](afterimage-gate.md) has two.)
+2. Connect its **Then** to the **Spawn** of a Spawnable Group that makes the burst. (Any Spawnable sample works; [Fireworks](fireworks.md) has two.)
 3. Add an **Output Signal** named `ImpactStarted` and connect the Spawnable Group's **Then (immediate)** to it. It fires once for every Spawn.
 4. Add an **Input Property** named `Charge`, **Type** Float. Wire its **Value** wherever the game should steer the effect, for example into a **Spawn Input (Float)** pin of the Spawnable Group to give each burst the charge it was fired with.
 5. If the game needs a value back, add an **Output Property**, choose its **Type** and connect the value to its **Value** pin.

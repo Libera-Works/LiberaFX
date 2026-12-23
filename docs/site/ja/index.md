@@ -99,7 +99,7 @@ GPUParticles3D・CPUParticles3D・ParticleProcessMaterial の設定の対応。
 [グラフ制作の基本](authoring.md)
 {: .doc-card-title}
 
-Signal・Spawnable・Group の基本と [残像サンプル](afterimage-gate.md) の読み方。
+Signal・Spawnable・Group の基本と [花火サンプル](fireworks.md) の読み方。
 {: .doc-card-desc}
 
 </div>

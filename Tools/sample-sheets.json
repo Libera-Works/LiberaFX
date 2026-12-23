@@ -50,7 +50,7 @@
       "GpuCameraDustAhead": { "ground": true, "eye": [0, 1.7, 0], "look": [0, 1.9, 5], "note": "camera stands inside" },
       "GpuCameraSnowFollow": { "ground": true, "eye": [0, 1.7, 0], "look": [0, 1.9, 5], "note": "camera stands inside" } } },
     { "name": "Test only", "samples": {
-      "AfterimageGate": { "meshes": 100, "from": 1200, "yaw": 0, "pitch": 70, "note": "needs engine meshes; made in centimetres, so they are 100 m wide here" }, "GpuStandardModules": {},
+      "GpuStandardModules": {},
       "CpuCollideSceneDepth": { "ground": true, "boxes": [[0.6, 0.2, 0, 0.4, 0.4, 0.4]], "note": "needs a floor the camera sees (made by the script)" } } }
   ]
 }

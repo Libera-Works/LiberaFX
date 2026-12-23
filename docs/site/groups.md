@@ -13,7 +13,7 @@ A group is a node that holds a graph of its own. LIBERA FX has two kinds, and th
 
 An **Effect node** is a Spawnable Group whose contents come from another effect file: a finished effect played inside this one ([Effect nodes](#effect-nodes)).
 
-This page shows how to build both, how values and Signals cross their boundary, and how to share Graph Groups between projects. The bundled `Fireworks.lfxproj` and [Afterimage Gate](afterimage-gate.md) samples use Spawnable Groups.
+This page shows how to build both, how values and Signals cross their boundary, and how to share Graph Groups between projects. The bundled samples [Fireworks](fireworks.md) and `ElementHits.lfxproj` use Spawnable Groups.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>

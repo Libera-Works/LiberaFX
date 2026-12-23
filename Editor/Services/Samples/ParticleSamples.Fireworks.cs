@@ -202,12 +202,15 @@ public static partial class ParticleSamples
         root.Wire(material, system, CpuParticleSchema.PortId(pin), "value");
     }
 
-    // Two Spawnable Groups: "Launch" (a rocket and its tail, 1.2 s) hands its end point to "Burst" when it is destroyed.
+    // Two Spawnable Groups: "Launch" (a rocket, 1.2 s) hands its end point to "Burst" when it is destroyed. A Sequence and a
+    // Delay spawn Launch a second time (docs/site/fireworks.md reads this graph).
     private static GraphSnapshot Fireworks()
     {
-        const double rise = 1.2, height = 9.5;
+        const double rise = 1.2, height = 9.5, wait = .7;
         var root = new Builder();
-        var start = root.Add("OnStart", "Launch once");
+        var start = root.Add("OnStart", "Ignite");
+        var split = root.Add("Sequence", "Split the cue");
+        var delay = root.Add("Delay", "Wait 0.7 seconds", ("seconds", "float", wait));
 
         var launch = new Builder();
         launch.Add("LifeTime", "Launch duration", ("seconds", "float", rise));
@@ -254,15 +257,18 @@ public static partial class ParticleSamples
         burst.Wire(anchor, stars, "emitterMatrix", "value");
         var burstGroup = root.AddChild("SpawnableGroup", "Burst", burst.Graph);
 
-        root.Wire(start, launchGroup, "spawn", "then");
+        root.Wire(start, split, "signal", "then");
+        root.Wire(split, launchGroup, "spawn", "then_0");
+        root.Wire(split, delay, "signal", "then_1");
+        root.Wire(delay, launchGroup, "spawn", "then");
         root.Wire(launchGroup, burstGroup, "spawn", "destroy");
         root.Wire(launchGroup, burstGroup, InstanceMatrixLowering.PortId, SpawnableGroupSchema.OutputPortId(
             launch.Graph.Nodes.Single(node => node.Kind.Value == SpawnInputMatrixLowering.OutputKindName).Id));
-        root.Comment("Fireworks · two Spawnable Groups, one after the other\n" +
-            "On Start spawns Launch: a rocket that rises for 1.2 s. When Launch ends, its Destroy (natural) spawns Burst, and its Group Output (Matrix) \"Burst centre\" becomes Burst's Instance Matrix. " +
-            $"Inside Burst that matrix is the Emitter Matrix of the Flash and the {FireworkStarsPerRocket} Stars, so they start where the rocket ended. Preview: 60 FPS, frames 0–240.\n" +
-            "On Start が Launch（1.2 秒上昇するロケット）を生成します。Launch が終わると、その Destroy (natural) が Burst を生成し、Group 出力（Matrix）「Burst centre」が Burst の Instance Matrix になります。" +
-            $"Burst の中では、その行列が Flash と Stars（{FireworkStarsPerRocket} 個）の Emitter Matrix なので、ロケットが終わった所から始まります。プレビュー：60 FPS、0〜240 フレーム。");
+        root.Comment("Fireworks · two rockets, two Spawnable Groups\n" +
+            "On Start goes into a Sequence. Its output 1 spawns Launch, a rocket that rises for 1.2 s; output 2 waits 0.7 s in a Delay and spawns Launch once more. When a Launch ends, its Destroy (natural) spawns Burst, and its Group Output (Matrix) \"Burst centre\" becomes Burst's Instance Matrix. " +
+            $"Inside Burst that matrix is the Emitter Matrix of the Flash and the {FireworkStarsPerRocket} Stars, so they start where the rocket ended. Preview: 60 FPS, frames 0–270.\n" +
+            "On Start は Sequence につながります。出力 1 が Launch（1.2 秒上昇するロケット）を生成し、出力 2 は Delay で 0.7 秒待ってから、もう一度 Launch を生成します。Launch が終わると、その Destroy (natural) が Burst を生成し、Group 出力（Matrix）「Burst centre」が Burst の Instance Matrix になります。" +
+            $"Burst の中では、その行列が Flash と Stars（{FireworkStarsPerRocket} 個）の Emitter Matrix なので、ロケットが終わった所から始まります。プレビュー：60 FPS、0〜270 フレーム。");
         return root.Graph;
     }
 

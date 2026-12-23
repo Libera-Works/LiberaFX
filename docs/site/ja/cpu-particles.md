@@ -104,7 +104,7 @@ Sprite・Model・Metaball のカードの **グラフを編集** で、そのレ
 | パーティクルの開始時に一度だけまとめて出す | **Emission Start → Then →** **Initial Burst** の **Emit** で、Count に出したい数を入れます。**連続放出 Emitter** は 0 です。 | `CpuRadial`（一度に 256 個） |
 | 何かが起きるたびに出す | **Group Input（Signal）** と **Burst**（Count は別に設定）を足してつなぎます。パーティクルにピンができるので、親グラフの Signal（**開始時（On Start）**、**遅延**、**入力 Signal**、Event モードの **数値比較** など）をつなぎます。 | `CameraSnowFollow`（持ち主が遠くへ跳ぶと雪を補充） |
 
-パーティクルの開始時に出す分は **Initial Burst** に入れます。Effect Graph の **開始時（On Start）** を Burst のピンにつなぐ形にはしません。Effect Graph の **開始時（On Start）→ Then** は、Spawnable Group などもっと大きな部分を始めたり順番を付けたりするのに使います（`Fireworks`、`Afterimage Gate`）。
+パーティクルの開始時に出す分は **Initial Burst** に入れます。Effect Graph の **開始時（On Start）** を Burst のピンにつなぐ形にはしません。Effect Graph の **開始時（On Start）→ Then** は、Spawnable Group などもっと大きな部分を始めたり順番を付けたりするのに使います（[花火サンプル](fireworks.md) を参照）。
 
 Emission グラフが連続放出 Emitter と Initial Burst だけなら、パーティクルはもう出すものがないと分かります。**連続放出 Emitter** が 0 なら、粒が消えたあとエフェクトは[自動で終われます](signals-and-lifecycle.md)。それ以外の Emission グラフ（Burst のピンがあるものなど）は、まだ出すかもしれないと扱われるので、それを持つエフェクトのルートは自動では終わりません。寿命を付けた Spawnable Group に入れるか、ゲームから終わらせます。
 

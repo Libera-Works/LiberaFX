@@ -26,9 +26,9 @@ pins; when the types differ, choose an explicit conversion where the catalog
 provides one. To fan out a Signal, insert **Sequence** and connect one destination
 to each output. A Signal input can receive multiple independent arrivals.
 
-Try this on a copy of [Afterimage Gate](afterimage-gate.md): find the Delay
-between Sequence and the cyan afterimages, change its duration, and replay the
-same time range. The second cue moves while the first remains at ignition.
+Try this on a copy of [Fireworks](fireworks.md): find the Delay between Sequence
+and Launch, change its duration, and replay the same time range. The second rocket
+moves while the first remains at ignition.
 
 Nodes that define variable pins (such as **Ribbon Point List**) show
 **+** / **-** controls on both the node and the inspector. Increasing the count

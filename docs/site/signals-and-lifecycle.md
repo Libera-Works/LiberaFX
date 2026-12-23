@@ -6,7 +6,7 @@ title: Signals and lifecycle
 
 # Signals, timing and lifecycle
 
-Values say *what* an effect looks like; **Signals** say *when* something happens: a burst fires, a second cue follows half a second later, a loop repeats, the effect ends. This page explains how to start work, put it in order, wait, combine events, use time, split an effect into phases and end it cleanly. Open [Afterimage Gate](afterimage-gate.md) alongside: it uses On Start, Sequence, Delay and Life Time.
+Values say *what* an effect looks like; **Signals** say *when* something happens: a burst fires, a second cue follows half a second later, a loop repeats, the effect ends. This page explains how to start work, put it in order, wait, combine events, use time, split an effect into phases and end it cleanly. Open [Fireworks](fireworks.md) alongside: it uses On Start, Sequence, Delay and Life Time.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -46,7 +46,7 @@ Drag a diamond to move a key, double-click to add one, press Delete to remove it
 * **Sequence** runs its outputs from top to bottom for every event it receives. Set **Output count** for more outputs; each output has one destination. It does not wait for a Delay or a spawned instance further down the line.
 * **Delay** passes the event on after **Seconds**, measured in the local time of the effect or Spawnable instance it is in. Waiting events keep their owner alive, so a Spawnable instance does not end while a Delay is pending. Stopping the effect cancels them.
 
-In Afterimage Gate, **Ignite** (On Start) → **Split the cue** (Sequence) → output 1 spawns the violet gate, output 2 goes through **Wait 0.55 seconds** (Delay) and spawns the cyan afterimages.
+In [Fireworks](fireworks.md), **Ignite** (On Start) → **Split the cue** (Sequence) → output 1 spawns the first rocket, output 2 goes through **Wait 0.7 seconds** (Delay) and spawns the second.
 
 ## Combine and branch
 

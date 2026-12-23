@@ -47,7 +47,7 @@ title: ゲーム I/O
 ゲームが「Impact」を送るとバーストが出て、始まったことをゲームへ返す例です。
 
 1. **Effect Graph** に **入力 Signal** を追加し、**名前** を `Impact` にします。
-2. その **Then** を、バーストを作る Spawnable Group の **Spawn** につなぎます（Spawnable を使ったサンプルなら何でも構いません。[残像サンプル](afterimage-gate.md) には 2 つあります）。
+2. その **Then** を、バーストを作る Spawnable Group の **Spawn** につなぎます（Spawnable を使ったサンプルなら何でも構いません。[花火サンプル](fireworks.md) には 2 つあります）。
 3. **出力 Signal** を追加して名前を `ImpactStarted` にし、Spawnable Group の **Then (immediate)** につなぎます。Spawn のたびに 1 回送られます。
 4. **入力プロパティ** を追加し、名前を `Charge`、**種類** を Float にします。ゲームから操作したい場所へ **Value** をつなぎます。たとえば Spawnable Group の **スポーン入力（Float）** のピンにつなぐと、バーストごとに発射時の溜めの量が渡ります。
 5. ゲームへ値を返したいときは **出力プロパティ** を追加し、**種類** を選んで **Value** ピンに値をつなぎます。

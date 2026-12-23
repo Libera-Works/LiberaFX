@@ -73,5 +73,5 @@ An effect does not follow the actor that plays it unless the graph says so: an u
 
 Continue with [Make a fountain](first-fountain.md). It shows where to change emission,
 velocity, gravity, size and lifetime, and what each change should look like.
-Then try [Afterimage Gate](afterimage-gate.md) to follow delayed Signals and child lifetimes.
+Then read [Fireworks](fireworks.md) to follow delayed Signals and child lifetimes.
 If nothing appears, start with [Troubleshooting](troubleshooting.md).

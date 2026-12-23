@@ -173,12 +173,10 @@ internal static class GraphFlowLayoutTests
     }
 
     // Every graph of every sample and standard module: wires go to the right, and nothing overlaps.
-    // Large graphs that are not in blocks yet, by sample: made by hand, and to be rebuilt. No others: a new large graph is divided when it is made.
-    private static readonly string[] NotInBlocksYet = ["AfterimageGate"];
+    // A large graph is divided into blocks when it is made.
 
     private static void VerifyBundledLayout()
     {
-        var notInBlocks = new HashSet<string>();
         var root = AppContext.BaseDirectory;
         while (!Directory.Exists(Path.Combine(root, "Assets", "Samples"))) root = Path.GetDirectoryName(root) ?? throw new DirectoryNotFoundException("Assets/Samples");
         var graphs = 0;
@@ -194,7 +192,6 @@ internal static class GraphFlowLayoutTests
         // What a new node starts with.
         foreach (var definition in GraphNodeDefinition.All)
             if (CpuParticleSchema.HasChild(definition.Kind)) Check(CpuParticleSchema.CreateChild(definition.Kind), "New " + definition.TypeName);
-        problems.AddRange(NotInBlocksYet.Except(notInBlocks).Select(name => $"{name} has no large graph without blocks any more: take it off the list"));
         Require(problems.Count == 0, $"{problems.Count} layout problems in the samples, the modules and new nodes: " + string.Join("; ", problems.Take(12)));
         Console.WriteLine($"Sample layout: {graphs} graphs.");
 
@@ -205,12 +202,7 @@ internal static class GraphFlowLayoutTests
             // A graph in blocks: every card in a frame, and the frames beside each other.
             var framed = SnapshotLayout.Frames(graph.Nodes, graph.Connections);
             var count = graph.Nodes.Count(node => node.Kind != GraphNodeKind.Comment && node.Kind.Value is not ("Reroute" or "NamedRerouteDeclaration" or "NamedRerouteUsage"));
-            if (count >= GraphPlanBlocks.Required && framed.Count == 0)
-            {
-                var sample = path.Split('/')[0];
-                if (NotInBlocksYet.Contains(sample)) notInBlocks.Add(sample);
-                else problems.Add($"{path}: {count} nodes and no blocks (comment frames and named reroutes)");
-            }
+            if (count >= GraphPlanBlocks.Required && framed.Count == 0) problems.Add($"{path}: {count} nodes and no blocks (comment frames and named reroutes)");
             if (framed.Count > 0)
             {
                 foreach (var loose in graph.Nodes.Where(node => node.Kind != GraphNodeKind.Comment && !framed.ContainsKey(node.Id)))
