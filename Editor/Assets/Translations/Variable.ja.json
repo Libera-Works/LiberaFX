@@ -1,7 +1,7 @@
 {
-  "Variable.Node.Variable": "変数（Variable）",
-  "Variable.Node.ReadVariable": "変数を読む（Read Variable）",
-  "Variable.Node.SetVariable": "変数に書く（Set Variable）",
+  "Variable.Node.Variable": "変数",
+  "Variable.Node.ReadVariable": "変数を読む",
+  "Variable.Node.SetVariable": "変数に書く",
   "Variable.Description.Variable": "ステップをまたいで覚えている値です。Update ステージでは粒ごとに 1 つ、エフェクトグラフ・スポーナブルグループ・エミッションでは再生中のエフェクトごとに 1 つです。読み書きできるのは、このグラフの中だけです。ほかのステージ、描画、グループの中のグラフからは読めません。そこへ渡すときは、属性を使ってください。",
   "Variable.Description.ReadVariable": "このグラフにある変数の、ステップの始めの値です。同じステップで書いた値は、次のステップから読めます。",
   "Variable.Description.SetVariable": "シグナルが来たとき、このグラフにある変数に新しい値を書きます。「変数を読む」には、次のステップから出ます。",

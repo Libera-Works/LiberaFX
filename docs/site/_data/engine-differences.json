@@ -31,7 +31,7 @@
     },
     {
       "en": "[Particle Field](fields.md#field-kinds-combine-formulas-lines-moving-air-and-particles) from a GPU particle system (GPU gather and readback)",
-      "ja": "GPU パーティクル システムから作る [Particle Field](fields.md#field-kinds-combine-formulas-lines-moving-air-and-particles)（GPU で集めて読み戻す）",
+      "ja": "GPU パーティクルシステムから作る [Particle Field](fields.md#field-kinds-combine-formulas-lines-moving-air-and-particles)（GPU で集めて読み戻す）",
       "Unreal": {"is": "unknown"},
       "Unity": {"is": "yes", "check": "unity:LiberaFx.Unity.Editor.LiberaParticleFieldVerification.Run"},
       "Godot": {"is": "yes", "check": "godot:particle_field_smoke"}

@@ -4,7 +4,7 @@
   "Library.ChooseFolder": "フォルダを選択",
   "Library.Refresh": "更新",
   "Library.Search": "プロジェクト名・パスで検索",
-  "Library.Subfolders": "サブフォルダも含める",
+  "Library.Subfolders": "サブフォルダーも含める",
   "Library.Open": "プロジェクトを開く",
   "Library.Loading": "ローカルプロジェクトを読み込んでいます…",
   "Library.Count": "ローカルプロジェクト：{0} 件",

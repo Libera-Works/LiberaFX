@@ -3,7 +3,7 @@
   "ParticleAttribute.Hint": "パーティクルごとに持つ値です。ステージでは名前で読み書きし、レンダラー・マテリアル・Particle Field では読めます。何かが書くまでは 0 です。",
   "ParticleAttribute.Name": "属性の名前",
   "ParticleAttribute.Type": "属性の型",
-  "ParticleAttribute.Add": "＋ カスタム属性を追加",
+  "ParticleAttribute.Add": "+ カスタム属性を追加",
   "ParticleAttribute.Remove": "属性を削除",
   "ParticleAttribute.Unwritten": "まだどこからも書き込まれていません。読むと 0 になります。",
   "ParticleAttribute.Memory": "パーティクル 1 つにつき {0} バイト",

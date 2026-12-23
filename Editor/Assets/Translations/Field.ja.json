@@ -28,7 +28,7 @@
   "Field.Semantic.Density": "密度",
   "Field.Semantic.Temperature": "温度",
   "Field.Semantic.Distance": "距離",
-  "Field.Semantic.Direction": "向き",
+  "Field.Semantic.Direction": "方向",
   "Field.Semantic.Tangent": "接線",
   "Field.Semantic.Influence": "影響度",
   "Field.Unit.None": "単位なし",
@@ -41,8 +41,8 @@
   "Field.OutOfBounds.Default": "既定値",
   "Field.SamplingLabel": "サンプリング",
   "Field.TimeLabel": "時間",
-  "Field.Sampling.Linear": "線形補間 (Linear)",
-  "Field.Sampling.Nearest": "最近傍 (Nearest)",
+  "Field.Sampling.Linear": "線形補間",
+  "Field.Sampling.Nearest": "最近傍",
   "Field.SamplingTime.CurrentFrame": "現在のフレーム",
   "Field.SamplingTime.PreviousFrame": "前のフレーム"
 }

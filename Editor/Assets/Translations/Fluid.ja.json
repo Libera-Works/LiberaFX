@@ -88,7 +88,7 @@
   "Fluid.ExposureCompensation": "露出の打ち消し（0〜1）",
   "Fluid.ExposureCompensationHint": "0：焚き火のように、カメラの露出に従います。1：魔法の炎のように、どの露出でも同じ見え方になります。絵が変わるのは Unreal と、URP を使う Unity（Post Exposure）です。Godot は流体をライトの影響を受けないマテリアルとして描くため、カメラの露出の設定では変わりません。",
   "Fluid.Scale": "描画倍率",
-  "Fluid.Pass.Clear": "圧力を初期化",
+  "Fluid.Pass.Clear": "圧力をクリア",
   "Fluid.Pass.AdvectVelocity": "速度を移流",
   "Fluid.Pass.ApplyForces": "発生加速度・浮力・渦度強調を適用",
   "Fluid.Pass.Divergence": "発散を計算",

@@ -1,7 +1,7 @@
 {
   "PostProcess.Group": "ポストプロセス",
   "PostProcess.Node.Screen": "ポストプロセス（画面）",
-  "PostProcess.Help.Screen": "エフェクトに合わせて画面全体を変えます：露出、色、ビネット、色収差、フラッシュ、放射ブラー、ブルーム、ゆがみの強さ。値はすべて「何もしない」からの変化量です（0 = 何もしない）。ウェイトで全部をまとめて強めたり弱めたりします。減衰は、カメラからの距離と、エフェクトが画面の外にあるときに効きます。画面に複数のエフェクトがあるときは、優先度とモードで合わせます。",
+  "PostProcess.Help.Screen": "エフェクトに合わせて画面全体を変えます：露出、色、ビネット、色収差、フラッシュ、放射ブラー、ブルーム、ゆがみの強さ。値はすべて「何もしない」からの変化量です（0 = 何もしない）。「重み」で全部をまとめて強めたり弱めたりします。減衰は、カメラからの距離と、エフェクトが画面の外にあるときに効きます。画面に複数のエフェクトがあるときは、優先度とモードで合わせます。",
   "PostProcess.Parameter.Exposure": "露出（EV）",
   "PostProcess.Parameter.Saturation": "彩度",
   "PostProcess.Parameter.Contrast": "コントラスト",
@@ -18,7 +18,7 @@
   "PostProcess.Parameter.BlurCenterV": "ブラーの中心 V",
   "PostProcess.Parameter.Bloom": "ブルーム",
   "PostProcess.Parameter.Distortion": "ゆがみの強さ",
-  "PostProcess.Parameter.Weight": "ウェイト",
+  "PostProcess.Parameter.Weight": "重み",
   "PostProcess.Parameter.FalloffStart": "減衰の開始",
   "PostProcess.Parameter.FalloffEnd": "減衰の終わり",
   "PostProcess.Parameter.ScreenFalloff": "画面の外で消す",

@@ -32,8 +32,8 @@
   "RenderTarget.ClearMode.InUse": "使用中は残す (InUse)",
   "RenderTarget.Parameter.SlotBlend": "スロットのブレンド",
   "RenderTarget.Blend.Slot": "スロットの設定",
-  "RenderTarget.Blend.Add": "加算 (Add)",
-  "RenderTarget.Blend.Max": "最大 (Max)",
-  "RenderTarget.Blend.Alpha": "アルファ (Alpha)",
-  "RenderTarget.Blend.Multiply": "乗算 (Multiply)"
+  "RenderTarget.Blend.Add": "加算",
+  "RenderTarget.Blend.Max": "最大",
+  "RenderTarget.Blend.Alpha": "アルファ",
+  "RenderTarget.Blend.Multiply": "乗算"
 }
