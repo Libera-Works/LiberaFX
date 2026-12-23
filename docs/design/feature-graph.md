@@ -153,6 +153,7 @@ flowchart LR
     target_renderers["Renderers of the engines (target renderers)"]
     engine_resources["Engine Resources and Resource Identity"]
     mcp["MCP Server and Operator Skill"]
+    translation_words["One Japanese word per English name"]
     extensions["Extensions and Inspector Plugins"]
     chat["Chat Adapters"]
     crash_reporting["Crash Reporting"]
@@ -2221,6 +2222,18 @@ Model Context Protocol tools for graph editing, catalog, layout, docs, assets an
 | --- | --- | --- |
 | UI | .NET | `--operator-skill` |
 | Logic | .NET | `--mcp-tool-contract`, `--mcp-project-files` (smoke), `--mcp-authoring-transitions`, `--runtime-integration`, `--editor-checks` |
+
+#### One Japanese word per English name (`translation-words`)
+
+The Japanese texts of the editor: one English text has one Japanese text, a label is Japanese only, and English finds it in every search (#426). Words with several meanings: Tests/Fixtures/translation-words.json.
+
+- Depends on: nothing
+- Used by: nothing
+- Files: `Editor/Assets/Translations/*.json`, `Tests/Fixtures/translation-words.json`, `Tests/TranslationWordTests.cs`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| UI | .NET | `--translation-words` (smoke) |
 
 #### Extensions and Inspector Plugins (`extensions`)
 

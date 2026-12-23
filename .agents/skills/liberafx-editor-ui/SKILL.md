@@ -51,4 +51,4 @@ Match `Editor/Views/EditorChrome.axaml` across both XAML and C# code-behind view
 
 - **Never cache theme brushes in constructors** (`DrawStackView`, `LayerFlowView`, `LocalFieldView`, `GpuWorkspaceView`). Always resolve via `DynamicResource` / `GetResourceObservable(...)` or `ThemeBrush(...)` on render/refresh so Dark/Light/scheme switches update immediately.
 - Never hardcode error colors (`OrangeRed`) or magic font sizes (`11`); use theme resources (`EffectErrorBrush`, `EditorCaptionFontSize`, `EditorBodyFontSize`).
-- Keep `Editor/Assets/Translations/*.en.json` and `*.ja.json` in sync for every visible label, badge, tooltip, and stage description.
+- Keep `Editor/Assets/Translations/*.en.json` and `*.ja.json` in sync for every visible label, badge, tooltip, and stage description. A Japanese label is Japanese only, and one English text has one Japanese text (user, 2026-12-24, #426): the words are in `docs/design/terminology.md` §7; `--translation-words` checks it, and `Tests/Fixtures/translation-words.json` lists the words with several meanings.

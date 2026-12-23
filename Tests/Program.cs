@@ -1247,6 +1247,13 @@ internal static class Program
             RunOnUiThread(ViewerDiscoveryTests.RunAsync(), TimeSpan.FromSeconds(45), "Viewer discovery checks timed out.");
             return;
         }
+        // #426: one English name has one Japanese name, and English finds it.
+        if (args is ["--translation-words"])
+        {
+            InitializeIsolatedUi();
+            TranslationWordTests.Run();
+            return;
+        }
         if (args is ["--anything-search"])
         {
             InitializeIsolatedUi();

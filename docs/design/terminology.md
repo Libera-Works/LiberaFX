@@ -74,7 +74,32 @@ Field と Topology は、それぞれ **World** と **Local** に分ける。単
 | Group | グループ | Group Node、Spawnable Group、Graph Group |
 | Emitter | エミッター | |
 | Signal | シグナル | |
-| Topology | トポロジー、トポロジ | |
+| Topology Graph、World Topology、Local Topology、Topology Output | トポロジーグラフ など | グラフとノードの名前。1 語だけの名前（カード、項目）は **トポロジー**、**トレイル**、**チェーン**（#426）。 |
 | ピン | ポート（ノードの接続口として） | Group の外へ出すものだけ **公開ポート**。ネットワークの「ポート番号」「MCP ポート」はそのまま。 |
 
 英語の言葉と日本語の間には半角スペースを入れる（例: 「Group を開く」「Signal は」）。
+
+## 7. 画面の名前は日本語だけ、1 つの英語に 1 つの日本語（2026-12-24、#426）
+
+- 日本語の画面の名前には、英語を並べない（「Damping（減衰）」ではなく「減衰」）。検索は英語の名前でも見つける。
+- 同じ英語の名前には、同じ日本語を付ける。意味が場所によって違うものだけ、`Tests/Fixtures/translation-words.json` に日本語と理由を書く。
+  `--translation-words` のテストが調べる。
+- 型の名前（Float、Vector 3、Color、Matrix）は英語のまま。
+
+| 英語 | 日本語 | 英語 | 日本語 |
+| --- | --- | --- | --- |
+| Particle capacity | パーティクル上限 | Octaves | オクターブ数 |
+| Emitter Matrix | Emitter 行列 | Softness | ぼかし幅 |
+| Normalized Age | 正規化経過時間 | Curl Noise | カールノイズ |
+| Seed / Particle Seed | シード / パーティクルのシード | Saturate | 0〜1 に収める |
+| Particle Color | パーティクルの色 | Smoothstep | 滑らかなステップ |
+| Particle system | パーティクルシステム | Damping | 減衰 |
+| Attribute | 属性（画面の名前 アトリビュートグラフ はそのまま） | Compliance | 伸びやすさ |
+| Position / Velocity | 位置 / 速度 | Iterations / Substeps | 反復回数 / サブステップ |
+| Color | 色 | Topology / Trail / Chain | トポロジー / トレイル / チェーン |
+| Direction | 方向 | Procedural Material / Texture | プロシージャルマテリアル / プロシージャルテクスチャ |
+| Normal | 法線 | Render View | 描画ビュー |
+| Shape | 形状 | Point Set name | Point Set 名 |
+| Width | 幅 | Translation | 移動量 |
+| Strength / Weight | 強さ / 重み | Make Unique | ユニーク化 |
+| | | Clear pressure | 圧力をクリア |
