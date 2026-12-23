@@ -229,12 +229,12 @@ fluids and Direct Draw).
 
 A card shows a small picture of what it works with, so you see a wrong choice at once.
 
-- A **Procedural Texture**, **Procedural Material** or **Procedural Model** shows its own result.
+- A **Procedural Texture**, **Procedural Material** or **Procedural Model** shows its own result. These pictures are open at first.
 - A node that chooses a **Point Set** by name shows its points, or the line of a spline. With a **Point Set Weight** you see only the points that it leaves. Nodes of GPU stages and Fields derived from a Point Set show it too.
 - A node with one of these results wired in shows that result. These pictures are folded at first.
 - An asset of the engine shows its name and an icon.
 
-The picture button in the header of a card folds or opens the pictures of all cards of that kind. The editor remembers this for you; the project does not change. Pictures show time 0 and do not move. Instead of a picture you may read **Not found** (no Point Set has this name), **No source yet**, or **Known while playing** (for example live particles or points from the game).
+The picture button in the header of a card folds or opens the pictures of all cards of that kind. **Procedural Texture**, **Procedural Material** and **Procedural Model** count as one kind, so one click folds them all. The editor remembers this for you; the project does not change. Pictures show time 0 and do not move. Instead of a picture you may read **Not found** (no Point Set has this name), **No source yet**, or **Known while playing** (for example live particles or points from the game).
 
 ### Outliner, Node List, and Properties
 

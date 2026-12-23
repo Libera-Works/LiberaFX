@@ -18,6 +18,9 @@ public static class PictureRow
     public static bool IsOpenAtFirst(GraphNodeSnapshot node, IReadOnlyList<ReferencedResource> shown) =>
         shown.Any(item => item.Source?.Id == node.Id) || ReferencedResources.PointSetNames(node).Count > 0;
 
+    /// <summary>Which cards fold together: those that make a result, and otherwise the cards of one kind.</summary>
+    public static string FoldsWith(GraphNodeKind kind) => ReferencedResources.MakesResult(kind) ? "ProceduralResult" : kind.Value;
+
     /// <summary>The cards of a graph that have the row, with its height as it is at first: 0 when it is folded. For a layout made without the view.</summary>
     public static IReadOnlyDictionary<Guid, double> AtFirst(GraphSnapshot level)
     {

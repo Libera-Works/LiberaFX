@@ -325,15 +325,19 @@ internal static partial class ReferencePictureTests
             view.FrameAll();
             var (texture, material, particle) = (Kind("ProceduralTexture").Single(), Kind("ProceduralMaterial").Single(), Kind("CpuParticle").Single());
             Pump(() => material.References is [{ Picture: not null }]);
-            Require(texture is { ShowsReferences: true, References: [{ Picture: not null, ShowsName: false }] } && Shown(texture).Length == 1, "The card that makes a texture shows it.");
+            Require(new[] { texture, material }.All(card => card is { ShowsReferences: true, References: [{ Picture: not null, ShowsName: false }] } && Shown(card).Length == 1),
+                "Cards that make a result show it at first.");
+            foreach (var kind in new[] { "ProceduralTexture", "ProceduralMaterial", "ProceduralModel" })
+                Require(Node(kind) is var card && PictureRow.IsOpenAtFirst(card, ReferencedResources.OfLevel(new([card], []), _ => throw new InvalidOperationException())[card.Id]), kind + " is open at first.");
             Require(particle is { HasReferences: true, ShowsReferences: false, References: [{ Picture: null }] } && Shown(particle).Length == 0, "A card with only a wire is folded, and nothing is drawn for it.");
             particle.ReferencesOpen = true;
             Pump(() => particle.References[0].Picture is not null);
             Require(Shown(particle).Length == 1 && particle.References[0].Name == material.Name, "Opened, it shows the material that is wired to it, with its name.");
             Save("cards-effect");
             texture.ReferencesOpen = false;
-            Pump(() => Shown(texture).Length == 0);
-            Require(!texture.ShowsReferences && material.ShowsReferences && Shown(texture).Length == 0, "Folding is for the cards of one kind.");
+            Pump(() => Shown(texture).Length + Shown(material).Length == 0);
+            Require(material is { ShowsReferences: false } && Shown(texture).Length + Shown(material).Length == 0 && particle.ShowsReferences,
+                "One click folds all cards that make a result, and no others.");
             particle.ReferencesOpen = texture.ReferencesOpen = true;
             material.IsFaded = true;
             particle.NotDrawn = new(new RendererJudge([]), null, new(1, default, default));
@@ -359,7 +363,7 @@ internal static partial class ReferencePictureTests
         }
         finally
         {
-            foreach (var kind in new[] { "ProceduralTexture", "CpuParticle" }) settings.SetOpen(kind, kind == "ProceduralTexture");
+            foreach (var card in new[] { "ProceduralTexture", "CpuParticle" }) settings.SetOpen(PictureRow.FoldsWith(Node(card).Kind), card == "ProceduralTexture");
             window.Close();
         }
         Require(view.ReferencePictures.Pictures is null, "A closed view draws nothing.");

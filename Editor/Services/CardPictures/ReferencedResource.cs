@@ -84,7 +84,10 @@ public static partial class ReferencedResources
         catch (InvalidDataException) { return graph; } // reroutes in a circle; the export says it
     }
 
-    private static bool IsProcedural(GraphNodeSnapshot node) => ProceduralResourceSchema.Name(node.Kind) is "ProceduralTexture" or "ProceduralMaterial" or "ProceduralModel";
+    private static bool IsProcedural(GraphNodeSnapshot node) => MakesResult(node.Kind);
+
+    /// <summary>A Procedural Texture, Material or Model.</summary>
+    internal static bool MakesResult(GraphNodeKind kind) => ProceduralResourceSchema.Name(kind) is "ProceduralTexture" or "ProceduralMaterial" or "ProceduralModel";
 
     private static bool IsEngine(GraphNodeSnapshot node) => GraphNodeDefinition.Find(node.Kind)?.TypeName is "EngineTexture" or "EngineMaterial" or "EngineModel";
 

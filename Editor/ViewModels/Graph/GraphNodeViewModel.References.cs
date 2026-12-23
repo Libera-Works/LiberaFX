@@ -16,11 +16,11 @@ public sealed partial class GraphNodeViewModel
     public bool HasReferences => References.Count > 0;
     public bool ShowsReferences => HasReferences && ReferencesOpen;
 
-    /// <summary>Folded or open, for all cards of this kind: a setting of the editor, not of the project.</summary>
+    /// <summary>Folded or open, for all cards that fold together (<see cref="PictureRow.FoldsWith"/>): a setting of the editor, not of the project.</summary>
     public bool ReferencesOpen
     {
-        get => NodePictureSettingsService.Shared.IsOpen(BaseDefinition.Kind.Value, _referencesOpenAtFirst);
-        set => NodePictureSettingsService.Shared.SetOpen(BaseDefinition.Kind.Value, value);
+        get => NodePictureSettingsService.Shared.IsOpen(PictureRow.FoldsWith(BaseDefinition.Kind), _referencesOpenAtFirst);
+        set => NodePictureSettingsService.Shared.SetOpen(PictureRow.FoldsWith(BaseDefinition.Kind), value);
     }
 
     internal void SetReferences(IReadOnlyList<ReferencedResource> shown, bool openAtFirst)
