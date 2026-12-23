@@ -568,7 +568,9 @@ float4 VolumePixelMain(VolumeVaryings varyings)
         alpha += (1.0 - alpha) * stepAlpha;
     }
     if (alpha <= 0.0001 && max(max(accumulated.x, accumulated.y), accumulated.z) <= 0.0001) discard;
-    return float4(accumulated, saturate(alpha * (model == 2u ? 1.0 : _Color.a)));
+    // The opacity fades light and cover alike, as the output is premultiplied. Water has it in its surface already.
+    float opacity = model == 2u ? 1.0 : _Color.a;
+    return float4(accumulated * opacity, saturate(alpha * opacity));
 }
 #endif
 VolumeVaryings VolumeVS(uint vertexId : SV_VertexID)

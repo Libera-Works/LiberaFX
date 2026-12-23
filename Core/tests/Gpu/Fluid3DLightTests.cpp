@@ -117,6 +117,33 @@ auto off() -> void
     const auto lit = pixel();
     LIBERAFX_CHECK(lit.w == before.w && lit.x != before.x); // the light changes the colour, never how much is covered
 }
+// The opacity of the fluid's colour fades the whole picture: over any background it lies between the full fluid and no fluid.
+auto opacity() -> void
+{
+    for (const auto model : {0.0f, 1.0f})
+        for (const auto lit : {false, true})
+        {
+            scene(4.0f);
+            for (auto& texel : bound.Heat.texels) texel.x = model;
+            bound.Look.x = model;
+            bound.lit = lit;
+            bound.LightDirection = float4(0.0f, 0.0f, -1.0f, 1.0f); // from behind the camera: the seen side is bright
+            bound.SunDirection = float4(0.0f, 0.0f, -1.0f, 0.0f);
+            if (lit) makeLightGrid(4, 8, 4, 1);
+            bound.Light = float4(0.35f, 1.0f, 0.25f, 0.0f);
+            bound.Camera = float4(0.5f, 1.0f, -3.0f, 1.0f);
+            bound.Color = float4(0.8f, 0.8f, 0.8f, 1.0f);
+            const auto full = look(float3(0, 0, 1));
+            LIBERAFX_CHECK(full.x > 0.05f && full.w > 0.9f);
+            for (const auto part : {0.5f, 0.0f})
+            {
+                bound.Color.w = part;
+                const auto faded = look(float3(0, 0, 1));
+                LIBERAFX_CHECK(near(faded.x, full.x * part, 0.0001f) && near(faded.w, full.w * part, 0.0001f));
+            }
+        }
+}
+
 // Core's plan: the size of the grid, which light is used, and what is refused.
 auto plan() -> void
 {
@@ -182,6 +209,7 @@ int main()
 {
     fluid3d_light_tests::shadow();
     fluid3d_light_tests::glow();
+    fluid3d_light_tests::opacity();
     fluid3d_light_tests::phase();
     fluid3d_light_tests::off();
     fluid3d_light_tests::plan();

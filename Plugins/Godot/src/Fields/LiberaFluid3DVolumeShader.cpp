@@ -563,7 +563,9 @@ R"LFX(                pc.Look.z * glow * stepLength / max(cellMin, 0.000001) * 0
         alpha += (1.0 - alpha) * stepAlpha;
     }
     if (alpha <= 0.0001 && max(max(accumulated.x, accumulated.y), accumulated.z) <= 0.0001) ;
-    return vec4(accumulated, saturate(alpha * (model == 2u ? 1.0 : pc.Color.a)));
+    // The opacity fades light and cover alike, as the output is premultiplied. Water has it in its surface already.
+    float opacity = model == 2u ? 1.0 : pc.Color.a;
+    return vec4(accumulated * opacity, saturate(alpha * opacity));
 }
 layout(location=0) out vec4 libera_domain;
 void main()
@@ -1136,7 +1138,9 @@ R"LFX(            accumulated += (1.0 - alpha) * LiberaFluid3DVolumeFire(glow) *
         alpha += (1.0 - alpha) * stepAlpha;
     }
     if (alpha <= 0.0001 && max(max(accumulated.x, accumulated.y), accumulated.z) <= 0.0001) discard;
-    return vec4(accumulated, saturate(alpha * (model == 2u ? 1.0 : pc.Color.a)));
+    // The opacity fades light and cover alike, as the output is premultiplied. Water has it in its surface already.
+    float opacity = model == 2u ? 1.0 : pc.Color.a;
+    return vec4(accumulated * opacity, saturate(alpha * opacity));
 }
 layout(location=0) in vec4 libera_domain;
 layout(location=0) out vec4 libera_target;

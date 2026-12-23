@@ -616,7 +616,9 @@ R"LFX(                    if (midFraction >= 0.5) highT = midT;
         alpha += (1.0 - alpha) * stepAlpha;
     }
     if (alpha <= 0.0001 && max(max(accumulated.x, accumulated.y), accumulated.z) <= 0.0001) ;
-    return vec4(accumulated, saturate(alpha * (model == 2u ? 1.0 : pc.Color.a)));
+    // The opacity fades light and cover alike, as the output is premultiplied. Water has it in its surface already.
+    float opacity = model == 2u ? 1.0 : pc.Color.a;
+    return vec4(accumulated * opacity, saturate(alpha * opacity));
 }
 #endif
 layout(location=0) out vec4 libera_domain;
@@ -1243,7 +1245,9 @@ R"LFX(                    if (midFraction >= 0.5) highT = midT;
         alpha += (1.0 - alpha) * stepAlpha;
     }
     if (alpha <= 0.0001 && max(max(accumulated.x, accumulated.y), accumulated.z) <= 0.0001) discard;
-    return vec4(accumulated, saturate(alpha * (model == 2u ? 1.0 : pc.Color.a)));
+    // The opacity fades light and cover alike, as the output is premultiplied. Water has it in its surface already.
+    float opacity = model == 2u ? 1.0 : pc.Color.a;
+    return vec4(accumulated * opacity, saturate(alpha * opacity));
 }
 #endif
 layout(location=0) in vec4 libera_domain;
