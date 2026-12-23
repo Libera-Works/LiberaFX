@@ -68,6 +68,7 @@ WRITERS = [
     ['--direct-draw-fixture', 'direct-ribbon.lfxp', 'ribbon'],
     ['--direct-draw-fixture', 'direct-shrink.lfxp', 'shrink'],
     ['--direct-draw-fixture', 'direct-sprite.lfxp', 'sprite'],
+    ['--direct-draw-fixture', 'vertex-animation.lfxp', 'animation'],
     ['--particle-sample-fixtures', 'samples'],
     ['--particle-material-fixtures'],
     ['--preview-debug', 'preview'],

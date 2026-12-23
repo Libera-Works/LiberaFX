@@ -78,7 +78,8 @@ auto proceduralCpuShader(procedural_adapter::Blend blend, bool lodFade = false) 
 // A procedural model drawn by a CPU model renderer: the Procedural Material (or white) times the instance color.
 // values: the draw passes the particle values the program reads (#337, Editor/Models/Graph/ModelParticleValues.cs); only then the
 // shader has the instance uniform that says where they are.
-auto proceduralModelShader(procedural_adapter::Blend blend, bool doubleSided, bool lodFade = false, bool values = false) -> godot::Ref<godot::Shader>;
+auto proceduralModelShader(procedural_adapter::Blend blend, bool doubleSided, bool lodFade = false, bool values = false,
+    bool animated = false) -> godot::Ref<godot::Shader>;
 auto includeText() -> godot::String;
 // Drops the cached built-in shaders (extension unload, before the RenderingServer goes away).
 void releaseShaders();

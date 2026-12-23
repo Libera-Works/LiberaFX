@@ -175,7 +175,7 @@ auto pointSets(Reader& reader, const json::Value& item, const std::string& where
 auto kindName(ProceduralKind kind) -> const char*
 {
     return kind == ProceduralKind::Model ? "ProceduralModel" : kind == ProceduralKind::Texture ? "ProceduralTexture"
-        : "ProceduralMaterial";
+        : kind == ProceduralKind::VertexAnimation ? "VertexAnimation" : "ProceduralMaterial";
 }
 
 // The registers a material's program asks for, or 0 if the bytes are no such program.
@@ -187,10 +187,32 @@ auto materialRegisters(const std::vector<std::uint8_t>& bytes) -> std::uint32_t
     return header.magic == procedural::kPixelProgramMagic && header.kind == LIBERA_PROCEDURAL_KIND_MATERIAL ? header.registerCount : 0;
 }
 
+// #351: "animationFrames" is the key of the package's library entry, {"$library":"<32 hex>"}.
+auto vertexAnimation(Reader& reader, const json::Value& item, const std::string& where, ProceduralResource& out) -> bool
+{
+    const auto text = item["animationFrames"]["$library"].string();
+    if (text.size() != out.animation.size() * 2) return reader.fail(where + ".animationFrames", "needs the key of a library entry");
+    for (auto index = std::size_t{}; index < text.size(); ++index)
+    {
+        const auto c = text[index];
+        const auto digit = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+        if (digit < 0) return reader.fail(where + ".animationFrames", "needs the key of a library entry");
+        out.animation[index / 2] = static_cast<std::uint8_t>(out.animation[index / 2] << 4 | digit);
+    }
+    const auto& name = item["name"];
+    if (!name.isString() || name.string().size() > kLbMaxProceduralNameBytes)
+        return reader.fail(where + ".name", "needs a name of at most 1024 bytes");
+    out.kind = ProceduralKind::VertexAnimation;
+    out.definition.kind = static_cast<std::uint32_t>(out.kind);
+    out.definition.name = std::string(name.string());
+    return true;
+}
+
 auto resource(Reader& reader, const json::Value& item, const std::string& where, ProceduralResource& out) -> bool
 {
     if (!item.isObject()) return reader.fail(where, "expected an object");
     if (!canonicalId(item["nodeId"], out.nodeId)) return reader.fail(where + ".nodeId", "bad node id");
+    if (item["kind"].string() == kindName(ProceduralKind::VertexAnimation)) return vertexAnimation(reader, item, where, out);
     const auto& encoded = item["definition"];
     if (!encoded.isString() || encoded.string().size() > kLbMaxProceduralDefinitionChars)
         return reader.fail(where + ".definition", "expected base64 of a program of at most 65536 rows");
@@ -293,7 +315,7 @@ auto assetName(const ProceduralResource& resource) -> std::string
         text = text.substr(0, size);
     }
     if (text.empty())
-        return resource.kind == ProceduralKind::Model ? "Model" : resource.kind == ProceduralKind::Texture ? "Texture" : "Material";
+        return resource.kind == ProceduralKind::Model || resource.kind == ProceduralKind::VertexAnimation ? "Model" : resource.kind == ProceduralKind::Texture ? "Texture" : "Material";
     auto out = std::string(text);
     for (auto& letter : out)
         if (static_cast<unsigned char>(letter) < ' ' || letter == 0x7F || kLbRefused.find(letter) != std::string_view::npos) letter = '_';

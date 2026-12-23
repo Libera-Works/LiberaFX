@@ -183,6 +183,9 @@ Position に（速度で向ける Facing を使うなら Facing の Position に
 | スケール | Vector3 | — | (1, 1, 1) |
 | Color | Color | — | パーティクルの Color |
 
+Model が[頂点アニメーション](vertex-animation.md)の間は、CPU Model Renderer に **アニメーション**（Float）も出ます。
+アニメーションの中の位置を 0〜1 で渡します。つながなければ、自動で再生します。
+
 軸でモデルを回し、スケールで大きさを掛けます。色はインスタンスごとのカラーとして
 モデルのマテリアルに渡ります（これを読まないマテリアルでは無視されます。エンジン側のシェーダーヘルパー仕様は
 [SDK・ランタイムの詳細](engine-integration.md) を参照してください）。

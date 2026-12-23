@@ -211,7 +211,7 @@ internal static partial class ShaderSdkTests
                             // Vertex animation (#351): two texels of a vertex, five of a piece, read as an engine's glue reads them.
                             "vertex-animation" => "\nuniform sampler2D animation : filter_nearest;\nuniform float rows=1.0;\n" +
                                 "vec4 texel(vec2 column,float frame,float part) { return texelFetch(animation,LiberaVertexAnimationTexel(column,frame,rows,part),0); }\n" +
-                                "void vertex()\n{\n    float a=0.0; float b=0.0; float blend=0.0;\n    float frame=LiberaVertexAnimationFrame(COLOR.r+LiberaVertexAnimationOwnPlace(TIME,0.5,24.0,24.0,true),24.0,true);\n" +
+                                "void vertex()\n{\n    float a=0.0; float b=0.0; float blend=0.0;\n    float frame=LiberaVertexAnimationFrame(COLOR.r+TIME,24.0,true);\n" +
                                 "    LiberaVertexAnimationFrames(frame,24.0,true,a,b,blend);\n    vec3 position=VERTEX; vec3 normal=NORMAL;\n" +
                                 "    if (UV.x>0.5) LiberaVertexAnimationVertex(texel(UV2,a,0.0),texel(UV2,b,0.0),blend,vec3(0.0),vec3(1.0),position,normal);\n" +
                                 "    else LiberaVertexAnimationPiece(texel(UV2,a,0.0),texel(UV2,a,1.0),texel(UV2,b,0.0),texel(UV2,b,1.0),texel(UV2,24.0,0.0),blend,vec3(0.0),vec3(1.0),position,normal);\n" +
@@ -492,7 +492,7 @@ ParticleMaterialValues MakeParticle()
                     const string entry = "Texture2D<float4> Animation;\nfloat4 Texel(float2 column, float frame, float part)" +
                         " { return Animation.Load(int3(LiberaVertexAnimationTexel(column, frame, 1.0, part), 0)); }\n" +
                         "float4 Main(float3 position : POSITION, float3 normal : NORMAL, float2 column : TEXCOORD1, float age : TEXCOORD2) : SV_Position { float a = 0, b = 0, blend = 0;" +
-                        " LiberaVertexAnimationFrames(LiberaVertexAnimationFrame(age + LiberaVertexAnimationOwnPlace(age, 0.5, 24, 24, true), 24, true), 24, true, a, b, blend);" +
+                        " LiberaVertexAnimationFrames(LiberaVertexAnimationFrame(age, 24, true), 24, true, a, b, blend);" +
                         " LiberaVertexAnimationVertex(Texel(column, a, 0), Texel(column, b, 0), blend, 0, 1, position, normal);" +
                         " LiberaVertexAnimationPiece(Texel(column, a, 0), Texel(column, a, 1), Texel(column, b, 0), Texel(column, b, 1), Texel(column, 24, 0), blend, 0, 1, position, normal);" +
                         " return float4(position + normal, 1); }\n";

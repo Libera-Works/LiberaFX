@@ -156,6 +156,9 @@ public static partial class CpuParticleCompilation
                 if (proceduralModel is null && material.Procedural is not null)
                     throw new InvalidDataException($"Model renderer '{draw.Name}': a Procedural Material colours a Procedural Model; an Engine Model takes an Engine Material.");
                 // #380: an Engine Material on a Procedural Model draws it; the generated mesh has one slot.
+                var moving = proceduralModel is { } movingId && VertexAnimationPins.Is(flatNodes[movingId].Kind) ? flatNodes[movingId] : null; // #351
+                if (moving is not null && material.Engine is not null)
+                    throw new InvalidDataException($"Model renderer '{draw.Name}': an Engine Material cannot move a Vertex Animation yet. Connect a Procedural Material, or none.");
                 if (proceduralModel is not null && material.Engine is { } engine && ParticleModelPayload.NamesOtherSlots(engine))
                     throw new InvalidDataException($"Model renderer '{draw.Name}': a Procedural Model has one material slot (0), and its Engine Material names another one.");
                 object payload = proceduralModel is not null ? ParticleModelPayload.Procedural(draw.Id)
@@ -170,9 +173,9 @@ public static partial class CpuParticleCompilation
                 var passed = proceduralModel is not null && material.Procedural is { } pixels && flatNodes.TryGetValue(pixels, out var recipe)
                     ? ModelParticleValues.Prepare(draw, ProceduralResourceSchema.ReadEffective(recipe), links)
                     : new ModelParticleValues.Passed(draw, []);
-                draw = passed.Renderer;
+                draw = VertexAnimationPins.Prepare(passed.Renderer, moving);
                 var modelGraph = RenderGraphCompilation.Compile(draw, resources, options);
-                var (modelGpuGraph, modelGpuFallback) = CpuRendererGpuPayload(draw);
+                var (modelGpuGraph, modelGpuFallback) = moving is null ? CpuRendererGpuPayload(draw) : (null, "a Vertex Animation is placed on the CPU");
                 ViewDependenceRules.RequireGpu("Model Renderer", draw.Name, ViewDependenceRules.Of(modelGraph.Inputs, ParticleSort.Resolve(draw)),
                     proceduralModel is not null ? "Unity and Godot place a Procedural Model on the CPU"
                         : modelGpuGraph is null ? modelGpuFallback ?? NoGpuForm : null);
@@ -196,6 +199,7 @@ public static partial class CpuParticleCompilation
                     Inputs = material.Inputs.Length > 0 ? material.Inputs : null,
                     MaterialParameters = MaterialParameterPins.Payload(draw, modelGraph.Outputs.Select(output => (output.Id, output.Offset)),
                         engineMaterial: material.Procedural is null && (proceduralModel is null || material.Engine is not null)),
+                    AnimationOffset = moving is null ? null : modelGraph.Outputs.Single(output => output.Id == VertexAnimationPins.PinId).Offset,
                     GpuRenderGraph = modelGpuGraph,
                     GpuRenderFallback = modelGpuFallback
                 };
@@ -284,6 +288,8 @@ public static partial class CpuParticleCompilation
         [JsonPropertyName("inputs"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Inputs { get; init; }
         /// <summary>#300 the material parameters each instance holds (docs/design/shared-materials.md); null = none.</summary>
         [JsonPropertyName("materialParameters"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public IReadOnlyList<MaterialParameterPayload>? MaterialParameters { get; init; }
+        /// <summary>#351 where the output row has the place in the Vertex Animation, 0 to 1; null = the model is none.</summary>
+        [JsonPropertyName("animationOffset"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? AnimationOffset { get; init; }
         /// <summary>
         /// #285 stage 2: the same Render Graph for the GPU model chain (as a CPU sprite's gpuRenderGraph); null when it
         /// cannot keep the CPU semantics (gpuRenderFallback says why), and the draw stays on the CPU path.

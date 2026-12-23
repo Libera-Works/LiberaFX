@@ -3892,6 +3892,10 @@
         "Editor/Services/Bake/GltfAnimatedModel.cs",
         "Editor/Services/Bake/VertexAnimation*.cs",
         "Editor/Assets/Nodes/VertexAnimation.json",
+        "Editor/Models/Graph/VertexAnimationPins.cs",
+        "Editor/Services/Mcp/LiberaFxMcpTools.VertexAnimations.cs",
+        "Tools/write-animated-glb.gd",
+        "Plugins/Godot/Tests/vertex_animation_smoke.gd",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.VertexAnimations.cs",
         "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.VertexAnimations.cs",
         "Tests/VertexAnimationTests*.cs",
@@ -3905,6 +3909,8 @@
         "docs/design/vertex-animation.md"
       ],
       "dependsOn": [
+        "render-graph",
+        "model-renderers",
         "bake",
         "shader-sdk",
         "procedural-resources"
@@ -3918,6 +3924,9 @@
           "--vertex-animation",
           "--vertex-animation-card",
           "--shader-sdk"
+        ],
+        "godot": [
+          "vertex_animation_smoke"
         ]
       },
       "smoke": {

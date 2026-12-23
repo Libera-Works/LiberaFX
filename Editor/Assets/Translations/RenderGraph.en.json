@@ -33,6 +33,7 @@
   "RenderGraph.Port.Position": "Position",
   "RenderGraph.Port.LocalPosition": "Local Position",
   "RenderGraph.Port.Velocity": "Velocity",
+  "RenderGraph.Port.Animation": "Animation",
   "RenderGraph.Port.Color": "Color",
   "RenderGraph.Port.Size": "Size",
   "RenderGraph.Port.Age": "Age",

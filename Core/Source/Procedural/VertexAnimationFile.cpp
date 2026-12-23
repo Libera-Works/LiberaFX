@@ -97,12 +97,11 @@ void pose(LiberaVertexAnimation& self, float frame)
     const auto frames = static_cast<float>(a.frames);
     auto first = 0.0f, second = 0.0f, blend = 0.0f;
     shader::LiberaVertexAnimationFrames(frame, frames, a.loop, first, second, blend);
-    self.posed.resize(a.vertices.size());
+    self.posed = restingMesh(a);
     for (auto index = std::size_t{}; index < a.vertices.size(); ++index)
     {
-        const auto& rest = a.vertices[index];
-        const auto uv = columnOf(a, static_cast<std::uint32_t>(index));
-        const auto column = shader::float2(uv[0], uv[1]);
+        auto& rest = self.posed[index];
+        const auto column = shader::float2(rest.uv2[0], rest.uv2[1]);
         auto position = shader::float3(rest.position[0], rest.position[1], rest.position[2]);
         auto normal = shader::float3(rest.normal[0], rest.normal[1], rest.normal[2]);
         if (a.movement == Movement::Vertices)
@@ -110,8 +109,9 @@ void pose(LiberaVertexAnimation& self, float frame)
         else
             shader::LiberaVertexAnimationPiece(texel(t, column, first, 0), texel(t, column, first, 1), texel(t, column, second, 0),
                 texel(t, column, second, 1), texel(t, column, frames, 0), blend, low, size, position, normal);
-        self.posed[index] = {{position.x, position.y, position.z}, {normal.x, normal.y, normal.z}, {1, 0, 0, 1}, {rest.uv[0], rest.uv[1]},
-            {uv[0], uv[1]}, {rest.color[0], rest.color[1], rest.color[2], rest.color[3]}};
+        const float place[3] = {position.x, position.y, position.z}, direction[3] = {normal.x, normal.y, normal.z};
+        std::copy_n(place, 3, rest.position);
+        std::copy_n(direction, 3, rest.normal);
     }
     ++self.revision;
 }

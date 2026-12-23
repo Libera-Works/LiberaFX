@@ -802,6 +802,12 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   (Float3): Letter × 0.2 s as a delay = letter by letter; Position −
   LetterCenter = out of the letter. Do not claim that a font may be used: say
   that the user checks its licence.
+- A model that moves by itself (#351: a flag, a breaking box): add a
+  **Vertex Animation** node, wire it to the Model input of a CPU Model Renderer or a
+  Direct Draw and call `libera_vertex_animation` (nodeId, file). It reads an animated
+  .glb without bones and plays by itself; `start: random` gives each particle its own
+  beat. To drive it, wire 0..1 to `animation` on the Render Output of that renderer.
+  Colour it with a Procedural Material. Godot only for now.
 - To emit along a curve: use a **Procedural Spline** as the Point Set's source
   (`knots` is a JSON list of `{"position":[x,y,z]}`, Catmull-Rom by default;
   `closed` loops it). Surface sampling spreads particles evenly by length;

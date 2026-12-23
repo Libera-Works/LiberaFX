@@ -11,6 +11,7 @@
   "portType": "Model",
   "portCategory": "Parameter",
   "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable" },
+  "needs": ["vertexAnimations"],
   "inputPorts": [],
   "outputPorts": [
     { "id": "value", "name": "Model", "portType": "Model", "category": "Parameter" }

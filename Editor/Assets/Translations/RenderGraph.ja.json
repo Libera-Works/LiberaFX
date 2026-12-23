@@ -33,6 +33,7 @@
   "RenderGraph.Port.Position": "位置",
   "RenderGraph.Port.LocalPosition": "ローカル位置",
   "RenderGraph.Port.Velocity": "速度",
+  "RenderGraph.Port.Animation": "アニメーション",
   "RenderGraph.Port.Color": "色",
   "RenderGraph.Port.Size": "サイズ",
   "RenderGraph.Port.Age": "経過時間",

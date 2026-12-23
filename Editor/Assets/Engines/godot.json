@@ -23,6 +23,7 @@
       "features": {
         "cpuSprites": { "is": "yes", "from": "run", "check": "godot:real_graphics_render_smoke" },
         "cpuModels": { "is": "yes", "from": "run", "check": "godot:real_graphics_render_smoke" },
+        "vertexAnimations": { "is": "yes", "from": "run", "check": "godot:vertex_animation_smoke" },
         "cpuRibbons": { "is": "yes", "from": "run", "check": "godot:real_graphics_render_smoke" },
         "cpuMetaballs": { "is": "yes", "from": "run", "check": "godot:scope_draws_smoke" },
         "gpuParticles": { "is": "yes", "from": "run", "check": "godot:scope_draws_smoke" },
@@ -47,6 +48,7 @@
       "features": {
         "cpuSprites": { "is": "yes", "from": "run", "check": "godot:real_graphics_render_smoke" },
         "cpuModels": { "is": "yes", "from": "run", "check": "godot:real_graphics_render_smoke" },
+        "vertexAnimations": { "is": "yes", "from": "run", "check": "godot:vertex_animation_smoke" },
         "cpuRibbons": { "is": "yes", "from": "run", "check": "godot:real_graphics_render_smoke" },
         "cpuMetaballs": { "is": "yes", "from": "run", "check": "godot:scope_draws_smoke" },
         "gpuParticles": { "is": "yes", "from": "run", "check": "godot:scope_draws_smoke" },
@@ -71,6 +73,7 @@
       "features": {
         "cpuSprites": { "is": "yes", "from": "run", "check": "godot:real_graphics_render_smoke" },
         "cpuModels": { "is": "yes", "from": "run", "check": "godot:real_graphics_render_smoke" },
+        "vertexAnimations": { "is": "yes", "from": "run", "check": "godot:vertex_animation_smoke" },
         "cpuRibbons": { "is": "yes", "from": "run", "check": "godot:real_graphics_render_smoke" },
         "cpuMetaballs": { "is": "yes", "from": "run", "check": "godot:material_parameter_smoke" },
         "gpuParticles": { "is": "no", "from": "run", "check": "godot:compatibility_smoke", "then": "leftOut" },

@@ -3,6 +3,7 @@
   "features": [
     { "id": "cpuSprites", "nameKey": "EngineFeature.cpuSprites", "page": "cpu-particles.md" },
     { "id": "cpuModels", "nameKey": "EngineFeature.cpuModels", "page": "cpu-particles.md" },
+    { "id": "vertexAnimations", "nameKey": "EngineFeature.vertexAnimations", "page": "vertex-animation.md" },
     { "id": "cpuRibbons", "nameKey": "EngineFeature.cpuRibbons", "page": "ribbon-renderer.md" },
     { "id": "cpuMetaballs", "nameKey": "EngineFeature.cpuMetaballs", "page": "render-graph.md" },
     { "id": "gpuParticles", "nameKey": "EngineFeature.gpuParticles", "page": "gpu-particles.md" },

@@ -5,6 +5,8 @@
 #include "LiberaProceduralMaterialShader.h"
 #include "LiberaParameterInclude.h"
 #include "LiberaSpriteInclude.h"
+#include "../../Gpu/Shaders/LiberaVertexAnimation.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
 #include <godot_cpp/variant/array.hpp>
@@ -148,7 +150,7 @@ namespace
 std::array<godot::Ref<godot::Shader>, surface::kLbBlends> defaultShaders; // only alpha, additive and light
 // The second half: the Procedural Material reads LOD Fade (#285).
 std::array<godot::Ref<godot::Shader>, 2 * surface::kLbBlends> proceduralCpuShaders;
-std::array<godot::Ref<godot::Shader>, 8 * surface::kLbBlends> proceduralModelShaders;
+std::array<godot::Ref<godot::Shader>, 16 * surface::kLbBlends> proceduralModelShaders;
 } // namespace
 
 void releaseShaders()
@@ -241,15 +243,46 @@ void fragment() {
     return shader;
 }
 
-auto proceduralModelShader(surface::Blend blend, bool doubleSided, bool lodFade, bool values) -> godot::Ref<godot::Shader>
+// #351: the vertices of a model that moves from a texture (Core/Shared/Shaders/VertexAnimation).
+static auto animationText() -> godot::String
 {
-    auto& shader = proceduralModelShaders[static_cast<std::size_t>(blend) * 8 + (values ? 4 : 0) + (lodFade ? 2 : 0) + (doubleSided ? 1 : 0)];
+    return godot::String("\n#define LIBERA_ANIMATED\n#define LIBERA_ANIMATION_CHANNEL ") + godot::String::num_int64(draw::kLbVertexAnimationChannel) + "\n" +
+        godot::String::utf8(gpu::shaders::kLbVertexAnimation) + R"(
+uniform sampler2D animation_texture : filter_nearest, repeat_disable;
+uniform vec3 animation_box_min;
+uniform vec3 animation_box_size;
+uniform float animation_frames = 1.0;
+uniform float animation_rows = 1.0;
+uniform bool animation_loops = false;
+uniform bool animation_pieces = false;
+vec4 AnimationTexel(vec2 column, float frame, float part) {
+    return texelFetch(animation_texture, LiberaVertexAnimationTexel(column, frame, animation_rows, part), 0);
+}
+void AnimateModel(float place, vec2 column, inout vec3 position, inout vec3 normal) {
+    float first = 0.0;
+    float second = 0.0;
+    float blend = 0.0;
+    LiberaVertexAnimationFrames(LiberaVertexAnimationFrame(place, animation_frames, animation_loops), animation_frames, animation_loops, first, second, blend);
+    if (animation_pieces) {
+        LiberaVertexAnimationPiece(AnimationTexel(column, first, 0.0), AnimationTexel(column, first, 1.0), AnimationTexel(column, second, 0.0),
+            AnimationTexel(column, second, 1.0), AnimationTexel(column, animation_frames, 0.0), blend, animation_box_min, animation_box_size, position, normal);
+    } else {
+        LiberaVertexAnimationVertex(AnimationTexel(column, first, 0.0), AnimationTexel(column, second, 0.0), blend, animation_box_min, animation_box_size, position, normal);
+    }
+}
+)";
+}
+
+auto proceduralModelShader(surface::Blend blend, bool doubleSided, bool lodFade, bool values, bool animated) -> godot::Ref<godot::Shader>
+{
+    auto& shader = proceduralModelShaders[static_cast<std::size_t>(blend) * 16 + (animated ? 8 : 0) + (values ? 4 : 0) + (lodFade ? 2 : 0) + (doubleSided ? 1 : 0)];
     if (shader.is_null())
     {
         const auto header = godot::String("shader_type spatial;\nrender_mode unshaded, shadows_disabled") +
             surface::renderModes(blend) + (doubleSided ? ", cull_disabled;\n" : ", cull_back;\n") + surface::defines(blend);
         shader = make(header + lod_fade_material::declaration(lodFade) + godot::String(procedural_shader::kLbMaterial) +
-            (values ? "\n#define LIBERA_MODEL_VALUES\n" + godot::String::utf8(parameter_include::include) : godot::String{}) + R"(
+            (values ? "\n#define LIBERA_MODEL_VALUES\n" + godot::String::utf8(parameter_include::include) : godot::String{}) +
+            (values && animated ? animationText() : godot::String{}) + R"(
 varying flat vec4 libera_color;
 #ifdef LIBERA_MODEL_VALUES
 varying flat vec4 libera_time;
@@ -270,6 +303,9 @@ void vertex() {
     libera_custom0 = LiberaParameterAt(INSTANCE_ID, INSTANCE_CUSTOM, LIBERA_CHANNEL_libera_FlipbookCurrent, vec4(0.0));
     libera_custom1 = LiberaParameterAt(INSTANCE_ID, INSTANCE_CUSTOM, LIBERA_CHANNEL_libera_FlipbookNext, vec4(0.0));
     libera_custom2 = LiberaParameterAt(INSTANCE_ID, INSTANCE_CUSTOM, LIBERA_CHANNEL_libera_FlipbookTime, vec4(0.0));
+#endif
+#ifdef LIBERA_ANIMATED
+    AnimateModel(LiberaParameterAt(INSTANCE_ID, INSTANCE_CUSTOM, LIBERA_ANIMATION_CHANNEL, vec4(0.0)).z, UV2, VERTEX, NORMAL);
 #endif
 }
 void fragment() {

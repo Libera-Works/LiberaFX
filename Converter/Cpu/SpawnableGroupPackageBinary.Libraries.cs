@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Converter.Cpu;
@@ -15,10 +17,13 @@ public static partial class SpawnableGroupPackageBinary
     // #215: a Point Set table source (table kind 13 + key). Soft: flag byte 1; the payload is the slot (#244: u8 point kind,
     // u8[3] 0, 16-byte library id, u32 + UTF-8 library name, u32 + UTF-8 output name); the .lfxpts file holds the source.
     internal const byte LibraryPointSet = 2;
+    // #351: the frames of a Vertex Animation: the bytes of its LFBK file. In the JSON they are {"base64":"..."}.
+    internal const byte LibraryVertexAnimation = 3;
     private const byte LibrarySoft = 1;
     internal const int MaximumLibraryEntries = 4096;
     private const int MaximumLibraryPayloadBytes = 64 * 1024 * 1024;
     private static readonly byte[] SpriteAnimationKey = "\"spriteAnimation\""u8.ToArray();
+    private static readonly byte[] VertexAnimationKey = "\"animationFrames\""u8.ToArray();
     private static readonly byte[] ReferenceStart = "{\"$library\":\""u8.ToArray();
 
     internal sealed record LibraryEntry(byte Kind, byte[] Key, byte[] Payload, bool Soft = false);
@@ -32,15 +37,17 @@ public static partial class SpawnableGroupPackageBinary
         return hash.GetHashAndReset()[..16];
     }
 
+    private sealed record FramesText([property: JsonPropertyName("base64")] byte[] Base64);
+
     internal sealed class LibraryCollector
     {
         private readonly Dictionary<string, LibraryEntry> _entries = new(StringComparer.Ordinal);
         public IReadOnlyList<LibraryEntry> Entries => _entries.Values.OrderBy(entry => Convert.ToHexString(entry.Key), StringComparer.Ordinal).ToArray();
 
-        // Every "spriteAnimation": {...} object outside a string becomes a reference to its entry.
+        // Every "spriteAnimation": {...} and "animationFrames": {...} object outside a string becomes a reference to its entry.
         public byte[] Extract(byte[] json)
         {
-            if (json.Length == 0 || json.AsSpan().IndexOf(SpriteAnimationKey) < 0) return json;
+            if (json.Length == 0 || json.AsSpan().IndexOf(SpriteAnimationKey) < 0 && json.AsSpan().IndexOf(VertexAnimationKey) < 0) return json;
             var output = new MemoryStream(json.Length);
             var copied = 0;
             var index = 0;
@@ -48,19 +55,21 @@ public static partial class SpawnableGroupPackageBinary
             {
                 if (json[index] != (byte)'"') { index++; continue; }
                 var end = StringEnd(json, index);
-                var isKey = json.AsSpan(index, end - index).SequenceEqual(SpriteAnimationKey);
+                var name = json.AsSpan(index, end - index);
+                var kind = name.SequenceEqual(SpriteAnimationKey) ? LibrarySpriteAnimation : name.SequenceEqual(VertexAnimationKey) ? LibraryVertexAnimation : (byte)0;
                 index = end;
-                if (!isKey) continue;
+                if (kind == 0) continue;
                 var colon = SkipSpace(json, index);
                 if (colon >= json.Length || json[colon] != (byte)':') continue;
                 var open = SkipSpace(json, colon + 1);
                 if (open >= json.Length || json[open] != (byte)'{') continue;
                 var close = ObjectEnd(json, open);
-                var payload = json.AsSpan(open, close - open).ToArray();
-                if (payload.Length > MaximumLibraryPayloadBytes) throw new InvalidDataException("A sprite timeline is too large.");
-                var key = LibraryKey(LibrarySpriteAnimation, payload);
+                var payload = kind == LibrarySpriteAnimation ? json.AsSpan(open, close - open).ToArray() : JsonSerializer.Deserialize<FramesText>(json.AsSpan(open, close - open))!.Base64;
+                if (payload.Length > MaximumLibraryPayloadBytes)
+                    throw new InvalidDataException(kind == LibrarySpriteAnimation ? "A sprite timeline is too large." : $"A Vertex Animation has more than {MaximumLibraryPayloadBytes >> 20} MB. Use fewer frames a second or a simpler model.");
+                var key = LibraryKey(kind, payload);
                 var hex = Convert.ToHexString(key).ToLowerInvariant();
-                _entries.TryAdd(hex, new(LibrarySpriteAnimation, key, payload));
+                _entries.TryAdd(hex, new(kind, key, payload));
                 if (_entries.Count > MaximumLibraryEntries)
                     throw new InvalidDataException($"A package holds at most {MaximumLibraryEntries} library entries.");
                 output.Write(json, copied, open - copied);
@@ -126,7 +135,7 @@ public static partial class SpawnableGroupPackageBinary
         {
             var kind = reader.ReadByte();
             var flags = reader.ReadByte();
-            if (kind is not (LibrarySpriteAnimation or LibraryPointSet) || flags > (kind == LibraryPointSet ? LibrarySoft : 0) ||
+            if (kind is not (LibrarySpriteAnimation or LibraryPointSet or LibraryVertexAnimation) || flags > (kind == LibraryPointSet ? LibrarySoft : 0) ||
                 reader.ReadByte() != 0 || reader.ReadByte() != 0)
                 throw new InvalidDataException("Invalid package library entry.");
             var soft = flags == LibrarySoft;
@@ -155,7 +164,7 @@ public static partial class SpawnableGroupPackageBinary
             RootGpuPrograms = Expand(package.RootGpuPrograms),
             Templates = Array.AsReadOnly(templates)
         };
-        if (used.Count != entries.Values.Count(entry => entry.Kind == LibrarySpriteAnimation))
+        if (used.Count != entries.Values.Count(entry => entry.Kind != LibraryPointSet))
             throw new InvalidDataException("A package library entry is not used.");
         // #215: Point Set sources stay keyed (the CPU programs name them); ids and names are in the dependency table.
         return result with
@@ -234,11 +243,11 @@ public static partial class SpawnableGroupPackageBinary
             if (hexStart + 34 > json.Length || json[hexStart + 32] != (byte)'"' || json[hexStart + 33] != (byte)'}')
                 throw new InvalidDataException("Invalid package library reference.");
             var hex = Encoding.ASCII.GetString(json, hexStart, 32);
-            if (!entries.TryGetValue(hex, out var entry) || entry.Kind != LibrarySpriteAnimation)
+            if (!entries.TryGetValue(hex, out var entry) || entry.Kind == LibraryPointSet)
                 throw new InvalidDataException("A package library reference names no entry.");
             used.Add(hex);
             output.Write(json, copied, start - copied);
-            output.Write(entry.Payload);
+            output.Write(entry.Kind == LibraryVertexAnimation ? JsonSerializer.SerializeToUtf8Bytes(new FramesText(entry.Payload)) : entry.Payload);
             copied = index = hexStart + 34;
         }
         output.Write(json, copied, json.Length - copied);

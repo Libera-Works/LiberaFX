@@ -17,12 +17,12 @@ public sealed record VertexAnimationInfo(string Hash, string Clip, string[] Clip
 /// </summary>
 internal static class VertexAnimationCard
 {
-    public const string NodeKind = "VertexAnimation";
+    public const string NodeKind = VertexAnimationPins.NodeType;
     public const string FileParameter = "file", ClipParameter = "clip", RateParameter = "frameRate", LoopParameter = "loop",
         StartParameter = "start", DataParameter = "animationData", InfoParameter = "animationInfo";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public static bool Is(GraphNodeKind kind) => GraphNodeDefinition.Find(kind)?.TypeName == NodeKind;
+    public static bool Is(GraphNodeKind kind) => VertexAnimationPins.Is(kind);
 
     /// <summary>Whether a change of this parameter needs the file again. Loop is one: a loop stores its first frame only once.</summary>
     public static bool IsSetting(string parameter) => parameter is FileParameter or ClipParameter or RateParameter or LoopParameter;
@@ -84,6 +84,9 @@ internal static class VertexAnimationCard
     /// <summary>The card with another file; the animation is the first one of it.</summary>
     public static GraphNodeSnapshot WithFile(GraphNodeSnapshot node, string file) => With(node, (FileParameter, "string", file), (ClipParameter, "string", ""));
 
+    /// <summary>The card whose copies start together, or each at its own place of the loop.</summary>
+    public static GraphNodeSnapshot WithStart(GraphNodeSnapshot node, bool random) => With(node, (StartParameter, "string", random ? "random" : "together"));
+
     /// <summary>
     /// The picture of the card: the frame in the middle of the movement, because the first one of a breaking box shows a whole box.
     /// Null without frames.
@@ -98,7 +101,7 @@ internal static class VertexAnimationCard
     private static string Text(GraphNodeSnapshot node, string id) =>
         PointSetTable.EffectiveValue(node, id) is { ValueKind: JsonValueKind.String } value ? value.GetString() ?? "" : "";
 
-    private static GraphNodeSnapshot With(GraphNodeSnapshot node, params (string Id, string Type, object Value)[] values)
+    internal static GraphNodeSnapshot With(GraphNodeSnapshot node, params (string Id, string Type, object Value)[] values)
     {
         var parameters = node.Parameters?.ToList() ?? [];
         foreach (var (id, type, value) in values)

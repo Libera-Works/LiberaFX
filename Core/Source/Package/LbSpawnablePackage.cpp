@@ -499,7 +499,7 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
                 return Result::InvalidBinary;
         }
         // #215/#227: the library block, present only with its header flag (never empty); every reference to it in
-        // the JSON blobs is expanded here, so nothing after loading sees a reference.
+        // the JSON blobs is expanded here, so nothing after loading sees a reference, but for a Vertex Animation (#351).
         if (headerFlags & kLbPackageHeaderLibraries)
         {
             auto count = std::uint32_t{};
@@ -510,7 +510,8 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
             {
                 auto reserved = std::array<std::uint8_t, 3>{};
                 if (!reader.readU8(entry.kind) ||
-                    (entry.kind != kLbPackageLibrarySpriteAnimation && entry.kind != kLbPackageLibraryPointSet) ||
+                    (entry.kind != kLbPackageLibrarySpriteAnimation && entry.kind != kLbPackageLibraryPointSet &&
+                        entry.kind != kLbPackageLibraryVertexAnimation) ||
                     !reader.readU8(reserved[0]) || !reader.readU8(reserved[1]) || !reader.readU8(reserved[2]) ||
                     reserved[1] != 0 || reserved[2] != 0 ||
                     reserved[0] > (entry.kind == kLbPackageLibraryPointSet ? kLbPackageLibrarySoft : 0u) ||

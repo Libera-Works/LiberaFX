@@ -209,20 +209,6 @@ void testFrames()
     LIBERAFX_CHECK(frame(0, 31, false) == 0 && frame(0.5f, 31, false) == 15 && frame(1, 31, false) == 30);
     LIBERAFX_CHECK(frame(2, 31, false) == 30 && frame(-1, 31, false) == 0 && frame(0.7f, 1, false) == 0);
     LIBERAFX_CHECK(frame(0.5f, 24, true) == 12 && frame(1, 24, true) == 0 && frame(2.25f, 24, true) == 6 && frame(-0.25f, 24, true) == 18);
-
-    const auto own = [](float seconds, float start, float rate, float frames, bool loops)
-    { return shader::LiberaVertexAnimationOwnPlace(seconds, start, rate, frames, loops); };
-    LIBERAFX_CHECK(own(0.5f, 0.9f, 30, 31, false) == 0.5f); // no loop: the start says nothing
-    LIBERAFX_CHECK(own(9, 0, 30, 31, false) == 1 && own(-1, 0, 30, 31, false) == 0);
-    LIBERAFX_CHECK(own(1.25f, 0, 24, 24, true) == 0.25f && own(1.25f, 0.5f, 24, 24, true) == 0.75f && own(1, 1, 24, 24, true) == 0);
-    LIBERAFX_CHECK(own(3, 0, 0, 24, true) == 0 && own(3, 0, 24, 1, true) == 0);
-    // An effect of 2.5 seconds, a clip of one second. A Direct Draw has the effect's time; a particle born at 0.25 s that lives for ever
-    // has its age. Nobody asks for a lifetime.
-    LIBERAFX_CHECK(frame(own(2.5f, 0, 24, 24, true), 24, true) == 12 && frame(own(2.25f, 0, 24, 24, true), 24, true) == 6);
-    LIBERAFX_CHECK(frame(own(2.5f, 0, 30, 31, false), 31, false) == 30 && frame(own(2.25f, 0, 30, 31, false), 31, false) == 30);
-    // After nine hours the frames still have their parts: a step of 1/256 s is the smallest one that the seconds can hold.
-    const auto late = 32768.0f + 1.0f / 256;
-    LIBERAFX_CHECK(frame(own(late, 0, 24, 24, true), 24, true) == 24.0f / 256);
 }
 
 auto within(std::uint16_t a, std::uint16_t b) -> bool { return std::abs(int{a} - int{b}) <= 1; }

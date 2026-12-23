@@ -1,6 +1,6 @@
 # Vertex animation: models that move from a texture (#351)
 
-Status: 2026-12-23. The first stage of section 11 is built, and of the second what makes the frames. The answers of the user are in section 12.
+Status: 2026-12-23. Stages 1 and 2 of section 11 are built, and stage 4 in Godot. The answers of the user are in section 12.
 Everything about the engines here is **read in the code** of batch 15, not run, unless it says so.
 
 A vertex animation is a movement that was worked out beforehand and written into a texture: a flag, a breaking box. The vertex
@@ -95,7 +95,8 @@ into an animated model in effect axes, `VertexAnimationSampler` takes the frames
 - **30 frames a second** at first. The rate moves a little when the length is no whole number of frames, so the last frame is the end.
 - **Loop**: a clip that ends as it began loops, and that frame is stored once.
 - Without normals in the file, every triangle is flat. Vertex colours and the first UV are taken; materials and pictures are not.
-- **Bones (skins) are refused with a message**, not read: the most asked next step, and it fits into *Vertices* without a change of the file.
+- **Bones (skins) are refused with a message** until stage 4b (user, 2026-12-23). They fit into *Vertices* without a change of the file. The joint
+  matrices come from the one glTF reader (#115), so there is no second skinning code.
 
 ### 3.3 Later kinds
 
@@ -144,8 +145,7 @@ interface: there is no second writer in C#.
 
 | Function | Does |
 | --- | --- |
-| `LiberaVertexAnimationOwnPlace` | the place, 0 to 1, that an item has by itself after some seconds; loop or stop at 1 |
-| `...Frame` | the frame at a place, whether it came from there or from a wire |
+| `LiberaVertexAnimationFrame` | the frame at a place, whether it came from there or from a wire |
 | `...Frames` | the two frames around it, and how far between them |
 | `...Texel` | the texel of a vertex in a frame |
 | `...Vertex` | *Vertices*: place and normal from two texels |
@@ -154,7 +154,8 @@ interface: there is no second writer in C#.
 
 - **Between two frames** a place is blended straight and a rotation on the shorter way. Always on: at 24 or 30 frames the steps are visible, and
   it costs one more read. A loop blends the last frame into the first. A piece that vanishes shrinks over one frame.
-- **The seconds** are cut to the length of the animation before they are multiplied, so a long game does not make it tremble.
+- **The place without a wire** is no shader code: the converter adds it to the Render Graph (age / length, its fraction for a loop, at most 1
+  without one), in 64 bit numbers on the CPU, so a long game does not make it tremble.
 - **Procedural Material**: its program runs per pixel, this per vertex. They do not meet, so every picture works: colour, dissolve by age,
   Masked, additive. UV and vertex colour are those of the mesh. The colour of the Render Graph is multiplied as always.
 - **Normals**: today's Procedural Materials are not lit. The normal matters for engine materials, which #380 lets draw on a mesh of ours,
@@ -191,8 +192,16 @@ The settings are on the **Vertex Animation** node, beside the file, so that a re
 was born at 0.25 s and lives for ever at 0.25 (its age is 2.25 s); with 0.75 wired, both at 0.75. Without a loop the first two stand at 1. The
 numbers without a wire are checked in Core already, with the shader's own functions.
 
-The number travels beside the colour, in the instance data: one of LIBERA's own channels in Unreal (22 is free), the parameter rows in Unity and Godot. It
-uses the way of the material parameters and none of the ten a renderer may pass.
+**How it is built.** The compiler puts the nodes for the place without a wire into the Render Graph (`VertexAnimationPins.Prepare`), so an engine only
+ever gets one number and needs no clock. The draw says where its output row has it (`animationOffset`). The number travels in the instance data on
+LIBERA's own channel 22, the third lane of the block at channel 20, which no project may take: per-instance custom data in Unreal, the parameter rows in Unity
+and Godot. It uses the way of the material parameters and none of the ten a renderer may pass.
+
+The package holds the frames in its library block (kind 3, the bytes of the LFBK file), once for any number of cards and scopes. The effects that
+play in a process share the frames that Core has read, and the engine shares one texture and one mesh for each axis system.
+
+The pin is a hidden parameter of the Render Output that the editor sets when it opens the graph; a wired pin stays when the model is changed for a
+moment. Without a Vertex Animation the compiler drops the pin and its wire.
 
 ## 7. The box of the moving shape
 
@@ -276,8 +285,9 @@ Each lands alone.
 | **2b** | The node with its settings and its picture, converter, package. It lands together with the first engine, because a node that no engine draws would mislead | .NET |
 | **3** | Unity: the particle's transform for engine materials (section 2), and the guide for engine materials with a test in each engine, EN and JA | pictures of a turned and scaled particle, own time each. After #375 and #302 R1 have landed |
 | **4** | Godot, then Unity, then Unreal: CPU particles and Direct Draw, with a Procedural Material | the same places and pictures in the three engines, box, two views |
+| **4b** | `.glb` files with bones (skins), as soon as Godot draws the card: the reader's joint matrices, frames as *Vertices* | .NET: every vertex against the skinned model |
 | **5** | GPU particles in the three engines | the CPU against the GPU |
-| **6** | A bundled sample (a row of flags, a box that breaks at a Signal), the site's page, the cells of section 10 | |
+| **6** | Two bundled samples: a model that moves by itself (its motif is the user's choice; butterflies were refused on 2026-12-23) and a box that breaks at a Signal. The site's page and the cells of the engine table came with stage 4 | |
 | **7** | Finished textures (`.exr`) as a source | |
 
 Stage 1 changes no drawing and no file that `feat/302-r1`, `feat/367-375-380-land` or the branches of #394 touch, except lists: the
@@ -289,6 +299,7 @@ pictures and lossy compression, and says why.
 ## 12. Questions for the user
 
 **Answered 2026-12-23:** 1 yes, inside the package; 2 yes, `.glb` first; 3 no: one value from 0 to 1 for everybody, not tied to the life (section 6).
+Files with bones: yes, as the next stage after the first engine draws the card (stage 4b).
 
 1. **Is the model kept inside the package, or picked in each engine?** Recommended: inside. It is the only way in which the effect looks alike in
    another engine without work, no import setting can break it, and Procedural Materials work at once. The price is a larger package (0.2 to a few MB each).

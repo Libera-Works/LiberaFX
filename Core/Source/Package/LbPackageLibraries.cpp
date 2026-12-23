@@ -1,6 +1,7 @@
 #include "LbPackageLibraries.h"
 
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
+#include "liberafx/engine/Procedural/LbVertexAnimation.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -48,6 +49,22 @@ auto registry() -> Registry&
 {
     static Registry instance;
     return instance;
+}
+
+// #351: the frames that a package holds now, or those of the entry. Null: the entry is damaged.
+auto holdAnimation(const Entry& entry) -> std::shared_ptr<const vertex_animation::Animation>
+{
+    static std::mutex mutex;
+    static std::map<std::array<std::uint8_t, 16>, std::weak_ptr<const vertex_animation::Animation>> held;
+    const auto lock = std::lock_guard<std::mutex>{mutex};
+    if (const auto found = held.find(entry.key); found != held.end())
+        if (auto known = found->second.lock()) return known;
+    auto animation = std::make_shared<vertex_animation::Animation>();
+    if (vertex_animation::read(entry.payload.data(), entry.payload.size(), *animation) != Result::Ok) return nullptr;
+    // The keys of packages that are gone leave before one is added.
+    for (auto item = held.begin(); item != held.end();) item = item->second.expired() ? held.erase(item) : std::next(item);
+    held[entry.key] = animation;
+    return animation;
 }
 
 constexpr std::uint32_t kLbLibraryContainerVersion = 1u;
@@ -143,8 +160,13 @@ auto expandBlob(const std::vector<Entry>& entries, std::vector<std::uint8_t>& js
         const auto found = std::find(keys.begin(), keys.end(), hex);
         if (found == keys.end()) return false;
         const auto index = static_cast<std::size_t>(found - keys.begin());
-        if (entries[index].kind != kLbPackageLibrarySpriteAnimation) return false;
         used[index] = true;
+        if (entries[index].kind == kLbPackageLibraryVertexAnimation)
+        {
+            at = text.find(detail::kLbLibraryReference, hexStart);
+            continue;
+        }
+        if (entries[index].kind != kLbPackageLibrarySpriteAnimation) return false;
         result.insert(result.end(), json.begin() + static_cast<std::ptrdiff_t>(copied), json.begin() + static_cast<std::ptrdiff_t>(at));
         result.insert(result.end(), entries[index].payload.begin(), entries[index].payload.end());
         copied = hexStart + 34;
@@ -170,6 +192,13 @@ auto expand(const std::vector<Entry>& entries, SpawnablePackage& package) -> boo
         if (entry.kind == kLbPackageLibrarySpriteAnimation)
         {
             if (!used[index]) return false;
+        }
+        else if (entry.kind == kLbPackageLibraryVertexAnimation)
+        {
+            if (!used[index]) return false;
+            auto animation = detail::holdAnimation(entry);
+            if (!animation) return false;
+            package.vertexAnimations.push_back({entry.key, std::move(animation)});
         }
         else if (entry.soft)
         {

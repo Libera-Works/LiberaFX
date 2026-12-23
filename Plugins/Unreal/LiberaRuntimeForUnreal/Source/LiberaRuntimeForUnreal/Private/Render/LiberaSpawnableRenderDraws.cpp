@@ -70,6 +70,10 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
     auto describeError = draw::DescribeError{};
     if (draw::describeRender(bytes.data(), bytes.size(), description, true, &describeError) != liberafx::Result::Ok)
         return Fail(TEXT("Invalid render configuration: ") + Text(describeError.message));
+    // #351: the converter refuses such an export; this is for a file from elsewhere.
+    for (const auto& resource : description.procedural)
+        if (resource.kind == draw::ProceduralKind::VertexAnimation)
+            return Fail(Text("'" + resource.definition.name + "' is a Vertex Animation, which this engine does not draw yet"));
     // The GPU bindings of the render configuration (Draw / Emitter Matrix rows, spawn rates, bursts) arrive with the
     // GPU payload (ReadGpu).
     LiberaProcedural::Prepare(description, definition.Procedural);

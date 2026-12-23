@@ -113,6 +113,10 @@ inline constexpr std::size_t kLbMaxMaterialParameterBlocks = 36;
 // #375 (docs/design/material-axes.md) the two world ports, on a sprite too: three numbers of the output row, which reach the
 // material in the host's axes; World Offset also in its units. No other block is converted.
 inline constexpr std::int64_t kLbWorldOffsetChannel = 24, kLbWorldDirectionChannel = 28;
+// #351 the block of a Vertex Animation: its lane 2 (channel 22) is the place in the animation, one number of the output row, 0 to 1
+// for once through it. The other lanes are 0. The block has no name, because no material of a user reads it.
+inline constexpr std::int64_t kLbVertexAnimationChannel = 20;
+inline constexpr std::uint32_t kLbVertexAnimationLane = 2;
 // In a block's offset for gpu-instance-parameters: a world port, whose value is EffectToHost::code.
 inline constexpr std::uint32_t kLbWorldPortBit = 0x40000000u;
 struct MaterialParameterBlock final {
@@ -315,7 +319,9 @@ struct RowBinding final {
 // Procedural resources (proceduralResources, proceduralVersion 1): at most 64 per render configuration, each input
 // id at most 128 bytes, models and programs at most 64 MiB together. The pixels of textures are not in that sum: their size is
 // the author's choice, 512 MiB for the largest, and the editor shows it.
-enum class ProceduralKind : std::uint32_t { Model = 0, Texture = 1, Material = 2 };
+// #351 VertexAnimation: a model whose vertices move from a texture. A draw names it as its proceduralModel. It has no program and
+// no inputs: SpawnablePackage::vertexAnimations has its mesh and frames under `animation`.
+enum class ProceduralKind : std::uint32_t { Model = 0, Texture = 1, Material = 2, VertexAnimation = 3 };
 inline constexpr std::size_t kLbMaxProceduralResources = 64, kLbMaxProceduralInputs = 128, kLbMaxPixelInputs = 4096;
 inline constexpr std::size_t kLbMaxProceduralInputIdBytes = 128,
     kLbMaxProceduralDefinitionChars = (procedural::kPixelMaximumPacketBytes + 2) / 3 * 4;
@@ -335,8 +341,9 @@ struct ProceduralResource final {
     // mean equal output, so adapters may share one result between effects. Empty otherwise.
     procedural_adapter::Identity identity;
     // What the evaluated model or the output texture keeps. A model that reads Point Sets: the least; definition.maximumBytes
-    // is the most.
+    // is the most. A Vertex Animation: 0, since only the package knows its size.
     std::uint64_t retainedBytes = 0;
+    std::array<std::uint8_t, 16> animation{}; // VertexAnimation: its key in the package
 };
 
 // The pixels of a Procedural Texture: RGBA16F, no mipmaps. 0 for the other kinds.

@@ -10,3 +10,5 @@ Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Public/LiberaParams/Parameters.ush
 Editor/Assets/Textures/*.pgm binary
 # The cloud of the sample CpuPointFile.
 Editor/Assets/Samples/*.ply binary
+# The animated .glb of the Vertex Animation test.
+Tests/Fixtures/VertexAnimation/*.glb binary

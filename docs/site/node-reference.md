@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 490 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 491 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -3035,11 +3035,11 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 <span id="node-vertexanimation"></span>
 #### Vertex Animation
 
-`VertexAnimation` — A model that moves by itself, from an animated .glb: a waving flag, a box that breaks. The editor reads the file once and keeps every frame in the project, so neither the game nor another PC needs the file. Nothing is simulated in the game, and every copy can be at another time. Parts that move, turn and shrink, and shapes that blend (morph targets), are read; bones are not. Connect it to the Model input of a Model Renderer. It runs by itself at the speed of the file: a loop goes on, anything else stops at its end. A particle uses its age, Direct Draw the time of the effect. Example: Vertex Animation "flag.glb" → Model Renderer; every flag waves.
+`VertexAnimation` — A model that moves by itself, from an animated .glb: a waving flag, a box that breaks. The editor reads the file once and keeps every frame in the project, so neither the game nor another PC needs the file. Nothing is simulated in the game, and every copy can be at another time. Parts that move, turn and shrink, and shapes that blend (morph targets), are read; bones are not. Connect it to the Model input of a Model Renderer. It runs by itself at the speed of the file: a loop goes on, anything else stops at its end. A particle uses its age, Direct Draw the time of the effect. To drive it yourself, wire 0 to 1 to Animation on the Render Output of the renderer. Example: Vertex Animation "flag.glb" → Model Renderer; every flag waves.
 
 - **Inputs:** None
 - **Outputs:** Model `value`: `Model`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, Motion graph of the preview
 - **Settings and defaults:**
   - File `file` (`string`): `""`
   - Loop `loop` (`string`): `"auto"`

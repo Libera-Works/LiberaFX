@@ -1,6 +1,7 @@
 {
   "EngineFeature.cpuSprites": "CPU のスプライト",
   "EngineFeature.cpuModels": "CPU のモデル",
+  "EngineFeature.vertexAnimations": "頂点アニメーション",
   "EngineFeature.cpuRibbons": "CPU のリボン",
   "EngineFeature.cpuMetaballs": "CPU のメタボール",
   "EngineFeature.gpuParticles": "GPU パーティクル",
@@ -16,6 +17,7 @@
   "EngineFeature.renderTargets": "Render Target：スプライト",
   "EngineFeature.renderTargetModels": "Render Target：モデル・リボン・メタボール",
   "EngineFeature.distortion": "ディストーション",
+  "EngineWhy.vertexAnimationLater": "予定しています。今のところ描けるのは Godot だけです。",
   "EngineWhy.fluidNotSorted": "2D の面は物の後ろに隠れず、ほかの半透明の物との並べ替えもしません。",
   "EngineWhy.decalNoMaxAngle": "Max angle がありません。デカールは箱の中のすべての面に映ります。",
   "EngineWhy.decalUrp": "URP のレンダラーに Decal の機能が必要です。Engine Material は、_LiberaDecalColor という名前のプロパティーがあるときだけデカールの色を受け取ります。",

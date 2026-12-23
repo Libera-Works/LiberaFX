@@ -456,17 +456,20 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         }
         if (mesh->get_surface_count() == 0) return Result::Ok; // its Point Set has no points yet: nothing to draw
         const auto engine = draw.engineMaterialOnProcedural(); // #380: made with the draw
+        const auto* animation = procedural_->modelAnimation(containerPtr, scope.instanceId, draw.proceduralModel); // #351
         if (!engine && renderable.spriteMaterial.is_null()) // else a view's copy with the first one's (#300)
         {
             renderable.spriteMaterial.instantiate();
             renderable.spriteMaterial->set_shader(sprites::proceduralModelShader(surface::inView(blend, draw.sort.viewLayer), doubleSided, lodFade,
-                renderable.parameters != nullptr));
+                renderable.parameters != nullptr, animation != nullptr));
+            if (animation) animation->bind(renderable.spriteMaterial);
             draw_order::prioritize(renderable.spriteMaterial, draw.sort);
         }
         if (!engine) renderable.drawMaterial = renderable.spriteMaterial;
         renderable.modelMesh = mesh;
-        renderable.modelRadius = static_cast<double>(mesh->get_aabb().get_size().length() * 0.5f +
-            mesh->get_aabb().get_center().length());
+        // A model that moves leaves the box of its resting mesh.
+        const auto box = animation ? godot::AABB(animation->boxMin, animation->boxSize) : mesh->get_aabb();
+        renderable.modelRadius = static_cast<double>(box.get_size().length() * 0.5f + box.get_center().length());
         auto* server = godot::RenderingServer::get_singleton();
         server->multimesh_set_mesh(renderable.multiMesh.get(), mesh->get_rid());
         server->instance_geometry_set_material_override(renderable.instance.get(), renderable.drawMaterial->get_rid());

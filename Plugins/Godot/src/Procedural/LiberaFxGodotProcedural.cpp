@@ -10,9 +10,11 @@
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <godot_cpp/core/object.hpp>
+#include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/object.hpp>
 #include <map>
 #include "liberafx/engine/Procedural/LbProceduralCache.h"
+#include "liberafx/engine/Procedural/LbVertexAnimation.h"
 #include "liberafx/engine/Procedural/LbParticleMaterial.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 
@@ -28,6 +30,7 @@ struct ResourceDefinition
     procedural_adapter::Identity identity; // constant resources only, textures included
     std::array<std::string, 4> textures;
     Ref<Texture2D> file; // #357: the asset that shows a constant texture, or null
+    std::shared_ptr<const vertex_animation::Animation> animation; // #351
 };
 using Bindings = std::unordered_map<std::string, Ref<Texture2D>>;
 static auto findFile(const draw::ProceduralResource& resource, const Bindings& bindings) -> Ref<Texture2D>
@@ -43,7 +46,7 @@ struct Definition
     std::map<std::string, ResourceDefinition> resources;
 };
 // The procedural resources of a scope's render configuration, keyed by id text (sprites::idText).
-static auto prepare(const std::vector<std::uint8_t>& bytes, const Bindings& bindings, Definition& output) -> Result
+static auto prepare(const SpawnablePackage& package, const std::vector<std::uint8_t>& bytes, const Bindings& bindings, Definition& output) -> Result
 {
     if (bytes.empty())
     {
@@ -67,6 +70,13 @@ static auto prepare(const std::vector<std::uint8_t>& bytes, const Bindings& bind
         {
             if (resource.textures[slot]) item.textures[slot] = sprites::idText(*resource.textures[slot]);
         }
+        if (resource.kind == draw::ProceduralKind::VertexAnimation)
+        {
+            for (const auto& entry : package.vertexAnimations)
+                if (entry.key == resource.animation) item.animation = entry.animation;
+            if (!item.animation) return Result::InvalidBinary;
+            item.identity.assign(resource.animation.begin(), resource.animation.end());
+        }
         output.resources.emplace(sprites::idText(resource.nodeId), std::move(item));
     }
     return Result::Ok;
@@ -82,6 +92,8 @@ struct Resource
     std::array<std::shared_ptr<Resource>, 4> retainedDependencies;
     std::unique_ptr<procedural_adapter::Resource> native;
     std::unique_ptr<ProceduralMesh> mesh;
+    std::unique_ptr<ProceduralPackageRenderer::ModelAnimation> animation; // #351: then there is no native
+    std::uint64_t animationBytes = 0;
     // The evaluated texture. A material's is made on the first request (resolveResourceTexture, or a texture that reads
     // it): a draw that runs the program in its pixels never needs it (#300).
     std::unique_ptr<ProceduralGpu> gpu;
@@ -90,6 +102,44 @@ struct Resource
     std::uint64_t revision = 0;
     std::array<std::uint64_t, 4> dependencies{};
 };
+// #351: the resting mesh and the texture that moves it, in the player's axes and units.
+static auto makeAnimation(const vertex_animation::Animation& source, const CoordinateBasis& basis, Resource& resource) -> Result
+{
+    auto made = vertex_animation::Texture{};
+    if (const auto result = vertex_animation::makeTexture(source, basis, made); result != Result::Ok) return result;
+    const auto vertices = vertex_animation::restingMesh(source);
+    auto view = LiberaProceduralModelView{};
+    view.vertices = vertices.data(); view.indices = source.indices.data();
+    view.vertexCount = static_cast<std::uint32_t>(vertices.size()); view.indexCount = static_cast<std::uint32_t>(source.indices.size());
+    view.vertexRevision = view.indexRevision = 1;
+    resource.mesh = std::make_unique<ProceduralMesh>();
+    if (vertices.empty() || !resource.mesh->initialize(view, basis)) return Result::InvalidBinary;
+    // The Compatibility renderer has no textures of 16 bit fractions: the same numbers as floats there.
+    const auto* server = RenderingServer::get_singleton();
+    const auto fractions = server && server->get_rendering_device();
+    auto bytes = PackedByteArray{};
+    bytes.resize(static_cast<std::int64_t>(made.texels.size() * (fractions ? sizeof(std::uint16_t) : sizeof(float))));
+    if (fractions) std::memcpy(bytes.ptrw(), made.texels.data(), made.texels.size() * sizeof(std::uint16_t));
+    else
+    {
+        auto* out = reinterpret_cast<float*>(bytes.ptrw());
+        for (const auto texel : made.texels) *out++ = static_cast<float>(texel) / 65535.0f;
+    }
+    const auto image = Image::create_from_data(static_cast<int>(made.width), static_cast<int>(made.height), false,
+        fractions ? Image::FORMAT_RGBA16 : Image::FORMAT_RGBAF, bytes);
+    if (image.is_null()) return Result::InsufficientWork;
+    auto animation = std::make_unique<ProceduralPackageRenderer::ModelAnimation>();
+    animation->texture = ImageTexture::create_from_image(image);
+    animation->boxMin = Vector3(made.boxMin[0], made.boxMin[1], made.boxMin[2]);
+    animation->boxSize = Vector3(made.boxSize[0], made.boxSize[1], made.boxSize[2]);
+    animation->frames = static_cast<float>(source.frames);
+    animation->rowsPerFrame = static_cast<float>(made.rowsPerFrame);
+    animation->loop = source.loop;
+    animation->pieces = source.movement == vertex_animation::Movement::Pieces;
+    resource.animationBytes = static_cast<std::uint64_t>(bytes.size()) + vertices.size() * sizeof(vertices[0]) + source.indices.size() * 4;
+    resource.animation = std::move(animation);
+    return Result::Ok;
+}
 static auto programImage(const std::vector<float>& rows) -> Ref<Image>
 {
     const auto height = procedural::programTextureHeight(rows.size() / 4);
@@ -201,7 +251,7 @@ auto ProceduralPackageRenderer::Impl::create(const Definition& definition, const
     }
     auto scope = std::make_unique<Scope>(); scope->definition = &definition; scope->container = container;
     scope->instance = instance; scope->started = time;
-    for (auto phase = 0u; phase < 3; ++phase)
+    for (auto phase = 0u; phase < 4; ++phase) // the values of draw::ProceduralKind
     {
         for (const auto& [id, data] : definition.resources)
         {
@@ -212,7 +262,7 @@ auto ProceduralPackageRenderer::Impl::create(const Definition& definition, const
             static auto cache = procedural_adapter::StaticResourceCache<Resource>{};
             // #162: a model's vertices are converted into the player's basis, so the basis is part of its key.
             auto key = data.identity;
-            if (!key.empty() && phase == 0)
+            if (!key.empty() && (phase == 0 || data.animation))
             {
                 for (const auto axis : basis.axes) key.push_back(static_cast<std::uint8_t>(static_cast<std::int8_t>(axis)));
                 const auto* units = reinterpret_cast<const std::uint8_t*>(&basis.unitsPerMetre);
@@ -239,6 +289,13 @@ auto ProceduralPackageRenderer::Impl::create(const Definition& definition, const
             auto& resource = *retainedResource;
             resource.key = key;
             resource.file = data.file;
+            if (data.animation)
+            {
+                if (const auto made = makeAnimation(*data.animation, basis, resource); made != Result::Ok) return made;
+                cache.insert(key, retainedResource);
+                scope->resources.emplace(id, std::move(retainedResource));
+                continue;
+            }
             resource.native = std::make_unique<procedural_adapter::Resource>(data.native);
             const auto result = resource.native->initialize();
             if (result != LIBERA_OK)
@@ -269,7 +326,7 @@ auto ProceduralPackageRenderer::Impl::create(const Definition& definition, const
             scope->resources.emplace(id, std::move(retainedResource));
         }
     }
-    for (const auto& [id, resource] : scope->resources) retained.acquire(resource.get(), definition.resources.at(id).bytes);
+    for (const auto& [id, resource] : scope->resources) retained.acquire(resource.get(), definition.resources.at(id).bytes + resource->animationBytes);
     if (retained.total() > 256 * 1024 * 1024)
     {
         release(*scope);
@@ -284,14 +341,14 @@ ProceduralPackageRenderer::ProceduralPackageRenderer() : impl_(std::make_unique<
 ProceduralPackageRenderer::~ProceduralPackageRenderer() = default;
 auto ProceduralPackageRenderer::prepare(const SpawnablePackage& package, const Bindings& textures) -> Result
 {
-    auto result = procedural_godot::prepare(package.rootRenderConfiguration, textures, impl_->rootDefinition);
+    auto result = procedural_godot::prepare(package, package.rootRenderConfiguration, textures, impl_->rootDefinition);
     if (result != Result::Ok)
     {
         return result;
     }
     for (const auto& item : package.templates)
     {
-        auto definition = Definition{}; result = procedural_godot::prepare(item.renderConfiguration, textures, definition);
+        auto definition = Definition{}; result = procedural_godot::prepare(package, item.renderConfiguration, textures, definition);
         if (result != Result::Ok)
         {
             return result;
@@ -520,6 +577,29 @@ auto ProceduralPackageRenderer::resolveModelMesh(const std::uint8_t* container, 
         return mesh.is_valid();
     }
     return false;
+}
+
+auto ProceduralPackageRenderer::modelAnimation(const std::uint8_t* container, std::uint64_t instance,
+    const std::string& resourceId) const -> const ModelAnimation*
+{
+    if (!impl_) return nullptr;
+    auto target = procedural_godot::Id{};
+    if (container) std::memcpy(target.data(), container, target.size());
+    const auto* scope = impl_->find(target, instance);
+    if (!scope) return nullptr;
+    const auto found = scope->resources.find(resourceId);
+    return found == scope->resources.end() || !found->second ? nullptr : found->second->animation.get();
+}
+
+void ProceduralPackageRenderer::ModelAnimation::bind(const godot::Ref<godot::ShaderMaterial>& material) const
+{
+    material->set_shader_parameter("animation_texture", texture);
+    material->set_shader_parameter("animation_box_min", boxMin);
+    material->set_shader_parameter("animation_box_size", boxSize);
+    material->set_shader_parameter("animation_frames", frames);
+    material->set_shader_parameter("animation_rows", rowsPerFrame);
+    material->set_shader_parameter("animation_loops", loop);
+    material->set_shader_parameter("animation_pieces", pieces);
 }
 
 #ifdef LIBERAFX_GODOT_TEST_HOOKS

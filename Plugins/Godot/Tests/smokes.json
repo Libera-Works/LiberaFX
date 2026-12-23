@@ -239,6 +239,24 @@
       "args": [],
       "timeoutSeconds": 180
     },
+    "vertex_animation_smoke": {
+      "files": [
+        {
+          "from": "vertex-animation.lfxp",
+          "to": "vertex-animation.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus",
+        "mobile",
+        "gl_compatibility"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
     "direct_model_smoke": {
       "files": [
         {

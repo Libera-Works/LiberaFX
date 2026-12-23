@@ -357,6 +357,7 @@ internal static class Program
             File.WriteAllBytes(directDrawPath, LiberaFx.Converter.Cpu.SpawnableGroupPackageBinary.Serialize(
                 LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(args is [.., "shrink"]
                     ? LiberaFx.Tests.DirectDrawShrinkTests.Graph()
+                    : args is [.., "animation"] ? LiberaFx.Tests.VertexAnimationTests.Moving()
                     : LiberaFx.Tests.DirectDrawTests.Sample(out _, args.Length == 3 ? args[2] : "sprite"))));
             return;
         }

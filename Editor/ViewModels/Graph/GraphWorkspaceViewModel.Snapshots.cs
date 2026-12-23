@@ -462,9 +462,11 @@ public sealed partial class GraphWorkspaceViewModel
             cached.Connections.Length == snapshot.Connections.Count)
         {
             RestoreCachedHierarchy(cached, snapshot);
+            ShowVertexAnimationPin();
             return;
         }
         RestoreCurrentGraph(snapshot);
+        ShowVertexAnimationPin();
     }
 
     private void RestoreCachedHierarchy(CachedHierarchyState cached, GraphSnapshot snapshot)

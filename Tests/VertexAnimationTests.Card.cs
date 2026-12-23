@@ -30,10 +30,13 @@ internal static partial class VertexAnimationTests
         {
             Wait(Card(folder));
             Screen(folder);
+            Package();
+            Pin();
+            WavingStrip();
             if (pictures is not null) Capture(folder, pictures);
         }
         finally { Directory.Delete(folder, true); }
-        Console.WriteLine("Vertex Animation card: file, settings, undo, messages, picture and Node Properties passed.");
+        Console.WriteLine("Vertex Animation card: file, settings, undo, messages, picture, Node Properties, package, pin and a file written by Godot passed.");
     }
 
     // A box of eight cubes. "Break" throws them apart, "Hover" moves the lowest up and back.
@@ -168,20 +171,6 @@ internal static partial class VertexAnimationTests
             Require(card.Picture is not null && !ReferenceEquals(card.Picture, picture), "another animation has another picture");
         }
         finally { window.Close(); }
-
-        // The compiler says which card stands in the way until an engine draws it.
-        var root = LiberaFx.Services.Samples.ParticleSamples.Create(LiberaFx.Services.Samples.ParticleSamples.PetalsName);
-        var model = root.Nodes.Single(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralModel");
-        var definition = GraphNodeDefinition.Find(card.Definition.Kind)!;
-        var moving = new GraphNodeSnapshot(model.Id, definition.Kind, "My crate", 0, 0, definition.PortType, definition.PortCategory);
-        var changed = root with { Nodes = [.. root.Nodes.Select(node => node.Id == model.Id ? moving : node)], Connections = [.. root.Connections.Where(edge => edge.TargetNodeId != model.Id)] };
-        try { SpawnableGroupPackage.Compile(changed); }
-        catch (InvalidDataException exception)
-        {
-            Require(exception.Message.Contains("'My crate' is a Vertex Animation", StringComparison.Ordinal), exception.Message);
-            return;
-        }
-        throw new InvalidOperationException("Vertex animation: the compiler must name the card");
     }
 
     private static void Capture(string folder, string directory)

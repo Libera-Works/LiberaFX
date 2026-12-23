@@ -254,6 +254,15 @@ Project decals onto the ground and walls, one per particle or one alone.
 </div>
 <div class="doc-card" markdown="1">
 
+[Vertex Animation](vertex-animation.md)
+{: .doc-card-title}
+
+Play a model that moves by itself from an animated .glb: a flag, a breaking box.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [Render Graph](render-graph.md)
 {: .doc-card-title}
 

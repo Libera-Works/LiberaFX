@@ -28,6 +28,7 @@ auto validEntries(const std::vector<Entry>& entries) -> bool;
 
 // Replaces every {"$library":"<32 hex>"} in the package's render configurations and GPU programs with its entry's
 // payload. False when a reference names no entry (or an entry of another kind), or when a sprite entry is never used.
+// #351: a reference to a Vertex Animation stays; the package gets its frames, read, by key.
 // #215: Point Set entries go to the package (held in the registry below); soft ones by key only.
 auto expand(const std::vector<Entry>& entries, SpawnablePackage& package) -> bool;
 

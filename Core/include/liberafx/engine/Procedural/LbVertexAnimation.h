@@ -1,6 +1,7 @@
 #pragma once
 
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
+#include "liberafx/renderer/Procedural.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -84,4 +85,7 @@ LIBERA_RUNTIME_CORE_API auto makeTexture(const Animation& animation, const Coord
 
 // The second UV of a vertex of the mesh: its texel's column and its row inside a frame. Both are below 1,024, exact in half floats.
 LIBERA_RUNTIME_CORE_API auto columnOf(const Animation& animation, std::uint32_t vertex) noexcept -> std::array<float, 2>;
+
+// The resting mesh as an engine's procedural mesh takes it, columnOf in the second UV. The indices are the animation's.
+LIBERA_RUNTIME_CORE_API auto restingMesh(const Animation& animation) -> std::vector<LiberaProceduralModelVertex>;
 } // namespace liberafx::vertex_animation

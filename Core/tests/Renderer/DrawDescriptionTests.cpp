@@ -751,6 +751,55 @@ void viewDependenceRules()
     rejects(with("\"8\""));
 }
 
+// #351: a Vertex Animation takes the place of a Procedural Model, and its draw says where the place in the animation is.
+void vertexAnimations()
+{
+    const auto node = std::string("22222222-2222-2222-2222-222222222222"), key = std::string("00112233445566778899aabbccddeeff");
+    const auto frames = [&](const std::string& reference, const std::string& name = "\"Crate\"") {
+        return "{\"nodeId\":\"" + node + "\",\"kind\":\"VertexAnimation\",\"name\":" + name + ",\"animationFrames\":" + reference + "}";
+    };
+    const auto named = "{\"$library\":\"" + key + "\"}";
+    auto description = RenderDescription{};
+    require(describe(proceduralConfig(frames(named)), description) == Result::Ok);
+    const auto& made = description.procedural[0];
+    require(made.kind == ProceduralKind::VertexAnimation && made.definition.name == "Crate" && made.animation[0] == 0 && made.animation[1] == 0x11 &&
+        made.animation[15] == 0xff);
+    rejects(proceduralConfig(frames("{\"$library\":\"0011\"}")));
+    rejects(proceduralConfig(frames("{\"$library\":\"00112233445566778899AABBCCDDEEFF\"}")));
+    rejects(proceduralConfig(frames("null")));
+    rejects(proceduralConfig(frames(named, "7")));
+    // It is no texture and no material.
+    for (const auto* field : {"proceduralTexture", "proceduralMaterial"})
+        rejects(proceduralConfig(frames(named), std::string("\"") + field + "\":\"" + node + "\","));
+
+    // The place: one lane of the row, in the third number of a block of its own.
+    const auto read = [](const std::string& text, bool isSprite, MaterialParameters& out) {
+        auto root = liberafx::json::Value{};
+        require(liberafx::json::parse(text, root, nullptr));
+        auto reader = detail::Reader{};
+        return detail::materialParameters(reader, root, "draw", isSprite, 23, out);
+    };
+    auto parameters = MaterialParameters{};
+    require(read(R"({"animationOffset":9})", true, parameters) && parameters.empty()); // a sprite has none
+    require(read(R"({"animationOffset":9})", false, parameters) && parameters.firstChannel == kLbVertexAnimationChannel && parameters.blocks.size() == 1 &&
+        parameters.names[0].empty() && parameters.port(kLbVertexAnimationChannel) == 0);
+    for (const auto* bad : {R"({"animationOffset":23})", R"({"animationOffset":-1})", R"({"animationOffset":"9"})"})
+        require(!read(bad, false, parameters));
+    require(read(R"({"animationOffset":22,"materialParameters":[{"name":"libera.params/ParticleTime","channel":16,"offset":15,"default":[0,0,0,0]}]})", false,
+        parameters) && parameters.firstChannel == 16 && parameters.blocks.size() == 2);
+    double row[23]{};
+    for (auto index = 0; index < 23; ++index) row[index] = index;
+    row[22] = 0.625;
+    float values[8]{};
+    parameters.write(row, values, liberafx::EffectToHost{liberafx::CoordinateBasis::godot()});
+    const float expected[8]{15, 16, 17, 18, 0, 0, 0.625f, 0};
+    require(std::memcmp(values, expected, sizeof(values)) == 0);
+    row[22] = std::numeric_limits<double>::quiet_NaN();
+    parameters.write(row, values, liberafx::EffectToHost{liberafx::CoordinateBasis::godot()});
+    require(values[6] == 0);
+    std::puts("vertex animations: ok");
+}
+
 int main(int argc, char** argv)
 {
     rules();
@@ -759,6 +808,7 @@ int main(int argc, char** argv)
     materialPin();
     proceduralResources();
     proceduralModels();
+    vertexAnimations();
     decalRules();
     projectRules();
     softParticleRules();

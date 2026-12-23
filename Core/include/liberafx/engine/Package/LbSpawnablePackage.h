@@ -9,6 +9,8 @@
 #include <string>
 #include <vector>
 
+namespace liberafx::vertex_animation { struct Animation; }
+
 namespace liberafx {
 
 struct SpawnablePackageCapture final {
@@ -203,6 +205,9 @@ inline constexpr std::uint8_t kLbPackageLibrarySpriteAnimation = 1u;
 // the library's .lfxpts file (libera_library_register).
 inline constexpr std::uint8_t kLbPackageLibraryPointSet = 2u;
 inline constexpr std::uint8_t kLbPackageLibrarySoft = 1u;
+// #351: the file of a Vertex Animation (LFBK kind 5). A render configuration names it as {"$library":"<32 hex>"}, and that stays
+// after loading: the frames would make every reader of the JSON slow. SpawnablePackage::vertexAnimations has them by key.
+inline constexpr std::uint8_t kLbPackageLibraryVertexAnimation = 3u;
 // #244: a soft entry's payload is its slot: u8 point kind, u8[3] 0, 16-byte library id, u32 + UTF-8 library name,
 // u32 + UTF-8 output name (each 1..1024 bytes). Point kind 1: points, a mesh or lines (Procedural Model, Engine Mesh,
 // frozen data); 2: a curve (Procedural Spline).
@@ -300,6 +305,12 @@ struct SpawnablePackage final {
     // and its soft library slots, whose .lfxpts files the engine must register before an instance can start.
     std::vector<std::shared_ptr<const std::vector<std::uint8_t>>> pointSetLibraries;
     std::vector<SpawnablePackageLibrarySlot> softLibraries;
+    // #351: the models that move from a texture, which the render configurations name by key. Packages with the same file share it.
+    struct VertexAnimation final {
+        std::array<std::uint8_t, 16> key{};
+        std::shared_ptr<const vertex_animation::Animation> animation;
+    };
+    std::vector<VertexAnimation> vertexAnimations;
 };
 
 // Loads an LFXP package without engine or JSON dependencies. The output changes

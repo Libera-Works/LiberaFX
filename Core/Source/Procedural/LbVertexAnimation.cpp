@@ -398,4 +398,17 @@ auto columnOf(const Animation& animation, std::uint32_t vertex) noexcept -> std:
     const auto column = animation.movement == Movement::Pieces ? (vertex < animation.pieceOf.size() ? animation.pieceOf[vertex] * 2 : 0u) : vertex;
     return {static_cast<float>(column % kLbTextureWidth), static_cast<float>(column / kLbTextureWidth)};
 }
+
+auto restingMesh(const Animation& animation) -> std::vector<LiberaProceduralModelVertex>
+{
+    auto out = std::vector<LiberaProceduralModelVertex>(animation.vertices.size());
+    for (auto index = std::size_t{}; index < out.size(); ++index)
+    {
+        const auto& from = animation.vertices[index];
+        const auto column = columnOf(animation, static_cast<std::uint32_t>(index));
+        out[index] = {{from.position[0], from.position[1], from.position[2]}, {from.normal[0], from.normal[1], from.normal[2]}, {1, 0, 0, 1},
+            {from.uv[0], from.uv[1]}, {column[0], column[1]}, {from.color[0], from.color[1], from.color[2], from.color[3]}};
+    }
+    return out;
+}
 } // namespace liberafx::vertex_animation

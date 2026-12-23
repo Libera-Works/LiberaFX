@@ -21,10 +21,8 @@ internal static class ProceduralProgramBindings
         {
             return null;
         }
-        if (edges.Length == 1 && nodes.TryGetValue(edges[0].SourceNodeId, out var moving) && GraphNodeDefinition.Find(moving.Kind)?.TypeName == "VertexAnimation")
-            throw new InvalidDataException($"'{moving.Name}' is a Vertex Animation. No engine draws it yet (#351).");
         if (edges.Length != 1 || !nodes.TryGetValue(edges[0].SourceNodeId, out var source) ||
-            ProceduralResourceSchema.Name(source.Kind) != expected || edges[0].SourcePortId != "value" ||
+            ProceduralResourceSchema.Name(source.Kind) != expected && !(expected == "ProceduralModel" && VertexAnimationPins.Is(source.Kind)) || edges[0].SourcePortId != "value" ||
             !(scopes.GetValueOrDefault(consumer.Id) ?? []).SequenceEqual(scopes.GetValueOrDefault(source.Id) ?? []))
         {
             throw new InvalidDataException($"Procedural input '{port}' requires one {expected} output in the same instance scope.");
@@ -81,6 +79,12 @@ internal static class ProceduralProgramBindings
         foreach (var node in nodes.Values.Where(n => used.Contains(n.Id)))
         {
             if (result.Count >= 64) throw new InvalidDataException("A scope supports at most 64 procedural resources." + LimitRegistry.Cite("procedural-resources"));
+            if (VertexAnimationPins.Is(node.Kind))
+            {
+                // #351: the package keeps the frames once, in its library block (SpawnableGroupPackageBinary).
+                result.Add(new { nodeId = node.Id, kind = VertexAnimationPins.NodeType, name = Short(node.Name), animationFrames = new { base64 = VertexAnimationPins.Frames(node) } });
+                continue;
+            }
             var kind = ProceduralResourceSchema.Name(node.Kind)!;
             var recipe = Recipe(node);
             var effective = ProceduralResourceSchema.EffectiveBlocks(node);

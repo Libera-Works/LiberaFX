@@ -838,6 +838,8 @@ public static class GpuProgramDeliveryService
         var modelPin = RendererInputs.OuterPin(child, renderer.Id, RendererInputs.ModelPort);
         var material = Source(materialPin);
         var model = Source(modelPin);
+        if (model is not null && VertexAnimationPins.Is(model.Kind))
+            throw new InvalidDataException($"GPU Particles do not draw a Vertex Animation yet ('{model.Name}'). Use a CPU Particle or a Direct Draw.");
         var procedural = materialPin is null ? null : ProceduralProgramBindings.Source(gpu, materialPin, "ProceduralMaterial", flatNodes, flatIncoming, scopes);
         return new(
             procedural,

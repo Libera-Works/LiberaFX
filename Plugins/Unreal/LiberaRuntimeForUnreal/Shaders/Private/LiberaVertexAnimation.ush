@@ -5,21 +5,8 @@
 // texture in the engine's own axes (LbVertexAnimation.h), so nothing here knows about axes; boxMin and boxSize are in its units.
 // Compiled as C++ by liberafx_vertex_animation_tests. Portable Libera shader source: see docs/design/shader-sdk.md.
 
-// The place in the animation, 0 to 1, that an item has by itself after some seconds: the age of a particle, however long it lives, or
-// the time of the effect for a Direct Draw. A loop begins again after its last frame, at the part `start` of itself (0 to 1). Without
-// a loop it stops at 1, and `start` has no meaning.
-float LiberaVertexAnimationOwnPlace(float seconds, float start, float frameRate, float frames, bool loops)
-{
-    if (frameRate <= 0.0 || frames <= 1.0) return 0.0;
-    float time = max(seconds, 0.0);
-    float length = (loops ? frames : frames - 1.0) / frameRate;
-    if (!loops) return min(time / length, 1.0);
-    // The whole loops go first: a large number of seconds would lose the part between two frames.
-    return fmod(fmod(time, length) / length + saturate(start), 1.0);
-}
-
-// The frame at a place in the animation, wherever the place comes from. A loop goes on beyond 1 and below 0, and its 1 is its first
-// frame again. Without a loop the first and the last frame stay.
+// The frame at a place in the animation, 0 to 1, that the Render Graph has worked out. A loop goes on beyond 1 and below 0, and
+// its 1 is its first frame again. Without a loop the first and the last frame stay.
 float LiberaVertexAnimationFrame(float place, float frames, bool loops)
 {
     if (loops) return (place - floor(place)) * frames;

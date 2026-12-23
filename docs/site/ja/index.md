@@ -254,6 +254,15 @@ AI クライアントが MCP 経由でこのガイドを読み、グラフを編
 </div>
 <div class="doc-card" markdown="1">
 
+[頂点アニメーション](vertex-animation.md)
+{: .doc-card-title}
+
+アニメーション付きの .glb から、自分で動くモデルを再生します。旗や、こわれる箱など。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [Render Graph](render-graph.md)
 {: .doc-card-title}
 

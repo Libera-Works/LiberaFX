@@ -14,9 +14,10 @@ auto detail::materialParameters(Reader& reader, const json::Value& item, const s
 {
     out = {};
     const auto& list = item["materialParameters"];
-    if (list.isNull()) return true;
+    const auto animated = !sprite && item.has("animationOffset"); // #351
+    if (list.isNull() && !animated) return true;
     const auto where = path + ".materialParameters";
-    if (!list.isArray() || list.size() == 0 || list.size() > kLbMaxMaterialParameterBlocks)
+    if (!list.isNull() && (!list.isArray() || list.size() == 0 || list.size() > kLbMaxMaterialParameterBlocks))
         return reader.fail(where, "expected 1 to 36 material parameters");
     struct Entry { std::int64_t channel = 0, offset = -1; std::array<float, 4> value{}; std::string name; };
     auto entries = std::vector<Entry>{};
@@ -45,6 +46,16 @@ auto detail::materialParameters(Reader& reader, const json::Value& item, const s
         }
         for (const auto& other : entries)
             if (other.channel == entry.channel || other.name == entry.name) return reader.fail(at, entry.name + ": listed twice");
+        entries.push_back(std::move(entry));
+    }
+    if (animated)
+    {
+        auto entry = Entry{};
+        entry.channel = kLbVertexAnimationChannel;
+        if (!reader.whole(item["animationOffset"], 0, static_cast<std::int64_t>(stride) - 1, entry.offset))
+            return reader.fail(path + ".animationOffset", "outside the Render Graph's output row");
+        for (const auto& other : entries)
+            if (other.channel == entry.channel) return reader.fail(where, other.name + ": the channel is the Vertex Animation's");
         entries.push_back(std::move(entry));
     }
     const auto [low, high] = std::minmax_element(entries.begin(), entries.end(),
@@ -88,10 +99,18 @@ template <typename Row>
 static void writeBlocks(const MaterialParameters& parameters, const Row* row, float* destination, const EffectToHost& host) noexcept
 {
     const auto offset = parameters.port(kLbWorldOffsetChannel), direction = parameters.port(kLbWorldDirectionChannel);
+    const auto animation = parameters.port(kLbVertexAnimationChannel);
     for (auto index = std::int32_t{}; index < static_cast<std::int32_t>(parameters.blocks.size()); ++index, destination += 4)
     {
         const auto& block = parameters.blocks[static_cast<std::size_t>(index)];
         const auto port = index == offset || index == direction;
+        if (index == animation && parameters.names[static_cast<std::size_t>(index)].empty())
+        {
+            std::fill_n(destination, 4, 0.0f);
+            const auto place = static_cast<float>(row[block.offset]);
+            if (std::isfinite(place)) destination[kLbVertexAnimationLane] = place;
+            continue;
+        }
         for (auto lane = 0; lane < 4; ++lane)
         {
             const auto value = block.offset < 0 || (port && lane == 3) ? block.value[lane] : static_cast<float>(row[block.offset + lane]);

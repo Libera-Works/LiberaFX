@@ -164,6 +164,11 @@
           "ja": "Render Target"
         },
         {
+          "path": "vertex-animation.html",
+          "en": "Vertex Animation",
+          "ja": "頂点アニメーション"
+        },
+        {
           "path": "material-parameters.html",
           "en": "Material Parameters",
           "ja": "マテリアルパラメーター"

@@ -63,6 +63,7 @@
     <Compile Include="..\..\Editor\Models\Graph\ProjectOwner.cs" Link="Models\ProjectOwner.cs" />
     <Compile Include="..\..\Editor\Models\Graph\MaterialParameters.cs" Link="Models\MaterialParameters.cs" />
     <Compile Include="..\..\Editor\Models\Graph\ModelParticleValues.cs" Link="Models\ModelParticleValues.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\VertexAnimationPins.cs" Link="Models\VertexAnimationPins.cs" />
     <Compile Include="..\..\Editor\Models\Graph\MaterialParameterPins.cs" Link="Models\MaterialParameterPins.cs" />
     <Compile Include="..\..\Editor\Services\Materials\MaterialParameterFiles.cs" Link="Services\MaterialParameterFiles.cs" />
     <Compile Include="..\..\Editor\Services\Materials\MaterialParameterFiles.Unreal.cs" Link="Services\MaterialParameterFiles.Unreal.cs" />

@@ -7,6 +7,7 @@
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
+#include "liberafx/engine/Procedural/LbVertexAnimation.h"
 #include "../TestCheck.h"
 
 #include <array>
@@ -24,9 +25,9 @@ using liberafx::package_libraries::Entry;
 
 auto bytes(const std::string& text) -> std::vector<std::uint8_t> { return {text.begin(), text.end()}; }
 
-auto entry(const std::string& payload) -> Entry
+auto entry(std::vector<std::uint8_t> payload, std::uint8_t kind) -> Entry
 {
-    auto result = Entry{liberafx::kLbPackageLibrarySpriteAnimation, {}, bytes(payload)};
+    auto result = Entry{kind, {}, std::move(payload)};
     auto hashed = std::vector<std::uint8_t>{result.kind};
     hashed.insert(hashed.end(), result.payload.begin(), result.payload.end());
     const auto hex = liberafx::gpu_payload::sha256Hex(hashed.data(), hashed.size());
@@ -34,6 +35,8 @@ auto entry(const std::string& payload) -> Entry
         result.key[index] = static_cast<std::uint8_t>(std::stoul(hex.substr(index * 2, 2), nullptr, 16));
     return result;
 }
+
+auto entry(const std::string& payload) -> Entry { return entry(bytes(payload), liberafx::kLbPackageLibrarySpriteAnimation); }
 
 auto hex(const Entry& item) -> std::string
 {
@@ -58,11 +61,43 @@ auto find(const std::vector<std::uint8_t>& data, const std::string& text) -> std
     return data.size();
 }
 
+// #351: the frames of a Vertex Animation: the reference stays, and the package gets them read, once for all packages that hold them.
+void vertexAnimation()
+{
+    namespace animation = liberafx::vertex_animation;
+    auto triangle = animation::Animation{};
+    triangle.frames = 2;
+    triangle.frameRate = 10;
+    triangle.vertices.resize(3);
+    triangle.indices = {0, 1, 2};
+    LIBERAFX_CHECK(animation::setVertices(triangle, {0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 0, 1, 1},
+        {0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1}) == liberafx::Result::Ok);
+    auto file = std::vector<std::uint8_t>{};
+    LIBERAFX_CHECK(animation::write(triangle, file) == liberafx::Result::Ok);
+    const auto frames = entry(file, liberafx::kLbPackageLibraryVertexAnimation);
+    const auto config = "{\"animationFrames\":" + reference(frames) + "}";
+    auto first = liberafx::SpawnablePackage{}, second = liberafx::SpawnablePackage{};
+    first.rootRenderConfiguration = second.rootRenderConfiguration = bytes(config);
+    LIBERAFX_CHECK(liberafx::package_libraries::expand({frames}, first) && liberafx::package_libraries::expand({frames}, second));
+    LIBERAFX_CHECK(first.rootRenderConfiguration == bytes(config) && first.vertexAnimations.size() == 1 && first.vertexAnimations[0].key == frames.key &&
+        first.vertexAnimations[0].animation->frames == 2 && first.vertexAnimations[0].animation == second.vertexAnimations[0].animation);
+    // Never used; damaged.
+    auto unused = liberafx::SpawnablePackage{};
+    unused.rootRenderConfiguration = bytes("{}");
+    LIBERAFX_CHECK(!liberafx::package_libraries::expand({frames}, unused));
+    file.pop_back();
+    const auto broken = entry(file, liberafx::kLbPackageLibraryVertexAnimation);
+    auto damaged = liberafx::SpawnablePackage{};
+    damaged.rootRenderConfiguration = bytes("{\"animationFrames\":" + reference(broken) + "}");
+    LIBERAFX_CHECK(!liberafx::package_libraries::expand({broken}, damaged));
+}
+
 }
 
 int main(int argc, char** argv)
 {
     using namespace liberafx_package_library_tests;
+    vertexAnimation();
     namespace libs = liberafx::package_libraries;
     const auto timeline = std::string("{\"version\":1,\"partCount\":1,\"values\":[1,2,3]}");
     const auto other = std::string("{\"version\":1,\"partCount\":1,\"values\":[4]}");

@@ -15,7 +15,7 @@ public sealed partial class GraphWorkspaceViewModel
         node is not null && Nodes.Contains(node) && !IsReadOnly && !node.IsLocked && VertexAnimationCard.Is(node.Definition.Kind);
 
     /// <summary>Reads <paramref name="path"/> into the card, or the file that the card names again.</summary>
-    public async Task ReadVertexAnimationAsync(GraphNodeViewModel node, string? path = null)
+    public async Task ReadVertexAnimationAsync(GraphNodeViewModel node, string? path = null, params (string Id, string Type, object Value)[] settings)
     {
         var text = LocalizationService.Shared;
         if (!CanReadVertexAnimation(node)) throw new InvalidOperationException(text.Get("VertexAnimation.SelectCard"));
@@ -27,6 +27,7 @@ public sealed partial class GraphWorkspaceViewModel
             var stored = PointFileCard.StoredPath(PointFileCard.FullPath(path, folder), folder);
             if (stored != VertexAnimationCard.File(card)) card = VertexAnimationCard.WithFile(card, stored);
         }
+        card = VertexAnimationCard.With(card, settings);
         if (VertexAnimationCard.File(card).Length == 0) throw new InvalidOperationException(text.Get("VertexAnimation.Choose"));
         var library = PreviewNativeLibrary.ResolveLibraryPath();
         var read = await Task.Run(() => VertexAnimationCard.Read(card, folder, library));
@@ -59,6 +60,17 @@ public sealed partial class GraphWorkspaceViewModel
         if (same is null) lines.Add(text.Get("VertexAnimation.Missing"));
         else if (same is false) lines.Add(text.Get("VertexAnimation.Changed"));
         return string.Join("\n", lines);
+    }
+
+    // The Render Output of a Model Renderer has the pin Animation while its model is a Vertex Animation. A wired pin stays, so that
+    // another model for a moment does not cost the wire. No edit: opening a graph is not something to undo.
+    private void ShowVertexAnimationPin()
+    {
+        if (Nodes.FirstOrDefault(node => node.BaseDefinition.Kind.Value == RenderGraphSchema.OutputKind) is not { } output) return;
+        var shown = VertexAnimationPins.Shown(output.Parameters);
+        if (VertexAnimationPins.Draws(_rootSnapshot, _graphPath) is not { } draws || draws == shown) return;
+        if (!draws && Connections.Any(edge => edge.Target == output && edge.TargetPortId == VertexAnimationPins.PinId)) return;
+        output.SetParametersValue(VertexAnimationPins.With(output.Parameters, draws));
     }
 
     // SetParameter: a changed setting takes the frames along, so that they always belong together.
