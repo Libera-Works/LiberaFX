@@ -63,7 +63,7 @@ auto table() -> std::vector<std::uint8_t>
     auto bytes = std::vector<std::uint8_t>{};
     append(bytes, 3, 4);
     entry(bytes, LIBERA_PACKAGE_DEPENDENCY_EMBEDDED_EFFECT, LIBERA_DEPENDENCY_HARD, LIBERA_DEPENDENCY_CHANNEL_NONE, 0x11, "Spark");
-    entry(bytes, LIBERA_PACKAGE_DEPENDENCY_READ, LIBERA_DEPENDENCY_SOFT, LIBERA_DEPENDENCY_CHANNEL_PARTICLES, 0, "Ki.Goku");
+    entry(bytes, LIBERA_PACKAGE_DEPENDENCY_READ, LIBERA_DEPENDENCY_SOFT, LIBERA_DEPENDENCY_CHANNEL_PARTICLES, 0, "Ki.Blue");
     entry(bytes, LIBERA_PACKAGE_DEPENDENCY_PUBLISH, LIBERA_DEPENDENCY_SOFT, LIBERA_DEPENDENCY_CHANNEL_FIELDS, 0, "Wind");
     return bytes;
 }
@@ -92,7 +92,7 @@ int main()
     require(item.id[0] == 0x11 && item.id[15] == 0x11 && item.nameLength == 5 && std::strcmp(item.name, "Spark") == 0);
     require(libera_package_read_dependency(plain.data(), plain.size(), 1, &item) == LIBERA_OK);
     require(item.kind == LIBERA_PACKAGE_DEPENDENCY_READ && item.category == LIBERA_DEPENDENCY_CHANNEL_PARTICLES);
-    require(item.id[0] == 0 && std::strcmp(item.name, "Ki.Goku") == 0);
+    require(item.id[0] == 0 && std::strcmp(item.name, "Ki.Blue") == 0);
     require(libera_package_read_dependency(plain.data(), plain.size(), 2, &item) == LIBERA_OK);
     require(item.kind == LIBERA_PACKAGE_DEPENDENCY_PUBLISH && item.category == LIBERA_DEPENDENCY_CHANNEL_FIELDS);
     require(libera_package_read_dependency(plain.data(), plain.size(), 3, &item) == LIBERA_INVALID_ARGUMENT);

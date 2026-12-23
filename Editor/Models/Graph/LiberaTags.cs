@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace LiberaFx.Models.Graph;
 
-// Hierarchical tags (world-layers.md §3): "Ki.Goku" is a child of "Ki". Tags are
+// Hierarchical tags (world-layers.md §3): "Ki.Blue" is a child of "Ki". Tags are
 // chosen from the merged Core + Project tag lists, never typed free-form, so a
 // typo or a stray space cannot silently stop two effects from matching.
 public static class LiberaTag

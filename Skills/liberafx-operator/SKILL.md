@@ -131,7 +131,7 @@ graph or assuming hidden behavior.
   its Field name, a topology by its ◆ name and a Point Set by its Point Set
   Output name. Renaming one side breaks the other; check both.
 - **Tags and Write to World Field.** World Fields collect only what their tags
-  match (dotted names such as `Ki.Goku`). Tags are the `liberafxTags` parameter
+  match (dotted names such as `Ki.Blue`). Tags are the `liberafxTags` parameter
   of a node or of the Field layer container (effect tags). A particle system
   is collected only when its **Write to World Field** parameter is on; it is
   off by default.

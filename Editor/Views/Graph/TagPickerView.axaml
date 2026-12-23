@@ -39,7 +39,7 @@
             </ItemsControl>
         </StackPanel>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
-            <TextBox Text="{Binding NewTag}" PlaceholderText="Ki.Goku" AutomationProperties.Name="{DynamicResource Text.Layers.AddTag}" />
+            <TextBox Text="{Binding NewTag}" PlaceholderText="Ki.Blue" AutomationProperties.Name="{DynamicResource Text.Layers.AddTag}" />
             <Button Grid.Column="1" Content="{DynamicResource Text.Layers.AddTag}" Command="{Binding AddTagCommand}" IsEnabled="{Binding !HasError}" />
         </Grid>
         <TextBlock Text="{Binding Error}" IsVisible="{Binding HasError}" Foreground="#E05050" TextWrapping="Wrap" />

@@ -68,13 +68,13 @@ internal static class GraphLayerTests
             "Point Set nodes are found in the Attribute Graph only.");
 
         // Tags are format-checked parameters; unknown-but-well-formed tags are kept.
-        var tagged = GraphLayers.WithTags(null, ["Ki.Goku", "Ki.Goku", "Team.Ally"])!;
-        Require(GraphLayers.ReadTags(Node(multiply) with { Parameters = tagged }).SequenceEqual(["Ki.Goku", "Team.Ally"]), "Tags are sorted and deduplicated.");
+        var tagged = GraphLayers.WithTags(null, ["Ki.Blue", "Ki.Blue", "Team.Ally"])!;
+        Require(GraphLayers.ReadTags(Node(multiply) with { Parameters = tagged }).SequenceEqual(["Ki.Blue", "Team.Ally"]), "Tags are sorted and deduplicated.");
         Require(GraphLayers.WithTags(tagged, []) is null, "Clearing tags removes the parameter.");
-        try { GraphLayers.WithTags(null, ["Ki Goku"]); throw new InvalidOperationException("A tag with a space was stored."); }
+        try { GraphLayers.WithTags(null, ["Ki Blue"]); throw new InvalidOperationException("A tag with a space was stored."); }
         catch (ArgumentException) { }
         GraphValidator.ValidateDocument(new GraphSnapshot([Node(multiply) with { Parameters = tagged }], []));
-        var badTags = new NodeParameterSnapshot(GraphLayers.TagsParameterId, GraphLayers.TagsParameterType, JsonSerializer.SerializeToElement(new[] { "Ki..Goku" }));
+        var badTags = new NodeParameterSnapshot(GraphLayers.TagsParameterId, GraphLayers.TagsParameterType, JsonSerializer.SerializeToElement(new[] { "Ki..Blue" }));
         Reject(new GraphSnapshot([Node(multiply) with { Parameters = [badTags] }], []), "invalid node parameters");
 
         // The Effect runtime ignores the Field and Topology graphs.
@@ -97,8 +97,8 @@ internal static class GraphLayerTests
             "Add Node refuses Effect nodes in the Field Graph.");
         Require(graph.CanCreateNode(Definition("Comment").Kind, out _), "Comments are allowed in every graph.");
         graph.CreateNode(Definition("Comment").Kind);
-        graph.SetEffectTags(["Ki.Goku", "Team.Ally"]);
-        Require(graph.EffectTags.SequenceEqual(["Ki.Goku", "Team.Ally"]), "Effect tags are stored on the Field Graph.");
+        graph.SetEffectTags(["Ki.Blue", "Team.Ally"]);
+        Require(graph.EffectTags.SequenceEqual(["Ki.Blue", "Team.Ally"]), "Effect tags are stored on the Field Graph.");
 
         Require(graph.EnterLayer(GraphLayer.Effect) && graph.IsEffectLayer, "Back to the Effect Graph.");
         Require(graph.Nodes.Count == 1 && graph.Nodes[0].Id == effectNode.Id, "The Effect canvas never shows the layer containers.");
