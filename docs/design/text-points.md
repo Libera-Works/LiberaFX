@@ -1,7 +1,7 @@
 # Text as points (#116)
 
 Status: design, 2026-12-23, third version: the letters are curves that the author adds in a dialog (the user's idea), and no font but the
-editor's own is shipped. Stages are in section 8, decisions and the open question in section 9.
+editor's own is shipped. Stage 1 is built, and the table of strips of stage 2. Stages are in section 8, decisions in section 9.
 Builds on [Point Sets](point-sets-attributes.md), [baked data](bake.md), [shapes](shape-attribute.md) and
 [Particle Goal](particle-goal.md).
 
@@ -161,11 +161,12 @@ also brings (HarfBuzzSharp, MIT); scripts whose letters join, such as Arabic, ne
 
 ## 5. Text that changes while the game runs
 
-A score or a player's name. **Not in the first stages**, and nothing here blocks it.
+A score or a player's name. **Decided against** (user, 2026-12-23): the text is fixed when the effect is exported, and this is not a later
+stage. The two ways that were compared, for the reason only:
 
 | | How | Cost |
 | --- | --- | --- |
-| **A. A list of letters goes along** (proposed) | The author lists the letters that may come (`0-9`, `A-Z`). The package holds the points of each, once. Core puts them side by side when the game sets the text | about 150 points a Latin letter: 100 letters are about 1 MB. All 2,136 everyday kanji: about 40 MB |
+| A. A list of letters goes along | The author lists the letters that may come (`0-9`, `A-Z`). The package holds the points of each, once. Core puts them side by side when the game sets the text | about 150 points a Latin letter: 100 letters are about 1 MB. All 2,136 everyday kanji: about 40 MB |
 | B. The engine's own font | the game's font gives outlines while playing | a bridge in each engine, other points in each one, and a font in the game |
 
 - A is one implementation in Core, needs a call `set text` for a named slot in the three engines, and a new number of points while
@@ -175,7 +176,7 @@ A score or a player's name. **Not in the first stages**, and nothing here blocks
 - **The saved form does not change:** the dialog gets one more field ("Letters the game may use") and the card simply holds those
   letters too. Text, sizes and columns stay as they are.
 - **A list of letters is close to shipping a font.** The game can write any word with it, as with the font itself, and that is just what makers
-  exclude (section 6). The page and the field in the dialog must say so when this stage comes.
+  exclude (section 6).
 
 ## 6. Font licences
 
@@ -229,16 +230,14 @@ letters in a project file or in an effect no source above has a clear sentence**
 | 2 | **Several curves in one set** (Core, shader, converter), for letters and for both splines: Sample Curve, Sweep and ribbons along letters | a set of two circles equals two sets of one; CPU and GPU the same; one curve gives the bytes of today | yes |
 | 3 | **Letters as a shape**: faces with holes, thickness, first step of a Procedural Model; particles born anywhere on a letter | area against the curves; no triangle turned over; closed | flat faces yes; drawing them needs step 6 of the shapes |
 | 4 | **Pairs and joined scripts**, vertical writing | "AV" closer than "A V"; small letters in vertical text | yes |
-| 5 | **Text from the game** (section 5 A) | same points as the same text baked | yes, after a decision |
 
 **What the dialog and the curves changed:** stage 1 grows by the dialog, and stores curves of the common form from the start, so nothing saved changes
 later. Curves for other readers became a stage of their own, before faces. Nothing else moved.
 
-## 9. Decided, and open
+## 9. Decided
 
 **Decided by the user, 2026-12-23:**
 
 1. A dialog adds the text: type, choose the font, OK. The card holds the letters as Bezier curves, so the project keeps them.
 2. **No Japanese font comes with the editor**, and none is offered for download. People use the fonts of their project.
-
-**Open:** text from the game. Proposed: **the list of letters (section 5 A), after the release candidate**, when a game asks for it.
+3. **A game does not change a text while it runs** (section 5). It is not planned as a later stage.

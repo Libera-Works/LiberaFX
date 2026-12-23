@@ -2,7 +2,8 @@
 
 Status: **built**, 2026-12-22, after the user's direction: *a material is a world of UV and plain numbers, and LIBERA FX decides
 what they mean there; only a few special ports, such as a world position offset, are converted.* The fixed names of §6 are #367, the ports
-of §2 and §3 are #375. The UV rows of §1 are read from the code; engine tests that show them in pictures exist (§9) and have not run yet.
+of §2 and §3 are #375. The engine tests of §9 show the UV rows of §1 in pictures; what they leave out (imported models in
+Unreal and Godot) is read from the code.
 
 **The rule: the port decides, by its name.** Nobody chooses a kind for a value. A plain parameter is never converted, a special port
 always is.

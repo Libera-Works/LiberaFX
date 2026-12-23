@@ -1,8 +1,13 @@
 # The game API: controlling an effect from a component or node (#290)
 
-Status, 2026-12-22: **Finish** (§6), the six defect fixes (§1.6) and **stage A1**, the Core and C ABI part (§7), are
-built. Everything else under "Proposal" is not: the public names in the three engines are still those of §1, and no
-engine calls what A1 added. The table in §0.1 says it row by row.
+Status, 2026-12-24. Built: **Finish** (§6), the six defect fixes (§1.6), **A1** (§7), **A2** (one object per engine, its states and the names
+of §3), hearing a Signal by name (§8, §9), the global scope in the engines (**G3**), the clips (**C1** to **C4**) and **R4**.
+Not built, from **A3**: values before Play, a Finished event, an Error event outside Unreal and Unity, "when finished", starting late,
+spawn helpers in Unity and Godot, hiding or freezing one effect by itself. **A4** is not built:
+advancing by hand is in Core and the C ABI only. Of **S**, the page "Control an effect from the game" is not written.
+
+**§0.1 and §1 describe the engines before A2** and stay as the reason for the names of §3. What an engine has today is in the
+guides (`docs/site/game-io.md`, `docs/site/engine-integration.md`).
 
 Parts of #290 with a note of their own: [global-game-io.md](global-game-io.md) (the global scope),
 [clips.md](clips.md) (#370) and [root-as-spawnable.md](root-as-spawnable.md) (#369).
@@ -36,7 +41,7 @@ Short paths used below:
 - One component per effect, made at load; fire with Signals, do not create components at fire time (#257).
 - Each engine speaks its own words; Core keeps the meaning.
 
-### 0.1 Every operation: what exists, what is missing
+### 0.1 Every operation: what existed and what was missing on 2026-12-22
 
 **=** exists with the meaning of §2.3, perhaps under another name; **≠** exists and differs without a reason; **–** missing.
 "When" is the timing all engines get. "Now" and "next step" are explained in §2.3.
@@ -650,18 +655,18 @@ on its own, with its tests green in Core and the engines it touches, and its pag
 
 | | Stage | Files | Needs | Format / ABI |
 | --- | --- | --- | --- | --- |
-| **R0–R1** | Behaviour locked by a fixture; one scope record (`root-as-spawnable.md` §6) | `Core/Source/Host`, `Core/tests/Host` | – | – |
-| **R2** | One advance path, measured | the same | R1 | – |
+| **R0–R1** (built) | Behaviour locked by a fixture; one scope record (`root-as-spawnable.md` §6) | `Core/Source/Host`, `Core/tests/Host` | – | – |
+| **R2** (built) | One advance path, measured | the same | R1 | – |
 | **G1** (built) | The project's list, card scope, register, folding, package block, `globals` command and generated files | `Editor/Models/Graph/GameIoSchema.cs`, `Editor/Services/Settings`, the Game I/O card, `Converter/Cpu`, `Converter/Cli` | – | **format** (flag 1024) |
 | **G2** (built, `global-game-io.md` §4 and §7) | The Core store and its C ABI; the package reader; Position in every Output Signal | new `LbGlobalGameIo.cpp` and Unreal wrapper, `LbEffectWorld.cpp`, `LbNamedIo*.cpp`, `LbSpawnablePackage.cpp`, `GameIo.h` | R1, G1's format | **format, ABI** |
 | **A1** (built, §7) | Core and C ABI: longer options, state bits, get and clear a property, values before the first step, time that does not depend on the split, all-steps and hold frames, `advance_by`, world delta | `Core/Source/Host`, `Playback.h`, `GameIo.h` | R1 | **ABI** |
-| **A2** | One object per engine, states (Loading for a library not bound yet included), play / finish / stop, names (§3), Output Signals with the next completed advance | each engine's `Components` or `Player`, its tests and samples | A1 | public names |
-| **A3** | Values before Play, initial values in the editors, Finished and Error events, when finished, spawn helpers, one-effect hide / freeze / quality / priority | the same | A2 | – |
-| **G3** | The engines' side of the global scope, pickers | new files per engine | G2, A2 | – |
-| **C1** | Unreal Notify and Notify State | `clips.md` §7 | A3 (Unreal) | – |
-| **C2–C4** | Unity Timeline; Sequencer; Godot | `clips.md` §7 | A3 of that engine | – |
+| **A2** (built) | One object per engine, states (Loading for a library not bound yet included), play / finish / stop, names (§3), Output Signals with the next completed advance | each engine's `Components` or `Player`, its tests and samples | A1 | public names |
+| **A3** (in part, see the status) | Values before Play, initial values in the editors, Finished and Error events, when finished, spawn helpers, one-effect hide / freeze / quality / priority | the same | A2 | – |
+| **G3** (built) | The engines' side of the global scope, pickers | new files per engine | G2, A2 | – |
+| **C1** (built) | Unreal Notify and Notify State | `clips.md` §7 | A3 (Unreal) | – |
+| **C2–C4** (built) | Unity Timeline; Sequencer; Godot | `clips.md` §7 | A3 of that engine | – |
 | **A4** | Manual mode: the measurement of 2.5 and the crowd example | engines, documents | A3 | – |
-| **R4** | One automatic end; Game I/O, Current Camera and On Destroy inside groups | Converter, Editor, Core | R2, G2 | package fields |
+| **R4** (built) | One automatic end; Game I/O, Current Camera and On Destroy inside groups | Converter, Editor, Core | R2, G2 | package fields |
 | **S** | Page "Control an effect from the game", custom-engine page, the sample scene (#287) | `docs/site`, plugin samples | A3, G3, C1 | – |
 
 **In parallel**

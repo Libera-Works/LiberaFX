@@ -1,8 +1,8 @@
 # Global Game I/O (#290)
 
-Status: 2026-12-22. Stages G1 and G2 are built: the list, the cards, the package block and the `globals` command (§2, 3, 5),
-the Core store with its C ABI, the package reader (§4) and the position of every Output Signal (§7). The engines (G3) are
-not: a game reaches the store through the C ABI only.
+Status: 2026-12-24. All stages are built: the list, the cards, the package block and the `globals` command (§2, 3, 5),
+the Core store with its C ABI, the package reader (§4), the position of every Output Signal (§7), and the engines (G3):
+`ULiberaGlobals` in Unreal, `LiberaFxGlobals` in Unity and Godot, with pickers for the ids.
 
 Settled on 2026-12-22: values live while the game runs; an optional Position pin (§7); no door for an engine's
 own global values (§6); a global Signal does not reach paused or frozen effects (§1). What the user decided is in `liberafx-design-decisions`

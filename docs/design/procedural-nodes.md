@@ -123,6 +123,9 @@ cache key. The code is written for "an owner with a card graph", not for texture
   Smoothstep, Fract, Sin, Cos, Dot, Cross, Length, Normalize, Swizzle, Append, Split. They are the existing nodes, made
   usable in the new place. Where a name of #114 is an existing node (Append is Compose, Split is Break, Swizzle is Mask),
   the node keeps its name and the search finds both words. Missing ones (Remap as a node) are added for **every** graph.
+  **Built so far in the graph of a picture:** Constant, Add, Subtract, Multiply, Lerp, Saturate, Power, Min, Max, Smoothstep, Invert,
+  Channel, and Compose for 2, 3 and 4 values. Not yet: Divide, Clamp, Remap, Abs, Step, Fract, Sin, Cos, Dot, Cross, Length,
+  Normalize, Swizzle, Split, and Graph Groups.
 - **Types:** Float, Vector 2, 3, 4 and Color, with the rules that other graphs use. Today every value is four numbers;
   with types, wrong wires are refused and the preview knows what to draw. Any value joined to Result is shown as
   it is today: one number fills RGB.

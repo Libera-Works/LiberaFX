@@ -1,6 +1,10 @@
 # GPU simulation and Render Graph over the live particles only (#309)
 
-Status: approved plan (2026-12-20); stage 1 (§6) built, not timed yet. Continues `gpu-children.md` §8 (pools, #278) and §9 (Godot draws
+Status: approved plan (2026-12-20). Stage 1 (§6) is built, timed and kept: 0.1 to 0.2 ms faster in heavy scenes, no difference in
+others. **Stage 2 was tried and is not built:** the list makes Update 0.5 to 2.3 ms faster only when the live particles lie scattered
+in a heavy system, and 0.2 to 0.8 ms slower in ordinary ones (quiet PC, 2026-12-20). Using it only where it helps is a question of its own (#334).
+Stage 3 waits for a small trial together with #330. The rest of this note is the plan as it was approved.
+Continues `gpu-children.md` §8 (pools, #278) and §9 (Godot draws
 only the live instances, #295).
 
 ## 1. What is dispatched today
