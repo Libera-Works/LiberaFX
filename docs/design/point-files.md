@@ -116,7 +116,7 @@ not there, the change is refused with the reason. Up and front cannot lie on one
 
 The decided **dialog** (2026-12-21: the same one for the menu and for dropping a file; a preview with arrows and a box of 1 m; one
 answer for several files) fills in the same settings. Files of one format share one answer, because one tool wrote them. **Choose File** on a card
-opens it too. Its picture shows the points that the effect gets, by the same conversion, and is drawn left-handed: a mirrored picture could not answer whether left and right are right. MCP takes them as arguments: for a format that does
+opens it too. Its picture shows the points that the effect gets, by the same conversion. Like every 3D picture of the editor (`EffectOrbit`) it is left-handed: a mirrored picture could not answer whether left and right are right. It starts at the front of the model, where the others look along +Z. MCP takes them as arguments: for a format that does
 not say its axes they must be given, otherwise the tool answers with a question instead of a guess.
 
 ## 5. Where the points are kept

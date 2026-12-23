@@ -6,6 +6,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Procedural;
+using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Procedural;
 
@@ -14,7 +15,7 @@ public sealed class ProceduralMeshPreviewView : Control
     private const int CheckerSize = 256;
     private static readonly uint[] CheckerTexture = BuildCheckerTexture();
     private ProceduralMeshPreviewFrame? _mesh;
-    private double _yaw = .65, _pitch = .35, _zoom = 1;
+    private EffectOrbit _orbit = new();
     private Point? _drag, _press;
     private WriteableBitmap? _bitmap;
     // The last frame's projection and per-pixel triangle ids, for picking.
@@ -29,11 +30,8 @@ public sealed class ProceduralMeshPreviewView : Control
     public bool ShowPoints { get; set; }
     /// <summary>The mark that tells which way is up.</summary>
     public bool ShowAxis { get; set; } = true;
-    /// <summary>
-    /// Shows the mesh as an effect has it: left-handed, so that right is on the left of who looks at its front. Without it the picture is
-    /// mirrored, which does no harm to a shape alone.
-    /// </summary>
-    public bool LeftHanded { get; set; }
+    /// <summary>Starts at the front of the mesh, for a model that shows its face there. Otherwise the picture looks along +Z, as text is read.</summary>
+    public bool FromFront { init => _orbit = new(front: value); }
     /// <summary>The names of right, up and front: with them, arrows and a box of 1 m stand under the mesh, and the picture has room for the box.</summary>
     public (string Right, string Up, string Front)? Reference { get; set; }
     public void Highlight(IReadOnlySet<int> points, IReadOnlySet<int> primitives)
@@ -110,16 +108,11 @@ public sealed class ProceduralMeshPreviewView : Control
                 min[lane] = Math.Min(min[lane], foot[lane] - (lane == 1 ? 0 : .5));
                 max[lane] = Math.Max(max[lane], foot[lane] + (lane == 1 ? 1 : .5));
             }
-        var hand = LeftHanded ? -1 : 1;
         var centerX = (min[0] + max[0]) / 2;
         var centerY = (min[1] + max[1]) / 2;
         var centerZ = (min[2] + max[2]) / 2;
         var radius = Math.Max(.001, Math.Sqrt(min.Zip(max, (a, b) => (b - a) * (b - a)).Sum()) / 2);
-        var scale = Math.Min(width, height) * .42 / radius * _zoom;
-        var cosY = Math.Cos(_yaw);
-        var sinY = Math.Sin(_yaw);
-        var cosP = Math.Cos(_pitch);
-        var sinP = Math.Sin(_pitch);
+        var scale = Math.Min(width, height) * .42 / radius * _orbit.Zoom;
 
         var sx = new float[vertexCount];
         var sy = new float[vertexCount];
@@ -127,16 +120,10 @@ public sealed class ProceduralMeshPreviewView : Control
         for (var v = 0; v < vertexCount; v++)
         {
             var i = v * 3;
-            var x = (mesh.Positions[i] - centerX) * hand;
-            var y = mesh.Positions[i + 1] - centerY;
-            var z = mesh.Positions[i + 2] - centerZ;
-            var side = x * cosY - z * sinY;
-            var depth = x * sinY + z * cosY;
-            var up = y * cosP - depth * sinP;
-            var viewZ = y * sinP + depth * cosP;
-            sx[v] = (float)(width * 0.5 + side * scale);
+            var (right, up, near) = _orbit.Project(mesh.Positions[i] - centerX, mesh.Positions[i + 1] - centerY, mesh.Positions[i + 2] - centerZ);
+            sx[v] = (float)(width * 0.5 + right * scale);
             sy[v] = (float)(height * 0.5 - up * scale);
-            sz[v] = (float)viewZ;
+            sz[v] = (float)near;
         }
 
         var pixels = new uint[width * height];
@@ -245,8 +232,8 @@ public sealed class ProceduralMeshPreviewView : Control
 
         Point Project(double x, double y, double z)
         {
-            (x, y, z) = ((x - centerX) * hand, y - centerY, z - centerZ);
-            return new(width * .5 + (x * cosY - z * sinY) * scale, height * .5 - (y * cosP - (x * sinY + z * cosY) * sinP) * scale);
+            var (right, up, _) = _orbit.Project(x - centerX, y - centerY, z - centerZ);
+            return new(width * .5 + right * scale, height * .5 - up * scale);
         }
 
         void DrawReference((string Right, string Up, string Front) reference)
@@ -303,7 +290,7 @@ public sealed class ProceduralMeshPreviewView : Control
         base.OnPointerMoved(e);
         if (_drag is not { } last) return;
         var current = e.GetPosition(this); var delta = current - last; _drag = current;
-        _yaw += delta.X * .012; _pitch = Math.Clamp(_pitch + delta.Y * .012, -1.5, 1.5); InvalidateVisual();
+        _orbit.Drag(delta); InvalidateVisual();
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
@@ -322,6 +309,6 @@ public sealed class ProceduralMeshPreviewView : Control
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
-        _zoom = Math.Clamp(_zoom * Math.Pow(1.12, e.Delta.Y), .2, 8); InvalidateVisual(); e.Handled = true;
+        _orbit.Wheel(e.Delta.Y); InvalidateVisual(); e.Handled = true;
     }
 }

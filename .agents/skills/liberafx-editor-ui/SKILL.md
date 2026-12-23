@@ -45,6 +45,8 @@ Match `Editor/Views/EditorChrome.axaml` across both XAML and C# code-behind view
   - Give flow/overview cards consistent padding (`12,10`–`16`), `SemiBold` title, `EffectMutedForegroundBrush` description/summary, optional state badges, hover/selected feedback (`EffectSelectionBorderBrush`), `↓` flow connectors between ordered stages, and right-click `Move Up` / `Move Down` / `Remove` (plus drag-to-reorder where ordered).
   - Avoid redundant inline delete/open buttons inside cards when selection → Inspector and right-click → Remove already cover them.
 
+- **3D pictures drawn by the editor itself** (model, curve, point preview) project with `Views/Controls/EffectOrbit`, and with nothing of their own: effect space is left-handed, so a projection written by habit shows everything mirrored. They look along +Z (right is on the right, text can be read); only the picture of a model file starts at the front. What is near follows a drag.
+
 ## 5. Theme & Localization Compliance
 
 - **Never cache theme brushes in constructors** (`DrawStackView`, `LayerFlowView`, `LocalFieldView`, `GpuWorkspaceView`). Always resolve via `DynamicResource` / `GetResourceObservable(...)` or `ThemeBrush(...)` on render/refresh so Dark/Light/scheme switches update immediately.

@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using LiberaFx.Services.PointSets;
+using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.PointSets;
 
@@ -16,7 +17,7 @@ public sealed class CurvePreviewView : Control
     public readonly record struct Grab(int Knot, int Offset);
 
     private CurvePreviewTable? _curve;
-    private double _yaw = .65, _pitch = .35, _zoom = 1;
+    private readonly EffectOrbit _orbit = new();
     private Point? _drag, _press;
     private Grab? _grab;
     private (double X, double Y, double Z) _center;
@@ -40,11 +41,8 @@ public sealed class CurvePreviewView : Control
 
     private (double X, double Y) Project(double x, double y, double z)
     {
-        x -= _center.X; y -= _center.Y; z -= _center.Z;
-        var side = x * Math.Cos(_yaw) - z * Math.Sin(_yaw);
-        var depth = x * Math.Sin(_yaw) + z * Math.Cos(_yaw);
-        var up = y * Math.Cos(_pitch) - depth * Math.Sin(_pitch);
-        return (Bounds.Width / 2 + side * _scale, Bounds.Height / 2 - up * _scale);
+        var (right, up, _) = _orbit.Project(x - _center.X, y - _center.Y, z - _center.Z);
+        return (Bounds.Width / 2 + right * _scale, Bounds.Height / 2 - up * _scale);
     }
 
     // The framing follows the curve, except while something is dragged (so the view does not jump).
@@ -70,7 +68,7 @@ public sealed class CurvePreviewView : Control
         }
         _center = ((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2);
         var radius = Math.Max(.001, Math.Sqrt(min.Zip(max, (a, b) => (b - a) * (b - a)).Sum()) / 2);
-        _scale = Math.Min(Bounds.Width, Bounds.Height) * .42 / radius * _zoom;
+        _scale = Math.Min(Bounds.Width, Bounds.Height) * .42 / radius * _orbit.Zoom;
     }
 
     public override void Render(DrawingContext context)
@@ -192,11 +190,8 @@ public sealed class CurvePreviewView : Control
     // A screen movement as a movement in effect space, in the plane facing the camera.
     public (float X, float Y, float Z) ToWorld(Vector screen)
     {
-        var right = (X: Math.Cos(_yaw), Z: -Math.Sin(_yaw));
-        var up = (X: -Math.Sin(_yaw) * Math.Sin(_pitch), Y: Math.Cos(_pitch), Z: -Math.Cos(_yaw) * Math.Sin(_pitch));
-        var dx = screen.X / _scale;
-        var dy = -screen.Y / _scale;
-        return ((float)(right.X * dx + up.X * dy), (float)(up.Y * dy), (float)(right.Z * dx + up.Z * dy));
+        var (x, y, z) = _orbit.Unproject(screen.X / _scale, -screen.Y / _scale);
+        return ((float)x, (float)y, (float)z);
     }
 
     // The screen position of a knot or handle (tests drive drags with it).
@@ -229,7 +224,7 @@ public sealed class CurvePreviewView : Control
             return;
         }
         var delta = position - last;
-        _yaw += delta.X * .012; _pitch = Math.Clamp(_pitch + delta.Y * .012, -1.5, 1.5); InvalidateVisual();
+        _orbit.Drag(delta); InvalidateVisual();
     }
 
     internal void Release(Point position)
@@ -270,6 +265,6 @@ public sealed class CurvePreviewView : Control
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
-        _zoom = Math.Clamp(_zoom * Math.Pow(1.12, e.Delta.Y), .2, 8); InvalidateVisual(); e.Handled = true;
+        _orbit.Wheel(e.Delta.Y); InvalidateVisual(); e.Handled = true;
     }
 }

@@ -17,7 +17,7 @@ namespace LiberaFx.Views.PointSets;
 // and handles in 3D, add or delete knots. Each edit is written back to the node (one undo step) through setKnots.
 public sealed class PointSetViewerWindow : Window
 {
-    private readonly ProceduralMeshPreviewView _viewport = new() { Name = "PointSetViewport", ShowPoints = true, LeftHanded = true };
+    private readonly ProceduralMeshPreviewView _viewport = new() { Name = "PointSetViewport", ShowPoints = true };
     private readonly PointSetSheetView _sheet = new() { Name = "PointSetSheet" };
     private readonly ComboBox _domain = new() { Name = "PointSetDomain", Width = 160 };
     private readonly NumericUpDown _time = new() { Name = "PointSetTime", Width = 120, Minimum = 0, Maximum = 600, Increment = .1m, FormatString = "0.00" };

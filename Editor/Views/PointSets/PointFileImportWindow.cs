@@ -18,7 +18,7 @@ namespace LiberaFx.Views.PointSets;
 /// </summary>
 public sealed class PointFileImportWindow : Window
 {
-    private readonly ProceduralMeshPreviewView _picture = new() { Name = "PointFilePicture", LeftHanded = true, ShowAxis = false };
+    private readonly ProceduralMeshPreviewView _picture = new() { Name = "PointFilePicture", FromFront = true, ShowAxis = false };
     private readonly TextBlock _summary = new() { Name = "PointFileSummary", TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _name = new() { FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _axes = new() { TextWrapping = TextWrapping.Wrap };

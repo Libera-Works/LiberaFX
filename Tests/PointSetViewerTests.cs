@@ -190,6 +190,7 @@ internal static class PointSetViewerTests
             Require(curve.Bezier && curve.ColumnsFor(PointSetDomain.Point).Any(column => column.Name == "Leave") && curve.SegmentCount == 1, "Bezier knots show their handles.");
             var view = window.CurveView;
             Require(view.GrabAt(view.ScreenOf(new CurvePreviewView.Grab(0, 6))) == new CurvePreviewView.Grab(0, 6), "A press on a handle grabs it.");
+            Require(view.ScreenOf(new CurvePreviewView.Grab(1, 0)).X > view.ScreenOf(new CurvePreviewView.Grab(0, 0)).X, "Right is on the right, seen along +Z.");
             Require(ProceduralSplineKnots.Write(curve.Curve.Knots) == "[{\"position\":[0,0,0],\"leave\":[1,1,0]},{\"position\":[3,0,0],\"arrive\":[-1,1,0]}]",
                 "Knots are written back with only the fields that differ from their defaults.");
         }

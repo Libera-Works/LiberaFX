@@ -12,6 +12,7 @@ using LiberaFx.Services.PointSets.Files;
 using LiberaFx.Services.Procedural;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Panels;
+using LiberaFx.Views.Controls;
 using LiberaFx.Views.PointSets;
 using LiberaFx.Views.Procedural;
 
@@ -165,12 +166,12 @@ internal static partial class PointFileTests
         }
         finally { window.Close(); Directory.Delete(folder, true); }
 
-        // A big triangle to the right of a small one. Who looks at the front of a left-handed effect has its right on the left.
+        // A big triangle to the right of a small one.
         var vertices = new float[6 * 18];
         foreach (var (point, x, y) in new[] { (0, 1f, 0f), (1, 3f, 0f), (2, 1f, 2f), (3, -3f, 0f), (4, -2f, 0f), (5, -3f, 1f) }) (vertices[point * 18], vertices[point * 18 + 1]) = (x, y);
-        foreach (var leftHanded in new[] { true, false })
+        foreach (var front in new[] { true, false })
         {
-            var view = new ProceduralMeshPreviewView { LeftHanded = leftHanded, Width = 300, Height = 300 };
+            var view = new ProceduralMeshPreviewView { FromFront = front, Width = 300, Height = 300 };
             var host = new Window { Width = 300, Height = 300, Content = view };
             host.Show();
             try
@@ -180,9 +181,26 @@ internal static partial class PointFileTests
                 using var bitmap = new RenderTargetBitmap(new PixelSize(300, 300));
                 bitmap.Render(host);
                 double Middle(int triangle) => Enumerable.Range(0, 300 * 300).Where(at => view.Pick(new(at % 300, at / 300)).Triangle == triangle).Average(at => (double)(at % 300));
-                Require(Middle(0) < Middle(1) == leftHanded, $"Left-handed {leftHanded}: the big triangle is on the {(leftHanded ? "left" : "right")}.");
+                Require(Middle(0) < Middle(1) == front, $"The big triangle, on the right of the effect, is on the {(front ? "left of who looks at its front" : "right of who looks along +Z")}.");
             }
             finally { host.Close(); }
         }
+
+        // From every side: in a left-handed space, up x towards the viewer is the right of the screen; and what is near follows a drag.
+        var orbit = new EffectOrbit();
+        foreach (var drag in new Vector[] { new(0, 0), new(70, 0), new(0, -60), new(-190, 25) })
+        {
+            orbit.Drag(drag);
+            var (x, y, z) = (orbit.Project(1, 0, 0), orbit.Project(0, 1, 0), orbit.Project(0, 0, 1));
+            var turn = x.Right * (y.Up * z.Near - y.Near * z.Up) - x.Up * (y.Right * z.Near - y.Near * z.Right) + x.Near * (y.Right * z.Up - y.Up * z.Right);
+            var back = orbit.Unproject(2, 3);
+            var there = orbit.Project(back.X, back.Y, back.Z);
+            Require(Math.Abs(turn + 1) < 1e-9 && Math.Abs(there.Right - 2) < 1e-9 && Math.Abs(there.Up - 3) < 1e-9 && Math.Abs(there.Near) < 1e-9,
+                $"The picture is not mirrored and a drag comes back where it was ({turn}, {there}).");
+        }
+        orbit = new EffectOrbit(front: true);
+        var before = orbit.Project(0, 0, 1);
+        orbit.Drag(new(20, 20));
+        Require(orbit.Project(0, 0, 1) is var after && after.Right > before.Right && after.Up < before.Up, "What is near follows the pointer.");
     }
 }

@@ -10,6 +10,7 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.PointSets;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Graph;
 
@@ -149,7 +150,7 @@ public sealed partial class LayerFlowView
         body.Children.Add(row);
     }
 
-    // The source's points seen from the front and a little from above (so a flat circle is not a line), fitted into the box.
+    // The source's points as they are seen along +Z and a little from above (so a flat circle is not a line), fitted into the box.
     private static Control Thumbnail(GraphNodeSnapshot? source)
     {
         var canvas = new Canvas { Width = ThumbnailWidth, Height = ThumbnailHeight, ClipToBounds = true, Margin = new Thickness(6, 0, 0, 0) };
@@ -159,20 +160,23 @@ public sealed partial class LayerFlowView
             Background = new SolidColorBrush(Color.FromRgb(16, 18, 24)), Child = canvas, VerticalAlignment = VerticalAlignment.Top
         };
         if (source is null || PointSetCardStats.Get(source) is not { Sample.Length: >= 3 } stats) return frame;
-        float Up(int point) => stats.Sample[point + 1] * .92f - stats.Sample[point + 2] * .39f;
-        float minX = float.MaxValue, maxX = float.MinValue, minY = float.MaxValue, maxY = float.MinValue;
+        var orbit = new EffectOrbit(turn: 0, pitch: .4);
+        (double Right, double Up, double Near) At(int point) => orbit.Project(stats.Sample[point], stats.Sample[point + 1], stats.Sample[point + 2]);
+        double minX = double.MaxValue, maxX = double.MinValue, minY = double.MaxValue, maxY = double.MinValue;
         for (var i = 0; i < stats.Sample.Length; i += 3)
         {
-            minX = Math.Min(minX, stats.Sample[i]); maxX = Math.Max(maxX, stats.Sample[i]);
-            minY = Math.Min(minY, Up(i)); maxY = Math.Max(maxY, Up(i));
+            var (right, up, _) = At(i);
+            minX = Math.Min(minX, right); maxX = Math.Max(maxX, right);
+            minY = Math.Min(minY, up); maxY = Math.Max(maxY, up);
         }
         var scale = Math.Min((ThumbnailWidth - 8) / Math.Max(maxX - minX, 1e-6), (ThumbnailHeight - 8) / Math.Max(maxY - minY, 1e-6));
         var brush = new SolidColorBrush(Color.FromRgb(120, 200, 255));
         for (var i = 0; i < stats.Sample.Length; i += 3)
         {
             var dot = new Ellipse { Width = 2, Height = 2, Fill = brush };
-            Canvas.SetLeft(dot, ThumbnailWidth / 2 + (stats.Sample[i] - (minX + maxX) / 2) * scale - 1);
-            Canvas.SetTop(dot, ThumbnailHeight / 2 - (Up(i) - (minY + maxY) / 2) * scale - 1);
+            var (right, up, _) = At(i);
+            Canvas.SetLeft(dot, ThumbnailWidth / 2 + (right - (minX + maxX) / 2) * scale - 1);
+            Canvas.SetTop(dot, ThumbnailHeight / 2 - (up - (minY + maxY) / 2) * scale - 1);
             canvas.Children.Add(dot);
         }
         return frame;
