@@ -1,0 +1,268 @@
+using System.Text.Json;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using LiberaFx.Converter.Cpu;
+using LiberaFx.Models.Commands;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.CardPictures;
+using LiberaFx.Services.PointSets;
+using LiberaFx.Services.Samples;
+using LiberaFx.Services.Settings;
+using LiberaFx.ViewModels.Graph;
+using LiberaFx.Views.Graph;
+
+/// <summary>#363: what a card refers to, and the one worker that draws the pictures of it.</summary>
+internal static class ReferencePictureTests
+{
+    public static void Run(string? output)
+    {
+        Samples();
+        Wires();
+        Names();
+        Lines();
+        Edges();
+        Work();
+        Setting();
+        if (output is not null) Sheet(output);
+        Console.WriteLine("Reference pictures passed: wires, reroutes and names, one drawing for each source, only after an edit, folding.");
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+
+    private static NodeParameterSnapshot Text(string id, string value) => new(id, "string", JsonSerializer.SerializeToElement(value));
+
+    private static GraphNodeSnapshot Node(string kind, params NodeParameterSnapshot[] parameters)
+    {
+        var definition = GraphNodeDefinition.All.FirstOrDefault(item => item.Kind.Value == kind || item.TypeName == kind && item.Namespace == "LiberaFx") ?? throw new InvalidOperationException("No node " + kind);
+        return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory, Parameters: parameters);
+    }
+
+    // Every bundled sample is complete, so nothing may be missing there, and every kind of answer that they can give must come.
+    private static IEnumerable<(string Sample, GraphNodeSnapshot Card, ReferencedResource Resource)> AllOfSamples()
+    {
+        foreach (var name in ParticleSamples.Names)
+        {
+            var found = new List<(string, GraphNodeSnapshot, ReferencedResource)>();
+            void Visit(GraphSnapshot document, GraphSnapshot level)
+            {
+                var resources = ReferencedResources.Of(document, level);
+                foreach (var node in level.Nodes)
+                {
+                    foreach (var resource in resources.GetValueOrDefault(node.Id) ?? []) found.Add((name, node, resource));
+                    // A placed effect has names of its own.
+                    if (node.ChildGraph is { } child) Visit(EffectNodeSchema.IsEffect(node) ? child : document, child);
+                }
+            }
+            var root = ParticleSamples.Create(name);
+            Visit(root, root);
+            foreach (var item in found) yield return item;
+        }
+    }
+
+    private static void Samples()
+    {
+        var all = AllOfSamples().ToArray();
+        var wrong = all.Where(item => item.Resource.Kind is ReferencedKind.NotFound or ReferencedKind.Unfinished)
+            .Select(item => $"{item.Sample}/{item.Card.Name}: {item.Resource.Name} {item.Resource.Kind}").ToArray();
+        Require(wrong.Length == 0, "The samples are complete: " + string.Join("; ", wrong));
+        foreach (var kind in new[] { ReferencedKind.Points, ReferencedKind.Procedural, ReferencedKind.WhilePlaying })
+            Require(all.Any(item => item.Resource.Kind == kind), $"No sample has a card with {kind}.");
+        Console.WriteLine("Samples: " + string.Join(", ", all.GroupBy(item => item.Resource.Kind).Select(group => $"{group.Count()} {group.Key}")) + ".");
+    }
+
+    private static void Wires()
+    {
+        var (texture, reroute, material, draw, engine) = (Node("ProceduralTexture"), Node("Reroute"), Node("ProceduralMaterial"), Node("DirectDraw"), Node("EngineModel"));
+        GraphSnapshot graph = new([texture, reroute, material, draw, engine],
+            [new(texture.Id, reroute.Id, "in", "value"), new(reroute.Id, material.Id, "texture1", "out"), new(material.Id, draw.Id, "cpu:material", "value"), new(engine.Id, draw.Id, "cpu:model", "value")]);
+        var found = ReferencedResources.Of(graph, graph);
+        Require(found[texture.Id] is [{ Kind: ReferencedKind.Procedural } own] && ReferenceEquals(own.Source, texture), "The card that makes a result shows it.");
+        Require(found[material.Id] is [{ Textures: [null, { } wired, null, null] }] && wired.Id == texture.Id, "A material is drawn with the texture that comes through a reroute.");
+        Require(found[draw.Id] is [{ Kind: ReferencedKind.Procedural, Source: { } used }, { Kind: ReferencedKind.Engine }] && used.Id == material.Id,
+            "A card shows every result that is wired to it, and the engine's assets by name.");
+        Require(!found.ContainsKey(reroute.Id), "A reroute shows nothing.");
+        var moved = graph with { Nodes = [.. graph.Nodes.Select(node => node with { X = node.X + 50 })] };
+        Require(found[material.Id][0].IsDrawnFromSame(ReferencedResources.Of(moved, moved)[material.Id][0]), "Moving cards is no reason to draw.");
+    }
+
+    private static void Names()
+    {
+        var (sphere, output, live, liveOutput, open) = (Node("ProceduralModel", Text(ShapeCards.NameParameter, "Ball")), Node(PointSetTable.OutputKind, Text("name", "Sparks")),
+            Node(PointSetTable.ParticlesKind), Node(PointSetTable.OutputKind, Text("name", "Live")), Node(PointSetTable.OutputKind, Text("name", "Open")));
+        var spline = Node(PointSetTable.ProceduralSplineKind);
+        var root = GraphLayers.Ensure(new([], []), GraphLayer.Attribute, out var layer);
+        root = root with
+        {
+            Nodes = [.. root.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = new([sphere, output, live, liveOutput, open, spline],
+                [new(spline.Id, output.Id, "model", "points"), new(live.Id, liveOutput.Id, "model", "points")]) } : node)]
+        };
+        ReferencedKind Kind(string name) => ReferencedResources.PointSet(root, name).Kind;
+        Require(Kind("Ball") == ReferencedKind.Points && Kind(" Sparks ") == ReferencedKind.Points, "A shape card and an output are found by name.");
+        Require((Kind("Live"), Kind("Open"), Kind("Nobody")) == (ReferencedKind.WhilePlaying, ReferencedKind.Unfinished, ReferencedKind.NotFound),
+            "Live points, an output without a source and a wrong name each say what they are.");
+        // A field that another value switches off names nothing.
+        var line = Node("GeometrySweep", Text("path", "line"), Text("pointSet", "Ball"));
+        var along = line with { Parameters = [Text("path", "pointSet"), Text("pointSet", "Ball")] };
+        Require(ReferencedResources.PointSetNames(line).Count == 0 && ReferencedResources.PointSetNames(along) is ["Ball"], "A Sweep along a line reads no Point Set.");
+        Require(ReferencedResources.PointSetNames(Node("PointSetSample", Text("pointSet", ""))).Count == 0, "An empty name is no reference.");
+        Require(ReferencedResources.PointSetNames(Node("PointSetSample", Text("pointSet", "Ball"), Text("fitTo", "Sparks"))) is ["Ball"], "Fit To counts only while the index is fitted.");
+        var sample = Node("PointSetSample", Text("pointSet", "Ball"), Text("fitTo", "Sparks"), Text("indexMode", "fit"));
+        Require(ReferencedResources.Of(root, new([sample], []))[sample.Id].Select(item => item.Name).SequenceEqual(["Ball", "Sparks"]), "Both Point Sets of a Sample are shown.");
+    }
+
+    private static void Lines()
+    {
+        // A flat line, a point and a cloud stay inside the picture.
+        foreach (var sample in new float[][] { [0, 0, 0, 1000, 0, 0], [5, 5, 5], [0, 0, 0, 1, 2, 3, -4, 5, -6], [float.NaN, 0, 0, 1, 1, 1] })
+            Require(PointPicture.Places(new(1, 1, false, sample), 96, 64) is { Length: > 0 } places && places.All(place => place is { X: >= 0 and <= 96, Y: >= 0 and <= 64 }),
+                "Every point is inside the picture.");
+        Require(PointPicture.Create(new(0, 0, true, []), 96, 64) is null, "Without points there is no picture.");
+        float[] steps = [0, 0, 0, 1, 1, 0, 2, 0, 0, 3, 1, 0];
+        var (line, dots) = (Coloured(new(4, 3, true, steps) { IsPath = true }), Coloured(new(4, 0, false, steps)));
+        Require(Coloured(new(4, 2, true, steps)) == dots, "Lines that do not touch are not joined.");
+        Require(line > 3 * dots && dots > 0, $"A spline is a line, points are dots: {line} and {dots} coloured pixels.");
+        Require(PointPicture.Create(new(4, 3, true, [0, 0, 0, 1, 0, 0]) { IsPath = true }, 96, 64)!.Size == new Size(96, 64), "A flat line keeps the size of the picture.");
+    }
+
+    // A box made of twelve triangles whose faces share no points: its twelve edges, without the diagonals.
+    private static void Edges()
+    {
+        var box = LiberaFx.Services.Procedural.ProceduralMeshPreview.Render(Shape("Box"), 0, CancellationToken.None);
+        var edges = PointSetCardStats.EdgesOf(box.Positions, box.Indices);
+        Require(edges.Count == 12, $"A box has 12 edges, not {edges.Count}.");
+        Require(PointSetCardStats.EdgesOf([0, 0, 0, 1, 0, 0, 0, 1, 0], [0, 1, 2]).Count == 3 && PointSetCardStats.EdgesOf([0, 0, 0, 1, 0, 0, 2, 0, 0], [0, 1, 2]).Count == 0,
+            "An open triangle has three edges, a flat one has none.");
+    }
+
+    private static GraphNodeSnapshot Shape(string shape) => ShapeCards.Create(shape, shape, 0, 0);
+
+    private static int Coloured(PointSetStats stats)
+    {
+        using var bitmap = Draw(PointPicture.Create(stats, 96, 64)!, 96, 64);
+        var pixels = new byte[96 * 64 * 4];
+        unsafe { fixed (byte* at = pixels) bitmap.CopyPixels(new PixelRect(0, 0, 96, 64), (nint)at, pixels.Length, 96 * 4); }
+        return pixels.Chunk(4).Count(pixel => pixel[3] > 100);
+    }
+
+    private static RenderTargetBitmap Draw(IImage picture, int width, int height)
+    {
+        var image = new Image { Source = picture, Width = width, Height = height, Stretch = Stretch.Uniform };
+        image.Measure(new(width, height));
+        image.Arrange(new(0, 0, width, height));
+        var bitmap = new RenderTargetBitmap(new PixelSize(width, height));
+        bitmap.Render(image);
+        return bitmap;
+    }
+
+    private static void Finish(ReferencePictures pictures)
+    {
+        var until = DateTime.UtcNow.AddSeconds(60);
+        while (!pictures.Work.IsCompleted && DateTime.UtcNow < until) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(2); }
+        Require(pictures.Work.IsCompletedSuccessfully, "The pictures did not come: " + pictures.Work.Exception);
+    }
+
+    private static void Work()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var texture = graph.CreateNode(new("ProceduralTexture"), 0, 0);
+        var model = graph.CreateNode(new("ProceduralModel"), 0, 300);
+        var draw = graph.CreateNode(new("ProceduralMaterial"), 400, 0);
+        Require(graph.TryConnectNodes(texture, draw, out var problem, sourcePortId: "value", targetPortId: "texture0"), problem ?? "The texture must connect.");
+        using var pictures = new ReferencePictures();
+        var changes = 0;
+        pictures.Changed += () => changes++;
+        ReferencedResource[] Seen() { var snapshot = graph.CreateSnapshot(); return [.. ReferencedResources.Of(snapshot, snapshot).Values.SelectMany(item => item)]; }
+        IImage? Of(GraphNodeViewModel node) => pictures.Get(Seen().First(item => item.Source!.Id == node.Id))?.Picture;
+        Require(pictures.Get(Seen()[0]) is null, "Nothing is drawn before it is asked for.");
+        pictures.Ask(Seen().Concat(Seen()));
+        Finish(pictures);
+        Require(pictures.Evaluated == 3 && changes == 3, $"Each source is drawn once for all cards: {pictures.Evaluated}, {changes}.");
+        var before = (Of(texture), Of(model), Of(draw));
+        Require(before is ({ }, { }, { }), "Texture, model and material have a picture.");
+        graph.MoveNode(graph.GetNode(model.Id), 50, 350);
+        pictures.Ask(Seen());
+        Finish(pictures);
+        Require(pictures.Evaluated == 3 && changes == 3, "Moving a card draws nothing.");
+        graph.ApplyProceduralRecipe(graph.GetNode(model.Id), new ProceduralRecipe { Shape = 8, Size = [1, 3, 1] });
+        Require(ReferenceEquals(Of(model), before.Item2), "The old picture stays until the new one is there.");
+        pictures.Ask(Seen());
+        Finish(pictures);
+        Require(pictures.Evaluated == 4 && !ReferenceEquals(Of(model), before.Item2) && ReferenceEquals(Of(texture), before.Item1), "An edit draws its own picture again, and only that.");
+        // An edited texture changes the material that reads it.
+        graph.ApplyProceduralRecipe(graph.GetNode(texture.Id), new() { Operations = [ProceduralResourceSchema.CreatePixel(6, 0)], OutputRegister = 1 });
+        pictures.Ask(Seen());
+        Finish(pictures);
+        Require(!ReferenceEquals(Of(texture), before.Item1) && !ReferenceEquals(Of(draw), before.Item3), "The material follows the texture that is wired to it.");
+        // Points: made by the part that the Attribute Graph uses too.
+        var shape = Node("ProceduralModel", Text(ShapeCards.NameParameter, "Ball"));
+        var points = new ReferencedResource(ReferencedKind.Points, "Ball", shape);
+        var until = DateTime.UtcNow.AddSeconds(30);
+        while (pictures.Get(points) is null && DateTime.UtcNow < until) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(5); }
+        Require(pictures.Get(points) is { Picture: { } dots } && ReferenceEquals(pictures.Get(points)!.Picture, dots), "Points are one picture until they change.");
+        foreach (var kind in new[] { ReferencedKind.NotFound, ReferencedKind.Unfinished, ReferencedKind.WhilePlaying })
+            Require(pictures.Get(new(kind, "Nobody")) is { Picture: null, Problem: { Length: > 0 } text } && !text.Contains("Reference.", StringComparison.Ordinal), $"{kind} is said in words.");
+        // More sources than are kept: the oldest go, those in view stay.
+        var many = Enumerable.Range(0, ReferencePictures.MaximumKept + 10).Select(_ => new ReferencedResource(ReferencedKind.Procedural, "Box", Node("ProceduralModel"))).ToArray();
+        pictures.Ask(many);
+        Finish(pictures);
+        pictures.Ask(many.TakeLast(5).Append(new(ReferencedKind.Procedural, "Box", Node("ProceduralModel"))));
+        Finish(pictures);
+        Require(many.TakeLast(5).All(item => pictures.Get(item) is { Picture: not null }) && many.Count(item => pictures.Get(item) is not null) <= ReferencePictures.MaximumKept,
+            "The pictures kept for later have a limit.");
+        pictures.Dispose();
+        pictures.Ask(many);
+        Require(pictures.Work.IsCompleted, "A closed graph draws nothing.");
+    }
+
+    private static void Setting()
+    {
+        var path = Path.Combine(AppDataDirectory.Root, "reference-pictures", Guid.NewGuid().ToString("N") + ".json");
+        var settings = new NodePictureSettingsService(path);
+        Require(settings.IsOpen("PointSetSample", true) && !settings.IsOpen("CpuParticle", false), "A kind starts as its card wants it.");
+        settings.SetOpen("PointSetSample", false);
+        settings.OpaqueSingleValues = false;
+        var again = new NodePictureSettingsService(path);
+        Require(!again.IsOpen("PointSetSample", true) && !again.OpaqueSingleValues && again.IsOpen("PointSetInfo", true), "Folding is kept for each kind, beside the other setting.");
+    }
+
+    // The pictures of the samples side by side, to look at.
+    private static void Sheet(string output)
+    {
+        using var pictures = new ReferencePictures();
+        var resources = AllOfSamples().Select(item => item.Resource).Where(item => item.Source is not null && item.Kind is ReferencedKind.Points or ReferencedKind.Procedural)
+            .DistinctBy(item => item.Source!.Id).ToArray();
+        var panel = new WrapPanel { Width = 1400, Background = new SolidColorBrush(Color.FromRgb(34, 38, 50)) };
+        foreach (var kind in resources.GroupBy(item => item.Kind).SelectMany(group => group.Take(ReferencePictures.MaximumKept / 2)).Chunk(32))
+        {
+            pictures.Ask(kind);
+            Finish(pictures);
+            var until = DateTime.UtcNow.AddSeconds(30);
+            while (kind.Any(item => pictures.Get(item) is null) && DateTime.UtcNow < until) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(5); }
+            foreach (var item in kind)
+            {
+                var shown = pictures.Get(item);
+                panel.Children.Add(new StackPanel
+                {
+                    Width = 108, Height = 128, Margin = new(4), Children =
+                    {
+                        new Border { Height = 96, Background = PointPicture.Background, Child = shown?.Picture is { } picture
+                            ? new Image { Source = picture, Stretch = Stretch.None } : new TextBlock { Text = shown?.Problem ?? "?", FontSize = 9, TextWrapping = TextWrapping.Wrap, Foreground = Brushes.White } },
+                        new TextBlock { Text = item.Name, FontSize = 10, Foreground = Brushes.White, TextTrimming = TextTrimming.CharacterEllipsis }
+                    }
+                });
+            }
+        }
+        panel.Measure(new(1400, double.PositiveInfinity));
+        panel.Arrange(new(panel.DesiredSize));
+        using var bitmap = new RenderTargetBitmap(new PixelSize(1400, (int)Math.Ceiling(panel.DesiredSize.Height)));
+        bitmap.Render(panel);
+        Directory.CreateDirectory(output);
+        bitmap.Save(Path.Combine(output, "reference-pictures.png"), PngBitmapEncoderOptions.Default);
+    }
+}

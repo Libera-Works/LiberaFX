@@ -307,6 +307,13 @@ internal static class Program
             LiberaFx.Tests.PictureNodeTests.Run(args.Length > 1 ? args[1] : null);
             return;
         }
+        // #363; with a folder it also saves the pictures of the samples there.
+        if (args is ["--reference-pictures"] or ["--reference-pictures", _])
+        {
+            InitializeIsolatedUi();
+            ReferencePictureTests.Run(args.Length > 1 ? args[1] : null);
+            return;
+        }
         if (args is ["--noise-card"] or ["--noise-card", _])
         {
             InitializeIsolatedUi();

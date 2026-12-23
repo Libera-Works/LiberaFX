@@ -20,7 +20,6 @@ namespace LiberaFx.Views.Graph;
 /// </summary>
 internal sealed class CardGraphPictures
 {
-    private const int Size = 96;
     private GraphWorkspaceViewModel? _graph;
     private CancellationTokenSource? _work;
     private bool _queued;
@@ -97,54 +96,41 @@ internal sealed class CardGraphPictures
         }
         var work = _work = new CancellationTokenSource();
         var token = work.Token;
-        ProceduralTexturePreviewFrame?[]? textures = null;
-        var textureKey = "";
+        (IReadOnlyList<ProceduralTexturePreviewFrame?>, string)? textures = null;
         foreach (var node in graph.Nodes.Where(node => node.HasPicture && !node.HasFramePicture).ToArray())
         {
             var id = node.Id;
             var known = _drawn.TryGetValue(node, out var drawn) ? drawn.Key : null;
-            string key;
-            ProceduralTexturePreviewFrame? frame = null;
-            ProceduralMeshPreviewFrame? mesh = null;
+            ResultPicture.Drawing drawing;
             var problem = "";
             var single = false;
             try
             {
-                (key, frame, mesh, single) = await Task.Run<(string, ProceduralTexturePreviewFrame?, ProceduralMeshPreviewFrame?, bool)>(() =>
+                (drawing, single) = await Task.Run(() =>
                 {
                     var shown = ProceduralGraph.IsResult(node.BaseDefinition.Kind) ? source.Owner : ProceduralGraph.Showing(source.Owner, id);
-                    if (ProceduralGraph.IsModel(shown.Kind))
-                    {
-                        var plan = ProceduralMeshPreview.Key(shown);
-                        return (plan, null, plan == known ? null : ProceduralMeshPreview.Render(shown, 0, token), false);
-                    }
-                    if (textures is null)
-                    {
-                        textures = source.Textures.Select(texture => texture is null ? null : ProceduralTexturePreview.Render(texture, 0, token, asInput: true)).ToArray();
-                        textureKey = string.Join('|', source.Textures.Select(texture => texture is null ? "" : ProceduralTexturePreview.PictureKey(texture)));
-                    }
                     // The Result is a colour, whatever is wired to it.
-                    var one = !ProceduralGraph.IsResult(node.BaseDefinition.Kind) && SingleValueRule.Shows(ProceduralResourceSchema.ReadEffective(shown));
-                    var program = ProceduralTexturePreview.PictureKey(shown) + (one ? "|1|" : "|4|") + textureKey;
-                    return (program, program == known ? null : ProceduralTexturePreview.Render(shown, 0, token, Size, textures, partial: true), null, one);
+                    var one = !ProceduralGraph.IsModel(shown.Kind) && !ProceduralGraph.IsResult(node.BaseDefinition.Kind) &&
+                        SingleValueRule.Shows(ProceduralResourceSchema.ReadEffective(shown));
+                    return (ResultPicture.Draw(shown, () => textures ??= ResultPicture.Textures(source.Textures, token), known, token, one ? "1" : "4"), one);
                 }, token);
             }
             catch (OperationCanceledException) { return; } // a newer edit draws
-            catch (Exception error) when (error is IOException or InvalidDataException or InvalidOperationException or
-                ArgumentException or DllNotFoundException or EntryPointNotFoundException or BadImageFormatException)
+            catch (Exception error) when (ResultPicture.IsProblem(error))
             {
-                key = "!" + error.Message;
+                drawing = new("!" + error.Message, null, null);
                 problem = error.Message;
             }
             if (token.IsCancellationRequested) return;
-            if (key == known) continue;
-            var picture = frame is not null ? Bitmap(frame) : mesh is not null ? Bitmap(mesh) : null;
+            if (drawing.Key == known) continue;
+            var frame = drawing.Frame;
+            var picture = ResultPicture.ToBitmap(drawing);
             // A picture of values around 0 is opaque already.
-            var opaque = single && frame is { ValueRange: null } ? Bitmap(OpaqueValue(frame)) : null;
+            var opaque = single && frame is { ValueRange: null } ? ProceduralPictureFile.ToBitmap(OpaqueValue(frame)) : null;
             node.SetPicture(picture, problem, frame?.ValueRange, opaque);
             drawn.Picture?.Dispose();
             drawn.Opaque?.Dispose();
-            _drawn[node] = (key, picture, opaque);
+            _drawn[node] = (drawing.Key, picture, opaque);
         }
     }
 
@@ -178,23 +164,10 @@ internal sealed class CardGraphPictures
             catch (Exception error) when (error is IOException or InvalidDataException or DllNotFoundException or EntryPointNotFoundException or BadImageFormatException) { problem = error.Message; }
             // A newer edit draws it.
             if (_graph is not { } graph || !graph.Nodes.Contains(node) || !ReferenceEquals(node.Parameters, parameters)) continue;
-            var picture = mesh is null ? null : Bitmap(mesh);
+            var picture = mesh is null ? null : ResultPicture.ToBitmap(mesh);
             node.SetPicture(picture, problem.Length > 0 || mesh is not null ? problem : LiberaFx.Services.Settings.LocalizationService.Shared.Get("VertexAnimation.Choose"));
             if (_drawn.TryGetValue(node, out var old)) old.Picture?.Dispose();
             _drawn[node] = (key, picture, null);
         }
     }
-
-    private static Bitmap Bitmap(ProceduralMeshPreviewFrame mesh)
-    {
-        var view = new ProceduralMeshPreviewView { ShowAxis = false };
-        view.Show(mesh);
-        view.Measure(new(Size, Size));
-        view.Arrange(new(0, 0, Size, Size));
-        var bitmap = new RenderTargetBitmap(new PixelSize(Size, Size));
-        bitmap.Render(view);
-        return bitmap;
-    }
-
-    internal static Bitmap Bitmap(ProceduralTexturePreviewFrame frame) => ProceduralPictureFile.ToBitmap(frame);
 }

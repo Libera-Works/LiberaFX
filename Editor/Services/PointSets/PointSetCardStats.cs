@@ -12,6 +12,10 @@ public sealed record PointSetStats(int Points, int Primitives, bool Lines, float
 {
     /// <summary>Why a card has no points yet: a sentence for the author.</summary>
     public string? Error { get; init; }
+    /// <summary>#363: a shape with a few points, such as a box, is not seen from its dots: its edges, as pairs of points of the sample.</summary>
+    public IReadOnlyList<(int From, int To)> Edges { get; init; } = [];
+    /// <summary>The sample is one line, from its first point to its last. Lines alone may be many that do not touch.</summary>
+    public bool IsPath { get; init; }
 }
 
 // The Attribute Graph's card flow asks for stats while it draws: a Procedural Model is evaluated (at time 0) and a
@@ -20,13 +24,21 @@ public sealed record PointSetStats(int Points, int Primitives, bool Lines, float
 // Results are cached by node and parameters; Changed fires when one arrives (on a worker thread).
 public static class PointSetCardStats
 {
-    public const int MaxSample = 256;
+    public const int MaxSample = 256, MaxWithEdges = 64;
     private static readonly ConcurrentDictionary<string, PointSetStats?> Cache = new(StringComparer.Ordinal);
     private static readonly ConcurrentDictionary<string, byte> Pending = new(StringComparer.Ordinal);
 
     public static event Action? Changed;
 
     static PointSetCardStats() => EngineMeshPreviews.Changed += _ => Changed?.Invoke();
+
+    /// <summary>True when the answer is known: null then means that the points cannot be made here.</summary>
+    public static bool TryGet(GraphNodeSnapshot source, out PointSetStats? stats)
+    {
+        var known = !PointSetTable.IsEngineMeshKind(source.Kind.Value) && (Key(source) is not { } key || Cache.ContainsKey(key));
+        stats = Get(source);
+        return known || stats is not null;
+    }
 
     // The stats of a source node, or null while they are being computed, when the engine has not sent its mesh, or
     // for sources that only the game fills (Engine Spline, External Points, Particle and Topology Points).
@@ -39,18 +51,13 @@ public static class PointSetCardStats
                 ? new PointSetStats(preview.PointCount, preview.TriangleCount, false, Thin(preview.Vertices, 18), FromEngine: true)
                 : null;
         }
-        var procedural = ProceduralResourceSchema.Name(source.Kind) == "ProceduralModel";
-        var spline = source.Kind.Value == PointSetTable.ProceduralSplineKind;
-        var baked = BakedPointSources.Find(source.Kind.Value);
-        if (!procedural && !spline && baked is null) return null;
-        // The points of a file are megabytes of text; the settings beside them name the file they came from.
-        var key = source.Id.ToString("N") + JsonSerializer.Serialize(source.Parameters?.Where(parameter => parameter.Type != NodeParameter.BakedDataType)) + (procedural ? JsonSerializer.Serialize(source.ChildGraph) : "");
+        if (Key(source) is not { } key) return null;
         if (Cache.TryGetValue(key, out var known)) return known;
         if (Pending.TryAdd(key, 0))
             _ = Task.Run(() =>
             {
                 PointSetStats? stats = null;
-                try { stats = baked is not null ? Baked(source, baked) : spline ? Curve(source, ProceduralSplineKnots.Read(source, source.Name)) : Model(source); }
+                try { stats = BakedPointSources.Find(source.Kind.Value) is { } baked ? Baked(source, baked) : IsSpline(source) ? Curve(source, ProceduralSplineKnots.Read(source, source.Name)) : Model(source); }
                 catch (Exception exception) when (exception is InvalidDataException or ArgumentException or InvalidOperationException or
                     DllNotFoundException or EntryPointNotFoundException or OperationCanceledException) { }
                 if (Cache.Count > 512) Cache.Clear();
@@ -61,11 +68,49 @@ public static class PointSetCardStats
         return null;
     }
 
+    private static bool IsSpline(GraphNodeSnapshot source) => source.Kind.Value == PointSetTable.ProceduralSplineKind;
+
+    // Null for a source that has no points before the effect runs. The points of a file are megabytes of text; the settings beside
+    // them name the file they came from.
+    private static string? Key(GraphNodeSnapshot source)
+    {
+        var procedural = ProceduralResourceSchema.Name(source.Kind) == "ProceduralModel";
+        return procedural || IsSpline(source) || BakedPointSources.Find(source.Kind.Value) is not null
+            ? source.Id.ToString("N") + JsonSerializer.Serialize(source.Parameters?.Where(parameter => parameter.Type != NodeParameter.BakedDataType)) +
+                (procedural ? JsonSerializer.Serialize(source.ChildGraph) : "") : null;
+    }
+
     private static PointSetStats Model(GraphNodeSnapshot source)
     {
         using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         var frame = ProceduralMeshPreview.Render(source, 0, cancellation.Token);
-        return new PointSetStats(frame.Vertices.Length / 18, frame.Indices.Length / 3, false, Thin(frame.Vertices, 18), Ability: ShapeAbilities.Of(frame.Positions, frame.Indices));
+        return new PointSetStats(frame.Vertices.Length / 18, frame.Indices.Length / 3, false, Thin(frame.Vertices, 18), Ability: ShapeAbilities.Of(frame.Positions, frame.Indices))
+        {
+            Edges = frame.Vertices.Length / 18 <= MaxWithEdges ? EdgesOf(frame.Positions, frame.Indices) : []
+        };
+    }
+
+    // The sides of the faces, without those inside a flat face. Faces have points of their own, so points count by their place.
+    internal static IReadOnlyList<(int From, int To)> EdgesOf(float[] positions, int[] indices)
+    {
+        System.Numerics.Vector3 At(int point) => new(positions[point * 3], positions[point * 3 + 1], positions[point * 3 + 2]);
+        var places = new Dictionary<System.Numerics.Vector3, int>();
+        var place = Enumerable.Range(0, positions.Length / 3).Select(point => places.TryAdd(At(point), point) ? point : places[At(point)]).ToArray();
+        var sides = new Dictionary<(int, int), List<System.Numerics.Vector3>>();
+        for (var face = 0; face + 2 < indices.Length; face += 3)
+        {
+            int[] corners = [place[indices[face]], place[indices[face + 1]], place[indices[face + 2]]];
+            var normal = System.Numerics.Vector3.Cross(At(corners[1]) - At(corners[0]), At(corners[2]) - At(corners[0]));
+            if (normal.LengthSquared() == 0) continue;
+            for (var corner = 0; corner < 3; corner++)
+            {
+                var (one, other) = (corners[corner], corners[(corner + 1) % 3]);
+                var side = one < other ? (one, other) : (other, one);
+                if (!sides.TryGetValue(side, out var normals)) sides[side] = normals = [];
+                normals.Add(System.Numerics.Vector3.Normalize(normal));
+            }
+        }
+        return [.. sides.Where(side => side.Value.Count == 1 || side.Value.Any(normal => System.Numerics.Vector3.Dot(normal, side.Value[0]) < .999f)).Select(side => side.Key)];
     }
 
     private static PointSetStats Baked(GraphNodeSnapshot source, IBakedPointSource card)
@@ -91,18 +136,18 @@ public static class PointSetCardStats
                 var sample = table.Sample(segment, step);
                 points.AddRange([sample[0], sample[1], sample[2]]);
             }
-        return new PointSetStats(table.KnotCount, table.SegmentCount, true, Thin([.. points], 3), Ability: ShapeAbility.Lines);
+        return new PointSetStats(table.KnotCount, table.SegmentCount, true, Thin([.. points], 3, ends: true), Ability: ShapeAbility.Lines) { IsPath = true };
     }
 
-    // Up to MaxSample positions taken evenly from vertices of `stride` floats (position first).
-    private static float[] Thin(float[] vertices, int stride)
+    // Up to MaxSample positions taken evenly from vertices of `stride` floats (position first); a line keeps its last one (ends).
+    private static float[] Thin(float[] vertices, int stride, bool ends = false)
     {
         var count = vertices.Length / stride;
         var take = Math.Min(count, MaxSample);
         var sample = new float[take * 3];
         for (var i = 0; i < take; i++)
         {
-            var point = take == count ? i : (int)((long)i * count / take);
+            var point = take == count ? i : (int)(ends ? (long)i * (count - 1) / (take - 1) : (long)i * count / take);
             for (var lane = 0; lane < 3; lane++) sample[i * 3 + lane] = vertices[point * stride + lane];
         }
         return sample;

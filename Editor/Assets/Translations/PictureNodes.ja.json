@@ -1,4 +1,8 @@
 {
+  "PictureNodes.Reference.NoPoints": "ここでは点を作れません。",
+  "PictureNodes.Reference.NotFound": "見つかりません",
+  "PictureNodes.Reference.Unfinished": "元がまだありません",
+  "PictureNodes.Reference.WhilePlaying": "実行時に決まります",
   "PictureNodes.NoiseKind": "ノイズの種類",
   "PictureNodes.Noise.White": "ホワイト",
   "PictureNodes.Noise.Value": "バリュー",

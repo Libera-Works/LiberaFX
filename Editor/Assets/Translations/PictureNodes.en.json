@@ -1,4 +1,8 @@
 {
+  "PictureNodes.Reference.NoPoints": "The points cannot be made here.",
+  "PictureNodes.Reference.NotFound": "Not found",
+  "PictureNodes.Reference.Unfinished": "No source yet",
+  "PictureNodes.Reference.WhilePlaying": "Known while playing",
   "PictureNodes.NoiseKind": "Noise kind",
   "PictureNodes.Noise.White": "White",
   "PictureNodes.Noise.Value": "Value",
