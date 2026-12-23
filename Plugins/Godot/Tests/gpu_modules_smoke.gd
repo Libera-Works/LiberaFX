@@ -5,7 +5,7 @@ const GpuParticles := preload("res://gpu_particles.generated.gd")
 # #175 box 5 GPU standard modules in Godot, same expectations as Unreal's Libera.Runtime.GpuModules and Unity's
 # LiberaGpuModulesVerification: the GpuStandardModules sample runs the same module stack (Initialize Particle, Point
 # Attraction Force, Limit Velocity, Velocity / Color / Size over Life) on a CPU row (standard CPU modules) and a GPU row
-# (the same groups in kernels) 2 m in front of it. Every setting is deterministic, so each GPU particle, moved back by the row
+# (the same groups in kernels) 2 m in front of it; the size of both rows swings with a Wave (#207). Every setting is deterministic, so each GPU particle, moved back by the row
 # offset, must match a CPU particle's position, color and size.
 # Fixtures: LiberaFx.Tests --gpu-modules-fixtures <dir>; copy gpu-modules.lfxp and gpu-modules.txt next to this
 # script. Requires LIBERAFX_GODOT_TEST_HOOKS.

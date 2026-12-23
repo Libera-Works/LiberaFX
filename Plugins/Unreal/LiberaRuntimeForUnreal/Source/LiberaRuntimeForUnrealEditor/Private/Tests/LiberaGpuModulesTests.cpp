@@ -20,7 +20,7 @@
 // #175 box 5 GPU standard modules in a real Unreal world, same expectations as Godot's gpu_modules_smoke and Unity's
 // LiberaGpuModulesVerification: the GpuStandardModules sample runs the same module stack (Initialize Particle, Point
 // Attraction Force, Limit Velocity, Velocity / Color / Size over Life) on a CPU row (standard CPU modules) and a GPU
-// row (the same groups in kernels) offset along Z. Every setting is deterministic, so after 60 ticks each GPU particle, moved
+// row (the same groups in kernels) offset along Z; the size of both rows swings with a Wave (#207). Every setting is deterministic, so after 60 ticks each GPU particle, moved
 // back by the offset, matches a CPU particle's position, color and size.
 // Fixtures: `LiberaFx.Tests --gpu-modules-fixtures <dir>`, passed as -LiberaGpuModulesFixtures=<dir>.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuModulesTest, "Libera.Runtime.GpuModules",

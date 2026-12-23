@@ -23,7 +23,7 @@ Until #360 a kernel could not have a group, so a second library held each module
 
 - .NET `--gpu-modules`: each module in a kernel against the same module in the Update of a CPU particle, with its numbers and with other settings; Inherit
   Velocity with an emitter that moved; the sample `GpuStandardModules` compiles and its CPU row runs.
-- Engines (`--gpu-modules-fixtures`): the sample, with Sphere, Box and Torus Location added at Spawn (`GpuModulesForEngines`), runs one stack of modules on a CPU row and a GPU row, 2 m apart in Z: Initialize Particle (random Life 2–3 s, Size
+- Engines (`--gpu-modules-fixtures`): the sample, with Sphere, Box and Torus Location added at Spawn and a Wave on the size (`GpuModulesForEngines`), runs one stack of modules on a CPU row and a GPU row, 2 m apart in Z: Initialize Particle (random Life 2–3 s, Size
   Random 0.3, rotation ±45°), Point Attraction Force, Limit Velocity, the position step, Velocity over Life, Color over Life (fades), Size over Life and Rotation
   over Life. After 60 frames each GPU particle, moved back by the row offset, matches the nearest CPU particle. Tolerances: 2e-3 m, 2e-3 color, 1e-3 size.
   - Unreal `Libera.Runtime.GpuModules`

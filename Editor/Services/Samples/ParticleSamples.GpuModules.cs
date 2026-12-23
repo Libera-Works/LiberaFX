@@ -82,7 +82,9 @@ public static partial class ParticleSamples
         update.Write("Velocity", velocity);
         update.Write("Position", update.Module("drift", CpuParticleModuleLibrary.VelocityOverLifeId, DriftSettings, ("Position", moved), ("Delta", delta))("Position"));
         update.Write("Color", update.Module("color", CpuParticleModuleLibrary.ColorOverLifeId, ColorSettings)("Color"));
-        update.Write("Size", update.Module("size", CpuParticleModuleLibrary.SizeOverLifeId, SizeSettings)("Size"));
+        var size = update.Module("size", CpuParticleModuleLibrary.SizeOverLifeId, SizeSettings)("Size");
+        if (engines) size = update.Node(new() { Id = "swing", Op = GpuOp.Mul, Type = GpuType.Float2, Inputs = [size, update.Module("wave", CpuParticleModuleLibrary.WaveId, WaveSettings)("Value")] });
+        update.Write("Size", size);
         update.Write("Rotation", update.Module("turn", CpuParticleModuleLibrary.RotationOverLifeId, TurnSettings)("Rotation"));
         return (GpuSamples.CreateEmitter(GpuModulesCount) with
         {
@@ -109,7 +111,10 @@ public static partial class ParticleSamples
         ("torus", CpuParticleModuleLibrary.TorusLocationId, [("Major Radius", .5), ("Minor Radius", .1), ("Inner Ratio", .25)]),
     ];
 
-    /// <summary>What the engine tests play: the sample with the Location modules at Spawn too.</summary>
+    // Time has no wire, so the swing also shows that a kernel and a CPU particle have the same time of the effect.
+    private static readonly (string, object)[] WaveSettings = [("Frequency", 1.3), ("Amplitude", .25), ("Offset", 1d)];
+
+    /// <summary>What the engine tests play: the sample with the Location modules at Spawn too, and a Wave (#207) on the size of both rows.</summary>
     public static GraphSnapshot GpuModulesForEngines() => Services.Project.SnapshotLayout.ArrangeAll(SampleOwnerWiring.Wire(GpuModules(engines: true), GpuStandardModules));
 
     private static GraphSnapshot GpuModules(bool engines = false)
@@ -196,7 +201,16 @@ public static partial class ParticleSamples
         update.Wire(drift.Node.Id, updated, "position", drift.Out("Position"));
         update.Wire(motion, updated, "velocity", "velocity");
         update.Wire(colour.Node.Id, updated, "color", colour.Out("Color"));
-        update.Wire(size.Node.Id, updated, "size", size.Out("Size"));
+        if (engines)
+        {
+            var swing = update.Module(CpuParticleModuleLibrary.WaveId, null, WaveSettings);
+            var (both, scaled) = (update.Add("ScalarToVector2", "Both sides"), update.Add("MultiplyVector2", "Size × Wave"));
+            update.Wire(swing.Node.Id, both, "a", swing.Out("Value"));
+            update.Wire(size.Node.Id, scaled, "a", size.Out("Size"));
+            update.Wire(both, scaled, "b");
+            update.Wire(scaled, updated, "size");
+        }
+        else update.Wire(size.Node.Id, updated, "size", size.Out("Size"));
         update.Wire(turn.Node.Id, updated, "rotation", turn.Out("Rotation"));
 
         var particle = new Builder();
