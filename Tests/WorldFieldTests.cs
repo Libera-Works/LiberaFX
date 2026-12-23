@@ -388,6 +388,13 @@ internal static partial class WorldFieldTests
         File.WriteAllBytes(Path.Combine(directory, "fluid-fields.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(fluids))));
         File.WriteAllLines(Path.Combine(directory, "fluid-field.txt"),
             [$"fluids fluid-fields.lfxp {fluids.Nodes.Single(node => node.Name == "Leaf").Id:D}"]);
+        // #377: fluids of a placed effect, and GPU particles that read a placed effect's Field: name, file, Crystal, Outside, GPU Particle.
+        var placedFluid = PlacedFluidFixture();
+        File.WriteAllBytes(Path.Combine(directory, "fluid-field-placed.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(placedFluid))));
+        File.WriteAllText(Path.Combine(directory, "fluid-field-placed.txt"), "placed fluid-field-placed.lfxp " +
+            string.Join(' ', new[] { placedFluid.Nodes.Single(node => node.Name == "Crystal").Id, placedFluid.Nodes.Single(node => node.Name == "Outside").Id,
+                placedFluid.Nodes.Where(EffectNodeSchema.IsEffect).SelectMany(node => node.ChildGraph!.Nodes).Single(inner => inner.Kind.Value == "GpuParticle").Id }
+                .Select(id => id.ToString("D"))) + Environment.NewLine);
         // #191 (Libera.Runtime.Spawnable.Fluid3DLargeWorldField, fluid_3d_world_field_smoke): a Fluid 3D pulled by a
         // World Field frame of over 4096 words.
         File.WriteAllBytes(Path.Combine(directory, "fluid-world-large.lfxp"),
@@ -422,7 +429,7 @@ internal static partial class WorldFieldTests
     }
 
     // A GPU-only effect tagged Ki.Spark: four GPU particles that stay at the effect origin.
-    private static GraphSnapshot GpuKi(string lifetime = "100")
+    private static GraphSnapshot GpuKi(string lifetime = "100", string update = "@Velocity = float3(0, 0, 0);")
     {
         var spawn = GpuDsl.Compile($"""
             @Position = float3(0, 0, 0);
@@ -431,12 +438,12 @@ internal static partial class WorldFieldTests
             @Size = float2(1, 1);
             @Color = float4(1, 1, 1, 1);
             """, "spawn", KernelStage.Spawn);
-        var update = GpuDsl.Compile("@Velocity = float3(0, 0, 0);", "update", KernelStage.Update);
+        var kernel = GpuDsl.Compile(update, "update", KernelStage.Update);
         var state = new GpuEditorState();
         state = state with
         {
             ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white"),
-            Program = state.Program with { Capacity = 4, InitialBurst = 4, SpawnRate = 0, Kernels = [spawn, update] }
+            Program = state.Program with { Capacity = 4, InitialBurst = 4, SpawnRate = 0, Kernels = [spawn, kernel] }
         };
         var definition = Definition("GpuParticle");
         var id = Guid.NewGuid();

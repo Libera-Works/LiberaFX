@@ -66,6 +66,54 @@ internal static partial class WorldFieldTests
     internal static IEnumerable<Guid> PlacedGpuSystems(GraphSnapshot fixture) => fixture.Nodes.Where(EffectNodeSchema.IsEffect)
         .Select(node => node.ChildGraph!.Nodes.Single(inner => inner.Kind.Value == "GpuParticle").Id);
 
+    /// <summary>For the engines: what the fixture above leaves open. A placed effect 50 m away has a Fluid 2D and a Fluid 3D, and the
+    /// parent's Outside, a particle inside both, counts the fluids of other effects there: 2 only if the engine names the
+    /// scope of both and hands over where they stand. Another placed effect, 2 m from the parent's Crystal, has GPU particles that step
+    /// 1 m aside when they read that they are inside Zone, a Field of their own effect; the parent's Field of that name does not reach
+    /// them. So the Crystal finds them 3 m away only if the GPU reads the Fields of the placed effect. The tag is not that of the fixture
+    /// above: the engines play both in one world.</summary>
+    internal static GraphSnapshot PlacedFluidFixture()
+    {
+        var fluids = FluidFieldFixture();
+        var leaf = fluids.Nodes.Single(node => node.Name == "Leaf").Id;
+        // Without an Owner Matrix a fluid stays at the world origin, placed or not.
+        fluids = LiberaFx.Services.Samples.SampleOwnerWiring.Wire(fluids with { Nodes = [.. fluids.Nodes.Where(node => node.Id != leaf)], Connections = [.. fluids.Connections.Where(edge => edge.TargetNodeId != leaf)] }, "placed-fluids").Alike();
+        var zone = Kind("WorldFieldPublishAttractor", "Zone", ("radius", 1.5), ("strength", 1d));
+        var walker = GpuKi(update: """
+            @Position = float3(worldField("Zone:inside", float3(0, 0, 0)), 0, 0);
+            @Velocity = float3(0, 0, 0);
+            """);
+        walker = walker with { Nodes = [.. walker.Nodes.Select(node => GraphLayers.IsLayer(node.Kind) ? node with { Parameters = GraphLayers.WithTags(node.Parameters, ["Walker.Spark"]) } : node)] };
+        walker = OwnerPlaced(WithField(walker, zone)).Alike();
+        var near = WithFlag(Field("WorldFieldCollectParticles", "Ki", ["Walker"], ("radius", 4.5d)), excludeSelf: true);
+        var wet = WithFlag(Field("WorldFieldCollectFluids", "Wet", ["Libera.Ink", "Libera.Smoke"]), excludeSelf: true);
+        var graph = EffectNodePlayTests.Parent(Asset(fluids), [[50, 0, 0]]);
+        var second = EffectNodePlayTests.Parent(Asset(walker), [[2, 0, 0]]);
+        var own = second.Nodes.Single(node => node.Kind.Value == "OnStart").Id;
+        var each = second.Nodes.Single(node => node.Kind.Value == "Sequence").Id;
+        graph = graph with
+        {
+            Nodes = [.. graph.Nodes, .. second.Nodes.Where(node => node.Id != own), Staying(Crystal()).Nodes.Single(node => node.Name == "Crystal")],
+            Connections = [.. graph.Connections, .. second.Connections.Where(edge => edge.SourceNodeId != own),
+                new(graph.Nodes.Single(node => node.Kind.Value == "Sequence").Id, each, "signal", "then_1")]
+        };
+        // The parent's Zone is small and stands at the Crystal: the placed particles are not in it.
+        graph = WithField(WithField(WithField(graph, near), wet), Kind("WorldFieldPublishAttractor", "Zone", ("radius", .5), ("strength", 1d)));
+        graph = Staying(Reader("Outside", graph, "Wet", ("influence", null), ("inside", null), ("velocity", "x"), ("count", null)));
+        return graph with { Nodes = [.. graph.Nodes.Select(node => node.Name == "Outside" ? Moved(node) : node)], AutoDestroyWhenIdle = false };
+
+        // Reader puts its first particle at (1, 0, 0), as the product of (1, 1, 1) and (1, 0, 0): here a sum. Both fluids
+        // are 1 m wide; the flat one has its middle at the effect and is 1/64 m thick, the other has a corner there: (0.25, 0.25, 0.004) is in both.
+        static GraphNodeSnapshot Moved(GraphNodeSnapshot node) => node with
+        {
+            ChildGraph = node.ChildGraph is not { } child ? null : child with
+            {
+                Nodes = [.. child.Nodes.Select(inner => inner.Kind.Value != "MultiplyVector3" ? Moved(inner)
+                    : Node("AddVector3", Parameter("b", "vector3", new[] { 49.25, -.75, -.996 })) with { Id = inner.Id })]
+            }
+        };
+    }
+
     /// <summary>#377: what a placed effect's GPU particles and fluids give to Fields is that effect's, when the engine says so.
     /// The test plays the engine: it hands points and grids over.</summary>
     private static void PlacedGpuSources()
@@ -156,6 +204,25 @@ internal static partial class WorldFieldTests
             Require(played!.Events.Count(item => item.Kind == 1) == 3 && played.Events.Count(item => item.Kind is 2 or 3) >= 2,
                 $"Two flashes start and end, got {string.Join(", ", played.Events.Select(item => (item.Kind, item.Time)))}.");
         }
+
+        // The second fixture (fluid-field-placed.txt): both fluids are another effect's for the parent only with their scope.
+        foreach (var scoped in new[] { true, false })
+        {
+            var seen = Values(PlacedFluidFixture(), "Outside", steps: 20, first: session =>
+            {
+                var scopes = Scopes(session);
+                Require(scopes.Count == 2, $"Two placed effects, got {scopes.Count}.");
+                foreach (var (source, tag) in new[] { (1u, "Libera.Ink"), (2u, "Libera.Smoke") })
+                {
+                    session.SetFluidFieldSource(source, [tag], [46, -4, -4], [8, 8, 8], [1, 0, 0, .5f]);
+                    if (scoped) Require(session.SetFieldSourceScope(Source.Fluid, source, scopes[0].Container, scopes[0].Instance) == 0, "The fluid has a scope.");
+                }
+            }).Single()[0];
+            Require(seen[3] == (scoped ? 2 : 0), $"Outside counts the placed fluids (scoped {scoped}), got {string.Join(", ", seen)}.");
+        }
+        // Where Zone stands for a reader of the placed effect; the GPU reads the same table.
+        var zones = SpawnableGroupPackage.Compile(PlacedFluidFixture());
+        Require(zones.Templates.Count(template => template.OwnFields) == 2, "Both placed effects have Fields of their own.");
 
         GraphSnapshot Both(string kind, params (string, double)[] numbers)
         {

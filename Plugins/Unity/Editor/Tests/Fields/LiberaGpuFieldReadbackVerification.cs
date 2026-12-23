@@ -49,12 +49,16 @@ namespace LiberaFx.Unity.Editor
                 var placed = File.ReadAllText(Path.Combine(directory, "gpu-field-placed.txt")).Trim().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
                 Require(placed.Length == 6, "gpu-field-placed.txt names the fixture.");
                 placedCrystal = placed[2];
-                lines = new[] { lines[0], lines[1], placed[0] + " " + placed[1] + " " + placed[3] };
+                // The fourth has two placed effects, one with fluids and one whose GPU particles read its Field: name, file, Crystal, Outside, GPU Particle.
+                var fluids = File.ReadAllText(Path.Combine(directory, "fluid-field-placed.txt")).Trim().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                Require(fluids.Length == 5, "fluid-field-placed.txt names the fixture.");
+                (farCrystal, outside) = (fluids[2], fluids[3]);
+                lines = new[] { lines[0], lines[1], placed[0] + " " + placed[1] + " " + placed[3], fluids[0] + " " + fluids[1] + " " + fluids[4] };
                 var camera = new GameObject("GPU Field camera").AddComponent<Camera>();
                 camera.transform.position = new Vector3(1, 0, -10);
                 camera.tag = "MainCamera";
-                effects = new LiberaFxEffect[3];
-                for (var i = 0; i < 3; ++i)
+                effects = new LiberaFxEffect[4];
+                for (var i = 0; i < 4; ++i)
                 {
                     var parts = lines[i].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
                     Require(parts.Length == 3, "Fixture line has name, file and node.");
@@ -64,7 +68,7 @@ namespace LiberaFx.Unity.Editor
                     if (i == 0) crystalSystem = parts[2];
                     else
                     {
-                        Set(bindings, "gpuPrograms", (i == 1 ? new[] { parts[2] } : placed.Skip(3)).Select(id =>
+                        Set(bindings, "gpuPrograms", (i == 2 ? placed.Skip(3) : new[] { parts[2] }).Select(id =>
                             new LiberaFxUnityGpuProgramBinding { nodeId = id, spawnRate = 1, sizeScale = 1 }).ToArray());
                     }
                     var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
@@ -97,7 +101,7 @@ namespace LiberaFx.Unity.Editor
                 var frames = Time.frameCount - startFrame;
                 if (effects[0].InspectCpuParticleCount(nodeId, out var count) == NativeResult.Ok && count > 0 &&
                     effects[0].InspectCpuParticle(nodeId, 0, out var particle) == NativeResult.Ok && particle.ColorA >= 1 &&
-                    (seenFrames < 0 ? seenFrames = frames : seenFrames) >= 0 && PlacedSettled(out var seen))
+                    (seenFrames < 0 ? seenFrames = frames : seenFrames) >= 0 && PlacedSettled(out var seen) && FluidsSettled())
                 {
                     EditorApplication.update -= Check;
                     var report = $"Crystal Ki ({particle.ColorR:F6}, {particle.ColorG:F6}, {particle.ColorB:F6}, {particle.ColorA:F6}) after {seenFrames} frames, the placed effect from outside {seen}\n";
@@ -117,7 +121,8 @@ namespace LiberaFx.Unity.Editor
                 }
                 var waited = EditorApplication.timeSinceStartup - startRealtime;
                 Require(waited < LimitSeconds, $"No readback brought the GPU particles to the Crystal within {waited:F0} s ({frames} frames, {count} Crystal particles alive), or the placed effect's " +
-                    "GPU points and Particle Field are not its own (count 1 at 2 m expected): " + placedSeen);
+                    "GPU points and Particle Field are not its own (count 1 at 2 m expected): " + placedSeen +
+                    ", or placed GPU particles do not read their own effect's Field (count 1 at 3 m expected), or placed fluids are not their effect's (count 2 expected): " + fluidsSeen);
             }
             catch (Exception error)
             {
@@ -139,6 +144,25 @@ namespace LiberaFx.Unity.Editor
                 effects[2].InspectCpuParticle(id, 0, out var particle) != NativeResult.Ok) return false;
             seen = placedSeen = $"count {particle.ColorA:F3} at {particle.ColorB:F4}";
             return particle.ColorA == 1 && Math.Abs(particle.ColorB - 2) < 0.01;
+        }
+
+        static string farCrystal, outside, fluidsSeen = "nothing read";
+
+        // Placed GPU particles that find themselves in Zone, a Field of their own effect, step 1 m aside: the Crystal finds them 3 m away.
+        // Outside, a particle of the parent, stands in both fluids of an effect that is placed 50 m away.
+        static bool FluidsSettled()
+        {
+            if (!Read(farCrystal, out var near) || !Read(outside, out var wet)) return false;
+            fluidsSeen = $"count {near.ColorA:F3} at {near.ColorB:F4}, fluids {wet.ColorA:F3}";
+            return near.ColorA == 1 && Math.Abs(near.ColorB - 3) < 0.01 && wet.ColorA == 2;
+
+            static bool Read(string system, out NativeCpuParticleSnapshot particle)
+            {
+                particle = default;
+                var id = new NativeSignal(system).Id;
+                return effects[3].InspectCpuParticleCount(id, out var count) == NativeResult.Ok && count > 0 &&
+                    effects[3].InspectCpuParticle(id, 0, out particle) == NativeResult.Ok;
+            }
         }
 
         static LiberaGpuParticleRuntime grown;

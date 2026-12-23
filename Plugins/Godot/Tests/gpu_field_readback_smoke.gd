@@ -72,6 +72,8 @@ func run() -> void:
 		return
 	if not await placed_effect():
 		return
+	if not await placed_fluids():
+		return
 	print("PASS: Godot GPU particles reach the World Field through asynchronous readback like Unreal")
 	quit(0)
 
@@ -101,6 +103,34 @@ func placed_effect() -> bool:
 	print("OBS: placed effect seen from outside ", values.slice(4, 8))
 	return check(values.size() >= 10 and values[7] == 1 and absf(values[6] - 2) < 0.01,
 			"The placed effect's GPU points and Particle Field are its own: count 1 at 2 m, got " + str(values.slice(4, 8)))
+
+
+# #377: Outside, a particle of the parent, counts the two fluids of an effect placed 50 m away. The GPU particles of an effect
+# placed 2 m from the Crystal read Zone, a Field of their own effect, and step 1 m aside: the Crystal finds them 3 m away.
+func placed_fluids() -> bool:
+	var parts := FileAccess.get_file_as_string("res://fluid-field-placed.txt").strip_edges().split(" ", false)
+	if not check(parts.size() == 5, "One fixture with placed fluids"):
+		return false
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
+	holder.add_child(player)
+	if not check(player._play_package(FileAccess.get_file_as_bytes("res://" + parts[1])) == 0, "Play the placed fluids: " + player.get_gpu_error()):
+		return false
+	var crystal := PackedFloat64Array()
+	var outside := PackedFloat64Array()
+	for step in 180:
+		await process_frame
+		crystal = player.call("_test_read_cpu_particles", parts[2])
+		outside = player.call("_test_read_cpu_particles", parts[3])
+		if crystal.size() >= 10 and outside.size() >= 10 and crystal[7] == 1 and absf(crystal[6] - 3) < 0.01 and outside[7] == 2:
+			break
+	if not check(player.get_gpu_error() == "", "No GPU error in the placed fluids: " + player.get_gpu_error()):
+		return false
+	print("OBS: placed GPU reader seen from the Crystal ", crystal.slice(4, 8), ", placed fluids from Outside ", outside.slice(4, 8))
+	return check(crystal.size() >= 10 and crystal[7] == 1 and absf(crystal[6] - 3) < 0.01,
+			"Placed GPU particles read their own effect's Zone: count 1 at 3 m, got " + str(crystal.slice(4, 8))) and check(
+			outside.size() >= 10 and outside[7] == 2, "A placed effect's fluids are its own and stand where it is: count 2, got " + str(outside.slice(4, 8)))
 
 
 func check(condition: bool, message: String) -> bool:

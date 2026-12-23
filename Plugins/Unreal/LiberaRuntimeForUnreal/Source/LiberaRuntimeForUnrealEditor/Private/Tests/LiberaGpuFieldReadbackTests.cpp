@@ -51,14 +51,22 @@ bool FLiberaGpuFieldReadbackTest::RunTest(const FString &)
         return false;
     }
     lines.Add(placed[0]);
-    FGuid crystalSystem, placedCrystal;
-    ULiberaSpawnableAsset *packages[3] = {};
-    for (auto i = 0; i < 3; ++i)
+    // The fourth has two placed effects, one with fluids and one whose GPU particles read its Field: name, file, Crystal, Outside, GPU Particle.
+    if (!TestTrue(TEXT("Read fluid-field-placed.txt"), FFileHelper::LoadFileToStringArray(placed, *FPaths::Combine(directory, TEXT("fluid-field-placed.txt")))) ||
+        !TestTrue(TEXT("One fixture with placed fluids"), placed.Num() > 0))
+    {
+        return false;
+    }
+    lines.Add(placed[0]);
+    const int32 partCounts[4] = {3, 3, 6, 5};
+    FGuid crystalSystem, placedCrystal, farCrystal, outside;
+    ULiberaSpawnableAsset *packages[4] = {};
+    for (auto i = 0; i < 4; ++i)
     {
         TArray<FString> parts;
         lines[i].ParseIntoArrayWS(parts);
         TArray<uint8> bytes;
-        if (!TestEqual(TEXT("Fixture line has name, file and system"), parts.Num(), i == 2 ? 6 : 3) ||
+        if (!TestEqual(TEXT("Fixture line has name, file and system"), parts.Num(), partCounts[i]) ||
             !TestTrue(TEXT("Read package"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, parts[1]))))
         {
             return false;
@@ -68,6 +76,11 @@ bool FLiberaGpuFieldReadbackTest::RunTest(const FString &)
             return false;
         }
         if (i == 2 && !TestTrue(TEXT("Placed Crystal id parses"), FGuid::Parse(parts[2], placedCrystal)))
+        {
+            return false;
+        }
+        if (i == 3 && (!TestTrue(TEXT("Crystal of the placed fluids parses"), FGuid::Parse(parts[2], farCrystal)) ||
+                       !TestTrue(TEXT("Outside parses"), FGuid::Parse(parts[3], outside))))
         {
             return false;
         }
@@ -113,8 +126,8 @@ bool FLiberaGpuFieldReadbackTest::RunTest(const FString &)
     auto *alphaMaterial = DuplicateObject<UMaterial>(material, GetTransientPackage());
     alphaMaterial->BlendMode = BLEND_Translucent;
     alphaMaterial->PostEditChange();
-    ULiberaSpawnableComponent *effects[3] = {};
-    for (auto i = 0; i < 3; ++i)
+    ULiberaSpawnableComponent *effects[4] = {};
+    for (auto i = 0; i < 4; ++i)
     {
         auto *actor = world->SpawnActor<AActor>();
         auto *root = NewObject<USceneComponent>(actor);
@@ -162,9 +175,9 @@ bool FLiberaGpuFieldReadbackTest::RunTest(const FString &)
         out = FVector4(r, g, b, a);
         return true;
     };
-    auto seenAt = -1, placedAt = -1;
-    FVector4 value, placedValue;
-    for (auto step = 0; step < 60 && (seenAt < 0 || placedAt < 0); ++step)
+    auto seenAt = -1, placedAt = -1, readAt = -1, fluidsAt = -1;
+    FVector4 value, placedValue, readValue, fluidsValue;
+    for (auto step = 0; step < 120 && (seenAt < 0 || placedAt < 0 || readAt < 0 || fluidsAt < 0); ++step)
     {
         for (auto *effect : effects)
         {
@@ -176,6 +189,8 @@ bool FLiberaGpuFieldReadbackTest::RunTest(const FString &)
         LiberaTestFrame::EndAndWaitForGpu();
         if (seenAt < 0 && ki(effects[0], crystalSystem, value) && value.W >= 1) seenAt = step;
         if (placedAt < 0 && ki(effects[2], placedCrystal, placedValue) && placedValue.W == 1 && FMath::Abs(placedValue.Z - 2) < 0.01) placedAt = step;
+        if (readAt < 0 && ki(effects[3], farCrystal, readValue) && readValue.W == 1 && FMath::Abs(readValue.Z - 3) < 0.01) readAt = step;
+        if (fluidsAt < 0 && ki(effects[3], outside, fluidsValue) && fluidsValue.W == 2) fluidsAt = step;
     }
     for (auto *effect : effects)
     {
@@ -194,6 +209,11 @@ bool FLiberaGpuFieldReadbackTest::RunTest(const FString &)
     // the placed Particle Field over them (its box at the placed effect) blows the Mote beside them away: 1 particle, 2 away, stays.
     AddInfo(FString::Printf(TEXT("Placed effect from outside %s after %d steps"), *placedValue.ToString(), placedAt));
     TestTrue(TEXT("The placed effect's GPU points and Particle Field are its own (count 1 at 2)"), placedAt >= 0);
+    // Placed GPU particles that find themselves in Zone, a Field of their own effect, step 1 m aside: the Crystal finds them 3 away, not 2.
+    AddInfo(FString::Printf(TEXT("Placed GPU reader %s after %d steps, placed fluids %s after %d steps"), *readValue.ToString(), readAt,
+                            *fluidsValue.ToString(), fluidsAt));
+    TestTrue(TEXT("Placed GPU particles read the Field of their own effect (count 1 at 3)"), readAt >= 0);
+    TestTrue(TEXT("The fluids of a placed effect are its own and stand where it is (count 2)"), fluidsAt >= 0);
     return true;
 }
 #endif

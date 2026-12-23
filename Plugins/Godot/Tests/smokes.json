@@ -2425,6 +2425,14 @@
         {
           "from": "wf/gpu-field-placed.lfxp",
           "to": "gpu-field-placed.lfxp"
+        },
+        {
+          "from": "wf/fluid-field-placed.txt",
+          "to": "fluid-field-placed.txt"
+        },
+        {
+          "from": "wf/fluid-field-placed.lfxp",
+          "to": "fluid-field-placed.lfxp"
         }
       ],
       "repoFiles": [],
