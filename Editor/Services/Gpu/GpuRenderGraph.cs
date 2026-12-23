@@ -58,6 +58,19 @@ public static partial class GpuRenderGraph
     /// <summary>A GPU particle renderer drawn per particle (a flow step); not the GPU Ribbon Renderer, which draws a topology.</summary>
     public static bool IsRenderer(GraphNodeKind kind) => GraphNodeDefinition.Find(kind)?.RendererTarget == "Gpu" && !RibbonRendererSchema.Is(kind);
 
+    /// <summary>#302: a GPU renderer card of a project. It is none of the render step's own types, so nothing turns it into one.</summary>
+    public static bool IsProjectRenderer(GraphNodeKind kind) =>
+        IsRenderer(kind) && kind != SpriteRendererKind && kind != ModelRendererKind && kind != MetaballRendererKind && kind != DecalRendererKind;
+
+    /// <summary>#302: GPU particles have no way to a project's drawing code; its card must not be drawn as another kind.</summary>
+    public static void RejectProjectRenderers(GraphSnapshot? child, Guid particle)
+    {
+        if (child?.Nodes.FirstOrDefault(node => IsProjectRenderer(node.Kind)) is not { } renderer) return;
+        throw new InvalidDataException($"GPU renderer '{GraphNodeDefinition.Find(renderer.Kind)!.QualifiedName}' (node {renderer.Id:D} of GPU Particle " +
+            $"{particle:D}) is not supported by this compiler: a project's renderers do not draw GPU particles. " +
+            "Replace it with a GPU Sprite Renderer, GPU Model Renderer, GPU Metaball Renderer or GPU Decal Renderer.");
+    }
+
     public static string? FlowId(GraphNodeSnapshot node) =>
         node.Parameters?.FirstOrDefault(p => p.Id == FlowIdParameter) is { Value.ValueKind: JsonValueKind.String } parameter
             ? parameter.Value.GetString() : null;
@@ -74,7 +87,7 @@ public static partial class GpuRenderGraph
     /// <summary>
     /// Keeps one renderer node per sprite flow step: missing renderers get the default Render
     /// Graph, renderers of removed steps are deleted, and existing Render Graphs are preserved.
-    /// A renderer whose type changed (Sprite / Model) is retargeted with its graph. Render Particle Custom nodes follow
+    /// A renderer whose type changed (Sprite / Model) is retargeted with its graph; a project's card stays as it is (#302). Render Particle Custom nodes follow
     /// their attribute's type, and its name when <paramref name="before"/> has the state before a rename.
     /// </summary>
     public static GraphSnapshot Synchronize(GraphSnapshot? child, GpuEditorState state, Guid owner, GpuEditorState? before = null)
@@ -95,7 +108,7 @@ public static partial class GpuRenderGraph
                 removed.Add(node.Id);
                 continue;
             }
-            if (IsRenderer(node.Kind) && RendererKind(state, FlowId(node)!) is var kind && kind != node.Kind)
+            if (IsRenderer(node.Kind) && !IsProjectRenderer(node.Kind) && RendererKind(state, FlowId(node)!) is var kind && kind != node.Kind)
             {
                 var target = GraphNodeDefinition.Find(kind)!;
                 var previous = GraphNodeDefinition.Find(node.Kind)!;

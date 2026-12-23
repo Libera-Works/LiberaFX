@@ -853,6 +853,7 @@ public static class GpuProgramDeliveryService
     {
         // A GPU Particle built in code (samples, tools) gets the default Render Graph for any sprite
         // step without a renderer node, exactly as the editor creates it.
+        GpuRenderGraph.RejectProjectRenderers(child, nodeId);
         child = GpuRenderGraph.Synchronize(child, state, nodeId);
         var rendererBindings = state.Program.Flow.Where(f => f.Kind == FlowKind.RenderSprite).Select(f =>
         {

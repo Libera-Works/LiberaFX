@@ -153,6 +153,8 @@ namespace LiberaFx.Unity
             var renderer = new NativeGpuRendererInfo { structSize = (uint)sizeof(NativeGpuRendererInfo) };
             NativeDescriptions.Require(NativeDescriptions.libera_gpu_payload_renderer(payload.Handle, index, rendererIndex, ref renderer),
                 "libera_gpu_payload_renderer");
+            if (renderer.kind > NativeDescriptions.RendererDecal) // #302: never drawn as another kind
+                throw new NotSupportedException("Unknown GPU renderer kind " + renderer.kind + ".");
             IsModel = renderer.kind == NativeDescriptions.RendererModel;
             IsMetaball = renderer.kind == NativeDescriptions.RendererMetaball;
             IsDecal = renderer.kind == NativeDescriptions.RendererDecal;

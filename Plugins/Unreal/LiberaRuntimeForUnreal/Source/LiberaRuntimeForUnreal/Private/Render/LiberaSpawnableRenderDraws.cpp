@@ -158,7 +158,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
         const auto ok = item.kind == draw::Kind::Metaball ? ReadCpuMetaball(item, definition, particles)
             : item.kind == draw::Kind::Decal ? ReadCpuDecal(item, particles)
             : item.kind == draw::Kind::Model ? ReadCpuModel(item, definition, particles)
-            : ReadCpuSprite(item, definition, particles);
+            : item.kind == draw::Kind::Sprite ? ReadCpuSprite(item, definition, particles)
+            : Fail(FString::Printf(TEXT("Unknown renderer kind %u."), static_cast<uint32>(item.kind))); // #302: never another kind
         if (!ok) return false;
         particles.ViewDependent = item.viewDependent;
         definition.CpuParticles.Add(MoveTemp(particles));

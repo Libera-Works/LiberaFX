@@ -17,9 +17,9 @@ FString Utf8Text(const std::string& text)
 }
 
 // A renderer binding as its RenderSprite flow step: the Render Graph and its contract slots (Core's slot order).
-FLiberaGpuFlowStep RenderStep(const lbgpu::Renderer& renderer)
+// False for a renderer kind this plugin does not know (#302): it must not draw as another kind.
+bool RenderStep(const lbgpu::Renderer& renderer, FLiberaGpuFlowStep& step)
 {
-    auto step = FLiberaGpuFlowStep{};
     step.Kind = TEXT("RenderSprite");
     step.Id = Utf8Text(renderer.flowId);
     step.Index = INDEX_NONE;
@@ -68,12 +68,14 @@ FLiberaGpuFlowStep RenderStep(const lbgpu::Renderer& renderer)
         step.MetaballVoxelSize = static_cast<float>(renderer.metaball.voxelSize);
         step.MetaballMaxGridResolution = static_cast<int32>(renderer.metaball.maxGridResolution);
         break;
-    default:
+    case lbgpu::RendererKind::Sprite:
         step.RenderRightSlot = slots[1];
         step.RenderUpSlot = slots[2];
         step.RenderSizeSlot = slots[3];
         step.RenderColorSlot = slots[4];
         break;
+    default:
+        return false;
     }
     if (renderer.spriteAnimation)
     {
@@ -82,7 +84,7 @@ FLiberaGpuFlowStep RenderStep(const lbgpu::Renderer& renderer)
         step.SpriteValues.Reserve(static_cast<int32>(renderer.spriteAnimation->values.size()));
         for (const auto value : renderer.spriteAnimation->values) step.SpriteValues.Add(static_cast<float>(value));
     }
-    return step;
+    return true;
 }
 
 FLiberaGpuTopologyDraw TopologyDraw(const lbgpu::TopologyDraw& source)
@@ -251,7 +253,12 @@ bool ULiberaGpuEffectAsset::ImportProgram(const liberafx::gpu_payload::Program& 
         newKernels.Add(MoveTemp(packet));
         newFlow.Add(MoveTemp(step));
     }
-    for (const auto& renderer : program.renderers) newFlow.Add(RenderStep(renderer));
+    for (const auto& renderer : program.renderers)
+    {
+        if (RenderStep(renderer, newFlow.AddDefaulted_GetRef())) continue;
+        error = FString::Printf(TEXT("Unknown GPU renderer kind %u."), static_cast<uint32>(renderer.kind));
+        return false;
+    }
     // Resources in slot order: engine textures resolve here; generated ones bind to their producer at spawn.
     auto newTextures = TArray<FLiberaGpuTextureBinding>{};
     for (const auto& resource : program.resources)

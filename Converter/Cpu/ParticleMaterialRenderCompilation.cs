@@ -177,6 +177,7 @@ internal static class ParticleMaterialRenderCompilation
             foreach (var flow in state.Program.Flow.Where(f => f.Kind == LiberaFx.Converter.Gpu.FlowKind.RenderSprite))
             {
                 // #181: the links and the Procedural Material live on this renderer's card and its own Material pin.
+                GpuRenderGraph.RejectProjectRenderers(node.ChildGraph, node.Id);
                 var child = GpuRenderGraph.Synchronize(node.ChildGraph, state, node.Id);
                 var renderer = GpuRenderGraph.Renderer(child, flow.Id);
                 if (renderer is null) continue;

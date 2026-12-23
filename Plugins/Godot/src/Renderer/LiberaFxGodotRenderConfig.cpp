@@ -152,6 +152,12 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
             particle.sort.levels = {levels, described.target.levels};
         }
         // Debug draws are preview-only and described only on request: Godot playbacks keep none.
+        else if (described.kind != draw::Kind::DebugText && described.kind != draw::Kind::DebugModel)
+        {
+            godot::UtilityFunctions::push_error("LiberaFX render configuration: unknown renderer kind ",
+                static_cast<std::int64_t>(described.kind)); // #302: never left out without a word
+            return Result::UnsupportedBinary;
+        }
         if (result != Result::Ok) {
             return result;
         }

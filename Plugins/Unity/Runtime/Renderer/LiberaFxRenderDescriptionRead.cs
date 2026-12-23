@@ -158,7 +158,9 @@ namespace LiberaFx.Unity
                         break;
                     case NativeDescriptions.DrawDecal: particles.Add(ResolveCpuDecal(description, draw, own)); break;
                     case NativeDescriptions.DrawRibbon: nodes.Add(RibbonNode(description, draw, own, bytes)); break;
-                    default: nodes.Add(DebugNode(description, draw)); break;
+                    case NativeDescriptions.DrawDebugText:
+                    case NativeDescriptions.DrawDebugModel: nodes.Add(DebugNode(description, draw)); break;
+                    default: throw new NotSupportedException("Unknown renderer kind " + draw.info.kind + "."); // #302: never drawn as another kind
                 }
             }
             cpuParticles = particles.ToArray();

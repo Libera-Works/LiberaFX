@@ -227,7 +227,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuRenderer(const liberafx::gpu_pay
                 return Fail(TEXT("A GPU sprite's Procedural Material reads an attribute too far back in its particle; use fewer named attributes."));
         }
         break;
-    default:
+    case lbgpu::RendererKind::Model:
         // #181: a Procedural Model of the scope, drawn with its Procedural Material or white (Core checked the pair).
         if (renderer.proceduralModel)
         {
@@ -242,6 +242,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuRenderer(const liberafx::gpu_pay
             return renderer.model ? false : Fail(TEXT("A GPU model renderer has no model."));
         CheckInstancedUsage(entry.Draw, TEXT("model")); // #285: not drawn without the instanced usage
         break;
+    default: // #302: never drawn as another kind
+        return Fail(FString::Printf(TEXT("Unknown GPU renderer kind %u."), static_cast<uint32>(renderer.kind)));
     }
     definition.GpuModels.Add(MoveTemp(entry));
     return true;

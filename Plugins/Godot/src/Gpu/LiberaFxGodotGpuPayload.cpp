@@ -170,6 +170,10 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
             c.breakStretch, c.idOffset, c.prevOffset, c.restOffset, c.invMassOffset, c.linkOffset, c.restScaleOffset,
             c.tensionOffset, c.collideRadius, c.collideFriction, {c.shapes.begin(), c.shapes.begin() + c.shapeCount * 8}};
     }
+    if (renderer.kind != payload::RendererKind::Sprite && renderer.kind != payload::RendererKind::Model &&
+        renderer.kind != payload::RendererKind::Metaball && renderer.kind != payload::RendererKind::Decal)
+        return fail(error, "Unknown GPU renderer kind " + String::num_int64(static_cast<std::int64_t>(renderer.kind)),
+            Result::UnsupportedBinary); // #302: never drawn as another kind
     out.model = renderer.kind == payload::RendererKind::Model;
     out.metaball = renderer.kind == payload::RendererKind::Metaball;
     out.decal = renderer.kind == payload::RendererKind::Decal;

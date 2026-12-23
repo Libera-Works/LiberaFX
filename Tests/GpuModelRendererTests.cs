@@ -139,6 +139,62 @@ public static class GpuModelRendererTests
             Connections = [new(graph.Nodes[1].Id, gpuWithMaterial.Id, pin, "value"), new(pixels.Id, gpuWithMaterial.Id, materialPin, "value"),
                 new(texture.Id, pixels.Id, "texture0", "value")]
         }, "A GPU Engine Model with a Procedural Material was packaged.");
+        ProjectRenderer();
         Console.WriteLine("GPU Model Renderer tests passed.");
+    }
+
+    /// <summary>
+    /// #302: a GPU renderer card of a project is refused by name; it was turned into the render step's own type (a Sprite)
+    /// without a word. Neither the editor nor the converter changes the card.
+    /// </summary>
+    private static void ProjectRenderer()
+    {
+        var particle = GraphNodeDefinition.Find(GpuParticleEditorService.Kind)!;
+        var gpu = RenderGraphSchema.WithDefault(new GraphNodeSnapshot(Guid.NewGuid(), particle.Kind, particle.Name, 80, 80,
+            particle.PortType, particle.PortCategory)); // a Sprite step
+        gpu = gpu with { ChildGraph = GpuRenderGraph.Synchronize(gpu.ChildGraph, GpuParticleEditorService.ReadState(gpu), gpu.Id) };
+        SpawnableGroupPackage.Compile(new GraphSnapshot([gpu], []) { AutoDestroyWhenIdle = false });
+        var typeId = Guid.NewGuid();
+        var directory = Path.Combine(Path.GetTempPath(), "liberafx-gpu-renderer-test-" + typeId.ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, "renderer.json"), JsonSerializer.Serialize(new
+            {
+                schemaVersion = 1, typeId, @namespace = "LiberaFxTests", kind = "FutureGpuRenderer" + typeId.ToString("N"),
+                name = "Future GPU Renderer", group = "Rendering", rendererTarget = "Gpu", portType = "Float", portCategory = "Parameter",
+                inputPorts = new[] { new { id = RendererInputs.MaterialPort, name = "Material", portType = "Material", category = "Parameter" } },
+                outputPorts = Array.Empty<object>(),
+                parameters = new[] { new { id = GpuRenderGraph.FlowIdParameter, name = "Flow", type = "string", defaultValue = "" } },
+                renderGraph = new
+                {
+                    outputs = new object[]
+                    {
+                        new { id = "position", name = "Position", portType = "FloatX3", space = "Position", @default = new { particle = "position" } }
+                    }
+                }
+            }));
+            var definitions = GraphNodeDefinition.LoadDirectory(directory, out var warnings);
+            Require(warnings.Count == 0 && definitions.Count == 1, "The project's GPU renderer registers: " + string.Join(", ", warnings));
+            var definition = definitions[0];
+            var original = gpu.ChildGraph!.Nodes.Single(node => GpuRenderGraph.IsRenderer(node.Kind));
+            var card = original with { Kind = definition.Kind, Name = definition.Name, ChildGraph = RenderGraphSchema.CreateDefault(definition.Kind) };
+            var project = gpu with { ChildGraph = gpu.ChildGraph with { Nodes = [.. gpu.ChildGraph.Nodes.Select(node => node.Id == card.Id ? card : node)] } };
+            var kept = GpuRenderGraph.Synchronize(project.ChildGraph, GpuParticleEditorService.ReadState(project), project.Id);
+            Require(kept.Nodes.Single(node => GpuRenderGraph.IsRenderer(node.Kind)) is var same && same.Id == card.Id && same.Kind == definition.Kind,
+                "The editor keeps a project's GPU renderer card as it is.");
+            try
+            {
+                SpawnableGroupPackage.Compile(new GraphSnapshot([project], []) { AutoDestroyWhenIdle = false });
+            }
+            catch (InvalidDataException error) when (error.Message.Contains(definition.QualifiedName, StringComparison.Ordinal) &&
+                error.Message.Contains(card.Id.ToString("D"), StringComparison.Ordinal) &&
+                error.Message.Contains("Replace", StringComparison.Ordinal)) { return; }
+            throw new InvalidOperationException("A project's GPU renderer was packaged as another kind.");
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 }
