@@ -14,7 +14,7 @@ internal sealed record UsableOperator(NodePackOperator Operator, IReadOnlyDictio
 /// </summary>
 public static class ProjectNodePacks
 {
-    private sealed record State(IReadOnlyCollection<string> Off, IReadOnlySet<(string Pack, string Hash)> Trusted, Lazy<IReadOnlyList<FoundNodePack>> Found)
+    private sealed record State(IReadOnlyCollection<string> Off, IReadOnlySet<(string Pack, string Hash)> Trusted, string? Owner, Lazy<IReadOnlyList<FoundNodePack>> Found)
     {
         // The only place that runs the DLL of a pack.
         public Lazy<IReadOnlyDictionary<string, (NodePackCode? Code, string? Error)>> Codes => field ??= new(() =>
@@ -29,7 +29,10 @@ public static class ProjectNodePacks
         public bool Trusts(NodePackFile pack) => pack.Assembly is { } dll && Trusted.Contains((pack.Id, dll.Hash));
         public string? DllError(string pack) => Codes.Value.GetValueOrDefault(pack).Error;
     }
-    private static State _state = new([], new HashSet<(string, string)>(), new([]));
+    private static State _state = new([], new HashSet<(string, string)>(), null, new([]));
+
+    /// <summary>The owner of the project whose node folder is in use. A renderer card's name starts with it too (#302, ProjectRenderers).</summary>
+    public static string? Owner => Volatile.Read(ref _state).Owner;
 
     /// <summary>The packs found, in the order of their paths.</summary>
     public static IReadOnlyList<FoundNodePack> Found => Volatile.Read(ref _state).Found.Value;
@@ -43,7 +46,7 @@ public static class ProjectNodePacks
     {
         var list = folders.ToArray();
         var before = Volatile.Read(ref _state);
-        var now = new State(off ?? [], trusted ?? new HashSet<(string, string)>(), new(() => Read(list, owner)));
+        var now = new State(off ?? [], trusted ?? new HashSet<(string, string)>(), owner, new(() => Read(list, owner)));
         Volatile.Write(ref _state, now);
         // Not read before: nothing was made with the packs, and they are still not read.
         return before.Found.IsValueCreated && !Contents(before).SequenceEqual(Contents(now));

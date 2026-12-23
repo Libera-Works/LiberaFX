@@ -1,7 +1,7 @@
 # Renderers of a project (#302)
 
-Status: **2026-12-23: R1 of §8 is built, R2 to R6 are not; the choices of §9 are made.** A project can already add a renderer *card* with a JSON file; the converter
-then refuses it. This note takes such a card through the converter and Core to the project's own drawing code.
+Status: **2026-12-23: R1 and R2 of §8 are built, R3 to R6 are not; the choices of §9 are made.** A project adds a renderer *card* with a JSON file.
+This note takes such a card through the converter and Core to the project's own drawing code.
 
 ## 1. Decided by the user (2026-12-23)
 
@@ -51,12 +51,17 @@ A renderer's definition file gets one new field:
 - `renderer` starts with the project's `owner`; `libera` is reserved. Two definitions with one name are both refused. While a
   card uses the owner, the owner stays (`ProjectOwner.RequireUnchanged`).
 - A card without `renderer` still shows in the editor. Converting it is an error that says which field is missing.
+- The owner is checked when an effect is converted, not when the file is read: the same card file then works before the owner is set, and
+  the error says what to do. The converter on the command line needs `--project <project.lfxsettings>`, as for node packs.
+- What makes every conversion fail also stands on the card in the editor (red, with the reason) and in the MCP list of node types
+  (`conversionProblem`). All three ask `ProjectRenderers.Problem`.
 - The output `position` (FloatX3, space Position) is required: sorting and Auto bounds need it (P2).
 - The first version takes only the `material` pin. A value that changes per particle is a Render Graph output, a constant is a
   parameter. Any other input port is a conversion error.
 
 These are conversion errors with the card's name, never silent: a GPU card; a Render Texture target; a Procedural Material
-(P4); particle links on the material.
+(P4); particle links on the material; a Render Graph for the points of a ribbon (`strip`); a parameter whose type is not float, int,
+bool, string, vector, color or enum.
 
 ## 4. The package
 
@@ -158,7 +163,7 @@ Each leaves all three engines working.
 |---|---|---|
 | **R0** | Every row of §2 marked bold, and Godot's silent one, becomes an error that names the kind. No format change; can go at once | .NET: a project's GPU card is refused by name. Engines: see below |
 | **R1** (built) | Core reads `project`; `RendererFrame`; C ABI. All three engines know the kind, leave the draw out, warn and count | ctest: read, broken packages, frame against the decal's numbers; one engine test each with a written package |
-| **R2** | JSON field, converter for CPU and Direct Draw, errors of §3, editor note, MCP | .NET: package content, every error, unchanged bytes for all samples |
+| **R2** (built) | JSON field, converter for CPU and Direct Draw, errors of §3, editor note, MCP | .NET: package content, every error, unchanged bytes for all samples |
 | **R3** | Unreal registration, example module beside `LiberaProjectNodes` | automation: calls, columns, late registration, end, unregistering and destroying inside `draw` |
 | **R4** | Unity registration | the same, plus no garbage per frame |
 | **R5** | Godot registration | the same from GDScript |

@@ -79,11 +79,20 @@ public sealed partial class GraphWorkspaceViewModel
         return string.Join(LocalizationService.Shared.Get("Camera.PerView.ReadsSeparator"), reads);
     }
 
-    /// <summary>#285: the note on the card of a CPU or GPU Decal Renderer that reads the camera, or empty. Not a problem:
-    /// the decal is drawn, but it follows one camera.</summary>
-    internal static string DecalCameraNote(GraphNodeSnapshot renderer) =>
-        LiberaFx.Converter.Cpu.CpuParticleCompilation.DecalCamera(renderer) is var bits and not LiberaFx.Converter.Cpu.ViewDependence.None
-            ? LocalizationService.Shared.Get("Camera.PerView.DecalOneCamera", renderer.Name, CameraReads(bits)) : string.Empty;
+    /// <summary>#302: the project's own renderers of <paramref name="level"/> that cannot be converted; the compile error says the same.</summary>
+    internal static IEnumerable<(Guid NodeId, string Message)> ProjectRendererProblems(GraphSnapshot level)
+    {
+        foreach (var node in level.Nodes)
+            if (GraphNodeDefinition.Find(node.Kind) is { } definition && ProjectRenderers.Is(definition) &&
+                ProjectRenderers.Problem(definition, LiberaFx.Converter.Gpu.ProjectNodePacks.Owner) is { } problem)
+                yield return (node.Id, LocalizationService.Shared.Get("ProjectRenderer.Problem", node.Name, problem));
+    }
+
+    /// <summary>#285: the note on the card of a CPU or GPU Decal Renderer, or a project's own renderer (#302), that reads the camera,
+    /// or empty. Not a problem: it is drawn, but it follows one camera.</summary>
+    internal static string OneCameraNote(GraphNodeSnapshot renderer) =>
+        LiberaFx.Converter.Cpu.CpuParticleCompilation.OneCamera(renderer) is var bits and not LiberaFx.Converter.Cpu.ViewDependence.None
+            ? LocalizationService.Shared.Get(ProjectRenderers.Is(renderer.Kind) ? "Camera.PerView.ProjectOneCamera" : "Camera.PerView.DecalOneCamera", renderer.Name, CameraReads(bits)) : string.Empty;
 
     /// <summary>The notes of the nodes of a graph level: a renderer's own, and on a particle node those of its renderers.</summary>
     internal static IEnumerable<(Guid NodeId, string Note)> CardNotes(GraphSnapshot level)
@@ -91,7 +100,7 @@ public sealed partial class GraphWorkspaceViewModel
         foreach (var node in level.Nodes)
         {
             var notes = string.Join(Environment.NewLine, (node.ChildGraph?.Nodes ?? []).Prepend(node)
-                .Select(DecalCameraNote).Where(note => note.Length != 0));
+                .Select(OneCameraNote).Where(note => note.Length != 0));
             if (notes.Length != 0) yield return (node.Id, notes);
         }
     }

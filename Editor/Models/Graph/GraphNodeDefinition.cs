@@ -507,6 +507,8 @@ public sealed record GraphNodeDefinition(
     /// <summary>#230: other words the node menu finds this node by (node JSON "keywords"), e.g. "Make Transform", "TRS".</summary>
     public IReadOnlyList<string> Keywords { get; init; } = [];
     public string? RendererTarget { get; init; }
+    /// <summary>#302: the name a project's own drawing code registers for this card (node JSON "renderer", ProjectRenderers). Null: not such a card.</summary>
+    public string? Renderer { get; init; }
     /// <summary>
     /// #114: the operator an image node runs for each pixel, by its full name (node JSON "pixelOperator", e.g.
     /// libera.nodes.image/Ring; ProceduralPixelGraph.Operator). Null: not an image node.
@@ -596,6 +598,7 @@ public sealed record GraphNodeDefinition(
         var errors = new List<string>();
         var ids = new HashSet<Guid>();
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var found = new List<GraphNodeDefinition>();
         foreach (var path in Directory.EnumerateFiles(directory, "*.json").OrderBy(path => path, StringComparer.Ordinal))
         {
             try
@@ -603,7 +606,22 @@ public sealed record GraphNodeDefinition(
                 var parsed = new List<GraphNodeDefinition>();
                 using var stream = File.OpenRead(path);
                 AddDefinition(stream, parsed, ids, names);
-                var definition = parsed.Single() with { SourceFile = path };
+                found.Add(parsed.Single() with { SourceFile = path });
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+            {
+                errors.Add($"{Path.GetFileName(path)}: {ex.Message}");
+            }
+        }
+        var renderers = found.Where(item => item.Renderer is not null).ToLookup(item => item.Renderer, StringComparer.Ordinal);
+        foreach (var definition in found)
+        {
+            var path = definition.SourceFile!;
+            try
+            {
+                // #302: the drawing code registers one of them, and nobody could say which.
+                if (definition.Renderer is { } renderer && renderers[renderer].FirstOrDefault(item => item != definition) is { } twin)
+                    throw new InvalidDataException($"The renderer '{renderer}' is also in {Path.GetFileName(twin.SourceFile)}. Each definition needs a name of its own.");
                 lock (RegistryLock)
                 {
                     if (Core.Any(item => item.TypeId == definition.TypeId ||
@@ -913,6 +931,12 @@ public sealed record GraphNodeDefinition(
                 throw new InvalidDataException("Only renderer definitions declare a Render Graph contract.");
             renderGraph = RenderGraphContract.Parse(node.RenderGraph?.Outputs, matrices: node.RendererTarget == "Preview") with { Strip = node.RenderGraph?.Strip == true };
         }
+        if (node.Renderer is not null)
+        {
+            if (node.RendererTarget is not ("Cpu" or "Gpu" or "Both"))
+                throw new InvalidDataException("Only a renderer definition (rendererTarget Cpu, Gpu or Both) names a \"renderer\".");
+            ProjectRenderers.ValidateName(node.Renderer);
+        }
         var cards = new Dictionary<string, RendererCard>(StringComparer.Ordinal);
         foreach (var (context, card) in node.RendererCards ?? [])
         {
@@ -940,6 +964,7 @@ public sealed record GraphNodeDefinition(
             GroupNameKey = node.GroupNameKey,
             Keywords = ParseKeywords(node.Keywords),
             RendererTarget = node.RendererTarget,
+            Renderer = node.Renderer,
             PixelOperator = node.PixelOperator,
             GeometryOperator = node.GeometryOperator,
             IsCalculation = node.Calculation,
@@ -992,6 +1017,7 @@ public sealed record GraphNodeDefinition(
         public string? Group { get; set; }
         public List<string>? Keywords { get; set; }
         public string? RendererTarget { get; set; }
+        public string? Renderer { get; set; }
         public string? PixelOperator { get; set; }
         public string? GeometryOperator { get; set; }
         public bool Calculation { get; set; }

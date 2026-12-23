@@ -298,10 +298,11 @@ public sealed class TeamProfilesService : ObservableObject
             statusKey, name ?? profile.Name);
     }
 
-    /// <summary>What keeps the owner's name as it is: also the node packs of the project, whose ids start with it.</summary>
+    /// <summary>What keeps the owner's name as it is: also the node packs and the renderers (#302) of the project, whose names start with it.</summary>
     public static IReadOnlyList<string> OwnerUsers(TeamProfile profile, ProjectSettings settings) =>
         [.. settings.OwnerUsers, .. settings.Owner is null || !Directory.Exists(profile.NodeDirectory) ? []
-            : Converter.Gpu.ProjectNodePacks.Read([profile.NodeDirectory], settings.Owner).Select(item => item.Pack?.Id).OfType<string>()];
+            : Converter.Gpu.ProjectNodePacks.Read([profile.NodeDirectory], settings.Owner).Select(item => item.Pack?.Id).OfType<string>()
+                .Concat(ProjectRenderers.Names(profile.NodeDirectory, settings.Owner))];
 
     // A bad project file leaves the defaults and reports it; the profile itself still loads.
     private TeamProfile WithSettings(TeamProfile profile)

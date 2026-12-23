@@ -48,6 +48,11 @@ public static partial class CpuParticleCompilation
             foreach (var draw in item.Node.ChildGraph!.Nodes.Where(node => CpuParticleSchema.IsRenderer(node.Kind)))
             {
                 var renderer = GraphNodeDefinition.Find(draw.Kind);
+                if (renderer is not null && ProjectRenderers.Is(renderer))
+                {
+                    if (ProjectRenderers.Problem(renderer, Gpu.ProjectNodePacks.Owner) is { } problem) throw ProjectError(draw, renderer, problem);
+                    continue;
+                }
                 if (renderer is null || (renderer.TypeId != SpriteDrawTypeId && renderer.TypeId != ModelDrawTypeId && renderer.TypeId != MetaballDrawTypeId &&
                                          renderer.TypeId != DecalDrawTypeId))
                 {
@@ -130,6 +135,9 @@ public static partial class CpuParticleCompilation
                     Inputs = decalMaterial.Inputs.Length > 0 ? decalMaterial.Inputs : null
                 };
             }
+            if (GraphNodeDefinition.Find(draw.Kind) is { } own && ProjectRenderers.Is(own))
+                return ProjectDraw(system, draw, own, flat.Connections.Any(e => e.TargetNodeId == system.Id && e.TargetPortId == "drawMatrix"),
+                    RendererMaterial(system, draw, flatNodes, flatIncoming, resources, item.Scope), resources, options);
             if (GraphNodeDefinition.Find(draw.Kind)!.TypeId == ModelDrawTypeId)
             {
                 // A model at each particle: the model description of a model draw, placed by the Render Graph.
@@ -550,6 +558,7 @@ public static partial class CpuParticleCompilation
             CpuParticleModelDescriptor { MaterialNodeId: { } model } item => (item.NodeId, model),
             CpuParticleMetaballDescriptor { MaterialNodeId: { } metaball } item => (item.NodeId, metaball),
             CpuParticleDecalDescriptor { MaterialNodeId: { } decal } item => (item.NodeId, decal),
+            CpuParticleProjectDescriptor { MaterialNodeId: { } own } item => (item.NodeId, own),
             _ => null
         };
         var generated = descriptors.Any(d => EngineMaterialCard(d) is not null)

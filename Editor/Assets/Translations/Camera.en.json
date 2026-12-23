@@ -25,6 +25,7 @@
   "Camera.Port.NewMatrix": "New Matrix",
   "Camera.PerView.NotOnGpu": "'{0}' depends on the camera ({1}), so each camera that draws it evaluates it on the GPU, but it cannot run there: {2}. Remove what reads the camera, or make its Render Graph GPU-ready.",
   "Camera.PerView.DecalOneCamera": "'{0}' reads the camera ({1}). A decal follows one camera: when several cameras draw the effect, all of them show the decal placed for that one.",
+  "Camera.PerView.ProjectOneCamera": "'{0}' reads the camera ({1}). The project's drawing code gets the particles once a frame, made for one camera: when several cameras draw the effect, all of them show what was made for that one.",
   "Camera.PerView.Reads.ViewRows": "Render View",
   "Camera.PerView.Reads.Projection": "Render View projection",
   "Camera.PerView.Reads.Sort": "View Depth / Distance sort",

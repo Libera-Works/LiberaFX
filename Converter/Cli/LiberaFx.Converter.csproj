@@ -76,6 +76,7 @@
     <Compile Include="..\..\Editor\Models\Graph\RendererBounds.cs" Link="Models\RendererBounds.cs" />
     <Compile Include="..\..\Editor\Models\Graph\ParticleSort.cs" Link="Models\ParticleSort.cs" />
     <Compile Include="..\..\Editor\Models\Graph\DecalRenderer.cs" Link="Models\DecalRenderer.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\ProjectRenderers.cs" Link="Models\ProjectRenderers.cs" />
     <Compile Include="..\..\Editor\Models\Graph\RendererParameters.cs" Link="Models\RendererParameters.cs" />
     <Compile Include="..\..\Editor\Models\Graph\RendererInputs.cs" Link="Models\RendererInputs.cs" />
     <Compile Include="..\..\Editor\Models\Graph\DrawOrderEdits.cs" Link="Models\DrawOrderEdits.cs" />

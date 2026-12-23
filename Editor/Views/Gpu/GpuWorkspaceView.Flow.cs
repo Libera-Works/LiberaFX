@@ -169,7 +169,7 @@ public partial class GpuWorkspaceView : UserControl
                 summaryText.Bind(TextBlock.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectMutedForegroundBrush"));
                 panel.Children.Add(summaryText);
                 // #285: a decal that reads the camera follows one camera.
-                if (rendererCard is not null && GraphWorkspaceViewModel.DecalCameraNote(rendererCard) is { Length: > 0 } note)
+                if (rendererCard is not null && GraphWorkspaceViewModel.OneCameraNote(rendererCard) is { Length: > 0 } note)
                 {
                     var noteText = new TextBlock { Name = "CardNote", Text = note, TextWrapping = TextWrapping.Wrap };
                     noteText.Bind(TextBlock.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectMutedForegroundBrush"));

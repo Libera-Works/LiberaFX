@@ -1732,14 +1732,16 @@ Metaball surface meshing of particles on CPU (native mesher) and GPU (compute ma
 
 #### Project renderers (`project-renderers`)
 
-#302: draws of a project's own renderer: the package's draw kind project, Core's frame of living particles for the project's code (RendererFrame, C ABI renderer/Project.h), and what an engine does while nobody registered the renderer (left out, counted, named, one warning).
+#302: draws of a project's own renderer: the card's JSON field and its errors in the converter, the package's draw kind project, Core's frame of living particles for the project's code (RendererFrame, C ABI renderer/Project.h), and what an engine does while nobody registered the renderer (left out, counted, named, one warning).
 
 - Depends on: `spawnable-package`, `limits-and-costs`
 - Used by: nothing
-- Files: `Core/include/liberafx/engine/Renderer/LbRendererFrame.h`, `Core/Source/Renderer/LbRendererFrame.cpp`, `Core/Source/Renderer/LbDrawDescriptionProject.cpp`, `Core/include/liberafx/renderer/Project.h`, `Core/Source/Interop/LbInteropRenderers.cpp`, `Core/tests/Renderer/RendererFrameTests.cpp`, `Core/tests/Interop/InteropRenderersTests.cpp`, `Core/tests/cmake/project-renderers.cmake`, `Tests/ProjectRendererFixture.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealRendererFrame.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealDrawDescriptionProject.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderProject.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaProjectRendererTests.cpp`, `Plugins/Unity/Editor/Tests/Renderer/LiberaProjectRendererVerification.cs`, `Plugins/Godot/Tests/project_renderer_smoke.gd`
+- Files: `Core/include/liberafx/engine/Renderer/LbRendererFrame.h`, `Core/Source/Renderer/LbRendererFrame.cpp`, `Core/Source/Renderer/LbDrawDescriptionProject.cpp`, `Core/include/liberafx/renderer/Project.h`, `Core/Source/Interop/LbInteropRenderers.cpp`, `Core/tests/Renderer/RendererFrameTests.cpp`, `Core/tests/Interop/InteropRenderersTests.cpp`, `Core/tests/cmake/project-renderers.cmake`, `Tests/ProjectRendererFixture.cs`, `Tests/ProjectRendererTests.cs`, `Editor/Models/Graph/ProjectRenderers.cs`, `Converter/Cpu/CpuParticleCompilation.ProjectDraws.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealRendererFrame.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealDrawDescriptionProject.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderProject.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaProjectRendererTests.cpp`, `Plugins/Unity/Editor/Tests/Renderer/LiberaProjectRendererVerification.cs`, `Plugins/Godot/Tests/project_renderer_smoke.gd`
+- Translations: `ProjectRenderer.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
+| Logic | .NET | `--project-renderers` (smoke) |
 | Native | ctest | `liberafx_renderer_frame_tests` (smoke), `liberafx_interop_renderers_tests` |
 | Engine | Unreal | `Libera.Runtime.ProjectRendererMissing` |
 | Engine | Godot | `project_renderer_smoke` |
@@ -2314,6 +2316,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `PreviewAcknowledgement` | `live-preview` |
 | `Procedural` | `procedural-resources` |
 | `Profiler` | `runtime-profiling` |
+| `ProjectRenderer` | `project-renderers` |
 | `QualityLod` | `scalability` |
 | `QuaternionRandom` | `builtin-nodes` |
 | `References` | `engine-resources` |

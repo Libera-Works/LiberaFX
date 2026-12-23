@@ -14,6 +14,8 @@ internal static class RendererParameters
             DrawLevels.RendererParameterId,
             .. RendererBounds.ParameterIds];
 
+    public static bool IsReserved(string id) => Reserved.Contains(id, StringComparer.Ordinal);
+
     public static void Add(List<NodeParameterDefinition> parameters, IReadOnlyDictionary<string, RendererCard> cards)
     {
         foreach (var reserved in Reserved)

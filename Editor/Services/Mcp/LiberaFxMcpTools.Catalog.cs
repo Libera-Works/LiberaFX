@@ -311,7 +311,7 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_list_node_types", ReadOnly = true, OpenWorld = false)]
-    [Description("Browse the active project's authoring types. Returns a sorted summary page by default. Without kinds, lists only the types that can be added to the active graph (its place: Effect Graph, Spawnable, CPU stage, CPU/GPU Render Graph, Custom Topology, ...); set usableHereOnly=false for every type. Each row has usableHere and places (the places where the type is usable, from its node definition). Set summaryOnly=false for descriptions, ports, parameters and explicit conversions. Port arrays are empty when there are no pins; a pin with id=null is the default pin. Use libera_graph_describe_node_ports for effective instance pins. Sequence outputs then_0, then_1, etc. execute in order. Use the returned kind or qualifiedName to create nodes; libera_graph_create_node refuses a type that is not usable in the active graph.")]
+    [Description("Browse the active project's authoring types. Returns a sorted summary page by default. Without kinds, lists only the types that can be added to the active graph (its place: Effect Graph, Spawnable, CPU stage, CPU/GPU Render Graph, Custom Topology, ...); set usableHereOnly=false for every type. Each row has usableHere and places (the places where the type is usable, from its node definition). Set summaryOnly=false for descriptions, ports, parameters and explicit conversions. A project's own renderer card has renderer (the name its drawing code registers in the engine) and, when an effect with it cannot be converted, conversionProblem. Port arrays are empty when there are no pins; a pin with id=null is the default pin. Use libera_graph_describe_node_ports for effective instance pins. Sequence outputs then_0, then_1, etc. execute in order. Use the returned kind or qualifiedName to create nodes; libera_graph_create_node refuses a type that is not usable in the active graph.")]
     public static Task<string> ListNodeTypes(ActiveGraphProvider activeGraph,
         [Description("Optional substring of kind, type name, display name, qualified name, group or enum name.")] string? query = null,
         [Description("Optional exact catalog group (original or localized name).")] string? group = null,
@@ -406,6 +406,13 @@ public sealed partial class LiberaFxMcpTools
         {
             result["enumType"] = $"enum:{enumeration.TypeId:D}";
             result["enumName"] = enumeration.QualifiedName;
+        }
+
+        // #302: a project's own renderer: the name its drawing code registers, and why no effect with the card can be converted.
+        if (ProjectRenderers.Is(definition))
+        {
+            if (summaryOnly && definition.Renderer is { } renderer) result["renderer"] = renderer;
+            if (ProjectRenderers.Problem(definition, LiberaFx.Converter.Gpu.ProjectNodePacks.Owner) is { } problem) result["conversionProblem"] = problem;
         }
 
         if (summaryOnly)

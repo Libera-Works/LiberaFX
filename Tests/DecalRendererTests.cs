@@ -80,7 +80,7 @@ public static class DecalRendererTests
         foreach (var (graph, owner) in new[] { (cpu, direct), (gpu, particle) })
         {
             var renderer = owner.ChildGraph!.Nodes.Single(node => DrawOrder.IsRenderer(node.Kind) || GpuRenderGraph.IsRenderer(node.Kind));
-            Require(CpuParticleCompilation.DecalCamera(renderer) == ViewDependence.ViewRows &&
+            Require(CpuParticleCompilation.OneCamera(renderer) == ViewDependence.ViewRows &&
                 CpuParticleCompilation.CameraProblem(renderer) is null, $"{owner.Name}: a decal that reads the camera is no camera problem.");
             var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
             workspace.InitializeFromSnapshot(graph);

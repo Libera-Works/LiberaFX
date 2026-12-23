@@ -416,6 +416,12 @@ internal static class Program
             LiberaFx.Tests.GpuModuleTests.WriteFixtures(gpuModulesDirectory);
             return;
         }
+        if (args is ["--project-renderers"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.ProjectRendererTests.Run();
+            return;
+        }
         if (args is ["--decal-renderer"])
         {
             InitializeIsolatedUi();

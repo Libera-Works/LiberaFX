@@ -633,9 +633,8 @@ public static partial class CpuParticleCompilationTests
                     {
                         Require(ex.Message.Contains(definition.QualifiedName, StringComparison.Ordinal) &&
                             ex.Message.Contains(unsupportedDraw.Id.ToString("D"), StringComparison.Ordinal) &&
-                            ex.Message.Contains("Replace", StringComparison.Ordinal) &&
-                            ex.Message.Contains("CPU Sprite Renderer", StringComparison.Ordinal),
-                            "The unsupported renderer diagnostic must identify the type, node and replacement: " + ex.Message);
+                            ex.Message.Contains("has no \"renderer\"", StringComparison.Ordinal),
+                            "The diagnostic of a project's renderer without a name must identify the type, the node and the field (#302): " + ex.Message);
                         return;
                     }
                     throw new InvalidOperationException("The unsupported CPU renderer must not compile as a Sprite.");
