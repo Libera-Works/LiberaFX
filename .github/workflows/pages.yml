@@ -2,10 +2,10 @@ name: Documentation
 
 on:
   pull_request:
-    paths: ['docs/site/**', 'docs/images/afterimage-gate-editor.png', 'docs/images/sprite-animation-en.png', 'docs/images/sprite-animation-ja.png', '.github/workflows/pages.yml', 'Tools/Generate-NodeReference.py', 'Tools/Write-NodeAvailability.py', 'Tools/Stage-ReleaseNotes.py', 'Tools/Stage-Documentation.py', 'Tools/Test-RenderedDocumentation.py', 'Tools/Stage-DocumentationVersion.py', 'Editor/Assets/Nodes/**', 'Editor/Assets/Enums/**', 'Editor/Assets/Translations/**', 'Editor/Assets/Modules/manifest.json', 'Editor/Assets/Brand/LiberaFx.ico']
+    paths: ['docs/site/**', 'docs/images/sprite-animation-en.png', 'docs/images/sprite-animation-ja.png', '.github/workflows/pages.yml', 'Tools/Generate-NodeReference.py', 'Tools/Write-NodeAvailability.py', 'Tools/Stage-ReleaseNotes.py', 'Tools/Stage-Documentation.py', 'Tools/Test-RenderedDocumentation.py', 'Tools/Stage-DocumentationVersion.py', 'Editor/Assets/Nodes/**', 'Editor/Assets/Enums/**', 'Editor/Assets/Translations/**', 'Editor/Assets/Modules/manifest.json', 'Editor/Assets/Brand/LiberaFx.ico']
   push:
     branches: [main]
-    paths: ['docs/site/**', 'docs/images/afterimage-gate-editor.png', 'docs/images/sprite-animation-en.png', 'docs/images/sprite-animation-ja.png', '.github/workflows/pages.yml', 'Tools/Generate-NodeReference.py', 'Tools/Write-NodeAvailability.py', 'Tools/Stage-ReleaseNotes.py', 'Tools/Stage-Documentation.py', 'Tools/Test-RenderedDocumentation.py', 'Tools/Stage-DocumentationVersion.py', 'Editor/Assets/Nodes/**', 'Editor/Assets/Enums/**', 'Editor/Assets/Translations/**', 'Editor/Assets/Modules/manifest.json', 'Editor/Assets/Brand/LiberaFx.ico']
+    paths: ['docs/site/**', 'docs/images/sprite-animation-en.png', 'docs/images/sprite-animation-ja.png', '.github/workflows/pages.yml', 'Tools/Generate-NodeReference.py', 'Tools/Write-NodeAvailability.py', 'Tools/Stage-ReleaseNotes.py', 'Tools/Stage-Documentation.py', 'Tools/Test-RenderedDocumentation.py', 'Tools/Stage-DocumentationVersion.py', 'Editor/Assets/Nodes/**', 'Editor/Assets/Enums/**', 'Editor/Assets/Translations/**', 'Editor/Assets/Modules/manifest.json', 'Editor/Assets/Brand/LiberaFx.ico']
   # Publishing a release (pre-releases included) moves the root to its tag (#288). The github-pages environment
   # deploys from main only, so a release run just starts this workflow on main.
   release:
@@ -124,7 +124,7 @@ jobs:
             grep -Fq "data-index=\"$base/${lang}search.json\"" "$out/${lang}cpu-particles.html"
             grep -Fq "src=\"$base/assets/js/search.js\"" "$out/${lang}cpu-particles.html"
           done
-          test -s $out/images/afterimage-gate-editor.png
+          test -s $out/images/sprite-animation-en.png
           for image in pages-source-dev/images/{editor,math,diagrams}/*.png; do
             test -s "$out/${image#pages-source-dev/}"
           done

@@ -8,8 +8,8 @@
 
 <h3 align="center">Hello, new beginning.</h3>
 <p align="center">
-  <a href="docs/images/afterimage-gate-editor.png">
-    <img src="docs/images/afterimage-gate-editor.png" width="1100" alt="LIBERA FX in Libera Dark, showing an effect graph, Timeline, and Sequence inspector">
+  <a href="docs/images/fireworks-editor.png">
+    <img src="docs/images/fireworks-editor.png" width="1100" alt="LIBERA FX in Libera Dark with the sample Fireworks: the effect graph, the Timeline and the Inspector">
   </a>
 </p>
 <p align="center">
