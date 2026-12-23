@@ -509,7 +509,9 @@ internal static class ProceduralResourceTests
         Require(Error(Along(good)) == "'Tube' cannot use the Point Set 'Places' as its path: it is not a spline.", Error(Along(good)));
         SpawnableGroupPackage.Compile(Along(SplinePetals()));
         var letters = PointSetPetals(TextPointSource.TextKind, new NodeParameterSnapshot("points", "string", JsonSerializer.SerializeToElement("curves")));
-        Require(Error(Along(letters)) == "'Tube' cannot use the Point Set 'Places' as its path: it holds several curves, and a Sweep follows one.", Error(Along(letters)));
+        SpawnableGroupPackage.Compile(Along(letters)); // #116: a tube on every outline
+        Require(Error(Fine(Along(letters))).StartsWith("'Tube' makes ", StringComparison.Ordinal) && Error(Fine(Along(letters))).EndsWith("a model that stands still can have 65,536.", StringComparison.Ordinal),
+            Error(Fine(Along(letters))));
         // Only the spline of the game moves: that Sweep has the lower limits.
         static GraphSnapshot Fine(GraphSnapshot effect) => effect with { Nodes = [.. effect.Nodes.Select(n => !ProceduralGraph.IsModel(n.Kind) ? n : n with { ChildGraph = n.ChildGraph! with {
             Nodes = [.. n.ChildGraph!.Nodes.Select(c => c.Kind.Value != ProceduralGeometryGraph.SweepKind ? c : c with { Parameters = [.. c.Parameters!.Where(value => value.Id is not ("segments" or "sides")),

@@ -434,7 +434,7 @@ private:
             }
             else if (step.operation == geometry_plan::Operation::Sweep && step.sweep.path == geometry_plan::SweepPath::Given)
             {
-                step.sweep.closed = given[step.sweep.slot].curveClosed() ? 1 : 0;
+                geometry_plan::describeCurves(given[step.sweep.slot], step.sweep); // not a curve: buildModel says so
                 moving |= step.sweep.moving << step.sweep.slot;
             }
             else if (step.operation == geometry_plan::Operation::PointSet)

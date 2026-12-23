@@ -95,7 +95,9 @@ static auto checkPoints(const Step* steps, std::uint32_t count, bool moving, con
         if (takesCurve(steps[i], moving))
         {
             const auto* curve = points.sets != nullptr && steps[i].sweep.slot < points.count ? points.of(steps[i]).curve : nullptr;
-            if (curve == nullptr || !curve->curve() || (!moving && curve->curveClosed() != (steps[i].sweep.closed != 0)))
+            auto found = steps[i].sweep;
+            if (curve == nullptr || describeCurves(*curve, found) != Result::Ok ||
+                (!moving && (found.strips != steps[i].sweep.strips || found.closed != steps[i].sweep.closed)))
             {
                 failure = {Problem::Points, i};
                 return Result::InvalidArgument;

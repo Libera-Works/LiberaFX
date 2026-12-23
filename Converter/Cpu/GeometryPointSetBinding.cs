@@ -46,18 +46,18 @@ internal static class GeometryPointSetBinding
         var sweep = reader.Kind.Value == ProceduralGeometryGraph.SweepKind;
         if (sweep && table.Sets[index] is { Curve: null, CurveSlot: null })
             throw new InvalidDataException($"'{reader.Name}' cannot use the Point Set '{name}' as its path: it is not a spline.");
-        if (sweep && table.Sets[index].Curve?.Strips is { Count: > 1 })
-            throw new InvalidDataException($"'{reader.Name}' cannot use the Point Set '{name}' as its path: it holds several curves, and a Sweep follows one.");
         if (reader.Kind.Value == ProceduralGeometryGraph.MeshKind && WithoutTriangles(table.Sets[index]) is { } points)
             throw new InvalidDataException($"'{reader.Name}' cannot start from the Point Set '{name}': {points}.");
         if (Moves(table.Sets[index]) is { } reason)
             throw new InvalidDataException($"'{reader.Name}' cannot read the Point Set '{name}': {reason}.");
         return reader with
         {
-            Parameters = [.. (reader.Parameters ?? []).Where(value => value.Id is not (ProceduralGeometryGraph.PointSetIndex or ProceduralGeometryGraph.Follows)),
+            Parameters = [.. (reader.Parameters ?? []).Where(value => value.Id is not (ProceduralGeometryGraph.PointSetIndex or ProceduralGeometryGraph.Follows or ProceduralGeometryGraph.PathCurves)),
                 new NodeParameterSnapshot(ProceduralGeometryGraph.PointSetIndex, "float", JsonSerializer.SerializeToElement((double)index)),
                 .. sweep && table.Sets[index].CurveSlot is not null
-                    ? new[] { new NodeParameterSnapshot(ProceduralGeometryGraph.Follows, "bool", JsonSerializer.SerializeToElement(true)) } : []]
+                    ? new[] { new NodeParameterSnapshot(ProceduralGeometryGraph.Follows, "bool", JsonSerializer.SerializeToElement(true)) } : [],
+                .. sweep && table.Sets[index].Curve?.Strips?.Count(strip => strip.Knots != 0) is > 1 and var curves // #116: known here, so that the limit names the node
+                    ? new[] { new NodeParameterSnapshot(ProceduralGeometryGraph.PathCurves, "int", JsonSerializer.SerializeToElement(curves)) } : []]
         };
     }
 

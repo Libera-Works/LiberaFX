@@ -105,6 +105,10 @@ A step without an input: it makes a mesh from a path and a section ([the design]
   Sets. The plan keeps that curve set, and its instances share it. With the path `Given` the caller
   hands over the curve set itself (`Points::curve`, by `slot`), for example a spline Point Set, and says in `closed` whether its ends meet. A
   missing set, a set without a curve or another `closed` is `Problem::Points`.
+- **Several curves in the set** (#116, the outlines of a text): every curve gets a skin of its own with all Segments and Sides, as if it were
+  alone, and they follow each other in one mesh. `strips` says how many curves there are and `closed` how many of them are closed;
+  `describeCurves` finds both when the set is there. An empty curve makes nothing. `start`, `end`, the radius curve and the twist
+  curve run along each curve. With `tile` a repeat is as long on every curve. A `moving` path follows the first curve.
 - **`moving`** (only with `Given`): `Instance::evaluate` takes the curve set too. Without one it keeps the last; before the first one it is
   `Problem::Points`. The plan does not keep or compare such a curve, so instances with different curves share it. `closed` stays as it was built.
 - **The rings** are Segments + 1, at equal distances over the part from `start` to `end`. The radius and the twist of a ring are the number of the
@@ -160,7 +164,7 @@ A package carries the steps as an LFGP packet: 32-bit little-endian words, at mo
 | + Shape | the 20 words of `LiberaProceduralModelDescriptor` |
 | + Modifier | the 24 words of `LiberaProceduralModelModifier` |
 | + Group | the 18 words of `GroupRule` |
-| + Sweep | the 150 words of `SweepRule`. A curve from outside is not in the packet, and `closed` is 0 there |
+| + Sweep | the 150 words of `SweepRule`. A curve from outside is not in the packet, and `closed` is 0 there. `strips` is not in it: the runtime finds it with the set |
 | + Point Set | the 7 words of `MeshRule`: the slot, then six zeros, because its counts are known when the set is there |
 | + Copy to Points | the 15 words of `CopyRule`. Given points are not in the packet |
 

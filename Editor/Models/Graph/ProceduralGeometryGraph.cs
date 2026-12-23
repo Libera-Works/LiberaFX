@@ -49,7 +49,7 @@ public static class ProceduralGeometryGraph
     /// <summary>The steps of a plan: kLbMaxGeometrySteps in LbGeometryPlan.h.</summary>
     public const int MaximumNodes = 64;
     public const string ShapeKind = "GeometryShape", MergeKind = "GeometryMerge", CopyKind = "GeometryCopyToPoints", SweepKind = "GeometrySweep", MeshKind = "GeometryPointSet";
-    internal const string PointsPort = "points", PointsFrom = "pointsFrom", PointSet = "pointSet", PointSetIndex = "set", FromPointSet = "pointSet", Path = "path", Follows = "follows";
+    internal const string PointsPort = "points", PointsFrom = "pointsFrom", PointSet = "pointSet", PointSetIndex = "set", FromPointSet = "pointSet", Path = "path", Follows = "follows", PathCurves = "pathCurves";
     /// <summary>The Point Sets one model can read: kLbMaxGeometryPointSets in LbGeometryPlan.h.</summary>
     public const int MaximumPointSets = 8;
     private const string ShapeOperator = "Shape", MergeOperator = "Merge", CopyOperator = "CopyToPoints", SweepOperator = "Sweep", MeshOperator = "PointSet";
@@ -393,6 +393,7 @@ public static class ProceduralGeometryGraph
         PointSet = values.Text(PointSet).Trim(),
         PointSetIndex = (int)values.Number(PointSetIndex),
         Follows = values.Flag(Follows),
+        Curves = values.Whole(PathCurves),
         Length = values.Number("length"),
         PathRadius = values.Number("pathRadius"),
         PathRadiusTo = values.Number("pathRadiusTo"),

@@ -429,6 +429,91 @@ static void givenCurve()
     LIBERAFX_CHECK(Plan::create(&step, 1, {}, other, &failure) == Result::InvalidArgument && failure.problem == Problem::Points);
 }
 
+// #116 several curves in one set: the skin of each is, bit for bit, the one it has alone, one after the other.
+static void severalCurves()
+{
+    using liberafx::point_set::CurveKnot;
+    using liberafx::point_set::CurveType;
+    using liberafx::point_set::PointSet;
+    auto knots = std::vector<CurveKnot>(7);
+    const float places[7][3]{{0, 0, 0}, {1, 2, 0}, {3, 2, 1}, {5, 0, 0}, {6, 0, 0}, {6, 1, 0}, {5, 1, 0}};
+    for (auto i = 0u; i < 7; ++i)
+    {
+        std::copy_n(places[i], 3, knots[i].position);
+        std::fill_n(knots[i].scale, 3, 1.0f);
+        knots[i].up[2] = i < 3 ? 0.0f : -1.0f;
+    }
+    // An open curve, one without knots, and a closed one.
+    const std::uint32_t counts[]{3, 0, 4};
+    const std::uint8_t closed[]{0, 1, 1};
+    auto all = PointSet{}, alone = PointSet{};
+    LIBERAFX_CHECK(all.configureCurves(knots.data(), counts, closed, 3, CurveType::CatmullRom) == Result::Ok);
+    const auto make = [](const PointSet& set, Step step, Instance& out)
+    {
+        LIBERAFX_CHECK(describeCurves(set, step.sweep) == Result::Ok);
+        auto points = Points{};
+        points.curve = &set;
+        auto plan = Plan{};
+        auto failure = Failure{};
+        auto expected = Counts{};
+        LIBERAFX_CHECK(Plan::create(&step, 1, {}, plan, &failure, &points, 1) == Result::Ok && Instance::create(plan, out) == Result::Ok);
+        LIBERAFX_CHECK(predict(&step, 1, {}, expected) == Result::Ok && out.view().vertexCount == expected.vertices);
+        LIBERAFX_CHECK(out.view().indexCount == expected.indices);
+        LIBERAFX_CHECK(out.statistics().planBytes + out.statistics().instanceBytes <= expected.retainedBytes);
+    };
+    for (auto mode = 0u; mode < 4; ++mode)
+    {
+        auto step = sweep(SweepPath::Given);
+        step.sweep.capped = 1; // the open curve has caps, the ends of the closed one meet
+        step.sweep.tile = mode == 0 ? 0 : 1;
+        step.sweep.tileLength = .5f;
+        step.sweep.animated = mode >= 2 ? 2 : 0; // then V is multiplied at the end
+        step.sweep.values[2] = mode == 3 ? .25f : 0;
+        auto several = Instance{};
+        make(all, step, several);
+        const auto whole = several.view();
+        auto vertex = 0u, index = 0u;
+        for (const auto strip : {0u, 2u})
+        {
+            LIBERAFX_CHECK(alone.configureCurve(knots.data() + (strip == 0 ? 0 : 3), counts[strip], CurveType::CatmullRom, closed[strip] != 0) == Result::Ok);
+            auto single = Instance{};
+            make(alone, step, single);
+            const auto one = single.view();
+            for (auto i = 0u; i < one.vertexCount; ++i)
+            {
+                const auto &x = whole.vertices[vertex + i], &y = one.vertices[i];
+                LIBERAFX_CHECK(std::memcmp(x.position, y.position, sizeof(x.position)) == 0 && std::memcmp(x.normal, y.normal, sizeof(x.normal)) == 0);
+                LIBERAFX_CHECK(x.uv[0] == y.uv[0] && std::abs(x.uv[1] - y.uv[1]) < (mode == 0 ? 1.e-30f : 4.e-6f));
+            }
+            for (auto i = 0u; i < one.indexCount; ++i)
+            {
+                LIBERAFX_CHECK(whole.indices[index + i] == one.indices[i] + vertex);
+            }
+            vertex += one.vertexCount;
+            index += one.indexCount;
+        }
+        LIBERAFX_CHECK(vertex == whole.vertexCount && index == whole.indexCount);
+    }
+    // The step says how many curves there are; a wrong number is refused, and only a curve set has any.
+    auto step = sweep(SweepPath::Given);
+    LIBERAFX_CHECK(describeCurves(all, step.sweep) == Result::Ok && step.sweep.strips == 2 && step.sweep.closed == 1);
+    auto points = Points{};
+    points.curve = &all;
+    auto plan = Plan{};
+    auto failure = Failure{};
+    step.sweep.strips = 3;
+    LIBERAFX_CHECK(Plan::create(&step, 1, {}, plan, &failure, &points, 1) == Result::InvalidArgument && failure.problem == Problem::Points);
+    LIBERAFX_CHECK(describeCurves(PointSet{}, step.sweep) == Result::InvalidArgument);
+    step.sweep.strips = 0;
+    LIBERAFX_CHECK(refused({step}) == Problem::Parameters);
+    step.sweep.strips = 2;
+    step.sweep.closed = 3;
+    LIBERAFX_CHECK(refused({step}) == Problem::Parameters);
+    step.sweep.closed = 0;
+    step.sweep.moving = 1;
+    LIBERAFX_CHECK(refused({step}) == Problem::Parameters);
+}
+
 // The game moves the curve: as a plan of that curve, without memory, and V keeps the length of a repeat.
 static void movingCurve()
 {
@@ -625,6 +710,7 @@ int main()
     changesWhilePlaying();
     withOtherSteps();
     givenCurve();
+    severalCurves();
     movingCurve();
     refusals();
     sameBitsEverywhere();

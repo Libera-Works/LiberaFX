@@ -102,8 +102,10 @@ struct SweepRule {
     std::uint32_t capped = 0; // 0 or 1: closes both ends of a full Round whose ends do not meet
     std::uint32_t tile = 0;   // 0: V is 0 to 1 over the drawn part. 1: one repeat every `tileLength` of the path
     std::uint32_t animated = 0; // bit 0: radius and twist may change while playing, bit 1: start and end
-    // Given: which of the points handed over, and 1 when its curve is closed. A packet says 0, as nobody knows yet.
-    std::uint32_t slot = 0, closed = 0;
+    // Given: which of the points handed over, how many curves it has (empty ones do not count) and how many of them are
+    // closed. Each curve gets a skin of its own, with all segments and sides. describeCurves finds the last two; a packet says
+    // closed 0 and has no strips, as nobody knows yet.
+    std::uint32_t slot = 0, strips = 1, closed = 0;
     std::uint32_t moving = 0; // Given, 1: the curve may be another one at every evaluate. Whether its ends are one ring stays as built
     float length = 1, pathRadius[2]{.5f, .5f}, turns = 1;
     float sweepDegrees = 360, tileLength = 1;
@@ -184,6 +186,9 @@ struct Limits {
 // Fills everything but the slot. InvalidArgument for a set without triangles (points, lines, a curve) and for one whose points
 // a skeleton or morphs move. A set over the limits gets counts that predict refuses.
 LIBERA_RUNTIME_CORE_API Result describeMesh(const point_set::PointSet& set, MeshRule& rule) noexcept;
+
+// Fills strips and closed. InvalidArgument for a set that is not a curve. A moving Sweep follows the first curve alone.
+LIBERA_RUNTIME_CORE_API Result describeCurves(const point_set::PointSet& set, SweepRule& rule) noexcept;
 
 // Upper bounds of what create would build, without building it.
 LIBERA_RUNTIME_CORE_API Result predict(const Step* steps, std::uint32_t count, const Limits& limits, Counts& counts,

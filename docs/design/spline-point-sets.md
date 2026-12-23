@@ -44,7 +44,7 @@ starts, and it ends where the next one starts. Each strip has its own *closed*. 
 - **Curve number.** Sample Curve, Follow Curve and the curve picks of Point Set Sample have an advanced input **Curve**: the number of the strip. It is
   rounded down, and numbers past the last strip begin again, so a Particle ID deals the particles out. CPU: operation 0x9b, which is 0x99 with a fifth
   input; without a number the package keeps 0x99. GPU: the second input of `pointSetSample("Set:curve", u, number)`.
-- The Text card with *Points: Curves* makes such a set. A Sweep and a Curve Field follow one line and refuse a set of several with a message.
+- The Text card with *Points: Curves* makes such a set. A Sweep makes a skin on every curve ([how](geometry-plan.md#sweep)). A Curve Field follows one line and refuses a set of several with a message.
 - Package (source kind 5): the byte *closed* is 2, and after the knot count come u32 strips, and u32 knots and u8 closed for each.
 - A set with one curve has no table: its package and its GPU words are the same as before.
 

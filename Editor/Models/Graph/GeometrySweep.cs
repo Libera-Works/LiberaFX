@@ -19,6 +19,9 @@ public sealed record GeometrySweep
     private readonly bool _follows;
     /// <summary>The spline belongs to the game, which can move it while the model plays. Set when the compiler has bound it.</summary>
     public bool Follows { get => _follows && Path == PointSetPath; init => _follows = value; }
+    private readonly int _curves = 1;
+    /// <summary>How many curves the Point Set holds: each gets its own skin (#116). Set when the compiler has bound it.</summary>
+    public int Curves { get => Path == PointSetPath ? _curves : 1; init => _curves = Math.Max(value, 1); }
     public float Length { get; init; } = 1;
     /// <summary>Of the circle, or of the helix at its start.</summary>
     public float PathRadius { get; init; } = .5f;

@@ -521,7 +521,9 @@ With **Points** set to **Curves**, the card gives the outlines themselves in pla
 2. Open its advanced inputs and connect **Particle ID** to **Curve number**. The particles are dealt out to all curves, because numbers past the last curve begin again.
 3. Give **U** a value from 0 to 1, or use **Follow Curve** in Update with the same **Curve number**.
 
-The **Normal** looks at the reader and the **Binormal** lies in the plane of the text. A **Surface** pick reaches all curves, longer ones more often. Spacing and the attributes above belong to points: curves have none. A **Sweep** and a **Curve** Field follow one line, so they do not take a text.
+The **Normal** looks at the reader and the **Binormal** lies in the plane of the text. A **Surface** pick reaches all curves, longer ones more often. Spacing and the attributes above belong to points: curves have none. A **Curve** Field follows one line, so it does not take a text.
+
+**Neon letters:** in a Procedural Model, add a **Sweep**, set **Path** to a Point Set, choose the text's Point Set, and give it a small **Radius**. Every outline becomes a tube. **Segments** counts for each outline; use more when corners look cut. Connect a value from 0 to 1 to **End** and all letters are drawn at the same time.
 
 The text is fixed in the effect: a game cannot change it while it plays.
 
