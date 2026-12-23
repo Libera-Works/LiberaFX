@@ -108,6 +108,11 @@ CpuEventFireworks, CpuEventRainSplash, CpuFountain, CpuParticlePoints, CpuPointS
 FieldExplosion, Fireworks and HitFlash. No particle count changed. In the other 44 only the counts of nodes and wires, the package
 size and its hash in `expected.json` are new.
 
+**Custom attributes by name (2026-12-23, #359).** The user decided that numbers have no conversion, so the frozen
+CpuDroneShowBreak could not compile any more. It was frozen again from the sample, which was made again with a named
+attribute. Every recorded particle count and position is the same as before. Only the counts of nodes and connections differ (the
+sample has frames and comments since #358), and the package size and hash.
+
 ## What one run does
 
 For each folder, `--past-assets`:

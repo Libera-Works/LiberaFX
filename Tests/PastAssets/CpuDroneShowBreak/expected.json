@@ -2,8 +2,8 @@
   "asset": "CpuDroneShowBreak",
   "load": {
     "problems": [],
-    "nodes": 178,
-    "connections": 207,
+    "nodes": 253,
+    "connections": 229,
     "historyEntries": 1
   },
   "compile": {
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 87459,
-    "packageSha256": "9dad4f15f4ef0ffe1aaef6b4c3fc31407bee8ed17c25e23cd6aa164079237f3f"
+    "packageBytes": 71240,
+    "packageSha256": "4719b430c07a5e4496e5c6c339670aa9abe43e88c6817ffe15115042fa9fcec1"
   },
   "play": {
     "step": "1/60",
