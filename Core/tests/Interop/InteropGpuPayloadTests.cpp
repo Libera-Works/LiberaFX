@@ -421,8 +421,12 @@ auto corpus(const std::filesystem::path& directory) -> int
             if ((!manifest.empty() && manifest.front() != '{') || (!render.empty() && render.front() != '{')) continue; // placeholders
             auto handle = LiberaGpuPayloadHandle{};
             char message[512];
+            // #329: the sample project's packages, beside the interpreter that was written with its pack.
+            const auto sample = entry.path().parent_path().filename() == "node-pack-sample";
+            if (sample) setProjectOperators(entry.path().parent_path() / "godot" / "libera-interpreter.json");
             const auto result = libera_gpu_payload_read(containers.data(), containers.size(), manifest.data(), manifest.size(),
                 render.data(), render.size(), &handle, message, sizeof(message));
+            if (sample) setProjectOperators({});
             // #326: a package with a project's shader function is refused without the project's interpreter, and read with it (#327).
             const auto name = entry.path().filename().string();
             if (entry.path().parent_path().filename() == "project-shader" && (name == "own.lfxp" || name == "broken.lfxp"))

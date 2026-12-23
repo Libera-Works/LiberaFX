@@ -879,6 +879,8 @@ struct ProjectFixture final {
     explicit ProjectFixture(const std::filesystem::path& package)
     {
         const auto name = package.filename().string();
+        // #329: the sample project's packages, beside the interpreter that was written with its pack.
+        if (package.parent_path().filename() == "node-pack-sample") use(package, "godot");
         if (package.parent_path().filename() != "project-shader" || (name != "own.lfxp" && name != "broken.lfxp")) return;
         interpreter = name == "own.lfxp" ? "good" : "broken";
         use(package, "");
