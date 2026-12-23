@@ -23,7 +23,7 @@ title: エフェクトを増やさずに出す
 *ランチャー*は、レベルに置かれたまま軽く待機し、ゲームからシグナルが来るたびに粒を出すエフェクトです。
 
 1. **エフェクトを 1 度だけ置きます。** レベルや、エフェクトを持つアクターを作るときに置きます（準備済みのプールから取ってもかまいません：[再生領域の事前確保](engine-integration.md#prepared-playback)）。
-2. **「End automatically when idle」をオフにします。** ルートの Effect Graph の何もないところをクリックし、インスペクターの **Effect lifetime** カードで **End automatically when idle** のチェックを外します。オンのままだと、何も生きていなくなった時点でエフェクトが終わり、次のシグナルを受け取るエフェクトがありません。オフにすると、粒やインスタンスがすべて消えてもエフェクトは残り、ゲームが **Stop** か **Finish** を呼ぶまでシグナルを受け取り続けます。ルートの一覧では、このエフェクトの Effect カードに **Signal を待ち続ける（自動で終わらない）** の表示が出ます。
+2. **「アイドル時に自動終了」をオフにします。** ルートの Effect Graph の何もないところをクリックし、インスペクターの **エフェクトの寿命** カードで **アイドル時に自動終了** のチェックを外します。オンのままだと、何も生きていなくなった時点でエフェクトが終わり、次のシグナルを受け取るエフェクトがありません。オフにすると、粒やインスタンスがすべて消えてもエフェクトは残り、ゲームが **Stop** か **Finish** を呼ぶまでシグナルを受け取り続けます。ルートの一覧では、このエフェクトの Effect カードに **Signal を待ち続ける（自動で終わらない）** の表示が出ます。
 3. **起こりうることごとに、Value Type を持つ Input Signal を足します。** たとえば Value Type が **World Position** の `HitFire` です（[値を持つシグナル](game-io.md#signal-values)）。
 4. **1 回の発火で見せるものを Spawnable Group に入れます。** シグナルの **Then** をグループの **Spawn** に、**Value** をグループの **Spawn Input** につなぎます。グループの中では、その Spawn Input を粒の出る場所（たとえばエミッターの位置）に使います。こうすると、1 フレームに何回発火しても、発火ごとに自分の位置を持つインスタンスができます。
 5. **ゲームから、ヒットの位置を付けてシグナルを発火します。** Unity は `SendSignal("HitFire", hit.point)`、Unreal は **Send Signal Location**、Godot は `send_signal("HitFire", position)` です。
@@ -34,7 +34,7 @@ title: エフェクトを増やさずに出す
 
 ### すべての属性のヒットを 1 つのエフェクトで
 
-サンプル **ElementHits** を開いてください。`HitFire`・`HitIce`・`HitThunder` の 3 つのシグナルがあり、どれも World Position の値を持ちます。属性ごとに火花を持つ Spawnable Group が 1 つずつあります。1 つのエフェクトにすべての属性が入っていて、ゲームは当たった属性のシグナルを発火します。上の手順（End automatically when idle をオフにするところも含めて）がそのまま入っています。
+サンプル **ElementHits** を開いてください。`HitFire`・`HitIce`・`HitThunder` の 3 つのシグナルがあり、どれも World Position の値を持ちます。属性ごとに火花を持つ Spawnable Group が 1 つずつあります。1 つのエフェクトにすべての属性が入っていて、ゲームは当たった属性のシグナルを発火します。上の手順（**アイドル時に自動終了** をオフにするところも含めて）がそのまま入っています。
 
 ### 火炎放射
 
@@ -83,6 +83,6 @@ title: エフェクトを増やさずに出す
 ## 次に読む
 
 * [ゲーム I/O](game-io.md)：シグナル、値、エンジンからの呼び出し。
-* [シグナルとライフサイクル](signals-and-lifecycle.md)：エフェクトの終わり方と End automatically when idle。
+* [シグナルとライフサイクル](signals-and-lifecycle.md)：エフェクトの終わり方と **アイドル時に自動終了**。
 * [Graph Group と Spawnable Group](groups.md)：Spawn Input とインスタンス。
 * [制限とコスト](limits-and-costs.md)：すべての制限とカウンター。

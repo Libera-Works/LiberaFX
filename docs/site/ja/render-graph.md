@@ -88,7 +88,7 @@ Signal を持つノード、Game I/O、ライフサイクルノード、パー�
 | **Facing** | Position, Velocity, Axis, Target | Right, Up | **Camera** はビューに向きます（ビューの Right と Up）。**Velocity** と **Axis** は Up をパーティクルの Velocity か固定の Axis に沿わせ、Right を見る人の方へ回すので、スプライトはその方向に伸びます。方向がゼロのときや見る人を向いているときは Camera に戻ります。**Target** は、その点に置いたカメラがパーティクルを見ているかのように点の方へ向きます（上はワールドの Y）。目標がパーティクルの真上・真下・同じ位置のときは Camera に戻ります。Position と Velocity は未接続ならパーティクルの値を読みます。 |
 | **Roll Axes** | Right, Up, Angle | Right, Up | Right と Up を Angle（ラジアン）だけ回します。Right が Up の方へ回ります。 |
 | **Orient Axes** | Matrix, Orientation | X 軸, Y 軸, Z 軸 | Matrix × Orientation。クォータニオンで単位軸を回し、Matrix（たとえば Draw Matrix）でスケールごとワールドへ運びます。Matrix は未接続なら単位行列です。 |
-| **Ribbon Facing** | Position, Tangent, Target, Axis, Twist | 法線, 幅の方向 | リボンの Render Graph だけ（CPU のリボン）。帯の Tangent を保ったまま、リボンの面を **カメラ**（描画ビューの位置。平行投影では -Forward）、**目標位置**、**固定軸** の方へ向けます。方向を Tangent に垂直な面へ射影したものが法線です。**Twist**（ラジアン）はそのあと法線を Tangent まわりに回します。幅の方向は Tangent × 法線です。Position と Tangent は未接続ならリボンの点の値を読みます。[リボンの向き](#ribbon-orientation)を参照してください。 |
+| **Ribbon Facing** | Position, Tangent, Target, Axis, Twist | 法線, 幅の方向 | リボンの Render Graph だけ（CPU のリボン）。帯の Tangent を保ったまま、リボンの面を **カメラ**（描画ビューの位置。平行投影では -Forward）、**対象の位置**、**固定の軸** の方へ向けます。方向を Tangent に垂直な面へ射影したものが法線です。**Twist**（ラジアン）はそのあと法線を Tangent まわりに回します。幅の方向は Tangent × 法線です。Position と Tangent は未接続ならリボンの点の値を読みます。[リボンの向き](#ribbon-orientation)を参照してください。 |
 
 パーティクルはステージの中で Rotation と Orientation を設定します（CPU はパーティクル属性のピン。
 GPU では Rotation は組み込みで、Orientation はパーティクルが宣言する Float4 の属性 `Orientation` です）。
