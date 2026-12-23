@@ -371,7 +371,7 @@ internal static class NodeAvailabilityTests
             .GroupBy(pair => pair.Key).ToDictionary(group => group.Key, group => group.Last().Value);
         var expected = GraphNodeDefinition.Core
             .Where(definition => definition.Places.IsUsable(NodePlace.GpuRender) && !Plumbing.Contains(definition.Kind.Value) &&
-                                 definition.Group != "Group boundary")
+                                 definition.Group != "Group boundary" && !definition.IsInternalRuntime)
             .Select(definition => names.GetValueOrDefault(definition.DisplayNameKey ?? "", definition.Name))
             .ToHashSet(StringComparer.Ordinal);
         var page = File.ReadAllText(Path.Combine("docs", "site", "render-graph.md"));
