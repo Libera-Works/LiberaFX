@@ -29,6 +29,9 @@ namespace LiberaFx.Unity
         private bool waitingForLibraries;
         private uint waitedSlots;
         private LiberaFxEffectAsset waitedPackage;
+        // #370: a clip's effect for one start. Never in the saved field, so no scene can be saved with it.
+        [NonSerialized] private LiberaFxEffectAsset clipPackage;
+        private LiberaFxEffectAsset StartPackage => clipPackage ? clipPackage : package;
         private HashSet<string> toldCalls;
 
         /// <summary>The effect to play. A change counts from the next start.</summary>
@@ -69,7 +72,11 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>Stops what plays and plays from 0.</summary>
-        public NativeResult Restart()
+        public NativeResult Restart() => RestartWith(null);
+
+        /// <summary>#370: plays this effect once in place of <see cref="Package"/>, also when it waits for a library first.
+        /// Null plays the component's own.</summary>
+        internal NativeResult RestartWith(LiberaFxEffectAsset clip)
         {
             if (WrongThread(nameof(Restart))) return NativeResult.Busy;
             paused = false;
@@ -82,6 +89,7 @@ namespace LiberaFx.Unity
             }
             failed = false;
             waitingForLibraries = false;
+            clipPackage = clip;
             return StartPlayback();
         }
 
@@ -134,7 +142,7 @@ namespace LiberaFx.Unity
         {
             waitingForLibraries = true;
             waitedSlots = slots;
-            waitedPackage = package;
+            waitedPackage = StartPackage;
             if (LastError != message) Debug.LogWarning("LiberaFx: " + message + " The effect starts once it is bound.", this);
             LastError = message;
             return NativeResult.Ok;
@@ -142,7 +150,8 @@ namespace LiberaFx.Unity
 
         private void StartWhenLibrariesAreBound()
         {
-            if (!waitingForLibraries || package == waitedPackage && package && !package.HasSoftLibraries(waitedSlots)) return;
+            var next = StartPackage;
+            if (!waitingForLibraries || next == waitedPackage && next && !next.HasSoftLibraries(waitedSlots)) return;
             waitingForLibraries = false;
             StartPlayback();
         }

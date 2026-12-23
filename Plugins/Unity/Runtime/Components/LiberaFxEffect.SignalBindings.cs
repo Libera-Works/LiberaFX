@@ -67,7 +67,7 @@ namespace LiberaFx.Unity
             if (signalBindings == null) return;
             foreach (var name in signalBindings.Keys)
                 if (!HasOutputSignal(current, name, out var names))
-                    Debug.LogWarning("LiberaFx: a handler is bound to the Signal '" + name + "', which " + package.name + " does not have. It has: " + names + ".", this);
+                    Debug.LogWarning("LiberaFx: a handler is bound to the Signal '" + name + "', which " + playedPackage.name + " does not have. It has: " + names + ".", this);
         }
 
         private static bool HasOutputSignal(NativeInstance.NativeSpawnableHostBase current, string name, out string names)

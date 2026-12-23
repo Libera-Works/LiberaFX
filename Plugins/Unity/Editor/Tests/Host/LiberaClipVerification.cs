@@ -70,8 +70,18 @@ namespace LiberaFx.Unity.Editor
             {
                 Load();
                 OutsidePlayMode();
+                script = DirectorGoes();
+                EditorApplication.update += NextOutside;
             }
-            catch (Exception error) { End(error); return; }
+            catch (Exception error) { End(error); }
+        }
+
+        static void NextOutside()
+        {
+            try { if (script.MoveNext()) return; }
+            catch (Exception error) { EditorApplication.update -= NextOutside; End(error); return; }
+            EditorApplication.update -= NextOutside;
+            SessionState.SetString(Key + ".Report", report);
             SessionState.SetBool(Key, true);
             EditorSettings.enterPlayModeOptionsEnabled = false;
             EditorApplication.delayCall += () => EditorApplication.isPlaying = true;
@@ -231,7 +241,7 @@ namespace LiberaFx.Unity.Editor
             yield return null;
 
             // Also when the clip's effect does not start at once: it waits for the poses of the frame, or for a library that is not
-            // bound. In the second case the component needs it until the clip is over.
+            // bound. The component keeps its own effect all the time.
             foreach (var waits in new[] { false, true })
             {
                 Build(From, To, All);
@@ -239,7 +249,7 @@ namespace LiberaFx.Unity.Editor
                 var own = effect.Package;
                 director.Play();
                 for (var frame = 0; frame < 60 && LiberaClipTestClip.Starts == 0; ++frame) yield return null;
-                Require(LiberaClipTestClip.Starts == 1 && effect.WaitsForLibraries == waits && effect.Package == (waits ? clip.Package : own),
+                Require(LiberaClipTestClip.Starts == 1 && effect.WaitsForLibraries == waits && effect.Package == own,
                     $"library {waits}: the component's effect in the clip: {effect.State}, {(effect.Package == own ? "own" : "the clip's")} {effect.LastError}");
                 for (var frame = 0; frame < 90 && LiberaClipTestClip.Ends.Count == 0; ++frame) yield return null;
                 Require(LiberaClipTestClip.Ends.Count == 1 && effect.Package == own, $"library {waits}: the component has its own effect after the clip.");
@@ -320,8 +330,8 @@ namespace LiberaFx.Unity.Editor
                 Clear();
             }
 
-            // An effect with skeletal pose inputs is shown too. The clip's own effect never stays on the component, which would be
-            // saved with the scene; one that waits for a library needs it until the preview is over.
+            // An effect with skeletal pose inputs is shown too. The clip's own effect is never the component's, which would be
+            // saved with the scene, also not while it waits for a library.
             foreach (var waits in new[] { false, true })
             {
                 Build(From, To, All);
@@ -329,7 +339,7 @@ namespace LiberaFx.Unity.Editor
                 var own = effect.Package;
                 director.RebuildGraph();
                 Shown(0.5);
-                Require(effect.WaitsForLibraries == waits && effect.Package == (waits ? clip.Package : own),
+                Require(effect.WaitsForLibraries == waits && effect.Package == own,
                     $"library {waits}: the component's effect in the preview: {effect.State}, {(effect.Package == own ? "own" : "the clip's")} {effect.LastError}");
                 Require(waits || effect.State == LiberaFxEffectState.Playing && Math.Abs(effect.EffectTime - 0.3) < 1e-3,
                     $"An effect with skeletal pose inputs shows its time: {effect.State} at {effect.EffectTime} {effect.LastError}");
@@ -341,8 +351,25 @@ namespace LiberaFx.Unity.Editor
                 Clear();
             }
             report += "Outside Play Mode: Time Scale, poses and the component's own effect\n";
-            SessionState.SetString(Key + ".Report", report);
-            Clear();
+        }
+
+        // A director that goes ends its preview. Its graph goes with it, but not in the same call.
+        static IEnumerator DirectorGoes()
+        {
+            foreach (var waits in new[] { false, true })
+            {
+                Build(From, To, All);
+                clip.Package = Package(waits ? library : skeletal);
+                director.RebuildGraph();
+                Shown(0.5);
+                UnityEngine.Object.DestroyImmediate(director.gameObject);
+                var updates = 0;
+                for (; updates < 30 && (effect.State != LiberaFxEffectState.Idle || effect.WaitsForLibraries); ++updates) yield return null;
+                report += $"Outside Play Mode, library {waits}: {effect.State} {updates} editor updates after the director went\n";
+                Require(effect.State == LiberaFxEffectState.Idle && !effect.WaitsForLibraries,
+                    $"library {waits}: a director that goes ends its preview: {effect.State} after {updates} editor updates.");
+                Clear();
+            }
         }
 
         static Vector3[] Shown(double time)

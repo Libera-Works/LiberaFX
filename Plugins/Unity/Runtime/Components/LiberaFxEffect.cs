@@ -671,6 +671,7 @@ namespace LiberaFx.Unity
         // The start behind Play and Restart (LiberaFxEffect.State.cs): no host plays when it is called.
         private NativeResult StartPlayback()
         {
+            var package = StartPackage;
             if (!package || package.PackageBytes == null || package.PackageBytes.Length == 0)
                 return FailStart(NativeResult.NotReady, "Assign a nonempty LiberaFx package.");
             NativeSpawnableHost candidate = null;
@@ -845,6 +846,7 @@ namespace LiberaFx.Unity
         private PlaybackPlan Preflight(NativeSpawnableHost candidate, byte[] packageBytes, bool overridden)
         {
             // Core reads the package header (#139): Unity keeps no parser of its own.
+            var package = StartPackage;
             var packageInfo = LiberaFxPackage.ReadInfo(packageBytes);
             var bindings = new LiberaFxUnityBindingLookup(engineBindings, package) { effectName = name };
             // A transferred package may name engine assets the asset's import never resolved.

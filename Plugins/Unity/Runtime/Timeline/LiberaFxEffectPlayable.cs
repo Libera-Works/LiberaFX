@@ -18,8 +18,6 @@ namespace LiberaFx.Unity.Timeline
         private bool active, held, previewed;
         private double last; // the clip's time in the last frame
         private double step; // how far a frame of the director goes
-        private LiberaFxEffectAsset own; // the component's effect, while it lends its place to the clip's
-        private bool lent;
 
         public override void OnBehaviourPlay(Playable playable, FrameData info)
         {
@@ -46,7 +44,6 @@ namespace LiberaFx.Unity.Timeline
                 Show(playable.GetTime());
                 return;
             }
-            GiveBackWhenStarted();
             last = playable.GetTime();
             step = Math.Abs(info.deltaTime * info.effectiveSpeed);
         }
@@ -72,11 +69,7 @@ namespace LiberaFx.Unity.Timeline
         public override void OnPlayableDestroy(Playable playable)
         {
             EndPreview();
-            if (!active)
-            {
-                GiveBack();
-                return;
-            }
+            if (!active) return;
             var gone = !Effect || !Effect.gameObject.activeInHierarchy || !Director || !Director.gameObject.activeInHierarchy;
             // A director that is over stops by itself: the last frame it showed is less than one step before the end.
             End(gone ? LiberaFxClipEndReason.OwnerGone : last + step >= Length - Tolerance ? LiberaFxClipEndReason.ReachedEnd
@@ -90,32 +83,8 @@ namespace LiberaFx.Unity.Timeline
             last + Math.Max(step, frame) >= Length - Tolerance
                 ? LiberaFxClipEndReason.ReachedEnd : LiberaFxClipEndReason.Jumped;
 
-        private void Start()
-        {
-            GiveBack();
-            if (Clip.Package)
-            {
-                own = Effect.Package;
-                lent = true;
-                Effect.Package = Clip.Package;
-            }
-            Effect.Restart(); // from its start, also while the end of the clip before still fades
-            GiveBackWhenStarted();
-        }
-
-        // The clip's effect counts for this play only. One that waits for a library reads it again when it starts.
-        private void GiveBackWhenStarted()
-        {
-            if (lent && (!Effect || !Effect.WaitsForLibraries)) GiveBack();
-        }
-
-        private void GiveBack()
-        {
-            // The project may have given the component another effect meanwhile: that one stays.
-            if (lent && Effect && Effect.Package == Clip.Package) Effect.Package = own;
-            lent = false;
-            own = null;
-        }
+        // From its start, also while the end of the clip before still fades. The clip's effect counts for this play only.
+        private void Start() => Effect.RestartWith(Clip.Package);
 
         private void End(LiberaFxClipEndReason reason)
         {
@@ -129,7 +98,6 @@ namespace LiberaFx.Unity.Timeline
                 if (Clip.RemoveAtOnce) Effect.Stop();
                 else Effect.Finish();
             }
-            GiveBack();
         }
 
         // Outside Play Mode: from the start again when the time goes back, on by the difference when it goes on.
@@ -144,7 +112,6 @@ namespace LiberaFx.Unity.Timeline
                 previewed = true;
                 Start();
             }
-            GiveBackWhenStarted();
             Effect.StartClipPreview();
             while (time - Effect.EffectTime > Tolerance)
             {
@@ -158,7 +125,6 @@ namespace LiberaFx.Unity.Timeline
             if (!previewed) return;
             previewed = false;
             if (Effect) Effect.EndClipPreview();
-            GiveBack();
         }
     }
 }
