@@ -209,4 +209,30 @@ internal static partial class VertexAnimationTests
         Require(Math.Abs(Height(2, true) + .044f) < .003f && Math.Abs(Height(10, true) - .044f) < .003f, $"the end of the strip: {Height(2, true)}, {Height(10, true)}");
         Require(Math.Abs(Height(2, false)) < 1e-4f && Math.Abs(Height(10, false)) < 1e-4f, "the hinge of the first plate");
     }
+
+    // The sample CpuButterflies (Tools/write-butterfly-glb.gd): the curves of its Update go by the rounds of the file.
+    private static void Butterfly()
+    {
+        var model = GltfAnimatedModel.Read(GltfFile.Read(ParticleSamples.ButterflyFile()));
+        Require(model.Clips.Count == 1 && model.Clips[0].Name == "Fly" && model.Meshes.Count == 6, "the file has its flight and six parts");
+        var info = Compare("butterfly", model, pieces: true, rate: 120, slack: 1e-3f);
+        Require(info is { Loop: true, PieceCount: 6 } && Math.Abs(info.Seconds - ParticleSamples.ButterflySeconds) < 1e-3, "three rounds of flight: " + info);
+        using var file = VertexAnimationFile.Read(VertexAnimationFile.Make(VertexAnimationSampler.Sample(model, model.Clips[0], 120, null), new byte[32], _library), _library);
+        // The tips of both wings, and the body between them, at a second of the file.
+        (float Right, float Left, float Body) At(double second)
+        {
+            var vertices = file.Pose((float)(second * info.FrameRate)).Vertices;
+            var places = Enumerable.Range(0, info.Vertices).Select(vertex => (X: vertices[vertex * 18], Y: vertices[vertex * 18 + 1])).ToArray();
+            return (places.MaxBy(place => place.X).Y, places.MinBy(place => place.X).Y, places.Where(place => Math.Abs(place.X) < .012f).Average(place => place.Y));
+        }
+        foreach (var round in ParticleSamples.ButterflyRounds)
+        {
+            var (high, low, glide) = (At(round.Up), At(round.Up + .5 / 10.5), At((round.Glide + round.End) / 2));
+            Require(Math.Abs(high.Right - high.Left) < .02f && Math.Abs(low.Right - low.Left) < .02f, $"both wings beat together: {high}, {low}");
+            var (down, back) = (At(round.Up + .2 / 10.5).Body, At(round.Up + .7 / 10.5).Body);
+            Require(back > down + .02f, $"the stroke down throws the body up, so it is highest while the wings come up: {down}, {back}");
+            Require(glide.Right > glide.Body + .03f && Math.Abs(At(round.End - .15).Body - glide.Body) < 5e-3f, $"a glide holds the wings in a V: {glide}, {At(round.End - .15)}");
+        }
+        SpawnableGroupPackage.Compile(ParticleSamples.Create(ParticleSamples.ButterfliesName));
+    }
 }

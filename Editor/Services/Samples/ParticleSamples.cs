@@ -22,7 +22,7 @@ public static partial class ParticleSamples
             "CpuEventRainSplash", PointSetFireworksName, "GpuFireworks",
             CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, GpuCameraDustAhead, TextBurstName, TextRevealName,
             .. GlowTrailNames, .. ReferenceNames, .. CollideNames, CpuDriftHome, GpuDecalSplats, GpuStandardModules,
-            ElementHitsName, BulletHellName, PetalsName, TornadoName, VineName, SplineBeamName, RibbonDustName, PointSetBandName, DroneShowName, DroneShowBreakName, HitMarkName, HitMarkFireName, HitMarkCriticalName, HitShieldName, DarkFlameName, ToonFlameName, OneByOneName];
+            ElementHitsName, BulletHellName, PetalsName, TornadoName, VineName, SplineBeamName, RibbonDustName, PointSetBandName, DroneShowName, DroneShowBreakName, HitMarkName, HitMarkFireName, HitMarkCriticalName, HitShieldName, DarkFlameName, ToonFlameName, OneByOneName, ButterfliesName];
 
     public static GraphSnapshot Create(string name) => Place(CreateAuthored(name), name);
 
@@ -75,6 +75,7 @@ public static partial class ParticleSamples
         if (name == "CpuPointSetField") return PointSetField();
         if (name == "CpuPointAttributes") return PointAttributes();
         if (name == PointFileName) return PointFile(); // #115
+        if (name == ButterfliesName) return ButterflySwarm(); // #351
         if (name == "CpuLogoMorph") return LogoMorph();
         if (name == OneByOneName) return OneByOne(); // #138
         if (name == TextRevealName) return TextReveal();

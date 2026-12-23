@@ -12,6 +12,10 @@ A **Vertex Animation** is a model together with its movement. You make both in y
 `.glb`. The editor reads the file once and stores every frame in the project. In the game a texture holds the frames and the
 graphics card reads them: nothing is simulated, there are no bones, and a hundred copies can each be at another moment.
 
+Open `Assets/Samples/CpuButterflies.lfxproj` and play it: ten butterflies, one model. The file moves the wings and the body, and
+Update makes the way through the air. Every butterfly has a clock of its own, so they never move in step. **Speed**, in the block
+Clock of Update, makes all of them slower or faster: 1 is the speed of a real butterfly.
+
 ## Which engines draw it
 
 Unreal draws it in the Deferred renderer (Forward and Mobile are not tested yet), Unity in URP and in the Built-in pipeline, on

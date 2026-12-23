@@ -33,6 +33,8 @@ internal static partial class VertexAnimationTests
             Package();
             Pin();
             WavingStrip();
+            ButterflyFlights();
+            Butterfly();
             if (pictures is not null) Capture(folder, pictures);
         }
         finally { Directory.Delete(folder, true); }

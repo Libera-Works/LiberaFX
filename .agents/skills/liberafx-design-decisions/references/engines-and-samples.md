@@ -15,6 +15,13 @@ Engine targets and versions (Unreal latest two, Unity 6.3 LTS + 7.0, Godot 4.8 m
 - **Each engine plugin ships its own samples** (#287, 2026-12-17): converted `.lfxp` files and a scene / level that uses that engine's own assets (meshes, skeletal sockets, materials, splines, textures), using only the engine's standard content. They open and play with the plugin alone — the LIBERA FX tool does not have to be installed.
 - **A World Field demo scene** in every engine: several effects interacting through World Fields (wind pushing other effects' smoke or sparks, a vortex pulling other particles), same layout in all three engines.
 - Plugin `.lfxp` files are built from `.lfxproj` sources in the repository by a script, never by hand. Unreal assets are saved by the oldest supported Unreal.
+- **A sample of a real thing must be real** (user, 2026-12-23, #351): an effect is a lie with two ends, a lie that feels good and the real thing shown again. Animals, water,
+  fire and smoke are measured against real footage and published numbers: shape, order and proportions within a movement, then speed and size. An invented thing (magic, toon) is
+  judged by how good it feels. *Why: a real thing that moves wrongly looks like nothing but a lie.* Slow motion gives proportions, never speeds. Footage and its source stay out of the repository.
+- **An effect is judged by its whole movement in real time, not by its best frames** (user, 2026-12-24, #351): of two campfires shown as a film the user chose the one
+  that is better as a whole, although the other had many good single frames. A contact sheet alone does not decide a look: a choice of looks is shown as a film in real time.
+- **In a group of living things each one has its own time** (user, 2026-12-24, #351): own clock, own order of movements, own place to fly about. *Why: when all of them scatter and gather at the same
+  moments, none of them looks alive.* `CpuButterflies` plays at the real speed (user, 2026-12-24); one number, Speed, slows all of them.
 - Sample generators write `.lfxproj`; regenerate (`--write-authoring-samples`), never hand-edit or script-edit project files.
 - Polished showcase effects need professional VFX artists; technical and feature demos are fine to build in-house.
 - **`GpuCameraSnowFollow` stays a sample; `GpuCameraDustAhead` and `GpuGlowTrails` go** (#368; decided by the coordinator by recommendation while the user was away, shown to the user on 2026-12-23 without objection; not the user's words). A GPU twin of a CPU sample that the tests still need becomes a test graph.

@@ -819,7 +819,7 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   Direct Draw and call `libera_vertex_animation` (nodeId, file). It reads an animated
   .glb (parts, bones, morph targets) and plays by itself; `start: random` gives each particle its own
   beat. To drive it, wire 0..1 to `animation` on the Render Output of that renderer.
-  Colour it with a Procedural Material.
+  Colour it with a Procedural Material. Sample CpuButterflies.
 - To emit along a curve: use a **Procedural Spline** as the Point Set's source
   (`knots` is a JSON list of `{"position":[x,y,z]}`, Catmull-Rom by default;
   `closed` loops it). Surface sampling spreads particles evenly by length;

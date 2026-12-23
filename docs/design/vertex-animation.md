@@ -315,8 +315,13 @@ Each lands alone.
 | **4** | Godot, then Unity, then Unreal: CPU particles and Direct Draw, with a Procedural Material | the same places and pictures in the three engines, box, two views |
 | **4b** | `.glb` files with bones (skins), as soon as Godot draws the card: the reader's joint matrices, frames as *Vertices* | .NET: every vertex against the skinned model |
 | **5** | GPU particles in the three engines | the CPU against the GPU |
-| **6** | Two bundled samples: a model that moves by itself (its motif is the user's choice; butterflies were refused on 2026-12-23) and a box that breaks at a Signal. The site's page and the cells of the engine table came with stage 4 | |
+| **6** | Two bundled samples: a model that moves by itself (CpuButterflies) and a box that breaks at a Signal. The site's page and the cells of the engine table came with stage 4 | |
 | **7** | Finished textures (`.exr`) as a source | |
+
+**CpuButterflies.** The file holds three rounds of flight (beats that lift, beats that carry on, a glide). Update counts the seconds and the rounds
+of each butterfly in custom attributes, picks one of the three rounds and a length for its glide at random, and writes the place in the animation to an
+attribute that the pin Animation of the renderer reads. A longer glide only holds the wings longer. The curves of the way read the same place, so way and
+wings stay together. The seed of the effect is chosen: with it the group stays wide for the first 40 seconds (`--vertex-animation-card` measures it).
 
 Stage 1 changes no drawing and no file that `feat/302-r1`, `feat/367-375-380-land` or the branches of #394 touch, except lists: the
 shader manifests and `Tools/test-features.json`.

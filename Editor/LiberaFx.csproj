@@ -59,6 +59,7 @@
     <Content Include="Assets\Samples\*.lfxproj" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Samples\*.txt" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Samples\*.ply" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\Samples\*.glb" CopyToOutputDirectory="PreserveNewest" />
     <!-- #222: About > Licenses shows the third-party notices of this editor (generated: python Tools/Write-ThirdPartyNotices.py). -->
     <None Include="..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\Skills\**\*.md" Link="Skills\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
