@@ -69,6 +69,7 @@ public static partial class ParticleSamples
     private static void GpuBounds(Builder root, Guid system, string mode, double[] center, double[] half)
     {
         var particle = root.Node(system);
+        if (particle.ChildGraph?.Nodes.Any(node => GpuRenderGraph.IsRenderer(node.Kind)) != true) particle = GpuRenderGraph.RendererPin(particle).Node; // its cards
         var inside = particle.ChildGraph!;
         root.Replace(system, particle with
         {

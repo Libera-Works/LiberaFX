@@ -165,6 +165,9 @@ public static partial class ParticleSamples
                 root.Wire(tex, mat, "texture0", "value");
                 root.WireGpu(mat, gpuNode);
             }
+            // They live 12 s and rise all the time: up to 8 m (Curl100k) and 6.5 m.
+            if (name == "GpuCurl100k") GpuBounds(root, gpuNode, RendererBounds.Fixed, [0, 2.5, 0], [7, 7, 7]);
+            if (name == "GpuCurlTurbulence") GpuBounds(root, gpuNode, RendererBounds.Fixed, [0, 2.5, 0], [5, 6, 5]);
         }
         // The two starters show the two ways a particle is born (cpu-particles.md#continuous-or-burst):
         // CpuFountain only by Emitter Rate, CpuRadial only by Emission Start → Initial Burst.

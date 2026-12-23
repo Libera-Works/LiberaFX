@@ -22,6 +22,7 @@ public static class BoundsTests
         CpuPackage();
         DirectPackage();
         GpuPackage();
+        GpuSampleBoxes();
         RibbonPackage();
         Validation();
         Inspector();
@@ -181,6 +182,75 @@ public static class BoundsTests
         var graph = RenderTargetTests.GpuSample(out _, null);
         RequireBounds(GpuBinding(graph), GpuDefault, "A GPU renderer binding");
         RequireBounds(GpuBinding(WithBounds(graph, FixedBox)), FixedBoxJson, "A GPU renderer binding with its own box");
+    }
+
+    // The sample GpuFireworks was not drawn by a camera that looked at the burst only: its boxes were the default 5 m round the
+    // effect, and it bursts up to 12 m above it. Every box must hold the farthest rocket, flash and star.
+    private static void GpuSampleBoxes()
+    {
+        const double Step = 1.0 / 60;
+        double[] low = [0, 0, 0], high = [0, 0, 0];
+        void Reach(double[] at, double size)
+        {
+            for (var axis = 0; axis < 3; ++axis)
+            {
+                low[axis] = Math.Min(low[axis], at[axis] - size / 2);
+                high[axis] = Math.Max(high[axis], at[axis] + size / 2);
+            }
+        }
+        foreach (var side in new[] { -1, 1 })
+            foreach (var up in new[] { 19.0, 22.0 })
+            {
+                double[] rocket = [side * 5, 0, side * 2];
+                for (var (time, speed) = (0.0, up); time < 0.9; time += Step)
+                {
+                    speed -= 21 * Step;
+                    rocket = [rocket[0] + side * 1.5 * Step, rocket[1] + speed * Step, rocket[2]];
+                    Reach(rocket, 3.2);
+                }
+                Reach(rocket, 11); // the flash
+                foreach (var way in new double[][] { [side, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, side] })
+                {
+                    double[] star = [.. rocket], speed = [.. way.Select(value => value * 14)];
+                    for (var time = 0.0; time < 2.8; time += Step)
+                    {
+                        for (var axis = 0; axis < 3; ++axis)
+                        {
+                            speed[axis] = speed[axis] * Math.Exp(-1.75 * Step) - (axis == 1 ? 4.8 * Step : 0);
+                            star[axis] += speed[axis] * Step;
+                        }
+                        Reach(star, 0.45); // its trail is as wide
+                    }
+                }
+            }
+        RequireSampleBoxes("GpuFireworks", low, high);
+        // As far as these three drew in 40 s, measured in pictures from the front and the side. The other GPU samples stay in the default box.
+        RequireSampleBoxes("GpuCurl100k", [-4.8, -3.2, -5], [5.6, 8.1, 4.2]);
+        RequireSampleBoxes("GpuCurlTurbulence", [-2.2, -2, -2.7], [2.6, 6.5, 2.5]);
+        RequireSampleBoxes("GpuCollideDebris", [-0.6, -0.2, -2.9], [5.5, 1.9, 2.9]);
+    }
+
+    private static void RequireSampleBoxes(string sample, double[] low, double[] high)
+    {
+        var boxes = new List<JsonElement>();
+        void Find(JsonElement element)
+        {
+            if (element.ValueKind == JsonValueKind.Array) foreach (var item in element.EnumerateArray()) Find(item);
+            if (element.ValueKind != JsonValueKind.Object) return;
+            foreach (var property in element.EnumerateObject())
+                if (property.Name == "bounds") boxes.Add(property.Value);
+                else Find(property.Value);
+        }
+        using var payload = JsonDocument.Parse(SpawnableGroupPackage.Compile(LiberaFx.Services.Samples.ParticleSamples.Create(sample)).RootGpuPrograms);
+        Find(payload.RootElement);
+        Require(boxes.Count > 0, $"{sample} has no box.");
+        foreach (var box in boxes)
+            for (var axis = 0; axis < 3; ++axis)
+            {
+                var (center, half) = (box.GetProperty("center")[axis].GetDouble(), box.GetProperty("extent")[axis].GetDouble());
+                Require(center - half <= low[axis] && center + half >= high[axis],
+                    $"{sample} reaches from {low[axis]:0.0} to {high[axis]:0.0} m on axis {axis}, outside its box {box.GetRawText()}.");
+            }
     }
 
     private static void RibbonPackage()

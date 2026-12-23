@@ -22,7 +22,7 @@
             "Kind": "ParticleEmission",
             "Name": "Emission",
             "X": 0,
-            "Y": 156,
+            "Y": -148,
             "PortType": "Float",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -32,8 +32,8 @@
                   "Id": "838f405d-a9c9-4639-76c8-e775e3df1a2d",
                   "Kind": "EmissionStart",
                   "Name": "Emission Start",
-                  "X": 0,
-                  "Y": 169,
+                  "X": 40,
+                  "Y": 320,
                   "PortType": "Signal",
                   "PortCategory": "Signal",
                   "Curve": null,
@@ -49,8 +49,8 @@
                   "Id": "a0568833-21f9-5736-5f74-77aa1846f9e4",
                   "Kind": "EmissionBurst",
                   "Name": "Initial Burst",
-                  "X": 330,
-                  "Y": 169,
+                  "X": 520,
+                  "Y": 300,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -72,8 +72,8 @@
                   "Id": "ff521664-02d0-880c-6035-ffc1eaedaa14",
                   "Kind": "EmitterRate",
                   "Name": "Emitter Rate",
-                  "X": 330,
-                  "Y": 0,
+                  "X": 520,
+                  "Y": 40,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -95,8 +95,8 @@
                   "Id": "520755da-9ffb-2da1-88a6-c8b8adaa0ff8",
                   "Kind": "Add",
                   "Name": "Add",
-                  "X": 782,
-                  "Y": 72,
+                  "X": 1100,
+                  "Y": 100,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -112,8 +112,8 @@
                   "Id": "9c7839a4-3c7b-f677-6ce6-30f63f8a5b48",
                   "Kind": "GroupOutputFloat",
                   "Name": "Spawn requests",
-                  "X": 1152,
-                  "Y": 72,
+                  "X": 1600,
+                  "Y": 100,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -338,6 +338,29 @@
                 "Id": "flowId",
                 "Type": "string",
                 "Value": "renderStep"
+              },
+              {
+                "Id": "boundsMode",
+                "Type": "string",
+                "Value": "Fixed"
+              },
+              {
+                "Id": "boundsCenter",
+                "Type": "vector3",
+                "Value": [
+                  0,
+                  2.5,
+                  0
+                ]
+              },
+              {
+                "Id": "boundsExtent",
+                "Type": "vector3",
+                "Value": [
+                  7,
+                  7,
+                  7
+                ]
               }
             ],
             "GroupAsset": null,
@@ -1345,7 +1368,7 @@
       "Id": "8c5ac0c8-fef2-4776-a89e-1924a443695f",
       "Name": "Sample guide",
       "Kind": "Comment",
-      "X": 832,
+      "X": 832.8,
       "Y": 0,
       "Curve": null,
       "ChildGraph": null,
@@ -1586,13 +1609,13 @@
     }
   ],
   "History": {
-    "RootId": "cb1a27cf-357c-4e8e-869f-1206f0fc0fff",
-    "CurrentNodeId": "cb1a27cf-357c-4e8e-869f-1206f0fc0fff",
-    "TimelineRevisionId": "bee4aab3-78b6-4f15-809f-c39d1a0567a1",
+    "RootId": "b0caee18-ba4c-4a2e-933e-7210fb6563ef",
+    "CurrentNodeId": "b0caee18-ba4c-4a2e-933e-7210fb6563ef",
+    "TimelineRevisionId": "6011f0fe-608c-4361-b6b4-652194115f8d",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "cb1a27cf-357c-4e8e-869f-1206f0fc0fff",
+        "Id": "b0caee18-ba4c-4a2e-933e-7210fb6563ef",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "Start",
@@ -1616,7 +1639,7 @@
                     "Kind": "ParticleEmission",
                     "Name": "Emission",
                     "X": 0,
-                    "Y": 156,
+                    "Y": -148,
                     "PortType": "Float",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -1626,8 +1649,8 @@
                           "Id": "838f405d-a9c9-4639-76c8-e775e3df1a2d",
                           "Kind": "EmissionStart",
                           "Name": "Emission Start",
-                          "X": 0,
-                          "Y": 169,
+                          "X": 40,
+                          "Y": 320,
                           "PortType": "Signal",
                           "PortCategory": "Signal",
                           "Curve": null,
@@ -1643,8 +1666,8 @@
                           "Id": "a0568833-21f9-5736-5f74-77aa1846f9e4",
                           "Kind": "EmissionBurst",
                           "Name": "Initial Burst",
-                          "X": 330,
-                          "Y": 169,
+                          "X": 520,
+                          "Y": 300,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -1666,8 +1689,8 @@
                           "Id": "ff521664-02d0-880c-6035-ffc1eaedaa14",
                           "Kind": "EmitterRate",
                           "Name": "Emitter Rate",
-                          "X": 330,
-                          "Y": 0,
+                          "X": 520,
+                          "Y": 40,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -1689,8 +1712,8 @@
                           "Id": "520755da-9ffb-2da1-88a6-c8b8adaa0ff8",
                           "Kind": "Add",
                           "Name": "Add",
-                          "X": 782,
-                          "Y": 72,
+                          "X": 1100,
+                          "Y": 100,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -1706,8 +1729,8 @@
                           "Id": "9c7839a4-3c7b-f677-6ce6-30f63f8a5b48",
                           "Kind": "GroupOutputFloat",
                           "Name": "Spawn requests",
-                          "X": 1152,
-                          "Y": 72,
+                          "X": 1600,
+                          "Y": 100,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -1932,6 +1955,29 @@
                         "Id": "flowId",
                         "Type": "string",
                         "Value": "renderStep"
+                      },
+                      {
+                        "Id": "boundsMode",
+                        "Type": "string",
+                        "Value": "Fixed"
+                      },
+                      {
+                        "Id": "boundsCenter",
+                        "Type": "vector3",
+                        "Value": [
+                          0,
+                          2.5,
+                          0
+                        ]
+                      },
+                      {
+                        "Id": "boundsExtent",
+                        "Type": "vector3",
+                        "Value": [
+                          7,
+                          7,
+                          7
+                        ]
                       }
                     ],
                     "GroupAsset": null,
@@ -2940,7 +2986,7 @@
               "Id": "8c5ac0c8-fef2-4776-a89e-1924a443695f",
               "Kind": "Comment",
               "Name": "Sample guide",
-              "X": 832,
+              "X": 832.8,
               "Y": 0,
               "PortType": "Comment",
               "PortCategory": "Parameter",
@@ -3205,7 +3251,7 @@
           "SortGroups": null,
           "LodLevels": null,
           "RenderView": null,
-          "AssetId": null,
+          "AssetId": "98cf9676-7e85-403d-b3e5-8ff289fdb622",
           "EndWhenIdle": false
         },
         "ArchiveIndex": 0

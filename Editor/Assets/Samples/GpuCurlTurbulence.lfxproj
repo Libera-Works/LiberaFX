@@ -338,6 +338,29 @@
                 "Id": "flowId",
                 "Type": "string",
                 "Value": "renderStep"
+              },
+              {
+                "Id": "boundsMode",
+                "Type": "string",
+                "Value": "Fixed"
+              },
+              {
+                "Id": "boundsCenter",
+                "Type": "vector3",
+                "Value": [
+                  0,
+                  2.5,
+                  0
+                ]
+              },
+              {
+                "Id": "boundsExtent",
+                "Type": "vector3",
+                "Value": [
+                  5,
+                  6,
+                  5
+                ]
               }
             ],
             "GroupAsset": null,
@@ -1979,13 +2002,13 @@
     }
   ],
   "History": {
-    "RootId": "43898c24-9a17-4b78-b5f5-5c20a6b2ccec",
-    "CurrentNodeId": "43898c24-9a17-4b78-b5f5-5c20a6b2ccec",
-    "TimelineRevisionId": "dbd381f3-c9df-499a-a11a-1ceb02165a93",
+    "RootId": "eb5e80c9-5fed-4fdc-84d7-b05d4ef6fd05",
+    "CurrentNodeId": "eb5e80c9-5fed-4fdc-84d7-b05d4ef6fd05",
+    "TimelineRevisionId": "46d1b919-3bbb-428e-88e2-b4f5f9f1ed17",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "43898c24-9a17-4b78-b5f5-5c20a6b2ccec",
+        "Id": "eb5e80c9-5fed-4fdc-84d7-b05d4ef6fd05",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "Start",
@@ -2325,6 +2348,29 @@
                         "Id": "flowId",
                         "Type": "string",
                         "Value": "renderStep"
+                      },
+                      {
+                        "Id": "boundsMode",
+                        "Type": "string",
+                        "Value": "Fixed"
+                      },
+                      {
+                        "Id": "boundsCenter",
+                        "Type": "vector3",
+                        "Value": [
+                          0,
+                          2.5,
+                          0
+                        ]
+                      },
+                      {
+                        "Id": "boundsExtent",
+                        "Type": "vector3",
+                        "Value": [
+                          5,
+                          6,
+                          5
+                        ]
                       }
                     ],
                     "GroupAsset": null,

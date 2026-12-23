@@ -125,6 +125,7 @@ public static partial class ParticleSamples
             @Color = float4(one, one, one, saturate(one - @Age / @Lifetime));
             """);
         root.WireGpu(FireMaterial(root, "Ember material", GlowingLineMaterial.Create([1, .5f, .13f], cooling: true, round: true)), embers);
+        GpuBounds(root, embers, RendererBounds.Fixed, [1.5, 1.5, 0], [6, 3, 4.5]); // the fast ones roll 6 m far
         var spawn = new FireStage(update: false);
         spawn.Set("position", AtGpuEvent(spawn.G, EmberHits), "Position");
         Looks(spawn, life: .16, size: [.24, .24], color: [1, 1, 1, 1]);
