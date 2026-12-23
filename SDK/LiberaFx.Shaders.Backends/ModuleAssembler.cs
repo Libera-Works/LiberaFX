@@ -216,7 +216,8 @@ internal static class ModuleAssembler
             ? dialect.Declare(module, body, includeWritable: compute, usage, module.Kernels.FirstOrDefault(item => item.Name == onlyKernel))
             : [];
         if (raster)
-            foreach (var pass in module.Passes.Where(item => onlyPass is null || item == onlyPass))
+            // The source holds the functions of every pass, also when only one is written.
+            foreach (var pass in module.Passes)
                 body.Append(dialect.Varyings(pass));
         if (options.Before is { } before) body.Append(dialect.MapLanguage(module.Snippets[before]).TrimEnd('\n')).Append('\n');
         var prelude = dialect.Prelude;
