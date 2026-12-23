@@ -7,7 +7,7 @@ using LiberaFx.Services.Gpu;
 namespace LiberaFx.Services.Samples;
 
 // GpuPointSetBand (docs/site/point-sets.md): GPU particles scattered over a band that waves and turns, and move with it.
-//   Attribute Graph: a Plane with Twist, two travelling Waves and Noise is the Point Set "Band", built again every step.
+//   Attribute Graph: a Plane with a turning Twist, two travelling Waves and Noise is the Point Set "Band", built again every step.
 //   GPU Spawn: each particle takes a random place on its surface (@Place). GPU Update: it reads where that place is now.
 public static partial class ParticleSamples
 {
@@ -21,10 +21,10 @@ public static partial class ParticleSamples
         var root = new Builder();
         root.Add("Comment", "Sample guide", ("width", "float", 760d), ("height", "float", 270d), ("text", "string",
             "GpuPointSetBand · particles that keep their place on a moving band\n" +
-            "1. Attribute Graph: the Point Set Band is a Plane with Twist, Wave and Noise. Wave and Noise move, so its surface moves.\n" +
+            "1. Attribute Graph: the Point Set Band is a Plane with Twist, Wave and Noise. All three have a Speed, so its surface turns and waves.\n" +
             "2. Dots (GPU), Spawn: Sample Point Set (Surface) picks a random place and keeps it in the attribute Place. Of two places, the one nearer the middle is more likely, so the edge is soft.\n" +
             "3. Dots, Update: Read Point Attributes at Place gives where that place is now. The band also turns slowly around X.\n" +
-            "1. アトリビュートグラフ：Point Set「Band」は Twist・Wave・Noise を付けた Plane です。Wave と Noise が動くので、面も動きます。\n" +
+            "1. アトリビュートグラフ：Point Set「Band」は Twist・Wave・Noise を付けた Plane です。3 つとも「速度」があるので、面は回りながら波打ちます。\n" +
             "2. Dots（GPU）の Spawn：Sample Point Set（Surface）が面の上の場所を 1 つランダムに選び、属性 Place に覚えます。2 つの候補のうち帯の中ほどのものが選ばれやすいので、縁はぼやけます。\n" +
             "3. Dots の Update：Place の場所が今ある位置を読みます。帯は X 軸のまわりにもゆっくり回ります。"));
         var material = root.AddProcedural("ProceduralMaterial", "Dot material", PointSetBandDot);
@@ -89,7 +89,7 @@ public static partial class ParticleSamples
             Shape = 14, Size = [36, 3.3f, 1], SegmentsU = PointSetBandColumns - 1, SegmentsV = PointSetBandRows - 1,
             Modifiers =
             [
-                new() { Kind = 0, Axis = 0, Values = Numbers(560) },                                         // Twist along X
+                new() { Kind = 0, Axis = 0, Values = Numbers(560, 12) },                                     // Twist along X, 12 degrees a second
                 new() { Kind = 3, Axis = 1, Values = Numbers(1.8f, 2.5f, .1f, -.14f) },                      // Wave: up and down
                 new() { Kind = 3, Axis = 2, Values = Numbers(1.5f, 1.4f, .2f, .09f) },                       // Wave: near and far
                 new() { Kind = 5, Axis = 1, Count = 2, Seed = 5, Values = Numbers(.7f, .22f, 0, .16f, .5f) } // Noise: uneven cloth

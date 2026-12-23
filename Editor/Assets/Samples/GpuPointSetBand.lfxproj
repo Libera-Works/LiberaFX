@@ -30,7 +30,7 @@
         {
           "Id": "text",
           "Type": "string",
-          "Value": "GpuPointSetBand \u00B7 particles that keep their place on a moving band\n1. Attribute Graph: the Point Set Band is a Plane with Twist, Wave and Noise. Wave and Noise move, so its surface moves.\n2. Dots (GPU), Spawn: Sample Point Set (Surface) picks a random place and keeps it in the attribute Place. Of two places, the one nearer the middle is more likely, so the edge is soft.\n3. Dots, Update: Read Point Attributes at Place gives where that place is now. The band also turns slowly around X.\n1. \u30A2\u30C8\u30EA\u30D3\u30E5\u30FC\u30C8\u30B0\u30E9\u30D5\uFF1APoint Set\u300CBand\u300D\u306F Twist\u30FBWave\u30FBNoise \u3092\u4ED8\u3051\u305F Plane \u3067\u3059\u3002Wave \u3068 Noise \u304C\u52D5\u304F\u306E\u3067\u3001\u9762\u3082\u52D5\u304D\u307E\u3059\u3002\n2. Dots\uFF08GPU\uFF09\u306E Spawn\uFF1ASample Point Set\uFF08Surface\uFF09\u304C\u9762\u306E\u4E0A\u306E\u5834\u6240\u3092 1 \u3064\u30E9\u30F3\u30C0\u30E0\u306B\u9078\u3073\u3001\u5C5E\u6027 Place \u306B\u899A\u3048\u307E\u3059\u30022 \u3064\u306E\u5019\u88DC\u306E\u3046\u3061\u5E2F\u306E\u4E2D\u307B\u3069\u306E\u3082\u306E\u304C\u9078\u3070\u308C\u3084\u3059\u3044\u306E\u3067\u3001\u7E01\u306F\u307C\u3084\u3051\u307E\u3059\u3002\n3. Dots \u306E Update\uFF1APlace \u306E\u5834\u6240\u304C\u4ECA\u3042\u308B\u4F4D\u7F6E\u3092\u8AAD\u307F\u307E\u3059\u3002\u5E2F\u306F X \u8EF8\u306E\u307E\u308F\u308A\u306B\u3082\u3086\u3063\u304F\u308A\u56DE\u308A\u307E\u3059\u3002"
+          "Value": "GpuPointSetBand \u00B7 particles that keep their place on a moving band\n1. Attribute Graph: the Point Set Band is a Plane with Twist, Wave and Noise. All three have a Speed, so its surface turns and waves.\n2. Dots (GPU), Spawn: Sample Point Set (Surface) picks a random place and keeps it in the attribute Place. Of two places, the one nearer the middle is more likely, so the edge is soft.\n3. Dots, Update: Read Point Attributes at Place gives where that place is now. The band also turns slowly around X.\n1. \u30A2\u30C8\u30EA\u30D3\u30E5\u30FC\u30C8\u30B0\u30E9\u30D5\uFF1APoint Set\u300CBand\u300D\u306F Twist\u30FBWave\u30FBNoise \u3092\u4ED8\u3051\u305F Plane \u3067\u3059\u30023 \u3064\u3068\u3082\u300C\u901F\u5EA6\u300D\u304C\u3042\u308B\u306E\u3067\u3001\u9762\u306F\u56DE\u308A\u306A\u304C\u3089\u6CE2\u6253\u3061\u307E\u3059\u3002\n2. Dots\uFF08GPU\uFF09\u306E Spawn\uFF1ASample Point Set\uFF08Surface\uFF09\u304C\u9762\u306E\u4E0A\u306E\u5834\u6240\u3092 1 \u3064\u30E9\u30F3\u30C0\u30E0\u306B\u9078\u3073\u3001\u5C5E\u6027 Place \u306B\u899A\u3048\u307E\u3059\u30022 \u3064\u306E\u5019\u88DC\u306E\u3046\u3061\u5E2F\u306E\u4E2D\u307B\u3069\u306E\u3082\u306E\u304C\u9078\u3070\u308C\u3084\u3059\u3044\u306E\u3067\u3001\u7E01\u306F\u307C\u3084\u3051\u307E\u3059\u3002\n3. Dots \u306E Update\uFF1APlace \u306E\u5834\u6240\u304C\u4ECA\u3042\u308B\u4F4D\u7F6E\u3092\u8AAD\u307F\u307E\u3059\u3002\u5E2F\u306F X \u8EF8\u306E\u307E\u308F\u308A\u306B\u3082\u3086\u3063\u304F\u308A\u56DE\u308A\u307E\u3059\u3002"
         }
       ],
       "GroupAsset": null,
@@ -7189,7 +7189,7 @@
                     {
                       "Id": "speed",
                       "Type": "float",
-                      "Value": 0
+                      "Value": 12
                     },
                     {
                       "Id": "centerX",
@@ -7596,13 +7596,13 @@
     }
   ],
   "History": {
-    "RootId": "73d5e37b-ff9b-45a8-8f17-1b79c29c8372",
-    "CurrentNodeId": "73d5e37b-ff9b-45a8-8f17-1b79c29c8372",
-    "TimelineRevisionId": "b5fdadc5-8a02-4e20-b3ff-8f36e69a026b",
+    "RootId": "99ceba0e-2687-4716-9e4b-0380b70f6d3d",
+    "CurrentNodeId": "99ceba0e-2687-4716-9e4b-0380b70f6d3d",
+    "TimelineRevisionId": "2a701711-8ab7-4bfb-8965-349d1b9cefc2",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "73d5e37b-ff9b-45a8-8f17-1b79c29c8372",
+        "Id": "99ceba0e-2687-4716-9e4b-0380b70f6d3d",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "Start",
@@ -7634,7 +7634,7 @@
                 {
                   "Id": "text",
                   "Type": "string",
-                  "Value": "GpuPointSetBand \u00B7 particles that keep their place on a moving band\n1. Attribute Graph: the Point Set Band is a Plane with Twist, Wave and Noise. Wave and Noise move, so its surface moves.\n2. Dots (GPU), Spawn: Sample Point Set (Surface) picks a random place and keeps it in the attribute Place. Of two places, the one nearer the middle is more likely, so the edge is soft.\n3. Dots, Update: Read Point Attributes at Place gives where that place is now. The band also turns slowly around X.\n1. \u30A2\u30C8\u30EA\u30D3\u30E5\u30FC\u30C8\u30B0\u30E9\u30D5\uFF1APoint Set\u300CBand\u300D\u306F Twist\u30FBWave\u30FBNoise \u3092\u4ED8\u3051\u305F Plane \u3067\u3059\u3002Wave \u3068 Noise \u304C\u52D5\u304F\u306E\u3067\u3001\u9762\u3082\u52D5\u304D\u307E\u3059\u3002\n2. Dots\uFF08GPU\uFF09\u306E Spawn\uFF1ASample Point Set\uFF08Surface\uFF09\u304C\u9762\u306E\u4E0A\u306E\u5834\u6240\u3092 1 \u3064\u30E9\u30F3\u30C0\u30E0\u306B\u9078\u3073\u3001\u5C5E\u6027 Place \u306B\u899A\u3048\u307E\u3059\u30022 \u3064\u306E\u5019\u88DC\u306E\u3046\u3061\u5E2F\u306E\u4E2D\u307B\u3069\u306E\u3082\u306E\u304C\u9078\u3070\u308C\u3084\u3059\u3044\u306E\u3067\u3001\u7E01\u306F\u307C\u3084\u3051\u307E\u3059\u3002\n3. Dots \u306E Update\uFF1APlace \u306E\u5834\u6240\u304C\u4ECA\u3042\u308B\u4F4D\u7F6E\u3092\u8AAD\u307F\u307E\u3059\u3002\u5E2F\u306F X \u8EF8\u306E\u307E\u308F\u308A\u306B\u3082\u3086\u3063\u304F\u308A\u56DE\u308A\u307E\u3059\u3002"
+                  "Value": "GpuPointSetBand \u00B7 particles that keep their place on a moving band\n1. Attribute Graph: the Point Set Band is a Plane with Twist, Wave and Noise. All three have a Speed, so its surface turns and waves.\n2. Dots (GPU), Spawn: Sample Point Set (Surface) picks a random place and keeps it in the attribute Place. Of two places, the one nearer the middle is more likely, so the edge is soft.\n3. Dots, Update: Read Point Attributes at Place gives where that place is now. The band also turns slowly around X.\n1. \u30A2\u30C8\u30EA\u30D3\u30E5\u30FC\u30C8\u30B0\u30E9\u30D5\uFF1APoint Set\u300CBand\u300D\u306F Twist\u30FBWave\u30FBNoise \u3092\u4ED8\u3051\u305F Plane \u3067\u3059\u30023 \u3064\u3068\u3082\u300C\u901F\u5EA6\u300D\u304C\u3042\u308B\u306E\u3067\u3001\u9762\u306F\u56DE\u308A\u306A\u304C\u3089\u6CE2\u6253\u3061\u307E\u3059\u3002\n2. Dots\uFF08GPU\uFF09\u306E Spawn\uFF1ASample Point Set\uFF08Surface\uFF09\u304C\u9762\u306E\u4E0A\u306E\u5834\u6240\u3092 1 \u3064\u30E9\u30F3\u30C0\u30E0\u306B\u9078\u3073\u3001\u5C5E\u6027 Place \u306B\u899A\u3048\u307E\u3059\u30022 \u3064\u306E\u5019\u88DC\u306E\u3046\u3061\u5E2F\u306E\u4E2D\u307B\u3069\u306E\u3082\u306E\u304C\u9078\u3070\u308C\u3084\u3059\u3044\u306E\u3067\u3001\u7E01\u306F\u307C\u3084\u3051\u307E\u3059\u3002\n3. Dots \u306E Update\uFF1APlace \u306E\u5834\u6240\u304C\u4ECA\u3042\u308B\u4F4D\u7F6E\u3092\u8AAD\u307F\u307E\u3059\u3002\u5E2F\u306F X \u8EF8\u306E\u307E\u308F\u308A\u306B\u3082\u3086\u3063\u304F\u308A\u56DE\u308A\u307E\u3059\u3002"
                 }
               ],
               "GroupAsset": null,
@@ -14805,7 +14805,7 @@
                             {
                               "Id": "speed",
                               "Type": "float",
-                              "Value": 0
+                              "Value": 12
                             },
                             {
                               "Id": "centerX",
