@@ -216,6 +216,11 @@
           "ja": "ゲームタグと時間"
         },
         {
+          "path": "view-place.html",
+          "en": "Effects in UI and 2D games",
+          "ja": "UI と 2D ゲームのエフェクト"
+        },
+        {
           "path": "emit-without-new-effects.html",
           "en": "Emit without new effects",
           "ja": "エフェクトを増やさずに出す"

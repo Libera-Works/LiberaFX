@@ -404,6 +404,15 @@ SDK 導入・Live Preview 接続・パッケージ書き出しまでの全体フ
 </div>
 <div class="doc-card" markdown="1">
 
+[UI と 2D ゲームのエフェクト](view-place.md)
+{: .doc-card-title}
+
+ボタン、リザルト画面、2D のレベルにエフェクトを出します（Godot）。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [エフェクトを増やさずに出す](emit-without-new-effects.md)
 {: .doc-card-title}
 

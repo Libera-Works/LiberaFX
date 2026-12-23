@@ -404,6 +404,15 @@ Hide, freeze, stop or find effects by the game's own tags; keep effects running 
 </div>
 <div class="doc-card" markdown="1">
 
+[Effects in UI and 2D games](view-place.md)
+{: .doc-card-title}
+
+Show an effect on a button, a result screen or in a 2D level (Godot).
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [Emit without new effects](emit-without-new-effects.md)
 {: .doc-card-title}
 

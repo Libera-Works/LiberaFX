@@ -77,3 +77,7 @@
 
 - **Draw Stack per scope** (#130, 2026-12-11): an ordered list of cards under Sort Group and slot headers, dragged to reorder. Global order maps to the engine's priority; local order shares the anchor's sort distance with a tiny offset per member. Only the sort key is faked; geometry and bounds stay true. Culling stays in the engine.
 - **Render targets** (#112, 2026-12-10): a Target card above the renderer cards; Framebuffer is the default but removable; Render Texture targets pick a named slot. Slots are defined in project settings (max 8); the runtime owns and registers the textures at init (no first-play allocation hitch); an unbound slot skips its renderers. Written value = the material's RGBA. Slot clear: Every Frame (default) or In Use only; fading is a view-covering Multiply quad sorted first. There is no dedicated Distortion renderer card.
+
+## Effects in UI and 2D games
+
+- **`Game` is the only view name with a meaning; the game says where any other tag is drawn** (2026-12-23, #125). No UI, 2D or pixel setting on the effect. A **View Place** shows a tag in a rectangle of the screen; its names are approved for the three engines (`docs/design/ui-effects.md` §2.2, `game-api.md` §3.9). It looks like the same effect in the 3D scene of the same renderer.

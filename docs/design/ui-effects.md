@@ -1,7 +1,8 @@
 # Effects in UI and in 2D games (#125)
 
 Status: design, 2026-12-23. Decided by the user: no special view besides `Game`, the author gives a tag, and the game
-says where the tag is drawn (§1). The public names in §2 are a proposal until the user has seen them. Nothing is built.
+says where the tag is drawn (§1). The public names in §2.2 are approved (user, 2026-12-23). The View Place is built in Godot;
+Unity and Unreal follow with the same names.
 
 The question: an effect made in metres shall play on a button, a gauge, a result screen, or in a 2D game that is built
 in pixels.
@@ -82,7 +83,7 @@ There are two ways for an effect to be seen in it:
 
 ### 2.2 The names
 
-They follow [game-api.md](game-api.md) §3 and are added there when they are built. "Pixels" are the layout pixels of the
+**Approved by the user, 2026-12-23.** They follow [game-api.md](game-api.md) §3, which names them in §3.9. "Pixels" are the layout pixels of the
 engine's UI, so DPI and UI scale stay the engine's work.
 
 | Meaning | Unreal | Unity | Godot |
@@ -455,16 +456,13 @@ The settings exist **[code]**: Unreal **Use Real Time**, Unity **Use Unscaled Ti
 ## 8. Questions for the user
 
 Settled 2026-12-23: no special view name, a tag instead; 100 pixels per metre, or a height in metres; Godot first; the
-texture way for the first release. Open:
-
-1. **The names of §2.2**, above all *View Place* and `AddViewPlace`.
-2. **Position without a third number.** The idea was (tag, xyz, size). Proposed is x and y, because which one lies above is
-   already the business of each engine's UI. A z would be a second order beside it.
+texture way for the first release; the names of §2.2, with a position of x and y only, because which one lies above is
+already the business of each engine's UI. Nothing is open.
 
 ## 9. Order of work
 
 1. `Menu` and Menu Camera are removed; the editor offers the project's tags. No name of §2 is needed for this.
-2. The names of §2.2 are confirmed and go into game-api.md §3.
+2. The names of §2.2 are confirmed and stand in game-api.md §3.9. Done.
 3. Godot's View Place with size, margin, `AddEffect` and `PlaceSize`, then `follow_canvas`; then Unity with the separate alpha
    blend, and Unreal.
 4. Preview switch and notes on nodes; sample (a button frame that follows its size); documentation EN / JA; MCP.

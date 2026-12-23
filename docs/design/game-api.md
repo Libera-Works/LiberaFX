@@ -630,6 +630,19 @@ Engine tests of A2: the rows of the scenario in §4 that A2 covers, as `Libera.R
 
 Other C ABI functions keep their names: they say what the native layer does, and a custom engine wraps them anyway.
 
+### 3.9 The View Place: effects in UI and in 2D games (approved 2026-12-23)
+
+New names, so there is no "before". What they do and all their parameters: [ui-effects.md](ui-effects.md) §2.2. Built in Godot;
+in Unity and Unreal the names are taken, and nobody uses them for something else.
+
+| Meaning | Unreal | Unity | Godot |
+| --- | --- | --- | --- |
+| The place | `ULiberaViewPlace` | `LiberaFxViewPlace` | `LiberaFxViewPlace` |
+| Add one | `AddViewPlace` | `AddViewPlace` | `add_view_place` |
+| Put an effect in | `AddEffect` | `AddEffect` | `add_effect` |
+| A point of it in the world | `PlaceToWorld` | `PlaceToWorld` | `place_to_world` |
+| Its settings | `View`, `PixelsPerMetre`, `HeightInMetres`, `Margin` | the same | `view`, `pixels_per_metre`, `height_in_metres`, `margin`, `follow_canvas` |
+
 ## 4. Stages
 
 Order: one rule in Core (R), then the API (A), then the clips (C). The global scope (G) runs beside them. Each stage lands

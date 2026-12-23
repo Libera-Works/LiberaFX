@@ -4697,6 +4697,8 @@
         "Plugins/Godot/src/Renderer/LiberaFxGodotRenderViews.*",
         "Plugins/Godot/Tests/render_view_smoke.gd",
         "Plugins/Godot/src/Player/LiberaFxGodotViewPlace*",
+        "docs/site/view-place.md",
+        "docs/site/ja/view-place.md",
         "Plugins/Godot/doc_classes/LiberaFxViewPlace.xml",
         "Plugins/Godot/Tests/view_place_smoke.gd",
         "Converter/Cpu/ViewDependence.cs",
