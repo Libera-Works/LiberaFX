@@ -43,6 +43,7 @@ const Struct kStructs[] = {
     SAME_NAME(ProceduralResource), SAME_NAME(AdapterScope), SAME_NAME(RibbonCamera),
     SAME_NAME(TopologyComputeFrame), SAME_NAME(TopologyComputeReadback), SAME_NAME(TopologyComputeExecutor),
     SAME_NAME(InstanceOptions), SAME_NAME(PreparedCacheStats), SAME_NAME(ParticleSpriteAnimationInfo),
+    SAME_NAME(VertexAnimationInfo), SAME_NAME(VertexAnimationTexture),
     {"AtlasFrame", sizeof(LiberaAtlasFrame)},
     {"SpriteVertex", sizeof(LiberaSpriteVertex)},
     {"CpuParticleEvent", sizeof(LiberaCpuParticleEvent)},
