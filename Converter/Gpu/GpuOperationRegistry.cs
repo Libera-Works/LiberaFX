@@ -17,7 +17,9 @@ public enum TypePolicy
     // #359 Select with any number of inputs: a Float or a Bool chooses, the others have the result's type.
     Choose,
     // #359 Variable and Read Variable (no inputs), Set Variable (a Bool, then a value of the node's type).
-    Variable
+    Variable,
+    // #360 a Graph Group in a kernel and its output pins: the types are those of the group's pins, which only its content knows.
+    Group
 }
 public sealed record GpuInputDescriptor(string Id, GpuType DefaultType, IReadOnlyList<double> DefaultValue,
     bool OptionalInDsl = false, double? Minimum = null, double? Maximum = null);
@@ -108,7 +110,7 @@ public static partial class GpuOperationRegistry
         result = GpuType.Float;
         if (d is null || inputs is null || inputs.Count < d.MinInputs || inputs.Count > d.MaxInputs ||
             inputs.Any(t => !Enum.IsDefined(t) || t == GpuType.Quaternion)) return false;
-        if (d.Policy is TypePolicy.Literal or TypePolicy.Attribute or TypePolicy.Uniform or TypePolicy.ReadById) return false;
+        if (d.Policy is TypePolicy.Literal or TypePolicy.Attribute or TypePolicy.Uniform or TypePolicy.ReadById or TypePolicy.Group) return false;
         if (d.Policy is TypePolicy.WorldField or TypePolicy.SceneDepth or TypePolicy.SceneCollide or TypePolicy.CollideShape or TypePolicy.PointSetRead or TypePolicy.Decompose) return false; // the type comes from the selected output
         // A sampled value's type comes from the field declaration; only the inside flag is fixed.
         if (d.Policy == TypePolicy.FieldSample && d.ResultType is null) return false;
@@ -163,6 +165,7 @@ public static partial class GpuOperationRegistry
             TypePolicy.PointSetCount or TypePolicy.Scalability => inputs.Count == 0,
             TypePolicy.Choose => inputs[0] is GpuType.Float or GpuType.Bool && (Float(result) || result == GpuType.Bool) && inputs.Skip(1).All(type => type == result),
             TypePolicy.Variable => GpuVariables.IsType(result) && (inputs.Count == 0 || inputs[0] == GpuType.Bool && inputs[1] == result),
+            TypePolicy.Group => true, // GpuKernelGroups checks the wires against the pins
             TypePolicy.Logic => inputs.All(type => type == GpuType.Bool),
             TypePolicy.EmitEvent => inputs.Count == 1 && inputs[0] == GpuType.Float,
             TypePolicy.Spring => inputs.Count == 5 && inputs.Take(3).All(type => type == GpuType.Float3) &&
@@ -202,7 +205,7 @@ public static partial class GpuOperationRegistry
     public static bool TryGetDslOperation(string name, out GpuOp op)
     {
         foreach (var d in Operations.Values)
-            if (d.DslName == name && d.Policy is not (TypePolicy.Literal or TypePolicy.Attribute or TypePolicy.Uniform or TypePolicy.Component or TypePolicy.FieldSample or TypePolicy.Variable or TypePolicy.Scalability or TypePolicy.Decompose))
+            if (d.DslName == name && d.Policy is not (TypePolicy.Literal or TypePolicy.Attribute or TypePolicy.Uniform or TypePolicy.Component or TypePolicy.FieldSample or TypePolicy.Variable or TypePolicy.Scalability or TypePolicy.Decompose or TypePolicy.Group))
             { op = d.Op; return true; }
         op = default; return false;
     }

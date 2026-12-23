@@ -306,8 +306,10 @@ public static partial class GpuRenderGraph
 
     private sealed partial class GpuRenderKernelBuilder(GraphNodeSnapshot renderer, bool topology = false,
         IReadOnlyList<AttributeDeclaration>? attributes = null, bool ribbon = false, bool cpuParticles = false,
-        IReadOnlyList<AttributeDeclaration>? declared = null)
+        IReadOnlyList<AttributeDeclaration>? declared = null, string? kernelPrefix = null)
     {
+        /// <summary>#360: the nodes of a Graph Group in a Spawn or Update kernel, not of a Render Graph.</summary>
+        private bool IsKernel => kernelPrefix is not null;
         private bool IsTopology => topology;
         private bool IsCpuParticles => cpuParticles;
         private string RendererName => renderer.Name;
@@ -315,6 +317,7 @@ public static partial class GpuRenderGraph
         public SortedDictionary<string, (string Source, int Index, GpuType Type)> CpuInputs { get; } = new(StringComparer.Ordinal);
         private readonly List<GpuNode> _nodes = [];
         private readonly Dictionary<string, GpuType> _types = new(StringComparer.Ordinal);
+        private readonly Dictionary<Guid, string[]> _read = []; // the output pins of each node that a wire reads
         private readonly Dictionary<string, string> _shared = new(StringComparer.Ordinal);
 
         private string Emit(GpuOp op, GpuType type, IReadOnlyList<string>? inputs = null, IReadOnlyList<double>? value = null,
@@ -322,7 +325,7 @@ public static partial class GpuRenderGraph
         {
             var key = $"{op}|{type}|{string.Join(",", inputs ?? [])}|{string.Join(",", value ?? [])}|{attribute}|{uniform}|{component}";
             if (_shared.TryGetValue(key, out var existing)) return existing;
-            var id = $"r{_nodes.Count:D5}";
+            var id = NextId();
             _nodes.Add(new GpuNode
             {
                 Id = id, Op = op, Type = type, Inputs = [.. inputs ?? []], Value = [.. value ?? []],
@@ -333,6 +336,7 @@ public static partial class GpuRenderGraph
             return id;
         }
 
+        private string NextId() => $"{kernelPrefix ?? "r"}{_nodes.Count:D5}";
         private string Constant(GpuType type, params double[] values) => Emit(GpuOp.Constant, type, value: values);
         private string Scalar(double value) => Constant(GpuType.Float, value);
         private static int Width(GpuType type) => ParticleAbi.FloatComponentCount(type);
@@ -349,6 +353,7 @@ public static partial class GpuRenderGraph
         {
             var from = _types[source];
             if (from == target) return source;
+            if (from == GpuType.UInt) throw new InvalidDataException("In a GPU kernel the particle's Seed goes only to the Seed of a Random node.");
             var width = Width(target);
             if (width == 1) return Component(source, 0);
             var lanes = Enumerable.Range(0, width).Select(lane =>
@@ -483,7 +488,7 @@ public static partial class GpuRenderGraph
         /// <summary>#270: an F-Curve table lookup at <paramref name="x"/> (one CurveLut instruction).</summary>
         private string CurveTable(GpuCurveTable table, string x)
         {
-            var id = $"r{_nodes.Count:D5}";
+            var id = NextId();
             _nodes.Add(new GpuNode { Id = id, Op = GpuOp.FCurve, Type = GpuType.Float, Inputs = [x], CurveTable = table });
             _types[id] = GpuType.Float;
             return id;
@@ -545,15 +550,13 @@ public static partial class GpuRenderGraph
                 Emit(GpuOp.Div, GpuType.Float4, [value, length]), identity]);
         }
 
-        public KernelGraph Build(RenderGraphCompilation.LoweredGraph lowered)
+        /// <summary>The nodes, each after those it reads.</summary>
+        private List<GraphNodeSnapshot> Order(GraphSnapshot graph, out Dictionary<Guid, List<GraphConnectionSnapshot>> incoming)
         {
-            var graph = lowered.Graph;
-            var definitions = GraphNodeDefinition.ByKind;
             var byId = graph.Nodes.ToDictionary(node => node.Id);
-            var inputs = lowered.Inputs.ToDictionary(input => input.NodeId);
-            var outputs = lowered.Outputs.ToDictionary(output => output.NodeId);
-            var values = new Dictionary<(Guid, string), string>();
-            var incoming = graph.Nodes.ToDictionary(node => node.Id, _ => new List<GraphConnectionSnapshot>());
+            var read = graph.Connections.ToLookup(edge => edge.SourceNodeId, edge => edge.SourcePortId ?? "");
+            foreach (var node in graph.Nodes) _read[node.Id] = read[node.Id].Distinct(StringComparer.Ordinal).ToArray();
+            incoming = graph.Nodes.ToDictionary(node => node.Id, _ => new List<GraphConnectionSnapshot>());
             var consumers = graph.Nodes.ToDictionary(node => node.Id, _ => new List<Guid>());
             foreach (var edge in graph.Connections)
             {
@@ -574,6 +577,26 @@ public static partial class GpuRenderGraph
             }
             if (order.Count != graph.Nodes.Count)
                 throw new InvalidDataException($"The Render Graph of '{renderer.Name}' contains a cycle.");
+            return order;
+        }
+
+        private static void Translate(Translation translation, GraphNodeDefinition definition)
+        {
+            if (Translations.TryGetValue(translation.Name, out var translate)) translate(translation);
+            else if (GraphEnumBranchSchema.TryGetValueDefinition(definition.Kind, out _)) EnumValue(translation);
+            else if (GraphEnumBranchSchema.TryGetSelector(definition.Kind, out _, out _, out var cases)) EnumSelect(translation, cases);
+            else if (PackNodes.Link(definition) is { } link) PackOperator(translation, definition, link);
+            else throw translation.Missing();
+        }
+
+        public KernelGraph Build(RenderGraphCompilation.LoweredGraph lowered)
+        {
+            var graph = lowered.Graph;
+            var definitions = GraphNodeDefinition.ByKind;
+            var inputs = lowered.Inputs.ToDictionary(input => input.NodeId);
+            var outputs = lowered.Outputs.ToDictionary(output => output.NodeId);
+            var values = new Dictionary<(Guid, string), string>();
+            var order = Order(graph, out var incoming);
 
             var writes = new List<AttributeWrite>();
             foreach (var node in order)
@@ -611,9 +634,7 @@ public static partial class GpuRenderGraph
                 }
                 // Which nodes reach this point is decided by the definitions (places.gpuRender, #121) before
                 // lowering; NodeAvailabilityTests check that every such node has a translation.
-                if (Translations.TryGetValue(translation.Name, out var translate)) translate(translation);
-                else if (PackNodes.Link(definition) is { } link) PackOperator(translation, definition, link);
-                else throw translation.Missing();
+                Translate(translation, definition);
             }
             return new KernelGraph { Id = renderer.Id.ToString("D"), Stage = KernelStage.Render, Nodes = _nodes, Writes = writes };
         }
@@ -624,6 +645,7 @@ public static partial class GpuRenderGraph
             "FloatX2" => GpuType.Float2,
             "FloatX3" => GpuType.Float3,
             "FloatX4" or "Color" => GpuType.Float4,
+            _ when GraphEnumBranchSchema.IsEnumPort(portType) => GpuType.Float, // #360: the value's number
             _ => throw new InvalidDataException($"'{node}' uses {portType}, which a GPU Render Graph cannot evaluate.")
         };
 

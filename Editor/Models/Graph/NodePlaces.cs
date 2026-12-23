@@ -21,9 +21,9 @@ public enum NodePlace
     CpuSpawn,
     /// <summary>A CPU Particle's Update stage.</summary>
     CpuUpdate,
-    /// <summary>A GPU Particle's Spawn kernel (reserved: kernels use the GPU operation palette).</summary>
+    /// <summary>A Graph Group in a GPU Particle's Spawn kernel (the kernel itself has the GPU operation palette).</summary>
     GpuSpawn,
-    /// <summary>A GPU Particle's Update kernel (reserved, as GpuSpawn).</summary>
+    /// <summary>A Graph Group in a GPU Particle's Update kernel.</summary>
     GpuUpdate,
     /// <summary>The Render Graph of a CPU renderer (CPU Particle, Direct Draw; also the Ribbon renderers).</summary>
     CpuRender,
@@ -63,7 +63,8 @@ public enum PlaceUse : byte
 /// <summary>
 /// Where a node definition is usable, read from the node JSON <c>places</c> object: place name (or the group
 /// <c>default</c> / <c>all</c>) to <c>usable</c>, <c>lowered</c> or <c>unusable</c>. Groups apply first, then
-/// the two stages of a particle (<c>cpuStage</c>, <c>gpuStage</c>), then single places. A definition without <c>places</c> is usable in the default places.
+/// the two stages of a particle (<c>cpuStage</c>, <c>gpuStage</c>), then single places. A GPU kernel takes what a GPU Render Graph takes
+/// unless the object says otherwise: both use the same translations (#360). A definition without <c>places</c> is usable in the default places.
 /// </summary>
 public sealed class NodePlaces
 {
@@ -81,6 +82,7 @@ public sealed class NodePlaces
         NodePlace.CpuRender, NodePlace.CustomTopology, NodePlace.PointAttributes
     });
 
+    public static bool IsGpuStage(NodePlace place) => place is NodePlace.GpuSpawn or NodePlace.GpuUpdate;
     public static bool IsCpuStage(NodePlace place) => place is NodePlace.CpuSpawn or NodePlace.CpuUpdate;
 
     /// <summary>Per-element graphs: one pure function per particle, point or view. They carry no Signals.</summary>
@@ -92,6 +94,9 @@ public sealed class NodePlaces
 
     public static NodePlaces Default { get; } = new(Every.ToDictionary(place => place,
         place => DefaultPlaces.Contains(place) ? PlaceUse.Usable : PlaceUse.Unusable));
+    /// <summary>The default places and the graphs that the GPU computes (#360: the Enum nodes, which have no JSON).</summary>
+    public static NodePlaces DefaultAndGpu { get; } = new(Every.ToDictionary(place => place,
+        place => DefaultPlaces.Contains(place) || place == NodePlace.GpuRender || IsGpuStage(place) ? PlaceUse.Usable : PlaceUse.Unusable));
     public static NodePlaces All { get; } = new(Every.ToDictionary(place => place, _ => PlaceUse.Usable));
     /// <summary>Every node canvas of the Effect layer, not the World Field, Topology, Attribute or Constraint flows (Reroutes, group boundaries).</summary>
     public static NodePlaces EffectLayer { get; } = new(Every.ToDictionary(place => place,
@@ -186,8 +191,10 @@ public sealed class NodePlaces
             foreach (var place in DefaultPlaces) uses[place] = use;
         foreach (var (key, spawn, update) in Stages)
             foreach (var entry in entries.Where(entry => entry.Key == key)) uses[spawn] = uses[update] = entry.Use;
+        var kernels = entries.Any(entry => entry.Key is AllGroup or "gpuStage" or "gpuSpawn" or "gpuUpdate");
         foreach (var (key, use) in entries)
             if (TryParsePlace(key, out var place)) uses[place] = use;
+        if (!kernels) uses[NodePlace.GpuSpawn] = uses[NodePlace.GpuUpdate] = uses[NodePlace.GpuRender];
         if (uses.Values.All(use => use == PlaceUse.Unusable))
             throw new InvalidDataException("Node places must make the node usable somewhere.");
         return new NodePlaces(uses);
@@ -200,7 +207,7 @@ public sealed class NodePlaces
         if (Every.All(place => Use(place) == PlaceUse.Usable)) return new Dictionary<string, string> { [AllGroup] = "usable" };
         var useDefault = DefaultPlaces.Count(place => Use(place) == PlaceUse.Usable) * 2 > DefaultPlaces.Count;
         if (useDefault) result[DefaultGroup] = "usable";
-        PlaceUse Baseline(NodePlace place) => useDefault && DefaultPlaces.Contains(place) ? PlaceUse.Usable : PlaceUse.Unusable;
+        PlaceUse Baseline(NodePlace place) => IsGpuStage(place) ? Use(NodePlace.GpuRender) : useDefault && DefaultPlaces.Contains(place) ? PlaceUse.Usable : PlaceUse.Unusable;
         foreach (var place in Every)
         {
             if (Use(place) == Baseline(place)) continue;

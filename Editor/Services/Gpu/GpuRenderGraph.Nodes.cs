@@ -9,7 +9,7 @@ public static partial class GpuRenderGraph
     private sealed partial class GpuRenderKernelBuilder
     {
         /// <summary>One node being translated: its connected inputs, and where its outputs go.</summary>
-        private sealed class Translation(GpuRenderKernelBuilder builder, GraphNodeDefinition definition, GraphNodeSnapshot node, GpuType type,
+        private sealed partial class Translation(GpuRenderKernelBuilder builder, GraphNodeDefinition definition, GraphNodeSnapshot node, GpuType type,
             IReadOnlyList<GraphConnectionSnapshot> incoming, Dictionary<(Guid, string), string> values)
         {
             public GpuRenderKernelBuilder Builder => builder;
@@ -139,7 +139,8 @@ public static partial class GpuRenderGraph
             }, "Floor");
             Add(t => t.Output(t.Emit(GpuOp.Add, t.Emit(GpuOp.Mul, t.Input("a"), t.Input("b")), t.Input("c"))), "Mad");
 
-            Add(CurveOfCpuParticle, "FloatFCurve");
+            Add(Curve, "FloatFCurve");
+            AddKernelNodes(Add);
             Add(Uniform("time", GpuType.Float), "Time"); // #368: of the effect, for CPU particles too
             // #109: the same tier select as GPU programs, on the render-graph qualityTier uniform (slot 22).
             Add(NotInTopology(t => t.Output(t.Builder.Emit(GpuOp.Scalability, GpuType.Float,
@@ -183,9 +184,9 @@ public static partial class GpuRenderGraph
 
         // #151 2b: a CPU sprite's F-Curve reads what the CPU VM reads: the same table (#270, one CurveLut instruction with the
         // same lookup), or with the table off its keys (LbVfxRuntimeValueInternal.h evaluateCurve), in float.
-        private static void CurveOfCpuParticle(Translation t)
+        private static void Curve(Translation t)
         {
-            if (!t.Builder.IsCpuParticles) throw t.Missing();
+            if (!t.Builder.IsCpuParticles && !t.Builder.IsKernel) throw t.Missing();
             if (t.Node.Curve is null) throw new InvalidDataException($"Node '{t.Node.Name}' has no F-Curve data.");
             var time = t.Source("time") is { } source ? t.Builder.Coerce(source, GpuType.Float)
                 : t.Builder.Emit(GpuOp.ReadUniform, GpuType.Float, uniform: "time"); // #389: without a wire as a Time node

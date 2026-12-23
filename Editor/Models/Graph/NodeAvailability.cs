@@ -42,7 +42,7 @@ public static class NodeAvailability
         return false;
     }
 
-    /// <summary>Value types a GPU Render Graph evaluates (matrices are lowered to rows first).</summary>
+    /// <summary>Value types a GPU Render Graph and a GPU kernel evaluate (matrices are lowered to rows first).</summary>
     private static readonly HashSet<string> GpuRenderTypes = new(StringComparer.Ordinal)
         { "Float", "Bool", "FloatX2", "FloatX3", "FloatX4", "Color", "Matrix", "Matrix3x3", "Matrix3x4", "Matrix4x4" };
 
@@ -79,10 +79,12 @@ public static class NodeAvailability
     {
         var place = NodePlace.Effect;
         var graph = root;
+        IReadOnlyDictionary<Guid, NodePlace>? kernels = null; // the groups of a GPU Particle's kernels (#360)
         foreach (var id in path)
         {
             if (graph?.Nodes.FirstOrDefault(node => node.Id == id) is not { } owner) break;
-            place = ChildPlace(owner.Kind, place);
+            place = kernels?.GetValueOrDefault(owner.Id, NodePlace.Particle) is { } kernel && NodePlaces.IsGpuStage(kernel) ? kernel : ChildPlace(owner.Kind, place);
+            kernels = GpuKernelGroups.Stages(owner);
             graph = owner.ChildGraph;
         }
         return place;
@@ -91,7 +93,7 @@ public static class NodeAvailability
     /// <summary>Whether values of <paramref name="portType"/> can flow in <paramref name="place"/>.</summary>
     public static bool Carries(NodePlace place, string portType) =>
         !(NodePlaces.IsPure(place) && portType == "Signal") &&
-        (place != NodePlace.GpuRender || GpuRenderTypes.Contains(portType));
+        (place != NodePlace.GpuRender && !NodePlaces.IsGpuStage(place) || GpuRenderTypes.Contains(portType) || GraphEnumBranchSchema.IsEnumPort(portType));
 
     /// <summary>The first port type of <paramref name="definition"/> that <paramref name="place"/> cannot carry, or null.</summary>
     public static string? UncarriedType(GraphNodeDefinition definition, NodePlace place)
@@ -133,8 +135,8 @@ public static class NodeAvailability
         NodePlace.Particle => "a particle's or Direct Draw's own level",
         NodePlace.CpuSpawn => "the Spawn stage of a CPU particle",
         NodePlace.CpuUpdate => "the Update stage of a CPU particle",
-        NodePlace.GpuSpawn => "the Spawn kernel of a GPU particle",
-        NodePlace.GpuUpdate => "the Update kernel of a GPU particle",
+        NodePlace.GpuSpawn => "a Graph Group in the Spawn kernel of a GPU particle",
+        NodePlace.GpuUpdate => "a Graph Group in the Update kernel of a GPU particle",
         NodePlace.CpuRender => "a CPU Render Graph",
         NodePlace.GpuRender => "a GPU Render Graph",
         NodePlace.CustomTopology => "a Custom Topology",
@@ -203,7 +205,11 @@ public static class NodeAvailability
                     string.Join(", ", allowed.Select(id => NodePlaces.TryParsePlace(id, out var other) ? PlaceName(other) : id)) + ".");
             if (recursive && node.ChildGraph is { } child)
             {
-                foreach (var problem in Problems(child, ChildPlace(node.Kind, place), [.. path, node.Id]))
+                if (GpuKernelGroups.Stages(node) is { Count: > 0 } kernels)
+                    foreach (var card in child.Nodes.Where(card => kernels.ContainsKey(card.Id)))
+                        foreach (var problem in Problems(new([card], []), kernels[card.Id], [.. path, node.Id]))
+                            yield return problem;
+                foreach (var problem in Problems(GpuKernelGroups.WithoutGroups(node), ChildPlace(node.Kind, place), [.. path, node.Id]))
                     yield return problem;
             }
         }

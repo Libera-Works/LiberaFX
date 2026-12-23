@@ -14,6 +14,8 @@ public static class FixedChoiceLowering
     /// <summary>A graph on the way from the root, with the wires that reach its Group Inputs from outside.</summary>
     private sealed class Scope(GraphSnapshot graph, Scope? parent, IReadOnlyDictionary<Guid, GraphConnectionSnapshot> outside)
     {
+        /// <summary>Nodes of the outermost graph that stand for a value of the running effect.</summary>
+        public IReadOnlySet<Guid>? Running { get; init; }
         public GraphSnapshot Graph => graph;
         public Scope? Parent => parent;
         public IReadOnlyDictionary<Guid, GraphConnectionSnapshot> Outside => outside;
@@ -48,10 +50,11 @@ public static class FixedChoiceLowering
 
     private readonly record struct Fixed(double Number, bool IsBool);
 
-    public static GraphSnapshot Lower(GraphSnapshot graph)
+    /// <param name="running">Nodes that look like a number but stand for a value of the running effect (a wire of a GPU kernel).</param>
+    public static GraphSnapshot Lower(GraphSnapshot graph, IReadOnlySet<Guid>? running = null)
     {
         if (!Contains(graph)) return graph;
-        return Lower(new Scope(GroupExposedItems.Materialize(graph), null, new Dictionary<Guid, GraphConnectionSnapshot>()), graph);
+        return Lower(new Scope(GroupExposedItems.Materialize(graph), null, new Dictionary<Guid, GraphConnectionSnapshot>()) { Running = running }, graph);
     }
 
     private static bool IsEnumSelect(GraphNodeKind kind) => GraphEnumBranchSchema.TryGetSelector(kind, out _, out _, out _);
@@ -150,7 +153,7 @@ public static class FixedChoiceLowering
     /// <summary>The number at the other end of a wire, if nothing running is in between: through reroutes, group pins and settled choices.</summary>
     private static Fixed? Trace(Scope scope, GraphConnectionSnapshot wire, HashSet<(Scope, Guid)> path)
     {
-        if (scope.Node(wire.SourceNodeId) is not { } node || !path.Add((scope, node.Id))) return null;
+        if (scope.Node(wire.SourceNodeId) is not { } node || scope.Running?.Contains(node.Id) == true || !path.Add((scope, node.Id))) return null;
         try
         {
             switch (node.Kind.Value)

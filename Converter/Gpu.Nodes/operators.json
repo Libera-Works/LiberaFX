@@ -346,6 +346,14 @@
       "id": "SetVariable", "displayName": "Set Variable", "dslName": "set", "typePolicy": "Variable",
       "inputs": [{ "id": "condition", "type": "Bool", "default": 1 }, { "id": "value", "type": "Float" }],
       "comment": "#359: the CPU node Set Variable, with a condition where that one has a Signal. Nothing reads its result."
+    },
+    {
+      "id": "Group", "displayName": "Graph Group", "typePolicy": "Group", "minInputs": 0, "maxInputs": 64, "inputs": [],
+      "comment": "#360: a Graph Group in a kernel. Attribute is its node in the GPU Particle's graph, GroupPins the pin of each input. The converter puts its nodes here (GpuKernelGroups)."
+    },
+    {
+      "id": "GroupOutput", "displayName": "Group Output", "typePolicy": "Group", "inputs": [{ "id": "group", "type": "Float" }],
+      "comment": "#360: one output pin of a Graph Group: Attribute names the pin. It is drawn on the card of its group."
     }
   ]
 }

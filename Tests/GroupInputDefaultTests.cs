@@ -413,7 +413,7 @@ internal static class GroupInputDefaultTests
         finally { Export<HostRelease>("libera_spawnable_host_release")(host); }
     }
 
-    private sealed class NativeLibraryScope : IDisposable
+    internal sealed class NativeLibraryScope : IDisposable
     {
         public IntPtr Handle { get; } = NativeLibrary.Load(Environment.GetEnvironmentVariable("LIBERAFX_PREVIEW_NATIVE_LIBRARY") ?? throw new InvalidOperationException("LIBERAFX_PREVIEW_NATIVE_LIBRARY is not set."));
         public void Dispose() => NativeLibrary.Free(Handle);

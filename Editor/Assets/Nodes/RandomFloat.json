@@ -2,7 +2,7 @@
   "schemaVersion": 1, "typeId": "9bd7a620-c8e1-4f35-a962-000000000021",
   "namespace": "LiberaFx", "kind": "RandomFloat", "name": "Random Float",
   "displayNameKey": "QuaternionRandom.Node.RandomFloat", "descriptionKey": "QuaternionRandom.Help.RandomFloat",
-  "group": "Random", "groupNameKey": "QuaternionRandom.Group.Random", "portType": "Float", "portCategory": "Parameter",
+  "group": "Random", "groupNameKey": "QuaternionRandom.Group.Random", "portType": "Float", "portCategory": "Parameter", "places": { "default": "usable", "gpuStage": "usable" },
   "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },
   "inputPorts": [{ "id": "seed", "name": "Seed (uint32)" }, { "id": "sampleIndex", "name": "Sample Index (uint32)" }, { "id": "min", "name": "Min" }, { "id": "max", "name": "Max" }, { "id": "nodeSeed", "name": "Node Seed (0..65535)" }],
   "outputPorts": [{ "id": "value", "name": "Value" }],

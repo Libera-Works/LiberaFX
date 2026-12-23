@@ -114,6 +114,10 @@ public enum GpuOp
     ReadVariable = 84,
     /// <summary>#359: the CPU node Set Variable, with a condition where that one has a Signal. Nothing reads its result.</summary>
     SetVariable = 85,
+    /// <summary>#360: a Graph Group in a kernel. Attribute is its node in the GPU Particle's graph, GroupPins the pin of each input. The converter puts its nodes here (GpuKernelGroups).</summary>
+    Group = 86,
+    /// <summary>#360: one output pin of a Graph Group: Attribute names the pin. It is drawn on the card of its group.</summary>
+    GroupOutput = 87,
 }
 
 public static partial class GpuOperationRegistry
@@ -283,6 +287,10 @@ public static partial class GpuOperationRegistry
             [], []),
         Op(GpuOp.SetVariable, "libera.nodes.gpu/SetVariable", "Set Variable", "set", 2, 2, TypePolicy.Variable,
             [In("condition", GpuType.Bool, 1), In("value", GpuType.Float, 0)], []),
+        Op(GpuOp.Group, "libera.nodes.gpu/Group", "Graph Group", "group", 0, 64, TypePolicy.Group,
+            [], []),
+        Op(GpuOp.GroupOutput, "libera.nodes.gpu/GroupOutput", "Group Output", "groupoutput", 1, 1, TypePolicy.Group,
+            [In("group", GpuType.Float, 0)], []),
     ];
     private static GpuOutputDescriptor[] DecomposeTransformOutputs() => [new("position", GpuType.Float3), new("rotation", GpuType.Float3), new("scale", GpuType.Float3), new("valid", GpuType.Float), new("quaternion", GpuType.Float4)];
 

@@ -170,6 +170,9 @@ public sealed record GpuNode
     /// of settings.x; null reads settings.x (<see cref="GpuCollideRadius"/>).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? RadiusFromSize { get; init; }
+    /// <summary>#360, Graph Group: the pin of the group that each input is, as the editor names it (GroupBoundarySchema).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? GroupPins { get; init; }
 }
 public sealed record AttributeWrite(string Id, string Attribute, string Value, TextSpan? SourceSpan = null);
 public sealed record FlowStep

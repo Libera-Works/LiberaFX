@@ -5,7 +5,7 @@
   "displayNameKey": "RenderGraph.Node.RollAxes", "descriptionKey": "RenderGraph.Help.RollAxes",
   "group": "Render Graph", "groupNameKey": "RenderGraph.Group",
   "portType": "FloatX3", "portCategory": "Parameter",
-  "places": { "cpuRender": "usable", "gpuRender": "usable" },
+  "places": { "cpuRender": "usable", "gpuRender": "usable", "gpuStage": "unusable" },
   "inputPorts": [
     { "id": "right", "name": "Right", "displayNameKey": "RenderGraph.Output.Right", "portType": "FloatX3" },
     { "id": "up", "name": "Up", "displayNameKey": "RenderGraph.Output.Up", "portType": "FloatX3" },

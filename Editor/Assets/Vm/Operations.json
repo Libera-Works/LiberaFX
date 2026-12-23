@@ -683,6 +683,14 @@
       {
         "op": 85,
         "id": "SetVariable"
+      },
+      {
+        "op": 86,
+        "id": "Group"
+      },
+      {
+        "op": 87,
+        "id": "GroupOutput"
       }
     ]
   }

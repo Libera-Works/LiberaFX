@@ -5,7 +5,7 @@
   "displayNameKey": "RenderGraph.Node.Context", "descriptionKey": "RenderGraph.Help.Context",
   "group": "Render Graph", "groupNameKey": "RenderGraph.Group",
   "portType": "Matrix", "portCategory": "Parameter",
-  "places": { "cpuRender": "usable", "gpuRender": "usable" },
+  "places": { "cpuRender": "usable", "gpuRender": "usable", "gpuStage": "unusable" },
   "inputPorts": [],
   "outputPorts": [
     { "id": "drawMatrix", "name": "Draw Matrix", "displayNameKey": "RenderGraph.Port.DrawMatrix", "portType": "Matrix3x4" }

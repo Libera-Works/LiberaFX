@@ -5,7 +5,7 @@
   "displayNameKey": "RenderGraph.Node.OrientAxes", "descriptionKey": "RenderGraph.Help.OrientAxes",
   "group": "Render Graph", "groupNameKey": "RenderGraph.Group",
   "portType": "FloatX3", "portCategory": "Parameter",
-  "places": { "cpuRender": "usable", "gpuRender": "usable" },
+  "places": { "cpuRender": "usable", "gpuRender": "usable", "gpuStage": "unusable" },
   "inputPorts": [
     { "id": "matrix", "name": "Matrix", "displayNameKey": "RenderGraph.Port.Matrix", "portType": "Matrix" },
     { "id": "orientation", "name": "Orientation", "displayNameKey": "RenderGraph.Port.Orientation", "portType": "FloatX4" }

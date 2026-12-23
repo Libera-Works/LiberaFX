@@ -1,0 +1,270 @@
+using System.Runtime.InteropServices;
+using LiberaFx.Converter.Cpu;
+using LiberaFx.Converter.Gpu;
+using LiberaFx.Models.Commands;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Gpu;
+using LiberaFx.Services.Preview;
+using LiberaFx.Tests;
+using LiberaFx.ViewModels.Graph;
+using static ValueLogicTests;
+
+/// <summary>
+/// #360 (docs/design/graph-group-inputs.md, part A): a Graph Group in a kernel of a GPU Particle gives the values that the same group
+/// gives in the Update of a CPU Particle, every node that may stand there has a translation, and mistakes name what to change.
+/// </summary>
+internal static class GpuKernelGroupTests
+{
+    [DllImport("liberafx_native", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int libera_gpu_pure_operation(uint[] instruction, uint[] operands, uint[]? constants, uint constantWords, [Out] uint[] result);
+
+    private const double Frame = 1 / 60.0;
+    private const string Card = "card", Wire = "wire", Seen = "seen";
+
+    public static void Run()
+    {
+        VerifyValues();
+        VerifyEveryNode();
+        VerifyProgram();
+        VerifyMistakes();
+        Console.WriteLine("Graph Groups in kernels: the CPU's values, every node, stable programs and mistakes passed.");
+    }
+
+    private static string In(GraphNodeSnapshot input) => GroupBoundarySchema.InputPortId(input.Id);
+    private static string Out(GraphNodeSnapshot output) => GroupBoundarySchema.OutputPortId(output.Id);
+    private static string? Port(GraphNodeSnapshot node) => GraphNodeDefinition.Find(node.Kind)!.OutputPorts?.FirstOrDefault()?.Id;
+
+    /// <summary>A group whose input Age (the number 0.25 without a wire) goes through <paramref name="content"/> to a Float output.</summary>
+    private static (GraphNodeSnapshot Group, GraphNodeSnapshot Input, GraphNodeSnapshot Output) Group(
+        Func<GraphNodeSnapshot, (GraphNodeSnapshot[] Nodes, GraphConnectionSnapshot[] Edges, GraphNodeSnapshot End, string? Port)> content)
+    {
+        var (input, output) = (Node("GroupInputFloat", ("value", "float", 0.25d)), Node("GroupOutputFloat"));
+        var (nodes, edges, end, port) = content(input);
+        return (Node("GraphGroup") with { ChildGraph = new([input, output, .. nodes], [.. edges, new(end.Id, output.Id, null, port)]) }, input, output);
+    }
+
+    private static (GraphNodeSnapshot, GraphNodeSnapshot, GraphNodeSnapshot) One(string kind, string? pin, params (string, string, object)[] parameters) => Group(input =>
+    {
+        var node = Made(kind, parameters);
+        return ([node], pin is null ? [] : [new(input.Id, node.Id, pin)], node, Port(node));
+    });
+
+    private static void VerifyValues()
+    {
+        var clock = One("Time", null);
+        (GraphNodeSnapshot, GraphNodeSnapshot, GraphNodeSnapshot) Lane(string kind, string lane, params (string, string, object)[] parameters) => Group(_ =>
+        {
+            var (node, split) = (Node(kind, parameters), Node("BreakVector3"));
+            return ([node, split], [new(node.Id, split.Id, "a", "value")], split, lane);
+        });
+        var cases = new List<(string Label, (GraphNodeSnapshot Group, GraphNodeSnapshot Input, GraphNodeSnapshot Output) Case, bool Wired)>
+        {
+            ("Add", One("Add", "a", ("b", "float", 2d)), true), ("Multiply without a wire", One("Multiply", "a", ("b", "float", 3d)), false),
+            ("Sine", One("Sin", "a"), true), ("Particle Age", One("CpuParticleAge", null), false), ("Time", clock, false),
+            ("Random Float", One("RandomFloat", null, ("min", "float", 2d), ("max", "float", 5d), ("nodeSeed", "float", 7d)), false),
+            ("Random Vector", Lane("RandomVector3", "y"), false), ("Random Unit Sphere x", Lane("RandomUnitSphere", "x"), false),
+            ("Random Unit Sphere y", Lane("RandomUnitSphere", "y"), false), ("Random In Sphere z", Lane("RandomInSphere", "z"), false),
+            ("F-Curve over a wire", One("FloatFCurve", "time", ("lut", "string", "off")), true), ("F-Curve over the time", One("FloatFCurve", null, ("lut", "string", "off")), false),
+            // A group in a group, and a default that is a card (part C).
+            ("Nested", Group(input =>
+            {
+                var (group, inner, result) = One("Multiply", "a", ("b", "float", -2d));
+                return ([group], [new(input.Id, group.Id, In(inner))], group, Out(result));
+            }), true),
+            ("A default from a card", Group(input =>
+            {
+                var (age, twice) = (Node("CpuParticleAge"), Node("Multiply", ("b", "float", 2d)));
+                return ([age, twice], [new(age.Id, input.Id, "value", Port(age)), new(input.Id, twice.Id, "a")], twice, Port(twice));
+            }), false),
+        };
+        using var native = new GroupInputDefaultTests.NativeLibraryScope();
+        foreach (var (label, item, wired) in cases)
+        {
+            var program = Expanded(Particle(item, wired)).Program;
+            Require(!GpuGroupCards.HasAny(program), label + ": the card is replaced.");
+            var kernel = program.Kernels.Single(one => one.Id == "update");
+            var graph = Cpu(item, wired);
+            var system = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
+            var seed = CoreValues.ParticleSeed(CoreValues.InstanceSystemSeed(1, 0), FirstId(native.Handle, graph, system.Id));
+            VariableTests.Steps(native.Handle, graph, label, 40, (frame, lane) =>
+            {
+                var gpu = Evaluate(kernel, new() { ["Age"] = [lane(1)], ["Seed"] = [BitConverter.UInt32BitsToSingle(seed)] }, new() { ["time"] = [(float)(frame * Frame)] });
+                Require(Math.Abs(gpu - lane(0)) <= Math.Max(2e-5, Math.Abs(lane(0)) * 2e-5), $"{label}, step {frame}: CPU {lane(0)}, GPU {gpu}.");
+            });
+            _ = GpuCompiler.Compile(program);
+        }
+    }
+
+    /// <summary>The group in the Update of a CPU Particle: red is its value, green the Age it saw.</summary>
+    private static GraphSnapshot Cpu((GraphNodeSnapshot Group, GraphNodeSnapshot Input, GraphNodeSnapshot Output) item, bool wired) =>
+        ParticleGoalTests.Edit(ParticleGoalTests.Container(), update: stage =>
+        {
+            GraphNodeSnapshot Of(string kind) => stage.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == kind);
+            var (entry, output, age, vector, color) = (Of("CpuParticleStageEvent"), Of("CpuParticleAttributesOutput"), Node("CpuParticleAge"), Node("ComposeVector4"), Node("Vector4ToColor"));
+            GraphConnectionSnapshot[] wire = wired ? [new(age.Id, item.Group.Id, In(item.Input), Port(age))] : [];
+            return new([entry, output, age, vector, color, item.Group], [new(entry.Id, output.Id, "signal", "then"), new(item.Group.Id, vector.Id, "r", Out(item.Output)),
+                new(age.Id, vector.Id, "g", Port(age)), new(vector.Id, color.Id, "a", Port(vector)), new(color.Id, output.Id, "color", Port(color)), .. wire]);
+        });
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int HostCreate(byte[] bytes, ulong size, uint active, ulong budget, uint events, uint instructions, out ulong host);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int HostAdvance(ulong host, double time, double delta);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int HostRelease(ulong host);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ParticleAt(ulong host, byte[] system, uint index, byte[] particle);
+
+    private static ulong FirstId(IntPtr library, GraphSnapshot graph, Guid system)
+    {
+        T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
+        var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
+        Require(Export<HostCreate>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, 8, 4 << 20, 128, 10000, out var host) == 0, "The package loads.");
+        try
+        {
+            var particle = new byte[48];
+            Require(Export<HostAdvance>("libera_spawnable_host_advance")(host, 0, 0) == 0 && Export<HostAdvance>("libera_spawnable_host_advance")(host, Frame, Frame) == 0, "The effect runs.");
+            Require(Export<ParticleAt>("libera_spawnable_host_cpu_particle_at")(host, system.ToByteArray(true), 0, particle) == 0, "The particle lives.");
+            return BitConverter.ToUInt64(particle);
+        }
+        finally { Export<HostRelease>("libera_spawnable_host_release")(host); }
+    }
+
+    /// <summary>A GPU Particle whose Update writes the group's output to Rotation; its input reads Age when <paramref name="wired"/>.</summary>
+    private static GraphNodeSnapshot Particle((GraphNodeSnapshot Group, GraphNodeSnapshot Input, GraphNodeSnapshot Output) item, bool wired, string kernelId = "update",
+        GpuType type = GpuType.Float, string? pin = null)
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var id = GpuParticleEditorService.Create(graph).Id;
+        var particle = graph.CreateSnapshot().Nodes.Single(node => node.Id == id);
+        var state = GpuParticleEditorService.ReadState(particle);
+        var (add, value) = Cards(item, wired, type, pin);
+        return GpuParticleEditorService.WithState(particle, state with { Program = state.Program with { Kernels = state.Program.Kernels.Select(kernel => kernel.Id != kernelId ? kernel : kernel with
+        {
+            Nodes = [.. kernel.Nodes, .. add], Writes = [.. kernel.Writes.Where(write => write.Attribute != "Rotation"), new AttributeWrite("group_write", "Rotation", value)]
+        }).ToList() } }) with { ChildGraph = new([.. particle.ChildGraph?.Nodes ?? [], item.Group], particle.ChildGraph?.Connections ?? []) };
+    }
+
+    private static (GpuNode[] Nodes, string Value) Cards((GraphNodeSnapshot Group, GraphNodeSnapshot Input, GraphNodeSnapshot Output) item, bool wired, GpuType type, string? pin)
+    {
+        var card = new GpuNode { Id = Card, Op = GpuOp.Group, Type = GpuType.Float, Attribute = item.Group.Id.ToString("D"), Inputs = wired ? [Wire] : [], GroupPins = wired ? [pin ?? In(item.Input)] : [] };
+        var nodes = new List<GpuNode> { card, new() { Id = Seen, Op = GpuOp.GroupOutput, Type = type, Inputs = [Card], Attribute = Out(item.Output) } };
+        if (wired) nodes.Add(new() { Id = Wire, Op = GpuOp.ReadAttribute, Type = GpuType.Float, Attribute = "Age" });
+        var value = Seen;
+        if (type is GpuType.Float2 or GpuType.Float3 or GpuType.Float4) { nodes.Add(new() { Id = "lane", Op = GpuOp.Component, Type = GpuType.Float, Inputs = [Seen], ComponentIndex = 0 }); value = "lane"; }
+        if (type == GpuType.Bool)
+        {
+            nodes.AddRange([new() { Id = "one", Op = GpuOp.Constant, Type = GpuType.Float, Value = [1] }, new() { Id = "zero", Op = GpuOp.Constant, Type = GpuType.Float, Value = [0] },
+                new() { Id = "lane", Op = GpuOp.Select, Type = GpuType.Float, Inputs = [Seen, "one", "zero"] }]);
+            value = "lane";
+        }
+        return ([.. nodes], value);
+    }
+
+    private static GpuEditorState Expanded(GraphNodeSnapshot particle) => GpuParticleEditorService.ReadState(GpuKernelGroups.Expand(particle));
+
+    /// <summary>The Rotation that the kernel writes, computed by the GPU interpreter's own operations.</summary>
+    private static float Evaluate(KernelGraph kernel, Dictionary<string, float[]> attributes, Dictionary<string, float[]> uniforms)
+    {
+        var nodes = kernel.Nodes.ToDictionary(node => node.Id, StringComparer.Ordinal);
+        var values = new Dictionary<string, (uint Type, uint[] Words)>(StringComparer.Ordinal);
+        static uint Bits(double value) => BitConverter.SingleToUInt32Bits((float)value);
+        static uint[] Four(IEnumerable<uint> words) => [.. words.Concat(new uint[4]).Take(4)];
+        (uint Type, uint[] Words) Value(string id)
+        {
+            if (values.TryGetValue(id, out var known)) return known;
+            var node = nodes[id];
+            var type = node.Type switch { GpuType.Float => 0u, GpuType.Int => 1u, GpuType.UInt => 2u, GpuType.Bool => 3u, _ => (uint)ParticleAbi.FloatComponentCount(node.Type) + 2 };
+            var inputs = node.Inputs.Select(Value).ToArray();
+            uint[] words;
+            switch (node.Op)
+            {
+                case GpuOp.Constant:
+                    var count = ParticleAbi.FloatComponentCount(node.Type);
+                    words = Four(Enumerable.Range(0, count).Select(lane => node.Value[node.Value.Count == count ? lane : 0]).Select(number => type is 1 or 2 ? (uint)(long)number : type == 3 ? number != 0 ? 1u : 0u : Bits(number)));
+                    break;
+                case GpuOp.ReadAttribute: words = Four(attributes[node.Attribute!].Select(BitConverter.SingleToUInt32Bits)); break;
+                case GpuOp.ReadUniform: words = Four(uniforms[node.Uniform!].Select(BitConverter.SingleToUInt32Bits)); break;
+                case GpuOp.Random: words = Four([Bits(CoreValues.RandomUnit(inputs[0].Words[0], inputs[1].Words[0], inputs[2].Words[0]))]); break;
+                default:
+                    uint[] instruction = [(uint)node.Op | type << 16, 0, ~0u, ~0u, ~0u, ~0u, (uint)(node.ComponentIndex ?? 0), 0], operands = new uint[16];
+                    words = new uint[4];
+                    for (var index = 0; index < inputs.Length; index++) { instruction[2 + index] = inputs[index].Type << 24 | (uint)(index * 4); inputs[index].Words.CopyTo(operands, index * 4); }
+                    Require(libera_gpu_pure_operation(instruction, operands, null, 0, words) == 0, $"The GPU's {node.Op} runs.");
+                    break;
+            }
+            return values[id] = (type, words);
+        }
+        return BitConverter.UInt32BitsToSingle(Value(kernel.Writes.Single(write => write.Attribute == "Rotation").Value).Words[0]);
+    }
+
+    /// <summary>What the editor offers in a group of an Update kernel also compiles there.</summary>
+    private static void VerifyEveryNode()
+    {
+        var failed = new List<string>();
+        var count = 0;
+        var usable = GraphNodeDefinition.All.Where(item => item.Namespace == "LiberaFx" && !item.TypeName.StartsWith(SelectSchema.RuntimePrefix, StringComparison.Ordinal) && item.Places.IsUsable(NodePlace.GpuUpdate) && !GroupBoundarySchema.IsInput(item.Kind) && !GroupBoundarySchema.IsOutput(item.Kind) &&
+            item.Kind != GraphNodeKind.GraphGroup && item.Kind != GraphNodeKind.Comment && item.TypeName is not ("Reroute" or "NamedRerouteDeclaration" or "NamedRerouteUsage")).ToArray();
+        foreach (var definition in usable)
+            foreach (var port in (definition.OutputPorts ?? []).Where(port => port.Category != GraphPortCategory.Signal))
+            {
+                var name = $"{definition.TypeName}.{port.Id}";
+                var portType = definition.GetOutputPortType(port.Id)!;
+                var node = Made(definition.TypeName);
+                (GraphNodeSnapshot Node, string Input, string? Output, string Type)? next = null;
+                if (GpuKernelGroups.Type(portType) is null)
+                {
+                    // A matrix does not leave a group: a node that takes it and gives a number shows it.
+                    next = usable.SelectMany(item => (item.InputPorts ?? []).Where(input => item.GetInputPortType(input.Id) is { } taken && (taken == portType || taken == "Matrix" && portType.StartsWith(taken, StringComparison.Ordinal))).SelectMany(input => (item.OutputPorts ?? [])
+                        .Where(output => GpuKernelGroups.Type(item.GetOutputPortType(output.Id)) is not null).Select(output => ((GraphNodeSnapshot, string, string?, string)?)(Made(item.TypeName), input.Id, output.Id, item.GetOutputPortType(output.Id)!)))).FirstOrDefault();
+                    if (next is null && portType == "Location") continue; // a place in the scene is no number: no kernel has it
+                    if (next is null) { failed.Add($"{name}: nothing takes {portType}"); continue; }
+                    portType = next.Value.Type;
+                }
+                var type = GpuKernelGroups.Type(portType)!.Value;
+                var kind = portType switch { "Float" => "Float", "FloatX2" => "Vector2", "FloatX3" => "Vector3", "FloatX4" => "Vector4", "Color" => "Color", _ => "Bool" };
+                var output = Node("GroupOutput" + kind);
+                var group = Node("GraphGroup") with { ChildGraph = next is { } reader
+                    ? new([node, reader.Node, output], [new(node.Id, reader.Node.Id, reader.Input, port.Id), new(reader.Node.Id, output.Id, null, reader.Output)])
+                    : new([node, output], [new(node.Id, output.Id, null, port.Id)]) };
+                count++;
+                var refused = definition.TypeName == "CpuParticleAttributesInput" && port.Id is "seed" or "location" or "target" or "targetColor" or "home" or "sourceColor" or "invMass" or "restScale" or "tension" or "orientation";
+                try { _ = GpuCompiler.Compile(Expanded(Particle((group, output, output), false, type: type)).Program); if (refused) failed.Add(name + " is accepted."); }
+                catch (InvalidDataException error) when (refused && error.Message.Contains(port.Id == "seed" ? "Seed" : port.Id, StringComparison.Ordinal)) { }
+                catch (Exception error) when (error is InvalidDataException or GpuValidationException) { failed.Add($"{name}: {error.Message}"); }
+            }
+        Require(failed.Count == 0, $"{failed.Count} of {count} outputs have no translation:\n" + string.Join('\n', failed));
+        Console.WriteLine($"  {count} outputs compile in an Update kernel.");
+    }
+
+    private static void VerifyProgram()
+    {
+        var item = One("Sin", "a");
+        var particle = Particle(item, true);
+        string Text(GraphNodeSnapshot node) => System.Text.Json.JsonSerializer.Serialize(Expanded(node).Program, GpuParticleEditorService.Json);
+        Require(Text(particle) == Text(particle), "The same document gives the same program.");
+        Require(GpuKernelGroups.Stages(particle).Single() is { Value: NodePlace.GpuUpdate } stage && stage.Key == item.Item1.Id, "The group stands in Update.");
+        Require(GpuKernelGroups.Stages(Particle(item, true, "spawn")).Single().Value == NodePlace.GpuSpawn, "Or in Spawn.");
+        Require(GpuKernelGroups.Expand(particle).ChildGraph!.Nodes.All(node => node.Kind != GraphNodeKind.GraphGroup), "The compiled document has no group left.");
+        _ = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(new([particle], [])));
+    }
+
+    private static void VerifyMistakes()
+    {
+        void Fails(string label, string part, GraphNodeSnapshot particle)
+        {
+            try { _ = GpuKernelGroups.Expand(particle); }
+            catch (Exception error) when (error is InvalidDataException or GpuValidationException) { Require(error.Message.Contains(part, StringComparison.Ordinal), $"{label}: {error.Message}"); return; }
+            throw new InvalidOperationException(label + " is accepted.");
+        }
+        var item = One("Sin", "a");
+        Fails("A pin that is gone", "input pin that is gone", Particle(item, true, pin: "p_gone"));
+        Fails("Another type", "not Float3", Particle(item, true, type: GpuType.Float3));
+        var particle = Particle(item, true);
+        Fails("A group that is gone", "that is gone", particle with { ChildGraph = GpuKernelGroups.WithoutGroups(particle) });
+        Fails("A node without a translation", "Random", Particle(One("RandomInt", null), false));
+    }
+
+    /// <summary>A node, with keys when it is an F-Curve. The table of a curve is the same instruction in the VM and the kernel; here its keys are compared.</summary>
+    private static GraphNodeSnapshot Made(string kind, params (string, string, object)[] parameters) => Node(kind, parameters) with
+    {
+        Curve = kind != "FloatFCurve" ? null : new([new(Guid.NewGuid(), 0.1, 1, 0, 2, CurveInterpolation.Cubic), new(Guid.NewGuid(), 0.3, 4, -1, 0, CurveInterpolation.Linear),
+            new(Guid.NewGuid(), 0.5, -2, 0, 0, CurveInterpolation.Constant)])
+    };
+}

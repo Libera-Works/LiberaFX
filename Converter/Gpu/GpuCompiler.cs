@@ -235,6 +235,7 @@ public static class GpuCompiler
             if (!Enum.IsDefined(k.Stage) || k.Stage == KernelStage.Render) Add("Stage", k.Stage == KernelStage.Render ? "Render kernels are compiled from a renderer's Render Graph and are not stored in the program." : "Unsupported kernel stage.", k.Id);
             ValidateKernel(k, attributes, resources, limits, d, p.WorldFields, p.PointSets);
             GpuVariables.Validate(k, p, d);
+            GpuGroupCards.Validate(k, d);
         }
         bool rendered = false;
         bool updated = false;

@@ -40,6 +40,8 @@
     <Compile Include="..\..\Editor\Services\Gpu\GpuRenderGraph.cs" Link="Services\GpuRenderGraph.cs" />
     <Compile Include="..\..\Editor\Services\Gpu\GpuRenderGraph.CpuSprite.cs" Link="Services\GpuRenderGraph.CpuSprite.cs" />
     <Compile Include="..\..\Editor\Services\Gpu\GpuRenderGraph.Nodes.cs" Link="Services\GpuRenderGraph.Nodes.cs" />
+    <Compile Include="..\..\Editor\Services\Gpu\GpuRenderGraph.Kernels.cs" Link="Services\GpuRenderGraph.Kernels.cs" />
+    <Compile Include="..\..\Editor\Services\Gpu\GpuKernelGroups.cs" Link="Services\GpuKernelGroups.cs" />
     <Compile Include="..\Cpu\CpuEmitterMatrixLowering.cs" Link="Services\CpuEmitterMatrixLowering.cs" />
     <Compile Include="..\Cpu\OwnerDrawRows.cs" Link="Services\OwnerDrawRows.cs" />
     <Compile Include="..\..\Editor\Models\Graph\OwnerMatrixLowering.cs" Link="Models\OwnerMatrixLowering.cs" />

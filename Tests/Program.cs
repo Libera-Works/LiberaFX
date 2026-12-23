@@ -1888,6 +1888,11 @@ internal static class Program
             if (args.Length == 2) SelectNodeTests.Capture(args[1]); else SelectNodeTests.Run();
             return;
         }
+        if (args is ["--kernel-groups"])
+        {
+            GpuKernelGroupTests.Run();
+            return;
+        }
         if (args is ["--group-places"])
         {
             GroupPlacesTests.Run();

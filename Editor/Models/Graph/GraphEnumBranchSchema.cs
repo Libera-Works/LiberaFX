@@ -125,7 +125,8 @@ public static class GraphEnumBranchSchema
                 "EnumBranches.Value")
             with
             {
-                InputPorts = [new("value", "Enum", enumType, GraphPortCategory.Parameter)]
+                InputPorts = [new("value", "Enum", enumType, GraphPortCategory.Parameter)],
+                Places = NodePlaces.DefaultAndGpu
             };
             var groupInput = Definition(groupInputKind, enumeration.TypeId, "Group Input (Enum)", enumType,
                 "Group boundary", [new NodeParameterDefinition("value", "Default", enumType,
@@ -157,7 +158,7 @@ public static class GraphEnumBranchSchema
                 var selector = Definition(kind, enumeration.TypeId, $"Enum Select ({outputType})",
                     outputType, "Enum", [new NodeParameterDefinition("fallback", "Fallback", fallbackType, fallback)
                         { DisplayNameKey = "EnumBranches.Fallback" }], ports,
-                    $"EnumBranches.Select{outputType}");
+                    $"EnumBranches.Select{outputType}") with { Places = NodePlaces.DefaultAndGpu };
                 selectors.Add(outputType, selector);
             }
             result.Add(enumeration.TypeId, new(enumeration, value, groupInput, groupOutput, selectors));
