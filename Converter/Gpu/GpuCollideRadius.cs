@@ -21,8 +21,9 @@ public static class GpuCollideRadius
 
     public static KernelGraph Lower(KernelGraph kernel)
     {
+        if (!kernel.Nodes.Any(Applies)) return kernel;
+        kernel = GpuCompiler.MaterializeUnconnectedDefaults(kernel); // this runs first, and reads the inputs
         var collides = kernel.Nodes.Where(Applies).ToArray();
-        if (collides.Length == 0) return kernel;
         var builder = new GpuKernelBuilder(kernel, "__gpuCollideRadius_", kernel.Nodes.Where(node => !Applies(node)));
         var written = kernel.Writes.FirstOrDefault(write => write.Attribute == SizeAttribute)?.Value;
         var size = written is not null && !DependsOn(kernel, written, collides.Select(node => node.Id).ToHashSet(StringComparer.Ordinal))

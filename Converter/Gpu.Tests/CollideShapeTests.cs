@@ -99,6 +99,18 @@ internal static partial class Program
         var settings = EvaluateCollide(collide, collide.Nodes.Single(node => node.Op == GpuOp.SceneCollide).Inputs[2]);
         Check(settings.Zip([0.2f, 0.5f, 0.1f]).All(pair => MathF.Abs(pair.First - pair.Second) < 1e-6f), "Collide on a Field: (radius from the size, bounce, friction).");
         Check(GpuDsl.Emit(scene).Text.Contains("Ground:position:size 2\"", StringComparison.Ordinal), "Collide writes its size factor back.");
+        // A card as it is placed: no input has a wire yet, and the bounce and the friction are the numbers on the card.
+        foreach (var wired in new[] { Kernel($"@Position = collideShape(\"plane:position:size\", {Fall});"), scene }.Select(kernel => kernel.Nodes.Single(node => node.RadiusFromSize is not null)))
+        {
+            var op = wired.Op;
+            var card = wired with { Id = "card", Inputs = [.. wired.Inputs.Select(_ => "")], InputDefaults = [.. wired.Inputs.Select((_, input) => input == 2 ? new List<double> { 9, 0.5, 0.25 } : [])] };
+            var placed = Program(new KernelGraph { Id = "update", Stage = KernelStage.Update, Nodes = [card], Writes = [new("position", "Position", "card")] });
+            var unwired = GpuCollideRadius.Lower(placed).Kernels[1];
+            var parts = unwired.Nodes.Single(node => node.Id == "card").Inputs[2];
+            Check(unwired.Nodes.All(node => node.Inputs.All(input => input != "")) && Enumerable.Range(1, 2).All(lane =>
+                EvaluateCollide(unwired, unwired.Nodes.Single(node => node.Id == parts).Inputs[lane])[0] == (lane == 1 ? 0.5f : 0.25f)), $"An unwired {op} keeps the numbers on the card.");
+            if (op == GpuOp.CollideShape) GpuCompiler.Compile(placed); // Collide needs a Field graph
+        }
         // Off is absent: the program and its JSON are what they were. Other operators may not have it.
         var plain = Program(Kernel($"@Position = collideShape(\"plane:position\", {Fall});"));
         Check(ReferenceEquals(GpuCollideRadius.Lower(plain), plain) && !GpuCompiler.Serialize(plain).Contains("adiusFromSize", StringComparison.Ordinal),
