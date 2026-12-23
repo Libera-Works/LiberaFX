@@ -65,12 +65,9 @@ namespace LiberaFx.Unity
                     ? LiberaFxRenderScope.ReadDrawTransform(host, containerId == null, containerId, instanceId, definition.drawRows)
                     : Matrix4x4.identity;
                 var customStride = renderGraph.CustomSlotCount;
-                if (renderParticles.Length < total)
-                {
-                    renderParticles = new NativeRenderParticle[total];
-                    renderOutputs = new double[checked(total * renderGraph.Stride)];
-                }
-                if (renderCustom.Length < total * customStride) renderCustom = new double[checked(total * customStride)];
+                LiberaFxReusedArrays.Grow(ref renderParticles, total);
+                LiberaFxReusedArrays.Grow(ref renderOutputs, checked(total * renderGraph.Stride));
+                LiberaFxReusedArrays.Grow(ref renderCustom, checked(total * customStride));
                 for (var first = 0; first < total; first += 256)
                 {
                     var chunk = Math.Min(256, total - first);

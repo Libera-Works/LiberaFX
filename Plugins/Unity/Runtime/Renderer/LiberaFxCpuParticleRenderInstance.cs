@@ -253,7 +253,7 @@ namespace LiberaFx.Unity
             else
             {
                 ReadParticles(host, containerId, instanceId, definition.nodeIdBytes, total, ref renderParticles, ref renderCustom, customStride);
-                if (procedural && materialValues.Length < total) materialValues = new NativeCpuParticleMaterialValues[total];
+                if (procedural) LiberaFxReusedArrays.Grow(ref materialValues, total);
             }
             for (var first = 0; procedural && particleSource == null && first < total; first += 256)
             {
@@ -286,7 +286,7 @@ namespace LiberaFx.Unity
             }
             // #285: the Render Graph outputs and the instance arrays below exist only on the CPU path (no compute, a
             // compiler fallback, or the parity reference); the GPU sprite chain above never allocates them.
-            if (renderOutputs.Length < total * renderGraph.Stride) renderOutputs = new double[checked(total * renderGraph.Stride)];
+            LiberaFxReusedArrays.Grow(ref renderOutputs, checked(total * renderGraph.Stride));
             renderGraph.SetContext(drawMatrix, definition.drawScale);
             renderGraph.SetView(cam, effectToWorld);
             renderGraph.SetHost(host, containerId, instanceId);

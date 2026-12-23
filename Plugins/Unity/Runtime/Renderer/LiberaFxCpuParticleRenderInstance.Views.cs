@@ -54,8 +54,8 @@ namespace LiberaFx.Unity
         internal static void ReadParticles(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId,
             byte[] nodeId, int total, ref NativeRenderParticle[] particles, ref double[] custom, int customStride)
         {
-            if (particles.Length < total) particles = new NativeRenderParticle[total];
-            if (custom.Length < total * customStride) custom = new double[checked(total * customStride)];
+            LiberaFxReusedArrays.Grow(ref particles, total);
+            LiberaFxReusedArrays.Grow(ref custom, checked(total * customStride));
             for (var first = 0; first < total; first += 256)
             {
                 var chunk = Math.Min(256, total - first);

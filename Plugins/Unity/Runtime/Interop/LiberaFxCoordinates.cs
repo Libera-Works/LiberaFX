@@ -25,7 +25,7 @@ namespace LiberaFx.Unity
         Length
     }
     [Serializable, StructLayout(LayoutKind.Sequential)]
-    public partial struct CoordinateBasis
+    public partial struct CoordinateBasis : IEquatable<CoordinateBasis>
     {
         public int axisX;
         public int axisY;
@@ -44,6 +44,12 @@ namespace LiberaFx.Unity
                     unitsPerMetre >= 1e-9 && unitsPerMetre <= 1e9;
             }
         }
+
+        // Without these a comparison puts both values on the heap, once for each effect and frame (#388).
+        public bool Equals(CoordinateBasis other) => axisX == other.axisX && axisY == other.axisY && axisZ == other.axisZ &&
+            unitsPerMetre.Equals(other.unitsPerMetre);
+        public override bool Equals(object other) => other is CoordinateBasis basis && Equals(basis);
+        public override int GetHashCode() => ((axisX * 31 + axisY) * 31 + axisZ) * 31 + unitsPerMetre.GetHashCode();
 
         public double[] Convert(SpatialValueKind kind, bool toHost, double[] values)
         {

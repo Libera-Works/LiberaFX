@@ -140,6 +140,7 @@ namespace LiberaFx.Unity.Editor
                     // #300: and one of the effects whose material reads their own local time, whatever their ages.
                     Check(batches == 3, "three batches (" + batches + " batches)");
                     Check(members == 10, "every draw in a batch (" + members + " members)");
+                    CheckAllocations("batched");
                     on = Capture();
                     LiberaFxCpuSpriteBatches.Enabled = false;
                     return;
@@ -148,6 +149,7 @@ namespace LiberaFx.Unity.Editor
                 {
                     LiberaFxCpuSpriteBatches.Counts(out var batches, out _);
                     Check(batches == 0, "batching off leaves no batch (" + batches + ")");
+                    CheckAllocations("each draw its own");
                     var off = Capture();
                     Compare("on vs off", on, off);
                     LiberaFxCpuSpriteBatches.Enabled = true;
@@ -163,6 +165,31 @@ namespace LiberaFx.Unity.Editor
             }
             catch (Exception error) { Finish(error); }
         }
+
+        // #388: the frame of all effects (inputs, the shared advance, their draws) once more, with the time stopped: what it still
+        // allocates is of the world (a few objects), never of each effect or draw.
+        static void CheckAllocations(string how)
+        {
+            var frameOf = new List<Action>();
+            foreach (var owner in objects)
+                if (owner && owner.TryGetComponent<LiberaFxEffect>(out var effect)) frameOf.Add(LateUpdateOf(effect));
+            var effects = frameOf.Count;
+            frameOf.Add(LateUpdateOf(Resources.FindObjectsOfTypeAll<LiberaFxSharedSimulation>()[0]));
+            var least = int.MaxValue; // what every frame allocates is in all rounds; what is made once or twice a second is not
+            LiberaFxCpuSpriteBatches.Diagnostics = false; // its descriptions are texts
+            for (var round = 0; round < 5; ++round)
+            {
+                UnityEngine.Rendering.AsyncGPUReadback.WaitAllRequests(); // so that every round measures the reach again
+                var allocated = LiberaManagedAllocations.Count(() => { foreach (var each in frameOf) each(); });
+                least = Math.Min(least, allocated);
+            }
+            LiberaFxCpuSpriteBatches.Diagnostics = true;
+            report += "allocations of a frame of " + effects + " effects, " + how + ": " + least + "\n";
+            Check(effects == 10 && least < effects, "no allocation for each effect, " + how + " (" + least + " objects for " + effects + " effects)");
+        }
+
+        static Action LateUpdateOf(MonoBehaviour target) => (Action)Delegate.CreateDelegate(typeof(Action), target,
+            target.GetType().GetMethod("LateUpdate", BindingFlags.NonPublic | BindingFlags.Instance));
 
         // --- Timing (#265): N fountains of one template (1, 100, 500; about 1 and 1,000 live particles each), batching off
         // vs on, alternating, three rounds; the mean real time per frame (the camera renders each frame). The milliseconds

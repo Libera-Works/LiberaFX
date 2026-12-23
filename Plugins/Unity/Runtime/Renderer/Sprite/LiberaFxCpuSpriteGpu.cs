@@ -415,9 +415,9 @@ namespace LiberaFx.Unity
             sprite.SetBuffer(spriteKernel, OrderId, order);
             sprite.SetInt(CapacityId, count);
             sprite.SetInt(OutputStrideId, program.stride);
-            sprite.SetInts(SlotsId, program.slots[0], program.slots[1], program.slots[2], 0);
-            sprite.SetInts(MoreSlotsId, program.slots[3], program.slots[4], 1, 0);
-            sprite.SetInts(SpriteInfoId, parts, frameBlend ? 1 : 0, animated ? 1 : 0, Sorted ? 1 : 0);
+            LiberaFxReusedArrays.SetFour(sprite, SlotsId, program.slots[0], program.slots[1], program.slots[2], 0);
+            LiberaFxReusedArrays.SetFour(sprite, MoreSlotsId, program.slots[3], program.slots[4], 1, 0);
+            LiberaFxReusedArrays.SetFour(sprite, SpriteInfoId, parts, frameBlend ? 1 : 0, animated ? 1 : 0, Sorted ? 1 : 0);
             sprite.SetVectorArray(RowsId, spriteRows);
             sprite.Dispatch(spriteKernel, (count * parts + 63) / 64, 1, 1);
             Parameters?.Write(outputs, program.stride, Sorted ? order : null, count, parts, true, effectToWorld);
@@ -440,8 +440,8 @@ namespace LiberaFx.Unity
             sprite.SetInt(OutputStrideId, program.stride);
             sprite.SetInt(ParticleBaseId, 0);
             int Slot(int index) => Math.Max(program.slots[index], 0);
-            sprite.SetInts(SlotsId, Slot(0), Slot(1), Slot(2), Slot(3)); // position, X, Y, Z axes
-            sprite.SetInts(MoreSlotsId, Slot(4), Slot(5), Sorted ? 1 : 0, 0); // scale, colour, sorted
+            LiberaFxReusedArrays.SetFour(sprite, SlotsId, Slot(0), Slot(1), Slot(2), Slot(3)); // position, X, Y, Z axes
+            LiberaFxReusedArrays.SetFour(sprite, MoreSlotsId, Slot(4), Slot(5), Sorted ? 1 : 0, 0); // scale, colour, sorted
             sprite.SetVectorArray(RowsId, modelRows);
             sprite.Dispatch(spriteKernel, (count + 63) / 64, 1, 1);
             Parameters?.Write(outputs, program.stride, Sorted ? order : null, count, 1, false, effectToWorld);
@@ -531,21 +531,51 @@ namespace LiberaFx.Unity
                 reachShader.SetBuffer(worldKernel, ReachId, reachWords);
                 reachShader.Dispatch(worldKernel, (count + 63) / 64, 1, 1);
             }
-            var owner = generation;
             var bytes = world ? 2 * ReachBytes : ReachBytes;
             ++pending;
             ReadBackBytes += bytes;
-            AsyncGPUReadback.Request(reachWords, bytes, 0, request =>
+            var reading = readings[0] ??= new ReachReading(this);
+            if (reading.waits) reading = readings[1] ??= new ReachReading(this);
+            reading.Request(bytes, world);
+        }
+
+        // The answer to one Measure. At most two wait at a time (pending), so two objects do for every frame (#388).
+        sealed class ReachReading
+        {
+            readonly LiberaFxCpuSpriteGpu sprites;
+            readonly Action<AsyncGPUReadbackRequest> done;
+            bool world;
+            int generation;
+            internal bool waits;
+
+            internal ReachReading(LiberaFxCpuSpriteGpu sprites)
             {
-                --pending;
-                if (disposed || request.hasError || owner != generation) return;
+                this.sprites = sprites;
+                done = Done;
+            }
+
+            internal void Request(int bytes, bool measuresWorld)
+            {
+                world = measuresWorld;
+                generation = sprites.generation;
+                waits = true;
+                AsyncGPUReadback.Request(sprites.reachWords, bytes, 0, done);
+            }
+
+            void Done(AsyncGPUReadbackRequest request)
+            {
+                waits = false;
+                --sprites.pending;
+                if (sprites.disposed || request.hasError || generation != sprites.generation) return;
                 var words = request.GetData<uint>();
                 var word = words[0];
                 if (word == 0) return; // nothing drawn
-                previous = latest;
-                latest = BitConverter.Int32BitsToSingle((int)(word - 1)) + (world ? BitConverter.Int32BitsToSingle((int)words[1]) : 0f);
-            });
+                sprites.previous = sprites.latest;
+                sprites.latest = BitConverter.Int32BitsToSingle((int)(word - 1)) + (world ? BitConverter.Int32BitsToSingle((int)words[1]) : 0f);
+            }
         }
+
+        readonly ReachReading[] readings = new ReachReading[2];
 
         ComputeShader reachShader;
         int reachKernel;

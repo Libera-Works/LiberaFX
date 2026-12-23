@@ -50,7 +50,7 @@ namespace LiberaFx.Unity
             // A Procedural Material sprite's random is its material value standard.w, as on the CPU path.
             if (procedural)
             {
-                if (randoms.Length < total) randoms = new float[total];
+                LiberaFxReusedArrays.Grow(ref randoms, total);
                 for (var index = 0; index < total; ++index) randoms[index] = materialValues[index].standard.w;
             }
             var view = LiberaGpuParticleRuntime.RenderView(cam, effectToWorld);

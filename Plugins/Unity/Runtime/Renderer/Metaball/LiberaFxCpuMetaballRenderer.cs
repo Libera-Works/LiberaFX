@@ -120,8 +120,8 @@ namespace LiberaFx.Unity
                 }
                 else LiberaFxCpuParticleRenderInstance.ReadParticles(host, containerId, instanceId, definition.nodeIdBytes, total,
                     ref renderParticles, ref renderCustom, customStride);
-                if (renderOutputs.Length < total * renderGraph.Stride) renderOutputs = new double[checked(total * renderGraph.Stride)];
-                if (spheres.Length < total * 9) spheres = new float[checked(total * 9)];
+                LiberaFxReusedArrays.Grow(ref renderOutputs, checked(total * renderGraph.Stride));
+                LiberaFxReusedArrays.Grow(ref spheres, checked(total * 9));
                 renderGraph.SetContext(drawMatrix, definition.drawScale);
                 // #285: the camera this copy is built for, when the card is split per camera; else the Render View's (#128).
                 var own = LiberaFxLodViews.BuildCamera(definition.sort, parent);

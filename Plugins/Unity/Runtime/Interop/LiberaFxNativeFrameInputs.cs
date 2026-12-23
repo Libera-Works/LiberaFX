@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -62,6 +63,8 @@ namespace LiberaFx.Unity
 
         private IntPtr handle;
         private readonly double[] lanes = new double[16];
+        // The views' names as UTF-8: every effect names its views in every frame (#388). Main thread only, like the samples.
+        private static readonly Dictionary<string, byte[]> viewNames = new Dictionary<string, byte[]>();
 
         public NativeFrameInputs()
         {
@@ -110,7 +113,8 @@ namespace LiberaFx.Unity
                 sample.projection[2] = aspect;
                 sample.projection[3] = near;
             }
-            var name = Encoding.UTF8.GetBytes(view ?? "Game");
+            view = view ?? "Game";
+            if (!viewNames.TryGetValue(view, out var name)) viewNames[view] = name = Encoding.UTF8.GetBytes(view);
             fixed (byte* bytes = name) return libera_frame_inputs_set_camera(handle, bytes, (ulong)name.Length, &sample);
         }
 

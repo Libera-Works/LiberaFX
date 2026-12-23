@@ -251,7 +251,7 @@ namespace LiberaFx.Unity
             shader.SetBuffer(kernel, ChannelsId, buffer);
             shader.SetInt(CapacityId, particles);
             shader.SetInt(OutputStrideId, stride);
-            shader.SetInts(InfoId, parts, partMajor ? 1 : 0, order != null ? 1 : 0, 0);
+            LiberaFxReusedArrays.SetFour(shader, InfoId, parts, partMajor ? 1 : 0, order != null ? 1 : 0, 0);
             shader.Dispatch(kernel, (particles * parts + 63) / 64, 1, 1);
         }
 

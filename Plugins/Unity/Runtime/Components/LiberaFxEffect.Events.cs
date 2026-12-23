@@ -236,15 +236,27 @@ namespace LiberaFx.Unity
             rootRenderScope?.Update(current, elapsed);
             if (host != current) return;
             if (instanceScopes.Count == 0) return;
-            var scopes = new List<LiberaFxRenderScope>(instanceScopes.Values);
-            foreach (var scope in scopes)
+            // An update may start or end instances, so it goes through a copy; the list is kept for the next frame (#388).
+            var scopes = updatedScopes ?? new List<LiberaFxRenderScope>();
+            updatedScopes = null;
+            foreach (var pair in instanceScopes) scopes.Add(pair.Value);
+            try
             {
-                if (host != current) return;
-                scope.QualityTier = tier;
-                scope.SetVisibility(drawVisibility, skipUnseenDraws);
-                scope.Update(current, elapsed);
+                foreach (var scope in scopes)
+                {
+                    if (host != current) return;
+                    scope.QualityTier = tier;
+                    scope.SetVisibility(drawVisibility, skipUnseenDraws);
+                    scope.Update(current, elapsed);
+                }
+            }
+            finally
+            {
+                scopes.Clear();
+                updatedScopes = scopes;
             }
         }
+        private List<LiberaFxRenderScope> updatedScopes;
 
         // #109: the tier GPU Scalability reads, as the CPU nodes read it: a Known tier, otherwise -1 (High).
         private int GpuQualityTier()

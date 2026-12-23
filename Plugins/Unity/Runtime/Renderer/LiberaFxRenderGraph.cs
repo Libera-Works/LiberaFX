@@ -118,15 +118,15 @@ namespace LiberaFx.Unity
         public void Sort(uint sortMode, uint sortMethod, uint sortResolution, NativeRenderParticle[] particles, int count,
             int positionSlot, double[] outputs, ref uint[] order)
         {
-            if (order == null || order.Length < count) order = new uint[Math.Max(count, 1)];
+            LiberaFxReusedArrays.Grow(ref order, count);
             if (sortMode == 0 || count < 2)
             {
                 for (var index = 0; index < count; ++index) order[index] = (uint)index;
                 return;
             }
-            if (sortKeys.Length < count) sortKeys = new float[count];
+            LiberaFxReusedArrays.Grow(ref sortKeys, count);
             var words = (int)Native.libera_particle_sort_work_words(sortMode, sortMethod, sortResolution, (ulong)count) + 1;
-            if (sortWork.Length < words) sortWork = new uint[words];
+            LiberaFxReusedArrays.Grow(ref sortWork, words);
             fixed (double* camera = view)
             fixed (double* values = outputs)
             fixed (NativeRenderParticle* input = particles)

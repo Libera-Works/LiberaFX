@@ -161,7 +161,7 @@ namespace LiberaFx.Unity
             {
                 var customStride = renderGraph.CustomSlotCount;
                 ReadParticles(host, containerId, instanceId, total, customStride);
-                if (renderOutputs.Length < total * renderGraph.Stride) renderOutputs = new double[checked(total * renderGraph.Stride)];
+                LiberaFxReusedArrays.Grow(ref renderOutputs, checked(total * renderGraph.Stride));
                 renderGraph.SetContext(drawMatrix, definition.drawScale);
                 renderGraph.SetView(LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView, Camera.main), effectToWorld); // #128
                 renderGraph.SetHost(host, containerId, instanceId);
