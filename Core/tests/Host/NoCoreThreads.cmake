@@ -1,6 +1,6 @@
 # #259 (docs/design/thread-provider.md): Core never starts a thread of its own; the game hands them over (Threads).
 # Fails when a Core source creates one (std::thread / std::jthread objects, std::async, OS thread calls). A line marked
-# "#259 exempt" is allowed: only the editor-only execution debugger's pipe thread.
+# "#259 exempt" is allowed: the editor-only execution debugger's pipe thread, and the CPU reference of Fluid 3D that only tests include.
 # cmake -DCORE=<Core/Source> -P NoCoreThreads.cmake
 file(GLOB_RECURSE sources "${CORE}/*.cpp" "${CORE}/*.h")
 set(found "")

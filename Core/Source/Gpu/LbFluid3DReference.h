@@ -114,7 +114,7 @@ inline auto storeLightGrid(const uint3& id, const float4& value) -> void { bound
 template <typename Kernel>
 auto dispatch(int w, int h, int d, int threads, const Kernel& kernel) -> void
 {
-    auto workers = std::vector<std::thread>{};
+    auto workers = std::vector<std::thread>{}; // #259 exempt: only tests include this header, no game does
     for (auto worker = 0; worker < threads; ++worker)
         workers.emplace_back([=, &kernel] {
             for (auto z = worker; z < d; z += threads)
