@@ -109,6 +109,9 @@ internal static class PostProcessTests
             throw new ArgumentException("Supply an absolute NEW isolated fixture directory.");
         Directory.CreateDirectory(directory);
         File.WriteAllBytes(Path.Combine(directory, "post-process.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Screens())));
+        // #404: only the bloom of the engine itself, for an engine that has one that LIBERA FX can reach (Unity's URP).
+        File.WriteAllBytes(Path.Combine(directory, "post-process-bloom.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
+            new GraphSnapshot([Node(PostProcessLowering.KindName, Number("bloom", 2))], []) { AutoDestroyWhenIdle = false })));
     }
 
     // A flash Screen (exposure 1, flash red = time, falloff 5…15 m, fades off screen, priority 2) and an Override

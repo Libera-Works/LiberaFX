@@ -147,6 +147,8 @@ internal static class SceneDepthTests
         Directory.CreateDirectory(directory);
         var falling = Falling();
         File.WriteAllBytes(Path.Combine(directory, "gpu-scene-depth.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(falling)));
+        // #404: the same at the owner's place, so that two of them read different parts of the picture.
+        File.WriteAllBytes(Path.Combine(directory, "gpu-scene-depth-placed.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(WorldFieldTests.OwnerPlaced(falling))));
         // Unity binds GPU programs by node id.
         File.WriteAllText(Path.Combine(directory, "gpu-scene-depth.node.txt"), falling.Nodes.Single(node => node.KindDomain == "GpuParticle").Id.ToString("D"));
         // #175 CPU scene-depth collision: the CpuCollideSceneDepth sample (sparks from 1.2 m onto the injected floor) and

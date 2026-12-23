@@ -364,7 +364,7 @@ Field が集めたものは点の集まりなので、ルートの Topology Grap
 **W7c の Unity / Godot（2026-12-08）:**
 
 - 命令 55 / 56 は共通の GPU インタープリター（`GpuParticle.lsl`）にあり、各エンジンはスロットにテクスチャとマッピング 4 行を渡すだけ。どちらも SceneDepth のスロットを受け付け、命令を照合する。
-- Unity: `LiberaFxSceneDepth`。深度の出どころが無ければメインカメラに `Capture` し、カメラの描画後（`Camera.onPostRender` / `RenderPipelineManager.endCameraRendering`）に `_CameraDepthTexture` を SDK の Linearize で線形にする（`_ZBufferParams` と同じ式）。Unity のカメラは -z を向くので、ビューの z を反転する。ビルトインで確認。URP は Depth Texture をオンにすれば動くはずだが未確認。テスト `LiberaSceneDepthVerification`（注入と `LIBERAFX_UNITY_SCENE_DEPTH_CAPTURE=1` の実カメラ）。
+- Unity: `LiberaFxSceneDepth`。深度の出どころが無ければメインカメラに `Capture` し（読むエフェクトがいなくなれば止める）、カメラの描画後（`Camera.onPostRender` / `RenderPipelineManager.endCameraRendering`）に `_CameraDepthTexture` を SDK の Linearize で線形にする（`_ZBufferParams` と同じ式）。Unity のカメラは -z を向くので、ビューの z を反転する。Unity がカメラから描いたテクスチャは下の行から始まるので、ビューの y を 0 行目の側へ向ける（向きは Unity に聞く。#433）。URP はカメラの描画の終わりに `_CameraDepthTexture` を黒い絵に替えるので、`LiberaFxSceneDepthPass` がカメラのパスとして読む（自分で加わるので、レンダラーの機能も Depth Texture の設定もいらない）。テスト `LiberaSceneDepthVerification`（`Run` は注入、`RunCapture` はビルトインの実カメラ、`RunUrp` は URP の実カメラ。画面の 4 分の 1 に段がある）。
 - Godot: `LiberaSceneDepthEffect`（CompositorEffect、透明パスの前）を現在のカメラの Compositor に自動で足す。描画用の射影（反転した [0, 1] の深度、Vulkan で y 反転）から d = -A + B / e として線形にし、P11 は絶対値を使う。テクスチャが変わったら uniform set を作り直す。Forward+ と Mobile で確認。テスト `scene_depth_smoke.gd`（注入と `-- --capture`）。
 - 3 つとも同じフィクスチャ（`--scene-depth-fixtures`、`gpu-scene-depth.node.txt` に GPU ノードの id）で、16 粒が平面の上に止まり、Distance が高さと一致する。
 

@@ -232,7 +232,7 @@ Limits:
 - The depth is the previous frame's, as each step reads the depth captured after the last frame's base pass.
 - Only GPU particles can read Scene Depth.
 
-Each engine captures scene depth automatically for the main view (in URP, make sure Depth Texture is enabled). For custom cameras or render-pass details, see [SDK and runtime reference](engine-integration.md).
+Each engine captures scene depth automatically for the main view. For custom cameras or render-pass details, see [SDK and runtime reference](engine-integration.md).
 
 ## Fields from the game
 

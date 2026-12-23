@@ -3163,6 +3163,7 @@
         "Plugins/Godot/src/Gpu/LiberaFxGodotSceneDepth.*",
         "Plugins/Godot/src/Gpu/Shaders/LiberaSceneDepth.*",
         "Plugins/Unity/Runtime/Gpu/LiberaFxSceneDepth.cs",
+        "Plugins/Unity/Runtime/Universal/LiberaFxSceneDepthPass.cs",
         "Plugins/Unity/Runtime/Resources/LiberaSceneDepth.compute",
         "Tests/SceneDepthTests.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaSceneDepthTests.cpp",
@@ -3187,7 +3188,8 @@
         "ctest": ["liberafx_scene_depth_collide_tests"],
         "unreal": ["Libera.Runtime.SceneDepth", "Libera.Runtime.CpuSceneDepth"],
         "godot": ["scene_depth_smoke", "cpu_scene_depth_smoke", "cpu_scene_depth_capture_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaSceneDepthVerification.Run", "LiberaFx.Unity.Editor.LiberaCpuSceneDepthVerification.Run",
+        "unity": ["LiberaFx.Unity.Editor.LiberaSceneDepthVerification.Run", "LiberaFx.Unity.Editor.LiberaSceneDepthVerification.RunCapture",
+          "LiberaFx.Unity.Editor.LiberaSceneDepthVerification.RunUrp", "LiberaFx.Unity.Editor.LiberaCpuSceneDepthVerification.Run",
           "LiberaFx.Unity.Editor.LiberaCpuSceneDepthVerification.RunCapture"]
       },
       "smoke": {
@@ -4792,7 +4794,7 @@
         "ctest": ["liberafx_post_process_tests"],
         "unreal": ["Libera.Runtime.PostProcess", "Libera.Runtime.PostProcessViewBlocks"],
         "godot": ["post_process_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaPostProcessVerification.Run"]
+        "unity": ["LiberaFx.Unity.Editor.LiberaPostProcessVerification.Run", "LiberaFx.Unity.Editor.LiberaPostProcessVerification.RunUrp"]
       },
       "smoke": {
         "dotnet": ["--post-process"],

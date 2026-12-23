@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.IO;
 using System.Reflection;
 using UnityEditor;
@@ -69,14 +70,47 @@ namespace LiberaFx.Unity.Editor
             return asset;
         }
 
+        // URP through reflection (the Editor assembly does not reference URP): a renderer with LiberaFxPostProcessFeature,
+        // for this session only.
+        internal static RenderPipelineAsset CreateUrpWithPostProcess(out string note)
+        {
+            note = "";
+            var assetType = Type.GetType("UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset, Unity.RenderPipelines.Universal.Runtime");
+            var dataBase = Type.GetType("UnityEngine.Rendering.Universal.ScriptableRendererData, Unity.RenderPipelines.Universal.Runtime");
+            var featureType = Type.GetType("LiberaFx.Unity.Universal.LiberaFxPostProcessFeature, LiberaFx.Unity.Universal");
+            if (assetType == null || dataBase == null) { note = "com.unity.render-pipelines.universal is not installed"; return null; }
+            if (featureType == null) { note = "LiberaFx.Unity.Universal is not compiled"; return null; }
+            var create = assetType.GetMethod("Create", BindingFlags.Public | BindingFlags.Static, null, new[] { dataBase }, null);
+            if (create == null) { note = "UniversalRenderPipelineAsset.Create(ScriptableRendererData) not found"; return null; }
+            // The default renderer (as LiberaDrawOrderVerification), then the feature added to it.
+            var asset = (RenderPipelineAsset)create.Invoke(null, new object[] { null });
+            var list = assetType.GetField("m_RendererDataList", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(asset) as Array;
+            var data = list != null && list.Length > 0 ? list.GetValue(0) as ScriptableObject : null;
+            if (data == null) { note = "the URP asset has no renderer data"; return null; }
+            var feature = ScriptableObject.CreateInstance(featureType);
+            feature.name = "LIBERA FX";
+            ((IList)dataBase.GetProperty("rendererFeatures").GetValue(data)).Add(feature);
+            (dataBase.GetField("m_RendererFeatureMap", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(data) as IList)?.Add(0L);
+            dataBase.GetMethod("SetDirty", BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null)?.Invoke(data, null);
+            foreach (var (name, value) in new (string, object)[] { ("msaaSampleCount", 1), ("supportsHDR", false), ("renderScale", 1f) })
+            {
+                try { assetType.GetProperty(name)?.SetValue(asset, value); }
+                catch (Exception error) { note += name + ": " + error.GetBaseException().Message + "; "; }
+            }
+            return asset;
+        }
+
         internal static RenderPipelineAsset SavedUrp() => AssetDatabase.LoadAssetAtPath<RenderPipelineAsset>(UrpPath);
 
         // URP's Deferred rendering path, until the next CreateUrp.
-        internal static void UseDeferred()
+        internal static void UseDeferred() => SetRenderer("renderingMode", "Deferred");
+
+        // An enum property of the saved Universal Renderer, until the next CreateUrp.
+        internal static void SetRenderer(string property, string value)
         {
             var data = AssetDatabase.LoadAssetAtPath<ScriptableObject>(RendererPath);
-            var mode = data.GetType().GetProperty("renderingMode");
-            mode.SetValue(data, Enum.Parse(mode.PropertyType, "Deferred"));
+            var setting = data.GetType().GetProperty(property);
+            setting.SetValue(data, Enum.Parse(setting.PropertyType, value));
         }
 
         internal static void UsePipeline(RenderPipelineAsset pipeline)

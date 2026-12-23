@@ -12,7 +12,8 @@ namespace LiberaFx.Unity.Editor
     /// Godot's cpu_scene_depth_smoke: the CpuCollideSceneDepth sparks burst from 1.2 m and must stay on the floor y = 0
     /// that the scene depth shows. By default the depth image is injected into the shared world (a camera 10 m above,
     /// looking down, 90 degrees). With LIBERAFX_UNITY_SCENE_DEPTH_CAPTURE=1 it comes from the main camera instead (a
-    /// floor box seen from 10 m above; the shared world asks LiberaFxSceneDepth for its small CPU copy).
+    /// floor box seen from 10 m above; the shared world asks LiberaFxSceneDepth for its small CPU copy), with a step .5 m
+    /// high in one quarter of the picture: the sparks there stay on the step, and those in the opposite quarter on the floor.
     /// Fixtures: CommentImageSmokeTests --scene-depth-fixtures DIR; set LIBERAFX_UNITY_SCENE_DEPTH_FIXTURES=DIR.
     /// Run LiberaFx.Unity.Editor.LiberaCpuSceneDepthVerification.Run in a dedicated project (no -quit); it exits the Editor.
     /// </summary>
@@ -25,7 +26,8 @@ namespace LiberaFx.Unity.Editor
         static byte[] nodeId;
         static float startTime;
         static bool capture;
-        static double lowest = double.MaxValue;
+        const float Step = .5f;
+        static double lowest = double.MaxValue, lowestOnStep = double.MaxValue, lowestOpposite = double.MaxValue;
         static uint most;
         static string lowFrames = "";
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, SessionState.GetBool(CaptureKey, false) ? "cpu-scene-depth-capture-verification.txt" : "cpu-scene-depth-verification.txt");
@@ -69,6 +71,9 @@ namespace LiberaFx.Unity.Editor
                     var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
                     floor.transform.position = new Vector3(0, -0.005f, 0);
                     floor.transform.localScale = new Vector3(40, 0.01f, 40);
+                    var step = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    step.transform.position = new Vector3(10, Step / 2, 10);
+                    step.transform.localScale = new Vector3(20, Step, 20);
                 }
                 else
                 {
@@ -112,13 +117,17 @@ namespace LiberaFx.Unity.Editor
                             if (particle.PositionY < 0.019 && lowFrames.Length < 600)
                                 lowFrames += $" [t {Time.time - startTime:F3} dt {Time.deltaTime:F3} id {particle.Id} p ({particle.PositionX:F3}, {particle.PositionY:F4}, {particle.PositionZ:F3})]";
                             lowest = Math.Min(lowest, particle.PositionY);
+                            // Well inside a quarter: its edges are for the picture's own pixels.
+                            if (particle.PositionX > 1.5 && particle.PositionZ > 1.5) lowestOnStep = Math.Min(lowestOnStep, particle.PositionY);
+                            if (particle.PositionX < -1.5 && particle.PositionZ < -1.5) lowestOpposite = Math.Min(lowestOpposite, particle.PositionY);
                         }
                 }
                 if (Time.time < startTime + 2.5f) return; // batchmode frames are short: wait in game time
                 EditorApplication.update -= Check;
-                var report = $"{most} sparks, lowest y {lowest:F4} ({(capture ? "captured" : "injected")}){lowFrames}\n";
+                var report = $"{most} sparks, lowest y {lowest:F4} ({(capture ? "captured" : "injected")}){lowFrames}, on the step {lowestOnStep:F4}, in the opposite quarter {lowestOpposite:F4}\n";
                 Require(most == 160, "The burst played: " + report);
                 Require(lowest > (capture ? -0.012 : 0.018), "No spark fell through the floor the scene depth shows: " + report);
+                Require(!capture || lowestOnStep > Step - 0.012 && lowestOnStep < Step + .3 && lowestOpposite < .3, "The step is where the camera sees it: " + report);
                 File.WriteAllText(ResultPath, report + "PASS: Unity CPU particles collide with the scene depth" + (capture ? " (camera capture)" : "") + "\n");
                 Finish(null);
             }

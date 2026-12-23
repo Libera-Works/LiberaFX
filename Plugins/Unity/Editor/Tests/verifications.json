@@ -1352,6 +1352,15 @@
       "draws": true,
       "timeoutSeconds": 900
     },
+    "LiberaFx.Unity.Editor.LiberaPostProcessVerification.RunUrp": {
+      "pipelines": ["urp"],
+      "env": {
+        "LIBERAFX_POST_PROCESS_FIXTURE_DIR": "{fixtures}/pp"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "$comment": "#404: the same in URP with the LIBERA FX feature on the renderer, and the bloom. Needs URP."
+    },
     "LiberaFx.Unity.Editor.LiberaRenderTargetVerification.Run": {
       "pipelines": ["builtin", "urp"],
       "env": {
@@ -1380,8 +1389,26 @@
         "LIBERAFX_UNITY_SCENE_DEPTH_FIXTURES": "{fixtures}/sd"
       },
       "draws": true,
+      "timeoutSeconds": 900
+    },
+    "LiberaFx.Unity.Editor.LiberaSceneDepthVerification.RunCapture": {
+      "group": true,
+      "loop": true,
+      "env": {
+        "LIBERAFX_UNITY_SCENE_DEPTH_FIXTURES": "{fixtures}/sd"
+      },
+      "draws": true,
       "timeoutSeconds": 900,
-      "$comment": "Optional LIBERAFX_UNITY_SCENE_DEPTH_CAPTURE adds the capture path."
+      "$comment": "The same with the depth of the main camera: a floor and a step in one quarter of the picture (#433)."
+    },
+    "LiberaFx.Unity.Editor.LiberaSceneDepthVerification.RunUrp": {
+      "pipelines": ["urp"],
+      "env": {
+        "LIBERAFX_UNITY_SCENE_DEPTH_FIXTURES": "{fixtures}/sd"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "$comment": "#433: RunCapture in URP. Needs URP."
     },
     "LiberaFx.Unity.Editor.LiberaCpuSceneDepthVerification.Run": {
       "group": true,

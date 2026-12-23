@@ -270,7 +270,7 @@ namespace LiberaFx.Unity
                 if (sceneDepthSet) SetSceneDepth(null);
                 return;
             }
-            if (!LiberaFxSceneDepth.HasSource && Camera.main) LiberaFxSceneDepth.Capture(Camera.main);
+            LiberaFxSceneDepth.Want();
             var image = LiberaFxSceneDepth.ConsumeCpu();
             if (image != null) SetSceneDepth(image);
         }

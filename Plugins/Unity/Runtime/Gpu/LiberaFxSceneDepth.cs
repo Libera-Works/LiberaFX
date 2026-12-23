@@ -8,9 +8,14 @@ namespace LiberaFx.Unity
     // SceneDepth slot (ops 55/56). The latest capture wins; particles read it on their next
     // simulation step (one frame late), as on Unreal.
     //
+    // The particles read row 0 as the top of the view (as on Unreal and Godot). Unity mostly stores what a camera draws
+    // from the bottom row up; the view that belongs to such a picture has its y axis pointing down.
+    //
     // Capture(camera) linearizes the camera's depth texture after the camera renders (added
-    // automatically for the main camera when a program reads Scene Depth). Custom pipelines can
-    // call Linearize from their own pass instead.
+    // automatically for the main camera when a program reads Scene Depth). It goes on only
+    // while something reads the depth. URP takes its depth texture away when the camera ends: LiberaFxSceneDepthPass
+    // (LiberaFx.Unity.Universal) records the linearization before that. Custom pipelines can call Linearize from their
+    // own pass instead.
     //
     // #175 CPU particles (Collide Scene Depth): while the shared world asks for it (CpuWanted), each linearization
     // also writes a small copy (at most CpuSide texels a side, every step-th texel) that AsyncGPUReadback returns a
@@ -31,10 +36,15 @@ namespace LiberaFx.Unity
         static CpuImage cpuLatest;
 
         static RenderTexture texture;
-        static Matrix4x4 worldToView = Matrix4x4.identity; // view x right, y up, z forward
+        static Matrix4x4 worldToView = Matrix4x4.identity; // view x right, y to row 0 of the picture, z forward
         static float p00, p11;
         static ComputeShader linearize;
         static Camera captured;
+        const int UnusedFrames = 10; // the capture ends this many frames after the last reader asked for it
+        static int lastWanted;
+        static bool automatic; // the main camera, captured because a reader asked; not a camera of the game's choice
+        static bool addedDepthMode;
+        static bool recorded; // the pipeline's own pass has linearized the captured camera's depth
         static bool supplied; // SetForTest / a custom pipeline owns the depth
         static CommandBuffer commands;
         static readonly int CameraDepthTextureId = Shader.PropertyToID("_CameraDepthTexture");
@@ -65,27 +75,84 @@ namespace LiberaFx.Unity
             if (captured == camera && commands != null) return;
             Release();
             if (!camera || !EnsureShader()) return;
-            camera.depthTextureMode |= DepthTextureMode.Depth;
             captured = camera;
+            lastWanted = Time.frameCount;
+            AskForDepth(true);
             commands = new CommandBuffer { name = "LIBERA FX Scene Depth" };
             Camera.onPostRender += Rendered;
             RenderPipelineManager.endCameraRendering += RenderedScriptable;
         }
 
-        static void RenderedScriptable(ScriptableRenderContext context, Camera camera) => Rendered(camera);
+        // A reader needs the depth in this frame: the main camera is captured when nothing supplies one.
+        internal static void Want()
+        {
+            lastWanted = Time.frameCount;
+            if (captured) AskForDepth(true);
+            if (HasSource || !Camera.main) return;
+            Capture(Camera.main);
+            automatic = captured;
+        }
+
+        // Nothing has read the depth for a while: no capture, and no depth pass that only the capture asked the camera for.
+        // A camera that the game chose stays the one for the next reader.
+        static bool Unused()
+        {
+            if (Time.frameCount - lastWanted <= UnusedFrames) return false;
+            if (automatic) Release();
+            else AskForDepth(false);
+            p00 = p11 = 0; // the old picture is not for the next reader
+            return true;
+        }
+
+        static void AskForDepth(bool on)
+        {
+            if (!captured || on == addedDepthMode || on && (captured.depthTextureMode & DepthTextureMode.Depth) != 0) return;
+            if (on) captured.depthTextureMode |= DepthTextureMode.Depth;
+            else captured.depthTextureMode &= ~DepthTextureMode.Depth;
+            addedDepthMode = on;
+        }
+
+        // For a pass of the pipeline: whether this camera's depth is wanted, and the linearization in the pass's own commands.
+        internal static bool Captures(Camera camera) => captured && camera == captured && !Unused();
+
+        internal static void Record(CommandBuffer commands, RenderTargetIdentifier depth, Camera camera, int width, int height, bool bottomFirst)
+        {
+            if (camera != captured) return;
+            Linearize(commands, depth, camera, width, height, bottomFirst);
+            recorded = true;
+        }
+
+        static void RenderedScriptable(ScriptableRenderContext context, Camera camera)
+        {
+            if (camera != captured) return;
+            var done = recorded;
+            recorded = false;
+            if (!done) Rendered(camera);
+        }
+
+        // Whether the first row of a texture that this camera draws into is the bottom of its view. Unity flips the projection
+        // for a texture where the graphics API begins at the top, and leaves it where the API begins at the bottom.
+        static bool DrawnBottomFirst(Camera camera)
+        {
+            var projection = camera.projectionMatrix;
+            var flipped = GL.GetGPUProjectionMatrix(projection, true).m11 * projection.m11 < 0;
+            return flipped == SystemInfo.graphicsUVStartsAtTop;
+        }
 
         static void Rendered(Camera camera)
         {
-            if (camera != captured || commands == null) return;
+            if (camera != captured || commands == null || Unused()) return;
             var depth = Shader.GetGlobalTexture(CameraDepthTextureId);
             if (!depth) return;
             commands.Clear();
-            Linearize(commands, new RenderTargetIdentifier(depth), camera, Mathf.Min(depth.width, camera.pixelWidth), Mathf.Min(depth.height, camera.pixelHeight));
+            Linearize(commands, new RenderTargetIdentifier(depth), camera, Mathf.Min(depth.width, camera.pixelWidth), Mathf.Min(depth.height, camera.pixelHeight),
+                DrawnBottomFirst(camera));
             Graphics.ExecuteCommandBuffer(commands);
         }
 
-        // Records the linearization of a device depth texture seen by camera.
-        public static void Linearize(CommandBuffer commands, RenderTargetIdentifier depth, Camera camera, int width, int height)
+        // Records the linearization of a device depth texture seen by camera. bottomFirst: its first row is the bottom of the
+        // view, as in nearly every texture that Unity draws into.
+        public static void Linearize(CommandBuffer commands, RenderTargetIdentifier depth, Camera camera, int width, int height, bool bottomFirst = true)
         {
             if (!EnsureShader() || width <= 0 || height <= 0) return;
             if (captured == null) supplied = true;
@@ -102,7 +169,7 @@ namespace LiberaFx.Unity
             commands.SetComputeVectorParam(linearize, "_Transform", new Vector4(0, 0, zx / far, -zy / far));
             commands.SetComputeVectorParam(linearize, "_Flags", reversed ? new Vector4(1, 0, 0, 0) : new Vector4(0, 1, 0, 0));
             commands.DispatchCompute(linearize, kernel, (width + 7) / 8, (height + 7) / 8, 1);
-            SetView(camera);
+            SetView(camera, bottomFirst);
             if (CpuWanted && !cpuInFlight && SystemInfo.supportsAsyncGPUReadback)
             {
                 var step = Mathf.Max(1, (Mathf.Max(width, height) + CpuSide - 1) / CpuSide);
@@ -125,7 +192,7 @@ namespace LiberaFx.Unity
                 for (var row = 0; row < 3; ++row)
                 {
                     image.camera[row * 4 + 0] = toWorld[row, 0];
-                    image.camera[row * 4 + 1] = toWorld[row, 1];
+                    image.camera[row * 4 + 1] = bottomFirst ? -toWorld[row, 1] : toWorld[row, 1]; // as SetView
                     image.camera[row * 4 + 2] = -toWorld[row, 2];
                     image.camera[row * 4 + 3] = toWorld[row, 3];
                 }
@@ -165,10 +232,10 @@ namespace LiberaFx.Unity
             p11 = projectionY;
         }
 
-        static void SetView(Camera camera)
+        static void SetView(Camera camera, bool bottomFirst)
         {
-            // Unity's camera space looks down -z; Libera's view space looks down +z.
-            worldToView = Matrix4x4.Scale(new Vector3(1, 1, -1)) * camera.worldToCameraMatrix;
+            // Unity's camera space looks down -z; Libera's view space looks down +z, with y to row 0.
+            worldToView = Matrix4x4.Scale(new Vector3(1, bottomFirst ? -1 : 1, -1)) * camera.worldToCameraMatrix;
             var projection = camera.projectionMatrix;
             p00 = projection.m00;
             p11 = projection.m11;
@@ -228,11 +295,13 @@ namespace LiberaFx.Unity
 
         public static void Release()
         {
-            supplied = false;
+            supplied = recorded = false;
             Camera.onPostRender -= Rendered;
             RenderPipelineManager.endCameraRendering -= RenderedScriptable;
             commands?.Release();
             commands = null;
+            AskForDepth(false);
+            addedDepthMode = automatic = false;
             captured = null;
             cpuLatest = null;
         }

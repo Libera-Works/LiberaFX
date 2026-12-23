@@ -96,7 +96,7 @@ namespace LiberaFx.Unity.Editor
                 report = SessionState.GetString(UrpKey + ".Report", report);
                 foreach (var failure in SessionState.GetString(UrpKey + ".Failures", "").Split('\n'))
                     if (failure.Length > 0 && !failures.Contains(failure)) failures.Add(failure);
-                var urp = CreateUrp(out var note);
+                var urp = LiberaVisualScene.CreateUrpWithPostProcess(out var note);
                 if (urp == null)
                 {
                     Require(Environment.GetEnvironmentVariable("LIBERAFX_RENDER_TARGET_REQUIRE_URP") != "1", "URP is required: " + note);
@@ -361,35 +361,6 @@ namespace LiberaFx.Unity.Editor
             Directory.CreateDirectory(artifacts);
             File.WriteAllBytes(Path.Combine(artifacts, name + (image.format == TextureFormat.RGBAFloat ? ".exr" : ".png")),
                 image.format == TextureFormat.RGBAFloat ? image.EncodeToEXR(Texture2D.EXRFlags.OutputAsFloat) : image.EncodeToPNG());
-        }
-
-        // URP through reflection (the Editor assembly does not reference URP): a renderer with LiberaFxPostProcessFeature.
-        static RenderPipelineAsset CreateUrp(out string note)
-        {
-            note = "";
-            var assetType = Type.GetType("UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset, Unity.RenderPipelines.Universal.Runtime");
-            var dataBase = Type.GetType("UnityEngine.Rendering.Universal.ScriptableRendererData, Unity.RenderPipelines.Universal.Runtime");
-            var featureType = Type.GetType("LiberaFx.Unity.Universal.LiberaFxPostProcessFeature, LiberaFx.Unity.Universal");
-            if (assetType == null || dataBase == null) { note = "com.unity.render-pipelines.universal is not installed"; return null; }
-            if (featureType == null) { note = "LiberaFx.Unity.Universal is not compiled"; return null; }
-            var create = assetType.GetMethod("Create", BindingFlags.Public | BindingFlags.Static, null, new[] { dataBase }, null);
-            if (create == null) { note = "UniversalRenderPipelineAsset.Create(ScriptableRendererData) not found"; return null; }
-            // The default renderer (as LiberaDrawOrderVerification), then the feature added to it.
-            var asset = (RenderPipelineAsset)create.Invoke(null, new object[] { null });
-            var list = assetType.GetField("m_RendererDataList", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(asset) as Array;
-            var data = list != null && list.Length > 0 ? list.GetValue(0) as ScriptableObject : null;
-            if (data == null) { note = "the URP asset has no renderer data"; return null; }
-            var feature = ScriptableObject.CreateInstance(featureType);
-            feature.name = "LIBERA FX";
-            ((IList)dataBase.GetProperty("rendererFeatures").GetValue(data)).Add(feature);
-            (dataBase.GetField("m_RendererFeatureMap", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(data) as IList)?.Add(0L);
-            dataBase.GetMethod("SetDirty", BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null)?.Invoke(data, null);
-            foreach (var (name, value) in new (string, object)[] { ("msaaSampleCount", 1), ("supportsHDR", false), ("renderScale", 1f) })
-            {
-                try { assetType.GetProperty(name)?.SetValue(asset, value); }
-                catch (Exception error) { note += name + ": " + error.GetBaseException().Message + "; "; }
-            }
-            return asset;
         }
 
         static void Set(object owner, string name, object value) =>

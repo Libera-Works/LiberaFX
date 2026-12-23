@@ -25,8 +25,7 @@ namespace LiberaFx.Unity
             Array.Copy(emitterDeltaRows, 0, fieldMappings, EmitterDeltaRow, EmitterDeltaRowCount); // #182
             effectValuesDirty = false;
             var consumerToWorld = effectToWorld * drawRows;
-            // Without a depth source, capture the main camera (built-in render pipeline).
-            if (sceneDepthSlots != null && !LiberaFxSceneDepth.HasSource && Camera.main) LiberaFxSceneDepth.Capture(Camera.main);
+            if (sceneDepthSlots != null) LiberaFxSceneDepth.Want();
             if (sceneDepthSlots != null)
                 foreach (var slot in sceneDepthSlots)
                 {
