@@ -1508,7 +1508,7 @@
                   "Curve": {
                     "Keys": [
                       {
-                        "Id": "3ed2e2a3-275d-4328-9b02-8803db91e0c9",
+                        "Id": "ecf886e5-cde6-43ff-a3e2-3250ca3926c5",
                         "TimeSeconds": 0,
                         "Value": 5.27,
                         "InSlope": 0,
@@ -1516,7 +1516,7 @@
                         "Interpolation": "Linear"
                       },
                       {
-                        "Id": "eb0bcfc0-b622-468f-a22b-aaf81ddba2e3",
+                        "Id": "fe2e9996-353f-4651-9f35-2e41f98dfd69",
                         "TimeSeconds": 0.05,
                         "Value": 6.2,
                         "InSlope": 0,
@@ -1524,7 +1524,7 @@
                         "Interpolation": "Linear"
                       },
                       {
-                        "Id": "7897e912-7a99-440e-b0b4-2982929a18ad",
+                        "Id": "4dab5f6c-c668-4b97-9d11-09461c381ce7",
                         "TimeSeconds": 0.36,
                         "Value": 4.96,
                         "InSlope": 0,
@@ -2876,7 +2876,7 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "b6789c21-fd91-b7fb-2e53-210c80c41865",
+                                "Id": "ae6a0714-0d17-13ad-4507-90b1c35774fc",
                                 "TimeSeconds": 0,
                                 "Value": 1.4,
                                 "InSlope": 0,
@@ -2884,7 +2884,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "cf5393cf-9f32-69a7-954d-00233fdfa97d",
+                                "Id": "43e00aef-0bb2-06c4-545b-bfc8a2e2bc3c",
                                 "TimeSeconds": 0.15,
                                 "Value": 1,
                                 "InSlope": 0,
@@ -2892,7 +2892,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "2591619e-649d-b1bb-ff49-6d87823fcdf5",
+                                "Id": "f65fa202-d39b-7af0-836e-8aa4832a1c4d",
                                 "TimeSeconds": 0.5,
                                 "Value": 0.2,
                                 "InSlope": 0,
@@ -2900,7 +2900,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "8803381a-82bb-f86d-3dbc-125036251b4a",
+                                "Id": "93e35c59-08b5-4e4d-d08b-f715db013846",
                                 "TimeSeconds": 1,
                                 "Value": 0,
                                 "InSlope": 0,
@@ -5217,7 +5217,7 @@
                   "Curve": {
                     "Keys": [
                       {
-                        "Id": "0b8bc207-09ef-40ad-b781-9380a3a78cc7",
+                        "Id": "94241600-bab0-4655-9525-0a4107626f2a",
                         "TimeSeconds": 0,
                         "Value": 1.82,
                         "InSlope": 0,
@@ -5225,7 +5225,7 @@
                         "Interpolation": "Linear"
                       },
                       {
-                        "Id": "02a4a5a4-e0da-449e-9785-11b8d2f0e5a7",
+                        "Id": "8d891304-894e-42c0-8108-d59248493aee",
                         "TimeSeconds": 0.03,
                         "Value": 2.6,
                         "InSlope": 0,
@@ -5233,7 +5233,7 @@
                         "Interpolation": "Linear"
                       },
                       {
-                        "Id": "dfc3ef83-c0e6-45d8-8c92-3fa11d0d8a26",
+                        "Id": "8d3694db-5b7d-42e7-b001-bcb0c07a87a7",
                         "TimeSeconds": 0.078,
                         "Value": 2.08,
                         "InSlope": 0,
@@ -5241,7 +5241,7 @@
                         "Interpolation": "Linear"
                       },
                       {
-                        "Id": "0de8d495-e418-4ae2-9cc2-15b1a5930995",
+                        "Id": "d4691342-787e-4728-9fec-05b32cf9ccd3",
                         "TimeSeconds": 0.13,
                         "Value": 0,
                         "InSlope": 0,
@@ -6593,7 +6593,7 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "47c291d2-ce0d-e5a2-5186-1cf4effe643e",
+                                "Id": "df88c85d-d4f2-ff1a-66ba-7566ac759718",
                                 "TimeSeconds": 0,
                                 "Value": 1,
                                 "InSlope": 0,
@@ -6601,7 +6601,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "89cd6655-034a-3aa3-f6b2-4985c18a779b",
+                                "Id": "1aff4a58-9f9c-2d17-a100-7fc052c6103c",
                                 "TimeSeconds": 1,
                                 "Value": 1,
                                 "InSlope": 0,
@@ -9046,7 +9046,7 @@
                   "Id": "1daaba51-8a66-4666-a21e-1a554b1501cd",
                   "Kind": "CpuParticleStageEvent",
                   "Name": "Update",
-                  "X": 1494,
+                  "X": 2029,
                   "Y": 120,
                   "PortType": "Signal",
                   "PortCategory": "Signal",
@@ -9063,7 +9063,7 @@
                   "Id": "66a9e8a1-096d-49cb-87e5-0b08d33c1dfd",
                   "Kind": "CpuParticleAttributesOutput",
                   "Name": "Update output",
-                  "X": 1843,
+                  "X": 2378,
                   "Y": 218,
                   "PortType": "Signal",
                   "PortCategory": "Signal",
@@ -9087,25 +9087,25 @@
                   "Curve": {
                     "Keys": [
                       {
-                        "Id": "2fcfd44e-e7d5-49ba-96c3-e588ec771001",
+                        "Id": "1071f8b2-f3d0-45cc-8824-4fec180951f5",
                         "TimeSeconds": 0,
-                        "Value": 2.65,
+                        "Value": 3,
                         "InSlope": 0,
                         "OutSlope": 0,
                         "Interpolation": "Linear"
                       },
                       {
-                        "Id": "e53dee53-e6c4-45b6-9a31-d10b434482d6",
+                        "Id": "bdb02812-5fd8-4e6c-8456-31fc0a59eb97",
                         "TimeSeconds": 0.04,
-                        "Value": 5.035,
+                        "Value": 5.7,
                         "InSlope": 0,
                         "OutSlope": 0,
                         "Interpolation": "Linear"
                       },
                       {
-                        "Id": "f3d3b97a-1016-4b5d-8a5f-123f266bfbb0",
+                        "Id": "50c37cba-5257-4efe-9aa2-932df10385eb",
                         "TimeSeconds": 0.15,
-                        "Value": 5.3,
+                        "Value": 6,
                         "InSlope": 0,
                         "OutSlope": 0,
                         "Interpolation": "Linear"
@@ -9122,10 +9122,10 @@
                 },
                 {
                   "Id": "395b26e4-545e-41ce-add8-e7d4ceec20a6",
-                  "Kind": "ScalarToVector2",
+                  "Kind": "ComposeVector2",
                   "Name": "Width and height",
-                  "X": 744,
-                  "Y": 240,
+                  "X": 1239,
+                  "Y": 288,
                   "PortType": "FloatX2",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -9138,10 +9138,60 @@
                   "KindDomain": "Cpu"
                 },
                 {
+                  "Id": "0928ff9d-0d84-4cb1-b8bd-bf57aae71732",
+                  "Kind": "Multiply",
+                  "Name": "Less high than long",
+                  "X": 869,
+                  "Y": 312,
+                  "PortType": "Float",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "9ac7f90e-27ea-43f8-9a9f-26fe78b2e950",
+                  "Kind": "RandomFloat",
+                  "Name": "How high",
+                  "X": 372,
+                  "Y": 396,
+                  "PortType": "Float",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [
+                    {
+                      "Id": "sampleIndex",
+                      "Type": "float",
+                      "Value": 9
+                    },
+                    {
+                      "Id": "min",
+                      "Type": "float",
+                      "Value": 0.45
+                    },
+                    {
+                      "Id": "max",
+                      "Type": "float",
+                      "Value": 0.7
+                    }
+                  ],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                },
+                {
                   "Id": "0e7a4c2c-a3c7-4e11-9710-8f63a8ed58e9",
                   "Kind": "GraphGroup",
                   "Name": "Color over Life",
-                  "X": 1494,
+                  "X": 2029,
                   "Y": 258,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
@@ -10455,7 +10505,7 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "ed0b9fea-87c5-0ab3-445e-a97d5cbdcc4f",
+                                "Id": "72764f1d-1d58-321e-b1b7-1dafdcee38e8",
                                 "TimeSeconds": 0,
                                 "Value": 1.5,
                                 "InSlope": 0,
@@ -10463,7 +10513,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "c75636c5-6c36-c2fc-e909-50600e34a1f3",
+                                "Id": "b0207991-2994-df92-7e18-87741d2a7841",
                                 "TimeSeconds": 0.35,
                                 "Value": 1.2,
                                 "InSlope": 0,
@@ -10471,7 +10521,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "7ad6121f-b485-68a4-a8a2-0a4b9cacb71b",
+                                "Id": "ce1aafa1-1241-bb68-00cb-2617ccf57f03",
                                 "TimeSeconds": 1,
                                 "Value": 0.7,
                                 "InSlope": 0,
@@ -10508,8 +10558,8 @@
                   "Id": "38164497-e075-4442-a246-5325167e05a0",
                   "Kind": "NamedRerouteDeclaration",
                   "Name": "Named Reroute Declaration",
-                  "X": 1074,
-                  "Y": 240,
+                  "X": 1609,
+                  "Y": 288,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -10531,7 +10581,7 @@
                   "Id": "41297267-ac13-4b42-83ed-1aca2582fc2e",
                   "Kind": "NamedRerouteUsage",
                   "Name": "Named Reroute Usage",
-                  "X": 1494,
+                  "X": 2029,
                   "Y": 498,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
@@ -10569,12 +10619,12 @@
                     {
                       "Id": "width",
                       "Type": "float",
-                      "Value": 1344
+                      "Value": 1879
                     },
                     {
                       "Id": "height",
                       "Type": "float",
-                      "Value": 468
+                      "Value": 785
                     }
                   ],
                   "GroupAsset": null,
@@ -10587,7 +10637,7 @@
                   "Id": "2a4b8965-4c5c-4c44-b5f8-b5bba4c24656",
                   "Kind": "Comment",
                   "Name": "Colour",
-                  "X": 1464,
+                  "X": 1999,
                   "Y": 0,
                   "PortType": "Comment",
                   "PortCategory": "Parameter",
@@ -10633,14 +10683,32 @@
                 {
                   "SourceNodeId": "998e6fe0-eb47-4c1f-a24d-630374feb609",
                   "TargetNodeId": "395b26e4-545e-41ce-add8-e7d4ceec20a6",
+                  "TargetPortId": "x",
+                  "SourcePortId": null
+                },
+                {
+                  "SourceNodeId": "998e6fe0-eb47-4c1f-a24d-630374feb609",
+                  "TargetNodeId": "0928ff9d-0d84-4cb1-b8bd-bf57aae71732",
                   "TargetPortId": "a",
+                  "SourcePortId": null
+                },
+                {
+                  "SourceNodeId": "9ac7f90e-27ea-43f8-9a9f-26fe78b2e950",
+                  "TargetNodeId": "0928ff9d-0d84-4cb1-b8bd-bf57aae71732",
+                  "TargetPortId": "b",
+                  "SourcePortId": "value"
+                },
+                {
+                  "SourceNodeId": "0928ff9d-0d84-4cb1-b8bd-bf57aae71732",
+                  "TargetNodeId": "395b26e4-545e-41ce-add8-e7d4ceec20a6",
+                  "TargetPortId": "y",
                   "SourcePortId": null
                 },
                 {
                   "SourceNodeId": "395b26e4-545e-41ce-add8-e7d4ceec20a6",
                   "TargetNodeId": "38164497-e075-4442-a246-5325167e05a0",
                   "TargetPortId": "in",
-                  "SourcePortId": null
+                  "SourcePortId": "value"
                 },
                 {
                   "SourceNodeId": "41297267-ac13-4b42-83ed-1aca2582fc2e",
@@ -12801,7 +12869,7 @@
                   "Curve": {
                     "Keys": [
                       {
-                        "Id": "d73adbc6-0a41-4841-afc1-949d0afaadc6",
+                        "Id": "771bf819-de1e-4a22-bf93-1fd81e28b0da",
                         "TimeSeconds": 0,
                         "Value": 0.8,
                         "InSlope": 0,
@@ -12809,7 +12877,7 @@
                         "Interpolation": "Linear"
                       },
                       {
-                        "Id": "d5d97c59-bf8b-43e4-891a-430830cb0e2f",
+                        "Id": "707d0955-838b-4af4-9401-e8130bfcc3a8",
                         "TimeSeconds": 0.05,
                         "Value": 3.7,
                         "InSlope": 0,
@@ -12817,7 +12885,7 @@
                         "Interpolation": "Linear"
                       },
                       {
-                        "Id": "daa7741d-eb55-4bb2-8344-18746adb2ced",
+                        "Id": "67253245-f03f-479e-8236-869cc29fca60",
                         "TimeSeconds": 0.36,
                         "Value": 4.2,
                         "InSlope": 0,
@@ -14169,7 +14237,7 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "bac22887-de55-a2be-5d6a-196f60bdd7ab",
+                                "Id": "5464306c-c6d9-e523-623c-cc75184041bc",
                                 "TimeSeconds": 0,
                                 "Value": 1.4,
                                 "InSlope": 0,
@@ -14177,7 +14245,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "d9d43ebf-593b-2147-012e-82ed7c1e160d",
+                                "Id": "241ead4b-f873-6e79-d905-8cf75788a725",
                                 "TimeSeconds": 0.3,
                                 "Value": 1,
                                 "InSlope": 0,
@@ -14185,7 +14253,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "b064aa91-1894-3246-1b64-c289c5dc1889",
+                                "Id": "91714350-e61b-0500-27da-0e41906011ac",
                                 "TimeSeconds": 1,
                                 "Value": 0.8,
                                 "InSlope": 0,
@@ -16521,7 +16589,7 @@
                   "Curve": {
                     "Keys": [
                       {
-                        "Id": "202912cf-28a0-4e0f-8bd1-aaa47de1cb6b",
+                        "Id": "960e20ef-3ee0-4aab-a8fc-38f7c45671d9",
                         "TimeSeconds": 0,
                         "Value": 1.5,
                         "InSlope": 0,
@@ -16529,7 +16597,7 @@
                         "Interpolation": "Linear"
                       },
                       {
-                        "Id": "c82031e0-36a7-4d15-9323-47f09c866f1a",
+                        "Id": "56ac4a0b-2910-4edd-89b0-e92fa5ece87a",
                         "TimeSeconds": 0.045,
                         "Value": 7.4,
                         "InSlope": 0,
@@ -16537,7 +16605,7 @@
                         "Interpolation": "Linear"
                       },
                       {
-                        "Id": "db02a050-753a-4665-9c44-b40f5b47f733",
+                        "Id": "c8f078c1-608c-43dd-9088-9ae444faf1e0",
                         "TimeSeconds": 0.24,
                         "Value": 6.4,
                         "InSlope": 0,
@@ -16545,7 +16613,7 @@
                         "Interpolation": "Linear"
                       },
                       {
-                        "Id": "2bc56d3c-ac40-439d-b877-0da499389ad3",
+                        "Id": "f15d4e10-4060-415e-8d74-a6e70597c818",
                         "TimeSeconds": 0.36,
                         "Value": 0,
                         "InSlope": 0,
@@ -17897,7 +17965,7 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "38287c6f-e4bc-e4d8-a53d-c43804317694",
+                                "Id": "4351a543-faec-860d-93d4-72830563e37e",
                                 "TimeSeconds": 0,
                                 "Value": 1,
                                 "InSlope": 0,
@@ -17905,7 +17973,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "5180d68b-02b1-7fa2-0e67-e3e25cdc6cc1",
+                                "Id": "485ed499-34b7-1537-6cb9-bc9eb35dc785",
                                 "TimeSeconds": 0.6,
                                 "Value": 1,
                                 "InSlope": 0,
@@ -17913,7 +17981,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "8db368f1-e71b-c38e-6440-041e282d7c5b",
+                                "Id": "a0056bd8-3126-7c95-d1f5-1f150ad14bcf",
                                 "TimeSeconds": 1,
                                 "Value": 0.8,
                                 "InSlope": 0,
@@ -23396,7 +23464,7 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "aa1ae015-3c06-7245-3930-98bb655bf964",
+                                "Id": "bd4041aa-2718-038e-b1f5-e57823265c55",
                                 "TimeSeconds": 0,
                                 "Value": 1.5,
                                 "InSlope": 0,
@@ -23404,7 +23472,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "bc207c1f-a9e6-9020-84b4-332f622007c4",
+                                "Id": "f699c2e5-1c0e-047e-d790-25229167af64",
                                 "TimeSeconds": 0.3,
                                 "Value": 1,
                                 "InSlope": 0,
@@ -23412,7 +23480,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "f70450b4-4a70-77b3-cc2e-597af7f5f144",
+                                "Id": "c74ff989-88b4-4ccf-c141-4e90d3d13bd4",
                                 "TimeSeconds": 1,
                                 "Value": 0.6,
                                 "InSlope": 0,
@@ -24306,13 +24374,13 @@
     }
   ],
   "History": {
-    "RootId": "bf4b1592-4dc1-412b-aaad-16c1985723fd",
-    "CurrentNodeId": "bf4b1592-4dc1-412b-aaad-16c1985723fd",
-    "TimelineRevisionId": "b8222f6f-baf8-4d05-82c2-fb44e423e110",
+    "RootId": "d2610c14-d066-439b-920a-ce06e6dfdb2f",
+    "CurrentNodeId": "d2610c14-d066-439b-920a-ce06e6dfdb2f",
+    "TimelineRevisionId": "7896b30b-cb18-489b-a91a-182cd9777183",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "bf4b1592-4dc1-412b-aaad-16c1985723fd",
+        "Id": "d2610c14-d066-439b-920a-ce06e6dfdb2f",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "Start",
@@ -25825,7 +25893,7 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "3ed2e2a3-275d-4328-9b02-8803db91e0c9",
+                                "Id": "ecf886e5-cde6-43ff-a3e2-3250ca3926c5",
                                 "TimeSeconds": 0,
                                 "Value": 5.27,
                                 "InSlope": 0,
@@ -25833,7 +25901,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "eb0bcfc0-b622-468f-a22b-aaf81ddba2e3",
+                                "Id": "fe2e9996-353f-4651-9f35-2e41f98dfd69",
                                 "TimeSeconds": 0.05,
                                 "Value": 6.2,
                                 "InSlope": 0,
@@ -25841,7 +25909,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "7897e912-7a99-440e-b0b4-2982929a18ad",
+                                "Id": "4dab5f6c-c668-4b97-9d11-09461c381ce7",
                                 "TimeSeconds": 0.36,
                                 "Value": 4.96,
                                 "InSlope": 0,
@@ -27193,7 +27261,7 @@
                                   "Curve": {
                                     "Keys": [
                                       {
-                                        "Id": "b6789c21-fd91-b7fb-2e53-210c80c41865",
+                                        "Id": "ae6a0714-0d17-13ad-4507-90b1c35774fc",
                                         "TimeSeconds": 0,
                                         "Value": 1.4,
                                         "InSlope": 0,
@@ -27201,7 +27269,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "cf5393cf-9f32-69a7-954d-00233fdfa97d",
+                                        "Id": "43e00aef-0bb2-06c4-545b-bfc8a2e2bc3c",
                                         "TimeSeconds": 0.15,
                                         "Value": 1,
                                         "InSlope": 0,
@@ -27209,7 +27277,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "2591619e-649d-b1bb-ff49-6d87823fcdf5",
+                                        "Id": "f65fa202-d39b-7af0-836e-8aa4832a1c4d",
                                         "TimeSeconds": 0.5,
                                         "Value": 0.2,
                                         "InSlope": 0,
@@ -27217,7 +27285,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "8803381a-82bb-f86d-3dbc-125036251b4a",
+                                        "Id": "93e35c59-08b5-4e4d-d08b-f715db013846",
                                         "TimeSeconds": 1,
                                         "Value": 0,
                                         "InSlope": 0,
@@ -29540,7 +29608,7 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "0b8bc207-09ef-40ad-b781-9380a3a78cc7",
+                                "Id": "94241600-bab0-4655-9525-0a4107626f2a",
                                 "TimeSeconds": 0,
                                 "Value": 1.82,
                                 "InSlope": 0,
@@ -29548,7 +29616,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "02a4a5a4-e0da-449e-9785-11b8d2f0e5a7",
+                                "Id": "8d891304-894e-42c0-8108-d59248493aee",
                                 "TimeSeconds": 0.03,
                                 "Value": 2.6,
                                 "InSlope": 0,
@@ -29556,7 +29624,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "dfc3ef83-c0e6-45d8-8c92-3fa11d0d8a26",
+                                "Id": "8d3694db-5b7d-42e7-b001-bcb0c07a87a7",
                                 "TimeSeconds": 0.078,
                                 "Value": 2.08,
                                 "InSlope": 0,
@@ -29564,7 +29632,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "0de8d495-e418-4ae2-9cc2-15b1a5930995",
+                                "Id": "d4691342-787e-4728-9fec-05b32cf9ccd3",
                                 "TimeSeconds": 0.13,
                                 "Value": 0,
                                 "InSlope": 0,
@@ -30916,7 +30984,7 @@
                                   "Curve": {
                                     "Keys": [
                                       {
-                                        "Id": "47c291d2-ce0d-e5a2-5186-1cf4effe643e",
+                                        "Id": "df88c85d-d4f2-ff1a-66ba-7566ac759718",
                                         "TimeSeconds": 0,
                                         "Value": 1,
                                         "InSlope": 0,
@@ -30924,7 +30992,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "89cd6655-034a-3aa3-f6b2-4985c18a779b",
+                                        "Id": "1aff4a58-9f9c-2d17-a100-7fc052c6103c",
                                         "TimeSeconds": 1,
                                         "Value": 1,
                                         "InSlope": 0,
@@ -33375,7 +33443,7 @@
                           "Id": "1daaba51-8a66-4666-a21e-1a554b1501cd",
                           "Kind": "CpuParticleStageEvent",
                           "Name": "Update",
-                          "X": 1494,
+                          "X": 2029,
                           "Y": 120,
                           "PortType": "Signal",
                           "PortCategory": "Signal",
@@ -33392,7 +33460,7 @@
                           "Id": "66a9e8a1-096d-49cb-87e5-0b08d33c1dfd",
                           "Kind": "CpuParticleAttributesOutput",
                           "Name": "Update output",
-                          "X": 1843,
+                          "X": 2378,
                           "Y": 218,
                           "PortType": "Signal",
                           "PortCategory": "Signal",
@@ -33416,25 +33484,25 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "2fcfd44e-e7d5-49ba-96c3-e588ec771001",
+                                "Id": "1071f8b2-f3d0-45cc-8824-4fec180951f5",
                                 "TimeSeconds": 0,
-                                "Value": 2.65,
+                                "Value": 3,
                                 "InSlope": 0,
                                 "OutSlope": 0,
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "e53dee53-e6c4-45b6-9a31-d10b434482d6",
+                                "Id": "bdb02812-5fd8-4e6c-8456-31fc0a59eb97",
                                 "TimeSeconds": 0.04,
-                                "Value": 5.035,
+                                "Value": 5.7,
                                 "InSlope": 0,
                                 "OutSlope": 0,
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "f3d3b97a-1016-4b5d-8a5f-123f266bfbb0",
+                                "Id": "50c37cba-5257-4efe-9aa2-932df10385eb",
                                 "TimeSeconds": 0.15,
-                                "Value": 5.3,
+                                "Value": 6,
                                 "InSlope": 0,
                                 "OutSlope": 0,
                                 "Interpolation": "Linear"
@@ -33451,10 +33519,10 @@
                         },
                         {
                           "Id": "395b26e4-545e-41ce-add8-e7d4ceec20a6",
-                          "Kind": "ScalarToVector2",
+                          "Kind": "ComposeVector2",
                           "Name": "Width and height",
-                          "X": 744,
-                          "Y": 240,
+                          "X": 1239,
+                          "Y": 288,
                           "PortType": "FloatX2",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -33467,10 +33535,60 @@
                           "KindDomain": "Cpu"
                         },
                         {
+                          "Id": "0928ff9d-0d84-4cb1-b8bd-bf57aae71732",
+                          "Kind": "Multiply",
+                          "Name": "Less high than long",
+                          "X": 869,
+                          "Y": 312,
+                          "PortType": "Float",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "9ac7f90e-27ea-43f8-9a9f-26fe78b2e950",
+                          "Kind": "RandomFloat",
+                          "Name": "How high",
+                          "X": 372,
+                          "Y": 396,
+                          "PortType": "Float",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [
+                            {
+                              "Id": "sampleIndex",
+                              "Type": "float",
+                              "Value": 9
+                            },
+                            {
+                              "Id": "min",
+                              "Type": "float",
+                              "Value": 0.45
+                            },
+                            {
+                              "Id": "max",
+                              "Type": "float",
+                              "Value": 0.7
+                            }
+                          ],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        },
+                        {
                           "Id": "0e7a4c2c-a3c7-4e11-9710-8f63a8ed58e9",
                           "Kind": "GraphGroup",
                           "Name": "Color over Life",
-                          "X": 1494,
+                          "X": 2029,
                           "Y": 258,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
@@ -34784,7 +34902,7 @@
                                   "Curve": {
                                     "Keys": [
                                       {
-                                        "Id": "ed0b9fea-87c5-0ab3-445e-a97d5cbdcc4f",
+                                        "Id": "72764f1d-1d58-321e-b1b7-1dafdcee38e8",
                                         "TimeSeconds": 0,
                                         "Value": 1.5,
                                         "InSlope": 0,
@@ -34792,7 +34910,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "c75636c5-6c36-c2fc-e909-50600e34a1f3",
+                                        "Id": "b0207991-2994-df92-7e18-87741d2a7841",
                                         "TimeSeconds": 0.35,
                                         "Value": 1.2,
                                         "InSlope": 0,
@@ -34800,7 +34918,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "7ad6121f-b485-68a4-a8a2-0a4b9cacb71b",
+                                        "Id": "ce1aafa1-1241-bb68-00cb-2617ccf57f03",
                                         "TimeSeconds": 1,
                                         "Value": 0.7,
                                         "InSlope": 0,
@@ -34837,8 +34955,8 @@
                           "Id": "38164497-e075-4442-a246-5325167e05a0",
                           "Kind": "NamedRerouteDeclaration",
                           "Name": "Named Reroute Declaration",
-                          "X": 1074,
-                          "Y": 240,
+                          "X": 1609,
+                          "Y": 288,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -34860,7 +34978,7 @@
                           "Id": "41297267-ac13-4b42-83ed-1aca2582fc2e",
                           "Kind": "NamedRerouteUsage",
                           "Name": "Named Reroute Usage",
-                          "X": 1494,
+                          "X": 2029,
                           "Y": 498,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
@@ -34898,12 +35016,12 @@
                             {
                               "Id": "width",
                               "Type": "float",
-                              "Value": 1344
+                              "Value": 1879
                             },
                             {
                               "Id": "height",
                               "Type": "float",
-                              "Value": 468
+                              "Value": 785
                             }
                           ],
                           "GroupAsset": null,
@@ -34916,7 +35034,7 @@
                           "Id": "2a4b8965-4c5c-4c44-b5f8-b5bba4c24656",
                           "Kind": "Comment",
                           "Name": "Colour",
-                          "X": 1464,
+                          "X": 1999,
                           "Y": 0,
                           "PortType": "Comment",
                           "PortCategory": "Parameter",
@@ -34962,14 +35080,32 @@
                         {
                           "SourceNodeId": "998e6fe0-eb47-4c1f-a24d-630374feb609",
                           "TargetNodeId": "395b26e4-545e-41ce-add8-e7d4ceec20a6",
+                          "TargetPortId": "x",
+                          "SourcePortId": null
+                        },
+                        {
+                          "SourceNodeId": "998e6fe0-eb47-4c1f-a24d-630374feb609",
+                          "TargetNodeId": "0928ff9d-0d84-4cb1-b8bd-bf57aae71732",
                           "TargetPortId": "a",
+                          "SourcePortId": null
+                        },
+                        {
+                          "SourceNodeId": "9ac7f90e-27ea-43f8-9a9f-26fe78b2e950",
+                          "TargetNodeId": "0928ff9d-0d84-4cb1-b8bd-bf57aae71732",
+                          "TargetPortId": "b",
+                          "SourcePortId": "value"
+                        },
+                        {
+                          "SourceNodeId": "0928ff9d-0d84-4cb1-b8bd-bf57aae71732",
+                          "TargetNodeId": "395b26e4-545e-41ce-add8-e7d4ceec20a6",
+                          "TargetPortId": "y",
                           "SourcePortId": null
                         },
                         {
                           "SourceNodeId": "395b26e4-545e-41ce-add8-e7d4ceec20a6",
                           "TargetNodeId": "38164497-e075-4442-a246-5325167e05a0",
                           "TargetPortId": "in",
-                          "SourcePortId": null
+                          "SourcePortId": "value"
                         },
                         {
                           "SourceNodeId": "41297267-ac13-4b42-83ed-1aca2582fc2e",
@@ -37136,7 +37272,7 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "d73adbc6-0a41-4841-afc1-949d0afaadc6",
+                                "Id": "771bf819-de1e-4a22-bf93-1fd81e28b0da",
                                 "TimeSeconds": 0,
                                 "Value": 0.8,
                                 "InSlope": 0,
@@ -37144,7 +37280,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "d5d97c59-bf8b-43e4-891a-430830cb0e2f",
+                                "Id": "707d0955-838b-4af4-9401-e8130bfcc3a8",
                                 "TimeSeconds": 0.05,
                                 "Value": 3.7,
                                 "InSlope": 0,
@@ -37152,7 +37288,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "daa7741d-eb55-4bb2-8344-18746adb2ced",
+                                "Id": "67253245-f03f-479e-8236-869cc29fca60",
                                 "TimeSeconds": 0.36,
                                 "Value": 4.2,
                                 "InSlope": 0,
@@ -38504,7 +38640,7 @@
                                   "Curve": {
                                     "Keys": [
                                       {
-                                        "Id": "bac22887-de55-a2be-5d6a-196f60bdd7ab",
+                                        "Id": "5464306c-c6d9-e523-623c-cc75184041bc",
                                         "TimeSeconds": 0,
                                         "Value": 1.4,
                                         "InSlope": 0,
@@ -38512,7 +38648,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "d9d43ebf-593b-2147-012e-82ed7c1e160d",
+                                        "Id": "241ead4b-f873-6e79-d905-8cf75788a725",
                                         "TimeSeconds": 0.3,
                                         "Value": 1,
                                         "InSlope": 0,
@@ -38520,7 +38656,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "b064aa91-1894-3246-1b64-c289c5dc1889",
+                                        "Id": "91714350-e61b-0500-27da-0e41906011ac",
                                         "TimeSeconds": 1,
                                         "Value": 0.8,
                                         "InSlope": 0,
@@ -40862,7 +40998,7 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "202912cf-28a0-4e0f-8bd1-aaa47de1cb6b",
+                                "Id": "960e20ef-3ee0-4aab-a8fc-38f7c45671d9",
                                 "TimeSeconds": 0,
                                 "Value": 1.5,
                                 "InSlope": 0,
@@ -40870,7 +41006,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "c82031e0-36a7-4d15-9323-47f09c866f1a",
+                                "Id": "56ac4a0b-2910-4edd-89b0-e92fa5ece87a",
                                 "TimeSeconds": 0.045,
                                 "Value": 7.4,
                                 "InSlope": 0,
@@ -40878,7 +41014,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "db02a050-753a-4665-9c44-b40f5b47f733",
+                                "Id": "c8f078c1-608c-43dd-9088-9ae444faf1e0",
                                 "TimeSeconds": 0.24,
                                 "Value": 6.4,
                                 "InSlope": 0,
@@ -40886,7 +41022,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "2bc56d3c-ac40-439d-b877-0da499389ad3",
+                                "Id": "f15d4e10-4060-415e-8d74-a6e70597c818",
                                 "TimeSeconds": 0.36,
                                 "Value": 0,
                                 "InSlope": 0,
@@ -42238,7 +42374,7 @@
                                   "Curve": {
                                     "Keys": [
                                       {
-                                        "Id": "38287c6f-e4bc-e4d8-a53d-c43804317694",
+                                        "Id": "4351a543-faec-860d-93d4-72830563e37e",
                                         "TimeSeconds": 0,
                                         "Value": 1,
                                         "InSlope": 0,
@@ -42246,7 +42382,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "5180d68b-02b1-7fa2-0e67-e3e25cdc6cc1",
+                                        "Id": "485ed499-34b7-1537-6cb9-bc9eb35dc785",
                                         "TimeSeconds": 0.6,
                                         "Value": 1,
                                         "InSlope": 0,
@@ -42254,7 +42390,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "8db368f1-e71b-c38e-6440-041e282d7c5b",
+                                        "Id": "a0056bd8-3126-7c95-d1f5-1f150ad14bcf",
                                         "TimeSeconds": 1,
                                         "Value": 0.8,
                                         "InSlope": 0,
@@ -47743,7 +47879,7 @@
                                   "Curve": {
                                     "Keys": [
                                       {
-                                        "Id": "aa1ae015-3c06-7245-3930-98bb655bf964",
+                                        "Id": "bd4041aa-2718-038e-b1f5-e57823265c55",
                                         "TimeSeconds": 0,
                                         "Value": 1.5,
                                         "InSlope": 0,
@@ -47751,7 +47887,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "bc207c1f-a9e6-9020-84b4-332f622007c4",
+                                        "Id": "f699c2e5-1c0e-047e-d790-25229167af64",
                                         "TimeSeconds": 0.3,
                                         "Value": 1,
                                         "InSlope": 0,
@@ -47759,7 +47895,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "f70450b4-4a70-77b3-cc2e-597af7f5f144",
+                                        "Id": "c74ff989-88b4-4ccf-c141-4e90d3d13bd4",
                                         "TimeSeconds": 1,
                                         "Value": 0.6,
                                         "InSlope": 0,

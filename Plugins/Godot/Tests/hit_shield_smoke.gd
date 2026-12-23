@@ -38,7 +38,7 @@ func run() -> void:
 
 	var owner := Node3D.new()
 	view.add_child(owner)
-	owner.transform = Transform3D(Basis(Vector3.UP, 0.9).scaled(Vector3.ONE * 1.3), Vector3(5, 1, 0))
+	owner.transform = Transform3D(Basis(Vector3.UP, 1.04).scaled(Vector3.ONE * 1.3), Vector3(5, 1, 0))
 	player = ClassDB.instantiate(&"LiberaFxEffect")
 	owner.add_child(player)
 	player.set_process(false)

@@ -9,6 +9,7 @@ public static partial class ParticleSamples
     public const string HitShieldName = "HitShield", HitShieldSignal = "ShieldHit";
     private const int ShieldTiles = 30; // around the middle: 362 on the whole ball
     private const double ShieldWaveSeconds = .9, ShieldWaveSpeed = .75; // half turns around the ball in a second
+    private const double ShieldTurn = -.085; // of the pattern, in turns
 
     private static GraphSnapshot HitShield()
     {
@@ -27,7 +28,7 @@ public static partial class ParticleSamples
         hit.Wire(inside, parts, "a", "value");
         var around = hit.Add("ATan2", "Angle around");
         hit.Wire(parts, around, "a", "z"); hit.Wire(parts, around, "b", "x");
-        var u = hit.Add("Multiply", "Hit U", ("b", "float", Math.Round(.5 / Math.PI, 6)));
+        var u = hit.Add("Mad", "Hit U", ("b", "float", Math.Round(.5 / Math.PI, 6)), ("c", "float", ShieldTurn));
         hit.Wire(around, u, "a", "value");
         var flat = hit.Add("ComposeVector2", "X, Z");
         hit.Wire(parts, flat, "x", "x"); hit.Wire(parts, flat, "y", "z");
@@ -43,7 +44,7 @@ public static partial class ParticleSamples
         var wave = Dome(hit, "Wave");
         var recipe = ShieldWaveMaterial(out var center, out var front);
         var material = hit.AddProcedural("ProceduralMaterial", "Wave material", recipe);
-        hit.Wire(u, material, ProceduralResourceSchema.ScalarPort(ProceduralPixelGraph.StageId(material, center), 0));
+        hit.Wire(u, material, ProceduralResourceSchema.ScalarPort(ProceduralPixelGraph.StageId(material, center), 0), "value");
         hit.Wire(v, material, ProceduralResourceSchema.ScalarPort(ProceduralPixelGraph.StageId(material, center), 1), "value");
         hit.Wire(gone, material, ProceduralResourceSchema.ScalarPort(ProceduralPixelGraph.StageId(material, front), 2));
         hit.Wire(material, wave.Draw, wave.Material, "value");
@@ -56,10 +57,10 @@ public static partial class ParticleSamples
         root.Comment("HitShield · a dome of hexagons; a wave runs from where it is hit (#348)\n" +
             "Send the Signal ShieldHit with the hit's world position. The Hit group turns it into a place on the dome and draws one wave; each further hit has its own.\n" +
             "The Tiles node is set to \"Hexagons on a sphere\", so no tile shrinks at the top; Transform UV before it makes the dome the upper half of a ball. In the Wave material, Polar UV (Sphere) measures from the hit to the Center of each tile, not to the pixel. That is why whole tiles light up.\n" +
-            "The shield itself is seen only from outside: turn on Double sided in the Shield material for a camera inside it. It is 4 m wide. Scale the owner for another size. Tiles in a row must be the same number in both materials.\n" +
+            "The shield itself is seen only from outside: turn on Double sided in the Shield material for a camera inside it. It is 4 m wide. Scale the owner for another size. Tiles in a row and the U offset of Transform UV must be the same in both materials; the offset is also in Hit U, and turns the tiles so that none with five sides is in front.\n" +
             "Signal の ShieldHit を、当たった位置（ワールド座標）付きで送ってください。Hit グループがドーム上の場所に直し、波を 1 つ描きます。続けて当たると、それぞれに波が出ます。\n" +
             "Tiles ノードは「球に貼る六角形」なので、てっぺんでもタイルが縮みません。前の Transform UV で、ドームを球の上半分にしています。Wave material では、極座標 UV（球）が、当たった場所からピクセルではなく各タイルの中心までを測ります。だからタイルが丸ごと光ります。\n" +
-            "シールドは外側からだけ見えます。カメラが中に入るときは、Shield material の「両面」をオンにします。大きさは直径 4 m です。変えるときは、付ける相手を拡大・縮小します。「1 段のタイル数」は、2 つのマテリアルで同じ数にしてください。");
+            "シールドは外側からだけ見えます。カメラが中に入るときは、Shield material の「両面」をオンにします。大きさは直径 4 m です。変えるときは、付ける相手を拡大・縮小します。「1 段のタイル数」と UV 変換の U のオフセットは、2 つのマテリアルで同じ数にしてください。このオフセットは Hit U にも入っていて、五角形のタイルが正面に来ないように回しています。");
         return root.Graph with { AutoDestroyWhenIdle = false };
     }
 
@@ -72,8 +73,9 @@ public static partial class ParticleSamples
         return (draw, materialPin);
     }
 
-    // The dome's V is 0 at the ground and 1 at the top; a ball has 0.5 at its middle and 1 at the top.
-    private static ProceduralPixelOperation UpperHalf => Called("Upper half of a ball", Pixel(3, 0, 0, [1, .5f, 0, .5f, 0, .5f, 0]));
+    // The dome's V is 0 at the ground and 1 at the top; a ball has 0.5 at its middle and 1 at the top. Turned a little: a ball always has
+    // twelve tiles with five sides, and so none of them looks at a camera in front.
+    private static ProceduralPixelOperation UpperHalf => Called("Upper half of a ball", Pixel(3, 0, 0, [1, .5f, (float)ShieldTurn, .5f, 0, .5f, 0]));
     private static ProceduralPixelOperation ShieldHexagons(float line, float soft) => Called("Hexagons",
         Pixel(ProceduralResourceSchema.TilesKind, 1, 0, [ShieldTiles, 8, .5f, 0, line, soft])) with { Mode = TileCard.Sphere };
 

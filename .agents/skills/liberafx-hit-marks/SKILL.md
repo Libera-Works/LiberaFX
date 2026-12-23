@@ -73,7 +73,8 @@ Two things tell the kind: the **shape of the pieces** and the **afterglow**. Col
 ## How to make it
 
 - **Needles, all in one sprite**: Polar UV, then Tiles (Bricks, one tile across for each needle, Seed input from Particle Seed). Cell value
-  shifts each needle to the side and gives it its own length; Radial on Cell UV makes it soft. HitMarkBasic does this. One sprite
+  shifts each needle to the side and gives it its own length; Radial on Cell UV makes it soft. Make the sprite longer than high (height 0.45 to 0.7),
+  or the burst looks like a flower. HitMarkBasic does this. One sprite
   covers less than half the pixels of five that lie on each other.
 - **One needle for each particle**, when the needles must fly: Radial after a Transform UV that makes it narrow (scale U 10), then a Color
   Ramp from 1 to 0. Emit 5 or 6, turned in even steps plus a little random, each with its own size.

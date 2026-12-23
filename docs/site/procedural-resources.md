@@ -406,7 +406,8 @@ Whole numbers across meet at the seam.
 
 The other tiles shrink to nothing at the poles of a ball. **Hexagons on a sphere** does not: all tiles have nearly one size.
 
-1. Use it in the material of a **Sphere** of a Procedural Model, with the model's own UV. Twelve of the tiles have five sides.
+1. Use it in the material of a **Sphere** of a Procedural Model, with the model's own UV. A ball always has twelve tiles with five sides,
+   however many tiles you choose. To move them out of sight, turn the pattern with the U offset of **Transform UV**.
 2. For a **Hemisphere**, put **Transform UV** before it, with V scale 0.5 and V offset 0.5.
 3. To measure from a place, use **Polar UV** with **Surface** set to **Sphere**. A distance of 1 is the opposite side of the ball.
    Connect **Center** of Tiles to its UV, and whole tiles have one distance.

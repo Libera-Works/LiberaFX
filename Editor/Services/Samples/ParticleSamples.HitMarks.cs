@@ -21,7 +21,7 @@ public static partial class ParticleSamples
         double[] white = [6, 5, 3.6, 1], orange = [3, .72, .08, 1], red = [1.3, .07, .02, 1];
         HitGlow(root, .17, 5.2, [1, .1, .03, 1]);
         HitCore(root, .13, 1.9, white, orange);
-        HitSpikes(root, 10, .24, 7.7, orange, red);
+        HitSpikes(root, 10, .24, 9.4, orange, red);
         HitSparks(root, "Sparks", 16, (12, 30), (.2, .55), .75, .2, [6, 2.6, .7, 1], red, FireMaterial(root, "Spark material", StreakFireMaterial), gravity: -5);
         root.Comment("HitMarkBasic · a plain hit, the base of the other kinds (one shot, 0.5 s)\n" +
             "The clock of a hit mark: at 0 s a small white core and light on everything around. At 0.05 s it is brightest and nearly at its largest, with spikes of uneven length. At 0.1 s the middle is empty. At 0.2 s the body is gone: it gets thin, it does not fade. Only sparks last longer.\n" +
@@ -62,7 +62,7 @@ public static partial class ParticleSamples
         double[] white = [6, 5, 3.6, 1], gold = [3.2, 1.6, .5, 1], brown = [1.2, .4, .08, 1];
         HitGlow(root, .36, 6.2, [.75, .38, .15, 1]);
         HitCore(root, .13, 2.6, white, gold);
-        HitSpikes(root, 14, .15, 5.3, gold, brown);
+        HitSpikes(root, 14, .15, 6, gold, brown);
         HitFigure(root, "Ring", .36, [(0, .8), (.05, 3.7), (.36, 4.2)], turn: .4, [(0, 1.4), (.3, 1), (1, .8)], gold, gold,
             FireMaterial(root, "Ring material", HitRingMaterial));
         HitFigure(root, "Cross", .36, [(0, 1.5), (.045, 7.4), (.24, 6.4), (.36, 0)], turn: .5, [(0, 1), (.6, 1), (1, .8)], white, gold,
@@ -97,13 +97,13 @@ public static partial class ParticleSamples
     }
 
     // Needles of light from the middle, drawn by the material on one sprite: each has its own length, width and place, and
-    // another hit has others. The sprite is as large as the longest needle can be.
+    // another hit has others. The sprite is as large as the longest needle can be, and longer than high: so each hit has a direction.
     private static void HitSpikes(Builder root, int needles, double seconds, double size, double[] from, double[] to)
     {
         var spawn = HitSpawn((seconds, seconds));
         spawn.Set("rotation", spawn.Random("Any angle", 8, 0, 6.28), "value");
         var update = new FireStage(true);
-        update.HitSize([(0, size * .5), (.04, size * .95), (seconds, size)]);
+        update.HitSize([(0, size * .5), (.04, size * .95), (seconds, size)], height: (.45, .7));
         update.HitColour(from, to, [(0, 1.5), (.35, 1.2), (1, .7)]);
         FireSystem(root, "Spikes", 4, HitBurst(1), spawn, update, FireMaterial(root, "Spike material", HitSpikeMaterial(needles)));
     }
@@ -151,7 +151,7 @@ public static partial class ParticleSamples
     private sealed partial class FireStage
     {
         // An F-Curve over the age in seconds; `own` gives each particle its own part of it.
-        public void HitSize((double Second, double Value)[] keys, (double Min, double Max)? own = null)
+        public void HitSize((double Second, double Value)[] keys, (double Min, double Max)? own = null, (double Min, double Max)? height = null)
         {
             G.Block("Size", "A curve over the age in seconds: large at once, then hardly larger.\n年齢（秒）のカーブです。すぐ大きくなり、その後はほとんど広がりません。");
             var curve = G.AddCurve("Size at this second", new FCurveSnapshot([.. keys.Select(key =>
@@ -163,9 +163,15 @@ public static partial class ParticleSamples
                 now = G.Add("Multiply", "Own size");
                 G.Wire(curve, now, "a"); G.Wire(Random("Larger or smaller", 5, part.Min, part.Max), now, "b", "value");
             }
-            var two = G.Add("ScalarToVector2", "Width and height");
-            G.Wire(now, two, "a", port);
-            Set("size", two, null);
+            var two = G.Add(height is null ? "ScalarToVector2" : "ComposeVector2", "Width and height");
+            G.Wire(now, two, height is null ? "a" : "x", port);
+            if (height is { } less)
+            {
+                var high = G.Add("Multiply", "Less high than long");
+                G.Wire(now, high, "a", port); G.Wire(Random("How high", 9, less.Min, less.Max), high, "b", "value");
+                G.Wire(high, two, "y");
+            }
+            Set("size", two, height is null ? null : "value");
         }
 
         public void HitColour(double[] from, double[] to, (double, double)[] strength)

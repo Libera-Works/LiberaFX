@@ -426,7 +426,7 @@
               {
                 "Id": "offsetU",
                 "Type": "float",
-                "Value": 0
+                "Value": -0.085
               },
               {
                 "Id": "offsetV",
@@ -1022,7 +1022,7 @@
             "Kind": "SpawnInputVector3",
             "Name": "Hit position (captured)",
             "X": 370,
-            "Y": 262,
+            "Y": 317,
             "PortType": "FloatX3",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -1039,7 +1039,7 @@
             "Kind": "MatrixInverse",
             "Name": "Into the shield",
             "X": 370,
-            "Y": 100,
+            "Y": 155,
             "PortType": "Matrix",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -1056,7 +1056,7 @@
             "Kind": "OwnerMatrix",
             "Name": "Shield\u0027s place",
             "X": 0,
-            "Y": 62,
+            "Y": 103,
             "PortType": "Matrix",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -1073,7 +1073,7 @@
             "Kind": "TransformPoint",
             "Name": "Hit on the shield",
             "X": 972,
-            "Y": 169,
+            "Y": 224,
             "PortType": "FloatX3",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -1090,7 +1090,7 @@
             "Kind": "BreakVector3",
             "Name": "X, Y, Z",
             "X": 1412,
-            "Y": 169,
+            "Y": 224,
             "PortType": "FloatX3",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -1121,7 +1121,7 @@
           },
           {
             "Id": "660900f8-711d-450b-aa3b-d6bdc9bdb8d8",
-            "Kind": "Multiply",
+            "Kind": "Mad",
             "Name": "Hit U",
             "X": 2852,
             "Y": 0,
@@ -1134,6 +1134,11 @@
                 "Id": "b",
                 "Type": "float",
                 "Value": 0.159155
+              },
+              {
+                "Id": "c",
+                "Type": "float",
+                "Value": -0.085
               }
             ],
             "GroupAsset": null,
@@ -1147,7 +1152,7 @@
             "Kind": "ComposeVector2",
             "Name": "X, Z",
             "X": 1742,
-            "Y": 217,
+            "Y": 272,
             "PortType": "FloatX2",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -1164,7 +1169,7 @@
             "Kind": "LengthVector2",
             "Name": "Away from the axis",
             "X": 2112,
-            "Y": 217,
+            "Y": 272,
             "PortType": "Float",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -1181,7 +1186,7 @@
             "Kind": "ATan2",
             "Name": "Angle above the ground",
             "X": 2482,
-            "Y": 193,
+            "Y": 248,
             "PortType": "Float",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -1198,7 +1203,7 @@
             "Kind": "Mad",
             "Name": "Hit V",
             "X": 2852,
-            "Y": 193,
+            "Y": 248,
             "PortType": "Float",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -1226,7 +1231,7 @@
             "Kind": "Multiply",
             "Name": "How far the wave is",
             "X": 2852,
-            "Y": 441,
+            "Y": 496,
             "PortType": "Float",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -1249,7 +1254,7 @@
             "Kind": "InstanceAge",
             "Name": "Seconds since the hit",
             "X": 2482,
-            "Y": 441,
+            "Y": 496,
             "PortType": "Float",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -1266,7 +1271,7 @@
             "Kind": "ProceduralModel",
             "Name": "Wave dome",
             "X": 3222,
-            "Y": 15,
+            "Y": 52,
             "PortType": "Model",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -1415,7 +1420,7 @@
             "Kind": "DirectDraw",
             "Name": "Wave draw",
             "X": 3632,
-            "Y": 49,
+            "Y": 86,
             "PortType": "Float",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -1657,7 +1662,7 @@
             "Kind": "ProceduralMaterial",
             "Name": "Wave material",
             "X": 3222,
-            "Y": 155,
+            "Y": 192,
             "PortType": "Material",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -1687,7 +1692,7 @@
                     {
                       "Id": "offsetU",
                       "Type": "float",
-                      "Value": 0
+                      "Value": -0.085
                     },
                     {
                       "Id": "offsetV",
@@ -2418,7 +2423,7 @@
             "Kind": "LifeTime",
             "Name": "Wave ends",
             "X": 0,
-            "Y": 200,
+            "Y": 241,
             "PortType": "Float",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -2532,7 +2537,7 @@
             "SourceNodeId": "660900f8-711d-450b-aa3b-d6bdc9bdb8d8",
             "TargetNodeId": "1024524c-fb71-4c0e-82ef-b1410d0553f3",
             "TargetPortId": "stage_a6f41a6d3934cce8abbde014e6e92573_p0",
-            "SourcePortId": null
+            "SourcePortId": "value"
           },
           {
             "SourceNodeId": "5898cbd9-6585-47f5-ab88-186a264f9f14",
@@ -2596,7 +2601,7 @@
         {
           "Id": "text",
           "Type": "string",
-          "Value": "HitShield \u00B7 a dome of hexagons; a wave runs from where it is hit (#348)\nSend the Signal ShieldHit with the hit\u0027s world position. The Hit group turns it into a place on the dome and draws one wave; each further hit has its own.\nThe Tiles node is set to \u0022Hexagons on a sphere\u0022, so no tile shrinks at the top; Transform UV before it makes the dome the upper half of a ball. In the Wave material, Polar UV (Sphere) measures from the hit to the Center of each tile, not to the pixel. That is why whole tiles light up.\nThe shield itself is seen only from outside: turn on Double sided in the Shield material for a camera inside it. It is 4 m wide. Scale the owner for another size. Tiles in a row must be the same number in both materials.\nSignal \u306E ShieldHit \u3092\u3001\u5F53\u305F\u3063\u305F\u4F4D\u7F6E\uFF08\u30EF\u30FC\u30EB\u30C9\u5EA7\u6A19\uFF09\u4ED8\u304D\u3067\u9001\u3063\u3066\u304F\u3060\u3055\u3044\u3002Hit \u30B0\u30EB\u30FC\u30D7\u304C\u30C9\u30FC\u30E0\u4E0A\u306E\u5834\u6240\u306B\u76F4\u3057\u3001\u6CE2\u3092 1 \u3064\u63CF\u304D\u307E\u3059\u3002\u7D9A\u3051\u3066\u5F53\u305F\u308B\u3068\u3001\u305D\u308C\u305E\u308C\u306B\u6CE2\u304C\u51FA\u307E\u3059\u3002\nTiles \u30CE\u30FC\u30C9\u306F\u300C\u7403\u306B\u8CBC\u308B\u516D\u89D2\u5F62\u300D\u306A\u306E\u3067\u3001\u3066\u3063\u307A\u3093\u3067\u3082\u30BF\u30A4\u30EB\u304C\u7E2E\u307F\u307E\u305B\u3093\u3002\u524D\u306E Transform UV \u3067\u3001\u30C9\u30FC\u30E0\u3092\u7403\u306E\u4E0A\u534A\u5206\u306B\u3057\u3066\u3044\u307E\u3059\u3002Wave material \u3067\u306F\u3001\u6975\u5EA7\u6A19 UV\uFF08\u7403\uFF09\u304C\u3001\u5F53\u305F\u3063\u305F\u5834\u6240\u304B\u3089\u30D4\u30AF\u30BB\u30EB\u3067\u306F\u306A\u304F\u5404\u30BF\u30A4\u30EB\u306E\u4E2D\u5FC3\u307E\u3067\u3092\u6E2C\u308A\u307E\u3059\u3002\u3060\u304B\u3089\u30BF\u30A4\u30EB\u304C\u4E38\u3054\u3068\u5149\u308A\u307E\u3059\u3002\n\u30B7\u30FC\u30EB\u30C9\u306F\u5916\u5074\u304B\u3089\u3060\u3051\u898B\u3048\u307E\u3059\u3002\u30AB\u30E1\u30E9\u304C\u4E2D\u306B\u5165\u308B\u3068\u304D\u306F\u3001Shield material \u306E\u300C\u4E21\u9762\u300D\u3092\u30AA\u30F3\u306B\u3057\u307E\u3059\u3002\u5927\u304D\u3055\u306F\u76F4\u5F84 4 m \u3067\u3059\u3002\u5909\u3048\u308B\u3068\u304D\u306F\u3001\u4ED8\u3051\u308B\u76F8\u624B\u3092\u62E1\u5927\u30FB\u7E2E\u5C0F\u3057\u307E\u3059\u3002\u300C1 \u6BB5\u306E\u30BF\u30A4\u30EB\u6570\u300D\u306F\u30012 \u3064\u306E\u30DE\u30C6\u30EA\u30A2\u30EB\u3067\u540C\u3058\u6570\u306B\u3057\u3066\u304F\u3060\u3055\u3044\u3002"
+          "Value": "HitShield \u00B7 a dome of hexagons; a wave runs from where it is hit (#348)\nSend the Signal ShieldHit with the hit\u0027s world position. The Hit group turns it into a place on the dome and draws one wave; each further hit has its own.\nThe Tiles node is set to \u0022Hexagons on a sphere\u0022, so no tile shrinks at the top; Transform UV before it makes the dome the upper half of a ball. In the Wave material, Polar UV (Sphere) measures from the hit to the Center of each tile, not to the pixel. That is why whole tiles light up.\nThe shield itself is seen only from outside: turn on Double sided in the Shield material for a camera inside it. It is 4 m wide. Scale the owner for another size. Tiles in a row and the U offset of Transform UV must be the same in both materials; the offset is also in Hit U, and turns the tiles so that none with five sides is in front.\nSignal \u306E ShieldHit \u3092\u3001\u5F53\u305F\u3063\u305F\u4F4D\u7F6E\uFF08\u30EF\u30FC\u30EB\u30C9\u5EA7\u6A19\uFF09\u4ED8\u304D\u3067\u9001\u3063\u3066\u304F\u3060\u3055\u3044\u3002Hit \u30B0\u30EB\u30FC\u30D7\u304C\u30C9\u30FC\u30E0\u4E0A\u306E\u5834\u6240\u306B\u76F4\u3057\u3001\u6CE2\u3092 1 \u3064\u63CF\u304D\u307E\u3059\u3002\u7D9A\u3051\u3066\u5F53\u305F\u308B\u3068\u3001\u305D\u308C\u305E\u308C\u306B\u6CE2\u304C\u51FA\u307E\u3059\u3002\nTiles \u30CE\u30FC\u30C9\u306F\u300C\u7403\u306B\u8CBC\u308B\u516D\u89D2\u5F62\u300D\u306A\u306E\u3067\u3001\u3066\u3063\u307A\u3093\u3067\u3082\u30BF\u30A4\u30EB\u304C\u7E2E\u307F\u307E\u305B\u3093\u3002\u524D\u306E Transform UV \u3067\u3001\u30C9\u30FC\u30E0\u3092\u7403\u306E\u4E0A\u534A\u5206\u306B\u3057\u3066\u3044\u307E\u3059\u3002Wave material \u3067\u306F\u3001\u6975\u5EA7\u6A19 UV\uFF08\u7403\uFF09\u304C\u3001\u5F53\u305F\u3063\u305F\u5834\u6240\u304B\u3089\u30D4\u30AF\u30BB\u30EB\u3067\u306F\u306A\u304F\u5404\u30BF\u30A4\u30EB\u306E\u4E2D\u5FC3\u307E\u3067\u3092\u6E2C\u308A\u307E\u3059\u3002\u3060\u304B\u3089\u30BF\u30A4\u30EB\u304C\u4E38\u3054\u3068\u5149\u308A\u307E\u3059\u3002\n\u30B7\u30FC\u30EB\u30C9\u306F\u5916\u5074\u304B\u3089\u3060\u3051\u898B\u3048\u307E\u3059\u3002\u30AB\u30E1\u30E9\u304C\u4E2D\u306B\u5165\u308B\u3068\u304D\u306F\u3001Shield material \u306E\u300C\u4E21\u9762\u300D\u3092\u30AA\u30F3\u306B\u3057\u307E\u3059\u3002\u5927\u304D\u3055\u306F\u76F4\u5F84 4 m \u3067\u3059\u3002\u5909\u3048\u308B\u3068\u304D\u306F\u3001\u4ED8\u3051\u308B\u76F8\u624B\u3092\u62E1\u5927\u30FB\u7E2E\u5C0F\u3057\u307E\u3059\u3002\u300C1 \u6BB5\u306E\u30BF\u30A4\u30EB\u6570\u300D\u3068 UV \u5909\u63DB\u306E U \u306E\u30AA\u30D5\u30BB\u30C3\u30C8\u306F\u30012 \u3064\u306E\u30DE\u30C6\u30EA\u30A2\u30EB\u3067\u540C\u3058\u6570\u306B\u3057\u3066\u304F\u3060\u3055\u3044\u3002\u3053\u306E\u30AA\u30D5\u30BB\u30C3\u30C8\u306F Hit U \u306B\u3082\u5165\u3063\u3066\u3044\u3066\u3001\u4E94\u89D2\u5F62\u306E\u30BF\u30A4\u30EB\u304C\u6B63\u9762\u306B\u6765\u306A\u3044\u3088\u3046\u306B\u56DE\u3057\u3066\u3044\u307E\u3059\u3002"
         },
         {
           "Id": "width",
@@ -2668,13 +2673,13 @@
     }
   ],
   "History": {
-    "RootId": "4ab24cc0-ef5c-471d-abfb-debfbf18cd4c",
-    "CurrentNodeId": "4ab24cc0-ef5c-471d-abfb-debfbf18cd4c",
-    "TimelineRevisionId": "9877ce21-e195-4e27-a38a-6bc98a92f69d",
+    "RootId": "8b2d3312-612e-4284-9c0a-7b3c7f630928",
+    "CurrentNodeId": "8b2d3312-612e-4284-9c0a-7b3c7f630928",
+    "TimelineRevisionId": "d91664f3-3db0-407b-abdd-9f9239a28dd8",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "4ab24cc0-ef5c-471d-abfb-debfbf18cd4c",
+        "Id": "8b2d3312-612e-4284-9c0a-7b3c7f630928",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "Start",
@@ -3108,7 +3113,7 @@
                       {
                         "Id": "offsetU",
                         "Type": "float",
-                        "Value": 0
+                        "Value": -0.085
                       },
                       {
                         "Id": "offsetV",
@@ -3710,7 +3715,7 @@
                     "Kind": "SpawnInputVector3",
                     "Name": "Hit position (captured)",
                     "X": 370,
-                    "Y": 262,
+                    "Y": 317,
                     "PortType": "FloatX3",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -3727,7 +3732,7 @@
                     "Kind": "MatrixInverse",
                     "Name": "Into the shield",
                     "X": 370,
-                    "Y": 100,
+                    "Y": 155,
                     "PortType": "Matrix",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -3744,7 +3749,7 @@
                     "Kind": "OwnerMatrix",
                     "Name": "Shield\u0027s place",
                     "X": 0,
-                    "Y": 62,
+                    "Y": 103,
                     "PortType": "Matrix",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -3761,7 +3766,7 @@
                     "Kind": "TransformPoint",
                     "Name": "Hit on the shield",
                     "X": 972,
-                    "Y": 169,
+                    "Y": 224,
                     "PortType": "FloatX3",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -3778,7 +3783,7 @@
                     "Kind": "BreakVector3",
                     "Name": "X, Y, Z",
                     "X": 1412,
-                    "Y": 169,
+                    "Y": 224,
                     "PortType": "FloatX3",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -3809,7 +3814,7 @@
                   },
                   {
                     "Id": "660900f8-711d-450b-aa3b-d6bdc9bdb8d8",
-                    "Kind": "Multiply",
+                    "Kind": "Mad",
                     "Name": "Hit U",
                     "X": 2852,
                     "Y": 0,
@@ -3822,6 +3827,11 @@
                         "Id": "b",
                         "Type": "float",
                         "Value": 0.159155
+                      },
+                      {
+                        "Id": "c",
+                        "Type": "float",
+                        "Value": -0.085
                       }
                     ],
                     "GroupAsset": null,
@@ -3835,7 +3845,7 @@
                     "Kind": "ComposeVector2",
                     "Name": "X, Z",
                     "X": 1742,
-                    "Y": 217,
+                    "Y": 272,
                     "PortType": "FloatX2",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -3852,7 +3862,7 @@
                     "Kind": "LengthVector2",
                     "Name": "Away from the axis",
                     "X": 2112,
-                    "Y": 217,
+                    "Y": 272,
                     "PortType": "Float",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -3869,7 +3879,7 @@
                     "Kind": "ATan2",
                     "Name": "Angle above the ground",
                     "X": 2482,
-                    "Y": 193,
+                    "Y": 248,
                     "PortType": "Float",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -3886,7 +3896,7 @@
                     "Kind": "Mad",
                     "Name": "Hit V",
                     "X": 2852,
-                    "Y": 193,
+                    "Y": 248,
                     "PortType": "Float",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -3914,7 +3924,7 @@
                     "Kind": "Multiply",
                     "Name": "How far the wave is",
                     "X": 2852,
-                    "Y": 441,
+                    "Y": 496,
                     "PortType": "Float",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -3937,7 +3947,7 @@
                     "Kind": "InstanceAge",
                     "Name": "Seconds since the hit",
                     "X": 2482,
-                    "Y": 441,
+                    "Y": 496,
                     "PortType": "Float",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -3954,7 +3964,7 @@
                     "Kind": "ProceduralModel",
                     "Name": "Wave dome",
                     "X": 3222,
-                    "Y": 15,
+                    "Y": 52,
                     "PortType": "Model",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -4103,7 +4113,7 @@
                     "Kind": "DirectDraw",
                     "Name": "Wave draw",
                     "X": 3632,
-                    "Y": 49,
+                    "Y": 86,
                     "PortType": "Float",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -4345,7 +4355,7 @@
                     "Kind": "ProceduralMaterial",
                     "Name": "Wave material",
                     "X": 3222,
-                    "Y": 155,
+                    "Y": 192,
                     "PortType": "Material",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -4375,7 +4385,7 @@
                             {
                               "Id": "offsetU",
                               "Type": "float",
-                              "Value": 0
+                              "Value": -0.085
                             },
                             {
                               "Id": "offsetV",
@@ -5106,7 +5116,7 @@
                     "Kind": "LifeTime",
                     "Name": "Wave ends",
                     "X": 0,
-                    "Y": 200,
+                    "Y": 241,
                     "PortType": "Float",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -5220,7 +5230,7 @@
                     "SourceNodeId": "660900f8-711d-450b-aa3b-d6bdc9bdb8d8",
                     "TargetNodeId": "1024524c-fb71-4c0e-82ef-b1410d0553f3",
                     "TargetPortId": "stage_a6f41a6d3934cce8abbde014e6e92573_p0",
-                    "SourcePortId": null
+                    "SourcePortId": "value"
                   },
                   {
                     "SourceNodeId": "5898cbd9-6585-47f5-ab88-186a264f9f14",
@@ -5287,7 +5297,7 @@
                 {
                   "Id": "text",
                   "Type": "string",
-                  "Value": "HitShield \u00B7 a dome of hexagons; a wave runs from where it is hit (#348)\nSend the Signal ShieldHit with the hit\u0027s world position. The Hit group turns it into a place on the dome and draws one wave; each further hit has its own.\nThe Tiles node is set to \u0022Hexagons on a sphere\u0022, so no tile shrinks at the top; Transform UV before it makes the dome the upper half of a ball. In the Wave material, Polar UV (Sphere) measures from the hit to the Center of each tile, not to the pixel. That is why whole tiles light up.\nThe shield itself is seen only from outside: turn on Double sided in the Shield material for a camera inside it. It is 4 m wide. Scale the owner for another size. Tiles in a row must be the same number in both materials.\nSignal \u306E ShieldHit \u3092\u3001\u5F53\u305F\u3063\u305F\u4F4D\u7F6E\uFF08\u30EF\u30FC\u30EB\u30C9\u5EA7\u6A19\uFF09\u4ED8\u304D\u3067\u9001\u3063\u3066\u304F\u3060\u3055\u3044\u3002Hit \u30B0\u30EB\u30FC\u30D7\u304C\u30C9\u30FC\u30E0\u4E0A\u306E\u5834\u6240\u306B\u76F4\u3057\u3001\u6CE2\u3092 1 \u3064\u63CF\u304D\u307E\u3059\u3002\u7D9A\u3051\u3066\u5F53\u305F\u308B\u3068\u3001\u305D\u308C\u305E\u308C\u306B\u6CE2\u304C\u51FA\u307E\u3059\u3002\nTiles \u30CE\u30FC\u30C9\u306F\u300C\u7403\u306B\u8CBC\u308B\u516D\u89D2\u5F62\u300D\u306A\u306E\u3067\u3001\u3066\u3063\u307A\u3093\u3067\u3082\u30BF\u30A4\u30EB\u304C\u7E2E\u307F\u307E\u305B\u3093\u3002\u524D\u306E Transform UV \u3067\u3001\u30C9\u30FC\u30E0\u3092\u7403\u306E\u4E0A\u534A\u5206\u306B\u3057\u3066\u3044\u307E\u3059\u3002Wave material \u3067\u306F\u3001\u6975\u5EA7\u6A19 UV\uFF08\u7403\uFF09\u304C\u3001\u5F53\u305F\u3063\u305F\u5834\u6240\u304B\u3089\u30D4\u30AF\u30BB\u30EB\u3067\u306F\u306A\u304F\u5404\u30BF\u30A4\u30EB\u306E\u4E2D\u5FC3\u307E\u3067\u3092\u6E2C\u308A\u307E\u3059\u3002\u3060\u304B\u3089\u30BF\u30A4\u30EB\u304C\u4E38\u3054\u3068\u5149\u308A\u307E\u3059\u3002\n\u30B7\u30FC\u30EB\u30C9\u306F\u5916\u5074\u304B\u3089\u3060\u3051\u898B\u3048\u307E\u3059\u3002\u30AB\u30E1\u30E9\u304C\u4E2D\u306B\u5165\u308B\u3068\u304D\u306F\u3001Shield material \u306E\u300C\u4E21\u9762\u300D\u3092\u30AA\u30F3\u306B\u3057\u307E\u3059\u3002\u5927\u304D\u3055\u306F\u76F4\u5F84 4 m \u3067\u3059\u3002\u5909\u3048\u308B\u3068\u304D\u306F\u3001\u4ED8\u3051\u308B\u76F8\u624B\u3092\u62E1\u5927\u30FB\u7E2E\u5C0F\u3057\u307E\u3059\u3002\u300C1 \u6BB5\u306E\u30BF\u30A4\u30EB\u6570\u300D\u306F\u30012 \u3064\u306E\u30DE\u30C6\u30EA\u30A2\u30EB\u3067\u540C\u3058\u6570\u306B\u3057\u3066\u304F\u3060\u3055\u3044\u3002"
+                  "Value": "HitShield \u00B7 a dome of hexagons; a wave runs from where it is hit (#348)\nSend the Signal ShieldHit with the hit\u0027s world position. The Hit group turns it into a place on the dome and draws one wave; each further hit has its own.\nThe Tiles node is set to \u0022Hexagons on a sphere\u0022, so no tile shrinks at the top; Transform UV before it makes the dome the upper half of a ball. In the Wave material, Polar UV (Sphere) measures from the hit to the Center of each tile, not to the pixel. That is why whole tiles light up.\nThe shield itself is seen only from outside: turn on Double sided in the Shield material for a camera inside it. It is 4 m wide. Scale the owner for another size. Tiles in a row and the U offset of Transform UV must be the same in both materials; the offset is also in Hit U, and turns the tiles so that none with five sides is in front.\nSignal \u306E ShieldHit \u3092\u3001\u5F53\u305F\u3063\u305F\u4F4D\u7F6E\uFF08\u30EF\u30FC\u30EB\u30C9\u5EA7\u6A19\uFF09\u4ED8\u304D\u3067\u9001\u3063\u3066\u304F\u3060\u3055\u3044\u3002Hit \u30B0\u30EB\u30FC\u30D7\u304C\u30C9\u30FC\u30E0\u4E0A\u306E\u5834\u6240\u306B\u76F4\u3057\u3001\u6CE2\u3092 1 \u3064\u63CF\u304D\u307E\u3059\u3002\u7D9A\u3051\u3066\u5F53\u305F\u308B\u3068\u3001\u305D\u308C\u305E\u308C\u306B\u6CE2\u304C\u51FA\u307E\u3059\u3002\nTiles \u30CE\u30FC\u30C9\u306F\u300C\u7403\u306B\u8CBC\u308B\u516D\u89D2\u5F62\u300D\u306A\u306E\u3067\u3001\u3066\u3063\u307A\u3093\u3067\u3082\u30BF\u30A4\u30EB\u304C\u7E2E\u307F\u307E\u305B\u3093\u3002\u524D\u306E Transform UV \u3067\u3001\u30C9\u30FC\u30E0\u3092\u7403\u306E\u4E0A\u534A\u5206\u306B\u3057\u3066\u3044\u307E\u3059\u3002Wave material \u3067\u306F\u3001\u6975\u5EA7\u6A19 UV\uFF08\u7403\uFF09\u304C\u3001\u5F53\u305F\u3063\u305F\u5834\u6240\u304B\u3089\u30D4\u30AF\u30BB\u30EB\u3067\u306F\u306A\u304F\u5404\u30BF\u30A4\u30EB\u306E\u4E2D\u5FC3\u307E\u3067\u3092\u6E2C\u308A\u307E\u3059\u3002\u3060\u304B\u3089\u30BF\u30A4\u30EB\u304C\u4E38\u3054\u3068\u5149\u308A\u307E\u3059\u3002\n\u30B7\u30FC\u30EB\u30C9\u306F\u5916\u5074\u304B\u3089\u3060\u3051\u898B\u3048\u307E\u3059\u3002\u30AB\u30E1\u30E9\u304C\u4E2D\u306B\u5165\u308B\u3068\u304D\u306F\u3001Shield material \u306E\u300C\u4E21\u9762\u300D\u3092\u30AA\u30F3\u306B\u3057\u307E\u3059\u3002\u5927\u304D\u3055\u306F\u76F4\u5F84 4 m \u3067\u3059\u3002\u5909\u3048\u308B\u3068\u304D\u306F\u3001\u4ED8\u3051\u308B\u76F8\u624B\u3092\u62E1\u5927\u30FB\u7E2E\u5C0F\u3057\u307E\u3059\u3002\u300C1 \u6BB5\u306E\u30BF\u30A4\u30EB\u6570\u300D\u3068 UV \u5909\u63DB\u306E U \u306E\u30AA\u30D5\u30BB\u30C3\u30C8\u306F\u30012 \u3064\u306E\u30DE\u30C6\u30EA\u30A2\u30EB\u3067\u540C\u3058\u6570\u306B\u3057\u3066\u304F\u3060\u3055\u3044\u3002\u3053\u306E\u30AA\u30D5\u30BB\u30C3\u30C8\u306F Hit U \u306B\u3082\u5165\u3063\u3066\u3044\u3066\u3001\u4E94\u89D2\u5F62\u306E\u30BF\u30A4\u30EB\u304C\u6B63\u9762\u306B\u6765\u306A\u3044\u3088\u3046\u306B\u56DE\u3057\u3066\u3044\u307E\u3059\u3002"
                 },
                 {
                   "Id": "width",
