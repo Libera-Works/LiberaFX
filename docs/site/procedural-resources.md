@@ -633,7 +633,9 @@ geometry. Only the material decides this, on every renderer and in every engine.
 truncating geometry or freezing animation.
 
 The bundled `ProceduralSlash.lfxproj` and `ProceduralShockwave.lfxproj`
-samples require no external mesh or image assets. Use
+samples require no external mesh or image assets. Each is one flat model whose material draws the
+picture, and it plays once: curves over **Effect Age** drive pins of the material, and for the shock
+wave also the size in the Draw Matrix. Use
 the target engine preview to inspect their final appearance.
 
 ## Next steps

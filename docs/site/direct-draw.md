@@ -39,7 +39,7 @@ A Direct Draw has no lifetime of its own: it lasts as long as its scope, and can
 
 ## 1. Draw a model (5 minutes)
 
-The bundled `ProceduralShockwave.lfxproj` is a finished example: a **Procedural Model**, a **Procedural Texture** and a **Procedural Material** wired into one Direct Draw, with **Owner Matrix** on its Draw Matrix. To build one yourself:
+The bundled `ProceduralShockwave.lfxproj` is a finished example: a **Procedural Model**, a **Procedural Texture** and a **Procedural Material** wired into one Direct Draw, with a **Transform** on its Draw Matrix that makes the ring grow; **Owner Matrix** is the Transform's Parent. To build one yourself:
 
 1. Right-click the Effect Graph and choose **New Direct Draw**. It starts with a **Direct Sprite Renderer** card.
 2. Double-click the Direct Draw to open its cards. Use **+ Add Renderer** to add a **Direct Model Renderer**, and **Remove** on the sprite card if you do not need it.

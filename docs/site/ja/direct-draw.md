@@ -39,7 +39,7 @@ Direct Draw には独自の寿命がなく、所属するスコープが動い�
 
 ## 1. モデルを描く（5 分）
 
-同梱の `ProceduralShockwave.lfxproj` が完成例です。**プロシージャルモデル**・**プロシージャルテクスチャ**・**プロシージャルマテリアル** を 1 つの Direct Draw につなぎ、Draw Matrix には **親の行列** をつないでいます。自分で作るには次のようにします。
+同梱の `ProceduralShockwave.lfxproj` が完成例です。**プロシージャルモデル**・**プロシージャルテクスチャ**・**プロシージャルマテリアル** を 1 つの Direct Draw につなぎ、Draw Matrix には、輪を広げる **Transform (位置・回転・スケール)** をつないでいます。その親には **親の行列** をつないでいます。自分で作るには次のようにします。
 
 1. Effect Graph を右クリックし、**Direct Draw を追加** を選びます。最初は **Direct Sprite Renderer** のカードが 1 つ入っています。
 2. Direct Draw をダブルクリックしてカードを開きます。**＋ 描画 (Renderer) を追加** で **Direct Model Renderer** を追加し、スプライトが要らなければそのカードの **削除** を押します。
