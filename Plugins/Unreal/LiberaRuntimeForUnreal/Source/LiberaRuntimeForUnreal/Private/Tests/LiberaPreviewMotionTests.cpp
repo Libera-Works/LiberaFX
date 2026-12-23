@@ -237,4 +237,49 @@ bool FLiberaPreviewMotionWorldFieldsTest::RunTest(const FString&)
     TestFalse(TEXT("Closing the preview gives the effect its own Use Shared Simulation back"), effect->bUseSharedSimulation);
     return true;
 }
+
+// #419 an Effect Warmup (warmup.lfxp of --effect-node-fixtures: 3.5 s) lies before the editor's time: the preview goes on from
+// its first frame, forwards and after going back.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPreviewWarmupTest, "Libera.Runtime.EditorConnection.PreviewWarmup",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaPreviewWarmupTest::RunTest(const FString&)
+{
+    using namespace LiberaPreviewMotionTest;
+    auto directory = FString{};
+    auto package = TArray<uint8>{};
+    if (!TestTrue(TEXT("warmup.lfxp in -LiberaEffectNodeFixtures="), FParse::Value(FCommandLine::Get(), TEXT("LiberaEffectNodeFixtures="), directory) &&
+            FFileHelper::LoadFileToArray(package, *FPaths::Combine(directory, TEXT("warmup.lfxp")))))
+        return false;
+    auto* world = UWorld::CreateWorld(EWorldType::EditorPreview, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num);
+    if (!TestNotNull(TEXT("Isolated preview world"), world)) return false;
+    GEngine->CreateNewWorldContext(EWorldType::EditorPreview).SetCurrentWorld(world);
+    ON_SCOPE_EXIT
+    {
+        world->DestroyWorld(false);
+        GEngine->DestroyWorldContext(world);
+    };
+    auto* actor = world->SpawnActor<AActor>();
+    auto* effect = NewObject<ULiberaEffectComponent>(actor);
+    actor->SetRootComponent(effect);
+    effect->bAutoPlay = false;
+    effect->RegisterComponent();
+    auto* connection = NewObject<ULiberaEditorConnectionComponent>(actor);
+    connection->Target = effect;
+    actor->AddInstanceComponent(connection);
+    connection->RegisterComponent();
+    if (!TestTrue(TEXT("Socket-less preview starts"), connection->BeginPreviewForTest())) return false;
+    auto sequence = uint64{1};
+    if (!TestTrue(TEXT("Program plays the package"), connection->ApplyMessageForTest(Frame(1, sequence, 0, 0.0, 0, package)))) return false;
+    for (const auto time : { 0.05, 0.1, 0.3, 0.2 })
+    {
+        const auto before = sequence++;
+        TestTrue(TEXT("Playback is accepted"), connection->ApplyMessageForTest(Frame(2, sequence, before, time, 0, {})));
+        for (auto tick = 0; tick < 8; ++tick) connection->TickComponent(0, LEVELTICK_All, nullptr);
+        TestTrue(FString::Printf(TEXT("At %.2f s the preview shows %.4f s, the Warmup of 3.5 s included"), time, effect->GetEffectTime()),
+            FMath::IsNearlyEqual(effect->GetEffectTime(), 3.5 + time, 1e-4));
+    }
+    connection->DisconnectFromEditor();
+    return true;
+}
 #endif

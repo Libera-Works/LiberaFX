@@ -265,6 +265,8 @@ public:
     double GetEffectTime() const;
     /** The seconds this play has been stepped by: without Time Scale, and not cut into the steps of a Fixed Step effect. */
     double GetSteppedSeconds() const;
+    /** #419: the editor's time that the effect shows: its own time without the Effect Warmup that ran before it. */
+    double GetPreviewTime() const;
 
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
     ELiberaRuntimeResult LastResult = ELiberaRuntimeResult::NotReady;

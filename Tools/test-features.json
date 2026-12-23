@@ -5465,6 +5465,7 @@
           "Libera.Editor.Preview.ProfileRestart",
           "Libera.Runtime.EditorConnection.PreviewMotionInstances",
           "Libera.Runtime.EditorConnection.PreviewMotionWorldFields",
+          "Libera.Runtime.EditorConnection.PreviewWarmup",
           "Libera.Runtime.EditorTransport.ReceiveQueueBurst",
           "Libera.Runtime.EditorTransport.Validation"
         ],

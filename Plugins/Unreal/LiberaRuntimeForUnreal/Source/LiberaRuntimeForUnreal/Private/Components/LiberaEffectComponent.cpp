@@ -3,6 +3,7 @@
 
 #include "LiberaGpuEffectRuntime.h"
 #include "GameFramework/Actor.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 
 ULiberaEffectComponent::ULiberaEffectComponent()
 {
@@ -128,6 +129,12 @@ double ULiberaEffectComponent::GetSteppedSeconds() const
 {
     if (Package) return PackagePlayback ? PackagePlayback->RealTimeSeconds : 0;
     return GpuPlayback ? GpuPlayback->GetSimulationTime() : 0;
+}
+
+double ULiberaEffectComponent::GetPreviewTime() const
+{
+    const auto* host = Package && PackagePlayback ? PackagePlayback->RenderHost() : nullptr;
+    return FMath::Max(0.0, GetEffectTime() - (host ? host->package().warmupTime : 0.0));
 }
 
 auto ULiberaEffectComponent::Play() -> ELiberaRuntimeResult
