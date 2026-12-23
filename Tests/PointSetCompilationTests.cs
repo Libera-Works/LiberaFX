@@ -74,6 +74,9 @@ internal static partial class PointSetCompilationTests
                 Require(Math.Abs(frozenFirst[lane] - first[lane]) < 1e-6, $"A frozen Point Set samples the live place: {string.Join(",", frozenFirst)} vs {string.Join(",", first)}.");
             Reject(WithAttributeNode(graph, output with { Parameters = [.. output.Parameters ?? [], new("useFrozen", "bool", JsonSerializer.SerializeToElement(true))] }),
                 "nothing is frozen");
+            // An older preview froze points without the block of attributes at the end.
+            Reject(WithAttributeNode(graph, output with { Parameters = LiberaFx.Services.Bake.PointSetBaker.FrozenParameters(output, frozenBytes[..^4]) }),
+                $"Point Set '{output.Parameters!.Single(value => value.Id == "name").Value.GetString()}': this editor cannot read the frozen points. Press Freeze again");
             var transformDefinition = GraphNodeDefinition.Find(new("Transform"))!;
             var transform = new GraphNodeSnapshot(Guid.NewGuid(), transformDefinition.Kind, "Emitter placement", 0, 0,
                 transformDefinition.PortType, transformDefinition.PortCategory, Parameters:

@@ -181,10 +181,16 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         var text = data.ValueKind == System.Text.Json.JsonValueKind.String ? data.GetString() ?? "" : "";
         if (text.Length == 0)
             throw new InvalidDataException($"Point Set '{Text(output).Trim()}': Use Frozen is on but nothing is frozen. Press Freeze, or turn Use Frozen off.");
-        var bytes = Convert.FromBase64String(text);
-        if (Services.Bake.BakeFile.Read(bytes).Header.Kind != Services.Bake.BakeFile.BakeKind.PointSet)
-            throw new InvalidDataException($"Point Set '{Text(output).Trim()}': the frozen data is not a Point Set.");
-        return bytes;
+        try
+        {
+            var bytes = Convert.FromBase64String(text);
+            if (Services.Bake.BakeFile.Read(bytes).Header.Kind == Services.Bake.BakeFile.BakeKind.PointSet) return bytes;
+        }
+        catch (Exception error) when (error is InvalidDataException or FormatException) // damaged, or frozen by an older preview
+        {
+            throw new InvalidDataException($"Point Set '{Text(output).Trim()}': this editor cannot read the frozen points. Press Freeze again, or turn Use Frozen off. ({error.Message})", error);
+        }
+        throw new InvalidDataException($"Point Set '{Text(output).Trim()}': the frozen data is not a Point Set.");
     }
 
     // The Point Attributes card between a Point Set Output and its source, or null.
