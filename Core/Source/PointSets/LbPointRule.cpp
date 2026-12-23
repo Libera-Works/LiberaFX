@@ -1,5 +1,6 @@
 #include "LbPointRule.h"
 #include "../Fields/LbFieldNoise.h"
+#include "../Procedural/LbPixelInterpreter.h"
 #include "liberafx/engine/Renderer/LbRenderGraph.h"
 #include "liberafx/engine/Procedural/LbProceduralAdapter.h"
 #include <cmath>
@@ -164,29 +165,53 @@ auto textureIdentities(const Rule& rule) -> std::vector<std::string>
 }
 
 namespace point_rule_detail {
-// One Point Texture lane at a vertex (docs/design/morph-colors.md §2.4). Procedural textures are evaluated at the UV
-// (time 0; Wrap folds the UV first, Clamp clamps it to 0..1); engine textures go through point_set::sampleTexture.
-double textureLane(const Rule& rule, const Slot& slot, const float* vertex)
-{
-    const auto lane = slot.octaves & 3u;
-    const auto uv1 = (slot.octaves & 4u) != 0;
-    const auto clamp = (slot.octaves & 8u) != 0;
-    const double u = vertex[uv1 ? 12 : 10], v = vertex[uv1 ? 13 : 11];
-    double rgba[4]{};
-    const auto& texture = rule.textures[slot.seed];
-    if (texture.engine)
-        point_set::sampleTexture(rule.bound[slot.seed].get(), u, v, clamp, rgba);
-    else if (std::isfinite(u) && std::isfinite(v))
+// The Point Textures at one vertex (docs/design/morph-colors.md §2.4). Procedural textures are evaluated at the UV (time 0;
+// Wrap folds the UV first, Clamp clamps it to 0..1); engine textures go through point_set::sampleTexture.
+// #401: each lane is a slot of its own, but a texture gives all four at once: a picture is computed once for a vertex and
+// its other lanes read it. One of these lives for one vertex of one run, so nothing is shared.
+class VertexTextures final {
+public:
+    VertexTextures(const Rule& rule, const float* vertex) : rule_(rule), vertex_(vertex) {}
+    double lane(const Slot& slot)
     {
-        const auto fold = [clamp](double x) { return clamp ? std::clamp(x, 0.0, 1.0) : x - std::floor(x); };
-        float value[4]{};
-        const auto& definition = texture.definition;
-        if (libera_procedural_pixel_sample(&definition.pixel, definition.rows.data(), procedural_adapter::rowCount(definition),
-                static_cast<float>(fold(u)), static_cast<float>(fold(v)), 0.0, nullptr, nullptr, value) == LIBERA_OK)
-            for (auto i = 0; i < 4; ++i) rgba[i] = std::isfinite(value[i]) ? value[i] : 0.0;
+        // The slot's UV set and address mode (bits 2 and 3 of octaves) make another picture of the same texture.
+        const auto key = slot.seed * 4 + (slot.octaves >> 2 & 3u);
+        if ((known_ >> key & 1u) == 0)
+        {
+            sample(slot, rgba_[key]);
+            known_ |= 1u << key;
+        }
+        return rgba_[key][slot.octaves & 3u];
     }
-    return rgba[lane];
-}
+
+private:
+    void sample(const Slot& slot, double (&rgba)[4]) const
+    {
+        const auto uv1 = (slot.octaves & 4u) != 0;
+        const auto clamp = (slot.octaves & 8u) != 0;
+        const double u = vertex_[uv1 ? 12 : 10], v = vertex_[uv1 ? 13 : 11];
+        for (auto& value : rgba) value = 0;
+        const auto& texture = rule_.textures[slot.seed];
+        if (texture.engine)
+            point_set::sampleTexture(rule_.bound[slot.seed].get(), u, v, clamp, rgba);
+        else if (std::isfinite(u) && std::isfinite(v))
+        {
+            const auto fold = [clamp](double x) { return clamp ? std::clamp(x, 0.0, 1.0) : x - std::floor(x); };
+            float value[4]{};
+            const auto& definition = texture.definition;
+            // decode() checked the program when the rule was loaded, and it never changes: no check for every sample.
+            if (procedural_pixel_detail::interpret(definition.pixel, definition.rows.data(), procedural_adapter::rowCount(definition),
+                    static_cast<float>(fold(u)), static_cast<float>(fold(v)), 0.0f, nullptr, nullptr, nullptr, nullptr, 0, value) == LIBERA_OK)
+                for (auto i = 0; i < 4; ++i) rgba[i] = std::isfinite(value[i]) ? value[i] : 0.0;
+        }
+    }
+
+    const Rule& rule_;
+    const float* vertex_;
+    std::uint32_t known_ = 0; // a bit for each entry of rgba_
+    double rgba_[MaximumTextures * 4][4]; // written before it is read
+};
+static_assert(MaximumTextures * 4 <= 32);
 } // namespace point_rule_detail
 using namespace point_rule_detail;
 
@@ -215,6 +240,7 @@ auto run(Rule& rule, const float* vertices, std::uint32_t count, float* colors, 
             p.age = static_cast<double>(index);
             p.life = static_cast<double>(n);
             p.id = index;
+            auto pointTextures = VertexTextures{rule, v};
             for (auto slot = std::size_t{}; slot < slots; ++slot)
             {
                 const auto& s = rule.slots[slot];
@@ -226,7 +252,7 @@ auto run(Rule& rule, const float* vertices, std::uint32_t count, float* colors, 
                 case SlotKind::Fraction: value = n > 1 ? static_cast<double>(index) / static_cast<double>(n - 1) : 0.0; break;
                 case SlotKind::U: value = v[10]; break;
                 case SlotKind::V: value = v[11]; break;
-                case SlotKind::Texture: value = textureLane(rule, s, v); break;
+                case SlotKind::Texture: value = pointTextures.lane(s); break;
                 case SlotKind::Noise:
                 {
                     // The Procedural Field's FBM (LbFieldNoise.h), mapped from -1..1 to 0..1.

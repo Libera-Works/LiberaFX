@@ -79,7 +79,8 @@ The issue left these open; each was chosen to follow the existing Goal / Point S
 - **Sampling** (`point_set::sampleTexture`, `LbPointSet.h`): the rule in §2.4, including wrap and clamp, sRGB decode,
   non-finite UVs and absent pixels.
 - **Rule evaluation** (`point_rule::run` / `apply`): a Point Texture's four lanes are host-computed slots, evaluated
-  once per point and texture before the Render Graph runs. A texture missing at build time reads zeros.
+  once per point and texture before the Render Graph runs
+  (#401: one picture gives all four lanes; it is remembered for one point of one run only). A texture missing at build time reads zeros.
 - **Engine textures** (`SpawnableHost::pointSetTextureIdentities`, `setPointSetTexture`; C ABI
   `libera_spawnable_host_point_set_texture_identities` and `libera_spawnable_host_set_point_set_texture`): the host
   lists the identities its packages read; a texture is published copy-on-write in the same snapshot as engine meshes

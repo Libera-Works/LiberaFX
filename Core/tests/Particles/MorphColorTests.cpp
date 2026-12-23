@@ -1,7 +1,9 @@
 #include "../../Source/PointSets/LbPointRule.h"
 #include "liberafx/engine/PointSets/LbPointSet.h"
+#include "liberafx/engine/Procedural/LbProceduralAdapter.h"
 #include "liberafx/LiberaFX.h"
 #include "../TestCheck.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -168,6 +170,71 @@ void proceduralTexture(const std::filesystem::path& directory) {
     LIBERAFX_CHECK(near(right[0], .2, 1e-6) && near(right[1], 1, 1e-6) && near(right[2], .9, 1e-6));
     gpuMatches(set);
 }
+
+// #401: the four lanes of a Point Texture share one picture a vertex. Each lane is, bit for bit, what the public function
+// gives at the UV of that lane's own slot, also when the slots differ in lane, UV set, address mode or texture.
+void sharedPicture(const std::filesystem::path& directory) {
+    const auto bytes = readFile(directory / "logo-ring.lfpa");
+    constexpr auto first = std::size_t{7}, slotBytes = std::size_t{16}; // magic, version, slot count; then the slots
+    LIBERAFX_CHECK(bytes.size() > first + 4 * slotBytes && bytes[6] == 4);
+    auto length = std::uint32_t{};
+    const auto program = first + 4 * slotBytes;
+    std::memcpy(&length, &bytes[program], 4);
+    const auto table = program + 4 + length; // no user columns, one texture, procedural, its length, its bytes
+    LIBERAFX_CHECK(bytes.size() > table + 7 && bytes[table] == 0 && bytes[table + 1] == 1 && bytes[table + 2] == 0);
+    std::memcpy(&length, &bytes[table + 3], 4);
+    LIBERAFX_CHECK(bytes.size() == table + 7 + length);
+    auto definition = procedural_adapter::Definition{};
+    LIBERAFX_CHECK(procedural_adapter::decode(&bytes[table + 7], length, definition) == LIBERA_OK);
+
+    constexpr auto kLbSide = 23u, kLbCount = kLbSide * kLbSide + 1;
+    auto vertices = std::vector<float>(std::size_t{kLbCount} * point_rule::kLbVertexFloats, 1.0f);
+    for (auto n = 0u; n < kLbCount; ++n) {
+        auto* uv = &vertices[std::size_t{n} * point_rule::kLbVertexFloats + 10];
+        uv[0] = -.6f + .11f * static_cast<float>(n % kLbSide);
+        uv[1] = -.7f + .13f * static_cast<float>(n / kLbSide);
+        uv[2] = .5f + .37f * uv[1];
+        uv[3] = .5f - .41f * uv[0];
+    }
+    vertices[std::size_t{kLbCount - 1} * point_rule::kLbVertexFloats + 10] = std::numeric_limits<float>::quiet_NaN();
+
+    struct Case final { std::uint8_t octaves[4]; std::uint8_t texture[4]; };
+    constexpr Case cases[] = {
+        {{8, 9, 10, 11}, {0, 0, 0, 0}}, // as the converter writes it
+        {{0, 1, 2, 3}, {0, 0, 0, 0}},
+        {{0, 9, 6, 15}, {0, 0, 0, 0}}, // four pictures
+        {{3, 2, 5, 4}, {0, 0, 0, 0}}, // two pictures, lanes swapped
+        {{8, 9, 10, 11}, {0, 1, 0, 1}}, // the second texture is an Engine Texture that was not sent: zeros
+    };
+    for (const auto& item : cases) {
+        auto changed = bytes;
+        for (auto slot = std::size_t{}; slot < 4; ++slot) {
+            changed[first + slot * slotBytes + 1] = item.octaves[slot];
+            changed[first + slot * slotBytes + 4] = item.texture[slot];
+        }
+        changed[table + 1] = 2;
+        changed.insert(changed.end(), {1, 1, 0, 0, 0, 'X'});
+        auto rule = point_rule::load(changed.data(), changed.size());
+        LIBERAFX_CHECK(rule != nullptr);
+        auto colors = std::vector<float>(std::size_t{kLbCount} * 4, -1.0f);
+        LIBERAFX_CHECK(point_rule::run(*rule, vertices.data(), kLbCount, colors.data()));
+        auto seen = false;
+        for (auto n = 0u; n < kLbCount; ++n)
+            for (auto slot = 0u; slot < 4; ++slot) {
+                const auto how = item.octaves[slot];
+                const auto* uv = &vertices[std::size_t{n} * point_rule::kLbVertexFloats + ((how & 4) != 0 ? 12 : 10)];
+                float rgba[4] = {};
+                if (item.texture[slot] == 0 && std::isfinite(uv[0])) {
+                    const auto fold = [how](double x) { return static_cast<float>((how & 8) != 0 ? std::clamp(x, 0.0, 1.0) : x - std::floor(x)); };
+                    LIBERAFX_CHECK(libera_procedural_pixel_sample(&definition.pixel, definition.rows.data(), procedural_adapter::rowCount(definition),
+                        fold(uv[0]), fold(uv[1]), 0, nullptr, nullptr, rgba) == LIBERA_OK);
+                }
+                LIBERAFX_CHECK(std::memcmp(&colors[std::size_t{n} * 4 + slot], &rgba[how & 3], 4) == 0);
+                seen = seen || rgba[how & 3] != 0;
+            }
+        LIBERAFX_CHECK(seen);
+    }
+}
 }
 
 int main(int argc, char** argv) {
@@ -183,6 +250,7 @@ int main(int argc, char** argv) {
     }
     engineTexture(directory);
     proceduralTexture(directory);
+    sharedPicture(directory);
     std::puts("Morph colour checks passed.");
     return 0;
 }
