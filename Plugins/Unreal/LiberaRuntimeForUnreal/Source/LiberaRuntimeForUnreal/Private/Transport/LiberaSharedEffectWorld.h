@@ -43,6 +43,12 @@ void AdvanceNow(UWorld *world);
 // #256: waits for the world's advance in flight (libera.Threads.AsyncAdvance), so the game thread may touch effects and
 // the world's Fields; free while none is in flight. Every component call and world glue function above calls it.
 void JoinAdvance(UWorld *world);
+// Of all worlds since the start (tests): advances started on a task, and how often JoinAdvance met one in flight.
+struct FAdvanceCounts
+{
+    uint64 Started = 0, Joined = 0;
+};
+const FAdvanceCounts &AdvanceCounts();
 // #179: a world enabled by EnableSharedWorld starts over (the preview restarts its instances): what the last run left
 // in it, such as lingering wind, does not reach the replay. Game worlds are never reset.
 void ResetSharedWorld(UWorld *world);

@@ -1793,7 +1793,7 @@
       "tests": {
         "godot": ["clip_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaClipVerification.Run"],
-        "unreal": ["Libera.Runtime.Clips", "Libera.Runtime.SequencerTrack"]
+        "unreal": ["Libera.Runtime.Clips", "Libera.Runtime.ClipFrame", "Libera.Runtime.SequencerTrack"]
       },
       "smoke": {
         "godot": ["clip_smoke"],

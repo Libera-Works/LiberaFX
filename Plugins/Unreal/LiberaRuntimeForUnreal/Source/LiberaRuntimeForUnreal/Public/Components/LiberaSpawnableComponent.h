@@ -547,6 +547,8 @@ public:
     FOnLiberaError OnError;
 
     ELiberaEffectState GetState() const;
+    // Idle, Finished or Failed, from the game thread's own flags: it does not wait for the advance in flight (#370).
+    bool IsOver() const;
     bool IsPaused() const { return bPaused && !bRootFinished && !bForceTerminated; }
     // From 0; goes on when paused; nothing when it plays already. Loading (LiberaSpawnableComponentPlayback.cpp) is Ok.
     ELiberaRuntimeResult Play();

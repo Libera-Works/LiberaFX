@@ -23,6 +23,9 @@ struct FPlay
     bool bForwards = true;
     bool bHeld = false; // the sequence pauses
     bool bPreview = false;
+    // In the editor: the seconds of the section that the effect has been stepped to. Its own time is another one (Time Scale).
+    // Shared, because a step can call the game, which may free the list of plays.
+    TSharedRef<double> Shown = MakeShared<double>(0.0);
 };
 
 struct FPlays : IPersistentEvaluationData
@@ -84,15 +87,20 @@ void End(const FPlay& Play, ELiberaClipEndReason Reason)
 }
 
 // In the editor: from the start again when the time goes back, on by the difference when it goes on.
-void Show(ULiberaEffectComponent& Effect, double Seconds, bool bStart)
+void Show(ULiberaEffectComponent& Effect, TSharedRef<double> Shown, double Seconds, bool bStart)
 {
-    if (bStart || Seconds < Effect.GetEffectTime() - Tolerance)
-        if (Effect.Restart() != ELiberaRuntimeResult::Ok) return;
-    while (IsValid(&Effect) && Seconds - Effect.GetEffectTime() > Tolerance)
+    if (bStart || Seconds < *Shown - Tolerance)
     {
-        const auto From = Effect.GetEffectTime();
-        Effect.TickComponent(static_cast<float>(FMath::Min(Seconds - From, LongestPreviewStep)), LEVELTICK_All, nullptr);
-        if (Effect.GetEffectTime() <= From) break; // it has finished, or waits for a library
+        *Shown = 0;
+        if (Effect.Restart() != ELiberaRuntimeResult::Ok) return;
+    }
+    while (IsValid(&Effect) && Seconds - *Shown > Tolerance)
+    {
+        const auto Before = Effect.GetEffectTime();
+        const auto Step = FMath::Min(Seconds - *Shown, LongestPreviewStep);
+        Effect.TickComponent(static_cast<float>(Step), LEVELTICK_All, nullptr);
+        if (Effect.GetEffectTime() <= Before) break; // it has finished, waits for a library, or its Time Scale is 0
+        *Shown += Step;
     }
 }
 
@@ -153,7 +161,7 @@ struct FToken : IMovieSceneExecutionToken
             if (bStart) Play = &Plays.Add_GetRef(Begin(Section, Effect, Context));
             Play->bPreview = true;
             const auto From = Range.HasLowerBound() ? FFrameTime(UE::MovieScene::DiscreteInclusiveLower(Range)) : FFrameTime(0);
-            Show(Effect, FMath::Max(0.0, Context.GetFrameRate().AsSeconds(Context.GetTime() - From)), bStart);
+            Show(Effect, Play->Shown, FMath::Max(0.0, Context.GetFrameRate().AsSeconds(Context.GetTime() - From)), bStart);
             return;
         }
         if (!Play)

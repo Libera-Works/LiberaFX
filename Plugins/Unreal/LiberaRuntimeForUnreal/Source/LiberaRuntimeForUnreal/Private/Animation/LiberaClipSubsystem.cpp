@@ -39,12 +39,6 @@ static bool ownerGoes(const USkeletalMeshComponent* mesh)
     return !IsValid(actor) || actor->IsActorBeingDestroyed() || !world || world->bIsTearingDown;
 }
 
-static bool isOver(const ULiberaEffectComponent& effect)
-{
-    const auto state = effect.GetState();
-    return state == ELiberaEffectState::Idle || state == ELiberaEffectState::Finished || state == ELiberaEffectState::Failed;
-}
-
 static void release(ULiberaEffectComponent* effect)
 {
     // An effect that stays where it began has an actor of its own.
@@ -358,7 +352,7 @@ void ULiberaClipSubsystem::Tick(float DeltaTime)
     for (auto index = Spawned.Num() - 1; index >= 0; --index)
     {
         auto* effect = Spawned[index].Get();
-        if (effect && !LiberaClipSubsystem_detail::isOver(*effect)) continue;
+        if (effect && !effect->IsOver()) continue;
         Spawned.RemoveAtSwap(index);
         if (effect) LiberaClipSubsystem_detail::release(effect);
     }

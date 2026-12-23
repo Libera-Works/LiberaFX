@@ -99,6 +99,13 @@ auto ULiberaEffectComponent::GetState() const -> ELiberaEffectState
     return bGpuStarted ? ELiberaEffectState::Playing : ELiberaEffectState::Idle;
 }
 
+bool ULiberaEffectComponent::IsOver() const
+{
+    LIBERA_GAME_THREAD_OR(true);
+    if (bStartFailed) return true;
+    return Package ? !PackagePlayback || PackagePlayback->IsOver() : !bGpuStarted;
+}
+
 bool ULiberaEffectComponent::IsPlaying() const
 {
     const auto state = GetState();

@@ -41,6 +41,7 @@ static TAutoConsoleVariable<int32> CVarLiberaAsyncAdvance(TEXT("libera.Threads.A
     TEXT("frame goes to the renderer, in the same frame. 0 advances on the game thread after the actors' tick."));
 // Advances in flight (all worlds): JoinAdvance costs one atomic load while none is.
 static std::atomic<int32> GInFlight{0};
+static FAdvanceCounts GAdvanceCounts; // game thread
 struct FState;
 // A tick function per game world in TG_StartPhysics: every effect that ticks in TG_PrePhysics has queued by then.
 struct FKickTick : FTickFunction
@@ -336,6 +337,7 @@ class FWorlds
         state.InFlightCount = Gather(world, state);
         state.bInFlight = state.bAdvanced = true;
         ++GInFlight;
+        ++GAdvanceCounts.Started;
         state.Task = UE::Tasks::Launch(UE_SOURCE_LOCATION, [lifetime]
         {
             TRACE_CPUPROFILER_EVENT_SCOPE(LiberaSharedEffects_AsyncAdvance);
@@ -565,7 +567,12 @@ void UseGlobals(UWorld *world, ULiberaGlobals &globals, const std::shared_ptr<li
 void JoinAdvance(UWorld *world)
 {
     if (GInFlight.load(std::memory_order_relaxed) == 0 || !IsInGameThread()) return;
+    ++GAdvanceCounts.Joined;
     Worlds().JoinWorld(world);
+}
+const FAdvanceCounts &AdvanceCounts()
+{
+    return GAdvanceCounts;
 }
 void AdvanceNow(UWorld *world)
 {

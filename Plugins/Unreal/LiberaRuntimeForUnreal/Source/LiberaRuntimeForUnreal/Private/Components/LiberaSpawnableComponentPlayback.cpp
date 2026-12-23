@@ -22,6 +22,15 @@ auto ULiberaSpawnableComponent::GetState() const -> ELiberaEffectState
     return !DebugJobPending() && (NativeHost->rootEnding() || NativeHost->rootFinished()) ? ELiberaEffectState::Ending : ELiberaEffectState::Playing;
 }
 
+// The first rows of GetState, which need no host.
+bool ULiberaSpawnableComponent::IsOver() const
+{
+    if (bFailed) return true;
+    if (bLoading) return false;
+    if (!NativeHost || bForceTerminated) return true;
+    return bRootFinished && !bGameIoWaiting && EventDrainDepth == 0;
+}
+
 auto ULiberaSpawnableComponent::Play() -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done

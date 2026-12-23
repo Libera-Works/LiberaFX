@@ -263,6 +263,22 @@ static void editorRows(FStage& scene)
     }
     scene.Check(scene.Section->Begins == 0 && scene.Section->Ends.Num() == 0, scene.Told());
     scene.Clear();
+
+    // The section is in seconds of the sequence: the effect is stepped with them, and its Time Scale makes its own time.
+    struct FClock { float Scale; bool bRealTime; };
+    for (const auto clock : {FClock{0.5f, false}, FClock{3, false}, FClock{1, true}})
+    {
+        scene.Place(FString::Printf(TEXT("in the editor, Time Scale %.1f, Use Real Time %d"), clock.Scale, clock.bRealTime ? 1 : 0));
+        scene.Effect->TimeScale = clock.Scale;
+        scene.Effect->bUseRealTime = clock.bRealTime;
+        for (const auto time : {0.6, 0.62, 0.9, 0.7, 0.55})
+        {
+            scene.GoTo(time, EUpdatePositionMethod::Scrub);
+            scene.Check(FMath::Abs(scene.Effect->GetEffectTime() - (time - 0.5) * clock.Scale) < 0.02,
+                FString::Printf(TEXT("the effect shows %.3f s at %.2f"), scene.Effect->GetEffectTime(), time));
+        }
+        scene.Clear();
+    }
 }
 }
 

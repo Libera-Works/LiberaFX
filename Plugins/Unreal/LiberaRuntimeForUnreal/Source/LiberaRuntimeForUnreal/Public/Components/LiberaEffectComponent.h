@@ -240,6 +240,9 @@ public:
     /** #290 what the effect does now: Idle, Loading, Playing, Ending, Finished or Failed (LastError says why). */
     UFUNCTION(BlueprintPure, Category = "Libera Runtime")
     ELiberaEffectState GetState() const;
+    /** GetState() is Idle, Finished or Failed. Cheap in every frame: unlike GetState() it does not wait for the frame that
+        other threads calculate. */
+    bool IsOver() const;
 
     /** #290 Playing or Ending, paused or not. */
     UFUNCTION(BlueprintPure, Category = "Libera Runtime")

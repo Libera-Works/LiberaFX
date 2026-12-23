@@ -1,9 +1,38 @@
 #include "LiberaEffectComponent.h"
+#include "LiberaSlotCopies.h"
 #include "Components/LiberaGameThread.h"
 
 #include "LiberaSpawnableAsset.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "GameFramework/Actor.h"
+
+namespace LiberaSlotCopies
+{
+static uint64 GCopies = 0;
+
+// Names are compared with their case: the playback looks them up as they are written.
+static bool Same(const FLiberaPointSetSplineSlot& a, const FLiberaPointSetSplineSlot& b)
+{
+    return a.Slot.Equals(b.Slot) && a.Splines == b.Splines;
+}
+
+static bool Same(const FLiberaBoneSlot& a, const FLiberaBoneSlot& b)
+{
+    return a.Slot.Equals(b.Slot) && a.Bones.Equals(b.Bones) && a.Skeleton == b.Skeleton;
+}
+
+// Every frame comes here, and the slots almost never change.
+template <typename T> static void Copy(TArray<T>& to, const TArray<T>& from)
+{
+    auto same = to.Num() == from.Num();
+    for (auto index = 0; same && index < from.Num(); ++index) same = Same(to[index], from[index]);
+    if (same) return;
+    to = from;
+    ++GCopies;
+}
+
+uint64 Count() { return GCopies; }
+}
 
 auto ULiberaEffectComponent::SetPackage(ULiberaSpawnableAsset* newPackage) -> ELiberaRuntimeResult
 {
@@ -97,8 +126,8 @@ void ULiberaEffectComponent::SyncSettings()
     PackagePlayback->FluidLight = FluidLight;
     PackagePlayback->CameraCutDistance = CameraCutDistance;
     PackagePlayback->bSkipUnseenDraws = bSkipUnseenDraws;
-    if (!SplineSlots.IsEmpty() || !PackagePlayback->SplineSlots.IsEmpty()) PackagePlayback->SplineSlots = SplineSlots;
-    if (!BoneSlots.IsEmpty() || !PackagePlayback->BoneSlots.IsEmpty()) PackagePlayback->BoneSlots = BoneSlots;
+    LiberaSlotCopies::Copy(PackagePlayback->SplineSlots, SplineSlots);
+    LiberaSlotCopies::Copy(PackagePlayback->BoneSlots, BoneSlots);
     PackagePlayback->bDetectReattach = bDetectReattach;
     PackagePlayback->TeleportDistance = TeleportDistance;
     PackagePlayback->bDetectCameraCut = bDetectCameraCut;
