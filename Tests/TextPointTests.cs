@@ -26,14 +26,14 @@ internal static class TextPointTests
 
     public static void Run(string? pictures = null)
     {
-        foreach (var part in new Action[] { SquareWithHole, PartsOnEachOther, JoinedParts, Layout, Damaged, Messages, Fonts, Card, Dialog })
+        foreach (var part in new Action[] { SquareWithHole, AsCurves, PartsOnEachOther, JoinedParts, Layout, Damaged, Messages, Fonts, Card, Dialog })
         {
             try { part(); }
             catch (Exception problem) { Failed.Add($"{part.Method.Name}: {problem}"); }
         }
         if (pictures is not null) Capture(pictures);
         if (Failed.Count > 0) throw new InvalidOperationException(string.Join("\n", Failed.Take(20)));
-        Console.WriteLine("Text: outlines and inner points of a square with a hole, normals, attributes, parts on each other and joined ones, lines and align, damaged letters, messages, " +
+        Console.WriteLine("Text: outlines and inner points of a square with a hole, the same letters as curves, normals, attributes, parts on each other and joined ones, lines and align, damaged letters, messages, " +
             "letters of a font and of a font file, a PC without the font, the undo steps of the card, and the dialog passed.");
     }
 
@@ -119,6 +119,29 @@ internal static class TextPointTests
     }
 
     // Two squares of one letter that lie on each other: the lines inside the letter get no point and no line.
+    // Points set to Curves: the outlines themselves, in reading order, where the points lie too.
+    private static void AsCurves()
+    {
+        var node = Node(Letters("O O", Frame, new TextCurves.Letter(" ", TextLetterState.Drawn, 1024, [])), ("size", "float", 2d), ("points", "string", "curves"));
+        var curve = TextPointSource.Instance.Curve(node, "Word")!;
+        Require(curve is { Type: ProceduralCurve.Bezier, KnotCount: 16 } && curve.Strips!.SequenceEqual(Enumerable.Repeat((4, true), 4)), "Two letters of two outlines are four closed curves; the space has none.");
+        Require(TextPointSource.Instance.Points(node, "Word").Columns.Count == 0, "Curves have no attributes of letters.");
+        var points = Points(Node(Letters("O O", Frame, new TextCurves.Letter(" ", TextLetterState.Drawn, 1024, [])), ("size", "float", 2d), ("points", "string", "outline"), ("spacing", "float", .05)));
+        for (var knot = 0; knot < curve.KnotCount; knot++)
+        {
+            var (x, y) = (curve.Knots[knot * 16], curve.Knots[knot * 16 + 1]);
+            Require(curve.Knots[knot * 16 + 2] == 0 && curve.Knots[knot * 16 + 11] == -1 && Enumerable.Range(0, Count(points)).Any(i => Near(At(points, i)[0], x) && Near(At(points, i)[1], y)),
+                $"Knot {knot} lies on the outline that the points show, and its Up looks at the reader.");
+        }
+        var table = CurvePreviewTable.Evaluate("Word", curve);
+        Require(table is { KnotCount: 16, SegmentCount: 16, Several: true } && Near(table.TotalLength, 12) && table.Values(PointSetDomain.Primitive, 7, CurvePreviewTable.SegmentColumns[0]) is [7, 4] &&
+            Near(table.KnotSample(8)[0], curve.Knots[8 * 16]) && Near(table.Values(PointSetDomain.Point, 6, CurvePreviewTable.UColumn)[0], .5) &&
+            !table.IsEditable(PointSetDomain.Point, CurvePreviewTable.PositionColumn), $"The viewer shows every curve by itself ({table.TotalLength} m).");
+        var dots = Node(Letters("O", Frame with { Curves = [] }), ("points", "string", "curves"));
+        try { TextPointSource.Instance.Curve(dots, "Word"); Require(false, "A text without curves is refused."); }
+        catch (InvalidDataException error) { Require(error.Message.Contains("no curves", StringComparison.Ordinal), error.Message); }
+    }
+
     private static void PartsOnEachOther()
     {
         var letter = new TextCurves.Letter("X", TextLetterState.Drawn, 3072, [Square(0, 2048), Square(1024, 3072)]);

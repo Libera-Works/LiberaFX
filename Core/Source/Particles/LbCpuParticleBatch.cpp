@@ -32,7 +32,7 @@ inline auto pureParticleOperation(std::uint32_t operation) noexcept -> bool
 {
     return operation == 0x19 || (operation >= 0x1A && operation <= 0x1D) || (operation >= 0x42 && operation <= 0x44) ||
            (operation >= 0x5c && operation <= 0x60) || operation == 0x6A || operation == 0x6B || operation == 0x6C ||
-           operation == 0x90 || (operation >= 0x92 && operation <= 0x97) || operation == 0x99 || operation == 0x9a ||
+           operation == 0x90 || (operation >= 0x92 && operation <= 0x97) || operation == 0x99 || operation == 0x9a || operation == 0x9b ||
            operation == 0x29 || operation == 0x70 || operation == 0x72 || operation == 0x75 || operation == 0x76 ||
            (operation >= 0x67 && operation <= 0x69);
 }

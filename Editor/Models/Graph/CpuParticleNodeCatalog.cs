@@ -52,6 +52,7 @@ public static class CpuParticleNodeCatalog
             ("095", "CpuParticlePointSetRuntimeReadColor"), ("096", "CpuParticlePointSetRuntimeCount"),
             ("097", "CpuParticleLocationRuntimeRead"), ("098", "CpuParticleLocationRuntimeWrite"),
             ("099", "CpuParticlePointSetRuntimeCurveLocation"), ("09a", "CpuParticlePointSetRuntimeRead1"),
+            ("09b", "CpuParticlePointSetRuntimeCurveNumberLocation"),
             ("070", "CpuParticleWorldFieldScalar"), ("071", "CpuParticleWorldField"), ("072", "CpuParticleWorldFieldVec3"),
             ("075", "CpuParticleWorldFieldColor"),
             // #175 Collide Scene Depth: a Collision node that reads the engine's scene depth (CPU particle op 0x76).

@@ -650,7 +650,8 @@ auto System::ParticleOps::pointSetSample(System& system, const Callback& context
 }
 
 // Curve Location (#105): a curve set, a value, a mode (0 u as given, 1 Sweep: effect time / duration,
-// 2 Uniform: spread over the particles spawned in this step) and the Sweep duration.
+// 2 Uniform: spread over the particles spawned in this step) and the Sweep duration. 0x9b (#116) also names the curve of a
+// set of several; numbers past the last one begin again.
 auto System::ParticleOps::curveLocation(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
 {
     auto& particleData = system.particleData;
@@ -671,6 +672,13 @@ auto System::ParticleOps::curveLocation(System& system, const Callback& context,
         point_set::encode(empty, call.outputs);
         return Result::Ok;
     }
+    auto strip = 0u;
+    if (operation == 0x9b) {
+        if (!std::isfinite(call.inputs[16])) return Result::InvalidArgument;
+        const auto number = std::floor(call.inputs[16]);
+        const auto strips = static_cast<double>(source.set->stripCount());
+        strip = static_cast<std::uint32_t>(std::clamp(number - std::floor(number / strips) * strips, 0.0, strips - 1));
+    }
     auto u = call.inputs[4];
     if (mode == 1) {
         const auto duration = call.inputs[12];
@@ -679,11 +687,11 @@ auto System::ParticleOps::curveLocation(System& system, const Callback& context,
     } else if (mode == 2) {
         const auto index = static_cast<double>(particleData.id[particle]) - static_cast<double>(system.spawnFirstId);
         const auto count = static_cast<double>(system.spawnCount);
-        const auto spans = source.set->curveClosed() ? count : count - 1;
+        const auto spans = source.set->curveClosed(strip) ? count : count - 1;
         u = spans > 0 && index >= 0 && index < count ? index / spans : 0;
     }
     auto location = point_set::Location{};
-    const auto status = source.set->curveLocation(static_cast<std::uint32_t>(setIndex), u, location);
+    const auto status = source.set->curveLocation(static_cast<std::uint32_t>(setIndex), u, location, strip);
     if (status != Result::Ok) return status;
     point_set::encode(location, call.outputs);
     return Result::Ok;
@@ -1016,7 +1024,7 @@ auto System::particleOperation(std::uint32_t operation) noexcept -> ParticleOper
     if (operation >= 0x5c && operation <= 0x5f) return &ParticleOps::deltaEmitterMatrixRow;
     if (operation == 0x60) return &ParticleOps::deltaEmitterPosition;
     if (operation == 0x90 || operation == 0x96) return &ParticleOps::pointSetSample;
-    if (operation == 0x99) return &ParticleOps::curveLocation;
+    if (operation == 0x99 || operation == 0x9b) return &ParticleOps::curveLocation;
     if ((operation >= 0x92 && operation <= 0x95) || operation == 0x9a) return &ParticleOps::pointSetRead;
     if (operation == 0x97) return &ParticleOps::readCustom4;
     if (operation == 5) return &ParticleOps::stageEntry;

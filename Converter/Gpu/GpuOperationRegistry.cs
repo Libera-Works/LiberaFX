@@ -160,7 +160,7 @@ public static partial class GpuOperationRegistry
             TypePolicy.WorldField => inputs[0] == GpuType.Float3 && result is GpuType.Float or GpuType.Float3 or GpuType.Float4,
             TypePolicy.SceneDepth => inputs[0] == GpuType.Float3 && result is GpuType.Float or GpuType.Float3,
             TypePolicy.SceneCollide or TypePolicy.CollideShape => inputs.All(type => type == GpuType.Float3) && result is GpuType.Float or GpuType.Float3,
-            TypePolicy.PointSetSample => inputs[0] == GpuType.Float,
+            TypePolicy.PointSetSample => inputs.All(type => type == GpuType.Float),
             TypePolicy.PointSetRead => inputs[0] == GpuType.Float4 && result is GpuType.Float or GpuType.Float2 or GpuType.Float3 or GpuType.Float4,
             TypePolicy.PointSetCount or TypePolicy.Scalability => inputs.Count == 0,
             TypePolicy.Choose => inputs[0] is GpuType.Float or GpuType.Bool && (Float(result) || result == GpuType.Bool) && inputs.Skip(1).All(type => type == result),

@@ -33,7 +33,39 @@ public sealed class TextPointSource : IBakedPointSource
 
     public ShapeAbility Ability(GraphNodeSnapshot node) => Choice(node, "points") == "fill" ? ShapeAbility.Points : ShapeAbility.Lines;
 
-    public BakedPoints Points(GraphNodeSnapshot node, string set) => new(Columns, () => Bytes(node, set));
+    public BakedPoints Points(GraphNodeSnapshot node, string set) => IsCurves(node)
+        ? new([], () => throw new InvalidDataException($"Point Set '{set}': its Text gives curves and has no points of its own."))
+        : new(Columns, () => Bytes(node, set));
+
+    public static bool IsText(GraphNodeSnapshot node) => node.Kind.Value == TextKind;
+
+    /// <summary>Whether the card gives its letters as curves: a set of several closed curves, for Sample Curve and what draws along one.</summary>
+    public static bool IsCurves(GraphNodeSnapshot node) => Choice(node, "points") == "curves";
+
+    /// <summary>
+    /// All curves of the letters in reading order, one after the other. Up leads to the reader, so the Normal of every curve
+    /// does too, and the Binormal lies in the plane of the text.
+    /// </summary>
+    public ProceduralCurve? Curve(GraphNodeSnapshot node, string set)
+    {
+        if (!IsCurves(node)) return null;
+        var settings = Read(node, set);
+        var knots = new List<float>();
+        var strips = new List<(int Knots, bool Closed)>();
+        foreach (var (index, x, y, _) in settings.Layout())
+            foreach (var curve in settings.Curves.Letters[index].Curves)
+            {
+                var made = TextCurves.Curve(curve, settings.Size, x, y);
+                for (var up = 11; up < made.Knots.Length; up += ProceduralCurve.KnotFloats) made.Knots[up] = -1;
+                knots.AddRange(made.Knots);
+                strips.Add((made.KnotCount, made.Closed));
+            }
+        if (strips.Count == 0) throw new InvalidDataException($"Point Set '{set}': the letters of its Text have no curves.");
+        var count = knots.Count / ProceduralCurve.KnotFloats;
+        if (count > ProceduralCurve.MaxKnots)
+            throw new InvalidDataException($"Point Set '{set}': the curves of its Text have {count} knots. The most is {ProceduralCurve.MaxKnots}; use fewer letters or a simpler font.");
+        return new(ProceduralCurve.Bezier, true, [.. knots]) { Strips = strips };
+    }
 
     /// <summary>The letters that the card holds, or null when there are none or they are broken.</summary>
     public static TextCurves? Curves(GraphNodeSnapshot node)
@@ -78,13 +110,36 @@ public sealed class TextPointSource : IBakedPointSource
         return bytes;
     }
 
+    /// <summary>The settings of a card, all of them checked.</summary>
+    private sealed record Settings(TextCurves Curves, double Size, double LetterSpacing, double LineSpacing, double Align)
+    {
+        /// <summary>The letters in reading order, with the left end of each on its base line, in metres. Spaces are among them.</summary>
+        public List<(int Letter, double X, double Y, int Line)> Layout()
+        {
+            var scale = Size / TextCurves.Em;
+            var placed = new List<(int, double, double, int)>();
+            // The middle between the top of the capitals of the first line and the base of the last one.
+            var up = ((Curves.Lines.Count - 1) * LineSpacing * Size - Curves.CapHeight * scale) / 2;
+            for (var line = 0; line < Curves.Lines.Count; line++)
+            {
+                var indices = Curves.Lines[line];
+                var width = Math.Max(0, indices.Count - 1) * LetterSpacing * Size;
+                foreach (var index in indices) width += Curves.Letters[index].Advance * scale;
+                var pen = -width * Align;
+                foreach (var index in indices)
+                {
+                    placed.Add((index, pen, up - line * LineSpacing * Size, line));
+                    pen += Curves.Letters[index].Advance * scale + LetterSpacing * Size;
+                }
+            }
+            return placed;
+        }
+    }
+
     private static byte[] Make(GraphNodeSnapshot node, string set)
     {
-        var size = Number(node, "size", 0.001, 1000, set, "Size");
-        var letterSpacing = Number(node, "letterSpacing", -1, 10, set, "Letter spacing");
-        var lineSpacing = Number(node, "lineSpacing", 0, 10, set, "Line spacing");
+        var settings = Read(node, set);
         var spacing = Number(node, "spacing", 0.00001, 1000, set, "Spacing");
-        var weight = (int)Number(node, WeightParameter, 1, 1000, set, "Weight");
         var (outline, fill) = Choice(node, "points") switch
         {
             "outline" => (true, false),
@@ -92,6 +147,15 @@ public sealed class TextPointSource : IBakedPointSource
             "both" => (true, true),
             var other => throw new InvalidDataException($"Point Set '{set}': Points of its Text cannot be '{other}'.")
         };
+        return Place(settings, set, spacing, outline, fill);
+    }
+
+    private static Settings Read(GraphNodeSnapshot node, string set)
+    {
+        var size = Number(node, "size", 0.001, 1000, set, "Size");
+        var letterSpacing = Number(node, "letterSpacing", -1, 10, set, "Letter spacing");
+        var lineSpacing = Number(node, "lineSpacing", 0, 10, set, "Line spacing");
+        var weight = (int)Number(node, WeightParameter, 1, 1000, set, "Weight");
         var align = Choice(node, "align") switch
         {
             "left" => 0.0,
@@ -107,13 +171,13 @@ public sealed class TextPointSource : IBakedPointSource
         if (letters > MaximumLetters) throw new InvalidDataException($"Point Set '{set}': its Text has {letters} letters. The most is {MaximumLetters}.");
         foreach (var letter in curves.Letters)
             if (Problem(letter) is { } problem) throw new InvalidDataException($"Point Set '{set}': {problem}");
-        return Place(curves, set, size, letterSpacing, lineSpacing, align, spacing, outline, fill);
+        return new(curves, size, letterSpacing, lineSpacing, align);
     }
 
-    private static byte[] Place(TextCurves curves, string set, double size, double letterSpacing, double lineSpacing, double align, double spacing,
-        bool outline, bool fill)
+    private static byte[] Place(Settings settings, string set, double spacing, bool outline, bool fill)
     {
-        var scale = size / TextCurves.Em;
+        var curves = settings.Curves;
+        var scale = settings.Size / TextCurves.Em;
         var step = spacing / scale;
         var shapes = curves.Letters.Select(letter => new TextLetterPoints(letter)).ToArray();
         var shown = curves.Lines.SelectMany(line => line).Select(index => shapes[index]).Where(shape => !shape.Empty).ToArray();
@@ -131,21 +195,8 @@ public sealed class TextPointSource : IBakedPointSource
         if (total == 0) throw new InvalidDataException($"Point Set '{set}': no point fits into the letters of its Text. Use a smaller Spacing.");
         var count = (int)total;
 
-        var placed = new List<(TextLetterPoints Shape, double X, double Y, int Line)>();
-        // The middle between the top of the capitals of the first line and the base of the last one.
-        var up = ((curves.Lines.Count - 1) * lineSpacing * size - curves.CapHeight * scale) / 2;
-        for (var line = 0; line < curves.Lines.Count; line++)
-        {
-            var indices = curves.Lines[line];
-            var width = Math.Max(0, indices.Count - 1) * letterSpacing * size;
-            foreach (var index in indices) width += curves.Letters[index].Advance * scale;
-            var pen = -width * align;
-            foreach (var index in indices)
-            {
-                if (!shapes[index].Empty) placed.Add((shapes[index], pen, up - line * lineSpacing * size, line));
-                pen += curves.Letters[index].Advance * scale + letterSpacing * size;
-            }
-        }
+        var placed = settings.Layout().Where(item => !shapes[item.Letter].Empty)
+            .Select(item => (Shape: shapes[item.Letter], item.X, item.Y, item.Line)).ToList();
         var (left, right) = (placed.Min(item => item.X + item.Shape.MinX * scale), placed.Max(item => item.X + item.Shape.MaxX * scale));
         var (low, high) = (placed.Min(item => item.Y + item.Shape.MinY * scale), placed.Max(item => item.Y + item.Shape.MaxY * scale));
 

@@ -366,7 +366,7 @@ CPU and GPU particles read a curve the same way. On other Point Sets, **Binormal
 
 ### Move along a curve
 
-* **Sample Curve** reads a curve at any **U**: **Position**, **Tangent**, **Normal**, **Binormal** and the **Curve Matrix**. The matrix's X, Y and Z axes are the normal, binormal and tangent times the knot scale, and its origin is the position, so **Transform Point** with it places a point in the curve's frame. **Length**, **Roll**, **Scale** and the **Location** are under advanced.
+* **Sample Curve** reads a curve at any **U**: **Position**, **Tangent**, **Normal**, **Binormal** and the **Curve Matrix**. The matrix's X, Y and Z axes are the normal, binormal and tangent times the knot scale, and its origin is the position, so **Transform Point** with it places a point in the curve's frame. **Length**, **Roll**, **Scale** and the **Location** are under advanced. **Curve number** (advanced) chooses a curve when the Point Set holds several, such as [a text](#text-curves).
 * **Follow Curve** moves a particle along a curve every step and sets its position. Put it in the Update stage's signal chain, and do not also write the position in **Attributes Output**. u = **Start U** (plus the global u of **Start Location**, when connected) + **Speed** × age. With a **Radius**, the particle circles the curve in the normal–binormal plane, from **Phase** at **Angular speed** (degrees per second). **At the end:** **Loop** wraps u, **Clamp** stops at the end, **Kill** ends the particle when u leaves 0 to 1. **Matrix** places the curve; unconnected, it is the Emitter Input matrix. With a Ribbon renderer, the particles draw a spiral.
 
 GPU particles have the same picks and values in the GPU graph. Follow Curve works there with those values and the particle's age.
@@ -494,7 +494,7 @@ The card keeps the letters as curves. So the project opens on a PC without the f
 | **Size** | The size of the letters in metres |
 | **Letter spacing** / **Line spacing** | The space after each letter, and between two lines, as a part of the size |
 | **Align** | Left: the text starts at the origin. Center, Right: its middle or its end is there |
-| **Points** | **Outline**, **Fill** (inside the letters), or both |
+| **Points** | **Outline**, **Fill** (inside the letters), both, or **Curves** ([the outlines as lines](#text-curves)) |
 | **Spacing** | The distance between two points in metres. Smaller gives more points; at most 65,536 |
 
 Each point also carries attributes for **Read Point Attribute**:
@@ -510,7 +510,20 @@ Each point also carries attributes for **Read Point Attribute**:
 
 `Letter` as a delay makes one letter come after the other. Position minus `LetterCenter` is the way out of the letter. **UV0** goes from left to right and from top to bottom over the whole text.
 
-Not possible yet: scripts whose letters join (such as Arabic), vertical writing, and a text that the game changes while it runs.
+<a id="text-curves"></a>
+### Letters as lines
+
+With **Points** set to **Curves**, the card gives the outlines themselves in place of points. Each outline is one closed curve, in reading order; an O has two. Particles can then move along the letters.
+
+1. In the particle's Spawn stage, add **Sample Curve** and choose the text's Point Set.
+2. Open its advanced inputs and connect **Particle ID** to **Curve number**. The particles are dealt out to all curves, because numbers past the last curve begin again.
+3. Give **U** a value from 0 to 1, or use **Follow Curve** in Update with the same **Curve number**.
+
+The **Normal** looks at the reader and the **Binormal** lies in the plane of the text. A **Surface** pick reaches all curves, longer ones more often. Spacing and the attributes above belong to points: curves have none. A **Sweep** and a **Curve** Field follow one line, so they do not take a text.
+
+The text is fixed in the effect: a game cannot change it while it plays.
+
+Not possible yet: scripts whose letters join (such as Arabic), and vertical writing.
 
 ## Points from the game
 

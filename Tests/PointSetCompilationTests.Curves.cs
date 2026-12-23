@@ -66,6 +66,25 @@ internal static partial class PointSetCompilationTests
         Reject(Spawn(two, stage => Choose(stage, "PointSetSample", 3, "Small")), "its input 2 has no wire");
         Reject(Spawn(two, stage => Choose(stage, "PointSetSample", 2, "Nowhere")), "'Nowhere' is not in the Attribute Graph");
         Reject(Spawn(two, stage => Choose(stage, "PointSetSample", 2, "")), "needs a Point Set");
+        // #116 Three curves in one set (a square of 2 m, a circle of radius 2 m, a square of 1 m, in the XY plane).
+        var several = LiberaFx.Tests.PointSetGpuTests.Several(curveGraph);
+        var numbered = Run(Spawn(several, stage => Numbered(Pick(stage, "curve", 1), .125)), (0, 0));
+        Require(numbered.Length == 256 && numbered.All(spark => (spark.Id % 3) switch
+        {
+            0 => Near(spark, 0, -1, 0, 1e-3),
+            1 => Near(spark, Math.Sqrt(2), Math.Sqrt(2), 0, 1e-3),
+            _ => Near(spark, 0, -.5, 0, 1e-3)
+        }), $"The Particle ID as Curve number deals the particles out to the three curves ({string.Join("; ", numbered.Take(3))}).");
+        var around = Run(Spawn(several, stage => Pick(stage, "uniform", 1, 1)), (0, 0));
+        Require(around.Length == 256 && around.All(spark => Near(spark, 2 * Math.Cos((spark.Id - 1) * Math.PI / 128), 2 * Math.Sin((spark.Id - 1) * Math.PI / 128), 0, 2e-3)),
+            "Uniform spreads the burst on the chosen curve alone.");
+        // The Normal looks at the reader (-Z), so the Binormal at the top of the circle leads to its middle.
+        var ridden = Run(Update(several, stage => Follow(stage, "loop", .25, 4)), (0, 0), (1, 1));
+        Require(ridden.Length == 256 && ridden.All(spark => Near(spark, 0, 1.5, 0, 5e-3)), $"Follow Curve takes the curve with the number: {ridden[0]}.");
+        var first = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Spawn(curveGraph, stage => Pick(stage, "curve", 1))));
+        Require(first.SequenceEqual(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Spawn(curveGraph, stage => Pick(stage, "curve", 1, 0))))),
+            "Curve number 0 is the package without a number.");
+        Reject(Spawn(several, stage => Pick(stage, "surface", 1, 2)), "needs a Pick that starts with Curve");
 
         Spark[] Run(GraphSnapshot graph, params (double Time, double Delta)[] steps)
         {
@@ -194,11 +213,24 @@ internal static partial class PointSetCompilationTests
         return With(new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, kind, 0, 0, definition.PortType, definition.PortCategory), values);
     }
 
-    private static GraphSnapshot Pick(GraphSnapshot stage, string pick, double duration) => stage with
+    private static GraphSnapshot Pick(GraphSnapshot stage, string pick, double duration, double? curve = null) => stage with
     {
         Nodes = stage.Nodes.Select(node => node.Kind.Value != "PointSetSample" ? node
+            : curve is { } number ? With(node, ("domain", "string", pick), ("duration", "float", duration), ("curve", "float", number))
             : With(node, ("domain", "string", pick), ("duration", "float", duration))).ToArray()
     };
+
+    // #116: every particle at u of the curve that its ID names.
+    private static GraphSnapshot Numbered(GraphSnapshot stage, double u)
+    {
+        var id = New("CpuParticleId");
+        var sample = stage.Nodes.Single(node => node.Kind.Value == "PointSetSample");
+        return stage with
+        {
+            Nodes = [.. stage.Nodes.Select(node => node == sample ? With(node, ("index", "float", u)) : node), id],
+            Connections = [.. stage.Connections.Where(edge => edge.TargetNodeId != sample.Id || edge.TargetPortId != "index"), new(id.Id, sample.Id, "curve", "value")]
+        };
+    }
 
     // The spawn position becomes TransformPoint(Sample Curve(u = .25).Curve Matrix, (1, 2, 3)), then the emitter's.
     private static GraphSnapshot MatrixPoint(GraphSnapshot stage)
@@ -218,12 +250,12 @@ internal static partial class PointSetCompilationTests
     }
 
     // Follow Curve between the Update event and the attributes output, which no longer writes the position.
-    private static GraphSnapshot Follow(GraphSnapshot stage, string end, double speed)
+    private static GraphSnapshot Follow(GraphSnapshot stage, string end, double speed, double curve = 0)
     {
         var output = stage.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
         var signal = stage.Connections.Single(edge => edge.TargetNodeId == output.Id && edge.TargetPortId == "signal");
         var follow = New("PointSetCurveFollow", ("pointSet", "string", ParticleSamples.MeshSurfacePointSet), ("end", "string", end), ("speed", "float", speed),
-            ("radius", "float", .5), ("angularSpeed", "float", 90d));
+            ("radius", "float", .5), ("angularSpeed", "float", 90d), ("curve", "float", curve));
         return stage with
         {
             Nodes = [.. stage.Nodes, follow],

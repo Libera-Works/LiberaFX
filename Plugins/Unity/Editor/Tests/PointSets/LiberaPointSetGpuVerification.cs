@@ -20,7 +20,7 @@ namespace LiberaFx.Unity.Editor
     {
         const string Key = "LiberaPointSetGpuVerification.Active";
         // The plain fixture, then gpu-point-set-weighted.lfxp (Point Set Weight: only the upper half emits).
-        static LiberaFxEffect effect, weightedEffect, curveEffect, attributesEffect, libraryEffect, softLibraryEffect, swappedEffect;
+        static LiberaFxEffect effect, weightedEffect, curveEffect, curvesEffect, attributesEffect, libraryEffect, softLibraryEffect, swappedEffect;
         static LiberaFxLibraryAsset softLibrary;
         static float startTime;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "point-set-gpu-verification.txt");
@@ -89,6 +89,8 @@ namespace LiberaFx.Unity.Editor
                 effect = Spawn("gpu-point-set.lfxp");
                 weightedEffect = Spawn("gpu-point-set-weighted.lfxp");
                 curveEffect = Spawn("gpu-point-set-curve.lfxp");
+                // #116: the same circle as the second of three curves in one set, named by number 4.
+                curvesEffect = Spawn("gpu-point-set-curves.lfxp");
                 attributesEffect = Spawn("gpu-point-set-attributes.lfxp");
                 // Soft first: while the hard effect plays, its package holds the same content (content-addressed), so a
                 // soft reader would find it without the library asset.
@@ -108,7 +110,7 @@ namespace LiberaFx.Unity.Editor
             EditorApplication.update -= Check;
             try
             {
-                var report = Verify(effect, false) + Verify(weightedEffect, true) + VerifyCurve(curveEffect) + VerifyAttributes(attributesEffect) +
+                var report = Verify(effect, false) + Verify(weightedEffect, true) + VerifyCurve(curveEffect) + VerifyCurve(curvesEffect) + VerifyAttributes(attributesEffect) +
                     "library: " + Verify(libraryEffect, false) + "soft library: " + Verify(softLibraryEffect, false) +
                     "swapped library: " + Verify(swappedEffect, false, 0.5f);
                 File.WriteAllText(ResultPath, report + "PASS: Unity GPU Point Sets match Unreal\n");

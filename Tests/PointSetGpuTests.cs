@@ -12,7 +12,7 @@ namespace LiberaFx.Tests;
 // GPU particles read Point Sets (#103 phase 2): the DSL and ops, the scope table bound at compile, and
 // the block the native world packs after the World Fields. A C# twin of PointSet.lsl walks that block,
 // so the layout the shader reads is checked without an engine.
-internal static class PointSetGpuTests
+internal static partial class PointSetGpuTests
 {
     public static void Run()
     {
@@ -278,6 +278,7 @@ internal static class PointSetGpuTests
         Require(Math.Abs(reference.Read(reference.CurvePick(0, 2, .6f, 0, 0, 0, 1), 3)[0] - .6f) < 1e-4, "Curve: u as given.");
         reference = new Reference(open);
         Require(Math.Abs(reference.Read(reference.CurvePick(0, 4, 0, 0, 0, 3, 4), 3)[0] - 1) < 1e-4, "Uniform reaches the end of an open curve.");
+        SeveralCurves(Pack);
 
         // The DSL: picks and the new columns, with their payloads.
         var dsl = GpuDsl.Compile("""
@@ -313,6 +314,10 @@ internal static class PointSetGpuTests
         File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-curve.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
                 Spline(Graph(CurveSpawn, graph.Nodes.Single(node => node.KindDomain == "GpuParticle").Id), CircleKnots, closed: true))));
+        // #116: the same circle as one of three curves in a set.
+        File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-curves.lfxp"),
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
+                Several(Graph(SeveralSpawn, graph.Nodes.Single(node => node.KindDomain == "GpuParticle").Id)))));
         // #106 Point Attributes: the same particles with the CpuPointAttributes rule on the Sphere, copying each point's colour.
         File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-attributes.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
@@ -651,7 +656,6 @@ internal static class PointSetGpuTests
         public float[] Curve(uint header, uint segment, float u, uint column)
         {
             var block = words[26];
-            var points = words[header];
             var table = block + words[header + 22] + segment * 145;
             var knots = block + words[header + 23];
             var at = Math.Clamp(u, 0f, 1f);
@@ -662,7 +666,17 @@ internal static class PointSetGpuTests
             var t = Fl(step) + (Fl(step + 4) - Fl(step)) * f;
             var begin = segment > 0 ? Fl(table - 145) : 0;
             var along = begin + (Fl(table) - begin) * at;
-            var total = Fl(knots + 1);
+            var (twist, total) = (Fl(knots), Fl(knots + 1));
+            var strips = Strips(header);
+            var strip = StripOf(strips, segment, 1);
+            var (firstKnot, firstSegment, points, segments) = StripPart(header, strips, strip);
+            if (strips != 0)
+            {
+                var before = LengthBefore(header, firstSegment);
+                twist = Fl(strips + 4 + strip * 4);
+                total = LengthBefore(header, firstSegment + segments) - before;
+                along -= before;
+            }
             if (column == 0)
             {
                 var s = 1 - t;
@@ -670,8 +684,9 @@ internal static class PointSetGpuTests
                 return [.. Enumerable.Range(0, 3).Select(l => Enumerable.Range(0, 4).Sum(k => Fl(table + 1 + (uint)k * 3 + (uint)l) * w[k])), 0];
             }
             if (column == 3) return [total > 0 ? along / total : 0, at, 0, 0];
-            var a = knots + 2 + segment * 5;
-            var b = knots + 2 + (segment + 1) % Math.Max(points, 1) * 5;
+            var place = segment - firstSegment;
+            var a = knots + 2 + (firstKnot + place) * 5;
+            var b = knots + 2 + (firstKnot + (place + 1) % Math.Max(points, 1)) * 5;
             if (column == 7) return [.. Lerp(V3(a + 2), V3(b + 2), at), 0];
             var upDelta = Fl(b) - Fl(a);
             upDelta -= 6.28318530718f * MathF.Floor(upDelta / 6.28318530718f + .5f);
@@ -679,28 +694,59 @@ internal static class PointSetGpuTests
             if (column == 4) return [along, roll, 0, 0];
             var tangent = Tangent(table + 1, t);
             if (column == 2) return [.. tangent, 1];
-            var angle = roll + (total > 0 ? Fl(knots) * along / total : 0);
+            var angle = roll + (total > 0 ? twist * along / total : 0);
             var n = Perpendicular(Lerp(V3(step + 1), V3(step + 5), f), tangent);
             n = [.. Enumerable.Range(0, 3).Select(l => n[l] * MathF.Cos(angle) + Cross(tangent, n)[l] * MathF.Sin(angle))];
             return column == 6 ? [.. Cross(tangent, n), 0] : [.. n, 0];
         }
 
-        public float[] CurveLocation(uint set, float u)
+        // #116 several curves in one set: LiberaPointSetStrips, StripNumber, StripOf, StripPart and LengthBefore.
+        private uint Strips(uint header) => (words[header + 21] & 512) == 0 ? 0 : words[26] + words[header + 23] + 2 + words[header] * 5;
+        private uint StripNumber(uint strips, float number)
+        {
+            if (strips == 0) return 0;
+            var (whole, many) = (MathF.Floor(number), (float)words[strips]);
+            var rest = whole - MathF.Floor(whole / many) * many;
+            return rest >= 0 && rest < many ? Math.Min((uint)rest, words[strips] - 1) : 0;
+        }
+        private uint StripOf(uint strips, uint index, uint word)
+        {
+            if (strips == 0) return 0;
+            uint low = 0, high = words[strips];
+            while (low < high)
+            {
+                var middle = (low + high) / 2;
+                if (words[strips + 1 + middle * 4 + word] > index) high = middle; else low = middle + 1;
+            }
+            return Math.Max(low, 1) - 1;
+        }
+        private (uint Knot, uint Segment, uint Knots, uint Segments) StripPart(uint header, uint strips, uint strip)
+        {
+            if (strips == 0) return (0, 0, words[header], words[header + 1]);
+            var entry = strips + 1 + strip * 4;
+            return (words[entry], words[entry + 1], words[entry + 4] - words[entry], words[entry + 5] - words[entry + 1]);
+        }
+        private float LengthBefore(uint header, uint segment) => segment > 0 ? Fl(words[26] + words[header + 22] + (segment - 1) * 145) : 0;
+
+        public float[] CurveLocation(uint set, float u, float curve = 0)
         {
             var header = Header(set);
             if (header == 0 || (words[header + 11] & 8) == 0) return [set * 4 + 1, 0, 0, 0];
-            var segments = words[header + 1];
             var table = words[26] + words[header + 22];
-            var total = Fl(words[26] + words[header + 23] + 1);
-            var wrapped = (words[header + 21] & 256) != 0 ? u - MathF.Floor(u) : Math.Clamp(u, 0f, 1f);
-            var target = wrapped * total;
-            uint low = 0, high = segments;
+            var strips = Strips(header);
+            var part = StripPart(header, strips, StripNumber(strips, curve));
+            if (part.Segments == 0) return [set * 4 + 1, words[header + 1], 0, 0];
+            var before = LengthBefore(header, part.Segment);
+            var total = LengthBefore(header, part.Segment + part.Segments) - before;
+            var wrapped = part.Segments == part.Knots ? u - MathF.Floor(u) : Math.Clamp(u, 0f, 1f);
+            var target = before + wrapped * total;
+            uint low = part.Segment, high = part.Segment + part.Segments;
             for (var search = 0; search < 32 && low < high; search++)
             {
                 var middle = (low + high) / 2;
                 if (Fl(table + middle * 145) > target) high = middle; else low = middle + 1;
             }
-            var segment = Math.Min(low, segments - 1);
+            var segment = Math.Min(low, part.Segment + part.Segments - 1);
             var begin = segment > 0 ? Fl(table + (segment - 1) * 145) : 0;
             var span = Fl(table + segment * 145) - begin;
             return [set * 4 + 1, segment, span > 0 ? Math.Clamp((target - begin) / span, 0f, 1f) : 0, 0];
@@ -710,17 +756,18 @@ internal static class PointSetGpuTests
             Enumerable.Range(0, 4).Select(lane => lane < width ? Fl(column + index * width + (uint)lane) : 0f).ToArray();
 
         // PointSet.lsl LiberaPointSetCurvePick: 2 at u, 3 sweep (time / duration), 4 uniform over the step's spawns.
-        public float[] CurvePick(uint set, uint mode, float u, float duration, float time, uint spawnIndex, uint spawnCount)
+        public float[] CurvePick(uint set, uint mode, float u, float duration, float time, uint spawnIndex, uint spawnCount, float curve = 0)
         {
             var at = u;
             if (mode == 3) at = duration > 0 ? time / duration : 0;
             else if (mode == 4)
             {
                 var header = Header(set);
-                var spans = header != 0 && (words[header + 21] & 256) != 0 ? (float)spawnCount : spawnCount - 1f;
+                var part = header != 0 ? StripPart(header, Strips(header), StripNumber(Strips(header), curve)) : default;
+                var spans = header != 0 && part.Segments == part.Knots ? (float)spawnCount : spawnCount - 1f;
                 at = spans > 0 && spawnIndex < spawnCount ? spawnIndex / spans : 0;
             }
-            return CurveLocation(set, at);
+            return CurveLocation(set, at, curve);
         }
 
         // LiberaPointSetRead: the built-in columns, then 6 Binormal and 7 Scale.
@@ -737,7 +784,12 @@ internal static class PointSetGpuTests
             if ((words[header + 11] & 8) != 0)
             {
                 var (segment, u) = (index, location[2]);
-                if (domain == 0) (segment, u) = index >= words[header + 1] ? (words[header + 1] - 1, 1f) : (index, 0f);
+                if (domain == 0)
+                {
+                    var part = StripPart(header, Strips(header), StripOf(Strips(header), index, 0));
+                    (segment, u) = (part.Segment + index - part.Knot, 0f);
+                    if (segment >= part.Segment + part.Segments) (segment, u) = (part.Segment + part.Segments - 1, 1f);
+                }
                 return Curve(header, segment, u, column);
             }
             if (column == 7) return [1, 1, 1, 0];

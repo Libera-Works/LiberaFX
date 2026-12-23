@@ -82,6 +82,14 @@
       "portType": "PointSet",
       "category": "Parameter",
       "displayNameKey": "PointSet.PointSet"
+    },
+    {
+      "id": "curve",
+      "name": "Curve",
+      "portType": "Float",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Curve.Number",
+      "advanced": true
     }
   ],
   "outputPorts": [
@@ -171,6 +179,14 @@
       "displayNameKey": "PointSet.Curve.Phase",
       "type": "float",
       "defaultValue": 0
+    },
+    {
+      "id": "curve",
+      "name": "Curve",
+      "displayNameKey": "PointSet.Curve.Number",
+      "type": "float",
+      "defaultValue": 0,
+      "advanced": true
     }
   ]
 }

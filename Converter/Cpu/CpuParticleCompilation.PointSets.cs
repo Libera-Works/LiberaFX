@@ -125,8 +125,12 @@ public static partial class CpuParticleCompilation
                         var duration = ParameterNumber(node, "duration", 1);
                         if (curveMode == 1 && !(double.IsFinite(duration) && duration > 0))
                             throw new InvalidDataException($"'{node.Name}' Sweep seconds must be above 0.");
-                        nodes[nodes.IndexOf(node)] = RuntimeNode("CpuParticlePointSetRuntimeCurveLocation", node.Id, node,
-                            ("set", wired is null ? PointSetIndex(node, table, names) : 0), ("value", Math.Max(0, ParameterNumber(node, "index", -1))), ("mode", curveMode), ("duration", duration));
+                        // #116 The number of the curve in a set of several. Without it the operation is the one that always takes the first.
+                        var curveNumber = ParameterNumber(node, "curve", 0);
+                        var numbered = curveNumber != 0 || edges.Any(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == "curve");
+                        (string, double)[] values = [("set", wired is null ? PointSetIndex(node, table, names) : 0), ("value", Math.Max(0, ParameterNumber(node, "index", -1))),
+                            ("mode", curveMode), ("duration", duration), .. numbered ? [("curve", curveNumber)] : Array.Empty<(string, double)>()];
+                        nodes[nodes.IndexOf(node)] = RuntimeNode(numbered ? "CpuParticlePointSetRuntimeCurveNumberLocation" : "CpuParticlePointSetRuntimeCurveLocation", node.Id, node, values);
                         for (var index = 0; index < edges.Count; index++)
                         {
                             if (edges[index].SourceNodeId == node.Id) edges[index] = edges[index] with { SourcePortId = "value" };
@@ -136,6 +140,8 @@ public static partial class CpuParticleCompilation
                         if (wired is not null) edges.Add(wired with { TargetPortId = "set" });
                         break;
                     }
+                    if (ParameterNumber(node, "curve", 0) != 0 || edges.Any(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == "curve"))
+                        throw new InvalidDataException($"'{node.Name}': Curve chooses one curve of the Point Set, so it needs a Pick that starts with Curve.");
                     var domain = pick switch
                     {
                         "surface" => 1, "vertex" => 0,

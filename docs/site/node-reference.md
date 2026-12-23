@@ -3133,9 +3133,9 @@ This reference covers 500 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsetcurvefollow"></span>
 #### Follow Curve
 
-`PointSetCurveFollow` — Moves a particle along a curve Point Set every step and sets its position. u = Start U (plus the global u of Start Location, when connected) + Speed × Age; the particle circles the curve at Radius, turning at Angular speed from Phase, in the plane of the curve's Normal and Binormal. At the end: Loop wraps u, Clamp stops at the end, Kill ends the particle when u leaves 0 to 1. Matrix places the curve (the Emitter Input matrix when unconnected). Put it in the Update stage's signal chain; with a Ribbon renderer it draws a spiral.
+`PointSetCurveFollow` — Moves a particle along a curve Point Set every step and sets its position. u = Start U (plus the global u of Start Location, when connected) + Speed × Age; the particle circles the curve at Radius, turning at Angular speed from Phase, in the plane of the curve's Normal and Binormal. At the end: Loop wraps u, Clamp stops at the end, Kill ends the particle when u leaves 0 to 1. Matrix places the curve (the Emitter Input matrix when unconnected). Curve number chooses a curve of a Point Set that holds several, such as a Text as Curves. Put it in the Update stage's signal chain; with a Ribbon renderer it draws a spiral.
 
-- **Inputs:** Signal `signal`: `Signal`, Start Location `location`: `Location`, Start U `start`: `Float`, Speed (u/s) `speed`: `Float`, Radius `radius`: `Float`, Angular speed (deg/s) `angularSpeed`: `Float`, Phase (deg) `phase`: `Float`, Age `age`: `Float`, Matrix `matrix`: `Matrix`, Point Set `pointSet`: `PointSet`
+- **Inputs:** Signal `signal`: `Signal`, Start Location `location`: `Location`, Start U `start`: `Float`, Speed (u/s) `speed`: `Float`, Radius `radius`: `Float`, Angular speed (deg/s) `angularSpeed`: `Float`, Phase (deg) `phase`: `Float`, Age `age`: `Float`, Matrix `matrix`: `Matrix`, Point Set `pointSet`: `PointSet`, Curve number `curve`: `Float`
 - **Outputs:** Then `then`: `Signal`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Settings and defaults:**
@@ -3146,18 +3146,20 @@ This reference covers 500 built-in authoring definitions. Some typed variants ar
   - Radius `radius` (`float`): `0`
   - Angular speed (deg/s) `angularSpeed` (`float`): `360`
   - Phase (deg) `phase` (`float`): `0`
+  - Curve number `curve` (`float`): `0`
 
 <span id="node-pointsetcurvesample"></span>
 #### Sample Curve
 
-`PointSetCurveSample` — Reads a curve Point Set at a global u (0 start, 1 end, by length; closed curves wrap): Position, Tangent, Normal, Binormal and the Curve Matrix, whose X, Y and Z axes are Normal, Binormal and Tangent times the knot Scale and whose origin is Position. Location, Scale, Length (from the start) and Roll are under advanced. Positions are in the curve's own space; move them with the Emitter Input matrix (Transform Point).
+`PointSetCurveSample` — Reads a curve Point Set at a global u (0 start, 1 end, by length; closed curves wrap): Position, Tangent, Normal, Binormal and the Curve Matrix, whose X, Y and Z axes are Normal, Binormal and Tangent times the knot Scale and whose origin is Position. Location, Scale, Length (from the start) and Roll are under advanced. Curve number (advanced) chooses a curve of a Point Set that holds several, such as a Text as Curves; numbers past the last begin again, so a Particle ID spreads the particles over all of them. Positions are in the curve's own space; move them with the Emitter Input matrix (Transform Point).
 
-- **Inputs:** U `u`: `Float`, Point Set `pointSet`: `PointSet`
+- **Inputs:** U `u`: `Float`, Point Set `pointSet`: `PointSet`, Curve number `curve`: `Float`
 - **Outputs:** Position `position`: `FloatX3`, Tangent `tangent`: `FloatX3`, Normal `normal`: `FloatX3`, Binormal `binormal`: `FloatX3`, Curve Matrix `matrix`: `Matrix`, Location `location`: `Location`, Scale `scale`: `FloatX3`, Length `length`: `Float`, Roll `roll`: `Float`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Point Set `pointSet` (`string`): `""`
   - U `u` (`float`): `0`
+  - Curve number `curve` (`float`): `0`
 
 <span id="node-pointsetinfo"></span>
 #### Point Set Info
@@ -3194,9 +3196,9 @@ This reference covers 500 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsetsample"></span>
 #### Point Set Sample
 
-`PointSetSample` — Picks a place in a Point Set for each particle and outputs it as a Location. Surface picks a triangle by its area and a uniform point on it (on a curve, a segment by its length); Vertex picks a vertex. Index (0 or more) picks that triangle or vertex instead of a random one. The same Random stream gives a particle the same place in Spawn and Update. On a curve Point Set, Curve (at u) places the particle at the global u given by Index (0 start, 1 end, by length); Curve sweep moves along the curve over Sweep seconds of effect time; Curve uniform spreads the particles spawned in one step evenly along it. Connect the Location to Read Point Attributes, or store it with Particle Stage Output ▸ Location to read it again later. Index mode (when an Index is given): Wrap starts again from the first element after the last; Clamp stays on the last; Fit spreads the index over this set as Fit to's elements spread over theirs (index × count of this set ÷ count of Fit to), so particle i of a shape with 500 points finds its partner on a shape with 2000. Use it to morph: spawn on set A with Index = Particle ID, and write the Target from set B with the same Index and Fit to = A.
+`PointSetSample` — Picks a place in a Point Set for each particle and outputs it as a Location. Surface picks a triangle by its area and a uniform point on it (on a curve, a segment by its length); Vertex picks a vertex. Index (0 or more) picks that triangle or vertex instead of a random one. The same Random stream gives a particle the same place in Spawn and Update. On a curve Point Set, Curve (at u) places the particle at the global u given by Index (0 start, 1 end, by length); Curve sweep moves along the curve over Sweep seconds of effect time; Curve uniform spreads the particles spawned in one step evenly along it. When the Point Set holds several curves (a Text as Curves), Curve number chooses one; numbers past the last begin again. Connect the Location to Read Point Attributes, or store it with Particle Stage Output ▸ Location to read it again later. Index mode (when an Index is given): Wrap starts again from the first element after the last; Clamp stays on the last; Fit spreads the index over this set as Fit to's elements spread over theirs (index × count of this set ÷ count of Fit to), so particle i of a shape with 500 points finds its partner on a shape with 2000. Use it to morph: spawn on set A with Index = Particle ID, and write the Target from set B with the same Index and Fit to = A.
 
-- **Inputs:** Index `index`: `Float`, Point Set `pointSet`: `PointSet`
+- **Inputs:** Index `index`: `Float`, Point Set `pointSet`: `PointSet`, Curve number `curve`: `Float`
 - **Outputs:** Location `location`: `Location`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
@@ -3207,6 +3209,7 @@ This reference covers 500 built-in authoring definitions. Some typed variants ar
   - Fit to `fitTo` (`string`): `""`
   - Random stream `stream` (`int`): `0`
   - Sweep seconds `duration` (`float`): `1`
+  - Curve number `curve` (`float`): `0`
 
 <span id="family-group-cpu-particles"></span>
 ### CPU Particles
@@ -4760,7 +4763,7 @@ This reference covers 500 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsettext"></span>
 #### Text
 
-`PointSetText` — A text as points, so that particles form words. Adding it asks for the text and the font; Edit text opens the same dialog again. The card keeps the letters as curves, so neither this project nor the game needs the font later. Points puts them on the outlines, inside the letters, or both; Spacing is the distance between two of them. The text stands upright around the origin and is read looking along +Z. Read Point Attributes gives each particle its Letter, Line, LetterPlace, LetterCenter, Outline and Along. For one particle for each point, connect Point Set Count to the burst. A tool can set the parameters text, font (a family, a font file, or empty for the font of the editor), secondFont and weight directly; the letters follow.
+`PointSetText` — A text as points, so that particles form words. Adding it asks for the text and the font; Edit text opens the same dialog again. The card keeps the letters as curves, so neither this project nor the game needs the font later. Points puts them on the outlines, inside the letters, or both; Spacing is the distance between two of them. Curves gives the outlines themselves in place of points: one closed curve for each outline, which Sample Curve and Follow Curve reach by Curve number; there are no attributes of letters then. The text stands upright around the origin and is read looking along +Z. Read Point Attributes gives each particle its Letter, Line, LetterPlace, LetterCenter, Outline and Along. For one particle for each point, connect Point Set Count to the burst. A tool can set the parameters text, font (a family, a font file, or empty for the font of the editor), secondFont and weight directly; the letters follow.
 
 - **Inputs:** Implicit definition port: `Model`
 - **Outputs:** Points `points`: `Model`

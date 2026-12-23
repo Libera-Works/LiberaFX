@@ -56,6 +56,12 @@ internal static class CurveNodes
             return id;
         }
 
+        private void SetNumber(Guid id, string parameter, double value)
+        {
+            var at = nodes.FindIndex(item => item.Id == id);
+            nodes[at] = nodes[at] with { Parameters = [.. nodes[at].Parameters!, new NodeParameterSnapshot(parameter, "float", JsonSerializer.SerializeToElement(value))] };
+        }
+
         private void Wire(Value source, Guid target, string? port) => edges.Add(new(source.Node, target, port, source.Port));
 
         private Value Op(string kind, string role, params (string Port, Value Source)[] inputs)
@@ -93,6 +99,9 @@ internal static class CurveNodes
             var sample = Add("PointSetSample", "sample", ("pointSet", "string", PointSet), ("domain", "string", "curve"));
             if (Input("pointSet") is { } chosen) Wire(chosen, sample, "pointSet"); // #359: the shape comes by a wire
             Wire(u, sample, "index");
+            // #116: which curve of a set of several.
+            if (Input("curve") is { } wired) Wire(wired, sample, "curve");
+            else if (Number("curve", 0) is not 0 and var number) SetNumber(sample, "curve", number);
             var read = Add("PointSetRead", "read");
             edges.Add(new(sample, read, "location", "location"));
             return (sample, read);

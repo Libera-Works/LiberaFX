@@ -274,12 +274,14 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
     const auto plain = run(TEXT("gpu-point-set.lfxp"), Mode::Sphere);
     const auto weighted = run(TEXT("gpu-point-set-weighted.lfxp"), Mode::Weighted);
     const auto curve = run(TEXT("gpu-point-set-curve.lfxp"), Mode::Curve);
+    // #116: the same circle as the second of three curves in one set, named by number 4.
+    const auto curves = run(TEXT("gpu-point-set-curves.lfxp"), Mode::Curve);
     // #215: the same Sphere from a Point Set library, hard (in the package) and soft (a registered library asset).
     // Soft first: a playing hard effect's package holds the same content (content-addressed), which a soft reader finds.
     const auto softLibrary = run(TEXT("gpu-point-set-library-soft.lfxp"), Mode::Sphere, TEXT("gpu-point-set-library.lfxpts"));
     // #244 swap: another library of the same output (a sphere of radius 0.5) bound to the same slot.
     const auto swapped = run(TEXT("gpu-point-set-library-soft.lfxp"), Mode::Sphere, TEXT("gpu-point-set-library-small.lfxpts"), 0.5f);
     const auto library = run(TEXT("gpu-point-set-library.lfxp"), Mode::Sphere);
-    return run(TEXT("gpu-point-set-attributes.lfxp"), Mode::Attributes) && plain && weighted && curve && library && softLibrary && swapped;
+    return run(TEXT("gpu-point-set-attributes.lfxp"), Mode::Attributes) && plain && weighted && curve && curves && library && softLibrary && swapped;
 }
 #endif

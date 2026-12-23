@@ -35,6 +35,7 @@ public sealed class PointSetViewerWindow : Window
     public PointSetViewerWindow(string name, GraphNodeSnapshot model, Services.Preview.PreviewAssetStore? assets = null,
         PointSetWeighting? weighting = null, Action<string>? setKnots = null, byte[]? attributeRule = null)
     {
+        IsCurve = ShowsCurve(model);
         _name = name; _model = model; _assets = assets; _weighting = weighting; _setKnots = setKnots; _attributeRule = attributeRule;
         var text = LocalizationService.Shared;
         Title = text.Get("PointSet.Viewer.Title") + " — " + name;
@@ -90,7 +91,13 @@ public sealed class PointSetViewerWindow : Window
 
     public PointSetPreviewTable? Table { get; private set; }
     public CurvePreviewTable? CurveTable { get; private set; }
-    private bool IsCurve => _model.Kind.Value == PointSetTable.ProceduralSplineKind;
+    // What the window was opened for: its lists and buttons are those of a curve or those of points.
+    private bool IsCurve { get; }
+    private static bool ShowsCurve(GraphNodeSnapshot model) => model.Kind.Value == PointSetTable.ProceduralSplineKind || TextPointSource.IsText(model) && TextPointSource.IsCurves(model);
+
+    private ProceduralCurve CurveOfModel() => BakedPointSources.Find(_model.Kind.Value) is { } card
+        ? card.Curve(_model, _name) ?? throw new InvalidDataException(LocalizationService.Shared.Get("PointSet.Viewer.OpenAgain"))
+        : ProceduralSplineKnots.Read(_model, _name);
     internal CurvePreviewView CurveView => _curveView;
     private readonly PointSetWeighting? _weighting;
     // #106: the compiled Point Attributes rule between the source and the output, or null.
@@ -143,7 +150,7 @@ public sealed class PointSetViewerWindow : Window
         var time = (double)(_time.Value ?? 0);
         if (IsCurve)
         {
-            try { ShowCurve(CurvePreviewTable.Evaluate(_name, ProceduralSplineKnots.Read(_model, _name)), keepView: false); }
+            try { ShowCurve(CurvePreviewTable.Evaluate(_name, CurveOfModel()), keepView: false); }
             catch (Exception exception) when (exception is InvalidDataException or DllNotFoundException or EntryPointNotFoundException or ArgumentException)
             {
                 CurveTable = null;
@@ -157,6 +164,7 @@ public sealed class PointSetViewerWindow : Window
         {
             ProceduralMeshPreviewFrame frame;
             PointSetPreviewTable? baked = null;
+            if (ShowsCurve(_model)) throw new InvalidDataException(LocalizationService.Shared.Get("PointSet.Viewer.OpenAgain"));
             if (BakedPointSources.Find(_model.Kind.Value) is { } card)
                 (baked, frame) = await Task.Run(() => PointSetPreviewTable.FromBaked(_name, card.Points(_model, _name).Bytes), cancellation.Token);
             else

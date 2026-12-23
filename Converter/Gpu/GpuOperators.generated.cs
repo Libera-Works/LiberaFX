@@ -64,7 +64,7 @@ public enum GpuOp
     SceneDepth = 55,
     /// <summary>settings = radius, bounce, friction; ComponentIndex 0 position, 1 velocity, 2 hit. Resource as Scene Depth. Outputs: GpuSceneDepth.</summary>
     SceneCollide = 56,
-    /// <summary>Point Sets (docs/design/point-sets-attributes.md): Resource = Point Set name; index &lt; 0 is random, from the particle's Seed. ComponentIndex 0 vertex, 1 surface, Value = [random stream]; curve sets also 2 curve (index = global u), 3 sweep (Value = [duration]), 4 uniform. The result is a Location (set * 4 + domain, index, u, v), as on the CPU.</summary>
+    /// <summary>Point Sets (docs/design/point-sets-attributes.md): Resource = Point Set name; index &lt; 0 is random, from the particle's Seed. ComponentIndex 0 vertex, 1 surface, Value = [random stream]; curve sets also 2 curve (index = global u), 3 sweep (Value = [duration]), 4 uniform, and the second input = the number of the curve in a set of several (#116). The result is a Location (set * 4 + domain, index, u, v), as on the CPU.</summary>
     PointSetSample = 57,
     /// <summary>ComponentIndex = attribute (0 Position, 1 Normal, 2 Tangent, 3 UV0, 4 UV1, 5 Color, 6 Binormal, 7 Scale) at a Location. Attributes: GpuPointSets.</summary>
     PointSetRead = 58,
@@ -245,8 +245,8 @@ public static partial class GpuOperationRegistry
             [In("position", GpuType.Float3, 0)], []),
         Op(GpuOp.SceneCollide, "libera.nodes.gpu/SceneCollide", "Collide", "collide", 3, 3, TypePolicy.SceneCollide,
             [In("position", GpuType.Float3, 0), In("velocity", GpuType.Float3, 0), In("settings", GpuType.Float3, [0.05, 0.5, 0.1])], []),
-        Op(GpuOp.PointSetSample, "libera.nodes.gpu/PointSetSample", "Point Set Sample", "pointSetSample", 1, 1, TypePolicy.PointSetSample,
-            [In("index", GpuType.Float, -1)], [new("result", GpuType.Float4)]),
+        Op(GpuOp.PointSetSample, "libera.nodes.gpu/PointSetSample", "Point Set Sample", "pointSetSample", 1, 2, TypePolicy.PointSetSample,
+            [In("index", GpuType.Float, -1), In("curve", GpuType.Float, 0, optional: true)], [new("result", GpuType.Float4)]),
         Op(GpuOp.PointSetRead, "libera.nodes.gpu/PointSetRead", "Read Point Attributes", "pointSetRead", 1, 1, TypePolicy.PointSetRead,
             [In("location", GpuType.Float4, 0)], []),
         Op(GpuOp.PointSetCount, "libera.nodes.gpu/PointSetCount", "Point Set Info", "pointSetCount", 0, 0, TypePolicy.PointSetCount,

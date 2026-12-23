@@ -50,7 +50,7 @@ public static class PointSetCardStats
             _ = Task.Run(() =>
             {
                 PointSetStats? stats = null;
-                try { stats = baked is not null ? Baked(source, baked) : spline ? Curve(source) : Model(source); }
+                try { stats = baked is not null ? Baked(source, baked) : spline ? Curve(source, ProceduralSplineKnots.Read(source, source.Name)) : Model(source); }
                 catch (Exception exception) when (exception is InvalidDataException or ArgumentException or InvalidOperationException or
                     DllNotFoundException or EntryPointNotFoundException or OperationCanceledException) { }
                 if (Cache.Count > 512) Cache.Clear();
@@ -72,6 +72,7 @@ public static class PointSetCardStats
     {
         try
         {
+            if (card.Curve(source, source.Name) is { } curve) return Curve(source, curve);
             var data = Bake.BakeFile.Read(card.Points(source, source.Name).Bytes);
             var lines = data.PointPrimitive == Bake.BakeFile.Primitive.Lines;
             return new PointSetStats(data.Values.Length / Bake.BakeFile.PointChannels, data.Indices.Length / (lines ? 2 : 3), lines,
@@ -80,9 +81,9 @@ public static class PointSetCardStats
         catch (InvalidDataException exception) { return new PointSetStats(0, 0, false, []) { Error = exception.Message }; }
     }
 
-    private static PointSetStats Curve(GraphNodeSnapshot source)
+    private static PointSetStats Curve(GraphNodeSnapshot source, ProceduralCurve curve)
     {
-        var table = CurvePreviewTable.Evaluate(source.Name, ProceduralSplineKnots.Read(source, source.Name));
+        var table = CurvePreviewTable.Evaluate(source.Name, curve);
         var points = new List<float>();
         for (var segment = 0; segment < table.SegmentCount; segment++)
             for (var step = 0; step <= CurvePreviewTable.Steps; step += 4)

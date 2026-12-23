@@ -46,6 +46,8 @@ internal static class GeometryPointSetBinding
         var sweep = reader.Kind.Value == ProceduralGeometryGraph.SweepKind;
         if (sweep && table.Sets[index] is { Curve: null, CurveSlot: null })
             throw new InvalidDataException($"'{reader.Name}' cannot use the Point Set '{name}' as its path: it is not a spline.");
+        if (sweep && table.Sets[index].Curve?.Strips is { Count: > 1 })
+            throw new InvalidDataException($"'{reader.Name}' cannot use the Point Set '{name}' as its path: it holds several curves, and a Sweep follows one.");
         if (reader.Kind.Value == ProceduralGeometryGraph.MeshKind && WithoutTriangles(table.Sets[index]) is { } points)
             throw new InvalidDataException($"'{reader.Name}' cannot start from the Point Set '{name}': {points}.");
         if (Moves(table.Sets[index]) is { } reason)

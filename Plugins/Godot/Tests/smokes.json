@@ -4338,6 +4338,10 @@
           "to": "gpu-point-set-curve.lfxp"
         },
         {
+          "from": "point-set/gpu-point-set-curves.lfxp",
+          "to": "gpu-point-set-curves.lfxp"
+        },
+        {
           "from": "point-set/gpu-point-set-attributes.lfxp",
           "to": "gpu-point-set-attributes.lfxp"
         },

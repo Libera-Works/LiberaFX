@@ -202,9 +202,13 @@
     },
     {
       "id": "PointSetSample", "displayName": "Point Set Sample", "dslName": "pointSetSample", "typePolicy": "PointSetSample",
-      "inputs": [{ "id": "index", "type": "Float", "default": -1 }],
+      "inputs": [
+        { "id": "index", "type": "Float", "default": -1 },
+        { "id": "curve", "type": "Float", "optional": true }
+      ],
+      "minInputs": 1,
       "outputs": [{ "id": "result", "type": "Float4" }],
-      "comment": "Point Sets (docs/design/point-sets-attributes.md): Resource = Point Set name; index < 0 is random, from the particle's Seed. ComponentIndex 0 vertex, 1 surface, Value = [random stream]; curve sets also 2 curve (index = global u), 3 sweep (Value = [duration]), 4 uniform. The result is a Location (set * 4 + domain, index, u, v), as on the CPU."
+      "comment": "Point Sets (docs/design/point-sets-attributes.md): Resource = Point Set name; index < 0 is random, from the particle's Seed. ComponentIndex 0 vertex, 1 surface, Value = [random stream]; curve sets also 2 curve (index = global u), 3 sweep (Value = [duration]), 4 uniform, and the second input = the number of the curve in a set of several (#116). The result is a Location (set * 4 + domain, index, u, v), as on the CPU."
     },
     {
       "id": "PointSetRead", "displayName": "Read Point Attributes", "dslName": "pointSetRead", "typePolicy": "PointSetRead",

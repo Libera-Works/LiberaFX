@@ -30,6 +30,9 @@ func run() -> void:
 		return
 	if not await run_fixture("gpu-point-set-curve.lfxp", Mode.CURVE):
 		return
+	# #116: the same circle as the second of three curves in one set, named by number 4.
+	if not await run_fixture("gpu-point-set-curves.lfxp", Mode.CURVE):
+		return
 	if not await run_fixture("gpu-point-set-attributes.lfxp", Mode.ATTRIBUTES):
 		return
 	# #215/#244: the same Sphere from a Point Set library, hard (in the package) and soft (gpu-point-set-library.lfxpts

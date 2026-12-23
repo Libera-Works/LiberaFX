@@ -58,6 +58,9 @@ public interface IBakedPointSource
 
     /// <summary>The points of the card. <paramref name="set"/> is the name of the Point Set, for messages.</summary>
     BakedPoints Points(GraphNodeSnapshot node, string set);
+
+    /// <summary>The curves of the card when its settings ask for curves in place of points; null: it has <see cref="Points"/>.</summary>
+    ProceduralCurve? Curve(GraphNodeSnapshot node, string set) => null;
 }
 
 /// <summary>All cards of that kind. A new one is a line here and its node definition; the table and the package need nothing else.</summary>

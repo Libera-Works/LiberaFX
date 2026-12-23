@@ -31,17 +31,36 @@ public sealed class CurvePreviewTable : IPointSetSheetSource
     public static readonly IReadOnlyList<PointSetColumn> SegmentColumns = [new("Points", 2, -1, "UInt2"), new("Length", 1, -2, "Float")];
 
     private readonly float[] _samples;
+    private readonly (int A, int B)[] _segments; // the two knots of each segment
+    private readonly (int Segment, int Step)[] _knots; // where each knot lies on its segment
 
     public CurvePreviewTable(string name, ProceduralCurve curve, float[] samples)
     {
         Name = name;
         Curve = curve;
-        SegmentCount = curve.Closed ? curve.KnotCount : curve.KnotCount - 1;
+        _knots = new (int, int)[curve.KnotCount];
+        var segments = new List<(int, int)>();
+        var first = 0;
+        foreach (var (knots, closed) in Strips(curve))
+        {
+            for (var knot = 0; knot < knots; knot++)
+            {
+                var last = !closed && knot == knots - 1;
+                _knots[first + knot] = last ? (segments.Count - 1, Steps) : (segments.Count, 0);
+                if (!last) segments.Add((first + knot, first + (knot + 1) % knots));
+            }
+            first += knots;
+        }
+        _segments = [.. segments];
+        SegmentCount = _segments.Length;
         if (samples.Length != SegmentCount * SamplesPerSegment * SampleFloats)
             throw new ArgumentException("The samples do not match the curve.", nameof(samples));
         _samples = samples;
-        TotalLength = SegmentCount > 0 ? Sample(SegmentCount - 1, Steps)[12] : 0;
+        // Lengths begin again with each curve of a set of several.
+        for (var segment = 0; segment < SegmentCount; segment++) TotalLength += Sample(segment, Steps)[12] - Sample(segment, 0)[12];
     }
+
+    private static IReadOnlyList<(int Knots, bool Closed)> Strips(ProceduralCurve curve) => curve.Strips ?? [(curve.KnotCount, curve.Closed)];
 
     public string Name { get; }
     public ProceduralCurve Curve { get; }
@@ -49,9 +68,26 @@ public sealed class CurvePreviewTable : IPointSetSheetSource
     public int SegmentCount { get; }
     public double TotalLength { get; }
     public bool Bezier => Curve.Type == ProceduralCurve.Bezier;
+    /// <summary>Several curves (#116): made by a card from its own settings, so their knots are only shown.</summary>
+    public bool Several => Curve.Strips is not null;
 
-    // Evaluates the curve in the editor's native library.
+    // Evaluates the curve in the editor's native library; each curve of a set of several alone, as particles read them.
     public static CurvePreviewTable Evaluate(string name, ProceduralCurve curve)
+    {
+        if (curve.Strips is null) return new CurvePreviewTable(name, curve, Samples(name, curve));
+        var samples = new List<float>();
+        var first = 0;
+        foreach (var (knots, closed) in curve.Strips)
+        {
+            if (knots > 0)
+                samples.AddRange(Samples(name, new ProceduralCurve(curve.Type, closed,
+                    curve.Knots.AsSpan(first * ProceduralCurve.KnotFloats, knots * ProceduralCurve.KnotFloats).ToArray())));
+            first += knots;
+        }
+        return new CurvePreviewTable(name, curve, [.. samples]);
+    }
+
+    private static float[] Samples(string name, ProceduralCurve curve)
     {
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         var preview = Marshal.GetDelegateForFunctionPointer<Preview>(NativeLibrary.GetExport(library, "libera_point_set_curve_preview"));
@@ -61,7 +97,7 @@ public sealed class CurvePreviewTable : IPointSetSheetSource
         var samples = new float[floats];
         result = preview(curve.Knots, (uint)curve.KnotCount, curve.Type, curve.Closed ? 1u : 0u, samples, floats, out _);
         if (result != 0) throw new InvalidDataException($"Point Set '{name}': the curve cannot be evaluated (result {result}).");
-        return new CurvePreviewTable(name, curve, samples);
+        return samples;
     }
 
     // The same curve with other knots (an edit), evaluated again.
@@ -73,7 +109,7 @@ public sealed class CurvePreviewTable : IPointSetSheetSource
 
     // The frame at a knot: the start of its segment, or the end of the last one on an open curve.
     public ReadOnlySpan<float> KnotSample(int knot) =>
-        !Curve.Closed && knot == KnotCount - 1 ? Sample(SegmentCount - 1, Steps) : Sample(knot, 0);
+        Sample(_knots[knot].Segment, _knots[knot].Step);
 
     public (float X, float Y, float Z) Knot(int knot, int offset = 0) =>
         (Curve.Knots[knot * 16 + offset], Curve.Knots[knot * 16 + offset + 1], Curve.Knots[knot * 16 + offset + 2]);
@@ -85,14 +121,14 @@ public sealed class CurvePreviewTable : IPointSetSheetSource
         : Bezier ? [PositionColumn, ArriveColumn, LeaveColumn, UpColumn, RollColumn, ScaleColumn, UColumn]
         : [PositionColumn, UpColumn, RollColumn, ScaleColumn, UColumn];
 
-    public bool IsEditable(PointSetDomain domain, PointSetColumn column) => domain == PointSetDomain.Point && column.Offset >= 0;
+    public bool IsEditable(PointSetDomain domain, PointSetColumn column) => !Several && domain == PointSetDomain.Point && column.Offset >= 0;
 
     public double[] Values(PointSetDomain domain, int row, PointSetColumn column)
     {
         if (domain == PointSetDomain.Primitive)
         {
             var end = Sample(row, Steps)[12];
-            return column.Offset == -1 ? [row, (row + 1) % KnotCount] : [end - Sample(row, 0)[12]];
+            return column.Offset == -1 ? [_segments[row].A, _segments[row].B] : [end - Sample(row, 0)[12]];
         }
         if (column.Offset == -10) return [KnotSample(row)[13]];
         var values = new double[column.Width];

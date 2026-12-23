@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "typeId": "7c7e1000-2521-4bdb-b8a0-21000000009b",
+  "namespace": "LiberaFx",
+  "kind": "CpuParticlePointSetRuntimeCurveNumberLocation",
+  "name": "CpuParticlePointSetRuntimeCurveNumberLocation",
+  "group": "CPU Particles",
+  "portType": "Location",
+  "portCategory": "Parameter",
+  "inputPorts": [
+    {
+      "id": "set",
+      "name": "Set",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "value",
+      "name": "Value",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "mode",
+      "name": "Mode",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "duration",
+      "name": "Duration",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "curve",
+      "name": "Curve",
+      "portType": "Float",
+      "category": "Parameter"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "value",
+      "name": "value",
+      "portType": "Location",
+      "category": "Parameter"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "set",
+      "name": "set",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "value",
+      "name": "value",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "mode",
+      "name": "mode",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "duration",
+      "name": "duration",
+      "type": "float",
+      "defaultValue": 1
+    },
+    {
+      "id": "curve",
+      "name": "curve",
+      "type": "float",
+      "defaultValue": 0
+    }
+  ],
+  "runtime": {
+    "kind": "custom",
+    "abiVersion": 1,
+    "execution": "parameter"
+  }
+}

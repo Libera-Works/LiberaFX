@@ -236,6 +236,8 @@ internal static class GpuInstructionHandlers
                     check.Error(n, "PointSetDomain", n.Op == GpuOp.PointSetSample
                         ? "A Point Set pick is vertex (0), surface (1), curve (2), sweep (3) or uniform (4)."
                         : "A Point Set count is points (0) or triangles (1).", "component");
+                if (n.Op == GpuOp.PointSetSample && n.Inputs.Count > 1 && !GpuPointSets.IsCurvePick(selector))
+                    check.Error(n, "PointSetCurve", "The curve's number goes with a curve, sweep or uniform pick.", "curve");
                 if (n.Op == GpuOp.PointSetSample && selector == 3 && !(n.Value.Count == 1 && double.IsFinite(n.Value[0]) && n.Value[0] > 0))
                     check.Error(n, "PointSetDuration", "A sweep needs a duration above 0 seconds.");
                 else if (n.Op == GpuOp.PointSetSample && selector is 2 or 4 && n.Value.Count != 0)

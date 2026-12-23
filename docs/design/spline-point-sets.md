@@ -40,7 +40,11 @@ starts, and it ends where the next one starts. Each strip has its own *closed*. 
 - `curveLocation(set, u, strip)` finds a place on one strip. An empty strip, or a number past the last one, gives a place that reads zeros.
 - The table (`Strips`) is the same one that Sort Points fills. It never changes once a set has it, so a new pose can share it. Lengths are not in it.
 - GPU: bit 9 of word 21. The table follows the last knot: the count, then first knot, first segment, closed and twist for each strip, and once
-  more for the end. **The shader does not read it yet**; that comes with the first card that makes strips.
+  more for the end. `PointSet.lsl` reads it as Core does, so a strip gives a GPU particle what the curve alone gives.
+- **Curve number.** Sample Curve, Follow Curve and the curve picks of Point Set Sample have an advanced input **Curve**: the number of the strip. It is
+  rounded down, and numbers past the last strip begin again, so a Particle ID deals the particles out. CPU: operation 0x9b, which is 0x99 with a fifth
+  input; without a number the package keeps 0x99. GPU: the second input of `pointSetSample("Set:curve", u, number)`.
+- The Text card with *Points: Curves* makes such a set. A Sweep and a Curve Field follow one line and refuse a set of several with a message.
 - Package (source kind 5): the byte *closed* is 2, and after the knot count come u32 strips, and u32 knots and u8 closed for each.
 - A set with one curve has no table: its package and its GPU words are the same as before.
 

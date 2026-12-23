@@ -2441,12 +2441,66 @@ vec3 LiberaPointSetPerpendicular(vec3 v, vec3 t)
     return normalize(other - t * dot(other, t));
 }
 
+// Several curves in one set (#116; bit 9 of header word 21): the word of their table, which follows the last knot, or 0 for
+// one curve. It holds their count, then 4 words a curve and once more for the end: first knot, first segment, closed, twist.
+uint LiberaPointSetStrips(uint block, uint header)
+{
+    if ((LiberaPointSetWord(header + 21u) & 512u) == 0u) return 0u;
+    return block + LiberaPointSetWord(header + 23u) + 2u + LiberaPointSetWord(header) * 5u;
+}
+
+// The curve that a number means: numbers past the last one begin again.
+uint LiberaPointSetStripNumber(uint strips, float number)
+{
+    if (strips == 0u) return 0u;
+    uint count = LiberaPointSetWord(strips);
+    float many = float(count);
+    float whole = floor(number);
+    float rest = whole - floor(whole / many) * many;
+    if (!(rest >= 0.0 && rest < many)) return 0u;
+    return min(uint(rest), count - 1u);
+}
+
+// The curve that holds knot (word 0) or segment (word 1) `index`: the last one that starts at or before it.
+uint LiberaPointSetStripOf(uint strips, uint index, uint word)
+{
+    if (strips == 0u) return 0u;
+    uint low = 0u;
+    uint high = LiberaPointSetWord(strips);
+    for (uint search = 0u; search < 32u && low < high; ++search)
+    {
+        uint middle = (low + high) / 2u;
+        if (LiberaPointSetWord(strips + 1u + middle * 4u + word) > index) high = middle;
+        else low = middle + 1u;
+    }
+    return max(low, 1u) - 1u;
+}
+
+// A curve's first knot, first segment, knots and segments. It is closed when it has as many segments as knots.
+uvec4 LiberaPointSetStripPart(uint header, uint strips, uint strip)
+{
+    if (strips == 0u) return uvec4(0u, 0u, LiberaPointSetWord(header), LiberaPointSetWord(header + 1u));
+    uint entry = strips + 1u + strip * 4u;
+    uint knot = LiberaPointSetWord(entry);
+    uint segment = LiberaPointSetWord(entry + 1u);
+)LFX"
+R"LFX(    return uvec4(knot, segment, LiberaPointSetWord(entry + 4u) - knot, LiberaPointSetWord(entry + 5u) - segment);
+}
+
+// The running length before segment `segment` of the segment table. An if, not ?:, so nothing loads below the table.
+float LiberaPointSetLengthBefore(uint table, uint segment)
+{
+    float before = 0.0;
+    if (segment > 0u) before = LiberaPointSetFloat(table + (segment - 1u) * 145u);
+    return before;
+}
+
 // A curve segment at u (by length): 0 Position, 1 Normal, 2 Tangent (w 1), 3 UV0 = (global u, u),
 // 4 UV1 = (length, roll), 6 Binormal, 7 Scale. Normal and Binormal include the roll.
 vec4 LiberaPointSetCurveRead(uint block, uint header, uint segment, float u, uint column)
 {
-    uint points = LiberaPointSetWord(header);
-    uint table = block + LiberaPointSetWord(header + 22u) + segment * 145u;
+    uint segments = block + LiberaPointSetWord(header + 22u);
+    uint table = segments + segment * 145u;
     uint knots = block + LiberaPointSetWord(header + 23u);
     float at = clamp(u, 0.0, 1.0);
     float x = at * 32.0;
@@ -2455,15 +2509,26 @@ vec4 LiberaPointSetCurveRead(uint block, uint header, uint segment, float u, uin
     uint step = table + 13u + j * 4u;
     float t0 = LiberaPointSetFloat(step);
     float t = t0 + (LiberaPointSetFloat(step + 4u) - t0) * f;
-    // An if, not ?:, so segment 0 never loads below its table.
-    float begin = 0.0;
-    if (segment > 0u) begin = LiberaPointSetFloat(table - 145u);
+    float begin = LiberaPointSetLengthBefore(segments, segment);
     float along = begin + (LiberaPointSetFloat(table) - begin) * at;
+    float twist = LiberaPointSetFloat(knots);
     float total = LiberaPointSetFloat(knots + 1u);
+    uint strips = LiberaPointSetStrips(block, header);
+    uint strip = LiberaPointSetStripOf(strips, segment, 1u);
+    uvec4 part = LiberaPointSetStripPart(header, strips, strip);
+    if (strips != 0u)
+    {
+        // Lengths, u and the twist are those of the segment's own curve.
+        float before = LiberaPointSetLengthBefore(segments, part.y);
+        twist = LiberaPointSetFloat(strips + 4u + strip * 4u);
+        total = LiberaPointSetLengthBefore(segments, part.y + part.w) - before;
+        along = along - before;
+    }
     if (column == 0u) return vec4(LiberaPointSetCurvePoint(table + 1u, t), 0.0);
     if (column == 3u) return vec4(total > 0.0 ? along / total : 0.0, at, 0.0, 0.0);
-    uint a = knots + 2u + segment * 5u;
-    uint b = knots + 2u + ((segment + 1u) % max(points, 1u)) * 5u;
+    uint place = segment - part.y;
+    uint a = knots + 2u + (part.x + place) * 5u;
+    uint b = knots + 2u + (part.x + (place + 1u) % max(part.z, 1u)) * 5u;
     if (column == 7u)
         return vec4(mix(LiberaPointSetLanes(a + 2u, 0u, 3u).xyz, LiberaPointSetLanes(b + 2u, 0u, 3u).xyz, at), 0.0);
     // Up rolls blend the shorter way round; knot rolls blend as given.
@@ -2474,11 +2539,10 @@ vec4 LiberaPointSetCurveRead(uint block, uint header, uint segment, float u, uin
     float roll = upA + upDelta * at + rollA + (LiberaPointSetFloat(b + 1u) - rollA) * at;
     if (column == 4u) return vec4(along, roll, 0.0, 0.0);
     vec3 tangent = LiberaPointSetCurveTangent(table + 1u, t);
-)LFX"
-R"LFX(    if (column == 2u) return vec4(tangent, 1.0);
+    if (column == 2u) return vec4(tangent, 1.0);
     vec3 transported = mix(LiberaPointSetLanes(step + 1u, 0u, 3u).xyz,
         LiberaPointSetLanes(step + 5u, 0u, 3u).xyz, f);
-    float angle = roll + (total > 0.0 ? LiberaPointSetFloat(knots) * along / total : 0.0);
+    float angle = roll + (total > 0.0 ? twist * along / total : 0.0);
     // Rodrigues about the unit tangent; the normal is perpendicular to it, so the axis term vanishes.
     vec3 n = LiberaPointSetPerpendicular(transported, tangent);
     n = n * LiberaMathCos(angle) + cross(tangent, n) * LiberaMathSin(angle);
@@ -2486,37 +2550,40 @@ R"LFX(    if (column == 2u) return vec4(tangent, 1.0);
     return vec4(n, 0.0);
 }
 
-// The Location at global u (0 to 1 by length; wrapped when closed, clamped when open), or an empty one.
-vec4 LiberaPointSetCurveLocation(uint set, float u)
+// The Location at global u (0 to 1 by length; wrapped when closed, clamped when open) of curve number `curve`, or an empty one.
+vec4 LiberaPointSetCurveLocation(uint set, float curve, float u)
 {
     vec4 empty = vec4(float(set * 4u + 1u), 0.0, 0.0, 0.0);
     uint block = LiberaPointSetBlock(0u);
     uint header = LiberaPointSetHeader(block, set);
     if (header == 0u || (LiberaPointSetWord(header + 11u) & 8u) == 0u) return empty;
-    uint segments = LiberaPointSetWord(header + 1u);
     uint table = block + LiberaPointSetWord(header + 22u);
-    float total = LiberaPointSetFloat(block + LiberaPointSetWord(header + 23u) + 1u);
-    if (segments == 0u) return empty;
-    float wrapped = (LiberaPointSetWord(header + 21u) & 256u) != 0u ? u - floor(u) : clamp(u, 0.0, 1.0);
-    float target = wrapped * total;
-    uint low = 0u;
-    uint high = segments;
+    uint strips = LiberaPointSetStrips(block, header);
+    uvec4 part = LiberaPointSetStripPart(header, strips, LiberaPointSetStripNumber(strips, curve));
+    // A curve without knots: a place past the last segment, which reads zeros.
+    if (part.w == 0u) return vec4(empty.x, float(LiberaPointSetWord(header + 1u)), 0.0, 0.0);
+    float before = LiberaPointSetLengthBefore(table, part.y);
+    float total = LiberaPointSetLengthBefore(table, part.y + part.w) - before;
+    float wrapped = part.w == part.z ? u - floor(u) : clamp(u, 0.0, 1.0);
+    float target = before + wrapped * total;
+    uint low = part.y;
+    uint high = part.y + part.w;
     for (uint search = 0u; search < 32u && low < high; ++search)
     {
         uint middle = (low + high) / 2u;
         if (LiberaPointSetFloat(table + middle * 145u) > target) high = middle;
         else low = middle + 1u;
     }
-    uint segment = min(low, segments - 1u);
-    float begin = 0.0;
-    if (segment > 0u) begin = LiberaPointSetFloat(table + (segment - 1u) * 145u);
+    uint segment = min(low, part.y + part.w - 1u);
+    float begin = LiberaPointSetLengthBefore(table, segment);
     float span = LiberaPointSetFloat(table + segment * 145u) - begin;
     return vec4(float(set * 4u + 1u), float(segment), span > 0.0 ? clamp((target - begin) / span, 0.0, 1.0) : 0.0, 0.0);
 }
 
 // Curve picks (#105): mode 2 at global u, 3 Sweep (effect time / duration), 4 Uniform: spread over the
-// particles spawned in this step (closed curves leave the end free, open ones reach it).
-vec4 LiberaPointSetCurvePick(uint set, uint mode, float u, float duration, float time, uint spawnIndex, uint spawnCount)
+// particles spawned in this step (closed curves leave the end free, open ones reach it). `curve` (#116) is the number of the
+// curve in a set of several.
+vec4 LiberaPointSetCurvePick(uint set, uint mode, float curve, float u, float duration, float time, uint spawnIndex, uint spawnCount)
 {
     float at = u;
     if (mode == 3u)
@@ -2526,13 +2593,19 @@ vec4 LiberaPointSetCurvePick(uint set, uint mode, float u, float duration, float
     }
     else if (mode == 4u)
     {
-        uint header = LiberaPointSetHeader(LiberaPointSetBlock(0u), set);
+        uint block = LiberaPointSetBlock(0u);
+        uint header = LiberaPointSetHeader(block, set);
         float spans = float(spawnCount) - 1.0;
-        if (header != 0u && (LiberaPointSetWord(header + 21u) & 256u) != 0u) spans = float(spawnCount);
+        if (header != 0u && (LiberaPointSetWord(header + 11u) & 8u) != 0u)
+        {
+            uint strips = LiberaPointSetStrips(block, header);
+            uvec4 part = LiberaPointSetStripPart(header, strips, LiberaPointSetStripNumber(strips, curve));
+            if (part.w == part.z) spans = float(spawnCount);
+        }
         at = 0.0;
         if (spans > 0.0 && spawnIndex < spawnCount) at = float(spawnIndex) / spans;
     }
-    return LiberaPointSetCurveLocation(set, at);
+    return LiberaPointSetCurveLocation(set, curve, at);
 }
 
 // An attribute column at a Location (0 Position, 1 Normal, 2 Tangent, 3 UV0, 4 UV1, 5 Color). Triangles
@@ -2646,7 +2719,8 @@ vec4 LiberaPointSetReadBones(vec4 location, uint column)
     uint bones = block + LiberaPointSetWord(header + 12u) + vertex * 2u;
     uint low = LiberaPointSetWord(bones);
     uint high = LiberaPointSetWord(bones + 1u);
-    return vec4(float(low & 0xffffu), float(low >> 16u), float(high & 0xffffu), float(high >> 16u));
+)LFX"
+R"LFX(    return vec4(float(low & 0xffffu), float(low >> 16u), float(high & 0xffffu), float(high >> 16u));
 }
 
 vec4 LiberaPointSetRead(vec4 location, uint column)
@@ -2669,11 +2743,14 @@ vec4 LiberaPointSetRead(vec4 location, uint column)
         float u = location.z;
         if (domain == 0u)
         {
-            uint segments = LiberaPointSetWord(header + 1u);
+            // A knot is the start of its segment; the last one of an open curve is the end of the segment before.
+            uint strips = LiberaPointSetStrips(block, header);
+            uvec4 part = LiberaPointSetStripPart(header, strips, LiberaPointSetStripOf(strips, index, 0u));
+            segment = part.y + (index - part.x);
             u = 0.0;
-            if (segment >= segments)
+            if (segment >= part.y + part.w)
             {
-                segment = segments - 1u;
+                segment = part.y + part.w - 1u;
                 u = 1.0;
             }
         }
@@ -2741,8 +2818,7 @@ vec4 LiberaGpuSampleFlowMap(uint textureIndex, vec2 uv)
         case 0u: return textureLod(_FlowMap0,uv,float(0.0));
         case 1u: return textureLod(_FlowMap1,uv,float(0.0));
         case 2u: return textureLod(_FlowMap2,uv,float(0.0));
-)LFX"
-R"LFX(        case 3u: return textureLod(_FlowMap3,uv,float(0.0));
+        case 3u: return textureLod(_FlowMap3,uv,float(0.0));
         default: return vec4(0.0, 0.0, 0.0, 0.0);
     }
 }
@@ -2891,7 +2967,8 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     vec3 surface = view * (center.z / view.z);
     hit.surface = LiberaGpuSceneToEffect(row, surface, false);
     vec3 effectNormal = LiberaGpuSceneToEffect(row, normal, true);
-    hit.normal = effectNormal * inversesqrt(max(dot(effectNormal, effectNormal), 1e-20));
+)LFX"
+R"LFX(    hit.normal = effectNormal * inversesqrt(max(dot(effectNormal, effectNormal), 1e-20));
     hit.distance = (center.z - view.z) / sqrt(max(dot(_FieldMappings[row].xyz, _FieldMappings[row].xyz), 1e-20));
     hit.valid = true;
     return hit;
@@ -2963,8 +3040,7 @@ void LiberaGpuRecordEvent(uint index, LiberaParticle p)
 // EmitterPosition, the 4 Emitter rows, (FieldMappings row base, first spawn thread (#309), 0, 0). Slot s owns particles
 // [s * Capacity, (s + 1) * Capacity) and FieldMappings rows [27 s, 27 s + 27); register words are strided by the
 // dispatch's thread count. #278: the slots of a dispatch are a range of one pool; a slot whose row says not active (another
-)LFX"
-R"LFX(// system's slot, or a system without a step in this round) is left as it is.
+// system's slot, or a system without a step in this round) is left as it is.
 struct LiberaGpuStep
 {
     uint spawnStart;
@@ -3143,7 +3219,8 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
             else if (aux >= 24u && aux <= 26u)
             {
                 vec4 row = _FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow()];
-                result = asuint(vec4(aux == 24u ? row.x : aux == 25u ? row.y : row.z, 0.0, 0.0, 0.0));
+)LFX"
+R"LFX(                result = asuint(vec4(aux == 24u ? row.x : aux == 25u ? row.y : row.z, 0.0, 0.0, 0.0));
             }
             // #290 Finish State: the w lanes of the same rows 0 (progress) and 1 (time + 1 while finishing, else 0).
             else if (aux >= 64u)
@@ -3159,9 +3236,10 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         else if (op == 55u) result = LiberaGpuSceneDepthRead(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz);
         else if (op == 56u) result = LiberaGpuSceneCollide(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz, asfloat(b).xyz, asfloat(c).xyz);
         // Point Sets: aux = set, integer.x = domain or attribute, immediate.x = random stream.
-        // Curve picks (#105): integer.x 2 at u, 3 Sweep (immediate.x = duration), 4 Uniform over this step's spawns.
+        // Curve picks (#105): integer.x 2 at u, 3 Sweep (immediate.x = duration), 4 Uniform over this step's spawns; b = the curve's
+        // number in a set of several (#116).
         else if (op == 57u && integer >= 2u)
-            result = asuint(LiberaPointSetCurvePick(aux, integer, asfloat(a).x, asfloat(d).x, sim.time,
+            result = asuint(LiberaPointSetCurvePick(aux, integer, asfloat(b).x, asfloat(a).x, asfloat(d).x, sim.time,
                 (local + capacity - LiberaGpuRangeStart(sim)) % capacity, LiberaGpuRangeCount(sim)));
         else if (op == 57u) result = asuint(LiberaPointSetSample(aux, integer, asfloat(a).x, LiberaParticleGetSeed(p), asfloat(d).x));
         else if (op == 58u) result = asuint(LiberaPointSetRead(asfloat(a), integer));
@@ -3196,8 +3274,7 @@ uint LiberaGpuSpawnThread(uint n)
     uint end = pc.SpawnStart;
      while (end - slot > 1u)
     {
-)LFX"
-R"LFX(        uint middle = slot + (end - slot) / 2u;
+        uint middle = slot + (end - slot) / 2u;
         if (asuint(_Instances[middle * 8u + 7u].y) <= n) slot = middle;
         else end = middle;
     }
@@ -5696,12 +5773,66 @@ vec3 LiberaPointSetPerpendicular(vec3 v, vec3 t)
     return normalize(other - t * dot(other, t));
 }
 
+// Several curves in one set (#116; bit 9 of header word 21): the word of their table, which follows the last knot, or 0 for
+// one curve. It holds their count, then 4 words a curve and once more for the end: first knot, first segment, closed, twist.
+uint LiberaPointSetStrips(uint block, uint header)
+{
+    if ((LiberaPointSetWord(header + 21u) & 512u) == 0u) return 0u;
+    return block + LiberaPointSetWord(header + 23u) + 2u + LiberaPointSetWord(header) * 5u;
+}
+
+// The curve that a number means: numbers past the last one begin again.
+uint LiberaPointSetStripNumber(uint strips, float number)
+{
+    if (strips == 0u) return 0u;
+    uint count = LiberaPointSetWord(strips);
+    float many = float(count);
+    float whole = floor(number);
+    float rest = whole - floor(whole / many) * many;
+    if (!(rest >= 0.0 && rest < many)) return 0u;
+    return min(uint(rest), count - 1u);
+}
+
+// The curve that holds knot (word 0) or segment (word 1) `index`: the last one that starts at or before it.
+uint LiberaPointSetStripOf(uint strips, uint index, uint word)
+{
+    if (strips == 0u) return 0u;
+    uint low = 0u;
+    uint high = LiberaPointSetWord(strips);
+    for (uint search = 0u; search < 32u && low < high; ++search)
+    {
+        uint middle = (low + high) / 2u;
+        if (LiberaPointSetWord(strips + 1u + middle * 4u + word) > index) high = middle;
+        else low = middle + 1u;
+    }
+    return max(low, 1u) - 1u;
+}
+
+// A curve's first knot, first segment, knots and segments. It is closed when it has as many segments as knots.
+uvec4 LiberaPointSetStripPart(uint header, uint strips, uint strip)
+{
+    if (strips == 0u) return uvec4(0u, 0u, LiberaPointSetWord(header), LiberaPointSetWord(header + 1u));
+    uint entry = strips + 1u + strip * 4u;
+    uint knot = LiberaPointSetWord(entry);
+    uint segment = LiberaPointSetWord(entry + 1u);
+)LFX"
+R"LFX(    return uvec4(knot, segment, LiberaPointSetWord(entry + 4u) - knot, LiberaPointSetWord(entry + 5u) - segment);
+}
+
+// The running length before segment `segment` of the segment table. An if, not ?:, so nothing loads below the table.
+float LiberaPointSetLengthBefore(uint table, uint segment)
+{
+    float before = 0.0;
+    if (segment > 0u) before = LiberaPointSetFloat(table + (segment - 1u) * 145u);
+    return before;
+}
+
 // A curve segment at u (by length): 0 Position, 1 Normal, 2 Tangent (w 1), 3 UV0 = (global u, u),
 // 4 UV1 = (length, roll), 6 Binormal, 7 Scale. Normal and Binormal include the roll.
 vec4 LiberaPointSetCurveRead(uint block, uint header, uint segment, float u, uint column)
 {
-    uint points = LiberaPointSetWord(header);
-    uint table = block + LiberaPointSetWord(header + 22u) + segment * 145u;
+    uint segments = block + LiberaPointSetWord(header + 22u);
+    uint table = segments + segment * 145u;
     uint knots = block + LiberaPointSetWord(header + 23u);
     float at = clamp(u, 0.0, 1.0);
     float x = at * 32.0;
@@ -5710,15 +5841,26 @@ vec4 LiberaPointSetCurveRead(uint block, uint header, uint segment, float u, uin
     uint step = table + 13u + j * 4u;
     float t0 = LiberaPointSetFloat(step);
     float t = t0 + (LiberaPointSetFloat(step + 4u) - t0) * f;
-    // An if, not ?:, so segment 0 never loads below its table.
-    float begin = 0.0;
-    if (segment > 0u) begin = LiberaPointSetFloat(table - 145u);
+    float begin = LiberaPointSetLengthBefore(segments, segment);
     float along = begin + (LiberaPointSetFloat(table) - begin) * at;
+    float twist = LiberaPointSetFloat(knots);
     float total = LiberaPointSetFloat(knots + 1u);
+    uint strips = LiberaPointSetStrips(block, header);
+    uint strip = LiberaPointSetStripOf(strips, segment, 1u);
+    uvec4 part = LiberaPointSetStripPart(header, strips, strip);
+    if (strips != 0u)
+    {
+        // Lengths, u and the twist are those of the segment's own curve.
+        float before = LiberaPointSetLengthBefore(segments, part.y);
+        twist = LiberaPointSetFloat(strips + 4u + strip * 4u);
+        total = LiberaPointSetLengthBefore(segments, part.y + part.w) - before;
+        along = along - before;
+    }
     if (column == 0u) return vec4(LiberaPointSetCurvePoint(table + 1u, t), 0.0);
     if (column == 3u) return vec4(total > 0.0 ? along / total : 0.0, at, 0.0, 0.0);
-    uint a = knots + 2u + segment * 5u;
-    uint b = knots + 2u + ((segment + 1u) % max(points, 1u)) * 5u;
+    uint place = segment - part.y;
+    uint a = knots + 2u + (part.x + place) * 5u;
+    uint b = knots + 2u + (part.x + (place + 1u) % max(part.z, 1u)) * 5u;
     if (column == 7u)
         return vec4(mix(LiberaPointSetLanes(a + 2u, 0u, 3u).xyz, LiberaPointSetLanes(b + 2u, 0u, 3u).xyz, at), 0.0);
     // Up rolls blend the shorter way round; knot rolls blend as given.
@@ -5729,11 +5871,10 @@ vec4 LiberaPointSetCurveRead(uint block, uint header, uint segment, float u, uin
     float roll = upA + upDelta * at + rollA + (LiberaPointSetFloat(b + 1u) - rollA) * at;
     if (column == 4u) return vec4(along, roll, 0.0, 0.0);
     vec3 tangent = LiberaPointSetCurveTangent(table + 1u, t);
-)LFX"
-R"LFX(    if (column == 2u) return vec4(tangent, 1.0);
+    if (column == 2u) return vec4(tangent, 1.0);
     vec3 transported = mix(LiberaPointSetLanes(step + 1u, 0u, 3u).xyz,
         LiberaPointSetLanes(step + 5u, 0u, 3u).xyz, f);
-    float angle = roll + (total > 0.0 ? LiberaPointSetFloat(knots) * along / total : 0.0);
+    float angle = roll + (total > 0.0 ? twist * along / total : 0.0);
     // Rodrigues about the unit tangent; the normal is perpendicular to it, so the axis term vanishes.
     vec3 n = LiberaPointSetPerpendicular(transported, tangent);
     n = n * LiberaMathCos(angle) + cross(tangent, n) * LiberaMathSin(angle);
@@ -5741,37 +5882,40 @@ R"LFX(    if (column == 2u) return vec4(tangent, 1.0);
     return vec4(n, 0.0);
 }
 
-// The Location at global u (0 to 1 by length; wrapped when closed, clamped when open), or an empty one.
-vec4 LiberaPointSetCurveLocation(uint set, float u)
+// The Location at global u (0 to 1 by length; wrapped when closed, clamped when open) of curve number `curve`, or an empty one.
+vec4 LiberaPointSetCurveLocation(uint set, float curve, float u)
 {
     vec4 empty = vec4(float(set * 4u + 1u), 0.0, 0.0, 0.0);
     uint block = LiberaPointSetBlock(0u);
     uint header = LiberaPointSetHeader(block, set);
     if (header == 0u || (LiberaPointSetWord(header + 11u) & 8u) == 0u) return empty;
-    uint segments = LiberaPointSetWord(header + 1u);
     uint table = block + LiberaPointSetWord(header + 22u);
-    float total = LiberaPointSetFloat(block + LiberaPointSetWord(header + 23u) + 1u);
-    if (segments == 0u) return empty;
-    float wrapped = (LiberaPointSetWord(header + 21u) & 256u) != 0u ? u - floor(u) : clamp(u, 0.0, 1.0);
-    float target = wrapped * total;
-    uint low = 0u;
-    uint high = segments;
+    uint strips = LiberaPointSetStrips(block, header);
+    uvec4 part = LiberaPointSetStripPart(header, strips, LiberaPointSetStripNumber(strips, curve));
+    // A curve without knots: a place past the last segment, which reads zeros.
+    if (part.w == 0u) return vec4(empty.x, float(LiberaPointSetWord(header + 1u)), 0.0, 0.0);
+    float before = LiberaPointSetLengthBefore(table, part.y);
+    float total = LiberaPointSetLengthBefore(table, part.y + part.w) - before;
+    float wrapped = part.w == part.z ? u - floor(u) : clamp(u, 0.0, 1.0);
+    float target = before + wrapped * total;
+    uint low = part.y;
+    uint high = part.y + part.w;
     for (uint search = 0u; search < 32u && low < high; ++search)
     {
         uint middle = (low + high) / 2u;
         if (LiberaPointSetFloat(table + middle * 145u) > target) high = middle;
         else low = middle + 1u;
     }
-    uint segment = min(low, segments - 1u);
-    float begin = 0.0;
-    if (segment > 0u) begin = LiberaPointSetFloat(table + (segment - 1u) * 145u);
+    uint segment = min(low, part.y + part.w - 1u);
+    float begin = LiberaPointSetLengthBefore(table, segment);
     float span = LiberaPointSetFloat(table + segment * 145u) - begin;
     return vec4(float(set * 4u + 1u), float(segment), span > 0.0 ? clamp((target - begin) / span, 0.0, 1.0) : 0.0, 0.0);
 }
 
 // Curve picks (#105): mode 2 at global u, 3 Sweep (effect time / duration), 4 Uniform: spread over the
-// particles spawned in this step (closed curves leave the end free, open ones reach it).
-vec4 LiberaPointSetCurvePick(uint set, uint mode, float u, float duration, float time, uint spawnIndex, uint spawnCount)
+// particles spawned in this step (closed curves leave the end free, open ones reach it). `curve` (#116) is the number of the
+// curve in a set of several.
+vec4 LiberaPointSetCurvePick(uint set, uint mode, float curve, float u, float duration, float time, uint spawnIndex, uint spawnCount)
 {
     float at = u;
     if (mode == 3u)
@@ -5781,13 +5925,19 @@ vec4 LiberaPointSetCurvePick(uint set, uint mode, float u, float duration, float
     }
     else if (mode == 4u)
     {
-        uint header = LiberaPointSetHeader(LiberaPointSetBlock(0u), set);
+        uint block = LiberaPointSetBlock(0u);
+        uint header = LiberaPointSetHeader(block, set);
         float spans = float(spawnCount) - 1.0;
-        if (header != 0u && (LiberaPointSetWord(header + 21u) & 256u) != 0u) spans = float(spawnCount);
+        if (header != 0u && (LiberaPointSetWord(header + 11u) & 8u) != 0u)
+        {
+            uint strips = LiberaPointSetStrips(block, header);
+            uvec4 part = LiberaPointSetStripPart(header, strips, LiberaPointSetStripNumber(strips, curve));
+            if (part.w == part.z) spans = float(spawnCount);
+        }
         at = 0.0;
         if (spans > 0.0 && spawnIndex < spawnCount) at = float(spawnIndex) / spans;
     }
-    return LiberaPointSetCurveLocation(set, at);
+    return LiberaPointSetCurveLocation(set, curve, at);
 }
 
 // An attribute column at a Location (0 Position, 1 Normal, 2 Tangent, 3 UV0, 4 UV1, 5 Color). Triangles
@@ -5901,7 +6051,8 @@ vec4 LiberaPointSetReadBones(vec4 location, uint column)
     uint bones = block + LiberaPointSetWord(header + 12u) + vertex * 2u;
     uint low = LiberaPointSetWord(bones);
     uint high = LiberaPointSetWord(bones + 1u);
-    return vec4(float(low & 0xffffu), float(low >> 16u), float(high & 0xffffu), float(high >> 16u));
+)LFX"
+R"LFX(    return vec4(float(low & 0xffffu), float(low >> 16u), float(high & 0xffffu), float(high >> 16u));
 }
 
 vec4 LiberaPointSetRead(vec4 location, uint column)
@@ -5924,11 +6075,14 @@ vec4 LiberaPointSetRead(vec4 location, uint column)
         float u = location.z;
         if (domain == 0u)
         {
-            uint segments = LiberaPointSetWord(header + 1u);
+            // A knot is the start of its segment; the last one of an open curve is the end of the segment before.
+            uint strips = LiberaPointSetStrips(block, header);
+            uvec4 part = LiberaPointSetStripPart(header, strips, LiberaPointSetStripOf(strips, index, 0u));
+            segment = part.y + (index - part.x);
             u = 0.0;
-            if (segment >= segments)
+            if (segment >= part.y + part.w)
             {
-                segment = segments - 1u;
+                segment = part.y + part.w - 1u;
                 u = 1.0;
             }
         }
@@ -5996,8 +6150,7 @@ vec4 LiberaGpuSampleFlowMap(uint textureIndex, vec2 uv)
         case 0u: return textureLod(_FlowMap0,uv,float(0.0));
         case 1u: return textureLod(_FlowMap1,uv,float(0.0));
         case 2u: return textureLod(_FlowMap2,uv,float(0.0));
-)LFX"
-R"LFX(        case 3u: return textureLod(_FlowMap3,uv,float(0.0));
+        case 3u: return textureLod(_FlowMap3,uv,float(0.0));
         default: return vec4(0.0, 0.0, 0.0, 0.0);
     }
 }
@@ -6146,7 +6299,8 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     vec3 surface = view * (center.z / view.z);
     hit.surface = LiberaGpuSceneToEffect(row, surface, false);
     vec3 effectNormal = LiberaGpuSceneToEffect(row, normal, true);
-    hit.normal = effectNormal * inversesqrt(max(dot(effectNormal, effectNormal), 1e-20));
+)LFX"
+R"LFX(    hit.normal = effectNormal * inversesqrt(max(dot(effectNormal, effectNormal), 1e-20));
     hit.distance = (center.z - view.z) / sqrt(max(dot(_FieldMappings[row].xyz, _FieldMappings[row].xyz), 1e-20));
     hit.valid = true;
     return hit;
@@ -6218,8 +6372,7 @@ void LiberaGpuRecordEvent(uint index, LiberaParticle p)
 // EmitterPosition, the 4 Emitter rows, (FieldMappings row base, first spawn thread (#309), 0, 0). Slot s owns particles
 // [s * Capacity, (s + 1) * Capacity) and FieldMappings rows [27 s, 27 s + 27); register words are strided by the
 // dispatch's thread count. #278: the slots of a dispatch are a range of one pool; a slot whose row says not active (another
-)LFX"
-R"LFX(// system's slot, or a system without a step in this round) is left as it is.
+// system's slot, or a system without a step in this round) is left as it is.
 struct LiberaGpuStep
 {
     uint spawnStart;
@@ -6398,7 +6551,8 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
             else if (aux >= 24u && aux <= 26u)
             {
                 vec4 row = _FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow()];
-                result = asuint(vec4(aux == 24u ? row.x : aux == 25u ? row.y : row.z, 0.0, 0.0, 0.0));
+)LFX"
+R"LFX(                result = asuint(vec4(aux == 24u ? row.x : aux == 25u ? row.y : row.z, 0.0, 0.0, 0.0));
             }
             // #290 Finish State: the w lanes of the same rows 0 (progress) and 1 (time + 1 while finishing, else 0).
             else if (aux >= 64u)
@@ -6414,9 +6568,10 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         else if (op == 55u) result = LiberaGpuSceneDepthRead(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz);
         else if (op == 56u) result = LiberaGpuSceneCollide(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz, asfloat(b).xyz, asfloat(c).xyz);
         // Point Sets: aux = set, integer.x = domain or attribute, immediate.x = random stream.
-        // Curve picks (#105): integer.x 2 at u, 3 Sweep (immediate.x = duration), 4 Uniform over this step's spawns.
+        // Curve picks (#105): integer.x 2 at u, 3 Sweep (immediate.x = duration), 4 Uniform over this step's spawns; b = the curve's
+        // number in a set of several (#116).
         else if (op == 57u && integer >= 2u)
-            result = asuint(LiberaPointSetCurvePick(aux, integer, asfloat(a).x, asfloat(d).x, sim.time,
+            result = asuint(LiberaPointSetCurvePick(aux, integer, asfloat(b).x, asfloat(a).x, asfloat(d).x, sim.time,
                 (local + capacity - LiberaGpuRangeStart(sim)) % capacity, LiberaGpuRangeCount(sim)));
         else if (op == 57u) result = asuint(LiberaPointSetSample(aux, integer, asfloat(a).x, LiberaParticleGetSeed(p), asfloat(d).x));
         else if (op == 58u) result = asuint(LiberaPointSetRead(asfloat(a), integer));
@@ -6451,8 +6606,7 @@ uint LiberaGpuSpawnThread(uint n)
     uint end = pc.SpawnStart;
      while (end - slot > 1u)
     {
-)LFX"
-R"LFX(        uint middle = slot + (end - slot) / 2u;
+        uint middle = slot + (end - slot) / 2u;
         if (asuint(_Instances[middle * 8u + 7u].y) <= n) slot = middle;
         else end = middle;
     }
@@ -8951,12 +9105,66 @@ vec3 LiberaPointSetPerpendicular(vec3 v, vec3 t)
     return normalize(other - t * dot(other, t));
 }
 
+// Several curves in one set (#116; bit 9 of header word 21): the word of their table, which follows the last knot, or 0 for
+// one curve. It holds their count, then 4 words a curve and once more for the end: first knot, first segment, closed, twist.
+uint LiberaPointSetStrips(uint block, uint header)
+{
+    if ((LiberaPointSetWord(header + 21u) & 512u) == 0u) return 0u;
+    return block + LiberaPointSetWord(header + 23u) + 2u + LiberaPointSetWord(header) * 5u;
+}
+
+// The curve that a number means: numbers past the last one begin again.
+uint LiberaPointSetStripNumber(uint strips, float number)
+{
+    if (strips == 0u) return 0u;
+    uint count = LiberaPointSetWord(strips);
+    float many = float(count);
+    float whole = floor(number);
+    float rest = whole - floor(whole / many) * many;
+    if (!(rest >= 0.0 && rest < many)) return 0u;
+    return min(uint(rest), count - 1u);
+}
+
+// The curve that holds knot (word 0) or segment (word 1) `index`: the last one that starts at or before it.
+uint LiberaPointSetStripOf(uint strips, uint index, uint word)
+{
+    if (strips == 0u) return 0u;
+    uint low = 0u;
+    uint high = LiberaPointSetWord(strips);
+    for (uint search = 0u; search < 32u && low < high; ++search)
+    {
+        uint middle = (low + high) / 2u;
+        if (LiberaPointSetWord(strips + 1u + middle * 4u + word) > index) high = middle;
+        else low = middle + 1u;
+    }
+    return max(low, 1u) - 1u;
+}
+
+// A curve's first knot, first segment, knots and segments. It is closed when it has as many segments as knots.
+uvec4 LiberaPointSetStripPart(uint header, uint strips, uint strip)
+{
+    if (strips == 0u) return uvec4(0u, 0u, LiberaPointSetWord(header), LiberaPointSetWord(header + 1u));
+    uint entry = strips + 1u + strip * 4u;
+    uint knot = LiberaPointSetWord(entry);
+    uint segment = LiberaPointSetWord(entry + 1u);
+)LFX"
+R"LFX(    return uvec4(knot, segment, LiberaPointSetWord(entry + 4u) - knot, LiberaPointSetWord(entry + 5u) - segment);
+}
+
+// The running length before segment `segment` of the segment table. An if, not ?:, so nothing loads below the table.
+float LiberaPointSetLengthBefore(uint table, uint segment)
+{
+    float before = 0.0;
+    if (segment > 0u) before = LiberaPointSetFloat(table + (segment - 1u) * 145u);
+    return before;
+}
+
 // A curve segment at u (by length): 0 Position, 1 Normal, 2 Tangent (w 1), 3 UV0 = (global u, u),
 // 4 UV1 = (length, roll), 6 Binormal, 7 Scale. Normal and Binormal include the roll.
 vec4 LiberaPointSetCurveRead(uint block, uint header, uint segment, float u, uint column)
 {
-    uint points = LiberaPointSetWord(header);
-    uint table = block + LiberaPointSetWord(header + 22u) + segment * 145u;
+    uint segments = block + LiberaPointSetWord(header + 22u);
+    uint table = segments + segment * 145u;
     uint knots = block + LiberaPointSetWord(header + 23u);
     float at = clamp(u, 0.0, 1.0);
     float x = at * 32.0;
@@ -8965,15 +9173,26 @@ vec4 LiberaPointSetCurveRead(uint block, uint header, uint segment, float u, uin
     uint step = table + 13u + j * 4u;
     float t0 = LiberaPointSetFloat(step);
     float t = t0 + (LiberaPointSetFloat(step + 4u) - t0) * f;
-    // An if, not ?:, so segment 0 never loads below its table.
-    float begin = 0.0;
-    if (segment > 0u) begin = LiberaPointSetFloat(table - 145u);
+    float begin = LiberaPointSetLengthBefore(segments, segment);
     float along = begin + (LiberaPointSetFloat(table) - begin) * at;
+    float twist = LiberaPointSetFloat(knots);
     float total = LiberaPointSetFloat(knots + 1u);
+    uint strips = LiberaPointSetStrips(block, header);
+    uint strip = LiberaPointSetStripOf(strips, segment, 1u);
+    uvec4 part = LiberaPointSetStripPart(header, strips, strip);
+    if (strips != 0u)
+    {
+        // Lengths, u and the twist are those of the segment's own curve.
+        float before = LiberaPointSetLengthBefore(segments, part.y);
+        twist = LiberaPointSetFloat(strips + 4u + strip * 4u);
+        total = LiberaPointSetLengthBefore(segments, part.y + part.w) - before;
+        along = along - before;
+    }
     if (column == 0u) return vec4(LiberaPointSetCurvePoint(table + 1u, t), 0.0);
     if (column == 3u) return vec4(total > 0.0 ? along / total : 0.0, at, 0.0, 0.0);
-    uint a = knots + 2u + segment * 5u;
-    uint b = knots + 2u + ((segment + 1u) % max(points, 1u)) * 5u;
+    uint place = segment - part.y;
+    uint a = knots + 2u + (part.x + place) * 5u;
+    uint b = knots + 2u + (part.x + (place + 1u) % max(part.z, 1u)) * 5u;
     if (column == 7u)
         return vec4(mix(LiberaPointSetLanes(a + 2u, 0u, 3u).xyz, LiberaPointSetLanes(b + 2u, 0u, 3u).xyz, at), 0.0);
     // Up rolls blend the shorter way round; knot rolls blend as given.
@@ -8984,11 +9203,10 @@ vec4 LiberaPointSetCurveRead(uint block, uint header, uint segment, float u, uin
     float roll = upA + upDelta * at + rollA + (LiberaPointSetFloat(b + 1u) - rollA) * at;
     if (column == 4u) return vec4(along, roll, 0.0, 0.0);
     vec3 tangent = LiberaPointSetCurveTangent(table + 1u, t);
-)LFX"
-R"LFX(    if (column == 2u) return vec4(tangent, 1.0);
+    if (column == 2u) return vec4(tangent, 1.0);
     vec3 transported = mix(LiberaPointSetLanes(step + 1u, 0u, 3u).xyz,
         LiberaPointSetLanes(step + 5u, 0u, 3u).xyz, f);
-    float angle = roll + (total > 0.0 ? LiberaPointSetFloat(knots) * along / total : 0.0);
+    float angle = roll + (total > 0.0 ? twist * along / total : 0.0);
     // Rodrigues about the unit tangent; the normal is perpendicular to it, so the axis term vanishes.
     vec3 n = LiberaPointSetPerpendicular(transported, tangent);
     n = n * LiberaMathCos(angle) + cross(tangent, n) * LiberaMathSin(angle);
@@ -8996,37 +9214,40 @@ R"LFX(    if (column == 2u) return vec4(tangent, 1.0);
     return vec4(n, 0.0);
 }
 
-// The Location at global u (0 to 1 by length; wrapped when closed, clamped when open), or an empty one.
-vec4 LiberaPointSetCurveLocation(uint set, float u)
+// The Location at global u (0 to 1 by length; wrapped when closed, clamped when open) of curve number `curve`, or an empty one.
+vec4 LiberaPointSetCurveLocation(uint set, float curve, float u)
 {
     vec4 empty = vec4(float(set * 4u + 1u), 0.0, 0.0, 0.0);
     uint block = LiberaPointSetBlock(0u);
     uint header = LiberaPointSetHeader(block, set);
     if (header == 0u || (LiberaPointSetWord(header + 11u) & 8u) == 0u) return empty;
-    uint segments = LiberaPointSetWord(header + 1u);
     uint table = block + LiberaPointSetWord(header + 22u);
-    float total = LiberaPointSetFloat(block + LiberaPointSetWord(header + 23u) + 1u);
-    if (segments == 0u) return empty;
-    float wrapped = (LiberaPointSetWord(header + 21u) & 256u) != 0u ? u - floor(u) : clamp(u, 0.0, 1.0);
-    float target = wrapped * total;
-    uint low = 0u;
-    uint high = segments;
+    uint strips = LiberaPointSetStrips(block, header);
+    uvec4 part = LiberaPointSetStripPart(header, strips, LiberaPointSetStripNumber(strips, curve));
+    // A curve without knots: a place past the last segment, which reads zeros.
+    if (part.w == 0u) return vec4(empty.x, float(LiberaPointSetWord(header + 1u)), 0.0, 0.0);
+    float before = LiberaPointSetLengthBefore(table, part.y);
+    float total = LiberaPointSetLengthBefore(table, part.y + part.w) - before;
+    float wrapped = part.w == part.z ? u - floor(u) : clamp(u, 0.0, 1.0);
+    float target = before + wrapped * total;
+    uint low = part.y;
+    uint high = part.y + part.w;
     for (uint search = 0u; search < 32u && low < high; ++search)
     {
         uint middle = (low + high) / 2u;
         if (LiberaPointSetFloat(table + middle * 145u) > target) high = middle;
         else low = middle + 1u;
     }
-    uint segment = min(low, segments - 1u);
-    float begin = 0.0;
-    if (segment > 0u) begin = LiberaPointSetFloat(table + (segment - 1u) * 145u);
+    uint segment = min(low, part.y + part.w - 1u);
+    float begin = LiberaPointSetLengthBefore(table, segment);
     float span = LiberaPointSetFloat(table + segment * 145u) - begin;
     return vec4(float(set * 4u + 1u), float(segment), span > 0.0 ? clamp((target - begin) / span, 0.0, 1.0) : 0.0, 0.0);
 }
 
 // Curve picks (#105): mode 2 at global u, 3 Sweep (effect time / duration), 4 Uniform: spread over the
-// particles spawned in this step (closed curves leave the end free, open ones reach it).
-vec4 LiberaPointSetCurvePick(uint set, uint mode, float u, float duration, float time, uint spawnIndex, uint spawnCount)
+// particles spawned in this step (closed curves leave the end free, open ones reach it). `curve` (#116) is the number of the
+// curve in a set of several.
+vec4 LiberaPointSetCurvePick(uint set, uint mode, float curve, float u, float duration, float time, uint spawnIndex, uint spawnCount)
 {
     float at = u;
     if (mode == 3u)
@@ -9036,13 +9257,19 @@ vec4 LiberaPointSetCurvePick(uint set, uint mode, float u, float duration, float
     }
     else if (mode == 4u)
     {
-        uint header = LiberaPointSetHeader(LiberaPointSetBlock(0u), set);
+        uint block = LiberaPointSetBlock(0u);
+        uint header = LiberaPointSetHeader(block, set);
         float spans = float(spawnCount) - 1.0;
-        if (header != 0u && (LiberaPointSetWord(header + 21u) & 256u) != 0u) spans = float(spawnCount);
+        if (header != 0u && (LiberaPointSetWord(header + 11u) & 8u) != 0u)
+        {
+            uint strips = LiberaPointSetStrips(block, header);
+            uvec4 part = LiberaPointSetStripPart(header, strips, LiberaPointSetStripNumber(strips, curve));
+            if (part.w == part.z) spans = float(spawnCount);
+        }
         at = 0.0;
         if (spans > 0.0 && spawnIndex < spawnCount) at = float(spawnIndex) / spans;
     }
-    return LiberaPointSetCurveLocation(set, at);
+    return LiberaPointSetCurveLocation(set, curve, at);
 }
 
 // An attribute column at a Location (0 Position, 1 Normal, 2 Tangent, 3 UV0, 4 UV1, 5 Color). Triangles
@@ -9156,7 +9383,8 @@ vec4 LiberaPointSetReadBones(vec4 location, uint column)
     uint bones = block + LiberaPointSetWord(header + 12u) + vertex * 2u;
     uint low = LiberaPointSetWord(bones);
     uint high = LiberaPointSetWord(bones + 1u);
-    return vec4(float(low & 0xffffu), float(low >> 16u), float(high & 0xffffu), float(high >> 16u));
+)LFX"
+R"LFX(    return vec4(float(low & 0xffffu), float(low >> 16u), float(high & 0xffffu), float(high >> 16u));
 }
 
 vec4 LiberaPointSetRead(vec4 location, uint column)
@@ -9179,11 +9407,14 @@ vec4 LiberaPointSetRead(vec4 location, uint column)
         float u = location.z;
         if (domain == 0u)
         {
-            uint segments = LiberaPointSetWord(header + 1u);
+            // A knot is the start of its segment; the last one of an open curve is the end of the segment before.
+            uint strips = LiberaPointSetStrips(block, header);
+            uvec4 part = LiberaPointSetStripPart(header, strips, LiberaPointSetStripOf(strips, index, 0u));
+            segment = part.y + (index - part.x);
             u = 0.0;
-            if (segment >= segments)
+            if (segment >= part.y + part.w)
             {
-                segment = segments - 1u;
+                segment = part.y + part.w - 1u;
                 u = 1.0;
             }
         }
@@ -9251,8 +9482,7 @@ vec4 LiberaGpuSampleFlowMap(uint textureIndex, vec2 uv)
         case 0u: return textureLod(_FlowMap0,uv,float(0.0));
         case 1u: return textureLod(_FlowMap1,uv,float(0.0));
         case 2u: return textureLod(_FlowMap2,uv,float(0.0));
-)LFX"
-R"LFX(        case 3u: return textureLod(_FlowMap3,uv,float(0.0));
+        case 3u: return textureLod(_FlowMap3,uv,float(0.0));
         default: return vec4(0.0, 0.0, 0.0, 0.0);
     }
 }
@@ -9401,7 +9631,8 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     vec3 surface = view * (center.z / view.z);
     hit.surface = LiberaGpuSceneToEffect(row, surface, false);
     vec3 effectNormal = LiberaGpuSceneToEffect(row, normal, true);
-    hit.normal = effectNormal * inversesqrt(max(dot(effectNormal, effectNormal), 1e-20));
+)LFX"
+R"LFX(    hit.normal = effectNormal * inversesqrt(max(dot(effectNormal, effectNormal), 1e-20));
     hit.distance = (center.z - view.z) / sqrt(max(dot(_FieldMappings[row].xyz, _FieldMappings[row].xyz), 1e-20));
     hit.valid = true;
     return hit;
@@ -9473,8 +9704,7 @@ void LiberaGpuRecordEvent(uint index, LiberaParticle p)
 // EmitterPosition, the 4 Emitter rows, (FieldMappings row base, first spawn thread (#309), 0, 0). Slot s owns particles
 // [s * Capacity, (s + 1) * Capacity) and FieldMappings rows [27 s, 27 s + 27); register words are strided by the
 // dispatch's thread count. #278: the slots of a dispatch are a range of one pool; a slot whose row says not active (another
-)LFX"
-R"LFX(// system's slot, or a system without a step in this round) is left as it is.
+// system's slot, or a system without a step in this round) is left as it is.
 struct LiberaGpuStep
 {
     uint spawnStart;
@@ -9653,7 +9883,8 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
             else if (aux >= 24u && aux <= 26u)
             {
                 vec4 row = _FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow()];
-                result = asuint(vec4(aux == 24u ? row.x : aux == 25u ? row.y : row.z, 0.0, 0.0, 0.0));
+)LFX"
+R"LFX(                result = asuint(vec4(aux == 24u ? row.x : aux == 25u ? row.y : row.z, 0.0, 0.0, 0.0));
             }
             // #290 Finish State: the w lanes of the same rows 0 (progress) and 1 (time + 1 while finishing, else 0).
             else if (aux >= 64u)
@@ -9669,9 +9900,10 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         else if (op == 55u) result = LiberaGpuSceneDepthRead(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz);
         else if (op == 56u) result = LiberaGpuSceneCollide(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz, asfloat(b).xyz, asfloat(c).xyz);
         // Point Sets: aux = set, integer.x = domain or attribute, immediate.x = random stream.
-        // Curve picks (#105): integer.x 2 at u, 3 Sweep (immediate.x = duration), 4 Uniform over this step's spawns.
+        // Curve picks (#105): integer.x 2 at u, 3 Sweep (immediate.x = duration), 4 Uniform over this step's spawns; b = the curve's
+        // number in a set of several (#116).
         else if (op == 57u && integer >= 2u)
-            result = asuint(LiberaPointSetCurvePick(aux, integer, asfloat(a).x, asfloat(d).x, sim.time,
+            result = asuint(LiberaPointSetCurvePick(aux, integer, asfloat(b).x, asfloat(a).x, asfloat(d).x, sim.time,
                 (local + capacity - LiberaGpuRangeStart(sim)) % capacity, LiberaGpuRangeCount(sim)));
         else if (op == 57u) result = asuint(LiberaPointSetSample(aux, integer, asfloat(a).x, LiberaParticleGetSeed(p), asfloat(d).x));
         else if (op == 58u) result = asuint(LiberaPointSetRead(asfloat(a), integer));
@@ -9706,8 +9938,7 @@ uint LiberaGpuSpawnThread(uint n)
     uint end = pc.SpawnStart;
      while (end - slot > 1u)
     {
-)LFX"
-R"LFX(        uint middle = slot + (end - slot) / 2u;
+        uint middle = slot + (end - slot) / 2u;
         if (asuint(_Instances[middle * 8u + 7u].y) <= n) slot = middle;
         else end = middle;
     }

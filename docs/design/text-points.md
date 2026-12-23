@@ -1,7 +1,7 @@
 # Text as points (#116)
 
 Status: design, 2026-12-23, third version: the letters are curves that the author adds in a dialog (the user's idea), and no font but the
-editor's own is shipped. Stage 1 is built, and the table of strips of stage 2. Stages are in section 8, decisions in section 9.
+editor's own is shipped. Stages 1 and 2 are built. Stages are in section 8, decisions in section 9.
 Builds on [Point Sets](point-sets-attributes.md), [baked data](bake.md), [shapes](shape-attribute.md) and
 [Particle Goal](particle-goal.md).
 
@@ -214,7 +214,9 @@ letters in a project file or in an effect no source above has a clear sentence**
   sides), and then bend, twist and draw as any shape. The way in is *Point Set as the first step of a model* ([shapes](shape-attribute.md), step 6), which
   imported models need as well. What a text adds is the cutting of closed curves with holes into triangles, once, in the converter.
 - **Along the letters.** The line from outline points is there in stage 1 (primitives of the set, and `Outline` and `Along`). The curves themselves, for a Sweep, Sample
-  Curve and a ribbon that is smooth at any size, need several curves in one set (stage 2).
+  Curve and a ribbon that is smooth at any size, need several curves in one set (stage 2). *Points: Curves* gives them: one closed curve for each outline, in
+  reading order. Up looks at the reader, so the Normal does too, and the Binormal lies in the plane of the text. The set then has no columns: what a
+  letter is has to come with the strips.
 - **Emit from Shape:** Points always; Edge (anywhere along the line) for Outline and for Outline and Fill. Inside and Surface are grey until there are triangles, with
   the usual reason.
 - **Morph:** from letters to a model or another text with Point Set Count and Index, unchanged.

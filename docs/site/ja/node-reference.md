@@ -3133,9 +3133,9 @@ title: 標準ノード図鑑
 <span id="node-pointsetcurvefollow"></span>
 #### Follow Curve
 
-`PointSetCurveFollow` — パーティクルを毎ステップ曲線の Point Set に沿って動かし、位置を設定します。u = 開始 U（開始 Location をつなぐと、その全体の u を足します）+ 速さ × 経過時間 です。パーティクルは曲線の法線と従法線の面の中で、半径の円を位相から角速度で回ります。終点では: ループは u を回り込ませ、止まるは終点で止め、消すは u が 0〜1 を出たらパーティクルを終わらせます。Matrix は曲線を置く場所です（つながないと Emitter Input の行列）。Update ステージのシグナルの流れに入れます。Ribbon renderer とつなぐと、らせんを描きます。
+`PointSetCurveFollow` — パーティクルを毎ステップ曲線の Point Set に沿って動かし、位置を設定します。u = 開始 U（開始 Location をつなぐと、その全体の u を足します）+ 速さ × 経過時間 です。パーティクルは曲線の法線と従法線の面の中で、半径の円を位相から角速度で回ります。終点では: ループは u を回り込ませ、止まるは終点で止め、消すは u が 0〜1 を出たらパーティクルを終わらせます。Matrix は曲線を置く場所です（つながないと Emitter Input の行列）。「曲線の番号」は、曲線がいくつもある Point Set（「曲線」にした文字など）の 1 本を選びます。Update ステージのシグナルの流れに入れます。Ribbon renderer とつなぐと、らせんを描きます。
 
-- **入力:** Signal `signal`: `Signal`, 開始 Location `location`: `Location`, 開始 U `start`: `Float`, 速さ（u/秒） `speed`: `Float`, 半径 `radius`: `Float`, 角速度（度/秒） `angularSpeed`: `Float`, 位相（度） `phase`: `Float`, 経過時間 `age`: `Float`, Matrix `matrix`: `Matrix`, Point Set `pointSet`: `PointSet`
+- **入力:** Signal `signal`: `Signal`, 開始 Location `location`: `Location`, 開始 U `start`: `Float`, 速さ（u/秒） `speed`: `Float`, 半径 `radius`: `Float`, 角速度（度/秒） `angularSpeed`: `Float`, 位相（度） `phase`: `Float`, 経過時間 `age`: `Float`, Matrix `matrix`: `Matrix`, Point Set `pointSet`: `PointSet`, 曲線の番号 `curve`: `Float`
 - **出力:** Then `then`: `Signal`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
@@ -3146,18 +3146,20 @@ title: 標準ノード図鑑
   - 半径 `radius` (`float`): `0`
   - 角速度（度/秒） `angularSpeed` (`float`): `360`
   - 位相（度） `phase` (`float`): `0`
+  - 曲線の番号 `curve` (`float`): `0`
 
 <span id="node-pointsetcurvesample"></span>
 #### Sample Curve
 
-`PointSetCurveSample` — 曲線の Point Set を全体の u（長さで 0 が始点、1 が終点。閉じた曲線では回り込みます）で読みます。位置・接線・法線・従法線と、曲線の Matrix を出します。Matrix の X・Y・Z 軸は法線・従法線・接線に Knot のスケールを掛けたもので、原点は位置です。Location・スケール・長さ（始点から）・ロールは詳細の中です。位置は曲線自身の空間なので、Emitter Input の行列（Transform Point）で動かします。
+`PointSetCurveSample` — 曲線の Point Set を全体の u（長さで 0 が始点、1 が終点。閉じた曲線では回り込みます）で読みます。位置・接線・法線・従法線と、曲線の Matrix を出します。Matrix の X・Y・Z 軸は法線・従法線・接線に Knot のスケールを掛けたもので、原点は位置です。Location・スケール・長さ（始点から）・ロールは詳細の中です。「曲線の番号」（詳細）は、曲線がいくつもある Point Set（「曲線」にした文字など）の 1 本を選びます。最後の番号の次は最初に戻るので、Particle ID をつなぐと粒がすべての曲線に分かれます。位置は曲線自身の空間なので、Emitter Input の行列（Transform Point）で動かします。
 
-- **入力:** U `u`: `Float`, Point Set `pointSet`: `PointSet`
+- **入力:** U `u`: `Float`, Point Set `pointSet`: `PointSet`, 曲線の番号 `curve`: `Float`
 - **出力:** 位置 `position`: `FloatX3`, 接線 `tangent`: `FloatX3`, 法線 `normal`: `FloatX3`, 従法線 `binormal`: `FloatX3`, 曲線の Matrix `matrix`: `Matrix`, Location `location`: `Location`, スケール `scale`: `FloatX3`, 長さ `length`: `Float`, ロール `roll`: `Float`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - Point Set `pointSet` (`string`): `""`
   - U `u` (`float`): `0`
+  - 曲線の番号 `curve` (`float`): `0`
 
 <span id="node-pointsetinfo"></span>
 #### Point Set Info
@@ -3194,9 +3196,9 @@ title: 標準ノード図鑑
 <span id="node-pointsetsample"></span>
 #### Point Set Sample
 
-`PointSetSample` — パーティクルごとに Point Set の中の場所を 1 つ選び、Location として出力します。表面は三角形を面積に比例して選び、その上の点を一様に選びます（曲線では区間を長さに比例して選びます）。頂点は頂点を選びます。インデックスを 0 以上にすると、乱数ではなくその三角形か頂点を選びます。乱数の系列が同じなら、Spawn と Update で同じ場所になります。曲線の Point Set では、曲線（u の位置）はインデックスで渡した全体の u（長さで 0 が始点、1 が終点）に置きます。曲線スイープはエフェクト時間でスイープの秒数をかけて曲線を進みます。曲線に等間隔は、1 ステップで発生したパーティクルを曲線に均等に並べます。Location は Read Point Attributes につなぐか、Particle Stage Output ▸ Location に保存して、あとで読み直せます。 番号の扱い（Index を指定したとき）: 折り返すは、最後の要素の次に最初へ戻ります。最後で止めるは、最後の要素のままです。別の集合に合わせるは、「合わせる集合」の要素の並びに合わせて、この集合の上に番号を引き伸ばします（番号 × この集合の数 ÷ 合わせる集合の数）。500 点の形の粒 i が、2000 点の形の対応する点を見つけられます。モーフに使います: 集合 A で Index = Particle ID として生まれ、同じ Index と「合わせる集合 = A」で集合 B から Target を書きます。
+`PointSetSample` — パーティクルごとに Point Set の中の場所を 1 つ選び、Location として出力します。表面は三角形を面積に比例して選び、その上の点を一様に選びます（曲線では区間を長さに比例して選びます）。頂点は頂点を選びます。インデックスを 0 以上にすると、乱数ではなくその三角形か頂点を選びます。乱数の系列が同じなら、Spawn と Update で同じ場所になります。曲線の Point Set では、曲線（u の位置）はインデックスで渡した全体の u（長さで 0 が始点、1 が終点）に置きます。曲線スイープはエフェクト時間でスイープの秒数をかけて曲線を進みます。曲線に等間隔は、1 ステップで発生したパーティクルを曲線に均等に並べます。曲線がいくつもある Point Set（「曲線」にした文字）では、「曲線の番号」で 1 本を選びます。最後の番号の次は、最初の曲線に戻ります。Location は Read Point Attributes につなぐか、Particle Stage Output ▸ Location に保存して、あとで読み直せます。 番号の扱い（Index を指定したとき）: 折り返すは、最後の要素の次に最初へ戻ります。最後で止めるは、最後の要素のままです。別の集合に合わせるは、「合わせる集合」の要素の並びに合わせて、この集合の上に番号を引き伸ばします（番号 × この集合の数 ÷ 合わせる集合の数）。500 点の形の粒 i が、2000 点の形の対応する点を見つけられます。モーフに使います: 集合 A で Index = Particle ID として生まれ、同じ Index と「合わせる集合 = A」で集合 B から Target を書きます。
 
-- **入力:** インデックス `index`: `Float`, Point Set `pointSet`: `PointSet`
+- **入力:** インデックス `index`: `Float`, Point Set `pointSet`: `PointSet`, 曲線の番号 `curve`: `Float`
 - **出力:** Location `location`: `Location`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
@@ -3207,6 +3209,7 @@ title: 標準ノード図鑑
   - 合わせる集合 `fitTo` (`string`): `""`
   - 乱数の系列 `stream` (`int`): `0`
   - スイープの秒数 `duration` (`float`): `1`
+  - 曲線の番号 `curve` (`float`): `0`
 
 <span id="family-group-cpu-particles"></span>
 ### CPU パーティクル
@@ -4760,7 +4763,7 @@ title: 標準ノード図鑑
 <span id="node-pointsettext"></span>
 #### Text
 
-`PointSetText` — 文字を点にして、粒で言葉を作ります。追加すると文字とフォントをきくダイアログが開きます。「文字を編集」で同じダイアログをまた開けます。カードは文字の形を曲線で持つので、あとでこのプロジェクトにもゲームにもフォントは要りません。「点」は輪郭、内側、その両方から選び、「間隔」は点と点の距離です。文字は原点のまわりに立ち、+Z の方を見て読めます。Read Point Attributes で、粒ごとに Letter、Line、LetterPlace、LetterCenter、Outline、Along を読めます。点と同じ数の粒を出すには、Point Set Count を Burst につなぎます。ツールからは text、font（フォント名、フォントのファイル、または空でエディターのフォント）、secondFont、weight を直接設定でき、文字の形もいっしょに変わります。
+`PointSetText` — 文字を点にして、粒で言葉を作ります。追加すると文字とフォントをきくダイアログが開きます。「文字を編集」で同じダイアログをまた開けます。カードは文字の形を曲線で持つので、あとでこのプロジェクトにもゲームにもフォントは要りません。「点」は輪郭、内側、その両方から選び、「間隔」は点と点の距離です。「曲線」を選ぶと、点の代わりに輪郭の線そのものになります。輪郭 1 つが閉じた曲線 1 本で、Sample Curve と Follow Curve が「曲線の番号」で選びます。このときは文字の属性はありません。文字は原点のまわりに立ち、+Z の方を見て読めます。Read Point Attributes で、粒ごとに Letter、Line、LetterPlace、LetterCenter、Outline、Along を読めます。点と同じ数の粒を出すには、Point Set Count を Burst につなぎます。ツールからは text、font（フォント名、フォントのファイル、または空でエディターのフォント）、secondFont、weight を直接設定でき、文字の形もいっしょに変わります。
 
 - **入力:** 定義上の既定ピン: `Model`
 - **出力:** 点 `points`: `Model`

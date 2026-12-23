@@ -133,6 +133,11 @@
             "value": "both",
             "name": "Outline and Fill",
             "displayNameKey": "Text.Points.Both"
+          },
+          {
+            "value": "curves",
+            "name": "Curves",
+            "displayNameKey": "Text.Points.Curves"
           }
         ]
       }

@@ -118,6 +118,7 @@ internal static partial class PointSetCompilationTests
         _ = SpawnableGroupPackage.Compile(field);
         Expect(() => PointSetTable.Extract(WithCurveField(curveGraph, "Nowhere")), "no Point Set named");
         Expect(() => PointSetTable.Extract(WithCurveField(ParticleSamples.Create("CpuMeshSurface"), name)), "is not a curve");
+        Expect(() => PointSetTable.Extract(WithCurveField(LiberaFx.Tests.PointSetGpuTests.Several(curveGraph), name)), "holds several curves");
     }
 
     // Engine fixture (#105): CpuMeshSurface emitting 256 particles evenly along the spline the engine sends to slot Rail

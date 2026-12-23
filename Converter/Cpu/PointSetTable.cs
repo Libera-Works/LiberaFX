@@ -442,6 +442,11 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             tags = tags.Distinct(StringComparer.Ordinal).OrderBy(tag => tag, StringComparer.Ordinal).ToArray();
             if (BakedPointSources.Find(model.Kind.Value) is { } bakedSource)
             {
+                if (bakedSource.Curve(model, name) is { } lines)
+                {
+                    sets.Add(new PointSetDefinition(name, []) { Tags = tags, Curve = lines, Weighting = weighting });
+                    continue;
+                }
                 sets.Add(new PointSetDefinition(name, []) { Tags = tags, Weighting = weighting, Baked = Declared(bakedSource.Points(model, name)) });
                 continue;
             }
@@ -599,6 +604,8 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                 if (set.Name != curveName && !(set.CurveSlot is not null && set.Name.StartsWith(curveName + "#", StringComparison.Ordinal))) continue;
                 if (set.Curve is null && set.CurveSlot is null)
                     throw new InvalidDataException($"Curve Field: Point Set '{curveName}' is not a curve. Use a Procedural Spline or an Engine Spline.");
+                if (set.Curve?.Strips is { Count: > 1 })
+                    throw new InvalidDataException($"Curve Field: Point Set '{curveName}' holds several curves, and a Curve Field follows one.");
                 sets[index] = set with { Tags = [.. set.Tags, tag] };
                 found = true;
             }

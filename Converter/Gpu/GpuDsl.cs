@@ -524,14 +524,16 @@ public static class GpuDsl
                 var pick = parts.Length is 2 or 3 ? GpuPointSets.Domains.ToList().IndexOf(parts[1].Trim()) : -1;
                 var stream = 0d;
                 // The third part: a random stream (vertex, surface) or a sweep's duration in seconds.
-                if (c.Arguments.Count != 1 || set.Length == 0 || pick < 0 || parts.Length == 3 && pick is 2 or 4 ||
+                if (c.Arguments.Count is not (1 or 2) || c.Arguments.Count == 2 && !GpuPointSets.IsCurvePick(pick) || set.Length == 0 || pick < 0 || parts.Length == 3 && pick is 2 or 4 ||
                     pick == 3 && parts.Length != 3 ||
                     parts.Length == 3 && !double.TryParse(parts[2], pick == 3 ? System.Globalization.NumberStyles.Float : System.Globalization.NumberStyles.Integer,
                         System.Globalization.CultureInfo.InvariantCulture, out stream))
-                    throw Error("pointSetSample needs \"Set:surface\" or \"Set:vertex\" (optionally \":stream\"), \"Set:curve\", \"Set:sweep:seconds\" or \"Set:uniform\", and one index (-1 for random; the global u for curve).", c.Span, id);
+                    throw Error("pointSetSample needs \"Set:surface\" or \"Set:vertex\" (optionally \":stream\"), \"Set:curve\", \"Set:sweep:seconds\" or \"Set:uniform\", and one index (-1 for random; the global u for curve). The last three take the curve's number as a second input.", c.Span, id);
                 var index = Expression(c.Arguments[0]);
                 if (index.Type != GpuType.Float) throw Error("pointSetSample index must be Float.", c.Span, id, index.Id);
-                return New(new() { Op = GpuOp.PointSetSample, Type = GpuType.Float4, Inputs = [index.Id], Resource = set, ComponentIndex = pick,
+                var number = c.Arguments.Count == 2 ? Expression(c.Arguments[1]) : null;
+                if (number is not null && number.Type != GpuType.Float) throw Error("pointSetSample curve must be Float.", c.Span, id, number.Id);
+                return New(new() { Op = GpuOp.PointSetSample, Type = GpuType.Float4, Inputs = number is null ? [index.Id] : [index.Id, number.Id], Resource = set, ComponentIndex = pick,
                     Value = parts.Length == 3 ? [stream] : [] }, c.Span);
             }
             if (c.Name == "pointSetRead")
@@ -762,7 +764,7 @@ public static class GpuDsl
                 GpuOp.FieldInside => $"fieldInside(\"{EscapeString(n.Resource!)}\", {args[0]})",
                 GpuOp.WorldField => $"worldField(\"{EscapeString(GpuWorldFields.Format(n.Resource!, n.ComponentIndex!.Value))}\", {args[0]})",
                 GpuOp.SceneDepth or GpuOp.SceneCollide => $"{GpuOperationRegistry.Operations[n.Op].DslName}(\"{EscapeString(GpuSceneDepth.Format(n.Op, n.Resource!, n.ComponentIndex!.Value) + GpuCollideRadius.Suffix(n.RadiusFromSize))}\", {string.Join(", ", args)})",
-                GpuOp.PointSetSample => $"pointSetSample(\"{EscapeString(n.Resource!)}:{GpuPointSets.Domains[n.ComponentIndex!.Value]}{(n.Value.Count == 1 ? ":" + n.Value[0].ToString(System.Globalization.CultureInfo.InvariantCulture) : "")}\", {args[0]})",
+                GpuOp.PointSetSample => $"pointSetSample(\"{EscapeString(n.Resource!)}:{GpuPointSets.Domains[n.ComponentIndex!.Value]}{(n.Value.Count == 1 ? ":" + n.Value[0].ToString(System.Globalization.CultureInfo.InvariantCulture) : "")}\", {string.Join(", ", args)})",
                 GpuOp.PointSetRead when n.Resource is not null => $"pointSetRead(\"{EscapeString(n.Resource)}:{GpuPointSets.UserTypeNames[GpuPointSets.UserWidth(n.Type) - 1]}\", {args[0]})",
                 GpuOp.PointSetRead => $"pointSetRead(\"{GpuPointSets.Attributes[n.ComponentIndex!.Value]}\", {args[0]})",
                 GpuOp.PointSetCount => $"pointSetCount(\"{EscapeString(n.Resource!)}:{(n.ComponentIndex == 0 ? "points" : "triangles")}\")",

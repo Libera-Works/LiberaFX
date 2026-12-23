@@ -199,12 +199,65 @@ float3 LiberaPointSetPerpendicular(float3 v, float3 t)
     return normalize(other - t * dot(other, t));
 }
 
+// Several curves in one set (#116; bit 9 of header word 21): the word of their table, which follows the last knot, or 0 for
+// one curve. It holds their count, then 4 words a curve and once more for the end: first knot, first segment, closed, twist.
+uint LiberaPointSetStrips(uint block, uint header LIBERA_CONTEXT_PARAMS)
+{
+    if ((LiberaPointSetWord(header + 21u LIBERA_CONTEXT_ARGS) & 512u) == 0u) return 0u;
+    return block + LiberaPointSetWord(header + 23u LIBERA_CONTEXT_ARGS) + 2u + LiberaPointSetWord(header LIBERA_CONTEXT_ARGS) * 5u;
+}
+
+// The curve that a number means: numbers past the last one begin again.
+uint LiberaPointSetStripNumber(uint strips, float number LIBERA_CONTEXT_PARAMS)
+{
+    if (strips == 0u) return 0u;
+    uint count = LiberaPointSetWord(strips LIBERA_CONTEXT_ARGS);
+    float many = float(count);
+    float whole = floor(number);
+    float rest = whole - floor(whole / many) * many;
+    if (!(rest >= 0.0 && rest < many)) return 0u;
+    return min(uint(rest), count - 1u);
+}
+
+// The curve that holds knot (word 0) or segment (word 1) `index`: the last one that starts at or before it.
+uint LiberaPointSetStripOf(uint strips, uint index, uint word LIBERA_CONTEXT_PARAMS)
+{
+    if (strips == 0u) return 0u;
+    uint low = 0u;
+    uint high = LiberaPointSetWord(strips LIBERA_CONTEXT_ARGS);
+    LIBERA_LOOP for (uint search = 0u; search < 32u && low < high; ++search)
+    {
+        uint middle = (low + high) / 2u;
+        if (LiberaPointSetWord(strips + 1u + middle * 4u + word LIBERA_CONTEXT_ARGS) > index) high = middle;
+        else low = middle + 1u;
+    }
+    return max(low, 1u) - 1u;
+}
+
+// A curve's first knot, first segment, knots and segments. It is closed when it has as many segments as knots.
+uint4 LiberaPointSetStripPart(uint header, uint strips, uint strip LIBERA_CONTEXT_PARAMS)
+{
+    if (strips == 0u) return uint4(0u, 0u, LiberaPointSetWord(header LIBERA_CONTEXT_ARGS), LiberaPointSetWord(header + 1u LIBERA_CONTEXT_ARGS));
+    uint entry = strips + 1u + strip * 4u;
+    uint knot = LiberaPointSetWord(entry LIBERA_CONTEXT_ARGS);
+    uint segment = LiberaPointSetWord(entry + 1u LIBERA_CONTEXT_ARGS);
+    return uint4(knot, segment, LiberaPointSetWord(entry + 4u LIBERA_CONTEXT_ARGS) - knot, LiberaPointSetWord(entry + 5u LIBERA_CONTEXT_ARGS) - segment);
+}
+
+// The running length before segment `segment` of the segment table. An if, not ?:, so nothing loads below the table.
+float LiberaPointSetLengthBefore(uint table, uint segment LIBERA_CONTEXT_PARAMS)
+{
+    float before = 0.0;
+    if (segment > 0u) before = LiberaPointSetFloat(table + (segment - 1u) * 145u LIBERA_CONTEXT_ARGS);
+    return before;
+}
+
 // A curve segment at u (by length): 0 Position, 1 Normal, 2 Tangent (w 1), 3 UV0 = (global u, u),
 // 4 UV1 = (length, roll), 6 Binormal, 7 Scale. Normal and Binormal include the roll.
 float4 LiberaPointSetCurveRead(uint block, uint header, uint segment, float u, uint column LIBERA_CONTEXT_PARAMS)
 {
-    uint points = LiberaPointSetWord(header LIBERA_CONTEXT_ARGS);
-    uint table = block + LiberaPointSetWord(header + 22u LIBERA_CONTEXT_ARGS) + segment * 145u;
+    uint segments = block + LiberaPointSetWord(header + 22u LIBERA_CONTEXT_ARGS);
+    uint table = segments + segment * 145u;
     uint knots = block + LiberaPointSetWord(header + 23u LIBERA_CONTEXT_ARGS);
     float at = clamp(u, 0.0, 1.0);
     float x = at * 32.0;
@@ -213,15 +266,26 @@ float4 LiberaPointSetCurveRead(uint block, uint header, uint segment, float u, u
     uint step = table + 13u + j * 4u;
     float t0 = LiberaPointSetFloat(step LIBERA_CONTEXT_ARGS);
     float t = t0 + (LiberaPointSetFloat(step + 4u LIBERA_CONTEXT_ARGS) - t0) * f;
-    // An if, not ?:, so segment 0 never loads below its table.
-    float begin = 0.0;
-    if (segment > 0u) begin = LiberaPointSetFloat(table - 145u LIBERA_CONTEXT_ARGS);
+    float begin = LiberaPointSetLengthBefore(segments, segment LIBERA_CONTEXT_ARGS);
     float along = begin + (LiberaPointSetFloat(table LIBERA_CONTEXT_ARGS) - begin) * at;
+    float twist = LiberaPointSetFloat(knots LIBERA_CONTEXT_ARGS);
     float total = LiberaPointSetFloat(knots + 1u LIBERA_CONTEXT_ARGS);
+    uint strips = LiberaPointSetStrips(block, header LIBERA_CONTEXT_ARGS);
+    uint strip = LiberaPointSetStripOf(strips, segment, 1u LIBERA_CONTEXT_ARGS);
+    uint4 part = LiberaPointSetStripPart(header, strips, strip LIBERA_CONTEXT_ARGS);
+    if (strips != 0u)
+    {
+        // Lengths, u and the twist are those of the segment's own curve.
+        float before = LiberaPointSetLengthBefore(segments, part.y LIBERA_CONTEXT_ARGS);
+        twist = LiberaPointSetFloat(strips + 4u + strip * 4u LIBERA_CONTEXT_ARGS);
+        total = LiberaPointSetLengthBefore(segments, part.y + part.w LIBERA_CONTEXT_ARGS) - before;
+        along = along - before;
+    }
     if (column == 0u) return float4(LiberaPointSetCurvePoint(table + 1u, t LIBERA_CONTEXT_ARGS), 0.0);
     if (column == 3u) return float4(total > 0.0 ? along / total : 0.0, at, 0.0, 0.0);
-    uint a = knots + 2u + segment * 5u;
-    uint b = knots + 2u + ((segment + 1u) % max(points, 1u)) * 5u;
+    uint place = segment - part.y;
+    uint a = knots + 2u + (part.x + place) * 5u;
+    uint b = knots + 2u + (part.x + (place + 1u) % max(part.z, 1u)) * 5u;
     if (column == 7u)
         return float4(lerp(LiberaPointSetLanes(a + 2u, 0u, 3u LIBERA_CONTEXT_ARGS).xyz, LiberaPointSetLanes(b + 2u, 0u, 3u LIBERA_CONTEXT_ARGS).xyz, at), 0.0);
     // Up rolls blend the shorter way round; knot rolls blend as given.
@@ -235,7 +299,7 @@ float4 LiberaPointSetCurveRead(uint block, uint header, uint segment, float u, u
     if (column == 2u) return float4(tangent, 1.0);
     float3 transported = lerp(LiberaPointSetLanes(step + 1u, 0u, 3u LIBERA_CONTEXT_ARGS).xyz,
         LiberaPointSetLanes(step + 5u, 0u, 3u LIBERA_CONTEXT_ARGS).xyz, f);
-    float angle = roll + (total > 0.0 ? LiberaPointSetFloat(knots LIBERA_CONTEXT_ARGS) * along / total : 0.0);
+    float angle = roll + (total > 0.0 ? twist * along / total : 0.0);
     // Rodrigues about the unit tangent; the normal is perpendicular to it, so the axis term vanishes.
     float3 n = LiberaPointSetPerpendicular(transported, tangent);
     n = n * LiberaMathCos(angle) + cross(tangent, n) * LiberaMathSin(angle);
@@ -243,37 +307,40 @@ float4 LiberaPointSetCurveRead(uint block, uint header, uint segment, float u, u
     return float4(n, 0.0);
 }
 
-// The Location at global u (0 to 1 by length; wrapped when closed, clamped when open), or an empty one.
-float4 LiberaPointSetCurveLocation(uint set, float u LIBERA_CONTEXT_PARAMS)
+// The Location at global u (0 to 1 by length; wrapped when closed, clamped when open) of curve number `curve`, or an empty one.
+float4 LiberaPointSetCurveLocation(uint set, float curve, float u LIBERA_CONTEXT_PARAMS)
 {
     float4 empty = float4(float(set * 4u + 1u), 0.0, 0.0, 0.0);
     uint block = LiberaPointSetBlock(0u LIBERA_CONTEXT_ARGS);
     uint header = LiberaPointSetHeader(block, set LIBERA_CONTEXT_ARGS);
     if (header == 0u || (LiberaPointSetWord(header + 11u LIBERA_CONTEXT_ARGS) & 8u) == 0u) return empty;
-    uint segments = LiberaPointSetWord(header + 1u LIBERA_CONTEXT_ARGS);
     uint table = block + LiberaPointSetWord(header + 22u LIBERA_CONTEXT_ARGS);
-    float total = LiberaPointSetFloat(block + LiberaPointSetWord(header + 23u LIBERA_CONTEXT_ARGS) + 1u LIBERA_CONTEXT_ARGS);
-    if (segments == 0u) return empty;
-    float wrapped = (LiberaPointSetWord(header + 21u LIBERA_CONTEXT_ARGS) & 256u) != 0u ? u - floor(u) : clamp(u, 0.0, 1.0);
-    float target = wrapped * total;
-    uint low = 0u;
-    uint high = segments;
+    uint strips = LiberaPointSetStrips(block, header LIBERA_CONTEXT_ARGS);
+    uint4 part = LiberaPointSetStripPart(header, strips, LiberaPointSetStripNumber(strips, curve LIBERA_CONTEXT_ARGS) LIBERA_CONTEXT_ARGS);
+    // A curve without knots: a place past the last segment, which reads zeros.
+    if (part.w == 0u) return float4(empty.x, float(LiberaPointSetWord(header + 1u LIBERA_CONTEXT_ARGS)), 0.0, 0.0);
+    float before = LiberaPointSetLengthBefore(table, part.y LIBERA_CONTEXT_ARGS);
+    float total = LiberaPointSetLengthBefore(table, part.y + part.w LIBERA_CONTEXT_ARGS) - before;
+    float wrapped = part.w == part.z ? u - floor(u) : clamp(u, 0.0, 1.0);
+    float target = before + wrapped * total;
+    uint low = part.y;
+    uint high = part.y + part.w;
     LIBERA_LOOP for (uint search = 0u; search < 32u && low < high; ++search)
     {
         uint middle = (low + high) / 2u;
         if (LiberaPointSetFloat(table + middle * 145u LIBERA_CONTEXT_ARGS) > target) high = middle;
         else low = middle + 1u;
     }
-    uint segment = min(low, segments - 1u);
-    float begin = 0.0;
-    if (segment > 0u) begin = LiberaPointSetFloat(table + (segment - 1u) * 145u LIBERA_CONTEXT_ARGS);
+    uint segment = min(low, part.y + part.w - 1u);
+    float begin = LiberaPointSetLengthBefore(table, segment LIBERA_CONTEXT_ARGS);
     float span = LiberaPointSetFloat(table + segment * 145u LIBERA_CONTEXT_ARGS) - begin;
     return float4(float(set * 4u + 1u), float(segment), span > 0.0 ? clamp((target - begin) / span, 0.0, 1.0) : 0.0, 0.0);
 }
 
 // Curve picks (#105): mode 2 at global u, 3 Sweep (effect time / duration), 4 Uniform: spread over the
-// particles spawned in this step (closed curves leave the end free, open ones reach it).
-float4 LiberaPointSetCurvePick(uint set, uint mode, float u, float duration, float time, uint spawnIndex, uint spawnCount LIBERA_CONTEXT_PARAMS)
+// particles spawned in this step (closed curves leave the end free, open ones reach it). `curve` (#116) is the number of the
+// curve in a set of several.
+float4 LiberaPointSetCurvePick(uint set, uint mode, float curve, float u, float duration, float time, uint spawnIndex, uint spawnCount LIBERA_CONTEXT_PARAMS)
 {
     float at = u;
     if (mode == 3u)
@@ -283,13 +350,19 @@ float4 LiberaPointSetCurvePick(uint set, uint mode, float u, float duration, flo
     }
     else if (mode == 4u)
     {
-        uint header = LiberaPointSetHeader(LiberaPointSetBlock(0u LIBERA_CONTEXT_ARGS), set LIBERA_CONTEXT_ARGS);
+        uint block = LiberaPointSetBlock(0u LIBERA_CONTEXT_ARGS);
+        uint header = LiberaPointSetHeader(block, set LIBERA_CONTEXT_ARGS);
         float spans = float(spawnCount) - 1.0;
-        if (header != 0u && (LiberaPointSetWord(header + 21u LIBERA_CONTEXT_ARGS) & 256u) != 0u) spans = float(spawnCount);
+        if (header != 0u && (LiberaPointSetWord(header + 11u LIBERA_CONTEXT_ARGS) & 8u) != 0u)
+        {
+            uint strips = LiberaPointSetStrips(block, header LIBERA_CONTEXT_ARGS);
+            uint4 part = LiberaPointSetStripPart(header, strips, LiberaPointSetStripNumber(strips, curve LIBERA_CONTEXT_ARGS) LIBERA_CONTEXT_ARGS);
+            if (part.w == part.z) spans = float(spawnCount);
+        }
         at = 0.0;
         if (spans > 0.0 && spawnIndex < spawnCount) at = float(spawnIndex) / spans;
     }
-    return LiberaPointSetCurveLocation(set, at LIBERA_CONTEXT_ARGS);
+    return LiberaPointSetCurveLocation(set, curve, at LIBERA_CONTEXT_ARGS);
 }
 
 // An attribute column at a Location (0 Position, 1 Normal, 2 Tangent, 3 UV0, 4 UV1, 5 Color). Triangles
@@ -426,11 +499,14 @@ float4 LiberaPointSetRead(float4 location, uint column LIBERA_CONTEXT_PARAMS)
         float u = location.z;
         if (domain == 0u)
         {
-            uint segments = LiberaPointSetWord(header + 1u LIBERA_CONTEXT_ARGS);
+            // A knot is the start of its segment; the last one of an open curve is the end of the segment before.
+            uint strips = LiberaPointSetStrips(block, header LIBERA_CONTEXT_ARGS);
+            uint4 part = LiberaPointSetStripPart(header, strips, LiberaPointSetStripOf(strips, index, 0u LIBERA_CONTEXT_ARGS) LIBERA_CONTEXT_ARGS);
+            segment = part.y + (index - part.x);
             u = 0.0;
-            if (segment >= segments)
+            if (segment >= part.y + part.w)
             {
-                segment = segments - 1u;
+                segment = part.y + part.w - 1u;
                 u = 1.0;
             }
         }
