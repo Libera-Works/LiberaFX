@@ -15,7 +15,7 @@ A small Field node that answers one question: **how fast is the nearest place on
 
 **GPU.** The segments' velocities follow the Field's segments in the packed words (word 23, flag 8), and `WorldField.lsl` mixes them as the CPU does. GPU particles can read the Field. Lines **made by** GPU particles are refused by the converter: their points come back without a velocity. The message says to use a CPU particle system for the heads.
 
-**Cost**, only for a topology that such a Field reads: 56 bytes a source point (two steps), 16 bytes a line point, 24 bytes a captured point, and 32 bytes a segment in the GPU words; the time is one pass over the points. For other lines nothing is measured, stored for a point or packed; their point set holds one empty pointer and one empty list more. `liberafx_line_velocity_cost_tests` counts the memory and the allocations of an effect with such a Field and without.
+**Cost**, only for a topology that such a Field reads: 56 bytes a source point (two steps), 16 bytes a line point, 24 bytes a captured point, and 32 bytes a segment in the GPU words; the time is one pass over the points. For other lines nothing is measured, stored for a point or packed; an effect with two Trails that a Derived Field reads allocates as often as before this node, and holds 48 bytes more (an empty pointer and empty lists). `liberafx_line_velocity_cost_tests` counts an effect with such a Field and without.
 
 **Fading** has no setting. Across the line: Multiply with a Derived Field. In time: the Trail's length in seconds and its point count, and the reader's own Drag. Along each line: not possible yet, because Along counts over all lines of the topology together.
 
