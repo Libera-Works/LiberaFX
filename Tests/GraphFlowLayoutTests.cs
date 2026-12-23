@@ -348,6 +348,7 @@ internal static class GraphFlowLayoutTests
         var seen = new HashSet<string>();
         var problems = new List<string>();
         var measured = 0;
+        var pointSet = LocalizationService.Shared.Get("Procedural.PointSetPreview");
         var view = new GraphEditorView();
         var window = new Window { Width = 3600, Height = 1500, Content = view };
         window.Show();
@@ -379,10 +380,10 @@ internal static class GraphFlowLayoutTests
                 view.FrameAll();
                 Pump(window);
                 // Pictures are drawn in the background. One that is there already may have a line below it that says how to read
-                // its values, or why a model has none here (it reads a Point Set); the sizes are without it. No job runs between this and the measuring.
+                // its values, or why a model and its result have none here (it reads a Point Set); the sizes are without it. No job runs between this and the measuring.
                 foreach (var node in workspace.Nodes.Where(node => node.HasPicture))
                 {
-                    Require(!node.HasPictureProblem || node.BaseDefinition.GeometryOperator is not null, $"The picture of {node.Definition.Kind.Value} failed: {node.PictureProblem}");
+                    Require(!node.HasPictureProblem || node.PictureProblem == pointSet, $"The picture of {node.Definition.Kind.Value} failed: {node.PictureProblem}");
                     node.SetPicture(node.Picture);
                 }
                 window.UpdateLayout();
