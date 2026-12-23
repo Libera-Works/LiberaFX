@@ -105,6 +105,7 @@ internal static class EffectNodePlayTests
         {
             var alone = Play(WithoutOwner(false), Far, library);
             if (alone.All(cloud => cloud.Count == 0)) different.Add("CpuMeshSurface without Owner Matrix has no particles");
+            Compare("CpuMeshSurface without Owner Matrix", "alone with its Point Set tagged (#414)", alone, Play(WithoutOwner(true), Far, library));
             foreach (var tagged in new[] { false, true })
                 Compare("CpuMeshSurface without Owner Matrix" + (tagged ? ", its Point Set tagged" : ""), "in an Effect node", alone,
                     Play(At(new(Path.GetFullPath("tagged.lfxproj"), WithoutOwner(tagged), "4", []), Far), Away, library));

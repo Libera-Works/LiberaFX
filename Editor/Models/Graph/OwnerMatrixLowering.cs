@@ -33,11 +33,12 @@ public static class OwnerMatrixLowering
         var effects = EffectPlaceLowering.ReadOwners(graph);
         var constrained = ReadsConstrained(graph);
         var needs = Needs(graph) || constrained && ConstrainedGroups(graph);
+        var hasOrigin = HasOrigin(graph);
         // #262: every Spawnable Group's Instance Matrix input first, so an unconnected one takes the world identity.
         graph = WorldOriginLowering.Lower(InstanceMatrixLowering.Lower(graph));
         if (needs) graph = Scope(graph, null, constrained);
         // #396: a placed effect counts from where it stands.
-        if (effects is not null) graph = EffectPlaceLowering.Lower(graph, effects, needs, ref routes);
+        if (effects is not null) graph = EffectPlaceLowering.Lower(graph, effects, hasOrigin, ref routes);
         return SpawnInputMatrixLowering.Lower(graph);
     }
 
@@ -48,6 +49,10 @@ public static class OwnerMatrixLowering
     /// Point Sets the runtime puts where the effect stands (#377).</summary>
     internal static bool Needs(GraphSnapshot graph) =>
         graph.Nodes.Any(node => IsNode(node.Kind) || node.ChildGraph is { } child && Needs(child)) || PlacesPointSets(graph);
+
+    /// <summary>Whether the effect that is played gets its owner's matrix, so that it counts from where its owner is at the start:
+    /// something reads it, or the runtime puts a Point Set there (#414: a tag alone is enough).</summary>
+    internal static bool HasOrigin(GraphSnapshot graph) => Needs(graph) || LiberaFx.Converter.Cpu.PointSetTable.StandsInWorld(graph);
 
     private static bool PlacesPointSets(GraphSnapshot graph) =>
         EffectNodeSchema.MatrixInput(graph) is not null && LiberaFx.Converter.Cpu.PointSetTable.StandsInWorld(graph);

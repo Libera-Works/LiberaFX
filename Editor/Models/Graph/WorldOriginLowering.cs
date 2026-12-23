@@ -9,8 +9,8 @@ namespace LiberaFx.Models.Graph;
 /// instance origin O is. Inside an effect every value is relative to O, so the world identity is the matrix T(-O).
 /// The runtime provides it as the reserved World matrix property <see cref="PortName"/> (Core writes the identity, and
 /// the World port shift turns it into T(-O)); this pass wires it into every unconnected placement, routed into Graph
-/// Groups and Spawnable Groups the way Owner Matrix is. Only effects that read Owner Matrix have an O other than zero,
-/// so only they are rewritten.
+/// Groups and Spawnable Groups the way Owner Matrix is. Only effects that get their owner's matrix have an O other than
+/// zero (they read Owner Matrix, or the runtime puts one of their Point Sets at the owner, #414), so only they are rewritten.
 /// <list type="bullet">
 /// <item>Fluid 2D, Fluid 3D and Direct Draw: an unconnected Draw Matrix. A Direct Draw's Ribbon card that draws a
 /// ◆ topology draws points already placed in effect world and keeps the identity (RibbonRendererSchema.Lift does not
@@ -30,7 +30,7 @@ public static class WorldOriginLowering
     private const string BindingEnum = "enum:c06d13eb-4717-411e-ae92-92ea8ee57b65";
 
     public static GraphSnapshot Lower(GraphSnapshot graph) =>
-        OwnerMatrixLowering.Needs(graph) && Needs(graph) ? Scope(graph, null) : graph;
+        OwnerMatrixLowering.HasOrigin(graph) && Needs(graph) ? Scope(graph, null) : graph;
 
     private static bool IsScope(GraphNodeKind kind) => kind == GraphNodeKind.GraphGroup || kind == GraphNodeKind.SpawnableGroup;
 
