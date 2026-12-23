@@ -15,14 +15,14 @@ public static partial class ParticleSamples
     private static GraphSnapshot FieldParticleVortex()
     {
         var root = new Builder();
-        var swarm = root.AddChild("CpuParticle", "Swarm", Drifting("Spin", "On a 2 m sphere", [2, 2, 2], [0, 0, 0],
-                [.5, .85, 1, .9], 12, .05, .97, glowFromCapture: false),
-            ("capacity", "int", 2048), ("burst", "int", 1500), ("rate", "float", 0d));
-        Material(root, swarm);
+        var swarm = root.AddChild("CpuParticle", "Swarm", Drifting("Spin", "In a flat ring", [2, .5, 2], [0, 0, 0],
+                [1, 1, 1, 1], 12, .09, .97, glowFromCapture: false, stretch: .6),
+            ("capacity", "int", 2048), ("burst", "int", 450), ("rate", "float", 0d));
+        Material(root, swarm, FireMaterial(root, "Blue streak", GlowingLineMaterial.Create([.12f, .55f, 1], sprite: true)));
         var dust = root.AddChild("CpuParticle", "Dust", Drifting(ParticleVortexStream, "On a 2.2 m sphere", [2.2, 2.2, 2.2], [0, 0, 0],
-                [1, .8, .5, .8], 12, .03, .95, glowFromCapture: false),
-            ("capacity", "int", 2048), ("burst", "int", 1200), ("rate", "float", 0d));
-        Material(root, dust);
+                [1, 1, 1, .9], 12, .08, .95, glowFromCapture: false, stretch: .9),
+            ("capacity", "int", 2048), ("burst", "int", 900), ("rate", "float", 0d));
+        Material(root, dust, FireMaterial(root, "Orange streak", GlowingLineMaterial.Create([1, .4f, .06f], sprite: true)));
         root.Comment("FieldParticleVortex · Particle Field (Velocity) made of the effect's own particles\n" +
             "Spin (a Primitive Field in Swirl mode) turns the blue Swarm around +Y. Stream is a Particle Field of the Swarm: each frame it gathers the sparks' velocity " +
             "into a 0.5 m grid and gives Force = their mean velocity × Strength — the wind the Swarm makes. The orange Dust reads only Stream, so it is carried around " +
@@ -34,7 +34,7 @@ public static partial class ParticleSamples
         var graph = GraphLayers.Ensure(root.Graph, GraphLayer.Field, out var fieldLayer);
         var fields = new Builder();
         fields.Add("WorldFieldPublishAttractor", "Spin", ("fieldName", "string", "Spin"), ("radius", "float", 4d),
-            ("strength", "float", 4d), ("coreShape", ShapeEnum, 0), ("forceMode", PushEnum, 2), ("direction", "vector3", new double[] { 0, 1, 0 }),
+            ("strength", "float", 6d), ("coreShape", ShapeEnum, 0), ("forceMode", PushEnum, 2), ("direction", "vector3", new double[] { 0, 1, 0 }),
             ("timeShape", TimeEnum, 0));
         fields.Add("WorldFieldGather", ParticleVortexStream, ("fieldName", "string", ParticleVortexStream), ("system", "string", "Swarm"),
             ("channel", GatherEnum, 1), ("extent", "vector3", new double[] { 4, 4, 4 }), ("cell", "float", .5), ("fullDensity", "float", 2d),

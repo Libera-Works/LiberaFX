@@ -272,8 +272,8 @@ CPU と GPU のパーティクルは同じ値を読みます。Local Field は�
 - `FieldActorSwarm.lfxproj`：3 つの群れが `Libera.Player` タグの **Libera Field Source** に反応します。**Scatter**（外へ）は逃げ、**Gather**（外へ、Strength が負）は寄り、**Circle**（まわりを回る）はプレイヤーを取り巻きます。Home への Spring で、プレイヤーが離れると群れは元に戻ります。ソースの Channels の x で明るくなります。プレビューにはプレイヤーがいません。
 - `CpuDriftHome.lfxproj`：群れはカールノイズで漂い続け、各粒の Home も同じ流れで動きます。2 秒で Blast が散らしても、群れは生まれた場所ではなく流れに戻ります（[Home を流れと一緒に動かす](particle-goals.md#moving-home)）。
 - `FieldPlasmaBall.lfxproj`：ガラス玉の表面を火花が走り、火花の Topology Graph が中心から各火花へ放電の線を引きます（**Radial**）。**補間**が線の途中に点を足し、リボンの Render Graph がその点を **Curl Noise** で動かします。ノイズは両端で 0 なので、線は揺れても火花の所で終わります。プレイヤーの手に `Libera.Hand` タグの **Libera Field Source** を付けると、押す強さを負にした **Collect External Shapes** が火花と線を手へ引き寄せます。プレビューには手がありません。
-- `FieldParticleVortex.lfxproj`：**Spin** が青い **Swarm** を +Y のまわりに回します。**Stream** は Swarm の速度の Particle Field で、オレンジの **Dust** は Stream だけを読むので、近くの火の粉といっしょに回り、火の粉が通らないところでは止まったままです。
-- `FieldParentExplosion.lfxproj`：ルートの **Blast** の火の粉から作る Local の Particle Field **Wake** を、Spawnable Group の **Debris** が読みます。親の爆発の火の粉が通ったところだけ、がれきが外へ押し流されます。
+- `FieldParticleVortex.lfxproj`：**Spin** が青い **Swarm** を +Y のまわりに回します。**Stream** は Swarm の速度の Particle Field で、オレンジの **Dust** は Stream だけを読むので、近くの火の粉といっしょに回り、火の粉が通らないところでは止まったままです。どちらも速いほど長く描くので、回っている粒は線に、止まっている粒は点に見えます。
+- `FieldParentExplosion.lfxproj`：ルートの **Blast** の火の粉から作る Local の Particle Field **Wake** を、Spawnable Group の **Debris** が読みます。親の爆発の火の粉が通ったところだけ、この土ぼこりの輪が外へ押し流されます。
 - `FieldNoiseSphere.lfxproj`：**Swirl** = (**Noise** × **Bounds**) + **Bounds**。半径 3.5 m の Primitive の球の中だけでカール ノイズが渦を巻き、外へ出た粒は引き戻されます。
 - `FieldVortexPuff.lfxproj`：**Jet** × **Nozzle**（0.4 秒だけの球）が Fluid の Simulation Field **Air** を押し、煙が渦の輪になって +X へ進みます。
 - `FieldSmokeSwirl.lfxproj`：**Flow** = **Pull** + **Swirl** + **Curl** + **Push**。トゥーンの煙が穴へ渦を巻き、2.5 秒に、真ん中から広がる輪の Push が吹き払います（[作り方](#smoke-swirl)）。

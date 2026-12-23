@@ -118,6 +118,7 @@ internal static partial class WorldFieldTests
                 var ring = Track("CpuPointSetTopology", "Sparks", [60], points => points.Length == 0 ? 0 : points.Average(p => Math.Sqrt(p.X * p.X + p.Z * p.Z)))[0];
                 Require(ring is > 1.3 and < 2, $"The sparks are born on the ring: {ring} m from its axis.");
                 // #120 Particle Fields: the Dust reads only Stream, the Swarm's velocity: it turns with the Swarm, and stays put without Stream.
+                // The Swarm is a flat ring, so only the dust at its height is measured.
                 double Spin(GraphSnapshot graph)
                 {
                     GraphValidator.ValidateDocument(graph);
@@ -131,7 +132,7 @@ internal static partial class WorldFieldTests
                             if (frame == 110) before = Positions(host, graph, "Dust");
                         }
                         var after = Positions(host, graph, "Dust");
-                        return Enumerable.Range(0, Math.Min(before.Length, after.Length)).Average(index =>
+                        return Enumerable.Range(0, Math.Min(before.Length, after.Length)).Where(index => Math.Abs(before[index].Y) < .5).Average(index =>
                         {
                             var turn = Math.Atan2(after[index].Z, after[index].X) - Math.Atan2(before[index].Z, before[index].X);
                             return Math.Abs(Math.IEEERemainder(turn, 2 * Math.PI));
@@ -149,7 +150,7 @@ internal static partial class WorldFieldTests
                         ? item with { Value = global::System.Text.Json.JsonSerializer.SerializeToElement(0d) } : item).ToArray()
                 }));
                 Require(spinning > .05 && spinning > 5 * stopped,
-                    $"The Dust turns in the wind the Swarm makes: {spinning:0.###} rad vs {stopped:0.###} rad without Stream (frames 110 → 120).");
+                    $"The Dust at the height of the Swarm turns in the wind the Swarm makes: {spinning:0.###} rad vs {stopped:0.###} rad without Stream (frames 110 → 120).");
                 var parent = ParticleSamples.Create("FieldParentExplosion");
                 GraphValidator.ValidateDocument(parent);
                 var parentTable = WorldFieldTable.Extract(parent);
