@@ -38,7 +38,7 @@
       "CpuSharedChandelier": { "shared": "SM_Chandelier/Candles", "chandeliers": [[-1.5, 0, 0], [0, 0.6, 0], [1.5, 0, 0]], "note": "needs a scene: chandeliers with candles (points by the script)" },
       "DirectSharedChains": { "shared": "SM_Chandelier/Chain", "chandeliers": [[-1.5, 0, 0], [0, 0.6, 0], [1.5, 0, 0]], "note": "needs a scene: chandeliers with chains (points by the script)" } } },
     { "name": "Field", "samples": {
-      "FieldExplosion": {}, "FieldNoiseSphere": {}, "FieldParentExplosion": {}, "FieldParticleVortex": {},
+      "FieldExplosion": {}, "FieldNoiseSphere": {}, "FieldParentExplosion": { "times": [0.05, 0.2, 0.5, 1.5] }, "FieldParticleVortex": {},
       "FieldPlasmaBall": { "source": { "tag": "Libera.Hand", "radius": 0.2, "from": [-1.6, 0.8, 0], "to": [1.6, 0.8, 0] }, "note": "a hand passes by (Field Source by the script)" },
       "FieldActorSwarm": { "source": { "tag": "Libera.Player", "radius": 0.4, "from": [-4, 0, 0], "to": [4, 0, 0] }, "note": "a player passes through (Field Source by the script)" },
       "FieldSmokeSwirl": {}, "FieldVortexPuff": {}, "FieldFluidCarry": {}, "CpuDriftHome": {} } },

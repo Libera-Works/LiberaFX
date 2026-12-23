@@ -50,25 +50,25 @@ public static partial class ParticleSamples
         var root = new Builder();
         var start = root.Add("OnStart", "Explode once");
         var blast = root.AddChild("CpuParticle", "Blast", Drifting("Shock", "In a 0.4 m ball", [.4, .4, .4], [0, 0, 0],
-                [1, .6, .25, 1], 1.6, .09, .985, glowFromCapture: false),
+                [1, 1, 1, 1], 1.6, .2, .985, glowFromCapture: false, stretch: .12),
             ("capacity", "int", 1024), ("burst", "int", 600), ("rate", "float", 0d));
-        Material(root, blast);
+        Material(root, blast, FireMaterial(root, "Blast streak", GlowingLineMaterial.Create([1, .4f, .06f], sprite: true)));
         var child = new Builder();
         var debris = child.AddChild("CpuParticle", "Debris", Drifting(ParentExplosionWake, "On a 3 m disc", [3, .2, 3], [0, 0, 0],
-                [.7, .65, .6, .9], 8, .06, .93, glowFromCapture: false),
-            ("capacity", "int", 1024), ("burst", "int", 800), ("rate", "float", 0d));
-        Material(child, debris);
+                [.62, .5, .4, .55], 7, .5, .93, glowFromCapture: false),
+            ("capacity", "int", 1024), ("burst", "int", 500), ("rate", "float", 0d));
+        Material(child, debris, FireMaterial(child, "Dust", TornSmokeMaterial));
         child.Add("LifeTime", "Debris duration", ("seconds", "float", 8d));
         var group = root.AddChild("SpawnableGroup", "Debris group", child.Graph);
         root.Wire(start, group, "spawn", "then");
         root.Comment("FieldParentExplosion · Local Particle Field read by a child Spawnable Group\n" +
             "Shock (a Primitive Field, 0.15 s) throws the root's Blast sparks out. Wake is a Particle Field of the Blast's velocity in the root's Local Field graph " +
-            "(a 12 × 4 × 12 m box of 0.5 m cells). The Debris in the Spawnable Group reads Wake — a child sees its parent's Local Fields — so the ring of debris " +
+            "(a 12 × 4 × 12 m box of 0.5 m cells). The Debris in the Spawnable Group reads Wake — a child sees its parent's Local Fields — so the ring of dust " +
             "is swept outward where the sparks fly past, and stays where they do not. Wake is not tagged and reaches no other effect.\n" +
             "Preview: 60 FPS, frames 0–300.\n" +
             "Shock（0.15 秒の Primitive Field）がルートの Blast の火の粉を外へ飛ばします。Wake はルートの Local Field グラフにある、Blast の速度の Particle Field です" +
             "（12 × 4 × 12 m の箱、0.5 m のセル）。Spawnable Group の Debris は Wake を読みます（子は親の Local Field を読めます）。火の粉が通ったところだけ、" +
-            "がれきの輪が外へ押し流されます。Wake にタグは無く、ほかのエフェクトには届きません。");
+            "土ぼこりの輪が外へ押し流されます。Wake にタグは無く、ほかのエフェクトには届きません。");
         var graph = GraphLayers.EnsureLocalField(root.Graph, out var local);
         var fields = new Builder();
         fields.Add("WorldFieldPublishAttractor", "Shock", ("fieldName", "string", "Shock"), ("radius", "float", 2d),
@@ -76,7 +76,7 @@ public static partial class ParticleSamples
             ("duration", "float", .15));
         fields.Add("WorldFieldGather", ParentExplosionWake, ("fieldName", "string", ParentExplosionWake), ("system", "string", "Blast"),
             ("channel", GatherEnum, 1), ("extent", "vector3", new double[] { 6, 2, 6 }), ("cell", "float", .5), ("fullDensity", "float", 2d),
-            ("strength", "float", 3d));
+            ("strength", "float", 14d));
         return WithChild(graph, local.Id, fields.Graph);
     }
 }
