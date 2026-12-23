@@ -23,6 +23,7 @@ Native tests are registered per feature in Core/tests/cmake/<feature>.cmake. Thi
 - a Godot smoke plays a package that its files in smokes.json do not list (#410);
 - a run (here of made-up suites) forgets a suite, a step's checks or the failed tests' names, or passes when nothing ran (#305)."""
 import contextlib
+import copy
 import io
 import json
 import os
@@ -387,6 +388,23 @@ def every_generator() -> None:
             check('generated-code' in selection(made_up).selected, f'{made_up} does not select generated-code, but {script} --check reads it.')
 
 
+def narrowed_files() -> None:
+    """--check refuses a feature that owns a file of ownership.everything without a written reason: only the feature's tests ran
+    for it then, and nobody noticed."""
+    def lines(file: str, **more) -> list[str]:
+        changed = copy.copy(graph)
+        changed.features = {**graph.features, 'bake': {**graph.features['bake'], **more}}
+        changed.paths = {**graph.paths, 'bake': test_selection.Globs([*graph.features['bake']['paths'], file])}
+        return test_selection.check_ownership(paths.REPOSITORY, changed)[1]
+    shared = 'Core/include/liberafx/CustomNodes.h'
+    for glob in (shared, 'Core/include/liberafx/Custom*.h'):
+        found = lines(glob)
+        check(f'  {shared}: owned by bake' in found and found[-1].startswith('  '), f'--check does not refuse {glob} in a feature: {found}')
+    check(f'  {shared}: owned by bake' in lines(shared, narrows={shared: ' '}), 'An empty reason is enough for --check.')
+    check(lines(shared, narrows={shared: 'its tests are enough'})[-1].startswith('OK'), '--check refuses a file with a written reason.')
+    check(f'  {shared}: bake gives a reason, but does not take it out' in lines('Core/none.h', narrows={shared: 'old'}), '--check keeps an old reason.')
+
+
 def system_scripts() -> None:
     """#315: --check refuses a tracked script for one system, wherever it is."""
     real = test_selection.git_paths
@@ -543,6 +561,7 @@ def main() -> int:
     switch_blocks()
     generated_code()
     every_generator()
+    narrowed_files()
     system_scripts()
     smoke_packages()
     with tempfile.TemporaryDirectory(prefix='liberafx-selection-') as scratch:

@@ -156,6 +156,15 @@ class FeatureGraph:
         return via
 
 
+def narrowed_files(graph: FeatureGraph, tracked: list[str]) -> list[str]:
+    """The files of ownership.everything that a feature owns too, one line for each entry: _select_tests asks for owners first,
+    so such a file runs the tests of its owners only. "narrows": {"<file>": "<why>"} in the feature says that it is meant."""
+    given = {(name, path): why for name, feature in graph.features.items() for path, why in (feature.get('narrows') or {}).items()}
+    found = [(name, path) for path in tracked if graph.everything.match(path) for name in graph.owners(path)]
+    return [f'{path}: owned by {name}' for name, path in found if not given.get((name, path), '').strip()] + \
+        [f'{path}: {name} gives a reason, but does not take it out' for name, path in given if (name, path) not in found]
+
+
 def check_ownership(repository: Path, graph: FeatureGraph) -> tuple[bool, list[str]]:
     """--check: every engine test and every file of the required areas belongs to a feature, and every script is Python. Returns
     the lines to print."""
@@ -184,11 +193,15 @@ def check_ownership(repository: Path, graph: FeatureGraph) -> tuple[bool, list[s
     if orphans:
         lines += [f'FAIL: {len(orphans)} file(s) belong to no feature in Tools/test-features.json; add them to a feature '
                        '(or a translation prefix):', *(f'  {path}' for path in orphans)]
+    if narrowed := narrowed_files(graph, tracked):
+        lines += [f'FAIL: {len(narrowed)} time(s) a feature in Tools/test-features.json takes a file out of the ones that run every test '
+                  '(ownership.everything): an owner\'s tests run instead of all. Leave the file out of the feature, or give the reason '
+                  'in the feature\'s "narrows":', *(f'  {line}' for line in narrowed)]
     scripts = [path for path in tracked if SYSTEM_SCRIPT.fullmatch(Path(path).suffix)]
     if scripts:
         lines += [f'FAIL: {len(scripts)} script(s) run on one system only (.agents/skills/liberafx-local-test-suites, "Scripts are Python"):',
                   *(f'  {path} {SYSTEM_SCRIPT_NOTE}' for path in scripts)]
-    if unlisted or orphans or scripts:
+    if unlisted or orphans or narrowed or scripts:
         return False, lines
     return True, [*lines, 'OK: every file in the required areas belongs to a feature, and every script is Python.']
 
