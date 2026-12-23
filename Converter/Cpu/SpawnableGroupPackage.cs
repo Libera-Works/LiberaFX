@@ -214,7 +214,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         // #121: every node is usable where it sits (node places); the error names the node.
         NodeAvailability.RequireUsable(graph);
         graph = Services.Gpu.GpuKernelGroups.Expand(graph); // #360, the Graph Groups in the kernels of GPU Particles
-        graph = FixedChoiceLowering.Lower(graph); // #360, while a number in the graph is still a number
+        // #360, while a number in the graph is still a number. The own values of each use go in now: later steps replace or move their nodes.
+        graph = GroupExposedItems.Materialize(FixedChoiceLowering.Lower(graph));
         graph = VariableLowering.Lower(graph); // #359, with the check of every variable of the document
         graph = ParticleAttributeLowering.Lower(graph); // #359, custom attributes of CPU particles from names to places
         // #290: global cards take the project's list and become one port per id. #369: cards inside groups and Effect nodes

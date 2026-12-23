@@ -25,6 +25,7 @@ internal static partial class EmitShapeTests
             VerifyTables(native);
             VerifyFixtures(native);
             VerifyInside(native);
+            VerifyOwnValue(native);
         }
         VerifyPlaced(PreviewNativeLibrary.ResolveLibraryPath());
         VerifyGpu();
@@ -148,6 +149,23 @@ internal static partial class EmitShapeTests
     }
 
     private static int Sets(GraphSnapshot scene) => PointSetTable.Extract(EmitShapeLowering.Lower(scene)).Sets.Count;
+
+    // A use of a Graph Group that gives an exposed setting of the node a value of its own.
+    private static void VerifyOwnValue(Native native)
+    {
+        var (from, place, normal) = (FromShape("Ball", "inside"), Node("GroupOutputVector3"), Node("GroupOutputVector3"));
+        var item = new GroupExposedItem(Guid.NewGuid(), "Offset", "", "", 0, "parameter", [new(from.Id, "offset")]);
+        double[] offset = [0, 0, 10];
+        var group = Node("GraphGroup") with
+        {
+            ChildGraph = new GraphSnapshot([from, place, normal], [new(from.Id, place.Id, null, "position"), new(from.Id, normal.Id, null, "normal")]) { ExposedItems = [item] },
+            GroupOverrides = [new(item.Id, [new(JsonSerializer.SerializeToElement(offset))])]
+        };
+        var ball = Shape("Sphere", "Ball", ShapeCards.Recipe("Sphere"));
+        var expected = native.Particles(Scene([ball], FromShape("Ball", "inside", offset)));
+        var actual = native.Particles(Scene([ball], group, GroupBoundarySchema.OutputPortId(place.Id), GroupBoundarySchema.OutputPortId(normal.Id)));
+        Require(expected.Length > 100 && expected.SequenceEqual(actual), "A group's own Offset places the particles as the same Offset on the node does.");
+    }
 
     // ---- formulas
 

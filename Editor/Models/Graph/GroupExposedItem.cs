@@ -114,17 +114,24 @@ public static class GroupExposedItems
             .Parameters.FirstOrDefault(parameter => parameter.Id == target.ParameterId)?.Type;
     }
 
-    public static GraphSnapshot Materialize(GraphSnapshot graph)
+    /// <param name="only">With it, only the values that go to such a node are put in; the others stay values of the use.</param>
+    public static GraphSnapshot Materialize(GraphSnapshot graph, Func<GraphNodeSnapshot, bool>? only = null)
     {
         var nodes = graph.Nodes.Select(node =>
         {
             if (node.ChildGraph is not { } child) return node;
             Validate(child.ExposedItems);
             ValidateOverrides(node.GroupOverrides);
+            var kept = new List<GroupInstanceValue>();
             foreach (var value in node.GroupOverrides ?? [])
             {
                 var item = child.ExposedItems?.SingleOrDefault(candidate => candidate.Id == value.ItemId)
                     ?? throw new InvalidDataException($"Group '{node.Name}' has an instance value for a missing exposed item {value.ItemId}.");
+                if (only is not null && !child.Nodes.Any(inner => only(inner) && item.Targets.Any(target => target.NodeId == inner.Id)))
+                {
+                    kept.Add(value);
+                    continue;
+                }
                 if (item.Targets.Count != value.Components.Count)
                     throw new InvalidDataException($"Group exposed item '{item.Name}' has incompatible instance values.");
                 var children = child.Nodes.ToArray();
@@ -166,7 +173,7 @@ public static class GroupExposedItems
                 child = child with { Connections = child.Connections.Where(edge => !item.Targets.Any(target => target.NodeId == edge.TargetNodeId &&
                     target.ParameterId == edge.TargetPortId && GroupBoundarySchema.IsInput(children.Single(node => node.Id == target.NodeId).Kind))).ToArray() };
             }
-            return node with { ChildGraph = Materialize(child), GroupOverrides = null };
+            return node with { ChildGraph = Materialize(child, only), GroupOverrides = kept.Count == 0 ? null : kept };
         }).ToArray();
         return graph with { Nodes = nodes };
     }

@@ -20,6 +20,7 @@ internal static class InnerGameIoTests
         SignalOutputs();
         Nested();
         EffectNodes();
+        OwnValues();
         InstanceMatrices();
         Places();
         PlaysInputs();
@@ -215,6 +216,26 @@ internal static class InnerGameIoTests
             GlobalGameIo.ResetCurrent();
             Directory.Delete(folder, true);
         }
+    }
+
+    // A value that one use of a group gives to a card in it goes with the card.
+    private static void OwnValues()
+    {
+        var (card, number) = (Node("OutputProperty", ("name", "Power"), ("valueType", 0)), Node("Float"));
+        GroupExposedItem Exposed(GraphNodeSnapshot node, string parameter) => new(Guid.NewGuid(), parameter, "", "", 0, "parameter", [new(node.Id, parameter)]);
+        var (name, value) = (Exposed(card, "name"), Exposed(number, "value"));
+        GraphNodeSnapshot Use(string kind, string own) => Node(kind) with
+        {
+            ChildGraph = new GraphSnapshot([card, number], [new(number.Id, card.Id, "value")]) { ExposedItems = [name, value] },
+            GroupOverrides = [new(name.Id, [new(JsonSerializer.SerializeToElement(own))]), new(value.Id, [new(JsonSerializer.SerializeToElement(5d))])]
+        };
+        foreach (var kind in new[] { "GraphGroup", "SpawnableGroup" })
+            Require(Names(Compile(new([Use(kind, "Might")], []))) == "Might", $"a use of a {kind} gives a card its own name");
+        VfxProgram.Compile(new([Use("GraphGroup", "Might")], [])); // a program without a package
+        var copy = EffectNodeAssets.ToTemplate(new([Use("GraphGroup", "Might")], []), Guid.NewGuid(), "own");
+        Require(copy.Nodes.Any(node => node.Kind.Value == "SpawnOutputFloat" && node.Name == "Might"), "the pin of an Effect node has the use's name");
+        Require(copy.Nodes.Single(node => node.Kind == GraphNodeKind.GraphGroup).GroupOverrides is [{ } kept] && kept.ItemId == value.Id, "the other values stay values of the use, as a linked group needs them");
+        Require(Names(Compile(new([Node("SpawnableGroup") with { ChildGraph = copy }], []))).Length == 0, "the copy compiles");
     }
 
     // The instances' own nodes take and give a Matrix as well: its four rows are one port.

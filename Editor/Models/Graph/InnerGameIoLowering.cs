@@ -51,7 +51,8 @@ public static class InnerGameIoLowering
         Lift(graph, node => IsCard(node.Kind) && node.Kind.Value != "CurrentCamera" && !GlobalGameIoCard.IsGlobal(node));
 
     private static GraphSnapshot Lift(GraphSnapshot graph, Func<GraphNodeSnapshot, bool> takes) =>
-        Needs(graph, takes) ? Level(graph, takes, isRoot: true) : graph;
+        // A value that a use of the group gives the card goes with it: the group does not have the card afterwards.
+        Needs(graph, takes) ? Level(GroupExposedItems.Materialize(graph, takes), takes, isRoot: true) : graph;
 
     private static bool Needs(GraphSnapshot graph, Func<GraphNodeSnapshot, bool> takes) =>
         graph.Nodes.Any(node => IsPlace(node.Kind) && node.ChildGraph is { } child && (child.Nodes.Any(takes) || Needs(child, takes)));

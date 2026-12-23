@@ -15,7 +15,7 @@ public sealed partial class VfxProgram
         // #270: the effect's F-Curve table defaults while its programs compile (a child scope keeps its root's).
         using var curveLut = CurveLutSettings.Use(graph.CurveLut ?? CurveLutSettings.Current);
         graph = PreviewMotionGraph.Strip(graph); // #187: it moves the preview and is no part of the effect
-        graph = FixedChoiceLowering.Lower(graph);
+        graph = GroupExposedItems.Materialize(FixedChoiceLowering.Lower(graph)); // the values of each use, while their nodes are there
         graph = RibbonRendererCompiler.BindDrawMatrices(DirectDrawSchema.Lower(GraphLayers.StripLayers(TopologyLayer.Lower(OwnerMatrixLowering.Lower(CameraFollowLowering.Lower(InnerGameIoLowering.Lift(graph)))))));
         ValidateForCompilation(graph);
         graph = RerouteLowering.Lower(graph);
@@ -76,7 +76,7 @@ public sealed partial class VfxProgram
     {
         // #270: the effect's F-Curve table defaults while its programs compile (a child scope keeps its root's).
         using var curveLut = CurveLutSettings.Use(graph.CurveLut ?? CurveLutSettings.Current);
-        graph = VariableLowering.Lower(graph); // done before for a package
+        graph = VariableLowering.Lower(GroupExposedItems.Materialize(graph)); // done before for a package
         graph = CameraFollowLowering.Lower(EngineTextureWiring.Apply(InnerGameIoLowering.Lift(graph)));
         graph = RibbonRendererCompiler.BindDrawMatrices(DirectDrawSchema.Lower(OwnerMatrixLowering.Lower(graph)));
         ValidateForCompilation(graph);
