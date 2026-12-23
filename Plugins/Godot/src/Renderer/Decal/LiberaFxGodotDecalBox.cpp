@@ -51,4 +51,9 @@ void place(godot::RenderingServer& server, const godot::RID& decal, const godot:
     server.instance_set_transform(instance, godot::Transform3D(basis, box.origin));
 }
 
+void setColor(godot::RenderingServer& server, const godot::RID& decal, const godot::Color& light, const godot::Color& tint)
+{
+    server.decal_set_modulate(decal, (light * tint.srgb_to_linear()).linear_to_srgb());
+}
+
 } // namespace liberafx::godot_adapter::decal_box

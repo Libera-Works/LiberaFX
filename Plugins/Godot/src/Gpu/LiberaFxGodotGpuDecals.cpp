@@ -175,8 +175,8 @@ void placeRows(Emitter& emitter, Node3D& root, GpuDecalState& state)
             state.sizes.emplace_back();
         }
         const auto placed = rootTransform * Transform3D(basis, center);
-        server->decal_set_modulate(state.decals[shown],
-            Color(values[slots[5]], values[slots[5] + 1], values[slots[5] + 2], values[slots[5] + 3]) * state.tint);
+        decal_box::setColor(*server, state.decals[shown],
+            Color(values[slots[5]], values[slots[5] + 1], values[slots[5] + 2], values[slots[5] + 3]), state.tint);
         server->instance_set_scenario(state.instances[shown], scenario);
         decal_box::place(*server, state.decals[shown], state.instances[shown], state.sizes[shown], placed);
         applyLayers(state.instances[shown], emitter, state);

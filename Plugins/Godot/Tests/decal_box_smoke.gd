@@ -8,9 +8,12 @@ extends SceneTree
 # - x = 4: the same box, as far under the ground, with an Engine Material whose picture has another colour at each corner: every sample shows the
 #   picture's colour there. (Effect +z is Godot's -Z, so the box's matrix is a mirrored one.)
 # - gpu-decal.lfxp: 16 GPU decals of 1 x 0.5 x 1 m in a row: edge like middle.
-# Fixtures: LiberaFx.Tests --visual-check-fixtures and --point-set-fixtures. Needs a RenderingDevice.
+# #431: the colour of an effect is linear light, and Godot takes a decal's colour as sRGB values in every renderer: the screen shows the
+# light, in the albedo and in the emission, times the colour of the Engine Material.
+# Fixtures: LiberaFx.Tests --visual-check-fixtures and --point-set-fixtures. Compatibility leaves the GPU decals out.
 const MATERIAL := "/Game/LiberaTests/DecalBox.DecalBox"
-const RED := Color(1, 0.1, 0.1)
+const RED := Color(1, 0.1, 0.1) # linear light, the Color of the decal without a material
+const TINT := Color(0.9, 0.5, 0.25) # sRGB values, the albedo colour of a material
 var failures := 0
 var camera: Camera3D
 
@@ -51,20 +54,23 @@ func run() -> void:
 		root.add_child(ground)
 
 	await boxes()
-	await gpu_row()
+	await tinted(false)
+	await tinted(true)
+	if RenderingServer.get_rendering_device() != null:
+		await gpu_row()
 	if failures == 0:
 		print("PASS: decals fill their boxes")
 	quit(1 if failures > 0 else 0)
 
 
-func play(file: String) -> Variant:
+func play(file: String, bound: Material = null) -> Variant:
 	var effect: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(effect)
 	var bytes := FileAccess.get_file_as_bytes("res://" + file)
 	if file.begins_with("gpu"):
 		bytes[28] = 0 # Root GPU particles need a manually ended root
 	else:
-		check(effect.set_material_binding(MATERIAL, material()) == 0, file + ": the material binds")
+		check(effect.set_material_binding(MATERIAL, bound if bound else material()) == 0, file + ": the material binds")
 	check(effect._play_package(bytes) == 0, "%s plays: %s" % [file, effect.get_gpu_error()])
 	return effect
 
@@ -115,7 +121,7 @@ func boxes() -> void:
 				if skinned and (absf(u - 0.25) < 0.02 or absf(v - 0.25) < 0.02):
 					continue # the mark's own edge
 				var point := middle + turn * Vector3((u - 0.5) * 6 * 0.99, 0, (0.5 - v) * 3 * 0.98)
-				var error := off(at_pixel(image, point), picture_color(u, v) if skinned else RED)
+				var error := off(at_pixel(image, point), picture_color(u, v) if skinned else RED.linear_to_srgb())
 				worst = maxf(worst, error)
 				all += 1
 				if error > 0.05:
@@ -124,6 +130,30 @@ func boxes() -> void:
 		print("OBS: %s: %d of %d samples have another colour, worst by %.2f; the middle is %s" % [label, wrong, all, worst, at_pixel(image, middle)])
 		check(wrong == 0, "%s: the box is filled (%d of %d samples are not)" % [label, wrong, all])
 	effect.free()
+
+
+# The box with a material whose picture is grey and whose colour is TINT; the picture is its albedo or, over a black one, its emission.
+func tinted(emission: bool) -> void:
+	var grey := Color(0.5, 0.5, 0.5)
+	var bound := StandardMaterial3D.new()
+	bound.albedo_color = TINT
+	bound.albedo_texture = filled(Color.BLACK if emission else grey)
+	if emission:
+		bound.emission_enabled = true
+		bound.emission_texture = filled(grey)
+	var effect: Variant = play("decal-box.lfxp", bound)
+	var label := "emission" if emission else "albedo"
+	var shown := at_pixel(await shot("tinted-" + label), Vector3(4, 0, 0))
+	var wanted := (grey.srgb_to_linear() * TINT.srgb_to_linear()).linear_to_srgb()
+	print("OBS: the material's %s shows %s, wanted %s" % [label, shown, wanted])
+	check(off(shown, wanted) < 0.02, "the material's %s shows %s, not %s" % [label, shown, wanted])
+	effect.free()
+
+
+func filled(color: Color) -> ImageTexture:
+	var image := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
+	image.fill(color)
+	return ImageTexture.create_from_image(image)
 
 
 func gpu_row() -> void:
@@ -151,6 +181,11 @@ func gpu_row() -> void:
 					if off(at_pixel(image, middle + Vector3(x, 0, z)), inside) > 0.03:
 						wrong += 1
 		print("OBS: GPU row: %d of %d samples differ from the middle, %d dark" % [wrong, all, dark])
+		# Two boxes lie over each other everywhere, with an opacity of 0.8 each.
+		var light := (Color(0.2, 0.05, 0.02) * 0.96).linear_to_srgb()
+		var shown := at_pixel(image, rows["positions"][8] + Vector3(0.05, 0, 0))
+		print("OBS: GPU row shows %s, wanted %s" % [shown, light])
+		check(off(shown, light) < 0.02, "the GPU decals show %s, not %s" % [shown, light])
 		check(wrong == 0 and dark == 0, "GPU decals fill their boxes (%d of %d samples do not, %d dark)" % [wrong, all, dark])
 	effect.free()
 

@@ -204,7 +204,7 @@ auto PackageRenderRenderer::placeCpuDecals(SpawnableHost& host, const CpuParticl
         if (!std::isfinite(determinant) || std::abs(determinant) < 1e-12 || !center.is_finite()) continue;
         const auto& decal = renderable.decals[shown];
         const auto& instance = renderable.decalInstances[shown];
-        server->decal_set_modulate(decal.get(), color * renderable.decalTint);
+        decal_box::setColor(*server, decal.get(), color, renderable.decalTint);
         server->instance_set_scenario(instance.get(), scenario);
         decal_box::place(*server, decal.get(), instance.get(), renderable.decalSizes[shown],
             placement.instance * godot::Transform3D(basis, center));

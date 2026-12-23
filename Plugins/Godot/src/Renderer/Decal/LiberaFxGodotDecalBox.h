@@ -1,8 +1,9 @@
-// What the CPU and the GPU Decal Renderer share in Godot: where a decal's size goes, and the look without a material.
+// What the CPU and the GPU Decal Renderer share in Godot: where a decal's size goes, its colour, and the look without a material.
 #pragma once
 
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
+#include <godot_cpp/variant/color.hpp>
 #include <godot_cpp/variant/transform3d.hpp>
 
 namespace liberafx::godot_adapter::decal_box {
@@ -21,5 +22,9 @@ void release();
 // only moves or turns sets no size.
 void place(godot::RenderingServer& server, const godot::RID& decal, const godot::RID& instance, godot::Vector3& size,
     const godot::Transform3D& box);
+
+// light: the colour from the effect, linear. tint: the albedo colour of the Engine Material, sRGB values as Godot keeps them.
+// Every renderer of Godot takes a decal's modulate as sRGB values, for the albedo and the emission: the one place that converts.
+void setColor(godot::RenderingServer& server, const godot::RID& decal, const godot::Color& light, const godot::Color& tint);
 
 } // namespace liberafx::godot_adapter::decal_box

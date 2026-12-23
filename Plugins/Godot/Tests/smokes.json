@@ -2842,7 +2842,7 @@
       "timeoutSeconds": 180
     },
     "decal_box_smoke": {
-      "$comment": "#282: a decal fills its whole box (large, turned, mirrored; with and without a material; CPU and GPU): no missing screen tiles on Forward+ and no fade towards the edge.",
+      "$comment": "#282: a decal fills its whole box (large, turned, mirrored; with and without a material; CPU and GPU): no missing screen tiles on Forward+ and no fade towards the edge. #431: the colours are the linear light of the effect in every renderer.",
       "files": [
         {
           "from": "visual-check/decal-box.lfxp",
@@ -2856,7 +2856,8 @@
       "repoFiles": [],
       "renderers": [
         "mobile",
-        "forward_plus"
+        "forward_plus",
+        "gl_compatibility"
       ],
       "window": true,
       "env": {},
