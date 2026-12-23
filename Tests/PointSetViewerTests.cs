@@ -14,7 +14,7 @@ internal static class PointSetViewerTests
 {
     public static void Run()
     {
-        var root = ParticleSamples.Create("CpuMeshSurface");
+        var root = LiberaFx.Tests.MeshSurfaceFixture.Create();
         var graph = GraphLayers.Find(root, GraphLayer.Attribute)!.ChildGraph!;
         var output = graph.Nodes.Single(node => node.Kind.Value == "PointSetOutput");
         var model = PointSetViewerWindow.SourceModel(graph, output.Id) ?? throw new InvalidOperationException("The sample's Point Set needs its model.");
@@ -83,7 +83,7 @@ internal static class PointSetViewerTests
     // a drag in 3D, add and delete) written back as the node's knots, one undoable parameter change each.
     private static void Curve()
     {
-        var root = PointSetGpuTests.Spline(ParticleSamples.Create("CpuMeshSurface"), PointSetGpuTests.CircleKnots, closed: true);
+        var root = PointSetGpuTests.Spline(LiberaFx.Tests.MeshSurfaceFixture.Create(), PointSetGpuTests.CircleKnots, closed: true);
         var graph = GraphLayers.Find(root, GraphLayer.Attribute)!.ChildGraph!;
         var output = graph.Nodes.Single(node => node.Kind.Value == "PointSetOutput");
         var spline = PointSetViewerWindow.SourceModel(graph, output.Id) ?? throw new InvalidOperationException("The spline feeds the output.");
@@ -215,7 +215,7 @@ internal static class PointSetViewerTests
         EngineMeshPreviews.Store(preview);
         try
         {
-            var root = LiberaFx.Tests.PointSetGpuTests.EngineMesh(ParticleSamples.Create("CpuMeshSurface"));
+            var root = LiberaFx.Tests.PointSetGpuTests.EngineMesh(LiberaFx.Tests.MeshSurfaceFixture.Create());
             var layer = GraphLayers.Find(root, GraphLayer.Attribute)!;
             var graph = layer.ChildGraph!;
             var mesh = graph.Nodes.Single(node => node.Kind.Value == LiberaFx.Converter.Cpu.PointSetTable.EngineMeshKind);

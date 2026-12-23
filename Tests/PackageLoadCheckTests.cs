@@ -16,7 +16,7 @@ internal static class PackageLoadCheckTests
 {
     public static void Run()
     {
-        var graph = ParticleSamples.Create("CpuMeshSurface") with { TargetEngines = ["Godot"] };
+        var graph = LiberaFx.Tests.MeshSurfaceFixture.Create() with { TargetEngines = ["Godot"] };
         var bytes = EnginePackageExport.Compile(graph, "Surface").Single().Bytes;
         Require(PackageLoadCheck.Load(bytes) == 0, "Core loads an exported package.");
         var broken = bytes[..(bytes.Length / 2)];

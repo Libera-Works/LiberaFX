@@ -55,7 +55,7 @@ internal static partial class WorldFieldTests
     // CpuMeshSurface's Point Set and `groups` groups that start with the effect.
     private static GraphSnapshot PointSetPublisher(bool tagged, string? content, int groups)
     {
-        var sample = ParticleSamples.Create("CpuMeshSurface");
+        var sample = LiberaFx.Tests.MeshSurfaceFixture.Create();
         var graph = sample with
         {
             Nodes = [.. sample.Nodes.Select(node => node.Kind != GraphLayers.AttributeKind ? node : node with

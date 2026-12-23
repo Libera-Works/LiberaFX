@@ -52,7 +52,7 @@ internal static class ModelInPlanTests
     internal static GraphSnapshot Effect(GraphNodeSnapshot model, params (string Name, GraphNodeSnapshot Source)[] sets)
     {
         var petals = ParticleSamples.Create(ParticleSamples.PetalsName);
-        var layer = GraphLayers.Find(ParticleSamples.Create("CpuMeshSurface"), GraphLayer.Attribute)!;
+        var layer = GraphLayers.Find(LiberaFx.Tests.MeshSurfaceFixture.Create(), GraphLayer.Attribute)!;
         var outputs = sets.Select(set => Node(PointSetTable.OutputKind, set.Name, Text("name", set.Name))).ToArray();
         layer = layer with
         {
@@ -79,7 +79,7 @@ internal static class ModelInPlanTests
 
     private static void WriteEngineFixture(string directory, string file, params GraphNodeSnapshot[] steps)
     {
-        var graph = PointSetGpuTests.EngineMesh(ParticleSamples.Create("CpuMeshSurface"));
+        var graph = PointSetGpuTests.EngineMesh(LiberaFx.Tests.MeshSurfaceFixture.Create());
         var layer = GraphLayers.Find(graph, GraphLayer.Attribute)!;
         var child = layer.ChildGraph!;
         var mesh = child.Nodes.Single(node => node.Kind.Value == PointSetTable.EngineMeshKind);

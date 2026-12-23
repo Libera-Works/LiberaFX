@@ -102,7 +102,9 @@ public static partial class ParticleSamples
         {
             // The fountain rises 3 m and is back at the start's height after 1.57 s, when it has faded.
             if (name == "CpuFountain") root.System(true, 0, 300, 1.6, [.35, 1.1, 2.4, 1], size: .2, rise: 7.4, spread: 1.6, spreadUp: .8);
-            else root.System(false, 256, 0, 3, [0.2, 0.65, 1, 1], pointSet: name == "CpuMeshSurface" ? MeshSurfacePointSet : null);
+            // So many that one sees the surface: they stay near it and lift off slowly.
+            else if (name == "CpuMeshSurface") root.System(false, 0, 1300, 2.6, [.3, .95, 1.6, 1], pointSet: MeshSurfacePointSet, size: .045, outward: .12, fall: 0);
+            else root.System(false, 256, 0, 3, [0.2, 0.65, 1, 1]);
             if (name == "CpuMeshSurface")
             {
                 // The Attribute Graph: a procedural sphere named as a Point Set, which the particles emit from.
@@ -579,7 +581,7 @@ public static partial class ParticleSamples
         public (Guid Node, Guid? PositionInput) System(bool fountain, int burst, double rate, double life,
             double[] color, bool launch = false, bool externalPosition = false, string? pointSet = null,
             string? name = null, string? worldFieldRead = null, double size = .14, string pointSetDomain = "surface", double pointSetDuration = 1,
-            bool colorFromPointSet = false, double rise = 5, double spread = .7, double spreadUp = 0)
+            bool colorFromPointSet = false, double rise = 5, double spread = .7, double spreadUp = 0, double outward = 3, double fall = -1.5)
         {
             var spawn = new Builder();
             var entry = spawn.Add("CpuParticleStageEvent", "Spawn");
@@ -625,7 +627,7 @@ public static partial class ParticleSamples
             {
                 var normalized = spawn.Add("NormalizeVector3", "Sphere direction");
                 spawn.Wire(pointSet is not null ? attributes : random, normalized, "a", pointSet is not null ? "Normal" : "value");
-                direction = spawn.Add("MultiplyVector3", "Outward speed", ("b", "vector3", new double[] { 3, 3, 3 }));
+                direction = spawn.Add("MultiplyVector3", "Outward speed", ("b", "vector3", new[] { outward, outward, outward }));
                 spawn.Wire(normalized, direction, "a", "value");
             }
             spawn.Wire(direction, spawnOut, "velocity");
@@ -645,7 +647,7 @@ public static partial class ParticleSamples
             var tick = update.Add("CpuParticleStageEvent", "Update");
             var attrsIn = update.Add("CpuParticleAttributesInput", "Particle attributes");
             var motion = update.Add("CpuParticleIntegrateMotion", "Velocity + gravity", ("acceleration", "vector3",
-                new double[] { 0, launch ? -3 : fountain ? -9.81 : -1.5, 0 }));
+                new double[] { 0, launch ? -3 : fountain ? -9.81 : fall, 0 }));
             update.Wire(attrsIn, motion, "position", "position");
             update.Wire(attrsIn, motion, "velocity", "velocity");
             update.Wire(attrsIn, motion, "delta", "stepDelta");

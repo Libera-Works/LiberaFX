@@ -11,7 +11,7 @@ internal static class ParticleBenchmarkFixtures
         if (!Path.IsPathFullyQualified(directory) || Directory.Exists(directory))
             throw new ArgumentException("Use an absolute new isolated benchmark fixture directory.");
         Directory.CreateDirectory(directory);
-        var meshGraph = ParticleSamples.Create("CpuMeshSurface");
+        var meshGraph = LiberaFx.Tests.MeshSurfaceFixture.Create();
         File.WriteAllBytes(Path.Combine(directory, "CpuMesh-static.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(meshGraph)));
         var animatedMesh = meshGraph with { Nodes = meshGraph.Nodes.Select(node =>

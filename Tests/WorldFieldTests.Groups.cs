@@ -87,7 +87,7 @@ internal static partial class WorldFieldTests
 
     private static void TaggedPointSetIsFound()
     {
-        var sample = ParticleSamples.Create("CpuMeshSurface");
+        var sample = LiberaFx.Tests.MeshSurfaceFixture.Create();
         var layer = sample.Nodes.Single(node => node.Kind == GraphLayers.AttributeKind);
         var tagged = layer.ChildGraph! with
         {

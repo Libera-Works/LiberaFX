@@ -19,7 +19,7 @@ internal static class PointSetEngineMeshTip
 
     public static GraphSnapshot Graph()
     {
-        var graph = PointSetGpuTests.EngineMesh(ParticleSamples.Create("CpuMeshSurface"), ConeIdentity);
+        var graph = PointSetGpuTests.EngineMesh(LiberaFx.Tests.MeshSurfaceFixture.Create(), ConeIdentity);
         graph = PointSetCompilationTests.Weighted(graph, "Position", "y", TipHeight, TipHeight);
         return Still(graph, "vertex");
     }

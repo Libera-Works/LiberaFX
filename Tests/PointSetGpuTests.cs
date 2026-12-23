@@ -363,7 +363,7 @@ internal static partial class PointSetGpuTests
         var gpuMesh = EngineMesh(graph);
         File.WriteAllBytes(Path.Combine(directory, "gpu-engine-mesh.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(gpuMesh)));
-        var cpuMesh = EngineMesh(ParticleSamples.Create("CpuMeshSurface"));
+        var cpuMesh = EngineMesh(LiberaFx.Tests.MeshSurfaceFixture.Create());
         File.WriteAllBytes(Path.Combine(directory, "engine-mesh.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(cpuMesh)));
         File.WriteAllText(Path.Combine(directory, "engine-mesh.system.txt"),
@@ -527,7 +527,7 @@ internal static partial class PointSetGpuTests
     // The CpuMeshSurface Attribute Graph (Sphere) and one GPU particle that spawns on it.
     internal static GraphSnapshot Graph(string? spawnSource = null, Guid? nodeId = null, uint particles = 64)
     {
-        var sampleGraph = ParticleSamples.Create("CpuMeshSurface");
+        var sampleGraph = LiberaFx.Tests.MeshSurfaceFixture.Create();
         var layer = sampleGraph.Nodes.Single(node => node.Kind == GraphLayers.AttributeKind);
         var spawn = GpuDsl.Compile(spawnSource ?? """
             let where = pointSetSample("Sphere:surface", -1);

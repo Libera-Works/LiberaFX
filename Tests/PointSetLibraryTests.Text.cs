@@ -12,7 +12,7 @@ internal static partial class PointSetLibraryTests
 {
     private static void TextCard()
     {
-        var graph = AtKnots(PointSetGpuTests.Several(ParticleSamples.Create("CpuMeshSurface")));
+        var graph = AtKnots(PointSetGpuTests.Several(LiberaFx.Tests.MeshSurfaceFixture.Create()));
         var hard = Library(graph, null, soft: false, out var asset, "Letters");
         var set = PointSetTable.Extract(hard).Sets.Single();
         Require(set.Library is { Name: "Letters" } && set.Curve is { KnotCount: 16, Strips.Count: 3 }, "The library gives the three curves of the text.");

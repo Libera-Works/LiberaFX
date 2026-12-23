@@ -137,7 +137,7 @@ internal static partial class WorldFieldTests
     /// <summary>#377: another effect finds the tagged Point Set of a placed effect where the node's Matrix puts it.</summary>
     private static void PlacedPointSet()
     {
-        var sample = ParticleSamples.Create("CpuMeshSurface");
+        var sample = LiberaFx.Tests.MeshSurfaceFixture.Create();
         var layer = sample.Nodes.Single(node => node.Kind == GraphLayers.AttributeKind);
         var tagged = layer.ChildGraph! with
         {

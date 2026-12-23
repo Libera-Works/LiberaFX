@@ -117,7 +117,7 @@ internal static partial class PointSetCompilationTests
         Require(fieldTable.Fields.Single() is { SelfOnly: true, DerivedPointSet: "Sphere", Flow: 2, Swirl: 3 }, "The Curve Field keeps Flow and Swirl.");
         _ = SpawnableGroupPackage.Compile(field);
         Expect(() => PointSetTable.Extract(WithCurveField(curveGraph, "Nowhere")), "no Point Set named");
-        Expect(() => PointSetTable.Extract(WithCurveField(ParticleSamples.Create("CpuMeshSurface"), name)), "is not a curve");
+        Expect(() => PointSetTable.Extract(WithCurveField(LiberaFx.Tests.MeshSurfaceFixture.Create(), name)), "is not a curve");
         Expect(() => PointSetTable.Extract(WithCurveField(LiberaFx.Tests.PointSetGpuTests.Several(curveGraph), name)), "holds several curves");
     }
 
@@ -125,7 +125,7 @@ internal static partial class PointSetCompilationTests
     // (curve uniform). Unreal, Unity and Godot each send a circle of radius 3 round the owner (XZ plane) and check it.
     public static GraphSnapshot EngineSplineFixture()
     {
-        var graph = ParticleSamples.Create("CpuMeshSurface");
+        var graph = LiberaFx.Tests.MeshSurfaceFixture.Create();
         var layer = graph.Nodes.Single(node => node.Kind == GraphLayers.AttributeKind);
         var model = layer.ChildGraph!.Nodes.Single(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralModel");
         return Spawn(Source(graph, model.Id, PointSetTable.EngineSplineKind, ("slot", "string", "Rail"), ("count", "int", 1)),

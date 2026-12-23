@@ -30,7 +30,7 @@ internal static partial class MaterialParameterFixtures
             Node("GeometryTwist", Parameter("angle", "float", 90d)));
         var mesh = Node(PointSetTable.EngineMeshKind, Parameter("mesh", "string", PointSetGpuTests.EngineMeshIdentity));
         var set = Node(PointSetTable.OutputKind, Parameter("name", "string", "Cube"));
-        var layer = GraphLayers.Find(ParticleSamples.Create("CpuMeshSurface"), GraphLayer.Attribute)! with
+        var layer = GraphLayers.Find(LiberaFx.Tests.MeshSurfaceFixture.Create(), GraphLayer.Attribute)! with
         {
             ChildGraph = new([mesh, set], [new(mesh.Id, set.Id, "model", "points")])
         };

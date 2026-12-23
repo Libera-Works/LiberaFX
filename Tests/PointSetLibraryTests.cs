@@ -61,7 +61,7 @@ internal static partial class PointSetLibraryTests
     {
         Store();
         Fragments();
-        var graph = ParticleSamples.Create("CpuMeshSurface");
+        var graph = LiberaFx.Tests.MeshSurfaceFixture.Create();
         var hard = Library(graph, null, soft: false, out var asset);
         Compilation(graph, hard, asset);
         Dependencies(hard, asset);
@@ -77,7 +77,7 @@ internal static partial class PointSetLibraryTests
         try
         {
             var store = PointSetLibrary.Store(directory);
-            var graph = ParticleSamples.Create("CpuMeshSurface");
+            var graph = LiberaFx.Tests.MeshSurfaceFixture.Create();
             var attributes = GraphLayers.Find(graph, GraphLayer.Attribute)!.ChildGraph!;
             var output = attributes.Nodes.Single(node => node.Kind.Value == PointSetTable.OutputKind);
             var asset = store.Create(PointSetLibrary.FromOutput(attributes, output.Id, "Chandelier"));

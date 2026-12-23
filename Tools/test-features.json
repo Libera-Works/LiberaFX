@@ -3313,6 +3313,7 @@
         "Plugins/Godot/src/Player/LiberaFxGodotPlayerPointSets.cpp",
         "Plugins/Unity/Runtime/Components/LiberaFxEffect.PointSets.cs",
         "Tests/RouteFixtures.cs",
+        "Tests/MeshSurfaceFixture.cs",
         "Tests/PointSetCompilationTests.cs",
         "Tests/PointSetCompilationTests.Attributes.cs",
         "Tests/PointSetCompilationTests.EffectNode.cs",

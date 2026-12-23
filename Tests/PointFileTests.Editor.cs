@@ -39,7 +39,7 @@ internal static partial class PointFileTests
     // CpuMeshSurface with the card in the place of its sphere.
     private static GraphSnapshot WithCard(GraphNodeSnapshot card)
     {
-        var root = ParticleSamples.Create("CpuMeshSurface");
+        var root = MeshSurfaceFixture.Create();
         return root with
         {
             Nodes = [.. root.Nodes.Select(node =>

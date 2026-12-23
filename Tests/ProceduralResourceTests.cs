@@ -377,7 +377,7 @@ internal static class ProceduralResourceTests
     // #192: particles on a Point Set made from a Procedural Model, each drawn as another Procedural Model.
     private static GraphSnapshot PointModels()
     {
-        var snapshot = ParticleSamples.Create("CpuMeshSurface");
+        var snapshot = LiberaFx.Tests.MeshSurfaceFixture.Create();
         var particles = snapshot.Nodes.Single(n => CpuParticleSchema.IsContainer(n.Kind));
         var child = particles.ChildGraph!;
         var sprite = child.Nodes.Single(n => CpuParticleSchema.IsRenderer(n.Kind));
@@ -405,7 +405,7 @@ internal static class ProceduralResourceTests
         var model = petals.Nodes.Single(n => ProceduralGraph.IsModel(n.Kind));
         var copies = model.ChildGraph!.Nodes.Single(n => n.Kind.Value == ProceduralGeometryGraph.CopyKind);
         var ball = ProceduralGeometryGraph.Read(model.ChildGraph!).Single(row => row.Name == "Places").Shape!;
-        var layer = GraphLayers.Find(ParticleSamples.Create("CpuMeshSurface"), GraphLayer.Attribute)!;
+        var layer = GraphLayers.Find(LiberaFx.Tests.MeshSurfaceFixture.Create(), GraphLayer.Attribute)!;
         var attributes = layer.ChildGraph!;
         var output = attributes.Nodes.Single(n => n.Kind.Value == PointSetTable.OutputKind);
         var source = attributes.Nodes.Single(n => ProceduralGraph.IsModel(n.Kind));
@@ -548,7 +548,7 @@ internal static class ProceduralResourceTests
         Require(Error(waving).EndsWith("'Places': its Procedural Model changes while playing.", StringComparison.Ordinal), Error(waving));
         Require(Error(Source(g => Twisted(g, 0, 90))) == Error(waving), "A Twist with a Speed changes while playing.");
         // Only Copy to Points refuses such a Point Set: particles on the CPU and on the GPU read its moving points.
-        foreach (var (name, original) in new[] { ("CpuMeshSurface", ParticleSamples.Create("CpuMeshSurface")), ("GpuPointSetMorph", ParticleSamples.Place(LiberaFx.Tests.MorphFixtures.GpuPointSetMorph(), "GpuPointSetMorph")) })
+        foreach (var (name, original) in new[] { ("CpuMeshSurface", LiberaFx.Tests.MeshSurfaceFixture.Create()), ("GpuPointSetMorph", ParticleSamples.Place(LiberaFx.Tests.MorphFixtures.GpuPointSetMorph(), "GpuPointSetMorph")) })
         {
             var sample = original;
             var twisted = 0;

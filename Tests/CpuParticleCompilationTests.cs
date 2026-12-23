@@ -67,7 +67,7 @@ public static partial class CpuParticleCompilationTests
             "Preoptimized CPU code must survive ordinary package serialization.");
         Require(BinaryPrimitives.ReadUInt32LittleEndian(original.CpuPrograms) == LiberaFx.Models.FormatVersions.CpuParticlePackage,
             "CPU payloads use the one CPU particle package version.");
-        var mesh = SpawnableGroupPackage.Compile(LiberaFx.Services.Samples.ParticleSamples.Create("CpuMeshSurface"));
+        var mesh = SpawnableGroupPackage.Compile(LiberaFx.Tests.MeshSurfaceFixture.Create());
         Require(BinaryPrimitives.ReadUInt32LittleEndian(mesh.CpuPrograms) == LiberaFx.Models.FormatVersions.CpuParticlePackage,
             "CPU payloads that read a Point Set use the same version.");
         VerifyPointSetVertexAndCounts();
@@ -883,7 +883,7 @@ public static partial class CpuParticleCompilationTests
     // Vertex picking with an Index from Point Set Info compiles beside the sample's surface picking.
     private static void VerifyPointSetVertexAndCounts()
     {
-        var graph = ParticleSamples.Create("CpuMeshSurface");
+        var graph = LiberaFx.Tests.MeshSurfaceFixture.Create();
         var system = graph.Nodes.Single(Cpu);
         var child = system.ChildGraph!;
         var spawn = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpawn");

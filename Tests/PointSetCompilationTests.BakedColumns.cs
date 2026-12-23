@@ -41,7 +41,7 @@ internal static partial class PointSetCompilationTests
         Expect(() => BakedTriangle(0, new BakeFile.PointColumn("Letter", 1, [0, float.NaN, 0])), "for each point");
 
         // The scope lists both; the package holds the one that something reads.
-        var graph = ParticleSamples.Create("CpuMeshSurface");
+        var graph = LiberaFx.Tests.MeshSurfaceFixture.Create();
         var output = graph.Nodes.Single(node => node.Kind == GraphLayers.AttributeKind).ChildGraph!.Nodes.Single(node => node.Kind.Value == PointSetTable.OutputKind);
         var baked = ReadPlace(WithAttributeNode(graph, output with { Parameters = PointSetBaker.FrozenParameters(output, bytes) }));
         var table = PointSetTable.Extract(baked);

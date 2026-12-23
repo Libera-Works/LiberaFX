@@ -39,7 +39,7 @@ internal static partial class PointSetCompilationTests
 
     public static void Run()
     {
-        var graph = ParticleSamples.Create("CpuMeshSurface");
+        var graph = LiberaFx.Tests.MeshSurfaceFixture.Create();
         var system = graph.Nodes.Single(node => node.Kind.Value == "CpuParticle");
         // A name the Attribute Graph does not have, and a sample with no name, are both errors that say what to do.
         Reject(Rename(graph, "Missing"), "Point Set 'Missing' is not in the Attribute Graph");
