@@ -25,7 +25,7 @@ public sealed partial class GraphWorkspaceViewModel
         EnsurePathEditable();
         var effect = EffectNodeAssets.Load(Path.GetFullPath(path));
         var snapshot = EffectNodeAssets.CreateNode(effect, ProjectFilePath, AssetId, x, y);
-        ValidateSnapshot(snapshot.ChildGraph!, new HashSet<Guid>(), _graphPath.Count + 1);
+        ValidateSnapshot(snapshot.ChildGraph!, new HashSet<Guid>(), _graphPath.Count + 1, GraphNodeKind.SpawnableGroup);
         var definition = GraphNodeDefinition.Find(GraphNodeKind.SpawnableGroup)!;
         var node = new GraphNodeViewModel(this, definition, snapshot.Name, x, y, snapshot.Id,
             childGraph: snapshot.ChildGraph, parameters: snapshot.Parameters);

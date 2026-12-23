@@ -29,6 +29,8 @@ internal static class EffectNodeTests
             Copy(folder);
             Link(folder);
             SaveAndReopen(folder);
+            UndoWithFields();
+            OwnerMatrixInGroups();
             Nested(folder);
             Cycles(folder);
             Package(folder);
@@ -244,6 +246,31 @@ internal static class EffectNodeTests
     {
         using var stream = new MemoryStream(bytes);
         return ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
+    }
+
+    // #377: Undo checks the whole graph, with the content of the effect files: an effect may have a Field graph of its own.
+    private static void UndoWithFields()
+    {
+        using var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var effect = graph.AddEffectNode(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "CpuPointSetFieldTopology.lfxproj"), 0, 0);
+        graph.CreateNode(GraphNodeKind.Float);
+        Require(graph.History.Undo() && graph.History.Undo() && graph.CreateSnapshot().Nodes.Count == 0 && graph.History.Redo() &&
+                graph.CreateSnapshot().Nodes.Single().Id == effect.Id && !graph.EffectStatuses().Single().Missing,
+            "Undo and Redo pass an Effect node whose effect has Field, Topology and Attribute graphs.");
+    }
+
+    // An Owner Matrix belongs in a group too, so it can be grouped, and pasted into a group.
+    private static void OwnerMatrixInGroups()
+    {
+        using var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        graph.SelectNode(graph.CreateNode(new GraphNodeKind("OwnerMatrix")));
+        var copied = graph.CreateSelectionSnapshot();
+        Require(graph.GroupSelection(), "An Owner Matrix can be grouped: " + graph.ConnectionStatus);
+        var group = graph.Nodes.Single();
+        graph.NavigateToNode([group.Id], Guid.Empty, false);
+        graph.PasteSnapshot(copied, 0, 0);
+        Require(graph.CreateSnapshot().Nodes.Single().ChildGraph!.Nodes.Count(item => item.Kind.Value == "OwnerMatrix") == 2,
+            "An Owner Matrix can be pasted into a group.");
     }
 
     // #184: a child that plays a grandchild: both expand from their files when the parent is built, and a change two

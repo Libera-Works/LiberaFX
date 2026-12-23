@@ -194,7 +194,9 @@ public sealed partial class GraphWorkspaceViewModel
         // the copies and the originals have the same children and ports.
         snapshot = PrepareEffectPaste(ParticleEmission.Migrate(snapshot));
         if (IsAttributeLayer) snapshot = ShapeCards.WithFreeNames(snapshot, PointSetNames());
-        ValidateSnapshot(snapshot, new HashSet<Guid>(), _graphPath.Count);
+        var owner = CurrentOwnerKind();
+        ValidateSnapshot(snapshot, new HashSet<Guid>(), _graphPath.Count,
+            InnerGameIoLowering.IsPlace(owner) || owner == GraphLayers.LocalFieldKind ? owner : null);
         ValidateSpawnPlacement(snapshot.Nodes.Select(node => node.Kind), pasting: true);
 
         if (snapshot.Nodes.Count == 0 || !double.IsFinite(x) || !double.IsFinite(y))

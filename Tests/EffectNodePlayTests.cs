@@ -67,6 +67,7 @@ internal static class EffectNodePlayTests
             catch (InvalidDataException) { refused++; continue; } // EffectNodeEndTests knows the reasons
             try
             {
+                GraphValidator.Validate(once); // the editor checks the graph with the effects' content on Undo, for example
                 var alone = Play(effect.Root, Away, library);
                 if (alone.All(cloud => cloud.Count == 0)) unseen++;
                 else compared++;

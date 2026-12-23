@@ -42,8 +42,10 @@ public static class GraphValidator
         CheckTopologyIds(snapshot);
     }
 
-    public static void Validate(GraphSnapshot snapshot, HashSet<Guid> allIds, int depth) =>
-        Validate(snapshot, allIds, depth, false, null, false);
+    /// <summary>Checks a graph that is not in the document yet. <paramref name="parent"/>: the kind of node it will be
+    /// inside; some nodes, like Owner Matrix, belong only inside certain kinds.</summary>
+    public static void Validate(GraphSnapshot snapshot, HashSet<Guid> allIds, int depth, GraphNodeKind? parent = null) =>
+        Validate(snapshot, allIds, depth, false, parent, false);
 
     private static void Validate(GraphSnapshot snapshot, HashSet<Guid> allIds, int depth, bool insideSpawnable,
         GraphNodeKind? parentKind, bool isDocumentRoot)

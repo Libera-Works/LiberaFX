@@ -23,7 +23,7 @@ public sealed partial class GraphWorkspaceViewModel
         if (assetId is not { } id) return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory, ChildGraph: new GraphSnapshot([], []));
         var catalog = GroupAssets ?? throw new InvalidOperationException("The group library is unavailable.");
         var asset = catalog.Load(id);
-        ValidateSnapshot(asset.Graph, new HashSet<Guid>(), _graphPath.Count + 2);
+        ValidateSnapshot(asset.Graph, new HashSet<Guid>(), _graphPath.Count + 2, GraphNodeKind.GraphGroup);
         var metadata = catalog.Metadata(asset.Id);
         return new(Guid.NewGuid(), definition.Kind, LocalizationService.Shared.GetEnglishOrDefault(metadata?.NameKey, asset.Name), 0, 0, definition.PortType, definition.PortCategory,
             ChildGraph: CloneGraph(asset.Graph), GroupAsset: metadata?.EditableInstance == true ? null : new GroupAssetReference(asset.Id, asset.Revision, asset.Locked));

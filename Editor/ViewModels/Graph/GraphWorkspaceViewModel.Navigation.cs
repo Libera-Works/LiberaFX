@@ -300,7 +300,7 @@ public sealed partial class GraphWorkspaceViewModel
         {
             Nodes = selection.Nodes.Select(node => node with { X = node.X - minX + 80, Y = node.Y - minY + 80 }).ToArray()
         };
-        try { ValidateSnapshot(child, new HashSet<Guid>(), _graphPath.Count + 1); }
+        try { ValidateSnapshot(child, new HashSet<Guid>(), _graphPath.Count + 1, GraphNodeKind.GraphGroup); }
         catch (InvalidDataException ex)
         {
             ReportStatus(ex.Message);

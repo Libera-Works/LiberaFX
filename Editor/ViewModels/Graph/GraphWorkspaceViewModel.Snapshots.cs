@@ -403,9 +403,9 @@ public sealed partial class GraphWorkspaceViewModel
         }
     }
 
-    private static void ValidateSnapshot(GraphSnapshot snapshot, HashSet<Guid> allIds, int depth)
+    private static void ValidateSnapshot(GraphSnapshot snapshot, HashSet<Guid> allIds, int depth, GraphNodeKind? parent)
     {
-        GraphValidator.Validate(snapshot, allIds, depth);
+        GraphValidator.Validate(snapshot, allIds, depth, parent);
     }
 
     private void RestoreFromHistory(GraphSnapshot snapshot)
