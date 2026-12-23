@@ -1615,6 +1615,7 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuStages.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaGpuStagesTests.cpp",
         "Editor/Services/Preview/GpuBatchReport.cs",
+        "Editor/Services/Preview/GpuInstructionReport.cs",
         "Editor/Services/Preview/GpuUnwrittenReport.cs",
         "Editor/Services/Preview/MaterialMergeReport.cs",
         "Tests/DrawOrderTests.GpuChildren.cs",

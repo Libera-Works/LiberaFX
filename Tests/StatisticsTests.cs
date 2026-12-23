@@ -136,6 +136,14 @@ internal static class StatisticsTests
         Require(childrenJson.Contains("\"storage\":\"sharedGpuPool\"") && childrenJson.Contains("\"slotBytes\":") &&
             children.GpuBatch is [{ Engines: var engines, SlotBytes: > 0 }] && engines.Values.All(engine => engine == "batch"),
             "MCP gpuBatch: every engine batches, in the shared GPU pool: " + childrenJson);
+        // #395: what the GPU runs for each particle, with the packets' own counts.
+        Require(children.GpuInstructions is [{ Name: "Child sparks", Spawn: > 0, Update: > 0, RenderGraphs: [> 0] } counted] &&
+            children.Lines().Contains($"GPU Child sparks: Spawn {counted.Spawn}, Update {counted.Update}, Render Graph {counted.RenderGraphs[0]} instructions per particle") &&
+            childrenJson.Contains("\"gpuInstructions\":[{"), "the GPU instructions of the children: " + string.Join(" | ", children.Lines()));
+        var splash = EffectStatisticsMeasurement.Measure(LiberaFx.Services.Samples.ParticleSamples.Create("ReferenceSplash"), library, 0.1);
+        Require(splash.GpuInstructions is { Count: > 0 } drawn && drawn.All(row => row is { Spawn: null, Update: null, RenderGraphs: [> 0] }) &&
+            splash.Lines().Count(line => line.Contains(": Render Graph ") && line.EndsWith(" instructions per particle", StringComparison.Ordinal)) == drawn.Count,
+            "CPU particles have the instructions of their Render Graph: " + string.Join(" | ", splash.Lines()));
         // #225: a named attribute nothing writes is in the report, with its system.
         Require(children.GpuUnwritten is [] && childrenJson.Contains("\"gpuUnwrittenAttributes\":[]"), "every attribute of the children is written");
         var spare = EffectStatisticsMeasurement.Measure(DrawOrderTests.GpuChildrenDocument(change: program => program with

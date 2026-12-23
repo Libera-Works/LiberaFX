@@ -40,7 +40,7 @@ public sealed record EffectStatisticsReport(double Seconds, int Frames, double A
     ulong PeakCpuParticles, NativeEffectStatistics Last, IReadOnlyList<StatisticsSystemRow> Systems,
     IReadOnlyList<StatisticsCounterRow> Counters, StatisticsBudget? Budget = null, EffectCpuCostReport? CpuCost = null,
     IReadOnlyList<GpuBatchRow>? GpuBatch = null, IReadOnlyList<MaterialMergeRow>? Unmerged = null,
-    IReadOnlyList<GpuUnwrittenRow>? GpuUnwritten = null)
+    IReadOnlyList<GpuUnwrittenRow>? GpuUnwritten = null, IReadOnlyList<GpuInstructionRow>? GpuInstructions = null)
 {
     public bool HasDrops => Counters.Any(counter => counter.Value > 0);
 
@@ -67,6 +67,7 @@ public sealed record EffectStatisticsReport(double Seconds, int Frames, double A
             if (system.Spawn is { Batched: false, Fallback: not CpuBatchFallback.NotRun } spawn) lines.Add($"    Spawn: {spawn.Text()}");
             if (system.Update is { Batched: false, Fallback: not CpuBatchFallback.NotRun } update) lines.Add($"    Update: {update.Text()}");
         }
+        lines.AddRange((GpuInstructions ?? []).Select(row => row.Text())); // #395
         // #274: only GPU systems of templates whose instances run one by one get a line.
         foreach (var row in (GpuBatch ?? []).Where(row => !row.Batched))
             lines.Add($"GPU {row.Name} ({row.TemplateName}): one dispatch per instance ({row.Batch}: {row.Text})");
@@ -142,7 +143,7 @@ public static class EffectStatisticsMeasurement
         return new(time, played,
             last.AdvanceCount == 0 ? 0 : last.AdvanceTotalNs / (double)last.AdvanceCount / 1e6, last.AdvanceMaxNs / 1e6,
             peak, last, systems, Counters(last.Counters), budget.Build(), cost, gpuBatch, unmerged,
-            GpuUnwrittenReport.Read(package, names));
+            GpuUnwrittenReport.Read(package, names), GpuInstructionReport.Read(package, names));
     }
 
     /// <summary>The counters with their registry entries (engine counters read 0 in the editor).</summary>
