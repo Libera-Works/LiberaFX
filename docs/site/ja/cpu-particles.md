@@ -264,7 +264,7 @@ CPU Particle、またはそのステージの中の Particle Stage Input / Outpu
 
 ## Constraint
 
-更新と Topology の間にある **Constraint** カードは、小さな専用のグラフを開きます。そこに置く **Constraint Solver** は、◆ トポロジーがつないだ粒どうしの距離を保ちます。一列の粒はロープに、面の粒は布になります。**InvMass**（Particle Stage Output / Input の詳細ピン）で粒を固定できます。0 にした粒はその場にとどまります。Constraint Solver の上に **Constraint Shape** を並べると、床・球・箱が粒を押さえます。[Constraint](constraints.md) を参照してください。
+更新とトポロジーの間にある **Constraint** カードは、小さな専用のグラフを開きます。そこに置く **Constraint Solver** は、◆ トポロジーがつないだ粒どうしの距離を保ちます。一列の粒はロープに、面の粒は布になります。**InvMass**（Particle Stage Output / Input の詳細ピン）で粒を固定できます。0 にした粒はその場にとどまります。Constraint Solver の上に **Constraint Shape** を並べると、床・球・箱が粒を押さえます。[Constraint](constraints.md) を参照してください。
 
 <a id="draw-particles-as-a-ribbon"></a>
 
