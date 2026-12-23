@@ -10,10 +10,12 @@ using Avalonia.Threading;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Models.Project;
+using LiberaFx.Services.Mcp;
 using LiberaFx.Services.Project;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
+using ModelContextProtocol;
 
 /// <summary>#417: the undo history in a project file: only what changed, compressed, with check values, and the three choices
 /// for what is saved. With a file of states (one JSON object a line: id, parent, name, state) it measures that history.</summary>
@@ -350,7 +352,7 @@ internal static class UndoHistoryFileTests
             workspace.InitializeFromSnapshot(new([], []));
             for (var step = 0; step < 5; step++) workspace.CreateNode(GraphNodeKind.Float);
             var saved = Save(workspace);
-            OldFormIsRefused(main, folder, saved);
+            OldFormOpensWithoutItsSteps(main, folder, saved);
             UnreadableHistoryIsSaid(main, folder, saved);
             InterruptedSaveKeepsTheOldFile(main, folder, saved);
         }
@@ -372,19 +374,33 @@ internal static class UndoHistoryFileTests
         return Encoding.UTF8.GetBytes(file.ToJsonString());
     }
 
-    private static void OldFormIsRefused(MainViewModel main, string folder, byte[] saved)
+    private static void OldFormOpensWithoutItsSteps(MainViewModel main, string folder, byte[] saved)
     {
         var path = Path.Combine(folder, "old.lfxproj");
         var old = OldForm(saved, 6);
         File.WriteAllBytes(path, old);
-        var open = main.Documents.Count;
-        try { Wait(main.OpenLocalProjectAsync(path)); throw new InvalidOperationException("Undo steps of an earlier version must not be lost silently."); }
-        catch (InvalidDataException error) { Require(error.Message == ProjectDocumentReader.OldHistory && error.Message.Contains("not changed"), "The refusal says what it is."); }
-        Require(main.Documents.Count == open && File.ReadAllBytes(path).AsSpan().SequenceEqual(old), "Nothing opened, and the file is as it was.");
-        var start = main.OpenStartupProjectAsync(path);
-        while (!start.IsCompleted) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(1); }
-        Require(main.FileStatus.Contains(LocalizationService.Shared.Get("Messages.ProjectHistoryOldForm")), "The person reads it in their language.");
-        Require(Load(OldForm(saved, 1)) is { LostHistoryEntries: 0, History.Entries.Count: 1, Graph.Nodes.Count: 5 }, "A file with one state has nothing to lose, and opens.");
+        bool Untouched() => File.ReadAllBytes(path).AsSpan().SequenceEqual(old);
+        var note = LocalizationService.Shared.Get("Messages.ProjectHistoryOldForm", "old.lfxproj");
+        Require(!note.StartsWith("Messages."), "The message has a text.");
+
+        var answer = JsonNode.Parse(Wait(ProjectFileMcpTools.Open(main, path)))!;
+        var document = main.ActiveDocument!;
+        Require(document.FileName == "old.lfxproj" && document.Workspace.CreateSnapshot().Nodes.Count == 5 && !document.Workspace.History.CanUndo,
+            "The graph opens, without its steps.");
+        Require(answer["historyNote"]!.GetValue<string>() == note && !answer["isDirty"]!.GetValue<bool>() && main.FileStatus == note &&
+                main.Log.Entries.Any(entry => entry.Message.Contains(note)), "The status line, the log and the MCP answer say so.");
+        for (var turn = 0; turn < 20; turn++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(5); }
+        Require(!document.IsDirty && Untouched(), "It does not count as changed, and the file is as it was.");
+        try { Wait(ProjectFileMcpTools.Save(main, path, overwrite: true)); throw new InvalidOperationException("Opening and saving removed the steps by the way."); }
+        catch (McpException error) { Require(error.Message.Contains("undo steps") && Untouched(), "Without a change the file is not written, and the reason is said."); }
+        Wait(ProjectFileMcpTools.Save(main, Path.Combine(folder, "copy.lfxproj")));
+        Require(Untouched() && Load(File.ReadAllBytes(Path.Combine(folder, "copy.lfxproj"))) is { HistoryInOldForm: false, Graph.Nodes.Count: 5 }, "Another path is free.");
+
+        document = Wait(main.OpenLocalProjectAsync(path));
+        document.Workspace.CreateNode(GraphNodeKind.Float);
+        answer = JsonNode.Parse(Wait(ProjectFileMcpTools.Save(main, path, overwrite: true)))!;
+        Require(answer["historyNote"] is null && Load(File.ReadAllBytes(path)) is { HistoryInOldForm: false, LostHistoryEntries: 0, Graph.Nodes.Count: 6 }, "An edit is saved.");
+        Require(Load(OldForm(saved, 1)) is { HistoryInOldForm: false, LostHistoryEntries: 0, History.Entries.Count: 1, Graph.Nodes.Count: 5 }, "A file with one state has nothing to leave out.");
     }
 
     private static void UnreadableHistoryIsSaid(MainViewModel main, string folder, byte[] saved)

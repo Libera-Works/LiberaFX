@@ -429,6 +429,7 @@ public partial class MainViewModel : ViewModelBase
             document.ToldHistoryNotSaved = true;
             Log.Add("Project", LocalizationService.Shared.Get("Messages.ProjectHistoryNotSaved", document.FileName));
         }
+        (document.HistoryNote, document.FileHoldsOldHistory) = (null, false);
         document.Workspace.RebaseEffectLinks(previousPath);
         foreach (var other in Documents.Where(other => !ReferenceEquals(other, document)).ToArray())
             RefreshEffectNodes(other);
@@ -584,10 +585,6 @@ public partial class MainViewModel : ViewModelBase
             NotSupportedException or
             InvalidDataException or
             JsonException;
-
-    // #417: the one refusal a person can do something about, in their language.
-    private static string OpenFailure(Exception error) => error.Message == ProjectDocumentReader.OldHistory
-        ? LocalizationService.Shared.Get("Messages.ProjectHistoryOldForm") : error.Message;
 
     private void ChangeThemeSettings(ThemeSettings settings)
     {

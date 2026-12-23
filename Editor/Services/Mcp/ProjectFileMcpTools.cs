@@ -56,7 +56,15 @@ public sealed class ProjectFileMcpTools
     public static Task<string> Save(MainViewModel documents,
         [Description("Absolute local .lfxproj destination path.")] string path,
         [Description("Explicit permission to replace an existing destination file. Defaults to false.")] bool overwrite = false) =>
-        Execute(() => documents.SaveLocalProjectAsync(path, overwrite));
+        Execute(() =>
+        {
+            // #417: opening and saving a row of files must not remove their old undo steps by the way.
+            if (documents.ActiveDocument is { FileHoldsOldHistory: true, IsDirty: false } document &&
+                Path.IsPathFullyQualified(path) && document.FileKey == new Uri(Path.GetFullPath(path)).AbsoluteUri)
+                throw new InvalidOperationException("Not saved: nothing was changed, and saving would remove the undo steps of an earlier " +
+                    "version that this file still holds. Change the effect first, or save it to another path.");
+            return documents.SaveLocalProjectAsync(path, overwrite);
+        });
 
     private static async Task<string> Execute(Func<Task<GraphDocumentViewModel>> action)
     {
@@ -73,7 +81,8 @@ public sealed class ProjectFileMcpTools
                     fileName = document.FileName,
                     isDirty = document.IsDirty,
                     nodeCount = document.Workspace.CreateSnapshot().Nodes.Count,
-                    historyNodeId = document.Workspace.History.CurrentNodeId
+                    historyNodeId = document.Workspace.History.CurrentNodeId,
+                    historyNote = document.HistoryNote // undo steps that were left out when it was opened
                 });
             });
         }

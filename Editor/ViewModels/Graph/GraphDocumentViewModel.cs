@@ -46,6 +46,12 @@ public sealed class GraphDocumentViewModel : Document, IDisposable
 
     internal bool ToldHistoryNotSaved { get; set; }
 
+    /// <summary>#417: what opening said about undo steps that were left out; null once the document is saved.</summary>
+    internal string? HistoryNote { get; set; }
+
+    /// <summary>The file still holds undo steps of an earlier version, which the next save removes.</summary>
+    internal bool FileHoldsOldHistory { get; set; }
+
     public void MarkSaved(
         string fileName,
         string fileKey,

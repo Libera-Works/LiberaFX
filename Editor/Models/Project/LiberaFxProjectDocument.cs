@@ -99,6 +99,9 @@ public sealed record LoadedLiberaFxProject(
 
     /// <summary>#417: entries of the undo history that were damaged and left out.</summary>
     public int LostHistoryEntries { get; init; }
+
+    /// <summary>They are whole, but in the form of an earlier version; the file holds them until it is saved.</summary>
+    public bool HistoryInOldForm { get; init; }
 }
 
 public sealed record SavedLiberaFxProject(

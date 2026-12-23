@@ -99,7 +99,7 @@ public sealed partial class MainViewModel
         }
         catch (Exception ex) when (IsFileOperationException(ex))
         {
-            SetFileStatus("Messages.OpenFileFailed", file.Name, OpenFailure(ex));
+            SetFileStatus("Messages.OpenFileFailed", file.Name, ex.Message);
         }
         finally
         {

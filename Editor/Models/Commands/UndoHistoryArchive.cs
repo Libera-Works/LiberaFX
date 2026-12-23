@@ -245,7 +245,7 @@ public sealed record UndoRedoHistoryEntry
     public Guid? ArchiveId { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int ArchiveIndex { get; init; }
-    /// <summary>The file had this entry's graph as text, the form before #417. It is not read, only noticed.</summary>
+    /// <summary>The file had this entry's graph as text, the form before #417. It is not read, only noticed, so that the editor can say so.</summary>
     [JsonInclude, JsonPropertyName("State"), JsonConverter(typeof(PresenceConverter)), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     internal bool HadStateAsText { get; init; }
     [JsonIgnore] internal UndoHistoryArchive? Archive { get; private set; }

@@ -18,12 +18,6 @@ public static class ProjectDocumentReader
         Converters = { new JsonStringEnumConverter() }
     };
 
-    /// <summary>#417: said for a file with undo steps in the form before the compressed one. Opening it without them would lose
-    /// them at the next save, so it does not open.</summary>
-    public const string OldHistory = "This project file holds its undo history in the form of an earlier version, which this version " +
-        "does not read. The file was not changed. To use it here, open it in the version that saved it, set the number of saved " +
-        "history entries to 1 and save it.";
-
     /// <param name="withHistory">False when only the graph is asked for: the undo history is not decoded then.</param>
     public static async Task<LoadedLiberaFxProject> LoadAsync(Stream stream, bool withHistory = true)
     {
@@ -37,7 +31,9 @@ public static class ProjectDocumentReader
 
         // Held here, so that each block is decoded once for all that follows.
         var history = withHistory ? document.History : null;
-        if (history is { Entries.Count: > 1 } && history.Entries.Any(entry => entry.HadStateAsText)) throw new InvalidDataException(OldHistory);
+        // Undo steps in the form before the compressed one are not read. A single state is the graph itself, so nothing is left out then.
+        var oldSteps = history is { Entries.Count: > 1 } && history.Entries.Any(entry => entry.HadStateAsText);
+        if (oldSteps) history = null;
         var states = history?.Archives.Select(block => block.States).ToArray() ?? [];
 
         // #117: nodes whose definition is missing open as unknown nodes (kept whole) instead of refusing the project.
@@ -87,7 +83,10 @@ public static class ProjectDocumentReader
             ResourceIdentityStore.Validate(resourceIdentities);
         graph = ParticleEmission.Migrate(graph);
         ValidateGraph(graph);
-        if (history is null) return new LoadedLiberaFxProject(graph, null) { Dependencies = document.Dependencies };
+        if (history is null) return new LoadedLiberaFxProject(graph, null)
+        {
+            Dependencies = document.Dependencies, HistoryInOldForm = oldSteps, LostHistoryEntries = oldSteps ? document.History!.Entries.Count : 0
+        };
         int lost;
         try { history = history.Open(graph, out lost); }
         catch (InvalidDataException) { (history, lost) = (null, Math.Max(1, document.History!.Entries.Count)); } // the graph opens in any case

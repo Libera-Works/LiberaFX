@@ -16,7 +16,7 @@ public partial class MainViewModel
     internal async Task OpenStartupProjectAsync(string path)
     {
         try { await OpenLocalProjectAsync(path); }
-        catch (Exception ex) { SetFileStatus("Messages.OpenProjectFailed", OpenFailure(ex)); }
+        catch (Exception ex) { SetFileStatus("Messages.OpenProjectFailed", ex.Message); }
     }
 
     public async Task<GraphDocumentViewModel> OpenLocalProjectAsync(string path)
@@ -140,9 +140,12 @@ public partial class MainViewModel
         SetFileStatus("Messages.ProjectOpened", name);
         if (project.LostHistoryEntries > 0)
         {
-            var message = project.History is null ? "Messages.ProjectHistoryUnreadable" : "Messages.ProjectHistoryDamaged";
+            var message = project.HistoryInOldForm ? "Messages.ProjectHistoryOldForm"
+                : project.History is null ? "Messages.ProjectHistoryUnreadable" : "Messages.ProjectHistoryDamaged";
             SetFileStatus(message, name, project.LostHistoryEntries);
-            Log.Add("Project", LocalizationService.Shared.Get(message, name, project.LostHistoryEntries));
+            document.HistoryNote = LocalizationService.Shared.Get(message, name, project.LostHistoryEntries);
+            document.FileHoldsOldHistory = project.HistoryInOldForm;
+            Log.Add("Project", document.HistoryNote);
         }
         return document;
     }

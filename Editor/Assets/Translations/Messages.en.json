@@ -206,7 +206,7 @@
   "Messages.EngineMeshBasisMismatch": "{0} sent the mesh {1} in another coordinate basis ({2}) than its engine definition ({3}). The mesh uses the basis the engine sent; fix the adapter or the engine definition.",
   "Messages.ProjectHistorySaved": "Saved the undo history choice of {0}.",
   "Messages.ProjectHistoryUnreadable": "{0}: the undo history could not be read. The effect itself is complete; undo starts anew from here.",
-  "Messages.ProjectHistoryOldForm": "This project file holds its undo history in the form of an earlier version, which this version does not read. The file was not changed. To use it here, open it in the version that saved it, set the number of saved history entries to 1 and save it.",
+  "Messages.ProjectHistoryOldForm": "{0}: The undo steps in this file are in the form of an earlier version and were left out. The effect itself is complete. The file keeps them until you save it.",
   "Messages.ProjectHistoryDamaged": "{0}: {1} undo history entries were damaged and left out. The effect itself is complete; undo goes to the last good state.",
   "Messages.ProjectHistoryNotSaved": "{0} was saved without its undo history, as the settings say. Undo works until you close it.",
   "Messages.ProjectUnknownNodes": "{0}: {1} unknown node(s) whose definition is missing. They are kept; export is refused until they are installed or replaced.",

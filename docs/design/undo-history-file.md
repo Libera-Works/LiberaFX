@@ -38,9 +38,9 @@ The rest of the project file has no indentation any more, but a line for each pr
 control then still shows and merges single nodes.
 
 There is one form only. Before it, each entry had its graph as text (`State`). Nothing reads that: a file with more than one such
-entry is refused with a message, because opening it without its undo steps would lose them at the next save. The file stays as it
-is. The way in is the version that saved it: save there with 1 history entry. A file with a single entry has nothing to lose and
-opens, because the current state is always the project's graph.
+entry opens with its graph and without its undo steps, and the status line, the log and the MCP answer say so. It does not count
+as changed, so nothing writes it by itself, and it keeps the steps until somebody saves it. MCP does not save it over itself
+without a change. A file with a single entry has nothing to leave out, because the current state is always the project's graph.
 
 ## Damage
 
