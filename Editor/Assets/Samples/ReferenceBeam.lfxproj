@@ -353,7 +353,7 @@
       "Name": "Pulse speed",
       "Kind": "Multiply",
       "X": 6693,
-      "Y": 763,
+      "Y": 781,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -373,7 +373,7 @@
       "Name": "Pulse",
       "Kind": "Sin",
       "X": 7063,
-      "Y": 763,
+      "Y": 781,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [],
@@ -387,7 +387,7 @@
       "Name": "Beam width",
       "Kind": "Mad",
       "X": 7433,
-      "Y": 763,
+      "Y": 781,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -451,7 +451,7 @@
       "Name": "Beam",
       "Kind": "DirectDraw",
       "X": 7923,
-      "Y": 444,
+      "Y": 448,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -657,8 +657,8 @@
             "Id": "736a56ba-2b8b-dbff-ece8-f5a90256e0bf",
             "Kind": "ImageLinear",
             "Name": "Across the line",
-            "X": 0,
-            "Y": 212,
+            "X": 330,
+            "Y": 34,
             "PortType": "FloatX4",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -690,8 +690,8 @@
             "Id": "10b61329-9458-1555-1c8b-33f4828c91f4",
             "Kind": "ImageCurve",
             "Name": "Soft course",
-            "X": 330,
-            "Y": 212,
+            "X": 660,
+            "Y": 44,
             "PortType": "FloatX4",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -836,11 +836,188 @@
             "KindDomain": "Cpu"
           },
           {
+            "Id": "e68f22bf-7d9a-da3b-9b21-2dd0e7c36546",
+            "Kind": "ImageScrollUV",
+            "Name": "Run along the line",
+            "X": 0,
+            "Y": 310,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "turnsU",
+                "Type": "int",
+                "Value": 1
+              },
+              {
+                "Id": "turnsV",
+                "Type": "int",
+                "Value": 0
+              },
+              {
+                "Id": "seconds",
+                "Type": "float",
+                "Value": 0.5
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "6e7519b1-4160-c137-a87c-53bdbd1bb227",
+            "Kind": "ImageNoise",
+            "Name": "Spots",
+            "X": 330,
+            "Y": 292,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "scaleU",
+                "Type": "int",
+                "Value": 14
+              },
+              {
+                "Id": "scaleV",
+                "Type": "int",
+                "Value": 1
+              },
+              {
+                "Id": "turnsU",
+                "Type": "int",
+                "Value": 0
+              },
+              {
+                "Id": "turnsV",
+                "Type": "int",
+                "Value": 0
+              },
+              {
+                "Id": "octaves",
+                "Type": "int",
+                "Value": 2
+              },
+              {
+                "Id": "gain",
+                "Type": "float",
+                "Value": 0.5
+              },
+              {
+                "Id": "noiseDistance",
+                "Type": "enum:4a94e882-39e8-4efb-92c7-357000000001",
+                "Value": 0
+              },
+              {
+                "Id": "angle",
+                "Type": "float",
+                "Value": 0
+              },
+              {
+                "Id": "frequency",
+                "Type": "float",
+                "Value": 0
+              },
+              {
+                "Id": "spread",
+                "Type": "float",
+                "Value": 0
+              },
+              {
+                "Id": "seconds",
+                "Type": "float",
+                "Value": 0
+              },
+              {
+                "Id": "noise",
+                "Type": "string",
+                "Value": "perlin"
+              },
+              {
+                "Id": "stretch",
+                "Type": "bool",
+                "Value": false
+              },
+              {
+                "Id": "seed",
+                "Type": "int",
+                "Value": 1
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "f6e1f8f7-c99f-9dc6-4878-3fd453231dd7",
+            "Kind": "ImageCurve",
+            "Name": "Weak spots",
+            "X": 660,
+            "Y": 302,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "curve",
+                "Type": "curve",
+                "Value": [
+                  {
+                    "time": 0.2,
+                    "value": 0.72,
+                    "interpolation": "linear"
+                  },
+                  {
+                    "time": 0.75,
+                    "value": 1,
+                    "interpolation": "linear"
+                  }
+                ]
+              },
+              {
+                "Id": "outside",
+                "Type": "string",
+                "Value": "hold"
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "70bb7396-7c4e-755f-72fb-300a19623220",
+            "Kind": "ImageMultiply",
+            "Name": "Energy that runs",
+            "X": 990,
+            "Y": 200,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
             "Id": "e45af1ba-21b3-f5b4-2f56-102108cd2707",
             "Kind": "ImageParticleColor",
             "Name": "Particle Color",
-            "X": 0,
-            "Y": 470,
+            "X": 660,
+            "Y": 560,
             "PortType": "FloatX4",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -856,8 +1033,8 @@
             "Id": "9469ad5d-278a-8c2f-36a8-3306f3d6f042",
             "Kind": "ImageChannel",
             "Name": "Alpha",
-            "X": 330,
-            "Y": 470,
+            "X": 990,
+            "Y": 482,
             "PortType": "FloatX4",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -879,7 +1056,7 @@
             "Id": "7691aea0-c709-aa5a-ab8a-91880bab0ea5",
             "Kind": "ImageMultiply",
             "Name": "Weaker with the alpha",
-            "X": 660,
+            "X": 1320,
             "Y": 328,
             "PortType": "FloatX4",
             "PortCategory": "Parameter",
@@ -896,7 +1073,7 @@
             "Id": "b74ea997-cc13-8bbd-1d80-5f80ef1ef19e",
             "Kind": "ImageConstant",
             "Name": "Line color",
-            "X": 990,
+            "X": 1650,
             "Y": 0,
             "PortType": "FloatX4",
             "PortCategory": "Parameter",
@@ -934,7 +1111,7 @@
             "Id": "a209e99e-78e7-994f-d007-11c05d61aaf4",
             "Kind": "ImageCurve",
             "Name": "Glow",
-            "X": 990,
+            "X": 1650,
             "Y": 258,
             "PortType": "FloatX4",
             "PortCategory": "Parameter",
@@ -1048,7 +1225,7 @@
             "Id": "837b5860-899b-a812-bb90-b71b033cc4c6",
             "Kind": "ImageMultiply",
             "Name": "Colored glow",
-            "X": 1320,
+            "X": 1980,
             "Y": 117,
             "PortType": "FloatX4",
             "PortCategory": "Parameter",
@@ -1065,7 +1242,7 @@
             "Id": "9ea9f941-4bb2-2dbf-4fe3-3c45289377c3",
             "Kind": "ImageCurve",
             "Name": "White core",
-            "X": 1320,
+            "X": 1980,
             "Y": 399,
             "PortType": "FloatX4",
             "PortCategory": "Parameter",
@@ -1179,7 +1356,7 @@
             "Id": "b644d62f-29ed-1503-5f29-1d8ddaa997a4",
             "Kind": "ImageAdd",
             "Name": "Glow and white core",
-            "X": 1650,
+            "X": 2310,
             "Y": 246,
             "PortType": "FloatX4",
             "PortCategory": "Parameter",
@@ -1196,7 +1373,7 @@
             "Id": "66cd488d-c9e4-00ae-c30a-af7214e3961e",
             "Kind": "ImageResult",
             "Name": "Image Result",
-            "X": 1980,
+            "X": 2640,
             "Y": 210,
             "PortType": "FloatX4",
             "PortCategory": "Parameter",
@@ -1264,13 +1441,37 @@
             "SourcePortId": "value"
           },
           {
+            "SourceNodeId": "e68f22bf-7d9a-da3b-9b21-2dd0e7c36546",
+            "TargetNodeId": "6e7519b1-4160-c137-a87c-53bdbd1bb227",
+            "TargetPortId": "uv",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "6e7519b1-4160-c137-a87c-53bdbd1bb227",
+            "TargetNodeId": "f6e1f8f7-c99f-9dc6-4878-3fd453231dd7",
+            "TargetPortId": "a",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "10b61329-9458-1555-1c8b-33f4828c91f4",
+            "TargetNodeId": "70bb7396-7c4e-755f-72fb-300a19623220",
+            "TargetPortId": "a",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "f6e1f8f7-c99f-9dc6-4878-3fd453231dd7",
+            "TargetNodeId": "70bb7396-7c4e-755f-72fb-300a19623220",
+            "TargetPortId": "b",
+            "SourcePortId": "value"
+          },
+          {
             "SourceNodeId": "e45af1ba-21b3-f5b4-2f56-102108cd2707",
             "TargetNodeId": "9469ad5d-278a-8c2f-36a8-3306f3d6f042",
             "TargetPortId": "a",
             "SourcePortId": "value"
           },
           {
-            "SourceNodeId": "10b61329-9458-1555-1c8b-33f4828c91f4",
+            "SourceNodeId": "70bb7396-7c4e-755f-72fb-300a19623220",
             "TargetNodeId": "7691aea0-c709-aa5a-ab8a-91880bab0ea5",
             "TargetPortId": "a",
             "SourcePortId": "value"
@@ -1393,7 +1594,7 @@
       "Name": "Source glow",
       "Kind": "CpuParticle",
       "X": 7159,
-      "Y": 1236,
+      "Y": 1254,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -2600,8 +2801,8 @@
                       "Components": [
                         {
                           "Value": [
-                            0.5,
-                            0.5
+                            0.9,
+                            0.9
                           ],
                           "Curve": null
                         }
@@ -2621,11 +2822,29 @@
                       "Components": [
                         {
                           "Value": [
-                            3,
-                            3.5,
-                            5,
+                            0.5,
+                            0.9,
+                            2.2,
                             1
                           ],
+                          "Curve": null
+                        }
+                      ]
+                    },
+                    {
+                      "ItemId": "54f03380-d28e-5cf0-61b6-69beddc06671",
+                      "Components": [
+                        {
+                          "Value": 0,
+                          "Curve": null
+                        }
+                      ]
+                    },
+                    {
+                      "ItemId": "09895b43-b0d4-894b-66a0-411fcd6c2582",
+                      "Components": [
+                        {
+                          "Value": 0,
                           "Curve": null
                         }
                       ]
@@ -3736,8 +3955,8 @@
                       "Components": [
                         {
                           "Value": [
-                            0.5,
-                            0.5
+                            0.9,
+                            0.9
                           ],
                           "Curve": null
                         }
@@ -5061,9 +5280,9 @@
                       "Components": [
                         {
                           "Value": [
-                            3,
-                            3.5,
-                            5,
+                            0.5,
+                            0.9,
+                            2.2,
                             1
                           ],
                           "Curve": null
@@ -5075,9 +5294,9 @@
                       "Components": [
                         {
                           "Value": [
+                            0.2,
+                            0.5,
                             2,
-                            2.5,
-                            5,
                             1
                           ],
                           "Curve": null
@@ -5092,7 +5311,7 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "e3302338-bb5c-7c8f-6e71-a888d1d66ec5",
+                                "Id": "34a9f57c-0835-2da2-e828-e717c267b411",
                                 "TimeSeconds": 0,
                                 "Value": 1,
                                 "InSlope": 0,
@@ -5100,7 +5319,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "e1eeb49b-85f8-ea2b-296a-44cad854c9ff",
+                                "Id": "1e5cb4f3-4ff2-de1b-2b5e-b11c7495f4f5",
                                 "TimeSeconds": 1,
                                 "Value": 0,
                                 "InSlope": 0,
@@ -5446,7 +5665,7 @@
       "Name": "Source glow texture",
       "Kind": "ProceduralTexture",
       "X": 6363,
-      "Y": 1329,
+      "Y": 1347,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -5585,7 +5804,7 @@
       "Name": "Source glow material",
       "Kind": "ProceduralMaterial",
       "X": 6759,
-      "Y": 1329,
+      "Y": 1347,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -5674,7 +5893,7 @@
       "Name": "Impact flash",
       "Kind": "CpuParticle",
       "X": 7159,
-      "Y": 1544,
+      "Y": 1562,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -6881,8 +7100,8 @@
                       "Components": [
                         {
                           "Value": [
-                            0.8,
-                            0.8
+                            1.4,
+                            1.4
                           ],
                           "Curve": null
                         }
@@ -6902,11 +7121,29 @@
                       "Components": [
                         {
                           "Value": [
-                            3,
-                            3.5,
-                            5,
+                            0.5,
+                            0.9,
+                            2.2,
                             1
                           ],
+                          "Curve": null
+                        }
+                      ]
+                    },
+                    {
+                      "ItemId": "54f03380-d28e-5cf0-61b6-69beddc06671",
+                      "Components": [
+                        {
+                          "Value": 0,
+                          "Curve": null
+                        }
+                      ]
+                    },
+                    {
+                      "ItemId": "09895b43-b0d4-894b-66a0-411fcd6c2582",
+                      "Components": [
+                        {
+                          "Value": 0,
                           "Curve": null
                         }
                       ]
@@ -8017,8 +8254,8 @@
                       "Components": [
                         {
                           "Value": [
-                            0.8,
-                            0.8
+                            1.4,
+                            1.4
                           ],
                           "Curve": null
                         }
@@ -9342,9 +9579,9 @@
                       "Components": [
                         {
                           "Value": [
-                            3,
-                            3.5,
-                            5,
+                            0.5,
+                            0.9,
+                            2.2,
                             1
                           ],
                           "Curve": null
@@ -9356,9 +9593,9 @@
                       "Components": [
                         {
                           "Value": [
+                            0.2,
+                            0.5,
                             2,
-                            2.5,
-                            5,
                             1
                           ],
                           "Curve": null
@@ -9373,7 +9610,7 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "58636d39-e8dc-5611-c3b4-8b69b33ec0b7",
+                                "Id": "8fe20f8b-c477-e332-7602-d4be44ed9f86",
                                 "TimeSeconds": 0,
                                 "Value": 1,
                                 "InSlope": 0,
@@ -9381,7 +9618,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "79b454d0-7ba1-8b7d-78e6-1d6ec945b42f",
+                                "Id": "6de550f6-7a8a-bdc8-67d8-b29345d457d8",
                                 "TimeSeconds": 1,
                                 "Value": 0,
                                 "InSlope": 0,
@@ -9727,7 +9964,7 @@
       "Name": "Impact flash texture",
       "Kind": "ProceduralTexture",
       "X": 6363,
-      "Y": 1553,
+      "Y": 1571,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -9866,7 +10103,7 @@
       "Name": "Impact flash material",
       "Kind": "ProceduralMaterial",
       "X": 6759,
-      "Y": 1553,
+      "Y": 1571,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -9955,7 +10192,7 @@
       "Name": "Impact sparks",
       "Kind": "CpuParticle",
       "X": 7159,
-      "Y": 1792,
+      "Y": 1810,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -11188,6 +11425,24 @@
                             5,
                             1
                           ],
+                          "Curve": null
+                        }
+                      ]
+                    },
+                    {
+                      "ItemId": "54f03380-d28e-5cf0-61b6-69beddc06671",
+                      "Components": [
+                        {
+                          "Value": 0,
+                          "Curve": null
+                        }
+                      ]
+                    },
+                    {
+                      "ItemId": "09895b43-b0d4-894b-66a0-411fcd6c2582",
+                      "Components": [
+                        {
+                          "Value": 0,
                           "Curve": null
                         }
                       ]
@@ -13654,7 +13909,7 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "711785bd-2f69-376e-680e-db03bf82eed1",
+                                "Id": "a617aea4-38e1-9f26-35b0-7cd5365d278c",
                                 "TimeSeconds": 0,
                                 "Value": 1,
                                 "InSlope": 0,
@@ -13662,7 +13917,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "220b2a46-012e-692a-cde1-093f0d258bf4",
+                                "Id": "e8a23f62-c56d-9cb3-236f-8aa75ec7c449",
                                 "TimeSeconds": 1,
                                 "Value": 0,
                                 "InSlope": 0,
@@ -14186,7 +14441,7 @@
       "Name": "Impact sparks texture",
       "Kind": "ProceduralTexture",
       "X": 6363,
-      "Y": 1843,
+      "Y": 1861,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -14325,7 +14580,7 @@
       "Name": "Impact sparks material",
       "Kind": "ProceduralMaterial",
       "X": 6759,
-      "Y": 1843,
+      "Y": 1861,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -14421,7 +14676,7 @@
         {
           "Id": "text",
           "Type": "string",
-          "Value": "Reference \u00B7 Beam (looping)\nA beam between two moving points, about 10 m along the owner\u0027s \u002BZ (forward), a glow at the source and a flash and sparks where it hits. Compose Vector3 builds each point from Sin of Effect Age, and a Transform places it at the owner; that Matrix is also the Emitter Matrix of the particles at that end, so they move with it. Transform Between Points turns Start and End into a Matrix: at Start, X along End \u2212 Start and scaled to the distance. That Matrix is the Draw Matrix of a ribbon from (0, 0, 0) to (1, 0, 0), so the beam always reaches from one point to the other. The Direct Ribbon Renderer turns it to the camera, and its width pulses. The material Glowing Line gives the light across the beam: a nearly white core, a light color, the full color, then a soft end. Pick the color at its Line color. Wire your own points (Game Input, a hit position) in place of the two that sway.\n\u52D5\u304F 2 \u70B9\u306E\u9593\u306E\u30D3\u30FC\u30E0\u3002\u30AA\u30FC\u30CA\u30FC\u306E \u002BZ\uFF08\u524D\uFF09\u3078\u7D04 10 m\u3002\u6839\u5143\u306E\u5149\u3001\u5F53\u305F\u3063\u305F\u6240\u306E\u9583\u5149\u3068\u706B\u82B1\u3002Compose Vector3 \u3067 Effect Age \u306E Sin \u304B\u3089\u70B9\u3092\u4F5C\u308A\u3001Transform \u3067\u30AA\u30FC\u30CA\u30FC\u306E\u6240\u306B\u7F6E\u304D\u307E\u3059\u3002\u305D\u306E\u884C\u5217\u306F\u305D\u306E\u7AEF\u306E\u30D1\u30FC\u30C6\u30A3\u30AF\u30EB\u306E Emitter Matrix \u306B\u3082\u306A\u308B\u306E\u3067\u3001\u30D1\u30FC\u30C6\u30A3\u30AF\u30EB\u3082\u4E00\u7DD2\u306B\u52D5\u304D\u307E\u3059\u30022 \u70B9\u306E\u9593\u306E\u5909\u63DB\u304C\u59CB\u70B9\u3068\u7D42\u70B9\u3092\u884C\u5217\u306B\u3057\u307E\u3059\uFF1A\u4F4D\u7F6E\u306F\u59CB\u70B9\u3001X \u3092\u7D42\u70B9 \u2212 \u59CB\u70B9\u306E\u5411\u304D\u306B\u3057\u3066\u8DDD\u96E2\u3076\u3093\u4F38\u3070\u3057\u307E\u3059\u3002\u305D\u306E\u884C\u5217\u3092 (0, 0, 0) \u304B\u3089 (1, 0, 0) \u307E\u3067\u306E\u30EA\u30DC\u30F3\u306E Draw Matrix \u306B\u3059\u308B\u306E\u3067\u3001\u30D3\u30FC\u30E0\u306F\u5E38\u306B 2 \u70B9\u306E\u9593\u306B\u5F35\u3089\u308C\u307E\u3059\u3002Direct Ribbon Renderer \u304C\u30EA\u30DC\u30F3\u3092\u30AB\u30E1\u30E9\u306B\u5411\u3051\u3001\u592A\u3055\u306F\u8108\u6253\u3061\u307E\u3059\u3002\u30DE\u30C6\u30EA\u30A2\u30EB\u300C\u5149\u308B\u7DDA\u300D\u304C\u30D3\u30FC\u30E0\u3092\u6A2A\u5207\u308B\u5149\u3092\u4F5C\u308A\u307E\u3059\u3002\u4E2D\u592E\u306F\u307B\u307C\u767D\u3001\u6B21\u306B\u660E\u308B\u3044\u8272\u3001\u672C\u6765\u306E\u8272\u3001\u305D\u3057\u3066\u306A\u3081\u3089\u304B\u306B\u6D88\u3048\u307E\u3059\u3002\u8272\u306F Line color \u3067\u9078\u3073\u307E\u3059\u3002\u63FA\u308C\u308B 2 \u70B9\u306E\u4EE3\u308F\u308A\u306B\u3001\u81EA\u5206\u306E\u70B9\uFF08Game Input\u3001\u5F53\u305F\u3063\u305F\u4F4D\u7F6E\u306A\u3069\uFF09\u3092\u3064\u306A\u3052\u307E\u3059\u3002"
+          "Value": "Reference \u00B7 Beam (looping)\nA beam between two moving points, about 10 m along the owner\u0027s \u002BZ (forward), a glow at the source and a flash and sparks where it hits. Compose Vector3 builds each point from Sin of Effect Age, and a Transform places it at the owner; that Matrix is also the Emitter Matrix of the particles at that end, so they move with it. Transform Between Points turns Start and End into a Matrix: at Start, X along End \u2212 Start and scaled to the distance. That Matrix is the Draw Matrix of a ribbon from (0, 0, 0) to (1, 0, 0), so the beam always reaches from one point to the other. The Direct Ribbon Renderer turns it to the camera, and its width pulses. The material Glowing Line gives the light across the beam: a nearly white core, a light color, the full color, then a soft end. Weak spots run along it, so one sees the energy flow. Pick the color at its Line color. Wire your own points (Game Input, a hit position) in place of the two that sway.\n\u52D5\u304F 2 \u70B9\u306E\u9593\u306E\u30D3\u30FC\u30E0\u3002\u30AA\u30FC\u30CA\u30FC\u306E \u002BZ\uFF08\u524D\uFF09\u3078\u7D04 10 m\u3002\u6839\u5143\u306E\u5149\u3001\u5F53\u305F\u3063\u305F\u6240\u306E\u9583\u5149\u3068\u706B\u82B1\u3002Compose Vector3 \u3067 Effect Age \u306E Sin \u304B\u3089\u70B9\u3092\u4F5C\u308A\u3001Transform \u3067\u30AA\u30FC\u30CA\u30FC\u306E\u6240\u306B\u7F6E\u304D\u307E\u3059\u3002\u305D\u306E\u884C\u5217\u306F\u305D\u306E\u7AEF\u306E\u30D1\u30FC\u30C6\u30A3\u30AF\u30EB\u306E Emitter Matrix \u306B\u3082\u306A\u308B\u306E\u3067\u3001\u30D1\u30FC\u30C6\u30A3\u30AF\u30EB\u3082\u4E00\u7DD2\u306B\u52D5\u304D\u307E\u3059\u30022 \u70B9\u306E\u9593\u306E\u5909\u63DB\u304C\u59CB\u70B9\u3068\u7D42\u70B9\u3092\u884C\u5217\u306B\u3057\u307E\u3059\uFF1A\u4F4D\u7F6E\u306F\u59CB\u70B9\u3001X \u3092\u7D42\u70B9 \u2212 \u59CB\u70B9\u306E\u5411\u304D\u306B\u3057\u3066\u8DDD\u96E2\u3076\u3093\u4F38\u3070\u3057\u307E\u3059\u3002\u305D\u306E\u884C\u5217\u3092 (0, 0, 0) \u304B\u3089 (1, 0, 0) \u307E\u3067\u306E\u30EA\u30DC\u30F3\u306E Draw Matrix \u306B\u3059\u308B\u306E\u3067\u3001\u30D3\u30FC\u30E0\u306F\u5E38\u306B 2 \u70B9\u306E\u9593\u306B\u5F35\u3089\u308C\u307E\u3059\u3002Direct Ribbon Renderer \u304C\u30EA\u30DC\u30F3\u3092\u30AB\u30E1\u30E9\u306B\u5411\u3051\u3001\u592A\u3055\u306F\u8108\u6253\u3061\u307E\u3059\u3002\u30DE\u30C6\u30EA\u30A2\u30EB\u300C\u5149\u308B\u7DDA\u300D\u304C\u30D3\u30FC\u30E0\u3092\u6A2A\u5207\u308B\u5149\u3092\u4F5C\u308A\u307E\u3059\u3002\u4E2D\u592E\u306F\u307B\u307C\u767D\u3001\u6B21\u306B\u660E\u308B\u3044\u8272\u3001\u672C\u6765\u306E\u8272\u3001\u305D\u3057\u3066\u306A\u3081\u3089\u304B\u306B\u6D88\u3048\u307E\u3059\u3002\u5F31\u3044\u6240\u304C\u30D3\u30FC\u30E0\u306B\u6CBF\u3063\u3066\u8D70\u308B\u306E\u3067\u3001\u30A8\u30CD\u30EB\u30AE\u30FC\u306E\u6D41\u308C\u304C\u898B\u3048\u307E\u3059\u3002\u8272\u306F Line color \u3067\u9078\u3073\u307E\u3059\u3002\u63FA\u308C\u308B 2 \u70B9\u306E\u4EE3\u308F\u308A\u306B\u3001\u81EA\u5206\u306E\u70B9\uFF08Game Input\u3001\u5F53\u305F\u3063\u305F\u4F4D\u7F6E\u306A\u3069\uFF09\u3092\u3064\u306A\u3052\u307E\u3059\u3002"
         },
         {
           "Id": "width",
@@ -14524,7 +14779,7 @@
       "Name": "Named Reroute Usage",
       "Kind": "NamedRerouteUsage",
       "X": 6363,
-      "Y": 763,
+      "Y": 781,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -14644,7 +14899,7 @@
       "Name": "Named Reroute Usage",
       "Kind": "NamedRerouteUsage",
       "X": 6759,
-      "Y": 1191,
+      "Y": 1209,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -14684,7 +14939,7 @@
       "Name": "Named Reroute Usage",
       "Kind": "NamedRerouteUsage",
       "X": 6759,
-      "Y": 1705,
+      "Y": 1723,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -14781,7 +15036,7 @@
         {
           "Id": "height",
           "Type": "float",
-          "Value": 1011
+          "Value": 1029
         }
       ],
       "GroupAsset": null,
@@ -14794,7 +15049,7 @@
       "Name": "Particles at both ends",
       "Kind": "Comment",
       "X": 6333,
-      "Y": 1071,
+      "Y": 1089,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -15600,13 +15855,13 @@
     }
   ],
   "History": {
-    "RootId": "b509bdac-69a4-4ddf-b26a-823d29e995cc",
-    "CurrentNodeId": "b509bdac-69a4-4ddf-b26a-823d29e995cc",
-    "TimelineRevisionId": "6de8cc9e-4a3c-480e-8280-28c51e163c73",
+    "RootId": "bce15c25-2d20-46d3-898b-5704343996f1",
+    "CurrentNodeId": "bce15c25-2d20-46d3-898b-5704343996f1",
+    "TimelineRevisionId": "fab1ad7f-0d1a-4055-9dfd-90f6eee6e5d9",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "b509bdac-69a4-4ddf-b26a-823d29e995cc",
+        "Id": "bce15c25-2d20-46d3-898b-5704343996f1",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "Start",
@@ -16019,7 +16274,7 @@
               "Kind": "Multiply",
               "Name": "Pulse speed",
               "X": 6693,
-              "Y": 763,
+              "Y": 781,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -16042,7 +16297,7 @@
               "Kind": "Sin",
               "Name": "Pulse",
               "X": 7063,
-              "Y": 763,
+              "Y": 781,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -16059,7 +16314,7 @@
               "Kind": "Mad",
               "Name": "Beam width",
               "X": 7433,
-              "Y": 763,
+              "Y": 781,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -16132,7 +16387,7 @@
               "Kind": "DirectDraw",
               "Name": "Beam",
               "X": 7923,
-              "Y": 444,
+              "Y": 448,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -16343,8 +16598,8 @@
                     "Id": "736a56ba-2b8b-dbff-ece8-f5a90256e0bf",
                     "Kind": "ImageLinear",
                     "Name": "Across the line",
-                    "X": 0,
-                    "Y": 212,
+                    "X": 330,
+                    "Y": 34,
                     "PortType": "FloatX4",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -16376,8 +16631,8 @@
                     "Id": "10b61329-9458-1555-1c8b-33f4828c91f4",
                     "Kind": "ImageCurve",
                     "Name": "Soft course",
-                    "X": 330,
-                    "Y": 212,
+                    "X": 660,
+                    "Y": 44,
                     "PortType": "FloatX4",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -16522,11 +16777,188 @@
                     "KindDomain": "Cpu"
                   },
                   {
+                    "Id": "e68f22bf-7d9a-da3b-9b21-2dd0e7c36546",
+                    "Kind": "ImageScrollUV",
+                    "Name": "Run along the line",
+                    "X": 0,
+                    "Y": 310,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "turnsU",
+                        "Type": "int",
+                        "Value": 1
+                      },
+                      {
+                        "Id": "turnsV",
+                        "Type": "int",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "seconds",
+                        "Type": "float",
+                        "Value": 0.5
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "6e7519b1-4160-c137-a87c-53bdbd1bb227",
+                    "Kind": "ImageNoise",
+                    "Name": "Spots",
+                    "X": 330,
+                    "Y": 292,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "scaleU",
+                        "Type": "int",
+                        "Value": 14
+                      },
+                      {
+                        "Id": "scaleV",
+                        "Type": "int",
+                        "Value": 1
+                      },
+                      {
+                        "Id": "turnsU",
+                        "Type": "int",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "turnsV",
+                        "Type": "int",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "octaves",
+                        "Type": "int",
+                        "Value": 2
+                      },
+                      {
+                        "Id": "gain",
+                        "Type": "float",
+                        "Value": 0.5
+                      },
+                      {
+                        "Id": "noiseDistance",
+                        "Type": "enum:4a94e882-39e8-4efb-92c7-357000000001",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "angle",
+                        "Type": "float",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "frequency",
+                        "Type": "float",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "spread",
+                        "Type": "float",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "seconds",
+                        "Type": "float",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "noise",
+                        "Type": "string",
+                        "Value": "perlin"
+                      },
+                      {
+                        "Id": "stretch",
+                        "Type": "bool",
+                        "Value": false
+                      },
+                      {
+                        "Id": "seed",
+                        "Type": "int",
+                        "Value": 1
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "f6e1f8f7-c99f-9dc6-4878-3fd453231dd7",
+                    "Kind": "ImageCurve",
+                    "Name": "Weak spots",
+                    "X": 660,
+                    "Y": 302,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "curve",
+                        "Type": "curve",
+                        "Value": [
+                          {
+                            "time": 0.2,
+                            "value": 0.72,
+                            "interpolation": "linear"
+                          },
+                          {
+                            "time": 0.75,
+                            "value": 1,
+                            "interpolation": "linear"
+                          }
+                        ]
+                      },
+                      {
+                        "Id": "outside",
+                        "Type": "string",
+                        "Value": "hold"
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "70bb7396-7c4e-755f-72fb-300a19623220",
+                    "Kind": "ImageMultiply",
+                    "Name": "Energy that runs",
+                    "X": 990,
+                    "Y": 200,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
                     "Id": "e45af1ba-21b3-f5b4-2f56-102108cd2707",
                     "Kind": "ImageParticleColor",
                     "Name": "Particle Color",
-                    "X": 0,
-                    "Y": 470,
+                    "X": 660,
+                    "Y": 560,
                     "PortType": "FloatX4",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -16542,8 +16974,8 @@
                     "Id": "9469ad5d-278a-8c2f-36a8-3306f3d6f042",
                     "Kind": "ImageChannel",
                     "Name": "Alpha",
-                    "X": 330,
-                    "Y": 470,
+                    "X": 990,
+                    "Y": 482,
                     "PortType": "FloatX4",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -16565,7 +16997,7 @@
                     "Id": "7691aea0-c709-aa5a-ab8a-91880bab0ea5",
                     "Kind": "ImageMultiply",
                     "Name": "Weaker with the alpha",
-                    "X": 660,
+                    "X": 1320,
                     "Y": 328,
                     "PortType": "FloatX4",
                     "PortCategory": "Parameter",
@@ -16582,7 +17014,7 @@
                     "Id": "b74ea997-cc13-8bbd-1d80-5f80ef1ef19e",
                     "Kind": "ImageConstant",
                     "Name": "Line color",
-                    "X": 990,
+                    "X": 1650,
                     "Y": 0,
                     "PortType": "FloatX4",
                     "PortCategory": "Parameter",
@@ -16620,7 +17052,7 @@
                     "Id": "a209e99e-78e7-994f-d007-11c05d61aaf4",
                     "Kind": "ImageCurve",
                     "Name": "Glow",
-                    "X": 990,
+                    "X": 1650,
                     "Y": 258,
                     "PortType": "FloatX4",
                     "PortCategory": "Parameter",
@@ -16734,7 +17166,7 @@
                     "Id": "837b5860-899b-a812-bb90-b71b033cc4c6",
                     "Kind": "ImageMultiply",
                     "Name": "Colored glow",
-                    "X": 1320,
+                    "X": 1980,
                     "Y": 117,
                     "PortType": "FloatX4",
                     "PortCategory": "Parameter",
@@ -16751,7 +17183,7 @@
                     "Id": "9ea9f941-4bb2-2dbf-4fe3-3c45289377c3",
                     "Kind": "ImageCurve",
                     "Name": "White core",
-                    "X": 1320,
+                    "X": 1980,
                     "Y": 399,
                     "PortType": "FloatX4",
                     "PortCategory": "Parameter",
@@ -16865,7 +17297,7 @@
                     "Id": "b644d62f-29ed-1503-5f29-1d8ddaa997a4",
                     "Kind": "ImageAdd",
                     "Name": "Glow and white core",
-                    "X": 1650,
+                    "X": 2310,
                     "Y": 246,
                     "PortType": "FloatX4",
                     "PortCategory": "Parameter",
@@ -16882,7 +17314,7 @@
                     "Id": "66cd488d-c9e4-00ae-c30a-af7214e3961e",
                     "Kind": "ImageResult",
                     "Name": "Image Result",
-                    "X": 1980,
+                    "X": 2640,
                     "Y": 210,
                     "PortType": "FloatX4",
                     "PortCategory": "Parameter",
@@ -16950,13 +17382,37 @@
                     "SourcePortId": "value"
                   },
                   {
+                    "SourceNodeId": "e68f22bf-7d9a-da3b-9b21-2dd0e7c36546",
+                    "TargetNodeId": "6e7519b1-4160-c137-a87c-53bdbd1bb227",
+                    "TargetPortId": "uv",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "6e7519b1-4160-c137-a87c-53bdbd1bb227",
+                    "TargetNodeId": "f6e1f8f7-c99f-9dc6-4878-3fd453231dd7",
+                    "TargetPortId": "a",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "10b61329-9458-1555-1c8b-33f4828c91f4",
+                    "TargetNodeId": "70bb7396-7c4e-755f-72fb-300a19623220",
+                    "TargetPortId": "a",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "f6e1f8f7-c99f-9dc6-4878-3fd453231dd7",
+                    "TargetNodeId": "70bb7396-7c4e-755f-72fb-300a19623220",
+                    "TargetPortId": "b",
+                    "SourcePortId": "value"
+                  },
+                  {
                     "SourceNodeId": "e45af1ba-21b3-f5b4-2f56-102108cd2707",
                     "TargetNodeId": "9469ad5d-278a-8c2f-36a8-3306f3d6f042",
                     "TargetPortId": "a",
                     "SourcePortId": "value"
                   },
                   {
-                    "SourceNodeId": "10b61329-9458-1555-1c8b-33f4828c91f4",
+                    "SourceNodeId": "70bb7396-7c4e-755f-72fb-300a19623220",
                     "TargetNodeId": "7691aea0-c709-aa5a-ab8a-91880bab0ea5",
                     "TargetPortId": "a",
                     "SourcePortId": "value"
@@ -17080,7 +17536,7 @@
               "Kind": "CpuParticle",
               "Name": "Source glow",
               "X": 7159,
-              "Y": 1236,
+              "Y": 1254,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -18289,8 +18745,8 @@
                               "Components": [
                                 {
                                   "Value": [
-                                    0.5,
-                                    0.5
+                                    0.9,
+                                    0.9
                                   ],
                                   "Curve": null
                                 }
@@ -18310,11 +18766,29 @@
                               "Components": [
                                 {
                                   "Value": [
-                                    3,
-                                    3.5,
-                                    5,
+                                    0.5,
+                                    0.9,
+                                    2.2,
                                     1
                                   ],
+                                  "Curve": null
+                                }
+                              ]
+                            },
+                            {
+                              "ItemId": "54f03380-d28e-5cf0-61b6-69beddc06671",
+                              "Components": [
+                                {
+                                  "Value": 0,
+                                  "Curve": null
+                                }
+                              ]
+                            },
+                            {
+                              "ItemId": "09895b43-b0d4-894b-66a0-411fcd6c2582",
+                              "Components": [
+                                {
+                                  "Value": 0,
                                   "Curve": null
                                 }
                               ]
@@ -19425,8 +19899,8 @@
                               "Components": [
                                 {
                                   "Value": [
-                                    0.5,
-                                    0.5
+                                    0.9,
+                                    0.9
                                   ],
                                   "Curve": null
                                 }
@@ -20750,9 +21224,9 @@
                               "Components": [
                                 {
                                   "Value": [
-                                    3,
-                                    3.5,
-                                    5,
+                                    0.5,
+                                    0.9,
+                                    2.2,
                                     1
                                   ],
                                   "Curve": null
@@ -20764,9 +21238,9 @@
                               "Components": [
                                 {
                                   "Value": [
+                                    0.2,
+                                    0.5,
                                     2,
-                                    2.5,
-                                    5,
                                     1
                                   ],
                                   "Curve": null
@@ -20781,7 +21255,7 @@
                                   "Curve": {
                                     "Keys": [
                                       {
-                                        "Id": "e3302338-bb5c-7c8f-6e71-a888d1d66ec5",
+                                        "Id": "34a9f57c-0835-2da2-e828-e717c267b411",
                                         "TimeSeconds": 0,
                                         "Value": 1,
                                         "InSlope": 0,
@@ -20789,7 +21263,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "e1eeb49b-85f8-ea2b-296a-44cad854c9ff",
+                                        "Id": "1e5cb4f3-4ff2-de1b-2b5e-b11c7495f4f5",
                                         "TimeSeconds": 1,
                                         "Value": 0,
                                         "InSlope": 0,
@@ -21136,7 +21610,7 @@
               "Kind": "ProceduralTexture",
               "Name": "Source glow texture",
               "X": 6363,
-              "Y": 1329,
+              "Y": 1347,
               "PortType": "ProceduralTexture",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -21278,7 +21752,7 @@
               "Kind": "ProceduralMaterial",
               "Name": "Source glow material",
               "X": 6759,
-              "Y": 1329,
+              "Y": 1347,
               "PortType": "Material",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -21370,7 +21844,7 @@
               "Kind": "CpuParticle",
               "Name": "Impact flash",
               "X": 7159,
-              "Y": 1544,
+              "Y": 1562,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -22579,8 +23053,8 @@
                               "Components": [
                                 {
                                   "Value": [
-                                    0.8,
-                                    0.8
+                                    1.4,
+                                    1.4
                                   ],
                                   "Curve": null
                                 }
@@ -22600,11 +23074,29 @@
                               "Components": [
                                 {
                                   "Value": [
-                                    3,
-                                    3.5,
-                                    5,
+                                    0.5,
+                                    0.9,
+                                    2.2,
                                     1
                                   ],
+                                  "Curve": null
+                                }
+                              ]
+                            },
+                            {
+                              "ItemId": "54f03380-d28e-5cf0-61b6-69beddc06671",
+                              "Components": [
+                                {
+                                  "Value": 0,
+                                  "Curve": null
+                                }
+                              ]
+                            },
+                            {
+                              "ItemId": "09895b43-b0d4-894b-66a0-411fcd6c2582",
+                              "Components": [
+                                {
+                                  "Value": 0,
                                   "Curve": null
                                 }
                               ]
@@ -23715,8 +24207,8 @@
                               "Components": [
                                 {
                                   "Value": [
-                                    0.8,
-                                    0.8
+                                    1.4,
+                                    1.4
                                   ],
                                   "Curve": null
                                 }
@@ -25040,9 +25532,9 @@
                               "Components": [
                                 {
                                   "Value": [
-                                    3,
-                                    3.5,
-                                    5,
+                                    0.5,
+                                    0.9,
+                                    2.2,
                                     1
                                   ],
                                   "Curve": null
@@ -25054,9 +25546,9 @@
                               "Components": [
                                 {
                                   "Value": [
+                                    0.2,
+                                    0.5,
                                     2,
-                                    2.5,
-                                    5,
                                     1
                                   ],
                                   "Curve": null
@@ -25071,7 +25563,7 @@
                                   "Curve": {
                                     "Keys": [
                                       {
-                                        "Id": "58636d39-e8dc-5611-c3b4-8b69b33ec0b7",
+                                        "Id": "8fe20f8b-c477-e332-7602-d4be44ed9f86",
                                         "TimeSeconds": 0,
                                         "Value": 1,
                                         "InSlope": 0,
@@ -25079,7 +25571,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "79b454d0-7ba1-8b7d-78e6-1d6ec945b42f",
+                                        "Id": "6de550f6-7a8a-bdc8-67d8-b29345d457d8",
                                         "TimeSeconds": 1,
                                         "Value": 0,
                                         "InSlope": 0,
@@ -25426,7 +25918,7 @@
               "Kind": "ProceduralTexture",
               "Name": "Impact flash texture",
               "X": 6363,
-              "Y": 1553,
+              "Y": 1571,
               "PortType": "ProceduralTexture",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -25568,7 +26060,7 @@
               "Kind": "ProceduralMaterial",
               "Name": "Impact flash material",
               "X": 6759,
-              "Y": 1553,
+              "Y": 1571,
               "PortType": "Material",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -25660,7 +26152,7 @@
               "Kind": "CpuParticle",
               "Name": "Impact sparks",
               "X": 7159,
-              "Y": 1792,
+              "Y": 1810,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -26895,6 +27387,24 @@
                                     5,
                                     1
                                   ],
+                                  "Curve": null
+                                }
+                              ]
+                            },
+                            {
+                              "ItemId": "54f03380-d28e-5cf0-61b6-69beddc06671",
+                              "Components": [
+                                {
+                                  "Value": 0,
+                                  "Curve": null
+                                }
+                              ]
+                            },
+                            {
+                              "ItemId": "09895b43-b0d4-894b-66a0-411fcd6c2582",
+                              "Components": [
+                                {
+                                  "Value": 0,
                                   "Curve": null
                                 }
                               ]
@@ -29361,7 +29871,7 @@
                                   "Curve": {
                                     "Keys": [
                                       {
-                                        "Id": "711785bd-2f69-376e-680e-db03bf82eed1",
+                                        "Id": "a617aea4-38e1-9f26-35b0-7cd5365d278c",
                                         "TimeSeconds": 0,
                                         "Value": 1,
                                         "InSlope": 0,
@@ -29369,7 +29879,7 @@
                                         "Interpolation": "Linear"
                                       },
                                       {
-                                        "Id": "220b2a46-012e-692a-cde1-093f0d258bf4",
+                                        "Id": "e8a23f62-c56d-9cb3-236f-8aa75ec7c449",
                                         "TimeSeconds": 1,
                                         "Value": 0,
                                         "InSlope": 0,
@@ -29894,7 +30404,7 @@
               "Kind": "ProceduralTexture",
               "Name": "Impact sparks texture",
               "X": 6363,
-              "Y": 1843,
+              "Y": 1861,
               "PortType": "ProceduralTexture",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -30036,7 +30546,7 @@
               "Kind": "ProceduralMaterial",
               "Name": "Impact sparks material",
               "X": 6759,
-              "Y": 1843,
+              "Y": 1861,
               "PortType": "Material",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -30137,7 +30647,7 @@
                 {
                   "Id": "text",
                   "Type": "string",
-                  "Value": "Reference \u00B7 Beam (looping)\nA beam between two moving points, about 10 m along the owner\u0027s \u002BZ (forward), a glow at the source and a flash and sparks where it hits. Compose Vector3 builds each point from Sin of Effect Age, and a Transform places it at the owner; that Matrix is also the Emitter Matrix of the particles at that end, so they move with it. Transform Between Points turns Start and End into a Matrix: at Start, X along End \u2212 Start and scaled to the distance. That Matrix is the Draw Matrix of a ribbon from (0, 0, 0) to (1, 0, 0), so the beam always reaches from one point to the other. The Direct Ribbon Renderer turns it to the camera, and its width pulses. The material Glowing Line gives the light across the beam: a nearly white core, a light color, the full color, then a soft end. Pick the color at its Line color. Wire your own points (Game Input, a hit position) in place of the two that sway.\n\u52D5\u304F 2 \u70B9\u306E\u9593\u306E\u30D3\u30FC\u30E0\u3002\u30AA\u30FC\u30CA\u30FC\u306E \u002BZ\uFF08\u524D\uFF09\u3078\u7D04 10 m\u3002\u6839\u5143\u306E\u5149\u3001\u5F53\u305F\u3063\u305F\u6240\u306E\u9583\u5149\u3068\u706B\u82B1\u3002Compose Vector3 \u3067 Effect Age \u306E Sin \u304B\u3089\u70B9\u3092\u4F5C\u308A\u3001Transform \u3067\u30AA\u30FC\u30CA\u30FC\u306E\u6240\u306B\u7F6E\u304D\u307E\u3059\u3002\u305D\u306E\u884C\u5217\u306F\u305D\u306E\u7AEF\u306E\u30D1\u30FC\u30C6\u30A3\u30AF\u30EB\u306E Emitter Matrix \u306B\u3082\u306A\u308B\u306E\u3067\u3001\u30D1\u30FC\u30C6\u30A3\u30AF\u30EB\u3082\u4E00\u7DD2\u306B\u52D5\u304D\u307E\u3059\u30022 \u70B9\u306E\u9593\u306E\u5909\u63DB\u304C\u59CB\u70B9\u3068\u7D42\u70B9\u3092\u884C\u5217\u306B\u3057\u307E\u3059\uFF1A\u4F4D\u7F6E\u306F\u59CB\u70B9\u3001X \u3092\u7D42\u70B9 \u2212 \u59CB\u70B9\u306E\u5411\u304D\u306B\u3057\u3066\u8DDD\u96E2\u3076\u3093\u4F38\u3070\u3057\u307E\u3059\u3002\u305D\u306E\u884C\u5217\u3092 (0, 0, 0) \u304B\u3089 (1, 0, 0) \u307E\u3067\u306E\u30EA\u30DC\u30F3\u306E Draw Matrix \u306B\u3059\u308B\u306E\u3067\u3001\u30D3\u30FC\u30E0\u306F\u5E38\u306B 2 \u70B9\u306E\u9593\u306B\u5F35\u3089\u308C\u307E\u3059\u3002Direct Ribbon Renderer \u304C\u30EA\u30DC\u30F3\u3092\u30AB\u30E1\u30E9\u306B\u5411\u3051\u3001\u592A\u3055\u306F\u8108\u6253\u3061\u307E\u3059\u3002\u30DE\u30C6\u30EA\u30A2\u30EB\u300C\u5149\u308B\u7DDA\u300D\u304C\u30D3\u30FC\u30E0\u3092\u6A2A\u5207\u308B\u5149\u3092\u4F5C\u308A\u307E\u3059\u3002\u4E2D\u592E\u306F\u307B\u307C\u767D\u3001\u6B21\u306B\u660E\u308B\u3044\u8272\u3001\u672C\u6765\u306E\u8272\u3001\u305D\u3057\u3066\u306A\u3081\u3089\u304B\u306B\u6D88\u3048\u307E\u3059\u3002\u8272\u306F Line color \u3067\u9078\u3073\u307E\u3059\u3002\u63FA\u308C\u308B 2 \u70B9\u306E\u4EE3\u308F\u308A\u306B\u3001\u81EA\u5206\u306E\u70B9\uFF08Game Input\u3001\u5F53\u305F\u3063\u305F\u4F4D\u7F6E\u306A\u3069\uFF09\u3092\u3064\u306A\u3052\u307E\u3059\u3002"
+                  "Value": "Reference \u00B7 Beam (looping)\nA beam between two moving points, about 10 m along the owner\u0027s \u002BZ (forward), a glow at the source and a flash and sparks where it hits. Compose Vector3 builds each point from Sin of Effect Age, and a Transform places it at the owner; that Matrix is also the Emitter Matrix of the particles at that end, so they move with it. Transform Between Points turns Start and End into a Matrix: at Start, X along End \u2212 Start and scaled to the distance. That Matrix is the Draw Matrix of a ribbon from (0, 0, 0) to (1, 0, 0), so the beam always reaches from one point to the other. The Direct Ribbon Renderer turns it to the camera, and its width pulses. The material Glowing Line gives the light across the beam: a nearly white core, a light color, the full color, then a soft end. Weak spots run along it, so one sees the energy flow. Pick the color at its Line color. Wire your own points (Game Input, a hit position) in place of the two that sway.\n\u52D5\u304F 2 \u70B9\u306E\u9593\u306E\u30D3\u30FC\u30E0\u3002\u30AA\u30FC\u30CA\u30FC\u306E \u002BZ\uFF08\u524D\uFF09\u3078\u7D04 10 m\u3002\u6839\u5143\u306E\u5149\u3001\u5F53\u305F\u3063\u305F\u6240\u306E\u9583\u5149\u3068\u706B\u82B1\u3002Compose Vector3 \u3067 Effect Age \u306E Sin \u304B\u3089\u70B9\u3092\u4F5C\u308A\u3001Transform \u3067\u30AA\u30FC\u30CA\u30FC\u306E\u6240\u306B\u7F6E\u304D\u307E\u3059\u3002\u305D\u306E\u884C\u5217\u306F\u305D\u306E\u7AEF\u306E\u30D1\u30FC\u30C6\u30A3\u30AF\u30EB\u306E Emitter Matrix \u306B\u3082\u306A\u308B\u306E\u3067\u3001\u30D1\u30FC\u30C6\u30A3\u30AF\u30EB\u3082\u4E00\u7DD2\u306B\u52D5\u304D\u307E\u3059\u30022 \u70B9\u306E\u9593\u306E\u5909\u63DB\u304C\u59CB\u70B9\u3068\u7D42\u70B9\u3092\u884C\u5217\u306B\u3057\u307E\u3059\uFF1A\u4F4D\u7F6E\u306F\u59CB\u70B9\u3001X \u3092\u7D42\u70B9 \u2212 \u59CB\u70B9\u306E\u5411\u304D\u306B\u3057\u3066\u8DDD\u96E2\u3076\u3093\u4F38\u3070\u3057\u307E\u3059\u3002\u305D\u306E\u884C\u5217\u3092 (0, 0, 0) \u304B\u3089 (1, 0, 0) \u307E\u3067\u306E\u30EA\u30DC\u30F3\u306E Draw Matrix \u306B\u3059\u308B\u306E\u3067\u3001\u30D3\u30FC\u30E0\u306F\u5E38\u306B 2 \u70B9\u306E\u9593\u306B\u5F35\u3089\u308C\u307E\u3059\u3002Direct Ribbon Renderer \u304C\u30EA\u30DC\u30F3\u3092\u30AB\u30E1\u30E9\u306B\u5411\u3051\u3001\u592A\u3055\u306F\u8108\u6253\u3061\u307E\u3059\u3002\u30DE\u30C6\u30EA\u30A2\u30EB\u300C\u5149\u308B\u7DDA\u300D\u304C\u30D3\u30FC\u30E0\u3092\u6A2A\u5207\u308B\u5149\u3092\u4F5C\u308A\u307E\u3059\u3002\u4E2D\u592E\u306F\u307B\u307C\u767D\u3001\u6B21\u306B\u660E\u308B\u3044\u8272\u3001\u672C\u6765\u306E\u8272\u3001\u305D\u3057\u3066\u306A\u3081\u3089\u304B\u306B\u6D88\u3048\u307E\u3059\u3002\u5F31\u3044\u6240\u304C\u30D3\u30FC\u30E0\u306B\u6CBF\u3063\u3066\u8D70\u308B\u306E\u3067\u3001\u30A8\u30CD\u30EB\u30AE\u30FC\u306E\u6D41\u308C\u304C\u898B\u3048\u307E\u3059\u3002\u8272\u306F Line color \u3067\u9078\u3073\u307E\u3059\u3002\u63FA\u308C\u308B 2 \u70B9\u306E\u4EE3\u308F\u308A\u306B\u3001\u81EA\u5206\u306E\u70B9\uFF08Game Input\u3001\u5F53\u305F\u3063\u305F\u4F4D\u7F6E\u306A\u3069\uFF09\u3092\u3064\u306A\u3052\u307E\u3059\u3002"
                 },
                 {
                   "Id": "width",
@@ -30253,7 +30763,7 @@
               "Kind": "NamedRerouteUsage",
               "Name": "Named Reroute Usage",
               "X": 6363,
-              "Y": 763,
+              "Y": 781,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -30391,7 +30901,7 @@
               "Kind": "NamedRerouteUsage",
               "Name": "Named Reroute Usage",
               "X": 6759,
-              "Y": 1191,
+              "Y": 1209,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -30437,7 +30947,7 @@
               "Kind": "NamedRerouteUsage",
               "Name": "Named Reroute Usage",
               "X": 6759,
-              "Y": 1705,
+              "Y": 1723,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -30545,7 +31055,7 @@
                 {
                   "Id": "height",
                   "Type": "float",
-                  "Value": 1011
+                  "Value": 1029
                 }
               ],
               "GroupAsset": null,
@@ -30559,7 +31069,7 @@
               "Kind": "Comment",
               "Name": "Particles at both ends",
               "X": 6333,
-              "Y": 1071,
+              "Y": 1089,
               "PortType": "Comment",
               "PortCategory": "Parameter",
               "Curve": null,

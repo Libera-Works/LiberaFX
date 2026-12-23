@@ -52,9 +52,10 @@ public static class GlowingLineMaterial
     /// <param name="round">The end of a line for a sprite: the same course around the middle. A sprite as large as the ribbon is wide, over a ribbon
     /// that fades in below it, makes the line end round without a seam.</param>
     /// <param name="course">Another course than Course, for example a small light in the middle and a rim.</param>
+    /// <param name="flow">Above 0: weak spots run along the line (U), this many on its length; they need half a second for the whole line. Along a ribbon only.</param>
     /// <param name="other">A second colour: each particle gets its own mixture of both (Particle Seed).</param>
     public static ProceduralRecipe Create(float[] colour, bool sprite = false, SoftEnds soft = SoftEnds.Both, float[]? other = null, bool cooling = false, bool round = false,
-        (double Away, double Bright)[]? course = null)
+        (double Away, double Bright)[]? course = null, float flow = 0)
     {
         var steps = new List<ProceduralPixelOperation>();
         uint Add(uint kind, string name, uint a = 0, uint b = 0, float[]? values = null, (double In, double Out)[]? curve = null)
@@ -73,6 +74,11 @@ public static class GlowingLineMaterial
             : Curve("Soft course", Add(4, "Across the line", values: sprite ? [1, 0] : [0, 1]), [.. course.Reverse().Select(key => (.5 - key.Away * .5, key.Bright)), .. course.Select(key => (.5 + key.Away * .5, key.Bright))]);
         if (!round && soft is (SoftEnds.Tail or SoftEnds.Both))
             light = Add(18, "With soft ends", light, Curve("Soft ends", Add(4, "Along the line", values: sprite ? [0, 1] : [1, 0]), [.. soft == SoftEnds.Tail ? [(0d, 1d)] : new[] { (0d, 0d), (.01, .55), (.03, 1d) }, (.97, 1), (.99, .55), (1, 0)]));
+        if (flow > 0)
+        {
+            var spots = Add(ProceduralResourceSchema.NoiseKind, "Spots", Add(ProceduralResourceSchema.ScrollUvKind, "Run along the line", 0, values: [1, 0, .5f]), values: [flow, 1, 0, 0, 2, .5f]);
+            light = Add(18, "Energy that runs", light, Curve("Weak spots", spots, [(.2, .72), (.75, 1)]));
+        }
         var particle = Add(37, "Particle Color");
         var alpha = Add(28, "Alpha", particle, values: [3]);
         light = cooling ? Add(18, "Narrower as it cools", light, Curve("Width over the heat", alpha, CoolingWidth)) : Add(18, "Weaker with the alpha", light, alpha);

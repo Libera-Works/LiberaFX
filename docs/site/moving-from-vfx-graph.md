@@ -145,7 +145,7 @@ Bundled samples build the classic effects with the Effect Graph and simple shape
 | `ReferenceLandingDust.lfxproj` | Landing dust (one shot): a dust ring pushed out along the ground and pebbles that bounce (Collide Plane). |
 | `ReferenceSplash.lfxproj` | Water splash (one shot): velocity-stretched droplets that fall and stop on the ground, spray mist and a ripple ring. |
 | `ReferenceAura.lfxproj` | Aura: wisps rising around a character and swayed by curl noise, sparks and a turning ring at the feet. |
-| `ReferenceBeam.lfxproj` | Beam: a beam of about 10 m between two moving points, with a pulsing width (a Direct Ribbon with the material Glowing Line, placed by Transform Between Points), a source glow and hit sparks. |
+| `ReferenceBeam.lfxproj` | Beam: a beam of about 10 m between two moving points, with a pulsing width and light that runs along it (a Direct Ribbon with the material Glowing Line, placed by Transform Between Points), a source glow and hit sparks. |
 | `ReferenceToonFlame.lfxproj` | Toon flame: flat colours with a hard edge, from a **Masked** Procedural Material whose opacity loses the particle's age. |
 | `ReferenceMagicFire.lfxproj` | A campfire beside a magic fire: the campfire follows the camera's exposure, the magic fire looks the same at every exposure ([Exposure compensation](procedural-resources.md#exposure-compensation)). |
 

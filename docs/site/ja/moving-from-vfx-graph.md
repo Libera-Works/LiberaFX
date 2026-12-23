@@ -145,7 +145,7 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 | `ReferenceLandingDust.lfxproj` | 着地の土ぼこり（1 回）：地面に沿って広がる土煙と、地面で跳ねる小石（Collide Plane）。 |
 | `ReferenceSplash.lfxproj` | 水しぶき（1 回）：速度の向きに伸びて落ち、地面で止まるしずく、霧、波紋のリング。 |
 | `ReferenceAura.lfxproj` | オーラ：キャラクターの周りで上がり、カールノイズで揺れる炎、火花、足元で回るリング。 |
-| `ReferenceBeam.lfxproj` | ビーム：動く 2 点の間に約 10 m、脈打つ太さ（マテリアル「光る線」の Direct Ribbon を 2 点の間の変換で置く）、根元の光、当たった所の火花。 |
+| `ReferenceBeam.lfxproj` | ビーム：動く 2 点の間に約 10 m、脈打つ太さと、ビームに沿って流れる光（マテリアル「光る線」の Direct Ribbon を 2 点の間の変換で置く）、根元の光、当たった所の火花。 |
 | `ReferenceToonFlame.lfxproj` | トゥーンの炎：くっきりした輪郭と塗り分けの色。ブレンドが **マスク** の Procedural Material で、粒が年を取ると欠けて消える。 |
 | `ReferenceMagicFire.lfxproj` | 焚き火と魔法の炎：焚き火はカメラの露出に従い、魔法の炎はどの露出でも同じに見える（[露出の打ち消し](procedural-resources.md#exposure-compensation)）。 |
 
