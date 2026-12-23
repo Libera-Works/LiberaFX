@@ -58,7 +58,7 @@ public:
         auto text = "The water of '" + fluid + "' throws no spray here. Spray of water plays in Godot only (Forward+ and Mobile).";
         const auto lock = std::lock_guard(mutex_);
         if (makesSpray_.load(std::memory_order_acquire)) return;
-        if (std::find(waiting_.begin(), waiting_.end(), text) != waiting_.end()) return;
+        if (std::find(spray_.begin(), spray_.end(), text) != spray_.end()) return; // every new instance of a group comes here again
         spray_.push_back(text);
         waiting_.push_back(std::move(text));
         any_.store(true, std::memory_order_release);
@@ -83,7 +83,7 @@ public:
     }
 private:
     std::mutex mutex_;
-    std::vector<std::string> waiting_, spray_; // spray_: which of the texts are of addSpray
+    std::vector<std::string> waiting_, spray_; // spray_: the texts of addSpray, waiting or told
     std::atomic<bool> makesSpray_{false};
     std::atomic<bool> any_{false};
 };

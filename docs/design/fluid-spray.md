@@ -132,8 +132,8 @@ What the design only supposed, and what step 1 does:
 - Several steps in a frame: only the last one is looked at, with the time of all of them.
 - The points are in effect space, with the water's Draw Matrix in them, like the particles of a system. A Draw Matrix of the
   drops moves them away from the water, as it does for every reader of Event Points.
-- A fluid inside a Spawnable Group: each instance has its own records and its own seed, and gives its points only to the particles of the
-  same instance. Not tested yet.
+- A fluid inside a Spawnable Group gives no spray yet: the Point Sets belong to the effect, and the water has to stand in the same scope.
+  The compiler refuses it.
 
 ## 8. Questions and decisions
 
