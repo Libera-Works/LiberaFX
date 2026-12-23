@@ -221,6 +221,7 @@ public partial class GpuWorkspaceView : UserControl
         Workspace.Refreshed += OnRefreshed;
         Workspace.LayoutChanged += OnLayoutChanged;
         Workspace.StatusChanged += OnStatusChanged;
+        graph.PropertyChanged += OnGraphPropertyChanged;
         _visualKernelId = null;
         _selection = _wireSource = null;
         _selectedNodes.Clear();
@@ -247,7 +248,12 @@ public partial class GpuWorkspaceView : UserControl
         vm.Refreshed -= OnRefreshed;
         vm.LayoutChanged -= OnLayoutChanged;
         vm.StatusChanged -= OnStatusChanged;
+        vm.Graph.PropertyChanged -= OnGraphPropertyChanged;
         vm.Dispose(); Workspace = null;
+    }
+    private void OnGraphPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(GraphWorkspaceViewModel.FadedNodes) && Workspace is { Kernel: null } && !_drafting) Refresh();
     }
     private void OnStatusChanged(object? sender, EventArgs e)
     {
@@ -308,6 +314,7 @@ public partial class GpuWorkspaceView : UserControl
             {
                 AddSimulationModeControl(vm);
                 BuildFluidOverview(vm);
+                FadeWithOwner();
                 AddTopologyDraftNotice(vm);
             }
             else if (vm.Kernel is null)

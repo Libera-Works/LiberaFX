@@ -49,6 +49,9 @@ public sealed class ThemeSettingsService
     /// <summary>#391: the text on a grey card: the scheme's own, or white or black when that one is too weak on the grey.</summary>
     public static IBrush NotDrawnText => NotDrawnTextBrush;
     private static readonly SolidColorBrush NotDrawnTextBrush = new();
+    /// <summary>#391: all text on a half transparent card: the scheme's normal text colour.</summary>
+    public static IBrush FadedText => FadedTextBrush;
+    private static readonly SolidColorBrush FadedTextBrush = new();
     internal static IBrush EditorRenderBrush(string name) => EditorRenderBrushes[name];
 
     public ThemeSettingsService()
@@ -220,12 +223,38 @@ public sealed class ThemeSettingsService
         }
         NotDrawnTextBrush.Color = TextOn(EditorBrushes["NodeNotDrawn"].Color, scheme.Palette?.Foreground is { } text ? ParseColor(text) : null);
         resources["EffectNodeNotDrawnTextBrush"] = NotDrawnTextBrush;
+        FadedTextBrush.Color = scheme.Palette?.Foreground is { } normal ? ParseColor(normal)
+            : application.ActualThemeVariant == ThemeVariant.Light ? Colors.Black : Colors.White;
+        resources["EffectFadedOpacity"] = scheme.Palette is { } colors
+            ? FadedOpacity(ParseColor(colors.Region), ParseColor(colors.Surface), ParseColor(colors.Foreground), EditorBrushes["NodeNotDrawn"].Color) : LeastFade;
         ApplyFonts(resources, settings);
         EditorColorsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     internal static Color TextOn(Color background, Color? own) => own is { } color && Contrast(color, background) >= 4.5 ? color
         : Contrast(Colors.White, background) >= Contrast(Colors.Black, background) ? Colors.White : Colors.Black;
+
+    internal const double LeastFade = .5, MostFade = .8, FadedContrast = 3;
+
+    /// <summary>
+    /// #391: how strong a half transparent card is: half, or as much more as its text needs for a contrast of 3 : 1, on a normal and on a grey card.
+    /// </summary>
+    internal static double FadedOpacity(Color canvas, Color card, Color text, Color grey)
+    {
+        var greyText = TextOn(grey, text);
+        for (var step = 0; ; step++)
+        {
+            var opacity = Math.Round(LeastFade + step * .01, 2);
+            if (opacity >= MostFade || Readable(text, card) && Readable(greyText, grey)) return opacity;
+            bool Readable(Color front, Color back) => Contrast(Over(front, opacity), Over(back, opacity)) >= FadedContrast;
+        }
+
+        Color Over(Color color, double opacity)
+        {
+            byte Mix(byte top, byte below) => (byte)Math.Round(top * opacity + below * (1 - opacity));
+            return Color.FromRgb(Mix(color.R, canvas.R), Mix(color.G, canvas.G), Mix(color.B, canvas.B));
+        }
+    }
 
     /// <summary>The contrast of two opaque colours, 1 to 21 (WCAG).</summary>
     internal static double Contrast(Color a, Color b)

@@ -1723,6 +1723,12 @@ internal static class Program
             LiberaFx.Tests.NotDrawnTests.Cost();
             return;
         }
+        if (args is ["--quality-view"] or ["--quality-view", _])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.QualityViewTests.Run(args.Length == 2 ? args[1] : null);
+            return;
+        }
         if (args is ["--not-drawn"] or ["--not-drawn", _])
         {
             InitializeIsolatedUi();

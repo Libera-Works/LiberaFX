@@ -239,6 +239,10 @@ the graph-level options instead; a different selection can expose a different
 set of fields. Use the lock control if you want to keep an inspector on one
 selection while examining another with a separate inspector slot.
 
+The **Quality** button of the Outliner makes the nodes that the checked quality
+levels leave out half transparent. See
+[See one level in the graph](quality-lod.md#quality-view).
+
 Use **Node List** to look up a type and drag it onto the canvas. Finding a type
 doesn't establish whether it can connect to a particular pin. Check the pin type
 and whether it carries a value or a Signal before wiring it. See the

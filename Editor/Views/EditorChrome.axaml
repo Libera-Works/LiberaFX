@@ -141,6 +141,10 @@
     <Style Selector="Border.flow-card.not-drawn, Border.flow-card.not-drawn.selected, Border.flow-card.not-drawn:pointerover">
         <Setter Property="Background" Value="{DynamicResource EffectNodeNotDrawnBrush}" />
     </Style>
+    <!-- #391: drawn at none of the quality levels checked in the Outliner (NotDrawnSurface.IsFaded). -->
+    <Style Selector=":is(Control).faded">
+        <Setter Property="Opacity" Value="{DynamicResource EffectFadedOpacity}" />
+    </Style>
     <Style Selector="Border.flow-target-group">
         <Setter Property="Background" Value="{DynamicResource EffectWindowBackgroundBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource EditorChromeDividerBrush}" />

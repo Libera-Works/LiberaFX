@@ -135,7 +135,7 @@ public sealed class DrawStackView : UserControl
 
     private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsDrawOrderOverview) or nameof(GraphWorkspaceViewModel.IsReadOnly))
+        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsDrawOrderOverview) or nameof(GraphWorkspaceViewModel.FadedNodes) or nameof(GraphWorkspaceViewModel.IsReadOnly))
             QueueRefresh();
     }
 
@@ -321,6 +321,7 @@ public sealed class DrawStackView : UserControl
         };
         card.Classes.Add("flow-card");
         card.Classes.Add("clickable");
+        Controls.NotDrawnSurface.SetIsFaded(card, graph.FadedNodes.Contains(entry.Renderer.Id));
         if (_selectedId == entry.Renderer.Id)
             card.Classes.Add("selected");
         ToolTip.SetTip(card, LocalizationService.Shared.Get("DrawOrder.EntryTip"));
@@ -377,7 +378,7 @@ public sealed class DrawStackView : UserControl
         {
             if (Math.Abs(position.Y - drag.Start.Y) < DragThreshold && Math.Abs(position.X - drag.Start.X) < DragThreshold) return;
             drag.Moving = true;
-            drag.Card.Opacity = 0.5;
+            Controls.CardDrag.Begin(drag.Card);
         }
         AutoScroll(position);
         drag.Target = DropTarget(drag, position);
@@ -432,7 +433,7 @@ public sealed class DrawStackView : UserControl
             _forbiddenSection.BorderBrush = Brushes.Transparent;
             _forbiddenSection = null;
         }
-        if (_drag is { } drag) drag.Card.Opacity = 1;
+        if (_drag is { } drag) Controls.CardDrag.End(drag.Card);
         _drag = null;
     }
 

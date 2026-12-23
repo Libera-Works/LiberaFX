@@ -34,7 +34,7 @@ public sealed partial class DockFactory : Factory
     {
         var graphDocument = InitialDocument;
 
-        var outliner = new OutlinerViewModel(_activeGraph, _main.PreviewVisibility)
+        var outliner = new OutlinerViewModel(_activeGraph, _main.PreviewVisibility, _main.QualityView)
         {
             Id = "Outliner",
             Title = LocalizationService.Shared.Get("Messages.Tool.Outliner")

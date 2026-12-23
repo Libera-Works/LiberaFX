@@ -32,6 +32,8 @@ public sealed record CpuParticleFlowStage(GraphNodeViewModel? Node, string Title
     /// <summary>#391: what is not drawn in the graph this card stands for (Constraint, Topology), and the way to it.</summary>
     public NotDrawnState? Inside { get; init; }
     public Action? OpenInside { get; init; }
+    /// <summary>#391: drawn at none of the checked quality levels.</summary>
+    public bool IsFaded { get; init; }
     public bool IsInsideNotDrawn => Inside is { IsNotDrawn: true };
 }
 
@@ -121,7 +123,7 @@ public partial class CpuParticleFlowView : UserControl
 
     private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsCpuParticleOverview) or nameof(GraphWorkspaceViewModel.RendererJudge) or
+        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsCpuParticleOverview) or nameof(GraphWorkspaceViewModel.RendererJudge) or nameof(GraphWorkspaceViewModel.FadedNodes) or
             nameof(GraphWorkspaceViewModel.SelectedNode))
         {
             RefreshStages();
@@ -217,7 +219,14 @@ public partial class CpuParticleFlowView : UserControl
             items.Add(target);
         }
 
-        StageList.ItemsSource = items;
+        // Constraint and Topology have no node of their own here: they go with the particle.
+        var particleFaded = particlePath.Count > 0 && graph.FadedNodes.Contains(particlePath[^1]);
+        CpuParticleFlowStage Faded(CpuParticleFlowStage stage) => stage with
+        {
+            IsFaded = stage.Node is { } node ? graph.FadedNodes.Contains(node.Id) : particleFaded && !stage.IsTarget,
+            Children = stage.Children?.Select(Faded).ToArray()
+        };
+        StageList.ItemsSource = graph.FadedNodes.Count == 0 ? items : items.Select(Faded).ToList();
 
         CpuParticleFlowStage Stage(GraphNodeViewModel? node, string title, string detail, string action, bool hasPredecessor) =>
             new(node, title, detail, action, hasPredecessor, node is not null && ReferenceEquals(node, graph.SelectedNode));
@@ -323,7 +332,7 @@ public partial class CpuParticleFlowView : UserControl
         if (!_isDragging && (Math.Abs(current.X - start.X) > 6 || Math.Abs(current.Y - start.Y) > 6))
         {
             _isDragging = true;
-            card.Opacity = 0.55;
+            Controls.CardDrag.Begin(card);
             e.Pointer.Capture(card);
         }
     }
@@ -362,7 +371,7 @@ public partial class CpuParticleFlowView : UserControl
 
     private void ClearDragState()
     {
-        if (_dragCard is not null) _dragCard.Opacity = 1.0;
+        if (_dragCard is not null) Controls.CardDrag.End(_dragCard);
         _dragCard = null;
         _dragStage = null;
         _dragStart = null;

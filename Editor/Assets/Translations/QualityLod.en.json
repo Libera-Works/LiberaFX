@@ -77,5 +77,11 @@
   "QualityLod.BudgetWhenOver.never": "Never",
   "QualityLod.BudgetWhenOverTip": "Hide: it keeps simulating but is not drawn. Stop: it stops like a Stop row (particles and spawns end) and comes back empty. Never: it is always kept but still counted. It comes back when it fits under 90% of the limit and has been reduced at least 0.5 seconds.",
   "QualityLod.Settings.BudgetGroups": "Budget groups",
-  "QualityLod.Settings.BudgetGroupsHint": "Names, comma-separated (e.g. Ambient, Combat). Limits per platform and tier are in the platform profile."
+  "QualityLod.Settings.BudgetGroupsHint": "Names, comma-separated (e.g. Ambient, Combat). Limits per platform and tier are in the platform profile.",
+  "QualityView.Label": "Quality: {0}",
+  "QualityView.All": "All",
+  "QualityView.Only": "Only this",
+  "QualityView.OnlyName": "Show only {0}",
+  "QualityView.Tip": "Nodes that are drawn at none of the checked quality levels are half transparent. This changes only the view, not the effect.",
+  "QualityView.OffEverywhere": "Off at every quality level (Quality and LOD table), so it is never drawn."
 }

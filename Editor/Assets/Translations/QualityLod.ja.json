@@ -77,5 +77,11 @@
   "QualityLod.BudgetWhenOver.never": "減らさない",
   "QualityLod.BudgetWhenOverTip": "非表示: シミュレーションは続け、描画だけしません。停止: Stop 行と同じく止まり (パーティクルとスポーンが終わります)、戻るときは空から始まります。減らさない: 常に残しますが数には入ります。上限の 90% に収まり、0.5 秒以上減らされていたら戻ります。",
   "QualityLod.Settings.BudgetGroups": "バジェットグループ",
-  "QualityLod.Settings.BudgetGroupsHint": "名前をカンマ区切りで (例: Ambient, Combat)。プラットフォームとティアごとの上限はプラットフォームプロファイルで決めます。"
+  "QualityLod.Settings.BudgetGroupsHint": "名前をカンマ区切りで (例: Ambient, Combat)。プラットフォームとティアごとの上限はプラットフォームプロファイルで決めます。",
+  "QualityView.Label": "品質: {0}",
+  "QualityView.All": "すべて",
+  "QualityView.Only": "これだけ",
+  "QualityView.OnlyName": "{0} だけを表示",
+  "QualityView.Tip": "チェックした品質のどれでも描画されないノードを半透明にします。表示だけが変わり、エフェクトは変わりません。",
+  "QualityView.OffEverywhere": "すべての品質でオフです（品質と LOD の表）。描画されることはありません。"
 }

@@ -23,6 +23,21 @@ public partial class GpuWorkspaceView : UserControl
 {
     private void BuildFlow()
     {
+        BuildFlowCards();
+        FadeWithOwner();
+    }
+
+    // #391: a particle or fluid that is off at the checked quality levels takes its stages with it.
+    private void FadeWithOwner()
+    {
+        var vm = Workspace!;
+        if (!vm.Graph.FadedNodes.Contains(vm.ContainerId)) return;
+        foreach (var card in FlowPanel.Children.OfType<Border>().Where(card => card.Classes.Contains("flow-card")))
+            LiberaFx.Views.Controls.NotDrawnSurface.SetIsFaded(card, true);
+    }
+
+    private void BuildFlowCards()
+    {
         var vm = Workspace!;
         FlowPanel.Children.Clear();
         var topologyDraft = ParticleTopology.Read(vm.Graph.Nodes.FirstOrDefault(node => node.Id == vm.ContainerId)?.Parameters);
@@ -410,10 +425,13 @@ public partial class GpuWorkspaceView : UserControl
         return cards;
     }
 
-    // #391: the card of a renderer that a checked renderer of the engine does not draw: grey, with the mark before its title.
+    // #391: the card of a renderer that a checked renderer of the engine does not draw: grey, with the mark before its title. Half transparent when it is drawn at none of the
+    // checked quality levels.
     private static void MarkNotDrawn(GpuWorkspaceViewModel vm, GraphNodeSnapshot? renderer, Border card, StackPanel panel)
     {
-        if (renderer is null || vm.Graph.RendererJudge is not { } judge ||
+        if (renderer is null) return;
+        LiberaFx.Views.Controls.NotDrawnSurface.SetIsFaded(card, vm.Graph.FadedNodes.Contains(renderer.Id));
+        if (vm.Graph.RendererJudge is not { } judge ||
             LiberaFx.ViewModels.Graph.NotDrawnState.Of(judge, renderer.Kind, null) is not { IsNotDrawn: true } state) return;
         LiberaFx.Views.Controls.NotDrawnSurface.SetIsGrey(card, true);
         var title = panel.Children[0];
@@ -551,14 +569,14 @@ public partial class GpuWorkspaceView : UserControl
                     if (!e.GetCurrentPoint(childStack).Properties.IsLeftButtonPressed)
                     {
                         dragOrigin = null;
-                        if (dragging) { card.Opacity = 1.0; dragging = false; }
+                        if (dragging) { LiberaFx.Views.Controls.CardDrag.End(card); dragging = false; }
                         return;
                     }
                     var current = e.GetPosition(childStack);
                     if (!dragging && (Math.Abs(current.X - origin.X) > 6 || Math.Abs(current.Y - origin.Y) > 6))
                     {
                         dragging = true;
-                        card.Opacity = 0.55;
+                        LiberaFx.Views.Controls.CardDrag.Begin(card);
                         e.Pointer.Capture(card);
                     }
                 };
@@ -566,7 +584,7 @@ public partial class GpuWorkspaceView : UserControl
                 {
                     if (!dragging) { dragOrigin = null; return; }
                     var dropY = e.GetPosition(childStack).Y;
-                    card.Opacity = 1.0;
+                    LiberaFx.Views.Controls.CardDrag.End(card);
                     dragging = false;
                     dragOrigin = null;
                     e.Pointer.Capture(null);
@@ -587,7 +605,7 @@ public partial class GpuWorkspaceView : UserControl
                 card.PointerCaptureLost += (_, _) =>
                 {
                     dragOrigin = null;
-                    if (dragging) { card.Opacity = 1.0; dragging = false; }
+                    if (dragging) { LiberaFx.Views.Controls.CardDrag.End(card); dragging = false; }
                 };
             }
         }

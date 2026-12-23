@@ -2127,12 +2127,12 @@ What each renderer of an engine can draw: the renderers in the engine definition
 
 - Depends on: `graph-model`, `builtin-nodes`
 - Used by: nothing
-- Files: `Editor/Models/Graph/EngineRenderers.cs`, `Editor/Models/Graph/EngineTargets.cs`, `Editor/Assets/Engines/**`, `Tools/Write-RendererTable.py`, `docs/site/_data/engine-differences.json`, `Plugins/Godot/Tests/smokes.json`, `Plugins/Unity/Editor/Tests/verifications.json`, `docs/design/target-renderers.md`, `Tests/EngineRendererTests.cs`, `Editor/Models/Graph/TargetRenderers.cs`, `Editor/Services/Mcp/TargetRendererMcpTools.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.TargetRenderers.cs`, `Editor/Views/Windows/SettingsWindow.TargetRenderers.cs`, `Tests/TargetRendererTests.cs`, `Editor/Models/Graph/RendererJudge.cs`, `Editor/ViewModels/Graph/NotDrawnState.cs`, `Editor/ViewModels/Graph/GraphNodeViewModel.NotDrawn.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.NotDrawn.cs`, `Editor/ViewModels/Main/MainViewModel.NotDrawn.cs`, `Editor/Views/Controls/NotDrawnMark.cs`, `Editor/Views/Controls/NotDrawnSurface.cs`, `Tests/NotDrawnTests.cs`
+- Files: `Editor/Models/Graph/EngineRenderers.cs`, `Editor/Models/Graph/EngineTargets.cs`, `Editor/Assets/Engines/**`, `Tools/Write-RendererTable.py`, `docs/site/_data/engine-differences.json`, `Plugins/Godot/Tests/smokes.json`, `Plugins/Unity/Editor/Tests/verifications.json`, `docs/design/target-renderers.md`, `Tests/EngineRendererTests.cs`, `Editor/Models/Graph/TargetRenderers.cs`, `Editor/Services/Mcp/TargetRendererMcpTools.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.TargetRenderers.cs`, `Editor/Views/Windows/SettingsWindow.TargetRenderers.cs`, `Tests/TargetRendererTests.cs`, `Editor/Models/Graph/RendererJudge.cs`, `Editor/ViewModels/Graph/NotDrawnState.cs`, `Editor/ViewModels/Graph/GraphNodeViewModel.NotDrawn.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.NotDrawn.cs`, `Editor/ViewModels/Main/MainViewModel.NotDrawn.cs`, `Editor/Views/Controls/NotDrawnMark.cs`, `Editor/Views/Controls/NotDrawnSurface.cs`, `Tests/NotDrawnTests.cs`, `Editor/ViewModels/Graph/QualityViewState.cs`, `Editor/ViewModels/Graph/QualityFade.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.QualityFade.cs`, `Editor/ViewModels/Main/MainViewModel.QualityView.cs`, `Editor/Views/Controls/QualityViewButton.cs`, `Editor/Views/Controls/CardDrag.cs`, `Tests/QualityViewTests.cs`
 - Translations: `EngineFeature.*`, `NotDrawn.*`, `TargetRenderers.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| UI | .NET | `--target-renderers`, `--not-drawn` |
+| UI | .NET | `--target-renderers`, `--not-drawn`, `--quality-view` |
 | Logic | .NET | `--engine-renderers` (smoke), `--project-settings` |
 
 #### Engine Resources and Resource Identity (`engine-resources`)

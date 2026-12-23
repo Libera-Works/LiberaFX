@@ -319,7 +319,8 @@ public partial class MainViewModel : ViewModelBase
         Tags = new TagCatalog(TeamProfiles);
         TeamProfiles.Changed += OnGlobalGameIoListChanged;
         TeamProfiles.Changed += OnSharedPointNamesChanged;
-        TeamProfiles.Changed += (_, _) => RefreshNotDrawn();
+        TeamProfiles.Changed += (_, _) => { RefreshNotDrawn(); QualityView.RefreshLevels(); };
+        QualityView.Changed += OnQualityViewChanged;
         Log.Add("Application", LocalizationService.Shared.Get("Messages.EditorStarted"));
         LiberaFx.Services.PointSets.EngineMeshPreviews.BasisWarning += OnEngineMeshBasisWarning;
         McpAccessToken = mcpAccessToken;
@@ -477,7 +478,8 @@ public partial class MainViewModel : ViewModelBase
     {
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager(), GroupAssets, NodeDefinitions)
         {
-            PreviewVisibility = PreviewVisibility
+            PreviewVisibility = PreviewVisibility,
+            QualityView = QualityView
         };
         if (initializeNew)
         {

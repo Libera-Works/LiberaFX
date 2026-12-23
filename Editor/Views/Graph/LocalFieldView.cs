@@ -107,7 +107,7 @@ public sealed class LocalFieldView : UserControl
 
     private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsLocalFieldOverview) or nameof(GraphWorkspaceViewModel.RendererJudge) or nameof(GraphWorkspaceViewModel.IsReadOnly) or
+        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsLocalFieldOverview) or nameof(GraphWorkspaceViewModel.RendererJudge) or nameof(GraphWorkspaceViewModel.FadedNodes) or nameof(GraphWorkspaceViewModel.IsReadOnly) or
             nameof(GraphWorkspaceViewModel.DocumentName))
             QueueRefresh();
     }
@@ -232,6 +232,8 @@ public sealed class LocalFieldView : UserControl
             if (!flowMap) card.ContextFlyout = new MenuFlyout { Items = { Windows.FluidPicturesWindow.CreateMenuItem(this, graph, field.Node.Id) } };
             column.Children.Add(card);
         }
+        if (scope.GraphPath.Count > 0 && graph.FadedNodes.Contains(scope.GraphPath[^1]))
+            foreach (var card in column.Children.OfType<Border>()) Controls.NotDrawnSurface.SetIsFaded(card, true);
         return column;
     }
 

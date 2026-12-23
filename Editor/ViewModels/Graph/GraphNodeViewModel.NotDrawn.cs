@@ -1,3 +1,5 @@
+using LiberaFx.Services.Settings;
+
 namespace LiberaFx.ViewModels.Graph;
 
 public sealed partial class GraphNodeViewModel
@@ -22,8 +24,25 @@ public sealed partial class GraphNodeViewModel
     public string RendererNotes => _notDrawn?.Notes ?? string.Empty;
     public bool HasRendererNotes => _notDrawn?.Own is { Notes.Count: > 0 };
 
+    /// <summary>The card is half transparent: drawn at none of the quality levels checked in the Outliner.</summary>
+    public bool IsFaded { get => _isFaded; internal set => SetProperty(ref _isFaded, value); }
+    private bool _isFaded;
+
+    /// <summary>Drawn at no quality level at all, whatever is checked in the Outliner; the tooltip and the Inspector say so.</summary>
+    public bool IsNeverDrawn
+    {
+        get => _isNeverDrawn;
+        internal set
+        {
+            if (SetProperty(ref _isNeverDrawn, value)) RaiseNotDrawnText();
+        }
+    }
+    private bool _isNeverDrawn;
+    public string NeverDrawnText => _isNeverDrawn ? LocalizationService.Shared.Get("QualityView.OffEverywhere") : string.Empty;
+
     private void RaiseNotDrawnText()
     {
+        OnPropertyChanged(nameof(NeverDrawnText));
         OnPropertyChanged(nameof(NotDrawnText));
         OnPropertyChanged(nameof(RendererNotes));
         OnPropertyChanged(nameof(HasRendererNotes));

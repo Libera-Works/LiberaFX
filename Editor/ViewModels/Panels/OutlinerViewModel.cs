@@ -26,6 +26,8 @@ public sealed partial class OutlinerViewModel : Tool
 
     public ObservableCollection<OutlinerNode> Nodes { get; } = [];
     public GraphWorkspaceViewModel Graph => _graph;
+    /// <summary>#391: the quality levels whose draws keep their full strength.</summary>
+    public QualityViewState? QualityView { get; }
     public bool ShowOnlyRenderNodes
     {
         get => _showOnlyRenderNodes;
@@ -56,8 +58,9 @@ public sealed partial class OutlinerViewModel : Tool
         }
     }
 
-    public OutlinerViewModel(ActiveGraphProvider activeGraph, PreviewVisibilityState? previewVisibility = null)
+    public OutlinerViewModel(ActiveGraphProvider activeGraph, PreviewVisibilityState? previewVisibility = null, QualityViewState? qualityView = null)
     {
+        QualityView = qualityView;
         _activeGraph = activeGraph;
         _previewVisibility = previewVisibility;
         _graph = activeGraph.Graph;
@@ -108,6 +111,8 @@ public sealed partial class OutlinerViewModel : Tool
     {
         if (e.PropertyName == nameof(GraphWorkspaceViewModel.SelectedNode) && !_refreshing)
             SyncSelection();
+        else if (e.PropertyName == nameof(GraphWorkspaceViewModel.FadedNodes))
+            foreach (var node in _nodesById.Values) node.IsFaded = _graph.FadedNodes.Contains(node.Id);
     }
 
     private void OnBreadcrumbsChanged(object? sender, NotifyCollectionChangedEventArgs e) => ScheduleRefresh();
@@ -171,6 +176,7 @@ public sealed partial class OutlinerViewModel : Tool
             {
                 var item = _nodesById.GetValueOrDefault(node.Id) ?? new OutlinerNode(node.Id, _previewVisibility);
                 item.Update(node.Name, GraphNodeDefinition.DisplayPortType(node.PortType), path, toggleable);
+                item.IsFaded = _graph.FadedNodes.Contains(node.Id);
                 Reconcile(item.Children, children);
                 current[node.Id] = item;
                 result.Add(item);
@@ -201,6 +207,9 @@ public sealed class OutlinerNode(Guid id, PreviewVisibilityState? previewVisibil
     public string Name { get => _name; private set => SetProperty(ref _name, value); }
     public string PortType { get => _portType; private set => SetProperty(ref _portType, value); }
     public bool IsVisibilityToggleable { get => _isVisibilityToggleable; private set => SetProperty(ref _isVisibilityToggleable, value); }
+    /// <summary>Drawn at none of the checked quality levels: half transparent, as its card.</summary>
+    public bool IsFaded { get => _isFaded; internal set => SetProperty(ref _isFaded, value); }
+    private bool _isFaded;
     public bool IsSolo
     {
         get => previewVisibility?.IsSolo(Id) == true;

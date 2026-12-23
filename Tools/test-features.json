@@ -6177,12 +6177,19 @@
         "Editor/ViewModels/Main/MainViewModel.NotDrawn.cs",
         "Editor/Views/Controls/NotDrawnMark.cs",
         "Editor/Views/Controls/NotDrawnSurface.cs",
-        "Tests/NotDrawnTests.cs"
+        "Tests/NotDrawnTests.cs",
+        "Editor/ViewModels/Graph/QualityViewState.cs",
+        "Editor/ViewModels/Graph/QualityFade.cs",
+        "Editor/ViewModels/Graph/GraphWorkspaceViewModel.QualityFade.cs",
+        "Editor/ViewModels/Main/MainViewModel.QualityView.cs",
+        "Editor/Views/Controls/QualityViewButton.cs",
+        "Editor/Views/Controls/CardDrag.cs",
+        "Tests/QualityViewTests.cs"
       ],
       "dependsOn": ["graph-model", "builtin-nodes"],
-      "ui": ["--target-renderers", "--not-drawn"],
+      "ui": ["--target-renderers", "--not-drawn", "--quality-view"],
       "tests": {
-        "dotnet": ["--engine-renderers", "--target-renderers", "--not-drawn", "--project-settings"]
+        "dotnet": ["--engine-renderers", "--target-renderers", "--not-drawn", "--quality-view", "--project-settings"]
       },
       "smoke": {
         "dotnet": ["--engine-renderers"]

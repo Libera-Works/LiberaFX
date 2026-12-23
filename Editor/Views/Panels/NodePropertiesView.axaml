@@ -60,6 +60,8 @@
             </Button>
             <TextBlock x:Name="NodeNotDrawnText" Text="{Binding InspectorNode.NotDrawnText, FallbackValue=''}" TextWrapping="Wrap" VerticalAlignment="Center" />
         </DockPanel>
+        <TextBlock x:Name="NodeNeverDrawnText" Text="{Binding InspectorNode.NeverDrawnText, FallbackValue=''}"
+                   IsVisible="{Binding InspectorNode.IsNeverDrawn, FallbackValue=False}" TextWrapping="Wrap" Margin="2,4" />
         <TextBlock x:Name="NodeRendererNotes" Text="{Binding InspectorNode.RendererNotes, FallbackValue=''}"
                    IsVisible="{Binding InspectorNode.HasRendererNotes, FallbackValue=False}"
                    Foreground="{DynamicResource EffectMutedForegroundBrush}" TextWrapping="Wrap" Margin="2,4" />

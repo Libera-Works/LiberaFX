@@ -34,7 +34,7 @@
     <Grid>
     <!-- While a large graph opens, a card is its outline and its name until its turn comes (GraphNodeViewTemplate). -->
     <Border x:Name="Outline" IsVisible="False" Width="{Binding RenderedWidth}" BorderThickness="2" CornerRadius="4"
-            Classes="node-surface" viewsControls:NotDrawnSurface.IsGrey="{Binding IsNotDrawn}" BorderBrush="{Binding BorderBrush}">
+            Classes="node-surface" viewsControls:NotDrawnSurface.IsGrey="{Binding IsNotDrawn}" viewsControls:NotDrawnSurface.IsFaded="{Binding IsFaded}" BorderBrush="{Binding BorderBrush}">
         <Border VerticalAlignment="Top" Padding="8" MinHeight="40" Classes="node-header" Classes.not-drawn="{Binding IsNotDrawn}">
             <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                        Foreground="{DynamicResource EffectForegroundBrush}" />
@@ -42,7 +42,7 @@
     </Border>
     <viewsControls:LazyPart x:Name="CardPart" When="{Binding ShowStandardNodeBody}">
         <Border x:Name="NodeBody" Width="{Binding RenderedWidth}"
-                Classes="node-surface" viewsControls:NotDrawnSurface.IsGrey="{Binding IsNotDrawn}"
+                Classes="node-surface" viewsControls:NotDrawnSurface.IsGrey="{Binding IsNotDrawn}" viewsControls:NotDrawnSurface.IsFaded="{Binding IsFaded}"
                 BorderBrush="{Binding BorderBrush}"
                 ToolTip.Tip="{Binding DiagnosticToolTip}"
                 AutomationProperties.HelpText="{Binding DiagnosticToolTip}"

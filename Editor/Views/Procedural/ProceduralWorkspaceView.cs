@@ -423,7 +423,9 @@ public sealed partial class ProceduralWorkspaceView : UserControl
             _dragTargetIndex = target;
             for (var i = 0; i < _cards.Count; i++)
             {
-                _cards[i].Opacity = _cardRows[i] == _dragSourceIndex ? 0.55 : _cardRows[i] == _dragTargetIndex ? 0.85 : 1.0;
+                Controls.CardDrag.End(_cards[i]);
+                if (_cardRows[i] == _dragSourceIndex) Controls.CardDrag.Begin(_cards[i]);
+                else if (_cardRows[i] == _dragTargetIndex) Controls.CardDrag.Begin(_cards[i], .85);
             }
             e.Handled = true;
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
@@ -447,7 +449,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
             _dragTargetIndex = -1;
             _dragActive = false;
             button.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
-            foreach (var c in _cards) c.Opacity = 1.0;
+            foreach (var c in _cards) Controls.CardDrag.End(c);
             if (wasDrag) e.Pointer.Capture(null);
             e.Handled = true;
             if (wasDrag && from != to)

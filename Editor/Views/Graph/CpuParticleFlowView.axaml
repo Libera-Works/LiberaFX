@@ -16,6 +16,7 @@
     <UserControl.Resources>
         <DataTemplate x:Key="FlowCardTemplate" DataType="viewsGraph:CpuParticleFlowStage">
             <Border Classes="flow-card cpu-flow-stage" Classes.clickable="{Binding HasAction}" Classes.selected="{Binding IsSelected}"
+                    viewsControls:NotDrawnSurface.IsFaded="{Binding IsFaded}"
                     PointerPressed="OnStageCardPointerPressed"
                     PointerMoved="OnStageCardPointerMoved"
                     PointerReleased="OnStageCardPointerReleased"

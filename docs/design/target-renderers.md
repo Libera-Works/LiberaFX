@@ -1,6 +1,6 @@
 # Target renderers: what cannot be drawn is grey (#391)
 
-Status: design, 2026-12-23. Request 1 of §10 is built. The questions for the user are in §11.
+Status: design, 2026-12-23. Requests 1, 2, 3 and 11 of §10 are built. The questions for the user are in §11.
 
 A project checks the renderers its game uses: Unreal Deferred, Forward or Mobile, Unity URP or Built-in, Godot Forward+, Mobile or
 Compatibility. A node that one of them cannot draw is grey in the graph, and so is every node that contains it. The reason is on the
@@ -202,7 +202,7 @@ Does a draw that is off at the Low tier still count for a renderer that is used 
 - LOD never counts: the distance has nothing to do with the renderer.
 
 A later step is possible without changing what is saved now: the project says next to a renderer "used at the tiers …", and a draw that
-is off at all of them is not grey for it. The text on the card can help before that: "Off at Low" is shown next to the reason.
+is off at all of them is not grey for it. Until then the drop-down of §15 shows which nodes a quality level leaves out.
 
 ## 7. The look
 
@@ -219,7 +219,8 @@ How a card could look before:
 | Cannot be added here (catalog) | The entry at **40 % opacity** |
 | A disabled node | No such state was found on the card |
 
-So transparency already means "not possible here", and no node is grey yet. The new look:
+So no node is grey yet, and transparency on an entry of the catalog means "not possible here". On a card it has another meaning since §15:
+not drawn at the checked quality levels. The new look:
 
 - **Header and body in a flat neutral grey** (new colour `NodeNotDrawn` in every colour scheme, with enough contrast for the text). No
   transparency: text, pins and wires keep their strength, because the node can still be edited and works in the other renderers.
@@ -295,6 +296,7 @@ generated files are up to date. (b) In the engine: one test per renderer plays o
 | **8** | §12: the renderer's Feature Level in Core and in the C ABI, the three plugins report it, conformance checks | A plugin says which renderer is in use; nothing changes in a picture |
 | **9** | §12: the columns in the table, compiler, package, Core; MCP | A row can be off for a Feature Level; fluids and Post Process Screens have a row |
 | **10** | §14: the import check of materials in Unreal | |
+| **11** (built, after 3) | §15: the drop-down with the quality levels in the Outliner, half transparent cards and rows | Only a view; no file changes |
 
 3 touches the same card as other editor work and should be alone in the queue. 7 is where the engines are needed and takes most of the
 machine time. 8 and 9 come after 3, as the user decided; 8 can run beside 4 to 6.
@@ -459,3 +461,41 @@ project uses the mobile deferred path. With Deferred on the author's PC nobody n
   shader code cannot be looked into; the page says so.
 - Unity and Godot are not checked: materials there are shader files, and their use of normals or the GBuffer depends on passes that a
   search in the text cannot judge.
+
+## 15. The quality levels as a view
+
+**Decided by the user (2026-12-23):** more information on the nodes would get cluttered. So the quality levels are not written on the cards.
+One drop-down with a check per level stands in the Outliner's row of buttons, and a node that is drawn at **none** of the checked levels is
+**half transparent**. All levels are checked at first. A node that is drawn at even one checked level looks normal. With nothing checked the
+view is as with all, so the whole graph never fades. A node that is off at **every** level is drawn at none of the checked ones, so it is half
+transparent with all and with nothing checked too: it is never drawn, and that is seen at once.
+
+**Two meanings, two looks.** A node can be both.
+
+| Look | Meaning | Who decides |
+| --- | --- | --- |
+| Grey (§7) | A checked renderer cannot draw it | The engine's definition |
+| Half transparent | The author switched it off at the checked levels | The Quality and LOD table |
+
+- **The drop-down.** Closed it says "Quality: All", "Quality: Low" or "Quality: Low, Medium", cut off when it is long, with the whole text in the
+  tooltip. While a level is left out it looks like a pressed button, so nobody wonders why nodes are pale. Open it has "All" at the top and one
+  row per level that the project uses, each with a check and "Only this". It stays open while levels are checked. The row of buttons wraps in a
+  narrow panel. A project with one level has no drop-down.
+- **What fades** follows the table. A row that is off takes everything inside with it: the stages of a particle, all nodes of a Spawnable Group.
+  An owner whose own row is on is drawn while one draw inside it is; when all of them are off, it fades, but its stages do not, because they
+  still run. A Graph Group has no row and follows the draws inside it. A LOD that is off changes nothing as long as the row is drawn at some
+  distance.
+- **What does not fade:** nodes that draw nothing and are not inside such an owner, and what has no row in the table yet (fluids and Post
+  Process Screens, until request 9). A group that holds one of these is drawn.
+- **Off at every level:** the tooltip of the card and the Inspector say so in words. Nothing is written on the card.
+- **Where:** the cards of the graph, the pages of CPU and GPU particles, the layers, the Local Fields, the draw order and the rows of the
+  Outliner. The root page stays as it is.
+- **How strong:** half. Text must stay readable, so a colour scheme with weak text gets as much more as a contrast of 3 : 1 needs on normal and on
+  grey cards, at most 80 % (`--quality-view` checks every scheme). Secondary text has the normal text colour on such a card.
+- **Only a view.** It belongs to the window and the session, as Solo and Mute do: no file, no export, no undo step, and the preview draws
+  everything as before.
+- **Cost:** after an edit, and when a file is opened, one look through the effect for rows that are off, when the editor is idle. Only an effect
+  with such a row builds the table for it. For the largest bundled effect (984 nodes) that takes 0.04 ms, and 0.3 to 0.5 ms with a row that is off
+  (measured 2026-12-23 beside other programs; `--quality-view <directory>` prints it).
+- **Dragging a card** makes it weaker than it is and gives it its own strength back at the end.
+- The Feature Levels of §12 can join the list when they are built.

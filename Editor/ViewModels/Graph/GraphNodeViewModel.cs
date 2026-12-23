@@ -161,7 +161,8 @@ public sealed partial class GraphNodeViewModel : ObservableObject
             Definition.Kind.Value == "LifeTime" ? "Editor.Lifecycle.InstanceLifeHelp" : "Editor.Lifecycle.DelayHelp");
     public IBrush LifecycleAccentBrush => ThemeSettingsService.EditorBrush(
         IsSpawnableGroup || Definition.Kind.Value == "LifeTime" ? "GraphParameter" : "GraphSignal");
-    public bool ShowGroupHint => IsGraphGroup && !IsSpawnableGroup;
+    // Not both: they are the same text at the same place, and twice over itself it is too strong (seen on half transparent cards, #391).
+    public bool ShowGroupHint => IsGraphGroup && !IsSpawnableGroup && !ShowPortType;
     /// <summary>#117: a node whose definition is missing; kept whole, shown with its original type, cannot be exported.</summary>
     public bool IsUnknownNode => UnknownNodes.IsUnknown(BaseDefinition);
     public string UnknownNodeText => !IsUnknownNode ? string.Empty :
@@ -683,15 +684,15 @@ public sealed partial class GraphNodeViewModel : ObservableObject
 
     public bool HasDiagnostics => _diagnosticText.Length != 0;
     public string DiagnosticText => _diagnosticText;
-    public string? DiagnosticToolTip => string.Join(Environment.NewLine, new[] { _diagnosticText, NotDrawnText }.Where(text => text.Length != 0)) is { Length: > 0 } tip ? tip : null;
+    public string? DiagnosticToolTip => string.Join(Environment.NewLine, new[] { _diagnosticText, NotDrawnText, NeverDrawnText }.Where(text => text.Length != 0)) is { Length: > 0 } tip ? tip : null;
     public string Description => LocalizationService.Shared.GetOrDefault(Definition.DescriptionKey, string.Empty);
-    public string HeaderHelp => string.Join(Environment.NewLine, new[] { Description, DiagnosticText, NotDrawnText }
+    public string HeaderHelp => string.Join(Environment.NewLine, new[] { Description, DiagnosticText, NotDrawnText, NeverDrawnText }
         .Where(text => !string.IsNullOrEmpty(text)));
     public string? HeaderHelpToolTip => string.IsNullOrEmpty(HeaderHelp) ? null : HeaderHelp;
     internal void RefreshLocalizedText()
     {
         RefreshGlobalGameIo();
-        if (_notDrawn is not null) RaiseNotDrawnText();
+        if (_notDrawn is not null || _isNeverDrawn) RaiseNotDrawnText();
         OnPropertyChanged(nameof(OriginalNodeName));
         if (CpuParticleSchema.IsContainer(BaseDefinition.Kind) ||
             BaseDefinition.Kind.Value is "EffectAge" or "InstanceAge" ||
@@ -874,6 +875,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         {
             OnPropertyChanged(nameof(DisplayName));
             OnPropertyChanged(nameof(ShowPortType));
+            OnPropertyChanged(nameof(ShowGroupHint));
             _workspace.RefreshTypeDiagnostics();
         }
     }
@@ -916,6 +918,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
             foreach (var parameter in InlineParameters) parameter.Refresh();
             OnPropertyChanged(nameof(DisplayName));
             OnPropertyChanged(nameof(ShowPortType));
+            OnPropertyChanged(nameof(ShowGroupHint));
             OnPropertyChanged(nameof(CommentText));
             OnPropertyChanged(nameof(CommentStyle));
             OnPropertyChanged(nameof(HasFormattedComment));

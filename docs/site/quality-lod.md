@@ -29,6 +29,29 @@ A row above is the **parent**. Uncheck a draw or a group at a tier and nothing b
 
 A small **LOD** mark next to a check means the row draws in some LODs only at that tier (see below).
 
+#### See one level in the graph {#quality-view}
+
+In the row of buttons of the **Outliner**, open **Quality: All** and check the
+levels you want to look at. **Only this** next to a level leaves that one
+checked. A node that is drawn at none of the checked levels becomes **half
+transparent** in the graph and in the Outliner. A node that is drawn at even one
+of them looks normal.
+
+- A group or a particle that is off takes everything inside it with it. A group
+  with only some draws off stays normal.
+- While a level is left out, the button looks pressed and names the checked
+  levels.
+- With nothing checked, the graph looks the same as with **All**.
+- A node that is off at every level is never drawn, so it is half transparent
+  with **All** too. Its tooltip and the Inspector say so.
+- This only changes the view. The effect, its export, the preview and the undo
+  steps stay as they are, and the editor starts with **All** each time.
+
+Half transparent is not [grey](engine-differences.md#grey-nodes): grey means
+that a renderer your project chose cannot draw the node. A node can be both.
+Fluids and Post Process Screens have no row in the table, so they never become
+half transparent on their own.
+
 #### When off: Hide or Stop {#when-off}
 
 Spawnable Group, CPU Particle and GPU Particle rows have a **When off** choice at the end of the row:

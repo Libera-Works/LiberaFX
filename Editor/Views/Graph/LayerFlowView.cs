@@ -183,7 +183,7 @@ public sealed partial class LayerFlowView : UserControl
 
     private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsLayerFlow) or nameof(GraphWorkspaceViewModel.RendererJudge) or nameof(GraphWorkspaceViewModel.SelectedNode) or
+        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsLayerFlow) or nameof(GraphWorkspaceViewModel.RendererJudge) or nameof(GraphWorkspaceViewModel.FadedNodes) or nameof(GraphWorkspaceViewModel.SelectedNode) or
             nameof(GraphWorkspaceViewModel.SelectionCount) or nameof(GraphWorkspaceViewModel.IsReadOnly) or
             nameof(Models.Graph.SharedPointNames))
             QueueRefresh();
@@ -356,8 +356,9 @@ public sealed partial class LayerFlowView : UserControl
             body.Children.Add(new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap, MaxHeight = 40,
                 Foreground = ThemeBrush("EffectMutedForegroundBrush") });
         // #391: the scheme's text colours can be too weak on the grey.
-        if (node.IsNotDrawn)
-            foreach (var line in body.Children.OfType<TextBlock>()) line.Foreground = Services.Settings.ThemeSettingsService.NotDrawnText;
+        if (node.IsNotDrawn || node.IsFaded)
+            foreach (var line in body.Children.OfType<TextBlock>())
+                line.Foreground = node.IsNotDrawn ? Services.Settings.ThemeSettingsService.NotDrawnText : Services.Settings.ThemeSettingsService.FadedText;
         var card = new Border
         {
             Width = CardWidth,
@@ -371,6 +372,7 @@ public sealed partial class LayerFlowView : UserControl
             Tag = node
         };
         LiberaFx.Views.Controls.NotDrawnSurface.SetIsGrey(card, node.IsNotDrawn);
+        LiberaFx.Views.Controls.NotDrawnSurface.SetIsFaded(card, node.IsFaded);
         AutomationProperties.SetName(card, node.DisplayName);
         card.PointerPressed += (_, e) =>
         {

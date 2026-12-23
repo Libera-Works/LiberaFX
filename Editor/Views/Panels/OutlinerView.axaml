@@ -7,7 +7,7 @@
     <Grid RowDefinitions="Auto,Auto,*">
         <TextBox Margin="10,10,10,4" PlaceholderText="{DynamicResource Text.Panels.SearchNodes}"
                  Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6" Margin="10,0,10,6">
+        <WrapPanel Grid.Row="1" ItemSpacing="6" LineSpacing="4" Margin="10,0,10,6">
             <ToggleButton Padding="6,2" FontSize="{DynamicResource EditorSmallFontSize}"
                           IsChecked="{Binding ShowOnlyRenderNodes, Mode=TwoWay}"
                           Content="{DynamicResource Text.Outliner.RenderOnly}" />
@@ -15,7 +15,9 @@
                     IsVisible="{Binding HasActiveVisibilityFilter}"
                     Command="{Binding ClearVisibilityFiltersCommand}"
                     Content="{DynamicResource Text.Outliner.ClearVisibility}" />
-        </StackPanel>
+            <viewsControls:QualityViewButton Padding="6,2" FontSize="{DynamicResource EditorSmallFontSize}"
+                                             State="{Binding QualityView}" />
+        </WrapPanel>
         <TreeView Grid.Row="2"
                   ItemsSource="{Binding Nodes}"
                   SelectedItem="{Binding SelectedNode, Mode=TwoWay}">
@@ -27,7 +29,8 @@
             </TreeView.Styles>
             <TreeView.ItemTemplate>
                 <TreeDataTemplate DataType="vmPanels:OutlinerNode" ItemsSource="{Binding Children}">
-                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" Margin="2,1">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" Margin="2,1"
+                          viewsControls:NotDrawnSurface.IsFaded="{Binding IsFaded}">
                         <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="1" Text="{Binding PortType}" VerticalAlignment="Center"
                                    Foreground="{DynamicResource EffectMutedForegroundBrush}" />

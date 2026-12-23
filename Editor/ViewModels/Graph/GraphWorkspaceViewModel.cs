@@ -814,6 +814,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             TypeProblems.Add(problem);
         }
         RefreshNotDrawn();
+        ScheduleQualityFade();
     }
 
     private void OnNodesChanged(object? sender, NotifyCollectionChangedEventArgs e)
