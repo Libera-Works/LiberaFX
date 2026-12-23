@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
 using LiberaFx.Models;
+using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Services.Bake;
 
@@ -20,6 +21,8 @@ public static class BakeFile
     /// <summary>Point Set (bake.md §2.1): 12 floats a point (position 3, normal 3, colour 4, uv0 2).</summary>
     public const int PointChannels = 12;
     public enum Primitive : uint { Points = 0, Lines = 1, Triangles = 2 }
+    /// <summary>Point Set only (#116): values that belong to the points under an attribute name, Width floats a point.</summary>
+    public sealed record PointColumn(string Name, int Width, float[] Values);
 
     public sealed record Header(BakeKind Kind, int Channels, int[] Dims, int Frames, float FrameRate, bool Loop,
         byte[] Semantics, double[] BoxMin, double[] BoxSize, double MaxDistance, byte[] SourceHash)
@@ -33,6 +36,7 @@ public static class BakeFile
         /// <summary>Point Set only: the primitive kind and its indices (two a line, three a triangle).</summary>
         public Primitive PointPrimitive { get; init; }
         public uint[] Indices { get; init; } = [];
+        public IReadOnlyList<PointColumn> Columns { get; init; } = [];
         public ReadOnlySpan<float> Frame(int index) => Values.AsSpan((int)(index * Header.ValuesPerFrame), (int)Header.ValuesPerFrame);
     }
 
@@ -46,20 +50,83 @@ public static class BakeFile
         return WriteCore(header, values, []);
     }
 
-    /// <summary>A Point Set LFBK: 12 floats a point, then u32 primitive kind, u32 index count and the indices.</summary>
+    /// <summary>
+    /// A Point Set LFBK: 12 floats a point, then u32 primitive kind, u32 index count and the indices, then u32 column count and
+    /// per column u32 name length, the name, u32 width and its floats.
+    /// </summary>
     public static byte[] WritePoints(double[] boxMin, double[] boxSize, byte[] sourceHash, ReadOnlySpan<float> points,
-        Primitive primitive, ReadOnlySpan<uint> indices)
+        Primitive primitive, ReadOnlySpan<uint> indices, IReadOnlyList<PointColumn>? columns = null)
     {
         if (points.Length == 0 || points.Length % PointChannels != 0) throw new InvalidDataException("A frozen Point Set needs 12 floats a point.");
         var count = points.Length / PointChannels;
         ValidateIndices(primitive, indices, count);
+        columns ??= [];
+        ValidateColumns(columns, count);
         var header = new Header(BakeKind.PointSet, PointChannels, [count, 1, 1], 1, 0, false, new byte[4], boxMin, boxSize, 0, sourceHash);
         Validate(header);
-        var tail = new byte[8 + indices.Length * 4];
+        var tail = new byte[checked(12 + indices.Length * 4 + columns.Sum(column => 8 + column.Name.Length + column.Values.Length * 4))];
         BinaryPrimitives.WriteUInt32LittleEndian(tail, (uint)primitive);
         BinaryPrimitives.WriteUInt32LittleEndian(tail.AsSpan(4), (uint)indices.Length);
         for (var i = 0; i < indices.Length; i++) BinaryPrimitives.WriteUInt32LittleEndian(tail.AsSpan(8 + 4 * i), indices[i]);
+        var at = tail.AsSpan(8 + indices.Length * 4);
+        BinaryPrimitives.WriteUInt32LittleEndian(at, (uint)columns.Count);
+        at = at[4..];
+        foreach (var column in columns)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(at, (uint)column.Name.Length);
+            Encoding.ASCII.GetBytes(column.Name, at[4..]);
+            at = at[(4 + column.Name.Length)..];
+            BinaryPrimitives.WriteUInt32LittleEndian(at, (uint)column.Width);
+            at = at[4..];
+            foreach (var value in column.Values)
+            {
+                BinaryPrimitives.WriteSingleLittleEndian(at, value);
+                at = at[4..];
+            }
+        }
         return WriteCore(header, points, tail);
+    }
+
+    private static void ValidateColumns(IReadOnlyList<PointColumn> columns, int points)
+    {
+        if (columns.Count > PointAttributeColumns.MaximumColumns)
+            throw new InvalidDataException($"Baked points have at most {PointAttributeColumns.MaximumColumns} attributes.");
+        for (var index = 0; index < columns.Count; index++)
+        {
+            var column = columns[index];
+            if (!PointAttributeColumns.IsName(column.Name) || columns.Take(index).Any(other => other.Name == column.Name))
+                throw new InvalidDataException($"Baked points cannot have an attribute named '{column.Name}' here: it is no attribute name, or there twice.");
+            if (column.Width is < 1 or > 4 || column.Values.Length != (long)points * column.Width || column.Values.Any(value => !float.IsFinite(value)))
+                throw new InvalidDataException($"Attribute '{column.Name}' of the baked points needs 1 to 4 finite values for each point.");
+        }
+    }
+
+    // The block that ends the file. Every count is compared with the bytes that are there before anything is allocated.
+    private static PointColumn[] ReadColumns(ReadOnlySpan<byte> bytes, int points)
+    {
+        const string malformed = "The attributes of the baked points do not match their size.";
+        if (bytes.Length < 4) throw new InvalidDataException(malformed);
+        var count = BinaryPrimitives.ReadUInt32LittleEndian(bytes);
+        if (count > PointAttributeColumns.MaximumColumns) throw new InvalidDataException(malformed);
+        bytes = bytes[4..];
+        var columns = new PointColumn[count];
+        for (var index = 0; index < columns.Length; index++)
+        {
+            var length = bytes.Length < 4 ? 0 : BinaryPrimitives.ReadUInt32LittleEndian(bytes);
+            if (length is 0 or > PointAttributeColumns.MaximumNameLength || bytes.Length < 8 + length) throw new InvalidDataException(malformed);
+            var name = Encoding.Latin1.GetString(bytes.Slice(4, (int)length));
+            var width = BinaryPrimitives.ReadUInt32LittleEndian(bytes[(int)(4 + length)..]);
+            bytes = bytes[(int)(8 + length)..];
+            var size = (long)points * width * 4;
+            if (width is < 1 or > 4 || size > bytes.Length) throw new InvalidDataException(malformed);
+            var values = new float[size / 4];
+            for (var i = 0; i < values.Length; i++) values[i] = BinaryPrimitives.ReadSingleLittleEndian(bytes[(4 * i)..]);
+            columns[index] = new(name, (int)width, values);
+            bytes = bytes[(int)size..];
+        }
+        if (bytes.Length != 0) throw new InvalidDataException(malformed);
+        ValidateColumns(columns, points);
+        return columns;
     }
 
     private static void ValidateIndices(Primitive primitive, ReadOnlySpan<uint> indices, long count)
@@ -141,16 +208,18 @@ public static class BakeFile
         var tail = bytes[(HeaderBytes + (int)payload)..];
         var primitive = Primitive.Points;
         uint[] indices = [];
+        PointColumn[] columns = [];
         if (header.Kind == BakeKind.PointSet)
         {
             if (tail.Length < 8) throw new InvalidDataException("The frozen Point Set has no primitive block.");
             primitive = (Primitive)BinaryPrimitives.ReadUInt32LittleEndian(tail);
             var indexCount = BinaryPrimitives.ReadUInt32LittleEndian(tail[4..]);
-            if (indexCount > 3 * MaxCells || tail.Length != 8 + (long)indexCount * 4)
+            if (indexCount > 3 * MaxCells || tail.Length < 8 + (long)indexCount * 4)
                 throw new InvalidDataException("The frozen Point Set's primitive block does not match its size.");
             indices = new uint[indexCount];
             for (var i = 0; i < indices.Length; i++) indices[i] = BinaryPrimitives.ReadUInt32LittleEndian(tail[(8 + 4 * i)..]);
             ValidateIndices(primitive, indices, header.Dims[0]);
+            columns = ReadColumns(tail[(8 + indices.Length * 4)..], header.Dims[0]);
         }
         else if (tail.Length != 0) throw new InvalidDataException("The baked payload size does not match its header.");
         var values = new float[count];
@@ -162,7 +231,7 @@ public static class BakeFile
             if (!float.IsFinite(value)) throw new InvalidDataException("Baked values must be finite.");
             values[i] = value;
         }
-        return new Data(header, values) { PointPrimitive = primitive, Indices = indices };
+        return new Data(header, values) { PointPrimitive = primitive, Indices = indices, Columns = columns };
     }
 
     private static void Validate(Header h)

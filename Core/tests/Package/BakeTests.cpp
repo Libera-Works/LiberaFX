@@ -95,6 +95,34 @@ int main()
             std::vector<std::uint32_t> far{0, 1, 3};
             require(writePoints(ph, points.data(), points.size(), Primitive::Triangles, far.data(), far.size(), bytes) ==
                 Result::InvalidArgument, "an index past the points is refused");
+            // #116: named columns after the primitives.
+            auto columns = std::vector<PointColumn>{{"Letter", 1, {0, 1, 2}}, {"Place", 2, {0, 0, 1, 0, 0, 1}}};
+            const auto writeColumns = [&] {
+                return writePoints(ph, points.data(), points.size(), Primitive::Triangles, tri.data(), tri.size(), bytes, columns);
+            };
+            require(writeColumns() == Result::Ok, "write columns");
+            require(read(bytes.data(), bytes.size(), pd) == Result::Ok && pd.columns.size() == 2 && pd.columns[0].name == "Letter" &&
+                pd.columns[0].values == columns[0].values && pd.columns[1].width == 2 && pd.columns[1].values == columns[1].values,
+                "read columns back");
+            const auto start = bytes.size() - (4 + 4 + 6 + 4 + 12 + 4 + 5 + 4 + 24); // the column count
+            for (auto size = start; size < bytes.size(); ++size)
+                require(read(bytes.data(), size, pd) == Result::InvalidBinary, "a column block cut anywhere is refused");
+            const auto damaged = [&](std::size_t at, std::uint8_t value) {
+                auto copy = bytes;
+                copy[at] = value;
+                return read(copy.data(), copy.size(), pd) == Result::InvalidBinary;
+            };
+            require(damaged(start, 1) && damaged(start, 3) && damaged(start, 17) && damaged(start + 3, 0x7f), "a wrong column count is refused");
+            require(damaged(start + 4, 0) && damaged(start + 4, 65) && damaged(start + 7, 0xff), "a wrong name length is refused");
+            require(damaged(start + 8, '1') && damaged(start + 8, 0), "a name that is no attribute name is refused");
+            require(damaged(start + 14, 0) && damaged(start + 14, 4) && damaged(start + 14, 5) && damaged(start + 17, 0x40),
+                "a wrong width is refused");
+            require(damaged(start + 21, 0x7f) == false && damaged(start + 21, 0xff) == false, "large finite values are kept");
+            columns[1].name = "Letter";
+            require(writeColumns() == Result::InvalidArgument, "two columns of one name are refused");
+            columns[1].name = "Place";
+            columns[1].values.pop_back();
+            require(writeColumns() == Result::InvalidArgument, "a column has a value for every point");
             auto set = liberafx::point_set::PointSet{};
             require(liberafx::point_set::thaw(points.data(), 3, tri.data(), 3, 2, set) == Result::Ok &&
                 set.count(liberafx::point_set::Domain::Primitive) == 1 && std::abs(set.area() - 0.5) < 1e-9, "thaw a triangle");

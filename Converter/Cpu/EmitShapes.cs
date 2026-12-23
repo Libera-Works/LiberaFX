@@ -127,6 +127,7 @@ public static class EmitShapes
     public static ShapeAbility? AbilityOf(GraphNodeSnapshot source, Func<GraphNodeSnapshot, ShapeAbility?>? measure) => ShapeCards.IsModel(source)
         ? GeometryPointSetBinding.ReadsPointSets(source) ? ShapeAbility.Surface : measure?.Invoke(source)
         : PointSetTable.IsEngineMeshKind(source.Kind.Value) ? ShapeAbility.Surface
+        : BakedPointSources.Find(source.Kind.Value) is { } baked ? baked.Ability(source)
         : source.Kind.Value is PointSetTable.ProceduralSplineKind or PointSetTable.EngineSplineKind or PointSetTable.TopologyKind ? ShapeAbility.Lines : ShapeAbility.Points;
 
     private static bool Frozen(GraphNodeSnapshot output) => PointSetTable.EffectiveValue(output, "useFrozen").ValueKind == JsonValueKind.True;

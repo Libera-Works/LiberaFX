@@ -326,7 +326,7 @@ public sealed partial class GraphWorkspaceViewModel
         return list;
     }
 
-    /// <summary>#107 user attribute columns the Point Attributes cards declare (invalid declarations are skipped).</summary>
+    /// <summary>#107 user attribute columns the Point Attributes cards declare, and those a source card brings (invalid ones are skipped).</summary>
     public IReadOnlyList<PointAttributeColumns.Column> PointAttributeColumnList()
     {
         var root = IsAttributeLayer ? _document.CreateSnapshot() : _document._rootSnapshot;
@@ -339,6 +339,16 @@ public sealed partial class GraphWorkspaceViewModel
             catch (InvalidDataException) { continue; }
             foreach (var column in declared)
                 if (columns.All(known => known.Name != column.Name)) columns.Add(column);
+        }
+        foreach (var card in graph.Nodes)
+        {
+            if (LiberaFx.Converter.Cpu.BakedPointSources.Find(card.Kind.Value) is not { } source) continue;
+            try
+            {
+                foreach (var column in source.Points(card, card.Name).Columns)
+                    if (columns.All(known => known.Name != column.Name)) columns.Add(column);
+            }
+            catch (InvalidDataException) { } // an unfinished card; compiling says what it needs
         }
         // #193: Event Points of broken links gives each point its link's two ends.
         if (graph.Nodes.Any(node => node.Kind.Value == LiberaFx.Converter.Cpu.PointSetTable.EventsKind &&

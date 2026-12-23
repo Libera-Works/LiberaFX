@@ -60,7 +60,11 @@ unchanged:
   (metres, effect axes).
 - After the payload: u32 primitive kind (0 points, 1 lines, 2 triangles), u32 index count, then the u32 indices
   (two a line, three a triangle; 0 for points). Primitive reads (surface sampling, line sampling) use them.
-- User columns (Point Attributes beyond colour) are not frozen in version 1; a set that needs them stays live.
+- Then the **named columns** (#116): u32 count (at most 16), and for each u32 name length, the name (an attribute name: letters, digits and
+  `_`, at most 64, none of the built-in names, each once), u32 width (1 to 4) and that many floats a point. The block ends the file. A reader
+  compares every count and length with the bytes that are left before it makes room for them.
+- **Freeze** does not write user columns (Point Attributes beyond colour) yet; a set that needs them stays live. Cards whose points the
+  converter has itself (`Converter/Cpu/BakedPoints.cs`) do.
 - Source hash: the Point Set graph and its inputs; a set fed by engine data (Engine Mesh, Skeletal Mesh, Engine
   Spline, External Points) is frozen from the data the editor has at bake time (the connected engine's preview mesh),
   and the bake records that it came from engine data.
@@ -103,7 +107,9 @@ unchanged:
   `PointSetBaker.Freeze` compiles the effect with that output live, runs it headless to 0 s and reads the built set
   back through `libera_spawnable_host_point_set_freeze` (Core `point_set::freeze`); the source hash covers the
   Attribute graph without any frozen data.
-- The compiler writes Point Set table source 8 (u32 length + LFBK); the runtime builds the set once at load
+- The compiler writes Point Set table source 8: u32 length + LFBK, u8 count, and for each named column of the LFBK, in its order, u8 the user
+  column of the scope that it fills. Columns that nothing reads are left out. A library cannot hold named columns yet: its readers number them
+  differently. The runtime builds the set once at load
   (`point_set::thaw`), so CPU and GPU particles, Fields and Topologies read it like any mesh set. Point Set Weight
   still applies; Point Attributes are already in the frozen colours.
 - Refused: curves (stay live) and engine-fed sets (the editor has no engine data while baking).

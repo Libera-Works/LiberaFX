@@ -6,6 +6,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 // LFBK: the one container for baked data (docs/design/bake.md). Little endian, version 1.
@@ -20,8 +21,9 @@ inline constexpr std::uint32_t kLbMaxAxis = 256;
 inline constexpr std::uint64_t kLbMaxCells = 1ull << 24;
 inline constexpr std::uint32_t kLbMaxFrames = 4096;
 inline constexpr std::uint64_t kLbMaxPayload = 256ull << 20;
-// Point Set (bake.md §2.1): 12 floats a point (position 3, normal 3, colour 4, uv0 2), then the primitives.
+// Point Set (bake.md §2.1): 12 floats a point (position 3, normal 3, colour 4, uv0 2), the primitives, the named columns.
 inline constexpr std::uint32_t kLbPointChannels = 12;
+inline constexpr std::uint32_t kLbMaxPointColumns = 16, kLbMaxPointColumnName = 64;
 enum class Primitive : std::uint8_t { Points = 0, Lines = 1, Triangles = 2 };
 
 struct Header final {
@@ -42,6 +44,13 @@ struct Header final {
     std::uint64_t valuesPerFrame() const noexcept { return cellsPerFrame() * channels; }
 };
 
+// Point Set only (#116): values that belong to the points under a name, `width` (1..4) floats a point.
+struct PointColumn final {
+    std::string name;
+    std::uint32_t width = 1;
+    std::vector<float> values;
+};
+
 // A parsed LFBK: the header and every frame's values as float (f16 payloads are widened).
 struct Data final {
     Header header;
@@ -49,6 +58,7 @@ struct Data final {
     // Point Set only: the primitive kind and its indices (two a line, three a triangle).
     Primitive primitive = Primitive::Points;
     std::vector<std::uint32_t> indices;
+    std::vector<PointColumn> columns;
     const float* frame(std::uint32_t index) const noexcept
     {
         return values.data() + static_cast<std::size_t>(index) * header.valuesPerFrame();
@@ -61,9 +71,10 @@ LIBERA_RUNTIME_CORE_API auto read(const std::uint8_t* bytes, std::size_t count, 
 LIBERA_RUNTIME_CORE_API auto write(const Header& header, const float* values, std::size_t count,
     std::vector<std::uint8_t>& out) -> Result;
 // Writes a Point Set LFBK: header (kind PointSet, dims = point count, 1, 1; channels kLbPointChannels) + 12 floats a
-// point + the primitives.
+// point + the primitives + the named columns.
 LIBERA_RUNTIME_CORE_API auto writePoints(const Header& header, const float* values, std::size_t count, Primitive primitive,
-    const std::uint32_t* indices, std::size_t indexCount, std::vector<std::uint8_t>& out) -> Result;
+    const std::uint32_t* indices, std::size_t indexCount, std::vector<std::uint8_t>& out,
+    const std::vector<PointColumn>& columns = {}) -> Result;
 // The frame pair and blend weight for effect time t (loop wraps, otherwise holds the last frame).
 LIBERA_RUNTIME_CORE_API void frameAt(const Header& header, double time, std::uint32_t& first, std::uint32_t& second,
     double& blend) noexcept;

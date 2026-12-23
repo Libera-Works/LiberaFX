@@ -47,6 +47,9 @@ public static partial class PointAttributeColumns
     [GeneratedRegex("^[A-Za-z_][A-Za-z0-9_]*$")]
     private static partial Regex NamePattern();
 
+    /// <summary>A name that a user column can have: letters, digits and _, not starting with a digit, and no built-in attribute.</summary>
+    public static bool IsName(string name) => name.Length is > 0 and <= MaximumNameLength && NamePattern().IsMatch(name) && !name.EndsWith('\n') && !IsBuiltIn(name);
+
     public static bool IsBuiltIn(string name) => BuiltIn.Contains(name, StringComparer.Ordinal);
 
     /// <summary>Parses "Name:Type, …" (a missing type is Float). Throws with a readable message.</summary>

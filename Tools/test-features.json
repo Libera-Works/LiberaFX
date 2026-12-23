@@ -3075,6 +3075,8 @@
         "Editor/Models/Graph/PointAttributeColumns.cs",
         "Editor/Models/Graph/PointAttributeReadSchema.cs",
         "Converter/Cpu/PointSetTable.cs",
+        "Converter/Cpu/BakedPoints.cs",
+        "Tests/PointSetCompilationTests.BakedColumns.cs",
         "Converter/Cpu/PointSetMeshResolution.cs",
         "Converter/Cpu/PointAttributeCompilation.cs",
         "Converter/Cpu/CpuParticleCompilation.PointSets.cs",

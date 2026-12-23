@@ -36,8 +36,9 @@ public sealed record PointSetDefinition(string Name, byte[] ProceduralModel, str
     public SharedPointRead? Shared { get; init; }
     // #106 Point Attributes between the source and the output: an "LFPA" per-point value graph run when the set is built.
     public byte[]? AttributeRule { get; init; }
-    // #110 Use Frozen: the Point Set LFBK the output froze (bake.md §2.1); the live source is not read.
-    public byte[]? Frozen { get; init; }
+    // Points that travel in the package: the output's frozen ones (#110, the live source is not read), or those of a card that the
+    // converter has them from (BakedPointSources, #116).
+    public BakedPoints? Baked { get; init; }
     // #140: something on the CPU reads this set (GpuPointSetSources.CpuReads); a GPU source is read back only then.
     public bool CpuRead { get; init; }
     // #152 Event Points: the event kinds of ParticleSystem the set holds (1 deaths, 2 Emit Event); 0 = its live particles.
@@ -129,7 +130,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             if (Columns[index].Name == name) return PointAttributeColumns.FirstColumn + index;
         throw new InvalidDataException(name.Length == 0
             ? $"'{reader}' needs an attribute name."
-            : $"'{reader}' reads attribute '{name}', which no Point Attributes card declares. Add '{name}' to a Point Attributes card's Render Output.");
+            : $"'{reader}' reads attribute '{name}', which no Point Set of this effect has. Declare '{name}' on a Point Attributes card's Render Output, or use a source that brings it.");
     }
 
     public PointAttributeColumns.Column? FindColumn(string name) => Columns.FirstOrDefault(column => column.Name == name);
@@ -393,7 +394,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                 sets.Add(new PointSetDefinition(name, [])
                 {
                     Tags = frozenTags.Distinct(StringComparer.Ordinal).OrderBy(tag => tag, StringComparer.Ordinal).ToArray(),
-                    Frozen = frozen,
+                    Baked = Declared(BakedPoints.Of(frozen)),
                     Weighting = Source(graph, output.Id)?.Weighting
                 });
                 continue;
@@ -410,20 +411,17 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             // Every set this output makes (an Engine Spline's several) takes the output's Point Attributes.
             var attributes = Attributes(graph, output.Id);
             if (attributes is not null)
-                foreach (var column in PointAttributeColumns.Of(attributes))
-                {
-                    if (columns.FirstOrDefault(item => item.Name == column.Name) is { } known)
-                    {
-                        if (known.Width != column.Width)
-                            throw new InvalidDataException($"Attribute '{column.Name}' is {known.Type} on one Point Set and {column.Type} on another. Give it one type.");
-                    }
-                    else columns.Add(column);
-                }
+                Declare(PointAttributeColumns.Of(attributes));
             ruleStarts.Add((sets.Count, attributes, SortOrder(graph, output.Id)));
             var tags = GraphLayers.ReadTags(output);
             foreach (var tag in tags)
                 if (LiberaTag.Error(tag) is { } error) throw new InvalidDataException($"Point Set '{name}': {error}");
             tags = tags.Distinct(StringComparer.Ordinal).OrderBy(tag => tag, StringComparer.Ordinal).ToArray();
+            if (BakedPointSources.Find(model.Kind.Value) is { } bakedSource)
+            {
+                sets.Add(new PointSetDefinition(name, []) { Tags = tags, Weighting = weighting, Baked = Declared(bakedSource.Points(model, name)) });
+                continue;
+            }
             if (IsEngineMeshKind(model.Kind.Value))
             {
                 var skinned = model.Kind.Value == SkeletalMeshKind;
@@ -610,6 +608,21 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         for (var index = 0; index < sets.Count; index++)
             sets[index] = sets[index] with { CpuRead = LiberaFx.Services.Gpu.GpuPointSetSources.CpuReads(root, sets, index) };
         return new PointSetTable(sets) { Columns = columns };
+
+        // A Point Attributes card may write a column that its source brings: one type, and the card's value stays.
+        void Declare(IEnumerable<PointAttributeColumns.Column> declared)
+        {
+            foreach (var column in declared)
+                if (columns.FirstOrDefault(item => item.Name == column.Name) is not { } known) columns.Add(column);
+                else if (known.Width != column.Width)
+                    throw new InvalidDataException($"Attribute '{column.Name}' is {known.Type} on one Point Set and {column.Type} on another. Give it one type.");
+        }
+
+        BakedPoints Declared(BakedPoints baked)
+        {
+            Declare(baked.Columns);
+            return baked;
+        }
     }
 
     // #192: the sets that the Procedural Model of a set reads: known when all of them are. A circle has no first one.

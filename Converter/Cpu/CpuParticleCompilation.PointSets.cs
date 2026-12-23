@@ -259,12 +259,12 @@ public static partial class CpuParticleCompilation
                 using var sourceStream = new MemoryStream();
                 using (var source_ = new BinaryWriter(sourceStream, Encoding.UTF8, true))
                 {
-                    if (set.Frozen is { } frozen)
+                    if (set.Baked is { } baked)
                     {
-                        // 8 Baked Points (#110): u32 length + a Point Set LFBK.
-                        source_.Write((byte)8);
-                        source_.Write(frozen.Length);
-                        source_.Write(frozen);
+                        // 8 Baked Points (#110, #116). A library is stored once for all its readers, whose columns have other numbers.
+                        if (set.Library is not null && baked.Columns.Count != 0)
+                            throw new InvalidDataException($"Point Set '{set.Name}': a Point Set library cannot hold points with attributes of their own yet ({string.Join(", ", baked.Columns.Select(column => column.Name))}).");
+                        baked.Write(source_, set.Name, table.Columns, reads ??= Services.PointSets.PointSetLibraryColumns.Reads(scope));
                     }
                     else if (set.Curve is { } curve)
                     {

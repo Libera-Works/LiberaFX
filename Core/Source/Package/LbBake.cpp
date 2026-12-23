@@ -1,5 +1,6 @@
 #include "LbBake.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -69,6 +70,51 @@ bool validHeader(const Header& h) noexcept
     return true;
 }
 
+// Letters, digits and _, not starting with a digit: the names of user columns (#107).
+bool validColumnName(const std::string& name) noexcept
+{
+    const auto letter = [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_'; };
+    return !name.empty() && name.size() <= kLbMaxPointColumnName && letter(name[0]) &&
+        std::all_of(name.begin(), name.end(), [&](char c) { return letter(c) || (c >= '0' && c <= '9'); });
+}
+
+bool knownColumn(const std::vector<PointColumn>& columns, const std::string& name) noexcept
+{
+    return std::any_of(columns.begin(), columns.end(), [&](const PointColumn& column) { return column.name == name; });
+}
+
+// u32 column count, then per column u32 name length, the name, u32 width, width floats a point. The block ends the file.
+bool readColumns(const std::uint8_t* at, std::uint64_t left, std::uint32_t points, std::vector<PointColumn>& out)
+{
+    if (left < 4) return false;
+    const auto count = load<std::uint32_t>(at);
+    at += 4;
+    left -= 4;
+    if (count > kLbMaxPointColumns) return false;
+    for (auto index = 0u; index < count; ++index)
+    {
+        if (left < 4) return false;
+        const auto length = load<std::uint32_t>(at);
+        if (length == 0 || length > kLbMaxPointColumnName || left < 8 + std::uint64_t{length}) return false;
+        auto column = PointColumn{};
+        column.name.assign(reinterpret_cast<const char*>(at + 4), length);
+        column.width = load<std::uint32_t>(at + 4 + length);
+        at += 8 + length;
+        left -= 8 + length;
+        if (!validColumnName(column.name) || knownColumn(out, column.name) || column.width < 1 || column.width > 4) return false;
+        // Compared with what is there before anything of that size is allocated.
+        const auto values = std::uint64_t{points} * column.width;
+        if (left < values * 4) return false;
+        column.values.resize(static_cast<std::size_t>(values));
+        std::memcpy(column.values.data(), at, static_cast<std::size_t>(values * 4));
+        if (!std::all_of(column.values.begin(), column.values.end(), [](float value) { return std::isfinite(value); })) return false;
+        at += values * 4;
+        left -= values * 4;
+        out.push_back(std::move(column));
+    }
+    return left == 0;
+}
+
 void writeHeader(const Header& h, std::uint64_t payload, std::vector<std::uint8_t>& out)
 {
     out.clear();
@@ -123,14 +169,15 @@ auto read(const std::uint8_t* bytes, std::size_t count, Data& out) -> Result
     auto tail = count - kLbHeaderBytes - payload;
     out.primitive = Primitive::Points;
     out.indices.clear();
+    out.columns.clear();
     if (h.kind == Kind::PointSet)
     {
-        // u32 primitive kind, u32 index count, the indices; each below the point count.
+        // u32 primitive kind, u32 index count, the indices (each below the point count), then the named columns.
         if (tail < 8) return Result::InvalidBinary;
         const auto* at = bytes + kLbHeaderBytes + payload;
         const auto primitive = load<std::uint32_t>(at);
         const auto indexCount = load<std::uint32_t>(at + 4);
-        if (primitive > 2 || tail != 8 + std::uint64_t{indexCount} * 4 || (primitive == 0 && indexCount != 0) ||
+        if (primitive > 2 || tail < 8 + std::uint64_t{indexCount} * 4 || (primitive == 0 && indexCount != 0) ||
             (primitive == 1 && indexCount % 2 != 0) || (primitive == 2 && indexCount % 3 != 0) || indexCount > 3 * kLbMaxCells)
             return Result::InvalidBinary;
         out.primitive = static_cast<Primitive>(primitive);
@@ -140,6 +187,8 @@ auto read(const std::uint8_t* bytes, std::size_t count, Data& out) -> Result
             out.indices[i] = load<std::uint32_t>(at + 8 + 4 * i);
             if (out.indices[i] >= h.dims[0]) return Result::InvalidBinary;
         }
+        const auto used = 8 + std::uint64_t{indexCount} * 4;
+        if (!readColumns(at + used, tail - used, h.dims[0], out.columns)) return Result::InvalidBinary;
         tail = 0;
     }
     if (tail != 0) return Result::InvalidBinary;
@@ -171,7 +220,8 @@ auto write(const Header& header, const float* values, std::size_t count, std::ve
 }
 
 auto writePoints(const Header& header, const float* values, std::size_t count, Primitive primitive,
-    const std::uint32_t* indices, std::size_t indexCount, std::vector<std::uint8_t>& out) -> Result
+    const std::uint32_t* indices, std::size_t indexCount, std::vector<std::uint8_t>& out,
+    const std::vector<PointColumn>& columns) -> Result
 {
     auto h = header;
     h.kind = Kind::PointSet;
@@ -188,6 +238,13 @@ auto writePoints(const Header& header, const float* values, std::size_t count, P
         indexCount > 3 * kLbMaxCells) return Result::InvalidArgument;
     for (std::size_t i = 0; i < indexCount; ++i)
         if (indices[i] >= h.dims[0]) return Result::InvalidArgument;
+    if (columns.size() > kLbMaxPointColumns) return Result::InvalidArgument;
+    for (const auto& column : columns)
+        if (!validColumnName(column.name) || column.width < 1 || column.width > 4 ||
+            column.values.size() != std::size_t{h.dims[0]} * column.width ||
+            std::count_if(columns.begin(), columns.end(), [&](const PointColumn& other) { return other.name == column.name; }) != 1 ||
+            !std::all_of(column.values.begin(), column.values.end(), [](float value) { return std::isfinite(value); }))
+            return Result::InvalidArgument;
     for (std::size_t i = 0; i < count; ++i)
         if (!std::isfinite(values[i])) return Result::InvalidArgument;
     writeHeader(h, count * 4, out);
@@ -197,6 +254,16 @@ auto writePoints(const Header& header, const float* values, std::size_t count, P
     store(out, p);
     store(out, static_cast<std::uint32_t>(indexCount));
     for (std::size_t i = 0; i < indexCount; ++i) store(out, indices[i]);
+    store(out, static_cast<std::uint32_t>(columns.size()));
+    for (const auto& column : columns)
+    {
+        store(out, static_cast<std::uint32_t>(column.name.size()));
+        out.insert(out.end(), column.name.begin(), column.name.end());
+        store(out, column.width);
+        const auto start = out.size();
+        out.resize(start + column.values.size() * 4);
+        std::memcpy(out.data() + start, column.values.data(), column.values.size() * 4);
+    }
     return Result::Ok;
 }
 

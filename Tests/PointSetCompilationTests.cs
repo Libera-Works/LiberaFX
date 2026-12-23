@@ -67,7 +67,7 @@ internal static partial class PointSetCompilationTests
             var frozenBytes = LiberaFx.Services.Bake.PointSetBaker.Freeze(graph, output, PreviewNativeLibrary.ResolveLibraryPath());
             var frozenOutput = output with { Parameters = LiberaFx.Services.Bake.PointSetBaker.FrozenParameters(output, frozenBytes) };
             var frozenGraph = WithAttributeNode(graph, frozenOutput);
-            Require(PointSetTable.Extract(frozenGraph).Sets.Single().Frozen is { } carried && carried.SequenceEqual(frozenBytes) &&
+            Require(PointSetTable.Extract(frozenGraph).Sets.Single().Baked is { } carried && carried.Bytes.SequenceEqual(frozenBytes) &&
                 !LiberaFx.Services.Bake.PointSetBaker.IsStale(frozenGraph, frozenOutput), "Use Frozen carries the frozen bytes and is up to date.");
             var frozenFirst = Evaluate(frozenGraph);
             for (var lane = 0; lane < 3; ++lane)
@@ -103,6 +103,7 @@ internal static partial class PointSetCompilationTests
             ProceduralSpline();
             HandedToPlacedEffect(graph, layer.ChildGraph!.Nodes.Single(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralModel").Id, system.Id, library);
             PointAttributes();
+            BakedColumns(library);
             Console.WriteLine("Point Sets: source graph → compiled package → native CPU particles, surface sampling, outward motion, emitter matrix, stored Locations, Particle Points, the Field route (carried colour), the Topology and Field → Topology routes, Engine and Skeletal Meshes, morphs, Point Set Weight, frozen Point Sets, the Procedural Spline curve, its Uniform and Sweep picks, Sample Curve, Follow Curve, Engine Splines, External Points and the Curve Field passed.");
 
             // #105 Procedural Spline: a closed Catmull-Rom circle (radius 2, eight knots in the XZ plane) as the source.

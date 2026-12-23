@@ -262,7 +262,8 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             return Result::Ok;
         }
         if (kind == 8) {
-            // #110 Baked Points: u32 length + a Point Set LFBK (bake.md §2.1), built once at load.
+            // #110 Baked Points: u32 length + a Point Set LFBK (bake.md §2.1), built once at load; then u8 count and one
+            // u8 user column of the scope for each named column of the LFBK, in its order (#116).
             auto length = std::uint32_t{};
             if (!readU32(at, rest, length) || length == 0 || length > rest) return Result::InvalidBinary;
             auto data = bake::Data{};
@@ -277,6 +278,25 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
                     static_cast<std::uint32_t>(data.indices.size()), static_cast<std::uint8_t>(data.primitive), *built);
                 status != Result::Ok)
                 return status == Result::InsufficientWork ? status : Result::InvalidBinary;
+            if (rest < 1 || *at != data.columns.size() || rest - 1 < *at) return Result::InvalidBinary;
+            const auto named = std::size_t{*at};
+            ++at;
+            --rest;
+            auto columns = std::vector<std::vector<float>>{};
+            for (auto c = std::size_t{}; c < named; ++c) {
+                const auto column = std::size_t{at[c]};
+                if (column >= point_set::kLbMaxUserColumns) return Result::InvalidBinary;
+                if (columns.size() <= column) columns.resize(column + 1);
+                if (!columns[column].empty()) return Result::InvalidBinary; // two names for one column
+                const auto& given = data.columns[c];
+                columns[column].assign(std::size_t{data.header.dims[0]} * 4, 0.0f);
+                for (auto point = std::size_t{}; point < data.header.dims[0]; ++point)
+                    std::copy_n(given.values.data() + point * given.width, given.width, columns[column].data() + point * 4);
+            }
+            at += named;
+            rest -= named;
+            if (named)
+                if (const auto status = built->setUserColumns(std::move(columns)); status != Result::Ok) return status;
             if (!readSuffix(suffix, suffixLeft, *source)) return Result::InvalidBinary;
             if (const auto status = source->adopt(std::move(built), textures()); status != Result::Ok) return status;
             sources.push_back(std::move(source));
