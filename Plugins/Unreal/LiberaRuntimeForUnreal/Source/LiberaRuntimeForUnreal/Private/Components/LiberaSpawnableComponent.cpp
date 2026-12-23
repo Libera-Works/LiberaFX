@@ -938,6 +938,7 @@ void ULiberaSpawnableComponent::ReleaseHost()
     ReleaseDebugger();
     if (SkeletalPoseState) SkeletalPoseState->RemoveTickPrerequisites(*this);
     SkeletalPoseState.Reset();
+    ReleaseBoneSlots(); // #165
     bSourceInitialAdvancePending = false;
     PrimaryComponentTick.TickGroup = TG_PrePhysics;
     RenderState.Reset();

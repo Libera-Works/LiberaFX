@@ -1228,6 +1228,15 @@
       "draws": true,
       "timeoutSeconds": 900
     },
+    "LiberaFx.Unity.Editor.LiberaBoneSlotVerification.Run": {
+      "group": true,
+      "loop": true,
+      "env": {
+        "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
     "LiberaFx.Unity.Editor.LiberaEmitFromShapeVerification.Run": {
       "group": true,
       "loop": true,

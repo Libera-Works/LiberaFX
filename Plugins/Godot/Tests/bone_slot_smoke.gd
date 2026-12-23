@@ -1,0 +1,164 @@
+extends SceneTree
+
+# #165 bones and sockets as points (docs/design/bones.md), as Unreal's Libera.Runtime.BoneSlot and Unity's
+# LiberaBoneSlotVerification: the BulletHell sample, whose particle n follows point n of the slot "Bullets", on two
+# characters. One has the hands, the other a foot, a name that is missing, and the other foot; only the list differs.
+# Then a bone moves, and the list changes while it plays.
+# Fixtures: CommentImageSmokeTests --point-set-fixtures <dir>; copy bone-slot.lfxp and bone-slot.system.txt next to this
+# script.
+
+const SLOT := "Bullets"
+var system := ""
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func run() -> void:
+	const EXTENSION = "res://liberafx.gdextension"
+	if not GDExtensionManager.is_extension_loaded(EXTENSION):
+		if not check(GDExtensionManager.load_extension(EXTENSION) == GDExtensionManager.LOAD_STATUS_OK,
+				"Extension library loaded"):
+			return
+	var bytes := FileAccess.get_file_as_bytes("res://bone-slot.lfxp")
+	system = FileAccess.get_file_as_string("res://bone-slot.system.txt").strip_edges()
+	if not check(not bytes.is_empty() and not system.is_empty(), "Fixtures exist"):
+		return
+	var one := character(Vector3(1, 2, 3), 90.0)
+	var two := character(Vector3(-4, 0, 0.5), -30.0)
+	# The only skeleton next to the effect; and the one above it.
+	var first: Variant = ClassDB.instantiate("LiberaFxEffect")
+	one.get_parent().add_child(first)
+	first.position = Vector3(0.1, 0.2, 0.3)
+	first.bone_slots = {SLOT: "hand_l, Hand_R"}
+	var second: Variant = ClassDB.instantiate("LiberaFxEffect")
+	two.add_child(second)
+	second.set_bone_slot(SLOT, "foot_l, tail, foot_r")
+	for player in [first, second]:
+		if not check(player._play_package(bytes) == 0, "Play: " + player.get_gpu_error()):
+			return
+		if not check(player._advance(0.0) == 0, "Advance"):
+			return
+	if not (follows(first, 0, bone(one, "hand_l"), "Hands") and follows(first, 1, bone(one, "hand_r"), "Hands")
+			and hidden(first, 2) and follows(second, 0, bone(two, "foot_l"), "Feet")
+			and follows(second, 2, bone(two, "foot_r"), "Feet") and hidden(second, 3)):
+		return
+
+	# The pose of this step.
+	one.set_bone_pose_position(0, Vector3(0.3, 2, 0))
+	if not check(first._advance(1.0 / 60) == 0, "Advance the raised pose"):
+		return
+	if not (follows(first, 0, bone(one, "hand_l"), "Raised") and follows(first, 1, bone(one, "hand_r"), "Raised")):
+		return
+
+	# Another list while it plays: a pattern, and a node on the skeleton.
+	var sword := one.find_child("sword", true, false) as Node3D
+	first.set_bone_slot(SLOT, "foot_*, sword")
+	if not check(first._advance(2.0 / 60) == 0, "Advance the new list"):
+		return
+	if not (follows(first, 0, bone(one, "foot_l"), "Changed") and follows(first, 1, bone(one, "foot_r"), "Changed")
+			and follows(first, 2, sword.global_position, "Changed")):
+		return
+	# Two skeletons and none named: no points. Named: its points.
+	var between: Variant = ClassDB.instantiate("LiberaFxEffect")
+	root.add_child(between)
+	between.set_bone_slot(SLOT, "hand_l")
+	if not check(between._play_package(bytes) == 0 and between._advance(0.0) == 0, "Play between two characters"):
+		return
+	if not hidden(between, 0):
+		return
+	between.set_bone_slot(SLOT, "hand_l", between.get_path_to(two))
+	if not check(between._advance(1.0 / 60) == 0, "Advance with a skeleton"):
+		return
+	if not follows(between, 0, bone(two, "hand_l"), "Named skeleton"):
+		return
+	await modifier(first, one)
+	for player in [first, second, between]:
+		player.stop()
+	print("PASS: Godot bone slots match Unreal")
+	quit(0)
+
+
+# What a SkeletonModifier3D (inverse kinematics) does to a bone, as the effect sees it in Godot's own frames: printed, not
+# checked, because it is Godot's order and may change (docs/design/bones.md, section 5).
+func modifier(player: Variant, skeleton: Skeleton3D) -> void:
+	var lift := Lift.new()
+	skeleton.add_child(lift)
+	var attachment := BoneAttachment3D.new()
+	attachment.name = "attached"
+	skeleton.add_child(attachment)
+	attachment.bone_name = "hand_l"
+	player.set_bone_slot(SLOT, "hand_l, attached")
+	for _frame in 5:
+		await process_frame
+	var bone_point := particle(player, 0)
+	var attached_point := particle(player, 1)
+	print("OBS: modifier lifts hand_l by 5: bone point y ", bone_point.y, ", attachment point y ", attached_point.y,
+			", bone in the script y ", (player.global_transform.affine_inverse() * bone(skeleton, "hand_l")).y,
+			", attachment in the script y ", (player.global_transform.affine_inverse() * attachment.global_position).y)
+
+
+class Lift extends SkeletonModifier3D:
+	func _process_modification() -> void:
+		var skeleton := get_skeleton()
+		var index := skeleton.find_bone("hand_l")
+		skeleton.set_bone_pose_position(index, skeleton.get_bone_pose_position(index) + Vector3(0, 5, 0))
+
+
+func character(place: Vector3, turn: float) -> Skeleton3D:
+	var holder := Node3D.new()
+	root.add_child(holder)
+	holder.position = place
+	holder.rotation_degrees = Vector3(0, turn, 0)
+	var skeleton := Skeleton3D.new()
+	holder.add_child(skeleton)
+	var places := {"root": Vector3.ZERO, "hand_l": Vector3(-0.5, 1, 0.05), "hand_r": Vector3(0.5, 1, 0.05),
+			"foot_r": Vector3(0.2, 0.01, 0), "foot_l": Vector3(-0.2, 0.01, 0)}
+	for name in places:
+		var index := skeleton.add_bone(name)
+		if index > 0:
+			skeleton.set_bone_parent(index, 0)
+		skeleton.set_bone_rest(index, Transform3D(Basis(), places[name]))
+		skeleton.set_bone_pose_position(index, places[name])
+	var hand := Node3D.new()
+	hand.name = "holder"
+	skeleton.add_child(hand)
+	var sword := Node3D.new()
+	sword.name = "sword"
+	sword.position = Vector3(0.7, 0.8, 0.9)
+	hand.add_child(sword)
+	return skeleton
+
+
+func bone(skeleton: Skeleton3D, name: String) -> Vector3:
+	return (skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(name))).origin
+
+
+# The particle that follows `point`, in the effect's axes: xyz and its size (0 past the points), or w = -1 without one.
+func particle(player: Variant, point: int) -> Vector4:
+	var values: PackedFloat64Array = player.call("_test_read_cpu_particles", system)
+	for at in range(0, values.size(), 10):
+		if int(values[at]) == point + 1:
+			return Vector4(values[at + 1], values[at + 2], values[at + 3], values[at + 8])
+	return Vector4(0, 0, 0, -1)
+
+
+func follows(player: Variant, point: int, place: Vector3, what: String) -> bool:
+	var got := particle(player, point)
+	var local: Vector3 = player.global_transform.affine_inverse() * place
+	# Core gives the effect's axes: Z is forward there and back in Godot.
+	var expected := Vector3(local.x, local.y, -local.z)
+	return check(got.w > 0.0 and Vector3(got.x, got.y, got.z).distance_to(expected) < 0.001,
+			"%s: point %d is at %s, not %s" % [what, point, expected, got])
+
+
+func hidden(player: Variant, point: int) -> bool:
+	return check(particle(player, point).w == 0.0, "No particle is drawn for point %d" % point)
+
+
+func check(condition: bool, label: String) -> bool:
+	if not condition:
+		push_error(label)
+		quit(1)
+	return condition

@@ -3809,6 +3809,28 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "bone_slot_smoke": {
+      "files": [
+        {
+          "from": "point-set/bone-slot.lfxp",
+          "to": "bone-slot.lfxp"
+        },
+        {
+          "from": "point-set/bone-slot.system.txt",
+          "to": "bone-slot.system.txt"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
     "emit_from_shape_smoke": {
       "files": [
         {

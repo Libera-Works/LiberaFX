@@ -12,6 +12,7 @@ namespace liberafx::host { struct ParameterDeltaUpdate; }
 class ULiberaGpuEffectAsset;
 class ULiberaGpuEffectRuntime;
 class UCameraComponent;
+class USkinnedMeshComponent;
 
 // #209: a scene component, so it attaches like the engine's own effect components: to a socket or bone with Setup
 // Attachment, by dragging it onto a mesh in a Blueprint, or with Spawn Libera Effect Attached. When it is the actor's root
@@ -173,6 +174,16 @@ public:
         component's owner and resent whenever they change, so moving splines work. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Point Sets")
     TArray<FLiberaPointSetSplineSlot> SplineSlots;
+
+    /** Bones and sockets (#165): the points of the effect's External Points slots. The same effect joins the hands of one
+        character and the feet of another; only this list differs. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Point Sets")
+    TArray<FLiberaBoneSlot> BoneSlots;
+
+    /** Fills a slot with other bones or sockets (names with commas), also while the effect plays. Skeleton: the mesh they
+        are on; None takes the one this effect is attached to, else the only one of the owner. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Point Sets")
+    void SetBoneSlot(const FString& Slot, const FString& Bones, USkinnedMeshComponent* Skeleton = nullptr);
 
     /** External Points (#105): gives a slot the game's points (world positions; colors optional, one per point). */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Point Sets")

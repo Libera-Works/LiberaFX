@@ -30,7 +30,7 @@ Other branches: none has bones as points. The branch `feat/367-375-380-land` (#3
 
 Found on the way:
 
-- **Unreal, Skeletal Mesh Point Set:** nothing makes the effect tick after the skeletal mesh. An effect with only GPU programs ticks before physics (`LiberaSpawnableComponent.cpp:348`), so it probably sees the pose of the previous frame. Read in the code, not measured.
+- **Unreal, Skeletal Mesh Point Set and Source, on a placed `ULiberaEffectComponent`:** the component that ticks is the placed one, and its playback component has its own tick off. The later tick group (`LiberaSpawnableComponent.cpp:350`) and the wait for the mesh (`LiberaSkeletalPoseRuntime.cpp:220`) are set on the playback component. So they probably have no effect there, and the effect may see the pose of the previous frame. Read in the code, not measured. Bone slots make the component that ticks wait.
 - **Topology over points with `Alive` 0:** `CpuParticleWorld::readField` leaves absent points out only when a Constraint owns the set. A plain line through a Point Source with a missing socket still goes to its place.
 
 ## 2. From the skeleton to points
@@ -119,14 +119,14 @@ To let go, stop writing the position and keep Velocity: the particle then flies 
 | --- | --- | --- | --- |
 | Skeleton | Skinned Mesh Component | Skinned Mesh Renderer, or a root Transform | `Skeleton3D` |
 | Bones | Reference skeleton | Transforms under the root | Bones of the skeleton |
-| Sockets | Sockets of the mesh and the skeleton | Any child Transform | `BoneAttachment3D` and `Node3D` below the skeleton, by node name |
+| Sockets | Sockets of the mesh and the skeleton | Any child Transform | `BoneAttachment3D` and `Node3D` below the skeleton, by node name (a bone with the same name goes first) |
 | Transform | `GetSocketTransform` (bones and sockets) | `localToWorldMatrix` | `get_bone_global_pose`, or the node's global transform |
-| Read | After the mesh component's tick (a tick prerequisite) and in `TG_PostUpdateWork` | In the shared step in `LateUpdate`, order 32000, after the Animator | In the effect's process, priority last |
+| Read | After the mesh component's tick (a tick prerequisite) | In the shared step in `LateUpdate`, order 32000, after the Animator | In the effect's process, priority last |
 | Known limit | A mesh that is not drawn may not update its pose; this is the engine's setting | *Optimize Game Objects* removes the Transforms: only exposed ones are found, and the message says so | What a `SkeletonModifier3D` (IK) does after the process step may be missing. **To be measured** before the guide promises it |
 
 **Axes and units:** the engine gives a 3 x 4 matrix in the space of the owner, in its own axes and units. Core converts it once with the effect's basis as a `Transform`, as it does for skin poses and the Owner Matrix. No conversion in an engine or in the graph.
 
-**Which frame:** Core takes new points at the start of the particle step (`LbCpuParticleSimulation.cpp:209`), and the topologies and the GPU block after it. So CPU particles, lines and GPU particles all see **the pose of the same frame**, if the engine reads it after its animation. In Unreal this costs the early parallel start for such an effect, as for effects with CPU particles today.
+**Which frame:** Core takes new points at the start of the particle step (`LbCpuParticleSimulation.cpp:209`), and the topologies and the GPU block after it. So CPU particles, lines and GPU particles all see **the pose of the same frame**, if the engine reads it after its animation. In Unreal the effect moves to a later tick group only if its mesh ends in one.
 
 ### Cost for 100 characters
 

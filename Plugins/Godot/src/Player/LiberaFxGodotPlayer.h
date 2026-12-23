@@ -608,7 +608,24 @@ private:
     struct PointSetPointsSlot { std::vector<float> vertices; bool dirty = true; };
     mutable std::map<std::string, PointSetPointsSlot> pointSetPoints_;
     mutable std::map<std::string, std::vector<float>> sentSplineKnots_;
+    // #165 bones and sockets in External Points slots (LiberaFxGodotPlayerBoneSlots.cpp), before every advance.
+    Result publishBoneSlots(SpawnableHost& host) const;
+    struct BoneSlotState {
+        std::string bones, skeletonPath;
+        godot::ObjectID skeleton, parent;
+        int boneCount = 0, lookAgain = 0;
+        struct Point { int bone = -1; godot::ObjectID node; }; // both empty: missing
+        std::vector<Point> points;
+        std::string saidNoSkeleton;
+        bool found = false;
+    };
+    mutable std::map<std::string, BoneSlotState> boneSlotStates_;
+    Dictionary boneSlots_;
 public:
+    // Slot name to its list ("hand_l, hand_r"), or to {"bones": list, "skeleton": NodePath}.
+    void set_bone_slots(const Dictionary& slots) { boneSlots_ = slots; }
+    Dictionary get_bone_slots() const { return boneSlots_; }
+    void set_bone_slot(const String& slot, const String& bones, const godot::NodePath& skeleton);
     void set_point_set_splines(const String& slot, const godot::Array& paths);
     void set_point_set_points(const String& slot, const godot::PackedVector3Array& positions, const godot::PackedColorArray& colors);
 private:

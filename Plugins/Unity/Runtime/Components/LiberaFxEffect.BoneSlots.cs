@@ -1,0 +1,187 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace LiberaFx.Unity
+{
+    // #165 bones and sockets as points of this effect (docs/design/bones.md). Core has the rules of the list; this file finds
+    // the skeleton, hands over the names of its Transforms, and gives those of the chosen ones in this object's space before
+    // every step (after the Animator: the effects step at the end of LateUpdate).
+    public sealed partial class LiberaFxEffect
+    {
+        [Serializable]
+        public sealed class BoneSlot
+        {
+            [Tooltip("The slot that External Points names in the effect.")]
+            public string slot = "Bones";
+            [Tooltip("Names of bones and sockets with commas, for example \"hand_l, hand_r\". Point 0 is the first one. " +
+                "\"finger_*\" takes every name that fits, sorted by name.")]
+            public string bones = "";
+            [Tooltip("A Skinned Mesh Renderer, or the Transform above the bones. Empty: the character this effect is placed on.")]
+            public Component skeleton;
+        }
+
+        [SerializeField] private List<BoneSlot> boneSlots = new List<BoneSlot>();
+        // The bones that fill the effect's External Points slots. The same effect joins the hands of one character and the
+        // feet of another; only this list differs.
+        public List<BoneSlot> BoneSlots => boneSlots;
+
+        // Fills a slot with other bones, also while the effect plays. An empty list empties the slot.
+        public void SetBoneSlot(string slot, string bones, Component skeleton = null)
+        {
+            if (string.IsNullOrEmpty(slot)) throw new ArgumentException("A bone slot needs a name.", nameof(slot));
+            var entry = boneSlots.Find(item => item != null && item.slot == slot);
+            if (entry == null) boneSlots.Add(entry = new BoneSlot { slot = slot });
+            entry.bones = bones ?? "";
+            entry.skeleton = skeleton;
+        }
+
+        // A name or skeleton that is missing may come later (a weapon in the hand): it is looked for again after so many steps.
+        private const int BoneSlotLookAgain = 30;
+        private const uint MissingBone = uint.MaxValue;
+
+        private sealed class BoneSlotState
+        {
+            public string bones, saidNoSkeleton = "";
+            public Component named;
+            public Transform root, parent;
+            public Transform[] points = Array.Empty<Transform>(); // null where the bone is missing
+            public bool[] present = Array.Empty<bool>();
+            public float[] matrices = Array.Empty<float>();
+            public int lookAgain;
+        }
+        private readonly Dictionary<string, BoneSlotState> boneSlotStates = new Dictionary<string, BoneSlotState>();
+
+        private NativeResult PublishBoneSlots(NativeInstance.NativeSpawnableHostBase current)
+        {
+            if (boneSlots.Count == 0 && boneSlotStates.Count == 0) return NativeResult.Ok;
+            // A slot that left the component is empty from now on.
+            List<string> gone = null;
+            foreach (var known in boneSlotStates.Keys)
+                if (!boneSlots.Exists(item => item != null && item.slot == known)) (gone ??= new List<string>()).Add(known);
+            if (gone != null)
+                foreach (var slot in gone)
+                {
+                    var emptied = current.SetPointSetBones(slot, "", Array.Empty<string>(), out _, out _);
+                    if (emptied != NativeResult.Ok) return emptied;
+                    boneSlotStates.Remove(slot);
+                }
+            var toLocal = transform.worldToLocalMatrix;
+            foreach (var entry in boneSlots)
+            {
+                if (entry == null || string.IsNullOrEmpty(entry.slot)) continue;
+                if (!boneSlotStates.TryGetValue(entry.slot, out var state)) boneSlotStates[entry.slot] = state = new BoneSlotState();
+                if (!BoneSlotIsCurrent(entry, state))
+                {
+                    var found = FindBoneSlot(current, entry, state);
+                    if (found != NativeResult.Ok) return found;
+                }
+                if (state.points.Length == 0) continue;
+                for (var point = 0; point < state.points.Length; ++point)
+                {
+                    if (!state.present[point]) continue;
+                    var matrix = toLocal * state.points[point].localToWorldMatrix;
+                    for (var row = 0; row < 3; ++row)
+                        for (var column = 0; column < 4; ++column) state.matrices[point * 12 + row * 4 + column] = matrix[row, column];
+                }
+                var result = current.SetPointSetBonePose(entry.slot, state.matrices);
+                if (result != NativeResult.Ok) return result;
+            }
+            return NativeResult.Ok;
+        }
+
+        private bool BoneSlotIsCurrent(BoneSlot entry, BoneSlotState state)
+        {
+            if (state.bones != (entry.bones ?? "") || state.named != entry.skeleton || state.parent != transform.parent) return false;
+            if (state.lookAgain > 0 && --state.lookAgain == 0) return false;
+            for (var point = 0; point < state.points.Length; ++point)
+                if (state.present[point] && state.points[point] == null) return false; // destroyed
+            return true;
+        }
+
+        private NativeResult FindBoneSlot(NativeInstance.NativeSpawnableHostBase current, BoneSlot entry, BoneSlotState state)
+        {
+            var why = "";
+            var root = entry.skeleton != null ? BoneRoot(entry.skeleton) : FindBoneRoot(out why);
+            var transforms = new List<Transform>();
+            var names = new List<string>();
+            if (root != null)
+                foreach (var bone in root.GetComponentsInChildren<Transform>(true))
+                {
+                    if (bone.IsChildOf(transform)) continue; // this effect and what hangs on it
+                    transforms.Add(bone);
+                    names.Add(bone.name);
+                }
+            // Without a skeleton the slot is empty: its names are not missing, nobody looked for them.
+            var result = current.SetPointSetBones(entry.slot, root != null ? entry.bones ?? "" : "", names, out var bones, out var message);
+            if (result != NativeResult.Ok) return result;
+            state.bones = entry.bones ?? "";
+            state.named = entry.skeleton;
+            state.root = root;
+            state.parent = transform.parent;
+            state.points = new Transform[bones.Length];
+            state.present = new bool[bones.Length];
+            state.matrices = new float[bones.Length * 12];
+            state.lookAgain = root != null ? 0 : BoneSlotLookAgain;
+            for (var point = 0; point < bones.Length; ++point)
+            {
+                state.present[point] = bones[point] != MissingBone;
+                if (state.present[point]) state.points[point] = transforms[(int)bones[point]];
+                else state.lookAgain = BoneSlotLookAgain;
+            }
+            if (message.Length > 0)
+            {
+                var animator = root.GetComponentInChildren<Animator>(true);
+                Debug.LogWarning($"LIBERA FX: {name}: bone slot '{entry.slot}' on {root.name}: {message}" + (animator != null && !animator.hasTransformHierarchy
+                    ? " The model is imported with Optimize Game Objects: only its exposed Transforms can be found." : ""), this);
+            }
+            if (why.Length > 0 && why != state.saidNoSkeleton)
+                Debug.LogWarning($"LIBERA FX: {name}: bone slot '{entry.slot}' has no points: {why}", this);
+            state.saidNoSkeleton = why;
+            return NativeResult.Ok;
+        }
+
+        // The Transform with all bones below it: for a Skinned Mesh Renderer the nearest one above both it and its bones.
+        private static Transform BoneRoot(Component skeleton)
+        {
+            var renderer = skeleton as SkinnedMeshRenderer;
+            if (renderer == null) renderer = skeleton.GetComponent<SkinnedMeshRenderer>();
+            if (renderer == null) return skeleton.transform;
+            var bone = renderer.rootBone;
+            foreach (var item in renderer.bones)
+            {
+                if (bone != null) break;
+                bone = item;
+            }
+            var root = renderer.transform;
+            while (bone != null && root.parent != null && !bone.IsChildOf(root)) root = root.parent;
+            return root;
+        }
+
+        // The character this effect is placed on: the nearest object above it with Skinned Mesh Renderers below. The parts
+        // of one character share a root; two characters below one object are not told apart.
+        private Transform FindBoneRoot(out string why)
+        {
+            why = "";
+            for (var at = transform; at != null; at = at.parent)
+            {
+                var renderers = at.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                if (renderers.Length == 0) continue;
+                var roots = new List<Transform>();
+                foreach (var renderer in renderers)
+                {
+                    var root = BoneRoot(renderer);
+                    if (roots.Exists(root.IsChildOf)) continue;
+                    roots.RemoveAll(other => other.IsChildOf(root));
+                    roots.Add(root);
+                }
+                if (roots.Count == 1) return roots[0];
+                why = "there is more than one skeleton. Place the effect on one of them, or set Skeleton. There are: " +
+                    string.Join(", ", roots.ConvertAll(root => root.name)) + ".";
+                return null;
+            }
+            why = "no Skinned Mesh Renderer was found. Place the effect on the character, or set Skeleton.";
+            return null;
+        }
+    }
+}

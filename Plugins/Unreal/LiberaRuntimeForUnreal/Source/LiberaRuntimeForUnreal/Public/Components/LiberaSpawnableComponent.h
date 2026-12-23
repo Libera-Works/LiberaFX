@@ -168,6 +168,39 @@ struct FLiberaPointSetSplineSlot
     TArray<TObjectPtr<class USplineComponent>> Splines;
 };
 
+// #165 bones and sockets: the points that fill an External Points slot of the effect (docs/design/bones.md).
+USTRUCT(BlueprintType)
+struct FLiberaBoneSlot
+{
+    GENERATED_BODY()
+
+    /** The slot that External Points names in the effect. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime")
+    FString Slot = TEXT("Bones");
+
+    /** Names of bones and sockets with commas, for example "hand_l, hand_r". Point 0 is the first one. "finger_*" takes
+        every name that fits, sorted by name. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime")
+    FString Bones;
+
+    /** The mesh whose bones these are. Empty: the one this effect is attached to, else the only one of the owner. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime")
+    TObjectPtr<class USkinnedMeshComponent> Skeleton;
+};
+
+// What a bone slot found (LiberaSpawnableComponentBoneSlots.cpp): one name a point, None where the bone is missing.
+struct FLiberaBoneSlotState
+{
+    FString Slot, Bones;
+    TWeakObjectPtr<class USkinnedMeshComponent> Named, Mesh;
+    TWeakObjectPtr<const UObject> MeshAsset;
+    TWeakObjectPtr<const class USceneComponent> Attached;
+    TArray<FName> Points;
+    FString SaidNoSkeleton;
+    int32 LookAgain = 0; // steps until something that is missing is looked for again
+    bool bFound = false;
+};
+
 // #105 External Points: what the game last gave a slot (SetPointSetPoints), owner space.
 struct FLiberaPointSetPointsSlot
 {
@@ -315,6 +348,13 @@ public:
     // component's owner and resent whenever they change, so moving splines work.
     UPROPERTY(EditAnywhere, Category = "Libera Runtime|Point Sets")
     TArray<FLiberaPointSetSplineSlot> SplineSlots;
+
+    // Bones and sockets (#165): the points of these External Points slots, read before every step.
+    UPROPERTY(EditAnywhere, Category = "Libera Runtime|Point Sets")
+    TArray<FLiberaBoneSlot> BoneSlots;
+
+    // Fills a slot with other bones, also while the effect plays. An empty list empties the slot.
+    void SetBoneSlot(const FString& Slot, const FString& Bones, class USkinnedMeshComponent* Skeleton = nullptr);
 
     // External Points (#105): gives a slot the game's points (world positions; colors optional, one per point).
     void SetPointSetPoints(const FString& Slot, const TArray<FVector>& Positions, const TArray<FLinearColor>& Colors);
@@ -841,6 +881,13 @@ private:
     liberafx::Result PublishPointSetCurves(liberafx::SpawnableHost& host) const;
     mutable TMap<FString, TArray<float>> SentSplineKnots;
     mutable TArray<FLiberaPointSetPointsSlot> PointSetPoints;
+    // #165: the poses of the bone slots. The component that ticks waits for the meshes they read (BonePrerequisites).
+    liberafx::Result PublishBoneSlots(liberafx::SpawnableHost& host) const;
+    void FollowBonePose(class USkinnedMeshComponent& mesh) const;
+    void ReleaseBoneSlots() const;
+    mutable TArray<FLiberaBoneSlotState> BoneSlotStates;
+    mutable TArray<TWeakObjectPtr<UActorComponent>> BonePrerequisites;
+    mutable TWeakObjectPtr<UActorComponent> BoneTickOwner;
     bool RefreshRendering();
     bool DebugJobPending() const;
     void TickDebugger(float deltaTime);

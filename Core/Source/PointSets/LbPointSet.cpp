@@ -143,12 +143,31 @@ auto PointSet::reposition(const float* xyz, std::uint32_t count) noexcept -> Res
     } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
 }
 
-auto matchesName(const std::vector<std::string>& patterns, const std::string& name) noexcept -> bool {
-    for (const auto& pattern : patterns) {
-        const auto prefix = !pattern.empty() && pattern.back() == '*';
-        if (prefix ? name.size() >= pattern.size() - 1 && name.compare(0, pattern.size() - 1, pattern, 0, pattern.size() - 1) == 0
-                   : name == pattern) return true;
+auto matchesPattern(const std::string& pattern, const std::string& name, bool ignoreCase) noexcept -> bool {
+    const auto same = [ignoreCase](char a, char b) {
+        const auto fold = [](char letter) { return letter >= 'A' && letter <= 'Z' ? static_cast<char>(letter - 'A' + 'a') : letter; };
+        return ignoreCase ? fold(a) == fold(b) : a == b;
+    };
+    auto at = std::size_t{}, from = std::size_t{}, star = std::string::npos, letter = std::size_t{};
+    while (letter < name.size()) {
+        if (at < pattern.size() && pattern[at] == '*') {
+            star = at++;
+            from = letter;
+        } else if (at < pattern.size() && same(pattern[at], name[letter])) {
+            ++at;
+            ++letter;
+        } else if (star != std::string::npos) { // the last '*' takes one letter more
+            at = star + 1;
+            letter = ++from;
+        } else return false;
     }
+    while (at < pattern.size() && pattern[at] == '*') ++at;
+    return at == pattern.size();
+}
+
+auto matchesName(const std::vector<std::string>& patterns, const std::string& name) noexcept -> bool {
+    for (const auto& pattern : patterns)
+        if (matchesPattern(pattern, name)) return true;
     return false;
 }
 

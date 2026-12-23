@@ -229,6 +229,17 @@ void ULiberaEffectComponent::SetPointSetPoints(const FString& Slot, const TArray
     if (auto* playback = EnsurePackagePlayback()) playback->SetPointSetPoints(Slot, Positions, Colors);
 }
 
+void ULiberaEffectComponent::SetBoneSlot(const FString& Slot, const FString& Bones, USkinnedMeshComponent* Skeleton)
+{
+    LIBERA_GAME_THREAD_OR();
+    auto* entry = BoneSlots.FindByPredicate([&](const FLiberaBoneSlot& item) { return item.Slot == Slot; });
+    if (!entry) entry = &BoneSlots.AddDefaulted_GetRef();
+    entry->Slot = Slot;
+    entry->Bones = Bones;
+    entry->Skeleton = Skeleton;
+    // The playback takes the list with its next step (SyncSettings).
+}
+
 void ULiberaEffectComponent::SetEffectOrigin(FVector WorldPosition)
 {
     LIBERA_GAME_THREAD_OR();

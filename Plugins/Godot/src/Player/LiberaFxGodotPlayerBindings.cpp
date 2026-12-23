@@ -280,6 +280,11 @@ void LiberaFxEffect::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("set_point_set_splines", "slot", "paths"), &LiberaFxEffect::set_point_set_splines);
     godot::ClassDB::bind_method(godot::D_METHOD("set_point_set_points", "slot", "positions", "colors"), &LiberaFxEffect::set_point_set_points,
         DEFVAL(godot::PackedColorArray()));
+    godot::ClassDB::bind_method(godot::D_METHOD("set_bone_slots", "slots"), &LiberaFxEffect::set_bone_slots);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_bone_slots"), &LiberaFxEffect::get_bone_slots);
+    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::DICTIONARY, "bone_slots"), "set_bone_slots", "get_bone_slots");
+    godot::ClassDB::bind_method(godot::D_METHOD("set_bone_slot", "slot", "bones", "skeleton"), &LiberaFxEffect::set_bone_slot,
+        DEFVAL(godot::NodePath()));
     godot::ClassDB::bind_method(godot::D_METHOD("clear_mesh_binding", "asset_identity"), &LiberaFxEffect::clear_mesh_binding);
     godot::ClassDB::bind_method(godot::D_METHOD("set_texture_binding", "asset_identity", "texture"), &LiberaFxEffect::set_texture_binding);
     godot::ClassDB::bind_method(godot::D_METHOD("set_material_binding", "asset_identity", "material"), &LiberaFxEffect::set_material_binding);

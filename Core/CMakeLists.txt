@@ -87,6 +87,7 @@ add_library(liberafx_runtime STATIC
     Source/PointSets/LbPointSetCurve.cpp
     Source/PointSets/LbPointSetSort.cpp
     Source/PointSets/LbSharedPointSets.cpp
+    Source/PointSets/LbBonePoints.cpp
     Source/PointSets/LbPointSetTexture.cpp
     Source/PointSets/LbPointRule.cpp
     Source/Host/LbRuntimeProfile.cpp

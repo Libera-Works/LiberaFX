@@ -9,6 +9,7 @@
 #include "liberafx/engine/Host/LbNamedIo.h"
 #include "liberafx/engine/Renderer/LbPostProcess.h"
 #include "liberafx/LiberaFX.h"
+#include "liberafx/engine/PointSets/LbBonePoints.h"
 #include "liberafx/engine/PointSets/LbSharedPointSets.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "liberafx/engine/Host/LbJobScheduler.h"
@@ -550,6 +551,15 @@ public:
     // points or sweeps along its curve. The copy shares its data. NotReady while it has no points.
     Result pointSet(const SpawnableScope& scope, std::size_t index, point_set::PointSet& set) const noexcept;
     Result setPointSetPoints(const char* slot, const LiberaProceduralModelVertex* vertices, std::uint32_t count) noexcept;
+    // #165 bones and sockets in an External Points slot (docs/design/bones.md). setPointSetBones, when the list or the
+    // skeleton changes: `names` are the skeleton's bones and sockets, UTF-8, each ending in '\0', namesBytes in all.
+    // `bones` receives one entry a point: the index of its name, or bone_points::kLbMissingBone. `message` receives what the
+    // user should know (a name that is missing, with similar ones), a line each, and each only once a slot; else it is empty.
+    // setPointSetBonePose, before each step: one row-major 3x4 matrix a point, bone to owner, in host space (that of a
+    // missing bone is not read).
+    Result setPointSetBones(const char* slot, const char* list, const char* names, std::uint32_t namesBytes,
+        std::vector<std::uint32_t>& bones, std::string& message) noexcept;
+    Result setPointSetBonePose(const char* slot, const float* matrices, std::uint32_t count) noexcept;
     Result cpuFieldRead(const SpawnableScope& scope, std::size_t field, std::size_t first,
         CpuParticleSnapshot* snapshots, CpuParticleTiming* timings, std::size_t capacity, std::size_t& written) const noexcept;
     // #193: the scope's broken Constraint links (CpuParticleWorld::readBrokenLinks; the system and field of a Ribbon draw).

@@ -3397,6 +3397,40 @@
       }
     },
     {
+      "id": "bone-points",
+      "title": "Bones and Sockets as Points",
+      "group": "geometry",
+      "summary": "#165: a list on the placed component fills an External Points slot with bones and sockets of its character (order, patterns, missing names, axes and units in Core; the names and transforms from each engine).",
+      "paths": [
+        "Core/tests/cmake/bone-points.cmake",
+        "Core/include/liberafx/engine/PointSets/LbBonePoints.h",
+        "Core/Source/PointSets/LbBonePoints.cpp",
+        "Core/tests/PointSets/BonePointsTests.cpp",
+        "Tests/PointSetCompilationTests.BoneSlots.cs",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/PointSets/LbUnrealBonePoints.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaSpawnableComponentBoneSlots.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaBoneSlotTests.cpp",
+        "Plugins/Unity/Runtime/Components/LiberaFxEffect.BoneSlots.cs",
+        "Plugins/Unity/Editor/Tests/PointSets/LiberaBoneSlotVerification.cs",
+        "Plugins/Godot/src/Player/LiberaFxGodotPlayerBoneSlots.cpp",
+        "Plugins/Godot/Tests/bone_slot_smoke.gd",
+        "docs/design/bones.md"
+      ],
+      "dependsOn": ["point-sets"],
+      "tests": {
+        "ctest": ["liberafx_bone_points_tests", "liberafx_bone_slot_fixture_tests"],
+        "unreal": ["Libera.Runtime.BoneSlot"],
+        "godot": ["bone_slot_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaBoneSlotVerification.Run"]
+      },
+      "smoke": {
+        "ctest": ["liberafx_bone_points_tests"],
+        "unreal": ["Libera.Runtime.BoneSlot"],
+        "godot": ["bone_slot_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaBoneSlotVerification.Run"]
+      }
+    },
+    {
       "id": "splines-curves",
       "title": "Splines and Curves",
       "group": "geometry",

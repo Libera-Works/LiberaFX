@@ -130,6 +130,7 @@ auto PointSet::sort(const SortOrder& order) noexcept -> Result
         if (chains_) {
             auto next = Chains{};
             std::copy_n(chains_->origin, 3, next.origin);
+            next.leaveOutGone = chains_->leaveOutGone;
             next.keys.resize(count);
             auto exists = std::vector<std::uint8_t>(count);
             for (const auto point : chains_->points) exists[point] = 1;

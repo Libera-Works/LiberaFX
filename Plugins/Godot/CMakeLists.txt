@@ -55,6 +55,7 @@ add_library(liberafx_godot SHARED
     src/Player/LiberaFxGodotPlayerBindings.cpp
     src/Player/LiberaFxGodotPlayerPointSets.cpp
     src/Player/LiberaFxGodotPlayerPointSetCurves.cpp
+    src/Player/LiberaFxGodotPlayerBoneSlots.cpp
     src/Player/LiberaFxGodotPlayerTestHooks.cpp
     src/Player/LiberaFxGodotPlayerPostProcess.cpp
     src/Host/LiberaFxGodotQuality.cpp

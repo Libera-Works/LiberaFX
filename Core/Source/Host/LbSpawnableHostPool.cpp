@@ -128,6 +128,7 @@ Result SpawnableHost::Impl::resetUserInputsForPoolReuse() noexcept
     (void)host.publishOrigin();
     host.selfFieldFrame.reset();
     host.selfLinger.reset();
+    host.boneSlots.clear(); // #165
     if (!host.pointSetMeshes->sets.empty())
     {
         try

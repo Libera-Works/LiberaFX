@@ -84,9 +84,9 @@ inline constexpr std::uint32_t kLbBoneIndicesAttribute = kLbUserColumnBase + kLb
 // Point Set Weight: an attribute lane mapped to a pick weight, 0 at `low` and 1 at `high` (clamped). low == high is
 // a mask: 1 from `low` up, 0 below. Read from the rest values (skinned sets keep the weights of their rest pose).
 // attribute == kLbBoneWeight (bone groups): the value is a point's summed skin weight on the bones named in `names`
-// (a name ending in '*' matches by prefix); a set without a skin or bone names stays unweighted.
+// ('*' stands for any letters); a set without a skin or bone names stays unweighted.
 // attribute == kLbSectionWeight (#101, material sections): a triangle in a section named in `names` weighs 1, any other
-// 0 ('*' prefix as above; "#k" is section k by number); a point weighs 1 when a selected triangle uses it. A set
+// 0 ('*' as above; "#k" is section k by number); a point weighs 1 when a selected triangle uses it. A set
 // without sections is one unnamed section 0. low / high are not used.
 // attribute == kLbVolumeWeight (#192, the inside of a shape): a triangle weighs the volume of its pyramid to the middle of
 // the volume, whatever its area; a pyramid that is turned the other way weighs 0, and every point weighs 1. A set without
@@ -113,7 +113,10 @@ struct SortOrder {
     double stripStep = 1;
 };
 inline constexpr std::uint32_t kLbMaxSortParts = 65536;
-// Whether `name` matches one of `patterns` (a pattern ending in '*' matches by prefix).
+// Whether `name` fits `pattern`: '*' stands for any letters, also none, and may be anywhere; without one the names must be
+// equal. ignoreCase: A to Z count as a to z.
+LIBERA_RUNTIME_CORE_API bool matchesPattern(const std::string& pattern, const std::string& name, bool ignoreCase = false) noexcept;
+// Whether `name` fits one of `patterns`.
 LIBERA_RUNTIME_CORE_API bool matchesName(const std::vector<std::string>& patterns, const std::string& name) noexcept;
 
 // #102 (docs/design/morph-colors.md): an engine texture read by Point Texture, RGBA8 rows of `width` texels, row 0 at
@@ -151,11 +154,13 @@ struct CurveData;
 // points: the points that exist, chain after chain in their own order; strips: the chain of each of them (ascending).
 // keys: one a point of the set, the same number for as long as that point exists and never given to another. A point that
 // is gone keeps its key, outside of points, until its place is free (0). origin: where the set's zero is in the world.
-// Only Constrain Points and the topologies over its result use them.
+// Only Constrain Points, the topologies over its result and the lines of a bone slot use them.
 struct Chains final {
     std::vector<std::uint32_t> points, strips;
     std::vector<std::uint64_t> keys;
     double origin[3] = {};
+    // #165 bone slots: a line leaves out the points that are gone also without a Constraint.
+    bool leaveOutGone = false;
 };
 
 class LIBERA_RUNTIME_CORE_API PointSet final {
@@ -248,7 +253,7 @@ public:
     // Kept until the next configure; sort joins the points that exist in their new order and strips. InvalidArgument when
     // the lists do not fit the set.
     Result setChains(Chains chains) noexcept;
-    // Null for every set that is not Shared Points.
+    // Null for every set that is not Shared Points or a bone slot.
     const Chains* chains() const noexcept { return chains_.get(); }
     // The strip Sort Points gave point `point` (0 when unsorted or past the end).
     std::uint32_t strip(std::uint32_t point) const noexcept

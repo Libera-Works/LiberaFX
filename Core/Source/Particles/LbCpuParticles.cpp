@@ -250,7 +250,9 @@ Result CpuParticleWorld::readField(std::size_t field, std::size_t first, CpuPart
         if (!set) return Result::Ok;
         // #193 Shared Points that a Constraint owns: only the points that exist, chain after chain (the id's high word is
         // the chain). Without a Constraint the points of every source are one strip, in the order of their slots.
-        const auto* chains = impl_->pointSets->sources[index]->constrained ? set->chains() : nullptr;
+        // #165: a bone slot leaves out the bones that are missing, with or without a Constraint.
+        const auto* chains = set->chains();
+        if (chains && !chains->leaveOutGone && !impl_->pointSets->sources[index]->constrained) chains = nullptr;
         const auto count = chains ? chains->points.size() : std::size_t{set->count(point_set::Domain::Point)};
         for (auto place = first; place < count && written < capacity; ++place)
         {

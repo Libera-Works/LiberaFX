@@ -78,7 +78,8 @@ Result LiberaFxEffect::publishPointSetPoses(SpawnableHost& host) const
         if (const auto result = host.setPointSetMeshPose(skin.identity.c_str(), matrices.data(), skin.boneCount); result != Result::Ok)
             return result;
     }
-    return publishPointSetCurves(host);
+    if (const auto result = publishPointSetCurves(host); result != Result::Ok) return result;
+    return publishBoneSlots(host);
 }
 
 Result LiberaFxEffect::supplyPointSetMeshes(SpawnableHost& host) const
@@ -87,6 +88,7 @@ Result LiberaFxEffect::supplyPointSetMeshes(SpawnableHost& host) const
     // A new host has no splines or points: send them all at the first advance.
     sentSplineKnots_.clear();
     for (auto& [slot, points] : pointSetPoints_) points.dirty = true;
+    boneSlotStates_.clear(); // #165
     const auto skinnedIdentities = host.pointSetSkinnedMeshIdentities();
     for (const auto& identity : host.pointSetMeshIdentities()) {
         const auto skinned = std::find(skinnedIdentities.begin(), skinnedIdentities.end(), identity) != skinnedIdentities.end();

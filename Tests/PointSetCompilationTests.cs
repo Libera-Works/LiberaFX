@@ -149,6 +149,7 @@ internal static partial class PointSetCompilationTests
                 finally { Marshal.FreeHGlobal(memory); Check(release(host)); }
                 CurveParticles(curveGraph, system.Id, create, advance, release, count, particle);
                 EngineCurves(curveGraph, spline.Id, system.Id, library);
+                BoneSlots(library);
                 SharedPoints(curveGraph, spline.Id, system.Id, library);
                 Expect(() => PointSetTable.Extract(Replace(curveGraph, spline, "[{\"position\":[0,0,0]}]")), "at least two knots");
                 Expect(() => PointSetTable.Extract(Replace(curveGraph, spline, "[{\"position\":[0,0]},{\"position\":[1,0,0]}]")), "needs three numbers");

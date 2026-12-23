@@ -372,6 +372,7 @@ internal static class PointSetGpuTests
         File.WriteAllBytes(Path.Combine(directory, "engine-spline.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(spline)));
         File.WriteAllText(Path.Combine(directory, "engine-spline.system.txt"),
             spline.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id.ToString("D"));
+        PointSetCompilationTests.WriteBoneSlotFixture(directory); // #165
         // #103 phase 5: the same GPU effect on each engine's skeletal test mesh.
         foreach (var (engine, identity) in SkeletalIdentities)
             File.WriteAllBytes(Path.Combine(directory, $"gpu-skeletal-mesh-{engine}.lfxp"),

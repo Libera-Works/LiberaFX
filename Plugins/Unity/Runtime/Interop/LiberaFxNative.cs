@@ -311,6 +311,44 @@ namespace LiberaFx.Unity
                             vertices.Length == 0 ? null : vertexPointer, (uint)(vertices.Length / 18));
                 }
 
+                // #165 bones and sockets: `bones` gets one entry a point, the index of its name or uint.MaxValue when it is
+                // missing; `message` what the user should know, "" when there is nothing new.
+                public NativeResult SetPointSetBones(string slot, string list, System.Collections.Generic.IReadOnlyList<string> names, out uint[] bones, out string message)
+                {
+                    bones = Array.Empty<uint>();
+                    message = "";
+                    if (slot == null || list == null || names == null) return NativeResult.InvalidArgument;
+                    var slotBytes = System.Text.Encoding.UTF8.GetBytes(slot + "\0");
+                    var listBytes = System.Text.Encoding.UTF8.GetBytes(list + "\0");
+                    var text = new System.Text.StringBuilder();
+                    foreach (var item in names) text.Append(item).Append('\0');
+                    var nameBytes = System.Text.Encoding.UTF8.GetBytes(text.ToString());
+                    var chosen = new uint[256];
+                    var said = new byte[8192];
+                    uint count;
+                    fixed (byte* slotPointer = slotBytes, listPointer = listBytes, namePointer = nameBytes, saidPointer = said)
+                    fixed (uint* chosenPointer = chosen)
+                    {
+                        var result = Native.libera_spawnable_host_set_point_set_bones(Alive, slotPointer, listPointer, namePointer,
+                            (uint)nameBytes.Length, chosenPointer, out count, saidPointer, (uint)said.Length);
+                        if (result != NativeResult.Ok) return result;
+                    }
+                    Array.Resize(ref chosen, (int)count);
+                    bones = chosen;
+                    message = System.Text.Encoding.UTF8.GetString(said, 0, Array.IndexOf(said, (byte)0));
+                    return NativeResult.Ok;
+                }
+
+                // 12 floats a point: a row-major 3x4 matrix, bone to owner, host space.
+                public NativeResult SetPointSetBonePose(string slot, float[] matrices)
+                {
+                    if (slot == null || matrices == null || matrices.Length % 12 != 0) return NativeResult.InvalidArgument;
+                    var name = System.Text.Encoding.UTF8.GetBytes(slot + "\0");
+                    fixed (byte* namePointer = name)
+                    fixed (float* matrixPointer = matrices)
+                        return Native.libera_spawnable_host_set_point_set_bone_pose(Alive, namePointer, matrixPointer, (uint)(matrices.Length / 12));
+                }
+
                 private static string[] SplitNames(byte[] buffer)
                 {
                     var names = new System.Collections.Generic.List<string>();

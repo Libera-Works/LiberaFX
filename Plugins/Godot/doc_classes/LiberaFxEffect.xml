@@ -326,6 +326,15 @@
 				Sends a Signal whose [param values] are in Godot coordinates of the given [param kind]: 0 position, 1 vector, 2 direction, 3 normal, 4 angular vector, 5 transform (16 numbers, row by row), 7 rotation (a quaternion, 4 numbers), 8 length (1 to 4 numbers).
 			</description>
 		</method>
+		<method name="set_bone_slot">
+			<return type="void" />
+			<param index="0" name="slot" type="String" />
+			<param index="1" name="bones" type="String" />
+			<param index="2" name="skeleton" type="NodePath" default="NodePath(&quot;&quot;)" />
+			<description>
+				Fills an External Points slot of the effect with bones, also while it plays. See [member bone_slots].
+			</description>
+		</method>
 		<method name="set_camera_view">
 			<return type="void" />
 			<param index="0" name="view" type="String" />
@@ -469,6 +478,9 @@
 		</member>
 		<member name="autoplay" type="bool" setter="set_autoplay" getter="get_autoplay" default="true">
 			Plays when the node is ready. Not in the editor.
+		</member>
+		<member name="bone_slots" type="Dictionary" setter="set_bone_slots" getter="get_bone_slots" default="{}">
+			The bones that fill the External Points slots of the effect: the name of a slot and its list, for example [code]{"Bones": "hand_l, hand_r"}[/code]. The first name is point 0. [code]finger_*[/code] takes every name that fits, sorted by name. A name is a bone of the [Skeleton3D], or a [Node3D] below it. The skeleton is the one above this node, else the only one below its parent. To choose another one, write [code]{"Bones": {"bones": "hand_l", "skeleton": NodePath("../Hero/Skeleton3D")}}[/code].
 		</member>
 		<member name="camera_cut_distance" type="float" setter="set_camera_cut_distance" getter="get_camera_cut_distance" default="10.0">
 			A camera that moves farther than this in one frame, in metres, counts as a cut.

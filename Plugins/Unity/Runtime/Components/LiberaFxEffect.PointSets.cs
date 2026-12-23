@@ -28,6 +28,7 @@ namespace LiberaFx.Unity
         {
             pointSetSkins.Clear();
             ResetPointSetCurves();
+            boneSlotStates.Clear(); // #165
             NativeInstance.Check(candidate.GetPointSetMeshIdentities(out var identities));
             NativeInstance.Check(candidate.GetPointSetSkinnedMeshIdentities(out var skinnedIdentities));
             foreach (var identity in identities)
@@ -181,7 +182,8 @@ namespace LiberaFx.Unity
                 var result = PublishPointSetPose(current, skin);
                 if (result != NativeResult.Ok) return result;
             }
-            return PublishPointSetCurves(current);
+            var curves = PublishPointSetCurves(current);
+            return curves == NativeResult.Ok ? PublishBoneSlots(current) : curves;
         }
 
         private static NativeResult PublishPointSetPose(NativeInstance.NativeSpawnableHostBase current, PointSetSkin skin)

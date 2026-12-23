@@ -1,6 +1,8 @@
 #include "../Interop/LbInteropInternal.h"
 #include "liberafx/engine/Procedural/LbParticleMaterial.h"
 #include <algorithm>
+#include <cstring>
+#include <string>
 #include <vector>
 
 using namespace liberafx::interop_detail;
@@ -452,6 +454,41 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_points(
     return guardedSpawnable(host, [&]() -> LiberaResult
     {
         return toLiberaResult(findSpawnableHost(host)->setPointSetPoints(slot, vertices, count));
+    });
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_bones(
+    LiberaSpawnableHostHandle host, const char* slot, const char* list, const char* names, uint32_t namesBytes,
+    uint32_t* bones, uint32_t* count, char* message, uint32_t messageCapacity)
+{
+    if (!slot || !list || (!names && namesBytes) || !bones || !count || (!message && messageCapacity)) return LIBERA_INVALID_ARGUMENT;
+    *count = 0;
+    if (messageCapacity) message[0] = 0;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        auto chosen = std::vector<std::uint32_t>{};
+        auto text = std::string{};
+        if (const auto result = findSpawnableHost(host)->setPointSetBones(slot, list, names, namesBytes, chosen, text); result != liberafx::Result::Ok)
+            return toLiberaResult(result);
+        std::copy(chosen.begin(), chosen.end(), bones);
+        *count = static_cast<uint32_t>(chosen.size());
+        if (messageCapacity)
+        {
+            auto bytes = std::min<std::size_t>(text.size(), messageCapacity - 1);
+            // Never half a letter.
+            while (bytes < text.size() && bytes && (static_cast<unsigned char>(text[bytes]) & 0xc0) == 0x80) --bytes;
+            std::memcpy(message, text.data(), bytes);
+            message[bytes] = 0;
+        }
+        return LIBERA_OK;
+    });
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_bone_pose(
+    LiberaSpawnableHostHandle host, const char* slot, const float* matrices, uint32_t count)
+{
+    if (!slot || (!matrices && count)) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        return toLiberaResult(findSpawnableHost(host)->setPointSetBonePose(slot, matrices, count));
     });
 }
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_skinned_mesh_identities(

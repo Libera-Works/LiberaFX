@@ -122,7 +122,7 @@ Put a **Point Set Weight** between the source and the **Point Set Output** (Sour
 * **Low (weight 0)** and **High (weight 1)** map that value to a weight between 0 and 1 (High must be at least Low). A triangle weighs its area times the mean weight of its corners.
 * Set **Low** and **High** to the same value for a mask: points at or above it emit, the rest never do. Position Y with Low = High = 0.01 emits from the upper half only.
 
-* For a **Skeletal Mesh** (only), choose **Bones (skin weight)** and list bones, for example `Hand_L*, Forearm_L` (a name ending in `*` matches by prefix). Each point weighs its skin weight on those bones, so particles come from one part of the character and follow it as it moves.
+* For a **Skeletal Mesh** (only), choose **Bones (skin weight)** and list bones, for example `Hand_L*, Forearm_L` (`*` stands for any letters). Each point weighs its skin weight on those bones, so particles come from one part of the character and follow it as it moves.
 * For an **Engine Mesh**, **Skeletal Mesh** or **Procedural Model**, choose **Sections (material slots)** and list sections, for example `Visor` or `Body*`, or `#1` for the second section. Triangles in those sections weigh 1 and the rest 0, so particles come only from that part (the visor of a helmet, say). Engine meshes name each section by its material slot (Unreal), the renderer's material (Unity) or the surface name (Godot); a Procedural Model is one section, `#0`.
 
 The Point Set viewer then shows a **Weight** column (not for bone groups or sections, which need the engine's mesh). When every weight is 0, the set is picked as if it had no weight, so the effect still emits. A Skeletal Mesh keeps the weights of its rest pose.
@@ -374,6 +374,27 @@ A **Derived Field** with **From** set to **Curve** reads a curve Point Set as a 
 **External Points** takes any list of points the game sends to a **Slot** (such as enemy positions, hit points, or waypoints). Call the point-set update API from game code whenever the points change (see [SDK and runtime reference](engine-integration.md)).
 
 Positions are world positions; colors are optional, one a point. The points have no triangles: pick them with **Vertex** in Point Set Sample. Until the game sends points the Point Set is empty.
+
+<a id="bones-and-sockets"></a>
+### Bones and sockets of a character
+
+The points of a slot can be bones. The effect names only the slot. The placed effect says which bones fill it, in **Bone Slots** (Unreal, Unity) or `bone_slots` (Godot). So one effect can join the hands of one character and the feet of another.
+
+```
+hand_l, hand_r          point 0 is the left hand, point 1 the right hand
+foot_l, foot_r          the same effect, at the feet
+finger_*                every name that starts with finger_, sorted by name (finger_2 before finger_10)
+```
+
+* **The number of a point is its place in the list**, not the number of the bone in the skeleton. It is the same in every engine. A name may be there twice, so a line can return to its start.
+* `*` stands for any letters and may be anywhere. A pattern leaves out the names that are in the list already. A slot has at most 256 points.
+* Upper and lower case do not matter when no name fits exactly.
+* **A name that is missing** keeps its number, so the other points do not move. Its point stays where it was last (or at the effect, if it never had a place), and a line leaves it out. A warning names it once, with names that look like it. The effect looks for it again about twice a second at 60 frames a second. Particles do not know that the bone is missing: do not pick its point.
+* The points are in the space of the effect, like an Engine Spline. To place particles in the world, use **Transform Point** with **Emitter Input**.
+* **To stay on a bone**, keep the **Location** of Point Set Sample and read the point again in Update. Emitting from it only at the start leaves the particle behind.
+* The points have a position only, no turn and no speed.
+
+How each engine finds the skeleton and the names: [SDK and runtime reference](engine-integration.md#bone-slots).
 
 <a id="shared-points"></a>
 ### Shared names: one effect for every publisher

@@ -127,6 +127,17 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_
     LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_points(
     LiberaSpawnableHostHandle host, const char* slot, const struct LiberaProceduralModelVertex* vertices, uint32_t count);
+/* #165 bones and sockets in an External Points slot (docs/design/bones.md). set_point_set_bones, when the list or the
+   skeleton changes: list is names with commas ('*' stands for any letters); names are the skeleton's bones and sockets,
+   UTF-8, each ending in '\0', namesBytes in all. bones (256 entries) receives one entry a point: the index of its name, or
+   0xffffffff when it is missing; *count the number of points. message (may be null) receives messageCapacity bytes at
+   most, '\0' included, of what the user should know, a line each, and each only once a slot. set_point_set_bone_pose, before
+   each step: count row-major 3x4 matrices, one a point, bone to owner, in host space (a missing bone's is not read). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_bones(
+    LiberaSpawnableHostHandle host, const char* slot, const char* list, const char* names, uint32_t namesBytes,
+    uint32_t* bones, uint32_t* count, char* message, uint32_t messageCapacity);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_bone_pose(
+    LiberaSpawnableHostHandle host, const char* slot, const float* matrices, uint32_t count);
 /* #140 GPU particles and GPU topologies as Point Set sources (docs/design/gpu-point-set-sources.md). gpu_point_set_read_back
    sets *wanted to 1 when a CPU reader of the scope reads Point Set `set` (a GPU source): only then the engine reads its
    snapshot region back. set_gpu_point_set hands over one read-back region (count = gpu_point_set::regionWords words,

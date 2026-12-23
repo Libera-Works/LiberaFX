@@ -1,0 +1,180 @@
+// #165 bones and sockets as points of this effect (docs/design/bones.md). Core has the rules of the list; this file finds
+// the Skeleton3D, hands over the names of its bones and of the Node3D below it, and gives the transforms of the chosen
+// ones in the owner's space before every advance.
+#include "LiberaFxGodotPlayer.h"
+
+#include <algorithm>
+#include <godot_cpp/classes/skeleton3d.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
+#include <set>
+
+namespace liberafx::godot_adapter {
+namespace {
+// A name or skeleton that is missing may come later: it is looked for again after so many advances.
+constexpr int kBoneSlotLookAgain = 30;
+
+std::string boneSlotText(const godot::String& text) { return std::string(text.utf8().get_data()); }
+
+void boneSlotSkeletons(godot::Node& at, std::vector<godot::Skeleton3D*>& out)
+{
+    if (auto* skeleton = godot::Object::cast_to<godot::Skeleton3D>(&at)) out.push_back(skeleton);
+    for (auto child = 0; child < at.get_child_count(); ++child) boneSlotSkeletons(*at.get_child(child), out);
+}
+
+// The skeleton of a slot that names none. Null with `why` when there is none, or no way to tell which one.
+godot::Skeleton3D* findBoneSlotSkeleton(const godot::Node& effect, std::string& why)
+{
+    for (auto* at = effect.get_parent(); at; at = at->get_parent())
+        if (auto* skeleton = godot::Object::cast_to<godot::Skeleton3D>(at)) return skeleton;
+    auto skeletons = std::vector<godot::Skeleton3D*>{};
+    if (auto* parent = effect.get_parent()) boneSlotSkeletons(*parent, skeletons);
+    if (skeletons.size() == 1) return skeletons[0];
+    if (skeletons.empty()) {
+        why = "no Skeleton3D was found. Place the effect below one, or next to it, or name it with \"skeleton\".";
+        return nullptr;
+    }
+    why = "there is more than one Skeleton3D. Place the effect below one of them, or name it with \"skeleton\". There are: ";
+    for (auto index = std::size_t{}; index < skeletons.size(); ++index)
+        why += (index ? ", " : "") + boneSlotText(godot::String(effect.get_path_to(skeletons[index])));
+    return nullptr;
+}
+
+// The nodes below the skeleton that can be a point: a BoneAttachment3D and what hangs on it. Not this effect.
+void boneSlotNodes(const godot::Node& at, const godot::Node& effect, std::vector<godot::Node3D*>& out)
+{
+    for (auto child = 0; child < at.get_child_count(); ++child) {
+        auto* node = at.get_child(child);
+        if (node == &effect) continue;
+        if (auto* placed = godot::Object::cast_to<godot::Node3D>(node)) out.push_back(placed);
+        boneSlotNodes(*node, effect, out);
+    }
+}
+
+void putBoneSlotMatrix(const godot::Transform3D& value, float* out)
+{
+    for (auto row = 0; row < 3; ++row) {
+        for (auto column = 0; column < 3; ++column) out[row * 4 + column] = static_cast<float>(value.basis.rows[row][column]);
+        out[row * 4 + 3] = static_cast<float>(value.origin[row]);
+    }
+}
+}
+
+void LiberaFxEffect::set_bone_slot(const String& slot, const String& bones, const godot::NodePath& skeleton)
+{
+    // Not into the Dictionary that the caller of set_bone_slots may still hold.
+    boneSlots_ = boneSlots_.duplicate();
+    if (skeleton.is_empty()) boneSlots_[slot] = bones;
+    else {
+        auto entry = Dictionary{};
+        entry["bones"] = bones;
+        entry["skeleton"] = skeleton;
+        boneSlots_[slot] = entry;
+    }
+}
+
+Result LiberaFxEffect::publishBoneSlots(SpawnableHost& host) const
+{
+    if (boneSlots_.is_empty() && boneSlotStates_.empty()) return Result::Ok;
+    const auto slots = boneSlots_.keys();
+    auto kept = std::set<std::string>{};
+    for (auto index = 0; index < slots.size(); ++index) kept.insert(boneSlotText(slots[index]));
+    auto bones = std::vector<std::uint32_t>{};
+    auto message = std::string{};
+    // A slot that left the node is empty from now on.
+    for (auto state = boneSlotStates_.begin(); state != boneSlotStates_.end();) {
+        if (kept.count(state->first)) { ++state; continue; }
+        if (const auto result = host.setPointSetBones(state->first.c_str(), "", nullptr, 0, bones, message); result != Result::Ok) return result;
+        state = boneSlotStates_.erase(state);
+    }
+    if (!is_inside_tree()) return Result::Ok;
+    const auto toOwner = get_global_transform().affine_inverse();
+    const auto parent = get_parent() ? godot::ObjectID(get_parent()->get_instance_id()) : godot::ObjectID();
+    auto matrices = std::vector<float>{};
+    for (auto index = 0; index < slots.size(); ++index) {
+        const auto slot = boneSlotText(slots[index]);
+        if (slot.empty()) continue;
+        const auto value = boneSlots_[slots[index]];
+        auto list = std::string{};
+        auto path = godot::NodePath{};
+        if (value.get_type() == godot::Variant::DICTIONARY) {
+            const auto entry = Dictionary(value);
+            list = boneSlotText(entry.get("bones", ""));
+            path = entry.get("skeleton", godot::NodePath());
+        } else list = boneSlotText(value);
+        const auto pathText = boneSlotText(godot::String(path));
+        auto& state = boneSlotStates_[slot];
+        auto* skeleton = godot::Object::cast_to<godot::Skeleton3D>(godot::ObjectDB::get_instance(state.skeleton));
+        auto current = state.found && state.bones == list && state.skeletonPath == pathText && state.parent == parent &&
+            (state.lookAgain == 0 || --state.lookAgain > 0) &&
+            (skeleton ? skeleton->is_inside_tree() && skeleton->get_bone_count() == state.boneCount : state.points.empty());
+        for (const auto& point : state.points) {
+            if (!current || point.node.is_null()) continue;
+            const auto* node = godot::Object::cast_to<godot::Node3D>(godot::ObjectDB::get_instance(point.node));
+            current = node && node->is_inside_tree();
+        }
+        if (!current) {
+            auto why = std::string{};
+            if (path.is_empty()) skeleton = findBoneSlotSkeleton(*this, why);
+            else {
+                skeleton = godot::Object::cast_to<godot::Skeleton3D>(get_node_or_null(path));
+                if (!skeleton) why = "'" + pathText + "' is not a Skeleton3D.";
+            }
+            auto names = std::string{};
+            auto points = std::vector<BoneSlotState::Point>{};
+            if (skeleton) {
+                auto known = std::set<std::string>{};
+                for (auto bone = 0; bone < skeleton->get_bone_count(); ++bone) {
+                    const auto name = boneSlotText(skeleton->get_bone_name(bone));
+                    known.insert(name);
+                    names.append(name).push_back('\0');
+                    points.push_back({bone, godot::ObjectID()});
+                }
+                // An attachment often has the name of its bone: that name means the bone.
+                auto nodes = std::vector<godot::Node3D*>{};
+                boneSlotNodes(*skeleton, *this, nodes);
+                for (auto* node : nodes) {
+                    const auto name = boneSlotText(godot::String(node->get_name()));
+                    if (known.count(name)) continue;
+                    names.append(name).push_back('\0');
+                    points.push_back({-1, godot::ObjectID(node->get_instance_id())});
+                }
+            }
+            // Without a skeleton the slot is empty: its names are not missing, nobody looked for them.
+            if (const auto result = host.setPointSetBones(slot.c_str(), skeleton ? list.c_str() : "", names.empty() ? nullptr : names.data(),
+                    static_cast<std::uint32_t>(names.size()), bones, message); result != Result::Ok)
+                return result;
+            state.found = true;
+            state.bones = list;
+            state.skeletonPath = pathText;
+            state.parent = parent;
+            state.skeleton = skeleton ? godot::ObjectID(skeleton->get_instance_id()) : godot::ObjectID();
+            state.boneCount = skeleton ? skeleton->get_bone_count() : 0;
+            state.points.clear();
+            state.lookAgain = skeleton ? 0 : kBoneSlotLookAgain;
+            for (const auto bone : bones) {
+                if (bone == bone_points::kLbMissingBone) state.lookAgain = kBoneSlotLookAgain;
+                state.points.push_back(bone == bone_points::kLbMissingBone ? BoneSlotState::Point{} : points[bone]);
+            }
+            const auto where = "LIBERA FX: " + boneSlotText(godot::String(get_path())) + ": bone slot '" + slot + "'";
+            if (!message.empty())
+                godot::UtilityFunctions::push_warning(godot::String::utf8((where + " on " + boneSlotText(godot::String(skeleton->get_path())) + ": " + message).c_str()));
+            if (!why.empty() && why != state.saidNoSkeleton)
+                godot::UtilityFunctions::push_warning(godot::String::utf8((where + " has no points: " + why).c_str()));
+            state.saidNoSkeleton = why;
+        }
+        if (!skeleton || state.points.empty()) continue;
+        matrices.assign(state.points.size() * 12, 0.0f);
+        const auto fromSkeleton = toOwner * skeleton->get_global_transform();
+        for (auto point = std::size_t{}; point < state.points.size(); ++point) {
+            const auto& from = state.points[point];
+            if (from.bone >= 0) putBoneSlotMatrix(fromSkeleton * skeleton->get_bone_global_pose(from.bone), &matrices[point * 12]);
+            else if (const auto* node = godot::Object::cast_to<godot::Node3D>(godot::ObjectDB::get_instance(from.node)))
+                putBoneSlotMatrix(toOwner * node->get_global_transform(), &matrices[point * 12]);
+        }
+        if (const auto result = host.setPointSetBonePose(slot.c_str(), matrices.data(), static_cast<std::uint32_t>(state.points.size()));
+            result != Result::Ok)
+            return result;
+    }
+    return Result::Ok;
+}
+}

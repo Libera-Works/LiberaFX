@@ -97,6 +97,7 @@ void ULiberaEffectComponent::SyncSettings()
     PackagePlayback->CameraCutDistance = CameraCutDistance;
     PackagePlayback->bSkipUnseenDraws = bSkipUnseenDraws;
     if (!SplineSlots.IsEmpty() || !PackagePlayback->SplineSlots.IsEmpty()) PackagePlayback->SplineSlots = SplineSlots;
+    if (!BoneSlots.IsEmpty() || !PackagePlayback->BoneSlots.IsEmpty()) PackagePlayback->BoneSlots = BoneSlots;
     PackagePlayback->bDetectReattach = bDetectReattach;
     PackagePlayback->TeleportDistance = TeleportDistance;
     PackagePlayback->bDetectCameraCut = bDetectCameraCut;
