@@ -146,7 +146,9 @@ std::vector<V3> checkCpu(const Case& c)
                 }
                 const auto across = right - left;
                 const auto coordinate = std::max({std::abs(double(p.x)), std::abs(double(p.y)), std::abs(double(p.z))});
-                if (!widthMatches(len(across), p.width, coordinate))
+                // #412: a corner held in a tight bend has its v cut with it, so v tells how much of the width is left.
+                if (l.v < 0 || l.v > 0.5f || r.v < 0.5f || r.v > 1) fail(c, where.c_str(), "v outside its half");
+                if (!widthMatches(len(across), p.width * (double(r.v) - l.v), coordinate))
                     fail(c, where.c_str(), "width " + std::to_string(len(across)) + " for " + std::to_string(p.width));
                 const V3 tangent{tangents[order[k] * 3], tangents[order[k] * 3 + 1], tangents[order[k] * 3 + 2]};
                 if (p.width > 0 && len(across) > 0 && std::abs(dot(across, tangent)) > 1e-3 * len(across))
@@ -226,14 +228,16 @@ void checkGpu(const Case& c, const std::vector<V3>& cpuSides)
                     {
                         const auto v = gr::corner(a, end, plane, curvePieces(pieces, curve), c.facing, f3(c.camera), f3(c.up));
                         sideAt[end] = v.side;
-                        const auto left = v3(v.position - v.side * (0.5f * v.width)), right = v3(v.position + v.side * (0.5f * v.width));
+                        const auto left = v3(v.position - v.side * v.leftReach), right = v3(v.position + v.side * v.rightReach);
                         if (!finite(left) || !finite(right))
                         {
                             fail(c, where.c_str(), "corner not finite");
                             continue;
                         }
                         const auto coordinate = std::max({std::abs(double(v.position.x)), std::abs(double(v.position.y)), std::abs(double(v.position.z))});
-                        if (!(v.width >= 0.0f) || !widthMatches(len(right - left), v.width, coordinate))
+                        if (!(v.leftReach >= 0.0f) || !(v.rightReach >= 0.0f) || v.leftReach > 0.5f * v.width || v.rightReach > 0.5f * v.width)
+                            fail(c, where.c_str(), "a corner reaches further than half the width, or to the other side"); // #412
+                        if (!(v.width >= 0.0f) || !widthMatches(len(right - left), double(v.leftReach) + v.rightReach, coordinate))
                             fail(c, where.c_str(), "width " + std::to_string(len(right - left)) + " for " + std::to_string(v.width));
                         if (std::abs(dot(v3(v.side), v3(v.tangent))) > 1e-3)
                             fail(c, where.c_str(), "side not perpendicular to the strip");
@@ -277,7 +281,7 @@ void checkJoints(const Case& c, V3 offset)
                     auto edge = [&](uint32_t a, uint32_t end)
                     {
                         const auto v = gr::corner(a, end, plane, curvePieces(pieces, curve), c.facing, camera, f3(c.up));
-                        return Edge{v.position - v.side * (0.5f * v.width), v.position + v.side * (0.5f * v.width)};
+                        return Edge{v.position - v.side * v.leftReach, v.position + v.side * v.rightReach};
                     };
                     const auto before = edge(quad - 1, 1), after = edge(quad, 0);
                     if ((same(before.left, after.left) && same(before.right, after.right)) ||

@@ -42,6 +42,11 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/Shared/Shaders/GpuTopologyStrip/GpuTopolo
     endforeach()
     target_include_directories(liberafx_ribbon_degenerate_tests PRIVATE "${generated}" "${CMAKE_CURRENT_SOURCE_DIR}/Source/Gpu")
     target_compile_definitions(liberafx_ribbon_degenerate_tests PRIVATE LIBERAFX_RIBBON_GPU_STRIP=1)
+    # #412: bends tighter than the ribbon is wide, on the CPU strip and on the GPU strip geometry.
+    add_executable(liberafx_ribbon_bend_tests tests/Renderer/Ribbon/RibbonBendTests.cpp)
+    target_link_libraries(liberafx_ribbon_bend_tests PRIVATE liberafx_runtime)
+    target_include_directories(liberafx_ribbon_bend_tests PRIVATE "${generated}" "${CMAKE_CURRENT_SOURCE_DIR}/Source/Gpu")
+    add_test(NAME liberafx_ribbon_bend_tests COMMAND liberafx_ribbon_bend_tests)
     # #409: Age and Life of a GPU ribbon's points (RibbonStripLength.lsl), with the reads counted.
     add_executable(liberafx_ribbon_strip_length_tests tests/Renderer/Ribbon/RibbonStripLengthTests.cpp)
     target_link_libraries(liberafx_ribbon_strip_length_tests PRIVATE liberafx_runtime)

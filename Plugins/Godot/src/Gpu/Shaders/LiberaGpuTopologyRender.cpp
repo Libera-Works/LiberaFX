@@ -1417,11 +1417,49 @@ vec3 LiberaTopologyStripHold(vec3 side, vec3 tangent, vec3 reference, vec3 guide
     return dot(side, across) < 0.0 ? -side : side;
 }
 
+// #412: in a bend tighter than half the width, the lines across the strip at neighbouring points cross, and the quads
+// between them turn over and lie on each other. So a corner stops where its line meets the line of a neighbour.
+// The strip's direction at the neighbour m of a point, away from m through the point: link from m to the point, onward and
+)LFX"
+R"LFX(// beyond the points that give m its direction (LiberaTopologyStripReach away from it, onward on the point's side). Zero (the
+// neighbour holds nothing) where m is the end of an open strip: there the end alone gives way, or the point before a trail's
+// head would move its corner in with every new, still short link. That one quad may keep a small fold.
+vec3 LiberaTopologyStripAway(vec3 beyond, vec3 neighbour, vec3 onward, vec3 link, bool stripEnd)
+{
+    if (stripEnd || LiberaTopologyStripSegmentEmpty(link)) return vec3(0.0, 0.0, 0.0);
+    return LiberaTopologyStripDirection(beyond, neighbour, onward, link);
+}
+
+// The unit direction along which the lines across the strip are compared: all sides of plane 0 are square to the reference, so
+// along it they cross exactly. The surface's own normal for plane 1, and where the strip runs along the reference.
+vec3 LiberaTopologyStripFacing(vec3 side, vec3 tangent, vec3 reference, uint plane)
+{
+    vec3 front = LiberaTopologyStripSafeNormal(cross(side, tangent), vec3(0.0, 0.0, 1.0));
+    return plane == 1u || LiberaTopologyStripParallel(tangent, reference) ? front : LiberaTopologyStripSafeNormal(reference, front);
+}
+
+// How far a corner may go from its point, at most reach, before it crosses the line across the strip at one neighbour.
+// outward: the unit direction to the corner; facing: see LiberaTopologyStripFacing; link and away as above, all in one space.
+// A corner that is not held keeps reach bit by bit.
+float LiberaTopologyStripHeld(float reach, vec3 outward, vec3 facing, vec3 link, vec3 away)
+{
+    float turn = -dot(outward, away);
+    float room = dot(link, away) - dot(link, facing) * dot(away, facing);
+    if (turn <= 0.000001 * length(away) || room >= reach * turn) return reach;
+    return max(room, 0.0) / turn;
+}
+
+// The place across the strip (v) of a corner held at held of reach: the picture is cut there, not squeezed.
+float LiberaTopologyStripAcross(float held, float reach, uint right)
+{
+    if (!(held < reach)) return float(right);
+    return right != 0u ? 0.5 + 0.5 * (held / reach) : 0.5 - 0.5 * (held / reach);
+}
+
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
 // octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
 // float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
-)LFX"
-R"LFX(// #301: a point without a Normal holds its spare direction in the same lanes as a float in [2, 4) instead.
+// #301: a point without a Normal holds its spare direction in the same lanes as a float in [2, 4) instead.
 float LiberaTopologyStripSignNotZero(float value)
 {
     return value >= 0.0 ? 1.0 : -1.0;
@@ -1644,7 +1682,8 @@ vec3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOu
     else if (hasPrevious) direction = p - LiberaRenderPosition(previousIndex, fromOutputs);
     if (hasNext && hasPrevious)
     {
-        vec3 central = LiberaRenderPosition(next, fromOutputs) - LiberaRenderPosition(previousIndex, fromOutputs);
+)LFX"
+R"LFX(        vec3 central = LiberaRenderPosition(next, fromOutputs) - LiberaRenderPosition(previousIndex, fromOutputs);
         if (length(central) > 0.000000000001) direction = central;
     }
     return LiberaTopologyStripSafeNormal(direction, vec3(0.0, 0.0, 0.0));
@@ -1702,8 +1741,7 @@ void EvaluateMain(uvec3 id)
     uint last;
     bool closed;
     if (!LiberaRenderStrip(i, first, last, closed)) return;
-)LFX"
-R"LFX(    // #186: a ring's seam (its last point) is evaluated as its first point, so both give the same outputs.
+    // #186: a ring's seam (its last point) is evaluated as its first point, so both give the same outputs.
     uint self = closed && i == last ? first : i;
     vec4 head = _Points[self * 3u];
     vec3 tangent = LiberaRenderTangent(self, first, last, closed, false);
@@ -3230,11 +3268,49 @@ vec3 LiberaTopologyStripHold(vec3 side, vec3 tangent, vec3 reference, vec3 guide
     return dot(side, across) < 0.0 ? -side : side;
 }
 
+// #412: in a bend tighter than half the width, the lines across the strip at neighbouring points cross, and the quads
+// between them turn over and lie on each other. So a corner stops where its line meets the line of a neighbour.
+// The strip's direction at the neighbour m of a point, away from m through the point: link from m to the point, onward and
+)LFX"
+R"LFX(// beyond the points that give m its direction (LiberaTopologyStripReach away from it, onward on the point's side). Zero (the
+// neighbour holds nothing) where m is the end of an open strip: there the end alone gives way, or the point before a trail's
+// head would move its corner in with every new, still short link. That one quad may keep a small fold.
+vec3 LiberaTopologyStripAway(vec3 beyond, vec3 neighbour, vec3 onward, vec3 link, bool stripEnd)
+{
+    if (stripEnd || LiberaTopologyStripSegmentEmpty(link)) return vec3(0.0, 0.0, 0.0);
+    return LiberaTopologyStripDirection(beyond, neighbour, onward, link);
+}
+
+// The unit direction along which the lines across the strip are compared: all sides of plane 0 are square to the reference, so
+// along it they cross exactly. The surface's own normal for plane 1, and where the strip runs along the reference.
+vec3 LiberaTopologyStripFacing(vec3 side, vec3 tangent, vec3 reference, uint plane)
+{
+    vec3 front = LiberaTopologyStripSafeNormal(cross(side, tangent), vec3(0.0, 0.0, 1.0));
+    return plane == 1u || LiberaTopologyStripParallel(tangent, reference) ? front : LiberaTopologyStripSafeNormal(reference, front);
+}
+
+// How far a corner may go from its point, at most reach, before it crosses the line across the strip at one neighbour.
+// outward: the unit direction to the corner; facing: see LiberaTopologyStripFacing; link and away as above, all in one space.
+// A corner that is not held keeps reach bit by bit.
+float LiberaTopologyStripHeld(float reach, vec3 outward, vec3 facing, vec3 link, vec3 away)
+{
+    float turn = -dot(outward, away);
+    float room = dot(link, away) - dot(link, facing) * dot(away, facing);
+    if (turn <= 0.000001 * length(away) || room >= reach * turn) return reach;
+    return max(room, 0.0) / turn;
+}
+
+// The place across the strip (v) of a corner held at held of reach: the picture is cut there, not squeezed.
+float LiberaTopologyStripAcross(float held, float reach, uint right)
+{
+    if (!(held < reach)) return float(right);
+    return right != 0u ? 0.5 + 0.5 * (held / reach) : 0.5 - 0.5 * (held / reach);
+}
+
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
 // octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
 // float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
-)LFX"
-R"LFX(// #301: a point without a Normal holds its spare direction in the same lanes as a float in [2, 4) instead.
+// #301: a point without a Normal holds its spare direction in the same lanes as a float in [2, 4) instead.
 float LiberaTopologyStripSignNotZero(float value)
 {
     return value >= 0.0 ? 1.0 : -1.0;
@@ -3457,7 +3533,8 @@ vec3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOu
     else if (hasPrevious) direction = p - LiberaRenderPosition(previousIndex, fromOutputs);
     if (hasNext && hasPrevious)
     {
-        vec3 central = LiberaRenderPosition(next, fromOutputs) - LiberaRenderPosition(previousIndex, fromOutputs);
+)LFX"
+R"LFX(        vec3 central = LiberaRenderPosition(next, fromOutputs) - LiberaRenderPosition(previousIndex, fromOutputs);
         if (length(central) > 0.000000000001) direction = central;
     }
     return LiberaTopologyStripSafeNormal(direction, vec3(0.0, 0.0, 0.0));
@@ -3515,8 +3592,7 @@ void EvaluateMain(uvec3 id)
     uint last;
     bool closed;
     if (!LiberaRenderStrip(i, first, last, closed)) return;
-)LFX"
-R"LFX(    // #186: a ring's seam (its last point) is evaluated as its first point, so both give the same outputs.
+    // #186: a ring's seam (its last point) is evaluated as its first point, so both give the same outputs.
     uint self = closed && i == last ? first : i;
     vec4 head = _Points[self * 3u];
     vec3 tangent = LiberaRenderTangent(self, first, last, closed, false);
@@ -5043,11 +5119,49 @@ vec3 LiberaTopologyStripHold(vec3 side, vec3 tangent, vec3 reference, vec3 guide
     return dot(side, across) < 0.0 ? -side : side;
 }
 
+// #412: in a bend tighter than half the width, the lines across the strip at neighbouring points cross, and the quads
+// between them turn over and lie on each other. So a corner stops where its line meets the line of a neighbour.
+// The strip's direction at the neighbour m of a point, away from m through the point: link from m to the point, onward and
+)LFX"
+R"LFX(// beyond the points that give m its direction (LiberaTopologyStripReach away from it, onward on the point's side). Zero (the
+// neighbour holds nothing) where m is the end of an open strip: there the end alone gives way, or the point before a trail's
+// head would move its corner in with every new, still short link. That one quad may keep a small fold.
+vec3 LiberaTopologyStripAway(vec3 beyond, vec3 neighbour, vec3 onward, vec3 link, bool stripEnd)
+{
+    if (stripEnd || LiberaTopologyStripSegmentEmpty(link)) return vec3(0.0, 0.0, 0.0);
+    return LiberaTopologyStripDirection(beyond, neighbour, onward, link);
+}
+
+// The unit direction along which the lines across the strip are compared: all sides of plane 0 are square to the reference, so
+// along it they cross exactly. The surface's own normal for plane 1, and where the strip runs along the reference.
+vec3 LiberaTopologyStripFacing(vec3 side, vec3 tangent, vec3 reference, uint plane)
+{
+    vec3 front = LiberaTopologyStripSafeNormal(cross(side, tangent), vec3(0.0, 0.0, 1.0));
+    return plane == 1u || LiberaTopologyStripParallel(tangent, reference) ? front : LiberaTopologyStripSafeNormal(reference, front);
+}
+
+// How far a corner may go from its point, at most reach, before it crosses the line across the strip at one neighbour.
+// outward: the unit direction to the corner; facing: see LiberaTopologyStripFacing; link and away as above, all in one space.
+// A corner that is not held keeps reach bit by bit.
+float LiberaTopologyStripHeld(float reach, vec3 outward, vec3 facing, vec3 link, vec3 away)
+{
+    float turn = -dot(outward, away);
+    float room = dot(link, away) - dot(link, facing) * dot(away, facing);
+    if (turn <= 0.000001 * length(away) || room >= reach * turn) return reach;
+    return max(room, 0.0) / turn;
+}
+
+// The place across the strip (v) of a corner held at held of reach: the picture is cut there, not squeezed.
+float LiberaTopologyStripAcross(float held, float reach, uint right)
+{
+    if (!(held < reach)) return float(right);
+    return right != 0u ? 0.5 + 0.5 * (held / reach) : 0.5 - 0.5 * (held / reach);
+}
+
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
 // octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
 // float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
-)LFX"
-R"LFX(// #301: a point without a Normal holds its spare direction in the same lanes as a float in [2, 4) instead.
+// #301: a point without a Normal holds its spare direction in the same lanes as a float in [2, 4) instead.
 float LiberaTopologyStripSignNotZero(float value)
 {
     return value >= 0.0 ? 1.0 : -1.0;
@@ -5270,7 +5384,8 @@ vec3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOu
     else if (hasPrevious) direction = p - LiberaRenderPosition(previousIndex, fromOutputs);
     if (hasNext && hasPrevious)
     {
-        vec3 central = LiberaRenderPosition(next, fromOutputs) - LiberaRenderPosition(previousIndex, fromOutputs);
+)LFX"
+R"LFX(        vec3 central = LiberaRenderPosition(next, fromOutputs) - LiberaRenderPosition(previousIndex, fromOutputs);
         if (length(central) > 0.000000000001) direction = central;
     }
     return LiberaTopologyStripSafeNormal(direction, vec3(0.0, 0.0, 0.0));
@@ -5328,8 +5443,7 @@ void EvaluateMain(uvec3 id)
     uint last;
     bool closed;
     if (!LiberaRenderStrip(i, first, last, closed)) return;
-)LFX"
-R"LFX(    // #186: a ring's seam (its last point) is evaluated as its first point, so both give the same outputs.
+    // #186: a ring's seam (its last point) is evaluated as its first point, so both give the same outputs.
     uint self = closed && i == last ? first : i;
     vec4 head = _Points[self * 3u];
     vec3 tangent = LiberaRenderTangent(self, first, last, closed, false);

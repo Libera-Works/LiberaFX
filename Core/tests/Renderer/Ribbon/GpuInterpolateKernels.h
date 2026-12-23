@@ -71,6 +71,7 @@ struct Corner
 {
     float3 position, side, tangent;
     float width;
+    float leftReach, rightReach; // #412: how far the two corners are from the point: half the width, less in a tight bend
 };
 inline Corner corner(uint a, uint end, uint plane, uint curvePieces, uint facing, const float3& camera, const float3& up)
 {
@@ -94,6 +95,22 @@ inline Corner corner(uint a, uint end, uint plane, uint curvePieces, uint facing
         side = LiberaTopologyStripHold(side, tangent, reference,
             LiberaTopologyStripGuide(place(link.x), place(link.y), place(link.z), place(link.w), t), plane);
     }
-    return {host, side, tangent, Points.at(i * 3u).w};
+    const auto half = 0.5f * Points.at(i * 3u).w;
+    const auto along = LiberaTopologyStripFacing(side, tangent, reference, plane);
+    const auto held = [&](const float3& across)
+    {
+        auto reach = half;
+        for (const auto ahead : {false, true})
+        {
+            const auto m = ahead ? LiberaTopologyStripAfter(i, first, last, closed, 1u) : LiberaTopologyStripBefore(i, first, last, closed, 1u);
+            const auto own = LiberaTopologyStripReach(m, first, curvePieces);
+            const auto before = place(LiberaTopologyStripBefore(m, first, last, closed, own)), after = place(LiberaTopologyStripAfter(m, first, last, closed, own));
+            const auto link = host - place(m);
+            const auto away = LiberaTopologyStripAway(ahead ? after : before, place(m), ahead ? before : after, link, !closed && m == (ahead ? last : first));
+            reach = LiberaTopologyStripHeld(reach, across, along, link, away);
+        }
+        return reach;
+    };
+    return {host, side, tangent, Points.at(i * 3u).w, held(-side), held(side)};
 }
 }

@@ -64,13 +64,28 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
         side = LiberaTopologyStripHold(side, tangent, reference, LIBERA_TRANSFORM(SimToHost, float4(guide, 0.0)).xyz, plane);
     }
     float halfWidth = 0.5 * at.w * LIBERA_CONST(WidthToHost);
-    float3 corner3 = host + side * (right != 0u ? halfWidth : -halfWidth);
+    // #412: in a tight bend the corner stops at the line across the strip at a neighbouring point.
+    float3 across = right != 0u ? side : -side;
+    float3 along = LiberaTopologyStripFacing(side, tangent, reference, plane);
+    uint back = LiberaTopologyStripBefore(i, first, last, closed, 1u);
+    uint next = LiberaTopologyStripAfter(i, first, last, closed, 1u);
+    uint backReach = LiberaTopologyStripReach(back, first, curvePieces);
+    uint nextReach = LiberaTopologyStripReach(next, first, curvePieces);
+    float3 backAt = LiberaTopologyDrawPosition(back);
+    float3 nextAt = LiberaTopologyDrawPosition(next);
+    float3 backAway = LiberaTopologyStripAway(LiberaTopologyDrawPosition(LiberaTopologyStripBefore(back, first, last, closed, backReach)), backAt,
+        LiberaTopologyDrawPosition(LiberaTopologyStripAfter(back, first, last, closed, backReach)), at.xyz - backAt, !closed && back == first);
+    float3 nextAway = LiberaTopologyStripAway(LiberaTopologyDrawPosition(LiberaTopologyStripAfter(next, first, last, closed, nextReach)), nextAt,
+        LiberaTopologyDrawPosition(LiberaTopologyStripBefore(next, first, last, closed, nextReach)), at.xyz - nextAt, !closed && next == last);
+    float held = LiberaTopologyStripHeld(halfWidth, across, along, LIBERA_TRANSFORM(SimToHost, float4(at.xyz - backAt, 0.0)).xyz, LIBERA_TRANSFORM(SimToHost, float4(backAway, 0.0)).xyz);
+    held = LiberaTopologyStripHeld(held, across, along, LIBERA_TRANSFORM(SimToHost, float4(at.xyz - nextAt, 0.0)).xyz, LIBERA_TRANSFORM(SimToHost, float4(nextAway, 0.0)).xyz);
+    float3 corner3 = host + side * (right != 0u ? held : -held);
     float4 projected = LIBERA_TRANSFORM(ViewProjection, float4(corner3, 1.0));
     if (!(isfinite(projected.x) && isfinite(projected.y) && isfinite(projected.z) && isfinite(projected.w)) ||
         !(isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w))) return o;
     o.position = projected;
     o.color = float4(color.rgb * LIBERA_CONST(TargetLight), color.a);
-    o.uv = float2(strip.x, float(right));
+    o.uv = float2(strip.x, LiberaTopologyStripAcross(held, halfWidth, right));
     o.valid = 1u;
     return o;
 }

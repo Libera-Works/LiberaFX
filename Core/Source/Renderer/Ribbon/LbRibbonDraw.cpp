@@ -138,16 +138,32 @@ auto generatePass(const LiberaRibbonPoint* points, const uint32_t* order, uint32
                 }
                 previousPlaneSide = side;
                 auto half = static_cast<double>(points[current].width) * 0.5;
-                auto l = Vec3{p.x - side.x * half, p.y - side.y * half, p.z - side.z * half};
-                auto r = Vec3{p.x + side.x * half, p.y + side.y * half, p.z + side.z * half};
+                // #412: in a tight bend a corner stops at the line across the strip at a neighbouring point; the end of an
+                // open strip holds nobody, it gives way itself.
+                const auto reference = referenceAt(points, current, options, normals);
+                const auto facing = normalized(planeIndex == 1 || parallel(f.tangent, reference) ? cross(side, f.tangent) : reference);
+                const auto at = [&](uint32_t index) { return position(points[order[index % count]]); };
+                const auto held = [&](Vec3 outward)
+                {
+                    auto reach = half;
+                    if (ring || k >= 2) reach = heldReach(reach, outward, facing, at(k + count - 2), at(k + count - 1), p);
+                    if (ring || k + 2 < count) reach = heldReach(reach, outward, facing, at(k + 2), at(k + 1), p);
+                    return reach;
+                };
+                const auto leftReach = held({-side.x, -side.y, -side.z}), rightReach = held(side);
+                auto l = Vec3{p.x - side.x * leftReach, p.y - side.y * leftReach, p.z - side.z * leftReach};
+                auto r = Vec3{p.x + side.x * rightReach, p.y + side.y * rightReach, p.z + side.z * rightReach};
+                // The picture is cut there, not squeezed.
+                const auto leftV = leftReach < half ? static_cast<float>(0.5 - 0.5 * (leftReach / half)) : 0.0f;
+                const auto rightV = rightReach < half ? static_cast<float>(0.5 + 0.5 * (rightReach / half)) : 1.0f;
                 if (!validFloat(l.x) || !validFloat(l.y) || !validFloat(l.z) ||
                     !validFloat(r.x) || !validFloat(r.y) || !validFloat(r.z))
                 {
                     return false;
                 }
                 const auto& c = points[current];
-                left = {static_cast<float>(l.x), static_cast<float>(l.y), static_cast<float>(l.z), 0, 0, c.r, c.g, c.b, c.a};
-                right = {static_cast<float>(r.x), static_cast<float>(r.y), static_cast<float>(r.z), 0, 1, c.r, c.g, c.b, c.a};
+                left = {static_cast<float>(l.x), static_cast<float>(l.y), static_cast<float>(l.z), 0, leftV, c.r, c.g, c.b, c.a};
+                right = {static_cast<float>(r.x), static_cast<float>(r.y), static_cast<float>(r.z), 0, rightV, c.r, c.g, c.b, c.a};
             }
             if (!validFloat(u))
             {

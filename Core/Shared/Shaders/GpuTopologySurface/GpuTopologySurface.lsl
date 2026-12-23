@@ -94,7 +94,22 @@ LiberaTopologySurfaceVertex LiberaTopologySurfaceCorner(uint quad, uint corner, 
         side = LiberaTopologyStripHold(side, tangent, reference, LIBERA_TRANSFORM(SimToHost, float4(guide, 0.0)).xyz, plane);
     }
     float halfWidth = 0.5 * at.w * LIBERA_CONST(WidthToHost);
-    float4 corner3 = float4(host + side * (right != 0u ? halfWidth : -halfWidth), 1.0);
+    // #412: in a tight bend the corner stops at the line across the strip at a neighbouring point.
+    float3 across = right != 0u ? side : -side;
+    float3 along = LiberaTopologyStripFacing(side, tangent, reference, plane);
+    uint back = LiberaTopologyStripBefore(i, first, last, closed, 1u);
+    uint next = LiberaTopologyStripAfter(i, first, last, closed, 1u);
+    uint backReach = LiberaTopologyStripReach(back, first, curvePieces);
+    uint nextReach = LiberaTopologyStripReach(next, first, curvePieces);
+    float3 backAt = LiberaTopologySurfacePosition(back);
+    float3 nextAt = LiberaTopologySurfacePosition(next);
+    float3 backAway = LiberaTopologyStripAway(LiberaTopologySurfacePosition(LiberaTopologyStripBefore(back, first, last, closed, backReach)), backAt,
+        LiberaTopologySurfacePosition(LiberaTopologyStripAfter(back, first, last, closed, backReach)), at.xyz - backAt, !closed && back == first);
+    float3 nextAway = LiberaTopologyStripAway(LiberaTopologySurfacePosition(LiberaTopologyStripAfter(next, first, last, closed, nextReach)), nextAt,
+        LiberaTopologySurfacePosition(LiberaTopologyStripBefore(next, first, last, closed, nextReach)), at.xyz - nextAt, !closed && next == last);
+    float held = LiberaTopologyStripHeld(halfWidth, across, along, LIBERA_TRANSFORM(SimToHost, float4(at.xyz - backAt, 0.0)).xyz, LIBERA_TRANSFORM(SimToHost, float4(backAway, 0.0)).xyz);
+    held = LiberaTopologyStripHeld(held, across, along, LIBERA_TRANSFORM(SimToHost, float4(at.xyz - nextAt, 0.0)).xyz, LIBERA_TRANSFORM(SimToHost, float4(nextAway, 0.0)).xyz);
+    float4 corner3 = float4(host + side * (right != 0u ? held : -held), 1.0);
     // The surface normal: across the side and along the tangent, toward the reference side.
     float3 facing = LiberaTopologyStripSafeNormal(cross(side, tangent), float3(0.0, 0.0, 1.0));
     if (dot(facing, reference) < 0.0) facing = -facing;
@@ -107,7 +122,7 @@ LiberaTopologySurfaceVertex LiberaTopologySurfaceCorner(uint quad, uint corner, 
     v.normal = float4(facing, 0.0);
     v.color = color;
     // #341: z, w the segment's first point and the place along it, for the particle values of a Procedural Material.
-    v.uv0 = float4(strip.x, float(right), float(a), float(end));
+    v.uv0 = float4(strip.x, LiberaTopologyStripAcross(held, halfWidth, right), float(a), float(end));
     return v;
 }
 

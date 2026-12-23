@@ -4301,6 +4301,7 @@
         "Core/tests/Renderer/Ribbon/RibbonLoopTests.cpp",
         "Core/tests/Renderer/Ribbon/RibbonInterpolateTests.cpp",
         "Core/tests/Renderer/Ribbon/RibbonDegenerateTests.cpp",
+        "Core/tests/Renderer/Ribbon/RibbonBendTests.cpp",
         "Core/tests/Renderer/Ribbon/RibbonStripLengthTests.cpp",
         "Core/tests/Renderer/Ribbon/RibbonInterpolateGpuTests.cpp",
         "Core/tests/Renderer/Ribbon/GpuInterpolateKernels.h",
@@ -4329,6 +4330,7 @@
           "liberafx_ribbon_adapter_tests",
           "liberafx_ribbon_topology_draw_matrix_tests",
           "liberafx_ribbon_degenerate_tests",
+          "liberafx_ribbon_bend_tests",
           "liberafx_ribbon_strip_length_tests",
           "liberafx_ribbon_interpolate_gpu_tests"
         ],

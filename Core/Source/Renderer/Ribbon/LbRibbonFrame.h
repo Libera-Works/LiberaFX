@@ -45,6 +45,21 @@ inline auto tangentAt(const LiberaRibbonPoint* points, uint32_t previous, uint32
     return normalized(direction);
 }
 
+// #412: how far a corner may go from the point here, at most reach, before it crosses the line across the strip at its
+// neighbour (LiberaTopologyStripAway and LiberaTopologyStripHeld in GpuTopologyStrip.lsl, the GPU twin). beyond is the point on
+// the neighbour's other side; outward the unit direction to the corner, facing as LiberaTopologyStripFacing.
+inline auto heldReach(double reach, Vec3 outward, Vec3 facing, Vec3 beyond, Vec3 neighbour, Vec3 here) -> double
+{
+    const auto link = subtract(here, neighbour), before = subtract(neighbour, beyond);
+    const auto a = normalized(before), b = normalized(link);
+    const auto folded = length(Vec3{a.x + b.x, a.y + b.y, a.z + b.z}) <= 1e-5;
+    const auto away = folded ? link : Vec3{0.5 * (before.x + link.x), 0.5 * (before.y + link.y), 0.5 * (before.z + link.z)};
+    const auto turn = -frameDot(outward, away);
+    const auto room = frameDot(link, away) - frameDot(link, facing) * frameDot(away, facing);
+    if (turn <= 1e-6 * length(away) || room >= reach * turn) return reach;
+    return (room > 0 ? room : 0.0) / turn;
+}
+
 // What the side at current is taken across: the point's normal when it has one, else the options' facing.
 inline auto referenceAt(const LiberaRibbonPoint* points, uint32_t current, const LiberaRibbonOptions& options,
     const float* normals) -> Vec3

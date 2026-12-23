@@ -103,12 +103,27 @@ void vertex() {
                 side = LiberaTopologyStripHold(side, tangent, reference, (sim_to_world * vec4(guide, 0.0)).xyz, plane);
             }
             float half_width = 0.5 * at.w * topology_width_to_host;
-            vec3 corner = host + side * (right != 0u ? half_width : -half_width);
+            // #412: in a tight bend the corner stops at the line across the strip at a neighbouring point.
+            vec3 across = right != 0u ? side : -side;
+            vec3 along = LiberaTopologyStripFacing(side, tangent, reference, plane);
+            uint back = LiberaTopologyStripBefore(i, first, last, closed, 1u);
+            uint next = LiberaTopologyStripAfter(i, first, last, closed, 1u);
+            uint back_reach = LiberaTopologyStripReach(back, first, curve_pieces);
+            uint next_reach = LiberaTopologyStripReach(next, first, curve_pieces);
+            vec3 back_at = topology_point(back, 0u).xyz;
+            vec3 next_at = topology_point(next, 0u).xyz;
+            vec3 back_away = LiberaTopologyStripAway(topology_point(LiberaTopologyStripBefore(back, first, last, closed, back_reach), 0u).xyz, back_at,
+                topology_point(LiberaTopologyStripAfter(back, first, last, closed, back_reach), 0u).xyz, at.xyz - back_at, !closed && back == first);
+            vec3 next_away = LiberaTopologyStripAway(topology_point(LiberaTopologyStripAfter(next, first, last, closed, next_reach), 0u).xyz, next_at,
+                topology_point(LiberaTopologyStripBefore(next, first, last, closed, next_reach), 0u).xyz, at.xyz - next_at, !closed && next == last);
+            float held = LiberaTopologyStripHeld(half_width, across, along, (sim_to_world * vec4(at.xyz - back_at, 0.0)).xyz, (sim_to_world * vec4(back_away, 0.0)).xyz);
+            held = LiberaTopologyStripHeld(held, across, along, (sim_to_world * vec4(at.xyz - next_at, 0.0)).xyz, (sim_to_world * vec4(next_away, 0.0)).xyz);
+            vec3 corner = host + side * (right != 0u ? held : -held);
             vec4 projected = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(corner, 1.0));
             if (all(lessThan(abs(projected), vec4(3.0e38))) && all(lessThan(abs(color), vec4(3.0e38)))) {
                 POSITION = projected;
                 topology_color = color;
-                topology_uv = vec2(strip.x, float(right));
+                topology_uv = vec2(strip.x, LiberaTopologyStripAcross(held, half_width, right));
                 topology_valid = 1.0;
 #if defined(LIBERA_RIBBON_PROGRAM)
                 topology_row = float(a);
