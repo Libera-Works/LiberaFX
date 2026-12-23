@@ -9,7 +9,7 @@ using LiberaFx.Services.Preview;
 namespace LiberaFx.Tests;
 
 // World Field (#82 W2): Fields span every effect in one EffectWorld. The
-// "Genki-dama" pair: a Crystal publishes an attractor and collects nearby
+// A pair of effects: a Crystal publishes an attractor and collects nearby
 // Ki-tagged particles; an Aura (tagged Ki) collects attractors and reads the pull.
 internal static partial class WorldFieldTests
 {
@@ -207,7 +207,7 @@ internal static partial class WorldFieldTests
         }
         finally { NativeLibrary.Free(library); }
         VerifyCatalog(crystal);
-        Akira();
+        Tethers();
         Writes();
         Kinds();
         LineVelocity();
@@ -226,17 +226,17 @@ internal static partial class WorldFieldTests
         PlacedGpuSources();
         PointSetScopes();
         ConstraintFieldScopes();
-        Console.WriteLine("World Field: Field table, lowering, CPU package (systems placed by their Draw Matrix), empty Field table without Fields, the cross-effect Genki-dama exchange and the AKIRA Field memory and topology, published Field shapes / pushes / time / physics, external shapes, queries, Field kinds (Composite, Procedural, Derived, Simulation, Fluid) and the explosion, implode-then-explode, plasma ball, actor swarm (shape strength, Channels, Push Around, ignored effects), noise sphere, vortex puff, web lines and fluid carry samples, and Bake (LFBK, baked Simulation Field playback) passed.");
+        Console.WriteLine("World Field: Field table, lowering, CPU package (systems placed by their Draw Matrix), empty Field table without Fields, the exchange between two effects and the Field memory and topology, published Field shapes / pushes / time / physics, external shapes, queries, Field kinds (Composite, Procedural, Derived, Simulation, Fluid) and the explosion, implode-then-explode, plasma ball, actor swarm (shape strength, Channels, Push Around, ignored effects), noise sphere, vortex puff, web lines and fluid carry samples, and Bake (LFBK, baked Simulation Field playback) passed.");
     }
 
-    // W4: the AkiraField sample. Its Field "Swallowed" remembers the debris that came within 2.5 of
+    // W4: the FieldTethers sample. Its Field "Swallowed" remembers the debris that came within 2.5 of
     // the center; the Topology Graph draws Radial tethers from the center to what it holds.
-    private static void Akira()
+    private static void Tethers()
     {
-        var graph = LiberaFx.Services.Samples.ParticleSamples.Create("AkiraField");
+        var graph = LiberaFx.Services.Samples.ParticleSamples.Create("FieldTethers");
         GraphValidator.ValidateDocument(graph);
         var table = WorldFieldTable.Extract(graph);
-        var index = table.Find(LiberaFx.Services.Samples.ParticleSamples.AkiraCapturedField);
+        var index = table.Find(LiberaFx.Services.Samples.ParticleSamples.TethersCapturedField);
         Require(index >= 0 && table.Fields[index].Memory && table.Fields[index].Forget == .3, "Swallowed remembers what comes in.");
         var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph));
         Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == LiberaFx.Models.FormatVersions.CpuParticlePackage, "Field memory travels in the CPU package.");

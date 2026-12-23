@@ -15,7 +15,7 @@ public static partial class ParticleSamples
     public const string MeshSurfacePointSet = "Sphere";
     public const string ParticlePointSet = "Trail";
     public static IReadOnlyList<string> Names { get; } =
-        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "CpuParticlePoints", "CpuPointSetField", "CpuPointSetTopology", "CpuPointSetFieldTopology", PointSetRingsName, TwoPointBeamName, SharedChandelierName, SharedChainsName, "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "CpuTopologyRibbons", "AkiraField", "FieldExplosion", "FieldImplodeExplode", "FieldPlasmaBall", "FieldActorSwarm", "FieldNoiseSphere", "FieldVortexPuff", "FieldSmokeSwirl", "FieldWebLines", "FieldSdfCrawl", "FieldFluidCarry", "FieldParticleVortex", "FieldParentExplosion", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "FluidWind", "Fireworks",
+        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "CpuParticlePoints", "CpuPointSetField", "CpuPointSetTopology", "CpuPointSetFieldTopology", PointSetRingsName, TwoPointBeamName, SharedChandelierName, SharedChainsName, "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "CpuTopologyRibbons", "FieldTethers", "FieldExplosion", "FieldImplodeExplode", "FieldPlasmaBall", "FieldActorSwarm", "FieldNoiseSphere", "FieldVortexPuff", "FieldSmokeSwirl", "FieldWebLines", "FieldSdfCrawl", "FieldFluidCarry", "FieldParticleVortex", "FieldParentExplosion", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "FluidWind", "Fireworks",
             "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField", LitSmokeName, LitExplosionName, "CpuCurveSweep", "CpuPointAttributes", "CpuLogoMorph",
             "CpuConstraintRope", "CpuConstraintCloth", ClothOnBallName, RubberBandName, "CpuMetaball", "GpuMetaball", "DirectMetaball", "HitFlash", PointFileName,
             "DistortionShockwave", "DistortionTrailFade", RibbonFacingName,
@@ -56,7 +56,7 @@ public static partial class ParticleSamples
         if (name == "GpuFluidVelocity") return FluidVelocity();
         if (name == "CpuRibbonGlow") return RibbonGlow();
         if (name == "CpuTopologyRibbons") return TopologyRibbons();
-        if (name == "AkiraField") return AkiraField();
+        if (name == "FieldTethers") return FieldTethers();
         if (name == "FieldExplosion") return FieldExplosion();
         if (name == "FieldImplodeExplode") return FieldImplodeExplode();
         if (name == "FieldPlasmaBall") return FieldPlasmaBall();
@@ -395,16 +395,16 @@ public static partial class ParticleSamples
         return graph with { Nodes = graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = topology.Graph } : node).ToArray() };
     }
 
-    // W4 (world-layers.md §0, AKIRA): a force field swallows the debris around it. Its Field
+    // W4 (world-layers.md §0): a force field swallows the debris around it. Its Field
     // remembers what came in (order and time), and the World Topology graph draws a tether from the
     // center to everything it holds. Exclude this effect is off so it works in the preview too.
-    public const string AkiraCapturedField = "Swallowed";
-    public const string AkiraTopology = "Tethers";
+    public const string TethersCapturedField = "Swallowed";
+    public const string TethersTopology = "Tethers";
 
-    private static GraphSnapshot AkiraField()
+    private static GraphSnapshot FieldTethers()
     {
         var root = new Builder();
-        var debris = root.AddChild("CpuParticle", "Debris", AkiraDebris(), ("capacity", "int", 512), ("burst", "int", 48),
+        var debris = root.AddChild("CpuParticle", "Debris", TethersDebris(), ("capacity", "int", 512), ("burst", "int", 48),
             ("rate", "float", 40d));
         var procTex = root.Add("ProceduralTexture", "Glow texture");
         var procMat = root.Add("ProceduralMaterial", "Glow material", ("blend", "string", "additive"));
@@ -412,8 +412,8 @@ public static partial class ParticleSamples
         var debrisNode = root.Graph.Nodes.Single(node => node.Id == debris);
         var material = debrisNode.ChildGraph!.Nodes.Single(node => node.Kind.Value == "CpuParticleInputMaterial");
         root.Wire(procMat, debris, CpuParticleSchema.PortId(material.Id), "value");
-        root.DirectRibbon("Tethers", (TopologyLayer.DrawParameter, "string", AkiraTopology), ("width", "float", .04d), ("tint", "vector4", new double[] { .6, .8, 1, .8 }));
-        root.Comment("AkiraField · World Field memory + Field topology (W4)\n" +
+        root.DirectRibbon("Tethers", (TopologyLayer.DrawParameter, "string", TethersTopology), ("width", "float", .04d), ("tint", "vector4", new double[] { .6, .8, 1, .8 }));
+        root.Comment("FieldTethers · World Field memory + Field topology (W4)\n" +
             "Debris (tagged Libera.Debris) appears around the core. The World Field graph's Core pulls it in; Swallowed remembers each piece that comes within 2.5 of the center — when, and in which order. " +
             "The World Topology graph draws a tether from the center to everything Swallowed holds (Source Swallowed → Radial → Tethers), and captured debris glows brighter.\n" +
             "Preview: 60 FPS, frames 0–600.\n" +
@@ -428,7 +428,7 @@ public static partial class ParticleSamples
         var fields = new Builder();
         fields.Add("WorldFieldPublishAttractor", "Core", ("fieldName", "string", "Core"), ("radius", "float", 8d), ("strength", "float", 6d));
         fields.Add("WorldFieldCollectFields", "Pull", ("fieldName", "string", "Pull"), ("excludeSelf", "bool", false));
-        fields.Add("WorldFieldCollectParticles", AkiraCapturedField, ("fieldName", "string", AkiraCapturedField), ("radius", "float", 2.5d),
+        fields.Add("WorldFieldCollectParticles", TethersCapturedField, ("fieldName", "string", TethersCapturedField), ("radius", "float", 2.5d),
             ("excludeSelf", "bool", false), ("memory", "bool", true), ("forget", "float", .3d), ("maxSources", "int", 512));
         var fieldGraph = fields.Graph;
         fieldGraph = fieldGraph with
@@ -442,9 +442,9 @@ public static partial class ParticleSamples
         graph = graph with { Nodes = graph.Nodes.Select(node => node.Id == fieldLayer.Id ? node with { ChildGraph = fieldGraph } : node).ToArray() };
         graph = GraphLayers.Ensure(graph, GraphLayer.Topology, out var topologyLayer);
         var topology = new Builder();
-        var source = topology.Add("TopologySource", "Swallowed", (TopologyLayer.SourceParameter, "string", AkiraCapturedField));
+        var source = topology.Add("TopologySource", "Swallowed", (TopologyLayer.SourceParameter, "string", TethersCapturedField));
         var radial = topology.Add("TopologyRadial", "Radial", ("tailWidth", "float", .3d), ("tailAlpha", "float", .2d));
-        var output = topology.Add("TopologyOutput", AkiraTopology, (TopologyLayer.OutputParameter, "string", AkiraTopology));
+        var output = topology.Add("TopologyOutput", TethersTopology, (TopologyLayer.OutputParameter, "string", TethersTopology));
         topology.Wire(source, radial, TopologyLayer.DrawPort);
         topology.Wire(radial, output, TopologyLayer.DrawPort);
         return graph with { Nodes = graph.Nodes.Select(node => node.Id == topologyLayer.Id ? node with { ChildGraph = topology.Graph } : node).ToArray() };
@@ -452,7 +452,7 @@ public static partial class ParticleSamples
 
     // Debris: still pieces on a sphere of radius 5. Each step adds the Pull force to the velocity
     // (with a little drag), and pieces the Field has captured glow brighter.
-    private static GraphSnapshot AkiraDebris()
+    private static GraphSnapshot TethersDebris()
     {
         var spawn = new Builder();
         var entry = spawn.Add("CpuParticleStageEvent", "Spawn");
@@ -472,7 +472,7 @@ public static partial class ParticleSamples
         var tick = update.Add("CpuParticleStageEvent", "Update");
         var attributes = update.Add("CpuParticleAttributesInput", "Particle attributes");
         var pull = update.Add("CpuParticleWorldField", "Pull", ("field", "string", "Pull"));
-        var swallowed = update.Add("CpuParticleWorldField", "Swallowed", ("field", "string", AkiraCapturedField));
+        var swallowed = update.Add("CpuParticleWorldField", "Swallowed", ("field", "string", TethersCapturedField));
         var delta = update.Add("ScalarToVector3", "Step");
         update.Wire(attributes, delta, "a", "stepDelta");
         var impulse = update.Add("MultiplyVector3", "Force × step");

@@ -4915,12 +4915,12 @@
           "to": "chain.lfxp"
         },
         {
-          "from": "topo/akira-plain.lfxp",
-          "to": "akira-plain.lfxp"
+          "from": "topo/field-tethers-plain.lfxp",
+          "to": "field-tethers-plain.lfxp"
         },
         {
-          "from": "topo/akira.lfxp",
-          "to": "akira.lfxp"
+          "from": "topo/field-tethers.lfxp",
+          "to": "field-tethers.lfxp"
         },
         {
           "from": "topo/spatial.lfxp",

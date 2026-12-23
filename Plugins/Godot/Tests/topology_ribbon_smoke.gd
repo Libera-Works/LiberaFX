@@ -1,10 +1,10 @@
 extends SceneTree
 
 # CPU Topology ribbons (#82 W8-2): Ribbon renderer of particles (W3-2) and of what a Field captured
-# (W4) in Godot. Same expectations as Unreal's Libera.Runtime.TopologyRibbon and AkiraField:
-# the CPU fountain alone draws no ribbon; its Trail and Chain do; the AkiraField tethers draw
+# (W4) in Godot. Same expectations as Unreal's Libera.Runtime.TopologyRibbon and FieldTethers:
+# the CPU fountain alone draws no ribbon; its Trail and Chain do; the FieldTethers tethers draw
 # what the core swallowed. Fixtures: dotnet run --project Tests -- --topology-fixtures <dir>;
-# copy plain/trail/chain/akira/akira-plain/spatial/shortest-path/propagation/sequential/merged/chain-placed/
+# copy plain/trail/chain/field-tethers/field-tethers-plain/spatial/shortest-path/propagation/sequential/merged/chain-placed/
 # point-set-topology/point-set-topology-plain/point-set-rings .lfxp next to this script.
 # point-set-rings (#183): a Point Set joined by Point Order (closed) and drawn by four Direct Ribbons, no particles.
 # chain-placed (#92): the Chain of a fountain drawn by a Direct Draw at its own Draw Matrix (#286: one per point).
@@ -29,7 +29,7 @@ func run() -> void:
 	camera.make_current()
 	# 5.. topology-ops-restore T1: the restored rules and a Merge (Spatial + Chain, filtered).
 	# 11, 12 (#103): a Point Set topology (sphere points joined by Spatial), without and with its Ribbon renderer.
-	var names := ["plain", "trail", "chain", "akira-plain", "akira", "spatial", "shortest-path", "propagation", "sequential", "merged", "chain-placed",
+	var names := ["plain", "trail", "chain", "field-tethers-plain", "field-tethers", "spatial", "shortest-path", "propagation", "sequential", "merged", "chain-placed",
 			"point-set-topology-plain", "point-set-topology", "point-set-rings"]
 	var players: Array = []
 	for name: String in names:
@@ -62,7 +62,7 @@ func run() -> void:
 		return
 	if not check(vertices[2] > 0, "The Chain ribbon draws geometry"):
 		return
-	if not check(vertices[4] > 0, "The AkiraField tethers draw what the core swallowed"):
+	if not check(vertices[4] > 0, "The FieldTethers tethers draw what the core swallowed"):
 		return
 	for i in range(5, 11):
 		if not check(vertices[i] > 0, "The " + names[i] + " ribbon draws geometry"):

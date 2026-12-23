@@ -613,7 +613,7 @@ public static partial class TopologyLayerTests
         Require(graph.CreateSnapshot().Nodes.Count == 0, "Undo walks back to an empty document.");
     }
 
-    /// <summary>Unreal fixtures (Libera.Runtime.TopologyRibbon / AkiraField / GpuTopology).</summary>
+    /// <summary>Unreal fixtures (Libera.Runtime.TopologyRibbon / FieldTethers / GpuTopology).</summary>
     public static void WriteFixtures(string directory)
     {
         if (!Path.IsPathFullyQualified(directory) || Directory.Exists(directory))
@@ -671,16 +671,16 @@ public static partial class TopologyLayerTests
             File.AppendAllText(Path.Combine(directory, "gpu-ribbon-width.txt"),
                 $"{name} {graph.Nodes.Single(node => GraphLayers.IsParticle(node.Kind)).Id:D}" + Environment.NewLine);
         }
-        // W4 (Libera.Runtime.AkiraField): the AkiraField sample, and the same effect without its Ribbon renderer.
-        var akira = LiberaFx.Services.Samples.ParticleSamples.Create("AkiraField");
-        var tethers = akira.Nodes.Single(RibbonDrawer);
-        // The plain copy is drawn at its owner (far away in the test); the AkiraField effect stays at the origin,
+        // W4 (Libera.Runtime.FieldTethers): the FieldTethers sample, and the same effect without its Ribbon renderer.
+        var sample = LiberaFx.Services.Samples.ParticleSamples.Create("FieldTethers");
+        var tethers = sample.Nodes.Single(RibbonDrawer);
+        // The plain copy is drawn at its owner (far away in the test); the FieldTethers effect stays at the origin,
         // where its Field (effect world, #92) sits.
-        var plain = WorldFieldTests.OwnerPlaced(Without(akira, tethers.Id));
-        File.WriteAllBytes(Path.Combine(directory, "akira.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(akira))));
-        File.WriteAllBytes(Path.Combine(directory, "akira-plain.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(plain))));
-        File.WriteAllText(Path.Combine(directory, "akira.txt"),
-            WorldFieldTable.Extract(akira).Find(LiberaFx.Services.Samples.ParticleSamples.AkiraCapturedField).ToString());
+        var plain = WorldFieldTests.OwnerPlaced(Without(sample, tethers.Id));
+        File.WriteAllBytes(Path.Combine(directory, "field-tethers.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(sample))));
+        File.WriteAllBytes(Path.Combine(directory, "field-tethers-plain.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(plain))));
+        File.WriteAllText(Path.Combine(directory, "field-tethers.txt"),
+            WorldFieldTable.Extract(sample).Find(LiberaFx.Services.Samples.ParticleSamples.TethersCapturedField).ToString());
         // #103: a Point Set topology (sourceKind "pointSet") — the CpuPointSetTopology sample, and the same without its Ribbon renderer.
         var web = LiberaFx.Services.Samples.ParticleSamples.Create("CpuPointSetTopology");
         var webDraw = web.Nodes.Single(RibbonDrawer);

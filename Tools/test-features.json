@@ -2648,7 +2648,7 @@
         "Core/tests/Fields/WorldFieldReference.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaWorldFieldTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaFieldGlueTests.cpp",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaAkiraFieldTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaFieldTethersTests.cpp",
         "Plugins/Godot/Tests/world_field_smoke.gd",
         "Plugins/Godot/Tests/line_velocity_smoke.gd",
         "Plugins/Godot/Tests/field_glue_smoke.gd",
@@ -2692,7 +2692,7 @@
           "liberafx_line_velocity_tests",
           "liberafx_line_velocity_cost_tests"
         ],
-        "unreal": ["Libera.Runtime.WorldField", "Libera.Runtime.FieldGlue", "Libera.Runtime.AkiraField"],
+        "unreal": ["Libera.Runtime.WorldField", "Libera.Runtime.FieldGlue", "Libera.Runtime.FieldTethers"],
         "godot": ["world_field_smoke", "field_glue_smoke", "line_velocity_smoke"],
         "unity": [
           "LiberaFx.Unity.Editor.LiberaWorldFieldVerification.Run",
@@ -3740,7 +3740,7 @@
       "tests": {
         "dotnet": ["--topology", "--custom-topology"],
         "ctest": ["liberafx_topology_tests", "liberafx_topology_paths_tests", "liberafx_topology_sequential_tests"],
-        "unreal": ["Libera.Runtime.GpuTopology", "Libera.Runtime.AkiraField", "Libera.Editor.GpuRibbonMaterial"],
+        "unreal": ["Libera.Runtime.GpuTopology", "Libera.Runtime.FieldTethers", "Libera.Editor.GpuRibbonMaterial"],
         "godot": ["gpu_topology_smoke", "gpu_ribbon_material_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaGpuTopologyVerification.Run",
           "LiberaFx.Unity.Editor.LiberaGpuRibbonMaterialVerification.Run"]

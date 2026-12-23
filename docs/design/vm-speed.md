@@ -328,7 +328,7 @@ per-particle Call into gathering its inputs from the columns, the node body, and
 - **Bodies, net cycles per particle:** World Field (Vector3) by the Field's shape: ribbon about 2,970
   (`FieldWebLines`), procedural noise about 1,710 (`FieldNoiseSphere`), SDF about 1,010 (`FieldSdfCrawl`), attractors
   and particles 90–290 (`FieldVortexPuff`, `FieldParticleVortex`, `FieldExplosion`); World Field (Float) on points up
-  to about 1,700 (`AkiraField`); Curl Noise 840–1,130 (`CpuDriftHome`, `ReferenceFire/Aura/Smoke`); Point Set Read
+  to about 1,700 (`FieldTethers`); Curl Noise 840–1,130 (`CpuDriftHome`, `ReferenceFire/Aura/Smoke`); Point Set Read
   about 110, Point Set Sample about 75. World Field is 94–99 % of the value time of `FieldWebLines`,
   `FieldNoiseSphere`, `FieldSdfCrawl` and `FieldParticleVortex`.
 - Some field samples spend most of their frame outside the VM (`FieldVortexPuff`: about 0.06 ms of values in 0.6 ms):
@@ -389,7 +389,7 @@ rounds on a quiet machine, because shorter runs contradicted each other (`FieldP
 | `ReferenceFire` | 0.068 | 0.055 (−20 %) |
 | `ReferenceSmoke` | 0.033 | 0.028 (−15 %) |
 | `FieldSdfCrawl` | 0.175 | 0.148 (−15 %) |
-| `AkiraField` | 0.108 | 0.097 (−11 %) |
+| `FieldTethers` | 0.108 | 0.097 (−11 %) |
 | `ReferenceAura` | 0.046 | 0.043 (−7 %) |
 | `CpuMatrix-10000` | 4.192 | 4.165 (−1 %) |
 | `FieldWebLines` (15 pairs) | 0.461 | 0.450 (−4 %) |

@@ -8,9 +8,9 @@ namespace LiberaFx.Unity.Editor
 {
     /// <summary>
     /// CPU Topology ribbons in Unity (#82 W8-2): Ribbon renderer of particles (W3-2) and of what a Field captured (W4).
-    /// The CPU fountain alone, with a Trail and with a Chain; the AkiraField sample with and without its tethers.
+    /// The CPU fountain alone, with a Trail and with a Chain; the FieldTethers sample with and without its tethers.
     /// Particles are identical (same seed), so the ribbon is the difference in uploaded vertices. Same expectations
-    /// as Unreal's Libera.Runtime.TopologyRibbon and AkiraField.
+    /// as Unreal's Libera.Runtime.TopologyRibbon and FieldTethers.
     /// Fixtures: dotnet run --project Tests -- --topology-fixtures DIR; set LIBERAFX_UNITY_TOPOLOGY_FIXTURES=DIR.
     /// Run LiberaFx.Unity.Editor.LiberaTopologyRibbonVerification.Run in a dedicated project (no -quit); it exits the Editor.
     /// </summary>
@@ -19,7 +19,7 @@ namespace LiberaFx.Unity.Editor
     {
         const string Key = "LiberaTopologyRibbonVerification.Active";
         // 5.. topology-ops-restore T1: the restored rules and a Merge (Spatial + Chain, filtered).
-        static readonly string[] Names = { "plain", "trail", "chain", "akira-plain", "akira",
+        static readonly string[] Names = { "plain", "trail", "chain", "field-tethers-plain", "field-tethers",
             "spatial", "shortest-path", "propagation", "sequential", "merged",
             // #92: the Chain of a fountain drawn by a Direct Draw at its own Draw Matrix (#286: one per point).
             "chain-placed",
@@ -93,7 +93,7 @@ namespace LiberaFx.Unity.Editor
                 Require(uploaded[0] > 0 && uploaded[3] > 0, "The particles draw: " + report);
                 Require(uploaded[1] > uploaded[0], "The Trail ribbon draws geometry: " + report);
                 Require(uploaded[2] > uploaded[0], "The Chain ribbon draws geometry: " + report);
-                Require(uploaded[4] > uploaded[3], "The AkiraField tethers draw what the core swallowed: " + report);
+                Require(uploaded[4] > uploaded[3], "The FieldTethers tethers draw what the core swallowed: " + report);
                 for (var i = 5; i < 11; ++i)
                     Require(uploaded[i] > uploaded[0], $"The {Names[i]} ribbon draws geometry: " + report);
                 Require(uploaded[9] > uploaded[2] && uploaded[9] > uploaded[5], "The Merge draws both branches: " + report);

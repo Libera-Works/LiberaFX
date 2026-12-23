@@ -18,15 +18,15 @@
 #include "liberafx/engine/Particles/LbCpuParticles.h"
 
 // Field memory and the Field topology (#82 W4) in a real Unreal world: the
-// AkiraField sample swallows its debris; its Field "Swallowed" remembers what
+// FieldTethers sample swallows its debris; its Field "Swallowed" remembers what
 // came in, and Ribbon renderer ◆Tethers draws Radial lines from the center to it.
 // The same effect without its Ribbon renderer plays far away, so the tethers'
 // geometry is the difference in submitted bytes.
 // Fixtures: `CommentImageSmokeTests --topology-fixtures <new dir>`.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaAkiraFieldTest, "Libera.Runtime.AkiraField",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaFieldTethersTest, "Libera.Runtime.FieldTethers",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FLiberaAkiraFieldTest::RunTest(const FString &)
+bool FLiberaFieldTethersTest::RunTest(const FString &)
 {
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaTopologyFixtures="), directory))
@@ -34,7 +34,7 @@ bool FLiberaAkiraFieldTest::RunTest(const FString &)
         return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaTopologyFixtures"));
     }
     FString fieldText;
-    if (!TestTrue(TEXT("Read akira.txt"), FFileHelper::LoadFileToString(fieldText, *FPaths::Combine(directory, TEXT("akira.txt")))))
+    if (!TestTrue(TEXT("Read field-tethers.txt"), FFileHelper::LoadFileToString(fieldText, *FPaths::Combine(directory, TEXT("field-tethers.txt")))))
     {
         return false;
     }
@@ -68,7 +68,7 @@ bool FLiberaAkiraFieldTest::RunTest(const FString &)
     material->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);
     material->PostEditChange();
 
-    const TCHAR *names[] = {TEXT("akira-plain"), TEXT("akira")};
+    const TCHAR *names[] = {TEXT("field-tethers-plain"), TEXT("field-tethers")};
     ULiberaSpawnableComponent *effects[2] = {};
     for (auto i = 0; i < 2; ++i)
     {
@@ -87,7 +87,7 @@ bool FLiberaAkiraFieldTest::RunTest(const FString &)
         actor->SetRootComponent(root);
         root->RegisterComponent();
         // Far apart: the plain copy's debris is drawn at its owner (Owner Matrix -> Draw Matrix in the
-        // fixture), 1000 away; the AkiraField effect stays at the origin, where its Field sits (#92).
+        // fixture), 1000 away; the FieldTethers effect stays at the origin, where its Field sits (#92).
         actor->SetActorLocation(FVector(i == 0 ? 1000.0 : 0.0, 0, 0));
         auto *effect = NewObject<ULiberaSpawnableComponent>(actor);
         effect->bAutoPlay = false;

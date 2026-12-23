@@ -12,8 +12,8 @@
 
 エフェクトは、空間のどこに置かれていても、アクター同士のように互いに反応できるべきである。カットシーンとして作り込むのではなく、リアルタイムに双方向で反応させたい。
 
-- **元気玉:** 中央にクリスタルのエフェクトがある。周囲のアクターがまとうオーラのパーティクルだけが、クリスタルへ吸い寄せられる。クリスタルは、集まってきた気の量に応じて大きく光る。
-- **AKIRA の超力場:** 力場が周囲のパーティクルや描画を飲み込む。飲み込まれるものすべてが、接続線（リボン）を引きながら中心へ吸い込まれる。
+- **気を集めるクリスタル:** 中央にクリスタルのエフェクトがある。周囲のアクターがまとうオーラのパーティクルだけが、クリスタルへ吸い寄せられる。クリスタルは、集まってきた気の量に応じて大きく光る。
+- **飲み込む力場:** 力場が周囲のパーティクルや描画を飲み込む。飲み込まれるものすべてが、接続線（リボン）を引きながら中心へ吸い込まれる。
 - **プラズマボール:** 手をかざすと、中心から手へ稲妻が走る。
 - **Ribbon の近くの粒子が発光する**（#84、M3 で CPU 版は実現済み）。
 
@@ -341,7 +341,7 @@ Field が集めたものは点の集まりなので、ルートの Topology Grap
 | W7d | コリジョン形状の自動収集 | 難しい（物理エンジンごとに違う）。後回し |
 | W7e | UE の Global Distance Field | 難しい（エンジン内部の API に依存し、バージョンで変わりやすい。プラグインから正式に使えるかは要調査）。後回し |
 
-元気玉とプラズマボールは W7a と W7b だけで作れる。
+気を集めるクリスタルとプラズマボールは W7a と W7b だけで作れる。
 
 **W7a / W7b のグルー（2026-12-08）:**
 
@@ -461,9 +461,9 @@ VFX で一番重いのはたいていピクセルの重ね塗りなので、少�
 
 - [ ] **S1 中間シェーダーの検証:** 互換層とバインディング・マニフェストを決める。1 つのシェーダーを Unreal / Unity / Godot（DXC → SPIR-V）へ変換し、手書き版と一致させる。変換器のモジュール境界を決める。
 - [x] **W1 3 つのグラフの土台:** ファイル形式（Field / Topology / Effect）、新規作成の 3 枚のカードとタブ、グラフの種類ごとに置けるノード、性質の照合、検証・ペースト・MCP での制限。
-- [x] **W2 世界の Field（CPU）:** ネイティブの Libera System の登録簿、タグと問い合わせ、公開と収集、自分の除外、フレーム開始時の状態、上限、ライフタイム。Field Graph のカテゴリノードと Add Node ▸ Field、近接セット。**元気玉サンプル（CPU パーティクル同士）。**
+- [x] **W2 世界の Field（CPU）:** ネイティブの Libera System の登録簿、タグと問い合わせ、公開と収集、自分の除外、フレーム開始時の状態、上限、ライフタイム。Field Graph のカテゴリノードと Add Node ▸ Field、近接セット。**気を集めるクリスタルサンプル（CPU パーティクル同士）。**
 - [x] **W3 ルートのトポロジーと描画の統合（Unreal。Unity / Godot は W8）:** ソースノード（パーティクルシステム、手で置いた点、位置の履歴）、規則の共通化、Ribbon（旧 Flexible Plane）とパーティクルのリボンを 1 つの「トポロジーを描くもの」に移す。
-- [x] **W4 Field の記憶と Field のトポロジー（Unreal。Unity / Godot は W8）:** 入った時刻と順、Field が集めたものをソースにする。**AKIRA サンプル（CPU）。**
+- [x] **W4 Field の記憶と Field のトポロジー（Unreal。Unity / Godot は W8）:** 入った時刻と順、Field が集めたものをソースにする。**FieldTethers サンプル（CPU）。**
 - [ ] **W5 共有の過去点バッファとルートの Trail:** 点ごとの時間情報と Presence、既定の見た目。今のパーティクルの Trail を寄せる。
 - [ ] **W6 GPU:** 世界の GPU Field、GPU のトポロジー、条件付き読み戻し（GPU 上での集計、バッジ）。field-core.md の M4 を含む。
 - [ ] **W7 物理とエンジン（Unreal 先行）:** W7a Field Source コンポーネント、W7b 問い合わせ・Receiver・物理イベント、W7c 深度バッファ（§8 の表）。Field への書き込み（時間の形、共有グリッド、送り先）。**プラズマボールと爆発のサンプル。** 2026-12-08: 3 エンジンで完了（§4.6、§8）。サンプルは `FieldExplosion` / `FieldPlasmaBall`。
@@ -555,7 +555,7 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
   - ホスト: `SpawnableHost::setWorldMatrix`（C ABI `libera_spawnable_host_set_world_matrix`、既定は単位行列）。ルートとテンプレートインスタンスの CPU ワールドの両方が対象。単独で advance したホストは自分だけのワールドになる（Exclude this effect をオフにした Field だけが値を持つ。プレビューもこれで動く）。**2026-12-08（#92）で廃止**: `setWorldMatrix` は無くなり、Field の読み書きはシステムごとの Draw Matrix（CPU パッケージ v9 の draw 行、GPU は `setGpuFieldSourceDrawMatrix`）で座標を変換する。オーナーの位置は暗黙には入らず、Owner Matrix を Emitter / Draw Matrix につないだときだけ追従する。
   - CPU パッケージ: システムごとのタグ（エフェクトのタグ ∪ ノードのタグ）と Field 表。今はどちらも常に入る（Field もタグも無ければ 0 個）。
   - Field グラフのノード: Collect Libera Particles / Publish Attractor / Collect Libera Fields（`layers: ["field"]`）。Effect グラフの CPU ノード World Field（名前で Field を参照）は、非表示の読み取り（op 0x70 スカラー、0x72 Vector3）に下ろす。
-  - テスト: `--world-fields`（元気玉: クリスタルが Ki の粒子を集め、オーラがクリスタルに引かれる）。
+  - テスト: `--world-fields`（気を集めるクリスタル: クリスタルが Ki の粒子を集め、オーラがクリスタルに引かれる）。
   - Add Node ▸ Field ▸ ◇名前: Field グラフにある名前ごとに項目を出し、置くと World Field の Field 名が入った状態になる（CPU ステージの中でだけ置ける）。
   - 近接セット: Collect Libera Particles に Shape（0 点、1 リボン = 各システムの連続する ID をつなぐ）。World Field に Along / Tangent（詳細表示）。Ribbon Field ノードはこれに置き換えて削除。サンプル CpuRibbonGlow はタグ Libera.Trail（Core に追加）とリボン形の Field を使う。テスト: `--cpu-particles`。
   - Unreal: アクターのルートのトランスフォームを毎フレーム渡す。分離した UE 5.7 プロジェクトで `Libera.Runtime.WorldField`（`--world-field-fixtures` で作るクリスタル / オーラ）が .NET と同じ値で通った。ついでに Render Graph のスプライトの CustomPrimitiveData 未設定（Play で assert）を修正。
@@ -580,8 +580,8 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
   - Field の記憶（§4.5）: Collect Libera Particles に「入ったものを覚える」（`memory`）、中心（`offset`）、「忘れるまで」（`forget` 秒）。中心から Radius 以内に入ったパーティクルを「インスタンス + システム + パーティクル ID」ごとに覚え、入った時刻と順を持つ。外に出て（または死んで）`forget` 秒たつと忘れる。時間が戻ると全部忘れる。記憶は読む側の CPU パーティクルワールドが持ち（`world_field::Memory`）、毎フレームのバインドでエフェクトの時刻（`rootAge`）を使って更新する。CPU パッケージ（Field の行に memory と forget）。
   - World Field に Captured / Time Since Captured / Capture Order（詳細表示。Points 形のとき、最も近い粒子について）。op 0x70 のセレクター 17〜19。
   - Field のトポロジー（§6.4）: Topology グラフの Source に覚える Field の名前を入れると、Field が今つかまえているものが点になる（id = 入った順で、覚えている間は変わらない。位置はエフェクトの空間）。規則は Trail / Chain / 新しい Radial（中心から 1 点ずつへの線。Field では中心 = Field の中心 + Radial の Center）。`SpawnableHost::cpuFieldRead`（C ABI `libera_spawnable_host_cpu_field_read`）、ネイティブのトポロジーの規則 2（`LIBERA_RIBBON_TOPOLOGY_RADIAL`、`LiberaRibbonTopologyDesc` に center）。Ribbon Draw の render config は `sourceKind: "field"` と `field`（Field 表の番号）。Unreal は描画の範囲ごとに `ReadCpuFieldBatch` で読む。Field のトポロジーは、Ribbon Draw の横に CPU パーティクルシステムが要る（Field 表を持つのが CPU パーティクルワールドのため）。
-  - サンプル AkiraField: 半径 5 の球に出る破片（Libera.Debris）を Core（Publish Attractor）が引き寄せ、Swallowed（覚える Collect、半径 2.5）が入った順に覚え、Swallowed → Radial → Tethers で中心から捕まえたものすべてへ接続線を引く。捕まった破片は Captured で明るくなる。Exclude this effect をオフにしているので、プレビュー単独でも動く。
-  - テスト: ネイティブ `liberafx_world_field_memory_tests`（入る・出る・戻る・忘れる・時間の巻き戻し・上限・自分の除外）と `liberafx_ribbon_topology_tests` の radial、`--world-fields`（AkiraField: CPU パッケージ、render config、捕まえたものが半径内で入った順に並ぶ、エラー）、Unreal `Libera.Runtime.AkiraField`（実 RHI。120 フレームで Swallowed が 58 個を保持し、接続線の分だけ送る量が増える）。
+  - サンプル FieldTethers: 半径 5 の球に出る破片（Libera.Debris）を Core（Publish Attractor）が引き寄せ、Swallowed（覚える Collect、半径 2.5）が入った順に覚え、Swallowed → Radial → Tethers で中心から捕まえたものすべてへ接続線を引く。捕まった破片は Captured で明るくなる。Exclude this effect をオフにしているので、プレビュー単独でも動く。
+  - テスト: ネイティブ `liberafx_world_field_memory_tests`（入る・出る・戻る・忘れる・時間の巻き戻し・上限・自分の除外）と `liberafx_ribbon_topology_tests` の radial、`--world-fields`（FieldTethers: CPU パッケージ、render config、捕まえたものが半径内で入った順に並ぶ、エラー）、Unreal `Libera.Runtime.FieldTethers`（実 RHI。120 フレームで Swallowed が 58 個を保持し、接続線の分だけ送る量が増える）。
   - 残り: Field 自身の年齢と強さのカーブ（§4.5 の 1 つ目）、Ribbon 形の Field での Captured、他のエフェクトから記憶を読むこと（今は持ち主のエフェクトだけが読める）、Unity / Godot での描画（W8）。
 - W8（2026-12-07〜、Unity / Godot）:
   - 範囲: W8-1 CPU の世界の Field、W8-2 CPU のトポロジー（Ribbon Draw のパーティクル / Field ソース）、W8-3 GPU パーティクルが世界の Field を読む、W8-4 GPU のトポロジー、W8-5 GPU パーティクルを Field に集める。GPU パーティクルが Field テクスチャを読む命令（52 / 53、Sample Field / Field Inside）も Unity / Godot にないので足す。W5 と W7 は Unreal でもまだ無い。Fluid 3D は Unreal だけ（W8 の範囲外）。
