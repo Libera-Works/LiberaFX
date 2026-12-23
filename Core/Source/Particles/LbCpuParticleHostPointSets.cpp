@@ -1,6 +1,7 @@
 #include "../Host/LbSpawnableHostInternal.h"
 #include "liberafx/engine/PointSets/LbPointSet.h"
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -84,9 +85,22 @@ bool splitNames(const char* names, std::uint32_t bytes, std::vector<std::string>
     return true;
 }
 
-// The registry is copy-on-write: each change publishes a new snapshot the worlds pick up at their next step.
+// The registry is copy-on-write: each change publishes a new snapshot the worlds pick up at their next step. A snapshot
+// that nobody else holds takes the new set itself (#165: a new pose of a known name, every frame).
 void publishPointSetMesh(std::shared_ptr<const PointSetMeshes>& slot, const char* identity, std::shared_ptr<const point_set::PointSet> set)
 {
+    if (slot.use_count() == 1)
+    {
+        std::atomic_thread_fence(std::memory_order_acquire);
+        const auto own = std::const_pointer_cast<PointSetMeshes>(slot);
+        const auto known = std::find_if(own->sets.begin(), own->sets.end(), [&](const auto& item) { return item.first == identity; });
+        if (known != own->sets.end())
+        {
+            known->second = std::move(set);
+            ++own->revision;
+            return;
+        }
+    }
     auto next = std::make_shared<PointSetMeshes>(*slot);
     auto replaced = false;
     for (auto& [name, existing] : next->sets)

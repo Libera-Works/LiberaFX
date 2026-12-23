@@ -115,6 +115,9 @@ bool FLiberaBoneSlotTest::RunTest(const FString &)
     AddExpectedError(TEXT("'Tail' was not found"), EAutomationExpectedErrorFlags::Contains, 1);
     auto one = MakeBoneSlotCharacter(*world, *skeletal, *package, FTransform(FRotator(0, 90, 0), FVector(100, 200, 0)), TEXT("hand_l, Hand_R"));
     auto two = MakeBoneSlotCharacter(*world, *skeletal, *package, FTransform(FRotator(0, -30, 0), FVector(-400, 0, 50)), TEXT("Foot_L, Tail, Foot_R"));
+    // A slot name the effect does not have is said once, with the names it has.
+    AddExpectedError(TEXT("no External Points slot 'Bulets'. It has: Bullets"), EAutomationExpectedErrorFlags::Contains, 1);
+    one.Effect->SetBoneSlot(TEXT("Bulets"), TEXT("hand_l"));
     for (auto *effect : {one.Effect, two.Effect})
         if (!TestEqual(TEXT("Play"), effect->Restart(), ELiberaRuntimeResult::Ok)) return false;
 

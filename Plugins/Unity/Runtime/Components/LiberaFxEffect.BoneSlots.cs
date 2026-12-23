@@ -49,6 +49,7 @@ namespace LiberaFx.Unity
             public bool[] present = Array.Empty<bool>();
             public float[] matrices = Array.Empty<float>();
             public int lookAgain;
+            public byte[] name; // the slot in UTF-8 with a zero at the end
         }
         private readonly Dictionary<string, BoneSlotState> boneSlotStates = new Dictionary<string, BoneSlotState>();
 
@@ -58,7 +59,7 @@ namespace LiberaFx.Unity
             // A slot that left the component is empty from now on.
             List<string> gone = null;
             foreach (var known in boneSlotStates.Keys)
-                if (!boneSlots.Exists(item => item != null && item.slot == known)) (gone ??= new List<string>()).Add(known);
+                if (!HasBoneSlot(known)) (gone ??= new List<string>()).Add(known);
             if (gone != null)
                 foreach (var slot in gone)
                 {
@@ -70,7 +71,8 @@ namespace LiberaFx.Unity
             foreach (var entry in boneSlots)
             {
                 if (entry == null || string.IsNullOrEmpty(entry.slot)) continue;
-                if (!boneSlotStates.TryGetValue(entry.slot, out var state)) boneSlotStates[entry.slot] = state = new BoneSlotState();
+                if (!boneSlotStates.TryGetValue(entry.slot, out var state))
+                    boneSlotStates[entry.slot] = state = new BoneSlotState { name = System.Text.Encoding.UTF8.GetBytes(entry.slot + "\0") };
                 if (!BoneSlotIsCurrent(entry, state))
                 {
                     var found = FindBoneSlot(current, entry, state);
@@ -84,10 +86,18 @@ namespace LiberaFx.Unity
                     for (var row = 0; row < 3; ++row)
                         for (var column = 0; column < 4; ++column) state.matrices[point * 12 + row * 4 + column] = matrix[row, column];
                 }
-                var result = current.SetPointSetBonePose(entry.slot, state.matrices);
+                var result = current.SetPointSetBonePose(state.name, state.matrices);
                 if (result != NativeResult.Ok) return result;
             }
             return NativeResult.Ok;
+        }
+
+        // Every step: no lambda, which would make garbage.
+        private bool HasBoneSlot(string slot)
+        {
+            foreach (var entry in boneSlots)
+                if (entry != null && entry.slot == slot) return true;
+            return false;
         }
 
         private bool BoneSlotIsCurrent(BoneSlot entry, BoneSlotState state)
@@ -131,8 +141,8 @@ namespace LiberaFx.Unity
             }
             if (message.Length > 0)
             {
-                var animator = root.GetComponentInChildren<Animator>(true);
-                Debug.LogWarning($"LIBERA FX: {name}: bone slot '{entry.slot}' on {root.name}: {message}" + (animator != null && !animator.hasTransformHierarchy
+                var animator = root != null ? root.GetComponentInChildren<Animator>(true) : null;
+                Debug.LogWarning($"LIBERA FX: {name}: bone slot '{entry.slot}'{(root != null ? " on " + root.name : "")}: {message}" + (animator != null && !animator.hasTransformHierarchy
                     ? " The model is imported with Optimize Game Objects: only its exposed Transforms can be found." : ""), this);
             }
             if (why.Length > 0 && why != state.saidNoSkeleton)

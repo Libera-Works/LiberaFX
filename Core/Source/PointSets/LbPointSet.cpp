@@ -3,6 +3,7 @@
 #include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 #include "liberafx/LiberaFX.h"
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <new>
@@ -116,13 +117,19 @@ auto PointSet::configure(const LiberaProceduralModelView& view, bool lines) noex
 
 auto PointSet::reposition(const float* xyz, std::uint32_t count) noexcept -> Result {
     if (count != geometry_->points || (count && !xyz) || curve() || animated()) return Result::InvalidArgument;
+    if (!std::all_of(xyz, xyz + std::size_t{count} * 3, [](float value) { return std::isfinite(value); })) return Result::NonFinite;
+    // #165: points alone, in a geometry that no other set shares, are written where they are: nothing below can fail.
+    if (count && geometry_->triangles.empty() && geometry_.use_count() == 1) {
+        std::atomic_thread_fence(std::memory_order_acquire); // the last other owner may have read it on another thread
+        std::copy_n(xyz, std::size_t{count} * 3, std::const_pointer_cast<Geometry>(geometry_)->columns[0].values.begin());
+        weights_.reset();
+        ++revision_;
+        return Result::Ok;
+    }
     try {
         auto candidate = std::make_shared<Geometry>(*geometry_);
         auto& positions = candidate->columns[0].values;
-        for (auto i = std::size_t{}; i < std::size_t{count} * 3; ++i) {
-            if (!std::isfinite(xyz[i])) return Result::NonFinite;
-            positions[i] = xyz[i];
-        }
+        std::copy_n(xyz, std::size_t{count} * 3, positions.begin());
         candidate->area = 0;
         for (auto t = std::size_t{}; t < candidate->triangles.size(); ++t) {
             const auto& triangle = candidate->triangles[t];

@@ -9,6 +9,7 @@
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "liberafx/engine/PointSets/LbBonePoints.h"
 #include "liberafx/engine/PointSets/LbPointSet.h"
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -233,6 +234,68 @@ void unchangedPoseKeepsItsSet(const Fixture& fixture)
     LIBERAFX_CHECK(SpawnableHostTestAccess::set(*placed.host, pointSetPointsKey("Bullets")) != before);
 }
 
+// Every point's every column, as bits, and its key.
+auto content(const point_set::PointSet& set) -> std::vector<std::uint32_t>
+{
+    auto words = std::vector<std::uint32_t>{};
+    const auto* one = &set;
+    point_set::packGpu(&one, 1, words);
+    LIBERAFX_CHECK(set.chains());
+    for (const auto key : set.chains()->keys) words.push_back(static_cast<std::uint32_t>(key));
+    for (const auto point : set.chains()->points) words.push_back(point);
+    return words;
+}
+
+// A new pose is written into the set before the live one, but never into a set that a reader holds. A pose written so is
+// the same, bit for bit, as the pose of a host that has just begun.
+void aHeldSetNeverChanges(const Fixture& fixture, const CoordinateBasis& basis)
+{
+    auto placed = Placed(fixture, basis);
+    auto chosen = Bones{};
+    placed.bones("hand_l, tail, hand_r", kSkeleton, chosen);
+    const auto set = [](Placed& one) { return SpawnableHostTestAccess::set(*one.host, pointSetPointsKey("Bullets")); };
+    const auto pose = [](Placed& one, int step) {
+        const auto at = static_cast<float>(step);
+        one.pose({{-.1f * at, 0, .3f}, {9, 9, 9}, {4, at * at, -0.0f}});
+    };
+    pose(placed, 1);
+    const auto held = set(placed);
+    const auto before = content(*held);
+    auto copy = point_set::PointSet(*held); // shares the geometry only, as a weighted reader does
+    auto places = std::vector<const point_set::PointSet*>{};
+    for (auto step = 2; step < 8; ++step)
+    {
+        pose(placed, step);
+        if (step % 2) placed.step(); // a world reads some of them
+        LIBERAFX_CHECK(set(placed) != held && content(*held) == before && content(copy) == before);
+        auto fresh = Placed(fixture, basis);
+        fresh.bones("hand_l, tail, hand_r", kSkeleton, chosen);
+        pose(fresh, step);
+        LIBERAFX_CHECK(content(*set(placed)) == content(*set(fresh)));
+        places.push_back(set(placed).get());
+    }
+    std::sort(places.begin(), places.end());
+    // Not a new set for each pose: that is what the cost was.
+    LIBERAFX_CHECK(std::unique(places.begin(), places.end()) - places.begin() < 6);
+    // Another list has its own sets.
+    placed.bones("hand_r", kSkeleton, chosen);
+    placed.pose({{1, 2, 3}});
+    placed.pose({{1, 2, 4}});
+    LIBERAFX_CHECK(set(placed)->count(point_set::Domain::Point) == 1 && content(*held) == before);
+}
+
+// A slot name the effect does not have is said once, with the names it has.
+void unknownSlotIsSaidOnce(const Fixture& fixture)
+{
+    auto placed = Placed(fixture, CoordinateBasis::unity());
+    auto chosen = Bones{};
+    auto message = std::string{};
+    LIBERAFX_CHECK(placed.host->setPointSetBones("Bulets", "", nullptr, 0, chosen, message) == Result::Ok);
+    LIBERAFX_CHECK(message == "the effect has no External Points slot 'Bulets'. It has: Bullets.");
+    LIBERAFX_CHECK(placed.host->setPointSetBones("Bulets", "", nullptr, 0, chosen, message) == Result::Ok && message.empty());
+    LIBERAFX_CHECK(placed.host->setPointSetBones("Bullets", "", nullptr, 0, chosen, message) == Result::Ok && message.empty());
+}
+
 void timings(const Fixture& fixture)
 {
     auto characters = std::vector<Placed>{};
@@ -277,6 +340,8 @@ int main(int argc, char** argv)
     LIBERAFX_CHECK(loadSpawnablePackage(data.data(), data.size(), fixture.package) == Result::Ok && id.size() == 16);
     std::copy(id.begin(), id.end(), fixture.system.begin());
     for (const auto& basis : {CoordinateBasis::unreal(), CoordinateBasis::unity(), CoordinateBasis::godot()}) slots(fixture, basis);
+    for (const auto& basis : {CoordinateBasis::unreal(), CoordinateBasis::unity(), CoordinateBasis::godot()}) aHeldSetNeverChanges(fixture, basis);
+    unknownSlotIsSaidOnce(fixture);
     unchangedPoseKeepsItsSet(fixture);
     if (argc > 2 && std::strcmp(argv[2], "--timings") == 0) timings(fixture);
     std::puts("Bone slots passed.");

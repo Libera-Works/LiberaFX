@@ -390,6 +390,7 @@ finger_*                every name that starts with finger_, sorted by name (fin
 * `*` stands for any letters and may be anywhere. A pattern leaves out the names that are in the list already. A slot has at most 256 points.
 * Upper and lower case do not matter when no name fits exactly.
 * **A name that is missing** keeps its number, so the other points do not move. Its point stays where it was last (or at the effect, if it never had a place), and a line leaves it out. A warning names it once, with names that look like it. The effect looks for it again about twice a second at 60 frames a second. Particles do not know that the bone is missing: do not pick its point.
+* **A slot name that the effect does not have** gives one warning, with the slots it has.
 * The points are in the space of the effect, like an Engine Spline. To place particles in the world, use **Transform Point** with **Emitter Input**.
 * **To stay on a bone**, keep the **Location** of Point Set Sample and read the point again in Update. Emitting from it only at the start leaves the particle behind.
 * The points have a position only, no turn and no speed.

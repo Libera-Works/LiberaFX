@@ -248,7 +248,8 @@ public:
     Result sort(const SortOrder& order) noexcept;
     // #193 Constrain Points: replaces every point's position (xyz a point, count = the point count) in a copy of the
     // geometry and measures the primitives again; colours, user columns and strips stay. Clears the weights (weigh
-    // again). Curve, skinned and morphed sets are refused (InvalidArgument). Failure leaves the set unchanged.
+    // again). Curve, skinned and morphed sets are refused (InvalidArgument). Failure leaves the set unchanged. Points
+    // without primitives are written in place when no other set shares the geometry: the caller holds the only reference.
     Result reposition(const float* xyz, std::uint32_t count) noexcept;
     // Kept until the next configure; sort joins the points that exist in their new order and strips. InvalidArgument when
     // the lists do not fit the set.

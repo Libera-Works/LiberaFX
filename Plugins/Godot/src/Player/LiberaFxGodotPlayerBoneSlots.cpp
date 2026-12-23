@@ -157,7 +157,7 @@ Result LiberaFxEffect::publishBoneSlots(SpawnableHost& host) const
             }
             const auto where = "LIBERA FX: " + boneSlotText(godot::String(get_path())) + ": bone slot '" + slot + "'";
             if (!message.empty())
-                godot::UtilityFunctions::push_warning(godot::String::utf8((where + " on " + boneSlotText(godot::String(skeleton->get_path())) + ": " + message).c_str()));
+                godot::UtilityFunctions::push_warning(godot::String::utf8((where + (skeleton ? " on " + boneSlotText(godot::String(skeleton->get_path())) : "") + ": " + message).c_str()));
             if (!why.empty() && why != state.saidNoSkeleton)
                 godot::UtilityFunctions::push_warning(godot::String::utf8((where + " has no points: " + why).c_str()));
             state.saidNoSkeleton = why;

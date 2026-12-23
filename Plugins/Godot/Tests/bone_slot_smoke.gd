@@ -31,7 +31,8 @@ func run() -> void:
 	var first: Variant = ClassDB.instantiate("LiberaFxEffect")
 	one.get_parent().add_child(first)
 	first.position = Vector3(0.1, 0.2, 0.3)
-	first.bone_slots = {SLOT: "hand_l, Hand_R"}
+	# The second slot is not in the effect: a warning says so once, with the names it has.
+	first.bone_slots = {SLOT: "hand_l, Hand_R", "Bulets": "hand_l"}
 	var second: Variant = ClassDB.instantiate("LiberaFxEffect")
 	two.add_child(second)
 	second.set_bone_slot(SLOT, "foot_l, tail, foot_r")

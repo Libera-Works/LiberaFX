@@ -2,11 +2,15 @@
 #include "liberafx/engine/Host/LbRuntimeResult.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
 // #165 bones and sockets as the points of one effect (docs/design/bones.md). An engine hands over the names its skeleton
 // has; these rules say which points a list makes and which name each of them follows. The same in every engine.
+namespace liberafx::point_set {
+class PointSet;
+}
 namespace liberafx::bone_points {
 inline constexpr std::uint32_t kLbMaxBonePoints = 256, kLbMissingBone = 0xffffffffu;
 
@@ -32,5 +36,9 @@ struct Slot final {
     bool chosen = false, posed = false;
     std::vector<float> positions;    // xyz a point, effect space (0 before its first pose)
     std::vector<std::string> said;   // what a message was already given about
+    // The set the worlds read, and the one before it: a new pose is written into that one when no reader holds it any more.
+    std::shared_ptr<point_set::PointSet> live, before;
+    std::vector<float> next; // the positions of the pose that comes in
+    std::string key;         // the name of the set in the host
 };
 }

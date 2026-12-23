@@ -159,8 +159,8 @@ liberafx::Result ULiberaSpawnableComponent::PublishBoneSlots(liberafx::Spawnable
             state->LookAgain = mesh && !state->Points.Contains(FName()) ? 0 : BoneSlotLookAgain;
             if (mesh) FollowBonePose(*mesh);
             if (!message.empty())
-                UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s: bone slot '%s' on %s: %s"), *GetPathName(), *entry.Slot, *mesh->GetPathName(),
-                    UTF8_TO_TCHAR(message.c_str()));
+                UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s: bone slot '%s'%s: %s"), *GetPathName(), *entry.Slot,
+                    mesh ? *(TEXT(" on ") + mesh->GetPathName()) : TEXT(""), UTF8_TO_TCHAR(message.c_str()));
             if (!why.IsEmpty() && why != state->SaidNoSkeleton)
                 UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s: bone slot '%s' has no points: %s"), *GetPathName(), *entry.Slot, *why);
             state->SaidNoSkeleton = why;

@@ -51,6 +51,7 @@ namespace LiberaFx.Unity.Editor
                 one = Character("One", new Vector3(1, 2, 3), 90);
                 two = Character("Two", new Vector3(-4, 0, .5f), -30);
                 first = Effect(bytes, one, "hand_l, Hand_R");
+                first.SetBoneSlot("Bulets", "hand_l"); // the effect has no such slot: said once, with the names it has
                 second = Effect(bytes, two.Find("root"), "foot_l, tail, foot_r");
                 startFrame = Time.frameCount;
                 EditorApplication.update += Check;
@@ -144,6 +145,8 @@ namespace LiberaFx.Unity.Editor
                         var said = warnings.FindAll(text => text.Contains("'tail' was not found"));
                         Require(said.Count == 1 && said[0].Contains("bone slot '" + Slot + "' on Two"), "One warning for the missing name: " +
                             string.Join(" | ", warnings));
+                        Require(warnings.FindAll(text => text.Contains("no External Points slot 'Bulets'. It has: Bullets.")).Count == 1,
+                            "One warning for the wrong slot: " + string.Join(" | ", warnings));
                         EditorApplication.update -= Check;
                         File.WriteAllText(ResultPath, said[0] + "\nPASS: Unity bone slots match Unreal\n");
                         Finish(null);

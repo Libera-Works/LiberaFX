@@ -3,10 +3,12 @@
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "liberafx/engine/PointSets/LbPointSet.h"
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <memory>
 #include <numeric>
+#include <utility>
 
 // #165 (docs/design/bones.md): the rules of a bone list, and the bone slots of a host.
 namespace liberafx::bone_points {
@@ -214,6 +216,18 @@ auto build(const Choice& choice, const std::vector<float>& positions, std::share
     out = std::move(set);
     return Result::Ok;
 }
+
+// The slot's own name in a message about it. No name in a bone list has this first letter.
+auto saidSlot(const std::string& slot) -> std::string { return '\x1f' + slot; }
+
+auto unknownSlot(const std::string& slot, const std::vector<std::string>& slots) -> std::string
+{
+    auto text = "the effect has no External Points slot '" + slot + "'.";
+    if (slots.empty()) return text + " It has none.";
+    text += " It has: ";
+    for (auto index = std::size_t{}; index < slots.size(); ++index) text += (index ? ", " : "") + slots[index];
+    return text + '.';
+}
 } // namespace bone_points_detail
 } // namespace liberafx::bone_points
 
@@ -249,6 +263,12 @@ auto SpawnableHost::setPointSetBones(const char* slot, const char* list, const c
             next.said.push_back(item.about);
             message += (message.empty() ? "" : "\n") + item.text;
         }
+        if (const auto about = bone_points_detail::saidSlot(next.name); std::find(next.said.begin(), next.said.end(), about) == next.said.end())
+            if (const auto known = pointSetPointSlots(); std::find(known.begin(), known.end(), next.name) == known.end())
+            {
+                next.said.push_back(about);
+                message += (message.empty() ? "" : "\n") + bone_points_detail::unknownSlot(next.name, known);
+            }
         const auto missing = [](std::uint32_t a, std::uint32_t b) { return (a == kLbMissingBone) == (b == kLbMissingBone); };
         const auto same = next.chosen && before.names == next.choice.names &&
             std::equal(before.bones.begin(), before.bones.end(), next.choice.bones.begin(), next.choice.bones.end(), missing);
@@ -259,10 +279,13 @@ auto SpawnableHost::setPointSetBones(const char* slot, const char* list, const c
         {
             next.posed = false;
             if (const auto result = bone_points_detail::build(next.choice, next.positions, set); result != Result::Ok) return result;
+            next.live = set;
+            next.before.reset();
         }
+        next.key = pointSetPointsKey(slot);
+        if (set) publishSharedPointSet(next.key, std::move(set));
         if (found == slots.end()) slots.push_back(std::move(next));
         else *found = std::move(next);
-        if (set) publishSharedPointSet(pointSetPointsKey(slot), std::move(set));
         return Result::Ok;
     }
     catch (const std::bad_alloc&) { return Result::InsufficientWork; }
@@ -278,23 +301,30 @@ auto SpawnableHost::setPointSetBonePose(const char* slot, const float* matrices,
     if (found == slots.end() || found->choice.bones.size() != count) return Result::InvalidArgument;
     try
     {
-        auto positions = found->positions;
+        auto& positions = found->next;
+        positions = found->positions;
         for (auto point = std::size_t{}; point < count; ++point)
         {
             if (found->choice.bones[point] == kLbMissingBone) continue;
-            double matrix[16] = {};
-            for (auto lane = 0; lane < 12; ++lane) matrix[lane] = matrices[point * 12 + lane];
-            matrix[15] = 1;
-            if (convertCoordinates(impl_->coordinateBasis, SpatialValueKind::Transform, false, matrix, 16, matrix) != Result::Ok)
+            const auto* matrix = matrices + point * 12;
+            if (!std::all_of(matrix, matrix + 12, [](float value) { return std::isfinite(value); })) return Result::InvalidArgument;
+            // The place in a transform converts as a place does.
+            double place[3] = {matrix[3], matrix[7], matrix[11]};
+            if (convertCoordinates(impl_->coordinateBasis, SpatialValueKind::Position, false, place, 3, place) != Result::Ok)
                 return Result::InvalidArgument;
-            for (auto axis = 0; axis < 3; ++axis) positions[point * 3 + axis] = static_cast<float>(matrix[axis * 4 + 3]);
+            for (auto axis = 0; axis < 3; ++axis) positions[point * 3 + axis] = static_cast<float>(place[axis] + 0.0); // never -0
         }
         // A character that stands still costs no new set (and no new GPU block).
         if (found->posed && positions == found->positions) return Result::Ok;
-        auto set = std::shared_ptr<point_set::PointSet>{};
-        if (const auto result = bone_points_detail::build(found->choice, positions, set); result != Result::Ok) return result;
-        publishSharedPointSet(pointSetPointsKey(slot), std::move(set));
-        found->positions = std::move(positions);
+        // The list is the same, so only the places change. The set before the live one is free when every world has taken
+        // the live one; a set that a reader still holds is never written.
+        auto set = std::move(found->before);
+        if (set && set.use_count() == 1) std::atomic_thread_fence(std::memory_order_acquire);
+        else set = std::make_shared<point_set::PointSet>(*found->live);
+        if (const auto result = set->reposition(positions.data(), static_cast<std::uint32_t>(count)); result != Result::Ok) return result;
+        publishSharedPointSet(found->key, set);
+        found->before = std::exchange(found->live, std::move(set));
+        found->positions.swap(positions);
         found->posed = true;
         return Result::Ok;
     }

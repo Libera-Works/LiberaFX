@@ -339,12 +339,13 @@ namespace LiberaFx.Unity
                     return NativeResult.Ok;
                 }
 
-                // 12 floats a point: a row-major 3x4 matrix, bone to owner, host space.
-                public NativeResult SetPointSetBonePose(string slot, float[] matrices)
+                // 12 floats a point: a row-major 3x4 matrix, bone to owner, host space. slot: UTF-8 with a zero at the end, kept
+                // by the caller, because this runs every step.
+                public NativeResult SetPointSetBonePose(byte[] slot, float[] matrices)
                 {
-                    if (slot == null || matrices == null || matrices.Length % 12 != 0) return NativeResult.InvalidArgument;
-                    var name = System.Text.Encoding.UTF8.GetBytes(slot + "\0");
-                    fixed (byte* namePointer = name)
+                    if (slot == null || slot.Length == 0 || slot[slot.Length - 1] != 0 || matrices == null || matrices.Length % 12 != 0)
+                        return NativeResult.InvalidArgument;
+                    fixed (byte* namePointer = slot)
                     fixed (float* matrixPointer = matrices)
                         return Native.libera_spawnable_host_set_point_set_bone_pose(Alive, namePointer, matrixPointer, (uint)(matrices.Length / 12));
                 }
