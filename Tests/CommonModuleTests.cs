@@ -107,6 +107,38 @@ internal static class CommonModuleTests
                     edges.Add(new(sphere.Node.Id, output.Id, "life", sphere.Out("Life")));
                 });
 
+            // #138 One by One: at second 1, the particle's ID is the number, the size is the Amount.
+            void VerifyOneByOne(double delay, double duration)
+            {
+                const double Time = 1;
+                var alive = Play(EditStages(spawn: (_, _, _, _) => { }, update: (_, output, nodes, edges) =>
+                {
+                    GraphNodeSnapshot Add(string kind, params NodeParameterSnapshot[] values)
+                    {
+                        var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == kind);
+                        nodes.Add(new(Guid.NewGuid(), definition.Kind, kind, 0, 600, definition.PortType, definition.PortCategory, Parameters: values));
+                        return nodes[^1];
+                    }
+                    var module = StandardModuleInstance.Create(CpuParticleModuleLibrary.OneByOneId, Guid.NewGuid(), null, 300, 600, ("Delay", delay), ("Duration", duration));
+                    nodes.Add(module.Node);
+                    var (clock, number, size) = (Add("Float", new NodeParameterSnapshot("value", "float", System.Text.Json.JsonSerializer.SerializeToElement(Time))),
+                        Add("CpuParticleId"), Add("ScalarToVector2"));
+                    edges.RemoveAll(edge => edge.TargetNodeId == output.Id && edge.TargetPortId == "size");
+                    edges.Add(new(clock.Id, module.Node.Id, module.In("Time")));
+                    edges.Add(new(number.Id, module.Node.Id, module.In("Number"), "value"));
+                    edges.Add(new(module.Node.Id, size.Id, "a", module.Out("Amount")));
+                    edges.Add(new(size.Id, output.Id, "size"));
+                }), 40)[^2]; // every particle of the last frame but one was updated at least once in the last frame
+                var amounts = alive.OrderBy(item => item.Key).Select(item => (Number: item.Key, Amount: (double)item.Value.Size.X)).ToArray();
+                foreach (var (number, amount) in amounts.SkipLast(10)) // the newest were only spawned
+                {
+                    var wanted = Math.Clamp((Time - number * delay) / Math.Max(duration, .001), 0, 1);
+                    Require(Math.Abs(amount - wanted) < 1e-4, $"One by One gives number {number} the Amount {wanted:F4}, not {amount:F4} (Duration {duration}).");
+                }
+                Require(amounts.First().Amount == 1 && amounts.SkipLast(10).Last().Amount == 0 && (duration == 0 || amounts.Any(item => item.Amount is > .1 and < .9)),
+                    "The check of One by One sees numbers before, during and after their turn.");
+            }
+
             var free = Play(Effect(false), 40);
             // Initialize Particle: Size .1 × (1 ± .5), not all the same.
             var sizes = free[^1].Values.Select(item => item.Size.X).ToArray();
@@ -131,6 +163,8 @@ internal static class CommonModuleTests
             var again = Play(Effect(true), 40);
             Require(again[^1].Count == killed[^1].Count && again[^1].All(item => killed[^1].TryGetValue(item.Key, out var other) && other == item.Value),
                 "Modules are deterministic: the same effect plays the same particles.");
+            VerifyOneByOne(.02, .5);
+            VerifyOneByOne(.02, 0); // jumps from 0 to 1
             Console.WriteLine($"  Initialize Particle sizes {sizes.Min():F3}-{sizes.Max():F3}, cone max {angles.Max():F1}°, kill radius {farthest:F3} m");
         }
         finally

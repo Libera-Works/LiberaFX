@@ -25,7 +25,7 @@
       "CameraDustAhead": { "ground": true, "eye": [0, 1.7, 0], "look": [0, 1.9, 5], "note": "camera stands inside" } } },
     { "name": "Sparks, magic and others", "samples": {
       "CpuFountain": {}, "CpuRadial": {}, "ReferenceSparks": { "ground": true }, "CpuCollideSparks": { "ground": true, "boxes": [[1.2, 0.3, 0, 0.6, 0.6, 0.6]], "note": "the crate is made by the script" },
-      "Fireworks": {}, "CpuDroneShow": {}, "CpuDroneShowBreak": {},
+      "Fireworks": {}, "CpuOneByOne": {}, "CpuDroneShow": {}, "CpuDroneShowBreak": {},
       "ReferenceSplash": { "ground": true }, "ReferenceAura": { "ground": true }, "ReferenceMagicCircle": { "ground": true, "pitch": 35 }, "ReferencePortal": {},
       "DirectTornado": { "ground": true }, "DirectVine": {}, "DirectPetals": {},
       "SolarSystem": { "meshes": 100, "from": 3000, "note": "needs engine meshes; made in centimetres, so they are 100 m wide here" }, "BulletHell": { "points": "Bullets", "yaw": 0, "pitch": 0, "note": "needs the game's bullets (rings by the script)" } } },

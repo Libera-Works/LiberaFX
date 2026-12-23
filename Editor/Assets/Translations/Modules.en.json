@@ -237,5 +237,10 @@
   "Modules.Wave.Shape.Sine": "Sine",
   "Modules.Wave.Shape.Triangle": "Triangle",
   "Modules.Wave.Shape.Square": "Square",
-  "Modules.Wave.Shape.Saw": "Saw"
+  "Modules.Wave.Shape.Saw": "Saw",
+  "Modules.OneByOne.Name": "One by One",
+  "Modules.OneByOne.Description": "Many things that move one after the other: Amount is 0 before a thing's turn, 1 after it, and rises in between. Each turn starts Delay later than the one before it. Wire a clock into Time and the number of the thing into Number.",
+  "Modules.Units.OneByOne": "Time, Delay and Duration in seconds; Number counts from 0; Amount 0 to 1.",
+  "Modules.Inputs.OneByOne": "Time, Number, Delay, Duration.",
+  "Modules.Outputs.OneByOne": "Amount (0 to 1)."
 }

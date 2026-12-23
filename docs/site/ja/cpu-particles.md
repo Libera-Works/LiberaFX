@@ -154,6 +154,7 @@ Emission グラフが連続放出 Emitter と Initial Burst だけなら、パ�
 | Update | **Kill in Sphere** / **Kill in Box** | 範囲の中（Invert 1 なら外）で Life を 0 にして消します |
 | Emission | **Spawn per Unit Distance** | エミッターが 1 m 動くごとに Per Metre 個（1 秒に最大 Max Rate 個）。Emitted Total を Spawn requests に足します |
 | Render Graph | **Camera Offset** | 描く Position をカメラの方へずらします。[Render Graph](render-graph.md) を参照 |
+| どこでも | **One by One** | Number ごとに遅れて始まる 0〜1 の Amount。[1 つずつ順番に](one-by-one.md) を参照 |
 
 パーティクルの Seed・Age・Life を読むモジュール（Initialize Particle、Add Velocity、寿命で変えるモジュール）は、CPU パーティクルの Spawn か Update で使います。乱数は Sample Index 1000 以上を使うので、自分で置いた Random ノードと同じ値にはなりません。速いほど長く伸びる筋には、スプライトの Render Graph のプリセット **速さで伸ばす** を使います。`Reference*` のサンプルはこれらのモジュールで作っていて、1 層が 15 ノードほどです。同じモジュールを、GPU パーティクルのカーネルにも置けます。[GPU パーティクル](gpu-particles.md#gpu-standard-modules)を参照してください。
 

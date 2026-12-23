@@ -363,6 +363,15 @@ AI クライアントが MCP 経由でこのガイドを読み、グラフを編
 </div>
 <div class="doc-card" markdown="1">
 
+[ひとつずつ順番に動かす](one-by-one.md)
+{: .doc-card-title}
+
+文字・光・ロゴが、同じ動きを少しずつ遅れて行います。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [用語集](glossary.md)
 {: .doc-card-title}
 

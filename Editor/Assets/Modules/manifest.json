@@ -732,5 +732,19 @@
     "backendKey": "Modules.Backend.GenericPortable",
     "keywords": ["wave", "sine", "triangle", "square", "saw", "sawtooth", "oscillate", "oscillator", "lfo", "pulse", "blink", "波", "波形", "サイン", "三角", "矩形", "のこぎり", "揺れ", "点滅"],
     "parameters": []
+  },
+  {
+    "id": "29000000-0000-4000-8000-00000000002b",
+    "nameKey": "Modules.OneByOne.Name",
+    "descriptionKey": "Modules.OneByOne.Description",
+    "categoryKey": "Modules.Category.Motion",
+    "phaseKey": "Modules.Phase.AnyGraph",
+    "unitsKey": "Modules.Units.OneByOne",
+    "inputsKey": "Modules.Inputs.OneByOne",
+    "outputsKey": "Modules.Outputs.OneByOne",
+    "stateKey": "Modules.State.Stateless",
+    "backendKey": "Modules.Backend.GenericPortable",
+    "keywords": ["one by one", "one after another", "stagger", "delay", "sequence", "letters", "cascade", "順番", "順に", "ずらす", "遅れ", "文字"],
+    "parameters": []
   }
 ]

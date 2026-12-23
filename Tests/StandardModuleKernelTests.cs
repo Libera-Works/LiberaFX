@@ -19,6 +19,7 @@ internal static class StandardModuleKernelTests
     {
         ["Position"] = ("Position", GpuType.Float3, [0.4, -0.3, 0.2]), ["Velocity"] = ("Velocity", GpuType.Float3, [3, -4, 1.5]), ["Color"] = ("Color", GpuType.Float4, [0.9, 0.5, 0.25, 0.8]),
         ["Size"] = ("Size", GpuType.Float2, [0.5, 0.25]), ["Rotation"] = ("Rotation", GpuType.Float, [0.7]), ["Life"] = ("Lifetime", GpuType.Float, [100]),
+        ["Time"] = ("Rotation", GpuType.Float, [0.7]), ["Number"] = ("Rotation", GpuType.Float, [0.7]), ["Amount"] = ("Rotation", GpuType.Float, [0.7]), // One by One
         ["Normal"] = ("Velocity", GpuType.Float3, [0, 0, 0]) // an output of the Location modules, seen through an attribute
     };
 
@@ -103,7 +104,7 @@ internal static class StandardModuleKernelTests
             var value = pin.Name switch
             {
                 "Delta" => Node("CpuParticleStepDelta"),
-                "Life" or "Rotation" => Node("Float", ("value", "float", Pins[pin.Name].Value[0])),
+                "Life" or "Rotation" or "Time" or "Number" => Node("Float", ("value", "float", Pins[pin.Name].Value[0])),
                 "Color" => Node("Color", ("value", "color", Pins[pin.Name].Value)),
                 _ => Node("FloatX3", ("value", "vector3", Pins[pin.Name].Value))
             };

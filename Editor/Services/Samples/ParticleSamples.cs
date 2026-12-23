@@ -22,7 +22,7 @@ public static partial class ParticleSamples
             "CpuEventRainSplash", PointSetFireworksName, "GpuFireworks",
             CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, GpuCameraDustAhead,
             .. GlowTrailNames, .. ReferenceNames, .. CollideNames, CpuDriftHome, GpuDecalSplats, GpuStandardModules,
-            ElementHitsName, BulletHellName, PetalsName, TornadoName, VineName, SplineBeamName, RibbonDustName, PointSetBandName, DroneShowName, DroneShowBreakName, HitMarkName, HitMarkFireName, HitMarkCriticalName, HitShieldName, DarkFlameName, ToonFlameName];
+            ElementHitsName, BulletHellName, PetalsName, TornadoName, VineName, SplineBeamName, RibbonDustName, PointSetBandName, DroneShowName, DroneShowBreakName, HitMarkName, HitMarkFireName, HitMarkCriticalName, HitShieldName, DarkFlameName, ToonFlameName, OneByOneName];
 
     public static GraphSnapshot Create(string name) => Place(CreateAuthored(name), name);
 
@@ -73,6 +73,7 @@ public static partial class ParticleSamples
         if (name == "CpuPointSetField") return PointSetField();
         if (name == "CpuPointAttributes") return PointAttributes();
         if (name == "CpuLogoMorph") return LogoMorph();
+        if (name == OneByOneName) return OneByOne(); // #138
         if (name == ClothOnBallName) return ClothOnBall();
         if (name is "CpuConstraintRope" or "CpuConstraintCloth") return ConstraintSample(name == "CpuConstraintRope");
         if (name == "CpuCurveSweep") return CurveSweep();

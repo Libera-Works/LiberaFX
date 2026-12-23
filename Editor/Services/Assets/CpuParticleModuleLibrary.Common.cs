@@ -28,6 +28,7 @@ public static partial class CpuParticleModuleLibrary
     public static readonly Guid KillInSphereId = Guid.Parse("29000000-0000-4000-8000-000000000027");
     public static readonly Guid KillInBoxId = Guid.Parse("29000000-0000-4000-8000-000000000028");
     public static readonly Guid CameraOffsetId = Guid.Parse("29000000-0000-4000-8000-000000000029");
+    public static readonly Guid OneByOneId = Guid.Parse("29000000-0000-4000-8000-00000000002b");
 
     /// <summary>Exposed curve items: Size over Life's scale curve and the alpha curves of Color / Alpha over Life.</summary>
     public static readonly Guid SizeCurveItemId = Guid.Parse("291bffff-0000-4000-8000-000000000001");
@@ -56,7 +57,8 @@ public static partial class CpuParticleModuleLibrary
         (PointAttractionForceId, "Point Attraction Force", CreatePointAttractionForce),
         (KillInSphereId, "Kill in Sphere", CreateKillInSphere),
         (KillInBoxId, "Kill in Box", CreateKillInBox),
-        (CameraOffsetId, "Camera Offset", CreateCameraOffset)
+        (CameraOffsetId, "Camera Offset", CreateCameraOffset),
+        (OneByOneId, "One by One", CreateOneByOne)
     ];
 
     /// <summary>The #170 modules, in menu order.</summary>
@@ -149,6 +151,21 @@ public static partial class CpuParticleModuleLibrary
         var range = b.Node("Max", "Safe Range", ("b", "float", 1e-6));
         b.Connect(b.Binary("Subtract", speedMax, speedMin, "Max - Min"), range, "a");
         return b.Unary("Saturate", b.Binary("Divide", above, range, "Speed Ratio Raw"), "Speed Ratio");
+    }
+
+    // #138: how far number n is on its way when each one starts Delay later than the one before it.
+    private static GraphSnapshot CreateOneByOne()
+    {
+        var b = new Builder("OneByOne");
+        var time = b.InputFloat("Time", 0d);
+        var number = b.InputFloat("Number", 0d);
+        var delay = b.InputFloat("Delay", .1, setting: true);
+        var duration = b.InputFloat("Duration", .5, setting: true);
+        var since = b.Binary("Subtract", time, b.Binary("Multiply", number, delay, "Waits for its turn"), "Seconds since its turn");
+        var safe = b.Node("Max", "Safe Duration", ("b", "float", .001));
+        b.Connect(duration, safe, "a");
+        b.OutputFloat("Amount", b.Unary("Saturate", b.Binary("Divide", since, safe, "Part of the way"), "0 before, 1 after"));
+        return b.Build();
     }
 
     private static GraphSnapshot CreateInitializeParticle()

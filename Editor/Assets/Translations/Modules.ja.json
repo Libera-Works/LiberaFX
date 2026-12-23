@@ -237,5 +237,10 @@
   "Modules.Wave.Shape.Sine": "サイン",
   "Modules.Wave.Shape.Triangle": "三角",
   "Modules.Wave.Shape.Square": "矩形",
-  "Modules.Wave.Shape.Saw": "のこぎり"
+  "Modules.Wave.Shape.Saw": "のこぎり",
+  "Modules.OneByOne.Name": "1 つずつ順番に",
+  "Modules.OneByOne.Description": "たくさんのものを順番に動かします。Amount は、自分の番の前は 0、終わると 1 で、その間は増えていきます。番は、前のものより Delay だけ遅れて始まります。Time に時間、Number に何番目かをつなぎます。",
+  "Modules.Units.OneByOne": "Time、Delay、Duration は秒。Number は 0 から。Amount は 0〜1。",
+  "Modules.Inputs.OneByOne": "Time、Number、Delay、Duration。",
+  "Modules.Outputs.OneByOne": "Amount（0〜1）。"
 }
