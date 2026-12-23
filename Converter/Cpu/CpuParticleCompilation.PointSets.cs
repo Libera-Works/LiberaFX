@@ -275,8 +275,7 @@ public static partial class CpuParticleCompilation
                     if (set.Baked is { } baked)
                     {
                         // 8 Baked Points (#110, #116). A library is stored once for all its readers, whose columns have other numbers.
-                        if (set.Library is not null && baked.Columns.Count != 0)
-                            throw new InvalidDataException($"Point Set '{set.Name}': a Point Set library cannot hold points with attributes of their own yet ({string.Join(", ", baked.Columns.Select(column => column.Name))}).");
+                        if (set.Library is not null) Services.PointSets.PointSetLibrary.RefuseOwnAttributes(set.Name, baked);
                         baked.Write(source_, set.Name, table.Columns, reads ??= Services.PointSets.PointSetLibraryColumns.Reads(scope));
                     }
                     else if (set.Curve is { } curve)

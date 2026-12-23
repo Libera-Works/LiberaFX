@@ -4132,7 +4132,7 @@
         "Plugins/Godot/src/Package/LiberaFxGodotLibrary.*",
         "Plugins/Unity/Runtime/Assets/LiberaFxLibraryAsset.cs",
         "Plugins/Unity/Editor/Importers/LiberaFxLibraryImporter.cs",
-        "Tests/PointSetLibraryTests.cs",
+        "Tests/PointSetLibraryTests*.cs",
         "Core/Source/Package/LbPackageLibraries.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Package/LbUnrealPackageLibraries.cpp",
         "Core/tests/Package/PackageLibraryTests.cpp",

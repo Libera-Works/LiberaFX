@@ -506,8 +506,10 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   one (flame flap, hit ring); a one-off stays local.
 - Point Set libraries (#215): `libera_library_assets` `kind=points`. A library
   (`<id>.lfxpoints`) holds the source nodes before one or more Point Set
-  Outputs (Procedural Model, Procedural Spline, Point File, Engine Mesh + Weight / Point
-  Attributes / Sort); its sets are named `<Library>/<Output>`. `save` (nodeId =
+  Outputs (Procedural Model, Procedural Spline, Point File, Engine Mesh, Text with
+  `points=curves`; + Weight / Sort). `save` refuses a Text as points and a Point
+  File with values of its own: their points carry their own attributes. The sets
+  are named `<Library>/<Output>`. `save` (nodeId =
   a Point Set Output: its upstream becomes the library, the output reads it via
   an External Points card with `source=library`), `link` (nodeId = External
   Points card, id, output, load `hard` = in the package, stored once / `soft` =

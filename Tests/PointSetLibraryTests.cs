@@ -12,7 +12,7 @@ using LiberaFx.Tests;
 // Points with From = Library (resolution and lowering), the package library block (stored once, kind 13 in the table),
 // dependency edges, the native hard path (same particles as the effect's own set) and the soft path (the instance does
 // not start until the engine registers the .lfxpts file).
-internal static class PointSetLibraryTests
+internal static partial class PointSetLibraryTests
 {
     private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
 
@@ -67,7 +67,8 @@ internal static class PointSetLibraryTests
         Dependencies(hard, asset);
         Native(graph, hard, asset);
         EditorFlow(graph);
-        Console.WriteLine("Point Set libraries: store, fragment rules, resolution, lowering, library block (stored once), dependency edges, native hard path and soft registration passed.");
+        TextCard();
+        Console.WriteLine("Point Set libraries: store, fragment rules, resolution, lowering, library block (stored once), dependency edges, native hard path, soft registration and texts passed.");
     }
 
     private static void Store()
@@ -233,7 +234,7 @@ internal static class PointSetLibraryTests
             entry.Strength == LiberaFx.Models.Dependencies.DependencyStrength.Soft), "A soft reader lists the library as a soft entry.");
     }
 
-    private static void Native(GraphSnapshot graph, GraphSnapshot hard, PointSetLibraryAsset asset)
+    private static float[] Native(GraphSnapshot graph, GraphSnapshot hard, PointSetLibraryAsset asset, bool swap = true)
     {
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         try
@@ -283,6 +284,7 @@ internal static class PointSetLibraryTests
             Require(unregister(key) == 0 && unregister(key) != 0, "Unregister undoes one registration.");
             Require(create(softBytes, (ulong)softBytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out _) == 7,
                 "Unregistered, new instances wait again.");
+            if (!swap) return own;
             // #244: bind another library of the same output (a sphere of radius 0.5) to the slot: the package then
             // names that file's content and plays from it once it is registered; a curve of the same name does not fit.
             var bind = Export<Bind>("libera_package_bind_library");
@@ -314,6 +316,7 @@ internal static class PointSetLibraryTests
             var corrupt = (byte[])file.Clone();
             corrupt[0] = (byte)'X';
             Require(register(corrupt, (ulong)corrupt.Length, key) == 2, "A damaged library file is refused.");
+            return own;
         }
         finally { NativeLibrary.Free(library); }
     }

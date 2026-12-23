@@ -221,7 +221,8 @@ letters in a project file or in an effect no source above has a clear sentence**
 - **Emit from Shape:** Points always; Edge (anywhere along the line) for Outline and for Outline and Fill. Inside and Surface are grey until there are triangles, with
   the usual reason.
 - **Morph:** from letters to a model or another text with Point Set Count and Index, unchanged.
-- **Point Set library** (`.lfxpts`): refused at first with a clear message. The file would need the columns by name.
+- **Point Set library** (`.lfxpts`): *Curves* work, hard and soft. Points are refused with a clear message, when the library is saved and at a build:
+  the file would need the columns by name.
 - **Freeze** works on a text, but the frozen set has no columns, as for every set today. It is never needed: a text is baked already.
 
 ## 8. Stages

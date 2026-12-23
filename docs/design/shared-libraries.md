@@ -131,9 +131,10 @@ engine loads it with the effect; nothing to do in the engines. No soft option.
 
 - The library's Point Set definition is compiled into the reader's package like any Point Set, and the table source
   goes into the library block, so it is stored once in the package. A library holds a source (Procedural Model,
-  Procedural Spline, Engine Mesh by engine asset identity) and the Sort Points and Point Set Weight cards between it and
+  Procedural Spline, Point File, Text as curves, Engine Mesh by engine asset identity) and the Sort Points and Point Set Weight cards between it and
   the output. Point Attributes (a card with its own graph), Use Frozen and Constrain Points are refused
-  (`PointSetLibrary.ValidateGraph`; Save as library drops Use Frozen). The Sort and Weight cards compile into the
+  (`PointSetLibrary.ValidateGraph`; Save as library drops Use Frozen). So are baked points with columns of their own (Text as
+  points, a Point File with picked values): the numbers of the columns belong to one effect, the library is stored once. The Sort and Weight cards compile into the
   reading effect's table entry, like the effect's own Point Attributes, so only the source is the library's content.
 - **Resident cache (Core `LbLibraryCache`).** The shared effect world keeps built library Point Sets by
   (block key, host mesh identity) with a reference count. The first instance that needs one builds it; others share
