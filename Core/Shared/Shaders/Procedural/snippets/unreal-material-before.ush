@@ -9,5 +9,9 @@ struct PixelProgramContext
 StructuredBuffer<uint> PixelCustomData;
 uint PixelCustomStride;
 #endif
+// #284: what this view's light is multiplied by. A shader that is no engine material defines it as 1 before.
+#ifndef LIBERA_EXPOSURE
+#define LIBERA_EXPOSURE ResolvedView.PreExposure
+#endif
 // The rows of the program lie in a texture 256 wide.
 float4 ReadPixelRow(Texture2D program, uint row) { return program.Load(int3(row&255u,row>>8u,0)); }

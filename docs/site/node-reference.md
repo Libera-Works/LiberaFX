@@ -5425,6 +5425,17 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
   - Width `width` (`float`): `0.25`
   - Strength `strength` (`float`): `0.03`
 
+<span id="node-imageexposurecompensation"></span>
+#### Exposure Compensation
+
+`ImageExposureCompensation` — Takes the camera's exposure out of a colour; the opacity stays. 0: it follows the exposure, as a campfire does. 1: it looks the same at every exposure, as magic fire may. Put it last, before the output. Unreal: the view's exposure. Unity: Post Exposure of Color Adjustments (URP). Godot: no change, because the camera's exposure does not reach these materials.
+
+- **Inputs:** Input A `a`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Material
+- **Settings and defaults:**
+  - Exposure compensation (0-1) `exposureCompensation` (`float`): `0`
+
 <span id="node-imageflipbookuv"></span>
 #### Flipbook UV
 

@@ -110,7 +110,12 @@ internal static partial class ShaderSdkTests
             "Each backend gets a manifest with the shader ABI.");
         // Godot: the header only declares the constants; the shader text is in the generated .cpp beside it, which the manifest
         // lists under "sources" so the GDExtension build compiles it.
-        Require(shaders.Where(item => item.Backend.Id == "godot").All(item =>
+        // #284: a material may be the .gdshaderinc itself, for a project's own shaders.
+        var include = shaders.Single(item => item.Backend.Id == "godot" && item.Module.Id == "exposure");
+        Require(include.Output.Path == "shaders/params/exposure.gdshaderinc" && include.Output.Sources.Count == 0 &&
+            include.Output.Content.Contains("vec3 LiberaExposureCompensation(vec3 light, float exposure, float compensation)", StringComparison.Ordinal) &&
+            include.Output.Content.TrimEnd().EndsWith("#endif", StringComparison.Ordinal), "The Godot exposure helper is a guarded include.");
+        Require(shaders.Where(item => item.Backend.Id == "godot" && item != include).All(item =>
                 item.Output.Sources.Count == 1 && item.Output.Sources[0].Path == item.Output.Path[..^2] + ".cpp" &&
                 !item.Output.Content.Contains("R\"LFX(", StringComparison.Ordinal) &&
                 Regex.Matches(item.Output.Content, @"^extern const char\* const kLb\w+;$", RegexOptions.Multiline).Count ==
@@ -185,7 +190,7 @@ internal static partial class ShaderSdkTests
         {
             var expected = new List<string>();
             foreach (var shader in shaders)
-                foreach (var (symbol, code) in GodotSources(shader.AllText()))
+                foreach (var (symbol, code) in shader.Output.Sources.Count == 0 ? new() { ["include"] = shader.Output.Content } : GodotSources(shader.AllText()))
                 {
                     var name = $"{shader.Module.Id}-{symbol}";
                     if (shader.Profile == ShaderProfiles.Material)
@@ -211,6 +216,7 @@ internal static partial class ShaderSdkTests
                                 "    if (UV.x>0.5) LiberaVertexAnimationVertex(texel(UV2,a,0.0),texel(UV2,b,0.0),blend,vec3(0.0),vec3(1.0),position,normal);\n" +
                                 "    else LiberaVertexAnimationPiece(texel(UV2,a,0.0),texel(UV2,a,1.0),texel(UV2,b,0.0),texel(UV2,b,1.0),texel(UV2,24.0,0.0),blend,vec3(0.0),vec3(1.0),position,normal);\n" +
                                 "    VERTEX=position; NORMAL=normal;\n}\n",
+                            "exposure" => "\nvoid fragment()\n{\n    EMISSION=LiberaExposure(vec3(UV,0.0),0.5);\n}\n",
                             "sdk-dialect-fixture" => "\nvoid fragment()\n{\n    ALBEDO=LiberaDialectShape(vec3(UV,0.0));\n}\n",
                             "gpu-topology-strip" => "\nvoid vertex()\n{\n    uint segment; uint plane; uint smoothing; uint end; uint right;\n" +
                                 "    LiberaTopologyStripCorner(uint(VERTEX_ID),uint(1),uint(1),segment,plane,smoothing,end,right);\n    vec3 d;\n" +
@@ -225,7 +231,7 @@ internal static partial class ShaderSdkTests
                         var reader = shader.Module.Id == "particle-sprite"
                             ? "uniform sampler2D sprite_timeline : filter_nearest;\nvec4 LiberaSpriteRead(uint i) { return texelFetch(sprite_timeline,ivec2(int(i%256u),int(i/256u)),0); }\n"
                             : "";
-                        File.WriteAllText(Path.Combine(sources, name + ".gdshader"), "shader_type spatial;\nrender_mode unshaded;\n" + reader + code + stages);
+                        File.WriteAllText(Path.Combine(sources, name + ".gdshader"), "shader_type spatial;\n" + (shader.Module.Id == "exposure" ? "" : "render_mode unshaded;\n") + reader + code + stages);
                         expected.Add(name + ".gdshader");
                         continue;
                     }
@@ -423,6 +429,8 @@ ParticleMaterialValues MakeParticle()
     particle.lodFade=float4(0,0,0,0); return particle;
 }
 """;
+            // The engine's view is outside the modules (#284 reads its exposure): a stand-in for Unreal's.
+            const string unrealView = "struct EngineView { float PreExposure; }; EngineView ResolvedView;\n";
             var compiles = new List<(string Backend, string Variant, string Source, string Entry, string Profile, string Version)>();
             foreach (var shader in shaders.Where(item => item.Backend.Id is "unreal" or "unity"))
             {
@@ -490,6 +498,11 @@ ParticleMaterialValues MakeParticle()
                         " return float4(position + normal, 1); }\n";
                     variants.Add(("material", text + entry, "Main", "vs_6_0"));
                 }
+                else if (shader.Module.Id == "exposure")
+                {
+                    const string entry = "float4 Main(float3 light : TEXCOORD0) : SV_Target { return float4(LiberaExposure(light, 0.5), 1); }\n";
+                    variants.Add(("material", (shader.Backend.Id == "unreal" ? unrealView : "") + text + entry, "Main", "ps_6_0"));
+                }
                 else if (shader.Module.Id == "distortion")
                 {
                     // The Distortion Renderer's per-fragment offset, once for the ring and once for a normal map.
@@ -512,8 +525,8 @@ ParticleMaterialValues MakeParticle()
                 {
                     const string call = "float4 Main(float2 uv : TEXCOORD0) : SV_Target { PixelProgramContext c=(PixelProgramContext)0; return EvaluatePixel(uv,MakeParticle(),c,P,T,T,T,T,T,S)+EvaluatePixel(uv,MakeParticle(),c,P,T,T,T,T,S); }\n";
                     const string globals = "Texture2D P; Texture2D T; SamplerState S;\n";
-                    variants.Add(("material", "#define LIBERA_GPU_PARTICLE_CUSTOM 0\n" + text + materialEntry + globals + call, "Main", "ps_6_0"));
-                    variants.Add(("material-gpu", "#define LIBERA_GPU_PARTICLE_CUSTOM 1\n" + text + materialEntry + globals + call, "Main", "ps_6_0"));
+                    variants.Add(("material", "#define LIBERA_GPU_PARTICLE_CUSTOM 0\n" + unrealView + text + materialEntry + globals + call, "Main", "ps_6_0"));
+                    variants.Add(("material-gpu", "#define LIBERA_GPU_PARTICLE_CUSTOM 1\n" + unrealView + text + materialEntry + globals + call, "Main", "ps_6_0"));
                 }
                 // The large form of a material (PixelInterpreter.lsl) compiles too.
                 if (text.Contains("LIBERA_PIXEL_LARGE", StringComparison.Ordinal))

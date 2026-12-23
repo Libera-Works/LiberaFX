@@ -21,6 +21,8 @@ UMaterialFunction* FlipbookFunction(FString& error);
 // MF_LiberaLodFade: Fade, Progress and Direction of the draw's LOD transition in its view, from Custom Primitive Data
 // (Render/LiberaMaterialLodFade.h, quality-lod.md §8.2.9). For users' materials.
 UMaterialFunction* LodFadeFunction(FString& error);
+// MF_LiberaExposure: Light with the view's exposure taken out by Compensation (0 to 1), for Emissive of users' materials (#284).
+UMaterialFunction* ExposureFunction(FString& error);
 // builtin:default-sprite-alpha / builtin:default-sprite-additive: Texture through the flipbook, times
 // the colour. Without a texture binding the runtime sets the soft white dot.
 UMaterialInterface* Default(bool additive, FString& error);

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a8910000003b",
+  "namespace": "LiberaFx",
+  "kind": "ImageExposureCompensation",
+  "name": "Image Exposure Compensation",
+  "displayNameKey": "Procedural.Pixel.ExposureCompensation",
+  "descriptionKey": "Procedural.PixelDesc.ExposureCompensation",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/ExposureCompensation",
+  "inputPorts": [
+    {"id": "a", "name": "Input A", "displayNameKey": "Procedural.InputA", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4"}
+  ],
+  "parameters": [
+    {"id": "exposureCompensation", "name": "Exposure Compensation", "displayNameKey": "Procedural.Parameter.ExposureCompensation", "type": "float", "defaultValue": 0}
+  ]
+}

@@ -215,6 +215,7 @@
   "Procedural.Parameter.FadeDistance": "フェードの距離 (m)",
   "Procedural.Parameter.FadeStart": "フェードの開始 (m)",
   "Procedural.Parameter.FadeLength": "フェードの長さ (m)",
+  "Procedural.Parameter.ExposureCompensation": "露出の打ち消し（0〜1）",
   "Procedural.Parameter.Step": "サンプル幅",
   "Procedural.Parameter.FlipY": "Y反転 (0 / 1)",
   "Procedural.PreviewCheckerboard": "透過グリッド",
@@ -436,8 +437,10 @@
   "Procedural.Pixel.Tiles": "タイル",
   "Procedural.Pixel.Shape": "図形",
   "Procedural.Pixel.PolarUV": "極座標 UV",
+  "Procedural.Pixel.ExposureCompensation": "露出の打ち消し",
   "Procedural.PixelDesc.Tiles": "必ずつなぎ目なく並ぶ、六角形、れんが、三角形、ひし形です。「線」は縁を描きます。「距離」は縁で 0、タイルの真ん中で 1 です。「セルの値」はタイルごとのランダムな数、「セルの中心」は真ん中の UV、「セルの UV」はタイルの中で 0 から 1 になります。",
   "Procedural.PixelDesc.Shape": "多角形か星を 1 つ、塗りつぶしか輪郭で描きます。「距離」はタイルと同じく縁で 0、真ん中で 1 で、外側は負の数です。多角形は平らな辺で立ち、星は先端が上を向きます。",
   "Procedural.PixelDesc.PolarUV": "中心のまわりの角度（真上から時計回りに、1 周で 0 から 1）と、中心からの距離を UV として出します。後ろの模様が、放射状の筋、輪、渦になります。横のくり返しを整数にすると、つなぎ目が合います。",
+  "Procedural.PixelDesc.ExposureCompensation": "色から、カメラの露出を打ち消します。不透明度は変わりません。0：焚き火のように、露出に従います。1：魔法の炎のように、どの露出でも同じ見え方になります。最後に、出力の前につなぎます。Unreal：ビューの露出。Unity：Color Adjustments の Post Exposure（URP）。Godot：カメラの露出がこのマテリアルにかからないので、何も変わりません。",
   "Procedural.TextureMemory": "グラフィックスメモリ：{0}。動くテクスチャやピンに線をつないだテクスチャでは、再生中のエフェクトごとに必要です。"
 }

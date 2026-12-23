@@ -25,7 +25,7 @@
 // Core/include/liberafx/engine/Procedural/LbPixelProgram.h; Core checks a program before any engine sees it.
 // Core runs this same text as C++ (Core/Source/Procedural/LbPixelShader.generated.inl, written by PixelShaderCpp.cmake), so
 // float literals have a digit on both sides of the point here.
-// Needs GpuShared/LiberaMath.lsl, Distortion/Distortion.lsl, PixelNoise.lsl and PixelTiles.lsl.
+// Needs GpuShared/LiberaMath.lsl, Distortion/Distortion.lsl, Exposure/Exposure.lsl, PixelNoise.lsl and PixelTiles.lsl.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 #endif
 StructuredBuffer<float4> _Rows;
@@ -42,6 +42,14 @@ uint _FirstLine;
 // The program's local time: the draw's, unless the including shader has one per instance (#300).
 #ifndef LIBERA_PIXEL_TIME
 #define LIBERA_PIXEL_TIME _LocalTime
+#endif
+// #284: the camera's exposure (LiberaFxExposure). A draw that is not in a camera's picture defines it as 1 before.
+#ifndef LIBERA_EXPOSURE
+#ifndef LIBERA_EXPOSURE_VALUE
+#define LIBERA_EXPOSURE_VALUE
+float _LiberaExposure;
+#endif
+#define LIBERA_EXPOSURE _LiberaExposure
 #endif
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
@@ -417,6 +425,19 @@ float2 LiberaDistortionOffset(float2 quadUv, float2 screenRight, float2 screenUp
         local = LiberaDistortionRing(quadUv, ringRadius, ringWidth);
     }
     return (right * local.x + up * local.y) * (strength * saturate(alpha));
+}
+#endif
+
+#ifndef LIBERA_IMPORT_EXPOSURE
+#define LIBERA_IMPORT_EXPOSURE
+// Light that does not depend on the camera's exposure (#284, docs/design/fluid-3d.md, "exposure compensation"): the one formula of every
+// exposure compensation in a material. light x a mix of 1 and 1 / exposure, by compensation: 0 follows the exposure, 1 looks the same
+// at every exposure. exposure is what the engine multiplies this view's light by; 0 or less is a view that has none, as 1.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+float3 LiberaExposureCompensation(float3 light, float exposure, float compensation)
+{
+    float cancel = exposure > 0.0 ? 1.0 / exposure : 1.0;
+    return light * (1.0 + (cancel - 1.0) * clamp(compensation, 0.0, 1.0));
 }
 #endif
 
@@ -940,6 +961,10 @@ float2 LiberaSpherePolar(float2 uv, float2 middle, float turn, float scale, bool
 #endif
 // How much of the UV one screen pixel covers.
 #define LIBERA_PIXEL_SIZE(uv) fwidth(uv)
+// What the engine multiplies this view's light by (#284). An engine's material defines it before; 1: no exposure.
+#ifndef LIBERA_EXPOSURE
+#define LIBERA_EXPOSURE 1.0
+#endif
 
 struct ParticleMaterialValues
 {
@@ -1376,6 +1401,7 @@ float4 PixelImage(uint op, uint variant, uint table, uint firstConstant, float4 
         v = variant == 2u ? float4(polar, 0.0, 1.0) : float4(polar, a.z, a.w);
         break;
     }
+    case 1057u: v = float4(LiberaExposureCompensation(a.xyz, LIBERA_EXPOSURE, b.x), a.w); break;
     default: break;
     }
     if (op == 1038u || op == 1048u)

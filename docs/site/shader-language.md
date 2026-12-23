@@ -121,7 +121,7 @@ Each profile (`"compute"`, `"material"`, `"raster"`) can specify:
   - `constants`: non-compute expression replacements for `LIBERA_CONST` and `LIBERA_TRANSFORM` matrices.
   - `imports`: backend-specific `.lsl` files spliced into the module.
 - `outputs.<id>`:
-  - `path`: output file path relative to the backend's `PluginRoot`. Godot outputs must end with `.h`.
+  - `path`: output file path relative to the backend's `PluginRoot`. Godot outputs must end with `.h`; a `material` may end with `.gdshaderinc` instead, and is then that include file, for a project's own shaders. It has no stand-ins for HLSL functions that GLSL lacks (`saturate`, `fmod`, `asuint`, `asint`, `asfloat`).
   - `guard`: optional `#ifndef <guard> / #define <guard> ... #endif` header guard.
   - `cppNamespace` / `cppSymbol`: required for Godot (`cppSymbol` defaults to `"source"` and generates `kLb<PascalCaseSymbol>`).
   - `shaderName`: required for Unity `raster` outputs (`Shader "<shaderName>"`).

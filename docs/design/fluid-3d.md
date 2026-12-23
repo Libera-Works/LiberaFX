@@ -110,7 +110,7 @@ Godot の Post Process は、Mobile のシーンカラーには書けないの�
 
 §5.2 のとおり、流体と、マテリアルを付けない GPU リボンは露出に従う。#284 の決まりでは、魔法のエフェクトは露出によらず見えるようにもできなければならない。マテリアルを付けない描画のために、カードに設定を置く。
 
-**設定**: 「露出の打ち消し」`exposureCompensation`、0〜1、最初の値 0。Fluid 3D、Fluid 2D の面、マテリアルなしの GPU リボンにある。0 は露出に従う（焚火）、1 はどの露出でも同じ明るさ（魔法の火）。マテリアルを付けた GPU リボンではマテリアルが決めるので、パッケージに書かない。GPU のトポロジーを描く Direct Ribbon Renderer（CPU のカード）には設定がなく、CPU の帯と同じく露出に従う。#284 のプロシージャルマテリアルのモジュール（まだない）も、同じ名前・範囲・最初の値にする。
+**設定**: 「露出の打ち消し」`exposureCompensation`、0〜1、最初の値 0。Fluid 3D、Fluid 2D の面、マテリアルなしの GPU リボンにある。0 は露出に従う（焚火）、1 はどの露出でも同じ明るさ（魔法の火）。マテリアルを付けた GPU リボンではマテリアルが決めるので、パッケージに書かない。GPU のトポロジーを描く Direct Ribbon Renderer（CPU のカード）には設定がなく、CPU の帯と同じく露出に従う。プロシージャルマテリアルのノード「露出の打ち消し」（#284）も、同じ名前・範囲・最初の値にする。
 
 **式**: 色に `lerp(1, 1 / 露出, 強さ)` を掛ける。アルファには掛けない。
 
@@ -118,7 +118,18 @@ Godot の Post Process は、Mobile のシーンカラーには書けないの�
 |---|---|---|
 | Unreal | §5.2 の倍率に掛ける。1 なら倍率は 1 になる | `LiberaCompensatedLight`（`LiberaGpuSceneColour.h`）。露出は Pre-Exposure で代用する。自動露出では 1 フレーム前の値 |
 | Godot | 値を受け取るだけ | これらの描画は Unlit のマテリアルと同じで、CameraAttributes の露出の倍率は 0 でも 1 でもかからない（実測: 倍率 0.25 で、発光するライティングありのマテリアルは 1/4、Unlit のマテリアルと流体はそのまま）。自動露出（Forward+ だけ）は全体にかかるが、値がエンジンの GPU バッファにしかなく、拡張の API から読めないので打ち消せない |
-| Unity | 値を受け取るだけ | URP には自動露出がない |
+| Unity | 値を受け取るだけ | URP には自動露出がない。Post Exposure はかかる |
+
+**マテリアルの側（#284）**: 式は `Core/Shared/Shaders/Exposure/Exposure.lsl` に 1 つだけ書く。プロシージャルマテリアルのノード（操作 1057）と、エンジンのマテリアル用の関数 `LiberaExposure(色, 強さ)` が同じものを使う。エンジンは露出の値を渡すだけで、値がないときは 1。Render Graph は露出を知らない。
+
+| エンジン | 露出の値 | プロシージャルマテリアル | エンジンのマテリアル用の関数 |
+|---|---|---|---|
+| Unreal | `ResolvedView.PreExposure`（ビューごと。自動露出では 1 フレーム前） | 効く | `MF_LiberaExposure`、`LiberaParams/Exposure.ush` |
+| Unity（URP） | カメラの Color Adjustments の Post Exposure を 2 のべき乗にして `_LiberaExposure` に入れる（`LiberaFxExposurePass`、カメラごと。ポストプロセスがオフなら 1） | 効く | `LiberaParams/Exposure.hlsl`、サブグラフ `Exposure` |
+| Unity（Built-in） | 1 | 何も変わらない | 同じ |
+| Godot | 組み込みの `EXPOSURE`（CameraAttributes の露出の倍率の逆数） | 何も変わらない。Unlit のマテリアルには倍率がかからない | `params/exposure.gdshaderinc`。ライティングありのマテリアルの EMISSION に使う。自動露出とトーンマッパーの露出は読めない |
+
+Unity の流体と、マテリアルなしの GPU リボンは、Post Exposure を打ち消さない（値を受け取るだけ）。
 
 **費用**: 描画は増えない（Unreal では定数 1 つの値が変わるだけ）。
 

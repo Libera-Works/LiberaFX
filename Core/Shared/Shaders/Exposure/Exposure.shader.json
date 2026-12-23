@@ -1,0 +1,23 @@
+{
+  // The exposure compensation for a project's own materials (#284). The Procedural Material's node runs the same
+  // Exposure.lsl. In Godot it is for EMISSION of a lit material: the camera's exposure does not reach an unshaded one.
+  "schemaVersion": 1,
+  "id": "exposure",
+  "version": 1,
+  "prefix": "LiberaExposure",
+  "source": "Exposure.lsl",
+  "profiles": {
+    "material": {
+      "backends": {
+        "unreal": { "after": "snippets/unreal-helper.ush" },
+        "unity": { "after": "snippets/unity-helper.hlsl" },
+        "godot": { "after": "snippets/godot-helper.gdshaderinc" }
+      },
+      "outputs": {
+        "unreal": { "path": "Shaders/Public/LiberaParams/Exposure.ush", "guard": "LIBERA_EXPOSURE_INCLUDED" },
+        "unity": { "path": "Runtime/LiberaParams/Exposure.hlsl", "guard": "LIBERA_EXPOSURE_INCLUDED" },
+        "godot": { "path": "shaders/params/exposure.gdshaderinc", "guard": "LIBERA_EXPOSURE_INCLUDED" }
+      }
+    }
+  }
+}

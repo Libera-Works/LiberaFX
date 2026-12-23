@@ -3,10 +3,14 @@
 // Core/include/liberafx/engine/Procedural/LbPixelProgram.h; Core checks a program before any engine sees it.
 // Core runs this same text as C++ (Core/Source/Procedural/LbPixelShader.generated.inl, written by PixelShaderCpp.cmake), so
 // float literals have a digit on both sides of the point here.
-// Needs GpuShared/LiberaMath.lsl, Distortion/Distortion.lsl, PixelNoise.lsl and PixelTiles.lsl.
+// Needs GpuShared/LiberaMath.lsl, Distortion/Distortion.lsl, Exposure/Exposure.lsl, PixelNoise.lsl and PixelTiles.lsl.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 LIBERA_DECLARATIONS
 LIBERA_INSERT(registers)
+// What the engine multiplies this view's light by (#284). An engine's material defines it before; 1: no exposure.
+#ifndef LIBERA_EXPOSURE
+#define LIBERA_EXPOSURE 1.0
+#endif
 
 struct ParticleMaterialValues
 {
@@ -434,6 +438,7 @@ float4 PixelImage(uint op, uint variant, uint table, uint firstConstant, float4 
         v = variant == 2u ? float4(polar, 0.0, 1.0) : float4(polar, a.z, a.w);
         break;
     }
+    case 1057u: v = float4(LiberaExposureCompensation(a.xyz, LIBERA_EXPOSURE, b.x), a.w); break;
     default: break;
     }
     if (op == 1038u || op == 1048u)

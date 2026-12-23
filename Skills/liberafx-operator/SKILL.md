@@ -409,7 +409,7 @@ active document as undoable edits and leaves existing nodes alone.
   current style list; `CpuFountain` is the simple starter.
   The `Reference*` styles (fire, smoke, sparks, explosion, hit impact, muzzle
   flash, magic circle, rain and snow, portal, trail, landing dust, water splash,
-  aura, beam, toon flame) use the Effect Graph only and
+  aura, beam, toon flame, magic fire) use the Effect Graph only and
   show how modules from other tools are built from nodes. For a user coming
   from Niagara, VFX Graph, Unity's Particle System or Godot, read
   `moving-from-niagara.md`, `moving-from-vfx-graph.md`,
@@ -1142,6 +1142,9 @@ and refreshes the graph context before the next shared message.
   parameters `softDistance`, `cameraFadeStart`, `cameraFadeLength` (metres,
   0 = off) on the CPU / Direct / GPU Sprite Renderer (#219); with a Material
   connected the compiler refuses them.
+- **Light that ignores the exposure** (#284): `ImageExposureCompensation` in a Procedural Material, last before the output, with
+  `exposureCompensation` 0 (follows the camera's exposure, default) to 1 (looks the same at every exposure). It changes the
+  picture in Unreal and Unity URP (Post Exposure), not in Godot. Sample: `ReferenceMagicFire`.
 - **Post Process Screen** (`PostProcessScreen`, #112) changes the whole screen
   while the effect plays. Put it at the top of the Effect Graph only (not in
   groups, particles or spawned groups; at most 16). Its Float inputs are

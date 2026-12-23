@@ -50,6 +50,7 @@ internal static class ProceduralResourceTests
             ProceduralResourceSchema.IsMaterialOnly(45), "Sprite Flipbook samples a texture slot; all three are material only.");
         SceneFades();
         LodFade();
+        ExposureCompensation();
     }
     // #285: LOD Fade is a material-only source (quality-lod.md 8.2.9).
     private static void LodFade()
@@ -61,6 +62,31 @@ internal static class ProceduralResourceTests
         ProceduralResourceSchema.Validate(recipe, "ProceduralMaterial");
         try { ProceduralResourceSchema.Validate(recipe, "ProceduralTexture"); throw new Exception("A texture accepted LOD Fade."); }
         catch (InvalidDataException) { }
+    }
+    // #284: material-only (an image has no camera), off by default, 0 to 1, and one step of the program.
+    private static void ExposureCompensation()
+    {
+        var kind = ProceduralResourceSchema.ExposureCompensationKind;
+        var plain = ProceduralResourceSchema.CreatePixel(kind, 1);
+        Require(ProceduralResourceSchema.PixelNames[(int)kind] == "ExposureCompensation" && ProceduralResourceSchema.IsMaterialOnly(kind) &&
+            ProceduralResourceSchema.PixelInputCount(kind) == 1 && plain.Values[0] == 0, "Exposure Compensation is material only and off by default.");
+        ProceduralRecipe With(float strength)
+        {
+            var values = new float[12];
+            values[0] = strength;
+            return new() { Operations = [ProceduralResourceSchema.CreatePixel(33, 0), plain with { Values = values }], OutputRegister = 2 };
+        }
+        void Refused(ProceduralRecipe recipe, string resource)
+        {
+            try { ProceduralResourceSchema.Validate(recipe, resource); }
+            catch (InvalidDataException) { return; }
+            throw new Exception($"{resource} accepted Exposure Compensation {recipe.Operations[1].Values[0]}.");
+        }
+        ProceduralResourceSchema.Validate(With(0), "ProceduralMaterial");
+        ProceduralResourceSchema.Validate(With(1), "ProceduralMaterial");
+        Refused(With(1), "ProceduralTexture");
+        Refused(With(-.1f), "ProceduralMaterial");
+        Refused(With(1.1f), "ProceduralMaterial");
     }
     // Soft particles (#169): Depth Fade / Camera Fade are material-only, default on when added, and bounded.
     private static void SceneFades()

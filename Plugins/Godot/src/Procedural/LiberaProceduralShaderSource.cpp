@@ -29,7 +29,7 @@ layout(local_size_x=8,local_size_y=8,local_size_z=1) in;
 // Core/include/liberafx/engine/Procedural/LbPixelProgram.h; Core checks a program before any engine sees it.
 // Core runs this same text as C++ (Core/Source/Procedural/LbPixelShader.generated.inl, written by PixelShaderCpp.cmake), so
 // float literals have a digit on both sides of the point here.
-// Needs GpuShared/LiberaMath.lsl, Distortion/Distortion.lsl, PixelNoise.lsl and PixelTiles.lsl.
+// Needs GpuShared/LiberaMath.lsl, Distortion/Distortion.lsl, Exposure/Exposure.lsl, PixelNoise.lsl and PixelTiles.lsl.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 #endif
 layout(set=0,binding=0,std430) readonly buffer RowsBlock { vec4 _Rows[]; };
@@ -274,9 +274,9 @@ float LiberaMathSin(float x)
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelSin(reduced.x);
     if (q == 1u) return LiberaMathKernelCos(reduced.x);
-    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    return -LiberaMathKernelCos(reduced.x);
+R"LFX(    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
+    return -LiberaMathKernelCos(reduced.x);
 }
 float LiberaMathCos(float x)
 {
@@ -475,6 +475,19 @@ vec2 LiberaDistortionOffset(vec2 quadUv, vec2 screenRight, vec2 screenUp, vec2 n
 }
 #endif
 
+#ifndef LIBERA_IMPORT_EXPOSURE
+#define LIBERA_IMPORT_EXPOSURE
+// Light that does not depend on the camera's exposure (#284, docs/design/fluid-3d.md, "exposure compensation"): the one formula of every
+// exposure compensation in a material. light x a mix of 1 and 1 / exposure, by compensation: 0 follows the exposure, 1 looks the same
+// at every exposure. exposure is what the engine multiplies this view's light by; 0 or less is a view that has none, as 1.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+vec3 LiberaExposureCompensation(vec3 light, float exposure, float compensation)
+{
+    float cancel = exposure > 0.0 ? 1.0 / exposure : 1.0;
+    return light * (1.0 + (cancel - 1.0) * clamp(compensation, 0.0, 1.0));
+}
+#endif
+
 #ifndef LIBERA_IMPORT_PIXELNOISE
 #define LIBERA_IMPORT_PIXELNOISE
 
@@ -509,7 +522,8 @@ float LiberaNoiseWhite(vec2 p, vec2 period, uint seed) { return LiberaNoiseUnit(
 float LiberaNoiseValue(vec2 p, vec2 period, uint seed)
 {
     vec2 cell = floor(p);
-    vec2 t = LiberaNoiseFade(p - cell);
+)LFX"
+R"LFX(    vec2 t = LiberaNoiseFade(p - cell);
     float a = LiberaNoiseUnit(LiberaNoiseHash(cell, period, seed));
     float b = LiberaNoiseUnit(LiberaNoiseHash(cell + vec2(1.0, 0.0), period, seed));
     float c = LiberaNoiseUnit(LiberaNoiseHash(cell + vec2(0.0, 1.0), period, seed));
@@ -525,8 +539,7 @@ float LiberaNoisePerlin(vec2 p, vec2 period, uint seed)
     vec2 t = LiberaNoiseFade(f);
     float a = LiberaNoiseGradient(LiberaNoiseHash(cell, period, seed), f);
     float b = LiberaNoiseGradient(LiberaNoiseHash(cell + vec2(1.0, 0.0), period, seed), f - vec2(1.0, 0.0));
-)LFX"
-R"LFX(    float c = LiberaNoiseGradient(LiberaNoiseHash(cell + vec2(0.0, 1.0), period, seed), f - vec2(0.0, 1.0));
+    float c = LiberaNoiseGradient(LiberaNoiseHash(cell + vec2(0.0, 1.0), period, seed), f - vec2(0.0, 1.0));
     float d = LiberaNoiseGradient(LiberaNoiseHash(cell + vec2(1.0, 1.0), period, seed), f - vec2(1.0, 1.0));
     return mix(mix(a, b, t.x), mix(c, d, t.x), t.y) * 1.41421356;
 }
@@ -781,7 +794,8 @@ vec4 LiberaTiles(vec2 uv, uint kind, vec2 repeat, uint seed, float shift, bool t
         // The place that is equally far from all three edges.
         float above = LiberaTileRadius(kind, repeat) * repeat.y;
         middle = vec2(column + moved + (down ? 1.0 : 0.5), row + (down ? 1.0 - above : above));
-        cell = vec2(column * 2.0 + (down ? 1.0 : 0.0), row);
+)LFX"
+R"LFX(        cell = vec2(column * 2.0 + (down ? 1.0 : 0.0), row);
     }
     else if (kind == 3u)
     {
@@ -800,8 +814,7 @@ vec4 LiberaTiles(vec2 uv, uint kind, vec2 repeat, uint seed, float shift, bool t
         float lowMoved = LiberaTileShift(low, 0.5);
         float highMoved = 0.5 - lowMoved;
         vec2 lower = vec2(floor(p.x - lowMoved + 0.5) + lowMoved, low);
-)LFX"
-R"LFX(        vec2 upper = vec2(floor(p.x - highMoved + 0.5) + highMoved, low + 1.0);
+        vec2 upper = vec2(floor(p.x - highMoved + 0.5) + highMoved, low + 1.0);
         vec2 toLower = p - lower;
         vec2 toUpper = p - upper;
         bool first = toLower.x * toLower.x + toLower.y * toLower.y * 0.75 <= toUpper.x * toUpper.x + toUpper.y * toUpper.y * 0.75;
@@ -990,6 +1003,10 @@ vec2 LiberaSpherePolar(vec2 uv, vec2 middle, float turn, float scale, bool asPla
 // A bake has one kernel in each engine, so it holds the large set of registers (LbPixelProgram.h).
 #define LIBERA_PIXEL_ARRAY 128
 #define LIBERA_PIXEL_SIZE(uv) (vec2(1.0,1.0)/float(pc.Resolution))
+// What the engine multiplies this view's light by (#284). An engine's material defines it before; 1: no exposure.
+#ifndef LIBERA_EXPOSURE
+#define LIBERA_EXPOSURE 1.0
+#endif
 
 struct ParticleMaterialValues
 {
@@ -1151,7 +1168,8 @@ vec4 PixelMaths(uint op, vec4 a, vec4 b, vec4 c, vec4 d)
     if (op == 1003u) return PixelLimit(PixelLimit(a * b) * c) * d;
     if (op == 1004u) return PixelLimit(PixelLimit(a + b) + c) + d;
     if (op == 1005u) return max(max(a, b), max(c, d));
-    vec4 r = vec4(0.0, 0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    vec4 r = vec4(0.0, 0.0, 0.0, 0.0);
     for (uint lane = 0u; lane < 4u; ++lane)
     {
         float value = PixelScalar(op, PixelLane(a, lane), PixelLane(b, lane), PixelLane(c, lane));
@@ -1428,6 +1446,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
         v = variant == 2u ? vec4(polar, 0.0, 1.0) : vec4(polar, a.z, a.w);
         break;
     }
+    case 1057u: v = vec4(LiberaExposureCompensation(a.xyz, LIBERA_EXPOSURE, b.x), a.w); break;
     default: break;
     }
     if (op == 1038u || op == 1048u)
@@ -1438,7 +1457,8 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     }
     return v;
 }
-// ---- The registers, in one of two forms. LIBERA_PIXEL_ARRAY (the `registers` snippet of a profile) is the size of an array, or
+)LFX"
+R"LFX(// ---- The registers, in one of two forms. LIBERA_PIXEL_ARRAY (the `registers` snippet of a profile) is the size of an array, or
 // 0 for eight variables, which every graphics card reads faster. These three macros are all that differs: an operation never
 // sees them. A material has the variables, and Core refuses a material that needs more (kPixelRegisters in LbPixelProgram.h).
 #if LIBERA_PIXEL_ARRAY > 0

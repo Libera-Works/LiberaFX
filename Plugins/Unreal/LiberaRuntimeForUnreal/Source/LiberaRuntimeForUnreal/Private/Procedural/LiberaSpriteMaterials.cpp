@@ -399,6 +399,55 @@ UMaterialFunction* LodFadeFunction(FString& error)
     return function;
 }
 
+UMaterialFunction* ExposureFunction(FString& error)
+{
+    static TStrongObjectPtr<UMaterialFunction> cached;
+    if (cached.IsValid()) return cached.Get();
+    const auto name = FString(TEXT("MF_LiberaExposure"));
+    auto* function = LoadShipped<UMaterialFunction>(name);
+#if WITH_EDITOR
+    if (!function)
+    {
+        UPackage* package = nullptr;
+        function = NewFunction(name, package,
+            TEXT("LIBERA FX exposure compensation, for Emissive Color: Light with the view's exposure taken out. Compensation 0: it ")
+            TEXT("follows the exposure, 1: it looks the same at every exposure."));
+        auto graph = FGraph{function, nullptr, function};
+        auto* custom = graph.Add<UMaterialExpressionCustom>();
+        custom->Inputs.Reset();
+        custom->OutputType = CMOT_Float3;
+        custom->Description = TEXT("LiberaExposure");
+        custom->IncludeFilePaths.Add(TEXT("/LiberaGpu/Public/LiberaParams/Exposure.ush"));
+        custom->Code = TEXT("return LiberaExposure(Light, Compensation);");
+        const auto input = [&](const TCHAR* inputName, EFunctionInputType type, const FVector4f& preview, int32 order)
+        {
+            auto* value = graph.Add<UMaterialExpressionFunctionInput>();
+            value->InputName = inputName;
+            value->InputType = type;
+            value->PreviewValue = preview;
+            value->bUsePreviewValueAsDefault = true;
+            value->SortPriority = order;
+            value->ConditionallyGenerateId(true);
+            auto entry = FCustomInput{};
+            entry.InputName = FName(inputName);
+            entry.Input.Connect(0, value);
+            custom->Inputs.Add(entry);
+        };
+        input(TEXT("Light"), FunctionInput_Vector3, FVector4f(1, 1, 1, 1), 0);
+        input(TEXT("Compensation"), FunctionInput_Scalar, FVector4f(1, 1, 1, 1), 1);
+        graph.Output(TEXT("Light"), custom, 0);
+        function = Finish(function, package, error);
+    }
+#endif
+    if (!function)
+    {
+        if (error.IsEmpty()) error = TEXT("The shipped material function was not cooked: MF_LiberaExposure");
+        return nullptr;
+    }
+    cached.Reset(function);
+    return function;
+}
+
 UMaterialInterface* Default(bool additive, FString& error)
 {
     static TStrongObjectPtr<UMaterialInterface> cached[2];

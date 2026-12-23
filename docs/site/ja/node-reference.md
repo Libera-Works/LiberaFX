@@ -5425,6 +5425,17 @@ title: 標準ノード図鑑
   - 幅 `width` (`float`): `0.25`
   - 強度 `strength` (`float`): `0.03`
 
+<span id="node-imageexposurecompensation"></span>
+#### 露出の打ち消し
+
+`ImageExposureCompensation` — 色から、カメラの露出を打ち消します。不透明度は変わりません。0：焚き火のように、露出に従います。1：魔法の炎のように、どの露出でも同じ見え方になります。最後に、出力の前につなぎます。Unreal：ビューの露出。Unity：Color Adjustments の Post Exposure（URP）。Godot：カメラの露出がこのマテリアルにかからないので、何も変わりません。
+
+- **入力:** 入力 A `a`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
+- **使える場所:** Procedural Material
+- **設定と既定値:**
+  - 露出の打ち消し（0〜1） `exposureCompensation` (`float`): `0`
+
 <span id="node-imageflipbookuv"></span>
 #### フリップブック UV
 

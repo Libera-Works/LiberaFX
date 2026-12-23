@@ -91,6 +91,7 @@ enum class PixelOperation : std::uint32_t
     Edge,               // a the result of Tiles or Shape, b as Tiles, c (width, softness); variant 0 to 3 the lines of these tiles,
                         // 4 the outline of a shape, 5 a filled shape
     PolarUv,            // a UV, b (centre u, v, scale, degrees): (part of a whole turn, distance times scale)
+    ExposureCompensation, // material only: a light and alpha, b.x (0 follows the view's exposure, 1 cancels it) (#284)
     End                 // not an operation: the first free number
 };
 

@@ -393,7 +393,7 @@ So #348 adds operation numbers and code, and no change of the form.
 
 ### As built (#348)
 
-- **Shader and CPU:** `PixelTiles.lsl` has the four operations Tiles, Shape, Edge and Polar UV (1053 to 1056). Pixel Size (above) is not an
+- **Shader and CPU:** `PixelTiles.lsl` has the four operations Tiles, Shape, Edge and Polar UV (1053 to 1056; 1057 is Exposure Compensation, fluid-3d.md §5.3). Pixel Size (above) is not an
   operation of the nodes: Edge reads the size of a pixel itself.
 - **Distance has one meaning:** 0 at the edge and 1 in the middle, for every tile and shape, measured in the picture. Outside a shape it is negative.
   The middle of a triangle is the place equally far from its three sides.

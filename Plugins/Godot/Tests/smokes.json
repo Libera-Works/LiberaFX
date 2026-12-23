@@ -467,6 +467,10 @@
         {
           "from": "samples/ReferenceToonFlame.lfxp",
           "to": "ReferenceToonFlame.lfxp"
+        },
+        {
+          "from": "samples/ReferenceMagicFire.lfxp",
+          "to": "ReferenceMagicFire.lfxp"
         }
       ],
       "repoFiles": [],
@@ -1491,6 +1495,30 @@
       "args": [],
       "timeoutSeconds": 180,
       "$comment": "#146/#185 quality and LOD per view: quality-lod.lfxp seen by SubViewport cameras at 5 m and 30 m; at High the near camera shows red, green, blue and the far one red, green; at Low both only red; each camera keeps one reserved LOD layer. #236: at Low green and blue are off (quality/LOD) and build nothing; #231 (RenderingDevice renderers): quality-stop-gpu.lfxp has no GPU particle alive on Low and resumes empty. #249/#285 quality-lod-fade.lfxp and quality-lod-fade-gpu.lfxp (RenderingDevice renderers), a CPU and a GPU sprite whose Procedural Material reads LOD Fade: one camera moves out and fades the sprite out (yellow) while the other still shows it (red). #254/#258 quality-lod-skip-*-trail.lfxp: a Trail ribbon no camera draws is off and builds nothing, and the first frame back shows the whole trail.",
+      "testHooks": true
+    },
+    "exposure_smoke": {
+      "$comment": "#284: exposure.gdshaderinc takes the exposure of a camera's CameraAttributes out of a lit material's EMISSION; a Procedural Material has the same colour in two views of different exposure, because Godot applies none to an unshaded material.",
+      "files": [
+        {
+          "from": "draw-order/exposure-follows.lfxp",
+          "to": "exposure-follows.lfxp"
+        },
+        {
+          "from": "draw-order/exposure-free.lfxp",
+          "to": "exposure-free.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus",
+        "mobile",
+        "gl_compatibility"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
       "testHooks": true
     },
     "instance_lod_smoke": {

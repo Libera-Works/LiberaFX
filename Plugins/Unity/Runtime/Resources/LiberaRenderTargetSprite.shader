@@ -70,6 +70,8 @@ uint _LiberaSpriteSorted;
 StructuredBuffer<float4> _LiberaSpriteMaterial;
 #include "LiberaParticleCustom.hlsl"
 #endif
+// A slot of ours holds light without an exposure (#284).
+#define LIBERA_EXPOSURE 1.0
 #include "LiberaPixelProgram.hlsl"
 
 float4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)

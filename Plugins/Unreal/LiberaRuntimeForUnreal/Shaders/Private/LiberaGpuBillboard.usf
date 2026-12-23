@@ -3,6 +3,7 @@
 #define LIBERA_GPU_SELECTED 0
 #endif
 #define LIBERA_GPU_PARTICLE_CUSTOM 1
+#define LIBERA_EXPOSURE 1.0 // drawn over the finished picture
 #include "/LiberaGpu/Private/LiberaPixelMaterial.ush"
 
 #include "/LiberaGpu/Private/LiberaGpuLayout.generated.ush"

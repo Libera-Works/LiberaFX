@@ -302,6 +302,27 @@ shows the whole texture; play the effect in an engine to see the animation.
 The grid **Flipbook UV** operation is separate: it steps a uniform grid from a
 phase you connect and does not read the renderer.
 
+## Exposure compensation {#exposure-compensation}
+
+A camera's exposure makes everything in the scene darker or brighter. That is right for a campfire. Magic fire should
+often look the same in a cave and in the sun. Put **Exposure Compensation** last in the Procedural Material, before the output:
+
+* **0** (default): the colour follows the exposure.
+* **1**: the colour looks the same at every exposure. Values in between mix the two. The opacity never changes.
+
+The sample **ReferenceMagicFire** shows a campfire (0) beside a magic fire (1). What is taken out depends on the engine:
+
+| Engine | Procedural Material | Your own material |
+| --- | --- | --- |
+| Unreal | the exposure of the view, manual or automatic. With automatic exposure it is the value of the frame before, so a sudden change shows for a moment | the material function **MF_LiberaExposure**, into Emissive Color. In a Custom node: include `/LiberaGpu/Public/LiberaParams/Exposure.ush` |
+| Unity, URP | **Post Exposure** of Color Adjustments, if the camera has post-processing on. Use HDR: without it a colour above 1 is cut off | the Shader Graph sub graph **Exposure**, or `LiberaParams/Exposure.hlsl` |
+| Unity, built-in | nothing: there is no exposure | the same files, without an effect |
+| Godot | nothing: the camera's exposure multiplier does not reach these unlit materials, so they already look the same | `res://addons/liberafx/shaders/params/exposure.gdshaderinc`, for the `EMISSION` of a lit material |
+
+The code function is `LiberaExposure(light, compensation)` in every engine. Each view uses its own exposure, also in split screen.
+Tone mapping and bloom come afterwards and are not taken out. In Godot this is also true of auto exposure (Forward+) and of
+the exposure of the tone mapper: no material can read them.
+
 ## Blending: Alpha, Additive, Opaque, Masked {#blending}
 
 The material alone decides how it is drawn, on every renderer and in every engine:

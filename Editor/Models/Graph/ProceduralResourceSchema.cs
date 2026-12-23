@@ -149,7 +149,9 @@ public static class ProceduralResourceSchema
         // 51-55: docs/design/procedural-textures-2.md. Only the row form of picture programs has them (PixelProgramCompiler).
         "Displace", "Noise", "CurlNoise", "Curve", "ScrollUV",
         // 56-58: tiles and shapes (#348), section 5 of the same design.
-        "Tiles", "Shape", "PolarUV"];
+        "Tiles", "Shape", "PolarUV",
+        // 59: light x lerp(1, 1 / the view's exposure, value) (#284). Unchanged where a view has no exposure (CPU preview, render targets).
+        "ExposureCompensation"];
     public const uint OutputChannelsKind = 46;
     public const uint DistortionRingKind = 47;
     public const uint DepthFadeKind = 48;
@@ -164,6 +166,7 @@ public static class ProceduralResourceSchema
     public const uint TilesKind = 56;
     public const uint ShapeKind = 57;
     public const uint PolarUvKind = 58;
+    public const uint ExposureCompensationKind = 59;
 
     /// <summary>The choices of a kind that has a list: the node's parameter and its values, in the order of <see cref="ProceduralPixelOperation.Mode"/>.</summary>
     public static (string Parameter, string[] Names)? PixelMode(uint kind) => kind switch
@@ -187,7 +190,7 @@ public static class ProceduralResourceSchema
     /// <summary>The numbers of the noises from before the Noise card.</summary>
     public static bool IsRetired(uint kind) => kind is >= 9 and <= 15;
     /// <summary>Pixel operations that read particle or sprite data: Procedural Material only.</summary>
-    public static bool IsMaterialOnly(uint kind) => kind is 30 or >= 33 and <= 39 or >= 43 and <= 45 or DepthFadeKind or CameraFadeKind or LodFadeKind;
+    public static bool IsMaterialOnly(uint kind) => kind is 30 or >= 33 and <= 39 or >= 43 and <= 45 or DepthFadeKind or CameraFadeKind or LodFadeKind or ExposureCompensationKind;
     /// <summary>Pixel operations that sample one of the material's texture slots (values[0]).</summary>
     public static bool SamplesTexture(uint kind) => kind is 30 or 43;
     public static bool IsPixelSource(uint kind) => kind is 0 or 1 or 2 or >= 33 and <= 38 or 45 or OutputChannelsKind or LodFadeKind;
@@ -465,6 +468,7 @@ public static class ProceduralResourceSchema
                     op.Values.Take(4).Any(v => v != -1 && (v < 0 || v != MathF.Floor(v) || !PixelSource.IsValid((uint)v, r.Operations, i))) ||
                     op.Values.Skip(4).Take(4).Any(v => v is < 0 or > 3 || v != MathF.Floor(v))) ||
                 op.Kind == DistortionRingKind && (op.Values[0] is < 0 or > 2 || op.Values[1] is <= 0 or > 2) ||
+                op.Kind == ExposureCompensationKind && op.Values[0] is not (>= 0 and <= 1) ||
                 op.Kind == DepthFadeKind && op.Values[0] is not (> 0 and <= 100) ||
                 op.Kind == CameraFadeKind && (op.Values[0] is not (>= 0 and <= 10000) || op.Values[1] is not (> 0 and <= 10000)))
             {
@@ -533,7 +537,7 @@ public static class ProceduralResourceSchema
             (int)ScrollUvKind => ["TurnsU", "TurnsV", "Seconds"],
             (int)TilesKind => ["ScaleU", "ScaleV", "RowShift", "TileRows", "LineWidth", "Softness"],
             (int)ShapeKind => ["CenterU", "CenterV", "Size", "Angle", "Corners", "Dent", "Roundness", null, "Softness", "LineWidth"],
-            (int)PolarUvKind => ["CenterU", "CenterV", "Scale", "Angle"], _ => []
+            (int)PolarUvKind => ["CenterU", "CenterV", "Scale", "Angle"], (int)ExposureCompensationKind => ["ExposureCompensation"], _ => []
         };
         return index < names.Length ? names[index] : null;
     }

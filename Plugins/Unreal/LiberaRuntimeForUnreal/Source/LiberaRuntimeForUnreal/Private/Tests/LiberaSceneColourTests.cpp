@@ -15,12 +15,18 @@
 #include "LiberaTestCapture.h"
 #include "LiberaTestFrame.h"
 #include "LiberaTestSkip.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialExpressionConstant.h"
+#include "Materials/MaterialExpressionConstant3Vector.h"
+#include "Materials/MaterialExpressionMaterialFunctionCall.h"
+#include "Materials/MaterialFunction.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
+#include "Procedural/LiberaSpriteMaterials.h"
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
 #include "TextureResource.h"
@@ -29,7 +35,8 @@
 // Fluid 2D surface and the GPU ribbon with the built-in look, through real scene captures.
 //  - Exposure: two stops less exposure make them a quarter as bright, as everything an engine material draws. The CPU ribbon
 //    (the same package, drawn by the engine's material) is the measure. With an exposure compensation of 1 (§5.3) they stay
-//    as bright.
+//    as bright. So does a Procedural Material that ends in Exposure Compensation 1, and an engine material that calls the
+//    material function MF_LiberaExposure (#284).
 //  - Orthographic: an orthographic capture shows what a perspective one very far away shows.
 // With -LiberaSceneColourPictures it also saves each effect in front of a dim, a normal and a bright wall under auto exposure.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaSceneColourTest, "Libera.Runtime.SceneColour",
@@ -62,6 +69,9 @@ double Light(const TArray<FFloat16Color>& pixels)
 bool FLiberaSceneColourTest::RunTest(const FString&)
 {
     using namespace LiberaSceneColourTest;
+    auto error = FString{};
+    auto* function = LiberaSpriteMaterials::ExposureFunction(error);
+    if (!TestNotNull(*(TEXT("MF_LiberaExposure: ") + error), function)) return false;
     if (GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5) return LiberaTestSkip::Skip(*this, TEXT("rhi:real"), TEXT("The scene captures need a GPU."));
     auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
         .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
@@ -187,6 +197,25 @@ bool FLiberaSceneColourTest::RunTest(const FString&)
         {TEXT("LiberaFluid3DSamples="), TEXT("Fluid3DSmokeCompensated"), 66, FVector(50, 50, 50), 160, FVector(.75, .5, -.4), false, true},
         // The bundled 2D smoke.
         {TEXT("LiberaFluid3DSamples="), TEXT("FluidSmoke"), 66, FVector(0, 0, 0), 140, FVector(0, 1, 0), false, true},
+        // #284 a Procedural Material that ends in Exposure Compensation 0 and 1.
+        {TEXT("LiberaDrawOrderFixtures="), TEXT("exposure-follows"), 3, FVector(0, 0, 0), 150, FVector(1, 0, 0), false},
+        {TEXT("LiberaDrawOrderFixtures="), TEXT("exposure-free"), 3, FVector(0, 0, 0), 150, FVector(1, 0, 0), false, true},
+    };
+    // Two stops apart, dark enough that nothing is cut at white.
+    const auto measure = [&](const FString& name, bool compensated)
+    {
+        expose(AEM_Manual, -2);
+        const auto normal = Light(shoot(name + TEXT("-exposure-minus-2"), 4));
+        expose(AEM_Manual, -4);
+        const auto dark = Light(shoot(name + TEXT("-exposure-minus-4"), 4));
+        const auto ratio = normal / FMath::Max(dark, 1.e-9);
+        AddInfo(FString::Printf(TEXT("%s: light %.5f, two stops less exposure %.5f, ratio %.2f"), *name, normal, dark, ratio));
+        TestTrue(*FString::Printf(TEXT("%s is in the picture"), *name), normal > 1.e-3);
+        if (compensated)
+            TestTrue(*FString::Printf(TEXT("%s is as bright at both exposures (%.3f)"), *name, ratio), FMath::IsNearlyEqual(ratio, 1.0, 0.03));
+        else
+            TestTrue(*FString::Printf(TEXT("%s follows the exposure: two stops are 4 times the light, not %.2f"), *name, ratio),
+                FMath::IsNearlyEqual(ratio, 4.0, 0.2));
     };
     for (const auto& effect : effects)
     {
@@ -218,19 +247,7 @@ bool FLiberaSceneColourTest::RunTest(const FString&)
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 30);
             LiberaTestFrame::EndAndWaitForGpu();
         }
-        expose(AEM_Manual, -2);
-        // Dark enough that nothing is cut at white.
-        const auto normal = shoot(FString(effect.File) + TEXT("-exposure-minus-2"), 4);
-        expose(AEM_Manual, -4);
-        const auto dark = shoot(FString(effect.File) + TEXT("-exposure-minus-4"), 4);
-        const auto ratio = Light(normal) / FMath::Max(Light(dark), 1.e-9);
-        AddInfo(FString::Printf(TEXT("%s: light %.5f, two stops less exposure %.5f, ratio %.2f"), effect.File, Light(normal), Light(dark), ratio));
-        TestTrue(*FString::Printf(TEXT("%s is in the picture"), effect.File), Light(normal) > 1.e-3);
-        if (effect.bCompensated)
-            TestTrue(*FString::Printf(TEXT("%s is as bright at both exposures (%.3f)"), effect.File, ratio), FMath::IsNearlyEqual(ratio, 1.0, 0.03));
-        else
-            TestTrue(*FString::Printf(TEXT("%s follows the exposure: two stops are 4 times the light, not %.2f"), effect.File, ratio),
-                FMath::IsNearlyEqual(ratio, 4.0, 0.2));
+        measure(effect.File, effect.bCompensated);
         if (effect.bOrthographic)
         {
             expose(AEM_Manual, 0);
@@ -278,6 +295,42 @@ bool FLiberaSceneColourTest::RunTest(const FString&)
         component->Stop();
         actor->Destroy();
     }
+#if WITH_EDITOR
+    const auto wall = FEffect{TEXT(""), TEXT("engine-material"), 0, FVector::ZeroVector, 150, FVector(1, 0, 0), false};
+    look(wall, false, wall.Width * 2);
+    for (const auto compensation : {0.f, 1.f})
+    {
+        auto* material = NewObject<UMaterial>(GetTransientPackage());
+        material->SetShadingModel(MSM_Unlit);
+        const auto add = [&](UMaterialExpression* expression)
+        {
+            expression->Material = material;
+            material->GetExpressionCollection().AddExpression(expression);
+        };
+        auto* light = NewObject<UMaterialExpressionConstant3Vector>(material);
+        light->Constant = FLinearColor(.2f, .1f, .05f);
+        add(light);
+        auto* strength = NewObject<UMaterialExpressionConstant>(material);
+        strength->R = compensation;
+        add(strength);
+        auto* call = NewObject<UMaterialExpressionMaterialFunctionCall>(material);
+        add(call);
+        TestTrue(TEXT("The function is called"), call->SetMaterialFunction(function));
+        if (!TestEqual(TEXT("Light and Compensation"), call->FunctionInputs.Num(), 2)) return false;
+        call->FunctionInputs[0].Input.Connect(0, light);
+        call->FunctionInputs[1].Input.Connect(0, strength);
+        material->GetEditorOnlyData()->EmissiveColor.Connect(0, call);
+        material->PostEditChange();
+        auto* actor = world->SpawnActor<AActor>();
+        auto* cube = NewObject<UStaticMeshComponent>(actor);
+        actor->SetRootComponent(cube);
+        cube->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+        cube->SetMaterial(0, material);
+        cube->RegisterComponent();
+        measure(compensation > 0 ? TEXT("engine-material-compensated") : TEXT("engine-material"), compensation > 0);
+        actor->Destroy();
+    }
+#endif
     return !HasAnyErrors();
 }
 #endif

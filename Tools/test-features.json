@@ -4561,6 +4561,10 @@
       "paths": [
         "Core/include/liberafx/renderer/Procedural.h",
         "Core/tests/cmake/procedural-resources.cmake",
+        "Core/Shared/Shaders/Exposure/**", "Plugins/Unity/Runtime/LiberaParams/Exposure.*", "Plugins/Unity/Runtime/Universal/LiberaFxExposurePass.cs",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Public/LiberaParams/Exposure.ush", "Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/MF_LiberaExposure.uasset",
+        "Plugins/Godot/shaders/params/exposure.gdshaderinc", "Plugins/Godot/Tests/exposure_smoke.gd", "Tests/DrawOrderTests.Exposure.cs",
+        "Plugins/Unity/Editor/Tests/Renderer/LiberaExposureVerification.cs", "Plugins/Unity/Editor/Tests/Renderer/LiberaFxExposureVerification.shader",
         "Plugins/Unity/Runtime/Renderer/LiberaFxSoftParticles.cs", "Plugins/Unity/Runtime/Resources/LiberaSceneView.hlsl", "Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_Procedural_*",
         "Plugins/Unity/Editor/Tests/Procedural/LiberaProceduralVerification.cs.meta",
         "Editor/Models/Graph/ProceduralResourceSchema.cs",
@@ -4642,9 +4646,9 @@
       "tests": {
         "dotnet": ["--procedural-resources", "--procedural-local-preview", "--picture-node-controls", "--picture-nodes", "--noise-card", "--tile-card", "--procedural-program-bytes", "--pixel-programs", "--procedural-graphs"],
         "ctest": ["liberafx_procedural_tests", "liberafx_pixel_noise_tests", "liberafx_pixel_tile_tests", "liberafx_pixel_program_packet_tests", "liberafx_pixel_program_operation_tests", "liberafx_pixel_shader_current", "liberafx_draw_description_tests", "liberafx_interop_adapters_tests"],
-        "unreal": ["Libera.Runtime.Procedural.RealRhi"],
-        "godot": ["procedural_resources_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaProceduralVerification.Run"]
+        "unreal": ["Libera.Runtime.Procedural.RealRhi", "Libera.Runtime.SceneColour"],
+        "godot": ["procedural_resources_smoke", "exposure_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaProceduralVerification.Run", "LiberaFx.Unity.Editor.LiberaExposureVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--procedural-resources"],
@@ -6031,7 +6035,7 @@
       "id": "reference-effects",
       "title": "Reference Effects",
       "group": "authoring",
-      "summary": "The everyday effects of other engines built with the Effect Graph only (#163): fire, smoke, sparks, explosion, hit, muzzle flash, magic circle, rain and snow, portal, trail, landing dust, splash, aura and beam, played in the three engines.",
+      "summary": "The everyday effects of other engines built with the Effect Graph only (#163): fire, smoke, sparks, explosion, hit, muzzle flash, magic circle, rain and snow, portal, trail, landing dust, splash, aura, beam and magic fire, played in the three engines.",
       "paths": [
         "Editor/Services/Samples/ParticleSamples.Reference.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaReferenceEffectsTests.cpp",

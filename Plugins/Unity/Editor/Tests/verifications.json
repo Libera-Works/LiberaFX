@@ -1427,6 +1427,15 @@
       "timeoutSeconds": 600,
       "$comment": "#307 split screen in play mode: CPU sprites of several effects stay one batch per camera (GPU chains counted per frame, not timed), no read-back grows with the particles, the picture equals the unbatched one, and an effect only the second camera sees is built every frame."
     },
+    "LiberaFx.Unity.Editor.LiberaExposureVerification.Run": {
+      "loop": true,
+      "env": {
+        "LIBERAFX_DRAW_ORDER_FIXTURES": "{fixtures}/draw-order"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#284 split screen in URP with a Post Exposure of -1 and +1: a Procedural Material with Exposure Compensation 0 follows it; one with 1 and an engine material with LiberaParams/Exposure.hlsl have the same colour in both cameras. No exposure without post-processing or in the built-in pipeline. Needs URP."
+    },
     "LiberaFx.Unity.Editor.LiberaDecalCameraVerification.Run": {
       "group": true,
       "loop": true,

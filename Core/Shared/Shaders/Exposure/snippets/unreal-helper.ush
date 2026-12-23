@@ -1,0 +1,6 @@
+// For Custom nodes: return LiberaExposure(Light, Compensation); the material function MF_LiberaExposure calls it.
+// The view's pre-exposure stands for its exposure; under automatic exposure it is the one of the frame before.
+float3 LiberaExposure(float3 Light, float Compensation)
+{
+    return LiberaExposureCompensation(Light, ResolvedView.PreExposure, Compensation);
+}

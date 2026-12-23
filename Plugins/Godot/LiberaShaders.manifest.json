@@ -15,6 +15,13 @@
       "bindings": []
     },
     {
+      "module": "exposure",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "shaders/params/exposure.gdshaderinc",
+      "bindings": []
+    },
+    {
       "module": "fluid-2d-shading",
       "moduleVersion": 1,
       "profile": "material",

@@ -67,6 +67,7 @@ public static class ImageNodeCatalog
         ("00000038", "ImageTiles"),
         ("00000039", "ImageShape"),
         ("0000003a", "ImagePolarUV"),
+        ("0000003b", "ImageExposureCompensation"),
         ("000000ff", "ImageResult"),
     ];
 }

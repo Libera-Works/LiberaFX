@@ -1,3 +1,5 @@
+// A slot of ours holds light without an exposure (#284).
+#define LIBERA_EXPOSURE 1.0
 #include "/LiberaGpu/Private/LiberaPixelMaterial.ush"
 // Unreal shade of a render-target sprite: the Procedural module's material evaluator (LiberaPixelMaterial.ush, the
 // interpreter the M_Procedural_Sprite masters call), fed like the sprite master: instance colour, the system

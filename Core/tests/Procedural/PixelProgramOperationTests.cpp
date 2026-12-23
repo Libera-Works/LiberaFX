@@ -24,6 +24,12 @@
 #define LIBERA_PIXEL_FORM liberafx::pixel_large
 #define LIBERA_PIXEL_ARRAY 32
 #include "../../Source/Procedural/LbPixelShaderForm.inl"
+// The same text in a view whose light is multiplied by 0.25, as an engine's material defines it (#284).
+#undef LIBERA_EXPOSURE
+#define LIBERA_EXPOSURE 0.25f
+#define LIBERA_PIXEL_FORM liberafx::pixel_dark_view
+#define LIBERA_PIXEL_ARRAY 0
+#include "../../Source/Procedural/LbPixelShaderForm.inl"
 
 namespace
 {
@@ -376,6 +382,24 @@ void testParticle()
     expect("Sprite Time", run(program.step(PixelOperation::SpriteTime, 0)), all(0));
 }
 
+// #284: light x lerp(1, 1 / exposure, strength), the strength within 0 and 1; the opacity stays. Core has no exposure.
+void testExposure()
+{
+    const struct { float strength; Row dark; } cases[] = {
+        {0, {1, 2, 3, 0.5f}}, {1, {4, 8, 12, 0.5f}}, {0.5f, {2.5f, 5, 7.5f, 0.5f}}, {7, {4, 8, 12, 0.5f}}, {-1, {1, 2, 3, 0.5f}}};
+    for (const auto& item : cases)
+    {
+        auto program = ProgramBuilder{};
+        program.step(PixelOperation::ExposureCompensation, 0, program.value(1, 2, 3, 0.5f), program.value(item.strength));
+        expect("Exposure Compensation without an exposure", run(program), {1, 2, 3, 0.5f});
+        const auto rows = program.rows();
+        auto rgba = Row{};
+        LIBERAFX_CHECK(liberafx::pixel_dark_view::run(program.header, rows.data(), static_cast<std::uint32_t>(rows.size() / 4), 0, 0, 0,
+            nullptr, nullptr, nullptr, nullptr, 0, rgba.data()) == LIBERA_OK);
+        expect("Exposure Compensation in a dark view", rgba, item.dark);
+    }
+}
+
 struct Seen final
 {
     unsigned slot = 99, calls = 0;
@@ -623,6 +647,7 @@ int main()
     testTiles();
     testColours();
     testParticle();
+    testExposure();
     testPictures();
     testResults();
     testStepBound();

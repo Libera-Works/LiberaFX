@@ -27,7 +27,7 @@ R"LFX(
 // Core/include/liberafx/engine/Procedural/LbPixelProgram.h; Core checks a program before any engine sees it.
 // Core runs this same text as C++ (Core/Source/Procedural/LbPixelShader.generated.inl, written by PixelShaderCpp.cmake), so
 // float literals have a digit on both sides of the point here.
-// Needs GpuShared/LiberaMath.lsl, Distortion/Distortion.lsl, PixelNoise.lsl and PixelTiles.lsl.
+// Needs GpuShared/LiberaMath.lsl, Distortion/Distortion.lsl, Exposure/Exposure.lsl, PixelNoise.lsl and PixelTiles.lsl.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 #endif
 uniform sampler2D pixel_program : filter_nearest, repeat_disable;
@@ -244,9 +244,9 @@ vec2 LiberaMathSplit(float x)
     }
     uint word = asuint(value);
     int exponent = int(word >> 23u) - 127 + bias;
-    float mantissa = asfloat((word & 0x007fffffu) | 0x3f800000u);
 )LFX"
-R"LFX(    if (mantissa > 1.41421356)
+R"LFX(    float mantissa = asfloat((word & 0x007fffffu) | 0x3f800000u);
+    if (mantissa > 1.41421356)
     {
         mantissa = mantissa * 0.5;
         exponent = exponent + 1;
@@ -513,13 +513,26 @@ vec2 LiberaDistortionOffset(vec2 quadUv, vec2 screenRight, vec2 screenUp, vec2 n
 }
 #endif
 
+#ifndef LIBERA_IMPORT_EXPOSURE
+#define LIBERA_IMPORT_EXPOSURE
+// Light that does not depend on the camera's exposure (#284, docs/design/fluid-3d.md, "exposure compensation"): the one formula of every
+)LFX"
+R"LFX(// exposure compensation in a material. light x a mix of 1 and 1 / exposure, by compensation: 0 follows the exposure, 1 looks the same
+// at every exposure. exposure is what the engine multiplies this view's light by; 0 or less is a view that has none, as 1.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+vec3 LiberaExposureCompensation(vec3 light, float exposure, float compensation)
+{
+    float cancel = exposure > 0.0 ? 1.0 / exposure : 1.0;
+    return light * (1.0 + (cancel - 1.0) * clamp(compensation, 0.0, 1.0));
+}
+#endif
+
 #ifndef LIBERA_IMPORT_PIXELNOISE
 #define LIBERA_IMPORT_PIXELNOISE
 
 // Kinds: 0 White, 1 Value, 2 Perlin, 3 Simplex, 4 Worley F1 (its cell value is Voronoi cells), 5 Worley F2, 6 Worley
 // F2 - F1, 7 Voronoi borders, 8 Gabor, 9 fBm, 10 Turbulence, 11 Ridged multifractal.
-)LFX"
-R"LFX(// Distances of the Worley kinds: 0 Euclidean, 1 Manhattan, 2 Chebyshev. Voronoi borders are always Euclidean.
+// Distances of the Worley kinds: 0 Euclidean, 1 Manhattan, 2 Chebyshev. Voronoi borders are always Euclidean.
 
 // A cell is given as whole floats. The half keeps the floor right on GPUs whose division is not exact.
 uint LiberaNoiseHash(vec2 cell, vec2 period, uint seed)
@@ -776,7 +789,8 @@ vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint oc
 // How far the middle of a tile is from its nearest edge, in the picture's width: the distance that counts as 1.
 float LiberaTileRadius(uint kind, vec2 repeat)
 {
-    if (kind == 1u) return 0.5 / max(repeat.x, repeat.y);
+)LFX"
+R"LFX(    if (kind == 1u) return 0.5 / max(repeat.x, repeat.y);
     if (kind == 2u) return 1.0 / (repeat.y + 2.0 * length(vec2(repeat.x, repeat.y * 0.5)));
     if (kind == 3u) return 0.5 / length(repeat);
     return 0.5 / max(repeat.x, length(vec2(repeat.x * 0.5, repeat.y * 0.75)));
@@ -789,8 +803,7 @@ float LiberaTileShift(float row, float shift) { return row - floor(row * 0.5) * 
 vec4 LiberaTiles(vec2 uv, uint kind, vec2 repeat, uint seed, float shift, bool turned)
 {
     vec2 p = (turned ? vec2(uv.y, uv.x) : uv) * repeat;
-)LFX"
-R"LFX(    vec2 middle = vec2(0.0, 0.0);
+    vec2 middle = vec2(0.0, 0.0);
     vec2 cell = vec2(0.0, 0.0);
     vec2 period = vec2(repeat.x * 2.0, repeat.y);
     float edge = 0.0;
@@ -1036,6 +1049,10 @@ R"LFX(vec2 LiberaSpherePolar(vec2 uv, vec2 middle, float turn, float scale, bool
 #endif
 // How much of the UV one screen pixel covers.
 #define LIBERA_PIXEL_SIZE(uv) fwidth(uv)
+// What the engine multiplies this view's light by (#284). An engine's material defines it before; 1: no exposure.
+#ifndef LIBERA_EXPOSURE
+#define LIBERA_EXPOSURE 1.0
+#endif
 
 struct ParticleMaterialValues
 {
@@ -1128,7 +1145,8 @@ bool PixelFinite(vec4 value)
 float PixelLane(vec4 v, uint lane) { return lane == 0u ? v.x : lane == 1u ? v.y : lane == 2u ? v.z : v.w; }
 vec4 PixelWithLane(vec4 v, uint lane, float value)
 {
-    return vec4(lane == 0u ? value : v.x, lane == 1u ? value : v.y, lane == 2u ? value : v.z, lane == 3u ? value : v.w);
+)LFX"
+R"LFX(    return vec4(lane == 0u ? value : v.x, lane == 1u ? value : v.y, lane == 2u ? value : v.z, lane == 3u ? value : v.w);
 }
 float PixelSmooth(float lo, float hi, float value)
 {
@@ -1424,7 +1442,8 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     case 1040u: v = PixelCurve(a, firstConstant + table, firstConstant); break;
     case 1041u:
     {
-        vec4 lanes = max(b, vec4(0.0, 0.0, 0.0, 0.0));
+)LFX"
+R"LFX(        vec4 lanes = max(b, vec4(0.0, 0.0, 0.0, 0.0));
         v = vec4(PixelLane(a, uint(lanes.x)), PixelLane(a, uint(lanes.y)), PixelLane(a, uint(lanes.z)), PixelLane(a, uint(lanes.w)));
         break;
     }
@@ -1483,6 +1502,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
         v = variant == 2u ? vec4(polar, 0.0, 1.0) : vec4(polar, a.z, a.w);
         break;
     }
+    case 1057u: v = vec4(LiberaExposureCompensation(a.xyz, LIBERA_EXPOSURE, b.x), a.w); break;
     default: break;
     }
     if (op == 1038u || op == 1048u)

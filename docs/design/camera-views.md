@@ -229,13 +229,12 @@ The per-view inputs (the "view block"; one per camera that draws the scope):
 |---|---|
 | Render View matrix rows (LFRG source `ViewRow`, GPU render uniforms 13-16) | Render View node, Facing (Camera), Camera Wrap, camera-relative math |
 | Projection (`ViewProjection`, uniform 23) | Render View Projection, orthographic facing, screen-size math |
-| Exposure (#284, new source `ViewExposure`) | the exposure node |
 | Ribbon camera facing | strip side vector (`LbRibbonFrame`, ribbon facing 1 / 2) |
 | Particle sort View Depth / Distance (`LbParticleSort`) | draw order inside a draw |
 | Camera bounds | bounds of view-relative effects (Camera Wrap, camera anchor) |
 
 A draw is **view-dependent** when its compiled graph reads any of these (`RenderGraphProgram::readsView()`,
-`readsLodFade()`, and the new `readsExposure()`; ribbon facing Camera; sort mode View Depth / Distance). The compiler
+`readsLodFade()`; ribbon facing Camera; sort mode View Depth / Distance). The compiler
 writes one flag per draw into the package (`viewDependent`, with the reasons as bits, also in statistics and MCP).
 A draw that is not view-dependent is correct when evaluated once, so nothing changes for it — this is most models,
 decals and metaballs today.
@@ -303,7 +302,7 @@ the same for every node: no node patterns get special treatment.
      per-view pass reuses that hook and adds no other.
 - **#254 (visibility skip).** Unchanged: a scope is built while some camera draws it; the per-camera part runs only for
   cameras whose filter and LOD band draw it.
-- **#284 (exposure).** Exposure is one more per-view input; it needs no extra path once this is in.
+- **#284 (exposure).** Not an input here: the material takes the exposure out, for each view by itself (fluid-3d.md §5.3).
 - **Bounds.** Bounds of a view-dependent draw cover every camera that draws it (union of the per-camera boxes).
 
 ### Cost rule and measurement

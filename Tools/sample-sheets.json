@@ -2,7 +2,7 @@
   "about": "Tools/Write-SampleSheets.py: the sheet of each bundled sample, and the scene a sample needs besides itself. Effect space: X right, Y up, Z forward, metres. ground: a floor at y = 0 with squares of 1 m; wall: a checked wall 3 m behind; boxes: centre and size; yaw, pitch: the camera's direction in degrees when 25 and 15 show nothing; eye, look: a camera that stands inside the effect; signals: name, time, place; times: of the pictures, in seconds, when the interesting moments are not spread out; meshes: the size of the meshes the script binds; from: the first distance to look from, when the effect is larger than 25 m; note: what the script stands in for.",
   "kinds": [
     { "name": "Fire and smoke", "samples": {
-      "ReferenceFire": { "ground": true }, "ReferenceToonFlame": { "ground": true }, "ReferenceSmoke": { "ground": true },
+      "ReferenceFire": { "ground": true }, "ReferenceToonFlame": { "ground": true }, "ReferenceMagicFire": { "ground": true }, "ReferenceSmoke": { "ground": true },
       "ReferenceExplosion": { "ground": true, "times": [0.05, 0.2, 0.6, 2.0] }, "ReferenceMuzzleFlash": { "yaw": 75, "times": [0.0167, 0.05, 0.12, 0.5] }, "ReferenceLandingDust": { "ground": true } } },
     { "name": "Beams and trails", "samples": {
       "ProceduralBeam": {}, "ReferenceBeam": { "yaw": 65 }, "DirectBeamBetweenPoints": {},

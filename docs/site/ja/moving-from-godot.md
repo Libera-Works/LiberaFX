@@ -126,6 +126,7 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 | `ReferenceAura.lfxproj` | オーラ：キャラクターの周りで上がり、カールノイズで揺れる炎、火花、足元で回るリング。 |
 | `ReferenceBeam.lfxproj` | ビーム：+Z へ 10 m、脈打つ芯と光（Procedural の Cylinder を 2 点の間の変換で置く Direct Draw）、根元の光、当たった所の火花。 |
 | `ReferenceToonFlame.lfxproj` | トゥーンの炎：くっきりした輪郭と塗り分けの色。ブレンドが **マスク** の Procedural Material で、粒が年を取ると欠けて消える。 |
+| `ReferenceMagicFire.lfxproj` | 焚き火と魔法の炎：焚き火はカメラの露出に従い、魔法の炎はどの露出でも同じに見える（[露出の打ち消し](procedural-resources.md#exposure-compensation)）。 |
 
 ほかの軌跡や帯は [リボンレンダラー](ribbon-renderer.md) を参照してください。
 

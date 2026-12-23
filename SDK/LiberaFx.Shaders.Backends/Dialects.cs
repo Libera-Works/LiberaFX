@@ -110,7 +110,7 @@ internal sealed class HlslDialect(Func<ShaderModule, string, string> name, bool 
 /// (std430) when they fit Vulkan's guaranteed 128 bytes, else a std140 uniform
 /// buffer "Parameters" at the binding after the resources.
 /// </summary>
-internal sealed class GlslDialect(bool material) : ShaderDialect
+internal sealed class GlslDialect(bool material, bool include = false) : ShaderDialect
 {
     private static readonly Dictionary<string, string> Language = new(StringComparer.Ordinal)
     {
@@ -164,8 +164,9 @@ internal sealed class GlslDialect(bool material) : ShaderDialect
     public override string MapLanguage(string code) => PortableSource.ReplaceIdentifiers(code, Language);
 
     // HLSL intrinsics GLSL lacks, with HLSL's meaning (fmod truncates; as* reinterpret bits).
-    // Guarded: one Godot material can include several generated libraries.
-    public override string Prelude => """
+    // Guarded: one Godot material can include several generated libraries. A .gdshaderinc for a project's own shaders goes
+    // without them, as the project may have a function of the same name.
+    public override string Prelude => include ? "" : """
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }

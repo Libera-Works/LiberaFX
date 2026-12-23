@@ -373,6 +373,17 @@ float2 LiberaDistortionOffset(float2 quadUv, float2 screenRight, float2 screenUp
     return (right * local.x + up * local.y) * (strength * saturate(alpha));
 }
 
+// ==== Exposure/Exposure.lsl
+// Light that does not depend on the camera's exposure (#284, docs/design/fluid-3d.md, "exposure compensation"): the one formula of every
+// exposure compensation in a material. light x a mix of 1 and 1 / exposure, by compensation: 0 follows the exposure, 1 looks the same
+// at every exposure. exposure is what the engine multiplies this view's light by; 0 or less is a view that has none, as 1.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+float3 LiberaExposureCompensation(float3 light, float exposure, float compensation)
+{
+    float cancel = exposure > 0.0f ? 1.0f / exposure : 1.0f;
+    return light * (1.0f + (cancel - 1.0f) * clamp(compensation, 0.0f, 1.0f));
+}
+
 // ==== Procedural/PixelNoise.lsl
 // The noises of the image nodes (docs/design/procedural-textures-2.md, section 3), by their usual definitions. Every
 // kind tiles: the hash wraps its cell at the scale, for each axis. All numbers that move a cell are whole or a short
@@ -896,10 +907,14 @@ float2 LiberaSpherePolar(float2 uv, float2 middle, float turn, float scale, bool
 // Core/include/liberafx/engine/Procedural/LbPixelProgram.h; Core checks a program before any engine sees it.
 // Core runs this same text as C++ (Core/Source/Procedural/LbPixelShader.generated.inl, written by PixelShaderCpp.cmake), so
 // float literals have a digit on both sides of the point here.
-// Needs GpuShared/LiberaMath.lsl, Distortion/Distortion.lsl, PixelNoise.lsl and PixelTiles.lsl.
+// Needs GpuShared/LiberaMath.lsl, Distortion/Distortion.lsl, Exposure/Exposure.lsl, PixelNoise.lsl and PixelTiles.lsl.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 LIBERA_DECLARATIONS
 LIBERA_INSERT(registers)
+// What the engine multiplies this view's light by (#284). An engine's material defines it before; 1: no exposure.
+#ifndef LIBERA_EXPOSURE
+#define LIBERA_EXPOSURE 1.0f
+#endif
 
 struct ParticleMaterialValues
 {
@@ -1327,6 +1342,7 @@ float4 PixelImage(uint op, uint variant, uint table, uint firstConstant, float4 
         v = variant == 2u ? float4(polar, 0.0f, 1.0f) : float4(polar, a.z, a.w);
         break;
     }
+    case 1057u: v = float4(LiberaExposureCompensation(a.xyz(), LIBERA_EXPOSURE, b.x), a.w); break;
     default: break;
     }
     if (op == 1038u || op == 1048u)

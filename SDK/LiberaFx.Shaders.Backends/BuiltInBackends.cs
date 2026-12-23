@@ -123,7 +123,8 @@ public sealed class UnityShaderBackend : BuiltInShaderBackend
 /// Godot shading language. Each text is a C++ constant (one per kernel; a single
 /// kernel uses the configured symbol name): the header at the configured path
 /// declares them extern, and a generated .cpp beside it holds the raw strings, so
-/// files that include the header do not parse megabytes of shader text.
+/// files that include the header do not parse megabytes of shader text. A material
+/// whose path ends with .gdshaderinc is that file itself, for a project's own shaders.
 /// </summary>
 public sealed class GodotShaderBackend : BuiltInShaderBackend
 {
@@ -134,10 +135,16 @@ public sealed class GodotShaderBackend : BuiltInShaderBackend
     public override ShaderOutput Emit(ShaderModule module, string profile, ShaderEmitContext context)
     {
         var output = OutputOf(module, profile, Id);
+        if (profile == ShaderProfiles.Material && output.Path.EndsWith(".gdshaderinc", StringComparison.Ordinal))
+        {
+            var include = ModuleAssembler.Assemble(module, profile, Id, new GlslDialect(material: true, include: true));
+            return new(output.Path, context.Banner(module) + "\n" + ModuleAssembler.GuardStart(output.Guard) + include.Body +
+                ModuleAssembler.GuardEnd(output.Guard), include.Bindings);
+        }
         var symbol = output.CppSymbol ?? "source";
         var cppNamespace = output.CppNamespace ?? throw new InvalidDataException($"Shader module '{module.Id}': Godot outputs need cppNamespace.");
         if (!output.Path.EndsWith(".h", StringComparison.Ordinal))
-            throw new InvalidDataException($"Shader module '{module.Id}': the Godot output path must name a .h header.");
+            throw new InvalidDataException($"Shader module '{module.Id}': the Godot output path must name a .h header (or, for a material, a .gdshaderinc).");
         var sources = new List<(string Symbol, string Text)>();
         var bindings = new List<ShaderBinding>();
         if (profile == ShaderProfiles.Compute)

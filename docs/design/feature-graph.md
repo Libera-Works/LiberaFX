@@ -941,7 +941,7 @@ Two flames drawn by image nodes on sprites (#357), one soft and one in flat colo
 
 #### Reference Effects (`reference-effects`)
 
-The everyday effects of other engines built with the Effect Graph only (#163): fire, smoke, sparks, explosion, hit, muzzle flash, magic circle, rain and snow, portal, trail, landing dust, splash, aura and beam, played in the three engines.
+The everyday effects of other engines built with the Effect Graph only (#163): fire, smoke, sparks, explosion, hit, muzzle flash, magic circle, rain and snow, portal, trail, landing dust, splash, aura, beam and magic fire, played in the three engines.
 
 - Depends on: `samples`, `cpu-particles`, `direct-draw`
 - Used by: nothing
@@ -1808,9 +1808,9 @@ Procedural models, textures and materials: graph lowering, native pixel/model ev
 | UI | .NET | `--procedural-resources` (smoke), `--procedural-local-preview`, `--picture-node-controls`, `--picture-nodes` |
 | Logic | .NET | `--noise-card`, `--tile-card`, `--procedural-program-bytes`, `--pixel-programs`, `--procedural-graphs` |
 | Native | ctest | `liberafx_procedural_tests` (smoke), `liberafx_pixel_noise_tests`, `liberafx_pixel_tile_tests`, `liberafx_pixel_program_packet_tests`, `liberafx_pixel_program_operation_tests`, `liberafx_pixel_shader_current`, `liberafx_draw_description_tests`, `liberafx_interop_adapters_tests` |
-| Engine | Unreal | `Libera.Runtime.Procedural.RealRhi` (smoke) |
-| Engine | Godot | `procedural_resources_smoke` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaProceduralVerification.Run` (smoke) |
+| Engine | Unreal | `Libera.Runtime.Procedural.RealRhi` (smoke), `Libera.Runtime.SceneColour` |
+| Engine | Godot | `procedural_resources_smoke` (smoke), `exposure_smoke` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaProceduralVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaExposureVerification.Run` |
 
 #### Post Process (`post-process`)
 

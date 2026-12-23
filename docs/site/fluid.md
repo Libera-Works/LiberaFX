@@ -88,7 +88,7 @@ In Unreal, the fluid's own plane and volume get darker and brighter with the cam
 * **0** (default): follows the exposure, as a campfire does.
 * **1**: looks the same at every exposure, as magic fire may. Values in between mix the two.
 
-If new smoke looks too dark in a bright Unreal level, raise it. Unity and Godot draw fluids as an unlit material, which the camera's exposure setting does not change, so the value makes no difference there. In Godot, automatic exposure (Forward+) still changes the fluid at any value.
+If new smoke looks too dark in a bright Unreal level, raise it. Unity and Godot draw fluids as an unlit material, which the camera's exposure setting does not change, so the value makes no difference there. In Unity, **Post Exposure** (URP) still changes the fluid at any value. In Godot, automatic exposure (Forward+) still changes the fluid at any value.
 
 ## Fluid 3D
 

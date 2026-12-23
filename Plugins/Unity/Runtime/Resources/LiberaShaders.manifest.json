@@ -12,6 +12,13 @@
       "bindings": []
     },
     {
+      "module": "exposure",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "Runtime/LiberaParams/Exposure.hlsl",
+      "bindings": []
+    },
+    {
       "module": "fluid-2d-shading",
       "moduleVersion": 1,
       "profile": "material",

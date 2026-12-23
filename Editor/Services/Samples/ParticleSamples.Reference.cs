@@ -16,7 +16,7 @@ public static partial class ParticleSamples
     public static IReadOnlyList<string> ReferenceNames =>
         ["ReferenceFire", "ReferenceSmoke", "ReferenceSparks", "ReferenceExplosion", "ReferenceHitImpact",
          "ReferenceMuzzleFlash", "ReferenceMagicCircle", "ReferenceRainSnow", "ReferencePortal", "ReferenceTrail",
-         "ReferenceLandingDust", "ReferenceSplash", "ReferenceAura", "ReferenceBeam", "ReferenceToonFlame"];
+         "ReferenceLandingDust", "ReferenceSplash", "ReferenceAura", "ReferenceBeam", "ReferenceToonFlame", "ReferenceMagicFire"];
 
     // Circle stands upright (XY), as the node makes it; GroundCircle is the same circle laid on the ground (XZ).
     private enum EmitShape { Point, Sphere, Box, Circle, GroundCircle }
@@ -53,9 +53,26 @@ public static partial class ParticleSamples
         public double? GroundBounce { get; init; }
         public double GroundFriction { get; init; } = .4;
         public Look Texture { get; init; } = Look.Glow;
+        public bool SameAtEveryExposure { get; init; }               // the glow's material ends in Exposure Compensation 1 (#284)
         public ProceduralRecipe? Material { get; init; }             // in place of the Look's texture and material
         public Guid? SharedMaterial { get; init; }                   // a material node that several layers use, in place of the others
     }
+
+    private static Layer FireFlames => new("Flames")
+    {
+        Rate = 70, Shape = EmitShape.GroundCircle, ShapeSize = [.25], ShapeCenter = [0, .2, 0], Velocity = [0, 1.4, 0], VelocitySpread = [.15, .3, .15],
+        Life = (.6, 1.1), Size = [.55, .55], SizeRandom = .3, SizeOverLife = (1, .25), Gravity = [0, .8, 0], Drag = .6,
+        NoiseStrength = 2, NoiseFrequency = 1.5, NoiseFlow = .8,
+        ColorStart = [3, 1.1, .25, 1], ColorEnd = [1.2, .12, .02, 1], Alpha = [(0, 0), (.15, .9), (1, 0)]
+    };
+
+    private static Layer FireEmbers => new("Embers")
+    {
+        Rate = 12, Shape = EmitShape.GroundCircle, ShapeSize = [.3], ShapeCenter = [0, .05, 0], Velocity = [0, 2.2, 0], VelocitySpread = [.5, .6, .5],
+        Life = (1.2, 2), Size = [.03, .03], Gravity = [0, .3, 0], Drag = .3,
+        NoiseStrength = 4, NoiseFrequency = 1, NoiseFlow = .5,
+        ColorStart = [4, 1.6, .4, 1], ColorEnd = [2, .4, .05, 1], Alpha = [(0, 1), (.7, 1), (1, 0)]
+    };
 
     private static GraphSnapshot Reference(string name)
     {
@@ -64,20 +81,8 @@ public static partial class ParticleSamples
         switch (name)
         {
             case "ReferenceFire":
-                AddLayer(root, new Layer("Flames")
-                {
-                    Rate = 70, Shape = EmitShape.GroundCircle, ShapeSize = [.25], ShapeCenter = [0, .2, 0], Velocity = [0, 1.4, 0], VelocitySpread = [.15, .3, .15],
-                    Life = (.6, 1.1), Size = [.55, .55], SizeRandom = .3, SizeOverLife = (1, .25), Gravity = [0, .8, 0], Drag = .6,
-                    NoiseStrength = 2, NoiseFrequency = 1.5, NoiseFlow = .8,
-                    ColorStart = [3, 1.1, .25, 1], ColorEnd = [1.2, .12, .02, 1], Alpha = [(0, 0), (.15, .9), (1, 0)]
-                });
-                AddLayer(root, new Layer("Embers")
-                {
-                    Rate = 12, Shape = EmitShape.GroundCircle, ShapeSize = [.3], ShapeCenter = [0, .05, 0], Velocity = [0, 2.2, 0], VelocitySpread = [.5, .6, .5],
-                    Life = (1.2, 2), Size = [.03, .03], Gravity = [0, .3, 0], Drag = .3,
-                    NoiseStrength = 4, NoiseFrequency = 1, NoiseFlow = .5,
-                    ColorStart = [4, 1.6, .4, 1], ColorEnd = [2, .4, .05, 1], Alpha = [(0, 1), (.7, 1), (1, 0)]
-                });
+                AddLayer(root, FireFlames);
+                AddLayer(root, FireEmbers);
                 AddLayer(root, new Layer("Smoke above the fire")
                 {
                     Rate = 8, Shape = EmitShape.GroundCircle, ShapeSize = [.2], ShapeCenter = [0, .9, 0], Velocity = [0, .9, 0],
@@ -90,6 +95,25 @@ public static partial class ParticleSamples
                     "the Noise Force module (flowing curl noise) in Update, so flames flicker and embers swirl; Size over Life and Color over Life shape each layer.\n" +
                     "炎・火の粉・上の煙の 3 層。サイズと色の寿命変化は Update の標準モジュール（Size over Life、Color over Life）です。" +
                     "各層は Update の Noise Force（流れるカール ノイズ）で押されるので、炎は揺らぎ、火の粉は渦を巻きます。");
+                break;
+            case "ReferenceMagicFire":
+                AddLayer(root, FireFlames with { Name = "Campfire flames", ShapeCenter = [-.9, .2, 0] });
+                AddLayer(root, FireEmbers with { Name = "Campfire embers", ShapeCenter = [-.9, .05, 0] });
+                AddLayer(root, FireFlames with
+                {
+                    Name = "Magic flames", ShapeCenter = [.9, .2, 0], ColorStart = [.2, .45, 1, 1], ColorEnd = [.25, .06, .6, 1], SameAtEveryExposure = true
+                });
+                AddLayer(root, FireEmbers with
+                {
+                    Name = "Magic embers", ShapeCenter = [.9, .05, 0], ColorStart = [.4, .7, 1, 1], ColorEnd = [.4, .15, .9, 1], SameAtEveryExposure = true
+                });
+                root.Comment("Reference · Magic fire (looping)\nTwo fires of the same layers. The campfire on the left is light of the scene: it follows the " +
+                    "camera's exposure, so it is bright in a dark place and pale in the sun. The magic fire on the right looks the same everywhere: its " +
+                    "Procedural Materials end in Exposure Compensation 1 (#284). Unreal: the view's exposure. Unity: Post Exposure (URP). Godot: the " +
+                    "camera's exposure does not reach these materials, so both fires behave alike.\n" +
+                    "同じ構成の 2 つの炎です。左の焚き火はシーンの光なので、カメラの露出に従い、暗い場所では明るく、日なたでは薄く見えます。" +
+                    "右の魔法の炎は、どこでも同じに見えます。Procedural Material の最後に「露出の打ち消し」1 が入っています。" +
+                    "Unreal はビューの露出、Unity は Post Exposure（URP）を打ち消します。Godot では、カメラの露出がこのマテリアルにかからないので、2 つの炎に違いは出ません。");
                 break;
             case "ReferenceToonFlame":
                 AddLayer(root, new Layer("Toon flames")
@@ -467,6 +491,7 @@ public static partial class ParticleSamples
         var blend = layer.Additive ? "additive" : "alpha";
         var procedural = layer.Texture == Look.Smoke
             ? ProceduralNode(root, "ProceduralMaterial", layer.Name + " material", SoftSmokeMaterial with { Blend = blend })
+            : layer.SameAtEveryExposure ? ProceduralNode(root, "ProceduralMaterial", layer.Name + " material", GlowAtEveryExposure with { Blend = blend })
             : root.Add("ProceduralMaterial", layer.Name + " material", ("blend", "string", blend));
         root.Wire(texture, procedural, "texture0", "value");
         root.Wire(procedural, node, CpuParticleSchema.PortId(material), "value");
@@ -555,6 +580,12 @@ public static partial class ParticleSamples
             Pixel(ProceduralResourceSchema.CameraFadeKind, 0, 0, [.3f, .7f]), Pixel(18, 2, 3, []), Pixel(29, 1, 4, [])
         ],
         OutputRegister = 5
+    };
+
+    // The default material (texture x particle colour), its light free of the camera's exposure.
+    private static readonly ProceduralRecipe GlowAtEveryExposure = ProceduralResourceSchema.Default("ProceduralMaterial") with
+    {
+        Operations = [Pixel(30, 0, 0, [0]), Pixel(ProceduralResourceSchema.ExposureCompensationKind, 1, 0, [1])], OutputRegister = 2
     };
 
     // #343: body (1 at the centre, 0 at the rim) x rising noise, different for each particle, - the normalized age. Masked

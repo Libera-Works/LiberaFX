@@ -28,6 +28,8 @@ internal enum PictureKind
     Shape,
     /// <summary>Inputs: UV, centre (0: the values). Values: centre u, v, scale, degrees. Variant: 0 flat, 1 along the surface of a sphere.</summary>
     PolarUv,
+    /// <summary>Input: the light and its alpha. Values: how much of the view's exposure is taken out, 0 to 1 (#284).</summary>
+    ExposureCompensation,
     /// <summary>Input: the position. <see cref="PictureNode.Keys"/>; variant 0 linear, 1 smooth, 2 step.</summary>
     ColorRamp
 }
@@ -348,6 +350,7 @@ internal sealed class PixelProgramCompiler
                 break;
             case PictureKind.DistortionRing: result = Step(PixelStepKind.DistortionRing, In(0), Row(V(0), V(1), V(2))); break;
             case PictureKind.DepthFade: result = Step(PixelStepKind.DepthFade, b: Row(V(0))); break;
+            case PictureKind.ExposureCompensation: result = Step(PixelStepKind.ExposureCompensation, In(0), Splat(V(0))); break;
             case PictureKind.CameraFade: result = Step(PixelStepKind.CameraFade, b: Row(V(0), V(1))); break;
             case PictureKind.Displace:
             {
@@ -702,7 +705,7 @@ internal sealed class PixelProgramCompiler
         return With(best, true) is { } found && found.Weight <= cost.Weight * (1 - SavesEnough) ? (nodes[best].Id, found.Weight) : null;
     }
 
-    private static bool CanBecomeTexture(PixelStepKind kind) => kind is < PixelStepKind.Particle or > PixelStepKind.CameraFade and not PixelStepKind.TextureSample;
+    private static bool CanBecomeTexture(PixelStepKind kind) => kind is < PixelStepKind.Particle or > PixelStepKind.CameraFade and not PixelStepKind.TextureSample and not PixelStepKind.ExposureCompensation;
 
     // The nodes whose steps the output needs.
     private HashSet<Guid> Live(int output)
