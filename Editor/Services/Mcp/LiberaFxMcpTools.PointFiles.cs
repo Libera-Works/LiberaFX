@@ -12,7 +12,7 @@ namespace LiberaFx.Services.Mcp;
 public sealed partial class LiberaFxMcpTools
 {
     [McpServerTool(Name = "libera_point_file", Destructive = false, OpenWorld = false)]
-    [Description("Read an OBJ or PLY file into a Point File node (kind PointSetFile) of the current Attribute graph, as one undoable edit. The points stay in the project: the exported effect and other PCs do not need the file. A model keeps its faces (Surface picks spread by area), a cloud has points only. Give file for a new file; without it the node's own file is read again (after it changed, or with other settings). OBJ and PLY do not say their axes or unit, so a new file needs up, front and metresPerUnit: ask the user, or look at the data. Usual values: OBJ up +y front +z, PLY up +z front -y, 1 metre. A PLY can give each point more numbers (values such as intensity): the answer lists them with their type, and values chooses those that become attributes for Read Point Attribute. Returns the counts, the size in metres (right, up, front: check it), the values, what cannot be read, and the status.")]
+    [Description("Read an OBJ, PLY or glTF (.glb, .gltf) file into a Point File node (kind PointSetFile) of the current Attribute graph, as one undoable edit. The points stay in the project: the exported effect and other PCs do not need the file. A model keeps its faces (Surface picks spread by area), a cloud has points only. Give file for a new file; without it the node's own file is read again (after it changed, or with other settings). glTF fixes its axes and unit, and all the parts of its scene are placed. OBJ and PLY do not say theirs, so a new one needs up, front and metresPerUnit: ask the user, or look at the data. Usual values: OBJ up +y front +z, PLY up +z front -y, 1 metre. A PLY, and a glTF by names that begin with _, can give each point more numbers (values such as intensity): the answer lists them with their type, and values chooses those that become attributes for Read Point Attribute. Returns the counts, the size in metres (right, up, front: check it), the values, what cannot be read, and the status.")]
     public static async Task<string> PointFile(
         ActiveGraphProvider activeGraph,
         [Description("The Point File node's ID.")] string nodeId,
@@ -25,7 +25,7 @@ public sealed partial class LiberaFxMcpTools
         [Description("The most points taken from a cloud, 1 to 1000000 (default 100000); it is thinned evenly.")] int? mostPoints = null,
         [Description("The values of the file that become attributes of the points: all of them, each as \"value\" or \"Attribute=value\" to give it another name; an empty list for none. Omit it to keep the choice. The names Velocity (3 numbers), Rotation (4, a quaternion x y z w) and Radius (1) are turned and scaled with the axes and the unit; any other name is taken as it is.")] string[]? values = null)
     {
-        if (file is not null && (up is null || front is null || metresPerUnit is null))
+        if (file is not null && !PointFiles.SaysAxes(file) && (up is null || front is null || metresPerUnit is null))
         {
             var usual = PointFileSettings.Usual(file);
             throw new McpException("The file does not say its axes or its unit. Which axis of it points up, which way does its front look, and how many metres is one unit? " +

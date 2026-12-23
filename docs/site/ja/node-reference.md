@@ -4406,6 +4406,10 @@ title: 標準ノード図鑑
   - 流れの向き `direction` (`vector3`): `[1, 0, 0]`
   - 焼き込み解像度 `bakeResolution` (`int`): `32`
   - 焼き込むメッシュファイル `bakeMesh` (`string`): `""`
+  - ファイルの上 `bakeMeshUp` (`string`): `"+y"`
+  - ファイルの正面 `bakeMeshFront` (`string`): `"+z"`
+  - 1 単位のメートル `bakeMeshUnit` (`float`): `1.0`
+  - 左右を反転 `bakeMeshMirror` (`bool`): `false`
 
 <span id="node-worldfieldsdfshape"></span>
 #### SDF Shape
@@ -4699,6 +4703,7 @@ title: 標準ノード図鑑
   - 左右を反転 `mirror` (`bool`): `false`
   - 原点 `origin` (`string`): `"file"`
   - 点の上限（点群） `mostPoints` (`int`): `100000`
+  - 保存されたら読み直す `readOnSave` (`bool`): `false`
 
 <span id="node-pointsetoutput"></span>
 #### Point Set Output

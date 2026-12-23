@@ -255,20 +255,13 @@ public partial class NodePropertiesView : UserControl
     // #115 Point File.
     private async void OnChoosePointFileClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not NodePropertiesPaneViewModel pane || TopLevel.GetTopLevel(this) is not { StorageProvider: { } storage }) return;
+        if (DataContext is not NodePropertiesPaneViewModel { InspectorNode: { } node } pane) return;
         try
         {
-            var files = await storage.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
-            {
-                Title = LocalizationService.Shared.Get("PointSet.File.ChooseButton"),
-                AllowMultiple = false,
-                FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("OBJ / PLY")
-                    { Patterns = [.. LiberaFx.Services.PointSets.Files.PointFiles.Extensions.Select(extension => "*" + extension)] }]
-            });
-            if (files.Count == 0) return;
-            using var file = files[0];
-            if (file.Path is { IsFile: true } path) await pane.ReadPointFileAsync(path.LocalPath);
+            if (await LiberaFx.Views.PointSets.PointFileImportLauncher.ChooseAsync(this, several: false) is [var path])
+                await LiberaFx.Views.PointSets.PointFileImportLauncher.ReplaceAsync(this, pane.Graph, node, path);
         }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException) { pane.Graph.ReportStatus(exception.Message); }
         catch (Exception exception) { pane.Graph.ReportStatus(HandlerFailure.Report(this, exception, "Point File")); }
     }
 

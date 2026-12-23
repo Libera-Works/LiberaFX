@@ -26,12 +26,12 @@ internal static partial class PointFileTests
     {
         // Every part runs, so that one run shows all that is wrong.
         var faults = new List<Exception>();
-        foreach (var part in (Action[])[Obj, Ply, Faces, Values, Limits, Damaged, Axes, Clouds, () => Wait(Card()), () => Wait(Tool()), () => Wait(ChooseValues()), Viewer, Library, Native])
+        foreach (var part in (Action[])[Obj, Ply, Faces, Values, Gltf, Limits, Damaged, Axes, Clouds, () => Wait(Card()), () => Wait(Tool()), () => Wait(ChooseValues()), () => Wait(SideFiles()), () => Wait(Background()), () => Wait(Import()), Picture, Viewer, Library, Native])
             try { part(); }
             catch (Exception exception) { faults.Add(exception); }
         if (faults.Count > 0) throw new AggregateException(faults);
         if (pictures is not null) Capture(pictures);
-        Console.WriteLine("Point files: OBJ and PLY, damaged files, axes, clouds, the card, MCP, the viewer, libraries and native particles passed.");
+        Console.WriteLine("Point files: OBJ, PLY and glTF, damaged files, axes, clouds, the card, MCP, the import dialog, the viewer, libraries and native particles passed.");
     }
 
     // ---- readers ----
@@ -167,7 +167,7 @@ internal static partial class PointFileTests
     {
         var files = new (string Name, byte[] Bytes)[]
         {
-            ("a.obj", "v 0 0 0 1 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nvt 0 0\nvt 1 .5\nvn 0 0 1\nf 1/1/1 2/2/1 3//1 \\\n 4\nf -1 -2 -3\nl 1 2 3\n"u8.ToArray()), ("hollow.obj", Encoding.ASCII.GetBytes(FaceObj(Ring))), ("values.ply", ValuesPly()),
+            ("a.obj", "v 0 0 0 1 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nvt 0 0\nvt 1 .5\nvn 0 0 1\nf 1/1/1 2/2/1 3//1 \\\n 4\nf -1 -2 -3\nl 1 2 3\n"u8.ToArray()), ("hollow.obj", Encoding.ASCII.GetBytes(FaceObj(Ring))), ("values.ply", ValuesPly()), ("a.glb", Scene().Glb()),
             ("a.ply", PlyText()), ("b.ply", PlyBinary(true)), ("c.ply", PlyBinary(false))
         };
         var watch = Stopwatch.StartNew();

@@ -504,6 +504,16 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
         SetValue(JsonSerializer.SerializeToElement(values));
     }
 
+    // #115: the points change with the setting, and a big file takes a while.
+    private async Task SetPointFileSettingAsync(JsonElement value)
+    {
+        try { await _graph.SetPointFileSettingAsync(_node, Id, value); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException)
+        {
+            if (!_disposed) Reject(MessageLocalization.Error(exception.Message));
+        }
+    }
+
     private bool SetValue(JsonElement value)
     {
         if (_disposed) return false;
@@ -513,6 +523,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
         {
             if (_exposed is { } item)
                 _graph.SetGroupInstanceValue(_node, new(item.Id, [new(value.Clone())]));
+            else if (_graph.IsPointFileSetting(_node, Id)) _ = SetPointFileSettingAsync(value);
             else _graph.SetParameter(_node, Id, value);
             Status = string.Empty;
             Refresh();

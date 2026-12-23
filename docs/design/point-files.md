@@ -1,6 +1,6 @@
 # Points from files (#115)
 
-Status: stages 1 and 2 are built, 2026-12-23, and the reader of glTF that stage 3 and baked animation (#351) share. Stages are in section 9; section 10 has the decisions.
+Status: stages 1 to 3 are built, 2026-12-23. Baked animation (#351) uses the same reader of glTF. Stages are in section 9; section 10 has the decisions.
 Builds on [Point Sets](point-sets-attributes.md), [baked data](bake.md), [units](units.md) and [shapes](shape-attribute.md).
 
 ## In short
@@ -115,7 +115,8 @@ the card. Changing one reads the file again in the same step, so points and sett
 not there, the change is refused with the reason. Up and front cannot lie on one axis: choosing the other one's axis turns that one along.
 
 The decided **dialog** (2026-12-21: the same one for the menu and for dropping a file; a preview with arrows and a box of 1 m; one
-answer for several files) comes in stage 3. It fills in the same settings. MCP takes them as arguments: for a format that does
+answer for several files) fills in the same settings. Files of one format share one answer, because one tool wrote them. **Choose File** on a card
+opens it too. Its picture shows the points that the effect gets, by the same conversion, and is drawn left-handed: a mirrored picture could not answer whether left and right are right. MCP takes them as arguments: for a format that does
 not say its axes they must be given, otherwise the tool answers with a question instead of a guess.
 
 ## 5. Where the points are kept
@@ -130,8 +131,11 @@ does today, and the runtime reads it already.
 | Used by several effects | a Point Set library (`.lfxpts`) holds such a card; the points are stored once in a package |
 
 **When the file changes.** The card keeps a hash of the file and says "The file has changed" with **Read Again**. It never changes an
-effect by itself. Reading on every save of the modelling tool is a switch in stage 3.
-The path is written relative to the project when the file lies in its folder.
+effect by itself. **Read when it is saved** is a switch of the card, off at first. It works while the Attribute Graph is open: the editor looks once a second, and
+reads when two looks in a row find the same new file, so that it never takes half of one. Each reading is an undoable step, and what was undone
+is not read again until the next save.
+The path is written relative to the project when the file lies in its folder. Otherwise it is the full path, which can hold the name of an account:
+the dialog says so and offers a copy in the folder `Point Files` of the project. A copy never writes over another file.
 
 ## 6. A file nobody should trust
 
@@ -165,12 +169,14 @@ A reader never crashes, hangs or takes memory because a file says so.
   triangles turn the way of the face; otherwise ears are cut. Triangles that all turn that way and have the outline of the face around
   them cover it exactly once, so a cut is either right or known to be unsure. Faces that cross themselves are unsure: they keep their
   fan, and the card gives their number. The work for one file is limited.
-- **glTF** has one reader in `Editor/Services/Files/Gltf`, which knows no effects: buffers, accessors, nodes, meshes. Points are made from it here, animation in #351.
+- **glTF** has one reader in `Editor/Services/Files/Gltf`, which knows no effects: buffers, accessors, nodes, meshes, skins. Points are made from it here, animation in #351.
+  All meshes of the scene are one set of points, placed by their nodes, or by their bones, in the rest pose. A node that mirrors turns its faces.
+  The files beside a `.gltf` belong to it: the hash, the check for a change and the copy take them along.
 - **One conversion** from that table to baked points: axes, unit, origin, thinning, normals. One place for every format.
 - **The table of Point Sets** gets no branch of its own: a card whose points the converter knows is behind one interface that #116 adds, with
   text as the first card and the point file as the second. #116 also adds the named columns to the baked form, the package and Core.
-- **The SDF bake** reads OBJ today with a reader of its own. It takes the new one; that reader is deleted. It keeps the file's axes as they are
-  until it gets the same settings (stage 3).
+- **The SDF bake** had a reader of its own. That reader is deleted: it takes every format of the card, with the same settings
+  and the same conversion, so the surface lies on the points.
 
 ## 9. Stages
 
@@ -178,14 +184,14 @@ A reader never crashes, hangs or takes memory because a file says so.
 | --- | --- | --- | --- |
 | **1** | **OBJ and PLY, the card Point File**, settings, Read Again, card, viewer, MCP, docs, a sample whose file a script makes | readers against files by hand; cut and damaged files; left, right, up, down, front and back of a figure whose sides all differ; the same bytes twice; particles in the native library stand on the points | yes |
 | **2** | **Named values** as columns; hollow faces are cut right, with the choice of the author | types and names; unread columns are not in the package | yes, after the named columns of #116 |
-| 3 | **glTF / GLB, the dialog** with its preview, dropping files, several files, reading on save; the SDF bake with the same settings | files by hand; the same figure as OBJ, PLY and GLB gives the same points | yes |
+| **3** | **glTF / GLB, the dialog** with its preview, dropping files, several files, reading on save; the SDF bake with the same settings | files by hand; the same figure as OBJ, PLY and GLB gives the same points | yes |
 | 4 | **Spread over the surface** with a count | even by area; the same for the same seed | yes |
 | 5 | FBX with ufbx, if wanted | the same figure again; damaged files | yes |
 
 ## 10. Decisions
 
-Made by the coordinator on 2026-12-23 while the user was away, by the proposals of this memo. The user has not seen them yet: they are
-to be listed for the user, who may decide otherwise.
+Made by the coordinator on 2026-12-23 while the user was away, by the proposals of this memo. Decisions 1, 2
+and 4 were shown to the user on 2026-12-23, no objection. Decisions 3 and 5 are still to be listed for the user.
 
 1. **FBX is the last stage.** The licence fits and the code is one file, but it is 1.4 MB of foreign C that reads untrusted files inside the
    editor, and glTF covers the same models with one export more.
@@ -194,12 +200,8 @@ to be listed for the user, who may decide otherwise.
    only where the file is.
 4. **A cloud is thinned to 100,000 points at first**, with both numbers on the card and a limit of 1,000,000. The other way is that a
    dropped scan makes an effect of 48 MB before anyone has looked at it.
-5. **The SDF Field gets the same axis settings in stage 3.** Today its bake takes the numbers of the file as they are, so the same OBJ
-   stands mirrored beside its points. Old bakes stand until they are baked again.
+5. **The SDF Field gets the same axis settings in stage 3.** Before, its bake took the numbers of the file as they are, so the same OBJ
+   stood mirrored beside its points. Old bakes of a file stay as they are and are shown as out of date.
 
-Found in the review of stage 1, to be done in stage 3:
-
-- **A changed setting reads the file on the UI thread**, and a file above 64 MB is read from the disk each time. Read it in the background as
-  Choose File does, or say on the card that it is reading.
-- **A file outside the project's folder is stored with its full path**, which can hold the name of somebody's account, and projects are
-  shared. Say so where the file is chosen, or offer to copy the file next to the project.
+Found in the review of stage 1, and done in stage 3: changed settings read in the background, one after the other, and the card says that it is
+reading; a file outside the project's folder is named in the dialog with the reason, and can be copied into the project.

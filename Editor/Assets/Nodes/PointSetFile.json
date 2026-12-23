@@ -159,6 +159,13 @@
       "hidden": true
     },
     {
+      "id": "readOnSave",
+      "name": "Read when it is saved",
+      "displayNameKey": "PointSet.FileReadOnSave",
+      "type": "bool",
+      "defaultValue": false
+    },
+    {
       "id": "fileData",
       "name": "Points of the file",
       "displayNameKey": "PointSet.FileData",

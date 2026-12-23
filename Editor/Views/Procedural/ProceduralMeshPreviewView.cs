@@ -29,6 +29,13 @@ public sealed class ProceduralMeshPreviewView : Control
     public bool ShowPoints { get; set; }
     /// <summary>The mark that tells which way is up.</summary>
     public bool ShowAxis { get; set; } = true;
+    /// <summary>
+    /// Shows the mesh as an effect has it: left-handed, so that right is on the left of who looks at its front. Without it the picture is
+    /// mirrored, which does no harm to a shape alone.
+    /// </summary>
+    public bool LeftHanded { get; set; }
+    /// <summary>The names of right, up and front: with them, arrows and a box of 1 m stand under the mesh, and the picture has room for the box.</summary>
+    public (string Right, string Up, string Front)? Reference { get; set; }
     public void Highlight(IReadOnlySet<int> points, IReadOnlySet<int> primitives)
     {
         _highlightPoints = points; _highlightPrimitives = primitives; InvalidateVisual();
@@ -95,6 +102,15 @@ public sealed class ProceduralMeshPreviewView : Control
             min[i % 3] = Math.Min(min[i % 3], mesh.Positions[i]);
             max[i % 3] = Math.Max(max[i % 3], mesh.Positions[i]);
         }
+        // The box stands on the ground under the middle of the mesh, wherever that is: a scan can lie far from its zero.
+        var foot = new[] { (min[0] + max[0]) / 2, min[1], (min[2] + max[2]) / 2 };
+        if (Reference is not null)
+            for (var lane = 0; lane < 3; lane++)
+            {
+                min[lane] = Math.Min(min[lane], foot[lane] - (lane == 1 ? 0 : .5));
+                max[lane] = Math.Max(max[lane], foot[lane] + (lane == 1 ? 1 : .5));
+            }
+        var hand = LeftHanded ? -1 : 1;
         var centerX = (min[0] + max[0]) / 2;
         var centerY = (min[1] + max[1]) / 2;
         var centerZ = (min[2] + max[2]) / 2;
@@ -111,7 +127,7 @@ public sealed class ProceduralMeshPreviewView : Control
         for (var v = 0; v < vertexCount; v++)
         {
             var i = v * 3;
-            var x = mesh.Positions[i] - centerX;
+            var x = (mesh.Positions[i] - centerX) * hand;
             var y = mesh.Positions[i + 1] - centerY;
             var z = mesh.Positions[i + 2] - centerZ;
             var side = x * cosY - z * sinY;
@@ -221,10 +237,34 @@ public sealed class ProceduralMeshPreviewView : Control
         foreach (var v in _highlightPoints)
             if (v >= 0 && v < vertexCount)
                 context.DrawEllipse(accent, new Pen(Brushes.Black, 1), new Point(sx[v], sy[v]), 4.5, 4.5);
+        if (Reference is { } names) DrawReference(names);
         if (!ShowAxis) return;
         var font = new Typeface("Arial");
         context.DrawText(new FormattedText("Y ↑", System.Globalization.CultureInfo.InvariantCulture,
             FlowDirection.LeftToRight, font, 11, Brushes.LightGreen), new Point(6, 6));
+
+        Point Project(double x, double y, double z)
+        {
+            (x, y, z) = ((x - centerX) * hand, y - centerY, z - centerZ);
+            return new(width * .5 + (x * cosY - z * sinY) * scale, height * .5 - (y * cosP - (x * sinY + z * cosY) * sinP) * scale);
+        }
+
+        void DrawReference((string Right, string Up, string Front) reference)
+        {
+            var box = new Pen(new SolidColorBrush(Color.FromArgb(200, 255, 176, 32)), 1.2, new DashStyle([4, 3], 0));
+            Point Corner(int corner) => Project(foot[0] - .5 + (corner & 1), foot[1] + (corner >> 1 & 1), foot[2] - .5 + (corner >> 2));
+            for (var corner = 0; corner < 8; corner++)
+                for (var bit = 1; bit < 8; bit <<= 1)
+                    if ((corner & bit) == 0) context.DrawLine(box, Corner(corner), Corner(corner | bit));
+            var length = radius * .9;
+            foreach (var (name, lane, brush) in new[] { (reference.Right, 0, Brushes.Tomato), (reference.Up, 1, Brushes.LightGreen), (reference.Front, 2, Brushes.DeepSkyBlue) })
+            {
+                var (from, to) = (Project(foot[0], foot[1], foot[2]), Project(foot[0] + (lane == 0 ? length : 0), foot[1] + (lane == 1 ? length : 0), foot[2] + (lane == 2 ? length : 0)));
+                context.DrawLine(new Pen(brush, 2), from, to);
+                context.DrawEllipse(brush, null, to, 3.5, 3.5);
+                context.DrawText(new FormattedText(name, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Typeface.Default, 12, brush), to + new Vector(6, -8));
+            }
+        }
     }
 
     private static uint Tint(uint texel)

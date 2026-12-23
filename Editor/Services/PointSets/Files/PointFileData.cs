@@ -1,3 +1,5 @@
+using LiberaFx.Services.Files;
+
 namespace LiberaFx.Services.PointSets.Files;
 
 /// <summary>
@@ -19,6 +21,8 @@ public sealed class PointFileData
     public int[] Triangles { get; init; } = [];
     /// <summary>Faces that <see cref="FaceCut"/> could not cut into triangles for sure.</summary>
     public int UnsureFaces { get; init; }
+    /// <summary>The file has an animation, or bones: its rest pose was taken.</summary>
+    public bool Moves { get; init; }
     /// <summary>Two points a line; empty when the file has faces.</summary>
     public int[] Lines { get; init; } = [];
     /// <summary>The vertex of the file each point was made from, where one vertex can give several points. Null: one each.</summary>
@@ -37,6 +41,9 @@ public sealed class PointFileData
 /// </summary>
 public sealed record PointFileValue(string Name, int Width, float[]? Numbers = null);
 
+/// <summary>A file as it was on the disk. <paramref name="Sides"/>: the files next to a .gltf, by their names in it.</summary>
+public sealed record PointFileSource(string Name, byte[] Bytes, IReadOnlyList<(string Name, byte[] Bytes)> Sides);
+
 /// <summary>The limits and the choice of a reader. A file is data that nobody should trust: every fault is an InvalidDataException.</summary>
 public static class PointFiles
 {
@@ -46,9 +53,31 @@ public static class PointFiles
     /// <summary>What a Point Set of the runtime holds (Core LbPointSet.cpp).</summary>
     public const int MaxPoints = 1_000_000;
     public const int MaxTriangles = 2_000_000;
-    public static readonly IReadOnlyList<string> Extensions = [".obj", ".ply"];
+    public static readonly IReadOnlyList<string> Extensions = [".obj", ".ply", ".glb", ".gltf"];
 
     public static bool Supports(string path) => Extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Whether files with this ending fix their axes and their unit: glTF does.</summary>
+    public static bool SaysAxes(string path) => IsGltf(path);
+    private static bool IsGltf(string path) => Path.GetExtension(path).ToLowerInvariant() is ".glb" or ".gltf";
+
+    /// <summary>The bytes of a file and, for a .gltf, of the files next to it that hold its numbers.</summary>
+    public static PointFileSource Open(string path)
+    {
+        if (!Supports(path)) throw new InvalidDataException($"'{Path.GetExtension(path)}' files are not read. Use {string.Join(", ", Extensions)}.");
+        var bytes = Load(path);
+        if (!IsGltf(path)) return new(Path.GetFileName(path), bytes, []);
+        var sides = new List<(string Name, byte[] Bytes)>();
+        var total = bytes.LongLength;
+        foreach (var name in GltfFile.Read(bytes).SideNames())
+        {
+            var side = GltfFile.SidePath(path, name);
+            if (!File.Exists(side)) continue; // a file with pictures only is not missed; the reader names one that it needs
+            if ((total += new FileInfo(side).Length) > MaxBytes) throw new InvalidDataException($"The file and the files next to it have more than {MaxBytes >> 20} MB.");
+            sides.Add((name, Load(side)));
+        }
+        return new(Path.GetFileName(path), bytes, sides);
+    }
 
     /// <summary>The bytes of a file, never more than <see cref="MaxBytes"/>, also when it grows while it is read.</summary>
     public static byte[] Load(string path)
@@ -62,11 +91,16 @@ public static class PointFiles
     }
 
     /// <summary>Reads a file by the ending of its name, with the numbers of the values named in <paramref name="wanted"/>.</summary>
+    public static PointFileData Read(PointFileSource source, IReadOnlySet<string>? wanted = null) => IsGltf(source.Name)
+        ? GltfPoints.Read(GltfFile.Read(source.Bytes, name => source.Sides.FirstOrDefault(side => side.Name == name).Bytes), wanted)
+        : Read(source.Name, source.Bytes, wanted);
+
     public static PointFileData Read(string name, byte[] bytes, IReadOnlySet<string>? wanted = null) => Path.GetExtension(name).ToLowerInvariant() switch
     {
         ".obj" => ObjFile.Read(bytes),
         ".ply" => PlyFile.Read(bytes, wanted),
-        var other => throw new InvalidDataException($"'{other}' files are not read. Use {string.Join(" or ", Extensions)}.")
+        ".glb" or ".gltf" => GltfPoints.Read(GltfFile.Read(bytes), wanted),
+        var other => throw new InvalidDataException($"'{other}' files are not read. Use {string.Join(", ", Extensions)}.")
     };
 
     /// <summary>A colour as a screen shows it, made linear.</summary>

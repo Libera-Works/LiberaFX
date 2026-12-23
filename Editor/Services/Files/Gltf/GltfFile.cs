@@ -40,13 +40,7 @@ public sealed partial class GltfFile
     public static GltfFile Load(string path)
     {
         path = Path.GetFullPath(path);
-        var folder = Path.GetDirectoryName(path)! + Path.DirectorySeparatorChar;
-        return Read(Bytes(path), name =>
-        {
-            var side = Path.GetFullPath(Path.Combine(folder, name));
-            if (!side.StartsWith(folder, StringComparison.Ordinal)) throw GltfJson.Fault("buffers", $"'{name}' lies outside the folder of the file.");
-            return File.Exists(side) ? Bytes(side) : null;
-        });
+        return Read(Bytes(path), name => SidePath(path, name) is var side && File.Exists(side) ? Bytes(side) : null);
 
         static byte[] Bytes(string path)
         {
@@ -57,6 +51,19 @@ public sealed partial class GltfFile
             return bytes;
         }
     }
+
+    /// <summary>Where a side file of <paramref name="path"/> lies: in its folder or below it, never elsewhere.</summary>
+    public static string SidePath(string path, string name)
+    {
+        var folder = Path.GetDirectoryName(Path.GetFullPath(path))! + Path.DirectorySeparatorChar;
+        var side = Path.GetFullPath(Path.Combine(folder, name));
+        return side.StartsWith(folder, StringComparison.Ordinal) ? side : throw GltfJson.Fault("buffers", $"'{name}' lies outside the folder of the file.");
+    }
+
+    /// <summary>The names of the files next to a .gltf that hold its buffers, in the order of the file; none for a .glb that has everything.</summary>
+    public IReadOnlyList<string> SideNames() => [.. _bufferSources.Select((source, index) => (source.Uri, Where: $"buffers[{index}]"))
+        .Where(source => source.Uri is not null && !source.Uri.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+        .Select(source => SideName(source.Uri!, source.Where)).Distinct(StringComparer.Ordinal)];
 
     /// <summary><paramref name="sideFile"/> gives the bytes of a file next to a .gltf, by a plain relative name, or null when it is not there.</summary>
     public static GltfFile Read(byte[] bytes, Func<string, byte[]?>? sideFile = null)

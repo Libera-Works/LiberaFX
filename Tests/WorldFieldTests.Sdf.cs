@@ -1,5 +1,6 @@
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Bake;
+using LiberaFx.Services.PointSets.Files;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Preview;
 
@@ -83,7 +84,10 @@ internal static partial class WorldFieldTests
         // A mesh bake: a unit cube from an OBJ (quads fan into triangles), signed inside.
         const string cube = "v -.5 -.5 -.5\nv .5 -.5 -.5\nv .5 .5 -.5\nv -.5 .5 -.5\nv -.5 -.5 .5\nv .5 -.5 .5\nv .5 .5 .5\nv -.5 .5 .5\n" +
             "f 1 4 3 2\nf 5 6 7 8\nf 1 2 6 5\nf 2 3 7 6\nf 3 4 8 7\nf 4 1 5 8\n";
-        var mesh = SdfBaker.ReadObj(global::System.Text.Encoding.UTF8.GetBytes(cube));
+        // The numbers as an effect has them: a left-handed file, so nothing is mirrored.
+        var plain = new PointFileSettings(2, 3, Mirror: true);
+        SdfBaker.Mesh Obj(string text, PointFileSettings settings) => SdfBaker.ReadMesh(PointFiles.Read("m.obj", global::System.Text.Encoding.UTF8.GetBytes(text)), settings);
+        var mesh = Obj(cube, plain);
         Require(mesh.Triangles.Count == 12, "OBJ quads fan into triangles.");
         var cubeGrid = BakeFile.Read(SdfBaker.BakeMesh(mesh, 32, .5, new byte[32]));
         double Grid(double x, double y, double z)
@@ -96,7 +100,43 @@ internal static partial class WorldFieldTests
         var meshCell = cubeGrid.Header.BoxSize[0] / cubeGrid.Header.Dims[0];
         Require(Close(Grid(0, 0, 0), -.5, meshCell) && Close(Grid(.9, 0, 0), .4, meshCell) && Close(Grid(.8, .8, 0), Math.Sqrt(.18), meshCell),
             $"The mesh bake is the signed distance to the cube: centre {Grid(0, 0, 0)}, side {Grid(.9, 0, 0)}, edge {Grid(.8, .8, 0)}.");
-        Expect(() => SdfBaker.ReadObj("v 0 0 0\nf 1 2 3\n"u8), "not defined yet");
+        Expect(() => Obj("v 0 0 0\nf 1 2 3\n", plain), "not defined yet");
+        Expect(() => Obj("v 0 0 0\n", plain), "no faces");
+        MeshSettings(ReplaceNode(playback, cut));
+    }
+
+    // #115: the mesh file of an SDF Field stands where the points of the same file stand.
+    private static void MeshSettings(GraphSnapshot root)
+    {
+        static bool Close(double value, double expected, double tolerance) => Math.Abs(value - expected) <= tolerance;
+        const string wedge = "v 1 0 0\nv 3 0 0\nv 1 2 0\nv 1 0 5\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n";
+        var folder = Path.Combine(Path.GetTempPath(), "liberafx-sdf-mesh-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var bytes = global::System.Text.Encoding.UTF8.GetBytes(wedge);
+            File.WriteAllBytes(Path.Combine(folder, "wedge.obj"), bytes);
+            var node = Node(WorldFieldTable.SdfKind) with { Parameters = [Parameter("fieldName", "string", "Wedge"), Parameter("bakeMesh", "string", "wedge.obj"), Parameter("radius", "float", .1)] };
+            GraphNodeSnapshot With(params (string Id, string Type, object Value)[] values) => node with { Parameters = [.. node.Parameters!, .. values.Select(value => Parameter(value.Id, value.Type, value.Value))] };
+            foreach (var (settings, card) in new[]
+            {
+                (new PointFileSettings(2, 3), node), (new PointFileSettings(3, -2, .5), With(("bakeMeshUp", "string", "+z"), ("bakeMeshFront", "string", "-y"), ("bakeMeshUnit", "float", .5))),
+                (new PointFileSettings(-1, 2, 1, true), With(("bakeMeshUp", "string", "-x"), ("bakeMeshFront", "string", "+y"), ("bakeMeshMirror", "bool", true)))
+            })
+            {
+                Require(SdfBaker.MeshSettings(card) == settings, "The node says the axes of its file.");
+                var points = BakeFile.Read(PointFileImport.Import("wedge.obj", bytes, settings).Bytes);
+                var mesh = SdfBaker.ReadMesh(PointFiles.Read("wedge.obj", bytes), settings);
+                Require(mesh.Vertices.SelectMany(vertex => (float[])[(float)vertex.X, (float)vertex.Y, (float)vertex.Z]).SequenceEqual(points.Values.Chunk(12).SelectMany(row => row[..3])) &&
+                    mesh.Triangles.SelectMany(corner => (uint[])[(uint)corner.A, (uint)corner.B, (uint)corner.C]).SequenceEqual(points.Indices), "The model of the bake and the points of a card are one.");
+                var grid = BakeFile.Read(SdfBaker.Bake(root, card, folder));
+                for (var lane = 0; lane < 3; lane++)
+                    Require(Close(grid.Header.BoxMin[lane] + grid.Header.BoxSize[lane] / 2, points.Header.BoxMin[lane] + points.Header.BoxSize[lane] / 2, grid.Header.BoxSize.Max() / 16), "The grid lies around the points.");
+            }
+            Require(SdfBaker.SourceDescription(root, node, folder) != SdfBaker.SourceDescription(root, With(("bakeMeshUp", "string", "-y")), folder), "Another axis makes the bake out of date.");
+            Expect(() => SdfBaker.Bake(root, With(("bakeMeshUp", "string", "+z")), folder), "two different axes");
+        }
+        finally { Directory.Delete(folder, true); }
     }
 
     private static GraphNodeSnapshot SdfShape(params (string Id, object Value)[] values)

@@ -2,31 +2,35 @@ using System.Text.Json;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Bake;
+using LiberaFx.Services.Files;
 
 namespace LiberaFx.Services.PointSets.Files;
 
 /// <summary>What a card remembers of its file beside the points; small, so that nobody has to decode the points to show it.</summary>
 public sealed record PointFileInfo(string Hash, int Points, int InFile, int Dropped, int Triangles, int Lines, string Ability, float[] Size, string[] Unread,
-    PointFileInfoValue[] Values, int UnsureFaces = 0);
+    PointFileInfoValue[] Values, int UnsureFaces = 0, bool Moves = false);
 
 /// <summary>A value of the file that can become an attribute, with how many numbers it has.</summary>
 public sealed record PointFileInfoValue(string Name, int Width);
 
 /// <summary>
-/// The card Point File (#115): a source of the Attribute Graph that holds the points of an OBJ or PLY. Its settings and its points
+/// The card Point File (#115): a source of the Attribute Graph that holds the points of an OBJ, PLY or glTF. Its settings and its points
 /// always belong together: whoever changes a setting reads the file again (<see cref="Read"/>).
 /// </summary>
 public sealed class PointFileCard : IBakedPointSource
 {
     public const string NodeKind = "PointSetFile";
     public const string FileParameter = "file", UpParameter = "up", FrontParameter = "front", UnitParameter = "metresPerUnit", MirrorParameter = "mirror",
-        OriginParameter = "origin", MostPointsParameter = "mostPoints", ValuesParameter = "values", DataParameter = "fileData", InfoParameter = "fileInfo";
+        OriginParameter = "origin", MostPointsParameter = "mostPoints", ValuesParameter = "values", ReadOnSaveParameter = "readOnSave", DataParameter = "fileData", InfoParameter = "fileInfo";
     private static readonly HashSet<string> Settings = new(StringComparer.Ordinal)
         { FileParameter, UpParameter, FrontParameter, UnitParameter, MirrorParameter, OriginParameter, MostPointsParameter, ValuesParameter };
     private const int MaxUnread = 24;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public static bool Is(GraphNodeKind kind) => kind.Value == NodeKind;
+
+    /// <summary>Whether the card reads its file again by itself when a tool has saved it.</summary>
+    public static bool ReadsOnSave(GraphNodeSnapshot node) => PointSetTable.EffectiveValue(node, ReadOnSaveParameter).ValueKind == JsonValueKind.True;
 
     /// <summary>Whether a change of this parameter needs the file again.</summary>
     public static bool IsSetting(string parameter) => Settings.Contains(parameter);
@@ -117,7 +121,8 @@ public sealed class PointFileCard : IBakedPointSource
         int Axis(GraphNodeSnapshot card, string id) => PointFileSettings.Axis(Text(card, id));
         var other = changed == UpParameter ? FrontParameter : UpParameter;
         var (now, still, old) = (Axis(node, changed), Axis(node, other), Axis(before, changed));
-        return Math.Abs(now) != Math.Abs(still) ? node : With(node, (other, "string", PointFileSettings.AxisName(now == still ? -old : old)));
+        var along = PointFileSettings.Along(now, still, old);
+        return along == still ? node : With(node, (other, "string", PointFileSettings.AxisName(along)));
     }
 
     /// <summary>
@@ -145,7 +150,7 @@ public sealed class PointFileCard : IBakedPointSource
     {
         var info = new PointFileInfo(result.FileHash, result.Points, result.InFile, result.Dropped, result.Triangles, result.Lines, result.Ability.ToString(), result.Size,
             [.. result.Unread.Take(MaxUnread).Select(name => name.Length > 40 ? name[..40] + "…" : name)],
-            [.. result.Values.Select(value => new PointFileInfoValue(value.Name, value.Width))], result.UnsureFaces);
+            [.. result.Values.Select(value => new PointFileInfoValue(value.Name, value.Width))], result.UnsureFaces, result.Moves);
         return With(node, (DataParameter, NodeParameter.BakedDataType, Convert.ToBase64String(result.Bytes)), (InfoParameter, "string", JsonSerializer.Serialize(info, Json)));
     }
 
@@ -187,30 +192,30 @@ public sealed class PointFileCard : IBakedPointSource
 }
 
 /// <summary>
-/// The last file that was read, so that turning an axis does not read it from the disk again. A file with another time or size is
-/// another file.
+/// The last file that was read, so that turning an axis does not read it from the disk again. A file with another time or size, or with
+/// such a file next to it, is another file.
 /// </summary>
 public static class PointFileCache
 {
     // A bigger file is read again each time: its numbers would stay in memory for nothing.
     private const long MaxKept = 64L << 20;
     private static readonly Lock Gate = new();
-    private static (string Path, DateTime Written, long Length, PointFileData Data, IReadOnlySet<string> Wanted, string Hash)? _last;
-    private static (string Path, DateTime Written, long Length, string Hash)? _hashed;
+    private sealed record Stamp(string Path, DateTime Written, long Length);
+    private static (Stamp[] Files, PointFileData Data, IReadOnlySet<string> Wanted, string Hash)? _last;
+    // By path; null for a file that cannot be read, so that nobody tries again until it is written.
+    private static readonly Dictionary<string, (Stamp[] Files, string? Hash)> Hashed = new(StringComparer.Ordinal);
 
     public static (PointFileData Data, string Hash) Get(string path, IReadOnlySet<string> wanted)
     {
-        var (written, length) = Stamp(path);
         lock (Gate)
-            if (_last is { } last && last.Path == path && last.Written == written && last.Length == length && wanted.IsSubsetOf(last.Wanted)) return (last.Data, last.Hash);
-        if (!PointFiles.Supports(path)) throw new InvalidDataException($"Only {string.Join(" and ", PointFiles.Extensions)} files are read.");
-        var bytes = PointFiles.Load(path);
-        var hash = PointFileImport.Hash(bytes);
-        var data = PointFiles.Read(path, bytes, wanted);
+            if (_last is { } last && IsSame(last.Files, path) && wanted.IsSubsetOf(last.Wanted)) return (last.Data, last.Hash);
+        var (source, files) = Open(path);
+        var hash = PointFileImport.Hash(source);
+        var data = PointFiles.Read(source, wanted);
         lock (Gate)
         {
-            _last = length <= MaxKept ? (path, written, length, data, wanted, hash) : null;
-            _hashed = (path, written, length, hash);
+            _last = files.Sum(file => file.Length) <= MaxKept ? (files, data, wanted, hash) : null;
+            Remember(path, files, hash);
         }
         return (data, hash);
     }
@@ -218,21 +223,72 @@ public static class PointFileCache
     /// <summary>The hash of a file, or null when it cannot be read. It is counted once for each time the file was written.</summary>
     public static string? Hash(string path)
     {
+        lock (Gate) if (Known(path, out var known)) return known;
         try
         {
-            var (written, length) = Stamp(path);
-            lock (Gate)
-                if (_hashed is { } known && known.Path == path && known.Written == written && known.Length == length) return known.Hash;
-            var hash = PointFileImport.Hash(PointFiles.Load(path));
-            lock (Gate) _hashed = (path, written, length, hash);
+            var (source, files) = Open(path);
+            var hash = PointFileImport.Hash(source);
+            lock (Gate) Remember(path, files, hash);
             return hash;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException) { return null; }
     }
 
-    private static (DateTime Written, long Length) Stamp(string path)
+    private static bool Known(string path, out string? hash)
+    {
+        var known = Hashed.TryGetValue(path, out var last) && IsSame(last.Files, path);
+        hash = known ? last.Hash : null;
+        return known;
+    }
+
+    private static void Remember(string path, Stamp[] files, string? hash)
+    {
+        if (Hashed.Count > 64) Hashed.Clear();
+        Hashed[path] = (files, hash);
+    }
+
+    /// <summary>
+    /// Like <see cref="Hash"/>, without waiting for a big file: it is counted in the background, <paramref name="ready"/> is called when it is done,
+    /// and until then the answer is false.
+    /// </summary>
+    public static bool TryHash(string path, Action ready, out string? hash)
+    {
+        lock (Gate) if (Known(path, out hash)) return true;
+        if (Of(path) is not { Length: > MaxWaited } file) { hash = Hash(path); return true; }
+        hash = null;
+        lock (Gate) if (!Counting.Add(path)) return false;
+        _ = Task.Run(() =>
+        {
+            var counted = Hash(path);
+            lock (Gate)
+            {
+                // Told once: whoever is told asks again.
+                if (counted is null) Remember(path, [file], null);
+                Counting.Remove(path);
+            }
+            ready();
+        });
+        return false;
+    }
+    private const long MaxWaited = 4L << 20;
+    private static readonly HashSet<string> Counting = new(StringComparer.Ordinal);
+
+    /// <summary>When and how long the file was written last, or null when it is not there. Two answers that are alike mean the same file.</summary>
+    public static object? Written(string path) => Of(path);
+
+    // The stamps are taken before the bytes: a file that is written meanwhile looks changed the next time, never the other way around.
+    private static (PointFileSource Source, Stamp[] Files) Open(string path)
+    {
+        var first = Of(path) ?? throw new FileNotFoundException($"The file '{path}' is not there.", path);
+        var source = PointFiles.Open(path);
+        return (source, [first, .. source.Sides.Select(side => Of(GltfFile.SidePath(path, side.Name))).OfType<Stamp>()]);
+    }
+
+    private static bool IsSame(Stamp[] files, string path) => files[0].Path == path && files.All(file => Of(file.Path) == file);
+
+    private static Stamp? Of(string path)
     {
         var file = new FileInfo(path);
-        return file.Exists ? (file.LastWriteTimeUtc, file.Length) : throw new FileNotFoundException($"The file '{path}' is not there.", path);
+        return file.Exists ? new(path, file.LastWriteTimeUtc, file.Length) : null;
     }
 }

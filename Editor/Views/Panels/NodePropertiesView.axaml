@@ -503,7 +503,7 @@
                     <ItemsControl ItemsSource="{Binding PointFileValues}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vmPanels:PointFileValueRow">
-                                <Grid ColumnDefinitions="*,52,*" ColumnSpacing="8" Margin="0,0,0,2">
+                                <Grid ColumnDefinitions="*,52,*" ColumnSpacing="8" Margin="0,0,12,2">
                                     <CheckBox IsChecked="{Binding IsRead}" IsEnabled="{Binding CanEdit}" VerticalAlignment="Center"
                                               ToolTip.Tip="{Binding Value}">
                                         <TextBlock Text="{Binding Value}" TextTrimming="CharacterEllipsis" />

@@ -20,7 +20,7 @@ public sealed record PointFileSettings(int Up, int Front, double MetresPerUnit =
     /// <summary>The axes as the card writes them.</summary>
     public static readonly IReadOnlyList<string> AxisNames = ["+x", "-x", "+y", "-y", "+z", "-z"];
 
-    /// <summary>What tools usually write. Neither OBJ nor PLY says its axes, so the author has to check them.</summary>
+    /// <summary>What tools usually write, and what glTF always means. Neither OBJ nor PLY says its axes, so the author has to check them.</summary>
     public static PointFileSettings Usual(string path) =>
         Path.GetExtension(path).Equals(".ply", StringComparison.OrdinalIgnoreCase) ? new(3, -2) : new(2, 3);
 
@@ -29,6 +29,14 @@ public sealed record PointFileSettings(int Up, int Front, double MetresPerUnit =
         : throw new InvalidDataException($"'{name}' is no axis. Use {string.Join(", ", AxisNames)}.");
 
     public static string AxisName(int axis) => (axis < 0 ? "-" : "+") + "xyz"[Math.Abs(axis) - 1];
+
+    /// <summary>
+    /// The axis that the other one of up and front takes when one goes from <paramref name="old"/> to <paramref name="now"/>. It stays, unless both
+    /// would lie on one axis; then it turns along: up +Y and front +Z becomes up +Z and front -Y.
+    /// </summary>
+    public static int Along(int now, int other, int old) => Math.Abs(now) != Math.Abs(other) ? other : now == other ? -old : old;
+    public PointFileSettings WithUp(int up) => this with { Up = up, Front = Along(up, Front, Up) };
+    public PointFileSettings WithFront(int front) => this with { Front = front, Up = Along(front, Up, Front) };
 
     /// <summary>For the right, up and front of an effect: the axis of the file, negative for the other way.</summary>
     public int[] Axes()
@@ -63,7 +71,7 @@ public sealed record PointFileSettings(int Up, int Front, double MetresPerUnit =
 /// <param name="InFile">The points of the file, before a cloud was thinned.</param>
 /// <param name="Dropped">Points of a cloud whose place is no number; scanners write them for a beam that came back from nowhere.</param>
 public sealed record PointFileResult(byte[] Bytes, int Points, int InFile, int Dropped, int Triangles, int Lines, ShapeAbility Ability,
-    string FileHash, float[] Size, IReadOnlyList<string> Unread, IReadOnlyList<PointFileValue> Values, int UnsureFaces);
+    string FileHash, float[] Size, IReadOnlyList<string> Unread, IReadOnlyList<PointFileValue> Values, int UnsureFaces, bool Moves);
 
 /// <summary>
 /// The one place where the axes and the unit of a file become those of an effect: X right, Y up, Z front, metres, left-handed.
@@ -77,6 +85,10 @@ public static class PointFileImport
 
     public static string Hash(byte[] file) => Convert.ToHexString(SHA256.HashData(file));
 
+    /// <summary>The hash of a file together with the files next to it.</summary>
+    public static string Hash(PointFileSource source) => source.Sides.Count == 0 ? Hash(source.Bytes)
+        : Hash(Encoding.UTF8.GetBytes(Hash(source.Bytes) + string.Concat(source.Sides.Select(side => "\n" + side.Name + " " + Hash(side.Bytes)))));
+
     /// <summary>What the points were made from: the file and the settings. It stands in the header of the baked points.</summary>
     public static byte[] SourceHash(string fileHash, PointFileSettings settings) =>
         SHA256.HashData(Encoding.UTF8.GetBytes(fileHash + " " + settings.Describe()));
@@ -86,6 +98,29 @@ public static class PointFileImport
 
     /// <summary>The values that a reader has to keep for these settings.</summary>
     public static IReadOnlySet<string> Wanted(PointFileSettings settings) => settings.Picks.Select(pick => pick.Value).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>The places and the faces of a model in an effect, for who needs nothing else of it (the SDF bake).</summary>
+    public static (double[] Positions, int[] Triangles) Model(PointFileData data, PointFileSettings settings)
+    {
+        settings.Check();
+        if (data.Triangles.Length == 0) throw new InvalidDataException("The file has no faces.");
+        var axes = settings.Axes();
+        var positions = new double[data.Positions.Length];
+        for (var i = 0; i < positions.Length; i++) positions[i] = Place(data, axes, settings, i / 3, i % 3);
+        return (positions, Outside(data.Triangles, settings));
+    }
+
+    private static double Place(PointFileData data, int[] axes, PointFileSettings settings, int point, int lane) =>
+        data.Positions[point * 3 + Math.Abs(axes[lane]) - 1] * Math.Sign(axes[lane]) * settings.MetresPerUnit;
+
+    // A mirrored space turns every triangle inside out: its last two corners change places.
+    private static int[] Outside(int[] triangles, PointFileSettings settings)
+    {
+        var turned = (int[])triangles.Clone();
+        if (!settings.Mirror)
+            for (var i = 0; i < turned.Length; i += 3) (turned[i + 1], turned[i + 2]) = (turned[i + 2], turned[i + 1]);
+        return turned;
+    }
 
     public static PointFileResult Points(PointFileData data, string fileHash, PointFileSettings settings)
     {
@@ -97,7 +132,6 @@ public static class PointFileImport
         if (kept.Length > PointFiles.MaxPoints)
             throw new InvalidDataException($"The model has {kept.Length} points. A Point Set holds {PointFiles.MaxPoints}; make the model simpler in the tool that wrote it.");
 
-        double Place(int point, int lane) => data.Positions[point * 3 + Math.Abs(axes[lane]) - 1] * Math.Sign(axes[lane]) * settings.MetresPerUnit;
         var low = new double[3];
         var high = new double[3];
         for (var lane = 0; lane < 3; lane++)
@@ -105,7 +139,7 @@ public static class PointFileImport
             (low[lane], high[lane]) = (double.PositiveInfinity, double.NegativeInfinity);
             foreach (var point in kept)
             {
-                var value = Place(point, lane);
+                var value = Place(data, axes, settings, point, lane);
                 (low[lane], high[lane]) = (Math.Min(low[lane], value), Math.Max(high[lane], value));
             }
         }
@@ -125,7 +159,7 @@ public static class PointFileImport
         {
             var point = kept[i];
             var row = values.AsSpan(i * BakeFile.PointChannels, BakeFile.PointChannels);
-            for (var lane = 0; lane < 3; lane++) row[lane] = (float)(Place(point, lane) - zero[lane]);
+            for (var lane = 0; lane < 3; lane++) row[lane] = (float)(Place(data, axes, settings, point, lane) - zero[lane]);
             var normal = Unit(data.Normals, point) ?? Unit(normals, point);
             for (var lane = 0; lane < 3; lane++)
                 row[3 + lane] = normal is null ? lane == 1 ? 1 : 0 : normal[Math.Abs(axes[lane]) - 1] * Math.Sign(axes[lane]);
@@ -135,10 +169,7 @@ public static class PointFileImport
 
         var columns = Columns(data, kept, axes, settings);
 
-        // A mirrored space turns every triangle inside out: its last two corners change places.
-        var indices = Array.ConvertAll(cloud ? [] : data.Triangles.Length > 0 ? data.Triangles : data.Lines, index => (uint)index);
-        if (data.Triangles.Length > 0 && !settings.Mirror)
-            for (var i = 0; i < indices.Length; i += 3) (indices[i + 1], indices[i + 2]) = (indices[i + 2], indices[i + 1]);
+        var indices = Array.ConvertAll(cloud ? [] : data.Triangles.Length > 0 ? Outside(data.Triangles, settings) : data.Lines, index => (uint)index);
 
         var size = low.Zip(high, (a, b) => b - a).ToArray();
         if (BakeFile.HeaderBytes + values.Length * 4L + indices.Length * 4L + columns.Sum(column => column.Values.Length * 4L) + 12 > MaxBakedBytes)
@@ -147,7 +178,7 @@ public static class PointFileImport
             cloud ? BakeFile.Primitive.Points : data.Triangles.Length > 0 ? BakeFile.Primitive.Triangles : BakeFile.Primitive.Lines, indices, columns);
         return new(bytes, kept.Length, data.Count, dropped, data.Triangles.Length / 3, data.Lines.Length / 2,
             cloud ? ShapeAbility.Points : data.Lines.Length > 0 ? ShapeAbility.Lines : ShapeAbility.Surface,
-            fileHash, Array.ConvertAll(size, value => (float)value), data.Unread, data.Values, data.UnsureFaces);
+            fileHash, Array.ConvertAll(size, value => (float)value), data.Unread, data.Values, data.UnsureFaces, data.Moves);
     }
 
     // The chosen values. They are plain numbers, except under the names that mean a direction or a length here (#367): those turn with

@@ -24,21 +24,17 @@ public sealed partial class GraphWorkspaceViewModel
     {
         if (!CanReadPointFile(node)) throw new InvalidOperationException(LocalizationService.Shared.Get("PointSet.File.SelectCard"));
         choice ??= new();
-        var folder = ProjectFolder();
-        var before = node.Parameters;
-        var card = PointFileSnapshot(node, before);
-        var file = PointFileCard.File(card);
-        var next = choice.Path is { } path ? PointFileCard.StoredPath(PointFileCard.FullPath(path, folder), folder) : file;
-        if (next.Length == 0) throw new InvalidOperationException(LocalizationService.Shared.Get("PointSet.File.Choose"));
-        var settings = PointFileCard.ReadSettings(SameEnding(file, next) ? card : PointFileCard.WithUsualAxes(card, next));
-        settings = new(choice.Up ?? settings.Up, choice.Front ?? settings.Front, choice.MetresPerUnit ?? settings.MetresPerUnit, choice.Mirror ?? settings.Mirror,
-            choice.Origin ?? settings.Origin, choice.MostPoints ?? settings.MostPoints, choice.Values ?? settings.Values);
-        settings.Check();
-        var read = await Task.Run(() => PointFileCard.Read(PointFileCard.With(card, next, settings), folder, other: choice.Values is null && file != next));
-        // Somebody edited, locked or removed the card while a big file was read.
-        if (!CanReadPointFile(node) || !ReferenceEquals(node.Parameters, before))
-            throw new InvalidOperationException(LocalizationService.Shared.Get("PointSet.File.Busy"));
-        ExecuteEdit(new SetNodeParametersCommand(node, before, [.. read.Parameters!], LocalizationService.Shared.Get("PointSet.File.History")));
+        await ReadIntoCardAsync(node, (card, folder) =>
+        {
+            var file = PointFileCard.File(card);
+            var next = choice.Path is { } path ? PointFileCard.StoredPath(PointFileCard.FullPath(path, folder), folder) : file;
+            if (next.Length == 0) throw new InvalidOperationException(LocalizationService.Shared.Get("PointSet.File.Choose"));
+            var settings = PointFileCard.ReadSettings(SameEnding(file, next) ? card : PointFileCard.WithUsualAxes(card, next));
+            settings = new(choice.Up ?? settings.Up, choice.Front ?? settings.Front, choice.MetresPerUnit ?? settings.MetresPerUnit, choice.Mirror ?? settings.Mirror,
+                choice.Origin ?? settings.Origin, choice.MostPoints ?? settings.MostPoints, choice.Values ?? settings.Values);
+            settings.Check();
+            return (PointFileCard.With(card, next, settings), choice.Values is null && file != next);
+        });
     }
 
     /// <summary>What Node Properties says about the file: its points, and whether it has changed since.</summary>
@@ -48,16 +44,20 @@ public sealed partial class GraphWorkspaceViewModel
         var card = PointFileSnapshot(node, node.Parameters);
         var file = PointFileCard.File(card);
         if (file.Length == 0) return text.Get("PointSet.File.Choose");
+        if (IsReadingPointFile(node)) return text.Get("PointSet.File.Reading");
         if (PointFileCard.Info(card) is not { } info) return text.Get("PointSet.File.NotRead");
         var lines = new List<string> { text.Get("PointSet.File.Size", info.Size[0], info.Size[1], info.Size[2]) };
         if (info.Points + info.Dropped < info.InFile) lines.Add(text.Get("PointSet.File.Thinned", info.Points, info.InFile));
         if (info.Dropped > 0) lines.Add(text.Get("PointSet.File.Dropped", info.Dropped));
+        if (info.Moves) lines.Add(text.Get("PointSet.File.Moves"));
         if (info.Unread.Length > 0) lines.Add(text.Get("PointSet.File.Unread", string.Join(", ", info.Unread)));
         if (info.UnsureFaces > 0) lines.Add(text.Get("PointSet.File.UnsureFaces", info.UnsureFaces));
         string? path = null;
         try { path = PointFileCard.FullPath(file, ProjectFolder()); }
         catch (InvalidDataException) { } // a project that is not saved has no folder to look in
-        if (path is null || PointFileCache.Hash(path) is not { } hash) lines.Add(text.Get("PointSet.File.Missing"));
+        string? hash = null;
+        if (path is not null && !PointFileCache.TryHash(path, () => Avalonia.Threading.Dispatcher.UIThread.Post(() => PointFileReadingChanged?.Invoke()), out hash)) return string.Join("\n", lines);
+        if (hash is null) lines.Add(text.Get("PointSet.File.Missing"));
         else if (hash != info.Hash) lines.Add(text.Get("PointSet.File.Changed"));
         return string.Join("\n", lines);
     }
@@ -79,17 +79,23 @@ public sealed partial class GraphWorkspaceViewModel
     private List<NodeParameterSnapshot> WithPointFile(GraphNodeViewModel node, List<NodeParameterSnapshot> parameters, string changed)
     {
         if (!PointFileCard.Is(node.Definition.Kind) || !PointFileCard.IsSetting(changed)) return parameters;
-        var card = PointFileSnapshot(node, parameters);
-        var before = PointFileSnapshot(node, node.Parameters);
-        var file = PointFileCard.File(card);
-        if (changed == PointFileCard.FileParameter && file.Length > 0 && !SameEnding(PointFileCard.File(before), file))
-            card = PointFileCard.WithUsualAxes(card, file);
-        if (changed is PointFileCard.UpParameter or PointFileCard.FrontParameter) card = PointFileCard.WithTurnedAxis(card, before, changed);
+        var card = PointFileChanged(node, parameters, changed);
         try { return [.. PointFileCard.Read(card, ProjectFolder(), other: changed == PointFileCard.FileParameter).Parameters!]; }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             throw new InvalidDataException(exception.Message, exception);
         }
+    }
+
+    // The card after one of its parameters became another one, before its file is read.
+    private static GraphNodeSnapshot PointFileChanged(GraphNodeViewModel node, IReadOnlyList<NodeParameterSnapshot> parameters, string changed)
+    {
+        var card = PointFileSnapshot(node, parameters);
+        var before = PointFileSnapshot(node, node.Parameters);
+        var file = PointFileCard.File(card);
+        if (changed == PointFileCard.FileParameter && file.Length > 0 && !SameEnding(PointFileCard.File(before), file))
+            card = PointFileCard.WithUsualAxes(card, file);
+        return changed is PointFileCard.UpParameter or PointFileCard.FrontParameter ? PointFileCard.WithTurnedAxis(card, before, changed) : card;
     }
 
     private static GraphNodeSnapshot PointFileSnapshot(GraphNodeViewModel node, IReadOnlyList<NodeParameterSnapshot>? parameters) =>

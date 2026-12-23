@@ -28,7 +28,7 @@ The points come from the node wired into the Point Set Output's **Source**:
 | --- | --- |
 | **Procedural Model** | A shape made in the editor (sphere, torus, knot…). |
 | **Procedural Spline** | A curve made in the editor; see [Use a curve](#use-a-curve). |
-| **Point File** | The points of an OBJ or PLY file: a model or a scanned cloud; see [Use the points of a file](#point-files). |
+| **Point File** | The points of an OBJ, PLY or glTF file: a model or a scanned cloud; see [Use the points of a file](#point-files). |
 | **Text** | The letters of a text; see [Particles form words](#text). |
 | **Engine Mesh** / **Skeletal Mesh** | A static or skinned mesh of the game engine; see [Use engine meshes](#use-engine-meshes). |
 | **Engine Spline** | Splines of the game engine, by slot; see [Curves from the engine](#curves-from-the-engine). |
@@ -410,35 +410,41 @@ A **Derived Field** with **From** set to **Curve** reads a curve Point Set as a 
 
 ## Use the points of a file {#point-files}
 
-A **Point File** card takes the points of a model or a scan into the effect. It reads two formats, as text or binary: **OBJ** and **PLY**.
+A **Point File** card takes the points of a model or a scan into the effect. It reads **OBJ**, **PLY** (text or binary) and **glTF** (`.glb`, `.gltf`).
 
 Try the sample `Assets/Samples/CpuPointFile.lfxproj` first: 2,400 particles rise from the ground and build a shell, each with the colour of its point.
 
-1. In the **Attribute Graph**, right-click empty space and add **Point File**. Connect it to a **Point Set Output**.
-2. Select the card and press **Choose File** in Node Properties.
-3. Check the size in the status line, and look at the points with a double-click on the output. If the figure lies down or looks away, change the settings below.
+1. Drop one or more files on the **Attribute Graph**, or right-click empty space and choose **Point File…** under **Add Node**.
+2. A window shows the file as the effect will have it, with arrows for right, up and front and a box of 1 m. If the figure lies down, looks away or has the wrong size, change the answers beside the picture. ◀ and ▶ show the other files. Files of one format share one answer.
+3. Press **Import**. Each file gets a **Point File** card and a **Point Set Output** with its name. One undo takes them all away.
+
+**Choose File** in Node Properties of a card opens the same window and gives the card another file.
+
+**A file outside the project's folder** is kept by its full path, which can show the name of your account to everyone who gets the project. The window says so and can copy the file into the folder `Point Files` of the project. It never writes over another file.
 
 | Setting | What it does |
 | --- | --- |
 | **File** | The file. A file in the folder of the saved project is kept by its place from there, so the project can move. |
-| **Up in the file**, **Front in the file** | The axes of the file that point up and to the front. The file does not say them. A new file starts with the usual ones: OBJ up +Y, front +Z; PLY up +Z, front −Y. Up and front cannot lie on one axis: when you choose the axis of the other one, that one turns along. |
+| **Up in the file**, **Front in the file** | The axes of the file that point up and to the front. A glTF fixes them (up +Y, front +Z, metres). OBJ and PLY do not say them, so a new file starts with the usual ones: OBJ up +Y, front +Z; PLY up +Z, front −Y. Up and front cannot lie on one axis: when you choose the axis of the other one, that one turns along. |
 | **Metres for one unit** | 1 for a file in metres, 0.01 for centimetres, 0.001 for millimetres. |
 | **Mirror left and right** | For a file from a left-handed tool. Turn it on when writing on the model reads backwards. |
 | **Origin** | Where the zero lies: as in the file, in the middle, or in the middle of the underside. A scan with map coordinates lies far from its zero: choose one of the last two. |
 | **Most points (cloud)** | A cloud with more points is thinned evenly to this number (100,000 at first). A model keeps all its points. |
+| **Read when it is saved** | Reads the file again each time a tool saves it, while the Attribute Graph is open. Each time is one step of undo. Off at first. |
 
 What comes along:
 
 * **A model** (a file with faces) keeps its triangles, so **Surface** spreads particles evenly over it. Faces with more corners are cut into triangles, also hollow ones. When a face crosses itself, the status line says so.
 * **A cloud** (no faces) has points only: use **Vertex**. Points without a place, as scanners write them for a beam that never came back, are left out.
-* **Lines** of an OBJ, and edges of a PLY, are kept when the file has no faces.
+* **All parts of a glTF scene** are placed as in the scene and become one Point Set. A file with bones, shapes or an animation gives its rest pose; the status line says so. Compressed glTF files (Draco, meshopt) are refused: export without compression.
+* **Lines** of an OBJ or a glTF, and edges of a PLY, are kept when the file has no faces.
 * **Normals, colours and UV** are read when the file has them. Without normals, a model gets them from its faces, and the points of a cloud look up. Without colours the points are white.
-* **Other values** of a PLY, such as `intensity`, become attributes when you choose them (below).
+* **Other values** of a PLY, such as `intensity`, and values of a glTF whose names begin with `_`, become attributes when you choose them (below).
 * Materials and textures are not read. The status line names what was left out.
 
 ### Values of a file as attributes
 
-A PLY can give each point more numbers: how bright the scanner saw it, how sure it was, a speed. Node Properties lists them under **Values as attributes**.
+A PLY or a glTF can give each point more numbers: how bright the scanner saw it, how sure it was, a speed. Node Properties lists them under **Values as attributes**.
 
 1. Tick a value. It becomes an attribute of the points, like those of a [Point Attributes](#your-own-attributes) card.
 2. Change its name in the field beside it, if you like. A name starts with a letter or `_`; the built-in names are taken.
@@ -450,7 +456,7 @@ A PLY can give each point more numbers: how bright the scanner saw it, how sure 
 * At most 16 values can be chosen. A chosen value makes the project larger. The exported effect holds only those that something reads.
 * When you choose another file, the values that it has too stay chosen.
 
-**The points are stored in the project.** The exported effect, another PC and the game do not need the file. When the file changes, the status line says so and the effect stays as it is until you press **Read Again**. Changing a setting reads the file again, so the file must be there for that. Undo brings the setting and its points back together.
+**The points are stored in the project.** The exported effect, another PC and the game do not need the file. When the file changes, the status line says so and the effect stays as it is until you press **Read Again**, unless **Read when it is saved** is on. Changing a setting reads the file again, so the file must be there for that. Undo brings the setting and its points back together.
 
 At most 256 MB of file, 8,000,000 points of a cloud, 1,000,000 points and 2,000,000 triangles of a model are read. A Point File cannot be used with **Inside**, like every other model that was not made in the editor.
 

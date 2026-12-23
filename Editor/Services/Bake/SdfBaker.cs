@@ -2,12 +2,13 @@ using System.Globalization;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Services.PointSets.Files;
 
 namespace LiberaFx.Services.Bake;
 
 /// <summary>
 /// #111 / #110: bakes an SDF Field into a distance grid (LFBK Sdf, one channel, metres, cubic cells, at most 64 a
-/// side) — from its SDF Shape chain, or from a triangle mesh file (Wavefront OBJ). The grid covers the shapes'
+/// side) — from its SDF Shape chain, or from the faces of a file (every format of Point File, #115). The grid covers the shapes'
 /// or mesh's bounds plus the Field's Radius, so everything it pushes within is inside the box
 /// (docs/design/sdf.md §2).
 /// </summary>
@@ -34,7 +35,7 @@ public static class SdfBaker
         {
             var path = Path.IsPathFullyQualified(meshPath) ? meshPath
                 : Path.Combine(folder ?? throw new InvalidDataException($"SDF Field '{name}': save the project first, or give the mesh file as an absolute path."), meshPath);
-            return BakeMesh(ReadObj(PointSets.Files.PointFiles.Load(path)), resolution, radius, hash);
+            return BakeMesh(ReadMesh(PointFiles.Read(PointFiles.Open(path)), MeshSettings(sdfNode)), resolution, radius, hash);
         }
         var graph = GraphLayers.Find(root, GraphLayer.Field)?.ChildGraph ?? throw new InvalidDataException("The effect has no World Field graph.");
         var shapes = WorldFieldTable.SdfShapes(graph, sdfNode.Id, name);
@@ -52,7 +53,10 @@ public static class SdfBaker
         if (meshPath.Length > 0)
         {
             var path = Path.IsPathFullyQualified(meshPath) ? meshPath : folder is null ? null : Path.Combine(folder, meshPath);
-            mesh = path is not null && File.Exists(path) ? Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path))) : meshPath;
+            mesh = (path is null ? null : PointFileCache.Hash(path)) ?? meshPath;
+            // The axes and the unit belong to the model. Bakes from before them are shown as old: baked again they are another model.
+            try { mesh += " " + MeshSettings(sdfNode).Describe(); }
+            catch (InvalidDataException) { } // baking says what is wrong with them
         }
         IReadOnlyList<WorldFieldSdfShape> shapes = [];
         if (meshPath.Length == 0 && graph is not null)
@@ -226,15 +230,24 @@ public static class SdfBaker
         }
     }
 
-    /// <summary>The model of an OBJ file (#115: the reader of Point File), with its numbers taken as effect space.</summary>
-    public static Mesh ReadObj(ReadOnlySpan<byte> file)
+    /// <summary>The model of a file in the effect: the same places as the points of a Point File card with the same settings.</summary>
+    public static Mesh ReadMesh(PointFileData data, PointFileSettings settings)
     {
-        var data = PointSets.Files.ObjFile.Read(file);
-        var vertices = new (double, double, double)[data.Count];
-        for (var i = 0; i < vertices.Length; i++) vertices[i] = (data.Positions[i * 3], data.Positions[i * 3 + 1], data.Positions[i * 3 + 2]);
-        var triangles = new (int, int, int)[data.Triangles.Length / 3];
-        for (var i = 0; i < triangles.Length; i++) triangles[i] = (data.Triangles[i * 3], data.Triangles[i * 3 + 1], data.Triangles[i * 3 + 2]);
+        var (positions, corners) = PointFileImport.Model(data, settings);
+        var vertices = new (double, double, double)[positions.Length / 3];
+        for (var i = 0; i < vertices.Length; i++) vertices[i] = (positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]);
+        var triangles = new (int, int, int)[corners.Length / 3];
+        for (var i = 0; i < triangles.Length; i++) triangles[i] = (corners[i * 3], corners[i * 3 + 1], corners[i * 3 + 2]);
         return new Mesh(vertices, triangles);
+    }
+
+    /// <summary>The axes and the unit of the node's mesh file.</summary>
+    public static PointFileSettings MeshSettings(GraphNodeSnapshot node)
+    {
+        var settings = new PointFileSettings(PointFileSettings.Axis(Text(node, "bakeMeshUp") ?? "+y"), PointFileSettings.Axis(Text(node, "bakeMeshFront") ?? "+z"),
+            Number(node, "bakeMeshUnit") ?? 1, node.Parameters?.FirstOrDefault(item => item.Id == "bakeMeshMirror")?.Value.ValueKind == JsonValueKind.True);
+        settings.Check();
+        return settings;
     }
 
     private static string? Text(GraphNodeSnapshot node, string id) =>

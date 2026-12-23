@@ -562,12 +562,16 @@ public sealed partial class LiberaFxMcpTools
         [Description("Existing node GUID.")] string nodeId,
         [Description("Parameter ID from the node definition, for example value.")] string parameterId,
         [Description("Actual JSON value, not JSON encoded as a string: a number, boolean, string, or component array matching the parameter type.")] JsonElement value) =>
-        await ChatMcpExecution.InvokeAsync(() =>
+        await await ChatMcpExecution.InvokeAsync(async () =>
         {
             var graph = activeGraph.Graph;
             var node = FindNode(graph, nodeId);
-            try { graph.SetParameter(node, parameterId, value); }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or InvalidDataException)
+            try
+            {
+                if (graph.IsPointFileSetting(node, parameterId)) await graph.SetPointFileSettingAsync(node, parameterId, value); // #115: it reads the file
+                else graph.SetParameter(node, parameterId, value);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or InvalidDataException or IOException or UnauthorizedAccessException)
             { throw new McpException(ex.Message); }
             return WithLostWires(graph, SerializeNode(graph, node.Id));
         });

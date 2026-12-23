@@ -4406,6 +4406,10 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
   - Flow direction `direction` (`vector3`): `[1, 0, 0]`
   - Bake resolution `bakeResolution` (`int`): `32`
   - Bake from mesh file `bakeMesh` (`string`): `""`
+  - Up in the file `bakeMeshUp` (`string`): `"+y"`
+  - Front in the file `bakeMeshFront` (`string`): `"+z"`
+  - Metres for one unit `bakeMeshUnit` (`float`): `1.0`
+  - Mirror left and right `bakeMeshMirror` (`bool`): `false`
 
 <span id="node-worldfieldsdfshape"></span>
 #### SDF Shape
@@ -4699,6 +4703,7 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
   - Mirror left and right `mirror` (`bool`): `false`
   - Origin `origin` (`string`): `"file"`
   - Most points (cloud) `mostPoints` (`int`): `100000`
+  - Read when it is saved `readOnSave` (`bool`): `false`
 
 <span id="node-pointsetoutput"></span>
 #### Point Set Output

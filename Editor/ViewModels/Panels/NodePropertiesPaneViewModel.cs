@@ -321,6 +321,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         InspectorPluginService.Shared.DefaultsChanged += OnInspectorDefaultsChanged;
         InspectorPluginService.Shared.PropertyChanged += OnInspectorPluginServiceChanged;
         _graph.PropertyChanged += OnGraphChanged;
+        _graph.PointFileReadingChanged += RaisePointFileChanged;
         _graph.Nodes.CollectionChanged += OnNodesChanged;
         _graph.Connections.CollectionChanged += OnConnectionsChanged;
         if (_graph.GroupAssets is { } catalog) catalog.Changed += OnGroupAssetsChanged;
@@ -368,12 +369,14 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         }
         if (e.PropertyName != nameof(ActiveGraphProvider.Graph)) return;
         _graph.PropertyChanged -= OnGraphChanged;
+        _graph.PointFileReadingChanged -= RaisePointFileChanged;
         _graph.Nodes.CollectionChanged -= OnNodesChanged;
         _graph.Connections.CollectionChanged -= OnConnectionsChanged;
         if (_graph.GroupAssets is { } previous) previous.Changed -= OnGroupAssetsChanged;
         _graph = _activeGraph.Graph;
         _pinnedNode = null;
         _graph.PropertyChanged += OnGraphChanged;
+        _graph.PointFileReadingChanged += RaisePointFileChanged;
         _graph.Nodes.CollectionChanged += OnNodesChanged;
         _graph.Connections.CollectionChanged += OnConnectionsChanged;
         if (_graph.GroupAssets is { } current) current.Changed += OnGroupAssetsChanged;
@@ -824,6 +827,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         InspectorPluginService.Shared.DefaultsChanged -= OnInspectorDefaultsChanged;
         InspectorPluginService.Shared.PropertyChanged -= OnInspectorPluginServiceChanged;
         _graph.PropertyChanged -= OnGraphChanged;
+        _graph.PointFileReadingChanged -= RaisePointFileChanged;
         _graph.Nodes.CollectionChanged -= OnNodesChanged;
         _graph.Connections.CollectionChanged -= OnConnectionsChanged;
         if (_graph.GroupAssets is { } catalog) catalog.Changed -= OnGroupAssetsChanged;

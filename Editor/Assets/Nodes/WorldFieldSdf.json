@@ -117,6 +117,92 @@
       "displayNameKey": "Field.Param.SdfBakeMesh"
     },
     {
+      "id": "bakeMeshUp",
+      "name": "Up in the file",
+      "type": "string",
+      "defaultValue": "+y",
+      "displayNameKey": "PointSet.FileUp",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "+x",
+            "name": "+X"
+          },
+          {
+            "value": "-x",
+            "name": "-X"
+          },
+          {
+            "value": "+y",
+            "name": "+Y"
+          },
+          {
+            "value": "-y",
+            "name": "-Y"
+          },
+          {
+            "value": "+z",
+            "name": "+Z"
+          },
+          {
+            "value": "-z",
+            "name": "-Z"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bakeMeshFront",
+      "name": "Front in the file",
+      "type": "string",
+      "defaultValue": "+z",
+      "displayNameKey": "PointSet.FileFront",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "+x",
+            "name": "+X"
+          },
+          {
+            "value": "-x",
+            "name": "-X"
+          },
+          {
+            "value": "+y",
+            "name": "+Y"
+          },
+          {
+            "value": "-y",
+            "name": "-Y"
+          },
+          {
+            "value": "+z",
+            "name": "+Z"
+          },
+          {
+            "value": "-z",
+            "name": "-Z"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bakeMeshUnit",
+      "name": "Metres for one unit",
+      "type": "float",
+      "defaultValue": 1.0,
+      "displayNameKey": "PointSet.FileUnit"
+    },
+    {
+      "id": "bakeMeshMirror",
+      "name": "Mirror left and right",
+      "type": "bool",
+      "defaultValue": false,
+      "displayNameKey": "PointSet.FileMirror"
+    },
+    {
       "id": "bakedData",
       "name": "Baked data",
       "type": "bakedData",

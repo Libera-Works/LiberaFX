@@ -117,8 +117,9 @@ public sealed partial class LayerFlowView : UserControl
                 e.Handled = true;
             }
         };
-        AttachedToVisualTree += (_, _) => { _attached = true; Observe(); Refresh(); };
-        DetachedFromVisualTree += (_, _) => { _attached = false; Observe(); };
+        AttachedToVisualTree += (_, _) => { _attached = true; Observe(); Refresh(); _savedFiles.Start(); };
+        DetachedFromVisualTree += (_, _) => { _attached = false; Observe(); _savedFiles.Stop(); };
+        TakePointFiles();
     }
 
     internal static IBrush ThemeBrush(string key) =>
@@ -571,6 +572,7 @@ public sealed partial class LayerFlowView : UserControl
         var add = new MenuItem { Header = text.Get("Layers.Context.AddNode"), IsEnabled = editable };
         if (layer == GraphLayer.Attribute)
         {
+            add.Items.Add(PointFileMenu(graph, at));
             add.Items.Add(ShapeMenu(graph, at));
             var bones = new MenuItem { Header = text.Get("PointSet.Preset.Bones") };
             bones.Click += (_, _) => graph.RunAuthoringAction(() =>

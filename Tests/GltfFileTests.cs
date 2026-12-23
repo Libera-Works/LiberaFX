@@ -22,7 +22,7 @@ internal static class GltfFileTests
     }
 
     // One buffer with everything in it, and the JSON that shows it.
-    private sealed class Maker
+    internal sealed class Maker
     {
         private readonly MemoryStream _data = new();
         public readonly JsonArray Views = [], Accessors = [], Meshes = [], Nodes = [];
@@ -86,14 +86,14 @@ internal static class GltfFileTests
         public GltfFile Read() => GltfFile.Read(Glb());
     }
 
-    private static byte[] Bytes(params float[] values)
+    internal static byte[] Bytes(params float[] values)
     {
         var bytes = new byte[values.Length * 4];
         for (var i = 0; i < values.Length; i++) BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(i * 4), values[i]);
         return bytes;
     }
 
-    private static byte[] Shorts(params int[] values)
+    internal static byte[] Shorts(params int[] values)
     {
         var bytes = new byte[values.Length * 2];
         for (var i = 0; i < values.Length; i++) BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(i * 2), (ushort)values[i]);
