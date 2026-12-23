@@ -80,13 +80,22 @@ auto PointSet::sort(const SortOrder& order) noexcept -> Result
         std::stable_sort(sorted.begin(), sorted.end(), [&](std::uint32_t a, std::uint32_t b) {
             return groups[a] != groups[b] ? groups[a] < groups[b] : keys[a] < keys[b];
         });
-        auto strips = std::make_shared<std::vector<std::uint32_t>>(count);
+        auto strips = std::vector<std::uint32_t>(count);
         auto strip = 0u;
         for (auto index = 0u; index < count; ++index) {
             if (order.strips == 1)
                 strip = static_cast<std::uint32_t>(std::uint64_t{index} * order.parts / std::max(count, 1u));
             else if (order.strips == 2 && index > 0 && groups[sorted[index]] != groups[sorted[index - 1]]) ++strip;
-            (*strips)[index] = strip;
+            strips[index] = strip;
+        }
+        auto table = std::shared_ptr<Strips>{}; // one strip needs none
+        if (order.strips != 0 && count != 0) {
+            table = std::make_shared<Strips>();
+            table->closed.resize(order.strips == 1 ? order.parts : strip + 1);
+            for (auto next = std::size_t{}, index = std::size_t{}; next <= table->closed.size(); ++next) {
+                while (index < count && strips[index] < next) ++index;
+                table->first.push_back(static_cast<std::uint32_t>(index));
+            }
         }
         // The new place of every old point, for the primitives' corners.
         auto place = std::vector<std::uint32_t>(count);
@@ -138,7 +147,7 @@ auto PointSet::sort(const SortOrder& order) noexcept -> Result
                 next.keys[index] = chains_->keys[sorted[index]];
                 if (!exists[sorted[index]]) continue;
                 next.points.push_back(index);
-                next.strips.push_back((*strips)[index]);
+                next.strips.push_back(strips[index]);
             }
             chains = std::make_shared<const Chains>(std::move(next));
         }
@@ -146,7 +155,7 @@ auto PointSet::sort(const SortOrder& order) noexcept -> Result
         chains_ = std::move(chains);
         colors_ = std::move(colors);
         user_ = std::move(user);
-        strips_ = std::move(strips);
+        strips_ = std::move(table);
         weights_.reset();
         ++revision_;
         return Result::Ok;

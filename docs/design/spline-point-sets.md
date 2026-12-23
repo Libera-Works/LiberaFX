@@ -31,6 +31,19 @@ A curve is a Point Set with the **curve** flag (GPU header word 11, value 8), ne
   - `Bezier = 0`: the tangents are used as given.
   - `CatmullRom = 1`: centripetal (alpha 0.5, no cusps or self-loops on uneven spacing). At configure time Core turns it into Bezier tangents, so every reader evaluates one cubic Bezier form. Open ends repeat the end knots.
 
+### Several curves in one set (#116)
+
+A set can hold several curves, a **strip** each (`PointSet::configureCurves`). A strip is a run of neighbouring points: one table says where each strip
+starts, and it ends where the next one starts. Each strip has its own *closed*. A strip may be empty; a curve strip with one knot is refused.
+
+- Length, UV0 and frame of a place are those of its strip, so a strip reads as a set with that curve alone. Picks by length cover all strips.
+- `curveLocation(set, u, strip)` finds a place on one strip. An empty strip, or a number past the last one, gives a place that reads zeros.
+- The table (`Strips`) is the same one that Sort Points fills. It never changes once a set has it, so a new pose can share it. Lengths are not in it.
+- GPU: bit 9 of word 21. The table follows the last knot: the count, then first knot, first segment, closed and twist for each strip, and once
+  more for the end. **The shader does not read it yet**; that comes with the first card that makes strips.
+- Package (source kind 5): the byte *closed* is 2, and after the knot count come u32 strips, and u32 knots and u8 closed for each.
+- A set with one curve has no table: its package and its GPU words are the same as before.
+
 Each segment's cubic is `P0 = knot[i].Position`, `P1 = P0 + knot[i].LeaveTangent`, `P2 = P3 + knot[i+1].ArriveTangent`, `P3 = knot[i+1].Position`.
 
 ### Arc-length table and frames

@@ -360,6 +360,23 @@ auto PointSet::setUserColumns(std::vector<std::vector<float>> columns) noexcept 
     } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
 }
 
+auto PointSet::setStrips(Strips strips) noexcept -> Result {
+    if (curve() || strips.closed.empty() || strips.closed.size() > kLbMaxStrips || strips.first.size() != strips.closed.size() + 1 ||
+        strips.first.front() != 0 || strips.first.back() != geometry_->points || !std::is_sorted(strips.first.begin(), strips.first.end()))
+        return Result::InvalidArgument;
+    try {
+        strips_ = std::make_shared<const Strips>(std::move(strips));
+        ++revision_;
+        return Result::Ok;
+    } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
+auto PointSet::strip(std::uint32_t point) const noexcept -> std::uint32_t {
+    if (!strips_ || point >= strips_->first.back()) return 0;
+    const auto& first = strips_->first;
+    return static_cast<std::uint32_t>(std::upper_bound(first.begin(), first.end(), point) - first.begin()) - 1;
+}
+
 auto PointSet::setChains(Chains chains) noexcept -> Result {
     if (chains.keys.size() != geometry_->points || chains.points.size() != chains.strips.size() ||
         !std::is_sorted(chains.strips.begin(), chains.strips.end()) ||

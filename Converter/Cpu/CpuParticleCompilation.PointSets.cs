@@ -268,12 +268,9 @@ public static partial class CpuParticleCompilation
                     }
                     else if (set.Curve is { } curve)
                     {
-                        // 5 Procedural Spline: u8 type (0 Bezier, 1 Catmull-Rom), u8 closed, u32 knots, 16 f32 a knot.
+                        // 5 Procedural Spline: ProceduralCurve.Write.
                         source_.Write((byte)5);
-                        source_.Write(curve.Type);
-                        source_.Write((byte)(curve.Closed ? 1 : 0));
-                        source_.Write(curve.KnotCount);
-                        foreach (var value in curve.Knots) source_.Write(value);
+                        curve.Write(source_);
                     }
                     else if (set.CurveSlot is { } curveSlot)
                     {

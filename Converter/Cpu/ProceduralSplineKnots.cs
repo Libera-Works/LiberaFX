@@ -9,6 +9,32 @@ public sealed record ProceduralCurve(byte Type, bool Closed, float[] Knots)
     public const byte Bezier = 0, CatmullRom = 1;
     public const int KnotFloats = 16, MaxKnots = 65536;
     public int KnotCount => Knots.Length / KnotFloats;
+
+    /// <summary>#116 Several curves in one set, one after the other: the knots of each (0, or 2 and more) and whether it is closed.
+    /// Null: one curve.</summary>
+    public IReadOnlyList<(int Knots, bool Closed)>? Strips { get; init; }
+
+    // Source kind 5 of the Point Set table (Core LbCpuParticlePointSets.cpp): u8 type, u8 closed (2: strips follow), u32 knots,
+    // [u32 strips, each a u32 knot count and a u8 closed], 16 f32 a knot. One strip is written as a plain curve.
+    public void Write(BinaryWriter writer)
+    {
+        var strips = Strips is { Count: > 1 } ? Strips : null;
+        if (Strips is { Count: 0 } || Strips?.Sum(strip => (long)strip.Knots) is { } sum && sum != KnotCount || Strips?.Any(strip => strip.Knots is < 0 or 1) == true)
+            throw new InvalidDataException("The strips of a curve do not fit its knots.");
+        writer.Write(Type);
+        writer.Write((byte)(strips is not null ? 2 : (Strips?[0].Closed ?? Closed) ? 1 : 0));
+        writer.Write(KnotCount);
+        if (strips is not null)
+        {
+            writer.Write(strips.Count);
+            foreach (var (knots, closed) in strips)
+            {
+                writer.Write(knots);
+                writer.Write((byte)(closed ? 1 : 0));
+            }
+        }
+        foreach (var value in Knots) writer.Write(value);
+    }
 }
 
 public static class ProceduralSplineKnots

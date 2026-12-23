@@ -234,6 +234,18 @@ int main()
     LIBERAFX_CHECK(p[0] == 3 && sorted.strip(1) == 0 && sorted.strip(2) == 1);
     LIBERAFX_CHECK(pointOrder(snapshots(sorted), starts).size() == 4 && starts.size() == 2);
 
+    // #116 the one table of strips: more parts than points leaves empty strips; a set can also be given its strips.
+    order.parts = 6;
+    sorted = line;
+    LIBERAFX_CHECK(sorted.sort(order) == Result::Ok && sorted.stripCount() == 6);
+    LIBERAFX_CHECK((sorted.strips()->first == std::vector<std::uint32_t>{0, 1, 2, 2, 3, 4, 4}));
+    LIBERAFX_CHECK(sorted.strip(1) == 1 && sorted.strip(2) == 3 && sorted.strip(3) == 4);
+    auto given = line;
+    LIBERAFX_CHECK(given.stripCount() == 1 && given.setStrips(Strips{{0, 0, 3, 4}, {0, 1, 0}}) == Result::Ok);
+    LIBERAFX_CHECK(given.stripCount() == 3 && given.strip(0) == 1 && given.strip(3) == 2 && !given.shares(line));
+    for (const auto& wrong : {Strips{}, Strips{{0, 3}, {0}}, Strips{{1, 4}, {0}}, Strips{{0, 3, 2, 4}, {0, 0, 0}}, Strips{{0, 4}, {0, 0}}})
+        LIBERAFX_CHECK(given.setStrips(wrong) == Result::InvalidArgument && given.stripCount() == 3);
+
     // Refused: bad settings, and curves (already in order along the curve).
     order = SortOrder{};
     order.key = 5;

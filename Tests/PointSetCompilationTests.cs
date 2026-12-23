@@ -147,6 +147,7 @@ internal static partial class PointSetCompilationTests
                     Require(alive == 256 && quadrants.All(n => n > 40), $"The burst goes round the circle ({alive} alive; {string.Join(", ", quadrants)}).");
                 }
                 finally { Marshal.FreeHGlobal(memory); Check(release(host)); }
+                CurveStrips(bytes, PointSetTable.Extract(curveGraph).Sets.Single().Curve!);
                 CurveParticles(curveGraph, system.Id, create, advance, release, count, particle);
                 EngineCurves(curveGraph, spline.Id, system.Id, library);
                 BoneSlots(library);
@@ -162,6 +163,55 @@ internal static partial class PointSetCompilationTests
                         ? item with { Parameters = [new("knots", "string", JsonSerializer.SerializeToElement(knots))] } : item).ToArray() };
                     return root with { Nodes = root.Nodes.Select(item => item.Id == layer.Id ? item with { ChildGraph = replaced } : item).ToArray() };
                 }
+            }
+
+            // #116 several curves in one set, before a card makes one: seven knots in twelve strips take the bytes of the eight knots, so
+            // they fit into the same package. A square around x -5, an open line at x 5, and ten empty strips.
+            void CurveStrips(byte[] package, ProceduralCurve ring)
+            {
+                static byte[] Written(ProceduralCurve curve)
+                {
+                    using var stream = new MemoryStream();
+                    using (var writer = new BinaryWriter(stream)) curve.Write(writer);
+                    return stream.ToArray();
+                }
+                static float[] Knot(float x, float y, float z) => [x, y, z, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1];
+                var strips = new ProceduralCurve(ProceduralCurve.Bezier, false,
+                    [.. Knot(-6, 0, -1), .. Knot(-4, 0, -1), .. Knot(-4, 0, 1), .. Knot(-6, 0, 1), .. Knot(5, 0, -2), .. Knot(5, 0, 0), .. Knot(5, 0, 2)])
+                    { Strips = [(4, true), .. Enumerable.Repeat((0, true), 10), (3, false)] };
+                byte[] before = Written(ring), after = Written(strips);
+                Require(Written(ring with { Strips = [(8, true)] }).SequenceEqual(before), "One strip is written as the plain curve.");
+                Expect(() => Written(strips with { Strips = [(4, true), (2, false)] }), "do not fit");
+                Expect(() => Written(strips with { Strips = [(6, true), (1, false)] }), "do not fit");
+                var at = package.AsSpan().IndexOf(before);
+                Require(before.Length == after.Length && at > 0, "The package holds the curve as it was written.");
+                var changed = package.ToArray();
+                after.CopyTo(changed, at);
+                Check(create(changed, (ulong)changed.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
+                var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
+                try
+                {
+                    Check(advance(host, 0, 0));
+                    var id = system.Id.ToByteArray(true);
+                    Check(count(host, id, out var alive));
+                    int square = 0, closing = 0, line = 0;
+                    for (uint index = 0; index < alive; ++index)
+                    {
+                        Check(particle(host, id, index, memory));
+                        double x = CpuParticleSnapshotLayout.Lane(memory, 0), z = CpuParticleSnapshotLayout.Lane(memory, 2);
+                        if (Math.Abs(x - 5) < 1e-3 && Math.Abs(z) < 2.001) ++line;
+                        else if (Math.Abs(Math.Max(Math.Abs(x + 5), Math.Abs(z)) - 1) < 1e-3)
+                        {
+                            ++square;
+                            if (x < -5.999) ++closing;
+                        }
+                    }
+                    Require(line + square == alive && line > alive / 5 && square > alive / 2 && closing > alive / 12,
+                        $"Particles lie on the closed square and on the open line, not between them ({alive}: {square} with {closing} on the closing side, {line}).");
+                }
+                finally { Marshal.FreeHGlobal(memory); Check(release(host)); }
+                changed[at + 10] = 5; // the first strip says five knots: the sum is wrong
+                Require(create(changed, (ulong)changed.Length, 32, 64 * 1024 * 1024, 4096, 10000, out _) != 0, "Strips that do not fit the knots are refused.");
             }
 
             // Point Set Weight: Position.y masked at 0.01 keeps the sphere's upper half (the equator ring excluded),

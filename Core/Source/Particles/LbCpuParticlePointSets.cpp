@@ -304,21 +304,41 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         }
         if (kind == 5) {
             auto knots = std::uint32_t{};
-            if (rest < 2 || at[0] > 1 || at[1] > 1) return Result::InvalidBinary;
+            // u8 type, u8 closed (2: strips follow, #116), u32 knots, [u32 strips, each a u32 knot count and a u8 closed], knots.
+            if (rest < 2 || at[0] > 1 || at[1] > 2) return Result::InvalidBinary;
             const auto type = static_cast<point_set::CurveType>(at[0]);
-            const auto closed = at[1] == 1;
+            const auto stripped = at[1] == 2;
+            auto counts = std::vector<std::uint32_t>{};
+            auto closed = std::vector<std::uint8_t>{at[1]};
             at += 2;
             rest -= 2;
-            if (!readU32(at, rest, knots) || knots < 2 || knots > point_set::kLbMaxCurveKnots ||
-                rest < std::size_t{knots} * sizeof(point_set::CurveKnot)) return Result::InvalidBinary;
+            if (!readU32(at, rest, knots) || knots < 2 || knots > point_set::kLbMaxCurveKnots) return Result::InvalidBinary;
+            counts.push_back(knots);
+            if (stripped) {
+                auto strips = std::uint32_t{};
+                if (!readU32(at, rest, strips) || strips < 2 || strips > point_set::kLbMaxStrips || rest / 5 < strips) return Result::InvalidBinary;
+                counts.resize(strips);
+                closed.resize(strips);
+                auto sum = std::uint64_t{};
+                for (auto strip = 0u; strip < strips; ++strip) {
+                    if (!readU32(at, rest, counts[strip]) || rest < 1 || *at > 1) return Result::InvalidBinary;
+                    closed[strip] = *at++;
+                    --rest;
+                    sum += counts[strip];
+                }
+                if (sum != knots) return Result::InvalidBinary;
+            }
+            if (rest < std::size_t{knots} * sizeof(point_set::CurveKnot)) return Result::InvalidBinary;
             std::vector<point_set::CurveKnot> values(knots);
             std::memcpy(values.data(), at, std::size_t{knots} * sizeof(point_set::CurveKnot));
             at += std::size_t{knots} * sizeof(point_set::CurveKnot);
             rest -= std::size_t{knots} * sizeof(point_set::CurveKnot);
             auto source = std::make_unique<PointSetSource>();
             auto curve = std::make_shared<point_set::PointSet>();
-            if (const auto status = curve->configureCurve(values.data(), knots, type, closed); status != Result::Ok)
-                return status == Result::NonFinite ? Result::InvalidBinary : status;
+            if (const auto status = curve->configureCurves(values.data(), counts.data(), closed.data(),
+                    static_cast<std::uint32_t>(counts.size()), type);
+                status != Result::Ok)
+                return status == Result::NonFinite || status == Result::InvalidArgument ? Result::InvalidBinary : status;
             source->curve = true;
             if (!readSuffix(suffix, suffixLeft, *source)) return Result::InvalidBinary;
             if (const auto status = source->adopt(std::move(curve), textures()); status != Result::Ok) return status;

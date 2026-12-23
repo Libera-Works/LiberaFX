@@ -25,9 +25,101 @@ auto frameAt(const PointSet& set, double u) {
     return frame;
 }
 auto dot3(const double* a, const double* b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+
+// #116: a ring, nothing, an open curve and a second ring in one set read as sets of one curve each.
+void strips()
+{
+    auto knots = std::vector<CurveKnot>{};
+    for (auto i = 0; i < 5; ++i) knots.push_back(knot(static_cast<float>(std::cos(i * 1.2566)), static_cast<float>(std::sin(i * 1.2566)), i * .1f));
+    for (auto i = 0; i < 3; ++i) knots.push_back(knot(5.0f + i, i * i * .5f, static_cast<float>(-i)));
+    for (auto i = 0; i < 4; ++i) knots.push_back(knot(static_cast<float>(9 + 2 * std::cos(i * 1.5708)), .3f * i, static_cast<float>(2 * std::sin(i * 1.5708))));
+    knots[6].roll = .7f;
+    knots[9].up[2] = 1;
+    knots[10].scale[1] = 4;
+    const std::uint32_t counts[] = {5, 0, 3, 4};
+    const std::uint8_t closed[] = {1, 1, 0, 1};
+    auto all = PointSet{};
+    LIBERAFX_CHECK(all.configureCurves(knots.data(), counts, closed, 4, CurveType::CatmullRom) == Result::Ok);
+    LIBERAFX_CHECK(all.curve() && all.stripCount() == 4 && all.count(Domain::Point) == 12 && all.count(Domain::Primitive) == 5 + 2 + 4);
+    LIBERAFX_CHECK((all.strips()->first == std::vector<std::uint32_t>{0, 5, 5, 8, 12}));
+    LIBERAFX_CHECK(all.strip(4) == 0 && all.strip(5) == 2 && all.strip(8) == 3 && all.strip(11) == 3 && all.strip(12) == 0);
+    LIBERAFX_CHECK(all.curveClosed(0) && !all.curveClosed(2) && all.curveClosed(3) && !all.curveClosed(4));
+    auto first = 0u, segments = 0u;
+    auto length = 0.0;
+    for (auto strip = 0u; strip < 4; ++strip) {
+        auto location = Location{};
+        if (counts[strip] == 0) { // empty: a location that reads zeros
+            auto value = std::vector<double>(4, 7.0);
+            LIBERAFX_CHECK(all.curveLength(strip) == 0 && all.curveLocation(0, .5, location, strip) == Result::Ok);
+            LIBERAFX_CHECK(all.read(location, 0, value.data()) == Result::Ok && value[0] == 0 && value[1] == 0);
+            continue;
+        }
+        auto one = PointSet{};
+        LIBERAFX_CHECK(one.configureCurve(&knots[first], counts[strip], CurveType::CatmullRom, closed[strip] != 0) == Result::Ok);
+        LIBERAFX_CHECK(one.stripCount() == 1 && one.strips() == nullptr && near(one.curveLength(), all.curveLength(strip), 1e-9));
+        const auto same = [&](const Location& a, const Location& b) {
+            auto x = CurveFrame{}, y = CurveFrame{};
+            LIBERAFX_CHECK(all.curveFrame(a, x) == Result::Ok && one.curveFrame(b, y) == Result::Ok);
+            for (auto lane = 0; lane < 3; ++lane)
+                LIBERAFX_CHECK(near(x.position[lane], y.position[lane], 1e-6) && near(x.tangent[lane], y.tangent[lane], 1e-6) &&
+                    near(x.normal[lane], y.normal[lane], 1e-6) && near(x.scale[lane], y.scale[lane], 1e-6));
+            LIBERAFX_CHECK(near(x.length, y.length, 1e-6) && near(x.curveU, y.curveU, 1e-6) && near(x.roll, y.roll, 1e-6));
+        };
+        for (const auto u : {-.3, 0.0, .1, .25, .5, .77, 1.0, 1.4}) {
+            auto alone = Location{};
+            LIBERAFX_CHECK(all.curveLocation(0, u, location, strip) == Result::Ok && one.curveLocation(0, u, alone) == Result::Ok);
+            LIBERAFX_CHECK(location.index == alone.index + segments && near(location.u, alone.u, 1e-5));
+            same(location, alone);
+        }
+        for (auto k = 0u; k < counts[strip]; ++k) {
+            same(Location{0, Domain::Point, first + k, 0, 0}, Location{0, Domain::Point, k, 0, 0});
+            for (auto attribute = 0u; attribute < 6; ++attribute) {
+                double x[4] = {}, y[4] = {};
+                LIBERAFX_CHECK(all.read(Location{0, Domain::Point, first + k, 0, 0}, attribute, x) == Result::Ok &&
+                    one.read(Location{0, Domain::Point, k, 0, 0}, attribute, y) == Result::Ok);
+                for (auto lane = 0; lane < 4; ++lane) LIBERAFX_CHECK(near(x[lane], y[lane], 1e-6));
+            }
+        }
+        first += counts[strip];
+        segments += one.count(Domain::Primitive);
+        length += one.area();
+    }
+    LIBERAFX_CHECK(near(all.area(), length, 1e-9));
+    auto location = Location{};
+    LIBERAFX_CHECK(all.curveLocation(0, .5, location, 4) == Result::Ok && location.index == all.count(Domain::Primitive)); // no such strip
+
+    // The table lies behind the knots, and only a set with strips has it.
+    const PointSet* sets[] = {&all};
+    auto words = std::vector<std::uint32_t>{};
+    const auto block = packGpu(sets, 1, words);
+    const auto table = block + words[block + 1 + 23] + 2 + 12 * 5;
+    LIBERAFX_CHECK(words[block + 1 + 21] == (1u | 256u | 512u) && words[table] == 4 && words.size() == table + 1 + 5 * 4);
+    LIBERAFX_CHECK(words[table + 1 + 2 * 4] == 5 && words[table + 2 + 2 * 4] == 5 && words[table + 3 + 2 * 4] == 0);
+    LIBERAFX_CHECK(words[table + 1 + 4 * 4] == 12 && words[table + 2 + 4 * 4] == 11);
+
+    // One strip is the plain curve, to the last word.
+    auto plain = PointSet{}, single = PointSet{};
+    LIBERAFX_CHECK(plain.configureCurve(knots.data(), 5, CurveType::CatmullRom, true) == Result::Ok);
+    LIBERAFX_CHECK(single.configureCurves(knots.data(), counts, closed, 1, CurveType::CatmullRom) == Result::Ok && single.strips() == nullptr);
+    auto a = std::vector<std::uint32_t>{}, b = std::vector<std::uint32_t>{};
+    const PointSet* onePlain[] = {&plain};
+    const PointSet* oneSingle[] = {&single};
+    packGpu(onePlain, 1, a);
+    packGpu(oneSingle, 1, b);
+    LIBERAFX_CHECK(a == b);
+
+    // A curve of one knot is refused, and the set stays; strips are part of what two sets share.
+    const std::uint32_t lonely[] = {5, 1};
+    LIBERAFX_CHECK(all.configureCurves(knots.data(), lonely, closed, 2, CurveType::CatmullRom) == Result::InvalidArgument && all.stripCount() == 4);
+    LIBERAFX_CHECK(all.setStrips(Strips{{0, 12}, {0}}) == Result::InvalidArgument);
+    auto copy = all;
+    LIBERAFX_CHECK(copy.shares(all));
+    LIBERAFX_CHECK(copy.configureCurve(knots.data(), 5, CurveType::CatmullRom, true) == Result::Ok && copy.stripCount() == 1 && !copy.shares(all));
+}
 }
 
 int main() {
+    strips();
     // A straight Bezier with uneven handles: u is by length, not by the Bezier parameter.
     auto line = std::vector<CurveKnot>{knot(0, 0, 0), knot(10, 0, 0)};
     line[0].leave[0] = 9; line[1].arrive[0] = -1;

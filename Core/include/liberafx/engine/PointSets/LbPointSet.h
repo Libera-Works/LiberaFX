@@ -150,6 +150,14 @@ struct CurveFrame final {
     double roll = 0, length = 0, curveU = 0;
 };
 struct CurveData;
+// #116 the strips of a set (docs/design/text-points.md): a strip is a run of neighbouring points. first: where each strip
+// starts, and the point count at the end, so strip s is [first[s], first[s + 1]); a strip may be empty. closed: one a strip.
+// Never changed once a set has it: a new pose shares it. Lengths are not here, they follow from the set's running lengths.
+inline constexpr std::uint32_t kLbMaxStrips = 65536;
+struct Strips final {
+    std::vector<std::uint32_t> first;
+    std::vector<std::uint8_t> closed;
+};
 // #193 Shared Points (#201) as chains: which points exist, in which order and strips they join, and who each point is.
 // points: the points that exist, chain after chain in their own order; strips: the chain of each of them (ascending).
 // keys: one a point of the set, the same number for as long as that point exists and never given to another. A point that
@@ -174,9 +182,17 @@ public:
     // table and the frames. Failure leaves the set unchanged.
     Result configureCurve(const CurveKnot* knots, std::uint32_t count, CurveType type, bool closed) noexcept;
     bool curve() const noexcept { return geometry_->curve != nullptr; }
-    bool curveClosed() const noexcept;
+    // #116 several curves in one set, a strip each: strip s has counts[s] knots (0, or 2 and more), one after the other.
+    // Everything read inside a strip (frame, length, UV0) is what a set of that curve alone gives. One strip is the plain
+    // curve, without a table. Failure leaves the set unchanged.
+    Result configureCurves(const CurveKnot* knots, const std::uint32_t* counts, const std::uint8_t* closed, std::uint32_t strips,
+        CurveType type) noexcept;
+    bool curveClosed(std::uint32_t strip = 0) const noexcept;
+    // The length of a curve's strip (0 when it is empty or not there).
+    double curveLength(std::uint32_t strip = 0) const noexcept;
     // Global u (0 to 1 by length; a closed curve wraps, an open one clamps) to a segment location.
-    Result curveLocation(std::uint32_t set, double u, Location& output) const noexcept;
+    // On strip `strip`; a strip that is empty or not there gives a location past the end, which reads zeros.
+    Result curveLocation(std::uint32_t set, double u, Location& output, std::uint32_t strip = 0) const noexcept;
     // The frame at a segment location (a point location gives its knot). Fails on a set that is not a curve.
     Result curveFrame(const Location& location, CurveFrame& output) const noexcept;
     // Skin: four bone indices and weights for each point (weights are normalised; all zero keeps the point at
@@ -195,7 +211,7 @@ public:
     // Both read the same at every point and primitive because they share their data; false says nothing.
     bool shares(const PointSet& other) const noexcept
     {
-        return geometry_ == other.geometry_ && colors_ == other.colors_ && user_ == other.user_;
+        return geometry_ == other.geometry_ && colors_ == other.colors_ && user_ == other.user_ && strips_ == other.strips_;
     }
     std::uint32_t sectionCount() const noexcept { return geometry_->sectionFirst.empty() ? 1u : static_cast<std::uint32_t>(geometry_->sectionFirst.size()); }
     // Morphs: morphCount blocks of 6 floats a point (position delta, normal delta; effect space). Clears the
@@ -256,11 +272,14 @@ public:
     Result setChains(Chains chains) noexcept;
     // Null for every set that is not Shared Points or a bone slot.
     const Chains* chains() const noexcept { return chains_.get(); }
-    // The strip Sort Points gave point `point` (0 when unsorted or past the end).
-    std::uint32_t strip(std::uint32_t point) const noexcept
-    {
-        return strips_ && point < strips_->size() ? (*strips_)[point] : 0;
-    }
+    // Kept until the next configure or sort (Sort Points makes strips of its own). InvalidArgument when they do not cover the
+    // set's points in order, and for curves, whose strips come with their knots.
+    Result setStrips(Strips strips) noexcept;
+    // Null for a set that is one strip.
+    const Strips* strips() const noexcept { return strips_.get(); }
+    std::uint32_t stripCount() const noexcept { return strips_ ? static_cast<std::uint32_t>(strips_->closed.size()) : 1u; }
+    // The strip of point `point` (0 without strips or past the end).
+    std::uint32_t strip(std::uint32_t point) const noexcept;
 
     // r0..r2 are uniform values in [0,1). Points are picked uniformly; primitives by
     // area, with uniform barycentrics. index >= 0 picks that element (wrapped) instead; on a weighted set it counts
@@ -285,7 +304,7 @@ private:
     // The CurveAttribute values at a location of a curve set (LbPointSetCurve.cpp).
     Result readCurve(const Location& location, std::uint32_t attribute, double* output) const noexcept;
     Result readUser(const Location& location, std::uint32_t column, double* output) const noexcept;
-    // Curve words 21-23 (LbPointSetCurve.cpp): type | closed << 8, the segment table, the knot table.
+    // Curve words 21-23 (LbPointSetCurve.cpp): type | closed << 8 | strips << 9, the segment table, the knot table.
     void appendGpuCurve(std::vector<std::uint32_t>& out, std::uint32_t block, std::uint32_t* header) const;
     struct Column { std::uint32_t width = 0; std::vector<float> values; };
     struct Geometry {
@@ -315,7 +334,7 @@ private:
     std::shared_ptr<const Weights> weights_;
     std::shared_ptr<const std::vector<float>> colors_; // 4 a point, replacing the Color column
     std::shared_ptr<const std::vector<std::vector<float>>> user_; // #107: per user column, empty or 4 a point
-    std::shared_ptr<const std::vector<std::uint32_t>> strips_; // #183: a point's strip (Sort Points)
+    std::shared_ptr<const Strips> strips_; // #183 Sort Points, #116 curves; null: one strip
     std::shared_ptr<const Chains> chains_; // #193: Shared Points
     std::shared_ptr<const Geometry> geometry_ = std::make_shared<const Geometry>();
     std::shared_ptr<const std::vector<float>> pose_; // 12 a bone

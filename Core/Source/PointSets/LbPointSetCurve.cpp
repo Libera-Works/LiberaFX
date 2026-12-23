@@ -8,6 +8,12 @@
 // Curve sets (#105, docs/design/spline-point-sets.md): cubic Bezier segments (Catmull-Rom converted at configure),
 // an arc-length table of kLbCurveSteps equal-length steps a segment, and rotation-minimising frames.
 namespace liberafx::point_set {
+// One strip of a curve set (#116): its knots, its segments, and its own twist. The last entry of a table only ends the others.
+struct CurveStrip final {
+    std::uint32_t knot = 0, segment = 0;
+    bool closed = false;
+    double twist = 0;
+};
 struct CurveData final {
     CurveType type = CurveType::Bezier;
     bool closed = false;
@@ -15,6 +21,7 @@ struct CurveData final {
     std::vector<float> steps;                     // a segment: (kLbCurveSteps + 1) * 4 floats: t, transported normal
     std::vector<double> upRoll, knotRoll, scale;  // a knot (scale: 3); upRoll aligns the frame with the knot's up
     double twist = 0;                             // closed: transport angle left at the end, spread over the length
+    std::vector<CurveStrip> strips;               // #116: count + 1; empty for one curve
 };
 
 namespace point_set_curve_detail {
@@ -85,6 +92,30 @@ auto transport(const V& n, const V& p0, const V& t0, const V& p1, const V& t1) n
     return perpendicular(r, t1);
 }
 auto vec(const float* f) noexcept -> V { return {f[0], f[1], f[2]}; }
+// Where a strip lies in its set. A set without a table is one strip.
+struct Part final {
+    std::uint32_t knot = 0, knots = 0, segment = 0, segments = 0;
+    bool closed = false;
+    double twist = 0, before = 0, length = 0; // before: the running length where it starts
+};
+auto partOf(const CurveData& curve, const std::vector<double>& lengthEnd, std::uint32_t knots, std::uint32_t strip) noexcept -> Part {
+    const auto segments = static_cast<std::uint32_t>(lengthEnd.size());
+    if (curve.strips.empty())
+        return strip == 0 ? Part{0, knots, 0, segments, curve.closed, curve.twist, 0, segments ? lengthEnd.back() : 0.0} : Part{};
+    if (strip + std::size_t{1} >= curve.strips.size()) return {};
+    const auto& a = curve.strips[strip];
+    const auto& b = curve.strips[strip + 1];
+    const auto before = a.segment ? lengthEnd[a.segment - 1] : 0.0;
+    return {a.knot, b.knot - a.knot, a.segment, b.segment - a.segment, a.closed, a.twist, before,
+        b.segment > a.segment ? lengthEnd[b.segment - 1] - before : 0.0};
+}
+// The strip that holds knot or segment `index` (empty strips hold nothing).
+auto stripOf(const CurveData& curve, std::uint32_t index, std::uint32_t CurveStrip::*start) noexcept -> std::uint32_t {
+    if (curve.strips.empty()) return 0;
+    const auto after = std::upper_bound(curve.strips.begin(), curve.strips.end(), index,
+        [&](std::uint32_t value, const CurveStrip& strip) { return value < strip.*start; });
+    return static_cast<std::uint32_t>(after - curve.strips.begin()) - 1;
+}
 } // namespace point_set_curve_detail
 using namespace point_set_curve_detail;
 
@@ -215,6 +246,7 @@ auto PointSet::configureCurve(const CurveKnot* knots, std::uint32_t count, Curve
         weights_.reset();
         colors_.reset();
         user_.reset();
+        strips_.reset();
         for (auto k = 0u; k < count; ++k) {
             CurveFrame frame;
             const auto last = !closed && k == count - 1;
@@ -233,15 +265,20 @@ auto PointSet::configureCurve(const CurveKnot* knots, std::uint32_t count, Curve
     } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
 }
 
-auto PointSet::curveLocation(std::uint32_t set, double u, Location& output) const noexcept -> Result {
+auto PointSet::curveLocation(std::uint32_t set, double u, Location& output, std::uint32_t strip) const noexcept -> Result {
     const auto& g = *geometry_;
     if (!g.curve) return Result::InvalidArgument;
     if (!std::isfinite(u)) return Result::NonFinite;
-    u = g.curve->closed ? u - std::floor(u) : std::clamp(u, 0.0, 1.0);
-    const auto target = u * g.area;
-    const auto segments = static_cast<std::uint32_t>(g.areaEnd.size());
-    auto segment = static_cast<std::uint32_t>(std::upper_bound(g.areaEnd.begin(), g.areaEnd.end(), target) - g.areaEnd.begin());
-    segment = std::min(segment, segments - 1);
+    const auto part = partOf(*g.curve, g.areaEnd, g.points, strip);
+    if (part.segments == 0) {
+        output = Location{set, Domain::Primitive, static_cast<std::uint32_t>(g.areaEnd.size()), 0, 0};
+        return Result::Ok;
+    }
+    u = part.closed ? u - std::floor(u) : std::clamp(u, 0.0, 1.0);
+    const auto target = part.before + u * part.length;
+    const auto from = g.areaEnd.begin() + part.segment, to = from + part.segments;
+    auto segment = static_cast<std::uint32_t>(std::upper_bound(from, to, target) - g.areaEnd.begin());
+    segment = std::min(segment, part.segment + part.segments - 1);
     const auto begin = segment ? g.areaEnd[segment - 1] : 0.0, span = g.areaEnd[segment] - begin;
     output = Location{set, Domain::Primitive, segment,
         static_cast<float>(span > 0 ? std::clamp((target - begin) / span, 0.0, 1.0) : 0.0), 0};
@@ -258,7 +295,10 @@ auto PointSet::curveFrame(const Location& location, CurveFrame& output) const no
     if (location.domain == Domain::Point) {
         // A knot: the start of its segment, or the end of the last one on an open curve.
         if (segment >= g.points) { output = CurveFrame{}; return Result::Ok; }
-        if (segment >= segments) { segment = segments - 1; u = 1; } else u = 0;
+        const auto part = partOf(curve, g.areaEnd, g.points, stripOf(curve, segment, &CurveStrip::knot));
+        segment = part.segment + (segment - part.knot);
+        const auto end = part.segment + part.segments;
+        if (segment >= end) { segment = end - 1; u = 1; } else u = 0;
     } else if (segment >= segments) { output = CurveFrame{}; return Result::Ok; }
     if (!std::isfinite(u)) return Result::NonFinite;
     u = std::clamp(u, 0.0, 1.0);
@@ -275,11 +315,13 @@ auto PointSet::curveFrame(const Location& location, CurveFrame& output) const no
         n[lane] = step[j * 4 + 1 + lane] + (double(step[j * 4 + 5 + lane]) - step[j * 4 + 1 + lane]) * f;
     n = perpendicular(n, tan);
     const auto begin = segment ? g.areaEnd[segment - 1] : 0.0;
-    const auto along = begin + (g.areaEnd[segment] - begin) * u;
-    const auto a = segment, b = (segment + 1) % g.points;
+    const auto part = partOf(curve, g.areaEnd, g.points, stripOf(curve, segment, &CurveStrip::segment));
+    const auto along = begin - part.before + (g.areaEnd[segment] - begin) * u;
+    const auto place = segment - part.segment;
+    const auto a = part.knot + place, b = part.knot + (place + 1) % part.knots;
     const auto upDelta = std::remainder(curve.upRoll[b] - curve.upRoll[a], 2 * kPi);
     const auto roll = curve.upRoll[a] + upDelta * u + curve.knotRoll[a] + (curve.knotRoll[b] - curve.knotRoll[a]) * u;
-    n = rotate(n, tan, roll + (g.area > 0 ? curve.twist * along / g.area : 0.0));
+    n = rotate(n, tan, roll + (part.length > 0 ? part.twist * along / part.length : 0.0));
     const auto binormal = cross(tan, n);
     for (auto lane = 0u; lane < 3; ++lane) {
         output.position[lane] = position[lane];
@@ -290,7 +332,7 @@ auto PointSet::curveFrame(const Location& location, CurveFrame& output) const no
     }
     output.roll = roll;
     output.length = along;
-    output.curveU = g.area > 0 ? along / g.area : 0.0;
+    output.curveU = part.length > 0 ? along / part.length : 0.0;
     return Result::Ok;
 }
 }
@@ -299,6 +341,8 @@ namespace liberafx::point_set {
 // GPU words of a curve set (PointSet.lsl LiberaPointSetCurve*): word 21 = type | closed << 8; word 22 = the segment
 // table, kLbCurveSegmentFloats a segment: running length at its end, P0-P3 (12), then kLbCurveSteps + 1 step ends of
 // (t, transported normal); word 23 = the knot table: twist, total length, then 5 floats a knot (up roll, roll, scale).
+// Bit 9 of word 21 (#116): the set has strips. Their count follows the last knot, then 4 words a strip and once more for the
+// end: first knot, first segment, closed, twist (float). The length of a strip is the difference of two running lengths.
 void PointSet::appendGpuCurve(std::vector<std::uint32_t>& out, std::uint32_t block, std::uint32_t* header) const {
     auto push = [&](double value) {
         const auto f = static_cast<float>(value);
@@ -322,6 +366,15 @@ void PointSet::appendGpuCurve(std::vector<std::uint32_t>& out, std::uint32_t blo
         push(curve.upRoll[k]);
         push(curve.knotRoll[k]);
         for (auto lane = 0u; lane < 3; ++lane) push(curve.scale[k * 3 + lane]);
+    }
+    if (curve.strips.empty()) return;
+    header[21] |= 1u << 9;
+    out.push_back(static_cast<std::uint32_t>(curve.strips.size() - 1));
+    for (const auto& strip : curve.strips) {
+        out.push_back(strip.knot);
+        out.push_back(strip.segment);
+        out.push_back(strip.closed ? 1u : 0u);
+        push(strip.twist);
     }
 }
 }
@@ -363,5 +416,74 @@ auto PointSet::readCurve(const Location& location, std::uint32_t attribute, doub
 }
 
 namespace liberafx::point_set {
-auto PointSet::curveClosed() const noexcept -> bool { return geometry_->curve && geometry_->curve->closed; }
+auto PointSet::curveClosed(std::uint32_t strip) const noexcept -> bool {
+    return geometry_->curve && partOf(*geometry_->curve, geometry_->areaEnd, geometry_->points, strip).closed;
+}
+
+auto PointSet::curveLength(std::uint32_t strip) const noexcept -> double {
+    return geometry_->curve ? partOf(*geometry_->curve, geometry_->areaEnd, geometry_->points, strip).length : 0.0;
+}
+
+auto PointSet::configureCurves(const CurveKnot* knots, const std::uint32_t* counts, const std::uint8_t* closed, std::uint32_t strips,
+    CurveType type) noexcept -> Result {
+    if (!counts || !closed || strips == 0 || strips > kLbMaxStrips) return Result::InvalidArgument;
+    auto total = std::uint64_t{};
+    for (auto strip = 0u; strip < strips; ++strip) {
+        if (counts[strip] == 1) return Result::InvalidArgument;
+        total += counts[strip];
+    }
+    if (total > kLbMaxCurveKnots || (total && !knots)) return Result::InvalidArgument;
+    if (strips == 1 && total) return configureCurve(knots, counts[0], type, closed[0] != 0);
+    try {
+        // Each strip is built as a set of its own and joined: the numbers inside it are those of that curve alone.
+        auto data = std::make_shared<CurveData>();
+        auto candidate = std::make_shared<Geometry>();
+        auto table = std::make_shared<Strips>();
+        data->type = type;
+        data->closed = closed[0] != 0;
+        candidate->columns.resize(static_cast<std::size_t>(Attribute::BuiltInCount));
+        for (auto column = 0u; column < candidate->columns.size(); ++column)
+            candidate->columns[column].width = builtInWidth(static_cast<Attribute>(column));
+        const auto join = [](auto& to, const auto& from) { to.insert(to.end(), from.begin(), from.end()); };
+        for (auto strip = 0u; strip < strips; ++strip) {
+            const auto first = candidate->points;
+            auto entry = CurveStrip{first, static_cast<std::uint32_t>(data->controls.size()), closed[strip] != 0, 0};
+            table->first.push_back(first);
+            table->closed.push_back(closed[strip] != 0 ? 1 : 0);
+            if (counts[strip]) {
+                auto alone = PointSet{};
+                if (const auto status = alone.configureCurve(knots + first, counts[strip], type, closed[strip] != 0); status != Result::Ok)
+                    return status;
+                const auto& g = *alone.geometry_;
+                const auto& c = *g.curve;
+                entry.twist = c.twist;
+                join(data->controls, c.controls);
+                join(data->steps, c.steps);
+                join(data->upRoll, c.upRoll);
+                join(data->knotRoll, c.knotRoll);
+                join(data->scale, c.scale);
+                for (const auto end : g.areaEnd) candidate->areaEnd.push_back(candidate->area + end);
+                for (const auto& segment : g.triangles)
+                    candidate->triangles.push_back({segment[0] + first, segment[1] + first, segment[2] + first});
+                for (auto column = std::size_t{}; column < g.columns.size(); ++column)
+                    join(candidate->columns[column].values, g.columns[column].values);
+                candidate->area += g.area;
+                candidate->points += g.points;
+            }
+            data->strips.push_back(entry);
+        }
+        data->strips.push_back({candidate->points, static_cast<std::uint32_t>(data->controls.size()), false, 0});
+        table->first.push_back(candidate->points);
+        candidate->curve = std::move(data);
+        geometry_ = std::move(candidate);
+        pose_.reset();
+        morphWeights_.reset();
+        weights_.reset();
+        colors_.reset();
+        user_.reset();
+        strips_ = std::move(table);
+        ++revision_;
+        return Result::Ok;
+    } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
 }
