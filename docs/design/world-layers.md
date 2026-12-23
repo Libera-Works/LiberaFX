@@ -557,7 +557,7 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
   - Field グラフのノード: Collect Libera Particles / Publish Attractor / Collect Libera Fields（`layers: ["field"]`）。Effect グラフの CPU ノード World Field（名前で Field を参照）は、非表示の読み取り（op 0x70 スカラー、0x72 Vector3）に下ろす。
   - テスト: `--world-fields`（気を集めるクリスタル: クリスタルが Ki の粒子を集め、オーラがクリスタルに引かれる）。
   - Add Node ▸ Field ▸ ◇名前: Field グラフにある名前ごとに項目を出し、置くと World Field の Field 名が入った状態になる（CPU ステージの中でだけ置ける）。
-  - 近接セット: Collect Libera Particles に Shape（0 点、1 リボン = 各システムの連続する ID をつなぐ）。World Field に Along / Tangent（詳細表示）。Ribbon Field ノードはこれに置き換えて削除。サンプル CpuRibbonGlow はタグ Libera.Trail（Core に追加）とリボン形の Field を使う。テスト: `--cpu-particles`。
+  - 近接セット: Collect Libera Particles に Shape（0 点、1 リボン = 各システムの連続する ID をつなぐ）。World Field に Along / Tangent（詳細表示）。Ribbon Field ノードはこれに置き換えて削除。サンプル CpuRibbonGlow（#368 で一覧から外し、テスト用のグラフ RouteFixtures.RibbonGlow にした）はタグ Libera.Trail（Core に追加）とリボン形の Field を使う。テスト: `--cpu-particles`。
   - Unreal: アクターのルートのトランスフォームを毎フレーム渡す。分離した UE 5.7 プロジェクトで `Libera.Runtime.WorldField`（`--world-field-fixtures` で作るクリスタル / オーラ）が .NET と同じ値で通った。ついでに Render Graph のスプライトの CustomPrimitiveData 未設定（Play で assert）を修正。
   - 残り: エディターのプレビューで複数エフェクト（他のエフェクトを代役として置く）、Unity / Godot のワールド行列。
 - W3-1（2026-12-06、エディターとコンパイラーのみ。エンジンに渡す形は変えない）:

@@ -22,7 +22,7 @@ internal static class EffectNodePlayTests
 
     // effect-node.md, Limits: a placed effect reads its Fields one step after its start, so particles born in the first step on a
     // topology of what a Field remembers differ from the effect alone. Its copies are still compared with each other.
-    private static readonly string[] LateTopology = ["CpuPointSetFieldTopology"];
+    private static readonly string[] LateTopology = ["CpuPointSetTopology"];
 
     /// <summary>How many particles there are, their middle and how far they spread on each axis.</summary>
     internal sealed record Cloud(int Count, double[] Middle, double[] Spread)
@@ -167,7 +167,7 @@ internal static class EffectNodePlayTests
                 different.Add($"{Path.GetFileNameWithoutExtension(path)} without its matrix wires does not compile in an Effect node: {exception.GetType().Name} {exception.Message}");
             }
         }
-        if (compiled < 80) different.Add($"Only {compiled} effects without their matrix wires were compiled in an Effect node.");
+        if (compiled < 70) different.Add($"Only {compiled} effects without their matrix wires were compiled in an Effect node.");
     }
 
     // Points of the game are places in its world: BulletHell draws a bullet where the bullet is, wherever its node stands.

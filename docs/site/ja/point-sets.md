@@ -173,22 +173,23 @@ Point Attributes のグラフの中では、**Point Set Point** で点の **Posi
 
 ## 4. さらに：Field と Topology（1 分）
 
-`Assets/Samples/CpuPointSetFieldTopology.lfxproj` を開きます。4 つのグラフを順につないだサンプルです。
+`Assets/Samples/CpuPointSetTopology.lfxproj` を開きます。線でできた球と輪のサンプルです。オレンジの輪は 4 つのグラフを順につないでいます。
 
-1. **Attribute Graph**：トーラスを Point Set「**Torus**」にし、`Libera.Seeds` タグを付けます（Point Set Output カードの **タグ…** ボタン）。**Topology Points** がトポロジー「**Lattice**」を Point Set「**Lattice Lines**」に戻します。
+1. **Attribute Graph**：平たい輪を Point Set「**Ring**」にし、`Libera.Seeds` タグを付けます（Point Set Output カードの **タグ…** ボタン）。**Topology Points** がトポロジー「**Lattice**」を Point Set「**Lattice Lines**」に戻します。
 2. **World Field**：**Seeds**（**Collect Libera Particles**）がエフェクトから 3 以内の `Libera.Seeds` の点を集め、**入ったものを覚える** で保持します。
 3. **World Topology**：ソース「**Seeds**」を **Nearest neighbours**（Spatial）に通し、**◆ Lattice** として出力します。ルートの Direct Draw の **Direct Ribbon Renderer** がそれを描きます。
-4. **Effect Graph**：火花の Point Set Sample が **Lattice Lines** を読み、格子に沿って生まれます。
+4. **Effect Graph**：火花の Point Set Sample が **Lattice Lines** を読み、輪に沿って生まれます。
 
-[![ルートサンプルの Attribute Graph：トーラスの Point Set と Lattice の Topology Points](../images/editor/point-set-route-attribute-ja.png)](../images/editor/point-set-route-attribute-ja.png)
+青い球は、覚える Field を使わない短い道です。トポロジー「**◆ Web**」の **ソース** は Point Set「**Shell**」そのものです。World Field の **Pull**（**Derived Field**）が Web の線を読み、ちりをその線へ引き寄せます。
+
+[![ルートサンプルの Attribute Graph：輪の Point Set と Lattice の Topology Points](../images/editor/point-set-route-attribute-ja.png)](../images/editor/point-set-route-attribute-ja.png)
 
 [![ルートサンプルの World Field：Seeds が Libera.Seeds の点を集めて覚える](../images/editor/point-set-route-field-ja.png)](../images/editor/point-set-route-field-ja.png)
 
 [![ルートサンプルの World Topology：ソース Seeds → Nearest neighbours → 出力 Lattice](../images/editor/point-set-route-topology-ja.png)](../images/editor/point-set-route-topology-ja.png)
 
-短いルートにもそれぞれサンプルがあります。
+別の短いルートのサンプルもあります。
 
-* `CpuPointSetTopology.lfxproj`：Attribute → Topology。球の点を近い点とつなぎ、その線に沿って火花が生まれます。
 * `GpuPointSetBand.lfxproj`：Attribute → GPU パーティクル。Point Set は動く Procedural Model（Twist・Wave・Noise を付けた Plane）です。粒は面の上のランダムな場所を 1 つ選んで Location を覚え、Update でその場所が今ある位置を読むので、波打つ帯に乗って動きます。
 
   ![ねじれて波打つ帯に散らばった色とりどりの点](../images/point-set-band.png)

@@ -9,14 +9,16 @@ namespace LiberaFx.Tests;
 // effects that a game plays in one level, and two copies in one parent.
 internal static partial class WorldFieldTests
 {
-    private static readonly string[] WindSamples = ["FieldExplosion", "FieldImplodeExplode"];
+    // Two copies of FieldExplosion at x1 (17.5 m apart) feel each other's wind by 13 mm; one copy alone passes at every distance, so its pairs start at Nearest = x4.
+    private static readonly (string Folder, string Name, int Nearest)[] WindSamples =
+        [(Path.Combine("PastAssets", "FieldImplodeExplode"), "FieldImplodeExplode", 1), (Path.Combine("Assets", "Samples"), "FieldExplosion", 4)];
 
     private static void VerifyWindFarApart(string library)
     {
         var wrong = new List<string>();
-        foreach (var name in WindSamples)
+        foreach (var (folder, name, nearest) in WindSamples)
         {
-            var effect = EffectNodeAssets.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", name + ".lfxproj"));
+            var effect = EffectNodeAssets.Load(Path.Combine(AppContext.BaseDirectory, folder, name + ".lfxproj"));
             effect = effect with { Root = (effect.Root with { WarmupTime = 0 }).Alike() };
             var package = SpawnableGroupPackage.Compile(effect.Root);
             foreach (var place in new double[][] { [120, 0, 0], [0, 0, 120], [-300, 5, 200], [1800, 0, 0] })
@@ -32,24 +34,36 @@ internal static partial class WorldFieldTests
                             wrong.Add($"{name} at ({string.Join(", ", both[which])}) beside one at ({string.Join(", ", both[1 - which])}), step {WindSteps[step]}: a particle is {apart:0.###} m away from where it is alone");
                 }
             }
+            var atOrigin = EffectNodePlayTests.Points(effect.Root, EffectNodePlayTests.Translation([0, 0, 0]), library);
             foreach (var factor in new[] { 1, 4, 10, 100 })
             {
                 double[][] places = [.. EffectNodePlayTests.Places.Select(place => place.Select(value => value * factor).ToArray())];
+                // One copy without a neighbour plays at every place as at the origin.
+                foreach (var place in places)
+                {
+                    var one = EffectNodePlayTests.Points(EffectNodePlayTests.Parent(effect, [place]), EffectNodePlayTests.Translation([0, 0, 0]), library);
+                    for (var step = 0; step < one.Length; step++)
+                        if (Farthest([.. atOrigin[step].Select(point => point.Zip(place, (at, moved) => at + moved).ToArray())], [.. one[step]]) is > 0.01 and var away)
+                            wrong.Add($"{name}: one copy at ({string.Join(", ", place)}), step {WindSteps[step]}: no particle within {away:0.###} m of where one at the origin is");
+                }
+                if (factor < nearest) continue;
                 var two = EffectNodePlayTests.Points(EffectNodePlayTests.Parent(effect, places), EffectNodePlayTests.Translation([0, 0, 0]), library);
                 var alone = places.Select(place => EffectNodePlayTests.Points(effect.Root, EffectNodePlayTests.Translation(place), library)).ToArray();
                 for (var step = 0; step < two.Length; step++)
                 {
                     double[][] expected = [.. alone.SelectMany(run => run[step])];
                     Require(expected.Length > 0, $"{name} has particles");
-                    // The copies come in no order, so every particle looks for its own place.
-                    var apart = expected.Length != two[step].Count ? double.PositiveInfinity
-                        : expected.Max(point => two[step].Min(other => point.Zip(other).Sum(axis => (axis.First - axis.Second) * (axis.First - axis.Second))));
-                    if (apart > 0.01 * 0.01) wrong.Add($"{name}: two copies in one parent, places x{factor}, step {WindSteps[step]}: no particle within {Math.Sqrt(apart):0.###} m of where one is alone");
+                    if (Farthest(expected, [.. two[step]]) is > 0.01 and var apart)
+                        wrong.Add($"{name}: two copies in one parent, places x{factor}, step {WindSteps[step]}: no particle within {apart:0.###} m of where one is alone");
                 }
             }
         }
         Require(wrong.Count == 0, "wind far apart (#406):\n" + string.Join("\n", wrong));
     }
+
+    // The copies come in no order, so every particle looks for its own place: the largest distance to the nearest one.
+    private static double Farthest(double[][] expected, double[][] found) => expected.Length != found.Length ? double.PositiveInfinity
+        : Math.Sqrt(expected.Max(point => found.Min(other => point.Zip(other).Sum(axis => (axis.First - axis.Second) * (axis.First - axis.Second)))));
 
     private static readonly int[] WindSteps = [30, 60, 90, 120];
 

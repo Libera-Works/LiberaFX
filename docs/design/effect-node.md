@@ -247,7 +247,7 @@ deep. Spawnable nesting stays limited to 12 levels.
 - **An instance reads its Fields from the step after its start.** It starts inside a step, and the Fields of that step were
   gathered before it, so it reads them as empty once. An ordinary Spawnable Group does the same; only the root of the effect
   that is played has them in its first step (`WorldFieldTests.FirstStep`). It shows where the first step decides something: in
-  `CpuPointSetFieldTopology` the first particles are born on a topology that is still empty.
+  `CpuPointSetTopology` the first particles are born on a topology that is still empty.
 - The parent needs the source file to preview and export. Edits to the file reach open parents when the file is
   saved or the parent's tab is shown again, and always at CLI compile time.
 - Effect nodes whose effect holds Effect nodes (or Spawnable Groups) of its own, or uses engine resources (bound

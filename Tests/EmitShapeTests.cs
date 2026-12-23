@@ -76,7 +76,7 @@ internal static partial class EmitShapeTests
         }
         finally { EmitShapes.Measure = measure; }
 
-        var sample = ParticleSamples.Create("CpuPointSetFieldTopology");
+        var sample = RouteFixtures.PointSetFieldTopology();
         var lines = GraphLayers.Find(sample, GraphLayer.Attribute)!.ChildGraph!.Nodes.Where(node => node.Kind.Value == PointSetTable.OutputKind)
             .Select(PointSetTable.OutputName).Select(name => EmitShapes.Find(sample, name)!).First(source => source.Ability == ShapeAbility.Lines);
         Require(EmitShapes.Refusal(lines, EmitPick.Edge) is null && EmitShapes.Refusal(lines, EmitPick.Inside) == "LinesInside" && EmitShapes.Refusal(lines, EmitPick.Surface) == "LinesSurface", "Lines have an edge only.");

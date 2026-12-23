@@ -173,22 +173,23 @@ The colour is linear and blends between texels. Detail follows the points: on a 
 
 ## 4. Go further: Field and Topology (1 minute)
 
-Open `Assets/Samples/CpuPointSetFieldTopology.lfxproj`. It chains all four graphs:
+Open `Assets/Samples/CpuPointSetTopology.lfxproj`: a wire ball with a ring. The orange ring chains all four graphs:
 
-1. **Attribute Graph:** a torus becomes the Point Set **Torus**, tagged `Libera.Seeds` (the **Tags…** button on its Point Set Output card). **Topology Points** turns the topology **Lattice** back into a Point Set, **Lattice Lines**.
+1. **Attribute Graph:** a flat ring becomes the Point Set **Ring**, tagged `Libera.Seeds` (the **Tags…** button on its Point Set Output card). **Topology Points** turns the topology **Lattice** back into a Point Set, **Lattice Lines**.
 2. **World Field:** **Seeds** (**Collect Libera Particles**) collects the `Libera.Seeds` points within 3 units of the effect and, with **Remember what comes in**, keeps them.
 3. **World Topology:** a **Source** named **Seeds** feeds **Nearest neighbours** (Spatial), output as **◆ Lattice**. A **Direct Ribbon Renderer** in a Direct Draw at the root draws it.
-4. **Effect Graph:** the sparks' Point Set Sample reads **Lattice Lines**, so they are born along the lattice.
+4. **Effect Graph:** the sparks' Point Set Sample reads **Lattice Lines**, so they are born along the ring.
 
-[![The Attribute Graph of the route sample: the torus Point Set and Topology Points for Lattice](images/editor/point-set-route-attribute-en.png)](images/editor/point-set-route-attribute-en.png)
+The blue ball takes a shorter way, without a Field that remembers: the **Source** of its topology **◆ Web** is the Point Set **Shell** itself. The World Field **Pull** (**Derived Field**) reads the lines of Web and draws the pale dust onto them.
+
+[![The Attribute Graph of the route sample: the ring Point Set and Topology Points for Lattice](images/editor/point-set-route-attribute-en.png)](images/editor/point-set-route-attribute-en.png)
 
 [![The World Field of the route sample: Seeds collects and remembers the Libera.Seeds points](images/editor/point-set-route-field-en.png)](images/editor/point-set-route-field-en.png)
 
 [![The World Topology of the route sample: Source Seeds, Nearest neighbours, output Lattice](images/editor/point-set-route-topology-en.png)](images/editor/point-set-route-topology-en.png)
 
-The shorter routes have their own samples:
+Another short route has its own sample:
 
-* `CpuPointSetTopology.lfxproj`: Attribute → Topology. A sphere's points joined to their neighbours; sparks born along the lines.
 * `GpuPointSetBand.lfxproj`: Attribute → GPU particles. The Point Set is a Procedural Model that moves (a Plane with Twist, Wave and Noise). Each particle takes a random place on the surface, keeps its Location and reads where that place is now in Update, so the dots ride the waving band.
 
   ![Coloured dots scattered over a twisted, waving band](images/point-set-band.png)

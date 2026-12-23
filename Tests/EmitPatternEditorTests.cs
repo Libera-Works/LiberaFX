@@ -18,7 +18,7 @@ internal static class EmitPatternEditorTests
         foreach (var name in new[] { ParticleSamples.ElementHitsName, ParticleSamples.BulletHellName })
             Require(!ParticleSamples.Create(name).AutoDestroyWhenIdle, name + " must keep End automatically when idle off.");
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        graph.InitializeFromSnapshot(ParticleSamples.Create("CpuPointSetFieldTopology"));
+        graph.InitializeFromSnapshot(RouteFixtures.PointSetFieldTopology());
         graph.ShowRootOverview();
         var overview = new EffectOverviewView { DataContext = graph };
         var window = new Window { Width = 1200, Height = 900, Content = overview };

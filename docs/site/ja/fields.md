@@ -35,7 +35,7 @@ translation_url: /fields/
 
 | ノード（World Field グラフ） | すること |
 |---|---|
-| **Collect Libera Particles** | タグが合うすべてのエフェクトのパーティクルを毎フレーム集めます。**Radius** は影響が届く距離です。**Shape** を 1 にすると、システムごとのパーティクルをトレイルのようにリボンでつなぎます。**入ったものを覚える** をオンにすると、**中心（Offset）** から Radius 以内に入ったパーティクルを、いつ・何番目に入ったかとともに記録します。外に出て **忘れるまで** の秒数が過ぎたものは忘れます。 |
+| **Collect Libera Particles** | タグが合うすべてのエフェクトのパーティクルを毎フレーム集めます。**Radius** は影響が届く距離です。**Shape** を 1 にすると、システムごとのパーティクルをトレイルのようにリボンでつなぎます（[例](#glow-near-a-stream)）。**入ったものを覚える** をオンにすると、**中心（Offset）** から Radius 以内に入ったパーティクルを、いつ・何番目に入ったかとともに記録します。外に出て **忘れるまで** の秒数が過ぎたものは忘れます。 |
 | **Primitive Field** | 近くのものを押す形（球・箱・カプセル）の Field を、選んだタグ付きで世界に置きます。[Field を公開する](#publish-a-field)を参照してください。 |
 | **Collect Libera Fields** | ほかのエフェクトが公開した、タグが合う Field を集めます。**合成**で複数の Field の混ぜ方を選びます。**足す**は力を足し合わせ（Influence は最も強いもの）、**最も強いもの**・**最も弱いもの**はそれだけを使います。どのエフェクトが先に公開しても結果は同じです。 |
 | **Collect External Shapes** | ゲーム側が **Libera Field Source** で登録した形（球、カプセル、箱。タグ、速度、強さ、4 つの Channels つき）を集めます。**Push** の **外へ** は一番近い形から外へ押し（Strength を負にすると引き寄せます）、**まわりを回る** は形の上向きの軸のまわりを回します。[ゲーム側からの Field](#fields-from-the-game)を参照してください。 |
@@ -92,7 +92,7 @@ translation_url: /fields/
 
 例: 爆発は、強さを負にした点で、時間は**一瞬**、エンジンの物理をオンにします。突風は、押し方が**風**、時間が**弱まる**の箱です。
 
-**収縮してから爆発**（サンプル **FieldImplodeExplode**）: 1 つ目の点は時間**一瞬**で 0.6 秒引き寄せます。2 つ目の点は強さを負にして、**遅延** 0.6、**Growth** 12、**Shell** 1.5、時間**弱まる**にすると、その後に衝撃波が外へ広がります。
+**収縮してから爆発**（サンプル **FieldExplosion**）: 1 つ目の点は時間**一瞬**で 0.6 秒引き寄せます。2 つ目の点は強さを負にして、**遅延** 0.6、**Growth** 12、**Shell** 1.5、時間**弱まる**にすると、その後に衝撃波が外へ広がります。
 
 今の選択では効かない設定は灰色になります。半分の大きさは形が箱かカプセルのとき、Direction は押し方が「引き寄せ」以外のとき、Duration は時間が「ずっと」以外のときだけ使えます。
 
@@ -135,7 +135,8 @@ Fluid 2D・Fluid 3D は、**World Field に書き込む** をオンにすると 
 - **球の中だけの乱流**: Noise × Primitive の球（Multiply）に、同じ球を足して（Add）外へ出たものを戻す。サンプル **FieldNoiseSphere**。
 - **空気のひと吹き**: Gradient の押し × 一瞬だけの Primitive の球（時間: 一瞬）を、Fluid の Simulation Field の Source にする。サンプル **FieldVortexPuff**。
 - **穴へ渦を巻き、吹き払われる煙**: 単純な Field を 4 つ足し、そのうち 1 つを遅らせます。[作り方](#smoke-swirl)を参照してください。
-- **線にまとわりつく粒**: トポロジーから作る Derived Field。サンプル **FieldWebLines**。
+- <span id="glow-near-a-stream"></span>**流れの近くで光る火花**：流れの CPU Particle に `Libera.Trail` タグを付けます。World Field グラフに **Collect Libera Particles** を置き、同じタグ、**Shape** 1、**Radius** 0.8、**自分を除く** オフにします。火花の更新ステージで **World Field** ノードがそれを読み、明るさに **Influence** を掛けます。
+- **線にまとわりつく粒**: トポロジーから作る Derived Field。サンプル **CpuPointSetTopology**（球のほう）。
 - **リボンに反応する粒**: リボンの Trail から作る Derived Field を、ほかのパーティクルが読む。サンプル **GpuRibbonDust**。
 - **リボンに運ばれる粒（速いほど遠くまで）**: Line Velocity Field × 同じ Trail の Derived Field。サンプル **GpuRibbonDust**。[作り方](#carried-by-a-ribbon) を参照してください。
 - **道すじに沿った風のトンネル**: 曲線から作る Derived Field と、流れ・渦。[曲線を使う](point-sets.md#use-a-curve)を参照してください。
@@ -266,10 +267,8 @@ CPU と GPU のパーティクルは同じ値を読みます。Local Field は�
 
 ## サンプル
 
-- `CpuRibbonGlow.lfxproj`：`Libera.Trail` タグの付いた青い流れをリボンとして集め、火花はその近くにいる間だけ光ります。
 - `FieldFluidCarry.lfxproj`：Fluid 3D の煙が `Libera.Smoke` として World Field に書き込みます。**Wind**（Collect Libera Fluids、自分も含む）がその流れを読み、CPU の砂ぼこりは Wind を力として受けるので、煙と一緒に昇って渦を巻きます。エンジンで再生してください。
-- `FieldExplosion.lfxproj`：**Blast** が 0.15 秒だけ外へ押し（時間は**一瞬**）、ゲームの剛体を 1 回押し、押す力を 1.5 秒空気に残します。砂ぼこりは **Air** で `Libera.Wind` の Field をすべて読むので、爆発の後も流れ続けます。
-- `FieldImplodeExplode.lfxproj`：**Gather** が半径 4 m の球の上の砂ぼこりを 0.6 秒引き寄せ、続いて **Shock**（Delay 0.6、Growth 12、Shell 1.5）が広がる衝撃波で外へ飛ばします。
+- `FieldExplosion.lfxproj`：**Gather** が 0.6 秒だけ火の粉を中心へ引き寄せます（時間は**一瞬**）。続いて **Blast**（Delay 0.6、Growth 12、Shell 1.5、時間は**弱まる**）が広がる殻になって火の粉を外へ飛ばし、通るときにゲームの剛体も押し、押す力を 1.5 秒空気に残します。火の粉は **Air** で `Libera.Wind` の Field をすべて読むので、爆発の後も流れ続けます。
 - `FieldActorSwarm.lfxproj`：3 つの群れが `Libera.Player` タグの **Libera Field Source** に反応します。**Scatter**（外へ）は逃げ、**Gather**（外へ、Strength が負）は寄り、**Circle**（まわりを回る）はプレイヤーを取り巻きます。Home への Spring で、プレイヤーが離れると群れは元に戻ります。ソースの Channels の x で明るくなります。プレビューにはプレイヤーがいません。
 - `CpuDriftHome.lfxproj`：群れはカールノイズで漂い続け、各粒の Home も同じ流れで動きます。2 秒で Blast が散らしても、群れは生まれた場所ではなく流れに戻ります（[Home を流れと一緒に動かす](particle-goals.md#moving-home)）。
 - `FieldPlasmaBall.lfxproj`：ガラス玉の表面を火花が走り、火花の Topology Graph が中心から各火花へ放電の線を引きます（**Radial**）。**補間**が線の途中に点を足し、リボンの Render Graph がその点を **Curl Noise** で動かします。ノイズは両端で 0 なので、線は揺れても火花の所で終わります。プレイヤーの手に `Libera.Hand` タグの **Libera Field Source** を付けると、押す強さを負にした **Collect External Shapes** が火花と線を手へ引き寄せます。プレビューには手がありません。
@@ -278,7 +277,7 @@ CPU と GPU のパーティクルは同じ値を読みます。Local Field は�
 - `FieldNoiseSphere.lfxproj`：**Swirl** = (**Noise** × **Bounds**) + **Bounds**。半径 3.5 m の Primitive の球の中だけでカール ノイズが渦を巻き、外へ出た粒は引き戻されます。
 - `FieldVortexPuff.lfxproj`：**Jet** × **Nozzle**（0.4 秒だけの球）が Fluid の Simulation Field **Air** を押し、煙が渦の輪になって +X へ進みます。
 - `FieldSmokeSwirl.lfxproj`：**Flow** = **Pull** + **Swirl** + **Curl** + **Push**。トゥーンの煙が穴へ渦を巻き、2.5 秒に、真ん中から広がる輪の Push が吹き払います（[作り方](#smoke-swirl)）。
-- `FieldWebLines.lfxproj`：CpuPointSetTopology のトポロジー **Web** から作る Derived Field **Pull** が、砂ぼこりをクモの巣の線に集めます。
+- `CpuPointSetTopology.lfxproj`：トポロジー **Web** から作る Derived Field **Pull** が、ちりを球の線に集めます。Field **Seeds** は輪の点を覚えます（[Point Set](point-sets.md)）。
 - `GpuRibbonDust.lfxproj`：リボンの束が 70,000 個の GPU の塵の中を飛びます。リボンの Trail から作る Derived Field **Near** が、粒ごとに「リボンの近さ」を教えます。**Influence** が粒の属性 *Heat* を上げて金色に光らせ、Heat はゆっくり冷めます。**Carry**（Line Velocity Field × Near）は塵をリボンと一緒に運びます。リボンが速いところほど、遠くまで運びます。Trail の点の数と、補間の **1 つなぎの分割数** を減らすと、Field が軽くなります。
 
   ![光るリボンが青い塵の中を飛び、近くの塵が金色に光る](../images/ribbon-dust.png)

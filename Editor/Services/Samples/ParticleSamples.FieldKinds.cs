@@ -10,7 +10,6 @@ public static partial class ParticleSamples
 {
     public const string NoiseSphereSwirl = "Swirl";
     public const string VortexAir = "Air";
-    public const string WebPull = "Pull";
     public const string FluidCarryWind = "Wind";
     public const string SdfCrawlSurface = "Surface";
     private const string SdfForceEnum = "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e32";
@@ -111,30 +110,6 @@ public static partial class ParticleSamples
         fields.Wire(jet, puff, "a", "field");
         fields.Wire(nozzle, puff, "b", "field");
         fields.Wire(puff, air, "source", "field");
-        return WithChild(graph, fieldLayer.Id, fields.Graph);
-    }
-
-    // CpuPointSetTopology's Web, read back as a Field: Pull (a Derived Field from the topology) draws the dust
-    // around the ball onto Web's lines.
-    private static GraphSnapshot FieldWebLines()
-    {
-        var graph = PointSetTopology(root =>
-        {
-            var dust = root.AddChild("CpuParticle", "Dust", Drifting(WebPull, "On a 2 m sphere", [2, 2, 2], [0, 0, 0],
-                    [1, .75, .4, .9], 8, .04, .92, glowFromCapture: false),
-                ("capacity", "int", 1024), ("burst", "int", 600), ("rate", "float", 0d));
-            Material(root, dust);
-            root.Comment("FieldWebLines · Derived Field from a topology\n" +
-                "As in CpuPointSetTopology, the Topology graph joins the Shell sphere's points into the topology Web. Pull is a Derived Field from Web: " +
-                "it pulls toward the nearest line (Direction × Strength × Influence within 1.5 m), so the dust around the ball gathers onto the web.\n" +
-                "Preview: 60 FPS, frames 0–300.\n" +
-                "CpuPointSetTopology と同じく、Topology グラフが球 Shell の点をつないでトポロジー Web を作ります。Pull は Web から作る Derived Field で、" +
-                "1.5 m 以内なら最寄りの線へ引き寄せるので、球のまわりの砂ぼこりがクモの巣に集まります。");
-        });
-        graph = GraphLayers.Ensure(graph, GraphLayer.Field, out var fieldLayer);
-        var fields = new Builder();
-        fields.Add("WorldFieldDerived", WebPull, ("fieldName", "string", WebPull), ("source", DerivedEnum, 1),
-            ("topology", "string", PointSetTopologyName), ("radius", "float", 1.5), ("strength", "float", 8d));
         return WithChild(graph, fieldLayer.Id, fields.Graph);
     }
 

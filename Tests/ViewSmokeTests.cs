@@ -450,7 +450,7 @@ internal static class ViewSmokeTests
     public static void VerifyParticleTopologyEditorView()
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        graph.InitializeFromSnapshot(ParticleSamples.CreateAuthored("CpuRibbonGlow"));
+        graph.InitializeFromSnapshot(RouteFixtures.RibbonGlow());
         var cpuNode = graph.Nodes.First(n => ParticleTopology.IsContainer(n.Definition.Kind));
         var view = new ParticleTopologyEditorView(graph, cpuNode.Id);
         var host = new Window { Width = 420, Height = 360, Content = view };

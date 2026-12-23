@@ -6,7 +6,7 @@ using LiberaFx.Services.Samples;
 
 namespace LiberaFx.Tests;
 
-// The W7 samples: FieldExplosion (a burst with physics that lingers in the air) and
+// The W7 samples: FieldExplosion (pulls in, then throws out with physics, and lingers in the air) and
 // FieldPlasmaBall (sparks on a glass ball that reach for a hand the game registers).
 internal static partial class WorldFieldTests
 {
@@ -14,19 +14,13 @@ internal static partial class WorldFieldTests
     {
         var explosion = ParticleSamples.Create("FieldExplosion");
         var plasma = ParticleSamples.Create("FieldPlasmaBall");
-        var implode = ParticleSamples.Create("FieldImplodeExplode");
-        GraphValidator.ValidateDocument(implode);
-        var implodeTable = WorldFieldTable.Extract(implode);
-        var shock = implodeTable.Fields[implodeTable.Find(ParticleSamples.ImplodeShock)];
-        Require(shock.Delay == .6 && shock.Growth == 12 && shock.Shell == 1.5 && shock.Strength < 0 &&
-            implodeTable.Fields[implodeTable.Find(ParticleSamples.ImplodeGather)].TimeShape == WorldFieldTimeShape.Burst,
-            "The shock waits for the gather, then grows as a shell.");
         GraphValidator.ValidateDocument(explosion);
         GraphValidator.ValidateDocument(plasma);
         var table = WorldFieldTable.Extract(explosion);
         var blast = table.Fields[table.Find(ParticleSamples.ExplosionBlast)];
-        Require(blast.TimeShape == WorldFieldTimeShape.Burst && blast.Physics && blast.Linger == 1.5 && blast.Strength < 0 &&
-            table.Fields[table.Find(ParticleSamples.ExplosionAir)].Kind == WorldFieldKind.CollectFields, "The Blast is a lingering burst with physics.");
+        Require(table.Fields[table.Find(ParticleSamples.ExplosionGather)] is { TimeShape: WorldFieldTimeShape.Burst, Strength: > 0 } &&
+            blast is { Delay: .6, Growth: 12, Shell: 1.5, Physics: true, Linger: 1.5, Strength: < 0 } &&
+            table.Fields[table.Find(ParticleSamples.ExplosionAir)].Kind == WorldFieldKind.CollectFields, "Blast waits for Gather, then grows as a shell with physics, and lingers.");
         var plasmaTable = WorldFieldTable.Extract(plasma);
         Require(plasmaTable.Fields[plasmaTable.Find(ParticleSamples.PlasmaHand)].Kind == WorldFieldKind.CollectExternal, "The plasma ball reads the Hand.");
 
@@ -80,49 +74,11 @@ internal static partial class WorldFieldTests
             }
             try
             {
-                // The explosion on its own, as in the preview: the dust is blown out and, with Linger,
-                // keeps drifting after the 0.15 s burst; without Linger it soon stops.
-                double[] Spread(GraphSnapshot graph)
-                {
-                    var host = Host(graph);
-                    try
-                    {
-                        var radii = new List<double>();
-                        for (var frame = 0; frame <= 90; ++frame)
-                        {
-                            Check(advance(host, frame / 60.0, frame == 0 ? 0 : 1 / 60.0));
-                            if (frame is 1 or 18 or 90)
-                                radii.Add(Positions(host, graph, "Dust").Average(p => Math.Sqrt(p.X * p.X + p.Z * p.Z)));
-                        }
-                        return [.. radii];
-                    }
-                    finally { Check(release(host)); }
-                }
-                // Implode, then explode: the dust on the 4 m sphere falls in during the gather (0.6 s), then the
-                // growing shell throws it back out beyond where it started.
-                double[] Radii(GraphSnapshot graph)
-                {
-                    var host = Host(graph);
-                    try
-                    {
-                        var radii = new List<double>();
-                        for (var frame = 0; frame <= 150; ++frame)
-                        {
-                            Check(advance(host, frame / 60.0, frame == 0 ? 0 : 1 / 60.0));
-                            if (frame is 1 or 36 or 150)
-                                radii.Add(Positions(host, graph, "Dust").Average(p => Math.Sqrt(p.X * p.X + p.Y * p.Y + p.Z * p.Z)));
-                        }
-                        return [.. radii];
-                    }
-                    finally { Check(release(host)); }
-                }
-                var implodeRadii = Radii(implode);
-                Require(implodeRadii[1] < implodeRadii[0] - 1 && implodeRadii[2] > implodeRadii[0],
-                    $"The dust falls in, then the shock wave throws it out: {string.Join(", ", implodeRadii)}.");
                 // Field kinds samples (docs/design/field-kinds.md): measures of a system at the given frames.
-                double[] Track(string sample, string system, int[] at, Func<(double X, double Y, double Z)[], double> measure)
+                double[] Track(string sample, string system, int[] at, Func<(double X, double Y, double Z)[], double> measure) =>
+                    Follow(ParticleSamples.Create(sample), system, at, measure);
+                double[] Follow(GraphSnapshot graph, string system, int[] at, Func<(double X, double Y, double Z)[], double> measure)
                 {
-                    var graph = ParticleSamples.Create(sample);
                     GraphValidator.ValidateDocument(graph);
                     var host = Host(graph);
                     try
@@ -155,8 +111,12 @@ internal static partial class WorldFieldTests
                     Math.Abs(Math.Sqrt(Math.Pow(Math.Sqrt(p.X * p.X + p.Z * p.Z) - 1.5, 2) + p.Y * p.Y) - .4);
                 var crawl = Track("FieldSdfCrawl", "Dust", [1, 240], points => points.Average(Torus));
                 Require(crawl[0] > .5 && crawl[1] < .2, $"The SDF Field gathers the dust onto the ring: mean distance {string.Join(" → ", crawl)}.");
-                var web = Track("FieldWebLines", "Dust", [1, 180], points => points.Average(Radius));
-                Require(web[1] < web[0] - .4, $"The Derived Field pulls the dust onto the web: mean radius {string.Join(" → ", web)}.");
+                // CpuPointSetTopology: the Derived Field pulls the dust from 1.5 m to the ball's lines, and the sparks are born on the ring of
+                // 1.8 m that the Field Seeds remembers.
+                var web = Track("CpuPointSetTopology", "Dust", [1, 180], points => points.Count(p => Radius(p) < 1.03) / (double)Math.Max(points.Length, 1));
+                Require(web[0] == 0 && web[1] > .5, $"The Derived Field pulls the dust onto the web: share on the lines {string.Join(" → ", web)}.");
+                var ring = Track("CpuPointSetTopology", "Sparks", [60], points => points.Length == 0 ? 0 : points.Average(p => Math.Sqrt(p.X * p.X + p.Z * p.Z)))[0];
+                Require(ring is > 1.3 and < 2, $"The sparks are born on the ring: {ring} m from its axis.");
                 // #120 Particle Fields: the Dust reads only Stream, the Swarm's velocity: it turns with the Swarm, and stays put without Stream.
                 double Spin(GraphSnapshot graph)
                 {
@@ -200,17 +160,21 @@ internal static partial class WorldFieldTests
                 var parentPackage = SpawnableGroupPackage.Compile(parent);
                 Require(parentPackage.Templates.Count == 1, $"The child Debris group compiles as a template: {parentPackage.Templates.Count}.");
 
-                var lingering = Spread(explosion);
-                var still = Spread(WithLinger(explosion, 0));
-                Require(lingering[1] > lingering[0] + .5 && lingering[2] - lingering[1] > 2 * (still[2] - still[1]),
-                    $"The blast blows the dust out and Linger keeps it drifting: {string.Join(", ", lingering)} vs {string.Join(", ", still)}.");
+                // FieldExplosion: Gather pulls the embers in for 0.6 s, Blast throws them farther out than they were, and Linger keeps pushing
+                // when Blast has ended (1.2 s).
+                double[] Radii(GraphSnapshot graph) => Follow(graph, "Embers", [1, 36, 72, 150], points => points.Average(Radius));
+                var (lingering, still) = (Radii(explosion), Radii(WithLinger(explosion, 0)));
+                Require(lingering[1] < lingering[0] - 1 && lingering[3] > lingering[0] + 1,
+                    $"The embers fall in, then the blast throws them out: {string.Join(", ", lingering)}.");
+                Require(lingering[3] - lingering[2] > 1.2 * (still[3] - still[2]),
+                    $"Linger keeps them drifting: {string.Join(", ", lingering)} vs {string.Join(", ", still)}.");
 
-                // In a world: the Blast pushes the game's rigid bodies once, and a hand pulls the plasma.
+                // In a world: a burst pushes the game's rigid bodies once, and a hand pulls the plasma.
                 (double MeanX, uint Impulses) InWorld(bool withHand)
                 {
                     Check(createWorld(8, 0, out var world));
                     var plasmaHost = Host(plasma);
-                    var explosionHost = Host(explosion);
+                    var explosionHost = Host(RouteFixtures.Explosion());
                     try
                     {
                         var basis = UnityBasis;
@@ -245,7 +209,7 @@ internal static partial class WorldFieldTests
                 }
                 var reaching = InWorld(true);
                 var alone = InWorld(false);
-                Require(reaching.Impulses == 1, $"The Blast pushes the game's rigid bodies once: {reaching.Impulses}.");
+                Require(reaching.Impulses == 1, $"A burst pushes the game's rigid bodies once: {reaching.Impulses}.");
                 Require(reaching.MeanX > alone.MeanX + .25,
                     $"The sparks gather toward the hand (mean x {reaching.MeanX} vs {alone.MeanX}).");
             }

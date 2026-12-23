@@ -95,13 +95,13 @@ internal static class RibbonFieldTests
         }
         finally { NativeLibrary.Free(library); }
         VerifySample();
-        Console.WriteLine("Ribbon World Field: lowering, shape validation, native proximity, Along, Tangent and the CpuRibbonGlow sample passed.");
+        Console.WriteLine("Ribbon World Field: lowering, shape validation, native proximity, Along, Tangent and the stream sample passed.");
     }
 
-    // CpuRibbonGlow: sparks near the stream are brighter than sparks far from it.
+    // RouteFixtures.RibbonGlow: sparks near the stream are brighter than sparks far from it.
     private static void VerifySample()
     {
-        var graph = LiberaFx.Services.Samples.ParticleSamples.Create("CpuRibbonGlow");
+        var graph = RouteFixtures.RibbonGlow();
         var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         try

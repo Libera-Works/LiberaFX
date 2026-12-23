@@ -32,7 +32,7 @@
 - パッケージ: CPU パッケージ（バージョン 1）。各 Field のフラグと §4.6 の公開ブロックの後ろに `shell, growth, delay`（f64）。World Field の表は（0 個でも）常にあり、Point Set 表も空でも続く。
 - ネイティブ: `world_field::Definition::{shell, growth, delay}`、`PublishShape::Capsule`、`timeScale` が delay を引く、`reachAt()` が成長後の半径。GPU のアトラクター（24 語）は 19 語目が `shell`、半径は成長済みで詰める。
 - 残る風（Linger）と物理イベントもカプセルの範囲を数える。
-- サンプル `FieldImplodeExplode`: Gather（引き寄せ、一瞬 0.6 秒）と Shock（強さ -80、Delay 0.6、Growth 12、Shell 1.5、弱まる 0.6 秒、物理、Linger 1）。
+- サンプル `FieldImplodeExplode`（#368 で `FieldExplosion` にまとめた）: Gather（引き寄せ、一瞬 0.6 秒）と Shock（強さ -80、Delay 0.6、Growth 12、Shell 1.5、弱まる 0.6 秒、物理、Linger 1）。
 - 検証: ネイティブ `WorldFieldWriteTests`（カプセル、Shell、Growth / Delay、GPU の詰め方）、.NET `--world-fields`（設定の読み取りと検証、サンプルで「吸い込まれてから外へ飛ぶ」）。エンジンでの確認は未実施。
 
 ## 4. Composite Field（完了 2026-12-09）
@@ -61,7 +61,7 @@
   - Topology: PointSetTable.Extract が隠し Point Set `_libera.derived.<Field 名>`（Topology Points、内部タグ付き）を足す。Topology Points の点は帯（strip）ごとに id を 1 つ飛ばすので、リボンが別の線とつながらない。
 - `_libera` 以下のタグは作者が選べない（`LiberaTag.Error`）。ネイティブでも、内部タグしか持たない source は selfOnly でない読み手（Match: none を含む）から見えない。
 - **Force**: Derived の行は「最寄りの点・線へ引く力 = Direction × Strength × Influence」を返す（パックのフラグ 4）。ほかの Collect Libera Particles の Force は今までどおり 0。
-- 実データの確認: .NET `--world-fields`（自分の粒のリボンで Inside / Along、サンプル FieldWebLines で粒がクモの巣へ集まる）。
+- 実データの確認: .NET `--world-fields`（自分の粒のリボンで Inside / Along、サンプル CpuPointSetTopology で（#368 までは FieldWebLines）粒がクモの巣へ集まる）。
 
 ## 7. Simulation Field（完了 2026-12-09）
 

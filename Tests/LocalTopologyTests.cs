@@ -46,7 +46,7 @@ internal static class LocalTopologyTests
     // The CpuPointSetTopology sample with its World Topology moved into the root's Local Topology compiles to the same package.
     private static void VerifyHoisting()
     {
-        var world = ParticleSamples.Create("CpuPointSetTopology");
+        var world = RouteFixtures.PointSetTopology();
         var local = ToLocal(world);
         Require(GraphLayers.Find(local, GraphLayer.Topology) is null && TopologyLayer.HasLocalTopology(local), "The topology now lives in Local Topology.");
         Require(TopologyLayer.Names(local).Contains(ParticleSamples.PointSetTopologyName), "Its ◆ name is offered.");
@@ -69,7 +69,7 @@ internal static class LocalTopologyTests
     // reading a group's topology are errors that say what to do.
     private static void VerifyScopeRule()
     {
-        var sample = ParticleSamples.Create("CpuPointSetTopology");
+        var sample = RouteFixtures.PointSetTopology();
         var topology = GraphLayers.Find(sample, GraphLayer.Topology)!.ChildGraph!;
         // The Direct Draw card that holds the sample's Ribbon renderer (drawing ◆ Web).
         var ribbon = sample.Nodes.Single(node => node.ChildGraph?.Nodes.Any(item => RibbonRendererSchema.Is(item.Kind)) == true);
@@ -109,7 +109,7 @@ internal static class LocalTopologyTests
     {
         var history = new UndoRedoManager();
         var workspace = new GraphWorkspaceViewModel(history);
-        workspace.InitializeFromSnapshot(ParticleSamples.Create("CpuPointSetTopology"));
+        workspace.InitializeFromSnapshot(RouteFixtures.PointSetTopology());
         var before = workspace.CreateSnapshot();
         Require(workspace.EnterLocalTopologyGraph([]) && workspace.IsLocalTopologyGraph && workspace.CurrentPlace == NodePlace.Topology,
             "Enter adds the root's Local Topology graph and opens it as a topology graph.");
@@ -125,7 +125,7 @@ internal static class LocalTopologyTests
         Require(GraphSnapshot.ContentEquals(workspace.CreateSnapshot(), before), "Undo removes the card and then the container.");
 
         var mcp = new GraphWorkspaceViewModel(new UndoRedoManager());
-        mcp.InitializeFromSnapshot(ParticleSamples.Create("CpuPointSetTopology"));
+        mcp.InitializeFromSnapshot(RouteFixtures.PointSetTopology());
         var task = LiberaFxMcpTools.EnterGraph(new ActiveGraphProvider(mcp), "localTopology");
         // The tool runs on the UI thread: pump it until the call finishes.
         for (var waited = 0; !task.IsCompleted && waited < 2000; waited++)
@@ -195,10 +195,10 @@ internal static class LocalTopologyTests
                 }
                 finally { Check(release(host)); }
             }
-            var chained = ToLocal(ParticleSamples.Create("CpuPointSetFieldTopology"));
+            var chained = ToLocal(RouteFixtures.PointSetFieldTopology());
             Require(PointSetTable.Extract(TopologyLayer.HoistLocalTopologies(chained)).Sets[1].TopologyRoute is { Rule: "spatial", PointSet: -1 },
                 "Topology Points resolve a Local Topology sourced from a remembering Local Field.");
-            var bornWorld = Born(ParticleSamples.Create("CpuPointSetFieldTopology"));
+            var bornWorld = Born(RouteFixtures.PointSetFieldTopology());
             var bornLocal = Born(chained);
             Require(bornLocal > 0 && bornLocal == bornWorld, $"Sparks are born on the Local route's lines as on the World one ({bornLocal} / {bornWorld}).");
         }
@@ -207,12 +207,12 @@ internal static class LocalTopologyTests
 
     private static void VerifyRootFlow()
     {
-        var topology = RootFlow.Build(ParticleSamples.Create("CpuPointSetTopology"));
+        var topology = RootFlow.Build(RouteFixtures.PointSetTopology());
         Require(topology.AttributeToWorld && !topology.AttributeToLocal && topology.World.Topologies == 1 && topology.Local.Topologies == 0 &&
                 topology.EffectReadsWorld && topology.PointSets.Select(set => (set.Name, set.Origin)).SequenceEqual(
-                    [(ParticleSamples.PointSetTopologyShell, PointSetOrigin.Effect), (ParticleSamples.PointSetTopologyLines, PointSetOrigin.Particles)]),
+                    [(ParticleSamples.PointSetTopologyShell, PointSetOrigin.Effect), (RouteFixtures.WebLines, PointSetOrigin.Particles)]),
             "World route: Attribute → World, a World topology drawn by the effect, badges Effect and Particles.");
-        var local = RootFlow.Build(ToLocal(ParticleSamples.Create("CpuPointSetFieldTopology")));
+        var local = RootFlow.Build(ToLocal(RouteFixtures.PointSetFieldTopology()));
         Require(local.AttributeToLocal && !local.AttributeToWorld && local.Local is { Fields: 1, Topologies: 1, FieldToTopology: true, TopologyToField: false } &&
                 local.World is { Fields: 0, Topologies: 0 } && local.EffectReadsLocal && !local.EffectReadsWorld,
             "Local route: Attribute → Local, Field → Topology in the Local triangle, read by the effect.");
@@ -235,7 +235,7 @@ internal static class LocalTopologyTests
     private static void VerifyScreen()
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        graph.InitializeFromSnapshot(ToLocal(ParticleSamples.Create("CpuPointSetFieldTopology")));
+        graph.InitializeFromSnapshot(ToLocal(RouteFixtures.PointSetFieldTopology()));
         graph.ShowRootOverview();
         var overview = new EffectOverviewView { DataContext = graph };
         var window = new Window { Width = 1200, Height = 900, Content = overview };
@@ -246,8 +246,8 @@ internal static class LocalTopologyTests
             window.UpdateLayout();
             Dispatcher.UIThread.RunJobs();
             var named = overview.GetVisualDescendants().OfType<Control>().Where(item => item.Name is not null).ToLookup(item => item.Name!);
-            Require(named["PointSetBadge_" + ParticleSamples.PointSetFieldTopologyTorus].Any() &&
-                    named["PointSetBadge_" + ParticleSamples.PointSetFieldTopologyLines].Any(), "The Attribute card shows a badge per Point Set.");
+            Require(named["PointSetBadge_" + RouteFixtures.Torus].Any() &&
+                    named["PointSetBadge_" + RouteFixtures.LatticeLines].Any(), "The Attribute card shows a badge per Point Set.");
             // #245: every possible arrow shows; only the used ones are strong.
             static bool Used(Control control) => control.Classes.Contains("used");
             Require(named["AttributeToLocalArrow"].Single() is { IsVisible: true } toLocal && Used(toLocal) &&

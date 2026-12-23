@@ -16,7 +16,7 @@ using LiberaFx.Views.PointSets;
 /// <summary>
 /// Pages screenshots for Point Sets (#103), English and Japanese: the CpuMeshSurface Attribute Graph with its Point Set
 /// Output selected, the particle system that reads the Point Set, the Point Set viewer, and the World Field and Topology
-/// graphs of CpuPointSetFieldTopology (the longest route).
+/// graphs of CpuPointSetTopology (its ring is the longest route).
 /// </summary>
 internal static class PointSetDocumentationCapture
 {
@@ -49,13 +49,13 @@ internal static class PointSetDocumentationCapture
                 TextDialog(directory, $"text-dialog-{language}.png");
                 Layer(directory, $"point-set-attributes-{language}.png", ParticleSamples.Create("CpuPointAttributes"), GraphLayer.Attribute,
                     graph => graph.Nodes.Single(node => node.Kind.Value == PointSetTable.AttributesKind).Id, height: 1000);
-                var route = ParticleSamples.Create("CpuPointSetFieldTopology");
+                var route = ParticleSamples.Create("CpuPointSetTopology");
                 Layer(directory, $"point-set-route-attribute-{language}.png", route, GraphLayer.Attribute,
                     graph => graph.Nodes.First(node => node.Kind.Value == PointSetTable.TopologyKind).Id);
                 Layer(directory, $"point-set-route-field-{language}.png", route, GraphLayer.Field,
                     graph => graph.Nodes.First().Id);
                 Layer(directory, $"point-set-route-topology-{language}.png", route, GraphLayer.Topology,
-                    graph => graph.Nodes.First(node => node.Kind == TopologyLayer.SourceKind).Id);
+                    graph => graph.Nodes.Last(node => node.Kind == TopologyLayer.SourceKind).Id);
             }
         }
         finally

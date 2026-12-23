@@ -4,6 +4,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Samples;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Tests;
 
 // Point Sets (docs/design/point-sets-attributes.md): source graph → package → native CPU particles.
 internal static partial class PointSetCompilationTests
@@ -320,7 +321,7 @@ internal static partial class PointSetCompilationTests
             // Lattice joins what Seeds holds; Topology Points make it the line set Lattice Lines, where the sparks are born.
             void FieldTopologyRoute()
             {
-                var graph = ParticleSamples.Create("CpuPointSetFieldTopology");
+                var graph = RouteFixtures.PointSetFieldTopology();
                 var table = PointSetTable.Extract(graph);
                 Require(table.Sets.Count == 2 && table.Sets[1].TopologyRoute is { Rule: "spatial", PointSet: -1 },
                     "Topology Points resolve the Lattice topology over the Seeds Field.");
@@ -345,7 +346,7 @@ internal static partial class PointSetCompilationTests
             // line set Web Lines; its points are Shell vertices (on the unit sphere) and the sparks are born on its lines.
             void TopologyRoute()
             {
-                var graph = ParticleSamples.Create("CpuPointSetTopology");
+                var graph = RouteFixtures.PointSetTopology();
                 var table = PointSetTable.Extract(graph);
                 Require(table.Sets.Count == 2 && table.Sets[1].TopologyRoute is { Rule: "spatial", PointSet: 0 },
                     "Topology Points resolve the Web topology over the Shell Point Set.");

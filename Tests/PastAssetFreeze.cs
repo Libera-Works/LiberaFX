@@ -37,7 +37,7 @@ internal static class PastAssetFreeze
         Save(pastAssets, "FeatureScopeLife", asset => ScopeLifeFixture.Graph(asset), today, commit,
             "how groups in groups begin and end: Life Time, On Destroy, Owner Destroy, Destroy routes, Game I/O through groups, an Effect node");
         Save(pastAssets, "FeatureEffectNodes", asset => EffectNodePlayTests.Parent(asset("CpuPointSetFieldTopology.lfxproj",
-                EffectNodeAssets.Load(Path.Combine(samples, "CpuPointSetFieldTopology.lfxproj")).Root), EffectNodePlayTests.Places), today, commit,
+                RouteFixtures.PointSetFieldTopology()), EffectNodePlayTests.Places), today, commit,
             "an effect with Attribute, Topology and Field graphs of its own, placed twice by Effect nodes");
     }
 

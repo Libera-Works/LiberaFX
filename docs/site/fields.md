@@ -34,7 +34,7 @@ Every effect reads the world as it was at the start of the frame, so the order i
 
 | Node (World Field graph) | Does |
 |---|---|
-| **Collect Libera Particles** | Collects, each frame, the particles of every effect whose tags match. **Radius** sets how far its influence reaches. **Shape** 1 joins each system's particles into ribbons, like a trail. **Remember what comes in** records each particle that came within Radius of the centre (**Offset**): when and in which order; it forgets a particle that has been outside for **Forget after** seconds. |
+| **Collect Libera Particles** | Collects, each frame, the particles of every effect whose tags match. **Radius** sets how far its influence reaches. **Shape** 1 joins each system's particles into ribbons, like a trail ([example](#glow-near-a-stream)). **Remember what comes in** records each particle that came within Radius of the centre (**Offset**): when and in which order; it forgets a particle that has been outside for **Forget after** seconds. |
 | **Primitive Field** | Puts a shape Field (sphere, box or capsule) into the world, with your tags, that pushes nearby things. See [Publish a Field](#publish-a-field). |
 | **Collect Libera Fields** | Collects the Fields other effects publish whose tags match. **Combine** chooses how several Fields mix: **Add** sums their forces (Influence is the strongest one), **Strongest** keeps only the strongest and **Weakest** only the weakest. The result never depends on which effect published first. |
 | **Collect External Shapes** | Collects the shapes the game registers with a **Libera Field Source** (spheres, capsules and boxes, with tags, velocity, a strength and four Channels). **Push** **Out** pushes away from the nearest shape (a negative Strength pulls in); **Around** turns around the shape's up axis. See [Fields from the game](#fields-from-the-game). |
@@ -89,7 +89,7 @@ Two effects that read each other are fine: each reads the other's previous frame
 
 Example: an explosion is a Point with a negative Strength, Time **Burst** and engine physics on; a gust is a Box with Push **Wind** and Time **Fade**.
 
-**Implode, then explode** (sample **FieldImplodeExplode**): one Point pulls in with Time **Burst** for 0.6 s; a second Point with a negative Strength, **Delay** 0.6, **Growth** 12, **Shell** 1.5 and Time **Fade** sends a shock wave out after it.
+**Implode, then explode** (sample **FieldExplosion**): one Point pulls in with Time **Burst** for 0.6 s; a second Point with a negative Strength, **Delay** 0.6, **Growth** 12, **Shell** 1.5 and Time **Fade** sends a shock wave out after it.
 
 Settings that do nothing for the current choice are greyed out: Half size needs Box or Capsule, Direction needs a Push other than Pull in, and Duration needs a Time other than Always.
 
@@ -130,7 +130,8 @@ Typical uses:
 - **Turbulence inside a ball**: Noise × a Primitive sphere (Multiply), then + the same sphere (Add) to pull strays back. Sample **FieldNoiseSphere**.
 - **A puff of air**: a Gradient push × a short-lived Primitive sphere (Time **Burst**) as the Source of a Fluid Simulation Field. Sample **FieldVortexPuff**.
 - **Smoke that swirls into a hole and is blown away**: four simple Fields added together, one of them delayed. See [How it is made](#smoke-swirl).
-- **Things that cling to lines**: a Derived Field from a topology. Sample **FieldWebLines**.
+- <span id="glow-near-a-stream"></span>**Sparks that glow near a stream of particles**: tag the stream's CPU Particle `Libera.Trail`. In the World Field graph, add **Collect Libera Particles** with the same tag, **Shape** 1, **Radius** 0.8 and **Exclude this effect** off. In the sparks' Update, a **World Field** node reads it; multiply their brightness by **Influence**.
+- **Things that cling to lines**: a Derived Field from a topology. Sample **CpuPointSetTopology** (the ball).
 - **Particles that react to a ribbon**: a Derived Field from a ribbon's Trail, read by other particles. Sample **GpuRibbonDust**.
 - **Particles carried by a ribbon, further when it is faster**: a Line Velocity Field × a Derived Field of the same Trail. Sample **GpuRibbonDust**; see [How it is made](#carried-by-a-ribbon).
 - **A wind tunnel along a path**: a Derived Field from a curve, with Flow and Swirl; see [Use a curve](point-sets.md#use-a-curve).
@@ -257,10 +258,8 @@ The **World Topology** card builds points and lines from what a World Field coll
 
 ## Samples
 
-- `CpuRibbonGlow.lfxproj`: a blue stream tagged `Libera.Trail` is collected as a ribbon; sparks glow while they are near it.
 - `FieldFluidCarry.lfxproj`: a Fluid 3D smoke writes to the World Field as `Libera.Smoke`. **Wind** (Collect Libera Fluids, this effect included) reads its flow, and the CPU dust reads Wind as a force, so it rises and swirls with the smoke. Play it in an engine.
-- `FieldExplosion.lfxproj`: **Blast** pushes out for 0.15 s (Time **Burst**), pushes the game's rigid bodies once and lingers for 1.5 s. The dust reads every `Libera.Wind` Field through **Air**, so it keeps drifting after the blast.
-- `FieldImplodeExplode.lfxproj`: **Gather** pulls the dust on a 4 m sphere in for 0.6 s; then **Shock** (Delay 0.6, Growth 12, Shell 1.5) throws it back out as a growing shock wave.
+- `FieldExplosion.lfxproj`: **Gather** pulls the embers into the middle for 0.6 s (Time **Burst**). Then **Blast** (Delay 0.6, Growth 12, Shell 1.5, Time **Fade**) throws them out as a growing shell, pushes the game's rigid bodies as it passes them, and lingers for 1.5 s. The embers read every `Libera.Wind` Field through **Air**, so they keep drifting after the blast.
 - `FieldActorSwarm.lfxproj`: three swarms react to a **Libera Field Source** tagged `Libera.Player`: **Scatter** (Push Out) flees, **Gather** (Push Out, negative Strength) comes closer and **Circle** (Push Around) wraps around the player. A Spring to Home brings every swarm back when the player leaves; the source's Channels x brightens them. The preview has no player.
 - `CpuDriftHome.lfxproj`: a swarm drifts for ever on curl noise while each particle's Home moves with the same drift; a Blast scatters it at 2 s and it rejoins the flow, not its birth place ([Move Home with the flow](particle-goals.md#moving-home)).
 - `FieldPlasmaBall.lfxproj`: sparks run over a glass ball and the Topology Graph of the sparks draws a filament from the center to each (**Radial**). **Interpolate** gives each filament points along its way, and the ribbon's Render Graph moves them with **Curl Noise** that is 0 at both ends, so the filaments wander and still end in the sparks. Put a **Libera Field Source** tagged `Libera.Hand` on the player's hand: **Collect External Shapes** with a negative Push strength pulls the sparks and filaments toward it. The preview has no hand.
@@ -269,7 +268,7 @@ The **World Topology** card builds points and lines from what a World Field coll
 - `FieldNoiseSphere.lfxproj`: **Swirl** = (**Noise** × **Bounds**) + **Bounds**: curl noise only inside a 3.5 m Primitive sphere, which also pulls strays back.
 - `FieldVortexPuff.lfxproj`: **Jet** × **Nozzle** (a sphere that lasts 0.4 s) pushes **Air**, a Fluid Simulation Field, so the smoke rolls up into a vortex ring that travels along +X.
 - `FieldSmokeSwirl.lfxproj`: **Flow** = **Pull** + **Swirl** + **Curl** + **Push**. Toon smoke turns into a hole, and at 2.5 s Push, a ring that grows from the middle, clears it away ([how it is made](#smoke-swirl)).
-- `FieldWebLines.lfxproj`: **Pull**, a Derived Field from the topology **Web** of CpuPointSetTopology, gathers the dust onto the web's lines.
+- `CpuPointSetTopology.lfxproj`: **Pull**, a Derived Field from the topology **Web**, gathers the dust onto the lines of the ball. The Field **Seeds** remembers the points of the ring ([Point Sets](point-sets.md)).
 - `GpuRibbonDust.lfxproj`: a bundle of ribbons flies through 70,000 GPU particles. **Near**, a Derived Field from the ribbons' Trails, tells each particle how close a ribbon is: its **Influence** raises the particle's own attribute *Heat*, which turns it gold and cools down again, and **Carry** (a Line Velocity Field × Near) drags the dust along, further where the ribbons are faster. Fewer trail points and fewer **Pieces per link** in its Interpolate make the Field cheaper.
 
   ![Glowing ribbons fly through blue dust, and the dust near them glows gold](images/ribbon-dust.png)

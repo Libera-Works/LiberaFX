@@ -591,7 +591,7 @@ void refusedFrames(const Bytes &fixed, const Id &system)
     }
 }
 
-// ---- World Fields (gust.lfxp publishes Libera.Wind; FieldExplosion's blast lingers in the air) ----
+// ---- World Fields (gust.lfxp publishes Libera.Wind; the blast of blast.lfxp lingers in the air) ----
 
 auto wind(LiberaEffectWorldHandle world, const double (&position)[3]) -> LiberaFieldQueryResult
 {
@@ -727,7 +727,7 @@ void run(const std::filesystem::path &root)
     std::cout << "PASS: the same total time gives the same result, however it is split\n";
     refusedFrames(fixed, system);
     fieldsStayPublished(read(root / "wf" / "gust.lfxp"), fountain);
-    airAgesByTheWorld(read(root / "samples" / "FieldExplosion.lfxp"), fountain);
+    airAgesByTheWorld(read(root / "wf" / "blast.lfxp"), fountain);
     std::cout << "PASS: all-steps and hold frames, and the world's delta\n";
 }
 } // namespace liberafx::interop_game_api_tests

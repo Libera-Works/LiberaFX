@@ -78,7 +78,7 @@ internal static class GraphLayerTests
         Reject(new GraphSnapshot([Node(multiply) with { Parameters = [badTags] }], []), "invalid node parameters");
 
         // The Effect runtime ignores the Field and Topology graphs.
-        var sample = Services.Samples.ParticleSamples.Create("CpuRibbonGlow");
+        var sample = RouteFixtures.RibbonGlow();
         var withLayers = GraphLayers.Ensure(GraphLayers.Ensure(sample, GraphLayer.Field, out _), GraphLayer.Topology, out _);
         Require(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(withLayers))
             .SequenceEqual(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(sample))), "Layer containers do not change the compiled package.");

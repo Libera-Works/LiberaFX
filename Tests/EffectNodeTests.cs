@@ -252,7 +252,7 @@ internal static class EffectNodeTests
     private static void UndoWithFields()
     {
         using var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        var effect = graph.AddEffectNode(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "CpuPointSetFieldTopology.lfxproj"), 0, 0);
+        var effect = graph.AddEffectNode(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "CpuPointSetTopology.lfxproj"), 0, 0);
         graph.CreateNode(GraphNodeKind.Float);
         Require(graph.History.Undo() && graph.History.Undo() && graph.CreateSnapshot().Nodes.Count == 0 && graph.History.Redo() &&
                 graph.CreateSnapshot().Nodes.Single().Id == effect.Id && !graph.EffectStatuses().Single().Missing,

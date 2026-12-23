@@ -377,6 +377,8 @@ internal static partial class WorldFieldTests
         var pebble = OwnerPlaced(SpinnerWithGpu());
         File.WriteAllBytes(Path.Combine(directory, "gust.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(OwnerPlaced(Gust(("timeShape", 0d)))))));
         File.WriteAllBytes(Path.Combine(directory, "pebble.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(pebble))));
+        // An explosion whose wind stays in the air when its effect is gone (InteropGameApiTests.cpp).
+        File.WriteAllBytes(Path.Combine(directory, "blast.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RouteFixtures.Explosion())));
         File.WriteAllLines(Path.Combine(directory, "field-glue.txt"),
             [$"gust gust.lfxp {Guid.Empty:D}", $"pebble pebble.lfxp {pebble.Nodes.Single(node => node.Name == "Pebble").Id:D}"]);
         File.WriteAllLines(Path.Combine(directory, "field-actor.txt"),

@@ -200,7 +200,7 @@ All particles read the positions from the start of the step, so the order of par
 
 ## React to other particles and effects (World Field)
 
-A **World Field** node in Spawn or Update reads a field from the file's World Field graph: how close the particle is to particles of other effects (or of this one), the pull of attractors, or a ribbon made of collected particles. For example, sparks can glow while they drift near a stream. Try the `CpuRibbonGlow` sample and see [World Fields](fields.md).
+A **World Field** node in Spawn or Update reads a field from the file's World Field graph: how close the particle is to particles of other effects (or of this one), the pull of attractors, or a ribbon made of collected particles. For example, sparks can glow while they drift near a stream. See [Sparks that glow near a stream](fields.md#glow-near-a-stream) and [World Fields](fields.md).
 
 Other effects see this particle's particles only when **Write to World Field** is on in the CPU Particle's Inspector (off by default). It then publishes them, with the effect's and its own tags, to the World Field graphs that collect Libera particles.
 

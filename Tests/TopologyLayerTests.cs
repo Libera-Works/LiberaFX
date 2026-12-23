@@ -684,7 +684,7 @@ public static partial class TopologyLayerTests
         File.WriteAllText(Path.Combine(directory, "field-tethers.txt"),
             WorldFieldTable.Extract(sample).Find(LiberaFx.Services.Samples.ParticleSamples.TethersCapturedField).ToString());
         // #103: a Point Set topology (sourceKind "pointSet") — the CpuPointSetTopology sample, and the same without its Ribbon renderer.
-        var web = LiberaFx.Services.Samples.ParticleSamples.Create("CpuPointSetTopology");
+        var web = RouteFixtures.PointSetTopology();
         var webDraw = web.Nodes.Single(RibbonDrawer);
         File.WriteAllBytes(Path.Combine(directory, "point-set-topology.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(web))));
         File.WriteAllBytes(Path.Combine(directory, "point-set-topology-plain.lfxp"), SpawnableGroupPackageBinary.Serialize(
