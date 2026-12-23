@@ -122,7 +122,7 @@ internal static partial class PointSetCompilationTests
         var knots = "[" + string.Join(",", Enumerable.Range(0, 8).Select(i =>
             FormattableString.Invariant($"{{\"position\":[{Math.Cos(i * Math.PI / 4):R},0,{Math.Sin(i * Math.PI / 4):R}]}}"))) + "]";
         var small = With(ring with { Id = Guid.NewGuid(), Name = "Small ring" }, ("knots", "string", knots));
-        if (mesh) small = ParticleSamples.Create("CpuMeshSurface").Nodes.Single(node => node.Kind == GraphLayers.AttributeKind).ChildGraph!.Nodes
+        if (mesh) small = LiberaFx.Tests.MeshSurfaceFixture.Create().Nodes.Single(node => node.Kind == GraphLayers.AttributeKind).ChildGraph!.Nodes
             .Single(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralModel");
         var second = With(output with { Id = Guid.NewGuid(), Name = "Small" }, ("name", "string", "Small"));
         child = child with { Nodes = [.. child.Nodes, small, second], Connections = [.. child.Connections, edge with { SourceNodeId = small.Id, TargetNodeId = second.Id, SourcePortId = mesh ? GraphNodeDefinition.Find(small.Kind)!.OutputPorts?.FirstOrDefault()?.Id : edge.SourcePortId }] };
@@ -151,7 +151,7 @@ internal static partial class PointSetCompilationTests
     /// <summary>The mesh sample with a second shape: every step, a particle's ID chooses the shape it goes to and its element there.</summary>
     public static GraphSnapshot ChosenShapes()
     {
-        var graph = ParticleSamples.Create("CpuMeshSurface");
+        var graph = LiberaFx.Tests.MeshSurfaceFixture.Create();
         var layer = graph.Nodes.Single(node => node.Kind == GraphLayers.AttributeKind);
         var child = layer.ChildGraph!;
         var output = child.Nodes.Single(node => node.Kind.Value == "PointSetOutput");
