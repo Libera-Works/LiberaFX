@@ -5,8 +5,8 @@ const GpuParticles := preload("res://gpu_particles.generated.gd")
 # #290 Finish (docs/design/game-api.md §6), the same checks as Unreal's Libera.Runtime.Finish and Unity's
 # LiberaFinishVerification. Fixtures: LiberaFx.Tests --finish-fixtures <dir> (Tests/FinishFixtures.cs): finish.lfxp (a CPU
 # and a GPU system at the root, 2 s particles, a 10 s Spawnable instance), finish-forever.lfxp (a GPU burst that never
-# dies) and finish-auto.lfxp (a GPU burst of 0.5 s, End automatically when idle on). Every particle writes what it reads
-# from Finish State into its position, (side + Is Finishing, Time Since Finish, Progress), and its Render Graph shows
+# dies) and finish-auto.lfxp (a GPU burst of 0.5 s, End automatically when idle on); finish-delayed.lfxp is that burst
+# behind On Start and a Delay of 0.5 s. Every particle writes what it reads from Finish State into its position, (side + Is Finishing, Time Since Finish, Progress), and its Render Graph shows
 # white x (1 - Progress). finish-gpu-rockets(-auto).lfxp and finish-cpu-rockets.lfxp: 8 rockets whose deaths make 24 (GPU)
 # or 40 (CPU) sparks each. finish-launch.lfxp: a launch of 0.5 s whose own end starts a flight without an end; the Signal
 # "hit" ends that and starts an explosion of 0.5 s. Needs LIBERAFX_GODOT_TEST_HOOKS and a real RenderingDevice (not headless).
@@ -45,7 +45,7 @@ func run() -> void:
 	camera.make_current()
 	holder = Node3D.new()
 	root.add_child(holder)
-	if await values_and_fade() and await forever() and await automatic() and await rockets() and launch() and await finish_and_stop():
+	if await values_and_fade() and await forever() and await automatic() and await delayed() and await rockets() and launch() and await finish_and_stop():
 		print("PASS: Godot Finish waits for GPU particles, fades by Progress, keeps its time and is not Stop")
 		quit(0)
 
@@ -133,6 +133,31 @@ func automatic() -> bool:
 	if not check(read, "The GPU particles live and read Finish State while the effect ends by itself"):
 		return false
 	if not check(frames >= 30 and frames <= 33 and heard == ["finished"], "The automatic end waits for 0.5 s particles: %d frames, %s" % [frames, heard]):
+		return false
+	return done(player)
+
+
+# A Delay at the root holds the effect: the burst after it is drawn, and the effect ends with its last particle.
+func delayed() -> bool:
+	var player: Variant = play("finish-delayed")
+	if player == null:
+		return false
+	var frames := 0
+	var before := -1
+	var burst := 0
+	var drawn := 0.0
+	while player.is_playing() and frames < 180:
+		if frames == 25:
+			before = gpu_particles(player).size()
+		elif frames == 36:
+			burst = gpu_particles(player).size()
+			drawn = (await brightness()).y
+		player._advance(STEP)
+		frames += 1
+	print("OBS: behind a Delay: %d GPU particles before it, %d after it, brightness %f, the end after %d frames" % [before, burst, drawn, frames])
+	if not check(before == 0 and burst == 16 and drawn > 0.3, "The GPU burst behind a Delay is born and drawn"):
+		return false
+	if not check(frames >= 60 and frames <= 64 and heard == ["finished"], "The effect ends with the last particle: %d frames, %s" % [frames, heard]):
 		return false
 	return done(player)
 

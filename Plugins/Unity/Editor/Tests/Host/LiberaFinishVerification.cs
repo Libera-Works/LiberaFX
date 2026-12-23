@@ -14,7 +14,7 @@ namespace LiberaFx.Unity.Editor
     /// finish_smoke. Fixtures: LiberaFx.Tests --finish-fixtures DIR (Tests/FinishFixtures.cs), set
     /// LIBERAFX_UNITY_FINISH_FIXTURES=DIR: finish.lfxp (a CPU and a GPU system at the root, 2 s particles, a 10 s
     /// Spawnable instance), finish-forever.lfxp (a GPU burst that never dies) and finish-auto.lfxp (a GPU burst of 0.5 s,
-    /// End automatically when idle on). Every particle writes what it reads from Finish State into its position,
+    /// End automatically when idle on); finish-delayed.lfxp is that burst behind On Start and a Delay of 0.5 s. Every particle writes what it reads from Finish State into its position,
     /// (side + Is Finishing, Time Since Finish, Progress), and its Render Graph shows white x (1 - Progress).
     /// finish-gpu-rockets(-auto).lfxp and finish-cpu-rockets.lfxp: 8 rockets whose deaths make 24 (GPU) or 40 (CPU) sparks.
     /// finish-launch.lfxp: a launch of 0.5 s whose own end starts a flight without an end; the Signal "hit" ends that and
@@ -156,6 +156,22 @@ namespace LiberaFx.Unity.Editor
             Require(read, "The GPU particles live and read Finish State while the effect ends by itself.");
             Require(count >= 30 && count <= 34, $"The automatic end waits for 0.5 s particles ({count} frames).");
             Heard("the automatic end", "finished");
+            Done();
+
+            // A Delay at the root holds the effect: the burst after it is drawn, and the effect ends with its last particle.
+            Play("finish-delayed");
+            int early = -1, burst = 0, length = 0;
+            var drawn = 0f;
+            for (; effect.State != LiberaFxEffectState.Finished && length < 180; ++length)
+            {
+                if (length == 25) early = GpuParticles().Length;
+                if (length == 36) (burst, drawn) = (GpuParticles().Length, Brightness().y);
+                yield return null;
+            }
+            report += $"Behind a Delay: {early} GPU particles before it, {burst} after it, brightness {drawn}, the end after {length} frames\n";
+            Require(early == 0 && burst == 16 && drawn > 0.3f, "The GPU burst behind a Delay is born and drawn: " + report);
+            Require(length >= 60 && length <= 65, "The effect ends with the last particle: " + report);
+            Heard("the delayed burst", "finished");
             Done();
 
             // After Finish no spark is born from the next step on, counted on the GPU or on the CPU; the effect that ends

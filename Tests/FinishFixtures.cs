@@ -12,10 +12,11 @@ namespace LiberaFx.Tests;
 //                        End automatically when idle off
 //   finish-forever.lfxp  a GPU burst that never dies
 //   finish-auto.lfxp     a GPU burst of 0.5 s with End automatically when idle on
+//   finish-delayed.lfxp  the same burst 0.5 s after On Start, through a Delay at the root (#393)
 //   finish-gpu-rockets.lfxp, finish-cpu-rockets.lfxp   GpuRockets and CpuRockets below, End automatically when idle off
 //   finish-gpu-rockets-auto.lfxp                       the same GPU effect with it on: it ends by itself
 //   finish-launch.lfxp   LaunchedLoop below, End automatically when idle on
-// and finish.txt ("<role> <node id>"). In the first three the Update program of each system writes what the particle reads
+// and finish.txt ("<role> <node id>"). In the first four the Update program of each system writes what the particle reads
 // from Finish State into its position, (side + Is Finishing, Time Since Finish, Progress) with side = -3 (CPU) or 3
 // (GPU), and the Render Graph shows white x (1 - Progress) in colour and alpha: at the end nothing is visible. Owner Destroy of the
 // instance sends the Output Signal "ownerEnded", On Destroy of the root sends "finished".
@@ -28,7 +29,7 @@ internal static class FinishFixtures
     {
         Directory.CreateDirectory(directory);
         var lines = new List<string>();
-        foreach (var (name, graph) in new[] { ("finish", Graph()), ("finish-forever", Forever()), ("finish-auto", Automatic()),
+        foreach (var (name, graph) in new[] { ("finish", Graph()), ("finish-forever", Forever()), ("finish-auto", Automatic()), ("finish-delayed", Delayed()),
             ("finish-gpu-rockets", GpuRockets()), ("finish-gpu-rockets-auto", GpuRockets(automatic: true)), ("finish-cpu-rockets", CpuRockets()),
             ("finish-launch", LaunchedLoop()) })
         {
@@ -43,6 +44,22 @@ internal static class FinishFixtures
     internal static GraphSnapshot Graph() => Root([Cpu(), Gpu(Life, rate: 30), Child()], automatic: false);
     internal static GraphSnapshot Forever() => Root([Gpu(1_000_000, rate: 0)], automatic: false);
     internal static GraphSnapshot Automatic() => Root([Gpu(AutoLife, rate: 0)], automatic: true);
+
+    internal static GraphSnapshot Delayed()
+    {
+        var gpu = Gpu(AutoLife, rate: 0);
+        var fed = ParticleEmission.Create(gpu.Id, 0, 0, Burst, true);
+        gpu = gpu with { ChildGraph = gpu.ChildGraph! with { Nodes = gpu.ChildGraph.Nodes.Select(node => node.Kind == fed.Kind ? fed : node).ToArray() } };
+        var start = Node("OnStart");
+        var delay = Node("Delay", Parameter("seconds", "float", AutoLife));
+        var graph = Root([gpu], automatic: true);
+        return graph with
+        {
+            Nodes = [.. graph.Nodes, start, delay],
+            Connections = [.. graph.Connections, new(start.Id, delay.Id, "signal", "then"),
+                new(delay.Id, gpu.Id, ParticleEmission.PortId(ParticleEmission.DerivedId(gpu.Id, "burstSignal")), "then")]
+        };
+    }
 
     internal static GraphSnapshot WithSparkLife(GraphSnapshot graph, string seconds) => graph with
     {
