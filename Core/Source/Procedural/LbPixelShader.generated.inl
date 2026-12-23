@@ -750,11 +750,18 @@ float4 LiberaShape(float2 uv, bool star, float2 middle, float size, float turn, 
 }
 
 // The edge of a tile or shape as a line or a filled area, 0 to 1. what: 0 to 3 the lines of that kind of tiles, 4 the outline of a
-// shape, 5 a filled shape. row is the result of LiberaTiles or LiberaShape. width and softness are in its distance. A line that is thinner than
+// shape, 5 a filled shape, 6 the lines of a sphere's cells (repeat.x: the cells around it). row is the result of LiberaTiles or LiberaShape. width and softness are in its distance. A line that is thinner than
 // a pixel gets weaker instead of flickering, and tiles smaller than a pixel become their mean.
 float LiberaEdge(uint what, float4 row, float2 repeat, float width, float softness, float2 pixelSize)
 {
+    bool tiled = what < 4u || what == 6u;
     float unit = what < 4u ? LiberaTileRadius(what, repeat) : max(row.y, 0.000001f);
+    if (what == 6u)
+    {
+        // In radians: half the way between two middles, and how much of the sphere a pixel is at the middle of this cell.
+        unit = 2.7678718f / repeat.x;
+        pixelSize = float2(pixelSize.x * 6.28318531f * LiberaMathSin(3.14159265f * row.w), pixelSize.y * 3.14159265f);
+    }
     float pixel = max(max(pixelSize.x, pixelSize.y) / unit, 0.000001f);
     if (what == 5u)
     {
@@ -765,7 +772,7 @@ float LiberaEdge(uint what, float4 row, float2 repeat, float width, float softne
     float high = width + pixel * 0.5f + softness;
     float s = saturate((abs(row.x) - low) / (high - low));
     float result = (1.0f - s * s * (3.0f - 2.0f * s)) * saturate((width * 2.0f + softness) / pixel);
-    if (what < 4u && pixel > 0.5f)
+    if (tiled && pixel > 0.5f)
     {
         float inside = 1.0f - saturate(width + softness * 0.5f);
         result = lerp(result, 1.0f - inside * inside, saturate(pixel - 0.5f));
@@ -779,6 +786,108 @@ float2 LiberaPolar(float2 uv, float2 middle, float turn, float scale)
     float2 p = uv - middle;
     float part = (p.x == 0.0f && p.y == 0.0f ? 0.0f : LiberaMathAtan2(p.x, -p.y)) * 0.159154943f - turn;
     return float2(part - floor(part), length(p) * scale);
+}
+
+// ---- A sphere, whose UV goes once around it (u) and from the lower pole to the upper one (v), as the Sphere of a Procedural Model has it.
+
+// The arc sine of one weight of a face, times the sine of the angle between two corners.
+float LiberaSphereArc(float weight)
+{
+    float x = saturate(weight * 0.894427191f);
+    return LiberaMathAtan2(x, sqrt(max(1.0f - x * x, 0.0f)));
+}
+// Hexagons on a sphere: the places nearest to the points of a triangle grid on an icosahedron, one of whose 12 corners is at
+// each pole. The cells at the corners have five sides, as no sphere has hexagons alone. parts: how many cells an edge of the icosahedron
+// has; there are 5 * parts cells around the middle and 10 * parts * parts + 2 in all. The result is as that of LiberaTiles, with the
+// middle in UV and near the place, also over the seam. The sphere is folded to a tenth: half of one of the five sectors, above the equator.
+float4 LiberaSphereTiles(float2 uv, float parts, uint seed)
+{
+    float height = -LiberaMathCos(3.14159265f * saturate(uv.y));
+    float reach = sqrt(max(1.0f - height * height, 0.0f));
+    // The lower half is the upper one, mirrored and turned by half a sector.
+    bool low = height < 0.0f;
+    float around = uv.x - floor(uv.x) + (low ? 0.1f : 0.0f);
+    float sector = floor(around * 5.0f);
+    float inside = around * 5.0f - sector - 0.5f;
+    float side = inside < 0.0f ? -1.0f : 1.0f;
+    float turn = abs(inside) * 1.25663706f;
+    float3 place = float3(reach * LiberaMathCos(turn), abs(height), reach * LiberaMathSin(turn));
+    // The face, and the weights of its three corners: that at the pole, the two between the equator and the pole, two below the equator.
+    float3 weights = float3(place.y - 0.618033989f * place.x, 0.690983006f * place.x - 0.951056516f * place.z, 0.690983006f * place.x + 0.951056516f * place.z);
+    float3 first = float3(0.0f, 1.0f, 0.0f);
+    float3 second = float3(0.723606798f, 0.447213595f, -0.525731112f);
+    float3 third = float3(0.723606798f, 0.447213595f, 0.525731112f);
+    bool cap = weights.x >= 0.0f;
+    bool pointsUp = false;
+    if (!cap)
+    {
+        float both = 0.309016994f * place.x + 0.618033989f * place.y;
+        weights = float3(both - 0.951056516f * place.z, both + 0.951056516f * place.z, 0.618033989f * place.x - place.y);
+        pointsUp = weights.x < 0.0f;
+        first = second;
+        second = third;
+        third = float3(0.894427191f, -0.447213595f, 0.0f);
+        if (pointsUp)
+        {
+            weights = float3(0.5f * place.x + place.y + 0.363271264f * place.z, 0.809016994f * place.x - 0.618033989f * place.y - 0.587785252f * place.z,
+                0.951056516f * place.z - 0.309016994f * place.x - 0.618033989f * place.y);
+            first = second;
+            second = third;
+            third = float3(0.276393202f, -0.447213595f, 0.850650808f);
+        }
+    }
+    // Arcs instead of straight lengths: the cells are nearly of one size.
+    weights = float3(LiberaSphereArc(weights.x), LiberaSphereArc(weights.y), LiberaSphereArc(weights.z));
+    weights = weights * (parts / (weights.x + weights.y + weights.z));
+    // The nearest point of the grid: whole numbers whose sum is parts. The one that was rounded most makes up the sum.
+    float3 whole = floor(weights + 0.5f);
+    float3 rounded = abs(whole - weights);
+    float left = parts - whole.x - whole.y - whole.z;
+    if (rounded.x >= rounded.y && rounded.x >= rounded.z) whole.x = whole.x + left;
+    else if (rounded.y >= rounded.z) whole.y = whole.y + left;
+    else whole.z = whole.z + left;
+    float3 off = weights - whole;
+    float edge = 1.0f - max(abs(off.x - off.y), max(abs(off.y - off.z), abs(off.z - off.x)));
+    // A whole number for each cell, the same from every face that has a part of it: the ring from the pole, and the place in the
+    // ring in half cells.
+    float ring = cap ? parts - whole.x : parts + whole.z + (pointsUp ? whole.y : 0.0f);
+    float width = cap ? ring : parts;
+    float beside = cap ? whole.z - whole.y : pointsUp ? whole.x + 2.0f * whole.z : whole.y - whole.x;
+    float column = (2.0f * sector + 1.0f) * width + side * beside - (low ? width : 0.0f);
+    float period = max(10.0f * width, 1.0f);
+    column = column - floor(column / period) * period;
+    if (low) ring = 3.0f * parts - ring;
+    float value = LiberaNoiseUnit(LiberaNoiseHash(float2(column, ring), float2(10.0f * parts, 4.0f * parts), seed ^ 0x68bc21ebu));
+    // The middle: the arcs of the grid's point back to a direction.
+    float3 arcs = whole * (1.10714872f / parts);
+    float3 middle = first * LiberaMathSin(arcs.x) + second * LiberaMathSin(arcs.y) + third * LiberaMathSin(arcs.z);
+    float outward = length(float2(middle.x, middle.z));
+    float middleU = (sector + 0.5f) * 0.2f - (low ? 0.1f : 0.0f);
+    if (outward > 0.00001f) middleU = middleU + side * LiberaMathAtan2(middle.z, middle.x) * 0.159154943f;
+    float middleV = LiberaMathAtan2(outward, -middle.y) * 0.318309886f;
+    if (low) middleV = 1.0f - middleV;
+    middleU = middleU - floor(middleU - uv.x + 0.5f);
+    return float4(saturate(edge), value, middleU, middleV);
+}
+
+// What LiberaPolar is on a plane, along the surface of the sphere: (angle around the middle; distance from it, where 1 is the
+// opposite side, times scale), or `asPlace` the place itself with the middle at 0.5f, x along u and y along v.
+float2 LiberaSpherePolar(float2 uv, float2 middle, float turn, float scale, bool asPlace)
+{
+    float a = 3.14159265f * saturate(uv.y);
+    float b = 3.14159265f * saturate(middle.y);
+    float around = 6.28318531f * (uv.x - middle.x);
+    float reachA = LiberaMathSin(a);
+    float reachB = LiberaMathSin(b);
+    float heightA = LiberaMathCos(a);
+    float heightB = LiberaMathCos(b);
+    float ahead = LiberaMathCos(around);
+    float2 to = float2(reachA * LiberaMathSin(around), reachA * heightB * ahead - heightA * reachB);
+    float sideways = length(to);
+    float away = LiberaMathAtan2(sideways, heightA * heightB + reachA * reachB * ahead) * 0.318309886f * scale;
+    if (asPlace) return to * (away / max(sideways, 0.0000001f)) + 0.5f;
+    float part = (sideways == 0.0f ? 0.0f : LiberaMathAtan2(to.x, -to.y)) * 0.159154943f - turn;
+    return float2(part - floor(part), away);
 }
 
 // ==== Procedural/PixelInterpreter.lsl
@@ -1205,13 +1314,17 @@ float4 PixelImage(uint op, uint variant, uint table, uint firstConstant, float4 
     // Soft particles (soft-particles.md): metres of scene depth behind the pixel, and metres from the camera.
     case 1051u: v = LIBERA_SPLAT4(saturate(particle.view.x / max(b.x, 0.0001f))); break;
     case 1052u: v = LIBERA_SPLAT4(saturate((particle.view.y - b.x) / max(b.y, 0.0001f))); break;
-    case 1053u: v = LiberaTiles(a.xy(), variant, PixelNoiseScale(b), PixelNoiseSeed(b, c), clamp(c.x, 0.0f, 1.0f), c.y >= 0.5f); break;
+    case 1053u:
+        if (variant == 4u) v = LiberaSphereTiles(a.xy(), max(floor(PixelNoiseScale(b).x * 0.2f + 0.5f), 1.0f), PixelNoiseSeed(b, c));
+        else v = LiberaTiles(a.xy(), variant, PixelNoiseScale(b), PixelNoiseSeed(b, c), clamp(c.x, 0.0f, 1.0f), c.y >= 0.5f);
+        break;
     case 1054u: v = LiberaShape(a.xy(), variant == 1u, b.xy(), max(b.z, 0.0001f), b.w * 0.0174532925199433f, clamp(floor(c.x + 0.5f), 3.0f, 256.0f), clamp(c.y, 0.01f, 1.0f), clamp(c.z, 0.0f, 0.999f)); break;
     case 1055u: v = LIBERA_SPLAT4(LiberaEdge(variant, a, PixelNoiseScale(b), max(c.x, 0.0f), max(c.y, 0.0f), pixelSize)); break;
     case 1056u:
     {
-        float2 polar = LiberaPolar(a.xy(), b.xy(), b.w / 360.0f, b.z);
-        v = float4(polar, a.z, a.w);
+        // Variant 1 is on a sphere, 2 the place on it around the middle.
+        float2 polar = variant == 0u ? LiberaPolar(a.xy(), b.xy(), c.y / 360.0f, c.x) : LiberaSpherePolar(a.xy(), b.xy(), c.y / 360.0f, c.x, variant == 2u);
+        v = variant == 2u ? float4(polar, 0.0f, 1.0f) : float4(polar, a.z, a.w);
         break;
     }
     default: break;

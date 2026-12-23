@@ -267,8 +267,23 @@ void testTiles()
     LIBERAFX_CHECK(shape(1, {4, 0.3f, 0}, 0, 0.5f + 0.15f, 0.5f + 0.15f)[0] < 0); // a star's tips point up, down and to the sides
 
     auto polar = ProgramBuilder{};
-    polar.step(PixelOperation::PolarUv, 0, 0, polar.value(0.25f, 0.25f, 4, 90));
+    polar.step(PixelOperation::PolarUv, 0, 0, polar.value(0.25f, 0.25f), polar.value(4, 90));
     expect("Polar UV", run(polar), {0.25f, 2, 0, 1});
+
+    // On a sphere: hexagons whose number across is wired and rounded to five times a whole number, and their lines; the distance along the surface.
+    LIBERAFX_CHECK(tiles(4, {15, 1, 7, 3}, {0, 0, 0, 0}) == tiles(4, {16.4f, 9, 7, 3}, {0, 0, 0, 0}));
+    LIBERAFX_CHECK(tiles(4, {15, 1, 7, 3}, {0, 0, 0, 0})[1] != tiles(4, {15, 1, 8, 3}, {0, 0, 0, 0})[1]);
+    const auto ball = [](float scale, std::uint32_t variant) {
+        auto program = ProgramBuilder{};
+        program.step(PixelOperation::PolarUv, 0, 0, program.value(0.5f, 0.5f), program.value(scale, 0), kLbNone, 0, variant);
+        program.header.output = 0;
+        auto at = Place{};
+        at.u = 0.75f;
+        at.v = 0.5f;
+        return run(program, at);
+    };
+    expect("a quarter around the ball", ball(1, 1), {0.25f, 0.5f, 0, 1}, 1e-4f);
+    expect("and its place", ball(1, 2), {1, 0.5f, 0, 1}, 1e-4f);
 }
 
 void testColours()

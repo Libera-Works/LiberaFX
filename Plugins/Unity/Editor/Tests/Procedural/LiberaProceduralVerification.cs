@@ -25,7 +25,7 @@ namespace LiberaFx.Unity.Editor
         private const string SplineBeam = "SplineBeam";
         // #348: for each kind of tile a material and a baked texture that compare the cell values of tiles with those of Core: green where they are the same, red
         // where not (Tests/TileCellFixture.cs).
-        private static readonly string[] TileCells = { "TileCellsHexagons", "TileCellsBricks", "TileCellsTriangles", "TileCellsRhombuses" };
+        private static readonly string[] TileCells = { "TileCellsHexagons", "TileCellsBricks", "TileCellsTriangles", "TileCellsRhombuses", "TileCellsSphere" };
         private static void Require(bool condition, string message)
         {
             if (!condition) throw new InvalidOperationException(message);

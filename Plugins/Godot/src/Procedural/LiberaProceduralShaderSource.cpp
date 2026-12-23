@@ -844,11 +844,18 @@ vec4 LiberaShape(vec2 uv, bool star, vec2 middle, float size, float turn, float 
 }
 
 // The edge of a tile or shape as a line or a filled area, 0 to 1. what: 0 to 3 the lines of that kind of tiles, 4 the outline of a
-// shape, 5 a filled shape. row is the result of LiberaTiles or LiberaShape. width and softness are in its distance. A line that is thinner than
+// shape, 5 a filled shape, 6 the lines of a sphere's cells (repeat.x: the cells around it). row is the result of LiberaTiles or LiberaShape. width and softness are in its distance. A line that is thinner than
 // a pixel gets weaker instead of flickering, and tiles smaller than a pixel become their mean.
 float LiberaEdge(uint what, vec4 row, vec2 repeat, float width, float softness, vec2 pixelSize)
 {
+    bool tiled = what < 4u || what == 6u;
     float unit = what < 4u ? LiberaTileRadius(what, repeat) : max(row.y, 0.000001);
+    if (what == 6u)
+    {
+        // In radians: half the way between two middles, and how much of the sphere a pixel is at the middle of this cell.
+        unit = 2.7678718 / repeat.x;
+        pixelSize = vec2(pixelSize.x * 6.28318531 * LiberaMathSin(3.14159265 * row.w), pixelSize.y * 3.14159265);
+    }
     float pixel = max(max(pixelSize.x, pixelSize.y) / unit, 0.000001);
     if (what == 5u)
     {
@@ -859,7 +866,7 @@ float LiberaEdge(uint what, vec4 row, vec2 repeat, float width, float softness, 
     float high = width + pixel * 0.5 + softness;
     float s = saturate((abs(row.x) - low) / (high - low));
     float result = (1.0 - s * s * (3.0 - 2.0 * s)) * saturate((width * 2.0 + softness) / pixel);
-    if (what < 4u && pixel > 0.5)
+    if (tiled && pixel > 0.5)
     {
         float inside = 1.0 - saturate(width + softness * 0.5);
         result = mix(result, 1.0 - inside * inside, saturate(pixel - 0.5));
@@ -873,6 +880,108 @@ vec2 LiberaPolar(vec2 uv, vec2 middle, float turn, float scale)
     vec2 p = uv - middle;
     float part = (p.x == 0.0 && p.y == 0.0 ? 0.0 : LiberaMathAtan2(p.x, -p.y)) * 0.159154943 - turn;
     return vec2(part - floor(part), length(p) * scale);
+}
+
+// ---- A sphere, whose UV goes once around it (u) and from the lower pole to the upper one (v), as the Sphere of a Procedural Model has it.
+
+// The arc sine of one weight of a face, times the sine of the angle between two corners.
+float LiberaSphereArc(float weight)
+{
+    float x = saturate(weight * 0.894427191);
+    return LiberaMathAtan2(x, sqrt(max(1.0 - x * x, 0.0)));
+}
+// Hexagons on a sphere: the places nearest to the points of a triangle grid on an icosahedron, one of whose 12 corners is at
+// each pole. The cells at the corners have five sides, as no sphere has hexagons alone. parts: how many cells an edge of the icosahedron
+// has; there are 5 * parts cells around the middle and 10 * parts * parts + 2 in all. The result is as that of LiberaTiles, with the
+// middle in UV and near the place, also over the seam. The sphere is folded to a tenth: half of one of the five sectors, above the equator.
+vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
+{
+    float height = -LiberaMathCos(3.14159265 * saturate(uv.y));
+    float reach = sqrt(max(1.0 - height * height, 0.0));
+    // The lower half is the upper one, mirrored and turned by half a sector.
+    bool low = height < 0.0;
+    float around = uv.x - floor(uv.x) + (low ? 0.1 : 0.0);
+    float sector = floor(around * 5.0);
+    float inside = around * 5.0 - sector - 0.5;
+    float side = inside < 0.0 ? -1.0 : 1.0;
+    float turn = abs(inside) * 1.25663706;
+    vec3 place = vec3(reach * LiberaMathCos(turn), abs(height), reach * LiberaMathSin(turn));
+    // The face, and the weights of its three corners: that at the pole, the two between the equator and the pole, two below the equator.
+    vec3 weights = vec3(place.y - 0.618033989 * place.x, 0.690983006 * place.x - 0.951056516 * place.z, 0.690983006 * place.x + 0.951056516 * place.z);
+    vec3 first = vec3(0.0, 1.0, 0.0);
+    vec3 second = vec3(0.723606798, 0.447213595, -0.525731112);
+    vec3 third = vec3(0.723606798, 0.447213595, 0.525731112);
+    bool cap = weights.x >= 0.0;
+    bool pointsUp = false;
+    if (!cap)
+    {
+        float both = 0.309016994 * place.x + 0.618033989 * place.y;
+        weights = vec3(both - 0.951056516 * place.z, both + 0.951056516 * place.z, 0.618033989 * place.x - place.y);
+        pointsUp = weights.x < 0.0;
+        first = second;
+        second = third;
+        third = vec3(0.894427191, -0.447213595, 0.0);
+        if (pointsUp)
+        {
+            weights = vec3(0.5 * place.x + place.y + 0.363271264 * place.z, 0.809016994 * place.x - 0.618033989 * place.y - 0.587785252 * place.z,
+                0.951056516 * place.z - 0.309016994 * place.x - 0.618033989 * place.y);
+            first = second;
+            second = third;
+            third = vec3(0.276393202, -0.447213595, 0.850650808);
+        }
+    }
+    // Arcs instead of straight lengths: the cells are nearly of one size.
+    weights = vec3(LiberaSphereArc(weights.x), LiberaSphereArc(weights.y), LiberaSphereArc(weights.z));
+    weights = weights * (parts / (weights.x + weights.y + weights.z));
+    // The nearest point of the grid: whole numbers whose sum is parts. The one that was rounded most makes up the sum.
+    vec3 whole = floor(weights + 0.5);
+    vec3 rounded = abs(whole - weights);
+    float left = parts - whole.x - whole.y - whole.z;
+    if (rounded.x >= rounded.y && rounded.x >= rounded.z) whole.x = whole.x + left;
+    else if (rounded.y >= rounded.z) whole.y = whole.y + left;
+    else whole.z = whole.z + left;
+    vec3 off = weights - whole;
+    float edge = 1.0 - max(abs(off.x - off.y), max(abs(off.y - off.z), abs(off.z - off.x)));
+    // A whole number for each cell, the same from every face that has a part of it: the ring from the pole, and the place in the
+    // ring in half cells.
+    float ring = cap ? parts - whole.x : parts + whole.z + (pointsUp ? whole.y : 0.0);
+    float width = cap ? ring : parts;
+    float beside = cap ? whole.z - whole.y : pointsUp ? whole.x + 2.0 * whole.z : whole.y - whole.x;
+    float column = (2.0 * sector + 1.0) * width + side * beside - (low ? width : 0.0);
+    float period = max(10.0 * width, 1.0);
+    column = column - floor(column / period) * period;
+    if (low) ring = 3.0 * parts - ring;
+    float value = LiberaNoiseUnit(LiberaNoiseHash(vec2(column, ring), vec2(10.0 * parts, 4.0 * parts), seed ^ 0x68bc21ebu));
+    // The middle: the arcs of the grid's point back to a direction.
+    vec3 arcs = whole * (1.10714872 / parts);
+    vec3 middle = first * LiberaMathSin(arcs.x) + second * LiberaMathSin(arcs.y) + third * LiberaMathSin(arcs.z);
+    float outward = length(vec2(middle.x, middle.z));
+    float middleU = (sector + 0.5) * 0.2 - (low ? 0.1 : 0.0);
+    if (outward > 0.00001) middleU = middleU + side * LiberaMathAtan2(middle.z, middle.x) * 0.159154943;
+    float middleV = LiberaMathAtan2(outward, -middle.y) * 0.318309886;
+    if (low) middleV = 1.0 - middleV;
+    middleU = middleU - floor(middleU - uv.x + 0.5);
+    return vec4(saturate(edge), value, middleU, middleV);
+}
+
+// What LiberaPolar is on a plane, along the surface of the sphere: (angle around the middle; distance from it, where 1 is the
+// opposite side, times scale), or `asPlace` the place itself with the middle at 0.5, x along u and y along v.
+vec2 LiberaSpherePolar(vec2 uv, vec2 middle, float turn, float scale, bool asPlace)
+{
+    float a = 3.14159265 * saturate(uv.y);
+    float b = 3.14159265 * saturate(middle.y);
+    float around = 6.28318531 * (uv.x - middle.x);
+    float reachA = LiberaMathSin(a);
+    float reachB = LiberaMathSin(b);
+    float heightA = LiberaMathCos(a);
+    float heightB = LiberaMathCos(b);
+    float ahead = LiberaMathCos(around);
+    vec2 to = vec2(reachA * LiberaMathSin(around), reachA * heightB * ahead - heightA * reachB);
+    float sideways = length(to);
+    float away = LiberaMathAtan2(sideways, heightA * heightB + reachA * reachB * ahead) * 0.318309886 * scale;
+    if (asPlace) return to * (away / max(sideways, 0.0000001)) + 0.5;
+    float part = (sideways == 0.0 ? 0.0 : LiberaMathAtan2(to.x, -to.y)) * 0.159154943 - turn;
+    return vec2(part - floor(part), away);
 }
 #endif
 
@@ -904,7 +1013,8 @@ struct ParticleMaterialValues
     vec4 lodFade;
 #ifdef LIBERA_INSTANCE_WORDS
     // Unreal's GPU sprites (#340): where the instance's custom data holds its particle's attribute words, in groups of
-    // four floats, and how many words. No words: the attributes come from custom0 to custom3 and the extra texture.
+)LFX"
+R"LFX(    // four floats, and how many words. No words: the attributes come from custom0 to custom3 and the extra texture.
     uint wordOffset;
     uint wordCount;
 #endif
@@ -1065,8 +1175,7 @@ vec4 PixelColorRamp(float position, uint table, uint mode)
 {
     uint keys = uint(PixelRow(table).x);
     uint positions = (keys + 3u) / 4u;
-)LFX"
-R"LFX(    uint passed = 0u;
+    uint passed = 0u;
     float before = 0.0;
     float after = 0.0;
     bool ended = false;
@@ -1198,7 +1307,8 @@ vec4 PixelCurl(vec2 uv, vec4 scale, vec4 shape)
 }
 
 // ---- The program
-// Every operation with a number of its own; firstConstant + table is the first row of its table.
+)LFX"
+R"LFX(// Every operation with a number of its own; firstConstant + table is the first row of its table.
 vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, vec4 b, vec4 c, vec4 d,
     vec2 pixelSize, ParticleMaterialValues particle)
 {
@@ -1305,13 +1415,17 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     // Soft particles (soft-particles.md): metres of scene depth behind the pixel, and metres from the camera.
     case 1051u: v = vec4(saturate(particle.view.x / max(b.x, 0.0001))); break;
     case 1052u: v = vec4(saturate((particle.view.y - b.x) / max(b.y, 0.0001))); break;
-    case 1053u: v = LiberaTiles(a.xy, variant, PixelNoiseScale(b), PixelNoiseSeed(b, c), clamp(c.x, 0.0, 1.0), c.y >= 0.5); break;
+    case 1053u:
+        if (variant == 4u) v = LiberaSphereTiles(a.xy, max(floor(PixelNoiseScale(b).x * 0.2 + 0.5), 1.0), PixelNoiseSeed(b, c));
+        else v = LiberaTiles(a.xy, variant, PixelNoiseScale(b), PixelNoiseSeed(b, c), clamp(c.x, 0.0, 1.0), c.y >= 0.5);
+        break;
     case 1054u: v = LiberaShape(a.xy, variant == 1u, b.xy, max(b.z, 0.0001), b.w * 0.0174532925199433, clamp(floor(c.x + 0.5), 3.0, 256.0), clamp(c.y, 0.01, 1.0), clamp(c.z, 0.0, 0.999)); break;
     case 1055u: v = vec4(LiberaEdge(variant, a, PixelNoiseScale(b), max(c.x, 0.0), max(c.y, 0.0), pixelSize)); break;
     case 1056u:
     {
-        vec2 polar = LiberaPolar(a.xy, b.xy, b.w / 360.0, b.z);
-        v = vec4(polar, a.z, a.w);
+        // Variant 1 is on a sphere, 2 the place on it around the middle.
+        vec2 polar = variant == 0u ? LiberaPolar(a.xy, b.xy, c.y / 360.0, c.x) : LiberaSpherePolar(a.xy, b.xy, c.y / 360.0, c.x, variant == 2u);
+        v = variant == 2u ? vec4(polar, 0.0, 1.0) : vec4(polar, a.z, a.w);
         break;
     }
     default: break;
@@ -1334,8 +1448,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
 #else
 #define LIBERA_PIXEL_REGISTERS(uv) vec4 r0 = vec4(uv, 0.0, 1.0); vec4 r1 = zero; vec4 r2 = zero; vec4 r3 = zero; vec4 r4 = zero; vec4 r5 = zero; vec4 r6 = zero; vec4 r7 = zero;
 #define LIBERA_PIXEL_READ(to, at) if (at < 8) to = at < 4 ? (at < 2 ? (at == 0 ? r0 : r1) : (at == 2 ? r2 : r3)) : (at < 6 ? (at == 4 ? r4 : r5) : (at == 6 ? r6 : r7));
-)LFX"
-R"LFX(#define LIBERA_PIXEL_WRITE(at, value) if (at == 0u) r0 = value; else if (at == 1u) r1 = value; else if (at == 2u) r2 = value; else if (at == 3u) r3 = value; else if (at == 4u) r4 = value; else if (at == 5u) r5 = value; else if (at == 6u) r6 = value; else if (at == 7u) r7 = value;
+#define LIBERA_PIXEL_WRITE(at, value) if (at == 0u) r0 = value; else if (at == 1u) r1 = value; else if (at == 2u) r2 = value; else if (at == 3u) r3 = value; else if (at == 4u) r4 = value; else if (at == 5u) r5 = value; else if (at == 6u) r6 = value; else if (at == 7u) r7 = value;
 #endif
 // A register, a constant row (negative), or what it was for an input that is not there. Most steps have two inputs or fewer, and
 // the first question is what makes the others free: without it a step took up to 45 % longer (#357, measured with FXC on one GPU).
@@ -1418,7 +1531,8 @@ void GenerateMain(uvec3 id)
     particle.standard=vec4(0,0,0,0); particle.color=particle.standard; particle.custom0=particle.standard;
     particle.custom1=particle.standard; particle.custom2=particle.standard; particle.custom3=particle.standard;
     particle.spriteCurrent=particle.standard; particle.spriteNext=particle.standard; particle.spriteTime=particle.standard;
-    // A texture bake sees no scene: depth and camera are far, so Depth Fade and Camera Fade are 1.
+)LFX"
+R"LFX(    // A texture bake sees no scene: depth and camera are far, so Depth Fade and Camera Fade are 1.
     particle.view=vec4(65504.0,65504.0,0,0);
     particle.lodFade=vec4(0,0,0,0);
     imageStore(_Output,ivec2(texel),EvaluatePixel((vec2(texel)+.5)/float(pc.Resolution),particle));

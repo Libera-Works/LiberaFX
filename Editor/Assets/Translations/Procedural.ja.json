@@ -426,6 +426,8 @@
   "Procedural.Parameter.NoiseDistance": "距離",
   "Procedural.SeedInput": "シードの入力",
   "Procedural.SeedInputNone": "なし（下の数だけ）",
+  "Procedural.CenterInput": "中心",
+  "Procedural.CenterInputNone": "なし（下の数を使う）",
   "Procedural.Parameter.Spread": "ばらつき",
   "Procedural.RampKeys": "キー",
   "Procedural.RampEnds": "最初と最後のキー",

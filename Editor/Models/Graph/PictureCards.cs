@@ -30,7 +30,9 @@ public static class PixelSource
 public static class TileCard
 {
     public const string Kind = "ImageTiles", ShapeKind = "ImageShape";
-    public const int Hexagons = 0, Bricks = 1, Triangles = 2, Rhombuses = 3;
+    public const int Hexagons = 0, Bricks = 1, Triangles = 2, Rhombuses = 3, Sphere = 4;
+    /// <summary>The angle between two neighbouring corners of an icosahedron, which has 5 edges around its middle.</summary>
+    public const float SphereEdge = 1.10714872f;
     public const int Polygon = 0, Star = 1;
     /// <summary>The outputs in the order of the node files.</summary>
     public const int Line = 0, Distance = 1, CellValue = 2, Center = 3, CellUv = 4;
@@ -52,6 +54,8 @@ public static class TileCard
     public static (int InRow, int Rows) Drawn(int tiles, float inRow, float rows, bool stretch)
     {
         static float Round(float value) => MathF.Max(1, MathF.Round(value, MidpointRounding.ToEven));
+        // Around the middle of a sphere, and the rings from pole to pole without the two cells at the poles.
+        if (tiles == Sphere) return ((int)MathF.Min(5 * Round(inRow * .2f), 4095), (int)MathF.Min(3 * Round(inRow * .2f), 2457));
         var (form, across) = (Form(tiles), Round(inRow));
         var up = stretch ? rows : across * form.Rows;
         return ((int)MathF.Min(across, 4096), (int)MathF.Min(form.Even ? 2 * Round(up * .5f) : Round(up), 4096));
@@ -59,7 +63,7 @@ public static class TileCard
 
     internal static bool Uses(ProceduralPixelOperation op, int value) => op.Kind switch
     {
-        ProceduralResourceSchema.TilesKind => value switch { 1 => op.Stretch, 2 => op.Mode == Bricks, _ => true },
+        ProceduralResourceSchema.TilesKind => value switch { 1 => op.Stretch && op.Mode != Sphere, 2 => op.Mode == Bricks, 3 => op.Mode != Sphere, _ => true },
         ProceduralResourceSchema.ShapeKind => value != 5 || op.Mode == Star,
         _ => true
     };
@@ -68,7 +72,8 @@ public static class TileCard
     {
         if (op.Kind != ProceduralResourceSchema.TilesKind) yield break;
         var (inRow, rows) = Drawn(op.Mode, op.Values[0], op.Values[1], op.Stretch);
-        if (!op.Stretch || rows != op.Values[1]) yield return ("TileNote.Rows", [inRow, rows]);
+        if (op.Mode == Sphere) yield return ("TileNote.Sphere", [inRow, inRow * inRow * 2 / 5 + 2]);
+        else if (!op.Stretch || rows != op.Values[1]) yield return ("TileNote.Rows", [inRow, rows]);
     }
 }
 
@@ -79,6 +84,8 @@ public static class PictureCards
     public static bool HasStretch(uint kind) => NoiseCard.Has(kind) || kind == ProceduralResourceSchema.TilesKind;
     /// <summary>Whether its second input is an extra seed, which means nothing without a wire.</summary>
     public static bool HasSeedInput(uint kind) => HasStretch(kind);
+    /// <summary>Whether its second input does nothing without a wire; other kinds then read the UV.</summary>
+    public static bool SecondInputMayBeEmpty(uint kind) => HasSeedInput(kind) || kind == ProceduralResourceSchema.PolarUvKind;
 
     /// <summary>Whether a value does something with the node's other choices. One that does not is not shown and is no pin.</summary>
     public static bool Uses(ProceduralPixelOperation op, int value) => NoiseCard.Uses(op, value) && TileCard.Uses(op, value);

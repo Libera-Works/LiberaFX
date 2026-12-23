@@ -187,7 +187,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         var op = r.Operations[index];
         var inputCount = ProceduralResourceSchema.PixelInputCount(op.Kind);
         var inputs = inputCount > 0
-            ? string.Join(", ", Enumerable.Range(0, inputCount).Where(c => c == 0 || !PictureCards.HasSeedInput(op.Kind) || op.InputB > 0).Select(c =>
+            ? string.Join(", ", Enumerable.Range(0, inputCount).Where(c => c == 0 || !PictureCards.SecondInputMayBeEmpty(op.Kind) || op.InputB > 0).Select(c =>
             {
                 var reg = ProceduralResourceSchema.PixelInput(op, c);
                 return reg == 0 ? T("Pixel.UV") : $"#{Number((int)reg - 1)}{OutputName(r, ProceduralResourceSchema.PixelWire(op, c))}";
@@ -845,10 +845,10 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                     for (var c = 0; c < ProceduralResourceSchema.PixelInputCount(op.Kind); ++c)
                     {
                         var component = c;
-                        var seed = c == 1 && PictureCards.HasSeedInput(op.Kind);
-                        var label = seed ? "SeedInput" : op.Kind >= ProceduralResourceSchema.DisplaceKind ? PixelInputKey(op.Kind, c) : op.Kind is >= 40 and <= 42 ? "Component" + "XYZW"[c] : c == 0 ? "InputA" : op.Kind == 39 ? "Phase" : "InputB";
+                        var mayBeEmpty = c == 1 && PictureCards.SecondInputMayBeEmpty(op.Kind);
+                        var label = c == 1 && PictureCards.HasSeedInput(op.Kind) ? "SeedInput" : op.Kind >= ProceduralResourceSchema.DisplaceKind ? PixelInputKey(op.Kind, c) : op.Kind is >= 40 and <= 42 ? "Component" + "XYZW"[c] : c == 0 ? "InputA" : op.Kind == 39 ? "Phase" : "InputB";
                         var labels = sources.Select(source => source.Label);
-                        Choice(stage, label, seed ? labels.Skip(1).Prepend(T("SeedInputNone")) : labels, Array.FindIndex(sources, source => source.Source == ProceduralResourceSchema.PixelWire(op, component)),
+                        Choice(stage, label, mayBeEmpty ? labels.Skip(1).Prepend(T(label + "None")) : labels, Array.FindIndex(sources, source => source.Source == ProceduralResourceSchema.PixelWire(op, component)),
                             v => Pixel(slot, x => ProceduralResourceSchema.WithPixelInput(x, component, sources[v].Source)));
                     }
                     if (PictureCards.Has(op.Kind))

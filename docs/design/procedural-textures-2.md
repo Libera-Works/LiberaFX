@@ -385,7 +385,7 @@ triangles and rhombuses:
 - The centre is not wrapped. A cell on the seam has its centre at 1.02 on one side and 0.02 on the other. A tiling
   picture has the same colour at both.
 - **Shapes** (polygon, star) return Distance the same way and leave the rest 0.
-- **Hexagons on a sphere** need a direction as input and a centre of three numbers. That operation writes two registers.
+- **Hexagons on a sphere** take the UV of a Sphere as the direction, and their centre is a UV too. So they need no more room than the others.
 - **Thin lines without flicker** need the size of a pixel in UV. Pixels cannot ask for it inside the loop, so
   it is taken once before the loop. A new operation, **Pixel Size**, reads it. In a bake it is 1 / resolution. After a Displace it is an estimate.
 
@@ -406,7 +406,15 @@ So #348 adds operation numbers and code, and no change of the form.
 - The cellular kinds of the Noise card have Cell value, Center and Cell UV as further ports. A noise without cells is one cell.
 - **Tests:** `liberafx_pixel_tile_tests`, `--tile-card`. `Tests/TileCellFixture.cs` makes one effect for each kind of tile whose material and texture
   compare the cell values with those of Core, over the seam of a row and a column and with a large seed. The three procedural engine tests draw them.
-- Still open: hexagons on a sphere.
+- **Hexagons on a sphere** are the fifth kind of Tiles (variant 4 of operation 1053). The UV is that of the Sphere of a Procedural Model:
+  once around, and from the lower pole to the upper one. So no engine needs a new vertex value, and it can be baked.
+  - The tiles are the places nearest to the points of a triangle grid on an icosahedron with a corner at each pole. With n points along an edge
+    there are 5 n tiles around the middle and 10 n² + 2 in all. **Tiles in a row** is rounded to a multiple of 5.
+  - The grid is spaced by angles instead of straight lengths. The six-sided tiles then differ by less than a third in area.
+  - The sphere is folded to a tenth of it before the search, so no list of points is needed.
+  - `testSphere` in `liberafx_pixel_tile_tests` counts the tiles and checks one centre and one value for each, over every face, the seam and the poles.
+- **Polar UV on a sphere** (variant 1 of 1056) measures along the surface. Variant 2 is not a choice of the node: the compiler makes Cell UV with it.
+  Its centre is an input now, so a wire can move it in each pixel, and from an exposed value.
 
 ## 6. One source for the shader and the CPU
 

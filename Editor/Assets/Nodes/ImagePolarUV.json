@@ -13,7 +13,8 @@
   "places": {"proceduralTexture": "usable", "proceduralMaterial": "usable"},
   "pixelOperator": "libera.nodes.image/PolarUV",
   "inputPorts": [
-    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"}
+    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"},
+    {"id": "center", "name": "Center", "displayNameKey": "Procedural.CenterInput", "portType": "FloatX4"}
   ],
   "outputPorts": [
     {"id": "value", "name": "Polar UV", "displayNameKey": "PictureNodes.Output.PolarUv", "portType": "FloatX4"},
@@ -21,6 +22,7 @@
     {"id": "distance", "name": "Distance", "displayNameKey": "PictureNodes.Output.PolarDistance", "portType": "FloatX4"}
   ],
   "parameters": [
+    {"id": "surface", "name": "Surface", "displayNameKey": "PictureNodes.PolarSurface", "type": "string", "defaultValue": "flat", "editor": {"kind": "choices", "choices": [{"value": "flat", "name": "Flat", "displayNameKey": "PictureNodes.PolarSurface.Flat"}, {"value": "sphere", "name": "Sphere", "displayNameKey": "PictureNodes.PolarSurface.Sphere"}]}},
     {"id": "centerU", "name": "Center U", "displayNameKey": "Procedural.Parameter.CenterU", "type": "float", "defaultValue": 0.5},
     {"id": "centerV", "name": "Center V", "displayNameKey": "Procedural.Parameter.CenterV", "type": "float", "defaultValue": 0.5},
     {"id": "scale", "name": "Scale", "displayNameKey": "PictureNodes.PolarScale", "type": "float", "defaultValue": 2},

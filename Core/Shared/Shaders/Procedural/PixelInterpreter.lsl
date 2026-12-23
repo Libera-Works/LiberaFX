@@ -421,13 +421,17 @@ float4 PixelImage(uint op, uint variant, uint table, uint firstConstant, float4 
     // Soft particles (soft-particles.md): metres of scene depth behind the pixel, and metres from the camera.
     case 1051u: v = LIBERA_SPLAT4(saturate(particle.view.x / max(b.x, 0.0001))); break;
     case 1052u: v = LIBERA_SPLAT4(saturate((particle.view.y - b.x) / max(b.y, 0.0001))); break;
-    case 1053u: v = LiberaTiles(a.xy, variant, PixelNoiseScale(b), PixelNoiseSeed(b, c), clamp(c.x, 0.0, 1.0), c.y >= 0.5); break;
+    case 1053u:
+        if (variant == 4u) v = LiberaSphereTiles(a.xy, max(floor(PixelNoiseScale(b).x * 0.2 + 0.5), 1.0), PixelNoiseSeed(b, c));
+        else v = LiberaTiles(a.xy, variant, PixelNoiseScale(b), PixelNoiseSeed(b, c), clamp(c.x, 0.0, 1.0), c.y >= 0.5);
+        break;
     case 1054u: v = LiberaShape(a.xy, variant == 1u, b.xy, max(b.z, 0.0001), b.w * 0.0174532925199433, clamp(floor(c.x + 0.5), 3.0, 256.0), clamp(c.y, 0.01, 1.0), clamp(c.z, 0.0, 0.999)); break;
     case 1055u: v = LIBERA_SPLAT4(LiberaEdge(variant, a, PixelNoiseScale(b), max(c.x, 0.0), max(c.y, 0.0), pixelSize)); break;
     case 1056u:
     {
-        float2 polar = LiberaPolar(a.xy, b.xy, b.w / 360.0, b.z);
-        v = float4(polar, a.z, a.w);
+        // Variant 1 is on a sphere, 2 the place on it around the middle.
+        float2 polar = variant == 0u ? LiberaPolar(a.xy, b.xy, c.y / 360.0, c.x) : LiberaSpherePolar(a.xy, b.xy, c.y / 360.0, c.x, variant == 2u);
+        v = variant == 2u ? float4(polar, 0.0, 1.0) : float4(polar, a.z, a.w);
         break;
     }
     default: break;

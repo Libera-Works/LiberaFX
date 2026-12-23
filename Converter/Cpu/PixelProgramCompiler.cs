@@ -26,7 +26,7 @@ internal enum PictureKind
     Tiles,
     /// <summary>Input: UV. Values: centre u, v, size, degrees; corners, dent, roundness; softness, line width. Variant: 0 polygon, 1 star.</summary>
     Shape,
-    /// <summary>Input: UV. Values: centre u, v, scale, degrees.</summary>
+    /// <summary>Inputs: UV, centre (0: the values). Values: centre u, v, scale, degrees. Variant: 0 flat, 1 along the surface of a sphere.</summary>
     PolarUv,
     /// <summary>Input: the position. <see cref="PictureNode.Keys"/>; variant 0 linear, 1 smooth, 2 step.</summary>
     ColorRamp
@@ -407,32 +407,41 @@ internal sealed class PixelProgramCompiler
             {
                 // The rows follow from the tiles in a row, or are even: TileCard.Drawn says the same for the card.
                 var seeded = node.Inputs.Length > 1 && node.Inputs[1] > 0;
-                var up = node.Stretch ? 1 : 0;
+                var sphere = node.Variant == TileCard.Sphere;
+                var stretch = node.Stretch && !sphere;
+                var up = stretch ? 1 : 0;
                 var form = TileCard.Form(node.Variant);
                 var (seedLow, seedHigh) = (node.Seed & 65535, node.Seed >> 16);
                 int scale;
-                if (IsWired(node, 0) || IsWired(node, up))
+                if (sphere && IsWired(node, 0))
+                {
+                    var parts = Step(PixelStepKind.Max, Step(PixelStepKind.Round, Step(PixelStepKind.Multiply, Row(V(0)), Row(.2f))), Row(1));
+                    scale = Step(PixelStepKind.Compose, Step(PixelStepKind.Multiply, parts, Row(5)), Row(1), Row(seedLow), Row(seedHigh));
+                }
+                else if (IsWired(node, 0) || IsWired(node, up))
                 {
                     var across = Step(PixelStepKind.Max, Step(PixelStepKind.Round, Row(V(0))), Row(1));
-                    var rows = node.Stretch ? Splat(V(1)) : Lanes(across, 0);
-                    var part = (node.Stretch ? 1 : form.Rows) * (form.Even ? .5f : 1);
+                    var rows = stretch ? Splat(V(1)) : Lanes(across, 0);
+                    var part = (stretch ? 1 : form.Rows) * (form.Even ? .5f : 1);
                     var whole = Step(PixelStepKind.Max, Step(PixelStepKind.Round, Step(PixelStepKind.Multiply, rows, Splat(part))), Splat(1));
                     scale = Step(PixelStepKind.Compose, across, form.Even ? Step(PixelStepKind.Multiply, whole, Splat(2)) : whole, Row(seedLow), Row(seedHigh));
                 }
                 else
                 {
-                    var (inRow, rows) = TileCard.Drawn(node.Variant, node.Values[0], node.Values[1], node.Stretch);
+                    var (inRow, rows) = TileCard.Drawn(node.Variant, node.Values[0], node.Values[1], stretch);
                     scale = Row(inRow, rows, seedLow, seedHigh);
                 }
-                var turned = node.Values[3] != 0;
+                var turned = node.Values[3] != 0 && !sphere;
                 var more = seeded ? Step(PixelStepKind.Compose, Row(V(2)), Row(turned ? 1 : 0), Row(0), In(1)) : Row(V(2), turned ? 1 : 0);
                 var row = Step(PixelStepKind.Tiles, In(0), scale, more, variant: node.Variant);
                 result = output switch
                 {
-                    TileCard.Line => Step(PixelStepKind.Edge, row, scale, Row(V(4), V(5)), variant: node.Variant),
+                    TileCard.Line => Step(PixelStepKind.Edge, row, scale, Row(V(4), V(5)), variant: sphere ? 6 : node.Variant),
                     TileCard.Distance => Lanes(row, 0),
                     TileCard.CellValue => Lanes(row, 1),
                     TileCard.Center => Centre(row),
+                    // Along the surface, around the middle: 1 is from a cell's middle to the next one.
+                    _ when sphere => Step(PixelStepKind.PolarUv, In(0), Centre(row), Step(PixelStepKind.Multiply, scale, Row(MathF.PI / (5 * TileCard.SphereEdge))), variant: 2),
                     _ => InCell(In(0), row, Step(PixelStepKind.Multiply, turned ? Step(PixelStepKind.Swizzle, scale, Row(1, 0, 2, 3)) : scale,
                         turned ? Row(form.Height, 1) : Row(1, form.Height)))
                 };
@@ -446,7 +455,7 @@ internal sealed class PixelProgramCompiler
                 break;
             }
             case PictureKind.PolarUv:
-                result = Step(PixelStepKind.PolarUv, In(0), Row(V(0), V(1), V(2), V(3)));
+                result = Step(PixelStepKind.PolarUv, In(0), node.Inputs.Length > 1 && node.Inputs[1] > 0 ? In(1) : Row(V(0), V(1)), Row(V(2), V(3)), variant: node.Variant);
                 if (output > 0) result = Lanes(result, output - 1);
                 break;
             case PictureKind.Curve: result = Step(PixelStepKind.Curve, In(0), table: CurveTable(node.Curve ?? throw new InvalidDataException("A Curve has no curve."), node.Variant != 0)); break;

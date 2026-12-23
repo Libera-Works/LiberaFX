@@ -3941,6 +3941,10 @@
         {
           "from": "procedural/TileCellsRhombuses.lfxp",
           "to": "TileCellsRhombuses.lfxp"
+        },
+        {
+          "from": "procedural/TileCellsSphere.lfxp",
+          "to": "TileCellsSphere.lfxp"
         }
       ],
       "repoFiles": [],

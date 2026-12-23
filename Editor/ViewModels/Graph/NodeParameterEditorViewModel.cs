@@ -185,9 +185,14 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
             {
                 return false;
             }
-            if (_definition.EnabledWhen is not { } condition) return true;
-            var dependency = _node.Definition.Parameters.FirstOrDefault(item => item.Id == condition.Parameter);
-            return dependency is not null && condition.IsMet(_node.GetParameterValue(dependency));
+            bool IsMet(NodeParameterDefinition value)
+            {
+                if (value.EnabledWhen is not { } condition) return true;
+                var dependency = _node.Definition.Parameters.FirstOrDefault(item => item.Id == condition.Parameter);
+                // A switch that this choice does not have counts as off.
+                return dependency is not null && condition.IsMet(_node.GetParameterValue(dependency)) && (dependency.Type != "bool" || IsMet(dependency));
+            }
+            return IsMet(_definition);
         }
     }
     public IReadOnlyList<GraphEnumValue> EnumValues

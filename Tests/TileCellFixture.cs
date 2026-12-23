@@ -10,7 +10,7 @@ using LiberaFx.Services.Samples;
 internal static class TileCellFixture
 {
     /// <summary>The names of the effects, in the order of the kinds.</summary>
-    public static readonly string[] Names = ["TileCellsHexagons", "TileCellsBricks", "TileCellsTriangles", "TileCellsRhombuses"];
+    public static readonly string[] Names = ["TileCellsHexagons", "TileCellsBricks", "TileCellsTriangles", "TileCellsRhombuses", "TileCellsSphere"];
     private const uint LargeSeed = 4294967291;
     private const float Before = .125f; // how much of the next picture is seen on each side
     private const uint Tiles = ProceduralResourceSchema.TilesKind;
@@ -90,7 +90,7 @@ internal static class TileCellFixture
         for (var axis = 0; axis < 2; ++axis)
         {
             var tiles = ProceduralResourceSchema.CreatePixel(Tiles, 0) with { Mode = kind };
-            tiles.Values[0] = tiles.Values[1] = 4;
+            tiles.Values[0] = tiles.Values[1] = kind == TileCard.Sphere ? 15 : 4;
             const float across = .3f;
             var expected = Expected(tiles with { Seed = LargeSeed }, axis, across);
             float[] move = axis == 0 ? [1 + 2 * Before, 0, 0, across - .5f, 0, .5f, .5f, 0, 0, 0, 0, 0] : [0, 1 + 2 * Before, across - .5f, 0, 0, .5f, .5f, 0, 0, 0, 0, 0];
@@ -138,7 +138,8 @@ internal static class TileCellFixture
         }
         // The first tile beyond the end is the first one, and the last one before the beginning the last.
         var (start, end) = (Before / (1 + 2 * Before), (1 + Before) / (1 + 2 * Before));
-        for (var i = 1; i < 8; ++i)
+        // (A ball ends at its poles: nothing follows above and below.)
+        for (var i = 1; i < 8 && (tiles.Mode != TileCard.Sphere || axis == 0); ++i)
         {
             var beyond = Before * i / 8 / (1 + 2 * Before);
             if (Value(end + beyond) != Value(start + beyond) || Value(start - beyond) != Value(end - beyond))

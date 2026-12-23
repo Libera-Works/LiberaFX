@@ -1021,7 +1021,10 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
     }
     // #348: for each kind of tile a material and a baked texture that compare the cell values with those of Core: green where
     // they are the same, red where not (Tests/TileCellFixture.cs).
-    for (const auto* name : {TEXT("TileCellsHexagons"), TEXT("TileCellsBricks"), TEXT("TileCellsTriangles"), TEXT("TileCellsRhombuses")})
+    // The camera comes near: the cube fills a tenth of the picture instead of a fiftieth.
+    const auto near = FVector(160, -200, 140);
+    capture.Actor->SetActorLocationAndRotation(near, (-near).Rotation());
+    for (const auto* name : {TEXT("TileCellsHexagons"), TEXT("TileCellsBricks"), TEXT("TileCellsTriangles"), TEXT("TileCellsRhombuses"), TEXT("TileCellsSphere")})
     {
         const auto label = FString(name);
         auto bytes = TArray<uint8>{};

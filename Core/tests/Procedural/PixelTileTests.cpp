@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <functional>
+#include <map>
 #include <string_view>
 #include <vector>
 
@@ -235,6 +236,92 @@ void testPolar()
     LIBERAFX_CHECK(std::fabs(at(1, 0.5f, 0.5f).x - 0.75f) < 1e-6f && at(0.5f, 0.5f).x == 0 && at(0.5f, 0.5f).y == 0);
 }
 
+auto direction(float2 uv) -> float3
+{
+    const auto around = 6.2831853f * uv.x, up = 3.14159265f * uv.y;
+    return {std::sin(up) * std::cos(around), -std::cos(up), std::sin(up) * std::sin(around)};
+}
+auto apart(float2 a, float2 b) -> float { return length(direction(a) - direction(b)); }
+
+// The cells of a sphere: 10 n n + 2 of them, 12 smaller and the others of nearly one size, and one middle and one value for each.
+void testSphere()
+{
+    struct Cell final { float2 middle; int places = 0; };
+    for (const auto parts : {1, 2, 3, 6})
+    {
+        auto cells = std::map<float, Cell>{};
+        auto places = Places{};
+        const auto count = parts == 6 ? 400000 : 60000;
+        const auto size = 1.1071487f / static_cast<float>(parts);
+        for (auto i = 0; i < count; ++i)
+        {
+            const auto uv = float2{places.next(), std::acos(1 - 2 * places.next()) / 3.14159265f};
+            const auto row = LiberaSphereTiles(uv, static_cast<float>(parts), 9);
+            const auto middle = float2{row.z, row.w};
+            LIBERAFX_CHECK(row.x >= 0 && row.x <= 1 && row.y >= 0 && row.y < 1);
+            LIBERAFX_CHECK(row.w >= 0 && row.w <= 1 && std::fabs(row.z - uv.x) <= 0.50001f);
+            auto& cell = cells[row.y];
+            if (cell.places++ == 0) cell.middle = middle;
+            LIBERAFX_CHECK(apart(cell.middle, middle) < 0.002f); // one value, one middle, from whichever face it is reached
+            LIBERAFX_CHECK(apart(uv, middle) < size * 0.72f);    // and the place is near it
+            // The next turn around the sphere is the same.
+            const auto next = LiberaSphereTiles({uv.x + 1, uv.y}, static_cast<float>(parts), 9);
+            LIBERAFX_CHECK(row.x < 0.01f || (next.y == row.y && std::fabs(next.z - row.z - 1) < 0.0001f && std::fabs(next.x - row.x) < 0.001f));
+        }
+        LIBERAFX_CHECK(static_cast<int>(cells.size()) == 10 * parts * parts + 2);
+        auto sizes = std::vector<int>{};
+        for (const auto& [value, cell] : cells)
+        {
+            sizes.push_back(cell.places);
+            const auto row = LiberaSphereTiles(cell.middle, static_cast<float>(parts), 9);
+            LIBERAFX_CHECK(row.y == value && row.x > 0.99f);
+        }
+        std::sort(sizes.begin(), sizes.end());
+        if (parts > 1) LIBERAFX_CHECK(sizes[12] > sizes.back() * 0.7f && sizes[0] > sizes.back() * 0.5f);
+    }
+    // Over the line between two cells the distance falls to 0 and rises again: nothing jumps, not at the faces, the seam or the poles.
+    for (auto line = 0; line < 200; ++line)
+    {
+        const auto step = 0.0004f, v = (static_cast<float>(line) + 0.5f) / 200;
+        auto before = LiberaSphereTiles({0, v}, 3, 9);
+        const auto turn = step / std::max(std::sin(3.14159265f * v), 0.02f);
+        for (auto u = turn; u < 1.1f; u += turn)
+        {
+            const auto row = LiberaSphereTiles({u, v}, 3, 9);
+            LIBERAFX_CHECK(std::fabs(row.x - before.x) < 0.03f && (row.y == before.y || std::max(row.x, before.x) < 0.03f));
+            before = row;
+        }
+    }
+    // Lines keep their width in pixels: near a pole a step in u is short, and a pixel that is large is a mean.
+    const auto edge = [](float2 pixel) { return LiberaEdge(6, {0.5f, 0.2f, 0, 0.02f}, {15, 1}, 0.08f, 0, pixel); };
+    LIBERAFX_CHECK(edge({0.001f, 0.001f}) == 0 && edge({0.05f, 0.001f}) == 0 && edge({0.001f, 0.2f}) > 0.05f);
+}
+
+void testSpherePolar()
+{
+    // On a small part of the equator it is the flat one, once u and v are of one length.
+    auto places = Places{};
+    for (auto i = 0; i < 2000; ++i)
+    {
+        const auto x = (places.next() - 0.5f) * 0.02f, y = (places.next() - 0.5f) * 0.02f;
+        const auto flat = LiberaPolar({0.5f + x, 0.5f + y}, {0.5f, 0.5f}, 0.1f, 1);
+        const auto ball = LiberaSpherePolar({0.3f + x * 0.5f, 0.5f + y}, {0.3f, 0.5f}, 0.1f, 1, false);
+        const auto turn = std::fabs(flat.x - ball.x);
+        LIBERAFX_CHECK(std::fabs(flat.y - ball.y) < 0.0001f && (flat.y < 0.002f || std::min(turn, 1 - turn) < 0.002f));
+    }
+    // Along the surface: the opposite side is 1, over the seam and over a pole too, and the same both ways.
+    const auto far = [](float2 a, float2 b) { return LiberaSpherePolar(a, b, 0, 1, false).y; };
+    LIBERAFX_CHECK(std::fabs(far({0.1f, 0.3f}, {0.6f, 0.7f}) - 1) < 0.001f && std::fabs(far({0.98f, 0.5f}, {0.03f, 0.5f}) - 0.1f) < 0.0001f);
+    LIBERAFX_CHECK(std::fabs(far({0.2f, 0.95f}, {0.7f, 0.95f}) - 0.1f) < 0.0001f && far({0.4f, 0.2f}, {0.4f, 0.2f}) < 0.0005f);
+    for (auto i = 0; i < 2000; ++i)
+    {
+        const auto a = float2{places.next(), places.next()}, b = float2{places.next(), places.next()};
+        LIBERAFX_CHECK(std::fabs(far(a, b) - far(b, a)) < 0.001f && std::fabs(2 * std::sin(far(a, b) * 1.5707963f) - apart(a, b)) < 0.002f);
+        const auto at = LiberaSpherePolar(a, b, 0, 1, true);
+        LIBERAFX_CHECK(std::fabs(length(at - float2{0.5f, 0.5f}) - far(a, b)) < 0.001f);
+    }
+}
+
 // Every kind (rows of the sheet) with each of its outputs, then shapes, then what a few more nodes make of them.
 auto writeSheet(const char* path) -> int
 {
@@ -322,6 +409,8 @@ int main(int argc, char** argv)
     testShapes();
     testEdges();
     testPolar();
+    testSphere();
+    testSpherePolar();
     std::puts("Pixel tile tests passed.");
     return 0;
 }

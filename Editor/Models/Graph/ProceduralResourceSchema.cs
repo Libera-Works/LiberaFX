@@ -175,8 +175,9 @@ public static class ProceduralResourceSchema
         NoiseKind => ("noise", ["white", "value", "perlin", "simplex", "worleyF1", "worleyF2", "worleyF2MinusF1", "voronoiBorders",
             "gabor", "fbm", "turbulence", "ridged", "voronoiCells", "blue"]),
         // As PixelTiles.lsl counts them.
-        TilesKind => ("tiles", ["hexagons", "bricks", "triangles", "rhombuses"]),
+        TilesKind => ("tiles", ["hexagons", "bricks", "triangles", "rhombuses", "sphere"]),
         ShapeKind => ("shape", ["polygon", "star"]),
+        PolarUvKind => ("surface", ["flat", "sphere"]),
         _ => null
     };
     /// <summary>The compiler's Output Channels operation: a fixed stage id, distinct from every authored one.</summary>
@@ -190,7 +191,7 @@ public static class ProceduralResourceSchema
     /// <summary>Pixel operations that sample one of the material's texture slots (values[0]).</summary>
     public static bool SamplesTexture(uint kind) => kind is 30 or 43;
     public static bool IsPixelSource(uint kind) => kind is 0 or 1 or 2 or >= 33 and <= 38 or 45 or OutputChannelsKind or LodFadeKind;
-    public static bool IsPixelBinary(uint kind) => kind is 16 or >= 17 and <= 22 or 29 or >= 39 and <= 42 or NoiseKind or CurlNoiseKind or TilesKind;
+    public static bool IsPixelBinary(uint kind) => kind is 16 or >= 17 and <= 22 or 29 or >= 39 and <= 42 or NoiseKind or CurlNoiseKind or TilesKind or PolarUvKind;
     public static int PixelInputCount(uint kind) => IsPixelSource(kind) ? 0 : kind == 42 ? 4 : kind is 41 or DisplaceKind ? 3 : IsPixelBinary(kind) ? 2 : 1;
     // Compose3/4 retain the 64-byte native ABI: values[0/1] hold Z/W source registers.
     /// <summary>The row that an input reads, counted from 1; 0: none.</summary>

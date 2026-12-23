@@ -29,6 +29,7 @@ internal static class TileCardTests
         TestEnvironment.NativeLibrary();
         Card();
         Outputs();
+        Sphere();
         Shapes();
         TileCellFixture.Check();
         for (var kind = 0; kind < Kinds.Length; ++kind) SpawnableGroupPackage.Compile(TileCellFixture.Create(kind));
@@ -62,7 +63,9 @@ internal static class TileCardTests
                     {
                         if (ProceduralResourceSchema.PixelParameterName((int)kind, index) is not { } name) continue;
                         var value = definition.Parameters.Single(item => item.Id == ProceduralGraph.ParameterId(name));
-                        var met = value.EnabledWhen is not { } when || when.IsMet(JsonSerializer.SerializeToElement<object>(when.Parameter == parameter ? names[mode] : stretch));
+                        bool Met(string id) => definition.Parameters.Single(item => item.Id == id).EnabledWhen is not { } when ||
+                            when.IsMet(JsonSerializer.SerializeToElement<object>(when.Parameter == parameter ? names[mode] : stretch)) && (when.Parameter == parameter || Met(when.Parameter));
+                        var met = Met(value.Id);
                         Require(met == PictureCards.Uses(Node(kind, 0, mode) with { Stretch = stretch }, index), $"{names[mode]} and {name}");
                     }
         }
@@ -81,7 +84,7 @@ internal static class TileCardTests
 
     private static void Outputs()
     {
-        for (var mode = 0; mode < Kinds.Length; ++mode)
+        for (var mode = 0; mode < TileCard.Sphere; ++mode)
             foreach (var (across, up, turned) in new[] { (1f, 2f, 0f), (4, 4, 0), (5, 6, 1), (3, 7, 0) })
             {
                 var name = $"{Kinds[mode]} {across} x {up}{(turned > 0 ? " turned" : "")}";
@@ -137,6 +140,40 @@ internal static class TileCardTests
             .SequenceEqual(At(Material(others, PixelSource.Of((uint)others.Length, 2)), i / 16f, .4f)));
         ProceduralPixelOperation Number(float value) => Node(1, 0, 0, (0, value), (1, 0), (2, 0), (3, 1));
         Require(Differs(Node(Tiles) with { Seed = 77 }) && !Differs(Number(0), Node(Tiles) with { InputB = 1 }) && Differs(Number(.37f), Node(Tiles) with { InputB = 1 }), "the values follow the seed and the Seed input");
+    }
+
+    // The Sphere of a Procedural Model, which the native test measures; here what the nodes make of it.
+    private static void Sphere()
+    {
+        static (double X, double Y, double Z) Direction(float u, float v) => (Math.Sin(Math.PI * v) * Math.Cos(2 * Math.PI * u), -Math.Cos(Math.PI * v), Math.Sin(Math.PI * v) * Math.Sin(2 * Math.PI * u));
+        static double Angle(float[] a, float u, float v)
+        {
+            var (p, q) = (Direction(a[0], a[1]), Direction(u, v));
+            return Math.Acos(Math.Clamp(p.X * q.X + p.Y * q.Y + p.Z * q.Z, -1, 1)) / Math.PI;
+        }
+        var op = Node(Tiles, 0, TileCard.Sphere, (0, 15));
+        Require(PictureCards.Notes(op, 256).Select(note => string.Join(" ", note.Numbers.Prepend(note.Key))).SequenceEqual(["TileNote.Sphere 15 92"]), "the number of tiles on the sphere is told");
+        Require(ProceduralResourceSchema.ReadEffective(Material(op)).Operations[0].Mode == TileCard.Sphere, "the kind comes back as it was saved");
+        for (var i = 0; i < 60; ++i)
+        {
+            var (u, v) = ((i * .618034f + .01f) % 1, (i * .754878f + .013f) % 1);
+            var (center, value, place) = (Seen(op, TileCard.Center, u, v), Seen(op, TileCard.CellValue, u, v), Seen(op, TileCard.CellUv, u, v));
+            Require(center[0] is >= -.5f and <= 1.5f && center[1] is >= 0 and <= 1 && Seen(op, TileCard.CellValue, center[0], center[1])[0] == value[0], $"the Center at {u}, {v} is in the same tile");
+            Require(Seen(op, TileCard.Distance, center[0], center[1])[0] > .99f, "the distance is 1 in the middle");
+            // Cell UV counts along the surface: half a tile is .5, and a corner of a tile a little more.
+            var away = Math.Sqrt(Math.Pow(place[0] - .5, 2) + Math.Pow(place[1] - .5, 2));
+            Require(Math.Abs(away - Angle(center, u, v) * Math.PI / (TileCard.SphereEdge / 3)) < .01 && away < .72, $"Cell UV at {u}, {v} is {away} from the middle");
+            Require(Seen(op, 0, 0, v)[0] == Seen(op, 0, 1, v)[0] || Math.Abs(Seen(op, 1, 0, v)[0] - Seen(op, 1, 1, v)[0]) < 1e-3f, "no seam where the turn ends");
+            var polar = At(Material([op, Node(Polar, PixelSource.Of(1, TileCard.Center), 1, (0, .3f), (1, .7f), (2, 1))], PixelSource.Of(2, 2)), u, v);
+            Require(Math.Abs(polar[0] - Angle(center, .3f, .7f)) < 2e-3, "Polar UV on a sphere measures along the surface, from a tile's Center too");
+        }
+        // A wired centre is the same as the numbers, on both surfaces.
+        for (var surface = 0; surface < 2; ++surface)
+        {
+            var numbers = Material([Node(Polar, 0, surface, (0, .3f), (1, .7f), (2, 1.5f), (3, 40))], 1);
+            var input = Material([Node(1, 0, 0, (0, .3f), (1, .7f), (2, 0), (3, 1)), Node(Polar, 0, surface, (0, 0), (1, 0), (2, 1.5f), (3, 40)) with { InputB = 1 }], 2);
+            Require(At(numbers, .2f, .4f).SequenceEqual(At(input, .2f, .4f)) && At(numbers, .8f, .1f).SequenceEqual(At(input, .8f, .1f)), "a wired Center takes the place of the numbers");
+        }
     }
 
     private static void Shapes()

@@ -426,6 +426,8 @@
   "Procedural.Parameter.NoiseDistance": "Distance",
   "Procedural.SeedInput": "Seed from",
   "Procedural.SeedInputNone": "None: the number below",
+  "Procedural.CenterInput": "Center",
+  "Procedural.CenterInputNone": "None: the numbers below",
   "Procedural.Parameter.Spread": "Spread",
   "Procedural.RampKeys": "Keys",
   "Procedural.RampEnds": "First and last key",
