@@ -159,7 +159,7 @@ class FWorlds
     {
         if (!world || !world->IsGameWorld()) return;
         if (const auto *state = Find(world); state && state->bInFlight) return; // it delivers when it is done
-        if (auto *globals = ULiberaGlobals::Get(world)) globals->Deliver();
+        if (auto *globals = ULiberaGlobals::Get(world)) globals->EndFrame();
     }
     void FinishWorld(UWorld *world)
     {

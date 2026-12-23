@@ -16,6 +16,13 @@ public:
     TFunction<void(const FLiberaGameIoEvent&)> OnAnySignal; // also those of the instances
     TFunction<void(const FLiberaGameIoEvent&)> OnAnyPropertyEvent;
     TFunction<void()> OnAnyProperty, OnAnyError;
+    TFunction<void(int64, int64, ELiberaStateSignalType, ELiberaGoneReason)> OnAnyState;
+
+    UFUNCTION()
+    void HearState(int64 EffectId, int64 InstanceNumber, ELiberaStateSignalType Type, ELiberaGoneReason Reason)
+    {
+        OnAnyState(EffectId, InstanceNumber, Type, Reason);
+    }
 
     UFUNCTION()
     void Hear(const FLiberaGameIoEvent& Event)

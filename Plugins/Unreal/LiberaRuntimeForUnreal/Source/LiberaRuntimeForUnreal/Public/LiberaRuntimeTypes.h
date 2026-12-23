@@ -158,6 +158,38 @@ struct FLiberaGlobalId
     friend uint32 GetTypeHash(const FLiberaGlobalId& value) { return GetTypeHash(value.Id); }
 };
 
+/** #352 what happened to an effect, or to one instance in it. Ignore a type that you do not know: there may be more later. */
+UENUM(BlueprintType)
+enum class ELiberaStateSignalType : uint8
+{
+    /** It is over. This comes once, and nothing with its Effect Id comes after it. */
+    Gone,
+    /** The game or the budget hides the whole effect. */
+    Hidden,
+    Shown,
+    /** Its own time stands still: Set Paused, or frozen by a game tag. Not when the whole game is paused. */
+    Paused,
+    Resumed
+};
+
+/** #352 why an effect or an instance is gone. There may be more later. */
+UENUM(BlueprintType)
+enum class ELiberaGoneReason : uint8
+{
+    /** It is not a Gone. */
+    None,
+    /** It ended by itself, also after Finish. */
+    Ended,
+    /** Stop, Restart, or another package. */
+    Stopped,
+    /** Its component, actor or level is gone. */
+    OwnerGone,
+    /** An error; Last Error of the effect says why. */
+    Failed,
+    /** Only an instance: quality, distance or the budget switched it off. */
+    SwitchedOff
+};
+
 USTRUCT(BlueprintType)
 struct FLiberaGameIoEvent
 {
@@ -166,6 +198,15 @@ struct FLiberaGameIoEvent
     /** The effect that sent it. Empty for a global Signal whose effect is gone or plays again since. */
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
     TObjectPtr<ULiberaEffectComponent> Effect;
+
+    /** #352 one Play of an effect: never used again while the game runs, also when the same component plays again. */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
+    int64 EffectId = 0;
+
+    /** #352 the instance of a Spawnable Group that sent an Output Signal, counted over all groups of the effect. 0: the effect
+        itself. */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
+    int64 InstanceNumber = 0;
 
     /** Which global Signal it is; not valid for an effect's own events. */
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
@@ -396,6 +437,9 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLiberaSpawnableHostEvent,
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLiberaGameIoEvent,
     const FLiberaGameIoEvent&, Event);
 DECLARE_DYNAMIC_DELEGATE_OneParam(FLiberaSignalHandler, const FLiberaGameIoEvent&, Event);
+// #352: which Play of an effect; the instance of it, 0 for the effect with everything in it; what happened; why it is gone.
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_FourParams(FOnLiberaStateSignal, int64, EffectId, int64, InstanceNumber, ELiberaStateSignalType, Type,
+    ELiberaGoneReason, Reason);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnLiberaError,
     ELiberaRuntimeResult, Result, const FString&, Message);
 // A hint to poll the experimental LFSA16 batch/loss slots; not event delivery.

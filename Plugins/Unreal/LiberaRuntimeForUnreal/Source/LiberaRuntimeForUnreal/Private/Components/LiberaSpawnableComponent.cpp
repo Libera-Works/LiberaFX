@@ -214,6 +214,7 @@ void ULiberaSpawnableComponent::BeginPlay()
 void ULiberaSpawnableComponent::EndPlay(const EEndPlayReason::Type endPlayReason)
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
+    EndStates(static_cast<uint8>(liberafx::GoneReason::OwnerGone)); // no Stop of the game
     Stop();
     Super::EndPlay(endPlayReason);
 }
@@ -366,6 +367,7 @@ auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
     bIsPlaying = true;
     SetComponentTickEnabled(true);
     JoinGlobals();
+    JoinStates();
     OnHostStarted.Broadcast();
 
     auto* current = NativeHost.Get();
@@ -821,6 +823,11 @@ void ULiberaSpawnableComponent::DrainEvents(bool withGameIo)
     };
     auto* current = NativeHost.Get();
     auto generation = HostGeneration;
+    if (auto* states = States.Get(); states && withGameIo)
+    {
+        states->DeliverStates(); // #352: that it is hidden or paused comes before its Signals
+        if (HostGeneration != generation) return;
+    }
     auto hostEvents = TArray<FLiberaSpawnableHostEvent>{};
     auto gameIoEvents = TArray<FLiberaGameIoEvent>{};
     auto invalidPortIndex = false;
@@ -853,6 +860,8 @@ void ULiberaSpawnableComponent::DrainEvents(bool withGameIo)
         gameIoEvent.Source = this;
         gameIoEvent.Effect = PublicEffect();
         gameIoEvent.Properties = ioEvent.properties;
+        gameIoEvent.EffectId = static_cast<int64>(ioEvent.effect);
+        gameIoEvent.InstanceNumber = static_cast<int64>(ioEvent.instance);
         double position[3]{};
         if (liberafx::convertCoordinates(NativeHost->coordinateBasis(), liberafx::SpatialValueKind::Position, true,
                 ioEvent.position, 3, position) == liberafx::Result::Ok)
@@ -947,6 +956,7 @@ void ULiberaSpawnableComponent::ReleaseHost()
     PrimaryComponentTick.TickGroup = TG_PrePhysics;
     RenderState.Reset();
     if (auto* globals = Globals.Get()) globals->Leave(*this);
+    EndStates(static_cast<uint8>(liberafx::GoneReason::OwnerGone)); // unless it knows a better reason
     if (NativeHost && NativeHost.Get() == DeliveringHost) HeldHost = MoveTemp(NativeHost); // its events are with handlers
     NativeHost.Reset();
     bPaused = bGameIoWaiting = false;

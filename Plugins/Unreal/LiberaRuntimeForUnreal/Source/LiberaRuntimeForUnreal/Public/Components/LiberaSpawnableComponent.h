@@ -525,6 +525,9 @@ public:
     ELiberaEffectState GetState() const;
     // Idle, Finished or Failed, from the game thread's own flags: it does not wait for the advance in flight (#370).
     bool IsOver() const;
+    int64 GetEffectId() const; // #352; 0: nothing plays
+    void EndForOwner() { EndStates(3); } // #352: its component goes: GoneReason::OwnerGone
+    void PublishOwnerState() const; // for the State Signal, before each comparison
     bool IsPaused() const { return bPaused && !bRootFinished && !bForceTerminated; }
     // From 0; goes on when paused; nothing when it plays already. Loading (LiberaSpawnableComponentPlayback.cpp) is Ok.
     ELiberaRuntimeResult Play();
@@ -910,6 +913,9 @@ private:
         int64 OuterDelivery;
     };
     void JoinGlobals(); // LiberaGlobalGameIo.cpp
+    void JoinStates(); // #352: this and the next two: LiberaStateSignals.cpp
+    void EndStates(uint8 reason); // liberafx::GoneReason
+    TWeakObjectPtr<ULiberaGlobals> States; // the game that is told what happens to this Play
     TWeakObjectPtr<ULiberaGlobals> Globals; // when the effect has a global port
     liberafx::SpawnableHost* DeliveringHost = nullptr;
     FLiberaSpawnableHostPtr HeldHost;

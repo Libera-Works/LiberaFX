@@ -15,6 +15,8 @@ class ULiberaSpawnableComponent;
 namespace liberafx {
 class GlobalGameIo;
 class SpawnableHost;
+class StateSignals;
+struct StateSignal;
 struct GlobalSignalEvent;
 }
 
@@ -116,6 +118,18 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Unbind Global Signal", LiberaGlobalKind = "OutputSignal"))
     ELiberaRuntimeResult UnbindSignal(FLiberaGlobalId Id, const FLiberaSignalHandler& Handler);
 
+    // ---- What happens to the effects (#352, docs/design/sound.md §2). Game thread. No node, no name. ----
+
+    /** Once for each effect that is gone, hidden, shown, paused or resumed, and for each instance that had sent a Signal and is
+        gone. In one frame: hidden, shown, paused and resumed come first, then the Signals of the effects, then what is gone.
+        One for the whole game; it costs nothing while nobody is bound. */
+    UPROPERTY(BlueprintAssignable, Category = "Libera Runtime|Globals")
+    FOnLiberaStateSignal OnStateSignal;
+
+    /** The effect whose Play has this id; null once that Play is over. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Find Effect By Id"))
+    ULiberaEffectComponent* FindEffect(int64 EffectId) const;
+
     /** The project's list in place of the settings' file: the text of a project.lfxsettings. For a game that brings it another
         way, and for tests. Values that were set stay. InvalidArgument: it is not a valid list; nothing changes. */
     ELiberaRuntimeResult SetList(const FString& Json);
@@ -127,7 +141,11 @@ public:
     bool HasStore() const; // false until the first use or the first effect with a global
     void Join(ULiberaSpawnableComponent& component, liberafx::SpawnableHost& host); // before its first advance
     void Leave(ULiberaSpawnableComponent& component);
-    void Deliver(); // what effects sent, to the handlers
+    void Deliver(); // what effects sent, then what is gone, to the handlers
+    void EndFrame(); // Deliver for what is left at the end of the world's tick
+    void JoinStates(ULiberaSpawnableComponent& component, liberafx::SpawnableHost& host); // when its Play begins
+    void LeaveStates(uint64 effect);
+    void DeliverStates(); // before the first Signal of a frame
     ELiberaRuntimeResult GetEventProperty(const FLiberaGameIoEvent& event, const FString& name, TArray<double>& values) const;
     ELiberaRuntimeResult GetEventPropertyInWorld(const FLiberaGameIoEvent& event, const FString& name, ELiberaSpatialValueKind kind,
         TArray<double>& world) const;
@@ -160,4 +178,12 @@ private:
     uint64 TypeMismatches = 0;
     const liberafx::GlobalSignalEvent* Delivering = nullptr; // the Signal that is with its handlers
     int64 LastDelivery = 0;
+
+    void DeliverGlobals();
+    void DeliverGone();
+    void Tell(const liberafx::StateSignal& signal);
+    std::shared_ptr<liberafx::StateSignals> States; // #352; the first effect makes it
+    TMap<uint64, TWeakObjectPtr<ULiberaSpawnableComponent>> Players; // by effect id
+    bool bStatesTold = false; // in this frame
+    bool bTelling = false;    // in a handler of On State Signal
 };

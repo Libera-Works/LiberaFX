@@ -268,6 +268,11 @@ public:
     /** #419: the editor's time that the effect shows: its own time without the Effect Warmup that ran before it. */
     double GetPreviewTime() const;
 
+    /** #352 the id of what plays now, as in its Signals and in On State Signal of Libera Globals; each Play has a new one.
+        0: nothing plays, or a standalone GPU effect. */
+    UFUNCTION(BlueprintPure, Category = "Libera Runtime")
+    int64 GetEffectId() const;
+
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
     ELiberaRuntimeResult LastResult = ELiberaRuntimeResult::NotReady;
 

@@ -72,6 +72,7 @@ void ULiberaEffectComponent::BeginPlay()
 
 void ULiberaEffectComponent::EndPlay(const EEndPlayReason::Type endPlayReason)
 {
+    if (PackagePlayback) PackagePlayback->EndForOwner(); // #352: no Stop of the game
     Stop();
     ReleasePackagePlayback();
     ReleaseGpuPlayback();
@@ -106,6 +107,8 @@ bool ULiberaEffectComponent::IsOver() const
     if (bStartFailed) return true;
     return Package ? !PackagePlayback || PackagePlayback->IsOver() : !bGpuStarted;
 }
+
+int64 ULiberaEffectComponent::GetEffectId() const { return Package && PackagePlayback ? PackagePlayback->GetEffectId() : 0; }
 
 bool ULiberaEffectComponent::IsPlaying() const
 {

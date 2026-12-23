@@ -141,6 +141,9 @@ void ULiberaGlobals::Deinitialize()
     Bindings.Reset();
     Senders.Reset();
     OnSignal.Clear();
+    OnStateSignal.Clear();
+    States.reset();
+    Players.Reset();
     Super::Deinitialize();
 }
 
@@ -359,7 +362,7 @@ ELiberaRuntimeResult ULiberaGlobals::UnbindSignal(FLiberaGlobalId Id, const FLib
         ? ELiberaRuntimeResult::Ok : ELiberaRuntimeResult::NodeNotFound;
 }
 
-void ULiberaGlobals::Deliver()
+void ULiberaGlobals::DeliverGlobals()
 {
     if (Delivering || !HasStore()) return; // in a handler: the delivery around it goes on with the rest
     const auto store = Store();
@@ -375,6 +378,8 @@ void ULiberaGlobals::Deliver()
             event.Name = UTF8_TO_TCHAR(entry.name.c_str());
         event.bIsColor = signal.type == 4;
         event.Values.Append(signal.values, signal.width);
+        event.EffectId = static_cast<int64>(signal.effect);
+        event.InstanceNumber = static_cast<int64>(signal.instance);
         if (const auto* sender = Senders.Find(signal.sender))
             if (const auto* component = sender->Get()) event.Effect = component->PublicEffect();
         const auto basis = Axes == FIntVector::ZeroValue ? liberafx::CoordinateBasis::unreal()

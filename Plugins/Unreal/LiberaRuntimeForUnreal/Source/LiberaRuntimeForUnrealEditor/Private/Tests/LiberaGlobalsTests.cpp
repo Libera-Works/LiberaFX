@@ -436,6 +436,83 @@ static void SentBeforeTheLevelWent(FAutomationTestBase& test, const FFixture& fi
     }
 }
 
+// #352 (docs/design/sound.md §2): the State Signal. The rules are Core's (StateSignalTests.cpp); here: what Unreal adds.
+static void StateSignals(FAutomationTestBase& test, const FFixture& fixture, bool shared)
+{
+    auto game = FGame(test);
+    auto& globals = *game.Globals();
+    globals.SetList(fixture.List);
+    auto heard = FString{};
+    auto id = int64{};
+    auto found = static_cast<const ULiberaEffectComponent*>(nullptr);
+    auto* effect = game.Place(fixture.Asset, shared);
+    game.Step();
+    test.TestTrue(TEXT("It has an id before somebody listens"), effect->GetEffectId() != 0 && globals.FindEffect(effect->GetEffectId()) == effect);
+    const auto listener = TStrongObjectPtr<ULiberaFinishTestListener>(NewObject<ULiberaFinishTestListener>(game.Instance));
+    listener->OnAnyState = [&](int64 play, int64 instance, ELiberaStateSignalType type, ELiberaGoneReason reason)
+    {
+        static const TCHAR* const types[]{TEXT("gone"), TEXT("hidden"), TEXT("shown"), TEXT("paused"), TEXT("resumed")};
+        static const TCHAR* const reasons[]{TEXT(""), TEXT(" ended"), TEXT(" stopped"), TEXT(" owner"), TEXT(" failed"), TEXT(" off")};
+        heard += FString::Printf(TEXT("%s%s; "), types[static_cast<int32>(type)], reasons[static_cast<int32>(reason)]);
+        found = globals.FindEffect(play);
+        test.TestTrue(TEXT("The id is that of the Play"), play == id && instance == 0);
+    };
+    globals.OnStateSignal.AddDynamic(listener.Get(), &ULiberaFinishTestListener::HearState);
+    globals.BindSignal(kLbBoom, game.Handler([&](const FLiberaGameIoEvent& event)
+    {
+        heard += TEXT("Boom; ");
+        test.TestTrue(TEXT("A global Signal has the id"), event.EffectId == id && event.InstanceNumber == 0);
+    }));
+    effect->BindSignal(TEXT("Struck"), game.Handler([&](const FLiberaGameIoEvent& event)
+    {
+        heard += TEXT("Struck; ");
+        test.TestTrue(TEXT("An own Signal has the id"), event.EffectId == id);
+    }));
+    const auto expect = [&](const TCHAR* what, const TCHAR* text, int32 steps = 1)
+    {
+        heard.Reset();
+        game.Step(steps);
+        test.TestEqual(what, heard, FString(text));
+    };
+    id = effect->GetEffectId();
+    expect(TEXT("Nothing happened"), TEXT(""));
+    effect->GetOwner()->SetActorHiddenInGame(true);
+    globals.SendSignalFloat(kLbHit, 1);
+    globals.SendSignal(kLbLightning);
+    expect(TEXT("The actor is hidden: before its Signals"), TEXT("hidden; Struck; Boom; "));
+    test.TestTrue(TEXT("The effect of a state"), found == effect);
+    effect->GetOwner()->SetActorHiddenInGame(false);
+    expect(TEXT("And shown"), TEXT("shown; "));
+    effect->SetPaused(true);
+    expect(TEXT("Paused"), TEXT("paused; "), 2);
+    effect->SetPaused(false);
+    expect(TEXT("Resumed"), TEXT("resumed; "));
+    effect->SetPaused(true);
+    effect->SetPaused(false);
+    expect(TEXT("There and back in one frame"), TEXT(""));
+    effect->Stop();
+    test.TestTrue(TEXT("No id and no effect after Stop"), effect->GetEffectId() == 0 && !globals.FindEffect(id));
+    expect(TEXT("Stopped"), TEXT("gone stopped; "), 2);
+    test.TestNull(TEXT("Without the effect"), found);
+    test.TestEqual(TEXT("Play again"), effect->Play(), kLbOk);
+    test.TestTrue(TEXT("With a new id"), effect->GetEffectId() > id);
+    id = effect->GetEffectId();
+    expect(TEXT("A new Play says nothing"), TEXT(""));
+    effect->Finish();
+    expect(TEXT("Ended by itself"), TEXT("gone ended; "), 4);
+    test.TestEqual(TEXT("Restart"), effect->Restart(), kLbOk);
+    id = effect->GetEffectId();
+    game.Step();
+    game.Remove(effect);
+    expect(TEXT("Its actor is destroyed"), TEXT("gone owner; "), 2);
+
+    effect = game.Place(fixture.Asset, shared);
+    id = effect->GetEffectId();
+    game.Step();
+    game.Travel();
+    expect(TEXT("Its level is gone"), TEXT("gone owner; "), 2);
+}
+
 static void Threads(FAutomationTestBase& test, const FFixture& fixture)
 {
     auto game = FGame(test);
@@ -500,6 +577,7 @@ bool FLiberaGlobalsTest::RunTest(const FString&)
         FramesWithoutEffects(*this, fixture, shared);
         LevelsAndGames(*this, fixture, shared);
         Seeds(*this, fixture, shared);
+        StateSignals(*this, fixture, shared);
     }
     SentBeforeTheLevelWent(*this, fixture);
     Threads(*this, fixture);
