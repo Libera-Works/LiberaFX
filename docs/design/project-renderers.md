@@ -1,6 +1,6 @@
 # Renderers of a project (#302)
 
-Status: **design, 2026-12-23. Nothing is built.** A project can already add a renderer *card* with a JSON file; the converter
+Status: **design, 2026-12-23. Nothing is built; the choices of §9 are made except P6.** A project can already add a renderer *card* with a JSON file; the converter
 then refuses it. This note takes such a card through the converter and Core to the project's own drawing code.
 
 ## 1. Decided by the user (2026-12-23)
@@ -91,7 +91,13 @@ runs the Render Graph with Draw Matrix, camera, quality and Finish State, sorts,
 | `drawMatrix`, `camera` | in the host's world; the camera only if the draw depends on it |
 | `boundsMin`, `boundsMax` | Fixed: the card's box. Auto: the box of the positions grown by the padding; it does not know the size of what is drawn |
 
-Arrays are in drawing order when the card has a Sort Mode, else in the order of the simulation. They are valid during the call only.
+Arrays are in drawing order when the card has a Sort Mode, else in the order of the simulation.
+
+- **They are valid during the call only.** The header comments of Core, Unreal and Godot say so. Unity's views carry a safety handle
+  that is released after the call, so later use throws in the Editor instead of reading freed memory.
+- **Limits before memory**: the reader checks `count x width`, the number of values and every length before it reserves anything, as the
+  other readers do.
+- **Cost**: an effect without such a card does nothing new per frame.
 
 Additions to the C ABI (`Draw.h`, `Sprite.h`):
 
@@ -128,7 +134,11 @@ Rules for all engines:
   objects that every camera draws. The card shows the decals' note when its graph reads the camera.
 - **Visibility.** LIBERA FX does not know what the code draws, so it never skips the frame because nothing was seen (as for decals).
 - **An error in the code** (a C# exception, `begin` answering false) is logged once with the renderer's name. That draw stops; the effect plays on.
-- **Registering later** works: draws without a renderer look again when the list changed, which costs one comparison a frame.
+- **Registering later** works: draws of kind `project` without a renderer look again when the list changed. That costs those draws one
+  comparison a frame, and other draws nothing.
+- **Inside `draw`** a renderer may unregister itself or destroy its effect. The object then lives until the call has returned.
+- **Reloads** (Unity domain reload, Godot script reload, Unreal live coding) and the preview outside Play mode: R3 to R5 each write here
+  what happens to running effects.
 
 ## 7. Without a registration
 
@@ -147,9 +157,9 @@ Each leaves all three engines working.
 | | Content | Tests |
 |---|---|---|
 | **R0** | Every row of §2 marked bold, and Godot's silent one, becomes an error that names the kind. No format change; can go at once | .NET: a project's GPU card is refused by name. Engines: see below |
-| **R1** | Core reads `project`; `RendererFrame`; C ABI. All three engines know the kind, leave the draw out, warn and count | ctest: read, limits, frame against the decal's numbers; one engine test each with a written package |
+| **R1** (after the landing of #367, #375 and #380, which change the same readers) | Core reads `project`; `RendererFrame`; C ABI. All three engines know the kind, leave the draw out, warn and count | ctest: read, broken packages, frame against the decal's numbers; one engine test each with a written package |
 | **R2** | JSON field, converter for CPU and Direct Draw, errors of §3, editor note, MCP | .NET: package content, every error, unchanged bytes for all samples |
-| **R3** | Unreal registration, example module beside `LiberaProjectNodes` | automation: calls, columns, late registration, end |
+| **R3** | Unreal registration, example module beside `LiberaProjectNodes` | automation: calls, columns, late registration, end, unregistering and destroying inside `draw` |
 | **R4** | Unity registration | the same, plus no garbage per frame |
 | **R5** | Godot registration | the same from GDScript |
 | **R6** | C example (`MinimalAdapter`), sample card, docs EN and JA, parity matrix | `liberafx_minimal_adapter`, fixtures |
@@ -159,12 +169,15 @@ R3 to R5 are independent of each other. After R2 an effect with such a card alre
 An engine's branch of R0 cannot be reached with a real package. The reading of a kind is therefore a small function that a test
 calls with a number no kind has; where that is not possible without rebuilding the reader, the request says "not tested".
 
-## 9. Open points
+## 9. Choices
 
-| | Question | Recommendation |
+P1 to P5 as recommended (project coordination, 2026-12-23).
+
+| | Question | Choice |
 |---|---|---|
 | **P1** | Does the C ABI hold a list of renderers, or does an own engine keep its own and only read name and frame? | Hold it, as `libera_custom_nodes_register` does: the decision says one registers there. The three plugins keep their own lists, because their objects are not C functions |
 | **P2** | Is the output `position` required? | Yes. Without it neither sorting nor Auto bounds mean anything, and asking later would break cards |
 | **P3** | Host coordinates or effect space in the arrays? | Host. Otherwise every project writes the axis and unit conversion again |
 | **P4** | Procedural Material on such a card? | Not in the first version: it needs LIBERA FX's own drawing. An Engine Material works. It can be allowed later |
+| **P6**, open | A server without graphics (#390): is the project's drawing code called? | Proposed: no. To be settled with #390 |
 | **P5** | Is a renderer an entry of a node pack? | No: an ordinary definition file. A pack holds operators, and its choice on the settings page would hide a card that effects use |
