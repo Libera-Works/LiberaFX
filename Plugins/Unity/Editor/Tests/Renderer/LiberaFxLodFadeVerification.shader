@@ -10,7 +10,7 @@ Shader "Hidden/LiberaFxCheck/LOD Fade"
         Tags { "RenderType"="Opaque" }
         Pass
         {
-            Cull Off
+            Cull Back // as the materials of the Unreal and Godot checks
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag

@@ -40,8 +40,8 @@ public static partial class DrawOrderTests
     /// <summary>#300 quality-lod-fade-model.lfxp: the same material and window on a Direct Draw of a Procedural Model.</summary>
     public const string QualityLodFadeModelFixture = "quality-lod-fade-model.lfxp";
 
-    /// <summary>#380 quality-lod-fade-shape.lfxp: the same model and window with an Engine Material (builtin:unlit-color), which the
-    /// checks bind to a material of the engine that shows (1, -LOD Fade direction, 0).</summary>
+    /// <summary>#380 quality-lod-fade-shape.lfxp: the same window on a box with an Engine Material (builtin:unlit-color), which the
+    /// checks bind to a one-sided material of the engine that shows (1, -LOD Fade direction, 0).</summary>
     public const string QualityLodFadeShapeFixture = "quality-lod-fade-shape.lfxp";
 
     /// <summary>#341 quality-lod-fade-{cpu,gpu,direct}-ribbon.lfxp: the same material and window on Ribbon cards (particles
@@ -153,8 +153,10 @@ public static partial class DrawOrderTests
                 new(pixels.Id, solid.Id, materialPin, "value")]));
         var bound = MakeFadeNode("EngineMaterial", FadeValue("materialSchema", "string",
             RenderNodeSchema.EncodeMaterials([new LiberaFx.Services.Assets.EngineMaterial(0, "builtin:unlit-color", "Unlit color", [])])));
-        WriteFadeFixture(directory, QualityLodFadeShapeFixture, new GraphSnapshot([owner, bound, box, solid],
-            [new(owner.Id, solid.Id, "drawMatrix", "value"), new(box.Id, solid.Id, modelPin, "value"),
+        // A new Procedural Model is a flat square: a one-sided material shows nothing of it from behind.
+        var cube = MaterialParameterFixtures.BoxModel();
+        WriteFadeFixture(directory, QualityLodFadeShapeFixture, new GraphSnapshot([owner, bound, cube, solid],
+            [new(owner.Id, solid.Id, "drawMatrix", "value"), new(cube.Id, solid.Id, modelPin, "value"),
                 new(bound.Id, solid.Id, materialPin, "value")]));
 
         var definition = GraphNodeDefinition.Find(GpuParticleEditorService.Kind)!;
