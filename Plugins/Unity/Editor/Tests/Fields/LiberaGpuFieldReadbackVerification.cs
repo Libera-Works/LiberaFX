@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using UnityEditor;
 using UnityEngine;
@@ -44,9 +45,9 @@ namespace LiberaFx.Unity.Editor
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_WORLD_FIELD_FIXTURES.");
                 var lines = File.ReadAllLines(Path.Combine(directory, "gpu-field.txt"));
                 Require(lines.Length == 2, "Two GPU Field fixtures.");
-                // #377: the third is a parent with a placed effect: name, file, Crystal, GPU Particle node.
+                // #377: the third is a parent with a placed effect: name, file, Crystal, GPU Particle nodes.
                 var placed = File.ReadAllText(Path.Combine(directory, "gpu-field-placed.txt")).Trim().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-                Require(placed.Length == 4, "gpu-field-placed.txt names the fixture.");
+                Require(placed.Length == 6, "gpu-field-placed.txt names the fixture.");
                 placedCrystal = placed[2];
                 lines = new[] { lines[0], lines[1], placed[0] + " " + placed[1] + " " + placed[3] };
                 var camera = new GameObject("GPU Field camera").AddComponent<Camera>();
@@ -63,8 +64,8 @@ namespace LiberaFx.Unity.Editor
                     if (i == 0) crystalSystem = parts[2];
                     else
                     {
-                        Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = parts[2],
-                            spawnRate = 1, sizeScale = 1 } });
+                        Set(bindings, "gpuPrograms", (i == 1 ? new[] { parts[2] } : placed.Skip(3)).Select(id =>
+                            new LiberaFxUnityGpuProgramBinding { nodeId = id, spawnRate = 1, sizeScale = 1 }).ToArray());
                     }
                     var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                     asset.SetPackageBytes(bytes);

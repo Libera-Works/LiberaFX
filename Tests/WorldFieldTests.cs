@@ -359,7 +359,7 @@ internal static partial class WorldFieldTests
         var placedGpu = PlacedGpuFixture();
         File.WriteAllBytes(Path.Combine(directory, "gpu-field-placed.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(placedGpu))));
         File.WriteAllText(Path.Combine(directory, "gpu-field-placed.txt"), $"placed gpu-field-placed.lfxp {placedGpu.Nodes.Single(node => node.Name == "Crystal").Id:D} " +
-            $"{placedGpu.Nodes.Single(EffectNodeSchema.IsEffect).ChildGraph!.Nodes.Single(node => node.Kind.Value == "GpuParticle").Id:D}" + Environment.NewLine);
+            string.Join(' ', PlacedGpuSystems(placedGpu).Select(id => id.ToString("D"))) + Environment.NewLine);
         // Field glue (Libera.Runtime.FieldGlue): a Gust that always blows +y with physics, and a Pebble
         // reading the shapes tagged Libera.Hand that a Libera Field Source registers.
         // #100: the Pebble also carries the Spinner (Push Around) and a GPU particle reading the same Field (field-actor.txt).
@@ -407,12 +407,12 @@ internal static partial class WorldFieldTests
     }
 
     // A GPU-only effect tagged Ki.Spark: four GPU particles that stay at the effect origin.
-    private static GraphSnapshot GpuKi()
+    private static GraphSnapshot GpuKi(string lifetime = "100")
     {
-        var spawn = GpuDsl.Compile("""
+        var spawn = GpuDsl.Compile($"""
             @Position = float3(0, 0, 0);
             @Velocity = float3(0, 0, 0);
-            @Lifetime = 100;
+            @Lifetime = {lifetime};
             @Size = float2(1, 1);
             @Color = float4(1, 1, 1, 1);
             """, "spawn", KernelStage.Spawn);

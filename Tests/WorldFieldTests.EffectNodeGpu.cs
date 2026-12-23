@@ -41,8 +41,30 @@ internal static partial class WorldFieldTests
         var near = WithFlag(Field("WorldFieldCollectParticles", "Ki", ["Placed"], ("radius", 4.5d)), excludeSelf: true);
         var crystal = Staying(Crystal()).Nodes.Single(node => node.Name == "Crystal");
         var parent = WithField(EffectNodePlayTests.Parent(Asset(effect), [[2, 0, 0]]), near);
-        return parent with { Nodes = [.. parent.Nodes, crystal] };
+        // Far off, two copies of a flash that is over at once: one within the frame it starts in, one after a frame or two. The engine
+        // must take both without an error: it hands over no source of an instance that has ended.
+        var delay = Node("Delay", Parameter("seconds", "float", .02));
+        var over = WithField(GpuKi("0.001"), crowd);
+        var flashes = new[] { .001, .03 }.Select((life, index) => EffectNodePlayTests.Parent(Asset(OwnerPlaced(over with
+        {
+            Nodes = [.. over.Nodes, Node("LifeTime", Parameter("seconds", "float", life))]
+        }) with { FixedSeed = 1 }), [[0, 1000 + index * 100, 0]])).ToArray();
+        var both = Node("Sequence", Parameter("outputs", "int", 2));
+        var nodes = new List<GraphNodeSnapshot>([.. parent.Nodes, crystal, delay, both]);
+        var edges = new List<GraphConnectionSnapshot>([.. parent.Connections, new(delay.Id, both.Id, "signal", "then"),
+            new(parent.Nodes.Single(node => node.Kind.Value == "Sequence").Id, delay.Id, "signal", "then_1")]);
+        foreach (var (flash, index) in flashes.Select((flash, index) => (flash, index)))
+        {
+            var own = flash.Nodes.Single(node => node.Kind.Value == "OnStart").Id;
+            nodes.AddRange(flash.Nodes.Where(node => node.Id != own));
+            edges.AddRange(flash.Connections.Select(edge => edge.SourceNodeId == own ? edge with { SourceNodeId = both.Id, SourcePortId = "then_" + index } : edge));
+        }
+        return parent with { Nodes = [.. nodes], Connections = [.. edges] };
     }
+
+    /// <summary>The GPU systems of the fixture's placed effects: the one that is counted, then the flashes'.</summary>
+    internal static IEnumerable<Guid> PlacedGpuSystems(GraphSnapshot fixture) => fixture.Nodes.Where(EffectNodeSchema.IsEffect)
+        .Select(node => node.ChildGraph!.Nodes.Single(inner => inner.Kind.Value == "GpuParticle").Id);
 
     /// <summary>#377: what a placed effect's GPU particles and fluids give to Fields is that effect's, when the engine says so.
     /// The test plays the engine: it hands points and grids over.</summary>
@@ -119,8 +141,10 @@ internal static partial class WorldFieldTests
         // The fixture of the engines (gpu-field-placed.txt), here with the source and the grid that an engine reads back.
         foreach (var (points2, grid, count) in new[] { (true, true, 1), (false, true, 0), (true, false, 2) })
         {
+            EditorNativeHostSession? played = null;
             var seen = Values(PlacedGpuFixture(), "Crystal", steps: 20, first: session =>
             {
+                played = session;
                 var (container, instance) = Scopes(session).Single();
                 session.SetGpuFieldSource(1, [PlacedSpark], 2, 0, 0);
                 if (points2) Require(session.SetFieldSourceScope(Source.GpuPoints, 1, container, instance) == 0, "The points have a scope.");
@@ -129,6 +153,8 @@ internal static partial class WorldFieldTests
             }).Single()[0];
             Require(seen[3] == count && (count != 1 || Math.Abs(seen[2] - 2) < 1e-4),
                 $"The engines' fixture (points {points2}, grid {grid}): {count} particles stay near, got {string.Join(", ", seen)}.");
+            Require(played!.Events.Count(item => item.Kind == 1) == 3 && played.Events.Count(item => item.Kind is 2 or 3) >= 2,
+                $"Two flashes start and end, got {string.Join(", ", played.Events.Select(item => (item.Kind, item.Time)))}.");
         }
 
         GraphSnapshot Both(string kind, params (string, double)[] numbers)

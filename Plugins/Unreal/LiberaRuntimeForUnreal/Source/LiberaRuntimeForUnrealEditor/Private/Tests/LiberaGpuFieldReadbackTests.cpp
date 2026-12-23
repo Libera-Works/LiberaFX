@@ -58,7 +58,7 @@ bool FLiberaGpuFieldReadbackTest::RunTest(const FString &)
         TArray<FString> parts;
         lines[i].ParseIntoArrayWS(parts);
         TArray<uint8> bytes;
-        if (!TestEqual(TEXT("Fixture line has name, file and system"), parts.Num(), i == 2 ? 4 : 3) ||
+        if (!TestEqual(TEXT("Fixture line has name, file and system"), parts.Num(), i == 2 ? 6 : 3) ||
             !TestTrue(TEXT("Read package"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, parts[1]))))
         {
             return false;

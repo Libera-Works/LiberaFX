@@ -11,7 +11,7 @@ namespace LiberaFx.Unity
         private readonly Dictionary<uint, bool> particleFieldSources = new Dictionary<uint, bool>();
         private NativeInstance.NativeSpawnableHostBase particleFieldHost;
         private uint[] zeroParticleGrid = Array.Empty<uint>();
-        private readonly double[] fieldOrigin = new double[3];
+        private double[] fieldOrigin; // constant while the scope lives, so it is read once
 
         // As the Fluid Field: each gather is registered with a zero grid first, so the next advance tells whether its
         // Particle Field takes it; then it gathers and hands fresh grids (2-3 frames late) while taken, and the zero
@@ -26,9 +26,14 @@ namespace LiberaFx.Unity
                 // #92: simulation positions reach the effect-world grid through the system's Draw Matrix.
                 // #377: the box counts from where the Fields of the system's effect stand.
                 var draw = ReadDrawTransform(host, rootScope, containerId, instanceId, prepared.drawMatrixRowNodeBytes);
-                var placed = host.FieldOrigin(rootScope ? null : containerId, rootScope ? 0ul : instanceId, fieldOrigin);
-                if (placed != NativeResult.Ok)
-                    throw new InvalidOperationException("Cannot read where the Fields of GPU particles stand: " + placed + ".");
+                if (fieldOrigin == null)
+                {
+                    var origin = new double[3];
+                    var placed = host.FieldOrigin(rootScope ? null : containerId, rootScope ? 0ul : instanceId, origin);
+                    if (placed != NativeResult.Ok)
+                        throw new InvalidOperationException("Cannot read where the Fields of GPU particles stand: " + placed + ".");
+                    fieldOrigin = origin;
+                }
                 for (var axis = 0; axis < 3; ++axis) draw[axis, 3] -= (float)fieldOrigin[axis];
                 gpu.SetParticleFieldDraw(draw);
                 var program = FieldSourceId(prepared.nodeId);

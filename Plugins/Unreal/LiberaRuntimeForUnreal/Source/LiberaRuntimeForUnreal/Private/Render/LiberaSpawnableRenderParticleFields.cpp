@@ -3,17 +3,21 @@
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "liberafx/engine/Fields/LbParticleField.h"
 
-bool FLiberaSpawnableRenderState::FImpl::PublishParticleFields(const FInstance& instance, ULiberaGpuEffectRuntime& gpu, const uint32 (&key)[6],
+bool FLiberaSpawnableRenderState::FImpl::PublishParticleFields(FInstance& instance, ULiberaGpuEffectRuntime& gpu, const uint32 (&key)[6],
     const double* fieldDraw)
 {
     // #377: the boxes count from where the Fields of the system's effect stand.
     const auto instanceId = instance.Container.IsValid() ? instance.Id : 0;
-    double origin[3];
-    if (Owner.ReadFieldOrigin(instance.Container, instanceId, origin) != ELiberaRuntimeResult::Ok)
-        return Fail(TEXT("Cannot read where the Fields of GPU particles stand."));
+    if (!instance.FieldOrigin)
+    {
+        double origin[3];
+        if (Owner.ReadFieldOrigin(instance.Container, instanceId, origin) != ELiberaRuntimeResult::Ok)
+            return Fail(TEXT("Cannot read where the Fields of GPU particles stand."));
+        instance.FieldOrigin = FVector(origin[0], origin[1], origin[2]);
+    }
     double fromOrigin[16];
     for (auto lane = 0; lane < 16; ++lane) fromOrigin[lane] = fieldDraw[lane];
-    for (auto axis = 0; axis < 3; ++axis) fromOrigin[axis * 4 + 3] -= origin[axis];
+    for (auto axis = 0; axis < 3; ++axis) fromOrigin[axis * 4 + 3] -= (*instance.FieldOrigin)[axis];
     for (auto index = 0; index < gpu.GetParticleFieldCount(); ++index)
     {
         const auto* gather = gpu.GetParticleField(index);
