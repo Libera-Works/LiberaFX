@@ -1,17 +1,17 @@
 # Graph Groups usable everywhere (#360)
 
 One Graph Group should do in every place where an author can put nodes, with defaults that make it useful without a wire,
-so that a function such as a wave is a group and not one more node. Parts C and F are built; the others are decided in
-outline or wait for an answer.
+so that a function such as a wave is a group and not one more node. Parts C and F are built. The others are built as
+recommended below; what is not confirmed yet is marked.
 
 | Part | What | State |
 | --- | --- | --- |
 | C | A pin of a group has a default: a number or a card inside | built |
 | F | A choice that the numbers in the graph decide costs nothing | built |
-| B | A group knows the places it can be used in | waits for question 1 |
-| A | A Graph Group card in a GPU kernel | after B; waits for question 5 |
-| Wave | The bundled, locked group Wave | after A; waits for question 4 |
-| E | The standard modules written as kernel text become groups | last; waits for question 6 |
+| B | A group knows the places it can be used in | next; places: recommendation, not confirmed (1) |
+| A | A Graph Group card in a GPU kernel | after B; text: recommendation, not confirmed (5) |
+| Wave | The bundled, locked group Wave | after A; Shape: recommendation, not confirmed (4) |
+| E | The standard modules written as kernel text become groups | last, one by one; decided (6) |
 
 ## C: the default of a pin
 
@@ -41,6 +41,9 @@ decides stays a choice at runtime, also when it has a default number.
   goes; a card that nothing read before stays.
 - Without it the CPU computes all inputs of a plain Select; an Enum Select computes only the chosen branch, but all branches are in
   the program. An Enum Select has no place in a GPU Render Graph yet.
+- At runtime a branch of an Enum Select holds back everything that depends on it, also Signals and writes. So an Enum Select is settled only
+  when its other branches are plain values that nothing else reads; otherwise, also with a group inside such a branch, it stays a
+  choice at runtime. A plain Select holds nothing back and is always settled, so it is the better one for the settings of a group.
 - An Enum Select whose chosen branch reads **Branch Time** stays: only the running choice knows when the branch began.
 - In the Effect Graph a settled choice is one copy, because the editor shows the value of every card there. In a GPU Render Graph it is nothing.
 - In the live preview another choice compiles again; a number on the chosen side is sent as before.
@@ -48,7 +51,7 @@ decides stays a choice at runtime, also when it has a default number.
 
 ## B: the places of a group
 
-The places are worked out from the nodes inside, and the author can only narrow them (**question 1, open**). Spawn and Update are separate places
+The places are worked out from the nodes inside, and the author can only narrow them (**recommendation, not confirmed**). Spawn and Update are separate places
 (decided). The Node List then shows a group only where it works, and a wrong place names the node inside that does not fit.
 
 ## A: a group in a GPU kernel
@@ -56,24 +59,24 @@ The places are worked out from the nodes inside, and the author can only narrow 
 A card in the kernel that is expanded first, with the table that already translates nodes for the GPU Render Graph, so there is
 one definition. Still missing in the table: Time, Particle Stage Input, Emitter State Input, Random Float, Random Unit Sphere and
 F-Curve; wires of a kernel must also name an output pin. Only the nodes that a used output needs are expanded, with stable ids made from the card.
-Each use of a group has its own variable memory (D). A kernel with a group cannot be edited as text at first (**question 5, open**).
+Each use of a group has its own variable memory (D). The text of a kernel with a group can only be read at first, later edited (**recommendation, not confirmed**).
 
 ## Wave
 
 A bundled, locked Graph Group that an author can open and copy. Its input Time has the default Time; for a wave over a
-particle's life the author wires Particle Age. Shape is a setting on the card, not a pin (**question 4, open**), so F leaves only the chosen formula.
+particle's life the author wires Particle Age. Shape is a setting on the card, not a pin (**recommendation, not confirmed**), so F leaves only the chosen formula.
 
 ## E: standard modules
 
-The modules written as kernel text are replaced by groups last, one by one, each with the same values and no more instructions (**question 6, open**).
+The modules written as kernel text are replaced by groups last, one by one, each with the same values and no more instructions. The user's rule is never to maintain both. Kernel text itself stays; only the doubled built-in modules go.
 
 ## Questions
 
-| | Question | Recommendation |
+| | Question | Answer |
 | --- | --- | --- |
-| 1 | Are the places worked out, and can the author only narrow them? | yes |
-| 4 | Is Wave's Shape a setting on the card, not a pin? | yes |
-| 5 | Is it all right that a kernel with a group is not editable as text at first? | yes |
-| 6 | Are the kernel text modules replaced by groups, last and one by one? | yes |
+| 1 | Are the places worked out, and can the author only narrow them? | yes: recommendation, not confirmed |
+| 4 | Is Wave's Shape a setting on the card, not a pin? | yes: recommendation, not confirmed |
+| 5 | Is the text of a kernel with a group read-only at first? | yes: recommendation, not confirmed |
+| 6 | Are the kernel text modules replaced by groups, last and one by one? | yes (user, 2026-12-23) |
 
 `Tests/GroupInputDefaultTests.cs` (`--group-inputs`) checks C and F, with values from the runtime.

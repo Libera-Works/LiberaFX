@@ -88,7 +88,8 @@ public static class FixedChoiceLowering
             var type = (types ??= GraphPolymorphism.Resolve(graph))[node.Id].PortType;
             var chosen = scope.Wire(node.Id, port);
             // The delayed clock of a branch starts when the branch is chosen; only the running selection knows that.
-            if (chosen is not null && IsEnumSelect(node.Kind) && ReadsBranchTime(scope, chosen.SourceNodeId, [])) continue;
+            // And what else depends on a branch, a Signal or a write, does not run while another branch is chosen.
+            if (IsEnumSelect(node.Kind) && (chosen is not null && ReadsBranchTime(scope, chosen.SourceNodeId, []) || !OnlyGivesValues(scope, node, port))) continue;
             if (Value(node, type, chosen is null ? Unwired(node, port, type) : null) is not { } value) continue;
             nodes[nodes.FindIndex(item => item.Id == node.Id)] = value;
             Cut(edge => edge.TargetNodeId == node.Id && edge.TargetPortId != port);
@@ -192,6 +193,43 @@ public static class FixedChoiceLowering
 
     private static string Text(GraphNodeSnapshot node, string parameter) =>
         node.Parameters?.FirstOrDefault(item => item.Id == parameter)?.Value is { ValueKind: JsonValueKind.String } value ? value.GetString()?.Trim() ?? "" : "";
+
+    /// <summary>
+    /// Whether the branches that are not chosen only compute values for this Enum Select. At runtime a branch holds back all that
+    /// depends on it (VfxProgram.CustomNodeCompilation), also nodes that send Signals or write; those would run once the choice is gone.
+    /// </summary>
+    private static bool OnlyGivesValues(Scope scope, GraphNodeSnapshot select, string chosen)
+    {
+        var edges = scope.Graph.Connections;
+        var always = new HashSet<Guid>(); // what the chosen branch and the choice itself read
+        foreach (var port in new[] { chosen, "selector" }) if (scope.Wire(select.Id, port) is { } wire) Upstream(scope, wire.SourceNodeId, always);
+        var others = new HashSet<Guid>();
+        foreach (var edge in edges.Where(edge => edge.TargetNodeId == select.Id && edge.TargetPortId != chosen && edge.TargetPortId != "selector"))
+            Upstream(scope, edge.SourceNodeId, others);
+        others.ExceptWith(always);
+        return Closed(scope, others, edge => edge.TargetNodeId == select.Id);
+    }
+
+    private static bool Closed(Scope scope, HashSet<Guid> nodes, Func<GraphConnectionSnapshot, bool> isEnd)
+    {
+        foreach (var id in nodes)
+        {
+            var node = scope.Node(id)!;
+            if (scope.Graph.Connections.Any(edge => edge.SourceNodeId == id && !nodes.Contains(edge.TargetNodeId) && !isEnd(edge))) return false;
+            if (!GroupBoundarySchema.IsInput(node.Kind)) { if (!IsOnlyValue(node)) return false; continue; }
+            if (!scope.Outside.TryGetValue(id, out var outer)) continue;
+            var before = new HashSet<Guid>();
+            Upstream(scope.Parent!, outer.SourceNodeId, before);
+            if (!Closed(scope.Parent!, before, edge => edge == outer)) return false;
+        }
+        return true;
+    }
+
+    private static void Upstream(Scope scope, Guid id, HashSet<Guid> into)
+    {
+        if (!into.Add(id)) return;
+        foreach (var edge in scope.Graph.Connections.Where(edge => edge.TargetNodeId == id)) Upstream(scope, edge.SourceNodeId, into);
+    }
 
     private static bool ReadsBranchTime(Scope scope, Guid id, HashSet<Guid> seen)
     {

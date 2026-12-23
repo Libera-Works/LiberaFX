@@ -31,6 +31,7 @@ internal static class GroupInputDefaultTests
         VerifyOrder();
         VerifyPlaces();
         VerifyChoices();
+        VerifyBranches();
         VerifyRunningChoices();
         VerifyUses();
         VerifyRenderGraphs();
@@ -239,6 +240,26 @@ internal static class GroupInputDefaultTests
             if (side == 1) continue;
             Settled(graph, select, "an Enum");
             Values("an Enum", graph, select, null, time => side == 0 ? time : 0);
+        }
+    }
+
+    // At runtime a branch holds back all that depends on it. A choice stays one while that is more than values: here the branch that is not
+    // chosen also feeds a card outside. A node that both branches read runs in any case, so it does not matter.
+    private static void VerifyBranches()
+    {
+        var selector = GraphNodeDefinition.All.Single(item => GraphEnumBranchSchema.TryGetSelector(item.Kind, out var id, out var type, out _) && id == Shapes.TypeId && type == "Float").Kind.Value;
+        foreach (var (outside, shared) in new[] { (false, false), (true, false), (false, true) })
+        {
+            var (value, select, other, seen) = (Raw(GraphEnumBranchSchema.ValueKind(Shapes.TypeId), ("value", GraphEnumBranchSchema.EnumPortType(Shapes.TypeId), Shapes.Values[0].Value)),
+                Raw(selector), Node("Add", ("b", "float", 5d)), Node("Add", ("b", "float", 7d)));
+            var (clock, second) = (Node("Time"), Node("Time"));
+            var first = Node("Add", ("b", "float", 1d));
+            var graph = new GraphSnapshot([value, select, other, seen, clock, second, first], [new(value.Id, select.Id, "selector"), new(clock.Id, first.Id, "a"),
+                new((shared ? clock : second).Id, other.Id, "a"), new(first.Id, select.Id, GraphEnumBranchSchema.CasePortId(Shapes.Values[0].Value)),
+                new(other.Id, select.Id, GraphEnumBranchSchema.CasePortId(Shapes.Values[1].Value)), .. outside ? new GraphConnectionSnapshot[] { new(other.Id, seen.Id, "a") } : []]);
+            var stays = GraphEnumBranchSchema.TryGetSelector(FixedChoiceLowering.Lower(graph).Nodes.Single(node => node.Id == select.Id).Kind, out _, out _, out _);
+            Require(stays == outside, $"An Enum Select is settled only when its other branches give values and nothing else (outside {outside}, shared {shared}).");
+            Values("an Enum with branches", graph, select, null, time => time + 1);
         }
     }
 
