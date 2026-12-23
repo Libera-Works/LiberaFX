@@ -13,6 +13,8 @@ not hold the other, and keeps its place in both queues. The build tool of an eng
 waits for the other, with a slot in its hand, and the one that RunUAT starts fails. The local CI does not wait behind agents
 (compiles_first()): one compile slot more is for it alone, and it is the next in 'unreal-build'. A job that counts more compile slots than
 the usual two, too, leaves those above them free while the CI waits to compile.
+A build of the Unreal plugin first waits for memory, as an engine run does, and holds nothing meanwhile (_short_of_memory()). After
+MEMORY_PATIENCE seconds that of the CI goes into the queue file of 'compile': agents start no compile before it.
 
 Test suites that need no engine run under 'tests' (2 slots, the second one only while there is memory: has_room()), so that they do not keep others
 from compiling. When a step of a compile job asks for 'tests', the compile slot of that job is given back at once: it has built. So nobody waits for 'tests' with a compile slot in the hand, and 'tests' and 'compile' cannot wait for each other.
@@ -58,12 +60,13 @@ import socket
 import time
 from pathlib import Path
 
-from . import lock_queue, paths, processes, quiet
+from . import lock_queue, memory_watch, paths, processes, quiet
 
 ENGINES = ('unreal', 'unity', 'godot')
 COMPILE, UNREAL_BUILD, TESTS = 'compile', 'unreal-build', 'tests'
 NAMES = (*ENGINES, COMPILE, UNREAL_BUILD, TESTS, 'measure')   # and build-<hash>
 FIRST, MOST_SLOTS = 'LIBERAFX_COMPILES_FIRST', 8
+MEMORY_PATIENCE = 5 * 60
 TESTS_GB, UNREAL_BUILD_GB = 20, 24   # free commit for a second test run (it takes 6, and 14 stay free); what a build of the Unreal plugin holds at its peak
 DEFAULT_SLOTS = {'unity': 2, 'unreal': 1, 'godot': 1, COMPILE: 2, TESTS: 2}
 MEASURE_OWNER = 'LIBERAFX_ENGINE_LOCK_OWNER_MEASURE'
@@ -105,13 +108,19 @@ def compiles_first() -> dict[str, str]:
     return {FIRST: '1', 'LIBERAFX_ENGINE_SLOTS': f'{slots},{COMPILE}={min(slot_count(COMPILE) + 1, MOST_SLOTS)}'.lstrip(',')}
 
 
-def has_room() -> bool:
-    """Is there memory for a second test run, also when the Unreal build that runs or comes next has taken all it needs? The file tests.room
-    in the lock folder holds another number of GB; a waiting job reads it at each try, so a very large one leaves one test run at a time."""
+def _wanted_room(name: str) -> float | None:
+    """The file <name>.room in the lock folder holds another number of GB than the usual one; a waiting job reads it at each try, so a
+    very large one closes the way."""
     try:
-        wanted = float(lock_path(TESTS).with_name(f'{TESTS}.room').read_text())
+        return float(lock_path(name).with_name(f'{name}.room').read_text())
     except (OSError, ValueError):
-        wanted = TESTS_GB
+        return None
+
+
+def has_room() -> bool:
+    """Is there memory for a second test run, also when the Unreal build that runs or comes next has taken all it needs?"""
+    wanted = _wanted_room(TESTS)
+    wanted = TESTS_GB if wanted is None else wanted
     free = processes.machine_memory().free_commit / 2 ** 30
     if building := holders(UNREAL_BUILD):
         held = sum(processes.memory(pid) for pid in processes.tree(building[0]['pid'])) / 2 ** 30
@@ -297,6 +306,8 @@ class EngineLocks:
         self._tickets: dict[str, lock_queue.Ticket] = {}
         self._variables: dict[str, str | None] = {}   # the owner variables before this process took the lock
         self._last_report = float('-inf')
+        self._memory_told = False
+        self._short_since: float | None = None        # an Unreal build waits for memory since then
         self.disturbed: list[quiet.Stray] = []        # engines outside every lock when this process stopped measuring
 
     # --- Who holds what --------------------------------------------------------------------------------------
@@ -477,6 +488,13 @@ class EngineLocks:
                 lock_queue.step_aside(self._tickets[name])
                 wait(f"'{also}' is not free: {blocked[0]}", blocked[1])
                 continue
+            if also and (short := self._short_of_memory()):
+                self._give_back(name, taken)
+                lock_queue.step_aside(self._tickets[name])
+                if first and _now() - self._short_since >= MEMORY_PATIENCE and _create(wait_path, record):
+                    self.say(f"Memory: the Unreal build of the CI is the next in '{name}' now; no compile of an agent starts before it.")
+                wait(short)
+                continue
             before, all_waiting = lock_queue.look(self._tickets[name])
             soon = lock_queue.pause(len(before), all_waiting, slots)
             # Nobody takes an engine slot or a build lock while another process measures.
@@ -495,6 +513,8 @@ class EngineLocks:
             if queued and not holder_alive(queued):
                 self._remove_stale(wait_path, queued)
                 queued = None
+            if name == COMPILE and first and not exclusive and queued and queued.get('first') and not queued.get('exclusive') and not self._is_own(queued):
+                queued = None   # the CI's Unreal build waits for memory: that holds agents back, not the CI's other compiles
             # Who comes this far passes the older tickets when it has the queue file, or when a measurement (or a job with the old lock)
             # is there: that one holds the others back and waits for this process, so each would wait for the next for ever.
             passes = (self._is_own(queued) or holder_alive(legacy) or name != 'measure' and holder_alive(read_lock(lock_path('measure'))))
@@ -532,8 +552,12 @@ class EngineLocks:
                 self._give_back(name, taken)   # somebody was faster
                 continue
             if not done:
+                if name == COMPILE and queued and busy == queued and not queued.get('exclusive'):
+                    wait(f'{_describe(queued)}, waits for memory and is the next', soon)
+                    continue
                 wait(f"held by {_describe(busy)}, {since(busy)}" if busy else self._line(before) if before else 'every slot is busy', soon)
                 continue
+            self._short_since, self._memory_told = None, False   # the next build of this process looks anew
             for lock in filter(None, (name, also)):
                 self._leave_queue(lock)
                 self._variables[lock] = os.environ.get(owner_variable(lock))
@@ -557,6 +581,33 @@ class EngineLocks:
                     raise LockTimeout(f"The measuring lock waited {timeout_minutes:g} minutes for: {'; '.join(self._other_jobs())}.")
                 self._pause(1)
             retry_minutes = min(retry_minutes * 2, 16)
+
+    def _short_of_memory(self) -> str:
+        """What an Unreal build waits for, or '' when it can start: there is memory, or it has waited as long as an engine run would."""
+        longest = memory_watch.longest_wait()
+        if longest <= 0:
+            return ''
+        wanted = _wanted_room(UNREAL_BUILD)
+        if wanted is None:
+            enough, words = memory_watch.room(UNREAL_BUILD_GB)
+        else:
+            free = processes.machine_memory().free_commit / 2 ** 30
+            enough, words = free >= wanted, f'{free:.1f} GB of commit are free, it needs {wanted:g} GB ({UNREAL_BUILD}.room)'
+        if self._short_since is None:
+            if enough:
+                return ''
+            self._short_since = _now()
+            self._last_report = float('-inf')
+        waited = _now() - self._short_since
+        if not enough and waited < longest:
+            self._memory_told = False
+            return f'the Unreal build waits for memory, {waited:.0f} s so far and at most {longest:.0f} s, and holds no slot: {words}'
+        if not self._memory_told:
+            self._memory_told = True
+            write_wait('memory', UNREAL_BUILD, waited)
+            self.say(f'Memory: {"enough" if enough else "still too little"} for the Unreal build after {waited:.0f} s ({words})'
+                     + ('.' if enough else '; it starts all the same. If it fails now, look at the memory of the machine first.'))
+        return ''
 
     def _blocked(self, name: str, record: bytes) -> tuple[str, float] | None:
         """Why a lock of one slot cannot be taken now, and when to look again. Only looks, and queues there. The CI is the next one,

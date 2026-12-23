@@ -143,7 +143,7 @@ def cancelled(folder: Path) -> None:
 
 def main() -> int:
     work = Path(tempfile.mkdtemp(prefix='lfxship-'))
-    os.environ['LIBERAFX_LOCK_DIR'] = str(work / 'locks')
+    os.environ |= {'LIBERAFX_LOCK_DIR': str(work / 'locks'), 'LIBERAFX_MEMORY_WAIT_SECONDS': '0'}   # nothing is really built
     for name in [name for name in os.environ if re.match('LIBERAFX_ENGINE_LOCK_OWNER', name)]:
         del os.environ[name]   # under Select-Tests this process may be the child of a holder
     try:

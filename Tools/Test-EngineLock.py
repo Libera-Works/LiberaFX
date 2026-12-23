@@ -103,9 +103,35 @@ def module(folder: Path, other: subprocess.Popen) -> None:
         (folder / 'tests.room').unlink()
     finally:
         processes.machine_memory, processes.memory = real
-    (folder / 'unity.lock').write_text(foreign)
-    log = folder / 'waits.jsonl'
+    # An Unreal build looks at the memory each time, says what it waits for, and starts after the longest wait.
+    room, log, moment = folder / 'unreal-build.room', folder / 'waits.jsonl', [0.0]
     os.environ['LIBERAFX_LOCK_WAIT_LOG'] = str(log)
+    now, sleep, engine_lock._now = engine_lock._now, engine_lock._sleep, lambda: moment[0]
+    held: list[list[str]] = []
+
+    def later(seconds: float) -> None:
+        moment[0] += 70
+        held.append(names(folder))
+    engine_lock._sleep = later
+    room.write_text('1000000')
+    for _ in range(2):
+        said.clear(), held.clear()
+        with locks.compiling('Unreal plugin', unreal=True):
+            pass
+        check(len(held) >= 17 and not any(held), f'it waited 20 minutes and held nothing: {len(held)} {held[:3]}')
+        check('the Unreal build waits for memory, 0 s so far and at most 1200 s, and holds no slot:' in said[0] and 'it needs 1e+06 GB' in said[0]
+              and 'the Unreal build waits for memory, 70 s so far' in said[1] and any('still too little for the Unreal build after' in line for line in said), f'it says so: {said}')
+    waits = [json.loads(line) for line in log.read_text().splitlines()]
+    check([wait['engine'] for wait in waits] == ['memory', 'compile'] * 2 and waits[0]['waitSeconds'] >= 1200, f'the wait for memory has a line of its own: {waits}')
+    os.environ['LIBERAFX_MEMORY_WAIT_SECONDS'] = '0'
+    held.clear()
+    with locks.compiling('Unreal plugin', unreal=True):
+        check(not held, '0 seconds: it does not look')
+    del os.environ['LIBERAFX_MEMORY_WAIT_SECONDS']
+    room.write_text('0')
+    engine_lock._now, engine_lock._sleep = now, sleep
+    log.unlink()
+    (folder / 'unity.lock').write_text(foreign)
     for name, purpose, exclusive, words in (('unity', 'exclusive', True, "Engine lock 'unity' not taken after 0 minutes: held by process"),
                                             ('measure', 'timing', False, 'The measuring lock waited 0 minutes for: unity (process')):
         try:
@@ -232,6 +258,8 @@ def main() -> int:
     for variable in [name for name in os.environ if name.upper().startswith(('LIBERAFX_ENGINE_LOCK_', 'LIBERAFX_ENGINE_SLOTS', 'LIBERAFX_LOCK_', 'LIBERAFX_MEASURE_', engine_lock.FIRST))]:
         del os.environ[variable]
     folder = Path(tempfile.mkdtemp(prefix='liberafx-lock-', dir=paths.scratch_root()))
+    os.environ.pop('LIBERAFX_MEMORY_WAIT_SECONDS', None)
+    (folder / 'unreal-build.room').write_text('0')   # nothing here depends on the memory of this machine
     # Other people's engines are Test-QuietMachine.py's subject.
     os.environ |= {'LIBERAFX_LOCK_DIR': str(folder), 'LIBERAFX_MEASURE_PROGRAMS': 'none', 'LIBERAFX_MEASURE_SAMPLE_SECONDS': '0.1'}
     other = subprocess.Popen(OTHER, **processes.hidden_window())

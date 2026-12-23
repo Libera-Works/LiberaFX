@@ -52,19 +52,30 @@ def usual_peak(engine: str, tests: str = '') -> int:
     return USUAL_PEAK[engine] if whole else min(USUAL_PEAK[engine], 8 + (len(names) + 1) // 2)
 
 
+def longest_wait() -> float:
+    return float(os.environ.get(LONGEST_WAIT) or 20 * 60)
+
+
+def room(peak: int) -> tuple[bool, str]:
+    """Is there memory for this peak (GB) above what must stay free, and what is free and needed, in words."""
+    machine = processes.machine_memory()
+    ram, commit = least_free(machine)
+    ram, commit = ram + low_limit(machine.ram, peak, 4), commit + low_limit(machine.commit, peak, 4)
+    return (machine.free_ram >= ram and machine.free_commit >= commit,
+            f'{size(machine.free_ram)} of RAM and {size(machine.free_commit)} of commit are free, it needs {size(ram)} and {size(commit)}')
+
+
 def wait_for_memory(engine: str, peak: int = 0) -> None:
     """Before an engine starts: waits until the machine has room for its peak (GB, default the usual one) above what must stay free. It only looks and
     never ends a process. After the longest wait the run goes on, and MemoryWatch stops an editor if it comes to that."""
-    longest = float(os.environ.get(LONGEST_WAIT) or 20 * 60)
+    longest = longest_wait()
     if longest <= 0:
         return
     begun, told, peak = time.monotonic(), False, peak or USUAL_PEAK[engine]
     while True:
-        machine = processes.machine_memory()
-        ram, commit = least_free(machine)
-        ram, commit = ram + low_limit(machine.ram, peak, 4), commit + low_limit(machine.commit, peak, 4)
-        waited, free = time.monotonic() - begun, f'{size(machine.free_ram)} of RAM and {size(machine.free_commit)} of commit are free'
-        if machine.free_ram >= ram and machine.free_commit >= commit:
+        enough, free = room(peak)
+        waited = time.monotonic() - begun
+        if enough:
             if told:
                 engine_lock.write_wait('memory', engine, waited)
                 print(f'Memory: enough for {engine} after {waited:.0f} s ({free}).', flush=True)
@@ -75,7 +86,7 @@ def wait_for_memory(engine: str, peak: int = 0) -> None:
                   f'look at the memory of the machine first, not at the test. Most is held by {largest_holders()}.', flush=True)
             return
         if not told:
-            print(f'Memory: {engine} waits, at most {longest:.0f} s: {free}, it needs {size(ram)} and {size(commit)}. '
+            print(f'Memory: {engine} waits, at most {longest:.0f} s: {free}. '
                   f'Most is held by {largest_holders()}.', flush=True)
             told = True
         time.sleep(min(_POLL, longest - waited))

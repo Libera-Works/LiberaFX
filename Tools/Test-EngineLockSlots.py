@@ -52,7 +52,7 @@ import time
 import traceback
 from pathlib import Path
 
-from liberatools import engine_lock, files, paths, processes
+from liberatools import engine_lock, files, memory_watch, paths, processes
 
 TOOLS = Path(__file__).resolve().parent
 BUILD = 'build-0123456789abcdef'
@@ -184,13 +184,14 @@ class Case:
         self.label = name if mix == 'new' else f'{name}, {mix}'
         self.markers = folder / 'markers'
         self.markers.mkdir(parents=True)
+        self.room(0, 'unreal-build')
         self.room(1_000_000)   # no case depends on the memory of this machine
         self.failures: list[str] = []
         self.running: dict[str, subprocess.Popen] = {}
         self.made = 0
 
-    def room(self, gigabytes: int) -> None:
-        (self.folder / 'tests.room').write_text(str(gigabytes))
+    def room(self, gigabytes: int, lock: str = 'tests') -> None:
+        (self.folder / f'{lock}.room').write_text(str(gigabytes))
 
     # --- Holders -----------------------------------------------------------------------------------------
     def command(self, name: str, lock: str, kind: str = '', child: list[str] | None = None, wait_go: bool = False,
@@ -214,7 +215,7 @@ class Case:
     def start(self, name: str, lock: str, **what) -> None:
         command = self.command(name, lock, **what)
         environment = {key: value for key, value in os.environ.items()   # the machine's own settings must not reach the test
-                       if not key.upper().startswith(('LIBERAFX_ENGINE_LOCK_', 'LIBERAFX_MEASURE_', 'LIBERAFX_LOCK_WAIT_LOG', engine_lock.FIRST))}
+                       if not key.upper().startswith(('LIBERAFX_ENGINE_LOCK_', 'LIBERAFX_MEASURE_', 'LIBERAFX_LOCK_WAIT_LOG', memory_watch.LONGEST_WAIT, engine_lock.FIRST))}
         environment |= {'LIBERAFX_LOCK_DIR': str(self.folder), 'LIBERAFX_ENGINE_SLOTS': 'unity=2,unreal=1,godot=1',
                         'LIBERAFX_MEASURE_PROGRAMS': 'none', 'LIBERAFX_MEASURE_SAMPLE_SECONDS': '0.1'}
         with open(self.markers / f'{name}.out', 'wb') as out, open(self.markers / f'{name}.err', 'wb') as err:
@@ -649,6 +650,48 @@ def extra(case: Case) -> None:
     case.wait_holds('extra3', 'the third slot after the CI')
 
 
+def memory(case: Case) -> None:
+    # An Unreal build waits for memory with nothing in its hand; that of the CI is the next one after some minutes.
+    case.room(1_000_000, 'unreal-build')
+    for name in ('agentA', 'agentB'):
+        case.start(name, 'compiling', kind='new')
+        case.wait_holds(name, 'two compiles')
+    case.start('ciUnreal', 'compiling-unreal-first', kind='new')
+    case.stays('ciUnreal', 'The Unreal build started without memory for it.')
+    if any(case.is_locked_by(lock, 'ciUnreal') for lock in ('compile.slot3', 'unreal-build', 'compile.wait')):
+        case.failures.append(f'[{case.label}] The Unreal build of the CI holds something while it waits for memory.')
+    case.start('agentC', 'compiling', kind='new')
+    case.stays('agentC', 'A third compile ran.')
+    case.stop('agentA')
+    case.wait_holds('agentC', 'a compile of an agent in the first minutes')
+    case.step_clock('ciUnreal', 6)
+    case.wait_lock('compile.wait', 'ciUnreal', 'the Unreal build of the CI to become the next one')
+    case.start('agentD', 'compiling', kind='new')
+    case.stop('agentB')
+    case.stays('agentD', 'An agent started to compile before the CI, which has waited for memory for minutes.')
+    case.start('ciGodot', 'compiling-first', kind='new')
+    case.wait_holds('ciGodot', 'another compile of the CI')
+    case.stop('ciGodot')
+    case.stays('ciUnreal', 'The Unreal build started without memory for it.')
+    case.room(0, 'unreal-build')
+    case.wait_holds('ciUnreal', 'the Unreal build of the CI with memory')
+    case.stays('agentD', 'Three compiles, one of them in the slot of the CI.')
+    # An agent's build waits too, but holds nobody back. After the longest wait it starts all the same.
+    case.room(1_000_000, 'unreal-build')
+    case.stop('ciUnreal')
+    case.wait_holds('agentD', 'the compile of the agent that let the CI pass')
+    case.start('agentUnreal', 'compiling-unreal', kind='new')
+    case.stop('agentC')
+    case.stays('agentUnreal', 'The Unreal build of an agent started without memory for it.')
+    case.step_clock('agentUnreal', 6)
+    case.start('agentE', 'compiling', kind='new')
+    case.wait_holds('agentE', 'a compile while the Unreal build of an agent waits for memory')
+    case.stays('agentUnreal', 'The Unreal build of an agent started without memory for it.')
+    case.stop('agentD')
+    case.step_clock('agentUnreal', 15)
+    case.wait_holds('agentUnreal', 'the Unreal build after the longest wait')
+
+
 def testing(case: Case) -> None:
     # Two jobs have built and go on with their tests: others compile, and the second one's tests wait for memory in the order of the tickets.
     for name in ('job1', 'job2'):
@@ -745,7 +788,7 @@ def tickets(case: Case) -> None:
     case.wait_lock('unity.wait', 'exclusive', 'the exclusive job to have its turn')
 
 
-CASES = {case.__name__: case for case in (order, tickets, compiling, together, first, extra, testing, slots, keep, measure, step, drain, race, stale, release)}
+CASES = {case.__name__: case for case in (order, tickets, compiling, together, first, extra, memory, testing, slots, keep, measure, step, drain, race, stale, release)}
 
 
 def main() -> int:

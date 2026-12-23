@@ -296,7 +296,7 @@ every caller:
 
 ## Memory
 
-An engine that runs out of memory takes everything else on the machine down with it, and which test it hits is chance. Four things keep that
+An engine that runs out of memory takes everything else on the machine down with it, and which test it hits is chance. Five things keep that
 out of the results (`Tools/liberatools/memory_watch.py`):
 
 - **Before an engine run**, the runners of all three engines wait until the machine has room for the usual peak of the engine (at most a quarter of
@@ -304,6 +304,10 @@ out of the results (`Tools/liberatools/memory_watch.py`):
   free and which five programs hold the most, all processes of one name together. After 20 minutes
   (`LIBERAFX_MEMORY_WAIT_SECONDS`, 0 = do not look) the run starts all the same, and says to look at the memory first if it fails. The check only looks; it never ends a process.
   The summary and `runner.log` tell the time of this wait apart from the time of the tests (`MemoryWait`).
+- **Before a build of the Unreal plugin** (24 GB at its peak), the lock waits in the same way (`Tools/liberatools/engine_lock.py`): 36.7 GB of commit must be
+  free on a machine with 102. It holds no compile slot meanwhile, and says every minute what is missing and how long it has waited. After 5 minutes the build of the
+  CI goes before every compile that an agent has not started yet; the CI's own other compiles go on. After the 20 minutes it starts all the same. A build inside a
+  script that already holds a compile slot does not wait, as it would keep that slot. Another limit in GB of commit: the file `unreal-build.room` in the lock folder.
 - **While an Unreal editor runs**, it is stopped when less than that is free. Its runner then waits for enough memory and starts it once more, in the same
   run; the log says so, and `stopped-ue.log` stays. When that is stopped too, the CI does not count the run: the requests wait and
   run again, and nobody is searched for. The other suites of that run keep their result. One case is different: an editor that itself held more than twice its usual peak
