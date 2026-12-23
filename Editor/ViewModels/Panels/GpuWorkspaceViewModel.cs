@@ -39,6 +39,7 @@ public sealed partial class GpuWorkspaceViewModel : ObservableObject, IDisposabl
     private string? _text;
     private JsonElement? _stateValue;
     private JsonElement? _topologyValue;
+    private GraphSnapshot? _particleGraph;
     private bool _canRemoveTopologyDraft;
     private bool _statusIsTopologyError;
     private Dictionary<string, GpuPosition>? _defaultPositions;
@@ -65,6 +66,7 @@ public sealed partial class GpuWorkspaceViewModel : ObservableObject, IDisposabl
         State = GpuKernelGroups.WithPins(GpuParticleEditorService.ReadState(graph.GetNode(container)), graph.GetNode(container).ChildGraph);
         _stateValue = StateValue(graph.GetNode(container));
         _topologyValue = TopologyValue(graph.GetNode(container));
+        _particleGraph = ParticleGraph;
         _canRemoveTopologyDraft = CanRemoveTopologyDraft;
         graph.History.StateChanged += OnHistoryChanged;
         graph.PropertyChanged += OnGraphChanged;
@@ -104,12 +106,15 @@ public sealed partial class GpuWorkspaceViewModel : ObservableObject, IDisposabl
         var canRemove = CanRemoveTopologyDraft;
         var canRemoveChanged = canRemove != _canRemoveTopologyDraft;
         _canRemoveTopologyDraft = canRemove;
-        if (Same(_stateValue, value))
+        // #360: an edit inside a Graph Group of a kernel changes the pins and names on its card.
+        var groupsChanged = !ReferenceEquals(_particleGraph, node.ChildGraph) && GpuGroupCards.HasAny(State.Program);
+        _particleGraph = node.ChildGraph;
+        if (Same(_stateValue, value) && !groupsChanged)
         {
             if (topologyChanged || canRemoveChanged) Refreshed?.Invoke(this, EventArgs.Empty);
             return;
         }
-        var layoutOnly = !topologyChanged && !canRemoveChanged && SameProperty(_stateValue, value, "program") &&
+        var layoutOnly = !groupsChanged && !topologyChanged && !canRemoveChanged && SameProperty(_stateValue, value, "program") &&
             SameProperty(_stateValue, value, "drafts") && SameProperty(_stateValue, value, "resourceAssetPaths") &&
             SameProperty(_stateValue, value, "rendererSettings") &&
             SameOptionalProperty(_stateValue, value, "fluid2D") &&
@@ -366,7 +371,8 @@ public sealed partial class GpuWorkspaceViewModel : ObservableObject, IDisposabl
     public GpuPosition GetPosition(GpuNode node)
     {
         if (Kernel is not { } kernel) throw new InvalidOperationException("Open a kernel.");
-        var key = GpuParticleEditorService.Key(kernel.Id, node.Id);
+        var id = node.Op == GpuOp.GroupOutput && kernel.Nodes.Any(card => card.Id == node.Inputs[0]) ? node.Inputs[0] : node.Id; // a pin is where its card is
+        var key = GpuParticleEditorService.Key(kernel.Id, id);
         if (State.Positions.TryGetValue(key, out var saved)) return saved;
         return (_defaultPositions ??= GpuGraphLayout.CreatePositions(kernel))[key];
     }

@@ -216,7 +216,7 @@ public partial class GpuWorkspaceView
         var nodesById = k.Nodes.ToDictionary(n => n.Id);
         foreach (var write in k.Writes)
         {
-            if (_nodeVisuals.TryGetValue(write.Value, out var source))
+            if (SourceVisual(write.Value) is { } source)
             {
                 var curve = new GpuConnectionCurve
                 {

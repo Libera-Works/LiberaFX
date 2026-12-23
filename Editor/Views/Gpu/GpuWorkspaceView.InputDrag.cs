@@ -103,7 +103,7 @@ public partial class GpuWorkspaceView
         var distance = PortSnapFeedback.AcquireRadius;
         foreach (var id in drag.Sources)
         {
-            if (!_nodeVisuals.TryGetValue(id, out var visual)) continue;
+            if (SourceVisual(id) is not { } visual) continue;
             var pin = visual.Output;
             if (!pin.IsEffectivelyVisible || pin.TranslatePoint(new Point(pin.Bounds.Width / 2, pin.Bounds.Height / 2), root) is not { } center) continue;
             var next = ((Vector)(center - pointer)).Length;

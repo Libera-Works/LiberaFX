@@ -80,13 +80,15 @@ public sealed class GpuParticleMcpTools
             "fluid-settings", "fluid-renderer", "fluid-output", "field-add", "field-update", "field-remove",
             "fluid-force-add", "fluid-force-update", "fluid-force-remove", "fluid-consumer-bind", "fluid-consumer-remove",
             "fluid3d-settings", "resource-plan", "resource-plan-reset", "attribute-add", "attribute-rename", "attribute-remove",
-            "constraints", "constraints-remove" },
+            "constraints", "constraints-remove", "group-add" },
         billboardMaterials = new[] { "builtin:default-sprite-alpha" },
         builtinTextures = new[] { "builtin:white" },
         editSchema = new
         {
             action = "required string", kernelId = "kernel ID for node/text/write actions",
             node = "{id,op (full name as in operations, e.g. libera.nodes.gpu/Add),type,inputs:string[],value:number[],attribute?,uniform?,componentIndex?}",
+            groupAsset = "group-add (#360): the id of a group of the library that can be used in gpuSpawn or gpuUpdate (libera_graph_list_modules); without it the group is empty. nodeId = the id of the new card. " +
+                "The group is a Graph Group node in the GPU Particle's graph (the card's attribute): open it there to edit it. Its output pins are the kernel nodes '<card>.<pin>' (op GroupOutput); wire from those, and into the card by input index (groupPins). remove takes the card and its group away.",
             nodeId = "node / write / flow ID", sourceId = "connection source node ID", input = "zero-based input / flow index",
             position = "{x,y}", write = "{id,attribute,value}", text = "DSL, or version-1 resource plan JSON for resource-plan",
             flow = "{id,kind,kernel?,resource?}", capacity = "uint", seed = "uint below 2^24: the system Seed (#213; particle Seeds and random values match a CPU Particle of the same Seed)",
@@ -218,9 +220,9 @@ public sealed class GpuParticleMcpTools
         await OnUi(() =>
         {
             var node = activeGraph.Graph.GetNode(Guid.Parse(nodeId));
-            var state = GpuParticleEditorService.ReadState(node);
+            var state = GpuKernelGroups.WithPins(GpuParticleEditorService.ReadState(node), node.ChildGraph);
             var draft = ParticleTopology.Read(node.Parameters);
-            return Json(new { nodeId, state, diagnostics = GpuParticleEditorService.Diagnostics(state),
+            return Json(new { nodeId, state, diagnostics = GpuParticleEditorService.Diagnostics(state, node.ChildGraph),
                 trailChainDraft = draft, warning = draft is null ? null : ParticleTopology.UnsupportedMessage });
         });
 
@@ -238,7 +240,7 @@ public sealed class GpuParticleMcpTools
             if (requireValid) ParticleTopology.RejectUnsupported(activeGraph.Graph.GetNode(Guid.Parse(nodeId)).Parameters);
             var state = GpuParticleEditorService.Apply(activeGraph.Graph, Guid.Parse(nodeId), edits, requireValid);
             var draft = ParticleTopology.Read(activeGraph.Graph.GetNode(Guid.Parse(nodeId)).Parameters);
-            return Json(new { nodeId, diagnostics = GpuParticleEditorService.Diagnostics(state),
+            return Json(new { nodeId, diagnostics = GpuParticleEditorService.Diagnostics(state, activeGraph.Graph.GetNode(Guid.Parse(nodeId)).ChildGraph),
                 warning = draft is null ? null : ParticleTopology.UnsupportedMessage, runtimeExecuted = false });
         });
 
@@ -252,8 +254,9 @@ public sealed class GpuParticleMcpTools
             var node = activeGraph.Graph.GetNode(Guid.Parse(nodeId));
             ParticleTopology.RejectUnsupported(node.Parameters);
             var state = GpuParticleEditorService.ReadState(node);
-            var errors = GpuParticleEditorService.Diagnostics(state);
+            var errors = GpuParticleEditorService.Diagnostics(state, node.ChildGraph);
             if (errors.Count != 0) return Json(new { nodeId, success = false, diagnostics = errors, runtimeExecuted = false });
+            state = GpuKernelGroups.Expand(state, node.ChildGraph);
             if (format is not ("json" or "packets")) throw new ArgumentException("Format must be json or packets.");
             if (state.Fluid3D is not null)
             {

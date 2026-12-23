@@ -253,5 +253,13 @@
   "Gpu.DecomposeOutput.rotation": "Rotation（度）",
   "Gpu.DecomposeOutput.quaternion": "Rotation（Quaternion XYZW）",
   "Gpu.DecomposeOutput.scale": "Scale（拡大縮小）",
-  "Gpu.DecomposeOutput.valid": "Valid（有効）"
+  "Gpu.DecomposeOutput.valid": "Valid（有効）",
+  "Gpu.OpDesc.Group": "Graph Group です。中のノードがこのカーネルで実行されます。ダブルクリックで開きます。",
+  "Gpu.GroupText": "このカーネルには Graph Group があるので、グラフで編集します。テキストには実行されるノードが表示されます。",
+  "Gpu.Group.Help": "この Graph Group のノードは、このカーネルの中で実行されます。設定は使う場所ごとに持ちます。",
+  "Gpu.Group.Open": "Group を開く",
+  "Gpu.Group.Settings": "この使用場所の設定",
+  "Gpu.Group.Gone": "このカードの Graph Group はもうありません。カードを削除してください。",
+  "Gpu.Group.PinGone": "（ピンなし）",
+  "Gpu.Group.PinGoneHelp": "Group にこのピンはもうありません。ワイヤーを外してください。"
 }

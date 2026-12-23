@@ -2418,7 +2418,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min `min`: `Float`, Max `max`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Seed (integer 0..4294967295) `seed` (`float`): `0`
   - Sample Index (integer 0..4294967295) `sampleIndex` (`float`): `0`
@@ -2433,7 +2433,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **Outputs:** Point `value`: `FloatX3`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Seed (integer 0..4294967295) `seed` (`float`): `0`
   - Sample Index (integer 0..4294967295) `sampleIndex` (`float`): `0`
@@ -2461,7 +2461,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **Outputs:** Unit Direction `value`: `FloatX3`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Seed (integer 0..4294967295) `seed` (`float`): `0`
   - Sample Index (integer 0..4294967295) `sampleIndex` (`float`): `0`
@@ -2474,7 +2474,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min XYZ `min`: `FloatX3`, Max XYZ `max`: `FloatX3`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **Outputs:** Vector `value`: `FloatX3`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Seed (integer 0..4294967295) `seed` (`float`): `0`
   - Sample Index (integer 0..4294967295) `sampleIndex` (`float`): `0`
@@ -2492,7 +2492,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Time `time`: `Float`
 - **Outputs:** Implicit definition port: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Table `lut` (`string`): `""`
   - Table samples (0 = effect setting) `lutSamples` (`int`): `0`
@@ -3227,7 +3227,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Age `value`: `Float`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU kernel
 
 <span id="node-cpuparticlearrive"></span>
 #### Arrive
@@ -3249,7 +3249,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, RestScale `restScale`: `Float`, Tension `tension`: `Float`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU kernel
 
 <span id="node-cpuparticleattributesoutput"></span>
 #### Particle Stage Output

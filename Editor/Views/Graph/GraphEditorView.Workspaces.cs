@@ -153,6 +153,18 @@ public partial class GraphEditorView
         document.ActivateEditingWorkspace();
     }
 
+    /// <summary>#360: a Graph Group of a kernel is a node of the GPU Particle's graph.</summary>
+    internal void OpenKernelGroup(GraphWorkspaceViewModel source, Guid nodeId, Guid groupId)
+    {
+        if (_specializedDocument is not { } document || !ReferenceEquals(source.Document, document)) return;
+        var path = source.GraphPath.ToArray();
+        CloseSpecializedWorkspace();
+        document.NavigateToNode(path, nodeId, frameSelection: false);
+        if (document.Nodes.FirstOrDefault(node => node.Id == nodeId) is not { } owner || !document.EnterGraph(owner)) return;
+        if (document.Nodes.FirstOrDefault(node => node.Id == groupId) is { } group) document.EnterGraph(group);
+        document.ActivateEditingWorkspace();
+    }
+
     // A particle's Topology Graph: an ordinary graph level inside the particle (hidden container).
     internal void OpenTopologyWorkspace(object? sender, Guid nodeId)
     {

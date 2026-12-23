@@ -286,20 +286,22 @@ public partial class GpuWorkspaceView : UserControl
             .Where(op => pendingSourceId is null || op.MaxInputs > 0)
             .Select(op => (Label: GpuNodeCards.Name(op.Op) ?? op.DisplayName,
                 SearchKey: GpuOperatorNames.IsFromPack(op.Op) ? op.FullName : $"{op.Op} {GpuNodeCards.SearchTerms(op.Op)}".TrimEnd(),
-                Descriptor: (GpuOperationDescriptor?)op, Uniform: (string?)null, UniformType: GpuType.Float))
+                Descriptor: (GpuOperationDescriptor?)op, Uniform: (string?)null, UniformType: GpuType.Float, Group: (Guid?)null))
             .ToList();
+        entries.Add((OperationDisplayName(GpuOp.Group), "Graph Group", null, null, GpuType.Float, Guid.Empty));
+        entries.AddRange(vm.LibraryGroups.Select(group => (group.Name, group.SearchTerms, (GpuOperationDescriptor?)null, (string?)null, GpuType.Float, (Guid?)group.Id)));
         if (pendingSourceId is null)
         {
-            entries.Add(("Emitter Position", "emitterPosition", null, "emitterPosition", GpuType.Float3));
-            entries.Add(("Emitter Delta Position", "emitterDeltaPosition", null, "emitterDeltaPosition", GpuType.Float3));
-            entries.Add(("Emitter Matrix", "emitterMatrix", null, "emitterMatrix", GpuType.Matrix));
-            entries.Add(("Delta Matrix", "emitterDeltaMatrix", null, "emitterDeltaMatrix", GpuType.Matrix));
-            entries.Add(("Delta Time", "deltaTime", null, "deltaTime", GpuType.Float));
-            entries.Add(("Time", "time", null, "time", GpuType.Float));
+            entries.Add(("Emitter Position", "emitterPosition", null, "emitterPosition", GpuType.Float3, null));
+            entries.Add(("Emitter Delta Position", "emitterDeltaPosition", null, "emitterDeltaPosition", GpuType.Float3, null));
+            entries.Add(("Emitter Matrix", "emitterMatrix", null, "emitterMatrix", GpuType.Matrix, null));
+            entries.Add(("Delta Matrix", "emitterDeltaMatrix", null, "emitterDeltaMatrix", GpuType.Matrix, null));
+            entries.Add(("Delta Time", "deltaTime", null, "deltaTime", GpuType.Float, null));
+            entries.Add(("Time", "time", null, "time", GpuType.Float, null));
             foreach (var (_, key) in GpuFinishUniforms.Ports)
-                entries.Add((LocalizationService.Shared.Get("Gpu.Uniform." + key), key, null, key, GpuType.Float));
-            entries.Add(("Particle ID", "particleId", null, "particleId", GpuType.Float));
-            entries.Add(("Spawn Index", "spawnIndex", null, "spawnIndex", GpuType.Float));
+                entries.Add((LocalizationService.Shared.Get("Gpu.Uniform." + key), key, null, key, GpuType.Float, null));
+            entries.Add(("Particle ID", "particleId", null, "particleId", GpuType.Float, null));
+            entries.Add(("Spawn Index", "spawnIndex", null, "spawnIndex", GpuType.Float, null));
         }
         var items = entries.ToArray();
         var search = new TextBox { PlaceholderText = pendingSourceId is null ? "Search GPU node…" : "Search & connect…" };
@@ -335,7 +337,14 @@ public partial class GpuWorkspaceView : UserControl
                 popup.IsOpen = false;
                 Run(() =>
                 {
-                    if (entry.Descriptor is { } descriptor)
+                    if (entry.Group is { } group)
+                    {
+                        var card = vm.AddGroup(group == Guid.Empty ? null : group, new(position.X, position.Y));
+                        if (pendingSourceId is not null && vm.CompatibleInputs(pendingSourceId).Where(pin => pin.Node == card).Select(pin => pin.Input).DefaultIfEmpty(-1).Min() is var pin and >= 0)
+                            vm.Edit(new() { Action = "connect", KernelId = kernel.Id, NodeId = card, SourceId = pendingSourceId, Input = pin });
+                        SelectVisualNode(card);
+                    }
+                    else if (entry.Descriptor is { } descriptor)
                     {
                         var inferredType = InferNodeTypeForConnection(descriptor, pendingSourceType);
                         var created = vm.Add(descriptor.Op, inferredType, new(position.X, position.Y));

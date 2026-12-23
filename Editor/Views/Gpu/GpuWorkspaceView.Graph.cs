@@ -49,13 +49,13 @@ public partial class GpuWorkspaceView : UserControl
     private void BuildGraph()
     {
         var vm = Workspace!; var k = vm.Kernel!;
-        var visibleNodes = k.Nodes.Where(n => !IsStageInputNode(n)).ToArray();
+        var visibleNodes = k.Nodes.Where(GpuGraphLayout.IsDrawn).ToArray();
         if (_visualKernelId != k.Id) _selectedNodes.Clear();
         _selectedNodes.IntersectWith(visibleNodes.Select(n => n.Id));
         if (_selection is not null && !_selectedNodes.Contains(_selection)) _selection = _selectedNodes.LastOrDefault();
         var sameTopology = _visualKernelId == k.Id && _visualPackRevision == vm.PackRevision && _nodeVisuals.Count == visibleNodes.Length &&
             visibleNodes.All(n => _nodeVisuals.TryGetValue(n.Id, out var visual) &&
-                visual.Model.Op == n.Op && visual.Model.Inputs.SequenceEqual(n.Inputs));
+                visual.Model.Op == n.Op && visual.Model.Inputs.SequenceEqual(n.Inputs)) && SameGroupPins(k, visibleNodes);
         if (!sameTopology)
         {
             FinishDrag(commit: false);
@@ -65,6 +65,7 @@ public partial class GpuWorkspaceView : UserControl
             NodeCanvas.Children.Add(_grid);
             _viewport.SetGrid(_grid);
             _nodeVisuals.Clear();
+            _groupOutputs.Clear();
             _wireVisuals.Clear();
             _visualKernelId = k.Id;
             _visualPackRevision = vm.PackRevision;
@@ -103,7 +104,7 @@ public partial class GpuWorkspaceView : UserControl
                 outputRow.Children.Add(outputLabel);
                 Grid.SetColumn(output, 1);
                 outputRow.Children.Add(output);
-                outputRow.IsVisible = !GpuVariables.HasNoOutput(n.Op);
+                outputRow.IsVisible = !GpuVariables.HasNoOutput(n.Op) && n.Op != GpuOp.Group;
 
                 var destinationLabel = PortLabel();
                 destinationLabel.IsVisible = false;
@@ -182,6 +183,14 @@ public partial class GpuWorkspaceView : UserControl
                 portsGrid.Children.Add(inputsPanel);
                 Grid.SetColumn(outputRow, 2);
                 portsGrid.Children.Add(outputRow);
+                var groupOutputs = n.Op == GpuOp.Group ? GroupOutputRows(k, n) : [];
+                if (groupOutputs.Count > 0)
+                {
+                    var rows = new StackPanel { Spacing = 4 };
+                    rows.Children.AddRange(groupOutputs.Select(item => item.Row));
+                    Grid.SetColumn(rows, 2);
+                    portsGrid.Children.Add(rows);
+                }
                 panel.Children.Add(portsGrid);
                 if (GpuOperationRegistry.Find(n.Op) is { Grows: true } growing) panel.Children.Add(InputCountButtons(vm, k, n, growing));
 
@@ -280,6 +289,13 @@ public partial class GpuWorkspaceView : UserControl
                 { CanvasOrigin = _viewport.Origin, Footer = footer };
                 border.RenderTransform = visual.Translation;
                 _nodeVisuals.Add(n.Id, visual);
+                foreach (var (pin, _, dot, label) in groupOutputs)
+                {
+                    var part = new NodeVisual(pin, border, title, dot, [], label, destinationLabel, []) { Card = visual };
+                    _groupOutputs.Add(pin.Id, part);
+                    AttachOutput(part);
+                }
+                if (n.Op == GpuOp.Group) border.DoubleTapped += (_, e) => { if (!IsInteractiveSource(e.Source as Visual, border)) OpenGroup(n.Id); };
                 border.PointerPressed += (_, e) => BeginDrag(visual, e);
                 border.PointerMoved += (_, e) => MoveDrag(visual, e);
                 border.PointerReleased += (_, e) => ReleaseDrag(visual, e);
@@ -287,21 +303,7 @@ public partial class GpuWorkspaceView : UserControl
                 {
                     if (_drag?.Visual == visual) FinishDrag(commit: true);
                 };
-                output.AddHandler(InputElement.PointerPressedEvent, (_, e) => BeginConnectionDrag(visual, e),
-                    RoutingStrategies.Tunnel);
-                output.AddHandler(InputElement.PointerMovedEvent, (_, e) =>
-                {
-                    if (_connectionDrag is not { } connection || connection.Source != visual || connection.Pointer != e.Pointer) return;
-                    connection.Latest = e.GetPosition(NodeCanvas);
-                    ScheduleFrame();
-                    e.Handled = true;
-                }, RoutingStrategies.Tunnel);
-                output.AddHandler(InputElement.PointerReleasedEvent, (_, e) => ReleaseConnectionDrag(visual, e),
-                    RoutingStrategies.Tunnel);
-                output.PointerCaptureLost += (_, _) =>
-                {
-                    if (_connectionDrag?.Source == visual) CancelConnectionDrag();
-                };
+                AttachOutput(visual);
                 for (var i = 0; i < inputs.Length; i++) AddInputDragHandlers(visual, i);
                 border.PointerEntered += (_, _) => { visual.IsHovered = true; UpdateSelectionStyles(); };
                 border.PointerExited += (_, _) => { visual.IsHovered = false; UpdateSelectionStyles(); };
@@ -310,14 +312,14 @@ public partial class GpuWorkspaceView : UserControl
             }
             foreach (var n in visibleNodes)
                 for (var input = 0; input < n.Inputs.Count; input++)
-                    if (_nodeVisuals.TryGetValue(n.Inputs[input], out var source))
+                    if (SourceVisual(n.Inputs[input]) is { } source)
                     {
                         var target = _nodeVisuals[n.Id];
                         var curve = new GpuConnectionCurve { Width = NodeCanvas.Width, Height = NodeCanvas.Height,
                             StrokeThickness = 2, IsHitTestVisible = false };
                         var wire = new WireVisual(source, target, input, curve);
                         _wireVisuals.Add(wire);
-                        source.Wires.Add(wire);
+                        (source.Card ?? source).Wires.Add(wire);
                         target.Wires.Add(wire);
                         NodeCanvas.Children.Insert(1, curve);
                     }
@@ -331,6 +333,7 @@ public partial class GpuWorkspaceView : UserControl
             var visual = _nodeVisuals[n.Id];
             visual.Model = n;
             visual.Title.Text = NodeDisplayName(n);
+            if (n.Op == GpuOp.Group) { RefreshGroupCard(vm, visual); continue; }
             if (n.Op == GpuOp.Variable) visual.Footer!.Text = VariableSummary(k, n);
             var targets = destinations[n.Id].Select(wire =>
             {
@@ -369,6 +372,24 @@ public partial class GpuWorkspaceView : UserControl
         UpdateStageOutputAnchors();
         Dispatcher.UIThread.Post(_viewport.Initialize);
         ScheduleFrame();
+    }
+    private void AttachOutput(NodeVisual visual)
+    {
+        visual.Output.AddHandler(InputElement.PointerPressedEvent, (_, e) => BeginConnectionDrag(visual, e),
+            RoutingStrategies.Tunnel);
+        visual.Output.AddHandler(InputElement.PointerMovedEvent, (_, e) =>
+        {
+            if (_connectionDrag is not { } connection || connection.Source != visual || connection.Pointer != e.Pointer) return;
+            connection.Latest = e.GetPosition(NodeCanvas);
+            ScheduleFrame();
+            e.Handled = true;
+        }, RoutingStrategies.Tunnel);
+        visual.Output.AddHandler(InputElement.PointerReleasedEvent, (_, e) => ReleaseConnectionDrag(visual, e),
+            RoutingStrategies.Tunnel);
+        visual.Output.PointerCaptureLost += (_, _) =>
+        {
+            if (_connectionDrag?.Source == visual) CancelConnectionDrag();
+        };
     }
     /// <summary>#359: a Select whose chooser is a Bool names its first inputs False and True.</summary>
     private static bool ChoosesByBool(KernelGraph kernel, GpuNode node) => node.Op == GpuOp.Choose &&
@@ -460,8 +481,9 @@ public partial class GpuWorkspaceView : UserControl
     private static string UniformDisplayName(string? id) => id is null
         ? "?"
         : LocalizationService.Shared.Get("Gpu.Uniform." + id);
-    private static string NodeDisplayName(GpuNode node)
+    private string NodeDisplayName(GpuNode node)
     {
+        if (GpuGroupCards.Is(node.Op)) return GroupDisplayName(node);
         var operation = node.Op switch
         {
             GpuOp.ReadAttribute => LocalizationService.Shared.GetNodeLabel("Gpu.ReadAttribute", "Read Attribute") + " · " +
@@ -649,6 +671,8 @@ public partial class GpuWorkspaceView : UserControl
                 visual.InputAnchors[i] = visual.Inputs[i].TranslatePoint(
                     new Point(visual.Inputs[i].Bounds.Width / 2, visual.Inputs[i].Bounds.Height / 2), visual.Border) ?? new(0, 70 + i * 27);
         }
+        foreach (var pin in _groupOutputs.Values)
+            pin.OutputAnchor = pin.Output.TranslatePoint(new Point(pin.Output.Bounds.Width / 2, pin.Output.Bounds.Height / 2), pin.Border) ?? new(230, 45);
         UpdateWireGeometry(_wireVisuals);
         UpdateStageOutputAnchors();
     }
@@ -709,7 +733,7 @@ public partial class GpuWorkspaceView : UserControl
         }
         FinishDrag(commit: false);
         CancelConnectionDrag();
-        SelectVisualNode(source.Model.Id);
+        SelectVisualNode((source.Card ?? source).Model.Id);
         _wireSource = null;
         var preview = new GpuConnectionCurve
         {

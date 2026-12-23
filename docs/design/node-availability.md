@@ -29,7 +29,7 @@ Code: `Editor/Models/Graph/NodePlaces.cs` (format), `Editor/Models/Graph/NodeAva
 | `emission` | A particle's Emission graph |
 | `particle` | A CPU/GPU Particle's, Fluid's or Direct Draw's own level: stages, renderers, Input Material/Model, Emission, Ribbon, Topology Graph, Constraint graph |
 | `cpuSpawn`, `cpuUpdate` | A CPU particle's Spawn stage and its Update stage (#360) |
-| `gpuSpawn`, `gpuUpdate` | A GPU particle's Spawn and Update kernel. Reserved: GPU kernels use the GPU operation palette, no node definition is usable there yet |
+| `gpuSpawn`, `gpuUpdate` | A GPU particle's Spawn and Update kernel. The kernel itself uses the GPU operation palette; the places are for the Graph Groups in it (#360, [graph-group-inputs.md](graph-group-inputs.md)) |
 | `cpuRender` | A CPU Render Graph: CPU particle renderers, Direct Draw, Ribbon renderer |
 | `gpuRender` | A GPU Render Graph (GPU Sprite/Model/Metaball renderers) |
 | `customTopology` | A Custom Topology's per-point rule graph |
@@ -61,6 +61,7 @@ Procedural Texture or Material `proceduralTexture` or `proceduralMaterial`. Any 
   treats it as usable.
 - Keys are place ids, the groups `default` and `all`, or `cpuStage` and `gpuStage` for both stages of a particle. `all` and `default`
   apply first, then the stages, then single places. Places not listed are unusable.
+- `gpuSpawn` and `gpuUpdate` follow `gpuRender` when the entry names neither them nor `gpuStage` or `all`: one table translates both (#360).
 - **No `places` field = the default group**: `effect`, `spawnable`, `emission`, `cpuStage`, `cpuRender`,
   `customTopology`, `pointAttributes`. Most math and utility nodes need no field. The GPU Render Graph, the particle
   level, the World layers and GPU kernels are opt-in, because each needs a translation or has its own contract.

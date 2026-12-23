@@ -20,7 +20,7 @@ public static class GpuNodeCards
     };
 
     /// <summary>Whether the node list has it. Not Select: Choose is the Select an author places, and takes a condition too. Spawn has no variables.</summary>
-    public static bool IsListed(GpuOp op, KernelStage? stage = null) => op != GpuOp.Select && !(stage == KernelStage.Spawn && GpuVariables.Is(op));
+    public static bool IsListed(GpuOp op, KernelStage? stage = null) => op is not (GpuOp.Select or GpuOp.Group or GpuOp.GroupOutput) && !(stage == KernelStage.Spawn && GpuVariables.Is(op));
 
     public static string? Name(GpuOp op) => Node(op) is { } node ? LocalizationService.Shared.GetNodeLabel(node.DisplayNameKey, node.Name) : null;
 

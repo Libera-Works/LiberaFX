@@ -1,12 +1,20 @@
 using System.Runtime.InteropServices;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.LogicalTree;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
+using LiberaFx.Services.Settings;
 using LiberaFx.Tests;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.Views.Gpu;
 using static ValueLogicTests;
 
 /// <summary>
@@ -27,6 +35,7 @@ internal static class GpuKernelGroupTests
         VerifyEveryNode();
         VerifyProgram();
         VerifyMistakes();
+        VerifyEditor(null);
         Console.WriteLine("Graph Groups in kernels: the CPU's values, every node, stable programs and mistakes passed.");
     }
 
@@ -259,6 +268,126 @@ internal static class GpuKernelGroupTests
         var particle = Particle(item, true);
         Fails("A group that is gone", "that is gone", particle with { ChildGraph = GpuKernelGroups.WithoutGroups(particle) });
         Fails("A node without a translation", "Random", Particle(One("RandomInt", null), false));
+    }
+
+    /// <summary>--kernel-groups &lt;directory&gt;: the card in a kernel, in English and Japanese.</summary>
+    public static void Capture(string directory)
+    {
+        System.IO.Directory.CreateDirectory(directory);
+        var text = LocalizationService.Shared;
+        var (language, nodes) = (text.SelectedLanguage, text.SelectedNodeLanguage);
+        try
+        {
+            foreach (var id in new[] { "en", "ja" })
+            {
+                text.SelectedLanguage = text.SelectedNodeLanguage = text.Languages.Single(item => item.Id == id);
+                VerifyEditor(System.IO.Path.Combine(directory, $"kernel-group-{id}.png"));
+            }
+        }
+        finally { (text.SelectedNodeLanguage, text.SelectedLanguage) = (nodes, language); }
+    }
+
+    private static void VerifyEditor(string? picture)
+    {
+        var history = new UndoRedoManager();
+        var graph = new GraphWorkspaceViewModel(history);
+        var particle = GpuParticleEditorService.Create(graph).Id;
+        GraphNodeSnapshot Particle() => graph.Document.CreateSnapshot().Nodes.Single(node => node.Id == particle);
+        KernelGraph Kernel(string id = "update") => GpuParticleEditorService.ReadProgram(Particle()).Kernels.Single(kernel => kernel.Id == id);
+        GraphNodeSnapshot[] Groups() => [.. Particle().ChildGraph!.Nodes.Where(node => node.Kind == GraphNodeKind.GraphGroup)];
+        var view = new GpuWorkspaceView();
+        var inspector = view.FindControl<ScrollViewer>("GpuInspectorHost")!;
+        var layout = new Grid { ColumnDefinitions = new ColumnDefinitions("*,420") };
+        layout.Children.Add(view);
+        Grid.SetColumn(inspector, 1);
+        layout.Children.Add(inspector);
+        var window = new Window { Width = 1500, Height = 900, Content = layout, ShowActivated = false };
+        window.Show();
+        try
+        {
+            view.Open(graph, particle);
+            Dispatcher.UIThread.RunJobs();
+            var workspace = view.Workspace!;
+            workspace.EnterKernel("update");
+            Require(!workspace.IsTextReadOnly && workspace.Palette.All(item => !GpuGroupCards.Is(item.Op)), "The two operators of a group are not nodes to add.");
+            var before = graph.CreateSnapshot();
+            var card = workspace.AddGroup(null, new(700, 60));
+            var group = Groups().Single().Id;
+            history.Undo();
+            Require(GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()), "One undo takes the card and its group back.");
+            history.Redo();
+
+            // Inside, the group is an ordinary graph; its pins are on the card.
+            var inside = graph.Document.WorkspaceAtPath([particle, group]);
+            Require(inside.CurrentPlace == NodePlace.GpuUpdate && !inside.CanCreateNode(Kind("OnStart"), out _) && inside.CanCreateNode(Kind("RandomFloat"), out _), "Inside is a graph of an Update kernel.");
+            var (input, sine, output) = (inside.CreateNode(Kind("GroupInputFloat"), 40, 60), inside.CreateNode(Kind("Sin"), 340, 60), inside.CreateNode(Kind("GroupOutputFloat"), 640, 60));
+            Require(inside.TryConnectNodes(input, sine, out var error, "a") && inside.TryConnectNodes(sine, output, out error, null, "value"), "Sine is wired: " + error);
+            inside.RenameNode(input, "Phase");
+            inside.RenameNode(output, "Height");
+            Dispatcher.UIThread.RunJobs();
+            workspace = view.Workspace!;
+            GpuNode Card() => workspace.Kernel!.Nodes.Single(node => node.Id == card);
+            var pin = workspace.Kernel!.Nodes.Single(node => node.Op == GpuOp.GroupOutput && node.Inputs[0] == card);
+            Require(Card().GroupPins!.SequenceEqual([GroupBoundarySchema.InputPortId(input.Id)]) && pin.Attribute == GroupBoundarySchema.OutputPortId(output.Id), "The card has the pins of the group.");
+            var labels = view.FindControl<Canvas>("NodeCanvas")!.GetLogicalDescendants().OfType<TextBlock>().Select(item => item.Text).ToArray();
+            Require(labels.Contains("Phase") && labels.Contains("Height"), "And shows their names: " + string.Join(", ", labels));
+            var age = workspace.Add(GpuOp.ReadAttribute, GpuType.Float).Id;
+            workspace.Edit(new GpuEdit { Action = "update", KernelId = "update", Node = workspace.Kernel!.Nodes.Single(node => node.Id == age) with { Attribute = "Age" } });
+            var vector = workspace.Add(GpuOp.ReadAttribute, GpuType.Float3).Id;
+            Require(workspace.CompatibleInputs(age).Contains((card, 0)) && !workspace.CompatibleInputs(vector).Contains((card, 0)), "A Float pin takes a Float.");
+            Require(!workspace.CompatibleInputs(card).Any(), "Wires start at the output pins.");
+            workspace.Edit(new GpuEdit { Action = "connect", KernelId = "update", NodeId = card, SourceId = age, Input = 0 },
+                new GpuEdit { Action = "write", KernelId = "update", Write = new("group_write", "Rotation", pin.Id) });
+            Require(workspace.Diagnostics.Count == 0, "The kernel is valid: " + string.Join("; ", workspace.Diagnostics.Select(item => item.Message)));
+            Require(!workspace.CompatibleInputs(pin.Id).Contains((card, 0)), "A group does not read itself.");
+            Require(workspace.IsTextReadOnly && workspace.Text.Contains("sin(", StringComparison.Ordinal) && !workspace.Text.Contains("roup", StringComparison.Ordinal), "The text shows what runs: " + workspace.Text);
+            var program = Kernel();
+            workspace.Edit(new GpuEdit { Action = "text", KernelId = "update", Text = "@Rotation = 1.0;" });
+            Require(workspace.Diagnostics.Any(item => item.Code == "GroupText") && Kernel().Nodes.Count == program.Nodes.Count, "Text is not applied to a kernel with a group.");
+            workspace.Edit(new GpuEdit { Action = "discard-draft", KernelId = "update" });
+            _ = SpawnableGroupPackage.Compile(graph.CreateSnapshot());
+
+            typeof(GpuWorkspaceView).GetMethod("SelectVisualNode", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(view, [card, false]);
+            for (var turn = 0; turn < 20; turn++) { Dispatcher.UIThread.RunJobs(); if (picture is not null) Thread.Sleep(20); }
+            Require(inspector.GetLogicalDescendants().OfType<Button>().Any(item => item.Name == "OpenKernelGroup"), "The Inspector opens the group.");
+            if (picture is not null)
+            {
+                using var bitmap = new RenderTargetBitmap(new PixelSize(1500, 900));
+                bitmap.Render(layout);
+                bitmap.Save(picture, PngBitmapEncoderOptions.Default);
+            }
+
+            // A copy has a group of its own; the wire between the copied cards comes along.
+            var pasted = workspace.PasteNodes(workspace.CopyNodes([card, age]), new(700, 400));
+            var copy = workspace.Kernel!.Nodes.Single(node => pasted.Contains(node.Id) && node.Op == GpuOp.Group);
+            Require(Groups().Length == 2 && copy.Attribute != Card().Attribute && copy.GroupPins![0] != Card().GroupPins![0] && pasted.Contains(copy.Inputs.Single()), "The copy is another group with its wire.");
+            Require(workspace.Diagnostics.Count == 0, "The copy is valid: " + string.Join("; ", workspace.Diagnostics.Select(item => item.Message)));
+            // So has a copied GPU Particle.
+            graph.SelectNode(graph.GetNode(particle));
+            var twin = graph.CreateSnapshot().Nodes.Single(node => node.Id == particle);
+            var ids = new Dictionary<Guid, Guid>();
+            void Collect(GraphNodeSnapshot node) { ids.Add(node.Id, Guid.NewGuid()); foreach (var child in node.ChildGraph?.Nodes ?? []) Collect(child); }
+            Collect(twin);
+            GraphNodeSnapshot Copy(GraphNodeSnapshot node) => node with { Id = ids[node.Id], Parameters = GpuParticleEditorService.RemapReferences(node, ids), ChildGraph = node.ChildGraph is not { } child ? null
+                : child with { Nodes = [.. child.Nodes.Select(Copy)], Connections = [.. child.Connections.Select(edge => edge with { SourceNodeId = ids[edge.SourceNodeId], TargetNodeId = ids[edge.TargetNodeId],
+                    SourcePortId = Mapped(edge.SourcePortId), TargetPortId = Mapped(edge.TargetPortId) })] } };
+            string? Mapped(string? port) => port;
+            Require(Expanded(Copy(twin)).Program.Kernels.Single(kernel => kernel.Id == "update").Nodes.Any(node => node.Op == GpuOp.Sin), "A copied GPU Particle finds its copied groups.");
+
+            // A pin that goes away stays on the card while a wire uses it.
+            inside.DeleteNode(inside.GetNode(input.Id));
+            Dispatcher.UIThread.RunJobs();
+            Require(Card().GroupPins!.Count == 1 && workspace.Diagnostics.Any(item => item.NodeId == card && item.Message.Contains("pin that is gone", StringComparison.Ordinal)), "The lost pin is said at the card.");
+            workspace.Edit(new GpuEdit { Action = "disconnect", KernelId = "update", NodeId = card, Input = 0 });
+            Require(Card().GroupPins!.Count == 0 && workspace.Diagnostics.All(item => item.NodeId != card), "Without the wire it goes.");
+            workspace.Edit(new GpuEdit { Action = "remove", KernelId = "update", NodeId = card });
+            Require(Groups().Length == 1 && workspace.Kernel!.Writes.All(write => write.Value != pin.Id), "The group and its wires go with the card.");
+        }
+        finally
+        {
+            view.CloseWorkspace();
+            window.Close();
+        }
     }
 
     /// <summary>A node, with keys when it is an F-Curve. The table of a curve is the same instruction in the VM and the kernel; here its keys are compared.</summary>

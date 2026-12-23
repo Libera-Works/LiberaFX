@@ -119,6 +119,11 @@ public partial class GpuWorkspaceView : UserControl
             AddWireAndRemoveButtons(vm, n);
             return;
         }
+        if (n.Op == GpuOp.Group)
+        {
+            InspectGroup(vm, n);
+            return;
+        }
         if (GpuVariables.Is(n.Op))
         {
             InspectVariable(vm, vm.Kernel!, n);

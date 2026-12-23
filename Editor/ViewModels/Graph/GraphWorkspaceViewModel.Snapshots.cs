@@ -213,6 +213,7 @@ public sealed partial class GraphWorkspaceViewModel
 
     private void RefreshBreadcrumbs()
     {
+        if (!_inlinePathExists) return; // the graph was removed, and nothing shows this path any more
         RaiseLayerChanged();
         OnPropertyChanged(nameof(IsRootGraph));
         OnPropertyChanged(nameof(IsRootOverview));

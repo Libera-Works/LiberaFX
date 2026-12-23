@@ -2418,7 +2418,7 @@ title: 標準ノード図鑑
 
 - **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min `min`: `Float`, Max `max`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **出力:** Value `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - シード（整数 0..4294967295） `seed` (`float`): `0`
   - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
@@ -2433,7 +2433,7 @@ title: 標準ノード図鑑
 
 - **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **出力:** Point `value`: `FloatX3`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - シード（整数 0..4294967295） `seed` (`float`): `0`
   - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
@@ -2461,7 +2461,7 @@ title: 標準ノード図鑑
 
 - **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **出力:** Unit Direction `value`: `FloatX3`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - シード（整数 0..4294967295） `seed` (`float`): `0`
   - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
@@ -2474,7 +2474,7 @@ title: 標準ノード図鑑
 
 - **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min XYZ `min`: `FloatX3`, Max XYZ `max`: `FloatX3`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **出力:** Vector `value`: `FloatX3`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - シード（整数 0..4294967295） `seed` (`float`): `0`
   - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
@@ -2492,7 +2492,7 @@ title: 標準ノード図鑑
 
 - **入力:** Time `time`: `Float`
 - **出力:** 定義上の既定ピン: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - テーブル `lut` (`string`): `""`
   - テーブルのサンプル数（0 = エフェクトの設定） `lutSamples` (`int`): `0`
@@ -3227,7 +3227,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Age `value`: `Float`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU カーネル
 
 <span id="node-cpuparticlearrive"></span>
 #### Arrive
@@ -3249,7 +3249,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, 回転 `rotation`: `Float`, 向き `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, RestScale（自然長の倍率） `restScale`: `Float`, Tension（張り） `tension`: `Float`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU カーネル
 
 <span id="node-cpuparticleattributesoutput"></span>
 #### パーティクルステージ出力

@@ -1888,9 +1888,9 @@ internal static class Program
             if (args.Length == 2) SelectNodeTests.Capture(args[1]); else SelectNodeTests.Run();
             return;
         }
-        if (args is ["--kernel-groups"])
+        if (args.Length is 1 or 2 && args[0] == "--kernel-groups")
         {
-            GpuKernelGroupTests.Run();
+            if (args.Length == 2) GpuKernelGroupTests.Capture(args[1]); else GpuKernelGroupTests.Run();
             return;
         }
         if (args is ["--group-places"])

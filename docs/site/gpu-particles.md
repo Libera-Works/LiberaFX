@@ -311,6 +311,20 @@ let initializeParticle_variation = lerp(1 - 0, 1 + 0, random(@Seed, 1001u));
 * The texts leave out the CPU modules' curves (**Scale Curve**, **Alpha Curve**): add an FCurve in the kernel graph.
 * **Spawn per Unit Distance** and **Camera Offset** need no GPU text: use the CPU modules in the GPU Particle's Emission graph and in its renderer's Render Graph.
 
+### Graph Groups in kernels {#gpu-graph-groups}
+
+A **Graph Group** in a **Spawn** or **Update** kernel lets you use the nodes of the other graphs there, and reuse a group of your library on CPU and GPU particles.
+
+1. In the kernel graph, open the node search and choose **Graph Group** for an empty group, or a linked group by its name. The search lists the groups that work in this kernel.
+2. Double-click the card to open the group. Add **Group Input** and **Group Output** nodes: they are the pins of the card.
+3. Wire the pins to the nodes of the kernel. A pin takes a number, a vector, a color or a Bool.
+
+Select the card and choose **Settings of this use** to set the values that this use has for itself. A group gives the same values as on a CPU particle, random numbers included, when the particle's **Seed** is the same.
+
+The text of a kernel with a Graph Group shows the nodes that run. You cannot edit it as text.
+
+A group in a kernel cannot have Signals or variables. **Particle Stage Input** gives position, velocity, color, size, rotation, life, age, step delta and ID. Wire any other attribute into a pin of the group.
+
 ### Your own GPU nodes {#own-gpu-nodes}
 
 A project can add nodes of its own to the kernels, as a formula, as C# code or as a shader function: see [Your own nodes](node-packs.md).

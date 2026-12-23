@@ -63,9 +63,22 @@ The places are worked out from the nodes inside, and the author can only narrow 
 ## A: a group in a GPU kernel
 
 A card in the kernel that is expanded first, with the table that already translates nodes for the GPU Render Graph, so there is
-one definition. Still missing in the table: Time, Particle Stage Input, Emitter State Input, Random Float, Random Unit Sphere and
-F-Curve; wires of a kernel must also name an output pin. Only the nodes that a used output needs are expanded, with stable ids made from the card.
-Each use of a group has its own variable memory (D). The text of a kernel with a group can only be read at first, later edited (**recommendation, not confirmed**).
+one definition (`GpuKernelGroups`, `GpuRenderGraph.Kernels.cs`).
+
+- The group is a **node of the GPU Particle's graph**, as a renderer is. Opening it, links to the library, locks and the settings of each
+  use therefore work as everywhere. The card (`Group`, op 86) names that node and the pin of each input. Each output pin is a node of the
+  kernel (`GroupOutput`, op 87) that is drawn on the card, so a wire of a kernel still names one node with one type.
+- Pins are Float, Vector2 to Vector4, Color and Bool. A Float goes into a vector pin, as for a GPU operation.
+- `GpuKernelGroups.Expand` runs before everything else reads a program: the settings of the use, choices that are fixed (F), borders of
+  inner groups and defaults (C), then only the nodes that a used output needs. Ids come from the card and are the same every time.
+  A package never has the two operators; one that is left is an error.
+- `gpuSpawn` and `gpuUpdate` offer the nodes of the GPU Render Graph, without those that read what is drawn, and Particle Age, Particle Stage
+  Input, Random Float / Vector3 / Unit Sphere / In Sphere, F-Curve and the Enum nodes. Random draws the CPU's numbers.
+  Particle Stage Input gives what a GPU particle has too; another pin is an error that says to wire the attribute in from outside.
+- A pin that the group no longer has stays on the card while a wire uses it, and is an error there.
+- The text of a kernel with a group shows the nodes that run, and cannot be edited at first (**recommendation, not confirmed**).
+- Left out: **variables (D)** in such a group, because Set Variable needs a Signal and a kernel has none; Random Int, whose loop has no GPU form;
+  Emitter State Input, whose values the kernel can wire in.
 
 ## Wave
 
@@ -85,4 +98,4 @@ The modules written as kernel text are replaced by groups last, one by one, each
 | 5 | Is the text of a kernel with a group read-only at first? | yes: recommendation, not confirmed |
 | 6 | Are the kernel text modules replaced by groups, last and one by one? | yes (user, 2026-12-23) |
 
-`Tests/GroupInputDefaultTests.cs` (`--group-inputs`) checks C and F, with values from the runtime; `Tests/GroupPlacesTests.cs` (`--group-places`) checks B.
+`Tests/GroupInputDefaultTests.cs` (`--group-inputs`) checks C and F, with values from the runtime; `Tests/GroupPlacesTests.cs` (`--group-places`) checks B; `Tests/GpuKernelGroupTests.cs` (`--kernel-groups`) checks A: the same group in a CPU and a GPU particle gives the same values, and every node that is offered compiles.

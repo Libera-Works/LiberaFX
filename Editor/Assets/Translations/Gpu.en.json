@@ -253,5 +253,13 @@
   "Gpu.DecomposeOutput.rotation": "Rotation (degrees)",
   "Gpu.DecomposeOutput.quaternion": "Rotation (Quaternion XYZW)",
   "Gpu.DecomposeOutput.scale": "Scale",
-  "Gpu.DecomposeOutput.valid": "Valid"
+  "Gpu.DecomposeOutput.valid": "Valid",
+  "Gpu.OpDesc.Group": "A Graph Group: its nodes run in this kernel. Double-click to open it.",
+  "Gpu.GroupText": "This kernel has a Graph Group, so it is edited as a graph. The text shows the nodes that run.",
+  "Gpu.Group.Help": "The nodes of this Graph Group run in this kernel. Each use has settings of its own.",
+  "Gpu.Group.Open": "Open the group",
+  "Gpu.Group.Settings": "Settings of this use",
+  "Gpu.Group.Gone": "The Graph Group of this card is gone. Delete the card.",
+  "Gpu.Group.PinGone": "(pin is gone)",
+  "Gpu.Group.PinGoneHelp": "The group no longer has this pin. Remove the wire."
 }

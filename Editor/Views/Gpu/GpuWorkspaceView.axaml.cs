@@ -81,8 +81,10 @@ public partial class GpuWorkspaceView : UserControl
         public Point OutputAnchor;
         public TextBlock? Footer;
         public readonly Point[] InputAnchors = new Point[inputs.Length];
-        public Point Origin => Position + PreviewOffset;
-        public Point CanvasPosition => Origin + CanvasOrigin;
+        /// <summary>The card this is a pin of (#360, an output of a Graph Group): it has no place of its own.</summary>
+        public NodeVisual? Card;
+        public Point Origin => Card?.Origin ?? Position + PreviewOffset;
+        public Point CanvasPosition => Card?.CanvasPosition ?? Origin + CanvasOrigin;
         public void SyncTransform()
         {
             if (Border.Bounds.Width == 0) return;
@@ -334,6 +336,8 @@ public partial class GpuWorkspaceView : UserControl
                 BuildGraph();
                 _displayedText = vm.Text;
                 KernelText.Text = _displayedText;
+                KernelText.IsReadOnly = GroupTextNote.IsVisible = vm.IsTextReadOnly;
+                ApplyTextButton.IsEnabled = !vm.IsTextReadOnly;
             }
             BuildInspectorContent();
             if (!fluid) BuildWrites();
