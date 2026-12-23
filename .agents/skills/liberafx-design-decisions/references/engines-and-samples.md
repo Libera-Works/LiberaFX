@@ -16,6 +16,7 @@ Engine targets and versions (Unreal latest two, Unity 6.3 LTS + 7.0, Godot 4.8 m
 - Plugin `.lfxp` files are built from `.lfxproj` sources in the repository by a script, never by hand. Unreal assets are saved by the oldest supported Unreal.
 - Sample generators write `.lfxproj`; regenerate (`--write-authoring-samples`), never hand-edit or script-edit project files.
 - Polished showcase effects need professional VFX artists; technical and feature demos are fine to build in-house.
+- **A project checks its target renderers; what one of them cannot draw is grey** (user, 2026-12-23, #391): renderers are checked one by one below their engine; the list and what each can do come from the engine's definition, and an own engine uses the same form; a node is grey when any checked renderer cannot draw it, never hidden, and every node that contains it is grey too; the log is only the second place. Where a quality level, a platform or a fallback changes the renderer, the author checks every renderer that may occur; the editor has no special case for quality. *Why:* the author saw such a gap only in the game, and nobody reads logs. Design: `docs/design/target-renderers.md`.
 
 ## Documentation site
 
