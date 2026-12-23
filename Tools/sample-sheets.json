@@ -30,7 +30,7 @@
       "DirectTornado": { "ground": true }, "DirectVine": {}, "DirectPetals": {},
       "SolarSystem": { "meshes": 100, "from": 3000, "note": "needs engine meshes; made in centimetres, so they are 100 m wide here" }, "BulletHell": { "points": "Bullets", "yaw": 0, "pitch": 0, "note": "needs the game's bullets (rings by the script)" } } },
     { "name": "Point Set", "samples": {
-      "CpuLogoMorph": {}, "CpuTextBurst": { "yaw": 0, "pitch": 0, "times": [0.6, 1.6, 3.2, 4.6] }, "CpuPointSetFireworks": {}, "CpuMeshSurface": {}, "CpuParticlePoints": {}, "CpuPointAttributes": {},
+      "CpuLogoMorph": {}, "CpuTextBurst": { "yaw": 0, "pitch": 0, "times": [0.6, 1.6, 3.2, 4.6] }, "CpuTextReveal": { "yaw": 0, "pitch": 0, "times": [0.2, 0.45, 1.2, 3.6] }, "CpuPointSetFireworks": {}, "CpuMeshSurface": {}, "CpuParticlePoints": {}, "CpuPointAttributes": {},
       "CpuPointSetField": {}, "CpuPointSetFieldTopology": {}, "CpuPointSetTopology": {}, "CpuCurveSweep": {},
       "DirectPointSetRings": { "pitch": 35 }, "DirectRubberBand": { "pitch": 35 }, "CpuConstraintRope": {}, "CpuConstraintCloth": {},
       "CpuConstraintClothOnBall": { "ground": true }, "CpuPointFile": {},

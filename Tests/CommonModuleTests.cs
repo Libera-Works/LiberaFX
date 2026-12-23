@@ -157,6 +157,16 @@ internal static class CommonModuleTests
                 Require(At(1).Any(item => item.Value.Position != At(Steps / 2)[item.Key].Position), "Progress moves the lights.");
             }
 
+            // #138 CpuTextReveal: the word stands after one second, and goes back the way it came (its Progress falls from 3.2 s to 4.2 s).
+            void VerifyReveal()
+            {
+                var frames = Play(ParticleSamples.Create(ParticleSamples.TextRevealName), 252);
+                float Apart(int one, int other) => frames[one].Max(item => Vector3.Distance(item.Value.Position, frames[other][item.Key].Position));
+                Require(frames[60].Count > 500 && Apart(60, 192) < 1e-4f && Apart(30, 60) > .1f, $"The word stands after a second and stays ({frames[60].Count} points).");
+                foreach (var frame in new[] { 6, 15, 30, 45 })
+                    Require(Apart(frame, 252 - frame) < 2e-3f, $"CpuTextReveal, frame {frame}: {Apart(frame, 252 - frame):F4} m from the same Progress on the way back.");
+            }
+
             var free = Play(Effect(false), 40);
             // Initialize Particle: Size .1 × (1 ± .5), not all the same.
             var sizes = free[^1].Values.Select(item => item.Size.X).ToArray();
@@ -184,6 +194,7 @@ internal static class CommonModuleTests
             VerifyOneByOne(.02, .5);
             VerifyOneByOne(.02, 0); // jumps from 0 to 1
             VerifyProgress();
+            VerifyReveal();
             Console.WriteLine($"  Initialize Particle sizes {sizes.Min():F3}-{sizes.Max():F3}, cone max {angles.Max():F1}°, kill radius {farthest:F3} m");
         }
         finally

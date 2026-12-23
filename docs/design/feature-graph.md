@@ -1463,7 +1463,7 @@ Bakes fields, flow maps, SDFs and point sets to files the runtime loads instead 
 
 - Depends on: `point-sets`
 - Used by: nothing
-- Files: `docs/design/text-points.md`, `Converter/Cpu/TextCurves.cs`, `Converter/Cpu/TextLetterPoints.cs`, `Converter/Cpu/TextPointSource.cs`, `Editor/Services/PointSets/TextFonts.cs`, `Editor/Services/PointSets/TextOutlines.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Text.cs`, `Editor/Views/PointSets/Text*.cs`, `Editor/Assets/Nodes/PointSetText.json`, `Editor/Services/Samples/ParticleSamples.Text.cs`, `Editor/Assets/Samples/CpuTextBurst.lfxproj`, `Tests/TextPointTests.cs`, `Tests/PointSetCompilationTests.Text.cs`
+- Files: `docs/design/text-points.md`, `Converter/Cpu/TextCurves.cs`, `Converter/Cpu/TextLetterPoints.cs`, `Converter/Cpu/TextPointSource.cs`, `Editor/Services/PointSets/TextFonts.cs`, `Editor/Services/PointSets/TextOutlines.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Text.cs`, `Editor/Views/PointSets/Text*.cs`, `Editor/Assets/Nodes/PointSetText.json`, `Editor/Services/Samples/ParticleSamples.Text.cs`, `Editor/Assets/Samples/CpuTextBurst.lfxproj`, `Editor/Services/Samples/ParticleSamples.TextReveal.cs`, `Editor/Assets/Samples/CpuTextReveal.lfxproj`, `Tests/TextPointTests.cs`, `Tests/PointSetCompilationTests.Text.cs`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |

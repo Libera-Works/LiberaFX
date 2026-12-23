@@ -23,10 +23,14 @@ kernels and in a CPU Render Graph.
 Use **Amount** as the last input of a **Lerp**: from the place where the copy waits to the place where it stands. An **Ease** node or an F-Curve
 between the two gives the movement its character.
 
-## The sample
+## The samples
 
 `CpuOneByOne` has 24 lights. They rise one after the other, stand, and leave in the same order. The particles are born once and never die; Update works out
 each place from the time and the number.
+
+`CpuTextReveal` does it with the letters of a word. They stand up one after the other, and after one second the word can be read. Then they lie down again, last
+letter first. Its particles are the points of a [Text](point-sets.md#text) card: `Letter` goes into **Number**, and each letter turns around its own
+`LetterCenter`. Update reads one number, `Progress`, from a curve. The way back is the same movement with a falling number.
 
 ## Other orders
 

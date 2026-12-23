@@ -2058,6 +2058,8 @@
         "Editor/Assets/Nodes/PointSetText.json",
         "Editor/Services/Samples/ParticleSamples.Text.cs",
         "Editor/Assets/Samples/CpuTextBurst.lfxproj",
+        "Editor/Services/Samples/ParticleSamples.TextReveal.cs",
+        "Editor/Assets/Samples/CpuTextReveal.lfxproj",
         "Tests/TextPointTests.cs",
         "Tests/PointSetCompilationTests.Text.cs"
       ],

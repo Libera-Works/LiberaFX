@@ -1,6 +1,6 @@
 # Motion graphics: letters, logos and UI that move by the clock (#138)
 
-Status, 2026-12-23: One by One with the sample `CpuOneByOne`, Preview Value, and the manual section on `Progress` with its test are written. The sample `CpuTextReveal` is not built; the Text card of #116, which it needs, is there. The decisions are in §7. Statements marked **[code]** were read in this
+Status, 2026-12-23: One by One with the sample `CpuOneByOne`, Preview Value, the manual section on `Progress` with its test, and the sample `CpuTextReveal` are written. The decisions are in §7. Statements marked **[code]** were read in this
 repository at `4babe265c` or, for the Text card, on the branch of #116.
 
 ## In short
@@ -109,8 +109,8 @@ A standard module, as *Start / Loop / End* is. It is a locked group of existing 
 
 **The sample CpuOneByOne** needs no text: 24 lights rise one after the other, stand, and leave in the same order. It does not use `Progress`.
 
-**The sample CpuTextReveal** (last, with `Progress`; it needs the Text card of #116). A word of points. Each letter turns up around its own centre, stands, and goes back in the same order. Update reads only `Progress`; in the
-sample a small block makes `Progress` from Time (up, wait, down), and its comment says: *in a game, put an Input Property here*. One
+**The sample CpuTextReveal** (last, with `Progress`; it needs the Text card of #116). A word of points. Each letter turns up around its own centre, stands, and goes back the way it came, the last letter first. Update reads only `Progress`; in the
+sample a curve makes `Progress` from Time (up, wait, down), and its comment says what a game puts there instead. One
 glance shows both halves of this page: one after the other, and backwards without anything extra.
 
 **Tests:** Amount against numbers written by hand, before, during and after each turn, with Duration 0; the same `Progress` reached from below and from above gives the same

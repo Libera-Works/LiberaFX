@@ -20,7 +20,7 @@ public static partial class ParticleSamples
             "CpuConstraintRope", "CpuConstraintCloth", ClothOnBallName, RubberBandName, "CpuMetaball", "GpuMetaball", "DirectMetaball", "HitFlash", PointFileName,
             "DistortionShockwave", "DistortionTrailFade", CpuTrailLights, RibbonFacingName,
             "CpuEventRainSplash", PointSetFireworksName, "GpuFireworks",
-            CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, GpuCameraDustAhead, TextBurstName,
+            CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, GpuCameraDustAhead, TextBurstName, TextRevealName,
             .. GlowTrailNames, .. ReferenceNames, .. CollideNames, CpuDriftHome, GpuDecalSplats, GpuStandardModules,
             ElementHitsName, BulletHellName, PetalsName, TornadoName, VineName, SplineBeamName, RibbonDustName, PointSetBandName, DroneShowName, DroneShowBreakName, HitMarkName, HitMarkFireName, HitMarkCriticalName, HitShieldName, DarkFlameName, ToonFlameName, OneByOneName];
 
@@ -77,6 +77,7 @@ public static partial class ParticleSamples
         if (name == PointFileName) return PointFile(); // #115
         if (name == "CpuLogoMorph") return LogoMorph();
         if (name == OneByOneName) return OneByOne(); // #138
+        if (name == TextRevealName) return TextReveal();
         if (name == ClothOnBallName) return ClothOnBall();
         if (name is "CpuConstraintRope" or "CpuConstraintCloth") return ConstraintSample(name == "CpuConstraintRope");
         if (name == "CpuCurveSweep") return CurveSweep();
