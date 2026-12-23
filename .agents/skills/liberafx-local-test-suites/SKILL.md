@@ -88,7 +88,7 @@ Three false failures it avoids:
 - **Run**: `<bin>/CommentImageSmokeTests.exe --past-assets [folder]` with `LIBERAFX_DATA_ROOT` and a fresh `LIBERAFX_PREVIEW_NATIVE_LIBRARY`. It loads, compiles and plays each from zero with 1/60 s steps, then compares counts and position summaries at 0.5/1/2/3 s. A few seconds; part of the normal .NET run.
 - **Mismatch**: it prints one `~ / - / +` line per difference and writes `$LIBERAFX_DATA_ROOT/past-assets/<Name>.actual.json`. A difference in an asset your change was not about is a regression.
 - **Update** (intended behaviour changes only, say why in the commit): `--past-assets-update [folder]` rewrites only `expected.json`. Load problems and compile failures are never recorded. `info` (package size, SHA-256) is printed but not compared.
-- **Add**: `--past-assets-freeze <repo>/Tests/PastAssets <repo>/Assets/Samples <commit>` freezes new samples and the hand-built documents of `Tests/PastAssetFreeze.cs`, never overwriting a folder; then run the update switch and commit all three files. Never edit or re-save a frozen `.lfxproj`.
+- **Add**: `--past-assets-freeze <repo>/Tests/PastAssets <repo>/Editor/Assets/Samples <commit>` freezes new samples and the hand-built documents of `Tests/PastAssetFreeze.cs`, never overwriting a folder; then run the update switch and commit all three files. Record its procedural programs too, as for every new sample: `--procedural-program-fixture <repo>/Tests/Fixtures/Procedural/PixelPrograms.json` and `--geometry-plan-fixture <repo>/Tests/Fixtures/Procedural/GeometryPlans.json` (`--procedural-program-bytes` fails without them; the diff must only add entries). Never edit or re-save a frozen `.lfxproj`.
 
 ## Test impact selection
 

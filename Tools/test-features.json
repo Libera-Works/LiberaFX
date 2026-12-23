@@ -1317,7 +1317,7 @@
       "dependsOn": ["runtime-host", "builtin-nodes", "world-field", "point-sets"],
       "ui": ["--emission-ui", "--standard-modules-ui"],
       "tests": {
-        "dotnet": ["--variables", "--particle-attributes", "--cpu-particles", "--emitter-input", "--emission-ui", "--emission-graphs", "--burst-signals", "--particle-dynamic-rate", "--standard-modules", "--standard-modules-ui", "--linked-standard-modules"],
+        "dotnet": ["--variables", "--particle-attributes", "--cpu-particles", "--emitter-input", "--emission-ui", "--emission-graphs", "--burst-signals", "--particle-dynamic-rate", "--standard-modules", "--standard-modules-ui", "--linked-standard-modules", "--procedural-program-bytes"],
         "ctest": ["liberafx_cpu_particle_tests", "liberafx_cpu_particle_fixture_tests", "liberafx_cpu_particle_material_fixture_tests", "liberafx_cpu_particle_material_z_fixture_tests", "liberafx_cpu_particle_material_high_fixture_tests", "liberafx_cpu_particle_material_dynamic_fixture_tests", "liberafx_cpu_particle_batch_tests", "liberafx_cpu_particle_batch_logic_tests", "liberafx_cpu_particle_batch_event_tests", "liberafx_cpu_particle_phase_tests", "liberafx_cpu_particle_stage_time_tests"],
         "godot": ["cpu_render_submission_smoke", "sort_order_spike_smoke"],
         "unity": [
@@ -6170,7 +6170,7 @@
       ],
       "dependsOn": ["cpu-particles", "gpu-particles", "world-field", "ribbon", "constraints", "splines-curves", "metaball", "post-process", "render-targets", "point-sets"],
       "tests": {
-        "dotnet": ["--particle-samples", "--sample-spawn-sources", "--asset-render", "--linked-standard-modules"]
+        "dotnet": ["--particle-samples", "--sample-spawn-sources", "--asset-render", "--linked-standard-modules", "--procedural-program-bytes"]
       },
       "smoke": {
         "dotnet": ["--particle-samples", "--sample-spawn-sources"]
@@ -6308,7 +6308,7 @@
       ],
       "dependsOn": ["project-files", "samples", "spawnable-package", "runtime-host", "cpu-particles", "gpu-particles", "world-field", "topology", "render-graph", "render-targets", "draw-order", "bounds"],
       "tests": {
-        "dotnet": ["--past-assets"]
+        "dotnet": ["--past-assets", "--procedural-program-bytes"]
       },
       "smoke": {
         "dotnet": ["--past-assets"]

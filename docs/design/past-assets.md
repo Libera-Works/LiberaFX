@@ -191,13 +191,17 @@ the copy next to the binary. A full run takes a few seconds.
 ## Adding an asset
 
 - A sample: add it to `Editor/Assets/Samples`, then run
-  `--past-assets-freeze <repo>/Tests/PastAssets <repo>/Assets/Samples <commit>`; it copies only samples that have no
+  `--past-assets-freeze <repo>/Tests/PastAssets <repo>/Editor/Assets/Samples <commit>`; it copies only samples that have no
   folder yet and never overwrites one.
 - A real effect: create `Tests/PastAssets/<Name>/`, copy the `.lfxproj` in unchanged and write `asset.json`
   (source, frozen, commit, covers). Prefer effects that play without engine inputs (see above); an effect that needs a
   Signal or engine data still checks loading and compiling.
 - A hand-built document: add a builder to `Tests/PastAssetFreeze.cs` and run the freeze switch.
 - Then `--past-assets-update` to record `expected.json`, look at the new file, and commit the three files together.
+- With a Procedural Texture, Material or Model in it (a new sample too): record its programs with
+  `--procedural-program-fixture <repo>/Tests/Fixtures/Procedural/PixelPrograms.json` and
+  `--geometry-plan-fixture <repo>/Tests/Fixtures/Procedural/GeometryPlans.json`. The diff must only add entries.
+  `--procedural-program-bytes` fails without them.
 
 ## When to update expectations
 

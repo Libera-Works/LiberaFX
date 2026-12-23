@@ -914,7 +914,7 @@ Built-in sample effects and templates authored in code and shipped as .lfxproj s
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--particle-samples` (smoke), `--sample-spawn-sources` (smoke), `--asset-render`, `--linked-standard-modules` |
+| Logic | .NET | `--particle-samples` (smoke), `--sample-spawn-sources` (smoke), `--asset-render`, `--linked-standard-modules`, `--procedural-program-bytes` |
 
 #### Checks of Every Sample (`sample-checks`)
 
@@ -996,7 +996,7 @@ CPU particle emitters, update stages, custom attributes, modules and the native 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--emission-ui`, `--standard-modules-ui` |
-| Logic | .NET | `--variables`, `--particle-attributes`, `--cpu-particles` (smoke), `--emitter-input`, `--emission-graphs`, `--burst-signals`, `--particle-dynamic-rate`, `--standard-modules`, `--linked-standard-modules` |
+| Logic | .NET | `--variables`, `--particle-attributes`, `--cpu-particles` (smoke), `--emitter-input`, `--emission-graphs`, `--burst-signals`, `--particle-dynamic-rate`, `--standard-modules`, `--linked-standard-modules`, `--procedural-program-bytes` |
 | Native | ctest | `liberafx_cpu_particle_tests` (smoke), `liberafx_cpu_particle_fixture_tests` (smoke), `liberafx_cpu_particle_material_fixture_tests` (smoke), `liberafx_cpu_particle_material_z_fixture_tests` (smoke), `liberafx_cpu_particle_material_high_fixture_tests` (smoke), `liberafx_cpu_particle_material_dynamic_fixture_tests` (smoke), `liberafx_cpu_particle_batch_tests`, `liberafx_cpu_particle_batch_logic_tests`, `liberafx_cpu_particle_batch_event_tests`, `liberafx_cpu_particle_phase_tests`, `liberafx_cpu_particle_stage_time_tests` |
 | Engine | Unreal | `Libera.Runtime.SortOrderSpike` |
 | Engine | Godot | `cpu_render_submission_smoke` (smoke), `sort_order_spike_smoke` |
@@ -2175,7 +2175,7 @@ Frozen sample and feature projects opened, compiled and played with fixed 1/60 s
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--past-assets` (smoke) |
+| Logic | .NET | `--past-assets` (smoke), `--procedural-program-bytes` |
 
 #### Renderers of the engines (target renderers) (`target-renderers`)
 

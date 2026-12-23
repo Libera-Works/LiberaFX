@@ -9,8 +9,9 @@ using LiberaFx.Services.Project;
 /// The pixel program of every Procedural Texture and Material in the samples, past assets and modules, byte for byte as recorded
 /// (Tests/Fixtures/Procedural/PixelPrograms.json: the row form of #356, whose pictures were compared with those of the form
 /// before it). And #192: the geometry plan of every Procedural Model in the same files (GeometryPlans.json, recorded at
-/// fd777e8c6), as it was before that recipe became a graph. If a change is meant, compare the pictures, then record again:
-/// --procedural-program-fixture or --geometry-plan-fixture with the file's path.
+/// fd777e8c6), as it was before that recipe became a graph; later files as they were when they came. If a change is meant, compare
+/// the pictures, then record again: --procedural-program-fixture or --geometry-plan-fixture with the file's path. A new sample or
+/// past asset needs its entries too: a program without one fails.
 /// </summary>
 internal static class ProceduralProgramBytesTests
 {
@@ -46,6 +47,9 @@ internal static class ProceduralProgramBytesTests
             else if (now.Kind != entry.Kind) failures.Add($"{entry.File} {entry.Node:D}: was a {entry.Kind}");
             else if (now.Program != entry.Program) failures.Add($"{entry.File} {entry.Node:D}: program changed");
         }
+        var recorded = expected.Nodes.Select(entry => (entry.File, entry.Node)).ToHashSet();
+        failures.AddRange(actual.Nodes.Where(entry => !recorded.Contains((entry.File, entry.Node)))
+            .Select(entry => $"{entry.File} {entry.Node:D}: not recorded (add it with {(models ? "--geometry-plan-fixture" : "--procedural-program-fixture")} <path of the record>)"));
         if (failures.Count > 0)
             throw new InvalidOperationException($"{failures.Count} procedural programs differ from the record:\n  " + string.Join("\n  ", failures));
         Console.WriteLine($"Procedural program bytes passed: {expected.Nodes.Length} {(models ? "models" : "textures and materials")} have the recorded bytes.");
