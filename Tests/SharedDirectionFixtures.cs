@@ -167,7 +167,7 @@ internal static class SharedDirectionFixtures
                 for (var frame = 0; frame < 20; ++frame)
                 {
                     Frame[] frames = [new() { Host = host, Time = frame / 60.0, Delta = 1 / 60.0 }];
-                    Check(Export<WorldAdvance>("libera_effect_world_advance")(world, frames, 1));
+                    Check(Export<WorldAdvance>("libera_effect_world_advance")(world, frames, 1, frames[0].Delta));
                     Check(frames[0].Result);
                 }
                 Check(Export<Count>("libera_spawnable_host_cpu_particle_count")(host, system, out var alive));
@@ -214,7 +214,7 @@ internal static class SharedDirectionFixtures
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Count(ulong host, byte[] id, out uint count);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Particle(ulong host, byte[] id, uint index, nint output);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int WorldCreate(uint effects, ulong workerThreads, out ulong world);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int WorldAdvance(ulong world, [In, Out] Frame[] frames, uint count);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int WorldAdvance(ulong world, [In, Out] Frame[] frames, uint count, double worldDelta);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetBasis(ulong host, ref Basis basis);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetOwner(ulong host, double[] values);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetSharedPoints(ulong world, ulong publisher,
