@@ -430,6 +430,8 @@ Try the sample `Assets/Samples/CpuPointFile.lfxproj` first: 2,400 particles rise
 | **Mirror left and right** | For a file from a left-handed tool. Turn it on when writing on the model reads backwards. |
 | **Origin** | Where the zero lies: as in the file, in the middle, or in the middle of the underside. A scan with map coordinates lies far from its zero: choose one of the last two. |
 | **Most points (cloud)** | A cloud with more points is thinned evenly to this number (100,000 at first). A model keeps all its points. |
+| **Points** | **Vertices of the file**, or **Spread over the surface**: a number of points that you choose, spread evenly over the faces of a model (below). |
+| **Count (spread)**, **Seed (spread)** | How many points are spread (10,000 at first, up to 1,000,000), and a number that spreads them another way. |
 | **Read when it is saved** | Reads the file again each time a tool saves it, while the Attribute Graph is open. Each time is one step of undo. Off at first. |
 
 What comes along:
@@ -441,6 +443,16 @@ What comes along:
 * **Normals, colours and UV** are read when the file has them. Without normals, a model gets them from its faces, and the points of a cloud look up. Without colours the points are white.
 * **Other values** of a PLY, such as `intensity`, and values of a glTF whose names begin with `_`, become attributes when you choose them (below).
 * Materials and textures are not read. The status line names what was left out.
+
+### Spread points over a model {#point-files-spread}
+
+The vertices of a model lie where the tool put them: many in the face, few on the back. For one particle on each point, or a figure that particles build, choose **Points: Spread over the surface** and a **Count**.
+
+* A part gets points by its area, however finely it is cut into triangles. The points keep a distance from each other, so there are no clumps.
+* Each point has the normal, colour, UV and chosen values of its place on the face, blended between the corners. **Rotation** is taken from the nearest corner.
+* The same file, count and seed always give the same points. The size and the origin stay those of the model.
+* The Point Set has points only. Use **Vertex** in Point Set Sample, or **Points** in Emit from Shape. To emit anywhere on the faces, stay with **Vertices of the file** and use **Surface**: that needs no count and makes the project no larger.
+* A file without faces cannot be spread; the message says so and the card stays as it is.
 
 ### Values of a file as attributes
 

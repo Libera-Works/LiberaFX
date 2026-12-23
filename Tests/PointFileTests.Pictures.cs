@@ -44,10 +44,11 @@ internal static partial class PointFileTests
                         graph.Nodes.Single(node => node.Definition.Kind.Value == PointSetTable.OutputKind).Id)!) { Width = 1200, Height = 700 };
                     Save(viewer, $"point-file-viewer-{id}", viewer.LoadAsync);
                 }
-                foreach (var (name, file) in new[] { ("obj", Path.Combine(folder, "figure.obj")), ("cloud", Path.Combine(folder, "shell.ply")) })
+                foreach (var (name, file) in new[] { ("obj", Path.Combine(folder, "figure.obj")), ("spread", Path.Combine(folder, "figure.obj")), ("cloud", Path.Combine(folder, "shell.ply")) })
                 {
                     File.WriteAllText(Path.Combine(folder, "figure.obj"), FigureObj([-1, 2, 3], 1, false));
                     var model = new PointFileImportViewModel([file, Path.Combine(folder, "other.obj")], Path.Combine(folder, "project"));
+                    if (name == "spread") model.Settings = model.Settings with { Surface = true, Count = 3000 };
                     Save(new PointFileImportWindow(model), $"point-file-import-{name}-{id}", model.RefreshAsync);
                 }
                 // A file whose points have more values, two of them chosen.

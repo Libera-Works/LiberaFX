@@ -4731,6 +4731,9 @@ title: 標準ノード図鑑
   - 左右を反転 `mirror` (`bool`): `false`
   - 原点 `origin` (`string`): `"file"`
   - 点の上限（点群） `mostPoints` (`int`): `100000`
+  - 点 `pointsFrom` (`string`): `"vertices"`
+  - 数（散らすとき） `count` (`int`): `10000`
+  - シード（散らすとき） `seed` (`int`): `0`
   - 保存されたら読み直す `readOnSave` (`bool`): `false`
 
 <span id="node-pointsetoutput"></span>

@@ -162,6 +162,14 @@ internal static partial class PointFileTests
             Find<NumericUpDown>("PointFileUnit").Value = .01m;
             Find<CheckBox>("PointFileMirror").IsChecked = true;
             Wait(window.Model.RefreshAsync());
+            Require(!Find<NumericUpDown>("PointFileCount").IsEnabled && Find<NumericUpDown>("PointFileMost").IsEnabled, "The count is for spread points only.");
+            Find<ComboBox>("PointFilePointsFrom").SelectedIndex = 1;
+            Find<NumericUpDown>("PointFileCount").Value = 321;
+            Find<NumericUpDown>("PointFileSeed").Value = -4;
+            Wait(window.Model.RefreshAsync());
+            Require(window.Model is { Settings: { Surface: true, Count: 321, Seed: -4 }, Result.Points: 321 } && Find<NumericUpDown>("PointFileCount").IsEnabled, "The dialog spreads the points too.");
+            Find<ComboBox>("PointFilePointsFrom").SelectedIndex = 0;
+            Wait(window.Model.RefreshAsync());
             Require(window.Model.Settings is { MetresPerUnit: .01, Mirror: true } && Find<TextBlock>("PointFileSummary").Text!.Contains('×') && Find<Button>("PointFileImport").IsEnabled, "The answers reach the model.");
         }
         finally { window.Close(); Directory.Delete(folder, true); }

@@ -99,6 +99,16 @@ internal static partial class PointFileTests
             Expect(() => graph.SetParameter(card, PointFileCard.UnitParameter, Json(-1)), "above 0");
             Require(JsonSerializer.Serialize(old) == JsonSerializer.Serialize(Shot(graph, card)), "A setting that cannot be is refused and changes nothing.");
 
+            // The faces give any number of points: a set of points only.
+            graph.SetParameter(card, PointFileCard.PointsFromParameter, Json("surface"));
+            Require(PointFileCard.Info(Shot(graph, card)) is { Points: 10_000, Ability: "Points", Triangles: 0 }, "10,000 points at first.");
+            graph.SetParameter(card, PointFileCard.CountParameter, Json(250));
+            var spread = Points(Shot(graph, card)).Values;
+            graph.SetParameter(card, PointFileCard.SeedParameter, Json(7));
+            Require(spread.Length == 250 * 12 && Points(Shot(graph, card)).Values.Length == spread.Length && !Points(Shot(graph, card)).Values.SequenceEqual(spread) && !graph.PointFileStatus(card).Contains("points were taken", StringComparison.Ordinal), "Count and seed read the points again.");
+            Back(); Back(); Back();
+            Require(PointFileCard.Info(Shot(graph, card)) is { Points: 96, Ability: "Surface" }, "Undo brings the vertices and the faces back.");
+
             // The file changes: the card says so and keeps its points until it is told to read again.
             File.WriteAllText(path, FigureObj([-1, 2, 3], 3, false));
             Require(graph.PointFileStatus(card).Contains("Read Again", StringComparison.Ordinal) && Near(Points(Shot(graph, card)).Values.Chunk(12).Max(row => row[1]), 2), "A changed file changes no effect by itself.");
@@ -158,6 +168,11 @@ internal static partial class PointFileTests
             Require(answer.RootElement.GetProperty("points").GetInt32() == 2000 && Near(answer.RootElement.GetProperty("sizeInMetres")[1].GetDouble(), 1.999), "The tool reads the file and tells its size.");
             using var fewer = JsonDocument.Parse(await LiberaFxMcpTools.PointFile(active, card.Id.ToString(), mostPoints: 10, origin: "middle"));
             Require(fewer.RootElement.GetProperty("points").GetInt32() == 10 && fewer.RootElement.GetProperty("inFile").GetInt32() == 2000, "Without a file the card's own is read again.");
+            await Refuse(() => LiberaFxMcpTools.PointFile(active, card.Id.ToString(), pointsFrom: "surface", count: 20), "no faces to spread");
+            File.WriteAllText(Path.Combine(folder, "f.obj"), FigureObj([-1, 2, 3], 1, false));
+            using var spread = JsonDocument.Parse(await LiberaFxMcpTools.PointFile(active, card.Id.ToString(), Path.Combine(folder, "f.obj"), up: "+y", front: "+z", metresPerUnit: 1, pointsFrom: "surface", count: 20, seed: 3));
+            Require(spread.RootElement.GetProperty("points").GetInt32() == 20 && spread.RootElement.GetProperty("triangles").GetInt32() == 0, "The tool spreads points over the faces.");
+            await LiberaFxMcpTools.PointFile(active, card.Id.ToString(), path, up: "+z", front: "-y", metresPerUnit: 1, pointsFrom: "vertices");
             var node = await LiberaFxMcpTools.PointFile(active, card.Id.ToString(), mostPoints: 1000);
             var shown = await LiberaFxMcpTools.SetParameter(active, card.Id.ToString(), PointFileCard.MostPointsParameter, Json(900));
             Require(shown.Length < 8000 && shown.Contains("characters of baked data", StringComparison.Ordinal) && node.Length < 2000, "The points themselves are not sent to a client.");

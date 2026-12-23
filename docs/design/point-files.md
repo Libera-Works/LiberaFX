@@ -1,6 +1,6 @@
 # Points from files (#115)
 
-Status: stages 1 to 3 are built, 2026-12-23. Baked animation (#351) uses the same reader of glTF. Stages are in section 9; section 10 has the decisions.
+Status: stages 1 to 4 are built, 2026-12-24. Baked animation (#351) uses the same reader of glTF. Stages are in section 9; section 10 has the decisions.
 Builds on [Point Sets](point-sets-attributes.md), [baked data](bake.md), [units](units.md) and [shapes](shape-attribute.md).
 
 ## In short
@@ -64,10 +64,26 @@ the game has anyway stays an Engine Mesh: that one follows the engine's asset, t
 - One corner used with two normals or two UVs becomes two points, as in every engine. A cube with hard edges has 24.
 - A file without faces is a cloud: points only.
 - **A fixed number of points on the surface** (one particle for each point, evenly spread) is another wish: a Goal and
-  Topology count points. It is a choice of the card in stage 4: *Points: Vertices / Spread over the surface*, with a count and a seed.
+  Topology count points. It is a choice of the card: *Points: Vertices / Spread over the surface*, with a count and a seed (below).
 - **Clouds are thinned, models are not.** A scan can have many millions of points. *Most points* (100,000 at first, up to 1,000,000,
   the limit of Core) keeps an even choice, always the same one, and the card says "100,000 of 3,214,000". A model with too many
   vertices is refused with its number: leaving out vertices would tear holes.
+
+### Spread over the surface (stage 4)
+
+| Question | Decision |
+| --- | --- |
+| How even | **By area, exactly:** the surface is cut into as many equal shares as points, face by face, and each share gives one. **Without clumps:** of six places in its share, a point takes the one that is farthest from the points before it. By chance alone the nearest neighbour is half a spacing away; here it is about three quarters. Moving all points apart in many rounds would be a little more even and take many times longer; it is not done |
+| How many | 10,000 at first, 1 to 1,000,000 (the limit of Core). *Most points* is for clouds and does not count here |
+| Seed | A plain number, 0 at first, never the clock. The same file, settings, count and seed give the same bytes on every PC |
+| What a point has | Normal, colour, UV and values, blended between the corners of its face. The value named `Rotation` comes from the nearest corner: between two rotations there can be a third that is neither. A UV seam stays sharp, because each side has corners of its own |
+| Faces and lines | None: the set has points only. *Surface* on a spread set would mean nothing. Whoever wants the faces keeps the vertices |
+| Order | Along the faces of the file, as the vertices |
+| Size and origin | Those of the model, so that another count or seed does not move it |
+| A file without faces | Refused with the reason, and the card keeps its points |
+| Where | The editor, when the file is read. The effect, the converter, Core and the engines see ordinary baked points |
+
+The count and the seed belong to the hash of the points only while they are spread, so points that were read before stay valid.
 
 ### Names and types
 
@@ -185,13 +201,13 @@ A reader never crashes, hangs or takes memory because a file says so.
 | **1** | **OBJ and PLY, the card Point File**, settings, Read Again, card, viewer, MCP, docs, a sample whose file a script makes | readers against files by hand; cut and damaged files; left, right, up, down, front and back of a figure whose sides all differ; the same bytes twice; particles in the native library stand on the points | yes |
 | **2** | **Named values** as columns; hollow faces are cut right, with the choice of the author | types and names; unread columns are not in the package | yes, after the named columns of #116 |
 | **3** | **glTF / GLB, the dialog** with its preview, dropping files, several files, reading on save; the SDF bake with the same settings | files by hand; the same figure as OBJ, PLY and GLB gives the same points | yes |
-| 4 | **Spread over the surface** with a count | even by area; the same for the same seed | yes |
+| **4** | **Spread over the surface** with a count | even by area, however the model is cut; no clumps; the same for the same seed; many points on stacked faces in a short time | yes |
 | 5 | FBX with ufbx, if wanted | the same figure again; damaged files | yes |
 
 ## 10. Decisions
 
 Made by the coordinator on 2026-12-23 while the user was away, by the proposals of this memo. Decisions 1, 2
-and 4 were shown to the user on 2026-12-23, no objection. Decisions 3 and 5 are still to be listed for the user.
+and 4 were shown to the user on 2026-12-23, no objection. Decisions 3 and 5, and those of stage 4 (section 3), are still to be listed for the user.
 
 1. **FBX is the last stage.** The licence fits and the code is one file, but it is 1.4 MB of foreign C that reads untrusted files inside the
    editor, and glTF covers the same models with one export more.

@@ -21,9 +21,9 @@ public sealed class PointFileCard : IBakedPointSource
 {
     public const string NodeKind = "PointSetFile";
     public const string FileParameter = "file", UpParameter = "up", FrontParameter = "front", UnitParameter = "metresPerUnit", MirrorParameter = "mirror",
-        OriginParameter = "origin", MostPointsParameter = "mostPoints", ValuesParameter = "values", ReadOnSaveParameter = "readOnSave", DataParameter = "fileData", InfoParameter = "fileInfo";
+        OriginParameter = "origin", MostPointsParameter = "mostPoints", ValuesParameter = "values", PointsFromParameter = "pointsFrom", CountParameter = "count", SeedParameter = "seed", ReadOnSaveParameter = "readOnSave", DataParameter = "fileData", InfoParameter = "fileInfo";
     private static readonly HashSet<string> Settings = new(StringComparer.Ordinal)
-        { FileParameter, UpParameter, FrontParameter, UnitParameter, MirrorParameter, OriginParameter, MostPointsParameter, ValuesParameter };
+        { FileParameter, UpParameter, FrontParameter, UnitParameter, MirrorParameter, OriginParameter, MostPointsParameter, ValuesParameter, PointsFromParameter, CountParameter, SeedParameter };
     private const int MaxUnread = 24;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -85,10 +85,10 @@ public sealed class PointFileCard : IBakedPointSource
     public static PointFileSettings ReadSettings(GraphNodeSnapshot node)
     {
         double Number(string id) => PointSetTable.EffectiveValue(node, id) is { ValueKind: JsonValueKind.Number } value ? value.GetDouble() : double.NaN;
-        var most = Number(MostPointsParameter);
+        int Whole(string id) => Number(id) is >= int.MinValue and <= int.MaxValue and var value ? (int)value : 0;
         var settings = new PointFileSettings(PointFileSettings.Axis(Text(node, UpParameter)), PointFileSettings.Axis(Text(node, FrontParameter)), Number(UnitParameter),
             PointSetTable.EffectiveValue(node, MirrorParameter).ValueKind == JsonValueKind.True, Origin(Text(node, OriginParameter)),
-            most is >= int.MinValue and <= int.MaxValue ? (int)most : 0, Text(node, ValuesParameter));
+            Whole(MostPointsParameter), Text(node, ValuesParameter), FromSurface(Text(node, PointsFromParameter)), Whole(CountParameter), Whole(SeedParameter));
         settings.Check();
         return settings;
     }
@@ -99,11 +99,19 @@ public sealed class PointFileCard : IBakedPointSource
         _ => throw new InvalidDataException($"'{name}' is no origin. Use file, middle or bottom.")
     };
 
+    /// <summary>Whether the points are spread over the faces, or are the vertices of the file.</summary>
+    public static bool FromSurface(string name) => name switch
+    {
+        "vertices" => false, "surface" => true,
+        _ => throw new InvalidDataException($"'{name}' is no choice of points. Use vertices or surface.")
+    };
+
     /// <summary>The card with other settings; its points still belong to the old ones until <see cref="Read"/>.</summary>
     public static GraphNodeSnapshot With(GraphNodeSnapshot node, string file, PointFileSettings settings) => With(node,
         (FileParameter, "string", file), (UpParameter, "string", PointFileSettings.AxisName(settings.Up)), (FrontParameter, "string", PointFileSettings.AxisName(settings.Front)),
         (UnitParameter, "float", settings.MetresPerUnit), (MirrorParameter, "bool", settings.Mirror),
-        (OriginParameter, "string", settings.Origin.ToString().ToLowerInvariant()), (MostPointsParameter, "int", settings.MostPoints), (ValuesParameter, "string", PointFilePick.Text(settings.Picks)));
+        (OriginParameter, "string", settings.Origin.ToString().ToLowerInvariant()), (MostPointsParameter, "int", settings.MostPoints), (ValuesParameter, "string", PointFilePick.Text(settings.Picks)),
+        (PointsFromParameter, "string", settings.Surface ? "surface" : "vertices"), (CountParameter, "int", settings.Count), (SeedParameter, "int", settings.Seed));
 
     /// <summary>The card with the up and the front that the format of <paramref name="file"/> usually has.</summary>
     public static GraphNodeSnapshot WithUsualAxes(GraphNodeSnapshot node, string file)

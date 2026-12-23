@@ -7,7 +7,7 @@ namespace LiberaFx.ViewModels.Graph;
 
 /// <summary>What an author, or a tool, says about a file; what is null stays as it is on the card.</summary>
 public sealed record PointFileChoice(string? Path = null, int? Up = null, int? Front = null, double? MetresPerUnit = null, bool? Mirror = null,
-    PointFileOrigin? Origin = null, int? MostPoints = null, string? Values = null);
+    PointFileOrigin? Origin = null, int? MostPoints = null, string? Values = null, bool? Surface = null, int? Count = null, int? Seed = null);
 
 // #115 Point File (docs/design/point-files.md): the card holds the points of a file. Its settings and its points change together, in one
 // undoable edit; when the file cannot be read, nothing changes and the message says why.
@@ -31,7 +31,8 @@ public sealed partial class GraphWorkspaceViewModel
             if (next.Length == 0) throw new InvalidOperationException(LocalizationService.Shared.Get("PointSet.File.Choose"));
             var settings = PointFileCard.ReadSettings(SameEnding(file, next) ? card : PointFileCard.WithUsualAxes(card, next));
             settings = new(choice.Up ?? settings.Up, choice.Front ?? settings.Front, choice.MetresPerUnit ?? settings.MetresPerUnit, choice.Mirror ?? settings.Mirror,
-                choice.Origin ?? settings.Origin, choice.MostPoints ?? settings.MostPoints, choice.Values ?? settings.Values);
+                choice.Origin ?? settings.Origin, choice.MostPoints ?? settings.MostPoints, choice.Values ?? settings.Values,
+                choice.Surface ?? settings.Surface, choice.Count ?? settings.Count, choice.Seed ?? settings.Seed);
             settings.Check();
             return (PointFileCard.With(card, next, settings), choice.Values is null && file != next);
         });

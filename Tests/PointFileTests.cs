@@ -26,12 +26,12 @@ internal static partial class PointFileTests
     {
         // Every part runs, so that one run shows all that is wrong.
         var faults = new List<Exception>();
-        foreach (var part in (Action[])[Obj, Ply, Faces, Values, Gltf, Limits, Damaged, Axes, Clouds, () => Wait(Card()), () => Wait(Tool()), () => Wait(ChooseValues()), () => Wait(SideFiles()), () => Wait(Background()), () => Wait(Import()), Picture, Viewer, Library, Native])
+        foreach (var part in (Action[])[Obj, Ply, Faces, Values, Gltf, Limits, Damaged, Axes, Clouds, Spread, () => Wait(Card()), () => Wait(Tool()), () => Wait(ChooseValues()), () => Wait(SideFiles()), () => Wait(Background()), () => Wait(Import()), Picture, Viewer, Library, Native])
             try { part(); }
             catch (Exception exception) { faults.Add(exception); }
         if (faults.Count > 0) throw new AggregateException(faults);
         if (pictures is not null) Capture(pictures);
-        Console.WriteLine("Point files: OBJ, PLY and glTF, damaged files, axes, clouds, the card, MCP, the import dialog, the viewer, libraries and native particles passed.");
+        Console.WriteLine("Point files: OBJ, PLY and glTF, damaged files, axes, clouds, spread points, the card, MCP, the import dialog, the viewer, libraries and native particles passed.");
     }
 
     // ---- readers ----

@@ -151,6 +151,42 @@
       "defaultValue": 100000
     },
     {
+      "id": "pointsFrom",
+      "name": "Points",
+      "displayNameKey": "PointSet.FilePointsFrom",
+      "type": "string",
+      "defaultValue": "vertices",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "vertices",
+            "name": "Vertices of the file",
+            "displayNameKey": "PointSet.FilePointsFrom.Vertices"
+          },
+          {
+            "value": "surface",
+            "name": "Spread over the surface",
+            "displayNameKey": "PointSet.FilePointsFrom.Surface"
+          }
+        ]
+      }
+    },
+    {
+      "id": "count",
+      "name": "Count (spread)",
+      "displayNameKey": "PointSet.FileCount",
+      "type": "int",
+      "defaultValue": 10000
+    },
+    {
+      "id": "seed",
+      "name": "Seed (spread)",
+      "displayNameKey": "PointSet.FileSeed",
+      "type": "int",
+      "defaultValue": 0
+    },
+    {
       "id": "values",
       "name": "Values as attributes",
       "displayNameKey": "PointSet.FileValues",

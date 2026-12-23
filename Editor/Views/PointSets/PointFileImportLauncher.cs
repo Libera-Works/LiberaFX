@@ -42,7 +42,8 @@ public static class PointFileImportLauncher
     {
         var (file, settings) = graph.PointFileOf(node);
         if (await AskAsync(anchor, new([path], graph.PointFileFolder, settings, file)) is not [var (chosen, answer)]) return;
-        await graph.ReadPointFileAsync(node, new(chosen, answer.Up, answer.Front, answer.MetresPerUnit, answer.Mirror, answer.Origin, answer.MostPoints));
+        await graph.ReadPointFileAsync(node, new(chosen, answer.Up, answer.Front, answer.MetresPerUnit, answer.Mirror, answer.Origin, answer.MostPoints,
+            Surface: answer.Surface, Count: answer.Count, Seed: answer.Seed));
         graph.ReportStatus(LocalizationService.Shared.Get("PointSet.File.ReadAgainDone"));
     }
 

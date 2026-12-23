@@ -22,8 +22,9 @@ public sealed class PointFileImportWindow : Window
     private readonly TextBlock _summary = new() { Name = "PointFileSummary", TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _name = new() { FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _axes = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly ComboBox _up = Choice("PointFileUp"), _front = Choice("PointFileFront"), _origin = Choice("PointFileOrigin");
-    private readonly NumericUpDown _unit = Number("PointFileUnit", .000000001m, 1000000000m, "0.#########"), _most = Number("PointFileMost", 1, PointFiles.MaxPoints, "0");
+    private readonly ComboBox _up = Choice("PointFileUp"), _front = Choice("PointFileFront"), _origin = Choice("PointFileOrigin"), _from = Choice("PointFilePointsFrom");
+    private readonly NumericUpDown _unit = Number("PointFileUnit", .000000001m, 1000000000m, "0.#########"), _most = Number("PointFileMost", 1, PointFiles.MaxPoints, "0"),
+        _count = Number("PointFileCount", 1, PointFiles.MaxPoints, "0"), _seed = Number("PointFileSeed", int.MinValue, int.MaxValue, "0");
     private readonly CheckBox _mirror = new() { Name = "PointFileMirror", VerticalAlignment = VerticalAlignment.Center };
     private readonly CheckBox _copy = new() { Name = "PointFileCopy" };
     private readonly Button _import = new() { Name = "PointFileImport", MinWidth = 92, IsDefault = true };
@@ -35,7 +36,7 @@ public sealed class PointFileImportWindow : Window
         Model = model;
         var text = LocalizationService.Shared;
         Title = text.Get("PointSet.File.ImportTitle");
-        (Width, Height, MinWidth, MinHeight) = (960, 620, 680, 460);
+        (Width, Height, MinWidth, MinHeight) = (988, 620, 700, 460);
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
         Bind(BackgroundProperty, new DynamicResourceExtension("EffectWindowBackgroundBrush"));
@@ -43,11 +44,15 @@ public sealed class PointFileImportWindow : Window
 
         _up.ItemsSource = _front.ItemsSource = PointFileSettings.AxisNames.Select(name => name.ToUpperInvariant()).ToArray();
         _origin.ItemsSource = new[] { text.Get("PointSet.FileOrigin.File"), text.Get("PointSet.FileOrigin.Middle"), text.Get("PointSet.FileOrigin.Bottom") };
+        _from.ItemsSource = new[] { text.Get("PointSet.FilePointsFrom.Vertices"), text.Get("PointSet.FilePointsFrom.Surface") };
         _up.SelectionChanged += (_, _) => Answer(settings => settings.WithUp(Axis(_up)));
         _front.SelectionChanged += (_, _) => Answer(settings => settings.WithFront(Axis(_front)));
         _origin.SelectionChanged += (_, _) => Answer(settings => settings with { Origin = (PointFileOrigin)Math.Max(0, _origin.SelectedIndex) });
         _unit.ValueChanged += (_, _) => Answer(settings => settings with { MetresPerUnit = (double)(_unit.Value ?? 1) });
         _most.ValueChanged += (_, _) => Answer(settings => settings with { MostPoints = (int)(_most.Value ?? PointFileSettings.DefaultMostPoints) });
+        _from.SelectionChanged += (_, _) => Answer(settings => settings with { Surface = _from.SelectedIndex == 1 });
+        _count.ValueChanged += (_, _) => Answer(settings => settings with { Count = (int)(_count.Value ?? PointFileSettings.DefaultCount) });
+        _seed.ValueChanged += (_, _) => Answer(settings => settings with { Seed = (int)(_seed.Value ?? 0) });
         _mirror.IsCheckedChanged += (_, _) => Answer(settings => settings with { Mirror = _mirror.IsChecked == true });
         _copy.IsCheckedChanged += (_, _) => Model.CopyIntoProject = _copy.IsChecked == true;
         _before.Click += (_, _) => Model.Index--;
@@ -75,6 +80,9 @@ public sealed class PointFileImportWindow : Window
         side.Children.Add(Row("PointSet.FileMirror", _mirror));
         side.Children.Add(Row("PointSet.FileOrigin", _origin));
         side.Children.Add(Row("PointSet.FileMostPoints", _most));
+        side.Children.Add(Row("PointSet.FilePointsFrom", _from));
+        side.Children.Add(Row("PointSet.FileCount", _count));
+        side.Children.Add(Row("PointSet.FileSeed", _seed));
         side.Children.Add(_summary);
         if (Model.Outside.Count > 0)
         {
@@ -98,7 +106,7 @@ public sealed class PointFileImportWindow : Window
         right.Children.Add(new ScrollViewer { Content = side, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
         Grid.SetRow(buttons, 1);
         right.Children.Add(buttons);
-        var body = new Grid { ColumnDefinitions = new("*,360"), ClipToBounds = true };
+        var body = new Grid { ColumnDefinitions = new("*,388"), ClipToBounds = true };
         body.Children.Add(new Border { Background = new SolidColorBrush(Color.FromRgb(16, 18, 24)), Child = _picture });
         Grid.SetColumn(right, 1);
         body.Children.Add(right);
@@ -144,6 +152,10 @@ public sealed class PointFileImportWindow : Window
             if (_unit.Value != (decimal)settings.MetresPerUnit) _unit.Value = (decimal)settings.MetresPerUnit;
             if (_most.Value != settings.MostPoints) _most.Value = settings.MostPoints;
             _mirror.IsChecked = settings.Mirror;
+            _from.SelectedIndex = settings.Surface ? 1 : 0;
+            if (_count.Value != settings.Count) _count.Value = settings.Count;
+            if (_seed.Value != settings.Seed) _seed.Value = settings.Seed;
+            (_most.IsEnabled, _count.IsEnabled, _seed.IsEnabled) = (!settings.Surface, settings.Surface, settings.Surface);
             _before.IsEnabled = Model.Index > 0;
             _next.IsEnabled = Model.Index < Model.Files.Count - 1;
         }

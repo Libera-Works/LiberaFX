@@ -12,10 +12,13 @@ public enum PointFileOrigin { File, Middle, Bottom }
 /// <summary>
 /// What an author says about a file (docs/design/point-files.md §4). <paramref name="Up"/> and <paramref name="Front"/> are axes of
 /// the file: 1, 2, 3 for X, Y, Z, and negative for the other way. <paramref name="Values"/>: a <see cref="PointFilePick"/> each line. <paramref name="Mirror"/>: a left-handed tool wrote it.
+/// <paramref name="Surface"/>: <paramref name="Count"/> points spread over the faces (<see cref="PointFileSpread"/>) in place of the vertices.
 /// </summary>
 public sealed record PointFileSettings(int Up, int Front, double MetresPerUnit = 1, bool Mirror = false,
-    PointFileOrigin Origin = PointFileOrigin.File, int MostPoints = PointFileSettings.DefaultMostPoints, string Values = "")
+    PointFileOrigin Origin = PointFileOrigin.File, int MostPoints = PointFileSettings.DefaultMostPoints, string Values = "",
+    bool Surface = false, int Count = PointFileSettings.DefaultCount, int Seed = 0)
 {
+    public const int DefaultCount = 10_000;
     public const int DefaultMostPoints = 100_000;
     /// <summary>The axes as the card writes them.</summary>
     public static readonly IReadOnlyList<string> AxisNames = ["+x", "-x", "+y", "-y", "+z", "-z"];
@@ -56,6 +59,7 @@ public sealed record PointFileSettings(int Up, int Front, double MetresPerUnit =
         if (!double.IsFinite(MetresPerUnit) || MetresPerUnit is < 1e-9 or > 1e9)
             throw new InvalidDataException("One unit in metres must be a number above 0.");
         if (MostPoints is < 1 or > PointFiles.MaxPoints) throw new InvalidDataException($"Most points is a number from 1 to {PointFiles.MaxPoints}.");
+        if (Count is < 1 or > PointFiles.MaxPoints) throw new InvalidDataException($"Count is a number from 1 to {PointFiles.MaxPoints}.");
         _ = Picks;
     }
 
@@ -63,12 +67,12 @@ public sealed record PointFileSettings(int Up, int Front, double MetresPerUnit =
     public IReadOnlyList<PointFilePick> Picks => PointFilePick.Parse(Values);
 
     public string Describe() => string.Create(CultureInfo.InvariantCulture,
-        $"{AxisName(Up)} {AxisName(Front)} {MetresPerUnit:R} {Mirror} {Origin} {MostPoints}") + (Values.Length == 0 ? "" : "\n" + PointFilePick.Text(Picks));
+        $"{AxisName(Up)} {AxisName(Front)} {MetresPerUnit:R} {Mirror} {Origin} {MostPoints}{(Surface ? $" surface {Count} {Seed}" : "")}") + (Values.Length == 0 ? "" : "\n" + PointFilePick.Text(Picks));
 }
 
 /// <summary>The points of a file as a card keeps them.</summary>
 /// <param name="Bytes">A Point Set LFBK (docs/design/bake.md §2.1).</param>
-/// <param name="InFile">The points of the file, before a cloud was thinned.</param>
+/// <param name="InFile">The points of the file, before a cloud was thinned; the points themselves when they were spread over the faces.</param>
 /// <param name="Dropped">Points of a cloud whose place is no number; scanners write them for a beam that came back from nowhere.</param>
 public sealed record PointFileResult(byte[] Bytes, int Points, int InFile, int Dropped, int Triangles, int Lines, ShapeAbility Ability,
     string FileHash, float[] Size, IReadOnlyList<string> Unread, IReadOnlyList<PointFileValue> Values, int UnsureFaces, bool Moves);
@@ -129,7 +133,7 @@ public static class PointFileImport
         var cloud = data.Triangles.Length == 0 && data.Lines.Length == 0;
         var kept = Keep(data, cloud, settings.MostPoints, out var dropped);
         if (kept.Length == 0) throw new InvalidDataException("No point of the file has a place that is a number.");
-        if (kept.Length > PointFiles.MaxPoints)
+        if (kept.Length > PointFiles.MaxPoints && !settings.Surface)
             throw new InvalidDataException($"The model has {kept.Length} points. A Point Set holds {PointFiles.MaxPoints}; make the model simpler in the tool that wrote it.");
 
         var low = new double[3];
@@ -151,6 +155,13 @@ public static class PointFileImport
             (low[lane], high[lane]) = (low[lane] - zero[lane], high[lane] - zero[lane]);
             if (!(Math.Abs(low[lane]) <= MaxDistance && Math.Abs(high[lane]) <= MaxDistance && high[lane] - low[lane] <= MaxDistance))
                 throw new InvalidDataException("The points lie more than 10,000 km from the zero of the file. Set Origin to the middle, or check the unit.");
+        }
+
+        // The zero and the size are those of the model, so that another count or seed does not move it.
+        if (settings.Surface)
+        {
+            data = PointFileSpread.Over(data, settings.Count, settings.Seed, settings.Picks.Where(pick => pick.Name == "Rotation").Select(pick => pick.Value).ToHashSet(StringComparer.Ordinal));
+            (kept, cloud) = ([.. Enumerable.Range(0, data.Count)], true);
         }
 
         var normals = data.Triangles.Length > 0 ? FaceNormals(data) : null;
@@ -243,7 +254,7 @@ public static class PointFileImport
     }
 
     // A fixed mixing of a number, so that a scan written in rows does not show a pattern.
-    private static uint Mix(uint value)
+    internal static uint Mix(uint value)
     {
         value ^= value >> 16;
         value *= 0x7feb352d;
@@ -254,7 +265,7 @@ public static class PointFileImport
 
     private static float Finite(float[]? values, int at, float missing) => values is not null && float.IsFinite(values[at]) ? values[at] : missing;
 
-    private static float[]? Unit(float[]? normals, int point)
+    internal static float[]? Unit(float[]? normals, int point)
     {
         if (normals is null) return null;
         double x = normals[point * 3], y = normals[point * 3 + 1], z = normals[point * 3 + 2];
@@ -264,7 +275,7 @@ public static class PointFileImport
 
     // Smooth normals from the faces, each face by its area. Points made from one vertex of the file share theirs, so that the edge
     // of a UV island does not show.
-    private static float[] FaceNormals(PointFileData data)
+    internal static float[] FaceNormals(PointFileData data)
     {
         int Vertex(int point) => data.Vertices is { } vertices ? vertices[point] : point;
         var sums = new Dictionary<int, (double X, double Y, double Z)>();

@@ -4731,6 +4731,9 @@ This reference covers 491 built-in authoring definitions. Some typed variants ar
   - Mirror left and right `mirror` (`bool`): `false`
   - Origin `origin` (`string`): `"file"`
   - Most points (cloud) `mostPoints` (`int`): `100000`
+  - Points `pointsFrom` (`string`): `"vertices"`
+  - Count (spread) `count` (`int`): `10000`
+  - Seed (spread) `seed` (`int`): `0`
   - Read when it is saved `readOnSave` (`bool`): `false`
 
 <span id="node-pointsetoutput"></span>
