@@ -51,7 +51,7 @@ public static partial class ParticleSamples
         root.Wire(exponent, factor, "a");
         var deposit = root.Add("Subtract", "New share 1 - factor", ("a", "float", 1d));
         root.Wire(factor, deposit, "b", "value");
-        var strength = root.Add("Multiply", "Ring strength × new share", ("b", "float", 0.05));
+        var strength = root.Add("Multiply", "Ring strength × new share", ("b", "float", 0.16));
         root.Wire(deposit, strength, "a");
 
         // The fade quad: a Procedural Material whose Constant (R, G, B, A) all take the factor, mapped to RGBA.
@@ -77,15 +77,30 @@ public static partial class ParticleSamples
         var fade = root.AddChild(DirectDrawSchema.KindName, "Fade quad", fadeChild);
         root.Wire(fadeMaterial, fade, DirectDrawSchema.SpriteMaterialPin(fadeChild)!, "value");
 
-        // The trail: a 1.2 m quad orbiting 1 m above the owner (radius 2 m) with the ring, its strength scaled by the new share.
+        // The trail: a 1.2 m quad with the ring, its strength scaled by the new share. The Draw Matrix moves it on an upright circle.
         var trailChild = DirectDrawSchema.CreateChild();
         trailChild = trailChild with
         {
             Nodes = trailChild.Nodes.Select(node => CpuParticleSchema.IsRenderer(node.Kind)
-                ? SlotRenderer(node with { ChildGraph = OrbitingQuad(node.ChildGraph!) }, DistortionSlot, null, 1)
+                ? SlotRenderer(node, DistortionSlot, null, 1)
                 : node).ToArray()
         };
         var trail = root.AddChild(DirectDrawSchema.KindName, "Trail quad", trailChild);
+        var angle = root.Add("Multiply", "Angle (2 radians a second)", ("b", "float", 2d));
+        root.Wire(root.Add("EffectAge", "Age (seconds)"), angle, "a", "value");
+        var circle = root.Add("ComposeVector3", "On a circle in front of the owner");
+        foreach (var (kind, lane, radius, up) in new[] { ("Cos", "x", 1.8, 0d), ("Sin", "y", 1d, 1.5) })
+        {
+            var wave = root.Add(kind, kind);
+            root.Wire(angle, wave, "a");
+            var way = root.Add("Mad", lane.ToUpperInvariant() + " (metres)", ("b", "float", radius), ("c", "float", up));
+            root.Wire(wave, way, "a", "value");
+            root.Wire(way, circle, lane, "value");
+        }
+        var place = root.Add("Transform", "Quad place", ("scale", "vector3", new[] { 1.2, 1.2, 1.2 }));
+        root.Wire(circle, place, "position", "value");
+        root.Wire(root.Add(OwnerMatrixLowering.KindName, "Owner Matrix"), place, "parent", "value");
+        root.Wire(place, trail, "drawMatrix", "value");
         var ringRecipe = ProceduralResourceSchema.MaterialPreset(ProceduralResourceSchema.DistortionRingPreset);
         var ringStage = ringRecipe.Operations.Single(op => op.Kind == ProceduralResourceSchema.DistortionRingKind).Id;
         ringRecipe = ringRecipe with
@@ -98,8 +113,8 @@ public static partial class ParticleSamples
         root.Comment("Distortion Trail Fade: set the Distortion slot's Clear to InUse (Settings > Project > Render Targets, and the " +
             "engine's slot list) so the slot keeps last frame's offsets. Fade quad covers the view and draws first in the " +
             "slot with Slot blend Multiply: its material outputs exp(-rate × Δt) (rate 1.5 per second) in R, G, B and A, " +
-            "so old offsets fade the same at any frame rate. Trail quad orbits the owner and adds the ring with Strength " +
-            "0.05 × (1 - factor), so the trail settles at the same strength at any frame rate. With EveryFrame the slot " +
+            "so old offsets fade the same at any frame rate. Trail quad moves on a circle and adds the ring with Strength " +
+            "0.16 × (1 - factor), so the trail settles at the same strength at any frame rate. With EveryFrame the slot " +
             "is cleared each frame and the trail is faint.");
         return root.Graph with { AutoDestroyWhenIdle = false };
     }
@@ -243,35 +258,6 @@ public static partial class ParticleSamples
         edit.Wire(orthographic, cover, "b");
         var size = edit.Add("ScalarToVector2", "Quad size");
         edit.Wire(cover, size, "a", "value");
-        edit.Feed(size, "size");
-        return edit.Graph;
-    }
-
-    // The Direct Draw's position (its Draw Matrix) plus a 2 m circle in X-Z, 1 m up, one turn every 4.2 s; size 1.2 m.
-    private static GraphSnapshot OrbitingQuad(GraphSnapshot render)
-    {
-        var edit = new RenderEdit(render);
-        var time = edit.Add("Time", "Time");
-        var angle = edit.Add("Multiply", "Angle (1.5 rad/s)", ("b", "float", 1.5));
-        edit.Wire(time, angle, "a");
-        var cos = edit.Add("Cos", "Cos");
-        edit.Wire(angle, cos, "a");
-        var sin = edit.Add("Sin", "Sin");
-        edit.Wire(angle, sin, "a");
-        var x = edit.Add("Multiply", "X (radius 2 m)", ("b", "float", 2d));
-        edit.Wire(cos, x, "a", "value");
-        var z = edit.Add("Multiply", "Z (radius 2 m)", ("b", "float", 2d));
-        edit.Wire(sin, z, "a", "value");
-        var offset4 = edit.Add("ComposeVector4", "Orbit offset", ("g", "float", 1d), ("a", "float", 0d));
-        edit.Wire(x, offset4, "r");
-        edit.Wire(z, offset4, "b");
-        var offset = edit.Add("Vector4ToVector3", "Orbit offset (XYZ)");
-        edit.Wire(offset4, offset, "a", "value");
-        var position = edit.Add("AddVector3", "Around the owner");
-        edit.Wire(edit.Particle, position, "a", "position");
-        edit.Wire(offset, position, "b");
-        edit.Feed(position, "position");
-        var size = edit.Add("FloatX2", "Quad size", ("value", "vector2", new double[] { 1.2, 1.2 }));
         edit.Feed(size, "size");
         return edit.Graph;
     }

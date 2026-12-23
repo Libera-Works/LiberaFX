@@ -101,7 +101,7 @@ Open them with **File → Open**, or ask an AI client for
 | Sample | What it shows |
 | --- | --- |
 | `DistortionShockwave.lfxproj` | A CPU Particle spawns one quad every two seconds under **Render Texture: Distortion**, with the Distortion Ring material. Its Render Graph grows the quad from 0.5 m to 6.5 m and lowers the colour's alpha from 1 to 0 over the 1.2 s life, so the ring widens and fades. |
-| `DistortionTrailFade.lfxproj` | A Direct Draw quad orbits the owner and draws the ring into the slot every frame. A second Direct Draw, **Fade quad**, covers the view and draws first in the slot with **Slot blend: Multiply**; its Procedural Material outputs `exp(−1.5 × Δt)` in R, G, B and A, from Delta Time through the material's pins. The trail's Strength pin gets `0.05 × (1 − factor)`. |
+| `DistortionTrailFade.lfxproj` | A Direct Draw quad moves on an upright circle in front of the owner (its Draw Matrix) and draws the ring into the slot every frame. A second Direct Draw, **Fade quad**, covers the view and draws first in the slot with **Slot blend: Multiply**; its Procedural Material outputs `exp(−1.5 × Δt)` in R, G, B and A, from Delta Time through the material's pins. The trail's Strength pin gets `0.16 × (1 − factor)`. |
 
 The trail needs the Distortion slot's **Clear** set to **InUse**. A sample
 cannot change the project's slots, so do it yourself: in the editor

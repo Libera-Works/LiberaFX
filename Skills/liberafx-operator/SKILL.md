@@ -1241,7 +1241,7 @@ and refreshes the graph context before the next shared message.
   view-covering quad drawn first with Multiply and factor exp(−rate×Δt).
   Clear is per slot: while InUse, every effect drawing into it accumulates
   unless a fade quad draws too. Samples (`libera_create_particle_sample`):
-  `DistortionShockwave` (ring every 2 s) and `DistortionTrailFade` (orbiting
+  `DistortionShockwave` (ring every 2 s) and `DistortionTrailFade` (moving
   ring + fade quad; tell the user to set the Distortion slot to InUse).
   A node with no renderers (no targets) draws nothing; that is
   valid, for example a particle that only writes Fields.

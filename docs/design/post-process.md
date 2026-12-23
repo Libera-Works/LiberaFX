@@ -325,7 +325,7 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
   (`RenderTargetMeshFixtures`), checked by `--render-targets` and each engine's slot test.
   Samples done (#132, `Editor/Services/Samples/ParticleSamples.RenderTargets.cs`): `DistortionShockwave` (a CPU particle,
   one quad every 2 s, Render Graph grows the quad and fades alpha, `builtin:distortion-ring`) and
-  `DistortionTrailFade` (a Direct Draw ring orbiting the owner, Strength `0.05 × (1 − f)`, plus a Direct Draw fade
+  `DistortionTrailFade` (a Direct Draw ring that its Draw Matrix moves on a circle, Strength `0.16 × (1 − f)`, plus a Direct Draw fade
   quad first in the slot with blend override Multiply: Render View places it at twice the near distance and sizes it
   to cover the view; a Constant Procedural Material mapped to RGBA takes `f = exp(−1.5 Δt)` from Delta Time through
   its pins). Samples cannot carry project slots, so the trail needs the user to set the Distortion slot to InUse

@@ -87,7 +87,7 @@ AI クライアントにスタイル名を指定して `libera_create_particle_s
 | サンプル | 内容 |
 | --- | --- |
 | `DistortionShockwave.lfxproj` | CPU Particle が 2 秒ごとに四角形を 1 つ出し、**レンダーテクスチャー: Distortion** の下でディストーションリングのマテリアルで描きます。Render Graph で、1.2 秒の寿命の間に四角形を 0.5 m から 6.5 m に広げ、色のアルファを 1 から 0 に下げるので、リングは広がりながら消えます。 |
-| `DistortionTrailFade.lfxproj` | Direct Draw の四角形がオーナーのまわりを回り、毎フレームリングをスロットに描きます。もう 1 つの Direct Draw **Fade quad** はビューを覆い、**スロットのブレンド：Multiply** でスロットの最初に描きます。その Procedural Material は、Delta Time からマテリアルのピンに渡した `exp(−1.5 × Δt)` を R・G・B・A に出します。残像のリングの強度（Strength）ピンには `0.05 × (1 − 係数)` を渡します。 |
+| `DistortionTrailFade.lfxproj` | Direct Draw の四角形がオーナーの前で縦の円を描いて動き（Draw Matrix）、毎フレームリングをスロットに描きます。もう 1 つの Direct Draw **Fade quad** はビューを覆い、**スロットのブレンド：Multiply** でスロットの最初に描きます。その Procedural Material は、Delta Time からマテリアルのピンに渡した `exp(−1.5 × Δt)` を R・G・B・A に出します。残像のリングの強度（Strength）ピンには `0.16 × (1 − 係数)` を渡します。 |
 
 残像を残すには、Distortion スロットの **クリア** を **InUse** にする必要があります。サンプルはプロジェクトの
 スロットを変えられないので、自分で設定してください。エディターでは **設定** ▸ **プロジェクト** ▸ **レンダーターゲット**、
