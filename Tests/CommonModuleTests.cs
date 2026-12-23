@@ -54,7 +54,9 @@ internal static class CommonModuleTests
             var count = Export<Count>("libera_spawnable_host_cpu_particle_count");
             var particle = Export<Particle>("libera_spawnable_host_cpu_particle_at");
 
-            List<Dictionary<ulong, (Vector3 Position, Vector2 Size)>> Play(GraphSnapshot graph, int last)
+            var setProperty = Export<SetProperty>("libera_spawnable_host_set_game_property");
+
+            List<Dictionary<ulong, (Vector3 Position, Vector2 Size)>> Play(GraphSnapshot graph, int last, Func<int, double>? progress = null)
             {
                 GraphValidator.ValidateDocument(graph);
                 var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
@@ -65,6 +67,7 @@ internal static class CommonModuleTests
                     var frames = new List<Dictionary<ulong, (Vector3, Vector2)>>();
                     for (var frame = 0; frame <= last; ++frame)
                     {
+                        if (progress is not null) Check(setProperty(host, "progress", [progress(frame)], 1));
                         Check(advance(host, frame / 60.0, frame == 0 ? 0 : 1 / 60.0));
                         Check(count(host, key, out var alive));
                         var particles = new Dictionary<ulong, (Vector3, Vector2)>();
@@ -139,6 +142,21 @@ internal static class CommonModuleTests
                     "The check of One by One sees numbers before, during and after their turn.");
             }
 
+            // #138: with a number from the game in place of the time, the lights go back when the number falls: at the same number
+            // they stand at the same places, bit for bit, whichever side it came from.
+            void VerifyProgress()
+            {
+                const int Hold = 4, Steps = 14; // the number stays for four frames: 0, .4 … 2.8 … .4, 0
+                var frames = Play(DrivenByProgress(ParticleSamples.Create(ParticleSamples.OneByOneName)), Hold * (Steps + 1), frame => Math.Min(frame / Hold, Math.Max(0, Steps - frame / Hold)) * .4);
+                Dictionary<ulong, (Vector3 Position, Vector2 Size)> At(int step) => frames[step * Hold + Hold - 1];
+                for (var step = 1; step < Steps / 2; step++)
+                {
+                    var (up, down) = (At(step), At(Steps - step));
+                    Require(up.Count == 24 && up.All(item => down[item.Key].Position == item.Value.Position), $"Progress {step * .4:F1} shows the same places on the way back.");
+                }
+                Require(At(1).Any(item => item.Value.Position != At(Steps / 2)[item.Key].Position), "Progress moves the lights.");
+            }
+
             var free = Play(Effect(false), 40);
             // Initialize Particle: Size .1 × (1 ± .5), not all the same.
             var sizes = free[^1].Values.Select(item => item.Size.X).ToArray();
@@ -165,6 +183,7 @@ internal static class CommonModuleTests
                 "Modules are deterministic: the same effect plays the same particles.");
             VerifyOneByOne(.02, .5);
             VerifyOneByOne(.02, 0); // jumps from 0 to 1
+            VerifyProgress();
             Console.WriteLine($"  Initialize Particle sizes {sizes.Min():F3}-{sizes.Max():F3}, cone max {angles.Max():F1}°, kill radius {farthest:F3} m");
         }
         finally
@@ -172,6 +191,27 @@ internal static class CommonModuleTests
             Marshal.FreeHGlobal(memory);
             NativeLibrary.Free(library);
         }
+    }
+
+    // An Input Property in the place of the Time node of Update.
+    private static GraphSnapshot DrivenByProgress(GraphSnapshot graph)
+    {
+        GraphNodeDefinition Definition(string kind) => GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == kind);
+        var pin = Guid.Empty;
+        GraphNodeSnapshot Replace(GraphNodeSnapshot node)
+        {
+            if (node.Kind.Value != "Time") return node.ChildGraph is { } child ? node with { ChildGraph = child with { Nodes = [.. child.Nodes.Select(Replace)] } } : node;
+            pin = node.Id;
+            var input = Definition("CpuParticleInputFloat");
+            return new(node.Id, input.Kind, "Progress", node.X, node.Y, input.PortType, input.PortCategory);
+        }
+        var nodes = graph.Nodes.Select(Replace).ToList();
+        Require(pin != Guid.Empty, "The sample reads the time.");
+        var property = GraphNodeDefinition.Find(GraphNodeKind.InputProperty)!;
+        nodes.Add(new(Guid.NewGuid(), property.Kind, "Progress", 0, 0, property.PortType, property.PortCategory,
+            Parameters: [new("name", "string", System.Text.Json.JsonSerializer.SerializeToElement("progress"))]));
+        var system = nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
+        return graph with { Nodes = nodes, Connections = [.. graph.Connections, new(nodes[^1].Id, system.Id, CpuParticleSchema.PortId(pin), "value")] };
     }
 
     // Stretch by Speed and Camera Offset in a sprite Render Graph, Spawn per Unit Distance in Emission: all compile.
@@ -276,6 +316,7 @@ internal static class CommonModuleTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateHost(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Advance(ulong host, double time, double delta);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetProperty(ulong host, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, double[] values, uint width);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Count(ulong host, byte[] id, out uint count);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Particle(ulong host, byte[] id, uint index, nint output);
 }

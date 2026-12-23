@@ -1,6 +1,6 @@
 # Motion graphics: letters, logos and UI that move by the clock (#138)
 
-Status, 2026-12-23: One by One with the sample `CpuOneByOne` and Preview Value are written; `CpuTextReveal` and `Progress` are not. The decisions are in §7. Statements marked **[code]** were read in this
+Status, 2026-12-23: One by One with the sample `CpuOneByOne`, Preview Value, and the manual section on `Progress` with its test are written. The sample `CpuTextReveal` waits for the Text card of #116. The decisions are in §7. Statements marked **[code]** were read in this
 repository at `4babe265c` or, for the Text card, on the branch of #116.
 
 ## In short
@@ -114,7 +114,7 @@ sample a small block makes `Progress` from Time (up, wait, down), and its commen
 glance shows both halves of this page: one after the other, and backwards without anything extra.
 
 **Tests:** Amount against numbers written by hand, before, during and after each turn, with Duration 0; the same `Progress` reached from below and from above gives the same
-places, bit for bit; the sample becomes a past asset.
+places, bit for bit (written with the lights of `CpuOneByOne`, `--common-modules`); the sample becomes a past asset.
 
 `CpuTextBurst` should then use the group too, so the two samples do not teach two ways.
 

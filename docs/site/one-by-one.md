@@ -39,7 +39,29 @@ Change what goes into **Number**. For *N* copies:
 | From the middle to both ends | **Abs** (the number − (*N* − 1) ÷ 2) |
 | At random | a **Random Float** from 0 to *N* − 1 |
 
+## Backwards, stop, jump: one number from the game
+
+A game often wants to turn round half way, wait, or begin with everything in place. Give the effect a number instead of the time:
+
+1. Put an [Input Property](game-io.md) in the Effect Graph, a Float with the name `Progress`.
+2. In Update, put a **Particle Input Float** in the place of **Time**. It becomes a pin on the CPU Particle node; wire the property to it.
+3. Pull the property's **Preview Value** in the Inspector, and the copies come and go.
+
+| The game wants | The game does |
+| --- | --- |
+| play | raises the number |
+| turn back half way | lowers it again from where it is |
+| pause, slower, faster | changes it more slowly, or not at all |
+| everything in place at once | sets the last number |
+
+The number is in seconds here, as **Time** was. For a number from 0 to 1, multiply it by the length of the whole movement:
+(*N* − 1) × **Delay** + **Duration**. Every engine has a tool that moves a number over time and can turn round; the effect only shows the number.
+
+Sparks do not fly back. Give them a second particle system in the same effect, which lives by the time as always.
+
+A value cannot be set before the effect plays, so an effect that begins at the last number shows its first step at 0.
+
 ## Keep it free of memory
 
 Work out the place from the time and the number only, and do not add to the last place: no Integrate Motion, no Spring, no Previous Value. Then the
-same second always shows the same picture, also after you scrub the timeline.
+same second always shows the same picture, also after you scrub the timeline, and the same `Progress` too.
