@@ -1,0 +1,186 @@
+# Points from files (#115)
+
+Status: design, 2026-12-23. Stages are in section 9; section 10 has the questions for the user.
+Builds on [Point Sets](point-sets-attributes.md), [baked data](bake.md), [units](units.md) and [shapes](shape-attribute.md).
+
+## In short
+
+- **A file is one more source card in the Attribute Graph: Point File.** Its result is an ordinary Point Set. Particles, Goal,
+  Field, Topology and the cards after it do not know that it came from a file.
+- **The editor reads the file once and keeps the points in the project.** The exported effect holds points. No engine, no
+  plugin and no game ever opens the file.
+- **First OBJ and PLY, then glTF.** All three are read by small readers of our own, without a library.
+- **FBX is possible with one more dependency** whose licence fits. **Alembic and USD are not worth their size.**
+- Named values of a file (a PLY can carry any) use the named columns that text (#116) adds to baked points.
+
+## 1. The contract
+
+| | |
+| --- | --- |
+| Domain | Attribute. The card makes points; it does not move, join or draw them |
+| Takes | a file at authoring time, and the settings of the card |
+| Gives | one Point Set: Position, Normal, UV0, Color and the faces or lines of the file; later its named values |
+| When | in the game the set is there before the first particle, like a still shape |
+| CPU, GPU, engines | the same points everywhere: data in the package (table source 8, baked points) |
+| No file chosen | an error at export that names the card |
+| File gone, or on another PC | nothing happens: the project has the points |
+
+**What it opens.** Emission from a scanned cloud or a model without any engine; Goal to a file's points (gather, morph); Field and
+Topology from them; ribbons along the lines of a file. All of it is there today for baked points.
+
+**An engine's model still enters only through Attribute** (decision of 2026-12-22). This card keeps that rule: a file also enters as a
+Point Set, and never as a model that a renderer or a Procedural Model takes directly. Drawing a file's model, or bending it, comes
+through *Point Set as the first step of a model* ([shapes](shape-attribute.md), step 6), for every source at once. A model that
+the game has anyway stays an Engine Mesh: that one follows the engine's asset, this one is the author's own data.
+
+## 2. The formats
+
+| Format | What it is good for | Reader | Cost | Verdict |
+| --- | --- | --- | --- | --- |
+| **OBJ** | every modelling tool writes it; faces, normals, UV, lines | ours, text | the SDF bake has a small one already; the new one replaces it | **stage 1** |
+| **PLY** | scans and point clouds; colours and any named value | ours, text and binary | a few hundred lines | **stage 1** |
+| **glTF / GLB** | the one format whose axes and unit are fixed by its standard; exact normals, UV, colours, parts placed in a scene | ours: JSON (part of .NET) and plain number blocks | a few hundred lines. Compressed files (Draco, meshopt) are refused by name | **stage 3** |
+| FBX | what many game teams have on disk | [ufbx](https://github.com/ufbx/ufbx), MIT or public domain | one C file of 1.2 MB and a header of 0.2 MB, compiled into the native library that the editor ships. No other parts | **possible**, question 1 |
+| Alembic | caches of moving points | the Alembic library (BSD) with Imath (BSD) | two C++ libraries on three systems, for a use that we leave out (section 7) | no |
+| USD | scenes of film pipelines | OpenUSD (a licence made from Apache 2.0, with a changed trademark section) with oneTBB | by far the largest: its repository is over 300 MB, and it brings plugins and data files that must ship along | no |
+
+- The Autodesk FBX SDK is not free software and cannot be part of this repository. It is not considered.
+- The sizes are those of the source files and repositories. The time to build Alembic or USD and the size of the result were **not
+  measured**; the dependencies alone decide it.
+- **Is going through glTF enough?** For models, yes: tools that open FBX, Alembic or USD also write glTF, and glTF loses nothing that a
+  Point Set holds. For clouds PLY is the common exchange. It costs the author one export, and that is the honest price of
+  leaving the others out. It is not enough for a team whose files are all FBX: that is why FBX stays a question.
+
+## 3. What becomes a point
+
+**The vertices, together with the faces.** Nothing is thrown away, so the reader of the set chooses, as with a shape:
+
+| Pick | Result |
+| --- | --- |
+| Points | one place for each vertex |
+| Surface | spread over the faces by area. This is there today and costs no points |
+| Edge | anywhere along the lines, when the file has lines and no faces |
+
+- One corner used with two normals or two UVs becomes two points, as in every engine. A cube with hard edges has 24.
+- A file without faces is a cloud: points only.
+- **A fixed number of points on the surface** (one particle for each point, evenly spread) is another wish: a Goal and
+  Topology count points. It is a choice of the card in stage 4: *Points: Vertices / Spread over the surface*, with a count and a seed.
+- **Clouds are thinned, models are not.** A scan can have many millions of points. *Most points* (100,000 at first, up to 1,000,000,
+  the limit of Core) keeps an even choice, always the same one, and the card says "100,000 of 3,214,000". A model with too many
+  vertices is refused with its number: leaving out vertices would tear holes.
+
+### Names and types
+
+| Point Set | OBJ | PLY | glTF |
+| --- | --- | --- | --- |
+| Position | `v` | `x y z` | `POSITION`, moved by its nodes |
+| Normal | `vn`, else from the faces, else up | `nx ny nz`, else the same | `NORMAL`, else the same |
+| UV0 | `vt` | `u v`, `s t`, `texture_u texture_v` | `TEXCOORD_0` |
+| Color, linear | `v` with three more numbers | `red green blue alpha`, also `r g b a` and `diffuse_red …` | `COLOR_0` |
+| Named columns (stage 2) | none | every other number of a vertex | names that begin with `_` |
+
+- **Color:** whole numbers of a PLY, and the colours of an OBJ, are colours as a screen shows them and are made linear. PLY colours
+  with a decimal point and glTF colours are linear already. White when there are none.
+- **UV0:** V is 0 at the top, the rule of our materials (#375). OBJ and PLY count from the bottom and are turned over; glTF is not.
+- Tangent and UV1 are not carried by baked points. Nothing asked for them; they read 0, as for every frozen set.
+- **Named values (stage 2):** a PLY value becomes a column with its own name (`intensity`, `confidence`), read with **Read Point
+  Attribute**. The author sees the list, picks which ones to read, and can give another name. Values with one stem and
+  `_x _y _z` become one Float3. Only columns that something reads go into the package. Until then the card names the values it did not read.
+
+## 4. Axes and units
+
+The rule of #367 and #375: LIBERA is X right, Y up, Z forward, in metres, and a value is converted **once, at the border**. Here the
+border is the reading of the file. After it the file's axes are forgotten. No engine adds anything for a file.
+
+| | Up | Front | One unit | Does the file say so? |
+| --- | --- | --- | --- | --- |
+| glTF | +Y | +Z | 1 m | yes, the standard fixes it |
+| FBX | from the file | from the file | from the file | yes |
+| OBJ | +Y | +Z | 1 m | **no**. The usual values are filled in, and the card asks to check them |
+| PLY | +Z | -Y | 1 m | **no**. The same |
+
+- **Front** is the side that a model shows, for example a face. It looks along +Z in LIBERA.
+- All of these formats are right-handed, LIBERA is left-handed. So left and right are mirrored once and the corners of each face are
+  turned, so that outside stays outside. **Mirror left and right** is there for files that a left-handed tool has written.
+- **Position** takes axes and unit, **Normal** the axes only. Colours, UV and named values are taken as they are, except the reserved
+  names of #367 (`Velocity`, `Rotation`, `Radius`), which convert as they do for points from the game.
+- **Origin:** as in the file, the middle, or the middle of the underside. Scans often lie hundreds of kilometres from their zero. The
+  origin is taken off in double precision before anything is rounded.
+
+**What the author corrects:** file, up, front, metres for one unit, mirror, origin, most points. All of them are plain settings of
+the card. Changing one reads the file again in the same step, so points and settings never disagree. When the file is
+not there, the change is refused with the reason.
+
+The decided **dialog** (2026-12-21: the same one for the menu and for dropping a file; a preview with arrows and a box of 1 m; one
+answer for several files) comes in stage 3. It fills in the same settings. MCP takes them as arguments: for a format that does
+not say its axes they must be given, otherwise the tool answers with a question instead of a guess.
+
+## 5. Where the points are kept
+
+In the project, on the card, in the form of baked points (LFBK, [bake.md](bake.md) §2.1). This is what a frozen Point Set
+does today, and the runtime reads it already.
+
+| | |
+| --- | --- |
+| Size | 48 bytes a point and 12 a triangle: 100,000 points are 4.8 MB in the effect and 6.4 MB in the project |
+| Why not only a path | an effect must open and export on another PC, on a build server and for an AI client |
+| Used by several effects | a Point Set library (`.lfxpts`) holds such a card; the points are stored once in a package |
+
+**When the file changes.** The card keeps a hash of the file and says "The file has changed" with **Read Again**. It never changes an
+effect by itself. Reading on every save of the modelling tool is a switch in stage 3.
+The path is written relative to the project when the file lies in its folder.
+
+## 6. A file nobody should trust
+
+A reader never crashes, hangs or takes memory because a file says so.
+
+- **At most 256 MB** for a file, checked before it is opened as a whole.
+- **Every count in a file is checked against the bytes that are left** before anything is allocated: a PLY that announces a
+  billion points in 200 bytes stops at its header. Lists of a face are checked in the same way.
+- Points, corners and faces have limits. Every index is checked. Every number must be finite and small enough for a float.
+- A message names the file, the place (line, element or byte) and what is wrong. A file that is cut is an error, not half a model.
+- glTF: numbers are read only from the file itself, or from a file next to it. Web addresses and paths that leave the folder are refused.
+- **Tests:** good files made by a script, then the same files cut at every length and with changed bytes. Each run must end in a
+  result or in our own message, in time and with limited memory.
+
+## 7. Animation
+
+**Left out.** The first pose, or the rest pose, is read, and the card says so.
+
+- A Point Set in a package does not change. Points for 60 frames of 100,000 points would be 290 MB.
+- What moves in a game is there already in a cheaper form: a **Skeletal Mesh** with its bones and shapes, a **Procedural Model** that
+  changes, points from the game, and the simulation itself.
+- A cache of moving points would need a stream of its own in the package and in the GPU block. That is a feature with its own
+  issue. Nothing here blocks it.
+
+## 8. In the code
+
+- **Readers** in `Editor/Services/PointSets/Files`: bytes in, a plain table in the file's own axes out. No graph, no UI. The converter
+  compiles them too.
+- **One conversion** from that table to baked points: axes, unit, origin, thinning, normals. One place for every format.
+- **The table of Point Sets** gets no branch of its own: a card whose points the converter knows is behind one interface that #116 adds, with
+  text as the first card and the point file as the second. #116 also adds the named columns to the baked form, the package and Core.
+- **The SDF bake** reads OBJ today with a reader of its own. It takes the new one; that reader is deleted. It keeps the file's axes as they are
+  until it gets the same settings (stage 3).
+
+## 9. Stages
+
+| | Content | Tests | Lands alone |
+| --- | --- | --- | --- |
+| **1** | **OBJ and PLY, the card Point File**, settings, Read Again, card, viewer, MCP, docs, a sample whose file a script makes | readers against files by hand; cut and damaged files; left, right, up, down, front and back of a figure whose sides all differ; the same bytes twice; particles in the native library stand on the points | yes |
+| 2 | **Named values** as columns, with the choice of the author | types and names; unread columns are not in the package | yes, after the named columns of #116 |
+| 3 | **glTF / GLB, the dialog** with its preview, dropping files, several files, reading on save; the SDF bake with the same settings | files by hand; the same figure as OBJ, PLY and GLB gives the same points | yes |
+| 4 | **Spread over the surface** with a count | even by area; the same for the same seed | yes |
+| 5 | FBX with ufbx, if wanted | the same figure again; damaged files | yes |
+
+## 10. Questions for the user
+
+1. **FBX?** Proposed: **yes, but as the last stage**. The licence fits and the code is one file, but it is 1.4 MB of foreign C that reads
+   untrusted files inside the editor, and glTF covers the same models with one export more.
+2. **Leave Alembic and USD out for good?** Proposed: **yes**. Their real use is moving caches, which section 7 leaves out.
+3. **Points in the project file?** Proposed: **yes**. The price is a larger project (6.4 MB for 100,000 points). The other way is a project that
+   opens only where the file is.
+4. **Clouds are thinned to 100,000 points at first?** Proposed: **yes**, with both numbers on the card and a limit of 1,000,000. The other
+   way is that a dropped scan makes an effect of 48 MB before anyone has looked at it.
+5. **Axes of an OBJ for an SDF Field:** the SDF bake takes the numbers of the file as they are, so the same OBJ would stand mirrored
+   beside its points. Proposed: give the SDF Field the same settings in stage 3, and let old bakes stand until they are baked again.
