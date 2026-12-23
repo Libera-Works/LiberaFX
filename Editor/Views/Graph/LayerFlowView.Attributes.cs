@@ -73,6 +73,9 @@ public sealed partial class LayerFlowView
                         text.Get(Parameter(model, "libraryLoad") == "soft" ? "PointSet.LibraryLoad.Soft" : "PointSet.LibraryLoad.Hard"))
                     : PointSetTable.IsShared(model)
                     ? text.Get("Layers.Card.SharedPoints", PointSetTable.SharedEntry(model)?.Name ?? Parameter(model, "sharedName"))
+                    : PointSetTable.IsBones(model)
+                    ? Parameter(model, "bones").Trim() is { Length: > 0 } bones ? text.Get("Layers.Card.Bones", Parameter(model, "slot"), bones)
+                        : text.Get("Layers.Card.BonesNone", Parameter(model, "slot"))
                     : text.Get("Layers.Card.ExternalPoints", Parameter(model, "slot")));
                 break;
             case PointSetTable.ParticlesKind:

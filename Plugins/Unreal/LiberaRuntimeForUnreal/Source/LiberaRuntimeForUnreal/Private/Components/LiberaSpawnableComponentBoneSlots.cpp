@@ -91,17 +91,49 @@ void ULiberaSpawnableComponent::ReleaseBoneSlots() const
     BonePrerequisites.Reset();
     BoneTickOwner.Reset();
     BoneSlotStates.Reset();
+    PackageBoneSlots.Reset();
+    bPackageBoneSlotsRead = false;
 }
 
 liberafx::Result ULiberaSpawnableComponent::PublishBoneSlots(liberafx::SpawnableHost& host) const
 {
-    if (BoneSlots.IsEmpty() && BoneSlotStates.IsEmpty()) return liberafx::Result::Ok;
+    if (!bPackageBoneSlotsRead)
+    {
+        for (const auto& [slot, bones] : host.pointSetBoneLists())
+        {
+            auto& entry = PackageBoneSlots.AddDefaulted_GetRef();
+            entry.Slot = UTF8_TO_TCHAR(slot.c_str());
+            entry.Bones = UTF8_TO_TCHAR(bones.c_str());
+        }
+        bPackageBoneSlotsRead = true;
+    }
+    if (BoneSlots.IsEmpty() && BoneSlotStates.IsEmpty() && PackageBoneSlots.IsEmpty()) return liberafx::Result::Ok;
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
+    // The slots of this component, then those of the effect that it says nothing about. Core's list counts for an empty one.
+    struct FEntry
+    {
+        const FString& Slot;
+        const FString& Bones;
+        USkinnedMeshComponent* Skeleton;
+    };
+    auto entries = TArray<FEntry, TInlineAllocator<8>>{};
+    const auto named = [](const TArray<FLiberaBoneSlot>& list, const FString& slot)
+    {
+        return list.FindByPredicate([&](const FLiberaBoneSlot& item) { return item.Slot == slot; });
+    };
+    for (const auto& item : BoneSlots)
+    {
+        if (item.Slot.IsEmpty()) continue;
+        const auto* package = item.Bones.IsEmpty() ? named(PackageBoneSlots, item.Slot) : nullptr;
+        entries.Add({item.Slot, package ? package->Bones : item.Bones, item.Skeleton.Get()});
+    }
+    for (const auto& item : PackageBoneSlots)
+        if (!item.Bones.IsEmpty() && !named(BoneSlots, item.Slot)) entries.Add({item.Slot, item.Bones, nullptr});
     // A slot that left the component is empty from now on.
     for (auto index = BoneSlotStates.Num() - 1; index >= 0; --index)
     {
         const auto& state = BoneSlotStates[index];
-        if (BoneSlots.ContainsByPredicate([&](const FLiberaBoneSlot& item) { return item.Slot == state.Slot; })) continue;
+        if (entries.ContainsByPredicate([&](const FEntry& item) { return item.Slot == state.Slot; })) continue;
         auto none = std::vector<std::uint32_t>{};
         auto message = std::string{};
         const auto result = host.setPointSetBones(TCHAR_TO_UTF8(*state.Slot), "", nullptr, 0, none, message);
@@ -112,9 +144,8 @@ liberafx::Result ULiberaSpawnableComponent::PublishBoneSlots(liberafx::Spawnable
     const auto* placement = OwnerPlacement();
     const auto* attached = placement ? placement->GetAttachParent() : nullptr;
     auto matrices = TArray<float>{};
-    for (const auto& entry : BoneSlots)
+    for (const auto& entry : entries)
     {
-        if (entry.Slot.IsEmpty()) continue;
         auto* state = BoneSlotStates.FindByPredicate([&](const FLiberaBoneSlotState& item) { return item.Slot == entry.Slot; });
         if (!state)
         {
@@ -123,13 +154,13 @@ liberafx::Result ULiberaSpawnableComponent::PublishBoneSlots(liberafx::Spawnable
         }
         const auto slot = std::string(TCHAR_TO_UTF8(*entry.Slot));
         const auto* known = state->Mesh.Get();
-        const auto current = state->bFound && state->Bones == entry.Bones && state->Named.Get() == entry.Skeleton.Get() &&
+        const auto current = state->bFound && state->Bones == entry.Bones && state->Named.Get() == entry.Skeleton &&
             state->Attached.Get() == attached && (state->LookAgain == 0 || --state->LookAgain > 0) &&
             (!known || state->MeshAsset.Get() == known->GetSkinnedAsset()) && (known || state->Points.IsEmpty());
         if (!current)
         {
             auto why = FString{};
-            auto* mesh = entry.Skeleton ? entry.Skeleton.Get() : FindBoneSlotMesh(*this, why);
+            auto* mesh = entry.Skeleton ? entry.Skeleton : FindBoneSlotMesh(*this, why);
             if (mesh && !mesh->GetSkinnedAsset())
             {
                 why = FString::Printf(TEXT("%s has no mesh asset."), *mesh->GetName());
@@ -149,7 +180,7 @@ liberafx::Result ULiberaSpawnableComponent::PublishBoneSlots(liberafx::Spawnable
                 text.empty() ? nullptr : text.data(), static_cast<uint32>(text.size()), bones, message);
             if (result != liberafx::Result::Ok) return result;
             state->Bones = entry.Bones;
-            state->Named = entry.Skeleton.Get();
+            state->Named = entry.Skeleton;
             state->Mesh = mesh;
             state->MeshAsset = mesh ? mesh->GetSkinnedAsset() : nullptr;
             state->Attached = attached;

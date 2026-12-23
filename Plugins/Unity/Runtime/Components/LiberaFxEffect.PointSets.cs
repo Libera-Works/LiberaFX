@@ -29,6 +29,10 @@ namespace LiberaFx.Unity
             pointSetSkins.Clear();
             ResetPointSetCurves();
             boneSlotStates.Clear(); // #165
+            packageBoneSlots.Clear();
+            NativeInstance.Check(candidate.GetPointSetBoneSlots(out var boneLists));
+            for (var index = 0; index + 1 < boneLists.Length; index += 2)
+                packageBoneSlots.Add(new BoneSlot { slot = boneLists[index], bones = boneLists[index + 1] });
             NativeInstance.Check(candidate.GetPointSetMeshIdentities(out var identities));
             NativeInstance.Check(candidate.GetPointSetSkinnedMeshIdentities(out var skinnedIdentities));
             foreach (var identity in identities)

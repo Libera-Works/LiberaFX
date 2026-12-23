@@ -373,6 +373,15 @@ std::vector<shared_points::Read> CpuParticleWorld::sharedPointReads() const
     return reads;
 }
 
+std::vector<bone_points::Read> CpuParticleWorld::pointSetBoneReads() const
+{
+    auto reads = std::vector<bone_points::Read>{};
+    for (const auto& source : impl_->pointSets->sources)
+        if (source->external == 4 && std::none_of(reads.begin(), reads.end(), [&](const auto& read) { return bone_points::setKey(read) == source->meshIdentity; }))
+            reads.push_back(source->bones);
+    return reads;
+}
+
 std::vector<std::string> CpuParticleWorld::pointSetPointSlots() const
 {
     auto slots = std::vector<std::string>{};

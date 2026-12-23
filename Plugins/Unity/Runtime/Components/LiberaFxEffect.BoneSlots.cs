@@ -15,7 +15,7 @@ namespace LiberaFx.Unity
             [Tooltip("The slot that External Points names in the effect.")]
             public string slot = "Bones";
             [Tooltip("Names of bones and sockets with commas, for example \"hand_l, hand_r\". Point 0 is the first one. " +
-                "\"finger_*\" takes every name that fits, sorted by name.")]
+                "\"finger_*\" takes every name that fits, sorted by name. \";\" starts a new group: a line joins the points of one group. Empty: the list that the effect brings.")]
             public string bones = "";
             [Tooltip("A Skinned Mesh Renderer, or the Transform above the bones. Empty: the character this effect is placed on.")]
             public Component skeleton;
@@ -26,7 +26,7 @@ namespace LiberaFx.Unity
         // feet of another; only this list differs.
         public List<BoneSlot> BoneSlots => boneSlots;
 
-        // Fills a slot with other bones, also while the effect plays. An empty list empties the slot.
+        // Fills a slot with other bones, also while the effect plays. An empty list: the one the effect brings, else no points.
         public void SetBoneSlot(string slot, string bones, Component skeleton = null)
         {
             if (string.IsNullOrEmpty(slot)) throw new ArgumentException("A bone slot needs a name.", nameof(slot));
@@ -53,9 +53,22 @@ namespace LiberaFx.Unity
         }
         private readonly Dictionary<string, BoneSlotState> boneSlotStates = new Dictionary<string, BoneSlotState>();
 
+        // The lists the effect brings, by slot. They count where this component has no list.
+        private readonly List<BoneSlot> packageBoneSlots = new List<BoneSlot>();
+
+        private static BoneSlot BoneSlotOf(List<BoneSlot> slots, string slot)
+        {
+            foreach (var entry in slots)
+                if (entry != null && entry.slot == slot) return entry;
+            return null;
+        }
+
+        private string BonesOf(BoneSlot entry) =>
+            string.IsNullOrEmpty(entry.bones) ? BoneSlotOf(packageBoneSlots, entry.slot)?.bones ?? "" : entry.bones;
+
         private NativeResult PublishBoneSlots(NativeInstance.NativeSpawnableHostBase current)
         {
-            if (boneSlots.Count == 0 && boneSlotStates.Count == 0) return NativeResult.Ok;
+            if (boneSlots.Count == 0 && boneSlotStates.Count == 0 && packageBoneSlots.Count == 0) return NativeResult.Ok;
             // A slot that left the component is empty from now on.
             List<string> gone = null;
             foreach (var known in boneSlotStates.Keys)
@@ -68,9 +81,12 @@ namespace LiberaFx.Unity
                     boneSlotStates.Remove(slot);
                 }
             var toLocal = transform.worldToLocalMatrix;
-            foreach (var entry in boneSlots)
+            for (var index = 0; index < boneSlots.Count + packageBoneSlots.Count; ++index)
             {
+                var own = index < boneSlots.Count;
+                var entry = own ? boneSlots[index] : packageBoneSlots[index - boneSlots.Count];
                 if (entry == null || string.IsNullOrEmpty(entry.slot)) continue;
+                if (!own && (string.IsNullOrEmpty(entry.bones) || BoneSlotOf(boneSlots, entry.slot) != null)) continue;
                 if (!boneSlotStates.TryGetValue(entry.slot, out var state))
                     boneSlotStates[entry.slot] = state = new BoneSlotState { name = System.Text.Encoding.UTF8.GetBytes(entry.slot + "\0") };
                 if (!BoneSlotIsCurrent(entry, state))
@@ -93,16 +109,12 @@ namespace LiberaFx.Unity
         }
 
         // Every step: no lambda, which would make garbage.
-        private bool HasBoneSlot(string slot)
-        {
-            foreach (var entry in boneSlots)
-                if (entry != null && entry.slot == slot) return true;
-            return false;
-        }
+        private bool HasBoneSlot(string slot) =>
+            BoneSlotOf(boneSlots, slot) != null || !string.IsNullOrEmpty(BoneSlotOf(packageBoneSlots, slot)?.bones);
 
         private bool BoneSlotIsCurrent(BoneSlot entry, BoneSlotState state)
         {
-            if (state.bones != (entry.bones ?? "") || state.named != entry.skeleton || state.parent != transform.parent) return false;
+            if (state.bones != BonesOf(entry) || state.named != entry.skeleton || state.parent != transform.parent) return false;
             if (state.lookAgain > 0 && --state.lookAgain == 0) return false;
             for (var point = 0; point < state.points.Length; ++point)
                 if (state.present[point] && state.points[point] == null) return false; // destroyed
@@ -123,9 +135,9 @@ namespace LiberaFx.Unity
                     names.Add(bone.name);
                 }
             // Without a skeleton the slot is empty: its names are not missing, nobody looked for them.
-            var result = current.SetPointSetBones(entry.slot, root != null ? entry.bones ?? "" : "", names, out var bones, out var message);
+            var result = current.SetPointSetBones(entry.slot, root != null ? BonesOf(entry) : "", names, out var bones, out var message);
             if (result != NativeResult.Ok) return result;
-            state.bones = entry.bones ?? "";
+            state.bones = BonesOf(entry);
             state.named = entry.skeleton;
             state.root = root;
             state.parent = transform.parent;

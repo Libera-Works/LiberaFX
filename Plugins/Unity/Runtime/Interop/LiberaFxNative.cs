@@ -289,6 +289,19 @@ namespace LiberaFx.Unity
                     return result;
                 }
 
+                // #165: a slot and the list the effect brings for it, one after the other.
+                public NativeResult GetPointSetBoneSlots(out string[] slotsAndLists)
+                {
+                    slotsAndLists = Array.Empty<string>();
+                    var result = Native.libera_spawnable_host_point_set_bone_slots(Alive, null, 0, out var bytes, out var count);
+                    if (result == NativeResult.Ok || result != NativeResult.InsufficientWork) return result;
+                    var buffer = new byte[bytes];
+                    fixed (byte* pointer = buffer)
+                        result = Native.libera_spawnable_host_point_set_bone_slots(Alive, pointer, bytes, out bytes, out count);
+                    if (result == NativeResult.Ok) slotsAndLists = SplitNames(buffer);
+                    return slotsAndLists.Length == count * 2 ? result : NativeResult.InvalidArgument;
+                }
+
                 // 16 floats a knot (position, arrive and leave offsets, up, roll, scale), host space; null clears.
                 public NativeResult SetPointSetCurve(string slot, uint index, bool closed, float[] knots)
                 {

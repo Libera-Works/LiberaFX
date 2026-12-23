@@ -20,7 +20,7 @@ namespace LiberaFx.Unity.Editor
         const string Key = "LiberaBoneSlotVerification.Active", Slot = "Bullets";
         static readonly List<string> warnings = new List<string>();
         static Transform one, two;
-        static LiberaFxEffect first, second;
+        static LiberaFxEffect first, second, own;
         static byte[] systemId;
         static int startFrame, step;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "bone-slot-verification.txt");
@@ -53,6 +53,8 @@ namespace LiberaFx.Unity.Editor
                 first = Effect(bytes, one, "hand_l, Hand_R");
                 first.SetBoneSlot("Bulets", "hand_l"); // the effect has no such slot: said once, with the names it has
                 second = Effect(bytes, two.Find("root"), "foot_l, tail, foot_r");
+                // This one brings its own list, and the component says nothing.
+                own = Effect(File.ReadAllBytes(Path.Combine(directory, "bone-list.lfxp")), two.Find("root"), null);
                 startFrame = Time.frameCount;
                 EditorApplication.update += Check;
             }
@@ -100,7 +102,7 @@ namespace LiberaFx.Unity.Editor
             var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(bytes);
             var effect = owner.AddComponent<LiberaFxEffect>();
-            effect.SetBoneSlot(Slot, bones);
+            if (bones != null) effect.SetBoneSlot(Slot, bones);
             Require(effect.ConfigureForSession(asset, ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>()) == NativeResult.Ok,
                 "Configure: " + effect.LastError);
             owner.SetActive(true);
@@ -115,7 +117,8 @@ namespace LiberaFx.Unity.Editor
             {
                 Require(Time.frameCount < startFrame + 600, "No particle was born: " + first.LastError + second.LastError);
                 if (first.InspectCpuParticleCount(systemId, out var count) != NativeResult.Ok || count == 0 ||
-                    second.InspectCpuParticleCount(systemId, out count) != NativeResult.Ok || count == 0) return;
+                    second.InspectCpuParticleCount(systemId, out count) != NativeResult.Ok || count == 0 ||
+                    own.InspectCpuParticleCount(systemId, out count) != NativeResult.Ok || count == 0) return;
                 if (Time.frameCount <= startFrame + 1) return;
                 switch (step)
                 {
@@ -126,10 +129,16 @@ namespace LiberaFx.Unity.Editor
                         Follows(second, 0, two.Find("root/foot_l"), "Feet");
                         Follows(second, 2, two.Find("root/foot_r"), "Feet");
                         Follows(second, 3, null, "Feet");
+                        Follows(own, 0, two.Find("root/hand_l"), "Own list");
+                        Follows(own, 3, two.Find("root/foot_r"), "Own list");
+                        Follows(own, 4, null, "Own list");
+                        own.SetBoneSlot(Slot, "foot_r");
                         one.Find("root/hand_l").localPosition = new Vector3(-.3f, 2, .4f);
                         break;
                     case 1:
                         Follows(first, 0, one.Find("root/hand_l"), "Raised");
+                        Follows(own, 0, two.Find("root/foot_r"), "List of the component");
+                        Follows(own, 1, null, "List of the component");
                         Bone("sword", one.Find("root/hand_r"), new Vector3(0, .8f, 0));
                         first.SetBoneSlot(Slot, "foot_*, sword");
                         break;

@@ -127,6 +127,11 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_
     LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_points(
     LiberaSpawnableHostHandle host, const char* slot, const struct LiberaProceduralModelVertex* vertices, uint32_t count);
+/* #165 the Point Sets that read bones and sockets by slot: buffer gets the slot and the list that the package brings, each
+   NUL-terminated UTF-8, for one slot after the other (count: slots; buffer rules as point_set_mesh_identities). The list
+   counts while the placed effect says nothing about the slot: give it to set_point_set_bones. It may be empty. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_bone_slots(
+    LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count);
 /* #165 bones and sockets in an External Points slot (docs/design/bones.md). set_point_set_bones, when the list or the
    skeleton changes: list is names with commas ('*' stands for any letters); names are the skeleton's bones and sockets,
    UTF-8, each ending in '\0', namesBytes in all. bones (256 entries) receives one entry a point: the index of its name, or

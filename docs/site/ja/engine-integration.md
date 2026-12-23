@@ -377,12 +377,12 @@ Unreal では、利用者が触る Libera Effect そのものをシーンコン�
   - **Point Texture** のエンジンのテクスチャはメッシュと同じように割り当て（Godot は `set_texture_binding`）、再生時に RGBA8 で 1 回送ります。Unreal はコピーをコンポーネントに持ちます（**Point Set Texture Bakes**。エディターでの再生と **Bake Point Set Meshes** で埋まります）。Unity は読み取り可能なテクスチャを直接読み、それ以外はエディターでバインディングアセットに焼き込みます。
   - **スプライン:** Unity は `com.unity.splines` を、Godot は `Path3D` を `set_point_set_splines(slot, [path, …])` で渡します。
   - **動的な点群:** Unreal / Unity では `SetPointSetPoints(Slot, Positions, Colors)`、Godot では `set_point_set_points(slot, positions, colors)` を呼び出します。
-  - <a id="bone-slots"></a>**ボーンとソケット**（[リストの意味](point-sets.md#bones-and-sockets)）: 置いたエフェクトの上で、またはコードから、External Points のスロットに入れます。再生中にも変えられます。点は同じフレームのポーズです。
+  - <a id="bone-slots"></a>**ボーンとソケット**（[リストの意味](point-sets.md#bones-and-sockets)）: エフェクトは自分のリストを持てます。スロットに別のリストを使うときは、置いたエフェクトの上で、またはコードから指定します。再生中にも変えられます。点は同じフレームのポーズです。
     - **Unreal:** コンポーネントの **Bone Slots**、または `SetBoneSlot(Slot, Bones, Skeleton)`。名前はボーンとソケットです。Skeleton がなければ、エフェクトを付けたスケルタルメッシュ、それもなければアクターにただ 1 つあるものを使います。エフェクトはそのメッシュの後に Tick します。
     - **Unity:** `LiberaFxEffect` の **Bone Slots**、または `SetBoneSlot(slot, bones, skeleton)`。名前はキャラクターの Transform です。`skeleton` は Skinned Mesh Renderer か、ボーンの上の Transform です。なければ、エフェクトを置いたキャラクターを使います。*Optimize Game Objects* では、公開した Transform だけが見つかります。
     - **Godot:** `bone_slots`（例: `{"Bones": "hand_l, hand_r"}`）、または `set_bone_slot(slot, bones, skeleton)`。名前は `Skeleton3D` のボーンと、その下の `Node3D` です。同じ名前なら、ボーンになります。スケルトンがなければ、エフェクトの上にあるもの、それもなければ親の下にただ 1 つあるものを使います。
     - スケルトンがいくつもあって名前がないときは、スロットは空のままで、警告に一覧が出ます。
-    - 独自のエンジンは、リストかスケルトンが変わったときに `libera_spawnable_host_set_point_set_bones` を、毎ステップの前に `libera_spawnable_host_set_point_set_bone_pose` を呼びます。
+    - 独自のエンジンは、リストかスケルトンが変わったときに `libera_spawnable_host_set_point_set_bones` を、毎ステップの前に `libera_spawnable_host_set_point_set_bone_pose` を呼びます。 エフェクトが持つスロットとリストは `libera_spawnable_host_point_set_bone_slots` で分かります。
 - **名前付きカメラと Godot の Direct Draw バインド:** 名前付きカメラの行列は `SetCameraView`（Unreal / Unity）または `set_camera_view`（Godot）で渡します。割り当てたカメラは、その[描画ビュー](render-graph.md#render-view)も描きます。Godot で Direct Draw のメッシュ・テクスチャを手動バインドする場合は `set_mesh_binding` / `set_texture_binding` を使用します（Godot の `USAGE.txt` 参照）。
 
 <a id="shared-point-sources"></a>

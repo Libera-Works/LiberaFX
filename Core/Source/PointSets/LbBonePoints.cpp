@@ -83,17 +83,24 @@ auto similar(const std::string& wanted, const std::vector<std::string>& names) -
     return text;
 }
 
-auto split(const std::string& list) -> std::vector<std::string>
+// The names of a list, and the group of each.
+auto split(const std::string& list, std::vector<std::uint32_t>& groups) -> std::vector<std::string>
 {
     auto out = std::vector<std::string>{};
+    auto group = std::uint32_t{};
     for (auto at = std::size_t{}; at <= list.size();)
     {
-        const auto end = std::min(list.find(',', at), list.size());
+        const auto end = std::min(list.find_first_of(",;", at), list.size());
         auto first = at, last = end;
         const auto space = [](char letter) { return letter == ' ' || letter == '\t' || letter == '\r' || letter == '\n'; };
         while (first < last && space(list[first])) ++first;
         while (last > first && space(list[last - 1])) --last;
-        if (first < last) out.push_back(list.substr(first, last - first));
+        if (first < last)
+        {
+            out.push_back(list.substr(first, last - first));
+            groups.push_back(group);
+        }
+        if (end < list.size() && list[end] == ';') ++group;
         at = end + 1;
     }
     return out;
@@ -104,12 +111,8 @@ auto choose(const std::string& list, const std::vector<std::string>& names) -> C
 {
     using namespace bone_points_detail;
     auto out = Choice{};
-    if (list.find(';') != std::string::npos)
-    {
-        out.messages.push_back({";", "the list has a ';'. Groups are not supported yet, so the slot has no points. Use commas only."});
-        return out;
-    }
-    const auto entries = split(list);
+    auto groups = std::vector<std::uint32_t>{};
+    const auto entries = split(list, groups);
     const auto pattern = [](const std::string& entry) { return entry.find('*') != std::string::npos; };
     auto taken = std::vector<bool>(names.size());
     const auto warnTwice = [&](std::uint32_t bone) {
@@ -138,6 +141,7 @@ auto choose(const std::string& list, const std::vector<std::string>& names) -> C
             const auto bone = plain[index];
             out.bones.push_back(bone);
             out.names.push_back(bone == kLbMissingBone ? entry : names[bone]);
+            out.groups.push_back(groups[index]);
             if (bone != kLbMissingBone)
             {
                 warnTwice(bone);
@@ -172,6 +176,7 @@ auto choose(const std::string& list, const std::vector<std::string>& names) -> C
         {
             out.bones.push_back(bone);
             out.names.push_back(names[bone]);
+            out.groups.push_back(groups[index]);
             warnTwice(bone);
         }
     }
@@ -181,13 +186,20 @@ auto choose(const std::string& list, const std::vector<std::string>& names) -> C
             std::to_string(kLbMaxBonePoints) + " are used."});
         out.bones.resize(kLbMaxBonePoints);
         out.names.resize(kLbMaxBonePoints);
+        out.groups.resize(kLbMaxBonePoints);
     }
     return out;
 }
 
+auto setKey(const Read& read) -> std::string
+{
+    if (read.alive == kLbNoColumn && read.group == kLbNoColumn) return pointSetPointsKey(read.slot);
+    return std::string("\x1f" "bones\x1f") + std::to_string(read.alive) + '\x1f' + std::to_string(read.group) + '\x1f' + read.slot;
+}
+
 namespace bone_points_detail {
-// The points in effect space. Those of missing bones stay in the set and out of its chain.
-auto build(const Choice& choice, const std::vector<float>& positions, std::shared_ptr<point_set::PointSet>& out) -> Result
+// The points in effect space. Those of missing bones stay in the set and out of its chain; each group is a chain.
+auto build(const Choice& choice, const std::vector<float>& positions, SlotSet& out) -> Result
 {
     const auto count = choice.bones.size();
     auto vertices = std::vector<LiberaProceduralModelVertex>(count);
@@ -204,7 +216,7 @@ auto build(const Choice& choice, const std::vector<float>& positions, std::share
         chains.keys[point] = point + 1;
         if (choice.bones[point] == kLbMissingBone) continue;
         chains.points.push_back(static_cast<std::uint32_t>(point));
-        chains.strips.push_back(0);
+        chains.strips.push_back(choice.groups[point]);
     }
     auto view = LiberaProceduralModelView{};
     view.vertices = vertices.data();
@@ -213,12 +225,22 @@ auto build(const Choice& choice, const std::vector<float>& positions, std::share
     if (const auto result = set->configure(view); result != Result::Ok) return result;
     if (count)
         if (const auto result = set->setChains(std::move(chains)); result != Result::Ok) return result;
-    out = std::move(set);
+    if (count && (out.alive != kLbNoColumn || out.group != kLbNoColumn))
+    {
+        auto columns = std::vector<std::vector<float>>(point_set::kLbMaxUserColumns);
+        const auto fill = [&](std::uint8_t column, auto value) {
+            if (column == kLbNoColumn) return;
+            columns[column].assign(count * 4, 0.0f);
+            for (auto point = std::size_t{}; point < count; ++point) columns[column][point * 4] = value(point);
+        };
+        fill(out.alive, [&](std::size_t point) { return choice.bones[point] == kLbMissingBone ? 0.0f : 1.0f; });
+        fill(out.group, [&](std::size_t point) { return static_cast<float>(choice.groups[point]); });
+        if (const auto result = set->setUserColumns(std::move(columns)); result != Result::Ok) return result;
+    }
+    out.live = std::move(set);
+    out.before.reset();
     return Result::Ok;
 }
-
-// The slot's own name in a message about it. No name in a bone list has this first letter.
-auto saidSlot(const std::string& slot) -> std::string { return '\x1f' + slot; }
 
 auto unknownSlot(const std::string& slot, const std::vector<std::string>& slots) -> std::string
 {
@@ -263,27 +285,30 @@ auto SpawnableHost::setPointSetBones(const char* slot, const char* list, const c
             next.said.push_back(item.about);
             message += (message.empty() ? "" : "\n") + item.text;
         }
-        if (const auto about = bone_points_detail::saidSlot(next.name); std::find(next.said.begin(), next.said.end(), about) == next.said.end())
-            if (const auto known = pointSetPointSlots(); std::find(known.begin(), known.end(), next.name) == known.end())
+        if (found == slots.end())
+        {
+            // The package decides who reads the slot, so this is asked once.
+            auto known = pointSetPointSlots();
+            if (std::find(known.begin(), known.end(), next.name) != known.end()) next.sets.push_back({setKey({next.name, {}})});
+            for (const auto& read : pointSetBoneReads())
             {
-                next.said.push_back(about);
-                message += (message.empty() ? "" : "\n") + bone_points_detail::unknownSlot(next.name, known);
+                if (std::find(known.begin(), known.end(), read.slot) == known.end()) known.push_back(read.slot);
+                if (read.slot == next.name) next.sets.push_back({setKey(read), read.alive, read.group});
             }
+            if (next.sets.empty()) message += (message.empty() ? "" : "\n") + bone_points_detail::unknownSlot(next.name, known);
+        }
         const auto missing = [](std::uint32_t a, std::uint32_t b) { return (a == kLbMissingBone) == (b == kLbMissingBone); };
-        const auto same = next.chosen && before.names == next.choice.names &&
+        const auto same = next.chosen && before.names == next.choice.names && before.groups == next.choice.groups &&
             std::equal(before.bones.begin(), before.bones.end(), next.choice.bones.begin(), next.choice.bones.end(), missing);
         next.chosen = true;
         bones = next.choice.bones;
-        auto set = std::shared_ptr<point_set::PointSet>{};
         if (!same)
         {
             next.posed = false;
-            if (const auto result = bone_points_detail::build(next.choice, next.positions, set); result != Result::Ok) return result;
-            next.live = set;
-            next.before.reset();
+            for (auto& set : next.sets)
+                if (const auto result = bone_points_detail::build(next.choice, next.positions, set); result != Result::Ok) return result;
+            for (const auto& set : next.sets) publishSharedPointSet(set.key, set.live);
         }
-        next.key = pointSetPointsKey(slot);
-        if (set) publishSharedPointSet(next.key, std::move(set));
         if (found == slots.end()) slots.push_back(std::move(next));
         else *found = std::move(next);
         return Result::Ok;
@@ -318,12 +343,15 @@ auto SpawnableHost::setPointSetBonePose(const char* slot, const float* matrices,
         if (found->posed && positions == found->positions) return Result::Ok;
         // The list is the same, so only the places change. The set before the live one is free when every world has taken
         // the live one; a set that a reader still holds is never written.
-        auto set = std::move(found->before);
-        if (set && set.use_count() == 1) std::atomic_thread_fence(std::memory_order_acquire);
-        else set = std::make_shared<point_set::PointSet>(*found->live);
-        if (const auto result = set->reposition(positions.data(), static_cast<std::uint32_t>(count)); result != Result::Ok) return result;
-        publishSharedPointSet(found->key, set);
-        found->before = std::exchange(found->live, std::move(set));
+        for (auto& item : found->sets)
+        {
+            auto set = std::move(item.before);
+            if (set && set.use_count() == 1) std::atomic_thread_fence(std::memory_order_acquire);
+            else set = std::make_shared<point_set::PointSet>(*item.live);
+            if (const auto result = set->reposition(positions.data(), static_cast<std::uint32_t>(count)); result != Result::Ok) return result;
+            publishSharedPointSet(item.key, set);
+            item.before = std::exchange(item.live, std::move(set));
+        }
         found->positions.swap(positions);
         found->posed = true;
         return Result::Ok;

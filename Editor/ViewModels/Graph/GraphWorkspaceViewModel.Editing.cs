@@ -693,7 +693,7 @@ public sealed partial class GraphWorkspaceViewModel
     }
 
     private GraphNodeViewModel CreateNodeCore(GraphNodeKind kind, double? x, double? y, bool isPolymorphic,
-        IReadOnlyList<NodeParameterSnapshot>? parameters = null, GraphSnapshot? childGraph = null, bool validatePlacement = true)
+        IReadOnlyList<NodeParameterSnapshot>? parameters = null, GraphSnapshot? childGraph = null, bool validatePlacement = true, string? name = null)
     {
         if ((kind == GraphNodeKind.GraphGroup || kind == GraphNodeKind.SpawnableGroup ||
              CpuParticleSchema.HasChild(kind)) && _graphPath.Count >= MaxGraphDepth)
@@ -720,7 +720,7 @@ public sealed partial class GraphWorkspaceViewModel
         var node = new GraphNodeViewModel(
             this,
             definition,
-            isPolymorphic ? LocalizationService.Shared.GetEnglishOrDefault(family?.DisplayNameKey ?? definition.DisplayNameKey, definition.Name) : definition.Name,
+            name ?? (isPolymorphic ? LocalizationService.Shared.GetEnglishOrDefault(family?.DisplayNameKey ?? definition.DisplayNameKey, definition.Name) : definition.Name),
             x ?? defaultX,
             y ?? 80,
             id: nodeId,

@@ -4,7 +4,7 @@ extends SceneTree
 # LiberaBoneSlotVerification: the BulletHell sample, whose particle n follows point n of the slot "Bullets", on two
 # characters. One has the hands, the other a foot, a name that is missing, and the other foot; only the list differs.
 # Then a bone moves, and the list changes while it plays.
-# Fixtures: CommentImageSmokeTests --point-set-fixtures <dir>; copy bone-slot.lfxp and bone-slot.system.txt next to this
+# Fixtures: CommentImageSmokeTests --point-set-fixtures <dir>; copy bone-slot.lfxp, bone-slot.system.txt and bone-list.lfxp next to this
 # script.
 
 const SLOT := "Bullets"
@@ -74,8 +74,20 @@ func run() -> void:
 		return
 	if not follows(between, 0, bone(two, "hand_l"), "Named skeleton"):
 		return
+	# An effect that brings its own list, "hand_l, hand_r; foot_l, foot_r", on a node that says nothing. Then the node has a list.
+	var own: Variant = ClassDB.instantiate("LiberaFxEffect")
+	two.add_child(own)
+	if not check(own._play_package(FileAccess.get_file_as_bytes("res://bone-list.lfxp")) == 0 and own._advance(0.0) == 0, "Play the effect's own list"):
+		return
+	if not (follows(own, 0, bone(two, "hand_l"), "Own list") and follows(own, 3, bone(two, "foot_r"), "Own list") and hidden(own, 4)):
+		return
+	own.set_bone_slot(SLOT, "foot_r")
+	if not check(own._advance(1.0 / 60) == 0, "Advance the node's list"):
+		return
+	if not (follows(own, 0, bone(two, "foot_r"), "List of the node") and hidden(own, 1)):
+		return
 	await modifier(first, one)
-	for player in [first, second, between]:
+	for player in [first, second, between, own]:
 		player.stop()
 	print("PASS: Godot bone slots match Unreal")
 	quit(0)

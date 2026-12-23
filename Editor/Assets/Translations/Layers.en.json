@@ -344,6 +344,8 @@
   "Layers.Card.SharedPoints": "Shared '{0}' · from every publisher",
   "Layers.Card.LibraryPoints": "Library '{0}' · {1}",
   "Layers.Card.ExternalPoints": "Slot '{0}' · filled by the game",
+  "Layers.Card.Bones": "Slot '{0}' · bones: {1}",
+  "Layers.Card.BonesNone": "Slot '{0}' · bones: named where the effect is placed",
   "Layers.Card.Particles": "Live particles of '{0}'",
   "Layers.Card.Topology": "Lines of ◆ {0}",
   "Layers.Card.Attributes": "Color per point",

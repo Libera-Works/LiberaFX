@@ -8,6 +8,7 @@
   "descriptionKey": "PointSet.Help.ExternalPoints",
   "group": "Point Sets",
   "groupNameKey": "PointSet.Group",
+  "keywords": ["bone", "socket", "skeleton", "joint", "attach", "hand", "ボーン", "骨", "ソケット", "スケルトン"],
   "portType": "Model",
   "portCategory": "Parameter",
   "places": { "attribute": "usable" },
@@ -31,6 +32,7 @@
         "kind": "choices",
         "choices": [
           { "value": "slot", "name": "This effect's slot", "displayNameKey": "PointSet.ExternalSource.Slot" },
+          { "value": "bones", "name": "Bones and sockets", "displayNameKey": "PointSet.ExternalSource.Bones" },
           { "value": "shared", "name": "Shared name", "displayNameKey": "PointSet.ExternalSource.Shared" },
           { "value": "library", "name": "Point Set library", "displayNameKey": "PointSet.ExternalSource.Library" }
         ]
@@ -75,6 +77,13 @@
       "displayNameKey": "PointSet.Slot",
       "type": "string",
       "defaultValue": "Points"
+    },
+    {
+      "id": "bones",
+      "name": "Bones",
+      "displayNameKey": "PointSet.BoneList",
+      "type": "string",
+      "defaultValue": ""
     }
   ]
 }

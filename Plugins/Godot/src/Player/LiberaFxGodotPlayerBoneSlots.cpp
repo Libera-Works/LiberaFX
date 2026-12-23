@@ -74,10 +74,30 @@ void LiberaFxEffect::set_bone_slot(const String& slot, const String& bones, cons
 
 Result LiberaFxEffect::publishBoneSlots(SpawnableHost& host) const
 {
-    if (boneSlots_.is_empty() && boneSlotStates_.empty()) return Result::Ok;
-    const auto slots = boneSlots_.keys();
+    if (!packageBoneSlotsRead_) {
+        for (auto& [slot, list] : host.pointSetBoneLists()) packageBoneSlots_.emplace(slot, list);
+        packageBoneSlotsRead_ = true;
+    }
+    if (boneSlots_.is_empty() && boneSlotStates_.empty() && packageBoneSlots_.empty()) return Result::Ok;
+    // The slots of this node, then those of the effect that it says nothing about. The effect's list counts for an empty one.
+    struct Entry { std::string slot, bones; godot::NodePath skeleton; };
+    auto entries = std::vector<Entry>{};
     auto kept = std::set<std::string>{};
-    for (auto index = 0; index < slots.size(); ++index) kept.insert(boneSlotText(slots[index]));
+    const auto slots = boneSlots_.keys();
+    for (auto index = 0; index < slots.size(); ++index) {
+        auto entry = Entry{boneSlotText(slots[index]), {}, {}};
+        if (entry.slot.empty() || !kept.insert(entry.slot).second) continue;
+        const auto value = boneSlots_[slots[index]];
+        if (value.get_type() == godot::Variant::DICTIONARY) {
+            const auto from = Dictionary(value);
+            entry.bones = boneSlotText(from.get("bones", ""));
+            entry.skeleton = from.get("skeleton", godot::NodePath());
+        } else entry.bones = boneSlotText(value);
+        if (const auto own = packageBoneSlots_.find(entry.slot); entry.bones.empty() && own != packageBoneSlots_.end()) entry.bones = own->second;
+        entries.push_back(std::move(entry));
+    }
+    for (const auto& [slot, list] : packageBoneSlots_)
+        if (!list.empty() && kept.insert(slot).second) entries.push_back({slot, list, {}});
     auto bones = std::vector<std::uint32_t>{};
     auto message = std::string{};
     // A slot that left the node is empty from now on.
@@ -90,17 +110,7 @@ Result LiberaFxEffect::publishBoneSlots(SpawnableHost& host) const
     const auto toOwner = get_global_transform().affine_inverse();
     const auto parent = get_parent() ? godot::ObjectID(get_parent()->get_instance_id()) : godot::ObjectID();
     auto matrices = std::vector<float>{};
-    for (auto index = 0; index < slots.size(); ++index) {
-        const auto slot = boneSlotText(slots[index]);
-        if (slot.empty()) continue;
-        const auto value = boneSlots_[slots[index]];
-        auto list = std::string{};
-        auto path = godot::NodePath{};
-        if (value.get_type() == godot::Variant::DICTIONARY) {
-            const auto entry = Dictionary(value);
-            list = boneSlotText(entry.get("bones", ""));
-            path = entry.get("skeleton", godot::NodePath());
-        } else list = boneSlotText(value);
+    for (const auto& [slot, list, path] : entries) {
         const auto pathText = boneSlotText(godot::String(path));
         auto& state = boneSlotStates_[slot];
         auto* skeleton = godot::Object::cast_to<godot::Skeleton3D>(godot::ObjectDB::get_instance(state.skeleton));

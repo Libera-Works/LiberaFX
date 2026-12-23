@@ -543,6 +543,11 @@ public:
         std::uint32_t count) noexcept;
     // #105 External Points: any point list of the game (enemies, hits), vertices in host space, no triangles.
     std::vector<std::string> pointSetPointSlots() const;
+    // #165: the Point Sets of the package that read bones and sockets by slot (table kind 16), one entry per distinct read.
+    // pointSetBoneLists: their slots, each with the list that counts while the placed effect says nothing about it (the first
+    // one that is not empty). The engine gives it to setPointSetBones.
+    std::vector<bone_points::Read> pointSetBoneReads() const;
+    std::vector<std::pair<std::string, std::string>> pointSetBoneLists() const;
     // #201: the shared Point Sets the package reads (table kind 12), one entry per distinct read. The shared effect
     // world supplies them before each advance (EffectWorld::setSharedPoints). The package decides them: the host keeps
     // the list from its creation on (#388).

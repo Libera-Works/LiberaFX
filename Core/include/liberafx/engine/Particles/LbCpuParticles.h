@@ -1,4 +1,5 @@
 #pragma once
+#include "liberafx/engine/PointSets/LbBonePoints.h"
 #include "liberafx/engine/PointSets/LbSharedPointSets.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include "liberafx/LiberaFX.h"
@@ -177,6 +178,8 @@ public:
     // #105: Engine Spline slots (name, most splines) and External Points slots, in table order.
     std::vector<PointSetCurveSlot> pointSetCurveSlots() const;
     std::vector<std::string> pointSetPointSlots() const;
+    // #165: the bone slots this world's table reads (kind 16), one entry per distinct key.
+    std::vector<bone_points::Read> pointSetBoneReads() const;
     // #201: the shared Point Sets this world's table reads (kind 12), one entry per distinct key.
     std::vector<shared_points::Read> sharedPointReads() const;
     // #110: Point Set `index` (package order) as it is now, in the frozen layout (point_set::freeze).

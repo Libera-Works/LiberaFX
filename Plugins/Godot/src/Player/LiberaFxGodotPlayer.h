@@ -623,9 +623,11 @@ private:
         bool found = false;
     };
     mutable std::map<std::string, BoneSlotState> boneSlotStates_;
+    mutable std::map<std::string, std::string> packageBoneSlots_; // the lists the effect brings, read once a host
+    mutable bool packageBoneSlotsRead_ = false;
     Dictionary boneSlots_;
 public:
-    // Slot name to its list ("hand_l, hand_r"), or to {"bones": list, "skeleton": NodePath}.
+    // Slot name to its list ("hand_l, hand_r"), or to {"bones": list, "skeleton": NodePath}. An empty list: the effect's own.
     void set_bone_slots(const Dictionary& slots) { boneSlots_ = slots; }
     Dictionary get_bone_slots() const { return boneSlots_; }
     void set_bone_slot(const String& slot, const String& bones, const godot::NodePath& skeleton);

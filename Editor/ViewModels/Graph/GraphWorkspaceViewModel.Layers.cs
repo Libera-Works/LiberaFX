@@ -403,7 +403,19 @@ public sealed partial class GraphWorkspaceViewModel
          // Built-in Procedural Material presets (post-process.md §1.4), where a Procedural Material can be added.
          .. AvailableNodeDefinitions.Any(definition => definition.Kind == NamedNodePreset.MaterialKind)
              ? ProceduralResourceSchema.MaterialPresets.Select(name => new NamedNodePreset(NamedNodePreset.Material, name))
-             : []];
+             : [],
+         // #165: External Points that read bones, under the name people look for.
+         .. IsAttributeLayer ? [new NamedNodePreset(NamedNodePreset.Bones, "Bones")] : Array.Empty<NamedNodePreset>()];
+
+    /// <summary>#165: an External Points card that reads bones and sockets of the character the effect is placed on.</summary>
+    public GraphNodeViewModel CreateBonePoints(double? x = null, double? y = null)
+    {
+        static NodeParameterSnapshot Text(string id, string value) => new(id, "string", System.Text.Json.JsonSerializer.SerializeToElement(value));
+        var node = CreateNodeCore(NamedNodePreset.BonesKind, x, y, false, [Text("source", "bones"), Text("slot", "Bones")],
+            name: LiberaFx.Services.Settings.LocalizationService.Shared.Get("PointSet.Preset.Bones"));
+        SelectNode(node);
+        return node;
+    }
 
     /// <summary>A Procedural Material whose recipe is the built-in preset (an ordinary, editable copy).</summary>
     public GraphNodeViewModel CreateMaterialPresetNode(string preset, double? x = null, double? y = null)
@@ -423,6 +435,7 @@ public sealed partial class GraphWorkspaceViewModel
         NamedNodePreset.Field => CreateWorldFieldNode(preset.Name, x, y),
         NamedNodePreset.Topology => CreateTopologyDrawNode(preset.Name, x, y),
         NamedNodePreset.Material => CreateMaterialPresetNode(preset.Name, x, y),
+        NamedNodePreset.Bones => CreateBonePoints(x, y),
         _ => throw new InvalidOperationException($"Unknown node preset '{preset.Kind}'.")
     };
 
@@ -531,11 +544,14 @@ public sealed record NamedNodePreset(string Kind, string Name)
     public const string Topology = "topology";
     /// <summary>A built-in Procedural Material preset (Name = its id, e.g. builtin:distortion-ring).</summary>
     public const string Material = "material";
+    /// <summary>#165: External Points with From = Bones and sockets.</summary>
+    public const string Bones = "bones";
+    public static readonly GraphNodeKind BonesKind = new(LiberaFx.Converter.Cpu.PointSetTable.ExternalPointsKind);
     public static readonly GraphNodeKind MaterialKind = new(ProceduralResourceSchema.MaterialId);
-    public GraphNodeKind NodeKind => Kind == Field ? GraphWorkspaceViewModel.WorldFieldReadKind : Kind == Material ? MaterialKind : DirectDrawSchema.Kind;
+    public GraphNodeKind NodeKind => Kind == Field ? GraphWorkspaceViewModel.WorldFieldReadKind : Kind == Material ? MaterialKind : Kind == Bones ? BonesKind : DirectDrawSchema.Kind;
     public string Identifier => Kind + ":" + Name;
 
     public static NamedNodePreset? Parse(string identifier) =>
-        identifier.IndexOf(':') is var colon and > 0 && identifier[..colon] is Field or Topology or Material
+        identifier.IndexOf(':') is var colon and > 0 && identifier[..colon] is Field or Topology or Material or Bones
             ? new(identifier[..colon], identifier[(colon + 1)..]) : null;
 }

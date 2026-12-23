@@ -447,22 +447,27 @@ Positions are world positions; colors are optional, one a point. The points have
 <a id="bones-and-sockets"></a>
 ### Bones and sockets of a character
 
-The points of a slot can be bones. The effect names only the slot. The placed effect says which bones fill it, in **Bone Slots** (Unreal, Unity) or `bone_slots` (Godot). So one effect can join the hands of one character and the feet of another.
+The points of a slot can be the bones of the character that the effect is placed on. In the Attribute Graph, choose **Add Node → Bones and Sockets**. It is an External Points card with **From = Bones and sockets**, a **Slot** and a list, **Bones**.
+
+The list on the card counts by default. The placed effect can have another one for the slot, in **Bone Slots** (Unreal, Unity) or `bone_slots` (Godot), and that one then replaces it as a whole. So one effect can join the hands of one character and the feet of another. A slot with an empty list takes the list of the card.
 
 ```
 hand_l, hand_r          point 0 is the left hand, point 1 the right hand
 foot_l, foot_r          the same effect, at the feet
 finger_*                every name that starts with finger_, sorted by name (finger_2 before finger_10)
+hand_l, hand_r; foot_l, foot_r    two groups: a line joins the hands, another line the feet
 ```
 
 * **The number of a point is its place in the list**, not the number of the bone in the skeleton. It is the same in every engine. A name may be there twice, so a line can return to its start.
+* **`;` starts a new group.** A line joins only the points of one group. The numbers of the points go on through all groups.
 * `*` stands for any letters and may be anywhere. A pattern leaves out the names that are in the list already. A slot has at most 256 points.
 * Upper and lower case do not matter when no name fits exactly.
-* **A name that is missing** keeps its number, so the other points do not move. Its point stays where it was last (or at the effect, if it never had a place), and a line leaves it out. A warning names it once, with names that look like it. The effect looks for it again about twice a second at 60 frames a second. Particles do not know that the bone is missing: do not pick its point.
+* **A name that is missing** keeps its number, so the other points do not move. Its point stays where it was last (or at the effect, if it never had a place), and a line leaves it out. A warning names it once, with names that look like it. The effect looks for it again about twice a second at 60 frames a second. **Alive** is 0 for its point, so particles can tell.
 * **A slot name that the effect does not have** gives one warning, with the slots it has.
 * The points are in the space of the effect, like an Engine Spline. To place particles in the world, use **Transform Point** with **Emitter Input**.
 * **To stay on a bone**, keep the **Location** of Point Set Sample and read the point again in Update. Emitting from it only at the start leaves the particle behind.
-* The points have a position only, no turn and no speed.
+* Besides the position, each point has two attributes, which Read Point Attributes reads: **Alive** (1, or 0 while the bone is missing) and **Group** (from 0). There is no turn and no speed yet.
+* A card with **From = This effect's slot** can be filled with bones too, by the placed effect only. Its points have no Alive and no Group.
 
 How each engine finds the skeleton and the names: [SDK and runtime reference](engine-integration.md#bone-slots).
 

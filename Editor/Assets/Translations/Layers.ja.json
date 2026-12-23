@@ -344,6 +344,8 @@
   "Layers.Card.SharedPoints": "共有名「{0}」· 世界中の出し手から",
   "Layers.Card.LibraryPoints": "ライブラリ「{0}」· {1}",
   "Layers.Card.ExternalPoints": "スロット「{0}」· ゲームが渡します",
+  "Layers.Card.Bones": "スロット「{0}」· ボーン：{1}",
+  "Layers.Card.BonesNone": "スロット「{0}」· ボーンは配置した側で指定します",
   "Layers.Card.Particles": "「{0}」の生きているパーティクル",
   "Layers.Card.Topology": "◆ {0} の線",
   "Layers.Card.Attributes": "点ごとの Color",

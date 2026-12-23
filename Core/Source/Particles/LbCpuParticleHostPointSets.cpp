@@ -196,6 +196,36 @@ std::vector<PointSetCurveSlot> SpawnableHost::pointSetCurveSlots() const
     return slots;
 }
 
+std::vector<bone_points::Read> SpawnableHost::pointSetBoneReads() const
+{
+    auto reads = std::vector<bone_points::Read>{};
+    auto add = [&](const CpuParticleWorld* world) {
+        if (!world) return;
+        for (auto& read : world->pointSetBoneReads())
+        {
+            const auto key = bone_points::setKey(read);
+            const auto found = std::find_if(reads.begin(), reads.end(), [&](const auto& item) { return bone_points::setKey(item) == key; });
+            if (found == reads.end()) reads.push_back(std::move(read));
+            else if (found->list.empty()) found->list = std::move(read.list);
+        }
+    };
+    add(impl_->cpuParticles.get());
+    for (const auto& state : impl_->templates) add(state->cpuDescriptorWorld.get());
+    return reads;
+}
+
+std::vector<std::pair<std::string, std::string>> SpawnableHost::pointSetBoneLists() const
+{
+    auto lists = std::vector<std::pair<std::string, std::string>>{};
+    for (auto& read : pointSetBoneReads())
+    {
+        const auto found = std::find_if(lists.begin(), lists.end(), [&](const auto& item) { return item.first == read.slot; });
+        if (found == lists.end()) lists.emplace_back(std::move(read.slot), std::move(read.list));
+        else if (found->second.empty()) found->second = std::move(read.list);
+    }
+    return lists;
+}
+
 std::vector<std::string> SpawnableHost::pointSetPointSlots() const
 {
     auto slots = std::vector<std::string>{};

@@ -4666,11 +4666,12 @@ This reference covers 487 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsetexternalpoints"></span>
 #### External Points
 
-`PointSetExternalPoints` — Any list of points the game sends, by slot: enemy positions, hits, waypoints. The game's Libera component gives the points (position, and optionally normal, UV and color) whenever they change. They have no triangles: pick Vertex in Point Set Sample. Until the game sends points the Point Set is empty. From Shared name: the points every publisher in the world gives under a registered shared name (for example SM_Chandelier_A/Candles; a group reads all its names), relative to this effect, with the name's attributes and Alive (1 while published, 0 for a moment after a point goes). Among them, Normal, Velocity, Rotation and Radius are converted from the game's axes and units, like the position; any other name arrives as sent. One effect lights every chandelier. No publisher: the set is empty.
+`PointSetExternalPoints` — Any list of points the game sends, by slot: enemy positions, hits, waypoints. The game's Libera component gives the points (position, and optionally normal, UV and color) whenever they change. They have no triangles: pick Vertex in Point Set Sample. Until the game sends points the Point Set is empty. From Shared name: the points every publisher in the world gives under a registered shared name (for example SM_Chandelier_A/Candles; a group reads all its names), relative to this effect, with the name's attributes and Alive (1 while published, 0 for a moment after a point goes). Among them, Normal, Velocity, Rotation and Radius are converted from the game's axes and units, like the position; any other name arrives as sent. One effect lights every chandelier. No publisher: the set is empty. From Bones and sockets: the bones of the character the effect is placed on. Bones is a list of names with commas (hand_l, hand_r); point 0 is the first one, finger_* takes every name that fits, and ; starts a new group. A line joins the points of one group. The placed effect can have another list for the slot, so one effect joins the hands of one character and the feet of another. Each point has Alive (0 while the bone is missing) and Group (from 0).
 
 - **Inputs:** Implicit definition port: `Model`
 - **Outputs:** Points `points`: `Model`
 - **Usable in:** Attribute
+- **Also found by:** `bone`, `socket`, `skeleton`, `joint`, `attach`, `hand`, `ボーン`, `骨`, `ソケット`, `スケルトン`
 - **Settings and defaults:**
   - From `source` (`string`): `"slot"`
   - Shared name id `shared` (`string`): `""`
@@ -4680,6 +4681,7 @@ This reference covers 487 built-in authoring definitions. Some typed variants ar
   - Library Point Set `libraryOutput` (`string`): `""`
   - Load `libraryLoad` (`string`): `"hard"`
   - Slot `slot` (`string`): `"Points"`
+  - Bones `bones` (`string`): `""`
 
 <span id="node-pointsetfile"></span>
 #### Point File

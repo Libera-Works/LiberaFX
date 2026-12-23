@@ -347,7 +347,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_particle_at(
     });
 }
 namespace interop_cpu_particles_detail {
-// 0 meshes, 1 skeletal meshes, 2 Engine Spline slots (maxima filled), 3 External Points slots, 4 #102 textures.
+// 0 meshes, 1 skeletal meshes, 2 Engine Spline slots (maxima filled), 3 External Points slots, 4 #102 textures,
+// 5 #165 bone slots (each a slot and its list).
 LiberaResult writeIdentities(LiberaSpawnableHostHandle host, int which, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count,
     uint32_t* maxima = nullptr, uint32_t maximaCapacity = 0)
 {
@@ -363,6 +364,12 @@ LiberaResult writeIdentities(LiberaSpawnableHostHandle host, int which, char* bu
         else if (which == 1) identities = found->pointSetSkinnedMeshIdentities();
         else if (which == 3) identities = found->pointSetPointSlots();
         else if (which == 4) identities = found->pointSetTextureIdentities();
+        else if (which == 5)
+            for (const auto& [slot, list] : found->pointSetBoneLists())
+            {
+                identities.push_back(slot);
+                identities.push_back(list);
+            }
         else
             for (const auto& slot : found->pointSetCurveSlots())
             {
@@ -381,7 +388,7 @@ LiberaResult writeIdentities(LiberaSpawnableHostHandle host, int which, char* bu
         auto total = std::size_t{};
         for (const auto& identity : identities) total += identity.size() + 1;
         *bytes = static_cast<uint32_t>(total);
-        *count = static_cast<uint32_t>(identities.size());
+        *count = static_cast<uint32_t>(which == 5 ? identities.size() / 2 : identities.size());
         if (total > capacity) return LIBERA_INSUFFICIENT_WORK;
         for (const auto& identity : identities)
         {
@@ -437,6 +444,11 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_point_slots(
     LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count)
 {
     return writeIdentities(host, 3, buffer, capacity, bytes, count);
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_bone_slots(
+    LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count)
+{
+    return writeIdentities(host, 5, buffer, capacity, bytes, count);
 }
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_curve(
     LiberaSpawnableHostHandle host, const char* slot, uint32_t index, uint32_t type, uint32_t closed, const float* knots, uint32_t count)

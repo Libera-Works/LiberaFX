@@ -65,13 +65,15 @@ void lists()
     LIBERAFX_CHECK(choose("b*", {"root", "bone", "bone"}).bones == Bones{1});
     LIBERAFX_CHECK(choose("bone, b*", {"root", "bone", "bone"}).bones == Bones{1});
 
-    // Groups come later; until then a ';' is said, not guessed.
-    LIBERAFX_CHECK(choose("hand_l; foot_l", skeleton).bones.empty() && choose("hand_l; foot_l", skeleton).messages.size() == 1);
+    // ';' starts a group. An empty one keeps its number, and a pattern leaves out what another group has.
+    const auto groups = choose("hand_r, tail; ;foot_*, *_l;", skeleton);
+    LIBERAFX_CHECK(groups.bones == Bones{2, kLbMissingBone, 6, 7, 1} && groups.groups == Bones{0, 0, 2, 2, 2} && groups.messages.size() == 1);
+    LIBERAFX_CHECK(choose("hand_l, hand_r", skeleton).groups == Bones{0, 0} && choose(";", skeleton).bones.empty());
 
     auto many = Names{};
     for (auto bone = 0; bone < 300; ++bone) many.push_back("b" + std::to_string(bone));
     const auto most = choose("*", many);
-    LIBERAFX_CHECK(most.bones.size() == bone_points::kLbMaxBonePoints && most.bones[10] == 10 && most.names.size() == most.bones.size() &&
+    LIBERAFX_CHECK(most.bones.size() == bone_points::kLbMaxBonePoints && most.bones[10] == 10 && most.names.size() == most.bones.size() && most.groups.size() == most.bones.size() &&
         most.messages.size() == 1);
 
     // Point Set Weight reads its bone and section names with the same patterns.
@@ -220,6 +222,60 @@ void slots(const Fixture& fixture, const CoordinateBasis& basis)
     LIBERAFX_CHECK(one.line().empty());
 }
 
+// A package that brings its own list ("hand_l, hand_r; foot_l, foot_r"): the engine reads it from the host. Its points have
+// Alive and Group, each group is a line, and another list from the placed effect replaces it.
+void packageList(const Fixture& fixture, const CoordinateBasis& basis)
+{
+    auto placed = Placed(fixture, basis);
+    const auto reads = placed.host->pointSetBoneReads();
+    LIBERAFX_CHECK(reads.size() == 1 && reads[0].slot == "Bullets" && reads[0].alive != reads[0].group);
+    LIBERAFX_CHECK(placed.host->pointSetPointSlots().empty());
+    const auto lists = placed.host->pointSetBoneLists();
+    LIBERAFX_CHECK(lists.size() == 1 && lists[0].first == "Bullets" && lists[0].second == "hand_l, hand_r; foot_l, foot_r");
+    const auto column = [&](std::uint8_t index) {
+        const auto set = SpawnableHostTestAccess::set(*placed.host, bone_points::setKey(reads[0]));
+        LIBERAFX_CHECK(set);
+        auto out = std::vector<double>{};
+        for (auto point = std::uint32_t{}; point < set->count(point_set::Domain::Point); ++point)
+        {
+            double value[4]{};
+            LIBERAFX_CHECK(set->read({0, point_set::Domain::Point, point, 0, 0}, point_set::kLbUserColumnBase + index, value) == Result::Ok);
+            out.push_back(value[0]);
+        }
+        return out;
+    };
+    const auto strips = [&] {
+        auto snapshots = std::array<CpuParticleSnapshot, 16>{};
+        auto timings = std::array<CpuParticleTiming, 16>{};
+        auto written = std::size_t{};
+        LIBERAFX_CHECK(placed.host->cpuFieldRead({}, kLbPointSetTopologySource, 0, snapshots.data(), timings.data(), 16, written) == Result::Ok);
+        auto out = Bones{};
+        for (auto index = std::size_t{}; index < written; ++index) out.push_back(static_cast<std::uint32_t>(snapshots[index].id >> 32));
+        return out;
+    };
+    auto chosen = Bones{};
+    const auto message = placed.bones(lists[0].second.c_str(), {"foot_r", "foot_l", "hand_l"}, chosen);
+    LIBERAFX_CHECK(chosen == Bones{2, kLbMissingBone, 1, 0} && message.find("'hand_r' was not found") != std::string::npos);
+    LIBERAFX_CHECK(message.find("slot") == std::string::npos);
+    // Twice, so that a set that is used again has the columns too.
+    for (auto time = 0; time < 4; ++time)
+    {
+        placed.pose({{1.0 + time, 2, 3}, {99, 99, 99}, {3, 0, .5}, {4, 0, .25}});
+        placed.step();
+        placed.particleAt(0, 1 + time, 2, 3);
+        placed.particleAt(3, 4, 0, .25);
+        LIBERAFX_CHECK(column(reads[0].alive) == std::vector<double>{1, 0, 1, 1} && column(reads[0].group) == std::vector<double>{0, 0, 1, 1});
+        LIBERAFX_CHECK(strips() == Bones{0, 1, 1} && placed.line() == std::vector<float>{1.0f + time, 3, 4});
+    }
+    // The same names in other groups are another set.
+    placed.bones("hand_l; hand_r; foot_l; foot_r", {"foot_r", "foot_l", "hand_l"}, chosen);
+    placed.step();
+    LIBERAFX_CHECK(strips() == Bones{0, 2, 3} && column(reads[0].group) == std::vector<double>{0, 1, 2, 3});
+    auto wrong = std::string{};
+    LIBERAFX_CHECK(placed.host->setPointSetBones("Bones", "", nullptr, 0, chosen, wrong) == Result::Ok);
+    LIBERAFX_CHECK(wrong.find("slot 'Bones'. It has: Bullets.") != std::string::npos);
+}
+
 // A character that stands still makes no new set.
 void unchangedPoseKeepsItsSet(const Fixture& fixture)
 {
@@ -341,6 +397,17 @@ int main(int argc, char** argv)
     std::copy(id.begin(), id.end(), fixture.system.begin());
     for (const auto& basis : {CoordinateBasis::unreal(), CoordinateBasis::unity(), CoordinateBasis::godot()}) slots(fixture, basis);
     for (const auto& basis : {CoordinateBasis::unreal(), CoordinateBasis::unity(), CoordinateBasis::godot()}) aHeldSetNeverChanges(fixture, basis);
+    auto own = Fixture{};
+    const auto ownData = bytes(root + "/BulletHellBones.lfxp");
+    LIBERAFX_CHECK(loadSpawnablePackage(ownData.data(), ownData.size(), own.package) == Result::Ok);
+    own.system = fixture.system;
+    for (const auto& basis : {CoordinateBasis::unreal(), CoordinateBasis::unity(), CoordinateBasis::godot()}) packageList(own, basis);
+    // A package cut anywhere is refused, never read past its end.
+    for (auto size = std::size_t{}; size < ownData.size(); size += 7)
+    {
+        auto cut = SpawnablePackage{};
+        LIBERAFX_CHECK(loadSpawnablePackage(ownData.data(), size, cut) != Result::Ok);
+    }
     unknownSlotIsSaidOnce(fixture);
     unchangedPoseKeepsItsSet(fixture);
     if (argc > 2 && std::strcmp(argv[2], "--timings") == 0) timings(fixture);

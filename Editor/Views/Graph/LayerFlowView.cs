@@ -572,6 +572,10 @@ public sealed partial class LayerFlowView : UserControl
         if (layer == GraphLayer.Attribute)
         {
             add.Items.Add(ShapeMenu(graph, at));
+            var bones = new MenuItem { Header = text.Get("PointSet.Preset.Bones") };
+            bones.Click += (_, _) => graph.RunAuthoringAction(() =>
+                graph.CreateBonePoints(graph.Nodes.Count == 0 ? 0 : graph.Nodes.Max(node => node.X) + 240, at.Y));
+            add.Items.Add(bones);
             add.Items.Add(new Separator());
         }
         foreach (var definition in graph.AvailableNodeDefinitions.Where(item =>

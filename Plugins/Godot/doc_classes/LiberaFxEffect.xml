@@ -480,7 +480,7 @@
 			Plays when the node is ready. Not in the editor.
 		</member>
 		<member name="bone_slots" type="Dictionary" setter="set_bone_slots" getter="get_bone_slots" default="{}">
-			The bones that fill the External Points slots of the effect: the name of a slot and its list, for example [code]{"Bones": "hand_l, hand_r"}[/code]. The first name is point 0. [code]finger_*[/code] takes every name that fits, sorted by name. A name is a bone of the [Skeleton3D], or a [Node3D] below it. The skeleton is the one above this node, else the only one below its parent. To choose another one, write [code]{"Bones": {"bones": "hand_l", "skeleton": NodePath("../Hero/Skeleton3D")}}[/code].
+			The bones that fill the External Points slots of the effect: the name of a slot and its list, for example [code]{"Bones": "hand_l, hand_r"}[/code]. The first name is point 0. [code]finger_*[/code] takes every name that fits, sorted by name. [code];[/code] starts a new group: a line joins the points of one group. An empty list, or a slot that is not here, takes the list that the effect brings. A name is a bone of the [Skeleton3D], or a [Node3D] below it. The skeleton is the one above this node, else the only one below its parent. To choose another one, write [code]{"Bones": {"bones": "hand_l", "skeleton": NodePath("../Hero/Skeleton3D")}}[/code].
 		</member>
 		<member name="camera_cut_distance" type="float" setter="set_camera_cut_distance" getter="get_camera_cut_distance" default="10.0">
 			A camera that moves farther than this in one frame, in metres, counts as a cut.

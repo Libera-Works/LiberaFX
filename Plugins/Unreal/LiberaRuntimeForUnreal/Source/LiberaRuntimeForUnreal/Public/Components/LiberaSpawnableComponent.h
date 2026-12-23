@@ -181,7 +181,8 @@ struct FLiberaBoneSlot
     FString Slot = TEXT("Bones");
 
     /** Names of bones and sockets with commas, for example "hand_l, hand_r". Point 0 is the first one. "finger_*" takes
-        every name that fits, sorted by name. */
+        every name that fits, sorted by name. ";" starts a new group: a line joins the points of one group. Empty: the list
+        that the effect brings for the slot. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime")
     FString Bones;
 
@@ -355,7 +356,7 @@ public:
     UPROPERTY(EditAnywhere, Category = "Libera Runtime|Point Sets")
     TArray<FLiberaBoneSlot> BoneSlots;
 
-    // Fills a slot with other bones, also while the effect plays. An empty list empties the slot.
+    // Fills a slot with other bones, also while the effect plays. An empty list: the one the effect brings, else no points.
     void SetBoneSlot(const FString& Slot, const FString& Bones, class USkinnedMeshComponent* Skeleton = nullptr);
 
     // External Points (#105): gives a slot the game's points (world positions; colors optional, one per point).
@@ -891,6 +892,8 @@ private:
     void FollowBonePose(class USkinnedMeshComponent& mesh) const;
     void ReleaseBoneSlots() const;
     mutable TArray<FLiberaBoneSlotState> BoneSlotStates;
+    mutable TArray<FLiberaBoneSlot> PackageBoneSlots; // the lists the effect brings, read once a host
+    mutable bool bPackageBoneSlotsRead = false;
     mutable TArray<TWeakObjectPtr<UActorComponent>> BonePrerequisites;
     mutable TWeakObjectPtr<UActorComponent> BoneTickOwner;
     bool RefreshRendering();

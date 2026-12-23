@@ -56,7 +56,7 @@ FBoneSlotCharacter MakeBoneSlotCharacter(UWorld &world, USkeletalMesh &skeletal,
     // Not at the origin of the mesh: the points are in the space of the effect, not of the mesh.
     out.Effect->SetRelativeLocation(FVector(10, 20, 30));
     out.Effect->RegisterComponent();
-    out.Effect->SetBoneSlot(TEXT("Bullets"), bones);
+    if (!bones.IsEmpty()) out.Effect->SetBoneSlot(TEXT("Bullets"), bones);
     return out;
 }
 }
@@ -185,7 +185,30 @@ bool FLiberaBoneSlotTest::RunTest(const FString &)
     follows(one, 1, TEXT("Foot_R"), TEXT("Changed"));
     follows(one, 2, *root.ToString(), TEXT("Changed"));
     follows(two, 0, TEXT("Foot_L"), TEXT("Unchanged"));
-    for (auto *effect : {one.Effect, two.Effect})
+
+    // An effect that brings its own list, "hand_l, hand_r; foot_l, foot_r", on a component that says nothing. Then it has a list.
+    TArray<uint8> ownBytes;
+    auto *ownPackage = NewObject<ULiberaSpawnableAsset>();
+    if (!TestTrue(TEXT("Read the package with a list"), FFileHelper::LoadFileToArray(ownBytes, *FPaths::Combine(directory, TEXT("bone-list.lfxp")))) ||
+        !TestEqual(TEXT("Accept the package with a list"), ownPackage->SetPackageBytes(ownBytes), ELiberaRuntimeResult::Ok))
+        return false;
+    auto own = MakeBoneSlotCharacter(*world, *skeletal, *ownPackage, FTransform(FRotator(0, 45, 0), FVector(0, 300, 0)), FString());
+    if (!TestEqual(TEXT("Play the effect with a list"), own.Effect->Restart(), ELiberaRuntimeResult::Ok)) return false;
+    const auto ownStep = [&]
+    {
+        own.Effect->TickComponent(1.0f / 60, LEVELTICK_All, &own.Effect->PrimaryComponentTick);
+        FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
+    };
+    ownStep();
+    follows(own, 0, TEXT("Hand_L"), TEXT("Own list"));
+    follows(own, 3, TEXT("Foot_R"), TEXT("Own list"));
+    follows(own, 4, nullptr, TEXT("Own list"));
+    TestTrue(TEXT("It ticks after its mesh too"), waits(*own.Effect, *own.Mesh));
+    own.Effect->SetBoneSlot(TEXT("Bullets"), TEXT("Foot_R"));
+    ownStep();
+    follows(own, 0, TEXT("Foot_R"), TEXT("List of the component"));
+    follows(own, 1, nullptr, TEXT("List of the component"));
+    for (auto *effect : {one.Effect, two.Effect, own.Effect})
     {
         TestTrue(FString::Printf(TEXT("No error (%s)"), *effect->LastError), effect->LastError.IsEmpty());
         effect->Stop();

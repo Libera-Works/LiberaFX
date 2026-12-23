@@ -202,7 +202,7 @@ using namespace cpu_particle_point_sets_detail;
 // supplies the mesh for), 2 a topology (Topology Points): u8 source kind (0 a
 // 16-byte CPU system id, 1 a u32 Field index, 2 a u32 Point Set index), the rule
 // (readTopology) and a u32-length custom rule program; 5 a Procedural Spline (#105): u8 type (0 Bezier,
-// 1 Catmull-Rom), u8 closed, u32 knots, 16 f32 a knot (point_set::CurveKnot, effect space); then its World
+// 1 Catmull-Rom), u8 closed, u32 knots, 16 f32 a knot (point_set::CurveKnot, effect space); 16 bones by slot (#165); then its World
 // Field tags. An empty table means the scope has no Point Sets.
 auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
     sources.clear();
@@ -414,6 +414,37 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             sources.push_back(std::move(source));
             return Result::Ok;
         }
+        if (kind == 16) {
+            // #165 Bones and sockets (docs/design/bones.md): u32-length UTF-8 slot; u32-length UTF-8 list, which may be empty; u8
+            // the user columns of Alive and Group. Empty until the engine gives the bones of its character.
+            auto source = std::make_unique<PointSetSource>();
+            source->engineMesh = true;
+            source->external = 4;
+            const auto readText = [&](std::string& text, std::uint32_t least, std::uint32_t most) {
+                auto length = std::uint32_t{};
+                if (!readU32(at, rest, length) || length < least || length > most || length > rest || std::memchr(at, 0, length)) return false;
+                text.assign(reinterpret_cast<const char*>(at), length);
+                at += length;
+                rest -= length;
+                return true;
+            };
+            auto& bones = source->bones;
+            if (!readText(bones.slot, 1, 1024) || !readText(bones.list, 0, bone_points::kLbMaxListBytes) || rest < 2 ||
+                at[0] >= point_set::kLbMaxUserColumns || at[1] >= point_set::kLbMaxUserColumns || at[0] == at[1])
+                return Result::InvalidBinary;
+            bones.alive = at[0];
+            bones.group = at[1];
+            at += 2;
+            rest -= 2;
+            source->slot = bones.slot;
+            source->meshIdentity = bone_points::setKey(bones);
+            auto empty = std::make_shared<point_set::PointSet>();
+            if (const auto status = empty->configure(LiberaProceduralModelView{}); status != Result::Ok) return status;
+            source->set = std::move(empty);
+            if (!readSuffix(suffix, suffixLeft, *source)) return Result::InvalidBinary;
+            sources.push_back(std::move(source));
+            return Result::Ok;
+        }
         if (kind == 6 || kind == 7) {
             // Engine Spline (6): u32-length UTF-8 slot, u32 spline index, u32 most splines of the slot.
             // External Points (7): the slot only. Empty until the host supplies them.
@@ -598,7 +629,7 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         return Result::Ok;
         };
     for (auto index = 0u; index < count; ++index) {
-        if (left < 1 || *cursor > 15) return Result::InvalidBinary;
+        if (left < 1 || *cursor > 16) return Result::InvalidBinary;
         const auto kind = *cursor;
         ++cursor;
         --left;

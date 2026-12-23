@@ -1,6 +1,6 @@
 # Bones and sockets as points (#165)
 
-Status: **stage 1 is built and tested in the three engines (2026-12-23). Stages 2 to 5 are design.** The user decided the four questions on 2026-12-23 (section 9).
+Status: **stages 1 and 2 are built (2026-12-24). Stages 2b to 5 are design.** The user decided the four questions on 2026-12-23 (section 9).
 
 Builds on [Point Sets](point-sets-attributes.md), [shared Point Sets](shared-point-sets.md), [splines by slot](spline-point-sets.md) and [units](units.md).
 
@@ -104,7 +104,7 @@ As #374 decided for sockets: **it keeps its place.** The other numbers do not mo
 - Alive is 0. The point stays at its last position, or at the origin of the effect if it never had one.
 - **Lines leave it out.** The set carries `Chains` (which points exist, and their strips), and the topology uses them for bone slots also without a Constraint. A pair with one missing hand draws nothing; a chain of five goes from the second to the fourth.
 - **At run time:** one warning a name, with the effect, the slot, the skeleton and up to three similar names.
-- **In the editor** (stage 2): with an engine connected, a name that is not there is red on the card. It is a warning and does not stop the export, since the effect may be meant for another character.
+- **In the editor** (stage 2b): with an engine connected, a name that is not there is red on the card. It is a warning and does not stop the export, since the effect may be meant for another character.
 
 ## 3. How an author chooses
 
@@ -114,6 +114,7 @@ As #374 decided for sockets: **it keeps its place.** The other numbers do not mo
 | Placed component | *Bone Slots*: slot, skeleton (optional), list. It replaces the default list as a whole | The level or character designer |
 | Game code | `Set Bone Slot(slot, list)`, also while the effect plays | The programmer |
 
+- A slot that the component does not list, or lists with an empty list, takes the default list of the graph. So a component can name only the skeleton.
 - The replacement is whole and never a mix, so what one reads on the component is what plays.
 - **Numbers and rules** stay in the graph: "point 0", Particle ID as the index, one strip a group. So the graph says *what happens between the first and the second point*, and the list says which bones these are.
 - When the list changes while playing, the set changes at the next step. A particle that kept number 1 then follows the new bone 1.
@@ -153,7 +154,7 @@ One known risk: new points make Core pack the effect's whole GPU block again. Fo
 ## 6. Finding it
 
 - **Add menu, Attribute Graph:** *Bones and Sockets*. It makes an External Points card with **From = Bones and sockets**, as the Shape entries make a Procedural Model. One node type, two names in the menu.
-- **Search words** (`keywords` in the node JSON): bone, socket, skeleton, joint, attach, hand, ボーン, 骨, ソケット, スケルトン. The same words on **Source** as long as it exists (it goes when stage 3 is complete).
+- **Search words** (`keywords` in the node JSON): bone, socket, skeleton, joint, attach, hand, ボーン, 骨, ソケット, スケルトン. They are on External Points, so the assistant's node search finds it too. **Source** does not get them: it goes when stage 3 is complete.
 - The card shows the slot, the default list and, with an engine connected, how many of the names were found.
 - The guide gets a page *Bones and sockets* (EN and JA) with the three tasks people search for: emit from a hand, stay on a bone, join two bones.
 
@@ -166,7 +167,7 @@ A bone slot opens these at once: bones -> particles, bones -> Topology -> ribbon
 | | Stage | Contains | Tests |
 | --- | --- | --- | --- |
 | **1** | **The component fills a slot with bones** | Core: list rules without groups, missing points, points from matrices, lines leave missing points out. C interface. *Bone Slots* on the component and `Set Bone Slot` in three engines. The effect uses the External Points slot of today: **no change to the package or the editor** | Native: order, patterns, a missing name, a line that leaves it out, the axes and units of the three engines, cost for 100. Each engine: particles that follow hands, then feet, by the list alone; two characters with one effect; a missing name in the middle; the pose of the same step |
-| 2 | The default list on the card | From = Bones and sockets, menu entry, search words, groups with `;`, Alive and Group, names and found or missing from a connected engine, MCP, page EN and JA. New table kind in the package: **before the release candidate** | .NET: compile, menu, warnings; the fixtures of stage 1 without a component list |
+| 2 | The default list on the card | From = Bones and sockets, menu entry, search words, groups with `;`, Alive and Group, MCP, guide EN and JA. New table kind in the package (16): **before the release candidate**. **2b, on its own:** the names of a character from a connected engine, found or missing on the card. No message between engine and editor carries bone names today | .NET: compile, menu, warnings; the fixtures of stage 1 without a component list |
 | 3 | Rotation and Velocity | The check *Absolute rotation* on the card, stored in the package. When it is complete, the **Source** node is removed, without a replacement layer and with a release note | Turned and moving bone and a socket on it, relative and absolute, three engines, the same numbers |
 | 4 | Samples | Two hands -> two feet -> both, by the list alone; sword trail; magic that stays on the hand. A preview pose in the editor, so that the picture is not empty without an engine | Pictures in three engines |
 | 5 | Along the skeleton | Parent, and lines from each bone to its parent as primitives: particles spread along the limbs, lightning along the skeleton with the Mesh Edges rule planned in #192 | Native and one sample |

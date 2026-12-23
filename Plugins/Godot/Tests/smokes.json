@@ -3981,6 +3981,10 @@
         {
           "from": "point-set/bone-slot.system.txt",
           "to": "bone-slot.system.txt"
+        },
+        {
+          "from": "point-set/bone-list.lfxp",
+          "to": "bone-list.lfxp"
         }
       ],
       "repoFiles": [],

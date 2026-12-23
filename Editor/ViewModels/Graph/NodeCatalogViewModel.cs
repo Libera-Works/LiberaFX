@@ -310,6 +310,18 @@ public sealed class NodeCatalogEntryViewModel : ObservableObject
             SearchTerms = $"{preset.Name} distortion ring shockwave heat haze render target procedural material {Name}";
             return;
         }
+        if (preset.Kind == NamedNodePreset.Bones)
+        {
+            Name = text.GetNodeLabel("PointSet.Preset.Bones", "Bones and Sockets");
+            OriginalName = "Bones and Sockets";
+            KindName = preset.NodeKind.Value;
+            Namespace = "PointSet";
+            QualifiedName = "PointSet.Bones";
+            Group = $"{text.Get("Editor.CoreNodes")} / {text.GetOrDefault("PointSet.Group", "Point Sets")}";
+            SearchTerms = $"{text.GetNodeSearchTerms("PointSet.Preset.Bones", OriginalName)} {text.GetNodeSearchTerms("PointSet.Group", "Point Sets")} " +
+                          string.Join(" ", GraphNodeDefinition.Find(preset.NodeKind)?.Keywords ?? []);
+            return;
+        }
         Name = (field ? "◇ " : "◆ ") + preset.Name;
         OriginalName = preset.Name;
         KindName = preset.NodeKind.Value;

@@ -1,22 +1,119 @@
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Samples;
+using LiberaFx.Models.Commands;
+using LiberaFx.ViewModels.Graph;
 
 // #165 (docs/design/bones.md): bones fill an External Points slot through the C interface, and the fixture that the engines
 // play. It is the BulletHell sample as it is: particle n follows point n of the slot "Bullets".
 internal static partial class PointSetCompilationTests
 {
+    public const string BoneList = "hand_l, hand_r; foot_l, foot_r";
+
+    // The External Points of the graph read bones by a list of their own (stage 2).
+    public static GraphSnapshot WithBones(GraphSnapshot graph, string list) => graph with
+    {
+        Nodes = [.. graph.Nodes.Select(node =>
+        {
+            if (node.ChildGraph is { } child) node = node with { ChildGraph = WithBones(child, list) };
+            if (node.Kind.Value != PointSetTable.ExternalPointsKind) return node;
+            NodeParameterSnapshot Text(string id, string value) => new(id, "string", JsonSerializer.SerializeToElement(value));
+            return node with { Parameters = [.. (node.Parameters ?? []).Where(item => item.Id is not ("source" or "bones")), Text("source", "bones"), Text("bones", list)] };
+        })]
+    };
+
+    private static void BoneListOfTheCard(nint library)
+    {
+        var graph = WithBones(ParticleSamples.Create(ParticleSamples.BulletHellName), " " + BoneList + " ");
+        var table = PointSetTable.Extract(graph);
+        var set = table.Sets.Single();
+        Require(set is { PointSlot: "Bullets", Bones: { List: BoneList, AliveColumn: 0, GroupColumn: 1 } } &&
+                table.Columns.Select(column => (column.Name, column.Width)).SequenceEqual([("Alive", 1), ("Group", 1)]),
+            "Bones give their slot, their list, Alive and Group.");
+        var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
+        var create = Marshal.GetDelegateForFunctionPointer<Create>(NativeLibrary.GetExport(library, "libera_spawnable_host_create"));
+        var release = Marshal.GetDelegateForFunctionPointer<Release>(NativeLibrary.GetExport(library, "libera_spawnable_host_release"));
+        var slots = Marshal.GetDelegateForFunctionPointer<MeshIdentities>(NativeLibrary.GetExport(library, "libera_spawnable_host_point_set_bone_slots"));
+        Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
+        try
+        {
+            Require(slots(host, null, 0, out var size, out var count) != 0 && count == 1, "The host lists one bone slot.");
+            var text = new byte[size];
+            Check(slots(host, text, size, out size, out count));
+            Require(System.Text.Encoding.UTF8.GetString(text) == "Bullets\0" + BoneList + "\0", "The host gives the slot and its list.");
+        }
+        finally { Check(release(host)); }
+        // An empty list is for the placed effect to fill. One that is too long is refused with the name of the set.
+        SpawnableGroupPackage.Compile(WithBones(graph, ""));
+        try
+        {
+            PointSetTable.Extract(WithBones(graph, new string('b', PointSetTable.MaxBoneListBytes + 1)));
+            throw new InvalidOperationException("A list that is too long was taken.");
+        }
+        catch (InvalidDataException error) { Require(error.Message.Contains("Point Set 'Bullets'"), error.Message); }
+
+        // Two sets of one slot share its bones; they cannot name different ones.
+        GraphSnapshot Second(string list) => graph with
+        {
+            Nodes = [.. graph.Nodes.Select(node =>
+            {
+                if (node.ChildGraph is not { } child || child.Nodes.All(item => item.Kind.Value != PointSetTable.ExternalPointsKind)) return node;
+                var copy = WithBones(child, list);
+                var ids = child.Nodes.ToDictionary(item => item.Id, _ => Guid.NewGuid());
+                return node with { ChildGraph = child with
+                {
+                    Nodes = [.. child.Nodes, .. copy.Nodes.Select(item => item with { Id = ids[item.Id], Parameters = item.Kind.Value != PointSetTable.OutputKind ? item.Parameters
+                        : [.. (item.Parameters ?? []).Where(value => value.Id != "name"), new("name", "string", JsonSerializer.SerializeToElement("Second"))] })],
+                    Connections = [.. child.Connections, .. child.Connections.Select(edge => edge with
+                        { SourceNodeId = ids[edge.SourceNodeId], TargetNodeId = ids[edge.TargetNodeId] })]
+                } };
+            })]
+        };
+        Require(PointSetTable.Extract(Second("")).Sets.Count == 2, "A second set without a list reads the bones of the first.");
+        try
+        {
+            PointSetTable.Extract(Second("foot_l"));
+            throw new InvalidOperationException("Two lists for one slot were taken.");
+        }
+        catch (InvalidDataException error) { Require(error.Message.Contains("slot 'Bullets' with different bones"), error.Message); }
+
+        // Add Node: found by what people call it, in the Attribute Graph only, and one undo step.
+        var undo = new UndoRedoManager();
+        var workspace = new GraphWorkspaceViewModel(undo);
+        workspace.InitializeFromSnapshot(ParticleSamples.Create(ParticleSamples.BulletHellName));
+        Require(workspace.NamedNodePresets().All(preset => preset.Kind != NamedNodePreset.Bones), "Bones are points: no entry in the Effect Graph.");
+        workspace.EnterLayer(GraphLayer.Attribute);
+        var entries = NodeCatalogViewModel.BuildEntries(workspace, null, null);
+        foreach (var word in new[] { "socket", "Skeleton", "ボーン", "骨" })
+            Require(NodeCatalogViewModel.GroupEntries(entries, word).SelectMany(group => group.Nodes).Any(entry => entry.Preset?.Kind == NamedNodePreset.Bones && entry.CanCreate),
+                $"'{word}' finds Bones and Sockets.");
+        var preset = entries.Single(entry => entry.Preset?.Kind == NamedNodePreset.Bones).Preset!;
+        Require(NamedNodePreset.Parse(preset.Identifier) == preset, "The entry can be dragged.");
+        var before = workspace.Nodes.Count;
+        var made = workspace.CreatePresetNode(preset);
+        string Value(string id) => made.Parameters?.FirstOrDefault(item => item.Id == id)?.Value.GetString() ?? "";
+        Require(made.Definition.Kind.Value == PointSetTable.ExternalPointsKind && Value("source") == "bones" && Value("slot") == "Bones",
+            "The entry makes External Points that read bones.");
+        undo.Undo();
+        Require(workspace.Nodes.Count == before, "One undo takes the card away.");
+    }
+
     public static void WriteBoneSlotFixture(string directory)
     {
         var graph = ParticleSamples.Create(ParticleSamples.BulletHellName);
         File.WriteAllBytes(Path.Combine(directory, "bone-slot.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+        // The same graph, so that both packages have the system of bone-slot.system.txt: a new sample gets new ids.
+        File.WriteAllBytes(Path.Combine(directory, "bone-list.lfxp"),
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(WithBones(graph, BoneList))));
         File.WriteAllText(Path.Combine(directory, "bone-slot.system.txt"),
             graph.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id.ToString("D"));
     }
 
     private static void BoneSlots(nint library)
     {
+        BoneListOfTheCard(library);
         T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
         var create = Export<Create>("libera_spawnable_host_create");
         var advance = Export<Advance>("libera_spawnable_host_advance");
