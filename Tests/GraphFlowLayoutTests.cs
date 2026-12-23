@@ -14,6 +14,8 @@ using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Views.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Converter.Gpu;
+using LiberaFx.Services.Gpu;
 
 internal static class GraphFlowLayoutTests
 {
@@ -181,6 +183,7 @@ internal static class GraphFlowLayoutTests
         while (!Directory.Exists(Path.Combine(root, "Assets", "Samples"))) root = Path.GetDirectoryName(root) ?? throw new DirectoryNotFoundException("Assets/Samples");
         var graphs = 0;
         var problems = new List<string>();
+        var largeKernels = new HashSet<string>();
         foreach (var file in Directory.GetFiles(Path.Combine(root, "Assets", "Samples"), "*.lfxproj").Order())
         {
             using var stream = new MemoryStream(File.ReadAllBytes(file));
@@ -195,6 +198,7 @@ internal static class GraphFlowLayoutTests
         // #187 the graphs that "Edit as graph" opens.
         foreach (var kind in new[] { PreviewMotionKind.Circle, PreviewMotionKind.Sphere, PreviewMotionKind.Scatter })
             Check(PreviewMotionGraph.ReadyMade(new PreviewMotion { Kind = kind, ScatterRandomYaw = true })!, $"Motion graph {kind}");
+        problems.AddRange(LargeKernels.Keys.Where(name => !largeKernels.Contains(name)).Select(name => $"{name} is no large kernel any more: take it out of LargeKernels"));
         Require(problems.Count == 0, $"{problems.Count} layout problems in the samples, the modules and new nodes: " + string.Join("; ", problems.Take(12)));
         Console.WriteLine($"Sample layout: {graphs} graphs.");
 
@@ -216,9 +220,40 @@ internal static class GraphFlowLayoutTests
                     for (var j = i + 1; j < areas.Length; j++)
                         if (areas[i].Area.Intersects(areas[j].Area)) problems.Add($"{path}: the frames {areas[i].Name} and {areas[j].Name} overlap");
             }
-            foreach (var node in graph.Nodes) if (node.ChildGraph is { } child) Check(child, path + "/" + node.Name);
+            foreach (var node in graph.Nodes)
+            {
+                if (node.ChildGraph is { } child) Check(child, path + "/" + node.Name);
+                if (node.Kind.Value == "GpuParticle") CheckKernels(node, path + "/" + node.Name);
+            }
+        }
+
+        // The kernels of a GPU particle are graphs too. They cannot have comment frames: a large one is divided with Graph Groups.
+        void CheckKernels(GraphNodeSnapshot particle, string path)
+        {
+            foreach (var kernel in GpuParticleEditorService.ReadProgram(particle).Kernels)
+            {
+                var count = kernel.Nodes.Count(node => node.Op != GpuOp.Reroute);
+                if (count < GraphPlanBlocks.Required) continue;
+                var name = path + "/" + kernel.Id;
+                largeKernels.Add(name);
+                if (!LargeKernels.TryGetValue(name, out var known)) problems.Add($"{name}: {count} nodes in one kernel; put parts of it into Graph Groups");
+                else if (count > known) problems.Add($"{name}: {count} nodes, more than the {known} it had; put parts of it into Graph Groups");
+            }
         }
     }
+
+    // Kernels that were this large before kernels were checked (#358). The list only gets shorter.
+    private static readonly Dictionary<string, int> LargeKernels = new()
+    {
+        ["GpuCurlTurbulence/GpuCurlTurbulence/update"] = 47,
+        ["GpuFireworks/Stars/spawn"] = 54,
+        ["GpuFireworks/Stars/update"] = 43,
+        ["GpuGlowTrails/Sparks/spawn"] = 60,
+        ["GpuPointSetBand/Dots/spawn"] = 224,
+        ["GpuPointSetBand/Dots/update"] = 113,
+        ["GpuRibbonDust/Dust/spawn"] = 141,
+        ["GpuRibbonDust/Dust/update"] = 102
+    };
 
     private static void VerifyRerouteAndHorizontalPlacement()
     {
