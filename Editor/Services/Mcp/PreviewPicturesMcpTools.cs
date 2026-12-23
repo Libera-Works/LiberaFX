@@ -41,7 +41,7 @@ public sealed class PreviewPicturesMcpTools
         [Description("Camera place in effect space, metres: X right, Y up, Z forward. Default [0, 0, -10]; the field of view is 45 degrees, so 10 m away shows about 8 m.")] double[]? camera = null,
         [Description("The point the camera looks at, metres. Default the effect's origin.")] double[]? target = null,
         [Description("Background colour, three sRGB numbers from 0 to 1. Default a middle grey.")] double[]? background = null,
-        [Description("Instance seed; another number shows another variation. An effect with a Fixed Seed keeps its own.")] uint seed = 1,
+        [Description("Instance seed; another number shows another variation, whatever the effect's Use Seed says.")] uint seed = 1,
         [Description("Optional editor peer GUID from libera_preview_clients.")] string? clientId = null)
     {
         Guid? peer = clientId is null ? null : Guid.TryParseExact(clientId, "D", out var id) ? id : throw new McpException("Invalid clientId.");

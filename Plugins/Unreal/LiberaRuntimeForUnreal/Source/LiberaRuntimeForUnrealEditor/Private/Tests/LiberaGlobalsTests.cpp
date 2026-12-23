@@ -4,6 +4,7 @@
 #include "Engine/GameInstance.h"
 #include "LiberaGameIoEventLibrary.h"
 #include "LiberaGlobalGameIo.h"
+#include "LiberaRandom.h"
 #include "LiberaTestSkip.h"
 #include "Misc/ScopeExit.h"
 
@@ -104,6 +105,9 @@ struct FFixture
 {
     ULiberaSpawnableAsset* Asset = nullptr;
     ULiberaSpawnableAsset* Without = nullptr; // no global port
+    // #416: the same effect with another Use Seed
+    ULiberaSpawnableAsset* Shared = nullptr;
+    ULiberaSpawnableAsset* TrulyRandom = nullptr;
     FString List;
 };
 
@@ -364,6 +368,40 @@ static void LevelsAndGames(FAutomationTestBase& test, const FFixture& fixture, b
     preview->DestroyWorld(false);
 }
 
+// #416 (docs/design/game-seed.md §4): who takes a seed of the game, and which. The numbers are the same in every engine.
+static void Seeds(FAutomationTestBase& test, const FFixture& fixture, bool shared)
+{
+    auto game = FGame(test);
+    auto* random = ULiberaRandom::Get(game.World);
+    if (!test.TestNotNull(TEXT("A game has a shared source"), random)) return;
+    const auto seedOf = [&](ULiberaSpawnableAsset* asset) { return game.Place(asset, shared)->GetInstanceSeed(); };
+    test.TestEqual(TEXT("A game that sets no seed starts from a fixed one"), seedOf(fixture.Shared), int64(0x916461b9));
+    test.TestEqual(TEXT("Not a seed"), random->SetGameSeed(-1), ELiberaRuntimeResult::InvalidArgument);
+    const auto start = [&] { test.TestEqual(TEXT("Set the seed"), random->SetGameSeed(5), kLbOk); };
+    start();
+    auto* fire = game.Place(fixture.Shared, shared);
+    test.TestEqual(TEXT("The first"), fire->GetInstanceSeed(), int64(0xe6b4526e));
+    test.TestEqual(TEXT("Use Seed takes none"), seedOf(fixture.Without), int64(0));
+    test.TestTrue(TEXT("Truly Random takes none"), seedOf(fixture.TrulyRandom) != seedOf(fixture.TrulyRandom));
+    test.TestEqual(TEXT("Playing already"), fire->Play(), kLbOk);
+    test.TestEqual(TEXT("It keeps its seed"), fire->GetInstanceSeed(), int64(0xe6b4526e));
+    auto* placed = game.Place(fixture.Shared, shared);
+    test.TestEqual(TEXT("The second"), placed->GetInstanceSeed(), int64(0xb8b7745a));
+    test.TestTrue(TEXT("Override Seed"), placed->SetSeed(77) == kLbOk && placed->bOverrideSeed && placed->Restart() == kLbOk && placed->GetInstanceSeed() == 77);
+    test.TestTrue(TEXT("It took none, and without it the next one"), placed->ClearSeed() == kLbOk && placed->Restart() == kLbOk && placed->GetInstanceSeed() == 0xa7c8ec6f);
+    auto state = random->GetState();
+    test.TestTrue(TEXT("The state"), state.GameSeed == 5 && state.Counter == 3 && state.RepeatedCounter == 0);
+    state.Counter = 1;
+    test.TestTrue(TEXT("Go on from a state"), random->SetState(state) == kLbOk && seedOf(fixture.Shared) == 0xb8b7745a);
+    random->SetRepeatEverything(true);
+    start();
+    test.TestEqual(TEXT("Truly Random repeats"), seedOf(fixture.TrulyRandom), int64(0x1912aa83));
+    test.TestEqual(TEXT("and still takes none"), seedOf(fixture.Shared), int64(0xe6b4526e));
+    auto* preview = UWorld::CreateWorld(EWorldType::EditorPreview, false);
+    test.TestTrue(TEXT("A preview has no source of a game"), !ULiberaRandom::Get(preview) && ULiberaRandom::NextShared(preview) == 0);
+    preview->DestroyWorld(false);
+}
+
 static void Threads(FAutomationTestBase& test, const FFixture& fixture)
 {
     auto game = FGame(test);
@@ -401,6 +439,20 @@ bool FLiberaGlobalsTest::RunTest(const FString&)
         return false;
     fixture.Asset = asset.Get();
     fixture.Without = without.Get();
+    const auto withFlags = [&](uint8 low, uint8 high)
+    {
+        auto bytes = TArray<uint8>{};
+        FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(folder, TEXT("SignalBindings.lfxp")));
+        bytes[21] |= low;
+        bytes[22] |= high; // the header flags that say where the seed comes from (LbSpawnablePackage.h)
+        auto made = TStrongObjectPtr<ULiberaSpawnableAsset>(NewObject<ULiberaSpawnableAsset>());
+        TestEqual(TEXT("Accept the package with another Use Seed"), made->SetPackageBytes(bytes), kLbOk);
+        return made;
+    };
+    const auto sharedSeed = withFlags(0x80, 2);
+    const auto trulyRandom = withFlags(0, 1);
+    fixture.Shared = sharedSeed.Get();
+    fixture.TrulyRandom = trulyRandom.Get();
     OnlyWhenUsed(*this, fixture);
     for (const auto shared : {false, true})
     {
@@ -411,6 +463,7 @@ bool FLiberaGlobalsTest::RunTest(const FString&)
         SeveralEffects(*this, fixture, shared);
         FramesWithoutEffects(*this, fixture, shared);
         LevelsAndGames(*this, fixture, shared);
+        Seeds(*this, fixture, shared);
     }
     Threads(*this, fixture);
     return !HasAnyErrors();

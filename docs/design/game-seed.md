@@ -1,6 +1,6 @@
 # Game seed: random numbers a game can control (#416)
 
-Status: design, 2026-12-23, every question answered by the user the same day. Request 1 is being built (§10). The rule that turns a seed into random numbers stays as it is
+Status: design, 2026-12-23, every question answered by the user the same day. Request 1 is built (§10), the others are not. The rule that turns a seed into random numbers stays as it is
 ([shared-random.md](shared-random.md)); this note says **where the seed of a play comes from** and **who may choose another one**.
 What is promised about time and replays is in [time-determinism.md](time-determinism.md).
 
@@ -98,7 +98,7 @@ Override Seed, repeats that play.
 ## 4. The shared source
 
 `seed of a play = word(game seed, counter, seedOfName("LiberaFX.Runtime/Play"))`, then `counter += 1`. The game seed and the counter are 32-bit numbers, so the whole state is
-two numbers. Integers only: the same on every platform.
+these two numbers and the counter of Repeat Everything (§7). Integers only: the same on every platform.
 
 | | Unreal | Unity | Godot |
 | --- | --- | --- | --- |
@@ -109,7 +109,7 @@ two numbers. Integers only: the same on every platform.
 | Own generator | `SetSource(FLiberaSeedSource)`, `ClearSource()` | `Source` (`Func<uint>`, null = none) | `set_source(callable)`, `clear_source()` |
 
 `SetGameSeed` sets both counters back to 0. The state goes into a save game, and into a replay that starts in the middle. C ABI, for other engines: a
-play seed from game seed and counter (`libera_random_play_seed`) and the effect's own setting (`libera_package_seed_setting`); the counter is the
+play seed from game seed and counter (`libera_random_play_seed`) and the effect's own setting (`libera_package_seed_source`); the counter is the
 engine's.
 
 **No seed from the game:** the game seed is `seedOfName("LiberaFX.Core")` = `0xe461574d`. Every start of the game then gives the same looks in the same order, and a bug
@@ -183,7 +183,7 @@ another effect.
 | A missing socket, wrong thread, not registered, no package | no: no play was started. The same in both runs |
 | A start that fails later (pool full, package not usable) | the number is taken. Whether the pool is full can differ between two runs |
 | Culled, over budget, low quality tier, server without graphics | yes: these come after the start |
-| Editor preview, live preview, timeline scrubbing in the editor | never the game's source: a Shared effect uses 0 there, so an edit can be compared |
+| Editor preview, live preview, timeline scrubbing in the editor | never the game's source: a Shared effect uses 0 there, so an edit can be compared; Truly Random is random there too |
 
 - **Quality tiers:** a tier can switch off systems and child instances, never the root's play, so the order stays.
 - **Restart, Unity `OnEnable`, a pooled object used again:** a new play, so a new number. Who wants the same look uses the number.
@@ -287,7 +287,7 @@ texture), or a few variants from which a Random node picks.
 Truly Random is the one place whose look a developer could never get back. So it is a **second source of the same kind**: one number from the operating system when the first truly random play
 starts, then `word(that number, its own counter, "LiberaFX.Runtime/TrulyRandom")` for each play. The number is written to the log once, because this one cannot be known otherwise. Three ways lead back to a look:
 
-1. `GetInstanceSeed()` and the effect's debug view show the seed of a play. Typed into Override Seed it repeats that play.
+1. `GetInstanceSeed()` gives the seed of a play. Typed into Override Seed it repeats that play.
 2. `SetRepeatEverything(true)` starts this source from the game seed instead. Then a recorded session repeats completely. For recordings, tests and hunting a bug; it does not move the shared source.
 3. The number from the log, set as the game seed together with `SetRepeatEverything(true)`, repeats the truly random plays of that session.
 

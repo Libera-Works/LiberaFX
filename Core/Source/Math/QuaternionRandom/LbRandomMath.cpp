@@ -5,21 +5,6 @@
 
 namespace liberafx::math
 {
-auto mixRandomWord(std::uint32_t value) noexcept -> std::uint32_t
-{
-    value ^= value >> 16;
-    value *= 0x7feb352du;
-    value ^= value >> 15;
-    value *= 0x846ca68bu;
-    value ^= value >> 16;
-    return value;
-}
-
-auto randomWord(std::uint32_t seed, std::uint32_t sampleIndex, std::uint32_t stream) noexcept -> std::uint32_t
-{
-    return mixRandomWord(seed ^ mixRandomWord(sampleIndex + 0x9e3779b9u) ^ mixRandomWord(stream + 0x85ebca6bu));
-}
-
 auto randomUnit(std::uint32_t seed, std::uint32_t sampleIndex, std::uint32_t stream) noexcept -> double
 {
     // 24 bits, so the value is the same in a binary32 GPU register (#213).

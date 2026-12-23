@@ -46,6 +46,28 @@ int main()
     put(engine.data() + 8, engine.size(), 8);
     require(liberafx::loadSpawnablePackage(engine.data(), engine.size(), package) == liberafx::Result::Ok);
     require(package.targetEngine == "Unity");
+    // #416: the seed setting: read from the first 24 bytes too; contradictions are refused, and so is a block that says nothing.
+    auto source = liberafx::PackageSeedSource{};
+    require(package.seed == 0 && liberafx::readPackageSeedSource(bytes.data(), 24, source) &&
+        source.source == liberafx::SeedSource::Fixed && !source.takesShared && !liberafx::readPackageSeedSource(bytes.data(), 23, source));
+    const auto withFlags = [&](std::uint32_t flags) { auto changed = bytes; put(changed.data() + 20, flags, 4); return changed; };
+    const auto shared = withFlags(liberafx::kLbPackageHeaderSeedShared | liberafx::kLbPackageHeaderTakesShared);
+    require(liberafx::readPackageSeedSource(shared.data(), 24, source) && source.source == liberafx::SeedSource::Shared && source.takesShared);
+    require(liberafx::loadSpawnablePackage(shared.data(), shared.size(), package) == liberafx::Result::Ok &&
+        package.seedSource.source == liberafx::SeedSource::Shared);
+    for (const auto flags : {liberafx::kLbPackageHeaderSeedShared, liberafx::kLbPackageHeaderSeedShared |
+        liberafx::kLbPackageHeaderSeedTrulyRandom | liberafx::kLbPackageHeaderTakesShared})
+    {
+        const auto wrong = withFlags(flags);
+        require(!liberafx::readPackageSeedSource(wrong.data(), 24, source) &&
+            liberafx::loadSpawnablePackage(wrong.data(), wrong.size(), package) == liberafx::Result::InvalidBinary);
+    }
+    auto seeded = withFlags(liberafx::kLbPackageHeaderSeeds);
+    seeded.resize(seeded.size() + 4);
+    put(seeded.data() + 8, seeded.size(), 8);
+    require(liberafx::loadSpawnablePackage(seeded.data(), seeded.size(), package) == liberafx::Result::InvalidBinary);
+    seeded[seeded.size() - 4] = 9;
+    require(liberafx::loadSpawnablePackage(seeded.data(), seeded.size(), package) == liberafx::Result::Ok && package.seed == 9);
     auto otherPackage = bytes;
     put(otherPackage.data() + 16, 2, 4);
     require(liberafx::loadSpawnablePackage(otherPackage.data(), otherPackage.size(), package) ==

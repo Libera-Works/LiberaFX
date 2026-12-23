@@ -26,7 +26,7 @@ internal static class EffectNodeEndTests
         foreach (var path in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples"), "*.lfxproj").Order(StringComparer.Ordinal))
         {
             var effect = EffectNodeAssets.Load(path);
-            effect = effect with { Root = effect.Root with { AutoDestroyWhenIdle = true, WarmupTime = 0, FixedSeed = 1 } };
+            effect = effect with { Root = (effect.Root with { AutoDestroyWhenIdle = true, WarmupTime = 0 }).Alike() };
             int? inside;
             try { inside = Inside(effect, library); }
             catch (Exception exception) when (exception is InvalidDataException or KeyNotFoundException)
@@ -60,7 +60,7 @@ internal static class EffectNodeEndTests
         var delay = FinishFixtures.Node("Delay", FinishFixtures.Parameter("seconds", "float", after));
         var graph = after > 0 ? new GraphSnapshot([start, delay, node], [new(start.Id, delay.Id, "signal", "then"), new(delay.Id, node.Id, "spawn", "then")])
             : new GraphSnapshot([start, node], [new(start.Id, node.Id, "spawn", "then")]);
-        return Play(Path.GetFileNameWithoutExtension(effect.FullPath), graph with { AutoDestroyWhenIdle = false, FixedSeed = 1 }, library,
+        return Play(Path.GetFileNameWithoutExtension(effect.FullPath), (graph with { AutoDestroyWhenIdle = false }).Alike(), library,
             session => session.Events.Any(item => item.ContainerId == node.Id && item.Kind == 3));
     }
 

@@ -28,7 +28,7 @@ namespace LiberaFx.Unity.Editor
         static readonly List<string> warnings = new List<string>();
         static byte[] package, without;
         static string list;
-        static bool shared;
+        static bool shared, seeded;
         static IEnumerator<object> script;
         static int lastFrame;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "globals-verification.txt");
@@ -93,7 +93,7 @@ namespace LiberaFx.Unity.Editor
             foreach (var each in new[] { false, true })
             {
                 shared = each;
-                foreach (var part in new[] { EveryType(), RotationAndLength(), Handlers(), SeveralEffects(), FramesWithoutEffects(), Scenes(), Threads() })
+                foreach (var part in new[] { EveryType(), RotationAndLength(), Handlers(), SeveralEffects(), FramesWithoutEffects(), Scenes(), Threads(), Seeds() })
                 {
                     while (part.MoveNext()) yield return null;
                     foreach (var (id, handler) in bound) LiberaFxGlobals.UnbindSignal(id, handler);
@@ -329,6 +329,45 @@ namespace LiberaFx.Unity.Editor
         {
             Require(Ok(LiberaFxGlobals.BindSignal(id, handler)), "Bind " + id);
             bound.Add((id, handler));
+        }
+
+        // #416 (docs/design/game-seed.md §4): who takes a seed of the game, and which. The numbers are the same in every engine.
+        static IEnumerator<object> Seeds()
+        {
+            byte[] WithFlags(byte low, byte high)
+            {
+                var bytes = (byte[])without.Clone();
+                bytes[21] |= low;
+                bytes[22] |= high; // the header flags that say where the seed comes from (LbSpawnablePackage.h)
+                return bytes;
+            }
+            var asks = WithFlags(0x80, 2);
+            var trulyRandom = WithFlags(0, 1);
+            if (!seeded) Require(Place(asks).InstanceSeed == 0x916461b9, "A game that sets no seed starts from a fixed one: " + LiberaFxRandom.State);
+            seeded = true;
+            LiberaFxRandom.SetGameSeed(5);
+            var fire = Place(asks);
+            Require(fire.InstanceSeed == 0xe6b4526e, "The first: " + fire.InstanceSeed);
+            Require(Place(without).InstanceSeed == 0, "Use Seed takes none.");
+            Require(Place(trulyRandom).InstanceSeed != Place(trulyRandom).InstanceSeed, "Truly Random takes none.");
+            Require(Ok(fire.Play()) && fire.InstanceSeed == 0xe6b4526e, "One that plays already keeps its seed.");
+            var placed = Place(asks);
+            Require(placed.InstanceSeed == 0xb8b7745a, "The second: " + placed.InstanceSeed);
+            placed.Seed = 77;
+            Require(placed.OverrideSeed && Ok(placed.Restart()) && placed.InstanceSeed == 77, "Override Seed: " + placed.InstanceSeed);
+            placed.ClearSeed();
+            Require(Ok(placed.Restart()) && placed.InstanceSeed == 0xa7c8ec6f, "It took none, and without it the next one: " + placed.InstanceSeed);
+            var state = LiberaFxRandom.State;
+            Require(state.Equals(new LiberaFxRandomState { gameSeed = 5, counter = 3 }), "The state: " + state);
+            state.counter = 1;
+            LiberaFxRandom.State = state;
+            Require(Place(asks).InstanceSeed == 0xb8b7745a, "Go on from a state.");
+            LiberaFxRandom.RepeatEverything = true;
+            LiberaFxRandom.SetGameSeed(5);
+            Require(Place(trulyRandom).InstanceSeed == 0x1912aa83 && Place(asks).InstanceSeed == 0xe6b4526e, "Truly Random repeats and still takes none.");
+            LiberaFxRandom.RepeatEverything = false;
+            yield return null;
+            NoErrors();
         }
 
         static LiberaFxEffect Place(byte[] bytes)

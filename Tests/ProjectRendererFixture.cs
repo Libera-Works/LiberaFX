@@ -60,7 +60,7 @@ internal static class ProjectRendererFixture
             new(owner.Id, rings.Id, "emitterMatrix", "value"), new(owner.Id, floor.Id, "emitterMatrix", "value"),
             new(owner.Id, place.Id, "parent", "value"),
             new(start.Id, group.Id, "spawn", "then"), new(place.Id, group.Id, InstanceMatrixLowering.PortId, "value")
-        ]) { AutoDestroyWhenIdle = false, FixedSeed = 1 },
+        ]) { AutoDestroyWhenIdle = false }.Alike(),
         [$"Rings {rings.Id:D}", $"Floor {floor.Id:D}", $"Cell {group.Id:D}", $"Inner {inner:D}"]);
     }
 

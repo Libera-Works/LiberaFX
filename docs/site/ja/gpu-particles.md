@@ -305,8 +305,7 @@ Graph Group を置いたカーネルのテキストには、実行されるノ�
 GPU と CPU のパーティクルは、同じ乱数を引きます。パーティクルの **Seed** は、システムの **Seed** と、パーティクルが生まれた順番から作られます。たとえば Seed 1 の GPU Particle の 5 番目のパーティクルは、Seed 1 の CPU Particle の 5 番目と同じ Seed を持ちます。`random(@Seed, n)` は、同じ Seed で **Sample Index** が n の CPU の **Random Float** ノードと同じ値になります。エフェクトを CPU から GPU に移しても、乱数による見た目は変わりません。
 
 * システムの Seed は、MCP の編集 `seed` で決めます（0〜16777215、既定は 1。CPU Particle と同じ）。
-* エフェクトのインスタンスは、それぞれ自分の **インスタンスシード** をシステムの Seed に混ぜます。CPU でも GPU でも同じで（Effect Graph と Emission の Random ノードの Seed にも混ぜます）、インスタンスごとに見た目がばらつきます。インスタンスシードが同じなら結果も同じで、CPU と GPU のパーティクルは同じ乱数を引きます。置いたエフェクトのインスタンスシードはゲームが決めます。Unity と Unreal の Spawnable コンポーネントの **Seed**（Blueprint では **Set Seed**）、Godot の `LiberaFxEffect` の `seed` です（既定は 0）。再生の前に決めてください。生成されたインスタンスは、それぞれ安定したシードを持ちます。
-* **固定シード**（エフェクトのインスペクター、MCP の `libera_fixed_seed`）：すべてのインスタンスがこのシードを使います。デモや比べるときに使います。既定はオフです。
+* エフェクトのインスタンスは、それぞれ自分の **インスタンスシード** をシステムの Seed に混ぜます。CPU でも GPU でも同じで（Effect Graph と Emission の Random ノードの Seed にも混ぜます）、インスタンスごとに見た目がばらつきます。インスタンスシードが同じなら結果も同じで、CPU と GPU のパーティクルは同じ乱数を引きます。再生のインスタンスシードは、エフェクトの **シードを使う** か、置いたエフェクトの **Override Seed** で決まります。その再生から生成されるものは、そこから作ったシードを持ちます（[同じ見た目をくり返す、毎回変える](time-and-determinism.md#seeds)）。
 * CPU の Random ノードの **ノードシード**（0〜65535）は、そのノード専用の乱数列を選びます。ノードシードだけが違う 2 つのノードは、違う値を引きます。GPU では `random(seed, sampleIndex, nodeSeed * 65536u)` が同じ値になります。
 * `random(seed)`、`random(seed, sampleIndex)`、`random(seed, sampleIndex, stream)` は整数（`uint`）を取ります。省いた入力は 0 です。値は 0 以上 1 未満です。
 * エミッターの形、Point Set のサンプル、レンダラーのパーティクルの乱数（Render Particle の **Seed**、Particle Points の UV0.y）も同じ決まりに従います。

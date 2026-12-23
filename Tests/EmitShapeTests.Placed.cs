@@ -19,7 +19,7 @@ internal static partial class EmitShapeTests
         var twist = ProceduralGeometryGraph.CreateModifier(Array.IndexOf(ProceduralResourceSchema.ModifierNames, "Twist"));
         var twisted = Shape("Box", "Solid", ShapeCards.Recipe("Box") with { Size = [2, 1, 1], Modifiers = [twist with { Values = [40, .. twist.Values.Skip(1)] }] });
         var ball = Shape("Sphere", "Solid", ShapeCards.Recipe("Sphere") with { Size = [6, 6, 6] });
-        GraphSnapshot Still(GraphNodeSnapshot shape, string pick) => Scene([shape], FromShape("Solid", pick, follow: true)) with { WarmupTime = 0, FixedSeed = 1, AutoDestroyWhenIdle = false };
+        GraphSnapshot Still(GraphNodeSnapshot shape, string pick) => (Scene([shape], FromShape("Solid", pick, follow: true)) with { WarmupTime = 0, AutoDestroyWhenIdle = false }).Alike();
         EffectNodeAssets.LoadedEffect File(string name, GraphSnapshot root) => new(Path.GetFullPath(name + ".lfxproj"), root, "1", []);
         List<double[]>[] Alone(GraphSnapshot graph, double[] owner) => EffectNodePlayTests.Points(graph, owner, library);
         void Same(string label, List<double[]>[] expected, List<double[]>[] actual)
@@ -58,7 +58,7 @@ internal static partial class EmitShapeTests
         var unique = editor.CreateSnapshot();
         Require(!unique.Nodes.Any(EffectNodeSchema.IsEffect) && PointSetTable.Names(unique).Order().SequenceEqual(["Solid", "Solid 2"]) &&
             editor.PointSetUses("Solid") == 1 && editor.PointSetUses("Solid 2") == 1, "Make Unique gives the shape a free name, and its reader follows.");
-        Same("made unique", Alone(parent, EffectNodePlayTests.Away), Alone(unique with { FixedSeed = 1, AutoDestroyWhenIdle = false }, EffectNodePlayTests.Away));
+        Same("made unique", Alone(parent, EffectNodePlayTests.Away), Alone((unique with { AutoDestroyWhenIdle = false }).Alike(), EffectNodePlayTests.Away));
         // Undo reads a placed effect from its file, and this one has none: the saved forms are compared.
         Require(editor.History.Undo() && GraphSnapshot.ContentEquals(EffectNodeAssets.StripCopies(before), EffectNodeAssets.StripCopies(editor.CreateSnapshot())), "Make Unique is one undo step.");
 

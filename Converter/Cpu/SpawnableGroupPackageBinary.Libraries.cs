@@ -11,7 +11,7 @@ namespace LiberaFx.Converter.Cpu;
 // configuration or a GPU program is written as {"$library":"<32 hex>"} and expanded again when the package is read.
 public static partial class SpawnableGroupPackageBinary
 {
-    // #215/#227: header flag: the library block follows the dependency table, before the Fixed Seed.
+    // #215/#227: header flag: the library block follows the dependency table, before the seeds.
     private const uint HeaderLibraries = 64;
     internal const byte LibrarySpriteAnimation = 1;
     // #215: a Point Set table source (table kind 13 + key). Soft: flag byte 1; the payload is the slot (#244: u8 point kind,

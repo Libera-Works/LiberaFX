@@ -31,7 +31,7 @@ Request:
 - `times`: 1 to 16 seconds after the start, rising, each a whole number of steps of 1/60 s, at most 30. The editor rounds what the
   caller asks to that step, so that the same effect takes the same steps whatever times are asked for.
 - `size`: the edge of each square picture, 64 to 512 pixels. The field of view is 45 degrees.
-- `seed`: the instance seed. The effect's own Fixed Seed wins, as in a game.
+- `seed`: the instance seed. It wins over the effect's Use Seed, as a seed set on a placed effect does.
 - `background`: sRGB, 0 to 1.
 - `camera`, `target`: effect space (metres, X right, Y up, Z forward). Up is Y, or Z for a view straight along Y.
 

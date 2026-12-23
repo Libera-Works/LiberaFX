@@ -85,7 +85,7 @@ Use **Int32 to Float** explicitly when starting with an Int32 value.
 <a id="unconnected-seed"></a>
 **Left unconnected**, the two pins fill themselves in, so a Random node works without wiring:
 
-* **Seed**: in a CPU Particle's **Spawn** and **Update** stages and in a CPU renderer's **Render Graph**, an unconnected Seed is the **particle's Seed**, so every particle gets its own value. The node shows **Particle Seed** in place of the number. Elsewhere (the Effect Graph, Emission, Spawnable Groups, Custom Topology, Point Attributes) the typed Seed is used; in the Effect Graph, Emission and Spawnable Groups it is mixed with the effect instance's seed, so each placed or spawned copy gets its own values (the same instance seed repeats them, and the effect's **Fixed Seed** makes all copies alike).
+* **Seed**: in a CPU Particle's **Spawn** and **Update** stages and in a CPU renderer's **Render Graph**, an unconnected Seed is the **particle's Seed**, so every particle gets its own value. The node shows **Particle Seed** in place of the number. Elsewhere (the Effect Graph, Emission, Spawnable Groups, Custom Topology, Point Attributes) the typed Seed is used; in the Effect Graph, Emission and Spawnable Groups it is mixed with the effect instance's seed, so each placed or spawned copy gets its own values (the same instance seed repeats them).
 * **Sample Index**: when Seed is unconnected, a Sample Index left at **0** becomes a number made from the node's own id, so two Random nodes in one graph give unrelated values. The id is saved with the effect, so the value stays the same after saving, loading and on every engine. A typed number other than 0 is used as it is.
 
 A Random node whose **Seed is connected** is used exactly as wired: nothing is filled in. To give two nodes the same value per particle (for example a size picked in Spawn and read again in Update), type the **same non-zero Sample Index** on both. To give every particle one value, connect a constant to Seed.
@@ -93,7 +93,7 @@ A Random node whose **Seed is connected** is used exactly as wired: nothing is f
 GPU particles work the same way: their shapes and Render Particle **Seed** come from each particle's own Seed. GPU programs have no Random nodes to wire.
 
 <a id="node-seed"></a>
-**Node Seed** (whole number 0 to 65535, default 0, also an input pin) picks the node's own sequence. Two Random nodes that differ only in Node Seed give different values, and the same Node Seed gives the same values again. It does not replace Seed: an unconnected Seed is still the particle's Seed, so the particle's and the instance's seeds still apply (see [GPU random numbers](gpu-particles.md#random)). On the GPU, the same draw is `random(seed, sampleIndex, nodeSeed * 65536u)`. Use the effect's **Fixed Seed** when every instance should look the same.
+**Node Seed** (whole number 0 to 65535, default 0, also an input pin) picks the node's own sequence. Two Random nodes that differ only in Node Seed give different values, and the same Node Seed gives the same values again. It does not replace Seed: an unconnected Seed is still the particle's Seed, so the particle's and the instance's seeds still apply (see [GPU random numbers](gpu-particles.md#random)). On the GPU, the same draw is `random(seed, sampleIndex, nodeSeed * 65536u)`.
 
 | Node | Other inputs/defaults | Output |
 |---|---|---|

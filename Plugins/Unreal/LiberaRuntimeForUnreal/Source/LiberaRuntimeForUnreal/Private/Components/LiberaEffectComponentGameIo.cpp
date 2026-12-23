@@ -171,6 +171,14 @@ auto ULiberaEffectComponent::SetSeed(int64 NewSeed) -> ELiberaRuntimeResult
         if (result != ELiberaRuntimeResult::Ok) return LastResult = result;
     }
     Seed = NewSeed;
+    bOverrideSeed = true;
+    return LastResult = ELiberaRuntimeResult::Ok;
+}
+
+auto ULiberaEffectComponent::ClearSeed() -> ELiberaRuntimeResult
+{
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
+    bOverrideSeed = false;
     return LastResult = ELiberaRuntimeResult::Ok;
 }
 
@@ -182,7 +190,8 @@ auto ULiberaEffectComponent::SetRenderInterpolation(bool bOn) -> ELiberaRuntimeR
 
 int64 ULiberaEffectComponent::GetInstanceSeed() const
 {
-    return Package && PackagePlayback && IsPlaying() ? PackagePlayback->GetInstanceSeed() : Seed;
+    if (Package && PackagePlayback && PackagePlayback->GetState() != ELiberaEffectState::Idle) return PackagePlayback->GetInstanceSeed();
+    return bOverrideSeed ? Seed : 0;
 }
 
 ELiberaTopologyBackend ULiberaEffectComponent::GetTopologyBackendInUse() const

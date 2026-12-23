@@ -84,6 +84,8 @@ struct SpawnablePackageTemplate final {
     // #377: a placed effect with Fields of its own; they stand at the node's Matrix (or at the world origin).
     bool ownFields = false;
     bool fieldsAtMatrix = false;
+    // #416: every instance of the template has this seed. Unset: each its own, from its slot and the play it belongs to.
+    std::optional<std::uint32_t> seed;
     // #262: the index in inputs of the Instance Matrix's row 0, kLbNoInstanceMatrix without one.
     std::uint16_t instanceMatrixInput = kLbNoInstanceMatrix;
     std::vector<SpawnablePackageInput> inputs;
@@ -154,14 +156,14 @@ inline constexpr std::uint16_t kLbTemplateOwnBody = 0xFFFFu;
 // #203: header flag: the effect's dependency table (docs/design/dependency-graph.md §7) follows the template-bodies
 // block, before the asset identity (which always closes the package).
 inline constexpr std::uint32_t kLbPackageHeaderDependencies = 16u;
-// #213: header flag: the effect's Fixed Seed (u32) follows the dependency table, before the asset identity. With it
-// every instance uses that instance seed (docs/design/shared-random.md); without it each instance gets its own.
-inline constexpr std::uint32_t kLbPackageHeaderFixedSeed = 32u;
+// #416: header flag: the seeds typed in the effect (docs/design/game-seed.md) follow the library block, before the asset
+// identity: the effect's own (u32), then per template one boolean and, when true, its seed (u32). Not all of them 0 and false.
+inline constexpr std::uint32_t kLbPackageHeaderSeeds = 32u;
 // #215/#227: header flag: the library block (docs/design/shared-libraries.md §3) follows the dependency table, before
-// the Fixed Seed. Each entry (kind, 16-byte key = SHA-256(kind ‖ payload)[0..16], payload) is stored once; JSON blobs
+// the seeds. Each entry (kind, 16-byte key = SHA-256(kind ‖ payload)[0..16], payload) is stored once; JSON blobs
 // refer to a sprite timeline as {"$library":"<32 hex>"}, and loading expands every reference in place.
 inline constexpr std::uint32_t kLbPackageHeaderLibraries = 64u;
-// #251: header flag: the compiler's cost weight (u64, docs/design/thread-provider.md §6b) follows the Fixed Seed,
+// #251: header flag: the compiler's cost weight (u64, docs/design/thread-provider.md §6b) follows the seeds,
 // before the asset identity. EffectWorld orders an effect it has not timed yet by it; never 0 when present.
 inline constexpr std::uint32_t kLbPackageHeaderCostWeight = 128u;
 // #262: header flag: one u16 per template follows the cost weight, before the asset identity: the index in the
@@ -194,12 +196,39 @@ inline constexpr std::uint32_t kLbPackageHeaderValueRoutes = 8192u;
 // #376: header flag: per template its group's (or Effect node's) name for messages, u8 length and UTF-8 without control
 // characters, length 0 = none (not all of them), after the value routes.
 inline constexpr std::uint32_t kLbPackageHeaderGroupNames = 16384u;
+// #416: header flags without data, so an engine can read them at the Play call before anything is loaded or made
+// (packageSeedSource). Where the effect's seed comes from: neither of the first two is the effect's own number. TakesShared:
+// something in the effect asks the game's shared source, so the play takes one seed from it; always set with SeedShared.
+inline constexpr std::uint32_t kLbPackageHeaderSeedShared = 32768u;
+inline constexpr std::uint32_t kLbPackageHeaderSeedTrulyRandom = 65536u;
+inline constexpr std::uint32_t kLbPackageHeaderTakesShared = 131072u;
 // Every header flag this build reads; a package with another one is refused.
 inline constexpr std::uint32_t kLbPackageHeaderKnown = kLbPackageHeaderAssetId | kLbPackageHeaderFixedStep |
     kLbPackageHeaderTemplateEndWhenIdle | kLbPackageHeaderTemplateBodies | kLbPackageHeaderDependencies |
-    kLbPackageHeaderFixedSeed | kLbPackageHeaderLibraries | kLbPackageHeaderCostWeight | kLbPackageHeaderInstanceMatrix |
+    kLbPackageHeaderSeeds | kLbPackageHeaderLibraries | kLbPackageHeaderCostWeight | kLbPackageHeaderInstanceMatrix |
     kLbPackageHeaderRootGpuLifetime | kLbPackageHeaderGlobalGameIo | kLbPackageHeaderTemplateLife |
-    kLbPackageHeaderRootLife | kLbPackageHeaderValueRoutes | kLbPackageHeaderGroupNames;
+    kLbPackageHeaderRootLife | kLbPackageHeaderValueRoutes | kLbPackageHeaderGroupNames | kLbPackageHeaderSeedShared |
+    kLbPackageHeaderSeedTrulyRandom | kLbPackageHeaderTakesShared;
+
+// #416: where an effect's seed comes from when its placement gives none.
+enum class SeedSource : std::uint8_t { Fixed = 0, Shared = 1, TrulyRandom = 2 };
+struct PackageSeedSource final {
+    SeedSource source = SeedSource::Fixed;
+    bool takesShared = false;
+};
+constexpr auto seedFlagsValid(std::uint32_t flags) noexcept -> bool
+{
+    const auto shared = (flags & kLbPackageHeaderSeedShared) != 0;
+    return !(shared && (flags & kLbPackageHeaderSeedTrulyRandom)) && (!shared || (flags & kLbPackageHeaderTakesShared));
+}
+constexpr auto seedSourceOf(std::uint32_t flags) noexcept -> PackageSeedSource
+{
+    return {(flags & kLbPackageHeaderSeedShared) ? SeedSource::Shared
+            : (flags & kLbPackageHeaderSeedTrulyRandom) ? SeedSource::TrulyRandom : SeedSource::Fixed,
+        (flags & kLbPackageHeaderTakesShared) != 0};
+}
+// From the first 24 bytes alone; false when they are no package header. The rest of the package is not checked.
+LIBERA_RUNTIME_CORE_API bool readPackageSeedSource(const std::uint8_t* bytes, std::size_t byteCount, PackageSeedSource& out) noexcept;
 inline constexpr std::uint8_t kLbPackageLibrarySpriteAnimation = 1u;
 // #215: a Point Set table source (table kind 13 + key); flag kLbPackageLibrarySoft: no payload, the engine registers
 // the library's .lfxpts file (libera_library_register).
@@ -272,8 +301,10 @@ struct SpawnablePackage final {
     // time, at most fixedStepMaxSteps (1-16) per advance; time beyond that is dropped.
     std::uint16_t fixedStepRate = 0;
     std::uint8_t fixedStepMaxSteps = 0;
-    // #213: the Fixed Seed: every instance's instance seed when set; unset, the game's seed (root) or the spawn's.
-    std::optional<std::uint32_t> fixedSeed;
+    // #416: the effect's own seed, which its root starts with until the game gives another (0 unless one is typed), and
+    // where the engine is to take another one from at the start of a play.
+    std::uint32_t seed = 0;
+    PackageSeedSource seedSource;
     // #251: the compiler's static cost weight (0 = none): orders the first frames before measured time exists.
     std::uint64_t costWeight = 0;
     // #290: an effect that ends by itself keeps its root this long after emission ends, for GPU particles the CPU cannot

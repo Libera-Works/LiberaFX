@@ -36,7 +36,7 @@ internal static class WaitForSignalTests
             })
             foreach (var idle in new[] { false, true })
             {
-                var effect = graph with { AutoDestroyWhenIdle = idle, FixedSeed = 1 };
+                var effect = (graph with { AutoDestroyWhenIdle = idle }).Alike();
                 var path = Path.Combine(folder, "waits.lfxproj");
                 Write(path, effect);
                 var node = EffectNodeAssets.CreateNode(EffectNodeAssets.Load(path), null, null, 0, 0);
@@ -95,7 +95,7 @@ internal static class WaitForSignalTests
         foreach (var idle in new[] { false, true })
         {
             var life = FinishFixtures.Node("LifeTime", FinishFixtures.Parameter("seconds", "float", 0.5));
-            var effect = graph with { Nodes = [.. graph.Nodes, life], AutoDestroyWhenIdle = idle, FixedSeed = 1 };
+            var effect = (graph with { Nodes = [.. graph.Nodes, life], AutoDestroyWhenIdle = idle }).Alike();
             var folder = Directory.CreateTempSubdirectory("liberafx-life-").FullName;
             try
             {
@@ -211,7 +211,7 @@ internal static class WaitForSignalTests
     {
         var (start, go) = (FinishFixtures.Node("OnStart"), Go());
         var pin = SpawnableGroupSchema.Effective(GraphNodeDefinition.Find(effect.Kind)!, effect.ChildGraph).InputPorts!.Single(port => port.Name == "Go").Id;
-        return new([start, go, effect], [new(start.Id, effect.Id, "spawn", "then"), new(go.Id, effect.Id, pin, "then")]) { AutoDestroyWhenIdle = false, FixedSeed = 1 };
+        return new GraphSnapshot([start, go, effect], [new(start.Id, effect.Id, "spawn", "then"), new(go.Id, effect.Id, pin, "then")]) { AutoDestroyWhenIdle = false }.Alike();
     }
 
     internal static void Write(string path, GraphSnapshot graph)
@@ -222,7 +222,7 @@ internal static class WaitForSignalTests
             Nodes = graph.Nodes.Select(node => new LiberaFxProjectNode(node.Id, node.Name, node.Kind.ToString(), node.X, node.Y,
                 node.Curve, node.ChildGraph, node.Parameters, node.GroupAsset, node.IsPolymorphic, node.GroupOverrides)).ToList(),
             Connections = graph.Connections.Select(edge => new LiberaFxProjectConnection(edge.SourceNodeId, edge.TargetNodeId, edge.TargetPortId, edge.SourcePortId)).ToList(),
-            AssetId = graph.AssetId, AutoDestroyWhenIdle = graph.AutoDestroyWhenIdle, FixedSeed = graph.FixedSeed,
+            AssetId = graph.AssetId, AutoDestroyWhenIdle = graph.AutoDestroyWhenIdle, Seed = graph.Seed,
             History = new(state, state, Guid.NewGuid(), 1, [new(state, null, null, Path.GetFileName(path), "Main", false, graph)])
         };
         File.WriteAllText(path, JsonSerializer.Serialize(document, new JsonSerializerOptions { Converters = { new JsonStringEnumConverter() } }));

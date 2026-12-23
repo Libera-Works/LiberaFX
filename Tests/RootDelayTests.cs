@@ -148,7 +148,7 @@ internal static class RootDelayTests
             var stage = ParticleEmission.Stage(system.ChildGraph)!;
             system = system with { ChildGraph = system.ChildGraph! with { Nodes = [.. system.ChildGraph.Nodes.Where(node => node.Id != stage.Id), ParticleEmission.Create(system.Id, 0, 0, 3, true)] } };
         }
-        return build(FinishFixtures.Node("OnStart"), system) with { AutoDestroyWhenIdle = true, FixedSeed = 1 };
+        return (build(FinishFixtures.Node("OnStart"), system) with { AutoDestroyWhenIdle = true }).Alike();
     }
 
     private static GraphSnapshot Through(GraphNodeSnapshot source, GraphNodeSnapshot system, params GraphNodeSnapshot[] delays)

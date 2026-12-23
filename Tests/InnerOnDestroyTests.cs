@@ -130,7 +130,7 @@ internal static class InnerOnDestroyTests
 
     private static void InEffectNode(string library)
     {
-        var root = FinishFixtures.Automatic() with { WarmupTime = 0, FixedSeed = 1 };
+        var root = (FinishFixtures.Automatic() with { WarmupTime = 0 }).Alike();
         var effect = new EffectNodeAssets.LoadedEffect("finishing.lfxproj", root, "1", []);
         using var alone = new EditorNativeHostSession(SpawnableGroupPackage.Compile(root), library);
         var expected = Listen(alone, 600, default);
@@ -138,8 +138,8 @@ internal static class InnerOnDestroyTests
         var (start, node, heard) = (FinishFixtures.Node("OnStart"), EffectNodeAssets.CreateNode(effect, null, null, 0, 0),
             FinishFixtures.Signal("finished"));
         var pin = node.ChildGraph!.Nodes.Single(item => item.Kind.Value == "SpawnOutputSignal" && item.Name == "finished");
-        using var inside = new EditorNativeHostSession(SpawnableGroupPackage.Compile(new([start, node, heard],
-            [new(start.Id, node.Id, "spawn", "then"), new(node.Id, heard.Id, "signal", SpawnableGroupSchema.OutputPortId(pin.Id))]) { FixedSeed = 1 }), library);
+        using var inside = new EditorNativeHostSession(SpawnableGroupPackage.Compile(new GraphSnapshot([start, node, heard],
+            [new(start.Id, node.Id, "spawn", "then"), new(node.Id, heard.Id, "signal", SpawnableGroupSchema.OutputPortId(pin.Id))]).Alike()), library);
         var actual = Listen(inside, 600, node.Id);
         Require(actual.SequenceEqual([expected[0], ("destroyed", expected[0].Step)]), $"Alone {expected[0]}, in an Effect node {string.Join(", ", actual)}.");
     }

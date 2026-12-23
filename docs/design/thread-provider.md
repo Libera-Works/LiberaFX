@@ -166,7 +166,7 @@ the measured time of each effect.
 
 ## 6b. The compiled cost weight (as built)
 
-- Package: header flag `kLbPackageHeaderCostWeight` (128); a u64 follows the Fixed Seed, before the asset identity.
+- Package: header flag `kLbPackageHeaderCostWeight` (128); a u64 follows the seeds, before the asset identity.
   Never 0 when present (the reader rejects 0); a package without the flag has no weight. Written by
   `SpawnableGroupPackageBinary`, read by it and by `loadSpawnablePackage` (`SpawnablePackage::costWeight`); the host
   gives it as `SpawnableHost::costWeight()`.

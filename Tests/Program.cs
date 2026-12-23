@@ -1573,6 +1573,12 @@ internal static class Program
             LiberaFx.Tests.PackageCostWeightTests.Run();
             return;
         }
+        if (args is ["--seed"])
+        {
+            InitializeIsolatedUi();
+            SeedTests.Run();
+            return;
+        }
         if (args is ["--fixed-step"])
         {
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))

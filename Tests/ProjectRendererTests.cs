@@ -94,7 +94,7 @@ public static class ProjectRendererTests
         return Definition("Card" + id.ToString("N"), id.ToString("D"), named ? renderer ?? "tests.renderers.fx/Card" : null);
     }
 
-    private static GraphSnapshot Effect(params GraphNodeSnapshot[] systems) => new(systems, []) { AutoDestroyWhenIdle = false, FixedSeed = 1 };
+    private static GraphSnapshot Effect(params GraphNodeSnapshot[] systems) => new GraphSnapshot(systems, []) { AutoDestroyWhenIdle = false }.Alike();
 
     private static JsonObject[] Draws(GraphSnapshot graph)
     {

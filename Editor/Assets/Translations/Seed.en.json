@@ -1,0 +1,10 @@
+{
+  "Seed.Title": "Random numbers",
+  "Seed.Use": "Use Seed",
+  "Seed.Number": "Seed",
+  "Seed.From": "Random from",
+  "Seed.Shared": "Shared (game)",
+  "Seed.TrulyRandom": "Truly Random",
+  "Seed.Invalid": "The seed must be a whole number from 0 to 4294967295.",
+  "Seed.Help": "On: every play looks the same, and another number gives another look. Off, Shared (game): each play takes the next seed of the game, so the game can repeat its looks by starting from the same seed. Off, Truly Random: another look at every play. A placed effect can set its own seed instead."
+}

@@ -173,6 +173,17 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaPackageDependency {
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_read_info(
     const uint8_t* bytes, uint64_t byteCount, LiberaPackageInfo* info);
 
+/* #416 (docs/design/game-seed.md): where the seed of a play comes from when the placed effect sets none. Read from the
+   package's first 24 bytes, so an engine asks at the Play call. *takesShared: the play takes exactly one seed from the
+   game's shared source (libera_random_play_seed); 0: it takes none. LIBERA_INVALID_BINARY when it is no package. */
+enum {
+    LIBERA_SEED_FIXED = 0,       /* the effect's own number: do not set a seed */
+    LIBERA_SEED_SHARED = 1,      /* the seed taken from the shared source */
+    LIBERA_SEED_TRULY_RANDOM = 2 /* a seed that no other start of the game gives again */
+};
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_seed_source(
+    const uint8_t* bytes, uint64_t byteCount, uint32_t* source, uint8_t* takesShared);
+
 /* #203: entry index (0 .. dependencyCount-1) of the package's dependency table. LIBERA_INVALID_ARGUMENT for null
    pointers, a structSize smaller than the first field or an index past the table. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_read_dependency(

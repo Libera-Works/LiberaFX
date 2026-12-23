@@ -315,6 +315,10 @@ struct SpawnableHost::Impl final {
     std::uint64_t fieldEffect = 0;
     double fieldStart = 0;
     std::array<double, 3> fieldPlace{};
+    // #416: its seed, and the one that reaches the instances it spawns: that of the play, or of the nearest group with a
+    // typed seed.
+    std::uint32_t seed = 0;
+    std::uint32_t seedBelow = 0;
   };
   struct TemplateState final {
     const SpawnablePackageTemplate *data = nullptr;
@@ -700,13 +704,9 @@ struct SpawnableHost::Impl final {
   double renderBlend() const noexcept;
   void captureRenderPrevious() noexcept;
   void dropRenderPrevious() noexcept;
-  // #213 (docs/design/shared-random.md): the root instance's seed as the game set it (0 until then). The effect's
-  // Fixed Seed replaces every instance's seed.
-  auto rootInstanceSeed() const noexcept -> std::uint32_t { return packageData.fixedSeed.value_or(rootSeed); }
-  auto spawnInstanceSeed(std::uint64_t spawnSeed) const noexcept -> std::uint32_t
-  {
-    return packageData.fixedSeed.value_or(math::instanceSeedOf(spawnSeed));
-  }
+  // #213, #416 (docs/design/game-seed.md): gives a new instance its seed: the one typed on its group, else its own number
+  // changed by the seed of the play it belongs to.
+  void seedInstance(const TemplateState &state, InstanceInfo &instance, std::uint64_t spawnSeed);
   auto realTimeAt(double effectAt) const noexcept -> double {
     if (effectAt == effectElapsed) {
       return realElapsed; // the end of the frame: nearly every call
@@ -723,7 +723,7 @@ struct SpawnableHost::Impl final {
   // #146: the project's default tier baked into the root render configuration ("defaultQualityTier"); used while the
   // game provides no tier (else High, compareHostQuality / Scalability).
   std::optional<HostQualityTier> packageDefaultTier;
-  std::uint32_t rootSeed = 0; // #213, see rootInstanceSeed
+  std::uint32_t rootSeed = 0; // #213: the root instance's seed: the effect's own until the game sets one
   std::uint64_t nextToken = 1;
   std::uint64_t nextScopeTag = 1;
   std::uint64_t currentOwnerTag = 0;

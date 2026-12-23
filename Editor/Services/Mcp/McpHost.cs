@@ -57,7 +57,7 @@ public sealed class McpHost
             .WithTools<StatisticsMcpTools>()
             .WithTools<RenderViewMcpTools>()
             .WithTools<FixedStepMcpTools>()
-            .WithTools<FixedSeedMcpTools>()
+            .WithTools<SeedMcpTools>()
             .WithTools<GameTagsMcpTools>()
             .WithTools<PreviewRangeMcpTools>()
             .WithTools<PreviewMotionMcpTools>()

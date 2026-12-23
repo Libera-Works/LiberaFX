@@ -48,9 +48,9 @@ vary, two instances with the same instance seed are identical, and CPU = GPU for
 
 | Instance | Instance seed |
 | --- | --- |
-| Any, when the effect has a **Fixed Seed** | the Fixed Seed (all instances alike: demos, comparisons) |
-| The root (the placed effect) | the game's seed: `SpawnableHost::setSeed` / `libera_spawnable_host_set_seed` (default 0) |
-| A spawned instance | `lo32 ^ hi32` of the generator pool's 64-bit spawn seed (`instanceSeedOf`), from the slot id and container id |
+| The root (the placed effect) | the seed of the play (`docs/design/game-seed.md`): `SpawnableHost::setSeed` / `libera_spawnable_host_set_seed`, until then the effect's own (default 0) |
+| A spawned instance whose group has a typed seed | that seed |
+| Any other spawned instance | `lo32 ^ hi32` of the generator pool's 64-bit spawn seed (`instanceSeedOf`), from the slot id and container id, `^ domainSeed(seed above it, Domain.Spawn)`, which is 0 for seed 0 |
 
 - Core works the seed out (`SpawnableHost::instanceSeed()`, `libera_spawnable_host_instance_seed`) and publishes each
   spawned instance's seed in the Spawn event's `seed`; engines give that 32-bit value to the instance's GPU programs as
@@ -58,14 +58,13 @@ vary, two instances with the same instance seed are identical, and CPU = GPU for
 - Engine API: Unity `LiberaFxEffect.Seed` (serialized) and `InstanceSeed`; Unreal
   `ULiberaEffectComponent::Seed` (property), `SetSeed`, `GetInstanceSeed`; Godot `LiberaFxEffect.seed`
   (`set_seed`, `get_seed`, `get_instance_seed`). Set it before play: particles already born keep their Seeds.
-- Fixed Seed: an effect-root setting (editor: Effect inspector **Fixed Seed** card; MCP `libera_fixed_seed`), saved in
-  the project and in the package (header flag 32, a u32 after the dependency table). Default off.
+- Typed seeds are in the package (header flag 32, after the libraries): the effect's own, then per template an optional one.
 - Random nodes in an instance's own VM (Effect Graph, Spawnable Group, Emission) mix the instance seed into their Seed
   with the same rule: `seed' = word(seed, instanceSeed, "INST")`. Core gives the VM the seed
   (`Instance::setInstanceSeed`, `CustomNodeInvocation::instanceSeed`) for the root and for each spawned instance; VMs
   without one (particle stages, whose particle Seed already carries it, Render Graphs, Custom Topology, Point
   Attributes, standalone instances) leave the Seed as typed. Checked by .NET `--quaternion-random` (Effect Graph Random
-  through an Output Property: seeds 0, 5 (repeats) and Fixed Seed 9 against the shared rule).
+  through an Output Property: seeds 0, 5 (repeats) and the effect's own 9 against the shared rule).
 
 ## Node Seed
 
@@ -74,7 +73,7 @@ input pin). It picks the node's own sequence by offsetting the streams of its dr
 (lane: component 0–2, the sphere draws 0–2, rejected integer draws counting up). Node Seed 0 is the plain rule, so
 graphs saved before it draw what they drew. It does not replace the Seed, so the particle's and instance's seeds still
 apply. The GPU has no Random node; the same draw there is `random(seed, sample, nodeSeed * 65536u + lane)`. There is no
-per-node "ignore the instance seed": the effect's Fixed Seed covers that.
+per-node "ignore the instance seed" yet (`docs/design/game-seed.md`, request 2b).
 
 ## Who draws what
 
@@ -115,7 +114,7 @@ promised" for whole results (float precision), but the random draws themselves a
   and rejects values outside 0..65535.
 - C#: the same instance-seed known answers.
 - .NET `--gpu-modules`: the CPU row's random Life is the shared rule's value for each particle id, for instance seed 0,
-  a game seed 5 (repeats; differs from 0) and a Fixed Seed 9 that wins over the game's; the Fixed Seed round-trips.
+  a game seed 5 (repeats; differs from 0) and the effect's own seed 9, over which the game's wins. `--seed`: the setting, its package data and the seeds of children.
 - .NET `--quaternion-random` (Particle Random): two Random Vector3 nodes that differ only in Node Seed draw other
   values, the same Node Seed repeats, and the values are the shared rule's (the GPU `random()` value).
 - Unity `LiberaGpuScopedVerification`: two scopes with other instance seeds differ, a third with the first's seed

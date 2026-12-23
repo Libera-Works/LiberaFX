@@ -7,6 +7,10 @@
 #include "Engine/StreamableManager.h"
 #include "LiberaLibraryAsset.h"
 #include "LiberaLibraryBinding.h"
+#include "LiberaRandom.h"
+#include "LiberaAssetOverride.h"
+#include "LiberaSpawnableAsset.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 
 auto ULiberaSpawnableComponent::GetState() const -> ELiberaEffectState
 {
@@ -49,7 +53,30 @@ auto ULiberaSpawnableComponent::Restart() -> ELiberaRuntimeResult
     if (!IsRegistered()) return Report(ELiberaRuntimeResult::NotReady);
     if (bStopping) return Report(ELiberaRuntimeResult::Busy);
     const auto stopped = Stop();
-    return stopped == ELiberaRuntimeResult::Ok ? StartHost() : stopped;
+    if (stopped != ELiberaRuntimeResult::Ok) return stopped;
+    ChooseSeed();
+    return StartHost();
+}
+
+// #416 (docs/design/game-seed.md §4): the order of the Play calls decides who gets which seed, not how long each one loads.
+void ULiberaSpawnableComponent::ChooseSeed()
+{
+    PlaySeed.Reset();
+    if (bOverrideSeed)
+    {
+        PlaySeed = static_cast<uint32>(FMath::Clamp<int64>(Seed, 0, 0xffffffffll));
+        return;
+    }
+    if (!Package) return;
+    const auto played = LiberaPlayedPackage(*Package);
+    auto setting = liberafx::PackageSeedSource{};
+    if (!liberafx::readPackageSeedSource(played.Bytes.GetData(), played.Bytes.Num(), setting)) return; // CreateHost says why
+    if (setting.takesShared)
+    {
+        const auto shared = ULiberaRandom::NextShared(this);
+        if (setting.source == liberafx::SeedSource::Shared) PlaySeed = shared;
+    }
+    if (setting.source == liberafx::SeedSource::TrulyRandom) PlaySeed = ULiberaRandom::NextTrulyRandom(this);
 }
 
 auto ULiberaSpawnableComponent::SetPaused(bool bPause) -> ELiberaRuntimeResult

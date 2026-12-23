@@ -38,7 +38,7 @@ internal static class ScopeDrawsFixture
         [
             new(place.Id, cells.Id, "spawn", "then"), new(place.Id, at.Id, "position", "value"),
             new(at.Id, cells.Id, InstanceMatrixLowering.PortId, "value")
-        ]) { AutoDestroyWhenIdle = false, FixedSeed = 1 };
+        ]) { AutoDestroyWhenIdle = false }.Alike();
     }
 
     /// <summary>The GPU Particles in every scope (scope-draws.nodes.txt, "Gpu ID": Unity binds each by its node id).</summary>
@@ -80,7 +80,7 @@ internal static class ScopeDrawsFixture
         [
             new(owner.Id, gpu.Id, "emitterMatrix", "value"), new(start.Id, group.Id, "spawn", "then"),
             new(owner.Id, group.Id, InstanceMatrixLowering.PortId, "value")
-        ]) { AutoDestroyWhenIdle = false, FixedSeed = 1 };
+        ]) { AutoDestroyWhenIdle = false }.Alike();
         return EffectNodeAssets.CreateNode(new EffectNodeAssets.LoadedEffect("cells.lfxproj", graph, "1", []), null, null, 0, 0);
     }
 

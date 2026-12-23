@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Resources;
 using LiberaFx.Services.Assets;
@@ -17,8 +18,10 @@ public sealed record GraphSnapshot(
     // #147 fixed-step simulation (root only): 0 = one step per frame, else 30/60/120 Hz (FixedStepSettings).
     public int FixedStepRate { get; init; }
     public int FixedStepMaxSteps { get; init; } = FixedStepSettings.DefaultMaxSteps;
-    // #213 the effect's Fixed Seed (root only): every instance uses this instance seed; null = each instance its own.
-    public uint? FixedSeed { get; init; }
+    // #416 Use Seed: of the effect (root; null = on, 0), or a number for every instance of a Spawnable Group or Effect node (its
+    // child graph; null = each its own).
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SeedSetting? Seed { get; init; }
     // #289 the effect's game tags (root only; GameTags): the team's game rules, never the effect tags of World Fields.
     public IReadOnlyList<string>? GameTags { get; init; }
     // #270 the effect's F-Curve table defaults (root only, Advanced); null = CurveLutSettings.Default.
@@ -57,7 +60,7 @@ public sealed record GraphSnapshot(
         left.WarmupFps == right.WarmupFps &&
         left.FixedStepRate == right.FixedStepRate &&
         left.FixedStepMaxSteps == right.FixedStepMaxSteps &&
-        left.FixedSeed == right.FixedSeed &&
+        left.Seed == right.Seed &&
         (left.CurveLut ?? CurveLutSettings.Default) == (right.CurveLut ?? CurveLutSettings.Default) &&
         left.PreviewRange == right.PreviewRange &&
         left.PreviewMotion == right.PreviewMotion &&
@@ -117,7 +120,7 @@ public sealed record GraphSnapshot(
             left.WarmupFps != right.WarmupFps ||
             left.FixedStepRate != right.FixedStepRate ||
             left.FixedStepMaxSteps != right.FixedStepMaxSteps ||
-            left.FixedSeed != right.FixedSeed ||
+            left.Seed != right.Seed ||
             (left.CurveLut ?? CurveLutSettings.Default) != (right.CurveLut ?? CurveLutSettings.Default) ||
             left.PreviewRange != right.PreviewRange ||
             left.PreviewMotion != right.PreviewMotion ||

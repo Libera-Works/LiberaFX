@@ -63,7 +63,7 @@ public static class ProjectDocumentReader
             WarmupFps = document.WarmupFps > 0 ? document.WarmupFps : WarmupSettings.DefaultFps,
             FixedStepRate = document.FixedStepRate,
             FixedStepMaxSteps = document.FixedStepMaxSteps,
-            FixedSeed = document.FixedSeed,
+            Seed = document.Seed,
             GameTags = GameTags.Normalize(document.GameTags),
             CurveLut = document.CurveLut,
             PreviewRange = document.PreviewRange,

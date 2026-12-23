@@ -327,6 +327,19 @@ auto readTemplate(Reader& reader, SpawnablePackageTemplate& out) -> bool
 
 using namespace spawnable_package_detail;
 
+bool readPackageSeedSource(const std::uint8_t* bytes, std::size_t byteCount, PackageSeedSource& out) noexcept
+{
+    constexpr auto kLbFlagsOffset = std::size_t{20};
+    if (!bytes || byteCount < headerSize) return false;
+    auto reader = spawnable_package_detail::Reader(bytes, byteCount);
+    auto signature = std::uint32_t{};
+    auto flags = std::uint32_t{};
+    auto flagReader = spawnable_package_detail::Reader(bytes + kLbFlagsOffset, sizeof(flags));
+    if (!reader.readU32(signature) || signature != 0x5058464c || !flagReader.readU32(flags) || !seedFlagsValid(flags)) return false;
+    out = seedSourceOf(flags);
+    return true;
+}
+
 auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
     SpawnablePackage& out) noexcept -> Result
 {
@@ -345,7 +358,7 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
     if (!reader.readU16(formatVersion) || !reader.readU16(encodedHeaderSize) ||
         !reader.readU64(totalLength) || !reader.readU32(packageVersion) ||
         !reader.readU32(headerFlags) || encodedHeaderSize != headerSize ||
-        totalLength != byteCount || (headerFlags & ~kLbPackageHeaderKnown) != 0)
+        totalLength != byteCount || (headerFlags & ~kLbPackageHeaderKnown) != 0 || !seedFlagsValid(headerFlags))
         return Result::InvalidBinary;
     if (formatVersion != formatVersions::kLbSpawnablePackageBinary || packageVersion != formatVersions::kLbSpawnablePackage)
         return Result::UnsupportedBinary;
@@ -523,13 +536,21 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
             if (!package_libraries::validEntries(entries) || !package_libraries::expand(entries, package))
                 return Result::InvalidBinary;
         }
-        // #213: the Fixed Seed, present only with its header flag.
-        if (headerFlags & kLbPackageHeaderFixedSeed)
+        // #416: the seeds typed in the effect, present only with their header flag.
+        package.seedSource = seedSourceOf(headerFlags);
+        if (headerFlags & kLbPackageHeaderSeeds)
         {
-            auto seed = std::uint32_t{};
-            if (!reader.readU32(seed))
-                return Result::InvalidBinary;
-            package.fixedSeed = seed;
+            if (!reader.readU32(package.seed)) return Result::InvalidBinary;
+            auto any = package.seed != 0;
+            for (auto& template_ : package.templates)
+            {
+                auto typed = false;
+                auto seed = std::uint32_t{};
+                if (!reader.readBoolean(typed) || (typed && !reader.readU32(seed))) return Result::InvalidBinary;
+                if (typed) template_.seed = seed;
+                any = any || typed;
+            }
+            if (!any) return Result::InvalidBinary;
         }
         // #251: the compiler's cost weight, present only with its header flag (never 0).
         if (headerFlags & kLbPackageHeaderCostWeight)

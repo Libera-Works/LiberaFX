@@ -179,10 +179,11 @@ public:
     SpawnableCostTiming costTiming() const noexcept;
     // Core only: the sink an effect world binds while it does this host's share of shared work (null while off).
     cost_timing::Totals* costTimingSink() const noexcept;
-    // #213 (docs/design/shared-random.md): the root instance's seed, set by the game (default 0). With the effect's
-    // Fixed Seed it changes nothing. Set it before the first advance: particles already born keep their Seeds.
+    // #213 (docs/design/shared-random.md): the root instance's seed, set by the game. Until then
+    // it is the effect's own (SpawnablePackage::seed). It also reaches the instances spawned from now on (#416). Set it before the first
+    // advance: particles already born keep their Seeds.
     Result setSeed(std::uint32_t seed);
-    // The root instance's seed in use: the Fixed Seed, else the game's. Spawned instances publish theirs in their
+    // The root instance's seed in use. Spawned instances publish theirs in their
     // Spawn event's seed.
     std::uint32_t instanceSeed() const noexcept;
     EffectTimeSnapshot timeSnapshot() const noexcept;

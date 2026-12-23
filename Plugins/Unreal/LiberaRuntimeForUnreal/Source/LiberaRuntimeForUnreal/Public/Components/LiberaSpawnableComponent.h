@@ -385,9 +385,13 @@ public:
     UPROPERTY(EditAnywhere, Category = "Libera Runtime", meta = (ClampMin = "0.0"))
     double TimeScale = 1;
 
-    /** #213: this placed effect's instance seed (0 to 4294967295): the same seed plays the same random values, CPU and
-        GPU particles alike. The effect's Fixed Seed, when it has one, wins. Change it with SetSeed before Play. */
-    UPROPERTY(EditAnywhere, Category = "Libera Runtime", meta = (ClampMin = "0", ClampMax = "4294967295"))
+    /** #416 (docs/design/game-seed.md): on, this placed effect plays with Seed, whatever Use Seed in the effect says: the same
+        seed plays the same random values, CPU and GPU particles alike. It then takes none from Libera Random. */
+    UPROPERTY(EditAnywhere, Category = "Libera Runtime|Random")
+    bool bOverrideSeed = false;
+
+    /** The instance seed with Override Seed (0 to 4294967295). Change it with SetSeed. */
+    UPROPERTY(EditAnywhere, Category = "Libera Runtime|Random", meta = (ClampMin = "0", ClampMax = "4294967295", EditCondition = "bOverrideSeed"))
     int64 Seed = 0;
 
     /** #289: this effect's game tags (the team's rules, e.g. Battle.Enemy), added to the asset's Game Tags when it
@@ -515,9 +519,9 @@ public:
     UPROPERTY()
     double RealTimeSeconds = 0;
     ELiberaRuntimeResult SetTimeScale(double ratio);
-    /** #213: sets Seed (applies to the playing effect too; particles already born keep their Seeds). */
+    /** Sets Seed and turns Override Seed on. It reaches the playing effect too; particles already born keep their Seeds. */
     ELiberaRuntimeResult SetSeed(int64 NewSeed);
-    /** #213: the instance seed in use: the effect's Fixed Seed, else Seed. */
+    /** The instance seed of the play, also of a Shared or Truly Random one. */
     int64 GetInstanceSeed() const;
 
     ELiberaRuntimeResult SetNodeParameter(const FGuid& containerId, const FGuid& nodeId,
@@ -850,6 +854,9 @@ private:
     // #290 (LiberaSpawnableComponentPlayback.cpp): CreateHost with the state around it.
     ELiberaRuntimeResult StartHost();
     ELiberaRuntimeResult CreateHost();
+    // #416: decided by the Play call that starts the effect and kept while it loads. Unset: the effect's own number.
+    void ChooseSeed();
+    TOptional<uint32> PlaySeed;
     void FinishLoading();
     ELiberaRuntimeResult Fail(ELiberaRuntimeResult result); // releases the host; the state is Failed
     bool bLoading = false;

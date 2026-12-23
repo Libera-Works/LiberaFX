@@ -66,12 +66,27 @@ int LiberaFxEffect::set_seed(std::int64_t seed)
         if (playback_->gpu) playback_->gpu->setRootSeed(playback_->packageHost->instanceSeed());
     }
     seed_ = static_cast<std::uint32_t>(seed);
+    if (state_ == STATE_LOADING) playSeed_ = seed_;
+    set_override_seed(true);
     return code(Result::Ok);
+}
+
+void LiberaFxEffect::set_override_seed(bool on)
+{
+    if (overrideSeed_ == on) return;
+    overrideSeed_ = on;
+    notify_property_list_changed();
+}
+
+// The number of an override that is off is neither edited nor saved: set_seed turns the override on, also when a scene loads.
+void LiberaFxEffect::_validate_property(godot::PropertyInfo& property) const
+{
+    if (property.name == godot::StringName("seed") && !overrideSeed_) property.usage = godot::PROPERTY_USAGE_EDITOR | godot::PROPERTY_USAGE_READ_ONLY;
 }
 
 std::int64_t LiberaFxEffect::get_instance_seed() const
 {
-    return playback_ && playback_->packageHost ? playback_->packageHost->instanceSeed() : seed_;
+    return playback_ && playback_->packageHost ? playback_->packageHost->instanceSeed() : state_ == STATE_IDLE && overrideSeed_ ? seed_ : playSeed_.value_or(0);
 }
 
 double LiberaFxEffect::get_effect_time() const
@@ -207,7 +222,7 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
     if (result == Result::Ok) result = candidate->packageHost->setRenderInterpolation(renderInterpolation_); // #250
     // #257: a prepared host keeps its pool's options; the profile's signalValuesPerFrame applies to it too.
     if (result == Result::Ok) result = candidate->packageHost->setValuedSignalFiringsPerFrame(options.valuedSignalFiringsPerFrame);
-    if (result == Result::Ok) result = candidate->packageHost->setSeed(seed_); // #213: before the first advance
+    if (result == Result::Ok && playSeed_) result = candidate->packageHost->setSeed(*playSeed_); // #213: before the first advance
     if (result == Result::Ok) result = applyGameTags(*candidate->packageHost); // #289
     if (result == Result::Ok && candidate->gpu) candidate->gpu->setRootSeed(candidate->packageHost->instanceSeed());
     if (result == Result::Ok && hasEffectOrigin_) {

@@ -80,7 +80,7 @@ effect depend on a file next to it, with no gain over the linked form.
 ## 3. Package: the library block (stored once)
 
 The LFXP container (format version 1, prerelease: changed in place) gains header flag 64 (`libraries`). The block
-follows the dependency table and comes before the Fixed Seed and the asset id:
+follows the dependency table and comes before the seeds and the asset id:
 
 ```
 u32 count (1 ≤ count ≤ 4096)
@@ -268,7 +268,7 @@ engine loads it with the effect; nothing to do in the engines. No soft option.
   - Package library block (header flag 64): C# writer/reader `SpawnableGroupPackageBinary.Libraries.cs` (every
     `"spriteAnimation":{...}` is extracted, content-addressed, and expanded again on read); Core
     `LbPackageLibraries.cpp` (key check, expansion in the loader, unused / unknown entries refused). Identity stamping
-    (`LbAssetOverrides.cpp`) now keeps the Fixed Seed and library flags.
+    (`LbAssetOverrides.cpp`) now keeps the seed and library flags.
   - Dependency graph: `library:sprite:<id>` vertices, hard `reference` edges, package dependency kind 5 (Core, C ABI,
     Unity enum, engine summaries in all three engines).
   - Editor: Sprite Animation window library bar (Save as library, Use library animation, Make local; Apply on a

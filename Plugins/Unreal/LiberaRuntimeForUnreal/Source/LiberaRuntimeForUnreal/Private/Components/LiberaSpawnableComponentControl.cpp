@@ -220,13 +220,15 @@ auto ULiberaSpawnableComponent::SetSeed(int64 NewSeed) -> ELiberaRuntimeResult
         if (result != liberafx::Result::Ok) return Report(ToLiberaResult(result));
     }
     Seed = NewSeed;
+    bOverrideSeed = true;
+    if (bLoading) PlaySeed = static_cast<uint32>(NewSeed);
     return Report(ELiberaRuntimeResult::Ok);
 }
 
 auto ULiberaSpawnableComponent::GetInstanceSeed() const -> int64
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    return NativeHost ? static_cast<int64>(NativeHost->instanceSeed()) : Seed;
+    return NativeHost ? static_cast<int64>(NativeHost->instanceSeed()) : static_cast<int64>(PlaySeed.Get(0));
 }
 
 auto ULiberaSpawnableComponent::SetNodeParameter(const FGuid& containerId, const FGuid& nodeId,

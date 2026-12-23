@@ -163,7 +163,10 @@ int main()
     require(libera_random_word(7, 11, 13) == liberafx::math::randomWord(7, 11, 13) &&
                 libera_random_unit(7, 11, 13) == liberafx::math::randomUnit(7, 11, 13) &&
                 libera_random_instance_system_seed(1, 5) == liberafx::math::instanceSystemSeed(1, 5) &&
-                libera_random_particle_seed(9, 0x100000003ull) == liberafx::math::particleSeed(9, 0x100000003ull),
+                libera_random_particle_seed(9, 0x100000003ull) == liberafx::math::particleSeed(9, 0x100000003ull) &&
+                libera_random_initial_game_seed() == liberafx::math::kLbInitialGameSeed &&
+                libera_random_play_seed(5, 1) == liberafx::math::playSeed(5, 1) &&
+                libera_random_truly_random_seed(9, 0) == liberafx::math::GameSeed{0, 0, 0, 9}.nextTrulyRandom(false),
         "random rule");
     if (failures != 0) return 1;
     std::printf("Interop math checks passed.\n");

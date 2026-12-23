@@ -19,9 +19,11 @@ namespace LiberaFx.Unity
         [SerializeField] private LiberaFxUnityBindingAsset engineBindings;
         [SerializeField] private bool playOnEnable = true;
         [SerializeField, Min(0)] private float timeScale = 1;
-        // #213: this placed effect's instance seed: the same seed plays the same random values (CPU and GPU alike);
-        // the effect's Fixed Seed, when it has one, wins.
-        [SerializeField] private uint seed;
+        [SerializeField, Tooltip("#416: this placed effect plays with Seed, whatever Use Seed in the effect says: the same seed plays the same random values, CPU and GPU particles alike. It then takes none from LiberaFxRandom.")]
+        private bool overrideSeed;
+        [SerializeField, Tooltip("The seed with Override Seed.")] private uint seed;
+        // Decided by the Play that starts the effect and kept while it loads; null: the effect's own number.
+        private uint? playSeed;
         [SerializeField, Tooltip("#289: this effect's game tags (the team's rules, e.g. Battle.Enemy), added to the asset's Game Tags when it starts playing. LiberaFxGameTags acts on effects by these tags.")]
         private string[] gameTags = Array.Empty<string>();
         [SerializeField, Tooltip("#289: advance by Time.unscaledDeltaTime: the effect ignores Time.timeScale (for example it keeps playing while the game is paused with timeScale 0).")]
@@ -201,8 +203,16 @@ namespace LiberaFx.Unity
                 timeScale = (float)value;
             }
         }
-        /// <summary>#213: this placed effect's instance seed (default 0). Set it before Play: particles already born
-        /// keep their Seeds. The effect's Fixed Seed, when it has one, wins (see <see cref="InstanceSeed"/>).</summary>
+        /// <summary>#416: this placed effect plays with <see cref="Seed"/>, whatever Use Seed in the effect says. It then takes none
+        /// from <see cref="LiberaFxRandom"/>. Setting <see cref="Seed"/> turns it on, <see cref="ClearSeed"/> off.</summary>
+        public bool OverrideSeed => overrideSeed;
+        /// <summary>From the next Play the effect's own Use Seed counts again.</summary>
+        public void ClearSeed()
+        {
+            if (!WrongThread(nameof(ClearSeed))) overrideSeed = false;
+        }
+        /// <summary>The instance seed with <see cref="OverrideSeed"/>, which setting it turns on. Set it before Play: particles
+        /// already born keep their Seeds.</summary>
         public uint Seed
         {
             get => seed;
@@ -212,10 +222,14 @@ namespace LiberaFx.Unity
                 if (host != null && host.SetSeed(value) != NativeResult.Ok)
                     throw new InvalidOperationException("The effect seed could not be changed.");
                 seed = value;
+                overrideSeed = true;
+                if (waitingForLibraries) playSeed = value;
             }
         }
-        /// <summary>#213: the instance seed in use: the effect's Fixed Seed, else <see cref="Seed"/>.</summary>
-        public uint InstanceSeed => host != null && host.InstanceSeed(out var used) == NativeResult.Ok ? used : seed;
+        /// <summary>The instance seed of the play, also of a Shared or Truly Random one: with it in <see cref="Seed"/> that play
+        /// repeats. Before the first Play, <see cref="Seed"/> or 0.</summary>
+        public uint InstanceSeed => host != null && host.InstanceSeed(out var used) == NativeResult.Ok ? used
+            : waitingForLibraries ? playSeed ?? 0 : overrideSeed ? seed : 0;
         public string LastError { get; private set; }
         public int ActiveRenderScopeCount => (rootRenderScope == null ? 0 : 1) + instanceScopes.Count;
 
@@ -710,7 +724,7 @@ namespace LiberaFx.Unity
                 NativeInstance.Check(candidate.SetSignalValuesPerFrame((uint)Math.Clamp(LiberaFxRuntimeProfile.Limit(
                     LiberaFxRuntimeProfile.SignalValuesPerFrame, profileTier, 256UL), 1UL, 65536UL)));
                 NativeInstance.Check(candidate.SetCoordinateBasis(coordinateBasis));
-                NativeInstance.Check(candidate.SetSeed(seed)); // #213: before the first advance
+                if (playSeed is { } chosen) NativeInstance.Check(candidate.SetSeed(chosen)); // #213: before the first advance
                 NativeInstance.Check(LiberaFxGameTags.SetTags(candidate, gameTags)); // #289
                 ApplyRenderInterpolation(candidate); // #250
                 NativeInstance.Check(candidate.InstanceSeed(out var rootSeed));

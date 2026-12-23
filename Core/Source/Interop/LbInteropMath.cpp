@@ -314,3 +314,18 @@ LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_random_particle_seed(uint
 {
     return liberafx::math::particleSeed(systemSeed, id);
 }
+
+LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_random_initial_game_seed(void)
+{
+    return liberafx::math::kLbInitialGameSeed;
+}
+
+LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_random_play_seed(uint32_t gameSeed, uint32_t counter)
+{
+    return liberafx::math::playSeed(gameSeed, counter);
+}
+
+LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_random_truly_random_seed(uint32_t start, uint32_t counter)
+{
+    return liberafx::math::randomWord(start, counter, liberafx::math::kLbTrulyRandomStream);
+}

@@ -51,12 +51,13 @@ func run() -> void:
 		await handlers()
 		await several_effects()
 		await frames_without_effects()
+		seeds()
 		# What was sent in a frame is for every effect that plays in it: the next part begins in another frame.
 		await process_frame
 		await process_frame
 	threads()
 	if failures == 0:
-		print("PASS: Godot globals: one store of the game, its types, handlers, senders and threads")
+		print("PASS: Godot globals: one store of the game, its types, handlers, senders, threads and seeds")
 	quit(1 if failures > 0 else 0)
 
 
@@ -284,10 +285,55 @@ func finish(effects: Array) -> void:
 
 
 # The test gives the time.
-func effect_of(package_name := "GlobalSignals") -> Variant:
+# #416 (docs/design/game-seed.md §4): who takes a seed of the game, and which. The numbers are the same in every engine.
+func seeds() -> void:
+	const SHARED := 0x28000 # the header flags that say where the seed comes from (LbSpawnablePackage.h)
+	const TRULY_RANDOM := 0x10000
+	var random: Object = Engine.get_singleton("LiberaFxRandom")
+	var effects: Array = []
+	var play := func(flags: int) -> Variant:
+		effects.append(effect_of("SignalBindings", flags))
+		return effects.back()
+	if not together:
+		check(play.call(SHARED).get_instance_seed() == 0x916461b9, "a game that sets no seed starts from a fixed one: %s" % [random.get_state()])
+	check(random.set_game_seed(-1) == INVALID_ARGUMENT and random.set_game_seed(5) == 0, "set the seed")
+	var fire: Variant = play.call(SHARED)
+	check(fire.get_instance_seed() == 0xe6b4526e, "the first: %x" % fire.get_instance_seed())
+	check(play.call(0).get_instance_seed() == 0, "Use Seed takes none")
+	check(play.call(TRULY_RANDOM).get_instance_seed() != play.call(TRULY_RANDOM).get_instance_seed(), "Truly Random takes none")
+	check(fire.play() == 0 and fire.get_instance_seed() == 0xe6b4526e, "one that plays already keeps its seed")
+	var placed: Variant = play.call(SHARED)
+	check(placed.get_instance_seed() == 0xb8b7745a, "the second: %x" % placed.get_instance_seed())
+	placed.seed = 77
+	check(placed.override_seed and placed.restart() == 0 and placed.get_instance_seed() == 77, "override_seed: %d" % placed.get_instance_seed())
+	check(saves_seed(placed), "the seed is saved with the override")
+	placed.clear_seed()
+	check(not saves_seed(placed), "and not without it")
+	check(placed.restart() == 0 and placed.get_instance_seed() == 0xa7c8ec6f, "it took none, and without it the next one: %x" % placed.get_instance_seed())
+	var state: PackedInt64Array = random.get_state()
+	check(state == PackedInt64Array([5, 3, 0]), "the state: %s" % [state])
+	state[1] = 1
+	check(random.set_state(state) == 0 and play.call(SHARED).get_instance_seed() == 0xb8b7745a, "go on from a state")
+	random.repeat_everything = true
+	random.set_game_seed(5)
+	check(play.call(TRULY_RANDOM).get_instance_seed() == 0x1912aa83 and play.call(SHARED).get_instance_seed() == 0xe6b4526e, "Truly Random repeats and still takes none")
+	random.repeat_everything = false
+	finish(effects)
+
+
+func saves_seed(effect: Object) -> bool:
+	for property: Dictionary in effect.get_property_list():
+		if property.name == "seed":
+			return (property.usage & PROPERTY_USAGE_STORAGE) != 0
+	return false
+
+
+func effect_of(package_name := "GlobalSignals", header_flags := 0) -> Variant:
 	var effect: Variant = ClassDB.instantiate("LiberaFxEffect")
 	var package: Resource = PackageScript.new()
-	package.package_bytes = FileAccess.get_file_as_bytes("res://%s.lfxp" % package_name)
+	var bytes := FileAccess.get_file_as_bytes("res://%s.lfxp" % package_name)
+	bytes.encode_u32(20, bytes.decode_u32(20) | header_flags)
+	package.package_bytes = bytes
 	effect.autoplay = false
 	effect.package = package
 	root.add_child(effect)

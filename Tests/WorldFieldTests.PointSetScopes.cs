@@ -137,9 +137,8 @@ internal static partial class WorldFieldTests
     private static GraphSnapshot PulledBand(GraphSnapshot more, bool local = false)
     {
         var sample = ParticleSamples.Create(ParticleSamples.RubberBandName);
-        var graph = WithNodes(sample with
+        var graph = WithNodes((sample with
         {
-            FixedSeed = 1,
             Nodes = [.. sample.Nodes.Select(node => node.Kind != GraphLayers.AttributeKind ? node : node with
             {
                 ChildGraph = node.ChildGraph! with
@@ -151,7 +150,7 @@ internal static partial class WorldFieldTests
                     })]
                 }
             })]
-        }, more);
+        }).Alike(), more);
         var pull = Kind("WorldFieldPublishAttractor", "Pull", ("offset", new[] { 0d, 3, 0 }), ("radius", 6d), ("strength", 2d));
         return local ? WithLocal(graph, [], [pull]) : WithField(graph, pull);
     }

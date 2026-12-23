@@ -112,14 +112,14 @@ All of them follow from the data flow (which values change, and how often), neve
   new C ABI function: `libera_vm_fold_constants(program, programBytes, request, results)`. The function evaluates the
   given values with the runtime's own VM and returns their bits. The fold is therefore bit-identical to run time by
   construction. A folded value whose evaluation errs (for example a division by zero) is not folded, so the error
-  still happens at run time as it does today. Values built from a Fixed Seed belong to the per-instance class
+  still happens at run time as it does today. Values built from the effect's own seed belong to the per-instance class
   (below): they are computed once at load, not folded.
 - Folding removes instructions, so the package's compiled weight (#251) drops with it, and the statistics show it.
 
 ### B. Segments by change frequency, decided at convert time
 
 - The converter gives every value a class from its inputs: **constant** (folded, see A), **per instance** (Spawn
-  Input, seed, Fixed Seed), **per frame** (delta time, properties, Signal values, Emitter Matrix) or **per particle**.
+  Input, seed), **per frame** (delta time, properties, Signal values, Emitter Matrix) or **per particle**.
   A value's class is the most frequent class of its inputs.
 - The lfxp gets a segment table: the program's instructions grouped by class, each segment with its input words. The
   format version stays 1 (prerelease policy: tool equals runtime).

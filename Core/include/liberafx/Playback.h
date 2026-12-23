@@ -92,9 +92,9 @@ typedef struct LiberaEffectTimeSnapshot {
 } LiberaEffectTimeSnapshot;
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_time_scale(
     LiberaSpawnableHostHandle host, double ratio);
-/* #213: the root instance's seed (default 0), as the game sets it per placed effect; set it before the first advance.
-   instance_seed returns the seed in use (the effect's Fixed Seed when it has one), which the engine gives the root's
-   GPU programs as EmitterSeed. A spawned instance's seed is its Spawn event's seed. */
+/* #213: the root instance's seed as the game sets it per placed effect; until then it is the effect's
+   own (#416). Set it before the first advance. instance_seed returns the seed in use, which the engine gives the root's GPU
+   programs as EmitterSeed. A spawned instance's seed is its Spawn event's seed. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_seed(
     LiberaSpawnableHostHandle host, uint32_t seed);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_instance_seed(

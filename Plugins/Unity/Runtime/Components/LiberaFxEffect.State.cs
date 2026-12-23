@@ -68,7 +68,7 @@ namespace LiberaFx.Unity
         {
             if (WrongThread(nameof(Play))) return NativeResult.Busy;
             if (host != null && !rootFinished && !effectForced) return Resume();
-            return Restart();
+            return StartAnew(null, waitingForLibraries && package == waitedPackage); // it waits with the seed it has
         }
 
         /// <summary>Stops what plays and plays from 0.</summary>
@@ -76,9 +76,11 @@ namespace LiberaFx.Unity
 
         /// <summary>#370: plays this effect once in place of <see cref="Package"/>, also when it waits for a library first.
         /// Null plays the component's own.</summary>
-        internal NativeResult RestartWith(LiberaFxEffectAsset clip)
+        internal NativeResult RestartWith(LiberaFxEffectAsset clip) =>
+            WrongThread(nameof(Restart)) ? NativeResult.Busy : StartAnew(clip, false);
+
+        private NativeResult StartAnew(LiberaFxEffectAsset clip, bool keepSeed)
         {
-            if (WrongThread(nameof(Restart))) return NativeResult.Busy;
             paused = false;
             if (host != null)
             {
@@ -90,7 +92,24 @@ namespace LiberaFx.Unity
             failed = false;
             waitingForLibraries = false;
             clipPackage = clip;
+            if (!keepSeed) ChooseSeed();
             return StartPlayback();
+        }
+
+        // #416 (docs/design/game-seed.md §4): the order of the Play calls decides who gets which seed, not how long each one loads.
+        // A preview takes none from the game.
+        private void ChooseSeed()
+        {
+            var package = StartPackage; // a Timeline clip's effect chooses by its own setting
+            playSeed = overrideSeed ? seed : null;
+            if (overrideSeed || !package || package.PackageBytes == null || package.PackageBytes.Length == 0) return;
+            if (!LiberaFxPackage.ReadSeedSource(LiberaFxAssetOverride.PlayedPackage(package.PackageBytes), out var source, out var takesShared)) return; // StartPlayback says why
+            if (takesShared)
+            {
+                var shared = Application.isPlaying && !manualPreviewTime ? LiberaFxRandom.NextShared() : 0;
+                if (source == LiberaFxPackage.SeedShared) playSeed = shared;
+            }
+            if (source == LiberaFxPackage.SeedTrulyRandom) playSeed = LiberaFxRandom.NextTrulyRandom();
         }
 
         public NativeResult Pause()

@@ -65,7 +65,7 @@
     { "name": "SpawnCount", "type": "uint" },
     { "name": "DeltaTime", "type": "float" },
     { "name": "Time", "type": "float" },
-    // #213: the instance seed (the effect's Fixed Seed, else the game's for the root, else the Spawn event's); mixed
+    // #213: the instance seed (the play's for the root, the Spawn event's else); mixed
     // with the program Seed (packet header word 15) into the instance's system Seed, as on the CPU.
     { "name": "EmitterSeed", "type": "uint" },
     // #213: particles born before this frame (mod 2^32); a particle's id is SpawnTotal + its place in the range + 1.

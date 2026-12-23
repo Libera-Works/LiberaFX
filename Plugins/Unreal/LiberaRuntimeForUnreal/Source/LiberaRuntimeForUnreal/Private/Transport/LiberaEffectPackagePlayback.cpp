@@ -95,6 +95,7 @@ auto ULiberaEffectComponent::StartPackage() -> ELiberaRuntimeResult
     playback->MemoryBudgetBytesPerTemplate = MemoryBudgetBytesPerTemplate;
     playback->EventCapacity = EventCapacity;
     playback->InstructionBudget = PackageInstructionBudget;
+    playback->bOverrideSeed = bOverrideSeed;
     playback->Seed = Seed;
     playback->GameTags = GameTags;
     playback->bUseRealTime = bUseRealTime;

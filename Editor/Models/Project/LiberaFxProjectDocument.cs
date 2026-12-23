@@ -20,9 +20,9 @@ public sealed record LiberaFxProjectDocument
 
     public int FixedStepMaxSteps { get; init; } = FixedStepSettings.DefaultMaxSteps;
 
-    // #213: the effect's Fixed Seed; missing means each instance gets its own seed.
+    // #416: the effect's Use Seed; missing means on, 0.
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    public uint? FixedSeed { get; init; }
+    public SeedSetting? Seed { get; init; }
 
     // #289: the effect's game tags (free text, the team's rules); missing means none.
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

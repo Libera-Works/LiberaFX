@@ -51,7 +51,7 @@ internal static class EffectNodePlayTests
             var name = Path.GetFileNameWithoutExtension(path);
             if (Environment.GetEnvironmentVariable("LIBERAFX_EFFECT_NODE_ONLY") is { Length: > 0 } only && !name.Contains(only, StringComparison.Ordinal)) continue;
             var effect = EffectNodeAssets.Load(path);
-            effect = effect with { Root = effect.Root with { WarmupTime = 0, FixedSeed = 1 } };
+            effect = effect with { Root = (effect.Root with { WarmupTime = 0 }).Alike() };
             GraphSnapshot once, twice, nested, far, farFromOwner, nestedFar;
             bool fields;
             try
@@ -115,15 +115,15 @@ internal static class EffectNodePlayTests
         {
             var sample = ParticleSamples.Create("CpuMeshSurface");
             var owners = sample.Nodes.Where(node => OwnerMatrixLowering.IsNode(node.Kind)).Select(node => node.Id).ToHashSet();
-            return sample with
+            return (sample with
             {
-                WarmupTime = 0, FixedSeed = 1,
+                WarmupTime = 0,
                 Connections = [.. sample.Connections.Where(edge => !owners.Contains(edge.SourceNodeId))],
                 Nodes = [.. sample.Nodes.Where(node => !owners.Contains(node.Id)).Select(node => !tagged || node.Kind != GraphLayers.AttributeKind ? node : node with
                 {
                     ChildGraph = node.ChildGraph! with { Nodes = [.. node.ChildGraph.Nodes.Select(item => item.Kind.Value == PointSetTable.OutputKind ? item with { Parameters = GraphLayers.WithTags(item.Parameters, ["Ki"]) } : item)] }
                 })]
-            };
+            }).Alike();
         }
 
         void Compare(string name, string where, Cloud[] alone, Cloud[] inside)
@@ -242,7 +242,7 @@ internal static class EffectNodePlayTests
             nodes.Add(place);
             edges.Add(new(place.Id, node.Id, SpawnableGroupSchema.PortId(EffectNodeSchema.MatrixInput(node.ChildGraph)!.Id), "value"));
         }
-        return new GraphSnapshot(nodes, edges) { AutoDestroyWhenIdle = false, FixedSeed = 1 };
+        return new GraphSnapshot(nodes, edges) { AutoDestroyWhenIdle = false }.Alike();
     }
 
     /// <summary>An effect that plays <paramref name="effect"/> at a place in the world, or counted from its own owner.</summary>

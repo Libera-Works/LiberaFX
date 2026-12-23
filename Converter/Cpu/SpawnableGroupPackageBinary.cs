@@ -27,9 +27,15 @@ public static partial class SpawnableGroupPackageBinary
     private const ushort OwnBody = 0xFFFF;
     // #203: the effect's dependency table (dependency-graph.md §7) follows the template bodies, before the identity.
     private const uint HeaderDependencies = 16;
-    // #213: the effect's Fixed Seed (u32) follows the dependency table, before the asset identity.
-    private const uint HeaderFixedSeed = 32;
-    // #251: the compiler's cost weight (u64, never 0; thread-provider.md §6b) follows the Fixed Seed, before the identity.
+    // #416: the seeds typed in the effect after the libraries, before the asset identity: the effect's own (u32), then per
+    // template one boolean and, when true, its seed (u32).
+    private const uint HeaderSeeds = 32;
+    // #416: no data: where the seed of a play comes from, and whether it takes one from the game's shared source.
+    private const uint HeaderSeedShared = 32768;
+    private const uint HeaderSeedTrulyRandom = 65536;
+    private const uint HeaderTakesShared = 131072;
+    private static bool HasSeeds(SpawnableGroupPackage package) => package.Seed != 0 || package.Templates.Any(template => template.Seed is not null);
+    // #251: the compiler's cost weight (u64, never 0; thread-provider.md §6b) follows the seeds, before the identity.
     private const uint HeaderCostWeight = 128;
     // #262: one u16 per template, the index in its inputs of its Instance Matrix's row 0 (NoInstanceMatrix: none).
     private const uint HeaderInstanceMatrix = 256;
@@ -83,7 +89,9 @@ public static partial class SpawnableGroupPackageBinary
         writer.Write((package.AssetId == Guid.Empty ? 0u : HeaderAssetId) | (package.FixedStepRate == 0 ? 0u : HeaderFixedStep) |
             (package.Templates.Any(template => template.EndWhenIdle) ? HeaderTemplateEndWhenIdle : 0u) |
             (bodies.Any(index => index != OwnBody) ? HeaderTemplateBodies : 0u) |
-            (package.Dependencies.Count == 0 ? 0u : HeaderDependencies) | (package.FixedSeed is null ? 0u : HeaderFixedSeed) |
+            (package.Dependencies.Count == 0 ? 0u : HeaderDependencies) | (HasSeeds(package) ? HeaderSeeds : 0u) |
+            (package.SeedSource == SeedSource.Shared ? HeaderSeedShared : 0u) | (package.SeedSource == SeedSource.TrulyRandom ? HeaderSeedTrulyRandom : 0u) |
+            (package.TakesSharedSeed || package.SeedSource == SeedSource.Shared ? HeaderTakesShared : 0u) |
             (libraries.Count == 0 ? 0u : HeaderLibraries) | (package.CostWeight == 0 ? 0u : HeaderCostWeight) |
             (package.Templates.Any(template => template.InstanceMatrixInput is not null) ? HeaderInstanceMatrix : 0u) |
             (package.RootGpuLifetime is null ? 0u : HeaderRootGpuLifetime) |
@@ -154,7 +162,15 @@ public static partial class SpawnableGroupPackageBinary
                 writer.Write(index);
         if (package.Dependencies.Count != 0) WriteDependencies(writer, package.Dependencies);
         if (libraries.Count != 0) WriteLibraries(writer, libraries);
-        if (package.FixedSeed is { } fixedSeed) writer.Write(fixedSeed);
+        if (HasSeeds(package))
+        {
+            writer.Write(package.Seed);
+            foreach (var template in package.Templates)
+            {
+                writer.Write(template.Seed is not null);
+                if (template.Seed is { } seed) writer.Write(seed);
+            }
+        }
         if (package.CostWeight != 0) writer.Write(package.CostWeight);
         if (package.Templates.Any(template => template.InstanceMatrixInput is not null))
             foreach (var template in package.Templates)
@@ -259,7 +275,7 @@ public static partial class SpawnableGroupPackageBinary
             throw new InvalidDataException("Spawnable binary package length mismatch.");
         var packageVersion = reader.ReadInt32();
         var headerFlags = reader.ReadUInt32();
-        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep | HeaderTemplateEndWhenIdle | HeaderTemplateBodies | HeaderDependencies | HeaderFixedSeed | HeaderLibraries | HeaderCostWeight | HeaderInstanceMatrix | HeaderRootGpuLifetime | HeaderGlobalGameIo | HeaderTemplateLife | HeaderRootLife | HeaderValueRoutes | HeaderGroupNames)) != 0)
+        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep | HeaderTemplateEndWhenIdle | HeaderTemplateBodies | HeaderDependencies | HeaderSeeds | HeaderSeedShared | HeaderSeedTrulyRandom | HeaderTakesShared | HeaderLibraries | HeaderCostWeight | HeaderInstanceMatrix | HeaderRootGpuLifetime | HeaderGlobalGameIo | HeaderTemplateLife | HeaderRootLife | HeaderValueRoutes | HeaderGroupNames)) != 0)
             throw new InvalidDataException("Unsupported or malformed Spawnable package metadata.");
 
         var targetEngine = ReadString(reader);
@@ -349,7 +365,21 @@ public static partial class SpawnableGroupPackageBinary
         }
         var dependencies = (headerFlags & HeaderDependencies) != 0 ? ReadDependencies(reader) : [];
         var libraries = (headerFlags & HeaderLibraries) != 0 ? ReadLibraries(reader) : null;
-        uint? fixedSeed = (headerFlags & HeaderFixedSeed) != 0 ? reader.ReadUInt32() : null;
+        var seedSource = (headerFlags & (HeaderSeedShared | HeaderSeedTrulyRandom)) switch
+        {
+            0 => SeedSource.Fixed,
+            HeaderSeedShared when (headerFlags & HeaderTakesShared) != 0 => SeedSource.Shared,
+            HeaderSeedTrulyRandom => SeedSource.TrulyRandom,
+            _ => throw new InvalidDataException("Invalid package seed source.")
+        };
+        var seed = 0u;
+        if ((headerFlags & HeaderSeeds) != 0)
+        {
+            seed = reader.ReadUInt32();
+            for (var index = 0; index < templates.Length; index++)
+                if (ReadBoolean(reader)) templates[index] = templates[index] with { Seed = reader.ReadUInt32() };
+            if (seed == 0 && templates.All(template => template.Seed is null)) throw new InvalidDataException("Invalid package seeds.");
+        }
         var costWeight = (headerFlags & HeaderCostWeight) != 0 ? reader.ReadUInt64() : 0ul;
         if ((headerFlags & HeaderCostWeight) != 0 && costWeight == 0)
             throw new InvalidDataException("Invalid package cost weight.");
@@ -397,7 +427,9 @@ public static partial class SpawnableGroupPackageBinary
             TargetEngine = targetEngine,
             AssetId = assetId,
             Dependencies = dependencies,
-            FixedSeed = fixedSeed,
+            Seed = seed,
+            SeedSource = seedSource,
+            TakesSharedSeed = (headerFlags & HeaderTakesShared) != 0,
             CostWeight = costWeight,
             RootGpuLifetime = rootGpuLifetime,
             RootLifeNodeId = rootLifeNodeId,

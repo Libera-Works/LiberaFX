@@ -207,6 +207,7 @@
     <Compile Include="..\..\Editor\Models\Graph\RenderNodeSchema.cs" Link="Models\RenderNodeSchema.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GraphSnapshot.cs" Link="Models\GraphSnapshot.cs" />
     <Compile Include="..\..\Editor\Models\Graph\FixedStepSettings.cs" Link="Models\FixedStepSettings.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\SeedSetting.cs" Link="Models\SeedSetting.cs" />
     <Compile Include="..\..\Editor\Models\Graph\PreviewTimeRange.cs" Link="Models\PreviewTimeRange.cs" />
     <Compile Include="..\..\Editor\Models\Graph\PreviewMotion.cs" Link="Models\PreviewMotion.cs" />
     <Compile Include="..\..\Editor\Models\Graph\PreviewMotionGraph.cs" Link="Models\PreviewMotionGraph.cs" />

@@ -1066,12 +1066,14 @@ and refreshes the graph context before the next shared message.
   (the game hides, freezes, stops or finds effects by them at run time); they are
   never effect tags and never take part in Fields. Do not invent a tag list: ask the
   user for the team's names. See game-tags.md.
-- **Fixed Seed** (#213, effect root only, off by default): `libera_fixed_seed`
-  reads it; `seed` (0-4294967295) turns it on with that value, `enabled=false`
-  turns it off (undoable). Off: each instance mixes its own instance seed into
-  every CPU and GPU system Seed (the game's seed for a placed effect, a stable
-  per-spawn seed for spawned ones), so copies vary and the same seed repeats. On:
-  every instance uses the Fixed Seed, for demos and comparisons. A Random node's
+- **Use Seed** (#416, effect root only): `libera_seed` reads or sets where the
+  random numbers of a play come from (undoable). `from=fixed` with `seed`
+  (0-4294967295; the default, 0): every play looks the same; use it for cutscenes
+  and hand-tuned looks, and try other numbers for other looks. `from=shared`: the
+  next seed of the running game; use it for gameplay effects that should vary (hits,
+  explosions): a replay repeats them. `from=trulyRandom`: menus and decoration only,
+  a replay does not repeat it. Spawned instances get seeds of their own made from the
+  play's. A placed effect's Override Seed wins. See time-and-determinism.md#seeds. A Random node's
   **Node Seed** (0-65535, `nodeSeed`) gives that node its own sequence; there is
   no per-node "ignore instance seed". See gpu-particles.md#random.
 - Play runs a **start step** (time 0, delta 0) in every engine: a burst at time

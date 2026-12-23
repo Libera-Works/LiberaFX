@@ -268,6 +268,10 @@ void LiberaFxEffect::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("set_seed", "seed"), &LiberaFxEffect::set_seed);
     godot::ClassDB::bind_method(godot::D_METHOD("get_seed"), &LiberaFxEffect::get_seed);
     godot::ClassDB::bind_method(godot::D_METHOD("get_instance_seed"), &LiberaFxEffect::get_instance_seed);
+    godot::ClassDB::bind_method(godot::D_METHOD("clear_seed"), &LiberaFxEffect::clear_seed);
+    godot::ClassDB::bind_method(godot::D_METHOD("set_override_seed", "on"), &LiberaFxEffect::set_override_seed);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_override_seed"), &LiberaFxEffect::get_override_seed);
+    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::BOOL, "override_seed"), "set_override_seed", "get_override_seed");
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::INT, "seed", godot::PROPERTY_HINT_RANGE, "0,4294967295,1"),
         "set_seed", "get_seed");
     // #289: game tags (the team's rules) and the time source.

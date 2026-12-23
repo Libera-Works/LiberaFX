@@ -258,10 +258,10 @@ internal static partial class CameraWeatherTests
         // #377: the same in an Effect node, whose effect reacts to the owner of the one that plays it.
         foreach (var (name, graph, jump) in new[] { ("snow", snow, Moved(100)), ("dust", dust, turned) })
         {
-            var node = EffectNodeAssets.CreateNode(new EffectNodeAssets.LoadedEffect(Path.GetFullPath(name + ".lfxproj"), graph with { FixedSeed = 1 }, "1", []), null, null, 0, 0);
+            var node = EffectNodeAssets.CreateNode(new EffectNodeAssets.LoadedEffect(Path.GetFullPath(name + ".lfxproj"), graph.Alike(), "1", []), null, null, 0, 0);
             var start = FinishFixtures.Node("OnStart");
-            var alone = Play(native, graph with { FixedSeed = 1 }, jump);
-            var inside = Play(native, new GraphSnapshot([start, node], [new(start.Id, node.Id, "spawn", "then")]) { FixedSeed = 1 }, jump, node.Id);
+            var alone = Play(native, graph.Alike(), jump);
+            var inside = Play(native, new GraphSnapshot([start, node], [new(start.Id, node.Id, "spawn", "then")]).Alike(), jump, node.Id);
             foreach (var (one, other) in new[] { (alone.Before, inside.Before), (alone.After, inside.After) })
                 Require(one.Length == other.Length && one.Zip(other).All(pair => pair.First.Zip(pair.Second).All(lane => Math.Abs(lane.First - lane.Second) < 1e-4)),
                     $"The {name} in an Effect node jumps as it does alone ({one.Length} and {other.Length} particles).");

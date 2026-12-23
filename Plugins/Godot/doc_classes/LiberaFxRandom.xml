@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="LiberaFxRandom" inherits="Object" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The random numbers that the effects of the running game share.
+	</brief_description>
+	<description>
+		A singleton. An effect whose Use Seed is off and whose Random from is Shared takes the next seed at the [method LiberaFxEffect.play] that starts it. No other effect takes one, and neither does one with [member LiberaFxEffect.override_seed]. So the same game seed and the same plays in the same order give the same looks. A game that sets no seed always starts from the same one. Main thread.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="get_state" qualifiers="const">
+			<return type="PackedInt64Array" />
+			<description>
+				Where the source is now: three whole numbers. Put them into a save game or a replay, and [method set_state] goes on from there.
+			</description>
+		</method>
+		<method name="set_game_seed">
+			<return type="int" />
+			<param index="0" name="seed" type="int" />
+			<description>
+				Starts from this seed (0 to 4294967295): at the start of a match, a level or a replay, before the first effect plays. Returns a Core result code, 0 is Ok.
+			</description>
+		</method>
+		<method name="set_state">
+			<return type="int" />
+			<param index="0" name="state" type="PackedInt64Array" />
+			<description>
+				Goes on from a state of [method get_state]. Returns a Core result code, 0 is Ok.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="repeat_everything" type="bool" setter="set_repeat_everything" getter="get_repeat_everything" default="false">
+			Truly Random plays come from the game seed too, so that a recording or a bug repeats completely. They still do not move the shared source.
+		</member>
+	</members>
+</class>

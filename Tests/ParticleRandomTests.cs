@@ -159,8 +159,8 @@ public static class ParticleRandomTests
     }
 
     // #213: an Effect Graph Random node mixes the instance seed into its Seed, as particle systems do: its value (read
-    // through an Output Property) differs for another game seed, repeats for the same seed, follows the effect's Fixed
-    // Seed whatever the game's, and is the shared rule's word(Seed, instance seed, "INST") draw.
+    // through an Output Property) differs for another game seed, repeats for the same seed, is the effect's own
+    // number until the game sets one (#416), and is the shared rule's word(Seed, instance seed, "INST") draw.
     private static void EffectGraphInstanceSeed()
     {
         var random = Node("RandomFloat", Parameter("sampleIndex", 5));
@@ -192,10 +192,11 @@ public static class ParticleRandomTests
         var zero = Read(graph, null);
         var five = Read(graph, 5);
         var again = Read(graph, 5);
-        var fixedSeed = Read(graph with { FixedSeed = 9 }, 5);
-        Require(Math.Abs(zero - Expected(0)) < 1e-6 && Math.Abs(five - Expected(5)) < 1e-6 && Math.Abs(fixedSeed - Expected(9)) < 1e-6,
-            $"Effect Graph Random {zero}, {five}, {fixedSeed} are the shared rule's {Expected(0)}, {Expected(5)}, {Expected(9)}.");
-        Require(zero != five && five == again, "Another instance seed draws another value; the same seed repeats.");
+        var own = Read(graph with { Seed = new(SeedSource.Fixed, 9) }, null);
+        var placed = Read(graph with { Seed = new(SeedSource.Fixed, 9) }, 5);
+        Require(Math.Abs(zero - Expected(0)) < 1e-6 && Math.Abs(five - Expected(5)) < 1e-6 && Math.Abs(own - Expected(9)) < 1e-6,
+            $"Effect Graph Random {zero}, {five}, {own} are the shared rule's {Expected(0)}, {Expected(5)}, {Expected(9)}.");
+        Require(zero != five && five == again && placed == five, "Another instance seed draws another value; the same seed repeats, whatever the effect's own.");
     }
 
     private static List<(double X, double Y, double Z)> Positions(GraphSnapshot graph, Guid systemId) => Positions(graph, systemId, out _);

@@ -107,17 +107,26 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Time")
     bool bUseRealTime = false;
 
-    /** #213: this placed effect's instance seed (0 to 4294967295): the same seed plays the same random values, CPU and
-        GPU particles alike. The effect's Fixed Seed, when it has one, wins. Change it with SetSeed. */
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime", meta = (ClampMin = "0", ClampMax = "4294967295"))
+    /** #416 (docs/design/game-seed.md): on, this placed effect plays with Seed, whatever Use Seed in the effect says: the same
+        seed plays the same random values, CPU and GPU particles alike. It then takes none from Libera Random. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Random")
+    bool bOverrideSeed = false;
+
+    /** The instance seed with Override Seed (0 to 4294967295). Change it with SetSeed. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Random", meta = (ClampMin = "0", ClampMax = "4294967295", EditCondition = "bOverrideSeed"))
     int64 Seed = 0;
 
-    /** #213: sets Seed (applies to the playing effect too; particles already born keep their Seeds). */
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    /** Sets Seed and turns Override Seed on. It reaches the playing effect too; particles already born keep their Seeds. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Random")
     ELiberaRuntimeResult SetSeed(int64 NewSeed);
 
-    /** #213: the instance seed in use: the effect's Fixed Seed, else Seed. */
-    UFUNCTION(BlueprintPure, Category = "Libera Runtime")
+    /** Turns Override Seed off: from the next Play the effect's own Use Seed counts again. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Random")
+    ELiberaRuntimeResult ClearSeed();
+
+    /** The instance seed of the play, also of a Shared or Truly Random one: with it in SetSeed that play repeats. Before the
+        first Play, Seed or 0. */
+    UFUNCTION(BlueprintPure, Category = "Libera Runtime|Random")
     int64 GetInstanceSeed() const;
 
     /** #289: this effect's game tags (the team's rules, e.g. Battle.Enemy), added to the asset's Game Tags when it

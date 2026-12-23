@@ -12,8 +12,8 @@ Status: decided 2026-12-10 (domain batch). Public page: `docs/site/time-and-dete
   `maxSubsteps` and drop the remainder.
 - Random is a stateless hash `randomWord(seed, sampleIndex, stream)`, the same rule on the CPU and the GPU (#213,
   [shared-random.md](shared-random.md)); per-system seed from the package, particle Seeds from the system seed and the
-  birth order on both sides; every system mixes its Seed with the instance seed (the effect's Fixed Seed, else the
-  game's seed for the root, else the spawn seed from slot id and container id, LbGeneratorPool.cpp).
+  birth order on both sides; every system mixes its Seed with the instance seed (the play's seed for
+  the root, `docs/design/game-seed.md`, else the spawn seed from slot id and container id, LbGeneratorPool.cpp).
 - EffectWorld workers produce the same bytes as single-threaded hosts (EffectWorldTests).
 
 ## Promises (tested)

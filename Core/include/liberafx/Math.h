@@ -71,6 +71,13 @@ LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_random_word(uint32_t seed
 LIBERA_INTEROP_API double LIBERA_INTEROP_CALL libera_random_unit(uint32_t seed, uint32_t sampleIndex, uint32_t stream);
 LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_random_instance_system_seed(uint32_t systemSeed, uint32_t instanceSeed);
 LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_random_particle_seed(uint32_t systemSeed, uint64_t id);
+/* #416 (docs/design/game-seed.md): the shared source of a running game is a game seed and a counter. The seed of the play
+   number `counter` (from 0); a game that sets no seed uses the initial one, the same on every machine and start. */
+LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_random_initial_game_seed(void);
+LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_random_play_seed(uint32_t gameSeed, uint32_t counter);
+/* The same for truly random plays, which have a source and a counter of their own. start: one number from the operating
+   system, asked once; or the game seed, when these plays are to repeat too. */
+LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_random_truly_random_seed(uint32_t start, uint32_t counter);
 
 #pragma pack(pop)
 

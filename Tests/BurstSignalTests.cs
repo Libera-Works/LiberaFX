@@ -76,7 +76,7 @@ internal static class BurstSignalTests
         }
         edges.Add(new(source.Id, system.Id, Pin("burstSignal"), "then"));
         var scope = new GraphSnapshot(nodes, edges);
-        if (instances == 0) return scope with { AutoDestroyWhenIdle = false, FixedSeed = 1 };
+        if (instances == 0) return (scope with { AutoDestroyWhenIdle = false }).Alike();
 
         var group = Node("SpawnableGroup") with { ChildGraph = scope };
         var start = Node("OnStart");
@@ -84,7 +84,7 @@ internal static class BurstSignalTests
         List<GraphConnectionSnapshot> root = [new(start.Id, both.Id, "signal", "then"), new(both.Id, group.Id, "spawn", "then_0")];
         if (instances == 2) root.Add(new(both.Id, group.Id, "spawn", "then_1"));
         if (from == From.Game) root.Add(new(game.Id, group.Id, SpawnableGroupSchema.PortId(input.Id), "then"));
-        return new GraphSnapshot(from == From.Game ? [start, both, group, game] : [start, both, group], root) with { AutoDestroyWhenIdle = false, FixedSeed = 1 };
+        return (new GraphSnapshot(from == From.Game ? [start, both, group, game] : [start, both, group], root) with { AutoDestroyWhenIdle = false }).Alike();
     }
 
     // The type id of the old burst node: that of the system with four bytes changed.

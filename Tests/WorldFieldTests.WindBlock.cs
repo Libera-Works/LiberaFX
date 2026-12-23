@@ -17,7 +17,7 @@ internal static partial class WorldFieldTests
         foreach (var name in WindSamples)
         {
             var effect = EffectNodeAssets.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", name + ".lfxproj"));
-            effect = effect with { Root = effect.Root with { FixedSeed = 1, WarmupTime = 0 } };
+            effect = effect with { Root = (effect.Root with { WarmupTime = 0 }).Alike() };
             var package = SpawnableGroupPackage.Compile(effect.Root);
             foreach (var place in new double[][] { [120, 0, 0], [0, 0, 120], [-300, 5, 200], [1800, 0, 0] })
             {

@@ -304,20 +304,17 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         OnPropertyChanged(nameof(FixedStepMaxSteps));
     }
 
-    /// <summary>#213: the effect's Fixed Seed (root only); null = each instance its own seed.</summary>
-    public uint? FixedSeed
-    {
-        get => _rootSnapshot.FixedSeed;
-        set => SetRootFixedSeed(value);
-    }
+    /// <summary>#416: the effect's Use Seed (root only).</summary>
+    public SeedSetting Seed => _rootSnapshot.Seed ?? SeedSetting.Default;
 
-    public void SetRootFixedSeed(uint? seed)
+    public void SetRootSeed(SeedSetting seed)
     {
         var before = CreateSnapshot();
-        if (before.FixedSeed == seed) return;
-        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, before with { FixedSeed = seed },
-            LocalizationService.Shared.Get("Messages.History.FixedSeed")));
-        OnPropertyChanged(nameof(FixedSeed));
+        var saved = SeedSetting.Saved(seed);
+        if (before.Seed == saved) return;
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, before with { Seed = saved },
+            LocalizationService.Shared.Get("Messages.History.Seed")));
+        OnPropertyChanged(nameof(Seed));
     }
 
     /// <summary>#289: the effect's game tags (root only; free text, the team's rules, never the effect tags).</summary>

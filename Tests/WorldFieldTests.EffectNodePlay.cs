@@ -17,7 +17,7 @@ internal static partial class WorldFieldTests
         {
             var graph = Reader("Leaf", WithField(new GraphSnapshot([], []), Field("WorldFieldPublishAttractor", "Push", [OwnTag], ("radius", 5d))), "Push",
                 ("inside", null), ("distance", null), ("influence", null), ("count", null));
-            return (owner ? OwnerPlaced(graph) : graph) with { FixedSeed = 1 };
+            return (owner ? OwnerPlaced(graph) : graph).Alike();
         }
         OwnFieldBits(Effect);
         FirstStep();
@@ -77,11 +77,11 @@ internal static partial class WorldFieldTests
     {
         var push = Field("WorldFieldPublishAttractor", "Push", [OwnTag], ("radius", 5d));
         var body = Reader("Leaf", new GraphSnapshot([], []), "Push", ("inside", null), ("distance", null), ("influence", null), ("count", null));
-        var effect = WithField(body, push) with { FixedSeed = 1 };
+        var effect = WithField(body, push).Alike();
         var model = EffectNodePlayTests.Parent(Asset(effect));
         var (start, placed) = (model.Nodes.Single(node => node.Kind.Value == "OnStart"), model.Nodes.Single(EffectNodeSchema.IsEffect));
         var group = new GraphNodeSnapshot(Guid.NewGuid(), GraphNodeKind.SpawnableGroup, "Group", 0, 0, placed.PortType, placed.PortCategory, ChildGraph: body);
-        var grouped = WithField(new GraphSnapshot([start, group], [new(start.Id, group.Id, "spawn", "then")]) { AutoDestroyWhenIdle = false, FixedSeed = 1 }, push);
+        var grouped = WithField(new GraphSnapshot([start, group], [new(start.Id, group.Id, "spawn", "then")]) { AutoDestroyWhenIdle = false }.Alike(), push);
         double[][] read = [[1, 1, .8, 1], [1, 2, .6, 1]], none = [[0, 5, 0, 0], [0, 5, 0, 0]];
         foreach (var (what, graph, first) in new[] { ("alone", effect, read), ("in an Effect node", model, none), ("in a Spawnable Group", grouped, none) })
         {
@@ -137,8 +137,8 @@ internal static partial class WorldFieldTests
     }
 
     // A second system at the same place that reads what other effects publish with the tag.
-    private static GraphSnapshot Collecting(GraphSnapshot effect) => OwnerPlaced(Reader("Air", WithField(effect, WithFlag(Field("WorldFieldCollectFields", "Others", [OwnTag]), true)),
-        "Others", ("inside", null), ("count", null), ("distance", null), ("influence", null))) with { FixedSeed = 1 };
+    private static GraphSnapshot Collecting(GraphSnapshot effect) => (OwnerPlaced(Reader("Air", WithField(effect, WithFlag(Field("WorldFieldCollectFields", "Others", [OwnTag]), true)),
+        "Others", ("inside", null), ("count", null), ("distance", null), ("influence", null)))).Alike();
 
     private static GraphNodeSnapshot WithFlag(GraphNodeSnapshot field, bool excludeSelf) =>
         field with { Parameters = [.. field.Parameters!, Parameter("excludeSelf", "bool", excludeSelf)] };

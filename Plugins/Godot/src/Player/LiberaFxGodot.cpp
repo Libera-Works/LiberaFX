@@ -12,6 +12,7 @@
 #include "LiberaFxGodotGameIoEvent.h"
 #include "../Host/LiberaFxGodotGraphics.h"
 #include "LiberaFxGodotGlobals.h"
+#include "LiberaFxGodotRandom.h"
 #include "LiberaFxGodotViewPlace.h"
 #include "LiberaFxGodotLibrary.h"
 #include <godot_cpp/classes/engine.hpp>
@@ -294,6 +295,7 @@ void initialize(godot::ModuleInitializationLevel level)
         godot::ClassDB::register_class<LiberaFxGameIoEvent>(); // before the signals that carry it
         godot::ClassDB::register_class<LiberaFxEffect>();
         LiberaFxGlobals::initialize(); // #290
+        LiberaFxRandom::initialize(); // #416
         godot::ClassDB::register_class<LiberaFxViewPlace>(); // #125
         registerGameTagClasses(); // #289
         registerQualityClass();
@@ -353,6 +355,7 @@ void uninitialize(godot::ModuleInitializationLevel level)
         releaseSceneDepth();
         releaseSharedCompute(); // #304: the compute programs every player shares, after everything that bound them
         unregisterLibraryLoader();
+        LiberaFxRandom::uninitialize();
         LiberaFxGlobals::uninitialize();
     }
 }

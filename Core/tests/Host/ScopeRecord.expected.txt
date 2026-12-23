@@ -1,6 +1,6 @@
 # listening play
 advance 0.5 =0 finished 0 stopped 0 active 5 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.5 91=0.5 92=0 93=0
   particles 4: 1@0.5/2 all a9ecc403618bce51
   instance 42/1 emits until 0 2
@@ -46,7 +46,7 @@ advance 4 =0 finished 0 stopped 0 active 8 ending 00 0 0 emits until 0 inf
   particles 8: 17@0/2 all b15418ed4dd8a4e5
 # listening long-frame
 advance 6 =0 finished 0 stopped 0 active 16 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   event 3 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
   event 2 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
   values 90=6 91=6 92=0 93=0
@@ -56,7 +56,7 @@ advance 7 =0 finished 0 stopped 0 active 20 ending 00 0 0 emits until 0 inf
   particles 20: 11@1/2 all bd27d661a779c335
 # listening finish
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -106,7 +106,7 @@ advance 3 =0 finished 0 stopped 0 active 1 ending 11 2.5 1 emits until 0 0.5
 advance 3.5 =0 finished 0 stopped 0 active 1 ending 11 3 1 emits until 0 0.5
   event 3 42/1 at 3.5 seed 17581699084629553361 signal 0 parent 0
   event 2 42/1 at 3.5 seed 17581699084629553361 signal 0 parent 0
-  event 1 42/2 at 3.5 seed 2726973158 signal 0 parent 0
+  event 1 42/2 at 3.5 seed 1630818930 signal 0 parent 0
   event 4 42/2 at 3.5 seed 3494708955852438945 signal 2 parent 0
   values 90=3.5 91=3.5 92=3 93=1
   instance 42/2 emits until 0 5.5
@@ -148,7 +148,7 @@ advance 7 =0 finished 1 stopped 0 active 0 ending 11 6.5 1 emits until 0 0.5
   values 90=7 91=7 92=6.5 93=1
 # listening finish-now
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -163,7 +163,7 @@ advance 0.5 =0 finished 0 stopped 0 active 5 ending 00 0 0 emits until 0 inf
 finish =0 finished 1 stopped 0 active 0 ending 11 0 1 emits until 0 0.5
   event 4 42/1 at 0.5 seed 17581699084629553361 signal 2 parent 0
   event 2 42/1 at 0.5 seed 17581699084629553361 signal 0 parent 0
-  event 1 42/2 at 0.5 seed 2726973158 signal 0 parent 0
+  event 1 42/2 at 0.5 seed 1630818930 signal 0 parent 0
   event 4 42/2 at 0.5 seed 3494708955852438945 signal 2 parent 0
   event 2 42/2 at 0.5 seed 3494708955852438945 signal 0 parent 0
   values 90=0.5 91=0.5 92=0 93=0
@@ -173,7 +173,7 @@ advance 0.75 =0 finished 1 stopped 0 active 0 ending 11 0 1 emits until 0 0.5
   values 90=0.5 91=0.5 92=0 93=0
 # listening finish-time
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -218,7 +218,7 @@ finish =0 finished 0 stopped 0 active 5 ending 11 0.75 0.75 emits until 0 0.5
   particles 7: 1@1.25/2 all 5fc8052ee2873f16
 advance 4.25 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   event 2 42/1 at 1.5 seed 17581699084629553361 signal 0 parent 0
-  event 1 42/2 at 1.5 seed 2726973158 signal 0 parent 0
+  event 1 42/2 at 1.5 seed 1630818930 signal 0 parent 0
   event 4 42/2 at 1.5 seed 3494708955852438945 signal 2 parent 0
   event 2 42/2 at 1.5 seed 3494708955852438945 signal 0 parent 0
   values 90=1.5 91=1.5 92=1 93=1
@@ -226,7 +226,7 @@ advance 5.25 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   values 90=1.5 91=1.5 92=1 93=1
 # listening finish-stop
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -258,7 +258,7 @@ advance 1 =7 finished 0 stopped 1 active 0 ending 11 0.25 0.125 emits until 0 0.
   values 90=0.75 91=0.75 92=0.25 93=0.125
 # listening stop
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -281,7 +281,7 @@ advance 0.75 =7 finished 0 stopped 1 active 0 ending 00 0 0 emits until 0 0.5
   values 90=0.5 91=0.5 92=0 93=0
 # listening force
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -304,7 +304,7 @@ advance 0.75 =7 finished 1 stopped 1 active 0 ending 00 0 0 emits until 0 0.5
   values
 # listening force-instance
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -331,7 +331,7 @@ advance 2 =0 finished 0 stopped 0 active 8 ending 00 0 0 emits until 0 inf
   particles 8: 9@0/2 all 459b54ce277db3dd
 # listening force-ending
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -359,7 +359,7 @@ advance 1.5 =7 finished 1 stopped 1 active 0 ending 11 0 0 emits until 0 0.5
 signal =7 finished 0 stopped 0 active 0 ending 00 0 0 emits until 0 inf
   values
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -372,7 +372,7 @@ advance 0.5 =0 finished 0 stopped 0 active 5 ending 00 0 0 emits until 0 inf
   values 1=2 90=0.5 91=0.5 92=0 93=0
   particles 3: 1@0.5/2 all 69ed8393d07c9afe
 signal =0 finished 0 stopped 0 active 6 ending 00 0 0 emits until 0 inf
-  event 1 42/2 at 0.5 seed 2726973158 signal 0 parent 0
+  event 1 42/2 at 0.5 seed 1630818930 signal 0 parent 0
   values 90=0.5 91=0.5 92=0 93=0
   particles 4: 1@0.5/2 all f6240f2d409603c8
   instance 42/1 emits until 0 2
@@ -419,7 +419,7 @@ advance 2 =0 finished 0 stopped 0 active 10 ending 00 0 0 emits until 0 inf
   values 1=2 90=2 91=1.5 92=0 93=0
   particles 8: 1@1.5/2 all 5635bd6abf9dc69e
 signal =0 finished 0 stopped 0 active 11 ending 00 0 0 emits until 0 inf
-  event 1 42/3 at 2 seed 4214134623 signal 0 parent 0
+  event 1 42/3 at 2 seed 948997067 signal 0 parent 0
   values 90=2 91=2 92=0 93=0
   particles 8: 9@0/2 all 459b54ce277db3dd
   instance 42/1 emits until 0 2
@@ -495,7 +495,7 @@ advance 6 =0 finished 0 stopped 0 active 8 ending 00 0 0 emits until 0 inf
   values 90=6 91=6 92=0 93=0
   particles 8: 25@0/2 all 79cc65a81e677d92
 signal =0 finished 0 stopped 0 active 9 ending 00 0 0 emits until 0 inf
-  event 1 42/4 at 6 seed 3151802983 signal 0 parent 0
+  event 1 42/4 at 6 seed 2019733235 signal 0 parent 0
   values 90=6 91=6 92=0 93=0
   particles 8: 25@0/2 all 79cc65a81e677d92
   instance 42/4 emits until 0 8
@@ -503,7 +503,7 @@ signal =0 finished 0 stopped 0 active 9 ending 00 0 0 emits until 0 inf
   particles 1: 1@0/2 all 36debd8f116ebe77
 # listening signals-ending
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -580,7 +580,7 @@ end request =0 finished 0 stopped 0 active 5 ending 11 1.25 0.83333333333333337 
   particles 9: 1@1.75/2 all bef1eb63f36cabbd
 advance 2 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   event 2 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
-  event 1 42/2 at 2 seed 2726973158 signal 0 parent 0
+  event 1 42/2 at 2 seed 1630818930 signal 0 parent 0
   event 4 42/2 at 2 seed 3494708955852438945 signal 2 parent 0
   event 2 42/2 at 2 seed 3494708955852438945 signal 0 parent 0
   values 90=2 91=2 92=1.5 93=1
@@ -590,7 +590,7 @@ advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 90=2 91=2 92=1.5 93=1
 # listening time-scale
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -641,7 +641,7 @@ scale =0 finished 0 stopped 0 active 5 ending 11 0.5 0.5 emits until 0 0.5
   particles 6: 1@1/2 all 7169277c739e7444
 advance 12 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   event 2 42/1 at 1.5 seed 17581699084629553361 signal 0 parent 0
-  event 1 42/2 at 1.5 seed 2726973158 signal 0 parent 0
+  event 1 42/2 at 1.5 seed 1630818930 signal 0 parent 0
   event 4 42/2 at 1.5 seed 3494708955852438945 signal 2 parent 0
   event 2 42/2 at 1.5 seed 3494708955852438945 signal 0 parent 0
   values 90=1.5 91=12 92=1 93=1
@@ -655,7 +655,7 @@ advance 14 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   values 90=1.5 91=12 92=1 93=1
 # listening fixed step play
 advance 0.5 =0 finished 0 stopped 0 active 5 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.5 91=0.5 92=0 93=0
   particles 4: 1@0.5/2 all a9ecc403618bce51
   instance 42/1 emits until 0 2
@@ -705,7 +705,7 @@ advance 4 =0 finished 0 stopped 0 active 10 ending 00 0 0 emits until 0 inf
   particles 9: 2@1.8499999999999983/2 all deb3b7cbb2ec08a1
 # listening fixed step long-frame
 advance 6 =0 finished 0 stopped 0 active 16 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   event 3 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
   event 2 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
   values 90=6 91=6 92=0 93=0
@@ -715,7 +715,7 @@ advance 7 =0 finished 0 stopped 0 active 17 ending 00 0 0 emits until 0 inf
   particles 17: 11@0.24999999999999997/2 all a2c9f352d9bf2ee8
 # listening fixed step finish-time
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -760,7 +760,7 @@ finish =0 finished 0 stopped 0 active 4 ending 11 0.75 0.75 emits until 0 0.5
   particles 7: 1@1.2333333333333338/2 all df144df0b2268e3e
 advance 4.25 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   event 2 42/1 at 1.5 seed 17581699084629553361 signal 0 parent 0
-  event 1 42/2 at 1.5 seed 2726973158 signal 0 parent 0
+  event 1 42/2 at 1.5 seed 1630818930 signal 0 parent 0
   event 4 42/2 at 1.5 seed 3494708955852438945 signal 2 parent 0
   event 2 42/2 at 1.5 seed 3494708955852438945 signal 0 parent 0
   values 90=1.5 91=1.5 92=1 93=1
@@ -768,7 +768,7 @@ advance 5.25 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   values 90=1.5 91=1.5 92=1 93=1
 # listening fixed step signals-ending
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -845,7 +845,7 @@ end request =0 finished 0 stopped 0 active 4 ending 11 1.25 0.83333333333333337 
   particles 9: 1@1.7333333333333321/2 all cbf1a3711d6f446f
 advance 2 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   event 2 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
-  event 1 42/2 at 2 seed 2726973158 signal 0 parent 0
+  event 1 42/2 at 2 seed 1630818930 signal 0 parent 0
   event 4 42/2 at 2 seed 3494708955852438945 signal 2 parent 0
   event 2 42/2 at 2 seed 3494708955852438945 signal 0 parent 0
   values 90=2 91=2 92=1.5 93=1
@@ -855,7 +855,7 @@ advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 90=2 91=2 92=1.5 93=1
 # delayed play
 advance 0.5 =0 finished 0 stopped 0 active 5 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 5=0.75 90=0.5 91=0.5 92=0 93=0
   particles 4: 1@0.5/2 all a9ecc403618bce51
   instance 42/1 emits until 0 2
@@ -901,13 +901,13 @@ advance 4 =0 finished 0 stopped 0 active 8 ending 00 0 0 emits until 0 inf
   particles 8: 17@0/2 all b15418ed4dd8a4e5
 # delayed long-frame
 advance 6 =0 finished 0 stopped 0 active 14 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   event 3 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
   event 2 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
-  event 1 42/2 at 2.75 seed 2726973158 signal 0 parent 0
+  event 1 42/2 at 2.75 seed 1630818930 signal 0 parent 0
   event 3 42/2 at 4.75 seed 3494708955852438945 signal 0 parent 0
   event 2 42/2 at 4.75 seed 3494708955852438945 signal 0 parent 0
-  event 1 42/3 at 5.5 seed 4214134623 signal 0 parent 0
+  event 1 42/3 at 5.5 seed 948997067 signal 0 parent 0
   values 5=0.75 90=6 91=6 92=0 93=0
   particles 13: 14@1.25/2 all f7a37515be1722c9
   instance 42/3 emits until 0 7.5
@@ -921,7 +921,7 @@ advance 7 =0 finished 0 stopped 0 active 10 ending 00 0 0 emits until 0 inf
   particles 8: 1@1.5/2 all d38314c764d52d4f
 # delayed finish
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 5=0.75 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -975,7 +975,7 @@ advance 3.5 =0 finished 0 stopped 0 active 0 ending 11 3 1 emits until 0 0.5
 advance 4 =0 finished 0 stopped 0 active 0 ending 11 3.5 1 emits until 0 0.5
   values 5=0.75 90=4 91=4 92=3.5 93=1
 advance 4.5 =0 finished 0 stopped 0 active 1 ending 11 4 1 emits until 0 0.5
-  event 1 42/2 at 4.25 seed 2726973158 signal 0 parent 0
+  event 1 42/2 at 4.25 seed 1630818930 signal 0 parent 0
   event 4 42/2 at 4.25 seed 3494708955852438945 signal 2 parent 0
   values 5=0.75 90=4.5 91=4.5 92=4 93=1
   instance 42/2 emits until 0 6.25
@@ -1008,7 +1008,7 @@ advance 7 =0 finished 0 stopped 0 active 1 ending 11 6.5 1 emits until 0 0.5
   particles 5: 5@1.5/2 all aface1812be9bbd5
 # delayed finish-now
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 5=0.75 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -1023,7 +1023,7 @@ advance 0.5 =0 finished 0 stopped 0 active 5 ending 00 0 0 emits until 0 inf
 finish =0 finished 1 stopped 0 active 0 ending 11 0 1 emits until 0 0.5
   event 4 42/1 at 0.5 seed 17581699084629553361 signal 2 parent 0
   event 2 42/1 at 0.5 seed 17581699084629553361 signal 0 parent 0
-  event 1 42/2 at 0.5 seed 2726973158 signal 0 parent 0
+  event 1 42/2 at 0.5 seed 1630818930 signal 0 parent 0
   event 4 42/2 at 0.5 seed 3494708955852438945 signal 2 parent 0
   event 2 42/2 at 0.5 seed 3494708955852438945 signal 0 parent 0
   values 5=0.75 90=0.5 91=0.5 92=0 93=0
@@ -1033,7 +1033,7 @@ advance 0.75 =0 finished 1 stopped 0 active 0 ending 11 0 1 emits until 0 0.5
   values 5=0.75 90=0.5 91=0.5 92=0 93=0
 # delayed finish-time
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 5=0.75 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -1078,7 +1078,7 @@ finish =0 finished 0 stopped 0 active 5 ending 11 0.75 0.75 emits until 0 0.5
   particles 7: 1@1.25/2 all 5fc8052ee2873f16
 advance 4.25 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   event 2 42/1 at 1.5 seed 17581699084629553361 signal 0 parent 0
-  event 1 42/2 at 1.5 seed 2726973158 signal 0 parent 0
+  event 1 42/2 at 1.5 seed 1630818930 signal 0 parent 0
   event 4 42/2 at 1.5 seed 3494708955852438945 signal 2 parent 0
   event 2 42/2 at 1.5 seed 3494708955852438945 signal 0 parent 0
   values 5=0.75 90=1.5 91=1.5 92=1 93=1
@@ -1086,7 +1086,7 @@ advance 5.25 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   values 5=0.75 90=1.5 91=1.5 92=1 93=1
 # delayed finish-stop
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 5=0.75 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -1118,7 +1118,7 @@ advance 1 =7 finished 0 stopped 1 active 0 ending 11 0.25 0.125 emits until 0 0.
   values 5=0.75 90=0.75 91=0.75 92=0.25 93=0.125
 # delayed stop
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 5=0.75 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -1141,7 +1141,7 @@ advance 0.75 =7 finished 0 stopped 1 active 0 ending 00 0 0 emits until 0 0.5
   values 5=0.75 90=0.5 91=0.5 92=0 93=0
 # delayed force
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 5=0.75 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -1164,7 +1164,7 @@ advance 0.75 =7 finished 1 stopped 1 active 0 ending 00 0 0 emits until 0 0.5
   values
 # delayed force-instance
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 5=0.75 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -1191,7 +1191,7 @@ advance 2 =0 finished 0 stopped 0 active 8 ending 00 0 0 emits until 0 inf
   particles 8: 9@0/2 all 459b54ce277db3dd
 # delayed force-ending
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 5=0.75 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -1219,7 +1219,7 @@ advance 1.5 =7 finished 1 stopped 1 active 0 ending 11 0 0 emits until 0 0.5
 signal =7 finished 0 stopped 0 active 0 ending 00 0 0 emits until 0 inf
   values
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 5=0.75 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -1232,7 +1232,7 @@ advance 0.5 =0 finished 0 stopped 0 active 5 ending 00 0 0 emits until 0 inf
   values 1=2 90=0.5 91=0.5 92=0 93=0
   particles 3: 1@0.5/2 all 69ed8393d07c9afe
 signal =0 finished 0 stopped 0 active 6 ending 00 0 0 emits until 0 inf
-  event 1 42/2 at 0.5 seed 2726973158 signal 0 parent 0
+  event 1 42/2 at 0.5 seed 1630818930 signal 0 parent 0
   values 5=0.75 90=0.5 91=0.5 92=0 93=0
   particles 4: 1@0.5/2 all f6240f2d409603c8
   instance 42/1 emits until 0 2
@@ -1279,7 +1279,7 @@ advance 2 =0 finished 0 stopped 0 active 10 ending 00 0 0 emits until 0 inf
   values 1=2 90=2 91=1.5 92=0 93=0
   particles 8: 1@1.5/2 all 5635bd6abf9dc69e
 signal =0 finished 0 stopped 0 active 11 ending 00 0 0 emits until 0 inf
-  event 1 42/3 at 2 seed 4214134623 signal 0 parent 0
+  event 1 42/3 at 2 seed 948997067 signal 0 parent 0
   values 5=0.75 90=2 91=2 92=0 93=0
   particles 8: 9@0/2 all 459b54ce277db3dd
   instance 42/1 emits until 0 2
@@ -1335,7 +1335,7 @@ advance 4 =0 finished 0 stopped 0 active 9 ending 00 0 0 emits until 0 inf
   values 1=2 90=4 91=2 92=0 93=0
   particles 7: 2@1.5/2 all d689d0962d86e920
 advance 4.5 =0 finished 0 stopped 0 active 10 ending 00 0 0 emits until 0 inf
-  event 1 42/4 at 4.25 seed 3151802983 signal 0 parent 0
+  event 1 42/4 at 4.25 seed 2019733235 signal 0 parent 0
   values 5=0.75 90=4.5 91=4.5 92=0 93=0
   particles 8: 17@0.5/2 all b87a77429c67daa1
   instance 42/3 emits until 0 4
@@ -1345,7 +1345,7 @@ advance 4.5 =0 finished 0 stopped 0 active 10 ending 00 0 0 emits until 0 inf
   values 1=2 90=4.5 91=0.25 92=0 93=0
   particles 2: 1@0.25/2 all 75a1cc890b3f103f
 advance 5 =0 finished 0 stopped 0 active 11 ending 00 0 0 emits until 0 inf
-  event 1 42/5 at 4.75 seed 119791748 signal 0 parent 0
+  event 1 42/5 at 4.75 seed 3298688016 signal 0 parent 0
   values 5=0.75 90=5 91=5 92=0 93=0
   particles 8: 17@1/2 all fee11a886954833e
   instance 42/3 emits until 0 4
@@ -1378,7 +1378,7 @@ advance 6 =0 finished 0 stopped 0 active 10 ending 00 0 0 emits until 0 inf
   values 1=2 90=6 91=1.25 92=0 93=0
   particles 7: 1@1.25/2 all 7ee351bfe90d2271
 signal =0 finished 0 stopped 0 active 11 ending 00 0 0 emits until 0 inf
-  event 1 42/6 at 6 seed 1252710289 signal 0 parent 0
+  event 1 42/6 at 6 seed 2299841285 signal 0 parent 0
   values 5=0.75 90=6 91=6 92=0 93=0
   particles 8: 25@0/2 all f4d1b3aabee5f8c6
   instance 42/4 emits until 0 6.25
@@ -1392,7 +1392,7 @@ signal =0 finished 0 stopped 0 active 11 ending 00 0 0 emits until 0 inf
   particles 1: 1@0/2 all 36debd8f116ebe77
 # delayed signals-ending
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 5=0.75 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -1469,7 +1469,7 @@ end request =0 finished 0 stopped 0 active 5 ending 11 1.25 0.83333333333333337 
   particles 9: 1@1.75/2 all bef1eb63f36cabbd
 advance 2 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   event 2 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
-  event 1 42/2 at 2 seed 2726973158 signal 0 parent 0
+  event 1 42/2 at 2 seed 1630818930 signal 0 parent 0
   event 4 42/2 at 2 seed 3494708955852438945 signal 2 parent 0
   event 2 42/2 at 2 seed 3494708955852438945 signal 0 parent 0
   values 5=0.75 90=2 91=2 92=1.5 93=1
@@ -1479,7 +1479,7 @@ advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 5=0.75 90=2 91=2 92=1.5 93=1
 # delayed time-scale
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 5=0.75 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -1530,7 +1530,7 @@ scale =0 finished 0 stopped 0 active 5 ending 11 0.5 0.5 emits until 0 0.5
   particles 6: 1@1/2 all 7169277c739e7444
 advance 12 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   event 2 42/1 at 1.5 seed 17581699084629553361 signal 0 parent 0
-  event 1 42/2 at 1.5 seed 2726973158 signal 0 parent 0
+  event 1 42/2 at 1.5 seed 1630818930 signal 0 parent 0
   event 4 42/2 at 1.5 seed 3494708955852438945 signal 2 parent 0
   event 2 42/2 at 1.5 seed 3494708955852438945 signal 0 parent 0
   values 5=0.75 90=1.5 91=12 92=1 93=1
@@ -1544,7 +1544,7 @@ advance 14 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   values 5=0.75 90=1.5 91=12 92=1 93=1
 # delayed fixed step play
 advance 0.5 =0 finished 0 stopped 0 active 5 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 5=0.75 90=0.5 91=0.5 92=0 93=0
   particles 4: 1@0.5/2 all a9ecc403618bce51
   instance 42/1 emits until 0 2
@@ -1594,13 +1594,13 @@ advance 4 =0 finished 0 stopped 0 active 10 ending 00 0 0 emits until 0 inf
   particles 9: 2@1.8499999999999983/2 all deb3b7cbb2ec08a1
 # delayed fixed step long-frame
 advance 6 =0 finished 0 stopped 0 active 14 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   event 3 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
   event 2 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
-  event 1 42/2 at 2.75 seed 2726973158 signal 0 parent 0
+  event 1 42/2 at 2.75 seed 1630818930 signal 0 parent 0
   event 3 42/2 at 4.75 seed 3494708955852438945 signal 0 parent 0
   event 2 42/2 at 4.75 seed 3494708955852438945 signal 0 parent 0
-  event 1 42/3 at 5.5 seed 4214134623 signal 0 parent 0
+  event 1 42/3 at 5.5 seed 948997067 signal 0 parent 0
   values 5=0.75 90=6 91=6 92=0 93=0
   particles 13: 14@1.25/2 all f7a37515be1722c9
   instance 42/3 emits until 0 7.5
@@ -1614,7 +1614,7 @@ advance 7 =0 finished 0 stopped 0 active 15 ending 00 0 0 emits until 0 inf
   particles 4: 1@0.75000000000000078/2 all 3da9724882d5b750
 # delayed fixed step finish-time
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 5=0.75 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -1659,7 +1659,7 @@ finish =0 finished 0 stopped 0 active 4 ending 11 0.75 0.75 emits until 0 0.5
   particles 7: 1@1.2333333333333338/2 all df144df0b2268e3e
 advance 4.25 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   event 2 42/1 at 1.5 seed 17581699084629553361 signal 0 parent 0
-  event 1 42/2 at 1.5 seed 2726973158 signal 0 parent 0
+  event 1 42/2 at 1.5 seed 1630818930 signal 0 parent 0
   event 4 42/2 at 1.5 seed 3494708955852438945 signal 2 parent 0
   event 2 42/2 at 1.5 seed 3494708955852438945 signal 0 parent 0
   values 5=0.75 90=1.5 91=1.5 92=1 93=1
@@ -1667,7 +1667,7 @@ advance 5.25 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   values 5=0.75 90=1.5 91=1.5 92=1 93=1
 # delayed fixed step signals-ending
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 5=0.75 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -1744,7 +1744,7 @@ end request =0 finished 0 stopped 0 active 4 ending 11 1.25 0.83333333333333337 
   particles 9: 1@1.7333333333333321/2 all cbf1a3711d6f446f
 advance 2 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   event 2 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
-  event 1 42/2 at 2 seed 2726973158 signal 0 parent 0
+  event 1 42/2 at 2 seed 1630818930 signal 0 parent 0
   event 4 42/2 at 2 seed 3494708955852438945 signal 2 parent 0
   event 2 42/2 at 2 seed 3494708955852438945 signal 0 parent 0
   values 5=0.75 90=2 91=2 92=1.5 93=1
@@ -1754,7 +1754,7 @@ advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 5=0.75 90=2 91=2 92=1.5 93=1
 # launch play
 advance 0.5 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.5 91=0.5 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.5 91=0.5 92=0 93=0
@@ -1787,7 +1787,7 @@ advance 3 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
 advance 3.5 =0 finished 0 stopped 0 active 1 ending 10 0 0 emits until 0 3.5
   event 3 42/1 at 3.5 seed 17581699084629553361 signal 0 parent 0
   event 2 42/1 at 3.5 seed 17581699084629553361 signal 0 parent 0
-  event 1 43/1 at 3.5 seed 1986851901 signal 0 parent 0
+  event 1 43/1 at 3.5 seed 3050498217 signal 0 parent 0
   values 90=3.5 91=3.5 92=0 93=0
   instance 43/1 emits until 0 4.5
   values 1=1 90=3.5 91=0 92=0 93=0
@@ -1797,10 +1797,10 @@ advance 4 =0 finished 0 stopped 0 active 1 ending 10 0.5 0 emits until 0 3.5
   values 1=1 90=4 91=0.5 92=0.5 93=0
 # launch long-frame
 advance 6 =0 finished 1 stopped 0 active 0 ending 10 1 0 emits until 0 2
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   event 3 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
   event 2 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
-  event 1 43/1 at 2 seed 1986851901 signal 0 parent 0
+  event 1 43/1 at 2 seed 3050498217 signal 0 parent 0
   event 3 43/1 at 3 seed 9695472513905182940 signal 0 parent 0
   event 2 43/1 at 3 seed 9695472513905182940 signal 0 parent 0
   values 90=3 91=3 92=1 93=0
@@ -1808,7 +1808,7 @@ advance 7 =0 finished 1 stopped 0 active 0 ending 10 1 0 emits until 0 2
   values 90=3 91=3 92=1 93=0
 # launch finish
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -1851,7 +1851,7 @@ advance 3 =0 finished 0 stopped 0 active 1 ending 11 2.5 0 emits until 0 0.5
 advance 3.5 =0 finished 0 stopped 0 active 1 ending 11 3 0 emits until 0 0.5
   event 3 42/1 at 3.5 seed 17581699084629553361 signal 0 parent 0
   event 2 42/1 at 3.5 seed 17581699084629553361 signal 0 parent 0
-  event 1 43/1 at 3.5 seed 1986851901 signal 0 parent 0
+  event 1 43/1 at 3.5 seed 3050498217 signal 0 parent 0
   values 90=3.5 91=3.5 92=3 93=0
   instance 43/1 emits until 0 4.5
   values 1=1 90=3.5 91=0 92=3 93=0
@@ -1875,7 +1875,7 @@ advance 7 =0 finished 1 stopped 0 active 0 ending 11 4 0 emits until 0 0.5
   values 90=4.5 91=4.5 92=4 93=0
 # launch finish-now
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -1894,7 +1894,7 @@ advance 0.75 =0 finished 1 stopped 0 active 0 ending 11 0 1 emits until 0 0.5
   values 90=0.5 91=0.5 92=0 93=0
 # launch finish-time
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -1936,7 +1936,7 @@ advance 5.25 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   values 90=1.5 91=1.5 92=1 93=1
 # launch finish-stop
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -1963,7 +1963,7 @@ advance 1 =7 finished 0 stopped 1 active 0 ending 11 0.25 0.125 emits until 0 0.
   values 90=0.75 91=0.75 92=0.25 93=0.125
 # launch stop
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -1984,7 +1984,7 @@ advance 0.75 =7 finished 0 stopped 1 active 0 ending 00 0 0 emits until 0 0.5
   values 90=0.5 91=0.5 92=0 93=0
 # launch force
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -2005,7 +2005,7 @@ advance 0.75 =7 finished 1 stopped 1 active 0 ending 00 0 0 emits until 0 0.5
   values
 # launch force-instance
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -2026,7 +2026,7 @@ advance 2 =0 finished 1 stopped 0 active 0 ending 10 0 0 emits until 0 1
   values 90=1 91=1 92=0 93=0
 # launch force-ending
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -2050,7 +2050,7 @@ advance 1.5 =7 finished 1 stopped 1 active 0 ending 11 0 0 emits until 0 0.5
 signal =7 finished 0 stopped 0 active 0 ending 00 0 0 emits until 0 inf
   values
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -2061,7 +2061,7 @@ advance 0.5 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
   values 1=2 90=0.5 91=0.5 92=0 93=0
   particles 3: 1@0.5/2 all 69ed8393d07c9afe
 signal =0 finished 0 stopped 0 active 2 ending 00 0 0 emits until 0 inf
-  event 1 42/2 at 0.5 seed 2726973158 signal 0 parent 0
+  event 1 42/2 at 0.5 seed 1630818930 signal 0 parent 0
   values 90=0.5 91=0.5 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.5 91=0.5 92=0 93=0
@@ -2103,7 +2103,7 @@ advance 2 =0 finished 0 stopped 0 active 2 ending 00 0 0 emits until 0 inf
   values 1=2 90=2 91=1.5 92=0 93=0
   particles 8: 1@1.5/2 all 5635bd6abf9dc69e
 signal =0 finished 0 stopped 0 active 3 ending 00 0 0 emits until 0 inf
-  event 1 42/3 at 2 seed 4214134623 signal 0 parent 0
+  event 1 42/3 at 2 seed 948997067 signal 0 parent 0
   values 90=2 91=2 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=2 91=2 92=0 93=0
@@ -2139,7 +2139,7 @@ advance 3 =0 finished 0 stopped 0 active 3 ending 00 0 0 emits until 0 inf
 advance 3.5 =0 finished 0 stopped 0 active 3 ending 00 0 0 emits until 0 inf
   event 3 42/1 at 3.5 seed 17581699084629553361 signal 0 parent 0
   event 2 42/1 at 3.5 seed 17581699084629553361 signal 0 parent 0
-  event 1 43/1 at 3.5 seed 1986851901 signal 0 parent 0
+  event 1 43/1 at 3.5 seed 3050498217 signal 0 parent 0
   values 90=3.5 91=3.5 92=0 93=0
   instance 42/2 emits until 0 2.5
   values 1=2 90=2.5 91=2 92=0 93=0
@@ -2152,7 +2152,7 @@ advance 3.5 =0 finished 0 stopped 0 active 3 ending 00 0 0 emits until 0 inf
 advance 4 =0 finished 0 stopped 0 active 3 ending 00 0 0 emits until 0 inf
   event 3 42/2 at 4 seed 3494708955852438945 signal 0 parent 0
   event 2 42/2 at 4 seed 3494708955852438945 signal 0 parent 0
-  event 1 43/2 at 4 seed 214741817 signal 0 parent 0
+  event 1 43/2 at 4 seed 3480399789 signal 0 parent 0
   values 90=4 91=4 92=0 93=0
   instance 42/3 emits until 0 4
   values 1=2 90=4 91=2 92=0 93=0
@@ -2180,7 +2180,7 @@ advance 5 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
 advance 5.5 =0 finished 0 stopped 0 active 1 ending 10 0 0 emits until 0 5.5
   event 3 42/3 at 5.5 seed 17970001308027769764 signal 0 parent 0
   event 2 42/3 at 5.5 seed 17970001308027769764 signal 0 parent 0
-  event 1 43/3 at 5.5 seed 3979004163 signal 0 parent 0
+  event 1 43/3 at 5.5 seed 781505943 signal 0 parent 0
   values 90=5.5 91=5.5 92=0 93=0
   instance 43/3 emits until 0 6.5
   values 1=1 90=5.5 91=0 92=0 93=0
@@ -2194,7 +2194,7 @@ signal =7 finished 0 stopped 0 active 1 ending 10 0.5 0 emits until 0 5.5
   values 1=1 90=6 91=0.5 92=0.5 93=0
 # launch signals-ending
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -2265,7 +2265,7 @@ advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 90=2 91=2 92=1.5 93=1
 # launch time-scale
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -2318,7 +2318,7 @@ advance 14 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   values 90=1.5 91=12 92=1 93=1
 # launch fixed step play
 advance 0.5 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.5 91=0.5 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.5 91=0.5 92=0 93=0
@@ -2360,10 +2360,10 @@ advance 4 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
   particles 9: 2@1.8499999999999983/2 all deb3b7cbb2ec08a1
 # launch fixed step long-frame
 advance 6 =0 finished 1 stopped 0 active 0 ending 10 1 0 emits until 0 2
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   event 3 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
   event 2 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
-  event 1 43/1 at 2 seed 1986851901 signal 0 parent 0
+  event 1 43/1 at 2 seed 3050498217 signal 0 parent 0
   event 3 43/1 at 3 seed 9695472513905182940 signal 0 parent 0
   event 2 43/1 at 3 seed 9695472513905182940 signal 0 parent 0
   values 90=3 91=3 92=1 93=0
@@ -2371,7 +2371,7 @@ advance 7 =0 finished 1 stopped 0 active 0 ending 10 1 0 emits until 0 2
   values 90=3 91=3 92=1 93=0
 # launch fixed step finish-time
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -2413,7 +2413,7 @@ advance 5.25 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   values 90=1.5 91=1.5 92=1 93=1
 # launch fixed step signals-ending
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -2484,8 +2484,8 @@ advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 90=2 91=2 92=1.5 93=1
 # nested play
 advance 0.5 =0 finished 0 stopped 0 active 6 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.5 91=0.5 92=0 93=0
   particles 4: 1@0.5/2 all a9ecc403618bce51
   instance 42/1 emits until 0 2
@@ -2558,8 +2558,8 @@ advance 4 =0 finished 0 stopped 0 active 10 ending 00 0 0 emits until 0 inf
   particles 6: 12@0/2 all 83e360df7a593129
 # nested long-frame
 advance 6 =0 finished 0 stopped 0 active 16 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 50/1 at 2 seed 1214899217026818737 signal 2 parent 0
   event 3 50/1 at 5 seed 1214899217026818737 signal 0 parent 0
   event 2 50/1 at 5 seed 1214899217026818737 signal 0 parent 0
@@ -2572,8 +2572,8 @@ advance 7 =0 finished 0 stopped 0 active 8 ending 00 0 0 emits until 0 inf
   particles 8: 27@0/2 all 267d95db5dbc796a
 # nested finish
 advance 0.25 =0 finished 0 stopped 0 active 5 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -2692,8 +2692,8 @@ advance 6.5 =0 finished 0 stopped 0 active 2 ending 11 6 1 emits until 0 0.5
   event 2 50/1 at 6.5 seed 1214899217026818737 signal 0 parent 0
   event 3 42/1 at 6.5 seed 17581699084629553361 signal 0 parent 0
   event 2 42/1 at 6.5 seed 17581699084629553361 signal 0 parent 0
-  event 1 42/2 at 6.5 seed 2726973158 signal 0 parent 0
-  event 1 50/2 at 6.5 seed 70369134 signal 0 parent 2
+  event 1 42/2 at 6.5 seed 1630818930 signal 0 parent 0
+  event 1 50/2 at 6.5 seed 3348079610 signal 0 parent 2
   event 4 42/2 at 6.5 seed 3494708955852438945 signal 2 parent 0
   values 90=6.5 91=6.5 92=6 93=1
   instance 42/2 emits until 0 8.5
@@ -2712,8 +2712,8 @@ advance 7 =0 finished 0 stopped 0 active 2 ending 11 6.5 1 emits until 0 0.5
   particles 2: 1@0.5/2 all 4603f0f6c0d72049
 # nested finish-now
 advance 0.25 =0 finished 0 stopped 0 active 5 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -2735,8 +2735,8 @@ finish =0 finished 1 stopped 0 active 0 ending 11 0 1 emits until 0 0.5
   event 4 42/1 at 0.5 seed 17581699084629553361 signal 2 parent 0
   event 2 42/1 at 0.5 seed 17581699084629553361 signal 0 parent 0
   event 2 50/1 at 0.5 seed 1214899217026818737 signal 0 parent 0
-  event 1 42/2 at 0.5 seed 2726973158 signal 0 parent 0
-  event 1 50/2 at 0.5 seed 70369134 signal 0 parent 2
+  event 1 42/2 at 0.5 seed 1630818930 signal 0 parent 0
+  event 1 50/2 at 0.5 seed 3348079610 signal 0 parent 2
   event 4 42/2 at 0.5 seed 3494708955852438945 signal 2 parent 0
   event 2 42/2 at 0.5 seed 3494708955852438945 signal 0 parent 0
   event 2 50/2 at 0.5 seed 14011262630979944014 signal 0 parent 0
@@ -2747,8 +2747,8 @@ advance 0.75 =0 finished 1 stopped 0 active 0 ending 11 0 1 emits until 0 0.5
   values 90=0.5 91=0.5 92=0 93=0
 # nested finish-time
 advance 0.25 =0 finished 0 stopped 0 active 5 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -2815,8 +2815,8 @@ finish =0 finished 0 stopped 0 active 6 ending 11 0.75 0.75 emits until 0 0.5
 advance 4.25 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   event 2 42/1 at 1.5 seed 17581699084629553361 signal 0 parent 0
   event 2 50/1 at 1.5 seed 1214899217026818737 signal 0 parent 0
-  event 1 42/2 at 1.5 seed 2726973158 signal 0 parent 0
-  event 1 50/2 at 1.5 seed 70369134 signal 0 parent 2
+  event 1 42/2 at 1.5 seed 1630818930 signal 0 parent 0
+  event 1 50/2 at 1.5 seed 3348079610 signal 0 parent 2
   event 4 42/2 at 1.5 seed 3494708955852438945 signal 2 parent 0
   event 2 42/2 at 1.5 seed 3494708955852438945 signal 0 parent 0
   event 2 50/2 at 1.5 seed 14011262630979944014 signal 0 parent 0
@@ -2825,8 +2825,8 @@ advance 5.25 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   values 90=1.5 91=1.5 92=1 93=1
 # nested finish-stop
 advance 0.25 =0 finished 0 stopped 0 active 5 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -2871,8 +2871,8 @@ advance 1 =7 finished 0 stopped 1 active 0 ending 11 0.25 0.125 emits until 0 0.
   values 90=0.75 91=0.75 92=0.25 93=0.125
 # nested stop
 advance 0.25 =0 finished 0 stopped 0 active 5 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -2902,8 +2902,8 @@ advance 0.75 =7 finished 0 stopped 1 active 0 ending 00 0 0 emits until 0 0.5
   values 90=0.5 91=0.5 92=0 93=0
 # nested force
 advance 0.25 =0 finished 0 stopped 0 active 5 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -2932,8 +2932,8 @@ advance 0.75 =7 finished 1 stopped 1 active 0 ending 00 0 0 emits until 0 0.5
   values
 # nested force-instance
 advance 0.25 =0 finished 0 stopped 0 active 5 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -2967,8 +2967,8 @@ advance 2 =0 finished 0 stopped 0 active 8 ending 00 0 0 emits until 0 inf
   particles 8: 9@0/2 all 459b54ce277db3dd
 # nested force-ending
 advance 0.25 =0 finished 0 stopped 0 active 5 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -3005,8 +3005,8 @@ advance 1.5 =7 finished 1 stopped 1 active 0 ending 11 0 0 emits until 0 0.5
 signal =7 finished 0 stopped 0 active 0 ending 00 0 0 emits until 0 inf
   values
 advance 0.25 =0 finished 0 stopped 0 active 5 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -3025,8 +3025,8 @@ advance 0.5 =0 finished 0 stopped 0 active 6 ending 00 0 0 emits until 0 inf
   values 1=5 90=0.5 91=0.5 92=0 93=0
   particles 2: 1@0.5/2 all 4603f0f6c0d72049
 signal =0 finished 0 stopped 0 active 8 ending 00 0 0 emits until 0 inf
-  event 1 42/2 at 0.5 seed 2726973158 signal 0 parent 0
-  event 1 50/2 at 0.5 seed 70369134 signal 0 parent 2
+  event 1 42/2 at 0.5 seed 1630818930 signal 0 parent 0
+  event 1 50/2 at 0.5 seed 3348079610 signal 0 parent 2
   values 90=0.5 91=0.5 92=0 93=0
   particles 4: 1@0.5/2 all f6240f2d409603c8
   instance 42/1 emits until 0 2
@@ -3104,8 +3104,8 @@ advance 2 =0 finished 0 stopped 0 active 12 ending 00 0 0 emits until 0 inf
   values 1=5 90=2 91=1.5 92=0 93=0
   particles 5: 1@1.5/2 all 751df9904330e81e
 signal =0 finished 0 stopped 0 active 14 ending 00 0 0 emits until 0 inf
-  event 1 42/3 at 2 seed 4214134623 signal 0 parent 0
-  event 1 50/3 at 2 seed 931044650 signal 0 parent 3
+  event 1 42/3 at 2 seed 948997067 signal 0 parent 0
+  event 1 50/3 at 2 seed 4106256830 signal 0 parent 3
   values 90=2 91=2 92=0 93=0
   particles 8: 9@0/2 all 459b54ce277db3dd
   instance 42/1 emits until 0 2
@@ -3284,8 +3284,8 @@ advance 6 =0 finished 0 stopped 0 active 14 ending 00 0 0 emits until 0 inf
   values 1=5 90=6 91=4 92=0 93=0
   particles 6: 12@0/2 all 83e360df7a593129
 signal =0 finished 0 stopped 0 active 16 ending 00 0 0 emits until 0 inf
-  event 1 42/4 at 6 seed 3151802983 signal 0 parent 0
-  event 1 50/4 at 6 seed 3939050332 signal 0 parent 4
+  event 1 42/4 at 6 seed 2019733235 signal 0 parent 0
+  event 1 50/4 at 6 seed 695680968 signal 0 parent 4
   values 90=6 91=6 92=0 93=0
   particles 8: 25@0/2 all 79cc65a81e677d92
   instance 42/1 emits until 0 2
@@ -3311,8 +3311,8 @@ signal =0 finished 0 stopped 0 active 16 ending 00 0 0 emits until 0 inf
   particles 1: 1@0/2 all 36debd8f116ebe77
 # nested signals-ending
 advance 0.25 =0 finished 0 stopped 0 active 5 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -3427,8 +3427,8 @@ advance 2 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   event 4 50/1 at 2 seed 1214899217026818737 signal 2 parent 0
   event 2 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
   event 2 50/1 at 2 seed 1214899217026818737 signal 0 parent 0
-  event 1 42/2 at 2 seed 2726973158 signal 0 parent 0
-  event 1 50/2 at 2 seed 70369134 signal 0 parent 2
+  event 1 42/2 at 2 seed 1630818930 signal 0 parent 0
+  event 1 50/2 at 2 seed 3348079610 signal 0 parent 2
   event 4 42/2 at 2 seed 3494708955852438945 signal 2 parent 0
   event 2 42/2 at 2 seed 3494708955852438945 signal 0 parent 0
   event 2 50/2 at 2 seed 14011262630979944014 signal 0 parent 0
@@ -3439,8 +3439,8 @@ advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 90=2 91=2 92=1.5 93=1
 # nested time-scale
 advance 0.25 =0 finished 0 stopped 0 active 5 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -3516,8 +3516,8 @@ scale =0 finished 0 stopped 0 active 6 ending 11 0.5 0.5 emits until 0 0.5
 advance 12 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   event 2 42/1 at 1.5 seed 17581699084629553361 signal 0 parent 0
   event 2 50/1 at 1.5 seed 1214899217026818737 signal 0 parent 0
-  event 1 42/2 at 1.5 seed 2726973158 signal 0 parent 0
-  event 1 50/2 at 1.5 seed 70369134 signal 0 parent 2
+  event 1 42/2 at 1.5 seed 1630818930 signal 0 parent 0
+  event 1 50/2 at 1.5 seed 3348079610 signal 0 parent 2
   event 4 42/2 at 1.5 seed 3494708955852438945 signal 2 parent 0
   event 2 42/2 at 1.5 seed 3494708955852438945 signal 0 parent 0
   event 2 50/2 at 1.5 seed 14011262630979944014 signal 0 parent 0
@@ -3532,8 +3532,8 @@ advance 14 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   values 90=1.5 91=12 92=1 93=1
 # nested fixed step play
 advance 0.5 =0 finished 0 stopped 0 active 6 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.5 91=0.5 92=0 93=0
   particles 4: 1@0.5/2 all a9ecc403618bce51
   instance 42/1 emits until 0 2
@@ -3608,8 +3608,8 @@ advance 4 =0 finished 0 stopped 0 active 11 ending 00 0 0 emits until 0 inf
   particles 7: 8@0.016666666666666666/2 all c90da10e1354aa63
 # nested fixed step long-frame
 advance 6 =0 finished 0 stopped 0 active 16 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 50/1 at 2 seed 1214899217026818737 signal 2 parent 0
   event 3 50/1 at 5 seed 1214899217026818737 signal 0 parent 0
   event 2 50/1 at 5 seed 1214899217026818737 signal 0 parent 0
@@ -3622,8 +3622,8 @@ advance 7 =0 finished 0 stopped 0 active 17 ending 00 0 0 emits until 0 inf
   particles 17: 11@1.2499999999999991/2 all 9b127a12b7716970
 # nested fixed step finish-time
 advance 0.25 =0 finished 0 stopped 0 active 5 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -3690,8 +3690,8 @@ finish =0 finished 0 stopped 0 active 5 ending 11 0.75 0.75 emits until 0 0.5
 advance 4.25 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   event 2 42/1 at 1.5 seed 17581699084629553361 signal 0 parent 0
   event 2 50/1 at 1.5 seed 1214899217026818737 signal 0 parent 0
-  event 1 42/2 at 1.5 seed 2726973158 signal 0 parent 0
-  event 1 50/2 at 1.5 seed 70369134 signal 0 parent 2
+  event 1 42/2 at 1.5 seed 1630818930 signal 0 parent 0
+  event 1 50/2 at 1.5 seed 3348079610 signal 0 parent 2
   event 4 42/2 at 1.5 seed 3494708955852438945 signal 2 parent 0
   event 2 42/2 at 1.5 seed 3494708955852438945 signal 0 parent 0
   event 2 50/2 at 1.5 seed 14011262630979944014 signal 0 parent 0
@@ -3700,8 +3700,8 @@ advance 5.25 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   values 90=1.5 91=1.5 92=1 93=1
 # nested fixed step signals-ending
 advance 0.25 =0 finished 0 stopped 0 active 5 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -3816,8 +3816,8 @@ advance 2 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   event 4 50/1 at 2 seed 1214899217026818737 signal 2 parent 0
   event 2 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
   event 2 50/1 at 2 seed 1214899217026818737 signal 0 parent 0
-  event 1 42/2 at 2 seed 2726973158 signal 0 parent 0
-  event 1 50/2 at 2 seed 70369134 signal 0 parent 2
+  event 1 42/2 at 2 seed 1630818930 signal 0 parent 0
+  event 1 50/2 at 2 seed 3348079610 signal 0 parent 2
   event 4 42/2 at 2 seed 3494708955852438945 signal 2 parent 0
   event 2 42/2 at 2 seed 3494708955852438945 signal 0 parent 0
   event 2 50/2 at 2 seed 14011262630979944014 signal 0 parent 0
@@ -3828,7 +3828,7 @@ advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 90=2 91=2 92=1.5 93=1
 # gpu play
 advance 0.5 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.5 91=0.5 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.5 91=0.5 92=0 93=0
@@ -3854,7 +3854,7 @@ advance 4 =0 finished 0 stopped 0 active 0 ending 00 0 0 emits until 0 inf
   values 90=4 91=4 92=0 93=0
 # gpu long-frame
 advance 6 =0 finished 0 stopped 0 active 0 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   event 3 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
   event 2 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
   values 90=6 91=6 92=0 93=0
@@ -3862,7 +3862,7 @@ advance 7 =0 finished 0 stopped 0 active 0 ending 00 0 0 emits until 0 inf
   values 90=7 91=7 92=0 93=0
 # gpu finish
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -3908,7 +3908,7 @@ advance 7 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 90=2 91=2 92=1.5 93=1
 # gpu finish-now
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -3925,7 +3925,7 @@ advance 0.75 =0 finished 1 stopped 0 active 0 ending 11 0 1 emits until 0 0.5
   values 90=0.5 91=0.5 92=0 93=0
 # gpu finish-time
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -3960,7 +3960,7 @@ advance 5.25 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   values 90=1.5 91=1.5 92=1 93=1
 # gpu finish-stop
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -3983,7 +3983,7 @@ advance 1 =7 finished 0 stopped 1 active 0 ending 11 0.25 0.125 emits until 0 0.
   values 90=0.75 91=0.75 92=0.25 93=0.125
 # gpu stop
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -4002,7 +4002,7 @@ advance 0.75 =7 finished 0 stopped 1 active 0 ending 00 0 0 emits until 0 0.5
   values 90=0.5 91=0.5 92=0 93=0
 # gpu force
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -4021,7 +4021,7 @@ advance 0.75 =7 finished 1 stopped 1 active 0 ending 00 0 0 emits until 0 0.5
   values
 # gpu force-instance
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -4040,7 +4040,7 @@ advance 2 =0 finished 0 stopped 0 active 0 ending 00 0 0 emits until 0 inf
   values 90=2 91=2 92=0 93=0
 # gpu force-ending
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -4061,7 +4061,7 @@ advance 1.5 =7 finished 1 stopped 1 active 0 ending 11 0 0 emits until 0 0.5
 signal =7 finished 0 stopped 0 active 0 ending 00 0 0 emits until 0 inf
   values
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -4070,7 +4070,7 @@ advance 0.5 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
   instance 42/1 emits until 0 2
   values 1=2 90=0.5 91=0.5 92=0 93=0
 signal =0 finished 0 stopped 0 active 2 ending 00 0 0 emits until 0 inf
-  event 1 42/2 at 0.5 seed 2726973158 signal 0 parent 0
+  event 1 42/2 at 0.5 seed 1630818930 signal 0 parent 0
   values 90=0.5 91=0.5 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.5 91=0.5 92=0 93=0
@@ -4102,7 +4102,7 @@ advance 2 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
   instance 42/2 emits until 0 2.5
   values 1=2 90=2 91=1.5 92=0 93=0
 signal =0 finished 0 stopped 0 active 2 ending 00 0 0 emits until 0 inf
-  event 1 42/3 at 2 seed 4214134623 signal 0 parent 0
+  event 1 42/3 at 2 seed 948997067 signal 0 parent 0
   values 90=2 91=2 92=0 93=0
   instance 42/2 emits until 0 2.5
   values 1=2 90=2 91=1.5 92=0 93=0
@@ -4135,13 +4135,13 @@ advance 5.5 =0 finished 0 stopped 0 active 0 ending 00 0 0 emits until 0 inf
 advance 6 =0 finished 0 stopped 0 active 0 ending 00 0 0 emits until 0 inf
   values 90=6 91=6 92=0 93=0
 signal =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/4 at 6 seed 3151802983 signal 0 parent 0
+  event 1 42/4 at 6 seed 2019733235 signal 0 parent 0
   values 90=6 91=6 92=0 93=0
   instance 42/4 emits until 0 8
   values 1=2 90=6 91=0 92=0 93=0
 # gpu signals-ending
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -4201,7 +4201,7 @@ advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 90=2 91=2 92=1.5 93=1
 # gpu time-scale
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -4246,7 +4246,7 @@ advance 14 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   values 90=1.5 91=12 92=1 93=1
 # gpu fixed step play
 advance 0.5 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.5 91=0.5 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.5 91=0.5 92=0 93=0
@@ -4278,7 +4278,7 @@ advance 4 =0 finished 0 stopped 0 active 0 ending 00 0 0 emits until 0 inf
   values 90=2.3666665554046631 91=2.3666665554046631 92=0 93=0
 # gpu fixed step long-frame
 advance 6 =0 finished 0 stopped 0 active 0 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   event 3 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
   event 2 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
   values 90=6 91=6 92=0 93=0
@@ -4286,7 +4286,7 @@ advance 7 =0 finished 0 stopped 0 active 0 ending 00 0 0 emits until 0 inf
   values 90=6.2666668891906738 91=6.2666668891906738 92=0 93=0
 # gpu fixed step finish-time
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -4321,7 +4321,7 @@ advance 5.25 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   values 90=1.5 91=1.5 92=1 93=1
 # gpu fixed step signals-ending
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -4381,7 +4381,7 @@ advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 90=2 91=2 92=1.5 93=1
 # gpu-automatic play
 advance 0.5 =0 finished 0 stopped 0 active 1 ending 10 0 0 emits until 0 0.5
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.5 91=0.5 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.5 91=0.5 92=0 93=0
@@ -4407,7 +4407,7 @@ advance 4 =0 finished 1 stopped 0 active 0 ending 10 2.5 1 emits until 0 0.5
   values 90=3 91=3 92=2.5 93=1
 # gpu-automatic long-frame
 advance 6 =0 finished 1 stopped 0 active 0 ending 10 4 1 emits until 0 2
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   event 3 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
   event 2 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
   values 90=6 91=6 92=4 93=1
@@ -4415,7 +4415,7 @@ advance 7 =0 finished 1 stopped 0 active 0 ending 10 4 1 emits until 0 2
   values 90=6 91=6 92=4 93=1
 # gpu-automatic finish
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 10 0 0 emits until 0 0.25
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -4461,7 +4461,7 @@ advance 7 =0 finished 1 stopped 0 active 0 ending 11 1.75 1 emits until 0 0.25
   values 90=2 91=2 92=1.75 93=1
 # gpu-automatic finish-now
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 10 0 0 emits until 0 0.25
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -4478,7 +4478,7 @@ advance 0.75 =0 finished 1 stopped 0 active 0 ending 11 0.25 1 emits until 0 0.2
   values 90=0.5 91=0.5 92=0.25 93=0.10000000149011612
 # gpu-automatic finish-time
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 10 0 0 emits until 0 0.25
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -4513,7 +4513,7 @@ advance 5.25 =0 finished 1 stopped 0 active 0 ending 11 1.25 1 emits until 0 0.2
   values 90=1.5 91=1.5 92=1.25 93=1
 # gpu-automatic finish-stop
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 10 0 0 emits until 0 0.25
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -4536,7 +4536,7 @@ advance 1 =7 finished 0 stopped 1 active 0 ending 11 0.5 0.22222222222222221 emi
   values 90=0.75 91=0.75 92=0.5 93=0.2222222238779068
 # gpu-automatic stop
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 10 0 0 emits until 0 0.25
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -4555,7 +4555,7 @@ advance 0.75 =7 finished 0 stopped 1 active 0 ending 10 0.25 0.10000000000000001
   values 90=0.5 91=0.5 92=0.25 93=0.10000000149011612
 # gpu-automatic force
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 10 0 0 emits until 0 0.25
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -4574,7 +4574,7 @@ advance 0.75 =7 finished 1 stopped 1 active 0 ending 10 0.25 0.10000000000000001
   values
 # gpu-automatic force-instance
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 10 0 0 emits until 0 0.25
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -4593,7 +4593,7 @@ advance 2 =0 finished 0 stopped 0 active 0 ending 10 1.75 0.69999999999999996 em
   values 90=2 91=2 92=1.75 93=0.69999998807907104
 # gpu-automatic force-ending
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 10 0 0 emits until 0 0.25
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -4614,7 +4614,7 @@ advance 1.5 =7 finished 1 stopped 1 active 0 ending 11 0.25 0.1111111111111111 e
 signal =7 finished 0 stopped 0 active 0 ending 00 0 0 emits until 0 inf
   values
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 10 0 0 emits until 0 0.25
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -4665,7 +4665,7 @@ signal =7 finished 1 stopped 0 active 0 ending 10 2.75 1 emits until 0 0.25
   values 90=3 91=3 92=2.75 93=1
 # gpu-automatic signals-ending
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 10 0 0 emits until 0 0.25
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -4725,7 +4725,7 @@ advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 1.75 1 emits until 0 0.2
   values 90=2 91=2 92=1.75 93=1
 # gpu-automatic time-scale
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 10 0 0 emits until 0 0.25
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -4770,7 +4770,7 @@ advance 14 =0 finished 1 stopped 0 active 0 ending 11 1.25 1 emits until 0 0.25
   values 90=1.5 91=12 92=1.25 93=1
 # gpu-automatic fixed step play
 advance 0.5 =0 finished 0 stopped 0 active 1 ending 10 0 0 emits until 0 0.5
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.5 91=0.5 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.5 91=0.5 92=0 93=0
@@ -4802,7 +4802,7 @@ advance 4 =0 finished 0 stopped 0 active 0 ending 10 1.8666666666666667 0.746666
   values 90=2.3666665554046631 91=2.3666665554046631 92=1.8666666746139526 93=0.74666666984558105
 # gpu-automatic fixed step long-frame
 advance 6 =0 finished 1 stopped 0 active 0 ending 10 4 1 emits until 0 2
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   event 3 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
   event 2 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
   values 90=6 91=6 92=4 93=1
@@ -4810,7 +4810,7 @@ advance 7 =0 finished 1 stopped 0 active 0 ending 10 4 1 emits until 0 2
   values 90=6 91=6 92=4 93=1
 # gpu-automatic fixed step finish-time
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 10 0 0 emits until 0 0.25
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -4845,7 +4845,7 @@ advance 5.25 =0 finished 1 stopped 0 active 0 ending 11 1.25 1 emits until 0 0.2
   values 90=1.5 91=1.5 92=1.25 93=1
 # gpu-automatic fixed step signals-ending
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 10 0 0 emits until 0 0.25
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -4905,8 +4905,8 @@ advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 1.75 1 emits until 0 0.2
   values 90=2 91=2 92=1.75 93=1
 # effect-node play
 advance 0.5 =0 finished 0 stopped 0 active 2 ending 10 0.5 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0 seed 1214899217026818737 signal 2 parent 0
   values 90=0.5 91=0.5 92=0.5 93=0
@@ -4966,8 +4966,8 @@ advance 4 =0 finished 0 stopped 0 active 2 ending 10 4 0 emits until 0 0
   particles 6: 12@0/2 all 83e360df7a593129
 # effect-node long-frame
 advance 6 =0 finished 1 stopped 0 active 0 ending 10 5 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0 seed 1214899217026818737 signal 2 parent 0
   event 3 50/1 at 5 seed 1214899217026818737 signal 0 parent 0
@@ -4979,8 +4979,8 @@ advance 7 =0 finished 1 stopped 0 active 0 ending 10 5 0 emits until 0 0
   values 90=5 91=5 92=5 93=0
 # effect-node finish
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0 seed 1214899217026818737 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
@@ -5090,8 +5090,8 @@ advance 7 =0 finished 1 stopped 0 active 0 ending 11 6.5 0 emits until 0 0
   values 90=6.5 91=6.5 92=6.5 93=0
 # effect-node finish-now
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0 seed 1214899217026818737 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
@@ -5117,8 +5117,8 @@ advance 0.75 =0 finished 1 stopped 0 active 0 ending 11 0.5 1 emits until 0 0
   values 90=0.5 91=0.5 92=0.5 93=0
 # effect-node finish-time
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0 seed 1214899217026818737 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
@@ -5177,8 +5177,8 @@ advance 5.25 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0
   values 90=1.5 91=1.5 92=1.5 93=1
 # effect-node finish-stop
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0 seed 1214899217026818737 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
@@ -5216,8 +5216,8 @@ advance 1 =7 finished 0 stopped 1 active 0 ending 11 0.75 0.29999999999999999 em
   values 90=0.75 91=0.75 92=0.75 93=0.30000001192092896
 # effect-node stop
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0 seed 1214899217026818737 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
@@ -5245,8 +5245,8 @@ advance 0.75 =7 finished 0 stopped 1 active 0 ending 10 0.5 0 emits until 0 0
   values 90=0.5 91=0.5 92=0.5 93=0
 # effect-node force
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0 seed 1214899217026818737 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
@@ -5273,8 +5273,8 @@ advance 0.75 =7 finished 1 stopped 1 active 0 ending 10 0.5 0 emits until 0 0
   values
 # effect-node force-instance
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0 seed 1214899217026818737 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
@@ -5302,8 +5302,8 @@ advance 2 =0 finished 1 stopped 0 active 0 ending 10 1 0 emits until 0 0
   values 90=1 91=1 92=1 93=0
 # effect-node force-ending
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0 seed 1214899217026818737 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
@@ -5335,8 +5335,8 @@ advance 1.5 =7 finished 1 stopped 1 active 0 ending 11 0.5 0.20000000000000001 e
 signal =7 finished 0 stopped 0 active 0 ending 00 0 0 emits until 0 inf
   values
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0 seed 1214899217026818737 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
@@ -5460,8 +5460,8 @@ signal =7 finished 0 stopped 0 active 2 ending 10 6 0 emits until 0 0
   particles 1: 14@1.5/2 all 219afd4e7d29f239
 # effect-node signals-ending
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0 seed 1214899217026818737 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
@@ -5559,8 +5559,8 @@ advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 2 1 emits until 0 0
   values 90=2 91=2 92=2 93=1
 # effect-node time-scale
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0 seed 1214899217026818737 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
@@ -5632,8 +5632,8 @@ advance 14 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0
   values 90=1.5 91=12 92=1.5 93=1
 # effect-node fixed step play
 advance 0.5 =0 finished 0 stopped 0 active 2 ending 10 0.5 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0 seed 1214899217026818737 signal 2 parent 0
   values 90=0.5 91=0.5 92=0.5 93=0
@@ -5693,8 +5693,8 @@ advance 4 =0 finished 0 stopped 0 active 2 ending 10 2.3666666666666667 0 emits 
   particles 7: 8@0.016666666666666666/2 all c90da10e1354aa63
 # effect-node fixed step long-frame
 advance 6 =0 finished 1 stopped 0 active 0 ending 10 5 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0 seed 1214899217026818737 signal 2 parent 0
   event 3 50/1 at 5 seed 1214899217026818737 signal 0 parent 0
@@ -5706,8 +5706,8 @@ advance 7 =0 finished 1 stopped 0 active 0 ending 10 5 0 emits until 0 0
   values 90=5 91=5 92=5 93=0
 # effect-node fixed step finish-time
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0 seed 1214899217026818737 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
@@ -5766,8 +5766,8 @@ advance 5.25 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0
   values 90=1.5 91=1.5 92=1.5 93=1
 # effect-node fixed step signals-ending
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0 seed 1214899217026818737 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
@@ -5865,8 +5865,8 @@ advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 2 1 emits until 0 0
   values 90=2 91=2 92=2 93=1
 # effect-node-gpu play
 advance 0.5 =0 finished 0 stopped 0 active 2 ending 10 0.5 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0.5 seed 1214899217026818737 signal 2 parent 0
   values 90=0.5 91=0.5 92=0.5 93=0
@@ -5902,8 +5902,8 @@ advance 4 =0 finished 1 stopped 0 active 0 ending 10 3 0 emits until 0 0
   values 90=3 91=3 92=3 93=0
 # effect-node-gpu long-frame
 advance 6 =0 finished 1 stopped 0 active 0 ending 10 6 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 3 50/1 at 1 seed 1214899217026818737 signal 0 parent 0
   event 2 50/1 at 1 seed 1214899217026818737 signal 0 parent 0
@@ -5914,8 +5914,8 @@ advance 7 =0 finished 1 stopped 0 active 0 ending 10 6 0 emits until 0 0
   values 90=6 91=6 92=6 93=0
 # effect-node-gpu finish
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0.25 seed 1214899217026818737 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
@@ -5971,8 +5971,8 @@ advance 7 =0 finished 1 stopped 0 active 0 ending 11 2 0 emits until 0 0
   values 90=2 91=2 92=2 93=0
 # effect-node-gpu finish-now
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0.25 seed 1214899217026818737 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
@@ -5996,8 +5996,8 @@ advance 0.75 =0 finished 1 stopped 0 active 0 ending 11 0.5 1 emits until 0 0
   values 90=0.5 91=0.5 92=0.5 93=0
 # effect-node-gpu finish-time
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0.25 seed 1214899217026818737 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
@@ -6044,8 +6044,8 @@ advance 5.25 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0
   values 90=1.5 91=1.5 92=1.5 93=1
 # effect-node-gpu finish-stop
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0.25 seed 1214899217026818737 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
@@ -6079,8 +6079,8 @@ advance 1 =7 finished 0 stopped 1 active 0 ending 11 0.75 0.29999999999999999 em
   values 90=0.75 91=0.75 92=0.75 93=0.30000001192092896
 # effect-node-gpu stop
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0.25 seed 1214899217026818737 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
@@ -6106,8 +6106,8 @@ advance 0.75 =7 finished 0 stopped 1 active 0 ending 10 0.5 0 emits until 0 0
   values 90=0.5 91=0.5 92=0.5 93=0
 # effect-node-gpu force
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0.25 seed 1214899217026818737 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
@@ -6132,8 +6132,8 @@ advance 0.75 =7 finished 1 stopped 1 active 0 ending 10 0.5 0 emits until 0 0
   values
 # effect-node-gpu force-instance
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0.25 seed 1214899217026818737 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
@@ -6159,8 +6159,8 @@ advance 2 =0 finished 1 stopped 0 active 0 ending 10 1 0 emits until 0 0
   values 90=1 91=1 92=1 93=0
 # effect-node-gpu force-ending
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0.25 seed 1214899217026818737 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
@@ -6189,8 +6189,8 @@ advance 1.5 =7 finished 1 stopped 1 active 0 ending 11 0.5 0.20000000000000001 e
 signal =7 finished 0 stopped 0 active 0 ending 00 0 0 emits until 0 inf
   values
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0.25 seed 1214899217026818737 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
@@ -6259,8 +6259,8 @@ signal =7 finished 1 stopped 0 active 0 ending 10 3 0 emits until 0 0
   values 90=3 91=3 92=3 93=0
 # effect-node-gpu signals-ending
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0.25 seed 1214899217026818737 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
@@ -6327,8 +6327,8 @@ advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 1.75 0.875 emits until 0
   values 90=1.75 91=1.75 92=1.75 93=0.875
 # effect-node-gpu time-scale
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0.25 seed 1214899217026818737 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
@@ -6385,8 +6385,8 @@ advance 14 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0
   values 90=1.5 91=12 92=1.5 93=1
 # effect-node-gpu fixed step play
 advance 0.5 =0 finished 0 stopped 0 active 2 ending 10 0.5 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0.5 seed 1214899217026818737 signal 2 parent 0
   values 90=0.5 91=0.5 92=0.5 93=0
@@ -6428,8 +6428,8 @@ advance 4 =0 finished 0 stopped 0 active 1 ending 10 2.3666666666666667 0 emits 
   values 1=2 90=2.3666665554046631 91=2.3666665554046631 92=2.3666665554046631 93=0
 # effect-node-gpu fixed step long-frame
 advance 6 =0 finished 1 stopped 0 active 0 ending 10 6 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 3 50/1 at 1 seed 1214899217026818737 signal 0 parent 0
   event 2 50/1 at 1 seed 1214899217026818737 signal 0 parent 0
@@ -6440,8 +6440,8 @@ advance 7 =0 finished 1 stopped 0 active 0 ending 10 6 0 emits until 0 0
   values 90=6 91=6 92=6 93=0
 # effect-node-gpu fixed step finish-time
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0.25 seed 1214899217026818737 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
@@ -6488,8 +6488,8 @@ advance 5.25 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0
   values 90=1.5 91=1.5 92=1.5 93=1
 # effect-node-gpu fixed step signals-ending
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   event 4 50/1 at 0.25 seed 1214899217026818737 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
@@ -6556,8 +6556,8 @@ advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 1.75 0.875 emits until 0
   values 90=1.75 91=1.75 92=1.75 93=0.875
 # effect-node-launch play
 advance 0.5 =0 finished 0 stopped 0 active 2 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.5 91=0.5 92=0 93=0
   instance 42/1 emits until 0 inf
   values 1=2 90=0.5 91=0.5 92=0 93=0
@@ -6578,7 +6578,7 @@ advance 1.5 =0 finished 0 stopped 0 active 2 ending 00 0 0 emits until 0 inf
 advance 2 =0 finished 0 stopped 0 active 2 ending 10 0 0 emits until 0 2
   event 3 50/1 at 2 seed 1214899217026818737 signal 0 parent 0
   event 2 50/1 at 2 seed 1214899217026818737 signal 0 parent 0
-  event 1 51/1 at 2 seed 694040262 signal 0 parent 1
+  event 1 51/1 at 2 seed 3940559442 signal 0 parent 1
   event 4 42/1 at 2 seed 17581699084629553361 signal 2 parent 0
   values 90=2 91=2 92=0 93=0
   instance 42/1 emits until 0 2
@@ -6603,11 +6603,11 @@ advance 4 =0 finished 1 stopped 0 active 0 ending 10 1 0 emits until 0 2
   values 90=3 91=3 92=1 93=0
 # effect-node-launch long-frame
 advance 6 =0 finished 1 stopped 0 active 0 ending 10 1 0 emits until 0 2
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 3 50/1 at 2 seed 1214899217026818737 signal 0 parent 0
   event 2 50/1 at 2 seed 1214899217026818737 signal 0 parent 0
-  event 1 51/1 at 2 seed 694040262 signal 0 parent 1
+  event 1 51/1 at 2 seed 3940559442 signal 0 parent 1
   event 4 42/1 at 2 seed 17581699084629553361 signal 2 parent 0
   event 3 51/1 at 3 seed 18361823880870132558 signal 0 parent 0
   event 2 51/1 at 3 seed 18361823880870132558 signal 0 parent 0
@@ -6618,8 +6618,8 @@ advance 7 =0 finished 1 stopped 0 active 0 ending 10 1 0 emits until 0 2
   values 90=3 91=3 92=1 93=0
 # effect-node-launch finish
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 inf
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -6653,7 +6653,7 @@ advance 1.5 =0 finished 0 stopped 0 active 2 ending 11 1 0 emits until 0 0.5
 advance 2 =0 finished 0 stopped 0 active 2 ending 11 1.5 0 emits until 0 0.5
   event 3 50/1 at 2 seed 1214899217026818737 signal 0 parent 0
   event 2 50/1 at 2 seed 1214899217026818737 signal 0 parent 0
-  event 1 51/1 at 2 seed 694040262 signal 0 parent 1
+  event 1 51/1 at 2 seed 3940559442 signal 0 parent 1
   values 90=2 91=2 92=1.5 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=2 91=2 92=1.5 93=0
@@ -6689,8 +6689,8 @@ advance 7 =0 finished 1 stopped 0 active 0 ending 11 2.5 0 emits until 0 0.5
   values 90=3 91=3 92=2.5 93=0
 # effect-node-launch finish-now
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 inf
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -6713,8 +6713,8 @@ advance 0.75 =0 finished 1 stopped 0 active 0 ending 11 0 1 emits until 0 0.5
   values 90=0.5 91=0.5 92=0 93=0
 # effect-node-launch finish-time
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 inf
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -6765,8 +6765,8 @@ advance 5.25 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   values 90=1.5 91=1.5 92=1 93=1
 # effect-node-launch finish-stop
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 inf
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -6799,8 +6799,8 @@ advance 1 =7 finished 0 stopped 1 active 0 ending 11 0.25 0.125 emits until 0 0.
   values 90=0.75 91=0.75 92=0.25 93=0.125
 # effect-node-launch stop
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 inf
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -6824,8 +6824,8 @@ advance 0.75 =7 finished 0 stopped 1 active 0 ending 00 0 0 emits until 0 0.5
   values 90=0.5 91=0.5 92=0 93=0
 # effect-node-launch force
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 inf
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -6848,8 +6848,8 @@ advance 0.75 =7 finished 1 stopped 1 active 0 ending 00 0 0 emits until 0 0.5
   values
 # effect-node-launch force-instance
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 inf
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -6873,8 +6873,8 @@ advance 2 =0 finished 1 stopped 0 active 0 ending 10 0 0 emits until 0 1
   values 90=1 91=1 92=0 93=0
 # effect-node-launch force-ending
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 inf
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -6902,8 +6902,8 @@ advance 1.5 =7 finished 1 stopped 1 active 0 ending 11 0 0 emits until 0 0.5
 signal =7 finished 0 stopped 0 active 0 ending 00 0 0 emits until 0 inf
   values
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 inf
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -6916,8 +6916,8 @@ advance 0.5 =0 finished 0 stopped 0 active 2 ending 00 0 0 emits until 0 inf
   instance 50/1 emits until 0 2
   values 1=2 90=0.5 91=0.5 92=0 93=0
 signal =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/2 at 0.5 seed 2726973158 signal 0 parent 0
-  event 1 50/2 at 0.5 seed 70369134 signal 0 parent 2
+  event 1 42/2 at 0.5 seed 1630818930 signal 0 parent 0
+  event 1 50/2 at 0.5 seed 3348079610 signal 0 parent 2
   values 90=0.5 91=0.5 92=0 93=0
   instance 42/1 emits until 0 inf
   values 1=2 90=0.5 91=0.5 92=0 93=0
@@ -6961,7 +6961,7 @@ advance 1.5 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
 advance 2 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
   event 3 50/1 at 2 seed 1214899217026818737 signal 0 parent 0
   event 2 50/1 at 2 seed 1214899217026818737 signal 0 parent 0
-  event 1 51/1 at 2 seed 694040262 signal 0 parent 1
+  event 1 51/1 at 2 seed 3940559442 signal 0 parent 1
   values 90=2 91=2 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=2 91=2 92=0 93=0
@@ -6972,8 +6972,8 @@ advance 2 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
   instance 51/1 emits until 0 3
   values 1=1 90=2 91=0 92=0 93=0
 signal =0 finished 0 stopped 0 active 6 ending 00 0 0 emits until 0 inf
-  event 1 42/3 at 2 seed 4214134623 signal 0 parent 0
-  event 1 50/3 at 2 seed 931044650 signal 0 parent 3
+  event 1 42/3 at 2 seed 948997067 signal 0 parent 0
+  event 1 50/3 at 2 seed 4106256830 signal 0 parent 3
   values 90=2 91=2 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=2 91=2 92=0 93=0
@@ -6990,7 +6990,7 @@ signal =0 finished 0 stopped 0 active 6 ending 00 0 0 emits until 0 inf
 advance 2.5 =0 finished 0 stopped 0 active 6 ending 00 0 0 emits until 0 inf
   event 3 50/2 at 2.5 seed 14011262630979944014 signal 0 parent 0
   event 2 50/2 at 2.5 seed 14011262630979944014 signal 0 parent 0
-  event 1 51/2 at 2.5 seed 1154533842 signal 0 parent 2
+  event 1 51/2 at 2.5 seed 2272187718 signal 0 parent 2
   values 90=2.5 91=2.5 92=0 93=0
   instance 42/1 emits until 0 2
   values 1=2 90=2.5 91=2.5 92=0 93=0
@@ -7031,7 +7031,7 @@ advance 3.5 =0 finished 0 stopped 0 active 2 ending 00 0 0 emits until 0 inf
 advance 4 =0 finished 0 stopped 0 active 2 ending 10 0 0 emits until 0 4
   event 3 50/3 at 4 seed 10953014082101211500 signal 0 parent 0
   event 2 50/3 at 4 seed 10953014082101211500 signal 0 parent 0
-  event 1 51/3 at 4 seed 955334352 signal 0 parent 3
+  event 1 51/3 at 4 seed 4216267332 signal 0 parent 3
   event 4 42/3 at 4 seed 17970001308027769764 signal 2 parent 0
   values 90=4 91=4 92=0 93=0
   instance 42/3 emits until 0 4
@@ -7058,8 +7058,8 @@ signal =7 finished 1 stopped 0 active 0 ending 10 1 0 emits until 0 4
   values 90=5 91=5 92=1 93=0
 # effect-node-launch signals-ending
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 inf
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -7137,7 +7137,7 @@ end request =0 finished 0 stopped 0 active 2 ending 11 1.25 0.83333333333333337 
 advance 2 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   event 3 50/1 at 2 seed 1214899217026818737 signal 0 parent 0
   event 2 50/1 at 2 seed 1214899217026818737 signal 0 parent 0
-  event 1 51/1 at 2 seed 694040262 signal 0 parent 1
+  event 1 51/1 at 2 seed 3940559442 signal 0 parent 1
   event 2 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
   event 2 51/1 at 2 seed 18361823880870132558 signal 0 parent 0
   values 90=2 91=2 92=1.5 93=1
@@ -7147,8 +7147,8 @@ advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 90=2 91=2 92=1.5 93=1
 # effect-node-launch time-scale
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 inf
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -7211,8 +7211,8 @@ advance 14 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   values 90=1.5 91=12 92=1 93=1
 # effect-node-launch fixed step play
 advance 0.5 =0 finished 0 stopped 0 active 2 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.5 91=0.5 92=0 93=0
   instance 42/1 emits until 0 inf
   values 1=2 90=0.5 91=0.5 92=0 93=0
@@ -7251,7 +7251,7 @@ advance 3 =0 finished 0 stopped 0 active 2 ending 00 0 0 emits until 0 inf
 advance 3.5 =0 finished 0 stopped 0 active 2 ending 10 0.10000000000000009 0 emits until 0 2
   event 3 50/1 at 2 seed 1214899217026818737 signal 0 parent 0
   event 2 50/1 at 2 seed 1214899217026818737 signal 0 parent 0
-  event 1 51/1 at 2 seed 694040262 signal 0 parent 1
+  event 1 51/1 at 2 seed 3940559442 signal 0 parent 1
   event 4 42/1 at 2 seed 17581699084629553361 signal 2 parent 0
   values 90=2.0999999046325684 91=2.0999999046325684 92=0.10000000149011612 93=0
   instance 42/1 emits until 0 2
@@ -7266,11 +7266,11 @@ advance 4 =0 finished 0 stopped 0 active 2 ending 10 0.3666666666666667 0 emits 
   values 1=1 90=2.3666665554046631 91=0.36666667461395264 92=0.36666667461395264 93=0
 # effect-node-launch fixed step long-frame
 advance 6 =0 finished 1 stopped 0 active 0 ending 10 1 0 emits until 0 2
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   event 3 50/1 at 2 seed 1214899217026818737 signal 0 parent 0
   event 2 50/1 at 2 seed 1214899217026818737 signal 0 parent 0
-  event 1 51/1 at 2 seed 694040262 signal 0 parent 1
+  event 1 51/1 at 2 seed 3940559442 signal 0 parent 1
   event 4 42/1 at 2 seed 17581699084629553361 signal 2 parent 0
   event 3 51/1 at 3 seed 18361823880870132558 signal 0 parent 0
   event 2 51/1 at 3 seed 18361823880870132558 signal 0 parent 0
@@ -7281,8 +7281,8 @@ advance 7 =0 finished 1 stopped 0 active 0 ending 10 1 0 emits until 0 2
   values 90=3 91=3 92=1 93=0
 # effect-node-launch fixed step finish-time
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 inf
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -7333,8 +7333,8 @@ advance 5.25 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   values 90=1.5 91=1.5 92=1 93=1
 # effect-node-launch fixed step signals-ending
 advance 0.25 =0 finished 0 stopped 0 active 2 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 0 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 0 seed 2141883971 signal 0 parent 1
   values 90=0.25 91=0.25 92=0 93=0
   instance 42/1 emits until 0 inf
   values 1=2 90=0.25 91=0.25 92=0 93=0
@@ -7412,7 +7412,7 @@ end request =0 finished 0 stopped 0 active 2 ending 11 1.25 0.83333333333333337 
 advance 2 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   event 3 50/1 at 2 seed 1214899217026818737 signal 0 parent 0
   event 2 50/1 at 2 seed 1214899217026818737 signal 0 parent 0
-  event 1 51/1 at 2 seed 694040262 signal 0 parent 1
+  event 1 51/1 at 2 seed 3940559442 signal 0 parent 1
   event 2 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
   event 2 51/1 at 2 seed 18361823880870132558 signal 0 parent 0
   values 90=2 91=2 92=1.5 93=1
@@ -7422,7 +7422,7 @@ advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 90=2 91=2 92=1.5 93=1
 # group-on-destroy play
 advance 0.5 =0 finished 0 stopped 0 active 5 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.5 91=0.5 92=0 93=0
   particles 4: 1@0.5/2 all a9ecc403618bce51
   instance 42/1 emits until 0 2
@@ -7459,7 +7459,7 @@ advance 3 =0 finished 0 stopped 0 active 9 ending 00 0 0 emits until 0 inf
   values 1=2 90=2 91=2 92=0 93=0
   particles 2: 7@1.5/2 all e3a6861334e53bd4
 advance 3.5 =0 finished 0 stopped 0 active 10 ending 00 0 0 emits until 0 inf
-  event 1 50/1 at 3.5 seed 3155464919 signal 0 parent 1
+  event 1 50/1 at 3.5 seed 2141883971 signal 0 parent 1
   event 4 50/1 at 3.5 seed 1214899217026818737 signal 2 parent 0
   values 90=3.5 91=3.5 92=0 93=0
   particles 8: 9@1.5/2 all 59ee7e2b52d9d526
@@ -7478,8 +7478,8 @@ advance 4 =0 finished 0 stopped 0 active 10 ending 00 0 0 emits until 0 inf
   particles 2: 1@0.5/2 all 4603f0f6c0d72049
 # group-on-destroy long-frame
 advance 6 =0 finished 0 stopped 0 active 12 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 2 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 2 seed 2141883971 signal 0 parent 1
   event 4 50/1 at 2 seed 1214899217026818737 signal 2 parent 0
   event 3 50/1 at 6 seed 1214899217026818737 signal 0 parent 0
   event 2 50/1 at 6 seed 1214899217026818737 signal 0 parent 0
@@ -7492,7 +7492,7 @@ advance 7 =0 finished 0 stopped 0 active 16 ending 00 0 0 emits until 0 inf
   particles 16: 15@1/2 all 7a85aa80a4f00245
 # group-on-destroy finish
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -7540,7 +7540,7 @@ advance 3 =0 finished 0 stopped 0 active 1 ending 11 2.5 1 emits until 0 0.5
   values 1=2 90=2 91=2 92=1.5 93=0.75
   particles 2: 7@1.5/2 all e3a6861334e53bd4
 advance 3.5 =0 finished 0 stopped 0 active 2 ending 11 3 1 emits until 0 0.5
-  event 1 50/1 at 3.5 seed 3155464919 signal 0 parent 1
+  event 1 50/1 at 3.5 seed 2141883971 signal 0 parent 1
   event 4 50/1 at 3.5 seed 1214899217026818737 signal 2 parent 0
   values 90=3.5 91=3.5 92=3 93=1
   instance 42/1 emits until 0 2
@@ -7581,7 +7581,7 @@ advance 6 =0 finished 0 stopped 0 active 1 ending 11 5.5 1 emits until 0 0.5
   event 2 50/1 at 6 seed 1214899217026818737 signal 0 parent 0
   event 3 42/1 at 6 seed 17581699084629553361 signal 0 parent 0
   event 2 42/1 at 6 seed 17581699084629553361 signal 0 parent 0
-  event 1 42/2 at 6 seed 2726973158 signal 0 parent 0
+  event 1 42/2 at 6 seed 1630818930 signal 0 parent 0
   event 4 42/2 at 6 seed 3494708955852438945 signal 2 parent 0
   values 90=6 91=6 92=5.5 93=1
   instance 42/2 emits until 0 8
@@ -7599,7 +7599,7 @@ advance 7 =0 finished 0 stopped 0 active 1 ending 11 6.5 1 emits until 0 0.5
   particles 6: 1@1/2 all 7c56ded6460b549f
 # group-on-destroy finish-now
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -7614,7 +7614,7 @@ advance 0.5 =0 finished 0 stopped 0 active 5 ending 00 0 0 emits until 0 inf
 finish =0 finished 1 stopped 0 active 0 ending 11 0 1 emits until 0 0.5
   event 4 42/1 at 0.5 seed 17581699084629553361 signal 2 parent 0
   event 2 42/1 at 0.5 seed 17581699084629553361 signal 0 parent 0
-  event 1 42/2 at 0.5 seed 2726973158 signal 0 parent 0
+  event 1 42/2 at 0.5 seed 1630818930 signal 0 parent 0
   event 4 42/2 at 0.5 seed 3494708955852438945 signal 2 parent 0
   event 2 42/2 at 0.5 seed 3494708955852438945 signal 0 parent 0
   values 90=0.5 91=0.5 92=0 93=0
@@ -7624,7 +7624,7 @@ advance 0.75 =0 finished 1 stopped 0 active 0 ending 11 0 1 emits until 0 0.5
   values 90=0.5 91=0.5 92=0 93=0
 # group-on-destroy finish-time
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -7669,7 +7669,7 @@ finish =0 finished 0 stopped 0 active 5 ending 11 0.75 0.75 emits until 0 0.5
   particles 7: 1@1.25/2 all 5fc8052ee2873f16
 advance 4.25 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   event 2 42/1 at 1.5 seed 17581699084629553361 signal 0 parent 0
-  event 1 42/2 at 1.5 seed 2726973158 signal 0 parent 0
+  event 1 42/2 at 1.5 seed 1630818930 signal 0 parent 0
   event 4 42/2 at 1.5 seed 3494708955852438945 signal 2 parent 0
   event 2 42/2 at 1.5 seed 3494708955852438945 signal 0 parent 0
   values 90=1.5 91=1.5 92=1 93=1
@@ -7677,7 +7677,7 @@ advance 5.25 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   values 90=1.5 91=1.5 92=1 93=1
 # group-on-destroy finish-stop
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -7709,7 +7709,7 @@ advance 1 =7 finished 0 stopped 1 active 0 ending 11 0.25 0.125 emits until 0 0.
   values 90=0.75 91=0.75 92=0.25 93=0.125
 # group-on-destroy stop
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -7732,7 +7732,7 @@ advance 0.75 =7 finished 0 stopped 1 active 0 ending 00 0 0 emits until 0 0.5
   values 90=0.5 91=0.5 92=0 93=0
 # group-on-destroy force
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -7755,7 +7755,7 @@ advance 0.75 =7 finished 1 stopped 1 active 0 ending 00 0 0 emits until 0 0.5
   values
 # group-on-destroy force-instance
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -7782,7 +7782,7 @@ advance 2 =0 finished 0 stopped 0 active 8 ending 00 0 0 emits until 0 inf
   particles 8: 9@0/2 all 459b54ce277db3dd
 # group-on-destroy force-ending
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -7810,7 +7810,7 @@ advance 1.5 =7 finished 1 stopped 1 active 0 ending 11 0 0 emits until 0 0.5
 signal =7 finished 0 stopped 0 active 0 ending 00 0 0 emits until 0 inf
   values
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -7823,7 +7823,7 @@ advance 0.5 =0 finished 0 stopped 0 active 5 ending 00 0 0 emits until 0 inf
   values 1=2 90=0.5 91=0.5 92=0 93=0
   particles 3: 1@0.5/2 all 69ed8393d07c9afe
 signal =0 finished 0 stopped 0 active 6 ending 00 0 0 emits until 0 inf
-  event 1 42/2 at 0.5 seed 2726973158 signal 0 parent 0
+  event 1 42/2 at 0.5 seed 1630818930 signal 0 parent 0
   values 90=0.5 91=0.5 92=0 93=0
   particles 4: 1@0.5/2 all f6240f2d409603c8
   instance 42/1 emits until 0 2
@@ -7870,7 +7870,7 @@ advance 2 =0 finished 0 stopped 0 active 10 ending 00 0 0 emits until 0 inf
   values 1=2 90=2 91=1.5 92=0 93=0
   particles 8: 1@1.5/2 all 5635bd6abf9dc69e
 signal =0 finished 0 stopped 0 active 11 ending 00 0 0 emits until 0 inf
-  event 1 42/3 at 2 seed 4214134623 signal 0 parent 0
+  event 1 42/3 at 2 seed 948997067 signal 0 parent 0
   values 90=2 91=2 92=0 93=0
   particles 8: 9@0/2 all 459b54ce277db3dd
   instance 42/1 emits until 0 2
@@ -7907,7 +7907,7 @@ advance 3 =0 finished 0 stopped 0 active 11 ending 00 0 0 emits until 0 inf
   values 1=2 90=3 91=1 92=0 93=0
   particles 6: 1@1/2 all 7c56ded6460b549f
 advance 3.5 =0 finished 0 stopped 0 active 12 ending 00 0 0 emits until 0 inf
-  event 1 50/1 at 3.5 seed 3155464919 signal 0 parent 1
+  event 1 50/1 at 3.5 seed 2141883971 signal 0 parent 1
   event 4 50/1 at 3.5 seed 1214899217026818737 signal 2 parent 0
   values 90=3.5 91=3.5 92=0 93=0
   particles 8: 9@1.5/2 all 59ee7e2b52d9d526
@@ -7923,7 +7923,7 @@ advance 3.5 =0 finished 0 stopped 0 active 12 ending 00 0 0 emits until 0 inf
   values 1=1 90=3.5 91=0 92=0 93=0
   particles 1: 1@0/2 all 36debd8f116ebe77
 advance 4 =0 finished 0 stopped 0 active 13 ending 00 0 0 emits until 0 inf
-  event 1 50/2 at 4 seed 70369134 signal 0 parent 2
+  event 1 50/2 at 4 seed 3348079610 signal 0 parent 2
   event 4 50/2 at 4 seed 14011262630979944014 signal 2 parent 0
   values 90=4 91=4 92=0 93=0
   particles 8: 17@0/2 all b15418ed4dd8a4e5
@@ -7973,7 +7973,7 @@ advance 5 =0 finished 0 stopped 0 active 13 ending 00 0 0 emits until 0 inf
   values 1=1 90=5 91=1 92=0 93=0
   particles 2: 1@1/2 all 74493b6a1fb1d802
 advance 5.5 =0 finished 0 stopped 0 active 14 ending 00 0 0 emits until 0 inf
-  event 1 50/3 at 5.5 seed 931044650 signal 0 parent 3
+  event 1 50/3 at 5.5 seed 4106256830 signal 0 parent 3
   event 4 50/3 at 5.5 seed 10953014082101211500 signal 2 parent 0
   values 90=5.5 91=5.5 92=0 93=0
   particles 8: 17@1.5/2 all e7d68314d32691bc
@@ -8010,7 +8010,7 @@ advance 6 =0 finished 0 stopped 0 active 12 ending 00 0 0 emits until 0 inf
   values 1=1 90=6 91=0.5 92=0 93=0
   particles 2: 1@0.5/2 all 4603f0f6c0d72049
 signal =0 finished 0 stopped 0 active 13 ending 00 0 0 emits until 0 inf
-  event 1 42/4 at 6 seed 3151802983 signal 0 parent 0
+  event 1 42/4 at 6 seed 2019733235 signal 0 parent 0
   values 90=6 91=6 92=0 93=0
   particles 8: 25@0/2 all 79cc65a81e677d92
   instance 42/2 emits until 0 2.5
@@ -8028,7 +8028,7 @@ signal =0 finished 0 stopped 0 active 13 ending 00 0 0 emits until 0 inf
   particles 1: 1@0/2 all 36debd8f116ebe77
 # group-on-destroy signals-ending
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -8105,7 +8105,7 @@ end request =0 finished 0 stopped 0 active 5 ending 11 1.25 0.83333333333333337 
   particles 9: 1@1.75/2 all bef1eb63f36cabbd
 advance 2 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   event 2 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
-  event 1 42/2 at 2 seed 2726973158 signal 0 parent 0
+  event 1 42/2 at 2 seed 1630818930 signal 0 parent 0
   event 4 42/2 at 2 seed 3494708955852438945 signal 2 parent 0
   event 2 42/2 at 2 seed 3494708955852438945 signal 0 parent 0
   values 90=2 91=2 92=1.5 93=1
@@ -8115,7 +8115,7 @@ advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 90=2 91=2 92=1.5 93=1
 # group-on-destroy time-scale
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -8166,7 +8166,7 @@ scale =0 finished 0 stopped 0 active 5 ending 11 0.5 0.5 emits until 0 0.5
   particles 6: 1@1/2 all 7169277c739e7444
 advance 12 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   event 2 42/1 at 1.5 seed 17581699084629553361 signal 0 parent 0
-  event 1 42/2 at 1.5 seed 2726973158 signal 0 parent 0
+  event 1 42/2 at 1.5 seed 1630818930 signal 0 parent 0
   event 4 42/2 at 1.5 seed 3494708955852438945 signal 2 parent 0
   event 2 42/2 at 1.5 seed 3494708955852438945 signal 0 parent 0
   values 90=1.5 91=12 92=1 93=1
@@ -8180,7 +8180,7 @@ advance 14 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   values 90=1.5 91=12 92=1 93=1
 # group-on-destroy fixed step play
 advance 0.5 =0 finished 0 stopped 0 active 5 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.5 91=0.5 92=0 93=0
   particles 4: 1@0.5/2 all a9ecc403618bce51
   instance 42/1 emits until 0 2
@@ -8230,8 +8230,8 @@ advance 4 =0 finished 0 stopped 0 active 10 ending 00 0 0 emits until 0 inf
   particles 9: 2@1.8499999999999983/2 all deb3b7cbb2ec08a1
 # group-on-destroy fixed step long-frame
 advance 6 =0 finished 0 stopped 0 active 12 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
-  event 1 50/1 at 2 seed 3155464919 signal 0 parent 1
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
+  event 1 50/1 at 2 seed 2141883971 signal 0 parent 1
   event 4 50/1 at 2 seed 1214899217026818737 signal 2 parent 0
   event 3 50/1 at 6 seed 1214899217026818737 signal 0 parent 0
   event 2 50/1 at 6 seed 1214899217026818737 signal 0 parent 0
@@ -8244,7 +8244,7 @@ advance 7 =0 finished 0 stopped 0 active 13 ending 00 0 0 emits until 0 inf
   particles 13: 15@0.24999999999999997/2 all 783680065af45b10
 # group-on-destroy fixed step finish-time
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -8289,7 +8289,7 @@ finish =0 finished 0 stopped 0 active 4 ending 11 0.75 0.75 emits until 0 0.5
   particles 7: 1@1.2333333333333338/2 all df144df0b2268e3e
 advance 4.25 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   event 2 42/1 at 1.5 seed 17581699084629553361 signal 0 parent 0
-  event 1 42/2 at 1.5 seed 2726973158 signal 0 parent 0
+  event 1 42/2 at 1.5 seed 1630818930 signal 0 parent 0
   event 4 42/2 at 1.5 seed 3494708955852438945 signal 2 parent 0
   event 2 42/2 at 1.5 seed 3494708955852438945 signal 0 parent 0
   values 90=1.5 91=1.5 92=1 93=1
@@ -8297,7 +8297,7 @@ advance 5.25 =0 finished 1 stopped 0 active 0 ending 11 1 1 emits until 0 0.5
   values 90=1.5 91=1.5 92=1 93=1
 # group-on-destroy fixed step signals-ending
 advance 0.25 =0 finished 0 stopped 0 active 4 ending 00 0 0 emits until 0 inf
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   values 90=0.25 91=0.25 92=0 93=0
   particles 3: 1@0.25/2 all 5cf608bb10276294
   instance 42/1 emits until 0 2
@@ -8374,7 +8374,7 @@ end request =0 finished 0 stopped 0 active 4 ending 11 1.25 0.83333333333333337 
   particles 9: 1@1.7333333333333321/2 all cbf1a3711d6f446f
 advance 2 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   event 2 42/1 at 2 seed 17581699084629553361 signal 0 parent 0
-  event 1 42/2 at 2 seed 2726973158 signal 0 parent 0
+  event 1 42/2 at 2 seed 1630818930 signal 0 parent 0
   event 4 42/2 at 2 seed 3494708955852438945 signal 2 parent 0
   event 2 42/2 at 2 seed 3494708955852438945 signal 0 parent 0
   values 90=2 91=2 92=1.5 93=1
@@ -8384,7 +8384,7 @@ advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0.5
   values 90=2 91=2 92=1.5 93=1
 # effect-node-on-destroy play
 advance 0.5 =0 finished 0 stopped 0 active 1 ending 10 0.5 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   values 90=0.5 91=0.5 92=0.5 93=0
   instance 42/1 emits until 0 0.5
@@ -8406,7 +8406,7 @@ advance 2.5 =0 finished 0 stopped 0 active 1 ending 10 2.5 0 emits until 0 0
   instance 42/1 emits until 0 0.5
   values 1=2 90=2.5 91=2.5 92=2.5 93=0
 advance 3 =0 finished 0 stopped 0 active 2 ending 10 3 0 emits until 0 0
-  event 1 50/1 at 3 seed 3155464919 signal 0 parent 1
+  event 1 50/1 at 3 seed 2141883971 signal 0 parent 1
   event 4 50/1 at 3 seed 1214899217026818737 signal 2 parent 0
   values 90=3 91=3 92=3 93=0
   instance 42/1 emits until 0 0.5
@@ -8427,7 +8427,7 @@ advance 4 =0 finished 1 stopped 0 active 0 ending 10 4 0 emits until 0 0
   values 90=4 91=4 92=4 93=0
 # effect-node-on-destroy long-frame
 advance 6 =0 finished 0 stopped 0 active 1 ending 10 6 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   values 90=6 91=6 92=6 93=0
   instance 42/1 emits until 0 6
@@ -8438,7 +8438,7 @@ advance 7 =0 finished 0 stopped 0 active 1 ending 10 7 0 emits until 0 0
   values 1=2 90=7 91=7 92=7 93=0
 # effect-node-on-destroy finish
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
   instance 42/1 emits until 0 0.25
@@ -8460,7 +8460,7 @@ advance 1.5 =0 finished 0 stopped 0 active 1 ending 11 1.5 0 emits until 0 0
   instance 42/1 emits until 0 0.25
   values 1=2 90=1.5 91=1.5 92=1.5 93=0
 advance 2 =0 finished 0 stopped 0 active 2 ending 11 2 0 emits until 0 0
-  event 1 50/1 at 2 seed 3155464919 signal 0 parent 1
+  event 1 50/1 at 2 seed 2141883971 signal 0 parent 1
   event 4 50/1 at 2 seed 1214899217026818737 signal 2 parent 0
   values 90=2 91=2 92=2 93=0
   instance 42/1 emits until 0 0.25
@@ -8497,7 +8497,7 @@ advance 7 =0 finished 1 stopped 0 active 0 ending 11 3 0 emits until 0 0
   values 90=3 91=3 92=3 93=0
 # effect-node-on-destroy finish-now
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
   instance 42/1 emits until 0 0.25
@@ -8515,7 +8515,7 @@ advance 0.75 =0 finished 1 stopped 0 active 0 ending 11 0.5 1 emits until 0 0
   values 90=0.5 91=0.5 92=0.5 93=0
 # effect-node-on-destroy finish-time
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
   instance 42/1 emits until 0 0.25
@@ -8551,7 +8551,7 @@ advance 5.25 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0
   values 90=1.5 91=1.5 92=1.5 93=1
 # effect-node-on-destroy finish-stop
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
   instance 42/1 emits until 0 0.25
@@ -8575,7 +8575,7 @@ advance 1 =7 finished 0 stopped 1 active 0 ending 11 0.75 0.29999999999999999 em
   values 90=0.75 91=0.75 92=0.75 93=0.30000001192092896
 # effect-node-on-destroy stop
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
   instance 42/1 emits until 0 0.25
@@ -8595,7 +8595,7 @@ advance 0.75 =7 finished 0 stopped 1 active 0 ending 10 0.5 0 emits until 0 0
   values 90=0.5 91=0.5 92=0.5 93=0
 # effect-node-on-destroy force
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
   instance 42/1 emits until 0 0.25
@@ -8615,7 +8615,7 @@ advance 0.75 =7 finished 1 stopped 1 active 0 ending 10 0.5 0 emits until 0 0
   values
 # effect-node-on-destroy force-instance
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
   instance 42/1 emits until 0 0.25
@@ -8635,7 +8635,7 @@ advance 2 =0 finished 1 stopped 0 active 0 ending 10 1 0 emits until 0 0
   values 90=1 91=1 92=1 93=0
 # effect-node-on-destroy force-ending
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
   instance 42/1 emits until 0 0.25
@@ -8657,7 +8657,7 @@ advance 1.5 =7 finished 1 stopped 1 active 0 ending 11 0.5 0.20000000000000001 e
 signal =7 finished 0 stopped 0 active 0 ending 00 0 0 emits until 0 inf
   values
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
   instance 42/1 emits until 0 0.25
@@ -8696,7 +8696,7 @@ advance 2.5 =0 finished 0 stopped 0 active 1 ending 10 2.5 0 emits until 0 0
   instance 42/1 emits until 0 0.25
   values 1=2 90=2.5 91=2.5 92=2.5 93=0
 advance 3 =0 finished 0 stopped 0 active 2 ending 10 3 0 emits until 0 0
-  event 1 50/1 at 3 seed 3155464919 signal 0 parent 1
+  event 1 50/1 at 3 seed 2141883971 signal 0 parent 1
   event 4 50/1 at 3 seed 1214899217026818737 signal 2 parent 0
   values 90=3 91=3 92=3 93=0
   instance 42/1 emits until 0 0.25
@@ -8727,7 +8727,7 @@ signal =7 finished 1 stopped 0 active 0 ending 10 4 0 emits until 0 0
   values 90=4 91=4 92=4 93=0
 # effect-node-on-destroy signals-ending
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
   instance 42/1 emits until 0 0.25
@@ -8766,7 +8766,7 @@ advance 1.5 =0 finished 0 stopped 0 active 1 ending 11 1.5 0.75 emits until 0 0
   instance 42/1 emits until 0 0.25
   values 1=2 90=1.5 91=1.5 92=1.5 93=0.75
 advance 1.75 =0 finished 0 stopped 0 active 2 ending 11 1.75 0.875 emits until 0 0
-  event 1 50/1 at 1.75 seed 3155464919 signal 0 parent 1
+  event 1 50/1 at 1.75 seed 2141883971 signal 0 parent 1
   event 4 50/1 at 1.75 seed 1214899217026818737 signal 2 parent 0
   values 90=1.75 91=1.75 92=1.75 93=0.875
   instance 42/1 emits until 0 0.25
@@ -8796,7 +8796,7 @@ advance 2.25 =0 finished 1 stopped 0 active 0 ending 11 2 1 emits until 0 0
   values 90=2 91=2 92=2 93=1
 # effect-node-on-destroy time-scale
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
   instance 42/1 emits until 0 0.25
@@ -8842,7 +8842,7 @@ advance 14 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0
   values 90=1.5 91=12 92=1.5 93=1
 # effect-node-on-destroy fixed step play
 advance 0.5 =0 finished 0 stopped 0 active 1 ending 10 0.5 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   values 90=0.5 91=0.5 92=0.5 93=0
   instance 42/1 emits until 0 0.5
@@ -8877,7 +8877,7 @@ advance 4 =0 finished 0 stopped 0 active 1 ending 10 2.3666666666666667 0 emits 
   values 1=2 90=2.3666665554046631 91=2.3666665554046631 92=2.3666665554046631 93=0
 # effect-node-on-destroy fixed step long-frame
 advance 6 =0 finished 0 stopped 0 active 1 ending 10 6 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   values 90=6 91=6 92=6 93=0
   instance 42/1 emits until 0 6
@@ -8888,7 +8888,7 @@ advance 7 =0 finished 0 stopped 0 active 1 ending 10 6.2666666666666666 0 emits 
   values 1=2 90=6.2666668891906738 91=6.2666668891906738 92=6.2666668891906738 93=0
 # effect-node-on-destroy fixed step finish-time
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
   instance 42/1 emits until 0 0.25
@@ -8924,7 +8924,7 @@ advance 5.25 =0 finished 1 stopped 0 active 0 ending 11 1.5 1 emits until 0 0
   values 90=1.5 91=1.5 92=1.5 93=1
 # effect-node-on-destroy fixed step signals-ending
 advance 0.25 =0 finished 0 stopped 0 active 1 ending 10 0.25 0 emits until 0 0
-  event 1 42/1 at 0 seed 2497253115 signal 0 parent 0
+  event 1 42/1 at 0 seed 1466372719 signal 0 parent 0
   event 4 42/1 at 0 seed 17581699084629553361 signal 2 parent 0
   values 90=0.25 91=0.25 92=0.25 93=0
   instance 42/1 emits until 0 0.25
@@ -8963,7 +8963,7 @@ advance 1.5 =0 finished 0 stopped 0 active 1 ending 11 1.5 0.75 emits until 0 0
   instance 42/1 emits until 0 0.25
   values 1=2 90=1.5 91=1.5 92=1.5 93=0.75
 advance 1.75 =0 finished 0 stopped 0 active 2 ending 11 1.75 0.875 emits until 0 0
-  event 1 50/1 at 1.75 seed 3155464919 signal 0 parent 1
+  event 1 50/1 at 1.75 seed 2141883971 signal 0 parent 1
   event 4 50/1 at 1.75 seed 1214899217026818737 signal 2 parent 0
   values 90=1.75 91=1.75 92=1.75 93=0.875
   instance 42/1 emits until 0 0.25

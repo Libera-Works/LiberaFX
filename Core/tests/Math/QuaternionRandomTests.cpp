@@ -243,6 +243,23 @@ void runRandomTests()
            math::instanceSystemSeed(1, 0x12345678u) == 0x9c54a457u && math::instanceSystemSeed(7, 0) == 0x6fea3e40u &&
            math::particleSeed(math::instanceSystemSeed(1, 0), 1) == 10894262u &&
            math::instanceSeedOf(0x0000000100000002ull) == 3u);
+    // #416 seeds from names, plays and domains. These numbers are published: they never change.
+    LIBERAFX_CHECK(math::kLbInitialGameSeed == 0xe461574du && math::kLbPlaySeedStream == 0x69b015fbu &&
+           math::kLbSpawnDomain == 0x1cefa01au);
+    auto game = math::GameSeed{};
+    LIBERAFX_CHECK(game.next() == 0x916461b9u && game.next() == 0x10fe73acu && game.counter == 2);
+    game.start(5);
+    LIBERAFX_CHECK(game.next() == 0xe6b4526eu && game.next() == 0xb8b7745au && game.next() == 0xa7c8ec6fu);
+    // Truly random plays do not move the shared source, and repeat with the game seed when that is asked for.
+    game.trulyRandomStart = 9;
+    LIBERAFX_CHECK(math::kLbTrulyRandomStream == 0x1592058eu && game.nextTrulyRandom(false) == 0xbddbed7bu &&
+           game.nextTrulyRandom(true) == 0x1912aa83u && game.counter == 3);
+    // A state read in the middle goes on with the same seeds.
+    auto resumed = math::GameSeed{5, 1};
+    LIBERAFX_CHECK(resumed.next() == 0xb8b7745au);
+    LIBERAFX_CHECK(math::domainSeed(0, math::kLbSpawnDomain) == 0 && math::domainSeed(5, math::kLbSpawnDomain) == 0xfe3df490u);
+    LIBERAFX_CHECK(math::spawnedInstanceSeed(0x0000000100000002ull, 0) == 3u &&
+           math::spawnedInstanceSeed(0x0000000100000002ull, 5) == 0xfe3df493u);
     inputs = {12345, 0, 0, 0, 17, 0, 0, 0, -2, 10, 0.25, 0, 3, -10, 0.25, 0};
     LIBERAFX_CHECK(evaluate(0x23, inputs, outputs) == Result::Ok && outputs[0] >= -2 && outputs[0] <= 3 &&
            outputs[1] >= -10 && outputs[1] <= 10 && outputs[2] == 0.25);

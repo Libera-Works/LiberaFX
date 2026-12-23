@@ -136,7 +136,7 @@ auto SpawnableHost::Impl::readLife(double seconds, std::uint8_t width, double st
 
 // What the root's graph reads of the host: seed, quality and time. An instance gets the same from its pool.
 auto SpawnableHost::Impl::enterRoot(double at, double delta) -> Result {
-  rootInstance->setInstanceSeed(rootInstanceSeed()); // #213: Effect Graph and Emission Random nodes
+  rootInstance->setInstanceSeed(rootSeed); // #213: Effect Graph and Emission Random nodes
   const auto result = rootInstance->setHostQuality(quality);
   return result == Result::Ok
              ? rootInstance->setTimeContext(at, delta, realTimeAt(at), realTimeAt(at), realFrameDelta)
@@ -250,6 +250,15 @@ auto SpawnableHost::Impl::runInstanceSignal(TemplateState &state, InstanceInfo &
   return state.pool->runAfterEnd(instance.id, nodeId, timesOf(instance, at), options.instructionBudget);
 }
 
+void SpawnableHost::Impl::seedInstance(const TemplateState &state, InstanceInfo &instance, std::uint64_t spawnSeed) {
+  auto parentState = static_cast<TemplateState *>(nullptr);
+  auto parent = static_cast<InstanceInfo *>(nullptr);
+  const auto found = findScope(instance.ownerTag, parentState, parent);
+  const auto above = found && parent ? parent->seedBelow : rootSeed;
+  instance.seed = state.data->seed.value_or(math::spawnedInstanceSeed(spawnSeed, above));
+  instance.seedBelow = state.data->seed.value_or(above);
+}
+
 auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
                                            const GeneratorEvent &event,
                                            double at) -> Result {
@@ -270,6 +279,7 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
       return Result::InvalidHandle;
     }
     instance->realStart = realTimeAt(event.startTime);
+    seedInstance(state, *instance, event.seed); // before its first particle is born
     if (!state.data->cpuPrograms.empty()) {
         if (retainForPool)
         {
@@ -316,8 +326,7 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
         state.instances.pop_back();
         return result;
       }
-      // #213: this instance's seed, before its first particle is born.
-      instance->cpuParticles->setInstanceSeed(spawnInstanceSeed(event.seed));
+      instance->cpuParticles->setInstanceSeed(instance->seed);
     }
     if (!state.curveOverrides.views.empty()) {
       auto *views = &state.curveOverrides.views;
@@ -370,7 +379,7 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
         instance->fieldPlace = parent->fieldPlace;
       }
     }
-    result = state.pool->setInstanceSeed(event.instanceId, spawnInstanceSeed(event.seed)); // #213
+    result = state.pool->setInstanceSeed(event.instanceId, instance->seed); // #213
     if (result != Result::Ok) {
       return result;
     }
@@ -458,7 +467,7 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
     // #213: the published seed is the instance seed (32 bits), as this instance's CPU systems use it; the engine
     // gives it to the instance's GPU programs (EmitterSeed).
     return appendEvent(SpawnableHostEventKind::Spawn, event.containerId,
-                       event.instanceId, event.startTime, spawnInstanceSeed(event.seed), nullptr,
+                       event.instanceId, event.startTime, instance->seed, nullptr,
                        owner ? owner->id : 0);
   }
   if (event.kind == GeneratorEventKind::Destroy) {

@@ -64,7 +64,7 @@ internal static partial class PointSetCompilationTests
 
         void Same(string what, string kind, (string, string, object)[] values, string pick, Func<ulong, bool> asks, Action<ulong> send)
         {
-            var effect = Spawn(Source(graph, model, kind, values), stage => Pick(stage, pick, 1)) with { FixedSeed = 1 };
+            var effect = Spawn(Source(graph, model, kind, values), stage => Pick(stage, pick, 1)).Alike();
             var alone = Start(effect);
             var placed = Start(EffectNodePlayTests.Parent(new EffectNodeAssets.LoadedEffect(Path.GetFullPath("handed.lfxproj"), effect, "1", []), [[10, 0, -2]]));
             Require(alone.Count == 256 && alone.All(p => Math.Abs(p[1] - 5) < 1e-5), $"{what}: the particles start on what the engine sent.");

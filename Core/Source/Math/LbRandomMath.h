@@ -1,6 +1,7 @@
 #pragma once
 
 #include "LbMatrixMath.h"
+#include "liberafx/engine/Math/LbSeeds.h"
 #include <cstdint>
 
 namespace liberafx::math
@@ -10,7 +11,7 @@ namespace liberafx::math
 // Integer arithmetic only (unsigned 32-bit, wrapping); see docs/design/shared-random.md.
 //   word(seed, sample, stream) = mix(seed ^ mix(sample + 0x9e3779b9) ^ mix(stream + 0x85ebca6b))
 //   unit(seed, sample, stream) = (word >> 8) * 2^-24, in [0, 1), exact in binary32 and binary64
-auto randomWord(std::uint32_t seed, std::uint32_t sampleIndex, std::uint32_t stream = 0) noexcept -> std::uint32_t;
+// word: LbSeeds.h.
 auto randomUnit(std::uint32_t seed, std::uint32_t sampleIndex, std::uint32_t stream = 0) noexcept -> double;
 // A Random node's Node Seed (#213, 0..kLbNodeSeedMax) picks the node's own sequence: its draws use stream
 // nodeSeed × 65536 + lane (lane 0-2 for components, more for rejected integer draws), so Node Seed 0 is the plain rule
@@ -25,14 +26,21 @@ auto randomSphereDirection(std::uint32_t seed, std::uint32_t sampleIndex, std::u
 auto randomSpherePoint(std::uint32_t seed, std::uint32_t sampleIndex, std::uint32_t streamBase = 0) noexcept -> LbVector;
 
 // An instance's system Seed (#213): the authored system Seed (CPU Particle Seed, GPU program Seed) mixed with the
-// instance seed (the effect's Fixed Seed, else the game's seed for the root, else the spawn's), so instances vary and
+// instance seed (docs/design/game-seed.md), so instances vary and
 // the same instance seed repeats. The GPU mixes its EmitterSeed uniform the same way.
 inline constexpr std::uint32_t kLbInstanceSeedStream = 0x494e5354u;
 auto instanceSystemSeed(std::uint32_t systemSeed, std::uint32_t instanceSeed) noexcept -> std::uint32_t;
-// A spawned instance's seed from the generator pool's 64-bit spawn seed.
+// A spawned instance's own number from the generator pool's 64-bit spawn seed (its slot and container).
 constexpr auto instanceSeedOf(std::uint64_t spawnSeed) noexcept -> std::uint32_t
 {
     return static_cast<std::uint32_t>(spawnSeed) ^ static_cast<std::uint32_t>(spawnSeed >> 32);
+}
+
+// The seed of a spawned instance (#416): its own number, changed by the seed of the play it belongs to, so another play has
+// other children. With play seed 0 it is the own number.
+constexpr auto spawnedInstanceSeed(std::uint64_t spawnSeed, std::uint32_t seedOfPlay) noexcept -> std::uint32_t
+{
+    return instanceSeedOf(spawnSeed) ^ domainSeed(seedOfPlay, kLbSpawnDomain);
 }
 
 // A particle's Seed: 24 bits (exact in a binary32 register), from the system Seed and the particle's id, the 1-based

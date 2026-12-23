@@ -139,16 +139,23 @@
         </Border>
         <Border Classes="editor-card" IsVisible="{Binding ShowRootEffectSettings}">
             <StackPanel Spacing="6">
-                <TextBlock Classes="editor-heading" Text="{DynamicResource Text.FixedSeed.Title}" />
-                <CheckBox x:Name="RootFixedSeedBox" Content="{DynamicResource Text.FixedSeed.Enabled}"
-                          IsChecked="{Binding RootFixedSeedEnabled, Mode=TwoWay}" IsEnabled="{Binding CanEditRootWarmup}" />
-                <Grid ColumnDefinitions="*,120" ColumnSpacing="6">
-                    <TextBlock Text="{DynamicResource Text.FixedSeed.Value}" VerticalAlignment="Center" />
-                    <TextBox x:Name="RootFixedSeedValueBox" Grid.Column="1"
-                             Text="{Binding RootFixedSeedValue, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
-                             IsEnabled="{Binding CanEditRootFixedSeedValue}" />
+                <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Seed.Title}" />
+                <CheckBox x:Name="RootUseSeedBox" Content="{DynamicResource Text.Seed.Use}"
+                          IsChecked="{Binding RootUseSeed, Mode=TwoWay}" IsEnabled="{Binding CanEditRootWarmup}" />
+                <Grid ColumnDefinitions="*,120" ColumnSpacing="6" IsVisible="{Binding RootUseSeed}">
+                    <TextBlock Text="{DynamicResource Text.Seed.Number}" VerticalAlignment="Center" />
+                    <TextBox x:Name="RootSeedNumberBox" Grid.Column="1"
+                             Text="{Binding RootSeedNumber, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                             IsEnabled="{Binding CanEditRootWarmup}" />
                 </Grid>
-                <TextBlock Text="{DynamicResource Text.FixedSeed.Help}" TextWrapping="Wrap"
+                <Grid ColumnDefinitions="*,160" ColumnSpacing="6" IsVisible="{Binding RootSeedIsRandom}">
+                    <TextBlock Text="{DynamicResource Text.Seed.From}" VerticalAlignment="Center" />
+                    <ComboBox x:Name="RootSeedSourceBox" Grid.Column="1" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding RootSeedSourceOptions}"
+                              SelectedIndex="{Binding RootSeedSourceIndex, Mode=TwoWay}"
+                              IsEnabled="{Binding CanEditRootWarmup}" />
+                </Grid>
+                <TextBlock Text="{DynamicResource Text.Seed.Help}" TextWrapping="Wrap"
                            Foreground="{DynamicResource EffectMutedForegroundBrush}" />
             </StackPanel>
         </Border>

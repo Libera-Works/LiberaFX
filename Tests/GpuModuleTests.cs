@@ -103,15 +103,11 @@ internal static class GpuModuleTests
             RequireSharedLives(5, five.Lives);
             Require(!five.Lives.SequenceEqual(unset.Lives), "Another instance seed draws other values.");
             Require(five.Lives.SequenceEqual(again.Lives) && five.Positions.SequenceEqual(again.Positions), "The same instance seed repeats.");
-            // The effect's Fixed Seed wins over the game's.
-            var fixedSeed = Play(package with { FixedSeed = 9 }, 5);
-            Require(fixedSeed.Seed == 9, $"The Fixed Seed is the instance seed ({fixedSeed.Seed}).");
-            RequireSharedLives(9, fixedSeed.Lives);
-            Require(graph.FixedSeed is null && !GraphSnapshot.ContentEquals(graph, graph with { FixedSeed = 9 }) &&
-                SpawnableGroupPackage.Compile(graph with { FixedSeed = 9 }).FixedSeed == 9, "The Fixed Seed is off by default, document content, and compiled into the package.");
-            Require(SpawnableGroupPackageBinary.Deserialize(SpawnableGroupPackageBinary.Serialize(package with { FixedSeed = 9 })).FixedSeed == 9 &&
-                SpawnableGroupPackageBinary.Deserialize(SpawnableGroupPackageBinary.Serialize(package)).FixedSeed is null,
-                "The Fixed Seed round-trips through the package.");
+            // #416: the effect's own number until the game sets one.
+            var own = Play(package with { Seed = 9 }, null);
+            Require(own.Seed == 9, $"The effect's number is the instance seed ({own.Seed}).");
+            RequireSharedLives(9, own.Lives);
+            Require(Play(package with { Seed = 9 }, 5) is { Seed: 5 } set && set.Lives.SequenceEqual(five.Lives), "The placed effect's seed wins.");
             // The engine tests' effect has the Location modules too: each particle stands far enough from its place in the sample
             // and from the others that a wrong module fails their comparison.
             var located = ParticleSamples.GpuModulesForEngines();
@@ -129,7 +125,7 @@ internal static class GpuModuleTests
                 Require(red == value, $"The variable of the Effect Graph is {value} in step {frames}, not {red}.");
             }
             Console.WriteLine($"  Engine tests' effect with the Location modules: particles at least {apart:F3} m apart, {moved:F3} m from the sample's");
-            Console.WriteLine($"  GpuStandardModules: CPU row at 1 s, first {positions[0].X:F3}, {positions[0].Y:F3}; instance seeds 0, 5, Fixed 9 checked");
+            Console.WriteLine($"  GpuStandardModules: CPU row at 1 s, first {positions[0].X:F3}, {positions[0].Y:F3}; instance seeds 0, 5 and its own 9 checked");
         }
         finally { Marshal.FreeHGlobal(memory); }
         Console.WriteLine("PASS standard modules in GPU kernels (values, sample, CPU row)");

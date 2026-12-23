@@ -75,6 +75,12 @@
 				Gives an Input Property the value of the package again.
 			</description>
 		</method>
+		<method name="clear_seed">
+			<return type="void" />
+			<description>
+				Turns [member override_seed] off: from the next play the effect's own Use Seed counts again.
+			</description>
+		</method>
 		<method name="clear_texture_binding">
 			<return type="int" />
 			<param index="0" name="asset_identity" type="String" />
@@ -175,7 +181,7 @@
 		<method name="get_instance_seed" qualifiers="const">
 			<return type="int" />
 			<description>
-				The seed that this play uses: the Fixed Seed of the effect when it has one, otherwise [member seed].
+				The seed of this play, also of a Shared or Truly Random one: with it in [member seed] that play repeats.
 			</description>
 		</method>
 		<method name="get_instance_target" qualifiers="const">
@@ -521,6 +527,9 @@
 		<member name="mesh_bindings" type="Dictionary" setter="set_mesh_bindings" getter="get_mesh_bindings" default="{}">
 			The meshes for the identities that the package names, applied when the effect starts. They go before those of the package itself.
 		</member>
+		<member name="override_seed" type="bool" setter="set_override_seed" getter="get_override_seed" default="false">
+			This placed effect plays with [member seed], whatever Use Seed in the effect says. It then takes no seed from [LiberaFxRandom].
+		</member>
 		<member name="package" type="Resource" setter="set_package" getter="get_package">
 			The imported effect, a LiberaFxPackage. Another one plays from the next [method play] on.
 		</member>
@@ -537,7 +546,7 @@
 			A platform profile (.lfxprofile) with the limits of the effect.
 		</member>
 		<member name="seed" type="int" setter="set_seed" getter="get_seed" default="0">
-			The same seed plays the same random values. From the next play on.
+			The seed with [member override_seed], 0 to 4294967295: the same seed plays the same random values. Setting it turns [member override_seed] on.
 		</member>
 		<member name="skip_unseen_draws" type="bool" setter="set_skip_unseen_draws" getter="get_skip_unseen_draws" default="true">
 			Builds no render data for draws that no camera sees.

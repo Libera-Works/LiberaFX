@@ -310,8 +310,7 @@ auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
     }
     if (result == liberafx::Result::Ok) result = host->setCoordinateBasis(coordinates);
     if (result == liberafx::Result::Ok) result = host->setTimeScale(TimeScale);
-    // #213: the instance seed, before the first advance (Seed is clamped in the editor; Blueprints use SetSeed).
-    if (result == liberafx::Result::Ok) result = host->setSeed(static_cast<uint32>(FMath::Clamp<int64>(Seed, 0, 0xffffffffll)));
+    if (result == liberafx::Result::Ok && PlaySeed) result = host->setSeed(*PlaySeed); // #213: before the first advance
     if (result == liberafx::Result::Ok) result = ApplyInstanceOptions(*host); // #289
     if (result == liberafx::Result::Ok && bHasEffectOriginOverride)
     {

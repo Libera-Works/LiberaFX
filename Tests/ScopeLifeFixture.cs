@@ -55,7 +55,7 @@ internal static class ScopeLifeFixture
             .. heard.Select((name, index) => new GraphConnectionSnapshot(outer.Id, outputs[index].Id, "signal", OutPin(outer, name))),
             new(outer.Id, after.Id, "spawn", "destroy"), new(after.Id, afterGone.Id, "signal", OutPin(after, "afterGone")), new(played.Id, playedGone.Id, "signal", OutPin(played, "finished")),
             new(late.Id, lateGone.Id, "signal", OutPin(late, "lateGone"))
-        ]) { AutoDestroyWhenIdle = false, FixedSeed = 1 };
+        ]) { AutoDestroyWhenIdle = false }.Alike();
     }
 
     private static GraphNodeSnapshot Outer()
@@ -87,7 +87,7 @@ internal static class ScopeLifeFixture
     {
         var (destroy, finished) = (FinishFixtures.Node("OnDestroy"), FinishFixtures.Signal("finished"));
         var effect = new GraphSnapshot([FinishFixtures.Cpu(0.26, 0), destroy, finished], [new(destroy.Id, finished.Id, "signal", "then")])
-            { AutoDestroyWhenIdle = true, FixedSeed = 1 };
+            { AutoDestroyWhenIdle = true }.Alike();
         return EffectNodeAssets.CreateNode(new EffectNodeAssets.LoadedEffect("burst.lfxproj", effect, "1", []), null, null, 0, 0);
     }
 

@@ -36,7 +36,7 @@ public sealed partial class GraphWorkspaceViewModel
             LodLevels = _rootSnapshot.LodLevels,
             FixedStepRate = _rootSnapshot.FixedStepRate,
             FixedStepMaxSteps = _rootSnapshot.FixedStepMaxSteps,
-            FixedSeed = _rootSnapshot.FixedSeed,
+            Seed = _rootSnapshot.Seed,
             GameTags = _rootSnapshot.GameTags,
             CurveLut = _rootSnapshot.CurveLut,
             PreviewRange = _rootSnapshot.PreviewRange,
@@ -381,7 +381,7 @@ public sealed partial class GraphWorkspaceViewModel
         OnPropertyChanged(nameof(WarmupFps));
         OnPropertyChanged(nameof(FixedStepRate));
         OnPropertyChanged(nameof(FixedStepMaxSteps));
-        OnPropertyChanged(nameof(FixedSeed));
+        OnPropertyChanged(nameof(Seed));
         OnPropertyChanged(nameof(GameTags));
         OnPropertyChanged(nameof(PreviewRange));
         OnPropertyChanged(nameof(PreviewMotion));
@@ -420,7 +420,7 @@ public sealed partial class GraphWorkspaceViewModel
         OnPropertyChanged(nameof(WarmupFps));
         OnPropertyChanged(nameof(FixedStepRate));
         OnPropertyChanged(nameof(FixedStepMaxSteps));
-        OnPropertyChanged(nameof(FixedSeed));
+        OnPropertyChanged(nameof(Seed));
         OnPropertyChanged(nameof(GameTags));
         OnPropertyChanged(nameof(PreviewRange));
         OnPropertyChanged(nameof(PreviewMotion));

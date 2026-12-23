@@ -255,8 +255,12 @@ public:
     bool get_render_interpolation() const { return renderInterpolation_; }
     // #250: the fraction between the last two steps this frame draws: 0 to < 1 while it interpolates, else 1.
     double get_render_blend() const;
-    // #213: this placed effect's instance seed (the same seed plays the same random values, CPU and GPU alike); the
-    // effect's Fixed Seed, when it has one, wins (get_instance_seed). Set it before play: born particles keep theirs.
+    // #416 (docs/design/game-seed.md): with override_seed this placed effect plays with its seed, whatever Use Seed in the effect
+    // says, and takes none from LiberaFxRandom; set_seed turns it on. Set it before play: born particles keep theirs.
+    void set_override_seed(bool on);
+    bool get_override_seed() const { return overrideSeed_; }
+    void clear_seed() { set_override_seed(false); }
+    // The seed of the play, also of a Shared or Truly Random one.
     int set_seed(std::int64_t seed);
     std::int64_t get_seed() const { return seed_; }
     std::int64_t get_instance_seed() const;
@@ -593,6 +597,7 @@ public:
 
 protected:
     static void _bind_methods();
+    void _validate_property(godot::PropertyInfo& property) const;
     void _notification(int what);
 
 private:
@@ -730,6 +735,11 @@ private:
     double timeScale_ = 1;
     bool renderInterpolation_ = liberafx::kLbRenderInterpolationDefault; // #250
     std::uint32_t seed_ = 0;
+    bool overrideSeed_ = false;
+    // Decided by the play() that starts the effect and kept while it loads; empty: the effect's own number.
+    void chooseSeed(const PackedByteArray& packageBytes, bool inGame);
+    int startBytes(const PackedByteArray& packageBytes);
+    std::optional<std::uint32_t> playSeed_;
     bool paused_ = false;
     State state_ = STATE_IDLE; // without a playback: Idle, Loading, Finished or Failed
     host::PlaybackHost finishedHost_; // Finished: the last values, statistics and particle events stay readable

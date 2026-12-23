@@ -383,10 +383,10 @@ auto SpawnableHost::valuedSignalFiringsPerFrame() const noexcept -> std::uint32_
 auto SpawnableHost::setSeed(std::uint32_t seed) -> Result {
   if (impl_->operationActive) return Result::Busy;
   impl_->rootSeed = seed;
-  if (impl_->cpuParticles) impl_->cpuParticles->setInstanceSeed(impl_->rootInstanceSeed());
+  if (impl_->cpuParticles) impl_->cpuParticles->setInstanceSeed(seed);
   return Result::Ok;
 }
-auto SpawnableHost::instanceSeed() const noexcept -> std::uint32_t { return impl_->rootInstanceSeed(); }
+auto SpawnableHost::instanceSeed() const noexcept -> std::uint32_t { return impl_->rootSeed; }
 auto SpawnableHost::timeSnapshot() const noexcept -> EffectTimeSnapshot {
   // #147: a fixed-step effect reports the engine's time and delta as real time (what the next advance continues
   // from); effect time and delta are the simulation's.

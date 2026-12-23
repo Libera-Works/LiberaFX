@@ -174,7 +174,7 @@
   "Messages.History.ConfigureGroupParameter": "Configure group parameter",
   "Messages.History.AutoDestroyWhenIdle": "Change idle-end behavior",
   "Messages.History.FixedStep": "Change fixed step",
-  "Messages.History.FixedSeed": "Change fixed seed",
+  "Messages.History.Seed": "Change seed",
   "Messages.History.GameTags": "Change game tags",
   "Messages.History.CurveLut": "Change F-Curve table settings",
   "Messages.History.PreviewRange": "Change preview time range",

@@ -44,6 +44,9 @@ public sealed record SpawnableTemplate(Guid ContainerId, Guid SignalTypeId, byte
     // #180: an Effect node's template ends naturally once idle, like an effect root with End automatically when idle.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool EndWhenIdle { get; init; }
+    /// <summary>#416: every instance has this seed (header flag 32); null: each its own.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public uint? Seed { get; init; }
     // #369: how long an Effect node's GPU particles can outlive emission (header flag 2048); null: it has none, or this
     // is an ordinary Spawnable Group, whose Destroy (natural) does not wait for them.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -113,10 +116,15 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int FixedStepRate { get; init; }
     public int FixedStepMaxSteps { get; init; } = FixedStepSettings.DefaultMaxSteps;
-    // #213: the effect's Fixed Seed (header flag 32): every instance uses it as its instance seed; null = each
-    // instance its own (the game's seed for the root, the spawn's for spawned effects).
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public uint? FixedSeed { get; init; }
+    // #416 (docs/design/game-seed.md): the effect's own seed (header flag 32), and where an engine takes another one from at
+    // the start of a play (header flags 32768 and 65536).
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public uint Seed { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public SeedSource SeedSource { get; init; }
+    /// <summary>Something in the effect asks the game's shared source: a play takes one seed from it (header flag 131072).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool TakesSharedSeed { get; init; }
     // #251: the static cost weight (header flag 128, thread-provider.md §6b): orders the effect on its first frames
     // in a parallel effect world, before measured time exists. 0 = none (not written).
     public ulong CostWeight { get; init; }
@@ -186,7 +194,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         graph = PreviewMotionGraph.Strip(graph); // #187: it moves the preview and is no part of the effect
         // #147: root-only; read before the lowering passes rebuild the root snapshot.
         var fixedStep = (Rate: graph.FixedStepRate, MaxSteps: graph.FixedStepMaxSteps);
-        var fixedSeed = graph.FixedSeed; // #213: root-only, as the fixed step
+        var seed = graph.Seed ?? SeedSetting.Default; // #416, read here as the fixed step
+        var groupSeeds = new Dictionary<Guid, uint>();
         // #127: each scope's Render View, read from the authored document (the lowerings below rebuild scopes).
         var renderViews = RenderViews.Collect(graph);
         // #180: Effect node templates that end when idle, read from the authored document for the same reason.
@@ -199,6 +208,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             {
                 if (node.ChildGraph is not { } inner) continue;
                 if (node.Kind == GraphNodeKind.SpawnableGroup && inner.EndWhenIdle) endWhenIdle.Add(node.Id);
+                if (node.Kind == GraphNodeKind.SpawnableGroup && inner.Seed is { } typed)
+                    groupSeeds[node.Id] = typed.Source == SeedSource.Fixed ? typed.Number
+                        : throw new InvalidDataException($"The seed of '{node.Name}' can only be a number.");
                 if (node.Kind == GraphNodeKind.SpawnableGroup && (inner.ResourceIdentities?.Uses.Count > 0 || inner.ResourceIdentities?.ParameterUses.Count > 0)) ownBodies.Add(node.Id);
                 CollectEndWhenIdle(inner);
             }
@@ -518,6 +530,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                     WarmupTime = child.WarmupTime,
                     WarmupFps = child.WarmupFps,
                     EndWhenIdle = endWhenIdle.Contains(node.Id),
+                    Seed = groupSeeds.TryGetValue(node.Id, out var groupSeed) ? groupSeed : null,
                     OwnFields = OwnFields(node.Id),
                     FieldsAtMatrix = OwnFields(node.Id) && fieldsAtMatrix[node.Id]
                 });
@@ -559,7 +572,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             AutoDestroyWhenIdle = graph.AutoDestroyWhenIdle,
             WarmupTime = graph.WarmupTime,
             WarmupFps = graph.WarmupFps,
-            FixedSeed = fixedSeed,
+            Seed = seed.Source == SeedSource.Fixed ? seed.Number : 0,
+            SeedSource = seed.Source,
+            TakesSharedSeed = seed.Source == SeedSource.Shared,
             FixedStepRate = fixedStep.Rate,
             FixedStepMaxSteps = fixedStep.MaxSteps,
             OnStartNodeId = starts.SingleOrDefault()?.Id,

@@ -109,6 +109,21 @@ namespace LiberaFx.Unity
 #endif
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_package_read_info")]
         private static extern unsafe NativeResult ReadInfo(byte* bytes, ulong count, NativePackageInfo* info);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_package_seed_source")]
+        private static extern unsafe NativeResult ReadSeedSource(byte* bytes, ulong count, uint* source, byte* takesShared);
+        internal const uint SeedShared = 1, SeedTrulyRandom = 2; // LIBERA_SEED_*
+
+        /// <summary>#416: where the seed of a play comes from when the placed effect sets none; false when it is no package.</summary>
+        internal static unsafe bool ReadSeedSource(byte[] bytes, out uint source, out bool takesShared)
+        {
+            uint from = 0;
+            byte takes = 0;
+            NativeResult result;
+            fixed (byte* data = bytes) result = ReadSeedSource(data, (ulong)bytes.Length, &from, &takes);
+            source = from;
+            takesShared = takes != 0;
+            return result == NativeResult.Ok;
+        }
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_package_read_dependency")]
         private static extern unsafe NativeResult ReadDependency(byte* bytes, ulong count, uint index, NativePackageDependency* dependency);
 

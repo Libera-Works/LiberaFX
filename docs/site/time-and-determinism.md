@@ -44,7 +44,7 @@ pose.
 | **Replay reproduces a frame** (promised) | Starting again from zero and repeating the same steps reproduces any frame exactly. A seek in the editor works this way. |
 | **Worker threads do not change results** (promised) | Running effects on multiple worker threads gives the same results as running them one by one. |
 | **Effect time does not rewind on a loop** (promised) | When the editor timeline loops, only the displayed time goes back; the effect keeps running. See [Timeline and transport](editor-reference.md#timeline-and-transport). |
-| **Instance seeds are stable** (promised) | Each instance has a seed: a spawned instance gets a stable one, a placed effect takes the game's (default 0). The same seed gives the same random values, so a replay spawns the same effects, and instances with other seeds vary. An effect's **Fixed Seed** makes every instance use one seed. See [GPU random numbers](gpu-particles.md#random). |
+| **Instance seeds are stable** (promised) | Each instance has a seed: a play gets one from [Use Seed](#seeds), and what it spawns gets others made from it. The same seed gives the same random values, so a replay spawns the same effects, and instances with other seeds vary. See [GPU random numbers](gpu-particles.md#random). |
 | **Time does not drift** (promised) | Time is counted in exact ticks. A Delay, a timeline key or a Life Time that is a whole number of frames ends on that frame after any length of play, and ages and phase times stay exact. See [Long play](large-worlds.md#long-play). |
 | **Position does not change the result** (promised) | An effect far from the world origin gives the same CPU results as at the origin. See [Large worlds](large-worlds.md). |
 
@@ -116,6 +116,46 @@ with the MCP tool `libera_fixed_step`.
 * Real Time nodes read the simulation's clock, which runs behind the engine's
   clock by the time not yet stepped and by any dropped time.
 
+## Looks that repeat, looks that vary {#seeds}
+
+All random numbers of a play come from one number, its **seed**. The effect says where the seed comes from. Click the empty space of the Effect Graph and look for **Random numbers** in the Inspector (MCP: `libera_seed`):
+
+| Setting | Each play | Use it for |
+|---|---|---|
+| **Use Seed** on (the default), **Seed** 0 | looks the same; another number gives another look | cutscenes, effects you tune by eye |
+| **Use Seed** off, **Random from**: **Shared (game)** | takes the next seed of the running game | explosions and hits that should vary, and still repeat in a replay |
+| **Use Seed** off, **Random from**: **Truly Random** | gets a seed that nobody can predict | menus, decoration |
+
+Spawnable Groups and effects inside the effect get seeds of their own, made from the seed of the play. So ten sparks from one group differ, and all ten repeat with the play.
+
+A placed effect can decide for itself: turn on **Override Seed** and type a **Seed**. It wins over the setting of the effect. A cutscene can place one effect three times with the seeds 1, 2 and 3.
+
+| | Unreal | Unity | Godot |
+|---|---|---|---|
+| Set a seed (turns **Override Seed** on) | `SetSeed(7)` | `Seed = 7` | `seed = 7` |
+| Back to the effect's own setting | `ClearSeed()` | `ClearSeed()` | `clear_seed()` |
+| The seed of the play | `GetInstanceSeed()` | `InstanceSeed` | `get_instance_seed()` |
+
+You like one look of a **Shared** or **Truly Random** effect? Read the seed of that play and set it as the override: the look comes back.
+
+### The seeds of the game {#game-seed}
+
+The running game has one shared source. Each **Shared** effect takes the next seed from it at the Play call that starts it. No other effect takes one. So with the same game seed, fire, ice, lightning always look the same; lightning, ice, fire looks different, and repeats too.
+
+| | Unreal | Unity | Godot |
+|---|---|---|---|
+| Object | `ULiberaRandom` (**Libera Random**) | `LiberaFxRandom` | `LiberaFxRandom` |
+| Start from a seed | `SetGameSeed(5)` | `SetGameSeed(5)` | `set_game_seed(5)` |
+| Read and set the state | `GetState()`, `SetState(...)` | `State` | `get_state()`, `set_state(...)` |
+| **Truly Random** repeats too | `SetRepeatEverything(true)` | `RepeatEverything = true` | `repeat_everything = true` |
+
+* **You set no seed**: the game always starts from the same one. Two starts of the game that play the same effects in the same order look the same. If you want each start to differ, set a seed of your own at the start, and write it to your log: with it the same run comes back.
+* **A replay** stores the game seed at its start. If it starts in the middle, it stores the state. The state also belongs in a save game that should go on with the same looks.
+* **To reproduce a bug**, also turn on Repeat Everything. **Truly Random** effects then come from the game seed too. They never move the shared source.
+* What counts is the order of the Play calls, not how long an effect loads. Play on an effect that already plays takes no seed; Restart takes the next one.
+* **Play On Start and Shared**: when a level starts, the engine decides which effect plays first. Godot goes through the scene tree in order. Unity and Unreal promise no order. For a repeatable start, play **Shared** effects from your own code, or give the placed ones an **Override Seed**.
+* Previews in the editor never take a seed from the game. A **Shared** effect uses 0 there, so you can compare your edits.
+
 ## What is not promised
 
 * **Different steps give different results.** 60 frames of 1/60 s and
@@ -142,4 +182,5 @@ with the MCP tool `libera_fixed_step`.
   and the same inputs; a fixed frame rate makes this easy. An effect that must
   look the same on machines with different frame rates can use a
   [fixed step](#fixed-step) instead.
+* Set the [seed of the game](#game-seed) before the first effect plays.
 * To restart an effect, play it again; do not move time backwards.

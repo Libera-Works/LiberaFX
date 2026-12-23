@@ -37,7 +37,7 @@ internal static partial class WorldFieldTests
                 new(self.Id, move.Id, "position", "position"), new(velocity.Id, move.Id, "velocity"), new(self.Id, move.Id, "delta", "stepDelta"),
                 new(move.Id, output.Id, "position", "position"), new(move.Id, output.Id, "velocity", "velocity")]);
         });
-        var effect = OwnerPlaced(Staying(WithField(gpu with { Nodes = [.. gpu.Nodes, mote] }, crowd))) with { FixedSeed = 1 };
+        var effect = OwnerPlaced(Staying(WithField(gpu with { Nodes = [.. gpu.Nodes, mote] }, crowd))).Alike();
         var near = WithFlag(Field("WorldFieldCollectParticles", "Ki", ["Placed"], ("radius", 4.5d)), excludeSelf: true);
         var crystal = Staying(Crystal()).Nodes.Single(node => node.Name == "Crystal");
         var parent = WithField(EffectNodePlayTests.Parent(Asset(effect), [[2, 0, 0]]), near);
@@ -45,10 +45,10 @@ internal static partial class WorldFieldTests
         // must take both without an error: it hands over no source of an instance that has ended.
         var delay = Node("Delay", Parameter("seconds", "float", .02));
         var over = WithField(GpuKi("0.001"), crowd);
-        var flashes = new[] { .001, .03 }.Select((life, index) => EffectNodePlayTests.Parent(Asset(OwnerPlaced(over with
+        var flashes = new[] { .001, .03 }.Select((life, index) => EffectNodePlayTests.Parent(Asset((OwnerPlaced(over with
         {
             Nodes = [.. over.Nodes, Node("LifeTime", Parameter("seconds", "float", life))]
-        }) with { FixedSeed = 1 }), [[0, 1000 + index * 100, 0]])).ToArray();
+        })).Alike()), [[0, 1000 + index * 100, 0]])).ToArray();
         var both = Node("Sequence", Parameter("outputs", "int", 2));
         var nodes = new List<GraphNodeSnapshot>([.. parent.Nodes, crystal, delay, both]);
         var edges = new List<GraphConnectionSnapshot>([.. parent.Connections, new(delay.Id, both.Id, "signal", "then"),
@@ -116,7 +116,7 @@ internal static partial class WorldFieldTests
         // A Particle Field: the grid goes to the row of its own effect, whose box stands where that effect started.
         var gather = Kind(WorldFieldTable.GatherKind, "Crowd", ("system", "Dust"), ("channel", 0d), ("extent", new[] { 4d, 4, 4 }), ("cell", 1d), ("fullDensity", 1d));
         var crowd = Reader("Leaf", Fields([gather]), "Crowd", ("influence", null), ("count", null), ("force", "x"), ("force", "y"));
-        crowd = OwnerPlaced(crowd with { Nodes = [.. crowd.Nodes, GpuSparks("Dust")] }) with { FixedSeed = 1 };
+        crowd = OwnerPlaced(crowd with { Nodes = [.. crowd.Nodes, GpuSparks("Dust")] }).Alike();
         var copies = SpawnableGroupPackage.Compile(EffectNodePlayTests.Parent(Asset(crowd), [here, there]));
         Require(copies.Templates.All(template => template.OwnFields), "An effect with a Particle Field over GPU particles has Fields of its own.");
         var read = Values(EffectNodePlayTests.Parent(Asset(crowd), [here, there]), "Leaf", first: session =>
@@ -161,7 +161,7 @@ internal static partial class WorldFieldTests
         {
             var graph = Reader("Leaf", WithField(WithField(new GraphSnapshot([], []), WithFlag(Field(kind, "All", ["Placed.Spark"], numbers), false)),
                 WithFlag(Field(kind, "Others", ["Placed.Spark"], numbers), true)), "All", ("count", null), ("inside", null), ("distance", null), ("influence", null));
-            return OwnerPlaced(Reader("Air", graph, "Others", ("count", null), ("inside", null), ("distance", null), ("influence", null))) with { FixedSeed = 1 };
+            return OwnerPlaced(Reader("Air", graph, "Others", ("count", null), ("inside", null), ("distance", null), ("influence", null))).Alike();
         }
 
         List<(double Leaf, double Air)> Play(GraphSnapshot graph, double[]? owner, Action<EditorNativeHostSession> first, int? end = null)

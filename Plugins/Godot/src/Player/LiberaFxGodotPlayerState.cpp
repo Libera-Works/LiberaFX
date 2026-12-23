@@ -7,6 +7,8 @@
 #include "../Host/LiberaFxGodotGraphics.h"
 #include "../Renderer/Sprite/LiberaFxGodotCpuSpriteBatches.h"
 #include "LiberaFxGodotAssetOverride.h"
+#include "LiberaFxGodotRandom.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/resource.hpp>
 #include <mutex>
@@ -113,6 +115,7 @@ int LiberaFxEffect::play()
     if (!is_inside_tree()) return code(Result::InvalidArgument);
     set_paused(false);
     if (playback_ || state_ == STATE_LOADING) return code(Result::Ok);
+    if (package_.is_valid()) chooseSeed(package_->get("package_bytes"), true);
     return startPackage();
 }
 
@@ -180,6 +183,31 @@ void LiberaFxEffect::release(State state)
 int LiberaFxEffect::play_package(const PackedByteArray& packageBytes)
 {
     if (wrongThread("_play_package")) return code(Result::Busy);
+    chooseSeed(packageBytes, false);
+    return startBytes(packageBytes);
+}
+
+// #416 (docs/design/game-seed.md §4): the order of the play() calls decides who gets which seed, not how long each one loads.
+void LiberaFxEffect::chooseSeed(const PackedByteArray& packageBytes, bool inGame)
+{
+    playSeed_.reset();
+    if (overrideSeed_) {
+        playSeed_ = seed_;
+        return;
+    }
+    const auto played = playedPackage(packageBytes);
+    auto setting = PackageSeedSource{};
+    auto* random = LiberaFxRandom::get_singleton();
+    if (!random || !readPackageSeedSource(played.bytes, played.count, setting)) return; // startPlayback says why
+    if (setting.takesShared) {
+        const auto shared = inGame && !godot::Engine::get_singleton()->is_editor_hint() ? random->nextShared() : 0u;
+        if (setting.source == SeedSource::Shared) playSeed_ = shared;
+    }
+    if (setting.source == SeedSource::TrulyRandom) playSeed_ = random->nextTrulyRandom();
+}
+
+int LiberaFxEffect::startBytes(const PackedByteArray& packageBytes)
+{
     const auto result = startPlayback(packageBytes);
     if (result != code(Result::Ok) && !playback_) release(STATE_FAILED);
     return result;
@@ -204,7 +232,7 @@ int LiberaFxEffect::startPackage()
         return code(Result::Ok);
     }
     bindPackageResources();
-    const auto result = play_package(bytes);
+    const auto result = startBytes(bytes);
     if (result != code(Result::Ok)) return failPlay(static_cast<Result>(result));
     if (paused) set_paused(true); // paused while it was loading
     return result;

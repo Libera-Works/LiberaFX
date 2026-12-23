@@ -201,6 +201,8 @@ Result SpawnableHost::resetForPoolReuse() noexcept
     if (numericBytes) std::memset(host.rootWork.data,0,numericBytes);
     status=host.rootInstance->enableForceRequests();
     if (status==Result::Ok && host.cpuParticles) status=host.cpuParticles->resetForPoolReuse();
+    host.rootSeed=host.packageData.seed; // #416: the last user's seed does not stay
+    if (host.cpuParticles) host.cpuParticles->setInstanceSeed(host.rootSeed);
     if (status==Result::Ok && host.gameIo) status=host.gameIo->resetBindings();
     if (status!=Result::Ok) { host.failure=status; return status; }
     host.lifecycle.emplace(*host.rootInstance,host.gameIo.get(),host.lifecycleStorage);
