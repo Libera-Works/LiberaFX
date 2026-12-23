@@ -41,6 +41,11 @@ func run() -> void:
 	for cell in covered:
 		if not check(covered[cell] > 0.04, "%s is drawn (%.3f of its cell)" % [cell, covered[cell]]):
 			return
+	for place in ["left", "right"]: # #378: ribbons of the same Size are equally wide; the GPU one was twice as wide
+		var gpu: float = covered[place + " GPU ribbon"]
+		var cpu: float = covered[place + " CPU ribbon"]
+		if not check(absf(gpu - cpu) < 0.03, "The %s GPU ribbon is as wide as the CPU ribbon (%.3f, %.3f)" % [place, gpu, cpu]):
+			return
 	player.stop() # with both instances running
 	var empty := cells(await picture(viewport, "stopped"), camera)
 	for cell in empty:

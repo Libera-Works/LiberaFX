@@ -116,6 +116,10 @@ namespace LiberaFx.Unity.Editor
                 }
                 if (phase == 0)
                 {
+                    // #378: ribbons of the same Size are equally wide; the GPU one was twice as wide.
+                    foreach (var place in new[] { "left", "right" })
+                        Require(Math.Abs(cells[place + " GPU ribbon"] - cells[place + " CPU ribbon"]) < .03f,
+                            $"The {place} GPU ribbon is as wide as the CPU ribbon ({cells[place + " GPU ribbon"]:F3}, {cells[place + " CPU ribbon"]:F3}).");
                     first = cells;
                     Require(effect.Stop() == NativeResult.Ok, "Stop with both instances running: " + effect.LastError);
                     phaseFrame = Time.frameCount;

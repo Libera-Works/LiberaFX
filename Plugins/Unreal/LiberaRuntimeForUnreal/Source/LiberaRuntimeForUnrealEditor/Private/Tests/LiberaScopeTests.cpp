@@ -268,6 +268,12 @@ bool FLiberaScopeDrawsTest::RunTest(const FString&)
     if (!play() || !cells(TEXT("scope-draws"), first)) return false;
     for (const auto& cell : first)
         TestTrue(*FString::Printf(TEXT("%s is drawn (%.3f of its cell)"), *cell.Key, cell.Value), cell.Value > .04);
+    // #378: ribbons of the same Size are equally wide; the GPU one was twice as wide.
+    for (const auto* place : {TEXT("left"), TEXT("right")})
+    {
+        const auto gpu = first[FString(place) + TEXT(" GPU ribbon")], cpu = first[FString(place) + TEXT(" CPU ribbon")];
+        TestTrue(*FString::Printf(TEXT("The %s GPU ribbon is as wide as the CPU ribbon (%.3f, %.3f)"), place, gpu, cpu), FMath::Abs(gpu - cpu) < .03);
+    }
     effect->Stop(); // with both instances running
     LiberaTestFrame::End();
     if (!cells(TEXT("stopped"), stopped)) return false;
