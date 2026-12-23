@@ -62,6 +62,14 @@ Select the card and pick a name under **Topology** in the Inspector, or add a Di
 
 Each point's width and color come from the topology (for particles, from their size and color); **Width multiplier** and **Tint** multiply them.
 
+## Tight bends {#tight-bends}
+
+Where a line turns more tightly than half the ribbon's width, the inner edge has no room. The ribbon becomes narrower on that side, so that its pieces do not lie on each other; the outer edge keeps its distance. A picture on the ribbon is cut at the inner edge, not squeezed. Straight and gently bent ribbons keep their full width.
+
+* **A sharp corner between a few far points** can still fold, because only the points next to each other are compared. Give the line more points in the bend: put [Interpolate](particle-topology.md#interpolate) into the topology, or make the ribbon narrower.
+* **At the open end of a line**, for example the head of a trail in a tight turn, the last piece can keep a small fold.
+* **A ribbon nearly as wide as the way from one sharp bend to the next** can show small nicks in its outline there. Make it narrower.
+
 <a id="loop"></a>
 ## Close a ring (Loop)
 
