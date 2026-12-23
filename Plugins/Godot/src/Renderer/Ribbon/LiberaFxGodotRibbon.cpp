@@ -420,6 +420,12 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
         if (const auto id = lod_views::variantCamera(static_cast<std::uint64_t>(instance_.get().get_id())))
             if (auto* own = godot::Object::cast_to<godot::Camera3D>(godot::ObjectDB::get_instance(id))) camera = own;
     }
+    // #422: a ribbon that faces the camera builds no strip while there is none. Its Trail history and topology go on.
+    if (definition_.options.facing == 1 && !camera)
+    {
+        buildsMesh_ = false;
+        geometry_.setBuildMesh(false);
+    }
     auto ribbonView = ribbon_adapter::Camera{};
     if (!ribbonCamera(host, scopeTransform, camera, ribbonView, error)) return false;
     const auto read = [&host, container, instance](const ribbon_adapter::Id& source,

@@ -24,8 +24,59 @@
 // CPU particles appear within the first second, and a looping effect (byte 28 = 0: no auto-end when idle) has not
 // finished after it. Nothing is bound to "builtin:ribbon": ribbons (Trail, Beam) draw with the plugin's shipped
 // M_LiberaRibbon (#211), as in Unity and Godot. Fixtures: `LiberaFx.Tests --particle-sample-fixtures <dir>`.
+// #422: the Trail then starts without a camera: its sprites and its time run, and the ribbon, which faces the camera, is
+// drawn as soon as there is one.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaReferenceEffectsTest, "Libera.Runtime.ReferenceEffects",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+namespace LiberaReferenceEffectsTests
+{
+void PlayTrailWithoutCamera(FAutomationTestBase& test, UWorld& world, const FString& path)
+{
+    TArray<uint8> bytes;
+    auto* package = NewObject<ULiberaSpawnableAsset>();
+    if (!test.TestTrue(TEXT("Read the Trail"), FFileHelper::LoadFileToArray(bytes, *path)) ||
+        !test.TestEqual(TEXT("Accept the Trail"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok))
+        return;
+    auto* actor = world.SpawnActor<AActor>();
+    auto* root = NewObject<USceneComponent>(actor);
+    actor->SetRootComponent(root);
+    root->RegisterComponent();
+    auto* camera = NewObject<UCameraComponent>(actor);
+    camera->RegisterComponent();
+    camera->SetWorldLocation(FVector(-1200, 0, 200));
+    auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+    effect->bAutoPlay = false;
+    effect->Package = package;
+    actor->AddInstanceComponent(effect);
+    effect->RegisterComponent();
+    test.TestEqual(TEXT("The Trail starts without a camera: ") + effect->LastError, effect->Play(), ELiberaRuntimeResult::Ok);
+    for (const auto* phase : {TEXT("no camera yet"), TEXT("with a camera"), TEXT("the camera is gone")})
+    {
+        const auto hasCamera = FCString::Strcmp(phase, TEXT("with a camera")) == 0;
+        effect->EffectCameraOverride = hasCamera ? camera : nullptr;
+        for (auto frame = 0; frame < 30; ++frame)
+        {
+            effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
+            FWorldDelegates::OnWorldPostActorTick.Broadcast(&world, LEVELTICK_All, 1.0f / 60);
+            LiberaTestFrame::End();
+        }
+        FLiberaEffectStatistics statistics;
+        const auto sprites = effect->GetStatistics(statistics) ? statistics.CpuParticles : 0;
+        TArray<FLiberaNativePrimitiveSortInfo> primitives;
+        effect->GetNativePrimitiveSortInfo(primitives);
+        auto length = 0.0; // of the strip; an empty one has no extent
+        for (const auto& primitive : primitives)
+            if (primitive.Kind == TEXT("ribbon")) length = FMath::Max(length, primitive.MeasuredBounds.SphereRadius);
+        test.AddInfo(FString::Printf(TEXT("Trail, %s: ribbon radius %.1f, CPU particles %lld"), phase, length, int64(sprites)));
+        test.TestEqual(FString::Printf(TEXT("The Trail advances (%s): %s"), phase, *effect->LastError), effect->LastResult, ELiberaRuntimeResult::Ok);
+        test.TestTrue(FString::Printf(TEXT("The Trail's sprites play (%s)"), phase), sprites > 0);
+        test.TestEqual(FString::Printf(TEXT("The ribbon has a strip only with a camera (%s)"), phase), length > 1, hasCamera);
+    }
+    effect->Stop();
+    actor->Destroy();
+}
+}
 
 bool FLiberaReferenceEffectsTest::RunTest(const FString &)
 {
@@ -109,6 +160,7 @@ bool FLiberaReferenceEffectsTest::RunTest(const FString &)
         effect->Stop();
         actor->Destroy();
     }
+    LiberaReferenceEffectsTests::PlayTrailWithoutCamera(*this, *world, FPaths::Combine(directory, TEXT("ReferenceTrail.lfxp")));
     // #211: the shipped ribbon material must compile; Unreal otherwise silently draws the default material instead.
     auto* ribbon = LoadObject<UMaterial>(nullptr, TEXT("/LiberaRuntimeForUnreal/Materials/M_LiberaRibbon.M_LiberaRibbon"));
     if (TestNotNull(TEXT("The plugin ships M_LiberaRibbon"), ribbon))

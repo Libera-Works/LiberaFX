@@ -149,13 +149,13 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             const auto perView = views.Num() > 1;
             // The effect's camera override, the player camera or the editor viewport (or the view being built), with its
             // projection (#124).
+            auto hasCamera = true;
             const auto readCamera = [&](FLiberaRibbonCamera& out) -> bool
             {
                 auto rotation = FQuat::Identity;
                 auto hostProjection = LiberaDefaultHostProjection();
-                if (!ReadRenderCamera(out.Location, rotation, hostProjection, instance->Definition->RenderView))
-                    return planeDef.native.options.facing != 1 ||
-                        Fail(TEXT("Ribbon rendering requires a current effect or player camera."));
+                hasCamera = ReadRenderCamera(out.Location, rotation, hostProjection, instance->Definition->RenderView);
+                if (!hasCamera) return true;
                 out.Forward = rotation.GetForwardVector();
                 const double lens[4]{hostProjection.X, hostProjection.Y, hostProjection.Z, hostProjection.W};
                 return liberafx::renderProjectionFromHost(Owner.EffectCoordinateBasis(), lens, out.Projection) ==
@@ -166,6 +166,8 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 const LiberaDrawViews::FScopedView view(views, 0);
                 if (!readCamera(ribbonCamera)) return false;
             }
+            // #422: one that faces the camera builds no strip while there is none. Its Trail history and topology go on.
+            if (!hasCamera && planeDef.native.options.facing == 1) plane->SetBuildMesh(false);
             if (instance->Procedural && !planeDef.proceduralMaterial.IsEmpty())
                 instance->Procedural->BindMaterial(planeDef.proceduralMaterial, plane->Material());
             else if (instance->Procedural && !planeDef.proceduralTexture.IsEmpty())

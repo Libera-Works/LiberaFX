@@ -5,6 +5,8 @@ extends SceneTree
 # succeeds, CPU particles appear within the first second, and a looping effect (byte 28 = 0: no auto-end when idle) is
 # still playing after it. Nothing is bound: the ribbons (Trail, Beam) draw with the built-in ribbon material, as in
 # Unity and Unreal (#211).
+# #422: before that, the Trail starts without a camera: its sprites and its time run, and the ribbon, which faces the
+# camera, is drawn as soon as there is one.
 # Fixtures: LiberaFx.Tests --particle-sample-fixtures <dir>; copy <dir>/Reference*.lfxp
 # next to this script (smokes.json lists them).
 
@@ -24,8 +26,10 @@ func run() -> void:
 				"Extension library loaded"):
 			return
 	var camera := Camera3D.new()
-	root.add_child(camera)
 	camera.position = Vector3(0, 2, 12)
+	if not check_without_camera(camera):
+		return
+	root.add_child(camera)
 	camera.make_current()
 	for name in NAMES:
 		var bytes := FileAccess.get_file_as_bytes("res://" + name + ".lfxp")
@@ -54,6 +58,38 @@ func run() -> void:
 		player.free()
 	print("PASS: the ", NAMES.size(), " reference effects play in Godot")
 	quit(0)
+
+
+# Leaves camera outside the tree.
+func check_without_camera(camera: Camera3D) -> bool:
+	if not check(root.get_camera_3d() == null, "The test starts without a camera"):
+		return false
+	var bytes := FileAccess.get_file_as_bytes("res://ReferenceTrail.lfxp")
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
+	root.add_child(player)
+	if not check(player._play_package(bytes) == 0, "The Trail starts without a camera: " + player.get_gpu_error()):
+		return false
+	player.set_process(false)
+	for phase in ["no camera yet", "with a camera", "the camera is gone"]:
+		var has_camera: bool = phase == "with a camera"
+		if has_camera:
+			root.add_child(camera)
+			camera.make_current()
+		elif camera.is_inside_tree():
+			root.remove_child(camera)
+		for frame in 30:
+			if not check(player._advance(1.0 / 60.0) == 0, "The Trail advances (%s, frame %d)" % [phase, frame]):
+				return false
+		var vertices := int(player.get_render_stats().get("ribbon_vertices", 0))
+		var sprites := int(player.get_statistics().get("cpu_particles", 0))
+		print("OBS: Trail, ", phase, ": ribbon vertices ", vertices, " CPU particles ", sprites)
+		if not check(player.is_playing() and sprites > 0, "The Trail's sprites play (%s)" % phase):
+			return false
+		if not check((vertices > 0) == has_camera, "The ribbon has a strip only with a camera (%s): %d" % [phase, vertices]):
+			return false
+	player.stop()
+	player.free()
+	return true
 
 
 func check(condition: bool, label: String) -> bool:

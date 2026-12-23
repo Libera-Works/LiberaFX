@@ -8,8 +8,8 @@ namespace LiberaFx.Unity
 {
     // A Ribbon renderer as Core describes it (libera_render_description_draw_ribbon). Core builds its strip
     // (libera_ribbon_adapter_*, liberafx/Renderer.h): list, history, particle and Field topologies, the Render
-    // Graph and the Draw Matrices. Unity keeps the facing (a camera-facing ribbon needs a camera) and where to make the
-    // adapters from: the scope's render configuration and the draw's index in Core's description.
+    // Graph and the Draw Matrices. Unity keeps the facing (a camera-facing ribbon is not drawn while there is no camera)
+    // and where to make the adapters from: the scope's render configuration and the draw's index in Core's description.
     internal sealed class LiberaFxRibbonDescription
     {
         internal uint facing;
@@ -112,10 +112,6 @@ namespace LiberaFx.Unity
                 (string.IsNullOrWhiteSpace(textureProperty) || !material.HasProperty(textureProperty)))
             {
                 throw new InvalidOperationException("Invalid Ribbon default material texture property.");
-            }
-            if (ribbon.facing == 1 && !camera)
-            {
-                throw new InvalidOperationException("A camera-facing Ribbon needs a camera.");
             }
             var materialInputs = new List<LiberaFxRenderInputPayload>();
             foreach (var input in node.inputs ?? Array.Empty<LiberaFxRenderInputPayload>())
@@ -306,7 +302,14 @@ namespace LiberaFx.Unity
             // basis, relative to O (#144 stage 5), never the owner's rotation (an unconnected Draw Matrix is identity).
             var effectToWorld = host.EffectToHostMatrix();
             var views = BeginViews(); // #285 / #254
-            var camera = RibbonCamera(ViewCamera(0, views), effectToWorld);
+            var viewCamera = ViewCamera(0, views);
+            // #422: a ribbon that faces the camera builds no strip while there is none. Its Trail history and topology go on.
+            if (definition.description.facing == 1 && !viewCamera)
+            {
+                BuildsMesh = false;
+                NativeInstance.Check(NativeRibbonViews.libera_ribbon_adapter_set_build_mesh(adapter, 0));
+            }
+            var camera = RibbonCamera(viewCamera, effectToWorld);
             var scope = new NativeAdapterScope { kind = root ? 0u : 1u, instance = root ? 0 : instance };
             if (!root)
             {
@@ -360,11 +363,8 @@ namespace LiberaFx.Unity
         {
             var determinant = effectToWorld.determinant;
             var invertible = !float.IsNaN(determinant) && !float.IsInfinity(determinant) && Math.Abs(determinant) >= 1e-12f;
-            if (definition.description.facing == 1)
-            {
-                if (!viewCamera) throw new InvalidOperationException("Ribbon camera is unavailable.");
-                if (!invertible) throw new InvalidOperationException("Ribbon camera transform is singular.");
-            }
+            if (definition.description.facing == 1 && !invertible)
+                throw new InvalidOperationException("Ribbon camera transform is singular.");
             var camera = new NativeRibbonCamera { structSize = (uint)sizeof(NativeRibbonCamera) };
             camera.back[2] = 1;
             if (viewCamera && invertible)

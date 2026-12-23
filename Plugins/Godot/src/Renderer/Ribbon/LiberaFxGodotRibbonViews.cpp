@@ -49,11 +49,6 @@ auto RibbonRenderer::ribbonCamera(const SpawnableHost& host, const godot::Transf
 {
     auto hostLens = defaultHostProjection();
     const auto facing = definition_.options.facing == 1;
-    if (facing && !camera)
-    {
-        error = "Ribbon requires a camera.";
-        return false;
-    }
     const auto determinant = scopeTransform.basis.determinant();
     const auto invertible = std::isfinite(determinant) && std::abs(determinant) >= 1e-12;
     if (facing && !invertible)
