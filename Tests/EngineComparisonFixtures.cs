@@ -12,6 +12,9 @@ using LiberaFx.Services.Samples;
 //   engine-fountain-points-<N>x<1|1k>  #256: ONE effect drawing N fountains at the N points of the shared name
 //                                    LiberaComparison/Fountains (External Points, From = Shared name), each emitting
 //                                    for ~1 or ~1,000 live particles: the point-passing column of the scaling comparison
+//   engine-fountain-signals-1/1k     #394: ONE effect whose Spawnable Group "Fountain" holds the whole sim-1 / sim-1k; the
+//                                    game's signal "Fountain" with a position starts one more instance there, which
+//                                    never ends: the column "signals" of the scaling comparison
 //   engine-fountain-particle-color-1k.lfxp  #265: sim-1k whose Procedural Material's colour is a per-particle
 //                                    value (Spawn's random direction in Custom 0-2, linked to a material
 //                                    Parameter): a batch that loses its members' material values draws differently
@@ -68,6 +71,7 @@ internal static class EngineComparisonFixtures
             ] }).ToArray() };
             File.WriteAllBytes(Path.Combine(directory, $"engine-fountain-sim-{label}.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(variant)));
+            if (label is "1" or "1k") WriteSignalled(Path.Combine(directory, $"engine-fountain-signals-{label}.lfxp"), variant, container.Id);
             if (label == "1k")
                 File.WriteAllBytes(Path.Combine(directory, "engine-fountain-particle-color-1k.lfxp"),
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(WithParticleColor(variant))));
@@ -139,6 +143,38 @@ internal static class EngineComparisonFixtures
             ChildGraph = new([external, output], [new(external.Id, output.Id, "model", "points")]),
         };
         return rewired with { Nodes = [.. rewired.Nodes, layer] };
+    }
+
+    // #394: the sample as one Spawnable Group. Its emitter is the instance's own place, which the signal's position gives.
+    internal const string SignalName = "Fountain";
+
+    static void WriteSignalled(string path, GraphSnapshot graph, Guid container)
+    {
+        var place = Node("InstanceMatrix", "Its place");
+        var group = Node("SpawnableGroup", "Fountain") with
+        {
+            ChildGraph = graph with
+            {
+                Nodes = [.. graph.Nodes, place],
+                // In place of the owner's matrix, which is the whole effect's.
+                Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != container || edge.TargetPortId != "emitterMatrix"),
+                    new(place.Id, container, "emitterMatrix", "value")],
+            },
+        };
+        var positionSignal = GraphNodeDefinition.All.Single(item => item.Kind.Value == "InputSignal").Parameters.Single(item => item.Id == "valueType").Type;
+        var signal = Node("InputSignal", "Fountain", ("name", "string", SignalName), ("valueType", positionSignal, 7)); // 7: Position
+        var transform = Node("Transform", "The signal's position");
+        var root = new GraphSnapshot([signal, transform, group],
+        [
+            new(signal.Id, group.Id, "spawn", "then"),
+            new(signal.Id, transform.Id, "position", "value"),
+            new(transform.Id, group.Id, "instanceMatrix", "value"),
+        ]) { AutoDestroyWhenIdle = false };
+        GraphValidator.ValidateDocument(root);
+        var package = SpawnableGroupPackage.Compile(root);
+        if (package.Templates is not [{ InstanceMatrixInput: not null }])
+            throw new InvalidOperationException("The signalled fountain is one Spawnable Group that reads its Instance Matrix.");
+        File.WriteAllBytes(path, SpawnableGroupPackageBinary.Serialize(package));
     }
 
     // #265: a per-particle value the material reads from the per-particle material values (the buffer a batch

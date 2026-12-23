@@ -6,6 +6,9 @@
 //   LIBERA effects    N effects (engine-fountain-sim-1 / -1k), shared simulation
 //   LIBERA points     1 effect drawing N fountains at N points a Libera Point Source publishes under
 //                     LiberaComparison/Fountains (engine-fountain-points-<N>x<1|1k>)
+//   LIBERA signals    #394: 1 effect whose Spawnable Group holds the fountain (engine-fountain-signals-1 / -1k); N sends of
+//                     its Input Signal "Fountain", each with a position, start N instances of the group.
+//                     An effect takes 256 Signals with a value a frame (signalValuesPerFrame), so 500 take a few frames
 //   N = 10, 100, 500 with ~1 and ~1,000 live particles each. The LIBERA columns run twice: "before" with
 //   libera.Threads.PrepareRender 0 and libera.Threads.AsyncAdvance 0 (the hand-off and advance as before #256) and
 //   "after" with both on. An empty scene is measured first and last (the engine's own cost).
@@ -15,10 +18,14 @@
 //     -ini:EditorPerProjectUserSettings:[/Script/UnrealEd.EditorPerformanceSettings]:bThrottleCPUWhenNotForeground=False
 //     -ExecCmds="libera.Comparison.Scaling" -LiberaComparisonFixtures=<dir> -LiberaComparisonOutput=<dir>
 //     [-LiberaScalingCounts=10,100,500] [-LiberaScalingWarmSeconds=4] [-LiberaScalingFrames=300]
-//     [-LiberaScalingColumns=niagara,effects,points] [-LiberaScalingLive=1,1000] [-LiberaScalingToggle=<cvar>]
+//     [-LiberaScalingColumns=niagara,effects,points,signals] [-LiberaScalingLive=1,1000] [-LiberaScalingToggle=<cvar>]
 //     [-LiberaScalingEffect=engine-fountain-scroll]  (the effects column's fixture without its size; each effect then runs at
 //      its own speed, so their ages differ. #300: with -LiberaScalingToggle=libera.Render.TimePerParticle -LiberaScalingLive=1000)
 //     [-LiberaScalingSampleStartCmd=stat+dumpave+-start+-ms=0.05 -LiberaScalingSampleEndCmd=stat+dumpave+-stop]
+//     [-LiberaScalingAfterOnly]  (no "before" half)
+//     [-LiberaScalingTrace=120]  (#394, where the time goes: after each sample window, which stays as it is, this many more
+//      frames of the same scene go to <output>/trace/<column>-<N>x<live>-<before|after>.utrace with the channels cpu, gpu and frame;
+//      Tools/Benchmarks/summarize-unreal-scaling.py turns them into tables)
 // Writes <output>/unreal-scaling.csv and logs "Scaling:" lines; the game quits when done.
 
 #include "Camera/CameraActor.h"
@@ -44,7 +51,9 @@
 #include "NiagaraSystem.h"
 #include "NiagaraSystemInstance.h"
 #include "NiagaraSystemInstanceController.h"
+#include "ProfilingDebugging/TraceAuxiliary.h"
 #include "RenderTimer.h"
+#include "RHIStats.h"
 #include "DynamicRHI.h"
 #include "Async/TaskGraphInterfaces.h"
 
@@ -52,7 +61,7 @@ namespace LiberaScalingComparison
 {
 namespace
 {
-enum class EColumn : uint8 { Empty, Niagara, Effects, Points };
+enum class EColumn : uint8 { Empty, Niagara, Effects, Points, Signals };
 struct FConfig
 {
     EColumn Column = EColumn::Empty;
@@ -64,8 +73,10 @@ struct FResult
     FConfig Config;
     double Game = 0, Render = 0, Gpu = 0, Frame = 0; // ms per frame, mean over the sampled frames
     double GameMedian = 0, RenderMedian = 0, GpuMedian = 0;
+    double Draws = 0; // the engine's draw calls of a frame, the scene's own included
     int64 Particles = 0;
     int32 Frames = 0;
+    int64 LeftOut = 0; // signals: instances that were not taken; 0 live particles beside it: the effect failed (see the log)
 };
 
 const TCHAR* ColumnName(EColumn column)
@@ -75,7 +86,20 @@ const TCHAR* ColumnName(EColumn column)
     case EColumn::Niagara: return TEXT("Niagara");
     case EColumn::Effects: return TEXT("LIBERA FX N effects");
     case EColumn::Points: return TEXT("LIBERA FX 1 effect + points");
+    case EColumn::Signals: return TEXT("LIBERA FX 1 effect + signals");
     default: return TEXT("empty scene");
+    }
+}
+
+const TCHAR* ColumnFile(EColumn column)
+{
+    switch (column)
+    {
+    case EColumn::Niagara: return TEXT("niagara");
+    case EColumn::Effects: return TEXT("effects");
+    case EColumn::Points: return TEXT("points");
+    case EColumn::Signals: return TEXT("signals");
+    default: return TEXT("empty");
     }
 }
 
@@ -104,6 +128,7 @@ class FRunner
     TArray<FResult> Results;
     double WarmSeconds = 4;
     int32 SampleFrames = 300;
+    int32 TraceFrames = 0;
 
     void Start()
     {
@@ -111,7 +136,7 @@ class FRunner
     }
 
   private:
-    enum class EPhase : uint8 { Setup, Spawn, Warm, Sample, Clear, Settle, Done };
+    enum class EPhase : uint8 { Setup, Spawn, Warm, Sample, Trace, Clear, Settle, Done };
     EPhase Phase = EPhase::Setup;
     int32 Index = 0, Frame = 0;
     double PhaseStart = 0;
@@ -119,7 +144,10 @@ class FRunner
     TArray<TWeakObjectPtr<AActor>> Spawned;
     TArray<TWeakObjectPtr<UNiagaraComponent>> NiagaraComponents;
     TArray<TWeakObjectPtr<ULiberaEffectComponent>> LiberaComponents;
-    TArray<double> Game, Render, Gpu, Frames;
+    TArray<double> Game, Render, Gpu, Frames, Draws;
+    int32 RdgEvents = 0;
+    TArray<FVector> Unsent; // signals: the places still to send
+    int32 SendFrames = 0, Untaken = 0;
     int64 ParticleSum = 0;
     TMap<FString, ULiberaSpawnableAsset*> Packages;
 
@@ -244,6 +272,87 @@ class FRunner
             source->SetWorldPoints(points);
             source->Publish();
         }
+        else if (config.Column == EColumn::Signals)
+        {
+            auto* package = Package(FString(TEXT("engine-fountain-signals-")) + size);
+            if (!package) return;
+            SpawnLibera(world, package, FVector::ZeroVector);
+            Unsent = points;
+            Untaken = 0;
+            SendFrames = 0;
+        }
+    }
+
+    // As many of the waiting Signals as the effect takes this frame; true when none is left.
+    bool SendSignals()
+    {
+        auto* effect = Unsent.IsEmpty() || LiberaComponents.IsEmpty() ? nullptr : LiberaComponents[0].Get();
+        if (!effect) return true;
+        ++SendFrames;
+        auto sent = 0;
+        auto result = ELiberaRuntimeResult::Ok;
+        for (; sent < Unsent.Num(); ++sent)
+            if (result = effect->SendSignalLocation(TEXT("Fountain"), Unsent[sent]); result != ELiberaRuntimeResult::Ok) break;
+        Unsent.RemoveAt(0, sent);
+        if (Unsent.IsEmpty())
+        {
+            UE_LOG(LogTemp, Display, TEXT("Scaling: the signals were sent in %d frames"), SendFrames);
+            return true;
+        }
+        if (result == ELiberaRuntimeResult::QueueRejected && SendFrames < 600) return false;
+        UE_LOG(LogTemp, Error, TEXT("Scaling: %d signals were not taken (%d): %s"), Unsent.Num(), static_cast<int32>(result), *effect->LastError);
+        Untaken = Unsent.Num();
+        Unsent.Reset();
+        return true;
+    }
+
+    int64 LeftOut() const
+    {
+        auto total = int64{Configs[Index].Column == EColumn::Signals ? Untaken : 0};
+        for (const auto& component : LiberaComponents)
+        {
+            auto groups = TArray<FLiberaGroupLimit>{};
+            if (const auto* effect = component.Get()) effect->ReadGroupLimits(groups);
+            for (const auto& group : groups)
+            {
+                total += group.Rejected;
+                UE_LOG(LogTemp, Error, TEXT("Scaling: the group %s left out %lld instances over its limit of %lld %s"), *group.Name,
+                       group.Rejected, group.Limit, group.bMemory ? TEXT("bytes") : TEXT("instances"));
+            }
+        }
+        return total;
+    }
+
+    // Only between StartTrace and StopTrace: the sampled frames before run without a trace.
+    void StartTrace(const FConfig& config)
+    {
+        const auto folder = FPaths::ConvertRelativePathToFull(FPaths::Combine(Output, TEXT("trace")));
+        IFileManager::Get().MakeDirectory(*folder, true);
+        const auto file = FPaths::Combine(folder, FString::Printf(TEXT("%s-%dx%d-%s.utrace"), ColumnFile(config.Column),
+                                                                  config.Count, config.Live, config.bAfter ? TEXT("after") : TEXT("before")));
+        if (auto* variable = IConsoleManager::Get().FindConsoleVariable(TEXT("r.RDG.Events")))
+        {
+            RdgEvents = variable->GetInt();
+            variable->Set(2, ECVF_SetByCode); // the nested LiberaGpu.* scopes
+        }
+        auto options = FTraceAuxiliary::FOptions{};
+        options.bTruncateFile = true;
+        options.bExcludeTail = true;
+        if (!FTraceAuxiliary::Start(FTraceAuxiliary::EConnectionType::File, *file, TEXT("cpu,gpu,frame"), &options))
+            UE_LOG(LogTemp, Error, TEXT("Scaling: could not write the trace %s"), *file);
+    }
+
+    void StopTrace()
+    {
+        FTraceAuxiliary::Stop();
+        if (auto* variable = IConsoleManager::Get().FindConsoleVariable(TEXT("r.RDG.Events"))) variable->Set(RdgEvents, ECVF_SetByCode);
+    }
+
+    void EndConfig(double now)
+    {
+        Clear();
+        PhaseStart = now;
+        Phase = EPhase::Settle;
     }
 
     void Clear()
@@ -276,15 +385,15 @@ class FRunner
     void Finish()
     {
         auto lines = FString(TEXT("column,count,live_per_fountain,libera,frames,live_particles,game_ms,render_ms,gpu_ms,frame_ms,")
-                             TEXT("game_median_ms,render_median_ms,gpu_median_ms,worker_threads\n"));
+                             TEXT("game_median_ms,render_median_ms,gpu_median_ms,worker_threads,draw_calls,instances_left_out\n"));
         const auto workers = FTaskGraphInterface::Get().GetNumWorkerThreads();
         for (const auto& result : Results)
-            lines += FString::Printf(TEXT("%s,%d,%d,%s,%d,%lld,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d\n"), ColumnName(result.Config.Column),
+            lines += FString::Printf(TEXT("%s,%d,%d,%s,%d,%lld,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%.1f,%lld\n"), ColumnName(result.Config.Column),
                                      result.Config.Count, result.Config.Live,
                                      result.Config.Column == EColumn::Niagara || result.Config.Column == EColumn::Empty
                                          ? TEXT("-") : result.Config.bAfter ? TEXT("after") : TEXT("before"),
                                      result.Frames, result.Particles, result.Game, result.Render, result.Gpu, result.Frame,
-                                     result.GameMedian, result.RenderMedian, result.GpuMedian, workers);
+                                     result.GameMedian, result.RenderMedian, result.GpuMedian, workers, result.Draws, result.LeftOut);
         IFileManager::Get().MakeDirectory(*Output, true);
         FFileHelper::SaveStringToFile(lines, *FPaths::Combine(Output, TEXT("unreal-scaling.csv")));
         UE_LOG(LogTemp, Display, TEXT("Scaling: done, %d configurations, written to %s"), Results.Num(), *Output);
@@ -321,11 +430,17 @@ class FRunner
             Phase = EPhase::Warm;
             return true;
         case EPhase::Warm:
+            if (!SendSignals())
+            {
+                PhaseStart = now;
+                return true;
+            }
             if (now - PhaseStart < WarmSeconds) return true;
             Game.Reset();
             Render.Reset();
             Gpu.Reset();
             Frames.Reset();
+            Draws.Reset();
             ParticleSum = 0;
             Frame = 0;
             Phase = EPhase::Sample;
@@ -338,6 +453,7 @@ class FRunner
             Render.Add(FPlatformTime::ToMilliseconds(GRenderThreadTime));
             Gpu.Add(FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0)));
             Frames.Add(FApp::GetDeltaTime() * 1000.0);
+            Draws.Add(GNumDrawCallsRHI[0]);
             if (Frame % 30 == 0) ParticleSum += Particles();
             if (++Frame < SampleFrames) return true;
             SampleCommand(*world, TEXT("LiberaScalingSampleEndCmd="));
@@ -354,19 +470,31 @@ class FRunner
             result.GameMedian = Median(Game);
             result.RenderMedian = Median(Render);
             result.GpuMedian = Median(Gpu);
+            result.Draws = mean(Draws);
+            result.LeftOut = LeftOut();
             result.Frames = Frame;
             result.Particles = ParticleSum / ((SampleFrames + 29) / 30);
             Results.Add(result);
             UE_LOG(LogTemp, Display, TEXT("Scaling: %s, N=%d x ~%d live, LIBERA %s: %lld live particles, ms per frame: game %.3f, ")
-                   TEXT("render %.3f, GPU %.3f (frame %.3f); medians %.3f / %.3f / %.3f"), ColumnName(result.Config.Column),
+                   TEXT("render %.3f, GPU %.3f (frame %.3f); medians %.3f / %.3f / %.3f; %.1f draw calls"), ColumnName(result.Config.Column),
                    result.Config.Count, result.Config.Live, result.Config.bAfter ? TEXT("after") : TEXT("before"),
                    result.Particles, result.Game, result.Render, result.Gpu, result.Frame, result.GameMedian,
-                   result.RenderMedian, result.GpuMedian);
-            Clear();
-            PhaseStart = now;
-            Phase = EPhase::Settle;
+                   result.RenderMedian, result.GpuMedian, result.Draws);
+            if (TraceFrames <= 0)
+            {
+                EndConfig(now);
+                return true;
+            }
+            StartTrace(Configs[Index]);
+            Frame = 0;
+            Phase = EPhase::Trace;
             return true;
         }
+        case EPhase::Trace:
+            if (++Frame < TraceFrames) return true;
+            StopTrace();
+            EndConfig(now);
+            return true;
         case EPhase::Settle:
             if (now - PhaseStart < 1.0) return true;
             ++Index;
@@ -393,12 +521,13 @@ void StartScaling(const TArray<FString>&)
         GRunner->Output = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("LiberaComparison"));
     FParse::Value(FCommandLine::Get(), TEXT("LiberaScalingWarmSeconds="), GRunner->WarmSeconds);
     FParse::Value(FCommandLine::Get(), TEXT("LiberaScalingFrames="), GRunner->SampleFrames);
+    FParse::Value(FCommandLine::Get(), TEXT("LiberaScalingTrace="), GRunner->TraceFrames);
     auto counts = FString(TEXT("10,100,500"));
     FParse::Value(FCommandLine::Get(), TEXT("LiberaScalingCounts="), counts, false);
     TArray<FString> parts;
     counts.ParseIntoArray(parts, TEXT(","));
-    // -LiberaScalingColumns=niagara,effects,points and -LiberaScalingLive=1,1000 pick a part of the run.
-    auto columns = FString(TEXT("niagara,effects,points"));
+    // -LiberaScalingColumns=niagara,effects,points,signals and -LiberaScalingLive=1,1000 pick a part of the run.
+    auto columns = FString(TEXT("niagara,effects,points,signals"));
     FParse::Value(FCommandLine::Get(), TEXT("LiberaScalingColumns="), columns, false);
     auto lives = FString(TEXT("1,1000"));
     FParse::Value(FCommandLine::Get(), TEXT("LiberaScalingLive="), lives, false);
@@ -407,7 +536,8 @@ void StartScaling(const TArray<FString>&)
     TArray<int32> liveCounts;
     for (const auto& part : liveParts) liveCounts.Add(FCString::Atoi(*part));
     const auto niagara = columns.Contains(TEXT("niagara")), effects = columns.Contains(TEXT("effects")),
-               pointColumn = columns.Contains(TEXT("points"));
+               pointColumn = columns.Contains(TEXT("points")), signalColumn = columns.Contains(TEXT("signals"));
+    const auto afterOnly = FParse::Param(FCommandLine::Get(), TEXT("LiberaScalingAfterOnly"));
     GRunner->Configs.Add({EColumn::Empty, 0, 0, true});
     for (const auto live : liveCounts)
         for (const auto& part : parts)
@@ -416,8 +546,10 @@ void StartScaling(const TArray<FString>&)
             if (niagara) GRunner->Configs.Add({EColumn::Niagara, count, live, true});
             for (const auto after : {false, true})
             {
+                if (afterOnly && !after) continue;
                 if (effects) GRunner->Configs.Add({EColumn::Effects, count, live, after});
                 if (pointColumn) GRunner->Configs.Add({EColumn::Points, count, live, after});
+                if (signalColumn) GRunner->Configs.Add({EColumn::Signals, count, live, after});
             }
         }
     GRunner->Configs.Add({EColumn::Empty, 0, 0, true});
@@ -425,7 +557,7 @@ void StartScaling(const TArray<FString>&)
 }
 
 FAutoConsoleCommand GScalingCommand(TEXT("libera.Comparison.Scaling"),
-    TEXT("#256: Niagara against LIBERA FX (N effects; 1 effect + points) at N = 10/100/500 in this game; writes unreal-scaling.csv."),
+    TEXT("#256: Niagara against LIBERA FX (N effects; 1 effect + points; 1 effect + N signals) at N = 10/100/500 in this game; writes unreal-scaling.csv."),
     FConsoleCommandWithArgsDelegate::CreateStatic(&StartScaling));
 } // namespace
 } // namespace LiberaScalingComparison
