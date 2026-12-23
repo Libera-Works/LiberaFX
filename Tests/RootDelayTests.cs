@@ -1,6 +1,7 @@
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
+using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
 
 namespace LiberaFx.Tests;
@@ -45,6 +46,7 @@ internal static class RootDelayTests
                 clock.Id, IdleEndHints.Cause.Loop, "Root.LoopNeverEnds");
         }
         if (IdleEndHints.GoesOn(new([WaitForSignalTests.System(0, false, rate: 30)], [])) is not [{ Cause: IdleEndHints.Cause.Rate }]) wrong.Add("a rate goes on");
+        Unfinished(wrong);
         if (wrong.Count != 0) throw new InvalidOperationException(string.Join("\n", wrong));
         Console.WriteLine("The root ends after a Delay.");
 
@@ -98,6 +100,44 @@ internal static class RootDelayTests
             }
             return most;
         }
+    }
+
+    // The hints of an open graph never throw, and an edit elsewhere works out no GPU program again.
+    private static void Unfinished(List<string> wrong)
+    {
+        var graph = Fed(true, (start, system) => Through(start, system, Delay(0.2)));
+        if (IdleEndHints.GoesOn(graph).Count != 0) wrong.Add("a finished GPU program: the editor says that it goes on");
+        var before = GpuRootLifetime.WorkedOut;
+        for (var index = 0; index < 10; index++)
+        {
+            var edited = graph with { Nodes = [.. graph.Nodes, Delay(index)] };
+            _ = (IdleEndHints.GoesOn(edited), IdleEndHints.Of(edited).ToArray());
+        }
+        if (GpuRootLifetime.WorkedOut != before) wrong.Add($"ten edits beside a GPU program worked it out {GpuRootLifetime.WorkedOut - before} times");
+
+        // A wire that ends nowhere, as it is while the graph is edited: the strict form refuses it.
+        var broken = graph with
+        {
+            Nodes = [.. graph.Nodes.Select(node =>
+            {
+                if (!GpuParticleEditorService.IsGpu(node.Kind)) return node;
+                var state = GpuParticleEditorService.ReadState(node);
+                return GpuParticleEditorService.WithState(node, state with
+                {
+                    Program = state.Program with { Kernels = [.. state.Program.Kernels.Select(kernel => kernel with
+                        { Nodes = [.. kernel.Nodes.Select(item => item with { Inputs = [.. item.Inputs.Select(_ => "nowhere")] })] })] }
+                });
+            })]
+        };
+        var refused = false;
+        try { GpuRootLifetime.Of(broken); } catch (Exception) { refused = true; }
+        if (!refused) wrong.Add("the unfinished GPU program of this test can be lowered");
+        try
+        {
+            if (IdleEndHints.GoesOn(broken) is not [{ Cause: IdleEndHints.Cause.Gpu }] || IdleEndHints.Of(broken).Any())
+                wrong.Add("an unfinished GPU program has no known lifetime, and the Problems list says nothing about the end");
+        }
+        catch (Exception error) { wrong.Add($"the hints throw for an unfinished GPU program: {error.Message}"); }
     }
 
     private static GraphSnapshot Fed(bool gpu, Func<GraphNodeSnapshot, GraphNodeSnapshot, GraphSnapshot> build)

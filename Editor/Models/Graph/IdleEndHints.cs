@@ -49,7 +49,7 @@ internal static class IdleEndHints
             });
         var nodes = Scope(root).ToArray();
         foreach (var edge in root.Connections.Where(edge => edge.TargetPortId is "rate" or "spawnRate")) Add(edge.TargetNodeId, Cause.Rate);
-        if (nodes.Any(node => GpuParticleEditorService.IsGpu(node.Kind)) && GpuRootLifetime.Of(root) is { } life)
+        if (nodes.Any(node => GpuParticleEditorService.IsGpu(node.Kind)) && GpuRootLifetime.InEditor(root) is { } life)
             foreach (var program in life.Unbounded) Add(program.NodeId, Cause.Gpu);
         foreach (var group in nodes.Where(node => node.Kind == GraphNodeKind.SpawnableGroup))
         {
@@ -79,9 +79,8 @@ internal static class IdleEndHints
     {
         if (!root.AutoDestroyWhenIdle || root.Nodes.Any(node => node.Kind.Value == "LifeTime")) yield break;
         // #393: nothing from the game can come, and only a loop inside keeps the effect: its author expects an end.
-        var goesOn = GoesOn(root);
-        if (goesOn.Count != 0 && goesOn.All(item => item.Cause == Cause.Loop) &&
-            !Scope(root).Any(node => node.Kind.Value is "InputSignal" or "OwnerDiscontinuity"))
+        if (!Scope(root).Any(node => node.Kind.Value is "InputSignal" or "OwnerDiscontinuity") &&
+            GoesOn(root) is { Count: not 0 } goesOn && goesOn.All(item => item.Cause == Cause.Loop))
         {
             var loop = goesOn[0];
             yield return (loop.ParentPath.Count == 0 ? loop.Node.Id : loop.ParentPath[0], "Root.LoopNeverEnds");
@@ -91,7 +90,7 @@ internal static class IdleEndHints
         var groups = nodes.Where(node => node.Kind == GraphNodeKind.SpawnableGroup).ToArray();
         var started = StartedAtOnce(root);
         if (EmissionEnds.Of(root).Count != 0 || HasRateWire(root) ||
-            nodes.Any(node => GpuParticleEditorService.IsGpu(node.Kind)) && GpuRootLifetime.Of(root) is { Unbounded.Count: > 0 } ||
+            nodes.Any(node => GpuParticleEditorService.IsGpu(node.Kind)) && GpuRootLifetime.InEditor(root) is { Unbounded.Count: > 0 } ||
             groups.Any(group => started.Contains(group.Id) && NeverEnds(group) && (EmitsInside(group) || LeadsOn(root, group)))) yield break;
 
         foreach (var group in groups)

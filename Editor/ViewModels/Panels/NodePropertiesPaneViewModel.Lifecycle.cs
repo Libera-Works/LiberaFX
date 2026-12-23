@@ -44,7 +44,7 @@ public sealed partial class NodePropertiesPaneViewModel
     {
         get
         {
-            if (!ShowRootEffectSettings || GpuRootLifetime.Of(_graph.CreateSnapshot()) is not { Unbounded.Count: > 0 } life) return null;
+            if (!ShowRootEffectSettings || GpuRootLifetime.InEditor(_graph.CreateSnapshot()) is not { Unbounded.Count: > 0 } life) return null;
             return string.Format(LocalizationService.Shared.Get("Editor.FinishUnboundedGpu"),
                 string.Join(", ", life.Unbounded.Select(item => item.Name)));
         }

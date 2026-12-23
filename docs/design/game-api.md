@@ -873,6 +873,10 @@ Stopping natural Destroys from spawning would also cut a wanted launch and explo
 `GpuRootLifetime.Of` reads the parents of event children from a lowered graph and from an edited one alike, so the inspector
 and MCP say the same as the package.
 
+The hints of an open graph ask `GpuRootLifetime.InEditor`. A graph that is being edited may be unfinished, so it never throws:
+a GPU program that cannot be worked out has no known lifetime. It keeps each program's answer until that program or the
+project's node packs change, because the Problems list asks on every edit.
+
 Tests: `automaticEndWaitsForWhatComesNext` in `liberafx_finish_tests`; `EventChildrenEnd` and `Launched` in `--finish`; the
 packages `finish-gpu-rockets-auto` and `finish-launch` in `Libera.Runtime.Finish`, `finish_smoke` and `LiberaFinishVerification`.
 

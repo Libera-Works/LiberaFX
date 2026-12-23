@@ -12,7 +12,7 @@ namespace LiberaFx.Services.Gpu;
 /// child is born after it. <paramref name="Unbounded"/> names the programs with no known longest lifetime, which neither
 /// waits for; <paramref name="FinishKnown"/>: every own life is known.
 /// </summary>
-public sealed record GpuRootLifetime(double Seconds, IReadOnlyList<GpuRootLifetime.Program> Unbounded, double FinishSeconds, bool FinishKnown)
+public sealed partial record GpuRootLifetime(double Seconds, IReadOnlyList<GpuRootLifetime.Program> Unbounded, double FinishSeconds, bool FinishKnown)
 {
     public sealed record Program(Guid NodeId, string Name, bool Fluid);
 
@@ -24,18 +24,21 @@ public sealed record GpuRootLifetime(double Seconds, IReadOnlyList<GpuRootLifeti
 
     /// <summary>
     /// Null: the scope has no GPU particles and no fluid. <paramref name="scope"/> is the effect root, as the converter
-    /// lowered it or as it is edited: cheap enough for the inspector, which asks on every change. The editor's current
-    /// graph comes without the layers: give <paramref name="document"/>, where its Attribute Graph is.
+    /// lowered it. It works out every GPU program and throws when one cannot be lowered; the editor's hints ask
+    /// <c>InEditor</c>. The editor's current graph comes without the layers: give <paramref name="document"/>, where its
+    /// Attribute Graph is.
     /// </summary>
-    public static GpuRootLifetime? Of(GraphSnapshot scope, GraphSnapshot? document = null)
+    public static GpuRootLifetime? Of(GraphSnapshot scope, GraphSnapshot? document = null) => Of(scope, document, node =>
+    {
+        var state = GpuParticleEditorService.ReadState(node);
+        return state.IsFluid ? GpuLifetimeBound.Unknown : GpuLifetimeBound.Of(state.Program);
+    });
+
+    private static GpuRootLifetime? Of(GraphSnapshot scope, GraphSnapshot? document, Func<GraphNodeSnapshot, double> ownLife)
     {
         var nodes = GpuProgramDeliveryService.Containers(scope).ToArray();
         if (nodes.Length == 0) return null;
-        var own = nodes.ToDictionary(node => node.Id, node =>
-        {
-            var state = GpuParticleEditorService.ReadState(node);
-            return state.IsFluid ? GpuLifetimeBound.Unknown : GpuLifetimeBound.Of(state.Program);
-        });
+        var own = nodes.ToDictionary(node => node.Id, ownLife);
         var publishers = nodes.SelectMany(node => GpuPointSetSources.EventSets(node).Select(set => (Set: set, node.Id))).ToLookup(item => item.Set, item => item.Id);
         var edited = EditedEventSystems(document ?? scope);
         var parents = nodes.ToDictionary(node => node.Id, node => GpuEventSpawnLowering.Read(node) is { } spawn

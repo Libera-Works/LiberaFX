@@ -1723,7 +1723,7 @@
         "Converter/Gpu/GpuLifetimeBound.cs",
         "Converter/Gpu.Tests/FinishUniformTests.cs",
         "Converter/Gpu.Tests/LifetimeBoundTests.cs",
-        "Editor/Services/Gpu/GpuRootLifetime.cs",
+        "Editor/Services/Gpu/GpuRootLifetime*.cs",
         "Editor/Services/Preview/EditorNativeHostSession.Finish.cs",
         "Tests/FinishTests.cs",
         "Tests/FinishFixtures.cs",

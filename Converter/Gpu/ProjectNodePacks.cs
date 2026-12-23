@@ -85,6 +85,9 @@ public static class ProjectNodePacks
     /// <summary>Why the trusted DLL of a pack in use does not work; null when it does, or when it may not run.</summary>
     public static string? DllError(string pack) => Volatile.Read(ref _state).DllError(pack);
 
+    /// <summary>What the packs in use are at the moment: another object after every change of them.</summary>
+    public static object Current => Volatile.Read(ref _state);
+
     /// <summary>The operators that can be converted: of the installed packs that are not switched off, without those of a DLL that may not run.</summary>
     public static IEnumerable<NodePackOperator> Usable => Volatile.Read(ref _state).Usable.Value.Values.Select(item => item.Operator);
     internal static UsableOperator? Operator(GpuOp op) => GpuOperatorNames.IsFromPack(op) ? Volatile.Read(ref _state).Usable.Value.GetValueOrDefault(op) : null;
