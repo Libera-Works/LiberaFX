@@ -159,6 +159,12 @@ def check_published_program(folder: Path) -> str:
     return program.check()
 
 
+def check_no_shader_compiler(folder: Path) -> None:
+    """The compiler that checks a project's shader functions (#327) is not shipped: the user gets it from its publisher."""
+    if there := sorted(file.relative_to(folder).as_posix() for file in folder.rglob('*') if file.name.lower() in ('dxcompiler.dll', 'dxil.dll')):
+        raise PackagingFailed(f"{folder.name}: does not ship the shader compiler, but has {', '.join(there)}.")
+
+
 def check_samples(editor: Path, source: Path) -> str:
     """The published editor has every file of the sample project with nodes of its own (#329), and no other."""
     name = 'Samples/NodePack.Studio'

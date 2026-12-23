@@ -76,6 +76,7 @@ internal static class ProjectShaderTests
 
             Fingerprint(root, first.Source);
             UnityFiles(root);
+            Checked(root);
             WithDll(root);
             ProjectNodePacks.Use([Path.Combine(root, "first")], "studio");
             var own = Kernel(Compile(project: true));
@@ -186,6 +187,43 @@ internal static class ProjectShaderTests
         Require(Read(Path.Combine(output, "LiberaProjectInterpreter.json")).GetProperty("table").GetString() != table, "Another function gives the kernel another name");
         var none = Directory.CreateDirectory(Path.Combine(root, "none")).Name;
         Require(Write(none).Split("no longer needed").Length == 3 && Directory.GetFiles(output).Length == 2, "Files that nobody needs are named, not deleted");
+    }
+
+    // #327: with the compiler that the user can get, a mistake in a function is told before anything is written, with its place in the author's file.
+    private static void Checked(string root)
+    {
+        var settings = Path.Combine(root, "project.lfxsettings");
+        string Write(string name, string shader, int exitCode, string engine)
+        {
+            Pack(Path.Combine(root, name), shader, Operators());
+            return RunConverter(exitCode, "--project", settings, "--nodes", Path.Combine(root, name), "--engine", engine, "--outdir", Path.Combine(root, name, "Resources"));
+        }
+        // LiberaMath functions, a loop with the portable hint and a choice between vectors are what a function may have.
+        const string body = "return t * t * (3.0 - 2.0 * t);";
+        var allowed = Curve.Replace(body, "float3 v = t > 0.5 ? float3(t, t, t) : float3(0.0, 1.0, t);\n    LIBERA_LOOP for (int i = 0; i < 3; i++) v.x += LiberaMathSin(v.y);\n    return v.x;");
+        if (!ShaderCheckCompiler.IsSupported)
+        {
+            Require(Write("unchecked", allowed, 0, "godot").Contains("for Windows (x64) only", StringComparison.Ordinal), "The command says that nothing was checked, and why");
+            TestEnvironment.Skip("os:windows", "the check of project shader functions: its compiler is for Windows only.");
+            return;
+        }
+        using var file = new ShaderCheckCompilerTests.StandIn(root);
+        ShaderCheckCompilerTests.Store(file);
+        var without = Write("unchecked", Curve.Replace("return t * t", "return missing * t"), 0, "godot");
+        Require(without.Contains("Settings > Project > Node Packs", StringComparison.Ordinal), "Without the compiler the files are written, and the command says where to get it: " + without);
+        file.Install();
+        var fine = Write("checked", allowed, 0, "godot");
+        Require(!fine.Contains("not checked", StringComparison.Ordinal), "With it, nothing is said: " + fine);
+        foreach (var engine in new[] { "godot", "unity" })
+        {
+            var printed = Write("undeclared-" + engine, Curve.Replace("return t * t", "return missing * t"), 1, engine);
+            foreach (var part in new[] { "Node pack 'studio.nodes.fx', shaders/step.lsl, line 4: the function 'StudioRamp' does not compile: ", "'missing'", "Nothing was written." })
+                Require(printed.Contains(part, StringComparison.Ordinal), $"{engine}: '{part}' is not in: {printed}");
+            Require(!Directory.Exists(Path.Combine(root, "undeclared-" + engine, "Resources")), engine + ": nothing is written");
+        }
+        // Only a compiler that really compiles the function finds this one.
+        var endless = Write("endless", Curve.Replace(body, "float s = 0.0;\n    LIBERA_UNROLL for (float i = 0.0; i < t; i += 0.1) s += i;\n    return s;"), 1, "godot");
+        Require(endless.Contains("'StudioRamp' does not compile", StringComparison.Ordinal), "A loop that cannot be unrolled: " + endless);
     }
 
     // #325: the project's shader is made from the text files alone. A pack with a DLL that nobody allowed still gives its shader operators, and nothing of the DLL runs.

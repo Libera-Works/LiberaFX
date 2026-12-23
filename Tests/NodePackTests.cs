@@ -152,6 +152,15 @@ internal static class NodePackTests
             string[] Shown() => [.. Find<StackPanel>("NodePackRows").GetVisualDescendants().OfType<TextBlock>().Select(item => item.Text ?? "")];
             Require(Shown().Any(text => text.Contains("other.nodes.water")) && Shown().Any(text => text.Contains("Twinkle, Drift")) && Shown().Contains("Clouds and stars"),
                 "The page lists the nodes, and why a pack is refused: " + string.Join(" | ", Shown()));
+            // #327: a shader function with a mistake is told on its pack's card; the pack stays in use.
+            Directory.CreateDirectory(Path.Combine(folder, "wave", "shaders"));
+            File.WriteAllText(Path.Combine(folder, "wave", "shaders", "wave.lsl"), "// A wave\nfloat StudioWave(float t)\n{\n    return missing * t;\n}\n");
+            Add("wave", """{ "schemaVersion": 1, "id": "studio.nodes.wave", "version": "1.0.0", "operators": [{ "id": "Wave", "typePolicy": "FloatUnary", "lsl": "StudioWave", "inputs": [{ "id": "t", "type": "Float" }] }] }""");
+            WaitFor(() => ProjectNodePacks.Found.Any(item => item.Pack?.Id == "studio.nodes.wave") && Boxes().Length == 3);
+            Dispatcher.UIThread.RunJobs();
+            var data = Path.Combine(folder, "..");
+            ShaderCheckCompilerTests.Page(page, data, (key, values) => model.Localization.Get(key, values!), WaitFor, model.Localization.Get("NodePacks.Shader.Error", "StudioWave", "shaders/wave.lsl", 4, "").TrimEnd());
+            Require(Boxes().Single(box => Equals(box.Content, "studio.nodes.wave")).IsChecked == true, "A pack with a mistake in a function stays in use");
             if (captureDirectory is not null)
                 foreach (var language in new[] { "en", "ja" })
                 {
@@ -166,6 +175,7 @@ internal static class NodePackTests
                     using var bitmap = new RenderTargetBitmap(new PixelSize((int)page.Bounds.Width, (int)page.Bounds.Height));
                     bitmap.Render(page);
                     bitmap.Save(Path.Combine(captureDirectory, $"settings-node-packs-{language}.png"), PngBitmapEncoderOptions.Default);
+                    ShaderCheckCompilerTests.Pictures(page, data, captureDirectory, language, WaitFor);
                 }
         }
         finally { page.Close(); }

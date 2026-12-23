@@ -16,6 +16,7 @@ public partial class SettingsWindow
     private NodeDefinitionCatalog? _nodePacksCatalog;
     // The last answer about a DLL that could not be saved; the page is built again at any time, so the card asks for it.
     private (string Pack, string Message)? _nodePackDllFailure;
+    private string? _shaderCompilerFailure;
 
     // The page follows the folder: a pack that is added, repaired or removed shows at once.
     private void ObserveNodePacks(NodeDefinitionCatalog? catalog)
@@ -44,11 +45,53 @@ public partial class SettingsWindow
     {
         NodePacksProject.Text = LocalizationService.Shared.Get("NodePacks.Settings.Project", profile.Name);
         NodePackRows.Children.Clear();
-        foreach (var found in ProjectNodePacks.Found) NodePackRows.Children.Add(NodePackCard(found));
+        var functions = ProjectNodePacks.Interpreter();
+        var problem = ProjectShaderCheck.Run(functions);
+        foreach (var found in ProjectNodePacks.Found) NodePackRows.Children.Add(NodePackCard(found, problem));
         NodePacksNone.IsVisible = profile.NodeDirectory.Length > 0 && NodePackRows.Children.Count == 0;
+        if (functions.Count > 0 || ShaderCheckCompiler.IsInstalled) NodePackRows.Children.Add(ShaderCompilerCard());
     }
 
-    private Border NodePackCard(FoundNodePack found)
+    // #327: LIBERA FX does not ship the compiler that checks shader functions. The page says whether it is there, and one click opens the question.
+    private Border ShaderCompilerCard()
+    {
+        var text = LocalizationService.Shared;
+        var rows = new StackPanel { Spacing = 8 };
+        var available = ProjectShaderCheck.IsAvailable;
+        var state = new TextBlock { Name = "ShaderCompilerState", TextWrapping = TextWrapping.Wrap, Text = available ? text.Get("NodePacks.Compiler.Here", $"{ShaderCheckCompiler.Product} {ShaderCheckCompiler.Version}")
+            : text.Get(ShaderCheckCompiler.IsSupported ? "NodePacks.Compiler.Missing" : "NodePacks.Compiler.NotSupported") };
+        state.Classes.Add("editor-label");
+        rows.Children.Add(state);
+        if (_shaderCompilerFailure is { } failure)
+            rows.Children.Add(new TextBlock { Text = failure, TextWrapping = TextWrapping.Wrap, Foreground = this.FindResource("EffectErrorBrush") as IBrush ?? Brushes.Red });
+        if (ShaderCheckCompiler.IsSupported)
+        {
+            var button = new Button { Name = available ? "ShaderCompilerRemove" : "ShaderCompilerGet", Content = text.Get(available ? "NodePacks.Compiler.Remove" : "NodePacks.Compiler.Get") };
+            button.Click += available ? OnRemoveShaderCompilerClick : OnGetShaderCompilerClick;
+            rows.Children.Add(button);
+        }
+        var card = new Border { Padding = new Avalonia.Thickness(8), Child = rows };
+        card.Classes.Add("editor-card");
+        return card;
+    }
+
+    private async void OnGetShaderCompilerClick(object? sender, RoutedEventArgs e) =>
+        await RunSettingsActionAsync(async () =>
+        {
+            _shaderCompilerFailure = null;
+            await new ShaderCheckCompilerWindow().ShowDialog<bool>(this);
+            if (DataContext is MainViewModel model) ShowNodePacks(model.TeamProfiles.Active);
+        }, "Node packs");
+
+    private void OnRemoveShaderCompilerClick(object? sender, RoutedEventArgs e)
+    {
+        _shaderCompilerFailure = null;
+        try { ShaderCheckCompiler.Remove(); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { _shaderCompilerFailure = HandlerFailure.Report(this, error, "Node packs"); }
+        if (DataContext is MainViewModel model) ShowNodePacks(model.TeamProfiles.Active);
+    }
+
+    private Border NodePackCard(FoundNodePack found, ProjectShaderProblem? problem)
     {
         var text = LocalizationService.Shared;
         var rows = new StackPanel { Spacing = 4 };
@@ -67,6 +110,10 @@ public partial class SettingsWindow
             if (pack.Comment.Length > 0) rows.Children.Add(new TextBlock { Text = pack.Comment, TextWrapping = TextWrapping.Wrap });
             Label(text.Get("NodePacks.Settings.Version", pack.Version));
             Label(text.Get("NodePacks.Settings.Nodes", string.Join(", ", pack.Operators.Select(item => item.Descriptor.DisplayName))));
+            // #327: the pack is still used; the engine would refuse the effects that call the function.
+            if (problem?.Pack == pack.Id)
+                Label(problem.Function.Length > 0 ? text.Get("NodePacks.Shader.Error", problem.Function, problem.File, problem.Line, problem.Message)
+                    : text.Get("NodePacks.Shader.FileError", problem.File, problem.Line, problem.Message), this.FindResource("EffectErrorBrush") as IBrush ?? Brushes.Red);
             if (pack.Assembly is { } dll && ProjectNodePacks.IsUsed(pack.Id)) AddDll(pack, dll);
         }
         else

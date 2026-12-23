@@ -733,6 +733,13 @@ The first time a project writes its shaders, the editor must be restarted; later
    engine sees it. A mistake then never costs an fxc run.
    Found with #327: a mistake costs little in Unity either way. fxc stops at it after 0.1 s, with the pack's file and line. Only a function that compiles
    costs the minutes. The check is therefore for Unreal, where a mistake would stop the editor.
+   Built for Unity and Godot (#327, `Converter/Gpu/ProjectShaderCheck.cs`): DXC compiles only the functions, `LiberaMath.lsl` and a small kernel that calls
+   each of them, in 0.05 to 0.10 s; the whole interpreter takes 9 to 11 s and finds no more of the author's mistakes. `shaders --project` refuses before it
+   writes, and the card of the pack in the settings shows the same mistake while the pack stays in use, because its formulas are not concerned.
+   LIBERA FX does not ship `dxcompiler.dll` (user, 2026-12-24): the editor gets it from the publisher's release after a click, or takes a file that the user
+   brings, and keeps it in the user's data folder, where the converter looks too (`Converter/Gpu/ShaderCheckCompiler.cs`). The zip and the library are fixed by
+   SHA-256, and the library's is checked again at every load. Without it, or not on Windows x64, the check is skipped and says so. A mistake that the compiler places outside the pack's files is left to the engine. `LIBERAFX_SHADER_CHECK=off` is for the tests that need a broken function in an engine.
+   Unreal can take the same check when it gets project functions.
 4. **Write the function as `graph` where possible.** A formula needs no shader at all and is the advice in the docs.
 
 What stays: a D3D11 project waits for fxc once for each change of a shader function, and every computer without a shared import cache does so once. Not

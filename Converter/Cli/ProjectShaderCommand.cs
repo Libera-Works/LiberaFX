@@ -64,6 +64,11 @@ internal static partial class ProjectShaderCommand
         var shipped = ShaderModule.Load(Path.Combine(folder, Module, Module + ".shader.json"));
         var files = new List<string>();
         var functions = Functions(packs, files);
+        if (ProjectShaderCheck.Run(packs) is { } problem)
+            throw new InvalidDataException($"Node pack '{problem.Pack}', {problem.File}, line {problem.Line}: {(problem.Function.Length > 0 ? $"the function '{problem.Function}'" : "the file")} does not compile: {problem.Message}{(problem.Message.EndsWith('?') ? "" : ".")} Nothing was written.");
+        if (!ProjectShaderCheck.IsAvailable)
+            Console.WriteLine("The functions were not checked: " + (ShaderCheckCompiler.IsSupported ? "this computer does not have the compiler for it. The editor gets it: Settings > Project > Node Packs."
+                : "the compiler for it is for Windows (x64) only.") + " The engine reports a mistake when it compiles them.");
         Directory.CreateDirectory(outdir);
         if (engine == "godot") WriteGodot(outdir, shipped, functions, files, packs);
         else if (engine == "unity") WriteUnity(outdir, shipped, functions, files, packs);

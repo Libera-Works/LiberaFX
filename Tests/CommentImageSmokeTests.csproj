@@ -27,5 +27,10 @@
     <None Include="..\Core\examples\**\*.json"
           Link="Core\examples\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- #327: the compiler that a user gets through the editor (ShaderCheckCompiler.cs), for the tests only: the program does not contain it and no test downloads it. -->
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <PackageReference Include="Microsoft.Direct3D.DXC" Version="[1.10.2611.19]" ExcludeAssets="all" PrivateAssets="all" GeneratePathProperty="true" />
+    <None Include="$(PkgMicrosoft_Direct3D_DXC)\build\native\bin\x64\dxcompiler.dll" Link="ShaderCheckTest\dxcompiler.dll" CopyToOutputDirectory="PreserveNewest" Condition="'$(PkgMicrosoft_Direct3D_DXC)' != ''" />
+  </ItemGroup>
   <Target Name="CopyTestPack" AfterTargets="Build"><Copy SourceFiles="@(TestPackDll)" DestinationFolder="$(OutDir)TestPack" SkipUnchangedFiles="true" /></Target>
 </Project>

@@ -207,6 +207,10 @@ def writer(out: Path, program: Path, switch: str, *rest: str) -> Step:
     return Step(' '.join([switch, *rest]), [str(program), switch, *arguments], 900, variables, out / written)
 
 
+# #327: the engine tests need a function that does not compile, which the converter refuses where the compiler for the check is installed.
+UNCHECKED = {'LIBERAFX_SHADER_CHECK': 'off'}
+
+
 def add_fixtures(steps: Steps, program: Path) -> None:
     """The writers of the test program, and the fixtures made by other tools (Godot smokes, Unity GPU checks)."""
     out, repo = steps.output, paths.REPOSITORY
@@ -224,7 +228,7 @@ def add_fixtures(steps: Steps, program: Path) -> None:
         for engine, folder in (('godot', pack), ('unity', pack / 'unity/Resources')):
             if (name, engine) != ('changed', 'unity'):  # #327: Unity's test edits the list instead, its compiler needs minutes for a shader
                 built.append(Step(f'converter: project interpreter ({name}, {engine})', [*converter[1], 'shaders', '--root', str(repo), '--engine', engine,
-                    '--project', str(pack / 'project.lfxsettings'), '--nodes', str(pack), '--outdir', str(folder)]))
+                    '--project', str(pack / 'project.lfxsettings'), '--nodes', str(pack), '--outdir', str(folder)], variables=UNCHECKED if name == 'broken' else {}))
     sample = repo / 'Samples/NodePack.Studio'   # #329: as its page says
     pack = ['--project', str(sample / 'project.lfxsettings'), '--nodes', str(sample / 'nodes')]
     built += [Step('converter: sample node pack', [*converter[1], 'batch', str(sample / 'effects'), str(out / 'node-pack-sample'), '--force', *pack]),

@@ -36,6 +36,13 @@ public static partial class NodePackShader
     /// <summary>The functions a shader file declares.</summary>
     public static IEnumerable<string> FunctionNames(string text) => Functions().Matches(WithoutComments(text)).Select(match => match.Groups[1].Value);
 
+    /// <summary>The function that holds a line of a shader file: the last one that starts there or before. Empty before the first.</summary>
+    internal static string FunctionAt(string text, int line)
+    {
+        var code = WithoutComments(text);
+        return Functions().Matches(code).LastOrDefault(match => code.AsSpan(0, match.Groups[1].Index).Count('\n') < line)?.Groups[1].Value ?? "";
+    }
+
     internal static IReadOnlyList<NodePackShaderFile> Read(string packFile)
     {
         var folder = Path.Combine(Path.GetDirectoryName(packFile)!, Folder);

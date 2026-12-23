@@ -183,7 +183,11 @@ When a formula is not enough, a node can call a function that you write in shade
 
 **Unity needs minutes for this shader** when a function changed (3 to 5 minutes on our computer). The wait comes when the first GPU effect plays after the change. A file that did not change is not written again, so nothing compiles then. **Godot needs about 5 seconds** when the first GPU effect plays, the same as without functions of your own. Trying out a curve is quicker as a formula: a changed formula compiles no shader.
 
-A function that does not compile is one error with the pack's file and line. Effects that use the pack's functions are then refused, and all others play. After an update of the LIBERA FX plugin, an error may ask you to do step 3 again.
+**A mistake in a function** can be found before the engine sees it, on Windows (x64). This needs Microsoft's shader compiler (DXC), which is not part of LIBERA FX. In **Settings > Project > Node Packs**, choose **Get the compiler…**: a window shows where it comes from, its size, its licence files and the folder in your user data where it is kept, and downloads it when you choose **Download** (32.5 MB). On a computer without internet, choose a file that you downloaded elsewhere. **Remove the compiler** on the same page deletes it.
+
+With it, the pack's card on that page and the command of step 3 name the function, the file and the line, and the command writes nothing. Only the functions are compiled for this, which takes about 0.1 seconds. Without it, nothing is checked; the page and the command say so, and the command writes the files as usual. The converter never downloads anything. Godot has a compiler of its own and can still refuse a function that passes the check.
+
+In the engine, a function that does not compile is one error with the pack's file and line. Effects that use the pack's functions are then refused, and all others play. After an update of the LIBERA FX plugin, an error may ask you to do step 3 again.
 
 The function is in the game's shaders, not in the effect. After a change, this is what you have to do:
 

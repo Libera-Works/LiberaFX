@@ -10,6 +10,10 @@
     <InternalsVisibleTo Include="CommentImageSmokeTests" />
   </ItemGroup>
   <ItemGroup>
+    <!-- #327: what a project's shader function may call (ProjectShaderCheck.cs). -->
+    <EmbeddedResource Include="..\..\Core\Shared\Shaders\GpuShared\LiberaMath.lsl" LogicalName="LiberaMath.lsl" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- #325: what the DLL of a project's node pack is built against. -->
     <ProjectReference Include="..\..\SDK\LiberaFx.Nodes.Abstractions\LiberaFx.Nodes.Abstractions.csproj" />
   </ItemGroup>
