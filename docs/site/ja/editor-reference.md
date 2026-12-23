@@ -353,7 +353,7 @@ F カーブは、常にエフェクトの **1 本あたりのサンプル数** �
 
 ### スプライトアニメーション
 
-![4セルを読み込んだ Sprite Animation の編集画面](../../images/sprite-animation-ja.png)
+![4セルを読み込んだ Sprite Animation の編集画面](../images/sprite-animation-ja.png)
 
 読み込みから適用までの手順は [Sprite Animation](sprite-animation.md)を参照してください。
 

@@ -442,7 +442,7 @@ samples.
 
 ### Sprite Animation
 
-![Sprite Animation with four loaded cells and a frame track](../images/sprite-animation-en.png)
+![Sprite Animation with four loaded cells and a frame track](images/sprite-animation-en.png)
 
 For loading, editing and applying the animation, follow [Sprite Animation](sprite-animation.md).
 

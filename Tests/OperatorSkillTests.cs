@@ -94,6 +94,13 @@ internal static class OperatorSkillTests
             Require(read.RootElement.GetProperty("markdown").GetString()!.Contains("Point Set", StringComparison.Ordinal),
                 $"libera_docs_read did not return the {language} Point Sets page.");
         }
+        // The pictures ship too: a page that is opened from the Docs folder shows them, also without a network.
+        var docs = Path.Combine(AppContext.BaseDirectory, "Docs");
+        var pictures = Directory.GetFiles(docs, "*.md", SearchOption.AllDirectories).SelectMany(page =>
+            Regex.Matches(File.ReadAllText(page), @"!\[[^\]]*\]\(([^)\s]+)").Select(match => (Page: page, Link: match.Groups[1].Value))).ToArray();
+        var missing = pictures.Where(picture => !picture.Link.Contains("://", StringComparison.Ordinal) &&
+            !File.Exists(Path.Combine(Path.GetDirectoryName(picture.Page)!, picture.Link))).Select(picture => $"{Path.GetRelativePath(docs, picture.Page)}: {picture.Link}").ToArray();
+        Require(pictures.Length > 100 && missing.Length == 0, $"The bundled guides miss {missing.Length} of {pictures.Length} pictures: {string.Join(", ", missing.Take(5))}");
         using var search = System.Text.Json.JsonDocument.Parse(DocumentationMcpTools.Search("Owner Matrix"));
         Require(search.RootElement.GetProperty("results").GetArrayLength() > 0, "libera_docs_search found no Owner Matrix section.");
         foreach (var page in new[] { "../README", "..\\LiberaFx", "C:/Windows/win", "_layouts/bilingual" })

@@ -31,7 +31,7 @@ A **local image is a preview source**. Applying the animation uses the selected 
 3. Select a frame on the bottom **Timeline**. Insert, reorder or remove frames to set the playback order.
 4. Set FPS, the playback range and looping. A frame's duration is measured in frames: at 8 FPS, a duration of 2 holds it for 0.25 seconds.
 
-[![Released Sprite Animation editor with four glow cells, a frame preview and a four-frame timeline](../images/sprite-animation-en.png)](../images/sprite-animation-en.png)
+[![Released Sprite Animation editor with four glow cells, a frame preview and a four-frame timeline](images/sprite-animation-en.png)](images/sprite-animation-en.png)
 
 The large area edits cells, the right side previews a frame, and the bottom controls frame order. In this example a local image is loaded without an engine, so Apply is disabled.
 

@@ -31,7 +31,7 @@ title: Sprite Animation
 3. 下部の **タイムライン** でコマを選びます。挿入・並べ替え・削除で再生順を決めます。
 4. FPS、再生範囲、ループを設定します。コマの長さはフレーム単位です。8 FPS で長さを2にすると、そのコマを0.25秒表示します。
 
-[![4枚のグローセル、右側のフレームプレビュー、下部の4コマを表示した Sprite Animation の実画面](../../images/sprite-animation-ja.png)](../../images/sprite-animation-ja.png)
+[![4枚のグローセル、右側のフレームプレビュー、下部の4コマを表示した Sprite Animation の実画面](../images/sprite-animation-ja.png)](../images/sprite-animation-ja.png)
 
 中央でセルを編集し、右側で1コマを確認し、下部で再生順を決めます。この例はエンジンなしでローカル画像を読み込んでいるので、「適用」は無効です。
 
