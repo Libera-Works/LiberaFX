@@ -7,16 +7,17 @@ namespace LiberaFx.Tests;
 /// <summary>
 /// scope-life.lfxp and scope-life.txt (#369), written by --effect-node-fixtures: how groups begin and end, in one effect with
 /// "End automatically when idle" off. On Start spawns
-///   Outer   Life Time 0.5 s. In it, from its own On Start:
-///             Inner  Life Time 0.2 s; its On Destroy sends "innerGone" through Outer to the game
-///             Held   Life Time 0.6 s, longer than Outer; its Owner Destroy sends "heldEnded" the same way, and Outer waits for it.
+///   Outer   Life Time 0.49 s. In it, from its own On Start:
+///             Inner  Life Time 0.19 s; its On Destroy sends "innerGone" through Outer to the game
+///             Held   Life Time 0.59 s, longer than Outer; its Owner Destroy sends "heldEnded" the same way, and Outer waits for it.
 ///                    Game I/O cards in it: the game's Signal "ring" fires its "rang", which carries a value, without a pin on the way
 ///           The game's Signal "ask" goes through Outer into Inner, which answers "answered" the same way back.
-///   Played  an Effect node: a burst of 0.25 s with "End automatically when idle" on and On Destroy, "played"
-/// Outer's own On Destroy sends "outerGone", and its Destroy (natural) spawns After (0.1 s), "afterGone". Then nothing is
-/// left to do, and the effect waits. The game's Signal "again" after 1 s spawns Late (0.1 s), "lateGone".
+///   Played  an Effect node: a burst of 0.26 s with "End automatically when idle" on and On Destroy, "played"
+/// Outer's own On Destroy sends "outerGone", and its Destroy (natural) spawns After (0.09 s), "afterGone". Then nothing is
+/// left to do, and the effect waits. The game's Signal "again" after 1 s spawns Late (0.09 s), "lateGone".
 /// scope-life.txt is what the game does and hears, at 60 steps per second: "fire STEP NAME" and "hear STEP NAME" by step, the order
-/// within a step left open. .NET, the native test and the engine tests read the same file.
+/// within a step left open. No length is a whole number of steps: on such a border the rounding of the step length (a double here, a
+/// float in Unreal) would decide the step. .NET, the native test and the engine tests read the same file.
 /// </summary>
 internal static class ScopeLifeFixture
 {
@@ -31,7 +32,7 @@ internal static class ScopeLifeFixture
         hear 20 rang
         hear 30 heldEnded
         hear 36 outerGone
-        hear 42 afterGone
+        hear 41 afterGone
         fire 60 again
         hear 65 lateGone
         """;
@@ -64,16 +65,16 @@ internal static class ScopeLifeFixture
         var ask = In("ask");
         var (question, answer) = (In("ask"), Out("answered"));
         var (ended, gone) = (FinishFixtures.Node("OnDestroy"), Out("innerGone"));
-        var inner = Group("Inner", [Life(0.2), question, answer, ended, gone],
+        var inner = Group("Inner", [Life(0.19), question, answer, ended, gone],
             [new(question.Id, answer.Id, "signal", "then"), new(ended.Id, gone.Id, "signal", "then")]);
         var (owner, heldGone) = (FinishFixtures.Node("OwnerDestroy"), Out("heldEnded"));
         var (ring, rang, strength) = (Input("ring"), InnerGameIoTests.Node("OutputSignal", ("name", "rang"), ("valueType", 1)),
             FinishFixtures.Node("Float", FinishFixtures.Parameter("value", "float", 3.0)));
-        var held = Group("Held", [Life(0.6), owner, heldGone, ring, rang, strength],
+        var held = Group("Held", [Life(0.59), owner, heldGone, ring, rang, strength],
             [new(owner.Id, heldGone.Id, "signal", "then"), new(ring.Id, rang.Id, "signal", "then"), new(strength.Id, rang.Id, "value")]);
         var (over, outerGone) = (FinishFixtures.Node("OnDestroy"), Out("outerGone"));
         var (answered, innerGone, heldEnded) = (Out("answered"), Out("innerGone"), Out("heldEnded"));
-        return Group("Outer", [Life(0.5), start, both, ask, inner, held, answered, innerGone, heldEnded, over, outerGone],
+        return Group("Outer", [Life(0.49), start, both, ask, inner, held, answered, innerGone, heldEnded, over, outerGone],
         [
             new(start.Id, both.Id, "signal", "then"), new(both.Id, inner.Id, "spawn", "then_0"), new(both.Id, held.Id, "spawn", "then_1"),
             new(ask.Id, inner.Id, InPin(inner, "ask"), "then"),
@@ -85,16 +86,16 @@ internal static class ScopeLifeFixture
     private static GraphNodeSnapshot Played()
     {
         var (destroy, finished) = (FinishFixtures.Node("OnDestroy"), FinishFixtures.Signal("finished"));
-        var effect = new GraphSnapshot([FinishFixtures.Cpu(0.25, 0), destroy, finished], [new(destroy.Id, finished.Id, "signal", "then")])
+        var effect = new GraphSnapshot([FinishFixtures.Cpu(0.26, 0), destroy, finished], [new(destroy.Id, finished.Id, "signal", "then")])
             { AutoDestroyWhenIdle = true, FixedSeed = 1 };
         return EffectNodeAssets.CreateNode(new EffectNodeAssets.LoadedEffect("burst.lfxproj", effect, "1", []), null, null, 0, 0);
     }
 
-    // A group of 0.1 s whose On Destroy sends a Signal.
+    // A group of 0.09 s whose On Destroy sends a Signal.
     private static GraphNodeSnapshot Short(string name, string signal)
     {
         var (ended, gone) = (FinishFixtures.Node("OnDestroy"), Out(signal));
-        return Group(name, [Life(0.1), ended, gone], [new(ended.Id, gone.Id, "signal", "then")]);
+        return Group(name, [Life(0.09), ended, gone], [new(ended.Id, gone.Id, "signal", "then")]);
     }
 
     private static GraphNodeSnapshot Group(string name, GraphNodeSnapshot[] nodes, GraphConnectionSnapshot[] edges) =>

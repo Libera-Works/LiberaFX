@@ -12,7 +12,9 @@ internal static class ScopeFixtureTests
     public static void Run(string library)
     {
         Draws();
-        Life(library);
+        // As Core's test plays it, and with the delta of an engine that keeps it as a float: no length may fall on a step.
+        Life(library, 1 / 60.0);
+        Life(library, 1 / 60f);
         Console.WriteLine("Scope fixtures passed: every renderer in a group, and how groups begin and end.");
     }
 
@@ -23,7 +25,7 @@ internal static class ScopeFixtureTests
         Require(SpawnableGroupPackageBinary.Deserialize(SpawnableGroupPackageBinary.Serialize(package)).Templates.Count == 4, "They survive the package.");
     }
 
-    private static void Life(string library)
+    private static void Life(string library, double delta)
     {
         var graph = ScopeLifeFixture.Graph();
         var package = SpawnableGroupPackage.Compile(graph);
@@ -36,11 +38,11 @@ internal static class ScopeFixtureTests
         {
             // A Signal of the game comes before the step that it belongs to.
             foreach (var item in script.Where(item => item.Fire && item.Step == step)) session.SendSignal(Input(item.Name));
-            session.Advance(step / 60.0, step == 0 ? 0 : 1 / 60.0);
+            session.Advance(step * delta, step == 0 ? 0 : delta);
             var got = session.GameIoEvents.Skip(heard).Select(item => item.PortName).Order(StringComparer.Ordinal).ToArray();
             heard = session.GameIoEvents.Count;
             var expected = script.Where(item => !item.Fire && item.Step == step).Select(item => item.Name).Order(StringComparer.Ordinal).ToArray();
-            Require(got.SequenceEqual(expected), $"Step {step}: heard '{string.Join(", ", got)}', expected '{string.Join(", ", expected)}'.");
+            Require(got.SequenceEqual(expected), $"Step {step} of {delta:R} s: heard '{string.Join(", ", got)}', expected '{string.Join(", ", expected)}'.");
             Require(session.RootVisible, "With End automatically when idle off the effect waits.");
         }
         Require(session.ActiveCount == 0, "Every group is over.");
