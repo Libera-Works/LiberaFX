@@ -144,14 +144,10 @@ Ref<Compositor> worldEnvironmentCompositor(Camera3D* camera)
 
 }
 
-void ensurePostProcessEffect(Camera3D* camera)
+auto drawingCompositor(Camera3D* camera, bool& shared) -> Ref<Compositor>
 {
-    if (!camera || !camera->is_inside_tree()) {
-        return;
-    }
-    const auto cameraId = static_cast<std::int64_t>(camera->get_instance_id());
     auto compositor = camera->get_compositor();
-    auto shared = false;
+    shared = false;
     if (compositor.is_null()) {
         // The camera draws with the World3D compositor (WorldEnvironment) when it has none of its own; adding one to
         // the camera would hide that compositor's effects.
@@ -162,6 +158,17 @@ void ensurePostProcessEffect(Camera3D* camera)
         compositor.instantiate();
         camera->set_compositor(compositor);
     }
+    return compositor;
+}
+
+void ensurePostProcessEffect(Camera3D* camera)
+{
+    if (!camera || !camera->is_inside_tree()) {
+        return;
+    }
+    const auto cameraId = static_cast<std::int64_t>(camera->get_instance_id());
+    auto shared = false;
+    const auto compositor = drawingCompositor(camera, shared);
     auto effects = compositor->get_compositor_effects();
     if (hasEffectFor(effects, cameraId)) {
         return;

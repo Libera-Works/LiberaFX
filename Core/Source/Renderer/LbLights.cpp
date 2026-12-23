@@ -23,6 +23,22 @@ auto scoreOf(const LightCandidates& from, std::size_t index) noexcept -> double
         std::isfinite(position[1]) && std::isfinite(position[2]) && std::isfinite(score);
     return finite && color[3] > 0 && from.brightness[index] > 0 && radius > 0 ? score : 0;
 }
+
+auto lightOf(const LightCandidates& from, std::size_t index, std::uint32_t slot, double fade) noexcept -> Light
+{
+    const auto* color = from.colors + index * 4;
+    const auto strength = static_cast<float>(fade) * color[3] * from.brightness[index];
+    auto light = Light{};
+    light.slot = slot;
+    light.particle = from.ids[index];
+    light.radius = from.radii[index];
+    for (auto lane = std::size_t{}; lane < 3; ++lane)
+    {
+        light.position[lane] = from.origin[lane] + from.positions[index * 3 + lane];
+        light.color[lane] = std::max(color[lane], 0.0f) * strength;
+    }
+    return light;
+}
 } // namespace lights_detail
 using namespace lights_detail;
 
@@ -129,20 +145,26 @@ void LightSelection::update(const LightCandidates& candidates, double time)
     for (auto slot = std::size_t{}; slot < slots_.size(); ++slot)
     {
         if (slots_[slot].particle == 0 || slots_[slot].fade <= 0) continue;
-        const auto index = scored_[static_cast<std::size_t>(ranks_[slot])].index;
-        const auto* color = candidates.colors + index * 4;
-        const auto strength = static_cast<float>(slots_[slot].fade) * color[3] * candidates.brightness[index];
-        auto light = Light{};
-        light.slot = static_cast<std::uint32_t>(slot);
-        light.particle = slots_[slot].particle;
-        light.radius = candidates.radii[index];
-        for (auto lane = std::size_t{}; lane < 3; ++lane)
-        {
-            light.position[lane] = candidates.origin[lane] + candidates.positions[index * 3 + lane];
-            light.color[lane] = std::max(color[lane], 0.0f) * strength;
-        }
-        lights_.push_back(light);
+        lights_.push_back(lightOf(candidates, scored_[static_cast<std::size_t>(ranks_[slot])].index, static_cast<std::uint32_t>(slot), slots_[slot].fade));
     }
+}
+
+void LightSelection::takeAll(const LightCandidates& candidates)
+{
+    clear();
+    scored_.clear();
+    for (auto index = std::size_t{}; index < candidates.count; ++index)
+        if (const auto score = scoreOf(candidates, index); score > 0)
+            scored_.push_back({candidates.ids[index], score, static_cast<std::uint32_t>(index), -1});
+    if (scored_.size() > kLbMaxLights)
+    {
+        std::nth_element(scored_.begin(), scored_.begin() + kLbMaxLights, scored_.end(), [](const Scored& left, const Scored& right) {
+            return left.score != right.score ? left.score > right.score : left.id < right.id;
+        });
+        scored_.resize(kLbMaxLights);
+        std::sort(scored_.begin(), scored_.end(), [](const Scored& left, const Scored& right) { return left.index < right.index; });
+    }
+    for (const auto& item : scored_) lights_.push_back(lightOf(candidates, item.index, static_cast<std::uint32_t>(lights_.size()), 1));
 }
 
 auto LightFrame::create(const Draw& draw, std::unique_ptr<LightFrame>& out) noexcept -> Result
@@ -177,7 +199,7 @@ void LightFrame::clear() noexcept
     selection_.clear();
 }
 
-auto LightFrame::update(SpawnableHost& host, const SpawnableScope& scope, const RendererFrameView& view) noexcept -> Result
+auto LightFrame::update(SpawnableHost& host, const SpawnableScope& scope, const RendererFrameView& view, bool all) noexcept -> Result
 {
     auto result = frame_->update(host, scope, view);
     if (result == Result::Ok)
@@ -185,8 +207,10 @@ auto LightFrame::update(SpawnableHost& host, const SpawnableScope& scope, const 
         try
         {
             const auto& frame = *frame_;
-            selection_.update({frame.count(), frame.ids(), frame.columnValues(columns_[0]), frame.columnValues(columns_[1]),
-                frame.columnValues(columns_[2]), frame.columnValues(columns_[3]), frame.origin()}, host.timeSnapshot().effectTime);
+            const auto candidates = LightCandidates{frame.count(), frame.ids(), frame.columnValues(columns_[0]), frame.columnValues(columns_[1]),
+                frame.columnValues(columns_[2]), frame.columnValues(columns_[3]), frame.origin()};
+            if (all) selection_.takeAll(candidates);
+            else selection_.update(candidates, host.timeSnapshot().effectTime);
         }
         catch (...)
         {

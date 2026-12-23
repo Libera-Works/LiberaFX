@@ -3,7 +3,8 @@ extends SceneTree
 # #150 the Light Renderer (lights.lfxp, Tests/LightsFixture.cs): five white particles 1 m apart along x, each a light of
 # brightness 2 and radius 3 m; three are lights at once, the ones with the lowest ids: x = -3, -2 and -1. They light a white
 # floor 1 m below exactly as three OmniLight3D of energy 2, range 3 and attenuation 2 at the same places. lights-fake.lfxp asks
-# for fake lights; Godot makes engine lights of them and says so once. Hidden or freed, the effect leaves no light.
+# for fake lights; the Compatibility renderer makes engine lights of them and says so once (Forward+ and Mobile: fake_lights_smoke).
+# Hidden or freed, the effect leaves no light.
 # Fixtures: LiberaFx.Tests --visual-check-fixtures.
 const SIZE := 256
 var failures := 0
@@ -60,12 +61,13 @@ func run() -> void:
 	effect.free()
 	black(await look(null, "lights-freed"), "a freed effect leaves no light")
 
-	for turn in 2:
-		effect = play("lights-fake.lfxp")
-		seen = await look(effect, "lights-fake")
-		same(seen, expected, "fake lights are engine lights here")
-		effect.free()
-	check(log.notes.size() == 1, "one note in the run: %s" % [log.notes])
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		for turn in 2:
+			effect = play("lights-fake.lfxp")
+			seen = await look(effect, "lights-fake")
+			same(seen, expected, "fake lights are engine lights here")
+			effect.free()
+		check(log.notes.size() == 1, "one note in the run: %s" % [log.notes])
 	OS.remove_logger(log)
 	if failures == 0:
 		print("PASS: the Light Renderer's particles light the scene as lamps of the same strength")

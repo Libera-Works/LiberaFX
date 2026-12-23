@@ -2,6 +2,7 @@
 #include "LbInteropInternal.h"
 #include "LbInteropDrawDescriptionInternal.h"
 #include "liberafx/LiberaFX.h"
+#include "liberafx/engine/Renderer/LbFakeLight.h"
 #include "liberafx/engine/Renderer/LbLights.h"
 
 #include <algorithm>
@@ -78,6 +79,11 @@ LiberaResult LIBERA_INTEROP_CALL libera_lights_clear(LiberaLightsHandle lights)
 double LIBERA_INTEROP_CALL libera_light_falloff(double distance, double radius, double minimum)
 {
     return liberafx::draw::lightFalloff(distance, radius, minimum);
+}
+
+uint32_t LIBERA_INTEROP_CALL libera_fake_light_step(double resolution, uint32_t width, uint32_t height, uint32_t previous)
+{
+    return liberafx::draw::fakeLightStep(resolution, width, height, previous);
 }
 
 } // extern "C"

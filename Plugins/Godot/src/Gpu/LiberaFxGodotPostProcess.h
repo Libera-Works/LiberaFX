@@ -7,6 +7,7 @@
 #pragma once
 #include "liberafx/engine/Renderer/LbPostProcess.h"
 #include <godot_cpp/classes/compositor_effect.hpp>
+#include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/classes/render_data.hpp>
 #include <godot_cpp/variant/rid.hpp>
 #include <godot_cpp/variant/transform3d.hpp>
@@ -15,7 +16,7 @@
 #include <cstdint>
 #include <memory>
 
-namespace godot { class Camera3D; class RenderingDevice; class PackedByteArray; }
+namespace godot { class Camera3D; class Compositor; class RenderingDevice; class PackedByteArray; }
 
 namespace liberafx::godot_adapter {
 namespace render_targets { class RenderTargetPass; }
@@ -28,6 +29,9 @@ void withdrawPostProcessEntries(std::uint64_t player);
 // The merged block for a drawing camera: by instance id when the effect knows it, else the published view whose
 // camera is nearest to the render transform. False when nothing takes part (skip the pass). Any thread.
 bool mergedPostProcessBlock(std::uint64_t camera, const godot::Transform3D& renderTransform, post_process::Block& block);
+// The compositor that draws `camera`, a camera in the tree: its own, else the World3D's (WorldEnvironment; shared: it draws
+// every camera of the world), else a new one put on the camera. Main thread.
+auto drawingCompositor(godot::Camera3D* camera, bool& shared) -> godot::Ref<godot::Compositor>;
 // Puts a LiberaPostProcessEffect on the compositor that draws `camera`: the camera's own, else the World3D's
 // (WorldEnvironment), else a new Compositor on the camera. Main thread; no-op when one is already there. The effect
 // also draws render target slots (#131): players with renderers under a Render Texture target call it too.

@@ -13,7 +13,7 @@ A **Light renderer** makes each particle a light. It is a renderer card, like Sp
 * **CPU Light Renderer** in a CPU particle: each live particle lights what is near it. Put it beside the card that draws the particle itself. See [CPU particles](cpu-particles.md).
 * **Direct Light Renderer** in a [Direct Draw](direct-draw.md): one light, for example the flash of an explosion.
 
-> **Today:** the lights work in Godot, as engine lights. Unreal Engine and Unity leave the card out: the rest of the effect plays, the log says so once, and the effect's statistics count it. Fake lights come next; until then a card set to Fake light makes engine lights.
+> **Today:** the lights work in Godot. Unreal Engine and Unity leave the card out: the rest of the effect plays, the log says so once, and the effect's statistics count it.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -49,17 +49,36 @@ A light takes no material and has no picture of its own: use a sprite for what t
 
 * **No shadows, and it goes through walls.** Nothing stops the light. Near a thin wall or floor, choose a Radius that ends before the other side.
 * It lights the scene, not the effect's own unlit sprites.
+* A fake light lights only what the camera sees: reflections and mirrors do not show it, and translucent objects are not lit.
+* A fake light does not know the color of a surface. It takes the hue from the picture and guesses the brightness, so a black floor glows a little more than it should.
 
 ## Settings
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | Light type | Fake light | **Fake light** is meant for many lights: it is drawn over the picture. **Engine light** is a real light of the engine. |
-| Engine lights at once | 8 | How many particles of the card are engine lights at the same time, 1 to 4096. |
+| Engine lights at once | 8 | How many particles of the card are engine lights at the same time, 1 to 4096. Fake lights need no such number: every live particle is one, up to 4096. |
 
-When more particles want to be lights than are allowed, the strongest win: bright ones with a large radius first. A light stays on until another is clearly stronger (1.25 times), and such a change fades over a tenth of a second.
+When more particles want to be engine lights than are allowed, the strongest win: bright ones with a large radius first. A light stays on until another is clearly stronger (1.25 times), and such a change fades over a tenth of a second.
+
+## The size of the fake lights
+
+All fake lights that a camera sees are added up in a picture of their own, which then goes onto the camera's picture once. That picture may be smaller, because light is soft. This saves time with many or large lights.
+
+The game sets its size, for example in its graphics options, and can change it at any time:
+
+| Value | Size of the lights' picture |
+| --- | --- |
+| 0 (automatic, the default) | About 540 lines high: half the width and height in Full HD, a quarter in 4K |
+| 1, 0.5, 0.33, 0.25 | That part of the width and height. Other values take the nearest of these |
+
+Too small a value shows first at thin objects in front of a lit wall and at very small lights.
+
+In Godot, call `LiberaFxQuality.set_fake_light_resolution(0.5)`. The value at the start is the project setting **Libera Fx › Quality › Fake Light Resolution**. `LiberaFxQuality.get_used_fake_light_resolution(camera)` tells what a camera uses now.
 
 ## Limits of the engine
+
+Godot's Compatibility renderer cannot draw fake lights, and Mobile cannot while MSAA is on. There a fake light becomes an engine light, the log says so once, and **Engine lights at once** counts.
 
 Engine lights share the engine's own limits with the lights of your scene. In Godot the Mobile and Compatibility renderers light one mesh with at most 8 of these lights, and Compatibility shows 32 in a frame unless the project setting is raised; Forward+ takes 512 in view. Split a large floor into pieces if lights are missing on it.
 
@@ -67,6 +86,6 @@ Engine lights have no shadows and are not part of baked light or fog.
 
 ## Several cameras
 
-A light is one object in the scene, and every camera sees the same one. If its Render Graph reads the camera, it follows one camera, [as a decal does](decal-renderer.md#one-camera), and the card shows a note.
+Every camera sees the same lights. A camera that a LOD row leaves out does not see a fake light; an engine light is one object in the scene and is on while any camera needs it. If its Render Graph reads the camera, it follows one camera, [as a decal does](decal-renderer.md#one-camera), and the card shows a note.
 
 A light draws into the scene only, not into a [Render Texture target](render-targets.md).

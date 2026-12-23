@@ -2896,7 +2896,7 @@
       "timeoutSeconds": 180
     },
     "lights_smoke": {
-      "$comment": "#150: the Light Renderer's particles light a floor exactly as OmniLight3D of the same strength at the same places; a fake light is an engine light and says so once; hidden or freed, no light stays. Reads real pixels.",
+      "$comment": "#150: the Light Renderer's particles light a floor exactly as OmniLight3D of the same strength at the same places; in Compatibility a fake light is an engine light and says so once; hidden or freed, no light stays. Reads real pixels.",
       "files": [
         {
           "from": "visual-check/lights.lfxp",
@@ -2912,6 +2912,24 @@
         "mobile",
         "forward_plus",
         "gl_compatibility"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
+    "fake_lights_smoke": {
+      "$comment": "#150: every pixel of a floor under five fake lights against the formula, for each size of the sum, with two cameras, another world and MSAA (Mobile makes engine lights then); hidden or freed, no light stays. Reads real pixels.",
+      "files": [
+        {
+          "from": "visual-check/lights-fake.lfxp",
+          "to": "lights-fake.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
       ],
       "window": true,
       "env": {},

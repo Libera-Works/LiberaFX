@@ -22,6 +22,72 @@
       "bindings": []
     },
     {
+      "module": "fake-light",
+      "moduleVersion": 1,
+      "profile": "raster",
+      "path": "src/Gpu/Shaders/LiberaFakeLight.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaFakeLight.cpp"
+      ],
+      "bindings": [
+        {
+          "name": "Lights",
+          "engineName": "_Lights",
+          "slot": 0
+        },
+        {
+          "name": "SceneDepth",
+          "engineName": "_SceneDepth",
+          "slot": 1
+        },
+        {
+          "name": "SceneNormal",
+          "engineName": "_SceneNormal",
+          "slot": 2
+        },
+        {
+          "name": "Picture",
+          "engineName": "_Picture",
+          "slot": 3
+        },
+        {
+          "name": "SmallNormal",
+          "engineName": "_SmallNormal",
+          "slot": 4
+        },
+        {
+          "name": "Sum",
+          "engineName": "_Sum",
+          "slot": 5
+        },
+        {
+          "name": "Screen",
+          "engineName": "pc.Screen",
+          "slot": -1
+        },
+        {
+          "name": "Small",
+          "engineName": "pc.Small",
+          "slot": -1
+        },
+        {
+          "name": "Unproject",
+          "engineName": "pc.Unproject",
+          "slot": -1
+        },
+        {
+          "name": "DepthRead",
+          "engineName": "pc.DepthRead",
+          "slot": -1
+        },
+        {
+          "name": "Options",
+          "engineName": "pc.Options",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "fluid-2d-shading",
       "moduleVersion": 1,
       "profile": "material",

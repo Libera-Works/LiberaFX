@@ -52,6 +52,9 @@ public:
 
     // time: the effect's, in seconds. A time that goes back starts again. The same time twice changes nothing.
     void update(const LightCandidates& candidates, double time);
+    // Fake lights: every candidate that gives light, without choosing or fading; of more than kLbMaxLights the strongest.
+    // A slot is then only the place in the list.
+    void takeAll(const LightCandidates& candidates);
     void clear() noexcept;
     auto maximum() const noexcept -> std::uint32_t { return static_cast<std::uint32_t>(slots_.size()); }
     auto lights() const noexcept -> const std::vector<Light>& { return lights_; } // by slot, ascending; no dark ones
@@ -85,8 +88,8 @@ public:
     // InvalidArgument unless the draw is of kind Light.
     static Result create(const Draw& draw, std::unique_ptr<LightFrame>& out) noexcept;
 
-    // Owner thread, between advances. On failure there are no lights.
-    Result update(SpawnableHost& host, const SpawnableScope& scope, const RendererFrameView& view = {}) noexcept;
+    // Owner thread, between advances. On failure there are no lights. all: takeAll, for an engine that draws fake lights.
+    Result update(SpawnableHost& host, const SpawnableScope& scope, const RendererFrameView& view = {}, bool all = false) noexcept;
     // Nothing may be seen this frame. The next update starts again: lights are on at once.
     void clear() noexcept;
     auto lights() const noexcept -> const std::vector<Light>& { return selection_.lights(); }

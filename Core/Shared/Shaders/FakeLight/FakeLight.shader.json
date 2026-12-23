@@ -1,0 +1,60 @@
+{
+  // The fake lights of the Light Renderer (#150, docs/design/light-renderer.md sections 7.2, 7.4 and 7.6): all lights that
+  // one camera sees are added up in a target of 1/n of the picture, and the sum goes onto the picture once, before
+  // translucent objects.
+  //   Copy     the picture as it is, because it cannot be read while it is drawn on. Size of the picture.
+  //   Normals  one normal per small pixel, from the engine's normals or from the depth. Size of the sum.
+  //   Light    one ball per light, 240 vertices each, blended by adding into the sum. Draw the faces that look away from the
+  //            camera, so it also works with the camera inside. No depth test.
+  //   Resolve  the sum times the guessed colour of the surface, blended by adding onto the picture.
+  // Space: the camera's, x right, y up, z forward, in host units: the same in every engine.
+  //   Lights: 2 float4 per light: place and radius; colour (what a white matte surface at one HOST UNIT returns) and 0.
+  // Not declared here: a multisampled depth. The Godot glue rewrites the declaration and the reads of SceneDepth for it.
+  "schemaVersion": 1,
+  "id": "fake-light",
+  "version": 1,
+  "prefix": "LiberaFakeLight",
+  "source": "FakeLight.lsl",
+  "imports": [ "../GpuShared/LiberaMath.lsl", "FakeLightMath.lsl" ],
+  "resources": [
+    { "name": "Lights", "kind": "buffer", "type": "float4" },
+    { "name": "SceneDepth", "kind": "texture2D", "sampler": "Point" },
+    { "name": "SceneNormal", "kind": "texture2D", "sampler": "Point" },
+    { "name": "Picture", "kind": "texture2D", "sampler": "Point" },
+    { "name": "SmallNormal", "kind": "texture2D", "sampler": "Point" },
+    { "name": "Sum", "kind": "texture2D", "sampler": "Point" },
+    { "name": "Point", "kind": "sampler" }
+  ],
+  // 80 bytes: a push constant in Godot.
+  "constants": [
+    // xy the size of the picture in pixels, zw one divided by it.
+    { "name": "Screen", "type": "float4" },
+    // x n (the sum is 1/n of the picture), yz the size of the sum, w unused.
+    { "name": "Small", "type": "float4" },
+    // Camera space xy = (uv * xy + zw) * distance; an orthographic camera leaves the distance out.
+    { "name": "Unproject", "type": "float4" },
+    // Distance from the depth d: x / (d + y); orthographic (z = 1): (d + y) * x.
+    { "name": "DepthRead", "type": "float4" },
+    // x 1 = SceneNormal holds the engine's normals (0..1, camera space with z towards the camera), 0 = from the depth;
+    // y what the picture stores for 1.0 of light; z -1 = clip y points up while uv y points down, 1 = both down;
+    // w the smallest distance to a light that counts, in host units.
+    { "name": "Options", "type": "float4" }
+  ],
+  "passes": [
+    { "name": "Copy", "varyings": [ { "name": "uv", "type": "float2" } ],
+      "state": { "blend": "opaque", "cull": "off", "depthWrite": false, "depthTest": "always" } },
+    { "name": "Normals", "varyings": [ { "name": "uv", "type": "float2" } ],
+      "state": { "blend": "opaque", "cull": "off", "depthWrite": false, "depthTest": "always" } },
+    { "name": "Light", "varyings": [ { "name": "which", "type": "uint" } ],
+      "state": { "blend": "additive", "cull": "front", "depthWrite": false, "depthTest": "always" } },
+    { "name": "Resolve", "varyings": [ { "name": "uv", "type": "float2" } ],
+      "state": { "blend": "additive", "cull": "off", "depthWrite": false, "depthTest": "always" } }
+  ],
+  "profiles": {
+    "raster": {
+      "outputs": {
+        "godot": { "path": "src/Gpu/Shaders/LiberaFakeLight.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fakeLight" }
+      }
+    }
+  }
+}

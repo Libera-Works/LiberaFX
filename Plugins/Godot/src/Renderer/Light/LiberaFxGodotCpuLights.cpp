@@ -1,6 +1,6 @@
 // #150 the Light Renderer (docs/site/light-renderer.md) in Godot: Core decides which particles are lights and how strong
 // (draw::LightFrame); here each of its slots is one OmniLight3D of the RenderingServer, without a node, in all three
-// renderers. A fake light is an engine light too until the picture pass exists (docs/design/light-renderer.md, stage 2).
+// renderers. Fake lights go to the picture pass (LiberaFxGodotFakeLights.h) where the renderer has one, else they are engine lights.
 //
 // Units: Godot's omni light with attenuation 2 gives (1 - (d / range)^4)^2 / d^2, and energy 1 lights a white matte surface at
 // distance 1 to white: Core's own falloff and brightness. d is in Godot units, so the energy grows with their square.
@@ -14,7 +14,6 @@
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/classes/world3d.hpp>
-#include <godot_cpp/variant/utility_functions.hpp>
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -32,9 +31,7 @@ auto PackageRenderRenderer::makeCpuLightRenderable(const CpuParticleDraw& draw, 
 {
     out.bounds = draw.bounds;
     out.lightKey = lod_views::nextDrawKey();
-    static auto noted = false; // main thread, one run
-    if (draw.light->light.type == draw::LightType::Fake && !std::exchange(noted, true))
-        godot::UtilityFunctions::print("LIBERA FX: a fake light is drawn as an engine light: this version cannot draw it in Godot yet.");
+    if (draw.light->light.type == draw::LightType::Fake) out.fakeLights = fake_lights::create();
     return draw::LightFrame::create(*draw.light, out.lights);
 }
 
@@ -72,12 +69,24 @@ auto PackageRenderRenderer::updateCpuLights(SpawnableHost& host, const Spawnable
         seen.cameraToWorld = view.data();
         seen.projection = projection.data();
     }
-    if (const auto result = renderable.lights->update(host, scope, seen); result != Result::Ok) return result;
+    const auto fake = renderable.fakeLights && fake_lights::supported();
+    if (const auto result = renderable.lights->update(host, scope, seen, fake); result != Result::Ok) return result;
     const auto place = renderable.lights->place();
     renderable.placed = godot::Transform3D(godot::Basis(), godot::Vector3(place[0], place[1], place[2]));
     renderable.hasPlaced = true;
 
     const auto& lights = renderable.lights->lights();
+    if (renderable.fakeLights)
+    {
+        if (fake)
+        {
+            fake_lights::show(*renderable.fakeLights, node, renderable.lightKey, draw.sort.viewLayer, lights, unit);
+            renderable.lightShown.assign(renderable.engineLights.size(), false); // of a time with MSAA
+            renderable.activeCount = static_cast<std::uint32_t>(lights.size());
+            return Result::Ok;
+        }
+        fake_lights::hide(*renderable.fakeLights);
+    }
     const auto needed = lights.empty() ? std::size_t{} : static_cast<std::size_t>(lights.back().slot) + 1; // ascending by slot
     while (renderable.engineLights.size() < needed)
     {
@@ -121,6 +130,7 @@ void PackageRenderRenderer::showCpuLights(CpuParticleRenderInstance& renderable,
     if (!server) return;
     if (!visible) renderable.activeCount = 0;
     const auto shown = visible && !exiting && scope.is_inside_tree() && scope.is_visible_in_tree();
+    if (renderable.fakeLights && !shown) fake_lights::hide(*renderable.fakeLights);
     for (auto slot = std::size_t{}; slot < renderable.engineLightInstances.size(); ++slot)
     {
         const auto& instance = renderable.engineLightInstances[slot];

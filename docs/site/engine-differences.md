@@ -97,12 +97,12 @@ of node: a Procedural Texture that moves is not recognized yet.
 | [Soft particles (Depth Fade)](procedural-resources.md#soft-particles) | ✓ | ? | ? | ✓ (6) | ? | ✓ | ✓ | ? |
 | [Decals](decal-renderer.md) | △ (7) | ? | ? | △ (8) | ✗\* (9) | △ (10) | △ (10) | ? |
 | [Fluid texture in a decal's material](decal-renderer.md#material) | ✓ | ? | ✗\* (1) | ✓ | ✗\* (9) | ✗ (11) | ✗ (11) | ✗\* (11) |
-| [Lights](light-renderer.md) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✗\* (12) | △ (13) | △ (13) | △ (13) |
+| [Lights](light-renderer.md) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✓ | △ (13) | △ (14) |
 | [Scene Depth collision](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✗\* | ✓ | ✓ | ✓ | ✓ | ✗\* |
-| [Post Process Screen](engine-integration.md#post-process) | △ (14) | ? | ? | ✓ (15) | △ (16) | △ (16) | ✗\* (17) | ✗\* |
+| [Post Process Screen](engine-integration.md#post-process) | △ (15) | ? | ? | ✓ (16) | △ (17) | △ (17) | ✗\* (18) | ✗\* |
 | [Render Target: sprites](render-targets.md) | ✓ | ? | ✗\* | ✓ | ✓ | ✓ | ✓ | ? |
-| [Render Target: models, ribbons and metaballs](render-targets.md) | △ (18) | ? | ✗\* | ✓ | ✓ | ✓ | △ (19) | ? |
-| [Distortion](render-targets.md) | ✓ | ? | ✗\* | ✓ (15) | ✓ | ✓ | ✗ (17) | ✗\* |
+| [Render Target: models, ribbons and metaballs](render-targets.md) | △ (19) | ? | ✗\* | ✓ | ✓ | ✓ | △ (20) | ? |
+| [Distortion](render-targets.md) | ✓ | ? | ✗\* | ✓ (16) | ✓ | ✓ | ✗ (18) | ✗\* |
 
 1. Needs Shader Model 5. The whole effect does not start.
 2. The material must be a shader that includes libera_metaball.gdshaderinc. Any other material gets the built-in look.
@@ -116,13 +116,14 @@ of node: a Procedural Texture that moves is not recognized yet.
 10. With a Max angle of 90 or more a decal shows on every surface in its box. An Engine Material gives its textures and its color, not its shader.
 11. The decal draws without the fluid.
 12. Not made there yet.
-13. A Fake Light is an engine light for now.
-14. Radial blur has not been checked in a picture yet.
-15. The URP renderer needs the LIBERA FX Post Process feature.
-16. The bloom change has no effect.
-17. An effect cannot write the picture of the scene there.
-18. Only unlit or translucent materials draw into the target.
-19. Negative values and the depth test need Forward+.
+13. While MSAA is on, a Fake Light is an engine light.
+14. A Fake Light is an engine light there.
+15. Radial blur has not been checked in a picture yet.
+16. The URP renderer needs the LIBERA FX Post Process feature.
+17. The bloom change has no effect.
+18. An effect cannot write the picture of the scene there.
+19. Only unlit or translucent materials draw into the target.
+20. Negative values and the depth test need Forward+.
 <!-- renderer-table:end -->
 
 The marks are [the same as above](#marks). Where a part is not drawn (✗), the other

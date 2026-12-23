@@ -39,6 +39,10 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lights_update(LiberaL
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lights_clear(LiberaLightsHandle lights);
 /* How much arrives at distance (metres) of a light with radius: (1 - (d / r)^4)^2 / max(d, minimum)^2. Match it. */
 LIBERA_INTEROP_API double LIBERA_INTEROP_CALL libera_light_falloff(double distance, double radius, double minimum);
+/* An engine that adds up its fake lights in a smaller target: n, for a target of 1/n of the picture's width and height
+   (1..4). resolution: the wanted ratio, or 0 for automatic (about 540 lines). previous: the n this camera has now, or 0.
+   Returns 0 when resolution is negative or not finite: keep what you have. */
+LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_fake_light_step(double resolution, uint32_t width, uint32_t height, uint32_t previous);
 
 #pragma pack(pop)
 

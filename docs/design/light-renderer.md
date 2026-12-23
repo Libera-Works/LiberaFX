@@ -80,7 +80,7 @@ One function in Core, used by all engines and by the tests: `liberafx/engine/Ren
    not faded: the particle's own colour does that.
 6. A chosen particle keeps its **slot** (0 to N − 1). Engines tie objects and history to the slot, so no light jumps across the scene.
 
-**Fake lights are not chosen**: every living particle is one, up to 4,096 per card. Above that the same rule decides.
+**Fake lights are not chosen**: every living particle is one, up to 4,096 per card. Above that the strongest win, without staying and fading (`LightFrame::update` with `all`).
 
 **Step 2, for the whole game** (stage 5): all chosen engine lights of all effects compete for a number that the game sets, 64 at first. Score
 × (radius / distance to the nearest camera)², at most × 1. The same rule of staying and fading. Without this, 100 hits with 8 lights are
@@ -341,6 +341,18 @@ The numbers are a first proposal; the pictures of stage 2 fix them.
 small ratios flicker there first; and the GPU time of each. All of it at **1920 × 1080 and at 3840 × 2160**. 4K at 1/4 and Full HD at 1/2 are compared side by side at the same size on the screen, because their sums have the same
 pixels; 2560 × 1440 at 1/2 and 1/3; and one series in which the render size falls and rises over a limit, to see the switch. The smallest value that is offered comes from these pictures. Lights smaller than a few small pixels are the case to watch.
 
+**Drawn with the real card** (Godot 4.8, Forward+, no MSAA, the effect paused; 40 thin bars, boxes and balls; one effect and 25 effects; the usual view, far and near). Share of pixels that differ from the full size by more than 32 of 255:
+
+| View | 1080: 1/2 (automatic) | 1080: 1/3 | 1080: 1/4 | 2160: 1/2 | 2160: 1/3 | 2160: 1/4 (automatic) |
+|---|---|---|---|---|---|---|
+| Usual, one effect | 0.023% | 0.106% | 0.104% | 0.013% | 0.026% | 0.031% |
+| Near, 25 effects | 0.029% | 0.097% | 0.116% | 0.016% | 0.046% | 0.051% |
+| Far, 25 effects | 0.002% | 0.008% | 0.009% | 0.001% | 0.006% | 0.007% |
+
+- **1/4 stays the smallest value.** The differences are at edges. In 1920 × 1080 thin bars look broken into pieces at 1/3 and 1/4, so the automatic step does not go there.
+- **Camera creeping sideways, 24 pictures:** pixels that jump there and back by more than 0.2, with 25 effects. 1080: 1.27% at full size, 1.24% at 1/2, 1.51% at 1/3 and 1/4. 2160: 1.26% at full size, 1.24% at 1/4. So the automatic steps do not flicker more than the full size.
+- **Not drawn yet:** 1/8, toon steps, 2560 × 1440, a render size that moves over a limit, and Mobile. **Not measured:** the GPU time.
+
 **MSAA** (tried in Godot 4.8, 4×, thin bars before a lit wall):
 
 - With the engine's resolved depth, single lights and the sum both draw **dark outlines** around every bar. The likely cause: at an edge that depth fits neither surface.
@@ -365,6 +377,16 @@ call for the game that changes it while playing. In the shader it is a line; the
 
 **Closing the program.** The trial crashes while Godot closes, after all pictures were written. The cause is not known. Before stage 2 is handed in: find out whether it comes from freeing the targets
 or from the script, and test closing the game and reloading the plugin while lights are on.
+
+**Built in Godot (stage 2).** `Core/Shared/Shaders/FakeLight` has four passes: a copy of the picture, one normal per small pixel, the sum, and the sum onto the picture. `LiberaFxGodotFakeLights.cpp` gives
+every camera its list on the main thread, `LiberaFxGodotFakeLightPass.cpp` draws. What differs from the plan above:
+
+- Only the normal is stored per small pixel (10 bits per channel). The distance is read from the engine's depth again, because half floats are too coarse for it far away. At 1920 × 1080 and 1/2 the two targets take 2 + 4 MB.
+- When the render size changes, the targets are made anew. Godot makes all its own buffers anew in that moment too, so keeping larger ones would save nothing there.
+- The game's call is `LiberaFxQuality.set_fake_light_resolution`, the start value `libera_fx/quality/fake_light_resolution`; the rule for the step is Core's `fakeLightStep`, C ABI `libera_fake_light_step`.
+- The engine's normals and, with MSAA, its resolved picture are asked for only while a camera has lights.
+- Mobile with MSAA makes engine lights, as Compatibility does.
+- The camera of Godot's own editor is not served yet (the open point on previews above).
 
 ### 7.7 A "Light" target for every renderer?
 

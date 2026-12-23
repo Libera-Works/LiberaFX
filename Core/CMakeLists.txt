@@ -44,6 +44,7 @@ add_library(liberafx_runtime STATIC
     Source/Renderer/LbDrawDescriptionProcedural.cpp
     Source/Renderer/LbDrawDescriptionProject.cpp
     Source/Renderer/LbRendererFrame.cpp
+    Source/Renderer/LbFakeLight.cpp
     Source/Renderer/LbLights.cpp
     Source/Renderer/LbMaterialParameters.cpp
     Source/Gpu/LbGpuPayload.cpp

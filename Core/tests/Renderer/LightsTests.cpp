@@ -212,6 +212,10 @@ void played(const std::filesystem::path& folder, const CoordinateBasis& basis)
         const double place[3]{(static_cast<double>(light.particle) - 4) * basis.unitsPerMetre, 0, 0};
         for (auto axis = std::size_t{}; axis < 3; ++axis) LIBERAFX_CHECK(near(light.position[axis] - owner[axis * 4 + 3], place[axis]));
     }
+    // Fake lights are not chosen: all five, and the engine lights start again afterwards.
+    LIBERAFX_CHECK(frame->update(*host, {}, {}, true) == Result::Ok && frame->lights().size() == 5);
+    for (auto index = std::size_t{}; index < 5; ++index) LIBERAFX_CHECK(frame->lights()[index].slot == index && near(frame->lights()[index].color[0], 2));
+    LIBERAFX_CHECK(frame->update(*host, {}) == Result::Ok && frame->lights().size() == 3);
     frame->clear();
     LIBERAFX_CHECK(frame->lights().empty() && frame->update(*host, {}) == Result::Ok && frame->lights().size() == 3);
 }

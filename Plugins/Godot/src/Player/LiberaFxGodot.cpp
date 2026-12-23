@@ -22,6 +22,7 @@
 #include "LiberaFxGodotGpuFieldReadback.h"
 #include "LiberaFxGodotSceneDepth.h"
 #include "LiberaFxGodotPostProcess.h"
+#include "LiberaFxGodotFakeLights.h"
 #include "LiberaFxGodotFluid3D.h"
 #include "LiberaFxGodotCpuSpriteBatches.h"
 #include "LiberaFxGodotFluidPool.h"
@@ -303,6 +304,7 @@ void initialize(godot::ModuleInitializationLevel level)
         registerPointSourceNodes();
         registerSceneDepthClasses();
         registerPostProcessClasses();
+        fake_lights::registerClasses(); // #150
         registerGodotDebugPlayback();
         registerLiveGameClasses();
         godot::ClassDB::register_class<LiberaPreviewDiscovery>(); // #237 one-button connect

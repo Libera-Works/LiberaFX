@@ -14,6 +14,7 @@
 #include "LiberaFxGodotCpuSpriteBatches.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "liberafx/engine/Renderer/LbLights.h"
+#include "Light/LiberaFxGodotFakeLights.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Renderer/LbParticleSprite.h"
 #include "LiberaFxGodotMaterialParameters.h"
@@ -276,6 +277,7 @@ private:
         std::uint64_t decalKey = 0; // #249 the decal set's LOD key (lod_views::nextDrawKey)
         // #150 a Light Renderer's lights and one engine light per slot (instances last: freed first).
         std::unique_ptr<liberafx::draw::LightFrame> lights;
+        std::shared_ptr<fake_lights::Set> fakeLights; // a card of Fake Lights: its share of the picture pass
         std::vector<OwnedRenderingRid> engineLights;
         std::vector<OwnedRenderingRid> engineLightInstances;
         std::vector<bool> lightShown; // per slot, as of the last update

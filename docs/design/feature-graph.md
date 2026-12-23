@@ -1817,17 +1817,17 @@ Metaball surface meshing of particles on CPU (native mesher) and GPU (compute ma
 
 #### Light Renderer (`lights`)
 
-#150: particles light the scene around them: Core chooses which particles are lights and fades the changes (LbLights.h, C ABI renderer/Light.h), Godot makes OmniLight3D of the RenderingServer in its three renderers; Unreal and Unity leave the draw out, counted and named.
+#150: particles light the scene around them: Core chooses which particles are lights and fades the changes (LbLights.h, C ABI renderer/Light.h), Godot makes OmniLight3D of the RenderingServer in its three renderers, and in Forward+ and Mobile adds up fake lights in a target of 1/n of the picture (LbFakeLight.h, Shaders/FakeLight); Unreal and Unity leave the draw out, counted and named.
 
 - Depends on: `render-graph`, `cpu-particles`, `project-renderers`
 - Used by: nothing
-- Files: `Core/include/liberafx/engine/Renderer/LbLights.h`, `Core/Source/Renderer/LbLights.cpp`, `Core/include/liberafx/renderer/Light.h`, `Core/Source/Interop/LbInteropLights.cpp`, `Core/tests/Renderer/LightsTests.cpp`, `Core/tests/cmake/lights.cmake`, `Editor/Assets/Nodes/CpuParticleLightRenderer.json`, `Editor/Models/Graph/LightRenderer.cs`, `Editor/Services/Samples/ParticleSamples.TrailLights.cs`, `Editor/Assets/Samples/CpuTrailLights.lfxproj`, `Tests/LightRendererTests.cs`, `Tests/LightsFixture.cs`, `Plugins/Godot/src/Renderer/Light/LiberaFxGodotCpuLights.cpp`, `Plugins/Godot/Tests/lights_smoke.gd`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealLights.cpp`, `docs/design/light-renderer.md`, `docs/site/light-renderer.md`, `docs/site/ja/light-renderer.md`
+- Files: `Core/include/liberafx/engine/Renderer/LbLights.h`, `Core/Source/Renderer/LbLights.cpp`, `Core/include/liberafx/renderer/Light.h`, `Core/Source/Interop/LbInteropLights.cpp`, `Core/include/liberafx/engine/Renderer/LbFakeLight.h`, `Core/Source/Renderer/LbFakeLight.cpp`, `Core/Shared/Shaders/FakeLight/**`, `Core/tests/Renderer/FakeLightTests.cpp`, `Core/tests/Renderer/LightsTests.cpp`, `Core/tests/cmake/lights.cmake`, `Editor/Assets/Nodes/CpuParticleLightRenderer.json`, `Editor/Models/Graph/LightRenderer.cs`, `Editor/Services/Samples/ParticleSamples.TrailLights.cs`, `Editor/Assets/Samples/CpuTrailLights.lfxproj`, `Tests/LightRendererTests.cs`, `Tests/LightsFixture.cs`, `Plugins/Godot/src/Renderer/Light/LiberaFxGodotCpuLights.cpp`, `Plugins/Godot/Tests/lights_smoke.gd`, `Plugins/Godot/src/Renderer/Light/LiberaFxGodotFakeLights.h`, `Plugins/Godot/src/Renderer/Light/LiberaFxGodotFakeLights.cpp`, `Plugins/Godot/src/Renderer/Light/LiberaFxGodotFakeLightPass.cpp`, `Plugins/Godot/src/Gpu/Shaders/LiberaFakeLight.*`, `Plugins/Godot/Tests/fake_lights_smoke.gd`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealFakeLight.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealLights.cpp`, `docs/design/light-renderer.md`, `docs/site/light-renderer.md`, `docs/site/ja/light-renderer.md`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--light-renderer` (smoke) |
-| Native | ctest | `liberafx_lights_tests` (smoke), `liberafx_draw_description_tests`, `liberafx_interop_draw_description_tests` |
-| Engine | Godot | `lights_smoke` |
+| Native | ctest | `liberafx_lights_tests` (smoke), `liberafx_fake_light_tests`, `liberafx_draw_description_tests`, `liberafx_interop_draw_description_tests` |
+| Engine | Godot | `lights_smoke`, `fake_lights_smoke` |
 
 #### Decal Renderer (`decal`)
 

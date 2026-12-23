@@ -1,0 +1,220 @@
+extends SceneTree
+
+# #150 stage 2, the fake lights in Forward+ and Mobile (lights-fake.lfxp, Tests/LightsFixture.cs): five white particles 1 m apart
+# along x, each a light of brightness 2 and radius 3 m, 1 m above a grey floor. All five are lights, although the card allows three
+# engine lights. Every pixel of the floor is compared with the formula of docs/design/light-renderer.md (sections 3 and 7.2), for each
+# size of the sum, from above without perspective and at a slant with it. Hidden, freed or in another world there is no light.
+# With MSAA Forward+ draws the same, and Mobile makes engine lights and says so once.
+const SIZE := 512
+const FLOOR := -1.0
+var failures := 0
+var world: World3D
+var views: Array[SubViewport] = []
+var mobile := false
+
+
+class NoteLog:
+	extends Logger
+	var lock := Mutex.new()
+	var notes: Array[String] = []
+
+	func _log_message(message: String, _error: bool) -> void:
+		if message.contains("fake light"):
+			lock.lock()
+			notes.append(message)
+			lock.unlock()
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func run() -> void:
+	const EXTENSION = "res://liberafx.gdextension"
+	if not GDExtensionManager.is_extension_loaded(EXTENSION):
+		GDExtensionManager.load_extension(EXTENSION)
+	mobile = RenderingServer.get_current_rendering_method() == "mobile"
+	var log := NoteLog.new()
+	OS.add_logger(log)
+	world = World3D.new()
+	view(world, true)
+	view(world, false)
+	view(World3D.new(), true) # another world, with the same floor
+	var quality: Variant = ClassDB.instantiate("LiberaFxQuality")
+	check(quality.get_fake_light_resolution() == 0.0, "automatic is the default")
+	var dark := await look(null, "fake-none")
+	var effect: Variant = play()
+
+	for case in [[0.0, 0.5], [1.0, 1.0], [0.5, 0.5], [0.33, 1.0 / 3.0], [0.25, 0.25]]:
+		quality.set_fake_light_resolution(case[0])
+		var seen := await look(effect, "fake-%d" % roundi(case[0] * 100))
+		for index in 2:
+			var used: float = quality.get_used_fake_light_resolution(views[index].get_camera_3d())
+			check(absf(used - case[1]) < 0.001, "a resolution of %.2f draws the sum at %.3f, expected %.3f" % [case[0], used, case[1]])
+			lit(seen[index], dark[index], views[index].get_camera_3d(), "resolution %.2f, camera %d" % [case[0], index])
+		same(seen[2], dark[2], "another world gets no light")
+		check(quality.get_used_fake_light_resolution(views[2].get_camera_3d()) == 0.0, "a camera without a fake light has no sum")
+	quality.set_fake_light_resolution(-1.0)
+	quality.set_fake_light_resolution(NAN)
+	check(quality.get_fake_light_resolution() == 0.25, "a wrong resolution changes nothing")
+	quality.set_fake_light_resolution(0.0)
+
+	effect.visible = false
+	same((await look(effect, "fake-hidden"))[0], dark[0], "a hidden effect gives no light")
+	effect.visible = true
+	lit((await look(effect, "fake-shown"))[0], dark[0], views[0].get_camera_3d(), "shown again")
+	check(log.notes.is_empty(), "a fake light that is drawn needs no note: %s" % [log.notes])
+
+	for item in views:
+		item.msaa_3d = Viewport.MSAA_4X
+	effect.visible = false
+	dark = await look(effect, "fake-msaa-none")
+	effect.visible = true
+	var smooth := await look(effect, "fake-msaa")
+	if mobile:
+		check(log.notes.size() == 1, "one note about MSAA: %s" % [log.notes])
+		check(difference(smooth[0], dark[0]) > 0.1, "engine lights take over: %f" % difference(smooth[0], dark[0]))
+	else:
+		for index in 2:
+			lit(smooth[index], dark[index], views[index].get_camera_3d(), "MSAA, camera %d" % index)
+	for item in views:
+		item.msaa_3d = Viewport.MSAA_DISABLED
+	effect.free()
+	dark = await look(null, "fake-gone")
+	# Past the time after which the targets are freed, then a new light makes them again.
+	for frame in 130:
+		await process_frame
+	same((await look(null, "fake-freed"))[0], dark[0], "nothing changes when the targets go")
+	effect = play()
+	lit((await look(effect, "fake-again"))[0], dark[0], views[0].get_camera_3d(), "after a pause")
+	# The program ends while the light is on.
+	OS.remove_logger(log)
+	quality.free()
+	if failures == 0:
+		print("PASS: fake lights light the floor as the formula says, in every size of the sum")
+	quit(1 if failures > 0 else 0)
+
+
+func view(of: World3D, from_above: bool) -> void:
+	var item := SubViewport.new()
+	item.size = Vector2i(SIZE, SIZE)
+	item.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	item.use_hdr_2d = true # linear values, not cut at 1
+	item.world_3d = of
+	root.add_child(item)
+	var plain := Environment.new()
+	plain.background_mode = Environment.BG_COLOR
+	plain.background_color = Color.BLACK
+	plain.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	plain.ambient_light_color = Color(1, 0.8, 0.6)
+	plain.ambient_light_energy = 0.2
+	plain.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	var camera := Camera3D.new()
+	camera.environment = plain
+	item.add_child(camera)
+	if from_above:
+		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+		camera.size = 10.0
+		camera.look_at_from_position(Vector3(0, 10, 0), Vector3.ZERO, Vector3.FORWARD)
+	else:
+		camera.look_at_from_position(Vector3(1, 3, 5), Vector3(-1, FLOOR, 0))
+	camera.make_current()
+	views.append(item)
+	if views.size() == 2: # the floor is there already
+		return
+	var grey := StandardMaterial3D.new()
+	grey.albedo_color = Color(0.7, 0.7, 0.7)
+	grey.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(40, 40)
+	plane.material = grey
+	var ground := MeshInstance3D.new()
+	ground.mesh = plane
+	ground.position.y = FLOOR
+	item.add_child(ground)
+
+
+func play() -> Variant:
+	var effect: Variant = ClassDB.instantiate("LiberaFxEffect")
+	views[0].add_child(effect)
+	effect.set_process(false)
+	check(effect._play_package(FileAccess.get_file_as_bytes("res://lights-fake.lfxp")) == 0, "lights-fake.lfxp plays: %s" % effect.get_gpu_error())
+	return effect
+
+
+func look(effect: Variant, label: String) -> Array:
+	for frame in 6:
+		if effect:
+			check(effect._advance(1.0 / 60.0) == 0, "%s: frame %d advances" % [label, frame])
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var pictures := []
+	for index in views.size():
+		var image := views[index].get_texture().get_image()
+		var kept: Image = image.duplicate()
+		kept.convert(Image.FORMAT_RGBA8)
+		load("res://liberafx_test_capture.gd").save(kept, "%s-%d" % [label, index])
+		pictures.append(image)
+	return pictures
+
+
+# Every 16th pixel that shows the floor, against the formula.
+func lit(seen: Image, dark: Image, camera: Camera3D, label: String) -> void:
+	var worst := 0.0
+	var where := ""
+	var strongest := 0.0
+	for y in range(8, SIZE, 16):
+		for x in range(8, SIZE, 16):
+			var pixel := Vector2(x + 0.5, y + 0.5)
+			var from := camera.project_ray_origin(pixel)
+			var way := camera.project_ray_normal(pixel)
+			if way.y > -0.05:
+				continue
+			var place := from + way * ((FLOOR - from.y) / way.y)
+			if absf(place.x) > 19 or absf(place.z) > 19:
+				continue
+			var before := dark.get_pixel(x, y)
+			var arrives := 0.0
+			for light in 5:
+				arrives += 2.0 * light_at(Vector3(light - 3, 0, 0), place)
+			var top := maxf(before.r, maxf(before.g, before.b))
+			var weight := 0.4 / (top + 0.004) * (0.2 + 0.8 * top / (top + 0.006)) * arrives
+			var after := seen.get_pixel(x, y)
+			for channel in 3:
+				var expected: float = before[channel] + (before[channel] + 0.004) * weight
+				strongest = maxf(strongest, expected)
+				var off: float = absf(after[channel] - expected) - 0.02 * expected
+				if off > worst:
+					worst = off
+					where = "%s: %s, expected %.3f in channel %d, before %s" % [Vector2i(x, y), after, expected, channel, before]
+	check(strongest > 0.4, "%s: the light is bright enough to compare: %.3f" % [label, strongest])
+	check(worst < 0.01, "%s: the floor is %.3f off at %s" % [label, worst, where])
+
+
+# Core's falloff and the wrap of a quarter, for the floor.
+func light_at(light: Vector3, place: Vector3) -> float:
+	var way := light - place
+	var d := way.length()
+	if d >= 3.0:
+		return 0.0
+	var edge := 1.0 - pow(d / 3.0, 4)
+	return edge * edge / (maxf(d, 0.2) ** 2) * clampf((way.y / d + 0.25) / 1.25, 0.0, 1.0)
+
+
+func difference(one: Image, other: Image) -> float:
+	var most := 0.0
+	for y in range(0, SIZE, 8):
+		for x in range(0, SIZE, 8):
+			most = maxf(most, absf(one.get_pixel(x, y).get_luminance() - other.get_pixel(x, y).get_luminance()))
+	return most
+
+
+func same(seen: Image, expected: Image, label: String) -> void:
+	check(difference(seen, expected) < 0.005, "%s: the largest difference is %.4f" % [label, difference(seen, expected)])
+
+
+func check(condition: bool, label: String) -> void:
+	if not condition:
+		failures += 1
+		print("FAIL: " + label) # push_error goes to another file
+		push_error("FAIL: " + label)

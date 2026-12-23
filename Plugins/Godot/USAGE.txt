@@ -51,6 +51,17 @@ draw into the slot while any camera's band draws them.
 LiberaFxQuality.set_lod_distance(m) fixes the LOD distance for every camera
 (-1 = Auto; the editor's live preview uses it).
 
+Fake lights (#150, the Light Renderer): Forward+ and Mobile draw all of them
+into one target per camera and add it to the picture before translucent
+objects. LiberaFxQuality.set_fake_light_resolution(r) sets the size of that
+target against the picture, at any time and for every camera: 0 = automatic
+(the default: about 540 lines, so 1/2 in Full HD and 1/4 in 4K), else the
+nearest of 1, 1/2, 1/3 and 1/4. Project Settings
+libera_fx/quality/fake_light_resolution is the value at the start.
+get_used_fake_light_resolution(camera) tells what a camera uses now. The
+Compatibility renderer, and Mobile while MSAA is on, make engine lights of
+them. Smoke: fake_lights_smoke.
+
 Sprites draw through materials (source SDK docs/design/sprite-materials.md).
 CPU and GPU sprites are MultiMesh instances of a 1 m unit QuadMesh drawn with
 the sprite's material: the built-in default sprite material (its Texture,
