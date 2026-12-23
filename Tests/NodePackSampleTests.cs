@@ -140,13 +140,17 @@ internal static class NodePackSampleTests
 
     // A kernel's text cannot name a project's node, so the text has a built-in one with the same inputs in its place.
     // Nodes keep their place in the text, so it must not depend on the line ends of the checkout.
-    internal static GraphNodeSnapshot Gpu(string name, double y, string update, params (GpuOp Place, string Operator)[] own)
+    internal static GraphNodeSnapshot Gpu(string name, double y, string update, params (GpuOp Place, string Operator)[] own) =>
+        Row(name, Count, $"particleId * 0.5 - 3.75, {y}, 0", "0.3", update, own);
+
+    // Particles that stay where they start, until the update moves them.
+    internal static GraphNodeSnapshot Row(string name, uint count, string position, string size, string update, params (GpuOp Place, string Operator)[] own)
     {
         var spawn = GpuDsl.Compile($"""
-            @Position = float3(particleId * 0.5 - 3.75, {y}, 0);
+            @Position = float3({position});
             @Velocity = float3(0, 0, 0);
             @Lifetime = 1000;
-            @Size = float2(0.3, 0.3);
+            @Size = float2({size}, {size});
             @Color = float4(0.3, 0.8, 1, 1);
             """.ReplaceLineEndings("\n"), "spawn", KernelStage.Spawn);
         var kernel = GpuDsl.Compile(update.ReplaceLineEndings("\n"), "update", KernelStage.Update);
@@ -156,7 +160,7 @@ internal static class NodePackSampleTests
             Require(kernel.Nodes.Count(node => node.Op == place) == 1, $"{name}: one place for {id}");
             kernel = kernel with { Nodes = [.. kernel.Nodes.Select(node => node.Op == place ? node with { Op = op } : node)] };
         }
-        var program = GpuSamples.CreateEmitter(Count) with { Id = name.Split(' ')[0].ToLowerInvariant(), InitialBurst = Count, SpawnRate = 0, Kernels = [spawn, kernel] };
+        var program = GpuSamples.CreateEmitter(count) with { Id = name.Split(' ')[0].ToLowerInvariant(), InitialBurst = count, SpawnRate = 0, Kernels = [spawn, kernel] };
         var state = new GpuEditorState { Program = program, ResourceAssetPaths = program.Resources.ToDictionary(resource => resource.Id, _ => "builtin:white") };
         return RenderGraphSchema.WithDefault(Node("GpuParticle", name, null, (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))));
     }

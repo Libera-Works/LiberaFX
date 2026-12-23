@@ -203,8 +203,9 @@ internal static class NodePackHandlerSampleTests
     }
 
     /// <summary>16 GPU particles in a row; each one's height is Ripple over its age and place.</summary>
-    private static GraphSnapshot Create() => new([NodePackSampleTests.Gpu("Ripple (GPU)", 0,
-        "@Position = float3(@Position.x, sin(@Age * 2 + @Position.x) * 0.5, 0);", (GpuOp.Sin, Id + "/Ripple"))], []) { AutoDestroyWhenIdle = false };
+    // One period of the waves, close enough together to be seen as a line.
+    private static GraphSnapshot Create() => new([NodePackSampleTests.Row("Ripple (GPU)", 200, "particleId * 0.032 - 3.2, 0, 0", "0.08",
+        "@Position = float3(@Position.x, sin(@Age * 2 + @Position.x) * 0.3, 0);", (GpuOp.Sin, Id + "/Ripple"))], []) { AutoDestroyWhenIdle = false };
 
     private static void WaitFor(Func<bool> ready)
     {
