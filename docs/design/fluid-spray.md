@@ -44,8 +44,8 @@ nobody reads has nothing to switch off.
 | Value | Content |
 |---|---|
 | Position | On the surface, at a random place within the cell |
-| Normal | The direction in which the water moves there |
-| UV1 | (speed in m/s, how far above the threshold, 0 to 1: 1 is reached at twice *From speed*) |
+| Normal | Up, and a little away from the water |
+| UV1 | (difference of the speeds in m/s, how far above the threshold, 0 to 1: 1 is reached at twice *From speed*) |
 | Color | The water's colour |
 
 The start velocity is Normal x UV1.x. Nothing new for a reader: it is the same record a particle leaves.
@@ -59,8 +59,14 @@ One new kernel in a shader module of its own (`Fluid3DSurfaceEvents`), so that t
 2. A cell is **surface** when its fraction is 0.5 or more and one of its six neighbours is below 0.5. The normal is the falling
    direction of the fraction.
 3. Its strength:
-   - **Spray**: speed above *From speed*, times how much the velocity points out of the water, times up to 2 where the cell has air
-     on more than one side (a crest, a thin sheet). Water that runs along a calm surface gives nothing.
+   - **Spray**: how much the velocity differs from the water beside the cell, along the six directions of the grid, within 1/16 of the
+     box's shortest side and through water only. What is above *From speed* counts, squared, times up to 2 where the cell has air on
+     more than one side (a crest, a thin sheet).
+     The first version took the speed out of the water instead. It threw drops from the source and from the free tip of a falling jet,
+     which move fast but as one, and almost none from the impact. The loss of speed on the way (the second try) found the impact, but
+     nothing at the ring where a steady jet goes on through the surface: there the water differs across the way, not along it. The
+     reach is a length: with a fixed number of cells a finer grid found almost nothing.
+     The direction is up, against the box's gravity, plus a quarter of the surface's direction.
    - **Foam**: how much the water turns and how much the velocity differs from cell to cell just below the surface: there air is
      pulled in.
 4. The block writes at most **one** point: with the chance Amount x the sum of (strength x surface) of its cells x the time of the
@@ -90,7 +96,7 @@ frame earlier than the children of other Event Points. A frame without a step of
 | 64³ water | Reads of the grid | Memory |
 |---|---|---|
 | One frame of the fluid (pressure alone, 30 rounds) | about 60 million | 36 MiB |
-| Spray or foam, one card | 0.3 million, and about 10 more for each surface cell | 0.6 MiB for the records and the points, 0.3 MiB more for each reader |
+| Spray or foam, one card | 0.3 million, and up to 31 more for each surface cell (up to 55 on a grid of 128³) | 0.6 MiB for the records and the points, 0.3 MiB more for each reader |
 
 That is below 1 % of the fluid's reads. Without a card that reads the water nothing is created and nothing runs, and the
 package is the same as today.
@@ -105,6 +111,11 @@ Both are texts for the GPU kernels, as the standard modules are (`gpu-standard-m
 - **Foam** takes the water's velocity, and a small correction holds it on the surface: up while the fraction is above 0.5, down while it
   is below, by at most one cell in a step. It fades with its age. The points near the surface are half in the water; flat
   sprites that look at the camera hide that.
+
+**Drops in the hollow of a jet.** The volume of the water writes no depth, so particles behind its surface are drawn over it. In the steady
+state most points are born in the hollow that the jet keeps open, below the pool's surface. If those drops are not made at all, a
+steady jet throws nothing. So the drops used to judge the look (`ParticleSamples.FluidSprayLook`) are drawn only above the height of the
+pool, and end when they fall below it. That needs the height of the pool in the effect. *End in water* (step 2) needs a way without it.
 
 A particle outside the box reads density 0: spray that flies out keeps falling and lives until its Life ends. Foam that leaves
 the box dies.

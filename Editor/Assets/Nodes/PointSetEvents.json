@@ -59,7 +59,7 @@
       "name": "From speed",
       "displayNameKey": "PointSet.SprayFromSpeed",
       "type": "float",
-      "defaultValue": 1,
+      "defaultValue": 1.25,
       "enabledWhen": { "parameter": "events", "equals": "spray" }
     }
   ]

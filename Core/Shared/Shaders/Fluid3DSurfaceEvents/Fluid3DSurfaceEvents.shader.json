@@ -2,7 +2,7 @@
   // Spray from the water of a Fluid 3D (#399, docs/design/fluid-spray.md): runs once a frame after the fluid's last step and
   // writes one particle record for each block of 4 x 4 x 4 cells, alive when the block throws a drop. GpuPointSetParticles
   // (Source.w = 0, the live records) then makes the Point Set from them. Core's makeFluid3DEvents gives the constants.
-  // A record: Position on the surface and Velocity (effect space), Color the water's, Size (speed in m/s, how far above
+  // A record: Position on the surface and Velocity (effect space), Color the water's, Size (the difference of the speeds in m/s, how far above
   // From speed in 0..1), Seed; Age and Lifetime are 0.
   "schemaVersion": 1,
   "id": "fluid-3d-surface-events",
@@ -24,7 +24,8 @@
     // xyz domain size (metres), w From speed (m/s, above 0).
     { "name": "Domain", "type": "float4" },
     { "name": "Color", "type": "float4" },
-    // x Amount x the time of the frame's steps (points a square metre; 0: no points, the records are cleared), yzw 0.
+    // x Amount x the time of the frame's steps (points a square metre; 0: no points, the records are cleared), y the reach (metres):
+    // how far a surface cell looks for water of another speed; zw 0.
     { "name": "Rule", "type": "float4" }
   ],
   "kernels": [

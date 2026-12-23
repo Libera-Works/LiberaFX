@@ -267,24 +267,25 @@ A link breaks once, so it is one event. The events of a frame are in the order o
 
 ### Spray of water {#spray-of-water}
 
-With Events **Spray of water**, the points are the places where the surface of a [Fluid 3D](fluid.md) with water is fast and moves out of the water: where a jet hits a pool, or where a wave breaks. As **Particle system**, pick the Fluid 3D. Calm water gives no points.
+With Events **Spray of water**, the points are the places where the surface of a [Fluid 3D](fluid.md) with water meets water of another speed: where a jet hits a pool, or where a wave runs into still water. The jet itself throws nothing on its way down. As **Particle system**, pick the Fluid 3D. Calm water gives no points.
 
-This is **experimental, a first stage**: for now many of the drops start at the source and at the free tip of a falling jet, and few where the jet hits a pool. This will change.
+This is **experimental, a first stage**.
 
 | Parameter | Meaning |
 | --- | --- |
 | **Amount** | How many drops one square metre of wild surface throws in a second (5000). A finer grid does not change it much. |
-| **From speed** | Water slower than this throws nothing, in m/s (1). At twice this speed it throws the full Amount. |
+| **From speed** | How much faster or slower the water beside it has to be, in m/s (1.25). Below this nothing is thrown; at twice this it is the full Amount. |
 
 | Attribute | Value |
 | --- | --- |
 | **Position** | On the surface of the water. |
-| **Normal** | The direction in which the water moves there. |
+| **Normal** | The direction in which a drop leaves: up, and a little away from the water. |
 | **Color** | The colour of the water. |
 | **UV0** | Two random numbers from 0 to 1. |
-| **UV1** | The speed in m/s, and how far it is above From speed (0 to 1). |
+| **UV1** | The difference of the speeds in m/s, and how far it is above From speed (0 to 1). |
 
-* **Only GPU particles can read it.** Spawn them as [above](#event-points): **Events so far** × K into the Emission's Requested total, and Point Set Sample with Index = Floor(**Spawn Index** ÷ K). Start them with Velocity = Normal × UV1.x. The drops are born in the same frame.
+* **Only GPU particles can read it.** Spawn them as [above](#event-points): **Events so far** × K into the Emission's Requested total, and Point Set Sample with Index = Floor(**Spawn Index** ÷ K). Start them with Velocity = Normal × UV1.x, with some spread, and let them fall. The drops are born in the same frame.
+* The water does not hide a drop behind it. Drops also start in the hollow that a jet makes, so end or hide drops below the surface of the pool, or they show through the water.
 * Each block of 4 × 4 × 4 cells of the fluid's grid gives at most one point a frame, so a grid of 64 × 64 × 64 gives at most 4096.
 * It runs in Godot for now (Forward+ and Mobile). In Unity and Unreal the water plays without spray, and the log names it once. They follow.
 

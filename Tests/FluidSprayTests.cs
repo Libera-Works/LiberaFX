@@ -19,14 +19,14 @@ internal static class FluidSprayTests
         var graph = ParticleSamples.FluidSpray();
         var table = PointSetTable.Extract(graph);
         var index = table.IndexOf(ParticleSamples.FluidSprayPoints);
-        Require(index >= 0 && table.Sets[index] is { Events: PointSetTable.SprayEvents, CpuRead: false, Spray: { Amount: 5000, FromSpeed: 1 } },
+        Require(index >= 0 && table.Sets[index] is { Events: PointSetTable.SprayEvents, CpuRead: false, Spray: { Amount: 5000, FromSpeed: 1.25 } },
             "The card gives spray of the water, and nothing on the CPU reads it.");
 
         var package = SpawnableGroupPackage.Compile(graph);
         var programs = JsonNode.Parse(package.RootGpuPrograms)!;
         var water = programs["fluid3DPrograms"]![0]!;
         var events = water["surfaceEvents"]!.AsArray().Single()!;
-        Require((int)events["set"]! == index && (int)events["points"]! == 8 * 8 * 8 && (double)events["amount"]! == 5000 && (double)events["fromSpeed"]! == 1,
+        Require((int)events["set"]! == index && (int)events["points"]! == 8 * 8 * 8 && (double)events["amount"]! == 5000 && (double)events["fromSpeed"]! == 1.25,
             "The water publishes one point for each block: " + events);
         Require(programs.ToJsonString().Contains($"\"eventSpawn\":{{\"set\":{index},\"perEvent\":2}}", StringComparison.Ordinal), "Two drops for each point.");
         // An engine that makes no spray says so, with the name of the water.
@@ -37,6 +37,9 @@ internal static class FluidSprayTests
         var alone = graph with { Nodes = [GraphLayers.LocalField(graph)!] };
         Require(Load(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(alone))).Length == 0, "Without a reader there is nothing to say.");
         Require(JsonNode.Parse(SpawnableGroupPackage.Compile(alone).RootGpuPrograms)!["fluid3DPrograms"]![0]!["surfaceEvents"] is null, "No reader, no surface events.");
+
+        // The effect for looking at it: drops that fall and end in the water, which they read as a field.
+        Require(Load(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.FluidSprayLook()))).Length > 0, "The look effect compiles, and Core loads it.");
 
         // Core refuses numbers that do not belong to this water.
         Refuse(package, node => node["points"] = 511, "one point for each block");

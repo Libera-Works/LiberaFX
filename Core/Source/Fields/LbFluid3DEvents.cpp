@@ -2,6 +2,7 @@
 
 #include "../Math/LbRandomMath.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace liberafx::gpu {
@@ -17,7 +18,8 @@ auto makeFluid3DEvents(const Fluid3DSettings& settings, const Fluid3DEvents& eve
     constants.cells = {settings.width, settings.height, settings.depth, math::randomWord(instanceSeed, step, events.set)};
     constants.domain = {settings.domainWidth, settings.domainHeight, settings.domainDepth, events.fromSpeed};
     constants.color = {settings.colorR, settings.colorG, settings.colorB, settings.colorA};
-    constants.rule = {static_cast<float>(events.amount * seconds), 0, 0, 0};
+    constants.rule = {static_cast<float>(events.amount * seconds),
+        kLbFluid3DEventReach * std::min({settings.domainWidth, settings.domainHeight, settings.domainDepth}), 0, 0};
     out = constants;
     return true;
 }

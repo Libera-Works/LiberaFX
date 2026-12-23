@@ -17,12 +17,15 @@ namespace liberafx::gpu {
 
 inline constexpr std::uint32_t kLbFluid3DEventBlock = 4; // cells of a block, an axis; a block makes at most one point a frame
 inline constexpr float kLbFluid3DEventAmount = 5000, kLbFluid3DEventMaximumAmount = 1000000;
-inline constexpr float kLbFluid3DEventFromSpeed = 1, kLbFluid3DEventMinimumSpeed = .01f, kLbFluid3DEventMaximumSpeed = 1000;
+inline constexpr float kLbFluid3DEventFromSpeed = 1.25f, kLbFluid3DEventMinimumSpeed = .01f, kLbFluid3DEventMaximumSpeed = 1000;
+
+// Water throws drops where it meets water of another speed within this part of the box's shortest side. A length, so grids agree.
+inline constexpr float kLbFluid3DEventReach = .0625f;
 
 struct Fluid3DEvents {
     std::uint32_t set = 0;                      // Point Set table index of the scope, 0..63
     float amount = kLbFluid3DEventAmount;       // points a second from a square metre of surface at full strength
-    float fromSpeed = kLbFluid3DEventFromSpeed; // m/s; full strength at twice this speed
+    float fromSpeed = kLbFluid3DEventFromSpeed; // m/s, the least difference; full strength at twice this
 };
 
 // The constants of fluid-3d-surface-events, in its order.

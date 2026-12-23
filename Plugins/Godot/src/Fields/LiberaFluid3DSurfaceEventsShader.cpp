@@ -230,6 +230,24 @@ vec3 LiberaFluid3DSurfaceEventsNormal(vec3 n)
     return LiberaFluid3DSurfaceEventsUnit((across * n.x + cross(z, x) * n.y + cross(x, y) * n.z) * turned);
 }
 
+// How much faster or slower (m/s) the water of a cell is than the water beside it, within `reach` cells along one axis of the
+// grid. Water that falls or flows as one gives almost nothing, at any speed.
+float LiberaFluid3DSurfaceEventsApart(ivec3 cell, vec3 velocity, ivec3 along, int reach)
+{
+    float most = 0.0;
+    for (int distance = 1; distance <= 8; ++distance)
+    {
+        if (distance > reach) break;
+        vec4 there = LiberaFluid3DSurfaceEventsLoad(cell + along * distance);
+        if (!(there.w >= 0.5)) break;
+        vec3 apart = velocity - there.xyz;
+        float square = dot(apart, apart);
+        if (square > most) most = square;
+    }
+)LFX"
+R"LFX(    return sqrt(most);
+}
+
 
 void SprayMain(uvec3 id)
 {
@@ -245,8 +263,11 @@ void SprayMain(uvec3 id)
     // The surface that one cell holds: the mean of its faces.
     float area = (cellSize.x * cellSize.y + cellSize.y * cellSize.z + cellSize.z * cellSize.x) / 3.0;
 
-)LFX"
-R"LFX(    // One of the block's surface cells, each with a chance by its strength.
+    // How far a cell looks for the water that it meets: a length, so that a finer grid finds the same.
+    vec3 far = vec3(pc.Rule.y, pc.Rule.y, pc.Rule.y) / cellSize + vec3(0.5, 0.5, 0.5);
+    ivec3 reach = ivec3(clamp(int(far.x), 1, 8), clamp(int(far.y), 1, 8), clamp(int(far.z), 1, 8));
+
+    // One of the block's surface cells, each with a chance by its strength.
     float total = 0.0;
     float over = 0.0;
     float speed = 0.0;
@@ -262,7 +283,7 @@ R"LFX(    // One of the block's surface cells, each with a chance by its strengt
         vec4 here = LiberaFluid3DSurfaceEventsLoad(cell);
         float moving = sqrt(dot(here.xyz, here.xyz));
         // A cell that is not a number fails both tests.
-        if (!(here.w >= 0.5) || !(moving > from)) continue;
+        if (!(here.w >= 0.5) || !(moving >= 0.0)) continue;
         float right = LiberaFluid3DSurfaceEventsLoad(cell + ivec3(1, 0, 0)).w;
         float left = LiberaFluid3DSurfaceEventsLoad(cell + ivec3(-1, 0, 0)).w;
         float up = LiberaFluid3DSurfaceEventsLoad(cell + ivec3(0, 1, 0)).w;
@@ -275,16 +296,23 @@ R"LFX(    // One of the block's surface cells, each with a chance by its strengt
         // Out of the water: where the fraction falls, a metre.
         vec3 falling = vec3(left - right, down - up, back - front) / (cellSize * 2.0);
         vec3 outward = LiberaFluid3DSurfaceEventsUnit(falling);
-        float leaving = dot(here.xyz / moving, LiberaFluid3DSurfaceEventsNormal(outward));
-        if (!(leaving > 0.0)) continue;
-        float above = clamp((moving - from) / from, 0.0, 1.0);
-        // A level surface has air on one side; a crest and a thin sheet on more: up to twice as many points.
-        float strength = above * leaving * (1.0 + clamp((air - 1.0) / 4.0, 0.0, 1.0));
+        // Water breaks up where it meets other water: a jet that hits a pool, and the ring where it goes on through the surface. The
+        // free tip of a jet and its source move fast too, but as one.
+        float hit = max(LiberaFluid3DSurfaceEventsApart(cell, here.xyz, ivec3(1, 0, 0), reach.x), LiberaFluid3DSurfaceEventsApart(cell, here.xyz, ivec3(-1, 0, 0), reach.x));
+        hit = max(hit, max(LiberaFluid3DSurfaceEventsApart(cell, here.xyz, ivec3(0, 1, 0), reach.y), LiberaFluid3DSurfaceEventsApart(cell, here.xyz, ivec3(0, -1, 0), reach.y)));
+        hit = max(hit, max(LiberaFluid3DSurfaceEventsApart(cell, here.xyz, ivec3(0, 0, 1), reach.z), LiberaFluid3DSurfaceEventsApart(cell, here.xyz, ivec3(0, 0, -1), reach.z)));
+        if (!(hit > from)) continue;
+        float above = clamp((hit - from) / from, 0.0, 1.0);
+        // Squared, so that small differences fade out. A level surface has air on one side; a crest and a thin sheet on more: up to
+        // twice as many points.
+        float strength = above * above * (1.0 + clamp((air - 1.0) / 4.0, 0.0, 1.0));
         total += strength;
         if (LiberaRandomUnit(seed, block, 16u + item) * total >= strength) continue;
         over = above;
-        speed = moving;
-        velocity = here.xyz;
+        speed = hit;
+        // Up, against the box's gravity, and a little away from the water: a crown stands steep.
+        velocity = LiberaFluid3DSurfaceEventsUnit(LiberaFluid3DSurfaceEventsUnit(LiberaFluid3DSurfaceEventsAxis(vec3(0.0, 1.0, 0.0))) +
+            LiberaFluid3DSurfaceEventsNormal(outward) * 0.25) * hit;
         normal = outward;
         // How fast the fraction falls towards the air: a sharp surface lies half a cell away, a soft one where it reaches 0.5.
         vec3 fall = vec3(here.w - (falling.x > 0.0 ? right : left), here.w - (falling.y > 0.0 ? up : down),
@@ -299,8 +327,8 @@ R"LFX(    // One of the block's surface cells, each with a chance by its strengt
         // A random place of the cell, moved onto the surface.
         vec3 place = (vec3(LiberaRandomUnit(seed, block, 1u), LiberaRandomUnit(seed, block, 2u), LiberaRandomUnit(seed, block, 3u)) -
             vec3(0.5, 0.5, 0.5)) * cellSize;
-        float reach = max(cellSize.x, max(cellSize.y, cellSize.z));
-        place = centre + place - normal * dot(place, normal) + normal * clamp(depth, 0.0, reach);
+        float most = max(cellSize.x, max(cellSize.y, cellSize.z));
+        place = centre + place - normal * dot(place, normal) + normal * clamp(depth, 0.0, most);
         place = vec3(clamp(place.x, 0.0, size.x), clamp(place.y, 0.0, size.y), clamp(place.z, 0.0, size.z));
         LiberaParticleSetPosition(p, (pc.DomainToEffect*vec4(place, 1.0)).xyz);
         LiberaParticleSetVelocity(p, velocity);

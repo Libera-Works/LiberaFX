@@ -19,10 +19,14 @@ using gpu::Fluid3DSettings;
 
 constexpr auto kLbUnit = std::array<float, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
 
+// The water preset of the editor in a box of 2 m. With the 4 steps a frame of the other fluids it would run in slow motion.
 auto water(std::uint32_t cells) -> Fluid3DSettings
 {
     auto s = Fluid3DSettings{};
     s.model = 2;
+    s.maximumSubsteps = 16;
+    s.velocityDissipation = s.densityDissipation = s.buoyancy = 0;
+    s.sourceAmount = 1;
     s.width = s.height = s.depth = cells;
     s.domainWidth = s.domainHeight = s.domainDepth = 2;
     s.colorR = 0.25f;
@@ -38,13 +42,13 @@ auto constants(const Fluid3DSettings& s, const Fluid3DEvents& e, double seconds,
     return c;
 }
 
-// Water up to `level` cells, all of it with one velocity.
-auto pool(const Fluid3DSettings& s, std::uint32_t level, const float3& velocity) -> std::vector<float4>
+// Water up to `level` cells. The top `layer` cells of it have the velocity, what is below stands still.
+auto pool(const Fluid3DSettings& s, std::uint32_t level, const float3& velocity, std::uint32_t layer = 1) -> std::vector<float4>
 {
     auto cells = std::vector<float4>(std::size_t(gpu::fluid3DCellCount(s)) * 2);
     for (auto z = 0u; z < s.depth; ++z)
         for (auto y = 0u; y < level; ++y)
-            for (auto x = 0u; x < s.width; ++x) cells[x + s.width * (y + s.height * z)] = float4(velocity, 1.0f);
+            for (auto x = 0u; x < s.width; ++x) cells[x + s.width * (y + s.height * z)] = float4(y + layer >= level ? velocity : float3(0, 0, 0), 1.0f);
     return cells;
 }
 
@@ -91,11 +95,15 @@ auto surface() -> void
     const auto run = [&](const std::vector<float4>& field, const Fluid3DEvents& e, double seconds, std::uint32_t step) {
         return fluid3d_events::spray(s, constants(s, e, seconds, step), field, 1);
     };
-    // Still, slower than From speed, along the surface, and into the water: nothing.
-    for (const auto& v : {float3(0, 0, 0), float3(0, 0.9f, 0), float3(5, 0, 0), float3(0, -5, 0)})
+    // Still, and slower than From speed whatever the direction: nothing.
+    for (const auto& v : {float3(0, 0, 0), float3(0, -0.9f, 0), float3(0.9f, 0, 0), float3(0, 0.9f, 0)})
         LIBERAFX_CHECK(alive(run(pool(s, 6, v), always, 1, 0)) == 0);
-    // Out of the water: one point for each of the 4 x 4 blocks at the surface, on the surface, with the water's velocity.
-    const auto up = pool(s, 6, float3(0, 5, 0));
+    // All of the water falls as one, like the free part of a jet: nothing, at any speed.
+    LIBERAFX_CHECK(alive(run(pool(s, 6, float3(0, -5, 0), 6), always, 1, 0)) == 0);
+    // A sheet that shoots over standing water tears.
+    LIBERAFX_CHECK(alive(run(pool(s, 6, float3(5, 0, 0)), always, 1, 0)) == 16);
+    // It falls on water that stands: one point for each of the 4 x 4 blocks at the surface, on the surface, thrown up.
+    const auto up = pool(s, 6, float3(0, -5, 0));
     const auto records = run(up, always, 1, 0);
     LIBERAFX_CHECK(alive(records) == 16);
     for (auto index = 0u; index < records.size(); ++index)
@@ -106,19 +114,19 @@ auto surface() -> void
         const auto place = LiberaParticleGetPosition(p);
         LIBERAFX_CHECK(std::fabs(place.y - 6 * cell) < 1e-5f);
         LIBERAFX_CHECK(place.x >= float(index % 4) * 4 * cell && place.x <= float(index % 4 + 1) * 4 * cell);
-        LIBERAFX_CHECK(LiberaParticleGetVelocity(p).y == 5 && LiberaParticleGetSize(p).x == 5 && LiberaParticleGetSize(p).y == 1);
+        LIBERAFX_CHECK(std::fabs(LiberaParticleGetVelocity(p).y - 5) < 1e-5f && LiberaParticleGetSize(p).x == 5 && LiberaParticleGetSize(p).y == 1);
         LIBERAFX_CHECK(p.color.x == 0.25f && p.color.w == 0.5f);
     }
     // No step in the frame, and a field that is broken: cleared.
     LIBERAFX_CHECK(alive(run(up, always, 0, 0)) == 0);
     LIBERAFX_CHECK(alive(run(pool(s, 6, float3(0, NAN, 0)), always, 1, 0)) == 0);
 
-    // The number for a second is Amount x surface x strength at every frame rate: 4 m² at 1.5 m/s is half strength.
-    const auto half = pool(s, 6, float3(0, 1.5f, 0));
+    // The number for a second is Amount x surface x strength at every frame rate: 4 m² at 1.5 m/s is a quarter of the strength.
+    const auto half = pool(s, 6, float3(0, -1.5f, 0));
     for (const auto rate : {30, 60, 240})
     {
         auto count = 0;
-        for (auto step = 0; step < rate * 8; ++step) count += alive(run(half, {0, 60, 1}, 1.0 / rate, std::uint32_t(step)));
+        for (auto step = 0; step < rate * 8; ++step) count += alive(run(half, {0, 120, 1}, 1.0 / rate, std::uint32_t(step)));
         std::printf("spray at %d frames a second: %.1f points a second (120 wanted)\n", rate, count / 8.0);
         LIBERAFX_CHECK(std::abs(count / 8.0 - 120) < 15);
     }
@@ -170,8 +178,10 @@ auto simulated() -> void
     s.sourceVelocityY = -3;
     auto jet = fluid3d_simulation::Simulation(s, 4);
     start(jet);
-    auto total = 0, high = 0, early = 0;
-    for (auto frame = 0u; frame < 90; ++frame)
+    // The jet falls 0.8 m, about a quarter of a second, before it meets the pool: neither its source nor its tip throws anything.
+    auto total = 0, first = -1;
+    auto lowest = 2.0f, highest = 0.0f, widest = 0.0f, steepest = 1.0f;
+    for (auto frame = 0u; frame < 120; ++frame)
     {
         const auto records = advance(jet, frame);
         const auto& field = jet.fields[std::size_t(gpu::Fluid3DField::Published)];
@@ -179,9 +189,12 @@ auto simulated() -> void
         {
             if (!LiberaParticleGetAlive(p)) continue;
             ++total;
-            if (frame < 5) ++early;
             const auto place = LiberaParticleGetPosition(p);
-            if (place.y > 1.0f) ++high;
+            if (first < 0) first = int(frame);
+            lowest = std::min(lowest, place.y);
+            highest = std::max(highest, place.y);
+            widest = std::max(widest, std::hypot(place.x - 1, place.z - 1));
+            steepest = std::min(steepest, LiberaParticleGetVelocity(p).y / LiberaParticleGetSize(p).x);
             // Within a cell of the point there is water, and there is air.
             const auto at = [&](float v) { return std::clamp(int(v / 2 * 32), 0, 31); };
             auto wet = false, dry = false;
@@ -197,8 +210,11 @@ auto simulated() -> void
             LIBERAFX_CHECK(wet && dry);
         }
     }
-    std::printf("a jet into a pool, 1.5 s: %d points, %d of them in the first 5 frames, %d in the upper half\n", total, early, high);
-    LIBERAFX_CHECK(total > 50);
+    std::printf("a jet into a pool: %d points from frame %d on, %.2f to %.2f m high, at most %.2f m from the jet's axis, upwards at least %.2f\n",
+        total, first, lowest, highest, widest, steepest);
+    LIBERAFX_CHECK(first > 8);
+    LIBERAFX_CHECK(highest < 0.85f && widest < 0.4f);
+    LIBERAFX_CHECK(total > 25);
 }
 
 // An engine without spray hears of each water once, however many instances ask after it has read the message.

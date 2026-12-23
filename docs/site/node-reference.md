@@ -4693,7 +4693,7 @@ This reference covers 491 built-in authoring definitions. Some typed variants ar
   - Particle system `system` (`string`): `""`
   - Events `events` (`string`): `"death"`
   - Amount `amount` (`float`): `5000`
-  - From speed (m/s) `fromSpeed` (`float`): `1`
+  - From speed (m/s) `fromSpeed` (`float`): `1.25`
 
 <span id="node-pointsetexternalpoints"></span>
 #### External Points

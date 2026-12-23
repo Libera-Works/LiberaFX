@@ -1,5 +1,6 @@
 using System.Text.Json;
 using LiberaFx.Converter.Gpu;
+using LiberaFx.Converter.Gpu.Fields;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
@@ -39,7 +40,7 @@ public static partial class ParticleSamples
                 """), GpuParticleEditorService.Json)));
         var attributes = new Builder();
         var points = attributes.Add(PointSetTable.EventsKind, FluidSprayPoints, ("system", "string", FluidSprayWater),
-            ("events", "string", PointSetTable.SprayEventsValue), ("amount", "float", 5000d), ("fromSpeed", "float", 1d));
+            ("events", "string", PointSetTable.SprayEventsValue), ("amount", "float", 5000d), ("fromSpeed", "float", 1.25));
         var output = attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", FluidSprayPoints));
         attributes.Wire(points, output, "model", "points");
         root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", attributes.Graph);
@@ -48,6 +49,76 @@ public static partial class ParticleSamples
         {
             Nodes = graph.Nodes.Select(node => node.Id == local.Id ? node with { ChildGraph = fields.Graph } : node).ToArray(),
             AutoDestroyWhenIdle = false
+        };
+    }
+
+    /// <summary>
+    /// The same water with drops as a user would make them, for looking at: small, round, drawn long along their way; they fall, and
+    /// end where they meet the water again. The water hides nothing behind it (it writes no depth), so a drop inside the hollow of the
+    /// jet, below the pool's surface, is not drawn, and ends as soon as it falls.
+    /// </summary>
+    public static GraphSnapshot FluidSprayLook(int cells = 64, int perPoint = 30, string? spawn = null, string? update = null)
+    {
+        const string surface = "0.56"; // m; the pool is 0.6 m deep
+        var plain = FluidSpray();
+        var local = GraphLayers.LocalField(plain)!;
+        var water = local.ChildGraph!.Nodes.Single(node => node.Name == FluidSprayWater);
+        var fluid = GpuParticleEditorService.ReadState(water);
+        plain = plain with { Nodes = plain.Nodes.Select(node => node.Id != local.Id ? node : node with { ChildGraph = local.ChildGraph with { Nodes =
+            local.ChildGraph.Nodes.Select(item => item.Id != water.Id ? item : GpuParticleEditorService.WithState(water,
+                fluid with { Fluid3D = fluid.Fluid3D! with { Width = (uint)cells, Height = (uint)cells, Depth = (uint)cells } })).ToArray() } }).ToArray() };
+
+        // Volume density: how much of a cell is water. Outside the box there is none.
+        var inside = FieldProviders.Describe(FieldProviders.Fluid3D[1], water.Id, "water", new Guid("6b0f7f5e-6a0e-4f0e-9a51-0c2f3c1d7b03")) with { OutOfBounds = FieldOutOfBounds.Zero };
+        var program = GpuSamples.CreateEmitter(32768);
+        program = program with
+        {
+            Id = "sprayLook", InitialBurst = 0, SpawnRate = 0, Fields = [inside],
+            Kernels =
+            [
+                // Most drops are small and slow, a few are large or fast. They leave as a cone around the point's direction.
+                GpuDsl.Compile(spawn ?? $$"""
+                    let at = pointSetSample("{{FluidSprayPoints}}:vertex", floor(spawnIndex / {{perPoint}}));
+                    let speed = pointSetRead("UV1", at).x;
+                    let away = float3(random(@Seed, 1u), random(@Seed, 2u), random(@Seed, 3u)) - float3(0.5, 0.5, 0.5);
+                    let small = random(@Seed, 4u);
+                    let slow = random(@Seed, 5u);
+                    @Position = pointSetRead("Position", at) + away * 0.03;
+                    @Velocity = (pointSetRead("Normal", at) + away * 1.1) * speed * lerp(0.45, 0.85, slow * slow);
+                    @Lifetime = 2.5;
+                    @Size = float2(1, 1) * lerp(0.005, 0.02, small * small * small);
+                    @Color = float4(0.86, 0.94, 1, select(lessthan(@Position.y, {{surface}}), 0, lerp(0.55, 0.9, small)));
+                    """, "spawn", KernelStage.Spawn),
+                GpuDsl.Compile(update ?? $$"""
+                    @Velocity = (@Velocity + float3(0, -9.81, 0) * dt) * exp(dt * -0.4);
+                    @Position += @Velocity * dt;
+                    let sunk = select(lessthan(@Position.y, {{surface}}), select(lessthan(@Velocity.y, 0), 0, @Lifetime), @Lifetime);
+                    let back = select(greaterthan(sampleField("water", @Position), 0.5), 0, sunk);
+                    @Lifetime = select(greaterthan(@Age, 0.05), back, sunk);
+                    @Color = float4(0.86, 0.94, 1, select(lessthan(@Position.y, {{surface}}), 0, lerp(0.55, 0.9, random(@Seed, 4u))));
+                    """, "update", KernelStage.Update, resources: [.. program.Resources, GpuFieldSlots.Slot(inside)])
+            ]
+        };
+        var state = new GpuEditorState { Program = program, RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) } };
+        var drops = plain.Nodes.Single(node => node.Name == FluidSprayDrops);
+        var emission = ParticleEmission.Create(Guid.NewGuid(), 0, 0) with { ChildGraph = Emission(0, FluidSprayPoints, perPoint) };
+        var root = new Builder();
+        var made = root.AddChild("GpuParticle", FluidSprayDrops, GpuRenderGraph.Synchronize(new GraphSnapshot([emission], []), state, drops.Id),
+            (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)));
+        root.WireGpu(root.AddProcedural("ProceduralMaterial", "Drop material", ProceduralResourceSchema.Default("ProceduralMaterial") with
+        {
+            // A round dot with a soft rim.
+            Operations = [Pixel(5, 0, 0, [.5f, .5f, 2]), Pixel(25, 1, 0, []), Pixel(27, 2, 0, [0, 0, 0, 0, 1, 1, 1, 1, .02f, .4f]), Pixel(24, 3, 0, []),
+                Pixel(1, 0, 0, [1, 1, 1, 1]), Pixel(29, 5, 4, [])],
+            OutputRegister = 6, Blend = "alpha", DoubleSided = true
+        }), made);
+        var added = root.Graph;
+        return plain with
+        {
+            Nodes = [.. plain.Nodes.Where(node => node.Id != drops.Id), .. added.Nodes.Select(node => node.Id != made ? node : node with { ChildGraph = node.ChildGraph! with { Nodes =
+                node.ChildGraph.Nodes.Select(item => GpuRenderGraph.IsRenderer(item.Kind)
+                    ? item with { ChildGraph = WithStretch(RenderGraphPresets.Apply(item.Kind, null, RenderGraphPresets.StretchBySpeed), .6) } : item).ToArray() } })],
+            Connections = [.. plain.Connections, .. added.Connections]
         };
     }
 }

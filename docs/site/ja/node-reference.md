@@ -4693,7 +4693,7 @@ title: 標準ノード図鑑
   - パーティクルシステム `system` (`string`): `""`
   - イベント `events` (`string`): `"death"`
   - 量 `amount` (`float`): `5000`
-  - 速さの下限（m/s） `fromSpeed` (`float`): `1`
+  - 速さの下限（m/s） `fromSpeed` (`float`): `1.25`
 
 <span id="node-pointsetexternalpoints"></span>
 #### External Points
