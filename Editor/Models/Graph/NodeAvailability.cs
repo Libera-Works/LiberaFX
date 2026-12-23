@@ -57,7 +57,7 @@ public static class NodeAvailability
         if (owner == GraphNodeKind.GraphGroup) return parent;
         if (owner == GraphNodeKind.SpawnableGroup) return NodePlace.Spawnable;
         if (ParticleEmission.IsStage(owner)) return NodePlace.Emission;
-        if (CpuParticleSchema.IsStage(owner)) return NodePlace.CpuStage;
+        if (CpuParticleSchema.IsStage(owner)) return CpuParticleSchema.Name(owner) == "CpuParticleSpawn" ? NodePlace.CpuSpawn : NodePlace.CpuUpdate;
         if (CustomTopologyCompilation.IsCustom(owner)) return NodePlace.CustomTopology;
         if (PointAttributeCompilation.IsOwner(owner)) return NodePlace.PointAttributes;
         if (ProceduralGraph.IsOwner(owner))
@@ -131,8 +131,10 @@ public static class NodeAvailability
         NodePlace.Spawnable => "a Spawnable Group",
         NodePlace.Emission => "an Emission graph",
         NodePlace.Particle => "a particle's or Direct Draw's own level",
-        NodePlace.CpuStage => "a CPU Spawn or Update stage",
-        NodePlace.GpuStage => "a GPU Spawn or Update kernel",
+        NodePlace.CpuSpawn => "the Spawn stage of a CPU particle",
+        NodePlace.CpuUpdate => "the Update stage of a CPU particle",
+        NodePlace.GpuSpawn => "the Spawn kernel of a GPU particle",
+        NodePlace.GpuUpdate => "the Update kernel of a GPU particle",
         NodePlace.CpuRender => "a CPU Render Graph",
         NodePlace.GpuRender => "a GPU Render Graph",
         NodePlace.CustomTopology => "a Custom Topology",
@@ -217,6 +219,8 @@ public static class NodeAvailability
     private static string Hint(NodeAvailabilityProblem problem) =>
         GameIoSchema.IsNode(problem.Node.Kind) && !GameIoSchema.IsInstanceNode(problem.Node.Kind)
             ? " Place it in the effect graph, a Graph Group or a Spawnable Group, and wire its value in."
+            : problem.Place == NodePlace.CpuSpawn && VariableSchema.Is(problem.Node.Kind)
+                ? " Spawn runs once, so there is no later step to remember for. To pass a value from Spawn to another place, use an attribute."
             : CpuParticleSchema.IsConstraintCard(problem.Node.Kind)
                 ? " It belongs in the Constraint graph of its CPU particle, the card between Update and Topology."
                 : "";

@@ -541,7 +541,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Value `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU の Update ステージ
 - **検索でも見つかる語:** `get variable`, `local variable`, `変数を読む`, `変数`, `読む`
 - **設定と既定値:**
   - 変数 `name` (`string`): `""`
@@ -581,7 +581,7 @@ title: 標準ノード図鑑
 
 - **入力:** 書く `signal`: `Signal`, Value `value`: `Float`
 - **出力:** Then `then`: `Signal`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU の Update ステージ
 - **検索でも見つかる語:** `write variable`, `local variable`, `store`, `remember`, `変数に書く`, `変数`, `書く`, `覚える`
 - **設定と既定値:**
   - 変数 `name` (`string`): `""`
@@ -634,7 +634,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU の Update ステージ
 - **検索でも見つかる語:** `local variable`, `declare`, `state`, `memory`, `remember`, `変数`, `宣言`, `覚える`, `記憶`
 - **設定と既定値:**
   - 名前 `name` (`string`): `"Variable"`

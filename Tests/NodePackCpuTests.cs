@@ -292,8 +292,8 @@ internal static class NodePackCpuTests
         Refused("OnlyGpu", "'OnlyGpu node'", "'studio.nodes.fx/OnlyGpu' is GPU only", "GPU Particle", "\"cpu\": \"graph\"", NodePackFile.FileName);
         Refused("Shader", "'studio.nodes.fx/Shader' is GPU only", "a C++ version as a custom node");
         Refused("Cpp", "'studio.nodes.fx/Cpp' is GPU only", $"\"cpu\": \"{cpp:D}\"", "Cpp.json says that the node is C++");
-        Require(!NodeAvailability.IsUsable(Of("OnlyGpu"), NodePlace.CpuStage) && NodeAvailability.IsUsable(Of("OnlyGpu"), NodePlace.GpuRender) &&
-            NodeAvailability.IsUsable(Of("Formula"), NodePlace.CpuStage) && NodeAvailability.Reason(Of("OnlyGpu"), NodePlace.CpuStage)!.Contains("GPU only", StringComparison.Ordinal), "The places follow the pack");
+        Require(!NodeAvailability.IsUsable(Of("OnlyGpu"), NodePlace.CpuUpdate) && NodeAvailability.IsUsable(Of("OnlyGpu"), NodePlace.GpuRender) &&
+            NodeAvailability.IsUsable(Of("Formula"), NodePlace.CpuUpdate) && NodeAvailability.Reason(Of("OnlyGpu"), NodePlace.CpuUpdate)!.Contains("GPU only", StringComparison.Ordinal), "The places follow the pack");
 
         Use(", \"cpu\": \"graph\"", $", \"cpu\": \"{cpp:D}\"");
         Compile("OnlyGpu");

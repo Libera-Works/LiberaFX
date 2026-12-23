@@ -35,7 +35,7 @@ internal static class QuaternionMatrixNodeTests
         RequireInvalid(() => VfxProgram.Compile(new GraphSnapshot([Node("QuaternionConstant", ("value", "vector4", new double[4]))], [])),
             "A zero Quaternion is a compile error.");
         var definition = GraphNodeDefinition.Core.Single(item => item.TypeName == "QuaternionConstant");
-        Require(definition.Places.Use(NodePlace.GpuRender) == PlaceUse.Usable && definition.Places.Use(NodePlace.CpuStage) == PlaceUse.Usable,
+        Require(definition.Places.Use(NodePlace.GpuRender) == PlaceUse.Usable && definition.Places.Use(NodePlace.CpuUpdate) == PlaceUse.Usable,
             "Quaternion is usable on the CPU and in GPU Render Graphs.");
         // Compiles in an Effect graph feeding a quaternion custom node.
         var rotate = Node("QuaternionRotateVector");

@@ -18,7 +18,7 @@
   "portType": "Float",
   "portCategory": "Parameter",
   "places": {
-    "cpuStage": "usable",
+    "cpuUpdate": "usable",
     "effect": "usable",
     "spawnable": "usable",
     "emission": "usable"

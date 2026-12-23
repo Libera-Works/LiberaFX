@@ -8,13 +8,20 @@
   "NodeAvailability.Place.Spawnable": "a Spawnable Group",
   "NodeAvailability.Place.Emission": "an Emission graph",
   "NodeAvailability.Place.Particle": "a particle's or Direct Draw's own level",
-  "NodeAvailability.Place.CpuStage": "a CPU Spawn or Update stage",
-  "NodeAvailability.Place.GpuStage": "a GPU Spawn or Update kernel",
+  "NodeAvailability.Place.CpuSpawn": "the Spawn stage of a CPU particle",
+  "NodeAvailability.Place.CpuUpdate": "the Update stage of a CPU particle",
+  "NodeAvailability.Place.GpuSpawn": "the Spawn kernel of a GPU particle",
+  "NodeAvailability.Place.GpuUpdate": "the Update kernel of a GPU particle",
   "NodeAvailability.Place.CpuRender": "a CPU Render Graph",
   "NodeAvailability.Place.GpuRender": "a GPU Render Graph",
   "NodeAvailability.Place.CustomTopology": "a Custom Topology",
   "NodeAvailability.Place.PointAttributes": "a Point Attributes graph",
   "NodeAvailability.Place.Field": "the World Field graph",
   "NodeAvailability.Place.Topology": "a Topology Graph",
-  "NodeAvailability.Place.Attribute": "the Attribute Graph"
+  "NodeAvailability.Place.Attribute": "the Attribute Graph",
+  "NodeAvailability.Place.LocalField": "a Local Field graph",
+  "NodeAvailability.Place.Constraint": "a particle's Constraint graph",
+  "NodeAvailability.Place.ProceduralTexture": "a Procedural Texture's graph",
+  "NodeAvailability.Place.ProceduralMaterial": "a Procedural Material's graph",
+  "NodeAvailability.Place.ProceduralModel": "a Procedural Model's graph"
 }

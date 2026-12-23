@@ -162,7 +162,7 @@ public static partial class CpuParticleCompilation
                     throw new InvalidDataException("Use CPU Stage Event and particle Life. Deferred lifecycle continuations are not supported inside CPU particle kernels.");
                 }
                 // #172: unconnected Random Seeds read the particle's Seed.
-                var flattened = ParticleRandomLowering.Lower(GroupBoundaryLowering.Lower(ScopeVariables(stageGraph)), NodePlace.CpuStage);
+                var flattened = ParticleRandomLowering.Lower(GroupBoundaryLowering.Lower(ScopeVariables(stageGraph)), stageName == "CpuParticleSpawn" ? NodePlace.CpuSpawn : NodePlace.CpuUpdate);
                 if (stageName == "CpuParticleSpawn" && flattened.Nodes.Any(node =>
                         CpuParticleSchema.Name(node.Kind) is "CpuParticlePathPosition" or "CpuParticlePathScalar" or "CpuParticlePathBool"))
                 {

@@ -21,10 +21,12 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "Editor/Assets"
 PAGES = ("render-graph.md",)
 
-PLACES = ("effect", "spawnable", "emission", "particle", "cpuStage", "gpuStage", "cpuRender", "gpuRender",
+PLACES = ("effect", "spawnable", "emission", "particle", "cpuSpawn", "cpuUpdate", "gpuSpawn", "gpuUpdate", "cpuRender", "gpuRender",
           "customTopology", "pointAttributes", "field", "topology", "attribute", "localField", "constraint",
           "proceduralTexture", "proceduralMaterial", "proceduralModel")
-DEFAULT_PLACES = ("effect", "spawnable", "emission", "cpuStage", "cpuRender", "customTopology", "pointAttributes")
+DEFAULT_PLACES = ("effect", "spawnable", "emission", "cpuSpawn", "cpuUpdate", "cpuRender", "customTopology", "pointAttributes")
+# One name for both stages of a particle, as in NodePlaces.cs.
+STAGES = {"cpuStage": ("cpuSpawn", "cpuUpdate"), "gpuStage": ("gpuSpawn", "gpuUpdate")}
 USES = ("usable", "lowered", "unusable")
 # Graph plumbing that is usable everywhere; the pages say so once instead of listing it.
 PLUMBING_GROUPS = {"Group boundary"}
@@ -46,7 +48,7 @@ def places(node):
     if not isinstance(raw, dict):
         raise ValueError(f"{node['kind']}: places must be an object")
     result = {place: "unusable" for place in PLACES}
-    for group, members in (("all", PLACES), ("default", DEFAULT_PLACES)):
+    for group, members in (("all", PLACES), ("default", DEFAULT_PLACES), *STAGES.items()):
         if group in raw:
             for place in members:
                 result[place] = raw[group]
@@ -55,7 +57,7 @@ def places(node):
             raise ValueError(f"{node['kind']}: unknown use '{use}' for '{key}'")
         if key in PLACES:
             result[key] = use
-        elif key not in ("all", "default"):
+        elif key not in ("all", "default", *STAGES):
             raise ValueError(f"{node['kind']}: unknown place '{key}'")
     if all(use == "unusable" for use in result.values()):
         raise ValueError(f"{node['kind']}: usable nowhere")

@@ -31,7 +31,7 @@ public static class ParticleRandomLowering
     public static bool IsRandom(GraphNodeKind kind) => Kinds.Contains(kind.Value);
 
     /// <summary>Whether a Random node at <paramref name="place"/> takes the particle's seed when its Seed is unconnected.</summary>
-    public static bool UsesParticleSeed(NodePlace place) => place is NodePlace.CpuStage or NodePlace.CpuRender;
+    public static bool UsesParticleSeed(NodePlace place) => place is NodePlace.CpuSpawn or NodePlace.CpuUpdate or NodePlace.CpuRender;
 
     /// <summary>The Sample Index an unconnected, zero Sample Index of node <paramref name="id"/> stands for.</summary>
     public static uint AutomaticSampleIndex(Guid id)
@@ -106,7 +106,7 @@ public static class ParticleRandomLowering
             return node;
         }
         var reader = Derived(near.Id, 1);
-        if (place == NodePlace.CpuStage)
+        if (NodePlaces.IsCpuStage(place))
         {
             Add("CpuParticleAttributesInput", reader, 200);
             return (reader, "seed");

@@ -21,7 +21,7 @@
   "portType": "Signal",
   "portCategory": "Signal",
   "places": {
-    "cpuStage": "usable",
+    "cpuUpdate": "usable",
     "effect": "usable",
     "spawnable": "usable",
     "emission": "usable"

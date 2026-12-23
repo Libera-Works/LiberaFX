@@ -67,7 +67,7 @@ internal static class NodeAvailabilityTests
         Require(NodePlaces.Parse(default).Equals(NodePlaces.Default), "An absent places field must mean the default places.");
         foreach (var place in Enum.GetValues<NodePlace>())
         {
-            var expected = place is NodePlace.Effect or NodePlace.Spawnable or NodePlace.Emission or NodePlace.CpuStage or
+            var expected = place is NodePlace.Effect or NodePlace.Spawnable or NodePlace.Emission or NodePlace.CpuSpawn or NodePlace.CpuUpdate or
                 NodePlace.CpuRender or NodePlace.CustomTopology or NodePlace.PointAttributes;
             Require(NodePlaces.Default.IsUsable(place) == expected, $"Default places disagree for {place}.");
         }
@@ -77,6 +77,9 @@ internal static class NodeAvailabilityTests
                 places.Use(NodePlace.Effect) == PlaceUse.Usable && places.Use(NodePlace.Topology) == PlaceUse.Unusable,
             "Groups must apply first and single places override them; lowered counts as usable.");
         Require(Parse(JsonSerializer.Serialize(places.ToJson())).Equals(places), "Places must round-trip through JSON.");
+        var stages = Parse("{ \"cpuSpawn\": \"unusable\", \"default\": \"usable\", \"gpuStage\": \"usable\" }");
+        Require(!stages.IsUsable(NodePlace.CpuSpawn) && stages.IsUsable(NodePlace.CpuUpdate) && stages.IsUsable(NodePlace.GpuSpawn) && stages.IsUsable(NodePlace.GpuUpdate) &&
+            stages.ToJson().Keys.Order(StringComparer.Ordinal).SequenceEqual(["cpuSpawn", "default", "gpuStage"]), "cpuStage and gpuStage are both stages; one stage overrides them (#360).");
         Require(Parse("{ \"all\": \"usable\" }").Equals(NodePlaces.All), "'all' must cover every place.");
         foreach (var bad in new[] { "[]", "{ \"cpu\": \"usable\" }", "{ \"effect\": \"maybe\" }", "{ \"effect\": \"unusable\" }", "{}",
                      "{ \"effect\": \"usable\", \"effect\": \"usable\" }" })
@@ -103,7 +106,7 @@ internal static class NodeAvailabilityTests
             }
         }
         Require(wrong.Count == 0, "Node places mark nodes usable where their value types cannot flow:\n" + string.Join("\n", wrong));
-        Require(!GraphNodeDefinition.AuthoringCore.Any(definition => definition.Places.IsUsable(NodePlace.GpuStage) &&
+        Require(!GraphNodeDefinition.AuthoringCore.Any(definition => (definition.Places.IsUsable(NodePlace.GpuSpawn) || definition.Places.IsUsable(NodePlace.GpuUpdate)) &&
                     !Plumbing.Contains(definition.Kind.Value) && definition.Group != "Group boundary"),
             "GPU kernels use the GPU operation palette; no node definition is usable there yet.");
     }
@@ -141,9 +144,11 @@ internal static class NodeAvailabilityTests
         Require(Offers(NodePlace.CpuRender, "Noise") || Offers(NodePlace.CpuRender, "Add"), "The CPU Render Graph menu lost its math.");
         Require(!Offers(NodePlace.CpuRender, "OnStart") && !Offers(NodePlace.CpuRender, "DebugText"),
             "Render Graphs must not offer Signal or preview-only nodes.");
-        Require(Offers(NodePlace.CpuStage, "CpuParticleAge") && !Offers(NodePlace.Effect, "CpuParticleAge"),
+        Require(Offers(NodePlace.CpuUpdate, "CpuParticleAge") && !Offers(NodePlace.Effect, "CpuParticleAge"),
             "CPU stage nodes belong to CPU stages only.");
-        Require(Offers(NodePlace.Spawnable, "LifeTime") && Offers(NodePlace.Effect, "LifeTime") && !Offers(NodePlace.CpuStage, "LifeTime"),
+        foreach (var kind in new[] { "Variable", "SetVariable", "ReadVariable", "CpuParticlePathPosition" })
+            Require(Offers(NodePlace.CpuUpdate, kind) && !Offers(NodePlace.CpuSpawn, kind), $"{kind} belongs to the Update stage only (#360).");
+        Require(Offers(NodePlace.Spawnable, "LifeTime") && Offers(NodePlace.Effect, "LifeTime") && !Offers(NodePlace.CpuUpdate, "LifeTime"),
             "Life Time belongs to the effect root and to Spawnable Groups.");
         Require(Offers(NodePlace.Emission, "EmitterContext") && !Offers(NodePlace.Effect, "EmitterContext"),
             "Emitter Context belongs to Emission graphs.");
@@ -432,7 +437,8 @@ internal static class NodeAvailabilityTests
                 [NodePlace.Spawnable] = [spawnable.Id],
                 [NodePlace.Particle] = [cpu.Id],
                 [NodePlace.Emission] = [cpu.Id, Child(cpuNode, node => ParticleEmission.IsStage(node.Kind))],
-                [NodePlace.CpuStage] = [cpu.Id, Child(cpuNode, node => CpuParticleSchema.IsStage(node.Kind))],
+                [NodePlace.CpuSpawn] = [cpu.Id, Child(cpuNode, node => node.Kind.Value == "CpuParticleSpawn")],
+                [NodePlace.CpuUpdate] = [cpu.Id, Child(cpuNode, node => node.Kind.Value == "CpuParticleUpdate")],
                 [NodePlace.CpuRender] = [cpu.Id, Child(cpuNode, node => RenderGraphSchema.IsRenderer(node.Kind))],
                 [NodePlace.GpuRender] = [gpu.Id, Child(gpuNode, node => GpuRenderGraph.IsRenderer(node.Kind))],
                 [NodePlace.CustomTopology] = [topology.Id, custom.Id],

@@ -8,13 +8,20 @@
   "NodeAvailability.Place.Spawnable": "Spawnable Group の中",
   "NodeAvailability.Place.Emission": "Emission グラフ",
   "NodeAvailability.Place.Particle": "パーティクルや Direct Draw の直下",
-  "NodeAvailability.Place.CpuStage": "CPU の Spawn・Update ステージ",
-  "NodeAvailability.Place.GpuStage": "GPU の Spawn・Update カーネル",
+  "NodeAvailability.Place.CpuSpawn": "CPU パーティクルの Spawn ステージ",
+  "NodeAvailability.Place.CpuUpdate": "CPU パーティクルの Update ステージ",
+  "NodeAvailability.Place.GpuSpawn": "GPU パーティクルの Spawn カーネル",
+  "NodeAvailability.Place.GpuUpdate": "GPU パーティクルの Update カーネル",
   "NodeAvailability.Place.CpuRender": "CPU の Render Graph",
   "NodeAvailability.Place.GpuRender": "GPU の Render Graph",
   "NodeAvailability.Place.CustomTopology": "Custom Topology",
   "NodeAvailability.Place.PointAttributes": "Point Attributes のグラフ",
   "NodeAvailability.Place.Field": "World Field グラフ",
   "NodeAvailability.Place.Topology": "Topology Graph",
-  "NodeAvailability.Place.Attribute": "Attribute Graph"
+  "NodeAvailability.Place.Attribute": "Attribute Graph",
+  "NodeAvailability.Place.LocalField": "Local Field グラフ",
+  "NodeAvailability.Place.Constraint": "パーティクルの Constraint グラフ",
+  "NodeAvailability.Place.ProceduralTexture": "Procedural Texture のグラフ",
+  "NodeAvailability.Place.ProceduralMaterial": "Procedural Material のグラフ",
+  "NodeAvailability.Place.ProceduralModel": "Procedural Model のグラフ"
 }

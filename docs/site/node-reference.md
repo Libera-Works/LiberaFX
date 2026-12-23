@@ -541,7 +541,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU Update stage
 - **Also found by:** `get variable`, `local variable`, `変数を読む`, `変数`, `読む`
 - **Settings and defaults:**
   - Variable `name` (`string`): `""`
@@ -581,7 +581,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Set `signal`: `Signal`, Value `value`: `Float`
 - **Outputs:** Then `then`: `Signal`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU Update stage
 - **Also found by:** `write variable`, `local variable`, `store`, `remember`, `変数に書く`, `変数`, `書く`, `覚える`
 - **Settings and defaults:**
   - Variable `name` (`string`): `""`
@@ -634,7 +634,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU Update stage
 - **Also found by:** `local variable`, `declare`, `state`, `memory`, `remember`, `変数`, `宣言`, `覚える`, `記憶`
 - **Settings and defaults:**
   - Name `name` (`string`): `"Variable"`

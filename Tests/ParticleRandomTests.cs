@@ -45,7 +45,7 @@ public static class ParticleRandomTests
         var wired = Node("RandomVector3");
         var seed = Node("CpuParticleAttributesInput");
         var graph = new GraphSnapshot([free, shared, wired, seed], [new(seed.Id, wired.Id, "seed", "seed")]);
-        var lowered = ParticleRandomLowering.Lower(graph, NodePlace.CpuStage);
+        var lowered = ParticleRandomLowering.Lower(graph, NodePlace.CpuUpdate);
         var readers = lowered.Nodes.Where(node => node.Kind.Value == "CpuParticleAttributesInput" && node.Id != seed.Id).ToArray();
         Require(readers.Length == 1, "One particle seed reader is added for the stage.");
         Require(Edge(lowered, readers[0].Id, free.Id, "seed", "seed") && Edge(lowered, readers[0].Id, shared.Id, "seed", "seed"),
@@ -56,8 +56,8 @@ public static class ParticleRandomTests
             "A zero Sample Index becomes the node's automatic index.");
         Require(SampleIndex(lowered, shared.Id) == 9, "A typed Sample Index is kept, so two nodes can share a value.");
         Require(SampleIndex(lowered, wired.Id) == 0, "With Seed connected nothing is automatic.");
-        Require(ParticleRandomLowering.Lower(lowered, NodePlace.CpuStage) == lowered ||
-                ParticleRandomLowering.Lower(lowered, NodePlace.CpuStage).Nodes.Count == lowered.Nodes.Count,
+        Require(ParticleRandomLowering.Lower(lowered, NodePlace.CpuUpdate) == lowered ||
+                ParticleRandomLowering.Lower(lowered, NodePlace.CpuUpdate).Nodes.Count == lowered.Nodes.Count,
             "Lowering twice adds nothing.");
     }
 

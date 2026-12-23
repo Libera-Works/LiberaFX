@@ -16,7 +16,7 @@ public static class PackNodes
         definition.Namespace == "LiberaFx" || UnknownNodes.IsUnknown(definition) ? null : ProjectNodePacks.Node(definition.QualifiedName);
 
     /// <summary>The places where the GPU computes. Everywhere else the CPU does.</summary>
-    public static bool IsGpu(NodePlace place) => place is NodePlace.GpuStage or NodePlace.GpuRender;
+    public static bool IsGpu(NodePlace place) => place is NodePlace.GpuSpawn or NodePlace.GpuUpdate or NodePlace.GpuRender;
 
     /// <summary>A project's node that runs C++ of the game when it is used at <paramref name="place"/>. The editor does not have that code.</summary>
     public static bool RunsGameCode(GraphNodeDefinition definition, NodePlace place)

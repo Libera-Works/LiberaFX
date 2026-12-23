@@ -94,7 +94,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public bool IsVariable => VariableSchema.IsDeclaration(Definition.Kind);
     /// <summary>#359: the memory of a Variable card, or that it needs none.</summary>
     public string VariableSummary => !IsVariable ? string.Empty : _workspace.VariableNeedsMemory(this)
-        ? _workspace.CurrentPlace == NodePlace.CpuStage
+        ? NodePlaces.IsCpuStage(_workspace.CurrentPlace)
             ? LocalizationService.Shared.Get("Variable.Card.Memory", VariableSchema.Bytes(VariableSchema.TypeOf(Parameters)))
             : LocalizationService.Shared.Get("Variable.Card.Once")
         : LocalizationService.Shared.Get("Variable.Card.Unused");

@@ -14,10 +14,12 @@ sys.dont_write_bytecode = True
 _SPEC = importlib.util.spec_from_file_location("node_availability", Path(__file__).with_name("Write-NodeAvailability.py"))
 AVAILABILITY = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(AVAILABILITY)
+STAGE_NAMES = {"cpuStage": ("CPU stage", "CPU ステージ"), "gpuStage": ("GPU kernel", "GPU カーネル")}
 PLACE_NAMES = {
     "effect": ("Effect Graph", "Effect Graph"), "spawnable": ("Spawnable Group", "Spawnable Group"),
     "emission": ("Emission", "Emission"), "particle": ("particle level", "パーティクル直下"),
-    "cpuStage": ("CPU stage", "CPU ステージ"), "gpuStage": ("GPU kernel", "GPU カーネル"),
+    "cpuSpawn": ("CPU Spawn stage", "CPU の Spawn ステージ"), "cpuUpdate": ("CPU Update stage", "CPU の Update ステージ"),
+    "gpuSpawn": ("GPU Spawn kernel", "GPU の Spawn カーネル"), "gpuUpdate": ("GPU Update kernel", "GPU の Update カーネル"),
     "cpuRender": ("CPU Render Graph", "CPU Render Graph"), "gpuRender": ("GPU Render Graph", "GPU Render Graph"),
     "customTopology": ("Custom Topology", "Custom Topology"), "pointAttributes": ("Point Attributes", "Point Attributes"),
     "field": ("World Field", "World Field"), "topology": ("Topology", "Topology"), "attribute": ("Attribute", "Attribute"),
@@ -295,7 +297,10 @@ def usable_in(node, japanese):
     for place in AVAILABILITY.PLACES:
         if uses[place] == "unusable":
             continue
-        name = PLACE_NAMES[place][1 if japanese else 0]
+        both = next((stage for stage, parts in AVAILABILITY.STAGES.items() if place in parts and len({uses[part] for part in parts}) == 1), None)
+        if both and place == AVAILABILITY.STAGES[both][1]:
+            continue
+        name = (STAGE_NAMES[both] if both else PLACE_NAMES[place])[1 if japanese else 0]
         names.append(name + ("（置き換え）" if japanese else " (lowered)") if uses[place] == "lowered" else name)
     return ("、" if japanese else ", ").join(names)
 

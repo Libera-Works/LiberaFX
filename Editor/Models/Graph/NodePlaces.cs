@@ -17,10 +17,14 @@ public enum NodePlace
     Emission,
     /// <summary>A CPU or GPU Particle's or a Direct Draw's own level: stages, renderers, material inputs.</summary>
     Particle,
-    /// <summary>A CPU Particle's Spawn or Update stage.</summary>
-    CpuStage,
-    /// <summary>A GPU Particle's Spawn or Update kernel (reserved: kernels use the GPU operation palette).</summary>
-    GpuStage,
+    /// <summary>A CPU Particle's Spawn stage.</summary>
+    CpuSpawn,
+    /// <summary>A CPU Particle's Update stage.</summary>
+    CpuUpdate,
+    /// <summary>A GPU Particle's Spawn kernel (reserved: kernels use the GPU operation palette).</summary>
+    GpuSpawn,
+    /// <summary>A GPU Particle's Update kernel (reserved, as GpuSpawn).</summary>
+    GpuUpdate,
     /// <summary>The Render Graph of a CPU renderer (CPU Particle, Direct Draw; also the Ribbon renderers).</summary>
     CpuRender,
     /// <summary>The Render Graph of a GPU renderer, compiled to a GPU register program.</summary>
@@ -59,20 +63,25 @@ public enum PlaceUse : byte
 /// <summary>
 /// Where a node definition is usable, read from the node JSON <c>places</c> object: place name (or the group
 /// <c>default</c> / <c>all</c>) to <c>usable</c>, <c>lowered</c> or <c>unusable</c>. Groups apply first, then
-/// single places. A definition without <c>places</c> is usable in the default places.
+/// the two stages of a particle (<c>cpuStage</c>, <c>gpuStage</c>), then single places. A definition without <c>places</c> is usable in the default places.
 /// </summary>
 public sealed class NodePlaces
 {
     public const string DefaultGroup = "default";
     public const string AllGroup = "all";
     private static readonly NodePlace[] Every = Enum.GetValues<NodePlace>();
+    /// <summary>Two places under one name in the JSON, for the nodes that do not mind which of them it is (#360).</summary>
+    private static readonly (string Key, NodePlace Spawn, NodePlace Update)[] Stages =
+        [("cpuStage", NodePlace.CpuSpawn, NodePlace.CpuUpdate), ("gpuStage", NodePlace.GpuSpawn, NodePlace.GpuUpdate)];
 
     /// <summary>The places of an ordinary node: every graph the CPU node evaluators run.</summary>
     public static readonly IReadOnlyList<NodePlace> DefaultPlaces = Array.AsReadOnly(new[]
     {
-        NodePlace.Effect, NodePlace.Spawnable, NodePlace.Emission, NodePlace.CpuStage,
+        NodePlace.Effect, NodePlace.Spawnable, NodePlace.Emission, NodePlace.CpuSpawn, NodePlace.CpuUpdate,
         NodePlace.CpuRender, NodePlace.CustomTopology, NodePlace.PointAttributes
     });
+
+    public static bool IsCpuStage(NodePlace place) => place is NodePlace.CpuSpawn or NodePlace.CpuUpdate;
 
     /// <summary>Per-element graphs: one pure function per particle, point or view. They carry no Signals.</summary>
     public static bool IsPure(NodePlace place) =>
@@ -113,8 +122,10 @@ public sealed class NodePlaces
 
     public static string Id(NodePlace place) => place switch
     {
-        NodePlace.CpuStage => "cpuStage",
-        NodePlace.GpuStage => "gpuStage",
+        NodePlace.CpuSpawn => "cpuSpawn",
+        NodePlace.CpuUpdate => "cpuUpdate",
+        NodePlace.GpuSpawn => "gpuSpawn",
+        NodePlace.GpuUpdate => "gpuUpdate",
         NodePlace.CpuRender => "cpuRender",
         NodePlace.GpuRender => "gpuRender",
         NodePlace.CustomTopology => "customTopology",
@@ -161,9 +172,9 @@ public sealed class NodePlaces
             } : null;
             if (use is null)
                 throw new InvalidDataException($"Node place '{property.Name}' must be usable, lowered or unusable.");
-            if (property.Name is not (DefaultGroup or AllGroup) && !TryParsePlace(property.Name, out _))
+            if (property.Name is not (DefaultGroup or AllGroup) && !Stages.Any(stage => stage.Key == property.Name) && !TryParsePlace(property.Name, out _))
                 throw new InvalidDataException(
-                    $"Unknown node place '{property.Name}'. Places: {DefaultGroup}, {AllGroup}, {string.Join(", ", Every.Select(Id))}.");
+                    $"Unknown node place '{property.Name}'. Places: {DefaultGroup}, {AllGroup}, {string.Join(", ", Stages.Select(stage => stage.Key).Concat(Every.Select(Id)))}.");
             if (entries.Any(entry => entry.Key == property.Name))
                 throw new InvalidDataException($"Node place '{property.Name}' is listed twice.");
             entries.Add((property.Name, use.Value));
@@ -173,8 +184,10 @@ public sealed class NodePlaces
             foreach (var place in Every) uses[place] = use;
         foreach (var (key, use) in entries.Where(entry => entry.Key == DefaultGroup))
             foreach (var place in DefaultPlaces) uses[place] = use;
-        foreach (var (key, use) in entries.Where(entry => entry.Key is not (DefaultGroup or AllGroup)))
-            uses[Every.First(place => Id(place) == key)] = use;
+        foreach (var (key, spawn, update) in Stages)
+            foreach (var entry in entries.Where(entry => entry.Key == key)) uses[spawn] = uses[update] = entry.Use;
+        foreach (var (key, use) in entries)
+            if (TryParsePlace(key, out var place)) uses[place] = use;
         if (uses.Values.All(use => use == PlaceUse.Unusable))
             throw new InvalidDataException("Node places must make the node usable somewhere.");
         return new NodePlaces(uses);
@@ -187,10 +200,12 @@ public sealed class NodePlaces
         if (Every.All(place => Use(place) == PlaceUse.Usable)) return new Dictionary<string, string> { [AllGroup] = "usable" };
         var useDefault = DefaultPlaces.Count(place => Use(place) == PlaceUse.Usable) * 2 > DefaultPlaces.Count;
         if (useDefault) result[DefaultGroup] = "usable";
+        PlaceUse Baseline(NodePlace place) => useDefault && DefaultPlaces.Contains(place) ? PlaceUse.Usable : PlaceUse.Unusable;
         foreach (var place in Every)
         {
-            var baseline = useDefault && DefaultPlaces.Contains(place) ? PlaceUse.Usable : PlaceUse.Unusable;
-            if (Use(place) != baseline) result[Id(place)] = Id(Use(place));
+            if (Use(place) == Baseline(place)) continue;
+            var stage = Stages.FirstOrDefault(stage => place == stage.Spawn || place == stage.Update);
+            result[stage.Key is { } both && Use(stage.Spawn) == Use(stage.Update) ? both : Id(place)] = Id(Use(place));
         }
         return result;
     }
