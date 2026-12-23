@@ -1,5 +1,6 @@
 // Verification-only (non-shipping) reads and checks of ULiberaGpuEffectRuntime.
 #include "LiberaGpuState.h"
+#include "LiberaTestCapture.h"
 #include "RenderTargetPool.h"
 
 using liberafx::gpu::kLbGpuParticleAliveOffset;
@@ -570,8 +571,9 @@ bool ULiberaGpuEffectRuntime::ReadFluid2DForTest(TArray<FVector4f>& velocity, TA
 }
 
 bool ULiberaGpuEffectRuntime::VerifyFluid3DFramebuffer(int32& coveredPixels, float& orthographicDifference, FString& report,
-    FVector2D* halves)
+    FVector2D* halves, const TCHAR* picture)
 {
+    auto shown = TArray<FLinearColor>{};
     auto sums = FVector2D::ZeroVector;
     coveredPixels = 0;
     orthographicDifference = 1;
@@ -583,7 +585,7 @@ bool ULiberaGpuEffectRuntime::VerifyFluid3DFramebuffer(int32& coveredPixels, flo
     auto state = State;
     auto drawn = false;
     auto visible = false;
-    ENQUEUE_RENDER_COMMAND(LiberaGpuFluid3DTestFramebuffer)([state, &coveredPixels, &orthographicDifference, &drawn, &visible, &sums](FRHICommandListImmediate& commandList)
+    ENQUEUE_RENDER_COMMAND(LiberaGpuFluid3DTestFramebuffer)([state, &coveredPixels, &orthographicDifference, &drawn, &visible, &sums, &shown](FRHICommandListImmediate& commandList)
     {
         auto* volume = state->Volume.Get();
         if (!volume || !volume->HasPublished()) return;
@@ -643,6 +645,7 @@ bool ULiberaGpuEffectRuntime::VerifyFluid3DFramebuffer(int32& coveredPixels, flo
                     const auto* pixel = pixels + (y * pitch + x) * 4;
                     if (pixel[0] > 2 || pixel[1] > 2 || pixel[2] > 2 || pixel[3] > 2) ++coveredPixels;
                     (x < 64 ? sums.X : sums.Y) += pixel[1] / 255.0;
+                    shown.Add(FLinearColor(pixel[0] / 255.f, pixel[1] / 255.f, pixel[2] / 255.f));
                 }
         }
         readback.Unlock();
@@ -670,6 +673,9 @@ bool ULiberaGpuEffectRuntime::VerifyFluid3DFramebuffer(int32& coveredPixels, flo
     });
     FlushRenderingCommands();
     if (halves) *halves = sums;
+#if WITH_DEV_AUTOMATION_TESTS
+    if (picture) LiberaTestCapture::Save(picture, 128, shown);
+#endif
     report = FString::Printf(TEXT("Fluid3D volume framebuffer: drawn=%d visible=%d covered pixels=%d of 16384, orthographic against far perspective %.4f"),
         drawn, visible, coveredPixels, orthographicDifference);
     return drawn && visible;

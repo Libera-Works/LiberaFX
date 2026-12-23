@@ -114,7 +114,7 @@ bool FluidFollowsTheLight(FAutomationTestBase& test, UWorld& world, const FStrin
                 auto covered = 0;
                 auto orthographic = 1.0f;
                 auto report = FString{};
-                success &= test.TestTrue(TEXT("The lit volume draws"), runtime->VerifyFluid3DFramebuffer(covered, orthographic, report, &result));
+                success &= test.TestTrue(TEXT("The lit volume draws"), runtime->VerifyFluid3DFramebuffer(covered, orthographic, report, &result, name));
             }
         test.AddInfo(FString::Printf(TEXT("Lit Fluid 3D, %s: left and right half %.1f %.1f"), name, result.X, result.Y));
         return result;
@@ -329,7 +329,7 @@ bool FLiberaSpawnableFluid3DSamplesTest::RunTest(const FString&)
             volumes[0]->GetFluidFieldDeliveries(), 0);
         auto covered = 0;
         auto orthographic = 1.0f;
-        if (TestTrue(FString::Printf(TEXT("%s volume draws"), name), volumes[0]->VerifyFluid3DFramebuffer(covered, orthographic, report)))
+        if (TestTrue(FString::Printf(TEXT("%s volume draws"), name), volumes[0]->VerifyFluid3DFramebuffer(covered, orthographic, report, nullptr, name)))
         {
             TestTrue(FString::Printf(TEXT("%s volume covers pixels"), name), covered > 0);
             TestTrue(FString::Printf(TEXT("%s looks the same in an orthographic view as from far away"), name), orthographic < 0.01f);

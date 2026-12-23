@@ -357,7 +357,8 @@ public:
     // temperature, smoke, water fraction), and the volume drawn into a 128x128 target by a camera
     // that looks at the domain box (pixels with colour or alpha are counted; halves: the green of its left and right half).
     bool ReadFluid3DForTest(TArray<FVector4f>& published, FIntVector& grid, FString& report);
-    bool VerifyFluid3DFramebuffer(int32& coveredPixels, float& orthographicDifference, FString& report, FVector2D* halves = nullptr);
+    bool VerifyFluid3DFramebuffer(int32& coveredPixels, float& orthographicDifference, FString& report, FVector2D* halves = nullptr,
+        const TCHAR* picture = nullptr); // picture: the name of a test capture
     // Tests (Fluid 2D): the Velocity and Dye cell buffers (index x + W * y).
     bool ReadFluid2DForTest(TArray<FVector4f>& velocity, TArray<FVector4f>& dye, FIntPoint& grid, FString& report);
     // Tests (W6-3): how many World Field points the newest ConsumeFieldPoints returned, and how many reads returned some.

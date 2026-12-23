@@ -248,9 +248,10 @@ namespace LiberaFx.Unity.Editor
                 Require(alive > 0 && moving > 0, (name == "Fluid3DParticles" ? "Particles move with the sampled volume velocity: "
                     : "Seekers accelerate towards the published smoke (Smoke:force): ") + report);
             }
+            if (name == "Fluid3DWater") VerifyOrthographic(volume, name, "water-");
             if (name != "Fluid3DSmoke") return;
             Require(CountPixels(volume, index) > 0, "The Fluid 3D volume draws: " + report);
-            VerifyOrthographic(volume);
+            VerifyOrthographic(volume, name, "");
         }
 
         static (double density, double lift, double maxTemperature, double smoke, double water, double maxSpeed) Totals(LiberaFluid3DInstance volume)
@@ -314,7 +315,7 @@ namespace LiberaFx.Unity.Editor
         }
 
         // An orthographic camera's rays are parallel: its picture is that of a perspective camera very far away.
-        static void VerifyOrthographic(LiberaFluid3DInstance volume)
+        static void VerifyOrthographic(LiberaFluid3DInstance volume, string sample, string prefix)
         {
             var target = new RenderTexture(160, 120, 24) { name = "Fluid 3D orthographic" };
             var camera = new GameObject("Fluid 3D orthographic camera").AddComponent<Camera>();
@@ -343,7 +344,7 @@ namespace LiberaFx.Unity.Editor
                     image.ReadPixels(new Rect(0, 0, 160, 120), 0, 0);
                     image.Apply();
                     RenderTexture.active = null;
-                    LiberaTestCapture.Save(image, name);
+                    LiberaTestCapture.Save(image, prefix + name);
                     return image.GetPixels();
                 }
                 var wanted = Picture(false, "perspective-far");
@@ -357,7 +358,7 @@ namespace LiberaFx.Unity.Editor
                     sum += Math.Max(Math.Abs(wanted[i].r - shown[i].r), Math.Max(Math.Abs(wanted[i].g - shown[i].g), Math.Abs(wanted[i].b - shown[i].b)));
                 }
                 var mean = either == 0 ? 1 : sum / either;
-                report += $"Fluid3DSmoke orthographic against far perspective: mean difference {mean:F4} over {either} pixels\n";
+                report += $"{sample} orthographic against far perspective: mean difference {mean:F4} over {either} pixels\n";
                 Require(mean < .01, "An orthographic camera draws the Fluid 3D as a camera far away does: " + report);
             }
             finally

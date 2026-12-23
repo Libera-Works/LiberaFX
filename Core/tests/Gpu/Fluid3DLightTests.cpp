@@ -117,6 +117,42 @@ auto off() -> void
     const auto lit = pixel();
     LIBERAFX_CHECK(lit.w == before.w && lit.x != before.x); // the light changes the colour, never how much is covered
 }
+// Water that the walls of the box cut (#427): the cut is even, however little the fraction of full water varies, in every direction.
+auto waterWall() -> void
+{
+    const auto see = [](const float3& eye, const float3& direction, float slope, float speed = 0) {
+        scene(0.0f);
+        for (auto& texel : bound.Fields.texels) texel.x = speed;
+        bound.Look.x = 2;
+        for (auto z = 0; z < 16; ++z)
+            for (auto y = 0; y < 32; ++y)
+                for (auto x = 0; x < 16; ++x) bound.Heat.texels[std::size_t(x) + 16 * (y + 32 * z)].z = y < 24 ? 1.0f - slope * float(z) : 0.0f;
+        bound.Light = float4(0.35f, 1.0f, 0.25f, 0.0f);
+        bound.Color = float4(0.1f, 0.4f, 1.0f, 1.0f);
+        bound.Camera = float4(eye, 1.0f);
+        return look(direction);
+    };
+    for (const auto x : {-0.2f, 0.0f, 0.2f})
+    {
+        const auto direction = normalize(float3(x, -0.1f, 1.0f));
+        const auto still = see(float3(0.5f, 1.0f, -2.0f), direction, 0.0f);
+        LIBERAFX_CHECK(still.w > 0.5f && still.x < 0.3f); // blue, not the white of a surface seen from its edge
+        for (const auto slope : {0.0001f, -0.0001f}) // the noise points into the box, then out of it
+        {
+            const auto seen = see(float3(0.5f, 1.0f, -2.0f), direction, slope);
+            LIBERAFX_CHECK(near(seen.x, still.x, 0.001f) && near(seen.y, still.y, 0.001f) && near(seen.z, still.z, 0.001f));
+        }
+    }
+    // Fast water has foam on its surface, not where the box cuts it.
+    const auto ahead = float3(0.0f, 0.0f, 1.0f), down = normalize(float3(0.01f, -1.0f, 0.01f));
+    LIBERAFX_CHECK(near(see(float3(0.5f, 1.0f, -2.0f), ahead, 0, 3).x, see(float3(0.5f, 1.0f, -2.0f), ahead, 0).x, 0.001f));
+    LIBERAFX_CHECK(see(float3(0.5f, 4.0f, 0.5f), down, 0, 3).x > see(float3(0.5f, 4.0f, 0.5f), down, 0).x + 0.3f);
+    // A camera in the water, and the water's own surface seen from above.
+    LIBERAFX_CHECK(see(float3(0.5f, 0.7f, 0.5f), normalize(float3(0.2f, 0.1f, 1.0f)), 0.0001f).x < 0.3f);
+    const auto above = see(float3(0.5f, 4.0f, 0.5f), normalize(float3(0.01f, -1.0f, 0.01f)), 0.0f);
+    LIBERAFX_CHECK(above.w > 0.5f && above.x < 0.3f && above.y > 0.3f);
+}
+
 // The opacity of the fluid's colour fades the whole picture: over any background it lies between the full fluid and no fluid.
 auto opacity() -> void
 {
@@ -210,6 +246,7 @@ int main()
     fluid3d_light_tests::shadow();
     fluid3d_light_tests::glow();
     fluid3d_light_tests::opacity();
+    fluid3d_light_tests::waterWall();
     fluid3d_light_tests::phase();
     fluid3d_light_tests::off();
     fluid3d_light_tests::plan();

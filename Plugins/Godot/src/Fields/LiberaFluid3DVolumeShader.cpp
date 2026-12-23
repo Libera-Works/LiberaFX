@@ -454,6 +454,16 @@ vec3 LiberaFluid3DVolumeNormal(vec3 position, float h)
     return magnitude > 0.000001 ? -g / magnitude : vec3(0.0, 1.0, 0.0);
 }
 
+// The outward normal of the face of the box that a position lies on.
+vec3 LiberaFluid3DVolumeFaceNormal(vec3 position)
+{
+    vec3 side = position / pc.Domain.xyz * 2.0 - 1.0;
+    vec3 size = abs(side);
+    if (size.x >= size.y && size.x >= size.z) return vec3(side.x < 0.0 ? -1.0 : 1.0, 0.0, 0.0);
+    if (size.y >= size.z) return vec3(0.0, side.y < 0.0 ? -1.0 : 1.0, 0.0);
+    return vec3(0.0, 0.0, side.z < 0.0 ? -1.0 : 1.0);
+}
+
 VolumeVaryings VolumeVertexMain(uint vertexId)
 {
     VolumeVaryings o;
@@ -525,17 +535,23 @@ vec4 VolumePixelMain(VolumeVaryings varyings)
                 }
                 vec3 surface = origin + direction * highT;
                 vec3 normal = LiberaFluid3DVolumeNormal(surface, cellMin);
+                // A ray that comes in under water crosses no surface: it sees the cut that the box makes. In full water the
+                // gradient is only noise, so the cut has the normal of its face, and faces a camera that is in the water.
+                bool cut = stepIndex == 0 && LiberaFluid3DVolumeSampleHeat(origin + direction * start).z >= 0.5;
+                if (cut)
+                    normal = span.x > 0.0 ? LiberaFluid3DVolumeFaceNormal(origin + direction * start) : -direction;
                 float facing = saturate(dot(normal, -direction));
                 float fresnel = 0.04 + 0.96 * LiberaMathPow(1.0 - facing, 5.0);
                 float diffuse = 0.35 + 0.65 * saturate(dot(normal, light));
                 vec3 halfway = normalize(light - direction);
                 float highlight = LiberaMathPow(saturate(dot(normal, halfway)), 64.0);
                 float speed = length(LiberaFluid3DVolumeSampleFields(surface).xyz);
-                float foam = saturate(speed * 0.25 * pc.Look.w);
+                float foam = cut ? 0.0 : saturate(speed * 0.25 * pc.Look.w); // foam floats: there is none inside the water
                 // Depth below the surface darkens the water towards its tint.
                 vec3 water = pc.Color.rgb * diffuse;
                 vec3 colour = mix(water, vec3(0.8, 0.9, 1.0), fresnel) + highlight + foam * vec3(0.9, 0.95, 1.0);
-                float opacity = saturate(pc.Color.a * (0.65 + 0.35 * fresnel) + foam * 0.5);
+)LFX"
+R"LFX(                float opacity = saturate(pc.Color.a * (0.65 + 0.35 * fresnel) + foam * 0.5);
                 accumulated = colour * opacity;
                 alpha = opacity;
                 break;
@@ -555,8 +571,7 @@ vec4 VolumePixelMain(VolumeVaryings varyings)
             colour = vec3(0.18, 0.17, 0.16);
             float glow = saturate(heat.x / max(pc.Look.y, 0.0001));
             accumulated += (1.0 - alpha) * LiberaFluid3DVolumeFire(glow) * pc.Color.rgb * 2.0 *
-)LFX"
-R"LFX(                pc.Look.z * glow * stepLength / max(cellMin, 0.000001) * 0.1;
+                pc.Look.z * glow * stepLength / max(cellMin, 0.000001) * 0.1;
         }
         // Not lit: the colour above stays. The lit draw (Fluid3DVolumeLit) puts the light of its grid here.
         accumulated += (1.0 - alpha) * stepAlpha * colour;
@@ -1029,6 +1044,16 @@ vec3 LiberaFluid3DVolumeNormal(vec3 position, float h)
     return magnitude > 0.000001 ? -g / magnitude : vec3(0.0, 1.0, 0.0);
 }
 
+// The outward normal of the face of the box that a position lies on.
+vec3 LiberaFluid3DVolumeFaceNormal(vec3 position)
+{
+    vec3 side = position / pc.Domain.xyz * 2.0 - 1.0;
+    vec3 size = abs(side);
+    if (size.x >= size.y && size.x >= size.z) return vec3(side.x < 0.0 ? -1.0 : 1.0, 0.0, 0.0);
+    if (size.y >= size.z) return vec3(0.0, side.y < 0.0 ? -1.0 : 1.0, 0.0);
+    return vec3(0.0, 0.0, side.z < 0.0 ? -1.0 : 1.0);
+}
+
 VolumeVaryings VolumeVertexMain(uint vertexId)
 {
     VolumeVaryings o;
@@ -1100,16 +1125,22 @@ vec4 VolumePixelMain(VolumeVaryings varyings)
                 }
                 vec3 surface = origin + direction * highT;
                 vec3 normal = LiberaFluid3DVolumeNormal(surface, cellMin);
+                // A ray that comes in under water crosses no surface: it sees the cut that the box makes. In full water the
+                // gradient is only noise, so the cut has the normal of its face, and faces a camera that is in the water.
+                bool cut = stepIndex == 0 && LiberaFluid3DVolumeSampleHeat(origin + direction * start).z >= 0.5;
+                if (cut)
+                    normal = span.x > 0.0 ? LiberaFluid3DVolumeFaceNormal(origin + direction * start) : -direction;
                 float facing = saturate(dot(normal, -direction));
                 float fresnel = 0.04 + 0.96 * LiberaMathPow(1.0 - facing, 5.0);
                 float diffuse = 0.35 + 0.65 * saturate(dot(normal, light));
                 vec3 halfway = normalize(light - direction);
                 float highlight = LiberaMathPow(saturate(dot(normal, halfway)), 64.0);
                 float speed = length(LiberaFluid3DVolumeSampleFields(surface).xyz);
-                float foam = saturate(speed * 0.25 * pc.Look.w);
+                float foam = cut ? 0.0 : saturate(speed * 0.25 * pc.Look.w); // foam floats: there is none inside the water
                 // Depth below the surface darkens the water towards its tint.
                 vec3 water = pc.Color.rgb * diffuse;
-                vec3 colour = mix(water, vec3(0.8, 0.9, 1.0), fresnel) + highlight + foam * vec3(0.9, 0.95, 1.0);
+)LFX"
+R"LFX(                vec3 colour = mix(water, vec3(0.8, 0.9, 1.0), fresnel) + highlight + foam * vec3(0.9, 0.95, 1.0);
                 float opacity = saturate(pc.Color.a * (0.65 + 0.35 * fresnel) + foam * 0.5);
                 accumulated = colour * opacity;
                 alpha = opacity;
@@ -1129,8 +1160,7 @@ vec4 VolumePixelMain(VolumeVaryings varyings)
             // Smoke from combustion is grey; temperature emits.
             colour = vec3(0.18, 0.17, 0.16);
             float glow = saturate(heat.x / max(pc.Look.y, 0.0001));
-)LFX"
-R"LFX(            accumulated += (1.0 - alpha) * LiberaFluid3DVolumeFire(glow) * pc.Color.rgb * 2.0 *
+            accumulated += (1.0 - alpha) * LiberaFluid3DVolumeFire(glow) * pc.Color.rgb * 2.0 *
                 pc.Look.z * glow * stepLength / max(cellMin, 0.000001) * 0.1;
         }
         // Not lit: the colour above stays. The lit draw (Fluid3DVolumeLit) puts the light of its grid here.

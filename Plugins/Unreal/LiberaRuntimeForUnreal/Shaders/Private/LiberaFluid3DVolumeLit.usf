@@ -441,6 +441,16 @@ float3 LiberaFluid3DVolumeNormal(float3 position, float h)
     return magnitude > 0.000001 ? -g / magnitude : float3(0.0, 1.0, 0.0);
 }
 
+// The outward normal of the face of the box that a position lies on.
+float3 LiberaFluid3DVolumeFaceNormal(float3 position)
+{
+    float3 side = position / LiberaFluid3DLitDomain.xyz * 2.0 - 1.0;
+    float3 size = abs(side);
+    if (size.x >= size.y && size.x >= size.z) return float3(side.x < 0.0 ? -1.0 : 1.0, 0.0, 0.0);
+    if (size.y >= size.z) return float3(0.0, side.y < 0.0 ? -1.0 : 1.0, 0.0);
+    return float3(0.0, 0.0, side.z < 0.0 ? -1.0 : 1.0);
+}
+
 VolumeVaryings VolumeVertexMain(uint vertexId)
 {
     VolumeVaryings o;
@@ -512,13 +522,18 @@ float4 VolumePixelMain(VolumeVaryings varyings)
                 }
                 float3 surface = origin + direction * highT;
                 float3 normal = LiberaFluid3DVolumeNormal(surface, cellMin);
+                // A ray that comes in under water crosses no surface: it sees the cut that the box makes. In full water the
+                // gradient is only noise, so the cut has the normal of its face, and faces a camera that is in the water.
+                bool cut = stepIndex == 0 && LiberaFluid3DVolumeSampleHeat(origin + direction * start).z >= 0.5;
+                if (cut)
+                    normal = span.x > 0.0 ? LiberaFluid3DVolumeFaceNormal(origin + direction * start) : -direction;
                 float facing = saturate(dot(normal, -direction));
                 float fresnel = 0.04 + 0.96 * LiberaMathPow(1.0 - facing, 5.0);
                 float diffuse = 0.35 + 0.65 * saturate(dot(normal, light));
                 float3 halfway = normalize(light - direction);
                 float highlight = LiberaMathPow(saturate(dot(normal, halfway)), 64.0);
                 float speed = length(LiberaFluid3DVolumeSampleFields(surface).xyz);
-                float foam = saturate(speed * 0.25 * LiberaFluid3DLitLook.w);
+                float foam = cut ? 0.0 : saturate(speed * 0.25 * LiberaFluid3DLitLook.w); // foam floats: there is none inside the water
                 // Depth below the surface darkens the water towards its tint.
                 float3 water = LiberaFluid3DLitColor.rgb * diffuse;
                 float3 colour = lerp(water, float3(0.8, 0.9, 1.0), fresnel) + highlight + foam * float3(0.9, 0.95, 1.0);
