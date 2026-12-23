@@ -325,7 +325,7 @@ A try or measure request that is cancelled while its job waits for a lock gives 
 The runner holds no engine lock. `Select-Tests` and the engine runners take the same locks as always, so the CI and agents that still run
 engines themselves exclude each other. Compiling, in the CI and elsewhere, takes a slot of the lock `compile` (2 of them), so a run never waits
 for a slot of its engine because somebody compiles. The CI counts one compile slot more than everybody else and is the next in the queue of
-the Unreal builds, so that it does not wait behind the compiles of many agents. A lock that was not free in time is not a test failure: the requests go back to waiting.
+the Unreal builds, so that it does not wait behind the compiles of many agents. All others are served in the order in which they came. A lock that was not free in time is not a test failure: the requests go back to waiting.
 
 ## Disk
 

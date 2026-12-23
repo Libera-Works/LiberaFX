@@ -15,6 +15,10 @@ A case starts small processes (holders) that take a lock, write a marker file on
 - keep: After its last give-back a measuring job keeps the lock until the machine is quiet: a job that arrives then waits,
   the measuring job measures once the running job ends.
 - release: A release frees the slot even when another process is reading the lock file at that moment.
+- order: Seven jobs wait and get the slot in the order in which they came, though each holder and one waiter are killed. Beside older
+  copies, which know no tickets, everybody gets a turn and those with a ticket keep their order.
+- tickets: A ticket of a process that is gone is removed; one of a process that looks no more is passed; one of a living waiter
+  keeps the slots that it counts, and no others.
 - compiling: A waiting engine run gets its slot while every compile slot is held; a third compile waits; a second Unreal build waits
   without a compile slot; the measuring lock waits for compiles and keeps new ones out, but an Unreal build that is already in its
   queue still gets its compile slot, as the measurement waits for that build.
@@ -256,6 +260,13 @@ class Case:
                 raise Failed(f'Timed out after {OPTIONS.timeout_seconds} s waiting for {what}.')
             time.sleep(0.1)
 
+    def tickets(self, lock: str) -> dict[int, Path]:
+        """Process id and file of every ticket."""
+        return {int(path.name.split('.')[3]): path for path in self.folder.glob(f'{lock}.*.ticket')}
+
+    def wait_ticket(self, lock: str, name: str) -> None:
+        self.wait_for(lambda: self.pid(name) in self.tickets(lock), f'{name} to draw its ticket')
+
     def wait_holds(self, name: str, what: str) -> None:
         self.wait_for(lambda: self.has(name), what)
 
@@ -458,12 +469,17 @@ def step(case: Case) -> None:
     case.start('measureWaits', 'measure', drain_minutes=60)
     case.wait_lock('measure', 'measureWaits', 'the measuring job to take its lock and drain')
     case.stays('measureWaits', 'The measuring job measured while a job held a build lock.')
+    # It came earlier than the step and waits for the measurement, which waits for the step: the step must not wait for it.
+    case.start('godotEarlier', 'godot', kind='new')
+    case.wait_ticket('godot', 'godotEarlier')
+    case.stays('godotEarlier', 'A new Godot job started while a measuring job waited for the running ones.')
     case.flag('buildJob.go')
     case.wait_holds('buildStep', "the running job's own engine step during the measurement's drain")
     case.stays('measureWaits', 'The measuring job measured while a job and its engine step were running.')
     case.stop('buildStep')
     case.stop('buildJob')
     case.wait_holds('measureWaits', 'the measuring job once the job and its step ended')
+    case.stop('godotEarlier')
     case.start('godotFresh', 'godot')
     case.stays('godotFresh', 'A new Godot job (not a step of a running job) started while the machine was being measured.')
     case.stop('measureWaits')
@@ -538,7 +554,66 @@ def first(case: Case) -> None:
     case.wait_holds('agentNext', 'the waiting Unreal build after that of the CI')
 
 
-CASES = {case.__name__: case for case in (compiling, first, slots, keep, measure, step, drain, race, stale, release)}
+def order(case: Case) -> None:
+    # Who waits longest is next. The waiters are new in every mix; in the mixed ones two older copies, which know no tickets, wait too.
+    case.start('running', 'godot')
+    case.wait_holds('running', 'a Godot job to hold its slot')
+    waiters = [f'waiter{number}' for number in range(1, 8)]
+    for name in waiters:
+        case.start(name, 'godot', kind='new')
+        case.wait_ticket('godot', name)
+    older = [] if case.mix == 'new' else ['older1', 'older2']
+    for name in older:
+        case.start(name, 'godot', kind='old')
+        case.wait_for(lambda: case.length(f'{name}.polls') > 0, f'{name} to wait')
+    case.stays(waiters[-1], 'A Godot job did not wait.')
+    # One waiter is killed: its ticket stays behind and must hold nobody up.
+    case.stop(waiters.pop(2))
+    killed = case.pid('waiter3')
+    served, holder = [], 'running'
+    while len(served) < len(waiters) + len(older):
+        case.stop(holder)   # killed as well: its slot is stale
+        left = [name for name in waiters + older if name not in served]
+        case.wait_for(lambda: any(map(case.has, left)), 'a waiting job to take the freed slot')
+        holder = next(filter(case.has, left))
+        served.append(holder)
+    if [name for name in served if name not in older] != waiters:
+        case.failures.append(f'[{case.label}] The jobs came as {waiters}, and got the slot as {served}.')
+    if killed in case.tickets('godot') or case.tickets('godot'):
+        case.failures.append(f'[{case.label}] Tickets were left: {list(case.tickets("godot").values())}')
+
+
+def tickets(case: Case) -> None:
+    # Tickets that hold nobody up: of a process that is gone, of one whose id is in use again, and of one that runs but looks no more.
+    test, start = os.getpid(), round(processes.start_time(os.getpid()) * 1000)
+    gone, reused, silent = (case.folder / f'godot.{name}.ticket' for name in (f'1.s1.999999.{start}', f'2.s1.{test}.{start - 60_000}', f'3.s1.{test}.{start}'))
+    for file in (gone, reused, silent):
+        file.touch()
+    os.utime(silent, (1, 1))
+    case.start('after', 'godot', kind='new')
+    case.wait_holds('after', 'a Godot job behind three tickets that do not count')
+    if gone.exists() or reused.exists() or not silent.exists():
+        case.failures.append(f'[{case.label}] Not exactly the tickets of the ended processes were removed: {list(case.tickets("godot").values())}')
+    # One that runs and looks does hold the next one up, also while the slot is free; an exclusive job too.
+    case.stop('after')
+    silent.unlink()
+    living = case.folder / f'unity.7.s1.{test}.{start}.ticket'
+    living.touch()
+    os.utime(living, (time.time() + 3600,) * 2)
+    case.start('second', 'unity', kind='new')
+    case.wait_holds('second', 'a job that counts two slots to take the one that the job before it does not count')
+    case.start('third', 'unity', kind='new')
+    case.stays('third', 'A job took the slot that an earlier one waits for.')
+    case.start('exclusive', 'unity', kind='new', exclusive=True)
+    case.stays('exclusive', 'An exclusive job passed the earlier ones.')
+    if case.lock_file('unity.wait').exists():
+        case.failures.append(f'[{case.label}] An exclusive job closed the queue before its turn.')
+    living.unlink()
+    case.wait_holds('third', 'the next job once the earlier one is gone')
+    case.wait_lock('unity.wait', 'exclusive', 'the exclusive job to have its turn')
+
+
+CASES = {case.__name__: case for case in (order, tickets, compiling, first, slots, keep, measure, step, drain, race, stale, release)}
 
 
 def main() -> int:
@@ -572,7 +647,7 @@ def main() -> int:
         return 1
     print(f"OK ({'; '.join(case.label for case in cases)}) in {time.monotonic() - begin:.0f}s: Unity runs share two slots, an exclusive job "
           'waits for all of them, the measuring lock keeps the machine quiet and gives the lock back while a long job drains, then keeps '
-          'it until quiet; steps of running jobs are not held back; no engine run waits for a compile.')
+          'it until quiet; steps of running jobs are not held back; who waits longest is next; no engine run waits for a compile.')
     if not has_old:
         print('NOT CHECKED: beside the old PowerShell module (no PowerShell here, or no git history).')
     return 0

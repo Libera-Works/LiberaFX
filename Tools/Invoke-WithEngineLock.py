@@ -4,11 +4,11 @@ Godot) one of that engine (Unity 2 slots, Unreal and Godot 1), a compile (Build.
   python Tools/Invoke-WithEngineLock.py --engine compile --purpose "UE 5.9 build for #153" -- "C:/Program Files/Epic Games/UE_5.9/Engine/Build/BatchFiles/Build.bat" MyProject28Editor Win64 Development G:/.../MyProject28.uproject
   python Tools/Invoke-WithEngineLock.py --engine compile --purpose "GDExtension" -- cmake -S src -B build --then cmake --build build
   python Tools/Invoke-WithEngineLock.py --engine measure --purpose "VM baseline" -- python Tools/Measure-VmBaseline.py --output-directory <new folder>
-  python Tools/Invoke-WithEngineLock.py --status     # who holds each engine's slots and the measuring lock now
+  python Tools/Invoke-WithEngineLock.py --status     # who holds each engine's slots and the measuring lock now, and who waits
 
 The command is an argument list, never a shell text. --then starts another command under the same lock when the one before
 ended with 0. The exit code is that of the last command that ran. Build.bat gets a log file of its own (Tools/liberatools/unreal_build.py).
---exclusive takes every slot. A compile under an engine's lock is refused, as the tests of that engine would wait for it; start the build and the run one after the other. --engine measure takes the
+Who waits longest gets the next slot. --exclusive takes every slot. A compile under an engine's lock is refused, as the tests of that engine would wait for it; start the build and the run one after the other. --engine measure takes the
 quiet-machine lock for timings: it waits until no other engine or build job runs and keeps new ones out while the command
 runs. If running jobs have not ended after LIBERAFX_MEASURE_DRAIN_MINUTES (default 5), it gives the lock back so queued
 jobs run, and tries again later. An engine, or a compiler at work, that asked for no lock is waited for as well, for
@@ -38,6 +38,8 @@ def show_status(engine: str) -> None:
                   f"{holder.get('purpose')} (since {holder.get('started')})")
         if not found:
             print(f"Engine lock '{name}' is free, {slots} slot(s) ({engine_lock.lock_folder()}).")
+        for place, job in enumerate(engine_lock.waiting(name), 1):
+            print(f"  waits for '{name}', place {place}: process {job['pid']}: {job.get('purpose')} (since {job.get('started')})")
 
 
 def split_commands(words: list[str]) -> list[list[str]]:

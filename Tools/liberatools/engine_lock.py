@@ -13,6 +13,11 @@ engine works for one at a time anyway: Build.bat -WaitMutex waits for the other,
 starts fails. The local CI does not wait behind agents (compiles_first()): one compile slot more is for it alone, and it is the next
 in 'unreal-build'.
 
+Who waits longest is served first: a waiting job draws a numbered ticket (lock_queue.py) and takes a slot only when no living older
+ticket counts that slot too. So the slot that only the CI counts is free for it, whoever waits for the common ones. An exclusive job
+goes into its queue file (<engine>.wait.lock) when its turn comes, and the Unreal build of the CI at once. A step of a running job
+that takes its slot while others wait for a measurement passes them, as the measurement waits for that very step.
+
 Timings need a quiet machine: 'measure' is a separate lock. enter('measure', ...) takes it, then waits until no other process
 holds an engine slot or a build-<hash> lock; while it is held, no other process can take an engine slot or a build lock (the
 measuring process and its children can). Anything that reports ms per frame (Benchmark.*, Measure-VmBaseline,
@@ -49,7 +54,7 @@ import socket
 import time
 from pathlib import Path
 
-from . import paths, processes, quiet
+from . import lock_queue, paths, processes, quiet
 
 ENGINES = ('unreal', 'unity', 'godot')
 COMPILE, UNREAL_BUILD = 'compile', 'unreal-build'
@@ -184,6 +189,11 @@ def holders(engine: str = '') -> list[dict]:
     return found
 
 
+def waiting(engine: str) -> list[dict]:
+    """Who waits for a lock, the next one first; copies of this module from before the tickets are not among them."""
+    return [{'pid': ticket.pid, **(read_lock(ticket.path) or {})} for ticket in lock_queue.waiting(lock_folder(), resolve_name(engine))]
+
+
 def _user_name() -> str:
     try:
         return getpass.getuser()
@@ -217,6 +227,7 @@ class EngineLocks:
         self._started = processes.start_time(self.pid)
         self._depth: dict[str, int] = {}
         self._slots: dict[str, list[int]] = {}
+        self._tickets: dict[str, lock_queue.Ticket] = {}
         self._variables: dict[str, str | None] = {}   # the owner variables before this process took the lock
         self._last_report = float('-inf')
         self.disturbed: list[quiet.Stray] = []        # engines outside every lock when this process stopped measuring
@@ -287,7 +298,12 @@ class EngineLocks:
                 self._remove_file(slot_path(name, slot))
         taken.clear()
 
+    def _give_ticket_back(self, name: str) -> None:
+        if name in self._tickets:
+            self._remove_file(self._tickets.pop(name).path)
+
     def _leave_queue(self, name: str) -> None:
+        self._give_ticket_back(name)
         if self._is_own(read_lock(lock_path(f'{name}.wait'))):
             self._remove_file(lock_path(f'{name}.wait'))
 
@@ -342,11 +358,11 @@ class EngineLocks:
         give_backs = 0
         self._last_report = float('-inf')
 
-        def wait(text: str) -> None:
+        def wait(text: str, seconds: float = 5) -> None:
             if _now() > deadline:
                 raise LockTimeout(f"Engine lock '{name}' not taken after {timeout_minutes:g} minutes: {text}")
             self._report(f"Waiting for engine lock '{name}': {text} ...")
-            self._pause(5)
+            self._pause(seconds)
 
         while True:
             # Scripts from before the per-engine locks take one 'engine' lock for everything: wait for it too.
@@ -364,6 +380,10 @@ class EngineLocks:
                     if self._is_own(holder):   # taken through another EngineLocks of this process
                         taken.append(slot)
                         return self.pid
+            if name not in self._tickets:
+                self._tickets[name] = lock_queue.draw(wait_path.parent, name, slots, record)
+            before, all_waiting = lock_queue.look(self._tickets[name])
+            soon = lock_queue.pause(len(before), all_waiting, slots)
             # Nobody takes an engine slot or a build lock while another process measures.
             if name != 'measure':
                 measuring = self._other_measurement()
@@ -380,19 +400,27 @@ class EngineLocks:
             if queued and not holder_alive(queued):
                 self._remove_stale(wait_path, queued)
                 queued = None
+            # Who comes this far passes the older tickets when it has the queue file, or when a measurement (or a job with the old lock)
+            # is there: that one holds the others back and waits for this process, so each would wait for the next for ever.
+            passes = (self._is_own(queued) or holder_alive(legacy) or name != 'measure' and holder_alive(read_lock(lock_path('measure'))))
+            first_slot = 1 if passes else max((ticket.slots for ticket in before), default=0) + 1
             if exclusive and not self._is_own(queued):
                 if queued:
                     wait(f'another exclusive job, {_describe(queued)}, is queued')
+                    continue
+                if first_slot > 1 and not (name == UNREAL_BUILD and os.environ.get(FIRST) == '1'):
+                    wait(self._line(before), soon)
                     continue
                 if not _create(wait_path, record):
                     time.sleep(0.05)
                     continue
                 queued = None
+                first_slot = 1
             # Test hook (Test-EngineLockSlots.py, race): a pause between the measuring check above and taking the slot,
             # the window in which a measuring job can take its lock and find no engine job.
             if name != 'measure' and os.environ.get('LIBERAFX_ENGINE_LOCK_TEST_RACE_SECONDS'):
                 _sleep(float(os.environ['LIBERAFX_ENGINE_LOCK_TEST_RACE_SECONDS']))
-            busy = self._take_slots(name, slots, exclusive, queued, record, taken, variable)
+            busy = self._take_slots(name, range(first_slot, slots + 1), exclusive, queued, record, taken, variable)
             done = len(taken) == slots if exclusive else bool(taken)
             # Check the measuring lock again now that the slot is ours. A measuring job writes its lock first and then
             # looks for engine slots; an engine job writes its slot first and then looks for the measuring lock. So at
@@ -403,10 +431,9 @@ class EngineLocks:
                 self._give_back(name, taken)
                 continue
             if not done:
-                wait(f"held by {_describe(busy)}, since {busy.get('started')}" if busy else 'every slot is busy')
+                wait(f"held by {_describe(busy)}, since {busy.get('started')}" if busy else self._line(before) if before else 'every slot is busy', soon)
                 continue
-            if exclusive:
-                self._leave_queue(name)
+            self._leave_queue(name)
             self._variables[name] = os.environ.get(variable)
             os.environ[variable] = str(self.pid)
             which = f' (all {slots} slots)' if exclusive and slots > 1 else f' (slot {taken[0]} of {slots})' if slots > 1 else ''
@@ -429,13 +456,17 @@ class EngineLocks:
                 self._pause(1)
             retry_minutes = min(retry_minutes * 2, 16)
 
-    def _take_slots(self, name: str, slots: int, exclusive: bool, queued: dict | None, record: bytes, taken: list[int],
+    @staticmethod
+    def _line(before: list[lock_queue.Ticket]) -> str:
+        return f'{len(before)} jobs came earlier, the next is {_describe(read_lock(before[0].path))}'
+
+    def _take_slots(self, name: str, slots: range, exclusive: bool, queued: dict | None, record: bytes, taken: list[int],
                     variable: str) -> dict | None:
         """One try at every slot that is still missing (one is enough unless exclusive). Returns who is in the way."""
         if queued and not exclusive and not self._is_own(queued):
             return queued
         busy = None
-        for slot in range(1, slots + 1):
+        for slot in slots:
             path = slot_path(name, slot)
             while slot not in taken:
                 if _create(path, record):

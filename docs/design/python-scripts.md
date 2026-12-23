@@ -12,6 +12,7 @@ Tools/liberatools/        the shared logic, one package, no command line of its 
   files.py                copy and delete big trees, read-only, long paths (a branch per system)
   crash_dialogs.py        no Windows crash dialog; the name of a crash     (a branch per system)
   engine_lock.py          slots of engines and compiles, the measure lock, stale locks
+  lock_queue.py           tickets: who waits longest for a lock is served first
   engine_run.py           what the runners share: which tests, a process with a time limit, results  (stage 2)
   unity_project.py        the Unity project: editor version, packages, staging the package           (stage 2)
   test_captures.py, test_skips.py, ue_automation_log.py, unity_compile.py, unity_template.py
@@ -196,6 +197,16 @@ PowerShell module (read from git history) and Python, starting with either. The 
 
 Two things are stricter than in the old module: a lock file counts as this process's own only when the start time fits too (a reused process
 id), and a stale file is read once more directly before it is deleted, because another waiter may have replaced it in between.
+
+Since 2026-12-23 a waiting job draws a numbered ticket (`Tools/liberatools/lock_queue.py`) and those with a ticket are served in order. Until
+then whoever looked first after a release got the slot, and one job waited for an hour while later ones passed it. Older checkouts neither
+draw tickets nor see them (they are not `*.lock` files), so beside them:
+
+- Each waiting job, old or new, has the same chance for a freed slot as before. The first in the queue looks as often as all of the queue
+  together would have (every 5 seconds divided by the number of tickets, at least 0.25 seconds), so the queue as a whole loses nothing to the old ones and
+  takes nothing from them.
+- What the queue wins goes to its oldest job. Among the old ones it stays a matter of luck, and a job with a ticket can still be passed by
+  an old one. That ends when no old checkout waits any more.
 
 ## Linux and macOS
 
