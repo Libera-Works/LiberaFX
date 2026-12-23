@@ -48,7 +48,7 @@ internal static class PointSetDocumentationCapture
                 CurveViewer(directory, $"point-set-curve-viewer-{language}.png");
                 TextDialog(directory, $"text-dialog-{language}.png");
                 Layer(directory, $"point-set-attributes-{language}.png", ParticleSamples.Create("CpuPointAttributes"), GraphLayer.Attribute,
-                    graph => graph.Nodes.Single(node => node.Kind.Value == PointSetTable.AttributesKind).Id, height: 1000);
+                    graph => graph.Nodes.Single(node => node.Kind.Value == PointSetTable.AttributesKind).Id, height: 1240);
                 var route = ParticleSamples.Create("CpuPointSetTopology");
                 Layer(directory, $"point-set-route-attribute-{language}.png", route, GraphLayer.Attribute,
                     graph => graph.Nodes.First(node => node.Kind.Value == PointSetTable.TopologyKind).Id);

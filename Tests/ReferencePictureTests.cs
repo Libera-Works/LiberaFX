@@ -16,7 +16,7 @@ using LiberaFx.ViewModels.Graph;
 using LiberaFx.Views.Graph;
 
 /// <summary>#363: what a card refers to, and the one worker that draws the pictures of it.</summary>
-internal static class ReferencePictureTests
+internal static partial class ReferencePictureTests
 {
     public static void Run(string? output)
     {
@@ -31,6 +31,8 @@ internal static class ReferencePictureTests
         Work();
         Setting();
         Cards(output);
+        Kernels(output);
+        Fields(output);
         if (output is not null) Sheet(output);
         Console.WriteLine("Reference pictures passed: wires, reroutes and names, one drawing for each source, only after an edit, folding.");
     }

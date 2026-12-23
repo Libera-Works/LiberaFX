@@ -4818,7 +4818,7 @@
         "Editor/Models/Graph/SingleValueRule.cs",
         "Editor/Services/Settings/NodePictureSettingsService.cs", "Editor/Views/Graph/GraphNodeView.Picture.cs", "Tests/SingleValuePictureTests.cs",
         "Editor/Views/Graph/CardGraphPictures.cs", "Editor/Views/Graph/ResultPicture.cs", "Editor/Views/Graph/ReferencePictures.cs", "Editor/Views/Graph/CardReferencePictures.cs", "Editor/Views/Graph/ReferencePictureView.axaml*", "Editor/ViewModels/Graph/CardReference.cs", "Editor/ViewModels/Graph/*.References.cs", "Editor/Views/Gpu/GpuWorkspaceView.Pictures.cs", "Editor/Views/Graph/PointPicture.cs",
-        "Editor/Services/CardPictures/**", "Tests/ReferencePictureTests.cs",
+        "Editor/Services/CardPictures/**", "Tests/ReferencePictureTests*.cs",
         "Editor/Models/Graph/ColorKeysParameter.cs", "Editor/Models/Graph/LineStripsParameter.cs",
         "Editor/ViewModels/Graph/NodeParameterEditorViewModel.Picture.cs",
         "Editor/Models/Graph/ProceduralPixelGraph.cs",
