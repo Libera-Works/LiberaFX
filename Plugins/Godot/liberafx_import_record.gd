@@ -12,6 +12,10 @@ const SUFFIX := ".assets.tres"
 const ENTRY := "liberafx_assets"
 const HEADER := "[gd_resource type=\"Resource\" format=3]\n\n[resource]\nmetadata/%s = " % ENTRY
 
+## The sources whose import stopped because their record cannot be read, {source: true}. The editor plugin asks the user about
+## them once no import runs (liberafx_record_dialog.gd).
+static var stopped := {}
+
 
 static func path_of(source_file: String) -> String:
 	return source_file + SUFFIX
@@ -45,14 +49,29 @@ static func write(source_file: String, section: String, rows: Dictionary) -> Err
 	after = _sorted(after)
 	if after == before:
 		return OK
-	if after.is_empty():
+	return _store(source_file, after)
+
+
+static func _store(source_file: String, all: Dictionary) -> Error:
+	if all.is_empty():
 		return DirAccess.remove_absolute(path_of(source_file))
 	var out := FileAccess.open(path_of(source_file), FileAccess.WRITE)
 	if out == null:
 		return FileAccess.get_open_error()
-	out.store_string(HEADER + var_to_str(after) + "\n")
+	out.store_string(HEADER + var_to_str(all) + "\n")
 	out.close()
 	return OK
+
+
+## Puts these sections in the place of a record that cannot be read. Only when the user said so (liberafx_record_repair.gd).
+static func replace(source_file: String, sections: Dictionary) -> Error:
+	if readable(source_file):
+		return ERR_ALREADY_EXISTS
+	var all := {}
+	for section: String in sections:
+		if not sections[section].is_empty():
+			all[section] = sections[section]
+	return _store(source_file, _sorted(all))
 
 
 ## Where the asset of a row is now; "" when the row names none, or when it is gone.

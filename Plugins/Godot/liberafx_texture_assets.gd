@@ -70,6 +70,7 @@ static func update(source_file: String, package_bytes: PackedByteArray, import_o
 	var bindings := {}
 	var all := textures(package_bytes)
 	if not Record.readable(source_file):
+		Record.stopped[source_file] = true
 		push_error("LIBERA FX: %s cannot be read. Repair it or delete it, then import %s again." % [Record.path_of(source_file), source_file])
 		return null
 	var rows := Record.read(source_file, SECTION)
@@ -228,7 +229,7 @@ static func _make(source_file: String, package_bytes: PackedByteArray, texture: 
 	var path := base + ".exr"
 	var number := 2
 	if FileAccess.file_exists(path):
-		var picture := _bake(package_bytes, texture)
+		var picture := bake(package_bytes, texture)
 		if picture == FileAccess.get_file_as_bytes(path) and not picture.is_empty() and ResourceLoader.exists(path):
 			return _row(path, texture)
 	while FileAccess.file_exists(path):
@@ -237,13 +238,14 @@ static func _make(source_file: String, package_bytes: PackedByteArray, texture: 
 	return _row(path, texture) if _write(package_bytes, texture, path, import_file, true) else {}
 
 
-static func _bake(package_bytes: PackedByteArray, texture: Dictionary) -> PackedByteArray:
+## The .exr of a texture as the import writes it; empty when it cannot be drawn.
+static func bake(package_bytes: PackedByteArray, texture: Dictionary) -> PackedByteArray:
 	var image: Image = ClassDB.class_call_static("LiberaTextureAssets", "bake", package_bytes, texture["node"])
 	return PackedByteArray() if image == null or image.is_empty() else image.save_exr_to_buffer()
 
 
 static func _write(package_bytes: PackedByteArray, texture: Dictionary, path: String, import_file: Callable, is_new: bool) -> bool:
-	var picture := _bake(package_bytes, texture)
+	var picture := bake(package_bytes, texture)
 	var out := FileAccess.open(path, FileAccess.WRITE) if not picture.is_empty() else null
 	if out == null:
 		push_warning("LIBERA FX: cannot write %s. The effect plays with the picture inside it." % path)

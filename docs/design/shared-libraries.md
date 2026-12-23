@@ -200,14 +200,19 @@ engine loads it with the effect; nothing to do in the engines. No soft option.
     `liberafx_import_record.gd`, which gives a file a `.uid` when it has none). It is not in the imported resource, because `.godot`
     is not committed: a fresh clone would write a moved library again. **Commit it with the bundle.** The editor plugin moves it
     along when the bundle is moved in the FileSystem dock; outside the editor, move both. When it cannot be read, for example after
-    a merge conflict, the import stops with an error. The import of an `.lfxp` keeps its textures and materials in the same
+    a merge conflict, the import stops with an error. In an editor with a window one dialog then asks for all such effects at once
+    (`liberafx_record_dialog.gd`): **Later** changes nothing, because version control can bring the file back; **Make it again**
+    (`liberafx_record_repair.gd`) writes it new and imports the effect. This is the only search in the project, and only on
+    request: a library is found by its id and output; a texture (#357) by the uid that is left of the broken text, else by the
+    same bytes in a file that no other effect has made. Nothing is deleted, an edited texture stays, and when two files could be
+    the one, both are named and nothing is written. The import of an `.lfxp` keeps its textures and materials in the same
     kind of file (#357), each in a section of its own.
-- **Scale.** Nothing searches, so 1000 unrelated `.lfxpts` in the project do not change the cost of importing one
+- **Scale.** An import never searches, so 1000 unrelated `.lfxpts` in the project do not change the cost of importing one
   bundle or one `.lfxp` (tests: Unreal `Libera.Runtime.LibraryScale`, Unity `LiberaLibraryBundleVerification.RunScale`,
   Godot `library_bundle_smoke`; bound: at most 2× the time without them plus 2 s).
 - Tests: native `liberafx_package_library_tests` (slots, fit, bind, bundle), .NET `--point-set-gpu` /
   `--shared-libraries`, Unreal `Libera.Runtime.LibraryBundle` and `Libera.Runtime.PointSetGpu` (swap), Godot
-  `library_bundle_smoke` and `point_set_gpu_smoke` (swap), Unity `LiberaLibraryBundleVerification` and
+  `library_bundle_smoke`, `record_repair_smoke` and `point_set_gpu_smoke` (swap), Unity `LiberaLibraryBundleVerification` and
   `LiberaPointSetGpuVerification` (swap). The bundle tests also bind 256 effects to one library. The attribute check: native and .NET bind
   `gpu-point-set-library-frozen.lfxpts` (frozen points, no Tangent) to `gpu-point-set-library-tangent.lfxp` (refused,
   naming Tangent) and to the soft effect (fits); Unreal `Libera.Runtime.LibraryBundle` does the same through

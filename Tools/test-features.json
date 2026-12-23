@@ -3829,9 +3829,12 @@
         "Plugins/Godot/liberafx_library_import.gd",
         "Plugins/Godot/liberafx_bundle_import_plugin.gd",
         "Plugins/Godot/liberafx_import_record.gd",
+        "Plugins/Godot/liberafx_record_repair.gd",
+        "Plugins/Godot/liberafx_record_dialog.gd",
         "Plugins/Godot/Tests/import_record_smoke.gd",
         "Plugins/Godot/Tests/library_bundle_smoke.gd",
         "Plugins/Godot/Tests/library_bundle_move_smoke.gd",
+        "Plugins/Godot/Tests/record_repair_smoke.gd",
         "Plugins/Unity/Runtime/Interop/LiberaFxLibraryInterop.cs",
         "Plugins/Unity/Editor/Importers/LiberaFxBundlePostprocessor.cs",
         "Plugins/Unity/Editor/Tests/Package/LiberaLibraryBundleVerification.cs"
@@ -3842,7 +3845,7 @@
         "dotnet": ["--shared-libraries", "--particle-sprite", "--dependency-graph", "--sprite-editor", "--point-set-gpu"],
         "ctest": ["liberafx_package_library_tests"],
         "unreal": ["Libera.Runtime.ParticleSpriteAnimation", "Libera.GPU.Render.ParticleSpriteAnimation", "Libera.Runtime.PointSetGpu", "Libera.Runtime.LibraryBundle", "Libera.Runtime.LibraryMove", "Libera.Runtime.LibraryPendingStop", "Libera.Runtime.LibraryScale"],
-        "godot": ["sprite_smoke", "point_set_gpu_smoke", "import_record_smoke", "library_bundle_smoke", "library_bundle_move_smoke"],
+        "godot": ["sprite_smoke", "point_set_gpu_smoke", "import_record_smoke", "library_bundle_smoke", "library_bundle_move_smoke", "record_repair_smoke"],
         "unity": ["LiberaFxParticleSpriteCameraVerification.Run", "LiberaFx.Unity.Editor.LiberaPointSetGpuVerification.Run", "LiberaFx.Unity.Editor.LiberaLibraryBundleVerification.Run", "LiberaFx.Unity.Editor.LiberaLibraryBundleVerification.RunScale"]
       },
       "smoke": {

@@ -8,7 +8,8 @@ extends RefCounted
 ## (Project Settings > Libera Fx > Import > Library Folder; empty: the bundle's folder) as <Library>.<Output>.<id>.lfxpts,
 ## reused when that file already holds the same or a newer revision, and bound to its slot. The uid of each library file
 ## the bundle wrote is recorded beside the bundle (liberafx_import_record.gd, section "libraries"); a reimport writes to
-## those files wherever the user moved them, also in a fresh clone, so it never makes a second copy. Nothing is searched.
+## those files wherever the user moved them, also in a fresh clone, so it never makes a second copy. Nothing is searched, except
+## when the user has a broken record made again (liberafx_record_repair.gd).
 
 const Record := preload("liberafx_import_record.gd")
 const RECORD_SECTION := "libraries"
@@ -81,6 +82,7 @@ static func extract_bundle(source_file: String, bundle_bytes: PackedByteArray, l
 		push_error("LIBERA FX: %s is not a valid .lfxbundle." % source_file)
 		return {}
 	if not Record.readable(source_file):
+		Record.stopped[source_file] = true
 		push_error("LIBERA FX: %s cannot be read, so %s is not imported: its libraries could be written a second time. Repair the file or delete it."
 			% [Record.path_of(source_file), source_file])
 		return {}

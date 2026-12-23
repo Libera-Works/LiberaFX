@@ -4590,6 +4590,33 @@
       "timeoutSeconds": 300,
       "$comment": "#381 a .lfxbundle imported again by real editor passes in a project of its own, after its library moved, after .godot was deleted (a fresh clone), and after the bundle moved: one library, updated where it is, bound."
     },
+    "record_repair_smoke": {
+      "files": [
+        {
+          "from": "point-set/gpu-point-set-library-soft.lfxbundle",
+          "to": "gpu-point-set-library-soft.lfxbundle"
+        },
+        {
+          "from": "procedural/TextureImport.lfxp",
+          "to": "TextureImport.lfxp"
+        },
+        {
+          "from": "procedural/TextureImportChanged.lfxp",
+          "to": "TextureImportChanged.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [
+        "{artifacts}"
+      ],
+      "timeoutSeconds": 900,
+      "$comment": "#381 the record of an import cannot be read: real editors ask once, make it again without a second library or texture, change nothing when two files hold the same library or the user says later, and ask nothing without a window."
+    },
     "library_bundle_smoke": {
       "files": [
         {

@@ -11,6 +11,7 @@ const BundleImportPluginScript := preload("liberafx_bundle_import_plugin.gd")
 const Libraries := preload("liberafx_library_import.gd")
 const TextureAssets := preload("liberafx_texture_assets.gd")
 const ImportRecord := preload("liberafx_import_record.gd")
+const RecordDialog := preload("liberafx_record_dialog.gd")
 const ExportPluginScript := preload("liberafx_export_plugin.gd")
 const GlobalsInspectorScript := preload("liberafx_globals_inspector.gd")
 const LivePreviewScript := preload("liberafx_live_preview.gd")
@@ -46,6 +47,7 @@ var _test: RefCounted
 var _pictures := {} # #357: {path: removed}, looked at together once no import runs (_process)
 var _importing := false
 var _quiet_frames := 0
+var _record_dialog := RecordDialog.new() # #381
 
 
 func _enter_tree() -> void:
@@ -91,6 +93,7 @@ func _exit_tree() -> void:
 	set_process(false)
 	_join_discovery()
 	_disconnect_preview()
+	_record_dialog.close()
 	if _dock != null:
 		remove_control_from_bottom_panel(_dock)
 		_dock.queue_free()
@@ -284,6 +287,7 @@ func _process(delta: float) -> void:
 	if _globals_wait >= 1.0 and _globals_inspector != null and _globals_inspector.has_pickers():
 		_globals_wait = 0.0
 		_globals_inspector.refresh() # the LIBERA editor saves the list while this editor is open
+	_record_dialog.tick(_importing or EditorInterface.get_resource_filesystem().is_scanning())
 	if not _pictures.is_empty():
 		_quiet_frames = 0 if _importing or EditorInterface.get_resource_filesystem().is_scanning() else _quiet_frames + 1
 		if _quiet_frames > 10:

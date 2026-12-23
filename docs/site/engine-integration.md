@@ -329,6 +329,12 @@ edit them. An effect that is already in your project gets them at its next impor
 | Replacement | import settings: **Texture Assets → Replacement** | details: **Texture Assets → Replacement** | Import dock: **Replace …** |
 | Make Again, Forget | buttons in the import settings | buttons in the details | Import dock: **Missing Files** = *Make again* or *Leave out* |
 
+**Godot asks "The file that manages Fire.lfxp is broken. Make it again?"** when it cannot read the `.assets.tres` file, most often
+after a merge conflict. If version control still has a good one, choose **Later**, bring it back and import the effect again.
+Else choose **Make it again**: LIBERA FX looks in the project for the libraries and textures of the effect, also those that you
+moved, and goes on using them. It deletes nothing, and keeps the textures that you edited. If two files could be the right one, it
+names both and changes nothing: delete the one you do not need, and import the effect again.
+
 The project's setting keeps new textures inside the effect; what was made stays linked. The choice for one effect decides for all its textures.
 
 For now this makes textures only. Procedural Materials stay inside the effect, although the settings already name them.
