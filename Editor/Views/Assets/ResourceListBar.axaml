@@ -1,41 +1,11 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:viewsControls="using:LiberaFx.Views.Controls"
              xmlns:vmAssets="using:LiberaFx.ViewModels.Assets"
              x:Class="LiberaFx.Views.Assets.ResourceListBar"
              x:DataType="vmAssets:ResourceListViewModel">
-    <!-- #221: the form and the size of a resource list. The slider goes through all forms; a button jumps to one. -->
-    <UserControl.Styles>
-        <Style Selector="ToggleButton.editor-tool">
-            <Setter Property="Width" Value="26" />
-            <Setter Property="Height" Value="26" />
-            <Setter Property="MinWidth" Value="26" />
-            <Setter Property="MinHeight" Value="26" />
-            <Setter Property="Padding" Value="0" />
-        </Style>
-    </UserControl.Styles>
-    <StackPanel Orientation="Horizontal" Spacing="2">
-        <ToggleButton x:Name="ListButton" Classes="editor-tool" IsChecked="{Binding IsList, Mode=OneWay}"
-                      Click="OnShow" Tag="{x:Static vmAssets:ResourceListForm.List}"
-                      ToolTip.Tip="{DynamicResource Text.Resources.ViewList}"
-                      AutomationProperties.Name="{DynamicResource Text.Resources.ViewList}">
-            <viewsControls:EditorIconView Icon="ViewList" />
-        </ToggleButton>
-        <ToggleButton x:Name="DetailsButton" Classes="editor-tool" IsChecked="{Binding IsDetails, Mode=OneWay}"
-                      Click="OnShow" Tag="{x:Static vmAssets:ResourceListForm.Details}"
-                      ToolTip.Tip="{DynamicResource Text.Resources.ViewDetails}"
-                      AutomationProperties.Name="{DynamicResource Text.Resources.ViewDetails}">
-            <viewsControls:EditorIconView Icon="ViewDetails" />
-        </ToggleButton>
-        <ToggleButton x:Name="ThumbnailsButton" Classes="editor-tool" IsChecked="{Binding IsThumbnails, Mode=OneWay}"
-                      Click="OnShow" Tag="{x:Static vmAssets:ResourceListForm.Thumbnails}"
-                      ToolTip.Tip="{DynamicResource Text.Resources.ViewThumbnails}"
-                      AutomationProperties.Name="{DynamicResource Text.Resources.ViewThumbnails}">
-            <viewsControls:EditorIconView Icon="ViewThumbnails" />
-        </ToggleButton>
-        <Slider x:Name="SizeSlider" Width="110" Minimum="0" Maximum="{x:Static vmAssets:ResourceListViewModel.MaximumSize}"
-                SmallChange="2" LargeChange="10" Value="{Binding Size}" Margin="6,0,0,0" VerticalAlignment="Center"
-                ToolTip.Tip="{DynamicResource Text.Resources.ViewSize}"
-                AutomationProperties.Name="{DynamicResource Text.Resources.ViewSize}" />
-    </StackPanel>
+    <!-- #221: one slider for the form and the size of a resource list, from the list over the details to large thumbnails. -->
+    <Slider x:Name="SizeSlider" Width="110" Minimum="0" Maximum="{x:Static vmAssets:ResourceListViewModel.MaximumSize}"
+            SmallChange="2" LargeChange="10" Value="{Binding Size}" VerticalAlignment="Center"
+            ToolTip.Tip="{DynamicResource Text.Resources.ViewSize}"
+            AutomationProperties.Name="{DynamicResource Text.Resources.ViewSize}" />
 </UserControl>

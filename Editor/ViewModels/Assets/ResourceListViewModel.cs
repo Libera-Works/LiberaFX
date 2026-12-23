@@ -1,6 +1,5 @@
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using LiberaFx.Models.Appearance;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Settings;
@@ -60,7 +59,7 @@ public sealed class ResourceListViewModel : ObservableObject, IDisposable
 {
     public const double MaximumSize = 100;
     private const double DetailsFrom = 14, ThumbnailsFrom = 30;
-    // Where the three buttons go: the usual size of each form.
+    // The usual size of each form: where a window starts.
     public const double UsualList = 5, UsualDetails = 20, UsualThumbnails = ThumbnailsFrom + (MaximumSize - ThumbnailsFrom) / 3;
     private const double MinimumColumn = 48, MaximumColumn = 2000;
     private static readonly double[] UsualColumns = [220, 120, 150];
@@ -82,15 +81,14 @@ public sealed class ResourceListViewModel : ObservableObject, IDisposable
         }
         // A drag of the slider changes the size many times; the file is written once, after it.
         _save = new DispatcherTimer(TimeSpan.FromMilliseconds(400), DispatcherPriority.Background, (_, _) => Save()) { IsEnabled = false };
-        ShowCommand = new RelayCommand<ResourceListForm>(form => Size = form switch
-        {
-            ResourceListForm.List => UsualList,
-            ResourceListForm.Details => UsualDetails,
-            _ => UsualThumbnails
-        });
     }
 
-    public IRelayCommand<ResourceListForm> ShowCommand { get; }
+    public static double UsualSize(ResourceListForm form) => form switch
+    {
+        ResourceListForm.List => UsualList,
+        ResourceListForm.Details => UsualDetails,
+        _ => UsualThumbnails
+    };
     /// <summary>The form, the size or a column width changed: the list has to be laid out again.</summary>
     public event EventHandler? LayoutChanged;
     public event EventHandler? SortChanged;

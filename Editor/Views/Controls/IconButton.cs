@@ -96,9 +96,6 @@ public sealed class IconButton : Button
             EditorIcon.Mute => "M2.4 9C4.2 5.8 6.4 4.5 9 4.5C11.6 4.5 13.8 5.8 15.6 9C13.8 12.2 11.6 13.5 9 13.5C6.4 13.5 4.2 12.2 2.4 9Z M11 9A2 2 0 1 1 7 9A2 2 0 1 1 11 9Z M3.2 14.8L14.8 3.2",
             EditorIcon.Model => "M9 2.2L15.2 5.6V12.4L9 15.8L2.8 12.4V5.6Z M2.8 5.6L9 9L15.2 5.6 M9 9V15.8",
             EditorIcon.Material => "M15.6 9A6.6 6.6 0 1 1 2.4 9A6.6 6.6 0 1 1 15.6 9Z M5.4 8.2A3.8 3.8 0 0 1 8.2 5.4",
-            EditorIcon.ViewList => "M2.6 5H3.6 M5.6 5H8 M2.6 9H3.6 M5.6 9H8 M2.6 13H3.6 M5.6 13H8 M10.2 5H11.2 M13.2 5H15.6 M10.2 9H11.2 M13.2 9H15.6 M10.2 13H11.2 M13.2 13H15.6",
-            EditorIcon.ViewDetails => "M2.6 5H4 M6.4 5H15.4 M2.6 9H4 M6.4 9H15.4 M2.6 13H4 M6.4 13H15.4",
-            EditorIcon.ViewThumbnails => "M2.8 2.8H7.6V7.6H2.8Z M10.4 2.8H15.2V7.6H10.4Z M2.8 10.4H7.6V15.2H2.8Z M10.4 10.4H15.2V15.2H10.4Z",
             _ => throw new ArgumentOutOfRangeException(nameof(Icon))
         });
 }

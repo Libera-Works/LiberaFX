@@ -60,10 +60,10 @@ public static class ResourceListTests
             Require(view.PictureSide == 256, "The largest thumbnail has the size that an engine sends.");
             foreach (var form in Enum.GetValues<ResourceListForm>())
             {
-                view.ShowCommand.Execute(form);
-                Require(view.Form == form, $"The button must show the form {form}.");
+                view.Size = ResourceListViewModel.UsualSize(form);
+                Require(view.Form == form, $"The usual size of {form} must show this form.");
             }
-            view.ShowCommand.Execute(ResourceListForm.Details);
+            view.Size = ResourceListViewModel.UsualDetails;
             view.SetColumnWidth(ResourceListColumn.Name, 333);
         }
         using var again = new ResourceListViewModel("test-a", ResourceListViewModel.UsualList);
@@ -228,18 +228,16 @@ public static class ResourceListTests
         }
     }
 
-    // Buttons, slider, the number of controls and the time of a scroll through everything, in each form.
+    // The slider, the number of controls and the time of a scroll through everything, in each form.
     private static void VerifyForms(string name, Window window, ResourceListBox list, ResourceListBar bar, ResourceListViewModel state, string? output)
     {
         foreach (var form in Enum.GetValues<ResourceListForm>())
         {
-            var button = bar.FindControl<ToggleButton>(form + "Button")!;
-            new ToggleButtonAutomationPeer(button).GetProvider<IToggleProvider>()!.Toggle();
+            // The slider alone goes through the forms (user, 2026-12-23): there are no buttons for them.
+            bar.FindControl<Slider>("SizeSlider")!.Value = ResourceListViewModel.UsualSize(form);
             Settle(window);
-            Require(state.Form == form && button.IsChecked == true &&
-                    bar.GetVisualDescendants().OfType<ToggleButton>().Count(item => item.IsChecked == true) == 1,
-                $"{name}: the button {form} must show this form and be the only one that is on.");
-            Require(bar.FindControl<Slider>("SizeSlider")!.Value == state.Size, "The slider must follow the buttons.");
+            Require(state.Form == form && !bar.GetVisualDescendants().OfType<Button>().Any(item => item is not RepeatButton),
+                $"{name}: the slider must show the form {form}, and stand alone.");
 
             list.ScrollIntoView(0);
             Settle(window);
@@ -276,7 +274,7 @@ public static class ResourceListTests
         Settle(window);
         var place = list.GetVisualDescendants().OfType<ResourceGridPanel>().Single().FirstVisibleIndex;
         for (state.Size = 0; state.Size < ResourceListViewModel.MaximumSize; state.Size += 5) Settle(window);
-        state.ShowCommand.Execute(ResourceListForm.Thumbnails);
+        state.Size = ResourceListViewModel.UsualThumbnails;
         Settle(window);
         var after = list.GetVisualDescendants().OfType<ResourceGridPanel>().Single();
         Require(Math.Abs(after.FirstVisibleIndex - place) <= 12 * after.Columns, $"{name}: the size moved the list from item {place} to {after.FirstVisibleIndex}.");
