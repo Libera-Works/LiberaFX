@@ -17,6 +17,7 @@ Where the compiler's input comes from:
 - Packages (URP, Splines, Mathematics): an editor ships them as sources at most, so their compiled assemblies come from the
   newest warmed project of this version (unity_template.py), which is only read. Any age or state will do, as only the
   packages are used: a template cannot be rebuilt while the package does not compile, and that is when this is needed most.
+  When none has every package (a change added one), one start of Unity makes a project with the packages alone (make_packages).
   Unity's response files in that project would give the exact command line, but know nothing of a new assembly or package
   symbol. They were compiled for the editor, so a player that uses something a package has in the editor only is not noticed.
   Without a project the package compiles as in a project without these packages, and what needs them is skipped by name."""

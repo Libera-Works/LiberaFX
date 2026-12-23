@@ -1,5 +1,5 @@
 """Checks the warmed Unity template logic (Tools/liberatools/unity_template.py, #238) without starting Unity: which template is
-used, when one is refused, seeding a copy and marking a template broken."""
+used, when one is refused, seeding a copy, marking a template broken, and the project of compiled packages alone."""
 import datetime
 import json
 import os
@@ -116,11 +116,56 @@ def run(root: Path) -> None:
     check(template is None and 'manifest' in reason, f'A changed template manifest must be refused ({reason}).')
 
 
+def packages_alone(root: Path) -> None:
+    """A change adds a package that no template has compiled: one start of Unity compiles the packages."""
+    editor = '6000.0.98f1'
+    home = root / 'templates' / editor
+    old = home / '20261215-120000'
+    write(old / 'Packages/packages-lock.json', '{"dependencies": {"com.unity.splines": {"version": "2.8.0"}}}')
+    (old / 'Library/ScriptAssemblies').mkdir(parents=True)
+    starts, resolved = [], {'com.unity.splines': '2.9.2', 'com.unity.mathematics': '1.3.3'}
+
+    def unity(program: Path, arguments: list[str], log: Path, timeout_seconds: float) -> None:
+        project = Path(arguments[arguments.index('-projectPath') + 1])
+        starts.append(json.loads((project / 'Packages/manifest.json').read_text(encoding='utf-8')))
+        if not resolved:
+            raise RuntimeError('Unity exited with 1')
+        write(project / 'Packages/packages-lock.json', json.dumps({'dependencies': {name: {'version': version} for name, version in resolved.items()}}))
+        for file in ('ScriptAssemblies/Unity.Splines.dll', 'ArtifactDB', 'Bee/graph.dag'):
+            write(project / 'Library' / file, '')
+        write(project / 'ProjectSettings/ProjectVersion.txt', '')
+    templates._run_unity, real = unity, templates._run_unity
+    try:
+        good, resolved = resolved, {}
+        try:
+            templates.make_packages(editor)
+            check(False, 'A Unity that fails is no error.')
+        except RuntimeError as error:
+            check('Unity exited with 1' in str(error), f'The reason of the failure: {error}')
+        check(sorted(path.name for path in home.iterdir() if path.is_dir()) == [old.name], 'A failed start leaves its project behind.')
+        check(templates.compiled_packages(editor)[1] == {'com.unity.splines': '2.8.0'}, 'Without the packages the old template still serves.')
+        resolved = good
+        templates.make_packages(editor)
+        assemblies, versions = templates.compiled_packages(editor)
+        check(versions == good and [file.name for file in assemblies.iterdir()] == ['Unity.Splines.dll'], f'The new packages are used: {versions}')
+        project = assemblies.parents[1]
+        check(sorted(path.name for path in (*project.iterdir(), *(project / 'Library').iterdir())) == ['Library', 'Packages', 'ScriptAssemblies'], 'Only the packages stay.')
+        templates.make_packages(editor)
+        check(starts == [{'dependencies': {'com.unity.splines': '2.9.2'}}] * 2, f'Unity starts once per set of packages, with these alone: {starts}')
+        check(templates.find_template(editor)[0] is None, 'The packages alone are no template to seed a project from.')
+        write(old / 'Packages/packages-lock.json', json.dumps({'dependencies': {'com.unity.splines': {'version': '2.9.2'}}}))
+        check(templates.compiled_packages(editor)[0].is_relative_to(old), 'A template that has every package comes first.')
+    finally:
+        templates._run_unity = real
+
+
 def main() -> int:
     root = Path(tempfile.mkdtemp(prefix='liberafx-template-', dir=paths.scratch_root()))
     os.environ['LIBERAFX_UNITY_TEMPLATES'] = str(root / 'templates')
+    os.environ['LIBERAFX_LOCK_DIR'] = str(root / 'locks')   # not behind a real Unity
     try:
         run(root)
+        packages_alone(root)
     finally:
         files.remove_tree(root)
     for failure in failures:

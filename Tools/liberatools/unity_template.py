@@ -27,7 +27,7 @@ from pathlib import Path
 
 from . import engine_lock, files, paths, processes
 from .test_skips import read_log
-from .unity_project import added_packages, batch_arguments, editor_version, read_json, shader_compiler_time, stage_package, write_json
+from .unity_project import added_packages, batch_arguments, editor_program, editor_version, read_json, shader_compiler_time, stage_package, write_json
 
 RECIPE = 2   # bump when the build steps below change (2: Linear colour space, #282)
 MARKER = '.libera-template.json'
@@ -182,19 +182,68 @@ def _build(unity_exe: Path, editor: str, repo: Path, native_dll: str, warmup_tim
     return template
 
 
+# --- The compiled packages alone ---------------------------------------------------------------------------------
+def _packages_project(editor: str) -> Path:
+    text = ';'.join(f'{name}={version}' for name, version in sorted(added_packages(editor).items()))
+    return template_root() / editor / f'packages-{hashlib.sha256(text.encode()).hexdigest()[:16]}'
+
+
+def _has_packages(found: tuple[Path, dict[str, str]] | None, editor: str) -> bool:
+    return found is not None and added_packages(editor).items() <= found[1].items()
+
+
+def make_packages(editor: str) -> None:
+    """Makes sure that compiled_packages has every package the verifications need, in its version. A change that adds a package would
+    otherwise wait for a new template, which nothing makes before a Unity run seeds a new project. One start of Unity on a project
+    that has these packages and nothing of LIBERA FX, so it also works while the package does not compile."""
+    if _has_packages(compiled_packages(editor), editor):
+        return
+    target = _packages_project(editor)
+    with engine_lock.EngineLocks().held('unity', f'Unity packages project ({editor})'):
+        if target.is_dir():   # another run made it meanwhile
+            return
+        build, log = target.with_name(f'{target.name}.building'), target.with_name(f'{target.name}.log')
+        files.remove_tree(build, ignore_errors=True)
+        (build / 'Assets').mkdir(parents=True)
+        (build / 'Packages').mkdir()
+        write_json(build / 'Packages/manifest.json', {'dependencies': added_packages(editor)})
+        begin = time.monotonic()
+        print(f'Unity {editor}: no project has compiled {", ".join(added_packages(editor))} yet; one start of the editor does (log {log})', flush=True)
+        try:
+            _run_unity(editor_program(editor), ['-batchmode', '-nographics', '-quit', '-projectPath', str(build)], log, 1800)
+            if not _has_packages(_packages_of(build), editor):
+                raise RuntimeError(f'Unity ended without compiling the packages; see {log}')
+            for part in build.iterdir():   # only what compiled_packages reads
+                if part.name not in ('Library', 'Packages'):
+                    files.remove_tree(part)
+            for part in (build / 'Library').iterdir():
+                if part.name != 'ScriptAssemblies':
+                    files.remove_tree(part) if part.is_dir() else files.remove_file(part)
+            build.rename(target)
+        except (OSError, RuntimeError) as error:
+            files.remove_tree(build, ignore_errors=True)
+            raise RuntimeError(f'Unity {editor} packages project failed: {error}') from error
+        print(f'Unity {editor}: packages compiled in {time.monotonic() - begin:.0f}s', flush=True)
+
+
+def _packages_of(project: Path) -> tuple[Path, dict[str, str]] | None:
+    assemblies, lock = project / 'Library/ScriptAssemblies', project / 'Packages/packages-lock.json'
+    if not assemblies.is_dir() or not lock.is_file():
+        return None
+    return assemblies, {name: entry['version'] for name, entry in read_json(lock)['dependencies'].items()}
+
+
 def compiled_packages(editor: str) -> tuple[Path, dict[str, str]] | None:
-    """The compiled assemblies of a template project of this editor, and the version of each package it resolved. Any template
-    will do, however old or broken its imported assets are: the package versions come with the editor. Only to read."""
+    """The compiled assemblies of a project of this editor, and the version of each package it resolved: the first that has every
+    package the verifications need, else the first there is. Any template will do, however old or broken its imported assets are:
+    the package versions come with the editor. Only to read."""
     folder = template_root() / editor
     current = folder / 'current.txt'
     stamps = sorted((path.name for path in folder.glob('*') if re.fullmatch(r'\d+-\d+', path.name)), reverse=True)
     if current.is_file():   # older ones may be deleted at any moment
         stamps.insert(0, current.read_text(encoding='utf-8-sig').strip())
-    for stamp in stamps:
-        assemblies, lock = folder / stamp / 'Library/ScriptAssemblies', folder / stamp / 'Packages/packages-lock.json'
-        if assemblies.is_dir() and lock.is_file():
-            return assemblies, {name: entry['version'] for name, entry in read_json(lock)['dependencies'].items()}
-    return None
+    there = [found for name in [*stamps, _packages_project(editor).name] if (found := _packages_of(folder / name))]
+    return next((found for found in there if _has_packages(found, editor)), there[0] if there else None)
 
 
 # --- Using one ---------------------------------------------------------------------------------------------------

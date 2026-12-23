@@ -61,6 +61,11 @@ def editor_data(editor: str) -> Path:
     return hub_folder() / editor / ('Unity.app/Contents' if processes.MAC else 'Editor/Data')
 
 
+def editor_program(editor: str) -> Path:
+    folder = hub_folder() / editor
+    return folder / ('Unity.app/Contents/MacOS/Unity' if processes.MAC else 'Editor/Unity.exe' if processes.WINDOWS else 'Editor/Unity')
+
+
 def added_packages(editor: str) -> dict[str, str]:
     """The packages the verifications need beyond a new project's defaults (stage-unity says why)."""
     packages = {'com.unity.splines': '2.9.2'}

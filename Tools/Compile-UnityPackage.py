@@ -1,4 +1,5 @@
-"""Compiles the Unity package of this checkout for every supported Unity version that is installed, without starting an editor:
+"""Compiles the Unity package of this checkout for every supported Unity version that is installed, without starting an editor
+(once, when a change adds a package that no project on this machine has compiled):
 as the editor does, and what goes into a game also as a release and as a development player.
 Tools/liberatools/unity_compile.py says how. Errors are file:line in the checkout; warnings are only counted.
 
@@ -12,7 +13,7 @@ import sys
 import time
 from pathlib import Path
 
-from liberatools import paths, unity_compile
+from liberatools import paths, unity_compile, unity_template
 from liberatools.test_skips import Skip, unallowed_skips
 
 SUPPORTED = '6000.3,7000.0'
@@ -35,6 +36,10 @@ def main() -> int:
             if not version:
                 skips.append(Skip(unity_compile.SUITE, f'editor:{line}', f'no Unity {line} is installed'))
                 continue
+            try:
+                unity_template.make_packages(version)
+            except RuntimeError as error:   # no licence, for example: what needs the package is then a named skip below
+                print(error)
             for build in unity_compile.BUILDS:
                 found, missing = unity_compile.compile_package(repository, version, assemblies, output / version / build.replace(' ', '-'), build)
                 errors += [f'{error} [Unity {version}, {build}]' for error in found]
