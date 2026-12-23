@@ -36,7 +36,7 @@ namespace LiberaFx.Unity
                     viewPoints.Add(new GraphicsBuffer(GraphicsBuffer.Target.Structured | GraphicsBuffer.Target.CopyDestination,
                         points.count, points.stride));
                 Graphics.CopyBuffer(points, viewPoints[index]);
-                renderPass.Run(viewPoints[index], counters, pointCapacity, time, qualityTier, finish,
+                renderPass.Run(viewPoints[index], counters, pointCapacity, draw.CurvePieces, time, qualityTier, finish,
                     furtherCameras[index] ? furtherCameras[index] : camera, effectToWorld);
             }
         }

@@ -277,6 +277,15 @@
       "fix": "Share one Ribbon renderer or split the system."
     },
     {
+      "id": "gpu-interpolated-points",
+      "class": "constraint",
+      "title": "Interpolated points of a GPU ribbon",
+      "value": "1,048,576 points of one GPU ribbon after Interpolate",
+      "behavior": "compileError",
+      "description": "Interpolate keeps memory for the most points a GPU ribbon can have: capacity x points of the rule x Pieces per link. More than 1,048,576 (about 55 MB) stops the compile.",
+      "fix": "Lower the Pieces per link, the Trail points or the Capacity."
+    },
+    {
       "id": "post-process-screens",
       "class": "temporary",
       "title": "Post Process Screens per effect",

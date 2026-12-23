@@ -2041,8 +2041,8 @@
           "slot": -1
         },
         {
-          "name": "Subdivisions",
-          "engineName": "LiberaGpuTopologyDrawSubdivisions",
+          "name": "CurvePieces",
+          "engineName": "LiberaGpuTopologyDrawCurvePieces",
           "slot": -1
         },
         {
@@ -2058,6 +2058,84 @@
         {
           "name": "TargetLight",
           "engineName": "LiberaGpuTopologyDrawTargetLight",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-topology-interpolate",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaGpuTopologyInterpolate.usf",
+      "bindings": [
+        {
+          "name": "BuiltPoints",
+          "engineName": "LiberaGpuTopologyInterpolateBuiltPoints",
+          "slot": -1
+        },
+        {
+          "name": "BuiltSegments",
+          "engineName": "LiberaGpuTopologyInterpolateBuiltSegments",
+          "slot": -1
+        },
+        {
+          "name": "BuiltCounters",
+          "engineName": "LiberaGpuTopologyInterpolateBuiltCounters",
+          "slot": -1
+        },
+        {
+          "name": "Points",
+          "engineName": "LiberaGpuTopologyInterpolatePoints",
+          "slot": -1
+        },
+        {
+          "name": "Segments",
+          "engineName": "LiberaGpuTopologyInterpolateSegments",
+          "slot": -1
+        },
+        {
+          "name": "Counters",
+          "engineName": "LiberaGpuTopologyInterpolateCounters",
+          "slot": -1
+        },
+        {
+          "name": "Starts",
+          "engineName": "LiberaGpuTopologyInterpolateStarts",
+          "slot": -1
+        },
+        {
+          "name": "BuiltCapacity",
+          "engineName": "LiberaGpuTopologyInterpolateBuiltCapacity",
+          "slot": -1
+        },
+        {
+          "name": "PointCapacity",
+          "engineName": "LiberaGpuTopologyInterpolatePointCapacity",
+          "slot": -1
+        },
+        {
+          "name": "Pieces",
+          "engineName": "LiberaGpuTopologyInterpolatePieces",
+          "slot": -1
+        },
+        {
+          "name": "Curve",
+          "engineName": "LiberaGpuTopologyInterpolateCurve",
+          "slot": -1
+        },
+        {
+          "name": "Planes",
+          "engineName": "LiberaGpuTopologyInterpolatePlanes",
+          "slot": -1
+        },
+        {
+          "name": "ValueRows",
+          "engineName": "LiberaGpuTopologyInterpolateValueRows",
+          "slot": -1
+        },
+        {
+          "name": "FilterLength",
+          "engineName": "LiberaGpuTopologyInterpolateFilterLength",
           "slot": -1
         }
       ]
@@ -2132,6 +2210,11 @@
           "name": "FinishProgress",
           "engineName": "LiberaGpuTopologyRenderFinishProgress",
           "slot": -1
+        },
+        {
+          "name": "CurvePieces",
+          "engineName": "LiberaGpuTopologyRenderCurvePieces",
+          "slot": -1
         }
       ]
     },
@@ -2192,8 +2275,8 @@
           "slot": -1
         },
         {
-          "name": "Subdivisions",
-          "engineName": "LiberaGpuTopologySurfaceSubdivisions",
+          "name": "CurvePieces",
+          "engineName": "LiberaGpuTopologySurfaceCurvePieces",
           "slot": -1
         },
         {
@@ -2282,11 +2365,6 @@
         {
           "name": "SegmentCapacity",
           "engineName": "LiberaGpuTopologySegmentCapacity",
-          "slot": -1
-        },
-        {
-          "name": "Subdivisions",
-          "engineName": "LiberaGpuTopologySubdivisions",
           "slot": -1
         },
         {

@@ -1,5 +1,5 @@
 {
-  // Draws what GpuTopology built (#82 W6-2): one quad per segment, plane and smoothing step.
+  // Draws what GpuTopology built (#82 W6-2): one quad per segment and plane.
   "schemaVersion": 1,
   "id": "gpu-topology-draw",
   "version": 1,
@@ -27,7 +27,8 @@
     { "name": "Up", "type": "float4" },
     { "name": "Facing", "type": "uint" },
     { "name": "Planes", "type": "uint" },
-    { "name": "Subdivisions", "type": "uint" },
+    // #409: the pieces of a link that Interpolate made with Catmull-Rom; 1: every other strip (GpuTopologyStrip.lsl).
+    { "name": "CurvePieces", "type": "uint" },
     { "name": "SegmentCapacity", "type": "uint" },
     // Point widths (simulation units) to host units.
     { "name": "WidthToHost", "type": "float" },

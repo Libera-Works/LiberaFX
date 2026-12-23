@@ -91,6 +91,7 @@ auto topologyDraw(const payload::TopologyDraw& in, std::uint32_t capacity, const
     out.passes = in.passes;
     out.includeSelf = in.includeSelf;
     out.subdivisions = in.subdivisions;
+    out.curve = in.curve;
     out.maxAge = in.maxAge;
     out.maxSegment = in.maxSegment;
     out.tailWidth = in.tailWidth;

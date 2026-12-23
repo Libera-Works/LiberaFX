@@ -37,7 +37,9 @@
     { "name": "ViewProjection", "type": "float4" },
     // #290 Finish State (render uniforms 64-66): effect seconds since Finish + 1 while finishing, else 0; progress 0..1.
     { "name": "FinishTime", "type": "float" },
-    { "name": "FinishProgress", "type": "float" }
+    { "name": "FinishProgress", "type": "float" },
+    // #409: the pieces of a link that Interpolate made with Catmull-Rom; 1: every other strip (as GpuTopologyDraw's).
+    { "name": "CurvePieces", "type": "uint" }
   ],
   "kernels": [
     { "name": "Measure", "threads": [64, 1, 1] },

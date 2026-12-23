@@ -56,7 +56,8 @@ bool FLiberaGpuTopologyTest::RunTest(const FString &)
     };
     const TCHAR *names[] = {TEXT("gpu-trail"), TEXT("gpu-chain"), TEXT("gpu-radial"), TEXT("gpu-spatial"),
                             TEXT("gpu-shortest-path"), TEXT("gpu-propagation"), TEXT("gpu-sequential"), TEXT("gpu-filtered"),
-                            TEXT("gpu-custom"), TEXT("gpu-custom-nearest"), TEXT("gpu-chain-loop"), TEXT("gpu-chain-placed")};
+                            TEXT("gpu-custom"), TEXT("gpu-custom-nearest"), TEXT("gpu-chain-loop"), TEXT("gpu-chain-placed"),
+                            TEXT("gpu-interpolated")};
     constexpr auto count = int32(UE_ARRAY_COUNT(names));
     ULiberaSpawnableComponent *effects[count] = {};
     for (auto i = 0; i < count; ++i)
@@ -158,6 +159,28 @@ bool FLiberaGpuTopologyTest::RunTest(const FString &)
         TestTrue(FString::Printf(TEXT("%s keeps a spare side direction or none"), names[i]), spareLane);
         if (FCString::Strcmp(names[i], TEXT("gpu-chain")) == 0) TestTrue(TEXT("gpu-chain stores spare side directions"), spares > 0);
         for (auto p = 0; p < shown; ++p) means[i] += FVector3f(points[p * 3]) / float(FMath::Max(shown, 1));
+        if (FCString::Strcmp(names[i], TEXT("gpu-interpolated")) == 0)
+        {
+            // #409: Interpolate (Linear, 8 pieces): seven points between two particles, on the straight line between them.
+            // Same check as Unity and Godot.
+            constexpr auto pieces = 8;
+            TestEqual(TEXT("gpu-interpolated divides every link into 8"), segments % pieces, 0u);
+            auto added = 0;
+            for (auto p = 0; p < shown; ++p)
+            {
+                uint32 first = 0;
+                FMemory::Memcpy(&first, &points[p * 3 + 2].Z, sizeof first);
+                const auto step = (p - int32(first & 0x7fffffffu)) % pieces, from = p - step;
+                if (step == 0 || from + pieces >= shown) continue;
+                const auto a = FVector3f(points[from * 3]), b = FVector3f(points[(from + pieces) * 3]), here = FVector3f(points[p * 3]);
+                const auto expected = FMath::Lerp(a, b, step / float(pieces));
+                TestTrue(FString::Printf(TEXT("gpu-interpolated point %d lies on its link (%s for %s)"), p, *here.ToString(), *expected.ToString()),
+                    (here - expected).Size() <= 1e-3f + 1e-4f * (b - a).Size());
+                added += (b - a).Size() > 1e-3f ? 1 : 0;
+            }
+            AddInfo(FString::Printf(TEXT("gpu-interpolated added points checked: %d"), added));
+            TestTrue(TEXT("gpu-interpolated puts points between the particles"), added >= pieces - 1);
+        }
         if (FCString::Strcmp(names[i], TEXT("gpu-chain-loop")) == 0)
         {
             // #186: the Loop closes every strip of three or more points: bit 31 on its first index marks it, and its last
@@ -181,7 +204,16 @@ bool FLiberaGpuTopologyTest::RunTest(const FString &)
             TestTrue(TEXT("gpu-chain-loop closes its strips"), closed >= 1);
         }
     }
-    const auto offset = means[count - 1] - means[1];
+    // By name: the list of fixtures grows.
+    const auto meanOf = [&](const TCHAR *name) {
+        for (auto i = 0; i < count; ++i)
+        {
+            if (FCString::Strcmp(names[i], name) == 0) return means[i];
+        }
+        AddError(FString::Printf(TEXT("%s is not among the fixtures"), name));
+        return FVector3f::ZeroVector;
+    };
+    const auto offset = meanOf(TEXT("gpu-chain-placed")) - meanOf(TEXT("gpu-chain"));
     AddInfo(FString::Printf(TEXT("gpu-chain-placed - gpu-chain mean point: %s"), *offset.ToString()));
     TestTrue(TEXT("The placed GPU Chain is built in effect world (system Draw Matrix x Ribbon renderer Matrix)"),
         FMath::Abs(offset.X - 1000) < 100 && FMath::Abs(offset.Y) < 100 && FMath::Abs(offset.Z - 500) < 100);

@@ -65,8 +65,8 @@ using namespace godot;
 namespace {
 
 // gpu-topology-render push constants (std430): PointCapacity, OutputStride, Time, QualityTier, ViewRows[4] at 16,
-// ViewProjection at 80, FinishTime and FinishProgress at 96 (#290). Godot requires the exact reflected size.
-constexpr auto renderPushBytes = 104u;
+// ViewProjection at 80, FinishTime and FinishProgress at 96 (#290), CurvePieces at 104 (#409). Godot requires the exact reflected size.
+constexpr auto renderPushBytes = 108u;
 // The Ribbon output row (GpuRenderKernel.RibbonOutputs): position 0-2, size 3-4, color 5-8, normal 9-11.
 constexpr auto ribbonStride = 12u;
 
@@ -138,6 +138,7 @@ void recordTopologyRender(RenderingDevice& device, std::int64_t list, const GpuT
     for (auto lane = 0u; lane < 16u; ++lane) putFloat(bytes + 16 + lane * 4, frame.viewRows[lane]);
     for (auto lane = 0u; lane < 4u; ++lane) putFloat(bytes + 80 + lane * 4, frame.projection[lane]);
     for (auto lane = 0u; lane < 2u; ++lane) putFloat(bytes + 96 + lane * 4, frame.finish[lane]);
+    putWord(bytes + 104, topology.curvePieces);
     for (auto kernel = 0u; kernel < pipelines.renderShaders.size(); ++kernel)
     {
         device.compute_list_bind_compute_pipeline(list, pipelines.renderPipelines[kernel]);

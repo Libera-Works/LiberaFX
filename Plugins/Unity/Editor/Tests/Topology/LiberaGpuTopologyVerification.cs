@@ -42,7 +42,7 @@ namespace LiberaFx.Unity.Editor
                 var directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_TOPOLOGY_FIXTURES");
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_TOPOLOGY_FIXTURES.");
                 var lines = File.ReadAllLines(Path.Combine(directory, "gpu-topology.txt")).Select(line => line.Split(' ')).ToArray();
-                Require(lines.Length == 12, "Twelve GPU topology fixtures (Trail, Chain, Radial, the restored rules, two Custom Topologies, the looped and the placed Chain).");
+                Require(lines.Length == 13, "Thirteen GPU topology fixtures (Trail, Chain, Radial, the restored rules, two Custom Topologies, the looped, the placed and the interpolated Chain).");
                 var camera = new GameObject("GPU topology camera").AddComponent<Camera>();
                 camera.transform.position = new Vector3(0, 1, -10);
                 camera.tag = "MainCamera";
@@ -109,6 +109,7 @@ namespace LiberaFx.Unity.Editor
                     Require(names[i] != "gpu-chain" || spares > 0, "gpu-chain stores spare side directions.");
                     var shown = (int)Math.Min(built, (uint)(points.Length / 3));
                     if (names[i] == "gpu-chain-loop") report += CheckLoop(points, shown, names[i]);
+                    if (names[i] == "gpu-interpolated") report += CheckInterpolated(points, shown, segments, names[i]);
                     for (var p = 0; p < shown; ++p) means[i] += (Vector3)points[p * 3] / Math.Max(shown, 1);
                 }
                 var chain = Array.IndexOf(names, "gpu-chain");
@@ -124,6 +125,29 @@ namespace LiberaFx.Unity.Editor
                 Finish(null);
             }
             catch (Exception error) { Finish(error); }
+        }
+
+        // #409: Interpolate (Linear, 8 pieces): seven points between two particles, on the straight line between them. Same
+        // check as Unreal and Godot.
+        static string CheckInterpolated(Vector4[] points, int shown, uint segments, string name)
+        {
+            const int pieces = 8;
+            Require(segments % pieces == 0, $"{name} divides every link into {pieces} ({segments} segments).");
+            var added = 0;
+            for (var p = 0; p < shown; ++p)
+            {
+                var first = (int)((uint)BitConverter.SingleToInt32Bits(points[p * 3 + 2].z) & 0x7fffffffu);
+                var step = (p - first) % pieces;
+                var from = p - step;
+                if (step == 0 || from + pieces >= shown) continue;
+                Vector3 a = points[from * 3], b = points[(from + pieces) * 3], here = points[p * 3];
+                var expected = Vector3.LerpUnclamped(a, b, step / (float)pieces);
+                Require((here - expected).magnitude <= 1e-3f + 1e-4f * (b - a).magnitude,
+                    $"{name} point {p} lies on its link ({here.ToString("R")} for {expected.ToString("R")}).");
+                if ((b - a).magnitude > 1e-3f) ++added;
+            }
+            Require(added >= pieces - 1, name + " puts points between the particles.");
+            return $"{name}: added points checked {added}\n";
         }
 
         // #186: the Loop closes every strip of three or more points: bit 31 on its first index marks it, and its last point

@@ -636,6 +636,22 @@ void standalone()
     require(program.renderers[0].target.group == 1 && program.renderers[0].target.globalOrder == 0);
     require(!program.burstTrigger && !program.drawMatrix);
     require(program.topologyDraws.size() == 1 && program.fieldSource);
+    // #409 Interpolate: the drawn points are the built ones (a trail's 8 and its head, 100 times) times the pieces.
+    {
+        const auto pieces = [&](const std::string& value) { return replace(text, R"("subdivisions":1)", R"("subdivisions":)" + value); };
+        const auto& draw = program.topologyDraws[0];
+        require(draw.builtCapacity(100) == 900 && draw.pointCapacity(100) == 900 && draw.curvePieces() == 1);
+        require(read(pieces("64")) == Result::Ok && program.topologyDraws[0].curve == 0);
+        require(program.topologyDraws[0].builtCapacity(100) == 900 && program.topologyDraws[0].pointCapacity(100) == 57600 &&
+            program.topologyDraws[0].curvePieces() == 64);
+        require(read(pieces(R"(4,"curve":1)")) == Result::Ok && program.topologyDraws[0].curve == 1 && program.topologyDraws[0].curvePieces() == 1);
+        for (const auto* wrong : {"65", "0", R"(4,"curve":3)", R"(1,"curve":1)", R"(4,"links":1)"})
+            require(read(pieces(wrong)) == Result::InvalidBinary);
+        // 100 x (164 + 1) x 64 = 1,056,000 points.
+        require(read(replace(pieces("64"), R"("trailPoints":8)", R"("trailPoints":164)")) == Result::InvalidBinary &&
+            error.message.find("1,048,576") != std::string::npos);
+        require(read(text) == Result::Ok);
+    }
     // Without a nodeId the program reads with a zero id; a nodeId that is not a node id fails.
     require(read(replace(text, R"("nodeId":")" + program1 + R"(",)", "")) == Result::Ok && program.nodeId == Id{});
     require(read(replace(text, program1, "GPUStarter")) == Result::InvalidBinary && error.message.find("nodeId") != std::string::npos);

@@ -15,21 +15,7 @@
 #include <vector>
 
 #if defined(LIBERAFX_RIBBON_GPU_STRIP)
-#include "../../../Source/Math/LbFloatPolicy.h"
-#include "LbLslCpp.h"
-namespace liberafx::gpu_reference
-{
-#include "GpuTopologyStrip.lsl.inl"
-// The built points as GpuTopology's Points buffer (3 float4 per point), for the spare side directions Build stores.
-std::vector<float4> Points;
-#define LIBERA_LOOP
-#define LIBERA_LOAD(resource, index) resource.at(index)
-#define LIBERA_STORE(resource, index, value) (resource.at(index) = (value))
-#include "GpuRibbonSpare.lsl.inl"
-#undef LIBERA_LOOP
-#undef LIBERA_LOAD
-#undef LIBERA_STORE
-}
+#include "GpuInterpolateKernels.h"
 #endif
 
 namespace
@@ -180,100 +166,94 @@ std::vector<V3> checkCpu(const Case& c)
 namespace gr = liberafx::gpu_reference;
 V3 v3(const gr::float3& v) { return {v.x, v.y, v.z}; }
 
-// GpuTopologyDraw.lsl's corner placement for the segment a -> a + 1 of an open strip of built points (no Draw Matrix,
-// no Render Graph Normal), at each smoothing step's ends.
+// The strip as GpuTopology builds it (the points, then their spare side directions), and with pieces above 1 as
+// GpuTopologyInterpolate turns it into more points: gr::Points then holds what the draw reads.
+bool buildGpu(const Case& c, uint32_t pieces, uint32_t curve, V3 offset = {})
+{
+    const auto count = uint32_t(c.points.size());
+    if (count < 2) return false;
+    gr::Points.assign(count * 3, gr::float4());
+    for (auto i = 0u; i < count; ++i)
+    {
+        const auto& p = c.points[i];
+        gr::Points[i * 3] = gr::float4(float(p.x + offset.x), float(p.y + offset.y), float(p.z + offset.z), p.width);
+        gr::Points[i * 3 + 2] = gr::float4(float(i), 0, gr::asfloat(0u), gr::asfloat(count - 1));
+    }
+    gr::LiberaRibbonStoreSpares(0, count - 1, false, 1);
+    if (pieces == 1) return true;
+    gr::interpolate::BuiltPoints = gr::Points;
+    gr::interpolate::BuiltSegments.resize(count);
+    for (auto i = 0u; i < count; ++i) gr::interpolate::BuiltSegments[i] = i;
+    gr::interpolate::BuiltCounters = {count, count - 1, 0, 0, 0, 0, 0, 0};
+    gr::interpolate::run(pieces, curve);
+    return true;
+}
+constexpr uint32_t curves[] = {LIBERA_RIBBON_CURVE_CATMULL_ROM, LIBERA_RIBBON_CURVE_B_SPLINE, LIBERA_RIBBON_CURVE_LINEAR};
+uint32_t curvePieces(uint32_t pieces, uint32_t curve) { return curve == LIBERA_RIBBON_CURVE_CATMULL_ROM ? pieces : 1; }
+gr::float3 f3(V3 v) { return gr::float3(float(v.x), float(v.y), float(v.z)); }
+
+// The corners GpuTopologyDraw.lsl places for an open strip (no Draw Matrix, no Render Graph Normal), with and without
+// points of Interpolate between the built ones.
 void checkGpu(const Case& c, const std::vector<V3>& cpuSides)
 {
     const auto& points = c.points;
     const auto count = uint32_t(points.size());
-    if (count < 2) return;
-    auto position = [&](uint32_t i) { return gr::float3(points[i].x, points[i].y, points[i].z); };
-    // As BuildMain: the points, then the strip's spare side directions (each a unit direction across the strip, or none).
-    gr::Points.assign(count * 3, gr::float4());
-    for (auto i = 0u; i < count; ++i) gr::Points[i * 3] = gr::float4(position(i), points[i].width);
-    gr::LiberaRibbonStoreSpares(0, count - 1, false);
-    auto spareBits = [&](uint32_t i) { return gr::asuint(gr::Points[i * 3 + 2].y); };
+    if (!buildGpu(c, 1, 0)) return;
     for (auto i = 0u; i < count; ++i)
     {
-        const auto spare = gr::LiberaTopologyStripUnpackSpare(spareBits(i));
-        if (spareBits(i) == 0) continue;
+        const auto bits = gr::asuint(gr::Points[i * 3 + 2].y);
+        if (bits == 0) continue;
+        const auto spare = gr::LiberaTopologyStripUnpackSpare(bits);
         if (std::abs(len(v3(spare)) - 1.0) > 1e-4 ||
-            std::abs(dot(v3(spare), v3(gr::LiberaRibbonSpareTangent(i, 0, count - 1, false)))) > 2e-3 ||
-            gr::LiberaTopologyStripHasNormal(spareBits(i)))
+            std::abs(dot(v3(spare), v3(gr::LiberaRibbonSpareTangent(i, 0, count - 1, false, 1)))) > 2e-3 ||
+            gr::LiberaTopologyStripHasNormal(bits))
             fail(c, ("gpu point " + std::to_string(i)).c_str(), "spare side direction not a unit direction across the strip");
     }
-    for (auto steps = 1u; steps <= 4u; steps += 3u)
-    {
-        for (auto plane = 0u; plane < 2u; ++plane)
+    const auto order = distinctOrder(points);
+    for (const auto curve : curves)
+        for (const auto pieces : {1u, 2u, 3u, 4u, 16u})
         {
-            for (auto a = 0u; a + 1 < count; ++a)
-            {
-                const auto b = a + 1;
-                if (gr::LiberaTopologyStripSegmentEmpty(position(a), position(b))) continue; // as GpuTopologyDraw
-                gr::float3 sideAt[2];
-                for (auto smoothing = 0u; smoothing < steps; ++smoothing)
+            if (pieces == 1 && curve != 0) continue;
+            buildGpu(c, pieces, curve);
+            for (auto plane = 0u; plane < 2u; ++plane)
+                for (auto a = 0u; a < (count - 1) * pieces; ++a)
                 {
+                    const auto where = "gpu curve " + std::to_string(curve) + " pieces " + std::to_string(pieces) + " plane " +
+                        std::to_string(plane) + " quad " + std::to_string(a);
+                    if (gr::LiberaTopologyStripSegmentEmpty(gr::Points[a * 3 + 3].xyz() - gr::Points[a * 3].xyz())) continue;
+                    gr::float3 sideAt[2];
                     for (auto end = 0u; end < 2u; ++end)
                     {
-                        const auto t = float(smoothing + end) / float(steps);
-                        gr::float3 derivative;
-                        const auto p0 = position(gr::LiberaTopologyStripBefore(a, 0, count - 1, false));
-                        const auto p3 = position(gr::LiberaTopologyStripAfter(b, 0, count - 1, false));
-                        const auto host = gr::LiberaTopologyStripCurve(p0, position(a), position(b), p3, t, derivative);
-                        const auto width = gr::lerp(points[a].width, points[b].width, t);
-                        const auto tangent = gr::LiberaTopologyStripSafeNormal(derivative, gr::float3(1.0f, 0.0f, 0.0f));
-                        const auto reference = c.facing == 1 ? gr::float3(float(c.camera.x), float(c.camera.y), float(c.camera.z)) - host
-                            : c.facing == 2 ? gr::float3(float(c.camera.x), float(c.camera.y), float(c.camera.z))
-                                            : gr::float3(float(c.up.x), float(c.up.y), float(c.up.z));
-                        const auto spare = gr::LiberaTopologyStripParallel(tangent, reference)
-                            ? gr::LiberaTopologyStripSpare(spareBits(a), spareBits(b), t) : gr::float3(0, 0, 0);
-                        auto side = gr::LiberaTopologyStripSide(tangent, reference, spare, plane);
-                        if (t > 0 && t < 1)
-                            side = gr::LiberaTopologyStripHold(side, tangent, reference,
-                                gr::LiberaTopologyStripGuide(p0, position(a), position(b), p3, t), plane);
-                        sideAt[end] = side;
-                        const auto half = 0.5f * width;
-                        const auto left = v3(host - side * half);
-                        const auto right = v3(host + side * half);
-                        const auto where = "gpu steps " + std::to_string(steps) + " plane " + std::to_string(plane) +
-                            " segment " + std::to_string(a) + " t " + std::to_string(t);
+                        const auto v = gr::corner(a, end, plane, curvePieces(pieces, curve), c.facing, f3(c.camera), f3(c.up));
+                        sideAt[end] = v.side;
+                        const auto left = v3(v.position - v.side * (0.5f * v.width)), right = v3(v.position + v.side * (0.5f * v.width));
                         if (!finite(left) || !finite(right))
                         {
                             fail(c, where.c_str(), "corner not finite");
                             continue;
                         }
-                        const auto coordinate = std::max({std::abs(double(host.x)), std::abs(double(host.y)), std::abs(double(host.z))});
-                        if (!(width >= 0.0f) || !widthMatches(len(right - left), width, coordinate))
-                            fail(c, where.c_str(), "width " + std::to_string(len(right - left)) + " for " + std::to_string(width));
-                        if (len(v3(derivative)) > 0 && std::abs(dot(v3(side), v3(tangent))) > 1e-3)
+                        const auto coordinate = std::max({std::abs(double(v.position.x)), std::abs(double(v.position.y)), std::abs(double(v.position.z))});
+                        if (!(v.width >= 0.0f) || !widthMatches(len(right - left), v.width, coordinate))
+                            fail(c, where.c_str(), "width " + std::to_string(len(right - left)) + " for " + std::to_string(v.width));
+                        if (std::abs(dot(v3(v.side), v3(v.tangent))) > 1e-3)
                             fail(c, where.c_str(), "side not perpendicular to the strip");
-                        // At a built point (no smoothing), the GPU strip takes the CPU strip's side, up to its sign.
-                        if (steps == 1 && plane == 0 && !cpuSides.empty() && width > 1e-6f)
+                        // At a built point the GPU strip takes the CPU strip's side, up to its sign.
+                        const auto k = a + end;
+                        if (pieces == 1 && plane == 0 && order.size() == points.size() && k < cpuSides.size() && v.width > 1e-6f &&
+                            std::abs(std::abs(dot(cpuSides[k], v3(v.side))) - 1.0) > 1e-3)
                         {
-                            const auto order = distinctOrder(points);
-                            if (order.size() == points.size())
-                            {
-                                const auto k = end == 0 ? a : b;
-                                if (k < cpuSides.size() && std::abs(std::abs(dot(cpuSides[k], v3(side))) - 1.0) > 1e-3)
-                                {
-                                    ++notes;
-                                    std::fprintf(stderr, "NOTE %s [%s]: GPU side differs from the CPU side (dot %.4f)\n",
-                                        c.name.c_str(), where.c_str(), dot(cpuSides[k], v3(side)));
-                                }
-                            }
+                            ++notes;
+                            std::fprintf(stderr, "NOTE %s [%s]: GPU side differs from the CPU side (dot %.4f)\n",
+                                c.name.c_str(), where.c_str(), dot(cpuSides[k], v3(v.side)));
                         }
                     }
-                    if (dot(v3(sideAt[0]), v3(sideAt[1])) < 0)
-                        fail(c, ("gpu steps " + std::to_string(steps) + " plane " + std::to_string(plane) + " segment " +
-                                    std::to_string(a)).c_str(), "bow-tie: the side turns more than 90 degrees within one quad");
+                    // At the tip of a fold of nearly 180 degrees the strip runs square to both its links: 90 degrees, up to rounding.
+                    if (const auto turn = dot(v3(sideAt[0]), v3(sideAt[1])); turn < -0.01)
+                        fail(c, where.c_str(), "bow-tie: the side turns more than 90 degrees within one quad (" + std::to_string(turn) + ")");
                 }
-            }
         }
-    }
 }
-#endif
 
-#if defined(LIBERAFX_RIBBON_GPU_STRIP)
 // #408: two neighbouring quads share an edge: the end of one and the start of the next place the same two corners, bit by
 // bit (either way round: at a fold back left and right change places), also far from the origin. Otherwise single pixels
 // between them are left out or drawn twice.
@@ -281,49 +261,32 @@ void checkJoints(const Case& c, V3 offset)
 {
     const auto count = uint32_t(c.points.size());
     if (count < 3 || distinctOrder(c.points).size() != count) return;
-    auto position = [&](uint32_t i) { return gr::float3(float(c.points[i].x + offset.x), float(c.points[i].y + offset.y),
-        float(c.points[i].z + offset.z)); };
-    for (auto i = 1u; i < count; ++i)
-        if (gr::LiberaTopologyStripSegmentEmpty(position(i - 1), position(i))) return; // the offset rounds them together
-    gr::Points.assign(count * 3, gr::float4());
-    for (auto i = 0u; i < count; ++i) gr::Points[i * 3] = gr::float4(position(i), c.points[i].width);
-    gr::LiberaRibbonStoreSpares(0, count - 1, false);
-    auto bits = [&](uint32_t i) { return gr::asuint(gr::Points[i * 3 + 2].y); };
-    struct Edge { gr::float3 left, right; };
-    auto edge = [&](uint32_t a, uint32_t smoothing, uint32_t end, uint32_t steps, uint32_t plane)
-    {
-        const auto t = gr::LiberaTopologyStripPlace(smoothing, end, steps);
-        gr::float3 derivative;
-        const auto p0 = position(gr::LiberaTopologyStripBefore(a, 0, count - 1, false));
-        const auto p3 = position(gr::LiberaTopologyStripAfter(a + 1, 0, count - 1, false));
-        const auto host = gr::LiberaTopologyStripCurve(p0, position(a), position(a + 1), p3, t, derivative);
-        const auto tangent = gr::LiberaTopologyStripSafeNormal(derivative, gr::float3(1.0f, 0.0f, 0.0f));
-        const auto camera = gr::float3(float(c.camera.x + offset.x), float(c.camera.y + offset.y), float(c.camera.z + offset.z));
-        const auto reference = c.facing == 1 ? camera - host
-            : c.facing == 2 ? gr::float3(float(c.camera.x), float(c.camera.y), float(c.camera.z))
-                            : gr::float3(float(c.up.x), float(c.up.y), float(c.up.z));
-        const auto spare = gr::LiberaTopologyStripParallel(tangent, reference)
-            ? gr::LiberaTopologyStripSpare(bits(a), bits(a + 1), t) : gr::float3(0, 0, 0);
-        auto side = gr::LiberaTopologyStripSide(tangent, reference, spare, plane);
-        if (t > 0 && t < 1)
-            side = gr::LiberaTopologyStripHold(side, tangent, reference,
-                gr::LiberaTopologyStripGuide(p0, position(a), position(a + 1), p3, t), plane);
-        const auto half = 0.5f * gr::LiberaTopologyStripBetween(c.points[a].width, c.points[a + 1].width, t);
-        return Edge{host + side * -half, host + side * half};
-    };
     auto same = [](const gr::float3& a, const gr::float3& b) { return a.x == b.x && a.y == b.y && a.z == b.z; };
-    for (auto steps = 1u; steps <= 4u; ++steps)
-        for (auto plane = 0u; plane < 2u; ++plane)
-            for (auto quad = 1u; quad < (count - 1) * steps; ++quad)
-            {
-                const auto before = edge((quad - 1) / steps, (quad - 1) % steps, 1, steps, plane);
-                const auto after = edge(quad / steps, quad % steps, 0, steps, plane);
-                if ((same(before.left, after.left) && same(before.right, after.right)) ||
-                    (same(before.left, after.right) && same(before.right, after.left))) continue;
-                fail(c, ("gpu joint, steps " + std::to_string(steps) + " plane " + std::to_string(plane) + " quad " +
-                            std::to_string(quad) + " offset " + std::to_string(offset.x)).c_str(),
-                    "the two quads do not share their edge");
-            }
+    for (const auto curve : curves)
+        for (auto pieces = 1u; pieces <= 4u; ++pieces)
+        {
+            if (pieces == 1 && curve != 0) continue;
+            buildGpu(c, pieces, curve, offset);
+            const auto camera = c.facing == 1 ? f3(c.camera + offset) : f3(c.camera);
+            auto empty = [&](uint32_t a) { return gr::LiberaTopologyStripSegmentEmpty(gr::Points[a * 3 + 3].xyz() - gr::Points[a * 3].xyz()); };
+            for (auto plane = 0u; plane < 2u; ++plane)
+                for (auto quad = 1u; quad < (count - 1) * pieces; ++quad)
+                {
+                    if (empty(quad - 1) || empty(quad)) continue; // rounded together far away: not drawn
+                    struct Edge { gr::float3 left, right; };
+                    auto edge = [&](uint32_t a, uint32_t end)
+                    {
+                        const auto v = gr::corner(a, end, plane, curvePieces(pieces, curve), c.facing, camera, f3(c.up));
+                        return Edge{v.position - v.side * (0.5f * v.width), v.position + v.side * (0.5f * v.width)};
+                    };
+                    const auto before = edge(quad - 1, 1), after = edge(quad, 0);
+                    if ((same(before.left, after.left) && same(before.right, after.right)) ||
+                        (same(before.left, after.right) && same(before.right, after.left))) continue;
+                    fail(c, ("gpu joint, curve " + std::to_string(curve) + " pieces " + std::to_string(pieces) + " plane " +
+                                std::to_string(plane) + " quad " + std::to_string(quad) + " offset " + std::to_string(offset.x)).c_str(),
+                        "the two quads do not share their edge");
+                }
+        }
 }
 
 // A ring's seam (its last point, the first again) holds the first point's spare direction, and a point with a Render
@@ -336,7 +299,7 @@ void checkRing()
     for (auto i = 0u; i < 6; ++i) gr::Points[i * 3] = gr::float4(float(ring[i].x), float(ring[i].y), float(ring[i].z), 1);
     const auto normal = gr::asfloat(gr::LiberaTopologyStripPackNormal(gr::float3(0, 0, 1)));
     gr::Points[2 * 3 + 2].y = normal;
-    gr::LiberaRibbonStoreSpares(0, 5, true);
+    gr::LiberaRibbonStoreSpares(0, 5, true, 1);
     for (auto i = 0u; i < 6; ++i)
         if (i != 2 && len(v3(gr::LiberaTopologyStripUnpackSpare(gr::asuint(gr::Points[i * 3 + 2].y)))) < 0.99)
             fail(c, ("gpu point " + std::to_string(i)).c_str(), "no spare side direction");

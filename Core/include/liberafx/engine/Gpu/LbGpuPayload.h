@@ -186,11 +186,15 @@ struct CustomTopology final {
 // A Ribbon renderer of the program's particles, built on the GPU.
 // #181: at most 65,536 quads (393,216 vertices) of a GPU ribbon drawn as a surface with a material.
 inline constexpr std::uint32_t kLbRibbonSurfaceMaxVertices = 6u * 65536u;
+// #409: the most points Interpolate makes for one GPU ribbon (about 55 MB), before a Loop's seams.
+inline constexpr std::uint32_t kLbMaxInterpolatedPoints = 1024u * 1024u;
 
 struct TopologyDraw final {
     Id nodeId{};
     TopologyRule rule = TopologyRule::Chain;
-    std::uint32_t trailPoints = 0, subdivisions = 1;
+    std::uint32_t trailPoints = 0;
+    // #409 Interpolate: the pieces of every link (1: no added points) and the curve they lie on (LIBERA_RIBBON_CURVE_*).
+    std::uint32_t subdivisions = 1, curve = 0;
     float radius = 0, maxDistance = 0, blendWeight = 0, filterLength = 0;
     std::uint32_t maxNeighbors = 0, metric = 0, falloff = 0, aggregate = 0, passes = 0;
     bool includeSelf = false;
@@ -228,11 +232,11 @@ struct TopologyDraw final {
     std::vector<draw::Input> inputs;
     auto surface() const noexcept -> bool { return material != "builtin:default-ribbon"; }
 
-    // #181: the triangles of a ribbon drawn as a surface (GpuTopologySurface): six vertices per quad (segment, plane,
-    // smoothing step) up to kLbRibbonSurfaceMaxVertices; quads past it are not drawn.
+    // #181: the triangles of a ribbon drawn as a surface (GpuTopologySurface): six vertices per quad (segment, plane)
+    // up to kLbRibbonSurfaceMaxVertices; quads past it are not drawn.
     auto surfaceVertices(std::uint32_t capacity) const noexcept -> std::uint32_t
     {
-        const auto quads = std::uint64_t{pointCapacity(capacity)} * (crossRibbon ? 2u : 1u) * (subdivisions < 1u ? 1u : subdivisions);
+        const auto quads = std::uint64_t{pointCapacity(capacity)} * (crossRibbon ? 2u : 1u);
         return static_cast<std::uint32_t>(quads * 6u < kLbRibbonSurfaceMaxVertices ? quads * 6u : kLbRibbonSurfaceMaxVertices);
     }
     std::optional<CustomTopology> custom;     // rule Custom
@@ -241,10 +245,10 @@ struct TopologyDraw final {
     draw::Target target;
     std::optional<draw::Bounds> bounds;
 
-    // Worst-case built points (the engines' point and segment buffers): a trail's history plus its head, two per radial
+    // Worst-case points Build makes (the engines' point and segment buffers): a trail's history plus its head, two per radial
     // line, path link or custom link, two per neighbour pair, one per chain point; at least 2. A Loop (#186) adds a
     // seam point per ring, and a ring has at least three points.
-    auto pointCapacity(std::uint32_t capacity) const noexcept -> std::uint32_t
+    auto builtCapacity(std::uint32_t capacity) const noexcept -> std::uint32_t
     {
         const auto kind = static_cast<std::uint32_t>(rule);
         auto points = capacity * (kind == 1 ? trailPoints + 1u : kind == 2 || kind == 4 || kind == 7 ? 2u :
@@ -252,6 +256,10 @@ struct TopologyDraw final {
         if (loop) points += points / 3u + 1u;
         return points < 2u ? 2u : points;
     }
+    // Worst-case points that are drawn and published: with Interpolate (#409) GpuTopologyInterpolate's.
+    auto pointCapacity(std::uint32_t capacity) const noexcept -> std::uint32_t { return builtCapacity(capacity) * subdivisions; }
+    // The CurvePieces constant of the draw and of the Render Graph: only Catmull-Rom swings (GpuTopologyStrip.lsl).
+    auto curvePieces() const noexcept -> std::uint32_t { return curve == 0 ? subdivisions : 1u; }
     // The GpuTopology Planes constant of the Build and Args kernels: the planes, with bit 8 the Loop (#186).
     auto buildPlanes() const noexcept -> std::uint32_t
     {

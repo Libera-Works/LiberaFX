@@ -314,7 +314,9 @@ struct FLiberaGpuTopologyDraw
     UPROPERTY() float MaxLength = 0; // #149 Trail Max Length (the kernels' Center.w)
     // Without a material: 0 follows the camera's exposure, 1 looks the same at every exposure (LiberaCompensatedLight).
     UPROPERTY() float ExposureCompensation = 0;
+    // #409 Interpolate: the pieces of every link (1: no added points) and their curve (0 Catmull-Rom, 1 B-spline, 2 linear).
     UPROPERTY() uint32 Subdivisions = 1;
+    UPROPERTY() uint32 Curve = 0;
     UPROPERTY() FVector3f Center = FVector3f::ZeroVector;
     UPROPERTY() float Width = 1;
     UPROPERTY() FLinearColor Tint = FLinearColor::White;
@@ -375,12 +377,16 @@ struct FLiberaGpuTopologyDraw
     bool Custom() const { return Rule == 7; }
     // Worst-case built points: a trail's history plus its head, two per radial line or path link,
     // two per neighbour pair (at most capacity x neighbours), one per chain point; a Loop (#186) adds a seam point per
-    // ring (liberafx::gpu::TopologyDraw::pointCapacity).
-    uint32 PointCapacity(int32 capacity) const
+    // ring (liberafx::gpu::TopologyDraw::builtCapacity).
+    uint32 BuiltCapacity(int32 capacity) const
     {
         const uint32 points = uint32(capacity) * (Rule == 1 ? TrailPoints + 1 : Rule == 2 || Rule == 4 || Rule == 7 ? 2u : Rule == 3 || Rule == 5 ? 2u * MaxNeighbors : 1u);
-        return bLoop ? points + points / 3u + 1u : points;
+        return FMath::Max(bLoop ? points + points / 3u + 1u : points, 2u);
     }
+    // Worst-case drawn and published points: with Interpolate Subdivisions times as many.
+    uint32 PointCapacity(int32 capacity) const { return BuiltCapacity(capacity) * Subdivisions; }
+    // The CurvePieces constant of the draw and of the Render Graph: only Catmull-Rom swings (TopologyDraw::curvePieces).
+    uint32 CurvePieces() const { return Curve == 0 ? Subdivisions : 1u; }
     // The shader's Rule constant: rule, metric, falloff, aggregate, include self, passes and this relax pass (GpuTopology.lsl).
     uint32 PackedRule(uint32 pass) const
     {

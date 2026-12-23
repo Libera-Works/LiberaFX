@@ -555,6 +555,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology(
     std::memcpy(full.nodeId, draw->nodeId.data(), 16);
     full.trailPoints = draw->trailPoints;
     full.subdivisions = draw->subdivisions;
+    full.curve = draw->curve;
     full.maxNeighbors = draw->maxNeighbors;
     full.metric = draw->metric;
     full.falloff = draw->falloff;

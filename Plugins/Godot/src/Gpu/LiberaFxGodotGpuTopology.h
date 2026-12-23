@@ -50,7 +50,8 @@ struct GpuTopologyDraw {
     float radius = 0, maxDistance = 0, blendWeight = 0, filterLength = 0;
     std::uint32_t maxNeighbors = 0, metric = 0, falloff = 0, aggregate = 0, passes = 0;
     bool includeSelf = false;
-    std::uint32_t subdivisions = 1;
+    // #409 Interpolate: the pieces of every link (1: no added points) and their curve (0 Catmull-Rom, 1 B-spline, 2 linear).
+    std::uint32_t subdivisions = 1, curve = 0;
     float maxAge = 0, maxSegment = 0, tailWidth = 0, tailAlpha = 0, minDistance = 0;
     float width = 1, sizeScale = 1;
     float maxLength = 0; // #149 Trail Max Length (the kernels' Center.w)
@@ -108,15 +109,19 @@ struct GpuTopologyDraw {
     // The Build / Args Planes constant: bit 8 the Loop (#186), bits 9-10 the value rows (#341, GpuTopology.lsl).
     auto buildPlanes() const -> std::uint32_t { return planes() | (loop ? 256u : 0u) | valueRows << 9u; }
     auto neighbours() const -> bool { return rule >= 3 && rule <= 5; }
-    // Worst-case built points: a trail's history plus its head, two per radial line or path link,
+    // The CurvePieces constant of the draw and of the Render Graph: only Catmull-Rom swings (gpu::TopologyDraw::curvePieces).
+    auto curvePieces() const -> std::uint32_t { return curve == 0 ? subdivisions : 1u; }
+    // Worst-case points the build makes: a trail's history plus its head, two per radial line or path link,
     // two per neighbour pair (at most capacity x neighbours), one per chain point.
-    auto pointCapacity(std::uint32_t capacity) const -> std::uint32_t
+    auto builtCapacity(std::uint32_t capacity) const -> std::uint32_t
     {
         auto points = capacity * (rule == 1 ? trailPoints + 1u : rule == 2 || rule == 4 || rule == 7 ? 2u :
             rule == 3 || rule == 5 ? 2u * maxNeighbors : 1u);
-        if (loop) points += points / 3u + 1u; // #186: a seam point per ring (liberafx::gpu::TopologyDraw::pointCapacity)
+        if (loop) points += points / 3u + 1u; // #186: a seam point per ring (liberafx::gpu::TopologyDraw::builtCapacity)
         return points < 2u ? 2u : points;
     }
+    // Worst-case drawn and published points: with Interpolate subdivisions times as many.
+    auto pointCapacity(std::uint32_t capacity) const -> std::uint32_t { return builtCapacity(capacity) * subdivisions; }
     // The shader's Rule constant: rule, metric, falloff, aggregate, include self, passes and this relax pass (GpuTopology.lsl).
     auto packedRule(std::uint32_t pass) const -> std::uint32_t
     {
@@ -143,7 +148,12 @@ struct GpuTopologyViewVariant {
 struct GpuTopologyResources {
     godot::RID history, meta, points, segments, counters, output;
     std::array<godot::RID, 7> uniforms{}; // Trail, Neighbors, Seed, Relax, Build, Args, Publish
-    std::uint32_t counterWords = 8;
+    // What the build writes: the set above, or with Interpolate (#409) one of its own that the drawn set is made of
+    // (LiberaFxGodotGpuTopologyInterpolate.cpp): the same layout, capacity points; starts: where each strip begins there.
+    struct Built { godot::RID points, segments, counters; std::uint32_t capacity = 0; } built;
+    godot::RID starts;
+    std::array<godot::RID, 4> interpolateUniforms{}; // Begin, Place, Fill, Sides
+    std::uint32_t counterWords = 8; // of built.counters
     godot::Ref<godot::Texture2DRD> texture;
     godot::Ref<godot::ShaderMaterial> material;
     godot::Ref<godot::MultiMesh> multiMesh;
@@ -156,6 +166,7 @@ struct GpuTopologyResources {
     godot::RID renderProgram, renderRegisters, renderOutputs;
     std::array<godot::RID, 3> renderUniforms{};
     std::uint32_t pointCapacity = 0, width = 1, texels = 0;
+    std::uint32_t curvePieces = 1; // GpuTopologyDraw::curvePieces
     // Three float4 a point, then the value rows (#341), rounded up to whole points: what the points buffer holds.
     std::uint32_t pointTriples = 0;
     auto pointBytes() const -> std::uint64_t { return std::uint64_t{48} * pointTriples; }
@@ -203,6 +214,8 @@ struct GpuTopologyPipelines {
     std::array<godot::RID, 3> customShaders{}, customPipelines{};
     // #128 ribbon Render Graphs: Measure, Evaluate and Frame (GpuTopologyRender).
     std::array<godot::RID, 3> renderShaders{}, renderPipelines{};
+    // #409 Interpolate: Begin, Place, Fill and Sides (GpuTopologyInterpolate).
+    std::array<godot::RID, 4> interpolateShaders{}, interpolatePipelines{};
     // #181 surfaces: Expand (GpuTopologySurface) and the surface publish glue.
     std::array<godot::RID, 2> surfaceShaders{}, surfacePipelines{};
 
@@ -220,6 +233,15 @@ auto updateCustom(godot::RenderingDevice& device, std::uint32_t capacity, float 
 void recordCustom(godot::RenderingDevice& device, std::int64_t list, const GpuTopologyPipelines& pipelines,
     std::uint32_t capacity, const GpuTopologyResources& topology, TopologyStage stage);
 void releaseCustom(godot::RenderingDevice& device, GpuTopologyResources& topology);
+
+// #409 Interpolate: compiles its pipelines, binds one draw's built and drawn sets, records its passes (after the build, before
+// the Render Graph; they write the draw's arguments too) and frees them (LiberaFxGodotGpuTopologyInterpolate.cpp).
+auto createInterpolatePipelines(godot::RenderingDevice& device, GpuTopologyPipelines& pipelines, godot::String& error) -> Result;
+auto setupInterpolate(godot::RenderingDevice& device, const GpuTopologyPipelines& pipelines, GpuTopologyResources& topology,
+    godot::String& error) -> Result;
+void recordInterpolate(godot::RenderingDevice& device, std::int64_t list, const GpuTopologyPipelines& pipelines,
+    const GpuTopologyDraw& draw, const GpuTopologyResources& topology);
+void releaseInterpolate(godot::RenderingDevice& device, GpuTopologyResources& topology);
 
 // The frame a ribbon Render Graph sees (#128), as the GPU sprite Render Graph's: the effect time, the quality tier
 // constant (tier + 1, 0 = not provided), the view rows in effect world (render uniforms 13-16) and the projection (23).

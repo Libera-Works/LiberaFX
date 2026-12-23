@@ -1,3 +1,4 @@
+using System.Globalization;
 using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Models.Graph;
@@ -18,6 +19,19 @@ public static partial class TopologyLayer
         if (pieces is < 2 or > MaxPieces || pieces != Math.Floor(pieces) || curve is not (0 or 1 or 2))
             throw new InvalidDataException($"The Interpolate of topology '{name}' needs 2 to {MaxPieces} pieces per link.");
         return ((int)pieces, (int)curve);
+    }
+
+    /// <summary>The most points Interpolate makes of one GPU ribbon (Core kLbMaxInterpolatedPoints).</summary>
+    public const int GpuMaxInterpolatedPoints = 1024 * 1024;
+
+    /// <summary>The GPU holds the points of the worst case: a route of GPU particles with more than it may have does not compile.</summary>
+    internal static void RequireInterpolated(ParticleRoute route, string name)
+    {
+        if (!route.Gpu || route.Subdivisions <= 1) return;
+        var points = GpuPointSetSources.TopologyPointCapacity(route, route.MaxParticles);
+        if (points > GpuMaxInterpolatedPoints)
+            throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture, $"Topology '{name}': {points / route.Subdivisions:N0} points of the GPU particles x {route.Subdivisions} pieces per link are {points:N0}, and a GPU ribbon has at most {GpuMaxInterpolatedPoints:N0}. Lower the Pieces per link, the Trail points or the Capacity.") +
+                LimitRegistry.Cite("gpu-interpolated-points"));
     }
 
     /// <summary>The most points one Interpolate makes: <paramref name="Built"/> of the rules above it times the pieces.</summary>

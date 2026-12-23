@@ -29,7 +29,7 @@ public:
         SHADER_PARAMETER(FVector4f, LiberaGpuTopologySurfaceUp)
         SHADER_PARAMETER(uint32, LiberaGpuTopologySurfaceFacing)
         SHADER_PARAMETER(uint32, LiberaGpuTopologySurfacePlanes)
-        SHADER_PARAMETER(uint32, LiberaGpuTopologySurfaceSubdivisions)
+        SHADER_PARAMETER(uint32, LiberaGpuTopologySurfaceCurvePieces)
         SHADER_PARAMETER(uint32, LiberaGpuTopologySurfaceSegmentCapacity)
         SHADER_PARAMETER(float, LiberaGpuTopologySurfaceWidthToHost)
         SHADER_PARAMETER(uint32, LiberaGpuTopologySurfaceMaxVertices)
@@ -88,7 +88,7 @@ UTexture* ULiberaGpuEffectRuntime::GetTopologyValues(int32 topology)
     if (rows == 0) return nullptr;
     if (TopologyValues.Num() <= topology) TopologyValues.SetNum(topology + 1);
     auto& texture = TopologyValues[topology];
-    const auto points = FMath::Max(State->Topologies[topology].Draw.PointCapacity(State->Capacity), 2u);
+    const auto points = State->Topologies[topology].Draw.PointCapacity(State->Capacity);
     const auto width = 256 * rows, height = int32(FMath::DivideAndRoundUp(points, 256u));
     if (texture && texture->SizeX == width && texture->SizeY == height) return texture;
     if (height > int32(GetMax2DTextureDimension())) return nullptr;
@@ -167,7 +167,7 @@ bool ULiberaGpuEffectRuntime::WriteTopologySurface(const TSharedPtr<FLiberaGpuMe
                 parameters->LiberaGpuTopologySurfaceUp = FVector4f(draw.Up.X, draw.Up.Y, draw.Up.Z, 0);
                 parameters->LiberaGpuTopologySurfaceFacing = draw.bCameraFacing && !draw.bCrossRibbon ? 1u : 0u;
                 parameters->LiberaGpuTopologySurfacePlanes = draw.Planes();
-                parameters->LiberaGpuTopologySurfaceSubdivisions = FMath::Clamp(draw.Subdivisions, 1u, 16u);
+                parameters->LiberaGpuTopologySurfaceCurvePieces = draw.CurvePieces();
                 parameters->LiberaGpuTopologySurfaceSegmentCapacity = topology.Segments->Desc.NumElements;
                 // As the strip pass: Size.x × Width is as wide as a sprite of the same particle.
                 parameters->LiberaGpuTopologySurfaceWidthToHost = draw.SizeScale * render.UnitsPerMetre;

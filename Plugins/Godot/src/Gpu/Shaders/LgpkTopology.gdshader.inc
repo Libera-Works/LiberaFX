@@ -10,7 +10,7 @@ uniform int topology_width = 1;
 uniform int topology_points = 0;
 uniform int topology_segment_capacity = 0;
 uniform int topology_planes = 1;
-uniform int topology_steps = 1;
+uniform int topology_curve_pieces = 1; // #409: a link's pieces of a Catmull-Rom Interpolate; 1: every other strip
 uniform int topology_chunk_vertices = 6;
 uniform bool topology_facing = true;
 uniform vec3 topology_up = vec3(0.0, 1.0, 0.0);
@@ -57,65 +57,62 @@ void vertex() {
 #endif
 #endif
     POSITION = vec4(2.0, 2.0, 2.0, 1.0);
-    uint steps = uint(max(topology_steps, 1));
     uint vertex_id = uint(INSTANCE_ID * topology_chunk_vertices) + uint(VERTEX.x + 0.5);
     uint segment;
     uint plane;
-    uint smoothing;
     uint end;
     uint right;
-    LiberaTopologyStripCorner(vertex_id, uint(max(topology_planes, 1)), steps, segment, plane, smoothing, end, right);
+    LiberaTopologyStripCorner(vertex_id, uint(max(topology_planes, 1)), segment, plane, end, right);
     uint built = min(floatBitsToUint(topology_texel(0).y), uint(topology_segment_capacity));
     if (segment < built) {
         uint a = topology_segment(segment);
-        vec4 strip = topology_point(a, 2u);
+        uint i = a + end; // the corner's point
+        vec4 strip = a == 0xffffffffu ? vec4(0.0) : topology_point(i, 2u); // 0xffffffff: a segment the Filter removed
         uint first = LiberaTopologyStripFirst(strip);
         uint last = floatBitsToUint(strip.w);
-        bool closed = LiberaTopologyStripClosed(strip); // #186: a ring wraps its curve over the seam
-        // 0xffffffff: a segment the Filter removed.
-        if (a != 0xffffffffu && a >= first && a < last && // and, #301, one between two points at the same place
-            !LiberaTopologyStripSegmentEmpty(topology_point(a, 0u).xyz, topology_point(a + 1u, 0u).xyz)) {
-            uint b = a + 1u;
-            float t = LiberaTopologyStripPlace(smoothing, end, steps);
-            vec3 derivative;
-            vec4 point_a = topology_point(a, 0u);
-            vec4 point_b = topology_point(b, 0u);
-            vec3 before = topology_point(LiberaTopologyStripBefore(a, first, last, closed), 0u).xyz;
-            vec3 after = topology_point(LiberaTopologyStripAfter(b, first, last, closed), 0u).xyz;
-            vec3 position = LiberaTopologyStripCurve(before, point_a.xyz, point_b.xyz, after, t, derivative);
-            float width = LiberaTopologyStripBetween(point_a.w, point_b.w, t);
-            vec4 color = mix(topology_point(a, 1u), topology_point(b, 1u), t);
-            float u = mix(strip.x, topology_point(b, 2u).x, t);
+        bool closed = LiberaTopologyStripClosed(strip); // #186: a ring wraps over the seam
+        vec3 chord = a == 0xffffffffu ? vec3(0.0) : topology_point(a + 1u, 0u).xyz - topology_point(a, 0u).xyz;
+        // and, #301, not between two points at the same place
+        if (a != 0xffffffffu && a >= first && a < last && !LiberaTopologyStripSegmentEmpty(chord)) {
+            vec4 at = topology_point(i, 0u);
+            vec4 color = topology_point(i, 1u);
+            // #128: a Render Graph Normal (GpuTopologyRender, packed in the third texel's .y) twists the strip there.
+            vec3 normal = LiberaTopologyStripUnpackNormal(floatBitsToUint(strip.y));
+            bool twisted = length(normal) > 0.000001;
+            uint curve_pieces = twisted ? 1u : uint(max(topology_curve_pieces, 1));
+            uint reach = LiberaTopologyStripReach(i, first, curve_pieces);
+            vec3 direction = LiberaTopologyStripDirection(topology_point(LiberaTopologyStripBefore(i, first, last, closed, reach), 0u).xyz,
+                at.xyz, topology_point(LiberaTopologyStripAfter(i, first, last, closed, reach), 0u).xyz, chord);
             mat4 sim_to_world = MODEL_MATRIX * topology_sim_to_host;
-            vec3 host = (sim_to_world * vec4(position, 1.0)).xyz;
-            vec3 tangent = LiberaTopologyStripSafeNormal((sim_to_world * vec4(derivative, 0.0)).xyz, vec3(1.0, 0.0, 0.0));
+            vec3 host = (sim_to_world * vec4(at.xyz, 1.0)).xyz;
+            vec3 tangent = LiberaTopologyStripSafeNormal((sim_to_world * vec4(direction, 0.0)).xyz, vec3(1.0, 0.0, 0.0));
             // #124: an orthographic camera (PROJECTION_MATRIX[3][3] = 1) faces the strip along -Forward (the camera's +z).
             vec3 reference = !topology_facing ? (sim_to_world * vec4(topology_up, 0.0)).xyz
                 : PROJECTION_MATRIX[3][3] > 0.5 ? INV_VIEW_MATRIX[2].xyz : INV_VIEW_MATRIX[3].xyz - host;
-            // #128: a Render Graph Normal (GpuTopologyRender, packed in the third texel's .y) twists the strip there.
-            vec3 normal = LiberaTopologyStripReference(LiberaTopologyStripUnpackNormal(floatBitsToUint(strip.y)),
-                LiberaTopologyStripUnpackNormal(floatBitsToUint(topology_point(b, 2u).y)), t, vec3(0.0));
-            if (length(normal) > 0.000001) reference = (sim_to_world * vec4(normal, 0.0)).xyz;
-            // #301: the strip runs along its reference: the points' spare direction gives the side.
+            if (twisted) reference = (sim_to_world * vec4(normal, 0.0)).xyz;
+            // #301: the strip runs along its reference: the point's spare direction gives the side.
             vec3 spare = vec3(0.0);
             if (LiberaTopologyStripParallel(tangent, reference))
-                spare = (sim_to_world * vec4(LiberaTopologyStripSpare(floatBitsToUint(strip.y),
-                    floatBitsToUint(topology_point(b, 2u).y), t), 0.0)).xyz;
+                spare = (sim_to_world * vec4(LiberaTopologyStripUnpackSpare(floatBitsToUint(strip.y)), 0.0)).xyz;
             vec3 side = LiberaTopologyStripSide(tangent, reference, spare, plane);
-            if (t > 0.0 && t < 1.0)
-                side = LiberaTopologyStripHold(side, tangent, reference,
-                    (sim_to_world * vec4(LiberaTopologyStripGuide(before, point_a.xyz, point_b.xyz, after, t), 0.0)).xyz, plane);
-            float half_width = 0.5 * width * topology_width_to_host;
+            if (curve_pieces > 1u) {
+                float t;
+                uvec4 link = LiberaTopologyStripLink(i, first, last, closed, curve_pieces, t);
+                vec3 guide = LiberaTopologyStripGuide(topology_point(link.x, 0u).xyz, topology_point(link.y, 0u).xyz,
+                    topology_point(link.z, 0u).xyz, topology_point(link.w, 0u).xyz, t);
+                side = LiberaTopologyStripHold(side, tangent, reference, (sim_to_world * vec4(guide, 0.0)).xyz, plane);
+            }
+            float half_width = 0.5 * at.w * topology_width_to_host;
             vec3 corner = host + side * (right != 0u ? half_width : -half_width);
             vec4 projected = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(corner, 1.0));
             if (all(lessThan(abs(projected), vec4(3.0e38))) && all(lessThan(abs(color), vec4(3.0e38)))) {
                 POSITION = projected;
                 topology_color = color;
-                topology_uv = vec2(u, float(right));
+                topology_uv = vec2(strip.x, float(right));
                 topology_valid = 1.0;
 #if defined(LIBERA_RIBBON_PROGRAM)
                 topology_row = float(a);
-                topology_place = t;
+                topology_place = float(end);
                 topology_view = (VIEW_MATRIX * vec4(corner, 1.0)).xyz;
 #if defined(LIBERA_RIBBON_ONE_SIDED)
                 vec3 front = cross(side, tangent); // as GpuTopologySurface: the side the strip's reference looks at

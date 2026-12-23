@@ -1,6 +1,7 @@
 # Interpolating the points of a line (#409)
 
-Status: design, 2026-12-23. Nothing is built yet.
+Status, 2026-12-23: stages 1 (CPU and editor) and 2 (GPU) are written. Smoothing still stands beside the node until its
+own last commit.
 
 Decided by the coordinator on 2026-12-23, by the recommendations here, while the user was away. These are not the user's
 words, and the user can change them:
@@ -12,8 +13,9 @@ words, and the user can change them:
 
 **Open, for the user only:** whether the frozen copy of GpuRibbonDust in `Tests/PastAssets` is converted (section 10). Until
 then that folder is not touched, and Smoothing leaves the rules in a last commit of its own.
- Written from the code of batch/15 at 4babe265c and from the branches of
-#408 (a043af984) and #277 (not committed yet). Nothing was run for it: costs are counted from the code, not measured.
+
+Sections 1 to 5 and 9 to 11 are the design as decided; 6 to 8 say what was built. Costs are counted from the code, not
+measured.
 
 ## 1. The answer
 
@@ -136,13 +138,13 @@ A link goes from p1 to p2, with p0 and p3 beside it; t = step / pieces.
 
 | Value | Rule |
 |---|---|
-| Position, Catmull-Rom | today's formula (uniform), so the picture stays |
+| Position, Catmull-Rom | today's formula (uniform), so the picture stays. Computed relative to p1, so a line far from the origin stays straight |
 | Position, B-spline | (p0(1-t)³ + p1(3t³-6t²+4) + p2(-3t³+3t²+3t+1) + p3 t³) / 6 |
 | Position, Linear | p1 + (p2 - p1) t |
 | t = 0 | the exact bits of p1 for Catmull-Rom and Linear |
 | Width, colour | linear in t for every curve. No overshoot, so no negative width |
 | Particle values for a material (#341) | as today: age and Custom values linear, the random value from the older particle |
-| Spare side direction (#301) | linear between the two points, made unit length again |
+| Spare side direction (#301) | Catmull-Rom: linear between the two points, made unit length again. B-spline and Linear: found again by one walk over the new strip (mixing two of them can turn the side over) |
 | U and the fade to the tail | CPU: along the new line, as today. GPU: linear between the original points, as today |
 
 - **Open ends.** Catmull-Rom repeats the end point, as today. B-spline mirrors it (p0 = 2 p1 - p2), which puts the curve
@@ -151,33 +153,37 @@ A link goes from p1 to p2, with p0 and p3 beside it; t = step / pieces.
   card has Loop on, so the join is round on the CPU as well. Topology Points have no card and keep the strip's own flag.
 - **Cuts.** Filter, Break longer than and broken links cut first; no curve reaches over a cut. On the GPU this is new: today
   its curve still looks at the point beyond a link that the Filter dropped.
-- **Two points at the same place** (#301): all added points lie on that place, on CPU and GPU. Otherwise the curve makes a
-  small loop there.
+- **Two points at the same place** (#301), Catmull-Rom only: all added points lie on that place, on CPU and GPU. Otherwise
+  the curve makes a small loop there. The B-spline makes no loop.
 - **CPU against GPU**: position, width and colour within the usual tolerance. U and the fade differ between the original
   points for curved lines, as today; for Linear they agree.
 
 ## 6. On the CPU
 
 `addStyledRun` keeps its place in the chain (cuts, then interpolation, then the fade). The interpolation moves to a file of
-its own, because `LbRibbonTopology.cpp` has 1064 lines. `LiberaRibbonTopologyDesc::subdivisions` becomes `pieces` (1: no
-node) and gets a `curve` beside it. The Topology Backend *ComputeOnly* needs nothing: it already reads the original points
+its own (`LbRibbonInterpolate.cpp`). `LiberaRibbonTopologyDesc::subdivisions` keeps its name (1: no node; now up to 64) and
+gets a `curve` beside it. The Topology Backend *ComputeOnly* needs nothing: it already reads the original points
 back and interpolates with this code.
 
 ## 7. On the GPU
 
 A shader module of its own, `gpu-topology-interpolate`, runs after Build and before the Render Graph. It reads the built
-points and writes a second set of buffers in the same layout. Everything after it reads that set and needs no change of
-layout.
+points and writes a second set of buffers in the same layout. Everything after it (Render Graph, draw, surface, Topology
+Points, the draw arguments) reads that set and needs no change of layout.
 
 | Kernel | One thread for | Does |
 |---|---|---|
+| **Begin** | all | starts the new counters and writes the draw arguments (Args does not run then) |
 | **Place** | each built point | the first point of a strip of n points reserves (n - 1) x pieces + 1 places, with one atomic add, and notes where they start |
-| **Points** | each built point and each segment | writes its pieces; a segment the Filter dropped stays dropped |
+| **Fill** | each built point and each segment | writes its pieces; a segment the Filter dropped stays dropped |
+| **Sides** | each strip | the spare side directions of the new strip |
 
 - The strips lie close together. Topology Points publish every built point, so gaps would become points at a wrong place.
 - Points added to a dropped link lie on its first point. Nothing draws them; only a *Vertex* pick can meet them.
 - Bindings: 3 buffers read, 4 written. Below what `gpu-topology` has after #277 (8).
-- Smoothing leaves Draw, Surface and Args. This is one implementation less, not one more: no curve in the vertex shader.
+- The curve left the draw, the surface and Args. This is one implementation less, not one more. What the draw still has is
+  the constant `CurvePieces`: how many places away the points of the rule lie, for the side beside a turn (section 8).
+- Built sets and drawn sets are the same buffers without the node.
 
 **A line without the node gets lighter, not heavier:** no kernel, no buffer, and a shorter vertex shader.
 
@@ -196,11 +202,11 @@ Godot copies the built points into an image for its materials, so there the adde
 
 ### Time
 
-- Place and Points: linear in the points made.
+- Place, Fill and Sides: linear in the points made.
 - The Render Graph runs once for each new point. That is the purpose.
-- **One thing must be repaired first.** `GpuTopologyRender`'s Evaluate walks the whole strip *for every point* to find its
+- **One thing was repaired first.** `GpuTopologyRender`'s Evaluate walked the whole strip *for every point* to find its
   Age and Life. 1,024 strips of 65 points are 4.3 million steps; with 4 pieces they would be 69 million, with 16 pieces
-  1.1 billion. One walk per strip that writes both values down makes it linear. It helps today's trails too.
+  1.1 billion. The kernel Measure walks each strip once and writes both values down. It helps today's trails too.
 - The walks along one strip (sides, Render Graph frame) stay on one thread and grow with the pieces.
 
 ### Limits
@@ -227,11 +233,15 @@ Godot copies the built points into an image for its materials, so there the adde
 - #409 deletes parts of the strip shader that #408 changes, and adds a pass where #277 orders the passes. Started earlier,
   it would be written twice.
 
-**The open risk.** A Catmull-Rom curve next to a sharp turn swings back a little. Where the strip runs along its facing
-direction, its side can turn over there. Today the draw holds the side with the direction of the original link
-(`LiberaTopologyStripHold`, #301). After Interpolate the draw no longer knows that link. The plan: the added point carries
-that direction, packed in the lane that holds the spare direction now. `RibbonDegenerateTests` with 1 to 4 pieces decides
-whether it is enough; this is the first thing to try in stage 2.
+**The risk, and how it was solved.** A Catmull-Rom curve next to a sharp turn swings back a little. Where the strip runs along its facing
+direction, its side can turn over there. The draw holds the side with the direction of the original link
+(`LiberaTopologyStripHold`, #301). Nothing has to be packed for it: the points of the rule are in the new set too, every
+`pieces` places, so the draw reads the link there (`LiberaTopologyStripLink`). A point of the rule beside a turn takes its
+direction from its neighbours in the rule (`LiberaTopologyStripReach`). The B-spline and Linear do not swing and need
+neither. `RibbonDegenerateTests` runs all three curves with 1, 2, 3, 4 and 16 pieces; it fails without either rule.
+
+Found on the way: a strip that folds straight back over two links of unequal length took its direction from rounding. The
+draw now sees such a fold and takes the link's own direction. This also changes lines without the node, for the better.
 
 ## 9. Stages
 

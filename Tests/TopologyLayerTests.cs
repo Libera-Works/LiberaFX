@@ -360,6 +360,14 @@ public static partial class TopologyLayerTests
             var made = TopologyLayer.Interpolations(system, new GraphSnapshot([rule, added], [new(rule.Id, added.Id, TopologyLayer.DrawPort)])).Single();
             Require(made.NodeId == added.Id && made.Points == 1024 * 65 * 4 && made.GpuBytes == (gpu ? 1024L * 65 * 4 * 52 : 0), "The card's number of points.");
         }
+        // The GPU: every curve and up to 64 pieces, as long as the points of the worst case fit.
+        var chain = Node(TopologyLayer.ChainKind);
+        var drawn = GpuTopologyDraws(Below(GpuParticles(chain, 1024), chain, Interpolate(64, 1)), out _)[0];
+        Require(drawn.GetProperty("subdivisions").GetInt32() == 64 && drawn.GetProperty("curve").GetInt32() == 1, "A GPU B-spline of 64 pieces.");
+        Require(!GpuTopologyDraws(Below(GpuParticles(chain, 1024), chain, Interpolate(4)), out _)[0].TryGetProperty("curve", out _), "Catmull-Rom is not written.");
+        var longTrail = Node(TopologyLayer.TrailKind, new NodeParameterSnapshot("points", "int", JsonSerializer.SerializeToElement(63)));
+        GpuTopologyDraws(Below(GpuParticles(longTrail, 1024), longTrail, Interpolate(16)), out _); // 1024 x 64 x 16: just as many as may be
+        Reject(() => GpuTopologyDraws(Below(GpuParticles(longTrail, 1024), longTrail, Interpolate(17)), out _), "at most 1,048,576");
     }
 
     // CPU particles drawn as Spatial (A) merged with a Chain (B), then filtered; `broken(false)` leaves B unconnected.
@@ -633,7 +641,9 @@ public static partial class TopologyLayerTests
                      ("gpu-custom-nearest", GpuParticles(Custom(NearestRule(1000, "older")))),
                      // #186: a small Chain whose GPU Ribbon Renderer has Loop on (every strip of 3+ points closes).
                      ("gpu-chain-loop", Looped(GpuParticles(chain, 32))),
-                     ("gpu-chain-placed", PlacedTopology(GpuParticles(chain))) })
+                     ("gpu-chain-placed", PlacedTopology(GpuParticles(chain))),
+                     // #409: seven points between two particles of a Chain, on the straight line between them.
+                     ("gpu-interpolated", Below(GpuParticles(chain, 32), chain, Interpolate(8, 2))) })
         {
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph))));
             // Unity binds GPU programs by node id (W8-4).

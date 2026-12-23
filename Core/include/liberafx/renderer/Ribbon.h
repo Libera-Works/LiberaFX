@@ -338,8 +338,9 @@ typedef struct LiberaTopologyComputeParticle {
 
 /* gpu-topology's constants, in the shader's order (128 bytes, Godot's push constant block). */
 typedef struct LiberaTopologyComputeConstants {
-    uint32_t capacity, rule, trailPoints, pointCapacity, segmentCapacity, subdivisions, planes, uvMode, reset;
+    uint32_t capacity, rule, trailPoints, pointCapacity, segmentCapacity, planes, uvMode, reset;
     float time, maxAge, minDistance, maxSegment, tailWidth, tailAlpha, widthScale;
+    uint32_t reserved; /* the vectors start at a multiple of 16 bytes */
     float uv[4], tint[4], center[4], neighbors[4];
 } LiberaTopologyComputeConstants;
 

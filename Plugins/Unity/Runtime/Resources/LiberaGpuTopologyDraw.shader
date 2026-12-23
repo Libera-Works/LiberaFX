@@ -22,10 +22,9 @@ Shader "Hidden/LiberaFx/GpuTopologyDraw"
             #pragma fragment TopologyPS
 // Draws the points and segments GpuTopology built (#82 W6-2), like Ribbon Draw:
 // the strip faces the camera (or a fixed up), u runs along it, v across (0 left,
-// 1 right), a cross ribbon adds a second plane, and smoothing evaluates
-// Catmull-Rom between the points. A point's Render Graph Normal (#128, packed in its
+// 1 right), and a cross ribbon adds a second plane. A point's Render Graph Normal (#128, packed in its
 // third vector's .y by GpuTopologyRender) replaces the facing reference there.
-// One quad per segment, plane and smoothing step;
+// One quad per segment and plane;
 // the vertex count comes from the indirect arguments. Portable Libera shader
 // source: see docs/design/shader-sdk.md. The strip math is GpuTopologyStrip's.
 StructuredBuffer<float4> _Points;
@@ -40,7 +39,7 @@ float4 _Camera;
 float4 _Up;
 uint _Facing;
 uint _Planes;
-uint _Subdivisions;
+uint _CurvePieces;
 uint _SegmentCapacity;
 float _WidthToHost;
 float _TargetLight;
@@ -54,23 +53,23 @@ struct TopologyVaryings
 #ifndef LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 #define LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 // The strip geometry of a GPU topology draw (#82 W6-2 / W8-4), shared by every engine's draw:
-// which quad corner a vertex is, the Catmull-Rom curve between built points and the direction
-// across the strip. The functions read nothing: the including shader loads the points (from
+// which quad corner a vertex is, the strip's direction at a built point and the direction
+// across the strip. A quad runs between two stored points, and a corner depends on its point alone, so two neighbouring
+// quads share their edge bit by bit (#408). The functions read nothing: the including shader loads the points (from
 // buffers or a texture) and supplies its own camera and matrices.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
-// Vertex vertexId of the draw: one quad (six vertices) per segment, plane and smoothing step.
+// Vertex vertexId of the draw: one quad (six vertices) per segment and plane.
 // end is 0 at the segment's first point and 1 at the next; right is 0 left and 1 right.
 // Corners as the CPU ribbon's indices: A-left, A-right, B-left, B-left, A-right, B-right.
-void LiberaTopologyStripCorner(uint vertexId, uint planes, uint steps, out uint segment, out uint plane, out uint smoothing, out uint end, out uint right)
+void LiberaTopologyStripCorner(uint vertexId, uint planes, out uint segment, out uint plane, out uint end, out uint right)
 {
     uint quad = vertexId / 6u;
     uint corner = vertexId % 6u;
     end = (corner == 2u || corner == 3u || corner == 5u) ? 1u : 0u;
     right = (corner == 1u || corner == 4u || corner == 5u) ? 1u : 0u;
     plane = quad % planes;
-    smoothing = (quad / planes) % steps;
-    segment = quad / (planes * steps);
+    segment = quad / planes;
 }
 
 // #186: a built point's third vector is (u, packed Normal, first, last) of its strip; the first point's index carries
@@ -86,26 +85,27 @@ bool LiberaTopologyStripClosed(float4 strip)
     return (asuint(strip.z) & 2147483648u) != 0u;
 }
 
-// The Catmull-Rom neighbours of the segment a -> a + 1 of the strip [first, last]: repeated at the ends of an open
-// strip; a ring wraps over its seam (the point before the first is the one before the seam, and the other way round).
-uint LiberaTopologyStripBefore(uint a, uint first, uint last, bool closed)
+// The neighbours of a point of the strip [first, last], reach points away (1, or the pieces of a link between two built
+// points, #409): repeated at the ends of an open strip; a ring wraps over its seam (the point before the first is the one
+// before the seam, and the other way round).
+uint LiberaTopologyStripBefore(uint a, uint first, uint last, bool closed, uint reach)
 {
-    if (a > first) return a - 1u;
-    return closed && last > first + 1u ? last - 1u : a;
+    if (a > first) return a - reach;
+    return closed && last > first + reach ? last - reach : a;
 }
 
-uint LiberaTopologyStripAfter(uint b, uint first, uint last, bool closed)
+uint LiberaTopologyStripAfter(uint b, uint first, uint last, bool closed, uint reach)
 {
-    if (b < last) return b + 1u;
-    return closed && last > first + 1u ? first + 1u : b;
+    if (b < last) return b + reach;
+    return closed && last > first + reach ? first + reach : b;
 }
 
 // #301: a segment between two points at the same place (closer than the CPU strip's 1e-6, which collapses such points)
 // draws nothing: its curve has no length of its own, so its direction (and the side across it) only follows rounding
 // and turns over within the quad (a bow-tie). The strip runs on through the neighbouring segments as the CPU strip's.
-bool LiberaTopologyStripSegmentEmpty(float3 a, float3 b)
+bool LiberaTopologyStripSegmentEmpty(float3 chord)
 {
-    return length(b - a) <= 0.000001;
+    return length(chord) <= 0.000001;
 }
 
 float3 LiberaTopologyStripSafeNormal(float3 v, float3 fallback)
@@ -114,42 +114,22 @@ float3 LiberaTopologyStripSafeNormal(float3 v, float3 fallback)
     return magnitude > 0.000000000001 ? v / magnitude : fallback;
 }
 
-// The place along a segment of a quad's corners: exactly 0 and 1 at the segment's points (a division may round).
-float LiberaTopologyStripPlace(uint smoothing, uint end, uint steps)
+// The strip's direction at the point here between the points before and after it (repeated at an open strip's ends).
+// Where the strip folds back onto itself, over links of any length, it is the chord of the quad: the chords of the two quads there are opposite,
+// so both place the same edge, with left and right exchanged.
+float3 LiberaTopologyStripDirection(float3 before, float3 here, float3 after, float3 chord)
 {
-    return smoothing + end >= steps ? 1.0 : float(smoothing + end) / float(steps);
+    float3 none = float3(0.0, 0.0, 0.0);
+    float3 turn = LiberaTopologyStripSafeNormal(here - before, none) + LiberaTopologyStripSafeNormal(after - here, none);
+    if (length(turn) <= 0.00001) return chord;
+    return 0.5 * (after - before);
 }
 
-// A point's value between a segment's two points: exactly the second point's at t = 1, so two segments agree there (#408).
-float LiberaTopologyStripBetween(float a, float b, float t)
+// #409: how far the neighbours that give a point its direction are. A Catmull-Rom strip (curvePieces above 1) has at its
+// built points the direction of the curve, which the points added beside them only come near.
+uint LiberaTopologyStripReach(uint i, uint first, uint curvePieces)
 {
-    return t < 1.0 ? lerp(a, b, t) : b;
-}
-
-float3 LiberaTopologyStripBetween3(float3 a, float3 b, float t)
-{
-    if (t < 1.0) return lerp(a, b, t);
-    return b;
-}
-
-// Catmull-Rom between p1 and p2 at t (p0 and p3 the neighbours, repeated at strip ends), with its
-// derivative (the chord when the curve stalls: a fold back, where the chords of the two segments are opposite, so both
-// place the same edge).
-// #408: at its ends the curve is the point itself. The sum rounds there, and the next segment starts on the point: their
-// shared edge was two edges, and single pixels between them were left out or drawn twice.
-float3 LiberaTopologyStripCurve(float3 p0, float3 p1, float3 p2, float3 p3, float t, out float3 derivative)
-{
-    if (t <= 0.0 || t >= 1.0)
-    {
-        derivative = 0.5 * (t <= 0.0 ? p2 - p0 : p3 - p1);
-        if (length(derivative) <= 0.000000000001) derivative = p2 - p1;
-        return t <= 0.0 ? p1 : p2;
-    }
-    float t2 = t * t;
-    float t3 = t2 * t;
-    derivative = 0.5 * ((p2 - p0) + 2.0 * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t + 3.0 * (3.0 * p1 - p0 - 3.0 * p2 + p3) * t2);
-    if (length(derivative) <= 0.000000000001) derivative = p2 - p1;
-    return 0.5 * (2.0 * p1 + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3);
+    return curvePieces > 1u && (i - first) % curvePieces == 0u ? curvePieces : 1u;
 }
 
 // #301: whether the reference gives the strip no side: it is zero or parallel to the (unit) tangent, up to the
@@ -171,8 +151,21 @@ float3 LiberaTopologyStripSpareStep(float3 carried, float3 before, float3 tangen
     return length(turn) > 0.00001 ? turn / length(turn) : float3(0.0, 0.0, 0.0);
 }
 
+// #409: the link that a point i of an interpolated strip lies on: Interpolate put pieces - 1 points between two built
+// points, so the built ones are pieces apart. Gives the link's four points (the one before it, its two, the one after it)
+// and the place t along it. It depends on i alone; the strip's last point is the end of its last link.
+uint4 LiberaTopologyStripLink(uint i, uint first, uint last, bool closed, uint pieces, out float t)
+{
+    uint a = i - (i - first) % pieces;
+    if (a >= last && last >= first + pieces) a = last - pieces;
+    uint b = min(a + pieces, last);
+    t = float(i - a) / float(pieces);
+    return uint4(LiberaTopologyStripBefore(a, first, last, closed, pieces), a, b,
+        LiberaTopologyStripAfter(b, first, last, closed, pieces));
+}
+
 // #301: the strip direction at t without the curve's swing: a Catmull-Rom curve next to a turn first swings the other
-// way, which can carry it through a reference parallel to the strip and turn the side over inside the segment. Equal to
+// way, which can carry it through a reference parallel to the strip and turn the side over inside the link. Equal to
 // the curve's derivative at both ends.
 float3 LiberaTopologyStripGuide(float3 p0, float3 p1, float3 p2, float3 p3, float t)
 {
@@ -199,12 +192,13 @@ float3 LiberaTopologyStripSide(float3 tangent, float3 reference, float3 spare, u
     return side;
 }
 
-// The side inside a smoothed segment (0 < t < 1) with the sign the guide direction (host space,
-// LiberaTopologyStripGuide) gives it.
+// The side at a point of a Catmull-Rom strip (#409) with the sign the guide direction (host space,
+// LiberaTopologyStripGuide) gives it. A Render Graph may have moved the point: a strip that runs against its guide there
+// keeps its own side.
 float3 LiberaTopologyStripHold(float3 side, float3 tangent, float3 reference, float3 guide, uint plane)
 {
     float3 steady = LiberaTopologyStripSafeNormal(guide, float3(0.0, 0.0, 0.0));
-    if (LiberaTopologyStripParallel(steady, reference)) return side;
+    if (dot(steady, tangent) <= 0.0 || LiberaTopologyStripParallel(steady, reference)) return side;
     float3 across = cross(steady, reference);
     if (plane == 1u) across = cross(tangent, across);
     return dot(side, across) < 0.0 ? -side : side;
@@ -273,18 +267,10 @@ float3 LiberaTopologyStripUnpackSpare(uint bits)
     return LiberaTopologyStripUnpackDirection(bits);
 }
 
-// #301: the spare direction at a vertex between two points (topology space), from their third vectors' .y.
+// #301: the spare direction (topology space) between two built points, from their third vectors' .y.
 float3 LiberaTopologyStripSpare(uint bitsA, uint bitsB, float t)
 {
-    return LiberaTopologyStripBetween3(LiberaTopologyStripUnpackSpare(bitsA), LiberaTopologyStripUnpackSpare(bitsB), t);
-}
-
-// The reference across the strip at a vertex: the points' Render Graph Normals (unpacked, interpolated) when either
-// has one, else the draw's facing reference.
-float3 LiberaTopologyStripReference(float3 normalA, float3 normalB, float t, float3 facing)
-{
-    float3 normal = LiberaTopologyStripBetween3(normalA, normalB, t);
-    return length(normal) > 0.000001 ? normal : facing;
+    return lerp(LiberaTopologyStripUnpackSpare(bitsA), LiberaTopologyStripUnpackSpare(bitsB), t);
 }
 #endif
 
@@ -301,60 +287,58 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     o.color = float4(0.0, 0.0, 0.0, 0.0);
     o.uv = float2(0.0, 0.0);
     o.valid = 0u;
-    uint steps = max(_Subdivisions, 1u);
     uint segment;
     uint plane;
-    uint smoothing;
     uint end;
     uint right;
-    LiberaTopologyStripCorner(vertexId, max(_Planes, 1u), steps, segment, plane, smoothing, end, right);
+    LiberaTopologyStripCorner(vertexId, max(_Planes, 1u), segment, plane, end, right);
     if (segment >= min(_Counters[1u], _SegmentCapacity)) return o;
     uint a = _Segments[segment];
     if (a == 0xffffffffu) return o; // a segment the Filter dropped
-    float4 strip = _Points[a * 3u + 2u];
+    uint i = a + end; // the corner's point
+    float4 strip = _Points[i * 3u + 2u];
     uint first = LiberaTopologyStripFirst(strip);
     uint last = asuint(strip.w);
     bool closed = LiberaTopologyStripClosed(strip);
     if (a < first || a >= last) return o;
-    uint b = a + 1u;
-    if (LiberaTopologyStripSegmentEmpty(LiberaTopologyDrawPosition(a), LiberaTopologyDrawPosition(b))) return o; // #301
-    float t = LiberaTopologyStripPlace(smoothing, end, steps);
-    float3 derivative;
-    float3 p0 = LiberaTopologyDrawPosition(LiberaTopologyStripBefore(a, first, last, closed));
-    float3 p1 = LiberaTopologyDrawPosition(a);
-    float3 p2 = LiberaTopologyDrawPosition(b);
-    float3 p3 = LiberaTopologyDrawPosition(LiberaTopologyStripAfter(b, first, last, closed));
-    float3 position = LiberaTopologyStripCurve(p0, p1, p2, p3, t, derivative);
-    float4 pointA = _Points[a * 3u];
-    float4 pointB = _Points[b * 3u];
-    float width = LiberaTopologyStripBetween(pointA.w, pointB.w, t);
-    float4 color = lerp(_Points[a * 3u + 1u], _Points[b * 3u + 1u], t);
-    float u = lerp(strip.x, _Points[b * 3u + 2u].x, t);
-    float3 host = mul(_SimToHost,float4(position, 1.0)).xyz + _PreViewTranslation.xyz;
-    float3 tangent = LiberaTopologyStripSafeNormal(mul(_SimToHost,float4(derivative, 0.0)).xyz, float3(1.0, 0.0, 0.0));
+    float3 chord = LiberaTopologyDrawPosition(a + 1u) - LiberaTopologyDrawPosition(a);
+    if (LiberaTopologyStripSegmentEmpty(chord)) return o; // #301
+    float4 at = _Points[i * 3u];
+    float4 color = _Points[i * 3u + 1u];
+    // #128: a Render Graph Normal (GpuTopologyRender) twists the strip there: side = tangent x normal.
+    float3 normal = LiberaTopologyStripUnpackNormal(asuint(strip.y));
+    bool twisted = length(normal) > 0.000001;
+    uint curvePieces = twisted ? 1u : _CurvePieces; // GpuTopologyRender settled the side of a twisted point
+    uint reach = LiberaTopologyStripReach(i, first, curvePieces);
+    float3 direction = LiberaTopologyStripDirection(LiberaTopologyDrawPosition(LiberaTopologyStripBefore(i, first, last, closed, reach)),
+        at.xyz, LiberaTopologyDrawPosition(LiberaTopologyStripAfter(i, first, last, closed, reach)), chord);
+    float3 host = mul(_SimToHost,float4(at.xyz, 1.0)).xyz + _PreViewTranslation.xyz;
+    float3 tangent = LiberaTopologyStripSafeNormal(mul(_SimToHost,float4(direction, 0.0)).xyz, float3(1.0, 0.0, 0.0));
     // Camera.w 1: a camera position (perspective); 0: the direction toward the viewer, -Forward (orthographic, #124).
     float3 reference = _Facing != 0u ? _Camera.xyz - host * _Camera.w
         : mul(_SimToHost,float4(_Up.xyz, 0.0)).xyz;
-    // #128: a Render Graph Normal (GpuTopologyRender) twists the strip there: side = tangent x normal.
-    float3 normal = LiberaTopologyStripReference(LiberaTopologyStripUnpackNormal(asuint(strip.y)),
-        LiberaTopologyStripUnpackNormal(asuint(_Points[b * 3u + 2u].y)), t, float3(0.0, 0.0, 0.0));
-    if (length(normal) > 0.000001) reference = mul(_SimToHost,float4(normal, 0.0)).xyz;
-    // #301: the strip runs along its reference: the points' spare direction gives the side.
+    if (twisted) reference = mul(_SimToHost,float4(normal, 0.0)).xyz;
+    // #301: the strip runs along its reference: the point's spare direction gives the side.
     float3 spare = float3(0.0, 0.0, 0.0);
     if (LiberaTopologyStripParallel(tangent, reference))
-        spare = mul(_SimToHost,float4(LiberaTopologyStripSpare(asuint(strip.y), asuint(_Points[b * 3u + 2u].y), t), 0.0)).xyz;
+        spare = mul(_SimToHost,float4(LiberaTopologyStripUnpackSpare(asuint(strip.y)), 0.0)).xyz;
     float3 side = LiberaTopologyStripSide(tangent, reference, spare, plane);
-    if (t > 0.0 && t < 1.0)
-        side = LiberaTopologyStripHold(side, tangent, reference,
-            mul(_SimToHost,float4(LiberaTopologyStripGuide(p0, p1, p2, p3, t), 0.0)).xyz, plane);
-    float halfWidth = 0.5 * width * _WidthToHost;
+    if (curvePieces > 1u)
+    {
+        float t;
+        uint4 link = LiberaTopologyStripLink(i, first, last, closed, curvePieces, t);
+        float3 guide = LiberaTopologyStripGuide(LiberaTopologyDrawPosition(link.x), LiberaTopologyDrawPosition(link.y),
+            LiberaTopologyDrawPosition(link.z), LiberaTopologyDrawPosition(link.w), t);
+        side = LiberaTopologyStripHold(side, tangent, reference, mul(_SimToHost,float4(guide, 0.0)).xyz, plane);
+    }
+    float halfWidth = 0.5 * at.w * _WidthToHost;
     float3 corner3 = host + side * (right != 0u ? halfWidth : -halfWidth);
     float4 projected = mul(_ViewProjection,float4(corner3, 1.0));
     if (!(isfinite(projected.x) && isfinite(projected.y) && isfinite(projected.z) && isfinite(projected.w)) ||
         !(isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w))) return o;
     o.position = projected;
     o.color = float4(color.rgb * _TargetLight, color.a);
-    o.uv = float2(u, float(right));
+    o.uv = float2(strip.x, float(right));
     o.valid = 1u;
     return o;
 }

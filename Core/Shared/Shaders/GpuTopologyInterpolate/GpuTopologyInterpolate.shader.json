@@ -1,0 +1,50 @@
+{
+  // #409 (docs/design/line-interpolation.md): a Topology Graph with Interpolate. After GpuTopology's (or
+  // GpuTopologyCustom's) Build and before the Render Graph, Begin, Place, Fill and Sides turn the built points into a second
+  // set with Pieces points a link, in the same layout. Engines dispatch it only when the Draw has more than one piece.
+  "schemaVersion": 1,
+  "id": "gpu-topology-interpolate",
+  "version": 1,
+  "prefix": "LiberaGpuTopologyInterpolate",
+  "source": "GpuTopologyInterpolate.lsl",
+  "imports": [ "../GpuTopologyStrip/GpuTopologyStrip.lsl", "../GpuShared/RibbonMaterialValues.lsl", "../GpuShared/GpuRibbonSpare.lsl" ],
+  "resources": [
+    // What Build wrote: 3 float4 a point and the value rows behind them, the segments, the counters.
+    { "name": "BuiltPoints", "kind": "buffer", "type": "float4" },
+    { "name": "BuiltSegments", "kind": "buffer", "type": "uint" },
+    { "name": "BuiltCounters", "kind": "buffer", "type": "uint" },
+    // The new set (8 counters), and per built point where its strip starts (written at a strip's first point only).
+    { "name": "Points", "kind": "rwBuffer", "type": "float4" },
+    { "name": "Segments", "kind": "rwBuffer", "type": "uint" },
+    { "name": "Counters", "kind": "rwBuffer", "type": "uint" },
+    { "name": "Starts", "kind": "rwBuffer", "type": "uint" }
+  ],
+  "constants": [
+    // Points (and segments) of the built set and of the new one: BuiltCapacity x Pieces.
+    { "name": "BuiltCapacity", "type": "uint" },
+    { "name": "PointCapacity", "type": "uint" },
+    { "name": "Pieces", "type": "uint" },
+    // 0 Catmull-Rom, 1 B-spline, 2 linear.
+    { "name": "Curve", "type": "uint" },
+    // Planes of the draw (2: a cross ribbon) and value rows of a point (0 to 2).
+    { "name": "Planes", "type": "uint" },
+    { "name": "ValueRows", "type": "uint" },
+    // The Filter's length (0: none), as Build has it.
+    { "name": "FilterLength", "type": "float" }
+  ],
+  "kernels": [
+    { "name": "Begin", "threads": [1, 1, 1] },
+    { "name": "Place", "threads": [64, 1, 1] },
+    { "name": "Fill", "threads": [64, 1, 1] },
+    { "name": "Sides", "threads": [64, 1, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaGpuTopologyInterpolate.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaGpuTopologyInterpolate.compute" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuTopologyInterpolate.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuTopologyInterpolate" }
+      }
+    }
+  }
+}

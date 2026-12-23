@@ -218,9 +218,9 @@ internal static partial class ShaderSdkTests
                                 "    VERTEX=position; NORMAL=normal;\n}\n",
                             "exposure" => "\nvoid fragment()\n{\n    EMISSION=LiberaExposure(vec3(UV,0.0),0.5);\n}\n",
                             "sdk-dialect-fixture" => "\nvoid fragment()\n{\n    ALBEDO=LiberaDialectShape(vec3(UV,0.0));\n}\n",
-                            "gpu-topology-strip" => "\nvoid vertex()\n{\n    uint segment; uint plane; uint smoothing; uint end; uint right;\n" +
-                                "    LiberaTopologyStripCorner(uint(VERTEX_ID),uint(1),uint(1),segment,plane,smoothing,end,right);\n    vec3 d;\n" +
-                                "    vec3 p=LiberaTopologyStripCurve(vec3(0.0),vec3(1.0),vec3(2.0),vec3(3.0),0.5,d);\n" +
+                            "gpu-topology-strip" => "\nvoid vertex()\n{\n    uint segment; uint plane; uint end; uint right;\n" +
+                                "    LiberaTopologyStripCorner(uint(VERTEX_ID),uint(1),segment,plane,end,right);\n" +
+                                "    vec3 p=vec3(1.0); vec3 d=LiberaTopologyStripDirection(vec3(0.0),p,vec3(2.0),vec3(1.0)); float t;\n    uvec4 link=LiberaTopologyStripLink(uint(3),uint(0),uint(8),false,uint(4),t); p.x+=t+float(link.x);\n" +
                                 "    VERTEX=p+LiberaTopologyStripSide(LiberaTopologyStripSafeNormal(d,vec3(1.0,0.0,0.0)),vec3(0.0,1.0,0.0),vec3(0.0),plane)*float(right);\n}\n",
                             _ => "\nvoid fragment()\n{\n    ParticleMaterialValues p;\n    p.index=0.0; p.standard=vec4(0.0); p.color=vec4(1.0); p.custom0=vec4(0.0);\n" +
                                 "    p.custom1=vec4(0.0); p.custom2=vec4(0.0); p.custom3=vec4(0.0);\n" +

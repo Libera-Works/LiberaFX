@@ -409,11 +409,9 @@ public static partial class TopologyLayer
             // W6-2: the GPU program builds the strips from its particle buffer and draws them.
             if (route.Rule is not { } gpuRule)
                 throw new InvalidDataException($"Topology '{name}' uses the GPU particles of '{sourceName}': put a Trail, Chain or Radial (or another topology rule) between its Source and Output.");
-            // Stage 1 of #409: the GPU still puts the points in while it draws, which knows Catmull-Rom and 16 pieces.
-            if (route.Curve != 0 || route.Pieces > 16)
-                throw new InvalidDataException($"Topology '{name}': on GPU particles Interpolate has the Catmull-Rom curve and up to 16 pieces per link.");
-            rest.Add(new NodeParameterSnapshot(ParticleParameter, "string",
-                JsonSerializer.SerializeToElement(Styled(GpuParticle(producer, gpuRule, name)).Encode())));
+            var gpuRoute = Styled(GpuParticle(producer, gpuRule, name));
+            RequireInterpolated(gpuRoute, name);
+            rest.Add(new NodeParameterSnapshot(ParticleParameter, "string", JsonSerializer.SerializeToElement(gpuRoute.Encode())));
         }
         else if (IsParticleProducer(producer.Kind))
         {

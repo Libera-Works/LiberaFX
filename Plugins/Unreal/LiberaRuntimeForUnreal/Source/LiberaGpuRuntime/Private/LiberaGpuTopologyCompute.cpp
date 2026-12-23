@@ -119,7 +119,6 @@ LiberaResult FLiberaGpuTopologyCompute::Run(const LiberaTopologyComputeFrame& Fr
                 parameters->LiberaGpuTopologyTrailPoints = k.trailPoints;
                 parameters->LiberaGpuTopologyPointCapacity = k.pointCapacity;
                 parameters->LiberaGpuTopologySegmentCapacity = k.segmentCapacity;
-                parameters->LiberaGpuTopologySubdivisions = k.subdivisions;
                 parameters->LiberaGpuTopologyPlanes = k.planes;
                 parameters->LiberaGpuTopologyUvMode = k.uvMode;
                 parameters->LiberaGpuTopologyReset = k.reset;

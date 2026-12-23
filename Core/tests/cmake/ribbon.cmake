@@ -28,7 +28,8 @@ add_executable(liberafx_ribbon_degenerate_tests tests/Renderer/Ribbon/RibbonDege
 target_link_libraries(liberafx_ribbon_degenerate_tests PRIVATE liberafx_runtime)
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/Shared/Shaders/GpuTopologyStrip/GpuTopologyStrip.lsl")
     set(generated "${CMAKE_CURRENT_BINARY_DIR}/generated/ribbon-strip")
-    foreach(shader IN ITEMS GpuTopologyStrip/GpuTopologyStrip GpuShared/GpuRibbonSpare GpuShared/RibbonStripLength)
+    foreach(shader IN ITEMS GpuTopologyStrip/GpuTopologyStrip GpuShared/GpuRibbonSpare GpuShared/RibbonStripLength
+        GpuShared/RibbonMaterialValues GpuTopologyInterpolate/GpuTopologyInterpolate)
         set(source "${CMAKE_CURRENT_SOURCE_DIR}/Shared/Shaders/${shader}.lsl")
         get_filename_component(name "${shader}" NAME)
         file(READ "${source}" text)
@@ -46,5 +47,10 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/Shared/Shaders/GpuTopologyStrip/GpuTopolo
     target_link_libraries(liberafx_ribbon_strip_length_tests PRIVATE liberafx_runtime)
     target_include_directories(liberafx_ribbon_strip_length_tests PRIVATE "${generated}" "${CMAKE_CURRENT_SOURCE_DIR}/Source/Gpu")
     add_test(NAME liberafx_ribbon_strip_length_tests COMMAND liberafx_ribbon_strip_length_tests)
+    # #409: the kernels of GpuTopologyInterpolate.lsl against the CPU's points.
+    add_executable(liberafx_ribbon_interpolate_gpu_tests tests/Renderer/Ribbon/RibbonInterpolateGpuTests.cpp)
+    target_link_libraries(liberafx_ribbon_interpolate_gpu_tests PRIVATE liberafx_runtime)
+    target_include_directories(liberafx_ribbon_interpolate_gpu_tests PRIVATE "${generated}" "${CMAKE_CURRENT_SOURCE_DIR}/Source/Gpu")
+    add_test(NAME liberafx_ribbon_interpolate_gpu_tests COMMAND liberafx_ribbon_interpolate_gpu_tests)
 endif()
 add_test(NAME liberafx_ribbon_degenerate_tests COMMAND liberafx_ribbon_degenerate_tests)

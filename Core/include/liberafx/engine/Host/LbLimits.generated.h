@@ -22,7 +22,7 @@ struct CounterEntry final {
     bool engine;        // reported by the engine glue (SpawnableHost::addEngineCount)
 };
 
-inline constexpr std::uint32_t kLbLimitCount = 38;
+inline constexpr std::uint32_t kLbLimitCount = 39;
 inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"cpu-particle-capacity", LimitClass::Constraint, "CPU particle capacity", "Capacity of each CPU Particle system (set on the node)"},
     {"cpu-particle-event-queue", LimitClass::Constraint, "CPU particle event queue", "The system's event queue capacity"},
@@ -52,6 +52,7 @@ inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"render-scope-draws", LimitClass::Temporary, "Draws per render scope", "128 draws"},
     {"gpu-programs-per-scope", LimitClass::Temporary, "GPU programs per scope", "16 GPU programs"},
     {"gpu-ribbon-draws", LimitClass::Temporary, "Ribbon renderers per GPU Particle", "8 Ribbon renderers"},
+    {"gpu-interpolated-points", LimitClass::Constraint, "Interpolated points of a GPU ribbon", "1,048,576 points of one GPU ribbon after Interpolate"},
     {"post-process-screens", LimitClass::Temporary, "Post Process Screens per effect", "16 Post Process Screen nodes"},
     {"procedural-texture-size", LimitClass::Constraint, "Procedural Texture size", "8,192 pixels a side (512 MiB of graphics memory)"},
     {"pixel-program-rows", LimitClass::Constraint, "Picture program size", "65,536 rows (1 MiB), about 32,000 steps"},

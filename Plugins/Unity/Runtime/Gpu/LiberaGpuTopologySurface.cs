@@ -15,7 +15,7 @@ namespace LiberaFx.Unity
             CountersId = Shader.PropertyToID("_Counters"), DrawArgsId = Shader.PropertyToID("_DrawArgs"),
             VerticesId = Shader.PropertyToID("_Vertices"), SimToHostId = Shader.PropertyToID("_SimToHost"),
             CameraId = Shader.PropertyToID("_Camera"), UpId = Shader.PropertyToID("_Up"), FacingId = Shader.PropertyToID("_Facing"),
-            PlanesId = Shader.PropertyToID("_Planes"), SubdivisionsId = Shader.PropertyToID("_Subdivisions"),
+            PlanesId = Shader.PropertyToID("_Planes"), CurvePiecesId = Shader.PropertyToID("_CurvePieces"),
             SegmentCapacityId = Shader.PropertyToID("_SegmentCapacity"), WidthToHostId = Shader.PropertyToID("_WidthToHost"),
             MaxVerticesId = Shader.PropertyToID("_MaxVertices"), MeshVerticesId = Shader.PropertyToID("_MeshVertices"),
             MeshArgsId = Shader.PropertyToID("_MeshArgs"), FlipWindingId = Shader.PropertyToID("_FlipWinding"),
@@ -122,7 +122,7 @@ namespace LiberaFx.Unity
             expand.SetVector(UpId, new Vector4(draw.up[0], draw.up[1], draw.up[2], 0));
             expand.SetInt(FacingId, draw.cameraFacing && !draw.crossRibbon ? 1 : 0);
             expand.SetInt(PlanesId, (int)draw.Planes);
-            expand.SetInt(SubdivisionsId, Mathf.Clamp((int)draw.subdivisions, 1, 16));
+            expand.SetInt(CurvePiecesId, draw.CurvePieces);
             expand.SetInt(SegmentCapacityId, segments.count);
             // As the strip shader: Size.x x Width is as wide as a sprite of the same particle, in host units (#162).
             expand.SetFloat(WidthToHostId, draw.sizeScale * ((Vector3)effectToWorld.GetColumn(0)).magnitude);

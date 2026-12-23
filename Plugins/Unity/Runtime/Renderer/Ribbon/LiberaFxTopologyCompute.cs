@@ -98,7 +98,7 @@ namespace LiberaFx.Unity
             MetaId = Shader.PropertyToID("_Meta"), PointsId = Shader.PropertyToID("_Points"), SegmentsId = Shader.PropertyToID("_Segments"),
             CountersId = Shader.PropertyToID("_Counters"), PointRowsId = Shader.PropertyToID("_PointRows"), DrawnId = Shader.PropertyToID("_Drawn");
         static readonly int[] ConstantIds = Array.ConvertAll(new[] { "_Capacity", "_Rule", "_TrailPoints", "_PointCapacity",
-            "_SegmentCapacity", "_Subdivisions", "_Planes", "_UvMode", "_Reset", "_Time", "_MaxAge", "_MinDistance", "_MaxSegment",
+            "_SegmentCapacity", "_Planes", "_UvMode", "_Reset", "_Time", "_MaxAge", "_MinDistance", "_MaxSegment",
             "_TailWidth", "_TailAlpha", "_WidthScale" }, Shader.PropertyToID);
         static readonly int[] VectorIds = Array.ConvertAll(new[] { "_Uv", "_Tint", "_Center", "_Neighbors" }, Shader.PropertyToID);
         static readonly NativeTopologyCompute.Run RunCallback = RunNative;
@@ -186,8 +186,8 @@ namespace LiberaFx.Unity
                 particles.SetData(particleWords, 0, 0, particleCount * LiberaGpuLayout.ParticleWords);
                 counters.SetData(new uint[counterCount]);
                 pointRows.SetData(rows);
-                for (var lane = 0; lane < 9; ++lane) shader.SetInt(ConstantIds[lane], (int)frame->constants[lane]);
-                for (var lane = 9; lane < 16; ++lane) shader.SetFloat(ConstantIds[lane], AsFloat(frame->constants[lane]));
+                for (var lane = 0; lane < 8; ++lane) shader.SetInt(ConstantIds[lane], (int)frame->constants[lane]);
+                for (var lane = 8; lane < 15; ++lane) shader.SetFloat(ConstantIds[lane], AsFloat(frame->constants[lane]));
                 for (var vector = 0; vector < 4; ++vector)
                     shader.SetVector(VectorIds[vector], new Vector4(AsFloat(frame->constants[16 + vector * 4]), AsFloat(frame->constants[17 + vector * 4]),
                         AsFloat(frame->constants[18 + vector * 4]), AsFloat(frame->constants[19 + vector * 4])));

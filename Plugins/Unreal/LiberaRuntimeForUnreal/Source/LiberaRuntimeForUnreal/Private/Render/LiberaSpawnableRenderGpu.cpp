@@ -353,6 +353,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
             const auto points = uint64(draw.PointCapacity(asset->GetCapacity()));
             // #341: the value rows behind the points, their copy for the material and those of the trail points.
             topologyBytes += points * (52 + draw.ValueRows * 32ull) + 64 +
+                // #409: with Interpolate the build writes a set of its own, and each of its points a word of where its strip starts.
+                (draw.Subdivisions > 1 ? uint64(draw.BuiltCapacity(asset->GetCapacity())) * (56 + draw.ValueRows * 16ull) + 32 : 0) +
                 (draw.Rule == 1 ? uint64(asset->GetCapacity()) * (draw.TrailPoints * (3ull + draw.ValueRows) * 16 + 16) : 16);
         }
         // W6-3: the cell table and its readback ring (GpuFieldReadback.OwnedBytes).

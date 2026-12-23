@@ -25,7 +25,6 @@
     SHADER_PARAMETER(uint32, LiberaGpuTopologyTrailPoints) \
     SHADER_PARAMETER(uint32, LiberaGpuTopologyPointCapacity) \
     SHADER_PARAMETER(uint32, LiberaGpuTopologySegmentCapacity) \
-    SHADER_PARAMETER(uint32, LiberaGpuTopologySubdivisions) \
     SHADER_PARAMETER(uint32, LiberaGpuTopologyPlanes) \
     SHADER_PARAMETER(uint32, LiberaGpuTopologyUvMode) \
     SHADER_PARAMETER(uint32, LiberaGpuTopologyReset) \
@@ -109,6 +108,44 @@ LIBERA_GPU_TOPOLOGY_CUSTOM_KERNEL(FLiberaGpuTopologyCustomEvaluateCS)
 LIBERA_GPU_TOPOLOGY_CUSTOM_KERNEL(FLiberaGpuTopologyCustomBuildCS)
 #undef LIBERA_GPU_TOPOLOGY_CUSTOM_KERNEL
 
+// #409: a Topology Graph with Interpolate (docs/design/line-interpolation.md), generated from
+// Core/Shared/Shaders/GpuTopologyInterpolate: the build writes a set of points of its own (Built*), and Begin, Place, Fill and
+// Sides make the drawn set of it, with Pieces points a link, and the draw arguments.
+BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuTopologyInterpolateParameters, )
+    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaGpuTopologyInterpolateBuiltPoints)
+    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuTopologyInterpolateBuiltSegments)
+    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuTopologyInterpolateBuiltCounters)
+    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaGpuTopologyInterpolatePoints)
+    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTopologyInterpolateSegments)
+    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTopologyInterpolateCounters)
+    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTopologyInterpolateStarts)
+    SHADER_PARAMETER(uint32, LiberaGpuTopologyInterpolateBuiltCapacity)
+    SHADER_PARAMETER(uint32, LiberaGpuTopologyInterpolatePointCapacity)
+    SHADER_PARAMETER(uint32, LiberaGpuTopologyInterpolatePieces)
+    SHADER_PARAMETER(uint32, LiberaGpuTopologyInterpolateCurve)
+    SHADER_PARAMETER(uint32, LiberaGpuTopologyInterpolatePlanes)
+    SHADER_PARAMETER(uint32, LiberaGpuTopologyInterpolateValueRows)
+    SHADER_PARAMETER(float, LiberaGpuTopologyInterpolateFilterLength)
+END_SHADER_PARAMETER_STRUCT()
+
+#define LIBERA_GPU_TOPOLOGY_INTERPOLATE_KERNEL(ClassName) \
+class ClassName final : public FGlobalShader \
+{ \
+public: \
+    DECLARE_GLOBAL_SHADER(ClassName); \
+    SHADER_USE_PARAMETER_STRUCT(ClassName, FGlobalShader); \
+    using FParameters = FLiberaGpuTopologyInterpolateParameters; \
+    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters) \
+    { \
+        return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5); \
+    } \
+};
+LIBERA_GPU_TOPOLOGY_INTERPOLATE_KERNEL(FLiberaGpuTopologyInterpolateBeginCS)
+LIBERA_GPU_TOPOLOGY_INTERPOLATE_KERNEL(FLiberaGpuTopologyInterpolatePlaceCS)
+LIBERA_GPU_TOPOLOGY_INTERPOLATE_KERNEL(FLiberaGpuTopologyInterpolateFillCS)
+LIBERA_GPU_TOPOLOGY_INTERPOLATE_KERNEL(FLiberaGpuTopologyInterpolateSidesCS)
+#undef LIBERA_GPU_TOPOLOGY_INTERPOLATE_KERNEL
+
 // #128: a Ribbon renderer's non-default Render Graph (GpuTopologyRender, generated from Core/Shared/Shaders/GpuTopologyRender):
 // Evaluate runs the packet per built point, Frame keeps each strip's Normal sides continuous and writes the points.
 BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuTopologyRenderParameters, )
@@ -125,6 +162,7 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuTopologyRenderParameters, )
     SHADER_PARAMETER(FVector4f, LiberaGpuTopologyRenderViewProjection)
     SHADER_PARAMETER(float, LiberaGpuTopologyRenderFinishTime)
     SHADER_PARAMETER(float, LiberaGpuTopologyRenderFinishProgress)
+    SHADER_PARAMETER(uint32, LiberaGpuTopologyRenderCurvePieces)
 END_SHADER_PARAMETER_STRUCT()
 
 #define LIBERA_GPU_TOPOLOGY_RENDER_KERNEL(ClassName) \
@@ -160,7 +198,7 @@ public:
         SHADER_PARAMETER(FVector4f, LiberaGpuTopologyDrawUp)
         SHADER_PARAMETER(uint32, LiberaGpuTopologyDrawFacing)
         SHADER_PARAMETER(uint32, LiberaGpuTopologyDrawPlanes)
-        SHADER_PARAMETER(uint32, LiberaGpuTopologyDrawSubdivisions)
+        SHADER_PARAMETER(uint32, LiberaGpuTopologyDrawCurvePieces)
         SHADER_PARAMETER(uint32, LiberaGpuTopologyDrawSegmentCapacity)
         SHADER_PARAMETER(float, LiberaGpuTopologyDrawWidthToHost)
         SHADER_PARAMETER(float, LiberaGpuTopologyDrawTargetLight)
@@ -205,11 +243,13 @@ struct FLiberaGpuTopology
     // The Ribbon renderer's own Draw Matrix (effect space), set from the game thread.
     FMatrix44f OwnDraw = FMatrix44f::Identity;
     TRefCountPtr<FRDGPooledBuffer> History, Meta, Points, Segments, Counters, Args;
+    // #409 Interpolate: what the build writes then, and where each of its strips starts in the drawn set above.
+    TRefCountPtr<FRDGPooledBuffer> BuiltPoints, BuiltSegments, BuiltCounters, Starts;
     // #277: a Custom Topology's ranks and rule outputs of the last step, kept for the frames that build between two steps.
     TRefCountPtr<FRDGPooledBuffer> CustomRanks, CustomOutputs;
     bool bBuilt = false; // a step has built points (the draw waits for the first one)
     float Time = 0; // the effect time of the last build (#128: the ribbon Render Graph's Time)
-    // The built points' capacity: a point is 3 float4, the value rows of all points come behind them. Never derived from an
+    // The drawn points' capacity: a point is 3 float4, the value rows of all points come behind them. Never derived from an
     // RDG/pool size, which rounds up to 64 KiB.
     uint32 PointCapacity() const { return Points ? Points->Desc.NumElements / (3u + Draw.ValueRows) : 0u; }
 };

@@ -21,7 +21,7 @@ namespace LiberaFx.Unity
             OutputStrideId = Shader.PropertyToID("_OutputStride"), TimeId = Shader.PropertyToID("_Time"),
             QualityTierId = Shader.PropertyToID("_QualityTier"), FinishTimeId = Shader.PropertyToID("_FinishTime"),
             FinishProgressId = Shader.PropertyToID("_FinishProgress"), ViewRowsId = Shader.PropertyToID("_ViewRows"),
-            ViewProjectionId = Shader.PropertyToID("_ViewProjection");
+            ViewProjectionId = Shader.PropertyToID("_ViewProjection"), CurvePiecesId = Shader.PropertyToID("_CurvePieces");
 
         readonly ComputeShader shader;
         readonly int measureKernel, evaluateKernel, frameKernel;
@@ -49,7 +49,7 @@ namespace LiberaFx.Unity
         /// Evaluates the Render Graph for the points built this step (points: 3 float4 per point, counters[0] = built)
         /// and writes them back. camera / effectToWorld give the view in effect world, as the sprite Render Graph.
         /// </summary>
-        internal void Run(GraphicsBuffer points, GraphicsBuffer counters, uint pointCapacity, float time, int qualityTier,
+        internal void Run(GraphicsBuffer points, GraphicsBuffer counters, uint pointCapacity, int curvePieces, float time, int qualityTier,
             Vector2 finish, Camera camera, Matrix4x4 effectToWorld)
         {
             if (points == null || counters == null || pointCapacity == 0) return;
@@ -69,6 +69,7 @@ namespace LiberaFx.Unity
             for (var row = 0; row < 4; ++row) viewRows[row] = view.GetRow(row);
             shader.SetInt(PointCapacityId, (int)pointCapacity);
             shader.SetInt(OutputStrideId, Stride);
+            shader.SetInt(CurvePiecesId, curvePieces); // #409
             shader.SetFloat(TimeId, time);
             // #109: the same tier + 1 as the simulation and the sprite Render Graph (0 = not provided).
             shader.SetInt(QualityTierId, qualityTier);

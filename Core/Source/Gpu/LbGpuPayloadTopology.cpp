@@ -6,9 +6,11 @@
 #include "liberafx/engine/Gpu/LbGpuEventSpawn.h"
 #include "liberafx/engine/Fields/LbParticleField.h"
 #include "liberafx/engine/Renderer/LbRibbonUv.h"
+#include "liberafx/renderer/Ribbon.h"
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace liberafx::gpu_payload::detail {
 
@@ -73,7 +75,8 @@ auto topologyDraw(Reader& reader, const json::Value& entry, const std::string& w
         ((draw.rule == TopologyRule::ShortestPath || draw.rule == TopologyRule::Propagation) && draw.passes < 1) ||
         (draw.rule == TopologyRule::Custom && capacity > kLbMaxNeighbourCapacity))
         return reader.fail(where, "neighbour rules need a radius above 0, 1..64 neighbours, capacity up to 8192 and passes 1..255");
-    if (!whole("subdivisions", 16, draw.subdivisions) || draw.subdivisions < 1 || !real("maxAge", 0, 1e6, draw.maxAge) ||
+    if (!whole("subdivisions", LIBERA_RIBBON_TOPOLOGY_MAX_SUBDIVISIONS, draw.subdivisions) || draw.subdivisions < 1 ||
+        (entry.has("curve") && (!whole("curve", LIBERA_RIBBON_CURVE_LINEAR, draw.curve) || (draw.curve != 0 && draw.subdivisions == 1))) || !real("maxAge", 0, 1e6, draw.maxAge) ||
         !real("maxSegment", 0, 1e15, draw.maxSegment) || !real("tailWidth", 0, 1e6, draw.tailWidth) ||
         !real("tailAlpha", 0, 1, draw.tailAlpha) || !real("minDistance", 0, 1e6, draw.minDistance) ||
         !real("width", 0, 1e6, draw.width) || !real("sizeScale", 1e-6, 10000, draw.sizeScale) ||
@@ -119,6 +122,14 @@ auto topologyDraw(Reader& reader, const json::Value& entry, const std::string& w
     if (draw.rule != TopologyRule::Trail && draw.maxLength != 0)
         return reader.fail(where + ".maxLength", "only a trail has a max length");
     if (capacity < 1 || capacity > kLbMaxTopologyCapacity) return reader.fail(where, "topology draws need a capacity of 1..65536");
+    if (draw.subdivisions > 1)
+    {
+        const auto loop = std::exchange(draw.loop, false);
+        const auto points = draw.pointCapacity(capacity);
+        draw.loop = loop;
+        if (points > kLbMaxInterpolatedPoints || draw.links != 0)
+            return reader.fail(where + ".subdivisions", "Interpolate makes at most 1,048,576 points of a ribbon and none for a Constraint's links");
+    }
     if ((draw.rule == TopologyRule::Custom) != entry.has("custom"))
         return reader.fail(where, "a Custom Topology (and only it) carries its compiled rule graph");
     if (draw.rule == TopologyRule::Custom)

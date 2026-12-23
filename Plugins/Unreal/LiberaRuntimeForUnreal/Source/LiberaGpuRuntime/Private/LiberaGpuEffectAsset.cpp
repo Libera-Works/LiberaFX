@@ -101,6 +101,7 @@ FLiberaGpuTopologyDraw TopologyDraw(const lbgpu::TopologyDraw& source)
     draw.MaxLength = source.maxLength;
     draw.ExposureCompensation = source.exposureCompensation;
     draw.Subdivisions = source.subdivisions;
+    draw.Curve = source.curve;
     draw.Center = FVector3f(source.center[0], source.center[1], source.center[2]);
     draw.Width = source.width;
     draw.Tint = FLinearColor(source.tint[0], source.tint[1], source.tint[2], source.tint[3]);
@@ -332,7 +333,7 @@ bool ULiberaGpuEffectAsset::ImportProgram(const liberafx::gpu_payload::Program& 
         desc.Events = publish.events;
         const auto slots = desc.Topology < 0 ? program.capacity * liberafx::gpu_point_set::publishCopies(desc.Events)
             : newTopologyDraws.IsValidIndex(desc.Topology) && newTopologyDraws[desc.Topology].bPublishOnly
-                ? FMath::Max(newTopologyDraws[desc.Topology].PointCapacity(static_cast<int32>(program.capacity)), 2u) : 0u;
+                ? newTopologyDraws[desc.Topology].PointCapacity(static_cast<int32>(program.capacity)) : 0u;
         if (slots == 0 || slots != desc.Slots || desc.RegionWords == 0)
         {
             error = TEXT("GPU Point Set publish does not match its particles or publish-only topology.");

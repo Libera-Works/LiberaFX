@@ -299,7 +299,7 @@ namespace LiberaFx.Unity
                 material = payload.String(NativeDescriptions.StringTopologyMaterial, program, index),
                 surfaceVertices = info.surfaceVertices,
                 viewDependent = info.viewDependent,
-                rule = info.rule, trailPoints = info.trailPoints, subdivisions = info.subdivisions, maxNeighbors = info.maxNeighbors,
+                rule = info.rule, trailPoints = info.trailPoints, subdivisions = info.subdivisions, curve = info.curve, maxNeighbors = info.maxNeighbors,
                 metric = info.metric, falloff = info.falloff, aggregate = info.aggregate, passes = info.passes, uvMode = info.uvMode,
                 radius = info.radius, maxDistance = info.maxDistance, blendWeight = info.blendWeight, filterLength = info.filterLength,
                 maxAge = info.maxAge, maxSegment = info.maxSegment, tailWidth = info.tailWidth, tailAlpha = info.tailAlpha,

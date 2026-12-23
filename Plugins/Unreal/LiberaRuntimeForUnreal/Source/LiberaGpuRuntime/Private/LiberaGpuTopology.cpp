@@ -75,6 +75,38 @@ static void AddLiberaGpuTopologyCustomPasses(FRDGBuilder& graph, FLiberaGpuTopol
         pass(TShaderMapRef<FLiberaGpuTopologyCustomBuildCS>(shaderMap), TEXT("Build"));
 }
 
+// #409: the drawn set of points, segments and counters (with the draw arguments) of the set the build wrote.
+static void AddLiberaGpuTopologyInterpolatePasses(FRDGBuilder& graph, const FLiberaGpuTopologyDraw& draw, FRDGBufferRef builtPoints,
+    FRDGBufferRef builtSegments, FRDGBufferRef builtCounters, FRDGBufferRef starts, FRDGBufferRef points, FRDGBufferRef segments,
+    FRDGBufferRef counters, uint32 builtCapacity, const TCHAR* profileName)
+{
+    auto shaderMap = GetGlobalShaderMap(GMaxRHIFeatureLevel);
+    const auto pass = [&](auto shader, const TCHAR* name, uint32 threads)
+    {
+        auto parameters = graph.AllocParameters<FLiberaGpuTopologyInterpolateParameters>();
+        parameters->LiberaGpuTopologyInterpolateBuiltPoints = graph.CreateSRV(builtPoints);
+        parameters->LiberaGpuTopologyInterpolateBuiltSegments = graph.CreateSRV(builtSegments);
+        parameters->LiberaGpuTopologyInterpolateBuiltCounters = graph.CreateSRV(builtCounters);
+        parameters->LiberaGpuTopologyInterpolatePoints = graph.CreateUAV(points);
+        parameters->LiberaGpuTopologyInterpolateSegments = graph.CreateUAV(segments);
+        parameters->LiberaGpuTopologyInterpolateCounters = graph.CreateUAV(counters);
+        parameters->LiberaGpuTopologyInterpolateStarts = graph.CreateUAV(starts);
+        parameters->LiberaGpuTopologyInterpolateBuiltCapacity = builtCapacity;
+        parameters->LiberaGpuTopologyInterpolatePointCapacity = builtCapacity * draw.Subdivisions;
+        parameters->LiberaGpuTopologyInterpolatePieces = draw.Subdivisions;
+        parameters->LiberaGpuTopologyInterpolateCurve = draw.Curve;
+        parameters->LiberaGpuTopologyInterpolatePlanes = draw.Planes();
+        parameters->LiberaGpuTopologyInterpolateValueRows = draw.ValueRows;
+        parameters->LiberaGpuTopologyInterpolateFilterLength = draw.FilterLength;
+        FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.TopologyInterpolate%s", profileName, name), shader, parameters,
+            FIntVector(int32(FMath::DivideAndRoundUp(threads, 64u)), 1, 1));
+    };
+    pass(TShaderMapRef<FLiberaGpuTopologyInterpolateBeginCS>(shaderMap), TEXT("Begin"), 1u);
+    pass(TShaderMapRef<FLiberaGpuTopologyInterpolatePlaceCS>(shaderMap), TEXT("Place"), builtCapacity);
+    pass(TShaderMapRef<FLiberaGpuTopologyInterpolateFillCS>(shaderMap), TEXT("Fill"), builtCapacity);
+    pass(TShaderMapRef<FLiberaGpuTopologyInterpolateSidesCS>(shaderMap), TEXT("Sides"), builtCapacity);
+}
+
 void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& topology,
     FRDGBufferRef particles, FRDGBufferRef drawn, int32 capacity, float time, ELiberaGpuTopologyStage stage, const TCHAR* profileName)
 {
@@ -89,7 +121,8 @@ void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& top
     if (!step && !topology.Meta) return; // no step has run yet
     if (step || !drawn) drawn = particles;
     RDG_EVENT_SCOPE(graph, "LiberaGpu.Topology");
-    const auto pointCapacity = FMath::Max(draw.PointCapacity(capacity), 2u);
+    const auto pointCapacity = draw.BuiltCapacity(capacity); // what the build may write
+    const auto interpolate = draw.Subdivisions > 1; // #409: the build then writes a set of its own
     const auto trail = draw.Rule == 1;
     const auto neighbours = draw.Neighbours();
     // Trail: TrailPoints x 3 vectors per slot, then the value rows of every trail point (#341). Neighbour rules: 16 vectors of
@@ -108,10 +141,10 @@ void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& top
     if (!topology.Meta) reset = 1u;
     auto history = persistent(topology.History, 16, historyCount, TEXT("LiberaGpu.TopologyHistory"), false);
     auto meta = persistent(topology.Meta, 16, trail || neighbours ? uint32(capacity) : 1u, TEXT("LiberaGpu.TopologyMeta"), true);
-    auto points = persistent(topology.Points, 16, pointCapacity * (3 + draw.ValueRows), TEXT("LiberaGpu.TopologyPoints"), false);
-    auto segments = persistent(topology.Segments, 4, pointCapacity, TEXT("LiberaGpu.TopologySegments"), false);
+    auto points = persistent(interpolate ? topology.BuiltPoints : topology.Points, 16, pointCapacity * (3 + draw.ValueRows), TEXT("LiberaGpu.TopologyPoints"), false);
+    auto segments = persistent(interpolate ? topology.BuiltSegments : topology.Segments, 4, pointCapacity, TEXT("LiberaGpu.TopologySegments"), false);
     // Neighbour rules add the per-slot reached distances (Shortest Path) after 16 shared counters.
-    auto counters = persistent(topology.Counters, 4, neighbours ? 16u + uint32(capacity) : 8u, TEXT("LiberaGpu.TopologyCounters"), false);
+    auto counters = persistent(interpolate ? topology.BuiltCounters : topology.Counters, 4, neighbours ? 16u + uint32(capacity) : 8u, TEXT("LiberaGpu.TopologyCounters"), false);
     if (step) AddClearUAVPass(graph, graph.CreateUAV(counters), 0u);
     else // #277: a frame's build starts from no points and segments; the step's reached distances stay
     {
@@ -139,7 +172,6 @@ void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& top
         parameters->LiberaGpuTopologyTrailPoints = trail ? draw.TrailPoints : neighbours ? draw.MaxNeighbors : 1u;
         parameters->LiberaGpuTopologyPointCapacity = pointCapacity;
         parameters->LiberaGpuTopologySegmentCapacity = pointCapacity;
-        parameters->LiberaGpuTopologySubdivisions = FMath::Clamp(draw.Subdivisions, 1u, 16u);
         parameters->LiberaGpuTopologyPlanes = draw.BuildPlanes();
         parameters->LiberaGpuTopologyUvMode = draw.UvMode;
         parameters->LiberaGpuTopologyReset = reset;
@@ -182,6 +214,17 @@ void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& top
         FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.TopologyBuild", profileName),
             TShaderMapRef<FLiberaGpuTopologyBuildCS>(shaderMap), parameters, groups);
     }
+    if (interpolate)
+    {
+        auto drawnPoints = persistent(topology.Points, 16, draw.PointCapacity(capacity) * (3 + draw.ValueRows), TEXT("LiberaGpu.TopologyInterpolatedPoints"), false);
+        auto drawnSegments = persistent(topology.Segments, 4, draw.PointCapacity(capacity), TEXT("LiberaGpu.TopologyInterpolatedSegments"), false);
+        auto drawnCounters = persistent(topology.Counters, 4, 8u, TEXT("LiberaGpu.TopologyInterpolatedCounters"), false);
+        auto starts = persistent(topology.Starts, 4, pointCapacity, TEXT("LiberaGpu.TopologyInterpolateStarts"), false);
+        AddLiberaGpuTopologyInterpolatePasses(graph, draw, points, segments, counters, starts, drawnPoints, drawnSegments, drawnCounters,
+            pointCapacity, profileName);
+        counters = drawnCounters;
+    }
+    else
     {
         auto parameters = graph.AllocParameters<FLiberaGpuTopologyBuildParameters>();
         fill(parameters, 0);
@@ -238,6 +281,7 @@ FRDGBufferRef AddLiberaGpuTopologyRenderPasses(FRDGBuilder& graph, const FLibera
         parameters->LiberaGpuTopologyRenderQualityTier = render.QualityTier;
         parameters->LiberaGpuTopologyRenderFinishTime = render.Finish.X; // #290
         parameters->LiberaGpuTopologyRenderFinishProgress = render.Finish.Y;
+        parameters->LiberaGpuTopologyRenderCurvePieces = topology.Draw.CurvePieces(); // #409
         // The view rows in effect world and the projection, as the sprite Render Graph pass takes them (uniforms 13-16, 23).
         for (auto row = 0; row < 4; ++row)
             parameters->LiberaGpuTopologyRenderViewRows[row] = FVector4f(render.View.M[row][0], render.View.M[row][1],
@@ -276,7 +320,7 @@ void AddLiberaGpuTopologyDrawPass(FRDGBuilder& graph, const FSceneView& view, co
     parameters->VS.LiberaGpuTopologyDrawUp = FVector4f(draw.Up.X, draw.Up.Y, draw.Up.Z, 0);
     parameters->VS.LiberaGpuTopologyDrawFacing = draw.bCameraFacing && !draw.bCrossRibbon ? 1u : 0u;
     parameters->VS.LiberaGpuTopologyDrawPlanes = draw.Planes();
-    parameters->VS.LiberaGpuTopologyDrawSubdivisions = FMath::Clamp(draw.Subdivisions, 1u, 16u);
+    parameters->VS.LiberaGpuTopologyDrawCurvePieces = draw.CurvePieces();
     parameters->VS.LiberaGpuTopologyDrawSegmentCapacity = topology.Segments->Desc.NumElements;
     // Point widths are Size.x × Width (the Draw Matrix does not scale them), the whole width (#378): × SizeScale ×
     // UnitsPerMetre the ribbon is as wide as a sprite of the same particle and as a CPU ribbon.

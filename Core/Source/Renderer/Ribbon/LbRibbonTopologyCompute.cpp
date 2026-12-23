@@ -55,7 +55,6 @@ auto baseConstants(std::uint32_t capacity, std::uint32_t rule) -> LiberaTopology
     auto c = LiberaTopologyComputeConstants{};
     c.capacity = capacity;
     c.rule = rule | kIdentify;
-    c.subdivisions = 1;
     c.planes = 1;
     c.tailWidth = c.tailAlpha = c.widthScale = 1;
     for (auto lane = 0; lane < 4; ++lane) c.tint[lane] = 1;

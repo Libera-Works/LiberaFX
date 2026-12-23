@@ -24,7 +24,7 @@ using namespace godot;
 namespace {
 
 // The gpu-topology-surface push constant block (std430): SimToHost (mat4, column-major), Camera, Up, Facing, Planes,
-// Subdivisions, SegmentCapacity, WidthToHost, MaxVertices: 120 bytes (Godot wants the block's exact size, no padding).
+// CurvePieces, SegmentCapacity, WidthToHost, MaxVertices: 120 bytes (Godot wants the block's exact size, no padding).
 constexpr auto surfacePushBytes = 120u;
 
 auto compile(RenderingDevice& device, const char* source, const char* name, RID& shader, RID& pipeline, String& error) -> Result
@@ -85,7 +85,7 @@ auto recordTopologySurfaces(RenderingDevice& device, const GpuTopologyPipelines&
         const auto maxVertices = topology.surface.maxVertices - topology.surface.maxVertices % 6u;
         putWord(bytes + 96u, draw.cameraFacing && !draw.crossRibbon ? 1u : 0u);
         putWord(bytes + 100u, draw.planes());
-        putWord(bytes + 104u, std::clamp(draw.subdivisions, 1u, 16u));
+        putWord(bytes + 104u, draw.curvePieces());
         putWord(bytes + 108u, topology.pointCapacity);
         // As the strip shader: Size.x x Width is as wide as a sprite of the same particle, times the basis' scale.
         const auto scale = std::sqrt(topology.surfaceRows[0] * topology.surfaceRows[0] + topology.surfaceRows[4] * topology.surfaceRows[4] +

@@ -26,7 +26,8 @@
     { "name": "Up", "type": "float4" },
     { "name": "Facing", "type": "uint" },
     { "name": "Planes", "type": "uint" },
-    { "name": "Subdivisions", "type": "uint" },
+    // #409: the pieces of a link that Interpolate made with Catmull-Rom; 1: every other strip (GpuTopologyStrip.lsl).
+    { "name": "CurvePieces", "type": "uint" },
     { "name": "SegmentCapacity", "type": "uint" },
     { "name": "WidthToHost", "type": "float" },
     // Vertices capacity; hosts pass a multiple of 6 (whole quads).

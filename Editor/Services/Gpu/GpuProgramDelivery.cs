@@ -151,7 +151,11 @@ public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, 
     public int Links { get; init; }
     /// <summary>#186 Loop: every strip of 3 or more points is drawn closed (its last point joins its first).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public bool Loop { get; init; }    /// <summary>#285 why the ribbon depends on the camera (ViewDependence bits); 0 = evaluated once and shared.</summary>
+    public bool Loop { get; init; }
+    /// <summary>#409 Interpolate: the curve of the points added to every link (Subdivisions pieces): 0 Catmull-Rom, 1 B-spline, 2 linear.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Curve { get; init; }
+    /// <summary>#285 why the ribbon depends on the camera (ViewDependence bits); 0 = evaluated once and shared.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public uint ViewDependent { get; init; }
 }
@@ -653,14 +657,15 @@ public static class GpuProgramDeliveryService
     }
 
     // History (trail: 3 float4 per point; neighbour rules: 18 float4 per slot), meta, points (3 float4
-    // each), segments and counters (neighbour rules: 16 + one per slot). The engines allocate the same.
+    // each), segments and counters (neighbour rules: 16 + one per slot). With Interpolate (#409) a second set of points,
+    // segments and counters and one word per built point. The engines allocate the same.
     internal static ulong GpuTopologyBytes(TopologyLayer.ParticleRoute route, uint capacity)
     {
         if (route.GpuProgram is { } custom)
         {
             // Register words (#225, 4 bytes each) and the output row per slot, the ranks (2 per slot + count), 2 points and 1 segment per slot.
             var registerWords = custom.Packet.Length == 0 ? 0UL : (ulong)RegisterWords(custom.Packet);
-            return capacity * (registerWords * 4 + (ulong)custom.Stride * 4 + 8 + 2 * 48 + 4) + 4 + 32 + 16;
+            return capacity * (registerWords * 4 + (ulong)custom.Stride * 4 + 8 + 2 * 48 + 4) + 4 + 32 + 16 + Interpolated(2UL * capacity);
         }
         var neighbours = route.Rule is "spatial" or "shortestPath" or "propagation";
         var points = route.Rule switch
@@ -671,7 +676,9 @@ public static class GpuProgramDeliveryService
         var history = route.Rule == "trail" ? (ulong)capacity * (ulong)route.TrailPoints * 48 + (ulong)capacity * 16
             : neighbours ? (ulong)capacity * 18 * 16 + (ulong)capacity * 16 : 16;
         var counters = neighbours ? (16UL + capacity) * 4 : 32;
-        return history + points * 48 + points * 4 + counters + 32;
+        return history + points * 48 + points * 4 + counters + 32 + Interpolated(points);
+
+        ulong Interpolated(ulong built) => route.Subdivisions > 1 ? built * (ulong)route.Subdivisions * (48 + 4) + built * 4 + 32 : 0;
     }
 
     // The register count of an LGPK packet (header word 4).

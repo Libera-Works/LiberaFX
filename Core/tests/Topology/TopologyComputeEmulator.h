@@ -99,7 +99,7 @@ inline uint asuint(double v) { return asuint(float(v)); }
         std::vector<uint4> Meta;                                                                            \
         std::vector<uint> Segments, Counters;                                                               \
         uint Capacity = 0, Rule = 0, TrailPoints = 0, PointCapacity = 0, SegmentCapacity = 0;               \
-        uint Subdivisions = 1, Planes = 1, UvMode = 0, Reset = 0;                                           \
+        uint Planes = 1, UvMode = 0, Reset = 0;                                                             \
         float Time = 0, MaxAge = 0, MinDistance = 0, MaxSegment = 0, TailWidth = 1, TailAlpha = 1;          \
         float WidthScale = 1;                                                                               \
         float4 Uv, Tint, Center, Neighbors;                                                                 \
@@ -194,7 +194,7 @@ struct TopologyComputeEmulator final {
         auto& c = context;
         const auto& k = frame.constants;
         c.Capacity = k.capacity; c.TrailPoints = k.trailPoints; c.PointCapacity = k.pointCapacity;
-        c.SegmentCapacity = k.segmentCapacity; c.Subdivisions = k.subdivisions; c.Planes = k.planes; c.UvMode = k.uvMode;
+        c.SegmentCapacity = k.segmentCapacity; c.Planes = k.planes; c.UvMode = k.uvMode;
         c.Reset = k.reset; c.Time = k.time; c.MaxAge = k.maxAge; c.MinDistance = k.minDistance; c.MaxSegment = k.maxSegment;
         c.TailWidth = k.tailWidth; c.TailAlpha = k.tailAlpha; c.WidthScale = k.widthScale;
         c.Uv = float4(k.uv[0], k.uv[1], k.uv[2], k.uv[3]);

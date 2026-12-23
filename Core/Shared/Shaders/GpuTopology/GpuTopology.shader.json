@@ -42,7 +42,6 @@
     { "name": "TrailPoints", "type": "uint" },
     { "name": "PointCapacity", "type": "uint" },
     { "name": "SegmentCapacity", "type": "uint" },
-    { "name": "Subdivisions", "type": "uint" },
     // Bits 0-7 the planes (1, or 2 for a cross ribbon); bit 8 (#186) the renderer's Loop: Build closes every strip of
     // three or more points (a seam point, and bit 31 on the strip's first index); bits 9-10 (#341) ValueRows, the rows of
     // particle values a Procedural Material needs per point: 0, 1 (standard) or 2 (and custom0).

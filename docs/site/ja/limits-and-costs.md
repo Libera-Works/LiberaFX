@@ -58,6 +58,7 @@ LIBERA FX は、エフェクトにどれだけコストがかかっているか�
 | `render-scope-draws` | 一時的な制限 | レンダースコープあたり 128 描画 |
 | `gpu-programs-per-scope` | 一時的な制限 | スコープあたり 16 GPU プログラム |
 | `gpu-ribbon-draws` | 一時的な制限 | GPU パーティクル 1 つにつき 8 リボンレンダラー |
+| `gpu-interpolated-points` | 本当の制約 | [補間](particle-topology.md#interpolate) のあとの GPU リボン 1 本につき 1,048,576 点（容量 × つなぎ方の点の数 × 1 つなぎの分割数） |
 | `post-process-screens` | 一時的な制限 | エフェクトあたり 16 Post Process Screen |
 | `procedural-texture-size` | 本当の制約 | [Procedural Texture](procedural-resources.md) は一辺 8,192 ピクセルまで（グラフィックスメモリ 512 MiB）。デバイスの上限がこれより小さいこともあります |
 | `pixel-program-rows` | 本当の制約 | Procedural Texture・Material のプログラムは 65,536 行（約 32,000 ステップ）まで。ノードの数に制限はありません |

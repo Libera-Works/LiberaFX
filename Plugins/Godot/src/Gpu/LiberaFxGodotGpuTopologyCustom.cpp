@@ -60,7 +60,7 @@ auto setupCustom(RenderingDevice& device, const GpuTopologyPipelines& pipelines,
         auto bindings = TypedArray<RDUniform>{};
         for (const auto& [binding, resource] : std::initializer_list<std::pair<std::int32_t, RID>>{{0, particles},
                  {1, topology.customProgram}, {2, topology.customRegisters}, {3, topology.customRanks}, {4, topology.customOutputs},
-                 {5, topology.points}, {6, topology.segments}, {7, topology.counters}, {8, drawn}})
+                 {5, topology.built.points}, {6, topology.built.segments}, {7, topology.built.counters}, {8, drawn}})
             bindings.append(gpu_runtime_detail::storageUniform(binding, resource));
         auto parameters = Ref<RDUniform>{};
         parameters.instantiate();
@@ -81,7 +81,7 @@ auto updateCustom(RenderingDevice& device, std::uint32_t capacity, float time, c
     if (parameters.resize(parameterBytes) != OK) return false;
     parameters.fill(0);
     auto* bytes = parameters.ptrw();
-    const std::uint32_t words[] = {capacity, topology.pointCapacity, topology.pointCapacity, draw.customStride,
+    const std::uint32_t words[] = {capacity, topology.built.capacity, topology.built.capacity, draw.customStride,
         draw.customLinkTo, draw.customWidth, draw.customColor, (draw.customWrap ? 1u : 0u) | (draw.links != 0 ? 2u : 0u) | draw.valueRows << 2u,
         draw.uvMode, static_cast<std::uint32_t>(draw.customInputs.size())};
     for (auto index = 0u; index < 10u; ++index) putWord(bytes + index * 4u, words[index]);

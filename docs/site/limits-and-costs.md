@@ -58,6 +58,7 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 | `render-scope-draws` | temporary limit | 128 draws per render scope |
 | `gpu-programs-per-scope` | temporary limit | 16 GPU programs per scope |
 | `gpu-ribbon-draws` | temporary limit | 8 Ribbon renderers per GPU Particle |
+| `gpu-interpolated-points` | real constraint | 1,048,576 points of one GPU ribbon after [Interpolate](particle-topology.md#interpolate) (capacity x points of the rule x Pieces per link) |
 | `post-process-screens` | temporary limit | 16 Post Process Screens per effect |
 | `procedural-texture-size` | real constraint | 8,192 pixels a side for a [Procedural Texture](procedural-resources.md), 512 MiB of graphics memory; a device can have a lower limit |
 | `pixel-program-rows` | real constraint | 65,536 rows (about 32,000 steps) in the program of a Procedural Texture or Material; the number of nodes is not limited |

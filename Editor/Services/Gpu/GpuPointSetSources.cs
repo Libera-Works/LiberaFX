@@ -37,7 +37,10 @@ public static class GpuPointSetSources
     public static long ScratchWords(int slots, int segments) => 2L * Chunks(slots) + 4L * Chunks(segments) + 4;
     private static long Chunks(int elements) => (elements + 63L) / 64;
 
-    /// <summary>Worst-case built points of a GPU topology (the engines' point and segment buffers; Core TopologyDraw::pointCapacity).</summary>
+    /// <summary>
+    /// Worst-case points of a GPU topology, with those of Interpolate (the engines' point and segment buffers; Core
+    /// TopologyDraw::pointCapacity).
+    /// </summary>
     public static int TopologyPointCapacity(TopologyLayer.ParticleRoute route, int capacity)
     {
         var points = (long)capacity * (route.Rule switch
@@ -46,7 +49,7 @@ public static class GpuPointSetSources
             "radial" or "shortestPath" or "custom" => 2,
             "spatial" or "propagation" => 2L * route.MaxNeighbors,
             _ => 1
-        });
+        }) * route.Subdivisions;
         return (int)Math.Max(2, Math.Min(points, int.MaxValue));
     }
 
@@ -251,7 +254,7 @@ public static class GpuPointSetSources
             Falloff = route.Falloff, Aggregate = route.Aggregate,
             Passes = route.Rule == "shortestPath" ? TopologyLayer.GpuShortestPathPasses : route.Passes,
             BlendWeight = route.BlendWeight, IncludeSelf = route.IncludeSelf, FilterLength = route.FilterLength,
-            MaxLength = route.MaxLength,
+            MaxLength = route.MaxLength, Curve = route.Curve,
             Custom = route.GpuProgram,
             PublishOnly = true
         };

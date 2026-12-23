@@ -1958,8 +1958,8 @@
           "slot": -1
         },
         {
-          "name": "Subdivisions",
-          "engineName": "_Subdivisions",
+          "name": "CurvePieces",
+          "engineName": "_CurvePieces",
           "slot": -1
         },
         {
@@ -1975,6 +1975,84 @@
         {
           "name": "TargetLight",
           "engineName": "_TargetLight",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-topology-interpolate",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Resources/LiberaGpuTopologyInterpolate.compute",
+      "bindings": [
+        {
+          "name": "BuiltPoints",
+          "engineName": "_BuiltPoints",
+          "slot": -1
+        },
+        {
+          "name": "BuiltSegments",
+          "engineName": "_BuiltSegments",
+          "slot": -1
+        },
+        {
+          "name": "BuiltCounters",
+          "engineName": "_BuiltCounters",
+          "slot": -1
+        },
+        {
+          "name": "Points",
+          "engineName": "_Points",
+          "slot": -1
+        },
+        {
+          "name": "Segments",
+          "engineName": "_Segments",
+          "slot": -1
+        },
+        {
+          "name": "Counters",
+          "engineName": "_Counters",
+          "slot": -1
+        },
+        {
+          "name": "Starts",
+          "engineName": "_Starts",
+          "slot": -1
+        },
+        {
+          "name": "BuiltCapacity",
+          "engineName": "_BuiltCapacity",
+          "slot": -1
+        },
+        {
+          "name": "PointCapacity",
+          "engineName": "_PointCapacity",
+          "slot": -1
+        },
+        {
+          "name": "Pieces",
+          "engineName": "_Pieces",
+          "slot": -1
+        },
+        {
+          "name": "Curve",
+          "engineName": "_Curve",
+          "slot": -1
+        },
+        {
+          "name": "Planes",
+          "engineName": "_Planes",
+          "slot": -1
+        },
+        {
+          "name": "ValueRows",
+          "engineName": "_ValueRows",
+          "slot": -1
+        },
+        {
+          "name": "FilterLength",
+          "engineName": "_FilterLength",
           "slot": -1
         }
       ]
@@ -2049,6 +2127,11 @@
           "name": "FinishProgress",
           "engineName": "_FinishProgress",
           "slot": -1
+        },
+        {
+          "name": "CurvePieces",
+          "engineName": "_CurvePieces",
+          "slot": -1
         }
       ]
     },
@@ -2109,8 +2192,8 @@
           "slot": -1
         },
         {
-          "name": "Subdivisions",
-          "engineName": "_Subdivisions",
+          "name": "CurvePieces",
+          "engineName": "_CurvePieces",
           "slot": -1
         },
         {
@@ -2199,11 +2282,6 @@
         {
           "name": "SegmentCapacity",
           "engineName": "_SegmentCapacity",
-          "slot": -1
-        },
-        {
-          "name": "Subdivisions",
-          "engineName": "_Subdivisions",
           "slot": -1
         },
         {

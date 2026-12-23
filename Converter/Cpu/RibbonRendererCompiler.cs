@@ -540,7 +540,7 @@ public static class RibbonRendererCompiler
             Falloff = route.Falloff, Aggregate = route.Aggregate,
             Passes = route.Rule == "shortestPath" ? TopologyLayer.GpuShortestPathPasses : route.Passes,
             BlendWeight = route.BlendWeight, IncludeSelf = route.IncludeSelf, FilterLength = route.FilterLength,
-            MaxLength = route.MaxLength,
+            MaxLength = route.MaxLength, Curve = route.Curve,
             Custom = route.GpuProgram,
             Loop = Parameter(node, "loop", definition).GetBoolean(),
             ExposureCompensation = exposure,

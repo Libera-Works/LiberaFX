@@ -13,7 +13,9 @@ namespace LiberaFx.Unity
         public string nodeId, material;
         public uint surfaceVertices;
         public uint viewDependent; // #285 LIBERA_VIEW_DEPENDENT_* bits
-        public uint rule, trailPoints, subdivisions, maxNeighbors, metric, falloff, aggregate, passes;
+        public uint rule, trailPoints, maxNeighbors, metric, falloff, aggregate, passes;
+        // #409 Interpolate: the pieces of every link (1: no added points) and their curve (0 Catmull-Rom, 1 B-spline, 2 linear).
+        public uint subdivisions = 1, curve;
         public float maxAge, maxSegment, tailWidth, tailAlpha, minDistance, width, sizeScale;
         public float maxLength; // #149 Trail Max Length (the kernels' Center.w)
         // How much of the camera's exposure is taken out again (docs/design/fluid-3d.md §5.3). URP has no automatic exposure
@@ -53,13 +55,15 @@ namespace LiberaFx.Unity
         internal uint BuildPlanes => Planes | (loop ? 256u : 0u);
         // Worst-case built points: a trail's history plus its head, two per radial line or path link,
         // two per neighbour pair (at most capacity x neighbours), one per chain point; a Loop (#186) adds a seam point
-        // per ring (liberafx::gpu::TopologyDraw::pointCapacity).
-        internal uint PointCapacity(int capacity)
+        // per ring (liberafx::gpu::TopologyDraw::builtCapacity). Interpolate makes subdivisions times as many of them.
+        internal uint BuiltCapacity(int capacity)
         {
             var points = (uint)capacity * (rule == 1 ? trailPoints + 1 :
                 rule == 2 || rule == 4 || rule == 7 ? 2u : rule == 3 || rule == 5 ? 2u * maxNeighbors : 1u);
-            return loop ? points + points / 3u + 1u : points;
+            return Math.Max(loop ? points + points / 3u + 1u : points, 2u);
         }
+        // The CurvePieces constant of the draw and of the Render Graph: only Catmull-Rom swings (TopologyDraw::curvePieces).
+        internal int CurvePieces => curve == 0 ? (int)subdivisions : 1;
         // The shader's Rule constant: rule, metric, falloff, aggregate, include self, passes and this relax pass (GpuTopology.lsl).
         internal uint PackedRule(uint pass) => rule | metric << 8 | falloff << 10 | aggregate << 12 |
             (includeSelf ? 1u : 0u) << 14 | (links != 0 ? 1u : 0u) << 15 | (passes & 255u) << 16 | (pass & 255u) << 24;
@@ -98,7 +102,7 @@ namespace LiberaFx.Unity
             MetaId = Shader.PropertyToID("_Meta"), PointsId = Shader.PropertyToID("_Points"), SegmentsId = Shader.PropertyToID("_Segments"),
             CountersId = Shader.PropertyToID("_Counters"), CapacityId = Shader.PropertyToID("_Capacity"), RuleId = Shader.PropertyToID("_Rule"),
             TrailPointsId = Shader.PropertyToID("_TrailPoints"), PointCapacityId = Shader.PropertyToID("_PointCapacity"),
-            SegmentCapacityId = Shader.PropertyToID("_SegmentCapacity"), SubdivisionsId = Shader.PropertyToID("_Subdivisions"),
+            SegmentCapacityId = Shader.PropertyToID("_SegmentCapacity"), CurvePiecesId = Shader.PropertyToID("_CurvePieces"),
             PlanesId = Shader.PropertyToID("_Planes"), UvModeId = Shader.PropertyToID("_UvMode"), ResetId = Shader.PropertyToID("_Reset"),
             TimeId = Shader.PropertyToID("_Time"), MaxAgeId = Shader.PropertyToID("_MaxAge"), MinDistanceId = Shader.PropertyToID("_MinDistance"),
             MaxSegmentId = Shader.PropertyToID("_MaxSegment"), TailWidthId = Shader.PropertyToID("_TailWidth"),
@@ -128,6 +132,8 @@ namespace LiberaFx.Unity
         GraphicsBuffer instructions, registers, ranks, outputs;
         // #128: the Ribbon renderer's Render Graph pass (null for the default graph).
         readonly LiberaGpuTopologyRenderPass renderPass;
+        // #409: puts Interpolate's points in; the build writes this pass's buffers then (null: no added points).
+        readonly LiberaGpuTopologyInterpolatePass interpolate;
         uint[] zeroCounters;
         readonly Material material;
         readonly MaterialPropertyBlock properties = new MaterialPropertyBlock();
@@ -175,6 +181,7 @@ namespace LiberaFx.Unity
                 evaluateKernel = customShader.FindKernel("Evaluate");
                 customBuildKernel = customShader.FindKernel("Build");
             }
+            if (draw.subdivisions > 1) interpolate = new LiberaGpuTopologyInterpolatePass();
             if (draw.RenderWords != null) renderPass = new LiberaGpuTopologyRenderPass(draw.RenderWords, draw.RenderRegisters);
             // Blend "dynamic": a ribbon without a material draws as alpha (#342); a slot draw sets the slot's blend on its
             // copy (LiberaFxRenderTargetBlending).
@@ -221,7 +228,8 @@ namespace LiberaFx.Unity
             var trail = draw.Rule == 1;
             var neighbours = draw.Neighbours;
             var trailPoints = trail ? (uint)draw.trailPoints : neighbours ? (uint)draw.maxNeighbors : 1u;
-            pointCapacity = Math.Max(draw.PointCapacity(particleCapacity), 2u);
+            var builtCapacity = draw.BuiltCapacity(particleCapacity);
+            pointCapacity = builtCapacity * draw.subdivisions;
             var valueRows = (int)ValueRows;
             var reset = 0;
             if (meta == null || capacity != particleCapacity)
@@ -239,6 +247,8 @@ namespace LiberaFx.Unity
                 // CopyBuffer needs the arguments buffer as large as the counters.
                 var counterCount = neighbours ? 16 + particleCapacity : 8;
                 zeroCounters = new uint[counterCount];
+                interpolate?.Allocate((int)builtCapacity, valueRows, counterCount);
+                if (interpolate != null) counterCount = 8;
                 counters = new GraphicsBuffer(GraphicsBuffer.Target.Structured | GraphicsBuffer.Target.CopySource, counterCount, 4);
                 args = new GraphicsBuffer(GraphicsBuffer.Target.IndirectArguments | GraphicsBuffer.Target.CopyDestination, counterCount, 4);
                 if (draw.Custom)
@@ -255,13 +265,12 @@ namespace LiberaFx.Unity
                 reset = 1;
             }
             // #277: a frame's build starts from no points and segments; the step's reached distances stay.
-            if (step) counters.SetData(zeroCounters);
-            else counters.SetData(zeroCounters, 0, 0, 2);
+            if (step) BuiltCounters.SetData(zeroCounters);
+            else BuiltCounters.SetData(zeroCounters, 0, 0, 2);
             build.SetInt(CapacityId, particleCapacity);
             build.SetInt(TrailPointsId, (int)trailPoints);
-            build.SetInt(PointCapacityId, (int)pointCapacity);
-            build.SetInt(SegmentCapacityId, (int)pointCapacity);
-            build.SetInt(SubdivisionsId, Mathf.Clamp((int)draw.subdivisions, 1, 16));
+            build.SetInt(PointCapacityId, (int)builtCapacity);
+            build.SetInt(SegmentCapacityId, (int)builtCapacity);
             build.SetInt(PlanesId, (int)draw.BuildPlanes | valueRows << 9);
             build.SetInt(UvModeId, (int)draw.uvMode);
             build.SetInt(ResetId, reset);
@@ -277,7 +286,7 @@ namespace LiberaFx.Unity
             build.SetVector(CenterId, new Vector4((float)draw.center[0], (float)draw.center[1], (float)draw.center[2], draw.maxLength));
             build.SetVector(NeighborsId, new Vector4((float)draw.radius, (float)draw.maxDistance, (float)draw.blendWeight, (float)draw.filterLength));
             var groups = (particleCapacity + 63) / 64;
-            if (draw.Custom) BuildCustom(particles, particleCapacity, pointCapacity, time, groups, step, emit);
+            if (draw.Custom) BuildCustom(particles, particleCapacity, builtCapacity, time, groups, step, emit);
             build.SetInt(RuleId, (int)draw.PackedRule(0));
             if (step && trail) Dispatch(trailKernel, particles, groups);
             if (step && neighbours) Dispatch(neighborsKernel, particles, groups);
@@ -292,27 +301,28 @@ namespace LiberaFx.Unity
             if (!emit) return;
             build.SetInt(RuleId, (int)draw.PackedRule(0));
             if (!draw.Custom) Dispatch(buildKernel, particles, groups);
+            interpolate?.Run(points, segments, counters, pointCapacity, draw, valueRows);
             built = true;
             // #254 (quality-lod.md §8.2.8): no camera's band draws the ribbon: the build above keeps running (links),
             // its copies and arguments are not made, and its Render Graph only while a link reads the built points.
             var skipped = DrawSkipped && !PublishOnly;
             if (skipped && draw.links == 0) return;
             if (!skipped) RunFurtherViews(pointCapacity, time, qualityTier, finish, camera, effectToWorld ?? Matrix4x4.identity); // #285
-            renderPass?.Run(points, counters, pointCapacity, time, qualityTier, finish, camera, effectToWorld ?? Matrix4x4.identity);
+            renderPass?.Run(points, counters, pointCapacity, draw.CurvePieces, time, qualityTier, finish, camera, effectToWorld ?? Matrix4x4.identity);
             if (skipped) return;
-            Dispatch(argsKernel, particles, 1);
+            if (interpolate == null) Dispatch(argsKernel, particles, 1); // else Interpolate wrote them
             // Counters 4..7 are the draw arguments (vertices, 1 instance, 0, 0).
             Graphics.CopyBuffer(counters, args);
         }
 
         // Custom Topology: rank by birth, run the rule graph per particle, then emit one strip per link.
-        void BuildCustom(ComputeBuffer particles, int particleCapacity, uint pointCapacity, float time, int groups,
+        void BuildCustom(ComputeBuffer particles, int particleCapacity, uint builtCapacity, float time, int groups,
             bool step, bool emit)
         {
             var custom = draw.custom;
             customShader.SetInt(CapacityId, particleCapacity);
-            customShader.SetInt(PointCapacityId, (int)pointCapacity);
-            customShader.SetInt(SegmentCapacityId, (int)pointCapacity);
+            customShader.SetInt(PointCapacityId, (int)builtCapacity);
+            customShader.SetInt(SegmentCapacityId, (int)builtCapacity);
             customShader.SetInt(OutputStrideId, (int)custom.stride);
             // Layout.w: bit 0 wrap, bit 1 identify (#193 link topologies: lane y of each point's third vector = its source slot),
             // bits 2-3 the value rows (#341).
@@ -334,22 +344,27 @@ namespace LiberaFx.Unity
                 customShader.SetBuffer(kernel, RegistersId, registers);
                 customShader.SetBuffer(kernel, RanksId, ranks);
                 customShader.SetBuffer(kernel, OutputsId, outputs);
-                customShader.SetBuffer(kernel, PointsId, points);
-                customShader.SetBuffer(kernel, SegmentsId, segments);
-                customShader.SetBuffer(kernel, CountersId, counters);
+                customShader.SetBuffer(kernel, PointsId, BuiltPoints);
+                customShader.SetBuffer(kernel, SegmentsId, BuiltSegments);
+                customShader.SetBuffer(kernel, CountersId, BuiltCounters);
                 customShader.SetBuffer(kernel, DrawnId, drawnParticles);
                 customShader.Dispatch(kernel, groups, 1, 1);
             }
         }
+
+        // What the build kernels write: the drawn set, or with Interpolate the one it reads.
+        GraphicsBuffer BuiltPoints => interpolate?.Points ?? points;
+        GraphicsBuffer BuiltSegments => interpolate?.Segments ?? segments;
+        GraphicsBuffer BuiltCounters => interpolate?.Counters ?? counters;
 
         void Dispatch(int kernel, ComputeBuffer particles, int groups)
         {
             build.SetBuffer(kernel, ParticlesId, particles);
             build.SetBuffer(kernel, HistoryId, history);
             build.SetBuffer(kernel, MetaId, meta);
-            build.SetBuffer(kernel, PointsId, points);
-            build.SetBuffer(kernel, SegmentsId, segments);
-            build.SetBuffer(kernel, CountersId, counters);
+            build.SetBuffer(kernel, PointsId, BuiltPoints);
+            build.SetBuffer(kernel, SegmentsId, BuiltSegments);
+            build.SetBuffer(kernel, CountersId, BuiltCounters);
             build.SetBuffer(kernel, PointRowsId, pointRows);
             build.SetBuffer(kernel, DrawnId, drawnParticles);
             build.Dispatch(kernel, groups, 1, 1);
@@ -418,7 +433,7 @@ namespace LiberaFx.Unity
             properties.SetVector(UpId, new Vector4((float)draw.up[0], (float)draw.up[1], (float)draw.up[2], 0));
             properties.SetInt(FacingId, draw.cameraFacing && !draw.crossRibbon ? 1 : 0);
             properties.SetInt(PlanesId, (int)draw.Planes);
-            properties.SetInt(SubdivisionsId, Mathf.Clamp((int)draw.subdivisions, 1, 16));
+            properties.SetInt(CurvePiecesId, draw.CurvePieces);
             properties.SetInt(SegmentCapacityId, segments.count);
             // Point widths are Size.x × Width in simulation units, the whole width (#378): × SizeScale the ribbon is as
             // wide as a sprite of the same particle and as a CPU ribbon.
@@ -461,6 +476,7 @@ namespace LiberaFx.Unity
         void Release()
         {
             ReleaseFurtherViews();
+            interpolate?.Release();
             history?.Release(); meta?.Release(); points?.Release(); segments?.Release(); counters?.Release(); args?.Release();
             instructions?.Release(); registers?.Release(); ranks?.Release(); outputs?.Release();
             history = meta = points = segments = counters = args = null;
@@ -475,6 +491,7 @@ namespace LiberaFx.Unity
             pointRows = null;
             if (build) DestroyOwned(build);
             if (customShader) DestroyOwned(customShader);
+            interpolate?.Dispose();
             renderPass?.Dispose();
             surface?.Dispose();
             LiberaFxSharedMaterials.Release(material);

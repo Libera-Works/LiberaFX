@@ -210,7 +210,7 @@ void FrameMain(uint3 id)
         LIBERA_STORE(Points, k * 3u + 2u, float4(strip.x, asfloat(bits), strip.z, strip.w));
     }
     // #301: the points may have moved, so the spare directions Build stored are made again (points without a Normal).
-    LiberaRibbonStoreSpares(first, last, closed);
+    LiberaRibbonStoreSpares(first, last, closed, LIBERA_CONST(CurvePieces));
     if (closed && last > first)
     {
         // #186: the seam is the first point again (its side too, so the loop does not twist there); only U stays its own.

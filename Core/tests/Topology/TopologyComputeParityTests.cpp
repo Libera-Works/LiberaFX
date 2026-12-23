@@ -407,7 +407,7 @@ void hardTrails()
                 k.rule = 1;
                 k.trailPoints = trailPoints;
                 k.pointCapacity = k.segmentCapacity = slots * (trailPoints + 1);
-                k.subdivisions = k.planes = 1;
+                k.planes = 1;
                 k.reset = step == 0;
                 k.time = float(step / 2) / 30.0f; // every time twice
                 k.maxAge = 0.12f;

@@ -9,7 +9,7 @@
 //   birth order: a particle links to the next live slot (within 64 slots) when
 //   that one is younger, or the same age in a later slot.
 // - A slot reused by a new particle starts a new trail (the old one is dropped).
-// - The tail taper is computed on the control points; smoothing interpolates it.
+// - The tail taper is computed on the built points; GpuTopologyInterpolate (#409) mixes it for the points between them.
 // - Neighbour rules (topology-ops-restore T2) search every slot (the host limits
 //   the capacity), keep each particle's MaxNeighbors nearest within the radius
 //   (ties by slot) and use the symmetric union of those lists. Shortest Path
@@ -631,7 +631,7 @@ void BuildMain(uint3 id)
         LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
     // #301: lane y holds the spare side direction, unless it identifies the source slot (a readback, not drawn here).
-    if (LiberaTopologyMode(15u, 1u) == 0u) LiberaRibbonStoreSpares(first, first + stored - 1u, closed);
+    if (LiberaTopologyMode(15u, 1u) == 0u) LiberaRibbonStoreSpares(first, first + stored - 1u, closed, 1u);
 }
 
 // Neighbour rules: each live particle's MaxNeighbors nearest within the radius (ties by slot).
@@ -761,7 +761,7 @@ void ArgsMain(uint3 id)
 {
     if (id.x != 0u) return;
     uint segments = min(LIBERA_LOAD(Counters, 1u), LIBERA_CONST(SegmentCapacity));
-    LIBERA_STORE(Counters, 4u, segments * LIBERA_CONST(Subdivisions) * (LIBERA_CONST(Planes) & 255u) * 6u);
+    LIBERA_STORE(Counters, 4u, segments * (LIBERA_CONST(Planes) & 255u) * 6u);
     LIBERA_STORE(Counters, 5u, 1u);
     LIBERA_STORE(Counters, 6u, 0u);
     LIBERA_STORE(Counters, 7u, 0u);

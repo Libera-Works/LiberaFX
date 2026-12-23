@@ -22,7 +22,7 @@ func run() -> void:
 				"Extension library loaded"):
 			return
 	var lines := FileAccess.get_file_as_string("res://gpu-topology.txt").strip_edges().split("\n")
-	if not check(lines.size() == 12, "Twelve GPU topology fixtures (two Custom Topologies, a looped and a placed Chain)"):
+	if not check(lines.size() == 13, "Thirteen GPU topology fixtures (two Custom Topologies, a looped, a placed and an interpolated Chain)"):
 		return
 	var camera := Camera3D.new()
 	root.add_child(camera)
@@ -89,6 +89,8 @@ func run() -> void:
 		var shown: int = mini(built, points.size() / 12)
 		if name == "gpu-chain-loop" and not check_loop(points, shown, name):
 			return
+		if name == "gpu-interpolated" and not check_interpolated(points, shown, segments, name):
+			return
 		var mean := Vector3.ZERO
 		for p in shown:
 			mean += Vector3(points[p * 12], points[p * 12 + 1], points[p * 12 + 2]) / maxi(shown, 1)
@@ -101,6 +103,33 @@ func run() -> void:
 			return
 	print("PASS: Godot builds every GPU topology rule like Unreal")
 	quit(0)
+
+
+# #409: Interpolate (Linear, 8 pieces): seven points between two particles, on the straight line between them. Same check
+# as Unreal and Unity.
+func check_interpolated(points: PackedFloat32Array, shown: int, segments: int, name: String) -> bool:
+	const PIECES := 8
+	if not check(segments % PIECES == 0, name + " divides every link into 8 (%d segments)" % segments):
+		return false
+	var bits := points.to_byte_array()
+	var added := 0
+	for p in shown:
+		var first := bits.decode_u32((p * 12 + 10) * 4) & 0x7fffffff
+		var step := (p - first) % PIECES
+		var from := p - step
+		if step == 0 or from + PIECES >= shown:
+			continue
+		var place := func(i: int) -> Vector3: return Vector3(points[i * 12], points[i * 12 + 1], points[i * 12 + 2])
+		var a: Vector3 = place.call(from)
+		var b: Vector3 = place.call(from + PIECES)
+		var here: Vector3 = place.call(p)
+		var expected := a.lerp(b, step / float(PIECES))
+		if not check(here.distance_to(expected) <= 1e-3 + 1e-4 * a.distance_to(b),
+				name + " point %d lies on its link: %s for %s" % [p, here, expected]):
+			return false
+		added += 1 if a.distance_to(b) > 1e-3 else 0
+	print("OBS: ", name, " added points checked: ", added)
+	return check(added >= PIECES - 1, name + " puts points between the particles")
 
 
 # #186: the Loop closes every strip of three or more points: bit 31 on its first index marks it, and its last point is

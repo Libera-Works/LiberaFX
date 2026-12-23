@@ -3087,6 +3087,10 @@
         {
           "from": "topo/gpu-chain-placed.lfxp",
           "to": "gpu-chain-placed.lfxp"
+        },
+        {
+          "from": "topo/gpu-interpolated.lfxp",
+          "to": "gpu-interpolated.lfxp"
         }
       ],
       "repoFiles": [],
