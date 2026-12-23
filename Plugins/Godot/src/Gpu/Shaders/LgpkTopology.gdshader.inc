@@ -76,14 +76,14 @@ void vertex() {
         if (a != 0xffffffffu && a >= first && a < last && // and, #301, one between two points at the same place
             !LiberaTopologyStripSegmentEmpty(topology_point(a, 0u).xyz, topology_point(a + 1u, 0u).xyz)) {
             uint b = a + 1u;
-            float t = float(smoothing + end) / float(steps);
+            float t = LiberaTopologyStripPlace(smoothing, end, steps);
             vec3 derivative;
             vec4 point_a = topology_point(a, 0u);
             vec4 point_b = topology_point(b, 0u);
             vec3 before = topology_point(LiberaTopologyStripBefore(a, first, last, closed), 0u).xyz;
             vec3 after = topology_point(LiberaTopologyStripAfter(b, first, last, closed), 0u).xyz;
             vec3 position = LiberaTopologyStripCurve(before, point_a.xyz, point_b.xyz, after, t, derivative);
-            float width = mix(point_a.w, point_b.w, t);
+            float width = LiberaTopologyStripBetween(point_a.w, point_b.w, t);
             vec4 color = mix(topology_point(a, 1u), topology_point(b, 1u), t);
             float u = mix(strip.x, topology_point(b, 2u).x, t);
             mat4 sim_to_world = MODEL_MATRIX * topology_sim_to_host;

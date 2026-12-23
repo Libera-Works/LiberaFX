@@ -37,7 +37,7 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     if (a < first || a >= last) return o;
     uint b = a + 1u;
     if (LiberaTopologyStripSegmentEmpty(LiberaTopologyDrawPosition(a), LiberaTopologyDrawPosition(b))) return o; // #301
-    float t = float(smoothing + end) / float(steps);
+    float t = LiberaTopologyStripPlace(smoothing, end, steps);
     float3 derivative;
     float3 p0 = LiberaTopologyDrawPosition(LiberaTopologyStripBefore(a, first, last, closed));
     float3 p1 = LiberaTopologyDrawPosition(a);
@@ -46,7 +46,7 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     float3 position = LiberaTopologyStripCurve(p0, p1, p2, p3, t, derivative);
     float4 pointA = LIBERA_LOAD(Points, a * 3u);
     float4 pointB = LIBERA_LOAD(Points, b * 3u);
-    float width = lerp(pointA.w, pointB.w, t);
+    float width = LiberaTopologyStripBetween(pointA.w, pointB.w, t);
     float4 color = lerp(LIBERA_LOAD(Points, a * 3u + 1u), LIBERA_LOAD(Points, b * 3u + 1u), t);
     float u = lerp(strip.x, LIBERA_LOAD(Points, b * 3u + 2u).x, t);
     float3 host = LIBERA_TRANSFORM(SimToHost, float4(position, 1.0)).xyz + LIBERA_CONST(PreViewTranslation).xyz;

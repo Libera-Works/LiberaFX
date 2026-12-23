@@ -274,6 +274,58 @@ void checkGpu(const Case& c, const std::vector<V3>& cpuSides)
 #endif
 
 #if defined(LIBERAFX_RIBBON_GPU_STRIP)
+// #408: two neighbouring quads share an edge: the end of one and the start of the next place the same two corners, bit by
+// bit (either way round: at a fold back left and right change places), also far from the origin. Otherwise single pixels
+// between them are left out or drawn twice.
+void checkJoints(const Case& c, V3 offset)
+{
+    const auto count = uint32_t(c.points.size());
+    if (count < 3 || distinctOrder(c.points).size() != count) return;
+    auto position = [&](uint32_t i) { return gr::float3(float(c.points[i].x + offset.x), float(c.points[i].y + offset.y),
+        float(c.points[i].z + offset.z)); };
+    for (auto i = 1u; i < count; ++i)
+        if (gr::LiberaTopologyStripSegmentEmpty(position(i - 1), position(i))) return; // the offset rounds them together
+    gr::Points.assign(count * 3, gr::float4());
+    for (auto i = 0u; i < count; ++i) gr::Points[i * 3] = gr::float4(position(i), c.points[i].width);
+    gr::LiberaRibbonStoreSpares(0, count - 1, false);
+    auto bits = [&](uint32_t i) { return gr::asuint(gr::Points[i * 3 + 2].y); };
+    struct Edge { gr::float3 left, right; };
+    auto edge = [&](uint32_t a, uint32_t smoothing, uint32_t end, uint32_t steps, uint32_t plane)
+    {
+        const auto t = gr::LiberaTopologyStripPlace(smoothing, end, steps);
+        gr::float3 derivative;
+        const auto p0 = position(gr::LiberaTopologyStripBefore(a, 0, count - 1, false));
+        const auto p3 = position(gr::LiberaTopologyStripAfter(a + 1, 0, count - 1, false));
+        const auto host = gr::LiberaTopologyStripCurve(p0, position(a), position(a + 1), p3, t, derivative);
+        const auto tangent = gr::LiberaTopologyStripSafeNormal(derivative, gr::float3(1.0f, 0.0f, 0.0f));
+        const auto camera = gr::float3(float(c.camera.x + offset.x), float(c.camera.y + offset.y), float(c.camera.z + offset.z));
+        const auto reference = c.facing == 1 ? camera - host
+            : c.facing == 2 ? gr::float3(float(c.camera.x), float(c.camera.y), float(c.camera.z))
+                            : gr::float3(float(c.up.x), float(c.up.y), float(c.up.z));
+        const auto spare = gr::LiberaTopologyStripParallel(tangent, reference)
+            ? gr::LiberaTopologyStripSpare(bits(a), bits(a + 1), t) : gr::float3(0, 0, 0);
+        auto side = gr::LiberaTopologyStripSide(tangent, reference, spare, plane);
+        if (t > 0 && t < 1)
+            side = gr::LiberaTopologyStripHold(side, tangent, reference,
+                gr::LiberaTopologyStripGuide(p0, position(a), position(a + 1), p3, t), plane);
+        const auto half = 0.5f * gr::LiberaTopologyStripBetween(c.points[a].width, c.points[a + 1].width, t);
+        return Edge{host + side * -half, host + side * half};
+    };
+    auto same = [](const gr::float3& a, const gr::float3& b) { return a.x == b.x && a.y == b.y && a.z == b.z; };
+    for (auto steps = 1u; steps <= 4u; ++steps)
+        for (auto plane = 0u; plane < 2u; ++plane)
+            for (auto quad = 1u; quad < (count - 1) * steps; ++quad)
+            {
+                const auto before = edge((quad - 1) / steps, (quad - 1) % steps, 1, steps, plane);
+                const auto after = edge(quad / steps, quad % steps, 0, steps, plane);
+                if ((same(before.left, after.left) && same(before.right, after.right)) ||
+                    (same(before.left, after.right) && same(before.right, after.left))) continue;
+                fail(c, ("gpu joint, steps " + std::to_string(steps) + " plane " + std::to_string(plane) + " quad " +
+                            std::to_string(quad) + " offset " + std::to_string(offset.x)).c_str(),
+                    "the two quads do not share their edge");
+            }
+}
+
 // A ring's seam (its last point, the first again) holds the first point's spare direction, and a point with a Render
 // Graph Normal keeps it.
 void checkRing()
@@ -415,6 +467,7 @@ int main()
         const auto sides = checkCpu(c);
 #if defined(LIBERAFX_RIBBON_GPU_STRIP)
         checkGpu(c, sides);
+        for (const auto offset : {0.0, 100.0, 1000.0}) checkJoints(c, {offset, 0, offset});
 #else
         (void)sides;
 #endif

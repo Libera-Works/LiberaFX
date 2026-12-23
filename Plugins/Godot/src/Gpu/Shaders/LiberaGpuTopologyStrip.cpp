@@ -115,10 +115,37 @@ vec3 LiberaTopologyStripSafeNormal(vec3 v, vec3 fallback)
     return magnitude > 0.000000000001 ? v / magnitude : fallback;
 }
 
+// The place along a segment of a quad's corners: exactly 0 and 1 at the segment's points (a division may round).
+float LiberaTopologyStripPlace(uint smoothing, uint end, uint steps)
+{
+    return smoothing + end >= steps ? 1.0 : float(smoothing + end) / float(steps);
+}
+
+// A point's value between a segment's two points: exactly the second point's at t = 1, so two segments agree there (#408).
+float LiberaTopologyStripBetween(float a, float b, float t)
+{
+    return t < 1.0 ? mix(a, b, t) : b;
+}
+
+vec3 LiberaTopologyStripBetween3(vec3 a, vec3 b, float t)
+{
+    if (t < 1.0) return mix(a, b, t);
+    return b;
+}
+
 // Catmull-Rom between p1 and p2 at t (p0 and p3 the neighbours, repeated at strip ends), with its
-// derivative (the chord when the curve stalls).
+// derivative (the chord when the curve stalls: a fold back, where the chords of the two segments are opposite, so both
+// place the same edge).
+// #408: at its ends the curve is the point itself. The sum rounds there, and the next segment starts on the point: their
+// shared edge was two edges, and single pixels between them were left out or drawn twice.
 vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out vec3 derivative)
 {
+    if (t <= 0.0 || t >= 1.0)
+    {
+        derivative = 0.5 * (t <= 0.0 ? p2 - p0 : p3 - p1);
+        if (length(derivative) <= 0.000000000001) derivative = p2 - p1;
+        return t <= 0.0 ? p1 : p2;
+    }
     float t2 = t * t;
     float t3 = t2 * t;
     derivative = 0.5 * ((p2 - p0) + 2.0 * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t + 3.0 * (3.0 * p1 - p0 - 3.0 * p2 + p3) * t2);
@@ -229,7 +256,8 @@ vec3 LiberaTopologyStripUnpackDirection(uint bits)
     if (z < 0.0)
     {
         float ox = x;
-        x = (1.0 - abs(y)) * LiberaTopologyStripSignNotZero(ox);
+)LFX"
+R"LFX(        x = (1.0 - abs(y)) * LiberaTopologyStripSignNotZero(ox);
         y = (1.0 - abs(ox)) * LiberaTopologyStripSignNotZero(y);
     }
     return LiberaTopologyStripSafeNormal(vec3(x, y, z), vec3(0.0, 0.0, 0.0));
@@ -250,14 +278,14 @@ vec3 LiberaTopologyStripUnpackSpare(uint bits)
 // #301: the spare direction at a vertex between two points (topology space), from their third vectors' .y.
 vec3 LiberaTopologyStripSpare(uint bitsA, uint bitsB, float t)
 {
-    return mix(LiberaTopologyStripUnpackSpare(bitsA), LiberaTopologyStripUnpackSpare(bitsB), t);
+    return LiberaTopologyStripBetween3(LiberaTopologyStripUnpackSpare(bitsA), LiberaTopologyStripUnpackSpare(bitsB), t);
 }
 
 // The reference across the strip at a vertex: the points' Render Graph Normals (unpacked, interpolated) when either
 // has one, else the draw's facing reference.
 vec3 LiberaTopologyStripReference(vec3 normalA, vec3 normalB, float t, vec3 facing)
 {
-    vec3 normal = mix(normalA, normalB, t);
+    vec3 normal = LiberaTopologyStripBetween3(normalA, normalB, t);
     return length(normal) > 0.000001 ? normal : facing;
 }
 )LFX"

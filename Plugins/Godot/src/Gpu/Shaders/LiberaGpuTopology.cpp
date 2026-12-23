@@ -375,10 +375,37 @@ vec3 LiberaTopologyStripSafeNormal(vec3 v, vec3 fallback)
     return magnitude > 0.000000000001 ? v / magnitude : fallback;
 }
 
+// The place along a segment of a quad's corners: exactly 0 and 1 at the segment's points (a division may round).
+float LiberaTopologyStripPlace(uint smoothing, uint end, uint steps)
+{
+    return smoothing + end >= steps ? 1.0 : float(smoothing + end) / float(steps);
+}
+
+// A point's value between a segment's two points: exactly the second point's at t = 1, so two segments agree there (#408).
+float LiberaTopologyStripBetween(float a, float b, float t)
+{
+    return t < 1.0 ? mix(a, b, t) : b;
+}
+
+vec3 LiberaTopologyStripBetween3(vec3 a, vec3 b, float t)
+{
+    if (t < 1.0) return mix(a, b, t);
+    return b;
+}
+
 // Catmull-Rom between p1 and p2 at t (p0 and p3 the neighbours, repeated at strip ends), with its
-// derivative (the chord when the curve stalls).
+// derivative (the chord when the curve stalls: a fold back, where the chords of the two segments are opposite, so both
+// place the same edge).
+// #408: at its ends the curve is the point itself. The sum rounds there, and the next segment starts on the point: their
+// shared edge was two edges, and single pixels between them were left out or drawn twice.
 vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out vec3 derivative)
 {
+    if (t <= 0.0 || t >= 1.0)
+    {
+        derivative = 0.5 * (t <= 0.0 ? p2 - p0 : p3 - p1);
+        if (length(derivative) <= 0.000000000001) derivative = p2 - p1;
+        return t <= 0.0 ? p1 : p2;
+    }
     float t2 = t * t;
     float t3 = t2 * t;
     derivative = 0.5 * ((p2 - p0) + 2.0 * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t + 3.0 * (3.0 * p1 - p0 - 3.0 * p2 + p3) * t2);
@@ -435,7 +462,8 @@ vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plan
 
 // The side inside a smoothed segment (0 < t < 1) with the sign the guide direction (host space,
 // LiberaTopologyStripGuide) gives it.
-vec3 LiberaTopologyStripHold(vec3 side, vec3 tangent, vec3 reference, vec3 guide, uint plane)
+)LFX"
+R"LFX(vec3 LiberaTopologyStripHold(vec3 side, vec3 tangent, vec3 reference, vec3 guide, uint plane)
 {
     vec3 steady = LiberaTopologyStripSafeNormal(guide, vec3(0.0, 0.0, 0.0));
     if (LiberaTopologyStripParallel(steady, reference)) return side;
@@ -459,8 +487,7 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
     if (!(sum > 0.000000000001)) return 0u;
     vec3 n = normal / sum;
     float x = n.x;
-)LFX"
-R"LFX(    float y = n.y;
+    float y = n.y;
     if (n.z < 0.0)
     {
         x = (1.0 - abs(n.y)) * LiberaTopologyStripSignNotZero(n.x);
@@ -511,14 +538,14 @@ vec3 LiberaTopologyStripUnpackSpare(uint bits)
 // #301: the spare direction at a vertex between two points (topology space), from their third vectors' .y.
 vec3 LiberaTopologyStripSpare(uint bitsA, uint bitsB, float t)
 {
-    return mix(LiberaTopologyStripUnpackSpare(bitsA), LiberaTopologyStripUnpackSpare(bitsB), t);
+    return LiberaTopologyStripBetween3(LiberaTopologyStripUnpackSpare(bitsA), LiberaTopologyStripUnpackSpare(bitsB), t);
 }
 
 // The reference across the strip at a vertex: the points' Render Graph Normals (unpacked, interpolated) when either
 // has one, else the draw's facing reference.
 vec3 LiberaTopologyStripReference(vec3 normalA, vec3 normalB, float t, vec3 facing)
 {
-    vec3 normal = mix(normalA, normalB, t);
+    vec3 normal = LiberaTopologyStripBetween3(normalA, normalB, t);
     return length(normal) > 0.000001 ? normal : facing;
 }
 #endif
@@ -740,7 +767,8 @@ float LiberaTopologyEmitted(float emitted, float step)
 {
     float result = emitted + step;
     vec4 uv = pc.Uv;
-    if (pc.UvMode == 4u && uv.y == 0.0 && uv.x > 0.0) result -= floor(result / uv.x) * uv.x;
+)LFX"
+R"LFX(    if (pc.UvMode == 4u && uv.y == 0.0 && uv.x > 0.0) result -= floor(result / uv.x) * uv.x;
     return result;
 }
 
@@ -765,8 +793,7 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
     if (!(excess > 0.0)) return meta;
     for (uint guard = 0u; guard < points && meta.y > 0u; ++guard)
     {
-)LFX"
-R"LFX(        uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
+        uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
         bool committed = meta.y > 1u;
         bool head = (meta.w & 1u) != 0u;
         if (!committed && !head) break;
@@ -1038,7 +1065,8 @@ void TrailMain(uvec3 id)
         }
         // #149: the emitted length runs on from the last committed point, even one Max Age already dropped (a new
         // trail starts at 0).
-        float emitted = replacedEmitted; // a replaced oldest point keeps its own
+)LFX"
+R"LFX(        float emitted = replacedEmitted; // a replaced oldest point keeps its own
         if (meta.y > 0u || (!replaced && (meta.w & 4u) != 0u))
         {
             uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
@@ -1070,8 +1098,7 @@ void BuildMain(uvec3 id)
     }
     uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
-)LFX"
-R"LFX(    if (rule == 1u)
+    if (rule == 1u)
     {
         meta = _Meta[slot];
         count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
@@ -1301,7 +1328,8 @@ void RelaxMain(uvec3 id)
     vec4 mixed = own;
     if (count > 0u)
     {
-        if (aggregate == 0u) total /= float(count);
+)LFX"
+R"LFX(        if (aggregate == 0u) total /= float(count);
         mixed = clamp(mix(own, total, pc.Neighbors.z), vec4(-3.0e38), vec4(3.0e38));
     }
     _History[base + target]=mixed;
@@ -1696,10 +1724,37 @@ vec3 LiberaTopologyStripSafeNormal(vec3 v, vec3 fallback)
     return magnitude > 0.000000000001 ? v / magnitude : fallback;
 }
 
+// The place along a segment of a quad's corners: exactly 0 and 1 at the segment's points (a division may round).
+float LiberaTopologyStripPlace(uint smoothing, uint end, uint steps)
+{
+    return smoothing + end >= steps ? 1.0 : float(smoothing + end) / float(steps);
+}
+
+// A point's value between a segment's two points: exactly the second point's at t = 1, so two segments agree there (#408).
+float LiberaTopologyStripBetween(float a, float b, float t)
+{
+    return t < 1.0 ? mix(a, b, t) : b;
+}
+
+vec3 LiberaTopologyStripBetween3(vec3 a, vec3 b, float t)
+{
+    if (t < 1.0) return mix(a, b, t);
+    return b;
+}
+
 // Catmull-Rom between p1 and p2 at t (p0 and p3 the neighbours, repeated at strip ends), with its
-// derivative (the chord when the curve stalls).
+// derivative (the chord when the curve stalls: a fold back, where the chords of the two segments are opposite, so both
+// place the same edge).
+// #408: at its ends the curve is the point itself. The sum rounds there, and the next segment starts on the point: their
+// shared edge was two edges, and single pixels between them were left out or drawn twice.
 vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out vec3 derivative)
 {
+    if (t <= 0.0 || t >= 1.0)
+    {
+        derivative = 0.5 * (t <= 0.0 ? p2 - p0 : p3 - p1);
+        if (length(derivative) <= 0.000000000001) derivative = p2 - p1;
+        return t <= 0.0 ? p1 : p2;
+    }
     float t2 = t * t;
     float t3 = t2 * t;
     derivative = 0.5 * ((p2 - p0) + 2.0 * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t + 3.0 * (3.0 * p1 - p0 - 3.0 * p2 + p3) * t2);
@@ -1756,7 +1811,8 @@ vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plan
 
 // The side inside a smoothed segment (0 < t < 1) with the sign the guide direction (host space,
 // LiberaTopologyStripGuide) gives it.
-vec3 LiberaTopologyStripHold(vec3 side, vec3 tangent, vec3 reference, vec3 guide, uint plane)
+)LFX"
+R"LFX(vec3 LiberaTopologyStripHold(vec3 side, vec3 tangent, vec3 reference, vec3 guide, uint plane)
 {
     vec3 steady = LiberaTopologyStripSafeNormal(guide, vec3(0.0, 0.0, 0.0));
     if (LiberaTopologyStripParallel(steady, reference)) return side;
@@ -1780,8 +1836,7 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
     if (!(sum > 0.000000000001)) return 0u;
     vec3 n = normal / sum;
     float x = n.x;
-)LFX"
-R"LFX(    float y = n.y;
+    float y = n.y;
     if (n.z < 0.0)
     {
         x = (1.0 - abs(n.y)) * LiberaTopologyStripSignNotZero(n.x);
@@ -1832,14 +1887,14 @@ vec3 LiberaTopologyStripUnpackSpare(uint bits)
 // #301: the spare direction at a vertex between two points (topology space), from their third vectors' .y.
 vec3 LiberaTopologyStripSpare(uint bitsA, uint bitsB, float t)
 {
-    return mix(LiberaTopologyStripUnpackSpare(bitsA), LiberaTopologyStripUnpackSpare(bitsB), t);
+    return LiberaTopologyStripBetween3(LiberaTopologyStripUnpackSpare(bitsA), LiberaTopologyStripUnpackSpare(bitsB), t);
 }
 
 // The reference across the strip at a vertex: the points' Render Graph Normals (unpacked, interpolated) when either
 // has one, else the draw's facing reference.
 vec3 LiberaTopologyStripReference(vec3 normalA, vec3 normalB, float t, vec3 facing)
 {
-    vec3 normal = mix(normalA, normalB, t);
+    vec3 normal = LiberaTopologyStripBetween3(normalA, normalB, t);
     return length(normal) > 0.000001 ? normal : facing;
 }
 #endif
@@ -2061,7 +2116,8 @@ float LiberaTopologyEmitted(float emitted, float step)
 {
     float result = emitted + step;
     vec4 uv = pc.Uv;
-    if (pc.UvMode == 4u && uv.y == 0.0 && uv.x > 0.0) result -= floor(result / uv.x) * uv.x;
+)LFX"
+R"LFX(    if (pc.UvMode == 4u && uv.y == 0.0 && uv.x > 0.0) result -= floor(result / uv.x) * uv.x;
     return result;
 }
 
@@ -2086,8 +2142,7 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
     if (!(excess > 0.0)) return meta;
     for (uint guard = 0u; guard < points && meta.y > 0u; ++guard)
     {
-)LFX"
-R"LFX(        uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
+        uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
         bool committed = meta.y > 1u;
         bool head = (meta.w & 1u) != 0u;
         if (!committed && !head) break;
@@ -2359,7 +2414,8 @@ void TrailMain(uvec3 id)
         }
         // #149: the emitted length runs on from the last committed point, even one Max Age already dropped (a new
         // trail starts at 0).
-        float emitted = replacedEmitted; // a replaced oldest point keeps its own
+)LFX"
+R"LFX(        float emitted = replacedEmitted; // a replaced oldest point keeps its own
         if (meta.y > 0u || (!replaced && (meta.w & 4u) != 0u))
         {
             uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
@@ -2391,8 +2447,7 @@ void BuildMain(uvec3 id)
     }
     uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
-)LFX"
-R"LFX(    if (rule == 1u)
+    if (rule == 1u)
     {
         meta = _Meta[slot];
         count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
@@ -2622,7 +2677,8 @@ void RelaxMain(uvec3 id)
     vec4 mixed = own;
     if (count > 0u)
     {
-        if (aggregate == 0u) total /= float(count);
+)LFX"
+R"LFX(        if (aggregate == 0u) total /= float(count);
         mixed = clamp(mix(own, total, pc.Neighbors.z), vec4(-3.0e38), vec4(3.0e38));
     }
     _History[base + target]=mixed;
@@ -3017,10 +3073,37 @@ vec3 LiberaTopologyStripSafeNormal(vec3 v, vec3 fallback)
     return magnitude > 0.000000000001 ? v / magnitude : fallback;
 }
 
+// The place along a segment of a quad's corners: exactly 0 and 1 at the segment's points (a division may round).
+float LiberaTopologyStripPlace(uint smoothing, uint end, uint steps)
+{
+    return smoothing + end >= steps ? 1.0 : float(smoothing + end) / float(steps);
+}
+
+// A point's value between a segment's two points: exactly the second point's at t = 1, so two segments agree there (#408).
+float LiberaTopologyStripBetween(float a, float b, float t)
+{
+    return t < 1.0 ? mix(a, b, t) : b;
+}
+
+vec3 LiberaTopologyStripBetween3(vec3 a, vec3 b, float t)
+{
+    if (t < 1.0) return mix(a, b, t);
+    return b;
+}
+
 // Catmull-Rom between p1 and p2 at t (p0 and p3 the neighbours, repeated at strip ends), with its
-// derivative (the chord when the curve stalls).
+// derivative (the chord when the curve stalls: a fold back, where the chords of the two segments are opposite, so both
+// place the same edge).
+// #408: at its ends the curve is the point itself. The sum rounds there, and the next segment starts on the point: their
+// shared edge was two edges, and single pixels between them were left out or drawn twice.
 vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out vec3 derivative)
 {
+    if (t <= 0.0 || t >= 1.0)
+    {
+        derivative = 0.5 * (t <= 0.0 ? p2 - p0 : p3 - p1);
+        if (length(derivative) <= 0.000000000001) derivative = p2 - p1;
+        return t <= 0.0 ? p1 : p2;
+    }
     float t2 = t * t;
     float t3 = t2 * t;
     derivative = 0.5 * ((p2 - p0) + 2.0 * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t + 3.0 * (3.0 * p1 - p0 - 3.0 * p2 + p3) * t2);
@@ -3077,7 +3160,8 @@ vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plan
 
 // The side inside a smoothed segment (0 < t < 1) with the sign the guide direction (host space,
 // LiberaTopologyStripGuide) gives it.
-vec3 LiberaTopologyStripHold(vec3 side, vec3 tangent, vec3 reference, vec3 guide, uint plane)
+)LFX"
+R"LFX(vec3 LiberaTopologyStripHold(vec3 side, vec3 tangent, vec3 reference, vec3 guide, uint plane)
 {
     vec3 steady = LiberaTopologyStripSafeNormal(guide, vec3(0.0, 0.0, 0.0));
     if (LiberaTopologyStripParallel(steady, reference)) return side;
@@ -3101,8 +3185,7 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
     if (!(sum > 0.000000000001)) return 0u;
     vec3 n = normal / sum;
     float x = n.x;
-)LFX"
-R"LFX(    float y = n.y;
+    float y = n.y;
     if (n.z < 0.0)
     {
         x = (1.0 - abs(n.y)) * LiberaTopologyStripSignNotZero(n.x);
@@ -3153,14 +3236,14 @@ vec3 LiberaTopologyStripUnpackSpare(uint bits)
 // #301: the spare direction at a vertex between two points (topology space), from their third vectors' .y.
 vec3 LiberaTopologyStripSpare(uint bitsA, uint bitsB, float t)
 {
-    return mix(LiberaTopologyStripUnpackSpare(bitsA), LiberaTopologyStripUnpackSpare(bitsB), t);
+    return LiberaTopologyStripBetween3(LiberaTopologyStripUnpackSpare(bitsA), LiberaTopologyStripUnpackSpare(bitsB), t);
 }
 
 // The reference across the strip at a vertex: the points' Render Graph Normals (unpacked, interpolated) when either
 // has one, else the draw's facing reference.
 vec3 LiberaTopologyStripReference(vec3 normalA, vec3 normalB, float t, vec3 facing)
 {
-    vec3 normal = mix(normalA, normalB, t);
+    vec3 normal = LiberaTopologyStripBetween3(normalA, normalB, t);
     return length(normal) > 0.000001 ? normal : facing;
 }
 #endif
@@ -3382,7 +3465,8 @@ float LiberaTopologyEmitted(float emitted, float step)
 {
     float result = emitted + step;
     vec4 uv = pc.Uv;
-    if (pc.UvMode == 4u && uv.y == 0.0 && uv.x > 0.0) result -= floor(result / uv.x) * uv.x;
+)LFX"
+R"LFX(    if (pc.UvMode == 4u && uv.y == 0.0 && uv.x > 0.0) result -= floor(result / uv.x) * uv.x;
     return result;
 }
 
@@ -3407,8 +3491,7 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
     if (!(excess > 0.0)) return meta;
     for (uint guard = 0u; guard < points && meta.y > 0u; ++guard)
     {
-)LFX"
-R"LFX(        uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
+        uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
         bool committed = meta.y > 1u;
         bool head = (meta.w & 1u) != 0u;
         if (!committed && !head) break;
@@ -3680,7 +3763,8 @@ void TrailMain(uvec3 id)
         }
         // #149: the emitted length runs on from the last committed point, even one Max Age already dropped (a new
         // trail starts at 0).
-        float emitted = replacedEmitted; // a replaced oldest point keeps its own
+)LFX"
+R"LFX(        float emitted = replacedEmitted; // a replaced oldest point keeps its own
         if (meta.y > 0u || (!replaced && (meta.w & 4u) != 0u))
         {
             uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
@@ -3712,8 +3796,7 @@ void BuildMain(uvec3 id)
     }
     uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
-)LFX"
-R"LFX(    if (rule == 1u)
+    if (rule == 1u)
     {
         meta = _Meta[slot];
         count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
@@ -3943,7 +4026,8 @@ void RelaxMain(uvec3 id)
     vec4 mixed = own;
     if (count > 0u)
     {
-        if (aggregate == 0u) total /= float(count);
+)LFX"
+R"LFX(        if (aggregate == 0u) total /= float(count);
         mixed = clamp(mix(own, total, pc.Neighbors.z), vec4(-3.0e38), vec4(3.0e38));
     }
     _History[base + target]=mixed;
@@ -4338,10 +4422,37 @@ vec3 LiberaTopologyStripSafeNormal(vec3 v, vec3 fallback)
     return magnitude > 0.000000000001 ? v / magnitude : fallback;
 }
 
+// The place along a segment of a quad's corners: exactly 0 and 1 at the segment's points (a division may round).
+float LiberaTopologyStripPlace(uint smoothing, uint end, uint steps)
+{
+    return smoothing + end >= steps ? 1.0 : float(smoothing + end) / float(steps);
+}
+
+// A point's value between a segment's two points: exactly the second point's at t = 1, so two segments agree there (#408).
+float LiberaTopologyStripBetween(float a, float b, float t)
+{
+    return t < 1.0 ? mix(a, b, t) : b;
+}
+
+vec3 LiberaTopologyStripBetween3(vec3 a, vec3 b, float t)
+{
+    if (t < 1.0) return mix(a, b, t);
+    return b;
+}
+
 // Catmull-Rom between p1 and p2 at t (p0 and p3 the neighbours, repeated at strip ends), with its
-// derivative (the chord when the curve stalls).
+// derivative (the chord when the curve stalls: a fold back, where the chords of the two segments are opposite, so both
+// place the same edge).
+// #408: at its ends the curve is the point itself. The sum rounds there, and the next segment starts on the point: their
+// shared edge was two edges, and single pixels between them were left out or drawn twice.
 vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out vec3 derivative)
 {
+    if (t <= 0.0 || t >= 1.0)
+    {
+        derivative = 0.5 * (t <= 0.0 ? p2 - p0 : p3 - p1);
+        if (length(derivative) <= 0.000000000001) derivative = p2 - p1;
+        return t <= 0.0 ? p1 : p2;
+    }
     float t2 = t * t;
     float t3 = t2 * t;
     derivative = 0.5 * ((p2 - p0) + 2.0 * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t + 3.0 * (3.0 * p1 - p0 - 3.0 * p2 + p3) * t2);
@@ -4398,7 +4509,8 @@ vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plan
 
 // The side inside a smoothed segment (0 < t < 1) with the sign the guide direction (host space,
 // LiberaTopologyStripGuide) gives it.
-vec3 LiberaTopologyStripHold(vec3 side, vec3 tangent, vec3 reference, vec3 guide, uint plane)
+)LFX"
+R"LFX(vec3 LiberaTopologyStripHold(vec3 side, vec3 tangent, vec3 reference, vec3 guide, uint plane)
 {
     vec3 steady = LiberaTopologyStripSafeNormal(guide, vec3(0.0, 0.0, 0.0));
     if (LiberaTopologyStripParallel(steady, reference)) return side;
@@ -4422,8 +4534,7 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
     if (!(sum > 0.000000000001)) return 0u;
     vec3 n = normal / sum;
     float x = n.x;
-)LFX"
-R"LFX(    float y = n.y;
+    float y = n.y;
     if (n.z < 0.0)
     {
         x = (1.0 - abs(n.y)) * LiberaTopologyStripSignNotZero(n.x);
@@ -4474,14 +4585,14 @@ vec3 LiberaTopologyStripUnpackSpare(uint bits)
 // #301: the spare direction at a vertex between two points (topology space), from their third vectors' .y.
 vec3 LiberaTopologyStripSpare(uint bitsA, uint bitsB, float t)
 {
-    return mix(LiberaTopologyStripUnpackSpare(bitsA), LiberaTopologyStripUnpackSpare(bitsB), t);
+    return LiberaTopologyStripBetween3(LiberaTopologyStripUnpackSpare(bitsA), LiberaTopologyStripUnpackSpare(bitsB), t);
 }
 
 // The reference across the strip at a vertex: the points' Render Graph Normals (unpacked, interpolated) when either
 // has one, else the draw's facing reference.
 vec3 LiberaTopologyStripReference(vec3 normalA, vec3 normalB, float t, vec3 facing)
 {
-    vec3 normal = mix(normalA, normalB, t);
+    vec3 normal = LiberaTopologyStripBetween3(normalA, normalB, t);
     return length(normal) > 0.000001 ? normal : facing;
 }
 #endif
@@ -4703,7 +4814,8 @@ float LiberaTopologyEmitted(float emitted, float step)
 {
     float result = emitted + step;
     vec4 uv = pc.Uv;
-    if (pc.UvMode == 4u && uv.y == 0.0 && uv.x > 0.0) result -= floor(result / uv.x) * uv.x;
+)LFX"
+R"LFX(    if (pc.UvMode == 4u && uv.y == 0.0 && uv.x > 0.0) result -= floor(result / uv.x) * uv.x;
     return result;
 }
 
@@ -4728,8 +4840,7 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
     if (!(excess > 0.0)) return meta;
     for (uint guard = 0u; guard < points && meta.y > 0u; ++guard)
     {
-)LFX"
-R"LFX(        uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
+        uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
         bool committed = meta.y > 1u;
         bool head = (meta.w & 1u) != 0u;
         if (!committed && !head) break;
@@ -5001,7 +5112,8 @@ void TrailMain(uvec3 id)
         }
         // #149: the emitted length runs on from the last committed point, even one Max Age already dropped (a new
         // trail starts at 0).
-        float emitted = replacedEmitted; // a replaced oldest point keeps its own
+)LFX"
+R"LFX(        float emitted = replacedEmitted; // a replaced oldest point keeps its own
         if (meta.y > 0u || (!replaced && (meta.w & 4u) != 0u))
         {
             uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
@@ -5033,8 +5145,7 @@ void BuildMain(uvec3 id)
     }
     uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
-)LFX"
-R"LFX(    if (rule == 1u)
+    if (rule == 1u)
     {
         meta = _Meta[slot];
         count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
@@ -5264,7 +5375,8 @@ void RelaxMain(uvec3 id)
     vec4 mixed = own;
     if (count > 0u)
     {
-        if (aggregate == 0u) total /= float(count);
+)LFX"
+R"LFX(        if (aggregate == 0u) total /= float(count);
         mixed = clamp(mix(own, total, pc.Neighbors.z), vec4(-3.0e38), vec4(3.0e38));
     }
     _History[base + target]=mixed;
@@ -5659,10 +5771,37 @@ vec3 LiberaTopologyStripSafeNormal(vec3 v, vec3 fallback)
     return magnitude > 0.000000000001 ? v / magnitude : fallback;
 }
 
+// The place along a segment of a quad's corners: exactly 0 and 1 at the segment's points (a division may round).
+float LiberaTopologyStripPlace(uint smoothing, uint end, uint steps)
+{
+    return smoothing + end >= steps ? 1.0 : float(smoothing + end) / float(steps);
+}
+
+// A point's value between a segment's two points: exactly the second point's at t = 1, so two segments agree there (#408).
+float LiberaTopologyStripBetween(float a, float b, float t)
+{
+    return t < 1.0 ? mix(a, b, t) : b;
+}
+
+vec3 LiberaTopologyStripBetween3(vec3 a, vec3 b, float t)
+{
+    if (t < 1.0) return mix(a, b, t);
+    return b;
+}
+
 // Catmull-Rom between p1 and p2 at t (p0 and p3 the neighbours, repeated at strip ends), with its
-// derivative (the chord when the curve stalls).
+// derivative (the chord when the curve stalls: a fold back, where the chords of the two segments are opposite, so both
+// place the same edge).
+// #408: at its ends the curve is the point itself. The sum rounds there, and the next segment starts on the point: their
+// shared edge was two edges, and single pixels between them were left out or drawn twice.
 vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out vec3 derivative)
 {
+    if (t <= 0.0 || t >= 1.0)
+    {
+        derivative = 0.5 * (t <= 0.0 ? p2 - p0 : p3 - p1);
+        if (length(derivative) <= 0.000000000001) derivative = p2 - p1;
+        return t <= 0.0 ? p1 : p2;
+    }
     float t2 = t * t;
     float t3 = t2 * t;
     derivative = 0.5 * ((p2 - p0) + 2.0 * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t + 3.0 * (3.0 * p1 - p0 - 3.0 * p2 + p3) * t2);
@@ -5719,7 +5858,8 @@ vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plan
 
 // The side inside a smoothed segment (0 < t < 1) with the sign the guide direction (host space,
 // LiberaTopologyStripGuide) gives it.
-vec3 LiberaTopologyStripHold(vec3 side, vec3 tangent, vec3 reference, vec3 guide, uint plane)
+)LFX"
+R"LFX(vec3 LiberaTopologyStripHold(vec3 side, vec3 tangent, vec3 reference, vec3 guide, uint plane)
 {
     vec3 steady = LiberaTopologyStripSafeNormal(guide, vec3(0.0, 0.0, 0.0));
     if (LiberaTopologyStripParallel(steady, reference)) return side;
@@ -5743,8 +5883,7 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
     if (!(sum > 0.000000000001)) return 0u;
     vec3 n = normal / sum;
     float x = n.x;
-)LFX"
-R"LFX(    float y = n.y;
+    float y = n.y;
     if (n.z < 0.0)
     {
         x = (1.0 - abs(n.y)) * LiberaTopologyStripSignNotZero(n.x);
@@ -5795,14 +5934,14 @@ vec3 LiberaTopologyStripUnpackSpare(uint bits)
 // #301: the spare direction at a vertex between two points (topology space), from their third vectors' .y.
 vec3 LiberaTopologyStripSpare(uint bitsA, uint bitsB, float t)
 {
-    return mix(LiberaTopologyStripUnpackSpare(bitsA), LiberaTopologyStripUnpackSpare(bitsB), t);
+    return LiberaTopologyStripBetween3(LiberaTopologyStripUnpackSpare(bitsA), LiberaTopologyStripUnpackSpare(bitsB), t);
 }
 
 // The reference across the strip at a vertex: the points' Render Graph Normals (unpacked, interpolated) when either
 // has one, else the draw's facing reference.
 vec3 LiberaTopologyStripReference(vec3 normalA, vec3 normalB, float t, vec3 facing)
 {
-    vec3 normal = mix(normalA, normalB, t);
+    vec3 normal = LiberaTopologyStripBetween3(normalA, normalB, t);
     return length(normal) > 0.000001 ? normal : facing;
 }
 #endif
@@ -6024,7 +6163,8 @@ float LiberaTopologyEmitted(float emitted, float step)
 {
     float result = emitted + step;
     vec4 uv = pc.Uv;
-    if (pc.UvMode == 4u && uv.y == 0.0 && uv.x > 0.0) result -= floor(result / uv.x) * uv.x;
+)LFX"
+R"LFX(    if (pc.UvMode == 4u && uv.y == 0.0 && uv.x > 0.0) result -= floor(result / uv.x) * uv.x;
     return result;
 }
 
@@ -6049,8 +6189,7 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
     if (!(excess > 0.0)) return meta;
     for (uint guard = 0u; guard < points && meta.y > 0u; ++guard)
     {
-)LFX"
-R"LFX(        uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
+        uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
         bool committed = meta.y > 1u;
         bool head = (meta.w & 1u) != 0u;
         if (!committed && !head) break;
@@ -6322,7 +6461,8 @@ void TrailMain(uvec3 id)
         }
         // #149: the emitted length runs on from the last committed point, even one Max Age already dropped (a new
         // trail starts at 0).
-        float emitted = replacedEmitted; // a replaced oldest point keeps its own
+)LFX"
+R"LFX(        float emitted = replacedEmitted; // a replaced oldest point keeps its own
         if (meta.y > 0u || (!replaced && (meta.w & 4u) != 0u))
         {
             uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
@@ -6354,8 +6494,7 @@ void BuildMain(uvec3 id)
     }
     uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
-)LFX"
-R"LFX(    if (rule == 1u)
+    if (rule == 1u)
     {
         meta = _Meta[slot];
         count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
@@ -6585,7 +6724,8 @@ void RelaxMain(uvec3 id)
     vec4 mixed = own;
     if (count > 0u)
     {
-        if (aggregate == 0u) total /= float(count);
+)LFX"
+R"LFX(        if (aggregate == 0u) total /= float(count);
         mixed = clamp(mix(own, total, pc.Neighbors.z), vec4(-3.0e38), vec4(3.0e38));
     }
     _History[base + target]=mixed;
@@ -6980,10 +7120,37 @@ vec3 LiberaTopologyStripSafeNormal(vec3 v, vec3 fallback)
     return magnitude > 0.000000000001 ? v / magnitude : fallback;
 }
 
+// The place along a segment of a quad's corners: exactly 0 and 1 at the segment's points (a division may round).
+float LiberaTopologyStripPlace(uint smoothing, uint end, uint steps)
+{
+    return smoothing + end >= steps ? 1.0 : float(smoothing + end) / float(steps);
+}
+
+// A point's value between a segment's two points: exactly the second point's at t = 1, so two segments agree there (#408).
+float LiberaTopologyStripBetween(float a, float b, float t)
+{
+    return t < 1.0 ? mix(a, b, t) : b;
+}
+
+vec3 LiberaTopologyStripBetween3(vec3 a, vec3 b, float t)
+{
+    if (t < 1.0) return mix(a, b, t);
+    return b;
+}
+
 // Catmull-Rom between p1 and p2 at t (p0 and p3 the neighbours, repeated at strip ends), with its
-// derivative (the chord when the curve stalls).
+// derivative (the chord when the curve stalls: a fold back, where the chords of the two segments are opposite, so both
+// place the same edge).
+// #408: at its ends the curve is the point itself. The sum rounds there, and the next segment starts on the point: their
+// shared edge was two edges, and single pixels between them were left out or drawn twice.
 vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out vec3 derivative)
 {
+    if (t <= 0.0 || t >= 1.0)
+    {
+        derivative = 0.5 * (t <= 0.0 ? p2 - p0 : p3 - p1);
+        if (length(derivative) <= 0.000000000001) derivative = p2 - p1;
+        return t <= 0.0 ? p1 : p2;
+    }
     float t2 = t * t;
     float t3 = t2 * t;
     derivative = 0.5 * ((p2 - p0) + 2.0 * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t + 3.0 * (3.0 * p1 - p0 - 3.0 * p2 + p3) * t2);
@@ -7040,7 +7207,8 @@ vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plan
 
 // The side inside a smoothed segment (0 < t < 1) with the sign the guide direction (host space,
 // LiberaTopologyStripGuide) gives it.
-vec3 LiberaTopologyStripHold(vec3 side, vec3 tangent, vec3 reference, vec3 guide, uint plane)
+)LFX"
+R"LFX(vec3 LiberaTopologyStripHold(vec3 side, vec3 tangent, vec3 reference, vec3 guide, uint plane)
 {
     vec3 steady = LiberaTopologyStripSafeNormal(guide, vec3(0.0, 0.0, 0.0));
     if (LiberaTopologyStripParallel(steady, reference)) return side;
@@ -7064,8 +7232,7 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
     if (!(sum > 0.000000000001)) return 0u;
     vec3 n = normal / sum;
     float x = n.x;
-)LFX"
-R"LFX(    float y = n.y;
+    float y = n.y;
     if (n.z < 0.0)
     {
         x = (1.0 - abs(n.y)) * LiberaTopologyStripSignNotZero(n.x);
@@ -7116,14 +7283,14 @@ vec3 LiberaTopologyStripUnpackSpare(uint bits)
 // #301: the spare direction at a vertex between two points (topology space), from their third vectors' .y.
 vec3 LiberaTopologyStripSpare(uint bitsA, uint bitsB, float t)
 {
-    return mix(LiberaTopologyStripUnpackSpare(bitsA), LiberaTopologyStripUnpackSpare(bitsB), t);
+    return LiberaTopologyStripBetween3(LiberaTopologyStripUnpackSpare(bitsA), LiberaTopologyStripUnpackSpare(bitsB), t);
 }
 
 // The reference across the strip at a vertex: the points' Render Graph Normals (unpacked, interpolated) when either
 // has one, else the draw's facing reference.
 vec3 LiberaTopologyStripReference(vec3 normalA, vec3 normalB, float t, vec3 facing)
 {
-    vec3 normal = mix(normalA, normalB, t);
+    vec3 normal = LiberaTopologyStripBetween3(normalA, normalB, t);
     return length(normal) > 0.000001 ? normal : facing;
 }
 #endif
@@ -7345,7 +7512,8 @@ float LiberaTopologyEmitted(float emitted, float step)
 {
     float result = emitted + step;
     vec4 uv = pc.Uv;
-    if (pc.UvMode == 4u && uv.y == 0.0 && uv.x > 0.0) result -= floor(result / uv.x) * uv.x;
+)LFX"
+R"LFX(    if (pc.UvMode == 4u && uv.y == 0.0 && uv.x > 0.0) result -= floor(result / uv.x) * uv.x;
     return result;
 }
 
@@ -7370,8 +7538,7 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
     if (!(excess > 0.0)) return meta;
     for (uint guard = 0u; guard < points && meta.y > 0u; ++guard)
     {
-)LFX"
-R"LFX(        uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
+        uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
         bool committed = meta.y > 1u;
         bool head = (meta.w & 1u) != 0u;
         if (!committed && !head) break;
@@ -7643,7 +7810,8 @@ void TrailMain(uvec3 id)
         }
         // #149: the emitted length runs on from the last committed point, even one Max Age already dropped (a new
         // trail starts at 0).
-        float emitted = replacedEmitted; // a replaced oldest point keeps its own
+)LFX"
+R"LFX(        float emitted = replacedEmitted; // a replaced oldest point keeps its own
         if (meta.y > 0u || (!replaced && (meta.w & 4u) != 0u))
         {
             uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
@@ -7675,8 +7843,7 @@ void BuildMain(uvec3 id)
     }
     uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
-)LFX"
-R"LFX(    if (rule == 1u)
+    if (rule == 1u)
     {
         meta = _Meta[slot];
         count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
@@ -7906,7 +8073,8 @@ void RelaxMain(uvec3 id)
     vec4 mixed = own;
     if (count > 0u)
     {
-        if (aggregate == 0u) total /= float(count);
+)LFX"
+R"LFX(        if (aggregate == 0u) total /= float(count);
         mixed = clamp(mix(own, total, pc.Neighbors.z), vec4(-3.0e38), vec4(3.0e38));
     }
     _History[base + target]=mixed;
