@@ -16,8 +16,9 @@ internal static class EffectNodePlayTests
     internal static readonly double[] Away = [0, 0, 1, 30, 0, 1, 0, 2, -1, 0, 0, -20];
     internal static readonly double[][] Places = [[10, 0, 5], [-7, 3, 0]];
 
-    // effect-node.md, Limits: the names of Local Fields are still those of the whole effect.
-    private static readonly string[] LocalFields = ["FieldParentExplosion"];
+    // effect-node.md, Limits: a placed effect reads its Fields one step after its start, so particles born in the first step on a
+    // topology of what a Field remembers differ from the effect alone. Its copies are still compared with each other.
+    private static readonly string[] LateTopology = ["CpuPointSetFieldTopology"];
 
     /// <summary>How many particles there are, their middle and how far they spread on each axis.</summary>
     internal sealed record Cloud(int Count, double[] Middle, double[] Spread)
@@ -48,29 +49,30 @@ internal static class EffectNodePlayTests
             var effect = EffectNodeAssets.Load(path);
             effect = effect with { Root = effect.Root with { WarmupTime = 0, FixedSeed = 1 } };
             GraphSnapshot once, twice, nested;
+            bool fields;
             try
             {
                 once = Parent(effect);
                 twice = Parent(effect, Places);
                 nested = Parent(new(Path.GetFullPath("nested.lfxproj"), once, "1", []));
-                SpawnableGroupPackage.Compile(once);
+                fields = SpawnableGroupPackage.Compile(once).Templates.Any(template => template.OwnFields);
             }
             catch (Exception exception) when (exception is InvalidDataException) { refused++; continue; } // EffectNodeEndTests knows the reasons
             try
             {
-                var alone = Play(effect.Root, Away, library);
+                // #377: the Fields of an effect stand at its origin, so with Fields it starts as in an engine: the origin at the owner.
+                var alone = Play(effect.Root, Away, library, fields);
                 if (alone.All(cloud => cloud.Count == 0)) unseen++;
                 else compared++;
-                Compare(name, "in an Effect node", alone, Play(once, Away, library));
-                Compare(name, "in a node of a placed effect", alone, Play(nested, Away, library));
-                if (LocalFields.Contains(name))
-                {
-                    try { SpawnableGroupPackage.Compile(twice); }
-                    catch (InvalidDataException exception) when (exception.Message.EndsWith("Field names must be unique.", StringComparison.Ordinal)) { continue; }
-                    throw new InvalidDataException("two of it can be placed now; take it out of this list and of effect-node.md, Limits.");
-                }
-                // Both copies together: the sum of the effect alone at either place.
-                var points = Places.Select(place => Points(effect.Root, Translation(place), library)).ToArray();
+                if (LateTopology.Contains(name)) alone = Play(once, Away, library, fields);
+                Compare(name, "in an Effect node", alone, Play(once, Away, library, fields));
+                Compare(name, "in a node of a placed effect", alone, Play(nested, Away, library, fields));
+                // Both copies together: the sum of the effect alone at either place. With Fields: of one copy at either place, and so
+                // far apart that a Collect of one does not reach the other's Fields, as it does for any two effects.
+                double[][] places = fields ? [.. Places.Select(place => place.Select(value => value * 100).ToArray())] : Places;
+                if (fields) twice = Parent(effect, places);
+                var points = places.Select(place => fields ? Points(Parent(effect, [place]), Translation([0, 0, 0]), library)
+                    : Points(effect.Root, Translation(place), library)).ToArray();
                 Compare(name, "twice in one parent", Steps.Select((_, step) => Cloud.Of([.. points.SelectMany(at => at[step])])).ToArray(),
                     Play(twice, Translation([0, 0, 0]), library));
             }
@@ -113,14 +115,19 @@ internal static class EffectNodePlayTests
         return new GraphSnapshot(nodes, edges) { AutoDestroyWhenIdle = false, FixedSeed = 1 };
     }
 
-    private static Cloud[] Play(GraphSnapshot graph, double[] owner, string library) => [.. Points(graph, owner, library).Select(Cloud.Of)];
+    private static Cloud[] Play(GraphSnapshot graph, double[] owner, string library, bool atOwner = false) => [.. Points(graph, owner, library, atOwner).Select(Cloud.Of)];
 
     /// <summary>The particles of every scope at each of <see cref="Steps"/>.</summary>
     internal static List<double[]>[] Points(GraphSnapshot graph, double[] owner, string library)
     {
+        return Points(graph, owner, library, atOwner: false);
+    }
+
+    private static List<double[]>[] Points(GraphSnapshot graph, double[] owner, string library, bool atOwner)
+    {
         var package = SpawnableGroupPackage.Compile(graph);
         using var session = new EditorNativeHostSession(package, library);
-        if (package.GameIoPorts.Any(port => port.Kind == GameIoPortKind.OwnerMatrix)) session.StartAt(owner);
+        if (package.GameIoPorts.Any(port => port.Kind == GameIoPortKind.OwnerMatrix)) session.StartAt(owner, atOwner);
         var result = new List<List<double[]>>();
         for (var step = 0; step <= Steps[^1]; step++)
         {

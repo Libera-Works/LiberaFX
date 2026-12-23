@@ -253,6 +253,10 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
         return derived.Length == 0 ? tags : derived.Concat(tags).Distinct(StringComparer.Ordinal).OrderBy(tag => tag, StringComparer.Ordinal).ToArray();
     }
 
+    /// <summary>#377: whether a particle system or fluid in the graph, at any depth, has tags of this table.</summary>
+    internal bool HasTaggedSystem(GraphSnapshot graph) => graph.Nodes.Any(node =>
+        node.Kind.Value == "CpuParticle" || node.KindDomain == "GpuParticle" ? SystemTags(node).Count > 0 : node.ChildGraph is { } child && HasTaggedSystem(child));
+
     public const string WriteParameter = "fieldWrite";
 
     public static bool WritesToWorldField(GraphNodeSnapshot system) =>

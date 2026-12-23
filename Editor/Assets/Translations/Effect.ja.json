@@ -20,6 +20,6 @@
   "Effect.DropHint": "エフェクト（.lfxproj）をドロップすると、このエフェクトの中で再生します",
   "Effect.CatalogGroup": "エフェクト",
   "Effect.MakeUniqueMissing": "Effect ノード '{0}'：ファイルが見つからないので、コピーする中身がありません。",
-  "Effect.MakeUniqueGraphs": "Effect ノード '{0}'：エフェクトに Attribute グラフか Topology グラフがあり、Spawnable Group には入れられません。エフェクトを開いて編集してください。",
+  "Effect.MakeUniqueGraphs": "Effect ノード '{0}'：エフェクトに Field・Attribute・Topology のどれかのグラフがあり、Spawnable Group には入れられません。エフェクトを開いて編集してください。",
   "Effect.MissingProblem": "Effect ノード '{0}'：エフェクトのファイル '{1}' が見つかりません。ファイルを戻す（このプロジェクトのフォルダーに移す）か、ノードを消してください。"
 }

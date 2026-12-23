@@ -12,7 +12,7 @@
 namespace liberafx::world_field::detail
 {
 // The fluids of the frame a Collect Libera Fluids definition takes (tags, exclude self, at most maxSources).
-void bindFluids(const Definition &definition, const std::vector<std::shared_ptr<const Fluid>> &fluids, std::uintptr_t instance,
+void bindFluids(const Definition &definition, const std::vector<std::shared_ptr<const Fluid>> &fluids, EffectId instance,
                 Binding &binding);
 // p and the outputs are in world space: the summed velocity, force = velocity * strength, the strongest density.
 void sampleFluids(const Binding &binding, const double p[3], Sample &result, double direction[3], double force[3],

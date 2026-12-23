@@ -50,6 +50,12 @@ public sealed record SpawnableTemplate(Guid ContainerId, Guid SignalTypeId, byte
     public PackageGpuLifetime? GpuLifetime { get; init; }
     /// <summary>#369: On Destroy of the group's own graph: once, when nothing of the instance is left, before its Destroy (natural).</summary>
     public Guid? OnDestroyNodeId { get; init; }
+    /// <summary>#377: a placed effect that has Fields, or tags a Field can collect: for them it is an effect of its own.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool OwnFields { get; init; }
+    /// <summary>#377, only with OwnFields: it reads its owner, so its Fields stand at its node's Matrix of the start (otherwise at the world origin).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool FieldsAtMatrix { get; init; }
     // #262: the index in Inputs of row 0 of the instance's Instance Matrix (rows 0..3 follow), null without one.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? InstanceMatrixInput { get; init; }
@@ -225,6 +231,18 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         // Direct Draw is a one-particle CPU Particle from here on (DirectDrawSchema).
         // #283: the draws whose Draw Matrix follows the owner, found before Owner Matrix nodes are routed.
         var ownerDrawTargets = OwnerDrawRows.Targets(graph);
+        // #377: per Effect node whether its effect stands at its owner when it is played alone (at the world origin if not).
+        var fieldsAtMatrix = new Dictionary<Guid, bool>();
+        void EachPlaced(GraphSnapshot whole)
+        {
+            foreach (var node in whole.Nodes)
+                if (node.ChildGraph is { } child)
+                {
+                    if (EffectNodeSchema.IsEffect(node)) fieldsAtMatrix[node.Id] = OwnerMatrixLowering.ReadsOwner(child);
+                    EachPlaced(child);
+                }
+        }
+        EachPlaced(graph);
         // Owner Matrix nodes anywhere in the effect become one root port routed into each scope.
         graph = DirectDrawSchema.Lower(OwnerMatrixLowering.Lower(graph));
         // #97: Engine Textures fill the texture parameters they are wired into; Point Set meshes take this engine's asset.
@@ -239,11 +257,14 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         // the layers themselves are not part of the Effect runtime.
         // Local Field graphs (#120) add their rows after the World Field rows; every read must respect the scope rule.
         var localFields = LocalFieldScopes.Build(graph, "Root").DepthFirst().Any(scope => scope.Container is not null);
-        // #377: a placed effect with a World Field graph is an effect of its own: every effect then has its own table, by its
-        // Effect node, and the groups in it read that one. Without one, the Local Fields of all of them share the root's.
+        // #377: a placed effect with Fields or tags is an effect of its own: every effect has its own table, by its Effect
+        // node, and the groups in it read that one.
         var ownFields = WorldFieldTable.InPlacedEffects(graph);
         var derivedNumbers = WorldFieldTable.DerivedNumbers(graph);
         var fieldTables = new Dictionary<Guid, WorldFieldTable>();
+        var taggedEffects = new HashSet<Guid>();
+        bool OwnFields(Guid node) => ownFields && fieldsAtMatrix.ContainsKey(node) &&
+            (Fields(node).Fields.Count > 0 || PointSets(node).PublishesToWorldField || taggedEffects.Contains(node));
         if (options?.WorldFields is { } givenFields) fieldTables[Guid.Empty] = givenFields;
         WorldFieldTable Fields(Guid? effect) => fieldTables.GetValueOrDefault(ownFields ? effect ?? Guid.Empty : Guid.Empty) ?? WorldFieldTable.Empty;
         GraphSnapshot EachFieldTable(GraphSnapshot whole, Func<GraphSnapshot, Guid?, GraphSnapshot> step) =>
@@ -300,7 +321,11 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             return GpuConstraintLinks.Bind(own, table);
         });
         // Tagged GPU particle systems become World Field sources through GPU readback (W6-3).
-        graph = EachFieldTable(graph, (own, effect) => GpuFieldReadback.Bind(own, Fields(effect)));
+        graph = EachFieldTable(graph, (own, effect) =>
+        {
+            if (effect is { } placed && Fields(effect).HasTaggedSystem(own)) taggedEffects.Add(placed);
+            return GpuFieldReadback.Bind(own, Fields(effect));
+        });
         // GPU particle systems that feed Particle Fields gather on the GPU and read the grid back (#120 §10.6).
         graph = EachFieldTable(graph, (own, effect) => GpuParticleFieldBinding.Bind(own, Fields(effect)));
         // Ribbon renderer Matrices are bound after the topology lowering, so every Merge branch's copy of a
@@ -484,7 +509,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                     DynamicEmissionKeepAlive = KeepsAlive(childBuild, gpuLifetime) || HasDynamicEmission(childBuild.CpuPrograms, childBuild.RenderConfiguration, childBuild.Graph),
                     WarmupTime = child.WarmupTime,
                     WarmupFps = child.WarmupFps,
-                    EndWhenIdle = endWhenIdle.Contains(node.Id)
+                    EndWhenIdle = endWhenIdle.Contains(node.Id),
+                    OwnFields = OwnFields(node.Id),
+                    FieldsAtMatrix = OwnFields(node.Id) && fieldsAtMatrix[node.Id]
                 });
             }
 

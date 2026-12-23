@@ -29,7 +29,11 @@ public sealed partial class EditorNativeHostSession
 
     /// <summary>The live CPU particles' positions (effect axes, metres, from the effect's origin), of one system in one scope
     /// (<see cref="Guid.Empty"/> and 0: the root); empty when that scope has no such system.</summary>
-    internal List<double[]> CpuParticlePositions(Guid container, ulong instance, Guid system)
+    internal List<double[]> CpuParticlePositions(Guid container, ulong instance, Guid system) =>
+        [.. CpuParticles(container, instance, system).Select(values => values[..3])];
+
+    /// <summary>The same particles with their colour: position (3), colour (4).</summary>
+    internal List<double[]> CpuParticles(Guid container, ulong instance, Guid system)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         const int page = 256, stride = 12; // floats of a LiberaCpuParticleSnapshot; the position is at 2
@@ -40,17 +44,18 @@ public sealed partial class EditorNativeHostSession
             if (Fn<ScopedRead>("libera_spawnable_host_scoped_cpu_particle_read")(_handle, Id(container), instance, Id(system), (uint)result.Count,
                     values, 0, page, out read) != 0) return result;
             for (var index = 0; index < read; index++)
-                result.Add([values[index * stride + 2], values[index * stride + 3], values[index * stride + 4]]);
+                result.Add([.. values.AsSpan(index * stride + 2, 7).ToArray().Select(value => (double)value)]);
         }
         return result;
     }
 
     /// <summary>Where the owner stands before the first step: a 3x4, row by row (the translation at 3, 7 and 11). The effect's
-    /// origin is the world's, so a particle's position is where it is in the world.</summary>
-    internal void StartAt(double[] rows)
+    /// origin is the world's, so a particle's position is where it is in the world; or, <paramref name="atOwner"/>, the owner's
+    /// place as in an engine: positions count from there, and so do the Fields.</summary>
+    internal void StartAt(double[] rows, bool atOwner = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        Check(Fn<SetOrigin>("libera_spawnable_host_set_origin")(_handle, new double[3]));
+        if (!atOwner) Check(Fn<SetOrigin>("libera_spawnable_host_set_origin")(_handle, new double[3]));
         Check(Fn<SetOwner>("libera_spawnable_host_set_owner_matrix")(_handle, rows));
     }
 

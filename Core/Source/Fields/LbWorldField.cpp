@@ -101,7 +101,7 @@ SourceSet &Frame::nextSourceSlot()
     return sources_[sourceCount_++];
 }
 
-void Frame::addSource(std::uintptr_t instance, std::uintptr_t system, const std::vector<std::string> &tags,
+void Frame::addSource(EffectId instance, std::uintptr_t system, const std::vector<std::string> &tags,
                       std::vector<double> &&worldPoints, std::vector<std::uint64_t> &&ids, bool *collected,
                       std::vector<std::uint32_t> &&colors)
 {
@@ -116,7 +116,7 @@ void Frame::addSource(std::uintptr_t instance, std::uintptr_t system, const std:
     source.colors = std::move(colors);
 }
 
-void Frame::addSourceCopy(std::uintptr_t instance, std::uintptr_t system, const std::vector<std::string> &tags,
+void Frame::addSourceCopy(EffectId instance, std::uintptr_t system, const std::vector<std::string> &tags,
                           const std::vector<double> &worldPoints, const std::vector<std::uint64_t> &ids,
                           const std::vector<std::uint32_t> &colors, bool *collected)
 {
@@ -137,7 +137,7 @@ void Frame::addSourceCopy(std::uintptr_t instance, std::uintptr_t system, const 
     }
 }
 
-SourceSet &Frame::beginSource(std::uintptr_t instance, std::uintptr_t system, const std::vector<std::string> &tags,
+SourceSet &Frame::beginSource(EffectId instance, std::uintptr_t system, const std::vector<std::string> &tags,
                               bool *collected)
 {
     auto &source = nextSourceSlot();
@@ -200,7 +200,7 @@ double reachAt(const Definition &definition, double time) noexcept
     return std::max(0.0, definition.radius + definition.growth * std::max(0.0, time - definition.delay));
 }
 
-void Frame::addAttractor(std::uintptr_t instance, const Definition &definition, const Matrix &world, double time, bool firstBurst,
+void Frame::addAttractor(EffectId instance, const Definition &definition, const Matrix &world, double time, bool firstBurst,
                          std::uint32_t row)
 {
     const auto scale = timeScale(definition, time);
@@ -351,15 +351,16 @@ struct Present final
 // the particles inside it, the capture rank and time.
 std::unordered_map<MemoryKey, std::pair<std::uint32_t, double>, MemoryKeyHash>
 remember(Memory &memory, const Definition &definition, const std::vector<const SourceSet *> &sources, const Matrix &world,
-         const Matrix &inverse, double time, bool &truncated)
+         const Matrix &inverse, const Matrix *place, double time, bool &truncated)
 {
     // Going back in time (seek, restart) forgets everything.
     if (memory.started && time < memory.time) memory.clear();
     memory.started = true;
     memory.time = time;
     double center[3];
-    transformPoint(world, definition.offset.data(), center);
+    transformPoint(place ? *place : world, definition.offset.data(), center);
     memory.center = definition.offset;
+    if (place) transformPoint(inverse, center, memory.center.data());
     auto present = std::vector<Present>{};
     const auto radius2 = definition.radius * definition.radius;
     for (const auto *source : sources)
@@ -405,7 +406,7 @@ remember(Memory &memory, const Definition &definition, const std::vector<const S
 using namespace world_field_detail;
 
 // Whether a Collect Libera Particles definition of `instance` takes `source`; marks the source collected.
-static bool collects(const Definition &definition, const SourceSet &source, std::uintptr_t instance) noexcept
+static bool collects(const Definition &definition, const SourceSet &source, EffectId instance) noexcept
 {
     if (definition.excludeSelf && source.instance == instance) return false;
     if (definition.selfOnly && source.instance != instance) return false;
@@ -418,9 +419,10 @@ static bool collects(const Definition &definition, const SourceSet &source, std:
     return true;
 }
 
-const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std::vector<Definition> &definitions, const Matrix &world,
-                        double time, std::vector<Memory> *memory)
+const View *Frame::bind(const void *consumer, EffectId instance, const std::vector<Definition> &definitions, const Matrix &world,
+                        double time, std::vector<Memory> *memory, const Matrix *place)
 {
+    const auto &at = place ? *place : world;
     auto &state = consumers_[consumer];
     auto inverse = kLbIdentity;
     if (!invert(world, inverse)) inverse = kLbIdentity;
@@ -445,7 +447,7 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
             auto matched = std::vector<const SourceSet *>{};
             for (std::size_t source = 0; source < sourceCount_; ++source)
                 if (collects(definition, sources_[source], instance)) matched.push_back(&sources_[source]);
-            ranks = remember((*memory)[index], definition, matched, world, inverse, time, binding.truncated);
+            ranks = remember((*memory)[index], definition, matched, world, inverse, place, time, binding.truncated);
         }
         if (definition.kind == Kind::CollectParticles && definition.shape == Shape::Ribbon)
         {
@@ -509,14 +511,14 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
             binding.first = definition.first;
             binding.steps = definition.steps;
         }
-        else if (definition.kind == Kind::Procedural) detail::bindProcedural(definition, world, binding);
-        else if (definition.kind == Kind::Sdf) detail::bindSdf(definition, world, binding);
+        else if (definition.kind == Kind::Procedural) detail::bindProcedural(definition, at, binding);
+        else if (definition.kind == Kind::Sdf) detail::bindSdf(definition, at, binding);
         else if (definition.kind == Kind::CollectFluids) detail::bindFluids(definition, fluids_, instance, binding);
-        else if (definition.kind == Kind::Gather) binding.fluids.assign(1, gather(definition, static_cast<std::uint32_t>(index), instance, world, binding.truncated));
+        else if (definition.kind == Kind::Gather) binding.fluids.assign(1, gather(definition, static_cast<std::uint32_t>(index), instance, at, binding.truncated));
         else if (definition.kind == Kind::Simulation)
         {
             double offset[3] = {definition.offset[0], definition.offset[1], definition.offset[2]}, center[3];
-            transformPoint(world, offset, center);
+            transformPoint(at, offset, center);
             for (auto k = 0; k < 3; ++k) binding.origin[k] = center[k];
         }
         else if (definition.kind == Kind::CollectExternal) detail::bindExternals(definition, externals_, instance, binding);

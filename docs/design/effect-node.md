@@ -41,11 +41,29 @@ and `Converter/Cpu/SpawnableGroupPackage.cs`. Nothing in the engines changed.
 
 Some sources are refused with a clear message:
 
-- A Field graph that has nodes.
+- A Field graph together with a GPU particle system or a fluid that a Field reads: the engines cannot say yet which placed
+  effect a GPU source belongs to (#377).
 
 Node ids in the copy are derived from the Effect node id and the source node id
 (`GroupCompilationResolver.Clone`). So the same file always gives the same copy for the same node, and pin ids stay
 stable across updates.
+
+### Fields (#377)
+
+For Fields a placed effect is an effect of its own, "as if played alone":
+
+- **Converter:** each effect gets its own Field table (`WorldFieldTable`, by Effect node). So the parent, two copies of one file
+  and an effect inside a placed effect can use one Field name.
+- **Package:** two bits in the per-template byte of header flag 2048. 4 (`OwnFields`): the placed effect has Fields, or tags that a
+  Field can collect. 8 (`FieldsAtMatrix`, only with 4): its origin is where the node's Matrix was at the start, because it reads
+  its owner; without the bit it is the world origin. Alone the same rule holds (`OwnerMatrixLowering.ReadsOwner`). Packages
+  without such an effect keep their bytes.
+- **Core:** an instance takes the identity (`fieldEffect`), start time and place from its owner when it starts; the placed root
+  sets them. Nothing is searched in a step. Time counts from the placed effect's start, and its published Fields keep it alive.
+- **Exclude this effect** leaves out one effect, so a parent's Field collects what is placed in it.
+
+The same origin for everything else in a placed effect is decided and not built (#396): birth positions by a formula and
+Constraint Shapes still count from the parent's origin.
 
 ### Topology and Attribute graphs, Owner Discontinuity (#377)
 
@@ -186,13 +204,15 @@ deep. Spawnable nesting stays limited to 12 levels.
 ## Limits
 
 - Not supported in the source effect:
-  - Field graphs. Of a Local Field graph inside a system the names count for the whole parent, so an effect with one
-    can be placed once in a parent, not twice;
+  - a Field graph together with a GPU particle system or fluid that a Field reads;
   - Post Process Screen: it changes the whole screen, so it belongs to the effect that the game plays (stays refused).
-- **A placed effect's Field stays where the effect was placed** (user, 2026-12-23, #377): for when Field graphs can be
-  placed (not built yet). It stands at the node's Matrix of the moment the instance started and does not follow a later
+- **A placed effect's Field stays where the effect was placed** (user, 2026-12-23, #377). It stands at the node's Matrix of the moment the instance started and does not follow a later
   change of it. An effect played alone does the same: its Fields stay where the owner was at the start. If one is ever made
   to follow, the other has to change too.
+- **An instance reads its Fields from the step after its start.** It starts inside a step, and the Fields of that step were
+  gathered before it, so it reads them as empty once. An ordinary Spawnable Group does the same; only the root of the effect
+  that is played has them in its first step (`WorldFieldTests.FirstStep`). It shows where the first step decides something: in
+  `CpuPointSetFieldTopology` the first particles are born on a topology that is still empty.
 - The parent needs the source file to preview and export. Edits to the file reach open parents when the file is
   saved or the parent's tab is shown again, and always at CLI compile time.
 - Effect nodes whose effect holds Effect nodes (or Spawnable Groups) of its own, or uses engine resources (bound

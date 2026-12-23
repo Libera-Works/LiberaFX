@@ -309,6 +309,12 @@ struct SpawnableHost::Impl final {
     bool onDestroySent = false;
     bool ownerNoticed = false;  // its Owner Destroy has run
     std::uint32_t children = 0; // #376: running instances this one owns
+    // #377: whose Fields this instance reads: the scope tag of the placed effect it is in (its root has its own), or 0 for
+    // the effect that the host plays. With it, from the start of that root: when it started (effect time) and where its
+    // Fields stand (the world, not relative to O). An instance has it from its owner, so nothing is searched in a step.
+    std::uint64_t fieldEffect = 0;
+    double fieldStart = 0;
+    std::array<double, 3> fieldPlace{};
   };
   struct TemplateState final {
     const SpawnablePackageTemplate *data = nullptr;
@@ -587,6 +593,12 @@ struct SpawnableHost::Impl final {
     const auto &field = frame.origin();
     return {1, 0, 0, origin[0] - field[0], 0, 1, 0, origin[1] - field[1], 0, 0, 1, origin[2] - field[2], 0, 0, 0, 1};
   }
+  // #377: the same for the Fields of the placed effect that an instance is in: where that one started.
+  static auto fieldPlaceIn(const world_field::Frame &frame, const InstanceInfo &instance) noexcept -> world_field::Matrix {
+    const auto &at = instance.fieldPlace;
+    const auto &field = frame.origin();
+    return {1, 0, 0, at[0] - field[0], 0, 1, 0, at[1] - field[1], 0, 0, 1, at[2] - field[2], 0, 0, 0, 1};
+  }
   // World Field frame for a host advanced on its own (only itself in it).
   std::unique_ptr<world_field::Frame> selfFieldFrame;
   // Its own lingering wind (§4.6), so Linger also works in the preview.
@@ -784,6 +796,9 @@ struct SpawnableHost::Impl final {
     }
     return false;
   }
+
+  // SpawnableHost::instanceMatrix: where a running instance stands (LbSpawnableHostInputs.cpp).
+  auto instanceMatrix(const std::uint8_t containerId[16], GeneratorInstanceId instanceId, double effectOut[16]) -> Result;
 
   // An instance leaves the list of its group.
   void removeInstance(TemplateState &state, GeneratorInstanceId id) noexcept {

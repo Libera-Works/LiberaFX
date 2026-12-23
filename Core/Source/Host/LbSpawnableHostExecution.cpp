@@ -364,6 +364,9 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
       auto parent = static_cast<InstanceInfo *>(nullptr);
       if (findScope(parentTag, parentState, parent)) {
         ++parent->children; // removeInstance takes it back
+        instance->fieldEffect = parent->fieldEffect;
+        instance->fieldStart = parent->fieldStart;
+        instance->fieldPlace = parent->fieldPlace;
       }
     }
     result = state.pool->setInstanceSeed(event.instanceId, spawnInstanceSeed(event.seed)); // #213
@@ -383,6 +386,12 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
                         parentTag);
     }
     spawnCapturesPhase.stop();
+    if (result == Result::Ok && state.data->ownFields) {
+      // #377: from here on "this effect" is the placed one, and its Fields stay where the node's Matrix is now.
+      instance->fieldEffect = scopeTag;
+      instance->fieldStart = event.startTime;
+      instance->fieldPlace = {};
+    }
     if (result == Result::Ok && instance->cpuParticles && instance->cpuParticles->hasPointSets()) {
       // #377: the Emission graphs read Point Set counts already at the start burst, as at the root (startRoot).
       result = state.pool->withInstance(event.instanceId, [](void *world, Instance &graph) noexcept -> Result {
@@ -394,6 +403,12 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
       auto cpuContext =
           CpuWorldOperation(activeCpuParticles, instance->cpuParticles.get());
       result = state.pool->start(event.instanceId);
+    }
+    if (result == Result::Ok && state.data->fieldsAtMatrix) {
+      // #377: the graph has its values only now; no particle and no inner group has been made yet.
+      auto matrix = std::array<double, 16>{};
+      result = instanceMatrix(state.data->containerId.data(), event.instanceId, matrix.data());
+      instance->fieldPlace = {matrix[3], matrix[7], matrix[11]};
     }
     if (result != Result::Ok) {
         const auto recycled = recycleCpuWorld(state, *instance);

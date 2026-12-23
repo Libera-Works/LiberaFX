@@ -11,8 +11,7 @@ namespace LiberaFx.Tests;
 internal static partial class WorldFieldTests
 {
     /// <summary>#377: placed effects with a Local Derived Field. Every copy's nodes have ids of their own (hashed from the Effect
-    /// node's), so every Derived Field has its own number, at any depth. Two copies of one effect are refused for their Field's name
-    /// (effect-node.md, Limits), with that message; two effects with different names compile. A project file that has one id twice,
+    /// node's), so every Derived Field has its own number, at any depth, and copies may use one Field name. A project file that has one id twice,
     /// at any depth, is refused with a message when it is loaded.</summary>
     private static void PlacedDerivedFields()
     {
@@ -37,7 +36,7 @@ internal static partial class WorldFieldTests
         foreach (var (what, graph, copies) in new[] { ("two copies", two, 2), ("two copies of an effect with two", deep, 4), ("one beside an effect with two", Both(EffectNodePlayTests.Parent(new(Path.GetFullPath("middle.lfxproj"), two, "1", [])), EffectNodePlayTests.Parent(trail)), 3) })
         {
             Require(WorldFieldTable.DerivedNumbers(graph).Values.Order().SequenceEqual(Enumerable.Range(0, copies)), $"Derived Fields, {what}: each has its own number.");
-            Expect(() => SpawnableGroupPackage.Compile(graph), "Two Field nodes are named 'Trail'");
+            Require(SpawnableGroupPackage.Compile(graph).Templates.Count(template => template.OwnFields) == copies, $"Derived Fields, {what}: the copies may use one name, each is an effect of its own for Fields.");
         }
         // Nested once: only the innermost effect needs the owner's place.
         Require(SpawnableGroupPackage.Compile(EffectNodePlayTests.Parent(new(Path.GetFullPath("middle.lfxproj"), EffectNodePlayTests.Parent(trail), "1", []))).Templates.Count > 1,

@@ -14,7 +14,7 @@
 namespace liberafx {
 
 class CpuParticleWorld;
-namespace world_field { class Frame; }
+namespace world_field { class Frame; struct EffectId; }
 
 // #144 stage 4: particle values are float (binary32), as the simulation stores them.
 struct CpuParticleSnapshot final {
@@ -97,10 +97,12 @@ public:
     // Null = only this scope (time).
     // fieldWorld (#144 stage 5): this effect's space -> the frame's World Field space, row-major 4x4 (the translation
     // O - F: the effect origin less the Field origin, in double). Null = the same space.
-    void captureWorldFields(world_field::Frame& frame, std::uintptr_t instance, double time = 0,
-        const std::vector<double>* scopeTimes = nullptr, const double* fieldWorld = nullptr);
-    void bindWorldFields(world_field::Frame* frame, std::uintptr_t instance, double time = 0,
-        const double* fieldWorld = nullptr);
+    // fieldPlace: the same for the Fields themselves, when they stand elsewhere (#377: a placed effect's stay where it
+    // started). Null = fieldWorld.
+    void captureWorldFields(world_field::Frame& frame, world_field::EffectId instance, double time = 0,
+        const std::vector<double>* scopeTimes = nullptr, const double* fieldWorld = nullptr, const double* fieldPlace = nullptr);
+    void bindWorldFields(world_field::Frame* frame, world_field::EffectId instance, double time = 0,
+        const double* fieldWorld = nullptr, const double* fieldPlace = nullptr);
     // Field topology (W4): what Field `field` (index in the effect's Field
     // table; must remember) holds now, in capture order. Effect space.
     // Point Set topology (#103): field = kLbPointSetTopologySource + set index reads
@@ -116,7 +118,7 @@ public:
     Result fieldGrid(std::size_t field, std::uint32_t dims[3], double& cell, std::vector<float>& xyz) const;
     // #110 Bake (Flow Map): binds this world's Fields against `frame` at `time` and samples Field `field` at
     // `count` effect-space positions (xyz each); out gets force xyz, influence, distance, direction xyz (8 each).
-    Result sampleWorldField(world_field::Frame& frame, std::uintptr_t instance, double time, std::size_t field,
+    Result sampleWorldField(world_field::Frame& frame, world_field::EffectId instance, double time, std::size_t field,
         const double* positions, std::size_t count, double* out);
     // #103: the host's Engine Mesh slot, read at each step (the slot must outlive this world).
     void usePointSetMeshes(const std::shared_ptr<const PointSetMeshes>* slot) noexcept;

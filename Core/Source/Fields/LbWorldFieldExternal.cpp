@@ -61,7 +61,7 @@ double signedDistance(const External &shape, const double p[3], double normal[3]
 
 namespace detail
 {
-void bindExternals(const Definition &definition, const std::vector<External> &externals, std::uintptr_t instance,
+void bindExternals(const Definition &definition, const std::vector<External> &externals, EffectId instance,
                    Binding &binding)
 {
     binding.forceMode = definition.forceMode;
@@ -69,7 +69,7 @@ void bindExternals(const Definition &definition, const std::vector<External> &ex
     {
         if (!queryMatches(definition.mode, definition.queryTags, *shape.tags)) continue;
         // #100: a source can leave out effect instances (Ignored effects).
-        if (shape.ignored && std::find(shape.ignored->begin(), shape.ignored->end(), instance) != shape.ignored->end()) continue;
+        if (shape.ignored && std::find(shape.ignored->begin(), shape.ignored->end(), instance.host) != shape.ignored->end()) continue;
         if (binding.externals.size() >= definition.maxSources)
         {
             binding.truncated = true;

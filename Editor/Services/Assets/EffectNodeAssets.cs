@@ -79,15 +79,15 @@ public static partial class EffectNodeAssets
     /// same file always gives the same copy for the same node).</summary>
     public static GraphSnapshot ToTemplate(GraphSnapshot root, Guid nodeId, string effectName)
     {
-        if (GraphLayers.Find(root, GraphLayer.Field)?.ChildGraph is { Nodes.Count: > 0 })
-            throw new InvalidDataException($"Effect '{effectName}' has a Field graph; an Effect node cannot play an effect with a Field graph yet.");
+        if (LiberaFx.Converter.Cpu.WorldFieldTable.HasWorldGraph(root) && LiberaFx.Converter.Cpu.WorldFieldTable.GpuFieldSource(root) is { } gpu)
+            throw new InvalidDataException($"Effect '{effectName}' has a Field graph and '{gpu.Name}', whose GPU particles or fluid a Field reads; an Effect node cannot play such an effect yet.");
         // #369: cards inside groups become pins like those of the root. Global cards (#290) and Current Camera stay in the
         // copy: the effect that is played in the end brings them to its root (InnerGameIoLowering).
         // A GPU particle's jump inputs take the effect's Owner Discontinuity here, as they do at the root when it compiles.
         root = LiberaFx.Converter.Cpu.GpuDiscontinuityLowering.WirePorts(InnerGameIoLowering.LiftPins(GlobalGameIoLowering.Refresh(root, out _)));
         var definitions = GraphNodeDefinition.All.ToDictionary(item => item.Kind);
-        // #377: an Attribute or Topology graph stays in the copy; its names are the copy's own (EffectNodeSchema.EachEffect).
-        var removed = root.Nodes.Where(node => GraphLayers.IsLayer(node.Kind) && (node.Kind == GraphLayers.FieldKind || node.ChildGraph is not { Nodes.Count: > 0 }))
+        // #377: a Field, Attribute or Topology graph stays in the copy; its names are the copy's own (EffectNodeSchema.EachEffect).
+        var removed = root.Nodes.Where(node => GraphLayers.IsLayer(node.Kind) && node.ChildGraph is not { Nodes.Count: > 0 } && GraphLayers.ReadTags(node).Count == 0)
             .Select(node => node.Id).ToHashSet();
         var renamed = new Dictionary<Guid, GraphNodeSnapshot>();
         var names = new HashSet<string>(StringComparer.Ordinal);

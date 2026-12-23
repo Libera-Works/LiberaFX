@@ -79,6 +79,9 @@ struct SpawnablePackageTemplate final {
     std::optional<SpawnablePackageGpuLifetime> gpuLifetime;
     // #369: On Destroy of the template's own graph: once, when nothing of the instance is left, before its Destroy (natural).
     std::optional<std::array<std::uint8_t, 16>> onDestroyNodeId;
+    // #377: a placed effect with Fields of its own; they stand at the node's Matrix (or at the world origin).
+    bool ownFields = false;
+    bool fieldsAtMatrix = false;
     // #262: the index in inputs of the Instance Matrix's row 0, kLbNoInstanceMatrix without one.
     std::uint16_t instanceMatrixInput = kLbNoInstanceMatrix;
     std::vector<SpawnablePackageInput> inputs;
@@ -175,6 +178,13 @@ inline constexpr std::uint32_t kLbPackageHeaderGlobalGameIo = 1024u;
 inline constexpr std::uint32_t kLbPackageHeaderTemplateLife = 2048u;
 inline constexpr std::uint8_t kLbTemplateLifeGpuLifetime = 1u;
 inline constexpr std::uint8_t kLbTemplateLifeOnDestroy = 2u;
+// #377, neither followed by data. OwnFields: a placed effect that has Fields, or tags a Field can collect, is an effect of its
+// own for them ("this effect", their time, their place). FieldsAtMatrix: the origin of the placed effect is where the node's
+// Matrix was at the start, because the effect reads its owner, and not the world origin; used for its Fields today, so it is
+// only valid with OwnFields.
+inline constexpr std::uint8_t kLbTemplateLifeOwnFields = 4u;
+inline constexpr std::uint8_t kLbTemplateLifeFieldsAtMatrix = 8u;
+inline constexpr std::uint8_t kLbTemplateLifeBits = 15u;
 // #369: header flag: the id of the effect's own Life Time node, after the templates' life.
 inline constexpr std::uint32_t kLbPackageHeaderRootLife = 4096u;
 // #369: header flag: a list of value routes (1 or more; SpawnablePackageValueRoute in its order) after the effect's Life Time.

@@ -42,6 +42,15 @@ Every effect reads the world as it was at the start of the frame, so the order i
 
 **Match** chooses whether any of the tags, all of them, or none of them must match. **Exclude this effect** is on by default. An effect played on its own, such as in the preview, sees only itself, so turn it off to test with your own particles.
 
+### Fields and Effect nodes {#effect-nodes}
+
+An effect placed with an [Effect node](groups.md#effect-nodes) is an effect of its own for Fields, as if the game played it. The effect around it, two copies of one file and an effect inside a placed effect can all have a Field with the same name, and each reads its own.
+
+They find each other only by tags, like any two effects. **Exclude this effect** therefore leaves out only the effect that the Field belongs to: a Field of the outer effect still collects the tagged particles and Fields of the effects placed in it, and theirs collect the outer effect's. To leave them out, use tags:
+
+* give the particles that should be collected a tag that the placed effect does not use, and collect that tag;
+* or set **Match** so that the placed effect's tag must not match.
+
 <a id="dependencies"></a>
 ### Who reads what: Dependencies
 

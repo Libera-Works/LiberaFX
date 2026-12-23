@@ -30,8 +30,12 @@ public static class OwnerMatrixLowering
     /// <summary>Whether the graph uses the owner's matrix: an Owner Matrix node, or a placed effect whose Point Sets the
     /// runtime puts where the effect stands (#377).</summary>
     internal static bool Needs(GraphSnapshot graph) =>
-        graph.Nodes.Any(node => IsNode(node.Kind) || node.ChildGraph is { } child && Needs(child)) ||
+        ReadsOwner(graph) ||
         EffectNodeSchema.MatrixInput(graph) is not null && LiberaFx.Converter.Cpu.PointSetTable.StandsInWorld(graph);
+
+    /// <summary>#377: whether an effect needs its owner's matrix when it is played alone; if not, it stands at the world origin.</summary>
+    internal static bool ReadsOwner(GraphSnapshot effect) =>
+        effect.Nodes.Any(node => IsNode(node.Kind) || node.ChildGraph is { } child && Needs(child));
 
     private static bool IsScope(GraphNodeKind kind) => kind == GraphNodeKind.GraphGroup || kind == GraphNodeKind.SpawnableGroup;
 

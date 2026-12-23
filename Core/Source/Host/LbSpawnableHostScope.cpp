@@ -244,7 +244,9 @@ auto SpawnableHost::Impl::endScopeIfDone(const ScopeRef &scope, double at, bool 
     return Result::Ok;
   }
   if (scope.world && (scope.world->canEmit() || scope.world->holdsIdle() || scope.world->hasPendingRoutes() ||
-                      (!state && scope.world->publishesFields(at)))) { // #382: the root publishes the effect's Fields
+                      // #382: the root publishes the effect's Fields, and #377 the root of a placed effect its own.
+                      ((!state || state->data->ownFields) &&
+                       scope.world->publishesFields(state ? ticks::elapsedSeconds(at, record.start) : at)))) {
     return Result::Ok;
   }
   scope.record.idleSince = std::min(record.idleSince, at); // #290

@@ -145,6 +145,24 @@ int main()
     auto lifeOnly = bytes;
     put(lifeOnly.data() + 20, liberafx::kLbPackageHeaderTemplateLife, 4);
     require(liberafx::loadSpawnablePackage(lifeOnly.data(), lifeOnly.size(), package) == liberafx::Result::InvalidBinary);
+    // #377: its bits for a placed effect with Fields of its own: 4, or 4 and 8; 8 alone and any other bit are refused.
+    const auto withLife = [&](std::uint8_t bits) {
+        constexpr auto kLbTemplates = std::size_t{41}, kLbTemplateSize = std::size_t{54}, kLbTail = std::size_t{9};
+        auto value = bytes;
+        put(value.data() + 20, liberafx::kLbPackageHeaderTemplateLife, 4);
+        put(value.data() + kLbTemplates, 1, 4);
+        auto body = std::vector<std::uint8_t>(kLbTemplateSize, 0);
+        body[0] = 7;
+        value.insert(value.begin() + kLbTemplates + 4, body.begin(), body.end());
+        value.insert(value.end() - 1, kLbTail, 0);
+        value.push_back(0);
+        value.push_back(bits);
+        put(value.data() + 8, value.size(), 8);
+        return liberafx::loadSpawnablePackage(value.data(), value.size(), package);
+    };
+    require(withLife(4) == liberafx::Result::Ok && package.templates[0].ownFields && !package.templates[0].fieldsAtMatrix);
+    require(withLife(12) == liberafx::Result::Ok && package.templates[0].ownFields && package.templates[0].fieldsAtMatrix);
+    for (auto bits : {0, 8, 16, 20, 128}) require(withLife(static_cast<std::uint8_t>(bits)) == liberafx::Result::InvalidBinary);
     // #369: header flag 4096: the id of the effect's own Life Time, never zero.
     auto rootLife = bytes;
     put(rootLife.data() + 20, liberafx::kLbPackageHeaderRootLife, 4);

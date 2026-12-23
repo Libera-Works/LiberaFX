@@ -26,7 +26,7 @@ void Frame::addParticleGrid(std::shared_ptr<const ParticleGrid> grid)
     if (grid) particleGrids_.push_back(std::move(grid));
 }
 
-std::shared_ptr<const Fluid> Frame::gather(const Definition &definition, std::uint32_t field, std::uintptr_t instance,
+std::shared_ptr<const Fluid> Frame::gather(const Definition &definition, std::uint32_t field, EffectId instance,
                                            const Matrix &world, bool &truncated)
 {
     double boxMin[3];
@@ -74,7 +74,7 @@ void gatherBox(const Definition &definition, const Matrix &world, double boxMin[
 }
 
 void gatherCpu(const Definition &definition, std::uint32_t field, const SourceSet *sources, std::size_t sourceCount,
-               std::uintptr_t instance, const double boxMin[3], const std::uint32_t dims[3], std::vector<std::uint32_t> &cells, bool &truncated)
+               EffectId instance, const double boxMin[3], const std::uint32_t dims[3], std::vector<std::uint32_t> &cells, bool &truncated)
 {
     struct Item final
     {

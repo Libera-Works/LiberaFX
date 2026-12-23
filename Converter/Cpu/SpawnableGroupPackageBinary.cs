@@ -44,6 +44,10 @@ public static partial class SpawnableGroupPackageBinary
     private const uint HeaderTemplateLife = 2048;
     private const byte TemplateLifeGpuLifetime = 1;
     private const byte TemplateLifeOnDestroy = 2;
+    // #377: a placed effect with Fields of its own, and whether they stand at its node's Matrix; no data follows either.
+    private const byte TemplateLifeOwnFields = 4;
+    private const byte TemplateLifeFieldsAtMatrix = 8;
+    private const byte TemplateLifeBits = 15;
     // #369: the id of the effect's own Life Time node, after the templates' life.
     private const uint HeaderRootLife = 4096;
     public const uint HeaderValueRoutes = 8192;
@@ -185,7 +189,8 @@ public static partial class SpawnableGroupPackageBinary
     }
 
     private static byte TemplateLife(SpawnableTemplate template) => (byte)(
-        (template.GpuLifetime is null ? 0 : TemplateLifeGpuLifetime) | (template.OnDestroyNodeId is null ? 0 : TemplateLifeOnDestroy));
+        (template.GpuLifetime is null ? 0 : TemplateLifeGpuLifetime) | (template.OnDestroyNodeId is null ? 0 : TemplateLifeOnDestroy) |
+        (template.OwnFields ? TemplateLifeOwnFields | (template.FieldsAtMatrix ? TemplateLifeFieldsAtMatrix : 0) : 0));
 
     private static void WriteGpuLifetime(BinaryWriter writer, PackageGpuLifetime life)
     {
@@ -365,9 +370,10 @@ public static partial class SpawnableGroupPackageBinary
             for (var index = 0; index < templates.Length; index++)
             {
                 var fields = reader.ReadByte();
-                if ((fields & ~(TemplateLifeGpuLifetime | TemplateLifeOnDestroy)) != 0) throw new InvalidDataException("Invalid template life metadata.");
+                if ((fields & ~TemplateLifeBits) != 0 || (fields & (TemplateLifeOwnFields | TemplateLifeFieldsAtMatrix)) == TemplateLifeFieldsAtMatrix) throw new InvalidDataException("Invalid template life metadata.");
                 if ((fields & TemplateLifeGpuLifetime) != 0) templates[index] = templates[index] with { GpuLifetime = ReadGpuLifetime(reader) };
                 if ((fields & TemplateLifeOnDestroy) != 0) templates[index] = templates[index] with { OnDestroyNodeId = ReadGuid(reader) };
+                if ((fields & TemplateLifeOwnFields) != 0) templates[index] = templates[index] with { OwnFields = true, FieldsAtMatrix = (fields & TemplateLifeFieldsAtMatrix) != 0 };
             }
             if (templates.All(template => TemplateLife(template) == 0)) throw new InvalidDataException("Invalid template life metadata.");
         }

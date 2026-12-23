@@ -35,7 +35,7 @@ void sampleAttractors(const std::vector<Attractor> &attractors, Combine combine,
 // External shapes (LbWorldFieldExternal.cpp): the matching shapes of a Collect External Shapes row (#100: minus the
 // shapes that ignore this instance), their GPU block, and their sample at world position p (signed distance,
 // normal, push out or around, velocity, channels).
-void bindExternals(const Definition &definition, const std::vector<External> &externals, std::uintptr_t instance,
+void bindExternals(const Definition &definition, const std::vector<External> &externals, EffectId instance,
                    Binding &binding);
 void packExternals(const Binding &binding, std::vector<std::uint32_t> &out, std::size_t base);
 void sampleExternals(const Binding &binding, const double p[3], Sample &result, double worldDirection[3], double worldForce[3],

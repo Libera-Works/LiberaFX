@@ -581,9 +581,12 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
             for (auto& item : package.templates)
             {
                 auto fields = std::uint8_t{};
-                if (!reader.readU8(fields) || (fields & ~(kLbTemplateLifeGpuLifetime | kLbTemplateLifeOnDestroy)) != 0)
+                if (!reader.readU8(fields) || (fields & ~kLbTemplateLifeBits) != 0 ||
+                    (fields & (kLbTemplateLifeOwnFields | kLbTemplateLifeFieldsAtMatrix)) == kLbTemplateLifeFieldsAtMatrix)
                     return Result::InvalidBinary;
                 any = any || fields != 0;
+                item.ownFields = (fields & kLbTemplateLifeOwnFields) != 0;
+                item.fieldsAtMatrix = (fields & kLbTemplateLifeFieldsAtMatrix) != 0;
                 if (fields & kLbTemplateLifeGpuLifetime)
                 {
                     auto gpu = SpawnablePackageGpuLifetime{};

@@ -187,6 +187,17 @@ enum class QueryMode : std::uint8_t
     None = 2,
 };
 
+// Whose a source, a published Field or a reader is ("this effect"): the host (its address), and in it the instance of a
+// placed effect with Fields of its own (#377: its scope tag; 0 = the effect that the host plays).
+struct EffectId final
+{
+    constexpr EffectId(std::uintptr_t hostOf = 0, std::uint64_t placedIn = 0) noexcept : host(hostOf), placed(placedIn) {}
+    std::uintptr_t host;
+    std::uint64_t placed;
+    constexpr bool operator==(const EffectId &other) const noexcept { return host == other.host && placed == other.placed; }
+    constexpr bool operator!=(const EffectId &other) const noexcept { return !(*this == other); }
+};
+
 // Row-major 4x4 with column vectors: translation at [3], [7], [11].
 using Matrix = std::array<double, 16>;
 inline constexpr Matrix kLbIdentity{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
@@ -285,7 +296,7 @@ bool invert(const Matrix &matrix, Matrix &inverse) noexcept;
 // Points of one tagged CPU particle system, in world space.
 struct SourceSet final
 {
-    std::uintptr_t instance = 0;
+    EffectId instance;
     std::uintptr_t system = 0; // identifies the particle system within the instance
     const std::vector<std::string> *tags = nullptr;
     std::vector<double> points;
@@ -304,7 +315,7 @@ struct SourceSet final
 // the engine (liberafx::particle_field::kLbWordsPerCell fixed-point words a cell, x fastest).
 struct ParticleGrid final
 {
-    std::uintptr_t instance = 0;
+    EffectId instance;
     std::uint32_t field = 0;
     std::array<std::uint32_t, 3> dims{};
     std::vector<std::uint32_t> cells;
@@ -315,7 +326,7 @@ inline constexpr std::uint32_t kLbNoFieldRow = 0xFFFFFFFFu;
 // A published Field this frame, in world space. axes are unit vectors.
 struct Attractor final
 {
-    std::uintptr_t instance = 0;
+    EffectId instance;
     const std::vector<std::string> *tags = nullptr;
     std::array<double, 3> position{};
     double radius = 1, strength = 1;
@@ -337,7 +348,7 @@ struct Attractor final
 // cells: 4 floats a cell (velocity xyz along the world axes in m/s, density), x fastest.
 struct Fluid final
 {
-    std::uintptr_t instance = 0;
+    EffectId instance;
     std::vector<std::string> tags;
     Matrix worldToGrid = kLbIdentity; // world position -> continuous grid coordinates (0..dims)
     std::array<std::int64_t, 3> dims{};
@@ -440,7 +451,8 @@ inline constexpr std::uint32_t kLbNotCaptured = 0xffffffffu;
 
 struct MemoryKey final
 {
-    std::uintptr_t instance = 0, system = 0;
+    EffectId instance;
+    std::uintptr_t system = 0;
     std::uint64_t id = 0;
     bool operator==(const MemoryKey &other) const noexcept
     {
@@ -453,7 +465,7 @@ struct MemoryKeyHash final
     std::size_t operator()(const MemoryKey &key) const noexcept
     {
         auto h = std::hash<std::uint64_t>{}(key.id);
-        h ^= std::hash<std::uintptr_t>{}(key.instance) + 0x9e3779b97f4a7c15ull + (h << 6) + (h >> 2);
+        h ^= std::hash<std::uintptr_t>{}(key.instance.host) + 0x9e3779b97f4a7c15ull + (h << 6) + (h >> 2);
         h ^= std::hash<std::uintptr_t>{}(key.system) + 0x9e3779b97f4a7c15ull + (h << 6) + (h >> 2);
         return h;
     }
@@ -648,23 +660,23 @@ class Frame final
     // clear() keeps it.
     void setOrigin(const std::array<double, 3> &origin) noexcept { origin_ = origin; }
     const std::array<double, 3> &origin() const noexcept { return origin_; }
-    void addSource(std::uintptr_t instance, std::uintptr_t system, const std::vector<std::string> &tags,
+    void addSource(EffectId instance, std::uintptr_t system, const std::vector<std::string> &tags,
                    std::vector<double> &&worldPoints, std::vector<std::uint64_t> &&ids, bool *collected = nullptr,
                    std::vector<std::uint32_t> &&colors = {});
     // The same source, copied into storage recycled from earlier frames' sources (clear() keeps their buffers).
     // A caller that fills its own reserved scratch and passes it here does not allocate once the frame has held
     // as many sources and points before. colors: one per point, or empty for white.
-    void addSourceCopy(std::uintptr_t instance, std::uintptr_t system, const std::vector<std::string> &tags,
+    void addSourceCopy(EffectId instance, std::uintptr_t system, const std::vector<std::string> &tags,
                        const std::vector<double> &worldPoints, const std::vector<std::uint64_t> &ids,
                        const std::vector<std::uint32_t> &colors, bool *collected = nullptr);
     // #153: a source the caller fills in place: a recycled slot with empty points, ids and colours (their buffers
     // kept from earlier frames), so no per-world staging copy is needed. Fill colours one per point, or leave them
     // empty for white. The reference stays valid until the next source is added or the frame is cleared.
-    SourceSet &beginSource(std::uintptr_t instance, std::uintptr_t system, const std::vector<std::string> &tags,
+    SourceSet &beginSource(EffectId instance, std::uintptr_t system, const std::vector<std::string> &tags,
                            bool *collected = nullptr);
     // A published Field at effect time `time`; nothing when its time shape is over.
     // firstBurst: this is the frame a Burst with physics sends its one impulse. row: its row in the effect's Field table.
-    void addAttractor(std::uintptr_t instance, const Definition &definition, const Matrix &world, double time = 0,
+    void addAttractor(EffectId instance, const Definition &definition, const Matrix &world, double time = 0,
                       bool firstBurst = false, std::uint32_t row = kLbNoFieldRow);
     // Keeps a pointer to tags: they must outlive this frame (EffectWorld passes its registered entries).
     void addExternal(const std::vector<std::string> &tags, const External &shape);
@@ -675,9 +687,10 @@ class Frame final
     void addParticleGrid(std::shared_ptr<const ParticleGrid> grid);
     // Resolves every definition of one consumer (one CPU particle world) at
     // effect time `time`. memory (one per definition) is updated for the
-    // definitions that remember.
-    const View *bind(const void *consumer, std::uintptr_t instance, const std::vector<Definition> &definitions, const Matrix &world,
-                     double time = 0, std::vector<Memory> *memory = nullptr);
+    // definitions that remember. place: where the definitions stand, when that is not the consumer's own space (#377: a
+    // placed effect's Fields stay where it started).
+    const View *bind(const void *consumer, EffectId instance, const std::vector<Definition> &definitions, const Matrix &world,
+                     double time = 0, std::vector<Memory> *memory = nullptr, const Matrix *place = nullptr);
     std::size_t sourceCount() const noexcept { return sourceCount_; }
     // W7b: published Fields matching the tags, read at a world position (engine
     // queries between frames; Libera Field Receiver). World space.
@@ -698,7 +711,7 @@ class Frame final
         View view;
     };
     // Particle Field (LbWorldFieldGather.cpp): the grid of row `field` for this instance, gathered once a frame.
-    std::shared_ptr<const Fluid> gather(const Definition &definition, std::uint32_t field, std::uintptr_t instance, const Matrix &world,
+    std::shared_ptr<const Fluid> gather(const Definition &definition, std::uint32_t field, EffectId instance, const Matrix &world,
                                         bool &truncated);
     // This frame's sources are the first sourceCount_ entries. clear() empties them in place and keeps the rest of
     // the slots, so a later addSourceCopy reuses their buffers without constructing (or moving) any container: with
@@ -713,7 +726,7 @@ class Frame final
     // Particle Fields gathered this frame, by (instance, row): every consumer of an instance reads the same grid.
     struct Gathered final
     {
-        std::uintptr_t instance = 0;
+        EffectId instance;
         std::uint32_t field = 0;
         bool truncated = false;
         std::shared_ptr<const Fluid> grid;

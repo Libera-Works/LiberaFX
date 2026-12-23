@@ -55,15 +55,26 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame, bool keepColle
     for (const auto &state : host.templates)
       for (const auto &child : state->instances)
         if (child.cpuParticles && child.cpuParticles->usesWorldFields()) {
-          scopeTimes.assign(1, ticks::elapsedSeconds(host.rootScope.age, child.start));
+          const auto age = ticks::elapsedSeconds(host.rootScope.age, child.start);
+          if (child.fieldEffect != 0 && child.fieldEffect == child.scopeTag) {
+            // #377: the root of a placed effect publishes that effect's Fields, as the host's root does its own.
+            const auto place = Impl::fieldPlaceIn(frame, child);
+            child.cpuParticles->captureWorldFields(frame, {instance, child.fieldEffect}, age, nullptr, offset.data(), place.data());
+            continue;
+          }
+          scopeTimes.assign(1, age);
           auto owner = findOwner(child.ownerTag);
           for (std::size_t depth = 0; owner && depth < Impl::kLbMaxScopeDepth; ++depth) {
             scopeTimes.push_back(ticks::elapsedSeconds(host.rootScope.age, owner->start));
             owner = findOwner(owner->ownerTag);
           }
           scopeTimes.push_back(host.rootScope.age);
-          child.cpuParticles->captureWorldFields(frame, instance, ticks::elapsedSeconds(host.rootScope.age, child.start), &scopeTimes,
-                                                 offset.data());
+          if (child.fieldEffect == 0) {
+            child.cpuParticles->captureWorldFields(frame, instance, age, &scopeTimes, offset.data());
+          } else {
+            const auto place = Impl::fieldPlaceIn(frame, child);
+            child.cpuParticles->captureWorldFields(frame, {instance, child.fieldEffect}, age, &scopeTimes, offset.data(), place.data());
+          }
         }
   }
   if (host.rootScope.finished) return;
@@ -237,7 +248,15 @@ void SpawnableHost::bindWorldFields(world_field::Frame *frame) {
   for (auto &state : host.templates)
     for (auto &child : state->instances)
       if (child.cpuParticles && child.cpuParticles->usesWorldFields())
-        child.cpuParticles->bindWorldFields(frame, instance, host.rootScope.age, offset.data());
+      {
+        if (child.fieldEffect == 0 || !frame) {
+          child.cpuParticles->bindWorldFields(frame, instance, host.rootScope.age, offset.data());
+        } else {
+          const auto place = Impl::fieldPlaceIn(*frame, child);
+          child.cpuParticles->bindWorldFields(frame, {instance, child.fieldEffect},
+                                              ticks::elapsedSeconds(host.rootScope.age, child.fieldStart), offset.data(), place.data());
+        }
+      }
 }
 
 auto SpawnableHost::setCoordinateBasis(const CoordinateBasis& basis) -> Result {

@@ -20,6 +20,6 @@
   "Effect.DropHint": "Drop an effect (.lfxproj) to play it inside this one",
   "Effect.CatalogGroup": "Effects",
   "Effect.MakeUniqueMissing": "Effect node '{0}': its file is missing, so there is no content to copy.",
-  "Effect.MakeUniqueGraphs": "Effect node '{0}': its effect has an Attribute or Topology graph, which a Spawnable Group cannot hold. Open the effect and edit it there.",
+  "Effect.MakeUniqueGraphs": "Effect node '{0}': its effect has a Field, Attribute or Topology graph, which a Spawnable Group cannot hold. Open the effect and edit it there.",
   "Effect.MissingProblem": "Effect node '{0}': the effect file '{1}' was not found. Restore it (or move it back into this project's folder), or remove the node."
 }

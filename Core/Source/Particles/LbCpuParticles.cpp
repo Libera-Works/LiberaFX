@@ -33,13 +33,15 @@ void reserveGrowing(std::vector<T>& values, std::size_t count)
 // Owner thread, between steps: publish this world's tagged particles (effect world: each system's
 // positions through its Draw Matrix, #92) and attractor fields (authored in effect world) into the
 // frame snapshot.
-void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintptr_t instance, double time,
-    const std::vector<double>* scopeTimes, const double* fieldWorld)
+void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, world_field::EffectId instance, double time,
+    const std::vector<double>* scopeTimes, const double* fieldWorld, const double* fieldPlace)
 {
     // #144 stage 5: effect space -> the frame's Field space (O - F), folded into every placement in double.
     auto world = world_field::kLbIdentity;
     if (fieldWorld) std::copy_n(fieldWorld, 16, world.data());
     const auto pointSetPlacement = world_field::multiply(world, impl_->pointSets->placement);
+    auto place = world;
+    if (fieldPlace) std::copy_n(fieldPlace, 16, place.data());
     // #153: the points go straight into the frame's recycled source buffers (Frame::beginSource), which grow to the
     // largest source once and are reused; no per-world staging copy sized to the system's capacity.
     for (const auto& system : impl_->systems)
@@ -133,7 +135,8 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
     {
         const auto& field = impl_->worldFields[index];
         if (field.kind != world_field::Kind::PublishAttractor) continue;
-        // A World Primitive Field is the effect's: the root publishes it once, on the effect's time. The root always has the
+        // A World Primitive Field is the effect's: its root (#377: a placed effect's too) publishes it once, on the effect's
+        // time. The root always has the
         // table when there is one (WorldFieldTable.NeedsWorld).
         if (!field.local && scopeTimes) continue;
         // A Local Primitive Field (#120) lives on its owner scope's age; one this scope cannot read is not made.
@@ -146,7 +149,7 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
         const auto first = field.physics && field.timeShape == world_field::TimeShape::Burst && !impl_->burstSent[index] &&
             world_field::timeScale(field, at) > 0;
         if (first) impl_->burstSent[index] = 1;
-        frame.addAttractor(instance, field, world, at, first, static_cast<std::uint32_t>(index));
+        frame.addAttractor(instance, field, place, at, first, static_cast<std::uint32_t>(index));
     }
 }
 
@@ -154,8 +157,8 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
 // let every system sample them during the next advance. A null frame unbinds.
 // Bindings resolve once in effect world; each system samples them through its own Draw Matrix (#92).
 // The GPU block keeps an identity header: engines set each GPU consumer's matrix (LbWorldFieldPack.h).
-void CpuParticleWorld::bindWorldFields(world_field::Frame* frame, std::uintptr_t instance, double time,
-    const double* fieldWorld)
+void CpuParticleWorld::bindWorldFields(world_field::Frame* frame, world_field::EffectId instance, double time,
+    const double* fieldWorld, const double* fieldPlace)
 {
     auto world = world_field::kLbIdentity;
     if (fieldWorld) std::copy_n(fieldWorld, 16, world.data());
@@ -164,7 +167,9 @@ void CpuParticleWorld::bindWorldFields(world_field::Frame* frame, std::uintptr_t
     if (frame && !impl_->worldFields.empty())
     {
         impl_->fieldMemory.resize(impl_->worldFields.size());
-        view = frame->bind(this, instance, impl_->worldFields, world, time, &impl_->fieldMemory);
+        auto place = world_field::Matrix{};
+        if (fieldPlace) std::copy_n(fieldPlace, 16, place.data());
+        view = frame->bind(this, instance, impl_->worldFields, world, time, &impl_->fieldMemory, fieldPlace ? &place : nullptr);
         // #128: count every bind that left sources out; truncation is never silent.
         if (view && view->bindings)
             for (const auto& binding : *view->bindings)
@@ -282,7 +287,7 @@ Result CpuParticleWorld::readField(std::size_t field, std::size_t first, CpuPart
     return Result::Ok;
 }
 
-Result CpuParticleWorld::sampleWorldField(world_field::Frame& frame, std::uintptr_t instance, double time, std::size_t field,
+Result CpuParticleWorld::sampleWorldField(world_field::Frame& frame, world_field::EffectId instance, double time, std::size_t field,
     const double* positions, std::size_t count, double* out)
 {
     if ((count && (!positions || !out)) || field >= impl_->worldFields.size()) return Result::InvalidArgument;

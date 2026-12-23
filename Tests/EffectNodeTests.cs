@@ -79,7 +79,20 @@ internal static class EffectNodeTests
             Nodes = [.. Child(Guid.NewGuid()).Nodes, new GraphNodeSnapshot(Guid.NewGuid(), GraphLayers.FieldKind, "Field", 0, 0,
                 GraphNodeDefinition.Find(GraphLayers.FieldKind)!.PortType, GraphNodeDefinition.Find(GraphLayers.FieldKind)!.PortCategory, ChildGraph: new GraphSnapshot([Node("Float", "x", Guid.NewGuid())], []))]
         };
-        Require(Throws(() => EffectNodeAssets.ToTemplate(layered, Guid.NewGuid(), "layered"), "Field"), "A Field graph is refused clearly.");
+        Require(EffectNodeAssets.ToTemplate(layered, Guid.NewGuid(), "layered").Nodes.Any(item => item.Kind == GraphLayers.FieldKind), "A Field graph stays in the copy (#377).");
+        // Until the engines say which placed effect a GPU source belongs to: not together with one that a Field reads.
+        var dust = Node("GpuParticle", "Dust", Guid.NewGuid());
+        Require(EffectNodeAssets.ToTemplate(layered with { Nodes = [.. layered.Nodes, dust] }, Guid.NewGuid(), "layered").Nodes.Any(item => item.Name == "Dust"), "GPU particles that no Field reads are no reason.");
+        var writes = dust with { Parameters = [new(LiberaFx.Converter.Cpu.WorldFieldTable.WriteParameter, "bool", JsonSerializer.SerializeToElement(true))] };
+        var follows = Node("WorldFieldDerived", "Trail", Guid.NewGuid(), ("system", "string", "Dust"));
+        var gathers = Node(LiberaFx.Converter.Cpu.WorldFieldTable.GatherKind, "Wind", Guid.NewGuid(), ("system", "string", "Dust"));
+        GraphSnapshot Reading(GraphNodeSnapshot source, GraphNodeSnapshot? field) => layered with
+        {
+            Nodes = [.. layered.Nodes.Select(item => field is null || item.Kind != GraphLayers.FieldKind ? item : item with { ChildGraph = new GraphSnapshot([field], []) }), source]
+        };
+        foreach (var graph in new[] { Reading(writes, null), Reading(dust, follows), Reading(dust, gathers) })
+            Require(Throws(() => EffectNodeAssets.ToTemplate(graph, Guid.NewGuid(), "layered"), "Effect 'layered' has a Field graph and 'Dust', whose GPU particles or fluid a Field reads"),
+                "A Field graph with a GPU source is refused, with both names.");
     }
 
     private static void Link(string folder)

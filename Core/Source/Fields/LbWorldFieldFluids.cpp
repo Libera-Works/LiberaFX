@@ -103,7 +103,7 @@ bool makeFluid(const Matrix &domainToWorld, const double boxMin[3], const double
     return true;
 }
 
-void bindFluids(const Definition &definition, const std::vector<std::shared_ptr<const Fluid>> &fluids, std::uintptr_t instance,
+void bindFluids(const Definition &definition, const std::vector<std::shared_ptr<const Fluid>> &fluids, EffectId instance,
                 Binding &binding)
 {
     const auto limit = std::min<std::uint32_t>(definition.maxSources, kLbMaxFluidsPerField);
