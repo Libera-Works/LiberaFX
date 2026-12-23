@@ -813,6 +813,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         {
             TypeProblems.Add(problem);
         }
+        RefreshNotDrawn();
     }
 
     private void OnNodesChanged(object? sender, NotifyCollectionChangedEventArgs e)

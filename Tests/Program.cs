@@ -1717,6 +1717,18 @@ internal static class Program
             LiberaFx.Tests.RenderTargetTests.Run();
             return;
         }
+        if (args is ["--not-drawn-cost"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.NotDrawnTests.Cost();
+            return;
+        }
+        if (args is ["--not-drawn"] or ["--not-drawn", _])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.NotDrawnTests.Run(args.Length == 2 ? args[1] : null);
+            return;
+        }
         if (args is ["--target-renderers"] or ["--target-renderers", _])
         {
             InitializeIsolatedUi();

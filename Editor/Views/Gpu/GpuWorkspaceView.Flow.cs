@@ -236,6 +236,7 @@ public partial class GpuWorkspaceView : UserControl
                 HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch
             };
             border.Classes.Add("flow-card");
+            if (flow.Kind == FlowKind.RenderSprite) MarkNotDrawn(vm, GpuRenderGraph.Renderer(particleChild, flow.Id), border, panel);
             if (flow.Kind is FlowKind.Spawn or FlowKind.RenderSprite)
                 border.Classes.Add("clickable");
             if (_selectedRenderFlow == flow.Id)
@@ -389,6 +390,7 @@ public partial class GpuWorkspaceView : UserControl
                 HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch
             };
             border.Classes.Add("flow-card");
+            MarkNotDrawn(vm, ribbon, border, panel);
             border.Classes.Add("clickable");
             if (_selectedRibbonId == id)
                 border.Classes.Add("selected");
@@ -406,6 +408,19 @@ public partial class GpuWorkspaceView : UserControl
             cards.Add((RenderTargets.Slot(ribbon), DrawOrder.Order(ribbon.Parameters), id, null, border));
         }
         return cards;
+    }
+
+    // #391: the card of a renderer that a checked renderer of the engine does not draw: grey, with the mark before its title.
+    private static void MarkNotDrawn(GpuWorkspaceViewModel vm, GraphNodeSnapshot? renderer, Border card, StackPanel panel)
+    {
+        if (renderer is null || vm.Graph.RendererJudge is not { } judge ||
+            LiberaFx.ViewModels.Graph.NotDrawnState.Of(judge, renderer.Kind, null) is not { IsNotDrawn: true } state) return;
+        LiberaFx.Views.Controls.NotDrawnSurface.SetIsGrey(card, true);
+        var title = panel.Children[0];
+        panel.Children.RemoveAt(0);
+        var mark = new LiberaFx.Views.Controls.NotDrawnMark { State = state };
+        DockPanel.SetDock(mark, Avalonia.Controls.Dock.Left);
+        panel.Children.Insert(0, new DockPanel { Children = { mark, title } });
     }
 
     private static TextBlock MutedArrow()

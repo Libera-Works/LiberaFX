@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:viewsControls="using:LiberaFx.Views.Controls"
              xmlns:vmGraph="using:LiberaFx.ViewModels.Graph"
              x:Class="LiberaFx.Views.Graph.EffectOverviewView"
              x:DataType="vmGraph:GraphWorkspaceViewModel">
@@ -14,6 +15,10 @@
         </Style>
         <Style Selector="Border.overview-card:pointerover">
             <Setter Property="BorderBrush" Value="{DynamicResource DockApplicationAccentBrushIndicator}" />
+        </Style>
+        <Style Selector="Border.overview-card.not-drawn">
+            <Setter Property="Background" Value="{DynamicResource EffectNodeNotDrawnBrush}" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource EffectNodeNotDrawnTextBrush}" />
         </Style>
         <Style Selector="Border.overview-card.inner">
             <Setter Property="Background" Value="{DynamicResource EffectWindowBackgroundBrush}" />
@@ -34,6 +39,9 @@
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="Foreground" Value="{DynamicResource EffectMutedForegroundBrush}" />
         </Style>
+        <Style Selector="Border.overview-card.not-drawn TextBlock.overview-muted">
+            <Setter Property="Foreground" Value="{DynamicResource EffectNodeNotDrawnTextBrush}" />
+        </Style>
     </UserControl.Styles>
     <!-- #202 (docs/design/local-topology.md): five cards. Attribute on top; World | Effect | Local in the middle, World and
          Local each a Field / Topology / Constraint triangle whose tiles hold their count and Edit button; Draw (Stack and LOD)
@@ -48,7 +56,10 @@
                 <Border x:Name="AttributeCard" Classes="overview-card" Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="5"
                         PointerPressed="OnCardPointerPressed">
                     <StackPanel Spacing="8">
-                        <TextBlock Text="{DynamicResource Text.Layers.Attribute}" FontSize="16" FontWeight="SemiBold" />
+                        <StackPanel Orientation="Horizontal">
+                            <viewsControls:NotDrawnMark x:Name="AttributeNotDrawn" Open="OnNotDrawnOpen" />
+                            <TextBlock Text="{DynamicResource Text.Layers.Attribute}" FontSize="16" FontWeight="SemiBold" />
+                        </StackPanel>
                         <TextBlock Classes="overview-muted" Text="{DynamicResource Text.Layers.AttributeDescription}" />
                         <TextBlock x:Name="AttributeSummary" />
                         <WrapPanel x:Name="PointSetBadges" Orientation="Horizontal" />
@@ -80,7 +91,10 @@
                 <!-- Middle: the Effect Graph. -->
                 <Border x:Name="EffectCard" Classes="overview-card" Grid.Row="2" Grid.Column="2" PointerPressed="OnCardPointerPressed">
                     <StackPanel Spacing="8">
-                        <TextBlock Text="{DynamicResource Text.Layers.Effect}" FontSize="16" FontWeight="SemiBold" />
+                        <StackPanel Orientation="Horizontal">
+                            <viewsControls:NotDrawnMark x:Name="EffectNotDrawn" Open="OnNotDrawnOpen" />
+                            <TextBlock Text="{DynamicResource Text.Layers.Effect}" FontSize="16" FontWeight="SemiBold" />
+                        </StackPanel>
                         <TextBlock Classes="overview-muted" Text="{DynamicResource Text.Layers.EffectDescription}" />
                         <!-- Always four lines; a 0 is muted. -->
                         <StackPanel x:Name="EffectCounts" Spacing="4" />

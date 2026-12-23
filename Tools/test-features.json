@@ -138,7 +138,7 @@
     "DirectDraw": "direct-draw",
     "DrawOrder": "draw-order",
     "EngineFeature": "target-renderers",
-    "TargetRenderers": "target-renderers",
+    "TargetRenderers": "target-renderers", "NotDrawn": "target-renderers",
     "Editor": "editor-shell",
     "Emission": "cpu-particles",
     "EnumBranches": "lifecycle-signals", "FixedStep": "lifecycle-signals", "Seed": "lifecycle-signals", "Effect": "effect-node",
@@ -6169,12 +6169,20 @@
         "Editor/Services/Mcp/TargetRendererMcpTools.cs",
         "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.TargetRenderers.cs",
         "Editor/Views/Windows/SettingsWindow.TargetRenderers.cs",
-        "Tests/TargetRendererTests.cs"
+        "Tests/TargetRendererTests.cs",
+        "Editor/Models/Graph/RendererJudge.cs",
+        "Editor/ViewModels/Graph/NotDrawnState.cs",
+        "Editor/ViewModels/Graph/GraphNodeViewModel.NotDrawn.cs",
+        "Editor/ViewModels/Graph/GraphWorkspaceViewModel.NotDrawn.cs",
+        "Editor/ViewModels/Main/MainViewModel.NotDrawn.cs",
+        "Editor/Views/Controls/NotDrawnMark.cs",
+        "Editor/Views/Controls/NotDrawnSurface.cs",
+        "Tests/NotDrawnTests.cs"
       ],
       "dependsOn": ["graph-model", "builtin-nodes"],
-      "ui": ["--target-renderers"],
+      "ui": ["--target-renderers", "--not-drawn"],
       "tests": {
-        "dotnet": ["--engine-renderers", "--target-renderers", "--project-settings"]
+        "dotnet": ["--engine-renderers", "--target-renderers", "--not-drawn", "--project-settings"]
       },
       "smoke": {
         "dotnet": ["--engine-renderers"]

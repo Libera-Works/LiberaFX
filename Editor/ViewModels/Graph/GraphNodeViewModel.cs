@@ -683,14 +683,15 @@ public sealed partial class GraphNodeViewModel : ObservableObject
 
     public bool HasDiagnostics => _diagnosticText.Length != 0;
     public string DiagnosticText => _diagnosticText;
-    public string? DiagnosticToolTip => string.IsNullOrEmpty(_diagnosticText) ? null : _diagnosticText;
+    public string? DiagnosticToolTip => string.Join(Environment.NewLine, new[] { _diagnosticText, NotDrawnText }.Where(text => text.Length != 0)) is { Length: > 0 } tip ? tip : null;
     public string Description => LocalizationService.Shared.GetOrDefault(Definition.DescriptionKey, string.Empty);
-    public string HeaderHelp => string.Join(Environment.NewLine, new[] { Description, DiagnosticText }
+    public string HeaderHelp => string.Join(Environment.NewLine, new[] { Description, DiagnosticText, NotDrawnText }
         .Where(text => !string.IsNullOrEmpty(text)));
     public string? HeaderHelpToolTip => string.IsNullOrEmpty(HeaderHelp) ? null : HeaderHelp;
     internal void RefreshLocalizedText()
     {
         RefreshGlobalGameIo();
+        if (_notDrawn is not null) RaiseNotDrawnText();
         OnPropertyChanged(nameof(OriginalNodeName));
         if (CpuParticleSchema.IsContainer(BaseDefinition.Kind) ||
             BaseDefinition.Kind.Value is "EffectAge" or "InstanceAge" ||

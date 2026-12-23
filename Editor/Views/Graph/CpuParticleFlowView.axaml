@@ -20,6 +20,12 @@
                     PointerMoved="OnStageCardPointerMoved"
                     PointerReleased="OnStageCardPointerReleased"
                     ContextRequested="OnStageContextRequested">
+                <viewsControls:NotDrawnSurface.IsGrey>
+                    <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                        <Binding Path="Node.IsNotDrawn" FallbackValue="False" />
+                        <Binding Path="IsInsideNotDrawn" />
+                    </MultiBinding>
+                </viewsControls:NotDrawnSurface.IsGrey>
                 <StackPanel Spacing="8">
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4"
@@ -35,6 +41,8 @@
                                 <viewsControls:EditorIconView Icon="Mute" Width="14" Height="14" Stretch="Uniform" />
                             </ToggleButton>
                         </StackPanel>
+                        <viewsControls:NotDrawnMark DockPanel.Dock="Left" State="{Binding Node.NotDrawn, FallbackValue={x:Null}}" Open="OnNotDrawnOpen" />
+                        <viewsControls:NotDrawnMark DockPanel.Dock="Left" State="{Binding Inside}" Open="OnNotDrawnOpen" />
                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" />
                     </DockPanel>
                     <TextBlock Text="{Binding Node.DisplayName}"

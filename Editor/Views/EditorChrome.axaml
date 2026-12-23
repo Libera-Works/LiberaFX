@@ -137,6 +137,10 @@
         <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
         <Setter Property="Background" Value="{DynamicResource DockApplicationAccentBrushLow}" />
     </Style>
+    <!-- #391: a checked renderer does not draw it. -->
+    <Style Selector="Border.flow-card.not-drawn, Border.flow-card.not-drawn.selected, Border.flow-card.not-drawn:pointerover">
+        <Setter Property="Background" Value="{DynamicResource EffectNodeNotDrawnBrush}" />
+    </Style>
     <Style Selector="Border.flow-target-group">
         <Setter Property="Background" Value="{DynamicResource EffectWindowBackgroundBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource EditorChromeDividerBrush}" />

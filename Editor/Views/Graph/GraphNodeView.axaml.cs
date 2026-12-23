@@ -62,6 +62,8 @@ public partial class GraphNodeView : UserControl
         };
     }
 
+    private void OnNotDrawnOpen(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => (DataContext as GraphNodeViewModel)?.OpenNextNotDrawn();
+
     /// <summary>Whether the card shows only its outline and its name.</summary>
     internal bool IsOutline { get; private set; }
 

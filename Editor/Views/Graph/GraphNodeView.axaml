@@ -13,6 +13,16 @@
         <viewsGraph:GraphPortBrushConverter x:Key="PortBrushConverter" />
     </UserControl.Resources>
     <UserControl.Styles>
+        <Style Selector="Border.node-surface">
+            <Setter Property="Background" Value="{DynamicResource EffectSurfaceBrush}" />
+        </Style>
+        <Style Selector="Border.node-header">
+            <Setter Property="Background" Value="{DynamicResource EffectBorderBrush}" />
+        </Style>
+        <!-- #391: a checked renderer does not draw it. The border stays: it belongs to errors and to the selection. -->
+        <Style Selector="Border.not-drawn">
+            <Setter Property="Background" Value="{DynamicResource EffectNodeNotDrawnBrush}" />
+        </Style>
         <Style Selector="Border.reroute-grip">
             <Setter Property="Background" Value="Transparent" />
         </Style>
@@ -24,18 +34,18 @@
     <Grid>
     <!-- While a large graph opens, a card is its outline and its name until its turn comes (GraphNodeViewTemplate). -->
     <Border x:Name="Outline" IsVisible="False" Width="{Binding RenderedWidth}" BorderThickness="2" CornerRadius="4"
-            Background="{DynamicResource EffectSurfaceBrush}" BorderBrush="{Binding BorderBrush}">
-        <Border VerticalAlignment="Top" Padding="8" MinHeight="40" Background="{DynamicResource EffectBorderBrush}">
+            Classes="node-surface" viewsControls:NotDrawnSurface.IsGrey="{Binding IsNotDrawn}" BorderBrush="{Binding BorderBrush}">
+        <Border VerticalAlignment="Top" Padding="8" MinHeight="40" Classes="node-header" Classes.not-drawn="{Binding IsNotDrawn}">
             <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                        Foreground="{DynamicResource EffectForegroundBrush}" />
         </Border>
     </Border>
     <viewsControls:LazyPart x:Name="CardPart" When="{Binding ShowStandardNodeBody}">
         <Border x:Name="NodeBody" Width="{Binding RenderedWidth}"
-                Background="{DynamicResource EffectSurfaceBrush}"
+                Classes="node-surface" viewsControls:NotDrawnSurface.IsGrey="{Binding IsNotDrawn}"
                 BorderBrush="{Binding BorderBrush}"
                 ToolTip.Tip="{Binding DiagnosticToolTip}"
-                AutomationProperties.HelpText="{Binding DiagnosticText}"
+                AutomationProperties.HelpText="{Binding DiagnosticToolTip}"
                 BorderThickness="2"
                 CornerRadius="4">
             <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto"
@@ -48,7 +58,7 @@
                         x:Name="NodeHeader"
                         IsVisible="{Binding !IsReroute}"
                         Padding="8"
-                        Background="{DynamicResource EffectBorderBrush}"
+                        Classes="node-header" Classes.not-drawn="{Binding IsNotDrawn}"
                         ToolTip.Tip="{Binding HeaderHelpToolTip}"
                         AutomationProperties.HelpText="{Binding HeaderHelp}"
                         PointerPressed="OnHeaderPointerPressed"
@@ -57,6 +67,9 @@
                         PointerCaptureLost="OnHeaderPointerCaptureLost">
                     <StackPanel Spacing="3">
                         <DockPanel>
+                            <viewsControls:LazyPart DockPanel.Dock="Left" When="{Binding IsNotDrawn}">
+                                <viewsControls:NotDrawnMark State="{Binding NotDrawn}" Open="OnNotDrawnOpen" />
+                            </viewsControls:LazyPart>
                             <viewsControls:LazyPart DockPanel.Dock="Right" When="{Binding HasInlineWorkspace}">
                                 <StackPanel Orientation="Horizontal" Spacing="4" Margin="6,0,0,0"
                                             VerticalAlignment="Center">

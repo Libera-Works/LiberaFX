@@ -107,7 +107,7 @@ public sealed class LocalFieldView : UserControl
 
     private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsLocalFieldOverview) or nameof(GraphWorkspaceViewModel.IsReadOnly) or
+        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsLocalFieldOverview) or nameof(GraphWorkspaceViewModel.RendererJudge) or nameof(GraphWorkspaceViewModel.IsReadOnly) or
             nameof(GraphWorkspaceViewModel.DocumentName))
             QueueRefresh();
     }
@@ -206,7 +206,10 @@ public sealed class LocalFieldView : UserControl
             var volume = GpuParticleEditorService.IsFluid3D(field.Node.Kind);
             var flowMap = FlowMapFieldSchema.Is(field.Node.Kind);
             var body = new StackPanel { Spacing = 3 };
-            body.Children.Add(new TextBlock { Text = field.Node.Name, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+            var state = graph.RendererJudge is { } judge ? NotDrawnState.Of(judge, field.Node.Kind, null) : null;
+            var mark = new Controls.NotDrawnMark { State = state };
+            DockPanel.SetDock(mark, Avalonia.Controls.Dock.Left);
+            body.Children.Add(new DockPanel { Children = { mark, new TextBlock { Text = field.Node.Name, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis } } });
             body.Children.Add(Muted(text.Get(flowMap ? "LocalField.FlowMap" : volume ? "LocalField.Fluid3D" : "LocalField.Fluid2D")));
             if (flowMap)
                 body.Children.Add(Muted(FlowMapFieldSchema.AssetPath(field.Node) is { Length: > 0 } path ? path : text.Get("LocalField.FlowMap.NoTexture")));
@@ -214,6 +217,7 @@ public sealed class LocalFieldView : UserControl
                 body.Children.Add(new TextBlock { Text = "· " + text.Get("Field.Output." + output.OutputId), TextWrapping = TextWrapping.Wrap });
             var card = Card(body, strong: false);
             card.Classes.Add("clickable");
+            Controls.NotDrawnSurface.SetIsGrey(card, state is { IsNotDrawn: true });
             card.Name = "LocalField_" + field.Node.Id.ToString("N");
             card.Cursor = new Cursor(StandardCursorType.Hand);
             ToolTip.SetTip(card, text.Get(flowMap ? "LocalField.FlowMap.Open" : "LocalField.OpenField"));

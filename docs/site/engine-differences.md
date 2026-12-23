@@ -54,6 +54,30 @@ The first row is the renderer's **Feature Level**: 1 (minimal), 2 (reduced) or
 Direct3D. It only groups renderers, and your project can choose another level
 for each; what a renderer draws is in the rows below.
 
+### Grey nodes {#grey-nodes}
+
+A node that a chosen renderer does not draw is **grey** in the graph, with a
+small mark (a screen with a line through it) before its name. The tooltip and
+the Inspector say in which renderers, what happens there and what you can do.
+It is not an error: you can edit the node, and it plays in the other renderers.
+A node with an error keeps its red frame, grey or not.
+
+- A node that contains such nodes is grey too, and its mark shows **how many**.
+  Click the mark to go to the first one; click it again later for the next. The
+  mark of an Effect node opens the effect's file.
+- The cards and tiles of the root page show the same number for the graphs
+  behind them.
+- A renderer counts only when its engine is one of the effect's
+  [target engines](editor-reference.md).
+- A limit, or something that nobody has checked yet, does not make a node grey.
+  The Inspector says it.
+- Click the mark in the Inspector to open the Target Renderers page.
+
+With no renderer chosen, no node is grey. For now the editor decides by the kind
+of node: a Procedural Texture that moves is not recognized yet.
+
+### The table
+
 <!-- renderer-table:begin -->
 | Feature | Unreal Engine Deferred | Unreal Engine Forward | Unreal Engine Mobile | Unity URP | Unity Built-in | Godot Forward+ | Godot Mobile | Godot Compatibility |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |

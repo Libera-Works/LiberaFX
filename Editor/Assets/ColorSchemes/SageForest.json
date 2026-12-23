@@ -17,6 +17,7 @@
     "GraphSignal": "#D49B6A",
     "NodeBorder": "#5D6F70",
     "NodeSelectedBorder": "#C89D7C",
+    "NodeNotDrawn": "#5E5E5E",
     "SelectionFill": "#30A27B5C",
     "SelectionBorder": "#C89D7C",
     "CurveBackground": "#252E31",

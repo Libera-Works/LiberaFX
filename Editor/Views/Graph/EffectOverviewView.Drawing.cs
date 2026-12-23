@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Settings;
+using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Views.Graph;
 
@@ -47,7 +48,7 @@ public partial class EffectOverviewView
 
     // Field on top, Topology bottom left, Constraint bottom right. Every arrow always shows; the used ones are strong. A
     // Constraint never writes a Field, so that side has one arrow (#193).
-    private Control Triangle(string prefix, RootTriangle triangle, TileEdit fieldEdit, TileEdit topologyEdit, TileEdit constraintEdit)
+    private Control Triangle(string prefix, RootTriangle triangle, IReadOnlyDictionary<string, (NotDrawnState? State, Action Open)> notDrawn, TileEdit fieldEdit, TileEdit topologyEdit, TileEdit constraintEdit)
     {
         var text = LocalizationService.Shared;
         var canvas = new Canvas { Width = TriangleWidth, Height = TriangleHeight, Name = prefix + "TriangleCanvas" };
@@ -58,15 +59,15 @@ public partial class EffectOverviewView
         canvas.Children.Add(Arrow(prefix + "FieldToTopology", fromField, toTopology, triangle.FieldToTopology, false, text.Get("Root.FieldToTopology")));
         var (fromTopology, toField) = Edge(topology, field, 4);
         canvas.Children.Add(Arrow(prefix + "TopologyToField", fromTopology, toField, triangle.TopologyToField, false, text.Get("Root.TopologyToField")));
-        canvas.Children.Add(Tile(prefix + "FieldTile", text.Get("Root.Field"), triangle.Fields, field, EditButton(fieldEdit)));
-        canvas.Children.Add(Tile(prefix + "TopologyTile", text.Get("Root.Topology"), triangle.Topologies, topology, EditButton(topologyEdit)));
+        canvas.Children.Add(Tile(prefix + "FieldTile", text.Get("Root.Field"), triangle.Fields, field, EditButton(fieldEdit), notDrawn[prefix + "Field"]));
+        canvas.Children.Add(Tile(prefix + "TopologyTile", text.Get("Root.Topology"), triangle.Topologies, topology, EditButton(topologyEdit), notDrawn[prefix + "Topology"]));
         var (toConstraint, atConstraint) = Edge(topology, constraint, 4);
         canvas.Children.Add(Arrow(prefix + "TopologyToConstraint", toConstraint, atConstraint, triangle.TopologyToConstraint, false, text.Get("Root.TopologyToConstraint")));
         var (fromConstraint, backToTopology) = Edge(constraint, topology, 4);
         canvas.Children.Add(Arrow(prefix + "ConstraintToTopology", fromConstraint, backToTopology, triangle.ConstraintToTopology, false, text.Get("Root.ConstraintToTopology")));
         var (downFromField, intoConstraint) = Edge(field, constraint, 0);
         canvas.Children.Add(Arrow(prefix + "FieldToConstraint", downFromField, intoConstraint, triangle.FieldToConstraint, false, text.Get("Root.FieldToConstraint")));
-        canvas.Children.Add(Tile(prefix + "ConstraintTile", text.Get("Root.Constraint"), triangle.Constraints, constraint, EditButton(constraintEdit)));
+        canvas.Children.Add(Tile(prefix + "ConstraintTile", text.Get("Root.Constraint"), triangle.Constraints, constraint, EditButton(constraintEdit), (null, () => { })));
         return canvas;
     }
 
@@ -83,10 +84,16 @@ public partial class EffectOverviewView
     }
 
     // A tile: name, count and Edit button.
-    private static Control Tile(string name, string title, int count, Point center, Button edit)
+    private static Control Tile(string name, string title, int count, Point center, Button edit, (NotDrawnState? State, Action Open) notDrawn)
     {
         var body = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
-        body.Children.Add(new TextBlock { Text = title, FontWeight = FontWeight.SemiBold, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center });
+        var mark = new Controls.NotDrawnMark { Name = name + "NotDrawn", State = notDrawn.State };
+        mark.Open += (_, _) => notDrawn.Open();
+        body.Children.Add(new StackPanel
+        {
+            Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center,
+            Children = { mark, new TextBlock { Text = title, FontWeight = FontWeight.SemiBold, FontSize = 12, VerticalAlignment = VerticalAlignment.Center } }
+        });
         body.Children.Add(new TextBlock { Text = count.ToString(System.Globalization.CultureInfo.InvariantCulture), FontSize = 11,
             HorizontalAlignment = HorizontalAlignment.Center });
         body.Children.Add(edit);
@@ -95,8 +102,10 @@ public partial class EffectOverviewView
             Name = name, Width = TileWidth, Height = TileHeight, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1),
             Child = body
         };
-        tile.Bind(Border.BackgroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectWindowBackgroundBrush"));
+        tile.Bind(Border.BackgroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension(notDrawn.State is null ? "EffectWindowBackgroundBrush" : "EffectNodeNotDrawnBrush"));
         tile.Bind(Border.BorderBrushProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectBorderBrush"));
+        if (notDrawn.State is not null)
+            tile.Bind(Avalonia.Controls.Documents.TextElement.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectNodeNotDrawnTextBrush"));
         Canvas.SetLeft(tile, center.X - TileWidth / 2);
         Canvas.SetTop(tile, center.Y - TileHeight / 2);
         return tile;

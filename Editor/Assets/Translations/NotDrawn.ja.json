@@ -1,0 +1,12 @@
+{
+  "NotDrawn.Own": "{0} では描かれません。",
+  "NotDrawn.Inside": "中に {0} つ、{1} で描かれないノードがあります。",
+  "NotDrawn.InsideStops": "{0} では、エフェクト全体が再生を始めません。",
+  "NotDrawn.Limited": "{0} では制限があります：{1}",
+  "NotDrawn.NotChecked": "{1} で描かれるかどうかは、まだ確認していません（{0}）。",
+  "NotDrawn.Separator": "、",
+  "NotDrawn.InsideOne": "中に 1 つ、{0} で描かれないノードがあります。",
+  "NotDrawn.Next": "クリックすると、次のノードへ移動します。",
+  "NotDrawn.OpenFile": "クリックすると、エフェクトのファイルを開きます。",
+  "NotDrawn.OpenSettings": "設定 > プロジェクト > 対象レンダラー を開く"
+}

@@ -22,7 +22,7 @@ public sealed class ThemeSettingsService
     private static readonly string[] EditorColorKeys =
     [
         "GraphMinorGrid", "GraphMajorGrid", "GraphParameter", "GraphSignal",
-        "NodeBorder", "NodeSelectedBorder", "SelectionFill", "SelectionBorder",
+        "NodeBorder", "NodeSelectedBorder", "NodeNotDrawn", "SelectionFill", "SelectionBorder",
         "CurveBackground", "CurveGrid", "CurveAxis", "CurveLine", "CurveHandle",
         "CurveKey", "CurveSelected", "CurveLabel"
     ];
@@ -46,6 +46,9 @@ public sealed class ThemeSettingsService
     public static event EventHandler? EditorColorsChanged;
 
     public static IBrush EditorBrush(string name) => EditorBrushes[name];
+    /// <summary>#391: the text on a grey card: the scheme's own, or white or black when that one is too weak on the grey.</summary>
+    public static IBrush NotDrawnText => NotDrawnTextBrush;
+    private static readonly SolidColorBrush NotDrawnTextBrush = new();
     internal static IBrush EditorRenderBrush(string name) => EditorRenderBrushes[name];
 
     public ThemeSettingsService()
@@ -215,8 +218,23 @@ public sealed class ThemeSettingsService
             EditorRenderBrushes[key] = new ImmutableSolidColorBrush(color);
             resources["Effect" + key + "Brush"] = EditorBrushes[key];
         }
+        NotDrawnTextBrush.Color = TextOn(EditorBrushes["NodeNotDrawn"].Color, scheme.Palette?.Foreground is { } text ? ParseColor(text) : null);
+        resources["EffectNodeNotDrawnTextBrush"] = NotDrawnTextBrush;
         ApplyFonts(resources, settings);
         EditorColorsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    internal static Color TextOn(Color background, Color? own) => own is { } color && Contrast(color, background) >= 4.5 ? color
+        : Contrast(Colors.White, background) >= Contrast(Colors.Black, background) ? Colors.White : Colors.Black;
+
+    /// <summary>The contrast of two opaque colours, 1 to 21 (WCAG).</summary>
+    internal static double Contrast(Color a, Color b)
+    {
+        var (first, second) = (Luminance(a), Luminance(b));
+        return (Math.Max(first, second) + .05) / (Math.Min(first, second) + .05);
+
+        static double Luminance(Color color) => .2126 * Linear(color.R) + .7152 * Linear(color.G) + .0722 * Linear(color.B);
+        static double Linear(byte value) => value / 255.0 is var part && part <= .04045 ? part / 12.92 : Math.Pow((part + .055) / 1.055, 2.4);
     }
 
     // Font sizes are resources so every text style follows them: body, title (+2), caption (-2),

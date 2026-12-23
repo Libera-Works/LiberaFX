@@ -29,6 +29,10 @@ public sealed record CpuParticleFlowStage(GraphNodeViewModel? Node, string Title
     public int SiblingIndex { get; init; }
     public int SiblingCount { get; init; }
     public int GroupIndex { get; init; }
+    /// <summary>#391: what is not drawn in the graph this card stands for (Constraint, Topology), and the way to it.</summary>
+    public NotDrawnState? Inside { get; init; }
+    public Action? OpenInside { get; init; }
+    public bool IsInsideNotDrawn => Inside is { IsNotDrawn: true };
 }
 
 public partial class CpuParticleFlowView : UserControl
@@ -117,11 +121,18 @@ public partial class CpuParticleFlowView : UserControl
 
     private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsCpuParticleOverview) or
+        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsCpuParticleOverview) or nameof(GraphWorkspaceViewModel.RendererJudge) or
             nameof(GraphWorkspaceViewModel.SelectedNode))
         {
             RefreshStages();
         }
+    }
+
+    private void OnNotDrawnOpen(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Control { DataContext: CpuParticleFlowStage stage }) return;
+        if (stage.OpenInside is { } open) open();
+        else stage.Node?.OpenNextNotDrawn();
     }
 
     private void RefreshStages()
@@ -154,12 +165,14 @@ public partial class CpuParticleFlowView : UserControl
             var (solver, shapes) = particlePath.Count > 0 ? graph.ParticleConstraint(particlePath[^1]) : default;
             var links = solver is null ? "" : string.Join(", ", new[] { "stretchTopology", "bendTopology" }
                 .Select(id => TopologyLayer.Text(solver, id)).Where(name => name.Length > 0).Select(name => "◆ " + name));
+            var constraint = graph.NotDrawnInParticle(GraphLayers.ParticleConstraintKind);
+            var topology = graph.NotDrawnInParticle(GraphLayers.ParticleTopologyKind);
             items.Add(new(null, $"4. {text.Get("Particle.Constraint.Title")}",
                 solver is null ? text.Get("Particle.Constraint.Empty") : text.Get("Particle.Constraint.Summary", links.Length > 0 ? links : "—", shapes),
-                text.Get("Layers.EditGraph"), true, false, IsConstraint: true));
+                text.Get("Layers.EditGraph"), true, false, IsConstraint: true) { Inside = constraint.State, OpenInside = constraint.Open });
             items.Add(new(null, $"5. {text.Get("Particle.Topology.Title")}",
                 topologyNames.Count == 0 ? text.Get("Particle.Topology.Empty") : text.Get("Particle.Topology.Names", string.Join(", ", topologyNames.Select(name => "◆ " + name))),
-                text.Get("Layers.EditGraph"), true, false, IsTopology: true));
+                text.Get("Layers.EditGraph"), true, false, IsTopology: true) { Inside = topology.State, OpenInside = topology.Open });
         }
         var first = direct ? 1 : 6;
         var draws = graph.Nodes.Where(item => CpuParticleSchema.IsRenderer(item.Definition.Kind) ||

@@ -1,0 +1,12 @@
+{
+  "NotDrawn.Own": "Not drawn in {0}.",
+  "NotDrawn.Inside": "{0} nodes inside are not drawn in {1}.",
+  "NotDrawn.InsideStops": "The whole effect does not start in {0}.",
+  "NotDrawn.Limited": "Limited in {0}: {1}",
+  "NotDrawn.NotChecked": "Nobody has checked yet whether this is drawn in {1} ({0}).",
+  "NotDrawn.Separator": ", ",
+  "NotDrawn.InsideOne": "1 node inside is not drawn in {0}.",
+  "NotDrawn.Next": "Click to go to the next one.",
+  "NotDrawn.OpenFile": "Click to open the effect's file.",
+  "NotDrawn.OpenSettings": "Open Settings > Project > Target Renderers"
+}

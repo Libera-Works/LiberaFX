@@ -183,7 +183,7 @@ public sealed partial class LayerFlowView : UserControl
 
     private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsLayerFlow) or nameof(GraphWorkspaceViewModel.SelectedNode) or
+        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsLayerFlow) or nameof(GraphWorkspaceViewModel.RendererJudge) or nameof(GraphWorkspaceViewModel.SelectedNode) or
             nameof(GraphWorkspaceViewModel.SelectionCount) or nameof(GraphWorkspaceViewModel.IsReadOnly) or
             nameof(Models.Graph.SharedPointNames))
             QueueRefresh();
@@ -320,7 +320,13 @@ public sealed partial class LayerFlowView : UserControl
         var selected = graph.SelectedNodes.Contains(node);
         var body = new StackPanel { Spacing = 4 };
         var heading = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 6 };
-        heading.Children.Add(new TextBlock { Text = node.DisplayName, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+        var title = new DockPanel();
+        var notDrawn = new Controls.NotDrawnMark { State = node.NotDrawn };
+        notDrawn.Open += (_, _) => node.OpenNextNotDrawn();
+        DockPanel.SetDock(notDrawn, Avalonia.Controls.Dock.Left);
+        title.Children.Add(notDrawn);
+        title.Children.Add(new TextBlock { Text = node.DisplayName, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+        heading.Children.Add(title);
         if (snapshot is not null && !IsShape(node) && AbilityAt(snapshot, node.Id) is { } mark)
         {
             var chip = AbilityChip(mark);
@@ -349,6 +355,9 @@ public sealed partial class LayerFlowView : UserControl
         else if (Summary(graph, node) is { Length: > 0 } summary)
             body.Children.Add(new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap, MaxHeight = 40,
                 Foreground = ThemeBrush("EffectMutedForegroundBrush") });
+        // #391: the scheme's text colours can be too weak on the grey.
+        if (node.IsNotDrawn)
+            foreach (var line in body.Children.OfType<TextBlock>()) line.Foreground = Services.Settings.ThemeSettingsService.NotDrawnText;
         var card = new Border
         {
             Width = CardWidth,
@@ -357,10 +366,11 @@ public sealed partial class LayerFlowView : UserControl
             CornerRadius = new CornerRadius(6),
             BorderThickness = new Thickness(selected ? 2 : 1),
             BorderBrush = selected ? ThemeBrush("EffectSelectionBorderBrush") : ThemeBrush("EffectBorderBrush"),
-            Background = ThemeBrush("EffectSurfaceBrush"),
+            Background = ThemeBrush(node.IsNotDrawn ? "EffectNodeNotDrawnBrush" : "EffectSurfaceBrush"),
             Child = body,
             Tag = node
         };
+        LiberaFx.Views.Controls.NotDrawnSurface.SetIsGrey(card, node.IsNotDrawn);
         AutomationProperties.SetName(card, node.DisplayName);
         card.PointerPressed += (_, e) =>
         {

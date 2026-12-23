@@ -70,18 +70,29 @@ public partial class EffectOverviewView : UserControl
     private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsRootOverview) or nameof(GraphWorkspaceViewModel.DocumentName) or
-            nameof(GraphWorkspaceViewModel.IsReadOnly) or nameof(GraphWorkspaceViewModel.AutoDestroyWhenIdle))
+            nameof(GraphWorkspaceViewModel.IsReadOnly) or nameof(GraphWorkspaceViewModel.AutoDestroyWhenIdle) or nameof(GraphWorkspaceViewModel.RendererJudge))
             Refresh();
     }
 
     /// <summary>The flow the cards show now (tests read it).</summary>
     public RootFlow? Flow { get; private set; }
 
+    private readonly Dictionary<string, Action> _openNotDrawn = [];
+    private void OnNotDrawnOpen(object? sender, RoutedEventArgs e) => _openNotDrawn[((Control)sender!).Name!]();
+
     private void Refresh()
     {
         if (_graph is null || !_graph.IsRootOverview) return;
         var text = LocalizationService.Shared;
         var flow = Flow = _graph.BuildRootFlow();
+        var notDrawn = _graph.NotDrawnTiles();
+        void Mark(string tile, Border card, Controls.NotDrawnMark mark)
+        {
+            (mark.State, _openNotDrawn[mark.Name!]) = notDrawn[tile];
+            card.Classes.Set("not-drawn", mark.State is not null);
+        }
+        Mark("Attribute", AttributeCard, AttributeNotDrawn);
+        Mark("Effect", EffectCard, EffectNotDrawn);
         TitleText.Text = _graph.DocumentName;
         AttributeSummary.Text = text.Get("Layers.PointSetCount", _graph.PointSetCount);
         // #106 / #202: each Point Set, its badge and its point count, so the card says what is inside without opening it.
@@ -96,11 +107,11 @@ public partial class EffectOverviewView : UserControl
         EffectToDrawArrow.Classes.Set("used", _graph.HasDrawEntries);
         // Opening World Field / World Topology / the Attribute Graph for the first time adds the layer: an edit.
         var attribute = !_graph.IsReadOnly || _graph.HasLayer(GraphLayer.Attribute);
-        WorldTriangle.Content = Triangle("World", flow.World,
+        WorldTriangle.Content = Triangle("World", flow.World, notDrawn,
             new TileEdit("Field", "EditWorldField", "Layers.FieldDescription", !_graph.IsReadOnly || _graph.HasLayer(GraphLayer.Field)),
             new TileEdit("Topology", "EditWorldTopology", "Layers.TopologyDescription", !_graph.IsReadOnly || _graph.HasLayer(GraphLayer.Topology)),
             new TileEdit("WorldConstraint", "EditWorldConstraint", "Root.WorldConstraintHelp", attribute));
-        LocalTriangle.Content = Triangle("Local", flow.Local,
+        LocalTriangle.Content = Triangle("Local", flow.Local, notDrawn,
             new TileEdit("LocalField", "EditLocalField", "Layers.LocalFieldDescription", true),
             new TileEdit("LocalTopology", "EditLocalTopology", "Layers.LocalTopologyDescription", true),
             new TileEdit("LocalConstraint", "EditLocalConstraint", "Root.LocalConstraintHelp", attribute));

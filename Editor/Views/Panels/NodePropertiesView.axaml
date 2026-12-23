@@ -51,6 +51,18 @@
         <TextBlock x:Name="NodeDiagnosticText" Text="{Binding InspectorNode.DiagnosticText, FallbackValue=''}"
                    IsVisible="{Binding InspectorNode.HasDiagnostics, FallbackValue=False}"
                    Foreground="#ef7474" TextWrapping="Wrap" Margin="2,4" />
+        <!-- #391: where the node is not drawn, then the limits and what nobody has checked. No errors. -->
+        <DockPanel IsVisible="{Binding InspectorNode.IsNotDrawn, FallbackValue=False}" Margin="2,4">
+            <Button x:Name="NodeNotDrawnMark" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,0,8,0" Padding="4,2" MinHeight="0" MinWidth="0"
+                    Command="{Binding ChooseRenderersCommand}" IsEnabled="{Binding CanChooseRenderers}"
+                    ToolTip.Tip="{DynamicResource Text.NotDrawn.OpenSettings}" AutomationProperties.Name="{DynamicResource Text.NotDrawn.OpenSettings}">
+                <viewsControls:EditorIconView Icon="NotDrawn" Width="16" Height="16" Stretch="Uniform" />
+            </Button>
+            <TextBlock x:Name="NodeNotDrawnText" Text="{Binding InspectorNode.NotDrawnText, FallbackValue=''}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        </DockPanel>
+        <TextBlock x:Name="NodeRendererNotes" Text="{Binding InspectorNode.RendererNotes, FallbackValue=''}"
+                   IsVisible="{Binding InspectorNode.HasRendererNotes, FallbackValue=False}"
+                   Foreground="{DynamicResource EffectMutedForegroundBrush}" TextWrapping="Wrap" Margin="2,4" />
         <!-- #285: what to know about a node that works (a decal that follows one camera). -->
         <TextBlock x:Name="NodeNoteText" Text="{Binding InspectorNode.CardNote, FallbackValue=''}"
                    IsVisible="{Binding InspectorNode.HasCardNote, FallbackValue=False}"

@@ -206,9 +206,11 @@ is off at all of them is not grey for it. The text on the card can help before t
 
 ## 7. The look
 
-How a card can look today:
+Accepted by the user on 2026-12-23, from pictures of the built cards: the grey card and the grey parent with its number.
 
-| State | Look today |
+How a card could look before:
+
+| State | Look |
 | --- | --- |
 | Error, or a node that is not usable here (#121) | **Red border**, the text in the tooltip, Inspector and Problems. Owners get it too, with the number |
 | Missing node type (#117) | A **framed line in the signal colour (orange)** in the card with the type's name; the border is not changed |
@@ -223,15 +225,20 @@ So transparency already means "not possible here", and no node is grey yet. The 
   transparency: text, pins and wires keep their strength, because the node can still be edited and works in the other renderers.
 - **A small mark** at the left of the title: a screen with a line through it. Colour alone is not enough for a colour-blind user, or in
   a colour scheme that is grey itself.
+- **Contrast.** The grey is 1.3 to 1.7 : 1 away from a normal card: enough to be seen at once, little enough that coloured text stays
+  readable. All text on it, also the small secondary text, has the scheme's text colour, or white or black where that has less than
+  4.5 : 1 (Solarized). `--not-drawn` checks both for every scheme.
 - **Red wins.** The border belongs to errors and the selection, and grey never touches it. A grey node with an error has both.
 - **The tooltip and the Inspector:** "Not drawn in **Godot Compatibility**, **Unity Built-in**", then what happens there: "The other
   parts of the effect play" or "**The whole effect does not start there**", then what to do, if there is something ("Use a texture
   without time or connected inputs").
 - **Parents:** the same grey and mark, with the **number** of nodes inside. A click on the mark opens the graph of the first one and
-  selects it; the next click goes to the next. An owner that is grey itself shows its own reason first.
+  selects it; the next click goes to the next. An owner that is grey itself shows its own reason first. It counts nothing inside that is
+  missing in the same renderers for the same consequence: a GPU particle does not count its own sprites, but it does count a decal that one
+  more renderer lacks.
 - **Hidden containers** (World and Local layers, a particle's Constraint and Topology graphs) have no card. Their tile in the overview or
   on the particle carries the mark and the number.
-- **Effect nodes:** the linked effect is judged too. The jump opens its file.
+- **Effect nodes:** the linked effect is judged too. The jump opens its file; it does not select the node there.
 - **Menus and the catalog:** the entry keeps its full strength, has the mark and names the renderers. It can be added: a project may
   use such an effect only on strong devices.
 - The Problems window has a section of its own, "Not drawn everywhere". It does not count as an error.
@@ -242,14 +249,16 @@ So transparency already means "not possible here", and no node is grey yet. The 
 
 - **Nothing checked: one comparison, no walk.** This is every project after the update.
 - Otherwise one walk that gives, per graph, the number and the first path. The result is kept per `GraphSnapshot` object. Snapshots are
-  records, so a child graph that was not edited should come back as the same object and cost one lookup. Request 3 must first check
-  that this holds for every kind of owner.
+  records, so a child graph that was not edited comes back as the same object and costs one lookup. Checked by `--not-drawn` for Graph Groups,
+  Spawnable Groups, CPU and GPU particles, Direct Draw, textures, materials and the layers, after an edit elsewhere, undo and redo. A graph
+  that was opened and left again is a new object, as are those on the way to it: they are walked once more, their other children are not.
 - The needs of a node kind and the answer of the checked renderers are combined once, when the settings change: per node one lookup.
 - The texture rule runs in the background with the existing picture check, which keeps its result per picture. Until the answer is
   there the node keeps its last state, so nothing flickers.
 - Only cards whose state changed are told.
 - Check: the largest bundled sample, and a made graph with 2,000 nodes in 5 levels. Measured is the time of one refresh with and without
-  checked renderers. Goal: at most 5 % more, and nothing measurable when nothing is checked. The numbers are taken in a quiet window.
+  checked renderers. Goal: at most 5 % more, and nothing measurable when nothing is checked. The numbers are taken in a quiet window
+  (`--not-drawn-cost`; not measured yet). `--not-drawn` counts the walked graphs instead of the time.
 
 ## 9. Everywhere else
 
@@ -277,7 +286,7 @@ generated files are up to date. (b) In the engine: one test per renderer plays o
 | --- | --- | --- |
 | **1** (built) | `renderers` in the three definitions, the feature list, `needs`, their readers and checks, the generated table on the page | The table as data; nothing changes in the editor |
 | **2** (built) | The project setting with the Feature Level, its place in the settings, MCP read and set | The choice is saved, with the number of features not checked |
-| **3** | The judgement (kinds first), grey card, mark, tooltip, Inspector, parents with number and jump, colour in every scheme, cost test | The main part |
+| **3** (built) | The judgement (kinds first), grey card, mark, tooltip, Inspector, parents with number and jump, colour in every scheme, cost test | The main part |
 | **4** | The rules of §4, with Core's answer for textures | Moving and still textures are told apart |
 | **5** | Catalog, menus, Problems section, log, export, converter, MCP results | |
 | **6** | The plugins: shared sentences; Unity's look at all quality levels at import and build; Godot's overrides and real fallback; Unreal's project settings | The gaps that depend on a setting are named |

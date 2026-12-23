@@ -2127,12 +2127,12 @@ What each renderer of an engine can draw: the renderers in the engine definition
 
 - Depends on: `graph-model`, `builtin-nodes`
 - Used by: nothing
-- Files: `Editor/Models/Graph/EngineRenderers.cs`, `Editor/Models/Graph/EngineTargets.cs`, `Editor/Assets/Engines/**`, `Tools/Write-RendererTable.py`, `docs/site/_data/engine-differences.json`, `Plugins/Godot/Tests/smokes.json`, `Plugins/Unity/Editor/Tests/verifications.json`, `docs/design/target-renderers.md`, `Tests/EngineRendererTests.cs`, `Editor/Models/Graph/TargetRenderers.cs`, `Editor/Services/Mcp/TargetRendererMcpTools.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.TargetRenderers.cs`, `Editor/Views/Windows/SettingsWindow.TargetRenderers.cs`, `Tests/TargetRendererTests.cs`
-- Translations: `EngineFeature.*`, `TargetRenderers.*`
+- Files: `Editor/Models/Graph/EngineRenderers.cs`, `Editor/Models/Graph/EngineTargets.cs`, `Editor/Assets/Engines/**`, `Tools/Write-RendererTable.py`, `docs/site/_data/engine-differences.json`, `Plugins/Godot/Tests/smokes.json`, `Plugins/Unity/Editor/Tests/verifications.json`, `docs/design/target-renderers.md`, `Tests/EngineRendererTests.cs`, `Editor/Models/Graph/TargetRenderers.cs`, `Editor/Services/Mcp/TargetRendererMcpTools.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.TargetRenderers.cs`, `Editor/Views/Windows/SettingsWindow.TargetRenderers.cs`, `Tests/TargetRendererTests.cs`, `Editor/Models/Graph/RendererJudge.cs`, `Editor/ViewModels/Graph/NotDrawnState.cs`, `Editor/ViewModels/Graph/GraphNodeViewModel.NotDrawn.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.NotDrawn.cs`, `Editor/ViewModels/Main/MainViewModel.NotDrawn.cs`, `Editor/Views/Controls/NotDrawnMark.cs`, `Editor/Views/Controls/NotDrawnSurface.cs`, `Tests/NotDrawnTests.cs`
+- Translations: `EngineFeature.*`, `NotDrawn.*`, `TargetRenderers.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| UI | .NET | `--target-renderers` |
+| UI | .NET | `--target-renderers`, `--not-drawn` |
 | Logic | .NET | `--engine-renderers` (smoke), `--project-settings` |
 
 #### Engine Resources and Resource Identity (`engine-resources`)
@@ -2334,6 +2334,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `NodeAvailability` | `node-availability` |
 | `NodePacks` | `graph-model` |
 | `Noise` | `builtin-nodes` |
+| `NotDrawn` | `target-renderers` |
 | `OperatorSkill` | `mcp` |
 | `Panels` | `graph-editor` |
 | `ParticleAttributes` | `cpu-particles` |
