@@ -43,6 +43,7 @@ implementation contracts and development evidence for SDK contributors.
 - Design docs: [Shader SDK](design/shader-sdk.md), [Sprite materials](design/sprite-materials.md), [Shared materials](design/shared-materials.md), [What a material and a game's points get](design/material-axes.md), [Procedural Materials on ribbons](design/ribbon-materials.md), [Point Sets & Attributes](design/point-sets-attributes.md), [Curve Point Sets](design/spline-point-sets.md), [Engine resources](design/engine-resources.md), [Metaball Renderer](design/metaball-renderer.md), [Declared GPU particle layout](design/particle-layout.md), [Procedural nodes (plan)](design/procedural-nodes.md), [Shapes in the Attribute Graph (study)](design/shape-attribute.md), and [Procedural textures 2 (plan)](design/procedural-textures-2.md)
 - [Procedural models, textures, materials and shared resources](procedural-resources.md)
 - [GPU resource plan compiler contract](gpu-resource-plan.md)
+- [Bones and sockets as points](design/bones.md)
 - [Signal timeline](signal-timeline.md), [type conversions](type-conversions.md), [logical signals](logical-signals.md), and [runtime enum branches](runtime-enum-branches.md)
 - [Asset references](asset-references.md), [resource workspace](resource-workspace.md), [transform order](transform-order.md), [Look At and billboards](lookat-billboards.md), and [standard modules](standard-modules.md)
 - Japanese references: [getting started](getting-started.md), [lifetime](lifetime.md), and [small example](small-example.md)
