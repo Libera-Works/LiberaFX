@@ -1,0 +1,116 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using LiberaFx.Services.Sprite;
+
+namespace LiberaFx.Services.Bake;
+
+public enum PictureOutput { Sheet, Files }
+public enum PictureAlpha { Straight, Premultiplied }
+
+/// <summary>What a sequence of pictures is written as (#400, docs/design/fluid-images.md).</summary>
+public sealed record PictureSequenceSettings
+{
+    public const int MinimumSize = 16, MaximumSize = 2048, MaximumSheet = 8192, MaximumSheetFrames = 512, MaximumFiles = 4096;
+    public const double MaximumSeconds = 30;
+
+    public string Name { get; init; } = "Fluid";
+    public PictureOutput Output { get; init; } = PictureOutput.Sheet;
+    public int Width { get; init; } = 256;
+    public int Height { get; init; } = 256;
+    public int Frames { get; init; } = 64;
+    public double Seconds { get; init; } = 2;
+    public double Start { get; init; }
+    public bool Loop { get; init; }
+    public PictureAlpha Alpha { get; init; } = PictureAlpha.Straight;
+
+    public double FramesPerSecond => Frames / Seconds;
+
+    /// <summary>The frames after the last one that a soft loop blends over the first ones.</summary>
+    public int LoopFrames => Loop ? Math.Max(1, Frames / 4) : 0;
+
+    /// <summary>The pictures that have to be drawn: more than are written when the sequence loops.</summary>
+    public int SourceFrames => Frames + LoopFrames;
+
+    /// <summary>The effect time of a drawn picture, in seconds.</summary>
+    public double SourceTime(int index) => Start + index * Seconds / Frames;
+
+    /// <summary>The tiles of the sheet: the smallest larger side, then the fewest empty tiles, then the wider sheet.</summary>
+    public (int Columns, int Rows) Layout()
+    {
+        if (Output == PictureOutput.Files) return (1, 1);
+        return Enumerable.Range(1, Frames).Select(columns => (Columns: columns, Rows: (Frames + columns - 1) / columns))
+            .OrderBy(tiles => Math.Max((long)tiles.Columns * Width, (long)tiles.Rows * Height))
+            .ThenBy(tiles => tiles.Columns * tiles.Rows).ThenByDescending(tiles => tiles.Columns).First();
+    }
+
+    public void Validate()
+    {
+        if (Width is < MinimumSize or > MaximumSize || Height is < MinimumSize or > MaximumSize)
+            throw new ArgumentException($"A picture is {MinimumSize} to {MaximumSize} pixels wide and high.");
+        var most = Output == PictureOutput.Sheet ? MaximumSheetFrames : MaximumFiles;
+        if (Frames < 1 || Frames > most)
+            throw new ArgumentException(Output == PictureOutput.Sheet ? $"A sheet holds 1 to {most} frames." : $"Write 1 to {most} files.");
+        if (Loop && Frames < 2) throw new ArgumentException("A loop needs at least 2 frames.");
+        if (!double.IsFinite(Seconds) || Seconds is <= 0 or > MaximumSeconds)
+            throw new ArgumentException($"The length is more than 0 and at most {MaximumSeconds} seconds.");
+        if (!double.IsFinite(Start) || Start is < 0 or > MaximumSeconds)
+            throw new ArgumentException($"The start is 0 to {MaximumSeconds} seconds.");
+        var (columns, rows) = Layout();
+        if ((long)columns * Width > MaximumSheet || (long)rows * Height > MaximumSheet)
+            throw new ArgumentException($"{Frames} frames of {Width} x {Height} do not fit on a sheet of {MaximumSheet} x {MaximumSheet}. " +
+                "Use fewer or smaller frames, or one file for each frame.");
+    }
+}
+
+/// <summary>What the written pictures are, kept beside them as &lt;name&gt;.pictures.json.</summary>
+public sealed record PictureSequenceDescription
+{
+    public const string FileSuffix = ".pictures.json";
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        WriteIndented = true,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) }
+    };
+
+    public int Version { get; init; } = 1;
+    public PictureOutput Output { get; init; }
+    /// <summary>The size of one frame in pixels.</summary>
+    public int Width { get; init; }
+    public int Height { get; init; }
+    public int Frames { get; init; }
+    public int Columns { get; init; }
+    public int Rows { get; init; }
+    public double FramesPerSecond { get; init; }
+    public bool Loop { get; init; }
+    public PictureAlpha Alpha { get; init; }
+    /// <summary>Colours are sRGB. Their linear value times this is the light of the effect.</summary>
+    public double Brightness { get; init; } = 1;
+    public IReadOnlyList<string> Files { get; init; } = [];
+
+    public byte[] Serialize() => JsonSerializer.SerializeToUtf8Bytes(this, Json);
+
+    public static PictureSequenceDescription Read(byte[] bytes)
+    {
+        PictureSequenceDescription? value;
+        try { value = JsonSerializer.Deserialize<PictureSequenceDescription>(bytes, Json); }
+        catch (JsonException ex) { throw new InvalidDataException("Not a description of written pictures.", ex); }
+        return value is { Version: 1, Files: not null } ? value : throw new InvalidDataException("Not a description of written pictures.");
+    }
+
+    /// <summary>The sheet as the Sprite renderer plays it.</summary>
+    public SpriteAnimationData Animation()
+    {
+        if (Output != PictureOutput.Sheet) throw new InvalidOperationException("Only a sheet can be played by a sprite.");
+        var cells = Enumerable.Range(0, Frames).Select(index => new SpriteAnimationCell(Guid.NewGuid(), $"Frame {index}",
+            index % Columns * Width, index / Columns * Height, Width, Height)).ToList();
+        var animation = new SpriteAnimationData
+        {
+            TextureWidth = Columns * Width, TextureHeight = Rows * Height, Cells = cells,
+            Frames = cells.Select(cell => new SpriteAnimationFrame(Guid.NewGuid(), cell.Id, 1)).ToList(),
+            Fps = FramesPerSecond, StartFrame = 0, EndFrame = Frames - 1, Loop = Loop
+        };
+        animation.Validate();
+        return animation;
+    }
+}

@@ -183,6 +183,11 @@ internal static class Program
             LiberaFx.Tests.SampleSpawnSourceTests.Run();
             return;
         }
+        if (args is ["--picture-sequence"])
+        {
+            PictureSequenceTests.Run();
+            return;
+        }
         if (args is ["--preview-pictures"])
         {
             InitializeIsolatedUi();
