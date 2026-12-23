@@ -77,7 +77,8 @@ writes out (the editor says so next to the write setting).
   effects that read a name, also through a group.
 - **On the card (#218):** the drop-down Shared name sets `shared`; `sharedName` follows by itself and has no field. A name
   that is not in the list stays visible as such. A change of the list reaches the cards of open effects without an edit of them.
-- **MCP:** `libera_shared_point_names` lists names with their readers, sets entries, and removes a name only with
+- **MCP** changes the attributes of a group and its names together in the same way, and answers with every entry that changed.
+  `libera_shared_point_names` lists names with their readers, sets entries, and removes a name only with
   `confirm` while it is read.
 
 ## 4. The runtime registry (Core, `LbSharedPointSets.cpp`)

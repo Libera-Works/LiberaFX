@@ -15,7 +15,7 @@ namespace LiberaFx.Services.Mcp;
 public sealed class SharedPointMcpTools
 {
     [McpServerTool(Name = "libera_shared_point_names", OpenWorld = false)]
-    [Description("The active project's registry of shared Point Set names (#201), saved in the project's Project settings file (#216, libera_project_settings_file: everyone who points at the same file reads the same list). Games publish points under a shared name (rooted at the asset that owns them: SM_Chandelier_A/Candles); an effect reads it with External Points set to From = Shared name, which stores the name's id (renames keep working) and gets the points of every publisher, relative to the effect, with the name's attributes and Alive (1 while published, 0 while a removed point fades). A group (members = ids of names with the same attributes) reads all its names. action: list (default; each name with its readers from the dependency graph), set (add or replace one entry: name, attributes as \"Size:Float, Tint:Float3\", members for a group; id keeps an existing entry, a new entry gets one), remove (refused while effects read it unless confirm=true; the answer names the readers). Attribute types are Float..Float4, at most 15 a name; Alive is reserved. LIBERA FX converts the attributes named Normal and Velocity (Float3), Rotation (Float4, a quaternion x, y, z, w) and Radius (Float) from the game's axes and units into the effect's, like the positions (#367); any other name arrives as sent, so numbers the game converts itself need another name. Export the effects that read the name again after a change. Names are at most 512 bytes, '/'-separated, with no empty parts.")]
+    [Description("The active project's registry of shared Point Set names (#201), saved in the project's Project settings file (#216, libera_project_settings_file: everyone who points at the same file reads the same list). Games publish points under a shared name (rooted at the asset that owns them: SM_Chandelier_A/Candles); an effect reads it with External Points set to From = Shared name, which stores the name's id (renames keep working) and gets the points of every publisher, relative to the effect, with the name's attributes and Alive (1 while published, 0 while a removed point fades). A group (members = ids of names with the same attributes) reads all its names. action: list (default; each name with its readers from the dependency graph), set (add or replace one entry: name, attributes as \"Size:Float, Tint:Float3\", members for a group; id keeps an existing entry, a new entry gets one; new attributes for an existing group go to all its names too, and to every group that shares one of them; the answer lists every entry that changed; a name in a group gets its attributes from the group), remove (refused while effects read it unless confirm=true; the answer names the readers). Attribute types are Float..Float4, at most 15 a name; Alive is reserved. LIBERA FX converts the attributes named Normal and Velocity (Float3), Rotation (Float4, a quaternion x, y, z, w) and Radius (Float) from the game's axes and units into the effect's, like the positions (#367); any other name arrives as sent, so numbers the game converts itself need another name. Export the effects that read the name again after a change. Names are at most 512 bytes, '/'-separated, with no empty parts.")]
     public static async Task<string> Names(MainViewModel documents,
         [Description("list (default), set or remove.")] string action = "list",
         [Description("set / remove: the entry's id (D format); set without it adds a new entry.")] string? id = null,
@@ -36,11 +36,15 @@ public sealed class SharedPointMcpTools
                 case "set":
                 {
                     var entry = Entry(current, id, name, attributes, members);
-                    var next = current.Any(item => item.Id == entry.Id)
-                        ? current.Select(item => item.Id == entry.Id ? entry : item).ToArray()
-                        : current.Append(entry).ToArray();
+                    var existing = current.FirstOrDefault(item => item.Id == entry.Id);
+                    var next = existing is null ? [.. current, entry] : Models.Graph.SharedPointNames.With(current, entry);
+                    // #218: other attributes for a group are for its names too, as in Settings. Attributes that are only repeated
+                    // change no name, so a member that does not fit is still refused.
+                    if (existing is { IsGroup: true } && entry.IsGroup && !existing.Attributes.SequenceEqual(entry.Attributes))
+                        next = Models.Graph.SharedPointNames.WithAttributes(next, entry.Id, entry.Attributes);
                     Save(profiles, next);
-                    return JsonSerializer.Serialize(new { saved = Row(entry, graph) });
+                    var changed = next.Where(item => !current.Any(old => ReferenceEquals(old, item))).Select(item => new { id = item.Id, name = item.Name });
+                    return JsonSerializer.Serialize(new { saved = Row(entry, graph), changed });
                 }
                 case "remove":
                 {

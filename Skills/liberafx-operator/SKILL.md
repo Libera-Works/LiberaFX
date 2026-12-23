@@ -531,8 +531,9 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   registry id (`shared`) and the name it last saw (`sharedName`, which follows
   when `shared` is set by itself). The user manages the registry in Settings →
   Project → Shared Names and picks the name on the card; you manage the same
-  registry with `libera_shared_point_names` (`list` / `set` / `remove`; remove
-  needs `confirm=true` while effects read the name). For the same effect at many
+  registry with `libera_shared_point_names` (`list` / `set` / `remove`; `set`
+  with new attributes on a group changes its names too and answers with every
+  entry that changed; remove needs `confirm=true` while effects read the name). For the same effect at many
   places with few particles each (torches, candles, pickups), prefer ONE effect
   reading the places from a shared name over one effect per place: measured in
   Unreal (#256), 500 places cost about an empty scene as

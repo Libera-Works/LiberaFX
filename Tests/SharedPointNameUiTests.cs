@@ -115,7 +115,22 @@ internal static class SharedPointNameUiTests
             Require(Entry("SM_Chandelier_B/Candles").Attributes.Count == 2 && Entry("Hero/Arrows").Attributes[0].Name == "Velocity" && Told() == "", "a change on the group changes its names: " + Told());
 
             // MCP works on the same list.
-            Pump(SharedPointMcpTools.Names(main, "set", name: "FX_Torch/Embers", attributes: "Size"));
+            JsonElement Mcp(string? id = null, string? name = null, string? attributes = null)
+            {
+                var call = SharedPointMcpTools.Names(main, "set", id: id, name: name, attributes: attributes);
+                Pump(call);
+                return JsonDocument.Parse(call.Result).RootElement;
+            }
+            string[] Changed(JsonElement answer) => answer.GetProperty("changed").EnumerateArray().Select(item => item.GetProperty("name").GetString()!).Order(StringComparer.Ordinal).ToArray();
+            Require(Changed(Mcp(name: "FX_Torch/Embers", attributes: "Size")) is ["FX_Torch/Embers"], "MCP adds one entry");
+            string[] tied = ["Castle/Candles", "SM_Chandelier_A/Candles", "SM_Chandelier_B/Candles"];
+            var castle = Entry("Castle/Candles").Id.ToString("D");
+            Require(Changed(Mcp(castle, attributes: "Flame, Age")).SequenceEqual(tied) && tied.All(name => Entry(name).Attributes is [_, { Name: "Age" }]),
+                "MCP changes the attributes of a group and its names together, and names them all");
+            try { Mcp(Entry("SM_Chandelier_A/Candles").Id.ToString("D"), attributes: "Flame"); Require(false, "a name in a group cannot change alone"); }
+            catch (ModelContextProtocol.McpException ex) { Require(ex.Message.Contains("Castle/Candles"), "the group is named: " + ex.Message); }
+            Require(Changed(Mcp(castle, attributes: "Flame, Tint:Float3")).SequenceEqual(tied), "and back");
+            Jobs(settings);
             Card(main, captures);
 
             Pump(main.RefreshDependenciesAsync());
@@ -174,7 +189,12 @@ internal static class SharedPointNameUiTests
         graph.SelectNode(reader);
         Require(!Choice(main).IsEnabled, "a slot needs no shared name");
         Require(reader.InlineParameters.All(parameter => parameter.Id != SharedPointCard.NameParameter), "the name last seen has no field");
+        string[] library = ["library", "libraryName", "libraryOutput", "libraryLoad"];
+        bool Usable(string id) => Reader(main).InlineParameters.Single(parameter => parameter.Id == id).CanEditValue;
+        graph.SetParameter(reader, "source", JsonSerializer.SerializeToElement("library"));
+        Require(library.All(Usable) && !Usable(SharedPointCard.IdParameter), "a library has the library's fields and no shared name");
         graph.SetParameter(reader, "source", JsonSerializer.SerializeToElement("shared"));
+        Require(!library.Any(Usable) && Usable(SharedPointCard.IdParameter), "a shared name needs no library");
         using var pane = new NodePropertiesPaneViewModel(new ActiveGraphProvider(graph));
         var window = new Window { Content = new NodePropertiesView { DataContext = pane }, Width = 460, Height = 700 };
         try

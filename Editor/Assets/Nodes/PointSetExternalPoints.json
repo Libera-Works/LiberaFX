@@ -54,15 +54,16 @@
       "type": "string",
       "defaultValue": ""
     },
-    { "id": "library", "name": "Library id", "displayNameKey": "PointSet.LibraryId", "type": "string", "defaultValue": "" },
-    { "id": "libraryName", "name": "Library", "displayNameKey": "PointSet.LibraryName", "type": "string", "defaultValue": "" },
-    { "id": "libraryOutput", "name": "Library Point Set", "displayNameKey": "PointSet.LibraryOutput", "type": "string", "defaultValue": "" },
+    { "id": "library", "name": "Library id", "displayNameKey": "PointSet.LibraryId", "type": "string", "defaultValue": "", "enabledWhen": { "parameter": "source", "equals": "library" } },
+    { "id": "libraryName", "name": "Library", "displayNameKey": "PointSet.LibraryName", "type": "string", "defaultValue": "", "enabledWhen": { "parameter": "source", "equals": "library" } },
+    { "id": "libraryOutput", "name": "Library Point Set", "displayNameKey": "PointSet.LibraryOutput", "type": "string", "defaultValue": "", "enabledWhen": { "parameter": "source", "equals": "library" } },
     {
       "id": "libraryLoad",
       "name": "Load",
       "displayNameKey": "PointSet.LibraryLoad",
       "type": "string",
       "defaultValue": "hard",
+      "enabledWhen": { "parameter": "source", "equals": "library" },
       "editor": {
         "kind": "choices",
         "choices": [
