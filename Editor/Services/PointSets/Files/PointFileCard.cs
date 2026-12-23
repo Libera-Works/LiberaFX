@@ -6,7 +6,11 @@ using LiberaFx.Services.Bake;
 namespace LiberaFx.Services.PointSets.Files;
 
 /// <summary>What a card remembers of its file beside the points; small, so that nobody has to decode the points to show it.</summary>
-public sealed record PointFileInfo(string Hash, int Points, int InFile, int Dropped, int Triangles, int Lines, string Ability, float[] Size, string[] Unread);
+public sealed record PointFileInfo(string Hash, int Points, int InFile, int Dropped, int Triangles, int Lines, string Ability, float[] Size, string[] Unread,
+    PointFileInfoValue[] Values, int UnsureFaces = 0);
+
+/// <summary>A value of the file that can become an attribute, with how many numbers it has.</summary>
+public sealed record PointFileInfoValue(string Name, int Width);
 
 /// <summary>
 /// The card Point File (#115): a source of the Attribute Graph that holds the points of an OBJ or PLY. Its settings and its points
@@ -16,9 +20,9 @@ public sealed class PointFileCard : IBakedPointSource
 {
     public const string NodeKind = "PointSetFile";
     public const string FileParameter = "file", UpParameter = "up", FrontParameter = "front", UnitParameter = "metresPerUnit", MirrorParameter = "mirror",
-        OriginParameter = "origin", MostPointsParameter = "mostPoints", DataParameter = "fileData", InfoParameter = "fileInfo";
+        OriginParameter = "origin", MostPointsParameter = "mostPoints", ValuesParameter = "values", DataParameter = "fileData", InfoParameter = "fileInfo";
     private static readonly HashSet<string> Settings = new(StringComparer.Ordinal)
-        { FileParameter, UpParameter, FrontParameter, UnitParameter, MirrorParameter, OriginParameter, MostPointsParameter };
+        { FileParameter, UpParameter, FrontParameter, UnitParameter, MirrorParameter, OriginParameter, MostPointsParameter, ValuesParameter };
     private const int MaxUnread = 24;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -41,7 +45,9 @@ public sealed class PointFileCard : IBakedPointSource
                 ? $"Point Set '{set}': choose the file of '{node.Name}'."
                 : $"Point Set '{set}': the file of '{node.Name}' has not been read. Press Read Again.");
         var settings = ReadSettings(node);
-        return new([], () =>
+        var columns = settings.Picks.Select(pick => new PointAttributeColumns.Column(pick.Name, info.Values.FirstOrDefault(value => value.Name == pick.Value)?.Width
+            ?? throw new InvalidDataException($"Point Set '{set}': the value '{pick.Value}' of '{node.Name}' has not been read. Press Read Again."))).ToArray();
+        return new(columns, () =>
         {
             if (!data.TryGetBytesFromBase64(out var bytes)) throw Damaged();
             BakeFile.Data points;
@@ -51,6 +57,7 @@ public sealed class PointFileCard : IBakedPointSource
             // The settings of a project that was changed by hand, or by a tool that did not read the file.
             if (!points.Header.SourceHash.AsSpan().SequenceEqual(PointFileImport.SourceHash(info.Hash, settings)))
                 throw new InvalidDataException($"Point Set '{set}': the settings of '{node.Name}' were changed without its file. Press Read Again.");
+            if (!points.Columns.Select(column => (column.Name, column.Width)).SequenceEqual(columns.Select(column => (column.Name, column.Width)))) throw Damaged();
             return bytes;
         });
         InvalidDataException Damaged() => new($"Point Set '{set}': the points of '{node.Name}' are damaged. Press Read Again.");
@@ -65,7 +72,8 @@ public sealed class PointFileCard : IBakedPointSource
         if (Text(node, InfoParameter) is not { Length: > 0 } text) return null;
         try
         {
-            return JsonSerializer.Deserialize<PointFileInfo>(text, Json) is { Hash: not null, Size.Length: 3, Unread: not null, Ability: not null } info ? info : null;
+            return JsonSerializer.Deserialize<PointFileInfo>(text, Json) is { Hash: not null, Size.Length: 3, Unread: not null, Ability: not null } info
+                && (info.Values ?? []).All(value => value is { Name: not null, Width: >= 1 and <= 4 }) ? info with { Values = info.Values ?? [] } : null;
         }
         catch (JsonException) { return null; }
     }
@@ -76,7 +84,7 @@ public sealed class PointFileCard : IBakedPointSource
         var most = Number(MostPointsParameter);
         var settings = new PointFileSettings(PointFileSettings.Axis(Text(node, UpParameter)), PointFileSettings.Axis(Text(node, FrontParameter)), Number(UnitParameter),
             PointSetTable.EffectiveValue(node, MirrorParameter).ValueKind == JsonValueKind.True, Origin(Text(node, OriginParameter)),
-            most is >= int.MinValue and <= int.MaxValue ? (int)most : 0);
+            most is >= int.MinValue and <= int.MaxValue ? (int)most : 0, Text(node, ValuesParameter));
         settings.Check();
         return settings;
     }
@@ -91,7 +99,7 @@ public sealed class PointFileCard : IBakedPointSource
     public static GraphNodeSnapshot With(GraphNodeSnapshot node, string file, PointFileSettings settings) => With(node,
         (FileParameter, "string", file), (UpParameter, "string", PointFileSettings.AxisName(settings.Up)), (FrontParameter, "string", PointFileSettings.AxisName(settings.Front)),
         (UnitParameter, "float", settings.MetresPerUnit), (MirrorParameter, "bool", settings.Mirror),
-        (OriginParameter, "string", settings.Origin.ToString().ToLowerInvariant()), (MostPointsParameter, "int", settings.MostPoints));
+        (OriginParameter, "string", settings.Origin.ToString().ToLowerInvariant()), (MostPointsParameter, "int", settings.MostPoints), (ValuesParameter, "string", PointFilePick.Text(settings.Picks)));
 
     /// <summary>The card with the up and the front that the format of <paramref name="file"/> usually has.</summary>
     public static GraphNodeSnapshot WithUsualAxes(GraphNodeSnapshot node, string file)
@@ -114,14 +122,21 @@ public sealed class PointFileCard : IBakedPointSource
 
     /// <summary>
     /// The card with the points of its file, read with its settings; without a file, the card without points.
-    /// <paramref name="folder"/> is the project's: a path without a drive starts there.
+    /// <paramref name="folder"/> is the project's: a path without a drive starts there. <paramref name="other"/>: the card had another
+    /// file before; chosen values that this one does not have are no longer chosen.
     /// </summary>
-    public static GraphNodeSnapshot Read(GraphNodeSnapshot node, string? folder)
+    public static GraphNodeSnapshot Read(GraphNodeSnapshot node, string? folder, bool other = false)
     {
         var file = File(node);
         if (file.Length == 0) return With(node, (DataParameter, NodeParameter.BakedDataType, ""), (InfoParameter, "string", ""));
         var settings = ReadSettings(node);
-        var (data, hash) = PointFileCache.Get(FullPath(file, folder));
+        var (data, hash) = PointFileCache.Get(FullPath(file, folder), PointFileImport.Wanted(settings));
+        if (other)
+        {
+            var picks = settings.Picks.Where(pick => data.Values.Any(value => value.Name == pick.Value && (PointFilePick.ReservedWidth(pick.Name) ?? value.Width) == value.Width));
+            settings = settings with { Values = PointFilePick.Text(picks) };
+            node = With(node, (ValuesParameter, "string", settings.Values));
+        }
         return With(node, PointFileImport.Points(data, hash, settings));
     }
 
@@ -129,7 +144,8 @@ public sealed class PointFileCard : IBakedPointSource
     public static GraphNodeSnapshot With(GraphNodeSnapshot node, PointFileResult result)
     {
         var info = new PointFileInfo(result.FileHash, result.Points, result.InFile, result.Dropped, result.Triangles, result.Lines, result.Ability.ToString(), result.Size,
-            [.. result.Unread.Take(MaxUnread).Select(name => name.Length > 40 ? name[..40] + "…" : name)]);
+            [.. result.Unread.Take(MaxUnread).Select(name => name.Length > 40 ? name[..40] + "…" : name)],
+            [.. result.Values.Select(value => new PointFileInfoValue(value.Name, value.Width))], result.UnsureFaces);
         return With(node, (DataParameter, NodeParameter.BakedDataType, Convert.ToBase64String(result.Bytes)), (InfoParameter, "string", JsonSerializer.Serialize(info, Json)));
     }
 
@@ -179,21 +195,21 @@ public static class PointFileCache
     // A bigger file is read again each time: its numbers would stay in memory for nothing.
     private const long MaxKept = 64L << 20;
     private static readonly Lock Gate = new();
-    private static (string Path, DateTime Written, long Length, PointFileData Data, string Hash)? _last;
+    private static (string Path, DateTime Written, long Length, PointFileData Data, IReadOnlySet<string> Wanted, string Hash)? _last;
     private static (string Path, DateTime Written, long Length, string Hash)? _hashed;
 
-    public static (PointFileData Data, string Hash) Get(string path)
+    public static (PointFileData Data, string Hash) Get(string path, IReadOnlySet<string> wanted)
     {
         var (written, length) = Stamp(path);
         lock (Gate)
-            if (_last is { } last && last.Path == path && last.Written == written && last.Length == length) return (last.Data, last.Hash);
+            if (_last is { } last && last.Path == path && last.Written == written && last.Length == length && wanted.IsSubsetOf(last.Wanted)) return (last.Data, last.Hash);
         if (!PointFiles.Supports(path)) throw new InvalidDataException($"Only {string.Join(" and ", PointFiles.Extensions)} files are read.");
         var bytes = PointFiles.Load(path);
         var hash = PointFileImport.Hash(bytes);
-        var data = PointFiles.Read(path, bytes);
+        var data = PointFiles.Read(path, bytes, wanted);
         lock (Gate)
         {
-            _last = length <= MaxKept ? (path, written, length, data, hash) : null;
+            _last = length <= MaxKept ? (path, written, length, data, wanted, hash) : null;
             _hashed = (path, written, length, hash);
         }
         return (data, hash);

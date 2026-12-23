@@ -16,16 +16,18 @@ public static class PlyFile
     private static int Size(Number type) => type switch { Number.Int8 or Number.UInt8 => 1, Number.Int16 or Number.UInt16 => 2, Number.Double => 8, _ => 4 };
     private sealed record Property(string Name, Number Type, Number? CountType);
     private sealed record Element(string Name, long Count, List<Property> Properties);
-    private sealed record Points(double[] Positions, float[]? Normals, float[]? Colors, float[]? Uvs);
+    private sealed record Points(double[] Positions, float[]? Normals, float[]? Colors, float[]? Uvs, PointFileValue[] Values);
 
     private enum Body { Text, Little, Big }
 
-    public static PointFileData Read(ReadOnlySpan<byte> bytes)
+    /// <summary>Reads a file, with the numbers of the values named in <paramref name="wanted"/>.</summary>
+    public static PointFileData Read(ReadOnlySpan<byte> bytes, IReadOnlySet<string>? wanted = null)
     {
         var (body, elements, start) = Header(bytes);
         var reader = new Values(bytes, start, body);
         Points? points = null;
         List<int> triangles = [], lines = [];
+        var fans = new List<FaceCut.Fan>();
         var unread = new List<string>();
         foreach (var element in elements)
         {
@@ -33,10 +35,10 @@ public static class PlyFile
             switch (element.Name)
             {
                 case "vertex" when points is null:
-                    points = ReadPoints(ref reader, element, unread);
+                    points = ReadPoints(ref reader, element, unread, wanted);
                     break;
                 case "face":
-                    ReadFaces(ref reader, element, triangles, unread);
+                    ReadFaces(ref reader, element, triangles, fans, unread);
                     break;
                 case "edge":
                     ReadEdges(ref reader, element, lines, unread);
@@ -58,9 +60,10 @@ public static class PlyFile
             lines.Clear();
             unread.Add("edge");
         }
+        var unsure = FaceCut.Repair(triangles, fans, points.Positions);
         return new PointFileData
         {
-            Format = "PLY", Positions = points.Positions, Normals = points.Normals, Colors = points.Colors, Uvs = points.Uvs,
+            Format = "PLY", UnsureFaces = unsure, Values = points.Values, Positions = points.Positions, Normals = points.Normals, Colors = points.Colors, Uvs = points.Uvs,
             Triangles = [.. triangles], Lines = [.. lines], Unread = unread.Distinct(StringComparer.Ordinal).ToArray()
         };
     }
@@ -219,7 +222,7 @@ public static class PlyFile
                 else SkipList(ref reader, property);
     }
 
-    private static Points ReadPoints(ref Values reader, Element element, List<string> unread)
+    private static Points ReadPoints(ref Values reader, Element element, List<string> unread, IReadOnlySet<string>? wanted)
     {
         // Where each value stands, or null when one of them is missing: half a normal is no normal.
         int[]? Find(params string[] names)
@@ -235,13 +238,16 @@ public static class PlyFile
         var alpha = color is null ? null : Find("alpha") ?? Find("a") ?? Find("diffuse_alpha");
         var uv = Find("u", "v") ?? Find("s", "t") ?? Find("texture_u", "texture_v");
         var used = new[] { place, normal, color, alpha, uv }.SelectMany(group => group ?? []).ToHashSet();
-        unread.AddRange(element.Properties.Where((_, index) => !used.Contains(index)).Select(property => property.Name));
+        var groups = Groups(element.Properties, used, unread);
 
         var count = (int)element.Count;
         var positions = new double[count * 3];
         var normals = normal is null ? null : new float[count * 3];
         var colors = color is null ? null : new float[count * 4];
         var uvs = uv is null ? null : new float[count * 2];
+        var values = groups.Select(group => new PointFileValue(group.Name, group.Lanes.Length,
+            wanted?.Contains(group.Name) == true ? new float[checked(count * group.Lanes.Length)] : null)).ToArray();
+        var asked = Enumerable.Range(0, values.Length).Where(index => values[index].Numbers is not null).ToArray();
         var row = new double[element.Properties.Count];
         for (var i = 0; i < count; i++)
         {
@@ -257,8 +263,42 @@ public static class PlyFile
             }
             if (colors is not null) colors[i * 4 + 3] = alpha is null ? 1 : Color(row[alpha[0]], element.Properties[alpha[0]].Type, screen: false);
             if (uvs is not null) (uvs[i * 2], uvs[i * 2 + 1]) = ((float)row[uv![0]], (float)(1 - row[uv[1]])); // V counts from the bottom
+            foreach (var index in asked)
+            {
+                var lanes = groups[index].Lanes;
+                for (var lane = 0; lane < lanes.Length; lane++) values[index].Numbers![i * lanes.Length + lane] = (float)row[lanes[lane]];
+            }
         }
-        return new(positions, normals, colors, uvs);
+        return new(positions, normals, colors, uvs, values);
+    }
+
+    // The values an author can choose, in the order of the file: flow_x, flow_y and flow_z are one value "flow" with three numbers, and
+    // vx, vy, vz are "v". A list, a name that is there twice and a very long name are no values.
+    private static List<(string Name, int[] Lanes)> Groups(List<Property> properties, HashSet<int> used, List<string> unread)
+    {
+        var numbers = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (var index = 0; index < properties.Count; index++)
+        {
+            if (used.Contains(index)) continue;
+            if (properties[index].CountType is not null || properties[index].Name.Length > PointFilePick.MaxFileName || !numbers.TryAdd(properties[index].Name, index))
+                unread.Add(properties[index].Name);
+        }
+        var groups = new List<(string Name, int[] Lanes)>();
+        var taken = new HashSet<int>();
+        foreach (var (name, index) in numbers.OrderBy(item => item.Value))
+        {
+            if (taken.Contains(index)) continue;
+            var stem = name.EndsWith("_x", StringComparison.Ordinal) ? name[..^2] : name is "vx" ? "v" : "";
+            int[] lanes = [index];
+            if (stem.Length > 0 && !numbers.ContainsKey(stem) && groups.TrueForAll(group => group.Name != stem))
+            {
+                var part = name[..^1];
+                lanes = [index, .. "yzw".Select(letter => numbers.GetValueOrDefault(part + letter, -1)).TakeWhile(lane => lane >= 0 && !taken.Contains(lane))];
+            }
+            taken.UnionWith(lanes);
+            groups.Add((lanes.Length > 1 ? stem : name, lanes));
+        }
+        return groups;
     }
 
     // Whole numbers are colours as a screen shows them; a number with a decimal point is linear already.
@@ -269,7 +309,7 @@ public static class PlyFile
         return screen ? PointFiles.Linear(part) : (float)Math.Clamp(part, 0, 1);
     }
 
-    private static void ReadFaces(ref Values reader, Element element, List<int> triangles, List<string> unread)
+    private static void ReadFaces(ref Values reader, Element element, List<int> triangles, List<FaceCut.Fan> fans, List<string> unread)
     {
         var corners = element.Properties.FindIndex(property => property.CountType is not null && property.Name is "vertex_indices" or "vertex_index");
         if (corners < 0)
@@ -284,13 +324,14 @@ public static class PlyFile
                 var property = element.Properties[p];
                 if (property.CountType is null) reader.Next(property.Type);
                 else if (p != corners) SkipList(ref reader, property);
-                else ReadFace(ref reader, property, triangles);
+                else ReadFace(ref reader, property, triangles, fans);
             }
     }
 
-    private static void ReadFace(ref Values reader, Property property, List<int> triangles)
+    private static void ReadFace(ref Values reader, Property property, List<int> triangles, List<FaceCut.Fan> fans)
     {
         var length = reader.Length(property);
+        if (length > 3) fans.Add(new(triangles.Count, length));
         int first = 0, last = 0;
         for (var corner = 0; corner < length; corner++)
         {

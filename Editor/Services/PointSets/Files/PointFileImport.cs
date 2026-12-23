@@ -11,10 +11,10 @@ public enum PointFileOrigin { File, Middle, Bottom }
 
 /// <summary>
 /// What an author says about a file (docs/design/point-files.md §4). <paramref name="Up"/> and <paramref name="Front"/> are axes of
-/// the file: 1, 2, 3 for X, Y, Z, and negative for the other way. <paramref name="Mirror"/>: a left-handed tool wrote it.
+/// the file: 1, 2, 3 for X, Y, Z, and negative for the other way. <paramref name="Values"/>: a <see cref="PointFilePick"/> each line. <paramref name="Mirror"/>: a left-handed tool wrote it.
 /// </summary>
 public sealed record PointFileSettings(int Up, int Front, double MetresPerUnit = 1, bool Mirror = false,
-    PointFileOrigin Origin = PointFileOrigin.File, int MostPoints = PointFileSettings.DefaultMostPoints)
+    PointFileOrigin Origin = PointFileOrigin.File, int MostPoints = PointFileSettings.DefaultMostPoints, string Values = "")
 {
     public const int DefaultMostPoints = 100_000;
     /// <summary>The axes as the card writes them.</summary>
@@ -48,10 +48,14 @@ public sealed record PointFileSettings(int Up, int Front, double MetresPerUnit =
         if (!double.IsFinite(MetresPerUnit) || MetresPerUnit is < 1e-9 or > 1e9)
             throw new InvalidDataException("One unit in metres must be a number above 0.");
         if (MostPoints is < 1 or > PointFiles.MaxPoints) throw new InvalidDataException($"Most points is a number from 1 to {PointFiles.MaxPoints}.");
+        _ = Picks;
     }
 
+    /// <summary>The values of the file that become attributes.</summary>
+    public IReadOnlyList<PointFilePick> Picks => PointFilePick.Parse(Values);
+
     public string Describe() => string.Create(CultureInfo.InvariantCulture,
-        $"{AxisName(Up)} {AxisName(Front)} {MetresPerUnit:R} {Mirror} {Origin} {MostPoints}");
+        $"{AxisName(Up)} {AxisName(Front)} {MetresPerUnit:R} {Mirror} {Origin} {MostPoints}") + (Values.Length == 0 ? "" : "\n" + PointFilePick.Text(Picks));
 }
 
 /// <summary>The points of a file as a card keeps them.</summary>
@@ -59,7 +63,7 @@ public sealed record PointFileSettings(int Up, int Front, double MetresPerUnit =
 /// <param name="InFile">The points of the file, before a cloud was thinned.</param>
 /// <param name="Dropped">Points of a cloud whose place is no number; scanners write them for a beam that came back from nowhere.</param>
 public sealed record PointFileResult(byte[] Bytes, int Points, int InFile, int Dropped, int Triangles, int Lines, ShapeAbility Ability,
-    string FileHash, float[] Size, IReadOnlyList<string> Unread);
+    string FileHash, float[] Size, IReadOnlyList<string> Unread, IReadOnlyList<PointFileValue> Values, int UnsureFaces);
 
 /// <summary>
 /// The one place where the axes and the unit of a file become those of an effect: X right, Y up, Z front, metres, left-handed.
@@ -78,7 +82,10 @@ public static class PointFileImport
         SHA256.HashData(Encoding.UTF8.GetBytes(fileHash + " " + settings.Describe()));
 
     public static PointFileResult Import(string name, byte[] file, PointFileSettings settings) =>
-        Points(PointFiles.Read(name, file), Hash(file), settings);
+        Points(PointFiles.Read(name, file, Wanted(settings)), Hash(file), settings);
+
+    /// <summary>The values that a reader has to keep for these settings.</summary>
+    public static IReadOnlySet<string> Wanted(PointFileSettings settings) => settings.Picks.Select(pick => pick.Value).ToHashSet(StringComparer.Ordinal);
 
     public static PointFileResult Points(PointFileData data, string fileHash, PointFileSettings settings)
     {
@@ -126,20 +133,59 @@ public static class PointFileImport
             for (var lane = 0; lane < 2; lane++) row[10 + lane] = Finite(data.Uvs, point * 2 + lane, 0);
         }
 
+        var columns = Columns(data, kept, axes, settings);
+
         // A mirrored space turns every triangle inside out: its last two corners change places.
         var indices = Array.ConvertAll(cloud ? [] : data.Triangles.Length > 0 ? data.Triangles : data.Lines, index => (uint)index);
         if (data.Triangles.Length > 0 && !settings.Mirror)
             for (var i = 0; i < indices.Length; i += 3) (indices[i + 1], indices[i + 2]) = (indices[i + 2], indices[i + 1]);
 
         var size = low.Zip(high, (a, b) => b - a).ToArray();
-        if (BakeFile.HeaderBytes + values.Length * 4L + indices.Length * 4L + 12 > MaxBakedBytes)
+        if (BakeFile.HeaderBytes + values.Length * 4L + indices.Length * 4L + columns.Sum(column => column.Values.Length * 4L) + 12 > MaxBakedBytes)
             throw new InvalidDataException($"The points take more than {MaxBakedBytes >> 20} MB in the effect. Make the model simpler in the tool that wrote it.");
         var bytes = BakeFile.WritePoints(low, size, SourceHash(fileHash, settings), values,
-            cloud ? BakeFile.Primitive.Points : data.Triangles.Length > 0 ? BakeFile.Primitive.Triangles : BakeFile.Primitive.Lines, indices);
+            cloud ? BakeFile.Primitive.Points : data.Triangles.Length > 0 ? BakeFile.Primitive.Triangles : BakeFile.Primitive.Lines, indices, columns);
         return new(bytes, kept.Length, data.Count, dropped, data.Triangles.Length / 3, data.Lines.Length / 2,
             cloud ? ShapeAbility.Points : data.Lines.Length > 0 ? ShapeAbility.Lines : ShapeAbility.Surface,
-            fileHash, Array.ConvertAll(size, value => (float)value), data.Unread);
+            fileHash, Array.ConvertAll(size, value => (float)value), data.Unread, data.Values, data.UnsureFaces);
     }
+
+    // The chosen values. They are plain numbers, except under the names that mean a direction or a length here (#367): those turn with
+    // the axes and scale with the unit, like the same names of points from the game.
+    private static BakeFile.PointColumn[] Columns(PointFileData data, int[] kept, int[] axes, PointFileSettings settings) => [.. settings.Picks.Select(pick =>
+    {
+        var value = data.Values.FirstOrDefault(value => value.Name == pick.Value) ?? throw new InvalidDataException(
+            $"The file has no value '{pick.Value}' for the attribute '{pick.Name}'." + (data.Values.Count == 0 ? "" : $" It has {string.Join(", ", data.Values.Take(12).Select(item => item.Name))}."));
+        var numbers = value.Numbers ?? throw new InvalidOperationException($"'{value.Name}' was not read.");
+        if (PointFilePick.ReservedWidth(pick.Name) is { } width && width != value.Width)
+            throw new InvalidDataException($"An attribute named '{pick.Name}' has {width} numbers here, and '{pick.Value}' of the file has {value.Width}. Give it another name.");
+        var column = new float[kept.Length * value.Width];
+        for (var i = 0; i < kept.Length; i++)
+        {
+            var row = column.AsSpan(i * value.Width, value.Width);
+            for (var lane = 0; lane < row.Length; lane++) row[lane] = Finite(numbers, kept[i] * value.Width + lane, 0);
+            switch (pick.Name)
+            {
+                case "Velocity":
+                    Turn(row, settings.MetresPerUnit);
+                    break;
+                case "Rotation": // a quaternion x, y, z, w: a mirrored space turns the other way around
+                    Turn(row, settings.Mirror ? 1 : -1);
+                    break;
+                case "Radius":
+                    row[0] = Fit(row[0] * settings.MetresPerUnit);
+                    break;
+            }
+        }
+        return new BakeFile.PointColumn(pick.Name, value.Width, column);
+
+        void Turn(Span<float> row, double scale)
+        {
+            var (x, y, z) = (row[0], row[1], row[2]);
+            for (var lane = 0; lane < 3; lane++) row[lane] = Fit((Math.Abs(axes[lane]) switch { 1 => x, 2 => y, _ => z }) * Math.Sign(axes[lane]) * scale);
+        }
+        static float Fit(double number) => (float)Math.Clamp(number, float.MinValue, float.MaxValue);
+    })];
 
     // The points that stay. A model keeps all of them. A cloud loses those without a place, and is thinned evenly: one point out of
     // each run of its neighbours in the file, always the same one.

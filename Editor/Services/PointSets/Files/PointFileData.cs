@@ -17,15 +17,25 @@ public sealed class PointFileData
     public float[]? Uvs { get; init; }
     /// <summary>Three points a triangle. (b - a) x (c - a) points outside, in any space.</summary>
     public int[] Triangles { get; init; } = [];
+    /// <summary>Faces that <see cref="FaceCut"/> could not cut into triangles for sure.</summary>
+    public int UnsureFaces { get; init; }
     /// <summary>Two points a line; empty when the file has faces.</summary>
     public int[] Lines { get; init; } = [];
     /// <summary>The vertex of the file each point was made from, where one vertex can give several points. Null: one each.</summary>
     public int[]? Vertices { get; init; }
-    /// <summary>What the file has and nobody reads, by its name in the file.</summary>
+    /// <summary>The other numbers of each point, by their name in the file. A reader fills only those it was asked for.</summary>
+    public IReadOnlyList<PointFileValue> Values { get; init; } = [];
+    /// <summary>What the file has and nobody can read, by its name in the file.</summary>
     public IReadOnlyList<string> Unread { get; init; } = [];
 
     public int Count => Positions.Length / 3;
 }
+
+/// <summary>
+/// A value that a file gives to each point beside its place, normal, colour and UV: 1 to 4 numbers. <paramref name="Numbers"/> is null
+/// when nobody asked for it: a file can have hundreds of them.
+/// </summary>
+public sealed record PointFileValue(string Name, int Width, float[]? Numbers = null);
 
 /// <summary>The limits and the choice of a reader. A file is data that nobody should trust: every fault is an InvalidDataException.</summary>
 public static class PointFiles
@@ -51,11 +61,11 @@ public static class PointFiles
         return read == bytes.Length ? bytes : bytes[..read];
     }
 
-    /// <summary>Reads a file by the ending of its name.</summary>
-    public static PointFileData Read(string name, byte[] bytes) => Path.GetExtension(name).ToLowerInvariant() switch
+    /// <summary>Reads a file by the ending of its name, with the numbers of the values named in <paramref name="wanted"/>.</summary>
+    public static PointFileData Read(string name, byte[] bytes, IReadOnlySet<string>? wanted = null) => Path.GetExtension(name).ToLowerInvariant() switch
     {
         ".obj" => ObjFile.Read(bytes),
-        ".ply" => PlyFile.Read(bytes),
+        ".ply" => PlyFile.Read(bytes, wanted),
         var other => throw new InvalidDataException($"'{other}' files are not read. Use {string.Join(" or ", Extensions)}.")
     };
 

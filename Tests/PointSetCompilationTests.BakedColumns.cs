@@ -79,7 +79,7 @@ internal static partial class PointSetCompilationTests
     }
 
     // The sample's particles are born where the attribute Place of their point says.
-    private static GraphSnapshot ReadPlace(GraphSnapshot graph) => MapStages(graph, (name, stage) =>
+    internal static GraphSnapshot ReadPlace(GraphSnapshot graph) => MapStages(graph, (name, stage) =>
     {
         if (name != "CpuParticleSpawn") return stage;
         var place = stage.Connections.Single(edge => edge.SourcePortId == "Position");

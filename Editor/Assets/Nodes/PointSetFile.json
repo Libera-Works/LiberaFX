@@ -151,6 +151,14 @@
       "defaultValue": 100000
     },
     {
+      "id": "values",
+      "name": "Values as attributes",
+      "displayNameKey": "PointSet.FileValues",
+      "type": "string",
+      "defaultValue": "",
+      "hidden": true
+    },
+    {
       "id": "fileData",
       "name": "Points of the file",
       "displayNameKey": "PointSet.FileData",

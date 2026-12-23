@@ -44,6 +44,13 @@ internal static partial class PointFileTests
                         graph.Nodes.Single(node => node.Definition.Kind.Value == PointSetTable.OutputKind).Id)!) { Width = 1200, Height = 700 };
                     Save(viewer, $"point-file-viewer-{id}", viewer.LoadAsync);
                 }
+                // A file whose points have more values, two of them chosen.
+                var (values, valueCard, _) = Open(folder);
+                var valueFile = Path.Combine(folder, "values.ply");
+                File.WriteAllBytes(valueFile, ValuesPly());
+                Wait(values.ReadPointFileAsync(valueCard, new(valueFile, Values: "Brightness=intensity\nVelocity=v")));
+                values.SelectNode(valueCard);
+                Save(new() { Width = 420, Height = 900, Content = new NodePropertiesView { DataContext = new NodePropertiesPaneViewModel(new ActiveGraphProvider(values)) } }, $"point-file-values-{id}");
             }
         }
         finally

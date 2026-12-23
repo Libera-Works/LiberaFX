@@ -279,6 +279,18 @@ public partial class NodePropertiesView : UserControl
         catch (Exception exception) { pane.Graph.ReportStatus(HandlerFailure.Report(this, exception, "Point File")); }
     }
 
+    private async void OnPointFileValueNamed(object? sender, RoutedEventArgs e)
+    {
+        if (sender is TextBox { DataContext: PointFileValueRow row } box) await row.RenameAsync(box.Text);
+    }
+
+    private async void OnPointFileValueKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || sender is not TextBox { DataContext: PointFileValueRow row } box) return;
+        e.Handled = true;
+        await row.RenameAsync(box.Text);
+    }
+
     // #215 Point Set libraries.
     private void OnSavePointSetLibraryClick(object? sender, RoutedEventArgs e) =>
         (DataContext as NodePropertiesPaneViewModel)?.SavePointSetLibrary();

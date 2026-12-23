@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace LiberaFx.Services.PointSets.Files;
 
 /// <summary>
-/// Reads a Wavefront OBJ: v (also with a colour), vt, vn, f, l. A face with more than three corners becomes a fan of triangles.
+/// Reads a Wavefront OBJ: v (also with a colour), vt, vn, f, l. <see cref="FaceCut"/> cuts faces with more than three corners.
 /// Groups, objects and materials do not change where a point is, so they are skipped.
 /// </summary>
 public static class ObjFile
@@ -17,6 +17,7 @@ public static class ObjFile
         private readonly List<float> _colors = [], _uvs = [], _normals = [];
         private bool _colored;
         private readonly List<int> _triangles = [], _lines = [];
+        private readonly List<FaceCut.Fan> _fans = [];
         // The points that faces and lines use: a vertex of the file with one UV and one normal.
         private readonly Dictionary<(int V, int T, int N), int> _faceIds = [], _lineIds = [];
         private readonly List<(int V, int T, int N)> _facePoints = [], _linePoints = [];
@@ -160,7 +161,7 @@ public static class ObjFile
 
         private void Face(ReadOnlySpan<byte> line)
         {
-            int first = -1, last = -1, corners = 0;
+            int first = -1, last = -1, corners = 0, start = _triangles.Count;
             for (var token = Token(ref line); token.Length > 0; token = Token(ref line))
             {
                 var point = Point(Corner(token), _faceIds, _facePoints);
@@ -173,6 +174,7 @@ public static class ObjFile
                 last = point;
             }
             if (corners < 3) throw Fault("a face needs three corners.");
+            if (corners > 3) _fans.Add(new(start, corners));
         }
 
         private void Polyline(ReadOnlySpan<byte> line)
@@ -218,9 +220,10 @@ public static class ObjFile
                 }
                 if (uvs is not null && t >= 0) (uvs[i * 2], uvs[i * 2 + 1]) = (_uvs[t * 2], _uvs[t * 2 + 1]);
             }
+            var unsure = FaceCut.Repair(_triangles, _fans, positions);
             return new PointFileData
             {
-                Format = "OBJ", Positions = positions, Normals = normals, Uvs = uvs, Unread = [.. _unread],
+                Format = "OBJ", UnsureFaces = unsure, Positions = positions, Normals = normals, Uvs = uvs, Unread = [.. _unread],
                 Colors = _colored ? Colors(points.Select(point => point.V), points.Count) : null,
                 Triangles = [.. _triangles], Lines = faces ? [] : [.. _lines], Vertices = points.Select(point => point.V).ToArray()
             };

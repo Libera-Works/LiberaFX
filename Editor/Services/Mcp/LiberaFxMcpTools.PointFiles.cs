@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Text.Json;
+using LiberaFx.Models.Graph;
 using LiberaFx.Services.PointSets.Files;
 using LiberaFx.ViewModels.Graph;
 using ModelContextProtocol;
@@ -11,7 +12,7 @@ namespace LiberaFx.Services.Mcp;
 public sealed partial class LiberaFxMcpTools
 {
     [McpServerTool(Name = "libera_point_file", Destructive = false, OpenWorld = false)]
-    [Description("Read an OBJ or PLY file into a Point File node (kind PointSetFile) of the current Attribute graph, as one undoable edit. The points stay in the project: the exported effect and other PCs do not need the file. A model keeps its faces (Surface picks spread by area), a cloud has points only. Give file for a new file; without it the node's own file is read again (after it changed, or with other settings). OBJ and PLY do not say their axes or unit, so a new file needs up, front and metresPerUnit: ask the user, or look at the data. Usual values: OBJ up +y front +z, PLY up +z front -y, 1 metre. Returns the counts, the size in metres (right, up, front: check it), the values of the file that are not read, and the status.")]
+    [Description("Read an OBJ or PLY file into a Point File node (kind PointSetFile) of the current Attribute graph, as one undoable edit. The points stay in the project: the exported effect and other PCs do not need the file. A model keeps its faces (Surface picks spread by area), a cloud has points only. Give file for a new file; without it the node's own file is read again (after it changed, or with other settings). OBJ and PLY do not say their axes or unit, so a new file needs up, front and metresPerUnit: ask the user, or look at the data. Usual values: OBJ up +y front +z, PLY up +z front -y, 1 metre. A PLY can give each point more numbers (values such as intensity): the answer lists them with their type, and values chooses those that become attributes for Read Point Attribute. Returns the counts, the size in metres (right, up, front: check it), the values, what cannot be read, and the status.")]
     public static async Task<string> PointFile(
         ActiveGraphProvider activeGraph,
         [Description("The Point File node's ID.")] string nodeId,
@@ -21,7 +22,8 @@ public sealed partial class LiberaFxMcpTools
         [Description("How many metres one unit of the file is: 1 for metres, 0.01 for centimetres.")] double? metresPerUnit = null,
         [Description("true for a file from a left-handed tool (it would stand mirrored).")] bool? mirror = null,
         [Description("Where the zero lies: file (as in the file), middle, or bottom (the middle of the underside). Use middle or bottom for a scan far from its zero.")] string? origin = null,
-        [Description("The most points taken from a cloud, 1 to 1000000 (default 100000); it is thinned evenly.")] int? mostPoints = null)
+        [Description("The most points taken from a cloud, 1 to 1000000 (default 100000); it is thinned evenly.")] int? mostPoints = null,
+        [Description("The values of the file that become attributes of the points: all of them, each as \"value\" or \"Attribute=value\" to give it another name; an empty list for none. Omit it to keep the choice. The names Velocity (3 numbers), Rotation (4, a quaternion x y z w) and Radius (1) are turned and scaled with the axes and the unit; any other name is taken as it is.")] string[]? values = null)
     {
         if (file is not null && (up is null || front is null || metresPerUnit is null))
         {
@@ -32,14 +34,16 @@ public sealed partial class LiberaFxMcpTools
         try
         {
             var choice = new PointFileChoice(file, up is null ? null : PointFileSettings.Axis(up), front is null ? null : PointFileSettings.Axis(front),
-                metresPerUnit, mirror, origin is null ? null : PointFileCard.Origin(origin), mostPoints);
+                metresPerUnit, mirror, origin is null ? null : PointFileCard.Origin(origin), mostPoints,
+                values is null ? null : PointFilePick.Text(PointFilePick.Parse(string.Join('\n', values))));
             var read = await ChatMcpExecution.InvokeAsync(async () =>
             {
                 var graph = activeGraph.Graph;
                 var node = FindNode(graph, nodeId);
                 await graph.ReadPointFileAsync(node, choice);
                 var info = PointFileCard.Info(graph.CreateCurrentSnapshot().Nodes.Single(item => item.Id == node.Id))!;
-                return JsonSerializer.Serialize(new { nodeId, info.Points, info.InFile, info.Triangles, info.Lines, sizeInMetres = info.Size, notRead = info.Unread,
+                return JsonSerializer.Serialize(new { nodeId, info.Points, info.InFile, info.Triangles, info.Lines, sizeInMetres = info.Size, values = graph.PointFileValues(node).Select(item => new { item.Value.Name, type = PointAttributeColumns.Types[item.Value.Width - 1], item.Attribute }),
+                    notRead = info.Unread, info.UnsureFaces,
                     status = graph.PointFileStatus(node) }, JsonOptions);
             });
             return await read;

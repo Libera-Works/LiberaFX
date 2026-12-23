@@ -26,7 +26,7 @@ internal static partial class PointFileTests
     {
         // Every part runs, so that one run shows all that is wrong.
         var faults = new List<Exception>();
-        foreach (var part in (Action[])[Obj, Ply, Limits, Damaged, Axes, Clouds, () => Wait(Card()), () => Wait(Tool()), Viewer, Library, Native])
+        foreach (var part in (Action[])[Obj, Ply, Faces, Values, Limits, Damaged, Axes, Clouds, () => Wait(Card()), () => Wait(Tool()), () => Wait(ChooseValues()), Viewer, Library, Native])
             try { part(); }
             catch (Exception exception) { faults.Add(exception); }
         if (faults.Count > 0) throw new AggregateException(faults);
@@ -114,7 +114,7 @@ internal static partial class PointFileTests
             var data = PlyFile.Read(bytes);
             Require(data.Positions.SequenceEqual([0d, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]) && data.Triangles.SequenceEqual([0, 1, 2, 0, 2, 3, 0, 1, 2]) && data.Normals![2] == 1, name + ": places and faces.");
             Require(data.Colors![0] == 1 && data.Colors[1] == 0 && Near(data.Colors[2], .21586) && data.Colors[3] == 1 && data.Colors[7] == 0, name + ": colours are linear, alpha as it is.");
-            Require(data.Uvs!.SequenceEqual([0f, 1, 1, 1, 1, 0, 0, 0]) && data.Unread.SequenceEqual(["intensity", "material", "face flag"]), name + ": UV, and the values nobody reads: " + string.Join(", ", data.Unread));
+            Require(data.Uvs!.SequenceEqual([0f, 1, 1, 1, 1, 0, 0, 0]) && data.Unread.SequenceEqual(["material", "face flag"]) && data.Values is [{ Name: "intensity", Width: 1, Numbers: null }], name + ": UV, and the values nobody reads: " + string.Join(", ", data.Unread));
         }
         var linear = PlyFile.Read("ply\nformat ascii 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nproperty float red\nproperty float green\nproperty float blue\nend_header\n1 2 3 .5 2 0"u8);
         Require(linear.Colors!.SequenceEqual([.5f, 2, 0, 1]), "Colours with a decimal point are linear already, also above one.");
@@ -167,7 +167,7 @@ internal static partial class PointFileTests
     {
         var files = new (string Name, byte[] Bytes)[]
         {
-            ("a.obj", "v 0 0 0 1 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nvt 0 0\nvt 1 .5\nvn 0 0 1\nf 1/1/1 2/2/1 3//1 \\\n 4\nf -1 -2 -3\nl 1 2 3\n"u8.ToArray()),
+            ("a.obj", "v 0 0 0 1 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nvt 0 0\nvt 1 .5\nvn 0 0 1\nf 1/1/1 2/2/1 3//1 \\\n 4\nf -1 -2 -3\nl 1 2 3\n"u8.ToArray()), ("hollow.obj", Encoding.ASCII.GetBytes(FaceObj(Ring))), ("values.ply", ValuesPly()),
             ("a.ply", PlyText()), ("b.ply", PlyBinary(true)), ("c.ply", PlyBinary(false))
         };
         var watch = Stopwatch.StartNew();
@@ -177,7 +177,7 @@ internal static partial class PointFileTests
         {
             try
             {
-                var result = PointFileImport.Import(name, bytes, PointFileSettings.Usual(name));
+                var result = PointFileImport.Import(name, bytes, name == "values.ply" ? ValueSettings : PointFileSettings.Usual(name));
                 Require(BakeFile.Read(result.Bytes).Values.All(float.IsFinite), "A file that is read gives finite points.");
                 read++;
             }

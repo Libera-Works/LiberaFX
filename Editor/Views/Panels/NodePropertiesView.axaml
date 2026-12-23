@@ -495,6 +495,32 @@
                 <Button Classes="editor-action" Content="{DynamicResource Text.Panels.ConfigureGroupItems}"
                         IsVisible="{Binding CanConfigureGroupItems}" Click="OnConfigureGroupItemsClick" />
             </WrapPanel>
+            <!-- #115 Point File: the values of the file that can become attributes -->
+            <StackPanel Name="PointFileValues" Spacing="4" IsVisible="{Binding HasPointFileValues}">
+                <TextBlock Text="{DynamicResource Text.PointSet.FileValues}" FontWeight="SemiBold"
+                           ToolTip.Tip="{DynamicResource Text.PointSet.File.ValuesHelp}" />
+                <ScrollViewer MaxHeight="220" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding PointFileValues}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vmPanels:PointFileValueRow">
+                                <Grid ColumnDefinitions="*,52,*" ColumnSpacing="8" Margin="0,0,0,2">
+                                    <CheckBox IsChecked="{Binding IsRead}" IsEnabled="{Binding CanEdit}" VerticalAlignment="Center"
+                                              ToolTip.Tip="{Binding Value}">
+                                        <TextBlock Text="{Binding Value}" TextTrimming="CharacterEllipsis" />
+                                    </CheckBox>
+                                    <TextBlock Grid.Column="1" Text="{Binding Type}" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                                    <TextBox Grid.Column="2" Text="{Binding Attribute, Mode=OneWay}" IsEnabled="{Binding CanRename}"
+                                             Height="26" MinHeight="26" Padding="6,3" VerticalContentAlignment="Center"
+                                             ToolTip.Tip="{DynamicResource Text.PointSet.File.ValueName}"
+                                             AutomationProperties.Name="{DynamicResource Text.PointSet.File.ValueName}"
+                                             LostFocus="OnPointFileValueNamed" KeyDown="OnPointFileValueKeyDown" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </StackPanel>
             <TextBlock Text="{Binding GroupExposedDiagnostics}" TextWrapping="Wrap"
                        IsVisible="{Binding GroupExposedDiagnostics, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                        Foreground="{DynamicResource EffectMutedForegroundBrush}" />

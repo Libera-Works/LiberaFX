@@ -782,6 +782,9 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   answer (a person of 180 m means centimetres). The points stay in the project;
   after the file changed call the tool with the nodeId only. Change its settings
   with the tool too. Sample CpuPointFile: one particle for each point.
+  `values` in the answer lists the other numbers of a PLY (intensity, flow): pass
+  those you want as `values` ("intensity", or "Glow=intensity" for another name)
+  and read them with Read Point Attribute (`PointSetReadAttribute`).
 - Words of particles (#116): a **Text** node (`PointSetText`) as the Point Set's
   source in the Attribute Graph; start from `CpuTextBurst`. Set `text`, `font`
   (a family name, a font file, "" = the editor's Inter), `secondFont` (for the

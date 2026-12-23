@@ -429,11 +429,26 @@ Try the sample `Assets/Samples/CpuPointFile.lfxproj` first: 2,400 particles rise
 
 What comes along:
 
-* **A model** (a file with faces) keeps its triangles, so **Surface** spreads particles evenly over it. Faces with more corners are split into triangles.
+* **A model** (a file with faces) keeps its triangles, so **Surface** spreads particles evenly over it. Faces with more corners are cut into triangles, also hollow ones. When a face crosses itself, the status line says so.
 * **A cloud** (no faces) has points only: use **Vertex**. Points without a place, as scanners write them for a beam that never came back, are left out.
 * **Lines** of an OBJ, and edges of a PLY, are kept when the file has no faces.
 * **Normals, colours and UV** are read when the file has them. Without normals, a model gets them from its faces, and the points of a cloud look up. Without colours the points are white.
-* Other values, materials and textures are not read. The status line names what was left out.
+* **Other values** of a PLY, such as `intensity`, become attributes when you choose them (below).
+* Materials and textures are not read. The status line names what was left out.
+
+### Values of a file as attributes
+
+A PLY can give each point more numbers: how bright the scanner saw it, how sure it was, a speed. Node Properties lists them under **Values as attributes**.
+
+1. Tick a value. It becomes an attribute of the points, like those of a [Point Attributes](#your-own-attributes) card.
+2. Change its name in the field beside it, if you like. A name starts with a letter or `_`; the built-in names are taken.
+3. Read it with **Read Point Attribute**: the same name, and the type that the list shows.
+
+* Numbers that belong together are one value: `flow_x`, `flow_y` and `flow_z` are `flow` with the type Float3; `vx`, `vy` and `vz` are `v`.
+* Values are taken as they are. Three names are different, as for [points from the game](#shared-points): **Velocity** (Float3), **Rotation** (Float4, a quaternion in the order x, y, z, w) and **Radius** (Float) turn with the axes and scale with the unit of the file.
+* A value that is not a number becomes 0. Whole numbers above 16,777,216 are rounded.
+* At most 16 values can be chosen. A chosen value makes the project larger. The exported effect holds only those that something reads.
+* When you choose another file, the values that it has too stay chosen.
 
 **The points are stored in the project.** The exported effect, another PC and the game do not need the file. When the file changes, the status line says so and the effect stays as it is until you press **Read Again**. Changing a setting reads the file again, so the file must be there for that. Undo brings the setting and its points back together.
 
