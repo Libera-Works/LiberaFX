@@ -4,8 +4,18 @@ Decided by the user (2026-12-21): LIBERA FX plays no sound itself. An effect sen
 middleware, plays. Volume, priority, number of voices and distance belong to the receiver. LIBERA FX sets no limit on how
 many Signals are sent.
 
+Decided by the user (2026-12-23): a sound that goes on gets a start and an end Signal, and both must really arrive. It does
+not follow an Output Property. *Why:* the position is there for distance and 3D hearing; the loudness is made even when the
+sound is made, and games set the volume of whole groups, not of one sound. Following a value would need a reference that
+the effect writes all the time, and that is not started here.
+
+**The principle** (user, 2026-12-23): we are not building a sound player. Writing one is a thought experiment that shows
+which API the effect core needs. When the receiver learns reliably *which* effect something came from (an ID or handle), that
+should be enough. So whatever this memo adds is public API that a game's own player can use, and every other feature has to
+show first that the ID alone is not enough.
+
 How sure each statement is: **[code]** read in this repository or in an engine's source or manual, **[tried]** run,
-**[assumed]** neither. Everything without a mark is a proposal. Nothing in this memo is built yet.
+**[assumed]** neither. Everything without a mark is a proposal. Stage 1 is built (#402); the rest is not.
 
 ## 1. Is one Signal enough?
 
@@ -15,7 +25,7 @@ How sure each statement is: **[code]** read in this repository or in an engine's
 | --- | --- |
 | Which sound? | the Signal's name (or its global id) |
 | Where? | the Position pin of Output Signal; when it is not connected, the place of the sending instance or effect |
-| How strong? | the Signal's own Value, and every Output Property of the sender by name |
+| Anything else? | the Signal's own Value, and every Output Property of the sender by name; not needed for sounds |
 
 | | Position | Property by name |
 | --- | --- | --- |
@@ -26,24 +36,24 @@ How sure each statement is: **[code]** read in this repository or in an engine's
 
 So no second kind of event is needed.
 
-**Not for a Signal sent by a particle.** A particle's Output Signal reaches the graph around the CPU Particle, and an
-ordinary Output Signal there sends it to the game. Three things are wrong on that way:
+**It was not enough for a Signal sent by a particle**, until stage 1 (#402). A particle's Output Signal reaches the graph
+around the CPU Particle, and an ordinary Output Signal there sends it to the game. Three things were wrong on that way:
 
-1. **All Signals of one step carry the same values.** [code] The Output Properties of the particle stage are pins of the
+1. **All Signals of one step carried the same values.** [code] The Output Properties of the particle stage are pins of the
    CPU Particle, and each pin holds one value per step: that of the living particle with the highest ID. If 200 sparks hit
    the ground in one step, the game gets 200 events with one position and one strength.
-2. **After 4,096 messages in total, the particles go silent.** [tried in part] The messages go into two queues: one for
+2. **After 4,096 messages in total, the particles went silent.** [tried in part] The messages go into two queues: one for
    the graph and one for the function "Pop CPU Particle Event". When either is full, the message is dropped for both.
    Nothing in the plugins empties the second one by itself. Tried with an existing fixture at the C interface: with a
    reader 0 messages were lost in 121 steps; without one, everything after the first 4,096 was lost, and losses had begun
    by step 10. That the graph gets nothing more either is read in the code; the first test of stage 1 shall show it.
-3. **The queue fills mostly with values that nobody asked for.** [code] Each living particle puts one message per Output
+3. **The queue filled mostly with values that nobody asked for.** [code] Each living particle puts one message per Output
    Property into it in each step, whether it sends a Signal or not.
 
 Two limits stay, and the pages must say them: GPU particles cannot send Signals, and a particle's Signal arrives one
 simulation step later. [code]
 
-### The smallest change
+### What stage 1 changed
 
 *A particle's Signal carries the Output Property values of the particle that sent it.*
 
@@ -57,82 +67,161 @@ simulation step later. [code]
   there only. The queue for the graph grows, because the user decided that we set no limit on sending.
 - Effects without particle outputs do nothing new.
 
-Strength must be connected to the Signal's **Value**, not to an Output Property of the effect: Output Properties are one
-picture per sender and step, so 200 events of one step share it. [code] Value can hold up to a matrix; one number is
-enough for a sound.
+A number of one particle must be connected to the Signal's **Value**, not to an Output Property of the effect: Output
+Properties are one picture per sender and step, so 200 events of one step share it. [code]
 
-Open until tested: whether messages of an instance's very last step are lost when the instance ends in that step. [assumed]
+Messages of the very last step are not lost: an effect or an instance waits until they are handed over. [tested] The test
+found another fault: when the Life Time of a group's instance was over while its particles still lived and sent, `advance`
+failed and the whole effect stopped. Now the graph of such an instance runs on, as for any other late Signal.
 
 **A part that could go:** "Pop CPU Particle Event" (C interface and three engines). When Signals carry their particle's
 values, it does nothing that a Signal does not do better. Question 1 below.
 
-## 2. The receiver
+## 2. The ID and the State Signal
 
-One component (Unreal, Unity) or node (Godot) named **Libera Sound**. It holds a table and is set up without programming.
+Decided by the user (2026-12-23), not built yet:
 
-| Column | Meaning |
+- Every Signal carries an ID of the Play.
+- The system itself always tells when an effect is **gone**, **hidden** or **shown**, whether anything is wired or not, and
+  without a node, like the "then" of a spawn. It does so through **one function, State Signal, that gets the type**.
+- An Output Signal only goes out. It gets no input with another meaning, so no pin that ends it.
+- Fading a sound out is the work of the sound engine.
+
+**The effect ID.** A number that Core gives at each Play. It is never used again in this run of the game, also when the
+prepared host is.
+
+- It is on **every** Output Signal and changed Output Property, of the effect itself or global, in the same way in all three
+  engines and the C interface.
+- The game can ask a playing effect for its ID, and **find the effect by its ID**. Once that Play is over the answer is
+  "nothing", also when the same object plays again.
+
+Today every event names the effect *object*. [code] That is not enough: it is the same after a Restart, it is empty once the
+object is gone, and then nobody can tell which sounds were its own.
+
+**The instance number.** One playing effect with many group instances is the fast way for many effects (#394). There every
+flame has the same effect ID, so each Signal also says which instance sent it: 0 is the effect itself. [proposal]
+
+- Core has such a number already: each instance gets one when it starts, counted over all groups of the effect and not used
+  again within the Play (`scopeTag`). [code] The event only has the group's ID and a number that counts within that group;
+  a global Signal has neither. [code]
+- The Output Signal has to be **in the group**. A Signal that the group hands to the graph outside is sent by the effect: 0.
+  The number of a particle's Signal is that of the instance its CPU Particle is in.
+
+**The State Signal.** One event for the whole game: `StateSignal(effect ID, instance, type, reason)`.
+
+| Type | Sent when |
 | --- | --- |
-| Signal | the name of a Signal of the effect, or a global Signal from the project's list |
-| Sound | the engine's own sound asset |
-| Sound Name | free text for a middleware; the built-in player ignores it |
-| Volume | a fixed number, the Signal's Value, or an Output Property by name |
-| Pitch | the same choice |
+| Gone | the Play is over, however it ended; the only type with a reason |
+| Hidden, Shown | the effect as a whole stops or starts to be drawn |
+| Paused, Resumed | the effect's own time stops or goes on: Pause, or Freeze by game tag [proposal] |
 
-The place is always the event's position. Attenuation, buses and random variants belong to the engine's sound asset and
-player settings, so the table has no columns for them.
-
-*Which effects it hears.* Rows with a name hear the effect on the same object, or one that is assigned. Rows with a global
-Signal hear every effect of the game. One Libera Sound in a level therefore also covers effects that game code spawns and
-that have no component of their own.
-
-*The open end.* The component builds a finished call and hands it to one function, which the project may override:
-
-`Play(sound, soundName, position, volume, pitch, event)`
-
-The built-in version plays with the engine. A middleware needs one small class with this one function. This is a
-Blueprint event in Unreal, a virtual method in Unity and an overridable method in Godot, as with clips.
-
-### 200 events in one frame
-
-LIBERA FX hands over all 200. What is heard is the receiver's setting:
-
-- **Unreal:** each is played at its place; the sound's concurrency asset decides how many are heard and which one stops.
-  Sounds out of range are skipped, and nothing plays on a dedicated server. [code: engine source]
-- **Unity:** one Audio Source has one place, so the component keeps a few. The project's voice settings and the source's
-  priority decide what is heard, but there is no maximum per sound. [code: manual]
-- **Godot:** one player node has one place, so the component keeps a few here too. `max_polyphony` counts the sounds of
-  one node only. [code: manual]
-
-Unity and Godot therefore need one more column, **Voices** (default 8): how many players the row keeps. The next sound
-takes the oldest one. This is no limit on sending: an overridden `Play` still gets all 200. Unreal has no such column,
-because its concurrency asset does this already. Question 3.
-
-## 3. A sound that goes on
-
-A flame, an engine, a beam. Proposal: **do not send start and end. Say the state with an Output Property.**
-
-A row can be set to **Loop**. It then has no Signal, and its Volume names an Output Property:
-
-- Volume above 0 while the effect plays: the sound plays. Volume, pitch and place are followed each frame.
-- Volume 0, or the effect has stopped, failed or been destroyed: the sound fades out (**Fade Out**, seconds) and ends.
-
-The component compares what should sound with what does sound, so no message can be missing. With a start and an end Signal
-the end would be missing in the cases that matter: Stop sends no Signal [code], and a destroyed effect answers nothing.
-
-| Case | What happens |
+| Reason of Gone | When |
 | --- | --- |
-| The effect loops | the sound goes on; the author's curve on the property shapes it |
-| Stop, destroy, failure | fade out; the component needs no answer from the effect |
-| Pause | the sound pauses and goes on with the effect |
-| Hidden, or outside the view | simulation and Signals go on [code], so the sound does too; the game mutes if it wants to |
-| Stopped by the effect budget | held particles send nothing [code]; a Loop row follows its property's last value |
-| Server without graphics | effects send Signals [code]; values read back from the GPU stay empty; the component plays nothing |
+| Ended | it ran out by itself; also after Finish or a Stop with a Signal |
+| Stopped | Stop, Force, Restart, another package |
+| OwnerGone | the object, the level or the scene goes away |
+| Failed | it cannot go on |
+| SwitchedOff | only for an instance: quality, distance or the budget stopped it |
 
-*Limit:* an Output Property inside a Spawnable Group shows the youngest running instance. [code] One loop per effect works;
-one loop per rocket needs the Output Properties of each instance and is a later step.
+- Type and reason are enumerations. A new type later is a new value, not a new function, so a receiver **ignores types it does
+  not know**. The page says so, and the reference does it.
+- The author's Output Signals keep their own event, which gets the effect ID and the instance number.
+- **Only one place for the whole game**, beside the one for global Signals; none on the single component. A receiver that
+  cares for one effect compares the ID. A component may be destroyed before its Gone is due, and handlers bound to it would be
+  gone too. The place for the whole game does not have this problem.
+- Where nobody listens, no event is made.
+- No type "started": the author's first Signal brings the ID, and before it the receiver has nothing to do. A sound for the
+  start is an Output Signal on On Start.
 
-`Play` handles one-shots only. A Loop row needs a second function, `Follow(row, playing, position, volume, pitch)`, that a
-middleware overrides in the same way.
+**When, and in which order.** With the next frame, never inside the game's own call, so the rule in game-api.md 2.6 needs no
+exception. It also comes while the effect or the game is paused. The object that advances all effects delivers it. Each engine
+has one, and in Core every effect leaves its effect world in one place [code], so the list should be in Core. To be tried
+first: receivers while a level goes away. [assumed] Within one frame, for one effect:
+
+1. Shown or Hidden, Resumed or Paused: what has changed;
+2. the author's Signals, the effect's own and global ones;
+3. Gone of instances;
+4. Gone of the effect. After it nothing comes with this ID, by either event.
+
+The state is compared once per frame with what was sent last. Hidden set three times gives one Signal, and hidden and shown
+again within a frame give none. An effect that starts hidden or paused says so before the author's first Signal. After a
+Restart the new ID begins as shown and running, so a state that still holds is sent again. A hidden effect that ends gives
+only Gone, and so does one that is hidden and goes in the same frame: nothing is sent about a state that nobody can use.
+
+**What counts as hidden.** One definition for all engines, which Core has already ("draw nothing, by the game or the
+budget"). [code]
+
+| | Hidden? |
+| --- | --- |
+| The game hides the effect, alone or by game tag | yes |
+| The game hides the object the effect is on (Unreal: actor or component; Godot: the node or one above it) | yes: the effect is not drawn then. Unity has no such switch for an object: disabling it stops the effect, which is Gone |
+| The budget hides **or stops** the whole effect | yes; Shown when it comes back |
+| Out of the camera's view, too far away, behind something | no |
+| Quality or distance switches single rows off | no, the effect is still there. Instances of a stopped row are Gone with SwitchedOff |
+| The game's own pause | no Paused: the game knows, and pauses its sounds by its own rules |
+
+**Group instances** have only Gone, with their number, once for each instance that had sent a Signal: it ran out, was forced
+to end (Stopped) or was switched off. An instance inside another one has its own. When the whole effect goes there is only
+the one Gone with 0, which stands for everything in it.
+
+- *Cost:* one mark, which fits into free room of the instance's record; the number in the event (8 bytes); one event for each
+  instance that sent a Signal. Instances leave a running effect in one function, forced or not. [code] Nothing is measured.
+- Unreal and Unity have an event for instances today (`OnHostEvent`, `HostEventReceived`): start, natural end and stop. Godot
+  has none. It uses the number that counts within a group and does not tell a forced end from a normal one. [code] It stays
+  as it is in this stage.
+
+`Finished(reason)` on the component is planned (game-api.md) and is not raised when the object is destroyed. Gone is the same
+news without that gap. Whether both are needed is decided in stage 2, before `Finished` is built. Clips (#370) have reasons
+too, but these tell why a section of an *animation* ended.
+
+**Where the author learns about it.** There is no node, and an author can do nothing with it. So one line in the help of the
+Output Signal card ("The game also learns by itself when the effect is gone, hidden or paused") and a part on the page *Game
+I/O* are enough.
+
+### A sound that goes on
+
+- **One per effect:** the effect sends `Burn` when it starts. The receiver plays a sound and remembers it under the effect ID.
+  Gone with this ID stops it. The author wires one Signal, and nothing can be missing.
+- **An earlier end:** the author sends a second, ordinary Signal, for example `BurnEnd`. It has the same effect ID.
+- **The game stops hard:** it tells its player to stop the sounds of this ID, or leaves it to Gone.
+- **The place while it plays:** the receiver finds the effect by its ID and follows it like any other object.
+- **One per group instance** (many flames in one playing effect): the same with one Signal at the start of the group.
+  **The Output Signal has to be inside the group.** Outside it, it is sent by the effect with the number 0, and the flames
+  cannot be told apart. The receiver remembers the sound under effect
+  ID and instance number, and Gone with both stops it.
+- **Hidden and paused:** the receiver silences or pauses the sounds of the ID until Shown or Resumed.
+
+### Left out
+
+| Left out | Why | What is missing without it |
+| --- | --- | --- |
+| An Output Signal that "lasts", with a pin for its end | decided by the user: an output only goes out. Effects and instances end with Gone, others with a second Signal | a sound for each *particle* gets no sure end when its particle dies |
+| A number for each single sound, and its position by number | effect ID and instance number tell the sender | following one particle or one instance |
+| A fade at the end | decided by the user: the sound engine does it | a possible click in the reference |
+
+### What cannot be guaranteed
+
+The receiver is gone or stopped listening (it then stops its own sounds); the program ends or crashes; a handler that fails.
+
+## 3. Libera Sound, the reference
+
+A small component (Unreal, Unity) or node (Godot) that shows whether the API is enough. It is the same in all three engines and
+uses only what a game can use too. A project with its own sound system writes its own and needs nothing of this one.
+
+- A table with two columns: **Signal** (a name of the effect, or a global Signal) and **Sound** (the engine's sound asset).
+- Rows with a name hear the effect on the same object; rows with a global Signal hear every effect.
+- A Signal plays its sound at the event's position with the engine's own player. It remembers the player under the effect ID and
+  the instance number.
+- Gone calls its public function **`StopEffect(effect ID, instance = 0)`**, which stops what is remembered: of one
+  instance, or with 0 everything of the effect. The game can call it too. When the component goes away, it stops everything it started.
+- Hidden **mutes** the sounds of the ID and Shown lets them be heard again. They go on meanwhile, as the simulation of a
+  hidden effect does. Stopping and starting again would play a hit a second time. A Signal that comes while the effect is
+  hidden starts muted, so the reference remembers which IDs are hidden or paused until they are gone.
+- Paused pauses them and Resumed lets them go on. The players of all three engines can mute and pause. [assumed]
+- It keeps at most 8 players and then takes the oldest: a constant in the code, not a setting. All Signals still arrive.
+
+It has no volume, pitch, voices, fades, loops or middleware settings. Whether a sound repeats is the engine's own setting;
+where the player and not the asset has it (Unity), the reference needs an answer when it is written. [assumed]
 
 ## 4. The live preview
 
@@ -152,20 +241,25 @@ global one for all effects. Nothing new is needed. The page shows one short exam
 **Cost to measure:** a CPU Particle with 10,000 particles and Output Properties but no Signals (should get cheaper: fewer
 messages); 200 and 2,000 Signals in one step, sending and receiving apart. No numbers exist yet.
 
-**Tests without a loudspeaker:** they compare the finished calls, not what is heard. A recording version of `Play` writes
-down sound name, position, volume and pitch, and the three engines are checked against one shared list of expected calls.
-Unreal runs with sound switched off, Unity without graphics, Godot headless. One test per engine checks that the built-in
-player asks the engine to play the right asset. How it sounds is not tested; somebody has to listen once per engine.
+**Tests without a loudspeaker:** they compare what the reference asks the engine to play and stop, not what is heard. How it
+sounds is not tested; somebody has to listen once per engine.
 
 **Tests of stage 1:** 200 particles send in one step and arrive as 200 events, each with its own position and value; more
 than 4,096 messages without a reader, and Signals still arrive; the same result from the interpreter, blocks and several
 threads; pins read without Signals keep today's value.
 
-**Sample:** sparks that send `Hit` with place and speed, and a flame with the Output Property `Burn`.
+**Tests of stage 2:** in Core and in each engine, for every way to end (runs out, Finish, Stop with and without a Signal, Force,
+Restart, failure, object destroyed, level or scene change, another package, back into a pool): exactly one Gone, after the
+last Signal, with the right ID and reason. Also: Restart in the same frame; a handler that stops or destroys the effect; the
+ID finds the effect while it plays and nothing afterwards. Hidden, Shown, Paused and Resumed: each change once, in the order of
+section 2, also while the game is paused, from the start, over a Restart, and by the budget; none for an effect that leaves
+the view, and none before the Gone of the same frame. For instances: runs out, forced, switched off, one inside another, two groups at once, and only one Gone when the whole effect goes.
 
-**Pages (EN and JA):** a part "Sound" in *Game I/O* with the table, a Loop row, a middleware class and the loudness
-example. *SDK and runtime details* still says that a full particle queue stops the effect with an error; the code drops
-and counts. [code] Stage 1 corrects it.
+**Sample:** sparks that send `Hit`, and a flame that sends `Burn` and stops with Gone.
+
+**Pages (EN and JA):** a part in *Game I/O* on the effect ID and the State Signal, with a sound of a flame as the example, then many flames in one
+effect with the rule "the Output Signal has to be inside the group" right beside it, and the
+loudness example. *SDK and runtime details* said that a full particle queue stops the effect with an error; stage 1 corrects it.
 
 **Unity:** a project can switch the engine's audio module off, so the component goes into its own assembly that is only
 compiled when the module is there.
@@ -176,22 +270,17 @@ Each one can land alone.
 
 1. **A particle's Signal carries its particle's values**, and a full queue no longer silences the graph. Core, tests, the
    corrected pages. Useful without sound: decals, damage, camera shake.
-2. **Libera Sound with one-shot rows**, one engine per landing, with the page and the sample's `Hit`.
-3. **Loop rows**, one engine per landing, with the sample's `Burn`.
+2. **The effect ID, the instance number and the State Signal** (section 2), approved. First the open test of a level that goes
+   away, then Core and the C interface, then one engine per landing, with the page. All the rest builds on it, and it is useful without sound.
+3. **Libera Sound**, the reference, with the sample. What it turns out to need goes into stage 2's API.
 4. **The editor shows sent Signals.**
-5. Later, if asked for: one loop per running instance.
 
 ## 8. Questions for the user
 
 1. **May "Pop CPU Particle Event" go, in the C interface and all three engines?** Recommended: yes, together with stage 1
    or right after it. Signals then do the same with less for the project to write, and unused public parts are to go before
    the release candidate. Until the answer it stays, separate from the graph's queue.
-2. **A sound that goes on follows an Output Property instead of a start and an end Signal?** Recommended: yes. An end can
-   get lost; a state cannot.
-3. **A column "Voices" in Unity and Godot, where the oldest sound gives way?** Recommended: yes, default 8. Without it, 200
-   hits need 200 players. It belongs to the receiver and limits no sending.
-4. **One component for both the effect's own and the global Signals, named Libera Sound?** Recommended: yes. Two would have
-   the same table.
-5. **A hidden effect keeps its sound, a paused one pauses it?** Recommended: yes. Hiding is about the picture, pausing is
-   about time.
-6. **Show sent Signals on the card in the editor?** Recommended: yes, as its own stage after the sound works.
+2. **Show sent Signals on the card in the editor?** Recommended: yes, as its own stage after the reference.
+3. **Is it enough that a long sound of a single particle has no sure end?** Recommended: yes. Short sounds such as hits need
+   none, and a sound of an effect or a group instance has one.
+4. **Paused and Resumed as types of the State Signal too?** Recommended: yes, in the same way as Hidden and Shown.
