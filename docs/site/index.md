@@ -195,6 +195,15 @@ Make a flame without a painted texture, and see step by step what Displace does.
 </div>
 <div class="doc-card" markdown="1">
 
+[Make a fire breath and a lightning strike](breath-and-lightning.md)
+{: .doc-card-title}
+
+Many different flames from one baked picture, and one sprite that becomes a bolt of lightning.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [MCP Client Guide](mcp-guide.md)
 {: .doc-card-title}
 

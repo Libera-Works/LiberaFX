@@ -195,6 +195,15 @@ Constraint Solver でつながった点を保ちます。固定したり、伸�
 </div>
 <div class="doc-card" markdown="1">
 
+[炎のブレスと落雷を作る](breath-and-lightning.md)
+{: .doc-card-title}
+
+1 枚の絵からたくさんの違う炎を、1 枚のスプライトから稲妻を作ります。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [MCP クライアントを接続](mcp-guide.md)
 {: .doc-card-title}
 

@@ -6195,6 +6195,36 @@
       }
     },
     {
+      "id": "breath-lightning-samples",
+      "title": "Fire Breath and Lightning Samples",
+      "group": "authoring",
+      "summary": "A stream of fire that burns until Finish, and a lightning strike in two looks (#357): the bolt in one piece and on its place, checked in pixels and in pictures.",
+      "paths": [
+        "Editor/Services/Samples/ParticleSamples.Breath.cs",
+        "Editor/Services/Samples/ParticleSamples.Lightning.cs",
+        "Editor/Services/Samples/ParticleSamples.LightningPainted.cs",
+        "Editor/Services/Samples/ParticleSamples.LightningStrips.cs",
+        "Editor/Assets/Samples/FireBreath.lfxproj",
+        "Editor/Assets/Samples/LightningStrike.lfxproj",
+        "Editor/Assets/Samples/LightningStrikeToon.lfxproj",
+        "Editor/Assets/Samples/LightningStrikeInk.lfxproj",
+        "Tests/BreathLightningSampleTests.cs",
+        "Plugins/Godot/Tests/breath_lightning_smoke.gd",
+        "docs/site/breath-and-lightning.md",
+        "docs/site/ja/breath-and-lightning.md",
+        "docs/site/images/breath-and-lightning-*"
+      ],
+      "dependsOn": ["flame-samples", "procedural-resources", "cpu-particles", "live-preview"],
+      "tests": {
+        "dotnet": ["--breath-lightning-samples", "--particle-samples"],
+        "godot": ["breath_lightning_smoke"]
+      },
+      "smoke": {
+        "dotnet": ["--breath-lightning-samples"],
+        "godot": ["breath_lightning_smoke"]
+      }
+    },
+    {
       "id": "flame-samples",
       "title": "Flame Samples",
       "group": "authoring",

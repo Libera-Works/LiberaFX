@@ -121,6 +121,11 @@
           "path": "flame-picture.html",
           "en": "Draw a flame with nodes",
           "ja": "ノードで炎を描く"
+        },
+        {
+          "path": "breath-and-lightning.html",
+          "en": "Make a fire breath and a lightning strike",
+          "ja": "炎のブレスと落雷を作る"
         }
       ]
     },

@@ -317,7 +317,7 @@ public static partial class ParticleSamples
 
     private static Guid FireMaterial(Builder graph, string name, ProceduralRecipe recipe) => graph.AddProcedural("ProceduralMaterial", name, recipe);
 
-    private static Guid FireSystem(Builder graph, string name, int capacity, GraphSnapshot emission, FireStage spawn, FireStage update, Guid material, double stretch = 0)
+    private static Guid FireSystem(Builder graph, string name, int capacity, GraphSnapshot emission, FireStage spawn, FireStage update, Guid material, double stretch = 0, GraphSnapshot? drawn = null)
     {
         var particle = new Builder();
         particle.AddChild("ParticleEmission", "Emission", emission);
@@ -325,7 +325,7 @@ public static partial class ParticleSamples
         particle.AddChild("CpuParticleUpdate", "Update", update.G.Graph);
         var slot = particle.Add("CpuParticleInputMaterial", "Material");
         var sprite = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleSpriteDraw");
-        var render = stretch > 0 ? WithStretch(RenderGraphPresets.Apply(sprite.Kind, null, RenderGraphPresets.StretchBySpeed), stretch) : RenderGraphSchema.CreateDefault(sprite.Kind);
+        var render = stretch > 0 ? WithStretch(RenderGraphPresets.Apply(sprite.Kind, null, RenderGraphPresets.StretchBySpeed), stretch) : drawn ?? RenderGraphSchema.CreateDefault(sprite.Kind);
         particle.Wire(slot, particle.AddChild("CpuParticleSpriteDraw", "CPU Sprite Renderer", render), "material", "value");
         var node = graph.AddChild("CpuParticle", name, particle.Graph, ("capacity", "int", capacity));
         graph.Wire(material, node, CpuParticleSchema.PortId(slot), "value");

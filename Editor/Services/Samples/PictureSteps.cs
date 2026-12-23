@@ -79,6 +79,14 @@ internal sealed class PictureSteps(byte look)
     public uint Again(string name, uint input) => Add(ProceduralResourceSchema.CurveKind, name, [input], mode: "repeat",
         curve: new() { Keys = [new(0, 0, Interpolation: 1), new(1, 1, Interpolation: 1)] });
 
+    /// <summary>A value that the particle's Update gives to the material by this name (Set Material Param).</summary>
+    public uint ParticleValue(string name)
+    {
+        var value = Add(38, name, []);
+        operations[^1] = operations[^1] with { ParameterName = name };
+        return value;
+    }
+
     /// <summary>A texture that a material reads at a place of its own.</summary>
     public uint Texture(string name, uint uv, int slot = 0) => Add(30, name, [uv], [slot]);
 

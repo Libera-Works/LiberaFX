@@ -289,6 +289,12 @@ internal static class Program
             LiberaFx.Tests.PictureTextureTests.Run();
             return;
         }
+        if (args is ["--breath-lightning-samples"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.BreathLightningSampleTests.Run();
+            return;
+        }
         if (args is ["--flame-samples"])
         {
             InitializeIsolatedUi();

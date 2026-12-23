@@ -789,6 +789,15 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   simpler one the small flames. Change the Color Ramp first: the shape stays.
   `DarkFlame` has its small flames in two layers with the same settings (behind and
   in front of the large flame): change both in the same way.
+- A stream of fire (#357): start from `FireBreath`. It points along +Z and burns
+  until the game calls Finish. The flames share one baked noise; each particle
+  reads its own part and its age eats it (`Eaten by age`), so nothing fades.
+- A lightning strike (#357): start from `LightningStrike` (realistic),
+  `LightningStrikeToon` (painted, violet with a soft light) or `LightningStrikeInk`
+  (the same painted strike, light blue with a dark line). A painted one keeps one of
+  four drawn shapes (`Bolt lines`, a Distance to Lines) and blinks in it: `Time sheet`
+  says which drawing is on in each 24th of a second (0 dark, 5 and later vanishing).
+  Offer its input `Steady Light` to players who cannot take flashes.
 - To emit from a model or a scan in a file (#115): add a **Point File** node
   (`PointSetFile`) to the Attribute Graph, wire it to a Point Set Output and
   call `libera_point_file` (nodeId, file, up, front, metresPerUnit). OBJ and PLY

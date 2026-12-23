@@ -172,9 +172,9 @@ internal static class PixelProgramOptimiserTests
 
     private static float[] Draw(Sample sample, string name, PixelProgram program)
     {
-        // A material: a texture's program is allowed in one, except for its registers.
+        // A material: a texture's program is allowed in one, except for its registers and for Distance to Lines.
         var bytes = program.Encode("ProceduralMaterial", new ProceduralRecipe());
-        if (program.Registers > PixelProgram.MaximumRegisters) bytes = program.Encode("ProceduralTexture", new ProceduralRecipe());
+        if (program.Registers > PixelProgram.MaximumRegisters || program.Steps.Any(step => step.Kind == PixelStepKind.Lines)) bytes = program.Encode("ProceduralTexture", new ProceduralRecipe());
         BitConverter.TryWriteBytes(bytes.AsSpan(44), Math.Min(program.Registers, PixelProgram.BakeRegisters));
         var rows = Marshal.AllocHGlobal(bytes.Length);
         try

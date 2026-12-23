@@ -96,6 +96,7 @@ The engine draws the picture anew in each frame, at 512 × 512 pixels, once for 
 
 ## Next steps
 
+- [Make a fire breath and a lightning strike](breath-and-lightning.md), for flames that fly and tear.
 - [All steps for pictures, and the limits](procedural-resources.md#shape-a-picture).
 - [Soften where particles meet the scene](procedural-resources.md#soft-particles), as *Flame material* does.
 - [Write the particles around it](cpu-particles.md).
