@@ -97,7 +97,7 @@ public static class GpuCompiler
         var lowered = Lower(snapshot);
         var loweredDiagnostics = Validate(lowered, limits);
         if (loweredDiagnostics.Count != 0) throw new GpuValidationException(loweredDiagnostics);
-        return new CompiledGpuProgram(lowered, canonicalJson, GpuStoredAttributes.Unwritten(snapshot, lowered.Attributes));
+        return new CompiledGpuProgram(GpuUnreadValues.Remove(lowered), canonicalJson, GpuStoredAttributes.Unwritten(snapshot, lowered.Attributes));
     }
     public static CompiledGpuProgram Compile(string json, GpuLimits? limits = null) => Compile(Parse(json, limits), limits);
 

@@ -162,6 +162,6 @@ public static class GpuRenderKernel
         if (errors.Count == 0 && GpuCompiler.Topological(kernel.Nodes.ToDictionary(n => n.Id, StringComparer.Ordinal)).Count != kernel.Nodes.Count)
             Add("The GPU Render Graph contains a cycle.");
         if (errors.Count != 0) throw new GpuValidationException(errors);
-        return new CompiledRegisterKernel(kernel, [], attributes);
+        return new CompiledRegisterKernel(GpuUnreadValues.Remove(kernel), [], attributes);
     }
 }

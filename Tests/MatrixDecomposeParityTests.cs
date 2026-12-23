@@ -68,12 +68,12 @@ internal static class MatrixDecomposeParityTests
                         compared++;
                     }
                     finally { destroy(graph); }
-                    // The GPU Render Graph takes the same nodes and runs them as opcode 66: one per output used, plus Position,
-                    // which keeps the node's id.
+                    // The GPU Render Graph takes the same nodes and runs them as opcode 66, one per output that something
+                    // reads (#395): the scale and the quaternion.
                     var gpu = GpuRenderGraph.Compile(Renderer("GpuParticleModelRenderer", row0, row1, row2, output), new GpuEditorState());
                     var bytes = Convert.FromBase64String(gpu.Base64);
                     var decomposes = LiberaFx.Converter.Gpu.GpuPacketReader.Instructions(bytes).Count(instruction => (uint)instruction.Opcode == 66u);
-                    Require(decomposes == (output == "position" ? 2 : 3), $"The GPU Render Graph runs Decompose Transform as opcode 66 ({decomposes}).");
+                    Require(decomposes == 2, $"The GPU Render Graph runs Decompose Transform as opcode 66 ({decomposes}).");
                 }
             }
             Require(compared == 20, "Every reference matrix and output was compared.");
