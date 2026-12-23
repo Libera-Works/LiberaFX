@@ -88,6 +88,7 @@
   - **One function, State Signal, that gets the type** (user, 2026-12-23, #352, not built yet): gone (with a reason), hidden, shown, paused, resumed. The system always sends it, wired or not, like the "then" of a spawn; there is no node. A hidden effect's sound is to be silent too. New types are new enum values, and receivers ignore those they do not know.
   - **"Pop CPU Particle Event" goes** (user, 2026-12-23, #352, #402), in the C interface and all three engines, with its queue and without a shim. *Why:* a particle's Signal carries its own values now and does all of it.
   - **The long sound of a single particle has no sure end in v1** (user, 2026-12-23, #352). The guide says to use a group instance when the end matters.
+  - **Nothing flashes in the normal preview** (user, 2026-12-23, #352, not built yet): an Output Signal card shows what it sent only in a debug mode, off by default. *Why:* flashing all the time is annoying. Our proposal for the switch is the Debug panel, beside the one for Debug Text, not the execution debugger itself.
   - **An Output Signal only goes out** (user, 2026-12-23, #352): no "lasts" switch with an End pin. *Why:* otherwise separating inputs and outputs has no sense.
   - **Fades against clicks are the sound engine's job** (user, 2026-12-23, #352).
   - **No engine-specific features wanted** (user, 2026-12-23, said about another feature): ID, State Signal and reference are therefore planned alike in all three engines.

@@ -236,8 +236,26 @@ where the player and not the asset has it (Unity), the reference needs an answer
 No sound plays there. The author should still see that a Signal was sent, because it is otherwise hard to tell "not sent"
 from "nobody plays it". Today the editor shows no sent Output Signals. [code: a search found no use]
 
-Proposal: the Output Signal card flashes and shows how many it sent since the last restart. This helps every use of
-Signals, not only sound. The numbers must come from the engine that shows the preview, so it is a stage of its own.
+The user's view (2026-12-23): a card that flashes all the time during the preview would be annoying; in a debug mode it is
+useful. So the proposal is: **off by default, and nothing flashes in the normal preview.** Only while debugging is switched on
+does the Output Signal card flash and show how many it sent since the last restart. This helps every use of Signals, not only
+sound. The numbers must come from the engine that shows the preview, so it is a stage of its own, after the State Signal.
+
+**Where the switch goes.** The Debug panel (*Window → Debug*) is the right place, but the execution debugger in it
+(`ExecutionDebugPaneViewModel`) is not the right switch. [code]
+
+- The debugger is not connected to the preview. It opens a local pipe with an invitation that somebody enters in a running
+  game, and it works on Windows only.
+- It follows one scope, the root or one instance, and the editor reads only the latest visited node. Signals between two
+  reads would be missed, so it cannot count.
+- It ends as soon as the graph is edited or another document is opened. The preview goes on in both cases.
+- The same panel already has a switch of the kind we need: the one for Debug Text and Debug Model
+  (`MainViewModel.IncludePreviewDebugDraw`). It is off at every start, is not saved in the project, and is sent to the engine
+  with the preview.
+
+Proposal: a second switch beside that one, "Show sent Signals", with the same rules. While it is off the engine counts and
+sends nothing for it. While it is on, the counts come back the way the preview's statistics do (`PreviewTelemetryStore`), one
+number per Output Signal card. [proposal]
 
 ## 5. The other direction
 
@@ -281,11 +299,10 @@ Each one can land alone.
 2. **The effect ID, the instance number and the State Signal** (section 2), approved. First the open test of a level that goes
    away, then Core and the C interface, then one engine per landing, with the page. All the rest builds on it, and it is useful without sound.
 3. **Libera Sound**, the reference, with the sample. What it turns out to need goes into stage 2's API.
-4. **The editor shows sent Signals.**
+4. **The editor shows sent Signals**, only while its debug switch is on (section 4).
 
 ## 8. Questions for the user
 
 Decided by the user on 2026-12-23: "Pop CPU Particle Event" goes; Paused and Resumed are types of the State Signal; the long
-sound of a single particle has no sure end in the first version. Still open:
-
-1. **Show sent Signals on the card in the editor** (section 4)? Not built until the user has decided.
+sound of a single particle has no sure end in the first version; sent Signals are shown in the editor only in a debug mode, off
+by default (section 4). No question is open.
