@@ -138,7 +138,13 @@ ULiberaEffectComponent* ULiberaClipSubsystem::Spawn(USkeletalMeshComponent* Mesh
         actor->FinishSpawning(place);
     }
     Spawned.Add(effect);
-    effect->Play();
+    if (effect->Play() != ELiberaRuntimeResult::Ok)
+    {
+        // Nobody else sees it: the effect is removed again in this frame.
+        auto told = false;
+        ToldStarts.Add({FName(*GetPathNameSafe(Animation)), FName(*Package->GetPathName())}, &told);
+        if (!told) UE_LOG(LogLiberaClips, Warning, TEXT("LIBERA FX: the effect %s on %s does not start: %s"), *Package->GetName(), *GetNameSafe(Animation), *effect->LastError);
+    }
     return effect;
 }
 

@@ -30,7 +30,7 @@ struct FStage
     FAutomationTestBase& Test;
     ULiberaSpawnableAsset* Package = nullptr;
     UWorld* World = nullptr;
-    AActor* Actor = nullptr;
+    TWeakObjectPtr<AActor> Actor; // the garbage may be collected between two steps
     ULiberaEffectComponent* Effect = nullptr;
     ULiberaSequencerTestSection* Section = nullptr;
     ALevelSequenceActor* Stage = nullptr;
@@ -61,7 +61,7 @@ struct FStage
     {
         Row = name;
         Actor = World->SpawnActor<AActor>();
-        Effect = NewObject<ULiberaEffectComponent>(Actor);
+        Effect = NewObject<ULiberaEffectComponent>(Actor.Get());
         Effect->bAutoPlay = false;
         Effect->Package = Package;
         Actor->SetRootComponent(Effect);
@@ -82,7 +82,7 @@ struct FStage
         FMovieSceneSequencePlaybackSettings settings;
         settings.LoopCount.Value = loops;
         Player = ULevelSequencePlayer::CreateLevelSequencePlayer(World, sequence, settings, Stage);
-        Stage->SetBinding(FMovieSceneObjectBindingID(UE::MovieScene::FRelativeObjectBindingID(binding)), {Actor});
+        Stage->SetBinding(FMovieSceneObjectBindingID(UE::MovieScene::FRelativeObjectBindingID(binding)), {Actor.Get()});
     }
 
     void Step(int32 count = 1)
@@ -130,7 +130,7 @@ struct FStage
     {
         Player->Stop();
         Stage->Destroy();
-        if (IsValid(Actor)) Actor->Destroy();
+        if (Actor.IsValid()) Actor->Destroy();
         Step();
     }
 };

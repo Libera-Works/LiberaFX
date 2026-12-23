@@ -41,7 +41,7 @@ struct FStage
     USkeletalMesh* Mesh = nullptr;
     ULiberaSpawnableAsset* Package = nullptr;
     UAnimSequence* Sequence = nullptr;
-    AActor* Actor = nullptr;
+    TWeakObjectPtr<AActor> Actor; // the garbage may be collected between two steps
     USkeletalMeshComponent* Body = nullptr;
     ULevel* Level = nullptr; // where the actor is, when not in the world itself
     FString Row;
@@ -134,10 +134,10 @@ struct FStage
         FActorSpawnParameters parameters;
         parameters.OverrideLevel = Level;
         Actor = World->SpawnActor<AActor>(parameters);
-        auto* root = NewObject<USceneComponent>(Actor);
+        auto* root = NewObject<USceneComponent>(Actor.Get());
         Actor->SetRootComponent(root);
         root->RegisterComponent();
-        Body = NewObject<USkeletalMeshComponent>(Actor);
+        Body = NewObject<USkeletalMeshComponent>(Actor.Get());
         Body->SetSkeletalMesh(Mesh);
         Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
         Body->SetupAttachment(root);
@@ -198,7 +198,7 @@ struct FStage
     void Clear()
     {
         Check(StepUntil([&] { return Effects() == 0; }, 400), FString::Printf(TEXT("%d effects are left"), Effects()));
-        if (IsValid(Actor)) Actor->Destroy();
+        if (Actor.IsValid()) Actor->Destroy();
         Actor = nullptr;
         Body = nullptr;
         Step();

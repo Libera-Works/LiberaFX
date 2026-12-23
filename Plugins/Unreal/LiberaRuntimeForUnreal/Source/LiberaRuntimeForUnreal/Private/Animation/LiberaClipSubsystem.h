@@ -110,4 +110,5 @@ private:
     TArray<FPlay> Plays;
     TArray<TWeakObjectPtr<ULiberaEffectComponent>> Spawned;
     TSet<TPair<FName, FName>> ToldSockets;
+    TSet<TPair<FName, FName>> ToldStarts;
 };

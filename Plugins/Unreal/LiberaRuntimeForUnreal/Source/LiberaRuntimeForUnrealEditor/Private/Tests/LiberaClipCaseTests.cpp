@@ -259,7 +259,7 @@ static void cutRows(FStage& scene, bool branching)
         }, 120);
         scene.Check(log.Begins == 1 && log.Ends.Num() == 0 && !scene.Player()->Montage_IsActive(montage), TEXT("the montage fades out: ") + scene.Told());
         if (replaced) scene.Player()->Montage_Play(scene.MakeMontage());
-        else scene.Player()->Montage_Stop(0, montage);
+        else scene.Player()->StopAllMontages(0); // Montage_Stop leaves out a montage that fades already
         scene.StepUntil(ended, 60);
         scene.Expect(EReason::BlendingOut, 0.7f, replaced);
         scene.Clear();
