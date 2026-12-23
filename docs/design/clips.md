@@ -249,4 +249,8 @@ first; beyond that the four share no file and can run side by side.
 | Godot | `Plugins/Godot/src/Player/`, `Plugins/Godot/Tests/clip_smoke.gd` |
 
 No format or C ABI change. Documents: one page "Effects in animations and cutscenes" (EN and JA), with the example of §2.
-Samples (#287): a sword trail on a Timed notify and dust on a footstep notify.
+Samples (#287): a sword trail on a Timed notify and dust on a footstep notify, with content of the engine only. The editor
+module makes the scene (`Private/Samples/LiberaClipSample.cpp`), `Tools/Write-UnrealClipSample.py` saves it with the oldest
+supported Unreal into the plugin's `Content/Samples/Animations`, and `Libera.Runtime.ClipSample` and `ClipSampleShipped` play
+it, the first as made now and the second as shipped. Run the script again after a change of the scene, of the two sample
+effects or of the package format.

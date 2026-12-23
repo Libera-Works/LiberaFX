@@ -141,6 +141,18 @@ public sealed class CancelledClip : LiberaFxEffectClip
 
 専用サーバーでも通知は再生されます。サーバーで出したくないときは、通知の **Trigger on Dedicated Server** をオフにします。
 
+### サンプルを試す {#unreal-sample}
+
+プラグインには、2 つの通知を見られるレベルが入っています。剣を振る範囲に置いた軌跡と、歩く 1 歩ごとの砂ぼこりです。
+
+1. **コンテンツブラウザ**の **Settings** で、**Show Plugin Content** と **Show Engine Content** をオンにします。
+2. **Plugins > Libera Runtime for Unreal Content > Samples > Animations** の `L_EffectsInAnimations` を開き、**Play** を押します。
+3. 同じフォルダーのモンタージュ `AM_Swing` か `AM_Walk` を開きます。通知は **Effects** トラックにあります。クリックすると設定が見られます。
+
+キャラクターと歩くアニメーションはエンジンに付属のものです。2 つのエフェクトは LIBERA FX エディターのサンプル `SwordTrail` と `FootstepDust` でもあります。作り方はエディターで開いて見てください。
+
+軌跡は振る面に沿って平らに描かれます。**Ribbon Facing** が **Fixed axis** の (0, 1, 0) になっているためです。逆向きに振るときは (0, -1, 0) にしてください。そのままだと、明るい縁が剣先ではなく手の側に出ます。
+
 ### 終わり方を自分で決める
 
 **Libera Effect (Timed)** のブループリントを作り、**On Effect Ending** を上書きします。エフェクトと、終わりの情報が渡されます。**Reason**（理由）、**Progress**（進み具合）、**Animation**、**Montage**、同じグループの別のモンタージュが今再生中か（**Replaced**、**Replaced By**）です。たとえば **Reason** が *Interrupted* のとき、エフェクトに **Send Signal** で `Cancelled` を送って true を返し、それ以外では false を返します。

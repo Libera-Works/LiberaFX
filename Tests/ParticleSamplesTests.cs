@@ -212,6 +212,17 @@ internal static class ParticleSamplesTests
                 throw new InvalidOperationException(name + ": pasting a template must be one undo step.");
         }
         ReferenceEffects();
+        SwordTrailAtThirtyFrames();
+    }
+
+    // #287: in a game with 30 frames a second the blade's emitter stands at one place in each frame. Two particles there would fold the ribbon.
+    private static void SwordTrailAtThirtyFrames()
+    {
+        var library = LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath();
+        var report = LiberaFx.Services.Preview.EffectStatisticsMeasurement.Measure(ParticleSamples.Create(ParticleSamples.SwordTrailName), library, 1, 30);
+        var blade = report.Systems.Single(system => system.Name.Contains("Blade", StringComparison.Ordinal));
+        if (blade.PeakParticles is < 6 or > 9) // 0.24 s of life
+            throw new InvalidOperationException($"SwordTrail: one particle in each frame, but {blade.PeakParticles} live at 30 frames a second.");
     }
 
     // Every Fluid 3D of the graph with this exposure compensation (docs/design/fluid-3d.md §5.3).

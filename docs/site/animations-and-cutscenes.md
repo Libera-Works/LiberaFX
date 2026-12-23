@@ -141,6 +141,18 @@ Each play gets a component of its own, which is removed when the effect is over.
 
 On a dedicated server the notify plays too. To leave it out there, turn off **Trigger on Dedicated Server** of the notify.
 
+### Try the sample {#unreal-sample}
+
+The plugin comes with a level that shows both notifies: a sword trail on a range of a swing, and dust at each step of a walk.
+
+1. In the **Content Browser**, open **Settings** and turn on **Show Plugin Content** and **Show Engine Content**.
+2. Open `L_EffectsInAnimations` in **Plugins > Libera Runtime for Unreal Content > Samples > Animations**, and press **Play**.
+3. Open the montage `AM_Swing` or `AM_Walk` in the same folder. The notifies are in the track **Effects**. Click one to see its settings.
+
+The character and its walk belong to the engine. The two effects are also samples of the LIBERA FX editor, `SwordTrail` and `FootstepDust`. Open them there to see how they are made.
+
+The trail lies flat in the plane of the swing: **Ribbon Facing** has the **Fixed axis** (0, 1, 0). For a swing in the other direction use (0, -1, 0). Otherwise the bright edge runs along the hand and not along the tip.
+
 ### Your own end
 
 Make a Blueprint of **Libera Effect (Timed)** and override **On Effect Ending**. It gets the effect and the end: **Reason**, **Progress**, **Animation**, **Montage**, and whether another montage of the same group plays now (**Replaced**, **Replaced By**). For example, when **Reason** is *Interrupted*, call **Send Signal** with `Cancelled` on the effect and return true; in all other cases return false.
