@@ -13,7 +13,7 @@
 
 namespace liberafx::godot_adapter::ribbon_material {
 // The pixel program of a ribbon shader, to stand before its vertex() and fragment(): LIBERA_RIBBON_PROGRAM and
-//   vec4 LiberaRibbonProgram(vec2 uv, vec4 color, float row, float place, vec4 view, vec4 lod_fade)
+//   vec4 LiberaRibbonProgram(vec2 uv, vec4 color, float row, float place, vec4 view, vec4 lod_fade, vec3 normal, vec3 toward)
 // the material's colour times the strip's. values: the ribbon has rows; without them every particle value is 0.
 auto programSource(bool lodFade, bool values) -> godot::String;
 // The shader of a CPU or Direct ribbon (RibbonRenderer's mesh: colour in CUSTOM0, row and place in UV2).

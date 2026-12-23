@@ -15,7 +15,9 @@
 // The CPU runs textures too, so it has the registers of a bake.
 #define LIBERA_PIXEL_FORM liberafx::pixel_shader
 #define LIBERA_PIXEL_ARRAY 128
+#define LIBERA_PIXEL_BAKE 1
 #include "LbPixelShaderForm.inl"
+#undef LIBERA_PIXEL_BAKE
 
 namespace liberafx::procedural_pixel_detail
 {
@@ -66,6 +68,7 @@ constexpr Rule kLbRules[] = {
     {number(Op::Tiles), kLbABC, 0, 4, false, false}, {number(Op::Shape), kLbABC, 0, 1, false, false},
     {number(Op::Edge), kLbABC, 0, 6, false, false}, {number(Op::PolarUv), kLbABC, 0, 2, false, false},
     {number(Op::ExposureCompensation), kLbAB, 0, 0, false, true},
+    {number(Op::Lines), kLbA, 0, 1, true, false}, {number(Op::Fresnel), kLbB, 0, 1, false, true},
 };
 
 auto whole(float value, float low, float high) -> bool { return value >= low && value <= high && value == std::floor(value); }
@@ -172,6 +175,26 @@ auto tableForm(const Program& program, const Step& step, Visit visit) -> bool
         visit(t, 3);
         return true;
     }
+    case Op::Lines:
+    {
+        if (!whole(first[0], 1, procedural::kPixelMaximumLineCells) || !(first[1] > 0) || first[1] > 2 ||
+            !whole(first[2], 1, procedural::kPixelMaximumLinePieces) || !whole(first[3], 0, procedural::kPixelMaximumRows * 4)) return false;
+        const auto cells = static_cast<std::uint32_t>(first[0]), pieces = static_cast<std::uint32_t>(first[2]), entries = static_cast<std::uint32_t>(first[3]);
+        const auto cellRows = (cells * cells + 1) / 2, entryRows = (entries + 3) / 4, all = 1 + cellRows + entryRows + pieces * 3;
+        if (!program.has(t, all)) return false;
+        const auto* cell = first + 4;
+        for (auto n = 0u; n < cells * cells; ++n)
+            if (!whole(cell[n * 2], 0, first[3]) || !whole(cell[n * 2 + 1], 0, first[3] - cell[n * 2])) return false;
+        const auto* entry = cell + std::size_t{cellRows} * 4;
+        for (auto n = 0u; n < entries; ++n)
+            if (!whole(entry[n], 0, first[2] * 2 - 1)) return false;
+        const auto* piece = entry + std::size_t{entryRows} * 4;
+        for (auto n = 0u; n < pieces; ++n, piece += 12)
+            if (!within(piece[8], 0, 1000) || !within(piece[9], 0, 1000) || !whole(piece[10], 0, 3) || !whole(piece[11], 0, 3) ||
+                (step.variant == 1 && (piece[4] < 0 || piece[5] < 0))) return false;
+        visit(t, all);
+        return true;
+    }
     default: return true; // Normal From Heights: values only
     }
 }
@@ -194,6 +217,7 @@ auto valuesAreRight(const Program& program, const Step& step) -> bool
     case Op::SpriteFlipbook: return b && whole(b[0], 0, LIBERA_PIXEL_MAX_TEXTURES - 1);
     case Op::Swizzle: return b && whole(b[0], 0, 3) && whole(b[1], 0, 3) && whole(b[2], 0, 3) && whole(b[3], 0, 3);
     case Op::DepthFade: return b && b[0] > 0 && b[0] <= 100;
+    case Op::Fresnel: return !b || within(b[0], 0.01f, 100);
     case Op::CameraFade: return b && within(b[0], 0, 10000) && b[1] > 0 && b[1] <= 10000;
     default: return step.operation < 2000 || !c || (whole(c[0], 0, 65535) && seed(c + 2));
     }
@@ -223,7 +247,8 @@ auto check(const Program& program) -> LiberaResult
         if (!readStep(program.step(index), step)) return LIBERA_INVALID_ARGUMENT;
         const auto* rule = findRule(step.operation);
         if (!rule || step.destination >= header.registerCount || step.variant > rule->variants || (!rule->table && step.table != 0) ||
-            (rule->material && header.kind != LIBERA_PROCEDURAL_KIND_MATERIAL)) return LIBERA_INVALID_ARGUMENT;
+            (rule->material && header.kind != LIBERA_PROCEDURAL_KIND_MATERIAL) ||
+            (step.operation == number(Op::Lines) && header.kind != LIBERA_PROCEDURAL_KIND_TEXTURE)) return LIBERA_INVALID_ARGUMENT;
         for (auto n = 0; n < 4; ++n)
         {
             const auto bit = 1 << n;
@@ -254,6 +279,20 @@ auto anyStep(const Program& program, Visit visit) -> bool
 // docs/design/procedural-textures-2.md section 3; a wired number of octaves counts as the largest.
 auto stepWork(const Program& program, const Step& step) -> std::uint64_t
 {
+    if (step.operation == number(Op::Lines))
+    {
+        // A piece is about a plain step. A band is as wide as the picture, so the fullest line of cells counts.
+        const auto* first = program.constant(step.table);
+        const auto cells = static_cast<std::uint32_t>(first[0]);
+        auto most = 0.0f;
+        for (auto y = 0u; y < cells; ++y)
+        {
+            auto pieces = 0.0f;
+            for (auto x = 0u; x < cells; ++x) pieces += first[4 + (y * cells + x) * 2 + 1];
+            most = std::max(most, pieces);
+        }
+        return 1 + static_cast<std::uint64_t>(most / static_cast<float>(cells));
+    }
     if (step.operation != number(Op::Noise) && step.operation != number(Op::Curl)) return 1;
     const auto shape = step.inputs[2];
     constexpr auto most = 16.0f;
@@ -399,15 +438,22 @@ extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedu
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, double time, uint32_t firstLine,
     uint32_t lineCount, LiberaProceduralPixelSampleTexture sampler, void* user, float* rgba)
 {
+    return libera_procedural_pixel_draw_sized_lines(program, rows, rowCount, time, program ? program->resolution : 0, firstLine, lineCount, sampler, user,
+        nullptr, rgba);
+}
+
+extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_draw_sized_lines(
+    const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, double time, uint32_t size, uint32_t firstLine,
+    uint32_t lineCount, LiberaProceduralPixelSampleTexture sampler, void* user, const LiberaParticleMaterialValues* particle, float* rgba)
+{
     const auto validation = libera_procedural_pixel_validate(program, rows, rowCount, nullptr);
     if (validation != LIBERA_OK) return validation;
-    const auto size = program->resolution;
     if (!rgba || firstLine > size || lineCount > size - firstLine || !std::isfinite(time) || std::abs(time) > 1e9) return LIBERA_INVALID_ARGUMENT;
     for (auto y = firstLine; y < firstLine + lineCount; ++y)
         for (auto x = 0u; x < size; ++x, rgba += 4)
         {
             const auto result = liberafx::procedural_pixel_detail::interpret(*program, rows, rowCount, (static_cast<float>(x) + .5f) / static_cast<float>(size),
-                (static_cast<float>(y) + .5f) / static_cast<float>(size), static_cast<float>(time), sampler, user, nullptr, nullptr, 0, rgba);
+                (static_cast<float>(y) + .5f) / static_cast<float>(size), static_cast<float>(time), sampler, user, particle, nullptr, 0, rgba);
             if (result != LIBERA_OK) return result;
         }
     return LIBERA_OK;

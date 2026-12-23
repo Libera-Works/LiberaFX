@@ -233,7 +233,7 @@ void fragment() {
     ParticleMaterialValues p = ParticleMaterialValues(particle_value(index, 0), LiberaColor(),
         particle_value(index, 2), particle_value(index, 3), particle_value(index, 4), particle_value(index, 5),
         float(index % max(particle_source_count, 1)), libera_rect_current, libera_rect_next, libera_times,
-        LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX), libera_lod_fade);
+        LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX), libera_lod_fade, LIBERA_SURFACE_ANGLE);
     if (pixel_time < 0.0) p.view.z = particle_value(index, 1).x;
     vec4 value = EvaluatePixel(UV, p) * LiberaColor();
     LIBERA_SURFACE(value.rgb * pixel_emission, clamp(value.a, 0.0, 1.0))
@@ -310,7 +310,7 @@ void vertex() {
 }
 void fragment() {
     ParticleMaterialValues particle = ParticleMaterialValues(libera_time.yxzw, libera_color, libera_custom0, libera_custom1, libera_custom2, vec4(0), 0.0,
-        vec4(0), vec4(0), vec4(0), LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX), libera_lod_fade);
+        vec4(0), vec4(0), vec4(0), LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX), libera_lod_fade, LIBERA_SURFACE_ANGLE);
     vec4 value = (pixel_count > 0 ? EvaluatePixel(UV, particle) * vec4(vec3(pixel_emission), 1.0) : vec4(1.0)) * libera_color;
     LIBERA_SURFACE(value.rgb, clamp(value.a, 0.0, 1.0))
 }

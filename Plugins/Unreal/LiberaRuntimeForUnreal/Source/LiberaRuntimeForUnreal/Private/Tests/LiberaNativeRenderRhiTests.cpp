@@ -1024,7 +1024,8 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
     // The camera comes near: the cube fills a tenth of the picture instead of a fiftieth.
     const auto near = FVector(160, -200, 140);
     capture.Actor->SetActorLocationAndRotation(near, (-near).Rotation());
-    for (const auto* name : {TEXT("TileCellsHexagons"), TEXT("TileCellsBricks"), TEXT("TileCellsTriangles"), TEXT("TileCellsRhombuses"), TEXT("TileCellsSphere"), TEXT("PictureMathsNumbers")})
+    // LineDistances (#405): the same for the distances to lines, in a baked texture (Tests/LineDistanceFixture.cs).
+    for (const auto* name : {TEXT("LineDistances"), TEXT("TileCellsHexagons"), TEXT("TileCellsBricks"), TEXT("TileCellsTriangles"), TEXT("TileCellsRhombuses"), TEXT("TileCellsSphere"), TEXT("PictureMathsNumbers")})
     {
         const auto label = FString(name);
         auto bytes = TArray<uint8>{};
@@ -1059,6 +1060,54 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
         TestTrue(*(label + TEXT(" has the numbers of Core, live and baked")), same > 1000 && other == 0);
         component->Stop();
     }
+    // #410: a ball that is red where Fresnel is above 0.4. How much of it is red follows from the camera (Tests/FresnelFixture.cs); from
+    // its middle every back face is looked at straight.
+    auto ball = TArray<uint8>{};
+    auto* ballPackage = NewObject<ULiberaSpawnableAsset>(actor);
+    if (!TestTrue(TEXT("FresnelBall loads"), FFileHelper::LoadFileToArray(ball, *FPaths::Combine(fixtures, TEXT("FresnelBall.lfxp"))) &&
+            ballPackage->SetPackageBytes(ball) == ELiberaRuntimeResult::Ok))
+    {
+        return false;
+    }
+    component->Package = ballPackage;
+    TestEqual(TEXT("FresnelBall starts"), component->Play(), ELiberaRuntimeResult::Ok);
+    if (!WaitForShaderCompilation(*this, TEXT("FresnelBall materials")))
+    {
+        return false;
+    }
+    for (auto frame = 0; frame < 5; ++frame)
+    {
+        StepFrame(*world, *component, .02f);
+        FPlatformProcess::Sleep(.01f);
+    }
+    struct FBallView
+    {
+        const TCHAR* Name;
+        double Distance;
+        float Red;
+    };
+    for (const auto& view : {FBallView{TEXT("orthographic"), 500, .36f}, FBallView{TEXT("perspective"), 150, .503f}, FBallView{TEXT("inside"), 0, 0}})
+    {
+        const auto label = FString(TEXT("FresnelBall-")) + view.Name;
+        capture.Component->ProjectionType = view.Distance == 500 ? ECameraProjectionMode::Orthographic : ECameraProjectionMode::Perspective;
+        capture.Component->OrthoWidth = 300;
+        capture.Component->FOVAngle = 100;
+        capture.Actor->SetActorLocationAndRotation(FVector(-view.Distance, 0, 0), FRotator::ZeroRotator);
+        auto drawn = TArray<FColor>{};
+        TestTrue(*(label + TEXT(" is captured")), CapturePixels(*world, capture, drawn));
+        SavePixels(output, *(label + TEXT(".png")), drawn);
+        LiberaTestCapture::Save(*label, capture.Target, drawn);
+        auto green = 0, red = 0;
+        for (const auto& pixel : drawn)
+        {
+            red += pixel.R > 50 && pixel.R > pixel.G;
+            green += pixel.G > 50 && pixel.G >= pixel.R;
+        }
+        const auto part = red / static_cast<float>(FMath::Max(red + green, 1));
+        AddInfo(FString::Printf(TEXT("%s: %d green and %d red pixels, part %f"), *label, green, red, part));
+        TestTrue(*(label + TEXT(" is as red as its angles say")), red + green > 5000 && FMath::Abs(part - view.Red) < .02f);
+    }
+    component->Stop();
     return !HasAnyErrors();
 }
 

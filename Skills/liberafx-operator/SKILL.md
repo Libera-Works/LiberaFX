@@ -1139,6 +1139,13 @@ and refreshes the graph context before the next shared message.
   To light whole tiles, connect `center` as the UV of a Ring or Radial. `sphere` = hexagons of one size on a Sphere model's UV (10 n² + 2 tiles, n = `scaleU` / 5;
   before it, `ImageTransformUV` with V scale and V offset 0.5 for a Hemisphere). `ImagePolarUV` with `surface` `sphere` measures along the ball (1 = opposite
   side); its input `center` takes the place of `centerU` / `centerV`. Sample `HitShield`: Signal `ShieldHit` with a world position starts a wave over the tiles. The Worley and Voronoi kinds of `ImageNoise` have `cellValue`, `center` and `cellUv` too.
+- **Lines with a core, rim and light** (#405), in a Procedural Texture only: `ImageDistanceToLines`. `strips` is
+  `[{"points":[[u,v,width,lightFall],...],"closed":false,"set":0}]` (light fall 1, closed and set may be left out; width 0 is a hairline end; a branch
+  is a strip that starts at a point of another one). `corners` is `sharp` or `round`, `reach` the largest distance. Outputs `value`, `distance1` to
+  `distance3` (sets 0 to 3) and `all`: 0 on the edge, positive inside, negative outside, in picture widths. Feed one to `ImageColorRamp`: light below 0,
+  rim around 0, core above. At most 4,096 pieces a node. In a material, sample the texture.
+  Keep that texture still (no time, no wired pin): then it is computed once, at the engine's import or by the first effect, and shared. With time or a wired
+  value every playing effect computes its own. Motion, colour and fading belong in the material.
 - **Colour, curve and displacement in a picture** (#356), inside the graph of a
   Procedural Texture or Material. `ImageColorRamp`: the first key is `lower` with
   `startRed`..`startAlpha`, the last is `upper` with `endRed`..`endAlpha` (these can
@@ -1154,6 +1161,9 @@ and refreshes the graph context before the next shared message.
   8 bytes a pixel: 1024 is 8 MiB, 4096 is 128 MiB, 8192 is 512 MiB, once per playing effect when it moves or has a wired pin. Choose
   the smallest that looks right. The number of image nodes is not limited; the compile error `pixel-program-rows` means make a
   part of the picture a texture.
+- **Glow at the rim** (#410), in a Procedural Material only: `ImageFresnel` gives 0 where the surface faces the camera and 1 at its rim. `exponent` 0.01 to 100
+  (3; higher is thinner), `glow` `rim` or `middle` (inverted). Put it on a round model or metaballs: on a camera-facing sprite or a flat ribbon it is nearly 0.
+  Feed it to `ImageColorRamp`, or multiply alpha by it.
 - **Soft particles** (#169): in a Procedural Material, **Depth Fade** (pixel
   kind 48, Fade distance m) and **Camera Fade** (kind 49, Fade start / Fade
   length m) give 0..1; multiply alpha by them (TextureSample → AlphaMask with

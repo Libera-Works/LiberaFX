@@ -304,6 +304,15 @@
       "fix": "Make a part of the picture a texture."
     },
     {
+      "id": "picture-line-pieces",
+      "class": "constraint",
+      "title": "Lines of a Distance to Lines node",
+      "value": "4,096 pieces",
+      "behavior": "compileError",
+      "description": "The strips of one Distance to Lines node have at most 4,096 pieces; a piece is the line from one point of a strip to the next.",
+      "fix": "Use fewer points, or a second node, and take the larger distance with Max."
+    },
+    {
       "id": "procedural-resources",
       "class": "temporary",
       "title": "Procedural resources per scope",

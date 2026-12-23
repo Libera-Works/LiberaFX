@@ -38,9 +38,9 @@ float LiberaRibbonExtraRaw(int row, uint lane) {
 
 constexpr auto ribbonSource = R"(
 uniform float libera_ribbon_repeat = 0.0;
-vec4 LiberaRibbonProgram(vec2 uv, vec4 color, float row, float place, vec4 view, vec4 lod_fade) {
+vec4 LiberaRibbonProgram(vec2 uv, vec4 color, float row, float place, vec4 view, vec4 lod_fade, vec3 normal, vec3 toward) {
     ParticleMaterialValues particle = ParticleMaterialValues(vec4(0.0), color, vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), row,
-        vec4(0.0), vec4(0.0), vec4(0.0), vec4(view.xyz, place), lod_fade);
+        vec4(0.0), vec4(0.0), vec4(0.0), vec4(view.xyz, place), lod_fade, normal, toward);
 #if defined(LIBERA_RIBBON_VALUES)
     int first = int(row);
     int custom = libera_ribbon_layout.z;
@@ -67,7 +67,7 @@ void vertex() {
     ribbon_place = UV2.y;
 }
 void fragment() {
-    vec4 value = LiberaRibbonProgram(UV, ribbon_color, ribbon_row, ribbon_place, LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX), libera_lod_fade);
+    vec4 value = LiberaRibbonProgram(UV, ribbon_color, ribbon_row, ribbon_place, LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX), libera_lod_fade, LIBERA_SURFACE_ANGLE);
     LIBERA_SURFACE(value.rgb, clamp(value.a, 0.0, 1.0))
 }
 )";

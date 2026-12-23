@@ -78,7 +78,7 @@ internal static class PixelProgramCompilerTests
                 ++counted;
             }
         }
-        Require(counted == 31 + 12, $"LbPixelProgram.h has {counted} operations.");
+        Require(counted == 31 + 14, $"LbPixelProgram.h has {counted} operations.");
         foreach (var (name, value) in new[] { ("kPixelNoInput", PixelProgram.NoInput), ("kPixelRegisters", PixelProgram.MaximumRegisters),
             ("kPixelBakeRegisters", PixelProgram.BakeRegisters), ("kPixelMaximumRows", PixelProgram.MaximumRows), ("kPixelCurveHolds", PixelProgram.CurveHolds), ("kPixelSaturate", PixelProgram.Saturate) })
             Require(Regex.IsMatch(header, $@"\b{name} = {value};"), $"{name} is not {value}.");
@@ -435,7 +435,7 @@ internal static class PixelProgramCompilerTests
     internal static IEnumerable<Asset> Kinds()
     {
         var random = new Random(356);
-        foreach (var kind in Enumerable.Range(0, ProceduralResourceSchema.PixelNames.Length).Select(kind => (uint)kind).Where(kind => !ProceduralResourceSchema.IsRetired(kind)))
+        foreach (var kind in Enumerable.Range(0, ProceduralResourceSchema.PixelNames.Length).Select(kind => (uint)kind).Where(kind => !ProceduralResourceSchema.IsRetired(kind) && !ProceduralResourceSchema.IsTextureOnly(kind)))
             for (var round = 0; round < 6; ++round)
             {
                 float Near(float value) => value * (.7f + .6f * random.NextSingle());

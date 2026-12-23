@@ -55,6 +55,8 @@ void checkForms(const ProgramBuilder& program, const std::vector<float>& rows, c
     {
         registers = std::max(registers, static_cast<std::uint32_t>(rows[step * 8 + 1]) % liberafx::procedural::kPixelSaturate + 1);
         operationsRun.insert(static_cast<std::uint32_t>(rows[step * 8]));
+        // A material's shader does not have it.
+        if (static_cast<std::uint32_t>(rows[step * 8]) == static_cast<std::uint32_t>(PixelOperation::Lines)) return;
     }
     const auto check = [&](auto form) {
         auto rgba = Row{};
@@ -379,6 +381,20 @@ void testParticle()
     program = ProgramBuilder{};
     expect("Depth Fade", run(program.step(PixelOperation::DepthFade, 0, kLbNone, program.value(0.5f))), all(1));
     expect("Camera Fade", run(program.step(PixelOperation::CameraFade, 0, kLbNone, program.value(0.2f, 0.5f))), all(1));
+    // The ball of the preview: its middle faces the camera, and at 0.8 of its radius the height is 0.6.
+    const auto fresnel = [&](float x, float y, float exponent, std::uint32_t variant) {
+        program = ProgramBuilder{};
+        auto place = Place{};
+        place.u = x;
+        place.v = y;
+        return run(program.step(PixelOperation::Fresnel, 0, kLbNone, program.value(exponent), kLbNone, kLbNone, 0, variant), place);
+    };
+    expect("Fresnel in the middle", fresnel(0.5f, 0.5f, 3, 0), all(0));
+    expect("Fresnel, exponent 1", fresnel(0.9f, 0.5f, 1, 0), all(0.4f));
+    expect("Fresnel, exponent 2", fresnel(0.5f, 0.1f, 2, 0), all(0.16f));
+    expect("Fresnel, inverted", fresnel(0.9f, 0.5f, 2, 1), all(0.84f));
+    expect("Fresnel beside the ball", fresnel(0.01f, 0.01f, 2, 0), all(0));
+    program = ProgramBuilder{};
     expect("Sprite Time", run(program.step(PixelOperation::SpriteTime, 0)), all(0));
 }
 
@@ -522,6 +538,65 @@ void testQuestions()
     LIBERAFX_CHECK(libera_procedural_pixel_bake_lines(&large.header, nullptr, 0) == 0);
 }
 
+// The distance to lines (#405), with tables written by hand: one piece from (0.25, 0.5) to (0.75, 0.5), in one cell.
+void testLines()
+{
+    const auto picture = [](Row left, Row right, Row how, std::uint32_t variant, Row head = {1, 0.25f, 1, 1}, Row cell = {0, 1, 0, 0}, float entry = 1) {
+        auto program = ProgramBuilder{};
+        program.header.kind = LIBERA_PROCEDURAL_KIND_TEXTURE;
+        program.step(PixelOperation::Lines, 1, 0, kLbNone, kLbNone, kLbNone, program.table({head, cell, {entry, 0, 0, 0}, left, right, how}), variant);
+        return program;
+    };
+    // Sharp: a bar 0.2 wide, open at both ends, in set 1; outside, the distance grows twice as fast at its end as at its start.
+    auto bar = picture({0.25f, 0.4f, 0.75f, 0.4f}, {0.25f, 0.6f, 0.75f, 0.6f}, {1, 2, 3, 1}, 0);
+    expect("inside", run(bar, {0.5f, 0.45f}), {-0.25f, 0.05f, -0.25f, -0.25f});
+    expect("near an open end", run(bar, {0.27f, 0.5f}), {-0.25f, 0.02f, -0.25f, -0.25f});
+    expect("on the edge", run(bar, {0.5f, 0.4f}), {-0.25f, 0, -0.25f, -0.25f});
+    expect("above the middle", run(bar, {0.5f, 0.3f}), {-0.25f, -0.15f, -0.25f, -0.25f});
+    expect("beyond the end", run(bar, {0.85f, 0.5f}), {-0.25f, -0.2f, -0.25f, -0.25f});
+    expect("beyond the reach", run(bar, {0.5f, 0.95f}), all(-0.25f));
+    expect("beside the picture", run(bar, {1.25f, 0.5f}), all(-0.25f));
+    // Its ends belong to neighbours: they are no edge.
+    auto part = picture({0.25f, 0.4f, 0.75f, 0.4f}, {0.25f, 0.6f, 0.75f, 0.6f}, {1, 1, 0, 0}, 0);
+    expect("near an end inside a strip", run(part, {0.27f, 0.5f}), {0.1f, -0.25f, -0.25f, -0.25f});
+    // Round: a middle line with radii 0.1 and 0; its edge is the line that touches both circles.
+    auto drop = picture({0.25f, 0.5f, 0.75f, 0.5f}, {0.1f, 0, 0, 0}, {1, 1, 3, 3}, 1);
+    expect("before the thick end", run(drop, {0.1f, 0.5f}), {-0.25f, -0.25f, -0.25f, -0.05f});
+    expect("beyond the thin end", run(drop, {0.85f, 0.5f}), {-0.25f, -0.25f, -0.25f, -0.1f});
+    expect("in the middle", run(drop, {0.5f, 0.5f}), {-0.25f, -0.25f, -0.25f, 0.05f});
+    // One end lies in the other: a disc.
+    auto disc = picture({0.5f, 0.5f, 0.55f, 0.5f}, {0.1f, 0.01f, 0, 0}, {1, 1, 3, 0}, 1);
+    expect("a disc", run(disc, {0.5f, 0.35f}), {-0.05f, -0.25f, -0.25f, -0.25f});
+
+    // What the shader takes as it is, Core checks before.
+    auto rgba = Row{};
+    const Row left{0.25f, 0.4f, 0.75f, 0.4f}, right{0.25f, 0.6f, 0.75f, 0.6f}, how{1, 1, 3, 0};
+    const auto refused = [&](ProgramBuilder program) { return trySample(program, {}, rgba) == LIBERA_INVALID_ARGUMENT; };
+    for (const auto head : {Row{0, 0.25f, 1, 1}, Row{65, 0.25f, 1, 1}, Row{1.5f, 0.25f, 1, 1}, Row{2, 0.25f, 1, 1}, Row{1, 0, 1, 1}, Row{1, 3, 1, 1},
+             Row{1, 0.25f, 0, 1}, Row{1, 0.25f, 2, 1}, Row{1, 0.25f, 5000, 1}, Row{1, 0.25f, 1, 5}, Row{1, 0.25f, 1, -1}})
+        LIBERAFX_CHECK(refused(picture(left, right, how, 0, head)));
+    LIBERAFX_CHECK(refused(picture(left, right, how, 0, {1, 0.25f, 1, 1}, {0, 2, 0, 0})) && refused(picture(left, right, how, 0, {1, 0.25f, 1, 1}, {1, 1, 0, 0})));
+    LIBERAFX_CHECK(refused(picture(left, right, how, 0, {1, 0.25f, 1, 1}, {0, 1, 0, 0}, 2)) && refused(picture(left, right, how, 0, {1, 0.25f, 1, 1}, {0, 1, 0, 0}, 0.5f)));
+    LIBERAFX_CHECK(refused(picture(left, right, {-1, 1, 3, 0}, 0)) && refused(picture(left, right, {1, 1, 4, 0}, 0)) && refused(picture(left, right, {1, 1, 3, 4}, 0)));
+    LIBERAFX_CHECK(refused(picture(left, {-0.1f, 0, 0, 0}, how, 1)) && refused(picture(left, right, how, 2)));
+    auto material = picture(left, right, how, 0);
+    material.header.kind = LIBERA_PROCEDURAL_KIND_MATERIAL;
+    LIBERAFX_CHECK(refused(material));
+    // No wire may write the table, and many pieces in a cell make the bands of a bake narrower.
+    const auto rows = bar.rows();
+    for (auto row = 0u; row < bar.header.constantRows; ++row)
+        LIBERAFX_CHECK(libera_procedural_pixel_row_can_change(&bar.header, rows.data(), static_cast<std::uint32_t>(rows.size() / 4), row) == 0);
+    auto full = ProgramBuilder{};
+    full.header.kind = LIBERA_PROCEDURAL_KIND_TEXTURE;
+    full.header.resolution = 1024;
+    auto table = std::vector<Row>{{1, 0.25f, 1, 1000}, {0, 1000, 0, 0}};
+    table.insert(table.end(), 250, all(0));
+    table.insert(table.end(), {left, right, how});
+    full.step(PixelOperation::Lines, 1, 0, kLbNone, kLbNone, kLbNone, full.table(table));
+    const auto many = full.rows();
+    LIBERAFX_CHECK(libera_procedural_pixel_bake_lines(&full.header, many.data(), static_cast<std::uint32_t>(many.size() / 4)) == 128);
+}
+
 // The rows a wire may write: values, but not what gives a table its form.
 void testWiredRows()
 {
@@ -653,6 +728,7 @@ int main()
     testStepBound();
     testQuestions();
     testWiredRows();
+    testLines();
     testRegisters();
     testFusedSteps();
     testEveryOperationRan();

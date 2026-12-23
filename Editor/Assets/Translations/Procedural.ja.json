@@ -334,6 +334,7 @@
   "Procedural.Pixel.DepthFade": "深度フェード（ソフトパーティクル）",
   "Procedural.Pixel.CameraFade": "カメラフェード",
   "Procedural.Pixel.LodFade": "LOD フェード",
+  "Procedural.Pixel.Fresnel": "フレネル",
   "Procedural.OutputChannels": "RGBA 出力",
   "Procedural.OutputChannels.Custom": "R・G・B・A を個別に割り当てる (レンダーターゲット用)",
   "Procedural.ExposePin": "ピンとして公開",
@@ -405,6 +406,7 @@
   "Procedural.PixelDesc.DepthFade": "ピクセルのすぐ後ろにシーンがある所で 0、フェードの距離で 1 になります。アルファに掛けると、煙が地面と交わる線がぼけます。シーンの深度を読めないエンジンでは 1 です。",
   "Procedural.PixelDesc.CameraFade": "カメラからフェードの開始より近いと 0、フェードの長さをかけて 1 になります。アルファに掛けると、カメラにぶつかる前に粒が消えます。",
   "Procedural.PixelDesc.LodFade": "この描画の LOD の切り替わりを、描かれる視点ごとに 3 つのチャンネルで返します。フェード（1 で完全に表示。現れるときは 0 から上がり、消えるときは 0 へ下がる）、進み（切り替えの間に 0 から 1。それ以外は 1）、向き（+1 現れる、-1 消える、0 切り替えなし）。チャンネル で 1 つ取り出し、フェードをアルファに掛けます。マテリアルがこれを読む描画は、LOD 設定の切り替え時間のあいだ描かれ続けます。プレビューでは 1、1、0 です。",
+  "Procedural.PixelDesc.Fresnel": "面のふちを光らせます。シールド、泡、幽霊、ガラスなどに使います。面がカメラを向いている所は 0、横から見える所は 1 です。指数を大きくすると、ふちが細くなります。光る場所を「中央」にすると、逆になります。面の表と裏は同じ値です。丸みのある面で使います。カメラを向くスプライトや平らなリボンでは、ほぼ全体が 0 です。絵には球を表示します。Color Ramp で色を付けるか、不透明度に掛けてください。",
   "Procedural.Pixel.Displace": "ディスプレイス",
   "Procedural.Pixel.Noise": "ノイズ",
   "Procedural.Pixel.CurlNoise": "カールノイズ",
@@ -462,5 +464,7 @@
   "Procedural.Parameter.OutLower": "先の下端",
   "Procedural.Parameter.OutUpper": "先の上端",
   "Procedural.Parameter.Components": "使うチャンネル",
+  "Procedural.Pixel.DistanceToLines": "線までの距離",
+  "Procedural.PixelDesc.DistanceToLines": "線の縁までの距離を出します。縁で 0、内側がプラス、外側がマイナスで、単位は絵の幅です。芯、縁取り、インクの線、まわりの光は、どれもこの 1 つの数の帯です（Color Ramp などで色にします）。ストリップは点の並びで、点ごとに位置、幅、光の落ち方（外側で距離がどれだけ速く増えるか）があります。4 つの組まで、それぞれの距離が出ます。計算はテクスチャを作るときだけで、描くときはテクスチャの読み出し 1 回です。このテクスチャは変わらないままにしてください。時間やつないだ値がなければ、計算は 1 回だけで、再生中の全エフェクトが共有します。動き、色、フェードは、それを読むマテリアルで付けます。",
   "Procedural.TextureMemory": "グラフィックスメモリ：{0}。動くテクスチャやピンに線をつないだテクスチャでは、再生中のエフェクトごとに必要です。"
 }

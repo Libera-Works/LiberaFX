@@ -352,6 +352,7 @@ public static class ProceduralPixelGraph
         {
             Curve = kind == ProceduralResourceSchema.CurveKind ? CurveParameter.Parse(Read(node.Parameters, definition, "curve")) : null,
             Keys = kind == ProceduralResourceSchema.ColorRampKind && ColorKeysParameter.Parse(Read(node.Parameters, definition, "keys")) is { Length: > 0 } keys ? keys : null,
+            Strips = kind == ProceduralResourceSchema.LinesKind ? LineStripsParameter.Parse(Read(node.Parameters, definition, "strips")) : null,
             Mode = ProceduralResourceSchema.PixelMode(kind) is { } mode ? Mode(node, definition, mode) : 0,
             Stretch = PictureCards.HasStretch(kind) && Read(node.Parameters, definition, NoiseCard.StretchParameter).GetBoolean(),
             Exposed = ProceduralGraph.ExposedBits(node.Kind, node.Parameters),
@@ -405,6 +406,7 @@ public static class ProceduralPixelGraph
         if (op.Kind == ProceduralResourceSchema.MaskKind) result.Add(Value(ChannelsParameter, "string", Channels(op)));
         if (op.Kind == ProceduralResourceSchema.CurveKind) result.Add(new("curve", CurveParameter.Type, op.Curve!.ToJson()));
         if (op.Keys is { Length: > 0 } keys) result.Add(new("keys", ColorKeysParameter.Type, ColorKeysParameter.ToJson(keys)));
+        if (op.Strips is { } strips) result.Add(new("strips", LineStripsParameter.Type, LineStripsParameter.ToJson(strips)));
         if (ProceduralResourceSchema.PixelMode(op.Kind) is { } mode && (op.Kind != ProceduralResourceSchema.ColorRampKind || op.Mode != 0)) result.Add(Value(mode.Parameter, "string", mode.Names[op.Mode]));
         if (PictureCards.HasStretch(op.Kind)) result.Add(Value(NoiseCard.StretchParameter, "bool", op.Stretch));
         if (definition.Parameters.Any(parameter => parameter.Id == "seed")) result.Add(Value("seed", "int", unchecked((int)op.Seed)));

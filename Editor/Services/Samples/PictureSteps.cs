@@ -31,6 +31,13 @@ internal sealed class PictureSteps(byte look)
         operations[^1] = PictureColorRamp.Write(operations[^1], keys.Select(key => new PictureColorKey(key.At, key.Red, key.Green, key.Blue, key.Alpha)), operations[^1].Mode);
         return ramp;
     }
+    /// <summary>The distance to the edge of these strips, baked; output n is that of set n, output 4 all four.</summary>
+    public uint DistanceToLines(string name, uint uv, float reach, IEnumerable<PictureLineStrip> strips, string corners = "sharp")
+    {
+        var lines = Add(ProceduralResourceSchema.LinesKind, name, [uv], [reach], corners);
+        operations[^1] = operations[^1] with { Strips = [.. strips] };
+        return lines;
+    }
     public ProceduralRecipe Result(uint output, int resolution) =>
         ProceduralResourceSchema.Default("ProceduralTexture") with { Operations = [.. operations], OutputRegister = output, Resolution = resolution };
 

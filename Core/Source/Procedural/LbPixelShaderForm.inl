@@ -105,6 +105,10 @@ inline auto run(const LiberaProceduralPixelProgram& program, const float* rows, 
     }
     // No scene here: its depth and the camera count as far, so nothing fades (soft-particles.md).
     values.view = {65504.0f, 65504.0f, 0.0f, 0.0f};
+    // The surface is a ball that fills the picture; there is none around it (#410).
+    const auto across = u * 2.0f - 1.0f, up = 1.0f - v * 2.0f, height = 1.0f - across * across - up * up;
+    if (height > 0.0f) values.normal = {across, up, std::sqrt(height)};
+    values.toward = {0.0f, 0.0f, 1.0f};
     auto context = PixelContext{program, rows, rowCount, time, sampler, user, extraCustom, extraCount};
     const auto result = EvaluatePixel({u, v}, values, context);
     if (context.status != LIBERA_OK) return context.status;

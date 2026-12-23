@@ -69,7 +69,7 @@ public static class NodeParameter
             if (!Convert.TryFromBase64String(text, bytes, out var length) || length > 512 * 1024) return false;
             return CommentImage.IsValid(bytes.AsSpan(0, length));
         }
-        var maximumJsonLength = type is "spriteData" or CurveParameter.Type or ColorKeysParameter.Type ? 1_048_576 : 16384;
+        var maximumJsonLength = type is "spriteData" or CurveParameter.Type or ColorKeysParameter.Type or LineStripsParameter.Type ? 1_048_576 : 16384;
         if (value.ValueKind is JsonValueKind.Undefined || value.GetRawText().Length > maximumJsonLength) return false;
         if (type.StartsWith("enum:", StringComparison.Ordinal))
             return GraphEnumDefinition.TryGetTypeId(type, out _) &&
@@ -84,6 +84,8 @@ public static class NodeParameter
                 return CurveParameter.IsValid(value);
             case ColorKeysParameter.Type:
                 return ColorKeysParameter.IsValid(value);
+            case LineStripsParameter.Type:
+                return LineStripsParameter.IsValid(value);
             case "bool":
                 return value.ValueKind is JsonValueKind.True or JsonValueKind.False;
             case "string":

@@ -4532,6 +4532,14 @@
           "to": "SplineBeam.knots.txt"
         },
         {
+          "from": "procedural/LineDistances.lfxp",
+          "to": "LineDistances.lfxp"
+        },
+        {
+          "from": "procedural/FresnelBall.lfxp",
+          "to": "FresnelBall.lfxp"
+        },
+        {
           "from": "procedural/TileCellsHexagons.lfxp",
           "to": "TileCellsHexagons.lfxp"
         },

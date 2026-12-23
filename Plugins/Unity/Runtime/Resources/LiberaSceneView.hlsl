@@ -36,4 +36,7 @@ float4 LiberaSceneView(float4 svPosition, float3 viewPosition)
     float metres = _LiberaMetresPerUnit > 0.0 ? _LiberaMetresPerUnit : 1.0;
     return float4(behind < 65504.0 ? behind * metres : behind, length(viewPosition) * metres, 0.0, 0.0);
 }
+// The last two members of ParticleMaterialValues, in view space (#410): the mesh's normal, and the way to the camera.
+float3 LiberaViewNormal(float3 normal) { return mul((float3x3)UNITY_MATRIX_V, mul(normal, (float3x3)unity_WorldToObject)); }
+float3 LiberaViewToward(float3 viewPosition) { return unity_OrthoParams.w > 0.5 ? float3(0.0, 0.0, 1.0) : -viewPosition; }
 #endif

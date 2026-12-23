@@ -47,7 +47,7 @@ void fragment() {
     vec4 seed_alive = texelFetch(particle_state, base + ivec2(4, 0), 0);
     ParticleMaterialValues particle = ParticleMaterialValues(ParticleMaterialStandard(position_age.w, velocity_life.w, seed_alive.x),
         LiberaColor(), vec4(size_rotation.w, seed_alive.zw, 0.0), vec4(0), vec4(0), vec4(0), float(slot),
-        libera_rect_current, libera_rect_next, libera_times, LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX), libera_lod_fade);
+        libera_rect_current, libera_rect_next, libera_times, LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX), libera_lod_fade, LIBERA_SURFACE_ANGLE);
     vec4 texel = vec4(1.0);
     if (pixel_count > 0) { texel = EvaluatePixel(UV, particle); texel.rgb *= pixel_emission; }
     vec4 value = texel * LiberaColor();

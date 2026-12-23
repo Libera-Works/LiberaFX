@@ -4696,7 +4696,7 @@
         "Editor/Views/Controls/EffectOrbit.cs",
         "Editor/Views/Procedural/**",
         "Editor/ViewModels/Procedural/**",
-        "Tests/PictureNodeControlTests.cs", "Tests/PictureNodeTests.cs", "Tests/PictureTextureTests.cs", "Tests/NoiseCardTests.cs", "Tests/TileCardTests.cs", "Tests/TileCellFixture.cs", "Tests/PictureMathsTests.cs",
+        "Tests/PictureNodeControlTests.cs", "Tests/PictureNodeTests.cs", "Tests/PictureTextureTests.cs", "Tests/NoiseCardTests.cs", "Tests/TileCardTests.cs", "Tests/TileCellFixture.cs", "Tests/PictureMathsTests.cs", "Tests/DistanceToLinesTests.cs", "Tests/LineDistanceFixture.cs", "Tests/FresnelFixture.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Procedural.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Procedural/LiberaProcedural*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaProceduralGpu.cpp",
@@ -4713,7 +4713,7 @@
         "Tests/ModelInPlanTests.cs", "Tests/ProceduralResourceTests.cs",
         "Tests/ProceduralTexturePreviewTests.cs",
         "Tests/ProceduralProgramBytesTests.cs", "Tests/PixelProgramCompilerTests.cs", "Tests/PixelProgramOptimiserTests.cs",
-        "Converter/Cpu/PixelProgram*.cs",
+        "Converter/Cpu/PixelProgram*.cs", "Converter/Cpu/PictureLineTable.cs",
         "Tests/ProceduralGraphTests.cs",
         "Editor/Models/Graph/CardGraph.cs", "Editor/Models/Graph/PictureTexture.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.CardGraphs.cs",
@@ -4721,7 +4721,7 @@
         "Editor/Models/Graph/SingleValueRule.cs",
         "Editor/Services/Settings/NodePictureSettingsService.cs", "Editor/Views/Graph/GraphNodeView.Picture.cs", "Tests/SingleValuePictureTests.cs",
         "Editor/Views/Graph/CardGraphPictures.cs",
-        "Editor/Models/Graph/ColorKeysParameter.cs",
+        "Editor/Models/Graph/ColorKeysParameter.cs", "Editor/Models/Graph/LineStripsParameter.cs",
         "Editor/ViewModels/Graph/NodeParameterEditorViewModel.Picture.cs",
         "Editor/Models/Graph/ProceduralPixelGraph.cs",
         "Editor/Models/Graph/ImageNodeCatalog.cs",
@@ -4735,6 +4735,7 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaNativeRenderRhiTests.cpp",
         "Plugins/Godot/Tests/procedural_resources_smoke.gd",
         "Plugins/Unity/Editor/Tests/Procedural/LiberaProceduralVerification.cs",
+        "Plugins/Unity/Editor/Tests/Procedural/LiberaProceduralPixelCost.cs",
         "Plugins/Unity/Editor/Tests/Procedural/LiberaPixelForms*",
         "Editor/Assets/Nodes/Procedural*.json",
         "Editor/Assets/Nodes/Image*.json"
@@ -4742,7 +4743,7 @@
       "dependsOn": ["geometry-plan", "runtime-host", "shader-sdk", "engine-resources"],
       "ui": ["--procedural-local-preview", "--procedural-resources", "--picture-node-controls", "--picture-nodes"],
       "tests": {
-        "dotnet": ["--procedural-resources", "--procedural-local-preview", "--picture-node-controls", "--picture-nodes", "--noise-card", "--tile-card", "--procedural-program-bytes", "--pixel-programs", "--procedural-graphs"],
+        "dotnet": ["--procedural-resources", "--procedural-local-preview", "--picture-node-controls", "--picture-nodes", "--noise-card", "--tile-card", "--distance-to-lines", "--procedural-program-bytes", "--pixel-programs", "--procedural-graphs"],
         "ctest": ["liberafx_procedural_tests", "liberafx_pixel_noise_tests", "liberafx_pixel_tile_tests", "liberafx_pixel_program_packet_tests", "liberafx_pixel_program_operation_tests", "liberafx_pixel_shader_current", "liberafx_draw_description_tests", "liberafx_interop_adapters_tests"],
         "unreal": ["Libera.Runtime.Procedural.RealRhi", "Libera.Runtime.SceneColour"],
         "godot": ["procedural_resources_smoke", "exposure_smoke", "light_color_smoke"],
@@ -6559,6 +6560,7 @@
     {"kind": "unity", "name": "LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Timing", "reason": "manual measurement, under the measure lock"},
     {"kind": "godot", "name": "fluid_3d_light_timing_smoke", "reason": "manual measurement, under the measure lock"},
     {"kind": "godot", "name": "material_parameter_timing_smoke", "reason": "manual measurement, under the measure lock"},
-    {"kind": "unity", "name": "LiberaFx.Unity.Editor.LiberaMaterialParameterTiming.Run", "reason": "manual measurement, under the measure lock"}
+    {"kind": "unity", "name": "LiberaFx.Unity.Editor.LiberaMaterialParameterTiming.Run", "reason": "manual measurement, under the measure lock"},
+    {"kind": "unity", "name": "LiberaFx.Unity.Editor.LiberaProceduralPixelCost.Run", "reason": "manual measurement, under the measure lock"}
   ]
 }

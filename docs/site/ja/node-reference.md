@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 501 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 503 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -68,7 +68,7 @@ title: 標準ノード図鑑
   - [Point Set (16)](#family-group-point-sets)
   - [ポストプロセス (1)](#family-group-post-process)
   - [プレビュー (1)](#family-group-preview)
-  - [プロシージャル (89)](#family-group-procedural)
+  - [プロシージャル (91)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (14)](#family-group-topology)
 - [標準 Group モジュール (46)](#standard-modules)
@@ -5436,6 +5436,19 @@ title: 標準ノード図鑑
   - マップの読み方 `readMapAs` (`string`): `"amount"`
   - 向き（度） `direction` (`float`): `0`
 
+<span id="node-imagedistancetolines"></span>
+#### 線までの距離
+
+`ImageDistanceToLines` — 線の縁までの距離を出します。縁で 0、内側がプラス、外側がマイナスで、単位は絵の幅です。芯、縁取り、インクの線、まわりの光は、どれもこの 1 つの数の帯です（Color Ramp などで色にします）。ストリップは点の並びで、点ごとに位置、幅、光の落ち方（外側で距離がどれだけ速く増えるか）があります。4 つの組まで、それぞれの距離が出ます。計算はテクスチャを作るときだけで、描くときはテクスチャの読み出し 1 回です。このテクスチャは変わらないままにしてください。時間やつないだ値がなければ、計算は 1 回だけで、再生中の全エフェクトが共有します。動き、色、フェードは、それを読むマテリアルで付けます。
+
+- **入力:** UV `uv`: `FloatX4`
+- **出力:** 距離 `value`: `FloatX4`, 組 1 の距離 `distance1`: `FloatX4`, 組 2 の距離 `distance2`: `FloatX4`, 組 3 の距離 `distance3`: `FloatX4`, 4 つの距離 `all`: `FloatX4`
+- **使える場所:** Procedural Texture
+- **設定と既定値:**
+  - ストリップ `strips` (`lineStrips`): `[{"points": [[0.3, 0.05, 0.06], [0.56, 0.42, 0.045], [0.42, 0.5, 0.04], [0.66, 0.95, 0]]}]`
+  - 角 `corners` (`string`): `"sharp"`
+  - 届く距離 `reach` (`float`): `0.12`
+
 <span id="node-imagedistortionring"></span>
 #### ディストーションリング
 
@@ -5505,6 +5518,18 @@ title: 標準ノード図鑑
 - **出力:** Value `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **検索でも見つかる語:** `Fract`, `Frac`
+
+<span id="node-imagefresnel"></span>
+#### フレネル
+
+`ImageFresnel` — 面のふちを光らせます。シールド、泡、幽霊、ガラスなどに使います。面がカメラを向いている所は 0、横から見える所は 1 です。指数を大きくすると、ふちが細くなります。光る場所を「中央」にすると、逆になります。面の表と裏は同じ値です。丸みのある面で使います。カメラを向くスプライトや平らなリボンでは、ほぼ全体が 0 です。絵には球を表示します。Color Ramp で色を付けるか、不透明度に掛けてください。
+
+- **入力:** なし
+- **出力:** 値 `value`: `FloatX4`
+- **使える場所:** Procedural Material
+- **設定と既定値:**
+  - 光る場所 `glow` (`string`): `"rim"`
+  - 指数 `exponent` (`float`): `3`
 
 <span id="node-imageinvert"></span>
 #### 反転

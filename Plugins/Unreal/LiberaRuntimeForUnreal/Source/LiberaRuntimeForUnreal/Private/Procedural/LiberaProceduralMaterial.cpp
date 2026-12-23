@@ -323,6 +323,8 @@ UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool dou
         // Only sprites carry flipbook values; elsewhere a sprite cell is the whole texture.
         if (!sprite && !ribbon) evaluator->Code += TEXT("particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);");
         evaluator->Code += TEXT("particle.lodFade=float4(LodFadeHidden,LodFadeRemaining,LodFadeDirection,0);");
+        // #410: the smooth normal of the mesh; the engine's camera vector is the view axis of an orthographic view.
+        evaluator->Code += TEXT("particle.normal=Parameters.TangentToWorld[2];particle.toward=Parameters.CameraVector;");
         evaluator->Code += solid ? TEXT("particle.view=float4(65504.0,CameraDistance*MetresPerUnit,0,0);")
             : TEXT("particle.view=float4(max(SceneDepth-PixelDepth,0.0)*MetresPerUnit,CameraDistance*MetresPerUnit,0,0);");
         if (ribbon) evaluator->Code += TEXT("particle.color=StripColor;LiberaRibbonValues(particle,ParticleValues,(uint)(Segment.x+0.5),Segment.y,(uint)RibbonValueTexels);UV.x=LiberaRibbonRepeatU(UV.x,RibbonRepeat);");

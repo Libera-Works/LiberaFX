@@ -25,10 +25,8 @@ varying flat float topology_valid;
 varying flat float topology_row;
 varying float topology_place;
 varying vec3 topology_view;
-#if defined(LIBERA_RIBBON_ONE_SIDED)
 varying vec3 topology_normal; // of the strip's front, and the way to the camera
 varying vec3 topology_toward;
-#endif
 #endif
 
 vec4 topology_texel(int index) {
@@ -129,11 +127,9 @@ void vertex() {
                 topology_row = float(a);
                 topology_place = float(end);
                 topology_view = (VIEW_MATRIX * vec4(corner, 1.0)).xyz;
-#if defined(LIBERA_RIBBON_ONE_SIDED)
                 vec3 front = cross(side, tangent); // as GpuTopologySurface: the side the strip's reference looks at
                 topology_normal = dot(front, reference) < 0.0 ? -front : front;
                 topology_toward = PROJECTION_MATRIX[3][3] > 0.5 ? INV_VIEW_MATRIX[2].xyz : INV_VIEW_MATRIX[3].xyz - corner;
-#endif
 #endif
             }
         }
@@ -147,7 +143,7 @@ void fragment() {
     if (dot(topology_normal, topology_toward) < 0.0) discard;
 #endif
     vec4 value = LiberaRibbonProgram(topology_uv, topology_color, topology_row, topology_place,
-        LiberaSceneView(SCREEN_UV, topology_view, INV_PROJECTION_MATRIX), libera_lod_fade);
+        LiberaSceneView(SCREEN_UV, topology_view, INV_PROJECTION_MATRIX), libera_lod_fade, topology_normal, topology_toward);
     LIBERA_SURFACE(value.rgb, clamp(value.a, 0.0, 1.0))
 #else
     ALBEDO = topology_color.rgb;

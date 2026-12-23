@@ -41,6 +41,10 @@ internal enum PictureKind
     Mask,
     /// <summary>One output for each channel.</summary>
     Break,
+    /// <summary>Input: UV. <see cref="PictureNode.Strips"/>. Values: reach. Variant: 0 sharp corners, 1 round. A texture only.</summary>
+    DistanceToLines,
+    /// <summary>Values: exponent. Variant: 0 the rim is 1, 1 the middle. A material only.</summary>
+    Fresnel,
     /// <summary>Input: the position. <see cref="PictureNode.Keys"/>; variant 0 linear, 1 smooth, 2 step.</summary>
     ColorRamp
 }
@@ -63,6 +67,7 @@ internal sealed record PictureNode(Guid Id, PictureKind Kind, int[] Inputs, floa
     public uint[] Wired { get; init; } = [];
     public GpuCurveTable? Curve { get; init; }
     public PictureKey[] Keys { get; init; } = [];
+    public PictureLineStrip[] Strips { get; init; } = [];
 }
 
 /// <summary>
@@ -143,6 +148,7 @@ internal sealed class PixelProgramCompiler
             Name = string.IsNullOrWhiteSpace(op.Name) ? ProceduralResourceSchema.PixelNames[op.Kind] : op.Name.Trim(),
             Seed = op.Seed, Variant = op.Mode, Stretch = op.Stretch || !PictureCards.HasStretch(op.Kind), Curve = op.Curve?.TableOver(0, 1),
             Keys = [.. (op.Keys ?? []).Select(key => new PictureKey(key.Position, new(key.Red, key.Green, key.Blue, key.Alpha)))],
+            Strips = op.Strips ?? [],
             Wired = op.Kind == ProceduralResourceSchema.OutputChannelsKind ? [] : [wired(op.Id, 0), wired(op.Id, 1), wired(op.Id, 2)]
         })];
     }
@@ -375,6 +381,7 @@ internal sealed class PixelProgramCompiler
             case PictureKind.DepthFade: result = Step(PixelStepKind.DepthFade, b: Row(V(0))); break;
             case PictureKind.ExposureCompensation: result = Step(PixelStepKind.ExposureCompensation, In(0), Splat(V(0))); break;
             case PictureKind.CameraFade: result = Step(PixelStepKind.CameraFade, b: Row(V(0), V(1))); break;
+            case PictureKind.Fresnel: result = Step(PixelStepKind.Fresnel, b: Row(V(0)), variant: node.Variant); break;
             case PictureKind.Displace:
             {
                 var mask = node.Inputs.Length > 2 && node.Inputs[2] > 0 ? In(2) : Splat(1);
@@ -529,6 +536,11 @@ internal sealed class PixelProgramCompiler
             }
             case PictureKind.Mask: result = Step(PixelStepKind.Swizzle, In(0), Row(V(0), V(1), V(2), V(3))); break;
             case PictureKind.Break: result = Lanes(In(0), output); break;
+            case PictureKind.DistanceToLines:
+                result = Step(PixelStepKind.Lines, In(0), table: _values.Rows(PictureLineTable.Rows(node.Strips, node.Variant == 1, node.Values[0])), variant: node.Variant);
+                // The last output has all four distances in one value.
+                if (output < LineStripsParameter.Sets) result = Lanes(result, output);
+                break;
             case PictureKind.Curve: result = Step(PixelStepKind.Curve, In(0), table: CurveTable(node.Curve ?? throw new InvalidDataException("A Curve has no curve."), node.Variant != 0)); break;
             case PictureKind.ColorRamp:
             {
@@ -773,7 +785,7 @@ internal sealed class PixelProgramCompiler
         return With(best, true) is { } found && found.Weight <= cost.Weight * (1 - SavesEnough) ? (nodes[best].Id, found.Weight) : null;
     }
 
-    private static bool CanBecomeTexture(PixelStepKind kind) => kind is < PixelStepKind.Particle or > PixelStepKind.CameraFade and not PixelStepKind.TextureSample and not PixelStepKind.ExposureCompensation;
+    private static bool CanBecomeTexture(PixelStepKind kind) => kind is < PixelStepKind.Particle or > PixelStepKind.CameraFade and not (PixelStepKind.TextureSample or PixelStepKind.ExposureCompensation or PixelStepKind.Fresnel);
 
     // The nodes whose steps the output needs.
     private HashSet<Guid> Live(int output)
@@ -842,7 +854,9 @@ internal static class PixelStepWeights
         PixelStepKind.Curve or PixelStepKind.ColorRamp or PixelStepKind.SpriteFlipbook or PixelStepKind.TextureSample => .2,
         PixelStepKind.Tiles => .6,
         PixelStepKind.Shape => .8,
-        PixelStepKind.Edge or PixelStepKind.PolarUv => .3,
+        PixelStepKind.Edge or PixelStepKind.PolarUv or PixelStepKind.Fresnel => .3,
+        // The pieces that a pixel tests on average.
+        PixelStepKind.Lines => .3 + Simple * values.Blocks[step.Table].Rows[0].W / Math.Pow(values.Blocks[step.Table].Rows[0].X, 2),
         _ => Simple
     };
 

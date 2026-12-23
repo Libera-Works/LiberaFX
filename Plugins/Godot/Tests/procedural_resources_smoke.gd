@@ -129,7 +129,48 @@ func has_core_tile_cells(viewport: SubViewport, output: String, sample: String) 
 	player.stop()
 	owner.queue_free()
 	await process_frame
-	return require(same > 1000 and other == 0, "%s has not the cell values of Core: %d green and %d red pixels" % [sample, same, other])
+	return require(same > 1000 and other == 0, "%s has not the numbers of Core: %d green and %d red pixels" % [sample, same, other])
+
+# #410: a ball that is red where Fresnel is above 0.4. How much of it is red follows from the camera (Tests/FresnelFixture.cs); from
+# its middle every back face is looked at straight.
+func has_fresnel(viewport: SubViewport, camera: Camera3D, output: String) -> bool:
+	var owner := Node3D.new()
+	viewport.add_child(owner)
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
+	owner.add_child(player)
+	if not is_there("FresnelBall"):
+		return false
+	if not require(player._play_package(FileAccess.get_file_as_bytes("res://FresnelBall.lfxp")) == 0, "Cannot play FresnelBall: " + player.get_gpu_error()):
+		return false
+	player.set_process(false)
+	if not require(player._advance(0.1) == 0, "Cannot advance FresnelBall"):
+		return false
+	camera.rotation = Vector3.ZERO
+	camera.fov = 100.0
+	camera.near = 0.01
+	for view in [["orthographic", 5.0, 0.36], ["perspective", 1.5, 0.503], ["inside", 0.0, 0.0]]:
+		camera.projection = Camera3D.PROJECTION_ORTHOGONAL if view[0] == "orthographic" else Camera3D.PROJECTION_PERSPECTIVE
+		camera.position = Vector3(0, 0, view[1])
+		await process_frame
+		var drawn: Image = await capture(viewport, "FresnelBall-" + view[0])
+		drawn.save_png(output + "/FresnelBall-" + view[0] + ".png")
+		var green := 0
+		var red := 0
+		for y in range(drawn.get_height()):
+			for x in range(drawn.get_width()):
+				var c := drawn.get_pixel(x, y)
+				if c.r > 0.2:
+					red += 1
+				elif c.g > 0.2:
+					green += 1
+		var part := float(red) / maxf(green + red, 1.0)
+		print("LIBERAFX FresnelBall ", view[0], " green ", green, " red ", red, " part ", part)
+		if not require(green + red > 5000 and absf(part - view[2]) < 0.02, "Fresnel, %s: %f of the ball is red, not %f" % [view[0], part, view[2]]):
+			return false
+	player.stop()
+	owner.queue_free()
+	await process_frame
+	return true
 
 func run() -> void:
 	if not GDExtensionManager.is_extension_loaded("res://liberafx.gdextension"):
@@ -227,8 +268,11 @@ func run() -> void:
 	for sample in ["SweepShapes", "SplineBeam"]:
 		if not await has_core_vertices(viewport, output, sample):
 			return
-	for sample in ["TileCellsHexagons", "TileCellsBricks", "TileCellsTriangles", "TileCellsRhombuses", "TileCellsSphere", "PictureMathsNumbers"]:
+	# LineDistances (#405): a baked texture that compares its distances to lines with those of Core, in the same colours (Tests/LineDistanceFixture.cs).
+	for sample in ["LineDistances", "TileCellsHexagons", "TileCellsBricks", "TileCellsTriangles", "TileCellsRhombuses", "TileCellsSphere", "PictureMathsNumbers"]:
 		if not await has_core_tile_cells(viewport, output, sample):
 			return
+	if not await has_fresnel(viewport, camera, output):
+		return
 	print("PASS: compiler-produced procedural samples; Vulkan compute, generated Model Draw, animation and stop disappearance")
 	quit(0)

@@ -43,6 +43,9 @@ public sealed record ProceduralPixelOperation
     /// <summary>The keys of a Color Ramp between its first and its last one; null for none (<see cref="PictureColorRamp"/>).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public PictureColorKey[]? Keys { get; init; }
+    /// <summary>The lines of a Distance to Lines node.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PictureLineStrip[]? Strips { get; init; }
     public uint Seed { get; init; } = 1;
     public string? ParameterName { get; init; }
     public int ParameterWidth { get; init; } = 1;
@@ -153,7 +156,11 @@ public static class ProceduralResourceSchema
         // 59: light x lerp(1, 1 / the view's exposure, value) (#284). Unchanged where a view has no exposure (CPU preview, render targets).
         "ExposureCompensation",
         // 60-73: the maths nodes of every graph (#114): their node files name the shared node that gives them name and pins.
-        "Divide", "Clamp", "Remap", "Abs", "Step", "Fraction", "Sin", "Cos", "Dot", "Cross", "Length", "Normalize", "Mask", "Break"];
+        "Divide", "Clamp", "Remap", "Abs", "Step", "Fraction", "Sin", "Cos", "Dot", "Cross", "Length", "Normalize", "Mask", "Break",
+        // 74: the distance to a list of lines (#405), section 5 of the same design.
+        "DistanceToLines",
+        // 75: 0 to 1 from the angle between the surface and the camera (#410), section 5 of the same design.
+        "Fresnel"];
     public const uint OutputChannelsKind = 46;
     public const uint DistortionRingKind = 47;
     public const uint DepthFadeKind = 48;
@@ -178,6 +185,8 @@ public static class ProceduralResourceSchema
     public const uint LengthKind = 70;
     public const uint NormalizeKind = 71;
     public const uint MaskKind = 72;
+    public const uint LinesKind = 74;
+    public const uint FresnelKind = 75;
 
     /// <summary>The choices of a kind that has a list: the node's parameter and its values, in the order of <see cref="ProceduralPixelOperation.Mode"/>.</summary>
     public static (string Parameter, string[] Names)? PixelMode(uint kind) => kind switch
@@ -193,6 +202,8 @@ public static class ProceduralResourceSchema
         ShapeKind => ("shape", ["polygon", "star"]),
         PolarUvKind => ("surface", ["flat", "sphere"]),
         DotKind or LengthKind or NormalizeKind => ("components", ["2", "3", "4"]),
+        LinesKind => ("corners", ["sharp", "round"]),
+        FresnelKind => ("glow", ["rim", "middle"]),
         _ => null
     };
     /// <summary>The compiler's Output Channels operation: a fixed stage id, distinct from every authored one.</summary>
@@ -202,10 +213,12 @@ public static class ProceduralResourceSchema
     /// <summary>The numbers of the noises from before the Noise card.</summary>
     public static bool IsRetired(uint kind) => kind is >= 9 and <= 15;
     /// <summary>Pixel operations that read particle or sprite data: Procedural Material only.</summary>
-    public static bool IsMaterialOnly(uint kind) => kind is 30 or >= 33 and <= 39 or >= 43 and <= 45 or DepthFadeKind or CameraFadeKind or LodFadeKind or ExposureCompensationKind;
+    public static bool IsMaterialOnly(uint kind) => kind is 30 or >= 33 and <= 39 or >= 43 and <= 45 or DepthFadeKind or CameraFadeKind or LodFadeKind or ExposureCompensationKind or FresnelKind;
+    /// <summary>Pixel operations that are too heavy to run at each pixel of a draw: Procedural Texture only.</summary>
+    public static bool IsTextureOnly(uint kind) => kind == LinesKind;
     /// <summary>Pixel operations that sample one of the material's texture slots (values[0]).</summary>
     public static bool SamplesTexture(uint kind) => kind is 30 or 43;
-    public static bool IsPixelSource(uint kind) => kind is 0 or 1 or 2 or >= 33 and <= 38 or 45 or OutputChannelsKind or LodFadeKind;
+    public static bool IsPixelSource(uint kind) => kind is 0 or 1 or 2 or >= 33 and <= 38 or 45 or OutputChannelsKind or LodFadeKind or FresnelKind;
     public static bool IsPixelBinary(uint kind) => kind is 16 or >= 17 and <= 22 or 29 or >= 39 and <= 42 or NoiseKind or CurlNoiseKind or TilesKind or PolarUvKind or DivideKind or StepKind or DotKind or CrossKind;
     public static int PixelInputCount(uint kind) => IsPixelSource(kind) ? 0 : kind == 42 ? 4 : kind is 41 or DisplaceKind or ClampKind ? 3 : IsPixelBinary(kind) ? 2 : 1;
     // Compose3/4 retain the 64-byte native ABI: values[0/1] hold Z/W source registers.
@@ -292,6 +305,7 @@ public static class ProceduralResourceSchema
             case DistortionRingKind: p[0] = .65f; p[1] = .25f; p[2] = .03f; break;
             case DepthFadeKind: p[0] = .5f; break;
             case CameraFadeKind: p[0] = .2f; p[1] = .5f; break;
+            case FresnelKind: p[0] = 3; break;
             case DisplaceKind: p[0] = .1f; p[2] = MapMiddle; break;
             case NoiseKind: p[0] = p[1] = p[4] = 4; p[5] = .5f; p[9] = 2; p[11] = 10; break;
             case CurlNoiseKind: p[0] = p[1] = p[4] = 4; p[5] = .5f; p[11] = 10; break;
@@ -303,6 +317,7 @@ public static class ProceduralResourceSchema
             case ClampKind: p[1] = 1; break;
             case RemapKind: p[1] = p[3] = 1; break;
             case MaskKind: (p[1], p[2], p[3]) = (1, 2, 3); break;
+            case LinesKind: p[0] = .12f; break;
         }
         var name = "Parameter";
         if (kind == 38 && existing is not null)
@@ -311,7 +326,8 @@ public static class ProceduralResourceSchema
             for (var suffix = 2; names.Contains(name); ++suffix) name = "Parameter" + suffix;
         }
         return new() { Kind = kind, InputA = input, Mode = kind == NoiseKind ? 2 : 0, Values = p, ParameterName = kind == 38 ? name : null,
-            Curve = kind == CurveKind ? new GpuCurveData { Keys = [new(0, 0, Interpolation: 1), new(1, 1, Interpolation: 1)] } : null };
+            Curve = kind == CurveKind ? new GpuCurveData { Keys = [new(0, 0, Interpolation: 1), new(1, 1, Interpolation: 1)] } : null,
+            Strips = kind == LinesKind ? [new([new(.3f, .05f, .06f), new(.56f, .42f, .045f), new(.42f, .5f, .04f), new(.66f, .95f, 0)])] : null };
     }
     public static ProceduralRecipe Default(string kind) => kind == "ProceduralModel" ? new() { Shape = 14 } :
         kind == "ProceduralMaterial" ? new()
@@ -455,6 +471,15 @@ public static class ProceduralResourceSchema
         for (var i = 0; i < r.Operations.Length; ++i)
         {
             var op = r.Operations[i];
+            if (op is { Kind: LinesKind })
+            {
+                var called = string.IsNullOrWhiteSpace(op.Name) ? "Distance to Lines" : op.Name.Trim();
+                if (kind != "ProceduralTexture")
+                    throw new InvalidDataException($"'{called}' measures every line at each pixel, so it runs only where a Procedural Texture is made. Put it in a Procedural Texture and read that in the material.");
+                if (op.Strips is not { Length: > 0 }) throw new InvalidDataException($"'{called}' has no strips.");
+                if (LineStripsParameter.Problem(op.Strips) is { } problem) throw new InvalidDataException($"'{called}': {problem}" + (LineStripsParameter.Pieces(op.Strips) > LineStripsParameter.MaximumPieces ? LimitRegistry.Cite("picture-line-pieces") : ""));
+                if (op.Values is { Length: 12 } && !(op.Values[0] is > 0 and <= 2)) throw new InvalidDataException($"'{called}' has a reach of {op.Values[0]}; it is more than 0 and at most 2 pictures.");
+            }
             if (op is null || op.Id == Guid.Empty || !ids.Add(op.Id) || op.Kind >= (uint)PixelNames.Length || IsRetired(op.Kind) ||
                 !PixelSource.IsValid(op.InputA, r.Operations, i) || !PixelSource.IsValid(op.InputB, r.Operations, i) || !PixelSource.IsValid(op.InputC, r.Operations, i) ||
                 op.Mode < 0 || op.Mode >= (PixelMode(op.Kind)?.Names.Length ?? 1) ||
@@ -470,6 +495,7 @@ public static class ProceduralResourceSchema
                     op.Values[2] is not (0 or 1) || op.Values[3] < 0 || op.Values[3] >= op.Values[0] * op.Values[1] ||
                     op.Values[3] != MathF.Floor(op.Values[3])) ||
                 (op.Kind == CurveKind) != (op.Curve is { Keys.Count: > 0 }) ||
+                op.Strips is not null && op.Kind != LinesKind ||
                 op.Keys is { } keys && (op.Kind != ColorRampKind || !Finite([.. keys.SelectMany(key => new[] { key.Position, key.Red, key.Green, key.Blue, key.Alpha })], keys.Length * 5)) ||
                 op.Kind is NoiseKind or CurlNoiseKind && (op.Values[0] < 1 || op.Values[1] < 1 ||
                     op.Values[4] is < 1 or > 16 || op.Values[4] != MathF.Floor(op.Values[4]) || op.Values[6] is not (0 or 1 or 2)) ||
@@ -487,6 +513,7 @@ public static class ProceduralResourceSchema
                 op.Kind == DistortionRingKind && (op.Values[0] is < 0 or > 2 || op.Values[1] is <= 0 or > 2) ||
                 op.Kind == ExposureCompensationKind && op.Values[0] is not (>= 0 and <= 1) ||
                 op.Kind == DepthFadeKind && op.Values[0] is not (> 0 and <= 100) ||
+                op.Kind == FresnelKind && op.Values[0] is not (>= .01f and <= 100) ||
                 op.Kind == CameraFadeKind && (op.Values[0] is not (>= 0 and <= 10000) || op.Values[1] is not (> 0 and <= 10000)))
             {
                 throw new InvalidDataException("Invalid procedural pixel operation or forward reference.");
@@ -560,13 +587,14 @@ public static class ProceduralResourceSchema
             (int)ShapeKind => ["CenterU", "CenterV", "Size", "Angle", "Corners", "Dent", "Roundness", null, "Softness", "LineWidth"],
             (int)PolarUvKind => ["CenterU", "CenterV", "Scale", "Angle"], (int)ExposureCompensationKind => ["ExposureCompensation"],
             // Those of an input without a wire have its id, as in every graph.
-            (int)DivideKind or (int)StepKind => ["B"], (int)ClampKind => ["B", "C"], (int)RemapKind => ["InLower", "InUpper", "OutLower", "OutUpper"], _ => []
+            (int)DivideKind or (int)StepKind => ["B"], (int)ClampKind => ["B", "C"], (int)RemapKind => ["InLower", "InUpper", "OutLower", "OutUpper"],
+            (int)LinesKind => ["Reach"], (int)FresnelKind => ["Exponent"], _ => []
         };
         return index < names.Length ? names[index] : null;
     }
 
-    /// <summary>Whether a value of an image node can be a pin of its Procedural Texture or Material: all but a texture slot and a choice from a list.</summary>
-    public static bool CanExpose(uint kind, int index) => !SamplesTexture(kind) && !(kind == NoiseKind && index == 6) && !(kind == TilesKind && index == 3) && PixelParameterName((int)kind, index) is not null;
+    /// <summary>Whether a value of an image node can be a pin of its Procedural Texture or Material: all but a texture slot, a choice from a list and the reach that the compiler sorts lines by.</summary>
+    public static bool CanExpose(uint kind, int index) => !SamplesTexture(kind) && kind != LinesKind && !(kind == NoiseKind && index == 6) && !(kind == TilesKind && index == 3) && PixelParameterName((int)kind, index) is not null;
 
     /// <summary>Whether a value of an image node is a pin of its Procedural Texture or Material: only if the user exposed it.</summary>
     public static bool IsOuterPin(ProceduralPixelOperation op, int index) => CanExpose(op.Kind, index) && (op.Exposed >> index & 1) != 0 && PictureCards.Uses(op, index);

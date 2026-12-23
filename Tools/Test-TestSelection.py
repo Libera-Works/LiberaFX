@@ -17,6 +17,7 @@ Native tests are registered per feature in Core/tests/cmake/<feature>.cmake. Thi
   with it (#246);
 - --tests (named tests) or --selection-json (the selection as data), which the local CI builds on, stop working (#313);
 - --check lets a script pass that is not Python (#315);
+- a Godot smoke plays a package that its files in smokes.json do not list (#410);
 - a run (here of made-up suites) forgets a suite, a step's checks or the failed tests' names, or passes when nothing ran (#305)."""
 import contextlib
 import json
@@ -318,6 +319,18 @@ def as_data(folder: Path) -> None:
     check('godot draw_batching_timing_smoke' in output, f'--check does not report the engine test and the file together.\n{output}')
 
 
+def smoke_packages() -> None:
+    """#410: a package that a Godot smoke plays by name is in the smoke's files. Names in small letters are files that a smoke writes itself."""
+    for name, smoke in json.loads(read('Plugins/Godot/Tests/smokes.json'))['smokes'].items():
+        script = paths.REPOSITORY / f'Plugins/Godot/Tests/{name}.gd'
+        text = script.read_text(encoding='utf-8') if script.is_file() else ''
+        played = set(re.findall(r'"res://([A-Z]\w*)\.lfxp"', text))
+        if '+ ".lfxp"' in text:
+            played |= {sample for names in re.findall(r'for \w+ in \[([^\]]*)\]', text) for sample in re.findall(r'"([A-Z]\w*)"', names)}
+        missing = played - {Path(file['to']).stem for file in smoke.get('files', [])}
+        check(not missing, f'{name}.gd plays {sorted(missing)}, which smokes.json does not list in its files.')
+
+
 def system_scripts() -> None:
     """#315: --check refuses a tracked script for one system, wherever it is."""
     real = test_selection.git_paths
@@ -473,6 +486,7 @@ def main() -> int:
     named_suites(labelled)
     switch_blocks()
     system_scripts()
+    smoke_packages()
     with tempfile.TemporaryDirectory(prefix='liberafx-selection-') as scratch:
         root = Path(scratch)
         # Nothing is built here, so no need to wait for the machine's locks or to run under those of the run that started this.

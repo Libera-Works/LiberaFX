@@ -17,7 +17,11 @@ internal enum PixelStepKind
     Linear, Radial, Ring, Stripes, Checker, Noise, Curl, DistortionRing, TextureSample,
     ColorRamp, Curve, Swizzle, Compose, AlphaMask, NormalFromHeights, OutputChannels,
     Particle, ParticleParam, SpriteFlipbook, SpriteFlipbookUv, SpriteTime, DepthFade, CameraFade,
-    Tiles, Shape, Edge, PolarUv, ExposureCompensation
+    Tiles, Shape, Edge, PolarUv, ExposureCompensation,
+    /// <summary>Texture only (<see cref="PictureLineTable"/>).</summary>
+    Lines,
+    /// <summary>Material only.</summary>
+    Fresnel
 }
 
 /// <summary>Four floats of a program.</summary>

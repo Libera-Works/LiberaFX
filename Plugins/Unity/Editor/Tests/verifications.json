@@ -1373,6 +1373,17 @@
       "timeoutSeconds": 900,
       "$comment": "Render targets (post-process.md R3, R4): slot blends, order, depth test and clearing, own-shader (model, ribbon, metaball) slot draws, then sprites, models, ribbons and Engine Material sprites into the Distortion slot and the composite, built-in and URP when installed (LIBERAFX_RENDER_TARGET_REQUIRE_URP=1 makes a missing URP fail)."
     },
+    "LiberaFx.Unity.Editor.LiberaProceduralPixelCost.Run": {
+      "env": {
+        "LIBERAFX_PROCEDURAL_FIXTURES": "{fixtures}/procedural"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "forceD3d11": true,
+      "after": "LiberaFx.Unity.Editor.LiberaProceduralVerification.Run",
+      "manual": true,
+      "$comment": "#410 timing: 60 layers of a Procedural Model without Fresnel, ms per frame in the log (timings only under the measure lock)."
+    },
     "LiberaFx.Unity.Editor.LiberaProceduralVerification.Run": {
       "group": true,
       "loop": true,

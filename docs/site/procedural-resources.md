@@ -366,6 +366,22 @@ Cutoff as they are; the slot's own blend applies to the rest.
 
 None of them casts shadows. What differs between the engines is in [Engine differences](engine-differences.md#opaque-masked).
 
+## Light the rim of a surface {#fresnel}
+
+Shields, bubbles, ghosts and glass glow where their surface turns away from the camera. The **Fresnel** node of a Procedural Material gives this rim as one number
+from 0 to 1: 0 where the surface faces the camera, 1 where it is seen from the side.
+
+1. Put the material on a round model, for example a **Sphere**, or on metaballs.
+2. Add **Fresnel** and connect it to a **Color Ramp**, or multiply the opacity by it.
+3. **Exponent** sets how thin the rim is: 1 is wide, 3 is the start, 8 is a thin line. It can be a pin.
+4. **Glow** set to **Middle** turns it round: 1 in the middle and 0 at the rim.
+
+- Both sides of a surface give the same, and it works with a perspective and an orthographic camera.
+- It follows the normals of the mesh, so a hard edge of a model stays hard.
+- A sprite that faces the camera and a flat ribbon have no rim: the value is 0 nearly everywhere. In a render target there is no camera, and it is 0 there too.
+- A Procedural Texture has no surface. The node is not offered there.
+- The picture on the node shows a ball.
+
 ## Soften where particles meet the scene {#soft-particles}
 
 Smoke, fog and fire drawn as flat sprites show a hard line where they cut into
@@ -489,6 +505,28 @@ Open the **HitShield** sample: send the Signal `ShieldHit` with the position of 
 - For another angle put **Transform UV** before Tiles. Then the picture no longer tiles.
 - The cellular kinds of **Noise** (Worley and Voronoi) also have **Cell value**, **Center** and **Cell UV**.
 
+### Lines with a core, a rim and light {#lines}
+
+**Distance to Lines** tells how far each pixel is from the edge of a drawn line: 0 on the edge, positive inside, negative outside, in widths of the
+picture. Lightning, cracks and magic circles are bands of this one number.
+
+1. Add **Distance to Lines** in a Procedural Texture.
+2. Write the lines into **Strips**. A strip is a list of points `[across, down, width]`, from 0 to 1 in the picture; a width of 0 is a hairline end:
+   `[{"points": [[0.3, 0.05, 0.06], [0.56, 0.42, 0.045], [0.66, 0.95, 0]]}]`. A branch is a strip that begins at a point of another one.
+3. Connect **Distance** to a **Color Ramp**: light below 0, the rim around 0, the core above it.
+
+| Value | What it does |
+| --- | --- |
+| **Corners** | Sharp or round corners and ends. |
+| **Reach** | The largest distance that is measured. Light can go no farther. |
+| fourth number of a point | Light fall: how much faster the distance grows outside. 2 makes the light half as wide there. |
+| `"closed": true` | The last point joins the first one. |
+| `"set": 1` | The strip belongs to another output: up to four pictures, such as four poses, in one texture (**All four**). |
+
+The lines are measured only when the texture is computed; drawing it costs one texture read. So keep this texture still, and move, colour or
+fade it in the material that reads it: see [when a texture is computed](#when-a-texture-is-computed). A material cannot have this node. One node
+takes up to 4,096 lines from point to point.
+
 ## Bake what does not change {#bake-what-does-not-change}
 
 A Procedural Material computes its picture for every pixel it draws, again for every particle that overlaps. A Procedural
@@ -501,6 +539,17 @@ Texture that does not move is computed once, and the material only reads it. So 
   each frame, but only once for all particles. A quarter of the **Resolution** is a sixteenth of the pixels.
 - **What cannot move to a texture:** anything that reads a particle value, such as its age. You can still add **Particle Seed** to the UV
   before **TextureSample**, so that each particle shows another part.
+
+### When a texture is computed {#when-a-texture-is-computed}
+
+| The texture | When it is computed |
+| --- | --- |
+| never changes, and the import made [a texture asset](engine-integration.md#texture-assets) of it | At the import. The game only reads the asset, and all effects share it |
+| never changes, without an asset | On the graphics card when the first effect that uses it starts. All effects that play share it. When the last one is gone it is released, and the next effect computes it again |
+| moves with time | On the graphics card in every frame, for each playing effect |
+| has a wired value | On the graphics card when the effect starts and each time the value changes, for each playing effect |
+
+So keep a heavy texture still: no time and no wired pin inside it. Put what moves, fades or changes colour into the material that reads it.
 
 Choose the **Resolution** by the finest detail. Soft clouds look good at 256 (512 KB); thin streaks need 512 (2 MB). Seen from very close, a
 texture gets softer, and a live noise does not.

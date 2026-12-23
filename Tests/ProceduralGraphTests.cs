@@ -111,7 +111,7 @@ internal static class ProceduralGraphTests
             var named = Enumerable.Range(0, 12).Select(index => ProceduralResourceSchema.PixelParameterName((int)kind, index)).OfType<string>()
                 .Select(ProceduralGraph.ParameterId).ToArray();
             Require(named.All(id => definition.Parameters.Any(parameter => parameter.Id == id)), $"{name} misses a value.");
-            Require(NodeAvailability.IsUsable(definition, NodePlace.ProceduralMaterial) &&
+            Require(NodeAvailability.IsUsable(definition, NodePlace.ProceduralMaterial) != ProceduralResourceSchema.IsTextureOnly(kind) &&
                 NodeAvailability.IsUsable(definition, NodePlace.ProceduralTexture) != ProceduralResourceSchema.IsMaterialOnly(kind) &&
                 NodeAvailability.UsablePlaces(definition).All(place => place is NodePlace.ProceduralTexture or NodePlace.ProceduralMaterial),
                 $"{name} is usable in the wrong places.");
@@ -120,7 +120,7 @@ internal static class ProceduralGraphTests
                 .All(value => definition.Parameters.Single(parameter => parameter.Id == ProceduralGraph.ParameterId(value)).DisplayNameKey is not { } key ||
                     key == ProceduralResourceSchema.PixelLabelKey(kind, value)), $"{name} has another label in the stack.");
             // A node without saved values is the operator as the palette adds it.
-            var material = Node("ProceduralMaterial");
+            var material = Node(ProceduralResourceSchema.IsTextureOnly(kind) ? "ProceduralTexture" : "ProceduralMaterial");
             var fresh = ProceduralResourceSchema.CreatePixel(kind, 0);
             var child = ProceduralPixelGraph.FromRecipe(new() { Operations = [fresh], OutputRegister = 1 }, material.Id);
             child = child with { Nodes = child.Nodes.Select(node => node with { Parameters = null }).ToArray() };

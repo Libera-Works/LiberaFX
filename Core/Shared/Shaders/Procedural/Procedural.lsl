@@ -13,5 +13,6 @@ void GenerateMain(uint3 id)
     // A texture bake sees no scene: depth and camera are far, so Depth Fade and Camera Fade are 1.
     particle.view=float4(65504.0,65504.0,0,0);
     particle.lodFade=float4(0,0,0,0);
+    particle.normal=float3(0,0,0); particle.toward=float3(0,0,0);
     LIBERA_STORE(Output,texel,EvaluatePixel((float2(texel)+.5)/float(LIBERA_CONST(Resolution)),particle LIBERA_CONTEXT_ARGS));
 }

@@ -33,6 +33,7 @@ internal static class SingleValuePictureTests
         Require(images.Length > 40 && missing.Length == 0, "Outputs of image nodes without \"singleValue\" in their node file: " + string.Join(", ", missing));
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var material = graph.CreateNode(new("ProceduralMaterial"));
+        var texture = graph.CreateNode(new("ProceduralTexture"));
         var problems = new List<string>();
         var evaluated = 0;
         foreach (var definition in images)
@@ -48,7 +49,7 @@ internal static class SingleValuePictureTests
                         op = ProceduralResourceSchema.WithPixelInput(op, definition.InputPorts!.TakeWhile(item => item.Id != input).Count(), 1);
                     var recipe = new ProceduralRecipe { Operations = [ProceduralResourceSchema.CreatePixel(Radial, 0), op], OutputRegister = PixelSource.Of(2, output) };
                     ProceduralTexturePreviewFrame frame;
-                    try { frame = Render(graph, material, recipe); }
+                    try { frame = Render(graph, ProceduralResourceSchema.IsTextureOnly(kind) ? texture : material, recipe); }
                     catch (InvalidDataException) when (mode > 0) { break; } // no such choice
                     evaluated++;
                     Require(SingleValueRule.Shows(recipe), $"{definition.Kind.Value}.{port.Id} must count as a single value here.");

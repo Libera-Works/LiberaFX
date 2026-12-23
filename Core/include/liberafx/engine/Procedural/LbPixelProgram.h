@@ -92,8 +92,19 @@ enum class PixelOperation : std::uint32_t
                         // 4 the outline of a shape, 5 a filled shape
     PolarUv,            // a UV, b (centre u, v, scale, degrees): (part of a whole turn, distance times scale)
     ExposureCompensation, // material only: a light and alpha, b.x (0 follows the view's exposure, 1 cancels it) (#284)
+    // Texture only.
+    Lines,              // a UV; t (cells a side, reach, pieces, entries), then for each cell (first entry, entries), two in a row,
+                        // the entries, four in a row, and three rows for each piece. An entry is twice the piece's number, and one
+                        // more for the last piece of its strip in this cell. A piece is, in variant 0 (sharp corners), its left side
+                        // (u, v, u, v), its right side, (fall at its start, at its end, 1 an open start + 2 an open end, set); in
+                        // variant 1 (round) its middle line, (radius at its start, at its end, 0, 0) and the same third row. The
+                        // result is the distance to the edge for the sets 0 to 3, positive inside, within +-reach
+    // Material only (#410).
+    Fresnel,            // b (exponent); 0 where the surface faces the camera, 1 at its rim; variant 1 the other way round
     End                 // not an operation: the first free number
 };
+inline constexpr std::uint32_t kPixelMaximumLinePieces = 4096;
+inline constexpr std::uint32_t kPixelMaximumLineCells = 64; // a side
 
 // Two to four operations of the shared table in one step, on all four lanes. The compiler puts them together
 // (PixelProgramFusing.cs). L limits a running result to +-65504 as the result of a separate step is, so one step gives the same

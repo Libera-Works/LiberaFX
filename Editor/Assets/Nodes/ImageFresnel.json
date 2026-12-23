@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a8910000004b",
+  "namespace": "LiberaFx",
+  "kind": "ImageFresnel",
+  "name": "Image Fresnel",
+  "displayNameKey": "Procedural.Pixel.Fresnel",
+  "descriptionKey": "Procedural.PixelDesc.Fresnel",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/Fresnel",
+  "inputPorts": [],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4", "singleValue": "always"}
+  ],
+  "parameters": [
+    {"id": "glow", "name": "Glow", "displayNameKey": "PictureNodes.Fresnel.Glow", "type": "string", "defaultValue": "rim", "editor": {"kind": "choices", "choices": [{"value": "rim", "name": "Rim", "displayNameKey": "PictureNodes.Fresnel.Rim"}, {"value": "middle", "name": "Middle", "displayNameKey": "PictureNodes.Fresnel.Middle"}]}},
+    {"id": "exponent", "name": "Exponent", "displayNameKey": "Procedural.Parameter.Power", "type": "float", "defaultValue": 3}
+  ]
+}

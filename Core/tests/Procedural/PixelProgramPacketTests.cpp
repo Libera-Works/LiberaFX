@@ -22,7 +22,8 @@ using liberafx::procedural_adapter::Definition;
 static_assert(static_cast<int>(PixelOperation::PixelSize) == 1024 && static_cast<int>(PixelOperation::MoveUv) == 1027 &&
     static_cast<int>(PixelOperation::Noise) == 1035 && static_cast<int>(PixelOperation::ColorRamp) == 1039 &&
     static_cast<int>(PixelOperation::Curve) == 1040 && static_cast<int>(PixelOperation::OutputChannels) == 1045 &&
-    static_cast<int>(PixelOperation::ExposureCompensation) == 1057 && static_cast<int>(PixelOperation::End) == 1058);
+    static_cast<int>(PixelOperation::ExposureCompensation) == 1057 &&
+    static_cast<int>(PixelOperation::Lines) == 1058 && static_cast<int>(PixelOperation::Fresnel) == 1059 && static_cast<int>(PixelOperation::End) == 1060);
 static_assert(static_cast<int>(FusedPixelOperation::MultiplyAdd) == 1000 && static_cast<int>(FusedPixelOperation::PowerPositive) == 1006 && kPixelSaturate == 256);
 
 auto fixtureBytes() -> std::vector<std::uint8_t>
@@ -59,6 +60,14 @@ void testLines()
     }
     LIBERAFX_CHECK(draw(size - 2, 3, lines.data()) == LIBERA_INVALID_ARGUMENT && draw(size + 1, 0, lines.data()) == LIBERA_INVALID_ARGUMENT);
     LIBERAFX_CHECK(draw(0, 1, nullptr) == LIBERA_INVALID_ARGUMENT);
+    // A picture of another size.
+    auto few = std::vector<float>(24 * 2 * 4);
+    const auto sized = [&](std::uint32_t first) {
+        return libera_procedural_pixel_draw_sized_lines(&program.pixel, program.rows.data(), rowCount, 0, 24, first, 2, nullptr, nullptr, nullptr, few.data());
+    };
+    LIBERAFX_CHECK(sized(6) == LIBERA_OK && sized(23) == LIBERA_INVALID_ARGUMENT);
+    const auto wanted = pixel(program, 5.5f / 24.0f, 7.5f / 24.0f);
+    LIBERAFX_CHECK(std::memcmp(wanted.data(), few.data() + (24 + 5) * 4, sizeof(float) * 4) == 0);
 }
 
 void testFixture()
@@ -118,7 +127,7 @@ void testBrokenPackets()
         {"output not written", [](auto& p) { p.header.output = 3; }},
         {"output row", [](auto& p) { p.header.output = -100; }},
         {"output nothing", [](auto& p) { p.header.output = kPixelNoInput; }},
-        {"unknown operation", [](auto& p) { p.steps[0][0] = 1058; }},
+        {"unknown operation", [](auto& p) { p.steps[0][0] = 1060; }},
         {"operation of the old noises", [](auto& p) { p.steps[0][0] = 2009; }},
         {"shared operation without a pixel form", [](auto& p) { p.steps[0][0] = 41; }},
         {"half an operation", [](auto& p) { p.steps[0][0] = 1030.5f; }},

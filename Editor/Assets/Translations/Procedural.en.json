@@ -334,6 +334,7 @@
   "Procedural.Pixel.DepthFade": "Depth Fade (soft particle)",
   "Procedural.Pixel.CameraFade": "Camera Fade",
   "Procedural.Pixel.LodFade": "LOD Fade",
+  "Procedural.Pixel.Fresnel": "Fresnel",
   "Procedural.OutputChannels": "RGBA output",
   "Procedural.OutputChannels.Custom": "Map R, G, B, A separately (render targets)",
   "Procedural.ExposePin": "Expose as pin",
@@ -405,6 +406,7 @@
   "Procedural.PixelDesc.DepthFade": "0 where the scene is right behind the pixel, rising to 1 at the fade distance. Multiply alpha by it to soften where smoke meets the ground. 1 where the engine has no scene depth.",
   "Procedural.PixelDesc.CameraFade": "0 closer to the camera than the fade start, rising to 1 over the fade length. Multiply alpha by it so particles vanish before they touch the camera.",
   "Procedural.PixelDesc.LodFade": "This draw's LOD transition in the view it is drawn in, as three channels: fade (1 fully shown; rises from 0 coming in, falls to 0 going out), progress (0 to 1 through the window, 1 outside) and direction (+1 in, -1 out, 0 not switching). Read one with Channel and multiply your alpha by the fade. A draw whose material reads it keeps drawing through the transition window of the LOD settings. The preview shows 1, 1, 0.",
+  "Procedural.PixelDesc.Fresnel": "A glow at the rim of a surface, for shields, bubbles, ghosts and glass. 0 where the surface faces the camera, 1 where it is seen from the side; Exponent makes the rim thinner, and Glow Middle turns it round. Both sides of a surface give the same. It needs a round surface: a sprite that faces the camera or a flat ribbon is 0 nearly everywhere. The picture shows a ball. Colour it with a Color Ramp, or multiply the opacity by it.",
   "Procedural.Pixel.Displace": "Displace",
   "Procedural.Pixel.Noise": "Noise",
   "Procedural.Pixel.CurlNoise": "Curl Noise",
@@ -462,5 +464,7 @@
   "Procedural.Parameter.OutLower": "To: lower",
   "Procedural.Parameter.OutUpper": "To: upper",
   "Procedural.Parameter.Components": "Channels used",
+  "Procedural.Pixel.DistanceToLines": "Distance to Lines",
+  "Procedural.PixelDesc.DistanceToLines": "How far a pixel is from the edge of a drawn line: 0 on the edge, positive inside, negative outside, in widths of the picture. A core, a rim, an ink line and the light around it are bands of this one number, for example with a Color Ramp. Strips are runs of points, each with its place, its width and its light fall (how much faster the distance grows outside). Up to four sets have a distance each. It runs only when the texture is computed, and drawing costs one texture read. Keep this texture still: without time and wired values it is computed once and shared by all effects that play. Move, colour or fade it in the material that reads it.",
   "Procedural.TextureMemory": "Graphics memory: {0}. A texture that moves or has a wired pin needs it once for each playing effect."
 }

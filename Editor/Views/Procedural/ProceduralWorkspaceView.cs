@@ -508,6 +508,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         {
             var kind = i;
             if (!Model && ProceduralResourceSchema.IsMaterialOnly((uint)kind) && ProceduralResourceSchema.Name(_node.Definition.Kind) != "ProceduralMaterial") continue;
+            if (!Model && ProceduralResourceSchema.IsTextureOnly((uint)kind) && ProceduralResourceSchema.Name(_node.Definition.Kind) != "ProceduralTexture") continue;
             if (!Model && !ProceduralResourceSchema.IsAuthorable((uint)kind)) continue;
             var key = Model ? KindKey(choices[i]) : "Pixel." + choices[i];
             var item = new MenuItem { Header = T(key) };

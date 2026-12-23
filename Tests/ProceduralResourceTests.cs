@@ -51,7 +51,30 @@ internal static class ProceduralResourceTests
         SceneFades();
         LodFade();
         ExposureCompensation();
+        Fresnel();
     }
+    // #410: a material has it and a texture refuses it.
+    private static void Fresnel()
+    {
+        // What the engine checks draw: it opens in the editor, and it can be built.
+        var ball = new GraphWorkspaceViewModel(new UndoRedoManager()); ball.InitializeFromSnapshot(FresnelFixture.Create());
+        using (var project = new MemoryStream()) new ProjectFileService().SaveAsync(project, ball).GetAwaiter().GetResult();
+        SpawnableGroupPackage.Compile(ball.CreateSnapshot());
+        var fresnel = ProceduralResourceSchema.CreatePixel(ProceduralResourceSchema.FresnelKind, 0);
+        var recipe = new ProceduralRecipe { Operations = [fresnel], OutputRegister = 1 };
+        Require(ProceduralResourceSchema.PixelNames[75] == "Fresnel" && fresnel.Values[0] == 3 && ProceduralResourceSchema.PixelInputCount(fresnel.Kind) == 0, "Fresnel has an exponent of 3 and no input.");
+        ProceduralResourceSchema.Validate(recipe, "ProceduralMaterial");
+        foreach (var (kind, exponent) in new[] { ("ProceduralTexture", 3f), ("ProceduralMaterial", 0f), ("ProceduralMaterial", 101f) })
+        {
+            var bad = fresnel with { Values = [.. fresnel.Values] };
+            bad.Values[0] = exponent;
+            var refused = false;
+            try { ProceduralResourceSchema.Validate(recipe with { Operations = [bad] }, kind); }
+            catch (InvalidDataException) { refused = true; }
+            Require(refused, $"{kind} accepted Fresnel with exponent {exponent}.");
+        }
+    }
+
     // #285: LOD Fade is a material-only source (quality-lod.md 8.2.9).
     private static void LodFade()
     {
@@ -552,10 +575,10 @@ internal static class ProceduralResourceTests
         if (!Path.IsPathFullyQualified(directory) || Directory.Exists(directory))
             throw new ArgumentException("Use a new isolated absolute fixture directory.");
         Directory.CreateDirectory(directory);
-        foreach (var name in (string[])["Slash", "Shockwave", "Beam", "ModelOnly", "FixedModel", "ConnectedModel", "PointModels", "Petals", "PointSetPetals", "SplinePetals", "GpuSplinePetals", "Tornado", "Vine", "SweepShapes", "SplineBeam", PictureMathsTests.Name, PictureMathsTests.NumbersName, .. TileCellFixture.Names])
+        foreach (var name in (string[])["Slash", "Shockwave", "Beam", "ModelOnly", "FixedModel", "ConnectedModel", "PointModels", "Petals", "PointSetPetals", "SplinePetals", "GpuSplinePetals", "Tornado", "Vine", "SweepShapes", "SplineBeam", LineDistanceFixture.Name, FresnelFixture.Name, PictureMathsTests.Name, PictureMathsTests.NumbersName, .. TileCellFixture.Names])
         {
             var shapes = default(GraphNodeSnapshot);
-            var snapshot = Array.IndexOf(TileCellFixture.Names, name) is >= 0 and var tiles ? TileCellFixture.Create(tiles) : name == PictureMathsTests.NumbersName ? PictureMathsTests.CreateNumbers() : name == PictureMathsTests.Name ? PictureMathsTests.Create() : name == "SweepShapes" ? SweepShapes(out shapes) : name == "Tornado" ? ParticleSamples.Create(ParticleSamples.TornadoName) : name == "SplineBeam" ? TwistingBeam() : name == "Vine" ? ParticleSamples.Create(ParticleSamples.VineName) : name == "PointModels" ? PointModels() : name == "PointSetPetals" ? PointSetPetals("ProceduralModel") : name == "SplinePetals" ? SplinePetals() : name == "GpuSplinePetals" ? GpuSplinePetals() : name == "Petals" ? ParticleSamples.Create(ParticleSamples.PetalsName) :
+            var snapshot = Array.IndexOf(TileCellFixture.Names, name) is >= 0 and var tiles ? TileCellFixture.Create(tiles) : name == LineDistanceFixture.Name ? LineDistanceFixture.Create() : name == FresnelFixture.Name ? FresnelFixture.Create() : name == PictureMathsTests.NumbersName ? PictureMathsTests.CreateNumbers() : name == PictureMathsTests.Name ? PictureMathsTests.Create() : name == "SweepShapes" ? SweepShapes(out shapes) : name == "Tornado" ? ParticleSamples.Create(ParticleSamples.TornadoName) : name == "SplineBeam" ? TwistingBeam() : name == "Vine" ? ParticleSamples.Create(ParticleSamples.VineName) : name == "PointModels" ? PointModels() : name == "PointSetPetals" ? PointSetPetals("ProceduralModel") : name == "SplinePetals" ? SplinePetals() : name == "GpuSplinePetals" ? GpuSplinePetals() : name == "Petals" ? ParticleSamples.Create(ParticleSamples.PetalsName) :
                 ProceduralSamples.Create(name is "ModelOnly" or "FixedModel" or "ConnectedModel" ? "Slash" : name);
             if (name is "FixedModel" or "ConnectedModel") snapshot = Reshaped(snapshot, connected: name == "ConnectedModel");
             if (name == "ModelOnly")

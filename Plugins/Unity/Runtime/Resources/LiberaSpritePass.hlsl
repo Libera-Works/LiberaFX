@@ -59,6 +59,7 @@ struct LiberaSpriteVaryings
     nointerpolation float4 custom3 : TEXCOORD9;
     nointerpolation float2 particleIndex : TEXCOORD10; // the index and the local time (#300)
     float3 viewPosition : TEXCOORD11;
+    nointerpolation float3 viewNormal : TEXCOORD12; // the quad has one
 };
 
 LiberaSpriteVaryings LiberaSpriteVertex(LiberaSpriteAttributes v)
@@ -75,6 +76,7 @@ LiberaSpriteVaryings LiberaSpriteVertex(LiberaSpriteAttributes v)
     o.position = LIBERA_SPRITE_CLIP(v.vertex.xyz);
     o.uv = v.uv;
     o.viewPosition = mul(UNITY_MATRIX_MV, float4(v.vertex.xyz, 1.0)).xyz;
+    o.viewNormal = cross(mul((float3x3)UNITY_MATRIX_MV, float3(1, 0, 0)), mul((float3x3)UNITY_MATRIX_MV, float3(0, 1, 0)));
     o.color = LiberaColor();
     o.current = LiberaFlipbookCurrent();
     o.next = LiberaFlipbookNext();
@@ -121,6 +123,8 @@ float4 LiberaSpritePixel(LiberaSpriteVaryings i, float2 uv)
     particle.spriteTime = i.times;
     particle.view = LiberaSceneView(i.position, i.viewPosition);
     particle.lodFade = _LiberaLodFade;
+    particle.normal = i.viewNormal;
+    particle.toward = LiberaViewToward(i.viewPosition);
     float4 value = EvaluatePixel(uv, particle);
     value.rgb *= _Emission;
     return value;

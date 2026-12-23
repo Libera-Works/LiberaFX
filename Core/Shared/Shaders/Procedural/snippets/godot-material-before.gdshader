@@ -33,6 +33,8 @@ vec4 ReadPixelRow(uint row) { return texelFetch(pixel_program,ivec2(int(row&255u
 // Forward+ and Mobile use reversed-Z NDC depth 0..1; Compatibility uses -1..1. libera_metres_per_unit is
 // 1 / the effect's unitsPerMetre (#162), set with the material binding; 1 at Godot's default basis.
 uniform float libera_metres_per_unit=1.0;
+// The last two members of ParticleMaterialValues in fragment(): the normal and the way to the camera, in view space.
+#define LIBERA_SURFACE_ANGLE NORMAL,(PROJECTION_MATRIX[3][3]>0.5?vec3(0.0,0.0,1.0):-VERTEX)
 #if defined(LIBERA_OPAQUE) || defined(LIBERA_MASKED)
 vec4 LiberaSceneView(vec2 screen_uv, vec3 view_vertex, mat4 inv_projection)
 {

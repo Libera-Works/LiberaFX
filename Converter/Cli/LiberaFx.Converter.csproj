@@ -271,8 +271,10 @@
     <Compile Include="..\..\Editor\Models\Graph\GeometrySweep.cs" Link="Models\GeometrySweep.cs" />
     <Compile Include="..\..\Editor\Models\Graph\CurveParameter.cs" Link="Models\CurveParameter.cs" />
     <Compile Include="..\..\Editor\Models\Graph\ColorKeysParameter.cs" Link="Models\ColorKeysParameter.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\LineStripsParameter.cs" Link="Models\LineStripsParameter.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GeometryBudget.cs" Link="Models\GeometryBudget.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GeometryGraphEdits.cs" Link="Models\GeometryGraphEdits.cs" />
+    <Compile Include="..\Cpu\PictureLineTable.cs" Link="Services\PictureLineTable.cs" />
     <Compile Include="..\Cpu\ProceduralProgramBindings.cs" Link="Services\ProceduralProgramBindings.cs" />
     <Compile Include="..\Cpu\ProceduralLowering.cs" Link="Services\ProceduralLowering.cs" />
     <Compile Include="..\Cpu\ProceduralDefinitionWriter.cs" Link="Services\ProceduralDefinitionWriter.cs" />

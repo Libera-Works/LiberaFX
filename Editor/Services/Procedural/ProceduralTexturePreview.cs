@@ -36,7 +36,7 @@ internal static class ProceduralTexturePreview
             // half of a life of one second, so what follows the age is neither at its start nor gone, with the middle seed (0 to 1), so an offset by "seed - 0.5" is none. Its custom values are 0.
             Marshal.Copy([.5f, .5f, 1, .5f, 1, 1, 1, 1, .. new float[16]], 0, particle, 24);
             var validate = Marshal.GetDelegateForFunctionPointer<Validate>(NativeLibrary.GetExport(library, "libera_procedural_pixel_validate"));
-            var sample = Marshal.GetDelegateForFunctionPointer<SampleParticleValues>(NativeLibrary.GetExport(library, "libera_procedural_pixel_sample_particle"));
+            var draw = Marshal.GetDelegateForFunctionPointer<DrawLines>(NativeLibrary.GetExport(library, "libera_procedural_pixel_draw_sized_lines"));
             // The packet is the program and its rows (LbPixelProgram.h).
             var (rows, count) = (memory + ProgramBytes, (uint)(bytes.Length - ProgramBytes) / 16);
             var validation = validate(memory, rows, count, out var usesTime);
@@ -64,21 +64,26 @@ internal static class ProceduralTexturePreview
                 return 0;
             };
             var samplerPtr = Marshal.GetFunctionPointerForDelegate(sampler);
+            // Core checks the program at each call, and a long table takes longer to check than a pixel to draw: many lines at once.
+            const int band = 16;
+            var drawn = new float[size * band * 4];
             var pixels = new byte[size * size * 4];
-            var rgba = new float[4];
             var values = new float[size * size * 3];
             var (range, visible) = (0f, false);
             for (var y = 0; y < size; y++)
             {
-                cancellation.ThrowIfCancellationRequested();
+                if (y % band == 0)
+                {
+                    cancellation.ThrowIfCancellationRequested();
+                    var result = draw(memory, rows, count, time, (uint)size, (uint)y, (uint)Math.Min(band, size - y), samplerPtr, 0, particle, drawn);
+                    if (result != 0) throw new InvalidDataException("The procedural preview could not evaluate the pixel program (" + result + ").");
+                }
                 for (var x = 0; x < size; x++)
                 {
-                    var result = sample(memory, rows, count, (x + .5f) / size, (y + .5f) / size,
-                        time, samplerPtr, 0, particle, rgba);
-                    if (result != 0) throw new InvalidDataException("The procedural preview could not evaluate the pixel program (" + result + ").");
+                    var rgba = drawn.AsSpan((y % band * size + x) * 4, 4);
                     var offset = (y * size + x) * 4;
                     var alpha = Math.Clamp(rgba[3], 0, 1);
-                    rgba.AsSpan(0, 3).CopyTo(values.AsSpan((y * size + x) * 3));
+                    rgba[..3].CopyTo(values.AsSpan((y * size + x) * 3));
                     visible |= alpha > 0;
                     for (var c = 0; c < 3; c++) if (float.IsFinite(rgba[c])) range = Math.Max(range, Math.Abs(rgba[c]));
                     // Avalonia consumes premultiplied BGRA pixels.
@@ -152,6 +157,8 @@ internal static class ProceduralTexturePreview
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int SampleParticleValues(nint program, nint rows, uint count, float u, float v, double time,
         nint sampler, nint context, nint particle, [Out] float[] rgba);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int DrawLines(nint program, nint rows, uint count, double time, uint size, uint firstLine, uint lineCount, nint sampler, nint context, nint particle, [Out] float[] rgba);
     private static byte Channel(float value) => (byte)Math.Clamp((int)MathF.Round(Math.Clamp(value, 0, 1) * 255), 0, 255);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int SampleTexture(nint context, uint slot, float u, float v, nint rgbaPtr);

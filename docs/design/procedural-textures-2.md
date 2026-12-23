@@ -416,6 +416,60 @@ So #348 adds operation numbers and code, and no change of the form.
 - **Polar UV on a sphere** (variant 1 of 1056) measures along the surface. Variant 2 is not a choice of the node: the compiler makes Cell UV with it.
   Its centre is an input now, so a wire can move it in each pixel, and from an exposed value.
 
+### Distance to lines (#405)
+
+Lightning, cracks, ink strokes and magic circles are one shape made of lines with a core, a rim, an ink line and light around it. All of these are bands
+of one number: how far a pixel is from the edge of the line. **Distance to Lines** (pixel kind 74, operation 1058, `PixelLines` in `PixelInterpreter.lsl`)
+gives it, exactly and in one step.
+
+- **Data:** strips of points, each with a place, a full width and a light fall. A strip may be closed and belongs to one of four sets, each with a
+  distance of its own. The numbers are saved with the node (`lineStrips`); nothing is random while playing.
+- **Result:** 0 at the edge, positive inside, negative outside, in widths of the picture, held within Reach on both sides. Light fall multiplies the outer distance only.
+  This is a length, not Shape's 0 to 1, because bands beside a line must have the same width along all of it.
+- **No seam:** a strip is one shape. Two pieces share their corner to the bit, and an end inside a strip is no edge.
+- **Corners:** sharp ones are worked out by the compiler (`PictureLineTable`) and reach four half widths at most, so one of less than 29 degrees is cut.
+  Round pieces are the shape around two discs. Inside, the distance of round pieces is the largest one of a single piece.
+- **Texture only.** A material refuses the node with a sentence, and a material's shader does not contain the code (`LIBERA_PIXEL_BAKE`), so no draw gets heavier.
+- **Cells:** the compiler gives each cell of a grid the pieces that can decide a distance in it. The numbers are those of a picture without cells
+  (tested to 1e-6), only sooner. Core checks every number of the table before a shader sees it; the bands of a bake follow the fullest line of cells.
+
+Measured before the form was fixed, with drawn bolts, Reach 0.12, 512 x 512 pixels, one CPU thread and one graphics card (RX 6700 XT, D3D11):
+
+| Pieces | Cells a side | Rows | Tests for a pixel | CPU | GPU |
+| --- | --- | --- | --- | --- | --- |
+| 52 | none | 171 | 52 | 181 ms | 0.4 ms |
+| 52 | 16 | 461 | 2.7 | 15 ms | 0.03 to 0.14 ms |
+| 386 | none | 1,257 | 386 | 1,269 ms | 3.2 ms |
+| 386 | 32 | 3,469 | 7 | 30 ms | 0.07 to 0.31 ms |
+| 1,308 | none | 4,253 | 1,308 | not measured | 11 ms |
+| 1,308 | 32 | 10,555 | 24 | 81 to 93 ms | 0.2 ms |
+| 1,308 | 64 | 18,208 | 12 | 36 to 65 ms | 0.1 ms |
+
+The two GPU numbers are the same work at two clock speeds of the card. So up to 16 pieces have 8 cells a side, up to 100 have 16, up to 1,500 have 32,
+and more have 64. The largest node has 4,096 pieces (`picture-line-pieces`).
+
+**Tests:** `testLines` in `PixelProgramOperationTests.cpp`, `--distance-to-lines`. `Tests/LineDistanceFixture.cs` makes an effect whose baked texture compares its
+distances with those of Core along a row and a column; the three procedural engine tests draw it.
+
+### Fresnel (#410)
+
+Pixel kind 75, operation 1059, `PixelFresnel` in `PixelInterpreter.lsl`: `(1 - |normal . toward|) ^ exponent`, or one less that. Material only.
+
+- **What a material gets.** `ParticleMaterialValues` ends with `normal` and `toward`, in one space and of any length. Only the step makes them length 1, so a material
+  without it calculates nothing more. Zero is no surface and counts as one that faces the camera (bakes, render targets, the post-process billboards).
+- **Toward** is the way from the pixel to the camera, or the view axis of an orthographic camera. The absolute value makes both sides the same, so no engine's rule
+  for turning the normal of a back face matters.
+
+| Engine | Normal | Toward |
+|---|---|---|
+| Unreal | `Parameters.TangentToWorld[2]`, in the Custom node of the 24 `M_Procedural_*` masters | `Parameters.CameraVector` |
+| Unity | the mesh's, passed to the pixel in view space (`LiberaViewNormal`); a sprite's is that of its quad | `LiberaViewToward` |
+| Godot | `NORMAL`; a GPU ribbon's own varying | `LIBERA_SURFACE_ANGLE`, from `VERTEX` and `PROJECTION_MATRIX` |
+| Core | a ball that fills the picture, for the preview | the view axis |
+
+**Tests:** `PixelProgramOperationTests.cpp`, `Fresnel` in `ProceduralResourceTests.cs`, and in each engine a ball that is red above 0.4 (`Tests/FresnelFixture.cs`): how
+much of it is red follows from the camera, seen orthographic, in perspective and from inside.
+
 ## 6. One source for the shader and the CPU
 
 `Core/Source/Gpu/GpuReference.cmake` already compiles shader text as C++. The interpreter and the noises go the same way.

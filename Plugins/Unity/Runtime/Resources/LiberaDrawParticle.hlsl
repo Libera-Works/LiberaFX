@@ -19,8 +19,8 @@ float4 LiberaDrawColor(float4 row)
     float4 one = float4(1, 1, 1, 1);
     return _LiberaParameterLayout.z > 0.5 ? LiberaParameterRead(row, LIBERA_CHANNEL_libera_Color, one) : one;
 }
-// color: the one this draw has after its Render Graph (#337); view: LiberaSceneView.
-ParticleMaterialValues LiberaDrawParticle(float2 segment, float4 color, float4 view)
+// color: the one this draw has after its Render Graph (#337); view: LiberaSceneView; normal and toward: LiberaViewNormal, LiberaViewToward.
+ParticleMaterialValues LiberaDrawParticle(float2 segment, float4 color, float4 view, float3 normal, float3 toward)
 {
     ParticleMaterialValues particle;
     particle.color = color;
@@ -29,6 +29,8 @@ ParticleMaterialValues LiberaDrawParticle(float2 segment, float4 color, float4 v
     particle.spriteCurrent = particle.spriteNext = particle.spriteTime = float4(0, 0, 0, 0);
     particle.view = view;
     particle.lodFade = _LiberaLodFade;
+    particle.normal = normal;
+    particle.toward = toward;
 #if defined(LIBERA_RIBBON_VALUES)
     LiberaRibbonSegment(segment);
     particle.standard = LiberaRibbonStandard(LiberaRibbonValue(0u, 0u), LiberaRibbonValue(1u, 0u), liberaRibbonPlace);

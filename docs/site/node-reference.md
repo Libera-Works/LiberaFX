@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 501 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 503 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -68,7 +68,7 @@ This reference covers 501 built-in authoring definitions. Some typed variants ar
   - [Point Sets (16)](#family-group-point-sets)
   - [Post Process (1)](#family-group-post-process)
   - [Preview (1)](#family-group-preview)
-  - [Procedural (89)](#family-group-procedural)
+  - [Procedural (91)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (14)](#family-group-topology)
 - [Standard Group Modules (46)](#standard-modules)
@@ -5436,6 +5436,19 @@ This reference covers 501 built-in authoring definitions. Some typed variants ar
   - Read map as `readMapAs` (`string`): `"amount"`
   - Direction (degrees) `direction` (`float`): `0`
 
+<span id="node-imagedistancetolines"></span>
+#### Distance to Lines
+
+`ImageDistanceToLines` — How far a pixel is from the edge of a drawn line: 0 on the edge, positive inside, negative outside, in widths of the picture. A core, a rim, an ink line and the light around it are bands of this one number, for example with a Color Ramp. Strips are runs of points, each with its place, its width and its light fall (how much faster the distance grows outside). Up to four sets have a distance each. It runs only when the texture is computed, and drawing costs one texture read. Keep this texture still: without time and wired values it is computed once and shared by all effects that play. Move, colour or fade it in the material that reads it.
+
+- **Inputs:** UV `uv`: `FloatX4`
+- **Outputs:** Distance `value`: `FloatX4`, Distance of set 1 `distance1`: `FloatX4`, Distance of set 2 `distance2`: `FloatX4`, Distance of set 3 `distance3`: `FloatX4`, All four distances `all`: `FloatX4`
+- **Usable in:** Procedural Texture
+- **Settings and defaults:**
+  - Strips `strips` (`lineStrips`): `[{"points": [[0.3, 0.05, 0.06], [0.56, 0.42, 0.045], [0.42, 0.5, 0.04], [0.66, 0.95, 0]]}]`
+  - Corners `corners` (`string`): `"sharp"`
+  - Reach `reach` (`float`): `0.12`
+
 <span id="node-imagedistortionring"></span>
 #### Distortion Ring
 
@@ -5505,6 +5518,18 @@ This reference covers 501 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Value `value`: `FloatX4`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Also found by:** `Fract`, `Frac`
+
+<span id="node-imagefresnel"></span>
+#### Fresnel
+
+`ImageFresnel` — A glow at the rim of a surface, for shields, bubbles, ghosts and glass. 0 where the surface faces the camera, 1 where it is seen from the side; Exponent makes the rim thinner, and Glow Middle turns it round. Both sides of a surface give the same. It needs a round surface: a sprite that faces the camera or a flat ribbon is 0 nearly everywhere. The picture shows a ball. Colour it with a Color Ramp, or multiply the opacity by it.
+
+- **Inputs:** None
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Material
+- **Settings and defaults:**
+  - Glow `glow` (`string`): `"rim"`
+  - Exponent `exponent` (`float`): `3`
 
 <span id="node-imageinvert"></span>
 #### Invert

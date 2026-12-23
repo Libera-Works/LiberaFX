@@ -986,6 +986,10 @@ struct ParticleMaterialValues
     // The draw's LOD transition in this view (quality-lod.md 8.2.9), as engines store it: 1 - fade, 1 - progress,
     // direction. Zero (nothing set) reads fully shown.
     float4 lodFade;
+    // The surface at the pixel, for Fresnel (#410): its normal and the way to the camera (the view axis of an orthographic
+    // one), both in one space and of any length. Zero: no surface, which counts as one that faces the camera.
+    float3 normal;
+    float3 toward;
 #ifdef LIBERA_INSTANCE_WORDS
     // Unreal's GPU sprites (#340): where the instance's custom data holds its particle's attribute words, in groups of
     // four floats, and how many words. No words: the attributes come from custom0 to custom3 and the extra texture.
@@ -1034,6 +1038,16 @@ float4 PixelTexture(uint slot, float2 uv)
 float4 ParticleMaterialStandard(float age, float life, float seed)
 {
     return float4(life>0.0?saturate(age/life):0.0,age,life,seed);
+}
+
+// ---- The surface
+// 0 where the surface faces the camera and 1 at its rim; both sides of a surface give the same (#410).
+float PixelFresnel(float3 normal, float3 toward, float exponent, bool middle)
+{
+    float size = dot(normal, normal) * dot(toward, toward);
+    float rim = size > 0.0 ? saturate(1.0 - abs(dot(normal, toward)) / sqrt(size)) : 0.0;
+    rim = rim > 0.0 ? LiberaMathPow(rim, max(exponent, 0.01)) : 0.0;
+    return middle ? 1.0 - rim : rim;
 }
 
 // ---- Lanes and values
@@ -1280,6 +1294,121 @@ float4 PixelCurl(float2 uv, float4 scale, float4 shape)
     return float4((around.x - around.y) * 32.0, (around.w - around.z) * 32.0, 0.0, 1.0);
 }
 
+// ---- Distance to lines (#405), in a bake only: a material has no such operation, and its shader does not carry the code.
+#ifdef LIBERA_PIXEL_BAKE
+// The squared distance to a line from a to b, and where the nearest point is on it, 0 to 1.
+float2 PixelLineNear(float2 p, float2 a, float2 b)
+{
+    float2 along = b - a;
+    float2 from = p - a;
+    float t = saturate(dot(from, along) / max(dot(along, along), 0.000000000001));
+    from = from - along * t;
+    return float2(dot(from, from), t);
+}
+// Whether a ray to the right crosses the line. The lower end comes first, so two pieces that share an end agree to the bit: no gap between them.
+bool PixelLineCrosses(float2 p, float2 a, float2 b)
+{
+    if ((a.y > p.y) == (b.y > p.y)) return false;
+    float2 low = a.y < b.y ? a : b;
+    float2 high = a.y < b.y ? b : a;
+    return p.x < low.x + (p.y - low.y) * (high.x - low.x) / (high.y - low.y);
+}
+// A piece with round ends: the distance to its edge, positive inside, and where on the piece.
+float2 PixelRoundPiece(float2 p, float2 a, float2 b, float radiusA, float radiusB)
+{
+    float2 along = b - a;
+    float size = length(along);
+    float narrower = radiusA - radiusB;
+    float atA = radiusA - length(p - a);
+    float atB = radiusB - length(p - b);
+    // One end lies in the other one.
+    if (size <= abs(narrower)) return narrower >= 0.0 ? float2(atA, 0.0) : float2(atB, 1.0);
+    along = along / size;
+    float2 from = p - a;
+    float side = abs(from.x * along.y - from.y * along.x);
+    float forward = dot(from, along);
+    float lean = narrower / size;
+    float straight = sqrt(1.0 - lean * lean);
+    float place = (forward * straight - side * lean) / (straight * size);
+    if (place <= 0.0) return float2(atA, 0.0);
+    if (place >= 1.0) return float2(atB, 1.0);
+    return float2(radiusA - side * straight - forward * lean, place);
+}
+// The four distances at a place. table: PixelOperation::Lines in LbPixelProgram.h. isRound: its ends and corners.
+float4 PixelLines(float2 uv, uint table, bool isRound)
+{
+    float4 head = PixelRow(table);
+    uint cells = uint(head.x);
+    float reach = head.y;
+    // Beside the picture: from its border on, the distance grows as the way to it does.
+    float2 p = clamp(uv, float2(0.0, 0.0), float2(1.0, 1.0));
+    float beside = length(uv - p);
+    float2 place = clamp(floor(p * head.x), float2(0.0, 0.0), float2(head.x - 1.0, head.x - 1.0));
+    uint cell = uint(place.y) * cells + uint(place.x);
+    float4 two = PixelRow(table + 1u + cell / 2u);
+    uint first = uint(cell % 2u == 0u ? two.x : two.z);
+    uint count = uint(cell % 2u == 0u ? two.y : two.w);
+    uint entries = table + 1u + (cells * cells + 1u) / 2u;
+    uint pieces = entries + (uint(head.w) + 3u) / 4u;
+    float4 result = ((float4)(-reach));
+    float4 four = float4(0.0, 0.0, 0.0, 0.0);
+    float inner = 65504.0;
+    float outer = 65504.0;
+    bool within = false;
+    [loop] for (uint i = 0u; i < count; ++i)
+    {
+        uint at = first + i;
+        if (i == 0u || at % 4u == 0u) four = PixelRow(entries + at / 4u);
+        uint entry = uint(PixelLane(four, at % 4u));
+        uint piece = pieces + entry / 2u * 3u;
+        float4 left = PixelRow(piece);
+        float4 right = PixelRow(piece + 1u);
+        float4 how = PixelRow(piece + 2u);
+        float value = -reach;
+        bool ready = true;
+        if (isRound)
+        {
+            float2 edge = PixelRoundPiece(p, left.xy, left.zw, right.x, right.y);
+            value = edge.x < 0.0 ? edge.x * lerp(how.x, how.y, edge.y) : edge.x;
+        }
+        else
+        {
+            // Both sides, and an end only where the strip is open. A strip is one shape: its pieces are put together first.
+            uint ends = uint(how.z);
+            [loop] for (uint side = 0u; side < 4u; ++side)
+            {
+                if (side < 2u || (ends & (side == 2u ? 1u : 2u)) != 0u)
+                {
+                    float2 a = side == 0u ? left.xy : side == 1u ? right.xy : side == 2u ? left.xy : left.zw;
+                    float2 b = side == 0u ? left.zw : side == 1u ? right.zw : side == 2u ? right.xy : right.zw;
+                    float2 nearest = PixelLineNear(p, a, b);
+                    float fall = side == 2u ? how.x : side == 3u ? how.y : lerp(how.x, how.y, nearest.y);
+                    inner = min(inner, nearest.x);
+                    outer = min(outer, nearest.x * fall * fall);
+                }
+            }
+            bool odd = PixelLineCrosses(p, left.xy, left.zw) != PixelLineCrosses(p, right.xy, right.zw);
+            bool across = PixelLineCrosses(p, left.xy, right.xy) != PixelLineCrosses(p, left.zw, right.zw);
+            within = within || odd != across;
+            ready = entry % 2u == 1u;
+            if (ready)
+            {
+                value = within ? sqrt(inner) : -sqrt(outer);
+                inner = 65504.0;
+                outer = 65504.0;
+                within = false;
+            }
+        }
+        if (ready)
+        {
+            uint set = uint(how.w);
+            result = PixelWithLane(result, set, max(PixelLane(result, set), value));
+        }
+    }
+    return clamp(result - beside, ((float4)(-reach)), ((float4)(reach)));
+}
+#endif
+
 // ---- The program
 // Every operation with a number of its own; firstConstant + table is the first row of its table.
 float4 PixelImage(uint op, uint variant, uint table, uint firstConstant, float4 a, float4 b, float4 c, float4 d,
@@ -1402,6 +1531,10 @@ float4 PixelImage(uint op, uint variant, uint table, uint firstConstant, float4 
         break;
     }
     case 1057u: v = float4(LiberaExposureCompensation(a.xyz, LIBERA_EXPOSURE, b.x), a.w); break;
+    case 1059u: v = ((float4)(PixelFresnel(particle.normal, particle.toward, b.x, variant == 1u))); break;
+#ifdef LIBERA_PIXEL_BAKE
+    case 1058u: v = PixelLines(a.xy, firstConstant + table, variant == 1u); break;
+#endif
     default: break;
     }
     if (op == 1038u || op == 1048u)

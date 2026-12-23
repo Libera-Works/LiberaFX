@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a8910000004a",
+  "namespace": "LiberaFx",
+  "kind": "ImageDistanceToLines",
+  "name": "Image Distance To Lines",
+  "displayNameKey": "Procedural.Pixel.DistanceToLines",
+  "descriptionKey": "Procedural.PixelDesc.DistanceToLines",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": {"proceduralTexture": "usable"},
+  "pixelOperator": "libera.nodes.image/DistanceToLines",
+  "inputPorts": [
+    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Distance", "displayNameKey": "PictureNodes.Output.Distance", "portType": "FloatX4", "singleValue": "always"},
+    {"id": "distance1", "name": "Distance of set 1", "displayNameKey": "PictureNodes.Output.Distance1", "portType": "FloatX4", "singleValue": "always"},
+    {"id": "distance2", "name": "Distance of set 2", "displayNameKey": "PictureNodes.Output.Distance2", "portType": "FloatX4", "singleValue": "always"},
+    {"id": "distance3", "name": "Distance of set 3", "displayNameKey": "PictureNodes.Output.Distance3", "portType": "FloatX4", "singleValue": "always"},
+    {"id": "all", "name": "All four", "displayNameKey": "PictureNodes.Output.AllDistances", "portType": "FloatX4", "singleValue": "never"}
+  ],
+  "parameters": [
+    {"id": "strips", "name": "Strips", "displayNameKey": "PictureNodes.Lines.Strips", "type": "lineStrips", "defaultValue": [{"points": [[0.3, 0.05, 0.06], [0.56, 0.42, 0.045], [0.42, 0.5, 0.04], [0.66, 0.95, 0]]}]},
+    {"id": "corners", "name": "Corners", "displayNameKey": "PictureNodes.Lines.Corners", "type": "string", "defaultValue": "sharp", "editor": {"kind": "choices", "choices": [{"value": "sharp", "name": "Sharp", "displayNameKey": "PictureNodes.Lines.Sharp"}, {"value": "round", "name": "Round", "displayNameKey": "PictureNodes.Lines.Round"}]}},
+    {"id": "reach", "name": "Reach", "displayNameKey": "PictureNodes.Lines.Reach", "type": "float", "defaultValue": 0.12}
+  ]
+}
