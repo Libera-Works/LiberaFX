@@ -662,11 +662,10 @@ bool ULiberaSpawnableComponent::SharedFrameIsCurrent(liberafx::SpawnableHost* ho
     // the queue is dropped (Gather, LiberaSharedEffectWorld.cpp).
     return NativeHost.Get()==host && HostGeneration==generation && (bIsPlaying || bPaused) && !bRootFinished && !bForceTerminated && !DebugState;
 }
-void ULiberaSpawnableComponent::PrepareSharedRender(liberafx::SpawnableHost* host, uint64 generation)
+void ULiberaSpawnableComponent::CollectSharedRender(liberafx::SpawnableHost* host, uint64 generation, FLiberaPrepareDraws& draws)
 {
-    // Read on the game's threads while the game thread waits: nothing changes the component meanwhile.
     if (!SharedFrameIsCurrent(host, generation) || !RenderState || DebugJobPending()) return;
-    RenderState->PrepareShared(*host);
+    RenderState->CollectPrepared(*host, draws);
 }
 liberafx::SpawnableHost* ULiberaSpawnableComponent::RenderHost() const
 {

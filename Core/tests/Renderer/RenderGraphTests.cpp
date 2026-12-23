@@ -1,4 +1,5 @@
 #include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
+#include "liberafx/engine/Renderer/LbCpuSpritePrepare.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "liberafx/engine/Renderer/LbRenderGraph.h"
@@ -6,6 +7,7 @@
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "liberafx/engine/Renderer/LbRibbonAdapter.h"
+#include "../TestThreads.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -318,6 +320,134 @@ void verifyCpuRenderAttributes(const std::filesystem::path& folder)
         require(near(particles[index].rotation, 0.5), "Render Particle Rotation is the written channel.");
         requireVector(particles[index].orientation, {0, 0, 1, 1}, "Render Particle Orientation is the written channel");
     }
+}
+
+// #394: many draws prepared at once give, for any number of threads, the bits of one draw read and packed by hand.
+struct PreparedData final {
+    std::vector<std::uint32_t> particles;
+    std::vector<float> custom;
+    std::vector<LiberaParticleMaterialValues> materials;
+    std::vector<float> extras;
+};
+
+void verifyCpuSpritePrepare(const std::filesystem::path& folder)
+{
+    const auto bytes = read(folder / "CpuRenderAttributes.lfxp");
+    auto package = SpawnablePackage{};
+    require(loadSpawnablePackage(bytes.data(), bytes.size(), package) == Result::Ok, "CpuRenderAttributes package load failed.");
+    std::uint8_t system[16]{};
+    std::copy_n(package.cpuPrograms.data() + 8, 16, system);
+    auto host = std::unique_ptr<SpawnableHost>{};
+    require(SpawnableHost::create(std::move(package), {}, host) == Result::Ok, "Host creation failed.");
+    for (auto frame = 0; frame <= 10; ++frame)
+        require(host->advance(frame * 0.1, frame == 0 ? 0 : 0.1) == Result::Ok, "Advance failed.");
+    auto live = std::size_t{};
+    require(host->cpuParticleCount({}, system, live) == Result::Ok && live > 1, "The effect has too few particles.");
+    using Source = draw::CpuSpriteGpuInput::Source;
+    auto program = draw::CpuSpriteGpuProgram{};
+    program.customStride = 5;
+    program.inputs = {{Source::Seed, 0, 0, 1}, {Source::Orientation, 0, 1, 4}};
+    program.sizeSource = draw::CpuSpriteGpuProgram::SizeSource::Particle;
+    const double rows[12]{2, 0, 0, 10, 0, 2, 0, 0, 0, 0, 2, 0};
+    std::uint32_t slots[18]{};
+    for (auto slot = 0u; slot < 18u; ++slot) slots[slot] = slot;
+    // Draws with all particles, one, none, and materials with extra slots; enough of them for several jobs.
+    constexpr auto kDraws = std::size_t{400};
+    const auto build = [&](std::vector<PreparedData>& data) {
+        auto draws = std::vector<CpuSpritePrepareDraw>(kDraws);
+        data.assign(kDraws, {});
+        for (auto index = std::size_t{}; index < kDraws; ++index) {
+            auto& draw = draws[index];
+            auto& target = data[index];
+            draw.host = host.get();
+            std::copy_n(system, 16, draw.systemId);
+            draw.program = &program;
+            draw.count = index % 7 == 3 ? 0u : index % 7 == 5 ? 1u : static_cast<std::uint32_t>(live);
+            draw.bounds = index % 2 == 0;
+            draw.reaches = draw.bounds;
+            std::copy_n(rows, 12, draw.rows);
+            draw.lengthScale = 2;
+            draw.localTime = static_cast<float>(index);
+            target.particles.assign(draw.count * kLbCpuSpriteGpuParticleWords, 1);
+            target.custom.assign(draw.count * program.customStride, -1.0f);
+            draw.particles = target.particles.data();
+            draw.custom = target.custom.data();
+            if (index % 3 == 0 && draw.count > 0) {
+                target.materials.resize(draw.count);
+                target.extras.assign(draw.count * 2, -1.0f);
+                draw.materials = target.materials.data();
+                draw.extras = target.extras.data();
+                draw.materialSlots = slots;
+                draw.materialSlotCount = 18;
+            }
+        }
+        return draws;
+    };
+    const auto same = [](const auto& left, const auto& right) {
+        return left.size() == right.size() && (left.empty() || std::memcmp(left.data(), right.data(), left.size() * sizeof(left[0])) == 0);
+    };
+    auto expected = std::vector<PreparedData>{};
+    const auto reference = build(expected);
+    auto boxes = std::vector<CpuSpriteGpuBox>(kDraws);
+    auto particles = std::vector<RenderParticle>(live);
+    for (auto index = std::size_t{}; index < kDraws; ++index) { // by hand
+        const auto& draw = reference[index];
+        auto& target = expected[index];
+        if (draw.count == 0) continue;
+        auto written = std::size_t{};
+        require(host->cpuParticleReadRender({}, system, 0, particles.data(), draw.count, written) == Result::Ok && written == draw.count,
+            "Particle read failed.");
+        auto randoms = std::vector<float>{};
+        if (draw.materials) {
+            require(host->cpuParticleReadMaterial({}, system, 0, target.materials.data(), draw.count, written, slots) == Result::Ok &&
+                host->cpuParticleReadMaterialCustom({}, system, 0, slots + 16, 2, target.extras.data(), draw.count, written) == Result::Ok,
+                "Material read failed.");
+            for (auto& value : target.materials) {
+                randoms.push_back(value.standard[3]);
+                value.color[0] = draw.localTime;
+                value.color[1] = value.color[2] = value.color[3] = 1;
+            }
+        }
+        require(packCpuSpriteGpuParticles(program, particles.data(), draw.count, nullptr, 0, target.particles.data(),
+            target.custom.data(), randoms.empty() ? nullptr : randoms.data()) == Result::Ok, "Packing failed.");
+        if (draw.bounds) boxes[index] = cpuSpriteGpuPositionBox(particles.data(), draw.count, rows);
+    }
+    auto two = test_threads::TestWorkerThreads{1};
+    auto eight = test_threads::TestWorkerThreads{7};
+    auto preparer = CpuSpritePreparer{};
+    for (const auto& threads : {Threads{}, two.threads(), eight.threads()}) {
+        auto data = std::vector<PreparedData>{};
+        auto draws = build(data);
+        preparer.prepare(threads, draws.data(), draws.size());
+        require(threads.parallel() ? preparer.jobs() > 1 && preparer.jobs() <= 4 * threads.lanes : preparer.jobs() <= 4,
+            "The draws are not cut into a few jobs: " + std::to_string(preparer.jobs()));
+        for (auto index = std::size_t{}; index < kDraws; ++index) {
+            const auto& draw = draws[index];
+            require(draw.result == Result::Ok, "A draw was not prepared.");
+            require(same(data[index].particles, expected[index].particles) && same(data[index].custom, expected[index].custom) &&
+                same(data[index].materials, expected[index].materials) && same(data[index].extras, expected[index].extras),
+                "The prepared data differ from one draw's, draw " + std::to_string(index));
+            const auto& box = boxes[index];
+            require(draw.positions.valid == box.valid && std::equal(box.min, box.min + 3, draw.positions.min) &&
+                std::equal(box.max, box.max + 3, draw.positions.max), "The prepared box differs.");
+            require((draw.reach >= 0) == (draw.reaches && draw.count > 0), "The reach is known where it was asked for.");
+        }
+    }
+    // One draw is one job. A wrong draw fails alone; an instance that ended is one.
+    auto data = std::vector<PreparedData>{};
+    auto draws = build(data);
+    preparer.prepare(eight.threads(), draws.data(), 1);
+    require(preparer.jobs() == 1 && draws[0].result == Result::Ok, "One small draw is one job.");
+    draws[0].scope.kind = SpawnableScopeKind::Instance;
+    draws[0].scope.containerId[0] = 1;
+    draws[0].scope.instanceId = 99;
+    draws[1].particles = nullptr;
+    draws[2].count += 1; // more than live now
+    preparer.prepare(eight.threads(), draws.data(), draws.size());
+    require(draws[0].result == Result::InvalidHandle && draws[1].result == Result::InvalidArgument && draws[2].result != Result::Ok &&
+        draws[4].result == Result::Ok, "A draw that cannot be read fails, and only that one.");
+    preparer.prepare(eight.threads(), draws.data(), 0);
+    require(preparer.jobs() == 0, "No draws: no jobs.");
 }
 
 // #151 2b: a compiled CPU sprite carries its Render Graph as a GPU Render-stage packet too (the GPU sprite path).
@@ -679,6 +809,7 @@ auto main(int argc, char** argv) -> int
         verifyCpuRenderAttributes(folder);
         verifyCpuSpriteGpuProgram(folder);
         verifyCpuSpriteGpuPacking();
+        verifyCpuSpritePrepare(folder);
         verifyCpuSpriteGpuBounds();
         verifyRibbonNormal(folder);
         verifyRibbonFacing(folder);

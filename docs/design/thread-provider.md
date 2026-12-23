@@ -251,6 +251,17 @@ Measured first (Unreal 5.9, 100 Fountain effects, ~100k live particles, steady s
   draws with a connected Draw Matrix row or a Render Texture slot pack on the game thread as before (#236/#249). Material
   parameters are set only when the texture or material changes. `libera.Threads.PrepareRender 0` is the reference: the test
   checks that the render data handed on is the same on 1, 2 and 8 threads.
+- **One preparation in Core (#394).** Reading and packing were one loop per engine, and Unreal's ran one item per
+  component, so one effect with hundreds of instances was one long job. `CpuSpritePreparer`
+  (`liberafx/engine/Renderer/LbCpuSpritePrepare.h`) now does it for any engine: the engine lists the draws of all effects and
+  instances (host, scope, system, render program, matrices) with the places their data go, and Core reads, packs and
+  computes the position box and the reach on the threads it is given. It cuts the draws into jobs of about equal work, at
+  most four for each thread and none under 1,024 particles of work; a draw counts as 32 particles more, and one of more
+  than 8,192 particles is spread over several jobs. One small draw starts no job. Each particle has its own place and the
+  boxes are combined in particle order, so the bits do not depend on the threads. Core touches no engine object, keeps none
+  of the pointers after the call, and allocates only while its tables grow. With the engine stay: which draws are prepared,
+  the destination buffers, upload, materials, batching and submission. Unreal is the first user; Godot and Unity still
+  prepare each draw on the main thread.
 - **Async advance (Unreal).** `libera.Threads.AsyncAdvance` (default 1) in a game world's tick: a tick function in
   `TG_StartPhysics` starts the advance on a task when every effect that queued lately ticks in `TG_PrePhysics`. Otherwise,
   for effects with CPU programs or skeletal sources (`TG_PostUpdateWork`), it starts at the post-actor-tick broadcast. The
@@ -273,7 +284,7 @@ Measured first (Unreal 5.9, 100 Fountain effects, ~100k live particles, steady s
 - **One big effect (#266).** One effect drawing a fountain at each of 100 Point Source points (~100k live particles in one
   CPU system) cost 20–25 ms per frame on the game thread: its simulation ran in lanes (the big phase), but the prepare
   step ran `PackCpuSprite` as one item per component, so the whole draw was read and packed on one thread. Now
-  `PackCpuSprite` splits a draw into pieces of 8,192 particles on the game's threads; each piece reads 256 particles at a
+  the preparation splits a draw into pieces of 8,192 particles on the game's threads; each piece reads 256 particles at a
   time into its own small buffers and packs them at once (no frame-sized scratch arrays), and the pieces' boxes and
   reaches are combined in particle order, so the bits do not depend on the thread count. `Libera.Runtime.BigEffect`
   checks particles and render data on 1, 2 and 8 threads against one thread with the render data read on the game thread.

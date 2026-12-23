@@ -262,7 +262,19 @@ bool FLiberaSpawnableRenderState::Update(double time, bool rootFinished)
 
 ELiberaRuntimeResult FLiberaSpawnableRenderState::FailureResult() const { return Impl->Failure; }
 
-void FLiberaSpawnableRenderState::PrepareShared(liberafx::SpawnableHost& host) { Impl->PrepareCpuSprites(host); }
+void FLiberaSpawnableRenderState::CollectPrepared(const liberafx::SpawnableHost& host, FLiberaPrepareDraws& draws)
+{
+    Impl->CollectCpuSprites(host, draws);
+}
+
+void FLiberaSpawnableRenderState::FinishPrepared(FLiberaPrepareDraws& draws)
+{
+    for (auto index = 0; index < draws.Draws.Num(); ++index)
+    {
+        auto& prepared = *static_cast<FPreparedCpuSprite*>(draws.Targets[index]);
+        if (!prepared.Finish(draws.Draws[index])) prepared.Preparation = 0; // the game thread packs it, and says what is wrong
+    }
+}
 
 void FLiberaSpawnableRenderState::DiscardPrepared() { ++Impl->Preparation; }
 

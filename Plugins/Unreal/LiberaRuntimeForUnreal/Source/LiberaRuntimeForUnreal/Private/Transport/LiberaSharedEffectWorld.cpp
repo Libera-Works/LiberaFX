@@ -19,6 +19,7 @@
 #include "Transport/LiberaHandoffTimings.h"
 #include "Render/LiberaCpuSpriteBatches.h"
 #include "Render/LiberaGraphics.h"
+#include "Render/LiberaSpawnableRenderState.h"
 #include "Gpu/LiberaGpuEffectRuntime.h"
 #include "HAL/IConsoleManager.h"
 #include "Engine/Level.h"
@@ -60,14 +61,10 @@ struct FState
     liberafx::host::PreparedPlaybackCache Prepared;
     std::unique_ptr<liberafx::EffectWorld> Executor;
     TArray<FPending> Pending, Ready;
-    // #256: the components whose render data the game's threads prepare after the advance (resolved on the game thread).
-    struct FPrepare
-    {
-        ULiberaSpawnableComponent* Component;
-        liberafx::SpawnableHost* Host;
-        uint64 Generation;
-    };
-    TArray<FPrepare> Prepares;
+    // #256 / #394: the draws of every component and instance whose render data the game's threads prepare after the
+    // advance. Kept, so no frame allocates them.
+    FLiberaPrepareDraws Prepares;
+    liberafx::CpuSpritePreparer Preparer;
     std::array<liberafx::EffectFrame, 1024> Frames{};
     std::array<std::size_t, 1024> Indices{};
     // World Field glue: the effects' host coordinates (taken from the hosts that advance).
@@ -102,7 +99,6 @@ struct FState
     {
         Pending.Reserve(1024);
         Ready.Reserve(1024);
-        Prepares.Reserve(1024);
         auto options = liberafx::EffectWorldOptions{};
         options.maximumEffects = static_cast<std::size_t>(LiberaRuntimeProfileLimit(
             static_cast<int32>(liberafx::profile::Limit::MaxEffects), options.maximumEffects)); // #109
@@ -422,8 +418,8 @@ class FWorlds
         if (auto *globals = state->Globals.Get()) globals->Deliver(); // last: a handler may end this world
     }
 };
-// #256: every advanced component's render data that needs no engine object (its CPU sprites' particles, read and
-// packed), on the game's threads (#251) at once; then the game thread completes the components one by one.
+// #256: the render data of every advanced component that needs no engine object (its CPU sprites' particles, read and
+// packed by Core), on the game's threads (#251) at once; then the game thread completes the components one by one.
 void PrepareRender(FState& state, std::size_t count)
 {
     const LiberaHandoffTimings::FScope timing(LiberaHandoffTimings::EStage::Prepare);
@@ -434,14 +430,11 @@ void PrepareRender(FState& state, std::size_t count)
         const auto& next = state.Ready[i];
         auto* component = next.Component.Get();
         if (state.Indices[i] < count && component && component->SharedFrameIsCurrent(next.Host, next.Generation))
-            state.Prepares.Add({component, next.Host, next.Generation});
+            component->CollectSharedRender(next.Host, next.Generation, state.Prepares);
     }
-    liberafx::parallelFor(FLiberaTaskScheduler::GetGameThreads(), static_cast<uint32>(state.Prepares.Num()),
-        [](void* context, uint32 index) noexcept
-        {
-            const auto& item = static_cast<FState*>(context)->Prepares[static_cast<int32>(index)];
-            item.Component->PrepareSharedRender(item.Host, item.Generation);
-        }, &state);
+    state.Preparer.prepare(FLiberaTaskScheduler::GetGameThreads(), state.Prepares.Draws.GetData(),
+        static_cast<std::size_t>(state.Prepares.Draws.Num()));
+    FLiberaSpawnableRenderState::FinishPrepared(state.Prepares);
     state.Prepares.Reset();
 }
 // #203 stage C (dependency-graph.md §6): a shared Point Set name an effect reads that nothing has published for a

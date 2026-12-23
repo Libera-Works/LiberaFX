@@ -490,7 +490,7 @@ struct FDefinition
 };
 
 // #256 (LiberaSpawnableRenderCpuSprites.cpp): a CPU sprite draw's particles read from the host and packed for the GPU
-// sprite chain, on any thread (PackCpuSprite touches no engine object).
+// sprite chain, written on any thread (CpuSpritePreparer touches no engine object).
 struct FPreparedCpuSprite
 {
     uint64 Preparation = 0; // #394: the render state's when these are complete, else 0
@@ -500,13 +500,13 @@ struct FPreparedCpuSprite
     TArray<float> Custom;
     TArray<LiberaParticleMaterialValues> Materials;
     TArray<float> Extras;
-    TArray<float> Randoms;
     // Procedural materials without extra custom data: the particle values texture's bytes (MaterialRows rows).
     TUniquePtr<uint8[]> MaterialBytes;
     int32 MaterialRows = 0;
     bool bBounds = false; // Positions and Reach are this frame's (else the game thread computes them)
     liberafx::CpuSpriteGpuBox Positions;
     double Reach = -1;
+    bool Finish(const liberafx::CpuSpritePrepareDraw& draw); // takes its results; false when it was not prepared
     FPreparedCpuSprite Copy() const; // the arrays too (MaterialBytes makes the struct move-only)
 };
 
@@ -774,10 +774,14 @@ struct FLiberaSpawnableRenderState::FImpl
     uint64 Preparation = 1;
     // #285: the packed particles of the CPU draw being built per view: read once, used by each of its views.
     TOptional<FPreparedCpuSprite> PerViewPacked;
+    TUniquePtr<liberafx::CpuSpritePreparer> Preparer; // of the draws that are packed alone
+    bool DescribeCpuSprite(const liberafx::SpawnableHost& host, const FInstance& instance, const FCpuParticleDraw& system,
+        const LiberaCpuParticleRendering::FBatch& batch, int32 count, const double* context, float localTime, FPreparedCpuSprite& out,
+        liberafx::CpuSpritePrepareDraw& draw, FString& error) const;
     bool PackCpuSprite(liberafx::SpawnableHost& host, const FInstance& instance, const FCpuParticleDraw& system,
         const LiberaCpuParticleRendering::FBatch& batch, int32 count, const double* context, float localTime, FPreparedCpuSprite& out,
-        FString& error) const;
-    void PrepareCpuSprites(liberafx::SpawnableHost& host);
+        FString& error);
+    void CollectCpuSprites(const liberafx::SpawnableHost& host, FLiberaPrepareDraws& draws);
     // #285 (LiberaSpawnableRenderCpuModelsGpu.cpp): a GPU chain frame from packed particles (moved out of it): the view,
     // draw context, basis and origin, the position box with the mesh box, projection, Draw scale, quality and LOD Fade.
     bool MakeCpuGpuFrame(const FInstance& instance, const FCpuParticleDraw& system, int32 count, FPreparedCpuSprite& packed,
