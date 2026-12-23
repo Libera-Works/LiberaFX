@@ -6,6 +6,7 @@ namespace liberafx::procedural_adapter { enum class Blend : std::uint32_t; }
 class UTexture;
 class ULiberaSpawnableAsset;
 namespace liberafx::procedural_adapter { class RetainedBytes; }
+namespace liberafx { struct SpawnablePackage; }
 class UStaticMesh;
 class ULiberaSpawnableComponent;
 struct FLiberaProceduralDefinition;
@@ -14,7 +15,10 @@ class UMaterialInstanceDynamic;
 namespace LiberaProcedural
 {
 // The procedural resources of a described render configuration.
-void Prepare(const liberafx::draw::RenderDescription& description, TSharedPtr<FLiberaProceduralDefinition>& output);
+// error is empty unless the package lacks the frames of a Vertex Animation (#351).
+void Prepare(const liberafx::draw::RenderDescription& description, const liberafx::SpawnablePackage& package,
+    TSharedPtr<FLiberaProceduralDefinition>& output, FString& error);
+bool IsVertexAnimation(const TSharedPtr<FLiberaProceduralDefinition>& definition, const FString& modelId);
 // #357: the textures that an asset of the effect shows are not baked.
 void UseAssets(const TSharedPtr<FLiberaProceduralDefinition>& definition, const ULiberaSpawnableAsset& effect);
 uint64 Bytes(const TSharedPtr<FLiberaProceduralDefinition>& definition);
@@ -46,6 +50,8 @@ public:
     // #181: a Model Renderer's Procedural Model (CPU and GPU) as a static mesh in host units with its pivot at the origin, rebuilt
     // when the model's vertices or triangles change (compare the pointer). Null when it is not a model of this scope.
     UStaticMesh* GetModelMesh(const FString& resourceId, FString& error);
+    // #351: gives a "Moving" master (LiberaProceduralMaterial::ResolveSprite) the frames of a Vertex Animation of this scope.
+    void BindMovement(const FString& resourceId, UMaterialInstanceDynamic& material) const;
     bool IsEmptyModel(const FString& resourceId) const; // a model of this scope without triangles now: nothing to draw
     bool ReadsLodFade(const FString& resourceId) const; // #285: a Procedural Material with the LOD Fade operation
     bool GetMaterialBinding(const FString& resourceId, FLiberaProceduralMaterialBinding& output) const;

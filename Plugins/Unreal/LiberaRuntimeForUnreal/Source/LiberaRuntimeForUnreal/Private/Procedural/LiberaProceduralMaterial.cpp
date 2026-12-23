@@ -1,6 +1,7 @@
 #include "LiberaProceduralMaterial.h"
 #include "Render/LiberaMaterialLodFade.h"
 #include "liberafx/engine/Procedural/LbProceduralAdapter.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "Materials/Material.h"
 #include "TextureResource.h"
 #include "UObject/StrongObjectPtr.h"
@@ -23,6 +24,8 @@
 #include "Materials/MaterialExpressionWorldPosition.h"
 #include "Materials/MaterialExpressionCameraPositionWS.h"
 #include "Materials/MaterialExpressionDistance.h"
+#include "Materials/MaterialExpressionPreSkinnedPosition.h"
+#include "Materials/MaterialExpressionTransform.h"
 #include "Engine/Texture2D.h"
 #include "Misc/EngineVersion.h"
 #include "Misc/PackageName.h"
@@ -55,7 +58,7 @@ UTexture2D* WhiteTexture()
 }
 namespace
 {
-UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool doubleSided, FString& error, bool ribbon, bool sprite);
+UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool doubleSided, FString& error, bool ribbon, bool sprite, bool moving = false);
 }
 
 UMaterialInterface* Resolve(liberafx::procedural_adapter::Blend blend, bool doubleSided, FString& error, bool ribbon)
@@ -63,22 +66,22 @@ UMaterialInterface* Resolve(liberafx::procedural_adapter::Blend blend, bool doub
     return Generate(blend, doubleSided, error, ribbon, false);
 }
 
-UMaterialInterface* ResolveSprite(liberafx::procedural_adapter::Blend blend, FString& error, bool doubleSided)
+UMaterialInterface* ResolveSprite(liberafx::procedural_adapter::Blend blend, FString& error, bool doubleSided, bool moving)
 {
-    return Generate(blend, doubleSided, error, false, true);
+    return Generate(blend, doubleSided, error, false, true, moving);
 }
 
 namespace
 {
-UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool doubleSided, FString& error, bool ribbon, bool sprite)
+UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool doubleSided, FString& error, bool ribbon, bool sprite, bool moving)
 {
     // #343 (opaque-masked.md): opaque and masked ones are drawn in the base pass and write depth.
     const auto solid = liberafx::procedural_adapter::writesDepth(blend);
     const auto masked = blend == liberafx::procedural_adapter::Blend::Masked;
     static const TCHAR* const blendNames[] = {TEXT("Alpha"), TEXT("Additive"), TEXT("Opaque"), TEXT("Masked")};
     static const EBlendMode blendModes[] = {BLEND_Translucent, BLEND_Additive, BLEND_Opaque, BLEND_Masked};
-    static TStrongObjectPtr<UMaterialInterface> materials[24];
-    const auto index = (sprite ? 16 : ribbon ? 8 : 0) + static_cast<int32>(blend) * 2 + (doubleSided ? 0 : 1);
+    static TStrongObjectPtr<UMaterialInterface> materials[32];
+    const auto index = (moving ? 24 : sprite ? 16 : ribbon ? 8 : 0) + static_cast<int32>(blend) * 2 + (doubleSided ? 0 : 1);
     if (materials[index].IsValid())
     {
         return materials[index].Get();
@@ -86,7 +89,7 @@ UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool dou
     // The masters ship with the plugin and match the runtime that generates them: no version in the name.
     // After changing this generator, delete Content/Materials/M_Procedural_* and let the editor regenerate them.
     const auto name = FString::Printf(TEXT("M_Procedural_%s_%s_%s"),
-        sprite ? TEXT("Sprite") : ribbon ? TEXT("Ribbon") : TEXT("Mesh"),
+        moving ? TEXT("Moving") : sprite ? TEXT("Sprite") : ribbon ? TEXT("Ribbon") : TEXT("Mesh"),
         blendNames[static_cast<int32>(blend)], doubleSided ? TEXT("Double") : TEXT("Single"));
     const auto packageName = TEXT("/LiberaRuntimeForUnreal/Materials/") + name;
     auto* material = LoadObject<UMaterial>(nullptr, *(packageName + TEXT(".") + name), nullptr, LOAD_NoWarn);
@@ -175,6 +178,41 @@ UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool dou
             addInput(TEXT("SpriteCurrent"), channels4(4));
             addInput(TEXT("SpriteNext"), channels4(8));
             addInput(TEXT("SpriteTime"), channels4(12));
+            if (moving)
+            {
+                // #351: how far the vertex is from its place at rest, in the instance's space, turned into the world.
+                auto* moved = NewObject<UMaterialExpressionCustom>(material);
+                moved->Inputs.Reset();
+                moved->OutputType = CMOT_Float3;
+                moved->IncludeFilePaths.Add(TEXT("/LiberaGpu/Private/LiberaVertexAnimationMaterial.ush"));
+                moved->Code = TEXT("return LiberaMovedPosition(Movement,Shape,BoxMin.xyz,BoxSize.xyz,Column,Place,Rest)-Rest;");
+                const auto input = [&](const TCHAR* inputName, UMaterialExpression* expression, int32 output = 0)
+                {
+                    auto item = FCustomInput{}; item.InputName = FName(inputName); item.Input.Connect(output, expression);
+                    moved->Inputs.Add(item);
+                };
+                auto* movement = NewObject<UMaterialExpressionTextureObjectParameter>(material);
+                movement->ParameterName = TEXT("Movement");
+                movement->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
+                movement->AutoSetSampleType(); expressions.AddExpression(movement); input(TEXT("Movement"), movement);
+                for (const auto& [inputName, parameter] : {std::pair{TEXT("Shape"), TEXT("MovementShape")},
+                    std::pair{TEXT("BoxMin"), TEXT("MovementBoxMin")}, std::pair{TEXT("BoxSize"), TEXT("MovementBoxSize")}})
+                {
+                    auto* value = NewObject<UMaterialExpressionVectorParameter>(material);
+                    value->ParameterName = parameter; value->DefaultValue = FLinearColor(1, 1, 1, 1);
+                    expressions.AddExpression(value);
+                    input(inputName, value, 5); // RGBA
+                }
+                auto* column = NewObject<UMaterialExpressionTextureCoordinate>(material);
+                column->CoordinateIndex = 1; expressions.AddExpression(column); input(TEXT("Column"), column);
+                input(TEXT("Place"), channel(liberafx::draw::kLbVertexAnimationChannel + liberafx::draw::kLbVertexAnimationLane, 0));
+                auto* rest = NewObject<UMaterialExpressionPreSkinnedPosition>(material); expressions.AddExpression(rest); input(TEXT("Rest"), rest);
+                expressions.AddExpression(moved);
+                auto* world = NewObject<UMaterialExpressionTransform>(material);
+                world->Input.Connect(0, moved); world->TransformSourceType = TRANSFORMSOURCE_Instance; world->TransformType = TRANSFORM_World;
+                expressions.AddExpression(world);
+                material->GetEditorOnlyData()->WorldPositionOffset.Connect(0, world);
+            }
             textureInput(TEXT("ParticleValues"), TEXT("ParticleValues"));
             auto* enabled = NewObject<UMaterialExpressionScalarParameter>(material);
             enabled->ParameterName = TEXT("ParticleValuesEnabled"); enabled->DefaultValue = 0;

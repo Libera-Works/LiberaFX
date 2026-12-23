@@ -3,6 +3,8 @@
 #include "LiberaProceduralScope.h"
 #include "LiberaProceduralScopeInternal.h"
 #include "LiberaSpawnableAsset.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
+#include <algorithm>
 
 namespace LiberaProcedural
 {
@@ -15,11 +17,25 @@ static FString IdText(const liberafx::draw::Id& id)
     }
     return FGuid(words[0], words[1], words[2], words[3]).ToString(EGuidFormats::DigitsWithHyphens).ToLower();
 }
-void Prepare(const liberafx::draw::RenderDescription& description, TSharedPtr<FLiberaProceduralDefinition>& output)
+void Prepare(const liberafx::draw::RenderDescription& description, const liberafx::SpawnablePackage& package,
+    TSharedPtr<FLiberaProceduralDefinition>& output, FString& error)
 {
     auto definition = MakeShared<FLiberaProceduralDefinition>();
     for (const auto& resource : description.procedural)
     {
+        if (resource.kind == liberafx::draw::ProceduralKind::VertexAnimation)
+        {
+            const auto entry = std::find_if(package.vertexAnimations.begin(), package.vertexAnimations.end(),
+                [&](const auto& item) { return item.key == resource.animation; });
+            if (entry == package.vertexAnimations.end())
+            {
+                error = FString::Printf(TEXT("The package lacks the frames of the Vertex Animation '%s'."),
+                    UTF8_TO_TCHAR(resource.definition.name.c_str()));
+                return;
+            }
+            definition->Animations.emplace(IdText(resource.nodeId), entry->animation);
+            continue;
+        }
         auto item = FLiberaProceduralResourceDefinition{};
         item.Native = resource.definition;
         item.Identity = resource.identity;
@@ -40,6 +56,10 @@ void UseAssets(const TSharedPtr<FLiberaProceduralDefinition>& definition, const 
         if (resource.Native.kind == LIBERA_PROCEDURAL_KIND_TEXTURE && !resource.Identity.empty())
             resource.File.Reset(effect.FindTextureAsset(id.Replace(TEXT("-"), TEXT("")),
                 ULiberaSpawnableAsset::TextureContent(resource.Identity.data(), resource.Identity.size())));
+}
+bool IsVertexAnimation(const TSharedPtr<FLiberaProceduralDefinition>& definition, const FString& modelId)
+{
+    return definition && definition->Animations.count(modelId) != 0;
 }
 uint64 Bytes(const TSharedPtr<FLiberaProceduralDefinition>& definition) { return definition ? definition->Bytes : 0; }
 FSurface Surface(const TSharedPtr<FLiberaProceduralDefinition>& definition, const FString& materialId)

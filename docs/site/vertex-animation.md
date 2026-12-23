@@ -14,8 +14,8 @@ graphics card reads them: nothing is simulated, there are no bones, and a hundre
 
 ## Which engines draw it
 
-Godot draws it in all three renderers, and Unity in URP and in the Built-in pipeline, on every device with compute shaders. Unreal
-follows. Until then an export for Unreal stops with a message that says so, and the node says it in the editor. The table is in
+Unreal draws it in the Deferred renderer (Forward and Mobile are not tested yet), Unity in URP and in the Built-in pipeline, on
+every device with compute shaders, and Godot in all three renderers. The table is in
 [Engine differences](engine-differences.md).
 
 ## Make one

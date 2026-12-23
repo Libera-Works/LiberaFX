@@ -3922,6 +3922,10 @@
         "Core/Shared/Shaders/VertexAnimation/**",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Procedural/LbUnrealVertexAnimation*.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaVertexAnimation.ush",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaVertexAnimationMaterial.ush",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Procedural/LiberaVertexAnimationModel.*",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaVertexAnimationTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_Procedural_Moving_*.uasset",
         "Plugins/Unity/Runtime/LiberaVertexAnimation.*",
         "Plugins/Unity/Runtime/Procedural/LiberaFxVertexAnimation.cs",
         "Plugins/Unity/Runtime/Renderer/Model/LiberaFxCpuModelRenderer.Movement.cs",
@@ -3951,7 +3955,8 @@
         "godot": [
           "vertex_animation_smoke"
         ],
-        "unity": ["LiberaFx.Unity.Editor.LiberaVertexAnimationVerification.Run"]
+        "unity": ["LiberaFx.Unity.Editor.LiberaVertexAnimationVerification.Run"],
+        "unreal": ["Libera.Runtime.VertexAnimation"]
       },
       "smoke": {
         "ctest": [

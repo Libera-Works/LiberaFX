@@ -115,9 +115,7 @@ internal static partial class VertexAnimationTests
         // The frames come back as text that may spell a + in another way, so the values are compared; written again, the bytes are the same.
         Require(JsonNode.DeepEquals(JsonNode.Parse(again.RootRenderConfiguration), JsonNode.Parse(package.RootRenderConfiguration)) && SpawnableGroupPackageBinary.Serialize(again).AsSpan().SequenceEqual(bytes), "a package is read as it was written");
 
-        // The engines that do not draw it yet get no package; Godot gets one.
-        Says("does not draw a Vertex Animation yet", () => EffectBinary.Compile(root, "Unreal"));
-        foreach (var engine in new[] { "Unity", "Godot" }) EffectBinary.Compile(root, engine);
+        foreach (var engine in new[] { "Unreal", "Unity", "Godot" }) EffectBinary.Compile(root, engine);
         Opened(bytes, cards);
 
         GraphSnapshot With(Func<GraphNodeSnapshot, bool> which, Func<GraphNodeSnapshot, GraphNodeSnapshot> change) => root with { Nodes = [.. root.Nodes.Select(node => which(node) ? change(node) : node)] };

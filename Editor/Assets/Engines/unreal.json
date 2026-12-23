@@ -23,7 +23,7 @@
       "features": {
         "cpuSprites": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.ScopeDraws" },
         "cpuModels": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.ScopeDraws" },
-        "vertexAnimations": { "is": "no", "from": "code", "then": "effectDoesNotStart", "why": "EngineWhy.vertexAnimationLater" },
+        "vertexAnimations": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.VertexAnimation" },
         "cpuRibbons": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.ScopeDraws" },
         "cpuMetaballs": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.ScopeDraws" },
         "gpuParticles": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.ScopeDraws" },

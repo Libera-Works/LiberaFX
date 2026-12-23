@@ -17,5 +17,7 @@ UMaterialInterface* Resolve(liberafx::procedural_adapter::Blend blend, bool doub
 // #340: from 20 on it is the custom data channel where a GPU sprite's instance holds its particle's attribute words, which the
 // pixel reads from the instance itself: the interpolators are all taken.
 // Sprites are double-sided in every engine; models follow their material (#342).
-UMaterialInterface* ResolveSprite(liberafx::procedural_adapter::Blend blend, FString& error, bool doubleSided = true);
+// moving (#351): the master whose vertices follow a Vertex Animation (FLiberaVertexAnimationModel::Bind), at the place in custom
+// data channel 22. A master of its own, so that no sprite pays for it.
+UMaterialInterface* ResolveSprite(liberafx::procedural_adapter::Blend blend, FString& error, bool doubleSided = true, bool moving = false);
 }

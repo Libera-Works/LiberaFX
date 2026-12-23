@@ -1,0 +1,27 @@
+// #351: the vertex step of the "Moving" masters (LiberaProceduralMaterial.cpp): where a vertex of a Vertex Animation is now, in the
+// mesh's own space. column: the vertex's second UV. place: 0 to 1, from the instance. shape: frames, rows a frame, 1 = loops, 1 = pieces.
+#pragma once
+#include "/LiberaGpu/Private/LiberaVertexAnimation.ush"
+
+float4 LiberaMovementTexel(Texture2D movement, float2 column, float frame, float rows, float part)
+{
+    return movement.Load(int3(LiberaVertexAnimationTexel(column, frame, rows, part), 0));
+}
+
+float3 LiberaMovedPosition(Texture2D movement, float4 shape, float3 boxMin, float3 boxSize, float2 column, float place, float3 position)
+{
+    bool loops = shape.z > 0.5;
+    float first = 0.0;
+    float second = 0.0;
+    float blend = 0.0;
+    float3 normal = float3(0.0, 0.0, 1.0); // the masters are unlit
+    LiberaVertexAnimationFrames(LiberaVertexAnimationFrame(place, shape.x, loops), shape.x, loops, first, second, blend);
+    if (shape.w > 0.5)
+        LiberaVertexAnimationPiece(LiberaMovementTexel(movement, column, first, shape.y, 0.0), LiberaMovementTexel(movement, column, first, shape.y, 1.0),
+            LiberaMovementTexel(movement, column, second, shape.y, 0.0), LiberaMovementTexel(movement, column, second, shape.y, 1.0),
+            LiberaMovementTexel(movement, column, shape.x, shape.y, 0.0), blend, boxMin, boxSize, position, normal);
+    else
+        LiberaVertexAnimationVertex(LiberaMovementTexel(movement, column, first, shape.y, 0.0), LiberaMovementTexel(movement, column, second, shape.y, 0.0),
+            blend, boxMin, boxSize, position, normal);
+    return position;
+}

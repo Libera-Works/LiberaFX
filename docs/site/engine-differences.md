@@ -49,40 +49,39 @@ definitions that the editor reads.
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
 | [CPU sprites](cpu-particles.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [CPU models](cpu-particles.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
-| [Vertex Animation](vertex-animation.md) | ✗\* (1) | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [Vertex Animation](vertex-animation.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [CPU ribbons](ribbon-renderer.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [CPU metaballs](render-graph.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
-| [GPU particles](gpu-particles.md) | ✓ | ? | ✗\* (2) | ✓ | ✓ | ✓ | ✓ | ✗ |
-| [Engine Material on a GPU metaball or GPU ribbon](engine-integration.md#engine-materials) | ✓ | ? | ✗\* (2) | ? | ✓ | △ (3) | △ (3) | ✗\* |
-| [Fluids](fluid.md) | △ (4) | ? | ✗\* (2) | ? | ✓ | ✓ | ✓ | ✗ |
-| [Procedural Texture that stays the same](procedural-resources.md) | ✓ | ? | ? | ✓\* | ✓ | ✓ | ✓ | ✓ (5) |
-| [Procedural Texture that moves](procedural-resources.md) | ✓ | ? | ? | ✓\* | ✓ | ✓ | ✓ | ✗\* (6) |
+| [GPU particles](gpu-particles.md) | ✓ | ? | ✗\* (1) | ✓ | ✓ | ✓ | ✓ | ✗ |
+| [Engine Material on a GPU metaball or GPU ribbon](engine-integration.md#engine-materials) | ✓ | ? | ✗\* (1) | ? | ✓ | △ (2) | △ (2) | ✗\* |
+| [Fluids](fluid.md) | △ (3) | ? | ✗\* (1) | ? | ✓ | ✓ | ✓ | ✗ |
+| [Procedural Texture that stays the same](procedural-resources.md) | ✓ | ? | ? | ✓\* | ✓ | ✓ | ✓ | ✓ (4) |
+| [Procedural Texture that moves](procedural-resources.md) | ✓ | ? | ? | ✓\* | ✓ | ✓ | ✓ | ✗\* (5) |
 | [Procedural Material](procedural-resources.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓\* |
-| [Soft particles (Depth Fade)](procedural-resources.md#soft-particles) | ✓ | ? | ? | ✓ (7) | ? | ✓ | ✓ | ? |
-| [Decals](decal-renderer.md) | △ (8) | ? | ? | △ (9) | ✗\* (10) | △ (11) | △ (11) | ? |
+| [Soft particles (Depth Fade)](procedural-resources.md#soft-particles) | ✓ | ? | ? | ✓ (6) | ? | ✓ | ✓ | ? |
+| [Decals](decal-renderer.md) | △ (7) | ? | ? | △ (8) | ✗\* (9) | △ (10) | △ (10) | ? |
 | [Scene Depth collision](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✗\* | ? | ✓ | ✓ | ✓ | ✗\* |
-| [Post Process Screen](engine-integration.md#post-process) | △ (12) | ? | ? | ? | △ (13) | △ (13) | ✗\* (14) | ✗\* |
+| [Post Process Screen](engine-integration.md#post-process) | △ (11) | ? | ? | ? | △ (12) | △ (12) | ✗\* (13) | ✗\* |
 | [Render Target: sprites](render-targets.md) | ✓ | ? | ✗\* | ✓ | ✓ | ✓ | ✓ | ? |
-| [Render Target: models, ribbons and metaballs](render-targets.md) | △ (15) | ? | ✗\* | ✓ | ✓ | ✓ | △ (16) | ? |
-| [Distortion](render-targets.md) | ✓ | ? | ✗\* | ✓ (17) | ✓ | ✓ | ✗ (14) | ✗\* |
+| [Render Target: models, ribbons and metaballs](render-targets.md) | △ (14) | ? | ✗\* | ✓ | ✓ | ✓ | △ (15) | ? |
+| [Distortion](render-targets.md) | ✓ | ? | ✗\* | ✓ (16) | ✓ | ✓ | ✗ (13) | ✗\* |
 
-1. It is planned; so far Godot and Unity draw one. The whole effect does not start.
-2. Needs Shader Model 5. The whole effect does not start.
-3. The material must be a shader that includes libera_metaball.gdshaderinc. Any other material gets the built-in look.
-4. The 2D surface is not hidden behind objects and not sorted with other transparent objects.
-5. Plays from the picture file that the import makes.
-6. Use a texture without time and without connected inputs. The whole effect does not start.
-7. Needs Depth Texture in the URP asset.
-8. There is no Max angle: a decal shows on every surface in its box.
-9. The URP renderer needs the Decal feature. An Engine Material takes the decal's color only through a property named _LiberaDecalColor.
-10. Unity's decals need URP.
-11. With a Max angle of 90 or more a decal shows on every surface in its box. An Engine Material gives its textures and its color, not its shader.
-12. Radial blur has not been checked in a picture yet.
-13. The bloom change has no effect.
-14. An effect cannot write the picture of the scene there.
-15. Only unlit or translucent materials draw into the target.
-16. Negative values and the depth test need Forward+.
-17. The URP renderer needs the LIBERA FX Post Process feature.
+1. Needs Shader Model 5. The whole effect does not start.
+2. The material must be a shader that includes libera_metaball.gdshaderinc. Any other material gets the built-in look.
+3. The 2D surface is not hidden behind objects and not sorted with other transparent objects.
+4. Plays from the picture file that the import makes.
+5. Use a texture without time and without connected inputs. The whole effect does not start.
+6. Needs Depth Texture in the URP asset.
+7. There is no Max angle: a decal shows on every surface in its box.
+8. The URP renderer needs the Decal feature. An Engine Material takes the decal's color only through a property named _LiberaDecalColor.
+9. Unity's decals need URP.
+10. With a Max angle of 90 or more a decal shows on every surface in its box. An Engine Material gives its textures and its color, not its shader.
+11. Radial blur has not been checked in a picture yet.
+12. The bloom change has no effect.
+13. An effect cannot write the picture of the scene there.
+14. Only unlit or translucent materials draw into the target.
+15. Negative values and the depth test need Forward+.
+16. The URP renderer needs the LIBERA FX Post Process feature.
 <!-- renderer-table:end -->
 
 The marks are [the same as above](#marks). Where a part is not drawn (✗), the other

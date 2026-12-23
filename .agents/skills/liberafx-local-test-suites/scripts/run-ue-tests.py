@@ -54,6 +54,7 @@ FIXTURES = {
     'LiberaDrivenModelMaterialFixture': 'driven-gpu-model.lfxp',
     'LiberaDirectModelFixture': 'direct-model.lfxp',
     'LiberaDirectRibbonFixture': 'direct-ribbon.lfxp',
+    'LiberaVertexAnimationFixture': 'vertex-animation.lfxp',
     'LiberaCpuSpriteParityPackage': 'comparison/engine-fountain-sim-1k.lfxp',
     'LiberaMetaballFixtures': 'metaball',
     'LiberaGpuConstraintFixtures': 'gpu-constraint',
@@ -92,6 +93,10 @@ FIXTURES = {
     'LiberaFluid3DSamples': 'samples',
     'LiberaSharedFixture': 'cpu/cpu-particles-render.lfxp',
     'LiberaSkeletalFixture': 'skeletal/UnrealAnimatedSkeletalSpaces.lfxp',
+}
+# Files of the repository.
+REPOSITORY = {
+    'LiberaVertexAnimationFiles': Path(__file__).resolve().parents[4] / 'Tests/Fixtures/VertexAnimation',
 }
 # What --timings runs without a --filter.
 TIMING_TESTS = 'Libera.Runtime.GpuPoolScope.Timings+Libera.Runtime.GpuChildren.Timings+Libera.Runtime.Benchmark.PerView+Libera.Runtime.Benchmark.MaterialParameters'
@@ -134,6 +139,7 @@ def editor_arguments(options: argparse.Namespace) -> list[str]:
         *values({name: options.fixtures / place for name, place in FIXTURES.items()}),
         *values({'LiberaDebugFixture': options.fixtures / f'preview/{options.debug_preview}-preview.lfxp'}),
         *values({name: options.output / place for name, place in OUTPUTS.items()}),
+        *values(REPOSITORY),
         *values(MANNEQUIN),
         # DrawOrder, RenderViews and LodViews (incl. #236 off cards, #231 GPU Stop) check real pixels on the real RHI; without
         # it they skip that part, so the runner always passes it.

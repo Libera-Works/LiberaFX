@@ -12,7 +12,7 @@ title: 頂点アニメーション
 
 ## 描けるエンジン
 
-Godot は 3 つのレンダラーすべてで、Unity は URP と Built-in の両方で描きます（Unity はコンピュートシェーダーが使える機器）。Unreal は次に対応します。それまで Unreal 向けの書き出しは理由を表示して止まり、エディタのノードにも表示します。一覧は[エンジンごとの違い](engine-differences.md)にあります。
+Unreal は Deferred レンダラーで描きます（Forward と Mobile はまだ試していません）。Unity は URP と Built-in の両方で（コンピュートシェーダーが使える機器）、Godot は 3 つのレンダラーすべてで描きます。一覧は[エンジンごとの違い](engine-differences.md)にあります。
 
 ## 作り方
 

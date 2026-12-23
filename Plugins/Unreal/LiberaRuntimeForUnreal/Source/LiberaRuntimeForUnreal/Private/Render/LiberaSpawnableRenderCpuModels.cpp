@@ -30,8 +30,10 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuModel(const liberafx::draw::Draw
         draw.ProceduralModel = Guid(*description.proceduralModel).ToString(EGuidFormats::DigitsWithHyphens).ToLower();
         if (description.proceduralMaterial)
             draw.ProceduralMaterial = Guid(*description.proceduralMaterial).ToString(EGuidFormats::DigitsWithHyphens).ToLower();
+        const auto moving = LiberaProcedural::IsVertexAnimation(definition.Procedural, draw.ProceduralModel); // #351
         if (description.model && !description.model->materials.empty())
         {
+            if (moving) return Fail(TEXT("A Vertex Animation takes a Procedural Material, not an Engine Material."));
             if (description.proceduralMaterial) return Fail(TEXT("A Procedural Model takes one material."));
             draw.ModelDraw.Id = draw.Id;
             draw.ModelDraw.Materials.Emplace(); // its one slot, without a material of its own
@@ -40,7 +42,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuModel(const liberafx::draw::Draw
         }
         else if (!ReadProceduralModelMaster(definition, draw)) return false;
         draw.bModel = true;
-        ConfigureCpuModelOnGpu(description, draw);
+        // The CPU path writes the place in the animation into each instance; the GPU chain is a stage of its own (vertex-animation.md).
+        if (!moving) ConfigureCpuModelOnGpu(description, draw);
         return true;
     }
     if (description.proceduralMaterial)
@@ -59,7 +62,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadProceduralModelMaster(const FDefini
 {
     auto error = FString{};
     const auto surface = LiberaProcedural::Surface(definition.Procedural, draw.ProceduralMaterial);
-    draw.Material.Reset(LiberaProceduralMaterial::ResolveSprite(surface.Blend, error, surface.bDoubleSided));
+    draw.Material.Reset(LiberaProceduralMaterial::ResolveSprite(surface.Blend, error, surface.bDoubleSided,
+        LiberaProcedural::IsVertexAnimation(definition.Procedural, draw.ProceduralModel)));
     return draw.Material.IsValid() || Fail(error);
 }
 
@@ -97,6 +101,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuProceduralModel(const FInstanc
         if (!created) return Fail(TEXT("Could not create a Procedural Model material."));
         created->SetTextureParameterValue(TEXT("Texture"), LiberaProceduralMaterial::WhiteTexture());
         created->SetScalarParameterValue(TEXT("ParticleValuesEnabled"), LiberaInstanceParameters::ModelValues(system.Parameters));
+        instance.Procedural->BindMovement(system.ProceduralModel, *created); // #351
         batch.ModelMaterials = {TStrongObjectPtr<UMaterialInterface>(created)};
     }
     if (system.ProceduralMaterial.IsEmpty()) return true;

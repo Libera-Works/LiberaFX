@@ -1,6 +1,7 @@
 #pragma once
 #include "LiberaProceduralScope.h"
 #include "liberafx/engine/Procedural/LbProceduralCache.h"
+#include "liberafx/engine/Procedural/LbVertexAnimation.h"
 #include "Engine/Texture2D.h"
 #include "UObject/StrongObjectPtr.h"
 #include <map>
@@ -17,5 +18,6 @@ struct FLiberaProceduralResourceDefinition
 struct FLiberaProceduralDefinition
 {
     std::map<FString, FLiberaProceduralResourceDefinition> Resources;
+    std::map<FString, std::shared_ptr<const liberafx::vertex_animation::Animation>> Animations; // #351
     uint64 Bytes = 0;
 };

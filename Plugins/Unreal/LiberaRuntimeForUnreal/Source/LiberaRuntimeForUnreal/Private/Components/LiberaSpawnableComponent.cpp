@@ -59,9 +59,12 @@ bool ULiberaSpawnableComponent::EnsureProceduralMaterialMasters(FString& error)
     {
         for (const auto doubleSided : {false, true})
         {
-            auto* procedural = LiberaProceduralMaterial::ResolveSprite(blend, error, doubleSided);
-            if (!procedural) return false;
-            defaults->ProceduralMaterialMasters.AddUnique(procedural);
+            for (const auto moving : {false, true}) // #351: the models of a Vertex Animation
+            {
+                auto* procedural = LiberaProceduralMaterial::ResolveSprite(blend, error, doubleSided, moving);
+                if (!procedural) return false;
+                defaults->ProceduralMaterialMasters.AddUnique(procedural);
+            }
         }
     }
     for (const auto additive : {false, true})

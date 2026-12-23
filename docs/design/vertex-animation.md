@@ -1,6 +1,6 @@
 # Vertex animation: models that move from a texture (#351)
 
-Status: 2026-12-23. Stages 1 and 2 of section 11 are built, and stage 4 in Godot and Unity. The answers of the user are in section 12.
+Status: 2026-12-23. Stages 1 and 2 of section 11 are built, and stage 4 in the three engines. The answers of the user are in section 12.
 Everything about the engines here is **read in the code** of batch 15, not run, unless it says so.
 
 A vertex animation is a movement that was worked out beforehand and written into a texture: a flag, a breaking box. The vertex
@@ -214,6 +214,16 @@ engine models already, reads the movement in the kernel `MovingVertices` (`Liber
 - It costs memory for each copy: 64 bytes a vertex and 4 an index, as for an engine model on this route. Without compute shaders the effect does not start and says why;
   a Procedural Material needs them there too.
 - An Engine Material would see a finished mesh as well. It is still refused, in all engines alike, until Unreal and Godot can do it.
+
+**Unreal (stage 4).** Eight masters of their own, `M_Procedural_Moving_{Alpha,Additive,Opaque,Masked}_{Double,Single}`: the instanced masters of the
+Procedural Material with a World Position Offset (`LiberaVertexAnimationMaterial.ush`), so no sprite pays for the movement.
+
+- The place comes from the instance's custom data (channel 22), the column from the second UV, the resting place from Pre-Skinned Position. The offset is
+  worked out in the instance's own space and turned into the world by the instance's matrix, so a turned or stretched particle moves right.
+- The mesh is the resting one with the box of section 7 as its extended bounds. Every instance is hidden by that box; nothing else had to change.
+- Texture and mesh are shared by all effects of the process that play the same frames in the same axes and units (`FLiberaVertexAnimationModel`).
+- The masters are unlit, so they do not read the normals of the frames.
+- The Render Graph of such a renderer is worked out on the CPU, also where another model's would run on the GPU: that is stage 5.
 
 An engine behind the C interface gets the frames from the host by their key (`libera_spawnable_host_vertex_animation`) and the texels in its own axes
 (`libera_vertex_animation_texture`).

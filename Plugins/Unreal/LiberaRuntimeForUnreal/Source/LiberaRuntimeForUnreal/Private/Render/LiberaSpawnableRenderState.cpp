@@ -91,7 +91,7 @@ bool FLiberaSpawnableRenderState::Prepare(const liberafx::SpawnablePackage& pack
     }
     if (package.templates.size() > 128) return Impl->Fail(TEXT("The engine adapter supports at most 128 templates."));
     auto root = MakeUnique<FDefinition>();
-    if ((draws && !Impl->ReadDraws(package.rootRenderConfiguration, *root)) ||
+    if ((draws && !Impl->ReadDraws(package.rootRenderConfiguration, package, *root)) ||
         !Impl->ReadGpu(package.rootGpuContainersJson, package.rootGpuProgramsJson, package.rootRenderConfiguration, *root, FGuid{}))
         return false;
     if (root->bGpuParts && package.autoDestroyWhenIdle &&
@@ -101,7 +101,7 @@ bool FLiberaSpawnableRenderState::Prepare(const liberafx::SpawnablePackage& pack
     for (const auto& entry : package.templates)
     {
         auto definition = MakeUnique<FDefinition>();
-        if ((draws && !Impl->ReadDraws(entry.renderConfiguration, *definition)) ||
+        if ((draws && !Impl->ReadDraws(entry.renderConfiguration, package, *definition)) ||
             !Impl->ReadGpu(entry.gpuContainersJson, entry.gpuProgramsJson, entry.renderConfiguration, *definition,
                 Guid(entry.containerId))) return false;
         auto id = Guid(entry.containerId);

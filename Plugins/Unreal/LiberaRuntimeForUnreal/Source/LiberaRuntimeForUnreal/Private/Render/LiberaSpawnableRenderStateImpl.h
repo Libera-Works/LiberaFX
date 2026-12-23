@@ -705,7 +705,7 @@ struct FLiberaSpawnableRenderState::FImpl
 
     // #139: a scope's render configuration arrives as Core's draw descriptions (liberafx::draw::describeRender); the
     // readers below only resolve engine assets, check material parameters and pick engine materials.
-    bool ReadDraws(const std::vector<std::uint8_t>& bytes, FDefinition& definition);
+    bool ReadDraws(const std::vector<std::uint8_t>& bytes, const liberafx::SpawnablePackage& package, FDefinition& definition);
     // A model a renderer draws: its StaticMesh, slot materials, parameter inputs and textures.
     bool ReadModel(const liberafx::draw::Model& model, const FGuid& id, FDraw& draw);
     // Its materials, inputs and textures without the mesh asset (#380): draw.Materials has one entry for each slot, with the

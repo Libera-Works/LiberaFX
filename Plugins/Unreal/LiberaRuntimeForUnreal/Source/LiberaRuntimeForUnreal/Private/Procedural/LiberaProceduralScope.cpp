@@ -4,6 +4,8 @@
 #include "LiberaProceduralScopeInternal.h"
 #include "LiberaProceduralGeometry.h"
 #include "LiberaProceduralMaterial.h"
+#include "LiberaProceduralMesh.h"
+#include "LiberaVertexAnimationModel.h"
 #include "LiberaProceduralGpu.h"
 #include "LiberaNativeRenderPrimitives.h"
 #include "LiberaSpawnableComponent.h"
@@ -14,8 +16,6 @@
 #include "liberafx/engine/Procedural/LbParticleMaterial.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/StaticMesh.h"
-#include "MeshDescription.h"
-#include "StaticMeshAttributes.h"
 #include "UObject/Package.h"
 #include <algorithm>
 
@@ -65,41 +65,9 @@ struct FLiberaProceduralScope::FImpl
     };
     TSharedPtr<FLiberaProceduralDefinition> Definition;
     std::map<FString, std::shared_ptr<FResource>> Resources;
+    std::map<FString, std::shared_ptr<FLiberaVertexAnimationModel>> Animations; // #351
     TWeakObjectPtr<ULiberaSpawnableComponent> Owner;
     float LocalTime = 0;
-    // #162: effect space (metres, Y up) into the owner's host space with its real basis (axes and units per metre),
-    // like every other conversion; the model transforms around these vertices come from the same basis.
-    static FVector Convert(const liberafx::CoordinateBasis& basis, const float* value)
-    {
-        const double source[3] = {value[0], value[1], value[2]};
-        double host[3] = {};
-        if (liberafx::convertCoordinates(basis, liberafx::SpatialValueKind::Position, true, source, 3, host) !=
-            liberafx::Result::Ok)
-            return FVector::ZeroVector;
-        return FVector(host[0], host[1], host[2]);
-    }
-    static FVector3f Direction(const liberafx::CoordinateBasis& basis, const float* value)
-    {
-        const double source[3] = {value[0], value[1], value[2]};
-        double host[3] = {};
-        if (liberafx::convertCoordinates(basis, liberafx::SpatialValueKind::Direction, true, source, 3, host) !=
-            liberafx::Result::Ok)
-            return FVector3f::ZeroVector;
-        return FVector3f(host[0], host[1], host[2]);
-    }
-    // A basis with an odd number of swaps or negated axes. Core's faces point along (b - a) x (c - a); Unreal's, in a space of the
-    // same hand, the other way. So the winding is turned unless the basis mirrors, which turns it already.
-    static bool Mirrors(const liberafx::CoordinateBasis& basis)
-    {
-        auto determinant = 1;
-        for (auto i = 0; i < 3; ++i)
-        {
-            if (basis.axes[i] < 0) determinant = -determinant;
-            for (auto j = i + 1; j < 3; ++j)
-                if (FMath::Abs(basis.axes[i]) > FMath::Abs(basis.axes[j])) determinant = -determinant;
-        }
-        return determinant < 0;
-    }
     // Makes resource's program: the shared one of its constant rows (#300), else its own.
     static bool MakeProgram(FResource& resource)
     {
@@ -184,10 +152,10 @@ struct FLiberaProceduralScope::FImpl
             return false;
         }
         const auto& basis = resource.Basis;
-        resource.Pivot = Convert(basis, view.pivot);
+        resource.Pivot = LiberaProceduralMesh::Position(basis, view.pivot);
         auto box = FBox(ForceInit);
-        box += Convert(basis, view.boundsMin);
-        box += Convert(basis, view.boundsMax);
+        box += LiberaProceduralMesh::Position(basis, view.boundsMin);
+        box += LiberaProceduralMesh::Position(basis, view.boundsMax);
         resource.Bounds = FBoxSphereBounds(box);
         if (view.vertexRevision == resource.VertexRevision && view.indexRevision == resource.IndexRevision)
         {
@@ -204,13 +172,13 @@ struct FLiberaProceduralScope::FImpl
         }
         upload.Vertices.SetNumUninitialized(view.vertexCount);
         upload.Indices.SetNumUninitialized(view.indexCount);
-        const auto mirrors = Mirrors(basis);
+        const auto mirrors = LiberaProceduralMesh::Mirrors(basis);
         for (auto i = 0u; i < view.vertexCount; ++i)
         {
             const auto& v = view.vertices[i]; auto& out = upload.Vertices[i];
-            out.Position = FVector3f(Convert(basis, v.position));
+            out.Position = FVector3f(LiberaProceduralMesh::Position(basis, v.position));
             out.TextureCoordinate[0] = FVector2f(v.uv[0], v.uv[1]); out.TextureCoordinate[1] = FVector2f(v.uv2[0], v.uv2[1]);
-            const auto normal = Direction(basis, v.normal), tangent = Direction(basis, v.tangent);
+            const auto normal = LiberaProceduralMesh::Direction(basis, v.normal), tangent = LiberaProceduralMesh::Direction(basis, v.tangent);
             out.SetTangents(tangent, FVector3f::CrossProduct(normal, tangent) * (mirrors ? -v.tangent[3] : v.tangent[3]),
                 normal);
             out.Color = FLinearColor(v.color[0], v.color[1], v.color[2], v.color[3]).ToFColor(false);
@@ -233,7 +201,7 @@ bool FLiberaProceduralScope::Create(ULiberaSpawnableComponent& owner,
     const TSharedPtr<FLiberaProceduralDefinition>& definition, FString& error)
 {
     Impl->Definition = definition;
-    if (!definition || definition->Resources.empty())
+    if (!definition || (definition->Resources.empty() && definition->Animations.empty()))
     {
         return true;
     }
@@ -241,6 +209,12 @@ bool FLiberaProceduralScope::Create(ULiberaSpawnableComponent& owner,
     {
         error = TEXT("Procedural rendering requires a world owner.");
         return false;
+    }
+    for (const auto& [id, animation] : definition->Animations)
+    {
+        auto model = FLiberaVertexAnimationModel::Find(animation, owner.EffectCoordinateBasis(), error);
+        if (!model) return false;
+        Impl->Animations.emplace(id, std::move(model));
     }
     for (auto phase = 0u; phase < 3; ++phase)
     {
@@ -323,10 +297,12 @@ bool FLiberaProceduralScope::Create(ULiberaSpawnableComponent& owner,
 void FLiberaProceduralScope::Acquire(liberafx::procedural_adapter::RetainedBytes& retained) const
 {
     for (const auto& [id, resource] : Impl->Resources) retained.acquire(resource.get(), Impl->Definition->Resources.at(id).Bytes);
+    for (const auto& [id, model] : Impl->Animations) retained.acquire(model.get(), model->Bytes);
 }
 void FLiberaProceduralScope::Release(liberafx::procedural_adapter::RetainedBytes& retained) const
 {
     for (const auto& [id, resource] : Impl->Resources) retained.release(resource.get());
+    for (const auto& [id, model] : Impl->Animations) retained.release(model.get());
 }
 bool FLiberaProceduralScope::Update(const liberafx::procedural_adapter::Read& read,
     const liberafx::procedural_adapter::ReadPoints& points, double time, FString& error)
@@ -469,6 +445,8 @@ UTexture* FLiberaProceduralScope::GetResourceTexture(const FString& resourceId) 
 
 UStaticMesh* FLiberaProceduralScope::GetModelMesh(const FString& resourceId, FString& error)
 {
+    if (Impl)
+        if (const auto moving = Impl->Animations.find(resourceId); moving != Impl->Animations.end()) return moving->second->Mesh.Get();
     const auto found = Impl ? Impl->Resources.find(resourceId) : decltype(Impl->Resources.end()){};
     if (!Impl || found == Impl->Resources.end() || !found->second || !found->second->Geometry)
     {
@@ -483,55 +461,20 @@ UStaticMesh* FLiberaProceduralScope::GetModelMesh(const FString& resourceId, FSt
         return nullptr;
     }
     const auto& basis = resource.Basis;
-    const auto pivot = FVector3f(FImpl::Convert(basis, view.pivot));
+    const auto pivot = FVector3f(LiberaProceduralMesh::Position(basis, view.pivot));
     if (resource.GpuMesh.IsValid() && resource.GpuMeshVertexRevision == view.vertexRevision &&
         resource.GpuMeshIndexRevision == view.indexRevision && resource.GpuMeshPivot == pivot)
         return resource.GpuMesh.Get();
-    // The same conversion as Upload (host basis, winding), with the pivot moved to the instance origin: an
-    // instance's transform then places the model by its pivot.
-    const auto mirrors = FImpl::Mirrors(basis);
-    auto description = FMeshDescription{};
-    auto attributes = FStaticMeshAttributes(description);
-    attributes.Register();
-    attributes.GetVertexInstanceUVs().SetNumChannels(2);
-    const auto group = description.CreatePolygonGroup();
-    attributes.GetPolygonGroupMaterialSlotNames()[group] = TEXT("Procedural");
-    auto instances = TArray<FVertexInstanceID>{};
-    instances.Reserve(view.vertexCount);
-    for (auto i = 0u; i < view.vertexCount; ++i)
-    {
-        const auto& v = view.vertices[i];
-        const auto vertex = description.CreateVertex();
-        attributes.GetVertexPositions()[vertex] = FVector3f(FImpl::Convert(basis, v.position)) - pivot;
-        const auto instance = description.CreateVertexInstance(vertex);
-        attributes.GetVertexInstanceUVs().Set(instance, 0, FVector2f(v.uv[0], v.uv[1]));
-        attributes.GetVertexInstanceUVs().Set(instance, 1, FVector2f(v.uv2[0], v.uv2[1]));
-        attributes.GetVertexInstanceNormals()[instance] = FImpl::Direction(basis, v.normal);
-        attributes.GetVertexInstanceTangents()[instance] = FImpl::Direction(basis, v.tangent);
-        attributes.GetVertexInstanceBinormalSigns()[instance] = mirrors ? -v.tangent[3] : v.tangent[3];
-        attributes.GetVertexInstanceColors()[instance] = FVector4f(v.color[0], v.color[1], v.color[2], v.color[3]);
-        instances.Add(instance);
-    }
-    for (auto i = 0u; i + 2 < view.indexCount; i += 3)
-    {
-        const auto a = view.indices[i], b = view.indices[mirrors ? i + 1 : i + 2], c = view.indices[mirrors ? i + 2 : i + 1];
-        if (a >= view.vertexCount || b >= view.vertexCount || c >= view.vertexCount) continue;
-        description.CreateTriangle(group, {instances[a], instances[b], instances[c]});
-    }
-    auto* mesh = NewObject<UStaticMesh>(GetTransientPackage(), NAME_None, RF_Transient);
-    mesh->GetStaticMaterials().Add(FStaticMaterial(nullptr, TEXT("Procedural")));
-    auto parameters = UStaticMesh::FBuildMeshDescriptionsParams{};
-    parameters.bBuildSimpleCollision = false;
-    parameters.bFastBuild = true;
-    parameters.bAllowCpuAccess = false;
-    if (!mesh->BuildFromMeshDescriptions({&description}, parameters))
-    {
-        error = TEXT("Cannot build a Model Renderer's Procedural Model mesh.");
-        return nullptr;
-    }
+    auto* mesh = LiberaProceduralMesh::Build(view, basis, pivot, error); // the same conversion as Upload
+    if (!mesh) return nullptr;
     resource.GpuMesh.Reset(mesh);
     resource.GpuMeshVertexRevision = view.vertexRevision;
     resource.GpuMeshIndexRevision = view.indexRevision;
     resource.GpuMeshPivot = pivot;
     return mesh;
+}
+
+void FLiberaProceduralScope::BindMovement(const FString& resourceId, UMaterialInstanceDynamic& material) const
+{
+    if (const auto found = Impl->Animations.find(resourceId); found != Impl->Animations.end()) found->second->Bind(material);
 }
