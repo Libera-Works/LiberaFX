@@ -124,6 +124,12 @@ double ULiberaEffectComponent::GetEffectTime() const
     return GpuPlayback ? GpuPlayback->GetSimulationTime() : 0;
 }
 
+double ULiberaEffectComponent::GetSteppedSeconds() const
+{
+    if (Package) return PackagePlayback ? PackagePlayback->RealTimeSeconds : 0;
+    return GpuPlayback ? GpuPlayback->GetSimulationTime() : 0;
+}
+
 auto ULiberaEffectComponent::Play() -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);

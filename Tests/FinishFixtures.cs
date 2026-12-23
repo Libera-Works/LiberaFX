@@ -13,6 +13,7 @@ namespace LiberaFx.Tests;
 //   finish-forever.lfxp  a GPU burst that never dies
 //   finish-auto.lfxp     a GPU burst of 0.5 s with End automatically when idle on
 //   finish-delayed.lfxp  the same burst 0.5 s after On Start, through a Delay at the root (#393)
+//   finish-cpu-rockets-fixed.lfxp                      CpuRockets with a Fixed Step of 30 Hz
 //   finish-gpu-rockets.lfxp, finish-cpu-rockets.lfxp   GpuRockets and CpuRockets below, End automatically when idle off
 //   finish-gpu-rockets-auto.lfxp                       the same GPU effect with it on: it ends by itself
 //   finish-launch.lfxp   LaunchedLoop below, End automatically when idle on
@@ -31,6 +32,7 @@ internal static class FinishFixtures
         var lines = new List<string>();
         foreach (var (name, graph) in new[] { ("finish", Graph()), ("finish-forever", Forever()), ("finish-auto", Automatic()), ("finish-delayed", Delayed()),
             ("finish-gpu-rockets", GpuRockets()), ("finish-gpu-rockets-auto", GpuRockets(automatic: true)), ("finish-cpu-rockets", CpuRockets()),
+            ("finish-cpu-rockets-fixed", CpuRockets() with { FixedStepRate = 30 }),
             ("finish-launch", LaunchedLoop()) })
         {
             GraphValidator.ValidateDocument(graph);

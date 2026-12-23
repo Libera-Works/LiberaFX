@@ -15,7 +15,7 @@
 #include "MovieScene.h"
 
 // #370 (docs/design/clips.md §5): an effect on a Sequencer track. The same table as the notifies (LiberaClipTests.cpp), then
-// the editor, where the effect shows the time of the sequence. Fixture: finish-cpu-rockets.lfxp. The sequence is 2 s long and
+// the editor, where the effect shows the time of the sequence. Fixtures: finish-cpu-rockets.lfxp, finish-cpu-rockets-fixed.lfxp. The sequence is 2 s long and
 // the section goes from 0.5 to 1 s where a row does not say another.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaSequencerTrackTest, "Libera.Runtime.SequencerTrack",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -280,6 +280,20 @@ static void editorRows(FStage& scene)
         scene.Clear();
     }
 }
+
+// Shown forwards at 60 frames a second, an effect with a Fixed Step of 30 Hz stands still in every second frame and must not run ahead.
+static void fixedStepRow(FStage& scene)
+{
+    scene.Place(TEXT("in the editor, Fixed Step"));
+    for (auto frame = 0; frame < 30; ++frame)
+    {
+        const auto seconds = frame / 60.0;
+        scene.GoTo(0.5 + seconds, EUpdatePositionMethod::Scrub);
+        scene.Check(FMath::Abs(scene.Effect->GetEffectTime() - seconds) < 1.0 / 30 + 0.005,
+            FString::Printf(TEXT("the effect shows %.3f s at %.3f"), scene.Effect->GetEffectTime(), seconds));
+    }
+    scene.Clear();
+}
 }
 
 bool FLiberaSequencerTrackTest::RunTest(const FString&)
@@ -287,8 +301,9 @@ bool FLiberaSequencerTrackTest::RunTest(const FString&)
     using namespace LiberaSequencerTest;
     FString directory;
     FParse::Value(FCommandLine::Get(), TEXT("LiberaFinishFixtures="), directory);
-    TArray<uint8> bytes;
-    if (!TestTrue(TEXT("Read finish-cpu-rockets.lfxp"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("finish-cpu-rockets.lfxp"))))) return false;
+    TArray<uint8> bytes, fixedStep;
+    if (!TestTrue(TEXT("Read finish-cpu-rockets.lfxp"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("finish-cpu-rockets.lfxp")))) ||
+        !TestTrue(TEXT("Read finish-cpu-rockets-fixed.lfxp"), FFileHelper::LoadFileToArray(fixedStep, *FPaths::Combine(directory, TEXT("finish-cpu-rockets-fixed.lfxp"))))) return false;
     FStage scene{*this};
     scene.Package = NewObject<ULiberaSpawnableAsset>();
     scene.Package->AddToRoot();
@@ -298,6 +313,7 @@ bool FLiberaSequencerTrackTest::RunTest(const FString&)
     scene.CloseWorld();
     scene.OpenWorld(EWorldType::EditorPreview);
     editorRows(scene);
+    if (TestEqual(TEXT("Accept the package with a Fixed Step"), scene.Package->SetPackageBytes(fixedStep), ELiberaRuntimeResult::Ok)) fixedStepRow(scene);
     scene.CloseWorld();
     scene.Package->RemoveFromRoot();
     return !HasAnyErrors();

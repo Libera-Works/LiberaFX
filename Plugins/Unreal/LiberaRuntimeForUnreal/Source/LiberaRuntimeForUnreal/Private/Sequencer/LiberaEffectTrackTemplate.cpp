@@ -96,11 +96,12 @@ void Show(ULiberaEffectComponent& Effect, TSharedRef<double> Shown, double Secon
     }
     while (IsValid(&Effect) && Seconds - *Shown > Tolerance)
     {
-        const auto Before = Effect.GetEffectTime();
-        const auto Step = FMath::Min(Seconds - *Shown, LongestPreviewStep);
-        Effect.TickComponent(static_cast<float>(Step), LEVELTICK_All, nullptr);
-        if (Effect.GetEffectTime() <= Before) break; // it has finished, waits for a library, or its Time Scale is 0
-        *Shown += Step;
+        // Not the effect's own time: with Fixed Step it stays for a frame that is shorter than a step, but the frame counts.
+        const auto Before = Effect.GetSteppedSeconds();
+        Effect.TickComponent(static_cast<float>(FMath::Min(Seconds - *Shown, LongestPreviewStep)), LEVELTICK_All, nullptr);
+        const auto Stepped = Effect.GetSteppedSeconds() - Before;
+        if (Stepped <= 0) break; // it has finished, or waits for a library or for poses
+        *Shown += Stepped;
     }
 }
 

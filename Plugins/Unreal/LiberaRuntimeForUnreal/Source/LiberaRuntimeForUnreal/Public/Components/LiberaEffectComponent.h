@@ -263,6 +263,8 @@ public:
     /** #290 effect time in seconds: from 0 at Play, scaled by TimeScale. */
     UFUNCTION(BlueprintPure, Category = "Libera Runtime")
     double GetEffectTime() const;
+    /** The seconds this play has been stepped by: without Time Scale, and not cut into the steps of a Fixed Step effect. */
+    double GetSteppedSeconds() const;
 
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
     ELiberaRuntimeResult LastResult = ELiberaRuntimeResult::NotReady;
