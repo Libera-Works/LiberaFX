@@ -5,7 +5,10 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <vector>
+
+struct LiberaVertexAnimation; // liberafx/renderer/VertexAnimation.h
 
 // A model that moves from a texture (#351, docs/design/vertex-animation.md): the mesh and its movement, in effect axes and metres.
 // The file is LFBK, kind 5 (docs/design/bake.md). Core/Shared/Shaders/VertexAnimation reads the texture.
@@ -88,4 +91,7 @@ LIBERA_RUNTIME_CORE_API auto columnOf(const Animation& animation, std::uint32_t 
 
 // The resting mesh as an engine's procedural mesh takes it, columnOf in the second UV. The indices are the animation's.
 LIBERA_RUNTIME_CORE_API auto restingMesh(const Animation& animation) -> std::vector<LiberaProceduralModelVertex>;
+
+// An animation of a loaded package for a host without C++: libera_vertex_animation_release frees it, and the frames are shared.
+LIBERA_RUNTIME_CORE_API auto handleOf(std::shared_ptr<const Animation> animation) -> LiberaVertexAnimation*;
 } // namespace liberafx::vertex_animation

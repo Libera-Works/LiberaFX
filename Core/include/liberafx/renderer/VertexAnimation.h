@@ -4,6 +4,7 @@
 /* LIBERA FX C interface: models that move from a texture (#351, docs/design/vertex-animation.md). C++ code uses
    liberafx/engine/Procedural/LbVertexAnimation.h. Places are in effect axes and metres. */
 
+#include "liberafx/Math.h"
 #include "liberafx/renderer/Procedural.h"
 
 #ifdef __cplusplus
@@ -57,6 +58,18 @@ LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_vertex_animation_b
    animation and stay until the next pose or its release. The pivot is zero. */
 LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_vertex_animation_pose(
     LiberaVertexAnimation* animation, float frame, LiberaProceduralModelView* view);
+/* What an engine draws with: the resting mesh, and the movement as texels of four 16 bit fractions (0 to 65535), row after row.
+   The mesh is in effect axes and metres, and its second UV says where a vertex is: the texel's column, and its row inside a
+   frame. The texels, boxMin and boxSize are in the axes and units of `basis`. Pieces have two texels each (place and size,
+   rotation), and after the last frame one more frame with their resting pivots. The shader module
+   vertex-animation reads them. The arrays belong to the animation and stay until the next call or its release. */
+typedef struct LiberaVertexAnimationTexture {
+    const uint16_t* texels;
+    uint32_t width, height, rowsPerFrame, reserved;
+    float boxMin[3], boxSize[3]; /* around every vertex in every frame */
+} LiberaVertexAnimationTexture;
+LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_vertex_animation_texture(
+    LiberaVertexAnimation* animation, const LiberaCoordinateBasis* basis, LiberaVertexAnimationTexture* texture, LiberaProceduralModelView* mesh);
 LIBERA_PROCEDURAL_API void LIBERA_INTEROP_CALL libera_vertex_animation_release(LiberaVertexAnimation* animation);
 
 #pragma pack(pop)

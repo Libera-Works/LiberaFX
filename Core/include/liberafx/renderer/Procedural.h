@@ -218,7 +218,8 @@ LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_d
 
 typedef struct LiberaProceduralAdapter* LiberaProceduralAdapterHandle;
 
-enum { LIBERA_PROCEDURAL_KIND_MODEL = 0, LIBERA_PROCEDURAL_KIND_TEXTURE = 1, LIBERA_PROCEDURAL_KIND_MATERIAL = 2 };
+enum { LIBERA_PROCEDURAL_KIND_MODEL = 0, LIBERA_PROCEDURAL_KIND_TEXTURE = 1, LIBERA_PROCEDURAL_KIND_MATERIAL = 2,
+    LIBERA_PROCEDURAL_KIND_VERTEX_ANIMATION = 3 };
 /* Opaque and masked materials write depth and belong to the opaque scene; opaque ignores opacity. */
 enum { LIBERA_PROCEDURAL_BLEND_ALPHA = 0, LIBERA_PROCEDURAL_BLEND_ADDITIVE = 1, LIBERA_PROCEDURAL_BLEND_OPAQUE = 2,
     LIBERA_PROCEDURAL_BLEND_MASKED = 3 };
@@ -243,7 +244,9 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaProceduralResource {
 
 /* The procedural resources of a render configuration, in order (Core reads and checks them in libera_render_describe:
    docs/design/custom-engine-core.md). Draws name them by node id (LiberaDrawInfo proceduralModel / proceduralTexture /
-   proceduralMaterial); compare nodeId to find one. */
+   proceduralMaterial); compare nodeId to find one. A Vertex Animation (#351) is a draw's proceduralModel too, but has no adapter:
+   its identity is the 16 byte key for libera_spawnable_host_vertex_animation, and the draw's materialParameters have the place
+   in the animation (0 to 1) in the third number of channel 20. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_procedural_count(
     LiberaRenderDescriptionHandle description, uint32_t* outCount);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_procedural(

@@ -4,6 +4,21 @@
 #define LIBERA_DRAW_PARTICLE_INCLUDED
 #include "LiberaModelParticle.hlsl"
 float4 _LiberaLodFade; // quality-lod.md 8.2.9: 1 - fade, 1 - progress, direction
+// A mesh with one copy per particle (#351, LiberaFxCpuModelExpansion) has the copy's row in TEXCOORD6; its colour is in the rows
+// and not in _Color. LiberaDrawRow goes to the pixels in place of the ribbon's segment, which such a mesh has not.
+float LiberaDrawRow(float segment, float4 row)
+{
+#if defined(LIBERA_RIBBON_VALUES)
+    return segment;
+#else
+    return row.x;
+#endif
+}
+float4 LiberaDrawColor(float4 row)
+{
+    float4 one = float4(1, 1, 1, 1);
+    return _LiberaParameterLayout.z > 0.5 ? LiberaParameterRead(row, LIBERA_CHANNEL_libera_Color, one) : one;
+}
 // color: the one this draw has after its Render Graph (#337); view: LiberaSceneView.
 ParticleMaterialValues LiberaDrawParticle(float2 segment, float4 color, float4 view)
 {
@@ -30,7 +45,7 @@ ParticleMaterialValues LiberaDrawParticle(float2 segment, float4 color, float4 v
     particle.custom2 = custom[2];
     particle.custom3 = custom[3];
 #else
-    LiberaModelParticle(particle.standard, particle.custom0, particle.custom1, particle.custom2); // a CPU model: one particle per draw
+    LiberaModelParticle(float4(segment.x, 0, 0, 0), particle.standard, particle.custom0, particle.custom1, particle.custom2); // a CPU model
 #endif
     return particle;
 }

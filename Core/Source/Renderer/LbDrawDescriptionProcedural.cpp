@@ -205,6 +205,7 @@ auto vertexAnimation(Reader& reader, const json::Value& item, const std::string&
     out.kind = ProceduralKind::VertexAnimation;
     out.definition.kind = static_cast<std::uint32_t>(out.kind);
     out.definition.name = std::string(name.string());
+    out.identity.assign(out.animation.begin(), out.animation.end());
     return true;
 }
 

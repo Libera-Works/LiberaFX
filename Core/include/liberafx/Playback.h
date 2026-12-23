@@ -305,6 +305,11 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_t
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_root_payload(
     LiberaSpawnableHostHandle host, uint32_t kind, uint8_t* destination,
     uint64_t capacity, uint64_t* outByteCount);
+/* #351: a Vertex Animation of the host's package by its key (libera_render_description_procedural_identity). NODE_NOT_FOUND: the
+   package has none. It stays valid after the host; free it with libera_vertex_animation_release (Renderer.h). */
+struct LiberaVertexAnimation;
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_vertex_animation(
+    LiberaSpawnableHostHandle host, const uint8_t key[16], struct LiberaVertexAnimation** outAnimation);
 
 /* Every SpawnableHostOptions field. Zero keeps the C++ default for the limits marked so. */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSpawnableHostOptions {

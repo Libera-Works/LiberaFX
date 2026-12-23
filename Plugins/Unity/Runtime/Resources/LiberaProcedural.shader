@@ -34,14 +34,14 @@ Shader "Libera/Procedural"
             #include "LiberaDrawParticle.hlsl"
             #include "LiberaSceneView.hlsl"
             int _UsePixelProgram;
-            struct Vertex { float4 position : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float2 segment : TEXCOORD1; };
+            struct Vertex { float4 position : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float2 segment : TEXCOORD1; float4 liberaRow : TEXCOORD6; };
             struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float3 view : TEXCOORD1; nointerpolation float row : TEXCOORD2; float place : TEXCOORD3; };
             Pixel vert(Vertex input)
             {
                 Pixel output; output.position = TransformObjectToHClip(input.position.xyz);
                 output.view = TransformWorldToView(TransformObjectToWorld(input.position.xyz));
-                output.uv = input.uv; output.color = input.color * _Color;
-                output.row = input.segment.x; output.place = input.segment.y; return output;
+                output.uv = input.uv; output.color = input.color * _Color * LiberaDrawColor(input.liberaRow);
+                output.row = LiberaDrawRow(input.segment.x, input.liberaRow); output.place = input.segment.y; return output;
             }
             half4 frag(Pixel input) : SV_Target
             {
@@ -113,14 +113,14 @@ Shader "Libera/Procedural"
             #include "LiberaDrawParticle.hlsl"
             #include "LiberaSurface.hlsl"
             int _UsePixelProgram;
-            struct Vertex { float4 position : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float2 segment : TEXCOORD1; };
+            struct Vertex { float4 position : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float2 segment : TEXCOORD1; float4 liberaRow : TEXCOORD6; };
             struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float3 view : TEXCOORD1; nointerpolation float row : TEXCOORD2; float place : TEXCOORD3; };
             Pixel vert(Vertex input)
             {
                 Pixel output; output.position = TransformObjectToHClip(input.position.xyz);
                 output.view = float3(0, 0, 0);
-                output.uv = input.uv; output.color = input.color * _Color;
-                output.row = input.segment.x; output.place = input.segment.y; return output;
+                output.uv = input.uv; output.color = input.color * _Color * LiberaDrawColor(input.liberaRow);
+                output.row = LiberaDrawRow(input.segment.x, input.liberaRow); output.place = input.segment.y; return output;
             }
             half4 frag(Pixel input) : SV_Target
             {
@@ -152,14 +152,14 @@ Shader "Libera/Procedural"
             #include "LiberaDrawParticle.hlsl"
             #include "LiberaSceneView.hlsl"
             int _UsePixelProgram;
-            struct Vertex { float4 position : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float2 segment : TEXCOORD1; };
+            struct Vertex { float4 position : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float2 segment : TEXCOORD1; float4 liberaRow : TEXCOORD6; };
             struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float3 view : TEXCOORD1; nointerpolation float row : TEXCOORD2; float place : TEXCOORD3; };
             Pixel vert(Vertex input)
             {
                 Pixel output; output.position=UnityObjectToClipPos(input.position);
                 output.view=UnityObjectToViewPos(input.position);
-                output.uv = input.uv; output.color = input.color * _Color;
-                output.row = input.segment.x; output.place = input.segment.y; return output;
+                output.uv = input.uv; output.color = input.color * _Color * LiberaDrawColor(input.liberaRow);
+                output.row = LiberaDrawRow(input.segment.x, input.liberaRow); output.place = input.segment.y; return output;
             }
             half4 frag(Pixel input) : SV_Target
             {

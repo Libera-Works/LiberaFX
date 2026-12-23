@@ -84,15 +84,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_describe(const uint8_t* json, uin
     auto* handle = new (std::nothrow) LiberaRenderDescription{};
     if (!handle) return LIBERA_OUT_OF_MEMORY;
     auto error = DescribeError{};
-    auto result = describeRender(json, static_cast<std::size_t>(byteCount), handle->description,
+    const auto result = describeRender(json, static_cast<std::size_t>(byteCount), handle->description,
         includePreview != 0, &error);
-    // #351: no host behind this interface draws one yet. The converter refuses such an export; this is for a file from elsewhere.
-    for (const auto& resource : handle->description.procedural)
-        if (result == liberafx::Result::Ok && resource.kind == ProceduralKind::VertexAnimation)
-        {
-            result = liberafx::Result::UnsupportedBinary;
-            error.message = "'" + resource.definition.name + "' is a Vertex Animation, which this engine does not draw yet";
-        }
     if (result != liberafx::Result::Ok)
     {
         delete handle;

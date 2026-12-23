@@ -1,4 +1,5 @@
 #pragma kernel Vertices
+#pragma kernel MovingVertices
 #pragma kernel Indices
 // #285 stage 2 (docs/design/render-graph-compute.md §1.1): the vertex-expansion route of a CPU Model Renderer on Unity
 // (hand-written glue, like LiberaGpuMetaballMesh.compute). The GPU chain's model-instances kernel wrote one instance per
@@ -26,23 +27,53 @@ uint _SourceFirst;   // Indices: the submesh's first index in _SourceIndices
 uint _TriangleCount; // Indices: the submesh's triangles
 uint _OutFirst;      // Indices: the submesh's first index in the expanded index buffer
 
+// #351: MovingVertices reads the model's vertices from a Vertex Animation first (LiberaFxVertexAnimation.cs). _Source then has a
+// vertex's column in the position's w and its row inside a frame in the normal's w.
+#include "../LiberaVertexAnimation.hlsl"
+StructuredBuffer<uint2> _Movement; // the texels, four 16 bit fractions each
+uint _MovementWidth;               // texels in a row
+float4 _MovementShape;             // frames, rows a frame, 1 = loops, 1 = pieces
+float4 _MovementBoxMin;
+float4 _MovementBoxSize;
+StructuredBuffer<float4> _Places;  // the instances' parameter rows (LiberaFxParameterRows): z of block _PlaceBlock of _PlaceBlocks
+uint _PlaceBlocks;
+uint _PlaceBlock;
+
+float4 MovementTexel(float2 column, float frame, float part)
+{
+    int2 at = LiberaVertexAnimationTexel(column, frame, _MovementShape.y, part);
+    uint2 bits = _Movement[(uint)at.y * _MovementWidth + (uint)at.x];
+    return float4(bits.x & 0xFFFFu, bits.x >> 16u, bits.y & 0xFFFFu, bits.y >> 16u) / 65535.0;
+}
+
+void Move(uint instance, float2 column, inout float3 position, inout float3 normal)
+{
+    float frames = _MovementShape.x;
+    bool loops = _MovementShape.z > 0.5;
+    float first = 0.0;
+    float second = 0.0;
+    float blend = 0.0;
+    float place = _Places[instance * _PlaceBlocks + _PlaceBlock].z;
+    LiberaVertexAnimationFrames(LiberaVertexAnimationFrame(place, frames, loops), frames, loops, first, second, blend);
+    if (_MovementShape.w > 0.5)
+        LiberaVertexAnimationPiece(MovementTexel(column, first, 0.0), MovementTexel(column, first, 1.0), MovementTexel(column, second, 0.0),
+            MovementTexel(column, second, 1.0), MovementTexel(column, frames, 0.0), blend, _MovementBoxMin.xyz, _MovementBoxSize.xyz, position, normal);
+    else
+        LiberaVertexAnimationVertex(MovementTexel(column, first, 0.0), MovementTexel(column, second, 0.0), blend,
+            _MovementBoxMin.xyz, _MovementBoxSize.xyz, position, normal);
+}
+
 float3x3 Linear(float4 r0, float4 r1, float4 r2)
 {
     return float3x3(r0.xyz, r1.xyz, r2.xyz);
 }
 
-[numthreads(64,1,1)]
-void Vertices(uint3 id : SV_DispatchThreadID)
+void WriteVertex(uint i, uint instance, uint vertex, float3 p, float3 n)
 {
-    uint i = id.y * _RowThreads + id.x;
-    if (i >= _InstanceCount * _VertexCount) return;
-    uint instance = i / _VertexCount;
-    uint vertex = i - instance * _VertexCount;
     float4 r0 = _Instances[instance * 4u];
     float4 r1 = _Instances[instance * 4u + 1u];
     float4 r2 = _Instances[instance * 4u + 2u];
-    float4 p = _Source[vertex * 3u];
-    float3 world = float3(dot(r0, float4(p.xyz, 1.0)), dot(r1, float4(p.xyz, 1.0)), dot(r2, float4(p.xyz, 1.0)));
+    float3 world = float3(dot(r0, float4(p, 1.0)), dot(r1, float4(p, 1.0)), dot(r2, float4(p, 1.0)));
     _Positions.Store3(i * 12u, asuint(world));
     if (_FrameMode != 0u)
     {
@@ -53,7 +84,6 @@ void Vertices(uint3 id : SV_DispatchThreadID)
         float3 c0 = cross(m[1], m[2]);
         float3 c1 = cross(m[2], m[0]);
         float3 c2 = cross(m[0], m[1]);
-        float3 n = _Source[vertex * 3u + 1u].xyz;
         float3 normal = side * (c0 * n.x + c1 * n.y + c2 * n.z);
         float length2 = dot(normal, normal);
         normal = length2 > 0.0 ? normal * rsqrt(length2) : float3(0.0, 0.0, 0.0);
@@ -70,6 +100,31 @@ void Vertices(uint3 id : SV_DispatchThreadID)
     }
     if (_ExtraStride != 0u && _CustomOffset != 0xFFFFFFFFu)
         _Extras.Store4(i * _ExtraStride + _CustomOffset, asuint(_Instances[instance * 4u + 3u]));
+}
+
+[numthreads(64,1,1)]
+void Vertices(uint3 id : SV_DispatchThreadID)
+{
+    uint i = id.y * _RowThreads + id.x;
+    if (i >= _InstanceCount * _VertexCount) return;
+    uint instance = i / _VertexCount;
+    uint vertex = i - instance * _VertexCount;
+    WriteVertex(i, instance, vertex, _Source[vertex * 3u].xyz, _Source[vertex * 3u + 1u].xyz);
+}
+
+[numthreads(64,1,1)]
+void MovingVertices(uint3 id : SV_DispatchThreadID)
+{
+    uint i = id.y * _RowThreads + id.x;
+    if (i >= _InstanceCount * _VertexCount) return;
+    uint instance = i / _VertexCount;
+    uint vertex = i - instance * _VertexCount;
+    float4 p = _Source[vertex * 3u];
+    float4 n = _Source[vertex * 3u + 1u];
+    float3 position = p.xyz;
+    float3 normal = n.xyz;
+    Move(instance, float2(p.w, n.w), position, normal);
+    WriteVertex(i, instance, vertex, position, normal);
 }
 
 [numthreads(64,1,1)]

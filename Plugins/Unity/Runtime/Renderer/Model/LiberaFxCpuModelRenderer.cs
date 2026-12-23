@@ -31,6 +31,7 @@ namespace LiberaFx.Unity
         private readonly Texture[] generatedTextures;
         private LiberaFxProceduralResource waitingModel; // #192: the Procedural Model while its Point Set has no points
         private readonly LiberaFxProceduralResource pixelMaterial;
+        private readonly LiberaFxVertexAnimation movement; // #351: the model is a Vertex Animation (LiberaFxCpuModelRenderer.Movement.cs)
         private Material ownedMaterial;
         // #300: the draw passes parameters, or a material asks for the colour (the mark); the CPU path's rows, one per drawn particle.
         private bool readsParameters;
@@ -55,6 +56,7 @@ namespace LiberaFx.Unity
                 if (proceduralResources == null || !proceduralResources.TryGetValue(definition.proceduralModel, out var producer) || !producer.mesh)
                     throw new InvalidOperationException("CPU model Procedural Model is outside this resource scope.");
                 mesh = producer.mesh;
+                movement = producer.Movement;
                 if (producer.Empty) waitingModel = producer;
                 if (materials == null || materials.Length == 0 || !materials[0])
                 {
@@ -156,14 +158,16 @@ namespace LiberaFx.Unity
                 UpdateOnGpu(host, containerId, instanceId, total, effectToWorld, meshToEffect, drawMatrix);
                 return;
             }
-            ReleaseGpuSubmissions();
+            if (movement == null) ReleaseGpuSubmissions();
             if (total > 0)
             {
                 var customStride = renderGraph.CustomSlotCount;
                 ReadParticles(host, containerId, instanceId, total, customStride);
                 LiberaFxReusedArrays.Grow(ref renderOutputs, checked(total * renderGraph.Stride));
                 renderGraph.SetContext(drawMatrix, definition.drawScale);
-                renderGraph.SetView(LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView, Camera.main), effectToWorld); // #128
+                // #285: a card split per camera (only on an expanded route) is built for its group's camera; else the Render View's (#128).
+                var own = LiberaFxLodViews.BuildCamera(definition.sort, parent);
+                renderGraph.SetView(own ? own : LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView, Camera.main), effectToWorld);
                 renderGraph.SetHost(host, containerId, instanceId);
                 renderGraph.Evaluate(renderParticles, total, renderCustom, customStride, renderOutputs);
             }
@@ -179,23 +183,20 @@ namespace LiberaFx.Unity
                 for (var rank = 0; rank < total; ++rank) parameterRows.Set(rank, renderOutputs, (int)drawOrder[rank] * stride);
                 parameterRows.Upload(total);
             }
+            if (movement != null)
+            {
+                DrawMoving(total, effectToWorld, meshToEffect);
+                return;
+            }
             for (var rank = 0; rank < total; ++rank)
             {
                 var index = (int)drawOrder[rank];
                 if (renderParticles[index].id == 0)
                     throw new InvalidOperationException("Could not read a live CPU particle snapshot.");
                 var row = index * stride;
-                var scale = Vector3At(row + scaleSlot);
-                var local = new Matrix4x4(Vector3At(row + xSlot) * scale.x, Vector3At(row + ySlot) * scale.y,
-                    Vector3At(row + zSlot) * scale.z, Vector3At(row + positionSlot));
-                local.m33 = 1;
-                if (index == 0)
-                {
-                    firstLocal = local;
-                    worldMatrix = effectToWorld * local * meshToEffect;
-                }
-                var customData = new Vector4(ToFloat(renderOutputs[row + colorSlot]), ToFloat(renderOutputs[row + colorSlot + 1]),
-                    ToFloat(renderOutputs[row + colorSlot + 2]), ToFloat(renderOutputs[row + colorSlot + 3]));
+                var world = effectToWorld * LocalAt(row) * meshToEffect;
+                if (index == 0) (firstLocal, worldMatrix) = (LocalAt(row), world);
+                var customData = ColorAt(row);
                 var submissions = Acquire(rank);
                 for (var slot = 0; slot < submissions.Length; ++slot)
                 {
@@ -209,7 +210,7 @@ namespace LiberaFx.Unity
                     }
                     SetDrivenInputs(states[rank][slot], slot);
                     submissions[slot].layer = parent.gameObject.layer;
-                    submissions[slot].SetMatrix(effectToWorld * local * meshToEffect);
+                    submissions[slot].SetMatrix(world);
                     if (readsParameters) submissions[slot].worldBounds.Expand(2 * parameterRows.Reach(rank)); // #375
                     submissions[slot].effectToWorld = effectToWorld;
                     submissions[slot].enabled = true;
@@ -221,6 +222,19 @@ namespace LiberaFx.Unity
                 foreach (var submission in pool[index]) submission.enabled = false;
             ActiveParticles = total;
         }
+
+        // A particle's placement and colour from its Render Graph output row.
+        private Matrix4x4 LocalAt(int row)
+        {
+            var scale = Vector3At(row + scaleSlot);
+            var local = new Matrix4x4(Vector3At(row + xSlot) * scale.x, Vector3At(row + ySlot) * scale.y,
+                Vector3At(row + zSlot) * scale.z, Vector3At(row + positionSlot));
+            local.m33 = 1;
+            return local;
+        }
+
+        private Vector4 ColorAt(int row) => new Vector4(ToFloat(renderOutputs[row + colorSlot]), ToFloat(renderOutputs[row + colorSlot + 1]),
+            ToFloat(renderOutputs[row + colorSlot + 2]), ToFloat(renderOutputs[row + colorSlot + 3]));
 
         // The submissions of the index-th particle, created with the model's static textures and parameters.
         private LiberaFxRenderSubmission[] Acquire(int index)

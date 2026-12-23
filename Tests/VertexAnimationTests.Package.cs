@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -115,8 +116,9 @@ internal static partial class VertexAnimationTests
         Require(JsonNode.DeepEquals(JsonNode.Parse(again.RootRenderConfiguration), JsonNode.Parse(package.RootRenderConfiguration)) && SpawnableGroupPackageBinary.Serialize(again).AsSpan().SequenceEqual(bytes), "a package is read as it was written");
 
         // The engines that do not draw it yet get no package; Godot gets one.
-        foreach (var engine in new[] { "Unity", "Unreal" }) Says("does not draw a Vertex Animation yet", () => EffectBinary.Compile(root, engine));
-        EffectBinary.Compile(root, "Godot");
+        Says("does not draw a Vertex Animation yet", () => EffectBinary.Compile(root, "Unreal"));
+        foreach (var engine in new[] { "Unity", "Godot" }) EffectBinary.Compile(root, engine);
+        Opened(bytes, cards);
 
         GraphSnapshot With(Func<GraphNodeSnapshot, bool> which, Func<GraphNodeSnapshot, GraphNodeSnapshot> change) => root with { Nodes = [.. root.Nodes.Select(node => which(node) ? change(node) : node)] };
         Says("'Once' has no animation yet", () => SpawnableGroupPackage.Compile(With(node => node.Name == "Once", node => node with { Parameters = [] })));
@@ -144,6 +146,32 @@ internal static partial class VertexAnimationTests
         var offsets = Encoding.UTF8.GetString([.. other.Templates.SelectMany(template => template.RenderConfiguration), .. other.RootRenderConfiguration]).Split("\"animationOffset\"").Length - 1;
         Require(offsets == 3, $"an engine's model has no place in an animation: {offsets}");
     }
+
+    // A host gives the frames of its package by their key, and nothing for another one.
+    private static void Opened(byte[] package, GraphNodeSnapshot[] cards)
+    {
+        var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
+        T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
+        var open = Export<OpenAnimation>("libera_spawnable_host_vertex_animation");
+        var release = Export<ReleaseAnimation>("libera_vertex_animation_release");
+        Require(Export<CreateHost>("libera_spawnable_host_create")(package, (ulong)package.Length, 8, 64 * 1024 * 1024, 1024, 10000, out var host) == 0, "the host is made");
+        foreach (var card in cards)
+        {
+            var key = SpawnableGroupPackageBinary.LibraryKey(SpawnableGroupPackageBinary.LibraryVertexAnimation, VertexAnimationPins.Frames(card));
+            Require(open(host, key, out var animation) == 0 && animation != 0, "a host has the frames of a card");
+            var info = new uint[24];
+            Require(Export<AnimationInfo>("libera_vertex_animation_info")(animation, info) == 0 && info[3] == 8 && info[4] > 1, "the frames of the box");
+            release(animation);
+            key[0] ^= 1;
+            Require(open(host, key, out animation) != 0 && animation == 0, "a host has no frames for another key");
+        }
+        Export<ReleaseHost>("libera_spawnable_host_release")(host);
+    }
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateHost(byte[] bytes, ulong size, uint active, ulong budget, uint events, uint instructions, out ulong host);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReleaseHost(ulong host);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int OpenAnimation(ulong host, byte[] key, out nint animation);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AnimationInfo(nint animation, [Out] uint[] info);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void ReleaseAnimation(nint animation);
 
     // The pin is there while the renderer draws a Vertex Animation, and stays while it is wired.
     private static void Pin()

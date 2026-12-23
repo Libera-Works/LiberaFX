@@ -28,7 +28,7 @@ namespace LiberaFx.Unity
             // material's Depth / Camera Fade turn host-unit depths into metres, so its units per metre are.
             var hostBasis = basis ?? CoordinateBasis.Unity;
             var units = hostBasis.unitsPerMetre.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
-            var key = definition.identity == null ? null : definition.kind != "ProceduralModel" ? definition.identity + "|" + units
+            var key = definition.identity == null ? null : !definition.IsModel ? definition.identity + "|" + units
                 : definition.identity + "|" + hostBasis.axisX + "," + hostBasis.axisY + "," + hostBasis.axisZ + "," + units;
             // #357: a texture that an asset shows, and a material that reads one, are shared only where the asset is the same.
             if (key != null && definition.file) key += "|file " + definition.file.GetHashCode();
@@ -56,6 +56,8 @@ namespace LiberaFx.Unity
         internal Texture texture; // its own RenderTexture, or the asset of definition.file
         private Vector3 pivot; // what the vertices were moved by (#380): the pivot is the mesh's origin, as in Unreal and Godot
         internal ulong revision;
+        /// <summary>#351: what moves the mesh of a Vertex Animation; null for every other resource.</summary>
+        internal LiberaFxVertexAnimation Movement { get; private set; }
         private readonly List<LiberaFxProceduralResource> dependencies = new List<LiberaFxProceduralResource>();
         private readonly Texture[] fragmentTextures = new Texture[4];
         private readonly ulong[] dependencyRevisions = new ulong[4];
@@ -111,12 +113,26 @@ namespace LiberaFx.Unity
             mirrors = hostLinear.determinant < 0;
             if (hostBasis.unitsPerMetre > 0 && !double.IsInfinity(hostBasis.unitsPerMetre)) metresPerUnit = (float)(1.0 / hostBasis.unitsPerMetre);
             this.definition = definition;
-            model = definition.kind == "ProceduralModel";
+            model = definition.IsModel;
             if (definition.file)
             {
                 // #357: the picture is an asset of the project: nothing to evaluate, bake or keep.
                 texture = definition.file;
                 revision = 1;
+                return;
+            }
+            if (definition.kind == "VertexAnimation")
+            {
+                if (definition.animation == IntPtr.Zero) throw new InvalidOperationException("The Vertex Animation of " + definition.nodeId + " was not opened.");
+                try
+                {
+                    Movement = new LiberaFxVertexAnimation(definition.animation, hostBasis, out var resting);
+                    mesh = new Mesh { name = "Libera FX Vertex Animation" };
+                    Upload(resting);
+                    statistics?.ReserveProcedural(Movement.Bytes);
+                    reservedBytes = Movement.Bytes;
+                }
+                catch { Dispose(); throw; }
                 return;
             }
             LiberaProceduralNative.Check(LiberaProceduralNative.libera_procedural_adapter_create(description.Handle, definition.index,
@@ -377,6 +393,7 @@ namespace LiberaFx.Unity
             if (reservedBytes != 0) { statistics?.ReleaseProcedural(reservedBytes); reservedBytes = 0; }
             if (adapter != IntPtr.Zero) { LiberaProceduralNative.libera_procedural_adapter_destroy(adapter); adapter = IntPtr.Zero; }
             rowBuffer?.Dispose(); rowBuffer = null;
+            Movement?.Dispose();
             if (!definition.file && texture is RenderTexture output && output) { output.Release(); Destroy(output); }
             texture = null;
             if (mesh) { Destroy(mesh); mesh = null; }

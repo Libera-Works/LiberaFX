@@ -367,6 +367,32 @@ void testInterface(const std::vector<std::uint8_t>& bytes, const Animation& box)
         const auto* found = view.vertices[vertex].position;
         LIBERAFX_CHECK(distance(boxPoint(box, vertex, 12).position, {found[0], found[1], found[2]}) < 2e-4);
     }
+    // What an engine behind the C interface draws with: Core's own texture in its axes, and the resting mesh in effect axes.
+    const auto unreal = LiberaCoordinateBasis{2, 3, 1, 100};
+    auto texture = LiberaVertexAnimationTexture{};
+    auto wanted = animation::Texture{};
+    LIBERAFX_CHECK(libera_vertex_animation_texture(read, &unreal, &texture, &view) == LIBERA_OK);
+    LIBERAFX_CHECK(animation::makeTexture(box, CoordinateBasis::unreal(), wanted) == Result::Ok);
+    LIBERAFX_CHECK(texture.width == wanted.width && texture.height == wanted.height && texture.rowsPerFrame == wanted.rowsPerFrame &&
+        std::equal(wanted.texels.begin(), wanted.texels.end(), texture.texels) && std::equal(wanted.boxMin.begin(), wanted.boxMin.end(), texture.boxMin) &&
+        std::equal(wanted.boxSize.begin(), wanted.boxSize.end(), texture.boxSize));
+    const auto column = animation::columnOf(box, 100);
+    LIBERAFX_CHECK(view.vertexCount == 192 && view.vertices[100].position[0] == box.vertices[100].position[0] && view.vertices[100].uv2[0] == column[0] &&
+        view.vertices[100].uv2[1] == column[1] && view.boundsMin[1] == static_cast<float>(box.boxMin[1]));
+    // An engine uploads what has another revision than 0, the one of "nothing yet".
+    LIBERAFX_CHECK(view.vertexRevision != 0 && view.indexRevision != 0);
+    const auto nowhere = LiberaCoordinateBasis{1, 1, 3, 1};
+    LIBERAFX_CHECK(libera_vertex_animation_texture(read, &nowhere, &texture, &view) == LIBERA_INVALID_ARGUMENT);
+    // A package's frames are shared, and the handle keeps them.
+    auto shared = std::make_shared<const Animation>(box);
+    auto* opened = animation::handleOf(shared);
+    LIBERAFX_CHECK(shared.use_count() == 2);
+    shared.reset();
+    auto same = LiberaVertexAnimationInfo{};
+    LIBERAFX_CHECK(libera_vertex_animation_info(opened, &same) == LIBERA_OK && std::memcmp(&same, &info, sizeof(info)) == 0);
+    LIBERAFX_CHECK(libera_vertex_animation_pose(opened, 12, &view) == LIBERA_OK);
+    LIBERAFX_CHECK(distance(boxPoint(box, 100, 12).position, {view.vertices[100].position[0], view.vertices[100].position[1], view.vertices[100].position[2]}) < 2e-4);
+    libera_vertex_animation_release(opened);
     const std::uint8_t* written = nullptr;
     auto size = std::uint64_t{};
     LIBERAFX_CHECK(libera_vertex_animation_bytes(read, &written, &size) == LIBERA_OK && std::vector<std::uint8_t>(written, written + size) == bytes);

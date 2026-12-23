@@ -49,7 +49,7 @@ definitions that the editor reads.
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
 | [CPU sprites](cpu-particles.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [CPU models](cpu-particles.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
-| [Vertex Animation](vertex-animation.md) | ✗\* (1) | ? | ? | ✗\* (1) | ✗\* (1) | ✓ | ✓ | ✓ |
+| [Vertex Animation](vertex-animation.md) | ✗\* (1) | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [CPU ribbons](ribbon-renderer.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [CPU metaballs](render-graph.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [GPU particles](gpu-particles.md) | ✓ | ? | ✗\* (2) | ✓ | ✓ | ✓ | ✓ | ✗ |
@@ -66,7 +66,7 @@ definitions that the editor reads.
 | [Render Target: models, ribbons and metaballs](render-targets.md) | △ (15) | ? | ✗\* | ✓ | ✓ | ✓ | △ (16) | ? |
 | [Distortion](render-targets.md) | ✓ | ? | ✗\* | ✓ (17) | ✓ | ✓ | ✗ (14) | ✗\* |
 
-1. It is planned; so far only Godot draws one. The whole effect does not start.
+1. It is planned; so far Godot and Unity draw one. The whole effect does not start.
 2. Needs Shader Model 5. The whole effect does not start.
 3. The material must be a shader that includes libera_metaball.gdshaderinc. Any other material gets the built-in look.
 4. The 2D surface is not hidden behind objects and not sorted with other transparent objects.

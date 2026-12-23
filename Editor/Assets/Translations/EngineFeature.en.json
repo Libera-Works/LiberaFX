@@ -17,7 +17,7 @@
   "EngineFeature.renderTargets": "Render Target: sprites",
   "EngineFeature.renderTargetModels": "Render Target: models, ribbons and metaballs",
   "EngineFeature.distortion": "Distortion",
-  "EngineWhy.vertexAnimationLater": "It is planned; so far only Godot draws one.",
+  "EngineWhy.vertexAnimationLater": "It is planned; so far Godot and Unity draw one.",
   "EngineWhy.fluidNotSorted": "The 2D surface is not hidden behind objects and not sorted with other transparent objects.",
   "EngineWhy.decalNoMaxAngle": "There is no Max angle: a decal shows on every surface in its box.",
   "EngineWhy.decalUrp": "The URP renderer needs the Decal feature. An Engine Material takes the decal's color only through a property named _LiberaDecalColor.",

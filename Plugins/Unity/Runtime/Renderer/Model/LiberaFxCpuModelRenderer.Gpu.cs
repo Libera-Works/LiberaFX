@@ -22,17 +22,22 @@ namespace LiberaFx.Unity
         private readonly double[] gpuProjection = new double[4];
 
         /// <summary>The route this model draws by: "expanded" (GPU chain, vertex expansion) or "cpu".</summary>
-        internal string Route => gpu != null && LiberaFxCpuSpriteGpu.Enabled ? "expanded" : "cpu";
+        internal string Route => movement != null || gpu != null && LiberaFxCpuSpriteGpu.Enabled ? "expanded" : "cpu";
         /// <summary>Why the model stays on the CPU path (null on the GPU chain).</summary>
         internal string CpuReason { get; private set; }
         /// <summary>The UV channel that carries the custom data on the expansion route (-1: none or the CPU path).</summary>
-        internal int CustomDataChannel => gpu != null ? expansion.CustomChannel : -1;
+        internal int CustomDataChannel => gpu != null || movement != null ? expansion.CustomChannel : -1;
         internal LiberaFxCpuModelExpansion Expansion => expansion;
         internal void ReachForDiagnostics(out double measured, out double reference) =>
             gpu.ReachForDiagnostics(ActiveParticles, out measured, out reference);
 
         private void CreateGpuRoute()
         {
+            if (movement != null)
+            {
+                expansion = new LiberaFxCpuModelExpansion(mesh, true, movement);
+                return;
+            }
             if (definition.cpuSpriteGpu == null) { CpuReason = "the Render Graph has no GPU form"; return; }
             if (definition.proceduralModel != null) { CpuReason = "a Procedural Model draws on the CPU path"; return; }
             if (!SystemInfo.supportsComputeShaders) { CpuReason = "the device has no compute shaders"; return; }
@@ -199,6 +204,8 @@ namespace LiberaFx.Unity
             gpu = null;
             expansion?.Dispose();
             expansion = null;
+            movingBuffer?.Release();
+            movingBuffer = null;
         }
     }
 }

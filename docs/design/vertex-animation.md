@@ -1,6 +1,6 @@
 # Vertex animation: models that move from a texture (#351)
 
-Status: 2026-12-23. Stages 1 and 2 of section 11 are built, and stage 4 in Godot. The answers of the user are in section 12.
+Status: 2026-12-23. Stages 1 and 2 of section 11 are built, and stage 4 in Godot and Unity. The answers of the user are in section 12.
 Everything about the engines here is **read in the code** of batch 15, not run, unless it says so.
 
 A vertex animation is a movement that was worked out beforehand and written into a texture: a flag, a breaking box. The vertex
@@ -202,6 +202,21 @@ play in a process share the frames that Core has read, and the engine shares one
 
 The pin is a hidden parameter of the Render Output that the editor sets when it opens the graph; a wired pin stays when the model is changed for a
 moment. Without a Vertex Animation the compiler drops the pin and its wire.
+
+**Unity (stage 4).** The Render Graph places the particles on the CPU, and the compute step of `LiberaFxCpuModelExpansion`, which writes the copies of
+engine models already, reads the movement in the kernel `MovingVertices` (`LiberaFxCpuModelRenderer.Movement.cs`). So:
+
+- All particles of a renderer are **one draw**, in the sorted order; the draw per particle of a Procedural Model (#332) does not exist here.
+- The material knows nothing of the movement. The shader has no variant for it, and the depth and normal passes see the same vertices.
+- The kernel reads the texels one by one, so they are in a buffer and not in a texture: no device lacks the format.
+- The Procedural shader takes a copy's colour and particle values from the parameter rows, by the row that every copy carries (UV6).
+- The box is exact: the box of section 7 at each particle, joined.
+- It costs memory for each copy: 64 bytes a vertex and 4 an index, as for an engine model on this route. Without compute shaders the effect does not start and says why;
+  a Procedural Material needs them there too.
+- An Engine Material would see a finished mesh as well. It is still refused, in all engines alike, until Unreal and Godot can do it.
+
+An engine behind the C interface gets the frames from the host by their key (`libera_spawnable_host_vertex_animation`) and the texels in its own axes
+(`libera_vertex_animation_texture`).
 
 ## 7. The box of the moving shape
 

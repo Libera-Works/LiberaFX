@@ -4,6 +4,7 @@
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Live/LbPackagePreviewContract.h"
 #include "liberafx/engine/Host/LbProjectNodes.h"
+#include "liberafx/engine/Procedural/LbVertexAnimation.h"
 
 using namespace liberafx::interop_detail;
 
@@ -992,6 +993,25 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_template_payload(
     if (!payload.empty())
       std::memcpy(destination, payload.data(), payload.size());
     return LIBERA_OK;
+  });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_vertex_animation(
+    LiberaSpawnableHostHandle host, const uint8_t key[16],
+    LiberaVertexAnimation **outAnimation) {
+  if (!key || !outAnimation)
+    return LIBERA_INVALID_ARGUMENT;
+  *outAnimation = nullptr;
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    auto native = findSpawnableHost(host);
+    if (!native)
+      return LIBERA_INVALID_HANDLE;
+    for (const auto &entry : native->package().vertexAnimations)
+      if (std::memcmp(entry.key.data(), key, 16) == 0) {
+        *outAnimation = liberafx::vertex_animation::handleOf(entry.animation);
+        return LIBERA_OK;
+      }
+    return LIBERA_NODE_NOT_FOUND;
   });
 }
 

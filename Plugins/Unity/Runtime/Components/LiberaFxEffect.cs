@@ -860,6 +860,7 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("Native template count is invalid or exceeds " + MaximumTemplates + ".");
             var rootPrograms = GetGpuProgramsPayload(candidate, null);
             var root = bindings.Prepare("root", rootRender, rootContainers, rootPrograms, true);
+            root.procedural?.Open(candidate);
             if (packageInfo.AutoDestroyWhenIdle && !packageInfo.RootEmissionKeepAlive &&
                 !packageInfo.RootGpuLifetimeKnown && root.gpuContainerCount != 0) // #290
                 throw new NotSupportedException(
@@ -880,6 +881,7 @@ namespace LiberaFx.Unity
                     throw new InvalidOperationException("Could not read template payload for " + templateId + ".");
                 var gpuPrograms = GetGpuProgramsPayload(candidate, idBytes);
                 var prepared = bindings.Prepare(templateId, templateRender, templateContainers, gpuPrograms);
+                prepared.procedural?.Open(candidate);
                 if (templates.ContainsKey(templateId))
                     throw new InvalidOperationException("Duplicate native template identity " + templateId + ".");
                 templates.Add(templateId, prepared);

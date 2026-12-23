@@ -147,6 +147,7 @@ namespace LiberaFx.Unity
         private const int MaxBlocks = 36;
         // #375 (docs/design/material-axes.md) the two world ports' channels (Core's kLbWorldOffsetChannel, kLbWorldDirectionChannel).
         private const int WorldOffsetChannel = 24, WorldDirectionChannel = 28;
+        private const int AnimationChannel = 20, AnimationLane = 2; // #351: Core's kLbVertexAnimationChannel and -Lane
         private readonly int offsetBlock = -1, directionBlock = -1;
         private readonly Vector4[] axes = new Vector4[3];
         private Vector4[] worldValues; // values, with the ports' turn
@@ -181,8 +182,12 @@ namespace LiberaFx.Unity
                 if (offsets[index] < 0) continue; // it only fills the gap between two others
                 if (channel == WorldOffsetChannel) offsetBlock = index;
                 else if (channel == WorldDirectionChannel) directionBlock = index;
+                else if (channel == AnimationChannel) AnimationBlock = index;
             }
         }
+
+        /// <summary>#351: the block with the place in the Vertex Animation (z, 0 to 1); -1: the model does not move.</summary>
+        internal int AnimationBlock { get; } = -1;
 
         /// <summary>World Offset's place in the Render Graph's output row (metres, effect axes); -1: not passed.</summary>
         internal int WorldOffsetSlot => offsetBlock < 0 ? -1 : offsets[offsetBlock];
@@ -269,7 +274,12 @@ namespace LiberaFx.Unity
             {
                 var value = values[block];
                 var port = block == offsetBlock || block == directionBlock;
-                if (offsets[block] >= 0)
+                if (block == AnimationBlock) // one number of the output row
+                {
+                    var place = (float)outputs[row + offsets[block]];
+                    if (!float.IsNaN(place) && !float.IsInfinity(place)) value[AnimationLane] = place;
+                }
+                else if (offsets[block] >= 0)
                     for (var lane = 0; lane < (port ? 3 : 4); ++lane)
                     {
                         var read = (float)outputs[row + offsets[block] + lane];

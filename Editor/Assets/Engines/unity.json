@@ -21,7 +21,7 @@
       "features": {
         "cpuSprites": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaScopeDrawsVerification.Run" },
         "cpuModels": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaScopeDrawsVerification.Run" },
-        "vertexAnimations": { "is": "no", "from": "code", "then": "effectDoesNotStart", "why": "EngineWhy.vertexAnimationLater" },
+        "vertexAnimations": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaVertexAnimationVerification.Run" },
         "cpuRibbons": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaScopeDrawsVerification.Run" },
         "cpuMetaballs": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaScopeDrawsVerification.Run" },
         "gpuParticles": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaScopeDrawsVerification.Run" },
@@ -42,7 +42,7 @@
       "features": {
         "cpuSprites": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run" },
         "cpuModels": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run" },
-        "vertexAnimations": { "is": "no", "from": "code", "then": "effectDoesNotStart", "why": "EngineWhy.vertexAnimationLater" },
+        "vertexAnimations": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaVertexAnimationVerification.Run" },
         "cpuRibbons": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbonPackage" },
         "cpuMetaballs": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaMetaballVerification.Run" },
         "gpuParticles": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run" },

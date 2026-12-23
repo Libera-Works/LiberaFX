@@ -46,7 +46,7 @@ Shader "Libera/Procedural GPU Model"
                 output.position = TransformObjectToHClip(local);
                 output.view = TransformWorldToView(TransformObjectToWorld(local));
                 output.uv = input.uv; output.color = input.color * LiberaGpuModelCustomData();
-                LiberaModelParticle(output.standard, output.custom0, output.custom1, output.custom2); return output;
+                LiberaModelParticle(float4(0, 0, 0, 0), output.standard, output.custom0, output.custom1, output.custom2); return output;
             }
             half4 frag(Pixel input) : SV_Target
             {
@@ -134,7 +134,7 @@ Shader "Libera/Procedural GPU Model"
                 output.position=UnityObjectToClipPos(local);
                 output.view=UnityObjectToViewPos(local);
                 output.uv=input.uv; output.color=input.color*LiberaGpuModelCustomData();
-                LiberaModelParticle(output.standard, output.custom0, output.custom1, output.custom2); return output;
+                LiberaModelParticle(float4(0, 0, 0, 0), output.standard, output.custom0, output.custom1, output.custom2); return output;
             }
             half4 frag(Pixel input) : SV_Target
             {

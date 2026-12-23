@@ -23,6 +23,17 @@
       "draws": true,
       "timeoutSeconds": 600
     },
+    "LiberaFx.Unity.Editor.LiberaVertexAnimationVerification.Run": {
+      "pipelines": ["builtin", "urp"],
+      "group": true,
+      "env": {
+        "LIBERAFX_VERTEX_ANIMATION_FIXTURE": "{fixtures}/vertex-animation.lfxp",
+        "LIBERAFX_VERTEX_ANIMATION_FILES": "{repo}/Tests/Fixtures/VertexAnimation"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#351: the compute step moves a model as Core's pose has it; four boxes play the same second in four ways, in the built-in pipeline and URP when installed (LIBERAFX_VERTEX_ANIMATION_REQUIRE_URP=1 makes a missing URP fail)."
+    },
     "LiberaFx.Unity.Editor.LiberaDirectRibbonVerification.Run": {
       "group": true,
       "env": {

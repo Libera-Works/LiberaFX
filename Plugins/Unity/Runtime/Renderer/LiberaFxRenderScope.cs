@@ -143,7 +143,7 @@ namespace LiberaFx.Unity
                 var metresPerUnit = unitsPerMetre > 0 && !double.IsInfinity(unitsPerMetre) ? (float)(1.0 / unitsPerMetre) : 1f;
                 // Models, then textures, then the materials that read them.
                 var procedural = prepared.procedural;
-                foreach (var resource in (procedural?.resources ?? Array.Empty<LiberaFxProceduralDefinition>()).OrderBy(p => p.kind == "ProceduralModel" ? 0 : p.kind == "ProceduralTexture" ? 1 : 2))
+                foreach (var resource in (procedural?.resources ?? Array.Empty<LiberaFxProceduralDefinition>()).OrderBy(p => p.IsModel ? 0 : p.kind == "ProceduralTexture" ? 1 : 2))
                 {
                     var producer = LiberaFxProceduralResource.Acquire(procedural, resource, scope.proceduralResources, statistics,
                         coordinateBasis);

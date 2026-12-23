@@ -55,7 +55,7 @@ namespace LiberaFx.Unity
 #else
         private const string Library = "liberafx_native";
 #endif
-        internal const uint KindModel = 0, KindTexture = 1, KindMaterial = 2;
+        internal const uint KindModel = 0, KindTexture = 1, KindMaterial = 2, KindVertexAnimation = 3;
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_render_description_procedural_count(IntPtr description, out uint count);
@@ -118,7 +118,7 @@ namespace LiberaFx.Unity
     internal sealed class LiberaFxProceduralDefinition
     {
         internal uint index;
-        internal string nodeId, kind; // kind: "ProceduralModel", "ProceduralTexture" or "ProceduralMaterial"
+        internal string nodeId, kind; // kind: "ProceduralModel", "ProceduralTexture", "ProceduralMaterial" or "VertexAnimation"
         internal int resolution;
         internal LiberaFxProceduralBlend blend;
         internal float cutoff;
@@ -131,6 +131,9 @@ namespace LiberaFx.Unity
         internal string[] textures = new string[4]; // material slots: the Procedural Texture feeding each, or null
         internal string identity;                    // constant resources only (textures included), else null
         internal ulong retainedBytes;
+        /// <summary>#351: the LiberaVertexAnimation (LiberaFxProceduralDescription.Open), which the description frees.</summary>
+        internal IntPtr animation;
+        internal bool IsModel => kind == "ProceduralModel" || kind == "VertexAnimation";
         /// <summary>#357: the asset that shows a constant texture (LiberaFxEffectAsset.Textures), or null: it is baked.</summary>
         internal Texture2D file;
         /// <summary>#357: a short text for the identity, as the assets made from a texture record it; null when it is not constant.</summary>
@@ -159,13 +162,31 @@ namespace LiberaFx.Unity
             this.resources = resources;
         }
 
-        ~LiberaFxProceduralDescription() => description?.Dispose();
+        ~LiberaFxProceduralDescription() => Free();
 
         public void Dispose()
         {
+            Free();
+            GC.SuppressFinalize(this);
+        }
+
+        private void Free()
+        {
+            foreach (var definition in resources)
+            {
+                if (definition.animation != IntPtr.Zero) LiberaFxVertexAnimation.libera_vertex_animation_release(definition.animation);
+                definition.animation = IntPtr.Zero;
+            }
             description?.Dispose();
             description = null;
-            GC.SuppressFinalize(this);
+        }
+
+        /// <summary>#351: the Vertex Animations come from the package that the host has read.</summary>
+        internal void Open(NativeInstance.NativeSpawnableHostBase host)
+        {
+            foreach (var definition in resources)
+                if (definition.kind == "VertexAnimation" && definition.animation == IntPtr.Zero)
+                    definition.animation = LiberaFxVertexAnimation.Open(host, Convert.FromBase64String(definition.identity));
         }
 
         internal IntPtr Handle => description != null ? description.Handle : throw new ObjectDisposedException(nameof(LiberaFxProceduralDescription));
@@ -208,7 +229,8 @@ namespace LiberaFx.Unity
                     {
                         index = index, nodeId = NativeDescriptions.Guid(info.nodeId),
                         kind = info.kind == LiberaProceduralNative.KindModel ? "ProceduralModel"
-                            : info.kind == LiberaProceduralNative.KindTexture ? "ProceduralTexture" : "ProceduralMaterial",
+                            : info.kind == LiberaProceduralNative.KindTexture ? "ProceduralTexture"
+                            : info.kind == LiberaProceduralNative.KindVertexAnimation ? "VertexAnimation" : "ProceduralMaterial",
                         resolution = (int)info.resolution, blend = (LiberaFxProceduralBlend)info.blend, cutoff = info.cutoff, doubleSided = info.doubleSided != 0,
                         emission = info.emission, retainedBytes = info.retainedBytes
                     };

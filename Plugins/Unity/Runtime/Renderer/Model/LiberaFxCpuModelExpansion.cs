@@ -20,12 +20,15 @@ namespace LiberaFx.Unity
             VertexCountId = Shader.PropertyToID("_VertexCount"), FrameModeId = Shader.PropertyToID("_FrameMode"),
             ExtraStrideId = Shader.PropertyToID("_ExtraStride"), CustomOffsetId = Shader.PropertyToID("_CustomOffset"),
             RowThreadsId = Shader.PropertyToID("_RowThreads"), SourceFirstId = Shader.PropertyToID("_SourceFirst"),
-            TriangleCountId = Shader.PropertyToID("_TriangleCount"), OutFirstId = Shader.PropertyToID("_OutFirst");
+            TriangleCountId = Shader.PropertyToID("_TriangleCount"), OutFirstId = Shader.PropertyToID("_OutFirst"),
+            PlacesId = Shader.PropertyToID("_Places"), PlaceBlocksId = Shader.PropertyToID("_PlaceBlocks"),
+            PlaceBlockId = Shader.PropertyToID("_PlaceBlock");
         const MeshUpdateFlags Quiet = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices |
             MeshUpdateFlags.DontNotifyMeshUsers | MeshUpdateFlags.DontResetBoneBounds;
         const int MaxGroups = 65535;
 
         readonly ComputeShader shader;
+        readonly LiberaFxVertexAnimation movement; // #351: the copies move; null: they stand still
         readonly int verticesKernel, indicesKernel;
         readonly int vertexCount, frameMode, extraStride, customOffset, extraStream;
         readonly int rowOffset = -1; // #300: the copy's instance row (float) in stream 2; -1: none
@@ -70,14 +73,16 @@ namespace LiberaFx.Unity
         internal static readonly string RowChannelUsed = "its material reads parameters and the model uses UV channel " +
             LiberaFxMaterialParameters.RowChannel + ", which carries an instance's row";
 
-        internal LiberaFxCpuModelExpansion(Mesh model, bool carriesRow)
+        // movement (#351): the model's second UV says where each vertex is in it. Its tangents are not carried.
+        internal LiberaFxCpuModelExpansion(Mesh model, bool carriesRow, LiberaFxVertexAnimation movement = null)
         {
             var reason = Unsupported(model, carriesRow);
             if (reason != null) throw new NotSupportedException(reason);
             Source = model;
+            this.movement = movement;
             vertexCount = model.vertexCount;
             var normals = model.normals;
-            var tangents = model.tangents;
+            var tangents = movement == null ? model.tangents : Array.Empty<Vector4>();
             frameMode = normals.Length == vertexCount ? tangents.Length == vertexCount ? 2 : 1 : 0;
             // Stream 2: the model's vertex colour (bytes as they are) and UV channels, then the custom UV (float4) in the
             // last channel the model leaves free.
@@ -163,6 +168,9 @@ namespace LiberaFx.Unity
                 sourceData[vertex * 3] = new Vector4(p.x, p.y, p.z, 1);
                 if (frameMode >= 1) sourceData[vertex * 3 + 1] = normals[vertex];
                 if (frameMode == 2) sourceData[vertex * 3 + 2] = tangents[vertex];
+                if (movement == null) continue;
+                sourceData[vertex * 3].w = uvs[1][vertex].x;
+                sourceData[vertex * 3 + 1].w = uvs[1][vertex].y;
             }
             subFirst = new int[model.subMeshCount];
             subCount = new int[model.subMeshCount];
@@ -182,7 +190,7 @@ namespace LiberaFx.Unity
                 if (asset == null || !asset.HasKernel("Vertices") || !asset.HasKernel("Indices"))
                     throw new InvalidOperationException("The shader LiberaCpuModelExpand is missing from Resources.");
                 shader = LiberaComputeClone.Of(asset);
-                verticesKernel = shader.FindKernel("Vertices");
+                verticesKernel = shader.FindKernel(movement == null ? "Vertices" : "MovingVertices");
                 indicesKernel = shader.FindKernel("Indices");
                 source = new ComputeBuffer(sourceData.Length, 16);
                 source.SetData(sourceData);
@@ -244,7 +252,8 @@ namespace LiberaFx.Unity
         }
 
         // Writes the first count instances' copies (instances: 4 float4 each, Unity world) and sets the Mesh box.
-        internal void Expand(ComputeBuffer instances, int count, Bounds worldBounds)
+        // places (#351): z of block placeBlock of an instance's placeBlocks float4 is its place in the movement.
+        internal void Expand(ComputeBuffer instances, int count, Bounds worldBounds, ComputeBuffer places = null, int placeBlocks = 1, int placeBlock = 0)
         {
             if (disposed) throw new ObjectDisposedException(nameof(LiberaFxCpuModelExpansion));
             Reserve(Math.Max(1, count));
@@ -259,6 +268,14 @@ namespace LiberaFx.Unity
             shader.SetBuffer(verticesKernel, InstancesId, instances);
             shader.SetBuffer(verticesKernel, SourceId, source);
             shader.SetBuffer(verticesKernel, PositionsId, positions);
+            if (movement != null)
+            {
+                if (places == null || placeBlock < 0) throw new InvalidOperationException("A Vertex Animation has no place to show.");
+                movement.Bind(shader, verticesKernel);
+                shader.SetBuffer(verticesKernel, PlacesId, places);
+                shader.SetInt(PlaceBlocksId, placeBlocks);
+                shader.SetInt(PlaceBlockId, placeBlock);
+            }
             // A kernel's unused streams still need a binding: a small buffer of their own stands in.
             if ((frames == null || extras == null) && unusedStream == null)
                 unusedStream = new GraphicsBuffer(GraphicsBuffer.Target.Raw, 4, 4);
