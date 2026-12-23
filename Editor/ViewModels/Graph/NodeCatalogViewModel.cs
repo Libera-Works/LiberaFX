@@ -190,9 +190,9 @@ public sealed class NodeCatalogViewModel : Tool
     private static bool IsConsolidatedCpuAttributeNode(GraphNodeKind kind) => kind.Value is
         "CpuParticlePosition" or "CpuParticleVelocity" or "CpuParticleColor" or "CpuParticleSize" or
         "CpuParticleLife" or "CpuParticleAge" or "CpuParticleId" or "CpuParticleSeed" or
-        "CpuParticleStepDelta" or "CpuParticleCustomRead" or
+        "CpuParticleStepDelta" or
         "CpuParticleSetPosition" or "CpuParticleSetVelocity" or "CpuParticleSetColor" or
-        "CpuParticleSetSize" or "CpuParticleSetLife" or "CpuParticleSetAge" or "CpuParticleCustomWrite";
+        "CpuParticleSetSize" or "CpuParticleSetLife" or "CpuParticleSetAge";
 
     private void RefreshGroups()
     {

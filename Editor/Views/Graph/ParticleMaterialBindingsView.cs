@@ -70,7 +70,6 @@ public sealed class ParticleMaterialBindingsView : UserControl
             {
                 _rows.Children.Add(Label(T("NoParameters"))); ClearUnavailable(); return;
             }
-            var names = ParticleMaterialBindingAuthoring.CustomNames(context);
             var sources = new List<Source> { new("", 0, 1, T("Automatic")) };
             IReadOnlyList<ParticleMaterialCustomSource> attributes = [];
             foreach (var name in new[] { "NormalizedAge", "Age", "Life", "Seed", "Color" })
@@ -85,19 +84,8 @@ public sealed class ParticleMaterialBindingsView : UserControl
             }
             else
             {
-                foreach (var (slot, name) in names.OrderBy(pair => pair.Key)) sources.Add(new("Custom", slot, 1, name == $"Custom {slot}" ? name : $"{name} · Custom {slot}"));
-                var blocks = names.Keys.Select(slot => slot / 4 * 4)
-                    .Concat(bindings.Where(b => b.Attribute == "Custom").Select(b => b.Slot)).Distinct().Order();
-                foreach (var slot in blocks)
-                {
-                    var end = Math.Max(names.Keys.DefaultIfEmpty(-1).Max() + 1,
-                        bindings.Where(b => b.Attribute == "Custom").Select(b => b.Slot + (b.Components?.Select(c => "XYZW".IndexOf(c) + 1).DefaultIfEmpty(1).Max() ?? 1)).DefaultIfEmpty(0).Max());
-                    var width = Math.Min(4, end - slot);
-                    if (width <= 1) continue;
-                    var labels = names.Where(pair => pair.Key >= slot && pair.Key < slot + width).OrderBy(pair => pair.Key).Select(pair => pair.Value);
-                    var suffix = string.Join(", ", labels);
-                    sources.Add(new("Custom", slot, width, $"Custom {slot}–{slot + width - 1}" + (suffix.Length == 0 ? "" : " · " + suffix)));
-                }
+                attributes = ParticleMaterialBindings.CpuSources(context.System?.Parameters);
+                sources.AddRange(attributes.Select(source => new Source(source.Attribute, 0, source.Width, source.Label)));
                 if (context.Topology is { } topo)
                 {
                     var topoLabel = !string.IsNullOrWhiteSpace(topo.TopologyName)
@@ -122,8 +110,6 @@ public sealed class ParticleMaterialBindingsView : UserControl
                 var requiredWidth = binding?.Components?.Select(c => "XYZW".IndexOf(c) + 1).DefaultIfEmpty(1).Max() ?? 1;
                 var initialSource = sources.FirstOrDefault(s => s.Attribute == binding?.Attribute && s.Slot == binding.Slot && s.Width >= requiredWidth) ?? sources[0];
                 var initialChannels = binding?.Components ?? new string('X', parameter.Width);
-                if (binding is { Attribute: "Custom", Components: { } customComponents } custom && customComponents.All(c => c == 'X'))
-                    initialSource = sources.LastOrDefault(s => s.Attribute == "Custom" && s.Slot == custom.Slot && s.Width == 1) ?? initialSource;
                 var duplicate = context.Parameters.Count(p => p.Name == parameter.Name) > 1;
                 var ordinal = Array.FindIndex(context.Parameters.Where(p => p.Name == parameter.Name).ToArray(), p => p.Id == parameter.Id) + 1;
                 var displayName = parameter.Name + (duplicate ? $" ({ordinal})" : "");

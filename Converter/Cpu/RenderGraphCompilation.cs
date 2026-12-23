@@ -172,7 +172,8 @@ public static class RenderGraphCompilation
             }
             else
             {
-                var slot = CpuParticleCompilation.Parameter(custom, "slot").GetInt32();
+                // A place among the particle's custom channels, from ParticleAttributeLowering.
+                var slot = CpuParticleCompilation.Parameter(custom, RenderParticleCustomSchema.Slot).GetInt32();
                 if (slot is < 0 or > 1_000_000)
                 {
                     throw new InvalidDataException("Render Particle Custom slot must be 0..1000000.");

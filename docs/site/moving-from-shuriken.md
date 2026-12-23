@@ -82,7 +82,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Triggers | ✓ Same idea | **Kill in Sphere** / **Kill in Box** standard modules in Update (Invert to kill outside). |
 | Sub Emitters (Birth, Collision, Death) | ✓ Same idea | Per particle: **Emit Event** in the Update of a CPU or GPU particle marks a particle (on death, on a **Hit**, or on any condition) and [Event Points](point-sets.md#event-points) spawns from those positions. The events of GPU particles reach GPU particles one frame later, and CPU particles 2–3 frames later, where some can be missed ([GPU events](point-sets.md#gpu-event-points)). Per effect part: a [Spawnable Group](groups.md) spawned on **Destroy (natural)** with captured inputs. |
 | Texture Sheet Animation | ✓ Same idea | [Sprite Animation](sprite-animation.md) on the sprite renderer (any cell layout, frame times, **Frame blending**). |
-| Custom Data | ✓ Same idea | **Particle Custom Attribute** / **Set Particle Custom Attribute** (64 CPU slots; named GPU attributes); read in the Render Graph with **Render Particle Custom**. |
+| Custom Data | ✓ Same idea | **Particle Custom Attribute** / **Set Particle Custom Attribute**, by name on CPU and GPU; read in the Render Graph with **Render Particle Custom**. |
 
 ### Rendering
 

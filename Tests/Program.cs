@@ -1886,6 +1886,11 @@ internal static class Program
             if (args.Length == 2) VariableTests.Capture(args[1]); else VariableTests.Run();
             return;
         }
+        if (args.Length is 1 or 2 && args[0] == "--particle-attributes")
+        {
+            if (args.Length == 2) ParticleAttributeTests.Capture(args[1]); else ParticleAttributeTests.Run();
+            return;
+        }
         if (args.Length is 1 or 2 && args[0] == "--two-point-transform")
         {
             TwoPointTransformTests.Run(args.Length == 2 ? args[1] : null);

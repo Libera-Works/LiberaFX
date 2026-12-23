@@ -54,17 +54,6 @@
       }
     },
     {
-      "id": "attributeWidth",
-      "name": "Attribute lanes (CPU, 1-3)",
-      "type": "int",
-      "defaultValue": 1,
-      "displayNameKey": "Field.Param.GatherWidth",
-      "enabledWhen": {
-        "parameter": "channel",
-        "equals": 2
-      }
-    },
-    {
       "id": "offset",
       "name": "Offset",
       "type": "vector3",

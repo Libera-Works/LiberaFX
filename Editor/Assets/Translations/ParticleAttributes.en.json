@@ -1,0 +1,14 @@
+{
+  "ParticleAttribute.Title": "Custom Attributes",
+  "ParticleAttribute.Hint": "Values that every particle keeps. The stages read and write them by name; renderers, materials and Particle Fields read them. An attribute is 0 until something writes it.",
+  "ParticleAttribute.Name": "Name of the attribute",
+  "ParticleAttribute.Type": "Type of the attribute",
+  "ParticleAttribute.Add": "+ Add Custom Attribute",
+  "ParticleAttribute.Remove": "Remove the attribute",
+  "ParticleAttribute.Unwritten": "Nothing writes it yet: it reads 0.",
+  "ParticleAttribute.Memory": "{0} bytes for each particle",
+  "ParticleAttribute.History": "Edit custom attributes",
+  "ParticleAttribute.Help.Pick": "One of the Custom Attributes of this CPU particle. Add one in the Inspector of the particle or of a stage card.",
+  "ParticleAttribute.Description.Read": "Reads a custom attribute of this CPU particle by its name. It is 0 until something writes it. Renderers and other stages can read the same attribute.",
+  "ParticleAttribute.Description.Set": "Writes a custom attribute of this CPU particle when the signal comes. Use it to write only sometimes; Particle Stage Output writes in every step."
+}

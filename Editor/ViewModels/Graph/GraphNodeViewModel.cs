@@ -252,10 +252,8 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public bool HasVisibleLegacyInput => HasLegacyInput && (IsAdvancedExpanded ||
         !Definition.IsAdvancedInput(null) || _workspace.Connections.Any(c => c.Target == this && c.TargetPortId is null));
     public bool HasCustomInputs => HasPorts && Definition.InputPorts is { Count: > 0 };
-    public bool IsCpuParticleAttributeStage =>
-        BaseDefinition.Kind.Value is "CpuParticleAttributesInput" or "CpuParticleAttributesOutput" or "CpuParticleReadById";
-    public bool ShowInlineDynamicInputs => HasDynamicInputs && !IsCpuParticleAttributeStage;
-    public bool ShowInlineDynamicOutputs => HasDynamicOutputs && !IsCpuParticleAttributeStage;
+    public bool ShowInlineDynamicInputs => HasDynamicInputs;
+    public bool ShowInlineDynamicOutputs => HasDynamicOutputs;
 
     public double OutputPortOffset(string? portId)
     {
@@ -652,7 +650,8 @@ public sealed partial class GraphNodeViewModel : ObservableObject
                 }
             }
             // #359: the closed card says which variable it is.
-            if (VariableSchema.Is(BaseDefinition.Kind) && Name == BaseDefinition.Name && VariableSchema.NameOf(Parameters, BaseDefinition.Kind) is { Length: > 0 } variable)
+            if (Name == BaseDefinition.Name && (VariableSchema.Is(BaseDefinition.Kind) ? VariableSchema.NameOf(Parameters, BaseDefinition.Kind) :
+                ParticleAttributeSchema.IsUse(BaseDefinition.Kind) ? ParticleAttributeSchema.NameOf(Parameters) : "") is { Length: > 0 } variable)
                 return $"{text.GetNodeLabel(BaseDefinition.DisplayNameKey, Name)}: {variable}";
             return Name == BaseDefinition.Name ? text.GetNodeLabel(BaseDefinition.DisplayNameKey, Name) : Name;
         }
@@ -974,7 +973,6 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         OnPropertyChanged(nameof(CanRemoveDynamicInput));
         OnPropertyChanged(nameof(CanAddDynamicOutput));
         OnPropertyChanged(nameof(CanRemoveDynamicOutput));
-        OnPropertyChanged(nameof(CpuCustomPinNames));
         AddSequenceOutputCommand.NotifyCanExecuteChanged();
         RemoveSequenceOutputCommand.NotifyCanExecuteChanged();
         AddDynamicInputCommand.NotifyCanExecuteChanged();
@@ -1026,17 +1024,12 @@ public sealed partial class GraphNodeViewModel : ObservableObject
                 RenderNodeSchema.Effective(definition, parameters), parameters), parameters), parameters),
             childGraph), childGraph);
 
-    /// <summary>#225: Render Particle Custom has a slot number on CPU particles and an attribute name on GPU particles; the other is not shown.</summary>
-    internal bool IsOtherParticleKind(NodeParameterDefinition parameter) => RenderParticleCustomSchema.Is(_baseDefinition.Kind) &&
-        parameter.Id == (_workspace.IsGpuRenderGraph ? RenderParticleCustomSchema.Slot : RenderParticleCustomSchema.Attribute);
-
     private IReadOnlyList<NodeParameterDefinition> VisibleParameters(GraphNodeDefinition definition) =>
         definition.Parameters.Where(parameter =>
             !parameter.Hidden &&
             (!IsGpuParticle || parameter.Type != "gpuState") &&
             (!IsSequence || parameter.Id != SequenceSchema.OutputCountParameter) &&
             (!IsComment || parameter.Id is not ("image" or "width" or "height")) &&
-            !IsOtherParticleKind(parameter) &&
             (!SelectSchema.IsNode(definition.Kind) || SelectSchema.ShowsNumber(definition, parameter.Id)) &&
             (!RenderNodeSchema.IsRenderNode(definition) ||
                  parameter.Id is not ("materialSchema" or "spriteData" or "compositionData") &&

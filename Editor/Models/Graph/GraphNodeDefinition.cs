@@ -486,6 +486,7 @@ public sealed record GraphNodeDefinition(
          TypeName is "FinishStateActive" or "FinishStateTime" or "FinishStateProgress" ||
          TypeName is "CpuParticleDeltaRow0" or "CpuParticleDeltaRow1" or "CpuParticleDeltaRow2" or "CpuParticleDeltaRow3" ||
          TypeName is "CpuParticleNeighborScalar" or "CpuParticleNeighborVec3" or "CpuParticleNeighborBool" ||
+         TypeName is "CpuParticleCustomRead" or "CpuParticleCustomWrite" || // #359: numbered; authors place the cards that name an attribute
          TypeName is "CpuParticleReadByIdBool" or "CpuParticlePathScalar" or "CpuParticlePathBool" ||
          TypeName is "CpuParticleWorldFieldScalar" or "CpuParticleWorldFieldVec3" or "CpuParticleWorldFieldColor" ||
          TypeName is GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.AttributeLayerKind or GraphLayers.ParticleTopologyLayerKind or GraphLayers.ParticleConstraintLayerKind or GraphLayers.LocalFieldLayerKind ||

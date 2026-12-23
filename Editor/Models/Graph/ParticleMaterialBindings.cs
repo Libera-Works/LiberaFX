@@ -31,6 +31,26 @@ public static class ParticleMaterialBindings
             GpuAttribute(a), Place(a.Id),
             LiberaFx.Converter.Gpu.ParticleAbi.FloatComponentCount(a.Type), a.Id, (int)a.Type <= 3 ? (int)a.Type : 0)).ToArray();
     }
+    /// <summary>#359: the custom attributes of a CPU particle, at their places among its custom channels.</summary>
+    public static ParticleMaterialCustomSource[] CpuSources(IReadOnlyList<NodeParameterSnapshot>? particle)
+    {
+        var layout = ParticleAttributeSchema.Layout(ParticleAttributeSchema.Read(particle)).Places;
+        return [.. layout.Select(item => new ParticleMaterialCustomSource(ParticleAttributeSchema.PinId(item.Key), item.Value.Slot, VariableSchema.Width(item.Value.Type), item.Key))];
+    }
+
+    /// <summary>#359: a link of a CPU renderer as the compiler uses it: a custom channel instead of the attribute's name.</summary>
+    public static ParticleMaterialBinding ResolveCpuSource(string renderer, ParticleMaterialBinding link, IReadOnlyList<ParticleMaterialCustomSource> sources)
+    {
+        if (link.Attribute == "Custom")
+            throw new InvalidDataException($"'{renderer}': a material link names a custom number, not an attribute. " + RenderParticleCustomSchema.OldNumber);
+        if (ParticleAttributeSchema.NameIn(link.Attribute) is not { } name) return link;
+        var source = sources.FirstOrDefault(item => item.Attribute == link.Attribute) ??
+            throw new InvalidDataException($"'{renderer}': a material link names the custom attribute '{name}', which its CPU particle does not have. Choose another value under Particle values → Material.");
+        if (link.Components is null || link.Components.Any(lane => "XYZW".IndexOf(lane) < 0 || "XYZW".IndexOf(lane) >= source.Width))
+            throw new InvalidDataException($"'{renderer}': the custom attribute '{name}' has {source.Width} value{(source.Width == 1 ? "" : "s")} now. Choose the components of its material link again.");
+        return link with { Attribute = "Custom", Slot = source.Slot };
+    }
+
     /// <summary>#341: the ones a Ribbon card can read: a GPU strip point carries Custom0 to Custom2 of its particle.</summary>
     public static ParticleMaterialCustomSource[] GpuRibbonSources(LiberaFx.Converter.Gpu.GpuProgram program) =>
         GpuSources(program).Where(source => source.Slot < 3).ToArray();
@@ -102,6 +122,8 @@ public static class ParticleMaterialBindings
         all.AddRange(bindings.Select(b => b with { RendererId = rendererId }));
         return JsonSerializer.SerializeToElement(JsonSerializer.Serialize(all, Json));
     }
+
+    internal static JsonElement WriteAll(IReadOnlyList<ParticleMaterialBinding> bindings) => JsonSerializer.SerializeToElement(JsonSerializer.Serialize(bindings, Json));
 
     /// <summary>The particle parameters of a Procedural Material, also when its graph cannot compile at the moment.</summary>
     public static ParticleMaterialParameter[] Parameters(GraphNodeSnapshot material) => Parameters(material.ChildGraph is { } child

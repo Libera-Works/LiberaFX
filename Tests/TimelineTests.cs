@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
+using LiberaFx.Tests;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Project;
@@ -266,6 +267,8 @@ internal static class TimelineTests
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var cpu = graph.CreateNode(new GraphNodeKind("CpuParticle"), 0, 0);
+        graph.EditParticleAttributes(cpu, [new("Speed", "Float")]);
+        cpu = graph.GetNode(cpu.Id);
         var cpuGraph = graph.OpenInlineGraph(cpu);
         var spawn = cpuGraph.Nodes.Single(n => n.Definition.Kind.Value == "CpuParticleSpawn");
         var spawnGraph = cpuGraph.OpenInlineGraph(spawn);
@@ -277,11 +280,10 @@ internal static class TimelineTests
         var customConst = spawnGraph.CreateNode(GraphNodeKind.Float, 0, 180);
         spawnGraph.SetParameter(customConst, "value", JsonSerializer.SerializeToElement(0.5));
         var spawnOut = spawnGraph.CreateNode(new GraphNodeKind("CpuParticleAttributesOutput"), 220, 40);
-        spawnGraph.SetParameter(spawnOut, "customCount", JsonSerializer.SerializeToElement(1));
         string? e2 = null, e3 = null;
         if (!spawnGraph.TryConnectNodes(spawnEvent, spawnOut, out var e1, "signal", "then") ||
             !spawnGraph.TryConnectNodes(lifeConst, spawnOut, out e2, "life") ||
-            !spawnGraph.TryConnectNodes(customConst, spawnOut, out e3, "custom0"))
+            !spawnGraph.TryConnectNodes(customConst, spawnOut, out e3, ParticleAttributeFixtures.Pin("Speed")))
             throw new InvalidOperationException($"Failed to wire CpuParticleAttributesOutput in Spawn: {e1} / {e2} / {e3}");
 
         var update = cpuGraph.Nodes.Single(n => n.Definition.Kind.Value == "CpuParticleUpdate");
@@ -290,12 +292,11 @@ internal static class TimelineTests
         foreach (var existing in updateGraph.Connections.Where(c => c.Source == updateEvent).ToArray())
             updateGraph.DisconnectConnection(existing);
         var updateIn = updateGraph.CreateNode(new GraphNodeKind("CpuParticleAttributesInput"), 0, 40);
-        updateGraph.SetParameter(updateIn, "customCount", JsonSerializer.SerializeToElement(1));
         var addAge = updateGraph.CreateNode(GraphNodeKind.Add, 220, 40);
         var mulDt = updateGraph.CreateNode(GraphNodeKind.Multiply, 140, 120);
         var updateOut = updateGraph.CreateNode(new GraphNodeKind("CpuParticleAttributesOutput"), 380, 40);
         if (!updateGraph.TryConnectNodes(updateIn, mulDt, out _, "a", "stepDelta") ||
-            !updateGraph.TryConnectNodes(updateIn, mulDt, out _, "b", "custom0") ||
+            !updateGraph.TryConnectNodes(updateIn, mulDt, out _, "b", ParticleAttributeFixtures.Pin("Speed")) ||
             !updateGraph.TryConnectNodes(updateIn, addAge, out _, "a", "age") ||
             !updateGraph.TryConnectNodes(mulDt, addAge, out _, "b") ||
             !updateGraph.TryConnectNodes(updateEvent, updateOut, out _, "signal", "then") ||
@@ -305,7 +306,7 @@ internal static class TimelineTests
         var snapshot = graph.CreateSnapshot();
         var compiledPackage = EffectBinary.Compile(snapshot);
         if (compiledPackage.Length == 0)
-            throw new InvalidOperationException("CPU particle with Stage Input/Output and Custom0 failed to compile.");
+            throw new InvalidOperationException("CPU particle with Stage Input/Output and a custom attribute failed to compile.");
 
         var gpuProgram = new LiberaFx.Converter.Gpu.GpuProgram
         {

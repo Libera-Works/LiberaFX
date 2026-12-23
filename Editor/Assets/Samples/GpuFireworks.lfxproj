@@ -13,7 +13,7 @@
       "Name": "Rockets",
       "Kind": "GpuParticle",
       "X": 372,
-      "Y": 292,
+      "Y": 276,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -2420,7 +2420,7 @@
       "Name": "Stars",
       "Kind": "GpuParticle",
       "X": 372,
-      "Y": 876,
+      "Y": 828,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -5264,7 +5264,7 @@
       "Name": "Glitter",
       "Kind": "GpuParticle",
       "X": 372,
-      "Y": 584,
+      "Y": 552,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -6826,7 +6826,7 @@
       "Name": "Glint material",
       "Kind": "ProceduralMaterial",
       "X": 0,
-      "Y": 662,
+      "Y": 631,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -7680,7 +7680,7 @@
       "Name": "Trail material",
       "Kind": "ProceduralMaterial",
       "X": 0,
-      "Y": 990,
+      "Y": 942,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -8216,7 +8216,7 @@
       "Name": "Owner Matrix",
       "Kind": "OwnerMatrix",
       "X": 0,
-      "Y": 480,
+      "Y": 456,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": null,
@@ -8230,7 +8230,7 @@
       "Name": "Attribute Graph",
       "Kind": "AttributeLayer",
       "X": 0,
-      "Y": 814,
+      "Y": 783,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -8453,7 +8453,7 @@
               "Kind": "GpuParticle",
               "Name": "Rockets",
               "X": 372,
-              "Y": 292,
+              "Y": 276,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -10866,7 +10866,7 @@
               "Kind": "GpuParticle",
               "Name": "Stars",
               "X": 372,
-              "Y": 876,
+              "Y": 828,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -13713,7 +13713,7 @@
               "Kind": "GpuParticle",
               "Name": "Glitter",
               "X": 372,
-              "Y": 584,
+              "Y": 552,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -15278,7 +15278,7 @@
               "Kind": "ProceduralMaterial",
               "Name": "Glint material",
               "X": 0,
-              "Y": 662,
+              "Y": 631,
               "PortType": "Material",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -16138,7 +16138,7 @@
               "Kind": "ProceduralMaterial",
               "Name": "Trail material",
               "X": 0,
-              "Y": 990,
+              "Y": 942,
               "PortType": "Material",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -16680,7 +16680,7 @@
               "Kind": "OwnerMatrix",
               "Name": "Owner Matrix",
               "X": 0,
-              "Y": 480,
+              "Y": 456,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -16697,7 +16697,7 @@
               "Kind": "AttributeLayer",
               "Name": "Attribute Graph",
               "X": 0,
-              "Y": 814,
+              "Y": 783,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,

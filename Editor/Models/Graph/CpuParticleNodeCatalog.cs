@@ -20,6 +20,8 @@ public static class CpuParticleNodeCatalog
             ("020", "CpuParticleSetPosition"), ("021", "CpuParticleSetVelocity"),
             ("022", "CpuParticleSetColor"), ("023", "CpuParticleSetSize"), ("024", "CpuParticleSetLife"),
             ("025", "CpuParticleMove"), ("026", "CpuParticleSetAge"), ("027", "CpuParticleCustomWrite"),
+            // #359: the cards that name an attribute; the two numbered ones above are what they lower to.
+            ("0f0", "CpuParticleReadAttribute"), ("0f1", "CpuParticleSetAttribute"),
             ("028", "CpuParticleEmitEvent"), ("029", "CpuParticleSpawnIndex"),
             ("030", "CpuParticleInputFloat"), ("031", "CpuParticleOutputFloat"),
             ("032", "CpuParticleInputVector3"), ("033", "CpuParticleOutputVector3"),

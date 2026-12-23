@@ -5,11 +5,11 @@ using LiberaFx.Services.Gpu;
 namespace LiberaFx.Tests;
 
 // #341 (docs/design/ribbon-materials.md): what a Procedural Material reads on a ribbon, in its pixels. The particles are those of
-// values-*: one a second, rising at 1 m/s for 4 s. Custom 0 is the effect's time / 10 when the particle was born.
-//   values-{cpu,gpu}-chain.lfxp   the particles joined by birth. The material shows (normalized age, random, Custom 0): the
+// values-*: one a second, rising at 1 m/s for 4 s. The attribute Custom0 is the effect's time / 10 when the particle was born.
+//   values-{cpu,gpu}-chain.lfxp   the particles joined by birth. The material shows (normalized age, random, Custom0): the
 //                                 height / 4 and the birth / 10 change evenly along the ribbon, the random value is one per segment
 //   values-{cpu,gpu}-trail.lfxp   half a second of trail behind each particle: the height / 4 again, as a trail point keeps the
-//                                 values it was laid with; random value and Custom 0 are the same along a trail
+//                                 values it was laid with; random value and Custom0 are the same along a trail
 //   color-{cpu,gpu}-trail.lfxp    its Particle Color: white, the strip's colour after the Render Graph (the particles are red)
 //   tile-{cpu,gpu}-chain.lfxp     its UV, (U, V, 0), with Tile every 0.25 m: U runs from 0 to 1 in every repeat
 //   tile-direct-ribbon.lfxp       the same on a Point List of one metre
@@ -30,12 +30,12 @@ internal static partial class MaterialParameterFixtures
         Save("tile-direct-ribbon", RibbonGraph("direct", "", Pixel(0), Tile));
     }
 
-    // The material's parameter, linked to a particle value (Custom 0; Custom0 by name on GPU) on the Ribbon card.
-    internal static GraphSnapshot Linked(GraphSnapshot graph, ProceduralRecipe recipe, string attribute = "Custom", int slot = 0) => graph with
+    // The material's parameter, linked to a custom attribute of the particles by its name on the Ribbon card.
+    internal static GraphSnapshot Linked(GraphSnapshot graph, ProceduralRecipe recipe, string attribute = Custom) => graph with
     {
         Nodes = [.. graph.Nodes.Select(node => node.ChildGraph?.Nodes.Any(item => RibbonRendererSchema.Is(item.Kind)) == true
-            ? Changed(node, RibbonRendererSchema.Is, card => Link(recipe, attribute == "Custom" && card.Kind == RibbonRendererSchema.GpuKind
-                ? GpuAttribute(new("Custom" + slot, LiberaFx.Converter.Gpu.GpuType.Float)) : attribute, slot)(card)) : node)]
+            ? Changed(node, RibbonRendererSchema.Is, card => Link(recipe, attribute.Contains(':') ? attribute : card.Kind == RibbonRendererSchema.GpuKind
+                ? GpuAttribute(new(attribute, LiberaFx.Converter.Gpu.GpuType.Float)) : ParticleAttributeFixtures.Pin(attribute), 0)(card)) : node)]
     };
 
     private static NodeParameterSnapshot[] Tile =>

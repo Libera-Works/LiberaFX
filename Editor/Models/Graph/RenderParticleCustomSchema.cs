@@ -5,13 +5,14 @@ using LiberaFx.Services.Gpu;
 namespace LiberaFx.Models.Graph;
 
 /// <summary>
-/// Render Particle Custom: on CPU particles it reads one custom slot by number; on GPU particles it reads a named attribute
-/// (#225, user decision 2026-12-20) and its Value pin has that attribute's type. The type is kept in the node beside the name,
+/// Render Particle Custom reads a named attribute of its CPU (#359) or GPU (#225) particle and its Value pin has that attribute's type. The type is kept in the node beside the name,
 /// because a node's pins depend on its own parameters only; <see cref="Synchronize"/> keeps it right.
 /// </summary>
 public static class RenderParticleCustomSchema
 {
-    public const string Slot = "slot", Attribute = "attribute", Type = "type";
+    /// <summary>A number of the attribute in a compiled CPU graph (ParticleAttributeLowering). Never in a document.</summary>
+    public const string Slot = "slot";
+    public const string Attribute = "attribute", Type = "type";
     /// <summary>What an older preview saved: a slot number instead of a name.</summary>
     public const string OldNumber = "A project saved by an older preview has a number here: choose the attribute by its name.";
 
@@ -31,11 +32,16 @@ public static class RenderParticleCustomSchema
         _ => null
     };
 
-    public static string SchemaKey(IReadOnlyList<NodeParameterSnapshot>? parameters) => PortType(TypeOf(parameters))!;
+    /// <summary>The same for the type names of CPU particles (<see cref="ParticleAttribute"/>).</summary>
+    public static string PortType(string cpuType) => cpuType == "Bool" ? "Float" : cpuType;
+
+    // "Float" and "Bool" are the same words on CPU and GPU; "Float3" is a GPU type, "FloatX3" and "Color" are CPU types.
+    public static string SchemaKey(IReadOnlyList<NodeParameterSnapshot>? parameters) =>
+        VariableSchema.Types.Contains(Text(parameters, Type)) ? PortType(Text(parameters, Type)) : PortType(TypeOf(parameters))!;
 
     public static GraphNodeDefinition Effective(GraphNodeDefinition definition, IReadOnlyList<NodeParameterSnapshot>? parameters)
     {
-        if (!Is(definition.Kind) || PortType(TypeOf(parameters)) is not { } type || type == definition.PortType) return definition;
+        if (!Is(definition.Kind) || SchemaKey(parameters) is var type && type == definition.PortType) return definition;
         return definition with { PortType = type, OutputPorts = definition.OutputPorts?.Select(port => port with { PortType = type }).ToArray() };
     }
 

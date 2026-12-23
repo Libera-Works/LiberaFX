@@ -60,20 +60,18 @@ public static class ParticleGoalTests
     {
         var graph = SpringGraph(targetColor: true);
         Require(CustomCount(graph) == 10, "Target, Target Color and Home take 3 + 4 + 3 custom channels.");
-        // A user custom channel stays first; the goals follow it.
+        // The particle's own attributes stay first; the goals follow it.
         var withCustom = Edit(graph, update: stage =>
         {
             var output = Single(stage, "CpuParticleAttributesOutput");
             var value = Node("Float", ("value", "float", 0.5));
-            // custom1 exists once the output declares two custom channels.
-            var declared = output with { Parameters = [.. (output.Parameters ?? []).Where(p => p.Id != "customCount"), Parameter("customCount", "int", 2)] };
             return stage with
             {
-                Nodes = [.. stage.Nodes.Select(node => node.Id == output.Id ? declared : node), value],
-                Connections = [.. stage.Connections, new(value.Id, output.Id, "custom1", null)]
+                Nodes = [.. stage.Nodes, value],
+                Connections = [.. stage.Connections, new(value.Id, output.Id, ParticleAttributeFixtures.Pin("Value 1"), null)]
             };
         });
-        Require(CustomCount(withCustom) == 12, "Goal channels follow the user's custom channels (2 + 10).");
+        Require(CustomCount(ParticleAttributeFixtures.With(withCustom, ParticleAttributeFixtures.Floats(2))) == 12, "Goal channels follow the user's custom channels (2 + 10).");
     }
 
     // Spawn writing Home itself turns off the automatic record; the channel count is the same.

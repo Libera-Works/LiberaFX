@@ -51,10 +51,7 @@ public sealed partial record WorldFieldTable
         var channel = Choice(node, "channel", 2, name, "Gather must be 0 (density), 1 (velocity) or 2 (custom attribute)");
         var attribute = channel == 2 ? Text(node, "attribute").Trim() : "";
         if (channel == 2 && attribute.Length == 0)
-            throw new InvalidDataException($"Particle Field '{name}': name the custom attribute it gathers (a GPU attribute, or a CPU custom slot number).");
-        var width = channel == 2 ? Number(node, "attributeWidth", 1) : 0;
-        if (channel == 2 && (width is < 1 or > 3 || Math.Truncate(width) != width))
-            throw new InvalidDataException($"Particle Field '{name}' Attribute lanes must be 1, 2 or 3.");
+            throw new InvalidDataException($"Particle Field '{name}': name the custom attribute it gathers of the system.");
         var extent = Vector(node, "extent", (4, 4, 4));
         if (!(extent.Item1 > 0 && extent.Item2 > 0 && extent.Item3 > 0) || Math.Max(extent.Item1, Math.Max(extent.Item2, extent.Item3)) > 1e6)
             throw new InvalidDataException($"Field '{name}' Half size must be more than 0 and at most 1000000.");
@@ -69,7 +66,7 @@ public sealed partial record WorldFieldTable
         return Row(name, WorldFieldKind.Gather, 1, strength, offset) with
         {
             Extent = extent,
-            Gather = new WorldFieldGather(system, (WorldFieldGatherChannel)channel, attribute, (int)width, cell, full)
+            Gather = new WorldFieldGather(system, (WorldFieldGatherChannel)channel, attribute, 1, cell, full)
         };
     }
 
@@ -90,14 +87,19 @@ public sealed partial record WorldFieldTable
             if (systems.Length > 1)
                 throw new InvalidDataException($"Particle Field '{fields[row].Name}': {systems.Length} particle systems in {where} are named '{gather.System}'. Rename one.");
             var gpu = systems[0].KindDomain == "GpuParticle";
-            var slot = 0u;
-            if (!gpu && gather.Channel == WorldFieldGatherChannel.Attribute &&
-                (!uint.TryParse(gather.Attribute, out slot) || slot > 1_000_000))
-                throw new InvalidDataException($"Particle Field '{fields[row].Name}' gathers a custom attribute of CPU particle '{gather.System}': give its custom slot number (0, 1, …).");
+            var (slot, width) = (0, gather.Width);
+            if (!gpu && gather.Channel == WorldFieldGatherChannel.Attribute)
+            {
+                var places = ParticleAttributeSchema.Layout(ParticleAttributeSchema.Read(systems[0].Parameters)).Places;
+                if (!places.TryGetValue(gather.Attribute, out var place))
+                    throw new InvalidDataException($"Particle Field '{fields[row].Name}' gathers '{gather.Attribute}', which is no custom attribute of CPU particle '{gather.System}'" +
+                        (places.Count == 0 ? ". " : $" (it has: {string.Join(", ", places.Keys)}). ") + RenderParticleCustomSchema.OldNumber);
+                (slot, width) = (place.Slot, Math.Min(3, VariableSchema.Width(place.Type))); // a Vector 4 gives its first three, as on a GPU particle
+            }
             fields[row] = fields[row] with
             {
                 QueryTags = gpu ? [] : [GatherTag(row)],
-                Gather = gather with { Source = gpu ? WorldFieldGatherSource.Gpu : WorldFieldGatherSource.Cpu, Scope = scope, CpuSlot = slot }
+                Gather = gather with { Source = gpu ? WorldFieldGatherSource.Gpu : WorldFieldGatherSource.Cpu, Scope = scope, CpuSlot = (uint)slot, Width = width }
             };
         }
     }

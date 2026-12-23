@@ -1,0 +1,14 @@
+{
+  "ParticleAttribute.Title": "カスタム属性",
+  "ParticleAttribute.Hint": "パーティクルごとに持つ値です。ステージでは名前で読み書きし、レンダラー・マテリアル・Particle Field では読めます。何かが書くまでは 0 です。",
+  "ParticleAttribute.Name": "属性の名前",
+  "ParticleAttribute.Type": "属性の型",
+  "ParticleAttribute.Add": "＋ カスタム属性を追加",
+  "ParticleAttribute.Remove": "属性を削除",
+  "ParticleAttribute.Unwritten": "まだどこからも書き込まれていません。読むと 0 になります。",
+  "ParticleAttribute.Memory": "パーティクル 1 つにつき {0} バイト",
+  "ParticleAttribute.History": "カスタム属性の編集",
+  "ParticleAttribute.Help.Pick": "この CPU パーティクルのカスタム属性から選びます。属性は、パーティクルかステージのカードのインスペクターで追加します。",
+  "ParticleAttribute.Description.Read": "この CPU パーティクルのカスタム属性を名前で読みます。何かが書くまでは 0 です。同じ属性は、ほかのステージやレンダラーからも読めます。",
+  "ParticleAttribute.Description.Set": "信号が来たときに、この CPU パーティクルのカスタム属性に書きます。ときどきだけ書くときに使います。毎ステップ書くときは「パーティクルステージ出力」を使います。"
+}

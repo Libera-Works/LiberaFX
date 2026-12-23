@@ -86,7 +86,7 @@ Three habits change when you come to LIBERA FX:
 | Collide with Plane / Sphere / AABox | ✓ Same idea | **Collide Plane**, **Collide Sphere** and **Collide Box** in a CPU Update (no Field), **Collide Shape** in a GPU Update: bounce, friction, inside a sphere or box, and a **Hit** output to kill, count or spawn from hits (Emit Event → [Event Points](point-sets.md#event-points)). See [Collision](cpu-particles.md#collide-with-planes-spheres-and-boxes). |
 | Collide with Depth Buffer / SDF | ↔ Different way | GPU particles: **Collide** with a Scene Depth Field (what the camera sees) or an SDF Field. CPU particles: **Collide Scene Depth** (no Field; only what is on screen, with a depth one or two frames old), see [Collide with what the camera sees](cpu-particles.md#collide-with-the-scene-depth). Plane / sphere / box shapes need no Field. |
 | Flipbook Player | ✓ Same idea | [Sprite Animation](sprite-animation.md) on the sprite renderer (any cell layout, frame times, **Frame blending**). |
-| Custom attributes | ✓ Same idea | **Particle Custom Attribute** / **Set Particle Custom Attribute** (64 CPU slots; named GPU attributes); read in the Render Graph with **Render Particle Custom**. |
+| Custom attributes | ✓ Same idea | **Particle Custom Attribute** / **Set Particle Custom Attribute**, by name on CPU and GPU; read in the Render Graph with **Render Particle Custom**. |
 | Custom HLSL block | ✓ Same idea | Write [.lsl shaders](shader-language.md); they compile to every engine. |
 
 ### Rendering

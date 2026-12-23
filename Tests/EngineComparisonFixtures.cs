@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using LiberaFx.Models.Graph;
+using LiberaFx.Tests;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Samples;
 
@@ -180,8 +181,8 @@ internal static class EngineComparisonFixtures
     }
 
     // #265: a per-particle value the material reads from the per-particle material values (the buffer a batch
-    // gathers from its members), in both engines: Spawn writes the random direction it already draws to Custom 0-2,
-    // the sprite renderer links them to the material's Parameter "Tint", and the material's colour is (Tint.xyz,
+    // gathers from its members), in both engines: Spawn writes the random direction it already draws to a custom attribute,
+    // the sprite renderer links it to the material's Parameter "Tint", and the material's colour is (Tint.xyz,
     // texture alpha). Particle Color is not enough: Unity draws it from the instance colour, not that buffer.
     static readonly Guid TintId = new("26500000-0000-0000-0000-000000000002");
 
@@ -206,11 +207,12 @@ internal static class EngineComparisonFixtures
             var child = node.ChildGraph is { } nested ? Rewrite(nested) : null;
             if (CpuParticleSchema.Name(node.Kind) == "CpuParticleSpawn" && child is not null) child = WriteCustom(child);
             node = node with { ChildGraph = child };
+            if (CpuParticleSchema.IsContainer(node.Kind)) return ParticleAttributeFixtures.With(node, ("Direction", "FloatX3"));
             if (node.Kind.Value == "ProceduralMaterial")
                 return ProceduralPixelGraph.WithRecipe(node, recipe);
             if (node.Kind.Value == "CpuParticleSpriteDraw")
                 return node with { Parameters = [.. (node.Parameters ?? []).Where(item => item.Id != ParticleMaterialBindings.ParameterId),
-                    new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null, [new(TintId, "Custom", 0, "XYZ")]))] };
+                    new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null, [new(TintId, ParticleAttributeFixtures.Pin("Direction"), 0, "XYZ")]))] };
             return node;
         }).ToArray() };
         return Rewrite(graph);
@@ -288,21 +290,12 @@ internal static class EngineComparisonFixtures
         return Rewrite(graph);
     }
 
-    // Spawn: the random direction's x, y, z → Custom 0, 1, 2.
+    // Spawn: the random direction → the custom attribute Direction.
     static GraphSnapshot WriteCustom(GraphSnapshot spawn)
     {
         var output = spawn.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
         var direction = spawn.Nodes.Single(node => node.Name == "Deterministic random direction");
-        var lanes = Node("BreakVector3", "Direction lanes");
-        var wider = output with { Parameters = [.. (output.Parameters ?? []).Where(item => item.Id != "customCount"),
-            new("customCount", "int", JsonSerializer.SerializeToElement(3))] };
-        return spawn with
-        {
-            Nodes = [.. spawn.Nodes.Select(node => node.Id == output.Id ? wider : node), lanes],
-            Connections = [.. spawn.Connections, new(direction.Id, lanes.Id, "a", "value"),
-                new(lanes.Id, output.Id, "custom0", "x"), new(lanes.Id, output.Id, "custom1", "y"),
-                new(lanes.Id, output.Id, "custom2", "z")],
-        };
+        return spawn with { Connections = [.. spawn.Connections, new(direction.Id, output.Id, ParticleAttributeFixtures.Pin("Direction"), "value")] };
     }
 
     static GraphNodeSnapshot Node(string kind, string name, params (string Id, string Type, object Value)[] values)

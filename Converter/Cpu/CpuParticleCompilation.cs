@@ -184,7 +184,7 @@ public static partial class CpuParticleCompilation
                 var loweredAttrs = LowerAttributeStageNodes(LowerPointSets(LowerWorldFields(goals, world), pointSetTable, pointSetsUsed));
                 return (item.Stage, item.StageGraph, item.Entry, LoweredAttrs: loweredAttrs);
             }).ToArray();
-            var customCount = 0;
+            var customCount = ParticleAttributeLowering.Channels(system); // the named attributes; a material value may be placed after them
             foreach (var entryItem in stageEntries)
             {
                 foreach (var node in entryItem.LoweredAttrs.Nodes)

@@ -4,7 +4,6 @@
   "Field.Param.GatherSystem": "Particle system",
   "Field.Param.GatherChannel": "Gather",
   "Field.Param.GatherAttribute": "Attribute",
-  "Field.Param.GatherWidth": "Attribute lanes (CPU, 1-3)",
   "Field.Param.FullDensity": "Full density (particles a cell)",
   "Field.Gather.Density": "Density (push away from crowds)",
   "Field.Gather.Velocity": "Velocity",

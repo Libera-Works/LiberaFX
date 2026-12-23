@@ -4,7 +4,6 @@
   "Field.Param.GatherSystem": "パーティクル システム",
   "Field.Param.GatherChannel": "集めるもの",
   "Field.Param.GatherAttribute": "属性",
-  "Field.Param.GatherWidth": "属性のレーン数（CPU、1〜3）",
   "Field.Param.FullDensity": "満杯の密度（1 セルの粒の数）",
   "Field.Gather.Density": "密度（混み合いから押しのける）",
   "Field.Gather.Velocity": "速度",

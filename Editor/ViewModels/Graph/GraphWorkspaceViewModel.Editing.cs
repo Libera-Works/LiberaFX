@@ -379,6 +379,11 @@ public sealed partial class GraphWorkspaceViewModel
             return;
         }
 
+        if (id == ParticleAttributeSchema.List && HasParticleAttributes(node)) // #359: the list of the particle, wherever it is set
+        {
+            EditParticleAttributes(node, ParticleAttributeSchema.Read([new(id, definition.Type, value)]));
+            return;
+        }
         var parameters = node.Parameters?.ToList() ?? [];
         var index = parameters.FindIndex(parameter => parameter.Id == id);
         var updated = new NodeParameterSnapshot(id, definition.Type, value.Clone());
@@ -401,7 +406,8 @@ public sealed partial class GraphWorkspaceViewModel
             parameters = [.. GlobalGameIoCard.Edited(node.BaseDefinition.Kind, parameters, id)];
         var commands = new List<IUndoableCommand>();
         if (VariableSchema.Is(node.Definition.Kind)) parameters = [.. EditVariable(node, id, parameters, commands)];
-        if (id == RenderParticleCustomSchema.Attribute && RenderParticleCustomSchema.Is(node.Definition.Kind))
+        if (id == RenderParticleCustomSchema.Attribute && RenderedGpuProgram is null) parameters = [.. ChooseParticleAttribute(node, parameters, commands)];
+        else if (id == RenderParticleCustomSchema.Attribute && RenderParticleCustomSchema.Is(node.Definition.Kind))
         {
             // #225: the pin takes the attribute's type; a wire the new type does not fit goes.
             var name = value.GetString()!;
@@ -724,6 +730,7 @@ public sealed partial class GraphWorkspaceViewModel
         // #359: a new Variable card has a name of its own.
         if (VariableSchema.IsDeclaration(kind) && parameters is null)
             node.SetParametersValue(VariableSchema.With(null, VariableSchema.FreeName(VariableNames()), "Float"));
+        WithParticleAttributes(node);
         // #130: new renderer cards go to the end of their Draw Stack section.
         AppendNewRenderers(node);
         ExecuteEdit(new AddGraphNodeCommand(this, node, Nodes.Count));

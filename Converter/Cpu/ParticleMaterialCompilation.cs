@@ -17,6 +17,15 @@ internal static class ParticleMaterialCompilation
         _ => 0
     };
 
+    /// <summary>Whether something inside the particle writes a material value of this name.</summary>
+    internal static bool HasWriter(GraphNodeSnapshot particle, string name)
+    {
+        bool Visit(GraphSnapshot scope) => scope.Nodes.Any(node => WriterWidth(node.Kind) > 0 &&
+                node.Parameters?.FirstOrDefault(parameter => parameter.Id == "parameterName")?.Value.GetString() == name ||
+            node.ChildGraph is { } child && Visit(child));
+        return particle.ChildGraph is { } inside && Visit(inside);
+    }
+
     internal static GraphSnapshot Bind(GraphSnapshot graph)
     {
         var widths = new SortedDictionary<string, int>(StringComparer.Ordinal);
@@ -45,24 +54,7 @@ internal static class ParticleMaterialCompilation
                     Declare(name, width);
                     writtenNames.Add(name);
                 }
-                if (CpuParticleSchema.Name(node.Kind) is "CpuParticleCustomRead" or "CpuParticleCustomWrite")
-                {
-                    if (scope.Connections.Any(e => e.TargetNodeId == node.Id && e.TargetPortId == "slot"))
-                    {
-                        // An arbitrary runtime slot could overwrite the named layout.
-                        numericSlots = 17;
-                    }
-                    else
-                    {
-                        var slot = node.Parameters?.FirstOrDefault(p => p.Id == "slot")?.Value.GetInt32() ?? 0;
-                        numericSlots = Math.Max(numericSlots, checked(slot + 1));
-                    }
-                }
-                if (CpuParticleSchema.Name(node.Kind) is "CpuParticleAttributesInput" or "CpuParticleAttributesOutput" or "CpuParticleReadById")
-                {
-                    var count = node.Parameters?.FirstOrDefault(p => p.Id == "customCount")?.Value.GetInt32() ?? 0;
-                    numericSlots = Math.Max(numericSlots, count);
-                }
+                if (CpuParticleSchema.IsContainer(node.Kind)) numericSlots = Math.Max(numericSlots, ParticleAttributeLowering.Channels(node));
                 if (ProceduralResourceSchema.Name(node.Kind) == "ProceduralMaterial")
                 {
                     var recipe = ProceduralResourceSchema.ReadEffective(node);

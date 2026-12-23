@@ -252,6 +252,7 @@ public sealed partial class GraphWorkspaceViewModel
                 GpuParticleEditorService.RemapReferences(original, pastedNodeIds, cloneRendererIdentity: true), pastedNodeIds)), links));
             if (original.ChildGraph is { } oldChild && replacement.ChildGraph is { } newChild)
                 replacement.SetChildGraphValue(RewriteNested(oldChild, newChild));
+            WithParticleAttributes(replacement);
         }
 
         var connectionIndex = Connections.Count;

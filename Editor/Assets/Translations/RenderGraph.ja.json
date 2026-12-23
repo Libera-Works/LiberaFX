@@ -25,7 +25,7 @@
   "RenderGraph.Facing.Camera": "カメラ",
   "RenderGraph.Facing.Velocity": "速度",
   "RenderGraph.Facing.Axis": "軸",
-  "RenderGraph.Help.ParticleCustom": "パーティクルの値を 1 つ、描画用に読みます。CPU パーティクルではカスタムスロットを番号で、GPU パーティクルではカスタム属性を名前で選びます。Value は選んだ属性の型になります。",
+  "RenderGraph.Help.ParticleCustom": "パーティクルのカスタム属性を 1 つ、描画用に読みます。名前で選びます。Value は選んだ属性の型になります（Bool は 1 か 0）。",
   "RenderGraph.Help.Context": "Renderer の描画変換（シミュレーション空間 → ワールドのエフェクト空間）。",
   "RenderGraph.Help.Output": "この Renderer が描画する値。ピンは Renderer の Render Graph 契約から生成され、未接続のピンは記載の既定値を使います。",
   "RenderGraph.Port.ViewMatrix": "ビュー行列",

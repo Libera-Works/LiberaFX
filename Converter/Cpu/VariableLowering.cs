@@ -16,7 +16,8 @@ public static class VariableLowering
     public static GraphSnapshot Lower(GraphSnapshot graph)
     {
         VariableSchema.Require(graph);
-        return LowerScope(graph);
+        if (!Contains(graph)) return graph;
+        return LowerScope(GroupExposedItems.Materialize(graph)); // a group's own values go to its cards while the cards are there
     }
 
     private static bool Contains(GraphSnapshot graph) => graph.Nodes.Any(node =>

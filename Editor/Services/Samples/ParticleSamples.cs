@@ -670,6 +670,11 @@ public static partial class ParticleSamples
             _blocks.Take(module.Node.Id);
             return module;
         }
+        public void Change(Guid id, Func<GraphNodeSnapshot, GraphNodeSnapshot> change)
+        {
+            var index = _nodes.FindIndex(node => node.Id == id);
+            _nodes[index] = change(_nodes[index]);
+        }
         public Guid AddChild(string kind, string name, GraphSnapshot child,
             params (string Id, string Type, object Value)[] values)
         {

@@ -754,7 +754,6 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         foreach (var definition in _node.Definition.Parameters.Where(parameter =>
                      !parameter.Hidden &&
                      !_node.IsGpuParticle &&
-                     !_node.IsOtherParticleKind(parameter) &&
                      (!RenderNodeSchema.IsRenderNode(_node.Definition) ||
                          parameter.Id is not ("materialSchema" or "spriteData" or "compositionData"))))
         {

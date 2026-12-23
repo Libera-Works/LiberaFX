@@ -169,7 +169,11 @@
     <Compile Include="..\Cpu\TwoPointTransformLowering.cs" Link="Services\TwoPointTransformLowering.cs" />
     <Compile Include="..\Cpu\ValueLogicLowering.cs" Link="Services\ValueLogicLowering.cs" />
     <Compile Include="..\Cpu\SelectLowering.cs" Link="Services\SelectLowering.cs" />
+    <Compile Include="..\Cpu\VariableLowering.cs" Link="Services\VariableLowering.cs" />
+    <Compile Include="..\Cpu\ParticleAttributeLowering.cs" Link="Services\ParticleAttributeLowering.cs" />
+    <Compile Include="..\Cpu\ParticleChannels.cs" Link="Services\ParticleChannels.cs" />
     <Compile Include="..\..\Editor\Models\Graph\SelectSchema.cs" Link="Models\SelectSchema.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\ParticleAttributeSchema.cs" Link="Models\ParticleAttributeSchema.cs" />
     <Compile Include="..\..\Editor\Models\Graph\VariableSchema.cs" Link="Models\VariableSchema.cs" />
     <Compile Include="..\Cpu\CameraFollowLowering.cs" Link="Services\CameraFollowLowering.cs" />
     <Compile Include="..\Cpu\OwnerDiscontinuityLowering.cs" Link="Services\OwnerDiscontinuityLowering.cs" />

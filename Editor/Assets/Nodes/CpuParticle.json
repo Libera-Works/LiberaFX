@@ -27,6 +27,7 @@
   ],
   "outputPorts": [],
   "parameters": [
+    { "id": "attributes", "name": "Custom attributes", "type": "string", "defaultValue": "", "hidden": true },
     { "id": "sourceName", "name": "Source name", "displayNameKey": "Ribbon.SourceName", "type": "string", "defaultValue": "" },
     { "id": "fieldWrite", "name": "Write to World Field", "displayNameKey": "Field.WriteToWorldField", "type": "bool", "defaultValue": false },
     {

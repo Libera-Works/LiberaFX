@@ -158,10 +158,15 @@ A package that is refused with "export the effect again" needs only a new export
 
 ## "A project saved by an older preview has a number here" {#custom-slots}
 
-Renderers of GPU particles now choose a custom attribute by its name, not by the number 0, 1 or 2. This concerns
-**Render Particle Custom** and the links under **Particle values → Material**. Choose the attribute in the
-list: 0, 1 and 2 were `Custom0`, `Custom1` and `Custom2`. CPU particles keep their numbers. A material link that took two or
-three numbers at once now needs one Float2 or Float3 attribute.
+A custom attribute is now chosen by its name, not by a number. This concerns **Render Particle Custom** and the links under
+**Particle values → Material**, and on CPU particles also the numbered pins of the stage cards and the cards that read and write
+one. The error points at the card.
+
+* **GPU particles:** choose the attribute in the list: 0, 1 and 2 were `Custom0`, `Custom1` and `Custom2`.
+* **CPU particles:** add the attributes to the particle first ([Give particles values of your own](cpu-particles.md#custom-attributes)),
+  then wire the new pins and place **Particle Custom Attribute** or **Set Particle Custom Attribute** instead of the old cards.
+
+A material link that took two or three numbers at once now needs one attribute with as many values.
 
 ## "The material parameter … has no link" {#particle-param-link}
 

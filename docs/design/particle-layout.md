@@ -541,7 +541,7 @@ converts them once. The options were:
 
 Today it has a number, 0 to 2. After this work there are only named attributes.
 - A. The node gets a list of the particle's named attributes, and you choose by name. Number 0 of an old node becomes
-  the name `Custom0`; if the particle has no such attribute, it shows an error. CPU particles keep their numbers.
+  the name `Custom0`; if the particle has no such attribute, it shows an error. CPU particles keep their numbers (until #359: [particle-attributes.md](particle-attributes.md)).
 - B. Keep the number: it always reads `Custom0`, `Custom1` or `Custom2`.
 - C. Remove it from GPU Render Graphs and use another node for named attributes.
 - *Recommended: A.* It can read every attribute, also colours and vectors, and old graphs still work.

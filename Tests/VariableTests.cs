@@ -22,10 +22,10 @@ using static ValueLogicTests;
 /// </summary>
 internal static class VariableTests
 {
-    private const double SetAt = 0.5, Frame = 1 / 60.0;
+    internal const double SetAt = 0.5, Frame = 1 / 60.0;
 
     // The initial value and the one that is set, as numbers in the order of the components.
-    private static readonly (string Type, object Initial, object Set, double[] First, double[] Then)[] Cases =
+    internal static readonly (string Type, object Initial, object Set, double[] First, double[] Then)[] Cases =
     [
         ("Float", 1.5, -2d, [1.5], [-2]),
         ("FloatX2", new[] { 1d, 0 }, new[] { 3d, 4 }, [1, 0], [3, 4]),
@@ -325,7 +325,7 @@ internal static class VariableTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ParticleAt(ulong host, byte[] system, uint index, byte[] particle);
 
     // The step of the Set itself is left out on purpose.
-    private static void Check(IntPtr library, GraphSnapshot graph, double[] first, double[] then, string label) => Steps(library, graph, label, 60, (frame, lane) =>
+    internal static void Check(IntPtr library, GraphSnapshot graph, double[] first, double[] then, string label) => Steps(library, graph, label, 60, (frame, lane) =>
     {
         if (Math.Abs(frame * Frame - SetAt) < 3 * Frame) return;
         var expected = frame * Frame < SetAt ? first : then;
@@ -334,7 +334,7 @@ internal static class VariableTests
     });
 
     // Runs the steps and shows the color of the particle after each.
-    private static void Steps(IntPtr library, GraphSnapshot graph, string label, int count, Action<int, Func<int, float>> look)
+    internal static void Steps(IntPtr library, GraphSnapshot graph, string label, int count, Action<int, Func<int, float>> look)
     {
         T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
         var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));

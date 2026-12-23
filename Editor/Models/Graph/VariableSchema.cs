@@ -33,7 +33,7 @@ public static class VariableSchema
         Types.Contains(value.GetString()) ? value.GetString()! : "Float";
 
     // As the Type choices of the card (Assets/Nodes/Variable.json).
-    private static string TypeName(string type) => type.StartsWith("FloatX", StringComparison.Ordinal) ? "Vector " + type[^1] : type;
+    internal static string TypeName(string type) => type.StartsWith("FloatX", StringComparison.Ordinal) ? "Vector " + type[^1] : type;
 
     /// <summary>Numbers per particle; a Bool is the number 0 or 1.</summary>
     public static int Width(string type) => type switch { "FloatX2" => 2, "FloatX3" => 3, "FloatX4" or "Color" => 4, _ => 1 };
@@ -72,18 +72,21 @@ public static class VariableSchema
 
     public static GraphNodeDefinition Effective(GraphNodeDefinition definition, IReadOnlyList<NodeParameterSnapshot>? parameters)
     {
-        if (!Is(definition.Kind) || TypeOf(parameters) is var type && type == "Float") return definition;
-        return Typed.GetOrCreateValue(definition).GetOrAdd(type, static (type, definition) => WithType(definition, type), definition);
+        return Is(definition.Kind) ? WithType(definition, TypeOf(parameters)) : definition;
     }
+
+    /// <summary>A card made for Float, with its value pins and value in another type.</summary>
+    internal static GraphNodeDefinition WithType(GraphNodeDefinition definition, string type) => type == "Float" ? definition
+        : Typed.GetOrCreateValue(definition).GetOrAdd(type, static (type, definition) => Retype(definition, type), definition);
 
     // One definition object per type: the editor compares them to see whether a card changed.
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GraphNodeDefinition,
         System.Collections.Concurrent.ConcurrentDictionary<string, GraphNodeDefinition>> Typed = new();
 
-    private static GraphNodeDefinition WithType(GraphNodeDefinition definition, string type) =>
+    private static GraphNodeDefinition Retype(GraphNodeDefinition definition, string type) =>
         definition with
         {
-            PortType = IsSet(definition.Kind) ? definition.PortType : type,
+            PortType = definition.PortCategory == GraphPortCategory.Signal ? definition.PortType : type,
             InputPorts = definition.InputPorts?.Select(port => port.Id == Value ? port with { PortType = type } : port).ToArray(),
             OutputPorts = definition.OutputPorts?.Select(port => port.Id == Value ? port with { PortType = type } : port).ToArray(),
             Parameters = definition.Parameters.Select(parameter => parameter.Id is Initial or Value

@@ -89,8 +89,8 @@ graph or assuming hidden behavior.
     CPU or GPU particle system of its scope (`system` = its name) into a grid
     (`extent`, `cell`; at most 64 cells an axis, 32768 in all, 65536 particles):
     `channel` 0 Density (Force pushes away from crowds), 1 Velocity (Force =
-    mean velocity × `strength`), 2 Attribute (`attribute` = a GPU attribute
-    name or a CPU custom slot number, `attributeWidth` CPU lanes 1–3);
+    mean velocity × `strength`), 2 Attribute (`attribute` = the name of a
+    custom attribute);
     Influence = particles ÷ `fullDensity`. A CPU system is read 1 frame late;
     a GPU system is read back 2–3 frames late (the node shows ~KB/frame).
     Samples FieldParticleVortex, FieldParentExplosion.
@@ -760,7 +760,7 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   Endless shape after shape: `CpuDroneShow` (Life 1e9; in Update one Lerp per
   shape moves the goal, Spring → Target flies there; the last shape is the first).
   Avoid, break, fall: `CpuDroneShowBreak` (World Field push added to the Spring;
-  Custom 0 = seconds since the hit; broken = gravity + Collide Plane, no Spring).
+  attribute `Broken for` = seconds since the hit; broken = gravity + Collide Plane, no Spring).
 - Hit marks (#354): start from `HitMarkBasic`, `HitMarkFire` (torn flames, black
   smoke) or `HitMarkCritical` (broken ring, long cross). Keep their clock: core
   and light at 0 s, largest at 0.05 s, empty middle at 0.1 s, body gone at 0.2 s,
@@ -922,10 +922,13 @@ and refreshes the graph context before the next shared message.
   Normal; a nonzero Normal twists the ribbon). GPU particle ribbons evaluate a
   non-default graph on the GPU per strip point (GPU-usable nodes; Tangent ok; no
   ID, Seed or Render Particle Custom).
-- **Render Particle Custom** on CPU particles reads parameter `slot` (a number). In a
-  GPU Render Graph set `attribute` to the name of a custom attribute of that GPU
-  Particle (see its program); the Value pin takes its type (Bool = 1 or 0, no Int or
-  UInt). A slot number there is refused.
+- **Custom attributes** are named and typed. A CPU Particle holds its list in the
+  parameter `attributes`, a JSON text: `[{"name":"Heat","type":"Float"}]` (types Float,
+  FloatX2, FloatX3, FloatX4, Color, Bool). Set it on the particle: every card in it follows.
+  The pins of Particle Stage Input / Output and Read Particle By ID are `attribute:<name>`. The cards
+  `CpuParticleReadAttribute` and `CpuParticleSetAttribute` and **Render Particle Custom** (CPU
+  and GPU) take `attribute` = the name and `type`; the Value pin has that type (in a Render
+  Graph Bool = 1 or 0, no Int or UInt). Numbers are refused.
 - **Orientation presets / Ribbon Facing** (#128): `libera_render_graph_orientation
   {nodeId}` lists what drives a renderer's orientation pins (wired nodes, the
   Render Particle / View / Context values they read, the ribbon fallback) and its

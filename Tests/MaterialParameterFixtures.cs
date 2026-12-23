@@ -188,10 +188,13 @@ internal static partial class MaterialParameterFixtures
     private static GraphSnapshot ParticleColorGraph(string renderer) => RendererGraph(renderer,
         new ProceduralRecipe { Operations = [ProceduralResourceSchema.CreatePixel(37, 0)], OutputRegister = 1 });
 
+    /// <summary>The Float attribute that the CPU particles here have; the GPU ones name theirs so on ribbons.</summary>
+    internal const string Custom = "Custom0";
+
     private static GraphSnapshot ValuesGraph(string renderer)
     {
         var recipe = ParticleValues();
-        return RendererGraph(renderer, recipe, renderer.StartsWith("gpu", StringComparison.Ordinal) ? Link(recipe, GpuAttribute(Look), 0, "Y") : Link(recipe, "Custom", 0));
+        return RendererGraph(renderer, recipe, renderer.StartsWith("gpu", StringComparison.Ordinal) ? Link(recipe, GpuAttribute(Look), 0, "Y") : Link(recipe, ParticleAttributeFixtures.Pin(Custom), 0));
     }
 
     // #225: what the GPU Particle declares beside the fixed attributes: the colour its Render Graph reads by name, and the
@@ -388,10 +391,11 @@ internal static partial class MaterialParameterFixtures
         system = Changed(system, kind => CpuParticleSchema.Name(kind) == "CpuParticleUpdate", stage => Changed(stage,
             kind => CpuParticleSchema.Name(kind) == "CpuParticleIntegrateMotion",
             motion => motion with { Parameters = [Parameter("acceleration", "vector3", new double[] { 0, 0, 0 })] }));
+        system = ParticleAttributeFixtures.With(system, (Custom, "Float"));
         return (Changed(system, CpuParticleSchema.IsRenderer, node => Parameterized(node, names)), CpuParticleSchema.PortId(input.Id), modelPin);
     }
 
-    // clock: Custom 0 is the effect's time at birth / 10 (one particle a second: its number tells it, from 1 on the CPU and 0 on the GPU), else 0.5.
+    // clock: the attribute Custom0 is the effect's time at birth / 10 (one particle a second: its number tells it, from 1 on the CPU and 0 on the GPU), else 0.5.
     private static GraphSnapshot Spawn(GraphSnapshot stage, int red, bool clock)
     {
         var number = Node("CpuParticleId");
@@ -403,12 +407,11 @@ internal static partial class MaterialParameterFixtures
             ("life", Node("Float", Parameter("value", "float", 4d))),
             ("size", Node("FloatX2", Parameter("value", "vector2", new double[] { 0.4, 0.4 }))),
             ("color", Node("Color", Parameter("value", "color", new double[] { red, 0, 0, 1 }))),
-            ("custom0", clock ? Node("Multiply", Parameter("b", "float", 0.1)) : Node("Float", Parameter("value", "float", 0.5)))
+            (ParticleAttributeFixtures.Pin(Custom), clock ? Node("Multiply", Parameter("b", "float", 0.1)) : Node("Float", Parameter("value", "float", 0.5)))
         ];
         return stage with
         {
-            Nodes = [.. stage.Nodes.Select(node => node.Id != output.Id ? node : node with
-                { Parameters = [.. (node.Parameters ?? []).Where(item => item.Id != "customCount"), Parameter("customCount", "int", 1)] }), .. values.Select(item => item.Node), .. clock ? new[] { number } : []],
+            Nodes = [.. stage.Nodes, .. values.Select(item => item.Node), .. clock ? new[] { number } : []],
             Connections = [.. stage.Connections.Where(edge => edge.TargetNodeId != output.Id || values.All(item => item.Pin != edge.TargetPortId)),
                 .. values.Select(item => new GraphConnectionSnapshot(item.Node.Id, output.Id, item.Pin, null)),
                 .. clock ? new[] { new GraphConnectionSnapshot(number.Id, values[^1].Node.Id, "a", "value") } : []]
@@ -526,7 +529,7 @@ internal static partial class MaterialParameterFixtures
             if (side == "cpu") Require(Passed(side + "-model", RendererGraph(side + "-model", link)) is null, side + " model: a parameter without a link is zero");
             Require(Passed(side + "-sprite", ValuesGraph(side + "-sprite")) is null, side + " sprite has the values without parameters");
             Require(Of(RendererGraph(side + "-model", link, Link(link, "Age", 0))) == "ParticleTime", side + " model: a link to Age");
-            Require(Of(RendererGraph(side + "-model", link, Link(link, side == "cpu" ? "Custom" : GpuAttribute(Look), 0))) == "FlipbookCurrent", side + " model: a link to a custom value");
+            Require(Of(RendererGraph(side + "-model", link, Link(link, side == "cpu" ? ParticleAttributeFixtures.Pin(Custom) : GpuAttribute(Look), 0))) == "FlipbookCurrent", side + " model: a link to a custom value");
         }
         // No engine draws a Procedural Material on an Engine Model: refused here, not when a game loads the effect (#375).
         var pair = RendererGraph("cpu-model", color);
@@ -552,6 +555,11 @@ internal static partial class MaterialParameterFixtures
         {
             Refused(MaterialParameterList.Current, RendererGraph(renderer, link, Link(link, "Custom", 0)), "choose the attribute by its name");
             Refused(MaterialParameterList.Current, RendererGraph(renderer, link, Link(link, GpuAttribute(new("Gone", GpuType.Float)), 0)), "was removed");
+        }
+        foreach (var renderer in new[] { "cpu-model", "cpu-sprite" }) // #359: and a CPU renderer's
+        {
+            Refused(MaterialParameterList.Current, RendererGraph(renderer, link, Link(link, "Custom", 0)), "choose the attribute by its name");
+            Refused(MaterialParameterList.Current, RendererGraph(renderer, link, Link(link, ParticleAttributeFixtures.Pin("Gone"), 0)), "does not have");
         }
         // Without a link it reads the attribute of its own name, exactly as with a link to it; a name or a number of values that no
         // attribute has is refused, on a surface every one.

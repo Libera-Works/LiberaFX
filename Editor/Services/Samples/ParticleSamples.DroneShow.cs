@@ -149,8 +149,9 @@ public static partial class ParticleSamples
             update.Set("color", light, null);
         }
 
-        FireSystem(root, "Drones", 512, ParticleEmission.Create(Guid.NewGuid(), 0, Drones).ChildGraph!, spawn, update,
+        var drones = FireSystem(root, "Drones", 512, ParticleEmission.Create(Guid.NewGuid(), 0, Drones).ChildGraph!, spawn, update,
             FireMaterial(root, "Light material", GlintMaterial));
+        if (visitor) root.Change(drones, node => ParticleAttributeSchema.Synchronize(node, [new(BrokenFor, "Float")]));
         root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", sets.Graph);
         if (visitor) return WithVisitor(root);
         root.Comment("CpuDroneShow · endless particles that fly from Goal to Goal\n" +
@@ -206,7 +207,9 @@ public static partial class ParticleSamples
             new { position = new[] { Math.Round(p.X, 3), Math.Round(p.Y, 3), Math.Round(p.Z, 3) } }));
     }
 
-    // Custom 0 of a drone is the seconds since it broke; 0 = it works.
+    // The custom attribute of a drone: the seconds since it broke; 0 = it works.
+    private const string BrokenFor = "Broken for";
+
     private static void MakeWay(Builder root, FireStage update, Guid goal, Guid colour, Guid clock, double period)
     {
         var g = update.G;
@@ -225,7 +228,7 @@ public static partial class ParticleSamples
         }
 
         g.Block("Broken, and since when", "Starts with a hit, counts on, and is 0 again when the show starts over.\n当たると数え始め、ショーが最初に戻ると 0 になります。");
-        var since = g.Add("CpuParticleCustomRead", "Seconds since it broke", ("slot", "int", 0));
+        var since = g.Add(ParticleAttributeSchema.ReadKind, "Seconds since it broke", (ParticleAttributeSchema.Attribute, "string", BrokenFor));
         var hit = g.Add("Step", "Hit: nearer than 1.4 m", ("b", "float", 1 - 1.4 / 3));
         g.Wire(near, hit, "a", "value");
         var either = g.Add("Max", "Broken before, or now");
@@ -242,7 +245,7 @@ public static partial class ParticleSamples
         g.Wire(tick, next, "a", "value"); g.Wire(keep, next, "b");
         g.Block("Colour, or the blinks of a broken one", "White blinks that get dark after some seconds.\n白く点滅し、数秒で暗くなります。");
         g.Block("Fly, or fall", "A working drone: Spring and push. A broken one: gravity alone.\n動く粒は Spring と押す力、壊れた粒は重力だけで動きます。");
-        var write = g.Add("CpuParticleCustomWrite", "Remember it", ("slot", "int", 0));
+        var write = g.Add(ParticleAttributeSchema.SetKind, "Remember it", (ParticleAttributeSchema.Attribute, "string", BrokenFor));
         g.Wire(update.Out, write, "signal", "then"); g.Wire(next, write, "value");
 
         g.Block("Fly, or fall");

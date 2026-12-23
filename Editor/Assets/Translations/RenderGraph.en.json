@@ -25,7 +25,7 @@
   "RenderGraph.Facing.Camera": "Camera",
   "RenderGraph.Facing.Velocity": "Velocity",
   "RenderGraph.Facing.Axis": "Axis",
-  "RenderGraph.Help.ParticleCustom": "Reads one value of the particle for drawing. On a CPU particle it is a custom slot, by number. On a GPU particle it is a custom attribute, by name; Value has the type of the attribute.",
+  "RenderGraph.Help.ParticleCustom": "Reads a custom attribute of the particle for drawing. Choose it by name; Value has the type of the attribute (a Bool is 1 or 0).",
   "RenderGraph.Help.Context": "The renderer's draw transform from simulation space to world effect space.",
   "RenderGraph.Help.Output": "The values this renderer draws. Its pins come from the renderer's Render Graph contract; unconnected pins use the stated default.",
   "RenderGraph.Port.ViewMatrix": "View Matrix",

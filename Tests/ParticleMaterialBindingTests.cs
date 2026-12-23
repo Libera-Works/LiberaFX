@@ -39,21 +39,17 @@ internal static class ParticleMaterialBindingTests
         GraphNodeSnapshot Link(GraphNodeSnapshot draw, string channels) => draw with
         {
             Parameters = [new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null,
-                [new(read.Id, "Custom", 0, channels)]))]
+                [new(read.Id, ParticleAttributeFixtures.Pin("Look"), 0, channels)]))]
         };
         first = Link(first, "XZ"); second = Link(second, "WY");
-        var spawn = child.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleSpawn");
-        // All raw lanes may already be in use; links must not allocate another named buffer.
-        spawn = spawn with { ChildGraph = spawn.ChildGraph! with
-        {
-            Nodes = spawn.ChildGraph!.Nodes.Select(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleAttributesOutput"
-                ? n with { Parameters = [Param("customCount", "int", 16)] } : n).ToArray()
-        } };
         system = system with { ChildGraph = child with
         {
-            Nodes = child.Nodes.Select(n => n.Id == first.Id ? first : n.Id == spawn.Id ? spawn : n).Append(second).ToArray(),
+            Nodes = child.Nodes.Select(n => n.Id == first.Id ? first : n).Append(second).ToArray(),
             Connections = [.. child.Connections, new(boundary.Id, second.Id, "material", "value")]
         } };
+        // All raw lanes may already be in use; links must not allocate another named buffer.
+        (string, string)[] sixteen = [("Look", "FloatX4"), .. Enumerable.Range(1, 3).Select(i => ($"More {i}", "FloatX4"))];
+        system = ParticleAttributeFixtures.With(system, sixteen);
         var snapshot = new GraphSnapshot([material, system], [new(material.Id, system.Id, CpuParticleSchema.PortId(boundary.Id), "value")]);
         var package = SpawnableGroupPackage.Compile(snapshot);
         using var render = JsonDocument.Parse(package.RootRenderConfiguration);
@@ -86,20 +82,16 @@ internal static class ParticleMaterialBindingTests
         VerifyDynamicGpu(typed: true);
         VerifyUi(snapshot, system.Id, first.Id, read.Id);
         var highDraw = first with { Parameters = [new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null,
-            [new(read.Id, "Custom", 60, "WX")]))] };
-        var highSpawn = spawn with { ChildGraph = spawn.ChildGraph! with
-        {
-            Nodes = spawn.ChildGraph!.Nodes.Select(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleAttributesOutput"
-                ? n with { Parameters = [Param("customCount", "int", 64), Param("customNames", "string", "{\"custom63\":\"Dissolve\"}")] } : n).ToArray()
-        } };
+            [new(read.Id, ParticleAttributeFixtures.Pin("High"), 0, "WX")]))] };
         var highSystem = system with { ChildGraph = system.ChildGraph! with
         {
-            Nodes = system.ChildGraph!.Nodes.Select(n => n.Id == first.Id ? highDraw : n.Id == spawn.Id ? highSpawn : n).ToArray()
+            Nodes = system.ChildGraph!.Nodes.Select(n => n.Id == first.Id ? highDraw : n).ToArray()
         } };
+        highSystem = ParticleAttributeFixtures.With(highSystem, [("Look", "FloatX4"), .. Enumerable.Range(1, 14).Select(i => ($"More {i}", "FloatX4")), ("High", "FloatX4"), ("Dissolve", "Float")]);
         var highSnapshot = snapshot with { Nodes = [material, highSystem] };
         var context = ParticleMaterialBindingAuthoring.Resolve(highSnapshot, highDraw.Id)!;
-        Require(ParticleMaterialBindingAuthoring.CustomNames(context).Count == 64 && ParticleMaterialBindingAuthoring.CustomNames(context)[63] == "Dissolve",
-            "Renderer candidates must follow all authored output pins and their names, including slots above 16.");
+        Require(ParticleMaterialBindings.CpuSources(context.System?.Parameters) is { Length: 17 } all && all[^1] is { Label: "Dissolve", Slot: 64, Width: 1 },
+            "Renderer candidates are the particle's custom attributes, however many.");
         using var highRender = JsonDocument.Parse(SpawnableGroupPackage.Compile(highSnapshot).RootRenderConfiguration);
         var highDescriptor = highRender.RootElement.GetProperty("cpuParticles")[0];
         var highSlots = highDescriptor.GetProperty("materialCustomSlots");
@@ -148,10 +140,11 @@ internal static class ParticleMaterialBindingTests
             Require(ParticleMaterialBindingAuthoring.Resolve(linked, card.Id) is { Parameters.Length: 1, Topology: null } context && context.IsGpu == (engine == "gpu"),
                 "The inspector offers the links of a Ribbon card of particles.");
             if (engine == "cpu") // a high slot takes a free lane
-                Require(SpawnableGroupPackage.Compile(MaterialParameterFixtures.Linked(plain, recipe, slot: 60)) is { } high && JsonDocument.Parse(high.RootRenderConfiguration)
+                Require(SpawnableGroupPackage.Compile(ParticleAttributeFixtures.With(MaterialParameterFixtures.Linked(plain, recipe, "High"),
+                    [(MaterialParameterFixtures.Custom, "Float"), .. ParticleAttributeFixtures.Floats(59), ("High", "Float")])) is { } high && JsonDocument.Parse(high.RootRenderConfiguration)
                     .RootElement.GetProperty("cpuParticles").EnumerateArray().Single(item => item.TryGetProperty("ribbon", out _)).GetProperty("materialCustomSlots")[0].GetInt32() == 60,
-                    "A CPU ribbon packs a high Custom slot into a free lane.");
-            else Rejected(MaterialParameterFixtures.Linked(plain, recipe, slot: 3));
+                    "A CPU ribbon packs a high channel into a free lane.");
+            else Rejected(MaterialParameterFixtures.Linked(plain, recipe, "Custom3"));
             if (engine == "gpu") // a name that nothing has, and one a strip point does not carry yet
                 foreach (var attribute in new[] { "GpuCustom:" + Guid.NewGuid().ToString("N"), ParticleMaterialBindings.GpuAttribute(new("Look", LiberaFx.Converter.Gpu.GpuType.Float3)) })
                     Rejected(MaterialParameterFixtures.Linked(plain, recipe, attribute));
@@ -165,7 +158,7 @@ internal static class ParticleMaterialBindingTests
         {
             var graph = MaterialParameterFixtures.RendererGraph(engine + "-sprite", recipe, node => node with { Parameters = [.. node.Parameters ?? [],
                 new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null, [new(linked.Id,
-                    engine == "gpu" ? ParticleMaterialBindings.GpuAttribute(new("Custom0", LiberaFx.Converter.Gpu.GpuType.Float)) : "Custom", 0)]))] });
+                    engine == "gpu" ? ParticleMaterialBindings.GpuAttribute(new("Custom0", LiberaFx.Converter.Gpu.GpuType.Float)) : ParticleAttributeFixtures.Pin(MaterialParameterFixtures.Custom), 0)]))] });
             var package = SpawnableGroupPackage.Compile(graph);
             using var render = JsonDocument.Parse(package.RootRenderConfiguration);
             var text = render.RootElement.GetRawText() + (engine == "gpu" ? System.Text.Encoding.UTF8.GetString(package.RootGpuPrograms) : "");
@@ -465,13 +458,13 @@ internal static class ParticleMaterialBindingTests
             Require(ParticleMaterialBindings.Read(graph.GetNode(drawId).Parameters).Single().Components == previousComponents, "Undo must restore the prior source and swizzle.");
             var context = ParticleMaterialBindingAuthoring.Resolve(graph.CreateSnapshot(), drawId)!;
             Require(context.Parameters.Single().Id == parameterId, "The card must resolve the Material outside the CPU child graph.");
-            if (ParticleMaterialBindingAuthoring.CustomNames(context).ContainsKey(63))
+            if (ParticleMaterialBindings.CpuSources(context.System?.Parameters).Any(item => item.Label == "Dissolve"))
             {
                 source = panel.GetVisualDescendants().OfType<ComboBox>().First();
-                source.SelectedItem = source.Items.Cast<object>().Single(item => item.ToString() == "Dissolve · Custom 63");
+                source.SelectedItem = source.Items.Cast<object>().Single(item => item.ToString() == "Dissolve");
                 Dispatcher.UIThread.RunJobs();
                 var selected = ParticleMaterialBindings.Read(graph.GetNode(drawId).Parameters).Single();
-                Require(selected.Slot == 63 && selected.Components == "XX", "Selecting an authored name must save its actual slot, with scalar broadcast.");
+                Require(selected.Attribute == ParticleAttributeFixtures.Pin("Dissolve") && selected.Components == "XX", "Selecting an attribute must save its name, with scalar broadcast.");
             }
             if (Environment.GetEnvironmentVariable("LIBERAFX_PARTICLE_MATERIAL_UI_PROOF") is { } output)
             {

@@ -43,7 +43,7 @@
       "Name": "Dust material",
       "Kind": "ProceduralMaterial",
       "X": 0,
-      "Y": 6,
+      "Y": 0,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -469,7 +469,7 @@
       "Name": "Ribbon material",
       "Kind": "ProceduralMaterial",
       "X": 0,
-      "Y": 434,
+      "Y": 428,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -975,7 +975,7 @@
       "Name": "Dust",
       "Kind": "GpuParticle",
       "X": 349,
-      "Y": 0,
+      "Y": 2,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -5869,7 +5869,7 @@
       "Name": "Ribbon heads",
       "Kind": "CpuParticle",
       "X": 349,
-      "Y": 292,
+      "Y": 278,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -7356,7 +7356,7 @@
       "Name": "Attribute Graph",
       "Kind": "AttributeLayer",
       "X": 0,
-      "Y": 296,
+      "Y": 290,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -7455,7 +7455,7 @@
       "Name": "World Field",
       "Kind": "FieldLayer",
       "X": 0,
-      "Y": 606,
+      "Y": 599,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -7534,7 +7534,7 @@
       "Name": "Owner Matrix",
       "Kind": "OwnerMatrix",
       "X": 0,
-      "Y": 158,
+      "Y": 152,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": null,
@@ -7623,7 +7623,7 @@
               "Kind": "ProceduralMaterial",
               "Name": "Dust material",
               "X": 0,
-              "Y": 6,
+              "Y": 0,
               "PortType": "Material",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -8052,7 +8052,7 @@
               "Kind": "ProceduralMaterial",
               "Name": "Ribbon material",
               "X": 0,
-              "Y": 434,
+              "Y": 428,
               "PortType": "Material",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -8561,7 +8561,7 @@
               "Kind": "GpuParticle",
               "Name": "Dust",
               "X": 349,
-              "Y": 0,
+              "Y": 2,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -13458,7 +13458,7 @@
               "Kind": "CpuParticle",
               "Name": "Ribbon heads",
               "X": 349,
-              "Y": 292,
+              "Y": 278,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -14948,7 +14948,7 @@
               "Kind": "AttributeLayer",
               "Name": "Attribute Graph",
               "X": 0,
-              "Y": 296,
+              "Y": 290,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -15050,7 +15050,7 @@
               "Kind": "FieldLayer",
               "Name": "World Field",
               "X": 0,
-              "Y": 606,
+              "Y": 599,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -15132,7 +15132,7 @@
               "Kind": "OwnerMatrix",
               "Name": "Owner Matrix",
               "X": 0,
-              "Y": 158,
+              "Y": 152,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,

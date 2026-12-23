@@ -247,6 +247,17 @@ Update に **平面に衝突**、**球に衝突**、**箱に衝突** を置く�
 * 当たるのは画面に映っている物だけです。画面の外や、最初の深度が届く前は、何にも当たりません（Hit は 0）。
 * 深度はエンジンのワールドのもので、その中のすべてのエフェクトが同じ画像を読みます。GPU パーティクルは、Collide と Scene Depth の Field で、元の解像度の深度を読みます（[GPU パーティクル](gpu-particles.md)）。どちらも同じ跳ね返り方になります。
 
+<a id="custom-attributes"></a>
+## パーティクルに自分で決めた値を持たせる
+
+CPU Particle、またはそのステージの中の Particle Stage Input / Output を選び、Inspector の **＋ カスタム属性を追加** を押します。属性には名前と型（Float、Vector 2〜4、Color、Bool）があり、パーティクルごとに値を持ちます。
+
+* **書く**：**Particle Stage Output** の、その属性のピンにつなぎます（毎ステップ書きます）。Signal が来たときだけ書くには **パーティクルカスタム属性を設定** を使います。
+* **読む**：**Particle Stage Input** や **Read Particle By ID** のピンか、**パーティクルカスタム属性** で読みます。
+* **描画に使う**：[Render Graph](render-graph.md) の **Render Particle Custom** か、**パーティクルの値 → マテリアル** で使います。スプライトとモデルのカードでは、リンクのないマテリアルのパラメーターは、名前と値の数が同じ属性を読みます。
+
+何かが書くまで、属性は 0 です。数 1 つにつき、パーティクルごとに 4 バイトを使います。名前や型を変えると、使っているカードにも反映されます。Update の中だけで使う値には、**Variable**（変数）を使ってください。
+
 ## 目標へ向かわせる
 
 各パーティクルは **Target**・**Target Color**・**Home**（Particle Stage Output / Input の詳細ピン）を覚えられます。**Spring** でそこへ引き戻し、**Arrive** で決めた時間に目標へ到着させます。[Goal](particle-goals.md) を参照してください。

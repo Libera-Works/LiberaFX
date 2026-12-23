@@ -131,6 +131,12 @@ public partial class NodePropertiesView : UserControl
         ParticleTopologyHost.Content = topologyVisible
             ? new LiberaFx.Views.Graph.ParticleTopologyEditorView(pane!.Graph, node!.Id) : null;
         ParticleTopologyHost.IsVisible = topologyVisible;
+        // #359: the list of a CPU particle, on its card and on the stage cards that have a pin for each attribute.
+        var attributes = node is not null && pane!.Graph.Nodes.Contains(node) && pane.Graph.HasParticleAttributes(node);
+        if (!attributes) ParticleAttributesHost.Content = null;
+        else if (ParticleAttributesHost.Content is not LiberaFx.Views.Graph.ParticleAttributesView shown || !shown.Shows(pane!.Graph, node!.Id))
+            ParticleAttributesHost.Content = new LiberaFx.Views.Graph.ParticleAttributesView(pane!.Graph, node!.Id);
+        ParticleAttributesHost.IsVisible = attributes;
         var noise = node is not null && pane!.Graph.Nodes.Contains(node) && node.BaseDefinition.Kind.Value is NoiseCard.Kind or NoiseCard.CurlKind or TileCard.Kind;
         NoiseToolsHost.Content = noise ? LiberaFx.Views.Procedural.NoiseCardTools.ForNode(pane!.Graph, node!) : null;
         NoiseToolsHost.IsVisible = noise;

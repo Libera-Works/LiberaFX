@@ -67,14 +67,13 @@ public static class ConstraintTests
         {
             var output = Single(stage, "CpuParticleAttributesOutput");
             var value = Node("Float", ("value", "float", .5));
-            var wider = output with { Parameters = [.. output.Parameters ?? [], Parameter("customCount", "int", 3)] };
             return stage with
             {
-                Nodes = [.. stage.Nodes.Select(node => node.Id == output.Id ? wider : node), value],
-                Connections = [.. stage.Connections, new(value.Id, output.Id, "custom2", null)]
+                Nodes = [.. stage.Nodes, value],
+                Connections = [.. stage.Connections, new(value.Id, output.Id, ParticleAttributeFixtures.Pin("Value 2"), null)]
             };
         });
-        Require(CustomCount(withCustom) == 8, "The solver's channels follow the user's custom channels (3 + 5).");
+        Require(CustomCount(ParticleAttributeFixtures.With(withCustom, ParticleAttributeFixtures.Floats(3))) == 8, "The solver's channels follow the user's custom attributes (3 + 5).");
         Require(CustomCount(CpuParticleCompilationTests.Fixture()) == 0, "A particle without a solver reserves nothing.");
     }
 

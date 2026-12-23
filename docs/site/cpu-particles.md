@@ -242,6 +242,17 @@ With **Radius from Size** on, Collide Plane, Sphere, Box and Scene Depth take th
 * Only what is on screen collides; outside the view, or before the first depth arrives, nothing is hit (Hit 0).
 * The depth belongs to the engine world: every effect in it reads the same image. GPU particles read the full-resolution depth with Collide and the Scene Depth field ([GPU Particles](gpu-particles.md)); the two give the same response.
 
+<a id="custom-attributes"></a>
+## Give particles values of your own
+
+Select the CPU Particle, or a Particle Stage Input or Output in one of its stages, and press **+ Add Custom Attribute** in the Inspector. Each attribute has a name and a type: Float, Vector 2, 3 or 4, Color or Bool. Every particle keeps its own value.
+
+* **Write** it with its pin on **Particle Stage Output** (in every step), or with **Set Particle Custom Attribute** when a Signal comes.
+* **Read** it from its pin on **Particle Stage Input** or **Read Particle By ID**, or with **Particle Custom Attribute**.
+* **Draw** with it: **Render Particle Custom** in a [Render Graph](render-graph.md), or **Particle values → Material**. On a Sprite or Model card, a material parameter without a link takes the attribute with the same name and number of values.
+
+An attribute is 0 until something writes it, and takes 4 bytes per particle for each number. A new name or type goes to every card that uses it. For a value that only Update needs, use a **Variable** instead.
+
 ## Send particles to a goal
 
 Each particle can remember a **Target**, a **Target Color** and its **Home** (the advanced pins of Particle Stage Output and Input). **Spring** pulls it back toward one of them and **Arrive** makes it land on the target at a set time. See [Goals](particle-goals.md).

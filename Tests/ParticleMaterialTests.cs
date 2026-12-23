@@ -124,35 +124,33 @@ internal static class ParticleMaterialTests
         var graph = new GraphSnapshot([system, material], [new(material.Id, system.Id, CpuParticleSchema.PortId(boundary.Id), "value")]);
         File.WriteAllBytes(Path.Combine(directory, "TwoParticles.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
         var packedValue = Node("ComposeVector4");
-        var packedWriter = Node("CpuParticleSetMaterialVector4", Param("parameterName", "string", "Packed"),
-            Param("value", "vector4", new[] { 0d, 0d, 0d, 0d })) with { Id = write.Id };
+        var packedWriter = Node("CpuParticleSetAttribute", Param("attribute", "string", "Packed"), Param("type", "string", "FloatX4")) with { Id = write.Id };
         var packedSpawn = spawn with { ChildGraph = spawn.ChildGraph! with
         {
             Nodes = spawn.ChildGraph!.Nodes.Select(n => n.Id == write.Id ? packedWriter : n).Append(packedValue).ToArray(),
             Connections = spawn.ChildGraph.Connections.Where(e => e.TargetNodeId != write.Id || e.TargetPortId != "value")
                 .Concat([new(bias.Id, packedValue.Id, "b"), new(packedValue.Id, write.Id, "value", "value")]).ToArray()
         } };
-        var linked = system with { ChildGraph = system.ChildGraph! with
+        var linked = ParticleAttributeFixtures.With(system with { ChildGraph = system.ChildGraph! with
         {
             Nodes = system.ChildGraph!.Nodes.Select(n => n.Id == spawn.Id ? packedSpawn : CpuParticleSchema.IsRenderer(n.Kind)
                 ? n with { Parameters = [new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null,
-                    [new(recipe.Operations[0].Id, "Custom", 0, "Z")]))] } : n).ToArray()
-        } };
+                    [new(recipe.Operations[0].Id, ParticleAttributeFixtures.Pin("Packed"), 0, "Z")]))] } : n).ToArray()
+        } }, ("Packed", "FloatX4"));
         File.WriteAllBytes(Path.Combine(directory, "RendererLinked.lfxp"), SpawnableGroupPackageBinary.Serialize(
             SpawnableGroupPackage.Compile(graph with { Nodes = [linked, material] })));
-        var highOutput = output with { Parameters = [Param("customCount", "int", 64), Param("customNames", "string", "{\"custom63\":\"Dissolve\"}")] };
         var highSpawn = spawn with { ChildGraph = spawn.ChildGraph! with
         {
-            Nodes = spawn.ChildGraph!.Nodes.Where(n => n.Id != write.Id).Select(n => n.Id == output.Id ? highOutput : n).ToArray(),
+            Nodes = spawn.ChildGraph!.Nodes.Where(n => n.Id != write.Id).ToArray(),
             Connections = spawn.ChildGraph.Connections.Where(e => e.TargetNodeId != write.Id && e.SourceNodeId != write.Id)
-                .Append(new(bias.Id, output.Id, "custom63")).ToArray()
+                .Append(new(bias.Id, output.Id, ParticleAttributeFixtures.Pin("Dissolve"))).ToArray()
         } };
-        var highSystem = system with { ChildGraph = system.ChildGraph! with
+        var highSystem = ParticleAttributeFixtures.With(system with { ChildGraph = system.ChildGraph! with
         {
             Nodes = system.ChildGraph!.Nodes.Select(n => n.Id == spawn.Id ? highSpawn : CpuParticleSchema.IsRenderer(n.Kind)
                 ? n with { Parameters = [new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null,
-                    [new(recipe.Operations[0].Id, "Custom", 63, "X")]))] } : n).ToArray()
-        } };
+                    [new(recipe.Operations[0].Id, ParticleAttributeFixtures.Pin("Dissolve"), 0, "X")]))] } : n).ToArray()
+        } }, [.. ParticleAttributeFixtures.Floats(63), ("Dissolve", "Float")]);
         File.WriteAllBytes(Path.Combine(directory, "HighCustomSlot.lfxp"), SpawnableGroupPackageBinary.Serialize(
             SpawnableGroupPackage.Compile(graph with { Nodes = [highSystem, material] })));
         var manyRecipe = ManyParameterRecipe();
@@ -161,7 +159,7 @@ internal static class ParticleMaterialTests
         {
             Nodes = highSystem.ChildGraph!.Nodes.Select(n => CpuParticleSchema.IsRenderer(n.Kind)
                 ? n with { Parameters = [new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null,
-                    manyRecipe.Operations.Where(op => op.Kind == 38).Select((op, i) => new ParticleMaterialBinding(op.Id, "Custom", i == 19 ? 63 : i, "X")).ToArray()))] } : n).ToArray()
+                    manyRecipe.Operations.Where(op => op.Kind == 38).Select((op, i) => new ParticleMaterialBinding(op.Id, ParticleAttributeFixtures.Pin(i == 19 ? "Dissolve" : $"Value {i}"), 0, "X")).ToArray()))] } : n).ToArray()
         } };
         File.WriteAllBytes(Path.Combine(directory, "DynamicCustom.lfxp"), SpawnableGroupPackageBinary.Serialize(
             SpawnableGroupPackage.Compile(graph with { Nodes = [manySystem, manyMaterial] })));

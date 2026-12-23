@@ -52,7 +52,7 @@ public static partial class CpuParticleCompilation
             foreach (var use in update.Nodes.Where(node => VariableSchema.IsUse(node.Kind) && VariableSchema.NameOf(node.Parameters, node.Kind) == name))
             {
                 var b = new CameraLoweringBuilder("Variable", use, nodes, edges);
-                if (VariableSchema.IsSet(use.Kind)) WriteVariable(b, use, type, slot, edges);
+                if (VariableSchema.IsSet(use.Kind)) ParticleChannels.Write(b, use, type, slot, edges);
                 else if (edges.Any(edge => edge.SourceNodeId == use.Id))
                     CameraLoweringBuilder.Redirect(use, new Dictionary<string, Source> { [VariableSchema.Value] = ReadVariable(b, type, slot, initial) }, edges);
             }
@@ -67,38 +67,7 @@ public static partial class CpuParticleCompilation
         var lanes = initial.Select((number, lane) => slot is { } first
             ? new Source(b.Node("CpuParticleCustomRead", $"read{lane}", ("slot", "int", first + lane)), "value")
             : b.Float($"initial{lane}", number)).ToArray();
-        if (type == "Float") return lanes[0];
-        if (type == "Bool") return b.Op("LogicRuntimeBool", "bool", ("a", lanes[0]));
-        var vector = b.Op("ComposeVector4", "vector", lanes.Select((lane, index) => ("rgba"[index].ToString(), lane)).ToArray());
-        return type == "FloatX4" ? vector : b.Op(type == "Color" ? "Vector4ToColor" : "Vector4ToVector" + lanes.Length, "value", ("a", vector));
-    }
-
-    // A chain of channel writes on the signal; without a place the signal passes by.
-    private static void WriteVariable(CameraLoweringBuilder b, GraphNodeSnapshot set, string type, int? slot, List<GraphConnectionSnapshot> edges)
-    {
-        var signals = edges.Where(edge => edge.TargetNodeId == set.Id && edge.TargetPortId == "signal").ToArray();
-        var wire = edges.SingleOrDefault(edge => edge.TargetNodeId == set.Id && edge.TargetPortId == VariableSchema.Value);
-        var next = edges.SingleOrDefault(edge => edge.SourceNodeId == set.Id);
-        edges.RemoveAll(edge => edge.TargetNodeId == set.Id || edge.SourceNodeId == set.Id);
-        if (slot is not { } first || signals.Length == 0)
-        {
-            if (next is not null) edges.AddRange(signals.Select(signal => signal with { TargetNodeId = next.TargetNodeId, TargetPortId = next.TargetPortId }));
-            return;
-        }
-        var numbers = VariableSchema.Numbers(set, VariableSchema.Value);
-        var writes = numbers.Select((number, lane) => b.Node("CpuParticleCustomWrite", $"write{lane}", ("slot", "int", first + lane), ("value", "float", number))).ToArray();
-        if (wire is not null)
-        {
-            var value = new Source(wire.SourceNodeId, wire.SourcePortId);
-            if (type == "Color") value = b.Op("ColorToVector4", "vector", ("a", value));
-            if (type == "Bool") value = b.Op("BoolToFloat", "number", ("a", value));
-            var split = writes.Length == 1 ? Guid.Empty : b.Node("BreakVector" + writes.Length, "split");
-            if (writes.Length > 1) b.Wire(value, split, "a");
-            for (var lane = 0; lane < writes.Length; ++lane) b.Wire(writes.Length == 1 ? value : new(split, "xyzw"[lane].ToString()), writes[lane], "value");
-        }
-        edges.AddRange(signals.Select(signal => signal with { TargetNodeId = writes[0], TargetPortId = "signal" }));
-        for (var lane = 1; lane < writes.Length; ++lane) edges.Add(new(writes[lane - 1], writes[lane], "signal", "then"));
-        if (next is not null) edges.Add(next with { SourceNodeId = writes[^1], SourcePortId = "then" });
+        return ParticleChannels.Join(b, "", type, lanes);
     }
 
     /// <summary>The initial values are written first at birth, before what the author wired to Spawn's Stage Event.</summary>

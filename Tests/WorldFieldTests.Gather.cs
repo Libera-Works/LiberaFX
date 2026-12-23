@@ -38,7 +38,7 @@ internal static partial class WorldFieldTests
             "at most 64 along an axis");
         Expect(() => WorldFieldTable.Extract(Fields([Kind(WorldFieldTable.GatherKind, "C", ("system", "Leaf"), ("channel", 2d))])), "name the custom attribute");
         Expect(() => WorldFieldTable.Extract(Reader("Leaf", Fields([Kind(WorldFieldTable.GatherKind, "C", ("system", "Leaf"), ("channel", 2d),
-            ("attribute", "Heat"))]), "C", ("force", "x"), ("force", "y"), ("influence", null), ("count", null))), "give its custom slot number");
+            ("attribute", "Heat"))]), "C", ("force", "x"), ("force", "y"), ("influence", null), ("count", null))), "custom attribute");
 
         // The reader's own particles at x = 1 and 2 (read as of the frame start): density pushes each away from the other.
         var (one, two) = Leaves(effect, 3);

@@ -83,25 +83,19 @@ public static partial class CpuParticleCompilationTests
         };
         var child = system.ChildGraph!;
         var spawn = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpawn");
-        var spawnOut = spawn.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput") with
-        {
-            Parameters = [Parameter("customCount", "int", 81)]
-        };
+        var spawnOut = spawn.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
         var value = Node("Float", Parameter("value", "float", 42.5));
         spawn = spawn with
         {
             ChildGraph = spawn.ChildGraph with
             {
                 Nodes = [.. spawn.ChildGraph.Nodes.Where(n => n.Id != spawnOut.Id), spawnOut, value],
-                Connections = [.. spawn.ChildGraph.Connections, new(value.Id, spawnOut.Id, "custom80")]
+                Connections = [.. spawn.ChildGraph.Connections, new(value.Id, spawnOut.Id, ParticleAttributeFixtures.Pin("Value 80"))]
             }
         };
 
         var update = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleUpdate");
-        var updateIn = update.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesInput") with
-        {
-            Parameters = [Parameter("customCount", "int", 81)]
-        };
+        var updateIn = update.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesInput");
         var updateOut = update.ChildGraph.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
         var toVec3 = Node("ScalarToVector3");
         update = update with
@@ -111,7 +105,7 @@ public static partial class CpuParticleCompilationTests
                 Nodes = [.. update.ChildGraph.Nodes.Where(n => n.Id != updateIn.Id), updateIn, toVec3],
                 Connections = [.. update.ChildGraph.Connections
                         .Where(edge => !(edge.TargetNodeId == updateOut.Id && edge.TargetPortId == "position")),
-                    new(updateIn.Id, toVec3.Id, "a", "custom80"),
+                    new(updateIn.Id, toVec3.Id, "a", ParticleAttributeFixtures.Pin("Value 80")),
                     new(toVec3.Id, updateOut.Id, "position")]
             }
         };
@@ -127,7 +121,7 @@ public static partial class CpuParticleCompilationTests
                     n).ToArray()
             }
         };
-        var graph = new GraphSnapshot([system], []);
+        var graph = new GraphSnapshot([ParticleAttributeFixtures.With(system, ParticleAttributeFixtures.Floats(81))], []);
         GraphValidator.ValidateDocument(graph);
         var package = SpawnableGroupPackage.Compile(graph);
         Require(BinaryPrimitives.ReadUInt32LittleEndian(package.CpuPrograms.AsSpan(76, 4)) == 81,
@@ -146,7 +140,7 @@ public static partial class CpuParticleCompilationTests
         var updateOut = update.ChildGraph.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
         var one = Node("Float", Parameter("value", "float", 1d));
         var sub = Node("Subtract");
-        var readById = Node("CpuParticleReadById") with { Parameters = [Parameter("customCount", "int", 1)] };
+        var readById = Node("CpuParticleReadById");
         update = update with
         {
             ChildGraph = update.ChildGraph with
