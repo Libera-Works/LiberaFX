@@ -15,7 +15,7 @@ title: エンジンごとの違い
 | [生まれたインスタンス 1 つのプロパティ](game-io.md#talk-to-one-spawned-instance) | ✓ | ✓ | ? |
 | Metaball Renderer の組み込みの面：ライティングと影 | △ | △ | ✓ |
 | [GPU パーティクルの Constraint](gpu-particles.md#gpu-constraints) | ✓ | △ | △ |
-| プロジェクトの[シェーダー関数を使うノード](gpu-particles.md#own-shader-nodes) | ✗\* | ✓ | ✓ |
+| プロジェクトの[シェーダー関数を使うノード](node-packs.md#own-shader-nodes) | ✗\* | ✓ | ✓ |
 | GPU パーティクル システムから作る [Particle Field](fields.md#field-kinds-combine-formulas-lines-moving-air-and-particles)（GPU で集めて読み戻す） | ? | ? | ? |
 | [GPU パーティクルの持ち主の不連続](game-io.md)の入力 | ? | ? | ? |
 | [エフェクトの統計](limits-and-costs.md#read-the-numbers-in-an-engine)：GPU スロット、インスタンス、頂点、流体の取りこぼし | △\* | △\* | ? |

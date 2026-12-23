@@ -1,0 +1,173 @@
+---
+title: 自分のノードを作る
+---
+
+[ホーム](index.md) · [GPU パーティクル](gpu-particles.md) · [CPU パーティクル](cpu-particles.md) · [シェーダー言語](shader-language.md) · [一括変換](batch-conversion.md)
+
+# 自分のノードを作る
+
+> **対象：** テクニカルアーティスト、プログラマー — LIBERA FX にないノードを足して、プロジェクトのみんなで使います。
+
+**ノードパック** は、プロジェクト独自のノードを入れたフォルダーです。ノードの書き方は、必要なことに合わせて選びます。
+
+| 書き方 | 使えるところ | 必要なもの |
+|---|---|---|
+| [数式](#own-gpu-nodes) | すべてのエンジンの GPU パーティクル。[CPU パーティクル](#own-nodes-cpu)でも使える | テキストファイル |
+| [C# のコード](#own-code-nodes) | すべてのエンジンの GPU パーティクル | 自分でビルドし、実行を許可した DLL |
+| [シェーダー関数](#own-shader-nodes) | Godot と Unity の GPU パーティクル | プロジェクトのシェーダー（変えるたびに書き出し直す） |
+
+まず数式で試してください。
+
+<details class="page-toc" markdown="1">
+<summary>このページの内容</summary>
+
+* TOC
+{:toc}
+
+</details>
+
+## サンプルを試す {#sample}
+
+サンプルのプロジェクト `NodePack.Studio` には、ノードが 3 つ入ったパックがあります。**Pulse**（数式。CPU パーティクルでも使える）、**Glow**（Pulse を使う数式）、**Wobble**（シェーダー関数）です。
+
+1. フォルダー `Samples/NodePack.Studio` を、自分の場所にコピーします。ダウンロードしたものでは `Editor` フォルダーの中にあります。macOS ではアプリの中の `Contents/MacOS` にあります。リポジトリでは一番上の階層にあります。
+2. **設定 > プロジェクト > プロジェクトとフォルダー** でプロファイルを作ります。**プロジェクト専用ノード定義のディレクトリ** にコピーの `nodes` フォルダーを、**プロジェクト設定ファイル** にコピーの `project.lfxsettings` を指定します。
+3. `effects/Pulse.lfxproj` を開き、[接続したエンジン](production-workflow.md)でプレビューします。上の列が GPU Particle、下の列が CPU Particle です。どちらも大きさに **Pulse** を使っているので、同じ見た目になります。
+4. `nodes/fx/liberafx-node-pack.json` の **Pulse** の数式を変えて保存すると、両方の列が変わります。
+
+`effects/Wobble.lfxproj` は、高さに **Wobble**、明るさに **Glow** を使います。[シェーダー関数を使うノード](#own-shader-nodes)の手順のあと、Godot と Unity で再生できます。
+
+コマンドラインでは、コピーしたフォルダーで次のように実行します。
+
+```
+LiberaFxConverter batch effects out --nodes nodes --project project.lfxsettings
+```
+
+エンジンごとのパッケージ（たとえば `out/Pulse.godot.lfxp`）ができます。
+
+## 数式で作るノード {#own-gpu-nodes}
+
+
+組み込みのノードを組み合わせた短い数式で、ノードを作れます。プロジェクトのノードフォルダーの中にサブフォルダーを作り、`liberafx-node-pack.json` という名前のファイルを置きます。
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "studio.nodes.fx",
+  "version": "1.0.0",
+  "operators": [
+    { "id": "Pulse", "displayName": "Pulse", "typePolicy": "FloatUnary",
+      "inputs": [{ "id": "time", "type": "Float" }],
+      "graph": "0.5 + 0.5 * sin(time)" }
+  ]
+}
+```
+
+パックの id の最初の部分は、プロジェクトの owner（ここでは `studio`）です。**設定 > プロジェクト > ノードパック** で一度だけ決めます。
+
+これで、カーネルのノード検索に出ます。**設定 > プロジェクト > ノードパック** には、フォルダーにあるパックがチェックボックス付きで並びます。チェックが付いているあいだ、そのパックが使われます。チェックを外すと、パックのノードは一覧に出なくなります。すでに使っているエフェクトでは、ノードは消えずに印が付き、もう一度チェックを付けるまで変換できません。間違いのあるパックには、その理由が出ます。この選択は[プロジェクト設定ファイル](editor-reference.md)に入るので、チームとコマンドラインも同じ選択に従います。
+
+```json
+"owner": "studio",
+"nodePacksOff": ["studio.nodes.sky"]
+```
+
+数式の `time` はこのノード自身の入力で、エフェクトの時計ではありません。**Time** でも **Age** でも、好きな値をつなぎます。数式に使えるのは、自分の入力、数値、`+ - * /`、入力だけで結果が決まるカーネルの関数、同じパックの別のノードです。入力は 5 つまでです。数式に間違いがあると、その行と場所に印を付けて知らせます。
+
+パックのノードを変えると、それを使うすべてのエフェクトが、次の変換から変わります。開いているプレビューはすぐに変わります。一部のエフェクトだけを変えたいときは、入力を足すか、別のノードを作ります。
+
+このノードがあるカーネルには、テキスト表示がありません。コマンドラインでは `--nodes` と `--project` を付けます（[一括変換](batch-conversion.md)）。
+
+## C# のコードで作るノード {#own-code-nodes}
+
+くり返しや、パーティクルの属性、条件による組み立てなど、数式では書けないノードは、C# の DLL が組み込みのノードから組み立てられます。DLL が動くのはエフェクトの変換のときだけで、ゲームの中では動きません。そのため、どのエンジンでも使えます。
+
+1. .NET 10 のクラスライブラリを作り、`LiberaFx.Nodes.Abstractions.dll` を参照します。このファイルは、エディターやコンバーターと同じフォルダーにあります。使えるのは .NET とこのファイルだけです。
+2. どのコードがどのノードを作るかを、公開クラス 1 つに書きます：
+
+```csharp
+using LiberaFx.Nodes;
+
+public sealed class StudioNodes : IGpuNodePack
+{
+    public void Register(IGpuPackRegistry registry) => registry.Lower(new Ripple(), "Ripple");
+
+    private sealed class Ripple : IGpuLoweringHandler
+    {
+        public void Lower(IGpuKernelBuilder kernel, IReadOnlyList<GpuNodeView> nodes)
+        {
+            foreach (var node in nodes)
+            {
+                var sum = kernel.Constant(0);
+                for (var wave = 1; wave <= 4; wave++)
+                {
+                    var scaled = kernel.Add("libera.nodes.gpu/Mul", node.Inputs[0], kernel.Constant(wave));
+                    sum = kernel.Add("libera.nodes.gpu/Add", sum, kernel.Add("libera.nodes.gpu/Sin", scaled));
+                }
+                kernel.Replace(node, sum);
+            }
+        }
+    }
+}
+```
+
+3. DLL をパックのフォルダーにコピーします。パックのファイルに DLL の名前を書き、`"graph"` の代わりに `"handler": true` と書きます：
+
+```json
+"assembly": "StudioNodes.dll",
+"operators": [
+  { "id": "Ripple", "typePolicy": "FloatUnary",
+    "inputs": [{ "id": "x", "type": "Float" }], "handler": true }
+]
+```
+
+**DLL は、あなたの権限で動くプログラムです。** LIBERA FX が勝手に動かすことはありません。**設定 > プロジェクト > ノードパック** で **… をこのコンピューターで実行することを許可する** にチェックを付け、ファイルが表示される確認に答えてください。それまで、DLL が必要なノードは一覧に出ず、変換もできません。同じパックの数式のノードは使えます。
+
+- 許可は、このコンピューターのあなたのものです。プロジェクトには保存されないので、ほかの人のプロジェクトと一緒に許可が届くことはありません。
+- 許可は、今のファイルの内容に対するものです。ファイルが変わると、自分でビルドし直したときも、もう一度確認します。前に許可した版の許可は残るので、2 つのプロジェクトで別々の版のパックを使えます。チェックを外すと、表示されている版の許可だけを取り消します。前の DLL がすでに動いていたときは、エディターを再起動すると新しい DLL が使えます。
+- コマンドラインでは、パックと DLL の SHA-256 を指定します：`--trust-pack studio.nodes.fx=<sha256>`。指定がなければ DLL は動きません。DLL が必要なエフェクトのメッセージに、指定する文字列がそのまま出ます。エディターでの許可は、コマンドラインでは使われません。
+
+DLL で作るノードは数式の中では使えません。持てるのは入力だけで、独自の設定項目は持てません。
+
+## 同じノードを CPU パーティクルで使う {#own-nodes-cpu}
+
+パックのノードは、CPU での計算のしかたを書くまでは GPU のカーネル専用です。CPU パーティクル、Effect Graph、CPU の Render Graph に GPU 専用のノードを置くと、何を足せばよいかを書いたエラーになります。
+
+1. 演算にノードを用意します。ノードフォルダーに[ノード定義ファイル](editor-reference.md)を置きます（ポートは `Float`、`FloatX2`、`FloatX3`、`FloatX4`）。たとえば `Studio.Pulse` なら、パックに `"renderNodes": ["Studio.Pulse"]` と書きます。
+2. CPU での計算のしかたを `"cpu"` に書きます。
+    * `"cpu": "graph"`：同じ数式を CPU で計算します。値は GPU と同じです。ビルドはいりません。
+    * C# のコードで作るノードとシェーダー関数のノードでは、C++ 版を[カスタムノード](engine-integration.md)として書き、定義ファイルに `"runtime"` を付けて、その `typeId` をここに書きます：`"cpu": "5d1c2a40-…"`。C++ のノードは、ほかのカスタムノードと同じようにゲームが登録します。2 つの版の結果をそろえるのは、書く人の役目です。
+    * `"cpu"` を書かなければ、GPU 専用のままです。
+
+```json
+{ "id": "Pulse", "typePolicy": "FloatUnary",
+  "inputs": [{ "id": "time", "type": "Float" }],
+  "graph": "0.5 + 0.5 * sin(time)",
+  "renderNodes": ["Studio.Pulse"], "cpu": "graph" }
+```
+
+`"cpu": "graph"` の数式では、`random`、整数（`Int`、`UInt`）の計算、入力から来るノイズのシードは使えません。メッセージがその場所を示します。エディター自身のプレビューでは C++ 版は動きません。そのエフェクトはエンジンでプレビューしてください。
+
+## シェーダー関数を使うノード（Godot と Unity） {#own-shader-nodes}
+
+数式では足りないとき、自分でシェーダーに書いた関数をノードから呼べます。Godot と Unity の、Spawn と Update のカーネルで使えます。[エンジンの違い](engine-differences.md)を見てください。数式で書けるものは数式で書いてください。どのエンジンでも動き、この手順もいりません。
+
+1. パックのファイルで、`"graph"` の代わりに `"lsl": "StudioWobble"` と書きます。`typePolicy` は `FloatUnary` か `FloatBroadcast`、入力は `Float` を 1〜4 個です。
+2. パックの `shaders` フォルダーの `.lsl` ファイルに関数を書きます：`float StudioWobble(float time, float speed) { ... }`。名前は、プロジェクトの owner から始めます（`studio` なら `Studio`）。関数は数値を受け取って数値を返すだけで、パーティクルやテクスチャは読めません。
+3. プロジェクトのシェーダーを書き出します：`LiberaFxConverter shaders --project project.lfxsettings --nodes <フォルダー> --engine godot --outdir <Godot プロジェクトの中のフォルダー>`。Unity では `--engine unity --outdir <フォルダー>` とし、Unity プロジェクトの `Assets` の下の、`Resources` という名前のフォルダーを指定します。
+4. Godot では、プロジェクト設定 `libera_fx/shaders/project_interpreter` に、できた `libera-interpreter.json` を指定します。Unity は、できた 2 つのファイル（`LiberaProjectGpuParticle.compute` と `LiberaProjectInterpreter.json`）を名前で見つけます。書き出したゲームにも、これらのファイルが入ります。
+
+**Unity では、関数を変えるたびに、このシェーダーのコンパイルに数分かかります**（手元の PC で 3〜5 分）。待つのは、変えたあと最初に GPU のエフェクトを再生するときです。変わっていないファイルは書き直さないので、そのときはコンパイルも起きません。**Godot では、最初の GPU エフェクトを再生するときの約 5 秒です。** 自分の関数がないときと同じです。カーブなどをいろいろ試すあいだは、数式のほうが早く済みます。数式を変えても、シェーダーのコンパイルは起きません。
+
+関数がコンパイルできないときは、パックのファイル名と行の付いたエラーが 1 つ出ます。そのパックの関数を使うエフェクトは再生されず、ほかのエフェクトは再生されます。LIBERA FX のプラグインを更新したあとは、手順 3 をやり直すように求めるエラーが出ることがあります。
+
+関数はエフェクトではなく、ゲームのシェーダーに入っています。パックを変えたあとにすることは、次のとおりです。
+
+| パックで変えたもの | 今あるエフェクト | すること |
+|---|---|---|
+| 関数の中身 | 新しい中身で再生される | シェーダーを書き出し直す（手順 3） |
+| パックの別のノード | 今までどおり再生される | シェーダーを書き出し直す |
+| ノードの入力（追加、削除、名前、順番）や `typePolicy` | 再生されず、メッセージにノードの名前が出る | シェーダーを書き出し直し、そのノードを使うエフェクトも書き出し直す |
+| ノードの削除や名前の変更 | 再生されず、メッセージにノードの名前が出る | そのノードを使うエフェクトを直す |
+
+書き出したあとに中身が変わった関数でエフェクトが再生されると、エンジンのログに、パックごとに 1 行、両方のバージョンが出ます。警告ではありません。エフェクトの統計（Godot は `get_statistics()` の `node_packs`、Unity は `Statistics` の `NodePacks`）には、使っているパックが並び、変わったものに印が付きます。この行を消したいときは、エフェクトを書き出し直します。パックを変えたら `version` も上げてください。LIBERA FX はバージョンを比べませんが、メッセージに出ます。

@@ -117,7 +117,7 @@ Settings lists its categories on the left and shows the selected one on the righ
 | Settings → Project → Render Targets | **Edit → Settings** | Edit the active team project's [render target slots](render-targets.md#render-target-slots-project-settings) (at most 8): name, R/G/B/A labels and signed range, blend, clear value, depth test and consumer. **Restore defaults** brings back the Distortion slot; **Save slots** applies the list. The slots are saved in the project's Project settings file (Settings → Project → Projects and Folders), so everyone who points at the same file shares them. |
 | Settings → Project → Material Parameters | **Edit → Settings** | The named values that your own engine materials can read for each particle: LIBERA FX's and the project's. Add one here; see [Material Parameters](material-parameters.md). |
 | Settings → Project → Global Game I/O | **Edit → Settings** | The inputs and outputs that all effects of the project share: name, kind, type, initial value and note, with the number of effects that use each. A field is saved when you leave it. Below the list, a folder for each plugin where the editor keeps the names as code. See [Global Game I/O](game-io.md#global-game-io). |
-| Settings → Project → Node Packs | **Edit → Settings** | The project's `owner` name and its [GPU node packs](gpu-particles.md#own-gpu-nodes), with a checkbox for each pack. |
+| Settings → Project → Node Packs | **Edit → Settings** | The project's `owner` name and its [GPU node packs](node-packs.md#own-gpu-nodes), with a checkbox for each pack. |
 | Settings → Project → Quality and LOD | **Edit → Settings** | The active team project's five [quality tier](quality-lod.md#project-presets) slots (name, used, default tier) and its LOD presets (name, distances in metres). **Save** writes them to the project's Project settings file; effects pick up a changed preset the next time they compile. |
 | Settings → Plugins → Inspectors / Extensions | **Edit → Settings** | Manage extensions, inspector providers, default inspectors, and plugin commands. Review the trust prompt before enabling third-party code. |
 | Window layouts | **Window → Window layouts** | Save, select, or manage docking presets, or restore the default layout from the layout menu. Layout changes do not edit the effect graph. |
@@ -650,7 +650,7 @@ rewrite nodes or Group revisions already saved in an open graph.
 project with the attributes of each, and adds new ones. The list is in the Project
 settings file.
 
-**Node Packs** lists the [GPU node packs](gpu-particles.md#own-gpu-nodes) in the
+**Node Packs** lists the [GPU node packs](node-packs.md#own-gpu-nodes) in the
 project's node definitions directory. The nodes of a pack are offered, and effects
 that use them convert, while its checkbox is ticked.
 

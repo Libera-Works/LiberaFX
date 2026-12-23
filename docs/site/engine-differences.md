@@ -17,7 +17,7 @@ project uses. What depends on the renderer is in
 | [Properties of one spawned instance](game-io.md#talk-to-one-spawned-instance) | ✓ | ✓ | ? |
 | Metaball Renderer built-in surface: lighting and shadows | △ | △ | ✓ |
 | [GPU particle Constraints](gpu-particles.md#gpu-constraints) | ✓ | △ | △ |
-| [A node with a shader function](gpu-particles.md#own-shader-nodes) of the project | ✗\* | ✓ | ✓ |
+| [A node with a shader function](node-packs.md#own-shader-nodes) of the project | ✗\* | ✓ | ✓ |
 | [Particle Field](fields.md#field-kinds-combine-formulas-lines-moving-air-and-particles) from a GPU particle system (GPU gather and readback) | ? | ? | ? |
 | [GPU particle Owner Discontinuity](game-io.md) inputs | ? | ? | ? |
 | [Effect statistics](limits-and-costs.md#read-the-numbers-in-an-engine): GPU slots, instances, vertices, fluid drops | △\* | △\* | ? |

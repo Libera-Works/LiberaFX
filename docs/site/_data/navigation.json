@@ -88,6 +88,11 @@
           "ja": "GPU パーティクル"
         },
         {
+          "path": "node-packs.html",
+          "en": "Your own nodes",
+          "ja": "自分のノードを作る"
+        },
+        {
           "path": "point-sets.html",
           "en": "Point Sets",
           "ja": "Point Set"

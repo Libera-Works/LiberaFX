@@ -1,0 +1,173 @@
+---
+title: Your Own Nodes
+---
+
+[Home](index.md) · [GPU particles](gpu-particles.md) · [CPU particles](cpu-particles.md) · [Shader language](shader-language.md) · [Batch conversion](batch-conversion.md)
+
+# Your Own Nodes
+
+> **Audience:** Technical Artists and Programmers — add nodes that LIBERA FX does not have, and share them with the project.
+
+A **node pack** is a folder in your project with nodes of its own. Choose how to write a node by what it needs:
+
+| Write it as | Works in | Needs |
+|---|---|---|
+| [A formula](#own-gpu-nodes) | every engine, on GPU particles, and [on CPU particles](#own-nodes-cpu) | a text file |
+| [C# code](#own-code-nodes) | every engine, on GPU particles | a DLL that you build and allow |
+| [A shader function](#own-shader-nodes) | Godot and Unity, on GPU particles | the project's shaders, written again after a change |
+
+Start with a formula.
+
+<details class="page-toc" markdown="1">
+<summary>On this page</summary>
+
+* TOC
+{:toc}
+
+</details>
+
+## Try the sample {#sample}
+
+The sample project `NodePack.Studio` has one pack with three nodes: **Pulse** (a formula, also on CPU particles), **Glow** (a formula that uses Pulse) and **Wobble** (a shader function).
+
+1. Copy the folder `Samples/NodePack.Studio` to a place of your own. It is in the `Editor` folder of the download; on macOS it is inside the app, under `Contents/MacOS`. In the repository it is at the top.
+2. In **Settings > Project > Projects and Folders**, make a profile. Set **Project node definitions directory** to the copy's `nodes` folder and **Project settings file** to its `project.lfxsettings`.
+3. Open `effects/Pulse.lfxproj` and preview it in a [connected engine](production-workflow.md). The upper row is a GPU Particle, the lower one a CPU Particle. Both use **Pulse** for the size, so they look the same.
+4. Change the formula of **Pulse** in `nodes/fx/liberafx-node-pack.json` and save: both rows change.
+
+`effects/Wobble.lfxproj` uses **Wobble** for the height and **Glow** for the brightness. It plays in Godot and Unity, after the steps under [A node with a shader function](#own-shader-nodes).
+
+On the command line, from the copy's folder:
+
+```
+LiberaFxConverter batch effects out --nodes nodes --project project.lfxsettings
+```
+
+It writes a package for each engine, for example `out/Pulse.godot.lfxp`.
+
+## A node as a formula {#own-gpu-nodes}
+
+
+A formula makes a node from the built-in ones. Put a file named `liberafx-node-pack.json` in a sub-folder of the project's node folder:
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "studio.nodes.fx",
+  "version": "1.0.0",
+  "operators": [
+    { "id": "Pulse", "displayName": "Pulse", "typePolicy": "FloatUnary",
+      "inputs": [{ "id": "time", "type": "Float" }],
+      "graph": "0.5 + 0.5 * sin(time)" }
+  ]
+}
+```
+
+The first part of the pack's id is the project's owner name, here `studio`. Set it once under **Settings > Project > Node Packs**.
+
+The node is now in the kernel's node search. **Settings > Project > Node Packs** lists every pack in the folder with a checkbox. A pack is used as long as it is ticked. Untick it and its nodes are no longer offered; an effect that already uses one keeps the node, shows it marked, and does not convert until the pack is ticked again. A pack with a mistake shows the reason there. The choice is saved in the [Project settings file](editor-reference.md#servers-and-projects), so the team and the command line follow it too:
+
+```json
+"owner": "studio",
+"nodePacksOff": ["studio.nodes.sky"]
+```
+
+`time` in the formula is the node's own input, not the effect's clock: wire **Time**, **Age** or anything else to it. A formula uses its inputs, numbers, `+ - * /`, the kernel functions that only depend on their inputs, and other nodes of the same pack. A node has at most 5 inputs. If a formula has a mistake, the message shows the line and marks the place.
+
+Changing a node of a pack changes every effect that uses it at the next conversion; the open preview follows at once. For a change in some effects only, add an input or a second node.
+
+A kernel with such a node has no text view. On the command line, add `--nodes` and `--project` ([Batch conversion](batch-conversion.md)).
+
+## A node made by C# code {#own-code-nodes}
+
+When a node needs a loop, a particle attribute or another decision that a formula cannot make, a C# DLL can build it from the built-in nodes. The DLL runs when an effect is converted, never in a game, so the node works in every engine.
+
+1. Make a .NET 10 class library that references `LiberaFx.Nodes.Abstractions.dll`, which is beside the editor and the converter. It can use .NET and this file only.
+2. Write one public class that says which code makes which node:
+
+```csharp
+using LiberaFx.Nodes;
+
+public sealed class StudioNodes : IGpuNodePack
+{
+    public void Register(IGpuPackRegistry registry) => registry.Lower(new Ripple(), "Ripple");
+
+    private sealed class Ripple : IGpuLoweringHandler
+    {
+        public void Lower(IGpuKernelBuilder kernel, IReadOnlyList<GpuNodeView> nodes)
+        {
+            foreach (var node in nodes)
+            {
+                var sum = kernel.Constant(0);
+                for (var wave = 1; wave <= 4; wave++)
+                {
+                    var scaled = kernel.Add("libera.nodes.gpu/Mul", node.Inputs[0], kernel.Constant(wave));
+                    sum = kernel.Add("libera.nodes.gpu/Add", sum, kernel.Add("libera.nodes.gpu/Sin", scaled));
+                }
+                kernel.Replace(node, sum);
+            }
+        }
+    }
+}
+```
+
+3. Copy the DLL into the pack's folder. In the pack's file, name it and write `"handler": true` instead of `"graph"`:
+
+```json
+"assembly": "StudioNodes.dll",
+"operators": [
+  { "id": "Ripple", "typePolicy": "FloatUnary",
+    "inputs": [{ "id": "x", "type": "Float" }], "handler": true }
+]
+```
+
+**A DLL is a program that runs with your permissions**, so LIBERA FX never starts one by itself. Tick **Allow … to run on this computer** under **Settings > Project > Node Packs**, and confirm the question that shows the file. Until then the nodes that need it are not offered and do not convert; the formula nodes of the same pack work.
+
+- The permission is yours, on this computer. It is never saved in a project, so a project from somebody else cannot bring it along.
+- It is for the file as it is now. After any change, also after your own build, you are asked again. Versions you allowed before keep their permission, so two projects can use two versions of a pack. Untick the box to take back the permission for the version that is shown. When the old DLL has already run, start the editor again to use the new one.
+- On the command line, name the pack and the SHA-256 of its DLL: `--trust-pack studio.nodes.fx=<sha256>`. Without it no DLL runs. The message of an effect that needs one shows the exact text. A permission given in the editor does not count there.
+
+A node made by a DLL cannot be used in a formula, and it has inputs only, no settings of its own.
+
+## The same node on CPU particles {#own-nodes-cpu}
+
+A pack's node is for GPU kernels only until you say how the CPU computes it. In a CPU particle, an Effect Graph or a CPU Render Graph, a GPU-only node is an error that says what to add.
+
+1. Give the operator a node: a [node definition file](editor-reference.md#servers-and-projects) in the node folder with `Float`, `FloatX2`, `FloatX3` or `FloatX4` ports, for example `Studio.Pulse`. Name it in the pack: `"renderNodes": ["Studio.Pulse"]`.
+2. Say how the CPU computes it, with `"cpu"`:
+    * `"cpu": "graph"` plays the same formula, with the same value as on the GPU. Nothing has to be built.
+    * For a node made by C# code or with a shader function, write a C++ version as a [custom node](engine-integration.md), give its definition file a `"runtime"` and put its `typeId` here: `"cpu": "5d1c2a40-…"`. The game registers the C++ node, as for any custom node. The two versions are yours to keep equal.
+    * Without `"cpu"` the node stays GPU only.
+
+```json
+{ "id": "Pulse", "typePolicy": "FloatUnary",
+  "inputs": [{ "id": "time", "type": "Float" }],
+  "graph": "0.5 + 0.5 * sin(time)",
+  "renderNodes": ["Studio.Pulse"], "cpu": "graph" }
+```
+
+`"cpu": "graph"` does not take `random`, whole-number (`Int`, `UInt`) maths, or a noise seed that comes from an input; the message marks the place. The editor's own preview cannot run your C++; preview such an effect in the engine.
+
+## A node with a shader function (Godot and Unity) {#own-shader-nodes}
+
+When a formula is not enough, a node can call a function that you write in shader code. This works in Godot and Unity, in Spawn and Update kernels; see [engine differences](engine-differences.md). Use a formula where you can: it works in every engine and needs none of these steps.
+
+1. In the pack's file, write `"lsl": "StudioWobble"` instead of `"graph"`. `typePolicy` is `FloatUnary` or `FloatBroadcast`, with 1 to 4 `Float` inputs.
+2. Put the function into a `.lsl` file in the pack's `shaders` folder: `float StudioWobble(float time, float speed) { ... }`. Its name starts with the project's owner name (`studio` gives `Studio`). It gets numbers and gives a number; it cannot read particles or textures.
+3. Write the shaders of the project: `LiberaFxConverter shaders --project project.lfxsettings --nodes <folder> --engine godot --outdir <folder in the Godot project>`, or `--engine unity --outdir <folder>`, where the folder is named `Resources` and is under the Unity project's `Assets`.
+4. Godot: set the project setting `libera_fx/shaders/project_interpreter` to the `libera-interpreter.json` it wrote. Unity finds its two files (`LiberaProjectGpuParticle.compute` and `LiberaProjectInterpreter.json`) by name. An exported game gets the files too.
+
+**Unity needs minutes for this shader** when a function changed (3 to 5 minutes on our computer). The wait comes when the first GPU effect plays after the change. A file that did not change is not written again, so nothing compiles then. **Godot needs about 5 seconds** when the first GPU effect plays, the same as without functions of your own. Trying out a curve is quicker as a formula: a changed formula compiles no shader.
+
+A function that does not compile is one error with the pack's file and line. Effects that use the pack's functions are then refused, and all others play. After an update of the LIBERA FX plugin, an error may ask you to do step 3 again.
+
+The function is in the game's shaders, not in the effect. After a change, this is what you have to do:
+
+| Changed in the pack | Existing effects | To do |
+|---|---|---|
+| The code of a function | play with the new code | write the shaders again (step 3) |
+| Another node of the pack | play as before | write the shaders again |
+| The inputs of a node (added, removed, renamed, moved) or its `typePolicy` | are refused, the message names the node | write the shaders again and export the effects that use the node |
+| A node removed or renamed | are refused, the message names the node | change the effects that use it |
+
+When an effect plays with a function that changed since its export, the engine's log has one line for the pack, with both versions. It is not a warning. The effect's statistics list its packs and mark the changed ones: `node_packs` of `get_statistics()` in Godot, `NodePacks` of `Statistics` in Unity. To make the line go away, export the effects again. Raise the pack's `version` when you change it: LIBERA FX does not compare versions, but the messages show them.

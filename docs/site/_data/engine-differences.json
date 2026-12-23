@@ -23,8 +23,8 @@
       "Godot": {"is": "limited", "check": "godot:gpu_constraint_smoke"}
     },
     {
-      "en": "[A node with a shader function](gpu-particles.md#own-shader-nodes) of the project",
-      "ja": "プロジェクトの[シェーダー関数を使うノード](gpu-particles.md#own-shader-nodes)",
+      "en": "[A node with a shader function](node-packs.md#own-shader-nodes) of the project",
+      "ja": "プロジェクトの[シェーダー関数を使うノード](node-packs.md#own-shader-nodes)",
       "Unreal": {"is": "no", "from": "code"},
       "Unity": {"is": "yes", "check": "unity:LiberaFx.Unity.Editor.LiberaProjectShaderVerification.Run"},
       "Godot": {"is": "yes", "check": "godot:project_shader_smoke"}
