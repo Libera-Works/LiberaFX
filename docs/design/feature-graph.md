@@ -2155,6 +2155,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `Editor/Views/Graph/QualityLodView.cs`, `Editor/Views/Graph/QualityLodInspector.cs`, `Editor/Assets/Translations/QualityLod.*.json` | `--quality-lod` |  |
 | `Editor/Views/Graph/EffectOverviewView*` | `--draw-order`, `--graph-layers`, `--local-topology`, `--point-set-sort` |  |
 | `Editor/Views/Graph/GraphComparisonView.cs` | `--graph-revision-diff` |  |
+| `Editor/Views/Graph/GraphNodeView.Picture.cs` | `--procedural-graphs`, `--graph-ux` |  |
 | `Editor/Views/Graph/GraphNodeView*` | `--graph-ux`, `--spawnable-group` |  |
 | `Editor/Views/Graph/GraphInteractionOverlay.cs`, `Editor/Views/Graph/GraphSceneLayer.cs` | `--graph-ux` |  |
 | `Editor/Views/Graph/PortSnapFeedback.cs`, `Editor/Views/Graph/GraphPortBrushConverter.cs`, `Editor/Views/Graph/GraphPositionConverter.cs` | `--graph-ux` | *no UI test* |

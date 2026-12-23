@@ -217,6 +217,7 @@
     {"paths": ["Editor/Views/Graph/QualityLodView.cs", "Editor/Views/Graph/QualityLodInspector.cs", "Editor/Assets/Translations/QualityLod.*.json"], "tests": ["--quality-lod"]},
     {"paths": ["Editor/Views/Graph/EffectOverviewView*"], "tests": ["--draw-order", "--graph-layers", "--local-topology", "--point-set-sort"]},
     {"paths": ["Editor/Views/Graph/GraphComparisonView.cs"], "tests": ["--graph-revision-diff"]},
+    {"paths": ["Editor/Views/Graph/GraphNodeView.Picture.cs"], "tests": ["--procedural-graphs", "--graph-ux"]},
     {"paths": ["Editor/Views/Graph/GraphNodeView*"], "tests": ["--graph-ux", "--spawnable-group"]},
     {"paths": ["Editor/Views/Graph/GraphInteractionOverlay.cs", "Editor/Views/Graph/GraphSceneLayer.cs"], "tests": ["--graph-ux"]},
     {"paths": ["Editor/Views/Graph/PortSnapFeedback.cs", "Editor/Views/Graph/GraphPortBrushConverter.cs", "Editor/Views/Graph/GraphPositionConverter.cs"], "tests": ["--graph-ux"], "driven": false},
