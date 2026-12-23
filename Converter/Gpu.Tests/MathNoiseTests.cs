@@ -140,9 +140,9 @@ internal static partial class Program
             var program = One() with { Resources = resources.ToList(), Kernels = [kernel] };
             var compiled = LiberaFx.Converter.Gpu.GpuCompiler.Compile(program);
             Check(LiberaFx.Converter.Gpu.GpuProgramBudget.Check(compiled).Count == 0, "The FlowMap and noise fixture is inside the limits of a program");
-            // The registers and the packet count as well: particles that fill the budget to the last 80 bytes are too many.
+            // The registers and the packet count as well: particles that fill the budget to the last whole one are too many.
             var full = LiberaFx.Converter.Gpu.GpuCompiler.Compile(program with
-                { Capacity = (uint)(LiberaFx.Converter.Gpu.GpuProgramBudget.MaxWorkBytes / 80) });
+                { Capacity = (uint)(LiberaFx.Converter.Gpu.GpuProgramBudget.MaxWorkBytes / LiberaFx.Converter.Gpu.GpuParticleLayout.Stride) });
             Check(full.ParticleBufferBytes <= LiberaFx.Converter.Gpu.GpuProgramBudget.MaxWorkBytes &&
                 LiberaFx.Converter.Gpu.GpuProgramBudget.Check(full).Single().Code == "WorkBudget",
                 "The work budget charges registers and packets in addition to particles");
