@@ -5,10 +5,10 @@ using static LiberaFx.Tests.InnerGameIoTests;
 namespace LiberaFx.Tests;
 
 // #402 (docs/design/sound.md section 1): a Signal that a particle sends reaches the graph with the values of that particle, and
-// whether the game reads the particle events does not matter.
+// none is lost.
 internal static class ParticleSignalTests
 {
-    private const int CpuEvents = 1, CpuSignals = 2; // the drop counters of Editor/Assets/Limits/Limits.json
+    private const int CpuSignals = 2; // a drop counter of Editor/Assets/Limits/Limits.json
 
     public static void Run()
     {
@@ -46,7 +46,7 @@ internal static class ParticleSignalTests
                 host.Advance(frame);
                 AreOwn(host.Events(), count, $"{count} particles, frame {frame}");
             }
-            Require(host.Counter(CpuEvents) == 0 && host.Counter(CpuSignals) == 0, "nothing that somebody wanted was left out");
+            Require(host.Counter(CpuSignals) == 0, "nothing was left out");
         }
     }
 

@@ -26,7 +26,7 @@ target_link_libraries(liberafx_generator_pool_tests PRIVATE liberafx_runtime Thr
 add_test(NAME liberafx_generator_pool_tests COMMAND liberafx_generator_pool_tests)
 if(LIBERAFX_BUILD_INTEROP)
     add_executable(liberafx_interop_scoped_termination_tests tests/Interop/InteropScopedTerminationTests.cpp)
-    target_link_libraries(liberafx_interop_scoped_termination_tests PRIVATE liberafx_native Threads::Threads)
+    target_link_libraries(liberafx_interop_scoped_termination_tests PRIVATE liberafx_native liberafx_runtime Threads::Threads)
     target_compile_features(liberafx_interop_scoped_termination_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
     add_test(NAME liberafx_interop_scoped_termination_tests COMMAND liberafx_interop_scoped_termination_tests)
     set_tests_properties(liberafx_interop_scoped_termination_tests PROPERTIES SKIP_RETURN_CODE 77)

@@ -737,7 +737,7 @@ struct System final : ProgramTraits {
     std::uint64_t spawnFirstId = 1;
     std::uint32_t spawnCount = 0;
     std::size_t live = 0;
-    // #109 counted drops: work that did not fit (capacity, event or signal queues) is dropped and counted, not an error.
+    // #109 counted drops: work that did not fit (capacity, Event Points, the signal queue) is dropped and counted, not an error.
     std::uint64_t droppedSpawns = 0, droppedEvents = 0, droppedSignals = 0;
     // #152 Event Points: the kinds an Event Points source reads from this system (0: none, nothing is recorded), the
     // events of the current advance (in the order they happened; past kLbMaxEventPoints they count in droppedEvents).
@@ -917,13 +917,13 @@ struct System final : ProgramTraits {
     void refreshBatchInputs(std::uint32_t stage) noexcept;
     Result spawnBatches(std::uint32_t count, double time, const HostQualitySnapshot& quality) noexcept;
     Result updateBatches(double time, const HostQualitySnapshot& quality) noexcept;
-    Result publish(const Io& io, const double* values, double time) noexcept;
     // LbCpuParticleSignals.cpp
     void sendToGraph(const Io& io, const double* values, std::uint64_t particle) noexcept;
     void keepNewest(const Io& io, const double* values, std::uint64_t particle) noexcept;
     void publishRest(BatchEvents& events) noexcept;
-    void dropGameEvents(std::uint64_t count) noexcept;
-    // #151: publishes what the particle of a batched block kept (its slot, its values).
+    // Room for what an Update lane of `range` slots keeps: none when the graph hears no Signal of the stage.
+    auto publishRoom(std::size_t range) const noexcept -> std::size_t;
+    // #151: sends on what the particle of a batched block kept (its slot, its values).
     void publishBatched(const BatchEvents::Published& entry) noexcept;
     // Keeps the output Properties of particles[first, first + size) in blockEvents, after their Signals.
     void keepOutputs(const BatchWork& work, const std::uint32_t* particles, std::size_t first, std::size_t size,

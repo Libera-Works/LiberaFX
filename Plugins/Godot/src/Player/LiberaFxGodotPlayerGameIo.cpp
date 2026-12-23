@@ -22,48 +22,6 @@ int LiberaFxEffect::set_property_spatial(const String& name, int kind, const Pac
         static_cast<SpatialValueKind>(kind), source.data(), static_cast<std::size_t>(values.size())));
 }
 
-Dictionary LiberaFxEffect::pop_scoped_cpu_particle_event(const String& containerId, std::int64_t instanceId)
-{
-    auto id = std::array<std::uint8_t, 16>{};
-    if (instanceId <= 0 || !parse_node_id(containerId, id))
-    {
-        return {};
-    }
-    auto scope = SpawnableScope{};
-    scope.kind = SpawnableScopeKind::Instance;
-    std::memcpy(scope.containerId, id.data(), id.size());
-    scope.instanceId = static_cast<GeneratorInstanceId>(instanceId);
-    return popCpuParticleEvent(scope);
-}
-
-Dictionary LiberaFxEffect::popCpuParticleEvent(const SpawnableScope& scope)
-{
-    auto out = Dictionary{};
-    if (wrongThread("pop_cpu_particle_event")) {
-        return out;
-    }
-    auto* host = valueHost();
-    if (!host) {
-        return out;
-    }
-    auto event = CpuParticleEvent{};
-    if (!host->popCpuParticleEvent(scope, event)) {
-        return out;
-    }
-    auto values = PackedFloat64Array{};
-    for (auto index = std::uint32_t{}; index < event.width; ++index) {
-        values.append(event.values[index]);
-    }
-    out["system_id"] = uuidString(event.systemId);
-    out["node_id"] = uuidString(event.nodeId);
-    out["particle_id"] = String::num_uint64(event.particleId);
-    out["time"] = event.time;
-    out["values"] = values;
-    out["kind"] = static_cast<std::int64_t>(event.kind);
-    out["width"] = static_cast<std::int64_t>(event.width);
-    return out;
-}
-
 Array LiberaFxEffect::get_game_io_ports() const
 {
     auto ports = Array{};

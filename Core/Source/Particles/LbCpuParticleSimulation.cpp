@@ -12,34 +12,6 @@ auto enqueueInline(void*, Job job, void* context) noexcept -> bool
     job(context);
     return true;
 }
-auto System::publish(const Io& io, const double* values, double time) noexcept -> Result
-{
-    sendToGraph(io, values, particleData.id[currentSlot()]);
-    auto& queue = *queues;
-    if (queue.eventCount == queue.events.size())
-    {
-        dropGameEvents(1);
-        return Result::Ok;
-    }
-    auto event = CpuParticleEvent{};
-    std::copy(id.begin(), id.end(), event.systemId);
-    std::copy(io.node.begin(), io.node.end(), event.nodeId);
-    event.particleId = particleData.id[currentSlot()];
-    event.kind = io.kind == 3 ? 2u : 1u;
-    event.width = io.width;
-    event.time = time;
-    if (values)
-    {
-        std::copy_n(values, io.width, event.values);
-    }
-    queue.events[(queue.eventHead + queue.eventCount++) % queue.events.size()] = event;
-    return Result::Ok;
-}
-void System::publishBatched(const BatchEvents::Published& entry) noexcept
-{
-    setCurrent(entry.slot);
-    static_cast<void>(publish(*entry.io, entry.values.data(), lastTime));
-}
 auto System::signalOutput(const std::uint8_t nodeId[16]) const noexcept -> const Io*
 {
     for (const auto& stage : tables->stages)
@@ -62,11 +34,7 @@ auto System::collect(Instance& instance, std::uint32_t stageIndex, double time) 
         {
             return result == Result::Ok ? Result::InvalidBinary : result;
         }
-        result = publish(io, values.data(), time);
-        if (result != Result::Ok)
-        {
-            return result;
-        }
+        sendToGraph(io, values.data(), particleData.id[currentSlot()]);
     }
     return Result::Ok;
 }

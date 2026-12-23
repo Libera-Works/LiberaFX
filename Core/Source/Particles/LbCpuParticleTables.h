@@ -98,11 +98,11 @@ struct BatchEvents final {
         const Io* io = nullptr;
         std::array<double, 4> values{};
     };
-    // Reserved by the caller up to publishLimit, the length of the queue that the game reads. Past it only what the graph
-    // needs is kept (#402): the Signals with the Properties of their particles, and the newest value of each Property.
+    // What the graph needs (#402): the Signals with the Properties of their particles, and of the other particles the
+    // newest value of each Property (`newest`). A block of births keeps all.
     std::vector<Published> published;
-    std::size_t publishLimit = 0;
-    std::uint64_t publishedExtra = 0;  // left out: that queue is full by then
+    bool keepAll = false;
+    bool rest = false;                 // something is not in `published`
     std::uint64_t lost = 0;            // no memory
     std::uint32_t signalSlot = UINT32_MAX; // the last particle that sent a Signal to the graph
     struct Newest final {
@@ -113,9 +113,9 @@ struct BatchEvents final {
     void publish(std::uint32_t slot, std::uint64_t id, const Io& io, const std::array<double, 4>& values) noexcept
     {
         if (io.kind == 3 && io.root != Id{}) signalSlot = slot;
-        if (published.size() >= publishLimit && signalSlot != slot)
+        if (!keepAll && signalSlot != slot)
         {
-            ++publishedExtra;
+            rest = true;
             if (io.pin < newest.size() && id >= newest[io.pin].id) newest[io.pin] = {id, values};
             return;
         }
@@ -125,7 +125,8 @@ struct BatchEvents final {
     void clearPublished() noexcept
     {
         published.clear();
-        publishedExtra = lost = 0;
+        rest = false;
+        lost = 0;
         signalSlot = UINT32_MAX;
         std::fill(newest.begin(), newest.end(), Newest{});
     }
@@ -286,8 +287,8 @@ struct SystemTables final {
     void reserveSpawnEvents(BatchEvents& events) const
     {
         events.points.reserve(spawnPoints());
-        events.publishLimit = kLbBatchLanes * (stages[0].plans[0].extra().publishes + stages[1].plans[0].extra().publishes);
-        events.published.reserve(events.publishLimit);
+        events.keepAll = true;
+        events.published.reserve(kLbBatchLanes * (stages[0].plans[0].extra().publishes + stages[1].plans[0].extra().publishes));
     }
     // works.prepare, and the VMs of `count` threads. May throw std::bad_alloc.
     void prepare(std::size_t count);

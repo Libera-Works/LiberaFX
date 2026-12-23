@@ -461,7 +461,6 @@ public:
     bool rootEnding() const noexcept;
     bool rootFinished() const noexcept;
     bool stopped() const noexcept; // #289: stopped (Stop, or a game-tag Stop that killed it): engines release it
-    bool hasCpuParticleEvents() const noexcept;
     const SpawnablePackage& package() const noexcept;
     Result cpuParticleCount(const std::uint8_t systemId[16], std::size_t& out) const noexcept;
     /// #109 counted drops of CPU particles (spawns beyond capacity, full event and signal queues) since the host started.
@@ -601,15 +600,12 @@ public:
     Result cpuParticleReadRender(const SpawnableScope& scope, const std::uint8_t systemId[16], std::size_t first,
         RenderParticle* particles, std::size_t capacity, std::size_t& written,
         double* custom = nullptr, std::size_t customStride = 0) const noexcept;
-    bool popCpuParticleEvent(CpuParticleEvent& out) noexcept;
     Result cpuParticleCount(const SpawnableScope& scope,
                             const std::uint8_t systemId[16],
                             std::size_t& out) const noexcept;
     Result cpuParticleAt(const SpawnableScope& scope,
                          const std::uint8_t systemId[16], std::size_t index,
                          CpuParticleSnapshot& out) const noexcept;
-    bool popCpuParticleEvent(const SpawnableScope& scope,
-                             CpuParticleEvent& out) noexcept;
 
     // #290 Global Game I/O for a host that advances on its own; null: none. A shared EffectWorld gives its hosts its
     // own (Busy then). Between advances.

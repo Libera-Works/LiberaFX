@@ -31,7 +31,6 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 | Limit id | Class | Value |
 | --- | --- | --- |
 | `cpu-particle-capacity` | real constraint | Capacity of each CPU Particle system: at most 1,000,000 particles, and at most 512 MiB at full capacity (the particle columns, plus a VM per particle for a Spawn or Update stage that does not run batched, plus neighbour, path and constraint data when used). A system over it does not start: the play call returns *InsufficientWork*. |
-| `cpu-particle-event-queue` | real constraint | The system's event queue capacity, for native code that reads particle events (memory only when the system has event outputs). Signals and values for the graph have no such limit |
 | `cpu-particle-signal-queue` | real constraint | The system's signal queue capacity (memory only when the system has signal inputs) |
 | `field-max-sources` | real constraint | Max Sources of the Field; 4,096 points for a [Derived or Line Velocity Field](fields.md) |
 | `particle-field-points` | real constraint | 65536 particles per Particle Field |
@@ -140,7 +139,7 @@ it is.
 | Counter | Kind | Limit |
 | --- | --- | --- |
 | `cpuSpawns` | spawns dropped | `cpu-particle-capacity` |
-| `cpuEvents` | particle events left out of the queue for native code, once it has been read | `cpu-particle-event-queue` |
+| `cpuEvents` | Event Points left out: deaths, emitted events and broken links beyond 4096 in one frame | `event-points-per-frame` |
 | `cpuSignals` | particle signals dropped: the queue into the particles was full, or there was no memory | `cpu-particle-signal-queue` |
 | `fieldTruncations` | Field binds that left sources out | `field-max-sources` |
 | `particleFieldTruncations` | Particle Field gathers beyond 65536 particles | `particle-field-points` |
@@ -186,7 +185,7 @@ What it is for: comparing before and after a change on the same machine. It does
 What one prepared playback holds besides its particles:
 - A system whose spawn or update graph keeps state per particle also keeps a small interpreter state per particle slot (a few hundred bytes plus that graph's working memory), so a large capacity of such a system costs megabytes per playback. Graphs without per-particle state keep nothing per slot.
 - A procedural Point Set that is not animated and reads no Engine Texture is built once and shared by every playback of the effect; animated ones, Engine Meshes and Point Sets that read Engine Textures are per playback.
-- Event and signal queues, spawn queues and Game IO event queues exist only when the effect can fill them.
+- Signal queues, spawn queues and Game IO event queues exist only when the effect can fill them.
 
 GPU particles, fluids and drawing cost are measured in the engines, below.
 

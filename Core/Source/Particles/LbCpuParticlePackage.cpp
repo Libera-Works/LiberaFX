@@ -920,7 +920,6 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     if (receives) queues->incoming.resize(queueCapacity);
     if (publishes)
     {
-        queues->events.resize(queueCapacity);
         queues->pins.resize(tables->pinCount);
         for (const auto& stage : tables->stages)
             for (const auto& io : stage.io)

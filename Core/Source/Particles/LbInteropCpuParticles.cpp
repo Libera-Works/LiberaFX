@@ -185,35 +185,6 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scoped_cpu_particle_at(
     });
 }
 
-LiberaResult LIBERA_INTEROP_CALL
-libera_spawnable_host_scoped_cpu_particle_pop_event(
-    LiberaSpawnableHostHandle host, const uint8_t* containerId,
-    uint64_t instanceId, LiberaCpuParticleEvent* out, uint32_t* hasEvent)
-{
-    if (!containerId || !out || !hasEvent)
-    {
-        return LIBERA_INVALID_ARGUMENT;
-    }
-    std::memset(out, 0, sizeof(*out));
-    *hasEvent = 0;
-    auto scope = liberafx::SpawnableScope{};
-    if (!readCpuParticleScope(containerId, instanceId, scope))
-    {
-        return LIBERA_INVALID_ARGUMENT;
-    }
-    return guardedSpawnable(host, [&]() -> LiberaResult
-    {
-        auto event = liberafx::CpuParticleEvent{};
-        *hasEvent =
-            findSpawnableHost(host)->popCpuParticleEvent(scope, event) ? 1u : 0u;
-        if (*hasEvent)
-        {
-            static_assert(sizeof(event) == sizeof(*out));
-            std::memcpy(out, &event, sizeof(event));
-        }
-        return LIBERA_OK;
-    });
-}
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scoped_cpu_particle_read(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
     const uint8_t systemId[16], uint32_t first, LiberaCpuParticleSnapshot* snapshots,
@@ -663,25 +634,6 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fluid_field_source_collec
     return guardedSpawnable(host, [&]() -> LiberaResult
     {
         *collected = findSpawnableHost(host)->fluidFieldSourceCollected(source) ? 1u : 0u;
-        return LIBERA_OK;
-    });
-}
-LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_particle_pop_event(
-    LiberaSpawnableHostHandle host, LiberaCpuParticleEvent* out, uint32_t* hasEvent)
-{
-    if (!out || !hasEvent)
-    {
-        return LIBERA_INVALID_ARGUMENT;
-    }
-    return guardedSpawnable(host, [&]() -> LiberaResult
-    {
-        auto event = liberafx::CpuParticleEvent{};
-        *hasEvent = findSpawnableHost(host)->popCpuParticleEvent(event) ? 1u : 0u;
-        if (*hasEvent != 0)
-        {
-            static_assert(sizeof(event) == sizeof(*out));
-            std::memcpy(out, &event, sizeof(event));
-        }
         return LIBERA_OK;
     });
 }

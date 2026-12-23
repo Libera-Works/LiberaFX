@@ -218,9 +218,6 @@ void LiberaFxEffect::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("stop", "signal"), &LiberaFxEffect::stop, DEFVAL(String()));
     godot::ClassDB::bind_method(godot::D_METHOD("is_playing"), &LiberaFxEffect::is_playing);
     godot::ClassDB::bind_method(godot::D_METHOD("is_playing_asset_override"), &LiberaFxEffect::is_playing_asset_override);
-    godot::ClassDB::bind_method(godot::D_METHOD("pop_cpu_particle_event"), &LiberaFxEffect::pop_cpu_particle_event);
-    godot::ClassDB::bind_method(godot::D_METHOD("pop_scoped_cpu_particle_event", "container_id", "instance_id"),
-        &LiberaFxEffect::pop_scoped_cpu_particle_event);
     godot::ClassDB::bind_method(godot::D_METHOD("_read_value", "node_id"), &LiberaFxEffect::read_value);
     godot::ClassDB::bind_method(godot::D_METHOD("get_game_io_ports"), &LiberaFxEffect::get_game_io_ports);
     godot::ClassDB::bind_method(godot::D_METHOD("set_property", "name", "value"), &LiberaFxEffect::set_property);
@@ -427,7 +424,6 @@ void LiberaFxEffect::_bind_methods()
         "LiberaFxGameIoEvent", godot::PROPERTY_USAGE_DEFAULT, "LiberaFxGameIoEvent");
     ADD_SIGNAL(godot::MethodInfo("signal_received", event));
     ADD_SIGNAL(godot::MethodInfo("property_changed", event));
-    ADD_SIGNAL(godot::MethodInfo("cpu_particle_events_ready"));
     bindClipMethods();
 }
 

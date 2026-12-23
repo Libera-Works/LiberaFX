@@ -661,27 +661,6 @@ Engine Model に Procedural Material をつなぐと、ビルドが止まりま�
 
 カメラを向くリボンは、描画するカメラごとに向きが決まります。画面分割では画面ごとに帯の形が作られ、軌跡のシミュレーションは 1 回だけです。Unity では、再生を始めるときに有効なカメラが 1 台以上必要ですが、メインカメラでなくてもかまいません。平行投影のカメラでは、カメラの位置ではなく視線の向きに向きます。
 
-<a id="cpu-particle-events"></a>
-
-## CPU パーティクルのイベント
-
-パーティクルの出来事をゲームで受け取るには、**パーティクル Signal 出力** をグラフの出力 Signal につなぎます。イベントごとに、送ったパーティクル自身の値が入ります（[パーティクルから送る Signal](game-io.md#particle-signals)）。それだけなら、この節の内容は要りません。
-
-CPU Particle のステージに置いた **Particle Output** は、ネイティブコードのために、パーティクルごとに 1 つのメッセージをキューにも入れます。
-
-```
-systemId, nodeId, particleId, time, kind, width, values[4]
-```
-
-値はエフェクトが計算したままです。メートル・Y が上で、位置はエフェクトの原点から数えます。位置・向き・回転・長さをエンジンの値にするには、[エフェクトの出力と同じ関数](game-io.md)を使います。
-
-メッセージは、同じステップでパーティクルが消えても残ります。エンジンのスレッドで取り出してください。
-
-* ルートのシステム：`SpawnableHost::popCpuParticleEvent`、対応する C ABI、またはアダプターのイベント API。
-* Spawnable の中のシステム：コンテナの GUID とネイティブのインスタンス ID を `PopScopedCpuParticleEvent`（Unity・Unreal）、`pop_scoped_cpu_particle_event`（Godot）、またはスコープ付きのネイティブ API に渡します。インスタンスが終わっても、読まれていないイベントはそのスコープに残ります。Stop や再開始で破棄されます。
-
-キューの大きさは CPU Particle のキュー容量で決まります。**毎フレーム取り出してください。** 入りきらないメッセージは捨てます。一度でもキューを読んだあとは、捨てた数を数えます（[`cpuEvents`](limits-and-costs.md#what-is-counted)）。エフェクトは止まりません。グラフには、どちらの場合もすべての Signal と値が届きます。SDK のコールバックがシミュレーションのワーカーで呼ばれることはありません。
-
 <span id="post-process"></span>
 ## ポストプロセス
 

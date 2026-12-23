@@ -446,13 +446,6 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Performance")
     bool GetStatistics(FLiberaEffectStatistics& Statistics) const;
 
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|CPU Particles")
-    ELiberaRuntimeResult PopCpuParticleEvent(FLiberaCpuParticleEvent& particleEvent, bool& hasEvent);
-
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|CPU Particles")
-    ELiberaRuntimeResult PopScopedCpuParticleEvent(FGuid containerId, int64 instanceId,
-        FLiberaCpuParticleEvent& particleEvent, bool& hasEvent);
-
     ELiberaRuntimeResult ReadChildValue(FGuid containerId, int64 instanceId, FGuid nodeId,
         FVector4& value, int32& componentCount) const;
 

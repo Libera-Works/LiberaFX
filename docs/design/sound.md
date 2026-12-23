@@ -15,7 +15,7 @@ should be enough. So whatever this memo adds is public API that a game's own pla
 show first that the ID alone is not enough.
 
 How sure each statement is: **[code]** read in this repository or in an engine's source or manual, **[tried]** run,
-**[assumed]** neither. Everything without a mark is a proposal. Stage 1 is built (#402); the rest is not.
+**[assumed]** neither. Everything without a mark is a proposal. Stage 1 is built (#402), and "Pop CPU Particle Event" is gone; the rest is not built.
 
 ## 1. Is one Signal enough?
 
@@ -63,8 +63,7 @@ simulation step later. [code]
   depends on them is computed again. A game's Signal with a value already works this way. After the last Signal the pins
   hold the value of the highest ID again, so graphs that only read the pins do not change.
 - Property values no longer take a place in the queue: one value per pin and step is kept.
-- The queue for the graph is separate from the one for "Pop CPU Particle Event". A full second queue drops and counts
-  there only. The queue for the graph grows, because the user decided that we set no limit on sending.
+- The Signals for the graph have a list of their own, which grows, because the user decided that we set no limit on sending.
 - Effects without particle outputs do nothing new.
 
 A number of one particle must be connected to the Signal's **Value**, not to an Output Property of the effect: Output
@@ -74,9 +73,9 @@ Messages of the very last step are not lost: an effect or an instance waits unti
 found another fault: when the Life Time of a group's instance was over while its particles still lived and sent, `advance`
 failed and the whole effect stopped. Now the graph of such an instance runs on, as for any other late Signal.
 
-**A part that goes** (decided by the user, 2026-12-23): "Pop CPU Particle Event", in the C interface and all three engines, with
-its queue and without a shim. Signals carry their particle's values now, so it does nothing that a Signal does not do better.
-It is a commit of its own after #402, with a line in the release notes.
+**A part that is gone** (decided by the user, 2026-12-23): "Pop CPU Particle Event", in the C interface and all three engines,
+with its queue and without a shim. Signals carry their particle's values now, so it did nothing that a Signal does not do
+better. The CPU Particle's "Event queue size" only limits the Signals into the particles now, so it is called "Signal queue size".
 
 ## 2. The ID and the State Signal
 

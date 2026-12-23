@@ -942,15 +942,6 @@ auto CpuParticleWorld::readMaterialCustom(const std::uint8_t systemId[16], std::
     return Result::InvalidHandle;
 }
 
-auto CpuParticleWorld::pendingEventCount() const noexcept -> std::size_t
-{
-    auto count = std::size_t{};
-    for (const auto& system : impl_->systems)
-    {
-        if (system->queues) count += system->queues->eventCount;
-    }
-    return count;
-}
 auto CpuParticleWorld::activeCount() const noexcept -> std::size_t
 {
     auto count = std::size_t{};

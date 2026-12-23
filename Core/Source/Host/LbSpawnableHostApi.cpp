@@ -605,21 +605,6 @@ auto SpawnableHost::rootFinished() const noexcept -> bool {
   return impl_->rootScope.finished;
 }
 
-auto SpawnableHost::hasCpuParticleEvents() const noexcept -> bool {
-  if (impl_->cpuParticles && impl_->cpuParticles->pendingEventCount() != 0) {
-    return true;
-  }
-  for (const auto &state : impl_->templates) {
-    for (const auto &instance : state->instances) {
-      if (instance.cpuParticles &&
-          instance.cpuParticles->pendingEventCount() != 0) {
-        return true;
-      }
-    }
-  }
-  return !impl_->retiredCpuEvents.empty();
-}
-
 auto SpawnableHost::package() const noexcept -> const SpawnablePackage & {
   return impl_->packageData;
 }

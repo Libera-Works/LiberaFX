@@ -67,10 +67,6 @@ func run() -> void:
 		image = await capture(viewport)
 		if not check(colored_pixels(image) == 0, "Retired CPU RIDs leave no pixels"):
 			return
-		if not check(player.pop_scoped_cpu_particle_event(
-				"40000000-0000-4000-8000-000000000005", -1).is_empty(),
-				"Invalid event scope is rejected"):
-			return
 	player.stop()
 	viewport.queue_free()
 	await process_frame

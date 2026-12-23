@@ -63,7 +63,7 @@ auto System::reserveSlots(std::size_t needed) noexcept -> Result
         activeIndices.resize(target);
         if (queues)
         {
-            // A particle that sends each of its Signals once has room (#402); as for the game, up to the authored length.
+            // A particle that sends each of its Signals once has room (#402), up to the authored length.
             auto signals = std::size_t{};
             for (const auto& stage : tables->stages)
                 signals += static_cast<std::size_t>(std::count_if(stage.io.begin(), stage.io.end(),
@@ -83,8 +83,7 @@ auto System::reserveSlots(std::size_t needed) noexcept -> Result
             raise(works.slots, target);
             if ((eventPointKinds & kLbEventEmitted) != 0)
                 raise(works.points, std::min<std::size_t>(kLbMaxEventPoints, target * plan(1).emits));
-            if (const auto publishes = plan(1).extra().publishes; publishes != 0)
-                raise(works.published, std::min(queues->events.size(), target * publishes));
+            raise(works.published, publishRoom(target));
             if (const auto worker = cpu_particle_parallel::currentLanes().worker; worker < works.workers.size())
                 works.reserveLane(works.workers[worker]);
         }

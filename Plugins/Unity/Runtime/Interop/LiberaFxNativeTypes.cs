@@ -139,29 +139,6 @@ namespace LiberaFx.Unity
         public uint reserved;
     }
 
-    [StructLayout(LayoutKind.Explicit, Pack = 8, Size = 88)]
-    public unsafe struct CpuParticleEvent
-    {
-        [FieldOffset(0)] private fixed byte systemId[16];
-        [FieldOffset(16)] private fixed byte nodeId[16];
-        [FieldOffset(32)] public ulong ParticleId;
-        [FieldOffset(40)] public double Time;
-        [FieldOffset(48)] public double X;
-        [FieldOffset(56)] public double Y;
-        [FieldOffset(64)] public double Z;
-        [FieldOffset(72)] public double W;
-        [FieldOffset(80)] public uint Kind;
-        [FieldOffset(84)] public uint Width;
-
-        public Guid SystemId { get { fixed (byte* id = systemId) return ReadGuid(id); } }
-        public Guid NodeId { get { fixed (byte* id = nodeId) return ReadGuid(id); } }
-
-        private static Guid ReadGuid(byte* id) => new Guid(
-            id[0] << 24 | id[1] << 16 | id[2] << 8 | id[3],
-            unchecked((short)(id[4] << 8 | id[5])), unchecked((short)(id[6] << 8 | id[7])),
-            id[8], id[9], id[10], id[11], id[12], id[13], id[14], id[15]);
-    }
-
     public sealed class SpawnableHostEvent
     {
         public uint Kind { get; }
@@ -273,7 +250,6 @@ namespace LiberaFx.Unity
                 Marshal.OffsetOf<NativeLifetimeSample>(nameof(NativeLifetimeSample.Infinite)).ToInt32() != 28 ||
                 Marshal.SizeOf<AtlasFrame>() != 20 ||
                 Marshal.SizeOf<SpriteVertex>() != 36 ||
-                Marshal.SizeOf<CpuParticleEvent>() != 88 ||
                 Marshal.SizeOf<NativeCpuParticleSnapshot>() != 48 ||
                 Marshal.SizeOf<NativeCpuParticleMaterialValues>() != 96 ||
                 Marshal.OffsetOf<NativeCpuParticleMaterialValues>(nameof(NativeCpuParticleMaterialValues.custom0)).ToInt32() != 32 ||
@@ -486,8 +462,6 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_cpu_particle_at(ulong host, byte* systemId, uint index, out NativeCpuParticleSnapshot particle);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_cpu_particle_pop_event(ulong host, out CpuParticleEvent particleEvent, out uint hasEvent);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_count(ulong host, byte* containerId, ulong instance, byte* systemId, out uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_at(ulong host, byte* containerId, ulong instance, byte* systemId, uint index, out NativeCpuParticleSnapshot particle);
@@ -594,8 +568,6 @@ namespace LiberaFx.Unity
         internal static extern NativeResult libera_particle_custom_texture_layout(ulong particles, uint channels, uint maxDimension, out uint width, out uint height, out ulong floats);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_read_material_custom(ulong host, byte* containerId, ulong instance, byte* systemId, uint first, uint* slots, uint slotCount, float* values, uint capacity, out uint written);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_pop_event(ulong host, byte* containerId, ulong instance, out CpuParticleEvent particleEvent, out uint hasEvent);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_child_value(ulong host, byte* containerId, ulong instance, byte* nodeId, out NativeValue value);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

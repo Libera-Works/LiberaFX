@@ -4,53 +4,6 @@
 #include "LiberaSpawnableComponentPrivate.h"
 #include "liberafx/engine/Renderer/LbRibbonParticleValues.h"
 
-ELiberaRuntimeResult ULiberaSpawnableComponent::PopCpuParticleEvent(
-    FLiberaCpuParticleEvent& particleEvent, bool& hasEvent)
-{
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    return PopScopedCpuParticleEvent(FGuid{}, 0, particleEvent, hasEvent);
-}
-
-ELiberaRuntimeResult ULiberaSpawnableComponent::PopScopedCpuParticleEvent(
-    FGuid containerId, int64 instanceId, FLiberaCpuParticleEvent& particleEvent, bool& hasEvent)
-{
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    particleEvent = {};
-    hasEvent = false;
-    if (!IsInGameThread() || DebugJobPending())
-    {
-        return ELiberaRuntimeResult::Busy;
-    }
-    if (!NativeHost)
-    {
-        return ELiberaRuntimeResult::NotReady;
-    }
-    if (instanceId < 0 || containerId.IsValid() != (instanceId > 0))
-    {
-        return ELiberaRuntimeResult::InvalidArgument;
-    }
-    auto scope = liberafx::SpawnableScope{};
-    if (containerId.IsValid())
-    {
-        scope.kind = liberafx::SpawnableScopeKind::Instance;
-        LiberaNodeIdBytes(containerId, scope.containerId);
-        scope.instanceId = static_cast<liberafx::GeneratorInstanceId>(instanceId);
-    }
-    auto event = liberafx::CpuParticleEvent{};
-    hasEvent = NativeHost->popCpuParticleEvent(scope, event);
-    if (hasEvent)
-    {
-        particleEvent.SystemId = LiberaGuid(event.systemId);
-        particleEvent.NodeId = LiberaGuid(event.nodeId);
-        particleEvent.ParticleId = FString::Printf(TEXT("%llu"), static_cast<unsigned long long>(event.particleId));
-        particleEvent.Time = event.time;
-        particleEvent.Values = FVector4(event.values[0], event.values[1], event.values[2], event.values[3]);
-        particleEvent.Kind = static_cast<int32>(event.kind);
-        particleEvent.Width = static_cast<int32>(event.width);
-    }
-    return ELiberaRuntimeResult::Ok;
-}
-
 auto ULiberaSpawnableComponent::ReadCpuParticleCount(FGuid systemId, uint32& count) const
     -> ELiberaRuntimeResult
 {

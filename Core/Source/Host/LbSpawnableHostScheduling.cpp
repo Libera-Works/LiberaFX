@@ -518,7 +518,7 @@ auto SpawnableHost::Impl::finishRetiredInstance(
   if (!mutableInstance) {
     return Result::InvalidHandle;
   }
-  auto result = preserveCpuEvents(state, *mutableInstance);
+  auto result = mutableInstance->cpuParticles ? flushCpuStep(*mutableInstance) : Result::Ok; // #264
   if (result != Result::Ok) {
     return result;
   }
@@ -669,31 +669,6 @@ auto SpawnableHost::Impl::finishRetiredInstances(RetirementCursor &cursor) -> Re
   return Result::Ok;
 }
 
-auto SpawnableHost::Impl::preserveCpuEvents(TemplateState &state,
-                                            InstanceInfo &instance) -> Result {
-  if (!instance.cpuParticles) {
-    return Result::Ok;
-  }
-  if (const auto flushed = flushCpuStep(instance); flushed != Result::Ok) { // #264
-    return flushed;
-  }
-  const auto pending = instance.cpuParticles->pendingEventCount();
-  if (pending > retiredCpuEvents.max_size() - retiredCpuEvents.size()) {
-    return Result::InsufficientWork;
-  }
-  try {
-    retiredCpuEvents.reserve(retiredCpuEvents.size() + pending);
-    auto event = CpuParticleEvent{};
-    while (instance.cpuParticles->popEvent(event)) {
-      retiredCpuEvents.push_back(
-          {state.data->containerId, instance.id, event});
-    }
-    return Result::Ok;
-  } catch (const std::bad_alloc &) {
-    return Result::InsufficientWork;
-  }
-}
-
 auto SpawnableHost::Impl::applyAuthoredForce() -> Result {
   if (rootScope.forced) {
     return Result::Ok;
@@ -776,7 +751,6 @@ auto SpawnableHost::Impl::forceTerminate(const SpawnableScope &scope)
       state->instances.clear();
     }
     host.scheduledRoutes.clear();
-    host.retiredCpuEvents.clear();
     if (host.gameIo) host.gameIo->discardEvents();
     if (auto *properties = host.signalProperties()) { // of Signals that are taken back; there is nothing left to read them from
       properties->closeStep();
@@ -931,17 +905,6 @@ auto SpawnableHost::Impl::forceTerminate(const SpawnableScope &scope)
     }
     host.removeInstance(*owned.state, owned.id);
   }
-  host.retiredCpuEvents.erase(
-      std::remove_if(host.retiredCpuEvents.begin(), host.retiredCpuEvents.end(),
-                     [&](const auto &item) {
-                       return std::any_of(
-                           subtree.begin(), subtree.end(), [&](const auto &owned) {
-                             return item.instanceId == owned.id &&
-                                    sameId(item.containerId.data(),
-                                           owned.state->data->containerId.data());
-                           });
-                     }),
-      host.retiredCpuEvents.end());
   auto kept = std::size_t{};
   for (auto index = std::size_t{}; index < host.eventCount; ++index) {
     const auto &event =

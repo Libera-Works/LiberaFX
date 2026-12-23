@@ -1,5 +1,5 @@
 // What the particles send out of their system (#402, docs/design/sound.md section 1): their Signals and output Properties go
-// to the graph around it, which gets them in the next step, and to the queue that the game may read.
+// to the graph around it, which gets them in the next step.
 #include "LbCpuParticlesInternal.h"
 #include "../Vm/LbVfxProgramAccess.h"
 
@@ -19,12 +19,7 @@ auto EventQueues::bytes() const noexcept -> std::uint64_t
 {
     return sizeof(*this) + incoming.capacity() * sizeof(Inbound) + pins.capacity() * sizeof(OutputPin) +
            (pending.list.capacity() + delivery.list.capacity()) * sizeof(SentSignals::Signal) +
-           (pending.rows.capacity() + delivery.rows.capacity()) * sizeof(double) + events.capacity() * sizeof(CpuParticleEvent);
-}
-
-void System::dropGameEvents(std::uint64_t count) noexcept
-{
-    if (queues->read) droppedEvents += count; // #109. Without a reader nobody misses them.
+           (pending.rows.capacity() + delivery.rows.capacity()) * sizeof(double);
 }
 
 void System::keepNewest(const Io& io, const double* values, std::uint64_t particle) noexcept
@@ -67,13 +62,25 @@ void System::sendToGraph(const Io& io, const double* values, std::uint64_t parti
     }
 }
 
+void System::publishBatched(const BatchEvents::Published& entry) noexcept
+{
+    sendToGraph(*entry.io, entry.values.data(), particleData.id[entry.slot]);
+}
+
+auto System::publishRoom(std::size_t range) const noexcept -> std::size_t
+{
+    const auto& extra = plan(1).extra();
+    const auto heard = std::any_of(extra.signalOutputs.begin(), extra.signalOutputs.end(),
+        [](const Io* io) { return nonzero(io->root); });
+    return heard ? std::min<std::size_t>(queueCapacity, range * extra.publishes) : 0;
+}
+
 // What a lane of the batched Update kept beside its entries.
 void System::publishRest(BatchEvents& events) noexcept
 {
-    if (events.publishedExtra != 0)
+    if (events.rest)
     {
         queues->sent = true;
-        dropGameEvents(events.publishedExtra);
         for (auto pin = std::size_t{}; pin < events.newest.size() && pin < queues->pins.size(); ++pin)
             if (const auto& newest = events.newest[pin]; newest.id != 0)
                 keepNewest(*queues->pins[pin].io, newest.values.data(), newest.id);
@@ -216,21 +223,5 @@ void CpuParticleWorld::signalValueNodes(std::vector<std::array<std::uint8_t, 16>
         for (const auto& stage : system->tables->stages)
             for (const auto& io : stage.io)
                 if (io.pin != UINT32_MAX) out.push_back(io.root);
-}
-
-auto CpuParticleWorld::popEvent(CpuParticleEvent& out) noexcept -> bool
-{
-    for (auto& system : impl_->systems)
-    {
-        auto* queue = system->queues.get();
-        if (!queue) continue;
-        queue->read = true;
-        if (queue->eventCount == 0) continue;
-        out = queue->events[queue->eventHead];
-        queue->eventHead = (queue->eventHead + 1) % queue->events.size();
-        --queue->eventCount;
-        return true;
-    }
-    return false;
 }
 } // namespace liberafx

@@ -22,10 +22,9 @@ struct CounterEntry final {
     bool engine;        // reported by the engine glue (SpawnableHost::addEngineCount)
 };
 
-inline constexpr std::uint32_t kLbLimitCount = 39;
+inline constexpr std::uint32_t kLbLimitCount = 38;
 inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"cpu-particle-capacity", LimitClass::Constraint, "CPU particle capacity", "Capacity of each CPU Particle system (set on the node)"},
-    {"cpu-particle-event-queue", LimitClass::Constraint, "CPU particle event queue", "The system's event queue capacity"},
     {"cpu-particle-signal-queue", LimitClass::Constraint, "CPU particle signal queue", "The system's signal queue capacity"},
     {"field-max-sources", LimitClass::Constraint, "Field source budget", "Max Sources of the Field (at most 8 fluids a Field)"},
     {"particle-field-points", LimitClass::Constraint, "Particle Field particles", "65536 particles per Particle Field"},
@@ -68,7 +67,7 @@ inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
 inline constexpr std::uint32_t kLbCounterCount = 13;
 inline constexpr CounterEntry kLbCounters[kLbCounterCount] = {
     {"cpuSpawns", "drop", "cpu-particle-capacity", "CPU spawns dropped (capacity)", false},
-    {"cpuEvents", "drop", "cpu-particle-event-queue", "CPU particle events dropped (queue)", false},
+    {"cpuEvents", "drop", "event-points-per-frame", "Event Points dropped (per frame)", false},
     {"cpuSignals", "drop", "cpu-particle-signal-queue", "CPU particle signals dropped (queue)", false},
     {"fieldTruncations", "truncation", "field-max-sources", "Field frames truncated (Max Sources)", false},
     {"particleFieldTruncations", "truncation", "particle-field-points", "Particle Field frames truncated (65536)", false},

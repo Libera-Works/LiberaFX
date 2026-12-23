@@ -431,17 +431,6 @@ void fixture(const char *path)
                                     "Scoped/mesh snapshot, color, UV or timing changed.");
                         }
                     }
-                    auto x = CpuParticleEvent{}, y = CpuParticleEvent{};
-                    for (;;)
-                    {
-                        const auto l = actual.popCpuParticleEvent(scope, x), r = expected.popCpuParticleEvent(scope, y);
-                        require(l == r, "Scoped CPU event count changed.");
-                        if (!l)
-                        {
-                            break;
-                        }
-                        require(std::memcmp(&x, &y, sizeof(x)) == 0, "Scoped CPU event ordering/data changed.");
-                    }
                 }
             }
             if (tick == 80 && cycle == 2)

@@ -28,15 +28,6 @@
       "fix": "Raise Capacity, lower the rate or shorten the life."
     },
     {
-      "id": "cpu-particle-event-queue",
-      "class": "constraint",
-      "title": "CPU particle event queue",
-      "value": "The system's event queue capacity",
-      "behavior": "drop",
-      "description": "The queue behind Pop CPU Particle Event. What does not fit is left out, and counted once the game has read from it. The Signals and values that particles send to the graph have no such limit.",
-      "fix": "Read the queue in every frame, or raise the queue capacity."
-    },
-    {
       "id": "cpu-particle-signal-queue",
       "class": "constraint",
       "title": "CPU particle signal queue",
@@ -378,7 +369,7 @@
   ],
   "counters": [
     { "id": "cpuSpawns", "kind": "drop", "limit": "cpu-particle-capacity", "source": "runtime", "title": "CPU spawns dropped (capacity)" },
-    { "id": "cpuEvents", "kind": "drop", "limit": "cpu-particle-event-queue", "source": "runtime", "title": "CPU particle events dropped (queue)" },
+    { "id": "cpuEvents", "kind": "drop", "limit": "event-points-per-frame", "source": "runtime", "title": "Event Points dropped (per frame)" },
     { "id": "cpuSignals", "kind": "drop", "limit": "cpu-particle-signal-queue", "source": "runtime", "title": "CPU particle signals dropped (queue)" },
     { "id": "fieldTruncations", "kind": "truncation", "limit": "field-max-sources", "source": "runtime", "title": "Field frames truncated (Max Sources)" },
     { "id": "particleFieldTruncations", "kind": "truncation", "limit": "particle-field-points", "source": "runtime", "title": "Particle Field frames truncated (65536)" },

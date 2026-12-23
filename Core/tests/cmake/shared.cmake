@@ -97,8 +97,7 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
         COMMAND liberafx_nested_spawnable_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/hier/nested-cpu-retention.lfxp"
             "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/hier/nested-capture-isolation.lfxp"
             "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/hier-extra/same-parent-template-capture.lfxp"
-            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/hier-extra/nested-cpu-only-retention.lfxp"
-            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/hier-extra/nested-cpu-events.lfxp")
+            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/hier-extra/nested-cpu-only-retention.lfxp")
 endif()
 # #255: these read compiler fixtures (native-fixture-ctest).
 liberafx_fixture_tests(

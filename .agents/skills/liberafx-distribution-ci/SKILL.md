@@ -128,6 +128,12 @@ Interfaces that are gone in the next release (#371, #372; remove this list once 
 - `LiberaSpawnableHostOptions` is 64 bytes: its five `cpuTopology*` fields are gone, and `structSize` must be `sizeof` of the struct. `libera_spawnable_host_pool_create_ex` no longer takes the `journal` argument. Rebuild every program that links `liberafx_native`.
 - C++: the builders and queries of `liberafx/engine/Topology/LbTopology.h` (`findNode`, `buildSequential`, `buildExplicit`, `rebindSurvivors`, `buildSpatial`, `neighbors`, `groupMembers`, `euclidean`, `distances`, `influence`, `blend`, `aggregateNeighbors`, `propagateNeighbors`). Use the layers of an effect's Topology graph (Chain, Spatial, Shortest Path, Propagation). `validate`, `validateNodes`, `compare`, `buildPaths`, `buildRibbon` and `updateSequential` stay.
 
+**"Pop CPU Particle Event" is gone in the next release** (#352, #402; remove this list once released):
+- C interface: `libera_spawnable_host_cpu_particle_pop_event`, `libera_spawnable_host_scoped_cpu_particle_pop_event`, `LiberaCpuParticleEvent`. C++: `popCpuParticleEvent`, `hasCpuParticleEvents`, `CpuParticleEvent`. Unreal and Unity: `PopCpuParticleEvent`, `PopScopedCpuParticleEvent` and their event type. Godot: `pop_cpu_particle_event`, `pop_scoped_cpu_particle_event` and the signal `cpu_particle_events_ready`.
+- Instead, wire the **Particle Output Signal** to an Output Signal of the graph. The game hears it like every Signal, with the position and the value of the particle that sent it.
+- The CPU Particle's **Event queue size** is called **Signal queue size**: it limits only the Signals into the particles.
+- The counter `cpuEvents` counts only Event Points beyond their limit.
+
 Changes to the C interface for games in the next release (#290 A1; remove this list once released):
 - `libera_effect_world_advance` takes a fourth argument, the world's own delta in seconds (C++ `EffectWorld::advance` too). Lingering World Fields age by it. Pass your frame delta.
 - `LiberaEffectFrame.reserved` is now `flags` and must be 0 for an ordinary frame. `LIBERA_FRAME_ALL_STEPS` runs all the time given, `LIBERA_FRAME_HOLD` runs none and keeps the effect's Fields in the world. New: `libera_spawnable_host_advance_by`.

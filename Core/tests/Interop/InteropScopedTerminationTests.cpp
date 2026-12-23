@@ -1,4 +1,5 @@
 #include "liberafx/LiberaFX.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -149,13 +150,11 @@ void verifyRootCpuAbi(const std::vector<std::uint8_t>& bytes)
 {
     auto host = Host{};
     create(host, bytes);
-    auto event = LiberaCpuParticleEvent{};
-    auto has = std::uint32_t{};
-    check(libera_spawnable_host_cpu_particle_pop_event(host.value, &event, &has));
-    require(has == 1 && event.kind == 1 && event.width == 1 &&
-        event.particleId == 1 && event.values[0] == 1, "Legacy root event payload changed.");
+    auto package = liberafx::SpawnablePackage{};
+    require(liberafx::loadSpawnablePackage(bytes.data(), bytes.size(), package) == liberafx::Result::Ok &&
+        package.cpuPrograms.size() > 24, "The root CPU fixture has no CPU system.");
     auto system = Id{};
-    std::memcpy(system.data(), event.systemId, system.size());
+    std::copy_n(package.cpuPrograms.data() + 8, 16, system.data());
     const auto root = Id{};
     auto count = std::uint32_t{};
     check(libera_spawnable_host_cpu_particle_count(host.value, system.data(), &count));
@@ -169,12 +168,6 @@ void verifyRootCpuAbi(const std::vector<std::uint8_t>& bytes)
     check(libera_spawnable_host_scoped_cpu_particle_at(host.value, root.data(), 0, system.data(), 0, &snapshot));
     require(std::memcmp(&oldSnapshot, &snapshot, sizeof(snapshot)) == 0,
         "Explicit root scope returned a different snapshot.");
-    check(libera_spawnable_host_scoped_cpu_particle_pop_event(host.value, root.data(), 0, &event, &has));
-    require(has == 1 && event.particleId == 2, "Root APIs did not share the same event queue.");
-    check(libera_spawnable_host_cpu_particle_pop_event(host.value, &event, &has));
-    require(has == 1 && event.particleId == 3, "Legacy root queue order changed.");
-    check(libera_spawnable_host_cpu_particle_pop_event(host.value, &event, &has));
-    require(has == 0, "Legacy root queue did not drain.");
 
     // A created but unadvanced root has a valid empty CPU system.
     auto emptyHost = Host{};
@@ -193,15 +186,10 @@ void verifyScopedCpuGuards(Host& host, const LiberaSpawnableHostEvent& scope, co
         auto count = std::uint32_t{99};
         auto snapshot = LiberaCpuParticleSnapshot{};
         snapshot.id = 99;
-        auto event = LiberaCpuParticleEvent{};
-        event.particleId = 99;
-        auto has = std::uint32_t{99};
         return libera_spawnable_host_scoped_cpu_particle_count(host.value, scope.containerId,
                    scope.instanceId, system.data(), &count) == LIBERA_BUSY && count == 0 &&
                libera_spawnable_host_scoped_cpu_particle_at(host.value, scope.containerId,
-                   scope.instanceId, system.data(), 0, &snapshot) == LIBERA_BUSY && snapshot.id == 0 &&
-               libera_spawnable_host_scoped_cpu_particle_pop_event(host.value, scope.containerId,
-                   scope.instanceId, &event, &has) == LIBERA_BUSY && has == 0 && event.particleId == 0;
+                   scope.instanceId, system.data(), 0, &snapshot) == LIBERA_BUSY && snapshot.id == 0;
     };
     auto rejected = false;
     auto other = std::thread([&] { rejected = expectBusy(); });
@@ -236,7 +224,6 @@ void verifyScopedCpuAbi(const std::vector<std::uint8_t>& bytes)
 {
     const auto child = Id{0x40, 0, 0, 0, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, 0, 0x05};
     const auto system = Id{0x40, 0, 0, 0, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, 0, 0x08};
-    const auto source = Id{0x40, 0, 0, 0, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, 0, 0x10};
     auto host = Host{};
     create(host, bytes);
     auto scope = LiberaSpawnableHostEvent{};
@@ -260,10 +247,6 @@ void verifyScopedCpuAbi(const std::vector<std::uint8_t>& bytes)
         }
     }
     require(scopeCount == 2 && scope.instanceId != 0, "Missing nested CPU instance.");
-    auto event = LiberaCpuParticleEvent{};
-    auto has = std::uint32_t{};
-    check(libera_spawnable_host_cpu_particle_pop_event(host.value, &event, &has));
-    require(has == 0, "Legacy root pop consumed a child CPU event.");
     const auto root = Id{};
     auto count = std::uint32_t{};
     check(libera_spawnable_host_scoped_cpu_particle_count(host.value, scope.containerId,
@@ -282,34 +265,19 @@ void verifyScopedCpuAbi(const std::vector<std::uint8_t>& bytes)
         const auto instance = zeroContainer ? scope.instanceId : std::uint64_t{};
         count = 99;
         snapshot.id = 99;
-        has = 99;
-        event.particleId = 99;
         require(libera_spawnable_host_scoped_cpu_particle_count(host.value, container, instance,
                     system.data(), &count) == LIBERA_INVALID_ARGUMENT && count == 0 &&
                 libera_spawnable_host_scoped_cpu_particle_at(host.value, container, instance,
-                    system.data(), 0, &snapshot) == LIBERA_INVALID_ARGUMENT && snapshot.id == 0 &&
-                libera_spawnable_host_scoped_cpu_particle_pop_event(host.value, container, instance,
-                    &event, &has) == LIBERA_INVALID_ARGUMENT && has == 0 && event.particleId == 0,
+                    system.data(), 0, &snapshot) == LIBERA_INVALID_ARGUMENT && snapshot.id == 0,
             "Mismatched container and instance IDs were not rejected.");
     }
     require(libera_spawnable_host_scoped_cpu_particle_count(host.value, nullptr, 0,
                 system.data(), &count) == LIBERA_INVALID_ARGUMENT &&
             libera_spawnable_host_scoped_cpu_particle_at(host.value, scope.containerId, scope.instanceId,
-                system.data(), 0, nullptr) == LIBERA_INVALID_ARGUMENT &&
-            libera_spawnable_host_scoped_cpu_particle_pop_event(host.value, scope.containerId,
-                scope.instanceId, &event, nullptr) == LIBERA_INVALID_ARGUMENT,
+                system.data(), 0, nullptr) == LIBERA_INVALID_ARGUMENT,
         "Null scoped CPU arguments were not rejected.");
     verifyScopedCpuGuards(host, scope, system);
 
-    const auto expectEvent = [&](std::uint64_t id, double time) {
-        check(libera_spawnable_host_scoped_cpu_particle_pop_event(host.value, scope.containerId,
-            scope.instanceId, &event, &has));
-        require(has == 1 && event.particleId == id && event.kind == 2 && event.width == 0 &&
-            event.time == time && std::memcmp(event.systemId, system.data(), system.size()) == 0 &&
-            std::memcmp(event.nodeId, source.data(), source.size()) == 0,
-            "Scoped queue lost, duplicated, or reordered a particle event.");
-    };
-    expectEvent(1, 0); // Leave the other events unread until after retirement.
     check(libera_spawnable_host_advance(host.value, 1, 1));
     check(libera_spawnable_host_advance(host.value, 2, 1));
     check(libera_spawnable_host_advance(host.value, 3, 1));
@@ -322,25 +290,6 @@ void verifyScopedCpuAbi(const std::vector<std::uint8_t>& bytes)
             libera_spawnable_host_scoped_cpu_particle_at(host.value, scope.containerId,
                 scope.instanceId, system.data(), 0, &snapshot) == LIBERA_INVALID_HANDLE && snapshot.id == 0,
         "Retired scope retained readable particle storage.");
-    check(libera_spawnable_host_cpu_particle_pop_event(host.value, &event, &has));
-    require(has == 0, "Terminal root pop consumed a retired child event.");
-    check(libera_spawnable_host_scoped_cpu_particle_pop_event(host.value, scope.containerId,
-        scope.instanceId + 1, &event, &has));
-    require(has == 0, "A different instance resolved a retired child queue.");
-    for (auto id = 2u; id <= 3; ++id)
-    {
-        expectEvent(id, 0);
-    }
-    for (auto time = 1; time <= 3; ++time)
-    {
-        for (auto id = 1u; id <= 3; ++id)
-        {
-            expectEvent(id, time);
-        }
-    }
-    check(libera_spawnable_host_scoped_cpu_particle_pop_event(host.value, scope.containerId,
-        scope.instanceId, &event, &has));
-    require(has == 0 && event.particleId == 0, "Retired scoped CPU queue did not drain.");
 }
 }
 

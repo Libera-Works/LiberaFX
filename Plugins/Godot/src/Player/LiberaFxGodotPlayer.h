@@ -303,16 +303,7 @@ public:
     void bindResource(host::EngineAssetKind kind, const std::string& identity, const Ref<godot::Resource>& resource);
 
 
-    Dictionary pop_cpu_particle_event()
-    {
-        return popCpuParticleEvent({});
-    }
-
-    Dictionary pop_scoped_cpu_particle_event(const String& containerId, std::int64_t instanceId);
-
 private:
-    Dictionary popCpuParticleEvent(const SpawnableScope& scope);
-
     // Every call of the game belongs on the main thread. True: it does not come from there; one warning per call name.
     bool wrongThread(const char* call) const { return offMainThread(call, toldCalls_); }
     mutable std::set<std::string> toldCalls_;

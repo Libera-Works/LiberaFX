@@ -661,13 +661,8 @@ CPU particle Sprite billboards
   `drawScale` multiplies effect-local position and XY size. Transparent sorting
   is by emitter, not by particle.
 
-  Blueprint/C++ callers use `ULiberaEffectComponent`'s `PopCpuParticleEvent` on the game
-  thread until `hasEvent` is false. Kind 1 is Property and kind 2 is Signal;
-  Width gives the meaningful lanes of Values. ParticleId is an unsigned
-  decimal string so Blueprint retains all 64 bits. Rendering does not consume
-  events. Drain each frame and before Stop/restart; size the queue for one
-  simulation advance. PopScopedCpuParticleEvent(containerId, instanceId, ...)
-  reads a child queue; the original call remains root-only.
+  To hear what a particle does, wire its Particle Output Signal to an Output
+  Signal of the graph and listen to the effect's Signals.
   CPU Sprite rendering supports nested Spawnables. Life Time stops emission,
   but particles and descendants retain their scope and renderer until done.
   Rebuild the complete plugin for format 5. Libera.Runtime.Rendering.RealRhiAcceptance

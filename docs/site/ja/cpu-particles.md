@@ -27,7 +27,7 @@ translation_url: /cpu-particles/
 
 ### 1. 親グラフ：パーティクルを置く
 
-**CPU パーティクル** を選ぶと、インスペクターで **パーティクル上限**・**シード**・**イベントキューのサイズ**・**World Field に書き込む** を設定できます。ピンには **Emitter 行列**（Emitter Matrix）（Emitter の位置）と **描画行列**（Draw Matrix）（描く位置）をつなぎます。どちらもつながないとワールド原点です。エフェクトを再生するオブジェクトから出すには **親の行列 → Emitter 行列** をつなぎます（[エフェクトをワールドに置く](authoring.md#world-placement)）。生まれる数は、ここではなく Emission ステージで決めます。
+**CPU パーティクル** を選ぶと、インスペクターで **パーティクル上限**・**シード**・**Signal キューのサイズ**（1 ステップにパーティクルへ入る Signal の数）・**World Field に書き込む** を設定できます。ピンには **Emitter 行列**（Emitter Matrix）（Emitter の位置）と **描画行列**（Draw Matrix）（描く位置）をつなぎます。どちらもつながないとワールド原点です。エフェクトを再生するオブジェクトから出すには **親の行列 → Emitter 行列** をつなぎます（[エフェクトをワールドに置く](authoring.md#world-placement)）。生まれる数は、ここではなく Emission ステージで決めます。
 
 [![CPU Particle を置いた親グラフとインスペクター](../images/editor/cpu-particles-root-ja.png)](../images/editor/cpu-particles-root-ja.png)
 
@@ -187,7 +187,7 @@ CPU パーティクルは **プロシージャルモデル** の表面から出�
 * **パーティクル Signal 入力**（Particle Input Signal）は更新ステージに置きます。親グラフからの Signal は、次のステップですべてのパーティクルに届きます。
 * **Particle Output** はパーティクルごとに値を送ります。多くのパーティクルが 1 つの出力に書く場合は、一番新しいパーティクルの値が残ります。
 
-ゲームのコードで各パーティクルの出力イベントを受け取ることもできます。[CPU パーティクルのイベント](engine-integration.md#cpu-particle-events)を参照してください。
+パーティクル 1 つずつの出来事をゲームで受け取ることもできます。**パーティクル Signal 出力** をグラフの出力 Signal につなぎます。[パーティクルから送る Signal](game-io.md#particle-signals) を参照してください。
 
 ## 近くのパーティクルに反応する
 

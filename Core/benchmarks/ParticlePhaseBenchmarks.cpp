@@ -5,7 +5,7 @@
 // #270: --checksum prints, after the frames, a hash of every CPU system's particles (id, position, colour, size bits),
 // so two compiles of one effect can be compared bit for bit. #298: the hash covers every measured frame;
 // --fixed-step N runs the package at N steps a second and --varying-scale changes the time scale every frame.
-// #151: the hash also covers age, lifetime and the published events; each system's stages are listed with their path.
+// #151: the hash also covers age and lifetime; each system's stages are listed with their path.
 #include "../tests/TestThreads.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "../Source/Host/LbPhaseTimers.h"
@@ -115,7 +115,7 @@ int main(int argc, char** argv)
         if (checksum && CpuParticleWorld::create(package.cpuPrograms.data(), package.cpuPrograms.size(), nullptr, 0, systems) != Result::Ok)
             throw std::runtime_error("The CPU systems cannot be listed.");
         auto hash = std::uint64_t{14695981039346656037ull};
-        auto particles = std::size_t{}, events = std::size_t{};
+        auto particles = std::size_t{};
         const auto hashBytes = [&](const void* data, std::size_t size) {
             for (auto index = std::size_t{}; index < size; ++index)
                 hash = (hash ^ static_cast<const unsigned char*>(data)[index]) * 1099511628211ull;
@@ -146,13 +146,6 @@ int main(int argc, char** argv)
                 }
                 particles += count;
             }
-            // #151: the events the particles published, in their order.
-            auto event = CpuParticleEvent{};
-            while (host->popCpuParticleEvent(event))
-            {
-                hashBytes(&event, sizeof(event));
-                ++events;
-            }
         };
         phase_timers::totals() = {};
         phase_timers::stepTotals() = {};
@@ -169,7 +162,7 @@ int main(int argc, char** argv)
         countAllocations = false;
         if (checksum)
             std::cout << "# checksum=" << std::hex << hash << std::dec << ",systems=" << systems->systemCount()
-                      << ",particles=" << particles << ",events=" << events << '\n';
+                      << ",particles=" << particles << '\n';
         auto live = std::size_t{};
         host->cpuParticleCount(system, live);
         std::cout << std::fixed << std::setprecision(4) << "# batching=" << (options.cpuParticleBatching ? "auto" : "disabled")

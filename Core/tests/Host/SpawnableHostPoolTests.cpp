@@ -204,10 +204,6 @@ void compare(SpawnableHost& actual,SpawnableHost& expected,const std::array<std:
         check(actual.cpuParticleTiming({},system.data(),index,lt)); check(expected.cpuParticleTiming({},system.data(),index,rt));
         require(std::memcmp(&left,&right,sizeof(left))==0 && lt.age==rt.age && lt.life==rt.life,"Recycled host differs from fresh state/timing.");
     }
-    auto le=CpuParticleEvent{},re=CpuParticleEvent{};
-    for (;;) { const auto l=actual.popCpuParticleEvent(le),r=expected.popCpuParticleEvent(re);
-        require(l==r,"Recycled host changed CPU event count."); if (!l) break;
-        require(std::memcmp(&le,&re,sizeof(le))==0,"Recycled host changed CPU event data."); }
     auto lg=NamedIoEvent{},rg=NamedIoEvent{};
     for (;;) { const auto l=actual.popGameIoEvent(lg),r=expected.popGameIoEvent(rg);
         require(l==r,"Recycled host changed named IO event count."); if (!l) break;

@@ -253,39 +253,4 @@ auto SpawnableHost::cpuParticleReadRender(const SpawnableScope& scope, const std
     const auto instance = state ? impl_->findInstance(*state, scope.instanceId) : nullptr;
     return instance && instance->cpuParticles ? instance->cpuParticles->readRender(id, first, particles, capacity, written, custom, customStride, impl_->renderBlend()) : Result::InvalidHandle;
 }
-
-auto SpawnableHost::popCpuParticleEvent(CpuParticleEvent& out) noexcept -> bool
-{
-    return popCpuParticleEvent(SpawnableScope{}, out);
-}
-auto SpawnableHost::popCpuParticleEvent(const SpawnableScope& scope,
-                                        CpuParticleEvent& out) noexcept -> bool
-{
-    out = {};
-    if (scope.kind == SpawnableScopeKind::Effect)
-    {
-        return impl_->cpuParticles && impl_->cpuParticles->popEvent(out);
-    }
-    auto state = impl_->findTemplate(scope.containerId);
-    auto instance = state ? impl_->findInstance(*state, scope.instanceId) : nullptr;
-    if (instance && instance->cpuParticles &&
-        instance->cpuParticles->popEvent(out))
-    {
-        return true;
-    }
-    const auto found = std::find_if(
-        impl_->retiredCpuEvents.begin(), impl_->retiredCpuEvents.end(),
-        [&](const auto& item) {
-            return item.instanceId == scope.instanceId &&
-                   spawnable_host_detail::sameId(item.containerId.data(),
-                                                 scope.containerId);
-        });
-    if (found == impl_->retiredCpuEvents.end())
-    {
-        return false;
-    }
-    out = found->event;
-    impl_->retiredCpuEvents.erase(found);
-    return true;
-}
 }

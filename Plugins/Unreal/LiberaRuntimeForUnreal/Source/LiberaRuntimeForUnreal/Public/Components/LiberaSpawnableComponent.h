@@ -212,34 +212,6 @@ struct FLiberaPointSetPointsSlot
     bool bDirty = true;
 };
 
-USTRUCT(BlueprintType)
-struct FLiberaCpuParticleEvent
-{
-    GENERATED_BODY()
-
-    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|CPU Particles")
-    FGuid SystemId;
-
-    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|CPU Particles")
-    FGuid NodeId;
-
-    // Decimal string preserves the full unsigned native ID in Blueprint.
-    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|CPU Particles")
-    FString ParticleId;
-
-    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|CPU Particles")
-    double Time = 0;
-
-    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|CPU Particles")
-    FVector4 Values = FVector4(0, 0, 0, 0);
-
-    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|CPU Particles")
-    int32 Kind = 0;
-
-    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|CPU Particles")
-    int32 Width = 0;
-};
-
 /** One ordinary Draw as the native renderer submits it (for inspection and tests). */
 struct FLiberaNativeDrawInfo
 {
@@ -690,9 +662,6 @@ public:
     // CPU Ribbon Consumer). Render states pin it to reject stale boundaries.
     uint64 GetRenderHostGeneration() const { return HostGeneration; }
     ELiberaRuntimeResult ReadCpuParticleCount(FGuid systemId, uint32& count) const;
-    ELiberaRuntimeResult PopCpuParticleEvent(FLiberaCpuParticleEvent& particleEvent, bool& hasEvent);
-    ELiberaRuntimeResult PopScopedCpuParticleEvent(FGuid containerId, int64 instanceId,
-        FLiberaCpuParticleEvent& particleEvent, bool& hasEvent);
     ELiberaRuntimeResult ReadCpuParticleCount(FGuid containerId, int64 instanceId,
         FGuid systemId, uint32& count) const;
     ELiberaRuntimeResult ReadCpuParticleTiming(FGuid containerId, int64 instanceId,

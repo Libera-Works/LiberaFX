@@ -551,11 +551,11 @@ frame that is about 2,240 worlds stepped one after another inside the instance l
   (`runCpuGroup`, `LbSpawnableHostCpuGroups.cpp`).
 - **Why the order does not matter.** A world's advance reads only its own instance (its root values, real time and
   delta) and writes only its own particles and its instance's Point Set counts. What the frame does after it — the
-  pump, the next instances — does not read the world before the next frame: CPU events are popped by the game and
-  routed signals are delivered at the next frame's `deliverSignals`. Each world keeps its own time and delta, so
+  pump, the next instances — does not read the world before the next frame: what the particles sent is
+  delivered at the next frame's `deliverSignals`. Each world keeps its own time and delta, so
   different speeds (time dilation per effect, fixed steps) never split a group.
 - **Anything that needs a waiting world advances it first** (`flushCpuStep`): an instance that ends or is destroyed in
-  the pump (`recycleCpuWorld`, `preserveCpuEvents`), a force-terminate (`forceTerminate` runs the whole group), an
+  the pump (`recycleCpuWorld`), a force-terminate (`forceTerminate` runs the whole group), an
   owner signal or deferred signal sent to the instance, owner-destroy. The world's holder
   (`InstanceInfo::cpuParticles`, `GuardedCpuWorld`) stops test and Debug builds (`LIBERAFX_PENDING_CPU_GUARD`) when a
   waiting world is touched without that, so a missed place fails loudly instead of reading a stale world. Every way
@@ -972,14 +972,14 @@ queue, which drops and counts what does not fit, so their order is part of the r
 
 - An output Signal is a command (`kLbPublishSignal`) with the mask of its arrival. An output Property reads its node's
   column as the Signals left it, after the particle's commands (`BatchExtras::outputs`).
-- A block only keeps them (`BatchEvents::published`), at most a queue's length per lane, the rest counted. The join
+- A block only keeps them (`BatchEvents::published`): the Signals that the graph hears, with the Properties of their particles. The join
   publishes them lane by lane, so in slot order, between the replayed blocks; after a command error what came before it
   stays. A block of births keeps Spawn's and Update's apart and publishes them particle by particle.
 - What only an input Signal reaches is not in the plan. A step in which one arrives runs on the interpreter, through the
   stage's shared VM with the kept state (`Events`); the next step is in blocks again.
 
-`CpuGameIo-*`: Signals from a Compare node, the stage's flow and an input Signal, a count behind them, both stages, a queue of
-100 with more outputs than that, and an error on particle 40.
+`CpuGameIo-*`: Signals from a Compare node, the stage's flow and an input Signal, a count behind them, both stages, Signals
+that the graph does not hear, and an error on particle 40.
 
 ### Branches that Current Phase chooses, Branch Time, Previous Value (2026-12-22)
 

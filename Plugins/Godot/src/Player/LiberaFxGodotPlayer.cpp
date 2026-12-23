@@ -489,16 +489,9 @@ int LiberaFxEffect::complete_shared(uint64_t generation, double elapsed, Result 
             // The start step runs inside the game's call: its events, and the end of an effect that is over already, come
             // with the next advance.
             if (inStartStep_) return code(Result::Ok);
-            const auto self = static_cast<std::uint64_t>(get_instance_id());
             if (!deliverGameIoEvents()) return code(Result::Ok);
-            if (playback_->packageHost->hasCpuParticleEvents()) {
-                emit_signal("cpu_particle_events_ready");
-                if (!alive(self) || generation != playbackGeneration_) {
-                    return code(Result::Ok);
-                }
-            }
             if (playback_ && playback_->packageHost->rootFinished()) {
-                // The last values, statistics and particle events stay readable without the render nodes and the GPU part.
+                // The last values and statistics stay readable without the render nodes and the GPU part.
                 auto finished = std::move(playback_->packageHost);
                 static_cast<void>(finished->handOverGlobalSignals()); // #290: what a handler made it send at the very end
                 release(STATE_FINISHED);

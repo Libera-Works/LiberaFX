@@ -14,7 +14,7 @@ namespace liberafx {
 // Same order as the "counters" of Limits.json (static_assert below).
 enum class StatisticsCounter : std::uint32_t {
     CpuSpawns = 0,                // spawns beyond a CPU system's capacity
-    CpuEvents = 1,                // particle events beyond the event queue
+    CpuEvents = 1,                // Event Points beyond what a system keeps in a step
     CpuSignals = 2,               // signals beyond a system's signal queue
     FieldTruncations = 3,         // Field binds that left sources out (Max Sources)
     ParticleFieldTruncations = 4, // Particle Field gathers beyond 65536 particles

@@ -748,27 +748,6 @@ With nothing on the pin each engine draws its built-in ribbon:
 
 Camera-facing ribbons face each camera that draws them: in split screen every view gets its own strip, while the trail is simulated once. They need at least one enabled camera to start in Unity; it does not have to be the Main Camera. Under an orthographic camera they face the view direction instead of the camera position.
 
-<a id="cpu-particle-events"></a>
-
-## CPU particle events
-
-To react to a particle in the game, wire its **Particle Output Signal** to an Output Signal of the graph: each event then has the values of the particle that sent it ([Signals from particles](game-io.md#particle-signals)). You need nothing from this section for that.
-
-A **Particle Output** in a CPU Particle stage also queues one message per particle for native code:
-
-```
-systemId, nodeId, particleId, time, kind, width, values[4]
-```
-
-The values are what the effect computed: metres, Y up, positions counted from the effect's origin. Turn a position, direction, rotation or length into the engine's with the [same functions as an output of the effect](game-io.md).
-
-Messages survive the particle's death in the same step. Drain them from the engine thread:
-
-* Root systems: `SpawnableHost::popCpuParticleEvent`, the matching C ABI, or the adapter's event API.
-* Systems inside Spawnables: pass the container GUID and native instance ID to `PopScopedCpuParticleEvent` (Unity, Unreal), `pop_scoped_cpu_particle_event` (Godot) or the scoped native API. Unread events stay under their scope after the instance retires; Stop or restart discards them.
-
-The queue holds as many messages as the CPU Particle's queue capacity. **Drain it every frame**: what does not fit is left out, and once you have read from the queue it is counted ([`cpuEvents`](limits-and-costs.md#what-is-counted)). The effect goes on, and its graph gets every Signal and value either way. No SDK callback runs on the simulation worker.
-
 ## Post Process
 
 A **Post Process Screen** node at the top of the Effect Graph changes the whole screen while the effect plays: exposure, saturation, contrast, tint, vignette, chromatic aberration, flash, radial blur, bloom and distortion strength. Every input is a change from neutral, so 0 does nothing. Wire curves or signals into the inputs to time them. **Weight** scales them all. **Falloff Start** and **Falloff End** (metres from the camera to the effect) fade the weight with distance; **Fade Off Screen** drops it to 0 when the effect is outside the view. **Blur Centre at Effect** puts the radial blur centre where the effect is on screen. When several effects are in view, **Priority** and **Mode** decide how they combine: an Override replaces everything of lower priority, and Blend cards at or above it add.

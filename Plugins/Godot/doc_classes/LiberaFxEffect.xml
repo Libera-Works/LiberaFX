@@ -271,20 +271,6 @@
 				Plays [member package] from the start. Goes on when the effect is [member paused], and does nothing when it is playing already; see [method restart]. While a soft library of the package is not bound yet, the state is [constant STATE_LOADING] and the effect starts once it is bound. Returns [code]0[/code] when it worked, otherwise a result code. [method get_gpu_error] says why it does not play.
 			</description>
 		</method>
-		<method name="pop_cpu_particle_event">
-			<return type="Dictionary" />
-			<description>
-				The next event of the CPU particles at the root of the effect, or an empty dictionary.
-			</description>
-		</method>
-		<method name="pop_scoped_cpu_particle_event">
-			<return type="Dictionary" />
-			<param index="0" name="container_id" type="String" />
-			<param index="1" name="instance_id" type="int" />
-			<description>
-				The next event of the CPU particles of one instance.
-			</description>
-		</method>
 		<method name="prewarm">
 			<return type="int" />
 			<param index="0" name="capacity" type="int" default="16" />
@@ -570,11 +556,6 @@
 			<param index="1" name="progress" type="float" />
 			<description>
 				The range of an animation has ended, with the values of [method _clip_ending].
-			</description>
-		</signal>
-		<signal name="cpu_particle_events_ready">
-			<description>
-				There are events for [method pop_cpu_particle_event].
 			</description>
 		</signal>
 		<signal name="property_changed">

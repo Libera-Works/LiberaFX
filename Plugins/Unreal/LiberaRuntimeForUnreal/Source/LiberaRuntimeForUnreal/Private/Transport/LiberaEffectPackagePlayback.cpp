@@ -206,30 +206,6 @@ void ULiberaEffectComponent::ReleasePackagePlayback()
     SetComponentTickEnabled(false);
 }
 
-ELiberaRuntimeResult ULiberaEffectComponent::PopCpuParticleEvent(
-    FLiberaCpuParticleEvent& particleEvent, bool& hasEvent)
-{
-    if (PackagePlayback)
-    {
-        return PackagePlayback->PopCpuParticleEvent(particleEvent, hasEvent);
-    }
-    particleEvent = {};
-    hasEvent = false;
-    return ELiberaRuntimeResult::NotReady;
-}
-
-ELiberaRuntimeResult ULiberaEffectComponent::PopScopedCpuParticleEvent(
-    FGuid containerId, int64 instanceId, FLiberaCpuParticleEvent& particleEvent, bool& hasEvent)
-{
-    if (PackagePlayback)
-    {
-        return PackagePlayback->PopScopedCpuParticleEvent(containerId, instanceId, particleEvent, hasEvent);
-    }
-    particleEvent = {};
-    hasEvent = false;
-    return ELiberaRuntimeResult::NotReady;
-}
-
 void ULiberaEffectComponent::ForwardHostEvent(const FLiberaSpawnableHostEvent& event)
 {
     SyncPackageState();

@@ -281,23 +281,6 @@ namespace LiberaFx.Unity
             return host != current ? NativeResult.Ok : result;
         }
 
-        public NativeResult PopCpuParticleEvent(out CpuParticleEvent particleEvent, out bool hasEvent)
-        {
-            return PopScopedCpuParticleEvent(null, 0, out particleEvent, out hasEvent);
-        }
-
-        public NativeResult PopScopedCpuParticleEvent(byte[] containerId, ulong instanceId,
-            out CpuParticleEvent particleEvent, out bool hasEvent)
-        {
-            particleEvent = default;
-            hasEvent = false;
-            var current = host;
-            if (current == null) return NativeResult.NotReady;
-            if (debugPending || ownerThreadId != System.Threading.Thread.CurrentThread.ManagedThreadId)
-                return NativeResult.Busy;
-            return current.PopCpuParticleEvent(containerId, instanceId, out particleEvent, out hasEvent);
-        }
-
         internal NativeResult ReadRootValue(string nodeGuid, out NativeValue value)
         {
             if (host == null) { value = default; return NativeResult.NotReady; }

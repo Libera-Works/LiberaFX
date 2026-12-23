@@ -102,19 +102,6 @@ struct PointSetCurveSlot final {
     std::uint32_t count = 1;
 };
 
-// Every outbound message retains its origin, including messages from particles
-// that died in the same step. Property=1, Signal=2. No engine callback is invoked.
-struct CpuParticleEvent final {
-    std::uint8_t systemId[16]{};
-    std::uint8_t nodeId[16]{};
-    std::uint64_t particleId = 0;
-    double time = 0;
-    double values[4]{};
-    std::uint32_t kind = 0;
-    std::uint32_t width = 0;
-};
-static_assert(sizeof(CpuParticleEvent) == 88);
-
 // Whole-effect owner creates this once. All particles use contiguous caller
 // (effect-host)-owned work/default slabs; no per-node/per-frame allocations.
 // Descriptors and payload must outlive the world. Calls are serialized by the
@@ -253,12 +240,10 @@ public:
     Result readRender(const std::uint8_t systemId[16], std::size_t first,
         RenderParticle* particles, std::size_t capacity, std::size_t& written,
         double* custom = nullptr, std::size_t customStride = 0, double blend = 1) const noexcept;
-    bool popEvent(CpuParticleEvent& out) noexcept;
     // Caller owns capacity * slotCount floats, in active-particle-major order.
     Result readMaterialCustom(const std::uint8_t systemId[16], std::size_t first,
         const std::uint32_t* slots, std::size_t slotCount, float* values,
         std::size_t capacity, std::size_t& written) const noexcept;
-    std::size_t pendingEventCount() const noexcept;
     std::size_t activeCount() const noexcept;
     // Live particles an ending scope waits for: all but Direct Draw items (persistent systems), which
     // exist while their scope does and never hold its end.
@@ -304,6 +289,7 @@ public:
     // A system whose id is in `systems` receives another seed (math::receivedSeed, with the play's truly random number).
     void setInstanceSeed(std::uint32_t seed, const std::vector<SystemSeed>& systems = {}, std::uint32_t trulyRandom = 0) noexcept;
 private:
+    friend struct SpawnableHostTestAccess;
     struct Impl;
     explicit CpuParticleWorld(std::unique_ptr<Impl> impl) noexcept;
     std::unique_ptr<Impl> impl_;

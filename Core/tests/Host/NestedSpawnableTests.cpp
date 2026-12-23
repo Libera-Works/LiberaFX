@@ -451,42 +451,6 @@ void verifyNestedCpuOnlyRetention(const std::string& path)
     }
     require(!host->popEvent(event), "Duplicate CPU subtree retirement notice.");
 }
-
-void verifyTerminalCpuEvents(const std::string& path)
-{
-    auto host = host::PlaybackHost{};
-    (void)createHost(path, host);
-    const auto child = parseId("40000000-0000-4000-8000-000000000005");
-    auto scope = SpawnableScope{};
-    scope.kind = SpawnableScopeKind::Instance;
-    std::copy(child.begin(), child.end(), scope.containerId);
-    require(host->advance(0, 0) == Result::Ok, "Could not start CPU event fixture.");
-    auto lifecycle = SpawnableHostEvent{};
-    while (host->popEvent(lifecycle))
-    {
-        if (childSpawn(lifecycle, child))
-        {
-            scope.instanceId = lifecycle.instanceId;
-        }
-    }
-    require(scope.instanceId && host->hasCpuParticleEvents(),
-            "Aggregate predicate did not report a live child queue.");
-    require(host->advance(1, 1) == Result::Ok &&
-                host->advance(2, 1) == Result::Ok &&
-                host->advance(3, 1) == Result::Ok &&
-                host->advance(4, 1) == Result::Ok && host->rootFinished(),
-            "CPU event fixture did not finish naturally.");
-    auto event = CpuParticleEvent{};
-    require(!host->popCpuParticleEvent(event) && host->hasCpuParticleEvents(),
-            "An empty root pop hid a retired child queue.");
-    auto events = 0u;
-    while (host->popCpuParticleEvent(scope, event))
-    {
-        ++events;
-    }
-    require(events == 12 && !host->hasCpuParticleEvents(),
-            "Aggregate predicate did not track the terminal drain.");
-}
 } // namespace liberafx::nested_spawnable_tests
 
 auto main(int argc, char** argv) -> int
@@ -494,8 +458,8 @@ auto main(int argc, char** argv) -> int
     using namespace liberafx::nested_spawnable_tests;
     try
     {
-        require(argc == 5 || argc == 6,
-                "Usage: liberafx_nested_spawnable_tests <retention.lfxp> <capture.lfxp> <same-parent.lfxp> <cpu-retention.lfxp> [cpu-events.lfxp]");
+        require(argc == 5,
+                "Usage: liberafx_nested_spawnable_tests <retention.lfxp> <capture.lfxp> <same-parent.lfxp> <cpu-retention.lfxp>");
         for (auto cycle = 0; cycle < 4; ++cycle)
         {
             std::cout << "Nested fixture cycle " << cycle << std::endl;
@@ -504,10 +468,6 @@ auto main(int argc, char** argv) -> int
             verifyCaptureIsolation(argv[2]);
             verifySameParentTemplateCapture(argv[3]);
             verifyNestedCpuOnlyRetention(argv[4]);
-            if (argc == 6)
-            {
-                verifyTerminalCpuEvents(argv[5]);
-            }
             for (const auto &entry : pools)
             {
                 require(entry.second->stats().active == 0 && entry.second->stats().available == 2,

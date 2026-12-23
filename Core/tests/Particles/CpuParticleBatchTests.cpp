@@ -1,4 +1,5 @@
 #include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "../../Source/Host/LbSpawnableHostInternal.h"
 #include "../../Source/Particles/LbCpuParticlesInternal.h"
 #include "../TestThreads.h"
 #include <algorithm>
@@ -8,6 +9,24 @@
 #include <iterator>
 #include <stdexcept>
 
+namespace liberafx {
+// What the particles of a scope sent to the graph around them in the last step, before the graph hears it in the next.
+struct SpawnableHostTestAccess {
+    static auto sent(SpawnableHost& host, const SpawnableScope& scope) -> std::vector<const cpu_particle_detail::EventQueues*>
+    {
+        auto out = std::vector<const cpu_particle_detail::EventQueues*>{};
+        const auto add = [&](const CpuParticleWorld* world) {
+            if (!world) return;
+            for (const auto& system : world->impl_->systems) out.push_back(system->queues.get());
+        };
+        auto& impl = *host.impl_;
+        if (scope.kind == SpawnableScopeKind::Effect) add(impl.cpuParticles.get());
+        else if (auto* state = impl.findTemplate(scope.containerId))
+            if (auto* instance = impl.findInstance(*state, scope.instanceId)) add(instance->cpuParticles.get());
+        return out;
+    }
+};
+}
 namespace liberafx::cpu_particle_batch_tests {
 inline std::uint32_t lanes = 1;
 void require(bool condition, const char* message) { if (!condition) throw std::runtime_error(message); }
@@ -33,16 +52,31 @@ void moveOwner(SpawnableHost& host, int frame)
         0, 0, 0, 1};
     check(host.setOwnerMatrix(matrix, 16));
 }
-// The events both hosts published since the last call: the same ones in the same order. Returns how many.
-std::size_t compareEvents(SpawnableHost& automatic, SpawnableHost& reference)
+// The Signals and output Properties that the particles sent in the last step: the same in the same order. Returns how many.
+std::size_t compareSent(SpawnableHost& automatic, SpawnableHost& reference, const SpawnableScope& inFirst = {}, const SpawnableScope& inSecond = {},
+    std::vector<cpu_particle_detail::SentSignals::Signal>* signals = nullptr)
 {
-    auto a = CpuParticleEvent{}, b = CpuParticleEvent{};
-    for (auto count = std::size_t{};; ++count) {
-        const auto hasA=automatic.popCpuParticleEvent(a), hasB=reference.popCpuParticleEvent(b);
-        require(hasA==hasB, "Batch changed event count.");
-        if (!hasA) return count;
-        require(std::memcmp(&a,&b,sizeof(a))==0, "Batch changed event payload or ordering.");
+    const auto first = SpawnableHostTestAccess::sent(automatic, inFirst), second = SpawnableHostTestAccess::sent(reference, inSecond);
+    require(first.size() == second.size(), "The hosts have other systems.");
+    auto count = std::size_t{};
+    for (auto system = std::size_t{}; system < first.size(); ++system) {
+        require(!first[system] == !second[system], "Batch changed which systems send.");
+        if (!first[system]) continue;
+        const auto &a = *first[system], &b = *second[system];
+        require(a.pending.list.size() == b.pending.list.size(), "Batch changed how many Signals the particles sent.");
+        require(std::equal(a.pending.list.begin(), a.pending.list.end(), b.pending.list.begin(), [](const auto& left, const auto& right) {
+            return left.particleId == right.particleId && left.io->node == right.io->node && left.io->stage == right.io->stage; }),
+            "Batch changed the order of the Signals.");
+        require(a.pending.rows == b.pending.rows, "Batch changed the values that go with a Signal.");
+        for (auto pin = std::size_t{}; pin < a.pins.size(); ++pin) {
+            require(a.pins[pin].particleId == b.pins[pin].particleId &&
+                (a.pins[pin].particleId == 0 || a.pins[pin].values == b.pins[pin].values), "Batch changed an output Property.");
+            count += a.pins[pin].particleId != 0 ? 1 : 0;
+        }
+        count += a.pending.list.size();
+        if (signals) signals->insert(signals->end(), a.pending.list.begin(), a.pending.list.end());
     }
+    return count;
 }
 // #402: the same for what the graph sent to the game.
 void compareHeard(SpawnableHost& automatic, SpawnableHost& reference)
@@ -86,7 +120,7 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
             [](const auto& callback) { return callback.operation==0x36; });
         const auto* queues=system->queues.get();
         require((queues!=nullptr)==(publishes || receives) && (!queues || (queues->pending.list.empty() &&
-            queues->events.empty()!=publishes && queues->incoming.empty()!=receives)), "Event queues were allocated for a system that cannot use them.");
+            queues->incoming.empty()!=receives)), "Event queues were allocated for a system that cannot use them.");
         // #151: the plan says why a stage needs the interpreter.
         require((system->tables->stages[1].planFallback == CpuBatchFallback::None) == system->stages[1].batched &&
             (system->tables->stages[0].planFallback == CpuBatchFallback::None) == system->stages[0].batched,
@@ -130,8 +164,9 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
     const auto stageIo=[&](auto&& wanted) {
         return std::any_of(systems.begin(),systems.end(),[&](const auto& system) {
             return std::any_of(system->tables->stages.begin(),system->tables->stages.end(),[&](const auto& stage) {
-                return std::any_of(stage.io.begin(),stage.io.end(),[&](const auto& io) { return wanted(io.kind); }); }); }); };
-    const auto publishing=stageIo([](auto kind) { return kind==1 || kind==3; }), receiving=stageIo([](auto kind) { return kind==2; });
+                return std::any_of(stage.io.begin(),stage.io.end(),[&](const auto& io) { return wanted(io); }); }); }); };
+    const auto publishing=stageIo([](const auto& io) { return (io.kind==1 || io.kind==3) && cpu_particle_detail::nonzero(io.root); }),
+        receiving=stageIo([](const auto& io) { return io.kind==2; });
     auto published = std::size_t{};
     auto time = 0.0;
     for (auto frame=0;frame<300;++frame) {
@@ -158,7 +193,7 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
         require(actual == expected, "Batch and interpreter returned different status codes.");
         if (expectError && frame == errorFrame) {
             require(actual == expectedFailure, "Batched evaluation did not preserve the first failure in particle order.");
-            static_cast<void>(compareEvents(*automatic, *reference));
+            static_cast<void>(compareSent(*automatic, *reference));
             return;
         }
         check(actual);
@@ -196,10 +231,10 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
             require(automatic->cpuParticleRead({},system->id.data(),count+1,copied.data(),nullptr,1,written)==Result::InvalidArgument && written==0,
                 "Bulk read must reject an index past the live range.");
         }
-        published += compareEvents(*automatic, *reference);
+        published += compareSent(*automatic, *reference);
         compareHeard(*automatic, *reference);
     }
-    require((published != 0) == publishing, "A stage with outputs published nothing.");
+    require((published != 0) == publishing, "A stage whose outputs the graph reads sent nothing, or one that nobody reads sent something.");
     // #151: the statistics report the path each stage took and the reason; the reference host has batching off.
     auto effect = EffectStatistics{};
     auto automaticSystems = std::vector<SystemStatistics>{}, referenceSystems = std::vector<SystemStatistics>{};
@@ -257,7 +292,7 @@ void groupReplay(const char* path)
         check(hosts[which]->advance(0, 0));
     }
     std::vector<SpawnableScope> instances[2];
-    auto published = std::vector<CpuParticleEvent>{}; // by one instance in one step
+    auto published = std::vector<cpu_particle_detail::SentSignals::Signal>{}; // by one instance in one step
     for (auto frame = 1; frame <= 61; ++frame)
     {
         for (auto which = 0; which < 2; ++which)
@@ -269,6 +304,7 @@ void groupReplay(const char* path)
             if (frame == 10) check(host.forceTerminate(instances[which][0]));
             const auto result = host.advance(frame / 60.0, 1.0 / 60);
             require(result == (frame < 61 ? Result::Ok : Result::DivideByZero), "The group did not fail in the expected step.");
+            for (auto event = NamedIoEvent{}; host.popGameIoEvent(event);) {}
             for (auto event = SpawnableHostEvent{}; host.popEvent(event);)
             {
                 if (event.kind != SpawnableHostEventKind::Spawn) continue;
@@ -284,22 +320,13 @@ void groupReplay(const char* path)
             // After the failing instance the interpreter runs none; on several threads the next one has run already.
             if (frame == 61 && index == 2) continue;
             published.clear();
-            auto a = CpuParticleEvent{}, b = CpuParticleEvent{};
-            for (;;)
-            {
-                const auto hasA = hosts[0]->popCpuParticleEvent(instances[0][index], a);
-                const auto hasB = hosts[1]->popCpuParticleEvent(instances[1][index], b);
-                require(hasA == hasB, "An instance of the group published more or less than on the interpreter.");
-                if (!hasA) break;
-                require(std::memcmp(&a, &b, sizeof(a)) == 0, "An instance of the group published something else, or in another order.");
-                if (a.kind == 2) published.push_back(a);
-            }
+            static_cast<void>(compareSent(*hosts[0], *hosts[1], instances[0][index], instances[1][index], &published));
             if (frame < 61 || index != 1) continue;
             // Particles 1 to 39 come before the one that fails.
             require(published.size() >= 39 && published.back().particleId == 39, "The replayed block did not publish its Signals.");
             for (auto first = published.begin(); first != published.end(); ++first)
                 require(std::none_of(first + 1, published.end(), [&](const auto& other) { return other.particleId == first->particleId &&
-                    std::memcmp(other.nodeId, first->nodeId, sizeof(first->nodeId)) == 0; }), "The replay published a Signal twice.");
+                    other.io == first->io; }), "The replay published a Signal twice.");
         }
         if (frame != 6 && frame != 61) continue;
         auto effect = EffectStatistics{};

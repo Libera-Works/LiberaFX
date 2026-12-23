@@ -450,22 +450,15 @@ multiplies effect-local position and XY particle size. Native snapshots are
 read on the main thread.
 
 The managed C ABI wrapper requires a native SDK/plugin that exports
-`libera_spawnable_host_cpu_particle_count`, `libera_spawnable_host_cpu_particle_at`,
-and `libera_spawnable_host_cpu_particle_pop_event` (80-byte snapshots, 88-byte
-events). On the main thread, call `LiberaFxEffect.PopCpuParticleEvent`
-or the native managed host equivalent until `hasEvent` is false. Kind 1 is
-Property and kind 2 is Signal; read `Width` lanes from X/Y/Z/W. Rendering does
-not consume events. Drain each frame and before Stop/restart; queue capacity
-must accommodate the output from one simulation advance.
+`libera_spawnable_host_cpu_particle_count` and `libera_spawnable_host_cpu_particle_at`.
+To hear what a particle does, wire its Particle Output Signal to an Output
+Signal of the graph and listen to the effect's Signals.
 
 CPU Sprite rendering works at the root and in nested Spawnable scopes. Each
 dynamic instance owns its particle storage and direct batch. Life Time stops
 emission, then waits for particles and descendants before removing rendering.
-Use PopScopedCpuParticleEvent(containerId, instanceId, ...) for a child queue;
-the original PopCpuParticleEvent continues to read only the root queue.
-The native plugin must additionally export the scoped_cpu_particle_count,
-scoped_cpu_particle_at and scoped_cpu_particle_pop_event functions under the
-libera_spawnable_host_ prefix. Rebuild the plugin; the older released bridge
+The native plugin must additionally export the scoped_cpu_particle_count and
+scoped_cpu_particle_at functions under the libera_spawnable_host_ prefix. Rebuild the plugin; the older released bridge
 does not support format 5. LiberaFxHierarchyVerification.Run exercises a
 compiler-produced nested fixture, retained pixels, subtree force and restart.
 

@@ -1078,7 +1078,8 @@ auto System::observe(void*, const std::uint8_t nodeId[16]) noexcept -> Result
         return Result::NotReady;
     }
     const auto* io = system->signalOutput(nodeId);
-    return io ? system->publish(*io, nullptr, system->lastTime) : Result::Ok;
+    if (io) system->sendToGraph(*io, nullptr, system->particleData.id[slot]);
+    return Result::Ok;
 }
 
 struct EmitterState final {

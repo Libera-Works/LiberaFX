@@ -840,14 +840,6 @@ namespace LiberaFx.Unity
                         return Native.libera_spawnable_host_cpu_particle_at(Alive, pointer, index, out particle);
                 }
 
-                public NativeResult PopCpuParticleEvent(out CpuParticleEvent particleEvent, out bool hasEvent)
-                {
-                    var result = Native.libera_spawnable_host_cpu_particle_pop_event(
-                        Alive, out particleEvent, out var available);
-                    hasEvent = result == NativeResult.Ok && available != 0;
-                    return result;
-                }
-
                 internal NativeResult CpuParticleCount(byte[] containerId, ulong instance,
                     byte[] systemId, out uint count)
                 {
@@ -887,28 +879,6 @@ namespace LiberaFx.Unity
                     {
                         return Native.libera_spawnable_host_scoped_cpu_particle_at(
                             Alive, container, instance, system, index, out particle);
-                    }
-                }
-
-                public NativeResult PopCpuParticleEvent(byte[] containerId, ulong instance,
-                    out CpuParticleEvent particleEvent, out bool hasEvent)
-                {
-                    if (containerId == null && instance == 0)
-                    {
-                        return PopCpuParticleEvent(out particleEvent, out hasEvent);
-                    }
-                    particleEvent = default;
-                    hasEvent = false;
-                    if (containerId == null || containerId.Length != 16 || instance == 0)
-                    {
-                        return NativeResult.InvalidArgument;
-                    }
-                    fixed (byte* container = containerId)
-                    {
-                        var result = Native.libera_spawnable_host_scoped_cpu_particle_pop_event(
-                            Alive, container, instance, out particleEvent, out var available);
-                        hasEvent = result == NativeResult.Ok && available != 0;
-                        return result;
                     }
                 }
 

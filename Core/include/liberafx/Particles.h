@@ -26,15 +26,6 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scoped
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
     const uint8_t systemId[16], uint32_t first, LiberaCpuParticleSnapshot* snapshots,
     LiberaCpuParticleTiming* timings, uint32_t capacity, uint32_t* written);
-typedef struct LIBERA_INTEROP_ALIGN(8) LiberaCpuParticleEvent {
-    uint8_t systemId[16];
-    uint8_t nodeId[16];
-    uint64_t particleId;
-    double time;
-    double values[4];
-    uint32_t kind;
-    uint32_t width;
-} LiberaCpuParticleEvent;
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_particle_count(
     LiberaSpawnableHostHandle host, const uint8_t systemId[16], uint32_t* outCount);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_particle_at(
@@ -44,20 +35,15 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_pa
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scoped_cpu_particle_timing(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
     const uint8_t systemId[16], uint32_t index, double* outAge, double* outLife);
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_particle_pop_event(
-    LiberaSpawnableHostHandle host, LiberaCpuParticleEvent* out, uint32_t* hasEvent);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scoped_cpu_particle_count(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
     const uint8_t systemId[16], uint32_t* outCount);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scoped_cpu_particle_at(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
     const uint8_t systemId[16], uint32_t index, LiberaCpuParticleSnapshot* out);
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scoped_cpu_particle_pop_event(
-    LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
-    LiberaCpuParticleEvent* out, uint32_t* hasEvent);
 
-/* #109 counted drops: CPU particle spawns beyond capacity and events/signals beyond their queues since the host
-   started. The effect keeps running; engines report a warning when a count grows. */
+/* #109 counted drops: CPU particle spawns beyond capacity, Event Points beyond their limit and signals beyond
+   their queue since the host started. The effect keeps running; engines report a warning when a count grows. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_particle_drops(
     LiberaSpawnableHostHandle host, uint64_t* spawns, uint64_t* events, uint64_t* signals);
 
@@ -68,8 +54,6 @@ LIBERA_INTEROP_ASSERT(sizeof(LiberaCpuParticleSnapshot) == 48 &&
     offsetof(LiberaCpuParticleSnapshot, color) == 20);
 LIBERA_INTEROP_ASSERT(sizeof(LiberaCpuParticleTiming) == 16 &&
     LIBERA_INTEROP_ALIGNOF(LiberaCpuParticleTiming) == 8);
-LIBERA_INTEROP_ASSERT(sizeof(LiberaCpuParticleEvent) == 88 &&
-    offsetof(LiberaCpuParticleEvent, values) == 48);
 #endif
 
 #ifdef __cplusplus

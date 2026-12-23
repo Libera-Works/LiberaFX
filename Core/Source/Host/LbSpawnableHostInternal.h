@@ -428,11 +428,6 @@ struct SpawnableHost::Impl final {
     std::array<std::uint8_t, 16> containerId{};
     GeneratorInstanceId instanceId = 0;
   };
-  struct RetiredCpuEvent final {
-    std::array<std::uint8_t, 16> containerId{};
-    GeneratorInstanceId instanceId = 0;
-    CpuParticleEvent event{};
-  };
 
   spawnable_host_detail::CurveStore rootCurveOverrides;
   // #153: one immutable package shared by every host of a prepared pool (a copy per host cost its full size).
@@ -525,7 +520,6 @@ struct SpawnableHost::Impl final {
   std::vector<Instance *> pendingCpuRoots;
   std::vector<std::uint32_t> pendingCpuChunks;
   CpuGroupPath cpuGroupPath{}, cpuGroupFrame{};
-  std::vector<RetiredCpuEvent> retiredCpuEvents;
   std::vector<ScheduledRoute> scheduledRoutes;
   double time = -1;
   spawnable_host_detail::RootScopeRecord rootScope; // #369: the root's life; InstanceInfo is an instance's
@@ -1190,8 +1184,6 @@ struct SpawnableHost::Impl final {
   auto timesOf(const InstanceInfo &instance, double at) const noexcept -> GeneratorPool::InstanceFrame;
   auto finishRetiredInstance(TemplateState &state, const InstanceInfo &instance,
                              RetirementCursor &cursor) -> Result;
-  auto preserveCpuEvents(TemplateState &state,
-                         InstanceInfo &instance) -> Result;
   auto applyCaptures(
       TemplateState &state, GeneratorInstanceId id,
       const std::optional<std::vector<SpawnablePackageCapture>> &inputs,

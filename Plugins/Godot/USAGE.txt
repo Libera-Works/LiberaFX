@@ -658,21 +658,12 @@ Group's non-zero Global Order is set as render_priority on the renderer's own ma
 ones (bound Engine Materials are not changed). Engine Materials that read object-space positions of a ribbon or a
 metaball surface see that space moved to the owner's position.
 
-On the main thread, call `pop_cpu_particle_event()` until it returns an empty
-dictionary. For automatic playback, connect `cpu_particle_events_ready` and
-drain synchronously there.
-Kind 1 is Property and kind 2 is Signal. `particle_id` is an unsigned decimal
-string and `values` contains `width` values. At natural completion, polling
-may still drain the queues; the completed host is released only after all root
-and scoped CPU queues are empty.
-Explicit Stop or replacement releases that queue, so drain beforehand. The
-renderer does not consume events; size the queue for one simulation advance.
+To hear what a particle does, wire its Particle Output Signal to an Output
+Signal of the graph and connect `signal_received`.
 
 CPU Sprite rendering supports root and nested Spawnable scopes. Each dynamic
 instance owns its MultiMesh and instance RID; Life Time stops emission but keeps
 rendering alive until that scope's particles and descendants finish.
-Use pop_scoped_cpu_particle_event(container_id, instance_id) for a child queue;
-pop_cpu_particle_event() remains root-only and cannot discard child events.
 The production-extension regression Tests/nested_cpu_render_smoke.gd consumes
 LIBERAFX_HIERARCHY_FIXTURE (the compiler nested-cpu-only-retention package).
 It checks real pixels after both parent/child deadlines, natural cleanup and

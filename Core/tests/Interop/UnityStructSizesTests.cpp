@@ -46,7 +46,6 @@ const Struct kStructs[] = {
     SAME_NAME(VertexAnimationInfo), SAME_NAME(VertexAnimationTexture),
     {"AtlasFrame", sizeof(LiberaAtlasFrame)},
     {"SpriteVertex", sizeof(LiberaSpriteVertex)},
-    {"CpuParticleEvent", sizeof(LiberaCpuParticleEvent)},
     {"SpawnableHostOptions", sizeof(LiberaSpawnableHostOptions)},
     {"NativeHostPoolOptions", sizeof(LiberaSpawnableHostPoolOptions)},
     {"SharedEffectFrame", sizeof(LiberaEffectFrame)},
