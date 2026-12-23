@@ -229,7 +229,7 @@ letters in a project file or in an effect no source above has a clear sentence**
 | --- | --- | --- | --- |
 | 0 | **Named columns** in baked points: file form, reader, package, the interface in the table | round trip; broken counts, names and lengths refused; a particle reads a column | yes; #115 builds on it |
 | **1** | **The dialog and the card**, installed fonts and font files. The card holds the curves in the form of the spline; points from them; MCP; sample **letters that gather, stand and burst one by one**; docs | points on a square letter by hand; holes; same bytes twice; a missing letter; no font needed at export; one undo step, Cancel adds nothing; a font from a file; a PC without the font; three engines play the sample | yes |
-| 2 | **Several curves in one set** (Core, shader, converter), for letters and for both splines: Sample Curve, Sweep and ribbons along letters | a set of two circles equals two sets of one; CPU and GPU the same; one curve gives the bytes of today | yes |
+| 2 | **Several curves in one set** (Core, shader, converter), for letters and for both splines: Sample Curve, Sweep and ribbons along letters. As built, the ribbon is the Sweep with the section Strip, which makes one for each curve; no card of its own | a set of two circles equals two sets of one; CPU and GPU the same; one curve gives the bytes of today | yes |
 | 3 | **Letters as a shape**: faces with holes, thickness, first step of a Procedural Model; particles born anywhere on a letter | area against the curves; no triangle turned over; closed | flat faces yes; drawing them needs step 6 of the shapes |
 | 4 | **Pairs and joined scripts**, vertical writing | "AV" closer than "A V"; small letters in vertical text | yes |
 

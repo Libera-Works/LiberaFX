@@ -21,7 +21,8 @@ internal static class ModelInPlanTests
     {
         Refusals();
         Playback();
-        Console.WriteLine("Models that start from a Point Set passed: chains, circles, refusals, an engine mesh that comes late and changes.");
+        NeonLetters();
+        Console.WriteLine("Models that start from a Point Set passed: chains, circles, refusals, letters as tubes, an engine mesh that comes late and changes.");
     }
 
     private static JsonElement Json(object value) => JsonSerializer.SerializeToElement(value);
@@ -244,6 +245,46 @@ internal static class ModelInPlanTests
             Supply(1);
             Drawn();
             Require(Set(0).SequenceEqual(rows) && Message() is null, "The mesh that fits fills the set again.");
+            Export<Destroy>("libera_procedural_adapter_destroy")(adapter);
+            Export<Destroy>("libera_render_description_destroy")(description);
+            Check(Export<Release>("libera_spawnable_host_release")(host));
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(view);
+            NativeLibrary.Free(library);
+        }
+    }
+
+    // #116: a Sweep along the curves of a text, from the graph to the mesh that the runtime draws. LIBERA has ten curves.
+    private static void NeonLetters()
+    {
+        var sweep = Node("GeometrySweep", "Tube", Text("path", "pointSet"), Text("pointSet", "Word"), new("radius", "float", Json(.02f)), new("segments", "int", Json(64)), new("sides", "int", Json(6)));
+        var result = Node(ProceduralGeometryGraph.ResultKind, "Result");
+        var model = Node("ProceduralModel", "Neon") with { ChildGraph = new([sweep, result], [new(sweep.Id, result.Id, "geometry", "value")]) };
+        var compiled = SpawnableGroupPackage.Compile(Effect(model, ("Word", Node(TextPointSource.TextKind, "Word", Text("points", "curves")))));
+        var package = SpawnableGroupPackageBinary.Serialize(compiled);
+        var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
+        var view = Marshal.AllocHGlobal(88);
+        try
+        {
+            T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
+            Check(Export<CreateHost>("libera_spawnable_host_create")(package, (ulong)package.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
+            var message = new byte[512];
+            var render = compiled.RootRenderConfiguration;
+            Require(Export<Describe>("libera_render_describe")(render, (ulong)render.Length, 0, out var description, message, (ulong)message.Length) == 0, Encoding.UTF8.GetString(message));
+            var index = JsonDocument.Parse(render).RootElement.GetProperty("proceduralResources").EnumerateArray().ToList().FindIndex(item => item.GetProperty("kind").GetString() == "ProceduralModel");
+            Check(Export<CreateAdapter>("libera_procedural_adapter_create")(description, (uint)index, out var adapter));
+            Check(Export<Advance>("libera_spawnable_host_advance")(host, 0, 0));
+            Check(Export<Update>("libera_procedural_adapter_update")(adapter, host, 0, 0, out _));
+            Check(Export<Model>("libera_procedural_adapter_model")(adapter, view));
+            var vertices = Marshal.ReadInt32(view, 16);
+            Require(vertices == 10 * 65 * 7, $"Ten curves are ten tubes of 65 rings: {vertices} vertices.");
+            var floats = new float[vertices * 18];
+            Marshal.Copy(Marshal.ReadIntPtr(view), floats, 0, floats.Length);
+            var points = floats.Chunk(18).ToArray();
+            float Width(int axis) => points.Max(point => point[axis]) - points.Min(point => point[axis]);
+            Require(Math.Abs(Width(2) - .04f) < .002f && Width(0) > 2 * Width(1) && Width(1) > .3f, $"The letters stand in the plane of the text: {Width(0)} x {Width(1)} x {Width(2)}.");
             Export<Destroy>("libera_procedural_adapter_destroy")(adapter);
             Export<Destroy>("libera_render_description_destroy")(description);
             Check(Export<Release>("libera_spawnable_host_release")(host));

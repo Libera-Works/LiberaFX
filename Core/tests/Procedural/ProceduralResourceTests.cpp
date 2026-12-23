@@ -405,6 +405,16 @@ static void sweepAlongAPointSet()
     set = {};
     LIBERAFX_CHECK(heightOf(following) > 5 && !dirty);
     definition.steps[0].sweep.moving = 0;
+    // #116 several curves in the set: a skin on each. The same model as a set of one curve, which says nothing of the number.
+    auto letters = knots;
+    letters.insert(letters.end(), knots.begin(), knots.end());
+    const std::uint32_t counts[]{3, 0, 3};
+    const std::uint8_t closed[]{1, 0, 0};
+    LIBERAFX_CHECK(set.configureCurves(letters.data(), counts, closed, 3, point_set::CurveType::CatmullRom) == Result::Ok);
+    auto several = Resource(definition);
+    LIBERAFX_CHECK(several.initialize() == LIBERA_OK && several.update({}, 0, dirty, points) == LIBERA_OK && dirty && several.view(view) == LIBERA_OK);
+    validGeometry(view);
+    LIBERAFX_CHECK(view.vertexCount == 2 * 33 * 13);
     // A Point Set that is no spline: nothing is drawn, and one message.
     LIBERAFX_CHECK(set.configure(view) == Result::Ok);
     auto wrong = Resource(definition);
