@@ -5642,6 +5642,7 @@
       "group": "authoring",
       "summary": "Inline groups, group assets/library, exposed group parameters and the standard module library.",
       "paths": [
+        "Converter/Cpu/FixedChoiceLowering.cs",
         "Editor/Models/Graph/GroupBoundaryLowering.cs",
         "Editor/Models/Graph/GroupBoundarySchema.cs",
         "Editor/Models/Graph/GroupExposedItem.cs",
@@ -5654,6 +5655,8 @@
         "Editor/Views/Graph/InlineGraphHost.cs",
         "Editor/Views/Windows/GroupExposedEditorWindow*",
         "Editor/Views/Windows/GroupUpdatesWindow*",
+        "docs/design/graph-group-inputs.md",
+        "Tests/GroupInputDefaultTests.cs",
         "Tests/InlineGroupTests.cs",
         "Tests/InlineGroupInterfaceTests.cs",
         "Tests/GroupExposedSchemaTests.cs",
@@ -5669,7 +5672,7 @@
       "dependsOn": ["graph-model", "vfx-program", "graph-editor"],
       "ui": ["--inline-groups-ui", "--group-exposed-schema", "--standard-modules-ui"],
       "tests": {
-        "dotnet": ["--inline-groups", "--inline-groups-ui", "--group-exposed-schema", "--standard-modules", "--standard-modules-ui", "--billboard-groups", "--common-modules", "--linked-standard-modules", "--editor-checks"]
+        "dotnet": ["--group-inputs", "--inline-groups", "--inline-groups-ui", "--group-exposed-schema", "--standard-modules", "--standard-modules-ui", "--billboard-groups", "--common-modules", "--linked-standard-modules", "--editor-checks"]
       },
       "smoke": {
         "dotnet": ["--inline-groups", "--group-exposed-schema"]

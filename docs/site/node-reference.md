@@ -2533,7 +2533,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 `GroupInputBool` — Define a value input at the boundary of the containing Group.
 
-- **Inputs:** None
+- **Inputs:** Default `value`: `Bool`
 - **Outputs:** Implicit definition port: `Bool`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
@@ -2544,7 +2544,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 `GroupInputColor` — Define a value input at the boundary of the containing Group.
 
-- **Inputs:** None
+- **Inputs:** Default `value`: `Color`
 - **Outputs:** Implicit definition port: `Color`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
@@ -2555,7 +2555,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 `GroupInputFloat` — Define a value input at the boundary of the containing Group.
 
-- **Inputs:** None
+- **Inputs:** Default `value`: `Float`
 - **Outputs:** Implicit definition port: `Float`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
@@ -2566,7 +2566,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 `GroupInputInt32` — Define a value input at the boundary of the containing Group.
 
-- **Inputs:** None
+- **Inputs:** Default `value`: `Int32`
 - **Outputs:** Implicit definition port: `Int32`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
@@ -2577,7 +2577,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 `GroupInputMatrix` — Define a value input at the boundary of the containing Group.
 
-- **Inputs:** None
+- **Inputs:** Default `value`: `Matrix`
 - **Outputs:** Implicit definition port: `Matrix`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 
@@ -2595,7 +2595,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 `GroupInputVector2` — Define a value input at the boundary of the containing Group.
 
-- **Inputs:** None
+- **Inputs:** Default `value`: `FloatX2`
 - **Outputs:** Implicit definition port: `FloatX2`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
@@ -2606,7 +2606,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 `GroupInputVector3` — Define a value input at the boundary of the containing Group.
 
-- **Inputs:** None
+- **Inputs:** Default `value`: `FloatX3`
 - **Outputs:** Implicit definition port: `FloatX3`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
@@ -2617,7 +2617,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 `GroupInputVector4` — Define a value input at the boundary of the containing Group.
 
-- **Inputs:** None
+- **Inputs:** Default `value`: `FloatX4`
 - **Outputs:** Implicit definition port: `FloatX4`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**

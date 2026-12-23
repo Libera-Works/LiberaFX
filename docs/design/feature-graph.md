@@ -842,13 +842,13 @@ Inline groups, group assets/library, exposed group parameters and the standard m
 
 - Depends on: `graph-model`, `vfx-program`, `graph-editor`
 - Used by: `effect-node`, `shared-libraries`
-- Files: `Editor/Models/Graph/GroupBoundaryLowering.cs`, `Editor/Models/Graph/GroupBoundarySchema.cs`, `Editor/Models/Graph/GroupExposedItem.cs`, `Editor/Services/Assets/GroupAsset*.cs`, `Editor/Services/Assets/GroupCompilationResolver.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Inline.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.GroupAssets.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.GroupParameters.cs`, `Editor/ViewModels/Graph/GroupUpdateCandidate.cs`, `Editor/Views/Graph/InlineGraphHost.cs`, `Editor/Views/Windows/GroupExposedEditorWindow*`, `Editor/Views/Windows/GroupUpdatesWindow*`, `Tests/InlineGroupTests.cs`, `Tests/InlineGroupInterfaceTests.cs`, `Tests/GroupExposedSchemaTests.cs`, `Tests/GroupExposedInterfaceTests.cs`, `Tests/GroupLibraryTests.cs`, `Tests/GroupCompilationTests.cs`, `Tests/LinkedStandardModuleTests.cs`, `Tests/GroupBoundaryTests.cs`, `Tests/CommonModuleTests.cs`, `Editor/Assets/Nodes/Group*.json`, `Editor/Assets/Nodes/GraphGroup.json`
+- Files: `Converter/Cpu/FixedChoiceLowering.cs`, `Editor/Models/Graph/GroupBoundaryLowering.cs`, `Editor/Models/Graph/GroupBoundarySchema.cs`, `Editor/Models/Graph/GroupExposedItem.cs`, `Editor/Services/Assets/GroupAsset*.cs`, `Editor/Services/Assets/GroupCompilationResolver.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Inline.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.GroupAssets.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.GroupParameters.cs`, `Editor/ViewModels/Graph/GroupUpdateCandidate.cs`, `Editor/Views/Graph/InlineGraphHost.cs`, `Editor/Views/Windows/GroupExposedEditorWindow*`, `Editor/Views/Windows/GroupUpdatesWindow*`, `docs/design/graph-group-inputs.md`, `Tests/GroupInputDefaultTests.cs`, `Tests/InlineGroupTests.cs`, `Tests/InlineGroupInterfaceTests.cs`, `Tests/GroupExposedSchemaTests.cs`, `Tests/GroupExposedInterfaceTests.cs`, `Tests/GroupLibraryTests.cs`, `Tests/GroupCompilationTests.cs`, `Tests/LinkedStandardModuleTests.cs`, `Tests/GroupBoundaryTests.cs`, `Tests/CommonModuleTests.cs`, `Editor/Assets/Nodes/Group*.json`, `Editor/Assets/Nodes/GraphGroup.json`
 - Translations: `Inline.*`, `Modules.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--inline-groups-ui`, `--group-exposed-schema` (smoke), `--standard-modules-ui` |
-| Logic | .NET | `--inline-groups` (smoke), `--standard-modules`, `--billboard-groups`, `--common-modules`, `--linked-standard-modules`, `--editor-checks` |
+| Logic | .NET | `--group-inputs`, `--inline-groups` (smoke), `--standard-modules`, `--billboard-groups`, `--common-modules`, `--linked-standard-modules`, `--editor-checks` |
 
 #### Editor Shell and Settings (`editor-shell`)
 

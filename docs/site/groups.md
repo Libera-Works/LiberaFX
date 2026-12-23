@@ -53,6 +53,21 @@ Inside the group, add **Group Input** and **Group Output** nodes (Bool, Color, F
 
 To let the parent change a setting without opening the group, select a node inside, and in the Inspector use **Expose … on the parent group** on the parameter; curves are exposed with **Expose selected curve(s)**. **Configure exposed items** on the group chooses what the group shows.
 
+#### What a pin gives without a wire
+
+A **Group Input** has an input pin of its own, **Default**. Type a number under its "▸", or wire a node to it, such as **Time**. A pin of the group takes the first of these that there is:
+
+1. the wire on the group's pin;
+2. the number set on this use, if you exposed the Group Input's Value;
+3. the wire on **Default** inside the group;
+4. the number on the Group Input.
+
+A pin that takes its value from a node inside shows it, for example `Speed = Time`. Reset the number on a use to get the node back.
+
+#### Settings that choose
+
+Expose a number or an Enum that chooses in a [**Select**](signals-and-lifecycle.md#select) or an **Enum Select** to offer variants of a group. As long as the choice is a fixed number, the exported effect contains only the chosen input, separately for each use, so further variants cost nothing at run time.
+
 ### Reuse it in other effects
 
 1. Choose a **Group library directory** in **Edit → Settings → Project → Projects and Folders** and save the profile.

@@ -2533,7 +2533,7 @@ title: 標準ノード図鑑
 
 `GroupInputBool` — 所属する Groupの境界に値の入力を作ります。
 
-- **入力:** なし
+- **入力:** 既定値 `value`: `Bool`
 - **出力:** 定義上の既定ピン: `Bool`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
@@ -2544,7 +2544,7 @@ title: 標準ノード図鑑
 
 `GroupInputColor` — 所属する Groupの境界に値の入力を作ります。
 
-- **入力:** なし
+- **入力:** 既定値 `value`: `Color`
 - **出力:** 定義上の既定ピン: `Color`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
@@ -2555,7 +2555,7 @@ title: 標準ノード図鑑
 
 `GroupInputFloat` — 所属する Groupの境界に値の入力を作ります。
 
-- **入力:** なし
+- **入力:** 既定値 `value`: `Float`
 - **出力:** 定義上の既定ピン: `Float`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
@@ -2566,7 +2566,7 @@ title: 標準ノード図鑑
 
 `GroupInputInt32` — 所属する Groupの境界に値の入力を作ります。
 
-- **入力:** なし
+- **入力:** 既定値 `value`: `Int32`
 - **出力:** 定義上の既定ピン: `Int32`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
@@ -2577,7 +2577,7 @@ title: 標準ノード図鑑
 
 `GroupInputMatrix` — 所属する Groupの境界に値の入力を作ります。
 
-- **入力:** なし
+- **入力:** 既定値 `value`: `Matrix`
 - **出力:** 定義上の既定ピン: `Matrix`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 
@@ -2595,7 +2595,7 @@ title: 標準ノード図鑑
 
 `GroupInputVector2` — 所属する Groupの境界に値の入力を作ります。
 
-- **入力:** なし
+- **入力:** 既定値 `value`: `FloatX2`
 - **出力:** 定義上の既定ピン: `FloatX2`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
@@ -2606,7 +2606,7 @@ title: 標準ノード図鑑
 
 `GroupInputVector3` — 所属する Groupの境界に値の入力を作ります。
 
-- **入力:** なし
+- **入力:** 既定値 `value`: `FloatX3`
 - **出力:** 定義上の既定ピン: `FloatX3`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
@@ -2617,7 +2617,7 @@ title: 標準ノード図鑑
 
 `GroupInputVector4` — 所属する Groupの境界に値の入力を作ります。
 
-- **入力:** なし
+- **入力:** 既定値 `value`: `FloatX4`
 - **出力:** 定義上の既定ピン: `FloatX4`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
