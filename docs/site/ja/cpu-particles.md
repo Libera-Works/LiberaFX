@@ -27,7 +27,7 @@ translation_url: /cpu-particles/
 
 ### 1. 親グラフ：パーティクルを置く
 
-**CPU パーティクル** を選ぶと、インスペクターで **パーティクル上限**・**シード**・**イベントキューのサイズ**・**World Field に書き込む** を設定できます。ピンには **Emitter 行列**（Emitter Matrix）（Emitter の位置）と **描画行列**（Draw Matrix）（描く位置）をつなぎます。どちらもつながないとワールド原点です。エフェクトを再生するオブジェクトから出すには **Owner Matrix → Emitter Matrix** をつなぎます（[エフェクトをワールドに置く](authoring.md#world-placement)）。生まれる数は、ここではなく Emission ステージで決めます。
+**CPU パーティクル** を選ぶと、インスペクターで **パーティクル上限**・**シード**・**イベントキューのサイズ**・**World Field に書き込む** を設定できます。ピンには **Emitter 行列**（Emitter Matrix）（Emitter の位置）と **描画行列**（Draw Matrix）（描く位置）をつなぎます。どちらもつながないとワールド原点です。エフェクトを再生するオブジェクトから出すには **親の行列 → Emitter 行列** をつなぎます（[エフェクトをワールドに置く](authoring.md#world-placement)）。生まれる数は、ここではなく Emission ステージで決めます。
 
 [![CPU Particle を置いた親グラフとインスペクター](../images/editor/cpu-particles-root-ja.png)](../images/editor/cpu-particles-root-ja.png)
 
@@ -51,7 +51,7 @@ translation_url: /cpu-particles/
 
 [![移動積分とインスペクターが表示された更新グラフ](../images/editor/cpu-particles-update-ja.png)](../images/editor/cpu-particles-update-ja.png)
 
-### 5. 描画：見た目を選ぶ
+### 5. 描画：見た目を選ぶ {#5-renderers-choose-how-particles-look}
 
 描画（Renderer）のカードは最後に並びます。**+ 描画 (Renderer) を追加** で増やし、**削除** で取り除けます。
 
@@ -106,7 +106,7 @@ Sprite・Model・Metaball のカードの **グラフを編集** で、そのレ
 
 パーティクルの開始時に出す分は **Initial Burst** に入れます。Effect Graph の **開始時（On Start）** を Burst のピンにつなぐ形にはしません。Effect Graph の **開始時（On Start）→ Then** は、Spawnable Group などもっと大きな部分を始めたり順番を付けたりするのに使います（[花火サンプル](fireworks.md) を参照）。
 
-Emission グラフが連続放出 Emitter と Initial Burst だけなら、パーティクルはもう出すものがないと分かります。**連続放出 Emitter** が 0 なら、粒が消えたあとエフェクトは[自動で終われます](signals-and-lifecycle.md)。それ以外の Emission グラフ（Burst のピンがあるものなど）は、まだ出すかもしれないと扱われるので、それを持つエフェクトのルートは自動では終わりません。寿命を付けた Spawnable Group に入れるか、ゲームから終わらせます。
+Emission グラフが連続放出 Emitter と Initial Burst だけなら、パーティクルはもう出すものがないと分かります。**連続放出 Emitter** が 0 なら、粒が消えたあとエフェクトは[自動で終われます](signals-and-lifecycle.md#how-an-effect-ends)。それ以外の Emission グラフ（Burst のピンがあるものなど）は、まだ出すかもしれないと扱われるので、それを持つエフェクトのルートは自動では終わりません。寿命を付けた Spawnable Group に入れるか、ゲームから終わらせます。
 
 ## 放出の形を作る
 
@@ -120,12 +120,12 @@ Emission グラフが連続放出 Emitter と Initial Burst だけなら、パ�
 
 パーティクルはそれぞれ、CPU パーティクルの **シード** とパーティクル ID から作った自分の **シード** を持つので、同じグラフとシードなら再生のたびに同じ結果になります。Spawn や Update に置いた Random ノードはつなぐ必要がありません。つながっていない Seed はパーティクルのシードになり、Sample Index もノードごとに決まります（[シード付き乱数](quaternion-random.md#unconnected-seed)）。すべてのパーティクルで同じ値にしたいときは、Seed に定数をつなぎます。同じ Seed で同じ順番に生まれた GPU のパーティクルは、同じ乱数を引きます（[GPU の乱数](gpu-particles.md#random)）。エフェクトのインスタンスはそれぞれ自分のインスタンスシードもシードに混ぜるので、置いたものや生成されたものは見た目がばらつきます。インスタンスシードが同じなら、同じ結果になります（[同じ見た目をくり返す、毎回変える](time-and-determinism.md#seeds)）。Random ノードの **ノードシード** を変えると、そのノード専用の乱数列になります（[ノードシード](quaternion-random.md#node-seed) を見てください）。
 
-動く Emitter にパーティクルを追従させるには、**CPU パーティクル → Emitter Matrix** に変換をつなぎ、更新ステージで **Follow Emitter** モジュールを使います（**Emitter Input → Delta Matrix** を自分でつないでも構いません）。最初のステップや Emitter Matrix が未接続のときは動きません。
+動く Emitter にパーティクルを追従させるには、**CPU パーティクル → Emitter 行列** に変換をつなぎ、更新ステージで **Follow Emitter** モジュールを使います（**Emitter 入力 → Delta Matrix** を自分でつないでも構いません）。最初のステップや Emitter Matrix が未接続のときは動きません。
 
 生成・更新ステージの中では：
 
 * Position などの読み取りノードは、ステージ開始時の値を返します。同じステージで先に書いた値は返しません。
-* **パーティクルの経過時間**（Particle Age）は粒自身の年齢（秒）です。**Time** はエフェクト（Spawnable の中ではそのインスタンス）の時間で、どの粒でも同じ値です。線のない F-Curve もこの時間に従います。[時間](signals-and-lifecycle.md#時間) を参照してください。
+* **パーティクルの経過時間**（Particle Age）は粒自身の年齢（秒）です。**Time** はエフェクト（Spawnable の中ではそのインスタンス）の時間で、どの粒でも同じ値です。線のない F-Curve もこの時間に従います。[時間](signals-and-lifecycle.md#time) を参照してください。
 * **パーティクルのステップ時間差**（Particle Step Delta）はシミュレーションのステップ時間（生まれた瞬間は 0）です。**Frame Delta** はゲームのフレーム時間です。
 * 年齢が寿命に達したパーティクルは消えます。
 
@@ -164,7 +164,7 @@ CPU パーティクルは **プロシージャルモデル** の表面から出�
 
 1. ドキュメントの最初の画面で、**Attribute Graph** カードの **グラフを編集** を選びます。
 2. **プロシージャルモデル** と **Point Set Output** を置きます。モデルの形（たとえば Sphere）を選び、**Point Set Output → ソース** につなぎます。Point Set に名前（たとえば `Sphere`）を付けます。
-3. ルートに戻って **Effect Graph** を開き、**CPU Particle → 生成** を開きます。
+3. ルートに戻って **Effect Graph** を開き、**CPU パーティクル → 生成** を開きます。
 4. **Point Set Sample** を置き、設定の **Point Set** で `Sphere` を選びます。パーティクルごとに表面の場所を 1 つ選び、**Location** として出力します。
 5. Location を **Read Point Attributes** につなぎます。**位置** をパーティクルの位置に、**法線** に速さを掛けたものを速度につなぎます。
 6. エフェクトを再生します。新しいパーティクルが形の上に現れ、外へ進みます。
@@ -173,8 +173,8 @@ CPU パーティクルは **プロシージャルモデル** の表面から出�
 
 * **選び方:** 表面は三角形を面積に比例して選び、その上の点を一様に選びます。頂点は頂点を選びます。**インデックス** を 0 以上にすると、乱数ではなくその三角形か頂点を選びます。点と三角形の数は **Point Set Info** で分かります。
 * **UV0 と色** は同じ場所で読みます。色はメッシュの頂点色で、テクスチャではありません。
-* **空間:** 位置と法線はモデル自身の空間です。**Emitter Input → Matrix** で動かします（サンプルは Transform Point を使っています）。
-* **あとで読み直す:** 生成ステージで Location を **Particle Stage Output → Location**（詳細のピン）につなぎます。更新ステージでは **Particle Stage Input → Location** で同じ Location が返るので、モデルが変わっても同じ表面上の点を追えます。
+* **空間:** 位置と法線はモデル自身の空間です。**Emitter 入力 → Matrix** で動かします（サンプルは Transform Point を使っています）。
+* **あとで読み直す:** 生成ステージで Location を **パーティクルステージ出力 → Location**（詳細のピン）につなぎます。更新ステージでは **パーティクルステージ入力 → Location** で同じ Location が返るので、モデルが変わっても同じ表面上の点を追えます。
 * **保存せずに同じ場所を使う:** **乱数の系列** が同じなら、生成と更新で同じ場所になります。
 
 モデルが時間で変わると、Read Point Attributes は保存した場所にある、その時点の形の値を返します。GPU パーティクルも同じ方法で Point Set を読みます。**Engine Mesh** と **Skeletal Mesh** はエンジンのメッシュを使います。これらと Field・Topology のルートは、5 分でできる [Point Set のチュートリアル](point-sets.md)で説明しています。

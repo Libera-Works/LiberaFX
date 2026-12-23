@@ -20,17 +20,17 @@ title: Goal
 
 CPU パーティクルの **生成（Spawn）** グラフで、**パーティクルステージ出力**（Particle Stage Output）の詳細ピンを開き、**Target** に位置をつなぎます。固定の点、**親の行列**（Owner Matrix）の位置、**Game I/O** の値、ランダムな点、[Point Set](point-sets.md) から読んだ点など、どの値でもかまいません。あとで色を近づけるなら **Target Color** に色をつなぎます。
 
-**Home** は配線不要です。Home を読むもの（Goal が Home の Spring、Start をつないでいない Arrive、**Particle Stage Input → Home**）があると、各パーティクルは生成時に与えられた Position を覚えます。別の点を覚えさせたいときは **Home** に自分でつなぎます。生成で Position を書いていないと Home を記録できず、コンパイル時にそう表示されます。
+**Home** は配線不要です。Home を読むもの（Goal が Home の Spring、Start をつないでいない Arrive、**パーティクルステージ入力 → Home**）があると、各パーティクルは生成時に与えられた Position を覚えます。別の点を覚えさせたいときは **Home** に自分でつなぎます。生成で Position を書いていないと Home を記録できず、コンパイル時にそう表示されます。
 
-**Source Color** も配線不要です。Source Color を読むもの（Arrive の **Color** 出力、**Particle Stage Input → Source Color**）があると、各パーティクルは生成を終えたときの Color を覚えます。生成で書いた色、何も書いていなければ白です。別の色を覚えさせたいときは **Source Color** に自分でつなぎます。
+**Source Color** も配線不要です。Source Color を読むもの（Arrive の **Color** 出力、**パーティクルステージ入力 → Source Color**）があると、各パーティクルは生成を終えたときの Color を覚えます。生成で書いた色、何も書いていなければ白です。別の色を覚えさせたいときは **Source Color** に自分でつなぎます。
 
-**更新（Update）** では **Particle Stage Input → Target / Target Color / Home / Source Color** で覚えた値を読み出し、自由に計算に使えます。
+**更新（Update）** では **パーティクルステージ入力 → Target / Target Color / Home / Source Color** で覚えた値を読み出し、自由に計算に使えます。
 
 <a id="spring-back-home"></a>
 
 ## バネで Home に戻す
 
-更新に **Spring** を置き、**Acceleration** を **Integrate Motion → Acceleration** につなぎます（重力や World Field・Local Field の力と合わせるなら、先に **Add** で足します）。**Target** に何もつながないと、**Goal** で選んだ覚えた目標（既定は Home、または Target）へ引きます。別の点へ引くなら **Target** につなぎます。
+更新に **Spring** を置き、**Acceleration** を **移動積分 → Acceleration** につなぎます（重力や World Field・Local Field の力と合わせるなら、先に **Add** で足します）。**Target** に何もつながないと、**Goal** で選んだ覚えた目標（既定は Home、または Target）へ引きます。別の点へ引くなら **Target** につなぎます。
 
 | 設定 | 意味 |
 | --- | --- |
@@ -45,9 +45,9 @@ Spring に World Field の力を足すと、キャラクターが粒を散らし
 
 ## Home を流れと一緒に動かす
 
-Home は生まれた場所に留めておく必要はありません。更新で **Particle Stage Output → Home** をほかの属性と同じように書けます。次のフレームの Spring、Arrive、**Particle Stage Input → Home** は新しい値を読みます。生成で Home を書いていなければ、最初の Home は今までどおり生成時の位置です。
+Home は生まれた場所に留めておく必要はありません。更新で **パーティクルステージ出力 → Home** をほかの属性と同じように書けます。次のフレームの Spring、Arrive、**パーティクルステージ入力 → Home** は新しい値を読みます。生成で Home を書いていなければ、最初の Home は今までどおり生成時の位置です。
 
-乱されても流れを保ちたいときに使います。更新で、何も押されていないときの粒と同じ動き（たとえば **Curl Noise** の漂い：**Particle Stage Input → Home** ＋ 漂い × Step Delta → **Particle Stage Output → Home**）で Home を動かし、Home へ向かう **Spring** を粒の力に加えます。Home はその漂いだけで動かし、Field などの力は加えません。World Field や [Actor Field](fields.md#actor-field-characters-that-push-effects) が群れを散らしても、各粒は生まれた場所ではなく、本来流れていたはずの軌道へ戻ります。押されなかった粒は Home の上にいるので、同じシードなら押された粒も押されなかった粒も同じ軌道にそろいます。
+乱されても流れを保ちたいときに使います。更新で、何も押されていないときの粒と同じ動き（たとえば **Curl Noise** の漂い：**パーティクルステージ入力 → Home** ＋ 漂い × Step Delta → **パーティクルステージ出力 → Home**）で Home を動かし、Home へ向かう **Spring** を粒の力に加えます。Home はその漂いだけで動かし、Field などの力は加えません。World Field や [Actor Field](fields.md#actor-field-characters-that-push-effects) が群れを散らしても、各粒は生まれた場所ではなく、本来流れていたはずの軌道へ戻ります。押されなかった粒は Home の上にいるので、同じシードなら押された粒も押されなかった粒も同じ軌道にそろいます。
 
 GPU パーティクルでは Update カーネルで `@Home` を書きます。たとえば `spring(@Position, @Velocity, @Home, 6, 1)` と並べて `@Home += curlnoise(@Home, 7u, 2i, 0.5) * 0.6 * dt;` と書きます。
 
@@ -57,7 +57,7 @@ GPU パーティクルでは Update カーネルで `@Home` を書きます。�
 
 ![Particle Goals の挙動カーブ：Spring の減衰比（0.3 揺れ／1.0 滑らか／2.2 ゆっくり）と Arrive の到達イージング](../images/diagrams/particle-goals-curves.png)
 
-更新に **Arrive** を置き、**Position** を **Particle Stage Output → Position** につなぎます。パーティクルは **Start**（未接続なら Home）から **Target**（未接続なら覚えた Target）へ移動し、**Arrival Time** ちょうどに到着して、その後はそこに留まります。
+更新に **Arrive** を置き、**Position** を **パーティクルステージ出力 → Position** につなぎます。パーティクルは **Start**（未接続なら Home）から **Target**（未接続なら覚えた Target）へ移動し、**Arrival Time** ちょうどに到着して、その後はそこに留まります。
 
 - **Time** は Time ピンが未接続のときの時計です。**Age** は生成からの秒数、**Normalized Age** は誕生 0・寿命の終わり 1 で数えるので、Arrival Time 1 は「消えるとき」です。
 - **Easing** で途中の動きを変えます（Ease ノードと同じ種類）。Back と Elastic は途中で目標を通り過ぎますが、最後は目標で止まります。

@@ -12,7 +12,7 @@ title: 描画
 
 | 場所 | 描くもの | カード |
 | --- | --- | --- |
-| [CPU Particle](cpu-particles.md) | 生きているパーティクルごとに 1 つ | CPU Sprite / Model / Metaball / Ribbon / Decal Renderer |
+| [CPU Particle](cpu-particles.md#5-renderers-choose-how-particles-look) | 生きているパーティクルごとに 1 つ | CPU Sprite / Model / Metaball / Ribbon / Decal Renderer |
 | [GPU Particle](gpu-particles.md#gpu-renderers-and-materials) | GPU で計算するパーティクルごとに 1 つ | GPU Sprite / Model / Metaball / Ribbon / Decal Renderer |
 | [Direct Draw](direct-draw.md) | パーティクルなしで 1 つ | Direct Sprite / Model / Metaball / Ribbon / Decal Renderer |
 

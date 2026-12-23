@@ -91,7 +91,7 @@ Render Graph には Effect Graph からの入力がありません。グラフ�
 ## 制限
 
 * Direct Draw に入れられるのは、レンダラーカード、その Material/Model 入力、コメントだけです。Emission・Spawn・Update はありません。たくさん描くときは [CPU](cpu-particles.md) か [GPU パーティクル](gpu-particles.md) を使います。
-* 描かれるものに寿命はなく、スコープが動いている間だけ描かれ、スコープの終わりに従います。Spawnable インスタンスは自分の **寿命（LifeTime）** で終わり、その中の Direct Draw も一緒に消えます。ルートの Direct Draw はエフェクトを引き止めません。**アイドル時に自動終了** なら、パーティクルと Spawnable が終われば Direct Draw があってもエフェクトは終わります。Finish（ほかに何も残っていないとき）や Stop でも消えます（[エフェクトの終わり方](signals-and-lifecycle.md)）。ルートに Direct Draw だけがあるエフェクトには、自分で終わるものがないので、寿命がありません。**アイドル時に自動終了** がオンでも、ゲームが止めるまで残ります。早めに消したいときは、Render Graph でフェードアウトさせるか、寿命を付けた Spawnable Group に入れます。
+* 描かれるものに寿命はなく、スコープが動いている間だけ描かれ、スコープの終わりに従います。Spawnable インスタンスは自分の **寿命（LifeTime）** で終わり、その中の Direct Draw も一緒に消えます。ルートの Direct Draw はエフェクトを引き止めません。**アイドル時に自動終了** なら、パーティクルと Spawnable が終われば Direct Draw があってもエフェクトは終わります。Finish（ほかに何も残っていないとき）や Stop でも消えます（[エフェクトの終わり方](signals-and-lifecycle.md#how-an-effect-ends)）。ルートに Direct Draw だけがあるエフェクトには、自分で終わるものがないので、寿命がありません。**アイドル時に自動終了** がオンでも、ゲームが止めるまで残ります。早めに消したいときは、Render Graph でフェードアウトさせるか、寿命を付けた Spawnable Group に入れます。
 * ルート、Graph Group、Spawnable Group に置けます。パーティクルのステージの中には置けません。
 * ゲームコードからメッシュやテクスチャを割り当てる方法は [SDK・ランタイムの詳細](engine-integration.md) を参照してください。
 

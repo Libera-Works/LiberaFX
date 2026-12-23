@@ -34,7 +34,7 @@ Constraint が行うのは位置の補正だけです。どの点をつなぐか
 
 ### 1. Spawn で粒を並べる
 
-**Burst** を粒の数（Rate 0）にして一度に生むと、最初のステップから形全体がそろいます。**Particle Stage Input → ID** は最初の粒が 1 なので、1 を引くと生まれた順番 `k` になります。
+**Burst** を粒の数（Rate 0）にして一度に生むと、最初のステップから形全体がそろいます。**パーティクルステージ入力 → ID** は最初の粒が 1 なので、1 を引くと生まれた順番 `k` になります。
 
 - **ロープ：** 粒 `k` を直線上の `k × 間隔` に置きます。
 - **布：** 1 行 `width` 粒なら、列は `k mod width`（**剰余**（Modulo））、行は `(k − 列) / width`。粒を `(列 × 間隔, −行 × 間隔, 0)` に置きます。
@@ -52,7 +52,7 @@ Spawn の **パーティクルステージ出力**（Particle Stage Output）の
 - ロープの先頭を固定：`InvMass = min(k, 1)`（**Min** の B = 1）。
 - 布の一番上の行を固定：`InvMass = min(行, 1)`。
 
-固定した粒も自分の Update は実行されるので、アニメーションさせられます。止めておくには Update で力に InvMass を掛けます。**Particle Stage Input → InvMass** を **Scalar To Vector3** でベクトルにし、重力（と風）に掛けてから **Integrate Motion → Acceleration** へつなぎます。
+固定した粒も自分の Update は実行されるので、アニメーションさせられます。止めておくには Update で力に InvMass を掛けます。**パーティクルステージ入力 → InvMass** を **Scalar To Vector3** でベクトルにし、重力（と風）に掛けてから **移動積分 → Acceleration** へつなぎます。
 
 隣の詳細ピン **RestScale** は、粒のつながりの静止長の倍率です。つながりは両端の平均を使います。既定は 1 で、すべての粒を 0.5 にすると長さが半分になり、負の値は 0 と同じです。Update で書くと、ロープを時間とともに縮めたりゆるめたりできます。
 
@@ -79,7 +79,7 @@ Constraint は、全粒の Update が終わった後に、ステップごとに�
 | **Collide radius** | すべての [Constraint Shape](#constraint-shapes) から点を離しておく距離（メートル）。ロープの太さの半分です。既定 0。 |
 | **Collide friction**（0〜1） | 形に触れている点が、1 ステップで失う滑りの割合。Iterations と Substeps によらず同じです。0 で自由に滑り、1 で止まります。 |
 
-**Particle Stage Input → Tension** は、次の Update でその粒のつながりがどれだけ伸びていたか（`|長さ / 休止長 − 1|` の最大、休止で 0）を返します。伸びたロープの色付けなどに使えます。
+**パーティクルステージ入力 → Tension** は、次の Update でその粒のつながりがどれだけ伸びていたか（`|長さ / 休止長 − 1|` の最大、休止で 0）を返します。伸びたロープの色付けなどに使えます。
 
 ## Point Set：Constrain Points {#point-sets-constrain-points}
 

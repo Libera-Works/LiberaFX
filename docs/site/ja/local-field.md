@@ -100,7 +100,7 @@ World Field のグラフとの違い:
 
 **Field のノードは名前で読みます。** World Field と同じです。
 
-- **CPU パーティクル:** Spawn / Update ステージの **World Field** ノード。**Add Node ▸ Field ▸ ◇ 名前** に、このスコープから読める Local Field、続いて World Field が並びます。
+- **CPU パーティクル:** Spawn / Update ステージの **World Field** ノード。**ノードを追加 ▸ Field ▸ ◇ 名前** に、このスコープから読める Local Field、続いて World Field が並びます。
 - **GPU パーティクル:** `worldField("Vortex:force", @Position)` または World Field 命令。パーティクルの **Local Field** カードに、読める Field のノードが出ます。
 
 **フルイドと Flow Map Field は Slot で読みます。** 読めるのは GPU パーティクルです。

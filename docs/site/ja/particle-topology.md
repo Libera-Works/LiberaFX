@@ -40,7 +40,7 @@ title: Topology
 
 トポロジーを選んでいない Ribbon 描画は何も描きません。選んだ ◆ トポロジーが合成を使っているときは、各枝を同じ設定で描きます。
 
-## つなぎ方
+## つなぎ方 {#rules}
 
 ![パーティクル Topology のルール一覧：Trail・Chain・Radial・Spatial・Shortest Path・Propagation](../images/diagrams/particle-topology-rules.png)
 

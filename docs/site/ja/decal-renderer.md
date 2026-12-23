@@ -12,7 +12,7 @@ title: Decal
 
 * CPU パーティクルの **CPU Decal Renderer**：生きているパーティクルごとに 1 枚のデカールを描きます。たとえば火花が落ちた場所ごとの焦げ跡です。[CPU パーティクル](cpu-particles.md)を見てください。
 * [Direct Draw](direct-draw.md) の **Direct Decal Renderer**：1 枚のデカールを描きます。たとえば爆発の下の焦げ跡や、魔法陣の下の光です。
-* GPU パーティクルの **GPU Decal Renderer**：CPU のカードと同じく、生きているパーティクルごとに 1 枚描きます。下の [GPU パーティクル](#gpu-パーティクル)を見てください。
+* GPU パーティクルの **GPU Decal Renderer**：CPU のカードと同じく、生きているパーティクルごとに 1 枚描きます。下の [GPU パーティクル](#gpu-particles)を見てください。
 
 描くのはエンジン自身のデカールです。Unreal Engine は Deferred Decal、Unity は URP の Decal Projector、Godot は Decal を使います。
 
@@ -73,7 +73,7 @@ Material ピンには、エンジンのデカール用に作った **Engine Mate
 
 エンジンによってはない設定があります。[エンジンの違い](engine-differences.md#notes)を見てください。Unity のビルトインのレンダーパイプラインにはデカールがありません。そこでは Decal のレンダラーは何も描かず、警告を 1 回だけ出します。
 
-## GPU パーティクル
+## GPU パーティクル {#gpu-particles}
 
 **GPU Decal Renderer** のカードは CPU のカードと同じように働きます。箱・Max angle・Material の決まりも同じです。Render Graph は GPU で動き、エンジンはその箱を CPU に読み戻して、そこにデカールを置きます。エンジンのデカールは CPU 側のオブジェクトだからです。そのため：
 

@@ -35,7 +35,7 @@ title: 品質とプラットフォームの上限
 [GPU パーティクル](gpu-particles.md) の Spawn と Update のグラフでも、同じ 2 つが使えます。
 
 - **Scalability**（GPU ノードパレット）は入力を持ちません。インスペクターで 5 つの値を入れると、CPU のノードと同じくティアにその場で追従する Float を出します。テキストでは `scalability(0.25, 0.5, 1, 1, 1)`（Low、Medium、High、Ultra、Cinematic の順）です。
-- **Read Uniform → 品質ティア**（テキストでは `qualityTier`）は、ティアを Float で出します（0 Low … 4 Cinematic）。
+- **Uniformを読む → 品質ティア**（テキストでは `qualityTier`）は、ティアを Float で出します（0 Low … 4 Cinematic）。
 - ゲームがティアを渡す前は、CPU と同じく **High** を使います。
 - 容量は作者が決めた最大のままです。Scalability は容量ではなく、ステップごとの処理（サイズ、寿命、ノイズの細かさなど）に使います。
 
