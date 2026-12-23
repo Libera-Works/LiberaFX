@@ -90,6 +90,28 @@
       "testHooks": false,
       "$comment": "#196 signals that carry a value: two firings in one frame keep their own values, output and instance signals carry values, wrong values are refused."
     },
+    "instance_property_smoke": {
+      "files": [
+        {
+          "from": "gameio/InstanceGameIo.lfxp",
+          "to": "InstanceGameIo.lfxp"
+        },
+        {
+          "from": "gameio/InstanceGameIo.container",
+          "to": "InstanceGameIo.container"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": false,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": false,
+      "$comment": "#404 set_instance_property and get_instance_property: each instance keeps its own number and matrix; what does not fit is refused."
+    },
     "units_smoke": {
       "files": [
         {
@@ -376,6 +398,24 @@
       "args": [],
       "timeoutSeconds": 180,
       "testHooks": true
+    },
+    "gpu_owner_jump_smoke": {
+      "files": [
+        {
+          "from": "emitter-delta/owner-jump.lfxp",
+          "to": "owner-jump.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true,
+      "$comment": "#404 Owner Discontinuity in a GPU particle: reported jumps, a jump since the last frame, a new parent; an ordinary move is none."
     },
     "engine_content_attach_smoke": {
       "files": [
@@ -2359,6 +2399,28 @@
       "args": [],
       "timeoutSeconds": 180,
       "testHooks": true
+    },
+    "particle_field_smoke": {
+      "files": [
+        {
+          "from": "wf/particle-field.lfxp",
+          "to": "particle-field.lfxp"
+        },
+        {
+          "from": "wf/particle-field.txt",
+          "to": "particle-field.txt"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true,
+      "$comment": "#404 a Particle Field gathered from GPU particles has the values of the one Core gathers from the same CPU particles."
     },
     "gpu_model_smoke": {
       "files": [

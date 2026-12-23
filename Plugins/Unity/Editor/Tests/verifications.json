@@ -204,6 +204,16 @@
       "draws": true,
       "timeoutSeconds": 600
     },
+    "LiberaFx.Unity.Editor.LiberaGpuOwnerJumpVerification.Run": {
+      "group": true,
+      "loop": true,
+      "env": {
+        "LIBERAFX_UNITY_EMITTER_DELTA_FIXTURES": "{fixtures}/emitter-delta"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#404: Owner Discontinuity in a GPU particle, same expectations as Godot's gpu_owner_jump_smoke."
+    },
     "LiberaFx.Unity.Editor.LiberaEngineContentAttachVerification.Run": {
       "group": true,
       "loop": true,
@@ -981,6 +991,16 @@
       },
       "draws": true,
       "timeoutSeconds": 900
+    },
+    "LiberaFx.Unity.Editor.LiberaParticleFieldVerification.Run": {
+      "group": true,
+      "loop": true,
+      "env": {
+        "LIBERAFX_UNITY_WORLD_FIELD_FIXTURES": "{fixtures}/wf"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "$comment": "#404: a Particle Field gathered from GPU particles has the values of the one Core gathers from the same CPU particles."
     },
     "LiberaFx.Unity.Editor.LiberaGpuMathNoiseVerification.Run": {
       "group": true,

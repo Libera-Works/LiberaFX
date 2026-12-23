@@ -103,7 +103,7 @@ internal static partial class WorldFieldTests
     // Runs one Leaf reader (particles at x = 1 and 2) in an EffectWorld for the given frames and returns what each recorded.
     // prepare runs once the host exists (the native library, the host), before the first frame.
     private static (double[] One, double[] Two) Leaves(GraphSnapshot effect, int frames, double delta = .05,
-        Action<nint, ulong>? prepare = null)
+        Action<nint, ulong>? prepare = null, string reader = "Leaf")
     {
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
@@ -131,7 +131,7 @@ internal static partial class WorldFieldTests
                     Check(advanceWorld(world, step, 1, step.Max(entry => entry.Delta)));
                     Check(step[0].Result);
                 }
-                var key = effect.Nodes.Single(node => node.Name == "Leaf").Id.ToByteArray(true);
+                var key = effect.Nodes.Single(node => node.Name == reader).Id.ToByteArray(true);
                 Check(count(host, key, out var alive));
                 var seen = new Dictionary<long, double[]>();
                 for (uint index = 0; index < alive; ++index)

@@ -1130,6 +1130,7 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSignalValueTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSkeletalPoseTests.cpp",
         "Plugins/Godot/Tests/signal_value_smoke.gd",
+        "Plugins/Godot/Tests/instance_property_smoke.gd",
         "Tests/InstanceLimitFixtures.cs",
         "Plugins/Godot/Tests/instance_limit_smoke.gd",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaInstanceLimitTests.cpp",
@@ -1151,7 +1152,7 @@
         "dotnet": ["--preview-value", "--game-io", "--inner-game-io", "--inner-game-io-played", "--signal-positions", "--signal-properties", "--particle-signals", "--source-batch-contracts", "--editor-checks"],
         "ctest": ["liberafx_instance_game_io_tests", "liberafx_inner_signal_tests", "liberafx_late_signal_tests", "liberafx_scene_binding_tests", "liberafx_global_game_io_tests", "liberafx_global_game_io_reentry_tests"],
         "unreal": ["Libera.Runtime.Spawnable.GameIoRendering", "Libera.Runtime.Spawnable.InstanceGameIoFacade", "Libera.Runtime.Spawnable.SignalValues", "Libera.Runtime.Spawnable.InstanceLimit", "Libera.Runtime.Spawnable.FullEventQueue", "Libera.Runtime.Spawnable.SharedModelMemory", "Libera.Runtime.SkeletalPose.AnimatedPackage"],
-        "godot": ["signal_value_smoke", "instance_limit_smoke"],
+        "godot": ["instance_property_smoke", "signal_value_smoke", "instance_limit_smoke"],
         "unity": [
           "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceGameIoPlayModeBatch",
           "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSignalValueEditorBatch", "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceLimitEditorBatch",
@@ -1165,7 +1166,7 @@
         "dotnet": ["--game-io", "--inner-game-io"],
         "ctest": ["liberafx_instance_game_io_tests"],
         "unreal": ["Libera.Runtime.Spawnable.InstanceGameIoFacade", "Libera.Runtime.Spawnable.SignalValues", "Libera.Runtime.Spawnable.InstanceLimit", "Libera.Runtime.Spawnable.FullEventQueue", "Libera.Runtime.Spawnable.SharedModelMemory"],
-        "godot": ["signal_value_smoke", "instance_limit_smoke"],
+        "godot": ["instance_property_smoke", "signal_value_smoke", "instance_limit_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceGameIoEditorBatch", "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSignalValueEditorBatch", "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceLimitEditorBatch"]
       }
     },
@@ -2827,6 +2828,9 @@
         "Editor/Services/Gpu/GpuParticleFieldBinding.cs",
         "Editor/Services/Samples/ParticleSamples.ParticleFields.cs",
         "Tests/WorldFieldTests.Gather.cs",
+        "Tests/WorldFieldTests.GatherFixture.cs",
+        "Plugins/Godot/Tests/particle_field_smoke.gd",
+        "Plugins/Unity/Editor/Tests/Fields/LiberaParticleFieldVerification.cs",
         "Core/tests/Fields/WorldFieldGatherTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuParticleFieldReadback.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderParticleFields.cpp",
@@ -2838,11 +2842,15 @@
       "tests": {
         "dotnet": ["--local-field-kinds", "--world-fields", "--past-assets"],
         "ctest": ["liberafx_world_field_gather_tests"],
-        "unreal": ["Libera.Runtime.GpuParticleFieldRead"]
+        "unreal": ["Libera.Runtime.GpuParticleFieldRead"],
+        "godot": ["particle_field_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaParticleFieldVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--local-field-kinds"],
-        "ctest": ["liberafx_world_field_gather_tests"]
+        "ctest": ["liberafx_world_field_gather_tests"],
+        "godot": ["particle_field_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaParticleFieldVerification.Run"]
       }
     },
     {
@@ -5273,14 +5281,20 @@
         "Editor/Assets/Enums/CameraAnchorFollow.json",
         "Editor/Assets/Samples/Camera*.lfxproj",
         "Tests/CameraWeatherTests.cs",
-        "Tests/CameraWeatherGpuTests.cs"
+        "Tests/CameraWeatherGpuTests.cs",
+        "Plugins/Godot/Tests/gpu_owner_jump_smoke.gd",
+        "Plugins/Unity/Editor/Tests/Gpu/LiberaGpuOwnerJumpVerification.cs"
       ],
       "dependsOn": ["render-graph", "game-io", "bounds", "cpu-particles", "gpu-particles", "matrix-transforms"],
       "tests": {
-        "dotnet": ["--camera-weather", "--bounds", "--particle-samples", "--render-graph"]
+        "dotnet": ["--camera-weather", "--bounds", "--particle-samples", "--render-graph"],
+        "godot": ["gpu_owner_jump_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaGpuOwnerJumpVerification.Run"]
       },
       "smoke": {
-        "dotnet": ["--camera-weather"]
+        "dotnet": ["--camera-weather"],
+        "godot": ["gpu_owner_jump_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaGpuOwnerJumpVerification.Run"]
       }
     },
     {

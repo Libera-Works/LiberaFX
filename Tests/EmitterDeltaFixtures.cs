@@ -11,7 +11,10 @@ namespace LiberaFx.Tests;
 // (Position, Color = Rotation (Quaternion)) and the GPU Particle does the same from emitterDeltaMatrix (Velocity =
 // emitterDeltaPosition). The engine checks (Unreal Libera.Runtime.GpuEmitterDelta, Unity LiberaGpuEmitterDeltaVerification,
 // Godot gpu_emitter_delta_smoke) move and turn the owner every step and compare the GPU particle with the CPU one.
-// --emitter-delta-fixtures DIR writes emitter-delta.lfxp and emitter-delta.txt ("cpu <system id>", "gpu <node id>").
+// #404: owner-jump.lfxp has one GPU Particle that keeps what its Owner Discontinuity inputs say (Godot gpu_owner_jump_smoke,
+// Unity LiberaGpuOwnerJumpVerification).
+// --emitter-delta-fixtures DIR writes emitter-delta.lfxp and emitter-delta.txt ("cpu <system id>", "gpu <node id>"), and
+// owner-jump.lfxp and owner-jump.txt ("gpu <node id>").
 internal static class EmitterDeltaFixtures
 {
     internal const string CpuName = "DeltaCpu";
@@ -27,6 +30,9 @@ internal static class EmitterDeltaFixtures
         File.WriteAllLines(Path.Combine(directory, "emitter-delta.txt"),
             [$"cpu {graph.Nodes.Single(node => node.Name == CpuName).Id:D}",
              $"gpu {graph.Nodes.Single(node => node.Kind.Value == "GpuParticle").Id:D}"]);
+        var (jump, jumped) = Jump();
+        File.WriteAllBytes(Path.Combine(directory, "owner-jump.lfxp"), SpawnableGroupPackageBinary.Serialize(jumped));
+        File.WriteAllLines(Path.Combine(directory, "owner-jump.txt"), [$"gpu {jump.Nodes.Single(node => node.Kind.Value == "GpuParticle").Id:D}"]);
         Console.WriteLine($"Emitter Delta fixtures written to {directory}.");
     }
 
@@ -43,6 +49,8 @@ internal static class EmitterDeltaFixtures
             "The GPU program reads the Emitter Delta rows and position.");
         var metadata = GpuCompiler.Compile(GpuProgram()).GetExportMetadata();
         Require(metadata.EmitterDeltaMatrix, "The compiled metadata marks the Emitter Delta Matrix.");
+        Require(global::System.Text.Encoding.UTF8.GetString(Jump().Package.RootRenderConfiguration).Contains("\"gpuDiscontinuity\":[{", StringComparison.Ordinal),
+            "The owner jump fixture gives its GPU Particle the Owner Discontinuity rows.");
         Console.WriteLine("PASS Emitter Delta fixture (CPU system + GPU Particle reading the delta)");
     }
 
@@ -61,6 +69,35 @@ internal static class EmitterDeltaFixtures
             @Color = decompose("quaternion", emitterDeltaMatrix);
             """, "update", KernelStage.Update);
         return new GpuEditorState().Program with { Capacity = 4, InitialBurst = 1, SpawnRate = 0, Kernels = [spawn, update] };
+    }
+
+    // Color = (jumps so far, Kind, Distance, 1), Velocity = Offset, Position = the point (1, 2, 3) moved by the Delta Matrix.
+    // The kind, the distance and the matrices stay after the frame of a jump, so a test may read the particle later.
+    private static (GraphSnapshot Graph, SpawnableGroupPackage Package) Jump()
+    {
+        var spawn = GpuDsl.Compile("@Position = float3(0, 0, 0); @Velocity = float3(0, 0, 0); @Lifetime = 1000; @Size = float2(0.2, 0.2); @Color = float4(0, 0, 0, 1);",
+            "spawn", KernelStage.Spawn);
+        var update = GpuDsl.Compile("""
+            @Color = float4(@Color.x + discontinuity, discontinuityKind, discontinuityDistance, 1);
+            @Velocity = discontinuityOffset;
+            @Position = transformPoint(discontinuityDeltaMatrix, float3(1, 2, 3));
+            """, "update", KernelStage.Update);
+        var owner = Node("OwnerMatrix");
+        var gpu = Gpu("Jump", new GpuEditorState().Program with { Capacity = 4, InitialBurst = 1, SpawnRate = 0, Kernels = [spawn, update] });
+        var graph = RibbonTestGraphs.Direct(new GraphSnapshot([owner, gpu], [new(owner.Id, gpu.Id, "drawMatrix", "value")]));
+        GraphValidator.ValidateDocument(graph);
+        return (graph, SpawnableGroupPackage.Compile(graph));
+    }
+
+    private static GraphNodeSnapshot Gpu(string name, GpuProgram program)
+    {
+        var state = new GpuEditorState();
+        state = state with { Program = program, ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white") };
+        var definition = Definition("GpuParticle");
+        var id = Guid.NewGuid();
+        return RenderGraphSchema.WithDefault(new GraphNodeSnapshot(id, definition.Kind, name, 0, 0, definition.PortType, definition.PortCategory,
+            Parameters: [new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))],
+            ChildGraph: new GraphSnapshot([ParticleEmission.Create(id, 0, 1)], [])));
     }
 
     internal static GraphSnapshot Graph()
@@ -83,17 +120,7 @@ internal static class EmitterDeltaFixtures
                 }).ToArray()
             }
         };
-        var state = new GpuEditorState();
-        state = state with
-        {
-            Program = GpuProgram(),
-            ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white")
-        };
-        var definition = Definition("GpuParticle");
-        var id = Guid.NewGuid();
-        var gpu = RenderGraphSchema.WithDefault(new GraphNodeSnapshot(id, definition.Kind, "DeltaGpu", 0, 0, definition.PortType, definition.PortCategory,
-            Parameters: [new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))],
-            ChildGraph: new GraphSnapshot([ParticleEmission.Create(id, 0, 1)], [])));
+        var gpu = Gpu("DeltaGpu", GpuProgram());
         var edges = new[] { cpu, gpu }.SelectMany(system => new[]
         {
             new GraphConnectionSnapshot(owner.Id, system.Id, "emitterMatrix", "value"),

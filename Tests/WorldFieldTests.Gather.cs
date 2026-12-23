@@ -51,6 +51,8 @@ internal static partial class WorldFieldTests
         var (localOne, localTwo) = Leaves(localEffect, 3);
         Require(localOne.SequenceEqual(one) && localTwo.SequenceEqual(two), "A Local Particle Field reads like the World one.");
 
+        GatherFixtureTellsSomething();
+
         // The node and its readers note the lag.
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
         workspace.InitializeFromSnapshot(effect);

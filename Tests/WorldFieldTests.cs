@@ -368,6 +368,7 @@ internal static partial class WorldFieldTests
         File.WriteAllBytes(Path.Combine(directory, "gpu-field-placed.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(placedGpu))));
         File.WriteAllText(Path.Combine(directory, "gpu-field-placed.txt"), $"placed gpu-field-placed.lfxp {placedGpu.Nodes.Single(node => node.Name == "Crystal").Id:D} " +
             string.Join(' ', PlacedGpuSystems(placedGpu).Select(id => id.ToString("D"))) + Environment.NewLine);
+        WriteGatherFixture(directory);
         // Field glue (Libera.Runtime.FieldGlue): a Gust that always blows +y with physics, and a Pebble
         // reading the shapes tagged Libera.Hand that a Libera Field Source registers.
         // #100: the Pebble also carries the Spinner (Push Around) and a GPU particle reading the same Field (field-actor.txt).
