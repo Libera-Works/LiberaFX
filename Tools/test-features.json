@@ -2439,6 +2439,7 @@
       "summary": "#290: how a game controls one effect: instance options, state bits, reading and clearing a property, values before the start step, time that does not depend on how it is split, and all-steps and hold frames for an effect that the game advances by hand.",
       "paths": [
         "docs/design/game-api.md",
+        "docs/design/sound.md",
         "Core/tests/Interop/InteropGameApiTests.cpp",
         "Core/tests/cmake/game-api.cmake",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEffectComponentGameIo.cpp",
