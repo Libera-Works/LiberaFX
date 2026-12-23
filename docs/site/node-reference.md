@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 479 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 485 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -52,8 +52,8 @@ This reference covers 479 built-in authoring definitions. Some typed variants ar
 - [Rendering and particles](#category-visuals)
   - [Rendering (10)](#family-14)
   - [Ribbon (2)](#family-group-ribbon)
-  - [Emitters (10)](#family-group-emitters)
-  - [CPU Particles (63)](#family-group-cpu-particles)
+  - [Emitters (11)](#family-group-emitters)
+  - [CPU Particles (65)](#family-group-cpu-particles)
   - [GPU (8)](#family-2)
 - [Authoring and preview](#category-tools)
   - [Utilities (1)](#family-17)
@@ -3100,6 +3100,18 @@ This reference covers 479 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Particles / second `rate` (`float`): `30`
 
+<span id="node-pointset"></span>
+#### Point Set
+
+`PointSet` — Names a Point Set of the Attribute Graph and gives it as a value. Wire it to the Point Set input of Point Set Sample, Point Set Info, Sample Curve or Follow Curve; without a wire those read the one named on their card. Put several into a Select to choose the shape while playing: a number or a Bool chooses, and every shape is in the package.
+
+- **Inputs:** None
+- **Outputs:** Point Set `value`: `PointSet`
+- **Usable in:** CPU stage
+- **Also found by:** `shape`, `choose shape`, `switch shape`, `形`, `形を選ぶ`, `形状`
+- **Settings and defaults:**
+  - Point Set `pointSet` (`string`): `""`
+
 <span id="node-pointsetcount"></span>
 #### Point Set Count
 
@@ -3117,7 +3129,7 @@ This reference covers 479 built-in authoring definitions. Some typed variants ar
 
 `PointSetCurveFollow` — Moves a particle along a curve Point Set every step and sets its position. u = Start U (plus the global u of Start Location, when connected) + Speed × Age; the particle circles the curve at Radius, turning at Angular speed from Phase, in the plane of the curve's Normal and Binormal. At the end: Loop wraps u, Clamp stops at the end, Kill ends the particle when u leaves 0 to 1. Matrix places the curve (the Emitter Input matrix when unconnected). Put it in the Update stage's signal chain; with a Ribbon renderer it draws a spiral.
 
-- **Inputs:** Signal `signal`: `Signal`, Start Location `location`: `Location`, Start U `start`: `Float`, Speed (u/s) `speed`: `Float`, Radius `radius`: `Float`, Angular speed (deg/s) `angularSpeed`: `Float`, Phase (deg) `phase`: `Float`, Age `age`: `Float`, Matrix `matrix`: `Matrix`
+- **Inputs:** Signal `signal`: `Signal`, Start Location `location`: `Location`, Start U `start`: `Float`, Speed (u/s) `speed`: `Float`, Radius `radius`: `Float`, Angular speed (deg/s) `angularSpeed`: `Float`, Phase (deg) `phase`: `Float`, Age `age`: `Float`, Matrix `matrix`: `Matrix`, Point Set `pointSet`: `PointSet`
 - **Outputs:** Then `then`: `Signal`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Settings and defaults:**
@@ -3134,7 +3146,7 @@ This reference covers 479 built-in authoring definitions. Some typed variants ar
 
 `PointSetCurveSample` — Reads a curve Point Set at a global u (0 start, 1 end, by length; closed curves wrap): Position, Tangent, Normal, Binormal and the Curve Matrix, whose X, Y and Z axes are Normal, Binormal and Tangent times the knot Scale and whose origin is Position. Location, Scale, Length (from the start) and Roll are under advanced. Positions are in the curve's own space; move them with the Emitter Input matrix (Transform Point).
 
-- **Inputs:** U `u`: `Float`
+- **Inputs:** U `u`: `Float`, Point Set `pointSet`: `PointSet`
 - **Outputs:** Position `position`: `FloatX3`, Tangent `tangent`: `FloatX3`, Normal `normal`: `FloatX3`, Binormal `binormal`: `FloatX3`, Curve Matrix `matrix`: `Matrix`, Location `location`: `Location`, Scale `scale`: `FloatX3`, Length `length`: `Float`, Roll `roll`: `Float`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
@@ -3146,7 +3158,7 @@ This reference covers 479 built-in authoring definitions. Some typed variants ar
 
 `PointSetInfo` — The number of points (vertices) and triangles in a Point Set.
 
-- **Inputs:** Implicit definition port: `Float`
+- **Inputs:** Point Set `pointSet`: `PointSet`
 - **Outputs:** Point count `pointCount`: `Float`, Triangle count `primitiveCount`: `Float`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
@@ -3178,7 +3190,7 @@ This reference covers 479 built-in authoring definitions. Some typed variants ar
 
 `PointSetSample` — Picks a place in a Point Set for each particle and outputs it as a Location. Surface picks a triangle by its area and a uniform point on it (on a curve, a segment by its length); Vertex picks a vertex. Index (0 or more) picks that triangle or vertex instead of a random one. The same Random stream gives a particle the same place in Spawn and Update. On a curve Point Set, Curve (at u) places the particle at the global u given by Index (0 start, 1 end, by length); Curve sweep moves along the curve over Sweep seconds of effect time; Curve uniform spreads the particles spawned in one step evenly along it. Connect the Location to Read Point Attributes, or store it with Particle Stage Output ▸ Location to read it again later. Index mode (when an Index is given): Wrap starts again from the first element after the last; Clamp stays on the last; Fit spreads the index over this set as Fit to's elements spread over theirs (index × count of this set ÷ count of Fit to), so particle i of a shape with 500 points finds its partner on a shape with 2000. Use it to morph: spawn on set A with Index = Particle ID, and write the Target from set B with the same Index and Fit to = A.
 
-- **Inputs:** Index `index`: `Float`
+- **Inputs:** Index `index`: `Float`, Point Set `pointSet`: `PointSet`
 - **Outputs:** Location `location`: `Location`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
@@ -3236,7 +3248,7 @@ This reference covers 479 built-in authoring definitions. Some typed variants ar
 `CpuParticleAttributesInput` — Reads the current particle's attributes at the start of a CPU Spawn/Update stage.
 
 - **Inputs:** None
-- **Outputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, RestScale `restScale`: `Float`, Tension `tension`: `Float`, Custom 0–∞ `custom0..∞`: `Float` (dynamic 0–∞, default 0)
+- **Outputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, RestScale `restScale`: `Float`, Tension `tension`: `Float`
 - **Usable in:** CPU stage
 
 <span id="node-cpuparticleattributesoutput"></span>
@@ -3244,7 +3256,7 @@ This reference covers 479 built-in authoring definitions. Some typed variants ar
 
 `CpuParticleAttributesOutput` — On Signal arrival, writes the current particle attribute and continues through Then. Valid only in CPU Spawn/Update graphs.
 
-- **Inputs:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, RestScale `restScale`: `Float`, Custom 0–∞ `custom0..∞`: `Float` (dynamic 0–∞, default 0)
+- **Inputs:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, RestScale `restScale`: `Float`
 - **Outputs:** Then `then`: `Signal`
 - **Usable in:** CPU stage
 
@@ -3568,13 +3580,25 @@ This reference covers 479 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Position `value`: `FloatX3`
 - **Usable in:** CPU stage
 
+<span id="node-cpuparticlereadattribute"></span>
+#### Particle Custom Attribute
+
+`CpuParticleReadAttribute` — Reads a custom attribute of this CPU particle by its name. It is 0 until something writes it. Renderers and other stages can read the same attribute.
+
+- **Inputs:** None
+- **Outputs:** Value `value`: `Float`
+- **Usable in:** CPU stage
+- **Also found by:** `read attribute`, `get attribute`, `custom data`, `カスタム属性`, `属性を読む`
+- **Settings and defaults:**
+  - Attribute `attribute` (`string`): `""`
+
 <span id="node-cpuparticlereadbyid"></span>
 #### Read Particle By ID
 
 `CpuParticleReadById` — Reads another active particle's attributes by its ID (from the step-start snapshot). Useful for following ID - 1 or targeting particle ID 1.
 
 - **Inputs:** ID `id`: `Float`
-- **Outputs:** Found `found`: `Bool`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Custom 0–∞ `custom0..∞`: `Float` (dynamic 0–∞, default 0)
+- **Outputs:** Found `found`: `Bool`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`
 - **Usable in:** CPU stage
 - **Settings and defaults:**
   - ID `id` (`float`): `1`
@@ -3650,6 +3674,19 @@ This reference covers 479 built-in authoring definitions. Some typed variants ar
 - **Usable in:** CPU stage
 - **Settings and defaults:**
   - Age `value` (`float`): `0`
+
+<span id="node-cpuparticlesetattribute"></span>
+#### Set Particle Custom Attribute
+
+`CpuParticleSetAttribute` — Writes a custom attribute of this CPU particle when the signal comes. Use it to write only sometimes; Particle Stage Output writes in every step.
+
+- **Inputs:** Set `signal`: `Signal`, Value `value`: `Float`
+- **Outputs:** Then `then`: `Signal`
+- **Usable in:** CPU stage
+- **Also found by:** `set attribute`, `write attribute`, `custom data`, `カスタム属性`, `属性に書く`
+- **Settings and defaults:**
+  - Attribute `attribute` (`string`): `""`
+  - Value `value` (`float`): `0`
 
 <span id="node-cpuparticlesetcolor"></span>
 #### Set Particle Color
@@ -4283,7 +4320,6 @@ This reference covers 479 built-in authoring definitions. Some typed variants ar
   - Particle system `system` (`string`): `""`
   - Gather `channel` (`WorldFieldGatherChannel`): Velocity (1) — Options: Density (push away from crowds) / Velocity / Custom attribute
   - Attribute `attribute` (`string`): `""`
-  - Attribute lanes (CPU, 1-3) `attributeWidth` (`int`): `1`
   - Offset `offset` (`vector3`): `[0, 0, 0]`
   - Half size `extent` (`vector3`): `[4, 4, 4]`
   - Cell size (m) `cell` (`float`): `0.5`
@@ -5862,13 +5898,12 @@ This reference covers 479 built-in authoring definitions. Some typed variants ar
 <span id="node-renderparticlecustom"></span>
 #### Render Particle Custom
 
-`RenderParticleCustom` — Reads one value of the particle for drawing. On a CPU particle it is a custom slot, by number. On a GPU particle it is a custom attribute, by name; Value has the type of the attribute.
+`RenderParticleCustom` — Reads a custom attribute of the particle for drawing. Choose it by name; Value has the type of the attribute (a Bool is 1 or 0).
 
 - **Inputs:** None
 - **Outputs:** Value `value`: `Float`
 - **Usable in:** CPU Render Graph, GPU Render Graph
 - **Settings and defaults:**
-  - Slot `slot` (`int`): `0`
   - Attribute `attribute` (`string`): `""`
 
 <span id="node-renderribbonfacing"></span>

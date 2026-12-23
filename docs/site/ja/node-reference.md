@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 479 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 485 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -52,8 +52,8 @@ title: 標準ノード図鑑
 - [描画とパーティクル](#category-visuals)
   - [描画 (10)](#family-14)
   - [リボン (2)](#family-group-ribbon)
-  - [Emitter (10)](#family-group-emitters)
-  - [CPU パーティクル (63)](#family-group-cpu-particles)
+  - [Emitter (11)](#family-group-emitters)
+  - [CPU パーティクル (65)](#family-group-cpu-particles)
   - [GPU (8)](#family-2)
 - [オーサリングとプレビュー](#category-tools)
   - [ユーティリティー (1)](#family-17)
@@ -3100,6 +3100,18 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - 毎秒の生成数 `rate` (`float`): `30`
 
+<span id="node-pointset"></span>
+#### Point Set
+
+`PointSet` — アトリビュートグラフの Point Set を 1 つ指定し、値として渡します。Point Set Sample、Point Set Info、Sample Curve、Follow Curve の Point Set 入力につなぎます。つながないときは、そのカードで選んだものを読みます。いくつかを選ぶ（Select）につなぐと、再生中に形を選べます。番号か Bool で選び、候補の形はすべてパッケージに入ります。
+
+- **入力:** なし
+- **出力:** Point Set `value`: `PointSet`
+- **使える場所:** CPU ステージ
+- **検索でも見つかる語:** `shape`, `choose shape`, `switch shape`, `形`, `形を選ぶ`, `形状`
+- **設定と既定値:**
+  - Point Set `pointSet` (`string`): `""`
+
 <span id="node-pointsetcount"></span>
 #### Point Set Count
 
@@ -3117,7 +3129,7 @@ title: 標準ノード図鑑
 
 `PointSetCurveFollow` — パーティクルを毎ステップ曲線の Point Set に沿って動かし、位置を設定します。u = 開始 U（開始 Location をつなぐと、その全体の u を足します）+ 速さ × 経過時間 です。パーティクルは曲線の法線と従法線の面の中で、半径の円を位相から角速度で回ります。終点では: ループは u を回り込ませ、止まるは終点で止め、消すは u が 0〜1 を出たらパーティクルを終わらせます。Matrix は曲線を置く場所です（つながないと Emitter Input の行列）。Update ステージのシグナルの流れに入れます。Ribbon renderer とつなぐと、らせんを描きます。
 
-- **入力:** Signal `signal`: `Signal`, 開始 Location `location`: `Location`, 開始 U `start`: `Float`, 速さ（u/秒） `speed`: `Float`, 半径 `radius`: `Float`, 角速度（度/秒） `angularSpeed`: `Float`, 位相（度） `phase`: `Float`, 経過時間 `age`: `Float`, Matrix `matrix`: `Matrix`
+- **入力:** Signal `signal`: `Signal`, 開始 Location `location`: `Location`, 開始 U `start`: `Float`, 速さ（u/秒） `speed`: `Float`, 半径 `radius`: `Float`, 角速度（度/秒） `angularSpeed`: `Float`, 位相（度） `phase`: `Float`, 経過時間 `age`: `Float`, Matrix `matrix`: `Matrix`, Point Set `pointSet`: `PointSet`
 - **出力:** Then `then`: `Signal`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
@@ -3134,7 +3146,7 @@ title: 標準ノード図鑑
 
 `PointSetCurveSample` — 曲線の Point Set を全体の u（長さで 0 が始点、1 が終点。閉じた曲線では回り込みます）で読みます。位置・接線・法線・従法線と、曲線の Matrix を出します。Matrix の X・Y・Z 軸は法線・従法線・接線に Knot のスケールを掛けたもので、原点は位置です。Location・スケール・長さ（始点から）・ロールは詳細の中です。位置は曲線自身の空間なので、Emitter Input の行列（Transform Point）で動かします。
 
-- **入力:** U `u`: `Float`
+- **入力:** U `u`: `Float`, Point Set `pointSet`: `PointSet`
 - **出力:** 位置 `position`: `FloatX3`, 接線 `tangent`: `FloatX3`, 法線 `normal`: `FloatX3`, 従法線 `binormal`: `FloatX3`, 曲線の Matrix `matrix`: `Matrix`, Location `location`: `Location`, スケール `scale`: `FloatX3`, 長さ `length`: `Float`, ロール `roll`: `Float`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
@@ -3146,7 +3158,7 @@ title: 標準ノード図鑑
 
 `PointSetInfo` — Point Set の点（頂点）の数と、三角形の数です。
 
-- **入力:** 定義上の既定ピン: `Float`
+- **入力:** Point Set `pointSet`: `PointSet`
 - **出力:** 点の数 `pointCount`: `Float`, 三角形の数 `primitiveCount`: `Float`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
@@ -3178,7 +3190,7 @@ title: 標準ノード図鑑
 
 `PointSetSample` — パーティクルごとに Point Set の中の場所を 1 つ選び、Location として出力します。表面は三角形を面積に比例して選び、その上の点を一様に選びます（曲線では区間を長さに比例して選びます）。頂点は頂点を選びます。インデックスを 0 以上にすると、乱数ではなくその三角形か頂点を選びます。乱数の系列が同じなら、Spawn と Update で同じ場所になります。曲線の Point Set では、曲線（u の位置）はインデックスで渡した全体の u（長さで 0 が始点、1 が終点）に置きます。曲線スイープはエフェクト時間でスイープの秒数をかけて曲線を進みます。曲線に等間隔は、1 ステップで発生したパーティクルを曲線に均等に並べます。Location は Read Point Attributes につなぐか、Particle Stage Output ▸ Location に保存して、あとで読み直せます。 番号の扱い（Index を指定したとき）: 折り返すは、最後の要素の次に最初へ戻ります。最後で止めるは、最後の要素のままです。別の集合に合わせるは、「合わせる集合」の要素の並びに合わせて、この集合の上に番号を引き伸ばします（番号 × この集合の数 ÷ 合わせる集合の数）。500 点の形の粒 i が、2000 点の形の対応する点を見つけられます。モーフに使います: 集合 A で Index = Particle ID として生まれ、同じ Index と「合わせる集合 = A」で集合 B から Target を書きます。
 
-- **入力:** インデックス `index`: `Float`
+- **入力:** インデックス `index`: `Float`, Point Set `pointSet`: `PointSet`
 - **出力:** Location `location`: `Location`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
@@ -3236,7 +3248,7 @@ title: 標準ノード図鑑
 `CpuParticleAttributesInput` — CPU Spawn・Update ステージ開始時の現在のパーティクル属性を読み取ります。
 
 - **入力:** なし
-- **出力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, 回転 `rotation`: `Float`, 向き `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, RestScale（自然長の倍率） `restScale`: `Float`, Tension（張り） `tension`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
+- **出力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, 回転 `rotation`: `Float`, 向き `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, RestScale（自然長の倍率） `restScale`: `Float`, Tension（張り） `tension`: `Float`
 - **使える場所:** CPU ステージ
 
 <span id="node-cpuparticleattributesoutput"></span>
@@ -3244,7 +3256,7 @@ title: 標準ノード図鑑
 
 `CpuParticleAttributesOutput` — Signal 到着時に現在のパーティクル属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
 
-- **入力:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, 回転 `rotation`: `Float`, 向き `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, RestScale（自然長の倍率） `restScale`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
+- **入力:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, 回転 `rotation`: `Float`, 向き `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, RestScale（自然長の倍率） `restScale`: `Float`
 - **出力:** Then `then`: `Signal`
 - **使える場所:** CPU ステージ
 
@@ -3295,7 +3307,7 @@ title: 標準ノード図鑑
   - Collide friction（衝突の摩擦） `collideFriction` (`float`): `0`
 
 <span id="node-cpuparticlecustomread"></span>
-#### パーティクルカスタム属性
+#### Particle Custom Attribute
 
 `CpuParticleCustomRead` — CPU Spawn・Update ステージ開始時の現在のパーティクル属性を読み取ります。
 
@@ -3306,7 +3318,7 @@ title: 標準ノード図鑑
   - Slot `slot` (`int`): `0`
 
 <span id="node-cpuparticlecustomwrite"></span>
-#### パーティクルカスタム属性を設定
+#### Set Particle Custom Attribute
 
 `CpuParticleCustomWrite` — Signal 到着時に現在のパーティクル属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
 
@@ -3568,13 +3580,25 @@ title: 標準ノード図鑑
 - **出力:** Position `value`: `FloatX3`
 - **使える場所:** CPU ステージ
 
+<span id="node-cpuparticlereadattribute"></span>
+#### パーティクルカスタム属性
+
+`CpuParticleReadAttribute` — この CPU パーティクルのカスタム属性を名前で読みます。何かが書くまでは 0 です。同じ属性は、ほかのステージやレンダラーからも読めます。
+
+- **入力:** なし
+- **出力:** Value `value`: `Float`
+- **使える場所:** CPU ステージ
+- **検索でも見つかる語:** `read attribute`, `get attribute`, `custom data`, `カスタム属性`, `属性を読む`
+- **設定と既定値:**
+  - 属性 `attribute` (`string`): `""`
+
 <span id="node-cpuparticlereadbyid"></span>
 #### ID 指定でパーティクルを読み取る
 
 `CpuParticleReadById` — 指定した ID の生存パーティクルの属性を（ステップ開始時のスナップショットから）読み取ります。ID - 1 の追従や先頭パーティクル（ID 1）の参照に使えます。
 
 - **入力:** ID `id`: `Float`
-- **出力:** Found `found`: `Bool`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
+- **出力:** Found `found`: `Bool`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`
 - **使える場所:** CPU ステージ
 - **設定と既定値:**
   - ID `id` (`float`): `1`
@@ -3650,6 +3674,19 @@ title: 標準ノード図鑑
 - **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Age `value` (`float`): `0`
+
+<span id="node-cpuparticlesetattribute"></span>
+#### パーティクルカスタム属性を設定
+
+`CpuParticleSetAttribute` — 信号が来たときに、この CPU パーティクルのカスタム属性に書きます。ときどきだけ書くときに使います。毎ステップ書くときは「パーティクルステージ出力」を使います。
+
+- **入力:** 書く `signal`: `Signal`, Value `value`: `Float`
+- **出力:** Then `then`: `Signal`
+- **使える場所:** CPU ステージ
+- **検索でも見つかる語:** `set attribute`, `write attribute`, `custom data`, `カスタム属性`, `属性に書く`
+- **設定と既定値:**
+  - 属性 `attribute` (`string`): `""`
+  - 値 `value` (`float`): `0`
 
 <span id="node-cpuparticlesetcolor"></span>
 #### パーティクルの色を設定
@@ -4283,7 +4320,6 @@ title: 標準ノード図鑑
   - パーティクル システム `system` (`string`): `""`
   - 集めるもの `channel` (`WorldFieldGatherChannel`): 速度 (1) — 選択肢: 密度（混み合いから押しのける） / 速度 / カスタム属性
   - 属性 `attribute` (`string`): `""`
-  - 属性のレーン数（CPU、1〜3） `attributeWidth` (`int`): `1`
   - Offset `offset` (`vector3`): `[0, 0, 0]`
   - 半分の大きさ `extent` (`vector3`): `[4, 4, 4]`
   - セルの大きさ（m） `cell` (`float`): `0.5`
@@ -5862,13 +5898,12 @@ title: 標準ノード図鑑
 <span id="node-renderparticlecustom"></span>
 #### 描画パーティクルのカスタム属性
 
-`RenderParticleCustom` — パーティクルの値を 1 つ、描画用に読みます。CPU パーティクルではカスタムスロットを番号で、GPU パーティクルではカスタム属性を名前で選びます。Value は選んだ属性の型になります。
+`RenderParticleCustom` — パーティクルのカスタム属性を 1 つ、描画用に読みます。名前で選びます。Value は選んだ属性の型になります（Bool は 1 か 0）。
 
 - **入力:** なし
 - **出力:** 値 `value`: `Float`
 - **使える場所:** CPU Render Graph、GPU Render Graph
 - **設定と既定値:**
-  - スロット `slot` (`int`): `0`
   - 属性 `attribute` (`string`): `""`
 
 <span id="node-renderribbonfacing"></span>
