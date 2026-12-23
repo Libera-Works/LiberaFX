@@ -9,7 +9,9 @@ Godot) one of that engine (Unity 2 slots, Unreal and Godot 1), a compile (Build.
 
 The command is an argument list, never a shell text. --then starts another command under the same lock when the one before
 ended with 0. The exit code is that of the last command that ran. Build.bat gets a log file of its own (Tools/liberatools/unreal_build.py).
-Who waits longest gets the next slot. --exclusive takes every slot. A compile under an engine's lock is refused, as the tests of that engine would wait for it; start the build and the run one after the other. --engine tests is for
+Who waits longest gets the next slot. --exclusive takes every slot. A compile under an engine's lock is refused, as the tests of that engine would wait for it; start the build and the run one after the other. A script
+that builds the Unreal plugin and takes its locks itself needs --unreal-build: both locks are then taken here at the same moment, and the script runs under
+them, also with an older copy of the lock, which would block every Unreal build while it waits for a compile slot. --engine tests is for
 suites that need no engine, after their build: it may stand in the script of a compile job, whose compile slot is then given back.
 --engine measure takes the
 quiet-machine lock for timings: it waits until no other engine or build job runs and keeps new ones out while the command
@@ -44,6 +46,8 @@ def show_status(engine: str) -> None:
         for holder in found:
             print(f"Engine lock '{name}' slot {holder['slot']}/{slots} is held by process {holder['pid']}: "
                   f"{holder.get('purpose')} ({engine_lock.since(holder)}; {copy(holder)})")
+            if name == engine_lock.UNREAL_BUILD and (minutes := engine_lock.idle_minutes(holder)) is not None:
+                print(f"  WARNING: process {holder['pid']} holds '{name}' but has no compile slot, for {minutes:.0f} min: it builds nothing, and no other Unreal build can start.")
         if not found:
             print(f"Engine lock '{name}' is free, {slots} slot(s) ({engine_lock.lock_folder()}).")
         for place, job in enumerate(engine_lock.waiting(name), 1):
@@ -85,6 +89,7 @@ def main() -> int:
     parser.add_argument('--purpose', default='')
     parser.add_argument('--timeout-minutes', type=float, default=240)
     parser.add_argument('--exclusive', action='store_true')
+    parser.add_argument('--unreal-build', action='store_true', help='with --engine compile: the command is a script that builds the Unreal plugin')
     parser.add_argument('--unchanged', nargs='+', type=Path, default=[], metavar='FOLDER',
                         help='build folders: when their programs change while this waits or runs, it ends with 5, as another build was tested')
     parser.add_argument('--status', action='store_true')
@@ -100,6 +105,8 @@ def main() -> int:
     compilers = COMPILERS & {Path(command[0]).stem.lower() for command in commands}
     if compilers and options.engine in (*engine_lock.ENGINES, engine_lock.TESTS):
         parser.error(f"{' and '.join(sorted(compilers))} only compiles: use --engine compile, so that no test of {options.engine} waits for it.")
+    if options.unreal_build and options.engine != engine_lock.COMPILE:
+        parser.error('--unreal-build goes with --engine compile.')
     before = built(options.unchanged)
     if empty := [str(folder) for folder in options.unchanged if not any(folder in file.parents for file in before)]:
         print(f"Nothing is built in {', '.join(empty)}.", file=sys.stderr)
@@ -107,7 +114,7 @@ def main() -> int:
     locks, code = engine_lock.EngineLocks(), 0
     purpose, how = options.purpose or ' '.join(commands[0]), {'timeout_minutes': options.timeout_minutes, 'exclusive': options.exclusive}
     try:
-        with (locks.compiling(purpose, unreal=bool(compilers & UNREAL_BUILDS), **how) if options.engine == engine_lock.COMPILE
+        with (locks.compiling(purpose, unreal=options.unreal_build or bool(compilers & UNREAL_BUILDS), **how) if options.engine == engine_lock.COMPILE
               else locks.held(options.engine, purpose, **how)):
             for command in commands:
                 if built(options.unchanged) != before:

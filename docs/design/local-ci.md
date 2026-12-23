@@ -304,7 +304,7 @@ out of the results (`Tools/liberatools/memory_watch.py`):
   free and which five programs hold the most, all processes of one name together. After 20 minutes
   (`LIBERAFX_MEMORY_WAIT_SECONDS`, 0 = do not look) the run starts all the same, and says to look at the memory first if it fails. The check only looks; it never ends a process.
   The summary and `runner.log` tell the time of this wait apart from the time of the tests (`MemoryWait`).
-- **Before a build of the Unreal plugin** (24 GB at its peak), the lock waits in the same way (`Tools/liberatools/engine_lock.py`): 36.7 GB of commit must be
+- **Before a build of the Unreal plugin** (27 GB at its peak), the lock waits in the same way (`Tools/liberatools/engine_lock.py`): 38 GB of commit must be
   free on a machine with 102. It holds no compile slot meanwhile, and says every minute what is missing and how long it has waited. After 5 minutes the build of the
   CI goes before every compile that an agent has not started yet; the CI's own other compiles go on. After the 20 minutes it starts all the same. A build inside a
   script that already holds a compile slot does not wait, as it would keep that slot. Another limit in GB of commit: the file `unreal-build.room` in the lock folder.

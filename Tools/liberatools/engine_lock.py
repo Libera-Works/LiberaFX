@@ -67,7 +67,7 @@ COMPILE, UNREAL_BUILD, TESTS = 'compile', 'unreal-build', 'tests'
 NAMES = (*ENGINES, COMPILE, UNREAL_BUILD, TESTS, 'measure')   # and build-<hash>
 FIRST, MOST_SLOTS = 'LIBERAFX_COMPILES_FIRST', 8
 MEMORY_PATIENCE = 5 * 60
-TESTS_GB, UNREAL_BUILD_GB = 20, 24   # free commit for a second test run (it takes 6, and 14 stay free); what a build of the Unreal plugin holds at its peak
+TESTS_GB, UNREAL_BUILD_GB = 20, 28   # free commit for a second test run (it takes 6, and 14 stay free); what a build of the Unreal plugin holds at its peak
 DEFAULT_SLOTS = {'unity': 2, 'unreal': 1, 'godot': 1, COMPILE: 2, TESTS: 2}
 MEASURE_OWNER = 'LIBERAFX_ENGINE_LOCK_OWNER_MEASURE'
 
@@ -217,6 +217,21 @@ def holders(engine: str = '') -> list[dict]:
             if holder_alive(holder):
                 found.append({**holder, 'engine': name, 'slot': slot})
     return found
+
+
+def idle_minutes(builder: dict) -> float | None:
+    """How long a holder of 'unreal-build' has it without a compile slot; None when it, or a process above it, has one. Copies from before
+    2026-12-23 take 'unreal-build' first and then wait for the slot."""
+    parents, above, pid = processes.parents(), set(), builder['pid']
+    while pid and pid not in above:
+        above.add(pid)
+        pid = parents.get(pid)
+    if any(holder['pid'] in above for holder in holders(COMPILE)):
+        return None
+    try:
+        return max(0.0, time.time() - lock_path(UNREAL_BUILD).stat().st_mtime) / 60   # older copies do not write when they got it
+    except OSError:
+        return None
 
 
 def waiting(engine: str) -> list[dict]:

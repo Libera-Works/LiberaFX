@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 from liberatools import engine_lock, files, paths, processes
@@ -217,6 +218,22 @@ def command(folder: Path) -> None:
             check(len(set(logs)) == 1 and (logs[0] == str(given) if given else logs[0].count('-Log=') == 1 and 'ubt-logs' in logs[0]), f'{kind}: the build has one log of its own: {logs}')
             check(done.stdout.count('building\n') == runs, f'{kind}: all of its output is shown once: {done.stdout}')
         check("'compile' taken (slot 1 of 2) with 'unreal-build'" in result.stdout, f'an Unreal build is known by its program: {result}')
+    # A script that takes the locks of an Unreal build itself: with an older copy it asks for one after the other.
+    step = f'''import os, sys; sys.path.insert(0, {str(Path(__file__).parent)!r}); from liberatools import engine_lock
+locks = engine_lock.EngineLocks()
+with locks.held('unreal-build', 'old'), locks.held('compile', 'old'): print(sorted(p.name for p in engine_lock.lock_files()))'''
+    result = invoke('--engine', 'compile', '--unreal-build', '--', *python, step)
+    check(result.returncode == 0 and "['compile.lock', 'unreal-build.lock']" in result.stdout and result.stdout.count('running under it') == 2, f'the script runs under both locks: {result}')
+    check(invoke('--engine', 'tests', '--unreal-build', '--', *python, '').returncode == 2, '--unreal-build is for a compile')
+    # Who holds unreal-build with no compile slot blocks every Unreal build for nothing.
+    record = json.dumps({'pid': os.getpid(), 'purpose': 'old build', 'started': 'then'})
+    (folder / 'unreal-build.lock').write_text(record)
+    os.utime(folder / 'unreal-build.lock', (time.time() - 20 * 60 - 5,) * 2)
+    check(f"process {os.getpid()} holds 'unreal-build' but has no compile slot, for 20 min" in invoke('--status').stdout, '--status warns of it')
+    (folder / 'compile.lock').write_text(record)
+    check('WARNING' not in invoke('--status').stdout, 'with a compile slot there is no warning')
+    for name in ('unreal-build.lock', 'compile.lock'):
+        (folder / name).unlink()
     # A script under 'compile' builds and then asks for 'tests'.
     tree = folder / 'tree'
     tree.mkdir()
