@@ -38,7 +38,7 @@ public static partial class EffectNodeAssets
             var root = Task.Run(async () =>
             {
                 using var stream = new MemoryStream(bytes);
-                return (await ProjectDocumentReader.LoadAsync(stream)).Graph;
+                return (await ProjectDocumentReader.LoadAsync(stream, withHistory: false)).Graph;
             }).GetAwaiter().GetResult();
             var expanded = Expand(root, fullPath, root.AssetId, this, [.. chain, fullPath], out var notes);
             var loaded = new LoadedEffect(fullPath, expanded, Hash(bytes, expanded), notes);
@@ -181,14 +181,19 @@ public static partial class EffectNodeAssets
         return EffectNodeSchema.WithLink(stripped, link with { Revision = null });
     }
 
+    private static string? FolderOf(string? project) => project is null ? null : Path.GetDirectoryName(Path.GetFullPath(project));
+
+    /// <summary>The two project files are in one folder (or both were never saved), so no Effect node path changes between them.</summary>
+    public static bool SameFolder(string? fromProject, string? toProject) =>
+        string.Equals(FolderOf(fromProject), FolderOf(toProject), StringComparison.OrdinalIgnoreCase);
+
     /// <summary>The graph with every Effect node path rewritten from <paramref name="fromProject"/>'s folder to
     /// <paramref name="toProject"/>'s (both project files; null = never saved, where paths are absolute). The
     /// clipboard carries absolute paths, so nodes pasted into a project in another folder still find their files.</summary>
     public static GraphSnapshot RebaseLinks(GraphSnapshot graph, string? fromProject, string? toProject)
     {
-        var from = fromProject is null ? null : Path.GetDirectoryName(Path.GetFullPath(fromProject));
-        var to = toProject is null ? null : Path.GetDirectoryName(Path.GetFullPath(toProject));
-        if (string.Equals(from, to, StringComparison.OrdinalIgnoreCase)) return graph;
+        if (SameFolder(fromProject, toProject)) return graph;
+        var (from, to) = (FolderOf(fromProject), FolderOf(toProject));
         var changed = false;
         var nodes = graph.Nodes.Select(node =>
         {

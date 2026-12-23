@@ -18,7 +18,14 @@ public static class ProjectDocumentReader
         Converters = { new JsonStringEnumConverter() }
     };
 
-    public static async Task<LoadedLiberaFxProject> LoadAsync(Stream stream)
+    /// <summary>#417: said for a file with undo steps in the form before the compressed one. Opening it without them would lose
+    /// them at the next save, so it does not open.</summary>
+    public const string OldHistory = "This project file holds its undo history in the form of an earlier version, which this version " +
+        "does not read. The file was not changed. To use it here, open it in the version that saved it, set the number of saved " +
+        "history entries to 1 and save it.";
+
+    /// <param name="withHistory">False when only the graph is asked for: the undo history is not decoded then.</param>
+    public static async Task<LoadedLiberaFxProject> LoadAsync(Stream stream, bool withHistory = true)
     {
         ArgumentNullException.ThrowIfNull(stream);
         var document = await JsonSerializer.DeserializeAsync<LiberaFxProjectDocument>(stream, Options)
@@ -28,13 +35,18 @@ public static class ProjectDocumentReader
         if (document.Nodes is null || document.Connections is null)
             throw new InvalidDataException("The project file is missing its graph data.");
 
+        // Held here, so that each block is decoded once for all that follows.
+        var history = withHistory ? document.History : null;
+        if (history is { Entries.Count: > 1 } && history.Entries.Any(entry => entry.HadStateAsText)) throw new InvalidDataException(OldHistory);
+        var states = history?.Archives.Select(block => block.States).ToArray() ?? [];
+
         // #117: nodes whose definition is missing open as unknown nodes (kept whole) instead of refusing the project.
         UnknownNodes.Register(
             document.Nodes.Where(node => node is not null).Select(node => (node!.Id, node.Kind)),
             document.Connections.Where(edge => edge is not null).Select(edge =>
                 new GraphConnectionSnapshot(edge!.SourceNodeId, edge.TargetNodeId, edge.TargetPortId, edge.SourcePortId)),
             document.Nodes.Select(node => node?.ChildGraph)
-                .Concat(document.History?.Entries.Select(entry => entry.State) ?? []));
+                .Concat(states.SelectMany(block => block)));
         var nodes = new List<GraphNodeSnapshot>(document.Nodes.Count);
         foreach (var node in document.Nodes)
         {
@@ -74,72 +86,13 @@ public static class ProjectDocumentReader
         if (document.ResourceIdentities is { } resourceIdentities)
             ResourceIdentityStore.Validate(resourceIdentities);
         graph = ParticleEmission.Migrate(graph);
-        if (document.History is { } savedHistory)
-        {
-            var migratedEntries = savedHistory.Entries.Select(e =>
-            {
-                var state = e.State;
-                var migrated = ParticleEmission.Migrate(state);
-                return ReferenceEquals(state, migrated) ? e : e with { State = migrated };
-            }).ToArray();
-            var archiveIds = migratedEntries.Where(e => e.ArchiveId is not null).Select(e => e.ArchiveId!.Value).ToHashSet();
-            document = document with { History = savedHistory with { Entries = migratedEntries,
-                Archives = savedHistory.Archives.Where(a => archiveIds.Contains(a.Id)).ToArray() } };
-        }
         ValidateGraph(graph);
-        if (document.History is null)
-            throw new InvalidDataException("The project file is missing its history timeline.");
-        var history = WithGraphsEffectPaths(document.History, graph);
-        ValidateHistory(history, graph);
-        return new LoadedLiberaFxProject(graph, history) { Dependencies = document.Dependencies };
-    }
-
-    // #353: until 2026.12.579 a first save, or a save to another folder, wrote the new Effect node paths into the graph but
-    // not into the history, and the file was refused here. The graph's paths are the right ones, so the history takes them;
-    // a file that differs in anything else is still refused.
-    private static UndoRedoHistorySnapshot WithGraphsEffectPaths(UndoRedoHistorySnapshot history, GraphSnapshot graph)
-    {
-        if (history.Entries?.FirstOrDefault(entry => entry?.Id == history.CurrentNodeId) is not { } current ||
-            GraphSnapshot.ContentEquals(current.State, graph)) return history;
-        var paths = new Dictionary<Guid, string>();
-        Collect(graph);
-        if (paths.Count == 0 || !GraphSnapshot.ContentEquals(Rewrite(current.State), graph)) return history;
-        return history.Rewrite(Rewrite);
-
-        void Collect(GraphSnapshot scope)
-        {
-            foreach (var node in scope.Nodes)
-                if (EffectNodeSchema.Read(node) is { } link) paths[node.Id] = link.Path;
-                else if (node.ChildGraph is { } child) Collect(child);
-        }
-
-        GraphSnapshot Rewrite(GraphSnapshot scope)
-        {
-            var nodes = scope.Nodes.Select(node =>
-            {
-                if (EffectNodeSchema.Read(node) is { } link)
-                    return paths.TryGetValue(node.Id, out var path) && path != link.Path
-                        ? EffectNodeSchema.WithLink(node, link with { Path = path }) : node;
-                return node.ChildGraph is { } child && Rewrite(child) is var inner && !ReferenceEquals(inner, child)
-                    ? node with { ChildGraph = inner } : node;
-            }).ToArray();
-            return nodes.Zip(scope.Nodes).All(pair => ReferenceEquals(pair.First, pair.Second)) ? scope : scope with { Nodes = nodes };
-        }
-    }
-
-    private static void ValidateHistory(UndoRedoHistorySnapshot history, GraphSnapshot graph)
-    {
-        if (history.Entries is null)
-            throw new InvalidDataException("The project history is missing its entries.");
-        foreach (var entry in history.Entries)
-        {
-            if (entry is null || entry.State is null)
-                throw new InvalidDataException("The project history contains an empty state.");
-            ValidateGraph(entry.State);
-        }
-        var current = history.Entries.FirstOrDefault(entry => entry.Id == history.CurrentNodeId);
-        if (current is null || !GraphSnapshot.ContentEquals(current.State, graph))
-            throw new InvalidDataException("The project graph does not match its saved history position.");
+        if (history is null) return new LoadedLiberaFxProject(graph, null) { Dependencies = document.Dependencies };
+        int lost;
+        try { history = history.Open(graph, out lost); }
+        catch (InvalidDataException) { (history, lost) = (null, Math.Max(1, document.History!.Entries.Count)); } // the graph opens in any case
+        GC.KeepAlive(states);
+        return new LoadedLiberaFxProject(graph, history) { Dependencies = document.Dependencies, LostHistoryEntries = lost };
     }
 
     private static void ValidateGraph(GraphSnapshot snapshot)

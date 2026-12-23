@@ -14,7 +14,7 @@ internal static class GraphComparisonFile
     public static async Task<GraphSnapshot> ReadAsync(string path, Stream stream) =>
         HasExtension(path, GroupAssetLibrary.FileExtension)
             ? GroupAssetLibrary.ReadAsset(stream).Graph
-            : (await ProjectDocumentReader.LoadAsync(stream)).Graph;
+            : (await ProjectDocumentReader.LoadAsync(stream, withHistory: false)).Graph;
 
     public static async Task<GraphSnapshot> ReadLocalAsync(string path)
     {

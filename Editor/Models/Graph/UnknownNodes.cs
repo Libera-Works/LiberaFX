@@ -66,23 +66,31 @@ public static class UnknownNodes
     {
         var kinds = new Dictionary<Guid, string>();
         var connections = new List<GraphConnectionSnapshot>();
-        foreach (var (id, kind) in rootNodes) kinds[id] = kind;
+        var all = new HashSet<string>(StringComparer.Ordinal); // a node can have had another kind in an older state
+        foreach (var (id, kind) in rootNodes)
+        {
+            kinds[id] = kind;
+            all.Add(kind);
+        }
         connections.AddRange(rootConnections);
+        // States of an undo history share what did not change (#417): each object is read once.
+        var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
         void Collect(GraphSnapshot graph)
         {
             foreach (var node in graph.Nodes)
             {
-                if (node is null) continue;
-                kinds[node.Id] = node.Kind.Value;
+                if (node is null || !seen.Add(node)) continue;
+                kinds.TryAdd(node.Id, node.Kind.Value); // the graph itself comes first
+                all.Add(node.Kind.Value);
                 if (node.ChildGraph is { } child) Collect(child);
             }
-            connections.AddRange(graph.Connections.Where(edge => edge is not null));
+            if (seen.Add(graph.Connections)) connections.AddRange(graph.Connections.Where(edge => edge is not null));
         }
         foreach (var graph in graphs)
             if (graph is not null) Collect(graph);
 
-        var missing = kinds.Values.Where(kind => !string.IsNullOrWhiteSpace(kind) && !GraphNodeDefinition.TryFind(kind, out _))
-            .Distinct(StringComparer.Ordinal).ToArray();
+        var missing = all.Where(kind => !string.IsNullOrWhiteSpace(kind) && !GraphNodeDefinition.TryFind(kind, out _))
+            .ToArray();
         if (missing.Length == 0) return;
         foreach (var kind in missing)
         {

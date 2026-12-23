@@ -8,8 +8,7 @@ namespace LiberaFx.Services.Project;
 /// <summary>#117: builds the dependency list saved with a project and compares a saved list with what is installed.</summary>
 public static class ProjectDependencyCollector
 {
-    public static ProjectDependencies Collect(GraphSnapshot graph, IEnumerable<GraphSnapshot> historyStates,
-        ProjectDependencies? previous = null)
+    public static ProjectDependencies Collect(GraphSnapshot graph, ProjectDependencies? previous = null)
     {
         var custom = new Dictionary<string, CustomNodeDependency>(StringComparer.Ordinal);
         var groups = new Dictionary<Guid, long>();
@@ -39,7 +38,6 @@ public static class ProjectDependencyCollector
             }
         }
         Walk(graph);
-        _ = historyStates;
         return new ProjectDependencies
         {
             ToolVersion = AppUpdateService.GetCurrentVersion(),

@@ -38,10 +38,14 @@ public sealed record LiberaFxProjectDocument
     // #179: how the preview moves the effect's owner; missing means Stationary.
     public PreviewMotion? PreviewMotion { get; init; }
 
-    public List<LiberaFxProjectNode>? Nodes { get; init; } = [];
+    // Null when the file has none: then it is no project file.
+    public List<LiberaFxProjectNode>? Nodes { get; init; }
 
     public List<LiberaFxProjectConnection>? Connections { get; init; } = [];
 
+    // #417: the undo history, only its changes and compressed; missing when the project or the person does not save it.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    [System.Text.Json.Serialization.JsonConverter(typeof(TolerantHistoryConverter))]
     public UndoRedoHistorySnapshot? History { get; init; }
 
     // The top-level copy mirrors the current graph state. History entries carry their own
@@ -92,8 +96,15 @@ public sealed record LoadedLiberaFxProject(
 {
     /// <summary>#117: the dependency list the project was saved with (null for a project saved before it existed).</summary>
     public ProjectDependencies? Dependencies { get; init; }
+
+    /// <summary>#417: entries of the undo history that were damaged and left out.</summary>
+    public int LostHistoryEntries { get; init; }
 }
 
 public sealed record SavedLiberaFxProject(
     GraphSnapshot Graph,
-    UndoRedoHistorySnapshot History);
+    UndoRedoHistorySnapshot History)
+{
+    /// <summary>#417: false when the settings say that a project is saved without its undo history.</summary>
+    public bool HistoryWritten { get; init; } = true;
+}

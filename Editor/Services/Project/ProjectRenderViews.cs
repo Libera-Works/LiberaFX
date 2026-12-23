@@ -51,7 +51,7 @@ public static class ProjectRenderViews
                 return known.Names;
             using var stream = new MemoryStream(File.ReadAllBytes(path)); // in memory: the load then never waits for a thread
             var names = new HashSet<string>(StringComparer.Ordinal);
-            Add(ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph, names);
+            Add(ProjectDocumentReader.LoadAsync(stream, withHistory: false).GetAwaiter().GetResult().Graph, names);
             string[] found = [.. names];
             Read[path] = (file.LastWriteTimeUtc, file.Length, found);
             return found;

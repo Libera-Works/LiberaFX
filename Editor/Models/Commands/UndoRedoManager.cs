@@ -18,7 +18,6 @@ public sealed partial class UndoRedoManager : IDisposable
     private readonly Dictionary<Guid, HistoryNode> _nodesById = [];
     private Func<GraphSnapshot>? _captureState;
     private Action<GraphSnapshot>? _restoreState;
-    private Action<GraphSnapshot>? _validateState;
     private HistoryNode? _root;
     private HistoryNode? _current;
     private int _nextBranchNumber = 1;
@@ -47,16 +46,15 @@ public sealed partial class UndoRedoManager : IDisposable
 
     public bool IsDisposed => _disposed;
 
+    /// <param name="restoreState">Throws InvalidDataException, before it changes anything, for a state that is no valid graph.</param>
     public void Configure(
         Func<GraphSnapshot> captureState,
         Action<GraphSnapshot> restoreState,
-        Action<GraphSnapshot> validateState,
         Action<Action>? scheduleCompressionResult = null)
     {
         if (_disposed) return;
         ArgumentNullException.ThrowIfNull(captureState);
         ArgumentNullException.ThrowIfNull(restoreState);
-        ArgumentNullException.ThrowIfNull(validateState);
         if (_captureState is not null)
         {
             throw new InvalidOperationException("The undo manager is already configured.");
@@ -64,7 +62,6 @@ public sealed partial class UndoRedoManager : IDisposable
 
         _captureState = captureState;
         _restoreState = restoreState;
-        _validateState = validateState;
         _publishCompression = scheduleCompressionResult ?? (action => action());
         if (!_subscribedToBudgetChanges)
         {
@@ -95,7 +92,7 @@ public sealed partial class UndoRedoManager : IDisposable
             command.Description,
             branchName,
             false,
-            CaptureState());
+            GraphSharing.Share(current.State, CaptureState()));
         current.Children.Add(node);
         current.PreferredChildId = node.Id;
         _nodesById.Add(node.Id, node);
@@ -135,7 +132,7 @@ public sealed partial class UndoRedoManager : IDisposable
         var composite = commands.Count == 1 ? commands[0] : new CompositeUndoableCommand(description, commands);
         var current = RequireCurrent();
         var branchName = current.Children.Count == 0 ? current.BranchName : CreateBranchName();
-        var node = CreateNode(current, composite.Description, branchName, false, CaptureState());
+        var node = CreateNode(current, composite.Description, branchName, false, GraphSharing.Share(current.State, CaptureState()));
         current.Children.Add(node);
         current.PreferredChildId = node.Id;
         _nodesById.Add(node.Id, node);
@@ -156,8 +153,7 @@ public sealed partial class UndoRedoManager : IDisposable
             return false;
         }
 
-        ExpandForNode(parent);
-        RestoreState(parent.State);
+        if (!TryRestore(parent)) return Undo();
         if (SetPreferredChild(parent, current.Id))
         {
             _timelineRevisionId = Guid.NewGuid();
@@ -180,8 +176,7 @@ public sealed partial class UndoRedoManager : IDisposable
             return false;
         }
 
-        ExpandForNode(child);
-        RestoreState(child.State);
+        if (!TryRestore(child)) return Redo();
         if (SetPreferredChild(current, child.Id))
         {
             _timelineRevisionId = Guid.NewGuid();
@@ -206,8 +201,7 @@ public sealed partial class UndoRedoManager : IDisposable
             return true;
         }
 
-        ExpandForNode(target);
-        RestoreState(target.State);
+        if (!TryRestore(target)) return false;
         if (SetPreferredPath(target))
         {
             _timelineRevisionId = Guid.NewGuid();
@@ -293,7 +287,7 @@ public sealed partial class UndoRedoManager : IDisposable
             _timelineRevisionId,
             _nextBranchNumber,
             entries, _nodesById.Values.Select(node => node.Archive).OfType<UndoHistoryArchive>().DistinctBy(block => block.Id).ToArray());
-        return forSaving ? LimitSavedHistory(snapshot, UndoHistoryPreferences.MaximumSavedEntries) : snapshot;
+        return forSaving ? LimitSavedHistory(snapshot, UndoHistoryPreferences.EffectiveMaximumSavedEntries) : snapshot;
     }
 
     public void LoadSnapshot(UndoRedoHistorySnapshot snapshot)
@@ -319,13 +313,11 @@ public sealed partial class UndoRedoManager : IDisposable
                 entry.Id == Guid.Empty ||
                 string.IsNullOrWhiteSpace(entry.Description) ||
                 string.IsNullOrWhiteSpace(entry.BranchName) ||
-                entry.State is null ||
+                entry.UncompressedState is null && entry.Archive is null ||
                 !entriesById.TryAdd(entry.Id, entry))
             {
                 throw new InvalidDataException("The project contains an invalid or duplicate history entry.");
             }
-
-            _validateState!(entry.State);
         }
 
         var roots = snapshot.Entries.Where(entry => entry.ParentId is null).ToArray();
@@ -390,6 +382,7 @@ public sealed partial class UndoRedoManager : IDisposable
         foreach (var node in nodes.Values)
         {
             _nodesById.Add(node.Id, node);
+            Estimate(node);
         }
 
         _root = root;
@@ -440,7 +433,6 @@ public sealed partial class UndoRedoManager : IDisposable
         _current = null;
         _captureState = null;
         _restoreState = null;
-        _validateState = null;
         StateChanged = null;
         ActionPerformed = null;
     }
@@ -523,8 +515,7 @@ public sealed partial class UndoRedoManager : IDisposable
         {
             var entry = new UndoRedoHistoryEntry(current.Id, current.Parent?.Id, current.PreferredChildId,
                 current.Description, current.BranchName, current.IsPinned, current.UncompressedState,
-                current.Archive?.Id, current.ArchiveIndex);
-            if (current.Archive is { } archive) entry.AttachArchive(archive);
+                current.Archive, current.ArchiveIndex);
             entries.Add(entry);
             for (var index = current.Children.Count - 1; index >= 0; --index) pending.Push(current.Children[index]);
         }
@@ -535,6 +526,25 @@ public sealed partial class UndoRedoManager : IDisposable
 
     private void RestoreState(GraphSnapshot state) =>
         (_restoreState ?? throw new InvalidOperationException("The undo manager is not configured."))(state);
+
+    // #417: a state from a file that this version refuses is no reason to end undo: it leaves the history, and that is said.
+    private bool TryRestore(HistoryNode node)
+    {
+        try
+        {
+            ExpandForNode(node);
+            RestoreState(node.State);
+            return true;
+        }
+        catch (InvalidDataException error)
+        {
+            RemoveSingleNode(node);
+            _timelineRevisionId = Guid.NewGuid();
+            OnStateChanged();
+            ActionPerformed?.Invoke($"History entry left out: {node.Description} ({error.Message})");
+            return false;
+        }
+    }
 
     private HistoryNode RequireCurrent() =>
         _current ?? throw new InvalidOperationException("The undo manager is not configured.");
@@ -561,7 +571,7 @@ public sealed partial class UndoRedoManager : IDisposable
             isPinned,
             state,
             ++_nextSequence,
-            state is null ? 0 : EstimateSnapshotBytes(state))
+            state is null ? 0 : EstimateBytes(state, parent?.UncompressedState))
         {
             Archive = archive,
             ArchiveIndex = archiveIndex

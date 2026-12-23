@@ -223,6 +223,12 @@ internal static class Program
             UndoHistoryArchiveTests.Run();
             return;
         }
+        if (args is ["--undo-history-file", ..] && args.Length <= 2)   // with a file of states: measures that history
+        {
+            InitializeIsolatedUi();
+            UndoHistoryFileTests.Run(args.Length == 2 ? args[1] : null);
+            return;
+        }
         if (args is ["--mcp-authoring-transitions"])
         {
             InitializeIsolatedUi();

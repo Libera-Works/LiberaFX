@@ -217,6 +217,10 @@ public sealed class TeamProfilesService : ObservableObject
         return SaveProjectSettings(id, settings => settings with { BudgetGroups = groups.ToArray() }, "Messages.QualityLevelsSaved");
     }
 
+    /// <summary>#417: what saved effects of a project keep of their undo history; null leaves it to each person.</summary>
+    public bool SaveUndoHistory(Guid id, SavedUndoHistory? choice) =>
+        SaveProjectSettings(id, settings => settings with { UndoHistory = choice }, "Messages.ProjectHistorySaved");
+
     /// <summary>The project settings file a profile reads (#216): its Project settings file, else the local default.</summary>
     public string ProjectSettingsPath(TeamProfile profile) => ProjectSettingsFile.PathOf(profile, _localRoot);
 
@@ -381,6 +385,7 @@ public sealed class TeamProfilesService : ObservableObject
         QualityLevels.CurrentTransition = Active.Settings.EffectiveLodTransition;
         QualityLevels.Presets = Active.Settings.EffectiveLodPresets;
         QualityLevels.BudgetGroups = Active.Settings.EffectiveBudgetGroups;
+        Models.Commands.UndoHistoryPreferences.ProjectMaximumSavedEntries = Active.Settings.UndoHistory?.MaximumSavedEntries;
     }
 
     private void SetStatus(string key, params object?[] args)

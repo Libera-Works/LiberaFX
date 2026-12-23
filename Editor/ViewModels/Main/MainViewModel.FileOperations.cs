@@ -96,11 +96,10 @@ public sealed partial class MainViewModel
             AddLoadedProject(project, file.Name, fileKey);
             StoreStorageFile(fileKey, file);
             retained = true;
-            SetFileStatus("Messages.ProjectOpened", file.Name);
         }
         catch (Exception ex) when (IsFileOperationException(ex))
         {
-            SetFileStatus("Messages.OpenFileFailed", file.Name, ex.Message);
+            SetFileStatus("Messages.OpenFileFailed", file.Name, OpenFailure(ex));
         }
         finally
         {
@@ -323,7 +322,7 @@ public sealed partial class MainViewModel
                 fileKey,
                 savedProject.Graph,
                 savedProject.History);
-            AfterProjectSaved(document, previousPath);
+            AfterProjectSaved(document, previousPath, savedProject.HistoryWritten);
             if (oldFileKey is not null &&
                 oldFileKey != fileKey &&
                 !Documents.Any(openDocument => openDocument != document && openDocument.FileKey == oldFileKey))

@@ -229,7 +229,7 @@
     {"paths": ["Editor/Views/Graph/ParticleMaterialBindingsView.cs"], "tests": ["--material-authoring"]},
     {"paths": ["Editor/Views/Graph/ParticleTopologyEditorView.cs", "Editor/Assets/Translations/SpawnableRibbon.*.json"], "tests": ["--topology", "--custom-topology"]},
     {"paths": ["Editor/Views/Graph/TagPickerView*"], "tests": ["--tags"]},
-    {"paths": ["Editor/Views/Panels/HistoryView*", "Editor/Assets/Translations/History.*.json", "Editor/Assets/Translations/Messages.*.json"], "tests": ["--graph-ux", "--history-archives"]},
+    {"paths": ["Editor/Views/Panels/HistoryView*", "Editor/Assets/Translations/History.*.json", "Editor/Assets/Translations/Messages.*.json"], "tests": ["--graph-ux", "--history-archives", "--undo-history-file"]},
     {"paths": ["Editor/Views/Panels/NodeCatalogView*"], "tests": ["--standard-modules-ui", "--conversion-registry"]},
     {"paths": ["Editor/Views/Panels/NodePropertiesView*"], "tests": ["--spawnable-group", "--standard-modules-ui", "--lifecycle-authoring-ui"]},
     {"paths": ["Editor/Views/Panels/OutlinerView*"], "tests": ["--graph-ux"]},
@@ -330,13 +330,16 @@
         "Tests/LiberaTagTests.cs",
         "Tests/Fixtures/PolymorphicQuaternion.json",
         "Tests/UndoHistoryArchiveTests.cs",
+        "Tests/UndoHistoryFileTests.cs",
+        "Editor/ViewModels/Main/ProjectHistorySettings.cs",
+        "Tools/Resave-Samples.py",
         "Tests/GraphLayerTests.cs",
         "Tests/EnumCatalogTests.cs",
         "Tests/CommentMarkupTests.cs"
       ],
       "dependsOn": [],
       "tests": {
-        "dotnet": ["--graph-type-diagnostics", "--conversion-registry", "--unknown-nodes", "--node-packs", "--node-pack-cpu", "--node-pack-sample", "--node-pack-handler-sample", "--project-shader", "--tags", "--history-archives", "--graph-layers", "--editor-checks"]
+        "dotnet": ["--graph-type-diagnostics", "--conversion-registry", "--unknown-nodes", "--node-packs", "--node-pack-cpu", "--node-pack-sample", "--node-pack-handler-sample", "--project-shader", "--tags", "--history-archives", "--undo-history-file", "--graph-layers", "--editor-checks"]
       },
       "smoke": {
         "dotnet": ["--graph-type-diagnostics", "--unknown-nodes"]

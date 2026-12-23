@@ -270,14 +270,37 @@
                          Text="{Binding HistorySettings.MemoryBudgetMegabytesText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                          AutomationProperties.Name="{DynamicResource Text.History.MemoryBudget}" />
                 <TextBlock Text="{DynamicResource Text.History.MemoryBudgetHelp}" TextWrapping="Wrap" />
-                <CheckBox Content="{DynamicResource Text.History.Unlimited}" IsChecked="{Binding HistorySettings.Unlimited, Mode=TwoWay}" />
+                <TextBlock Classes="editor-title" Text="{DynamicResource Text.History.Saved}" />
+                <StackPanel Spacing="4" IsEnabled="{Binding ProjectHistory.IsPersonal}">
+                    <RadioButton x:Name="HistorySaveAll" GroupName="savedHistory" Content="{DynamicResource Text.History.SaveAll}"
+                                 IsChecked="{Binding HistorySettings.SaveAll, Mode=TwoWay}" />
+                    <RadioButton x:Name="HistorySaveLast" GroupName="savedHistory" Content="{DynamicResource Text.History.SaveLast}"
+                                 IsChecked="{Binding HistorySettings.SaveLast, Mode=TwoWay}" />
+                    <RadioButton x:Name="HistorySaveNone" GroupName="savedHistory" Content="{DynamicResource Text.History.SaveNone}"
+                                 IsChecked="{Binding HistorySettings.SaveNone, Mode=TwoWay}" />
+                </StackPanel>
                 <TextBlock Classes="editor-label" Text="{DynamicResource Text.History.Maximum}" />
                 <TextBox x:Name="HistoryMaximumBox" Width="140" Height="26" HorizontalAlignment="Left"
-                         IsEnabled="{Binding !HistorySettings.Unlimited}"
+                         IsEnabled="{Binding HistorySettings.SaveLast}"
                          Text="{Binding HistorySettings.MaximumText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                          AutomationProperties.Name="{DynamicResource Text.History.Maximum}" />
                 <TextBlock Text="{DynamicResource Text.History.LimitHelp}" TextWrapping="Wrap" />
                 <TextBlock Text="{Binding HistorySettings.Status}" TextWrapping="Wrap" />
+                <TextBlock Classes="editor-label" Text="{DynamicResource Text.History.Project}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <ComboBox x:Name="ProjectHistoryBox" MinWidth="260" SelectedIndex="{Binding ProjectHistory.Choice, Mode=TwoWay}"
+                              AutomationProperties.Name="{DynamicResource Text.History.Project}">
+                        <ComboBoxItem Content="{DynamicResource Text.History.Personal}" />
+                        <ComboBoxItem Content="{DynamicResource Text.History.SaveAll}" />
+                        <ComboBoxItem Content="{DynamicResource Text.History.SaveLast}" />
+                        <ComboBoxItem Content="{DynamicResource Text.History.SaveNone}" />
+                    </ComboBox>
+                    <TextBox x:Name="ProjectHistoryMaximumBox" Width="100" Height="26" IsVisible="{Binding ProjectHistory.IsLast}"
+                             Text="{Binding ProjectHistory.EntriesText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                             AutomationProperties.Name="{DynamicResource Text.History.Maximum}" />
+                </StackPanel>
+                <TextBlock Text="{DynamicResource Text.History.ProjectHelp}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding ProjectHistory.Status}" TextWrapping="Wrap" />
             </StackPanel>
             </ScrollViewer>
         </TabItem>

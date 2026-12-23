@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using LiberaFx.Models.Commands;
@@ -18,8 +19,7 @@ public sealed class ProjectFileService
 
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
-        Converters = { new JsonStringEnumConverter() },
-        WriteIndented = true
+        Converters = { new JsonStringEnumConverter() }
     };
 
     /// <param name="targetPath">#184: the file being written, when known. Effect node paths are relative to the
@@ -39,11 +39,13 @@ public sealed class ProjectFileService
             // The history too (#353): a project whose graph is not its history's current state is refused when it opens.
             var from = workspace.ProjectFilePath;
             snapshot = EffectNodeAssets.RebaseLinks(snapshot, from, targetPath);
-            history = history.Rewrite(state => EffectNodeAssets.RebaseLinks(state, from, targetPath));
+            if (!EffectNodeAssets.SameFolder(from, targetPath))
+                history = history.Rewrite(state => EffectNodeAssets.RebaseLinks(state, from, targetPath));
         }
         GraphValidator.ValidateDocument(snapshot);
         if (snapshot.ResourceIdentities is { } resourceIdentities)
             ResourceIdentityStore.Validate(resourceIdentities);
+        var written = UndoHistoryPreferences.EffectiveMaximumSavedEntries != UndoHistoryPreferences.SaveNone;
         var document = new LiberaFxProjectDocument
         {
             FormatVersion = CurrentFormatVersion,
@@ -78,19 +80,66 @@ public sealed class ProjectFileService
             CurveLut = snapshot.CurveLut,
             PreviewRange = snapshot.PreviewRange,
             PreviewMotion = snapshot.PreviewMotion,
-            History = history,
+            History = written ? history.Pack() : null,
             ResourceIdentities = snapshot.ResourceIdentities,
             TargetEngines = snapshot.TargetEngines?.ToList(),
             AssetId = snapshot.AssetId,
             SortGroups = snapshot.SortGroups?.ToList(),
             LodLevels = DrawLevels.Normalize(snapshot.LodLevels),
             RenderView = RenderViews.Normalize(snapshot.RenderView),
-            Dependencies = ProjectDependencyCollector.Collect(snapshot, history.Entries.Select(e => e.State),
-                workspace.SavedDependencies)
+            Dependencies = ProjectDependencyCollector.Collect(snapshot, workspace.SavedDependencies)
         };
 
-        await JsonSerializer.SerializeAsync(stream, document, SerializerOptions);
-        return new SavedLiberaFxProject(snapshot, history);
+        await stream.WriteAsync(Lines(JsonSerializer.SerializeToUtf8Bytes(document, SerializerOptions)));
+        return new SavedLiberaFxProject(snapshot, history) { HistoryWritten = written };
+    }
+
+    /// <summary>#417: the document without indentation, but with a line for each property, node, wire and history entry: small, and a
+    /// version control system still sees which node changed.</summary>
+    private static byte[] Lines(byte[] json)
+    {
+        using var document = JsonDocument.Parse(json);
+        using var lines = new MemoryStream(json.Length + json.Length / 64);
+        Write(document.RootElement, 0);
+        lines.WriteByte((byte)'\n');
+        return lines.ToArray();
+
+        void Write(JsonElement element, int level)
+        {
+            var members = element.ValueKind == JsonValueKind.Object ? level < 2 : element.ValueKind == JsonValueKind.Array && level is 1 or 2;
+            if (!members || level == 1 && element.ValueKind == JsonValueKind.Object && !element.TryGetProperty("Entries", out _))
+            {
+                lines.Write(JsonMarshal.GetRawUtf8Value(element));
+                return;
+            }
+            var isObject = element.ValueKind == JsonValueKind.Object;
+            var first = true;
+            lines.WriteByte((byte)(isObject ? '{' : '['));
+            if (isObject)
+                foreach (var property in element.EnumerateObject())
+                {
+                    Next();
+                    lines.WriteByte((byte)'"');
+                    lines.Write(JsonMarshal.GetRawUtf8PropertyName(property));
+                    lines.Write("\":"u8);
+                    Write(property.Value, level + 1);
+                }
+            else
+                foreach (var item in element.EnumerateArray())
+                {
+                    Next();
+                    lines.Write(JsonMarshal.GetRawUtf8Value(item));
+                }
+            if (!first) lines.WriteByte((byte)'\n');
+            lines.WriteByte((byte)(isObject ? '}' : ']'));
+
+            void Next()
+            {
+                if (!first) lines.WriteByte((byte)',');
+                first = false;
+                lines.WriteByte((byte)'\n');
+            }
+        }
     }
 
     public Task<LoadedLiberaFxProject> LoadAsync(Stream stream) => ProjectDocumentReader.LoadAsync(stream);

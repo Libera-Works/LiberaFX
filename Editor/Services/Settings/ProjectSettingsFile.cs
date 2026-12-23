@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using LiberaFx.Converter.Gpu;
+using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Globals;
 
@@ -31,7 +32,9 @@ public sealed record ProjectSettings(IReadOnlyList<RenderTargetSlot>? RenderTarg
     // #324: the node packs in the node folder that the project does not use; the editor and the command line follow the same list.
     IReadOnlyList<string>? NodePacksOff = null,
     // #290: the inputs and outputs all effects share, and the folders their generated files go to.
-    IReadOnlyList<GlobalGameIoEntry>? GlobalGameIo = null, IReadOnlyList<GlobalGameIoOutput>? GlobalGameIoFiles = null)
+    IReadOnlyList<GlobalGameIoEntry>? GlobalGameIo = null, IReadOnlyList<GlobalGameIoOutput>? GlobalGameIoFiles = null,
+    // #417: what a saved effect keeps of its undo history, for everyone in the project (null = each person decides).
+    SavedUndoHistory? UndoHistory = null)
 {
     public static readonly ProjectSettings Empty = new();
     /// <summary>null means the shipped default list (Distortion).</summary>
@@ -56,6 +59,27 @@ public sealed record ProjectSettings(IReadOnlyList<RenderTargetSlot>? RenderTarg
         if (GlobalGameIo is not null) Models.Graph.GlobalGameIo.Validate(GlobalGameIo);
         Globals.GlobalGameIoFiles.ValidateOutputs(GlobalGameIoFiles);
         if (MaterialParameters is { Count: > 0 }) MaterialParameterList.Validate(EffectiveMaterialParameters);
+    }
+}
+
+/// <summary>#417: "all", "last" with the number of entries, or "none".</summary>
+public sealed record SavedUndoHistory(string Save, int? Entries = null)
+{
+    /// <summary>As <see cref="UndoHistoryPreferences.MaximumSavedEntries"/> has it.</summary>
+    [JsonIgnore] public int MaximumSavedEntries => Save switch { "all" => 0, "none" => UndoHistoryPreferences.SaveNone, _ => Entries!.Value };
+
+    public static SavedUndoHistory Of(int maximumSavedEntries) => maximumSavedEntries switch
+    {
+        0 => new("all"),
+        UndoHistoryPreferences.SaveNone => new("none"),
+        _ => new("last", maximumSavedEntries)
+    };
+
+    internal static void Validate(SavedUndoHistory? value)
+    {
+        if (value is null) return;
+        if (value.Save is not ("all" or "last" or "none") || (value.Save == "last") != value.Entries is >= 1 and <= UndoHistoryPreferences.MostSavedEntries)
+            throw new InvalidDataException("undoHistory: \"save\" is \"all\", \"none\", or \"last\" with \"entries\" from 1 to 1000000.");
     }
 }
 
@@ -102,10 +126,11 @@ public static class ProjectSettingsFile
         QualityLevels.ValidatePresets(stored.LodPresets);
         DrawLevels.ValidateTransition(stored.LodTransition);
         QualityLevels.ValidateBudgetGroups(stored.BudgetGroups);
+        SavedUndoHistory.Validate(stored.UndoHistory);
         var settings = new ProjectSettings(stored.RenderTargetSlots?.AsReadOnly(), stored.SharedPointNames?.AsReadOnly(),
             stored.QualityTiers?.AsReadOnly(), stored.DefaultQualityTier, stored.LodPresets?.AsReadOnly(), stored.LodTransition,
             stored.BudgetGroups?.AsReadOnly(), stored.MaterialParameters?.AsReadOnly(), stored.Owner, stored.NodePacksOff?.AsReadOnly(),
-            stored.GlobalGameIo?.AsReadOnly(), stored.GlobalGameIoFiles?.AsReadOnly());
+            stored.GlobalGameIo?.AsReadOnly(), stored.GlobalGameIoFiles?.AsReadOnly(), stored.UndoHistory);
         try { settings.ValidateOwner(); }
         catch (InvalidDataException ex) { throw new InvalidDataException($"{path}: {ex.Message}", ex); }
         return settings;
@@ -120,6 +145,7 @@ public static class ProjectSettingsFile
         QualityLevels.ValidatePresets(settings.LodPresets);
         DrawLevels.ValidateTransition(settings.LodTransition);
         QualityLevels.ValidateBudgetGroups(settings.BudgetGroups);
+        SavedUndoHistory.Validate(settings.UndoHistory);
         settings.ValidateOwner();
         if (settings.GlobalGameIo is not null) settings = settings with { GlobalGameIo = Models.Graph.GlobalGameIo.WithIds(settings.GlobalGameIo) };
         var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
@@ -132,7 +158,7 @@ public static class ProjectSettingsFile
                 settings.LodPresets?.ToList(), settings.LodTransition, settings.BudgetGroups?.ToList(),
                 settings.MaterialParameters?.ToList(), settings.Owner, settings.NodePacksOff is { Count: > 0 } off ? off.ToList() : null,
                 settings.GlobalGameIo is { Count: > 0 } globals ? globals.ToList() : null,
-                settings.GlobalGameIoFiles is { Count: > 0 } outputs ? outputs.ToList() : null), Options) + "\n");
+                settings.GlobalGameIoFiles is { Count: > 0 } outputs ? outputs.ToList() : null, settings.UndoHistory), Options) + "\n");
             File.Move(temporary, path, true);
             temporary = null;
         }
@@ -151,5 +177,5 @@ public static class ProjectSettingsFile
         double? LodTransition = null,
         List<string>? BudgetGroups = null, List<MaterialParameter>? MaterialParameters = null, string? Owner = null,
         List<string>? NodePacksOff = null, List<GlobalGameIoEntry>? GlobalGameIo = null, List<GlobalGameIoOutput>? GlobalGameIoFiles = null,
-        JsonElement? NodePacks = null); // only to refuse it: never written
+        SavedUndoHistory? UndoHistory = null, JsonElement? NodePacks = null); // only to refuse it: never written
 }

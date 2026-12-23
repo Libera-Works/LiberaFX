@@ -210,13 +210,6 @@ internal static class EffectNodeTests
                 Require(loaded.History!.Entries.All(entry => LinkOf(entry.State, effect.Id) is not { } saved || saved == link),
                     $"{what}: every state of the saved history has the graph's path.");
                 Require(!document.IsDirty, $"{what}: nothing is left to save.");
-                // Until 2026.12.579 the history kept the paths from before the save: such a file opens too, with the graph's
-                // paths, and one that differs in more than that is still refused.
-                var broken = Load(Edit(bytes, state => EffectNodeAssets.RebaseLinks(state, path, null)));
-                Require(broken.History!.Entries.All(entry => LinkOf(entry.State, effect.Id) is not { } healed || healed == link),
-                    $"{what}: a file saved by an older version opens with the graph's paths.");
-                Require(Throws(() => Load(Edit(bytes, state => EffectNodeAssets.RebaseLinks(state, path, null) with { WarmupTime = 1 })),
-                    "does not match its saved history"), $"{what}: another difference is refused.");
                 using var reopened = new GraphWorkspaceViewModel(new UndoRedoManager()) { ProjectFileKey = new Uri(path).AbsoluteUri };
                 reopened.InitializeFromSnapshot(loaded.Graph);
                 reopened.History.LoadSnapshot(loaded.History);
@@ -245,13 +238,6 @@ internal static class EffectNodeTests
         document.MarkSaved(Path.GetFileName(path), new Uri(path).AbsoluteUri, saved.Graph, saved.History);
         document.Workspace.RebaseEffectLinks(previous);
         return buffer.ToArray();
-    }
-
-    // The saved file with every state of its history changed, and not its graph.
-    private static byte[] Edit(byte[] bytes, Func<GraphSnapshot, GraphSnapshot> change)
-    {
-        var document = JsonSerializer.Deserialize<LiberaFxProjectDocument>(bytes, Options)!;
-        return JsonSerializer.SerializeToUtf8Bytes(document with { History = document.History!.Rewrite(change) }, Options);
     }
 
     private static LoadedLiberaFxProject Load(byte[] bytes)

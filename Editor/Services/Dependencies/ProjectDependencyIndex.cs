@@ -96,7 +96,7 @@ public static class ProjectDependencyIndex
                     if (bytes.Length > MaximumDocumentBytes || bytes.Length > remaining) { truncated = true; continue; }
                     remaining -= bytes.Length;
                     using var data = new MemoryStream(bytes, writable: false);
-                    var project = await ProjectDocumentReader.LoadAsync(data);
+                    var project = await ProjectDocumentReader.LoadAsync(data, withHistory: false);
                     if (project.Graph.AssetId is { } id && openIds.Contains(id)) continue;
                     documents.Add(new DependencyDocument(project.Graph, file.Path, file.Name));
                 }

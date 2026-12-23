@@ -30,7 +30,7 @@ internal static class UndoHistoryArchiveTests
         var current = State(0);
         var publish = new ConcurrentQueue<Action>();
         using var history = new UndoRedoManager();
-        history.Configure(() => current, state => current = state, _ => { }, publish.Enqueue);
+        history.Configure(() => current, state => current = state, publish.Enqueue);
         for (var i = 1; i <= 450; i++)
         {
             var state = State(i);
@@ -56,10 +56,11 @@ internal static class UndoHistoryArchiveTests
             "Expanding history must reveal entries without dirtying the document.");
         history.ToggleArchive(block.Id);
         var json = new JsonSerializerOptions { Converters = { new JsonStringEnumConverter() } };
-        var saved = JsonSerializer.SerializeToUtf8Bytes(snapshot, json);
-        var restored = JsonSerializer.Deserialize<UndoRedoHistorySnapshot>(saved, json)!;
+        var saved = JsonSerializer.SerializeToUtf8Bytes(snapshot.Pack(), json);
+        var restored = JsonSerializer.Deserialize<UndoRedoHistorySnapshot>(saved, json)!.Open(current, out var lost);
+        Require(lost == 0, "Saving lost history entries.");
         using var loaded = new UndoRedoManager();
-        loaded.Configure(() => current, state => current = state, _ => { });
+        loaded.Configure(() => current, state => current = state);
         loaded.LoadSnapshot(restored);
         var target = restored.Entries[100];
         Require(loaded.NavigateTo(target.Id) && GraphSnapshot.ContentEquals(current, State(100)),
@@ -76,7 +77,7 @@ internal static class UndoHistoryArchiveTests
             Require(limited.Entries.Count == 10 && loaded.CreateSnapshot().Entries.Count == 452,
                 "The saved-history limit must leave the open document's full Undo history intact.");
             using var limitedManager = new UndoRedoManager();
-            limitedManager.Configure(() => current, state => current = state, _ => { });
+            limitedManager.Configure(() => current, state => current = state);
             limitedManager.LoadSnapshot(limited);
             Require(GraphSnapshot.ContentEquals(current, State(999)), "A finite save limit changed the current graph.");
         }
@@ -120,7 +121,7 @@ internal static class UndoHistoryArchiveTests
             var current = BuildLargeState(0);
             var publish = new ConcurrentQueue<Action>();
             using var history = new UndoRedoManager();
-            history.Configure(() => current, state => current = state, _ => { }, publish.Enqueue);
+            history.Configure(() => current, state => current = state, publish.Enqueue);
 
             var editWatch = Stopwatch.StartNew();
             for (var i = 1; i <= 420; i++)
@@ -183,7 +184,7 @@ internal static class UndoHistoryArchiveTests
             UndoHistoryPreferences.MemoryBudgetBytes = 0;
             var current = State(0);
             using var history = new UndoRedoManager();
-            history.Configure(() => current, state => current = state, _ => { });
+            history.Configure(() => current, state => current = state);
 
             for (var i = 1; i <= 4; i++)
             {
@@ -258,7 +259,7 @@ internal static class UndoHistoryArchiveTests
                 token.ThrowIfCancellationRequested();
                 return UndoHistoryArchive.Compress(states, token);
             };
-            cancelManager.Configure(() => current, state => current = state, _ => { }, publish.Enqueue);
+            cancelManager.Configure(() => current, state => current = state, publish.Enqueue);
             for (var i = 1; i <= 405; i++)
             {
                 var next = State(i);
@@ -316,7 +317,7 @@ internal static class UndoHistoryArchiveTests
             var failPublish = new ConcurrentQueue<Action>();
             using var failManager = new UndoRedoManager();
             failManager.CompressionOverride = (_, _) => throw new IOException("Simulated disk/compression failure.");
-            failManager.Configure(() => failCurrent, state => failCurrent = state, _ => { }, failPublish.Enqueue);
+            failManager.Configure(() => failCurrent, state => failCurrent = state, failPublish.Enqueue);
             for (var i = 1; i <= 405; i++)
             {
                 var next = State(i);

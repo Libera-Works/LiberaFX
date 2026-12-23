@@ -44,6 +44,7 @@ public partial class MainViewModel : ViewModelBase
 
     public EditorLog Log { get; } = new();
     public UndoHistorySettingsService HistorySettings { get; } = UndoHistorySettingsService.Shared;
+    public ProjectHistorySettings ProjectHistory { get; }
     public NodePictureSettingsService NodePictureSettings { get; } = NodePictureSettingsService.Shared;
     public PreviewTelemetryStore PreviewTelemetry { get; } = new();
     public PreviewAssetStore PreviewAssets { get; }
@@ -309,6 +310,7 @@ public partial class MainViewModel : ViewModelBase
         ServerSettings = serverSettings ?? new ServerSettingsService();
         _ = InspectorPluginService.Shared;
         PreviewAssets = new PreviewAssetStore(PreviewTelemetry);
+        ProjectHistory = new ProjectHistorySettings(TeamProfiles);
         GroupAssets = new GroupAssetCatalog(TeamProfiles);
         NodeDefinitions = new NodeDefinitionCatalog(TeamProfiles);
         NodeDefinitions.PacksChanged += OnNodePacksChanged;
@@ -419,8 +421,14 @@ public partial class MainViewModel : ViewModelBase
 
     // #184: after a save, the saved project keeps its Effect node paths relative to its (maybe new) folder, and every
     // other open effect that plays the saved file takes its new content now.
-    private void AfterProjectSaved(GraphDocumentViewModel document, string? previousPath)
+    private void AfterProjectSaved(GraphDocumentViewModel document, string? previousPath, bool historyWritten)
     {
+        // #417: said once, before someone who opens the file again looks for the undo steps.
+        if (!historyWritten && !document.ToldHistoryNotSaved && document.Workspace.History.GetStats().TotalEntries > 1)
+        {
+            document.ToldHistoryNotSaved = true;
+            Log.Add("Project", LocalizationService.Shared.Get("Messages.ProjectHistoryNotSaved", document.FileName));
+        }
         document.Workspace.RebaseEffectLinks(previousPath);
         foreach (var other in Documents.Where(other => !ReferenceEquals(other, document)).ToArray())
             RefreshEffectNodes(other);
@@ -574,7 +582,12 @@ public partial class MainViewModel : ViewModelBase
         exception is IOException or
             UnauthorizedAccessException or
             NotSupportedException or
+            InvalidDataException or
             JsonException;
+
+    // #417: the one refusal a person can do something about, in their language.
+    private static string OpenFailure(Exception error) => error.Message == ProjectDocumentReader.OldHistory
+        ? LocalizationService.Shared.Get("Messages.ProjectHistoryOldForm") : error.Message;
 
     private void ChangeThemeSettings(ThemeSettings settings)
     {
@@ -650,7 +663,8 @@ public partial class MainViewModel : ViewModelBase
         await stream.FlushAsync();
     }
 
-    internal static async Task WriteLocalFileAtomicallyAsync(string localPath, ReadOnlyMemory<byte> bytes)
+    internal static async Task WriteLocalFileAtomicallyAsync(string localPath, ReadOnlyMemory<byte> bytes,
+        bool overwrite = true, Action? beforeReplacing = null)
     {
         var directory = Path.GetDirectoryName(localPath)
             ?? throw new IOException("Destination directory could not be determined.");
@@ -662,9 +676,11 @@ public partial class MainViewModel : ViewModelBase
             {
                 await tempStream.WriteAsync(bytes);
                 await tempStream.FlushAsync();
+                tempStream.Flush(flushToDisk: true); // before the old file goes, also when the power does
             }
 
-            File.Move(temporary, localPath, overwrite: true);
+            beforeReplacing?.Invoke();
+            File.Move(temporary, localPath, overwrite);
             temporary = null;
         }
         finally

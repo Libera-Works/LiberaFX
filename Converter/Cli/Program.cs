@@ -190,7 +190,7 @@ internal static class Converter
         native ??= Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "liberafx_native.dll"
             : OperatingSystem.IsMacOS() ? "libliberafx_native.dylib" : "libliberafx_native.so");
         await using var stream = File.OpenRead(input);
-        var project = await ProjectDocumentReader.LoadAsync(stream);
+        var project = await ProjectDocumentReader.LoadAsync(stream, withHistory: false);
         if (pointSet is not null)
         {
             var root = LiberaFx.Models.Graph.ShapeCards.ExpandRoot(project.Graph);
@@ -328,7 +328,7 @@ internal static class Converter
                 string.Equals(output, export.Snapshot, pathComparison)))
                 throw new IOException("Output must not overwrite the resource map or binding snapshot.");
             await using var stream = File.OpenRead(input);
-            var project = await ProjectDocumentReader.LoadAsync(stream);
+            var project = await ProjectDocumentReader.LoadAsync(stream, withHistory: false);
             var graph = resolver.Resolve(project.Graph, input) with
             {
                 ResourceIdentities = project.Graph.ResourceIdentities,

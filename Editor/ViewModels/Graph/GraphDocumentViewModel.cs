@@ -44,6 +44,8 @@ public sealed class GraphDocumentViewModel : Document, IDisposable
         UpdateTitle();
     }
 
+    internal bool ToldHistoryNotSaved { get; set; }
+
     public void MarkSaved(
         string fileName,
         string fileKey,

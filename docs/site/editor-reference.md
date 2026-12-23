@@ -110,7 +110,7 @@ Settings lists its categories on the left and shows the selected one on the righ
 | Screen | Where to find it | How to use it |
 | --- | --- | --- |
 | Settings → Appearance | **Edit → Settings** | Set the editor language and node-name language independently, then choose the theme and accent. These settings do not rename nodes saved in a project. Below them, choose the editor font and size, and the default font and size of comment nodes (empty uses the editor font). A comment node can also set its own **Font** and **Font size** in its Inspector. **Reset fonts** returns to the defaults. |
-| Settings → Undo history | **Edit → Settings** | Set the in-memory undo budget (default 256 MB, or unlimited) for open documents, and choose whether a saved project keeps all undo history or a maximum number of entries. When an open document exceeds the memory budget, older unpinned branches and oldest unpinned states are trimmed automatically while pinned states and the current state are kept. |
+| Settings → Undo history | **Edit → Settings** | Set the in-memory undo budget (default 256 MB, or unlimited) for open documents, and choose whether a saved project keeps all undo history, the last entries or none, for you or for everyone in the project. When an open document exceeds the memory budget, older unpinned branches and oldest unpinned states are trimmed automatically while pinned states and the current state are kept. |
 | Settings → Shortcuts | **Edit → Settings** | Inspect or change command bindings and graph/curve navigation controls. The shortcuts in these docs refer to defaults. |
 | Settings → Servers | **Edit → Settings** | View or change the editor's MCP and preview ports, and allow preview from other computers (off by default). Update the corresponding client connection when needed. |
 | Settings → Project → Projects and Folders | **Edit → Settings** | Choose a profile and supply its node directory, group asset directory and Project settings file (the full path of the file with the render target slots and shared names; empty: a local file nobody else sees). Switching profiles changes future discovery, not the contents of open graphs. |
@@ -620,12 +620,30 @@ open document.
 
 ### Undo history
 
-![Undo history settings with Save all history checked and the maximum entry count](images/editor/settings-undo-history-en.png)
+![Undo history settings with the memory budget and the three choices for the saved project](images/editor/settings-undo-history-en.png)
 
-**Save all history (unlimited)** is the default. Clear it to set
-**Maximum saved history entries**: a finite limit shortens the history written
-to the project, including old intermediate states and branches. The open
-document keeps its full history until you close it.
+**In the saved project** says what a project file keeps of its undo history:
+
+| Choice | What you get |
+|---|---|
+| **Save all history** (default) | After opening the project again you can undo every step, with all branches and pinned states |
+| **Save the last entries** | Only the newest entries, as many as **Maximum saved history entries** says. Old intermediate states and branches are left out |
+| **Do not save the history** | The file has no undo history. After opening it again there is nothing to undo, and nobody sees the steps |
+
+The open effect keeps its full history until you close it, whatever you choose.
+Only what changed is saved, and it is compressed, so a long history adds little to
+the file: 2,000 steps of a campfire took about 1 MB.
+
+**For everyone in this project** puts the same choice into the
+project settings file. It goes before your own choice. Use it when several people save the same effects:
+one person who saves without the history removes it for all.
+
+If a part of the saved history is damaged, the effect still opens. The editor
+leaves the damaged entries out, says how many, and undo goes to the last good
+state. A
+project with undo steps from before this version does not open: a message says so,
+and the file stays as it is. Open it in the version that saved it, set the number
+of saved history entries to 1, save it, and open it here.
 
 ### Servers and projects
 

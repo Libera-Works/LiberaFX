@@ -200,12 +200,12 @@ internal static class PreviewMotionTests
         using var stream = new MemoryStream();
         new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
         var json = System.Text.Encoding.UTF8.GetString(stream.ToArray());
-        Require(json.Contains("\"PreviewMotion\"") && json.Contains("\"PingPong\"") && json.Contains("\"FormatVersion\": 1"),
+        Require(json.Contains("\"PreviewMotion\"") && json.Contains("\"PingPong\"") && json.Contains("\"FormatVersion\":1"),
             "The motion is saved in the .lfxproj (format version 1).");
         stream.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
         Require(loaded.Graph.PreviewMotion == path, "Opening the file restores the motion.");
-        var bad = json.Replace("\"PathSpeed\": 4", "\"PathSpeed\": -4");
+        var bad = json.Replace("\"PathSpeed\":4", "\"PathSpeed\":-4");
         Require(bad != json && Throws(() => ProjectDocumentReader.LoadAsync(
                 new MemoryStream(System.Text.Encoding.UTF8.GetBytes(bad))).GetAwaiter().GetResult()),
             "A file with an invalid motion does not load.");

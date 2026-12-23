@@ -119,7 +119,7 @@ internal static class PreviewRangeTests
         using var stream = new MemoryStream();
         new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
         var json = System.Text.Encoding.UTF8.GetString(stream.ToArray());
-        Require(json.Contains("\"PreviewRange\"") && json.Contains("\"FormatVersion\": 1"),
+        Require(json.Contains("\"PreviewRange\"") && json.Contains("\"FormatVersion\":1"),
             "The range is saved in the .lfxproj (format version 1).");
         stream.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
@@ -155,7 +155,7 @@ internal static class PreviewRangeTests
         Require(Throws(() => Mcp("custom", 2, 1)) && Throws(() => Mcp("loop")), "MCP refuses a bad range or mode.");
         graph.SetRootPreviewRange(null);
 
-        var bad = json.Replace("\"End\": 1", "\"End\": -1");
+        var bad = json.Replace("\"End\":1", "\"End\":-1");
         Require(bad != json && Throws(() => ProjectDocumentReader.LoadAsync(
                 new MemoryStream(System.Text.Encoding.UTF8.GetBytes(bad))).GetAwaiter().GetResult()),
             "A file with an invalid range does not load.");

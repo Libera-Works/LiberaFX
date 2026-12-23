@@ -246,7 +246,7 @@ public sealed class ProjectResourcesViewModel : ObservableObject, IDisposable, I
                     Status = LocalizationService.Shared.Get("Resources.PreviewOnly");
                     return;
                 }
-                graph = (await ProjectDocumentReader.LoadAsync(stream)).Graph;
+                graph = (await ProjectDocumentReader.LoadAsync(stream, withHistory: false)).Graph;
             }
             cancellation.ThrowIfCancellationRequested();
             if (graph is not null && !_disposed && SelectedEntry == entry)

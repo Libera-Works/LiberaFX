@@ -38,7 +38,7 @@ internal static class ProjectArchiveTests
         var nodes = definitions.Select(item => new GraphNodeSnapshot(Guid.NewGuid(), item.Kind, item.Name, 0, 0,
             item.PortType, item.PortCategory)).ToArray();
         var graph = new GraphSnapshot(nodes, []);
-        var dependencies = ProjectDependencyCollector.Collect(graph, []);
+        var dependencies = ProjectDependencyCollector.Collect(graph);
         var archive = Path.Combine(root, "archive-nodes");
         var settings = "{\n  \"version\": 1\n}\n"u8.ToArray();
         var manifest = ProjectArchive.Export(archive, "Glow", [1], dependencies, _ => null, graph: graph, projectSettings: settings);
@@ -81,7 +81,7 @@ internal static class ProjectArchiveTests
         Require(updated.Revision == 2, "The group did not move to revision 2.");
         _ = new GroupCompilationResolver([library]).Resolve(linked); // compiles where it was made
 
-        var dependencies = ProjectDependencyCollector.Collect(linked, []);
+        var dependencies = ProjectDependencyCollector.Collect(linked);
         var archive = Path.Combine(root, "archive-groups");
         var manifest = ProjectArchive.Export(archive, "Linked", [1], dependencies, library.Load, library.LoadRevision, linked);
         Require(manifest.NotCollected.Count == 0, "Everything was collected: " + string.Join("; ", manifest.NotCollected));

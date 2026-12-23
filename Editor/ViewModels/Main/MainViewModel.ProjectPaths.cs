@@ -16,7 +16,7 @@ public partial class MainViewModel
     internal async Task OpenStartupProjectAsync(string path)
     {
         try { await OpenLocalProjectAsync(path); }
-        catch (Exception ex) { SetFileStatus("Messages.OpenProjectFailed", ex.Message); }
+        catch (Exception ex) { SetFileStatus("Messages.OpenProjectFailed", OpenFailure(ex)); }
     }
 
     public async Task<GraphDocumentViewModel> OpenLocalProjectAsync(string path)
@@ -46,7 +46,6 @@ public partial class MainViewModel
         path = ValidateLocalProjectPath(path);
         var document = ActiveDocument ?? throw new InvalidOperationException("There is no active project.");
         await _projectPathGate.WaitAsync();
-        string? temporary = null;
         try
         {
             if (!Documents.Contains(document))
@@ -63,33 +62,17 @@ public partial class MainViewModel
             using var buffer = new MemoryStream();
             var previousPath = document.Workspace.ProjectFilePath;
             var saved = await _projectFiles.SaveAsync(buffer, document.Workspace, path);
-            temporary = Path.Combine(Path.GetDirectoryName(path)!, $".liberafx-{Guid.NewGuid():N}.tmp");
-            await File.WriteAllBytesAsync(temporary, buffer.ToArray());
-            CheckTarget();
-            File.Move(temporary, path, overwrite);
-            temporary = null;
+            await WriteLocalFileAtomicallyAsync(path, buffer.ToArray(), overwrite, CheckTarget);
             var oldKey = document.FileKey;
             document.MarkSaved(Path.GetFileName(path), key, saved.Graph, saved.History);
-            AfterProjectSaved(document, previousPath);
+            AfterProjectSaved(document, previousPath, saved.HistoryWritten);
             if (oldKey is not null && oldKey != key &&
                 !Documents.Any(other => other != document && other.FileKey == oldKey))
                 ReleaseStorageFile(oldKey);
             SetFileStatus("Messages.ProjectSaved", document.FileName);
             return document;
         }
-        finally
-        {
-            try
-            {
-                if (temporary is not null) File.Delete(temporary);
-            }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { } // best-effort cleanup of the temporary file; the save itself reports its result
-            finally
-            {
-                _projectPathGate.Release();
-            }
-        }
+        finally { _projectPathGate.Release(); }
     }
 
     internal static string ValidateLocalProjectPath(string path)
@@ -123,7 +106,14 @@ public partial class MainViewModel
         var graph = GlobalGameIoLowering.Refresh(project.Graph, out var globalProblems);
         workspace.InitializeFromSnapshot(graph);
         foreach (var problem in globalProblems) Log.Add("Project", $"{name}: {problem}");
-        if (project.History is not null) workspace.History.LoadSnapshot(project.History);
+        if (project.History is not null)
+        {
+            try { workspace.History.LoadSnapshot(project.History); }
+            catch (InvalidDataException) // its entries do not fit together; the graph is there already
+            {
+                project = project with { History = null, LostHistoryEntries = project.History.Entries.Count };
+            }
+        }
         // #117: say what the project needs that is not installed here (it still opens).
         workspace.SavedDependencies = project.Dependencies;
         foreach (var issue in ProjectDependencyCollector.Check(project.Dependencies, id =>
@@ -143,11 +133,17 @@ public partial class MainViewModel
             Id = Guid.NewGuid().ToString("N"),
             CanClose = false
         };
-        document.MarkSaved(name, key, graph, project.History); // what the list changed is no edit of this effect
+        document.MarkSaved(name, key, graph, project.History ?? workspace.History.CreateSnapshot()); // what the list changed is no edit of this effect
         Documents.Add(document);
         _dockFactory.DocumentsDock.AddDocument(document);
         ActivateDocument(document);
         SetFileStatus("Messages.ProjectOpened", name);
+        if (project.LostHistoryEntries > 0)
+        {
+            var message = project.History is null ? "Messages.ProjectHistoryUnreadable" : "Messages.ProjectHistoryDamaged";
+            SetFileStatus(message, name, project.LostHistoryEntries);
+            Log.Add("Project", LocalizationService.Shared.Get(message, name, project.LostHistoryEntries));
+        }
         return document;
     }
 }

@@ -88,22 +88,8 @@ public sealed partial class UndoRedoManager
             archive = await Task.Run(() =>
             {
                 token.ThrowIfCancellationRequested();
-                var count = states.Length;
-                while (true)
-                {
-                    token.ThrowIfCancellationRequested();
-                    try
-                    {
-                        var slice = count == states.Length ? states : states.Take(count).ToArray();
-                        return CompressionOverride is { } overrideCompress
-                            ? overrideCompress(slice, token)
-                            : UndoHistoryArchive.Compress(slice, token);
-                    }
-                    catch (InvalidDataException) when (count > 1)
-                    {
-                        count = Math.Max(1, count / 2);
-                    }
-                }
+                if (CompressionOverride is not { } overrideCompress) return UndoHistoryArchive.CompressFirst(states, token);
+                return overrideCompress(states, token);
             }, token).ConfigureAwait(false);
             nodes = nodes.Take(archive.Count).ToArray();
         }
@@ -150,6 +136,7 @@ public sealed partial class UndoRedoManager
                 nodes[index].UncompressedState = null;
                 nodes[index].EstimatedUncompressedBytes = 0;
             }
+            foreach (var next in nodes[^1].Children) Estimate(next); // it holds alone now what it shared with the block
             OnStateChanged();
             QueueColdCompression();
         });
@@ -297,6 +284,11 @@ public sealed partial class UndoRedoManager
         {
             var newRoot = node.Children[0];
             newRoot.Parent = null;
+            foreach (var other in node.Children.Skip(1)) // branches from the very start go on from the new one
+            {
+                other.Parent = newRoot;
+                newRoot.Children.Add(other);
+            }
             _root = newRoot;
         }
         else if (node.Parent is { } parent)
@@ -320,6 +312,7 @@ public sealed partial class UndoRedoManager
         }
 
         _nodesById.Remove(node.Id);
+        foreach (var child in node.Children) Estimate(child); // it keeps what it shared with the one that goes
         if (node.Archive is { } archive && !_nodesById.Values.Any(other => ReferenceEquals(other.Archive, archive)))
         {
             _expandedArchives.Remove(archive.Id);
@@ -327,9 +320,15 @@ public sealed partial class UndoRedoManager
         }
     }
 
-    private static long EstimateSnapshotBytes(GraphSnapshot snapshot)
+    private static void Estimate(HistoryNode node) => node.EstimatedUncompressedBytes =
+        node.UncompressedState is { } state ? EstimateBytes(state, node.Parent?.UncompressedState) : 0;
+
+    /// <summary>What <paramref name="snapshot"/> holds in memory beyond the state before it, whose objects it shares (#417).</summary>
+    internal static long EstimateBytes(GraphSnapshot snapshot, GraphSnapshot? before = null)
     {
-        long bytes = 256;
+        if (ReferenceEquals(snapshot, before)) return 64;
+        long bytes = 256 + snapshot.Nodes.Count * 8L;
+        var known = before is null ? null : GraphSharing.ById(before);
         if (snapshot.RenderView is { } renderView) bytes += 32 + renderView.Length * 2L;
         if (snapshot.TargetEngines is { } engines)
         {
@@ -347,13 +346,18 @@ public sealed partial class UndoRedoManager
 
         foreach (var node in snapshot.Nodes)
         {
+            var old = known?.GetValueOrDefault(node.Id);
+            if (ReferenceEquals(old, node)) continue;
             bytes += 256 + (node.Name?.Length ?? 0) * 2L + (node.PortType?.Length ?? 0) * 2L;
             if (node.Curve is { } curve) bytes += 64 + curve.Keys.Count * 64L;
             if (node.SignalKeys is { } signalKeys) bytes += 32 + signalKeys.Count * 64L;
-            if (node.Parameters is { } parameters)
+            if (node.Parameters is { } parameters && !ReferenceEquals(parameters, old?.Parameters))
             {
-                foreach (var parameter in parameters)
+                for (var index = 0; index < parameters.Count; index++)
                 {
+                    var parameter = parameters[index];
+                    bytes += 8;
+                    if (old?.Parameters is { } others && index < others.Count && ReferenceEquals(others[index], parameter)) continue;
                     bytes += 64 + (parameter.Id?.Length ?? 0) * 2L + (parameter.Type?.Length ?? 0) * 2L;
                     bytes += EstimateJsonElementBytes(parameter.Value);
                 }
@@ -376,10 +380,11 @@ public sealed partial class UndoRedoManager
             }
             if (node.ChildGraph is { } child)
             {
-                bytes += EstimateSnapshotBytes(child);
+                bytes += EstimateBytes(child, old?.ChildGraph);
             }
         }
 
+        if (ReferenceEquals(snapshot.Connections, before?.Connections)) return bytes;
         foreach (var connection in snapshot.Connections)
         {
             bytes += 96 + (connection.SourcePortId?.Length ?? 0) * 2L + (connection.TargetPortId?.Length ?? 0) * 2L;
@@ -458,26 +463,12 @@ public sealed partial class UndoRedoManager
     private static UndoRedoHistorySnapshot LimitSavedHistory(UndoRedoHistorySnapshot snapshot, int maximum)
     {
         if (maximum <= 0 || snapshot.Entries.Count <= maximum) return snapshot;
-        var source = snapshot.Entries.ToDictionary(entry => entry.Id);
         var keep = new HashSet<Guid> { snapshot.CurrentNodeId };
         if (maximum > 1) keep.Add(snapshot.RootId);
         foreach (var entry in snapshot.Entries.Reverse())
             if (keep.Count < maximum) keep.Add(entry.Id);
-        var root = maximum == 1 ? snapshot.CurrentNodeId : snapshot.RootId;
-        var entries = snapshot.Entries.Where(entry => keep.Contains(entry.Id)).Select(entry =>
-        {
-            var parent = entry.ParentId;
-            while (parent is { } id && !keep.Contains(id)) parent = source[id].ParentId;
-            // A cap deliberately removes old intermediate states and branches.
-            // Every retained state remains a full state, so the shortened edges are valid.
-            return new UndoRedoHistoryEntry(entry.Id, entry.Id == root ? null : parent ?? root, null,
-                entry.Description, entry.BranchName, entry.IsPinned, entry.State);
-        }).ToArray();
-        var children = entries.Where(entry => entry.ParentId is not null).GroupBy(entry => entry.ParentId!.Value)
-            .ToDictionary(group => group.Key, group => group.Select(entry => entry.Id).ToArray());
-        entries = entries.Select(entry => entry with { PreferredChildId = children.TryGetValue(entry.Id, out var ids)
-            ? source[entry.Id].PreferredChildId is { } preferred && ids.Contains(preferred) ? preferred : ids[^1]
-            : null }).ToArray();
-        return new(root, snapshot.CurrentNodeId, snapshot.TimelineRevisionId, snapshot.NextBranchNumber, entries);
+        // Old intermediate states and branches go. The blocks they shared with others are made anew.
+        var kept = snapshot.Keep(keep);
+        return kept with { Entries = kept.Entries.Select(entry => entry.In(null, 0, entry.State)).ToArray(), Archives = [] };
     }
 }

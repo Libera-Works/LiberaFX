@@ -43,7 +43,7 @@ public static class AssetReferenceFolderScanner
                         await stream.ReadExactlyAsync(bytes, cancellation);
                         if (stream.ReadByte() != -1) throw new IOException("File changed during indexing.");
                         using var data = new MemoryStream(bytes, writable: false);
-                        var project = await ProjectDocumentReader.LoadAsync(data);
+                        var project = await ProjectDocumentReader.LoadAsync(data, withHistory: false);
                         cancellation.ThrowIfCancellationRequested();
                         sources.Add(new(resource, project.Graph, LocalPath: file.Path));
                     }
