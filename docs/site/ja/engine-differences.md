@@ -12,12 +12,11 @@ title: エンジンごとの違い
 <!-- engine-table:begin -->
 | 機能 | Unreal | Unity | Godot |
 | --- | :---: | :---: | :---: |
-| [生まれたインスタンス 1 つのプロパティ](game-io.md#talk-to-one-spawned-instance) | ✓ | ✓ | ? |
 | Metaball Renderer の組み込みの面：ライティングと影 | △ | △ | ✓ |
 | [GPU パーティクルの Constraint](gpu-particles.md#gpu-constraints) | ✓ | △ | △ |
 | プロジェクトの[シェーダー関数を使うノード](node-packs.md#own-shader-nodes) | ✗\* | ✓ | ✓ |
-| GPU パーティクル システムから作る [Particle Field](fields.md#field-kinds-combine-formulas-lines-moving-air-and-particles)（GPU で集めて読み戻す） | ? | ? | ? |
-| [GPU パーティクルの持ち主の不連続](game-io.md)の入力 | ? | ? | ? |
+| GPU パーティクル システムから作る [Particle Field](fields.md#field-kinds-combine-formulas-lines-moving-air-and-particles)（GPU で集めて読み戻す） | ? | ✓ | ✓ |
+| [GPU パーティクルの持ち主の不連続](game-io.md)の入力 | ? | ✓ | ✓ |
 | [エフェクトの統計](limits-and-costs.md#read-the-numbers-in-an-engine)：GPU スロット、インスタンス、頂点、流体の取りこぼし | △\* | △\* | ? |
 | [描画ビュー](render-graph.md#render-view)：各スコープは、そのビューを描くカメラにだけ描かれる | △ | △ | △ |
 | [広いワールド](large-worlds.md)：ワールド原点から遠い場所での、倍精度・カメラ相対の描画 | ✓ | △ | △ |
@@ -86,7 +85,6 @@ title: エンジンごとの違い
 
 * **品質とLOD：** どのエンジンでもレンダーターゲットのスロットはシーン全体で 1 枚のテクスチャなので、その下のカードはどれかのカメラの帯が描画している間はスロットに描画されます。Unreal と Unity はデカールも同じように配置します。Godot のデカールは他のカードと同じくカメラごとに描画されます。Godot で LOD 帯を持てるのは、予約したレイヤー 1 つにつきカメラ 1 台です（`libera_fx/lod/view_layer_count`、既定 8、レイヤー 1〜20 の範囲内）。LOD Fade（切り替え時間、#249）は、ビューごとにそのビューの値になります（[複数のビューでの LOD Fade](quality-lod.md#lod-fade-views)）。デカールはどのエンジンでもフェードせず、境目ですぐに切り替わります。Unreal で必要なときだけ描く Scene Capture に自分の LOD Fade を持たせるには **Always Persist Rendering State** が要ります。
 * **品質による分岐（Godot）：** ゲームが渡すティア（`LiberaFxQuality.set_tier`、またはプレイヤー自身の `quality_tier_override`）と比べます。渡されていなければ、どのエンジンでも同じく、プロファイルの既定ティア、次にプロジェクトの既定ティア、それもなければ High です。
-* **生まれたインスタンス 1 つのプロパティ（Godot）：** インスタンス 1 つへの Signal は確認済みです。`set_instance_property` と `get_instance_property` はまだ確認していません。
 * **ライブプレビュー：** 3つのエンジンとも、Windows では **Connect to LIBERA FX** がこの PC の LIBERA FX を見つけます。
   ほかのプラットフォームでは招待情報を貼り付けます（[対応プラットフォーム](production-workflow.md#platform-scope)）。
   Unreal は LIBERA FX Preview タブに、Godot はエディターの 3D ビューポートに、Unity は Scene ビューに描きます。
@@ -111,8 +109,8 @@ title: エンジンごとの違い
 * **Metaball の組み込みの面**（マテリアルをつないでいないとき）：Unreal はライティングなしの頂点カラーで描き、メタボールの面は影を落としません。Unity の `Libera/Metaball` はライティングあり（URP とビルトインのパイプラインではメインのディレクショナルライトと環境光、HDRP ではカメラからのライト）ですが、影を落とすパスと深度だけのパスがありません。Godot はライティングありの頂点カラーです。独自のライティングには Engine Material をつないでください。
 * **Metaball の面の座標空間：** Unreal と Unity は面をワールド空間で書き、オブジェクトの変換は単位行列です。そのため、オブジェクト空間の位置や法線を読む Engine Material にはワールド空間の値が渡ります。Godot はエフェクト空間のまま、描画の変換の下に置き、原点をエフェクトの持ち主の位置（描画順の基準点）へ移します。
 * **Engine Material を付けた GPU Metaball と GPU パーティクルのリボン（Godot）：** Godot ではメッシュの頂点を GPU から書けないため、面は頂点シェーダーで読み出します。Engine Material は、`libera_metaball.gdshaderinc` を include して `LIBERA_METABALL_VERTEX` を呼ぶシェーダーの `ShaderMaterial` にしてください（[エンジンのマテリアル](engine-integration.md#engine-materials)を参照）。`StandardMaterial3D` などそれ以外のマテリアルでは組み込みの面（リボンは組み込みの帯）で描き、Godot が 1 回警告を出します。Procedural Material と、CPU の Metaball Renderer・Ribbon Renderer では、マテリアルをふつうに使えます。
-* **GPU パーティクルの持ち主の不連続（全エンジン）：** どのエンジンにも組み込みましたが、GPU パーティクルの中でこの入力を読むテストはまだありません。
-* **GPU パーティクル システムから作る Particle Field（全エンジン）：** どのエンジンにも組み込みましたが、値を比べるテストはまだありません。
+* **GPU パーティクルの持ち主の不連続（Unreal）：** 組み込みましたが、GPU パーティクルの中でこの入力を読むテストはまだありません。
+* **GPU パーティクル システムから作る Particle Field（Unreal）：** 組み込みましたが、値を比べるテストはまだありません。
 * **GPU パーティクルのコンストレイント（Unity と Godot）：** エフェクトの再生中は 3 つのエンジンすべてでソルバーが動き、確認済みです。Unity と Godot では、デバッガーの記録フレームと選択フレームでまだソルバーが動きません。Unity はコンストレイントのあるプログラムでそれらを拒否し、Godot は拘束なしで表示します。
 * **見えない描画を省く処理：** Unreal はレンダラー自身の結果を使うので、遮蔽とすべてのビューを含みます。Unity と Godot は描画のカリング用ボックスをカメラの視錐台とだけ比べるため、遮蔽された描画は作り続けます。Godot は、エフェクトのワールドを映しているすべてのビューポートのカメラを調べます。更新が Disabled のビューポート、隠れているウィンドウ、隠れている SubViewportContainer の中は数えません。更新が *When Visible* か *Once* のものは、描いているかどうかを Godot が教えないので、いつも数えます。Unity の GPU カードは、省いている間も、それが見えるカメラでは評価します。
 * **ポストプロセス（画面）：** Unreal では放射ブラーの描画はまだ未確認です。Unity はビルトインのレンダーパイプラインで確認済みです。URP の機能はまだ動かしておらず、HDRP には対応していません。Godot は Forward+ レンダラーが必要です。Mobile ではパスがシーンの色に書き込めないため、警告を出して飛ばします。Godot はブルームの変化をまだ反映しません。

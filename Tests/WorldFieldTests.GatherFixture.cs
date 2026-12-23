@@ -45,34 +45,31 @@ internal static partial class WorldFieldTests
             [("system", system), ("channel", channel), ("extent", new[] { 4d, 4, 4 }), ("cell", 1d), ("fullDensity", 2d), .. more]);
         var graph = Fields([Field("GpuDensity", "Sparks", 0), Field("GpuVelocity", "Sparks", 1), Field("GpuHeat", "Sparks", 2, ("attribute", "Heat")),
             Field("CpuDensity", "Twin", 0), Field("CpuVelocity", "Twin", 1),
-            Field("CpuHeat", "Twin", 2, ("attribute", "0"), ("attributeWidth", 3d))]);
+            Field("CpuHeat", "Twin", 2, ("attribute", "Heat"))]);
         foreach (var name in GatherPairs.Select(pair => pair.Gpu).Concat(GatherPairs.Select(pair => pair.Cpu)).Distinct())
             graph = Reader("Read" + name, graph, name, ("force", "x"), ("force", "y"), ("force", "z"), ("influence", null));
         return Staying(graph with { Nodes = [.. graph.Nodes, Twin(), GatherSparks()] });
     }
 
-    // A CPU particle's id begins at 1. Its custom slots 0-2 hold the GPU's Heat: a custom attribute is gathered as it is, while the
+    // A CPU particle's id begins at 1. It has the GPU's Heat too: a custom attribute is gathered as it is, while the
     // velocity turns with the owner, so the two fields differ as soon as an engine test turns the owner.
-    private static GraphNodeSnapshot Twin() => System("Twin", (spawn, output, nodes, edges) =>
+    private static GraphNodeSnapshot Twin()
     {
-        var id = Node("CpuParticleId");
-        var number = Node("ScalarToVector3");
-        var along = Node("MultiplyVector3", Parameter("b", "vector3", Step));
-        var place = Node("AddVector3", Parameter("b", "vector3", First.Zip(Step, (first, step) => first - step).ToArray()));
-        var speed = Node("MultiplyVector3", Parameter("b", "vector3", Speed));
-        var lanes = Node("BreakVector3");
-        nodes.AddRange([id, number, along, place, speed, lanes]);
-        edges.AddRange([new(id.Id, number.Id, "a", "value"), new(number.Id, along.Id, "a"), new(along.Id, place.Id, "a"), new(place.Id, output.Id, "position"),
-            new(number.Id, speed.Id, "a"), new(speed.Id, output.Id, "velocity"), new(speed.Id, lanes.Id, "a")]);
-        var last = output;
-        foreach (var (lane, slot) in new[] { ("x", 0), ("y", 1), ("z", 2) })
+        var twin = System("Twin", (spawn, output, nodes, edges) =>
         {
-            var write = Node("CpuParticleCustomWrite", Parameter("slot", "int", slot));
-            nodes.Add(write);
-            edges.AddRange([new(last.Id, write.Id, "signal", "then"), new(lanes.Id, write.Id, "value", lane)]);
-            last = write;
-        }
-    }, (_, _, _, _) => { }, burst: 3);
+            var id = Node("CpuParticleId");
+            var number = Node("ScalarToVector3");
+            var along = Node("MultiplyVector3", Parameter("b", "vector3", Step));
+            var place = Node("AddVector3", Parameter("b", "vector3", First.Zip(Step, (first, step) => first - step).ToArray()));
+            var speed = Node("MultiplyVector3", Parameter("b", "vector3", Speed));
+            var heat = Node(ParticleAttributeSchema.SetKind, Parameter(ParticleAttributeSchema.Attribute, "string", "Heat"), Parameter(ParticleAttributeSchema.Type, "string", "FloatX3"));
+            nodes.AddRange([id, number, along, place, speed, heat]);
+            edges.AddRange([new(id.Id, number.Id, "a", "value"), new(number.Id, along.Id, "a"), new(along.Id, place.Id, "a"), new(place.Id, output.Id, "position"),
+                new(number.Id, speed.Id, "a"), new(speed.Id, output.Id, "velocity"),
+                new(output.Id, heat.Id, "signal", "then"), new(speed.Id, heat.Id, "value")]);
+        }, (_, _, _, _) => { }, burst: 3);
+        return twin with { Parameters = [.. twin.Parameters!, ParticleAttributeSchema.Write([new("Heat", "FloatX3")])] };
+    }
 
     private static GraphNodeSnapshot GatherSparks()
     {

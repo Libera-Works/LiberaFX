@@ -2,13 +2,6 @@
   "$comment": "What differs between the engines whatever the renderer (what a renderer can draw is in Editor/Assets/Engines). Tools/Write-RendererTable.py writes the first table of engine-differences.md from this file. is: yes, limited, no, unknown. Anything but unknown names the engine test that shows it (check), or says from: code.",
   "rows": [
     {
-      "en": "[Properties of one spawned instance](game-io.md#talk-to-one-spawned-instance)",
-      "ja": "[生まれたインスタンス 1 つのプロパティ](game-io.md#talk-to-one-spawned-instance)",
-      "Unreal": {"is": "yes", "check": "unreal:Libera.Runtime.Spawnable.InstanceGameIoFacade"},
-      "Unity": {"is": "yes", "check": "unity:LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceGameIoEditorBatch"},
-      "Godot": {"is": "unknown"}
-    },
-    {
       "en": "Metaball Renderer built-in surface: lighting and shadows",
       "ja": "Metaball Renderer の組み込みの面：ライティングと影",
       "Unreal": {"is": "limited", "check": "unreal:Libera.Runtime.Spawnable.MetaballRealRhi"},
@@ -33,15 +26,15 @@
       "en": "[Particle Field](fields.md#field-kinds-combine-formulas-lines-moving-air-and-particles) from a GPU particle system (GPU gather and readback)",
       "ja": "GPU パーティクル システムから作る [Particle Field](fields.md#field-kinds-combine-formulas-lines-moving-air-and-particles)（GPU で集めて読み戻す）",
       "Unreal": {"is": "unknown"},
-      "Unity": {"is": "unknown"},
-      "Godot": {"is": "unknown"}
+      "Unity": {"is": "yes", "check": "unity:LiberaFx.Unity.Editor.LiberaParticleFieldVerification.Run"},
+      "Godot": {"is": "yes", "check": "godot:particle_field_smoke"}
     },
     {
       "en": "[GPU particle Owner Discontinuity](game-io.md) inputs",
       "ja": "[GPU パーティクルの持ち主の不連続](game-io.md)の入力",
       "Unreal": {"is": "unknown"},
-      "Unity": {"is": "unknown"},
-      "Godot": {"is": "unknown"}
+      "Unity": {"is": "yes", "check": "unity:LiberaFx.Unity.Editor.LiberaGpuOwnerJumpVerification.Run"},
+      "Godot": {"is": "yes", "check": "godot:gpu_owner_jump_smoke"}
     },
     {
       "en": "[Effect statistics](limits-and-costs.md#read-the-numbers-in-an-engine): GPU slots, instances, vertices, fluid drops",

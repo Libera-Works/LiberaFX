@@ -14,12 +14,11 @@ project uses. What depends on the renderer is in
 <!-- engine-table:begin -->
 | Feature | Unreal | Unity | Godot |
 | --- | :---: | :---: | :---: |
-| [Properties of one spawned instance](game-io.md#talk-to-one-spawned-instance) | ✓ | ✓ | ? |
 | Metaball Renderer built-in surface: lighting and shadows | △ | △ | ✓ |
 | [GPU particle Constraints](gpu-particles.md#gpu-constraints) | ✓ | △ | △ |
 | [A node with a shader function](node-packs.md#own-shader-nodes) of the project | ✗\* | ✓ | ✓ |
-| [Particle Field](fields.md#field-kinds-combine-formulas-lines-moving-air-and-particles) from a GPU particle system (GPU gather and readback) | ? | ? | ? |
-| [GPU particle Owner Discontinuity](game-io.md) inputs | ? | ? | ? |
+| [Particle Field](fields.md#field-kinds-combine-formulas-lines-moving-air-and-particles) from a GPU particle system (GPU gather and readback) | ? | ✓ | ✓ |
+| [GPU particle Owner Discontinuity](game-io.md) inputs | ? | ✓ | ✓ |
 | [Effect statistics](limits-and-costs.md#read-the-numbers-in-an-engine): GPU slots, instances, vertices, fluid drops | △\* | △\* | ? |
 | [Render views](render-graph.md#render-view): each scope draws only into the cameras that draw its view | △ | △ | △ |
 | [Large worlds](large-worlds.md): drawing far from the world origin, camera-relative in double | ✓ | △ | △ |
@@ -108,17 +107,15 @@ An engine of your own states its renderers in the
   fade in any engine: they switch at once at the border. In Unreal a Scene
   Capture that renders on demand needs **Always Persist Rendering State** to get
   its own LOD Fade.
-* **Properties of one spawned instance, Godot:** Signals to one instance are checked;
-  `set_instance_property` and `get_instance_property` are not yet.
 * **Live preview:** **Connect to LIBERA FX** finds LIBERA FX on this PC on
   Windows in all three engines; on other platforms paste the invitation
   ([platform scope](production-workflow.md#platform-scope)). Unreal draws in its
   LIBERA FX Preview tab, Godot in the editor's 3D viewport and Unity in the
   Scene view, both among the edited scene.
-* **GPU particle Owner Discontinuity (all engines):** built in every engine, but no
-  test reads the inputs in a GPU particle yet.
-* **Particle Field from a GPU particle system (all engines):** built in every engine,
-  but no test compares its values yet.
+* **GPU particle Owner Discontinuity (Unreal):** built, but no test reads the inputs
+  in a GPU particle yet.
+* **Particle Field from a GPU particle system (Unreal):** built, but no test compares
+  its values yet.
 * **Effect statistics:** CPU time, CPU particles and the runtime's counters
   are the same everywhere. Godot also reports GPU particle slots and bytes
   (with fluid grids), ribbon vertices, CPU instances, fluid drops and skipped
