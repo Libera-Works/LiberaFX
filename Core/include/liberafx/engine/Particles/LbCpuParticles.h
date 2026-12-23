@@ -45,7 +45,8 @@ struct PointSetMeshes final {
     std::vector<std::pair<std::string, std::shared_ptr<const point_set::Texture>>> textures;
     std::uint64_t textureRevision = 0;
 };
-// What the Point Sets of a host tell its author (#192), each text once a build. Worlds add from any thread.
+// What the Point Sets of a host tell its author (#192), each text once a build; and its Fields that are too large to linger,
+// each once. Worlds add from any thread.
 class PointSetMessages final {
 public:
     void add(std::string text) {

@@ -188,9 +188,9 @@ void LingerGrid::mergeAdded()
     added_.clear();
 }
 
-void LingerGrid::deposit(const Attractor &attractor, const std::vector<std::string> &tags, double dt)
+bool LingerGrid::deposit(const Attractor &attractor, const std::vector<std::string> &tags, double dt)
 {
-    if (!(dt > 0) || !(attractor.linger > 0)) return;
+    if (!(dt > 0) || !(attractor.linger > 0)) return true;
     const auto alpha = 1.0 - liberafx::math::deterministic::exp(-dt / 0.1);
     const auto tagIndex = intern(tags);
     double reach[3];
@@ -210,7 +210,7 @@ void LingerGrid::deposit(const Attractor &attractor, const std::vector<std::stri
         hi[k] = static_cast<std::int64_t>(std::floor((attractor.position[k] + reach[k]) / cell_));
         cells *= static_cast<double>(hi[k] - lo[k] + 1);
     }
-    if (!(cells <= static_cast<double>(kMaxDeposit))) return; // too fine for this grid: the Field does not linger
+    if (!(cells <= static_cast<double>(kMaxDeposit))) return false; // too large for this grid: the Field does not linger
     const auto single = std::vector<Attractor>{attractor};
     for (auto z = lo[2]; z <= hi[2]; ++z)
         for (auto y = lo[1]; y <= hi[1]; ++y)
@@ -231,6 +231,7 @@ void LingerGrid::deposit(const Attractor &attractor, const std::vector<std::stri
                 row.held |= 1u << slot;
             }
     mergeAdded();
+    return true;
 }
 
 void LingerGrid::block(QueryMode mode, const std::vector<std::string> &query, const double at[3], Binding &binding) const

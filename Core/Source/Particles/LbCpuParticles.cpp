@@ -4,6 +4,7 @@
 #include "../Host/LbPhaseTimers.h"
 #include "../Math/LbRandomMath.h"
 #include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
+#include <sstream>
 
 namespace liberafx {
 using namespace cpu_particle_detail;
@@ -142,6 +143,7 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, world_field
     if (time < impl_->lastCaptureTime || impl_->burstSent.size() != impl_->worldFields.size())
         impl_->burstSent.assign(impl_->worldFields.size(), 0);
     impl_->lastCaptureTime = time;
+    impl_->tooLargeToLinger.clear();
     for (std::size_t index = 0; index < impl_->worldFields.size(); ++index)
     {
         const auto& field = impl_->worldFields[index];
@@ -160,7 +162,26 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, world_field
         const auto first = field.physics && field.timeShape == world_field::TimeShape::Burst && !impl_->burstSent[index] &&
             world_field::timeScale(field, at) > 0;
         if (first) impl_->burstSent[index] = 1;
-        frame.addAttractor(instance, field, place, at, first, static_cast<std::uint32_t>(index));
+        frame.addAttractor(instance, field, place, at, first, static_cast<std::uint32_t>(index), &impl_->tooLargeToLinger);
+    }
+}
+
+// One message for each Field. It names the settings, which do not change: an engine tells the same text of an effect once.
+void CpuParticleWorld::Impl::tellTooLargeToLinger()
+{
+    for (const auto row : tooLargeToLinger)
+    {
+        if (std::find(toldTooLarge.begin(), toldTooLarge.end(), row) != toldTooLarge.end()) continue;
+        toldTooLarge.push_back(row);
+        const auto& field = worldFields[row];
+        auto text = std::ostringstream{};
+        text << "The Primitive Field with";
+        for (std::size_t index = 0; index < field.publishTags.size(); ++index)
+            text << (index == 0 ? " the tag " : ", ") << field.publishTags[index];
+        text << (field.publishTags.empty() ? " Radius " : " and Radius ") << field.radius
+             << " is too large to linger, so its wind ends with it. A Field that reaches at most 15 m to every side always lingers. "
+                "Make Radius, Growth, Half size or the scale of the owner smaller, or set Linger to 0.";
+        messages->add(text.str());
     }
 }
 
@@ -174,6 +195,7 @@ void CpuParticleWorld::bindWorldFields(world_field::Frame* frame, world_field::E
     auto world = world_field::kLbIdentity;
     if (fieldWorld) std::copy_n(fieldWorld, 16, world.data());
     const world_field::View* view = nullptr;
+    if (frame && impl_->messages && !impl_->tooLargeToLinger.empty()) impl_->tellTooLargeToLinger();
     if (impl_->ownPointSets) impl_->pointSets->fieldBindings = nullptr;
     if (frame && !impl_->worldFields.empty())
     {
@@ -338,6 +360,7 @@ const std::vector<std::uint32_t>& CpuParticleWorld::gpuFieldData() const noexcep
 
 void CpuParticleWorld::usePointSetMeshes(const std::shared_ptr<const PointSetMeshes>* slot, PointSetMessages* messages) noexcept
 {
+    impl_->messages = messages;
     if (!impl_->ownPointSets) return;
     impl_->ownPointSets->meshes = slot;
     impl_->ownPointSets->messages = messages;

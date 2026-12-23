@@ -341,6 +341,7 @@ struct Attractor final
     ForceMode forceMode = ForceMode::Attract;
     std::array<double, 3> direction{1, 0, 0};
     double linger = 0;
+    std::vector<std::uint32_t> *tooLargeToLinger = nullptr; // the publisher's: takes `row` when the wind grid refuses the Field
     double shell = 0; // 0 = the whole reach
     // The definition that published it: a Composite of the same effect reads its own Primitive Fields directly.
     const Definition *definition = nullptr;
@@ -604,8 +605,8 @@ class LingerGrid final
     void step(double dt);
     // Steers the cells within a published Field's reach toward its push within about
     // 0.1 s (at most kMaxDeposit cells per Field); a held cell does not fade, so a
-    // steady Field leaves its push.
-    void deposit(const Attractor &attractor, const std::vector<std::string> &tags, double dt);
+    // steady Field leaves its push. False: the Field covers more cells than that and leaves nothing.
+    bool deposit(const Attractor &attractor, const std::vector<std::string> &tags, double dt);
     // The summed lingering push of the cells whose tags match, as a dense block. When it cannot hold them all, it is cut out
     // around at, the world position of the reader.
     void block(QueryMode mode, const std::vector<std::string> &query, const double at[3], Binding &binding) const;
@@ -687,7 +688,7 @@ class Frame final
     // A published Field at effect time `time`; nothing when its time shape is over.
     // firstBurst: this is the frame a Burst with physics sends its one impulse. row: its row in the effect's Field table.
     void addAttractor(EffectId instance, const Definition &definition, const Matrix &world, double time = 0,
-                      bool firstBurst = false, std::uint32_t row = kLbNoFieldRow);
+                      bool firstBurst = false, std::uint32_t row = kLbNoFieldRow, std::vector<std::uint32_t> *tooLargeToLinger = nullptr);
     // Keeps a pointer to tags: they must outlive this frame (EffectWorld passes its registered entries).
     void addExternal(const std::vector<std::string> &tags, const External &shape);
     // A tagged engine fluid (§7.1), already in world space.

@@ -46,6 +46,7 @@ internal static partial class WorldFieldTests
         GpuReads();
         GpuSources();
         VerifyWindFarApart(PreviewNativeLibrary.ResolveLibraryPath());
+        VerifyTooLargeToLinger(PreviewNativeLibrary.ResolveLibraryPath());
 
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         try

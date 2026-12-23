@@ -226,6 +226,7 @@
   "Field.Param.Duration": "Duration（秒）",
   "Field.Param.Physics": "エンジンの物理も押す",
   "Field.Param.Linger": "Linger（秒）",
+  "Field.TooLargeToLinger": "{0}：この Field は大きすぎるので、Linger が効きません。届く範囲は {1:0.#} × {2:0.#} × {3:0.#} m です。どの向きにも 15 m まで（半径、または半径＋半分の大きさ）なら、必ず残ります。小さくするか、Linger を 0 にしてください。",
   "Field.Param.Match": "タグの合わせ方",
   "Field.Param.ExcludeSelf": "自分を除く",
   "Field.Param.Combine": "合成",

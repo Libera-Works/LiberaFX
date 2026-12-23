@@ -203,7 +203,7 @@ double reachAt(const Definition &definition, double time) noexcept
 }
 
 void Frame::addAttractor(EffectId instance, const Definition &definition, const Matrix &world, double time, bool firstBurst,
-                         std::uint32_t row)
+                         std::uint32_t row, std::vector<std::uint32_t> *tooLargeToLinger)
 {
     const auto scale = timeScale(definition, time);
     const auto reach = reachAt(definition, time);
@@ -218,6 +218,7 @@ void Frame::addAttractor(EffectId instance, const Definition &definition, const 
     attractor.shape = definition.publishShape;
     attractor.forceMode = definition.forceMode;
     attractor.linger = definition.linger;
+    attractor.tooLargeToLinger = tooLargeToLinger;
     for (auto axis = 0; axis < 3; ++axis)
     {
         const double unit[3] = {axis == 0 ? 1.0 : 0.0, axis == 1 ? 1.0 : 0.0, axis == 2 ? 1.0 : 0.0};
@@ -829,7 +830,8 @@ void Frame::settle(LingerGrid *grid, double dt)
     }
     phase_timers::Scope depositPhase{phase_timers::Phase::FieldLingerDeposit};
     for (const auto &attractor : attractors_)
-        if (attractor.linger > 0) grid->deposit(attractor, *attractor.tags, dt);
+        if (attractor.linger > 0 && !grid->deposit(attractor, *attractor.tags, dt) && attractor.tooLargeToLinger)
+            attractor.tooLargeToLinger->push_back(attractor.row);
 }
 
 Sample Frame::query(QueryMode mode, const std::vector<std::string> &tags, Combine combine, const double worldPosition[3]) const

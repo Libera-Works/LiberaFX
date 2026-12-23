@@ -2604,6 +2604,7 @@
         "Core/Source/Fields/LbWorldFieldInternal.h",
         "Core/Source/Fields/LbWorldFieldKinds.*",
         "Core/Source/Fields/LbWorldFieldLinger.cpp",
+        "Editor/Models/Graph/FieldLingerHints.cs",
         "Core/Source/Fields/LbWorldFieldSimulation.cpp",
         "Core/Source/Fields/LbWorldFieldPoints.cpp",
         "Core/Source/Fields/LbWorldFieldExternal.cpp",

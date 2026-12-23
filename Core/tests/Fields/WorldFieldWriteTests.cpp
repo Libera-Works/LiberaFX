@@ -279,6 +279,25 @@ void linger()
         frame.addAttractor(1, wind, wf::kLbIdentity, step / 60.0);
         frame.settle(&grid, 1.0 / 60);
     }
+    // A Field that covers more cells than the grid takes from one leaves nothing, and its publisher gets its row.
+    {
+        auto large = wind;
+        large.extent = {20, 20, 20};
+        auto empty = wf::LingerGrid{1.0};
+        auto refused = std::vector<std::uint32_t>{};
+        frame.clear();
+        frame.addAttractor(1, wind, wf::kLbIdentity, 0, false, 3, &refused);
+        frame.settle(&empty, 1.0 / 60);
+        LIBERAFX_CHECK(refused.empty() && empty.size() > 0);
+        empty.clear();
+        frame.clear();
+        frame.addAttractor(1, large, wf::kLbIdentity, 0, false, 7, &refused);
+        frame.settle(&empty, 1.0 / 60);
+        LIBERAFX_CHECK(refused == std::vector<std::uint32_t>{7} && empty.size() == 0);
+        frame.clear();
+        frame.addAttractor(1, wind, wf::kLbIdentity, 0);
+        frame.settle(&grid, 1.0 / 60);
+    }
     auto s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, at);
     LIBERAFX_CHECK(grid.size() > 0 && s.count == 1 && s.force[0] > 3.5 && s.force[0] < 4.05); // the Field (2) plus the lingering push (~2)
     // The writer is gone: the push stays and fades with Linger (0.5 s).

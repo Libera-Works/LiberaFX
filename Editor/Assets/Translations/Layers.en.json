@@ -226,6 +226,7 @@
   "Field.Param.Duration": "Duration (seconds)",
   "Field.Param.Physics": "Also push engine physics",
   "Field.Param.Linger": "Linger (seconds)",
+  "Field.TooLargeToLinger": "{0}: Linger does nothing, because this Field is too large. It reaches over {1:0.#} × {2:0.#} × {3:0.#} m. A Field that reaches at most 15 m to every side always lingers (Radius, or Radius + Half size). Make it smaller, or set Linger to 0.",
   "Field.Param.Match": "Match",
   "Field.Param.ExcludeSelf": "Exclude this effect",
   "Field.Param.Combine": "Combine",

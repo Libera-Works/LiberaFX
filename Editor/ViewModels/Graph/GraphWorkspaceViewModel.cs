@@ -756,6 +756,10 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         // #396: a connected Emitter Matrix that no stage reads leaves the particles at the effect's origin.
         foreach (var (nodeId, system) in EmitterMatrixHints.Of(snapshot, _document.CreateSnapshot))
             if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, LocalizationService.Shared.Get(EmitterMatrixHints.TextKey, system.Name)));
+        // A Primitive Field with Linger that is too large to leave wind behind.
+        foreach (var (nodeId, field, size) in FieldLingerHints.Of(snapshot))
+            if (byId.TryGetValue(nodeId, out var target))
+                problems.Add(new GraphProblemViewModel(target, LocalizationService.Shared.Get(FieldLingerHints.TextKey, field.Name, size[0], size[1], size[2])));
         // #184: Effect nodes whose file could not be found (only their pins are known; the effect cannot be built).
         foreach (var node in snapshot.Nodes)
         {

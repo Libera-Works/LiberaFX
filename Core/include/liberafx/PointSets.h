@@ -71,7 +71,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh(
     LiberaSpawnableHostHandle host, const char* identity, const struct LiberaProceduralModelVertex* vertices, uint32_t vertexCount,
     const uint32_t* indices, uint32_t indexCount);
-/* #192: why a Point Set of this host is empty, for the engine's log: the next text (UTF-8, no NUL), once. bytes 0: none.
+/* #192: why a Point Set of this host is empty, or which Field is too large to linger, for the engine's log: the next text (UTF-8, no NUL), once. bytes 0: none.
    With too small a capacity the text stays and the answer is LIBERA_INSUFFICIENT_WORK with bytes set. Read after each advance. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_message(
     LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* bytes);

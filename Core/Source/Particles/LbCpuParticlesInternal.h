@@ -987,6 +987,10 @@ struct CpuParticleWorld::Impl final {
     Result buildPointSetTopologies(const CpuParticleWorld& world, double time);
     Result measureLineVelocities(cpu_particle_detail::PointSetSource& source, double time);
     std::vector<std::uint8_t> burstSent;          // §4.6: a Burst with physics sent its impulse
+    // The rows of the Fields that were too large to linger this frame, and of those that were told of.
+    std::vector<std::uint32_t> tooLargeToLinger, toldTooLarge;
+    PointSetMessages* messages = nullptr;         // the host's, for what the Fields tell their author
+    void tellTooLargeToLinger();
     double lastCaptureTime = 0;
     bool budgetStopped = false; // #233: every system stopped by the effect world's budget
     bool hasPointSets = false;

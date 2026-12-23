@@ -499,8 +499,8 @@ public:
     // color) and triangles as index triples. vertexCount 0 clears it. The sets update at the
     // next step of every scope.
     std::vector<std::string> pointSetMeshIdentities() const;
-    // #192: why a Point Set of this host is empty (its Procedural Model cannot be built with the points it reads), for the log
-    // of the engine: the next text, or false. One is given once, but it stays when it is longer than `most`. Read it after
+    // #192: why a Point Set of this host is empty (its Procedural Model cannot be built with the points it reads), or which
+    // Field is too large to linger, for the log of the engine: the next text, or false. One is given once, but it stays when it is longer than `most`. Read it after
     // each advance: without a text it costs one atomic load.
     bool nextPointSetMessage(std::string& text, std::size_t most = static_cast<std::size_t>(-1));
     // #399 (docs/design/fluid-spray.md): the engine makes the spray of a Fluid 3D's water. Without this call the messages above say
