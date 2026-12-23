@@ -317,7 +317,7 @@ The sample **ReferenceMagicFire** shows a campfire (0) beside a magic fire (1). 
 | Unreal | the exposure of the view, manual or automatic. With automatic exposure it is the value of the frame before, so a sudden change shows for a moment | the material function **MF_LiberaExposure**, into Emissive Color. In a Custom node: include `/LiberaGpu/Public/LiberaParams/Exposure.ush` |
 | Unity, URP | **Post Exposure** of Color Adjustments, if the camera has post-processing on. Use HDR: without it a colour above 1 is cut off | the Shader Graph sub graph **Exposure**, or `LiberaParams/Exposure.hlsl` |
 | Unity, built-in | nothing: there is no exposure | the same files, without an effect |
-| Godot | nothing: the camera's exposure multiplier does not reach these unlit materials, so they already look the same | `res://addons/liberafx/shaders/params/exposure.gdshaderinc`, for the `EMISSION` of a lit material |
+| Godot | nothing: the camera's exposure multiplier does not reach these unlit materials, so they already look the same | `res://addons/liberafx/shaders/params/exposure.gdshaderinc`, for the `EMISSION` of a lit material. In the Compatibility renderer it changes nothing: the camera's exposure does not reach `EMISSION` there |
 
 The code function is `LiberaExposure(light, compensation)` in every engine. Each view uses its own exposure, also in split screen.
 Tone mapping and bloom come afterwards and are not taken out. In Godot this is also true of auto exposure (Forward+) and of

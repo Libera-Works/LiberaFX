@@ -12,6 +12,7 @@ effect cannot run there.
 | GPU particles | Left out; the other parts play |
 | Fluid 2D and Fluid 3D, and what shows their texture | Left out; the other parts play |
 | Scene Depth | Cannot be captured |
+| [Exposure compensation](procedural-resources.md#exposure-compensation) in your own materials (`exposure.gdshaderinc`) | Changes nothing: the camera's exposure does not reach `EMISSION` here |
 
 ## Procedural Textures
 

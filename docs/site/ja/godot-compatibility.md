@@ -11,6 +11,7 @@ Forward+ と Mobile では、どのエフェクトも再生できます。**Comp
 | GPU パーティクル | 出しません。ほかの部分は再生します |
 | Fluid 2D・Fluid 3D と、そのテクスチャを映す描画 | 出しません。ほかの部分は再生します |
 | Scene Depth | 取り込めません |
+| 自分のマテリアルでの[露出の打ち消し](procedural-resources.md#exposure-compensation)（`exposure.gdshaderinc`） | 何も変えません。ここではカメラの露出が `EMISSION` にかかりません |
 
 ## プロシージャルテクスチャー
 

@@ -1015,7 +1015,8 @@ struct ParticleMaterialValues
     vec4 custom0;
     vec4 custom1;
     vec4 custom2;
-    vec4 custom3;
+)LFX"
+R"LFX(    vec4 custom3;
     float index;
     // The sprite renderer's flipbook (sprite-materials.md channels 4-15): the current and next cell rects and
     // (blend, frame position, frame count, phase). Zero without sprite data: a cell is then the whole texture.
@@ -1030,8 +1031,7 @@ struct ParticleMaterialValues
     vec4 lodFade;
 #ifdef LIBERA_INSTANCE_WORDS
     // Unreal's GPU sprites (#340): where the instance's custom data holds its particle's attribute words, in groups of
-)LFX"
-R"LFX(    // four floats, and how many words. No words: the attributes come from custom0 to custom3 and the extra texture.
+    // four floats, and how many words. No words: the attributes come from custom0 to custom3 and the extra texture.
     uint wordOffset;
     uint wordCount;
 #endif
@@ -1168,8 +1168,7 @@ vec4 PixelMaths(uint op, vec4 a, vec4 b, vec4 c, vec4 d)
     if (op == 1003u) return PixelLimit(PixelLimit(a * b) * c) * d;
     if (op == 1004u) return PixelLimit(PixelLimit(a + b) + c) + d;
     if (op == 1005u) return max(max(a, b), max(c, d));
-)LFX"
-R"LFX(    vec4 r = vec4(0.0, 0.0, 0.0, 0.0);
+    vec4 r = vec4(0.0, 0.0, 0.0, 0.0);
     for (uint lane = 0u; lane < 4u; ++lane)
     {
         float value = PixelScalar(op, PixelLane(a, lane), PixelLane(b, lane), PixelLane(c, lane));
@@ -1306,7 +1305,8 @@ vec2 PixelNoiseScale(vec4 scale) { return clamp(floor(scale.xy + 0.5), vec2(1.0,
 vec4 PixelNoise(vec2 uv, uint kind, vec4 scale, vec4 shape, vec4 waves)
 {
     return LiberaNoise(uv, kind, PixelNoiseScale(scale), PixelNoiseSeed(scale, shape), uint(clamp(shape.z, 0.0, 2.0)),
-        uint(clamp(shape.x, 1.0, 16.0)), clamp(shape.y, 0.0, 1.0),
+)LFX"
+R"LFX(        uint(clamp(shape.x, 1.0, 16.0)), clamp(shape.y, 0.0, 1.0),
         vec3(waves.x * 0.0174532925199433, waves.y, waves.z * 0.0174532925199433));
 }
 // The flow around the hills of fBm: at right angles to its slope, per cell.
@@ -1325,8 +1325,7 @@ vec4 PixelCurl(vec2 uv, vec4 scale, vec4 shape)
 }
 
 // ---- The program
-)LFX"
-R"LFX(// Every operation with a number of its own; firstConstant + table is the first row of its table.
+// Every operation with a number of its own; firstConstant + table is the first row of its table.
 vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, vec4 b, vec4 c, vec4 d,
     vec2 pixelSize, ParticleMaterialValues particle)
 {
@@ -1457,8 +1456,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     }
     return v;
 }
-)LFX"
-R"LFX(// ---- The registers, in one of two forms. LIBERA_PIXEL_ARRAY (the `registers` snippet of a profile) is the size of an array, or
+// ---- The registers, in one of two forms. LIBERA_PIXEL_ARRAY (the `registers` snippet of a profile) is the size of an array, or
 // 0 for eight variables, which every graphics card reads faster. These three macros are all that differs: an operation never
 // sees them. A material has the variables, and Core refuses a material that needs more (kPixelRegisters in LbPixelProgram.h).
 #if LIBERA_PIXEL_ARRAY > 0
@@ -1536,7 +1534,8 @@ float LiberaSurfaceOpacity(float opacity, float surface) { return surface > -1.5
 
 // Random is the older particle's (the segment's first point) over the whole segment, as it is no quantity to mix.
 vec4 LiberaRibbonStandard(vec4 a, vec4 b, float t) { return vec4(mix(a.xyz, b.xyz, t), a.w); }
-vec4 LiberaRibbonCustom(vec4 a, vec4 b, float t) { return mix(a, b, t); }
+)LFX"
+R"LFX(vec4 LiberaRibbonCustom(vec4 a, vec4 b, float t) { return mix(a, b, t); }
 // U in a repeat of Tile and Tile (World): the material sees 0 to 1 in each. repeatU 0: the other modes, as it is.
 float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - floor(u) : u; }
 #endif
@@ -1551,8 +1550,7 @@ void GenerateMain(uvec3 id)
     particle.standard=vec4(0,0,0,0); particle.color=particle.standard; particle.custom0=particle.standard;
     particle.custom1=particle.standard; particle.custom2=particle.standard; particle.custom3=particle.standard;
     particle.spriteCurrent=particle.standard; particle.spriteNext=particle.standard; particle.spriteTime=particle.standard;
-)LFX"
-R"LFX(    // A texture bake sees no scene: depth and camera are far, so Depth Fade and Camera Fade are 1.
+    // A texture bake sees no scene: depth and camera are far, so Depth Fade and Camera Fade are 1.
     particle.view=vec4(65504.0,65504.0,0,0);
     particle.lodFade=vec4(0,0,0,0);
     imageStore(_Output,ivec2(texel),EvaluatePixel((vec2(texel)+.5)/float(pc.Resolution),particle));

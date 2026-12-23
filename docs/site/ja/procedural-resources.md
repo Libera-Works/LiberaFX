@@ -268,7 +268,7 @@ Sprite レンダラーの Procedural Material は、レンダラーのフリッ�
 | Unreal | ビューの露出（手動でも自動でも）。自動露出では 1 フレーム前の値なので、急な変化は一瞬見えます | マテリアル関数 **MF_LiberaExposure** を Emissive Color につなぎます。Custom ノードでは `/LiberaGpu/Public/LiberaParams/Exposure.ush` をインクルードします |
 | Unity の URP | Color Adjustments の **Post Exposure**。カメラのポストプロセスがオンのときだけです。HDR で使ってください。HDR でないと、1 を超えた色が切れます | Shader Graph のサブグラフ **Exposure**、または `LiberaParams/Exposure.hlsl` |
 | Unity の Built-in | なし。露出がありません | 同じファイルが使えますが、何も変わりません |
-| Godot | なし。カメラの露出の倍率は、この Unlit のマテリアルにかからないので、もともと同じに見えます | `res://addons/liberafx/shaders/params/exposure.gdshaderinc`。ライティングありのマテリアルの `EMISSION` に使います |
+| Godot | なし。カメラの露出の倍率は、この Unlit のマテリアルにかからないので、もともと同じに見えます | `res://addons/liberafx/shaders/params/exposure.gdshaderinc`。ライティングありのマテリアルの `EMISSION` に使います。Compatibility レンダラーでは何も変えません（カメラの露出が `EMISSION` にかからないためです） |
 
 コードの関数は、どのエンジンでも `LiberaExposure(light, compensation)` です。画面分割でも、ビューごとにそれぞれの露出を使います。
 トーンマッピングとブルームはその後にかかるので、打ち消しません。Godot では、自動露出（Forward+）とトーンマッパーの露出も同じです。マテリアルからは読めません。

@@ -28,6 +28,7 @@ namespace LiberaFx.Unity.Editor
         static readonly List<string> failures = new List<string>();
         static readonly Camera[] cameras = new Camera[2];
         static readonly Component[] settings = new Component[2];
+        static readonly List<GameObject> effects = new List<GameObject>();
         static RenderTexture target;
         static int frame;
 
@@ -53,8 +54,7 @@ namespace LiberaFx.Unity.Editor
                 LiberaVisualScene.UsePipeline(pipeline);
                 target = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
                 for (var index = 0; index < 2; ++index) cameras[index] = Look(index);
-                Add("exposure-follows.lfxp", -1.5f);
-                Add("exposure-free.lfxp", 0);
+                PlayBoth();
                 var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
                 quad.transform.position = new Vector3(1.5f, 0, 0);
                 var shader = Shader.Find("Hidden/LiberaFx/Verification/Exposure");
@@ -98,6 +98,14 @@ namespace LiberaFx.Unity.Editor
         static Type Find(string where, string name) =>
             Type.GetType(string.Format(where, name)) ?? throw new InvalidOperationException(name + " was not found.");
 
+        static void PlayBoth()
+        {
+            foreach (var effect in effects) Object.Destroy(effect);
+            effects.Clear();
+            Add("exposure-follows.lfxp", -1.5f);
+            Add("exposure-free.lfxp", 0);
+        }
+
         static void Add(string file, float x)
         {
             var directory = Environment.GetEnvironmentVariable("LIBERAFX_DRAW_ORDER_FIXTURES");
@@ -105,6 +113,7 @@ namespace LiberaFx.Unity.Editor
             var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, file)));
             var owner = new GameObject(file);
+            effects.Add(owner);
             owner.transform.position = new Vector3(x, 0, 0);
             owner.SetActive(false);
             var effect = owner.AddComponent<LiberaFxEffect>();
@@ -135,7 +144,10 @@ namespace LiberaFx.Unity.Editor
                         Near(red[0, 1], Red, "free: the other camera keeps its own exposure");
                         LiberaVisualScene.UsePipeline(null);
                         break;
-                    case 70:
+                    case 52: // effects that play while a project changes its pipeline are not what this checks
+                        PlayBoth();
+                        break;
+                    case 80:
                         red = Capture("built-in");
                         for (var draw = 0; draw < 3; ++draw)
                             for (var view = 0; view < 2; ++view)

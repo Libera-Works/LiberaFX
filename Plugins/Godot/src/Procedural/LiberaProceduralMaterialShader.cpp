@@ -1005,7 +1005,8 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
     float value = LiberaNoiseUnit(LiberaNoiseHash(vec2(column, ring), vec2(10.0 * parts, 4.0 * parts), seed ^ 0x68bc21ebu));
     // The middle: the arcs of the grid's point back to a direction.
     vec3 arcs = whole * (1.10714872 / parts);
-    vec3 middle = first * LiberaMathSin(arcs.x) + second * LiberaMathSin(arcs.y) + third * LiberaMathSin(arcs.z);
+)LFX"
+R"LFX(    vec3 middle = first * LiberaMathSin(arcs.x) + second * LiberaMathSin(arcs.y) + third * LiberaMathSin(arcs.z);
     float outward = length(vec2(middle.x, middle.z));
     float middleU = (sector + 0.5) * 0.2 - (low ? 0.1 : 0.0);
     if (outward > 0.00001) middleU = middleU + side * LiberaMathAtan2(middle.z, middle.x) * 0.159154943;
@@ -1017,8 +1018,7 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
 
 // What LiberaPolar is on a plane, along the surface of the sphere: (angle around the middle; distance from it, where 1 is the
 // opposite side, times scale), or `asPlace` the place itself with the middle at 0.5, x along u and y along v.
-)LFX"
-R"LFX(vec2 LiberaSpherePolar(vec2 uv, vec2 middle, float turn, float scale, bool asPlace)
+vec2 LiberaSpherePolar(vec2 uv, vec2 middle, float turn, float scale, bool asPlace)
 {
     float a = 3.14159265 * saturate(uv.y);
     float b = 3.14159265 * saturate(middle.y);
@@ -1145,8 +1145,7 @@ bool PixelFinite(vec4 value)
 float PixelLane(vec4 v, uint lane) { return lane == 0u ? v.x : lane == 1u ? v.y : lane == 2u ? v.z : v.w; }
 vec4 PixelWithLane(vec4 v, uint lane, float value)
 {
-)LFX"
-R"LFX(    return vec4(lane == 0u ? value : v.x, lane == 1u ? value : v.y, lane == 2u ? value : v.z, lane == 3u ? value : v.w);
+    return vec4(lane == 0u ? value : v.x, lane == 1u ? value : v.y, lane == 2u ? value : v.z, lane == 3u ? value : v.w);
 }
 float PixelSmooth(float lo, float hi, float value)
 {
@@ -1289,7 +1288,8 @@ float PixelCurveAt(float position, vec4 range, vec4 levels, uint firstConstant)
 {
     float last = (levels.x - 1.0) * 256.0;
     float q = (position - range.x) * range.y;
-    if (levels.z >= 0.5) q = q - floor(q / last) * last;
+)LFX"
+R"LFX(    if (levels.z >= 0.5) q = q - floor(q / last) * last;
     q = q >= 0.0 ? q : 0.0;
     q = q < last ? q : last;
     uint steps = uint(q);
@@ -1314,8 +1314,7 @@ vec4 PixelCurve(vec4 a, uint table, uint firstConstant)
     vec4 levels = PixelRow(table + 1u);
     vec4 result = vec4(0.0, 0.0, 0.0, 0.0);
     float value = 0.0;
-)LFX"
-R"LFX(    float previous = 0.0;
+    float previous = 0.0;
     for (uint lane = 0u; lane < 4u; ++lane)
     {
         float position = PixelLane(a, lane);
@@ -1442,8 +1441,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     case 1040u: v = PixelCurve(a, firstConstant + table, firstConstant); break;
     case 1041u:
     {
-)LFX"
-R"LFX(        vec4 lanes = max(b, vec4(0.0, 0.0, 0.0, 0.0));
+        vec4 lanes = max(b, vec4(0.0, 0.0, 0.0, 0.0));
         v = vec4(PixelLane(a, uint(lanes.x)), PixelLane(a, uint(lanes.y)), PixelLane(a, uint(lanes.z)), PixelLane(a, uint(lanes.w)));
         break;
     }
@@ -1534,7 +1532,8 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
     // Taken once, outside the loop: a pixel shader may only ask for it here.
     vec2 pixelSize = LIBERA_PIXEL_SIZE(uv);
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    LIBERA_PIXEL_REGISTERS(uv)
+)LFX"
+R"LFX(    LIBERA_PIXEL_REGISTERS(uv)
     uint steps = uint(pixel_count-1);
     // More steps than any program may have (kPixelMaximumSteps): a constant that nobody set, or one less than none. Without this
     // the loop would run for seconds and the system would take the graphics device away.
@@ -1556,8 +1555,7 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
         uint op = uint(first.x);
         vec4 v = vec4(0.0, 0.0, 0.0, 0.0);
         if (op < 1024u) v = PixelMaths(op, a, b, c, d);
-)LFX"
-R"LFX(        else v = PixelImage(op, uint(second.w), uint(second.z), firstConstant, a, b, c, d, pixelSize, particle);
+        else v = PixelImage(op, uint(second.w), uint(second.z), firstConstant, a, b, c, d, pixelSize, particle);
         // Half-float storage has a finite range, even when intermediate arithmetic overflows.
         // 256 in the destination saturates the result: the same limit, with other numbers.
         uint to = uint(first.y);

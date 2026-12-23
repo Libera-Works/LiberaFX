@@ -5,6 +5,8 @@ extends SceneTree
 #   - Godot does not apply it to an unshaded material, so a Procedural Material has the same colour in both views, whatever its
 #     Exposure Compensation (exposure-follows.lfxp: 0, exposure-free.lfxp: 1), as the documentation says.
 #   - A project's own lit material follows it with its EMISSION, and with exposure.gdshaderinc it does not.
+#   - The Compatibility renderer applies no camera exposure to EMISSION and reads it as an sRGB value: the same colour in both
+#     views, with the helper too.
 const SIZE := Vector2i(240, 80)
 const RED := 0.2
 const SHADER := """shader_type spatial;
@@ -54,19 +56,18 @@ func run() -> void:
 		camera.look_at_from_position(Vector3(0, 0, 5), Vector3.ZERO)
 		camera.make_current()
 		views.append(viewport)
-	# From left to right: compensation 0 and 1 of our material (it needs a RenderingDevice), then of the engine material.
+	# From left to right: compensation 0 and 1 of our material, then of the engine material.
 	var players := []
-	if RenderingServer.get_rendering_device() != null:
-		for file: String in ["exposure-follows.lfxp", "exposure-free.lfxp"]:
-			var owner := Node3D.new()
-			owner.position.x = -2.1 + 1.4 * players.size()
-			views[0].add_child(owner)
-			var player: Variant = ClassDB.instantiate("LiberaFxEffect")
-			owner.add_child(player)
-			var package := FileAccess.get_file_as_bytes("res://" + file)
-			check(not package.is_empty() and player._play_package(package) == 0, file + " plays")
-			player.set_process(false)
-			players.append(player)
+	for file: String in ["exposure-follows.lfxp", "exposure-free.lfxp"]:
+		var owner := Node3D.new()
+		owner.position.x = -2.1 + 1.4 * players.size()
+		views[0].add_child(owner)
+		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
+		owner.add_child(player)
+		var package := FileAccess.get_file_as_bytes("res://" + file)
+		check(not package.is_empty() and player._play_package(package) == 0, file + " plays")
+		player.set_process(false)
+		players.append(player)
 	var shader := Shader.new()
 	shader.code = SHADER
 	for compensation in 2:
@@ -86,12 +87,13 @@ func run() -> void:
 	for index in 2:
 		var image: Image = views[index].get_texture().get_image()
 		load("res://liberafx_test_capture.gd").save(image, "view-%d" % index)
-		var exposure := 4.0 if index == 1 else 1.0
-		if not players.is_empty():
-			expect(image, index, -2.1, RED, "a Procedural Material with compensation 0: Godot applies no camera exposure to it")
-			expect(image, index, -0.7, RED, "a Procedural Material with compensation 1")
-		expect(image, index, 0.7, RED * exposure, "a lit engine material with compensation 0 follows the exposure")
-		expect(image, index, 2.1, RED, "a lit engine material with compensation 1 (exposure.gdshaderinc)")
+		var compatibility := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+		var exposure := 4.0 if index == 1 and not compatibility else 1.0
+		var own := Color(RED, 0, 0).srgb_to_linear().r if compatibility else RED
+		expect(image, index, -2.1, RED, "a Procedural Material with compensation 0: Godot applies no camera exposure to it")
+		expect(image, index, -0.7, RED, "a Procedural Material with compensation 1")
+		expect(image, index, 0.7, own * exposure, "a lit engine material with compensation 0, the camera's exposure being %.0f here" % exposure)
+		expect(image, index, 2.1, own, "a lit engine material with compensation 1 (exposure.gdshaderinc)")
 	for player: Variant in players:
 		player.stop()
 	if failures == 0:

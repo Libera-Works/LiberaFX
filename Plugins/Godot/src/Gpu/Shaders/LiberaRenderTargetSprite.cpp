@@ -1005,7 +1005,8 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
 
 // What LiberaPolar is on a plane, along the surface of the sphere: (angle around the middle; distance from it, where 1 is the
 // opposite side, times scale), or `asPlace` the place itself with the middle at 0.5, x along u and y along v.
-vec2 LiberaSpherePolar(vec2 uv, vec2 middle, float turn, float scale, bool asPlace)
+)LFX"
+R"LFX(vec2 LiberaSpherePolar(vec2 uv, vec2 middle, float turn, float scale, bool asPlace)
 {
     float a = 3.14159265 * saturate(uv.y);
     float b = 3.14159265 * saturate(middle.y);
@@ -1022,8 +1023,7 @@ vec2 LiberaSpherePolar(vec2 uv, vec2 middle, float turn, float scale, bool asPla
     float part = (sideways == 0.0 ? 0.0 : LiberaMathAtan2(to.x, -to.y)) * 0.159154943 - turn;
     return vec2(part - floor(part), away);
 }
-)LFX"
-R"LFX(#endif
+#endif
 
 #ifndef LIBERA_IMPORT_PIXELINTERPRETER
 #define LIBERA_IMPORT_PIXELINTERPRETER
@@ -1151,8 +1151,7 @@ float PixelScalar(uint op, float a, float b, float c)
     // Power of a positive base, in one step with its limit.
     if (op == 1006u)
     {
-)LFX"
-R"LFX(        a = max(a, 0.000001);
+        a = max(a, 0.000001);
         op = 26u;
     }
     if (op == 6u) return b == 0.0 ? 0.0 : a / b;
@@ -1292,7 +1291,8 @@ float PixelCurveAt(float position, vec4 range, vec4 levels, uint firstConstant)
         if (fraction < 256.0) fraction = 0.0;
     }
     if (high >= 65536.0) high = high - 65536.0;
-    return range.w + (low * (256.0 - fraction) + high * fraction) * range.z;
+)LFX"
+R"LFX(    return range.w + (low * (256.0 - fraction) + high * fraction) * range.z;
 }
 vec4 PixelCurve(vec4 a, uint table, uint firstConstant)
 {
@@ -1318,8 +1318,7 @@ vec4 PixelParticleParam(ParticleMaterialValues particle, uint table)
     vec4 how = PixelRow(table);
     vec4 sources = PixelRow(table + 1u);
     vec4 kinds = PixelRow(table + 2u);
-)LFX"
-R"LFX(    vec4 block = how.x < 0.5 ? particle.custom0 : how.x < 1.5 ? particle.custom1 : how.x < 2.5 ? particle.custom2 : particle.custom3;
+    vec4 block = how.x < 0.5 ? particle.custom0 : how.x < 1.5 ? particle.custom1 : how.x < 2.5 ? particle.custom2 : particle.custom3;
     uint width = min(uint(how.z), 4u);
     vec4 v = vec4(0.0, 0.0, 0.0, 0.0);
     for (uint c = 0u; c < 4u; ++c)
@@ -1445,8 +1444,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     {
         vec4 lanes = PixelRow(firstConstant + table);
         v = PixelRow(firstConstant + table + 1u);
-)LFX"
-R"LFX(        v = vec4(lanes.x < 0.0 ? v.x : PixelLane(a, uint(max(lanes.x, 0.0))), lanes.y < 0.0 ? v.y : PixelLane(b, uint(max(lanes.y, 0.0))),
+        v = vec4(lanes.x < 0.0 ? v.x : PixelLane(a, uint(max(lanes.x, 0.0))), lanes.y < 0.0 ? v.y : PixelLane(b, uint(max(lanes.y, 0.0))),
             lanes.z < 0.0 ? v.z : PixelLane(c, uint(max(lanes.z, 0.0))), lanes.w < 0.0 ? v.w : PixelLane(d, uint(max(lanes.w, 0.0))));
         break;
     }
@@ -1535,7 +1533,8 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
         vec4 b = zero;
         vec4 c = zero;
         vec4 d = zero;
-        LIBERA_PIXEL_INPUT(a, int(first.z))
+)LFX"
+R"LFX(        LIBERA_PIXEL_INPUT(a, int(first.z))
         LIBERA_PIXEL_INPUT(b, int(first.w))
         LIBERA_PIXEL_INPUT(c, int(second.x))
         LIBERA_PIXEL_INPUT(d, int(second.y))
@@ -1559,8 +1558,7 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
 
 #ifndef LIBERA_IMPORT_SURFACE
 #define LIBERA_IMPORT_SURFACE
-)LFX"
-R"LFX(// What a Procedural Material's Blend does with a pixel's opacity (docs/design/opaque-masked.md), one rule for every engine.
+// What a Procedural Material's Blend does with a pixel's opacity (docs/design/opaque-masked.md), one rule for every engine.
 // surface: procedural_adapter::surfaceValue (LbProceduralAdapter.h): -2 Alpha or Additive, -1 Opaque, else a masked
 // material's cutoff. Portable Libera shader source: see docs/design/shader-sdk.md.
 // Whether a masked material leaves the pixel out: it draws where the opacity is the cutoff or more.
@@ -2693,7 +2691,8 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
 
 // What LiberaPolar is on a plane, along the surface of the sphere: (angle around the middle; distance from it, where 1 is the
 // opposite side, times scale), or `asPlace` the place itself with the middle at 0.5, x along u and y along v.
-vec2 LiberaSpherePolar(vec2 uv, vec2 middle, float turn, float scale, bool asPlace)
+)LFX"
+R"LFX(vec2 LiberaSpherePolar(vec2 uv, vec2 middle, float turn, float scale, bool asPlace)
 {
     float a = 3.14159265 * saturate(uv.y);
     float b = 3.14159265 * saturate(middle.y);
@@ -2710,8 +2709,7 @@ vec2 LiberaSpherePolar(vec2 uv, vec2 middle, float turn, float scale, bool asPla
     float part = (sideways == 0.0 ? 0.0 : LiberaMathAtan2(to.x, -to.y)) * 0.159154943 - turn;
     return vec2(part - floor(part), away);
 }
-)LFX"
-R"LFX(#endif
+#endif
 
 #ifndef LIBERA_IMPORT_PIXELINTERPRETER
 #define LIBERA_IMPORT_PIXELINTERPRETER
@@ -2839,8 +2837,7 @@ float PixelScalar(uint op, float a, float b, float c)
     // Power of a positive base, in one step with its limit.
     if (op == 1006u)
     {
-)LFX"
-R"LFX(        a = max(a, 0.000001);
+        a = max(a, 0.000001);
         op = 26u;
     }
     if (op == 6u) return b == 0.0 ? 0.0 : a / b;
@@ -2980,7 +2977,8 @@ float PixelCurveAt(float position, vec4 range, vec4 levels, uint firstConstant)
         if (fraction < 256.0) fraction = 0.0;
     }
     if (high >= 65536.0) high = high - 65536.0;
-    return range.w + (low * (256.0 - fraction) + high * fraction) * range.z;
+)LFX"
+R"LFX(    return range.w + (low * (256.0 - fraction) + high * fraction) * range.z;
 }
 vec4 PixelCurve(vec4 a, uint table, uint firstConstant)
 {
@@ -3006,8 +3004,7 @@ vec4 PixelParticleParam(ParticleMaterialValues particle, uint table)
     vec4 how = PixelRow(table);
     vec4 sources = PixelRow(table + 1u);
     vec4 kinds = PixelRow(table + 2u);
-)LFX"
-R"LFX(    vec4 block = how.x < 0.5 ? particle.custom0 : how.x < 1.5 ? particle.custom1 : how.x < 2.5 ? particle.custom2 : particle.custom3;
+    vec4 block = how.x < 0.5 ? particle.custom0 : how.x < 1.5 ? particle.custom1 : how.x < 2.5 ? particle.custom2 : particle.custom3;
     uint width = min(uint(how.z), 4u);
     vec4 v = vec4(0.0, 0.0, 0.0, 0.0);
     for (uint c = 0u; c < 4u; ++c)
@@ -3133,8 +3130,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     {
         vec4 lanes = PixelRow(firstConstant + table);
         v = PixelRow(firstConstant + table + 1u);
-)LFX"
-R"LFX(        v = vec4(lanes.x < 0.0 ? v.x : PixelLane(a, uint(max(lanes.x, 0.0))), lanes.y < 0.0 ? v.y : PixelLane(b, uint(max(lanes.y, 0.0))),
+        v = vec4(lanes.x < 0.0 ? v.x : PixelLane(a, uint(max(lanes.x, 0.0))), lanes.y < 0.0 ? v.y : PixelLane(b, uint(max(lanes.y, 0.0))),
             lanes.z < 0.0 ? v.z : PixelLane(c, uint(max(lanes.z, 0.0))), lanes.w < 0.0 ? v.w : PixelLane(d, uint(max(lanes.w, 0.0))));
         break;
     }
@@ -3223,7 +3219,8 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
         vec4 b = zero;
         vec4 c = zero;
         vec4 d = zero;
-        LIBERA_PIXEL_INPUT(a, int(first.z))
+)LFX"
+R"LFX(        LIBERA_PIXEL_INPUT(a, int(first.z))
         LIBERA_PIXEL_INPUT(b, int(first.w))
         LIBERA_PIXEL_INPUT(c, int(second.x))
         LIBERA_PIXEL_INPUT(d, int(second.y))
@@ -3247,8 +3244,7 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
 
 #ifndef LIBERA_IMPORT_SURFACE
 #define LIBERA_IMPORT_SURFACE
-)LFX"
-R"LFX(// What a Procedural Material's Blend does with a pixel's opacity (docs/design/opaque-masked.md), one rule for every engine.
+// What a Procedural Material's Blend does with a pixel's opacity (docs/design/opaque-masked.md), one rule for every engine.
 // surface: procedural_adapter::surfaceValue (LbProceduralAdapter.h): -2 Alpha or Additive, -1 Opaque, else a masked
 // material's cutoff. Portable Libera shader source: see docs/design/shader-sdk.md.
 // Whether a masked material leaves the pixel out: it draws where the opacity is the cutoff or more.
