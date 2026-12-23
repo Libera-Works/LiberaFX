@@ -170,9 +170,11 @@ A material link that took two or three numbers at once now needs one attribute w
 
 ## "The material parameter … has no link" {#particle-param-link}
 
-A Procedural Material on a GPU particle's card has a **Particle Param** that finds no value. Without a link it reads the
+A Procedural Material on a particle's card has a **Particle Param** that finds no value. Without a link it reads the
 attribute with its own name and the same number of values. Choose a value in the card's Inspector, under
-**Particle values → Material**, or add that attribute to the GPU Particle and write it in **Spawn**. A Metaball card has
+**Particle values → Material**, or add that attribute to the particle and write it in **Spawn**. A CPU
+Particle can also write the value with a **Set Material Param** node of that name. A Ribbon card of CPU particles always
+needs the link or that node. A Metaball card has
 no particle values for its material: take the Particle Param out of that material.
 
 ## A GPU operator "has no pack name" {#gpu-operator-names}

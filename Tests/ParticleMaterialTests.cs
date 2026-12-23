@@ -84,6 +84,14 @@ internal static class ParticleMaterialTests
             throw new Exception("Conflicting parameter widths were accepted.");
         }
         catch (InvalidDataException) { }
+        try
+        {
+            SpawnableGroupPackage.Compile(Graph(recipe with { Operations = [Read("A", 1), Read("Nobody", 1), ProceduralResourceSchema.CreatePixel(17, 1) with { InputB = 2 }] }));
+            throw new Exception("A particle value that nothing writes was a silent 0.");
+        }
+        catch (InvalidDataException error) when (error.Message.Contains("'Nobody' has no link") && error.Message.Contains("Renderer")) { }
+        // A step that the picture does not use reads nothing.
+        SpawnableGroupPackage.Compile(Graph(recipe with { Operations = [.. recipe.Operations, Read("Nobody", 1)] }));
         var age = ProceduralResourceSchema.CreatePixel(33, 0);
         var scale = ProceduralResourceSchema.CreatePixel(1, 0) with { Values = [4, 4, 4, 4, 0, 0, 0, 0, 0, 0, 0, 0] };
         var multiply = ProceduralResourceSchema.CreatePixel(18, 1) with { InputB = 2 };

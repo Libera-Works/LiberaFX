@@ -159,9 +159,10 @@ LIBERA FX はプレビュー版なので、以前のプレビュー版のプロ�
 
 ## 「The material parameter … has no link」と出る {#particle-param-link}
 
-GPU パーティクルのカードにつないだ Procedural Material に、値の決まらない **Particle Param** があります。
+パーティクルのカードにつないだ Procedural Material に、値の決まらない **Particle Param** があります。
 リンクがないときは、名前と成分の数が同じ属性を読みます。カードのインスペクターの **パーティクルの値 → マテリアル** で
-値を選ぶか、その名前の属性を GPU Particle に追加して **Spawn** で書いてください。Metaball のカードでは、マテリアルに
+値を選ぶか、その名前の属性をパーティクルに追加して **Spawn** で書いてください。CPU Particle では、同じ名前の
+**マテリアル値を設定** ノードでも値を書けます。CPU パーティクルの Ribbon カードには、リンクかこのノードが必ず必要です。Metaball のカードでは、マテリアルに
 パーティクルの値を渡せません。そのマテリアルから Particle Param を外してください。
 
 ## GPU の演算に「has no pack name」と出る {#gpu-operator-names}

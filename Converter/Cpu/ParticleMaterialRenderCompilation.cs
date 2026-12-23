@@ -65,6 +65,13 @@ internal static class ParticleMaterialRenderCompilation
                 scene["cpuParticles"]!.AsArray().Single(draw => draw!["nodeId"]!.GetValue<Guid>() == card.Id)!["materialCustomSlots"] =
                     JsonSerializer.SerializeToNode(customSlots, Json);
         }
+        foreach (var card in flat.Nodes.Where(node => RibbonRendererSchema.Is(node.Kind) && !RibbonRendererCompiler.IsGpuTopology(node) &&
+            TopologyLayer.ParticleRoute.Decode(node) is { } route && route.System != Guid.Empty))
+        {
+            var drawn = scene ?? JsonNode.Parse(bytes)!.AsObject();
+            if (drawn["cpuParticles"]?.AsArray().FirstOrDefault(draw => draw!["nodeId"]?.GetValue<Guid>() == card.Id)?["proceduralMaterial"]?.GetValue<Guid>() is { } material)
+                RequireValues(drawn, material, flat, card.Id);
+        }
         return scene is null ? bytes : JsonSerializer.SerializeToUtf8Bytes(scene, Json);
     }
 
@@ -72,6 +79,17 @@ internal static class ParticleMaterialRenderCompilation
     {
         var node = GroupBoundaryLowering.Lower(graph).Nodes.Single(n => n.Id == material);
         return ParticleMaterialBindings.Parameters(ProceduralResourceSchema.ReadEffective(node));
+    }
+
+    /// <summary>Refuses a material that reads a value which this CPU renderer's particles do not have: it was a silent 0 before.</summary>
+    internal static void RequireValues(JsonObject scene, Guid material, GraphSnapshot graph, Guid renderer)
+    {
+        var recipe = scene["proceduralResources"]?.AsArray().FirstOrDefault(resource => resource?["nodeId"]?.GetValue<Guid>() == material)?["recipe"]?.Deserialize<ProceduralRecipe>(Json);
+        if (recipe?.Operations.FirstOrDefault(op => op.Kind == 38 && op.Values[3] == ParticleMaterialCompilation.NoValue) is not { } missing) return;
+        static GraphNodeSnapshot? Find(GraphSnapshot scope, Guid id) => scope.Nodes.FirstOrDefault(node => node.Id == id)
+            ?? scope.Nodes.Select(node => node.ChildGraph is { } child ? Find(child, id) : null).FirstOrDefault(node => node is not null);
+        throw new InvalidDataException($"'{Find(graph, renderer)?.Name ?? "Renderer"}': the material parameter '{missing.ParameterName}' has no link, and the CPU particle gives no value of that name and width. " +
+            "Choose a value for it under Particle values → Material.");
     }
 
     internal static Guid Specialize(JsonObject scene, Guid material, Guid renderer, string? flow,

@@ -8,6 +8,9 @@ namespace LiberaFx.Converter.Cpu;
 /// <summary>One deterministic lane layout across the effect, including shared material producers.</summary>
 internal static class ParticleMaterialCompilation
 {
+    /// <summary>In value 3 of a Particle Param: nothing writes its name, so it is 0 unless a renderer links it.</summary>
+    internal const float NoValue = 2;
+
     internal static int WriterWidth(GraphNodeKind kind) => CpuParticleSchema.Name(kind) switch
     {
         "CpuParticleSetMaterialScalar" => 1,
@@ -124,7 +127,7 @@ internal static class ParticleMaterialCompilation
                         {
                             values[0] = offset / 4; values[1] = offset % 4; values[3] = 0;
                         }
-                        else values[3] = 2;
+                        else values[3] = NoValue;
                         return op with { Values = values };
                     }).ToArray() };
                     node = ProceduralGraph.WithRecipe(node, recipe);

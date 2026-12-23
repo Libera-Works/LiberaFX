@@ -113,7 +113,7 @@ internal static class ParticleMaterialBindingTests
             var plain = MaterialParameterFixtures.RibbonGraph(engine, "TopologyChain", recipe);
             var linked = MaterialParameterFixtures.Linked(plain, recipe);
             var material = plain.Nodes.Single(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralMaterial").Id;
-            (Guid Draw, float[]? Values) Material(GraphSnapshot graph)
+            (Guid Draw, float[]? Values) Material(GraphSnapshot graph, bool reads = true)
             {
                 var package = SpawnableGroupPackage.Compile(graph);
                 using var render = JsonDocument.Parse(package.RootRenderConfiguration);
@@ -125,16 +125,26 @@ internal static class ParticleMaterialBindingTests
                 var id = draw.GetProperty("proceduralMaterial").GetGuid();
                 var resource = root.GetProperty("proceduralResources").EnumerateArray().Single(item => item.GetProperty("nodeId").GetGuid() == id);
                 var definition = Convert.FromBase64String(resource.GetProperty("definition").GetString()!);
-                return (id, PixelProgramCompilerTests.ParticleParam(definition));
+                return (id, reads ? PixelProgramCompilerTests.ParticleParam(definition) : null);
             }
-            Require(Material(plain).Draw == material, "A Ribbon card without links draws the Procedural Material itself.");
+            // On the CPU a value that nothing provides is refused, so a colour stands in for it where the link is not the point.
+            var other = engine == "cpu" ? ProceduralResourceSchema.CreatePixel(37, 0) : read;
+            var unlinked = MaterialParameterFixtures.RibbonGraph(engine, "TopologyChain", new ProceduralRecipe { Operations = [other], OutputRegister = 1 });
+            Require(Material(unlinked, engine == "gpu").Draw == unlinked.Nodes.Single(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralMaterial").Id,
+                "A Ribbon card without links draws the Procedural Material itself.");
+            if (engine == "cpu")
+            {
+                try { SpawnableGroupPackage.Compile(plain); throw new Exception("A CPU ribbon read a silent 0."); }
+                catch (InvalidDataException error) when (error.Message.Contains("'Custom0' has no link", StringComparison.Ordinal)) { }
+            }
             var own = Material(linked);
             Require(own.Draw != material && own.Values![3] == 1 && own.Values[4] == 8, "A Ribbon card's link must reach its own copy of the material.");
             // A parameter that reaches no pixel keeps its link, and the draw names a material that the package holds.
             var spare = read with { Id = Guid.NewGuid(), ParameterName = "Spare" };
-            var both = new ProceduralRecipe { Operations = [read, spare], OutputRegister = 1 };
-            Require(Material(MaterialParameterFixtures.Linked(MaterialParameterFixtures.RibbonGraph(engine, "TopologyChain", both),
-                new() { Operations = [spare], OutputRegister = 1 })).Values![3] == 2, "A link to a parameter that no pixel reads changes nothing.");
+            var both = new ProceduralRecipe { Operations = [other, spare], OutputRegister = 1 };
+            var unread = Material(MaterialParameterFixtures.Linked(MaterialParameterFixtures.RibbonGraph(engine, "TopologyChain", both),
+                new() { Operations = [spare], OutputRegister = 1 }), engine == "gpu");
+            Require(engine == "cpu" || unread.Values![3] == 2, "A link to a parameter that no pixel reads changes nothing.");
             SpriteHoldsItsMaterial(engine, both, spare);
             var card = linked.Nodes.SelectMany(node => node.ChildGraph?.Nodes ?? []).Single(node => RibbonRendererSchema.Is(node.Kind));
             Require(ParticleMaterialBindingAuthoring.Resolve(linked, card.Id) is { Parameters.Length: 1, Topology: null } context && context.IsGpu == (engine == "gpu"),
@@ -187,7 +197,9 @@ internal static class ParticleMaterialBindingTests
         material = ProceduralPixelGraph.WithRecipe(material, recipe);
         ParticleMaterialBinding[] links = [new(first.Id, "Age", 0, "XX"), new(duplicate.Id, "Color", 0, "ZW"), new(unused.Id, "Seed", 0, "XX")];
         draw = draw with { Parameters = [new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null, links))] };
-        system = system with { ChildGraph = system.ChildGraph! with { Nodes = system.ChildGraph!.Nodes.Select(n => n.Id == draw.Id ? draw : n).ToArray() } };
+        // The other card shares the material, so it needs the links too.
+        system = system with { ChildGraph = system.ChildGraph! with { Nodes = system.ChildGraph!.Nodes.Select(n =>
+            n.Id == draw.Id ? draw : CpuParticleSchema.IsRenderer(n.Kind) ? n with { Parameters = draw.Parameters } : n).ToArray() } };
         snapshot = snapshot with { Nodes = [material, system] };
         Require(ParticleMaterialBindingAuthoring.Resolve(snapshot, draw.Id)!.Parameters.Length == 3,
             "Disconnected parameters and repeated names must remain separate inspector rows.");

@@ -557,6 +557,18 @@ public static partial class CpuParticleCompilation
                 declaredParameters: ParticleMaterialRenderCompilation.DeclaredParameters(graph, material)));
             if (customSlots.Count > 0) draws[index]!["materialCustomSlots"] = JsonSerializer.SerializeToNode(customSlots);
         }
+        for (var index = 0; index < descriptors.Length; ++index)
+        {
+            var renderer = descriptors[index] switch
+            {
+                CpuParticleDrawDescriptor sprite => sprite.RendererId,
+                CpuParticleModelDescriptor model => model.RendererId,
+                CpuParticleMetaballDescriptor metaball => metaball.RendererId,
+                _ => Guid.Empty
+            };
+            if (renderer != Guid.Empty && draws![index]!["proceduralMaterial"]?.GetValue<Guid>() is { } drawn)
+                ParticleMaterialRenderCompilation.RequireValues(root, drawn, graph, renderer);
+        }
         // Fluid 2D generated textures bound to a Model or Metaball card's Engine Material: the runtime binds
         // them to this renderer's material slots (the GPU payload gathers them as generatedDrawBindings).
         static (Guid NodeId, Guid MaterialId)? EngineMaterialCard(object descriptor) => descriptor switch

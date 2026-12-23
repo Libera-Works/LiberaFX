@@ -528,7 +528,7 @@ internal static partial class MaterialParameterFixtures
             string Of(GraphSnapshot graph) => Names(Passed(side + "-model", graph));
             Require(Of(ValuesGraph(side + "-model")) == "FlipbookCurrent,ParticleTime", side + " model passes its time and custom lanes: " + Of(ValuesGraph(side + "-model")));
             Require(Passed(side + "-model", RendererGraph(side + "-model", color)) is null, side + " model passes nothing for a material that reads the colour only");
-            if (side == "cpu") Require(Passed(side + "-model", RendererGraph(side + "-model", link)) is null, side + " model: a parameter without a link is zero");
+            if (side == "cpu") Refused(MaterialParameterList.Current, RendererGraph(side + "-model", link), "has no link, and the CPU particle gives no value");
             Require(Passed(side + "-sprite", ValuesGraph(side + "-sprite")) is null, side + " sprite has the values without parameters");
             Require(Of(RendererGraph(side + "-model", link, Link(link, "Age", 0))) == "ParticleTime", side + " model: a link to Age");
             Require(Of(RendererGraph(side + "-model", link, Link(link, side == "cpu" ? ParticleAttributeFixtures.Pin(Custom) : GpuAttribute(Look), 0))) == "FlipbookCurrent", side + " model: a link to a custom value");
