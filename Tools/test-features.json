@@ -195,7 +195,9 @@
   "views": [
     {"paths": ["Editor/Views/Windows/DependenciesWindow.cs"], "tests": ["--dependency-graph"], "driven": false, "note": "#203: minimal window; the test drives its data (queries, Problems, MCP), not the window."},
     {"paths": ["Editor/Views/Assets/AssetReferencesView*"], "tests": ["--asset-references"]},
-    {"paths": ["Editor/Views/Assets/EngineAssetsWindow*", "Editor/Views/Assets/EngineAssetThumbnail.cs", "Editor/Views/Assets/ProjectResourcesView*", "Editor/Views/Assets/ResourceIdentityView*"], "tests": ["--resource-workspace"]},
+    {"paths": ["Editor/Views/Assets/EngineAssetsWindow*", "Editor/Views/Assets/ProjectResourcesView*", "Editor/Views/Assets/ResourceThumbnail.cs"], "tests": ["--resource-workspace", "--resource-lists"]},
+    {"paths": ["Editor/Views/Assets/ResourceCell.cs", "Editor/Views/Assets/ResourceGridPanel.cs", "Editor/Views/Assets/ResourceList*"], "tests": ["--resource-lists"]},
+    {"paths": ["Editor/Views/Assets/ResourceIdentityView*"], "tests": ["--resource-workspace"]},
     {"paths": ["Editor/Views/Assets/LocalProjectsWindow*"], "tests": ["--asset-render"]},
     {"paths": ["Editor/Views/Controls/CommentMarkupView.cs", "Editor/Assets/Translations/Comments.*.json"], "tests": ["--runtime-integration"]},
     {"paths": ["Editor/Views/Controls/IconButton.cs", "Editor/Views/Controls/EditorIconView.cs", "Editor/Views/Controls/ColorSwatch.cs", "Editor/Views/Controls/UeColorPickerView*", "Editor/Views/Controls/UeColorWheel.cs"], "tests": ["--gpu-editor", "--settings-fonts", "--window-layout"]},
@@ -5861,6 +5863,7 @@
         "Editor/Services/Assets/EngineAsset*.cs",
         "Editor/Services/Assets/EnginePackageExport.cs",
         "Editor/Services/Assets/EngineResourceBindings.cs",
+        "Editor/Services/Assets/LocalImageThumbnail.cs",
         "Editor/Services/Assets/LocalResourceCatalog.cs",
         "Editor/Services/Assets/MissingAssets.cs",
         "Editor/Services/Mcp/MissingAssetMcpTools.cs",
@@ -5897,6 +5900,7 @@
         "Tests/ResourceIdentity*Tests.cs",
         "Tests/AssetReferenceTests.cs",
         "Tests/ResourceWorkspaceTests.cs",
+        "Tests/ResourceListTests.cs",
         "Tests/AssetSceneProtocolTests.cs",
         "Tests/VisibleAssetThumbnailTests.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaResourceIdentityTests.cpp",
@@ -5907,9 +5911,9 @@
         "Editor/Assets/Nodes/EngineTexture.json"
       ],
       "dependsOn": ["graph-model", "spawnable-package"],
-      "ui": ["--resource-workspace", "--asset-references"],
+      "ui": ["--resource-workspace", "--resource-lists", "--asset-references"],
       "tests": {
-        "dotnet": ["--engine-resources", "--resource-identity", "--asset-references", "--resource-workspace", "--asset-render", "--missing-assets", "--asset-pick"],
+        "dotnet": ["--engine-resources", "--resource-identity", "--asset-references", "--resource-workspace", "--resource-lists", "--asset-render", "--missing-assets", "--asset-pick"],
         "godot": ["asset_pick_play_smoke"],
         "unreal": [
           "Libera.Editor.Resources.Identity",

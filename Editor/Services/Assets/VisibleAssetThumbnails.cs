@@ -5,9 +5,9 @@ namespace LiberaFx.Services.Assets;
 public sealed class VisibleAssetThumbnails(
     Func<string, CancellationToken, Task<EngineAssetThumbnail>> fetch) : IDisposable
 {
-    private const int MaximumCached = 64;
+    public const int MaximumCached = 256;
     private readonly CancellationTokenSource _lifetime = new();
-    private readonly Dictionary<object, (string Path, Action<EngineAssetThumbnail> Apply)> _visible = [];
+    private readonly Dictionary<object, Row> _visible = [];
     private readonly Dictionary<string, EngineAssetThumbnail> _cache = new(StringComparer.Ordinal);
     private readonly LinkedList<string> _recent = [];
     private readonly HashSet<string> _failed = new(StringComparer.Ordinal);
@@ -24,8 +24,9 @@ public sealed class VisibleAssetThumbnails(
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         var key = new object();
-        _visible.Add(key, (path, apply));
-        if (TryGet(path, out var image)) apply(image!);
+        var row = new Row(path, apply);
+        _visible.Add(key, row);
+        if (TryGet(path, out var image)) row.Show(image!);
         Start();
         return new Subscription(() =>
         {
@@ -53,7 +54,7 @@ public sealed class VisibleAssetThumbnails(
             _cache.Remove(_recent.First!.Value);
             _recent.RemoveFirst();
         }
-        foreach (var row in _visible.Values.Where(row => row.Path == image.Path).ToArray()) row.Apply(image);
+        foreach (var row in _visible.Values.Where(row => row.Path == image.Path).ToArray()) row.Show(image);
     }
 
     private void Start()
@@ -71,13 +72,15 @@ public sealed class VisibleAssetThumbnails(
         {
             while (!_disposed)
             {
-                var path = _visible.Values.Select(row => row.Path).FirstOrDefault(path =>
+                // A row that has its picture needs no other one, even when the cache dropped it: with small thumbnails
+                // more rows can be on screen than the cache holds.
+                var path = _visible.Values.Where(row => !row.Shown).Select(row => row.Path).FirstOrDefault(path =>
                     path != _selected && !_cache.ContainsKey(path) && !_failed.Contains(path));
                 if (path is null) return;
                 try { Store(await fetch(path, _lifetime.Token)); }
                 catch (OperationCanceledException) when (_disposed) { return; }
                 catch (Exception error) when (error is OperationCanceledException or IOException or
-                    InvalidOperationException or ArgumentException or TimeoutException or FormatException)
+                    InvalidDataException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or TimeoutException or FormatException)
                 { _failed.Add(path); }
                 // Re-evaluate visibility after every response. Never drain a stale page queue.
             }
@@ -92,6 +95,13 @@ public sealed class VisibleAssetThumbnails(
         _lifetime.Cancel();
         _lifetime.Dispose();
         _visible.Clear(); _cache.Clear(); _recent.Clear(); _failed.Clear();
+    }
+
+    private sealed class Row(string path, Action<EngineAssetThumbnail> apply)
+    {
+        public string Path => path;
+        public bool Shown { get; private set; }
+        public void Show(EngineAssetThumbnail image) { Shown = true; apply(image); }
     }
 
     private sealed class Subscription(Action stop) : IDisposable

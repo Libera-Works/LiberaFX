@@ -1275,6 +1275,13 @@ internal static class Program
             AssetSceneProtocolTests.Run();
             return;
         }
+        // #221; with a folder it also saves pictures of both windows there.
+        if (args is ["--resource-lists"] or ["--resource-lists", _])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.ResourceListTests.Run(args.Length > 1 ? args[1] : null);
+            return;
+        }
         if (args is ["--resource-workspace"])
         {
             var root = Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT");

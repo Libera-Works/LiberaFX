@@ -175,10 +175,12 @@ public sealed partial class EngineAssetsWindowViewModel
         VirtualRootEntries.Clear();
         if (SelectedPeer is { } peer)
             foreach (var asset in Assets)
-                VirtualRootEntries.Add(new(AssetBrowserRootKind.VirtualEngine, asset.Name, asset.Path,
-                    false, asset, peer.ClientId));
+                VirtualRootEntries.Add(RootEntry(asset, peer.ClientId));
         SyncVirtualRootSelection();
     }
+
+    private static AssetBrowserRootEntry RootEntry(EngineAsset asset, Guid peer) =>
+        new(AssetBrowserRootKind.VirtualEngine, asset.Name, asset.Path, false, asset, peer);
 
     public async Task RevealExistingAsync(AssetSelectionRequest request, string path, Guid peerId)
     {
@@ -203,8 +205,8 @@ public sealed partial class EngineAssetsWindowViewModel
                 throw new InvalidDataException(LocalizationService.Shared.Get("Resources.AssetClassMismatch"));
 
             var existing = Assets.FirstOrDefault(asset => asset.Path == detail.Path);
-            if (existing is null) Assets.Insert(0, detail);
-            else Assets[Assets.IndexOf(existing)] = detail;
+            if (existing is null) { Assets.Insert(0, detail); _arrived.Insert(0, detail); }
+            else { Assets[Assets.IndexOf(existing)] = detail; RememberDetails(existing, detail); }
             _updatingAssetSelection = true;
             try
             {
@@ -233,6 +235,7 @@ public sealed partial class EngineAssetsWindowViewModel
     public void RefreshLocalizedText()
     {
         OnPropertyChanged(nameof(AssetDetails));
+        OnPropertyChanged(nameof(ListedText));
         OnPropertyChanged(nameof(PhysicalRootLabel));
         OnPropertyChanged(nameof(CallerHint));
         OnPropertyChanged(nameof(AssignmentHint));

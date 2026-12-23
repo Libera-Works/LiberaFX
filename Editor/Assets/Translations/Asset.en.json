@@ -37,7 +37,7 @@
   "Asset.SelectPeer": "Select the Unreal editor to query.",
   "Asset.NoPeer": "No supported Unreal editor is connected.",
   "Asset.PeerDisconnected": "The selected Unreal editor is no longer connected.",
-  "Asset.Results": "{0} assets · {1}–{2}",
+  "Asset.Results": "{0} assets found.",
   "Asset.RequestTimedOut": "The asset request timed out or was cancelled.",
   "Asset.RequestFailed": "Asset request failed: {0}",
   "Asset.MaterialCount": "{0} material slots loaded.",

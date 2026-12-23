@@ -462,6 +462,29 @@ to review the sources that are available. When replacing an asset, inspect
 use sites. A filename match alone is not evidence that two engine bindings
 refer to the same asset.
 
+<a id="resource-lists"></a>
+
+#### List, details or thumbnails
+
+![The same resources as a list, with details and as thumbnails, with the three buttons and the slider](images/editor/resource-lists-en.png)
+
+The lists of **Connected engine assets** and of **Project and local resources** (also the **Resources** pane) work
+like a file explorer. Below each list are three buttons and one slider:
+
+- The slider goes from a small **list**, over **details**, to **thumbnails** that grow up to 256 pixels. Ctrl and the
+  mouse wheel over the list do the same.
+- A button jumps to the usual size of its form.
+- Drag the space between the list and the preview to give the list more room.
+- In details, click a column title to put the list in that order, and click again to turn the order round. Drag the
+  edge of a title to change the width of the column.
+
+Each window remembers its own form, size and column widths. A resource without a picture shows the icon of its kind:
+a reusable group, a project file, a model or a material.
+
+The engine sends its assets in parts. More of them come when you scroll to the end of the list; the number below the
+list shows how many are there. Ordering by a column first gets the other assets, up to 5,000. With more than that,
+search or choose a folder first.
+
 In the Inspector, every engine asset parameter lists the target engines under it with the asset set for each
 engine and a pick button, enabled while that engine is connected. The button opens Content on that engine;
 the asset you assign there is recorded for that engine only.

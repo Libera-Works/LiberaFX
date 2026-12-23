@@ -7,8 +7,10 @@ using Avalonia.VisualTree;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Crash;
 using LiberaFx.Services.Settings;
+using LiberaFx.ViewModels.Assets;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
+using LiberaFx.Views.Assets;
 using LiberaFx.Views.Graph;
 using LiberaFx.Views.Panels;
 using LiberaFx.Views.Windows;
@@ -174,6 +176,7 @@ internal static class EditorDocumentationCapture
             // A query keeps file paths of the open documents out of the results.
             Dialog(new AnythingSearchWindow(main), "search",
                 dialog => dialog.GetVisualDescendants().OfType<TextBox>().First().Text = "Emission");
+            CaptureResourceLists();
             Dialog(new CrashReportsWindow(crashDrafts, () => []), "crash-reports");
             Dialog(new StartupSetupWindow(main, new StartupSetupState(), crashDrafts), "startup");
             // The test host's variable would show the line that says the environment decides (#339); nothing listens here.
@@ -200,6 +203,46 @@ internal static class EditorDocumentationCapture
                 settings.Close();
                 Environment.SetEnvironmentVariable(loopback, listening);
             }
+        }
+
+        // #221: the same resources in the three forms side by side. The columns with folders stay out of the picture.
+        void CaptureResourceLists()
+        {
+            var resources = main.AssetBrowser.ViewModel.ProjectResources;
+            var folder = resources.Folder;
+            resources.SourceIndex = 1;
+            resources.Folder = Path.Combine(FindRepository(), "docs", "site", "images", "editor");
+            Wait(resources.RefreshCommand.ExecuteAsync(null));
+            resources.Query = "-" + language + ".png";
+            var lists = new Grid { ColumnDefinitions = new("210,372,*"), ColumnSpacing = 14, Margin = new Thickness(12) };
+            double[] sizes = [ResourceListViewModel.UsualList, ResourceListViewModel.UsualDetails, ResourceListViewModel.UsualThumbnails];
+            for (var column = 0; column < sizes.Length; column++)
+            {
+                var state = new ResourceListViewModel("documentation-" + column, sizes[column]);
+                state.SetColumnWidth(ResourceListColumn.Name, 210);
+                state.SetColumnWidth(ResourceListColumn.Kind, 162);
+                var list = new ResourceListBox { View = state, ItemsSource = resources.Entries };
+                var header = new ResourceListHeader { View = state };
+                var bar = new ResourceListBar { DataContext = state, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right };
+                Grid.SetRow(list, 1);
+                Grid.SetRow(bar, 2);
+                var part = new Grid { RowDefinitions = new("Auto,*,Auto"), RowSpacing = 4, DataContext = resources, Children = { header, list, bar } };
+                Grid.SetColumn(part, column);
+                lists.Children.Add(part);
+            }
+            Dialog(new Window { Content = lists, Width = 1120, Height = 460 }, "resource-lists", dialog =>
+            {
+                var until = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+                while (dialog.GetVisualDescendants().OfType<ResourceThumbnail>().Any(image => image.IsEffectivelyVisible && image.Source is null) &&
+                    DateTime.UtcNow < until)
+                {
+                    Pump(dialog);
+                    Thread.Sleep(20);
+                }
+            });
+            resources.Query = "";
+            resources.Folder = folder;
+            resources.SourceIndex = 0;
         }
 
         void SaveTool(DockFactory factory, string id, string name)

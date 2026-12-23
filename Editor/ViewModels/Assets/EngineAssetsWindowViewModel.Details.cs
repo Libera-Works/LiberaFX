@@ -29,27 +29,27 @@ public sealed partial class EngineAssetsWindowViewModel
         var peerId = SelectedPeer.ClientId;
         try
         {
+            _more?.Cancel();
             request = BeginRequest();
             var cancellation = request.Token;
             Status = LocalizationService.Shared.Get("Asset.Loading");
-            var page = await _main.PreviewAssets.CatalogAsync(Query.Trim(), AssetClass,
-                offset, 32, peerId, cancellation, EngineFolder);
+            var search = (Query: Query.Trim(), AssetClass, Folder: EngineFolder);
+            var page = await _main.PreviewAssets.CatalogAsync(search.Query, search.AssetClass,
+                offset, PageSize, peerId, cancellation, search.Folder);
             cancellation.ThrowIfCancellationRequested();
             if (SelectedPeer?.ClientId != peerId) return;
             SetSelectedAsset(null, loadDetails: false);
             _detailsReady = false;
-            Assets.Clear();
-            foreach (var asset in page.Assets) Assets.Add(asset);
-            RefreshVirtualRoot();
             Offset = page.Offset;
             Total = page.Total;
+            StartPages(page, peerId, search);
             OnPropertyChanged(nameof(CanGoPrevious));
             OnPropertyChanged(nameof(CanGoNext));
             PreviousCommand.NotifyCanExecuteChanged();
             NextCommand.NotifyCanExecuteChanged();
             SelectedAsset = Assets.FirstOrDefault();
-            Status = LocalizationService.Shared.Get("Asset.Results", Total, Offset + 1,
-                Math.Min(Offset + Assets.Count, Total));
+            if (List.SortColumn is not null) LoadMore();
+            Status = LocalizationService.Shared.Get("Asset.Results", Total);
         }
         catch (OperationCanceledException)
         {
@@ -84,6 +84,7 @@ public sealed partial class EngineAssetsWindowViewModel
             {
                 var index = Assets.IndexOf(selected);
                 if (index >= 0) Assets[index] = detail;
+                RememberDetails(selected, detail);
                 _detailsReady = true;
                 SetSelectedAsset(detail, loadDetails: false);
                 RefreshAssignmentState();
@@ -267,6 +268,9 @@ public sealed partial class EngineAssetsWindowViewModel
         _visibleThumbnails = null;
         _physicalLoad?.Cancel(); _physicalLoad?.Dispose(); _physicalLoad = null;
         CancelRequest();
+        ForgetPages();
+        List.SortChanged -= OnSortChanged;
+        List.Dispose();
         _main.PropertyChanged -= OnMainPropertyChanged;
         if (_observedDocument is not null) _observedDocument.PropertyChanged -= OnDocumentPropertyChanged;
         if (_observedGraph is not null)

@@ -66,33 +66,19 @@
                 </StackPanel>
             </Border>
         </Grid>
-        <Grid Grid.Row="1" ColumnDefinitions="2*,3*" ColumnSpacing="14">
-            <Grid RowDefinitions="*,Auto">
-                <ListBox x:Name="EngineAssetList" ItemsSource="{Binding Assets}" SelectedItem="{Binding SelectedAsset}">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="servicesAssets:EngineAsset">
-                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Margin="4">
-                                <viewsAssets:EngineAssetThumbnail />
-                                <StackPanel Grid.Column="1">
-                                    <TextBlock Classes="editor-heading" Text="{Binding Name}" />
-                                    <TextBlock Classes="editor-label" Text="{Binding Path}" />
-                                </StackPanel>
-                                <TextBlock Grid.Column="2" Classes="editor-label" Text="{Binding AssetClass}" VerticalAlignment="Center" />
-                            </Grid>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-                <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8" Margin="0,6,0,0">
-                    <viewsControls:IconButton Classes="editor-tool" Icon="Previous" Command="{Binding PreviousCommand}"
-                                      ToolTip.Tip="{DynamicResource Text.Asset.Previous}"
-                                      AutomationProperties.Name="{DynamicResource Text.Asset.Previous}" />
-                    <TextBlock Classes="editor-label" Text="{Binding Total}" />
-                    <viewsControls:IconButton Classes="editor-tool" Icon="Next" Command="{Binding NextCommand}"
-                                      ToolTip.Tip="{DynamicResource Text.Asset.Next}"
-                                      AutomationProperties.Name="{DynamicResource Text.Asset.Next}" />
-                </StackPanel>
+        <Grid Grid.Row="1" ColumnDefinitions="2*,12,3*">
+            <Grid RowDefinitions="Auto,*,Auto">
+                <viewsAssets:ResourceListHeader View="{Binding List}" />
+                <viewsAssets:ResourceListBox x:Name="EngineAssetList" Grid.Row="1" View="{Binding List}"
+                                             ItemsSource="{Binding Assets}" SelectedItem="{Binding SelectedAsset}"
+                                             EndShown="OnAssetListEnd" />
+                <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,6,0,0">
+                    <TextBlock x:Name="ListedCount" Classes="editor-label" Text="{Binding ListedText}" TextTrimming="CharacterEllipsis" />
+                    <viewsAssets:ResourceListBar x:Name="AssetListBar" Grid.Column="1" DataContext="{Binding List}" />
+                </Grid>
             </Grid>
-            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <GridSplitter Grid.Column="1" Width="12" Background="Transparent" ResizeDirection="Columns" />
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
                 <StackPanel Spacing="8">
                     <Grid ColumnDefinitions="180,*" ColumnSpacing="12">
                         <Border Width="180" Height="180" CornerRadius="5"
@@ -165,7 +151,7 @@
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="servicesProject:AssetBrowserRootEntry">
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="4">
-                                        <viewsAssets:EngineAssetThumbnail />
+                                        <viewsAssets:ResourceThumbnail />
                                         <StackPanel Grid.Column="1">
                                             <TextBlock Classes="editor-heading" Text="{Binding Name}" />
                                             <TextBlock Classes="editor-label" Text="{Binding Path}" />

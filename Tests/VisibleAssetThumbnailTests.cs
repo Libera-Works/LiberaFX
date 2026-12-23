@@ -40,7 +40,7 @@ internal static class VisibleAssetThumbnailTests
             var reused = false;
             using var again = cache.Observe("first", _ => reused = true);
             Require(reused && requests.Count == 2, "Visible thumbnails must reuse their bounded cache.");
-            for (var index = 0; index < 65; index++) cache.Store(new("cached-" + index, "image/png", png, 1, 1));
+            for (var index = 0; index <= VisibleAssetThumbnails.MaximumCached; index++) cache.Store(new("cached-" + index, "image/png", png, 1, 1));
             Require(!cache.TryGet("first", out _), "Thumbnail cache must evict old entries rather than grow with the project.");
         }
         VerifyViewport(png);
@@ -97,8 +97,8 @@ internal static class VisibleAssetThumbnailTests
             Dispatcher.UIThread.RunJobs();
             Require(requested[0] == assets[0].Path && !requested.Contains(assets[31].Path) && requested.Count < 20,
                 "The selected row and visible rows must load without requesting the whole page.");
-            Require(view.GetVisualDescendants().OfType<LiberaFx.Views.Assets.EngineAssetThumbnail>().Count(image => image.Source is not null) > 1,
-                "Visible row thumbnails must appear on the real list controls.");
+            // The pictures are decoded away from the UI thread; the wait ends when they are on the real list controls.
+            PumpUntil(() => view.GetVisualDescendants().OfType<ResourceThumbnail>().Count(image => image.Source is not null) > 1);
             var list = view.FindControl<ListBox>("EngineAssetList")!;
             list.ScrollIntoView(model.Assets[31]);
             PumpUntil(() => requested.Contains(assets[31].Path));

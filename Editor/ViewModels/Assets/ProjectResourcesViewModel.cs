@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.Text.Json;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -21,7 +20,7 @@ public sealed record WorkspaceResourceEntry(string Name, string Origin, string? 
     public bool PreviewOnly => LocalKind == LocalResourceKind.Image;
 }
 
-public sealed class ProjectResourcesViewModel : ObservableObject, IDisposable
+public sealed class ProjectResourcesViewModel : ObservableObject, IDisposable, IResourceThumbnails
 {
     private readonly MainViewModel _main;
     private IReadOnlyList<WorkspaceResourceEntry> _localEntries = [];
@@ -36,8 +35,12 @@ public sealed class ProjectResourcesViewModel : ObservableObject, IDisposable
     private string _status = "";
     private bool _recursive;
     private bool _disposed;
+    private bool _listing;
+    private VisibleAssetThumbnails? _thumbnails;
 
-    public ObservableCollection<WorkspaceResourceEntry> Entries { get; } = [];
+    /// <summary>#221: the form, size and order of the list.</summary>
+    public ResourceListViewModel List { get; } = new("Resources", ResourceListViewModel.UsualList);
+    public GraphItemCollection<WorkspaceResourceEntry> Entries { get; } = [];
     public IAsyncRelayCommand RefreshCommand { get; }
     public IAsyncRelayCommand UseCommand { get; }
     public Task PreviewTask { get; private set; } = Task.CompletedTask;
@@ -64,7 +67,8 @@ public sealed class ProjectResourcesViewModel : ObservableObject, IDisposable
         get => _selectedEntry;
         set
         {
-            if (!SetProperty(ref _selectedEntry, value)) return;
+            // While the list is made again it has nothing selected for a moment.
+            if (_listing || !SetProperty(ref _selectedEntry, value)) return;
             OnPropertyChanged(nameof(Details));
             OnPropertyChanged(nameof(PreviewOnly));
             OnPropertyChanged(nameof(CanShowVersionControl));
@@ -104,6 +108,7 @@ public sealed class ProjectResourcesViewModel : ObservableObject, IDisposable
         _main = main;
         RefreshCommand = new AsyncRelayCommand(RefreshAsync);
         UseCommand = new AsyncRelayCommand(UseAsync, () => CanUse);
+        List.SortChanged += OnSortChanged;
         main.GroupAssets.Changed += OnCatalogChanged;
         main.TeamProfiles.Changed += OnCatalogChanged;
         main.PropertyChanged += OnMainChanged;
@@ -158,9 +163,29 @@ public sealed class ProjectResourcesViewModel : ObservableObject, IDisposable
             entry.KindLabel.Contains(Query.Trim(), StringComparison.OrdinalIgnoreCase) ||
             entry.Origin.Contains(Query.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
         var previous = SelectedEntry;
-        Entries.Clear();
-        foreach (var entry in filtered) Entries.Add(entry);
-        SelectedEntry = filtered.FirstOrDefault(entry => entry == previous);
+        var listed = List.Sorted(filtered);
+        _listing = true;
+        try { Entries.ReplaceAll(listed); }
+        finally { _listing = false; }
+        SelectedEntry = listed.FirstOrDefault(entry => entry == previous);
+        // The list lost the selection above; an unchanged one is not set again by itself.
+        OnPropertyChanged(nameof(SelectedEntry));
+    }
+
+    private void OnSortChanged(object? sender, EventArgs e) => Filter();
+
+    public IDisposable? ObserveVisibleThumbnail(object resource, Action<EngineAssetThumbnail> apply)
+    {
+        if (_disposed || resource is not WorkspaceResourceEntry { LocalKind: LocalResourceKind.Image, Path: { } path }) return null;
+        _thumbnails ??= new VisibleAssetThumbnails(LocalImageThumbnail.LoadAsync);
+        return _thumbnails.Observe(path, apply);
+    }
+
+    // A file may have changed since: Refresh reads the pictures again.
+    private void ForgetThumbnails()
+    {
+        _thumbnails?.Dispose();
+        _thumbnails = null;
     }
 
     private async Task RefreshAsync()
@@ -185,8 +210,9 @@ public sealed class ProjectResourcesViewModel : ObservableObject, IDisposable
             if (_disposed || cancellation.IsCancellationRequested || !IsLocal || Folder != folder) return;
             _localEntries = page.Assets.Select(asset =>
                 new WorkspaceResourceEntry(asset.Name, folder, asset.Path, asset.Kind)).ToArray();
+            ForgetThumbnails();
             Filter();
-            Status = LocalizationService.Shared.Get(page.Truncated ? "Library.Truncated" : "Library.Count", page.Assets.Count);
+            Status = LocalizationService.Shared.Get(page.Truncated ? "Library.Truncated" : "Resources.LocalCount", page.Assets.Count);
         }
         catch (OperationCanceledException) { } // superseded by a newer request, or the view closed: nothing to report
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
@@ -208,7 +234,7 @@ public sealed class ProjectResourcesViewModel : ObservableObject, IDisposable
             var graph = entry.Group?.Graph;
             if (entry.Path is { } path)
             {
-                var bytes = await ReadBoundedAsync(path, cancellation);
+                var bytes = await LocalImageThumbnail.ReadBoundedAsync(path, cancellation);
                 cancellation.ThrowIfCancellationRequested();
                 if (_disposed || SelectedEntry != entry) return;
                 using var stream = new MemoryStream(bytes, writable: false);
@@ -238,17 +264,6 @@ public sealed class ProjectResourcesViewModel : ObservableObject, IDisposable
         finally { if (ReferenceEquals(_preview, request)) _preview = null; }
     }
 
-    private static async Task<byte[]> ReadBoundedAsync(string path, CancellationToken cancellation)
-    {
-        await using var stream = File.OpenRead(path);
-        if (stream.Length > CommentImage.MaximumSourceBytes)
-            throw new InvalidDataException(LocalizationService.Shared.Get("Resources.FileTooLarge"));
-        var bytes = new byte[checked((int)stream.Length)];
-        await stream.ReadExactlyAsync(bytes, cancellation);
-        if (stream.ReadByte() != -1) throw new IOException(LocalizationService.Shared.Get("Resources.FileChanged"));
-        return bytes;
-    }
-
     private async Task UseAsync()
     {
         if (!CanUse || SelectedEntry is not { } entry) return;
@@ -275,6 +290,9 @@ public sealed class ProjectResourcesViewModel : ObservableObject, IDisposable
         _disposed = true;
         CancelLoad();
         _preview?.Cancel();
+        ForgetThumbnails();
+        List.SortChanged -= OnSortChanged;
+        List.Dispose();
         _main.GroupAssets.Changed -= OnCatalogChanged;
         _main.TeamProfiles.Changed -= OnCatalogChanged;
         _main.PropertyChanged -= OnMainChanged;

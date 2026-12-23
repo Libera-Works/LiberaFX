@@ -19,7 +19,7 @@ public sealed class AssetPeerOption(Guid clientId, string label)
     public override string ToString() => Label;
 }
 
-public sealed partial class EngineAssetsWindowViewModel : ObservableObject, IDisposable
+public sealed partial class EngineAssetsWindowViewModel : ObservableObject, IDisposable, IResourceThumbnails
 {
     private readonly MainViewModel _main;
     private readonly AssetBrowserCoordinator? _coordinator;
@@ -28,8 +28,9 @@ public sealed partial class EngineAssetsWindowViewModel : ObservableObject, IDis
     private VisibleAssetThumbnails? _visibleThumbnails;
     private EngineAssetThumbnail? _selectedThumbnailData;
 
-    public IDisposable? ObserveVisibleThumbnail(EngineAsset asset, Action<EngineAssetThumbnail> apply)
+    public IDisposable? ObserveVisibleThumbnail(object resource, Action<EngineAssetThumbnail> apply)
     {
+        if ((resource as EngineAsset ?? (resource as AssetBrowserRootEntry)?.EngineAsset) is not { } asset) return null;
         if (_disposed || SelectedPeer is null || !Assets.Any(item => item.Path == asset.Path)) return null;
         var peer = SelectedPeer.ClientId;
         _visibleThumbnails ??= new VisibleAssetThumbnails((path, cancellation) =>
@@ -76,7 +77,7 @@ public sealed partial class EngineAssetsWindowViewModel : ObservableObject, IDis
 
     public ObservableCollection<AssetPeerOption> Peers { get; } = [];
     internal MainViewModel Main => _main;
-    public ObservableCollection<EngineAsset> Assets { get; } = [];
+    public GraphItemCollection<EngineAsset> Assets { get; } = [];
     public ObservableCollection<AssetBrowserRootEntry> VirtualRootEntries { get; } = [];
     public ObservableCollection<AssetBrowserRootEntry> PhysicalRootEntries { get; } = [];
     public ObservableCollection<ResourceAssignmentTarget> AssignmentTargets { get; } = [];
@@ -282,8 +283,8 @@ public sealed partial class EngineAssetsWindowViewModel : ObservableObject, IDis
             SelectedTab = 2;
         }, () => SelectedAsset is not null);
         SearchCommand = new AsyncRelayCommand(() => LoadPageAsync(0));
-        PreviousCommand = new AsyncRelayCommand(() => LoadPageAsync(Math.Max(0, Offset - 32)), () => CanGoPrevious);
-        NextCommand = new AsyncRelayCommand(() => LoadPageAsync(Offset + 32), () => CanGoNext);
+        PreviousCommand = new AsyncRelayCommand(() => LoadPageAsync(Math.Max(0, Offset - PageSize)), () => CanGoPrevious);
+        NextCommand = new AsyncRelayCommand(() => LoadPageAsync(Offset + PageSize), () => CanGoNext);
         AddModelCommand = new RelayCommand(AddModel,
             () => !_disposed && _detailsReady && SelectedAsset?.AssetClass == "model" && _main.ActiveDocument is not null);
         AddSpriteCommand = new RelayCommand(AddSprite,
@@ -299,6 +300,7 @@ public sealed partial class EngineAssetsWindowViewModel : ObservableObject, IDis
         { _physicalOffset = Math.Max(0, _physicalOffset - 128); RefreshPhysicalRoot(); }, () => !_disposed && _physicalOffset > 0);
         NextPhysicalPageCommand = new RelayCommand(() =>
         { _physicalOffset += 128; RefreshPhysicalRoot(); }, () => !_disposed && _physicalHasMore);
+        List.SortChanged += OnSortChanged;
         _main.PropertyChanged += OnMainPropertyChanged;
         AttachGraph();
         RefreshPhysicalRoot();
@@ -345,6 +347,7 @@ public sealed partial class EngineAssetsWindowViewModel : ObservableObject, IDis
         _visibleThumbnails = null;
         ResetEngineFolders(value?.ClientId);
         CancelRequest();
+        ForgetPages();
         Assets.Clear();
         SelectedAsset = null;
         ClearThumbnail();
@@ -363,6 +366,7 @@ public sealed partial class EngineAssetsWindowViewModel : ObservableObject, IDis
         OnPropertyChanged(nameof(SelectedAssetReference));
         OnPropertyChanged(nameof(HasSelectedAssetReference));
         Offset = Total = 0;
+        OnPropertyChanged(nameof(ListedText));
         OnPropertyChanged(nameof(CanGoPrevious));
         OnPropertyChanged(nameof(CanGoNext));
         PreviousCommand?.NotifyCanExecuteChanged();

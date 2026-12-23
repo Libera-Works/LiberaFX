@@ -94,6 +94,8 @@ public partial class EngineAssetsWindow : UserControl
         ResourceIdentityPane.DataContext = null;
     }
 
+    private void OnAssetListEnd(object? sender, EventArgs e) => (DataContext as EngineAssetsWindowViewModel)?.LoadMore();
+
     private void OnOpenSpriteEditor(object? sender, RoutedEventArgs e)
     {
         if (_viewModel is not { SelectedPeer: { } peer, SelectedAsset: { } asset } model) return;
