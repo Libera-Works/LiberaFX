@@ -81,6 +81,7 @@
       "Plugins/Godot/Tests/smokes.json",
       "Plugins/Godot/Tests/liberafx_test_capture.gd",
       "Plugins/Godot/Tests/liberafx_test_pixels.gd",
+      "Plugins/Unity/Editor/Tests/LiberaManagedAllocations.cs",
       "Plugins/Unity/Editor/Tests/LiberaTestCapture.cs",
       "Plugins/Unity/Editor/Tests/LiberaVerification.cs",
       "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/LiberaTestCapture.h",

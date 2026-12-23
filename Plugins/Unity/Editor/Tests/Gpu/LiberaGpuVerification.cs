@@ -135,10 +135,11 @@ namespace LiberaFx.Unity.Editor
                 Require(rejected, "Invalid spawn bounds accepted");
                 runtime.Step(0, 128, 0, Vector3.zero);
                 for (int i = 0; i < 20; i++) runtime.Step(0, 0, 0, Vector3.zero);
-                long start = GC.GetAllocatedBytesForCurrentThread();
-                for (int i = 0; i < 1000; i++) runtime.Step(0, 0, 0, Vector3.zero);
-                long allocated = GC.GetAllocatedBytesForCurrentThread() - start;
-                Require(allocated == 0, "Steady-state CPU allocation: " + allocated);
+                int allocated = LiberaManagedAllocations.Count(() =>
+                {
+                    for (int i = 0; i < 1000; i++) runtime.Step(0, 0, 0, Vector3.zero);
+                });
+                Require(allocated == 0, "Steady-state CPU allocations in 1000 steps: " + allocated);
                 Require(runtime.DispatchCount >= 2000 && runtime.RuntimeExecuted, "Flow dispatch status");
                 cameraObject = new GameObject("GPU verification camera");
                 var camera = cameraObject.AddComponent<Camera>();
