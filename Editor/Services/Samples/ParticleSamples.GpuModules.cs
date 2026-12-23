@@ -52,13 +52,22 @@ public static partial class ParticleSamples
         ("rotationOverLife", new Dictionary<string, double[]> { ["end"] = [180] }),
     ];
 
+    /// <summary>The Location modules of the engine tests' effect (#192); their places add up on the row's Position.</summary>
+    private static readonly (string Module, Guid Cpu, (string Name, double[] Value)[] Settings)[] ModulesLocations =
+    [
+        ("sphereLocation", CpuParticleModuleLibrary.SphereLocationId, [("Radius", [.4]), ("Inner Radius Ratio", [.5])]),
+        ("boxLocation", CpuParticleModuleLibrary.BoxLocationId, [("Size", [.3, .6, .2])]),
+        ("torusLocation", CpuParticleModuleLibrary.TorusLocationId, [("Major Radius", [.5]), ("Minor Radius", [.1]), ("Inner Ratio", [.25])]),
+    ];
+
     /// <summary>The GPU row's program: spawn in a row, then the GPU modules around the position step.</summary>
-    public static GpuProgram GpuModulesProgram()
+    public static GpuProgram GpuModulesProgram(bool locations = false)
     {
         var z = GpuModulesRowOffset - 1;
         var spawn = GpuDsl.Compile($"""
             @Position = float3(particleId * 0.5 - 3.75, 0, {z});
-            @Velocity = float3((particleId - 7.5) * 0.1, 2, 0);
+            {(locations ? GpuModuleLibrary.Compose([.. ModulesLocations.Select(item => (item.Module,
+                (IReadOnlyDictionary<string, double[]>?)item.Settings.ToDictionary(setting => setting.Name, setting => setting.Value)))]) : "")}@Velocity = float3((particleId - 7.5) * 0.1, 2, 0);
             {GpuModuleLibrary.Compose(GpuModulesSpawn())}
             """, "spawn", KernelStage.Spawn);
         var update = GpuDsl.Compile(GpuModuleLibrary.Compose(GpuModulesUpdate(z)) +
@@ -69,15 +78,19 @@ public static partial class ParticleSamples
         };
     }
 
-    private static GraphSnapshot GpuModules()
+    /// <summary>What the engine tests play: the sample with the Location modules at Spawn too.</summary>
+    public static GraphSnapshot GpuModulesWithLocations() =>
+        Services.Project.SnapshotLayout.ArrangeAll(SampleOwnerWiring.Wire(GpuModules(locations: true), GpuStandardModules));
+
+    private static GraphSnapshot GpuModules(bool locations = false)
     {
         var root = new Builder();
         root.Comment("GPU standard modules (#175) · the same modules on CPU (back row) and GPU (front row)\n" +
             "CPU: Initialize Particle → Point Attraction Force → Limit Velocity → Integrate Motion → Velocity / Color / Size / Rotation over Life.\n" +
             "GPU: the same stack as GPU module snippets in the Spawn and Update kernels (libera_gpu_modules lists them).\n" +
             "同じモジュールを CPU（奥の列）と GPU（手前の列）で。GPU 側は Spawn と Update のカーネルに GPU モジュールの文を並べています。");
-        AddModulesCpu(root);
-        var program = GpuModulesProgram();
+        AddModulesCpu(root, locations);
+        var program = GpuModulesProgram(locations);
         var state = new GpuEditorState
         {
             Program = program,
@@ -88,7 +101,7 @@ public static partial class ParticleSamples
         return root.Graph;
     }
 
-    private static void AddModulesCpu(Builder root)
+    private static void AddModulesCpu(Builder root, bool locations)
     {
         const double z = -1;
         var spawn = new Builder();
@@ -103,7 +116,17 @@ public static partial class ParticleSamples
         spawn.Wire(x, px, "a");
         var position = spawn.Add("ComposeVector3", "Row position", ("y", "float", 0d), ("z", "float", z));
         spawn.Wire(px, position, "x");
-        spawn.Wire(position, output, "position", "value");
+        var (place, port) = (position, (string?)"value");
+        foreach (var (_, module, settings) in locations ? ModulesLocations : [])
+        {
+            var location = spawn.Module(module, null, [.. settings.Select(item => (item.Name, item.Value.Length == 1 ? (object)item.Value[0] : item.Value))]);
+            var sum = spawn.Add("AddVector3", "Position + " + location.Node.Name);
+            spawn.Wire(place, sum, "a", port);
+            port = null;
+            spawn.Wire(location.Node.Id, sum, "b", location.Out("Position"));
+            place = sum;
+        }
+        spawn.Wire(place, output, "position", port);
         var centred = spawn.Add("Subtract", "Index − 7.5", ("b", "float", 7.5));
         spawn.Wire(index, centred, "a", "value");
         var vx = spawn.Add("Multiply", "× 0.1", ("b", "float", .1));

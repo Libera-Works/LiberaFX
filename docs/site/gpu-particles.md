@@ -299,6 +299,13 @@ let initializeParticle_variation = lerp(1 - 0, 1 + 0, random(@Seed, 1001u));
 
 * The modules give the same result as the CPU module, random ones included: a GPU particle draws the same random numbers as the CPU particle born in the same order with the same Seed (see [Random numbers](#random)). The three engines check this on the sample.
 * The **Location** texts add their place to Position, so put them after the line that sets it. To emit from any shape of the Attribute Graph, choose it at the [Spawn step](#choose-the-initial-spawn-shape) instead.
+* **If you replace an old Emitter Box, Emitter Sphere or Emitter Circle node:** Box Location takes the full size, the old node took half of it, so double your numbers. Torus Location lies on the ground (XZ), the old circle stood upright (XY). To stand it up, swap the second and the third value in the last line of its text. A circle with a radius of 1 that stands upright:
+
+  ```
+  let ring = random(@Seed, 0u) * 6.283185307179586;
+  @Position += float3(cos(ring), sin(ring), 0);
+  ```
+
 * The texts leave out the CPU modules' curves (**Scale Curve**, **Alpha Curve**): add an FCurve in the kernel graph.
 * **Spawn per Unit Distance** and **Camera Offset** need no GPU text: use the CPU modules in the GPU Particle's Emission graph and in its renderer's Render Graph.
 

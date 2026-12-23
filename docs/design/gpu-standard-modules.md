@@ -39,16 +39,26 @@ menu in the GPU kernel editor is UI-phase work, proposed as its own issue.
 | Spawn per Unit Distance | The CPU module itself: GPU particles are spawned by the same CPU Emission graph. |
 | Camera Offset | The CPU module itself, in the renderer's Render Graph. |
 
+## Copies, until a Graph Group can stand in a kernel
+
+Every text in `GpuModuleLibrary.cs` is a second copy, written by hand, of a CPU module: Initialize Particle; Sphere, Box and Torus
+Location; Add Velocity; Add Velocity from Point; Inherit Velocity; Size, Color, Alpha, Velocity and Rotation over Life; Rotation Rate;
+Size by Speed; Color by Speed; Limit Velocity; Point Attraction Force; Kill in Sphere; Kill in Box. With #360 a Graph Group can stand in a
+kernel; the CPU module and its text then become one, and these texts go. The groups must then also give what a text leaves out or does
+differently today: Mass, the curves, the Normal output of the Location modules, and writing to an attribute instead of to an output.
+Cone Location, Mesh Shell and the older force modules have no text.
+
 ## Parity check
 
 The `GpuStandardModules` sample runs one module stack on a CPU row (CPU modules) and a GPU row (snippets), 2 m apart in
 Z: Initialize Particle (random Life 2–3 s, Size Random 0.3, rotation ±45°; #213), Point Attraction Force, Limit Velocity, the
 position step, Velocity over Life, Color over Life (fades), Size over Life and Rotation over Life.
 
-- .NET `Converter/Gpu.Tests`: the places of the Location snippets equal the CPU modules' formula for 256 seeds. No engine test runs them.
+- .NET `Converter/Gpu.Tests`: the places of the Location snippets equal the CPU modules' formula for 256 seeds.
 - .NET `--gpu-modules`: every snippet compiles alone, with changed settings and twice in one kernel; the settings are
   named as on the CPU; every #170 module has a snippet or is shared; the sample compiles and the CPU row runs.
-- Engines (`--gpu-modules-fixtures`): after 60 frames, each GPU particle (moved back by the row offset) matches the
+- Engines (`--gpu-modules-fixtures`): the effect they play is the sample with Sphere, Box and Torus Location added at Spawn (their places
+  add up on the row's Position; `GpuModulesWithLocations`). The sample itself keeps its plain rows. After 60 frames, each GPU particle (moved back by the row offset) matches the
   nearest CPU particle. Measured: Unreal and Unity 4.8e-7 m, color 1.2e-7; Godot 2e-7. Tolerances: 2e-3 m, 2e-3 color,
   1e-3 size.
   - Unreal `Libera.Runtime.GpuModules`

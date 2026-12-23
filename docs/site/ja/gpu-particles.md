@@ -275,6 +275,13 @@ let initializeParticle_variation = lerp(1 - 0, 1 + 0, random(@Seed, 1001u));
 
 * モジュールは、乱数を使うものも含めて、CPU のモジュールと同じ結果になります。同じ Seed で同じ順番に生まれた CPU のパーティクルと、同じ乱数を引くからです（[乱数](#random)を参照）。3 つのエンジンで、サンプルを使って確かめています。
 * **Location** の文は、Position に場所を足します。Position を決める行の後に置いてください。Attribute Graph の形から出すときは、代わりに Spawn ステップで形を選びます。
+* **以前の Emitter Box・Emitter Sphere・Emitter Circle ノードを置き換えるとき：** Box Location には全体の大きさを入れます。以前のノードは半分の大きさだったので、数値を 2 倍にしてください。Torus Location は地面に寝た向き（XZ）です。以前の円は立っていました（XY）。立てるには、文の最後の行で 2 番目と 3 番目の値を入れ替えます。立っている半径 1 の円は、次のように書けます。
+
+  ```
+  let ring = random(@Seed, 0u) * 6.283185307179586;
+  @Position += float3(cos(ring), sin(ring), 0);
+  ```
+
 * CPU のモジュールのカーブ（**Scale Curve**、**Alpha Curve**）は文に入っていません。カーネルのグラフで FCurve を足してください。
 * **Spawn per Unit Distance** と **Camera Offset** に GPU の文はありません。GPU Particle の Emission グラフと、レンダラーの Render Graph で CPU のモジュールをそのまま使います。
 

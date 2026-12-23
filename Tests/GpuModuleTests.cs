@@ -86,7 +86,8 @@ internal static class GpuModuleTests
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
         T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
-        var key = graph.Nodes.Single(node => node.Name == ParticleSamples.GpuModulesCpuName).Id.ToByteArray(true);
+        static byte[] Key(GraphSnapshot graph) => graph.Nodes.Single(node => node.Name == ParticleSamples.GpuModulesCpuName).Id.ToByteArray(true);
+        var key = Key(graph);
         // Plays the package for 1 s with the game's seed (null = not set) and returns the instance seed in use and the
         // CPU row's (id, Life) and positions.
         (uint Seed, List<(ulong Id, double Life)> Lives, List<Vector3> Positions) Play(SpawnableGroupPackage played, uint? seed)
@@ -151,6 +152,15 @@ internal static class GpuModuleTests
             Require(SpawnableGroupPackageBinary.Deserialize(SpawnableGroupPackageBinary.Serialize(package with { FixedSeed = 9 })).FixedSeed == 9 &&
                 SpawnableGroupPackageBinary.Deserialize(SpawnableGroupPackageBinary.Serialize(package)).FixedSeed is null,
                 "The Fixed Seed round-trips through the package.");
+            // The engine tests' effect has the Location modules too: each particle stands far enough from its place in the sample
+            // and from the others that a wrong text fails their comparison.
+            var located = ParticleSamples.GpuModulesWithLocations();
+            key = Key(located);
+            var placed = Play(SpawnableGroupPackage.Compile(located), null).Positions;
+            var apart = placed.SelectMany((one, i) => placed.Skip(i + 1).Select(other => Vector3.Distance(one, other))).Min();
+            var moved = placed.Min(one => positions.Min(other => Vector3.Distance(one, other)));
+            Require(apart > .02f && moved > .01f, $"The Location modules place the row (apart {apart}, moved {moved}).");
+            Console.WriteLine($"  Engine tests' effect with the Location modules: particles at least {apart:F3} m apart, {moved:F3} m from the sample's");
             Console.WriteLine($"  GpuStandardModules: CPU row at 1 s, first {positions[0].X:F3}, {positions[0].Y:F3}; instance seeds 0, 5, Fixed 9 checked");
         }
         finally { Marshal.FreeHGlobal(memory); }
@@ -160,7 +170,7 @@ internal static class GpuModuleTests
     internal static void WriteFixtures(string directory)
     {
         Directory.CreateDirectory(directory);
-        var graph = ParticleSamples.Create(ParticleSamples.GpuStandardModules);
+        var graph = ParticleSamples.GpuModulesWithLocations();
         File.WriteAllBytes(Path.Combine(directory, "gpu-modules.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
         File.WriteAllLines(Path.Combine(directory, "gpu-modules.txt"),
             [$"cpu {graph.Nodes.Single(node => node.Name == ParticleSamples.GpuModulesCpuName).Id:D}",

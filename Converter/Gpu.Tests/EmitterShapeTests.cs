@@ -195,9 +195,11 @@ internal static partial class Program
     // The Location modules as kernel text: the formula of the CPU modules, written out here with their Sample Indices.
     private static void VerifyLocationModules(GpuProgram starter, double[] center)
     {
-        void Same(string module, Dictionary<string, double[]> settings, Func<Func<uint, uint, double>, double[]> expected)
+        void Same(string module, Dictionary<string, double[]> settings, Func<Func<uint, uint, double>, double[]> expected) =>
+            SameText(module, GpuModuleLibrary.Text(module, settings), expected);
+        void SameText(string module, string text, Func<Func<uint, uint, double>, double[]> expected)
         {
-            var spawn = GpuDsl.Compile("@Position = emitterPosition;\n" + GpuModuleLibrary.Text(module, settings), "spawn", KernelStage.Spawn);
+            var spawn = GpuDsl.Compile("@Position = emitterPosition;\n" + text, "spawn", KernelStage.Spawn);
             var program = GpuCompiler.Compile(starter with
             {
                 Kernels = starter.Kernels.Select(kernel => kernel.Stage == KernelStage.Spawn ? spawn with { Id = kernel.Id } : kernel).ToList()
@@ -226,6 +228,9 @@ internal static partial class Program
                 return [Math.Cos(angle) * side * radius, Math.Sin(angle) * side * radius, z * radius];
             });
         Same("boxLocation", new() { ["size"] = [4, 1, 6] }, random => [(random(0, 0) - .5) * 4, random(1, 0) - .5, (random(2, 0) - .5) * 6]);
+        // The upright circle of the guide (docs/site/gpu-particles.md).
+        SameText("The guide's circle", "let ring = random(@Seed, 0u) * 6.283185307179586;\n@Position += float3(cos(ring), sin(ring), 0);\n",
+            random => [Math.Cos(random(0, 0) * Math.Tau), Math.Sin(random(0, 0) * Math.Tau), 0]);
         foreach (var tube in new[] { .5, 0d }) // a ring, a circle
             Same("torusLocation", new() { ["majorRadius"] = [2], ["minorRadius"] = [tube] }, random =>
             {
