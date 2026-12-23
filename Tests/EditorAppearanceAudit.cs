@@ -170,17 +170,18 @@ internal static class EditorAppearanceAudit
             var curveCanvas = curve.FindControl<FCurveCanvas>("CurveCanvas")!;
             var timeUnit = curve.FindControl<ToggleButton>("CurveTimeUnitToggle")!;
             var toggle = new ToggleButtonAutomationPeer(timeUnit).GetProvider<IToggleProvider>()!;
+            var startsInSeconds = playback.ShowSeconds;
             toggle.Toggle();
             Dispatcher.UIThread.RunJobs();
-            if (!playback.ShowSeconds)
+            if (playback.ShowSeconds == startsInSeconds)
             {
                 throw new InvalidOperationException("The F-Curve time-unit control did not update shared playback.");
             }
             toggle.Toggle();
             Dispatcher.UIThread.RunJobs();
-            if (playback.ShowSeconds)
+            if (playback.ShowSeconds != startsInSeconds)
             {
-                throw new InvalidOperationException("The F-Curve time-unit control did not return to frames.");
+                throw new InvalidOperationException("The F-Curve time-unit control did not return to the first unit.");
             }
 
             foreach (var (scheme, language, width, dpi) in new[] { ("LiberaDark", "en", 900, 96),
