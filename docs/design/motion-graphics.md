@@ -1,6 +1,6 @@
 # Motion graphics: letters, logos and UI that move by the clock (#138)
 
-Status, 2026-12-23: One by One with the sample `CpuOneByOne`, Preview Value, and the manual section on `Progress` with its test are written. The sample `CpuTextReveal` waits for the Text card of #116. The decisions are in §7. Statements marked **[code]** were read in this
+Status, 2026-12-23: One by One with the sample `CpuOneByOne`, Preview Value, and the manual section on `Progress` with its test are written. The sample `CpuTextReveal` is not built; the Text card of #116, which it needs, is there. The decisions are in §7. Statements marked **[code]** were read in this
 repository at `4babe265c` or, for the Text card, on the branch of #116.
 
 ## In short

@@ -52,7 +52,7 @@ has the input **Animation**. It takes a value from 0 (the first frame) to 1 (the
 Some ideas:
 
 * The box breaks over the life of its particle: **Normalized Age** of Render Particle.
-* A flower opens as the player comes near: a [Game Input](game-io.md) from 0 to 1.
+* A flower opens as the player comes near: an [Input Property](game-io.md) from 0 to 1.
 * A slow start: the age through a curve.
 
 With a loop, 1 is the first frame again.

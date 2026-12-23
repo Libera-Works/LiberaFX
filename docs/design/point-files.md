@@ -1,6 +1,6 @@
 # Points from files (#115)
 
-Status: stages 1 to 4 are built, 2026-12-24. Baked animation (#351) uses the same reader of glTF. Stages are in section 9; section 10 has the decisions.
+Status: all five stages are built, 2026-12-24. Baked animation (#351) uses the same reader of glTF. Stages are in section 9; section 10 has the decisions.
 Builds on [Point Sets](point-sets-attributes.md), [baked data](bake.md), [units](units.md) and [shapes](shape-attribute.md).
 
 ## In short

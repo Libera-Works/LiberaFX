@@ -103,7 +103,7 @@ Play the preview: the particles leave the sphere's surface. Set **Pick** to **Ve
 * **Size:** changes the shape for everything that reads it. With more than one reader the node says how many there are, and **Make a copy** gives this emitter a shape of its own.
 * **Pick:** **Inside**, **Surface** (evenly by area), **Edge** (of a Circle, or along a line) or **Points**.
 * **Offset** moves the place in the shape's own space. **Follow emitter** moves and turns the place with the effect.
-* **Location** is for **Read Point Attributes** (UV0, Color and your own attributes). A place inside a shape, or on the edge of a circle, has none.
+* **Location** is for **Read Point Attributes** (UV0, Color) and **Read Point Attribute** (your own attributes). A place inside a shape, or on the edge of a circle, has none.
 * **Normal** points outwards. For **Inside** it is the direction from the middle, for every solid. For the normal of the skin use **Surface**.
 * **Inside** fills every solid evenly by volume, also after a Twist, Taper or small Bend. It needs a middle that sees the whole skin: a torus, or a shape that is bent far, cannot be filled. A shape that changes while it plays, and one with a **Point Set Weight**, cannot be filled either.
 * A circle with two different sizes is a stretched circle: **Edge** gives more places where it is narrow.
@@ -540,7 +540,7 @@ hand_l, hand_r; foot_l, foot_r    two groups: a line joins the hands, another li
 * **A slot name that the effect does not have** gives one warning, with the slots it has.
 * The points are in the space of the effect, like an Engine Spline. To place particles in the world, use **Transform Point** with **Emitter Input**.
 * **To stay on a bone**, keep the **Location** of Point Set Sample and read the point again in Update. Emitting from it only at the start leaves the particle behind.
-* Besides the position, each point has two attributes, which Read Point Attributes reads: **Alive** (1, or 0 while the bone is missing) and **Group** (from 0). There is no turn and no speed yet.
+* Besides the position, each point has two attributes, which **Read Point Attribute** reads by name, with the type Float: **Alive** (1, or 0 while the bone is missing) and **Group** (from 0). There is no turn and no speed yet.
 * A card with **From = This effect's slot** can be filled with bones too, by the placed effect only. Its points have no Alive and no Group.
 
 How each engine finds the skeleton and the names: [SDK and runtime reference](engine-integration.md#bone-slots).
