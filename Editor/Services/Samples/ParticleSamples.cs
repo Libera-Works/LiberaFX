@@ -149,6 +149,7 @@ public static partial class ParticleSamples
                 {
                     "FluidFire" => FireColumn(fluid),
                     "FluidSmoke" => SmokeColumn(fluid),
+                    "FluidShallowWater" => CirclingWater(fluid),
                     _ => fluid
                 };
                 // The bundled fluids look the same at every exposure (docs/design/fluid-3d.md §5.3).
