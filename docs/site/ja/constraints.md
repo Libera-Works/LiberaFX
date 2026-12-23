@@ -24,7 +24,7 @@ Constraint が行うのは位置の補正だけです。どの点をつなぐか
 
 `Assets/Samples/CpuConstraintRope.lfxproj`、`CpuConstraintCloth.lfxproj`、`CpuConstraintClothOnBall.lfxproj`、`DirectRubberBand.lfxproj` を開いてください（AI チャットや MCP クライアントに依頼して追加することもできます）。
 
-- **CpuConstraintRope**：横一列に生まれる 24 個の粒。パーティクルの Topology Graph が **Chain** で ◆ Rope links につなぎます。先頭が固定され、残りがロープのように振り下ろされます。
+- **CpuConstraintRope**：横一列に生まれる 24 個の粒。パーティクルの Topology Graph が **Chain** で ◆ Rope links につなぎます。先頭が固定され、残りがロープのように振り下ろされます。Ribbon レンダラーが ◆ Rope links をより糸の模様で描き、スプライトが見えるのは最後の粒、先端の玉だけです。
 - **CpuConstraintCloth**：一番上の行を固定した 14 × 10 の布。◆ Cloth links が各粒を右と下の粒に（2 つの Custom Topology の Merge）、◆ Cloth bend が 2 つ先の粒につなぎ、突風にはためきます。
 - **CpuConstraintClothOnBall**：固定していない 28 × 28 の布が、球と床の上に落ちます。Constraint Solver の上に置いた 2 枚の **[Constraint Shape](#constraint-shapes)** がどの点も両方の形の外に保つので、布は球にかぶさってひだを作ります。
 - **DirectRubberBand**：パーティクルを使いません。Disk の縁を Point Set にし、**Constrain Points** で点の位置を Constraint に持たせ、Point Order で閉じた輪 ◆ Band にして Direct Ribbon で描きます。輪は 2 点で吊ったゴムひものように垂れ下がります。

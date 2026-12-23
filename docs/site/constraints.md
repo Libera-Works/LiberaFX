@@ -24,7 +24,7 @@ The Constraint only corrects positions. It does not decide which points are link
 
 Open `Assets/Samples/CpuConstraintRope.lfxproj`, `CpuConstraintCloth.lfxproj`, `CpuConstraintClothOnBall.lfxproj` or `DirectRubberBand.lfxproj` (or ask AI Chat or an MCP client to add them):
 
-- **CpuConstraintRope**: 24 particles born in a horizontal line. The particle's Topology Graph joins them with **Chain** into ◆ Rope links; the first particle is pinned and the rest swing down like a rope.
+- **CpuConstraintRope**: 24 particles born in a horizontal line. The particle's Topology Graph joins them with **Chain** into ◆ Rope links; the first particle is pinned and the rest swing down like a rope. A Ribbon renderer draws ◆ Rope links with strands, and only the last particle shows a sprite: the ball at the end.
 - **CpuConstraintCloth**: a 14 × 10 sheet hung from its pinned top row. ◆ Cloth links joins each particle to its right and lower neighbours (two Custom Topologies merged), ◆ Cloth bend to the ones two away; a gusting wind blows it.
 - **CpuConstraintClothOnBall**: a loose 28 × 28 sheet falls on a ball and a floor. Two **[Constraint Shape](#constraint-shapes)** cards above the Constraint Solver hold every point outside both, so the cloth lies on the ball and folds.
 - **DirectRubberBand**: no particles at all. A Disk's rim is a Point Set, **Constrain Points** makes the Constraint own its points, Point Order joins them into the closed ring ◆ Band, and a Direct Ribbon draws it. The ring hangs from two pinned points like a rubber band.

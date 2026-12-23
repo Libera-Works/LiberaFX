@@ -27,10 +27,14 @@ public static partial class ParticleSamples
         particle.Wire(inputMat, draw, "material", "value");
         var system = root.AddChild("CpuParticle", rope ? "Rope" : "Cloth", particle.Graph,
             ("capacity", "int", count), ("burst", "int", count), ("rate", "float", 0d));
-        var texture = root.Add("ProceduralTexture", "Glow texture");
-        var material = root.Add("ProceduralMaterial", "Glow material", ("blend", "string", "additive"));
-        root.Wire(texture, material, "texture0", "value");
-        root.Wire(material, system, CpuParticleSchema.PortId(inputMat), "value");
+        if (rope) root.Wire(FireMaterial(root, "Ball material", RopeBallMaterial()), system, CpuParticleSchema.PortId(inputMat), "value");
+        else
+        {
+            var texture = root.Add("ProceduralTexture", "Glow texture");
+            var material = root.Add("ProceduralMaterial", "Glow material", ("blend", "string", "additive"));
+            root.Wire(texture, material, "texture0", "value");
+            root.Wire(material, system, CpuParticleSchema.PortId(inputMat), "value");
+        }
         root.Comment(rope
             ? "CpuConstraintRope · Topology (Chain) → Constraint Solver → CPU particles\n" +
               "24 particles are born in a horizontal line. Spawn gives the first one InvMass 0 (pinned) and the others 1; Update scales gravity by InvMass, so the pin stays put. The particle's Topology Graph joins the particles in birth order (Chain) as ◆ Rope links, which its Ribbon renderer draws. The Constraint Solver at the end of the Update chain takes ◆ Rope links as its Stretch links and keeps the distances the particles were born with, so the line swings down like a rope. Raise Compliance to make it stretchy, or set Break Stretch to 1.5 to let it snap. Preview: 60 FPS, frames 0–600.\n" +
@@ -38,8 +42,29 @@ public static partial class ParticleSamples
             : "CpuConstraintCloth · Topology (Custom) → Constraint Solver → CPU particles\n" +
               "140 particles are born as a 14 × 10 sheet hanging in the XY plane. Spawn pins the top row (InvMass = min(row, 1)). Update adds gravity and a gusting wind along Z, both scaled by InvMass. The particle's Topology Graph builds the links with Custom Topologies: ◆ Cloth links merges 'the next particle in the row' with 'the particle below', and ◆ Cloth bend does the same two particles away. The Constraint Solver (2 substeps × 16 iterations) takes them as Stretch and Bend links, so the sheet billows like a flag. Preview: 60 FPS, frames 0–600.\n" +
               "14 × 10 の 140 粒が XY 平面に垂れた布として生まれます。Spawn で一番上の行を固定します（InvMass = min(行, 1)）。Update は重力と Z 方向の突風を加え、どちらにも InvMass を掛けます。パーティクルの Topology Graph が Custom Topology でつながりを作ります。◆ Cloth links は「行の次の粒」と「下の粒」を Merge し、◆ Cloth bend は 2 つ先どうしを同じようにつなぎます。Constraint Solver（2 サブステップ × 16 反復）はそれを Stretch と Bend のつながりに使うので、布は旗のようにはためきます。");
-        var graph = root.Graph;
-        return WithConstraintTopologies(graph, system, rope);
+        if (!rope) return WithConstraintTopologies(root.Graph, system, rope);
+        var strands = FireMaterial(root, "Rope material", RopeMaterial());
+        return WithTrailMaterial(WithConstraintTopologies(root.Graph, system, rope), system, strands);
+    }
+
+    // Slanted strands that turn dark toward both edges, so the flat ribbon looks round.
+    private static ProceduralRecipe RopeMaterial()
+    {
+        var steps = new PictureSteps(12);
+        var strands = steps.Add(7, "Strands", [0], [22, .9f, 0]);
+        var round = steps.Curve("Round", steps.Add(4, "Across", [0], [0, 1, 0]), (0, .25), (.2, .75), (.42, 1), (.75, .7), (1, .2));
+        var shade = steps.Add(18, "Shaded strands", [steps.Curve("Grooves", strands, (0, .45), (.5, .8), (1, 1)), round]);
+        return steps.Material(steps.Ramp("Colour of the rope", shade, [(0, .02f, .008f, .003f, 1), (.5f, .3f, .15f, .05f, 1), (1, .85f, .55f, .26f, 1)], "smooth"), "opaque");
+    }
+
+    // A round weight, lit from above left.
+    private static ProceduralRecipe RopeBallMaterial()
+    {
+        var steps = new PictureSteps(13);
+        var light = steps.Ramp("Lit from above left", steps.Add(5, "Away from the light", [0], [.36f, .34f, 1.35f]),
+            [(0, 1, .75f, .6f, 1), (.12f, 1, .22f, .1f, 1), (.55f, .4f, .04f, .02f, 1), (1, .03f, .004f, .003f, 1)], "smooth");
+        var disc = steps.Curve("Round edge", steps.Add(5, "Away from the middle", [0], [.5f, .5f, 2]), (0, 1), (.94, 1), (.98, 0), (1, 0));
+        return steps.Material(steps.Add(29, "Ball", [light, steps.Add(18, "Only where the particle has alpha", [disc, steps.Add(28, "Alpha of the particle", [steps.Add(37, "Particle colour", [])], [3])])]), "masked") with { Cutoff = .5f };
     }
 
     // Spawn: the spawn index (ID - 1) places the particle in a line or a sheet, moved by the emitter, and pins
@@ -93,10 +118,29 @@ public static partial class ParticleSamples
         spawn.Wire(pin, output, "invMass", "value");
         var life = spawn.Add("Float", "Particle lifetime", ("value", "float", 600d));
         spawn.Wire(life, output, "life");
-        var size = spawn.Add("FloatX2", "Glow diameter", ("value", "vector2", new[] { .07, .07 }));
-        spawn.Wire(size, output, "size");
-        var color = spawn.Add("Color", "Tint", ("value", "color", rope ? new[] { 1, .7, .3, 1 } : new[] { .35, .75, 1, 1 }));
-        spawn.Wire(color, output, "color");
+        Guid? shown = null;
+        if (rope)
+        {
+            // Only the last particle shows a sprite, the weight.
+            var last = spawn.Add("Smoothstep", "1 for the last particle", ("b", "float", RopeParticles - 1.8), ("c", "float", RopeParticles - 1.2));
+            spawn.Wire(index, last, "a");
+            var weight = spawn.Add("Lerp", "Width of the rope, size of the ball", ("a", "float", .085), ("b", "float", .3));
+            spawn.Wire(last, weight, "c", "value");
+            var both = spawn.Add("ScalarToVector2", "Width and height");
+            spawn.Wire(weight, both, "a", "value");
+            spawn.Wire(both, output, "size");
+            shown = last;
+        }
+        else spawn.Wire(spawn.Add("FloatX2", "Glow diameter", ("value", "vector2", new[] { .07, .07 })), output, "size");
+        if (shown is { } ball)
+        {
+            var white = spawn.Add("ComposeVector4", "White, alpha 1 for the ball", ("r", "float", 1d), ("g", "float", 1d), ("b", "float", 1d));
+            spawn.Wire(ball, white, "a", "value");
+            var alone = spawn.Add("Vector4ToColor", "Colour");
+            spawn.Wire(white, alone, "a", "value");
+            spawn.Wire(alone, output, "color");
+        }
+        else spawn.Wire(spawn.Add("Color", "Tint", ("value", "color", new[] { .35, .75, 1, 1 })), output, "color");
         return spawn.Graph;
     }
 
@@ -185,7 +229,7 @@ public static partial class ParticleSamples
         {
             var flow = new Builder();
             flow.Add(RibbonRendererSchema.CpuKindName, "CPU Ribbon Renderer", (TopologyLayer.DrawParameter, "string", RopeLinks),
-                ("width", "float", .025d));
+                ("width", "float", 1d));
             nodes.Add(flow.Graph.Nodes.Single() with { X = 720, Y = 600 });
         }
         var updated = withTopology with { ChildGraph = Builder.WithRendererInputs(child with { Nodes = nodes }) };
