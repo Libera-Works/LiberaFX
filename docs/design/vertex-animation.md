@@ -79,7 +79,7 @@ imported model enters the graphs through Attributes (#380, #192) stands. Reading
 
 | Order | File | Gives | Why |
 | --- | --- | --- | --- |
-| First | one animated `.glb`: moving parts (nodes) and morph targets | Pieces and Vertices | an open format; mesh, movement, rate and pivots are in one file, so there is no layout to get wrong. The frames are taken at a fixed rate |
+| First | one animated `.glb`: moving parts (nodes), bones (skins) and morph targets | Pieces and Vertices | an open format; mesh, movement, rate and pivots are in one file, so there is no layout to get wrong. The frames are taken at a fixed rate |
 | Then | a mesh (`.glb`) and its textures (`.exr`), with the layout in a small form | both | textures that a team has already |
 
 The layout of finished textures differs between tools: rows or columns, first frame above or below, offsets or places, axes, units,
@@ -90,13 +90,16 @@ such question.
 into an animated model in effect axes, `VertexAnimationSampler` takes the frames, and Core packs them.
 
 - **Pieces or Vertices is chosen by itself.** When every part only moves, turns and changes its size as a whole, each part is a piece. When a
-  part stretches, slants, is pressed flat or turns inside out, or when a morph weight moves, every vertex is stored.
+  part stretches, slants, is pressed flat or turns inside out, or when it has bones or a morph weight moves, every vertex is stored.
 - **A piece rests where it is largest**, so its size goes from 0 to 1, also when it appears only later. A part that is never seen is left out.
 - **30 frames a second** at first. The rate moves a little when the length is no whole number of frames, so the last frame is the end.
 - **Loop**: a clip that ends as it began loops, and that frame is stored once.
 - Without normals in the file, every triangle is flat. Vertex colours and the first UV are taken; materials and pictures are not.
-- **Bones (skins) are refused with a message** until stage 4b (user, 2026-12-23). They fit into *Vertices* without a change of the file. The joint
-  matrices come from the one glTF reader (#115), so there is no second skinning code.
+- **Bones (skins)** (stage 4b; user, 2026-12-23) become *Vertices*, without a change of the file. The one glTF reader (#115) gives the matrices of the
+  joints for the poses of each frame and their mean for each vertex, so there is no second skinning code. Shapes come before the bones, and the
+  place of the mesh's own node counts for nothing, as glTF says. Without normals a triangle is flat at rest, and its normal turns with the bones.
+  Checked by hand-worked places, and with two files of one engine's own writer (`Tools/write-animated-glb.gd`): a strip of hinged plates, and the
+  same strip with a bone at every hinge, must stand alike in every frame. A file of a modelling program has not been tried: there is none here.
 
 ### 3.3 Later kinds
 

@@ -18,21 +18,22 @@ public static class GltfAnimatedModel
     {
         var numbers = 0L;
         var shown = file.SceneNodes.ToHashSet();
-        foreach (var node in file.SceneNodes.Select(index => file.Nodes[index]))
-            if (node is { Skin: not null, Mesh: not null })
-                throw new InvalidDataException($"'{Name(node.Name, "node", node.Index)}' is moved by bones (a skin), which is not read yet. Bake its movement into shapes (morph targets) or into parts that move.");
-
         VertexAnimationSampler.CheckVertices(file.SceneNodes.Select(index => file.Nodes[index].Mesh).OfType<int>()
             .Sum(mesh => file.Meshes[mesh].Primitives.Sum(primitive => (long)file.VertexCount(primitive))));
 
         // Meshes that the scene does not show are not read. A mesh keeps its number.
         var used = file.SceneNodes.Select(index => file.Nodes[index].Mesh).OfType<int>().ToHashSet();
-        var meshes = file.Meshes.Select((mesh, index) => used.Contains(index) ? ReadMesh(mesh) : new AnimatedMesh([], [], [], [], [])).ToArray();
+        // For each mesh that has them, what the bones do to its vertices: the weights of the file and the vertex they are meant for.
+        var bones = new Dictionary<int, List<(GltfSkinWeights? Weights, int Vertex)>>();
+        var skinned = file.SceneNodes.Where(index => file.Nodes[index].Skin is not null).Select(index => file.Nodes[index].Mesh).OfType<int>().ToHashSet();
+        var meshes = file.Meshes.Select((mesh, index) => used.Contains(index) ? ReadMesh(mesh, index) : new AnimatedMesh([], [], [], [], [])).ToArray();
         var nodes = file.Nodes.Select(node => new AnimatedNode(node.Parent, Place(node.Pose.Translation), Turn(node.Pose.Rotation), Three(node.Pose.Scale),
             shown.Contains(node.Index) ? node.Mesh ?? -1 : -1)
         {
             Weights = node.Mesh is null ? null : node.Weights,
-            Fixed = node.Matrix is { } matrix ? Mirrored(matrix) : null
+            Fixed = node.Matrix is { } matrix ? Mirrored(matrix) : null,
+            Bones = node.Skin is { } skin && node.Mesh is { } mesh && shown.Contains(node.Index) && bones[mesh].Exists(vertex => vertex.Weights is not null)
+                ? moment => Bones(node.Index, skin, bones[mesh], moment) : null
         }).ToArray();
         var clips = GltfJson.Items(file.Root, "animations", "the file").Select((item, index) =>
             new AnimatedClip(Name(GltfJson.Text(item.Value, "name", item.Where) ?? "", "animation", index), Tracks(item.Value, item.Where))).ToArray();
@@ -53,8 +54,19 @@ public static class GltfAnimatedModel
             return Enumerable.Range(0, values.Length / 3).Select(at => new Vector3(-values[at * 3], values[at * 3 + 1], values[at * 3 + 2])).ToArray();
         }
 
-        AnimatedMesh ReadMesh(GltfMesh mesh)
+        // The joints stand where the nodes are at that moment; the file's own reader joins them with the skin (GltfFile.JointMatrices).
+        Matrix4x4[] Bones(int node, int skin, List<(GltfSkinWeights? Weights, int Vertex)> vertices, AnimatedMoment moment)
         {
+            var poses = file.Nodes.Where(one => one.Matrix is null).ToDictionary(one => one.Index, one => Pose(moment.Own[one.Index]));
+            var joints = file.JointMatrices(skin, poses);
+            var alone = file.World(node, poses);
+            return [.. vertices.Select(vertex => Mirrored(vertex.Weights?.Matrix(vertex.Vertex, joints, alone) ?? alone))];
+        }
+
+        AnimatedMesh ReadMesh(GltfMesh mesh, int index)
+        {
+            var joined = new List<(GltfSkinWeights?, int)>();
+            if (skinned.Contains(index)) bones.Add(index, joined);
             List<Vector3> positions = [], normals = [];
             List<Vector2> uvs = [];
             List<Vector4> colors = [];
@@ -86,6 +98,12 @@ public static class GltfAnimatedModel
                         upright[at] = upright[at + 1] = upright[at + 2] = length > 0 ? side / length : Vector3.UnitY;
                     }
                     triangles = Enumerable.Range(0, source.Length).ToArray();
+                }
+                if (skinned.Contains(index))
+                {
+                    Count(primitive.Attributes.Keys.Count(name => name.StartsWith("WEIGHTS_", StringComparison.Ordinal)) * 8L * count);
+                    var weights = file.SkinWeights(primitive);
+                    joined.AddRange(source.Select(vertex => (weights, vertex)));
                 }
                 var start = positions.Count;
                 positions.AddRange(source.Select(vertex => own[vertex]));
@@ -162,6 +180,9 @@ public static class GltfAnimatedModel
         var turn = new Quaternion((float)value[0], -(float)value[1], -(float)value[2], (float)value[3]);
         return turn.LengthSquared() > 0 ? Quaternion.Normalize(turn) : Quaternion.Identity;
     }
+
+    private static GltfPose Pose((Vector3 Place, Quaternion Rotation, Vector3 Scale) own) => new([-own.Place.X, own.Place.Y, own.Place.Z],
+        [own.Rotation.X, -own.Rotation.Y, -own.Rotation.Z, own.Rotation.W], [own.Scale.X, own.Scale.Y, own.Scale.Z]);
 
     // The columns of the file are the rows here; the X of both sides changes its sign.
     private static Matrix4x4 Mirrored(double[] m)

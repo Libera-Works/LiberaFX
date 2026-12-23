@@ -163,26 +163,11 @@ public static class GltfPoints
         var world = file.World(part.Node.Index);
         if (part.Node.Skin is not { } skin) return _ => world;
         if (!skins.TryGetValue(skin, out var joints)) skins.Add(skin, joints = file.JointMatrices(skin));
-        var sets = new List<(int[] Joints, float[] Weights)>();
-        for (var set = 0; part.Primitive.Attributes.TryGetValue("JOINTS_" + set, out var names) && part.Primitive.Attributes.TryGetValue("WEIGHTS_" + set, out var weights); set++)
-            sets.Add((file.Indices(names, 4), file.Floats(weights, 4)));
-        if (sets.Count == 0) return _ => world;
-        foreach (var joint in sets.SelectMany(set => set.Joints))
-            if (joint >= joints.Length) throw GltfJson.Fault(part.Primitive.Where, $"a vertex names joint {joint}, and the skin has {joints.Length}.");
+        if (file.SkinWeights(part.Primitive) is not { } weights) return _ => world;
         var (known, matrix) = (-1, world);
         return vertex =>
         {
-            if (vertex == known) return matrix;
-            var (sum, total) = (new double[16], 0d);
-            foreach (var (names, weights) in sets)
-                for (var lane = vertex * 4; lane < vertex * 4 + 4; lane++)
-                {
-                    if (!(weights[lane] > 0)) continue;
-                    total += weights[lane];
-                    for (var i = 0; i < 16; i++) sum[i] += joints[names[lane]][i] * weights[lane];
-                }
-            for (var i = 0; i < 16; i++) sum[i] = total > 0 ? sum[i] / total : world[i];
-            (known, matrix) = (vertex, sum);
+            if (vertex != known) (known, matrix) = (vertex, weights.Matrix(vertex, joints, world));
             return matrix;
         };
     }

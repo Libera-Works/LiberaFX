@@ -23,8 +23,9 @@ internal static partial class VertexAnimationTests
         Refused();
         Gltf();
         GltfRefused();
+        Bones();
         Fixtures(repository);
-        Console.WriteLine("Vertex animation: tracks, shapes, pieces, loops, limits, glTF and the shared files passed.");
+        Console.WriteLine("Vertex animation: tracks, shapes, pieces, loops, limits, glTF, bones and the shared files passed.");
     }
 
     // ---- models made here ----
@@ -321,10 +322,6 @@ internal static partial class VertexAnimationTests
             }
             throw new InvalidOperationException($"not refused: {message}");
         }
-        var skin = Plate();
-        skin.Nodes[1]!["skin"] = 0;
-        skin.Root["skins"] = new JsonArray(new JsonObject { ["joints"] = new JsonArray(0) });
-        Fails("'Plate' is moved by bones", skin);
         Fails("'WAVY' is not known", Plate(steps: "WAVY"));
         Fails("needs 18", Plate(steps: "CUBICSPLINE"));
         Fails("needs 6", Plate(values: [0, 0, 0]));

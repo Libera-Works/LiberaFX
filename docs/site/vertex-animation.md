@@ -26,9 +26,10 @@ every device with compute shaders, and Godot in all three renderers. The table i
 4. For the colours, wire a [Procedural Material](procedural-resources.md) to **Material**. It gets the UV, the normals and the
    vertex colours of the file. Without one, the model is drawn in its plain colour.
 
-What is read: every mesh of the file, nodes that move, turn and change their size, and shape keys (morph targets). **Bones are not
-read yet**; a file that needs them is refused with a message. The textures and materials of the file are not read either. A `.glb`
-says its axes and its unit, so there is nothing to set.
+What is read: every mesh of the file, nodes that move, turn and change their size, bones (a skin), and shape keys (morph
+targets). Bones are only used to make the frames: the texture then holds the place of every vertex, so the game needs no
+skeleton. The textures and materials of the file are not read either. A `.glb` says its axes and its unit, so there is nothing
+to set.
 
 ## Settings
 

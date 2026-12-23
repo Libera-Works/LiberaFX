@@ -52,7 +52,7 @@ public static class VertexAnimationSampler
 
         var pieces = parts.Length <= MaximumPieces && !parts.Any(scene.Bends);
         if (pieces) CheckRows(parts.Length * 2L, frames + 1, $"{Number(parts.Length)} moving parts");
-        var moments = new (Matrix4x4[] Places, float[][] Weights)[frames];
+        var moments = new AnimatedMoment[frames];
         for (var frame = 0; frame < frames; frame++) moments[frame] = model.At(clip, start + seconds * frame / steps);
         cancellation.ThrowIfCancellationRequested();
         if (pieces && Pieces(model, parts, moments) is { } rigid)
@@ -75,7 +75,7 @@ public static class VertexAnimationSampler
         }
         if (!Moves(positions, (int)vertices * 3)) throw Still(clip);
         var largest = new Matrix4x4[model.Nodes.Count];
-        foreach (var part in parts) largest[part] = Largest(moments, part);
+        foreach (var part in parts) largest[part] = model.Nodes[part].Bones?.Invoke(moments[0])[model.Meshes[model.Nodes[part].Mesh].Indices[0]] ?? Largest(moments, part);
         var (rest, indices) = Mesh(model, parts, largest, scene.Vertices, moments[0]);
         return new(false, frames, steps / seconds, loop == true, rest, indices) { Positions = positions, Normals = normals };
 
@@ -122,7 +122,7 @@ public static class VertexAnimationSampler
     }
 
     // Every part as a rigid piece, or null when one of them stretches, slants or turns inside out.
-    private static VertexAnimationFrames? Pieces(AnimatedModel model, int[] parts, (Matrix4x4[] Places, float[][] Weights)[] moments)
+    private static VertexAnimationFrames? Pieces(AnimatedModel model, int[] parts, AnimatedMoment[] moments)
     {
         // A piece rests where it is largest: its size goes from 0 to 1, and a part that appears later has a shape to rest in.
         var rest = new Matrix4x4[model.Nodes.Count];
@@ -169,13 +169,13 @@ public static class VertexAnimationSampler
                 (poses[at + 4], poses[at + 5], poses[at + 6], poses[at + 7]) = (turn.X, turn.Y, turn.Z, turn.W);
             }
         }
-        var moment = (rest, moments[0].Weights);
+        var moment = moments[0] with { Places = rest };
         var (vertices, indices) = Mesh(model, [.. shown], rest, new Scene(model, null, parts).Vertices, moment);
         var pieceOf = shown.SelectMany((part, piece) => Enumerable.Repeat((uint)piece, model.Meshes[model.Nodes[part].Mesh].Positions.Length)).ToArray();
         return new(true, moments.Length, 0, false, vertices, indices) { PieceOf = pieceOf, Pivots = pivots, Poses = poses };
     }
 
-    private static Matrix4x4 Largest((Matrix4x4[] Places, float[][] Weights)[] moments, int part) =>
+    private static Matrix4x4 Largest(AnimatedMoment[] moments, int part) =>
         moments.Select(moment => moment.Places[part]).MaxBy(place => Math.Abs(Volume(place)));
 
     private static Matrix4x4 Linear(Matrix4x4 place)
@@ -183,6 +183,8 @@ public static class VertexAnimationSampler
         place.Translation = Vector3.Zero;
         return place;
     }
+    // Normals turn with the inverse the other way round, so they stay upright on a stretched part. A part of size 0 has none.
+    private static Matrix4x4 Upright(Matrix4x4 place) => Matrix4x4.Invert(Linear(place), out var back) ? Matrix4x4.Transpose(back) : Matrix4x4.Identity;
     private static float Reach(Matrix4x4 m) => new[] { m.M11, m.M12, m.M13, m.M21, m.M22, m.M23, m.M31, m.M32, m.M33 }.Max(Math.Abs);
     private static float Volume(Matrix4x4 place) => Linear(place).GetDeterminant();
     private static bool IsRotation(Matrix4x4 m)
@@ -195,7 +197,7 @@ public static class VertexAnimationSampler
 
     // One mesh of all parts, 12 floats a vertex. A part that is mirrored turns its triangles over.
     private static (float[] Vertices, uint[] Indices) Mesh(AnimatedModel model, int[] parts, Matrix4x4[] places,
-        Func<int, (Matrix4x4[], float[][]), IEnumerable<(Vector3 Position, Vector3 Normal)>> shape, (Matrix4x4[], float[][]) moment)
+        Func<int, AnimatedMoment, IEnumerable<(Vector3 Position, Vector3 Normal)>> shape, AnimatedMoment moment)
     {
         var vertices = new List<float>();
         var indices = new List<uint>();
@@ -220,8 +222,8 @@ public static class VertexAnimationSampler
 
     private sealed class Scene(AnimatedModel model, AnimatedClip? clip, int[] parts)
     {
-        /// <summary>The shape of the mesh itself changes: a shape's weight has a track.</summary>
-        public bool Bends(int part) => model.Meshes[model.Nodes[part].Mesh].Shapes.Count > 0 &&
+        /// <summary>The shape of the mesh itself changes: it has bones, or a shape's weight has a track.</summary>
+        public bool Bends(int part) => model.Nodes[part].Bones is not null || model.Meshes[model.Nodes[part].Mesh].Shapes.Count > 0 &&
             clip!.Tracks.Any(track => track.Node == part && track.Target == AnimatedValue.Weights);
 
         public Vector3[] Shape(float time)
@@ -230,15 +232,16 @@ public static class VertexAnimationSampler
             return parts.SelectMany(part => Vertices(part, moment)).Select(vertex => vertex.Position).ToArray();
         }
 
-        public IEnumerable<(Vector3 Position, Vector3 Normal)> Vertices(int part, (Matrix4x4[] Places, float[][] Weights) moment)
+        public IEnumerable<(Vector3 Position, Vector3 Normal)> Vertices(int part, AnimatedMoment moment)
         {
             var mesh = model.Meshes[model.Nodes[part].Mesh];
             var place = moment.Places[part];
+            var bones = model.Nodes[part].Bones?.Invoke(moment);
             var weights = moment.Weights[part];
-            // Normals turn with the inverse the other way round, so they stay upright on a stretched part. A part of size 0 has none.
-            var upright = Matrix4x4.Invert(Linear(place), out var back) ? Matrix4x4.Transpose(back) : Matrix4x4.Identity;
+            var upright = Upright(place);
             for (var index = 0; index < mesh.Positions.Length; index++)
             {
+                if (bones is not null && (index == 0 || bones[index] != place)) upright = Upright(place = bones[index]);
                 Vector3 position = mesh.Positions[index], normal = mesh.Normals[index];
                 for (var shape = 0; shape < Math.Min(mesh.Shapes.Count, weights.Length); shape++)
                 {

@@ -9,7 +9,7 @@ namespace LiberaFx.Services.Bake;
 public sealed record AnimatedModel(IReadOnlyList<AnimatedNode> Nodes, IReadOnlyList<AnimatedMesh> Meshes, IReadOnlyList<AnimatedClip> Clips)
 {
     /// <summary>The place of every node at a time of a clip (row vectors), and the weight of every shape of its mesh.</summary>
-    public (Matrix4x4[] Places, float[][] Weights) At(AnimatedClip clip, float time)
+    public AnimatedMoment At(AnimatedClip clip, float time)
     {
         var own = Nodes.Select(node => (node.Place, node.Rotation, node.Scale)).ToArray();
         var weights = Nodes.Select(node => node.Mesh < 0 ? [] : (float[])(node.Weights ?? Meshes[node.Mesh].Weights).Clone()).ToArray();
@@ -38,8 +38,15 @@ public sealed record AnimatedModel(IReadOnlyList<AnimatedNode> Nodes, IReadOnlyL
             return places[index];
         }
         for (var index = 0; index < places.Length; index++) Place(index, 0);
-        return (places, weights);
+        return new(places, weights) { Own = own };
     }
+}
+
+/// <summary>The model at one time: the place of every node in the scene, and the weights of the shapes of its mesh.</summary>
+public sealed record AnimatedMoment(Matrix4x4[] Places, float[][] Weights)
+{
+    /// <summary>Place, rotation and scale of every node against its parent.</summary>
+    public (Vector3 Place, Quaternion Rotation, Vector3 Scale)[] Own { get; init; } = [];
 }
 
 /// <summary>A part of the model: its place against its parent (-1 for none), and its mesh (-1 for none).</summary>
@@ -50,6 +57,9 @@ public sealed record AnimatedNode(int Parent, Vector3 Place, Quaternion Rotation
 
     /// <summary>A place that is given as a matrix; it cannot move by itself, and place, rotation and scale do not count.</summary>
     public Matrix4x4? Fixed { get; init; }
+
+    /// <summary>With bones: the matrix of every vertex of the mesh at a moment, instead of the node's own place.</summary>
+    public Func<AnimatedMoment, Matrix4x4[]>? Bones { get; init; }
 }
 
 /// <summary>Triangles whose cross product (b - a) x (c - a) is the outer side.</summary>
