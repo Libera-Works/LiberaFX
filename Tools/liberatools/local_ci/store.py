@@ -40,6 +40,7 @@ def default_settings(root: Path) -> dict:
         'lockMinutes': 2,              # a command gives up after waiting this long for the queue; the runner logs it and goes on waiting
         'noRunnerMinutes': 10,         # `wait` gives up after this long without a live runner
         'pollSeconds': 2,
+        'checkHandIns': True,          # `submit` runs the checks of a landing's first step; off: only the landing does
         'tellSeconds': 30,             # a command that takes long says this often what it does
         'worktree': str(root / 'wt'), 'work': str(root / 'work'),
         'godotBuildDir': str(root / 'godot'), 'unityProject': str(root / 'unity'),

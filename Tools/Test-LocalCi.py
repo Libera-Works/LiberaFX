@@ -185,10 +185,11 @@ def two_rejected_and_a_restart(world: World) -> None:
 
 
 def a_file_in_no_feature(world: World) -> None:
+    world.config(checkHandIns=False)   # what a landing finds itself: a gap can also open when another request goes
     # x is in no feature until a later request lists it; y and z never are; the last one stands on y.
     world.change('one', {'features/a.txt': BETTER, 'files/x': 'x'})
     world.change('two', {'features/b.txt': 'BROKEN\n', 'files/y': 'y'})
-    world.change('three', {'features/c.txt': BETTER, 'owned.txt': 'files/x\n'})
+    world.change('three', {'features/c.txt': BETTER, 'Tools/owned.txt': 'files/x\n'})
     world.change('four', {'features/d.txt': BETTER, 'files/z': 'z'})
     world.change('above', {'features/e.txt': BETTER}, 'two')
     a, b, c, d, e = map(world.submit, ('one', 'two', 'three', 'four', 'above'))
@@ -203,7 +204,7 @@ def a_file_in_no_feature(world: World) -> None:
     world.run_once()
     world.is_state(landed=a)
     # A script that is not Python (#315) is refused in its own words.
-    world.change('script', {'features/a.txt': 'fine again', 'files/s.ps1': 's', 'owned.txt': 'files/x\nfiles/s.ps1\n'})
+    world.change('script', {'features/a.txt': 'fine again', 'files/s.ps1': 's', 'Tools/owned.txt': 'files/x\nfiles/s.ps1\n'})
     s = world.submit('script')
     world.run_once()
     world.is_state(failed=s)
@@ -218,20 +219,83 @@ def a_file_in_no_feature(world: World) -> None:
     note = world.result(f)['notes'][0]
     check(note['verdict'] == 'older' and note['test'] == 'Select-Tests --check' and 'files/old' in ' '.join(note['excerpt']), f'the gap is noted: {note}')
     world.good('reject', '--id', f, '--note', 'not now')
-    world.change('six', {'features/e.txt': BETTER, 'owned.txt': 'files/x\nfiles/old\n'})
+    world.change('six', {'features/e.txt': BETTER, 'Tools/owned.txt': 'files/x\nfiles/old\n'})
     g = world.submit('six')
     world.run_once()
     world.is_state(green=g)
     check(not world.result(g)['notes'], 'closing the gap leaves no note')
 
 
+def a_gap_at_submit(world: World) -> None:
+    """What a landing refuses before its tests, `submit` refuses at once, for the queue with the new change on top."""
+    def refused(name: str, *texts: str) -> None:
+        there = len(list((world.root / 'requests').iterdir()))
+        done = world.ci('submit', '--commit', name, '--batch', BATCH)
+        check(done.code == 1 and all(text in done.text for text in ('Select-Tests --check fails because of it', *texts)), f'{name} is refused: {done.text}')
+        check(len(list((world.root / 'requests').iterdir())) == there and not list(world.root.glob('selector-*')), 'nothing was queued or left behind')
+    world.move_batch({'files/old': 'a gap that the batch has'})
+    world.change('fine', {'features/a.txt': BETTER})
+    fine = world.submit('fine')
+    world.change('gap', {'features/b.txt': BETTER, 'files/x': 'x'})
+    refused('gap', 'in no feature of Tools/test-features.json: files/x')
+    check('files/old' not in world.ci('submit', '--commit', 'gap', '--batch', BATCH).text, 'only its own gap is told')
+    world.change('script', {'files/s.ps1': 's', 'Tools/owned.txt': 'files/s.ps1\n'})
+    refused('script', f'files/s.ps1 {test_selection.SYSTEM_SCRIPT_NOTE}')
+    world.change('broken', {'Tools/owned.txt': 'CRASH\n'})
+    refused('broken', 'the list cannot be read')
+    world.change('impact', {'Tools/test-impact.json': '{ no json'})
+    refused('impact', 'Select-Tests cannot select the tests')
+    world.change('once', {'Tools/owned.txt': 'files/x\nCRASHONCE\n'})
+    once = world.submit('once')
+    check((world.root / 'check-crashed').exists(), 'the check broke once, and nobody was blamed')
+    # "once" lists the file, and waits in the queue.
+    gap = world.submit('gap')
+    world.run_once()
+    world.is_state(green=(fine, once, gap))
+
+
+def the_real_check_apart(world: World) -> None:
+    """The Select-Tests of this checkout finds all its files in the folder where `submit` runs it."""
+    ci = store.Ci(world.folder / 'real', TOOLS.parent)
+    head = ci_git.resolve(ci, 'HEAD', TOOLS.parent)
+    with ci_tests.apart(ci, head) as run:
+        code, lines, errors = run('--check')
+        listed = len(ci_git.run(ci, 'ls-tree', '-r', '--name-only', head).lines)
+        check(not errors and lines and lines[0].startswith(f'Ownership check: {listed} tracked files'), f'{code} {lines[:1]} {errors}')
+        code, lines, errors = run('--base', f'{head}~1', '--head', head, '--no-uncommitted', '--selection-json', 'selection.json')
+        check(code == 0 and not errors, f'the selection: {code} {lines} {errors}')
+
+
+def called_from_another_checkout(world: World) -> None:
+    other = world.folder / 'other'
+    mine = world.change('mine', {'features/a.txt': BETTER})
+    world.git('checkout', '-q', 'main')
+    world.git('worktree', 'add', '-q', str(other), 'mine')
+    shutil.copy(world.tools / 'LocalCi.py', other / 'Tools')
+    shutil.copytree(world.tools / 'liberatools', other / 'Tools/liberatools', ignore=shutil.ignore_patterns('__pycache__'))
+
+    def submit(place: Path, commit: str) -> tuple[int, str]:
+        done = subprocess.run([sys.executable, str(other / 'Tools/LocalCi.py'), 'submit', '--root', str(world.root), '--commit', commit, '--batch', BATCH],
+                              cwd=place, capture_output=True, text=True, encoding='utf-8', env=engine_run.environment(world.variables, {'PYTHONIOENCODING': 'utf-8'}))
+        return done.returncode, done.stdout + done.stderr
+    code, text = submit(world.batch, 'HEAD')
+    check(code == 1 and mine[:9] in text and world.head()[:9] in text and not list((world.root / 'requests').iterdir()),
+          f'HEAD is another commit where the caller is: {text}')
+    code, text = submit(world.batch, mine)
+    check(code == 0, f'a hash is the same everywhere: {text}')
+    world.good('cancel', '--id', '1')
+    code, text = submit(other, 'HEAD')
+    check(code == 0, f'the caller is in the checkout of the script: {text}')
+
+
 def the_check_breaks(world: World) -> None:
-    world.change('one', {'features/a.txt': BETTER, 'owned.txt': 'CRASHONCE\n'})
+    world.config(checkHandIns=False)
+    world.change('one', {'features/a.txt': BETTER, 'Tools/owned.txt': 'CRASHONCE\n'})
     a = world.submit('one')
     world.run_once()
     world.is_state(green=a)
     check((world.root / 'check-crashed').exists(), 'the check broke once, and nobody was blamed')
-    world.change('two', {'features/b.txt': BETTER, 'owned.txt': 'CRASH\n'}, 'one')
+    world.change('two', {'features/b.txt': BETTER, 'Tools/owned.txt': 'CRASH\n'}, 'one')
     b = world.submit('two')
     world.run_once()
     world.is_state(failed=b)
@@ -240,11 +304,12 @@ def the_check_breaks(world: World) -> None:
 
 
 def a_gap_that_shows_late(world: World) -> None:
+    world.config(checkHandIns=False)
     # The request that lists x fails a test and is taken out; only then is x in no feature. x goes too, and a file that no rule
     # knows makes everything run again.
     world.change('one', {'features/a.txt': BETTER})
     world.change('two', {'features/b.txt': BETTER, 'files/x': 'x'})
-    world.change('three', {'features/c.txt': 'BROKEN\n', 'owned.txt': 'files/x\n'})
+    world.change('three', {'features/c.txt': 'BROKEN\n', 'Tools/owned.txt': 'files/x\n'})
     a, b, c = map(world.submit, ('one', 'two', 'three'))
     world.run_once()
     world.is_state(green=a, failed=(b, c))
@@ -499,7 +564,7 @@ def nothing_is_kept_in_doubt(world: World) -> None:
         return set().union(*map(names_of, world.calls()[before:]))
     everything = {'godot:*', 'dotnet:--net1'}
     check(again('same', {'note.txt': 'no test reads this'}) == set(), 'without a doubt all of it is kept')
-    check(again('unknown', {'files/x': 'x', 'owned.txt': 'files/x\n'}) >= {'godot:*', 'dotnet:*'}, 'a file that no rule knows runs everything')
+    check(again('unknown', {'files/x': 'x', 'Tools/owned.txt': 'files/x\n'}) >= {'godot:*', 'dotnet:*'}, 'a file that no rule knows runs everything')
     check(again('tools', {'Tools/liberatools/files.py': '# changed'}) == everything, 'so does a change of the test tools')
     world.git('checkout', '-q', 'one')
     check(again('build', {'Core/CMakeLists.txt': '# changed'}) == everything, 'and one of the build')
@@ -1395,7 +1460,7 @@ def the_scripts_change(world: World) -> None:
 
 
 SCENARIOS = {function.__name__.replace('_', ' '): function for function in (
-    conflict_at_submit, conflict_of_stacked_work, green_lands_after_review, change_that_needs_no_test, one_of_three_is_bad, rejected_during_the_search, two_rejected_and_a_restart, a_failure_shows_while_the_run_goes_on, a_file_in_no_feature, the_check_breaks,
+    conflict_at_submit, conflict_of_stacked_work, green_lands_after_review, change_that_needs_no_test, one_of_three_is_bad, rejected_during_the_search, two_rejected_and_a_restart, a_failure_shows_while_the_run_goes_on, a_file_in_no_feature, a_gap_at_submit, the_real_check_apart, called_from_another_checkout, the_check_breaks,
     a_gap_that_shows_late, retest_affected_only, a_repair_after_a_stop, a_repair_during_the_run, a_repair_during_the_search, a_repair_that_is_none, a_repair_of_one_of_two, a_suite_beside_a_single_test, a_held_run, the_same_requests_again, a_chain_of_repairs, a_stopped_run, nothing_is_kept_in_doubt, another_batch_head, two_bad_ones_two_suites, clash_and_new_test, older_failure, broken_before_every_test,
     a_fixture_step_that_fails_once,
     an_engine_suite_without_tests, pre_release_suites_are_refused, logs_of_the_compile_suites, a_skip_fails_alone_too, unreal_run_to_its_end, intermittent_failure, intermittent_beside_a_bad_one, crash_in_the_middle, half_done_run_starts_again,
@@ -1418,6 +1483,10 @@ MUTATIONS = [
     ('landing', "if notes and not any(", "if False and not any(", older_failure, 'notes need no acceptance'),
     ('landing', "back = [entry['id'] for entry in entries if ci.taken_back(entry['id'])]", "back = []", taken_back_after_green, 'a rejected request lands'),
     ('git', "if merge.code == 1:", "if False:", conflict_at_submit, 'conflicts are not seen'),
+    ('isolate', "if problem not in old}", "}", a_gap_at_submit, 'a hand-in is blamed for the gap of the batch'),
+    ('isolate', "if problem in again}", "}", a_gap_at_submit, 'a check that broke once refuses a hand-in'),
+    ('isolate', "_gaps_in(code, lines)} | found", "_gaps_in(code, lines)}", a_gap_at_submit, 'a selection that cannot be made is found by the landing only'),
+    ('tests', "'GIT_INDEX_FILE': str(index), 'PYTHONIOENCODING'", "'GIT_INDEX_FILE': None, 'PYTHONIOENCODING'", a_gap_at_submit, 'the check looks at the files of another checkout'),
     ('git', "if not again and (known", "if False and (known", a_replay_is_remembered, 'every hand-in replays the whole queue'),
     ('git', "[_RULES, onto, commits]", "[_RULES, commits]", a_replay_is_remembered, 'a result counts on any commit'),
     ('git', "lost = not resolve(ci, candidate.commit)", "lost = False", a_replay_is_remembered, 'a commit that is gone is believed in'),

@@ -33,7 +33,7 @@ import time
 from pathlib import Path
 
 from liberatools import engine_run, paths
-from liberatools.local_ci import build, git, landing, runner, store
+from liberatools.local_ci import build, git, isolate, landing, runner, store
 from liberatools.local_ci.store import Ci
 from liberatools.test_names import KIND_SUITES
 from liberatools.test_selection import ENGINE_VERSION_SUITES
@@ -70,11 +70,19 @@ def telling(ci: Ci):
 # --- Handing in ------------------------------------------------------------------------------------------------------------
 def read_hand_in(ci: Ci, options: argparse.Namespace) -> tuple[str, list[str], list[str]]:
     """The commit, the wanted tests and those that it repairs, checked before anything is queued."""
-    commit = git.resolve(ci, options.commit, options.repo)
+    place = options.repo or paths.REPOSITORY
+    commit = git.resolve(ci, options.commit, place)
+    if not options.repo:
+        # The script may be called from another checkout than its own, and HEAD is another commit there.
+        here = git.line(ci, 'rev-parse', '--show-toplevel', at=os.getcwd(), check=False)
+        there = here and git.resolve(ci, options.commit, here)
+        if there and there != commit:
+            raise Refused(f"'{options.commit}' is {git.short(commit) or 'nothing'} in {place}, where this script is, and {git.short(there)} in {here}, where you are. "
+                          'Nothing was queued. Name the checkout with --repo, or the commit by its hash.')
     if not commit:
-        raise Refused(f"There is no commit '{options.commit}' in {options.repo}.")
-    if dirty := git.run(ci, 'status', '--porcelain', at=options.repo, check=False).lines:
-        print(f'Note: {len(dirty)} uncommitted file(s) in {options.repo} are not part of this.')
+        raise Refused(f"There is no commit '{options.commit}' in {place}.")
+    if dirty := git.run(ci, 'status', '--porcelain', at=place, check=False).lines:
+        print(f'Note: {len(dirty)} uncommitted file(s) in {place} are not part of this.')
     whole_kinds = {f'suite:{suite}': f'{kind}:*' for kind, suite in KIND_SUITES.items()}
     repairs, names = ([name.strip() for text in texts for name in text.split(',') if name.strip()] for texts in (options.repairs, options.tests))
     for name in names + repairs:
@@ -151,6 +159,7 @@ def refuse_conflicts(ci: Ci, new: dict, stacked: list[dict]) -> None:
     before = [other for other in ci.requests('waiting', 'testing')
               if other['kind'] == 'land' and other['branch'] == new['branch'] and not ci.taken_back(other['id'])]
     if not conflict(before):
+        refuse_problems(ci, tip, before, new)
         return
     # The first request it does not go with is the one to talk about. The ones it is stacked on are there from the start: without
     # them its own commits fit nowhere, and the first request of the queue would get the blame.
@@ -158,6 +167,16 @@ def refuse_conflicts(ci: Ci, new: dict, stacked: list[dict]) -> None:
         if other['id'] not in below_it and (why := conflict([each for place, each in enumerate(before) if place < count or each['id'] in below_it])):
             raise Refused(f"CONFLICT with waiting request {other['id']} ({other['by']} {other['note']}): {why} "
                           f"Stack this work on commit {git.short(other['commit'])}, or hand it in after that one has landed.")
+
+
+def refuse_problems(ci: Ci, tip: git.Tip, before: list[dict], new: dict) -> None:
+    """A landing refuses these too, but only when its run begins."""
+    if not ci.config.checkHandIns:
+        return
+    last = git.make_candidate(ci, tip.commit, [*before, new]).steps[-1]   # known by now, so this costs little
+    ci.doing = 'running Select-Tests --check on the queue with this change on top'
+    if found := isolate.problems_at_submit(ci, last.before, last.commit):
+        raise Refused('Select-Tests --check fails because of it. Nothing was queued.\n' + '\n'.join(f'  {line}' for line in found))
 
 
 def try_run(ci: Ci, options: argparse.Namespace) -> None:
@@ -335,7 +354,7 @@ def read_options() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     everywhere = argparse.ArgumentParser(add_help=False)
     everywhere.add_argument('--root', type=Path, default=Path(os.environ.get('LIBERAFX_CI_ROOT') or paths.workspace_or_temp('localci', 'liberafx-localci')))
-    everywhere.add_argument('--repo', type=Path, default=paths.REPOSITORY)
+    everywhere.add_argument('--repo', type=Path, help='the checkout that --commit is read in; default: the one of this script')
     signed = argparse.ArgumentParser(add_help=False)
     signed.add_argument('--by', default='')
     signed.add_argument('--note', default='')
@@ -386,7 +405,7 @@ def main() -> int:
     engine_run.open_output()
     options = read_options()
     try:
-        ci = Ci(options.root, options.repo)
+        ci = Ci(options.root, options.repo or paths.REPOSITORY)
         with telling(ci) if options.function in (submit, try_run, measure, answer) else contextlib.nullcontext():
             options.function(ci, options)
     except OSError:

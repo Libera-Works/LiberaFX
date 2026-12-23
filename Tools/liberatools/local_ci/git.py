@@ -13,6 +13,7 @@ import sys
 import tarfile
 import tempfile
 import time
+from collections.abc import Iterable
 from pathlib import Path
 
 from .. import engine_run, processes, unity_groups
@@ -194,6 +195,12 @@ def regenerate(ci: Ci, before: str, commit: str) -> tuple[str, str]:
     return commit, ''
 
 
+def extract(ci: Ci, commit: str, paths: Iterable[str], folder: Path) -> None:
+    """Those files and folders of a commit, which must have them, without a checkout."""
+    with tarfile.open(fileobj=io.BytesIO(run(ci, 'archive', '--format=tar', commit, '--', *paths).out)) as archive:
+        archive.extractall(folder, filter='data')
+
+
 def _write(ci: Ci, commit: str, page: Pages) -> tuple[dict[str, str], str]:
     """Runs the commit's own script on the commit's own sources, in a folder with nothing else: the blob of each page
     it wrote, or its error."""
@@ -203,8 +210,7 @@ def _write(ci: Ci, commit: str, page: Pages) -> tuple[dict[str, str], str]:
         return _written[key], ''
     with tempfile.TemporaryDirectory(prefix='generated-', dir=ci.root, ignore_cleanup_errors=True) as name:
         folder = Path(name).resolve()
-        with tarfile.open(fileobj=io.BytesIO(run(ci, 'archive', '--format=tar', commit, '--', *inputs).out)) as archive:
-            archive.extractall(folder, filter='data')
+        extract(ci, commit, inputs, folder)
         for path in page.paths:
             (folder / path).parent.mkdir(parents=True, exist_ok=True)
         clean = engine_run.environment({'GIT_DIR': None, 'GIT_WORK_TREE': None, 'GIT_INDEX_FILE': None, 'PYTHONIOENCODING': 'utf-8'})

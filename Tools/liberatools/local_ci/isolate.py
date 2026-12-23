@@ -1,5 +1,6 @@
 """Who caused a failure. Only the failed tests run again, and every verdict rests on runs that differ in one thing: the same commit
 again, the commit the candidate was built on, or the candidate with one request more."""
+import concurrent.futures
 import dataclasses
 import re
 from pathlib import Path
@@ -179,6 +180,10 @@ def _check(ci: Ci, commit: str, folder: Path) -> _Check:
     """Select-Tests --check on a commit: the files and engine tests that are in no feature, and the scripts for one system only."""
     log = folder / f'check-{git.short(commit)}.log'
     code, lines, tail = tests.check(ci, commit, log)
+    return _Check(_gaps_in(code, lines), commit, log, tail)
+
+
+def _gaps_in(code: int, lines: list[str]) -> list[str]:
     gaps: list[str] = []
     if code:
         refusals = [line for line in lines if line.startswith('FAIL:')]
@@ -186,7 +191,7 @@ def _check(ci: Ci, commit: str, folder: Path) -> _Check:
         gaps = [line.strip() for line in lines if re.match(r'  \S', line)] if refusals else []
         for line in refusals:
             gaps += line.partition('under unassigned: ')[2].split(', ') if 'under unassigned: ' in line else []
-    return _Check(gaps or [_BROKEN] if code else [], commit, log, tail)   # _BROKEN: a manifest that cannot be read, for example
+    return gaps or [_BROKEN] if code else []   # _BROKEN: a manifest that cannot be read, for example
 
 
 @dataclasses.dataclass
@@ -225,7 +230,35 @@ def find_gaps(ci: Ci, candidate: Candidate, folder: Path, base_text: str) -> lis
     return found
 
 
+def problems_at_submit(ci: Ci, before: str, commit: str) -> list[str]:
+    """What a landing would find in its first step, before any test: files in no feature, and tests that cannot be selected. Only what
+    is not there on the commit before as well."""
+    def look(at: str) -> dict[str, list[str]]:
+        """Each problem with its lines."""
+        if not git.object_id(ci, at, tests.SELECTOR):
+            return {}
+        with tests.apart(ci, at) as run, concurrent.futures.ThreadPoolExecutor() as pool:
+            check = pool.submit(run, '--check')
+            code, _, errors = run('--base', before, '--head', at, '--no-uncommitted', '--selection-json', 'selection.json')
+            found = {'the selection': ['Select-Tests cannot select the tests:', *errors[-3:]]} if code else {}
+            code, lines, errors = check.result()
+            return {gap: _gap_text([gap], [*lines, *errors][-10:]) for gap in _gaps_in(code, lines)} | found
+    new = look(commit)
+    if new:
+        old = look(before)
+        new = {problem: text for problem, text in new.items() if problem not in old}
+    # As in find_gaps(): nobody is blamed for a script that broke without naming a file before it did so twice.
+    if {_BROKEN, 'the selection'} & new.keys():
+        again = look(commit)
+        new = {problem: text for problem, text in new.items() if problem in again}
+    return [line for text in new.values() for line in text]
+
+
 def _gap_lines(gaps: list[str], last: _Check) -> list[str]:
+    return _gap_text(gaps, last.tail)
+
+
+def _gap_text(gaps: list[str], tail: list[str]) -> list[str]:
     if _BROKEN in gaps:
-        return last.tail
+        return tail
     return [gap if gap.endswith(test_selection.SYSTEM_SCRIPT_NOTE) else f'in no feature of Tools/test-features.json: {gap}' for gap in gaps[:15]]

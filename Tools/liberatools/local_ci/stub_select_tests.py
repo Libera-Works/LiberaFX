@@ -9,7 +9,7 @@ its text decides what the test does:
   skips.txt selects the suite unity-compile, which then skips something. As in the real one that fails where no skip is allowed:
   with LIBERAFX_REQUIRE_NO_SKIPS=1, which --include-engines sets.
   MEMORY the editor was stopped because the memory of the machine was used up; OWNMEMORY: by itself
---check: every file under files/ must be named in owned.txt, and none may be a .ps1; CRASH in owned.txt breaks the check itself and CRASHONCE does so once.
+--check: every file under files/ must be named in Tools/owned.txt, and none may be a .ps1; CRASH in it breaks the check itself and CRASHONCE does so once.
 The suite native-fixture-ctest is left out beside single ctests, as by the real one until batch 15, and docs-links once when stub-state/drop is there.
 BROKEN in prepare.txt: the fixtures, which run before every other suite, fail. FLAKY: one of their steps passes only at its second attempt."""
 import argparse
@@ -40,8 +40,9 @@ def first_time(mark: Path) -> bool:
 
 
 def check() -> int:
-    owned = text_of(REPOSITORY / 'owned.txt').splitlines()
-    if 'CRASH' in owned or 'CRASHONCE' in owned and first_time(REPOSITORY.parent / 'check-crashed'):
+    owned = text_of(REPOSITORY / 'Tools/owned.txt').splitlines()
+    root = next(folder.parent for folder in (REPOSITORY.parent, REPOSITORY) if folder.name.startswith('selector-') or folder == REPOSITORY)   # the CI's
+    if 'CRASH' in owned or 'CRASHONCE' in owned and first_time(root / 'check-crashed'):
         raise RuntimeError('the list cannot be read')
     print('Ownership check: some tracked files.')
     orphans = [path for path in git('ls-files', 'files') if path not in owned]
@@ -57,6 +58,7 @@ def check() -> int:
 
 
 def select(base: str, head: str, answer: Path) -> int:
+    json.loads(text_of(REPOSITORY / 'Tools/test-impact.json'))   # as the real one, which needs it
     tests, why, suites = {}, [], []
     for path in git('diff', '--name-only', f'{base}...{head}'):
         if path == 'skips.txt':

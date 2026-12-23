@@ -13,7 +13,7 @@ caused a failure*. Choosing tests, building and running them stays in `Tools/Sel
 
 | Command | Who | What |
 |---|---|---|
-| `submit --commit <ref> --batch batch/<N> [--tests a,b] [--repairs a,b] [--note ..]` | agent | Hand in a change for landing. Tries the merge first: on a conflict nothing is queued and it exits 1. `--repairs` names tests that are red now and pass with this change; see *After red*. |
+| `submit --commit <ref> --batch batch/<N> [--tests a,b] [--repairs a,b] [--note ..]` | agent | Hand in a change for landing. Tries the merge first, then runs `Select-Tests --check` on the queue with the change on top: on a conflict or a file in no feature nothing is queued and it exits 1. `--repairs` names tests that are red now and pass with this change; see *After red*. |
 | `try --commit <ref> --tests godot:<smoke>` | agent | One short engine test on a commit. Never landed. |
 | `measure --commit <ref> [--prepare <build command>] --run <command>` | agent | A timing, alone, under the `measure` lock. `--prepare` runs before the lock. Both are argument lists, not a shell text, and come last: everything after them belongs to them. |
 | `wait --id <id> [--until green\|landed] [--timeout-minutes <n>]` | agent | Ends when the result is there: exit 0 good, 1 not good, 2 `--timeout-minutes` is over, 3 no runner was alive for `noRunnerMinutes` (10). |
@@ -92,7 +92,9 @@ written down, as the script may only have been too slow. A command that takes lo
 
 The tests are the union of what `Select-Tests` selects for the candidate and the wanted tests of its requests.
 
-Before anything is built, `Select-Tests --check` runs on the candidate. It also refuses scripts that are not Python (#315). A file or an engine test that is in no feature selects no test, so
+Before anything is built, `Select-Tests --check` runs on the candidate. `submit` has run it before, in a few seconds: the commit's own script
+works in a folder with nothing but its files, and git gives it the commit's list of files, so no checkout is needed (`tests.apart`). A gap can still
+open later, when the request that lists a file is taken out. It also refuses scripts that are not Python (#315). A file or an engine test that is in no feature selects no test, so
 without this it would land green and untested. The request after which the gap stayed open is refused (*failed*, no test ran) and the rest
 goes on without it. A gap that a later request of the same candidate closes is nobody's fault. One the batch head already has blames nobody
 either and becomes a note like an older failure.

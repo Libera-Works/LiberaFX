@@ -1,4 +1,5 @@
 """One call of Select-Tests on one commit, and what came out of it, test by test. Test names: liberatools/test_names.py."""
+import contextlib
 import dataclasses
 import itertools
 import json
@@ -7,6 +8,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -191,6 +193,29 @@ def check(ci: Ci, commit: str, log: Path) -> tuple[int, list[str], list[str]]:
     build.set_worktree(ci, commit, log.parent)
     code = run_program(ci, [*_selector(ci), '--check'], log)
     return code, test_skips.read_log(log), tail(log, f'{log}.err', count=10)
+
+
+SELECTOR = 'Tools/Select-Tests.py'
+# All that Select-Tests reads besides git to check a commit and to select its tests.
+SELECTOR_FILES = ('Tools', 'Core/tests/cmake', 'Plugins/Godot/Tests/smokes.json', 'Plugins/Unity/Editor/Tests/verifications.json')
+
+
+@contextlib.contextmanager
+def apart(ci: Ci, commit: str):
+    """A function that runs the commit's own Select-Tests with some arguments and gives its exit code, output and errors. It works in a
+    folder with its files alone, where git has the commit's list of files: seconds, no checkout, and the runner's worktree is left alone."""
+    with tempfile.TemporaryDirectory(prefix='selector-', dir=ci.root, ignore_cleanup_errors=True) as name:
+        folder = Path(name).resolve()
+        index = folder / 'index'
+        git.run(ci, 'read-tree', commit, index=index)
+        git.extract(ci, commit, git.object_ids(ci, commit, SELECTOR_FILES), folder / 'files')
+        clean = engine_run.environment({'GIT_DIR': ci.git_dir, 'GIT_WORK_TREE': None, 'GIT_INDEX_FILE': str(index), 'PYTHONIOENCODING': 'utf-8'})
+
+        def run(*arguments: str) -> tuple[int, list[str], list[str]]:
+            done = subprocess.run([sys.executable, '-B', str(folder / 'files' / SELECTOR), *arguments], cwd=folder / 'files', stdin=subprocess.DEVNULL,
+                                  capture_output=True, text=True, encoding='utf-8', errors='replace', env=clean, **processes.hidden_window())
+            return done.returncode, done.stdout.splitlines(), done.stderr.splitlines()
+        yield run
 
 
 # --- The tests of one commit -----------------------------------------------------------------------------------------------
