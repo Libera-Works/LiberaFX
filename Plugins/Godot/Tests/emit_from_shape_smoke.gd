@@ -4,7 +4,8 @@ const GpuParticles := preload("res://gpu_particles.generated.gd")
 
 # Emit from Shape (#192, docs/design/shape-attribute.md): particles on a sphere of radius 1 of the Attribute Graph, from its
 # surface (its Point Set) and from its inside (the formula of the emitter sphere; "solid" is the same sphere with a twist, whose
-# inside comes from a Point Set with weights by volume); "text" is the points of a text (#116). emit-shape-*.lfxp: the node in the Spawn of
+# inside comes from a Point Set with weights by volume); "text" is the points of a text (#116), "file" the three points of a
+# file (#115), here only. emit-shape-*.lfxp: the node in the Spawn of
 # CPU particles, followed by the emitter; gpu-emit-shape-*.lfxp: the shape at the Spawn step of GPU particles.
 # emit-shape-*.node.txt: the particle system of that effect.
 # The same fixtures and limits: Unreal Libera.Runtime.EmitFromShape, Unity LiberaEmitFromShapeVerification.
@@ -30,6 +31,10 @@ func run() -> void:
 			return
 		if not check_places("GPU " + shape, await read_gpu("res://gpu-emit-shape-%s.lfxp" % shape), shape == "surface"):
 			return
+	if not check_file("CPU file", read_cpu("res://emit-shape-file.lfxp")):
+		return
+	if not check_file("GPU file", await read_gpu("res://gpu-emit-shape-file.lfxp")):
+		return
 	print("PASS: Emit from Shape on CPU and GPU particles")
 	quit(0)
 
@@ -115,6 +120,19 @@ func check_word(label: String, places: Array[Vector3]) -> bool:
 		high = high.max(place)
 	return check(low.x < -0.7 and high.x > 0.7 and low.y > -0.2 and high.y < 0.2 and low.z > -0.002 and high.z < 0.002,
 		"%s: the particles stand on the word (x %s .. %s, y %s .. %s, z %s .. %s)" % [label, low.x, high.x, low.y, high.y, low.z, high.z])
+
+
+# The points of a file (#115), baked by the editor: the particles stand on all three places and nowhere else. Right, up and
+# front in metres, as the effect has them; the file has centimetres and other axes (Tests/EmitShapeTests.Fixtures.cs).
+func check_file(label: String, places: Array[Vector3]) -> bool:
+	var points: Array[Vector3] = [Vector3(0, 0, 0.5), Vector3(0.5, 0, 0), Vector3(0, 0.8, 0)]
+	var found := [0, 0, 0]
+	for place in places:
+		for i in points.size():
+			found[i] += 1 if place.distance_to(points[i]) < 0.005 else 0
+	print("OBS: ", label, ": ", places.size(), " particles, on the three points ", found)
+	return check(places.size() >= 64 and found.min() > 0 and found[0] + found[1] + found[2] == places.size(),
+		"%s: %d particles, on the three points %s" % [label, places.size(), found])
 
 
 func check(condition: bool, label: String) -> bool:
