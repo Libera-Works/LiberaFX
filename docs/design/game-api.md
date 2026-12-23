@@ -1018,13 +1018,13 @@ Vector3)`. It writes the id and nothing else, and only when somebody chooses. An
 list: <id>`, without a list as `No list: <id>`; then the menu says where to set the list. A picker on the screen follows the file.
 Unreal has a property customization and a Blueprint pin, Unity a property drawer, Godot an inspector plugin.
 
-**Open** (built as recommended; a choice of the user):
+**Decided** (project coordination, 2026-12-23); 3 stays on the list of questions for the user:
 
-1. How does a field ask for one kind? Recommended: with a mark on the field (Unreal `LiberaGlobalKind`, Unity `[LiberaFxGlobal]`,
+1. How does a field ask for one kind? With a mark on the field (Unreal `LiberaGlobalKind`, Unity `[LiberaFxGlobal]`,
    Godot the hint `libera_global:input_signal`); without it all kinds are offered. A type for each kind would be stricter, but would
    triple the types of the API. A Blueprint variable cannot have the mark; the pins of the functions have it.
-2. Should the menu have a search field or folders? Recommended: not before a project has more globals than fit on a screen.
-3. Pickers for the names of an effect's own ports? Not built. Recommended: a step of its own, because a field with a name does not
+2. Should the menu have a search field or folders? Not before a project has more globals than fit on a screen.
+3. Pickers for the names of an effect's own ports? Not built: a step of its own, because a field with a name does not
    know which effect it belongs to; the effect's own details can offer them first.
 
 No change of format. Step 1 added one call to the C ABI, `libera_spawnable_host_copy_output_signal_names`: only Core knows the
