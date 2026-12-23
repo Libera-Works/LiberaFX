@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Bake;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Procedural;
 using LiberaFx.Services.Settings;
@@ -85,19 +86,20 @@ internal sealed class CardGraphPictures
         if (_graph is not { } graph) return;
         var current = graph.Nodes.ToHashSet();
         Forget(node => !current.Contains(node));
-        if (graph.CardPictureSource() is not { } source) return;
+        if (current.Any(node => node.HasFramePicture)) await DrawFramesAsync(current);
+        if (_graph != graph || graph.CardPictureSource() is not { } source) return;
         _ = _costs.Show(source.Owner, source.Around);
-        foreach (var node in current.Where(node => node.HasPicture)) node.PictureCosts = _marks;
+        foreach (var node in current.Where(node => node.HasPicture && !node.HasFramePicture)) node.PictureCosts = _marks;
         if (!PreviewNativeLibrary.TryResolveLibraryPath(out _, out var missing))
         {
-            foreach (var node in current.Where(node => node.HasPicture)) node.SetPicture(null, missing ?? "");
+            foreach (var node in current.Where(node => node.HasPicture && !node.HasFramePicture)) node.SetPicture(null, missing ?? "");
             return;
         }
         var work = _work = new CancellationTokenSource();
         var token = work.Token;
         ProceduralTexturePreviewFrame?[]? textures = null;
         var textureKey = "";
-        foreach (var node in graph.Nodes.Where(node => node.HasPicture).ToArray())
+        foreach (var node in graph.Nodes.Where(node => node.HasPicture && !node.HasFramePicture).ToArray())
         {
             var id = node.Id;
             var known = _drawn.TryGetValue(node, out var drawn) ? drawn.Key : null;
@@ -156,6 +158,31 @@ internal sealed class CardGraphPictures
             pixels[at + 3] = 255;
         }
         return frame with { Pixels = pixels };
+    }
+
+    // #351: the middle frame of each Vertex Animation. It depends on nothing but the card's own frames.
+    private async Task DrawFramesAsync(HashSet<GraphNodeViewModel> current)
+    {
+        var library = PreviewNativeLibrary.TryResolveLibraryPath(out var found, out var missing) ? found : null;
+        foreach (var node in current.Where(node => node.HasFramePicture))
+        {
+            var parameters = node.Parameters;
+            var card = new GraphNodeSnapshot(node.Id, node.BaseDefinition.Kind, node.Name, 0, 0, node.BaseDefinition.PortType, node.BaseDefinition.PortCategory, Parameters: parameters);
+            // File, settings and what was read name the frames, without decoding them.
+            var key = VertexAnimationCard.Info(card) is null ? "" : string.Join('|', parameters!.Where(item => VertexAnimationCard.IsSetting(item.Id) || item.Id == VertexAnimationCard.InfoParameter).Select(item => item.Value.ToString()));
+            if (library is null) key = "!" + missing;
+            if (_drawn.TryGetValue(node, out var drawn) && drawn.Key == key) continue;
+            ProceduralMeshPreviewFrame? mesh = null;
+            var problem = library is null ? missing ?? "" : "";
+            try { if (library is not null && key.Length > 0) mesh = await Task.Run(() => VertexAnimationCard.Picture(card, library)); }
+            catch (Exception error) when (error is IOException or InvalidDataException or DllNotFoundException or EntryPointNotFoundException or BadImageFormatException) { problem = error.Message; }
+            // A newer edit draws it.
+            if (_graph is not { } graph || !graph.Nodes.Contains(node) || !ReferenceEquals(node.Parameters, parameters)) continue;
+            var picture = mesh is null ? null : Bitmap(mesh);
+            node.SetPicture(picture, problem.Length > 0 || mesh is not null ? problem : LiberaFx.Services.Settings.LocalizationService.Shared.Get("VertexAnimation.Choose"));
+            if (_drawn.TryGetValue(node, out var old)) old.Picture?.Dispose();
+            _drawn[node] = (key, picture, null);
+        }
     }
 
     private static Bitmap Bitmap(ProceduralMeshPreviewFrame mesh)

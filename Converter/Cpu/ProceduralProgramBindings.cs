@@ -21,6 +21,8 @@ internal static class ProceduralProgramBindings
         {
             return null;
         }
+        if (edges.Length == 1 && nodes.TryGetValue(edges[0].SourceNodeId, out var moving) && GraphNodeDefinition.Find(moving.Kind)?.TypeName == "VertexAnimation")
+            throw new InvalidDataException($"'{moving.Name}' is a Vertex Animation. No engine draws it yet (#351).");
         if (edges.Length != 1 || !nodes.TryGetValue(edges[0].SourceNodeId, out var source) ||
             ProceduralResourceSchema.Name(source.Kind) != expected || edges[0].SourcePortId != "value" ||
             !(scopes.GetValueOrDefault(consumer.Id) ?? []).SequenceEqual(scopes.GetValueOrDefault(source.Id) ?? []))

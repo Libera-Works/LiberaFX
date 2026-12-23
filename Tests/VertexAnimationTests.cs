@@ -8,7 +8,7 @@ namespace LiberaFx.Tests;
 
 // Models that move from a texture (#351): an animation becomes frames, Core packs them, and the picture of a frame, drawn by the
 // text of the engines' shader, stands where the animation says.
-internal static class VertexAnimationTests
+internal static partial class VertexAnimationTests
 {
     private static string _library = "";
 

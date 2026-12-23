@@ -1628,11 +1628,12 @@ Models that move from a texture: the baked file, the texture in an engine's axes
 
 - Depends on: `bake`, `shader-sdk`, `procedural-resources`
 - Used by: nothing
-- Files: `Core/tests/cmake/vertex-animation.cmake`, `Core/tests/Procedural/VertexAnimationTests.cpp`, `Core/include/liberafx/engine/Procedural/LbVertexAnimation.h`, `Core/Source/Procedural/LbVertexAnimation.cpp`, `Core/include/liberafx/renderer/VertexAnimation.h`, `Core/Source/Procedural/VertexAnimationFile.cpp`, `Core/Source/Procedural/LbVertexAnimationShader.generated.inl`, `Core/Source/Procedural/VertexAnimationCpp.cmake`, `Editor/Services/Bake/AnimatedModel.cs`, `Editor/Services/Bake/GltfAnimatedModel.cs`, `Editor/Services/Bake/VertexAnimation*.cs`, `Tests/VertexAnimationTests.cs`, `Core/Shared/Shaders/VertexAnimation/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Procedural/LbUnrealVertexAnimation*.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaVertexAnimation.ush`, `Plugins/Unity/Runtime/LiberaVertexAnimation.*`, `Plugins/Godot/src/Gpu/Shaders/LiberaVertexAnimation.*`, `Tests/Fixtures/VertexAnimation/**`, `Tools/Write-VertexAnimationData.py`, `docs/design/vertex-animation.md`
+- Files: `Core/tests/cmake/vertex-animation.cmake`, `Core/tests/Procedural/VertexAnimationTests.cpp`, `Core/include/liberafx/engine/Procedural/LbVertexAnimation.h`, `Core/Source/Procedural/LbVertexAnimation.cpp`, `Core/include/liberafx/renderer/VertexAnimation.h`, `Core/Source/Procedural/VertexAnimationFile.cpp`, `Core/Source/Procedural/LbVertexAnimationShader.generated.inl`, `Core/Source/Procedural/VertexAnimationCpp.cmake`, `Editor/Services/Bake/AnimatedModel.cs`, `Editor/Services/Bake/GltfAnimatedModel.cs`, `Editor/Services/Bake/VertexAnimation*.cs`, `Editor/Assets/Nodes/VertexAnimation.json`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.VertexAnimations.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.VertexAnimations.cs`, `Tests/VertexAnimationTests*.cs`, `Core/Shared/Shaders/VertexAnimation/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Procedural/LbUnrealVertexAnimation*.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaVertexAnimation.ush`, `Plugins/Unity/Runtime/LiberaVertexAnimation.*`, `Plugins/Godot/src/Gpu/Shaders/LiberaVertexAnimation.*`, `Tests/Fixtures/VertexAnimation/**`, `Tools/Write-VertexAnimationData.py`, `docs/design/vertex-animation.md`
+- Translations: `VertexAnimation.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--vertex-animation`, `--shader-sdk` |
+| Logic | .NET | `--vertex-animation`, `--vertex-animation-card`, `--shader-sdk` |
 | Native | ctest | `liberafx_vertex_animation_tests` (smoke), `liberafx_vertex_animation_shader_current` |
 
 #### Sprites, Flipbooks and Sprite Material (`sprite-material`)
@@ -2356,6 +2357,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `Variable` | `cpu-particles` |
 | `Vcs` | `project-files` |
 | `Vectors` | `builtin-nodes` |
+| `VertexAnimation` | `vertex-animation` |
 
 ## Not tied to a feature
 

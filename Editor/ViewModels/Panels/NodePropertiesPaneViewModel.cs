@@ -473,6 +473,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
             RaiseRendererPlacementChanged();
             foreach (var parameter in Parameters) parameter.Refresh();
             RaisePointFileChanged();
+            RaiseVertexAnimationChanged();
         }
         if (e.PropertyName == nameof(GraphNodeViewModel.IsLocked)) RefreshNodeLockState();
         if (e.PropertyName is nameof(GraphNodeViewModel.ChildGraph) or nameof(GraphNodeViewModel.Parameters) or
@@ -722,6 +723,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         RaiseRootLifecycleChanged();
         RaisePointSetLibraryChanged();
         RaisePointFileChanged();
+        RaiseVertexAnimationChanged();
         OnPropertyChanged(nameof(RootWarmupTime));
         OnPropertyChanged(nameof(RootWarmupFps));
         OnPropertyChanged(nameof(RootWarmupSummary));

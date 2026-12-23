@@ -167,6 +167,7 @@
     "Panels": "graph-editor",
     "ParticleField": "particle-field",
     "PointSets": "point-sets",
+    "VertexAnimation": "vertex-animation",
     "PictureNodes": "procedural-resources",
     "PostProcess": "post-process",
     "PreviewAcknowledgement": "live-preview",
@@ -3890,7 +3891,10 @@
         "Editor/Services/Bake/AnimatedModel.cs",
         "Editor/Services/Bake/GltfAnimatedModel.cs",
         "Editor/Services/Bake/VertexAnimation*.cs",
-        "Tests/VertexAnimationTests.cs",
+        "Editor/Assets/Nodes/VertexAnimation.json",
+        "Editor/ViewModels/Graph/GraphWorkspaceViewModel.VertexAnimations.cs",
+        "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.VertexAnimations.cs",
+        "Tests/VertexAnimationTests*.cs",
         "Core/Shared/Shaders/VertexAnimation/**",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Procedural/LbUnrealVertexAnimation*.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaVertexAnimation.ush",
@@ -3912,6 +3916,7 @@
         ],
         "dotnet": [
           "--vertex-animation",
+          "--vertex-animation-card",
           "--shader-sdk"
         ]
       },

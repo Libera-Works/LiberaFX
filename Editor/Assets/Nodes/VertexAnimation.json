@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "typeId": "5a1c3510-9e47-4d2b-8f60-351000000001",
+  "namespace": "LiberaFx",
+  "kind": "VertexAnimation",
+  "name": "Vertex Animation",
+  "displayNameKey": "VertexAnimation.Node",
+  "descriptionKey": "VertexAnimation.Help",
+  "groupNameKey": "Assets.Rendering",
+  "group": "Rendering",
+  "portType": "Model",
+  "portCategory": "Parameter",
+  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable" },
+  "inputPorts": [],
+  "outputPorts": [
+    { "id": "value", "name": "Model", "portType": "Model", "category": "Parameter" }
+  ],
+  "parameters": [
+    { "id": "file", "name": "File", "displayNameKey": "VertexAnimation.File", "type": "string", "defaultValue": "" },
+    { "id": "clip", "name": "Animation", "displayNameKey": "VertexAnimation.Clip", "type": "string", "defaultValue": "", "hidden": true },
+    { "id": "loop", "name": "Loop", "displayNameKey": "VertexAnimation.Loop", "type": "string", "defaultValue": "auto",
+      "editor": { "kind": "choices", "choices": [
+        { "value": "auto", "name": "As in the file", "displayNameKey": "VertexAnimation.Loop.Auto" },
+        { "value": "on", "name": "On", "displayNameKey": "VertexAnimation.Loop.On" },
+        { "value": "off", "name": "Off", "displayNameKey": "VertexAnimation.Loop.Off" } ] } },
+    { "id": "start", "name": "Start", "displayNameKey": "VertexAnimation.Start", "type": "string", "defaultValue": "together",
+      "enabledWhen": { "parameter": "loop", "equals": ["auto", "on"] },
+      "editor": { "kind": "choices", "choices": [
+        { "value": "together", "name": "Together", "displayNameKey": "VertexAnimation.Start.Together" },
+        { "value": "random", "name": "Random", "displayNameKey": "VertexAnimation.Start.Random" } ] } },
+    { "id": "frameRate", "name": "Frames a second", "displayNameKey": "VertexAnimation.Rate", "type": "float", "defaultValue": 30.0, "advanced": true,
+      "editor": { "kind": "slider", "minimum": 1, "maximum": 120, "step": 1 } },
+    { "id": "animationData", "name": "Frames of the file", "displayNameKey": "VertexAnimation.Data", "type": "bakedData", "defaultValue": "", "hidden": true },
+    { "id": "animationInfo", "name": "About the file", "displayNameKey": "VertexAnimation.Info", "type": "string", "defaultValue": "", "hidden": true }
+  ]
+}

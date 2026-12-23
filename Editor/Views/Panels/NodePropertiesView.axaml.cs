@@ -252,6 +252,33 @@ public partial class NodePropertiesView : UserControl
         }
     }
 
+    // #351 Vertex Animation.
+    private async void OnChooseVertexAnimationClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not NodePropertiesPaneViewModel pane || TopLevel.GetTopLevel(this) is not { StorageProvider: { } storage }) return;
+        try
+        {
+            var files = await storage.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+            {
+                Title = LocalizationService.Shared.Get("VertexAnimation.ChooseButton"),
+                AllowMultiple = false,
+                FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("glTF (.glb)")
+                    { Patterns = ["*" + LiberaFx.Services.Bake.VertexAnimationSource.Extension] }]
+            });
+            if (files.Count == 0) return;
+            using var file = files[0];
+            if (file.Path is { IsFile: true } path) await pane.ReadVertexAnimationAsync(path.LocalPath);
+        }
+        catch (Exception exception) { pane.Graph.ReportStatus(HandlerFailure.Report(this, exception, "Vertex Animation")); }
+    }
+
+    private async void OnReadVertexAnimationClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not NodePropertiesPaneViewModel pane) return;
+        try { await pane.ReadVertexAnimationAsync(); }
+        catch (Exception exception) { pane.Graph.ReportStatus(HandlerFailure.Report(this, exception, "Vertex Animation")); }
+    }
+
     // #115 Point File.
     private async void OnChoosePointFileClick(object? sender, RoutedEventArgs e)
     {

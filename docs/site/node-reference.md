@@ -50,7 +50,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
   - [Instance Game I/O (4)](#family-6)
   - [Host transforms (3)](#family-11)
 - [Rendering and particles](#category-visuals)
-  - [Rendering (10)](#family-14)
+  - [Rendering (11)](#family-14)
   - [Ribbon (2)](#family-group-ribbon)
   - [Emitters (11)](#family-group-emitters)
   - [CPU Particles (65)](#family-group-cpu-particles)
@@ -3031,6 +3031,20 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
   - Tail ratio (0-1) `tailRatio` (`float`): `0.25`
   - Head U end (3-Slice) `headU` (`float`): `0.25`
   - Tail U width (3-Slice) `tailU` (`float`): `0.25`
+
+<span id="node-vertexanimation"></span>
+#### Vertex Animation
+
+`VertexAnimation` — A model that moves by itself, from an animated .glb: a waving flag, a box that breaks. The editor reads the file once and keeps every frame in the project, so neither the game nor another PC needs the file. Nothing is simulated in the game, and every copy can be at another time. Parts that move, turn and shrink, and shapes that blend (morph targets), are read; bones are not. Connect it to the Model input of a Model Renderer. It runs by itself at the speed of the file: a loop goes on, anything else stops at its end. A particle uses its age, Direct Draw the time of the effect. Example: Vertex Animation "flag.glb" → Model Renderer; every flag waves.
+
+- **Inputs:** None
+- **Outputs:** Model `value`: `Model`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
+- **Settings and defaults:**
+  - File `file` (`string`): `""`
+  - Loop `loop` (`string`): `"auto"`
+  - Start `start` (`string`): `"together"`
+  - Frames a second `frameRate` (`float`): `30.0`
 
 <span id="family-group-ribbon"></span>
 ### Ribbon

@@ -168,8 +168,10 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         LocalizationService.Shared.Get("Editor.UnknownNode.Label", BaseDefinition.Kind.Value);
     public IBrush UnknownNodeBrush => ThemeSettingsService.EditorBrush("GraphSignal");
     public bool IsGpuParticle => GpuParticleEditorService.IsGpu(Definition.Kind);
+    /// <summary>A Vertex Animation shows the middle of its movement (#351), in every graph.</summary>
+    internal bool HasFramePicture => !IsUnknownNode && Services.Bake.VertexAnimationCard.Is(BaseDefinition.Kind);
     /// <summary>An image or geometry node shows a small picture of its result; the Result node shows the whole one (#114, #192).</summary>
-    public bool HasPicture => !IsUnknownNode && (BaseDefinition.PixelOperator is not null || BaseDefinition.GeometryOperator is not null ||
+    public bool HasPicture => HasFramePicture || !IsUnknownNode && (BaseDefinition.PixelOperator is not null || BaseDefinition.GeometryOperator is not null ||
         ProceduralGraph.IsResult(BaseDefinition.Kind));
     /// <summary>The example that the picture uses, on a node that reads the particle, a texture slot or the scene; else null.</summary>
     public string? PictureExample => ProceduralPixelGraph.Operator(BaseDefinition.Kind) is { } operation && ProceduralResourceSchema.IsMaterialOnly(operation)

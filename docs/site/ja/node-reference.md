@@ -50,7 +50,7 @@ title: 標準ノード図鑑
   - [インスタンス別ゲームI/O (4)](#family-6)
   - [ホストから受け取る変換 (3)](#family-11)
 - [描画とパーティクル](#category-visuals)
-  - [描画 (10)](#family-14)
+  - [描画 (11)](#family-14)
   - [リボン (2)](#family-group-ribbon)
   - [Emitter (11)](#family-group-emitters)
   - [CPU パーティクル (65)](#family-group-cpu-particles)
@@ -3031,6 +3031,20 @@ title: 標準ノード図鑑
   - 末端の比率 (0-1) `tailRatio` (`float`): `0.25`
   - 先端の U 終端 (3 スライス) `headU` (`float`): `0.25`
   - 末端の U 幅 (3 スライス) `tailU` (`float`): `0.25`
+
+<span id="node-vertexanimation"></span>
+#### 頂点アニメーション
+
+`VertexAnimation` — アニメーション付きの .glb から作る、自分で動くモデルです。なびく旗や、こわれる箱などに使います。エディタがファイルを 1 回読み、全フレームをプロジェクトに保存するので、ゲームにも別の PC にもファイルは要りません。ゲーム中はシミュレーションをせず、コピーごとに違う時刻を再生できます。動く・回る・縮む部品と、形の変化（モーフターゲット）を読みます。ボーンは読みません。モデルレンダラーの Model 入力につなぎます。ファイルの速さで自動的に動きます。ループはくり返し、それ以外は最後で止まります。粒子は自分の経過時間、Direct Draw はエフェクトの時間を使います。例: 頂点アニメーション「flag.glb」→ モデルレンダラー。どの旗もなびきます。
+
+- **入力:** なし
+- **出力:** Model `value`: `Model`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
+- **設定と既定値:**
+  - ファイル `file` (`string`): `""`
+  - ループ `loop` (`string`): `"auto"`
+  - 開始 `start` (`string`): `"together"`
+  - 1 秒のフレーム数 `frameRate` (`float`): `30.0`
 
 <span id="family-group-ribbon"></span>
 ### リボン

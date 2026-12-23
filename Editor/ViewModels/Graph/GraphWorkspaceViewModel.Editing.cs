@@ -406,6 +406,7 @@ public sealed partial class GraphWorkspaceViewModel
             parameters = [.. GlobalGameIoCard.Edited(node.BaseDefinition.Kind, parameters, id)];
         parameters = WithPointFile(node, parameters, id); // #115
         if (IsText(node.BaseDefinition.Kind) && IsTextChoice(id)) parameters = WithTextLetters(node, parameters); // #116
+        parameters = WithVertexAnimation(node, parameters, id); // #351
         var commands = new List<IUndoableCommand>();
         if (VariableSchema.Is(node.Definition.Kind)) parameters = [.. EditVariable(node, id, parameters, commands)];
         if (id == RenderParticleCustomSchema.Attribute && RenderedGpuProgram is null) parameters = [.. ChooseParticleAttribute(node, parameters, commands)];

@@ -466,6 +466,18 @@
                         ToolTip.Tip="{DynamicResource Text.PointSet.File.ReadAgainHelp}" />
                 <TextBlock Name="PointFileStatusText" Text="{Binding PointFileStatus}" IsVisible="{Binding IsPointFileCard}" TextWrapping="Wrap"
                            VerticalAlignment="Center" Opacity="0.8" />
+                <!-- #351 Vertex Animation -->
+                <Button Name="ChooseVertexAnimation" Classes="editor-action" Content="{DynamicResource Text.VertexAnimation.ChooseButton}"
+                        IsVisible="{Binding IsVertexAnimationCard}" Click="OnChooseVertexAnimationClick"
+                        ToolTip.Tip="{DynamicResource Text.VertexAnimation.ChooseHelp}" />
+                <Button Name="ReadVertexAnimation" Classes="editor-action" Content="{DynamicResource Text.VertexAnimation.ReadAgain}"
+                        IsVisible="{Binding IsVertexAnimationCard}" Click="OnReadVertexAnimationClick"
+                        ToolTip.Tip="{DynamicResource Text.VertexAnimation.ReadAgainHelp}" />
+                <ComboBox Name="VertexAnimationClipBox" ItemsSource="{Binding VertexAnimationClips}" SelectedItem="{Binding VertexAnimationClip}"
+                          IsVisible="{Binding HasVertexAnimationClips}" ToolTip.Tip="{DynamicResource Text.VertexAnimation.ClipHelp}"
+                          AutomationProperties.Name="{DynamicResource Text.VertexAnimation.Clip}" />
+                <TextBlock Name="VertexAnimationStatusText" Text="{Binding VertexAnimationStatus}" IsVisible="{Binding IsVertexAnimationCard}"
+                           TextWrapping="Wrap" VerticalAlignment="Center" Opacity="0.8" />
                 <!-- #215 Point Set libraries -->
                 <TextBox Text="{Binding PointSetLibraryName}" Width="160" IsVisible="{Binding CanSavePointSetLibrary}"
                          PlaceholderText="{DynamicResource Text.PointSet.Library.NameHint}" />
