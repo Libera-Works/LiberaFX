@@ -495,7 +495,7 @@ The card keeps the letters as curves. So the project opens on a PC without the f
 | **Letter spacing** / **Line spacing** | The space after each letter, and between two lines, as a part of the size |
 | **Align** | Left: the text starts at the origin. Center, Right: its middle or its end is there |
 | **Points** | **Outline**, **Fill** (inside the letters), both, or **Curves** ([the outlines as lines](#text-curves)) |
-| **Spacing** | The distance between two points in metres. Smaller gives more points; at most 65,536 |
+| **Spacing** | The distance between two points in metres. Smaller gives more points; at most 65,536. Every corner of a letter has a point, whatever the distance |
 
 Each point also carries attributes for **Read Point Attribute**:
 
@@ -523,7 +523,7 @@ With **Points** set to **Curves**, the card gives the outlines themselves in pla
 
 The **Normal** looks at the reader and the **Binormal** lies in the plane of the text. A **Surface** pick reaches all curves, longer ones more often. Spacing and the attributes above belong to points: curves have none. A **Curve** Field follows one line, so it does not take a text.
 
-**Neon letters:** in a Procedural Model, add a **Sweep**, set **Path** to a Point Set, choose the text's Point Set, and give it a small **Radius**. Every outline becomes a tube, or a ribbon that lies along it when **Section** is **Strip (flat)**. **Segments** counts for each outline; use more when round letters look cut. Corners always have their place. Connect a value from 0 to 1 to **End** and all letters are drawn at the same time.
+**Neon letters:** in a Procedural Model, add a **Sweep**, set **Path** to a Point Set, choose the text's Point Set, and give it a small **Radius**. Every outline becomes a tube, or a ribbon that lies along it when **Section** is **Strip (flat)**. **Segments** counts for each outline; start with 48, and use more when round letters look cut. Corners always have their place. Connect a value from 0 to 1 to **End** and all letters are drawn at the same time.
 
 The text is fixed in the effect: a game cannot change it while it plays.
 

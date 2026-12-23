@@ -9,7 +9,7 @@ internal sealed class TextLetterPoints
     /// <summary>A point on an outline has the way out of the letter as its normal and a place along its curve; an inner one has neither (curve -1).</summary>
     public readonly record struct Point(double X, double Y, double OutX, double OutY, double Along, int Curve);
 
-    private readonly record struct Side(double X0, double Y0, double X1, double Y1, double Length);
+    private readonly record struct Side(double X0, double Y0, double X1, double Y1, double Length, bool Corner); // Corner: the outline turns where it begins
 
     /// <summary>Two rows, half a step aside, stand so far apart that three neighbours have equal distances: half the square root of three.</summary>
     internal const double RowStep = 0.8660254037844386;
@@ -41,17 +41,20 @@ internal sealed class TextLetterPoints
         {
             var sides = new List<Side>();
             var (x, y) = ((double)knots[0].X, (double)knots[0].Y);
+            var corner = false;
             void To(double toX, double toY)
             {
                 var length = Math.Sqrt((toX - x) * (toX - x) + (toY - y) * (toY - y));
                 if (length == 0) return;
-                sides.Add(new(x, y, toX, toY, length));
+                sides.Add(new(x, y, toX, toY, length, corner));
+                corner = false;
                 area += x * toY - toX * y;
                 (x, y) = (toX, toY);
             }
             for (var i = 0; i < knots.Count; i++)
             {
                 var (from, to) = (knots[i], knots[(i + 1) % knots.Count]);
+                corner |= Turns(knots[(i + knots.Count - 1) % knots.Count], from, to);
                 if (from is { LeaveX: 0, LeaveY: 0 } && to is { ArriveX: 0, ArriveY: 0 }) { To(to.X, to.Y); continue; }
                 double x0 = from.X, y0 = from.Y, x1 = x0 + from.LeaveX, y1 = y0 + from.LeaveY, x3 = to.X, y3 = to.Y, x2 = x3 + to.ArriveX, y2 = y3 + to.ArriveY;
                 var bend = Math.Max(Bend(x0, y0, x1, y1, x2, y2), Bend(x1, y1, x2, y2, x3, y3));
@@ -75,6 +78,15 @@ internal sealed class TextLetterPoints
             }
         }
         Area = Math.Abs(area) / 2;
+    }
+
+    // More than 15 degrees at once in the knot `at`; less is a round line that was rounded.
+    private static bool Turns(TextCurves.Knot before, TextCurves.Knot at, TextCurves.Knot after)
+    {
+        var (inX, inY) = at is { ArriveX: 0, ArriveY: 0 } ? (at.X - before.X - before.LeaveX, at.Y - before.Y - before.LeaveY) : (-at.ArriveX, -at.ArriveY);
+        var (outX, outY) = at is { LeaveX: 0, LeaveY: 0 } ? (after.X + after.ArriveX - at.X, after.Y + after.ArriveY - at.Y) : (at.LeaveX, at.LeaveY);
+        double one = Math.Sqrt((double)inX * inX + (double)inY * inY), two = Math.Sqrt((double)outX * outX + (double)outY * outY);
+        return (double)inX * outX + (double)inY * outY < 0.9659258262890683 * one * two;
     }
 
     private static double Bend(double x0, double y0, double x1, double y1, double x2, double y2)
@@ -109,19 +121,25 @@ internal sealed class TextLetterPoints
         return left && right ? null : left ? (-nx, -ny) : (nx, ny);
     }
 
-    /// <summary>Points at equal distances round each curve. The distance is fitted, so that the last one is as far from the first as from its neighbour.</summary>
+    /// <summary>
+    /// Points round each curve, as many as fit at this distance: one in every corner, and between two corners at equal distances,
+    /// the next one always where the distance is longest. A curve without corners has all at equal distances from its first knot on.
+    /// </summary>
     public void AddOutline(double spacing)
     {
         for (var number = 0; number < _curves.Count; number++)
         {
-            var curve = _curves[number];
+            var corner = Array.FindIndex(_curves[number], side => side.Corner);
+            Side[] curve = corner > 0 ? [.. _curves[number][corner..], .. _curves[number][..corner]] : _curves[number];
             var length = 0.0;
             foreach (var side in curve) length += side.Length;
             var count = (int)Math.Max(3, Math.Floor(length / spacing + 0.5));
+            var places = Places(curve, length, count);
+            count = places.Length;
             var (index, passed, first, before) = (0, 0.0, -1, -1);
             for (var i = 0; i < count; i++)
             {
-                var place = length * i / count;
+                var place = places[i];
                 while (index < curve.Length - 1 && passed + curve[index].Length <= place) passed += curve[index++].Length;
                 var side = curve[index];
                 var along = Math.Min(place - passed, side.Length);
@@ -130,7 +148,7 @@ internal sealed class TextLetterPoints
                 {
                     now = Points.Count;
                     var at = along / side.Length;
-                    Points.Add(new(side.X0 + (side.X1 - side.X0) * at, side.Y0 + (side.Y1 - side.Y0) * at, way.X, way.Y, (double)i / count, number));
+                    Points.Add(new(side.X0 + (side.X1 - side.X0) * at, side.Y0 + (side.Y1 - side.Y0) * at, way.X, way.Y, place / length, number));
                     if (before >= 0) Lines.AddRange([before, now]);
                 }
                 if (i == 0) first = now;
@@ -138,6 +156,33 @@ internal sealed class TextLetterPoints
             }
             if (first >= 0 && before >= 0) Lines.AddRange([before, first]);
         }
+    }
+
+    private static double[] Places(Side[] curve, double length, int count)
+    {
+        var starts = new List<double>();
+        var passed = 0.0;
+        foreach (var side in curve)
+        {
+            if (side.Corner) starts.Add(passed);
+            passed += side.Length;
+        }
+        if (starts.Count == 0) return [.. Enumerable.Range(0, count).Select(i => length * i / count)];
+        double Part(int i) => (i + 1 < starts.Count ? starts[i + 1] : length) - starts[i];
+        var points = new int[starts.Count];
+        var longest = new PriorityQueue<int, (double Gap, int Part)>();
+        for (var i = 0; i < points.Length; i++)
+        {
+            points[i] = 1;
+            longest.Enqueue(i, (-Part(i), i));
+        }
+        for (var left = count - points.Length; left > 0; left--)
+        {
+            var i = longest.Dequeue();
+            points[i]++;
+            longest.Enqueue(i, (-Part(i) / points[i], i));
+        }
+        return [.. points.SelectMany((of, i) => Enumerable.Range(0, of).Select(k => starts[i] + Part(i) * k / of))];
     }
 
     /// <summary>Rows of points from top to bottom, every second one half a step aside, in the middle of the letter's box.</summary>

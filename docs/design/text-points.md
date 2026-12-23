@@ -145,8 +145,9 @@ knots lies one cubic Bezier. A letter needs exactly this:
 **Everything after the dialog is one piece of C# in the converter**, with whole numbers, `+ - * /` and square root only. These give the
 same bits on every system. No engine and no plugin has any code for text.
 
-- *Outline:* each curve is cut into short straight parts, and points are put on the line at equal distances. The distance is rounded so
-  that a whole number fits each outline. A corner stays a corner only as closely as the Spacing allows. Where two parts of a letter lie
+- *Outline:* each curve is cut into short straight parts, and points are put on the line. As many as fit at the Spacing: one in
+  every corner (a turn of more than 15 degrees), the others at equal distances between two corners, the next one always where the distance is
+  longest. An outline without corners has all at equal distances. With a wide Spacing a letter has at least its corners. Where two parts of a letter lie
   on each other, the line inside the letter gets no points.
 - *Fill:* rows of points, every second row moved by half a step. A point counts as inside by the winding number of the outlines, the
   rule that fonts use. The rows start at the letter, so equal letters get equal points.

@@ -26,7 +26,7 @@ internal static class TextPointTests
 
     public static void Run(string? pictures = null)
     {
-        foreach (var part in new Action[] { SquareWithHole, AsCurves, PartsOnEachOther, JoinedParts, Layout, Damaged, Messages, Fonts, Card, Dialog })
+        foreach (var part in new Action[] { SquareWithHole, CornersArePoints, AsCurves, PartsOnEachOther, JoinedParts, Layout, Damaged, Messages, Fonts, Card, Dialog })
         {
             try { part(); }
             catch (Exception problem) { Failed.Add($"{part.Method.Name}: {problem}"); }
@@ -140,6 +140,26 @@ internal static class TextPointTests
         var dots = Node(Letters("O", Frame with { Curves = [] }), ("points", "string", "curves"));
         try { TextPointSource.Instance.Curve(dots, "Word"); Require(false, "A text without curves is refused."); }
         catch (InvalidDataException error) { Require(error.Message.Contains("no curves", StringComparison.Ordinal), error.Message); }
+    }
+
+    // #429: whatever the Spacing, every corner has its point; the others lie at equal distances between two corners, and there are as many as before.
+    private static void CornersArePoints()
+    {
+        // 0.5 m wide, 0.25 m high, and one long side bends outwards; it begins in the middle of a straight side, which is no corner.
+        TextCurves.Knot[] knots = [new(1000, 0), new(2048, 0), new(2048, 1024) { LeaveX = -400, LeaveY = 500 }, new(0, 1024) { ArriveX = 400, ArriveY = 500 }, new(0, 0)];
+        (float X, float Y)[] corners = [(.25f, 0), (.25f, .25f), (-.25f, .25f), (-.25f, 0)];
+        foreach (var spacing in new[] { .3, .11, .05, .013 })
+        {
+            var file = Points(Node(Letters("D", new TextCurves.Letter("D", TextLetterState.Drawn, 2048, [knots])), ("points", "string", "outline"), ("spacing", "float", spacing)));
+            var points = Enumerable.Range(0, Count(file)).Select(i => At(file, i)).ToArray();
+            var low = points.Min(p => p[1]);
+            Require(corners.All(corner => points.Count(p => Near(p[0], corner.X) && Near(p[1] - low, corner.Y)) == 1), $"Spacing {spacing}: a point in each corner.");
+            Require(points.Length >= 4 && Math.Abs(points.Length - Math.Max(4, 1.6 / spacing)) < 1 + .1 / spacing, $"Spacing {spacing}: {points.Length} points on about 1.6 m of line.");
+            var along = Column(file, "Along");
+            Require(along[0] == 0 && along.Zip(along.Skip(1)).All(pair => pair.First < pair.Second) && along[^1] < 1, "Along goes round once.");
+            var gaps = points.Select((p, i) => (Low: Near(p[1], low) && Near(points[(i + 1) % points.Length][1], low), Gap: Math.Abs(p[0] - points[(i + 1) % points.Length][0]))).Where(gap => gap.Low).ToArray();
+            Require(gaps.All(gap => Near(gap.Gap, .5f / gaps.Length)), "Between two corners all distances are equal.");
+        }
     }
 
     private static void PartsOnEachOther()
